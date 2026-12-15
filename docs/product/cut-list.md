@@ -1,1262 +1,1170 @@
-# Haligtree: what to cut, each one defended (second pass, 15 Dec)
+# Haligtree: what to cut (combined, 15 Dec)
 
-Nothing here is removed until the owner says yes. The owner asked on 7 Dec to "dig for these features and options that
-can be removed as fat list them out for me when the time comes and defend the cut", and on 15 Dec to "dig deeper".
-The first pass (131 candidates, without evidence) is kept beside this file as cut-list-first-pass.md.
+Nothing here is removed until the owner says yes.
+This combines the defended list (docs/product/cut-list-defended.md) with what the owner actually uses, what each thing has cost in fixes, and which whole pages could merge.
 
-This pass opened the code for every candidate and wrote, for each: every place a person meets it, the lines of code
-that go with it, the tests that name it, what the person loses and what already does the job, and the case for the
-cut, naming which of the owner's eight questions it fails (playbook/reference/cut-the-fat.md).
+## The answer
 
-## The count
+**127 cuts, folds or renames for you to rule on, about 9,500 lines of code, plus 10 calls only you can make.**
 
-- First pass: 131 candidates.
-  - Still a cut, fold or rename after reading the code: 107 (81.7%).
-  - Dropped, because the code or the owner's own asks showed they earn their place: 20 (15.3%).
-  - Left to the owner, a direction call: 4 (3.1%).
-- New candidates the first pass missed: 23 (2 in the editor and notes, 18 in Settings and menus, 3 in lists and time).
-- So the list the owner rules on now: 107 + 23 = 130 cuts, folds or renames, plus the 4 calls.
-- Code the cuts and folds would remove: about 10,300 lines (editor and notes about 4,450; Settings and menus about
-  3,450; lists, study, reading and time 2,406, every one of those counted exactly). With site blocking (the owner's
-  call): about 11,500.
+How the count adds up, from the 130 the second pass defended (plus its 4 owner's calls):
+- In: 130 cuts, folds or renames.
+- The same thing listed twice, merged into one entry: 5 (3.8% of 130). "Card" in the bar (A5 into A4), the reader card (H5 into C23), "Everything rated" (D12 into B1), the ⌘K reader card and "Try a celebration" (D13 into C23 and C11), and "Season" used twice (counted as new, but it sits inside I3). Left: 125.
+- Moved to "Your calls" because you asked for them by name: 4 whole entries (3.1%): "Pictures' palette" (B6), "Torn edges" (C4), "Gallery wall" (D9g), the top as a home (E3). A fifth, "Painted", is half of A12: it moves to your calls and "Where it tears" stays a cut on its own. Left: 121.
+- Dropped because of what you use: 1 (0.8%): folding "Smooth scrolling" into "Motion" (you have Motion on and smooth scrolling off; the fold would turn it back on). Left: 120.
+- Kept as cuts but changed to keep what you chose: 7. The frame rows keep your black postcard border, progress bubble and bubble at the notch (C3); the session sounds keep your cinematic "Dark pulse" and "Clock under cinematic sounds" (C9); Scenery's fold keeps your Dimness 0.3 (C12); quick capture's fold keeps auto-close off (C13); "Sections as" is cut only with One list fixed on Tasks' Today and All (E5); Review keeps satin (G6) and the List of decks (G7).
+- Also narrowed, found while checking your asks: "Sidebar side" (C15) keeps its place in the book menu, because archive item 265 (30 Nov) is your ask for it there ("i want the option from settings to be here too"); only the space menu's copy goes.
+- New: 7 whole-page merges (5.4% of 130), from the WHOLES share (the six kind pages, the second Matrix page, Design language, What's new, Stats' month and year, two word lists, Books' author page).
+- Final: 120 + 7 = **127** (down 3 from 130, 2.3%).
 
-## The biggest, by lines
+Your calls: the second pass had 4 (Feed vs Home, the five ways to prioritise, site blocking, "Sites it kept you off"). Site blocking and its count are settled as keep, because you use them (4 focus sessions, 8 sites turned away). That leaves 2, plus the 5 you asked for, plus 3 more (Goals as a Tasks tab, "Other apps", the rewording card): **10**.
 
-- The fixed editor toolbar: about 3,030 lines. 8 folders in components/tiptap-ui/ (2,990 lines, checked) are used only
-  by it, and every editor turns it off, so no one ever sees it. The 5 folders beside them serve the selection bar and stay.
-- "Reader card": 539. "Sort out the Inbox" and "Let go": 244. Painted pictures and "Where it tears": about 385.
-  Inbox "Graph": 231. Feed's "Reading" tab: 229. "Snap what you are holding": 219. "Page previews": 300.
+Lines the 127 remove: about 9,500, down about 800 (7.8%) from the second pass's "about 10,300":
+10,300, less 539 (the reader card was counted twice: 539 as H5 and 135 as C23; only C23's 135 can go, as the welcome and digest keep the card), less 351 (the four moved to your calls: B6 about 45, C4 about 20, D9g about 250, E3 36), less 311 to 385 for "Painted" (lib/painted.ts is 311; A12's other 74 are shared with "Where it tears"), less 3 (smooth scrolling), less about 50 (C9, narrowed and not recounted), plus 488 new (Design language 349 out of the shipped app, Books' author page 137, the kind pages 2) = about 9,460 to 9,530.
+The dead fixed toolbar (A17, about 3,030) is about a third of it (32%).
 
-## What the first pass got wrong (dropped or corrected)
+### The top 15, strongest first
 
-- "Make it a card" in Writing help is not dead: the right-click "Make a card" runs on it with Apple Intelligence.
-- The eleven table rows in "/" are the only way to change a table from the keys.
-- "Sidebar style" in the sidebar's menu, "Progress bars", the cinematic session sounds, "Put on ice", "In black and
-  white" and collections are things the owner asked for or uses, so they stay.
-- "Mark it done" never sits beside "Resolve"; "Today by the hour" and "The day, hour by hour" never show on one page;
-  the hint card's arrows save a hint as a gem, they are not a rating.
+1. "Name long notes for me" and its banner (C19): never turned on; 19 commits, 5 read as fixes; you called a banner like it "noise after the first time" and leaned to cut; about 70 lines.
+2. "Rate it" and "Everything rated" (B1): 0 ratings and 0 visits in the whole book; your "why the fuck do i have an option to rate my own notes"; about 171 lines.
+3. The fixed editor toolbar (A17): never drawn for anyone; 15 commits, 5 read as fixes; about 3,030 lines, and a trap that shows a stock toolbar if a new editor forgets one setting.
+4. The "Margin" look's source block (B18): 0 notes in that look; you said the author showed twice and the margin "said it was for their notes"; about 30 lines.
+5. "Sort out the Inbox" and "Let go" (F8): no capture ever tidied; 8 commits, 6 read as fixes; 244 lines; ten names for "go through my notes".
+6. The "Check back" kind (B15): 0 notes of that kind; 28 commits, 8 read as fixes; about 170 lines.
+7. Giphy and "What plays for each" (C11): never set up; 17 commits, 2 real fixes; about 660 lines; a sold build has no Giphy key and its default search is a cartoon the app may not ship.
+8. Goals on screen, six doors (I12): you switched 14 of 16 goals off one by one while Settings said "always"; "Stick all goals" was added, removed and put back in three days; your "they why GIVE ME THE OPTION???"; 9 lines.
+9. "Why I kept this" (B3): 0 of 796 gems have one; your "what does 'why i kept this' actually add besides 'another thing ill have to do'"; 66 lines.
+10. The Feed's "Liked" charts (F11): 0 likes, so the tab is empty for you; 21 commits, 6 read as fixes; 85 lines.
+11. The Feed's "Reading" tab (F6): 0 posts read, and the Queue it repeats holds 0 items; 229 lines.
+12. "Snap what you are holding" (I14): 0 pictures ever; a camera permission for a timer; 219 lines.
+13. "Time as dots" and "Time gone" (C20): never on; 19 commits, 3 read as fixes; about 160 lines.
+14. "Sound pack" (C10): left at Soft, the other nine never picked; one fix was Settings no longer building; about 100 lines.
+15. The ⋯ "Look" foot pair (B5): never set; you called the pair "confusingly named"; 8 lines.
 
-## Part A: inside the editor, a note's page, onboarding and help
+## Whole pages to merge
 
+From the WHOLES share. Today the main window has 44 pages and 76 fixed tabs. After these: 34 pages (down 10, 22.7%) and 73 tabs (down 3.9%); counting the 9 other windows and 3 overlays, 56 to 46 (down 17.9%). Every old page id keeps working: it lands on the page that now holds it, as `landing()` already does for Everything, Tomorrow and This week (home.tsx:338-341). The merges save few lines; they save places a person has to learn. The heavy pages (Settings 265 controls, Review 145, Gems and Questions 126, the reader 110, Tasks 106: 70.0% of all 1,565 controls with the next five) are untouched by merges; row cuts are what lighten them.
 
-Read only. Paths are under `src/renderer/src/` unless they start `src/main/`, `qa/` or `test/`; `h/` = `components/haligtree/`.
-"Standing" means a probe in qa/standing.txt; "unit" means test/. Line counts are from `wc -l` or the ranges opened; where a
-count is "about", the range was read but not counted line by line.
+The WHOLES share's count (44 pages, 76 tabs) does not match the 12 Dec count (76 pages, 93 tabs); how the 12 Dec count was made could not be found.
 
-Four corrections to the first list come first, because they change verdicts:
-- A1 "Make it a card" is not dead code. Its `HELPS` row (h/writing-help.tsx:43) and its prompt (src/main/write.ts:183-190)
-  are the engine behind the right-click "Make a card" on a Mac with Apple Intelligence (components/turn-into/clicked.tsx:447
-  calls `helpWith("card", …)`). Only its menu row is hidden. Dropped.
-- A8 the eleven table rows in `/` are the only way to change a table from the keys (the comment at
-  components/slash/slash-items.tsx:560-563 says so). Folding them away breaks the power user on keys. Dropped.
-- A11 is two rows, not three: "Delete" never shows beside the two stored-file rows (`!stored`,
-  components/turn-into/block-menu.tsx:1166).
-- B20 the weather is kept only when its setting is on (src/main/captures.ts:65), and shows only when there is a value
-  (h/captures-view.tsx:1233). Dropped.
+- M1. The six kind pages go (44 to 38). Lost: a full page of one kind alone (Notes, Tasks, Quotes, Terms, Links, Check backs). Four have no way in at all; the other two open only from "Show me" in What Haligtree can do (lib/powers.ts:166, :248). The Inbox already folds by kind (h/captures-view.tsx:237) and Tasks is a sidebar row. Defence: Q2, Q6; you: "i see all of them as notes", "dont also know what 'term' means". keep-walk's step at qa/keep-walk.mjs:144 moves to the Inbox's fold.
+- M2. The separate Matrix page goes; the matrix stays (38 to 37). Lost: G Q straight to every task in four boxes. Tasks › Today already draws the same `MatrixView` (h/tasks-view.tsx:2359, :2379); Tasks' "All" tab would draw it for all tasks. You use the matrix (cards fixed 11 Dec), so only its second home goes. see-through opens `matrix` by id (qa/see-through.mjs:13, :131).
+- M3. "Everything rated" goes with "Rate it" (37 to 36). The same as B1 below.
+- M4. "Design language" leaves the shipped app (36 to 35). Lost: nothing for the person; it draws the app's parts for whoever builds it, and only ⌘K opens it (h/design-language.tsx:24). Kept behind the developer flag. 349 lines out of the shipped app.
+- M5. "What's new" becomes a tab of What Haligtree can do (35 to 34; tabs +1). Lost: nothing; same page, one tab over. Two help pages answer "what can this app do?". keep-walk's step (qa/keep-walk.mjs:702) checks the tab.
+- M6. Stats' "Your month" and "Your year" move onto the Month and Year pages (tabs -2). Lost: none of the figures. "How did my month go?" has three answers today (the Month page, Stats, the Digest). You, on the Year page: "that bottom is mostly unjustified duplication: maybe we could consolidate". Stats keeps "At a glance".
+- M7. Questions' "Looked up" and "Words" become one "Words" tab (tabs -1). Lost: the split between a word looked up once and a word you are learning; the gem mark shows both in one list. You: "dont also know what 'term' means".
+- M8. The Feed's "Reading" tab goes (tabs -1). The same as F6 below.
+- M9. Books' author page folds into the person's Sources page. Lost: an author view inside Books; its own comment sends you to Sources (h/reading/author-view.tsx:58-60). About 137 lines, less the shelf Sources gains.
 
-## A. Inside the editor
+Looked at and kept apart, as you asked: Books and Files, Questions as its own row, the Journal's Week, Month and Year, the Digest and Wrapped, Bin and Archive, Recent, Gems against Writing's Gems tab. Goals as a Tasks tab is in "Your calls".
 
-### Writing help's four rewording rows: "Shorter", "Friendlier", "Plainer", "In my words"  (A2)
-- Where: the selection bar's "Writing help" (⌃⌘W) on picked words, under its "Reword" island (h/writing-help.tsx:342); the
-  right-click "Writing help ›" on picked words (components/turn-into/clicked.tsx:458). Mac with Apple Intelligence only.
-- Cost to keep: about 30 lines: h/writing-help.tsx:39-42; src/main/write.ts:58-61 (the four prompts), :66-77 (`ownWriting`,
-  read only for "In my words"), :197-214 (the second ask and the "could not make it shorter" refusals). Tests: none in the
-  standing set or unit tests.
-- Lost if cut / what does it instead: a quick machine rewrite of your own sentence. Nothing in the app replaces it, by
-  design. "Fix it" (spelling and slips, your words kept) stays.
-- Defence (Q5, and the product's own promise): PRODUCT.md says AI "never writes the person's notes", and these four rows
-  do exactly that, "In my words" even imitating the person's voice from their other notes. They make the menu eight rows
-  for a job the app says it does not do.
-- Verdict: Cut the four. Keep "Fix it".
+## Costly systems the list missed
 
-### Writing help in the PDF and web readers  (A3)
-- Where: right-click on picked words in a reader, "Writing help ›" with two rows, "Ask me about this" and "Pull the quote"
-  (components/pdf/read-bar.tsx:289-310). The same menu already has "Keep as a gem" (read-bar.tsx:232, :359) and "Make a
-  card" (:242).
-- Cost to keep: about 22 lines in read-bar.tsx:289-310. Tests: none.
-- Lost if cut / what does it instead: the Mac picking the best line for you. "Keep as a gem" on the words you picked does
-  the keeping; picking the line yourself is the reading.
-- Defence (Q3, Q5): a submenu named for writing, on words you did not write, holding two rows. "Pull the quote" and "Keep
-  as a gem" end in the same gem.
-- Verdict: Fold. Drop the submenu; "Ask me about this" becomes a plain row in the menu; "Pull the quote" goes.
+These are questions, not cuts. Each is either for another audience (the Anki and Obsidian academic) or something you are working on. Fix counts are commits since 1 Nov that read as fixes (about 2 in 3 of those really are fixes, by a hand check of 15); your use is from your book, 22 Nov to 3 Dec for activity.
 
-### Selection bar "Card" (share as a quote card)  (A4, A5)
-- Where: the selection bar on picked words (h/selection-actions.tsx:76-85); hideable in the bar's own settings as "Card"
-  (h/bar-choice.tsx:39). The note's ⋯ › Share › "Share as picture…" makes the same card (lib/share-card.tsx:876-881, used
-  by capture-list.tsx:32 and items-view.tsx:109). "Copy as picture" is a different job (the whole block's shape, only on
-  code, tables and lined-up numbers, h/selection-actions.tsx:163-198) and stays.
-- Cost to keep: about 12 lines (selection-actions.tsx:76-85, bar-choice.tsx:39, lib/bar-hidden.ts:18). Tests: none.
-- Lost if cut / what does it instead: one click from picked words to a card. "Share as picture…" in the note's ⋯ makes
-  the card of the whole quote.
-- Defence (Q3, Q5): everywhere else "card" means a study card in Review; a bar button called "Card" that makes a picture
-  to post misleads, and it sits on every selection.
-- Verdict: Cut the bar button; keep "Share as picture…" in the ⋯ menu.
+Systems that are costly and not what the app is for:
+- Groups in lists (h/kept-groups.tsx): 33 fixes in 93 commits (35.5%), 1,211 lines. Folders already group. Question: do lists need groups as well as folders?
+- One icon on every menu line (menu-icon-rules.ts, 557 lines): 35 fixes in 115 commits (30.4%), 600 lines, the most fixes per line of anything. Question: could menus carry icons only where they help, instead of a rule that every line needs one?
+- What Haligtree can do, with its live demos: 30 fixes in 115 commits (26.1%), 3,608 lines, 2,723 of them demos (power-demos.tsx). Question: could the page show pictures instead of live demos?
+- The sandbox (example book): 23 fixes in 54 commits (42.6%), 1,134 lines, the highest fix rate of any system. Question: is the sandbox worth its upkeep beside the welcome and What Haligtree can do?
+- The welcome and onboarding: 41 fixes in 109 commits (37.6%), 5,790 lines, seen once. "Show the welcome again" alone cost 10 real fixes in 12 commits on 13 and 14 Nov, all in the replay (a new window, a loader, a hand-over); the cut (J4) only removes two doors. Question: is a replay needed at all?
+- Scenery: about 20 real fixes (95 commits); its fold (C12) saves none of them. The fixes sit in the four "Where they show" places. Question: one place for paintings instead of four?
+- The thought bar: 14 real fixes in 48 commits, four on 13 to 15 Dec with a revert between; six standing probes name it. It is your ask, so it stays; the fold (B17) saves none of it. Question: should its "off" be what you see by default?
 
-### Slash: five rows for columns  (A6)
-- Where: `/` › Layout: "Text in two columns", "Text in three columns" (components/slash/slash-items.tsx:301-310), "Two
-  columns", "Three columns", "Cards in a row" (:328-344). The row's grip already turns cards on and off
-  (components/turn-into/block-menu.tsx:875-882).
-- Cost to keep: about 15 lines of rows plus 5 preview entries (components/slash/slash-peek.tsx:82-83, :103-104). Tests:
-  qa/slash-every.mjs, qa/together-actions.mjs (standing); test/slash-rank.test.ts (unit). Each would need its row names
-  changed.
-- Lost if cut / what does it instead: nothing; the blocks stay. One "Columns" row, then 2 or 3 and "Cards" on the grip.
-- Defence (Q3, Q5): the owner asked "what exactly is the difference here" (7 Dec, 15e). Two of the five ("Text in … columns")
-  are a different block (one flow of words) with nearly the same name.
-- Verdict: Fold into "Columns" (side by side) and "Newsletter columns" (one flow). Owner leaned (15e).
+Areas you barely use, which the list does not cut because the app also serves the Anki and Obsidian audience:
+- Review: 49 visits in 10 days, but 1 grade (2 Dec, from the Feed's quiz). 5 cards in the whole book, all made 31 Oct to 19 Nov; 0 study sets, 0 recall scores, 0 of 13 tags with their own deck settings. Question: is Review for you, or only for the academic?
+- The Feed: 47 visits, 0 likes, 0 posts read, 0 restacks, 0 polls. Of 176 AI insight cards, 157 failed (89.2%). 191 commits, 44 read as fixes (the most of anything on the list). Question: see "Feed vs Home" in your calls; and why do 9 in 10 AI cards fail?
+- The Week, Month and Year pages: 171 visits (9.5% of 1,798 page visits), but 0 fields ever written on any of them. Question: should they lose their writing fields and show what you kept instead?
+- Never used in the whole book: practices, habits, Calendar events of its own (you read the Mac's calendar), milestones, Journal questions, contacts, the MCP log. The Queue: 24 visits, 0 items. Question: which of these are for the other audience, and which can go?
+- Calendar (43 fixes, 6,714 lines) and Goals (34 fixes, 2,511 lines) are costly and not central, but you work on both (multi-day tasks, goal bars), so they are yours to call, not cuts.
 
-### Slash: "Align left / centre / right", "Justify"  (A7)
-- Where: `/` › Layout on a paragraph or heading (slash-items.tsx:198-207); the same four are in the bar's Aa menu
-  (h/sub-menu.tsx:168).
-- Cost to keep: 10 lines, plus 4 preview entries. Tests: slash-every walks every row.
-- Lost if cut: finding "align" by typing.
-- Defence: the code says the owner asked for these by name on 29 Nov ("text align?", slash-items.tsx:198). Rows show only
-  where they work, and only when searched for.
-- Verdict: Keep (dropped). The owner asked for them.
+## Every cut
 
-### "Caption banner"  (A9)
-- Where: `/` › Layout (slash-items.tsx:417-426), drawn by page-looks.css:226-233: the hand font, bold, 1.6 times as big,
-  centred. The Aa "Display" hand is a different font (Instrument Serif, extensions/hand.ts:11), not centred.
-- Cost to keep: 46 lines in extensions/banner.ts (it also carries the sticker look), 8 lines of CSS. Tests: week-walk.
-- Lost if cut: the journal-page heading the owner asked for (item 251, commit 617acaf7f's batch).
-- Defence (Q3): it is not a copy of "Display"; the trouble is the name. "Caption" already means the line under a picture
-  (extensions/caption.ts), so "Caption banner" reads as a picture thing.
-- Verdict: Rename to "Banner line". Not cut.
+The ranking rule, in one line: points for never used by you (3; used and kept by the verdict -3; not measurable 0), for fixes the cut takes away (10 or more 3, 5 to 9 2, 1 to 4 1; the hand count where COST gives one, else the word-test count), for your own words against it (3), and for lines saved (500 or more 3, 100 to 499 2, 20 to 99 1); ties go to more fixes, then more lines.
 
-### Three names for one live line  (A10)
-- Where: "Embed a note" (`/`, extensions/note-embed.ts:20), "Copy and sync" (grip, block-menu.tsx:1096-1099), "Show the line
-  here" (right-click on a link, clicked.tsx:283); the result says "Synced from" (components/note-link/note-embed-view.tsx:200).
-- Cost to keep: nothing in lines; the cost is three words to learn. Tests: editor-walk, together-actions.
-- Defence (Q3): one thing, four words for it.
-- Verdict: Rename all to "Synced" words: "Sync a note here", "Copy as synced", "Sync this line here".
+"Fixes so far" is from COST: commits that name the candidate, how many read as fixes by a word test, and the hand count where COST read them. "Owner's use" is from USE: your book, copied 3 Dec; activity counts cover 22 Nov to 3 Dec only, because "Start fresh" on 22 Nov wiped the stats tables; saved content covers the book's whole life. "Touched" means set once and left at the default. Paths: h/ = src/renderer/src/components/haligtree/; SV = h/settings-view.tsx; IDX = src/main/index.ts.
 
-### Stored picture: "Remove from note" and "Remove and move to the Bin"  (A11)
-- Where: the grip menu's red foot on a stored picture or file (block-menu.tsx:1151-1165).
-- Cost to keep: 7 lines. Tests: none.
-- Lost if cut: binning the file in one step. Files › "Unused pictures and files" (Settings, SV:1615) finds and bins it later.
-- Defence (Q3): two red rows that differ only in where the file ends up. The 12 Dec rebuild kept both on purpose, so this is
-  weak.
-- Verdict: Fold into "Remove from note" with Undo; the file stays in Files. Owner's call, low value.
+### Score 9
 
-### Picture effects: "Painted" and "Where it tears"  (A12)
-- Where: grip menu (block-menu.tsx:960-994) and the picture's own bar (components/image/image-menu.tsx:250-262).
-- Cost to keep: about 385 lines: lib/painted.ts (311, used only by image-menu.tsx:373), image-menu.tsx:250-262 and
-  :362-385, block-menu.tsx:960-994, the `painted`/`paintedOn`/`tear` attributes (haligtree-editor.tsx:1608). Tests: none
-  drive them.
-- Lost if cut: a painted copy of a photo with a torn edge. Nothing else does it.
-- Defence (Q4): decoration laid over the person's own picture; the torn edge is the look the owner called "trashy" on the
-  site (14 Dec), and its batch-mates "book furniture" and "Subject and date" were removed for the same reason.
-- Verdict: Cut both. Keep "Cut out the subject", "Black and white", the caption rows.
+#### 1. "Name long notes for me" and its banner (C19)
+- Where: SV:1079 (LongNamesSetting, h/long-names.tsx:112-140); the banner "A shorter name: …? Use this name" in h/note-offers.tsx:340-350 and :514-535.
+- Lines: about 70 (RecordingNames in long-names.tsx stays; Review uses it).
+- Owner's use: never turned on (nameLong never set).
+- Fixes so far: 19 commits, 5 read as fixes (no hand count).
+- Defence: Q8, Q1. An automatic guess as a banner between title and writing; you called a banner like it "noise after the first time" (item 16) and leaned to cut. Its rename once left cut copies of a gem's first line (archive item 241).
+- Verdict: Cut.
 
-### Per-picture "Black and white" beside the note's "Pictures' palette"  (A13, folded into B6)
-- See "Pictures' palette" under B. One switch on one picture is the plainer of the two; keep it, cut the per-note palette.
-- Verdict: Keep the picture's own switch.
+#### 2. "Rate it" and ⌘K "Everything rated" (B1, with D12 and M3)
+- Where: the note bar's gauge on gems and sourced notes (h/note-extras.tsx:884, h/rate-it.tsx); ⌘K "Everything rated" (home.tsx:2720) and its page (h/rated-view.tsx, home.tsx:669-670, :1193-1196).
+- Lines: about 171 (rate-it.tsx 66, rated-view.tsx 57, src/main/ratings.ts 38, home.tsx about 8). Leave the `ratings` table; drop the UI. Part B also wrote D12 as "about 125 with Rate it"; whether the second pass added that 125 on top could not be checked.
+- Owner's use: 0 ratings in the whole book; 0 visits to "Everything rated".
+- Fixes so far: 17 commits, 3 read as fixes, 1 real by hand (a1b90e7c8). Tests: week-walk's chapter (qa/week-walk.mjs:233-250), properties; 3 unit tests use the word "rating" (kind-of, properties, property-tags; check before cutting).
+- Defence: Q1, Q2. A fourth rating scale on every gem. You: "why the fuck do i have an option to rate my own notes" (12 Dec) and "dont think these features as adding meaningful" (7 Dec).
+- Verdict: Cut, with its page.
 
-### "N captures" on a multi-line selection  (A14)
-- Where: the selection bar, in the "Look up" slot when more than one line is picked (h/selection-actions.tsx:241-275; it
-  shares the hide switch with "Look up", lib/bar-hidden.ts:15). "Task" / "N tasks" sits beside it (:295).
-- Cost to keep: about 15 lines plus lib/line-captures.ts. Tests: none.
-- Lost if cut / what does it instead: splitting a dump into one capture per line in one press. "Keep as… › Capture" keeps
-  it as one.
-- Defence (Q5): a rare dump-mode button on every multi-line selection, wearing another button's place.
-- Verdict: Fold into "Keep as…" as "Each line a capture".
+### Score 8
 
-### Right-click "Make a question" beside "Make a card"  (A15)
-- Where: right-click on picked words (clicked.tsx:440-456). "Make a card" writes `words ::` or asks the Mac for a question
-  (:441-452); "Make a question" drafts one question to keep or drop beside the note (h/note-questions.tsx:101-111). Both end
-  as a Review card. The app also has open "Questions" (G H), a different thing.
-- Cost to keep: about 13 lines. Tests: none.
-- Lost if cut: a draft to look at before keeping. "Make a card" on a Mac with Apple Intelligence already shows its
-  question to keep with ↵.
-- Defence (Q3, Q6): two rows that end in the same card, and the word "question" means another kind elsewhere.
-- Verdict: Fold into "Make a card".
-
-### Code block "Name this file" and the JSON "Tree" view  (A16)
-- Where: components/code/code-block-node-view.ts:60-121, json-tree.tsx (359 lines).
-- Defence: the owner writes code in notes (Vim on; the 12 Dec code-comment and line-wrap asks), so these serve them.
-  Neither shows unless pointed at.
-- Verdict: Keep (dropped).
-
-### The fixed editor toolbar  (A17)
-- Where: nowhere today. It is drawn whenever a host leaves out `toolbar` (h/haligtree-editor.tsx:2756-2763, contents
-  :2495-2527). Every host that is not a preview passes it (checked: the 20 hosts without the prop are all `kind="preview"`
-  or pass `notePowers`).
-- Cost to keep: about 3,030 lines: the 40 lines above plus eight template folders used only by it,
-  components/tiptap-ui/heading-dropdown-menu (260), list-dropdown-menu (346), blockquote-button (397), code-block-button
-  (407), text-align-dropdown-menu (244), heading-button (474), list-button (479), text-align-button (383). Grep finds no
-  import of any of them outside the toolbar and each other. Tests: none.
-- Lost if cut: nothing visible. It is a trap: a new editor that forgets the prop shows a stock toolbar (item 338).
-- Defence: dead code that can come back to life by mistake, and the biggest single weight in this share.
+#### 3. The fixed editor toolbar (A17)
+- Where: drawn only when a host leaves out `toolbar` (h/haligtree-editor.tsx:2756-2763, contents :2495-2527); every host that is not a preview passes it.
+- Lines: about 3,030: the 40 above plus eight folders in components/tiptap-ui/ used only by it (heading-dropdown-menu 260, list-dropdown-menu 346, blockquote-button 397, code-block-button 407, text-align-dropdown-menu 244, heading-button 474, list-button 479, text-align-button 383).
+- Owner's use: never drawn for you (no host shows it).
+- Fixes so far: 15 commits, 5 read as fixes.
+- Defence: dead code that comes back by mistake: a new editor that forgets the prop shows a stock toolbar (item 338). The biggest single weight on the list.
 - Verdict: Cut, so a missing prop means no bar.
 
-## B. A note's page
+#### 4. The "Margin" look's source block (B18)
+- Where: ⋯ › Look › "Margin" (h/page-looks.tsx:68), the source at h/note-extras.tsx:863, beside "said by".
+- Lines: about 30.
+- Owner's use: 0 notes in the Margin look.
+- Fixes so far: 5 commits, 2 read as fixes.
+- Defence: Q2, Q7. You said the author showed twice (7 Dec), and the margin "said it was for their notes" and could not be clicked into (12 Dec, item 10). Margin notes (⌥⌘M) and the "In the margin" people panel are other things and stay.
+- Verdict: Fold the source into "said by"; the Margin look keeps margin notes only.
 
-### "Rate it"  (B1)
-- Where: the note bar's gauge on gems and sourced notes (h/note-extras.tsx:884, h/rate-it.tsx); ⌘K "Everything rated"
-  (home.tsx:2720) and its page (h/rated-view.tsx, home.tsx:669-670, :1193-1196).
-- Cost to keep: about 171 lines: rate-it.tsx 66, rated-view.tsx 57, src/main/ratings.ts 38, home.tsx about 8, plus the
-  week-walk chapter (qa/week-walk.mjs:233-250, standing). The `ratings` table holds the person's data: leave it, drop the UI.
-- Lost if cut / what does it instead: a 1 to 7 sort of what moved you. Three other ratings exist: the Link kind's 1 to 5
-  (components/capture-kinds/kind-fields.ts:58), #book's (:82) and the Books page.
-- Defence (Q1, Q2): the owner: "why the fuck do i have an option to rate my own notes" (12 Dec) and "dont think these
-  features as adding meaningful" (7 Dec 15a). A fourth rating scale on every gem.
-- Verdict: Cut. Owner leaned.
+### Score 7
 
-### "Read" on the note bar  (B2)
-- Where: note-extras.tsx:885-887 (bar), :803 (⋯ › Read › "Read"); the same read-through opens from the kept panel with ⇧⌘R
-  (h/kept-panel.tsx:125).
-- Cost to keep: about 5 lines; read-through.tsx (1,152) stays for ⇧⌘R. Tests: none on the bar button.
-- Lost if cut: one click into reading mode from any note.
-- Defence (Q2): "if i want a quiet/zen read i can just collapse the sidebars" (7 Dec). ⇧⌘B and the Quiet room do it.
-- Verdict: Cut the bar button; keep "Read it to me" and ⇧⌘R.
+#### 5. Ten ways through the pile: "Sort out the Inbox" and "Let go" (F8)
+- Where: Inbox "Go through…" (h/captures-view.tsx:669), "Sort out the Inbox" (h/sort-out.tsx:330-487), Brain dump (h/sort-out.tsx:24-329), Read through's sort mode (h/read-through.tsx:1117), Gems' "N to sort" (h/kept-groups.tsx:969-979), "Let go" on the month page (h/let-go.tsx, periods-view.tsx:620).
+- Lines: 244 (sort-out.tsx:330-487 and let-go.tsx 86). Main-process code behind it not counted.
+- Owner's use: no capture ever tidied (`tidied_at` 0); the daily routines never changed; "Let go" not measurable.
+- Fixes so far: 8 commits, 6 read as fixes. Tests: keep-walk and line-tasks drive sort-out.
+- Defence: Q2, Q3. A newcomer meets ten names for "go through my notes" and cannot tell Tidy from Decide from Sort out.
+- Verdict: Fold into two: Deciding (one card at a time, with keys) and Brain dump.
 
-### "Why I kept this"  (B3)
-- Where: under a gem's page (h/items-view.tsx:1370, h/kept-why.tsx); shown in the Feed (h/feed-view.tsx:854).
-- Cost to keep: about 66 lines: kept-why.tsx 48, the `kept-why` handler (src/main/periods.ts:185), lib/haligtree.ts:721-722,
-  src/main/feed.ts:61, feed-view.tsx:854. Tests: none.
-- Lost if cut / what does it instead: a one-line reason. The writing under the title ("What you make of it") and "Thoughts
-  on this note" hold the same; the Feed can show the first line written under the title.
-- Defence (Q1, Q2): the owner's own example of fat: "what does 'why i kept this' actually add besides 'another thing ill
-  have to do'" (7 Dec). Keep existing lines as the note's first thought.
-- Verdict: Cut.
-
-### Focus mode ⇧⌘F  (B4)
-- Where: both windows (lib/shortcuts.ts:69; App.tsx:615 quick capture, home.tsx:1339 main); its painting
-  (h/scenery.tsx:733-746) and Settings › Scenery › "Focus" (h/settings-view.tsx:1033).
-- Cost to keep: about 60 lines: h/ui.tsx:3071-3101, assets/main.css:2036-2045, scenery.tsx:733-746, a Settings row, a
-  shortcut row. Tests: none.
-- Lost if cut / what does it instead: hiding the frame in quick capture. In the main window ⇧⌘B hides every sidebar and
-  the Quiet room ⇧⌘↵ gives the page alone.
-- Defence (Q2): the third and fourth way to a quiet page; the owner collapses sidebars for that.
-- Verdict: Cut, with its Scenery row.
-
-### The ⋯ "Look ›" foot pair: "Links and mentions in a band" / "on full paper"  (B5)
-- Where: note-extras.tsx:813-816 and ⌘K (lib/notes.ts:347-348); it sets the whole app (`noteFoot`, lib/haligtree.ts:1114).
-- Cost to keep: about 8 lines plus the `[data-foot-look=full]` styles. Tests: none found.
-- Lost if cut: paper running to the foot of short notes.
-- Defence (frame rule, Q3): the owner called the pair "confusingly named" (15b); renamed 10 Dec, it is still a setting about
-  the frame, in one note's menu. The contents rows next to it ("Contents always open / when pointed at") were placed there
-  at the owner's word (9 Dec, note-extras.tsx:817-818), so they stay.
-- Verdict: Cut the foot pair; keep "in a band".
-
-### "Pictures' palette" per note: "As taken", "Sepia", "Two inks", "Black and white"  (B6, with A13)
-- Where: ⋯ › Look › "Pictures' palette" (h/page-looks.tsx:24-31, :70-76; CSS h/page-looks.css:145-158).
-- Cost to keep: about 45 lines plus the two-inks SVG filter. Tests: together-looks walks the Look menu.
-- Lost if cut: every picture in one note toned alike. The per-picture "Black and white" stays.
-- Defence (Q4): one of the five "commonplace-book page looks" built in one go (commit 617acaf7f: 248, 249, 255, 256, 257).
-  The owner already threw out two of the five as "tacky" (Subject and date) and "ugly" (Book furniture).
-- Verdict: Cut.
-
-### "Collect what I copy into this note" in ⋯  (B7)
-- Where: note-extras.tsx:928-931, and quick capture's ⋯; also ⌃⌥⌘C, the menu bar and ⌘K.
-- Cost to keep: 4 lines here. Tests: box-shot-copy (standing) uses the key, not this row.
-- Lost if cut: starting collection aimed at this note from its menu. ⌃⌥⌘C collects into the note in front.
-- Defence (Q5): a rare row in an already thick ⋯ menu, with three other doors.
-- Verdict: Cut from both ⋯ menus.
-
-### Export "Save as JSON…" and "Save as HTML…"  (B8)
-- Where: ⋯ › Share › Export (lib/export.ts:28-29, :104-108).
-- Cost to keep: about 6 lines. Tests: none for one note.
-- Lost if cut: a developer's dump of one note; "Publish as a website…" makes HTML.
-- Defence (Q5): five formats for one note; the person needs Markdown, PDF and Word.
-- Verdict: Cut the two rows.
-
-### "Writing sound" in Writing tools and Settings › Sound "While you write"  (B9)
-- Where: h/writer-tools.tsx:248 (`WritingSound`), h/settings-view.tsx:1167.
-- Cost to keep: 1 to 5 lines. Defence (Q2): one switch, two doors; both are where you would look. Weak.
-- Verdict: Keep (dropped). A setting shown where it acts and in Settings is the app's own pattern.
-
-### "Focus on: Sentence / Paragraph" beside Settings' "Dim all but the current line"  (B10)
-- Where: the Quiet room's Tools (writer-tools.tsx:229-235, its own store `writing-focus` :25-40) and Settings
-  (settings-view.tsx:693, :1113-1116, `dim-line`).
-- Cost to keep: about 25 lines and a second stored flag. Tests: none.
-- Lost if cut: dimming by sentence. Paragraph dimming stays in one place.
-- Defence (Q2, Q3): two switches, two stores, one fade; a person cannot tell why turning one on leaves the other off.
-- Verdict: Fold into one "Dim all but…" with Line / Sentence / Paragraph, one store.
-
-### "Proofread" in ⋯ and in Writing tools  (B11)
-- Where: h/captures-view.tsx:883 (⋯ › Edit), writer-tools.tsx:155 and :240 (Tools). "Mark mistakes as I write" beside it;
-  Settings' three spellcheck switches (settings-view.tsx:1087-1093).
-- Cost to keep: 1 line. Defence (Q5): two doors on one page. Weak but free.
-- Verdict: Fold to Writing tools.
-
-### "Set a word aim" vs Settings' "Words to write today"  (B12)
-- Where: writer-tools.tsx:152; settings-view.tsx:1121.
-- Defence (Q3): a page aim and a daily aim with near names.
-- Verdict: Rename the Settings one "Words to write each day".
-
-### "Make study questions" beside "Make a card"  (B13)
-- Where: ⋯ › Edit (note-extras.tsx:926-927), ⌘K (lib/notes.ts:381-382), and offered unasked on a long note
-  ("Make study questions from this?", h/note-offers.tsx:574).
-- Cost to keep: about 6 lines of doors; the drafts list (h/note-questions.tsx, 228) is shared with A15.
-- Lost if cut: three to five drafts at once from a whole note.
-- Defence (Q2): this is "Make a card" for a whole note; it is the bulk version, not a second idea. The unasked offer is the
-  real fat.
-- Verdict: Rename to "Make cards from this note"; cut the unasked offer.
-
-### "Change kind…" and its six kinds  (B14)
-- Where: every row menu (lib/one-or-many.ts) and Details (captures-view.tsx:1177); kinds at
-  components/capture-kinds/capture-kind-picker.tsx:41-47.
-- Defence (Q6): "i see all of them as notes". The words are the app's: Quote, Term, Check back.
-- Verdict: Rename the choices to plain jobs: "A task", "Someone's words", "A word to look up", "A link", "Ask me again on a
-  day", with "Note" first.
-
-### The "Check back" kind  (B15)
-- Where: kind picker (capture-kind-picker.tsx:46), its fields (kind-fields.ts:63-68), its page part (h/kind-back.tsx, 117).
-  Beside it: "Remind me" (h/items-view.tsx:1717), "Hide until…" (lib/tasks.ts:556), `@1y` letters.
-- Cost to keep: about 170 lines: kind-back.tsx 117 and 71 mentions in 16 files (feed, captures, insight-checks, import,
-  properties). Tests: keep-walk, search-kinds (standing); insight-checks, properties (unit).
-- Lost if cut: a question that comes back on a day with a place for the answer. Existing check-backs are the person's data
-  and must be carried into "Remind me" with their question.
-- Defence (Q2, Q6): a fourth way to make a note come back later, taught as a kind.
+#### 6. The "Check back" kind (B15)
+- Where: kind picker (components/capture-kinds/capture-kind-picker.tsx:46), its fields (kind-fields.ts:63-68), its page part (h/kind-back.tsx, 117). Beside it: "Remind me" (h/items-view.tsx:1717), "Hide until…" (lib/tasks.ts:556), `@1y`.
+- Lines: about 170 (kind-back.tsx 117 and 71 mentions in 16 files).
+- Owner's use: 0 notes of that kind.
+- Fixes so far: 28 commits, 8 read as fixes. Tests: keep-walk, search-kinds, calendar-keys (standing); insight-checks, properties (unit).
+- Defence: Q2, Q6. A fourth way to make a note come back later, taught as a kind. Existing check-backs (anyone's) carry into "Remind me" with their question.
 - Verdict: Fold into "Remind me", with an optional question.
 
-### The Link kind's "Status" and "Rating"  (B16)
-- Where: kind-fields.ts:56-58; filtered in the Inbox (captures-view.tsx:1322-1364).
-- Cost to keep: about 15 lines. Tests: none.
-- Lost if cut: a reading status on a saved link. Queue holds "to read" (G B).
-- Defence (Q2): a second reading list and a third rating scale.
-- Verdict: Cut both fields; leave saved values in place.
-
-### Thought bar and "Thoughts on this note"  (B17)
-- Where: the bar under every page (h/thought-bar.tsx, 257; Settings "A thought for later", settings-view.tsx:1293) and the
-  Details list (h/gloss-line.tsx:304).
-- Defence (Q2): one set of dated thoughts behind two doors. The bar writes; Details lists. The list's job can be the bar's
-  clock (it already shows earlier ones, thought-bar.tsx:20-190).
-- Verdict: Fold the Details list into the bar's history. About 40 lines.
-
-### The "Margin" look's source block  (B18)
-- Where: ⋯ › Look › "Margin" (page-looks.tsx:68), the source shown at note-extras.tsx:863, beside "said by".
-- Defence (Q2, Q7): the author said twice (owner, 7 Dec); the margin "said it was for their notes" and could not be clicked
-  into (12 Dec item 10). Margin notes themselves (⌥⌘M) work and stay. The "In the margin" people panel is a different thing
-  (Writing pages only, h/items-view.tsx:1447-1453) and stays.
-- Verdict: Fold the source into "said by"; the Margin look keeps margin notes only. About 30 lines.
-
-### "How I got here" and "Linked from"  (B19, reworked)
-- Where: "How I got here" is the trail of notes you clicked through this time (h/came-by.tsx:11-16); "Linked from" is an
-  island in Details listing notes that link here (h/lineage.tsx:127-131), the same list the foot shows as "N linked
-  mentions" (h/mentions.tsx:180).
-- Cost to keep: 5 lines plus the `linked` read in src/main/haligtree.ts:2288.
-- Defence (Q2): the first list was wrong to pair these two: the trail is navigation, not a duplicate. The real duplicate is
-  "Linked from" against the foot's linked mentions, one page apart.
-- Verdict: Keep "How I got here" and "Family"; cut "Linked from" from Details.
-
-### Details' "Weather then" and "Caught on"  (B20)
-- Verdict: Keep (dropped). Opt-in, shown only when there is a value (captures-view.tsx:1232-1233); quiet facts, no chore.
-
-### "Hide until…" on notes  (B21)
-- Where: every note's row menu (lib/tasks.ts:556-563).
-- Defence: "Hide until" takes a note out of the Inbox until a day (an Inbox triage step); "Remind me" sends a notice and
-  leaves it where it is. Readable apart.
-- Verdict: Keep (dropped).
-
-### NEW: "Scrapbook look"
-- Where: ⋯ › Look › "Scrapbook look" / "Plain look" (h/scrapbook.tsx, h/note-extras.tsx:699, :722, :854).
-- Cost to keep: about 90 lines: scrapbook.tsx 42, assets/main.css:2547-2585, menu-icon-rules.ts:85, :135, the `_scrapbook`
-  key in property-strip.tsx:42 and lib/property-sorts.ts:13, the lean read in haligtree-editor.tsx:1701 (shared with
-  stickers). Tests: together-looks (qa/together-looks.mjs:245, :362).
-- Lost if cut: a note's pictures shown askew with tape on a warmer page. Stickers stay for that kind of play.
-- Defence (Q4): tape and tilted prints over the person's own pictures, the same family as the crumpled paper ("tacky",
-  cut), Book furniture ("ugly", cut) and Subject and date ("tacky looking clutter", cut).
-- Verdict: Cut.
-
-## J. Onboarding and help
-
-### Tour, beside Getting started  (J1)
-- Where: the tour, five stops (h/tour.tsx:21-25), from Settings › Help "Show me around" (settings-view.tsx:1581), Home's
-  page hint (h/page-hint.tsx:208) and Getting started's own step "Take the tour of where things are"
-  (h/getting-started.tsx:42, :96). The tour's last stop is Getting started (tour.tsx:25).
-- Cost to keep: about 160 lines: tour.tsx 152, the `data-tour` marks (home.tsx:2972, :3140, getting-started.tsx:112) and
-  `data-touring` checks (page-hint.tsx:106, :113, :228). Tests: settings-walk (standing).
-- Lost if cut: five pointers at the sidebar's Inbox, Review, ⌘K. Getting started's steps do each of those things for real.
-- Defence (Q2): two first-run guides that send you to each other; the checklist teaches by doing, the tour by pointing.
-- Verdict: Cut the tour and its step; keep Getting started, page hints and Powers.
-
-### Easter eggs  (J2)
-- Where: h/welcome-eggs.ts (40), h/ink-line.tsx (190, shown from review-view.tsx:689).
-- Defence: hidden, never in anyone's way, part of "alive". No question fails.
-- Verdict: Keep (dropped).
-
-### Sandbox "Freshen"  (J3)
-- Where: the label on a notice when the example book's dates are over a week old (h/sandbox.tsx:312); it runs
-  `resetSandbox`, the same as "Reset the sandbox".
-- Cost: one word. Defence (Q3): one action, two names.
-- Verdict: Rename to "Reset the sandbox".
-
-### "Show the welcome again", five doors  (J4)
-- Where: app menu (src/main/app-menu.ts:56), sidebar space menu (home.tsx:2530), book menu (home.tsx:3749, with a peek in
-  h/menu-peeks.tsx:138), ⌘K (home.tsx:2734), Settings › Help (settings-view.tsx:2356). ⌘K also has "Show the welcome in the
-  sandbox" (home.tsx:2736, lib/onboarding.ts:85), made to compare welcomes.
-- Cost to keep: about 4 lines for the two menu rows, about 12 for the sandbox row.
-- Defence (Q5): a once-a-year action in two everyday menus.
-- Verdict: Cut from the sidebar and book menus, and the sandbox row from ⌘K; keep the app menu, Settings and ⌘K.
-
-### NEW: Settings › Help "What pages are for"
-- Where: settings-view.tsx:2367-2370, a switch and "Show them again".
-- Cost to keep: about 5 lines. Tests: none.
-- Lost if cut: turning off one-time lines before they show. Each shows once and is gone.
-- Defence (frame rule): a setting nobody needs, for hints that already go away by themselves.
-- Verdict: Cut the switch; keep "Show them again".
-
-## Counts
-
-What counts: one heading above the owner can rule on. Existing: 42 in this share (A 17, B 21, J 4).
-- Existing kept as a cut, fold or rename: 33 of 42 (78.6%): cut 17 (A2, A4, A5, A12, A17, B1 to B8, B16, B19 reworked,
-  J1, J4), fold 10 (A3, A6, A11, A14, A15, B10, B11, B15, B17, B18), rename 6 (A9, A10, B12, B13, B14, J3). A4 and A5 are
-  one cut in the text above.
-- Existing dropped (keep): 9 of 42 (21.4%): A1 (not dead code), A7 (owner asked for it), A8 (the only keyboard way), A13
-  (the plainer of two switches; the palette goes instead), A16 (the owner codes in notes), B9, B20 (opt-in), B21 (different
-  jobs), J2.
-- New found: 2 (Scrapbook look; "What pages are for"). Also found inside existing items: the unasked "Make study
-  questions" offer (B13) and "Show the welcome in the sandbox" (J4).
-
-Lines the share's cuts and folds would remove: about 4,450. Most of it, about 3,030 (68%), is the dead fixed toolbar (A17);
-then Painted and torn edges about 385, Rate it about 171, Check back about 170, the tour about 160, Scrapbook look about
-90, Why I kept this about 66, Focus mode about 60, the rest under 50 each.
-
-## Not sure (owner's look)
-- "Dictionary entry" look for a word (page-looks.tsx:69): the third of the five commonplace looks still in; quieter than
-  the two removed, and it serves the Term kind. No case strong enough to list.
-- The rewording card before "Keep as… Capture / Gem" (h/reword.tsx; ⌃⌘C, ⌃⌘I): a step before every keep, which may be a
-  chore (Q1) or the point (writing it in your own words). The owner's call.
-
-
-## Part B: Settings, menus, keys and windows
-
-
-Read whole: src/renderer/src/components/haligtree/settings-view.tsx (3,373 lines, every row), the menu builders
-(src/main/app-menu.ts, the Dock and menu bar menus and the keys from anywhere in src/main/index.ts), quick capture's
-⋯ menu (src/renderer/src/App.tsx:2695-2730), ⌘K's list (src/renderer/src/home.tsx:2700-2870) and lib/shortcuts.ts.
-Paths: SV = src/renderer/src/components/haligtree/settings-view.tsx, h/ = src/renderer/src/components/haligtree/,
-IDX = src/main/index.ts. "Standing probes" = the 53 in qa/standing.txt; "unit tests" = test/*.ts. Line counts are
-the lines that would go; "about" where a feature's reads are spread through other files.
-
-Two findings change the first list: the owner asked for "Sidebar style" in the sidebar's menu (home.tsx:2516, "the
-owner, 9 Dec ... 'add'"), so C15's style half and C16's style half are dropped; and the owner uses the lightsaber
-progress bars (work-waiting.md:567, 7 Dec), so "Progress bars" leaves C3.
-
----
-
-## Settings > Appearance > Colours
-
-### "Turn the dial"  (existing C5)
-- Where: SV:753, a row set in under "Theme"; the welcome uses the same dial (h/theme-dial.tsx). ⌘K "Change theme…", "Next theme" and every "Theme: name" already step through themes (lib/theme.ts:398-416).
-- Cost to keep: SV:753 and ThemeDialRow SV:1893-1918 (27 lines) in Settings; h/theme-dial.tsx 321 lines stays for the welcome. Tests: none in standing probes or unit tests.
-- Lost if cut / what does it instead: nothing; the tiles one row up (SV:749) pick the same 14 themes, and ⌘K walks them.
-- Defence (Q2): the same choice drawn twice, one under the other, on one screen. The dial earns its place in the welcome, where it is the moment; in Settings it is a second picker for the tiles above it.
-- Verdict: Cut from Settings (27 lines); keep it in the welcome.
-
-### "Preview on hover" switch on Theme  (existing C6)
-- Where: SV:749-752, the switch beside "Theme"; settings.themePreview read in 2 files.
-- Cost to keep: 4 lines in SV, the two-way logic in ThemeTiles (settings-show.tsx:100-159, about 10 lines of it). Tests: none.
-- Lost if cut / what does it instead: the person loses the choice of how the picker behaves; one fixed way (point to try, click to keep, leave to put back) does both jobs.
-- Defence (Q5, frame rule): a setting about how a setting behaves. Nobody looks for it, and its note changes its own words depending on it (SV:749), which is a sign it is a knob on the frame.
-- Verdict: Cut (about 15 lines); keep hover-to-try.
-
-### "Dark frame", "How dark", "Grain", "Tabs fade into the bar"  (existing C7)
-- Where: SV:755-770. darkFrame read in 5 files, frameGrain 6, frameDepth 4, tabsFade 3. "How dark" and "Grain" grey out under "Dark frame" with a "Turn on Dark frame" link (SV:764, :768).
-- Cost to keep: 16 lines in SV; DarkFrame context and Win samples in settings-show.tsx:972-1040; the CSS for depth and grain. Tests: none.
-- Lost if cut / what does it instead: the depth slider and grain go; one dark frame, at its 75 default, with grain on, stays as "Dark frame" on or off.
-- Defence (Q4, frame rule): four rows for the strip round the page. "Tabs fade into the bar" is not even about the frame but sits between its rows, so the island reads mixed.
-- Verdict: Fold into "Dark frame" on or off; cut "How dark", "Grain", "Tabs fade into the bar" (about 30 lines in Settings, more in CSS).
-
-### "Smooth scrolling"  (NEW)
-- Where: SV:758-760, between "Dark frame" and "Tabs fade". "Motion" (SV:803-806) is the switch for everything that eases.
-- Cost to keep: 3 lines in SV; settings.smoothScroll read by useSmooth (h/ui.tsx). Tests: none.
-- Lost if cut / what does it instead: someone who wants instant scrolling turns "Motion" off, which already makes "everything appear at once" (SV:803).
-- Defence (Q2): the app's own rule is that every move glides; a second switch for scroll alone beside "Motion" is the same choice twice.
-- Verdict: Fold into "Motion" (3 lines plus one read).
-
-## Settings > Appearance > Layout
-
-### The frame rows  (existing C3, trimmed)
-- Where: SV:821-906, 17 rows: "Dim when you leave" :822, "Highlights" :825, "Tag look" :827, "Rule under the title" :831, "Pictures on film" :835, "Icons" :840, "Folders" :842, "Contents style" :844, "Coloured icons" :846, "Postcards" :854 and "Postcard border" :858, "Tilt pictures in notes" :860, "Link pictures" :864, "Margin marks" :866, "Session bubble" :873, "Bubble sits" :881, "Steps aside for the pointer" :885, "Shapes on decks" :898. The welcome's "Yours" step offers some again (h/welcome-yours.tsx:74-94).
-- Cost to keep: about 85 lines of rows in SV; their samples and choice lists in settings-show.tsx (highlights :488-506, tag look :507-530, paper :531, folders :422-436, contents :437-462, icons :463-487, postcards :395-410, bubble :262-322, pill sits :1097-1111, step aside :1112-1126): about 300 lines; then each look's second drawing where it is used (postcards read in 7 files, tagLook 4, menuIcons 4, iconColour 4, folderLook 3, tocStyle 4, linkPictures 3, deckShapes 3, tiltPictures 3, filmPictures 3, paperRule 3). Tests: none in standing probes or unit tests for any of these keys.
-- Lost if cut / what does it instead: each loses its other look; the app keeps the one the owner sees today (the defaults). "Contents style" has an owner history (item 105, work-waiting.md:106) but the owner asked for the rail, not a choice.
-- Defence (Q4, frame rule): 17 rows that redraw the frame another way, none helping anyone read, write, find or remember. Every second look doubles the screens to check: a change to tags has to be checked Solid and Dot, in every theme and every style.
-- Verdict: Cut to one look each (about 385 lines in Settings plus the second drawings). Dropped from this item: "Progress bars" (the owner uses the lightsaber bars, work-waiting.md:567), "Paper" plain/dots/grid (a writing surface, Obsidian and GoodNotes parity), "Pictures in notes" size, "Pictures in lists", "New" button.
-
-### "Covers" and "Torn edges"  (existing C4)
-- Where: SV:893-897; torn edges are on by default (coverTorn !== false, h/grain.tsx:148) and offered again in the welcome (h/welcome-yours.tsx:94, h/welcome.tsx:1894).
-- Cost to keep: 5 lines in SV, the torn mask in h/grain.tsx, the welcome's row. Tests: none.
-- Lost if cut / what does it instead: square tiles; "Covers" itself stays (a note with no picture needs some face).
-- Defence (Q4): the owner called torn edges "trashy" (14 Dec, site) and cut the crumpled paper as "tacky". It is on by default, so every new person meets it first.
-- Verdict: Cut "Torn edges" (about 20 lines across three files); keep "Covers".
-
-### "Your photo" bio field and "Avatars"  (existing C25)
-- Where: SV:902-906; the bio field inside YourProfile SV:3091-3123.
-- Cost to keep: about 15 lines of the bio field; settings.bio. Tests: none for this field ("bio" in test/ and in anki-apkg.mjs, sandbox-works.mjs is the word inside "biology" and the like).
-- Lost if cut / what does it instead: a line of text about yourself shown on your own card in People; you are the only reader of this book.
-- Defence (Q1): a profile for a book with one person in it is a form to fill that pays nothing back.
-- Verdict: Cut the bio (about 15 lines); keep the photo and "Avatars" (the Feed's faces need one look; two is fine and cheap).
-
-### "Blurring" does two jobs and switches off two other rows  (NEW)
-- Where: SV:807-810 "Blurring" ("Private notes stay blurred ... New words fade in from a blur"). "Dim when you leave" is disabled while it is off (SV:823), and "Dim quick capture" is disabled unless both it and "Dim when you leave" are on (SV:923), though its greyed line names only Blurring (SV:921).
-- Cost to keep: the coupling is 2 lines; the confusion is the cost. Tests: none.
-- Lost if cut / what does it instead: nothing is lost by renaming and un-coupling.
-- Defence (Q3, Q7): one switch called "Blurring" hides private titles and also fades new words in, and quietly greys out two dimming rows. A person turning off the word fade loses their privacy blur and their dim, and the dim's own row blames the wrong switch.
-- Verdict: Rename to "Blur private notes", move the word fade under "Motion", and let the dims stand alone (see C13).
-
-## Settings > Appearance > Window placement (quick capture)
-
-### "Dim quick capture" beside "Auto-close quick capture"  (existing C13)
-- Where: SV:918-924; "Close when you click away" again in quick capture's ⋯ (App.tsx:2712).
-- Cost to keep: 7 lines in SV, BoxDimPreview in h/capture-previews.tsx (part of its 183 lines). boxDim read in 3 files, boxAutoHide 5. Tests: none.
-- Lost if cut / what does it instead: one choice, "When you click away: close, dim, or stay", covers all three.
-- Defence (Q3): two answers to one question on adjacent rows. Worse, "Dim quick capture" shows ticked by default yet does nothing until "Dim when you leave" (off to start) and "Blurring" are on (SV:923), so most people see an on switch that is dead.
-- Verdict: Fold into one three-way choice (net about 10 lines fewer).
-
-### "Keep quick capture centred"  (NEW)
-- Where: SV:914-917. It only acts when the side panel opens, and the side panel is off to start (SV:167, `useStoredFlag('boxPanel', false ...)`).
-- Cost to keep: 4 lines in SV, CentredPreview in h/capture-previews.tsx, boxCentred in 2 files. Tests: none.
-- Lost if cut / what does it instead: the box always grows both ways, as it does today by default.
-- Defence (Q5, frame rule): a setting for a case most people never reach, about which way a window grows.
-- Verdict: Cut (about 25 lines with its preview).
-
-### Two tab systems in quick capture  (existing C14)
-- Where: "Side panel in quick capture" SV:166-174 (Inbox, Tasks, Review, Saved, Recent, ⌃1 to ⌃5, shortcuts.ts:111-115); "Glance tabs" SV:934-937 (Write, Notes, Today, Calendar, Review, ⌃⌥1 to ⌃⌥3 and ⇧⌘[ ], shortcuts.ts:116-120); "Quick capture tabs" SV:987 picks and orders the side panel's.
-- Cost to keep: 17 lines in SV; SidePanelPreview and GlancePreview in h/capture-previews.tsx; two sets of keys (10 rows on the ? sheet); the glance tabs only work with "One line to start" on (SV:934, :936), the side panel only with it off (SV:169). Tests: none name either.
-- Lost if cut / what does it instead: one row of tabs, which can be on the one line or beside the box.
-- Defence (Q2, Q5): two ways to see Review and a today list inside one small window, each with its own keys, each switched off by the other's setting. A person cannot predict which one they will get.
-- Verdict: Fold into one tab row with one key set (about 60 lines of Settings and preview, more in App.tsx).
-
-## Settings > Appearance > Sidebar and tabs
-
-### "Sidebar side" in three places  (existing C15, narrowed)
-- Where: Settings SV:953-954; the space menu home.tsx:2514-2515; the book menu home.tsx:3695-3710; the welcome h/welcome-yours.tsx.
-- Cost to keep: about 20 lines in home.tsx for the two menu copies. Tests: none.
-- Lost if cut / what does it instead: Settings and the welcome keep it.
-- Defence (Q5): a choice made once, offered in two right-click menus every day. Dropped from this item: "Sidebar style", which the owner asked to have in the menu (home.tsx:2516, 9 Dec, "add").
-- Verdict: Cut "Sidebar side" from the two menus (about 20 lines); leave "Sidebar style" where the owner put it.
-
-### "Page tabs: Plain / Boxed"  (existing C16, narrowed)
-- Where: SV:946-948, TabLookSample SV:3291-3305; tabLook read in 3 files.
-- Cost to keep: 18 lines plus the second drawing of every page's tabs. Tests: none.
-- Lost if cut / what does it instead: one tab look.
-- Defence (Q4, frame rule): how a tab is drawn is the app's job, not the person's. "Sidebar style" is dropped (owner's ask, above).
-- Verdict: Cut "Page tabs" (about 30 lines).
-
-### "Page previews" hover cards  (NEW)
-- Where: SV:961-964; every sidebar place and Tags wears it (home.tsx:3136-3173, :3268-3273). h/page-peeks.tsx:13-16 says what it shows: "a small picture of the page with made-up rows from lib/examples.ts, and one line on what the page is for".
-- Cost to keep: h/page-peeks.tsx 300 lines; 4 lines in SV; the wrappers in home.tsx. Tests: none in standing probes or unit tests.
-- Lost if cut / what does it instead: a hover card. The page itself is one click away; "What pages are for" (SV:2368) already says what a page is for, once, the first time you reach it.
-- Defence (Q4, and "a label that explains the page"): a card of made-up rows that pops up over the sidebar every time the pointer rests on a place. The owner already asked to "remove all instances" of a hover tip that repeats a folder's name; this is the same thing, bigger.
-- Verdict: Cut (about 310 lines).
-
-### "Writing's groups in the sidebar" and "Gems' groups in the sidebar"  (NEW)
-- Where: SV:965-981, one row each.
-- Cost to keep: 17 lines in SV; sidebarFolders read in 3 files. Tests: none.
-- Lost if cut / what does it instead: one switch, "Groups in the sidebar", does both lists.
-- Defence (Q5): two rows for the same choice about two lists; nobody wants groups shown for one list and hidden for the other often enough to need a row each.
-- Verdict: Fold into one switch (about 10 lines fewer).
-
-## Settings > Appearance > Text
-
-### "Notes only" font switch  (NEW)
-- Where: SV:998-1000, under "Text font" (SV:990), whose note says the font is for "notes, lists and menus"; "Notes only" says "the app's own words stay in Fraunces", while "Text font"'s more says the Mac's own font is the start.
-- Cost to keep: 3 lines; fontNotesOnly read in 3 files. Tests: none.
-- Lost if cut / what does it instead: the app's words follow the picked font, or (the simpler fix) the picked font is always for notes only.
-- Defence (Q3): two rows that together decide one thing, and their notes disagree about which font the app's words use.
-- Verdict: Fold into "Text font" with one fixed rule (3 lines plus the CSS branch).
-
-## Settings > Scenery
-
-### "What plays for each" and Giphy  (existing C11)
+#### 7. "What plays for each" and Giphy (C11, with the "Try a celebration" half of D13)
 - Where: SV:1019-1026; CelebrationPicks SV:2416-2576, FileThumb and FileKind :2577-2599, GiphySearch :2600-2678, GiphySettings :2697-2714, GiphyFavourites :2716-2772; ⌘K "Try a celebration" (home.tsx:2737).
-- Cost to keep: about 360 lines in SV; src/main/giphy.ts 276 lines; src/main/moment-source.ts 23. Settings: celebrationPicks, celebrationSources, giphyPins, giphyWords, giphyKey, giphyStars. Tests: test/moment-source.test.ts (one unit test, goes with it). No standing probe.
-- Lost if cut / what does it instead: choosing a different picture per moment. "Celebrate milestones" on or off, with the app's drawing and confetti, stays (owner: confetti "keep it", 7 Dec).
-- Defence (Q1, Q4, Q5, selling rule): 13 rows of choices for something meant to be rare. Giphy's default search is "ed edd n eddy celebrate" (giphy.ts:39), clips of a cartoon the app may not ship, and a sold build has no key: the built-in one comes from a git-ignored .env.local (giphy.ts:28-35, commit 953f93a6b), so for a buyer the Giphy rows do nothing until they paste their own key.
-- Verdict: Cut the per-moment chooser, the Giphy rows and main/giphy.ts (about 660 lines); keep "Celebrate milestones" and "Celebrations folder".
-
-### Scenery's eight rows  (existing C12, widened)
-- Where: "Where they show": "When there is nothing to do", "Journal", "Recaps", "Focus" (SV:1028-1039); "How they look": "Match the hour" (:1041), "Dimness" (:2296-2311), "Film grain" (:1045); plus "Another picture" (:1010).
-- Cost to keep: about 45 lines in SV; sceneryRest, sceneryToday, sceneryRecap, sceneryFocus each read in 3 files. Tests: qa/settings-walk.mjs:305-320 checks "Focus" under Where they show (a probe step to change).
-- Lost if cut / what does it instead: per-place control. "Scenery" on or off and "Folders" stay; "Show another" stays.
-- Defence (Q5): seven switches and a slider for where and how paintings show, each greyed until "Scenery" is on. The owner removed the home banner and the glass glare; the same taste says one switch.
-- Verdict: Fold into "Scenery" on or off plus its folders (about 40 lines); update the settings-walk step.
-
-## Settings > Sound
-
-### "Gleam on the bubble" and "Smoke in the bubble"  (existing C8)
-- Where: SV:1200-1207, under Sound though they are pictures; read in h/focus-pill.tsx:660, :1438, :1521.
-- Cost to keep: 8 lines in SV; MiniBubble's gleam and smoke (settings-show.tsx:262-310, about 20 lines of it); Wisps and the gleam timer in focus-pill.tsx (about 40 lines). Defaults on (src/main/haligtree.ts:332, :334). Tests: none.
-- Lost if cut / what does it instead: the bubble without a moving shine; its filling circle still shows time passing.
-- Defence (Q4): decoration, filed in the wrong section, on by default.
-- Verdict: Cut both (about 70 lines).
-
-### "Session sound" and "Clock under cinematic sounds"  (existing C9, reworded)
-- Where: SV:1182-1198, SessionSounds SV:3262-3290; lib/sound.ts:1046-1063 lists 14 sounds, not 12: 7 clocks and 7 cinematic ("Ominous" and "Deep drone" were missed).
-- Cost to keep: about 50 lines in SV and sound.ts; 9 sound files in src/renderer/src/assets/sounds, 1.32 MB. Tests: qa/focus-wave.mjs:64 checks ticking is on (stays either way).
-- Lost if cut / what does it instead: the tense sounds. The comment at sound.ts:1047-1048 says the cinematic ones are "the ones the user chose (17 Nov)", so this is the owner's own pick.
-- Defence (Q5): 14 choices for a ticking clock is a menu thicker than it needs; but cutting the owner's chosen sounds needs their yes.
-- Verdict: Cut to three clocks, and cut "Clock under cinematic sounds"; the cinematic set is the owner's call (they chose it).
-
-### "Sound pack"  (existing C10)
-- Where: SV:1209-1215, h/sound-packs.tsx 139 lines, lib/sound.ts:487-505 (10 packs).
-- Cost to keep: about 160 lines. soundPack read in 5 files. Tests: none.
-- Lost if cut / what does it instead: seven of ten characters (Retro, Arcade, Industrial and the like).
-- Defence (Q5): ten sound characters is a store, not a setting; "Calm" is the one written to sound like a Mac (sound.ts:497).
-- Verdict: Cut to three (about 100 lines).
-
-### Sound switch in the tab row  (existing D15, moved here)
-- Where: home.tsx:3866 `<SoundToggle>`; h/ui.tsx:3440-3578. Sounds also in Settings (SV:1149), ⌘K "Turn sounds on/off" and quick capture's ⋯ ('sounds', App.tsx:2699).
-- Cost to keep: 139 lines (it holds a press-and-slide volume control). Tests: none.
-- Lost if cut / what does it instead: a one-click mute on screen; ⌘K and Settings remain.
-- Defence (Q5): a button for the app's own frame on every page, the fourth door to one switch.
-- Verdict: Cut (about 140 lines).
-
-## Settings > What comes back to you
-
-### "Name long notes for me" and its banner  (existing C19)
-- Where: SV:1079 (LongNamesSetting, h/long-names.tsx:112-140); the banner "A shorter name: …? Use this name" in h/note-offers.tsx:340-350 and :514-535.
-- Cost to keep: about 70 lines across the two files (RecordingNames in long-names.tsx stays, Review uses it). nameLong read in 3 files. Tests: none.
-- Lost if cut / what does it instead: Hal AI's suggested short name; the person renames by clicking the title.
-- Defence (Q8, Q1): an automatic guess shown as a banner between title and writing, the kind the owner called "noise after the first time" (item 16). The owner leaned to cutting it.
-- Verdict: Cut (about 70 lines).
-
-### "Time as dots", "Show the time gone in the Journal" and the menu bar's "Time gone"  (existing C20)
-- Where: SV:1259-1262 and :1480-1483; h/time-gone.tsx 36 lines used by h/home-view.tsx:6 and h/day-moments.tsx:2; menu bar submenu IDX:5803-5812, drawn by drawTempus and tempusBar IDX:5549-5649.
-- Cost to keep: about 160 lines (100 in main for the menu bar pictures). Tests: test/goal-days.test.ts names "time gone" for goals (goals keep their own line; not this).
-- Lost if cut / what does it instead: a percent of the day, week, month and year gone. Each goal keeps its own days left.
-- Defence (Q4): it helps nobody read, write, find or remember, and shows in three places with two settings.
-- Verdict: Cut all three (about 160 lines); or, if the owner likes the menu bar's, keep that one and cut the setting "Time as dots".
-
-### Seven routines for one pile  (existing C21)
-- Where: "Morning sort" SV:1306, "Daily tidy" :1320, "Deciding day" :1329, "Close the day" :1274, "Habits and goals together" :1325, "Back after a while" :1316, "Welcome back" :1285.
-- Cost to keep: about 70 lines of rows; each routine's own page or prompt elsewhere (weeklyReview read in 6 files, backLine 7). Tests: qa/keep-walk.mjs uses Deciding (stays if folded into the evening close).
-- Lost if cut / what does it instead: separate triggers. A morning look and an evening close cover sorting, tidying and deciding.
-- Defence (Q2, Q5): seven names for "look at what piled up", each with its own time. Nobody can say from the names how "Morning sort", "Daily tidy" and "Deciding day" differ.
-- Verdict: Fold into two (a morning look, an evening close); "Back after a while" and "Welcome back" stay as they say what happened, not ask for work.
-
-### "Evening at sunset" beside "Close the day"'s time and "Day ends at"  (existing C22, corrected)
-- Where: h/sun-setting.tsx:19-73 (its own row with a "Sunset in" island); it only sets "Close the day"'s time to 'sunset' (sun-setting.tsx:70), the same value the time field at SV:1275 edits. "Day ends at" (SV:1312) is a different value (dayEnd, hours left for tasks).
-- Cost to keep: 73 lines in sun-setting.tsx, lib/sun.ts 41 (eveningAt also used by "For tomorrow"). Tests: test/sun.test.ts (stays: the sunset choice stays).
-- Lost if cut / what does it instead: nothing: "At sunset" becomes a choice in "Close the day"'s own time field.
-- Defence (Q3): two rows that set one value, and a third clock nearby with a near-same name.
-- Verdict: Fold "Evening at sunset" into "Close the day" (about 60 lines); see the next item for "Day ends at".
-
-### "A working day" beside "Day ends at"  (NEW)
-- Where: SV:1312-1314 "Day ends at" ("Today counts the hours left until then"); SV:2898-2913 "A working day" ("About how many hours a day holds"), both in "Every day".
-- Cost to keep: about 20 lines; workHours and dayEnd. Tests: none.
-- Lost if cut / what does it instead: one "A day holds" number; the hours left come from it.
-- Defence (Q3): two rows that each say how much a day holds, by an end time and by a number of hours, next to a third clock ("Close the day"). A person cannot tell which one Today's "hours left" uses.
-- Verdict: Fold into one (about 15 lines).
-
-### "Inbox shows", "Put away captures I haven't sorted after", "Put away everything before"  (NEW)
-- Where: SV:3015-3035, :3037-3061, :3063-3089; and "A clean slate" "Start fresh…" (SV:1575-1577, h/start-fresh.tsx) which archives almost everything.
-- Cost to keep: about 75 lines in SV. Tests: qa/start-fresh.mjs covers Start fresh (stays).
-- Lost if cut / what does it instead: "Put away everything before" is a one-time sweep living among settings; "Start fresh" is the same act for everything. "Inbox shows" (hide after N days) and "Put away after N days" are two timers on one pile.
-- Defence (Q2, Q3): three rows and a fourth page that all mean "get old captures out of my way", two by days and two by a date.
-- Verdict: Fold "Put away everything before" into "Start fresh" (a date on it), and "Inbox shows" into "Put away … after" (about 40 lines).
-
-### "Newest reaches back"  (NEW)
-- Where: SV:1242-1245, a 1 to 30 day slider for the ⇧⌘Y panel.
-- Cost to keep: 4 lines; recentDays in 3 files. Tests: none.
-- Lost if cut / what does it instead: the panel lists a fixed week, as it does by default.
-- Defence (Q5): a setting nobody would change; the panel scrolls.
-- Verdict: Cut (4 lines plus reads).
-
-### "What the Week page shows"  (NEW)
-- Where: SV:1497-1503, four switches that the row says are "The same switches as the Week page's ⋯ menu".
-- Cost to keep: 7 lines. Tests: qa/week-walk.mjs works the Week page's own menu (stays).
-- Lost if cut / what does it instead: the Week page's ⋯ does the same, where you see the effect.
-- Defence (Q2): the row's own note says it is a copy.
-- Verdict: Cut from Settings (7 lines).
-
-### "Hide from recordings" with four switches  (existing C17)
-- Where: SV:1380-1393; ⌘K "Hide from recordings" (home.tsx:2778); quick capture ⋯ "Show in screen recordings" (App.tsx:2714).
-- Cost to keep: 14 lines in SV; inRecordings per window, read in 6 files. Tests: none.
-- Lost if cut / what does it instead: hiding one kind of window and not another.
-- Defence (Q5): five rows for "keep Haligtree out of my screen share"; ⌘K already does all at once.
-- Verdict: Fold into one switch (about 12 lines fewer).
-
-### "Sticky note material": paper or glass  (NEW)
-- Where: SV:1376-1378, stickyChoices settings-show.tsx:867-906.
-- Cost to keep: about 40 lines in Settings; the glass drawing of stickies and goal cards. Tests: none.
-- Lost if cut / what does it instead: the see-through glass look; paper stays.
-- Defence (Q4, frame rule): the owner removed "the glass glare", and the look rules keep layered surfaces solid (no backdrop blur). Glass stickies over a busy desktop are harder to read.
-- Verdict: Cut glass, keep paper (about 40 lines plus the glass branch).
-
-## Settings > Writing
-
-### "Spellcheck in the Journal" and "Spellcheck in Writing"  (NEW)
-- Where: SV:1092-1097, two rows under "Spellcheck".
-- Cost to keep: 6 lines; spellJournal and spellWriting in 3 files each. Tests: none.
-- Lost if cut / what does it instead: spellcheck off in one place and on in the other; the right-click on a word still says "Ignore".
-- Defence (Q5): three switches for one checker.
-- Verdict: Fold into "Spellcheck" (6 lines plus reads).
-
-### "Files in the / menu"  (NEW)
-- Where: SV:1084-1086, off by default; its own note says "type /files to see them there all the same".
-- Cost to keep: 3 lines; slashFiles read in 5 files. Tests: none.
-- Lost if cut / what does it instead: /files, as the row says.
-- Defence (Q2): the row tells you the setting is not needed.
-- Verdict: Cut (3 lines plus reads).
-
-### "Where your notes come from"  (NEW)
-- Where: SV:1552-1555 and FromStat SV:211-240.
-- Cost to keep: about 35 lines; captureApps; a count query in main. Tests: none.
-- Lost if cut / what does it instead: a tally of which apps and pages your notes came from. Each note already keeps its app and page on its chip (the row's own more, SV:1552).
-- Defence (Q4): a statistic nobody acts on, behind a switch.
-- Verdict: Cut (about 35 lines plus the query).
-
-## Settings > Tasks
-
-### "Focus timer and site blocking"  (existing C24)
-- Where: SV:1470-1477, SiteBlockGroup SV:2946-3013, "Breaks and sleep" SV:1511-1521, the bubble rows in Layout and Sound.
-- Cost to keep: h/site-block-field.tsx 400 lines, src/main/site-block.ts 712, about 70 in SV. Tests: test/site-allow-only.test.ts, test/site-hosts.test.ts; probes focus-overrun, focus-wave, settings-walk:206-231.
-- Lost if cut / what does it instead: blocking sites during a session; the timer stays.
-- Defence (Q4): PRODUCT.md says "a book for what you are learning, not a workspace for what you are doing". It is off by default, so it costs a new person nothing; it is a direction call.
-- Verdict: Owner's call; if trimmed, cut site blocking (about 1,180 lines and two unit tests).
-
-### Two keys taken from the whole Mac while the focus timer is off  (NEW)
-- Where: IDX:7870-7872 take ⌃⌥⌘= and ⌃⌥⌘S for every app on the Mac; askFocus (IDX:1029-1032) then does nothing "The focus timer turned off". The timer is off by default (SV:714, focusTools === true).
-- Cost to keep: 2 lines; the cost is two chords no other app can use.
-- Lost if cut / what does it instead: nothing while the timer is off.
-- Defence (Q5): keys taken from every app for a feature most people never turn on.
-- Verdict: Fold: take them only while the timer is on (a small change, no lines removed).
-
-## Settings > Your book
-
-### "Reader card"  (existing C23, narrowed)
-- Where: SV:1566-1570 with StampLedger (h/reader-card.tsx:105-230); ⌘K "Your reader card" (home.tsx:2856). The same card is drawn in the welcome (h/welcome.tsx:2015) and in the digest (h/wrap-story.tsx:2638), and the shelf uses ShelfCover (h/books.tsx:7).
-- Cost to keep: about 130 lines (the ledger and the Settings row; the card itself stays for the welcome and digest). Tests: qa/settings-walk.mjs:82-85 checks "Thirty days of Journal" on the ledger (a step to remove).
-- Lost if cut / what does it instead: the stamps ledger. The card lives on in the welcome and the digest, both owner-led.
-- Defence (Q4): a badge about yourself at the top of Settings, the first thing ⌘, shows. Settings should open on something you came to change.
-- Verdict: Cut the Settings row, its ledger and the ⌘K line (about 135 lines); keep the card in the welcome and digest.
-
-## Settings > Import and backups
-
-### "Put the old folders back" / "Move the old folders into Writing"  (existing C1)
-- Where: SV:2073-2081 under "Daily backup"; the one-time notice's Undo (h/folder-picker.tsx:79).
-- Cost to keep: SV:2028, :2073-2081 (10 lines); lib/folders.ts:172-185 (14); src/main/folders.ts:321-345 unmoveFolders and :443-455 the two handlers (38); the folder_move table. Tests: qa/folders.mjs:565 checks the button shows only after a move (a step to remove).
-- Lost if cut / what does it instead: undoing a move made weeks ago. A backup from before the move is kept (the notice says so, folder-picker.tsx:79).
-- Defence (Q1, no migrations in development): a lasting button to undo a one-time move, in the backups island, where nobody looks for folders.
-- Verdict: Cut (about 65 lines and one probe step).
-
-### "Markdown copies" beside "Book as a folder"  (existing C2)
-- Where: SV:1627-1629 ("Markdown copies", on by default, src/main/haligtree.ts:744) under Backups; "Book as a folder" SV:2774-2811 under Import and export, off by default. BookFolder's own comment says it "took the place of 'Keep a Markdown copy'" (SV:2771).
-- Cost to keep: src/main/backup.ts:156-205 (about 50 lines) and 32 calls to writeMarkdown or checkMarkdown elsewhere in src/main. Tests: none name either.
-- Lost if cut / what does it instead: a .md per capture inside the backup folder. "Book as a folder" writes every note, linked, kept up to date, where the person chooses.
-- Defence (Q2, Q3): two switches in two islands that both keep your notes as Markdown files, one on and one off by default; the code already says one replaced the other.
-- Verdict: Fold into "Book as a folder" (about 55 lines plus 32 call sites).
-
-### Three rows to free up space  (NEW)
-- Where: "Saved pages' pictures" SV:3306-3333, "Make pictures smaller" SV:3335-3373, "Unused pictures and files" SV:1617-1619.
-- Cost to keep: about 70 lines; each its own sheet. Tests: qa/settings-walk.mjs:384 opens "Find them" (stays in the folded row).
-- Lost if cut / what does it instead: nothing; one "Free up space" row can list all three with their sizes.
-- Defence (Q5): three rows for one wish, "my book is too big", each with its own words for pictures.
-- Verdict: Fold into one row (about 30 lines fewer).
-
----
-
-## Menus, keys and windows
-
-### File > "New note", "New page", "New note in a small window", and ⌘N "New capture"  (existing D1)
-- Where: src/main/app-menu.ts:73-76; the Dock IDX:5669-5673; ⌘N (lib/shortcuts.ts:136). File > "New note" and the Dock's "New note" make a fresh quick capture box (IDX:5670 "A fresh box, as ⌘N in it makes one"), the same as "Quick capture" one row above; "New page" makes a Writing page (home.tsx:2081).
-- Cost to keep: 2 menu rows. Tests: qa/first-week.mjs and qa/folders.mjs use "New page" (would be renamed "New note").
-- Lost if cut / what does it instead: nothing: "Quick capture" stays; "New note" makes the page.
-- Defence (Q6): note, page and capture are the app's kinds; "i see all of them as notes". Today "New note" does not even make a note page, it opens the box.
-- Verdict: Fold into "Quick capture", "New note" (the page) and "New note in a small window"; rename in two probes.
-
-### "Create more" switch and ⌥C beside ⌥⌘↵  (existing D2)
-- Where: the switch on every quick capture (App.tsx:3119-3127), ⌥C (App.tsx:1782-1795, shortcuts.ts:133), ⌘K line (App.tsx:2582); ⌥⌘↵ "Send, and keep quick capture open for the next" (shortcuts.ts:127).
-- Cost to keep: about 30 lines. Tests: none in standing probes.
-- Lost if cut / what does it instead: a mode that keeps the box open; ⌥⌘↵ does it per send.
-- Defence (Q2): a switch in plain sight on the smallest window, for what one key already does.
-- Verdict: Fold into ⌥⌘↵ (about 30 lines).
-
-### Quick capture ⋯ rows that repeat Settings  (existing D3)
-- Where: App.tsx:2701-2715: "Hide buttons", "Vim keys", "Close when you click away", "Show in screen recordings", "Show private titles" (plus 'sounds' and 'theme' at :2699-2700).
-- Cost to keep: 7 rows. Tests: none.
-- Lost if cut / what does it instead: each is in Settings and ⌘K.
-- Defence (Q5): a menu in a small window with Settings copied into it.
-- Verdict: Cut those rows; keep "Word count", the small window's three and "Window" (about 7 lines).
-
-### Quick capture ⋯ "Raw data" ⌘E  (NEW)
-- Where: App.tsx:2717, "The note as JSON, for the technical".
-- Cost to keep: the row and the JSON view in App.tsx. Tests: none.
-- Lost if cut / what does it instead: seeing a note's stored JSON; "Copy as Markdown" ⇧⌘C and the note's Export give readable copies.
-- Defence (Q4, Q5): a developer tool in the person's menu.
-- Verdict: Cut.
-
-### Menu bar icon: "Import ›" and "Time gone ›"  (existing D4)
-- Where: IDX:5803-5812 ("Time gone") and :5827-5835 ("Import"); also File > Import (app-menu.ts:78-84), Settings and ⌘K.
-- Cost to keep: about 20 lines here (Time gone's 100 lines go with C20). Tests: the tray menu is read by probes only through trayMenu (none name these rows).
-- Lost if cut / what does it instead: File > Import and Settings > Import.
-- Defence (Q5): the tray menu reaches 17 rows; import is a once-a-year act.
-- Verdict: Cut both (about 20 lines).
-
-### Keys from anywhere for stickies: ⌃⌥⌘N, ⌃⌥⌘T, ⌃⌥⌘H  (existing D5)
-- Where: IDX:7866-7869; the menu bar's "Sticky notes" submenu has show, tidy and the fold lines (IDX:5843-5856).
-- Cost to keep: 2 global chords. Tests: test/sticky-menu-icons.test.ts names the fold line (stays in the menu).
-- Lost if cut / what does it instead: tidy and fold by key; both stay in the menu bar's Sticky notes menu.
-- Defence (Q5): three keys taken from every app on the Mac for one feature.
-- Verdict: Keep ⌃⌥⌘N; cut ⌃⌥⌘T and ⌃⌥⌘H as global keys (2 lines and two ? sheet rows).
-
-### G U and G + both open Tasks, Upcoming  (existing D6)
-- Where: lib/shortcuts.ts:80 and :86.
-- Cost to keep: 1 row and its handler. Tests: none.
-- Lost if cut / what does it instead: G U.
-- Defence (Q2): two keys, one page.
-- Verdict: Cut G +.
-
-### ⌘L and ⌥⌘4 both make a checklist; ⌃F and ⌘F both find  (existing D7)
-- Where: lib/shortcuts.ts:176-177 and :149-150. ⌘L also means "Unlock to edit" in Reading (:300), and ⌃F is Vim's page down.
-- Cost to keep: 2 rows. Tests: none.
-- Lost if cut / what does it instead: ⌥⌘4 and ⌘F.
-- Defence (Q2, Q3): spare names for one act, each clashing with another meaning of the same key.
-- Verdict: Cut ⌘L (checklist) and ⌃F (find).
-
-### Throwing quick capture to an edge: ⌃⌥← → ↑ ↓, ⌃⌘C, and the ⌘ two-finger flick  (existing D8)
-- Where: lib/shortcuts.ts:107-110 and :121; App.tsx:1663-1738; IDX:4071. The flick cost quick capture its two-finger swipe back and forward (App.tsx:1527). ⌃⌘C also means "Selected words: a capture" in a note (shortcuts.ts:143).
-- Cost to keep: about 80 lines in App.tsx and the main handler (throwSpot stays; step-aside uses it, IDX:4173). Tests: none.
-- Lost if cut / what does it instead: placing the box by key; dragging it and "Where quick capture appears" (SV:938) remain.
-- Defence (Q5): five keys and a gesture to place a window, and the gesture already pushed out a more common one.
-- Verdict: Cut (about 80 lines); swipe back and forward can come back.
-
-### ⌘O does two things in the main window  (NEW)
-- Where: lib/shortcuts.ts:133-134: the open note to its own window, or, with no note open, a search to open a page here. ⌘P (:41) "Open a note by name" and ⌘K (:40) do the second.
-- Cost to keep: the second meaning's branch. Tests: none.
-- Lost if cut / what does it instead: ⌘P.
-- Defence (Q3, Q7): one key whose result depends on what is in front; the person cannot predict it.
-- Verdict: Fold: ⌘O only moves a note to its own window; opening by name is ⌘P.
-
-### ⌘K "Gallery wall" and "Gallery wall of this folder"  (existing D9)
-- Where: home.tsx:2845-2848, only from ⌘K; h/gallery-wall.tsx 104 lines, gallery-wall.css 139.
-- Cost to keep: about 250 lines. Tests: qa/windows-walk.mjs:407-410 (a step to remove).
-- Lost if cut / what does it instead: pictures hung on a painted wall; Files (G ,) lists every picture.
-- Defence (Q4, one-row rule): decoration reachable from one ⌘K line.
-- Verdict: Cut (about 250 lines).
-
-### ⌘K "Open the “What” note" ⌥⌘W  (existing D10)
-- Where: home.tsx:2862, :1351-1360, :1941-1946; lib/what-note.ts 23; caretAsked in h/items-view.tsx:17.
-- Cost to keep: about 45 lines and a key. Tests: none.
-- Lost if cut / what does it instead: a special pinned page; any page can be pinned in Favorites.
-- Defence (Q2, Q6): an app kind ("the What note") for what a favorite already is.
-- Verdict: Cut (about 45 lines).
-
-### ⌘K "Open my playbook" and the Season page's playbook  (existing D11)
-- Where: home.tsx:2733; lib/playbook.ts 94; h/season.tsx:122-172.
-- Cost to keep: about 145 lines. Tests: none (labels-whole.mjs's "playbook" is the repo folder, not this).
-- Lost if cut / what does it instead: a made-for-you note "How I work"; any note can be a favorite.
-- Defence (Q2, Q6): another special note kind.
-- Verdict: Cut (about 145 lines).
-
-### ⌘K "Everything rated"  (existing D12)
-- Where: home.tsx:2720; h/rated-view.tsx 57; goes with "Rate it" (h/rate-it.tsx 66, B1).
-- Cost to keep: about 125 with Rate it. Tests: qa/week-walk.mjs:233 rates a gem and finds it there (a step to remove).
-- Lost if cut / what does it instead: goes with B1's cut.
-- Defence (Q5): a page for a feature proposed for cutting.
-- Verdict: Cut with B1.
-
-### ⌘K "Your reader card" and "Try a celebration"  (existing D13)
-- Where: home.tsx:2856, :2737.
-- Cost to keep: 2 lines. Tests: none.
-- Lost if cut / what does it instead: they go with C23 and C11; "Try a celebration" stays in Settings beside "Celebrate milestones".
-- Defence (Q4, Q5): one-row doors to decoration.
-- Verdict: Cut "Your reader card"; keep "Try a celebration" only in Settings.
-
-### Dock and tray "Show sticky notes" beside the key and ⌘K  (existing D14)
-- Where: IDX:5676 (Dock), :5846 (tray), ⌃⌥⌘N, ⌘K lines.
-- Verdict: Keep, dropped from the list. ⌘K is where every action lives by design, and the Dock and menu bar are the Mac's own places for a desktop feature; none of them crowds a page.
-
----
-
-## Counts
-
-- Existing in share B: 40 (C 25, D 15). Written up here: 39; C18 (two rows named "Style") is unchanged from the first list and not re-argued.
-- Existing kept as cut, fold or rename: 37 of the 39 (94.9%); six of them narrowed (C3 loses "Progress bars", "Paper" and three more; C9 leaves the cinematic sounds to the owner; C15 and C16 lose "Sidebar style", an owner ask; C22 corrected to one value set twice; C23 keeps the card in the welcome and digest).
-- Existing dropped: 1 (D14, kept: ⌘K holds every action by design, and the Dock and menu bar are the Mac's places). Left to the owner: 1 (C24, direction call, as before).
-- New found: 18 (marked NEW above): 13 in Settings, 5 in menus and keys.
-- Lines of code the cuts and folds would remove, adding the per-item counts above: about 3,450, not counting the second drawings of the frame looks spread through other files. With site blocking (C24, the owner's call): about 4,630. Biggest: Celebrations and Giphy 660, the Layout frame rows about 385 in Settings, Page previews 310, Gallery wall 250, Time gone 160, Playbook 145, the tab-row sound switch 140, the reader card's ledger 135.
-- Tests touched (steps to change or remove; none to add): qa/folders.mjs:565, qa/settings-walk.mjs:82-85 and :305-320, qa/windows-walk.mjs:407-410, qa/week-walk.mjs:233, "New page" renamed in qa/first-week.mjs and qa/folders.mjs; test/moment-source.test.ts deleted with Giphy; with site blocking, test/site-allow-only.test.ts and test/site-hosts.test.ts.
-
-
-## Part C: sidebar, lists, Home, Feed, Review, reading and time
-
-
-Paths: `home.tsx` = src/renderer/src/home.tsx (the main shell, not a file under h/); `h/` = src/renderer/src/components/haligtree/; `pdf/` = src/renderer/src/components/pdf/; `lib/` = src/renderer/src/lib/; SV = h/settings-view.tsx. "Tests" = a hit in the 53 standing probes (qa/standing.txt) or test/*.test.ts, by grep on the label or file name. "none" means no running test names it, so cutting it breaks no test. Line counts are whole files (wc -l) or the exact ranges named, every range opened; what was not counted is said so in its row.
-
-## E. Sidebar, tabs and lists
-
-### Sidebar empty-space menu and the book menu carry the same rows  (existing E1)
-- Where: right-click the sidebar's empty space or the ribbon (`spaceMenu`, home.tsx:2502-2535; attached at home.tsx:2537, :3007, :3120); click the book button at the sidebar's foot (home.tsx:3660-3754). Both hold: New book…, colour, Rename…, Customize sidebar…, Sidebar Left/Right, Sidebar style Inset/Island, Import ›, Safe mode, Blurring, Tidy stickies, Keyboard shortcuts, Show the welcome again, the sandbox rows, Settings. That is 15 rows twice.
-- Cost to keep: the space menu is 34 lines (home.tsx:2502-2535); the book menu 95 (home.tsx:3660-3754). Counted, the rows the space menu would give up: home.tsx:2505 (New book), :2507-2512 (colour, Rename), :2519-2534 (Import, Safe mode, Blurring, Tidy stickies, Keyboard shortcuts, welcome, sandbox, Settings) = 23 lines. Settings: none of their own; tests: none name the space menu (the folders probe checks only that a right-click gives a menu, work-waiting.md:655).
-- Lost if cut / what does it instead: nothing is lost; every row stays in one of the two. The owner asked for a menu on the sidebar's empty space ("why the heck cant i right click on the side bar", work-waiting.md:655) and asked for "Sidebar style" in it (home.tsx:2516), so the space menu stays.
-- Defence (Q5): a right-click is meant to be the short menu for the spot you clicked. Here it is a full copy of the book menu, 15 rows, so the "menus rarely need to be this thick" test fails twice. Keep the sidebar rows (New page, New folder, Customize, side, style) in the space menu and the book things (books, colour, Rename, Import, Safe mode, sandbox, welcome, Settings) in the book menu.
-- Verdict: Fold. Removes 23 lines from the space menu. The "Mistakes Not to Repeat" page's rule "one thing, one source" (two menus for one spot call one function) backs this.
-
-### Journal's "Week", "Month", "Year" rows under Journal in the sidebar  (existing E2)
-- Where: sidebar, under Journal (`JOURNAL_SCALES`, h/places.tsx:103-108); also G K, G M; every period page has its own Day / Week / Month / Year switch (h/periods-view.tsx:60).
-- Cost to keep: 30 lines: h/places.tsx:102-108 (7), home.tsx:1388 (1), :2290 (1), :2299 (1), :3059-3061 (3), :3078 (1), :3206-3221 (16, the rows themselves); tests: week-walk reaches the Week page, by which door was not checked.
-- Lost if cut / what does it instead: one click to the Week page from the sidebar. The page switch at h/periods-view.tsx:60 and G K do it.
-- Defence (Q2): the "What the Pictures Check" page names this as its duplication case. Three rows in the sidebar that open one page already reachable from its own tabs.
-- Verdict: Cut.
-
-### Three homes for places: sidebar rows, the ribbon, the top tabs  (existing E3)
-- Where: ribbon in the "Notes first" look (home.tsx:2536), top tabs (`topTabs`, home.tsx:2554-2583); "Move to ribbon / sidebar / top" on every place and group heading (h/place-homes.tsx:106-112, used in home.tsx:3322-3336).
-- Cost to keep: 36 lines for the top as a home: home.tsx:1680 (`topOpen`), :2554-2583 (`topTabs`, 30), h/place-homes.tsx:34-35 (`TOP_MOST`), :82-83 (`FULL`, `full`), :91 (the "top is full" refusal); the "top" branches inside shared lines are left; tests: none drive the top tabs (the "ribbon" hits in gestures, start-fresh and slash-every are the PDF bookmark ribbon).
-- Lost if cut / what does it instead: places as icon tabs over the sidebar. The owner already judged this: h/place-homes.tsx:43-46 records that five tabs over the sidebar "were tried on 5 Dec and dropped" in their words, "this experiment may have failed, lets try just having them on the ribbon too". Only Writing keeps the top by default, and a single tab is never drawn as tabs (:46, :51). The ribbon is kept: the owner fixed its hide on 9 Dec (work-waiting.md:1356-1363), so they use it.
-- Defence (Q2, Q5): the owner already called the top tabs a failed experiment, yet "Move to top" is still offered on every place's menu, with a "The top holds five" refusal. Cutting it takes one row off every place menu.
-- Verdict: Cut the top as a home (keep Writing's own header). Removes 36 lines.
-
-### "Start a list ›" with eight ready-made lists on Gems  (existing E4)
-- Where: right-click Gems in the sidebar (list at home.tsx:458-460: Overheard, Random research, Interesting names, Scents…); ⌘K "Start a list: NAME" (home.tsx:2780); the page tip in lib/page-tips.ts:19 sends newcomers there.
-- Cost to keep: 21 lines: home.tsx:455-472 (the eight lists and `startList`, 18), :2780-2781 (⌘K, 2), :3041 (the menu row, 1); plus the tip in lib/page-tips.ts:19; tests: none.
-- Lost if cut / what does it instead: a page named "Scents" with an emoji. "New page" in the same menu makes one in one step.
-- Defence (Q4, Q5): seed content behind a menu row; the person has to remember it is there to use it, and then types the same name they would have typed. Fix the tip in page-tips.ts:19 with it.
-- Verdict: Cut.
-
-### Display "Sections as: Islands / One list"  (existing E5)
-- Where: the Display popover (h/display.tsx:757), offered only on some lists (display.tsx:630, captures-view.tsx:1390).
-- Cost to keep: 18 lines: h/display.tsx:75-76, :628-633, :755-761; h/captures-view.tsx:1390-1391; h/card-browser.tsx:699 (the "One list" drawing inside each list is not counted); a setting per list; tests: none (the study-ai hit is an unrelated word).
-- Lost if cut / what does it instead: the choice to draw grouped rows as one list. "View as" (four looks, display.tsx:765) already changes how the list is drawn.
-- Defence (Q3, frame rule): the person cannot tell what "Islands" means before trying it, and it only changes the frame round the rows.
-- Verdict: Cut; keep Islands (the app's own grouping rule, AGENTS.md "Island").
-
-### "Pair two at random" on Gems  (existing E6)
-- Where: Gems' toolbar only (h/items-view.tsx:853).
-- Cost to keep: 17 lines: h/items-view.tsx:584 (its state), :853 (the button), :895-909 (the pair drawn over the list); tests: none.
-- Lost if cut / what does it instead: two random gems side by side. ⌥⌘J "A random note" and the Feed's "Connect" insight card (h/feed-view.tsx:1029) do the same kind of chance meeting.
-- Defence (Q2): a whole toolbar button for a rare game, on the page people use most for keeping. It fits the "too many things" person, so fold it, do not lose it.
-- Verdict: Fold into the Feed's "Connect" card.
-
-### Different names for one container: folders, groups, collections, study sets, projects  (existing E7)
-- Where: Books' "New collection" (h/reading/all-tab.tsx:78), Review's "Save as a study set…" (h/deck-shelf.tsx:171).
-- Cost to keep: n/a; tests: reading-everyday makes and fills a collection.
-- Lost if cut / what does it instead: Books' collections came from the owner's own Apple Books reference ("My Collections", work-waiting.md:355) and were rebuilt to it on 13 Dec (work-waiting.md:265).
-- Defence: collections are owner-led, so this one is dropped. Study sets are handled under G8 on their own.
-- Verdict: Keep (dropped from the list): owner-led design.
-
-## F. Inbox, Home, Feed, Queue, search and recent
-
-### Inbox "Graph"  (existing F1)
-- Where: the Inbox toolbar, "Graph" / "Back to the list" (h/captures-view.tsx:672-676), drawn at :760.
-- Cost to keep: 231 lines: h/inbox-graph.tsx whole (225), h/captures-view.tsx:672-676 (5), the guard in App.tsx:1722 (1); tests: none (the keep-walk and together-actions hits are other uses of "graph").
-- Lost if cut / what does it instead: captures as dots round their tags, this week or month. The Map (G X) draws notes and tags as dots already, with "Tags as dots" (h/map-panel.tsx:66).
-- Defence (Q2): a second map that shows a slice of the first. One map with an "Inbox only" filter is the same thing in one place.
-- Verdict: Fold into the Map as a filter. Removes 231 lines.
-
-### "Resolve" beside "Archive" and "Leave it open"  (existing F2)
-- Where: Inbox bar "Resolve" (h/captures-view.tsx:696), the capture exit (lib/capture-links.tsx:81, key R), "Archive" on every menu (lib/one-or-many.ts:41), and the Deciding keys R, A, O, C side by side (lib/shortcuts.ts:331-336).
-- Cost to keep: 0 lines to save, a rename; tests: many probes press Resolve (start-fresh, together-actions, sandbox-works), so the rename touches them.
-- Lost if cut / what does it instead: nothing; Resolve's own tip says what it is: "Done with it: out of the Inbox, still there with “Show dealt with too”". Archive's: "kept, out of sight, found again in Archived". Two ways to say "keep it, hide it".
-- Defence (Q3): the Deciding sheet offers four answers for "done with it but keep it" (Resolve, Archive, Leave it open, Not this week). The person needs a sentence each to tell them apart, which is the owner's own test.
-- Verdict: Fold Resolve into Archive (or rename Resolve "Done with it"). Owner to pick.
-
-### Inbox exits named for the app's kinds  (existing F3)
-- Where: lib/capture-links.tsx:76-86 ("Save as a gem", "Move to Writing", "Start an open question from this"), the same in the Deciding keys (lib/shortcuts.ts:329-333).
-- Cost to keep: 0 lines, a rename; tests: none name "Save as a gem".
-- Lost if cut / what does it instead: n/a.
-- Defence (Q6): "i see all of them as notes". The exits ask the person to know gem, Writing and question to sort one note. Name the outcome: "Keep it to see again", "Write it out", "Keep wondering about it".
-- Verdict: Rename.
-
-### "Mark it done" beside "Resolve" on the Inbox bar  (existing F4)
-- Where: h/captures-view.tsx:686-689.
-- Cost to keep: n/a.
-- Lost if cut / what does it instead: the code shows it only when a task is among the picked rows (`picks.some(... 'open')`, :686), with the tip "Every picked task, done". It ticks tasks; Resolve files notes. They do not show for the same row.
-- Defence: it fails no question once read in the code. The real confusion is Resolve itself, already in F2.
-- Verdict: Keep (dropped): the first pass misread it.
-
-### Feed "Less of this" twice on one post  (existing F5)
-- Where: the post's × "Show less like this" (h/feed-view.tsx:823) and the post's ⋯ menu row (h/feed-view.tsx:714); defined once at :198.
-- Cost to keep: 1 line (feed-view.tsx:714); tests: test/feed-mattered.test.ts tests the fade itself, not which button.
-- Lost if cut / what does it instead: the × does it.
-- Defence (Q2, Q5): the first pass thought the reaction row held it; it does not. It is the ⋯ menu that repeats the ×.
-- Verdict: Cut the ⋯ row only.
-
-### Feed's "Reading" tab  (existing F6)
-- Where: Feed tabs Notes / Reading / Liked (h/feed-view.tsx:248); the tab is h/feed-reading.tsx (All, Unread, Saved, History, sorts).
-- Cost to keep: 229 lines (h/feed-reading.tsx whole); tests: none name it (the hits are other uses of "Reading").
-- Lost if cut / what does it instead: your saved web pages as a list with Unread and History. Queue (G B) is the "to read next" list with a Read list (h/queue-view.tsx:388-406); Books has Want to Read.
-- Defence (Q2): three "to read" lists in three places; the Feed is for things coming back, not a reading list.
-- Verdict: Fold into Queue (Unread = the Queue, History = its Read list). Removes 229 lines (the tab's entry in feed-view.tsx:248 shrinks, not removed).
-
-### Feed "Share to Twitter" and "Save as image…"  (existing F7)
-- Where: a Feed post's ⋯ menu (h/feed-view.tsx:722-723); the digest's "Copy page" (h/wrap-story.tsx:1328), "Save page…", "Share…"; the note's "Share as picture…".
-- Cost to keep: 17 lines: h/feed-view.tsx:722-723 (the two rows), :728-735 (`cardOf`, `saveImage`), :736-742 (`shareX`); plus the main-process `feed:save-image` and `feed:share-x` handlers (not counted); tests: feed.mjs uses them.
-- Lost if cut / what does it instead: a post as a picture. The note's "Share as picture…" makes the same picture from the note itself.
-- Defence (Q5): two rows to share one private note from a Feed menu; a commonplace book is private first. "Share to Twitter" also names an outside app in the UI.
-- Verdict: Fold into one "Share as picture…". The digest's share stays (owner-led digest).
-
-### Ten ways to go through the pile  (existing F8)
-- Where: Inbox "Go through…" (Tidy recent captures, Decide what to keep, Read through; h/captures-view.tsx:669 `GoThrough`), "Sort out the Inbox" and "Brain dump" (Brain dump h/sort-out.tsx:24-329, Sort out the Inbox :330-487), Read through sort mode (h/read-through.tsx:1117), Gems' "N to sort" (h/kept-groups.tsx:969-979), "Let go" monthly (h/let-go.tsx).
-- Cost to keep: "Sort out the Inbox" is h/sort-out.tsx:330-487 (`SORT_MINUTES`, `WAYS`, `guess`, `InboxSort`, 158 lines; the file's first 329 lines are Brain dump, which stays); "Let go" is h/let-go.tsx (86 lines, offered on the month page, periods-view.tsx:620); tests: keep-walk and line-tasks drive sort-out; the "let go" hits are other phrases.
-- Lost if cut / what does it instead: each is a pass through notes. Deciding (one card at a time with keys) covers sort, tidy and decide.
-- Defence (Q2, Q3): a newcomer meets ten names for "go through my notes" and cannot tell Tidy from Decide from Sort out. Keep one quick pass (Deciding) and Brain dump (it splits a pasted page into lines, which nothing else does); fold Sort out the Inbox (sort-out.tsx:330-487) and Let go into it.
-- Verdict: Fold into two. Removes 244 lines (sort-out.tsx:330-487 and let-go.tsx).
-
-### Four lists of "opened lately"  (existing F9)
-- Where: the Recent page (h/recent-view.tsx, 89 lines), the sidebar's Recent group, the Recent panel and "All history" ⌥⌘Y (h/recent-panel.tsx, 248 lines), Back's hold menu, and the "Recent" island in Details (h/recent-island.tsx, 82 lines, used by captures-view, items-view, recent-view, recent-panel).
-- Cost to keep: the Details island is h/recent-island.tsx (82 lines); "All history" is `HistoryPanel`, h/recent-panel.tsx:190-248 (59 lines); tests: week-walk opens the recent panel.
-- Lost if cut / what does it instead: the island lists what you opened lately inside a note's Details. The sidebar's Recent group shows the same list one glance away.
-- Defence (Q2): four lists, one idea. Cut the Details island, fold "All history" into the Recent page.
-- Verdict: Fold. Removes 141 lines (the island and `HistoryPanel`).
-
-### Feed vs Home  (existing F10)
-- Where: Home's 11 shelves (h/home-view.tsx:578-1199) and the Feed (h/feed-view.tsx, 1,748 lines).
-- Cost to keep: both large; tests: feed.mjs and walk-first.
-- Defence (Q2): both answer "what comes back today". It is a direction call, not fat.
-- Verdict: Owner's call (unchanged).
-
-### Feed "Liked" tab's charts  (existing F11)
-- Where: Liked tab side column, the weeks strip and "What you keep liking" (h/feed-liked.tsx:235-317).
-- Cost to keep: 85 lines: `WeekStrip` h/feed-liked.tsx:235-281 (47), `LikedSideColumn` :282-317 (36), their two uses at :163 and :169; tests: test/liked-years.test.ts tests the list's years, not the chart.
-- Lost if cut / what does it instead: a chart of your likes per week. The list of liked posts stays.
-- Defence (Q4): a chart about pressing a heart. It helps nobody read, write, find or remember.
+- Lines: about 660 (about 360 in SV, src/main/giphy.ts 276, src/main/moment-source.ts 23). test/moment-source.test.ts goes with it.
+- Owner's use: Giphy never set up: key empty, no pins, no stars, default words; per-moment sources `{}`. The celebrations folder was set; 14 celebrations recorded (they stay).
+- Fixes so far: 17 commits, 7 read as fixes, 2 real (404802411, 2944a15c6: the sandbox wore the developer's files).
+- Defence: Q1, Q4, Q5, selling rule. 13 rows for something rare. Giphy's default search is "ed edd n eddy celebrate" (giphy.ts:39), and the built-in key comes from a git-ignored .env.local, so a buyer's Giphy rows do nothing.
+- Verdict: Cut the per-moment chooser, the Giphy rows and main/giphy.ts; keep "Celebrate milestones", "Celebrations folder" and "Try a celebration" in Settings only.
+
+#### 8. Goals on screen: six doors (I12)
+- Where: per goal "On screen: Always / Now and then / Off" (h/goals-view.tsx:1066-1070); Settings "On your desk" (SV:1226-1227); "Goals on Home" and "How many" (SV:1248-1256); Home's goals island menu; ⌘K's goal lines (home.tsx:2653-2682); "Stick all goals" (h/goals-view.tsx:811, :816).
+- Lines: 9 (SV:1226-1227, SV:1252-1256, goals-view.tsx:811 and :816).
+- Owner's use: you switched 14 of 16 goals off one by one while Settings said "always"; "Goals on Home" never set.
+- Fixes so far: 18 commits, 5 read as fixes, 3 real: "Stick all goals" added, removed and put back in three days (91cb337b2 on 6 Nov, 8aacb8922 and f225b7383 on 8 Nov). Tests: settings-walk, week-walk, windows-walk.
+- Defence: Q5. Six places to set one thing. On the Mistakes page: "they why GIVE ME THE OPTION???", and "Take it down" did nothing because an "Always" setting put the card back.
+- Verdict: Fold into each goal's own "On screen" and one "Goals on Home" switch.
+
+#### 9. "Why I kept this" (B3)
+- Where: under a gem's page (h/items-view.tsx:1370, h/kept-why.tsx); in the Feed (h/feed-view.tsx:854).
+- Lines: about 66 (kept-why.tsx 48, src/main/periods.ts:185, lib/haligtree.ts:721-722, src/main/feed.ts:61, feed-view.tsx:854).
+- Owner's use: 0 of 796 gems have one. (COST quotes the work list's "of the owner's 801 gems, none has a 'Why I kept'": the two counts of gems differ, 796 against 801; both say none.)
+- Fixes so far: 6 commits, 3 read as fixes, 0 real.
+- Defence: Q1, Q2. You: "what does 'why i kept this' actually add besides 'another thing ill have to do'" (7 Dec). The writing under the title already holds a reason.
+- Verdict: Cut; any existing lines become the note's first thought.
+
+### Score 6
+
+#### 10. The Feed "Liked" tab's charts (F11)
+- Where: the weeks strip and "What you keep liking" (h/feed-liked.tsx:235-317).
+- Lines: 85 (`WeekStrip` 47, `LikedSideColumn` 36, two uses at :163 and :169).
+- Owner's use: 0 likes, so the tab is empty for you.
+- Fixes so far: 21 commits, 6 read as fixes.
+- Defence: Q4. A chart about pressing a heart.
 - Verdict: Cut the strip and the side column; keep the list.
 
-### Three dials for how often a note comes back  (existing F12)
-- Where: the hint card in quick capture: thumbs up "Worth keeping: save it as a gem" and thumbs down "Not this one: show it less often" (components/hint-card.tsx:211-212, keys ⌃⇧↑ ⌃⇧↓ at :190-193); the Feed's "Like" / "Less of this" (h/feed-view.tsx:195-198); "Comes back" in a note's Details.
-- Cost to keep: n/a.
-- Lost if cut / what does it instead: read in the code, the thumbs up is not a rate dial: it saves the hint as a gem (:211). The card lives in quick capture, where neither the Feed nor Details is on show, so the thumbs are the only way to answer a hint where it appears.
-- Defence: each control answers the thing where the person meets it; none repeats another on the same screen.
-- Verdict: Keep (dropped): the first pass misread it.
+#### 11. The Feed's "Reading" tab (F6, also M8)
+- Where: Feed tabs Notes / Reading / Liked (h/feed-view.tsx:248); the tab is h/feed-reading.tsx.
+- Lines: 229 (feed-reading.tsx whole).
+- Owner's use: opened and re-sorted once (`feedReadingOrder = priority`); 0 posts read; the Queue holds 0 items.
+- Fixes so far: 15 commits, 2 read as fixes. Tests: keep-walk.
+- Defence: Q2. Three "to read" lists in three places (this, the Queue, Books' Want to Read), four with Home's "Continue reading".
+- Verdict: Fold into the Queue (Unread is the Queue, History its Read list).
 
-## G. Review and study
-
-### "Why is it so? Because…" under every answer  (existing G1)
-- Where: the Review card after a grade, on every card with no "why" yet (h/review-view.tsx:1425-1445).
-- Cost to keep: 33 lines (h/review-view.tsx:1429-1461, the empty field; what it saves is "Behind the answer", shown at :1412-1422, which stays); tests: test/study.test.ts names "because" (check before cutting).
-- Lost if cut / what does it instead: a line shown behind the answer next time. A gem's "Behind the answer" (h/items-view.tsx:1527) and a card's thought (; key, review-view.tsx:634) already hold a line of why.
-- Defence (Q1, Q2): an empty field under every answer is the owner's own example of a chore ("another thing ill have to do"). It shows on every card, every day.
-- Verdict: Cut the field; keep showing a "why" already written.
-
-### "How much did you remember" self-score after a session  (existing G2)
-- Where: the end of a review session (h/review-view.tsx:1291).
-- Cost to keep: 82 lines (h/recall-score.tsx whole) plus 1 line; tests: none.
-- Lost if cut / what does it instead: a score you give yourself. Your grades already say it, and Study stats shows "Remembering" (h/study-stats.tsx:28).
-- Defence (Q1, Q2): asks the person to grade what they just graded.
-- Verdict: Cut. Removes 83 lines.
-
-### A tag's "Manage" tab repeats "Deck settings…"  (existing G3, with NEW state row)
-- Where: a tag's page, Manage tab: "Learning / Maintaining / Paused" (h/tags-view.tsx:317-319), card order "Usual / Exact" (:337), "New cards a day for #TAG" (:344-350), "How much to remember" (:357-361); the same three in the deck menu's "Deck settings…" (h/deck-shelf.tsx:748, :801-814).
-- Cost to keep: 47 lines in h/tags-view.tsx: the Learning / Maintaining / Paused chips :312-324 (13) and typed answer, new cards a day, how much to remember :331-364 (34); tests: none name the Manage tab.
-- Lost if cut / what does it instead: nothing; a deck is a tag, and Deck settings holds the same knobs. "Paused" matches the deck's "Hold new cards".
-- Defence (Q2, Q3): one setting in two places, and the person cannot tell whether the tag's or the deck's wins.
-- Verdict: Fold into Deck settings; the Manage tab keeps a link to it.
-
-### "Practise" means three things  (existing G4)
-- Where: Review's "Practise" rounds (h/review-view.tsx:1085), Practices, a timed routine (h/practices-view.tsx, h/practise-it.tsx:13-17), "Practise it" on a routine.
-- Cost to keep: 0 lines, a rename; tests: review-walk, study, week-walk, test/practices.test.ts use the word.
-- Defence (Q3): one word, three features.
-- Verdict: Rename Review's rounds "Extra rounds".
-
-### "Study this" on a gem makes a task  (existing G5)
-- Where: kept panel (h/kept-panel.tsx:113), asks "When will you study it?"; also the gem page (h/items-view.tsx:1787).
-- Cost to keep: 0 lines; tests: none.
-- Defence (Q3): beside "Test me on this" (which makes a card), "Study this" reads as the same. It makes a dated task.
-- Verdict: Rename to "Plan to study it".
-
-### Review "Finish: Satin / Paper", in Settings and on Review's bar  (existing G6)
-- Where: SV:1398 and Review's toolbar (h/review-toolbar.tsx:24-60).
-- Cost to keep: 47 lines: h/review-toolbar.tsx:23-66 (`Finish`, `FINISHES`, `wearFinish`, `FinishPick`, 44) and SV:1397-1399 (3); the CSS for the satin look is not counted; a setting (`reviewFinish`); tests: none (the "satin" hit is another test's word).
-- Lost if cut / what does it instead: a second look for the card's surface.
-- Defence (Q4, frame rule): a setting about the frame, offered twice, once right where you study.
-- Verdict: Cut; keep one finish.
-
-### "Show decks as" shelf or list  (existing G7)
-- Where: Decks tab (h/deck-shelf.tsx:203), and "See every deck in the List" (:279).
-- Cost to keep: 9 lines: h/deck-shelf.tsx:202-208 (the switch) and :278-279 ("See every deck in the List"); the list look's own drawing is not counted; tests: none.
-- Defence (Q5, frame rule): two drawings of one list; the All cards tab is already the list.
-- Verdict: Cut; keep the shelf.
-
-### "Save as a study set…"  (existing G8)
-- Where: a deck's menu (h/deck-shelf.tsx:171), its own menu (:489-498).
-- Cost to keep: 32 lines: `StudySets`, h/deck-shelf.tsx:486-516 (31), and the menu row at :171 (1); `saveSet` not counted; tests: none.
-- Lost if cut / what does it instead: a named set to study for an exam. A tag's "Exam date…" (h/tags-view.tsx:16-19) already marks what you study for a date.
-- Defence (Q2, Q6): a third container beside decks and tags.
-- Verdict: Fold into the tag's exam date.
-
-### "Learn Haligtree in Review"  (existing G9)
-- Where: the offer button (h/study.tsx:455-466), toast "N cards about Haligtree are in Review".
-- Cost to keep: 106 lines: `LearnOffer`, h/study.tsx:442-467 (26); its import and use in h/getting-started.tsx:12, :150 and h/powers-view.tsx:21, :156 (4); src/main/learn-deck.ts whole (54); the `learn:add` and `learn:undo` handlers, src/main/haligtree.ts:4438-4459 (22); tests: none.
-- Lost if cut / what does it instead: cards about the app mixed into your own study. The "What Haligtree can do" page and the tour teach the app.
-- Defence (Q6): the app's help sitting in the person's own Review queue.
+#### 12. "Snap what you are holding" (I14)
+- Where: the focus pill's log, a camera button beside "Screenshot" (h/focus-pill.tsx:1300-1302), opening `Selfie` (:1322).
+- Lines: 219 (h/selfie.tsx 201, 18 in focus-pill.tsx); the camera permission in src/main/index.ts:6660 not counted.
+- Owner's use: 0 pictures in any session log.
+- Fixes so far: 7 commits, 2 read as fixes.
+- Defence: Q4. A camera in a timer, asking for camera permission. "Screenshot" and dropping a file put a picture in the log.
 - Verdict: Cut.
 
-## H. Reading
+#### 13. "Time as dots", "Time gone" in the Journal and in the menu bar (C20, with the "Time gone" half of D4)
+- Where: SV:1259-1262 and :1480-1483; h/time-gone.tsx (36, used by h/home-view.tsx:6 and h/day-moments.tsx:2); menu bar submenu IDX:5803-5812, drawn by drawTempus and tempusBar IDX:5549-5649.
+- Lines: about 160 (100 in main for the menu bar pictures).
+- Owner's use: "Time as dots" and Home's time gone never on; the menu bar's not measurable.
+- Fixes so far: 19 commits, 3 read as fixes. Tests: windows-walk; goal-days names "time gone" for goals (goals keep their own line).
+- Defence: Q4. Helps nobody read, write, find or remember; three places, two settings.
+- Verdict: Cut all three; or keep the menu bar's and cut "Time as dots".
 
-### PDF "Laser pointer"  (existing H1)
-- Where: PDF tools menu (pdf/pdf-reader.tsx:1337), a toolbar button (:1405), key L.
-- Cost to keep: 100 lines: pdf/laser.tsx whole (88) and 12 in pdf/pdf-reader.tsx (:11, :684-686, :1208, :1210, :1337, :1405-1407, :1540, :1686); tests: none.
-- Lost if cut / what does it instead: a red dot for presenting. The reader is for one person.
-- Defence (Q4, Q5): a presenting tool in a private reader, with its own toolbar button.
-- Verdict: Cut. Removes 100 lines.
+#### 14. "Sound pack" (C10)
+- Where: SV:1209-1215, h/sound-packs.tsx (139), lib/sound.ts:487-505 (10 packs).
+- Lines: about 100 (of about 160).
+- Owner's use: touched, left at Soft.
+- Fixes so far: 9 commits, 5 read as fixes, 2 real (fd012b9c8: Settings stopped building; 24f6491a3).
+- Defence: Q5. Ten sound characters is a store, not a setting.
+- Verdict: Cut to three, keeping Soft.
 
-### #book tag's fields  (existing H2)
-- Where: components/capture-kinds/kind-fields.ts:79-83.
-- Defence: a paper book has no other home; the Books page only holds files.
-- Verdict: Keep (dropped) until Books can hold a book without a file.
+#### 15. The ⋯ "Look ›" foot pair: "in a band" / "on full paper" (B5)
+- Where: h/note-extras.tsx:813-816 and ⌘K (lib/notes.ts:347-348); it sets the whole app (`noteFoot`, lib/haligtree.ts:1114).
+- Lines: about 8, plus the `[data-foot-look=full]` styles.
+- Owner's use: `noteFoot` never set.
+- Fixes so far: 2 commits, 0 read as fixes. Tests: together-looks; editor-kinds, menu-icons (unit).
+- Defence: you called the pair "confusingly named" (15b). A setting about the frame in one note's menu. The contents rows beside it stay (your word, 9 Dec).
+- Verdict: Cut the pair; keep "in a band".
 
-### Seven places for figures  (existing H3)
-- Where: Books "Reading stats" (h/reading-stats.tsx, 77), Study stats, focus stats (h/focus-stats.tsx, 554), Stats' three tabs, "More stats" (h/more-stats.tsx, 166), "Writing stats" (h/writing-stats.tsx, 64).
-- Cost to keep: a move, not a cut: h/reading-stats.tsx 77, h/more-stats.tsx 166, h/writing-stats.tsx 64 lines would become tabs of the Stats page. Lines removed: 0 (counted in the total as 0); tests: none name them.
-- Defence (Q2): figures scattered across seven places; one Stats page with a tab per area.
-- Verdict: Fold. 0 lines removed (moved).
+### Score 5
 
-### PDF View menu: "Only this page in colour" and "Page strip in Details"  (existing H4)
-- Where: pdf/pdf-reader.tsx:1276-1303; pdf/pdf.css:1321; pdf/pdf-rail.tsx:38.
-- Cost to keep: 24 lines: pdf/pdf-reader.tsx:250-251 (two states), :1293-1304 (the two menu groups); pdf/pdf-rail.tsx:38-39; pdf/pdf.css:1320-1327 (the grey rule); the two small hooks behind the states are not counted; tests: reading-everyday touches the strip.
-- Defence (Q5, frame rule): how a strip of thumbnails is drawn.
+#### 16. The Week page asks the same thing twice: "Wins" and "Intentions for next week" (I1)
+- Where: Week page "Summary" and "Theme" (h/periods-view.tsx:485-488), "Wins" … "Intentions for next week" (:499-503); Close the week fills Summary and next week's Theme (h/close-week.tsx:118, :182-195, :228-231).
+- Lines: 2 (periods-view.tsx:499, :503); the digest reads `wins` (h/wrap-story.tsx:236, :331) and would read Summary.
+- Owner's use: 0 Week page fields ever written (`period_pages` has 0 rows).
+- Fixes so far: 21 commits, 5 read as fixes. Tests: week-walk.
+- Defence: Q2, Q3. "What went well" asked twice, its answer landing in a field named "Summary"; next week's plan has three homes.
+- Verdict: Fold "Wins" into Summary and "Intentions for next week" into next week's Theme.
+
+#### 17. "Gleam on the bubble" and "Smoke in the bubble" (C8)
+- Where: SV:1200-1207, under Sound though they are pictures; h/focus-pill.tsx:660, :1438, :1521.
+- Lines: about 70.
+- Owner's use: never set (both on by default).
+- Fixes so far: 7 commits, 3 read as fixes.
+- Defence: Q4. Decoration, filed in the wrong section, on by default.
+- Verdict: Cut both.
+
+#### 18. "Put the old folders back" / "Move the old folders into Writing" (C1)
+- Where: SV:2073-2081 under "Daily backup"; the notice's Undo (h/folder-picker.tsx:79).
+- Lines: about 65 (SV 10, lib/folders.ts:172-185, src/main/folders.ts:321-345 and :443-455; the folder_move table). qa/folders.mjs:565 loses a step.
+- Owner's use: the move ran 23 Nov (1 folder, 711 notes); no record of "put back".
+- Fixes so far: 4 commits, 1 read as a fix.
+- Defence: Q1, no migrations in development. A lasting button to undo a one-time move, in the backups island; a backup from before the move is kept.
+- Verdict: Cut.
+
+#### 19. Two tab systems in quick capture (C14)
+- Where: "Side panel in quick capture" SV:166-174 (⌃1 to ⌃5); "Glance tabs" SV:934-937 (⌃⌥1 to ⌃⌥3, ⇧⌘[ ]); "Quick capture tabs" SV:987.
+- Lines: about 60 of Settings and preview, more in App.tsx.
+- Owner's use: side panel closed; glance tabs and boxTabs never set.
+- Fixes so far: 18 commits, 5 read as fixes, 3 real, all things a person feels: the side panel hung on a missed resize (74ac6ca6b), never finished opening (a884a1e38), glance tabs flashed a bare ring (0622352e1).
+- Defence: Q2, Q5. Two ways to see Review and a today list in one small window, each with its own keys, each switched off by the other's setting.
+- Verdict: Fold into one tab row with one key set.
+
+#### 20. "Evening at sunset" beside "Close the day" (C22)
+- Where: h/sun-setting.tsx:19-73; it only sets "Close the day"'s time to 'sunset' (:70), the value SV:1275 edits.
+- Lines: about 60. lib/sun.ts and test/sun.test.ts stay.
+- Owner's use: closeDayAt never set, so sunset was never picked.
+- Fixes so far: 6 commits, 1 read as a fix.
+- Defence: Q3. Two rows set one value, near a third clock with a near-same name.
+- Verdict: Fold: "At sunset" becomes a choice in "Close the day"'s time field.
+
+#### 21. ⌘K "Open the “What” note" ⌥⌘W (D10)
+- Where: home.tsx:2862, :1351-1360, :1941-1946; lib/what-note.ts (23); caretAsked in h/items-view.tsx:17.
+- Lines: about 45 and a key.
+- Owner's use: never made (`whatNote` unset).
+- Fixes so far: 2 commits, 1 read as a fix.
+- Defence: Q2, Q6. A special note kind for what a favorite already is.
+- Verdict: Cut.
+
+#### 22. "Where your notes come from" (C29)
+- Where: SV:1552-1555 and FromStat SV:211-240.
+- Lines: about 35, plus a count query in main.
+- Owner's use: `captureApps` never on (15 notes carry a window or page anyway, 11 from Dia).
+- Fixes so far: 1 commit, 1 read as a fix.
+- Defence: Q4. A statistic nobody acts on, behind a switch; each note already keeps its app on its chip.
+- Verdict: Cut.
+
+#### 23. "Dark frame", "How dark", "Grain", "Tabs fade into the bar" (C7)
+- Where: SV:755-770; DarkFrame and Win samples in settings-show.tsx:972-1040.
+- Lines: about 30 in Settings, more in CSS.
+- Owner's use: darkFrame, frameDepth, frameGrain touched but left at defaults; tabsFade never set.
+- Fixes so far: 9 commits, 2 read as fixes.
+- Defence: Q4, frame rule. Four rows for the strip round the page, one of them not even about it.
+- Verdict: Fold into "Dark frame" on or off (depth 75, grain on); cut the other three.
+
+#### 24. "Create more" switch and ⌥C (D2)
+- Where: the switch on every quick capture (App.tsx:3119-3127), ⌥C (App.tsx:1782-1795, lib/shortcuts.ts:133), ⌘K line (App.tsx:2582); ⌥⌘↵ already sends and keeps the box open (shortcuts.ts:127).
+- Lines: about 30.
+- Owner's use: the switch is stored off.
+- Fixes so far: 6 commits, 1 read as a fix.
+- Defence: Q2. A switch in plain sight on the smallest window for what one key does.
+- Verdict: Fold into ⌥⌘↵.
+
+### Score 4
+
+#### 25. "Page previews" hover cards (C16b)
+- Where: SV:961-964; every sidebar place and Tags wears it (home.tsx:3136-3173, :3268-3273); h/page-peeks.tsx:13-16 says it shows "a small picture of the page with made-up rows from lib/examples.ts, and one line on what the page is for".
+- Lines: about 310 (page-peeks.tsx 300, SV 4, wrappers in home.tsx).
+- Owner's use: never set (still on); whether you read them is not measurable.
+- Fixes so far: 27 commits, 7 read as fixes.
+- Defence: Q4. A card of made-up rows over the sidebar every time the pointer rests. You asked to "remove all instances" of a hover tip that repeats a folder's name; this is the same, bigger.
+- Verdict: Cut.
+
+#### 26. Sound switch in the tab row (D15)
+- Where: home.tsx:3866 `<SoundToggle>`; h/ui.tsx:3440-3578. Also Settings (SV:1149), ⌘K, quick capture's ⋯ (App.tsx:2699).
+- Lines: about 140 (139; it holds a press-and-slide volume control).
+- Owner's use: not measurable (sounds on).
+- Fixes so far: 22 commits, 5 read as fixes. Tests: settings-walk; reader-clean (unit).
+- Defence: Q5. The fourth door to one switch, on every page.
+- Verdict: Cut.
+
+#### 27. "Learn Haligtree in Review" (G9)
+- Where: the offer button (h/study.tsx:455-466), toast "N cards about Haligtree are in Review".
+- Lines: 106 (`LearnOffer` 26, its uses in h/getting-started.tsx and h/powers-view.tsx 4, src/main/learn-deck.ts 54, handlers src/main/haligtree.ts:4438-4459 22).
+- Owner's use: not measurable.
+- Fixes so far: 19 commits, 6 read as fixes. Tests: study; quoted-labels (unit).
+- Defence: Q6. The app's help sitting in the person's own Review queue.
+- Verdict: Cut.
+
+#### 28. Slash: five rows for columns (A6)
+- Where: `/` › Layout: "Text in two columns", "Text in three columns" (components/slash/slash-items.tsx:301-310), "Two columns", "Three columns", "Cards in a row" (:328-344).
+- Lines: about 15 of rows, plus 5 preview entries (slash-peek.tsx:82-83, :103-104). Tests: slash-every, together-actions, editor-walk, labels-whole; slash-rank, menu-icons (unit) need names changed.
+- Owner's use: 2 notes use side-by-side columns (31 Oct, 15 Nov); 0 newsletter columns. The fold keeps both blocks.
+- Fixes so far: 4 commits, 2 read as fixes.
+- Defence: Q3, Q5. You asked "what exactly is the difference here" (7 Dec, 15e) and leaned to fold.
+- Verdict: Fold into "Columns" (side by side) and "Newsletter columns" (one flow); 2 or 3 and "Cards" on the grip.
+
+#### 29. The Link kind's "Status" and "Rating" (B16)
+- Where: components/capture-kinds/kind-fields.ts:56-58; filtered in the Inbox (h/captures-view.tsx:1322-1364).
+- Lines: about 15.
+- Owner's use: 0 links with either field.
+- Fixes so far: 2 commits, 1 read as a fix.
+- Defence: Q2. A second reading list and a third rating scale.
+- Verdict: Cut both fields; leave saved values.
+
+#### 30. "Writing's groups" and "Gems' groups in the sidebar" (C16c)
+- Where: SV:965-981.
+- Lines: about 10 fewer.
+- Owner's use: never set.
+- Fixes so far: 2 commits, 1 read as a fix.
+- Defence: Q5. Two rows for the same choice about two lists.
+- Verdict: Fold into one "Groups in the sidebar".
+
+#### 31. Queue rows: two right-click menus (N2)
+- Where: the Queue page's row menu (h/queue-view.tsx:85-97, 11 rows) and Home's `QueuePanel` (:424) with its own menu (:448-458, 6 rows, "Mark as read" only there).
+- Lines: 10 net (11 out, one call in).
+- Owner's use: the Queue holds 0 items.
+- Fixes so far: 11 commits, 2 read as fixes. Tests: gestures; menu-icons (unit).
+- Defence: Q3, Q5. The same row, two menus; "What the Pictures Check" kind 17 ("One object, one look") and the Mistakes page ("one thing, one source") both name it.
+- Verdict: Fold into one menu, keeping "Mark as read".
+
+#### 32. Feed "Changed my mind" beside "Say it again" (N1)
+- Where: a post's ⋯ "Changed my mind" (h/feed-view.tsx:196, :712); "Say it again" (:928); both open `Restack` (:967, :1597).
+- Lines: 6 (:196, :202-203, :686-687, :712), plus the `mind` flag.
+- Owner's use: 0 restacks.
+- Fixes so far: 3 commits, 1 read as a fix. Tests: feed.mjs.
+- Defence: Q2, Q3. Two names for one box; the Feed's own help line (:964) skips it.
+- Verdict: Fold into "Say it again".
+
+#### 33. "Notes only" font switch (C16d)
+- Where: SV:998-1000, under "Text font" (SV:990); the two rows' notes disagree on which font the app's words use.
+- Lines: 3, plus the CSS branch.
+- Owner's use: never set.
+- Fixes so far: 5 commits, 3 read as fixes.
+- Defence: Q3. Two rows decide one thing.
+- Verdict: Fold into "Text font" with one fixed rule.
+
+#### 34. "Files in the / menu" (C28)
+- Where: SV:1084-1086, off by default; its own note says "type /files to see them there all the same".
+- Lines: 3, plus reads in 5 files.
+- Owner's use: never on.
+- Fixes so far: 26 commits, 2 read as fixes (13 were test upkeep). Tests: files-walk.
+- Defence: Q2. The row says the setting is not needed.
+- Verdict: Cut.
+
+#### 35. Month page "Focus" against "Intentions for next month"; "Season" used twice (I3)
+- Where: Month page "Focus", "Season of life", "Intentions for next month" (h/periods-view.tsx:610-615); habits' "seasons" (h/season.tsx:129).
+- Lines: 2 (:610-611).
+- Owner's use: 0 Month page fields ever written.
+- Fixes so far: 5 commits, 1 read as a fix. Tests: week-walk.
+- Defence: Q2, Q3. Two fields for this month's plan; "season" means two things.
+- Verdict: Fold "Focus" into last month's "Intentions for next month"; rename the habits' season ("Habit round") or the month's ("The month's story").
+
+#### 36. Feed "Less of this" twice on one post (F5)
+- Where: the post's × (h/feed-view.tsx:823) and its ⋯ row (:714).
+- Lines: 1.
+- Owner's use: 0 Feed reactions.
+- Fixes so far: 8 commits, 2 read as fixes. feed-mattered (unit) tests the fade, not the button.
+- Defence: Q2, Q5.
+- Verdict: Cut the ⋯ row.
+
+#### 37. "Caption banner" (A9)
+- Where: `/` › Layout (components/slash/slash-items.tsx:417-426), page-looks.css:226-233.
+- Lines: 0 (a rename).
+- Owner's use: no banner in any note.
+- Fixes so far: 3 commits, 1 read as a fix.
+- Defence: Q3. It is the journal heading you asked for (item 251); the trouble is "Caption" already means the line under a picture.
+- Verdict: Rename to "Banner line".
+
+#### 38. Three names for one live line (A10)
+- Where: "Embed a note" (extensions/note-embed.ts:20), "Copy and sync" (block-menu.tsx:1096-1099), "Show the line here" (clicked.tsx:283); the result says "Synced from" (note-embed-view.tsx:200).
+- Lines: 0 (a rename).
+- Owner's use: 0 embeds or synced lines.
+- Fixes so far: 12 commits, 5 read as fixes, 2 real (8cc9cde87: Embed found only quick notes; 2882d4ade). Tests: editor-walk, line-vim, meeting-record, together-actions.
+- Defence: Q3. One thing, four words.
+- Verdict: Rename to "Sync a note here", "Copy as synced", "Sync this line here".
+
+#### 39. "Practise" means three things (G4)
+- Where: Review's rounds (h/review-view.tsx:1085), Practices (h/practices-view.tsx, h/practise-it.tsx:13-17).
+- Lines: 0 (a rename). Tests: review-walk, study, week-walk; properties (unit).
+- Owner's use: 0 practices in the whole book.
+- Fixes so far: 11 commits, 3 read as fixes.
+- Defence: Q3.
+- Verdict: Rename Review's rounds "Extra rounds".
+
+#### 40. "Change kind…" and its six kinds (B14)
+- Where: every row menu (lib/one-or-many.ts), Details (h/captures-view.tsx:1177); kinds at capture-kind-picker.tsx:41-47.
+- Lines: 0 (a rename). Tests: gestures; one-or-many (unit).
+- Owner's use: no former kind saved (`kind_was` 0 rows), not proved to be its only record.
+- Fixes so far: 8 commits, 4 read as fixes.
+- Defence: Q6. You: "i see all of them as notes".
+- Verdict: Rename the choices to plain jobs ("A task", "Someone's words", "A word to look up", "A link", "Ask me again on a day"), "Note" first.
+
+#### 41. Inbox exits named for the app's kinds (F3)
+- Where: lib/capture-links.tsx:76-86 ("Save as a gem", "Move to Writing", "Start an open question from this"); the Deciding keys (lib/shortcuts.ts:329-333).
+- Lines: 0 (a rename).
+- Owner's use: 626 captures taken to a gem or page (the rename keeps the act).
+- Fixes so far: 6 commits, 1 read as a fix.
+- Defence: Q6. You: "i see all of them as notes".
+- Verdict: Rename to the outcome: "Keep it to see again", "Write it out", "Keep wondering about it".
+
+#### 42. "Scrapbook look" (B22)
+- Where: ⋯ › Look › "Scrapbook look" (h/scrapbook.tsx, h/note-extras.tsx:699, :722, :854).
+- Lines: about 90. Tests: together-looks (:245, :362).
+- Owner's use: 0 notes.
+- Fixes so far: 3 commits, 0 read as fixes.
+- Defence: Q4. Tape and tilted prints over your own pictures, the family of looks you had removed (Book furniture: "its ugly, i dont want it"). Stickers stay.
+- Verdict: Cut.
+
+#### 43. "How much did you remember" self-score (G2)
+- Where: the end of a review session (h/review-view.tsx:1291).
+- Lines: 83 (h/recall-score.tsx 82, plus 1).
+- Owner's use: 0 recall scores.
+- Fixes so far: 4 commits, 0 read as fixes.
+- Defence: Q1, Q2. Asks you to grade what you just graded.
+- Verdict: Cut.
+
+#### 44. "Where it tears" on a picture (A12, the tear half; "Painted" moved to your calls)
+- Where: the picture's right-click "Where it tears ›" (Let it choose, Top, Right, Bottom, Left, No tear) in block-menu.tsx:960-994 and image-menu.tsx:250-262, the `tear` attribute (haligtree-editor.tsx:1608).
+- Lines: not counted on its own; at most 74 (A12's about 385 less lib/painted.ts's 311, shared with "Painted").
+- Owner's use: a non-default tear on 1 note (31 Oct). "Painted" is on 7 notes, so it moved.
+- Fixes so far: A12 as a whole: 6 commits, 0 real fixes.
+- Defence: Q4. You called torn edges "trashy" (site, 14 Dec). But it was built the same day as "Painted" under item 236, after your "painted with the torn edge, go"; if you keep "Painted", say whether its tear goes with it.
+- Verdict: Cut the tear choices; a painted picture keeps a plain edge.
+
+#### 45. A tag's "Manage" tab repeats "Deck settings…" (G3)
+- Where: Manage tab (h/tags-view.tsx:317-319, :337, :344-350, :357-361); the same in Deck settings (h/deck-shelf.tsx:748, :801-814).
+- Lines: 47.
+- Owner's use: 0 of 13 tags have their own new-cards or retention.
+- Fixes so far: 8 commits, 0 read as fixes. Tests: anki-apkg.
+- Defence: Q2, Q3. One setting in two places; you cannot tell which wins.
+- Verdict: Fold into Deck settings; the Manage tab keeps a link.
+
+#### 46. "Inbox shows", "Put away captures I haven't sorted after", "Put away everything before" (C22c)
+- Where: SV:3015-3035, :3037-3061, :3063-3089; "Start fresh…" (SV:1575-1577, h/start-fresh.tsx).
+- Lines: about 40.
+- Owner's use: neither set. "Start fresh" used once (22 Nov: 714 gems, 130 tasks, 2 folders put away), so the fold lands on a door you used.
+- Fixes so far: 3 commits, 0 read as fixes.
+- Defence: Q2, Q3. Three rows and a page that all mean "get old captures out of my way".
+- Verdict: Fold "Put away everything before" into "Start fresh" (a date on it), and "Inbox shows" into "Put away … after".
+
+#### 47. "The year in forty questions" (I2)
+- Where: the Year page (h/periods-view.tsx:673-674), `YearQuestions` (:688-713) from `YEAR_QUESTIONS` (:680-686).
+- Lines: 36.
+- Owner's use: 0 Year page fields ever written.
+- Fixes so far: 2 commits, 0 read as fixes.
+- Defence: Q1. Forty empty fields, the largest single chore in the app; the year's digest already looks back.
+- Verdict: Cut all forty (USE: nothing written, so the second pass's "keep the first ten" has no reason left).
+
+#### 48. "Save as a study set…" (G8)
+- Where: a deck's menu (h/deck-shelf.tsx:171), `StudySets` (:486-516).
+- Lines: 32.
+- Owner's use: 0 study sets.
+- Fixes so far: 6 commits, 0 read as fixes.
+- Defence: Q2, Q6. A third container beside decks and tags; a tag's "Exam date…" does the job.
+- Verdict: Fold into the tag's exam date.
+
+#### 49. "Page tabs: Plain / Boxed" (C16)
+- Where: SV:946-948, TabLookSample SV:3291-3305.
+- Lines: about 30.
+- Owner's use: never set (Plain).
+- Fixes so far: 4 commits, 0 read as fixes.
+- Defence: Q4, frame rule. How a tab is drawn is the app's job.
+- Verdict: Cut; keep Plain.
+
+#### 50. "Keep quick capture centred" (C13b)
+- Where: SV:914-917; acts only when the side panel opens, off to start.
+- Lines: about 25 with its preview.
+- Owner's use: never set; your side panel is closed, so it never acts.
+- Fixes so far: 1 commit, 0 read as fixes.
+- Defence: Q5, frame rule.
+- Verdict: Cut.
+
+#### 51. "Focus on: Sentence / Paragraph" beside "Dim all but the current line" (B10)
+- Where: the Quiet room's Tools (h/writer-tools.tsx:229-235, store `writing-focus` :25-40) and Settings (SV:693, :1113-1116, `dim-line`).
+- Lines: about 25 and a second stored flag.
+- Owner's use: `writing-focus` off; `dim-line` and `typewriter` never set.
+- Fixes so far: 3 commits, 0 read as fixes. Tests: folders, settings-walk, together-looks name it.
+- Defence: Q2, Q3. Two switches, two stores, one fade.
+- Verdict: Fold into one "Dim all but…" with Line / Sentence / Paragraph.
+
+#### 52. "Sidebar side" in the two right-click menus (C15)
+- Where: SV:953-954; the space menu home.tsx:2514-2515; the book menu home.tsx:3695-3710.
+- Lines: about 20.
+- Owner's use: touched, left at Left.
+- Fixes so far: 2 commits, 0 read as fixes.
+- Defence: Q5. A once-only choice in two everyday menus. "Sidebar style" stays where you asked for it (home.tsx:2516). Note: archive item 265 (30 Nov) is your ask for the side in the book menu ("i want the option from settings to be here too"), so this cut takes back an ask; the second pass missed it. Treat as weak, or drop.
+- Verdict: Cut from the space menu; keep it in the book menu (your ask, item 265) and Settings.
+
+### Score 3
+
+#### 53. Seven routines for one pile (C21)
+- Where: "Morning sort" SV:1306, "Daily tidy" :1320, "Deciding day" :1329, "Close the day" :1274, "Habits and goals together" :1325, "Back after a while" :1316, "Welcome back" :1285.
+- Lines: about 70 of rows.
+- Owner's use: none changed; they run at their defaults (the tidy offer fired 30 Nov, the weekly digest 29 Nov, put-away 3 Dec).
+- Fixes so far: 57 commits, 11 read as fixes, about 6 real (305daf974, 71109e7b4, 6421353e8, f756d18bf, 0c9ac7245, a1cee6e0e). Tests: week-walk, keep-walk; dates (unit).
+- Defence: Q2, Q5. Seven names for "look at what piled up"; nobody can tell "Morning sort", "Daily tidy" and "Deciding day" apart.
+- Verdict: Fold into a morning look and an evening close; keep "Back after a while" and "Welcome back".
+
+#### 54. The frame rows: 17 looks in Layout (C3)
+- Where: SV:821-906: "Dim when you leave", "Highlights", "Tag look", "Rule under the title", "Pictures on film", "Icons", "Folders", "Contents style", "Coloured icons", "Postcards", "Postcard border", "Tilt pictures in notes", "Link pictures", "Margin marks", "Session bubble", "Bubble sits", "Steps aside for the pointer", "Shapes on decks".
+- Lines: about 385 in Settings, plus each look's second drawing elsewhere (not counted).
+- Owner's use: you changed 3 of the 17: "Postcard border" black (default auto), "Session bubble" progress (default circle), "Bubble sits" notch (default free). The other 14 never changed.
+- Fixes so far: 14 commits, 4 read as fixes. Tests: together-looks.
+- Defence: Q4, frame rule. 17 rows that redraw the frame, each doubling the screens to check.
+- Verdict: Cut to one look each; where a row goes, the look kept is yours (black border, progress bubble, bubble at the notch), else keep those three rows. Already out of this item: "Progress bars" (you use the saber bars), "Paper", "Pictures in notes" size, "Pictures in lists", "New" button.
+
+#### 55. Tour, beside Getting started (J1)
+- Where: h/tour.tsx:21-25, from Settings › Help "Show me around" (SV:1581), Home's page hint (h/page-hint.tsx:208), Getting started's step (h/getting-started.tsx:42, :96).
+- Lines: about 160.
+- Owner's use: taken once, 17 Oct.
+- Fixes so far: 28 commits, 6 read as fixes, 1 real (60cd53bc7); two probe steps were taken out on 13 Dec because they "passed without the feature" (064441bf2, 275b0178b). Tests: first-week, settings-walk.
+- Defence: Q2. Two first-run guides that send you to each other; the checklist teaches by doing.
+- Verdict: Cut the tour and its step; keep Getting started, page hints and Powers.
+
+#### 56. ⌘K "Open my playbook" and the Season page's playbook (D11)
+- Where: home.tsx:2733; lib/playbook.ts (94); h/season.tsx:122-172.
+- Lines: about 145.
+- Owner's use: you have a playbook note (4,244 characters, made 3 Nov, last saved 7 Nov), now archived. Hear this before cutting.
+- Fixes so far: 7 commits, 2 read as fixes.
+- Defence: Q2, Q6. Another special note kind; any note can be a favorite.
+- Verdict: Cut; your note stays as an ordinary note.
+
+#### 57. Four lists of "opened lately" (F9)
+- Where: the Recent page (h/recent-view.tsx, 89), the sidebar's Recent group, the Recent panel and "All history" ⌥⌘Y (h/recent-panel.tsx, 248), Back's hold menu, the Details "Recent" island (h/recent-island.tsx, 82).
+- Lines: 141 (the island and `HistoryPanel`, recent-panel.tsx:190-248).
+- Owner's use: Recent page 0 visits in the 10 days; the sidebar's Recent group open; 139 notes opened lately. You found a lost note on the Recent page once (work-waiting.md:368), so the page stays.
+- Fixes so far: 23 commits, 1 read as a fix. Tests: week-walk.
+- Defence: Q2. Four lists, one idea.
+- Verdict: Fold: cut the Details island; "All history" becomes the Recent page.
+
+#### 58. "Reader card" (C23, with H5 and the ⌘K half of D13)
+- Where: SV:1566-1570 with StampLedger (h/reader-card.tsx:105-230); ⌘K "Your reader card" (home.tsx:2856). The card is also drawn in the welcome (h/welcome.tsx:2015) and the digest (h/wrap-story.tsx:2638).
+- Lines: about 135. The two parts disagreed: H5 said cut all 539 (reader-card.tsx 538 and the row), C23 said keep the card for the welcome and digest. Merged to C23's, since both of those are yours.
+- Owner's use: you redrew it once in Settings (`readerSeed` set, picture `shape`). Hear this first.
+- Fixes so far: 46 commits, 12 read as fixes, 3 real; 44 commits changed reader-card.tsx, mostly redesigns (fec6f6a95, 6f270a79e, 73f3346ca, 9c8824355). The most churn on the list. Tests: settings-walk:82-85.
+- Defence: Q4. A badge about yourself at the top of Settings, the first thing ⌘, shows.
+- Verdict: Cut the Settings row, its ledger and the ⌘K line; keep the card in the welcome and digest.
+
+#### 59. PDF "Laser pointer" (H1)
+- Where: PDF tools menu (components/pdf/pdf-reader.tsx:1337), a toolbar button (:1405), key L.
+- Lines: 100 (pdf/laser.tsx 88, 12 in pdf-reader.tsx).
+- Owner's use: not measurable.
+- Fixes so far: 4 commits, 2 read as fixes.
+- Defence: Q4, Q5. A presenting tool in a private reader.
+- Verdict: Cut.
+
+#### 60. "Preview on hover" switch on Theme (C6)
+- Where: SV:749-752; ThemeTiles (settings-show.tsx:100-159).
+- Lines: about 15.
+- Owner's use: never on.
+- Fixes so far: 3 commits, 0 read as fixes.
+- Defence: Q5, frame rule. A setting about how a setting behaves.
+- Verdict: Cut; keep hover-to-try.
+
+#### 61. "Your photo" bio field (C25)
+- Where: SV:902-906; the bio in YourProfile SV:3091-3123.
+- Lines: about 15.
+- Owner's use: bio never written; Avatars changed to initials (stays).
+- Fixes so far: 6 commits, 0 read as fixes. Tests: sandbox-works.
+- Defence: Q1. A profile for a book with one person in it.
+- Verdict: Cut the bio; keep the photo and "Avatars".
+
+#### 62. "A working day" beside "Day ends at" (C22b)
+- Where: SV:1312-1314 and SV:2898-2913.
+- Lines: about 15.
+- Owner's use: neither set.
+- Fixes so far: 2 commits, 0 read as fixes.
+- Defence: Q3. Two rows that each say how much a day holds, beside a third clock.
+- Verdict: Fold into one "A day holds".
+
+#### 63. "What surprised you?" (I10)
+- Where: a task's page during a focus session (h/tasks-view.tsx:3564-3573).
+- Lines: 9.
+- Owner's use: all 4 session recaps empty.
+- Fixes so far: 0 commits name it.
+- Defence: Q1, Q2. A second recap box while you are meant to be working; the end screen already asks "How did it go?".
+- Verdict: Cut.
+
+#### 64. "Spellcheck in the Journal" and "in Writing" (C27)
+- Where: SV:1092-1097.
+- Lines: 6, plus reads.
+- Owner's use: never set.
+- Fixes so far: 2 commits, 0 read as fixes.
+- Defence: Q5. Three switches for one checker.
+- Verdict: Fold into "Spellcheck".
+
+#### 65. "Read" on the note bar (B2)
+- Where: h/note-extras.tsx:885-887, :803; the same read-through opens with ⇧⌘R (h/kept-panel.tsx:125).
+- Lines: about 5 (read-through.tsx stays).
+- Owner's use: the read-through was used (its exit tip counted 4); which door is not recorded.
+- Fixes so far: 0 commits name it.
+- Defence: Q2. You: "if i want a quiet/zen read i can just collapse the sidebars" (7 Dec).
+- Verdict: Cut the bar button; keep "Read it to me" and ⇧⌘R.
+
+#### 66. The six kind pages (M1, new)
+- Where: `kind:note`, `kind:todo`, `kind:quote`, `kind:link`, `kind:word`, `kind:checkback` (home.tsx:475, :615-616). Only two doors: "Show me" in What Haligtree can do (lib/powers.ts:166, :248).
+- Lines: about 2 plus the `kind()` helper.
+- Owner's use: not measured.
+- Fixes so far: not measured (COST covered the list's candidates).
+- Defence: Q2, Q3, Q6. You: "i see all of them as notes", "dont also know what 'term' means". See "Whole pages to merge".
+- Verdict: Cut as pages; their ids land on the Inbox's kind folds and Tasks.
+
+#### 67. File › "New note", "New page", small window, and ⌘N "New capture" (D1)
+- Where: src/main/app-menu.ts:73-76; the Dock IDX:5669-5673; ⌘N (lib/shortcuts.ts:136). "New note" opens the box, the same as "Quick capture" above it.
+- Lines: 2 menu rows. Tests: first-week and folders rename "New page".
+- Owner's use: not measurable.
+- Fixes so far: 0 commits name it.
+- Defence: Q6. You: "i see all of them as notes"; today "New note" does not make a note page.
+- Verdict: Fold into "Quick capture", "New note" (the page) and "New note in a small window".
+
+#### 68. Stats' "Your month" and "Your year" onto the Month and Year pages (M6, new)
+- Where: h/stats-view.tsx:233, :285, :295; the Month page (h/periods-view.tsx:550) and Year page (:635).
+- Lines: 0 (moved).
+- Owner's use: Stats visited 28 times; Week, Month and Year 171.
+- Fixes so far: not measured.
+- Defence: Q2. You, on the Year page: "that bottom is mostly unjustified duplication: maybe we could consolidate".
+- Verdict: Move; Stats keeps "At a glance" with no tabs.
+
+#### 69. Questions' "Looked up" and "Words" as one tab (M7, new)
+- Where: h/questions-view.tsx:70-71; home.tsx:592.
+- Lines: not counted.
+- Owner's use: Lookups not opened in the 10 days.
+- Fixes so far: not measured.
+- Defence: Q3, Q6. You: "dont also know what 'term' means".
+- Verdict: Fold into one "Words" tab.
+
+### Score 2
+
+#### 70. "Hide from recordings" with four switches (C17)
+- Where: SV:1380-1393; ⌘K "Hide from recordings" (home.tsx:2778); quick capture ⋯ "Show in screen recordings" (App.tsx:2714).
+- Lines: about 12 fewer.
+- Owner's use: written with every switch on, the same as the default.
+- Fixes so far: 19 commits, 5 read as fixes.
+- Defence: Q5. Five rows for "keep Haligtree out of my screen share".
+- Verdict: Fold into one switch.
+
+#### 71. Seven places for figures (H3)
+- Where: Books "Reading stats" (h/reading-stats.tsx, 77), Study stats, focus stats (h/focus-stats.tsx, 554), Stats' tabs, "More stats" (h/more-stats.tsx, 166), "Writing stats" (h/writing-stats.tsx, 64).
+- Lines: 0 (moved into Stats).
+- Owner's use: the Stats page visited 28 times.
+- Fixes so far: 22 commits, 7 read as fixes.
+- Defence: Q2. One Stats page with a tab per area (fits with M6).
+- Verdict: Fold.
+
+#### 72. Focus mode ⇧⌘F (B4)
+- Where: lib/shortcuts.ts:69; App.tsx:615, home.tsx:1339; h/scenery.tsx:733-746; Settings › Scenery › "Focus" (SV:1033).
+- Lines: about 60.
+- Owner's use: not measurable (`focus: off` on 13 Dec).
+- Fixes so far: 3 commits, 2 read as fixes. Tests: settings-walk.
+- Defence: Q2. The third and fourth way to a quiet page; ⇧⌘B and the Quiet room do it.
+- Verdict: Cut, with its Scenery row.
+
+#### 73. "Markdown copies" beside "Book as a folder" (C2)
+- Where: SV:1627-1629 (on by default) and SV:2774-2811 (off by default); BookFolder's comment says it "took the place of 'Keep a Markdown copy'" (SV:2771).
+- Lines: about 55, plus 32 call sites.
+- Owner's use: never set, so Markdown copies are on for you; "Book as a folder" never on. The fold must not leave you with no Markdown.
+- Fixes so far: 20 commits, 4 read as fixes. Tests: save-keeps.
+- Defence: Q2, Q3. Two switches that both keep notes as Markdown.
+- Verdict: Fold into "Book as a folder".
+
+#### 74. "Sticky note material": paper or glass (C17b)
+- Where: SV:1376-1378, stickyChoices settings-show.tsx:867-906.
+- Lines: about 40, plus the glass branch.
+- Owner's use: glass is on (the default); your 13 Dec look says glass dark; 0 stickies at the copy. Cutting glass changes your stickies' look.
+- Fixes so far: 13 commits, 5 read as fixes, 4 real (261f14591, 0f2cb1524, fc4db7e16, 856b0933e: lost motion, a cut-off stamp, a dimmed pane).
+- Defence: Q4. You removed "the glass glare", and the look rules keep layered surfaces solid.
+- Verdict: Cut glass, keep paper.
+
+#### 75. "Why is it so? Because…" under every answer (G1)
+- Where: the Review card after a grade (h/review-view.tsx:1425-1445).
+- Lines: 33.
+- Owner's use: 1 grade in the 10 days, so it showed at most once.
+- Fixes so far: 8 commits, 3 read as fixes. test/study.test.ts names "because" (check first).
+- Defence: Q1, Q2. An empty field on every card, every day.
+- Verdict: Cut the field; keep showing a "why" already written.
+
+#### 76. Journal's "Week", "Month", "Year" rows in the sidebar (E2)
+- Where: h/places.tsx:103-108; home.tsx:3206-3221 and others.
+- Lines: 30.
+- Owner's use: 171 visits to the three pages (62, 68, 41); the door is not recorded. Keep G K and G M.
+- Fixes so far: 1 commit, 1 read as a fix.
+- Defence: Q2. "What the Pictures Check" names this as its duplication case; each page has its own Day / Week / Month / Year switch.
+- Verdict: Cut.
+
+#### 77. Writing help's rewording rows: "Shorter", "Friendlier", "Plainer", "In my words" (A2)
+- Where: h/writing-help.tsx:342 (⌃⌘W) and the right-click "Writing help ›" (clicked.tsx:458).
+- Lines: about 30 (writing-help.tsx:39-42; src/main/write.ts:58-61, :66-77, :197-214).
+- Owner's use: not measurable.
+- Fixes so far: 10 commits, 4 read as fixes.
+- Defence: Q5 and PRODUCT.md: AI "never writes the person's notes"; "In my words" imitates your voice.
+- Verdict: Cut the four; keep "Fix it".
+
+#### 78. Three rows to free up space (C30)
+- Where: "Saved pages' pictures" SV:3306-3333, "Make pictures smaller" SV:3335-3373, "Unused pictures and files" SV:1617-1619.
+- Lines: about 30 fewer.
+- Owner's use: not measurable.
+- Fixes so far: 4 commits, 1 read as a fix. Tests: settings-walk:384.
+- Defence: Q5. Three rows for "my book is too big".
+- Verdict: Fold into one "Free up space" row.
+
+#### 79. PDF "Only this page in colour" and "Page strip in Details" (H4)
+- Where: components/pdf/pdf-reader.tsx:1276-1303; pdf.css:1321; pdf-rail.tsx:38.
+- Lines: 24.
+- Owner's use: not measurable (rail set to pages).
+- Fixes so far: 2 commits, 2 read as fixes. Tests: reading-everyday touches the strip.
+- Defence: Q5, frame rule.
 - Verdict: Cut both; keep the plain strip.
 
-### "Reader card"  (existing H5)
-- Where: Settings "Reader card" (SV:1567); a badge on the shelf.
-- Cost to keep: 539 lines: h/reader-card.tsx whole (538) and its Settings row (SV:1567); a setting; tests: settings-walk names it.
-- Lost if cut / what does it instead: a drawn card with your reading milestones. Reading stats has the counts.
-- Defence (Q4): decoration with a 538-line drawing, shown as a badge.
-- Verdict: Cut (with the settings-walk step).
+#### 80. The sidebar's space menu and the book menu carry the same 15 rows (E1)
+- Where: `spaceMenu` (home.tsx:2502-2535), the book menu (home.tsx:3660-3754).
+- Lines: 23 from the space menu.
+- Owner's use: not measurable. You asked for the space menu ("why the heck cant i right click on the side bar") and for "Sidebar style" in it, so it stays.
+- Fixes so far: 27 commits, 6 read as fixes, 3 real (5c71e663f: the book menu stopped the main window; bdaa10005, 40ad5372c); 7 lines in found-bugs.md. Tests: files-walk, folders.
+- Defence: Q5; the Mistakes page's "one thing, one source".
+- Verdict: Fold: sidebar rows in the space menu, book rows in the book menu.
 
-## I. Time
+#### 81. "Start a list ›" with eight ready-made lists (E4)
+- Where: right-click Gems (home.tsx:455-472), ⌘K (:2780-2781), the menu row (:3041); the tip in lib/page-tips.ts:19.
+- Lines: 21.
+- Owner's use: not measurable.
+- Fixes so far: 4 commits, 1 read as a fix.
+- Defence: Q4, Q5. Seed content behind a row; "New page" does it in one step.
+- Verdict: Cut, and fix the tip.
 
-### Week page asks the same thing in several places  (existing I1)
-- Where: Week page "Summary" ("How did the week go, in a sentence or two?"), "Theme" (h/periods-view.tsx:485-488) and "Wins" ("What went well, big or small"), "What failed", "What I learned", "Next time", "Intentions for next week" (:499-503); Close the week's "What went well", saved into the week's Summary (h/close-week.tsx:118, :182-195), and "The one thing for next week", saved as next week's Theme (:118, :228-231); the digest's "Your one thing for next week?", sent to Tasks.
-- Cost to keep: 2 lines to fold (periods-view.tsx:499 "Wins" and :503 "Intentions for next week"); the digest reads `wins` (h/wrap-story.tsx:236, :331) and would read Summary alone; tests: week-walk.
-- Lost if cut / what does it instead: "Wins" is answered by Summary, which Close the week already fills from its "What went well" (close-week.tsx:195 says "Kept as the week's summary, on its page"). "Intentions for next week" is answered by next week's Theme, which Close the week fills from "The one thing for next week". Nothing a person writes loses its place.
-- Defence (Q2, Q3): the question "what went well" is asked twice, and its answer lands in the field named "Summary" while the field that says "What went well" is "Wins". Next week's plan has three homes. The person cannot tell which one counts.
-- Verdict: Fold "Wins" into Summary and "Intentions for next week" into next week's Theme. Removes 2 lines.
+#### 82. "Design language" out of the shipped app (M4, new)
+- Where: h/design-language.tsx:24; ⌘K only (home.tsx:2722).
+- Lines: 349 out of the shipped app.
+- Owner's use: not measured.
+- Fixes so far: not measured.
+- Defence: Q4. A tool for building the app, not for the person.
+- Verdict: Keep it behind the developer flag; not in the sold build.
 
-### "The year in forty questions"  (existing I2)
-- Where: the Year page, under the year's marked days (h/periods-view.tsx:673-674), drawn by `YearQuestions` (:688-713) from `YEAR_QUESTIONS` (:680-686): four tabs of ten, "Looking back", "What you thought", "How the days went", "What comes next".
-- Cost to keep: 36 lines (periods-view.tsx:673-674 and :680-713); forty saved fields per year; tests: none (the goal-days hit is "Forty days", another thing). Nothing else reads the answers: `YEAR_QUESTIONS` is used only in periods-view.tsx.
-- Lost if cut / what does it instead: forty prompts to look back on a year. The year's digest (opened on Home from 20 December, everything-it-does.md, Digest) already looks back over the year from what was kept, and the year page's marked days (:672) hold its moments.
-- Defence (Q1): forty empty fields is the largest single chore in the app. Correction to the first pass: the four "Looking back" titles are not four questions above the forty; they are the forty's own four tabs. So "cut to the four" does not exist.
-- Verdict: Cut, or keep only the first tab's ten ("Looking back"). Removes 36 lines if cut.
+#### 83. Books' author page into the person's Sources page (M9, new)
+- Where: h/reading/author-view.tsx (137), whose comment sends you to Sources (:58-60), with a button (:83-84).
+- Lines: about 137, less the shelf Sources gains (not counted).
+- Owner's use: Books not opened in the 10 days (opened before 22 Nov).
+- Fixes so far: not measured.
+- Defence: Q2. An author with two pages.
+- Verdict: Fold.
 
-### Month page "Focus" and "Intentions for next month"; "Season" used twice  (existing I3, with NEW name clash)
-- Where: Month page "Focus" ("Looking ahead: where to put your energy this month"), "Season of life" ("Looking back"), "Intentions for next month" (h/periods-view.tsx:610-615), with a filled-in example of the first two (:591-604). "Season of life" is also the month's headline (:588-590). Habits have their own "seasons" with "What mattered most this season" (h/season.tsx:129).
-- Cost to keep: 2 lines to fold (:610-611, "Focus"); tests: none.
-- Lost if cut / what does it instead: "Focus" (what to put energy into this month) is the answer last month's "Intentions for next month" already wrote, and the comment at :614 says intentions "show at the top of next month's page". "Season of life" stays: it names the month.
-- Defence (Q2, Q3): two fields for this month's plan, one written last month and one this month. And "season" means a month's story on the Month page and a run of habits in Habits; a person meeting both cannot tell they differ.
-- Verdict: Fold "Focus" into "Intentions for next month" (2 lines); rename the habits' season ("Habit round") or the month's ("The month's story").
+### Score 1
 
-### "Today by the hour" and "The day, hour by hour"  (existing I4)
-- Where: `DayTimeline`, at the top of today's Journal page only (h/day-timeline.tsx:14-17); `DayLog`, shown on a day page only when the day is not today (h/day-view.tsx:210, `day !== today`).
-- Cost to keep: n/a.
-- Lost if cut / what does it instead: they never show on the same page. Today shows events and focus sessions ahead and now; a past day shows what was captured, resolved, studied, done and planned (h/day-log.tsx:22-28).
-- Defence: no question fails once the code is read: one is for today, one for days gone.
-- Verdict: Keep (dropped): the first pass misread it.
+#### 84. "Pair two at random" on Gems (E6)
+- Where: Gems' toolbar (h/items-view.tsx:853; state :584; the pair :895-909).
+- Lines: 17.
+- Owner's use: not measurable.
+- Fixes so far: 11 commits, 4 read as fixes.
+- Defence: Q2. A toolbar button for a rare game; ⌥⌘J and the Feed's "Connect" card do chance meetings.
+- Verdict: Fold into the Feed's "Connect" card.
 
-### Week page "In black and white"  (existing I5)
-- Where: the Week page's "More for this week" ⋯ (h/periods-view.tsx:299); greys the week's pictures (h/week-atlas.tsx:50, h/haligtree-editor.scss:336-339).
-- Cost to keep: 4 lines; tests: together-looks.
-- Lost if cut / what does it instead: the week's pictures in grey.
-- Defence: the owner used it and reported it broken on 14 Dec ("a painted Mona Lisa said “In black and white” and stayed in colour", haligtree-editor.scss:334-335), and did not ask to remove it.
-- Verdict: Keep (dropped): the owner uses it.
+#### 85. Feed "Share to Twitter" and "Save as image…" (F7)
+- Where: a post's ⋯ (h/feed-view.tsx:722-723, :728-742); main's `feed:save-image` and `feed:share-x` (not counted).
+- Lines: 17.
+- Owner's use: not measurable.
+- Fixes so far: 12 commits, 1 read as a fix. Tests: feed; site-hosts (unit).
+- Defence: Q5. Two rows to share a private note; the UI names an outside app.
+- Verdict: Fold into one "Share as picture…"; the digest's share stays.
 
-### Five ways to prioritise a task  (existing I6)
-- Where: priority 1 to 4 (task menu swatches, h/tasks-view.tsx:1009); "One big thing" / "Do this first today" (:240-245, :985); "1-3-5" grouping (:1449-1457); "Top tasks" slots (:2175, Settings › Top tasks); the Eisenhower matrix (h/matrix-view.tsx, 475 lines, G Q).
-- Cost to keep: not counted (owner's call); tests: tasks-tabs-walk, week-walk and settings-walk name the matrix.
-- Lost if cut / what does it instead: each is a way to say "this first". Priority alone, with "Do this first today", does the job for most people.
-- Defence (Q2): five planner tools in a commonplace book. The owner fixed the matrix's cards on 11 Dec (work-waiting.md:1442-1450), so they use the matrix; this stays a direction call.
-- Verdict: Owner's call (unchanged).
+#### 86. "N captures" on a multi-line selection (A14)
+- Where: h/selection-actions.tsx:241-275 (shares the hide switch with "Look up", lib/bar-hidden.ts:15).
+- Lines: about 15, plus lib/line-captures.ts.
+- Owner's use: not measurable.
+- Fixes so far: 4 commits, 2 read as fixes.
+- Defence: Q5. A rare dump-mode button wearing another button's place.
+- Verdict: Fold into "Keep as…" as "Each line a capture".
 
-### "Fresh start: every open task into Maybe"  (existing I7)
-- Where: Tasks' ⋯ "More" menu (h/tasks-view.tsx:2370).
-- Cost to keep: 0 lines, a rename; tests: start-fresh, tasks-tabs-walk.
-- Lost if cut / what does it instead: nothing is lost; only the words change. Settings' "Start fresh…" (h/start-fresh.tsx:75) is a different thing: it puts almost everything away.
-- Defence (Q3): two "fresh start"s with different results. The owner asked "so when i say 'start over' the move to 'maybe'?" (work-waiting.md:291).
+#### 87. Selection bar "Card" (A4, with A5)
+- Where: h/selection-actions.tsx:76-85; "Card" in the bar's settings (h/bar-choice.tsx:39). The ⋯ › Share › "Share as picture…" makes the same card (lib/share-card.tsx:876-881).
+- Lines: about 12.
+- Owner's use: not measurable.
+- Fixes so far: 8 commits, 3 read as fixes. Tests: feed.
+- Defence: Q3, Q5. "Card" means a study card everywhere else.
+- Verdict: Cut the bar button; keep "Share as picture…" and "Copy as picture".
+
+#### 88. "Dim quick capture" beside "Auto-close quick capture" (C13)
+- Where: SV:918-924; "Close when you click away" in quick capture's ⋯ (App.tsx:2712).
+- Lines: about 10 fewer.
+- Owner's use: you turned auto-close off; Dim never touched. The fold must keep "stay".
+- Fixes so far: 4 commits, 2 read as fixes.
+- Defence: Q3. Two answers to one question; "Dim" shows on but does nothing until two other switches are on.
+- Verdict: Fold into "When you click away: close, dim, or stay", yours on "stay".
+
+#### 89. Stored picture: "Remove from note" and "Remove and move to the Bin" (A11)
+- Where: block-menu.tsx:1151-1165.
+- Lines: 7.
+- Owner's use: not measurable.
+- Fixes so far: 2 commits, 1 read as a fix.
+- Defence: Q3, weak: the 12 Dec rebuild kept both on purpose.
+- Verdict: Fold into "Remove from note" with Undo. Low value.
+
+#### 90. Quick capture ⋯ rows that repeat Settings (D3)
+- Where: App.tsx:2701-2715: "Hide buttons", "Vim keys", "Close when you click away", "Show in screen recordings", "Show private titles".
+- Lines: about 7.
+- Owner's use: not measurable.
+- Fixes so far: 4 commits, 1 read as a fix.
+- Defence: Q5. Settings copied into a small window's menu.
+- Verdict: Cut those rows; keep "Word count", the window's three and "Window".
+
+#### 91. "Make study questions" (B13)
+- Where: ⋯ › Edit (h/note-extras.tsx:926-927), ⌘K (lib/notes.ts:381-382), the unasked offer (h/note-offers.tsx:574).
+- Lines: about 6.
+- Owner's use: 5 cards in the whole book.
+- Fixes so far: 11 commits, 2 read as fixes. Tests: together-actions; note-questions (unit).
+- Defence: Q2. The bulk version of "Make a card"; the unasked offer is the fat.
+- Verdict: Rename to "Make cards from this note"; cut the unasked offer.
+
+#### 92. "Linked from" in Details (B19)
+- Where: h/lineage.tsx:127-131; the foot's "N linked mentions" (h/mentions.tsx:180).
+- Lines: 5, plus a read in src/main/haligtree.ts:2288.
+- Owner's use: not measurable.
+- Fixes so far: 7 commits, 2 read as fixes.
+- Defence: Q2. The same list one page apart. "How I got here" is navigation and stays.
+- Verdict: Cut "Linked from".
+
+#### 93. Settings › Help "What pages are for" switch (J5)
+- Where: SV:2367-2370.
+- Lines: about 5.
+- Owner's use: page hints are on and seen (14 or more pages in `hintsSeen`); the cut keeps "Show them again".
+- Fixes so far: 1 commit, 1 read as a fix.
+- Defence: frame rule. A switch for hints that go away by themselves.
+- Verdict: Cut the switch; keep "Show them again".
+
+#### 94. "Collect what I copy into this note" in ⋯ (B7)
+- Where: h/note-extras.tsx:928-931 and quick capture's ⋯; also ⌃⌥⌘C, the menu bar, ⌘K.
+- Lines: 4.
+- Owner's use: its first-time notice was shown, so you started it at least once; which door is not recorded. Tell before cutting.
+- Fixes so far: 12 commits, 3 read as fixes. Tests: box-shot-copy (uses the key), together-actions.
+- Defence: Q5. A rare row with three other doors.
+- Verdict: Cut from both ⋯ menus; keep ⌃⌥⌘C.
+
+#### 95. "Blurring" does two jobs (C26)
+- Where: SV:807-810; it greys out "Dim when you leave" (SV:823) and "Dim quick capture" (SV:923).
+- Lines: about 2.
+- Owner's use: you turned Blurring off (the rename keeps the switch).
+- Fixes so far: 14 commits, 3 read as fixes.
+- Defence: Q3, Q7. One switch hides private titles and fades new words in, and greys out two dims.
+- Verdict: Rename to "Blur private notes"; the word fade moves under "Motion"; the dims stand alone.
+
+#### 96. Keys from anywhere for stickies ⌃⌥⌘T, ⌃⌥⌘H (D5)
+- Where: IDX:7866-7869; the menu bar's "Sticky notes" (IDX:5843-5856).
+- Lines: 2.
+- Owner's use: not measurable; 0 stickies at the copy.
+- Fixes so far: 9 commits, 2 read as fixes. sticky-menu-icons (unit).
+- Defence: Q5. Keys taken from every Mac app.
+- Verdict: Keep ⌃⌥⌘N; cut the other two as global keys.
+
+#### 97. ⌘L and ⌥⌘4 checklist; ⌃F and ⌘F find (D7)
+- Where: lib/shortcuts.ts:176-177 and :149-150.
+- Lines: 2.
+- Owner's use: not measurable; Vim is on, so ⌃F is your Vim page down.
+- Fixes so far: 1 commit, 1 read as a fix.
+- Defence: Q2, Q3. Spare names, each clashing with another meaning.
+- Verdict: Cut ⌘L (checklist) and ⌃F (find).
+
+#### 98. "Proofread" in ⋯ and in Writing tools (B11)
+- Where: h/captures-view.tsx:883; h/writer-tools.tsx:155, :240.
+- Lines: 1.
+- Owner's use: "Mark mistakes as I write" is on; which door is not recorded.
+- Fixes so far: 13 commits, 2 read as fixes. Tests: together-actions.
+- Defence: Q5, weak.
+- Verdict: Fold to Writing tools.
+
+#### 99. "Set a word aim" vs Settings' "Words to write today" (B12)
+- Where: h/writer-tools.tsx:152; SV:1121.
+- Lines: 0 (a rename).
+- Owner's use: 2 aims set in Tools (300 words on 30 Oct, 8,000 on one Writing page); the Settings row never set.
+- Fixes so far: 17 commits, 4 read as fixes. Tests: together-actions; measure-before-paint, word-aim (unit).
+- Defence: Q3.
+- Verdict: Rename the Settings row "Words to write each day".
+
+#### 100. Sandbox "Freshen" (J3)
+- Where: h/sandbox.tsx:312.
+- Lines: 0 (a rename).
+- Owner's use: sandbox only.
+- Fixes so far: 2 commits, 1 read as a fix. Tests: see-through.
+- Defence: Q3. One action, two names.
+- Verdict: Rename to "Reset the sandbox".
+
+#### 101. Two global keys while the focus timer is off (C24b)
+- Where: IDX:7870-7872 (⌃⌥⌘= and ⌃⌥⌘S).
+- Lines: 0.
+- Owner's use: your timer is on, so this never bites you.
+- Fixes so far: 5 commits, 2 read as fixes. Tests: focus-wave.
+- Defence: Q5. Keys taken from every app for a feature off by default.
+- Verdict: Fold: take them only while the timer is on.
+
+#### 102. ⌘O does two things (D9)
+- Where: lib/shortcuts.ts:133-134.
+- Lines: 0 (a branch).
+- Owner's use: not measurable.
+- Fixes so far: 1 commit, 1 read as a fix.
+- Defence: Q3, Q7. The result depends on what is in front.
+- Verdict: Fold: ⌘O only moves a note to its own window; ⌘P opens by name.
+
+#### 103. "Study this" on a gem makes a task (G5)
+- Where: h/kept-panel.tsx:113; h/items-view.tsx:1787.
+- Lines: 0 (a rename).
+- Owner's use: not measurable.
+- Fixes so far: 2 commits, 1 read as a fix.
+- Defence: Q3. Reads like "Test me on this".
+- Verdict: Rename to "Plan to study it".
+
+#### 104. "Fresh start: every open task into Maybe" (I7)
+- Where: Tasks' ⋯ "More" (h/tasks-view.tsx:2370).
+- Lines: 0 (a rename). Tests: start-fresh, tasks-tabs-walk; held (unit).
+- Owner's use: not measurable.
+- Fixes so far: 10 commits, 2 read as fixes.
+- Defence: Q3. You asked "so when i say 'start over' the move to 'maybe'?".
 - Verdict: Rename to "Move every open task to Maybe".
 
-### "Let it go" and "Drop it"  (existing I8)
-- Where: the stuck-task asks (h/tasks-view.tsx:785 and :808); both buttons call `closeTask(task.id, onClose)` with the same tip "Moves it to the Bin, with Undo".
-- Cost to keep: 0 lines, a rename; tests: none.
-- Lost if cut / what does it instead: nothing; both already do the same thing.
-- Defence (Q3): two names for one action, and neither says the Bin, which every other menu calls "Move to the Bin" (lib/to-bin.ts:131).
+#### 105. "Let it go" and "Drop it" (I8)
+- Where: h/tasks-view.tsx:785 and :808; both call `closeTask`.
+- Lines: 0 (a rename).
+- Owner's use: 115 tasks dropped (the act stays).
+- Fixes so far: 3 commits, 1 read as a fix.
+- Defence: Q3. Two names for one action, neither says the Bin.
 - Verdict: Rename both "Move to the Bin".
 
-### "Waiting on…" and "Blocked by…"  (existing I9)
-- Where: a task's page, "Waiting on…" (h/tasks-view.tsx:3348) and "Blocked by…" (:3715); the Today panel's "Waiting" list (h/today-panel.tsx:51).
-- Cost to keep: n/a.
-- Lost if cut / what does it instead: "Waiting on" feeds its own Waiting list, with a day to chase the person (today-panel.tsx:51); "Blocked by" points at another task. Folding would lose the chase list.
-- Defence: two different jobs, each with its own outcome.
-- Verdict: Keep (dropped).
+#### 106. Throwing quick capture to an edge (D8)
+- Where: lib/shortcuts.ts:107-110, :121; App.tsx:1663-1738; IDX:4071.
+- Lines: about 80.
+- Owner's use: not measurable.
+- Fixes so far: 4 commits, 0 read as fixes. throw-spot (unit).
+- Defence: Q5. Five keys and a gesture to place a window; the flick cost the box its swipe back and forward.
+- Verdict: Cut; swipe back and forward can return.
 
-### "What surprised you?"  (existing I10)
-- Where: a task's page while a focus session runs: a box "What surprised you?" with "End, and keep the recap" (h/tasks-view.tsx:3564-3573).
-- Cost to keep: 9 lines (tasks-view.tsx:3564-3570 the box, :3573 the end-and-keep row, and the `recap` state); tests: none.
-- Lost if cut / what does it instead: a recap written mid-session, kept as a gem. The session's own end screen asks "How did it go?" and "Where do you pick up next time?" (h/focus-pill.tsx, `EndScreen`, work-waiting.md:801), and the task log keeps "How did it go?" (h/task-log.tsx:68).
-- Defence (Q1, Q2): a second recap box for the same session, shown while you are meant to be working, with a question that differs from the end screen's for no reason.
-- Verdict: Cut. Removes 9 lines.
+#### 107. Scenery's eight rows (C12)
+- Where: "When there is nothing to do", "Journal", "Recaps", "Focus" (SV:1028-1039); "Match the hour" (:1041), "Dimness" (:2296-2311), "Film grain" (:1045), "Another picture" (:1010).
+- Lines: about 40.
+- Owner's use: you set Dimness 0.3 (default 0.5), pressed "Another picture", set your own folder. No "where" row, "Match the hour" or "Film grain" changed.
+- Fixes so far: 95 commits, 34 read as fixes, about 20 real, but the fold touches none of them (see "Costly systems"). Tests: settings-walk:305-320, digests, export-trust.
+- Defence: Q5. Seven switches and a slider for where paintings show.
+- Verdict: Fold into "Scenery" on or off, its folders, "Show another" and "Dimness" (or 0.3 fixed).
 
-### Goal endings "Put on ice" and "Make it someday"  (existing I11)
-- Where: a goal's menu and page (h/goals-view.tsx:585-590), tabs "Someday" and "On ice" (:213).
-- Cost to keep: n/a.
-- Lost if cut / what does it instead: read in the code, they differ: on ice keeps the goal's day and moves it out by the days it waited when taken off (`thaw`, :273-279), and its road stops on the day it went on ice (:1300-1306); "Make it someday" takes the day away.
-- Defence: the owner uses "on ice" ("i have deleted and put on ice the 'learn spanish' multiple times", quoted on the "Mistakes Not to Repeat" page).
-- Verdict: Keep (dropped).
+#### 108. Thought bar and "Thoughts on this note" (B17)
+- Where: the bar under every page (h/thought-bar.tsx, 257; SV:1293) and the Details list (h/gloss-line.tsx:304).
+- Lines: about 40.
+- Owner's use: 81 thoughts: 77 from the 25 Oct import, 4 since (last 12 Nov); the Details island is folded shut.
+- Fixes so far: 48 commits, 16 read as fixes, 14 real, all in the bar, which stays (your ask); the fold saves none. Six standing probes name it.
+- Defence: Q2. One set of dated thoughts behind two doors.
+- Verdict: Fold the Details list into the bar's history.
 
-### Goals on screen: six doors  (existing I12, with "Stick all goals")
-- Where: per goal "On screen: Always / Now and then / Off" (h/goals-view.tsx:1066-1070); Settings "On your desk" (SV:1226-1227); Settings "Goals on Home" and its "How many" (SV:1248-1256); Home's goals island menu; ⌘K's goal lines (home.tsx:2653-2682); the Goals page's "Stick all goals" button (h/goals-view.tsx:811, :816).
-- Cost to keep: 9 lines to cut: SV:1226-1227 ("On your desk"), SV:1252-1256 ("How many"), goals-view.tsx:811 and :816 ("Stick all goals"); tests: settings-walk and week-walk name "Goals on Home".
-- Lost if cut / what does it instead: a book-wide level for how much goal cards come out, a count for Home's strip, and one press to stick every goal. Each goal's own "On screen" says it per goal; "Goals on Home" stays as the one switch.
-- Defence (Q5): six places to set one thing. The "Mistakes Not to Repeat" page records two owner complaints about exactly this: "a goal's menu offered “stick all goals” ... “they why GIVE ME THE OPTION???”" and "“Take it down” did nothing because an “Always” setting put the card back" (an action and a setting fighting).
-- Verdict: Fold into the goal's own "On screen" and one Home switch. Removes 9 lines.
+#### 109. "Turn the dial" in Settings (C5)
+- Where: SV:753, ThemeDialRow SV:1893-1918; h/theme-dial.tsx stays for the welcome.
+- Lines: 27.
+- Owner's use: theme changed 9 times; the door is not recorded.
+- Fixes so far: 32 commits, 7 read as fixes, 3 real, all in the welcome, which keeps the dial.
+- Defence: Q2. The same choice drawn twice on one screen.
+- Verdict: Cut from Settings; keep in the welcome.
 
-### Focus break lines  (existing I13)
-- Where: h/focus-pill.tsx:298.
-- Cost to keep: 1 line.
-- Lost if cut / what does it instead: a kind line on a break.
-- Defence: harmless, shown only on a break, when nothing else is being read.
-- Verdict: Keep (dropped).
+#### 110. Writing help in the PDF and web readers (A3)
+- Where: components/pdf/read-bar.tsx:289-310.
+- Lines: about 22.
+- Owner's use: not measurable.
+- Fixes so far: 5 commits, 0 read as fixes.
+- Defence: Q3, Q5. A "writing" submenu on words you did not write; "Pull the quote" and "Keep as a gem" end in the same gem.
+- Verdict: Fold: "Ask me about this" becomes a plain row; "Pull the quote" goes.
 
-### "Snap what you are holding"  (existing I14)
-- Where: the focus pill's log, a camera button beside "Screenshot" (h/focus-pill.tsx:1300-1302), opening `Selfie` (:1322).
-- Cost to keep: 219 lines: h/selfie.tsx whole (201, used only here) and 18 in focus-pill.tsx (:16, :489-490, :506, :638, :927, :936-943, :1300-1302, :1322); plus the camera permission in src/main/index.ts:6660 (not counted); tests: none.
-- Lost if cut / what does it instead: a webcam photo in a session's log. "Screenshot" beside it (:1303) and dropping a file into the log ("Drop it into the log", focus-pill.tsx:1279) put a picture in the log.
-- Defence (Q4): a camera in a timer, asking for camera permission for a feature few would look for.
-- Verdict: Cut. Removes 219 lines.
+#### 111. Menu bar "Import ›" (D4; its "Time gone ›" is in C20)
+- Where: IDX:5827-5835; also File › Import (app-menu.ts:78-84), Settings, ⌘K.
+- Lines: about 20 (both rows; Time gone's 100 are in C20).
+- Owner's use: not measurable.
+- Fixes so far: 0 commits name it.
+- Defence: Q5. A once-a-year act in a 17-row tray menu.
+- Verdict: Cut.
 
-### "Sites it kept you off"  (existing I15)
-- Where: focus stats (h/focus-stats.tsx:394), the digest's "Sites kept off" (h/wrap-story.tsx:426).
-- Cost to keep: not counted; it stands or falls with site blocking (C24, another share).
-- Lost if cut / what does it instead: a count of sites sent away during sessions.
-- Defence (Q4): a figure about a feature under review.
-- Verdict: Follows C24.
+### Score 0
 
-### Hal AI's mood line, a day's mood  (existing I16)
-- Where: h/milestones.tsx:370; h/mood.tsx.
-- Cost to keep: n/a.
-- Lost if cut / what does it instead: the milestones line only names the day's mood and who read it ("as your Mac" or "Hal AI"); it is not a second guess.
-- Defence: the owner asked to see real Mac moods (work-waiting.md:1105-1110).
-- Verdict: Keep (dropped): owner-led.
+#### 112. Review "Finish: Satin / Paper" (G6)
+- Where: SV:1398 and Review's toolbar (h/review-toolbar.tsx:24-60).
+- Lines: 47 (review-toolbar.tsx:23-66, SV:1397-1399); the satin CSS not counted, and it stays now.
+- Owner's use: you chose satin (default paper).
+- Fixes so far: 25 commits, 5 read as fixes. block-room (unit).
+- Defence: Q4, frame rule. A setting about the frame, offered twice.
+- Verdict: Cut the choice; keep satin as the one finish.
 
-## New (found in this pass)
+#### 113. Inbox "Graph" (F1)
+- Where: the Inbox toolbar (h/captures-view.tsx:672-676), drawn at :760; App.tsx:1722.
+- Lines: 231 (h/inbox-graph.tsx 225 and 6).
+- Owner's use: turned on in quick capture (`inboxGraph:on:prompt = on`), off in the Inbox; the Map visited 14 times.
+- Fixes so far: 36 commits, 5 read as fixes, 1 real (41f340a7f). Tests: keep-walk.
+- Defence: Q2. A second map showing a slice of the first.
+- Verdict: Fold into the Map as an "Inbox only" filter, so quick capture's view becomes that filter.
 
-### Home's "Start here" card  (NEW, withdrawn)
-- Where: h/home-brief.tsx (`HomeBrief`, used at h/home-view.tsx:1019).
-- Read whole: it is not four rows. It is Home's top card: a greeting, the day's one thing to do, picked most pressing first (:24), the digest's ticket when a digest is out (:69-76), and the Inbox and Feed lines under it (:109-113). It is where the digest is handed over.
-- Verdict: Withdrawn. My first report wrongly said its four rows repeat the sidebar.
+#### 114. "Show the welcome again", five doors (J4)
+- Where: app menu (src/main/app-menu.ts:56), sidebar space menu (home.tsx:2530), book menu (home.tsx:3749, peek h/menu-peeks.tsx:138), ⌘K (home.tsx:2734), Settings › Help (SV:2356); ⌘K "Show the welcome in the sandbox" (home.tsx:2736).
+- Lines: about 16 (4 for two rows, 12 for the sandbox row).
+- Owner's use: shown again on 2 Dec; the door is not recorded.
+- Fixes so far: 12 commits, 10 read as fixes, 10 real, all on 13 and 14 Nov (45b141776 to 2214a128f), the highest fix rate on the list (83.3%); but all are in the replay, which this cut keeps. See "Costly systems".
+- Defence: Q5. A once-a-year action in two everyday menus.
+- Verdict: Cut from the sidebar and book menus and the sandbox row; keep the app menu, Settings and ⌘K.
 
-### Feed: "Changed my mind" beside "Say it again"  (NEW)
-- Where: a Feed post's ⋯ "Changed my mind" (h/feed-view.tsx:196, :712) and the post's own "Say it again" button (:928). Both open the same composer (`Restack`, :967, :1597); "Changed my mind" only starts it with "I used to think this. Now: " (:203) and marks the old note.
-- Cost to keep: 6 lines (:196, :202-203, :686-687, :712); the `mind` flag in `Restack` (:1597, :1606) would go too; tests: feed.mjs.
-- Lost if cut / what does it instead: the opening words. "Say it again" opens the same box, where the person can write "I used to think" themselves.
-- Defence (Q2, Q3): two names for one box. The Feed's own help line (:964) explains "Add a thought" and "Say it again" but not "Changed my mind", which shows it is the odd one out.
-- Verdict: Fold into "Say it again". Removes 6 lines.
+#### 115. Right-click "Make a question" beside "Make a card" (A15)
+- Where: clicked.tsx:440-456; h/note-questions.tsx:101-111.
+- Lines: about 13.
+- Owner's use: 24 open questions exist; their door is not recorded.
+- Fixes so far: 1 commit, 0 read as fixes.
+- Defence: Q3, Q6. Two rows that end in the same card.
+- Verdict: Fold into "Make a card".
 
-### Queue rows: two right-click menus  (NEW)
-- Where: the Queue page's row menu (h/queue-view.tsx:85-97, 11 rows with Move up / Move down, Open in new window, Go to #tag, Copy the link) and Home's small queue, `QueuePanel` (:424), with its own shorter menu (:448-458, 6 rows, and "Mark as read" not on the page's).
-- Cost to keep: 11 lines (:448-458) that would become one call to the page's builder; tests: none.
-- Lost if cut / what does it instead: nothing; the page's menu holds every row.
-- Defence (Q3, Q5): the same row shows two different menus in two places. The "What the Pictures Check" page (kind 17, "One object, one look": "the same right-click menu with the same words") and the "Mistakes Not to Repeat" page ("one thing, one source") both name this exact fault.
-- Verdict: Fold into one menu. Removes 10 lines net (11 out, one call in).
+#### 116. "What the Week page shows" in Settings (C22e)
+- Where: SV:1497-1503; its own note says "The same switches as the Week page's ⋯ menu".
+- Lines: 7.
+- Owner's use: not measurable (added 6 Dec, after the copy).
+- Fixes so far: 0 commits name it.
+- Defence: Q2. The row says it is a copy.
+- Verdict: Cut from Settings.
 
-## Not sure
+#### 117. Export "Save as JSON…" and "Save as HTML…" (B8)
+- Where: lib/export.ts:28-29, :104-108.
+- Lines: about 6.
+- Owner's use: not measurable.
+- Fixes so far: 0 commits name it.
+- Defence: Q5. Five formats for one note; "Publish as a website…" makes HTML.
+- Verdict: Cut the two rows.
 
-- "Other apps", the read-only MCP server (SV:1609, src/main/mcp-server.ts): PRODUCT.md lists it as undecided. Owner's call.
-- Giphy in Celebrations: the selling rule says no fair-use images, so Cut unless its licence allows a sold app. Not opened in this pass (another share's Settings).
-- Feed vs Home (F10), the matrix (I6), site blocking (C24, I15): owner's calls.
-- #book fields (H2): kept until Books holds a book without a file.
-- The Map's 13 knobs (h/map-panel.tsx:57-104) and "Replay how the map grew" (h/map-view.tsx:190): Keep, as Obsidian has the same; parity, not fat.
-- ⌘1 to ⌘8 "the first to the eighth" kind (lib/shortcuts.ts:138) against six kinds in quick capture: Rename the label (0 lines).
+#### 118. G U and G + both open Upcoming (D6)
+- Where: lib/shortcuts.ts:80 and :86.
+- Lines: 1.
+- Owner's use: not measurable. (Pages were reached by the sidebar 1,000 of 1,855 times, 53.9%; by ⌘K 12, 0.6%.)
+- Fixes so far: 2 commits, 0 read as fixes.
+- Defence: Q2.
+- Verdict: Cut G +.
 
-## Counts
+#### 119. Two Settings rows named "Style" (C18)
+- Where: Appearance's "Soft / Brutal / Paper" (SV:770) and Citations' style (SV:1138); "Paper" also means a theme, a page pattern, Review's finish and a PDF page colour.
+- Lines: 0 (a rename).
+- Owner's use: not measured.
+- Fixes so far: not in COST's table (the second pass did not re-argue it).
+- Defence: Q3.
+- Verdict: Rename Appearance's to "Drawing style". (Review's "Paper" finish goes with G6.)
 
-- Existing in this share: 49 (E 7, F 12, G 9, H 5, I 16).
-- Still cut, fold or rename: 36 of 49 (73.5%). Dropped after reading the code: 10 (20.4%: E7, F4, F12, H2, I4, I5, I9, I11, I13, I16). Left to the owner: 3 (6.1%: F10, I6, I15).
-- New: 3 (Feed's "Changed my mind", Queue's two menus, "Season" used twice), plus 2 widened (G3 gains the tag's Learning / Maintaining / Paused, I12 gains "Stick all goals"). "Start here" was withdrawn.
-- Lines the cuts and folds would remove, every one counted from the file:line ranges above: 2,406. By group: E 145 (E1 23, E2 30, E3 36, E4 21, E5 18, E6 17); F 948 (F1 231, F5 1, F6 229, F7 17, F8 244, F9 141, F11 85); G 357 (G1 33, G2 83, G3 47, G6 47, G7 9, G8 32, G9 106); H 663 (H1 100, H3 0, H4 24, H5 539); I 277 (I1 2, I2 36, I3 2, I10 9, I12 9, I14 219); new 16 (6 and 10). Check: 145 + 948 + 357 + 663 + 277 + 16 = 2,406.
-- The biggest: "Reader card" 539, "Sort out the Inbox" and "Let go" 244, Inbox "Graph" 231, Feed's "Reading" tab 229, "Snap what you are holding" 219.
-- Not counted: code in the main process behind F7 and F8, the "One list" drawing behind E5, the list look behind G7, the CSS behind G6, the two hooks behind H4.
+#### 120. Quick capture ⋯ "Raw data" ⌘E (D3b)
+- Where: App.tsx:2717.
+- Lines: not counted (the row and the JSON view).
+- Owner's use: not measurable.
+- Fixes so far: 3 commits, 0 read as fixes.
+- Defence: Q4, Q5. A developer tool in the person's menu.
+- Verdict: Cut.
+
+#### 121. The separate Matrix page (M2, new)
+- Where: the Matrix page (G Q, home.tsx:628); the same `MatrixView` on Tasks › Today (h/tasks-view.tsx:2359, :2379).
+- Lines: not counted.
+- Owner's use: the Matrix page 0 visits in the 10 days; you had its cards fixed on 11 Dec, so the matrix stays.
+- Fixes so far: not measured on its own (the five priority systems: 86 commits, 27 read as fixes).
+- Defence: Q2, Q5. One drawing, two homes. This does not settle I6 (your call).
+- Verdict: Cut the page; Tasks' "All" tab draws the matrix.
+
+#### 122. "What's new" as a tab of What Haligtree can do (M5, new)
+- Where: h/whats-new.tsx (233).
+- Lines: 0 (moved).
+- Owner's use: not measured.
+- Fixes so far: not measured.
+- Defence: Q2, Q3. Two help pages.
+- Verdict: Move.
+
+### Score below 0: cuts only on your terms
+
+#### 123. "Session sound" and "Clock under cinematic sounds" (C9)
+- Where: SV:1182-1198, SessionSounds SV:3262-3290; lib/sound.ts:1046-1063 (14 sounds: 7 clocks, 7 cinematic).
+- Lines: was about 50 in SV and sound.ts; not recounted for the narrower cut.
+- Owner's use: you chose cinematic "Dark pulse" and turned "Clock under cinematic sounds" on (default off). The cinematic set is your pick (sound.ts:1047-1048, 17 Nov).
+- Fixes so far: 11 commits, 1 read as a fix.
+- Defence: Q5. 14 choices for a ticking clock.
+- Verdict: Cut the clocks to three; keep the cinematic set and "Clock under" (or its "on" without the row).
+
+#### 124. "Resolve" beside "Archive" and "Leave it open" (F2)
+- Where: Inbox bar "Resolve" (h/captures-view.tsx:696), the capture exit (lib/capture-links.tsx:81, key R), "Archive" (lib/one-or-many.ts:41), the Deciding keys (lib/shortcuts.ts:331-336).
+- Lines: 0 (a rename or fold); many probes press Resolve.
+- Owner's use: 101 captures resolved (48 in Oct, 51 in Nov, 2 in Dec) against 739 archived. You use it.
+- Fixes so far: 12 commits, 3 read as fixes.
+- Defence: Q3. Four answers on the Deciding sheet for "done with it but keep it".
+- Verdict: Your pick: rename Resolve "Done with it" (keeps what you use), or fold into Archive.
+
+#### 125. Display "Sections as: Islands / One list" (E5)
+- Where: the Display popover (h/display.tsx:757), some lists only (display.tsx:630, captures-view.tsx:1390).
+- Lines: 18 (the "One list" drawing not counted).
+- Owner's use: you picked One list on Tasks' Today and All tasks; only Cards keeps Islands.
+- Fixes so far: 4 commits, 0 read as fixes.
+- Defence: Q3, frame rule. "Islands" means nothing before you try it.
+- Verdict: Cut the switch only with One list fixed on Tasks and Islands elsewhere; otherwise keep it.
+
+#### 126. "Show decks as" shelf or list (G7)
+- Where: Decks tab (h/deck-shelf.tsx:202-208), "See every deck in the List" (:278-279).
+- Lines: 9.
+- Owner's use: you chose List (`haligtree:deck-look = list`).
+- Fixes so far: 2 commits, 0 read as fixes.
+- Defence: Q5, frame rule. Two drawings of one list.
+- Verdict: Cut the switch; keep List (the second pass said keep the shelf, which would undo your choice).
+
+#### 127. "Newest reaches back" (C22d)
+- Where: SV:1242-1245, a 1 to 30 day slider for the ⇧⌘Y panel.
+- Lines: 4.
+- Owner's use: you moved it from 7 to 8 days.
+- Fixes so far: 1 commit, 0 read as fixes.
+- Defence: Q5. A slider nobody needs; the panel scrolls.
+- Verdict: Cut, with 8 days fixed; weak, as you moved it.
+
+## Your calls
+
+The first five you asked for by name (docs/product/work-waiting-archive-6dec.md lines 564-588, and line 51 for the top). None has cost much in fixes (hand count: Painted 0 of 6 commits, Torn edges 0 of 2, Gallery wall 0 of 7, Pictures' palette 0 of 4, the top 1 of 15), so there is no cost case to overrule you either.
+
+1. "Painted" on a picture (A12, Painted half). Keep it? For: your ask, item 236 (29 Nov): "a per-picture Painted choice ... save it as a copy and always keep the original", then "painted with the torn edge, go"; 7 notes have a painted picture, 6 saves on 29 Nov. Against: lib/painted.ts is 311 lines; decoration over your own picture, the family of looks you later called "tacky" and "ugly". "Where it tears" is cut separately (entry 44).
+2. "Torn edges" on covers (C4). Keep it? For: your ask, item 242 (29 Nov): "can we make tear separate from what cover one picks"; you left it on. Against: you called torn edges "trashy" (site, 14 Dec); it is on by default, so every new person meets it first; about 20 lines.
+3. ⌘K "Gallery wall" (D9g). Keep it? For: your ask, item 254 (29 Nov): "A gallery wall for pictures (owner 29 Nov, references: the oxblood and green walls)". Against: reachable only from ⌘K, use not measurable, about 250 lines; windows-walk:407-410 tests it.
+4. "Pictures' palette" per note (B6). Keep it? For: your ask, item 257 (29 Nov): "A note's palette (owner 29 Nov, references: gold, bronze, dusty pink and sage on one page)". Against: 0 notes use it; two of its four batch-mates (Subject and date, Book furniture) you already had removed; about 45 lines. The per-picture "Black and white" stays either way.
+5. The top as a home for places (E3). Keep "Move to top"? For: your "go" on 5 Dec (archive line 51): "a row of icon tabs at the top". Against: your own later words in the code (h/place-homes.tsx:44-45): five tabs over the sidebar "feels unnatural ... this experiment may have failed, lets try just having them on the ribbon too"; `placeHomes` never set; 36 lines; 1 real fix (13ed39dda).
+6. Feed against Home (F10). Should Home take the Feed as its lower half? For merging: Home 165 visits (9.2%) against the Feed's 47 (2.6%); the Feed has 0 likes, 0 reads, and 157 of 176 AI cards failed (89.2%); 191 commits, 44 read as fixes, the costliest thing the list touches. For keeping: you gave the Feed "Stretch" and "Surprise me" (archive line 376), and the "too many things" person is its audience.
+7. Five ways to say "this first" in Tasks (I6). Keep all five? For trimming: priority on 53 of 422 tasks (12.6%), "important" on 47 (11.1%), top-three picks on 18 days (24 Nov to 12 Dec), the matrix 0 visits in the 10 days; 86 commits, 27 read as fixes; matrix-view.tsx 475 lines. For keeping: you had the matrix's cards fixed on 11 Dec. Entry 121 removes only the matrix's second page.
+8. Goals as a seventh Tasks tab (WHOLES). For: your own "friction: goal vs multi-day task? what shall we do here?" (archive line 105); Projects is already a Tasks tab. Against: you wanted goals at the end of every digest ("wraps/digests end with asking if ill have a goal", archive line 392) and on Home; a goal is an aim, not a pile of tasks. Goals: 34 fixes, 2,511 lines.
+9. "Other apps", the read-only MCP server (SV:1609, src/main/mcp-server.ts). Keep? Against: never on, 0 calls logged; 10 commits, 2 read as fixes. For: PRODUCT.md lists it as undecided, and AI is meant to sit outside the app, which this is.
+10. The rewording card before "Keep as… Capture / Gem" (h/reword.tsx; ⌃⌘C, ⌃⌘I). A step before every keep: a chore (Q1) or the point (writing it in your own words)? Use and cost not measured.
+
+## Dropped, and why
+
+Dropped by the second pass (20):
+- A1 "Make it a card": not dead code; it runs the right-click "Make a card" with Apple Intelligence.
+- A7 Align rows in "/": you asked for them (29 Nov, "text align?").
+- A8 The eleven table rows in "/": the only way to change a table from the keys.
+- A13 Per-picture "Black and white": the plainer of two switches; kept.
+- A16 Code block file name and JSON tree: you code in notes (50 notes hold 2,304 code blocks).
+- B9 "Writing sound" in two places: a setting shown where it acts and in Settings; you set it to hearth.
+- B20 Details' "Weather then" and "Caught on": opt-in, shown only with a value; weather is on 173 of 343 notes (50.4%).
+- B21 "Hide until…": a different job from "Remind me". USE: 0 notes and 0 tasks hidden ever; worth a second look.
+- J2 Easter eggs: hidden, never in the way.
+- D14 Dock and tray "Show sticky notes": the Mac's own places for a desktop feature.
+- E7 Collections: from your Apple Books reference, rebuilt 13 Dec.
+- F4 "Mark it done": only shows on tasks; not beside "Resolve" for the same row.
+- F12 The hint card's thumbs: they save a hint as a gem; not a rating.
+- H2 #book fields: a paper book has no other home yet.
+- I4 "Today by the hour" and "The day, hour by hour": never on one page.
+- I5 Week "In black and white": you use it and reported it broken on 14 Dec.
+- I9 "Waiting on…" and "Blocked by…": different jobs. USE: 0 tasks use either; worth a second look.
+- I11 "Put on ice": you use it (4 goals on ice).
+- I13 Focus break lines: one line, shown only on a break.
+- I16 The mood line: you asked to see real Mac moods.
+
+Dropped or settled in this pass (3):
+- "Smooth scrolling" into "Motion" (C7b): you have Motion on and smooth scrolling off; folding would turn it back on for you. It cost 2 real fixes in 14 commits (eaf4f3fe7, fc8daaf6f), but the fold would not remove the scrolling code.
+- Site blocking (C24, was your call): kept. 4 focus sessions (23 Nov to 2 Dec, 27 to 57 minutes each), 8 sites turned away (x.com 6, instagram.com 1, youtube.com 1), `blockSites` set to `["@social"]`.
+- "Sites it kept you off" (I15, was your call): kept with site blocking.
+
+Not on the list at all: Home's "Start here" card (withdrawn by the second pass: it is where the digest is handed over); the "Dictionary entry" look (quieter than the two looks removed, and it serves words; no case strong enough); the Map's 13 knobs and its replay (Obsidian parity); ⌘1 to ⌘8 "the first to the eighth" kind (a label rename, 0 lines, left as a note).
