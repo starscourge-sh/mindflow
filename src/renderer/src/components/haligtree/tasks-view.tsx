@@ -1238,7 +1238,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const unfold = (list: Task[]): void => setUnfolded({ ids: list.map((task) => task.id), at: performance.now() })
   // Nothing of this list's yet: a few made-up tasks show what it holds, dimmed and out of reach.
   // Written in, the list is yours from the first line: the made-up tasks give way to it.
-  const [writing, setWriting] = useState<{ after: string | null; /** A line above this task (⇧O) rather than under `after`. */ before?: string; step?: string; text: string } | null>(null)
+  const [writing, setWriting] = useState<{ after: string | null; /** A line above this task (⇧O) rather than under `after`. */ before?: string; step?: string; /** A subtask line right under this subtask of `step`, not under the last of them. */ under?: string; text: string } | null>(null)
   // The task whose subtask line was just left: its row stays a moment, folding shut, so the rows under it glide up.
   const [stepGone, setStepGone] = useState<string | null>(null)
   const example = !keep && !writing && !unloaded(real) && !unloaded(held) && !real.some((task) => task.status === 'open' && (mode === 'routines' ? !!task.recurrence : mode === 'later' ? homeOf(task) === 'later' : mode === 'upcoming' ? !task.recurrence : true)) && !held.length
@@ -1575,7 +1575,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const stepRow = writing ? writing.step : stepGone
   if (stepRow && !example) {
     const at = rows.findIndex((row) => 'id' in row && row.id === stepRow)
-    if (at >= 0) rows.splice(pastKids(at, stepRow) + 1, 0, { writer: true })
+    // Asked for beside one of its subtasks (its + or S), right under that one, where the subtask it makes will stand.
+    const under = writing?.under ? rows.findIndex((row) => 'id' in row && row.id === writing.under) : -1
+    if (at >= 0) rows.splice(under > at ? under + 1 : pastKids(at, stepRow) + 1, 0, { writer: true })
   } else if (writing && !example) {
     const above = writing.before ? rows.findIndex((row) => 'id' in row && row.id === writing.before) : -1
     const after = writing.after ? rows.findIndex((row) => 'id' in row && row.id === writing.after) : -1
@@ -1787,9 +1789,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     shutRows(kidRows(turning), setFor(turning))
   }
   /** A subtask written under this task: its subtasks folded open first, so the line stands under the last of them. */
-  const stepIn = (id: string, text = ''): void => {
+  const stepIn = (id: string, text = '', under?: string): void => {
     if (withKids.has(id) && !kidsShown.has(id)) foldKids([id], true)
-    setWriting({ after: id, step: id, text })
+    setWriting({ after: id, step: id, text, ...(under ? { under } : {}) })
   }
   /**
    * The task a row's + (or S) writes a new subtask under: its own, or on a subtask drawn under its task, that task, as a
@@ -1800,8 +1802,11 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     const home = !task.stepOf ? task.id : nested.has(task.id) ? task.stepOf : null
     return home && every.some((one) => one.id === home && one.status === 'open') ? home : null
   }
-  /** A row's + and S: the subtask line under it, as the right-click menu's "Add a subtask" opens it here. */
-  const addSubtaskHere = (home: string): void => (chime('tuck'), stepIn(home))
+  /**
+   * A row's + and S: the subtask line under it, as the right-click menu's "Add a subtask" opens it here. On a subtask,
+   * right under that subtask (the owner, 15 Dec: "plus needs to add under that task"), never at the end of its task's.
+   */
+  const addSubtaskHere = (home: string, under?: string): void => (chime('tuck'), stepIn(home, '', under !== home ? under : undefined))
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (!here() || matrixed) return
@@ -1843,7 +1848,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
       // s: a subtask under the row, as its + does (on a subtask, one more beside it).
       if (event.key === 's') {
         const home = subtaskHome(task)
-        return void (home ? (event.preventDefault(), addSubtaskHere(home)) : chime('nope'))
+        return void (home ? (event.preventDefault(), addSubtaskHere(home, task.id)) : chime('nope'))
       }
       // ; a thought on the row, into the task's log; with the task open, its log takes the key.
       if (event.key === ';' && !open) return (event.preventDefault(), chime('tap'), setGlossing(task.id))
@@ -2226,12 +2231,22 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     quietly(() => void haligtree.unmakeTask(made.id, false, [], []))
     return made.id
   }
-  /** A written step: a light subtask last under its task (item 286), its fold opened so it is seen landing. */
-  const writeStep = (id: string, text: string): void => {
-    if (!tasks.some((task) => task.id === id)) return
+  /**
+   * A written step: a light subtask under its task (item 286), its fold opened so it is seen landing. Last of them, or
+   * right under the subtask `under` when the line was opened beside it, its sisters below it moved down one. Gives back
+   * the subtask made, for ↵ to write the next under it.
+   */
+  const writeStep = async (id: string, text: string, under?: string): Promise<string | null> => {
+    if (!tasks.some((task) => task.id === id)) return null
     chime('bead')
     setKidFolds((all) => new Map(all).set(id, true))
-    void haligtree.lightTask(id, text).then((made) => made && quietly(() => void haligtree.unmakeTask(made, false, [], [])))
+    const sisters = tasks.filter((task) => task.stepOf === id).sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)).map((task) => task.id)
+    const made = await haligtree.lightTask(id, text)
+    if (!made) return null
+    const at = under ? sisters.indexOf(under) + 1 : 0
+    if (at > 0 && at < sisters.length) await haligtree.saveTasks([...sisters.slice(0, at), made, ...sisters.slice(at)].map((one, n) => ({ id: one, patch: { sortOrder: n + 1 } })))
+    quietly(() => void haligtree.unmakeTask(made, false, [], []))
+    return made
   }
   // Out of writing once a press that started on a row ends, with the line as it is then.
   const stopLater = useRef<(read: { text: string; link?: AtLink }) => void>(() => undefined)
@@ -2242,7 +2257,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     const text = (read?.text ?? writing.text).trim()
     setWriting(null)
     caretWanted.current = false
-    if (keep && text) void (writing.step ? writeStep(writing.step, text) : writeTask(read?.text ?? text, writing.after, writing.before, read?.link))
+    if (keep && text) void (writing.step ? writeStep(writing.step, text, writing.under) : writeTask(read?.text ?? text, writing.after, writing.before, read?.link))
     // The keyboard back on the row the line was under.
     const at = shown.findIndex((task) => task.id === (writing.step ?? writing.after))
     if (at >= 0) setCursor(at)
@@ -2258,7 +2273,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
       if (!text) return writing.step ? (chime('untuck'), move({ after: writing.step, text: '' }), true) : (stopWriting(false), true)
       line.clear()
       setWriting((now) => (now ? { ...now, text: '' } : now))
-      if (writing.step) return (writeStep(writing.step, text), true)
+      // Under one of its subtasks, the next line goes under the one just made.
+      if (writing.step) return (void writeStep(writing.step, text, writing.under).then((made) => made && writing.under && setWriting((now) => (now && now.step === writing.step && now.under ? { ...now, under: made } : now))), true)
       void writeTask(read.text, writing.after, writing.before, read.link).then((id) => id && ((moving.current = true), setWriting((now) => (now && !now.step ? { after: id, text: now.text } : now))))
       return true
     }
@@ -2784,7 +2800,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                         {home && (
                           <Tip label="Add a subtask  S">
                             <button type="button" tabIndex={-1} data-add-subtask={home} data-under={nested.has(task.id) || undefined} aria-label="Add a subtask"
-                              onClick={(event) => (event.stopPropagation(), addSubtaskHere(home))}>
+                              onClick={(event) => (event.stopPropagation(), addSubtaskHere(home, task.id))}>
                               <Plus aria-hidden />
                             </button>
                           </Tip>
