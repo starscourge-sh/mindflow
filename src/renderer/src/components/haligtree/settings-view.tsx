@@ -1131,6 +1131,35 @@ export function SettingsView({ focus: asked, nonce }: { /** 'book:<id>' and 'boo
           <Setting title="Top tasks" note={`Today starts with “${topName(topCount(settings))}”: the tasks the day is for, picked each morning from the top of Today.`} more="Drag a task onto them, or off; one ticked stays, so they can be finished." keywords="top three today's three five most important tasks day">
             <TopCountChips value={topCount(settings)} onChange={(topTasks) => set({ topTasks })} />
           </Setting>
+          {/* The morning look: what piled up, offered once a day at the top of the Inbox, never in quiet hours. One switch
+              for the daily tidy and the deciding day, which were two rows for one look (cut list #53). */}
+          {(() => {
+            const morning = settings.dailyTidy !== false || settings.weeklyReview !== false
+            return (
+              <Setting title="Morning look" note="Each morning, the top of the Inbox offers a few minutes with what piled up: a tidy of your latest captures, and on the day you pick, a keep, finish or Bin for what waited." more="Tidying decides nothing: tags, a bold line, a fold. On the deciding day, what you set aside and what has waited longest. Never in quiet hours." keywords="morning look daily tidy deciding day weekly review decide keep bin inbox routine pile">
+                {morning && (
+                  <div className="flex rounded-md border p-0.5">
+                    {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((letter, day) => (
+                      <button
+                        key={day}
+                        type="button"
+                        aria-label={weekdayName(day)}
+                        onMouseEnter={() => step(day)}
+                        onClick={() => {
+                          chime('settled')
+                          set({ weeklyDay: day })
+                        }}
+                        className={`w-6 rounded-sm py-1 transition-colors ${settings.weeklyDay === day ? 'bg-accent text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+                      >
+                        {letter}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <Switch checked={morning} onCheckedChange={(on) => set({ dailyTidy: on, weeklyReview: on })} />
+              </Setting>
+            )
+          })()}
           <Setting title="Close the day" note={`After this time each evening, ${APP_NAME} offers to close the day.`} more="What got done, where each open task goes, anything on your mind for tomorrow, a line for today's page and tomorrow's first task. ⌘K has it any time." keywords="evening close day shutdown wrap up review plan tomorrow frog first task sun sunset dusk city time zone"
             below={settings.closeDayAt === 'sunset' && (settings.closeDay !== false || settings.tomorrowBox !== false) ? <SunPlace settings={settings} set={set} /> : undefined}>
             {(settings.closeDay !== false || settings.tomorrowBox !== false) && <>
@@ -1172,37 +1201,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'book:<id>' and 'boo
           <Setting title="Back after a while" note={`Away this long, ${APP_NAME} opens with only the Inbox, Journal and Tasks: not a wall of everything.`} more="The rest stays out of sight until the next start, and “Show everything”, at the foot of the sidebar or in ⌘K, brings it back at once." keywords="return away gap long break holiday quiet calm come back fresh">
             <SettingSlider min={2} max={30} step={1} rest={7} value={settings.gapDays ?? 7} onSave={(gapDays) => set({ gapDays })} />
             <span className={SLIDER_VALUE}><Rolling text={`${settings.gapDays ?? 7} days`} /></span>
-          </Setting>
-          <Setting title="Daily tidy" note="Once a day, a few minutes tidying your latest captures, deciding nothing." more="Add tags, bold a line, fold a section, cross off what is done; never in quiet hours.">
-            <Switch checked={settings.dailyTidy} onCheckedChange={(dailyTidy) => set({ dailyTidy })} />
-          </Setting>
-        </Group>
-        <Group section="What comes back to you" title="Once a week">
-          <Setting title="Habits and goals together" note="Past this many routines and goals going at once, the week's and month's pages say so, softly." more="Each habit and goal is asked “Keep or drop” once: daily habits on the week's page, the rest on the month's. Nothing is ever stopped." keywords="cap limit active habits routines goals areas keep drop review too many">
-            <Chips className="shrink-0" options={[{ id: '5', label: '5' }, { id: '7', label: '7' }, { id: '10', label: '10' }, { id: '0', label: 'No limit' }]}
-              on={(id) => Number(id) === (settings.activeCap ?? 7)} pick={(cap) => set({ activeCap: Number(cap) })} />
-          </Setting>
-          <Setting title="Deciding day" note="On the day you pick, choose what waited: keep it, finish it or move it to the Bin." more="What you set aside and what has waited longest. Old captures that come back only ask for a tidy, and never in quiet hours.">
-            {settings.weeklyReview && (
-              <div className="flex rounded-md border p-0.5">
-                {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((letter, day) => (
-                  <button
-                    key={day}
-                    type="button"
-                    aria-label={weekdayName(day)}
-                    onMouseEnter={() => step(day)}
-                    onClick={() => {
-                      chime('settled')
-                      set({ weeklyDay: day })
-                    }}
-                    className={`w-6 rounded-sm py-1 transition-colors ${settings.weeklyDay === day ? 'bg-accent text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
-                  >
-                    {letter}
-                  </button>
-                ))}
-              </div>
-            )}
-            <Switch checked={settings.weeklyReview} onCheckedChange={(weeklyReview) => set({ weeklyReview })} />
           </Setting>
         </Group>
         <Group section="What comes back to you" title="Keeping it quiet">

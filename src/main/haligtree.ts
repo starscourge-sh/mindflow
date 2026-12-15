@@ -517,8 +517,6 @@ const DEFAULTS = {
   // The same calendar's other mark: how many things you captured each day, and the days with none.
   monthCaptures: false,
   // In the morning, Home offers about ten minutes sorting the Inbox ("Sort this out" over it).
-  // How many habits (routines) and goals can be active at once before the reviews say it is a lot.
-  activeCap: 7,
   // A goal with no log for a week says so in the box, more plainly as it goes on.
   goalNudges: true,
   // A goal's beacon, a small window of its own on every Space: 'always',
