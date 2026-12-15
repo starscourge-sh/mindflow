@@ -31,7 +31,6 @@ export const HINTS: Record<string, string> = {
   sources: '**The people and books your notes cite.** Type @ and a name in a note to add one.',
   discarded: '**What you moved to the Bin.** “Restore” puts a note back; “Hold to empty” deletes them for good.',
   archived: '**Notes kept out of sight, never deleted.** Right-click any note and choose “Archive” to send it here.',
-  lookups: '**Words and terms you looked up, with their meaning.** “Keep asking” makes one an open question.',
   articles: '**Pages are longer pieces in your own words, one idea each.** Start one with “New page”.'
 }
 

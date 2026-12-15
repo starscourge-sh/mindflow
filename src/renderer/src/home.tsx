@@ -1724,7 +1724,7 @@ export function Home(): React.JSX.Element {
 
   /** What a sidebar count counts, in words, for its tip. */
   const countSaid = (id: string, n: number): string => {
-    const said: Record<string, [string, string]> = { review: ['card to review now', 'cards to review now'], today: ['task due today or before', 'tasks due today or before'], nuggets: ['gem kept', 'gems kept'], articles: ['page or note in Writing', 'pages and notes in Writing'], questions: ['question still open', 'questions still open'], goals: ['goal under way', 'goals under way'], queue: ['thing to read next', 'things to read next'], lookups: ['word still asked', 'words still asked'], sources: ['person or work', 'people and works'], reading: ['book on your shelf', 'books on your shelf'] }
+    const said: Record<string, [string, string]> = { review: ['card to review now', 'cards to review now'], today: ['task due today or before', 'tasks due today or before'], nuggets: ['gem kept', 'gems kept'], articles: ['page or note in Writing', 'pages and notes in Writing'], questions: ['question still open', 'questions still open'], goals: ['goal under way', 'goals under way'], queue: ['thing to read next', 'things to read next'], sources: ['person or work', 'people and works'], reading: ['book on your shelf', 'books on your shelf'] }
     const [one, many] = said[id] ?? ['', '']
     return one ? plural(n, one, many) : ''
   }
@@ -1745,8 +1745,6 @@ export function Home(): React.JSX.Element {
     questions: questions.filter((one) => !one.archivedAt && !one.closedAt).length,
     goals: goals.filter((one) => one.goalAt && !one.archivedAt && !one.closedAt).length,
     queue: queued.queue.length,
-    // Asked and not answered yet, as the Lookups page lists them.
-    lookups: captures.filter((one) => one.lookup === 'asked' && one.status !== 'discarded' && !one.archivedAt).length,
     // Every person and work with a page, as the Sources page counts them.
     sources: sourceList.length,
     // Every PDF and EPUB the Books page lists.

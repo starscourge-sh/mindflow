@@ -368,7 +368,7 @@ export const placeDrawing = (place: Place): Drawing => {
  * right-click it to move it a step.
  */
 /** The sidebar's pages that carry a count beside them (home.tsx, counts); the rest only show something, or are a place to set things down. */
-const COUNTED = ['review', 'today', 'nuggets', 'articles', 'questions', 'goals', 'queue', 'lookups', 'sources']
+const COUNTED = ['review', 'today', 'nuggets', 'articles', 'questions', 'goals', 'queue', 'sources']
 
 export function ShowList({ places: every, setting, counts, islands = false }: {
   places: Place[]; setting: Shown; counts?: Record<string, number>
