@@ -628,10 +628,12 @@ export function Gull({ beat, play, color, rest }: { beat: number; play: boolean;
     put(body.current, `translateY(${(awake * s.y).toFixed(2)}px) rotate(${(awake * s.bank).toFixed(2)}deg)`)
   })
   return (
-    <svg ref={body} data-wrap-gull viewBox="0 0 24 12" className="absolute -top-[3px] -left-[11px] h-[12px] w-[22px] overflow-visible">
-      <g fill="none" style={{ stroke: color }} strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
-        <path ref={left} d="M2 7 Q 7 2, 12 7" />
-        <path ref={right} d="M12 7 Q 17 2, 22 7" />
+    // Each wing bent at the wrist, as a gull's is, and half as big again: two plain arcs at 22 px read as a squiggle at
+    // the line's start (work list, digest pages: "the small squiggle at the progress line's start").
+    <svg ref={body} data-wrap-gull viewBox="0 0 24 12" className="absolute -top-[5px] -left-[16px] h-[16px] w-[32px] overflow-visible">
+      <g fill="none" style={{ stroke: color }} strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round">
+        <path ref={left} d="M1 4.5 Q 4 2, 6.5 3 Q 9.5 4.2, 12 7" />
+        <path ref={right} d="M12 7 Q 14.5 4.2, 17.5 3 Q 20 2, 23 4.5" />
       </g>
     </svg>
   )
