@@ -817,7 +817,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <Switch aria-label="Torn edges" checked={settings.coverTorn !== false} onCheckedChange={(coverTorn) => set({ coverTorn })} />
           </Setting>
           <Setting title="Your photo" note="Your face in the Feed, on your replies and on your own card in People." more="Choose who you are here, or with “This is me” on their page." keywords="profile photo picture avatar face me you owner portrait upload this is me shown as person myself"
-            below={<YourProfile />} />
+            below={<YourProfile bio={settings.bio ?? ''} setBio={(bio) => set({ bio })} />} />
           <Setting title="Avatars" note="The face a source, or you, wears in the Feed and on a source's page until it has a picture." more="“Initials” sets them on a darkened corner of an engraving by Giacomo Franco (about 1600). “Shapes” gives each name its own shape from Coolshapes, tinted by your theme; the same name always wears the same one." keywords="avatars faces initials shapes coolshapes circles people sources feed accounts"
             below={<Choices label="Avatars" options={(['shapes', 'initials'] as const).map((look) => ({ id: look, label: look === 'shapes' ? 'Shapes' : 'Initials', show: <AvatarSample look={look} /> }))}
               on={(id) => id === (settings.avatars ?? 'initials')} pick={(avatars) => set({ avatars: avatars as Settings['avatars'] })} />} />
@@ -2436,6 +2436,7 @@ function PutAwaySetting({ days }: { days: number }): React.JSX.Element {
   )
 }
 /** A few faces as they would look: the names a Feed is likely to hold. */
+/** Your own face and a line about you: a photo cut to a circle (kept in the book), or your shape; and a bio of up to 160 letters. */
 /** Which person is you, asked by name (completing from People); “No one” leaves no one as you. */
 async function chooseMe(me: string, at: Element): Promise<void> {
   const said = await ask('Which person is you? They wear your photo wherever their face is shown.', 'e.g. Reed', { field: 'attribution', initial: me || undefined, skip: me ? 'No one' : undefined, action: 'This is me', at })
@@ -2445,10 +2446,11 @@ async function chooseMe(me: string, at: Element): Promise<void> {
   if (who ? !isMe(who) : !!me) await markMe(who || me)
 }
 
-/** Your own face: a photo cut to a circle (kept in the book), or your shape, and which person in People is you. */
-function YourProfile(): React.JSX.Element {
+function YourProfile({ bio, setBio }: { bio: string; setBio: (bio: string) => void }): React.JSX.Element {
   const photo = useAvatar('You')
   const me = useMe()
+  const [text, setText] = useState(bio)
+  useEffect(() => setText(bio), [bio])
   return (
     <div data-your-profile className="flex flex-col gap-3">
       <div className="flex items-center gap-3">
@@ -2464,6 +2466,15 @@ function YourProfile(): React.JSX.Element {
           : <span>Not anyone in People yet</span>}
         <Button variant="ghost" size="sm" data-choose-me className="shrink-0" onClick={(event) => void chooseMe(me, event.currentTarget)}>{me ? 'Change…' : 'Choose who you are…'}</Button>
       </div>
+      <label className="flex flex-col gap-1">
+        <span className="flex items-baseline justify-between text-body text-foreground">
+          About you
+          <span data-bio-count className={`text-body tabular-nums ${text.length >= 160 ? 'text-destructive' : 'text-foreground'}`}>{text.length} of 160</span>
+        </span>
+        <textarea data-your-bio value={text} maxLength={160} rows={2} placeholder="A line about you, if you like: what you read, what you keep"
+          onChange={(event) => setText(event.target.value)} onBlur={() => text !== bio && setBio(text.trim())}
+          className="block w-full resize-none rounded-md bg-accent/50 px-3 py-2 text-body outline-none [field-sizing:content] placeholder:text-muted-foreground focus:bg-accent" />
+      </label>
     </div>
   )
 }
