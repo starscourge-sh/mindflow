@@ -128,10 +128,12 @@ try {
   // An everyday reader right-clicks a book on Home and finds the same full menu as on the Books page (book-menu.tsx
   // bookMenu): in islands, ending “Copy link” then “Move to the Bin”, never the two bare lines it once had.
   const lines = async () => (await menuRows()).map((row) => row.replace(/\s*(↵|⌫|[⇧⌥⌘]+-click).*$/, '').replace(/(Paste it|Its panel|Off Continue).*$/, '').trim())
-  const row = h.locator('[data-continue-reading] [data-reading-row]').first()
-  await row.scrollIntoViewIfNeeded(); await wait(600)
-  const box = await row.boundingBox()
-  await h.mouse.click(box.x + 70, box.y + box.height * 0.4, { button: 'right' })
+  // The first book in the row, by its own cover; the same book on the Books page below, never just that page's
+  // first (15 Dec: the Books page's first was a book read to its end, "Read again" where Home's said "Want to Read").
+  const cover = h.locator('[data-continue-reading] [data-hero]').first()
+  await cover.scrollIntoViewIfNeeded(); await wait(600)
+  const homeBook = await cover.getAttribute('data-hero')
+  await cover.click({ button: 'right' })
   await wait(400)
   const homeMenu = await lines()
   const islands = await h.$$eval('[role="menu"] [data-menu-group]', (all) => all.map((one) => one.getAttribute('data-menu-group')))
@@ -140,7 +142,7 @@ try {
   await go('reading'); await wait(1500)
   const seen = await h.locator('[data-reading-book]').count()
   check('the Books page shows the books the Files page does not (the book holds ' + books.length + ')', seen > 0 && !(await h.$('[data-media="pdf"]')), String(seen))
-  await h.locator('[data-reading-book]').first().click({ button: 'right' })
+  await h.locator(`[data-reading-book="${homeBook}"]`).first().click({ button: 'right' })
   await wait(400)
   const shelfMenu = await lines()
   await h.keyboard.press('Escape'); await wait(300)

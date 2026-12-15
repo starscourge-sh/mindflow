@@ -167,11 +167,13 @@ export async function sandbox({ width = 1000, height = 700, seeded = true, at, w
   // A view, and where in it: go('review', ':today') studies at once (Review itself opens on the decks).
   // The page has to come: on the owner's book (a Tasks tab pinned) go('today') once stayed on an open goal, and every
   // step after read the wrong page (14 Dec). A page that never comes is one plain FAIL that names what is on show
-  // instead. The passes (tidy, decide) lay themselves over the page and are not pages of their own.
+  // instead. The passes (tidy, decide) lay themselves over the page and are not pages of their own. Any copy on show
+  // counts: a page kept behind another tab is a second copy, hidden, and waiting on the first match alone failed
+  // anki-apkg nine times with the page on show (15 Dec gate).
   const go = async (id, heading) => {
     await send('view', id, heading)
     const want = ({ all: 'inbox', tomorrow: 'upcoming', week: 'upcoming' })[id] ?? id
-    const came = id === 'tidy' || id === 'decide' || await h.waitForSelector(`[data-page="${want}"]`, { timeout: 5000 }).then(() => true, () => false)
+    const came = id === 'tidy' || id === 'decide' || await h.waitForFunction((want) => [...document.querySelectorAll(`[data-page="${want}"]`)].some((one) => one.checkVisibility({ visibilityProperty: true })), want, { timeout: 5000 }).then(() => true, () => false)
     if (!came) {
       const shown = await h.evaluate(() => [...document.querySelectorAll('[data-page]')].filter((one) => one.getBoundingClientRect().height > 0).map((one) => one.getAttribute('data-page')).join(', ') || 'no page').catch(() => 'no window')
       console.log(`FAIL  go('${id}'): the ${want} page never came; on show instead: ${shown}`)
