@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 import { chime, step } from "@/lib/sound"
-import { CalendarClock, Sparkles, type LucideIcon } from "lucide-react"
+import { Sparkles, type LucideIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -46,7 +46,6 @@ export const CAPTURE_TYPES = [
   { id: "word", label: "Term", job: "A word to look up", many: "Terms", icon: Bookmark, tint: tint("green"), does: "Its meaning kept with it" },
   { id: "link", label: "Link", job: "A link", many: "Links", icon: Link, tint: tint("blue"), does: "Kept as a card" },
   // A date, then a question back to you: what a decision and an experiment both were.
-  { id: "checkback", label: "Check back", job: "Ask me again on a day", many: "Check backs", icon: CalendarClock, tint: tint("red"), does: "With a question for then" },
 ] as const
 /** A kind by its id; an unknown one reads as a Note. */
 export const kindOf = (id: string): (typeof CAPTURE_TYPES)[number] => CAPTURE_TYPES.find((type) => type.id === id) ?? CAPTURE_TYPES[0]
@@ -214,7 +213,7 @@ export function CaptureKindPicker({ value, onChange, suggested = false, flat = f
                   // id, because the label is what was typed.
                   value={type.job}
                   // Found by its kind's name and old names too: "Quote" still finds Someone's words, "todo" A task.
-                  keywords={[type.label, ...(type.id === "todo" ? ["todo", "to-do", "to do"] : type.id === "checkback" ? ["decision", "experiment", "remind", "later"] : [])]}
+                  keywords={[type.label, ...(type.id === "todo" ? ["todo", "to-do", "to do"] : [])]}
                   onSelect={() => {
                     chime('settled')
                     onChange(type.id)
@@ -254,7 +253,6 @@ export const ASKS: Record<CaptureType, { who?: string; where?: string }> = {
   quote: { who: 'Who said it', where: 'Where from' },
   word: { where: 'Where you met it' },
   link: { who: 'Who made it', where: 'Site' },
-  checkback: {}
 }
 
 /** What the box asks, by kind and by the words: tagged #book, any kind asks who wrote it. */

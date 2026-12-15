@@ -279,7 +279,7 @@ export async function seedSandbox(read: Read): Promise<SeedCounts> {
   // --- the captures, newest first as the Inbox reads them --------------------------------
   const start = await capture({}, earlier(2))
   const errands = await capture({}, earlier(5))
-  const hal = await capture({ kind: 'checkback' }, earlier(9))
+  const hal = await capture({}, earlier(9))
   const kessel = await capture({}, earlier(16))
   const napoleon = await capture({ kind: 'quote', attribution: 'Napoleon Bonaparte' }, earlier(23))
   const blueDot = await capture({ kind: 'link', title: 'The Pale Blue Dot' }, earlier(31))
@@ -292,7 +292,7 @@ export async function seedSandbox(read: Read): Promise<SeedCounts> {
   const totem = await capture({ kind: 'todo' }, earlier(77))
   const bit = await capture({}, earlier(84))
   const book = await capture({ attribution: 'Homer' }, earlier(92))
-  const walk = await capture({ kind: 'checkback' }, at(-5, '12:40'))
+  const walk = await capture({}, at(-5, '12:40'))
   const wolf = await capture({}, earlier(107))
   const team = await capture({}, earlier(114))
   const mona17 = await capture({}, earlier(122))
@@ -699,7 +699,7 @@ Each of these is done on one of their notes. Open it from the link, do the one t
 - **A book's details.** Open the details of ${link(book, 'The Odyssey')} and set it to “Finished”: a place for what you will keep from it appears. ${link(dune, 'Dune')} keeps who wrote it and where they heard of it, the two things forgotten first.
 - **The outline.** In ${link(duneNotes, 'Dune, as I read it')}, press ⇧⌘O, pick Book Three with the arrows and press ↵.
 - **Finding a book by its lines.** Press ⌘K and type *Dorian*: ${link(dorian, 'the book')} and the line kept from it come up together.
-- **Checking back.** ${link(walk, 'The ten-minute walk')} comes back on its day to ask what they found: set its outcome in a line or two. ${link(hal, 'HAL or TARS')} keeps its call in a table: click in it and press Tab to go cell to cell.
+- **A reminder that asks.** ${link(walk, 'The ten-minute walk')} comes back on its day and asks what they found; answer it in a line or two on Home. “Remind me…” in any note's details has “Ask me then” for the question. ${link(hal, 'HAL or TARS')} keeps its call in a table: click in it and press Tab to go cell to cell.
 - **Reminders.** ${link(wolf, 'Call Mr Wolf')} joins Favorites tomorrow at 9:00. Set one on any note with “Remind me…”, in its details.
 - **Stuck to the desktop.** Right-click ${link(team, 'The road to Mordor')} and choose “Stick on the desktop”: it stays on every Space, and its boxes tick from there.
 - **Lines into tasks.** In ${link(saturday, 'Saturday saturday')}, select the three lines under “And if there is time” and choose “3 tasks” in the bar. Each line is then ticked with its task, here or in Today.
@@ -748,6 +748,7 @@ Settled over film night, with a table, as all serious questions should be.
   await field(hal, 'Reopen only if', 'HAL learns to say sorry.')
   await field(hal, 'back', at(30, '12:00'))
   await field(hal, 'ask', 'Is TARS still the one to fly the ship?')
+  await call('remind', 'captures', hal, at(30, '12:00'))
 
   await writeStuck(kessel, `
 Kessel Run maths
@@ -969,6 +970,7 @@ Trying it for two weeks: ten minutes round the block after lunch, every working 
 `)
   await field(walk, 'ask', 'Is the afternoon better with a short walk after lunch?')
   await field(walk, 'back', at(9, '12:00'))
+  await call('remind', 'captures', walk, at(9, '12:00'))
 
   await write(wolf, `
 Call Mr Wolf. He solves problems.
@@ -1407,7 +1409,7 @@ This week: ${link(mars, 'Get to Mars before the dust storm', 'goal')}, and the L
   }
 
   // A decision made with help from a film, the call kept with what would reopen it.
-  const party = await capture({ kind: 'checkback' }, at(-12, '19:40'))
+  const party = await capture({}, at(-12, '19:40'))
   await write(party, `
 Not saying who spoilt the surprise party
 
@@ -1417,6 +1419,7 @@ Jimmy's rule in Goodfellas: never rat on your friends, and always keep your mout
   await field(party, 'Reopen only if', 'It happens at my party.')
   await field(party, 'ask', 'Does saying nothing still hold?')
   await field(party, 'back', at(3, '12:00'))
+  await call('remind', 'captures', party, at(3, '12:00'))
   // Decisions made weeks ago and settled: the Feed asks of one a day whether it was right.
   const decided: [string, string, number][] = [
     ['Read Dune before seeing the film\n\nThe book first, so the film is a second reading, not the first. Villeneuve can wait a month.', 'Read the book before the film', 64],
@@ -1424,7 +1427,7 @@ Jimmy's rule in Goodfellas: never rat on your friends, and always keep your mout
     ['Walk to work on Tuesdays and Thursdays\n\nForty minutes each way, like Forrest Gump with a backpack. The bus is quicker but I never think on the bus.', 'Walk to work two days a week', 33]
   ]
   for (const [text, call_, back] of decided) {
-    const one = await capture({ kind: 'checkback' }, at(-back, '20:15'))
+    const one = await capture({}, at(-back, '20:15'))
     await write(one, text)
     await field(one, 'state', 'Decided')
     await field(one, 'call', call_)

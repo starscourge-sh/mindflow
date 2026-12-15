@@ -147,7 +147,6 @@ import { SandboxChip } from '@/components/haligtree/sandbox'
 import { DefineGhost, defineable, fixIn, useDefinition } from '@/components/haligtree/word-define'
 import { notes } from './lib/notes'
 import { sources } from './lib/sources'
-import { DatePicker } from './components/haligtree/date-picker'
 import { useFitBox } from './lib/fit-box'
 import { caretTakesEscape, menuShowing, layerOpen, menuOpen } from '@/lib/menu-keys'
 import { clip, quoted } from '../../main/clip'
@@ -602,9 +601,6 @@ export default function App(): React.JSX.Element {
   const autoWhere = useRef('')
   useEffect(() => window.api.onHeld(heldNote), [])
   const [kind, setKind] = useState<CaptureType>('note')
-  // A Check back's day, picked as the kind is: the calendar opens straight away, and the day stays on its button.
-  const [backOn, setBackOn] = useState<string | null>(null)
-  const [backAsk, setBackAsk] = useState(0)
   // Picked by hand: from then on the wording no longer suggests one.
   const [chosen, setChosen] = useState(false)
   // Archived ones too: Display's Archived filter reaches them; every other
@@ -925,8 +921,6 @@ export default function App(): React.JSX.Element {
   useEffect(() => (setAskSource(false), setOffersAll(false)), [editing?.id])
   // Closed again whenever a different capture opens or the box is put down.
   useEffect(() => setDetails(false), [editing?.id])
-  // An open Check back shows the day it already has.
-  useEffect(() => void (editing ? notes.fields('captures', editing.id).then((all) => setBackOn(typeof all.back === 'string' ? all.back : null)) : setBackOn(null)), [editing?.id])
 
   // Never a taken-down editor: Tiptap empties one's storage when it goes, so
   // turning it into Markdown threw "reading 'manager'" and nothing was kept.
@@ -1806,7 +1800,6 @@ export default function App(): React.JSX.Element {
     openedAt.current = Date.now()
     setEditing(null)
     setBody(draft ?? null)
-    setBackOn(null)
     setAttribution('')
     setMedium('')
     // The names read from the last quote's tail go with it, or the next quote's never fills in.
@@ -2037,7 +2030,6 @@ export default function App(): React.JSX.Element {
       if (!more) putAway()
       return
     }
-    const back = backOn
     // Nothing to keep: said with the "not allowed" sound, not in silence. A
     // picture or a drawing with no words is still something.
     const something = (doc as JSONContent | null)?.content?.some((node) => node.type !== 'paragraph' || node.content?.length)
@@ -2204,7 +2196,6 @@ export default function App(): React.JSX.Element {
         }
         // A letter to future you: out of every list until its day, then back on Today saying when you wrote it.
         if (later && !action) await haligtree.snoozeCapture(id, later.day)
-        if (sorted === 'checkback' && back) await notes.setField('captures', id, 'back', back)
         // "- Mary Shelley, Frankenstein, 1818, p. 42": the page is the quote's own; the year is its source's (set
         // on Frankenstein if it has none yet), and the quote's own only when it names no source.
         const year = sorted === 'quote' ? plan?.signature?.year : ''
@@ -2252,7 +2243,6 @@ export default function App(): React.JSX.Element {
   // ⌘↵ from anywhere in the window saves and closes; ⌥⌘↵ saves and starts another. Caught before the
   // editor, where it would otherwise only step out of a code block.
   const pick = (next: CaptureType): void => {
-    if (next === 'checkback') setBackAsk((n) => n + 1)
     setKind(next)
     setChosen(true)
     saveField({ kind: next })
@@ -3080,15 +3070,6 @@ export default function App(): React.JSX.Element {
                 value={kind}
                 onChange={pick}
               /></span>
-              {kind === 'checkback' && (
-                <span data-under-toast data-zen-keep className="inline-flex min-w-28">
-                  {/* The one part of the row that gives way when it is short: its words cut, never Create. */}
-                  <DatePicker key={backAsk} startOpen={backAsk > 0} value={backOn} placeholder="Which day?"
-                    suggest={['tomorrow', 'in a week', 'in 2 weeks', 'in a month', 'in 3 months', 'in a year']}
-                    lead={backOn ? 'Check back on' : undefined} className="h-8 min-w-28 rounded-full border"
-                    onChange={(iso) => (setBackOn(iso), editing && void notes.setField('captures', editing.id, 'back', iso))} />
-                </span>
-              )}
               {/* The camera: a whole screen or just an area, as a picture in the note (shot-button.tsx). Out of the way of the first capture's lesson, whose word sits where it is. */}
               {!locked && <span data-lesson="hide" data-under-toast data-while-recording={listening ? 'dim' : undefined} inert={listening} className="inline-flex"><ShotButton onShot={(area) => void attachScreenshot(area)} /></span>}
               {/* The microphone, beside the camera and the camera's pair in its own: "Record" a voice note, kept in the
@@ -3110,7 +3091,7 @@ export default function App(): React.JSX.Element {
                 <Tip label="Keep quick capture open after each save  ⌥C">
                 <label data-lesson="hide" data-under-toast data-while-recording={listening ? 'dim' : undefined} inert={listening} className="mr-2 flex shrink-0 cursor-pointer items-center gap-2 text-control whitespace-nowrap text-muted-foreground">
                   <Switch size="sm" checked={createMore} onCheckedChange={setCreateMore} aria-label="Create more" />
-                  {/* A short row (Check back's day beside it): the switch alone, its name in its tip, so Create is never cut off. */}
+                  {/* A short row: the switch alone, its name in its tip, so Create is never cut off. */}
                   <span className={collecting ? 'sr-only' : '@max-[24rem]/row:sr-only'}>Create more</span>
                 </label>
                 </Tip>

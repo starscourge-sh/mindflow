@@ -46,9 +46,9 @@ const capture = (n: number, part: Partial<CaptureMeta> & { label: string }): Cap
 export const exampleInbox = (): CaptureMeta[] => [
   capture(7, { kind: 'quote', label: 'It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife.', attribution: 'Jane Austen' }),
   capture(6, { kind: 'note', label: 'Frankenstein began as a ghost story, one wet summer by Lake Geneva' }),
-  capture(5, { kind: 'checkback', label: 'Decided: read Dune before the film. Check back after the first chapter' }),
+  capture(5, { kind: 'note', label: 'Decided: read Dune before the film. Check back after the first chapter' }),
   capture(4, { kind: 'word', label: 'Soliloquy: speaking your thoughts aloud, alone on stage' }),
-  capture(3, { kind: 'checkback', label: "Hermione's method for two weeks: read the chapter before the lecture" }),
+  capture(3, { kind: 'note', label: "Hermione's method for two weeks: read the chapter before the lecture" }),
   capture(2, { kind: 'link', label: 'The Rosetta Stone, found in 1799: one decree in three scripts', medium: 'Website' }),
   capture(1, { kind: 'note', label: 'Yoda never explains the Force. Maybe the best teachers show, then stop talking #writing' })
 ]
@@ -185,7 +185,7 @@ export const exampleMap = (): NoteMap => {
     node('darcy', 'Mr Darcy, misjudged', 'note'), node('bath', 'Visit Bath', 'todo'), node('ball', 'The Netherfield ball', 'note'),
     node('frank', 'Frankenstein', 'note'), node('nameless', 'The creature has no name', 'note', 'nugget'), node('ambition', 'What Frankenstein gets right about ambition', 'note', 'article'),
     node('hamlet', 'Hamlet', 'note'), node('waits', 'Why Hamlet waits', 'note', 'article'), node('soliloquy', 'Soliloquy', 'word'), node('mad', 'Is Hamlet mad?', 'note', 'question'),
-    node('dune', 'Decided: read Dune before the film', 'checkback'), node('fear', 'Naming a fear makes it smaller', 'quote', 'nugget'), node('yoda', 'Yoda shows, then stops talking', 'note'),
+    node('dune', 'Decided: read Dune before the film', 'note'), node('fear', 'Naming a fear makes it smaller', 'quote', 'nugget'), node('yoda', 'Yoda shows, then stops talking', 'note'),
     node('matrix', 'The Matrix', 'note'), node('pill', 'Red pill or blue pill?', 'note', 'nugget')
   ]
   const pairs: [string, string][] = [['austen', 'first'], ['austen', 'darcy'], ['first', 'darcy'], ['austen', 'bath'], ['austen', 'ball'], ['darcy', 'ball'],

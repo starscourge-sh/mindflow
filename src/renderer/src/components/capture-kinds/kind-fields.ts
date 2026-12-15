@@ -54,16 +54,6 @@ const KIND_FIELDS: Record<string, Field[]> = {
   link: [
     { key: 'title', label: 'Title', placeholder: "The page's own title" },
     { key: 'site', label: 'Site', placeholder: 'e.g. nytimes.com' }
-  ],
-  // A date, then a question back to you: what a decision and an experiment
-  // both were. On its day it comes back and asks; your answer is kept under it.
-  // The day and the question always show: without them it never comes back.
-  // What you found waits until it has come back and been answered.
-  checkback: [
-    { key: 'back', always: true, label: 'Check back on', type: 'date', placeholder: 'Check back on…', ghost: 'in a month', does: 'On this day it comes back to you and asks the question below', suggest: ['in a week', 'in 2 weeks', 'in a month', 'in 3 months', 'in a year'] },
-    { key: 'ask', always: true, label: 'Then ask', type: 'long', placeholder: 'The question to ask you then', ghost: 'Did it work? Does it still hold?', does: 'What it asks you when it comes back' },
-    { key: 'answer', label: 'What you found', type: 'long', placeholder: 'Your answer, once it comes back', ghost: 'Slept better on the nights with no phone', does: 'Your answer when it came back, short enough to skim later' },
-    { key: 'answeredAt', label: 'Answered on', type: 'hidden' }
   ]
 }
 
@@ -92,14 +82,14 @@ export const SUPER_TAGS: Record<string, Field[]> = {
   quote: KIND_FIELDS.quote,
   word: KIND_FIELDS.word,
   link: KIND_FIELDS.link,
-  checkback: KIND_FIELDS.checkback,
   book: TAG_FIELDS.book
 }
 
-/** What the old kinds' fields are called, for a decision or experiment that became a Check back: kept, and named in words. */
+/** What the old kinds' fields are called, for a decision, experiment or Check back that became a note with a reminder: kept, and named in words. */
 export const OLD_LABELS: Record<string, string> = {
   state: 'Status', call: 'The call', options: 'Options weighed', working: 'Working out', reopen: 'Reopen only if',
-  status: 'Status', context: 'Started by', question: 'Main question', outcome: 'Outcome', decidedAt: 'Decided on', heldAt: 'Last said it holds'
+  status: 'Status', context: 'Started by', question: 'Main question', outcome: 'Outcome', decidedAt: 'Decided on', heldAt: 'Last said it holds',
+  back: 'Asks on', ask: 'Then ask', answer: 'What you found', answeredAt: 'Answered on'
 }
 
 /** The tags that do something, and what, in a line: said in the box, the Tags page and anywhere else they are explained. */
