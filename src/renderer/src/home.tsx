@@ -1384,7 +1384,6 @@ export function Home(): React.JSX.Element {
   const [articleKept, keepArticle] = useFold('sidebar:folders:article')
   const [gemKept, keepGem] = useFold('sidebar:folders:nugget')
   // Journal's Week, Month and Year fold as Writing's folders do, open to start.
-  const [journalOpen, setJournalOpen] = useFold('sidebar:journal')
   const [tasksOpen, setTasksOpen] = useFold('sidebar:tasks')
   const [customizing, setCustomizing] = useState(false)
   // Your books, for the menu under the book's name and for ⌘K, kept current as one is made, renamed, coloured or
@@ -2285,7 +2284,6 @@ export function Home(): React.JSX.Element {
     if (inRecent && recentOn && (from === 'recent' || !placeShown)) return `recent:${view.focus}`
     if (narrow) return `place:${litRow(view.id, shown)}`
     if ((view.id === 'articles' || view.id === 'nuggets') && view.folder && !noteNow && foldersOn(view.id === 'articles' ? 'article' : 'nugget')) return `folder:${view.folder}`
-    if (!shown.includes(view.id) && JOURNAL_SCALES.some((one) => one.id === view.id)) return `scale:${view.id}`
     if (view.id === 'tags' && shown.includes('tags')) return view.focus && sideTags.some(({ tag }) => tag === view.focus) ? `tag:${view.focus}` : 'tags'
     return `place:${litRow(view.id, shown)}`
   })()
@@ -2294,7 +2292,6 @@ export function Home(): React.JSX.Element {
     : wanted.startsWith('pin:') && !pinsOpen ? (inRecent && recentOn && recentOpen ? `recent:${view.focus}` : `place:${litRow(view.id, shown)}`)
     : wanted.startsWith('recent:') && !recentOpen ? `place:${litRow(view.id, shown)}`
     : wanted.startsWith('tag:') && !tagsOpen ? 'tags'
-    : wanted.startsWith('scale:') && !journalOpen ? `place:day`
     : wanted
   const sideChosen = useChosen(sideList, '[data-side-row][aria-current="page"]:not([inert] *)', light)
   useEffect(() => {
@@ -3054,26 +3051,22 @@ export function Home(): React.JSX.Element {
             const row = (section: (typeof SECTIONS)[number], among: string[] = [], still = false, /** Drawn as a top tab's panel: its tree open. */ asTab = false): React.JSX.Element => {
               // Writing and Gems hold their groups as folders, folded with the chevron over the row's icon.
               const list = section.id === 'articles' ? 'article' : section.id === 'nuggets' ? 'nugget' : null
-              // Journal's other scales hang under it as Writing's folders do: Day is Journal itself, so it is not one;
-              // a scale with a row of its own in the sidebar is not listed twice.
-              const scales = section.id === 'day' && !narrow ? JOURNAL_SCALES.filter((one) => !shown.includes(one.id)) : []
               const folders = list && !narrow && settings?.sidebarFolders?.[list] !== false ? (list === 'article' ? articles : gems) : null
-              const [foldedOpen, setUnfolded] = list === 'article' ? [articleFolders, setArticleFolders] : list === 'nugget' ? [gemKept, keepGem] : section.id === 'today' ? [tasksOpen, setTasksOpen] : [journalOpen, setJournalOpen]
+              const [foldedOpen, setUnfolded] = list === 'article' ? [articleFolders, setArticleFolders] : list === 'nugget' ? [gemKept, keepGem] : [tasksOpen, setTasksOpen]
               const unfolded = asTab || foldedOpen
               // Writing's pages, under its row as a folder's are under it (side-writing.tsx), archived ones aside.
               // Only the loose ones: a page in a folder shows under its folder (folders isolate).
               const pages = list === 'article' && folders ? folders.filter((one) => !one.archivedAt && !keptGems[one.id]) : []
               // Writing's folders hang under it first, as Finder's sidebar has them (side-folder-section.tsx `WritingFolders`).
               const writingTops = list === 'article' && !narrow ? everyFolder.filter((one) => !one.archived && !one.parent).length : 0
-              // What the chevron over the icon folds: Writing's folders, groups and loose pages, Gems' folders, or Journal's
-              // scales; only with something to fold (a Writing with no pages and no folders has none, nor Gems with no
+              // What the chevron over the icon folds: Writing's folders, groups and loose pages, Gems' folders, or Tasks'
+              // projects; only with something to fold (a Writing with no pages and no folders has none, nor Gems with no
               // folders: its chevron once folded nothing, the user 25 Nov).
               // Tasks folds its projects as Writing folds its folders (the owner, 1 Dec: "why the heck can i not collapse the task tab like all other tabs").
               const projectsUnder = section.id === 'today' && !narrow && !quiet && everyProject.some((one) => !one.archived)
-              const folds = (!!(folders && list) && (list === 'nugget' ? gemFolders.some(isFolder) : pages.length > 0 || writingFolders.some(isFolder))) || writingTops > 0 || scales.length > 0 || projectsUnder
+              const folds = (!!(folders && list) && (list === 'nugget' ? gemFolders.some(isFolder) : pages.length > 0 || writingFolders.some(isFolder))) || writingTops > 0 || projectsUnder
               // The folder to light the way down to: where the open note lives, or the one on show.
               const inFolder = list === 'article' && view.id === 'folders' ? view.folder : list && noteList === list ? homeFolder ?? undefined : view.id === section.id && !noteNow ? view.folder : undefined
-              const inScale = light === `scale:${view.id}` && scales.some((one) => one.id === view.id)
               // Writing folded with the note in front kept in one of its folders: its row holds the light, so there is always one.
               const here = light === `place:${section.id}` || (list === 'article' && !unfolded && light.startsWith('kept:'))
               // Writing as the top's tab picked: no Writing row over its tree (the lit tab says where you are already, the
@@ -3149,7 +3142,7 @@ export function Home(): React.JSX.Element {
                 aria-label={section.label}
                 aria-current={here ? 'page' : undefined}
                 onClick={() => open('view', section.id)}
-                className={`group relative flex items-center gap-2.5 transition-colors duration-80 ${narrow ? NARROW_ICON : 'rounded-md px-2 py-1.5'} ${here || inFolder || inScale ? 'text-foreground' : 'text-(--mf-muted-strong)'} data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_16%,transparent)] data-[queue-hot]:text-foreground data-[queue-hot]:ring-1 data-[queue-hot]:ring-[color-mix(in_oklab,var(--tt-color-text-blue)_45%,transparent)] data-[drop-hot]:bg-accent data-[drop-hot]:text-foreground`}
+                className={`group relative flex items-center gap-2.5 transition-colors duration-80 ${narrow ? NARROW_ICON : 'rounded-md px-2 py-1.5'} ${here || inFolder ? 'text-foreground' : 'text-(--mf-muted-strong)'} data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_16%,transparent)] data-[queue-hot]:text-foreground data-[queue-hot]:ring-1 data-[queue-hot]:ring-[color-mix(in_oklab,var(--tt-color-text-blue)_45%,transparent)] data-[drop-hot]:bg-accent data-[drop-hot]:text-foreground`}
               >
                 {/* While anything is being dragged, a fold row keeps its icon and count: the row moving under a still
                     pointer flipped it to its chevron and back. */}
@@ -3201,22 +3194,6 @@ export function Home(): React.JSX.Element {
               </div>
               </motion.div>
               </RowMenu>
-              {scales.length > 0 && (
-                <Unfold open={journalOpen || inScale}>
-                <Branches className="ml-5 flex flex-col gap-px">
-                  {scales.map((one) => (
-                    <button key={one.id} type="button" data-side-row data-side-scale={one.id} aria-current={light === `scale:${one.id}` ? 'page' : undefined}
-                      // Its own press, not the Journal row's carry (lib/own-press.ts): the press itself travels on.
-                      data-own-press=""
-                      onClick={() => setView({ id: one.id })}
-                      className={`group flex w-full min-w-0 items-center gap-2 rounded-md py-1 pr-2 pl-2 ${view.id === one.id ? 'text-foreground' : 'text-(--mf-muted-strong)'}`}>
-                      <span className="flex size-4 shrink-0 items-center justify-center [&_svg]:size-3.5"><PlaceIcon place={one} full={view.id === one.id} /></span>
-                      <Weighted on={view.id === one.id} className="flex-1 text-left">{one.label}</Weighted>
-                    </button>
-                  ))}
-                </Branches>
-                </Unfold>
-              )}
               {/* On the icon rail, Writing's and Gems' folders and groups are a menu away, under their icon. */}
               {narrow && list && settings?.sidebarFolders?.[list] !== false && (
                 <RailFolders list={list} onOpen={(id) => setView({ id: section.id, folder: id })} />
