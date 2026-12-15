@@ -890,6 +890,13 @@ export function Home(): React.JSX.Element {
     go: (focus) => {
       // A link followed in the open note, to another on this page ("How I got here", came-by.tsx): read before the step.
       const link = byLink()
+      // Already what this tab's step says is open (a page drawn again with its own step's focus, the Books page with a
+      // book open as another tab is clicked to): nothing to do. Sent on as a new step, another tab holding the same was
+      // found, and the window went straight back to it: a click on Home from Books came back to Books (the owner, 15 Dec:
+      // "im clicking the home page but it seems its just reopening the sidebar").
+      const mine = splitRef.current.panes.find((one) => one.key === key)?.tabs.find((one) => one.key === tab)?.trail
+      const step = mine?.views[mine.at]
+      if (step && step.id === view.id && (step.focus ?? null) === focus) return
       const there = focus && otherTab(key, { id: view.id, focus })
       if (there) return sendTo(key, there, { id: view.id, focus })
       const scroll = scrolled(key)

@@ -139,7 +139,12 @@ try {
     // and a word breaks only once the type is a step smaller and it still does not fit (the owner, 15 Dec: a question
     // cut mid line, and “skeuomorphis / m”").
     await size(700, 860); await wait(500)
-    const viewAs = async (name) => { await h.keyboard.press('f'); await wait(500); await h.getByRole('button', { name, exact: true }).first().click().catch(() => {}); await wait(300); await h.keyboard.press('Escape'); await wait(1000) }
+    // Display's “View as” buttons are a picture over their name (display.tsx): pressed by that name, then put away.
+    const viewAs = async (name) => {
+      await h.keyboard.press('f'); await wait(500)
+      await h.locator('button[aria-pressed]').filter({ has: h.locator('span', { hasText: new RegExp(`^${name}$`) }) }).first().click({ timeout: 3000 }).catch((error) => console.log(`  (“${name}” not pressed: ${error.message.split('\n')[0]})`))
+      await wait(300); await h.keyboard.press('Escape'); await wait(1000)
+    }
     await viewAs('Cards')
     const faces = await h.evaluate(() => {
       const root = parseFloat(getComputedStyle(document.documentElement).fontSize)
@@ -173,7 +178,7 @@ try {
           }
         }
       }
-      return { measured, cut: cut.slice(0, 4), broken: broken.slice(0, 4) }
+      return { density: document.querySelector('[data-card-browser]')?.getAttribute('data-density') ?? null, measured, cut: cut.slice(0, 4), broken: broken.slice(0, 4) }
     })
     check(`All cards as cards, narrow: every card's words end on a whole line, and no word breaks while the type can still step down (${faces.measured} measured)`, faces.measured >= 4 && !faces.cut.length && !faces.broken.length, JSON.stringify(faces))
     await shot('review-cards-narrow')

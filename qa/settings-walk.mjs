@@ -104,9 +104,11 @@ try {
   const emptied = await search.inputValue()
   check('Line numbers turned off from the search; Esc empties the search', wasLines && turnedOff && emptied === '', JSON.stringify({ wasLines, turnedOff, emptied }))
   // With the whole page back, its contents list stands beside it from the top, in the rail style (the default) as in Lines (the owner, 15 Dec: "is there a reason the TOC is burried? at the bottom?").
-  await wait(600)
+  // In a window as wide as the owner's, where the list stands open; at 1300 it is folded to the note's rail of marks.
+  await c.size(1830, 1000); await wait(900)
   const toc = await h.evaluate(() => { const nav = document.querySelector('nav[aria-label="Settings on this page"]'); const at = nav?.getBoundingClientRect(); return nav ? { wide: nav.hasAttribute('data-wide'), rail: nav.classList.contains('mf-rail'), top: Math.round(at.top), window: innerHeight } : null })
   check('“Settings on this page”, open beside the page in the rail style, starts near the top of the window, not halfway down', !!toc && toc.wide && toc.rail && toc.top < toc.window * 0.2, JSON.stringify(toc))
+  await c.size(1300, 860); await wait(600)
   // A search that finds one setting has no contents beside it: "Settings on this page" stood alone mid-page beside
   // the one row (13 Dec long run).
   await search.click()
@@ -187,18 +189,19 @@ try {
   const panelWidths = () => h.evaluate(async () => {
     const part = document.querySelector('[data-capture-preview="side-panel"] > span')
     const seen = []
-    for (let i = 0; i < 16; i++) { seen.push(Math.round(part?.getBoundingClientRect().width ?? 0)); await new Promise((done) => setTimeout(done, 60)) }
+    // The whole play, 2.6 s: the panel opens only from 0.8 s in, so a second's reading saw part of the way (27 and 20 px).
+    for (let i = 0; i < 48; i++) { seen.push(Math.round(part?.getBoundingClientRect().width ?? 0)); await new Promise((done) => setTimeout(done, 60)) }
     return seen
   })
   const playsOnRow = async () => {
     await row('Side panel in quick capture').locator('.text-body').first().hover()
     const seen = await panelWidths()
-    await h.locator('[data-section="Appearance"]').first().hover(); await wait(2800)
+    await h.locator('[data-section="Appearance"]').first().hover(); await wait(400)
     return Math.max(...seen) - Math.min(...seen)
   }
   await row('Side panel in quick capture').scrollIntoViewIfNeeded()
   const plays = [await playsOnRow(), await playsOnRow()]
-  check('…the “Side panel in quick capture” picture plays each time the pointer comes onto its row\'s words', plays.every((one) => one > 20), JSON.stringify(plays))
+  check('…the “Side panel in quick capture” picture plays each time the pointer comes onto its row\'s words', plays.every((one) => one > 40), JSON.stringify(plays))
 
   // ── Appearance: the "Dino run" sample reaching its flag (item 10): it arrives, lands, and only then sits by the flag;
   // it never sits in the air, never steps back. Read every 50 ms as its loop fills, the pointer resting on it (awake).
@@ -210,7 +213,10 @@ try {
     const runner = el.querySelector('.pb-runner')?.getBoundingClientRect()
     const hop = el.querySelector('.pb-hop')
     const lift = hop ? getComputedStyle(hop).transform : 'none'
-    return { x: runner ? Math.round(runner.left * 10) / 10 : null, flag: !!el.querySelector('.pb-dino > svg'), up: lift === 'none' ? 0 : new DOMMatrix(lift).m42 }
+    // Read from the bar's own left edge, so the page laid out afresh around it (a scroll bar or the contents rail coming
+    // or going) is not taken for the dinosaur stepping back; the bar's own place and width are kept to say if it moved.
+    const bar = el.querySelector('.pb-dino')?.getBoundingClientRect()
+    return { x: runner && bar ? Math.round((runner.left - bar.left) * 10) / 10 : null, flag: !!el.querySelector('.pb-dino > svg'), up: lift === 'none' ? 0 : new DOMMatrix(lift).m42, bar: bar ? `${Math.round(bar.left)}+${Math.round(bar.width)}` : '' }
   })
   // From a lap that has not reached its flag yet (the sample fills, rests by the flag, and starts again).
   await until(async () => !(await frame()).flag, 7000)
@@ -224,7 +230,10 @@ try {
   const rest = later[later.length - 1]?.x ?? null
   const stepped = frames.slice(1, sat + 1).some((one, i) => one.x !== null && frames[i].x !== null && one.x < frames[i].x - 2)
   check('Appearance: the "Dino run" sample sits by its flag only once it has arrived and landed, never stepping back',
-    sat > 2 && Math.abs(last.up) < 0.5 && rest !== null && Math.abs(last.x - rest) <= 0.5 && !stepped, JSON.stringify({ sat, last, rest, before: frames.slice(Math.max(0, sat - 4), sat), stepped }))
+    sat > 2 && Math.abs(last.up) < 0.5 && rest !== null && Math.abs(last.x - rest) <= 0.5 && !stepped, JSON.stringify({ sat, last, rest, before: frames.slice(Math.max(0, sat - 4), sat), stepped, back: frames.findIndex((one, i) => i > 0 && one.x !== null && frames[i - 1].x !== null && one.x < frames[i - 1].x - 2), bars: [...new Set(frames.map((one) => one.bar))] }))
+
+  const bars = [...new Set(frames.map((one) => one.bar))]
+  check('…and the page around it holds still while it runs: the bar keeps its place and width', bars.length === 1, JSON.stringify(bars))
 
   // ── What comes back to you: goals on Home ──
   await openSettings()
