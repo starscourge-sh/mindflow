@@ -133,8 +133,39 @@ try {
   const back = box.getByRole('button', { name: /Back to your note/ }).first()
   if (await back.isVisible().catch(() => false)) { await back.click(); await box.waitForTimeout(500) }
 
-  // ── A picture caught, stuck on the desk, looked at in Quick Look ──
+  // ── Quick capture's window stays put while its card grows and is carried ──
+  // Out of every window manager's reach (the owner, 7 Dec: "hate that we have had to run multiple patch jobs just to get
+  // haligtree to work well with aerospace"; the work list's A): eight lines written grow the card, and its grabber
+  // carries it aside and back, all inside one window the app never moves or resizes, so a window manager has nothing
+  // to follow. `asked`: every move or resize the app asked of the window itself (the parking keeps each one).
   const editor = box.locator('.tiptap.ProseMirror.haligtree-editor').first()
+  const boxFrame = () => electron.evaluate(({ BrowserWindow }, url) => {
+    const win = BrowserWindow.getAllWindows().find((one) => one.webContents.getURL() === url)
+    return win ? { asked: (win.qaBoundsSeen ?? []).length, size: BrowserWindow.prototype.getSize.call(win), card: win.getBounds() } : null
+  }, box.url())
+  await editor.click(); await box.waitForTimeout(300)
+  const still = await boxFrame()
+  for (let i = 1; i <= 8; i++) { await box.keyboard.type(`Line ${i} of a thought that keeps going`, { delay: 8 }); if (i < 8) await box.keyboard.press('Enter') }
+  await box.waitForTimeout(900)
+  const grown = await boxFrame()
+  const grip = await box.evaluate(() => { const r = document.querySelector('[data-grabber]')?.getBoundingClientRect(); return r?.width ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null })
+  if (grip) {
+    await box.mouse.move(grip.x, grip.y); await box.mouse.down()
+    await box.mouse.move(grip.x + 120, grip.y + 60, { steps: 12 }); await box.mouse.up(); await box.waitForTimeout(400)
+  }
+  const carried = await boxFrame()
+  check("quick capture: eight lines grow the card and its grabber carries it aside, and the window itself is never moved or resized (nothing for a window manager to follow)",
+    !!still && !!grown && !!carried && !!grip && grown.card.height > still.card.height + 60 && carried.card.x - grown.card.x >= 100 && carried.card.y - grown.card.y >= 40 &&
+      carried.asked === still.asked && carried.size.join() === still.size.join(),
+    JSON.stringify({ grip, still, grown, carried }))
+  // Carried back, and the lines cleared for the next step.
+  if (grip) {
+    await box.mouse.move(grip.x + 120, grip.y + 60); await box.mouse.down()
+    await box.mouse.move(grip.x, grip.y, { steps: 12 }); await box.mouse.up(); await box.waitForTimeout(400)
+  }
+  await editor.click(); await box.keyboard.press('Meta+a'); await box.keyboard.press('Backspace'); await box.waitForTimeout(600)
+
+  // ── A picture caught, stuck on the desk, looked at in Quick Look ──
   await editor.click(); await box.waitForTimeout(300)
   await box.keyboard.type('Bronze leaves for the cover', { delay: 20 })
   await box.keyboard.press('Enter')

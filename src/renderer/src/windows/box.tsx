@@ -180,11 +180,12 @@ if (window.api.room.left) {
   // line, Esc, ⌘↵) in one frame, card and round controls together; only ⌘\ moves them on a curve, all on its one
   // clock (lib/box-morph.ts). A glide of the controls alone, after the card had already changed, was a second clock.
   window.addEventListener('resize', () => requestAnimationFrame(fitControls))
-  window.api.onRoomHint(({ top, left, right, bottom, side }) => {
+  window.api.onRoomHint(({ top, left, right, bottom, shiftX, shiftY, side, moving }) => {
     const root = document.documentElement
-    // A new place tries the controls beside the pill again; a new height alone (main's keptRoom) leaves them be.
-    if (`${left}px ${right}px` !== `${root.style.getPropertyValue('--mf-room-left')} ${root.style.getPropertyValue('--mf-room-right')}`) delete root.dataset.controlsAbove
-    applyRoom({ top, left, right, bottom })
+    // An open somewhere else tries the controls beside the pill again; the card moved or grown where it is (`moving`:
+    // carried, a glide, a line written) leaves them be.
+    if (!moving && `${left}px ${right}px` !== `${root.style.getPropertyValue('--mf-room-left')} ${root.style.getPropertyValue('--mf-room-right')}`) delete root.dataset.controlsAbove
+    applyRoom({ top, left, right, bottom, shiftX, shiftY })
     if (side) root.dataset.hintSide = side
     else delete root.dataset.hintSide
     // What places itself by the card's place in the window (the toast lane in the footer, the hint) measures again:

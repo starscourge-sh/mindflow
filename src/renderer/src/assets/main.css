@@ -525,6 +525,11 @@ html[data-overhang][data-glass] .app-container .tiptap.ProseMirror {
 html[data-overhang] #root {
   padding: var(--mf-room-top) var(--mf-room-right, var(--mf-room)) var(--mf-room) var(--mf-room-left, var(--mf-room));
 }
+/* The card past the screen's edge (carried there, or tucked aside for a screenshot): laid out against the edge at its
+   own size and the page shifted on past it, as the window itself once went (lib/box-morph.ts applyRoom). */
+html[data-overhang][data-shifted] #root {
+  translate: var(--mf-shift-x) var(--mf-shift-y);
+}
 /* A sheet (Display from "Newest", a drawer) belongs to the card, not the see-through window round it: it slides in
    at the card's own edge, its height, under the card's corners, and its shade covers the card alone. Laid against the
    window, it hung off the card's side over the desktop with the whole screen dimmed (note 97e52120). */

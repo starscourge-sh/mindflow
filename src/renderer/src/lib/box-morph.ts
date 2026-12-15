@@ -58,13 +58,20 @@ const CUT = '.app-container > [data-slot=resizable-panel-group]'
 export const roundControls = (): HTMLElement[] =>
   [...document.querySelectorAll<HTMLElement>('.mf-top [data-aside] > *, .mf-top .mf-pill button')].filter((one) => one.offsetWidth > 0)
 
-/** The room round the card, as the page lays the card out from it (main.css, #root's padding). */
-export function applyRoom(room: { left: number; top: number; right: number; bottom: number }): void {
-  const style = document.documentElement.style
+/**
+ * The room round the card, as the page lays the card out from it (main.css, #root's padding); and how far the card runs
+ * past the screen's edge (`shiftX`, `shiftY`: carried there, or tucked aside), the whole page shifted by as much.
+ */
+export function applyRoom(room: { left: number; top: number; right: number; bottom: number; shiftX?: number; shiftY?: number }): void {
+  const root = document.documentElement
+  const style = root.style
   style.setProperty('--mf-room-top', `${room.top}px`)
   style.setProperty('--mf-room', `${room.bottom}px`)
   style.setProperty('--mf-room-left', `${room.left}px`)
   style.setProperty('--mf-room-right', `${room.right}px`)
+  const shifted = !!(room.shiftX || room.shiftY)
+  if (shifted) (style.setProperty('--mf-shift-x', `${room.shiftX ?? 0}px`), style.setProperty('--mf-shift-y', `${room.shiftY ?? 0}px`))
+  if (shifted !== root.hasAttribute('data-shifted')) root.toggleAttribute('data-shifted', shifted)
 }
 
 const rectOf = (el: Element): Rect => {

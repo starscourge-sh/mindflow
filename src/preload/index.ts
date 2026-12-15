@@ -102,7 +102,7 @@ heard.on('spelling:changed', () => window.dispatchEvent(new CustomEvent('haligtr
 // A YouTube player YouTube would not serve here (sent on to its "sorry" page): the block says so (youtube-view.tsx).
 heard.on('video:refused', (_event, src: string) => window.dispatchEvent(new CustomEvent('haligtree:video-refused', { detail: src })))
 
-type RoomHere = { left: number; top: number; right: number; bottom: number; side?: 'above' | 'below' | 'left' | 'right' | null; menu?: number; pill?: number }
+type RoomHere = { left: number; top: number; right: number; bottom: number; shiftX?: number; shiftY?: number; side?: 'above' | 'below' | 'left' | 'right' | null; menu?: number; pill?: number }
 /** A sticky as its pill in the desk's stack (main's shapeCard): the stack's edge, and, opened, where the pill stands in the window and how wide the card is. */
 export type PillPeek = { side: 'left' | 'right'; nudge: boolean; width: number; opened?: { pill: { x: number; y: number; width: number; height: number }; card: { x: number; y: number; width: number; height: number }; size: { width: number; height: number } } }
 /** Quick capture's window: the one page that is not another kind's (main's pages.ts), and the only one with room round its card.
@@ -267,8 +267,8 @@ const api = {
   fitBox: (height: number, snap = false): void => ipcRenderer.send('window:fit', height, snap),
   /** The room main keeps round this window's card (quick capture's overhang), 0 for a window that is all card. */
   room: roomHere(),
-  /** Main changed the room round the card while the box was away, for a hint (above it, beside it, or none): the page moves its card to match and says so once drawn. */
-  onRoomHint: (listen: (room: { top: number; left: number; right: number; bottom: number; side: 'above' | 'below' | 'left' | 'right' | null }) => void): (() => void) => {
+  /** Main put the card somewhere new in the window (the room round it): an open somewhere else, or the card moved or grown where it is (`moving`). The page draws it there and says so once drawn. */
+  onRoomHint: (listen: (room: { top: number; left: number; right: number; bottom: number; shiftX?: number; shiftY?: number; side: 'above' | 'below' | 'left' | 'right' | null; moving?: boolean }) => void): (() => void) => {
     const relay = (_event: unknown, room: Parameters<typeof listen>[0]): void => listen(room)
     heard.on('window:room-hint', relay)
     return () => heard.off('window:room-hint', relay)

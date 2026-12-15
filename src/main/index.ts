@@ -65,7 +65,7 @@ import { warmZod } from './lazy/zod'
 import { backupBase, backupDir } from './backup'
 import { pageFor } from './pages'
 import { lineAt, menuOpenFor, onMenuShut, popupMenu, registerPopupMenu, type PopupLine } from './popup-menu'
-import { HINT_ROOM, hintRoom, type HintSide } from './hint-room'
+import { hintRoom, type HintSide } from './hint-room'
 import { registerLongNames } from './long-names'
 import { nameLongOn, aiStudyOn, activeSession, extendRunning, whenNudge, atLogin, badge, beaconDefault, tuckRules, tempusDots, blurOn, boxAutoHide, boxOneLine, boxPlacement, gate, motionOn, stickyGlass, openGoals, registerHome, registerHaligtree, showStickies, stickyPrefs, wasTucked, toggleSafeMode, whenKeys, whenRecordings, whenIcon, appIcon, dockBadgeIs, recordingPrefs, type Recordings, type OpenGoal, whenSafeMode, whenStepAway, meetingSeen, quietSeen, whenGoals, setGoalBeacon, whenStickies, focusBubbleShown, focusToolsOn, whenFocusShows, pillInNotch, pillYields, sleepChoice, startLook, sunPlace } from './haligtree'
 import { daysLeft, percent, tempus, wayThrough } from './goal-days'
@@ -508,20 +508,14 @@ const GLIDE = 240
 /**
  * A new size or place as one continuous glide, the way a Mac window zooms.
  *
- * The frame moves a little every display frame, easing out (most of the way
- * at once, settling gently), and stays fully drawn throughout: no fade, no
- * blink. The page is laid out so nothing in it reflows as the frame moves
- * (the writing keeps its width; the panel is uncovered rather than squeezed),
- * so the glide is the frame alone.
+ * The box's card moves a little every display frame inside its window, which
+ * itself never moves (overhang), easing out (most of the way at once,
+ * settling gently), and stays fully drawn throughout: no fade, no blink.
  *
- * Not macOS's own `setBounds(bounds, true)`: that one holds up the whole app
- * until it ends (measured: 356ms for the panel's 440px, with no page drawn
- * in between), and its length is fixed by the distance.
- *
- * Started again mid-way, it starts from where the frame is now, never from
+ * Started again mid-way, it starts from where the card is now, never from
  * where it was going, so pressing twice turns it round without a jump. At
  * once with Motion off, Reduce motion on, or the window not on screen.
- * Resolves once the window has its new bounds.
+ * Resolves once the card has its new bounds.
  */
 function reshape(win: BrowserWindow, bounds: Electron.Rectangle, snap = false): Promise<void> {
   arriving?.()
@@ -602,16 +596,17 @@ function toggleWindow(): void {
   // Its top is where it was put, unless the screen's bottom pushed it up.
   anchor = { y: top, became: place.y }
   const now = boundsOf(win)
-  if (!sameBox(place, now)) {
+  const moved = !sameBox(place, now)
+  if (moved) {
     // Where the panel opened from moves with it, so closing the panel
     // still lands where it should.
     const dx = place.x - now.x
     if (panelFrom) panelFrom = { x: panelFrom.x + dx, became: panelFrom.became + dx }
-    win.setBounds(place)
+    placeCard(win, place, true)
   }
-  // The room above the card, for a hint: set while the box is still away, and shown only once the page has moved
-  // its card down to match, so the card never jumps as it opens (qa/hint-room.mjs).
-  const roomed = roomForHint(win, place)
+  // The card's new place and its hint's side, drawn by the page while the box is still away, and shown only once it
+  // has, so the card never jumps as it opens (qa/hint-room.mjs).
+  const roomed = roomForHint(win, place, moved)
   // An old draft set aside, the box drawn fresh at its new size, before it shows.
   const aside = win.isVisible() ? null : asideFirst(win)
   if (roomed || aside) return void Promise.all([roomed, aside]).then(() => win.isDestroyed() || showPrompt(win))
@@ -644,60 +639,72 @@ function showPrompt(win: BrowserWindow): void {
  * loads only its own code.
  */
 /**
- * A window drawn larger than its card, iOS's way: the card is what you see and
- * move, the clear room round it is where its menus, pills and chips may hang
- * past the card's edge (and clicks pass through it, see passThrough). Once a
- * window is given room, every size and place main reads or sets on it
- * (getBounds, setBounds, getPosition, setPosition, getSize, setSize) is its
- * card's: the window follows with the room round it. Its page's own frame
- * (getContentBounds) stays the window's, as the page measures from there.
+ * Quick capture's window, out of every window manager's reach (the owner, 7 Dec: "hate that we have had to run multiple
+ * patch jobs just to get haligtree to work well with aerospace ... dont want this to become the norm"): one see-through
+ * window the size of the whole screen the box is on, made once and never moved or resized by the app while it is there,
+ * so a window manager has nothing to follow, tile or put back. The card is what you see and move: the page draws it
+ * inside the window (the room round it is #root's padding, main.css), and every click off the card passes through to
+ * the app under it (passThrough). Every size and place main reads or sets on the window (getBounds, setBounds,
+ * getPosition, setPosition, getSize, setSize) is its card's: setting one moves the card inside the frame and tells the
+ * page (`window:room-hint`), which draws it there on its next frame. Only a card taken to another screen takes the
+ * frame with it, to that whole screen. Its page's own frame (getContentBounds) stays the window's.
+ *
+ * `shiftX`, `shiftY`: how far the card runs past the screen's edge (carried there, or tucked aside for a screenshot,
+ * shots.ts). It keeps its size: laid out against that edge, and the whole page shifted past it (main.css, data-shifted),
+ * as a window past the edge was.
  */
-type Room = { left: number; top: number; right: number; bottom: number }
+type Room = { left: number; top: number; right: number; bottom: number; shiftX?: number; shiftY?: number }
 const rooms = new WeakMap<BrowserWindow, Room>()
+/** Each such window's frame, as the app set it: never read back from the window, which a test run parks off screen. */
+const frames = new WeakMap<BrowserWindow, Electron.Rectangle>()
 /** The room the box keeps round its card on every side: its controls above it (Spotlight's way), a menu's foot and its shadow. */
-// Above, exactly the round controls' row and its 8px gap over the card (main.css, .mf-top): the top of that row is the
-// window's top, so whatever keeps the window on the screen keeps the controls on it. With 88 kept, the 48 clear above
-// the row went under the menu bar first, and the row after it (the user, 22 Nov: only the controls' feet showed).
+// Above, exactly the round controls' row and its 8px gap over the card (main.css, .mf-top): main keeps that much of the
+// screen above the card (BOX_ABOVE), so the controls are never under the menu bar.
 const BOX_ROOM: Room = { left: 48, top: 40, right: 48, bottom: 48 }
 const evenRoom = (px: number): Room => ({ left: px, top: px, right: px, bottom: px })
-function overhang(win: BrowserWindow, room: Room): void {
-  const real = { getBounds: win.getBounds.bind(win), setBounds: win.setBounds.bind(win) }
+/** The frame a card at `card` is drawn in: the one it has while the card's middle is on it, else the whole screen the card is on. */
+function frameFor(win: BrowserWindow, card: Electron.Rectangle): Electron.Rectangle {
+  const was = frames.get(win)
+  const x = card.x + card.width / 2
+  const y = card.y + card.height / 2
+  // A screen since unplugged or set to another size is no frame to keep.
+  if (was && x >= was.x && x < was.x + was.width && y >= was.y && y < was.y + was.height && screen.getAllDisplays().some((one) => sameBox(one.bounds, was))) return was
+  return screen.getDisplayMatching(card).bounds
+}
+/**
+ * The card put at `to` inside its window: the room round it changes, the frame stays. Told to the page unless `quiet`
+ * (⌘\'s move hands the page the room and draws the change itself, lib/box-morph.ts). True when the card went to
+ * another screen and the frame with it.
+ */
+function placeCard(win: BrowserWindow, to: Electron.Rectangle, quiet = false): boolean {
+  const frame = frameFor(win, to)
+  const was = frames.get(win)
+  const moved = !was || !sameBox(was, frame)
+  if (moved) (frames.set(win, frame), BrowserWindow.prototype.setBounds.call(win, frame))
+  const x = Math.max(frame.x, Math.min(to.x, frame.x + frame.width - to.width))
+  const y = Math.max(frame.y, Math.min(to.y, frame.y + frame.height - to.height))
+  rooms.set(win, { left: x - frame.x, top: y - frame.y, right: frame.x + frame.width - x - to.width, bottom: frame.y + frame.height - y - to.height, shiftX: to.x - x, shiftY: to.y - y })
+  roomInEnv()
+  // `moving`: the card moved or changed size where it is, never an open somewhere else (box.tsx).
+  if (!quiet) win.webContents.send('window:room-hint', { ...rooms.get(win), side: hintSide ?? null, moving: true })
+  return moved
+}
+function overhang(win: BrowserWindow, room: Room, frame: Electron.Rectangle): void {
   rooms.set(win, { ...room })
-  const around = (): Room => rooms.get(win) ?? evenRoom(0)
+  frames.set(win, frame)
   const card = (): Electron.Rectangle => {
-    const at = real.getBounds()
-    const r = around()
-    return { x: at.x + r.left, y: at.y + r.top, width: at.width - r.left - r.right, height: at.height - r.top - r.bottom }
+    const at = frames.get(win) ?? frame
+    const r = rooms.get(win) ?? evenRoom(0)
+    return { x: at.x + r.left + (r.shiftX ?? 0), y: at.y + r.top + (r.shiftY ?? 0), width: at.width - r.left - r.right, height: at.height - r.top - r.bottom }
   }
-  const put = (next: Partial<Electron.Rectangle>, animate?: boolean): void => {
-    const to = { ...card(), ...next }
-    const r = around()
-    real.setBounds({ x: to.x - r.left, y: to.y - r.top, width: to.width + r.left + r.right, height: to.height + r.top + r.bottom }, animate)
-  }
+  const put = (next: Partial<Electron.Rectangle>): void => void placeCard(win, { ...card(), ...next })
   win.getBounds = card
   win.setBounds = put
   win.getPosition = () => [card().x, card().y]
-  win.setPosition = (x: number, y: number, animate?: boolean) => put({ x, y }, animate)
+  win.setPosition = (x: number, y: number) => put({ x, y })
   win.getSize = () => [card().width, card().height]
-  win.setSize = (width: number, height: number, animate?: boolean) => put({ width, height }, animate)
-  // A card's limits are the window's less its room (none set stays none).
-  // A card's limits are kept as the card's, and the window's set from them with the room as it is now: more room
-  // below for a menu still fits under a box held at its tallest (qa/box-menu-fit.mjs).
-  const setMin = win.setMinimumSize.bind(win)
-  const setMax = win.setMaximumSize.bind(win)
-  const grown = (size: number, by: number): number => (size > 0 ? size + by : size)
-  const limits = { min: [0, 0], max: [0, 0] }
-  const apply = (): void => {
-    const r = around()
-    setMin(grown(limits.min[0], r.left + r.right), grown(limits.min[1], r.top + r.bottom))
-    setMax(grown(limits.max[0], r.left + r.right), grown(limits.max[1], r.top + r.bottom))
-  }
-  win.setMinimumSize = (width: number, height: number) => ((limits.min = [width, height]), apply())
-  win.setMaximumSize = (width: number, height: number) => ((limits.max = [width, height]), apply())
-  relimit.set(win, apply)
+  win.setSize = (width: number, height: number) => put({ width, height })
 }
-/** Each overhung window's limits set again for its room as it is now. */
-const relimit = new WeakMap<BrowserWindow, () => void>()
 /**
  * A window's own right-click menu, drawn by main (a sticky's). Chromium asks for it when the page leaves a right-click
  * alone. A right-click on a word is taken by the writing first, to ask whether the word is misspelt (its spelling rows
@@ -737,26 +744,17 @@ const roomInEnv = (): void => {
 // The old way, for a box whose process was somehow started without it: a call that waits.
 ipcMain.on('window:room', (event) => void (event.returnValue = (BrowserWindow.fromWebContents(event.sender) === prompt && boxRoom()) || evenRoom(0)))
 /**
- * Room round the box's card for a hint, out of the card (hint-room.ts says where). Changed only while the box is
- * away, the page told first; resolves once it has drawn the card at the new room. Null when it is as it was, the
- * usual case: the box opens where it did.
+ * The side of the card its hint goes on (hint-room.ts says which), set as the box opens, and the card's new place if it
+ * has one (`moved`), drawn by the page while the box is away. Resolves once it is drawn, so the card never jumps as it
+ * opens; null when nothing changed, the usual case: the box opens where it did.
  */
-function roomForHint(win: BrowserWindow, place: Electron.Rectangle): Promise<void> | null {
-  const was = rooms.get(win)
-  if (!was) return null
-  const { workArea } = screen.getDisplayMatching(place)
-  const hinted = hintRoom(place, workArea, BOX_ROOM, boxOneLine() && !isWelcoming())
-  const { side } = hinted
-  hintNeeds = hinted.room
-  // Under any card, the box with its panel too, a hint below keeps its room.
-  hintFoot = side === 'below' ? Math.min(BOX_ROOM.bottom + HINT_ROOM, hinted.room.bottom) : BOX_ROOM.bottom
-  const room = roomForPanel(win, place, hinted.room)
-  if (hintSide === side && room.top === was.top && room.left === was.left && room.right === was.right && room.bottom === was.bottom) return null
+function roomForHint(win: BrowserWindow, place: Electron.Rectangle, moved: boolean): Promise<void> | null {
+  if (!rooms.has(win)) return null
+  const { side } = hintRoom(place, screen.getDisplayMatching(place).workArea, BOX_ROOM, boxOneLine() && !isWelcoming())
+  if (hintSide === side && !moved) return null
   hintSide = side
-  hintBelow = room.bottom
-  setRoom(win, room)
   roomInEnv()
-  return drawnAway(win, 'window:room-hint', 'window:room-drawn', { ...room, side })
+  return drawnAway(win, 'window:room-hint', 'window:room-drawn', { ...rooms.get(win), side })
 }
 /** Asked of the box's page while it is away; resolves once the page says it has drawn what was asked. */
 function drawnAway(win: BrowserWindow, ask: string, answer: string, payload?: unknown): Promise<void> {
@@ -784,95 +782,31 @@ function asideFirst(win: BrowserWindow): Promise<void> | null {
   leftoverAt = null
   return drawnAway(win, 'window:set-aside', 'window:set-aside-drawn')
 }
-/** Where the last open put a hint's room. */
+/** The side of the card the last open put its hint on. */
 let hintSide: HintSide | undefined
-/** The room under the card as the last open left it: more than BOX_ROOM's when a hint sits there. A menu that hangs
- * into it adds only what it needs beyond that, and closing gives it back to the hint (window:room-below). */
-let hintBelow = BOX_ROOM.bottom
-/** The room a hint below the card needs under it, whichever card it is (set as the box opens, roomForHint). */
-let hintFoot = BOX_ROOM.bottom
-/** The room round the card its hint and its round controls need, as the box last opened (roomForHint). */
-let hintNeeds: Room = BOX_ROOM
 /** The box's left edge at a new width as its panel opens or shuts: about its middle with Settings' "centred", else where it is. */
 const panelX = (card: Electron.Rectangle, width: number): number => (boxPlacement().centred ? Math.round(card.x - (width - card.width) / 2) : card.x)
 /**
- * The room round a card with the panel shut (the one-line pill, the box alone) also holds the box with its panel where
- * ⌘\ would put it, at the expander's height (⌃⇧F), so the box grows in the window it already has (keptRoom, within):
- * a window seen while it changes size shows its old picture at its new size for a frame or two, the card cut flat and
- * bare frost beside it (the user, 15 Nov).
- */
-function roomForPanel(win: BrowserWindow, place: Electron.Rectangle, room: Room): Room {
-  if (panelShown() || isWelcoming() || win !== prompt) return room
-  const tallest = Math.min(SIZES.expanded.height, screen.getDisplayMatching(place).workArea.height - BOX_ABOVE - 8)
-  const box = boxOnScreen({ x: panelX(place, WITH_PANEL), y: anchor?.became === place.y ? anchor.y : place.y, width: WITH_PANEL, height: tallest })
-  return {
-    left: Math.max(room.left, place.x - box.x + BOX_ROOM.left),
-    // Above a box the screen's foot pushes up (the expander's, on a laptop), a hint above keeps its room too.
-    top: room.top + Math.max(0, place.y - box.y),
-    right: Math.max(room.right, box.x + box.width - place.x - place.width + BOX_ROOM.right),
-    bottom: Math.max(room.bottom, box.y + box.height - place.y - place.height + hintFoot)
-  }
-}
-/**
- * The box's card put at `next` inside the window as it is: the room round the card takes the rest, so nothing on
- * screen moves (the page draws the change, lib/box-morph.ts). The window grows only where it lacks the card and its
- * room (the box carried near a screen's edge since it opened). Gives back the room and the window's size, which the
- * page lays itself out from.
+ * The box's card at its new place inside its window (`to`, else where it is), for ⌘\'s move: main moves nothing on
+ * screen and the page draws the change (lib/box-morph.ts). Gives back the room round the card and the window's size,
+ * which the page lays itself out from; `resized` when the card went to another screen and the window with it.
  */
 function within(win: BrowserWindow, to?: Electron.Rectangle): Room & { width: number; height: number; resized: boolean } {
   arriving?.()
   settle()
-  // Where it is, read once any glide under way has landed.
-  const next = to ?? win.getBounds()
-  // The window's own frame, not its card's (overhang).
-  const frame = BrowserWindow.prototype.getBounds.call(win)
-  const left = Math.min(frame.x, next.x - BOX_ROOM.left)
-  const top = Math.min(frame.y, next.y - BOX_ROOM.top)
-  const right = Math.max(frame.x + frame.width, next.x + next.width + BOX_ROOM.right)
-  const bottom = Math.max(frame.y + frame.height, next.y + next.height + hintFoot)
-  const room = { left: next.x - left, top: next.y - top, right: right - next.x - next.width, bottom: bottom - next.y - next.height }
-  rooms.set(win, room)
-  relimit.get(win)?.()
-  if (!sameBox(frame, { x: left, y: top, width: right - left, height: bottom - top })) win.setBounds(next)
-  roomInEnv()
-  // The size the window has now, not the one asked for: the page waits to be laid out at it (lib/box-morph.ts), and a
-  // size held back (by the window's least or most size) never came, so it waited for ever.
-  // `resized`: whether its size changed now, so the page knows a resize is coming to it (or came already) and never
-  // waits for one that is not.
-  const now = BrowserWindow.prototype.getBounds.call(win)
-  return { ...room, width: now.width, height: now.height, resized: now.width !== frame.width || now.height !== frame.height }
+  const resized = !!to && placeCard(win, to, true)
+  const frame = frames.get(win) ?? BrowserWindow.prototype.getBounds.call(win)
+  return { ...(rooms.get(win) ?? evenRoom(0)), width: frame.width, height: frame.height, resized }
 }
 /**
- * The box's card at a new size inside the frame its window already has (roomForPanel keeps the box with its panel at
- * the expander's height there): the room round the card takes the change and the frame stays exactly as it is, so the
- * page alone draws the card at its new height in one frame (a line written, ⌃⇧F: keys, so at once), never main
- * gliding the frame while the page lays itself out after it. The room is then the one the next open makes, so the box
- * opens at once in the frame it had (a two-line draft after a relaunch grew the frame by 224px and the next open shrank
- * it again, qa/pill-polish.mjs). False where the card and its hint's room do not fit (a box opened with its panel
- * already out, or pushed up by the screen's foot): main glides the frame as before.
+ * The box's card at a new size or place in one frame (a line written, ⌃⇧F: keys, so at once): the page draws it, the
+ * window stays exactly as it is. False while the welcome or a glide under way has it: main glides the card as before.
  */
 function keptRoom(win: BrowserWindow, next: Electron.Rectangle): boolean {
   // A glide under way goes on from where it is.
   if (win !== prompt || !rooms.has(win) || isWelcoming() || win.isFullScreen() || pending?.win === win) return false
-  const frame = BrowserWindow.prototype.getBounds.call(win)
-  const room = { left: next.x - frame.x, top: next.y - frame.y, right: frame.x + frame.width - next.x - next.width, bottom: frame.y + frame.height - next.y - next.height }
-  if (room.left < hintNeeds.left || room.top < hintNeeds.top || room.right < hintNeeds.right || room.bottom < hintFoot) return false
-  rooms.set(win, room)
-  relimit.get(win)?.()
-  roomInEnv()
-  hintBelow = room.bottom
-  win.webContents.send('window:room-hint', { ...room, side: hintSide ?? null })
+  placeCard(win, next)
   return true
-}
-/** More (or less) room round a window's card, the card staying exactly where it is. */
-function setRoom(win: BrowserWindow, room: Room): void {
-  const was = rooms.get(win)
-  if (!was || (was.left === room.left && was.top === room.top && was.right === room.right && was.bottom === room.bottom)) return
-  const card = win.getBounds()
-  rooms.set(win, { ...room })
-  relimit.get(win)?.()
-  win.setBounds(card)
-  roomInEnv()
 }
 
 function load(win: BrowserWindow, query = ''): void {
@@ -4302,11 +4236,12 @@ function createWindow(): void {
   reached('box')
   // Create the browser window.
   promptPainted = false
+  // The card first seen at the top middle of the screen you are on, short until the page says how much it needs (see
+  // FIT_MIN); the window made once at that whole screen's size, never moved or resized while it is there (overhang).
+  const first = { ...topMiddle(pointerArea(), SIZES.compact.width, SIZES.compact.height), height: FIT_MIN }
+  const frame = screen.getDisplayMatching(first).bounds
   const mainWindow = (prompt = new BrowserWindow({
-    // First seen at the top middle of the screen you are on.
-    // Short until the page says how much it needs: see FIT_MIN.
-    ...topMiddle(pointerArea(), SIZES.compact.width, SIZES.compact.height),
-    height: FIT_MIN,
+    ...frame,
 
     resizable: false,
     // A panel, the kind of window Spotlight and Raycast use: it takes the keys
@@ -4315,9 +4250,8 @@ function createWindow(): void {
     // simply Safari's again. An ordinary window would have to bring Haligtree
     // forward, and with it every Haligtree window, the main one included.
     type: 'panel',
-    // Its frame is the card and the clear room round it, which may run past the screen's foot (the room a hint or a menu
-    // hangs into); main keeps the card itself on the screen. Without this macOS shrank a frame taller than the screen to
-    // fit it, and the card inside, laid out from the frame, came out shorter than main had made it.
+    // Its frame is the whole screen, the menu bar's strip too: without this macOS would push it down under the bar and
+    // shorten it, and the card inside, laid out from the frame, would come out shorter than main had made it.
     enableLargerThanScreen: true,
     // No window buttons at all: with none, and marked a floating panel to the
     // Mac (floatingPanel, on every panel as it is made), a window manager reads
@@ -4335,10 +4269,10 @@ function createWindow(): void {
     closable: false,
     minimizable: false,
     fullscreenable: false,
-    // See-through and larger than the card it draws (overhang, below): the page
-    // paints the card, its surface, corners and shadow, and its menus may hang
-    // past the card's edge into the clear room round it. macOS's own frost and
-    // shadow would fill the whole window, room and all, so neither is used.
+    // See-through and the whole screen round the card it draws (overhang, below):
+    // the page paints the card, its surface, corners and shadow, and its menus
+    // may hang past the card's edge into the clear room round it. macOS's own
+    // frost and shadow would fill the whole window, so neither is used.
     transparent: true,
     hasShadow: false,
     roundedCorners: false,
@@ -4361,19 +4295,13 @@ function createWindow(): void {
   // so a call never shows what you are jotting. Honoured by older capture;
   // recorders on Apple's newer ScreenCaptureKit may still see it.
   protect(mainWindow)
-  // From here every size and place is the card's; the window keeps BOX_ROOM round it, clicks passing through there.
-  const first = mainWindow.getBounds()
-  // Made with the room its first open will want for a hint (roomForHint), not BOX_ROOM: given it at that open, the
-  // window grew 592px while away and the Mac showed the page's last picture at the old size for a frame, the card
-  // off to the left, then jumping to the middle. Opened where it was made, nothing changes.
-  const start = hintRoom(first, screen.getDisplayMatching(first).workArea, BOX_ROOM, boxOneLine() && !isWelcoming())
-  hintSide = start.side
-  hintBelow = start.room.bottom
-  overhang(mainWindow, start.room)
-  // Its page reads the room from its environment as it loads (roomInEnv): there before the page is.
-  roomInEnv()
-  mainWindow.setBounds(first)
-  // Moved while a size glide is under way (dragged by hand, or put somewhere by main): the glide stops, landing its
+  // From here every size and place is the card's, drawn inside the window, clicks passing through round it. Made with
+  // the hint's side its first open will want (roomForHint): opened where it was made, nothing changes.
+  hintSide = hintRoom(first, screen.getDisplayMatching(first).workArea, BOX_ROOM, boxOneLine() && !isWelcoming()).side
+  overhang(mainWindow, BOX_ROOM, frame)
+  // Its page reads the room from its environment as it loads (roomInEnv, in placeCard): there before the page is.
+  placeCard(mainWindow, first, true)
+  // Moved while a size glide is under way (carried by hand, or put somewhere by main): the glide stops, landing its
   // size where the box is now. Left going, its target kept the old place, and putting the box away landed it there
   // (hideWindow settles a pending glide): it came back where it was before the drag (qa/box-move-glide.mjs).
   const card = mainWindow
@@ -4385,7 +4313,6 @@ function createWindow(): void {
     pending = { win: card, bounds: { ...pending.bounds, x: now.x, y: now.y } }
     settle()
   }
-  card.on('will-move', dropGlide)
   const placeAt = card.setPosition.bind(card)
   card.setPosition = (x: number, y: number, animate?: boolean) => (dropGlide(), placeAt(x, y, animate))
   passThrough(mainWindow, true)
@@ -7147,8 +7074,8 @@ app.whenReady().then(() => {
   // or comes back up, in the same glide. The panel and the expander keep
   // their full height whatever it says.
   // A pop-up waiting for room asks for it at once (snap): see fit-box.
-  // A pop-up (the "…" menu, a picker) open in a short box: the window grows its room below the card, so the
-  // pop-up hangs past the card's foot while the card stays as it is. Asked with 0 once it has closed.
+  // A pop-up (the "…" menu, a picker) open in a short box: whether the screen has room below the card for it to hang
+  // past the card's foot while the card stays as it is. Asked with 0 once it has closed.
   ipcMain.handle('window:room-below', (event, extra: unknown) => {
     const win = BrowserWindow.fromWebContents(event.sender)
     if (!win || win !== prompt || !rooms.has(win) || typeof extra !== 'number' || !Number.isFinite(extra)) return false
@@ -7156,9 +7083,8 @@ app.whenReady().then(() => {
     const card = boundsOf(win)
     const { workArea } = screen.getDisplayMatching(card)
     // Off the screen's foot the room would hide the pop-up: the box grows instead (window:fit), as before.
-    if (want && card.y + card.height + BOX_ROOM.bottom + want > workArea.y + workArea.height) return false
-    setRoom(win, { ...(rooms.get(win) ?? BOX_ROOM), bottom: Math.max(hintBelow, BOX_ROOM.bottom + want) })
-    return true
+    // Elsewhere it hangs into the room the window already has under the card: nothing changes but the page.
+    return !want || card.y + card.height + BOX_ROOM.bottom + want <= workArea.y + workArea.height
   })
   // The box at a height at once, answered once the window is there with its inner height, so the page can draw what
   // needs that room in the frame the window has it (a word's meaning grown out of the pill, fit-box's prepare).

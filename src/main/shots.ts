@@ -242,7 +242,9 @@ async function tuckAway(win: BrowserWindow | null): Promise<{ look: (when: strin
       if (win.isDestroyed()) return mark(null)
       if (hidden) win.setBounds(from, false)
       else await glide(win, { x: from.x, y: from.y }, { ms: 240 })
-      if (hidden && !win.isDestroyed()) (win.setIgnoreMouseEvents(false), win.setOpacity(opacity))
+      // Back to letting clicks through, as the box always is off its card: the whole screen is its window (index.ts
+      // overhang), and the page takes the clicks again where the card is, as the pointer comes onto it (window:solid).
+      if (hidden && !win.isDestroyed()) (win.setIgnoreMouseEvents(true, { forward: true }), win.setOpacity(opacity))
       if (!win.isDestroyed()) say(`done, box back at ${at(win.getBounds())}`)
       mark(null)
     }
