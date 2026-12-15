@@ -191,13 +191,13 @@ export function AllTab({ books, collections, offers, filter, onFilter, query, pi
           ) : null}
         </AnimatePresence>
         {/* An empty grid of the same tracks, never seen: how many covers fit across is read from it. */}
-        <div ref={probe} aria-hidden className="reading-grid pointer-events-none !h-0 !gap-0 !p-0 overflow-hidden" />
+        <div ref={probe} aria-hidden className="reading-grid pointer-events-none h-0 !gap-0 overflow-hidden" />
         {shown.length ? (
           <div data-reading-grid className="pt-6">
             {filter === 'finished' && !query.trim() && shown.some((one) => one.entry.finishedAt) ? <h3 className="pb-4 text-body font-semibold text-foreground">Every book you finished</h3> : null}
             <VirtualList items={rows} keyOf={(line) => line[0].book.src} holds={(line, id) => line.some((one) => one.book.src === id)} estimate={340} rowClass="pb-9" cursor={at < 0 ? undefined : Math.floor(at / across)}>
               {(line) => (
-                <div className="reading-grid !pt-0" style={{ gridTemplateColumns: `repeat(${across}, minmax(0, 1fr))` }}>
+                <div className="reading-grid" style={{ gridTemplateColumns: `repeat(${across}, minmax(0, 1fr))` }}>
                   {line.map((one) => <BookCard key={one.book.src} one={one} picked={picked === one.book.src} onPick={onPick} />)}
                 </div>
               )}

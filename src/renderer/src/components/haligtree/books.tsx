@@ -166,7 +166,7 @@ export function BookAsker(): React.JSX.Element | null {
       // Only its asks: there is no box for going to a book.
       if (detail?.mode !== 'copy' && detail?.mode !== 'import' && detail?.mode !== 'move') return
       // The sandbox never makes a book on your shelf, nor writes into one.
-      if (detail.mode === 'move' && SANDBOX) return refuse('The sandbox never writes into your own books. Leave it first, then move notes between books')
+      if (detail.mode === 'move' && SANDBOX) return refuse('Leave the sandbox first, then move notes between books')
       chime('open')
       setTyped('')
       // A move into a new book: the field takes its name at once, the one thing left to say.

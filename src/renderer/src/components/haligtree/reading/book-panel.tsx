@@ -137,7 +137,7 @@ export function BookPanel({ one, collections, onClose, onAuthor }: { one: Shelve
             <PlainCover one={one} />
           </div>
         </RowMenu>
-        <h2 className="reading-hero-title !mt-5 text-center !text-[1.5rem]">{one.title}</h2>
+        <h2 className="reading-hero-title text-center">{one.title}</h2>
         {book.author ? <AuthorLinks line={book.author} onAuthor={onAuthor} className="reading-hero-by text-center" /> : null}
 
         <Button ref={read} data-reading-read className="mt-4 w-full cursor-pointer" onClick={() => heroOpen(read.current, () => openBook(one, finished ? 1 : placeOf(one)))}>{openWords(one)}</Button>
