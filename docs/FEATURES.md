@@ -150,7 +150,6 @@ What you keep comes back, so it stays with you.
 | Review fitted to your memory `fit` | After a thousand reviews, Haligtree works out how long a new card lasts for you. | In Settings, Review, choose “Fit now” once you have a thousand reviews. |  |  | wired |
 | Days in a row, rest days in hand `daysinarow` | Review counts the days in a row you reviewed, and each full week banks a rest day, so one day off never ends the run. | The count sits at the top left of Review, and under Done, once you have two days in a row. |  |  | wired |
 | A reminder to review `reviewreminder` | At the time you pick, a notification says how many cards are due, and stays quiet when none are. | In Settings, turn on “Review reminder” and pick a time. |  |  | wired |
-| Learn Haligtree by reviewing it `learnhaligtree` | One click adds about twenty cards on what Haligtree does without showing it, a few a day. | Add the deck here, or from Getting started. |  |  | wired |
 
 ### Tasks and time (25)
 

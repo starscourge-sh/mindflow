@@ -634,11 +634,6 @@ export const haligtree = {
   blurtSooner: (ids: string[]) => call<number>('blurt:sooner', ids),
   /** A blurt kept on today's page; gives back the day. */
   blurtKeep: (tag: string, text: string, missed: string[]) => call<string>('blurt:keep', tag, text, missed),
-  /** The Learn Haligtree deck: how many of its cards you have, and adding them (0 when already there). */
-  learnCount: () => call<number>('learn:count'),
-  learnAdd: () => call<number>('learn:add'),
-  /** The Learn Haligtree cards just added taken back, any reviewed since kept. Gives back how many went. */
-  learnUndo: () => call<number>('learn:undo'),
   /** The example deck a beginner can try from Review (main/example-deck.ts): how many of its cards there are, adding it, and taking it all away. */
   exampleCount: () => call<number>('example:count'),
   exampleAdd: () => call<number>('example:add'),
