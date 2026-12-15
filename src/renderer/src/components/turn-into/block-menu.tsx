@@ -39,7 +39,7 @@ import { isWebPage, openArticle } from "@/components/pdf/web-reader"
 import { canSplit } from "@/lib/split"
 import { cardQuestion, cardSource, openLineCard } from "@/extensions/line-cards"
 import { ClickedRows, type Clicked } from "./clicked"
-import { binLetGo, isKept, keepInFiles, letGoSaid, noteTitle, putAtEnd } from "@/lib/media-files"
+import { isKept, keepInFiles, letGoSaid, noteTitle, putAtEnd } from "@/lib/media-files"
 import { MOVE_TO, MOVES_HEARD, duplicatePicked, pickRun, pickedBlocks } from "@/extensions/picked-blocks"
 import { blocksOf } from "@/extensions/columns"
 import { NodeRangeSelection } from "@tiptap/extension-node-range"
@@ -307,12 +307,6 @@ export function BlockMenu({
   const stored = (thing?.type.name === "image" || thing?.type.name === "attachment") && /^(haligtree|mindflow):\/\/assets\//.test(String(thing.attrs.src ?? "")) ? String(thing.attrs.src) : null
   const storedWhat = thing?.type.name === "image" ? "Picture" : "File"
   const kept = stored ? isKept(stored) : false
-  /** Whether the note still holds this file somewhere else, after one copy of it is taken out. */
-  const stillHolds = (src: string): boolean => {
-    let found = false
-    editor.state.doc.descendants((node) => { if (node.attrs?.src === src) found = true; return !found })
-    return found
-  }
   const undoRemove = () => void editor.chain().focus().undo().run()
 
   /**
@@ -1124,18 +1118,12 @@ export function BlockMenu({
               </button>
             </DropdownMenuItem>
           ) : null}
-          {/* A stored picture or file: out of the note, and either kept in Files or to the Bin (lib/media-files.tsx says which happened, with Undo). */}
+          {/* A stored picture or file: out of the note, kept in Files, with Undo (lib/media-files.tsx). One row: the Bin is a
+              step from Files (cut list #89). */}
           {stored && editor.isEditable && matches("Remove from note") ? (
             <DropdownMenuItem asChild variant="destructive">
               <button type="button" data-remove-from-note onClick={() => at(() => (remove(), letGoSaid(stored, storedWhat, undoRemove)))}>
                 <Hinted label="Remove from note" hint="It stays in Files" nameClass="tiptap-slash-menu-title" />
-              </button>
-            </DropdownMenuItem>
-          ) : null}
-          {stored && editor.isEditable && matches("Remove and move to the Bin") ? (
-            <DropdownMenuItem asChild variant="destructive">
-              <button type="button" data-remove-to-bin onClick={() => at(() => (remove(), void binLetGo(stored, storedWhat, stillHolds(stored), undoRemove)))}>
-                <Hinted label="Remove and move to the Bin" hint="It can come back" nameClass="tiptap-slash-menu-title" />
               </button>
             </DropdownMenuItem>
           ) : null}
