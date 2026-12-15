@@ -103,13 +103,11 @@ const PEEKS: Record<string, PagePeek> = {
     </>)
   },
   monthpage: {
-    text: "**Month's page: one page a month.** What to aim for, and a name for it looking back.",
+    text: "**Month's page: one page a month.** Its story looking back, and what you mean to do next month.",
     art: () => (<>
       <MTitle>{dayjs().format('MMMM')}</MTitle>
       <MLabel>This month was</MLabel>
       <p className="font-serif text-[0.6765rem] italic">{exampleMonth.season}</p>
-      <MLabel>Aiming for</MLabel>
-      <p className="font-serif text-[0.6471rem]">{exampleMonth.focus}</p>
     </>)
   },
   today: {

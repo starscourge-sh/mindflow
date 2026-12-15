@@ -202,4 +202,4 @@ export const exampleMap = (): NoteMap => {
 export const exampleCard = { prompt: 'Red pill or blue pill: which one does Neo take, and what does it cost him?', answer: 'The red. He wakes up in a pod, and the comfortable world he knew is gone for good. Cypher later wants it back: ignorance is bliss.', from: 'The Matrix (1999)' }
 
 /** The month's two fields, filled in. */
-export const exampleMonth = { season: 'The month I stopped waiting for permission', focus: 'Finish the Frankenstein essay; read in the mornings, not the evenings' }
+export const exampleMonth = { season: 'The month I stopped waiting for permission' }

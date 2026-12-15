@@ -637,11 +637,11 @@ try {
   await chapter('Month and Year', async () => {
     await cmdk("Month's page", "Month's page")
     check("Journal › Month: from ⌘K, this month's page", (await pageId()) === 'monthpage' && /This month/.test(await pageText()), await pageId())
-    // Its "Season of life", written in its own line, then left for another field (where it is kept).
-    const season = h.locator('[data-page] div.cursor-text').filter({ has: h.getByText('Season of life', { exact: true }) }).last().locator('[contenteditable="true"]').first()
+    // Its "The month's story", written in its own line, then left for another field (where it is kept).
+    const season = h.locator('[data-page] div.cursor-text').filter({ has: h.getByText("The month's story", { exact: true }) }).last().locator('[contenteditable="true"]').first()
     await season.scrollIntoViewIfNeeded(); await season.click(); await wait(300)
     await h.keyboard.type('The month of the move'); await wait(300)
-    await h.locator('[data-page] div.cursor-text').filter({ has: h.getByText('Focus', { exact: true }) }).last().locator('[contenteditable="true"]').first().click(); await wait(1200)
+    await h.locator('[data-page] div.cursor-text').filter({ has: h.getByText('Intentions for next month', { exact: true }) }).last().locator('[contenteditable="true"]').first().click(); await wait(1200)
     await h.keyboard.press('Escape'); await wait(300)
     await cmdk("year's page", "year's page")
     const year = await pageText()

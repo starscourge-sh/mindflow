@@ -376,9 +376,9 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
     if (recentOpen) onRecent?.(current ? null : new Date(end).toISOString())
   }, [monday]) // eslint-disable-line react-hooks/exhaustive-deps
   const fields = page?.fields ?? {}
-  // The aims of the month this week falls in (by its Thursday).
+  // What was meant for the month this week falls in (by its Thursday): the month before's "Intentions for next month".
   const inMonth = addDays(monday, 3).slice(0, 7)
-  const monthPage = usePeriod(`month:${inMonth}`)
+  const monthPage = usePeriod(`month:${addMonths(inMonth, -1)}`)
   const goalsRead = useLive(() => haligtree.items('goal'), [] as Item[], [], ['item'])
   const goals = openOnes(goalsRead).filter((goal) => goal.goalAt!.slice(0, 7) === inMonth)
   const milestones = weekGoalLines(goalsRead.filter((goal) => !goal.archivedAt), monday)
@@ -432,7 +432,7 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
         {/* Its height glides as a line comes or goes (Goals due turned off in the ⋯): what is under it never jumps. */}
         <Grows className="list-out"><div data-week-carried className="pt-5 empty:hidden">
           <CarriedOver lines={[
-            [`${monthName(inMonth, false)}'s focus`, monthPage?.fields.focus ?? '', { period: `month:${inMonth}`, field: 'focus' }],
+            [`In ${monthName(inMonth, false)} you meant to`, monthPage?.fields.intentions ?? '', { period: `month:${addMonths(inMonth, -1)}`, field: 'intentions' }],
             [`Goals due in ${monthName(inMonth, false)}`, show.goals ? goals.map((goal) => `${goal.title}, by ${dayjs(goal.goalAt!).format('D MMMM')}`).join('\n') : '']
           ]} />
         </div></Grows>
@@ -587,10 +587,10 @@ export function MonthPage({ onScale, start, onDay }: { onScale?: (scale: Scale) 
             headline={headline(fields.season) ?? monthName(month)} named={!!headline(fields.season)} />} />
         {/* Both fields empty: the same two, filled in, to show the kind of thing
             that goes in them. Above the days, so it is seen without scrolling. */}
-        {page && !fields.focus && !fields.season && (
-          <Example flush className="list-out mt-4" tryIt="write a “Focus” as the month starts, and name its “Season of life” as it ends.">
+        {page && !fields.season && (
+          <Example flush className="list-out mt-4" tryIt="name “The month's story” as it ends.">
             <Island>
-              {([['Focus', exampleMonth.focus], ['Season of life', exampleMonth.season]] as const).map(([label, text]) => (
+              {([["The month's story", exampleMonth.season]] as const).map(([label, text]) => (
                 <p key={label} className="flex flex-col gap-0.5 px-4 py-2.5">
                   <span className="text-control font-medium text-foreground">{label}</span>
                   <span className="text-body text-foreground">{text}</span>
@@ -604,9 +604,7 @@ export function MonthPage({ onScale, start, onDay }: { onScale?: (scale: Scale) 
         <div className="list-out mt-5"><DayGrid key={month} calendar label={`${monthName(month)}, day by day`} days={Array.from({ length: dayjs(`${month}-01`).daysInMonth() }, (_, at) => `${month}-${String(at + 1).padStart(2, '0')}`)} onOpenDay={onDay} /></div>
         {page && (
           <Island key={key} className="list-out mt-6">
-            <Field label="Focus" long hint="Looking ahead: where to put your energy this month." value={fields.focus ?? ''}
-              placeholder="e.g. Finish the draft; protect mornings" onSave={(text) => saveField(key, 'focus', text)} />
-            <Field label="Season of life" long hint="Looking back: was there a story happening that you did not notice at the time?" value={fields.season ?? ''}
+            <Field label="The month's story" long hint="Looking back: was there a story happening that you did not notice at the time?" value={fields.season ?? ''}
               placeholder="e.g. The month I stopped waiting for permission" onSave={(text) => saveField(key, 'season', text)} />
             <Field label="Intentions for next month" long hint="They show at the top of next month's page." value={fields.intentions ?? ''}
               placeholder="What you mean to do next month" onSave={(text) => saveField(key, 'intentions', text)} />
@@ -648,7 +646,7 @@ export function YearPage({ start, onScale, onMonth, onDay }: { start?: string; o
   const named = real.filter((one) => one.season).length
   // Only the person's own names: a made-up year ("The month I read Frankenstein in two nights") stood in a person's own
   // diary as if it were theirs (3 Dec pass).
-  const said = Object.fromEntries(real.map((one) => [one.month, { season: one.season, focus: one.focus }]))
+  const said = Object.fromEntries(real.map((one) => [one.month, { season: one.season }]))
   return (
     <Page
       waiting={unloaded(real)}

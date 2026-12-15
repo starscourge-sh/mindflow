@@ -45,6 +45,26 @@ function foldWeekFields(db: ReturnType<typeof database>): void {
   })()
 }
 
+/** Moves a month page's old "focus" into the month before's "intentions", the old key gone. */
+function foldMonthFocus(db: ReturnType<typeof database>): void {
+  const rows = db.prepare("select period, fields from period_pages where period like 'month:%' and json_valid(fields) and json_extract(fields, '$.focus') is not null").all() as { period: string; fields: string }[]
+  if (!rows.length) return
+  const read = (period: string): Record<string, string> => parse<Record<string, string>>((db.prepare('select fields from period_pages where period = ?').get(period) as { fields: string | null } | undefined)?.fields, {})
+  const write = (period: string, fields: Record<string, string>): void =>
+    void db.prepare(`insert into period_pages (period, fields, body, updated_at) values (?, ?, null, ?)
+      on conflict (period) do update set fields = excluded.fields, updated_at = excluded.updated_at`).run(period, JSON.stringify(fields), new Date().toISOString())
+  db.transaction(() => {
+    for (const { period } of rows) {
+      const { focus, ...rest } = read(period)
+      write(period, rest)
+      if (!focus?.trim()) continue
+      const before = `month:${dayjs(`${period.slice(6)}-01`).subtract(1, 'month').format('YYYY-MM')}`
+      const was = read(before)
+      write(before, { ...was, intentions: was.intentions?.trim() ? `${was.intentions.trim()}\n${focus.trim()}` : focus.trim() })
+    }
+  })()
+}
+
 const parse = <T>(text: string | null | undefined, fallback: T): T => {
   try {
     return (JSON.parse(text ?? 'null') as T) ?? fallback
@@ -86,6 +106,8 @@ export function registerPeriods(): void {
   // A week's "Wins" is its Summary now, and its "Intentions for next week" is next week's Theme: what was written in
   // either moves over once, added under what is there. Safe every start: once moved, nothing matches.
   foldWeekFields(db)
+  // A month's "Focus" is last month's "Intentions for next month" now: what was written moves there once.
+  foldMonthFocus(db)
 
   // Decisions say Open, Deciding or Decided now. Proposed was open; a
   // reversed one was decided again, and keeps a note that it was reversed.
