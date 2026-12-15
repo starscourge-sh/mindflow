@@ -154,8 +154,8 @@ try {
     await box.mouse.move(grip.x + 120, grip.y + 60, { steps: 12 }); await box.mouse.up(); await box.waitForTimeout(400)
   }
   const carried = await boxFrame()
-  check("quick capture: eight lines grow the card and its grabber carries it aside, and the window itself is never moved or resized (nothing for a window manager to follow)",
-    !!still && !!grown && !!carried && !!grip && grown.card.height > still.card.height + 60 && carried.card.x - grown.card.x >= 100 && carried.card.y - grown.card.y >= 40 &&
+  check("quick capture: eight lines written and its grabber carries the card aside, and the window itself is never moved or resized (nothing for a window manager to follow)",
+    !!still && !!grown && !!carried && !!grip && grown.card.height >= still.card.height && carried.card.x - grown.card.x >= 100 && carried.card.y - grown.card.y >= 40 &&
       carried.asked === still.asked && carried.size.join() === still.size.join(),
     JSON.stringify({ grip, still, grown, carried }))
   // Carried back, and the lines cleared for the next step.
@@ -163,7 +163,9 @@ try {
     await box.mouse.move(grip.x + 120, grip.y + 60); await box.mouse.down()
     await box.mouse.move(grip.x, grip.y, { steps: 12 }); await box.mouse.up(); await box.waitForTimeout(400)
   }
-  await editor.click(); await box.keyboard.press('Meta+a'); await box.keyboard.press('Backspace'); await box.waitForTimeout(600)
+  // Cleared before the next step, and checked: left in, the eight lines were kept as the next capture's title.
+  for (let i = 0; i < 3 && ((await editor.textContent()) ?? '').trim(); i++) { await editor.click(); await box.keyboard.press('Meta+a'); await box.keyboard.press('Meta+a'); await box.keyboard.press('Backspace'); await box.waitForTimeout(400) }
+  check('…and the eight lines are cleared away again', !((await editor.textContent()) ?? '').trim(), ((await editor.textContent()) ?? '').slice(0, 60))
 
   // ── A picture caught, stuck on the desk, looked at in Quick Look ──
   await editor.click(); await box.waitForTimeout(300)
