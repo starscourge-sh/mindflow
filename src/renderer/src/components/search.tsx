@@ -211,7 +211,11 @@ const byKind = (list: Capture[]): [string, Capture[]][] => {
     if (kept) kept.push(one)
     else by.set(name, [one])
   }
-  return [...by.entries()].sort(([a], [b]) => ISLAND_ORDER.indexOf(a) - ISLAND_ORDER.indexOf(b))
+  // An island holding a match by name comes before one found only in the words: "Why Rome" put Dorian Gray's note
+  // (its table says "why") first, over the page called "Why Rome fell", and ↵ moved the line there (15 Dec). Among
+  // equals, notes before pages before the rest, as ever.
+  const named = (list: Capture[]): number => (list.some((one) => one.match === 'name') ? 0 : 1)
+  return [...by.entries()].sort(([a, one], [b, two]) => named(one) - named(two) || ISLAND_ORDER.indexOf(a) - ISLAND_ORDER.indexOf(b))
 }
 /** An island's own mark where it is not one of the Inbox's kinds. */
 const ISLAND_ICON: Record<string, React.JSX.Element> = {
