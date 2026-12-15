@@ -904,23 +904,20 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <PeekSample side={settings.sidebarSide ?? 'left'} on={settings.sidebarPeek !== false} />
             <Switch checked={settings.sidebarPeek !== false} onCheckedChange={(sidebarPeek) => set({ sidebarPeek })} />
           </Setting>
-          {(['article', 'nugget'] as const).map((list) => {
-            const name = list === 'article' ? 'Writing' : 'Gems'
-            // "Gems's" was wrong, and two titles cut to the same "Show groups in the sid..." in the contents list: the
-            // list's own name leads, with its possessive right.
-            const owner = list === 'article' ? 'Writing’s' : 'Gems’'
-            const on = settings.sidebarFolders?.[list] !== false
+          {(() => {
+            // One switch for both lists: Writing's and Gems' groups were two rows for the same choice.
+            const on = settings.sidebarFolders?.article !== false || settings.sidebarFolders?.nugget !== false
             return (
-              <Setting key={list} title={`${owner} groups in the sidebar`} note={`${owner} groups as folders under its sidebar row, each with its count; a click opens the group alone.`} keywords="folders groups tree sidebar nest notion apple notes">
+              <Setting title="Groups in the sidebar" note="Writing's and Gems' groups as folders under their sidebar rows, each with its count; a click opens the group alone." keywords="folders groups tree sidebar nest notion apple notes writing gems">
                 {/* Its sample: the row, and a folder under it that comes and goes with the switch. */}
-                <span data-folders-sample={list} className="inline-flex flex-col rounded-md border border-border bg-background px-2.5 py-1 text-control text-foreground">
-                  <span>{name}</span>
+                <span data-folders-sample className="inline-flex flex-col rounded-md border border-border bg-background px-2.5 py-1 text-control text-foreground">
+                  <span>Writing</span>
                   <span className={`ml-1 overflow-hidden border-l border-foreground/20 pl-2 transition-[opacity,max-height] duration-200 ${on ? 'max-h-6 text-(--mf-muted-strong)' : 'max-h-0 opacity-0'}`}>📁 Money</span>
                 </span>
-                <Switch checked={on} onCheckedChange={(shown) => set({ sidebarFolders: { ...(settings.sidebarFolders ?? { article: true, nugget: true }), [list]: shown } })} aria-label={`${owner} groups in the sidebar`} />
+                <Switch checked={on} onCheckedChange={(shown) => set({ sidebarFolders: { article: shown, nugget: shown } })} aria-label="Groups in the sidebar" />
               </Setting>
             )
-          })}
+          })()}
           <Setting title="Open folders on their page" note="Writing's and Gems' folders, and your tags, unfold when their page opens." more="Going elsewhere leaves them open; only the arrow folds them. Point at the sample to see it." keywords="folders tags fold unfold follow auto open close collapse expand sidebar page">
             <FoldersFollowSample on={!!settings.foldersFollow} />
             <Switch checked={!!settings.foldersFollow} onCheckedChange={(foldersFollow) => set({ foldersFollow })} aria-label="Open folders on their page" />
