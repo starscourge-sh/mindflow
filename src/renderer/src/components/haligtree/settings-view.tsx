@@ -58,7 +58,8 @@ import { tryCelebration } from './celebrate'
 import { GrainFill, PAINTED } from './grain'
 import { PageContents } from './page-contents'
 import { SectionSearch, SectionTabs } from './section-tabs'
-import { ShelfCover, sinceSaid, type Facts } from './reader-card'
+import { ReaderCard, ShelfCover, StampLedger, sinceSaid, type Facts } from './reader-card'
+import { DeckFace } from './deck-shelf'
 import { StartFresh } from './start-fresh'
 import { BarCustomize } from './bar-choice'
 import { BoxDimPreview, HideButtonsPreview, OneLinePreview, SidePanelPreview } from './capture-previews'
@@ -584,7 +585,7 @@ function FoldersFollowSample({ on }: { on: boolean }): React.JSX.Element {
   )
 }
 
-export function SettingsView({ focus: asked, nonce }: { /** 'book:<id>' and 'book-rename:<id>', from a book's own menu: “Your book”, with that book's row in view and, to rename it, its name ready to type. */ focus?: string; nonce?: number } = {}): React.JSX.Element {
+export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from ⌘K's “Your reader card”: its section, and the card brought into view. 'book:<id>' and 'book-rename:<id>', from a book's own menu: “Your book”, with that book's row in view and, to rename it, its name ready to type. */ focus?: string; nonce?: number } = {}): React.JSX.Element {
   const settings = useLive(haligtree.settings, null as Settings | null)
   // What “Step away in meetings” sees this moment, said under its row as it changes.
   const desk = useDeskAway()
@@ -679,7 +680,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'book:<id>' and 'boo
   // Asked for the reader card or a book, or for what Home shows of your goals: its section, with no search hiding
   // it, and for the goals the row brought into view.
   useEffect(() => {
-    const row = asked?.startsWith('book') ? ['Your book', ''] : asked === 'goals-home' ? ['What comes back to you', 'Goals on Home'] : asked === 'come-back' ? ['What comes back to you', 'Gems'] : asked === 'start-fresh' ? ['Your book', 'Archive almost everything'] : asked === 'selection-bar' ? ['Appearance', 'Buttons'] : null
+    const row = asked === 'reader-card' || asked?.startsWith('book') ? ['Your book', ''] : asked === 'goals-home' ? ['What comes back to you', 'Goals on Home'] : asked === 'come-back' ? ['What comes back to you', 'Gems'] : asked === 'start-fresh' ? ['Your book', 'Archive almost everything'] : asked === 'selection-bar' ? ['Appearance', 'Buttons'] : null
     if (!row) return
     setQuery('')
     setSection(row[0])
@@ -1377,6 +1378,12 @@ export function SettingsView({ focus: asked, nonce }: { /** 'book:<id>' and 'boo
           </Setting>
         </Group>
 
+        {/* The card is the face of the book, so it leads. The shelf (this book, then the others) sits under it. */}
+        <Group section="Your book" title="Your card" bare>
+          <Setting title="Reader card" note="Your book on a card: a title drawn for you, the day it began, and a stamp for each milestone." more="“Randomize” draws another title, colours and shape; the card is kept until you do. Stamps come at 100 and 1,000 notes, a first link, a first gem reviewed, 30 days of Journal and a year in." keywords="reader card member profile name title stamps milestones share picture image randomize arc shape coolshapes"
+            below={<StampLedger />}
+            beside={<ReaderCard seed={settings.readerSeed} point={asked === 'reader-card' ? nonce : undefined} />} />
+        </Group>
         <Group section="Your book" title="Books" bare>
           <BookRows asked={asked} nonce={nonce} />
         </Group>
