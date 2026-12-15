@@ -30,9 +30,9 @@ test('a vague question, sharing no word that means something with the note, is d
 })
 
 test('a decision note never goes to Stretch or Connect, though it may still be a Feed post', () => {
-  assert.ok(isDecision('checkback', party))
+  assert.ok(isDecision('note', party))
   assert.ok(isDecision('decision', {}))
-  assert.equal(isDecision('checkback', { ask: 'Did it work?', back: party.back }), false)
+  assert.equal(isDecision('note', { ask: 'Did it work?', back: party.back }), false)
   const decision: Passage & { decision?: boolean } = { type: 'capture', id: 'party', title: 'Not saying who spoilt the surprise party', text: "Jimmy's rule in Goodfellas: never rat on your friends, and always keep your mouth shut.", made: '2026-11-09T19:40:00.000Z', tags: [], links: [], decision: true }
   assert.equal(pickPassages(forInsights([decision], 'stretch'), 'stretch', '2026-11-21', 0, new Set()), null)
   assert.equal(pickPassages(forInsights([decision], 'connect'), 'connect', '2026-11-21', 0, new Set()), null)
@@ -40,20 +40,20 @@ test('a decision note never goes to Stretch or Connect, though it may still be a
 })
 
 test('the check-back post shows only the fields the note holds, and only from two days before its date to a week after', () => {
-  assert.deepEqual(checkBackOf('checkback', party, '2026-11-24'), { back: party.back, call: party['The call'], ask: party.ask, reopen: party['Reopen only if'] })
-  assert.ok(checkBackOf('checkback', party, '2026-11-22'))
-  assert.ok(checkBackOf('checkback', party, '2026-12-01'))
-  assert.equal(checkBackOf('checkback', party, '2026-11-21'), null)
-  assert.equal(checkBackOf('checkback', party, '2026-12-02'), null)
+  assert.deepEqual(checkBackOf('note', party, '2026-11-24'), { back: party.back, call: party['The call'], ask: party.ask, reopen: party['Reopen only if'] })
+  assert.ok(checkBackOf('note', party, '2026-11-22'))
+  assert.ok(checkBackOf('note', party, '2026-12-01'))
+  assert.equal(checkBackOf('note', party, '2026-11-21'), null)
+  assert.equal(checkBackOf('note', party, '2026-12-02'), null)
   // No reopen written: none shown.
   assert.equal(checkBackOf('decision', { call: 'Walk to work', back: party.back }, '2026-11-24')?.reopen, null)
   // Dismissed, reopened, said to hold or decided again since the window opened: gone.
-  assert.equal(checkBackOf('checkback', party, '2026-11-24', '2026-11-23'), null)
+  assert.equal(checkBackOf('note', party, '2026-11-24', '2026-11-23'), null)
   // Said to hold or dismissed today: it stays put for the day, saying so, so nothing under it moves.
-  assert.equal(checkBackOf('checkback', party, '2026-11-24', '2026-11-24')?.done, 'dismissed')
-  assert.equal(checkBackOf('checkback', { ...party, back: '2026-12-09T12:00:00.000Z', heldAt: '2026-11-24T09:00:00' }, '2026-11-24')?.done, 'held')
-  assert.equal(checkBackOf('checkback', { ...party, state: 'Reopened' }, '2026-11-24'), null)
-  assert.equal(checkBackOf('checkback', { ...party, heldAt: '2026-11-23T09:00:00.000Z' }, '2026-11-24'), null)
+  assert.equal(checkBackOf('note', party, '2026-11-24', '2026-11-24')?.done, 'dismissed')
+  assert.equal(checkBackOf('note', { ...party, back: '2026-12-09T12:00:00.000Z', heldAt: '2026-11-24T09:00:00' }, '2026-11-24')?.done, 'held')
+  assert.equal(checkBackOf('note', { ...party, state: 'Reopened' }, '2026-11-24'), null)
+  assert.equal(checkBackOf('note', { ...party, heldAt: '2026-11-23T09:00:00.000Z' }, '2026-11-24'), null)
   // "Still holds": the same interval on (made the 9th, back the 24th: 15 days), or 30 days with none.
   const next = holdNext(party, '2026-11-09T19:40:00.000Z', new Date('2026-11-24T10:00:00'))
   assert.equal(new Date(next.back).getDate(), 9)

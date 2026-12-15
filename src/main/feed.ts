@@ -177,11 +177,11 @@ export function registerFeed(): void {
   // --- polls: a decision made weeks ago, asked about again.
   type Decision = { table: 'captures' | 'nuggets'; id: string; title: string; fields: string; made: string }
   const decisionOf = (table: 'captures' | 'nuggets', id: string): Decision | undefined => decisions(id).find((one) => one.table === table)
-  /** Every decision that is Decided, of yours and not private; one id alone, or all of them. */
+  /** Every decision that is Decided (any note whose status says so; Check back is no longer a kind, cut list #6), of yours and not private; one id alone, or all of them. */
   const decisions = (only?: string): Decision[] => {
     const one = only ? 'and id = ?' : ''
     const args = only ? [only] : []
-    const where = "kind in ('decision', 'checkback') and private = 0 and archived_at is null and json_valid(fields) and json_extract(fields, '$.state') = 'Decided'"
+    const where = "private = 0 and archived_at is null and json_valid(fields) and json_extract(fields, '$.state') = 'Decided'"
     return [
       ...db.prepare(`select 'captures' as \`table\`, id, ${LABEL} as title, fields, captured_at as made from captures where ${where} and status != 'discarded' and id not in (select capture_id from nuggets where capture_id is not null) ${one}`).all(...args),
       ...db.prepare(`select 'nuggets' as \`table\`, id, gem_name(title, body) as title, fields, created_at as made from nuggets where ${where} and binned_at is null and superseded_by is null ${one}`).all(...args)

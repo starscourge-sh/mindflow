@@ -731,12 +731,12 @@ const CheckBackDemo: Demo = ({ live }) => {
     <Col>
       <div className="flex items-center gap-2 rounded-lg border bg-background px-3 py-1.5 text-meta text-muted-foreground">
         Today <span className="font-medium text-foreground tabular-nums"><Rolling text={at === 0 ? today : later} by="word" /></span>
-        <span className="ml-auto">Check back on {later}</span>
+        <span className="ml-auto">Remind me on {later}</span>
       </div>
       <AnimatePresence>
         {at === 2 && (
           <motion.div key="back" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={spring.slow} className="rounded-xl border bg-popover px-3 py-2.5 shadow-[0_6px_16px_-6px_color-mix(in_oklab,var(--mf-shadow-ink)_25%,transparent)]">
-            <div className="text-meta" style={{ color: 'var(--tt-color-text-red)' }}>Check back today</div>
+            <div className="text-meta" style={{ color: 'var(--tt-color-text-red)' }}>Reminder today</div>
             <div className="mt-0.5 text-control text-foreground">Did the walk after lunch shrink the 3pm slump?</div>
             <div className="mt-2 flex gap-1.5"><span className="rounded-md bg-primary px-2 py-0.5 text-meta text-primary-foreground">Answer</span><span className="rounded-md border px-2 py-0.5 text-meta text-muted-foreground">Ask again in a week</span></div>
           </motion.div>
