@@ -53,9 +53,7 @@ const KIND_FIELDS: Record<string, Field[]> = {
   // Nothing always shown: the link itself is the point; title and site come with it when the page gives them.
   link: [
     { key: 'title', label: 'Title', placeholder: "The page's own title" },
-    { key: 'site', label: 'Site', placeholder: 'e.g. nytimes.com' },
-    { key: 'status', label: 'Status', type: 'choice', options: ['To read', 'Reading now', 'Done'], does: 'Where you are with it: filter and sort your links by it' },
-    { key: 'rating', label: 'Rating', type: 'rating', does: 'How good it was, 1 to 5 stars: sort your list by it' }
+    { key: 'site', label: 'Site', placeholder: 'e.g. nytimes.com' }
   ],
   // A date, then a question back to you: what a decision and an experiment
   // both were. On its day it comes back and asks; your answer is kept under it.
