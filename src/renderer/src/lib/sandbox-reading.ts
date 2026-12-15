@@ -1,15 +1,15 @@
 import { zipSync } from 'fflate'
 import { call } from '@/lib/haligtree'
 import type { SandboxLay } from '../../../main/reading-store'
-import { EXCERPTS } from './sandbox-reading-text'
+import { CHAPTERS, EXCERPTS } from './sandbox-reading-text'
 
 /**
- * The sandbox's reading shelf: twelve public-domain books, each a small real file (an EPUB or a PDF holding the opening
- * pages of the book, from Project Gutenberg), with its real public-domain cover from Wikimedia Commons
- * (assets/sandbox/books, named in assets/sandbox/SOURCES.txt). They are spread over every status, several genres and
+ * The sandbox's reading shelf: twelve public-domain books, each a small real file from Project Gutenberg's text (an
+ * EPUB holding the opening of its first chapters, each under its real title; a PDF holding the opening pages), with its
+ * real public-domain cover from Wikimedia Commons (assets/sandbox/books, named in assets/sandbox/SOURCES.txt). They are spread over every status, several genres and
  * two collections, so the Books page shows a lived-in library. One book has no cover on purpose, to show the plain one.
  *
- * The file holds only the book's opening pages, and its details say what the file has: a PDF its own page count from
+ * The file holds only part of the book, and its details say what the file has: a PDF its own page count from
  * the start, at the same share of the way through; an EPUB, whose pages the reader counts as it lays the book out, "Not
  * counted yet" and no place until it is first opened. "Pages 635" before opening and "Pages 2" after said two counts
  * for one book (13 Dec). `pages` and `page` below only give that share and whether it is begun or finished.
@@ -67,8 +67,9 @@ const clean = (text: string): string => text.replace(/_--/g, '\u2014').replace(/
 const escapeXml = (text: string): string => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const bytesOf = (text: string): Uint8Array => new TextEncoder().encode(text)
 
-/** An EPUB with a cover and one chapter, made as a real one is: its mimetype first and stored, then the package, the contents and the pages. */
-export function epubOf(book: Pick<Book, 'slug' | 'title' | 'author'>, paragraphs: string[], cover: Uint8Array | null): Uint8Array {
+/** An EPUB with a cover and its chapters, made as a real one is: its mimetype first and stored, then the package, the contents and one page per chapter. */
+export function epubOf(book: Pick<Book, 'slug' | 'title' | 'author'>, chapters: { title: string; paragraphs: string[] }[], cover: Uint8Array | null): Uint8Array {
+  const files = chapters.map((_, at) => `chapter-${at + 1}`)
   const opf = `<?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id">
 <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
@@ -80,9 +81,9 @@ export function epubOf(book: Pick<Book, 'slug' | 'title' | 'author'>, paragraphs
 </metadata>
 <manifest>
 <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
-<item id="chapter" href="chapter.xhtml" media-type="application/xhtml+xml"/>${cover ? '\n<item id="cover-image" href="cover.jpg" media-type="image/jpeg" properties="cover-image"/>' : ''}
+${files.map((one) => `<item id="${one}" href="${one}.xhtml" media-type="application/xhtml+xml"/>`).join('\n')}${cover ? '\n<item id="cover-image" href="cover.jpg" media-type="image/jpeg" properties="cover-image"/>' : ''}
 </manifest>
-<spine><itemref idref="chapter"/></spine>
+<spine>${files.map((one) => `<itemref idref="${one}"/>`).join('')}</spine>
 </package>`
   const page = (body: string): string => `<?xml version="1.0" encoding="utf-8"?>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>${escapeXml(book.title)}</title></head><body>${body}</body></html>`
@@ -93,8 +94,8 @@ export function epubOf(book: Pick<Book, 'slug' | 'title' | 'author'>, paragraphs
       'META-INF/container.xml': bytesOf(`<?xml version="1.0"?>
 <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`),
       'OEBPS/content.opf': bytesOf(opf),
-      'OEBPS/nav.xhtml': bytesOf(page(`<nav epub:type="toc"><ol><li><a href="chapter.xhtml">${escapeXml(book.title)}</a></li></ol></nav>`)),
-      'OEBPS/chapter.xhtml': bytesOf(page(`<h1>${escapeXml(book.title)}</h1>${paragraphs.map((one) => `<p>${escapeXml(clean(one))}</p>`).join('')}`)),
+      'OEBPS/nav.xhtml': bytesOf(page(`<nav epub:type="toc"><ol>${chapters.map(({ title }, at) => `<li><a href="${files[at]}.xhtml">${escapeXml(title)}</a></li>`).join('')}</ol></nav>`)),
+      ...Object.fromEntries(chapters.map(({ title, paragraphs }, at) => [`OEBPS/${files[at]}.xhtml`, bytesOf(page(`<h1>${escapeXml(title)}</h1>${paragraphs.map((one) => `<p>${escapeXml(clean(one))}</p>`).join('')}`))])),
       ...(cover ? { 'OEBPS/cover.jpg': cover } : {})
     },
     { mtime: new Date(2026, 11, 1) }
@@ -169,8 +170,7 @@ export function pdfOf(book: Pick<Book, 'title' | 'author'>, paragraphs: string[]
 export async function layReadingShelf(): Promise<void> {
   const files = await Promise.all(BOOKS.map(async (book) => {
     const cover = book.hasCover === false ? null : await coverOf(book.slug)
-    const text = EXCERPTS[book.slug] ?? []
-    return { book, cover, ...(book.format === 'epub' ? { bytes: epubOf(book, text, cover), pages: null } : pdfOf(book, text)) }
+    return { book, cover, ...(book.format === 'epub' ? { bytes: epubOf(book, CHAPTERS[book.slug] ?? [], cover), pages: null } : pdfOf(book, EXCERPTS[book.slug] ?? [])) }
   }))
   const made = await call<{ added: { src: string; name: string }[]; met: { src: string; name: string }[] }>('media:add', files.map(({ book, bytes }) => ({ name: `${book.title}.${book.format}`, bytes })))
   const lay: SandboxLay[] = []

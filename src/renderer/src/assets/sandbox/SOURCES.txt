@@ -319,6 +319,10 @@ The Books page's twelve books (sandbox only, 11 Dec 2026; src/renderer/src/lib/s
   header is not part of the text kept): Dracula 345, A Study in Scarlet 244, Leaves of Grass 1322, The Wonderful Wizard of Oz 55,
   Frankenstein 84, Pride and Prejudice 1342, Moby-Dick 2701, The Great Gatsby 64317, Alice's Adventures in Wonderland 11,
   The Communist Manifesto 61, Thus Spoke Zarathustra 1998 (Thomas Common's translation), Meditations 2680 (George Long's translation).
+  Each EPUB holds the opening paragraphs of its first six or seven chapters under their own titles, taken on 15 Dec 2026 from
+  the plain texts at https://www.gutenberg.org/cache/epub/N/pgN.txt (N the number above): Dracula 345, Moby-Dick 2701,
+  The Wonderful Wizard of Oz 55, Alice's Adventures in Wonderland 11, Meditations 2680, Pride and Prejudice 1342,
+  The Great Gatsby 64317.
 
 Added 2026-12-15 so the example pages read like real commonplace-book pages (stickers, small framed pictures).
 Stickers are cut out of their museum photographs with the app's own Vision helper (resources/labels --cutout),
