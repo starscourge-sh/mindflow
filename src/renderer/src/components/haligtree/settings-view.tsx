@@ -1217,10 +1217,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'book:<id>' and 'boo
             <Switch checked={settings.morningSort !== false} onCheckedChange={(morningSort) => set({ morningSort })} />
           </Setting>
           <PutAwaySetting days={settings.autoArchive ?? 30} />
-          <Setting title="Day ends at" note="Today counts the hours left until then, beside the hours your tasks will take." more="Write ~30m or ~1h on a task to give it a length." keywords="day end evening hours left planned estimate length time budget">
-            <TimeField label="Day ends at" value={settings.dayEnd ?? '22:00'} onChange={(dayEnd) => set({ dayEnd })} />
-          </Setting>
-          <WorkHoursSetting hours={settings.workHours ?? 8} set={(workHours) => set({ workHours })} />
+          <WorkHoursSetting hours={settings.workHours ?? 8} set={(workHours) => set({ workHours })} dayEnd={settings.dayEnd ?? '22:00'} setDayEnd={(dayEnd) => set({ dayEnd })} />
           <Setting title="Back after a while" note={`Away this long, ${APP_NAME} opens with only the Inbox, Journal and Tasks: not a wall of everything.`} more="The rest stays out of sight until the next start, and “Show everything”, at the foot of the sidebar or in ⌘K, brings it back at once." keywords="return away gap long break holiday quiet calm come back fresh">
             <SettingSlider min={2} max={30} step={1} rest={7} value={settings.gapDays ?? 7} onSave={(gapDays) => set({ gapDays })} />
             <span className={SLIDER_VALUE}><Rolling text={`${settings.gapDays ?? 7} days`} /></span>
@@ -2374,12 +2371,13 @@ function ImportButton({ what, children }: { what: 'vault' | 'files' | 'apple-not
   )
 }
 
-/** A working day's length, for whether a day fits; the sample day beside it shows free or over as it moves. */
-function WorkHoursSetting({ hours, set }: { hours: number; set: (hours: number) => void }): React.JSX.Element {
+/** “A day holds”: about how many hours of work, and when the day ends. One row: they both say how much a day holds. */
+function WorkHoursSetting({ hours, set, dayEnd, setDayEnd }: { hours: number; set: (hours: number) => void; dayEnd: string; setDayEnd: (at: string) => void }): React.JSX.Element {
   const [live, setLive] = useState<number | null>(null)
   const shown = live ?? hours
   return (
-    <Setting title="A working day" note="About how many hours a day holds, meetings and tasks together." more="The week and “Close the week” weigh each day against it and say when one is over-full." keywords="working day hours work length fit over full meetings calendar capacity week">
+    <Setting title="A day holds" note="About how many hours of meetings and tasks, and the time it ends." more="The week and “Close the week” weigh each day against the hours and say when one is over-full. Today counts the hours left until the day ends, beside the hours your tasks will take; write ~30m or ~1h on a task to give it a length." keywords="working day hours work length fit over full meetings calendar capacity week day end evening hours left planned estimate time budget"
+      below={<span className="flex items-center gap-2 text-control text-foreground">Ends at <TimeField label="Day ends at" value={dayEnd} onChange={setDayEnd} /></span>}>
       <WorkdaySample hours={shown} />
       <SettingSlider min={2} max={14} step={0.5} rest={8} value={hours} onLive={setLive} onSave={(next) => (setLive(null), set(next))} />
       <span className={SLIDER_VALUE}><Rolling text={lengthSaid(shown * 60)} /></span>
