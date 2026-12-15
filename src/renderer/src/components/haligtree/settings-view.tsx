@@ -1294,9 +1294,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <Switch checked={settings.wrapOffer !== false} onCheckedChange={(wrapOffer) => set({ wrapOffer })} />
           </Setting>
           <DigestDraftsSetting on={settings.digestDrafts !== false} set={(digestDrafts) => set({ digestDrafts })} />
-          <Setting title="Morning sort" note="Each morning, Home offers about ten minutes sorting your Inbox." more="“Sort this out” over the Inbox, a line a capture, with a gentle ten-minute timer. Stop any time: what is left waits. ⌘K has it any time." keywords="morning sort inbox ten minutes triage process daily timer">
-            <Switch checked={settings.morningSort !== false} onCheckedChange={(morningSort) => set({ morningSort })} />
-          </Setting>
           <InboxShowsSetting days={settings.inboxDays ?? 7} set={(inboxDays) => set({ inboxDays })} />
           <PutAwaySetting days={settings.autoArchive ?? 30} />
           <PutAwayBefore />

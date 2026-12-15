@@ -5,7 +5,6 @@ import { Grows, SectionHead, Tip, toast } from './ui'
 import { X } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { useReading } from '@/lib/reads-in'
-import { openInboxSort, sortDue } from '@/lib/sort-out'
 import { chime } from '@/lib/sound'
 import { unloaded, useLive, haligtree, type Settings, type Task } from '@/lib/haligtree'
 import { onTodayIn, todayInOrder, topCount, topName } from '@/lib/tasks'
@@ -51,8 +50,6 @@ export function Sticker({ label, onClick, small = false, words, ...marks }: { la
 
 export function HomeBrief({ onView, inbox, more, digest }: { onView: (id: string, focus?: string) => void; /** Notes still open in the Inbox. */ inbox: number; /** Quiet lines under the day's one thing: the Inbox, the Feed. */ more?: ReactNode; /** A digest out and not yet opened: the day's one thing while it is (wrap-story.tsx useDigestCall). */ digest?: DigestCall | null }): React.JSX.Element {
   const settings = useLive(haligtree.settings, null as Settings | null)
-  // In the morning, sorting the Inbox is the ten-minute sort (sort-out.tsx), as the morning notice offered before it was folded in here.
-  const morning = !!settings && sortDue(settings.morningSort)
   const tasks = useLive(haligtree.tasks, [] as Task[])
   const due = useLive(haligtree.dueCount, null as number | null, [], ['item'])
   // Of them, the new ones: counted from today's queue, as Review's own line counts them (said here only: the Journal's
@@ -77,9 +74,7 @@ export function HomeBrief({ onView, inbox, more, digest }: { onView: (id: string
   const call: Call = reviews
     ? { title: 'Go through today’s review', text: `${cap(say(reviews))} ${reviews === 1 ? 'card is' : 'cards are'} due, ${fresh ? (fresh === reviews ? (reviews === 1 ? 'a new one' : 'all of them new') : `${say(fresh)} of them new`) : 'no new ones'}.`, go: 'Start the review', run: () => onView('review', ':today') }
     : inbox
-      ? morning
-        ? { title: 'Sort what you caught', text: `${cap(say(inbox))} ${inbox === 1 ? 'note waits' : 'notes wait'} in the Inbox.`, go: 'Sort them now', run: () => openInboxSort() }
-        : { title: 'Sort what you caught', text: `${cap(say(inbox))} ${inbox === 1 ? 'note is' : 'notes are'} still in the Inbox.`, go: 'Open the Inbox', run: () => onView('inbox') }
+      ? { title: 'Sort what you caught', text: `${cap(say(inbox))} ${inbox === 1 ? 'note is' : 'notes are'} still in the Inbox.`, go: 'Open the Inbox', run: () => onView('inbox') }
       : open.length
         ? { title: 'Get on with today', text: `${cap(say(open.length))} ${open.length === 1 ? 'task is' : 'tasks are'} on Today, ${first?.title ? `“${first.title.slice(0, 60)}” first` : 'in your order'}.`, go: 'Open Today', run: () => onView('today') }
         : { title: 'Write today’s page', text: 'Nothing is waiting on you.', go: 'Open today’s page', run: () => onView('day') }

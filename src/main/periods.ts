@@ -4,8 +4,6 @@ import { LABEL, changed, database } from './captures'
 import { PLACES, saveWords } from './saved-words'
 import type { SavedWords } from './kept-words'
 import { dayjs } from './dates'
-import { tagsIn } from './tag-words'
-import { plain } from './haligtree'
 import { linkOf, resolveWaiting } from './renames'
 import { fileLink } from './pdf-highlights'
 
@@ -217,31 +215,6 @@ export function registerPeriods(): void {
   // --- why a gem was kept
   handle('kept-why', (id: string, text: string | null) => {
     db.prepare('update nuggets set kept_why = ? where id = ?').run(String(text ?? '').trim().slice(0, 300) || null, id)
-    changed()
-    return true
-  })
-
-  // --- letting go, once a month (Month's page): gems kept three months ago and more that you never came back to.
-  // Coming back is any sign of you: opened, edited, starred, pinned, a thought or a heart on it, a question to test
-  // it, a reason written for keeping it, or the app showing it as a hint. Private ones are never listed.
-  const QUIET = `from nuggets n where tier = 'nugget' and binned_at is null and archived_at is null and superseded_by is null
-    and private = 0 and pinned_at is null and starred_at is null and coalesce(prompt, '') = '' and coalesce(kept_why, '') = ''
-    and created_at < ? and coalesce(last_visited_at, '') < ? and coalesce(updated_at, '') < ? and coalesce(kept_at, '') < ?
-    and not exists (select 1 from note_opens o where o.id = n.id and o.at >= ?)
-    and not exists (select 1 from glosses g where g.item_id = n.id)
-    and not exists (select 1 from feed_reacts r where r.key = 'nugget:' || n.id and r.reaction = 'like')`
-  handle('let-go', () => {
-    const since = dayjs().subtract(90, 'day').toISOString()
-    const { n } = db.prepare(`select count(*) as n ${QUIET}`).get(since, since, since, since, since) as { n: number }
-    const rows = db.prepare(`select id, kind, gem_name(title, body) as title, attribution as who, created_at as made ${QUIET} order by created_at limit 40`)
-      .all(since, since, since, since, since) as { id: string; kind: string; title: string; who: string | null; made: string }[]
-    return { total: n, rows }
-  })
-  // The ones ticked to keep rest for another three months before they are asked about again (kept_at). `undo`
-  // takes the keeping back, so Undo leaves them as they were.
-  handle('let-go:keep', (ids: string[], undo = false) => {
-    const at = undo ? null : now()
-    for (const id of ids) db.prepare('update nuggets set kept_at = ? where id = ?').run(at, id)
     changed()
     return true
   })

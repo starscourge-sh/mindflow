@@ -5,7 +5,7 @@
 //
 // The pages and tabs it reaches, and what it does on each (the inventory's "Reading and keeping" share):
 //   the Terms and Check backs pages (from "What Haligtree can do" › "Try it": the other four kind pages, Notes, Tasks,
-//   Quotes and Links, have no way in at all, and the Inbox has no kind chips) · Inbox as tiles (Display › Small grid) · Tidy and Decide passes · Sort out the Inbox ·
+//   Quotes and Links, have no way in at all, and the Inbox has no kind chips) · Inbox as tiles (Display › Small grid) · Tidy and Decide passes ·
 //   Read through (a row's "Read") · a note over the page · the Queue and its reader · Feed › Reading, Liked ·
 //   Questions › Answered, Looked up, Words · Gems as a grid · Sources as a grid · Archive › People and works · Tags list · Map · What's new ·
 //   Writing › a folder's Notes and Questions tabs · Files › Documents, Audio, Table · an EPUB in the reader ·
@@ -232,22 +232,6 @@ try {
       check(`${aria}: Esc puts the pass away`, !(await anyDialog()).includes(aria))
       reached.add(aria)
     }
-  })
-
-  // ---------- 5. Sort out the Inbox ----------
-  await chapter('Sort out the Inbox', async () => {
-    const found = await cmdk('Sort out the Inbox', 'Sort out the Inbox')
-    check('⌘K has "Sort out the Inbox"', found)
-    const up = await waitFor(() => h.locator('[data-sort-out="inbox"]').isVisible(), 4000)
-    check('it opens "Sort this out: your Inbox"', up, await said())
-    if (up) {
-      const lines = await h.locator('[data-sort-out="inbox"] [data-sort-row]').count()
-      check('it lists the Inbox, a line a capture', lines > 0, lines)
-      check('it has its gentle timer', (await h.locator('[data-sort-out="inbox"] [data-sort-timer]').count()) === 1)
-      await h.keyboard.press('Escape'); await wait(600)
-      check('Esc closes it, nothing moved', !(await h.locator('[data-sort-out="inbox"]').isVisible().catch(() => false)))
-    }
-    reached.add('sort-out')
   })
 
   // ---------- 6. Read through: a row's "Read" ----------
