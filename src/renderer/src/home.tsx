@@ -451,25 +451,6 @@ function saveSplit(split: SplitState): void {
  * novelty on the tiers and the resurfacing, and nothing on the chrome: a
  * sidebar with counts, G and a letter to jump, C to capture, ⌘K to search.
  */
-/**
- * The lists commonplace keepers share as ideas for a first page (r/commonplacebook): each a
- * folder of Gems, made with its emoji, with Undo.
- */
-const STARTER_LISTS: [string, string][] = [
-  ['👂', 'Overheard'], ['🔎', 'Random research'], ['📛', 'Interesting names'], ['🌸', 'Scents'],
-  ['🙏', 'Grateful for'], ['🧩', 'Words from crosswords'], ['🍲', 'Recipes to keep'], ['🙈', 'Searches I would not admit to']
-]
-async function startList(icon: string, name: string): Promise<string> {
-  // Started already: that one is opened, never a second of the same name.
-  const had = (await folders.list()).find((one) => !one.parent && !one.archived && one.name.trim().toLowerCase() === name.toLowerCase())
-  if (had) return (toast(`${quoted(name, 80)} is already a folder`), had.id)
-  const made = await folders.make(name)
-  await folders.set(made, { icon })
-  chime('settled')
-  toast(`${quoted(name, 80)} is a folder now, in the sidebar`, () => void folders.remove(made))
-  return made
-}
-
 /** A capture kind's own page ("kind:idea"), if that is where a step is. */
 const kind = (view: View): (typeof CAPTURE_TYPES)[number] | undefined => CAPTURE_TYPES.find((type) => `kind:${type.id}` === view.id)
 /** Which captures each list of them keeps. */
@@ -2772,8 +2753,6 @@ export function Home(): React.JSX.Element {
             } },
             { label: recordable ? 'Hide from recordings' : 'Show in recordings', hint: `${APP_NAME} in screen recordings and shares`, cue: recordable ? 'off' : 'on', icon: recordable ? CameraOffIcon : CameraIcon, run: () => recordAll(!recordable, settings?.inRecordings) },
             // Not in safe mode: the notes it would bring are meant to be put away then.
-            // The starter lists, found by name too ("Start a list: Overheard"), not only from Gems' right-click.
-            ...STARTER_LISTS.map(([icon, name]) => ({ label: `Start a list: ${name}`, hint: `${icon} A folder for what you keep`, cue: null, run: () => void startList(icon, name).then((folder) => setView({ id: 'folders', folder: folder })) })),
             // Writing's folders: the open note kept in one, or a new one.
             // The page open in the reader: its link, as the reader's own link button and ⇧⌘C copy it (web-reader.tsx copyLink).
             ...(view.id === 'web' && view.focus ? [{ label: 'Copy link', hint: `The link to ${URL.parse(view.focus)?.hostname.replace(/^www\./, '') || 'this page'}, to paste anywhere`, words: 'url address share reader web page', keys: '⇧⌘C', first: true, cue: null, run: () => {
@@ -3032,8 +3011,6 @@ export function Home(): React.JSX.Element {
                 // Writing makes pages, first, then the folders that hold them (Gems keeps only groups).
                 section.id === 'articles' && { label: 'New page', run: () => addPage() },
                 section.id === 'articles' && { label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(null) },
-                // The lists commonplace keepers start with, one press each: a folder of Gems, named, given its emoji and opened.
-                section.id === 'nuggets' && { label: 'Start a list', items: STARTER_LISTS.map(([icon, name]) => ({ label: name, icon: <span aria-hidden className="flex size-4 items-center justify-center text-[0.9rem] leading-none">{icon}</span>, run: () => void startList(icon, name).then((folder) => setView({ id: 'folders', folder: folder })) })) },
                 'separator',
                 ...orderItems({ setting: 'sidebarOrder', usual: sections.map((one) => one.id), id: section.id, among, what: 'The sidebar', name: section.label }, sidebarSaved.length > 0 || Object.keys(settings?.sidebarGroups ?? {}).length > 0),
                 'separator',
