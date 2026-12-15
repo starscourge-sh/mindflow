@@ -40,7 +40,7 @@ type Scope = 'today' | 'upcoming' | 'routines' | keyof typeof BUCKETS | 'backlog
 /** How far back "New" reaches: a task taken in the last two days, whatever list its date put it in. */
 const NEW_MS = 2 * 864e5
 const EMPTY: Record<Scope, { title: string; text: string }> = {
-  today: { title: 'Nothing due today', text: 'A clear day. Anything with a date lands here on the day, and anything late stays on top until it is done.' },
+  today: { title: 'Nothing due today', text: 'A clear day.' },
   upcoming: { title: 'Nothing coming up', text: 'Put a day in the words, “friday” or “in 3 days”, and it waits here until then.' },
   routines: { title: 'No routines', text: '“bins every week” comes back each week on the same day. “every! 3 days” counts from when you last did it.' },
   month: { title: 'Nothing this month', text: 'Say “this month” in the words for something with no day yet that should still happen soon.' },

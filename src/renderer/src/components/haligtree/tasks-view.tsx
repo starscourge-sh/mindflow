@@ -2839,16 +2839,16 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           <Empty
             title={mode === 'today' ? 'Nothing due today' : mode === 'tomorrow' ? 'Nothing for tomorrow yet' : mode === 'routines' ? 'No routines' : mode === 'later' ? 'Nothing put off' : mode === 'alltasks' ? 'No open tasks' : 'Nothing coming up'}>
             {mode === 'routines'
-              ? 'A routine is a task that repeats, kept here so it does not crowd Today. To make one, type it in the line above with how often: “bins every week”, or “water the plants every! 3 days” to count from when you last did it.'
+              ? '“bins every week” comes back each week on the same day. “every! 3 days” counts from when you last did it.'
               : mode === 'today'
-              ? 'A clear day. Anything with a date lands here on the day, and anything late stays on top until it is done.'
+              ? 'A clear day.'
               : mode === 'tomorrow'
               ? 'Type a task above with “tomorrow” in the words, or press M on a task to move it here.'
               : mode === 'alltasks'
-              ? 'Every task still to do shows here, late ones first, then by when it is due. Type one in the line above.'
+              ? 'Type one in the line above.'
               : mode === 'later'
-              ? 'For what has no day yet: say “this month”, “this year” or “someday” in the words, and it waits here, out of the way.'
-              : 'Tasks with a date further out show here, grouped by day. Type one above with the date in the words.'}
+              ? 'Say “this month”, “this year” or “someday” in a task’s words and it waits here.'
+              : 'Type one above with a day in the words: “friday” or “in 3 days”.'}
           </Empty>
           </Rest>
         )}
