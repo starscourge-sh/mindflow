@@ -47,6 +47,8 @@ import type { Character, SourceCard, SourceFacts, SourcePage } from '@/lib/sourc
 import { notes, type NoteTable } from '@/lib/notes'
 import { bookOf, pdfIn } from '@/lib/pdf-in'
 import { openPdf } from '@/components/pdf/pdf-reader'
+import { useReading as useShelf, openBook, type Shelved } from './reading/use-reading'
+import { KeptFrom, wroteIt } from './reading/author-view'
 import { GHOST } from './ghost'
 import { quoted } from '../../../../main/clip'
 import { clock, momentIn, pageKey, readable } from '../../../../main/page-address'
@@ -798,6 +800,8 @@ export function SourcePageView({ focus, onOpen, onSources }: { focus?: string; o
   }, [page])
   // Each section an island, as the Inbox draws its kinds: folded ones stay folded on every person's and source's page.
   const island = useIslands('source-page', true)
+  // Books' author page lives here now (cut list #83): a person's books on your shelf, and what you highlighted in them.
+  const shelf = useShelf()
   if (!which) return <Page title="Source"><div className="page-column"><Empty title="No such page">Pick a person or a source from the Sources page.</Empty></div></Page>
   const name = page?.name ?? which.name
   const field = which.field
@@ -824,8 +828,10 @@ export function SourcePageView({ focus, onOpen, onSources }: { focus?: string; o
   }
   const first = page?.items.reduce<SourceItem | null>((oldest, one) => (!oldest || one.at < oldest.at ? one : oldest), null)
   const linked = page ? [...page.tags, ...page.links, ...near] : []
+  const books = field === 'attribution' ? shelf.books.filter((one) => wroteIt(one, name)) : []
   const said = {
     words: field === 'attribution' ? 'Their words' : 'Words from it',
+    shelf: 'On your shelf',
     yours: `Your notes on ${them}`,
     thoughts: 'Your thoughts',
     connects: `What connects to ${them}`,
@@ -835,7 +841,7 @@ export function SourcePageView({ focus, onOpen, onSources }: { focus?: string; o
     tasks: field === 'attribution' ? 'Tasks with them' : 'Tasks for it'
   }
   const { groups: showing, islands } = island<unknown>(page ? [
-    [said.words, voices.theirs], [said.tasks, page.tasks ?? []], [said.cited, citers], [said.yours, yours], [said.thoughts, [page.thoughts]], [said.connects, linked], [said.found, page.found], [said.met, first ? [first] : []]
+    [said.words, voices.theirs], [said.shelf, books], [said.tasks, page.tasks ?? []], [said.cited, citers], [said.yours, yours], [said.thoughts, [page.thoughts]], [said.connects, linked], [said.found, page.found], [said.met, first ? [first] : []]
   ] : [])
   /** What shows of a section: its first few, or all of it once opened past "Show more". */
   const shown = <T,>(title: string): T[] => (showing.find(([one]) => one === title)?.[1] ?? []) as T[]
@@ -852,6 +858,7 @@ export function SourcePageView({ focus, onOpen, onSources }: { focus?: string; o
   const citing = shown<Citer>(said.cited)
   const tasks = shown<SourcePage['tasks'][number]>(said.tasks)
   const TaskKind = kindOf('todo')
+  const onShelf = shown<Shelved>(said.shelf)
   return (
     <Page title={name} count={page?.items.length ?? 0} unit={['note', 'notes']} waiting={unloaded(workRead)}>
       <div className="page-column pb-16" data-source-page={field}>
@@ -880,11 +887,15 @@ export function SourcePageView({ focus, onOpen, onSources }: { focus?: string; o
         </div>
         )}
         <Bio key={`${field}:${name}`} field={field} name={name} page={page} />
-        {page && !page.items.length && !citers.length && !page.tasks?.length && <p className="mt-8 px-5 text-body text-muted-foreground">{field === 'attribution' ? `Nothing from ${name} yet. A note that says ${name} said it shows here.` : `Nothing from ${name} yet. A note that says it came from here shows here.`}</p>}
+        {page && !page.items.length && !citers.length && !page.tasks?.length && !books.length && <p className="mt-8 px-5 text-body text-muted-foreground">{field === 'attribution' ? `Nothing from ${name} yet. A note that says ${name} said it shows here.` : `Nothing from ${name} yet. A note that says it came from here shows here.`}</p>}
         {page && (
           <div data-source-islands className="mx-3 mt-8">
             {box('words', said.words, <QuoteKind.icon aria-hidden className="size-4 shrink-0" style={{ color: QuoteKind.tint }} />,
               <NoteList groups={byPage(theirs, (item) => ({ ...quoteEntry(field, page, item), menu: menu(item) }))} density="list" table="nuggets" cursor={-1} onPick={pick(theirs)} />, theirs.length)}
+            {/* Their books on your shelf, each opening where you left off. */}
+            {box('shelf', said.shelf, <BookOpen aria-hidden className="size-4 shrink-0 text-muted-foreground" />,
+              <NoteList groups={[['', onShelf.map((one) => ({ id: one.book.src, type: 'book', title: one.title, tags: [], icon: BookOpen, sub: one.status === 'finished' ? 'Finished' : one.status === 'want' ? 'Want to read' : one.fresh ? 'Not opened yet' : 'Reading', menu: [{ label: 'Open', run: () => (chime('open'), openBook(one)) }] }))]]}
+                density="list" table="nuggets" cursor={-1} onPick={(id) => { const one = onShelf.find((each) => each.book.src === id); if (one) (chime('open'), openBook(one)) }} />, books.length)}
             {/* The tasks whose names point at them ("meeting with Shaun", main/task-people.ts), open ones first. */}
             {box('tasks', said.tasks, <TaskKind.icon aria-hidden className="size-4 shrink-0" style={{ color: TaskKind.tint }} />,
               <NoteList groups={[['', tasks.map((one) => ({ id: one.id, type: 'task', title: itemName('task', one.title).text, tags: itemName('task', one.title).tags, icon: TaskKind.icon, tint: TaskKind.tint, sub: one.status === 'done' ? 'Done' : one.dueAt ? dayFull(one.dueAt) : undefined, menu: [{ label: 'Open', run: () => (chime('open'), onOpen('task', one.id)) }] }))]]}
@@ -906,6 +917,7 @@ export function SourcePageView({ focus, onOpen, onSources }: { focus?: string; o
                 <NoteList groups={[['', [{ id: first.id, type: first.type, title: dayFull(first.at), tags: [], icon: CalendarDays, sub: `${ago(first.at)}, in ${quoted(bare(first.label) || 'New note', 60)}`, menu: [{ label: 'Open', run: () => open(first) }] }]]]}
                   density="list" table="nuggets" cursor={-1} onPick={() => open(first)} />
               </div>, 1, true)}
+            {books.length > 0 && <div className="mt-2"><KeptFrom key={name} name={name} books={books} /></div>}
           </div>
         )}
       </div>

@@ -1,6 +1,6 @@
 // Books, as an everyday reader meets it, all through the screen: in by ⌘K, finds a book by typing part of its name, picks
 // it, opens it where they left off, comes back, points along its strip of chapters and opens one, makes a collection, puts
-// the book in it from its right-click menu and finds it there; presses the author's name for their page and Esc's back;
+// the book in it from its right-click menu and finds it there; presses the author's name for their page in Sources and goes back;
 // reads the Finished year's spread; force-clicks a PDF's cover to open it over the page, reads its panel (a full-width
 // cover, the page strip), then opens it and marks their place with ⌘D; last, turns on “Suggest a genre for books” and takes Hal AI's guess for a
 // book with no genre. Nothing is set up by a direct write; the page's own state is only read to check.
@@ -205,29 +205,20 @@ try {
   await shot('collection')
 
   // 7b. Wonders what else they keep by Melville: presses his name under the title in Moby-Dick's details, and lands on his
-  // page, his name large, his books under it, Moby-Dick among them, every one his; Esc goes back where they were, the panel
-  // first. Then "Finished": the year's spread counts the books finished this year, a month for each, and holds that many
-  // covers, none in a month still to come (step 5 of docs/product/reader-plan.md).
+  // page in Sources (Books' own author page folded into it, cut list #83), his books on the shelf among what they wrote
+  // about him, Moby-Dick there; ⌘[ goes back to Books where they were. Then "Finished": the year's spread counts the books
+  // finished this year, a month for each, and holds that many covers, none in a month still to come (step 5 of
+  // docs/product/reader-plan.md).
   await h.locator(`[data-reading-book="${moby}"]`).click()
   await waitFor(() => count(`[data-reading-panel="${moby}"]`).then((n) => n === 1))
   const by = h.locator(`[data-reading-panel="${moby}"] [data-reading-author]`).first()
   const author = (await by.getAttribute('data-reading-author').catch(() => null)) ?? ''
   await by.click().catch(() => undefined)
-  const authorPage = await waitFor(() => h.evaluate((name) => document.querySelector('[data-reading-author-head]')?.getAttribute('data-reading-author-head') === name && document.querySelector('[data-reading-heading]')?.textContent === name, author))
-  const his = await h.evaluate(() => [...document.querySelectorAll('[data-reading-book]')].map((one) => one.querySelector('.pdf-book-meta')?.textContent ?? ''))
-  check('pressing the author\'s name opens their page: their name, and only their books, Moby-Dick among them', !!author && authorPage && (await count(`[data-reading-book="${moby}"]`)) === 1 && his.length > 0 && his.every((meta) => meta.includes(author)), JSON.stringify({ author, authorPage, his }))
-  // Their name in whole words, never broken inside one ("Herm / an / Melvil / le", 15 Dec frames, the panel open beside it).
-  const broken = await h.evaluate(() => {
-    const node = document.querySelector('[data-reading-heading]')?.firstChild
-    if (!node || node.nodeType !== 3) return ['no name']
-    return [...node.data.matchAll(/\S+/g)].filter((m) => { const r = document.createRange(); r.setStart(node, m.index); r.setEnd(node, m.index + m[0].length); return new Set([...r.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top))).size > 1 }).map((m) => m[0])
-  })
-  check('their name is set in whole words, none broken across lines', !broken.length, JSON.stringify(broken))
+  const theirPage = await waitFor(() => h.evaluate(() => !!document.querySelector('[data-source-page="attribution"] [data-source-islands]') && [...document.querySelectorAll('[data-source-islands]')].some((one) => /Moby/i.test(one.textContent ?? ''))))
+  check('pressing the author\'s name opens their page in Sources, Moby-Dick among their books on the shelf', !!author && theirPage, JSON.stringify({ author, theirPage }))
   await shot('author')
-  await h.keyboard.press('Escape')
-  await waitFor(() => count('[data-reading-panel]').then((n) => n === 0), 3000)
-  await h.keyboard.press('Escape')
-  check('Esc puts the panel away, then leaves the author\'s page for where they came from', await waitFor(() => count('[data-reading-author-head]').then((n) => n === 0)) && await h.locator('[data-reading-heading]').textContent().then((t) => t === 'Sea stories'))
+  await h.keyboard.press('Meta+BracketLeft')
+  check('⌘[ goes back to Books where they were', await waitFor(() => h.locator('[data-reading-heading]').textContent().then((t) => t === 'Sea stories').catch(() => false)))
   await h.locator('[data-reading-filters] [data-reading-filter="finished"]').click()
   const spread = await waitFor(() => count('[data-reading-year]').then((n) => n === 1))
   const year = await h.evaluate(() => {
