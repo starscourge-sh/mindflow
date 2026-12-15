@@ -33,7 +33,6 @@ import { Hinted, MenuIsland, RowMenu, copy, fits, openFromGrip, tidy, type MenuI
 import { MENU_LINE } from '@/lib/float'
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
-import BookIcon from '@/components/ui/book-icon'
 import LayoutSidebarRightIcon from '@/components/ui/layout-sidebar-right-icon'
 import { PAGE_WIDTHS, setPageWidth as setWidthEverywhere, showDetails, useDetailsShown, widthOf, type PageWidth } from '@/lib/reading'
 import { canSplit, usePane, usePaneWidth } from '@/lib/split'
@@ -869,11 +868,6 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
               </Tip>
             </div>
             {tools}
-            {/* Rated: a gem, or a note that names who or what it came from (a book, a film, a page). Never your own writing (the owner, 12 Dec: "why the fuck do i have an option to rate my own notes...?"). */}
-            {/* Pages and gems share a table (`nuggets`): a gem is told by its kind, `type`. */}
-            <Tip label="Read">
-              <button type="button" aria-label="Read" onClick={() => (chime('open'), setReading(true))} className={TOOL}><AliveIcon icon={BookIcon} size={16} /></button>
-            </Tip>
             {back}
             {/* Out to a small window of its own, as Arc's Little Arc; ⌘O there brings it back. Main window only. */}
             {canSplit() && type !== 'task' && type !== 'goal' && (
