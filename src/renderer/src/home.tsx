@@ -284,7 +284,6 @@ const placeName = (view: View): string | null => {
   if (view.id === 'goals') return ({ someday: 'Someday', iced: 'On ice', settled: 'Ended' } as Record<string, string>)[tab] ?? null
   if (view.id === 'review') return reviewPlaceName(tab)
   if (view.id === 'feed') return ({ notes: 'Notes', reading: 'Reading', liked: 'Liked' } as Record<string, string>)[tab] ?? null
-  if (view.id === 'stats') return ({ now: 'At a glance', month: 'Your month', year: 'Your year' } as Record<string, string>)[tab] ?? null
   if (view.id === 'reading') return ({ home: 'Home', shelf: 'Shelf', all: 'All' } as Record<string, string>)[tab] ?? null
   if (view.id === 'media') return tab === 'all' ? 'All' : SHELVES.find((one) => one.id === tab)?.label ?? null
   // Settings' sections and What Haligtree can do's tabs are kept by the words they show.
@@ -347,6 +346,8 @@ function landing(view: View): View {
   if (view.id === 'kind:practice') return { ...view, id: 'practices' }
   if (view.id.startsWith('kind:')) return { ...view, id: 'inbox', tab: 'sorted' }
   if (view.id === 'tomorrow' || view.id === 'week') return { ...view, id: 'upcoming' }
+  // Stats' "Your month" and "Your year" are at the foot of the Month and Year pages now.
+  if (view.id === 'stats' && (view.tab === 'month' || view.tab === 'year')) return { id: view.tab === 'month' ? 'monthpage' : 'yearpage' }
   if (view.id === 'design' && !DesignLanguage) return { id: 'home' }
   // What's new is What Haligtree can do's last tab, open at the release asked for.
   if (view.id === 'whatsnew') return { ...view, id: 'powers', tab: WHATS_NEW }

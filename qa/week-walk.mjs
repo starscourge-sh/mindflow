@@ -11,7 +11,7 @@
 // event made with N), the Eisenhower matrix (a card sent to Plan with 2), Everything rated (a note rated), Practices
 // (a practice started and ended), Close the day (a task sent to tomorrow, the frog picked, the day's line kept),
 // Close the week (a task moved on, the summary and next week's one thing), Journal › Month (its season named) and
-// Year (that name read back, the month opened from it), Stats › At a glance, Your month, Your year (switched, the
+// Year (that name read back, the month opened from it), Stats at a glance (the
 // day's ticks counted), Recent (opened from) and the history panel (⌥⌘Y, opened from, closed); the Week's page (Hal AI's
 // draft kept once, @ in People finding a person, the banner fitting a long summary, the caught cards named).
 // The week's digest too (the owner, 13 Dec: "i do want the ai drafts in digest ... digests should trigger a macos
@@ -660,10 +660,9 @@ try {
     check("Journal › Year: this month's word under the strokes opens its page", (await pageId()) === 'monthpage' && (await pageText()).includes(month), await pageId())
   })
 
-  // ---- Stats, three tabs: the day's ticks counted.
+  // ---- Stats, at a glance (its month and year are on the Month and Year pages now, cut list #68): the day's ticks counted.
   await chapter('Stats', async () => {
     await cmdk('stats', 'Go to Stats')
-    await tab('At a glance')
     const glance = await pageText()
     // The same week, counted in two places: Close the week's "finished" and Stats' "Tasks closed" this week.
     // Read inside "This week" only: Today's own "Tasks closed" row comes first on the page, and when tasks lead the
@@ -673,11 +672,6 @@ try {
     const m = week.match(/Tasks closed\s*(\d+)|(\d+)\s*tasks? closed since Monday/)
     const closed = Number(m?.[1] ?? m?.[2] ?? NaN)
     check('Stats › At a glance: "This week" counts the tasks closed as Close the week did', /This week/.test(glance) && closed === weekFigures.finished, JSON.stringify({ closed, weekFigures, week: week.slice(0, 400) }))
-    await tab('Your month')
-    const month = await pageText()
-    await tab('Your year')
-    const year = await pageText()
-    check('Stats › Your month and Your year: each its own page, its digest named for it', month !== year && /month/i.test(month) && /year/i.test(year), JSON.stringify({ month: month.slice(0, 120), year: year.slice(0, 120) }))
   })
 
   // ---- Recent and the history panel: what was opened this week, opened again.

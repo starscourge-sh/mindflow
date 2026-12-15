@@ -1,4 +1,5 @@
 import { FloatingSwitch, TabChips } from './tab-chips'
+import { SpanFigures } from './stats-view'
 import { WeekAtlas, readAtlas, saveAtlas, type Atlas } from './week-atlas'
 import { AnimatePresence, motion } from 'motion/react'
 import { EASE, useStill } from '@/lib/motion'
@@ -619,6 +620,8 @@ export function MonthPage({ onScale, start, onDay }: { onScale?: (scale: Scale) 
         {page && <KeepOrDrop scale="month" period={key} page={page} />}
         {/* Once a month, this month's page: the gems never come back to, to keep or let go. */}
         {page && current && <LetGo period={key} page={page} />}
+        {/* This month in figures, once Stats' "Your month" (cut list #68): only for the month you are in, as they count it. */}
+        {current && <SpanFigures span="month" />}
         <EarlierPages scale="month" current={month} onPick={(start) => setMonth(start.slice(0, 7))} />
       </div>
     </Page>
@@ -672,6 +675,8 @@ export function YearPage({ start, onScale, onMonth, onDay }: { start?: string; o
         <div className="mt-6 list-out"><YearMarks key={year} year={year} onOpenDay={onDay} months={{ said, onOpen: (month) => (chime('season'), onMonth(month)) }} /></div>
         {/* The yearly look back: forty questions, ten at a time, answered on the year's own page. */}
         <YearQuestions key={year} year={year} />
+        {/* This year in figures, once Stats' "Your year" (cut list #68): only for the year you are in, as they count it. */}
+        {current && <SpanFigures span="year" />}
       </div>
     </Page>
   )
