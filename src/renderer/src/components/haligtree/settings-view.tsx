@@ -702,10 +702,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'book:<id>' and 'boo
         {!listing && <h2 className="px-1 text-lg font-semibold text-foreground"><Term>{section}</Term></h2>}
         <p data-none className="px-1 text-body text-muted-foreground">Nothing here matches {quoted(found, 80)}. Try fewer letters, or what it changes.</p>
         <Group section="Appearance" title="Colours">
-          <Setting title="Theme" note={settings.themePreview ? 'Point at one to try it on, click to keep it.' : 'Click one to wear it.'} below={<ThemeTiles preview={settings.themePreview === true} />} keywords={`${allThemes().map(themeName).join(' ')} preview hover try`}>
-            <span className="text-muted-foreground">Preview on hover</span>
-            <Switch aria-label="Preview on hover" checked={settings.themePreview === true} onCheckedChange={(themePreview) => set({ themePreview })} />
-          </Setting>
+          <Setting title="Theme" note="Point at one to try it on, click to keep it." below={<ThemeTiles preview />} keywords={`${allThemes().map(themeName).join(' ')} preview hover try`} />
           <Setting under title="Turn the dial" note="The same themes on a dial: drag it round, or use ← and →." more="The one at the top is kept when you stop." below={<ThemeDialRow />} keywords={allThemes().map(themeName).join(' ') + ' theme dial turn wheel'} />
           <AccentRow />
           <Setting title="Dark frame" note="The strip round the sidebar and the page goes dark, in your theme’s own colour, with a fine grain like a notebook’s cover, so the page stands out." keywords="frame backdrop border window dark edge grain texture notebook cover">
