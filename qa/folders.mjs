@@ -254,7 +254,7 @@ try {
     const lines = (rows) => rows.flatMap((row) => shared.filter(([test]) => test.test(row)).map(([, name]) => name))
     const counted = both.some((row) => /^Duplicate 2/.test(row)) && both.some((row) => /^Copy web links from 2/.test(row))
     check('a page in a group: two picked and right-clicked give the same lines as one page\'s, in the same order, with the count',
-      counted && lines(one).length === shared.length && JSON.stringify(lines(both)) === JSON.stringify(lines(one)), JSON.stringify({ one, both }))
+      counted && lines(one).length === shared.length && JSON.stringify(lines(both)) === JSON.stringify(lines(one)), JSON.stringify({ one: lines(one), both: lines(both), counted, rows: both }))
   }
   // A row opens its page beside the list, as Writing does; ↓ goes on to the next of the folder's.
   const first = (await ids())[0]
