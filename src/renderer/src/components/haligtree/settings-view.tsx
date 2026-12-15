@@ -709,7 +709,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'book:<id>' and 'boo
           <Setting title="Smooth scrolling" note="The wheel and trackpad glide a page to a stop." more="Off, pages move as the Mac moves them. Either way a link or a key takes you straight there." keywords="scroll smooth glide wheel trackpad ease">
             <Switch aria-label="Smooth scrolling" checked={settings.smoothScroll !== false} onCheckedChange={(smoothScroll) => set({ smoothScroll })} />
           </Setting>
-          <Setting title="Style" note="How things are drawn in any theme: shape, lines, shadows and type." more="“Soft” is rounded and lifted on soft shadows. “Brutal” is square, outlined in the theme's ink, and stands on hard shadows. “Paper” is square, ruled with fine lines, with no shadows and serif headings." keywords="style brutal soft paper neobrutalism editorial grid serif square corners outline hard shadow">
+          <Setting title="Drawing style" note="How things are drawn in any theme: shape, lines, shadows and type." more="“Soft” is rounded and lifted on soft shadows. “Brutal” is square, outlined in the theme's ink, and stands on hard shadows. “Paper” is square, ruled with fine lines, with no shadows and serif headings." keywords="drawing style brutal soft paper neobrutalism editorial grid serif square corners outline hard shadow">
             <StylePicker className="-mr-1" />
           </Setting>
           <Setting title="App icon" note={`The icon ${APP_NAME} shows in the Dock.`} more="“Leaves” and “Gold leaves” are a gathering of leaves, as a commonplace book gathers the best lines." keywords="app icon dock logo mark gold leaves">
