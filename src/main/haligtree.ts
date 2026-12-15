@@ -606,6 +606,8 @@ const DEFAULTS = {
   gapDays: 7,
   // Closing the day: offered once an evening, after this hour.
   closeDay: true,
+  // Settings' theme tiles: pointing at one wears it for a moment. Off, so a pointer resting there as Settings opens changes nothing.
+  themePreview: false,
   // The strip round the sidebar and the page is dark (near black in a dark theme), so the page stands out on it (main.css).
   darkFrame: true,
   // The sidebar's rows straight on the window's ground, the page the one raised sheet (the owner, 29 Nov); off, the
