@@ -7,7 +7,7 @@
 //   the Terms and Check backs pages (from "What Haligtree can do" › "Try it": the other four kind pages, Notes, Tasks,
 //   Quotes and Links, have no way in at all, and the Inbox has no kind chips) · Inbox as tiles (Display › Small grid) · Tidy and Decide passes · Sort out the Inbox ·
 //   Read through (a row's "Read") · a note over the page · the Queue and its reader · Feed › Reading, Liked ·
-//   Questions › Answered, Looked up, Words · Gems as a grid · Sources as a grid · Archive › People and works · Tags list · Map · What's new ·
+//   Questions › Answered, Words · Gems as a grid · Sources as a grid · Archive › People and works · Tags list · Map · What's new ·
 //   Writing › a folder's Notes and Questions tabs · Files › Documents, Audio, Table · an EPUB in the reader ·
 //   "Open anything here".
 //   qa/run-one.sh out-x keep-walk
@@ -358,12 +358,12 @@ try {
     reached.add('feed:liked')
   })
 
-  // ---------- 10. Questions › Answered, Looked up, Words ----------
+  // ---------- 10. Questions › Answered, Words (Looked up folded into Words, cut list #69) ----------
   await chapter('Questions tabs', async () => {
     await keys('g', 'h')
     check('G H opens Questions', (await page()) === 'questions', await said())
     await footClear('Questions')
-    for (const [value, label] of [['answered', 'Answered'], ['looked', 'Looked up'], ['words', 'Words']]) {
+    for (const [value, label] of [['answered', 'Answered'], ['words', 'Words']]) {
       await glideCheck('questions', value, `Questions › ${label}`)
       check(`Questions › ${label} is on`, await chipOn('questions', value), await said())
       const ids = await rows()
@@ -375,7 +375,7 @@ try {
     }
     // ⌘Z after nothing changes nothing, and Esc leaves you on the page.
     await h.keyboard.press('Escape'); await wait(400)
-    check('Esc on a list stays on Questions', (await page()) === 'questions' || (await page()) === 'lookups')
+    check('Esc on a list stays on Questions', (await page()) === 'questions')
   })
 
   // ---------- 11. Gems as a grid, Sources as a grid ----------

@@ -53,7 +53,7 @@ import { HomeView } from './components/haligtree/home-view'
 import { PracticeAsked } from './components/haligtree/practice-now'
 import { LAST_PLACE } from './components/haligtree/resume-cards'
 import { ItemsView } from './components/haligtree/items-view'
-import { ASKED, QuestionTabs, QuestionsSaid, startQuestion, type Asked } from './components/haligtree/questions-view'
+import { ASKED, WordsView, startQuestion, type Asked } from './components/haligtree/questions-view'
 import { GoalsView, startGoal } from './components/haligtree/goals-view'
 import { QueueReader, QueueView } from './components/haligtree/queue-view'
 import { useQueue } from './lib/reading-queue'
@@ -270,7 +270,6 @@ const placeName = (view: View): string | null => {
   // Tasks' tabs and Questions' lists are pages of their own: each named, so a swipe back walks them one by one rather
   // than passing every one called "Tasks" (owner, 3 Dec: "why does back just jump me back to journal").
   if (TASK_PAGES.includes(view.id)) return ({ today: 'Today', tomorrow: 'Tomorrow', upcoming: 'Upcoming', later: 'Later', routines: 'Routines', alltasks: 'All', projects: 'Projects' } as Record<string, string>)[view.id] ?? null
-  if (view.id === 'lookups') return 'Looked up'
   if (view.id === 'questions') return ASKED.find((one) => one.id === (view.folder ?? 'open'))?.label ?? null
   const tab = view.tab
   if (!tab) return null
@@ -346,6 +345,8 @@ function landing(view: View): View {
   if (view.id === 'kind:practice') return { ...view, id: 'practices' }
   if (view.id.startsWith('kind:')) return { ...view, id: 'inbox', tab: 'sorted' }
   if (view.id === 'tomorrow' || view.id === 'week') return { ...view, id: 'upcoming' }
+  // Lookups, then Questions' Looked up: one Words tab with the word gems now.
+  if (view.id === 'lookups' || (view.id === 'questions' && view.folder === 'looked')) return { ...view, id: 'questions', folder: 'words' }
   // Stats' "Your month" and "Your year" are at the foot of the Month and Year pages now.
   if (view.id === 'stats' && (view.tab === 'month' || view.tab === 'year')) return { id: view.tab === 'month' ? 'monthpage' : 'yearpage' }
   if (view.id === 'design' && !DesignLanguage) return { id: 'home' }
@@ -494,9 +495,7 @@ const keep: Record<string, (capture: CaptureMeta) => boolean> = {
   // Nothing is destroyed: a discard lands here, and comes back from here.
   discarded: (capture) => capture.status === 'discarded',
   // Out of sight but kept: one moved to the Bin is in the Bin, not here.
-  archived: (capture) => !!capture.archivedAt && capture.status !== 'discarded',
-  // Every word or term looked up (Questions, Looked up): one kept asking is an open question now, listed there instead.
-  lookups: (capture) => capture.kind === 'word' && capture.status !== 'discarded' && capture.status !== 'question' && !capture.archivedAt
+  archived: (capture) => !!capture.archivedAt && capture.status !== 'discarded'
 }
 
 /**
@@ -603,14 +602,9 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
         <HomeView onOpen={(type, id) => (via('home'), go(type, id))} onView={(id, focus) => (via('home'), does.setView({ id, focus }, key))} />
       ) : view.id === 'discarded' ? (
         <BinView onOpen={go} focus={view.focus} />
-      ) : view.id === 'lookups' || (view.id === 'questions' && view.folder === 'looked') ? (
-        // Lookups are questions answered at once: Questions' Looked up list. An old link to Lookups lands here too.
-        // Its tabs float at the pane's foot, so they are no lead: as one they left the top line's left empty, the count
-        // pushed right behind a hairline (3 Dec). The count opens the line, as on Questions' other lists.
-        <>
-          <CapturesView title="Questions" lookups keep={keep.lookups} focus={view.focus} onOpen={go} said={<QuestionsSaid on="looked" />} />
-          <QuestionTabs on="looked" pick={(one) => does.setView({ id: 'questions', folder: one }, key)} />
-        </>
+      ) : view.id === 'questions' && view.folder === 'words' ? (
+        // Questions › Words: the words looked up and the word gems, one list (Looked up folded in, cut list #69).
+        <WordsView onOpen={go} onAsk={(one) => does.setView({ id: 'questions', folder: one }, key)} />
       ) : view.id === 'archived' ? (
         <ArchiveView onOpen={go} focus={view.focus} />
       ) : view.id === 'inbox' ? (
@@ -647,7 +641,7 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
       ) : view.id === 'nuggets' || view.id === 'questions' ? (
         // Questions are pages in Pages: sent to one, Writing opens with its "Questions" chip on.
         <ItemsView tier={view.id === 'nuggets' ? 'nugget' : 'article'} only={view.id === 'questions' ? 'questions' : undefined} focus={view.focus}
-          ask={view.id === 'questions' && (view.folder === 'answered' || view.folder === 'words') ? view.folder : 'open'} onAsk={view.id === 'questions' ? (one: Asked) => does.setView({ id: 'questions', folder: one }, key) : undefined}
+          ask={view.id === 'questions' && view.folder === 'answered' ? view.folder : 'open'} onAsk={view.id === 'questions' ? (one: Asked) => does.setView({ id: 'questions', folder: one }, key) : undefined}
           // Gone into to show the note open there (`reveal`), the folder is the place you are already at, not a step: the
           // note stays open and Back is as it was. Asked for (a press on a folder), it is a step of its own.
           folder={view.id !== 'questions' ? view.folder : undefined} onFolder={(id, reveal) => reveal
@@ -2206,7 +2200,7 @@ export function Home(): React.JSX.Element {
     const capture = found.capture ?? (!item && !task ? peekRead<CaptureMeta>('capture', view.focus) : undefined)
     // A list of captures (the Inbox) shows only a capture, and the Inbox a task: never
     // named by a gem or a page that has the same id (an older link's step did that: the tab named the gem over an empty Inbox).
-    if ((['inbox', 'all', 'lookups'].includes(view.id) || (view.id === 'questions' && view.folder === 'looked')) && !capture && !(task && ['inbox', 'all'].includes(view.id))) return null
+    if (['inbox', 'all'].includes(view.id) && !capture && !(task && ['inbox', 'all'].includes(view.id))) return null
     if (capture) {
       const kind = CAPTURE_TYPES.find((type) => type.id === capture.kind) ?? CAPTURE_TYPES[0]
       return { type: 'capture', id: capture.id, name: { title: taskName(capture.label).text || 'New note', icon: kind.icon, tint: kind.tint, private: !!capture.private, kind: kind.label } }
@@ -2433,7 +2427,7 @@ export function Home(): React.JSX.Element {
   const placesTo = (key?: string): Action[] => [
     ...SECTIONS.map((section) => ({ label: `Go to ${section.label}`, hint: pageSaid(section.id), keys: `G ${section.key.toUpperCase()}`, run: () => setView({ id: section.id }, key) })),
     // The Tasks row's other tabs, and the pages that are a chip or a menu line now: still a G and a letter away.
-    ...([['Upcoming', 'upcoming', 'U'], ['Later', 'later', 'Z'], ['Routines', 'routines', 'O'], ['All tasks', 'alltasks', '*'], ['Eisenhower matrix', 'matrix', 'Q'], ['Questions: Looked up', 'lookups', '.']] as const).map(([name, id, letter]) => ({ label: `Go to ${name}`, hint: pageSaid(id), keys: `G ${letter}`, run: () => setView({ id }, key) }))
+    ...([['Upcoming', 'upcoming', 'U'], ['Later', 'later', 'Z'], ['Routines', 'routines', 'O'], ['All tasks', 'alltasks', '*'], ['Eisenhower matrix', 'matrix', 'Q'], ['Questions: Words', 'lookups', '.']] as const).map(([name, id, letter]) => ({ label: `Go to ${name}`, hint: pageSaid(id), keys: `G ${letter}`, run: () => setView({ id }, key) }))
   ]
 
   /** What a pane's page asks of the window, the same functions for the window's whole life (useNewest). */
