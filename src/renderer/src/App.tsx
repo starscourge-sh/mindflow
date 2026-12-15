@@ -51,8 +51,7 @@ import { OptionsMenu, PointMenu, type Section } from './components/haligtree/opt
 import { useZen } from './lib/zen'
 import { ReadThrough, type Readable } from './components/haligtree/read-through'
 import { Passes, openPass } from './components/haligtree/pass'
-import { assetsOf } from './lib/document'
-import { tagsOf, type TokenPattern } from './extensions/tokens'
+import { type TokenPattern } from './extensions/tokens'
 import { KeptPanel } from './components/haligtree/kept-panel'
 import { startQuestion } from './components/haligtree/questions-view'
 import { clueInto } from './components/haligtree/pinned-questions'
@@ -651,7 +650,6 @@ export default function App(): React.JSX.Element {
   const [outline, setOutline] = useStoredFlag('outline')
   // The note's first line while it is scrolled out of sight, for the top bar.
   const [topTitle, setTopTitle] = useState<string | null>(null)
-  const [source, setSource] = useState(false)
   const [details, setDetails] = useState(false)
   // ⇧⌘D: the open capture's details, in the prompt (⌘I stays italic).
   useEffect(() => {
@@ -2557,7 +2555,6 @@ export default function App(): React.JSX.Element {
             { label: outline ? 'Hide the outline' : 'Show the outline', hint: 'The note’s headings, to jump between them', cue: outline ? 'off' : 'on', run: () => (setOutline(!outline), quietly(() => setOutline(outline))) },
             { label: 'Fold every heading', hint: 'In the note in front: only its headings show', cue: null, run: () => void (foldEverything(true) || chime('nope')) },
             { label: 'Unfold every heading', hint: 'In the note in front: everything under its headings shows again', cue: null, run: () => void (foldEverything(false) || chime('nope')) },
-            { label: source ? 'Hide the source' : 'Show the source', hint: 'The note as JSON, for the technical', keys: '⌘E', cue: null, run: () => setSource(!source) },
             { label: vim ? 'Turn vim keys off' : 'Turn vim keys on', hint: vim ? 'Keys type as they usually do' : 'Move and edit with Vim’s keys: Esc, then h, j, k, l', cue: vim ? 'off' : 'on', run: () => (setVim(!vim), toast(vim ? 'Vim keys off' : 'Vim keys on', () => setVim(vim))) },
             { label: hideButtons ? 'Show the buttons again' : 'Hide the buttons', hint: hideButtons ? 'Every button shows all the time' : 'Until you point at them', keys: '⌥⌘,', cue: hideButtons ? 'off' : 'on', run: () => setHideButtons(!hideButtons) },
             { label: counting ? 'Hide the word count' : 'Show the word count', hint: 'Under the note', cue: counting ? 'off' : 'on', run: () => (setCounting(!counting), quietly(() => setCounting(counting))) },
@@ -2685,9 +2682,7 @@ export default function App(): React.JSX.Element {
                 { label: 'Auto-size', hint: 'Grows as you write', on: small.auto, set: (auto: boolean) => setSmallSwitch({ auto }) },
                 { label: 'Steps aside', hint: 'When you click past it, close by', on: small.aside, set: (aside: boolean) => setSmallSwitch({ aside }) },
                 { label: 'Keep on top', hint: 'Over other apps, as quick capture is', on: small.top, set: (top: boolean) => setSmallSwitch({ top }) }
-              ] : []),
-              // For the technical: the note open, as JSON.
-              ...(hasNote ? [{ label: 'Raw data', hint: 'The note as JSON, for the technical', on: source, keys: '⌘E', set: setSource }] : [])
+              ] : [])
             ] },
             { label: 'Window', items: [
               { label: editing || reading || hasContent(body) ? 'Open in main window' : 'Open the main window', keys: '⌘O', run: () => void promote() },
@@ -2843,7 +2838,6 @@ export default function App(): React.JSX.Element {
                 // row under the writing's room it floated mid-box, a blank of three lines over it and two rows under it.
                 ? <LeftoverChip underWords doc={leftover} onBack={leftoverBack} onDrop={dropLeftover} className="flex items-center px-[4.75rem] pt-2" />
                 : definition && <DefineGhost definition={meaningWaits ? { ...definition, state: 'looking' } : definition} onKeep={keepDefinition} onHide={hideDefinition} picked={chosen} mode={meanings === 'off' ? 'one-word' : meanings} onFix={(fix) => definition && fixIn(editorRef.current, definition.word, fix)} />}
-              onSource={() => setSource((open) => !open)}
               // A tag opens its page in the main window, as a note link opens there.
               onTag={(tag) => (chime('open'), window.api.openInHome('tag', tag))}
               onChange={(doc, editor) => {
@@ -3103,7 +3097,6 @@ export default function App(): React.JSX.Element {
             )}
           </motion.div>
           <PointMenu at={noteMenuAt} onClose={() => setNoteMenuAt(null)} sections={[noteSection]} />
-          <SourceDrawer open={source} doc={body} onOpenChange={setSource} />
           {editing && <DetailsDrawer open={details} id={editing.id} captures={captures} onOpenChange={setDetails} onOpen={openAny} />}
           {/* No list in sight (the pill, the box with its panel shut): F, off the writing, still opens the Inbox's Display, as a sheet over the box. */}
           {(focus || !panelDrawn) && !welcoming && <InboxDisplay captures={captures} onOpen={setSheetUp} />}
@@ -3269,77 +3262,6 @@ function DetailsDrawer({ open, id, captures, onOpenChange, onOpen }: {
   )
 }
 
-/**
- * The document as JSON, in a drawer off the right edge.
- *
- * Beside the note rather than over it: the editor's own source panel takes the
- * window, and reading the shape of what you wrote while you cannot see what you
- * wrote is not much use. It is fed by `onChange`, so it is whatever the editor
- * last handed over.
- */
-const SourceDrawer = ({
-  open,
-  doc,
-  onOpenChange
-}: {
-  open: boolean
-  doc: JSONContent | null
-  onOpenChange: (open: boolean) => void
-}): React.JSX.Element => (
-  <Sheet open={open} onOpenChange={onOpenChange}>
-    <SheetContent side="right" className="gap-0 p-0"
-      // Closed, the keys go back to the writing, so ⌘E opens it again.
-      onCloseAutoFocus={(event) => {
-        event.preventDefault()
-        document.querySelector<HTMLElement>('.tiptap.ProseMirror')?.focus()
-      }}
-      // ⌘E closes it as it opened it.
-      onKeyDown={(event) => {
-        if (event.metaKey && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'e') {
-          event.preventDefault()
-          onOpenChange(false)
-        }
-      }}
-    >
-      <SheetHeader className="border-b p-4">
-        <SheetTitle className="text-sm">Source</SheetTitle>
-        <SheetDescription className="sr-only">
-          The note as the editor last handed it over.
-        </SheetDescription>
-      </SheetHeader>
-      {/* What the note uses, before what it is: its tags, and the files a
-          backup has to carry with it. */}
-      {doc && (tagsOf(doc).length > 0 || assetsOf(doc).length > 0) && (
-        <div className="border-b p-2 pb-3">
-          {tagsOf(doc).length > 0 && (
-            <Island compact title="Tags">
-              <p className="px-2 py-1.5 text-control text-foreground">{tagsOf(doc).map((tag) => `#${tag.value}${tag.count > 1 ? ` ×${tag.count}` : ''}`).join('  ')}</p>
-            </Island>
-          )}
-          {assetsOf(doc).length > 0 && (
-            // What the note holds besides words, as you would know them: a picture by its look, a file by its name. The
-            // store names them by a hash of their bytes, which means nothing to read.
-            <Island compact title="Pictures and files">
-              <ul className="flex flex-wrap gap-2 p-2">
-                {assetsOf(doc).map((asset) => (
-                  <li key={asset.src} className="flex min-w-0 items-center gap-2">
-                    {asset.kind === 'image'
-                      ? <img src={asset.src} alt="" className="size-12 rounded-md border object-cover" />
-                      : <span className="max-w-48 truncate rounded-md border px-2 py-1 text-control">{asset.name ?? 'File'}</span>}
-                  </li>
-                ))}
-              </ul>
-            </Island>
-          )}
-        </div>
-      )}
-      <pre className="flex-1 overflow-auto p-4 text-xs leading-relaxed break-words whitespace-pre-wrap">
-        {doc ? JSON.stringify(doc, null, 2) : ''}
-      </pre>
-    </SheetContent>
-  </Sheet>
-)
-
 /** Captures lifted out of the note being written, waiting for it to be saved. */
 // Kept beside the draft, so quitting with a draft does not lose its links.
 const lifted: string[] = (() => {
@@ -3387,7 +3309,6 @@ const CapturePrompt = ({
   onReady,
   onOpenNote,
   from,
-  onSource,
   onTag,
   onTitleOut,
   after,
@@ -3401,7 +3322,6 @@ const CapturePrompt = ({
   after?: React.ReactNode
   /** A line under the words already offers the word's fix (a Word being defined): the spelling pill stays away, so two suggestions never stack. */
   quietSpelling?: boolean
-  onSource: () => void
   /** What the editor lights up: tags, and a todo's date and priority words. */
   tokens?: TokenPattern[]
   /** The first line went out of sight (its words), or came back (null). */
@@ -3451,7 +3371,8 @@ const CapturePrompt = ({
         defaultContent={initial}
         tokens={tokens}
         onTokenClick={(token) => token.name === 'tag' && onTag(token.value)}
-        onToggleSource={onSource}
+        // ⌘E opens no source here: the note as JSON is a developer's view, not the box's (cut list #120).
+        onToggleSource={() => undefined}
         // documentId={note ? `doc-${note.id}` : null}
         foldKey={from ? `capture-${from}` : undefined}
 
