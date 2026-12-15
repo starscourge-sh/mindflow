@@ -28,7 +28,7 @@ import { MORE_STEP } from './show-more'
 import { IslandBox, useFold } from './islands'
 import { RowMenu, type RowItem } from './row-menu'
 import { AddPopover, DraftMark, OpenPopover, addLines as addMenu, daysOf, placeKey, placeOf, stayPut, useLeaving, type Add, type Opened } from './cal-add'
-import { MonthPlan, MonthShowMenu, Passing, clickOpens, type DayPicture } from './month-plan'
+import { MonthPlan, MonthShowMenu, Passing, clickOpens, makePassing, type DayPicture } from './month-plan'
 import type { Media } from '../../../../main/media'
 import { PeriodSteps } from './periods-view'
 import { crossLevels, crossed, usePinchLevels, type Way } from './cal-pinch'
@@ -436,7 +436,9 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
     // to "3 days · …": the short forms keep their numbers whole (the month is in the title above, the dates on the days' heads).
     : weeksSaid(anchor, narrow)
   // In Month the heading follows the run as it scrolls, drawn on its own (month-plan.tsx, `Passing`): the page is drawn again only once it rests.
-  const passing = (say: (month: Dayjs) => string, otherwise: string): React.ReactNode => mode === 'month' ? <Passing fallback={anchor.startOf('month')} say={say} /> : otherwise
+  // This Calendar's own: a second Calendar beside it names its own month.
+  const [run] = useState(makePassing)
+  const passing = (say: (month: Dayjs) => string, otherwise: string): React.ReactNode => mode === 'month' ? <Passing of={run} fallback={anchor.startOf('month')} say={say} /> : otherwise
   const subtitle = said(false)
   // The day being looked at, for anything new without a day of its own ("+ New event", either tab; ⌘K's "New task"):
   // today while it is in view, otherwise the day picked (the small month, a day's head, "Go to"), never just the grid's first day.
@@ -987,7 +989,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
                 <Kept still={!top} of={`${one.mode} ${dayKey(one.anchor)}`}>
                 {one.mode === 'month' ? (
                   <div className="flex min-h-0 flex-1 flex-col p-3">
-                    <MonthPlan bare month={one.anchor} tasks={dayTasks} onOpen={onOpen} pictures={dayPictures} fresh={freshHere} onPut={isFreshNow} extraSaid={[eventsSaid, barsSaid, linesSaid, freshHere?.join(), study, goalsOn, layers.calendars, top && draftAt ? `${draftAt.day}|${draftAt.until ?? ''}|${draftAt.kind}|${draftColor}` : '']}
+                    <MonthPlan bare passing={run} month={one.anchor} tasks={dayTasks} onOpen={onOpen} pictures={dayPictures} fresh={freshHere} onPut={isFreshNow} extraSaid={[eventsSaid, barsSaid, linesSaid, freshHere?.join(), study, goalsOn, layers.calendars, top && draftAt ? `${draftAt.day}|${draftAt.until ?? ''}|${draftAt.kind}|${draftColor}` : '']}
                       // A double-click on a day: an event there, all day, written in the popover beside its draft. A task in the month opens in that popover by a click.
                       onSide={setPanel} onTask={openTask} onAddDay={(day) => openAdd({ day, minute: null, length: 0, kind: 'event' })}
                       onPickDay={setPickedDay} dayMenu={(day) => addLines(day, null)}

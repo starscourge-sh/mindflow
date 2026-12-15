@@ -140,7 +140,9 @@ export function MonthShowMenu({ children }: { /** More lines under the switches:
  * the month named above changing as a month's first week reaches the top.
  * Sideways swipes are never the month's: they are Back and Forward.
  */
-export function MonthPlan({ tasks, onDay, onSide, onTask, onAddDay, onOpen, onWeek, onMonth, onShown, month: held, bare = false, dayExtra, extraSaid = [], bars = [], onPickDay, dayMenu, onDrawDays, pictures, fresh, onPut, weekSaid }: {
+export function MonthPlan({ passing, tasks, onDay, onSide, onTask, onAddDay, onOpen, onWeek, onMonth, onShown, month: held, bare = false, dayExtra, extraSaid = [], bars = [], onPickDay, dayMenu, onDrawDays, pictures, fresh, onPut, weekSaid }: {
+  /** The Calendar's own heading month, which its run tells as it scrolls (`makePassing`). */
+  passing?: PassingMonth
   /** A task carried onto a day here: its id, for that day to keep it in sight (`fresh`). */
   onPut?: (id: string) => void
   /** What was just made or put on a day here (an event's key or a task's id), newest first: in its day, the newest of them keeps a line in sight, first. Told in `extraSaid` too. */
@@ -462,7 +464,7 @@ export function MonthPlan({ tasks, onDay, onSide, onTask, onAddDay, onOpen, onWe
         {bare
           // The weeks grow and shrink with a pinch (cal-pinch.ts) inside this frame: the day names over them stay put.
           ? <div className="flex min-h-0 flex-1 flex-col overflow-clip">
-              <WeekRun body={body} row={row} held={held ?? month} still={still} bars={bars} lines={linesIn} sign={sign}
+              <WeekRun passing={passing ?? UNHEARD} body={body} row={row} held={held ?? month} still={still} bars={bars} lines={linesIn} sign={sign}
                 onShown={(to) => (setShown(to), onShown?.(to))} week={week} />
             </div>
           : <div ref={body} data-month-scroll className="relative min-h-0 overflow-hidden" style={{ height: 'max(40.5rem, calc(100vh - 22rem))' }}>{sixWeeks()}</div>}
@@ -519,8 +521,13 @@ const RunWeek = memo(function RunWeek({ index, row, room, laid, week }: { index:
 }, (a, b) => a.index === b.index && a.row === b.row && a.room === b.room && a.said.length === b.said.length && a.said.every((one, at) => one === b.said[at]))
 type Laid = ReturnType<typeof layBars>
 type WeekDraw = (monday: Dayjs, room: number, laid: Laid, shown: Dayjs | null, edge: boolean, place?: React.CSSProperties) => React.JSX.Element
-/** The month at the top of the Calendar's run while it scrolls, for its heading alone to follow; null when no run is up. */
-const passing = (() => {
+/**
+ * The month at the top of one Calendar's run while it scrolls, for its own heading alone to follow; null when no run is
+ * up. One for each Calendar (made by its page, `makePassing`): one for the whole window, two Calendars side by side
+ * each named the other's month, and the one closed took the heading of the one left with it (the owner, 15 Dec).
+ */
+export type PassingMonth = { get: () => Dayjs | null; set: (to: Dayjs | null) => void; listen: (one: () => void) => () => void }
+export const makePassing = (): PassingMonth => {
   let now: Dayjs | null = null
   const heard = new Set<() => void>()
   return {
@@ -528,10 +535,12 @@ const passing = (() => {
     set: (to: Dayjs | null): void => void (now?.format('YYYY-MM') !== to?.format('YYYY-MM') && ((now = to), heard.forEach((one) => one()))),
     listen: (one: () => void): (() => void) => (heard.add(one), () => void heard.delete(one))
   }
-})()
+}
+/** A run with no heading of its own to tell (the Journal's month). */
+const UNHEARD = makePassing()
 /** The month the run is passing, or `fallback`: what the Calendar's heading says in Month, drawn alone as the run scrolls. */
-export function Passing({ fallback, say }: { fallback: Dayjs; say: (month: Dayjs) => string }): string {
-  return say(useSyncExternalStore(passing.listen, passing.get) ?? fallback)
+export function Passing({ fallback, say, of }: { fallback: Dayjs; say: (month: Dayjs) => string; of: PassingMonth }): string {
+  return say(useSyncExternalStore(of.listen, of.get) ?? fallback)
 }
 /** Where the run was, kept for the page opened again on the same month: the week at its top. */
 let kept: { month: string; index: number } | null = null
@@ -543,7 +552,9 @@ let kept: { month: string; index: number } | null = null
  * again; the page above is told the month once the run comes to rest. Asked for another month
  * (the arrows, Today, a key), it glides there, or is there at once by a key or with Motion off or Reduce motion.
  */
-function WeekRun({ body, row, held, still, bars, lines, sign, onShown, week }: {
+function WeekRun({ body, row, held, still, bars, lines, sign, onShown, week, passing }: {
+  /** This Calendar's own heading month, told as the run passes each month. */
+  passing: PassingMonth
   body: React.RefObject<HTMLDivElement | null>
   row: number
   held: Dayjs
@@ -599,6 +610,28 @@ function WeekRun({ body, row, held, still, bars, lines, sign, onShown, week }: {
     rest.current = top
     placed.current = true
   }, [row]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The box laid out afresh keeps no scroll: its pane hidden and shown again, or moved in the page (a second Calendar
+  // opened beside it, the split closed), the browser has it back at its top, January 1900, and tells no scroll, so the
+  // weeks drawn (around the week it rests on) were far above what it showed: a blank grid under the day names, Today
+  // too (the owner, 15 Dec). Each time the box is laid out again or comes back into sight, at rest, it is put back on
+  // the week it rests on.
+  const putBack = (): void => {
+    const el = body.current
+    if (!el || !row || !placed.current || gliding.current || landing.current || touching.current || moving.current) return
+    if (Math.abs(el.scrollTop - rest.current * row) > 0.5) el.scrollTop = rest.current * row
+  }
+  const back = useRef(putBack)
+  back.current = putBack
+  useEffect(() => {
+    const el = body.current
+    if (!el) return
+    const again = (): void => back.current()
+    const sized = new ResizeObserver(again)
+    const seen = new IntersectionObserver(again)
+    sized.observe(el)
+    seen.observe(el)
+    return () => (sized.disconnect(), seen.disconnect())
+  }, [body])
   // When the wheel last moved (a trackpad's glide sends wheel events too), and the frame that waits for it to go quiet.
   const wheeled = useRef(-Infinity)
   // Over the weeks while they move, so the days under the pointer do not light up and tip as they pass: one element
@@ -624,7 +657,9 @@ function WeekRun({ body, row, held, still, bars, lines, sign, onShown, week }: {
   // one (lib/snap.ts): a second press turns it on its way, a touch or the wheel stops it where it is.
   useEffect(() => {
     const el = body.current
-    if (!el || !row || heldKey === named.current) return
+    if (!el || !row) return
+    // Sent to the month it already names ("Today" in this month): where it rests, put back if the box has lost it.
+    if (heldKey === named.current) return putBack()
     named.current = heldKey
     setDim(heldKey)
     passing.set(held.startOf('month'))
@@ -653,7 +688,7 @@ function WeekRun({ body, row, held, still, bars, lines, sign, onShown, week }: {
       if (landed) end.current(true, false)
     }, CALM)
     if (one.running) landing.current = one
-  }, [heldKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [heldKey, held]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const el = body.current
     if (!el) return
