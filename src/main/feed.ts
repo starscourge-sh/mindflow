@@ -86,8 +86,8 @@ export type Feed = { day: string; posts: FeedPost[]; safe: boolean }
 /** The Feed's side column: who and what has gone quiet, and the tags you wrote most this week. Never anything about other people. */
 /** A post in Liked: the day you last liked it, and how many times in all. */
 export type LikedPost = FeedPost & { likedOn: string; likes: number }
-/** Liked's count: how many posts you have liked, and how many notes they are. */
-export type LikedSide = { total: number; notes: number }
+/** Liked's strip and side: likes per week over the last year (Monday first), what you keep liking, and a year ago today. */
+export type LikedSide = { total: number; notes: number; weeks: { start: string; n: number }[]; tags: { tag: string; n: number }[]; sources: { name: string; n: number }[]; yearAgo: LikedPost[]; yearAgoExact: boolean }
 export type FeedSide = { quiet: { kind: 'source' | 'tag'; name: string; last: string }[]; week: { tag: string; n: number }[] }
 
 /** Cut at a word, with one ellipsis, and only when it runs long. */
@@ -273,6 +273,7 @@ export function registerFeed(): void {
   // What the Feed may show and how it reads it: book-feed.ts, the same code the reading thread runs.
   const book = bookFeed(db)
   const takes = (): Takes => ({ pages: feedTakesPages(), private: feedTakesPrivate(), dials: backAll(comeBackDials()) })
+  const filingTags = (): Set<string> => book.filingTags(takes())
   const { words, tagsOfRow, linksOf, lookUp } = book
   // A highlight's way back into its PDF or web page, for a post, a quoted one or a Liked one opened by its id.
   ipcMain.handle('haligtree:feed:highlight', (_event, id: string): string | null => lookUp(`highlight:${String(id)}`)?.href ?? null)
@@ -450,9 +451,44 @@ export function registerFeed(): void {
     })
     return { posts, more: rows.length > limit }
   })
+  /** Where in the list a week starts: how many notes were last liked after it. */
+  ipcMain.handle('haligtree:feed:liked-at', (_event, end: string): number =>
+    (db.prepare(`select count(*) as n from (${LIKED}) where day >= ?`).get(end) as { n: number }).n)
   ipcMain.handle('haligtree:feed:liked-side', (): LikedSide => {
-    if (gate().blackout) return { total: 0, notes: 0 }
-    return db.prepare("select count(*) as total, count(distinct key) as notes from feed_reacts where reaction = 'like'").get() as LikedSide
+    const none: LikedSide = { total: 0, notes: 0, weeks: [], tags: [], sources: [], yearAgo: [], yearAgoExact: false }
+    if (gate().blackout) return none
+    const all = db.prepare("select key, day from feed_reacts where reaction = 'like'").all() as { key: string; day: string }[]
+    if (!all.length) return none
+    // Fifty-two weeks, Monday first, the newest last.
+    const monday = dayjs().subtract((dayjs().day() + 6) % 7, 'day').startOf('day')
+    const weeks = Array.from({ length: 52 }, (_, at) => ({ start: dayKey(monday.subtract(51 - at, 'week')), n: 0 }))
+    for (const one of all) {
+      const day = dayjs(one.day).startOf('day')
+      const at = 51 - Math.round(monday.diff(day.subtract((day.day() + 6) % 7, 'day'), 'day') / 7)
+      if (at >= 0 && at < 52) weeks[at].n += 1
+    }
+    // What you keep liking: tags and sources across every liked note, each note counted once.
+    const keys = [...new Set(all.map((one) => one.key))]
+    const tags = new Map<string, number>()
+    const filing = filingTags()
+    const sources = new Map<string, { name: string; n: number }>()
+    for (const key of keys) {
+      const row = likedRow(key)
+      if (!row || row.type === 'day') continue
+      for (const tag of tagsOfRow(row)) if (tag !== 'bit' && tag !== LEARN_TAG && !filing.has(tag.toLowerCase())) tags.set(tag, (tags.get(tag) ?? 0) + 1)
+      const who = row.who?.trim()
+      if (who) sources.set(who.toLowerCase(), { name: sources.get(who.toLowerCase())?.name ?? who, n: (sources.get(who.toLowerCase())?.n ?? 0) + 1 })
+    }
+    // A year ago today, or else that week: what you liked then, back in front of you.
+    const then = dayjs().subtract(1, 'year')
+    const near = (db.prepare("select key, day from feed_reacts where reaction = 'like' and day between ? and ? order by abs(julianday(day) - julianday(?)), rowid desc").all(dayKey(then.subtract(3, 'day')), dayKey(then.add(3, 'day')), dayKey(then)) as { key: string; day: string }[])
+    const yearAgo = near.flatMap((one): LikedPost[] => { const row = likedRow(one.key); return row ? [{ ...likedPost(row, 1), likedOn: one.day, likes: 1 }] : [] }).slice(0, 2)
+    return {
+      total: all.length, notes: keys.length, weeks,
+      tags: [...tags].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 5).map(([tag, n]) => ({ tag, n })),
+      sources: [...sources.values()].filter((one) => one.n >= 2).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)).slice(0, 3),
+      yearAgo, yearAgoExact: yearAgo.some((one) => one.likedOn === dayKey(then))
+    }
   })
   // Unliked in Liked: every like of it goes and its pull back comes off; Undo puts each like and the pull back as they were.
   ipcMain.handle('haligtree:feed:unlike', (_event, key: string): { rows: { day: string; was: string | null }[]; weight: number | null } => {

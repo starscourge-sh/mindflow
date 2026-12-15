@@ -1,22 +1,29 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { yearMarks } from '@/lib/liked-years'
 import { Orb } from './orb'
 import { ArrowUpRight, Heart } from 'lucide-react'
 
-import { call, unloaded, unread, useLive } from '@/lib/haligtree'
+import { call, splitTags, unloaded, unread, useLive } from '@/lib/haligtree'
 import { chime } from '@/lib/sound'
 import { cn } from '@/lib/cn'
 import { useHere } from '@/lib/split'
 import { openItems } from '@/lib/open-ways'
 import { dayjs, num, plural } from '../../../../main/dates'
 import type { LikedPost, LikedSide } from '../../../../main/feed'
-import { Page, Tip, toast, typing } from './ui'
+import { Page, Tip, openTag, toast, typing } from './ui'
 import { RowMenu, copyLinkItem, type MenuItem } from './row-menu'
+import { Avatar } from './avatar'
+import { openSource } from '@/lib/sources'
+import { distinctInitials } from '@/lib/people'
 import { dayLinkName } from './day-view'
-import { FeedColumns, FeedHeading, FeedSaid, Post, written } from './feed-view'
+import { FeedColumns, FeedHeading, FeedSaid, Post, SideCard, kindWord, written } from './feed-view'
+import { quoted } from '../../../../main/clip'
 
 /**
  * Liked: every post you hearted in the Feed, newest like first, in the Feed's
- * own post look, grouped by when you liked it. Read a page at a time as you scroll, so three thousand likes
+ * own post look, grouped by when you liked it. A strip of the last year's
+ * weeks over it, and beside it what you keep liking and what you liked a year
+ * ago today. Read a page at a time as you scroll, so three thousand likes
  * cost no more to open than thirty.
  */
 const PAGE = 30
@@ -25,9 +32,9 @@ const keyOf = (post: LikedPost): string => `${post.type}:${post.id}`
 /** Where a post opens: a question or a page is a gem's row. */
 const openType = (post: LikedPost): string => (post.type === 'question' || post.type === 'article' ? 'nugget' : post.type)
 const readSide = (): Promise<LikedSide> => call<LikedSide>('feed:liked-side')
-const NO_SIDE = unread<LikedSide>({ total: 0, notes: 0 })
+const NO_SIDE = unread<LikedSide>({ total: 0, notes: 0, weeks: [], tags: [], sources: [], yearAgo: [], yearAgoExact: false })
 
-/** Monday of this week, the groups' week. */
+/** Monday of this week, the strip's and the groups' week. */
 const thisMonday = (): dayjs.Dayjs => dayjs().subtract((dayjs().day() + 6) % 7, 'day').startOf('day')
 /** When you liked it, in words: "Liked today", "Liked 3 days ago", then the date. */
 export const likedWords = (day: string): string => {
@@ -53,13 +60,17 @@ export function FeedLiked({ tabs, onOpen }: { tabs: React.ReactNode; onOpen: (ty
   // database brought the post straight back (L on a row seemed to do nothing).
   const gone = useRef(new Set<string>())
   const [cursor, setCursor] = useState(-1)
+  const [target, setTarget] = useState<{ start: string; end: string } | null>(null)
   const root = useRef<HTMLDivElement>(null)
   const here = useHere()
 
-  const load = useCallback(async (count = PAGE, fresh = false): Promise<void> => {
+  // Where the list shown starts: 0 from the newest, or a week far back jumped to, read from there.
+  const [first, setFirst] = useState(0)
+  const load = useCallback(async (count = PAGE, fresh = false, at = 0): Promise<void> => {
     if (busy.current) return
     busy.current = true
-    const from = fresh ? 0 : read.current
+    if (fresh) setFirst(at)
+    const from = fresh ? at : read.current
     const page = await call<{ posts: LikedPost[]; more: boolean }>('feed:liked', from, count)
     read.current = from + count
     const kept = page.posts.filter((one) => !gone.current.has(keyOf(one)))
@@ -96,6 +107,25 @@ export function FeedLiked({ tabs, onOpen }: { tabs: React.ReactNode; onOpen: (ty
     }, 'success', undefined, { type: openType(post), id: post.id, title })
   }
 
+  // A week clicked in the strip: read on to it if it is near, or else read from that week alone (never every like
+  // between), and the first post liked that week (or the nearest before it) comes to the cursor.
+  const jump = async (start: string): Promise<void> => {
+    chime('page')
+    const end = dayjs(start).add(7, 'day').format('YYYY-MM-DD')
+    const offset = await call<number>('feed:liked-at', end)
+    if (offset < first || offset > read.current + PAGE) await load(PAGE, true, offset)
+    else if (offset + PAGE > read.current) await load(offset + PAGE - read.current)
+    setTarget({ start, end })
+  }
+  useLayoutEffect(() => {
+    if (!target || !posts) return
+    const at = posts.findIndex((one) => one.likedOn < target.end)
+    setTarget(null)
+    if (at < 0) return
+    setCursor(at)
+    root.current?.querySelector(`[data-liked-row="${at}"]`)?.scrollIntoView({ block: 'start' })
+  }, [target, posts])
+
   // J and K move, L unlikes, Enter opens: the list's own keys, as Close the day's.
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
@@ -129,12 +159,20 @@ export function FeedLiked({ tabs, onOpen }: { tabs: React.ReactNode; onOpen: (ty
   const said = <FeedSaid data-liked-holds>{side.total ? `${likesSaid(side.total)} on ${plural(side.notes, 'post')}` : 'No likes yet'}</FeedSaid>
   return (
     <Page title="Feed" waiting={waiting} lead={tabs} search={said}>
-      <FeedColumns side={null}>
+      {/* A narrow column of likes with the side column beside it, as a social feed. */}
+      <FeedColumns side={side.total > 0 ? <LikedSideColumn side={side} onOpen={open} /> : null}>
       <div ref={root} data-feed-liked className="flex min-w-0 flex-col px-5 pt-4 pb-16">
           {!posts?.length && !side.total ? (
             <p data-liked-empty className="py-10 text-body text-foreground">Nothing liked yet. Tap the heart on a post in Notes and it is kept here, the newest first.</p>
           ) : (
             <>
+              {side.weeks.length > 0 && <WeekStrip weeks={side.weeks} onWeek={(start) => void jump(start)} />}
+              {first > 0 && (
+                <button type="button" data-liked-newest onClick={() => (chime('page'), void load(PAGE, true, 0))}
+                  className="mt-4 flex h-8 w-fit items-center gap-1.5 self-center rounded-md border px-3 text-control font-medium text-foreground transition-colors hover:bg-foreground/[0.05]">
+                  Back to the newest likes
+                </button>
+              )}
               <ol className="flex flex-col">
                 {(posts ?? []).map((post, at) => {
                   const group = groupOf(post.likedOn)
@@ -186,5 +224,94 @@ function LikedDay({ post, onOpen, onUnlike }: { post: LikedPost; onOpen: () => v
         </button>
       </Tip>
     </div>
+  )
+}
+
+/**
+ * Likes each week over the last year, one mark a week, newest on the right:
+ * what it shows in words above it, the months under it, and a click on a week
+ * takes the list there.
+ */
+function WeekStrip({ weeks, onWeek }: { weeks: LikedSide['weeks']; onWeek: (start: string) => void }): React.JSX.Element {
+  const most = Math.max(1, ...weeks.map((one) => one.n))
+  const year = weeks.reduce((sum, one) => sum + one.n, 0)
+  const years = yearMarks(weeks.map((one) => one.start))
+  const top = weeks.reduce((best, one) => (one.n > best.n ? one : best), weeks[0])
+  const point = !year ? 'No likes in the last year' : `${likesSaid(year)} in the last year, the most in the week of ${written(top.start)} (${num(top.n)})`
+  return (
+    <section data-liked-strip aria-label="Likes each week, the last year" data-chart="liked-weeks" className="mf-chart mb-2">
+      <p className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <span className="mf-chart-title">Likes each week, the last year</span>
+        <span data-liked-point className="text-control text-foreground">{point}</span>
+      </p>
+      <div className="mt-3 flex h-12 items-end gap-[2px]">
+        {weeks.map((one) => (
+          <Tip key={one.start} label={`Week of ${written(one.start, true)}: ${likesSaid(one.n)}`}>
+            <button type="button" data-liked-week={one.start} data-liked-week-n={one.n} disabled={!one.n} onClick={() => onWeek(one.start)}
+              className="group flex h-full min-w-0 flex-1 cursor-pointer items-end justify-center disabled:cursor-default">
+              {/* Pills of the one ink every chart uses, lighter at rest and full under the pointer; a week with none a faint stub. */}
+              <span {...(one.n ? { 'data-mark': '' } : {})} className={cn('block w-full max-w-1.5 rounded-full transition-opacity', one.n ? 'bg-foreground opacity-75 group-hover:opacity-100' : 'bg-foreground/10')}
+                style={{ height: one.n ? `max(6px, ${(one.n / most) * 100}%)` : '2px' }} />
+            </button>
+          </Tip>
+        ))}
+      </div>
+      <div aria-hidden className="relative mt-1 flex gap-[2px] text-meta text-muted-foreground">
+        {weeks.map((one, at) => {
+          const month = dayjs(one.start).add(3, 'day')
+          const first = at > 0 && month.month() !== dayjs(weeks[at - 1].start).add(3, 'day').month()
+          // A name starting in the last few weeks would run past the card's edge: it ends at the strip's end instead.
+          const late = at >= weeks.length - 4
+          return <span key={one.start} className={`h-4 min-w-0 flex-1 ${late ? '' : 'relative'}`}>{first && <span className={`absolute whitespace-nowrap ${late ? 'right-0' : 'left-0'}`}>{month.format('MMM')}</span>}</span>
+        })}
+      </div>
+      {/* The year on its own line, under each January and where the strip starts when that is not just before one (lib/liked-years.ts). */}
+      <div aria-hidden data-liked-years className="relative flex gap-[2px] text-meta font-medium text-muted-foreground">
+        {weeks.map((one, at) => {
+          const month = dayjs(one.start).add(3, 'day')
+          const year = years.includes(at)
+          const late = at >= weeks.length - 6
+          return <span key={one.start} className={`h-4 min-w-0 flex-1 ${late ? '' : 'relative'}`}>{year && <span className={`absolute whitespace-nowrap ${late ? 'right-0' : 'left-0'}`}>{month.format('YYYY')}</span>}</span>
+        })}
+      </div>
+    </section>
+  )
+}
+
+/** Beside Liked: what you keep liking (tags, sources), and what you liked a year ago today. */
+function LikedSideColumn({ side, onOpen }: { side: LikedSide; onOpen: (post: LikedPost) => void }): React.JSX.Element {
+  const row = 'flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-control text-foreground transition-colors hover:bg-accent/60'
+  const letters = distinctInitials(side.sources.map((one) => one.name))
+  return (
+    <aside data-liked-side aria-label="Beside Liked" className="page-dock-side">
+      {side.yearAgo.length > 0 && (
+        <SideCard name="year-ago" title={side.yearAgoExact ? 'You liked a year ago today' : 'You liked a year ago this week'}>
+          {side.yearAgo.map((post) => (
+            <button key={keyOf(post)} type="button" data-liked-year-ago={keyOf(post)} onClick={() => onOpen(post)} className={cn(row, 'flex-col items-start gap-0.5')}>
+              <span className="line-clamp-2 font-medium hyphens-auto [overflow-wrap:break-word]">{post.type === 'day' ? `The day: ${written(post.id, true)}` : post.kind === 'quote' ? `${quoted((post.text || post.title).slice(0, 90), 80)}` : splitTags(post.title).text || post.title}</span>
+              <span className="text-muted-foreground">{kindWord(post)}{post.who ? ` · ${post.who}` : ''} · {written(post.likedOn, true)}</span>
+            </button>
+          ))}
+        </SideCard>
+      )}
+      {(side.tags.length > 0 || side.sources.length > 0) && (
+        <SideCard name="keep-liking" title="What you keep liking">
+          {side.tags.map((one) => (
+            <button key={one.tag} type="button" data-liked-tag={one.tag} onClick={() => (chime('page'), openTag(one.tag))} className={row}>
+              <span aria-hidden className="flex size-5 shrink-0 items-center justify-center text-muted-foreground">#</span>
+              <span className="min-w-0 flex-1 truncate">{one.tag}</span>
+              <span className="shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">{likesSaid(one.n)}</span>
+            </button>
+          ))}
+          {side.sources.map((one) => (
+            <button key={one.name} type="button" data-liked-source={one.name} onClick={() => (chime('page'), openSource('attribution', one.name))} className={row}>
+              <Avatar name={one.name} size={20} letters={letters.get(one.name.trim())} className="shrink-0" />
+              <span className="min-w-0 flex-1 truncate">{one.name}</span>
+              <span className="shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">{likesSaid(one.n)}</span>
+            </button>
+          ))}
+        </SideCard>
+      )}
+    </aside>
   )
 }
