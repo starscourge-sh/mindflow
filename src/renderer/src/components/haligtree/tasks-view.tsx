@@ -66,7 +66,6 @@ import { RowMenu, copy, copyLinkItem, openFromGrip, type RowItem } from './row-m
 import { Input } from '@/components/ui/input'
 import { Command, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Textarea } from '@/components/ui/textarea'
 import { Tip, jumpTo } from '@/components/haligtree/ui'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { LateMenu, forMany } from './late-tasks'
@@ -104,7 +103,7 @@ import { dayClosed, openCloseDay } from './close-day'
 import { abandonNow, sessionLines } from '@/lib/abandon'
 import { PICKED_ROW, useTaskPick } from './task-pick'
 import { openFits } from './fits'
-import { Bell, Timer as CalendarClock, Check, Gem, History, Timer as Hourglass, ListTodo as ListChecks, Repeat, Bookmark as Telescope, Timer, X } from '@/components/ui/icons'
+import { Bell, Timer as CalendarClock, Check, History, Timer as Hourglass, ListTodo as ListChecks, Repeat, Bookmark as Telescope, Timer, X } from '@/components/ui/icons'
 import { Sign } from '../capture-kinds/capture-kind-picker'
 import { SpanPill, sessionEnd } from './session-span'
 import { APP_NAME } from '../../../../main/name'
@@ -3515,9 +3514,7 @@ function StartFocus({ taskId, title }: { taskId: string; title: string }): React
 
 /**
  * Sessions: effort against a task, counted, with a record of what happened.
- * The recap does not ask for a summary, which gets "worked on freight rules";
- * it asks what surprised you, which is already shaped like something worth
- * keeping, and it can be kept as a gem in the same breath.
+ * The end screen asks how it went; nothing is asked while you work.
  */
 function Sessions({ taskId, title }: { taskId: string; title: string }): React.JSX.Element {
   const sessions = useLive(() => haligtree.sessions(taskId), [] as Session[], [taskId])
@@ -3527,23 +3524,21 @@ function Sessions({ taskId, title }: { taskId: string; title: string }): React.J
   // Abandoned ones stay in the Log below, but are not counted here; nor are its practice's, which “Focus so far”
   // under this does not count either: “Sessions · 3” and “in 3 sessions” are one number.
   const kept = sessions.filter((session) => !session.abandonedAt && !session.practice).length
-  const [recap, setRecap] = useState('')
   const [tick, setTick] = useState(Date.now())
   useEffect(() => {
     if (!running) return
     const timer = setInterval(() => setTick(Date.now()), 1000)
     return () => clearInterval(timer)
   }, [running])
-  const end = (keep: boolean, close = false): void =>
-    void haligtree.endSession(running!.id, recap, keep, close).then(() => {
-      setRecap('')
-      // Every ending is heard: done, or kept as a gem, or simply finished.
-      chime(close ? 'done' : keep && recap.trim() ? 'promote' : 'resolve')
+  const end = (close = false): void =>
+    void haligtree.endSession(running!.id, '', false, close).then(() => {
+      // Every ending is heard: done, or simply finished.
+      chime(close ? 'done' : 'resolve')
       // And the edge of the screen lights, as when the floating timer ends one.
       window.api.glow('done')
       // The task done with the session's end: the one question about its notes, as at any finish.
       void (close ? keepNotesOffer(taskId) : Promise.resolve(undefined)).then((offer) =>
-        toast(close ? 'Done, with this session as how' : keep && recap.trim() ? 'Session saved, and the recap saved as a gem' : 'Session saved', undefined, 'success', offer))
+        toast(close ? 'Done, with this session as how' : 'Session saved', undefined, 'success', offer))
     })
 
   // Sent here from the bubble (its task's name clicked): the panel scrolls to this part.
@@ -3561,16 +3556,8 @@ function Sessions({ taskId, title }: { taskId: string; title: string }): React.J
             {/* From when to when, moved on by a pause or ten more minutes. */}
             <SpanPill className="ml-auto" from={Date.parse(running.startedAt)} to={sessionEnd({ ...running, plannedMs: running.plannedMs ?? null }, Math.floor(tick / 60_000) * 60_000)} />
           </div>
-          <Textarea
-            value={recap}
-            onChange={(event) => setRecap(event.target.value)}
-            rows={3}
-            placeholder="What surprised you?"
-            className="w-full resize-none text-control"
-          />
-          <Prop icon={Square} onClick={() => end(false)}>End session</Prop>
-          <Prop icon={Check} onClick={() => end(false, true)}>End, and the task is done</Prop>
-          {recap.trim() && <Prop icon={Gem} onClick={() => end(true)}>End, and keep the recap</Prop>}
+          <Prop icon={Square} onClick={() => end()}>End session</Prop>
+          <Prop icon={Check} onClick={() => end(true)}>End, and the task is done</Prop>
           {/* Given up: kept in the log below, counted toward nothing; Undo puts it back running. */}
           <Prop icon={CircleX} onClick={() => void abandonNow({ id: running.id, kind: null } as Parameters<typeof abandonNow>[0])}>Abandon, don't count it</Prop>
         </div>
