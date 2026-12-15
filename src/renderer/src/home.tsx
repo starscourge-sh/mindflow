@@ -334,9 +334,14 @@ let unsorted: (id: string) => boolean = () => false
  * Pages that are not places of their own any more, sent where they live now:
  * Everything is the Inbox with "Show dealt with too" on (only
  * when what it opens needs it), Tomorrow and This week the top of Upcoming.
+ * A kind's own page ("kind:quote") is the Inbox, whose folds part it by kind, with
+ * "Show dealt with too" on so every one of that kind shows; Tasks' is All tasks, and Practices' is Practices.
  */
 function landing(view: View): View {
   if (view.id === 'all') return { ...view, id: 'inbox', tab: view.focus && unsorted(view.focus) ? undefined : 'sorted' }
+  if (view.id === 'kind:todo' && !view.focus) return { ...view, id: 'alltasks' }
+  if (view.id === 'kind:practice') return { ...view, id: 'practices' }
+  if (view.id.startsWith('kind:')) return { ...view, id: 'inbox', tab: 'sorted' }
   if (view.id === 'tomorrow' || view.id === 'week') return { ...view, id: 'upcoming' }
   return view
 }
@@ -366,7 +371,7 @@ function RailPin({ title, kind }: { title: string; kind: (typeof CAPTURE_TYPES)[
   )
 }
 const SETTINGS_PLACE: Place = { id: 'settings', label: 'Settings', icon: SettingsLine, alive: GearIcon, emoji: '⚙️', tint: 'gray' }
-const holdsNotes = (id: string): boolean => !['pick', 'home', 'day', 'weekpage', 'monthpage', 'yearpage', 'tags', 'sources', 'source', 'stats', 'map', 'feed', 'reading', 'powers', 'whatsnew', 'rated', 'recent', 'design', 'settings', 'review', 'queue', 'calendar', 'practices', 'kind:practice', 'pdf', 'web'].includes(id)
+const holdsNotes = (id: string): boolean => !['pick', 'home', 'day', 'weekpage', 'monthpage', 'yearpage', 'tags', 'sources', 'source', 'stats', 'map', 'feed', 'reading', 'powers', 'whatsnew', 'rated', 'recent', 'design', 'settings', 'review', 'queue', 'calendar', 'practices', 'pdf', 'web'].includes(id)
 /** A step onto a note (not a task, a day or an event): the page that shows it turns, as a book's does. */
 const turnsPage = (view: View): boolean => !!view.focus && holdsNotes(view.id) && !['today', 'tomorrow', 'upcoming', 'routines', 'later', 'alltasks', 'goals', 'week', 'matrix', 'discarded'].includes(view.id)
 /** Where one thing opens: a view by name, a day's page, or a note or task in its section. */
@@ -471,8 +476,6 @@ async function startList(icon: string, name: string): Promise<string> {
   return made
 }
 
-/** A capture kind's own page ("kind:idea"), if that is where a step is. */
-const kind = (view: View): (typeof CAPTURE_TYPES)[number] | undefined => CAPTURE_TYPES.find((type) => `kind:${type.id}` === view.id)
 /** Which captures each list of them keeps. */
 const keep: Record<string, (capture: CaptureMeta) => boolean> = {
   // What has no exit yet; archived is kept, out of sight, so not waiting here.
@@ -610,10 +613,8 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
         <MonthPage start={view.focus} onScale={scale} onDay={(day) => go('day', day)} />
       ) : view.id === 'yearpage' ? (
         <YearPage start={view.focus} onScale={scale} onMonth={(month) => does.setView({ id: 'monthpage', focus: month }, key)} onDay={(day) => go('day', day)} />
-      ) : view.id === 'practices' || view.id === 'kind:practice' ? (
+      ) : view.id === 'practices' ? (
         <PracticesView key={view.focus === 'new' ? `new-${view.nonce ?? ''}` : 'practices'} focus={view.focus} onOpen={go} />
-      ) : kind(view) ? (
-        <CapturesView title={kind(view)!.label} tiles={kind(view)!.id === 'word'} keep={(capture) => capture.kind === kind(view)!.id && capture.status !== 'discarded'} focus={view.focus} onOpen={go} />
       ) : view.id === 'review' ? (
         <ReviewArea key={view.focus ?? ''} focus={view.focus} onOpen={go} />
       ) : view.id === 'today' || view.id === 'upcoming' || view.id === 'routines' || view.id === 'later' || view.id === 'alltasks' ? (
@@ -1606,7 +1607,7 @@ export function Home(): React.JSX.Element {
 
   // The note in front, opened: ⌘K lists it under Recent (lib/open-today.ts).
   useEffect(() => {
-    const type = view.id === 'nuggets' ? 'nugget' : view.id === 'articles' ? 'article' : view.id === 'questions' ? 'question' : view.id === 'goals' ? 'goal' : ['inbox', 'all'].includes(view.id) || view.id.startsWith('kind:') ? 'capture' : null
+    const type = view.id === 'nuggets' ? 'nugget' : view.id === 'articles' ? 'article' : view.id === 'questions' ? 'question' : view.id === 'goals' ? 'goal' : ['inbox', 'all'].includes(view.id) ? 'capture' : null
     // Everything holds tasks too: a task open there is not a note opened.
     if (type && view.focus && !(view.id === 'all' && tasks.some((one) => one.id === view.focus))) touchOpen(type, view.focus)
   }, [view.id, view.focus]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -2151,7 +2152,7 @@ export function Home(): React.JSX.Element {
   // something the person never opened (13 Dec).
   // A folder's page is named for the folder in its tab, as a note's is for the note.
   const folderLabel = (focus?: string): string => (!focus || focus === 'all' || focus === 'unfiled' ? 'Writing' : everyFolder.find((one) => one.id === focus)?.name ?? 'Folder')
-  const labelOf = (view: View): string => datedName(view) ?? (view.id === 'folders' ? folderLabel(view.folder) : null) ?? (view.id === 'project' ? everyProject.find((one) => one.id === view.folder)?.name ?? 'Project' : null) ?? (view.id === 'matrix' ? 'Eisenhower matrix' : TASK_PAGES.includes(view.id) ? 'Tasks' : view.id === 'questions' || view.id === 'lookups' ? 'Questions' : null) ?? SECTIONS.find((section) => section.id === view.id)?.label ?? kind(view)?.label ?? (view.id === 'source' ? view.focus?.slice(view.focus.indexOf(':') + 1) || 'Source' : view.id === 'settings' ? 'Settings' : view.id === 'pick' ? 'Open anything here' : view.id === 'whatsnew' ? "What's new" : view.id === 'rated' ? 'Everything rated' : view.id === 'recent' ? 'Recent' : view.id === 'design' ? 'Design language' : view.id === 'pdf' ? pdfName(fromPdfFocus(view.focus ?? '').src, fromPdfFocus(view.focus ?? '').name) : view.id === 'web' ? articleName(view.focus ?? '') : view.id === 'practices' ? 'Practices' : view.id === 'yearpage' ? 'Year' : view.id === 'day' ? 'Day' : view.id === 'weekpage' ? 'Week' : view.id === 'monthpage' ? 'Month' : '')
+  const labelOf = (view: View): string => datedName(view) ?? (view.id === 'folders' ? folderLabel(view.folder) : null) ?? (view.id === 'project' ? everyProject.find((one) => one.id === view.folder)?.name ?? 'Project' : null) ?? (view.id === 'matrix' ? 'Eisenhower matrix' : TASK_PAGES.includes(view.id) ? 'Tasks' : view.id === 'questions' || view.id === 'lookups' ? 'Questions' : null) ?? SECTIONS.find((section) => section.id === view.id)?.label ?? (view.id === 'source' ? view.focus?.slice(view.focus.indexOf(':') + 1) || 'Source' : view.id === 'settings' ? 'Settings' : view.id === 'pick' ? 'Open anything here' : view.id === 'whatsnew' ? "What's new" : view.id === 'rated' ? 'Everything rated' : view.id === 'recent' ? 'Recent' : view.id === 'design' ? 'Design language' : view.id === 'pdf' ? pdfName(fromPdfFocus(view.focus ?? '').src, fromPdfFocus(view.focus ?? '').name) : view.id === 'web' ? articleName(view.focus ?? '') : view.id === 'practices' ? 'Practices' : view.id === 'yearpage' ? 'Year' : view.id === 'day' ? 'Day' : view.id === 'weekpage' ? 'Week' : view.id === 'monthpage' ? 'Month' : '')
   const paneWidth = (key: string, width: PaneWidth): void => {
     chime(width === 'narrow' ? 'fold' : 'slide')
     setSplit((now) => ({ ...now, panes: now.panes.map((one) => (one.key === key ? { ...one, width } : one)) }))
@@ -2159,7 +2160,7 @@ export function Home(): React.JSX.Element {
 
   /**
    * A page's icon, the one the sidebar draws for it: its place's (Home's house,
-   * Tasks' list, the Journal's sun for its Week, Month and Year), a kind's own, the
+   * Tasks' list, the Journal's sun for its Week, Month and Year), the
    * gear for Settings, a PDF's cover, the open book for a page read in the reader.
    */
   const pageLook = (view: View): Pick<PaneName, 'icon' | 'tint' | 'kind'> => {
@@ -2174,8 +2175,6 @@ export function Home(): React.JSX.Element {
     if (view.id === 'folders' && view.folder && view.folder !== 'all' && view.folder !== 'unfiled') return { icon: FolderOpen }
     // A project's tab wears the project's own mark, as the sidebar and its page do (work list 279), not Tasks' tick.
     if (view.id === 'project') return { icon: projectIcon(everyProject.find((one) => one.id === view.folder) ?? { icon: null, color: null }) }
-    const owned = kind(view)
-    if (owned) return { icon: owned.icon, tint: owned.tint }
     const place = [...JOURNAL_SCALES, ...SECTIONS].find((one) => one.id === view.id) ?? SECTIONS.find((one) => one.id === litRow(view.id === 'source' ? 'sources' : view.id))
     return place ? { icon: placeDrawing(place), tint: `var(--mf-icon-tint, var(--tt-color-text-${place.tint}))` } : { icon: PanelsTopLeft }
   }
@@ -2200,9 +2199,9 @@ export function Home(): React.JSX.Element {
     // the list catches up.
     const item = found.item ?? (!found.capture && !task ? peekRead<NonNullable<typeof found.item>>('article', view.focus) : undefined)
     const capture = found.capture ?? (!item && !task ? peekRead<CaptureMeta>('capture', view.focus) : undefined)
-    // A list of captures (the Inbox, a kind's own list) shows only a capture, and the Inbox a task: never
+    // A list of captures (the Inbox) shows only a capture, and the Inbox a task: never
     // named by a gem or a page that has the same id (an older link's step did that: the tab named the gem over an empty Inbox).
-    if ((['inbox', 'all', 'lookups'].includes(view.id) || kind(view) || (view.id === 'questions' && view.folder === 'looked')) && !capture && !(task && ['inbox', 'all'].includes(view.id))) return null
+    if ((['inbox', 'all', 'lookups'].includes(view.id) || (view.id === 'questions' && view.folder === 'looked')) && !capture && !(task && ['inbox', 'all'].includes(view.id))) return null
     if (capture) {
       const kind = CAPTURE_TYPES.find((type) => type.id === capture.kind) ?? CAPTURE_TYPES[0]
       return { type: 'capture', id: capture.id, name: { title: taskName(capture.label).text || 'New note', icon: kind.icon, tint: kind.tint, private: !!capture.private, kind: kind.label } }
@@ -2217,7 +2216,7 @@ export function Home(): React.JSX.Element {
   // A place in the app (Settings, Gems) is named by itself, with no kind: "Page" is a piece of writing.
   // A page the app does not know draws Home (the switch above), so its tab says Home, with Home's house: it said
   // "Haligtree" with a window icon over Home's own content (3 Dec pass, an old "captures" link).
-  const paneName = (view: View): PaneName => noteIn(view)?.name ?? (labelOf(view) || kind(view) ? { title: labelOf(view) || APP_NAME, ...pageLook(view) } : { title: 'Home', ...pageLook({ id: 'home' }) })
+  const paneName = (view: View): PaneName => noteIn(view)?.name ?? (labelOf(view) ? { title: labelOf(view) || APP_NAME, ...pageLook(view) } : { title: 'Home', ...pageLook({ id: 'home' }) })
   // A step named for what was on show there, for swipe back's list: the note open in it, else the place and its folder ("Writing › YouTube").
   const writingFolders = useGroups('article')
   const gemFolders = useGroups('nugget')

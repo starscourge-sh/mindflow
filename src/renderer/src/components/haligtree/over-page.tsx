@@ -33,7 +33,7 @@ const askOf = (stop: Stop): [string, string] =>
 
 /** What a row on a page holds, where the row does not say: a task on the task pages, a goal on Goals. */
 const pageKind = (page: string | null | undefined): string | null =>
-  !page ? null : TASK_PAGES.includes(page) ? 'task' : page === 'goals' ? 'goal' : page === 'questions' ? 'question' : page === 'nuggets' ? 'nugget' : page === 'articles' || page === 'folders' ? 'article' : page === 'inbox' || page === 'all' || page.startsWith('kind:') ? 'capture' : null
+  !page ? null : TASK_PAGES.includes(page) ? 'task' : page === 'goals' ? 'goal' : page === 'questions' ? 'question' : page === 'nuggets' ? 'nugget' : page === 'articles' || page === 'folders' ? 'article' : page === 'inbox' || page === 'all' ? 'capture' : null
 
 /** The row or card a press is on, and the thing it holds, when that thing opens over the page. */
 function rowThing(target: EventTarget | null): { type: string; id: string; row: Element; link?: true } | null {

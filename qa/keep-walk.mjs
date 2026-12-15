@@ -139,9 +139,9 @@ const openIn = async (row, label) => {
 }
 
 try {
-  // ---------- 2. The kind pages that still have a way in: "What Haligtree can do" › Show me ----------
-  await chapter('Terms and Check backs pages', async () => {
-    for (const [power, view, label, group] of [['glossary', 'kind:word', 'Terms', 'Remembering'], ['checkback', 'kind:checkback', 'Check backs', 'Tasks and time']]) {
+  // ---------- 2. Terms and Check backs: "What Haligtree can do" › Show me lands on the Inbox, whose folds part them by kind (cut list #66) ----------
+  await chapter('Terms and Check backs in the Inbox', async () => {
+    for (const [power, view, label, group] of [['glossary', 'inbox', 'Terms', 'Remembering'], ['checkback', 'inbox', 'Check backs', 'Tasks and time']]) {
       await cmdk('What Haligtree can do')
       await wait(600)
       check(`⌘K opens "What Haligtree can do"`, (await page()) === 'powers', await said())
@@ -163,12 +163,9 @@ try {
       await card.scrollIntoViewIfNeeded().catch(() => {})
       await card.locator('button[aria-label="Try it"]').first().click()
       await wait(1600)
-      check(`"Try it" on ${label} opens its page`, (await page()) === view, await said())
-      const ids = await rows()
-      const kinds = await h.evaluate((ids) => window.api.captures.list().then((list) => ids.map((id) => list.find((one) => one.id === id)?.kind)), ids)
-      check(`the ${label} page lists only ${label.toLowerCase()}`, ids.length > 0 && kinds.every((one) => one === view.slice(5)), `${ids.length}: ${[...new Set(kinds)].join(',')}`)
+      check(`"Try it" on ${label} opens the Inbox`, (await page()) === view, await said())
       await h.keyboard.press('Escape'); await wait(500)
-      reached.add(view)
+      reached.add(`${view}:${power}`)
     }
   })
 
