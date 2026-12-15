@@ -233,6 +233,29 @@ try {
   check('"Take out of Thesis" on its row takes it off this page', await until(async () => !(await c.v('folders:of', 'nuggets'))[page] && !(await ids()).includes(page)), JSON.stringify(await ids()))
   await h.keyboard.press('Meta+z')
   check('⌘Z puts it back on the folder\'s page', await until(async () => (await ids()).includes(page)), JSON.stringify(await ids()))
+  // An everyday user right-clicks one page in the folder's group, then ⌘-clicks both and right-clicks the same page again:
+  // the same menu (the owner, 12 Dec: "why the inconsistency"), every line that acts on both in the same order, said
+  // with the count; only the one page's own lines (open it, its link) are left out.
+  {
+    const menuRows = () => h.$$eval('[role="menu"] [role="menuitem"]', (all) => all.map((one) => one.textContent.replace(/\s+/g, ' ').trim()))
+    const pageRow = h.locator(`[data-page="folders"] button[data-row][data-id="${page}"]`)
+    await pageRow.click({ button: 'right' }); await wait(400)
+    const one = await menuRows()
+    await h.keyboard.press('Escape'); await wait(300)
+    for (const id of [page, pages[0]]) await h.locator(`[data-page="folders"] button[data-row][data-id="${id}"]`).click({ modifiers: ['Meta'] })
+    await wait(400)
+    await pageRow.click({ button: 'right' }); await wait(400)
+    const both = await menuRows()
+    await h.keyboard.press('Escape'); await wait(300)
+    await h.keyboard.press('Escape'); await wait(400)
+    const shared = [[/^(Add|Remove) (2 )?(to|from) Favorites/, 'favorites'], [/^Keep (2 )?in folder…/, 'folder'], [/^Make (it|2) (not )?private/, 'private'],
+      [/^(Un)?[Aa]rchive\b/, 'archive'], [/^Take out of /, 'take-out'], [/^Remove from group/, 'leave-group'], [/^Ungroup/, 'ungroup'],
+      [/^Make (it a task|2 tasks)/, 'task'], [/^Duplicate/, 'duplicate'], [/^Copy (its web links|web links from 2)/, 'links']]
+    const lines = (rows) => rows.flatMap((row) => shared.filter(([test]) => test.test(row)).map(([, name]) => name))
+    const counted = both.some((row) => /^Duplicate 2/.test(row)) && both.some((row) => /^Copy web links from 2/.test(row))
+    check('a page in a group: two picked and right-clicked give the same lines as one page\'s, in the same order, with the count',
+      counted && lines(one).length === shared.length && JSON.stringify(lines(both)) === JSON.stringify(lines(one)), JSON.stringify({ one, both }))
+  }
   // A row opens its page beside the list, as Writing does; ↓ goes on to the next of the folder's.
   const first = (await ids())[0]
   await rows().first().click()

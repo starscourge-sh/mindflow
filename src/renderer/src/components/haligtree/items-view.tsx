@@ -2427,8 +2427,9 @@ export function useFolding(tier: string, every: Item[], ownOrder: (a: Item, b: I
         label: n > 1 ? `Duplicate ${num(n)} notes` : 'Duplicate',
         run: () => void noteGroupsApi.clone(tier, these).then((made) => (chime('copy'), done(), toast(n > 1 ? `Duplicated ${num(n)} notes` : 'Duplicated', () => void noteGroupsApi.unclone(made))))
       },
-      n > 1 && {
-        label: `Copy ${num(n)} links`,
+      // For one as for several (the owner, 12 Dec: "why the inconsistency"): one note's menu had no way to its web links.
+      {
+        label: n > 1 ? `Copy web links from ${num(n)}` : 'Copy its web links',
         run: () => void noteGroupsApi.links(these).then((links) => (links.length ? copy(links.join('\n'), `Copied ${links.length === 1 ? 'one link' : `${num(links.length)} links`}`) : refuse(n > 1 ? 'No web links in these notes' : 'No web link in this note')))
       },
     ]
