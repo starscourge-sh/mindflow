@@ -681,7 +681,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
           // The end of the day's cards, or a day with none due: an ending, then the one way on.
           <Finished ids={[...reviewed]} count={reviewed.size} total={reviewed.size} later={round ? 0 : new Set(queue.map((one) => one.id)).size - reviewed.size} compact={compact} onPick={startRound} onLearn={() => setLearning(true)} />
         ) : (
-          <Example compact={compact} tryIt="“Make a card” on the Decks tab, or the example deck there. A card joins today’s cards, and waits longer each time you remember it.">
+          <Example compact={compact} tryIt="“Make a card” on the Decks tab, or start with the example deck there.">
             <ExampleCard />
           </Example>
         )}
@@ -921,7 +921,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
             <GlossLine id={card.id} latest={!!behindOf(card)} quiet className="-mt-3" />
             {hintsTaken > 0 && (
               <p data-hints-taken={hintsTaken} className="-mb-1 text-body font-medium text-foreground">
-                {hintsTaken === 1 ? 'A hint taken: it comes back sooner, as the times below already say.' : 'Two hints taken: it comes back sooner still, as the times below already say.'}
+                {hintsTaken === 1 ? 'A hint taken: it comes back sooner.' : 'Two hints taken: it comes back sooner still.'}
               </p>
             )}
             {/* The key shows where there is room for it; in a narrow panel the time comes first. Under a long answer
@@ -1254,11 +1254,11 @@ function Finished({ count, total, later = 0, compact, onPick, onLearn, ids = [] 
             title={done ? <>Done: <Rolling text={count} /> reviewed</> : later ? 'All put off until tomorrow' : today > 0 ? 'Done for today' : 'Nothing due right now'} />
           <p className="leading-relaxed text-muted-foreground">
             {done
-              ? <><strong className="font-semibold text-foreground">A little most days outlasts one long cram.</strong> That is today’s cards finished. What you could not recall comes back soonest; the rest waits longer each time you remember it.</>
+              ? <><strong className="font-semibold text-foreground">That is today’s cards finished.</strong> What you could not recall comes back first.</>
               : later ? <><strong className="font-semibold text-foreground">{later === 1 ? 'The card you put off comes back tomorrow.' : `The ${num(later)} cards you put off come back tomorrow.`}</strong> Nothing else is due today.</>
               // Back later the same day: the day's work is still said, not "nothing due".
-              : today > 0 ? <><strong data-done-today className="font-semibold text-foreground">{num(today)} {today === 1 ? 'card' : 'cards'} {partOfDay(sitting?.last ?? null)}.</strong> What you could not recall comes back soonest; the rest waits longer each time you remember it.</>
-              : <><strong className="font-semibold text-foreground">No card is due yet.</strong> Each one comes back as you start to forget it, so there is nothing to do here until then.</>}
+              : today > 0 ? <><strong data-done-today className="font-semibold text-foreground">{num(today)} {today === 1 ? 'card' : 'cards'} {partOfDay(sitting?.last ?? null)}.</strong> What you could not recall comes back first.</>
+              : <><strong className="font-semibold text-foreground">No card is due yet.</strong> Each one comes back as you start to forget it.</>}
           </p>
           {/* What it has added up to, against your own past: shown one line at a time once the book has risen. */}
           {(done || today > 0) && <Grown key={done ? 'done' : 'today'} reveal={done && !flat} />}
