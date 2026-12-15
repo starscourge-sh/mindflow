@@ -1,17 +1,20 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
-import { BookOpenText, Copy, Gem, Highlighter, Languages, Quote, Sparkles, SquareDashed, SquareStack, Trash2, Volume2 } from "lucide-react"
+import { BookOpenText, Copy, Gem, Highlighter, Languages, Quote, SquareDashed, SquareStack, Trash2, Volume2 } from "lucide-react"
 import { readToMe } from "@/lib/read-aloud"
 import { translatable, translateWords } from "@/lib/translate"
 import { capsNow, meets } from "@/lib/needs"
 import { Toolbar } from "@/components/tiptap-ui-primitive/toolbar"
 import { ContextMenuItem, ContextMenuSeparator, ContextMenuShortcut, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger } from "@/components/ui/context-menu"
 import { menuIcon } from '@/components/ui/menu-icon'
-import { HELP_LINES, helpWords, type Away } from "@/components/haligtree/writing-help"
+import { helpWords, type Away } from "@/components/haligtree/writing-help"
 import { MenuPeek, type MenuPeekEntry } from "@/components/haligtree/menu-peeks"
 import { MCard } from "@/components/haligtree/peek"
 import { BLANK } from "@/lib/blanks"
 import { chime } from "@/lib/sound"
 import { quoted } from '../../../../main/clip'
+
+/** "Ask me about this" wears the icon every menu gives it. */
+const AskIcon = menuIcon("Ask me about this")
 
 /**
  * A highlight's colours, as readers keep them (Apple Books, Zotero,
@@ -286,28 +289,17 @@ export function PickedMenu({ actions, about }: { actions: ReadActions; about: ()
           Translate
         </ContextMenuItem>
       )}
-      {/* Apple Intelligence on this Mac, as a note's Writing help: only what keeps something, a book's words never change. */}
+      {/* Apple Intelligence on this Mac: the question these words raise, kept as a question you hold (writing-help.tsx).
+          One plain row: a "Writing help" menu on words you did not write said the wrong thing, and its "Pull the quote"
+          ended where "Keep as a gem" does (cut list #110). */}
       {actions.written && meets(capsNow(), "ai") && (
-        <ContextMenuSub>
-          <ContextMenuSubTrigger data-writing-help-menu data-mac-needs="ai">
-            <Sparkles />
-            Writing help
-          </ContextMenuSubTrigger>
-          <ContextMenuSubContent>
-            {HELP_LINES.filter((one) => !one.edits).map((one) => {
-              const Icon = menuIcon(one.label)
-              return (
-                <ContextMenuItem key={one.id} data-help={one.id} onSelect={() => {
-                  const range = getSelection()?.rangeCount ? getSelection()!.getRangeAt(0).getBoundingClientRect() : null
-                  helpWords(one.id, about().words, { ...actions.written!, rect: range ?? { left: innerWidth / 2 - 180, top: innerHeight / 3, bottom: innerHeight / 3 } })
-                }}>
-                  <Icon />
-                  {one.label}
-                </ContextMenuItem>
-              )
-            })}
-          </ContextMenuSubContent>
-        </ContextMenuSub>
+        <ContextMenuItem data-help="ask" data-mac-needs="ai" onSelect={() => {
+          const range = getSelection()?.rangeCount ? getSelection()!.getRangeAt(0).getBoundingClientRect() : null
+          helpWords("ask", about().words, { ...actions.written!, rect: range ?? { left: innerWidth / 2 - 180, top: innerHeight / 3, bottom: innerHeight / 3 } })
+        }}>
+          <AskIcon />
+          Ask me about this
+        </ContextMenuItem>
       )}
       <ContextMenuItem data-peek="cite" onSelect={actions.copy}>
         <Quote />
