@@ -3,7 +3,6 @@ import { openReader } from '@/lib/reader-here'
 import { CameBy } from './came-by'
 import { dateIt } from './dated-this-day'
 import { DictionaryEntry, Gutters, MarginRule, PAGE_LOOK_LABELS, PageLooksMark, pageLookLines, setNoteWidth, usePageLooks } from './page-looks'
-import { startCollect, stopCollect, useCollecting } from '@/lib/collect'
 import { ChangedLine } from './changed-line'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useReading } from '@/lib/reads-in'
@@ -750,7 +749,6 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   const width = widthOf(settings)
   // Its line says Vim's keys only to someone who has Vim on.
   const vim = useVim()
-  const collectingInto = useCollecting()
   // One line of the menu: its name, at the top alone; one step in, with what it means under it.
   const line = (one: Line, hinted = false): React.ReactNode => (
     <DropdownMenuItem key={one.label} data-menu-line={one.label} variant={one.danger ? 'destructive' : 'default'}
@@ -907,11 +905,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
                   ...changes.map((one) => entry(one)),
                   line({ label: 'Version history', run: open }),
                   /* Drafted from the note's own words, kept or dropped where its Details open (note-questions.tsx); ⌘K has it too. */
-                  type === 'capture' && <DropdownMenuItem key="questions" data-make-questions onSelect={() => makeQuestions(inPane ?? '')}>Make cards from this note</DropdownMenuItem>,
-                  /* Everything copied on this Mac goes into this note, until you stop (main/collect.ts); the pill says so in every window. */
-                  type === 'capture' && (collectingInto?.id === String(versions.id)
-                    ? <DropdownMenuItem key="collect" data-collect-here onSelect={stopCollect}>Stop collecting into this note</DropdownMenuItem>
-                    : <DropdownMenuItem key="collect" data-collect-here onSelect={() => startCollect(String(versions.id))}>Collect what I copy into this note</DropdownMenuItem>)
+                  type === 'capture' && <DropdownMenuItem key="questions" data-make-questions onSelect={() => makeQuestions(inPane ?? '')}>Make cards from this note</DropdownMenuItem>
                 ])}
                 {/* Taking it elsewhere: its link with the rest of its copies, then another book, rare, last before the Bin. */}
                 {island('Share', true, [
