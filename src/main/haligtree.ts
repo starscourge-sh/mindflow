@@ -472,19 +472,12 @@ const DEFAULTS = {
   newTasksTop: true,
   // A note's first picture, small, at the end of its row in every list.
   thumbnails: true,
-  // Scenery: pictures from your own folders at the quiet moments. Where they
-  // come from, the four places they may show, whether they follow the time of
-  // day, how far they are dimmed, and a number "Show another" turns over.
+  // Scenery: pictures from your own folders at the quiet moments, in every
+  // place, following the hour. Where they come from, how far they are dimmed,
+  // and a number "Show another" turns over.
   scenery: true,
   sceneryFolders: [devFolder('Documents/img/Elden Ring Environments')].filter(Boolean) as string[],
-  sceneryRest: true,
-  sceneryRecap: true,
-  sceneryToday: true,
-  sceneryFocus: true,
-  sceneryTime: true,
   sceneryDim: 0.5,
-  // A fine moving film grain over every painting.
-  sceneryGrain: true,
   sceneryShuffle: 0,
   // Covers: soft grainy pictures from one folder, behind whatever has no
   // picture of its own (a tag, a text-only note), each thing always the same

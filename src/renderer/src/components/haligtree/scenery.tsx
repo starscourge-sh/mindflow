@@ -34,8 +34,6 @@ export type Place = 'rest' | 'recap' | 'today' | 'focus'
 /** About how wide each place's box is, over its height: the Day, Week and Month banners are a strip, Focus a window. */
 const ASPECT: Record<Place, number> = { today: 4, rest: 2.5, recap: 2.5, focus: 1.6 }
 
-const SWITCH: Record<Place, keyof Settings> = { rest: 'sceneryRest', recap: 'sceneryRecap', today: 'sceneryToday', focus: 'sceneryFocus' }
-
 /** The hour's moods: golden by day, dusk in the evening, night (or candlelight) after. */
 function moodsNow(hour = new Date().getHours()): Mood[] {
   // By your sun where it is known (lib/sun.ts), else by the clock.
@@ -224,8 +222,8 @@ export function Scenery({ place, seed, mood, text = 'none', fade = false, wide =
   // Under words everywhere (Focus) the higher aim is never met by the theme's muted ink, so the veil went solid and
   // Focus showed a plain page whatever the painting: there the softened picture is held to the usual aim instead.
   const { floor, light: lightPage } = useReadable(covered && text !== 'all' ? 7 : 4.8)
-  const on = !!settings?.scenery && settings[SWITCH[place]] !== false
-  const moods = mood ?? (settings?.sceneryTime ? moodsNow() : null)
+  const on = !!settings?.scenery
+  const moods = mood ?? moodsNow()
   // A page's own cover (Change cover…), where its page has one; else the one picked for it.
   const own = place === 'today' ? ownScene(settings, scenes, seed) : null
   const scene = on ? (own ?? choose(scenes, `${seed}:${settings?.sceneryShuffle ?? 0}`, moods, wide)) : null
@@ -335,7 +333,7 @@ export function Scenery({ place, seed, mood, text = 'none', fade = false, wide =
       </AnimatePresence>
       </div>
       {/* Film grain over the painting, under the veil and every word. */}
-      {ready && settings?.sceneryGrain !== false && <FilmGrain />}
+      {ready && <FilmGrain />}
       {/* The veil for the words, with the painting or its colours only: alone on the empty box it was a dark gradient, the flash. */}
       {ready && <div className="absolute inset-0" style={{ background: over }} />}
     </div>
@@ -444,8 +442,8 @@ export function Rest({ seed, children, compact = false, strip = false, off = fal
   const { settings, scenes, loading, scanning } = useScenery()
   // Its page waits for the settings and the pictures (lib/reads-in.tsx): drawn before, the words sat plain, then moved down under the scene.
   useReading(!off && (!settings || loading))
-  const first = useFirst(!off && !!settings?.scenery && !!settings.sceneryRest, !strip)
-  if (off || !first || !settings?.scenery || !settings.sceneryRest || (!scenes.length && !loading && !scanning)) return <>{children}</>
+  const first = useFirst(!off && !!settings?.scenery, !strip)
+  if (off || !first || !settings?.scenery || (!scenes.length && !loading && !scanning)) return <>{children}</>
   const [height, room] = strip ? ['h-24', 'pt-14'] : compact ? ['h-60', 'pt-20'] : ['h-[min(34rem,72vh)]', 'pt-[min(9rem,16vh)]']
   // The pictures still on their way: their room kept, so the words never jump down when the scene fades in.
   const outer = `relative isolate ${compact || strip ? 'mx-1 mt-1' : 'mx-5 mt-8'}${className ? ` flex min-w-0 flex-col ${className}` : ''}`
@@ -593,11 +591,11 @@ export function DayBanner({ day, seed = `day:${day}`, title, line, named: titled
   const { settings, scenes, loading, scanning } = useScenery()
   // Its page waits for it: a banner arriving a beat late pushed the whole page down. Its folders still being looked
   // through, its room is kept, unwaited, and the painting comes in place.
-  useReading(!settings || (!!settings.scenery && !!settings.sceneryToday && loading))
+  useReading(!settings || (!!settings.scenery && loading))
   // A day's page warms its week's and month's paintings too, once the page is quiet: the next step from a day is
   // often its week, and a week other than this one was decoded only as its page waited (the week walk, 15 Dec: the
   // Week's page held 270 ms for its painting after a day of last week).
-  const near = seed.startsWith('day:') && settings?.scenery && settings.sceneryToday && scenes.length ? scenes : null
+  const near = seed.startsWith('day:') && settings?.scenery && scenes.length ? scenes : null
   useEffect(() => {
     if (!near || !settings) return
     const at = dayjs(day)
@@ -607,7 +605,7 @@ export function DayBanner({ day, seed = `day:${day}`, title, line, named: titled
     return () => window.cancelIdleCallback(id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [near, day])
-  if (!settings?.scenery || !settings.sceneryToday || (!scenes.length && !scanning)) return <>{fallback}</>
+  if (!settings?.scenery || (!scenes.length && !scanning)) return <>{fallback}</>
   // Named as the day's own picture is: the same scene the banner below picks.
   const scene = ownScene(settings, scenes, seed) ?? choose(scenes, `${seed}:${settings.sceneryShuffle ?? 0}`, ['day', 'dusk', 'night', 'interior'], true)
   const named = sceneCredit(scene)
@@ -647,7 +645,7 @@ const dayPicks = new Map<string, string>()
 export function useDayScene(day: string): Scene | null | undefined | 'coming' {
   const { settings, scenes, loading, scanning } = useScenery()
   const seen = useSeen()
-  const on = !!settings?.scenery && !!settings.sceneryToday
+  const on = !!settings?.scenery
   const seed = `day:${day}:${settings?.sceneryShuffle ?? 0}`
   // The day keeps the painting it first showed: the folders are read in while they are still being looked through,
   // and a pick made again from the longer list swapped the picture under the words a moment after the app opened.
@@ -690,7 +688,7 @@ const ALL_MOODS: Mood[] = ['day', 'dusk', 'night', 'interior']
  */
 function usePaintingsAhead(): void {
   const { settings, scenes } = useScenery()
-  const on = !!settings?.scenery && !!settings.sceneryToday
+  const on = !!settings?.scenery
   const shuffle = settings?.sceneryShuffle ?? 0
   const today = dayOf()
   // Asked again when the list, the shuffle or the day changes; never while there are no paintings to choose from.
