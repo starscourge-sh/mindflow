@@ -21,7 +21,6 @@ import { themeActions } from '@/lib/theme'
 import { START_FOCUS, useAbandonAction } from '@/lib/abandon'
 import { warmBin } from '@/lib/fly-home'
 import { lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react'
-import { wearFinish } from './components/haligtree/review-toolbar'
 import { liftOnto } from './components/haligtree/blur-edge'
 import { Bookmark, BookOpen, ChevronsDownUp, ChevronsUpDown, File as BlankPage, PanelLeft, PanelRight, PanelsTopLeft, Plus, Settings as SettingsLine, Shapes, Columns2, LayoutPanelLeft } from 'lucide-react'
 import CameraIcon from '@/components/ui/camera-icon'
@@ -131,7 +130,7 @@ import { PageHint, pageSaid } from '@/components/haligtree/page-hint'
 import { onboarding, playWelcome, tryWelcome } from '@/lib/onboarding'
 import { DayView } from '@/components/haligtree/day-view'
 import { MonthPage, SCALE_VIEW, WeekPage, YearPage, mondayOf, type Scale } from '@/components/haligtree/periods-view'
-import { HistoryPanel, RecentPanel } from '@/components/haligtree/recent-panel'
+import { RecentPanel } from '@/components/haligtree/recent-panel'
 import { OpenedIcon, pdfDrawing, type Opened } from '@/components/haligtree/recent-island'
 import { Passes, openPass } from '@/components/haligtree/pass'
 import { noteActions } from '@/lib/notes'
@@ -170,7 +169,7 @@ import { fitsOver, openOver, overTakes } from '@/lib/over-page'
 import { BinView } from '@/components/haligtree/bin-view'
 import { CloseDaySheet, openCloseDay } from '@/components/haligtree/close-day'
 import { SortSheet } from '@/components/haligtree/sort-out'
-import { openDump, openInboxSort } from '@/lib/sort-out'
+import { openDump } from '@/lib/sort-out'
 import { ReadSheet } from '@/components/haligtree/read-through'
 import { openCloseWeek } from '@/components/haligtree/close-week'
 import { FIT_CHOICES, FitsSheet, fitsHeard, openFits } from '@/components/haligtree/fits'
@@ -468,25 +467,6 @@ function saveSplit(split: SplitState): void {
  * novelty on the tiers and the resurfacing, and nothing on the chrome: a
  * sidebar with counts, G and a letter to jump, C to capture, ⌘K to search.
  */
-/**
- * The lists commonplace keepers share as ideas for a first page (r/commonplacebook): each a
- * folder of Gems, made with its emoji, with Undo.
- */
-const STARTER_LISTS: [string, string][] = [
-  ['👂', 'Overheard'], ['🔎', 'Random research'], ['📛', 'Interesting names'], ['🌸', 'Scents'],
-  ['🙏', 'Grateful for'], ['🧩', 'Words from crosswords'], ['🍲', 'Recipes to keep'], ['🙈', 'Searches I would not admit to']
-]
-async function startList(icon: string, name: string): Promise<string> {
-  // Started already: that one is opened, never a second of the same name.
-  const had = (await folders.list()).find((one) => !one.parent && !one.archived && one.name.trim().toLowerCase() === name.toLowerCase())
-  if (had) return (toast(`${quoted(name, 80)} is already a folder`), had.id)
-  const made = await folders.make(name)
-  await folders.set(made, { icon })
-  chime('settled')
-  toast(`${quoted(name, 80)} is a folder now, in the sidebar`, () => void folders.remove(made))
-  return made
-}
-
 /** Which captures each list of them keeps. */
 const keep: Record<string, (capture: CaptureMeta) => boolean> = {
   // What has no exit yet; archived is kept, out of sight, so not waiting here.
@@ -1345,9 +1325,8 @@ export function Home(): React.JSX.Element {
   // Getting started's last step: ⌘K opened once.
   useEffect(() => void (searching && onboarding.mark('search')), [searching])
   // Recent beside the page: everything made lately, or in the week a week's
-  // page shows. `until` null reaches back from now.
-  // Or, in the same place, All history: everything opened lately in any tab (`opened`), what Back's and Forward's menus end with.
-  const [recent, setRecentState] = useState<{ until: string | null; opened?: boolean } | null>(null)
+  // page shows. `until` null reaches back from now. Everything opened lately is the Recent page (⌥⌘Y).
+  const [recent, setRecentState] = useState<{ until: string | null } | null>(null)
   const setRecent = (until: string | null | 'close'): void => setRecentState(until === 'close' ? null : { until })
   // The "What" note, the few things you must remember (lib/what-note.ts): ⌥⌘W or ⌘K. Made on the first ask; asked for
   // while it is open, back to where you were.
@@ -1361,15 +1340,12 @@ export function Home(): React.JSX.Element {
     })
   }
   const toggleRecent = (): void => {
-    const off = !!recent && !recent.opened
+    const off = !!recent
     chime(off ? 'fold' : 'slide')
     setRecentState(off ? null : { until: null })
   }
-  const toggleHistory = (): void => {
-    const off = !!recent?.opened
-    chime(off ? 'fold' : 'slide')
-    setRecentState(off ? null : { until: null, opened: true })
-  }
+  // Everything opened lately, in any tab: the Recent page, the one list of it.
+  const openHistory = (): void => (chime('page'), setView({ id: 'recent' }))
   // Folded away unless you open them, and kept the way you left them.
   const [tagsKept, keepTags] = useFold('sidebar:tags')
   // Pinned folds, Notion's way, and starts open.
@@ -1386,7 +1362,6 @@ export function Home(): React.JSX.Element {
   const [articleKept, keepArticle] = useFold('sidebar:folders:article')
   const [gemKept, keepGem] = useFold('sidebar:folders:nugget')
   // Journal's Week, Month and Year fold as Writing's folders do, open to start.
-  const [journalOpen, setJournalOpen] = useFold('sidebar:journal')
   const [tasksOpen, setTasksOpen] = useFold('sidebar:tasks')
   const [customizing, setCustomizing] = useState(false)
   // Your books, for the menu under the book's name and for ⌘K, kept current as one is made, renamed, coloured or
@@ -1471,7 +1446,6 @@ export function Home(): React.JSX.Element {
     void haligtree.setSettings({ sidebarGroups: {}, sideSections: ['library', 'pinned', 'recent', 'tags'], libraryOnce: true, sidebarByUseOnce: true })
   }, [settings?.sidebarByUseOnce]) // eslint-disable-line react-hooks/exhaustive-deps
   // Review's finish, satin or paper, worn from the start and whenever it changes (review-toolbar.tsx).
-  useEffect(() => { if (settings) wearFinish(settings.reviewFinish ?? 'paper') }, [settings?.reviewFinish]) // eslint-disable-line react-hooks/exhaustive-deps
   // With "Open folders on their page", Writing's and Gems' folders and the tags unfold as their page (or one of its
   // folders) opens. Leaving never folds them: only the arrow does, so a fold never shuts by itself as you click
   // elsewhere (the user: "weird that the writing tab collapses itself when you click on a different tab").
@@ -1928,10 +1902,10 @@ export function Home(): React.JSX.Element {
         event.preventDefault()
         return toggleRecent()
       }
-      // ⌥⌘Y: All history beside the page, or away again (⇧⌘H is the editor's highlight, ⌘Y its redo).
+      // ⌥⌘Y: the Recent page, everything opened lately (⇧⌘H is the editor's highlight, ⌘Y its redo).
       if (event.metaKey && event.altKey && !event.shiftKey && event.code === 'KeyY') {
         event.preventDefault()
-        return toggleHistory()
+        return openHistory()
       }
       // ⌥⌘J: a random note, then a way on through its links (lib/wander.ts).
       if (event.metaKey && event.altKey && !event.shiftKey && !event.ctrlKey && event.code === 'KeyJ') {
@@ -2285,7 +2259,6 @@ export function Home(): React.JSX.Element {
     if (inRecent && recentOn && (from === 'recent' || !placeShown)) return `recent:${view.focus}`
     if (narrow) return `place:${litRow(view.id, shown)}`
     if ((view.id === 'articles' || view.id === 'nuggets') && view.folder && !noteNow && foldersOn(view.id === 'articles' ? 'article' : 'nugget')) return `folder:${view.folder}`
-    if (!shown.includes(view.id) && JOURNAL_SCALES.some((one) => one.id === view.id)) return `scale:${view.id}`
     if (view.id === 'tags' && shown.includes('tags')) return view.focus && sideTags.some(({ tag }) => tag === view.focus) ? `tag:${view.focus}` : 'tags'
     return `place:${litRow(view.id, shown)}`
   })()
@@ -2294,7 +2267,6 @@ export function Home(): React.JSX.Element {
     : wanted.startsWith('pin:') && !pinsOpen ? (inRecent && recentOn && recentOpen ? `recent:${view.focus}` : `place:${litRow(view.id, shown)}`)
     : wanted.startsWith('recent:') && !recentOpen ? `place:${litRow(view.id, shown)}`
     : wanted.startsWith('tag:') && !tagsOpen ? 'tags'
-    : wanted.startsWith('scale:') && !journalOpen ? `place:day`
     : wanted
   const sideChosen = useChosen(sideList, '[data-side-row][aria-current="page"]:not([inert] *)', light)
   useEffect(() => {
@@ -2403,7 +2375,7 @@ export function Home(): React.JSX.Element {
     // Back by a click on the button, onto the page something grew open from: it shrinks back into its place (lib/hero.ts).
     step: (key, by) => (by < 0 ? heroBack(() => stepBy(by, key)) : stepBy(by, key)),
     // Held or right-clicked, Back and Forward list this tab's own last five steps, nearest first, as a browser's do,
-    // and end with All history: what was opened in every tab.
+    // and end with Recent: what was opened in every tab.
     history: (key, by) => {
       const pane = split.panes.find((one) => one.key === key)
       if (!pane) return []
@@ -2413,7 +2385,7 @@ export function Home(): React.JSX.Element {
           label: name.title, icon: <name.icon className="size-3.5 shrink-0" style={{ color: name.tint }} />, run: () => (step(index - trail.at, key), toFront(key))
         })),
         'separator' as const,
-        { label: 'Show all history', keys: '⌥⌘Y', icon: <History className="size-3.5 shrink-0" />, run: () => setRecentState({ until: null, opened: true }) }
+        { label: 'Recent', keys: '⌥⌘Y', icon: <History className="size-3.5 shrink-0" />, run: openHistory }
       ]
     },
     canStep: (key, by) => {
@@ -2667,20 +2639,17 @@ export function Home(): React.JSX.Element {
             }] : []),
             // What Home shows of your goals: none, the nearest few, or only the ones you choose. Settings has the same, and their order.
             ...(goals.some((one) => !one.archivedAt && !one.closedAt) ? [{
-              label: 'Goals on Home…', hint: 'None, the nearest few, or only the ones you choose', words: 'strip top show hide nearest closest chosen pick', cue: null, run: () => {},
+              label: 'Goals on Home…', hint: 'None, the nearest, or only the ones you choose', words: 'strip top show hide nearest closest chosen pick', cue: null, run: () => {},
               choices: () => {
-                const was = { goalsOnHome: settings?.goalsOnHome ?? 'off', goalsNearest: settings?.goalsNearest ?? 2 } as const
-                const keep = (next: { goalsOnHome: 'off' | 'nearest' | 'chosen'; goalsNearest?: 1 | 2 | 3 }, said: string) => (): void => void haligtree.setSettings(next).then(() => {
+                const was = { goalsOnHome: settings?.goalsOnHome ?? 'off' } as const
+                const keep = (next: { goalsOnHome: 'off' | 'nearest' | 'chosen' }, said: string) => (): void => void haligtree.setSettings(next).then(() => {
                   chime(next.goalsOnHome === 'off' ? 'unstick' : 'stick')
                   toast(said, () => void haligtree.setSettings(was))
                 })
-                const here = (mode: string, count?: number): boolean => was.goalsOnHome === mode && (count === undefined || was.goalsNearest === count)
+                const here = (mode: string): boolean => was.goalsOnHome === mode
                 return [
                   !here('off') && { label: 'No goals on Home', note: 'the strip goes', run: keep({ goalsOnHome: 'off' }, 'No goals on Home now') },
-                  ...([1, 2, 3] as const).filter((count) => !here('nearest', count)).map((count) => ({
-                    label: count === 1 ? 'The nearest goal' : `The nearest ${plural(count, 'goal')}`, note: 'by their day, soonest first',
-                    run: keep({ goalsOnHome: 'nearest', goalsNearest: count }, count === 1 ? 'Home shows your nearest goal' : `Home shows your nearest ${plural(count, 'goal')}`)
-                  })),
+                  !here('nearest') && { label: 'The nearest goals', note: 'by their day, soonest first', run: keep({ goalsOnHome: 'nearest' }, 'Home shows your nearest goals') },
                   !here('chosen') && { label: 'Only the goals I choose', note: 'in the order you put them', run: keep({ goalsOnHome: 'chosen' }, 'Home shows the goals you choose: right-click a goal and choose “Show on Home”') }
                 ].filter((one): one is { label: string; note: string; run: () => void } => !!one)
               }
@@ -2714,13 +2683,12 @@ export function Home(): React.JSX.Element {
             ]),
             { label: `What can ${APP_NAME} do?`, hint: 'Every power, with a way to try it', cue: null, run: () => setView({ id: 'powers' }) },
             { label: "What's new", hint: `The latest in ${APP_NAME}, with a way to try each`, cue: null, run: openWhatsNew },
-            { label: 'Recent', hint: 'Everything you opened, newest first: notes, books and pages', words: 'recent opened history lately last viewed', cue: null, run: () => (chime('page'), setView({ id: 'recent' })) },
+            { label: 'Recent', hint: 'Everything you opened, newest first: notes, books and pages', words: 'recent opened history lately last viewed all history', keys: '⌥⌘Y', cue: null, run: openHistory },
             { label: 'Everything rated', hint: 'All you gave a 1 to 7, from what changed your life down', words: 'ratings rated score scores best', cue: null, run: () => (chime('page'), setView({ id: 'rated' })) },
             // Hidden: every shared part drawn live, for whoever builds a screen; only this line opens it, in a development build only.
             ...(DesignLanguage ? [{ label: 'Design language', hint: 'Every shared part of the app drawn live: type, colours, corners, menus, islands', words: 'design system parts components tokens type scale colours colors swatches styles gallery', cue: null, run: () => (chime('page'), setView({ id: 'design' })) }] : []),
             { label: 'Open a random note', hint: 'A page or gem by chance, then follow its links', words: 'random shuffle surprise wander serendipity', keys: '⌥⌘J', cue: null, run: () => void wander(open) },
             { label: 'Close the day', first: true, hint: "What got done, and tomorrow's first task", cue: null, run: openCloseDay },
-            { label: 'Sort out the Inbox', hint: 'About ten minutes: where each capture goes', cue: null, run: openInboxSort },
             { label: 'Brain dump to tasks', hint: 'Say or paste what is on your mind: each thing a task, with its day', words: 'brain dump speak messy list tasks reminders voice dictate', cue: null, run: () => openDump() },
             { label: 'Close the week', hint: 'What went well, what moves on, and the one thing for next week', cue: null, run: openCloseWeek },
             // A spare few minutes: what fits them, in the Matrix's order. "i have 20" or "20 min" asks straight away.
@@ -2775,8 +2743,6 @@ export function Home(): React.JSX.Element {
             } },
             { label: recordable ? 'Hide from recordings' : 'Show in recordings', hint: `${APP_NAME} in screen recordings and shares`, cue: recordable ? 'off' : 'on', icon: recordable ? CameraOffIcon : CameraIcon, run: () => recordAll(!recordable, settings?.inRecordings) },
             // Not in safe mode: the notes it would bring are meant to be put away then.
-            // The starter lists, found by name too ("Start a list: Overheard"), not only from Gems' right-click.
-            ...STARTER_LISTS.map(([icon, name]) => ({ label: `Start a list: ${name}`, hint: `${icon} A folder for what you keep`, cue: null, run: () => void startList(icon, name).then((folder) => setView({ id: 'folders', folder: folder })) })),
             // Writing's folders: the open note kept in one, or a new one.
             // The page open in the reader: its link, as the reader's own link button and ⇧⌘C copy it (web-reader.tsx copyLink).
             ...(view.id === 'web' && view.focus ? [{ label: 'Copy link', hint: `The link to ${URL.parse(view.focus)?.hostname.replace(/^www\./, '') || 'this page'}, to paste anywhere`, words: 'url address share reader web page', keys: '⇧⌘C', first: true, cue: null, run: () => {
@@ -2823,7 +2789,7 @@ export function Home(): React.JSX.Element {
             } },
             ...abandonAction,
             ...practiceActions,
-            { label: 'Study stats', hint: 'Reviews a day, how often you remember, what falls due', cue: null, run: () => setView({ id: 'review', focus: ':stats' }) },
+            { label: 'Study stats', hint: 'Reviews a day, how often you remember, what falls due: on the Stats page', cue: null, run: () => setView({ id: 'stats' }) },
             { label: 'Decks', hint: 'Your decks, and shared Anki decks on their own shelf', cue: null, run: () => setView({ id: 'review', focus: ':decks' }) },
             { label: 'New deck', hint: 'A deck is a tag your cards share: name it, then make a card or add many at once', words: 'flashcard flashcards anki', cue: null, run: () => (setView({ id: 'review', focus: ':decks' }), nameNewDeck()) },
             ...deckTags.map((tag) => ({ label: `New card in #${tag}`, hint: 'Type the question and its answer, in Review', cue: null, run: () => setView({ id: 'review', focus: `:new:${tag}` }) })),
@@ -2858,8 +2824,7 @@ export function Home(): React.JSX.Element {
             // The wrench on a sidebar heading shows only on pointing: found here too.
             { label: 'Customize the sidebar…', hint: 'Choose and order the pages it shows', cue: null, run: () => setCustomizing(true) },
             { label: 'Open the “What” note', hint: 'The few things you must remember, on one pinned page', keys: '⌥⌘W', cue: null, run: openWhat },
-            { label: recent && !recent.opened ? 'Hide Newest' : 'Show Newest', hint: recent && !recent.opened ? 'The list of what you made lately goes away' : 'Newest: everything made lately, beside the page', keys: '⇧⌘Y', cue: null, run: toggleRecent },
-            { label: recent?.opened ? 'Hide all history' : 'Show all history', hint: recent?.opened ? 'The list of what you opened lately goes away' : 'Every note, book and page opened lately, in any tab', keys: '⌥⌘Y', cue: null, run: toggleHistory },
+            { label: recent ? 'Hide Newest' : 'Show Newest', hint: recent ? 'The list of what you made lately goes away' : 'Newest: everything made lately, beside the page', keys: '⇧⌘Y', cue: null, run: toggleRecent },
             { label: "Open the year's page", hint: 'Your seasons of life, month by month', cue: 'season', run: () => setView({ id: 'yearpage' }) },
             ...noteActions({ day: false }),
             // The recap, Wrapped's way, over Stats.
@@ -3035,8 +3000,6 @@ export function Home(): React.JSX.Element {
                 // Writing makes pages, first, then the folders that hold them (Gems keeps only groups).
                 section.id === 'articles' && { label: 'New page', run: () => addPage() },
                 section.id === 'articles' && { label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(null) },
-                // The lists commonplace keepers start with, one press each: a folder of Gems, named, given its emoji and opened.
-                section.id === 'nuggets' && { label: 'Start a list', items: STARTER_LISTS.map(([icon, name]) => ({ label: name, icon: <span aria-hidden className="flex size-4 items-center justify-center text-[0.9rem] leading-none">{icon}</span>, run: () => void startList(icon, name).then((folder) => setView({ id: 'folders', folder: folder })) })) },
                 'separator',
                 ...orderItems({ setting: 'sidebarOrder', usual: sections.map((one) => one.id), id: section.id, among, what: 'The sidebar', name: section.label }, sidebarSaved.length > 0 || Object.keys(settings?.sidebarGroups ?? {}).length > 0),
                 'separator',
@@ -3054,26 +3017,22 @@ export function Home(): React.JSX.Element {
             const row = (section: (typeof SECTIONS)[number], among: string[] = [], still = false, /** Drawn as a top tab's panel: its tree open. */ asTab = false): React.JSX.Element => {
               // Writing and Gems hold their groups as folders, folded with the chevron over the row's icon.
               const list = section.id === 'articles' ? 'article' : section.id === 'nuggets' ? 'nugget' : null
-              // Journal's other scales hang under it as Writing's folders do: Day is Journal itself, so it is not one;
-              // a scale with a row of its own in the sidebar is not listed twice.
-              const scales = section.id === 'day' && !narrow ? JOURNAL_SCALES.filter((one) => !shown.includes(one.id)) : []
               const folders = list && !narrow && settings?.sidebarFolders?.[list] !== false ? (list === 'article' ? articles : gems) : null
-              const [foldedOpen, setUnfolded] = list === 'article' ? [articleFolders, setArticleFolders] : list === 'nugget' ? [gemKept, keepGem] : section.id === 'today' ? [tasksOpen, setTasksOpen] : [journalOpen, setJournalOpen]
+              const [foldedOpen, setUnfolded] = list === 'article' ? [articleFolders, setArticleFolders] : list === 'nugget' ? [gemKept, keepGem] : [tasksOpen, setTasksOpen]
               const unfolded = asTab || foldedOpen
               // Writing's pages, under its row as a folder's are under it (side-writing.tsx), archived ones aside.
               // Only the loose ones: a page in a folder shows under its folder (folders isolate).
               const pages = list === 'article' && folders ? folders.filter((one) => !one.archivedAt && !keptGems[one.id]) : []
               // Writing's folders hang under it first, as Finder's sidebar has them (side-folder-section.tsx `WritingFolders`).
               const writingTops = list === 'article' && !narrow ? everyFolder.filter((one) => !one.archived && !one.parent).length : 0
-              // What the chevron over the icon folds: Writing's folders, groups and loose pages, Gems' folders, or Journal's
-              // scales; only with something to fold (a Writing with no pages and no folders has none, nor Gems with no
+              // What the chevron over the icon folds: Writing's folders, groups and loose pages, Gems' folders, or Tasks'
+              // projects; only with something to fold (a Writing with no pages and no folders has none, nor Gems with no
               // folders: its chevron once folded nothing, the user 25 Nov).
               // Tasks folds its projects as Writing folds its folders (the owner, 1 Dec: "why the heck can i not collapse the task tab like all other tabs").
               const projectsUnder = section.id === 'today' && !narrow && !quiet && everyProject.some((one) => !one.archived)
-              const folds = (!!(folders && list) && (list === 'nugget' ? gemFolders.some(isFolder) : pages.length > 0 || writingFolders.some(isFolder))) || writingTops > 0 || scales.length > 0 || projectsUnder
+              const folds = (!!(folders && list) && (list === 'nugget' ? gemFolders.some(isFolder) : pages.length > 0 || writingFolders.some(isFolder))) || writingTops > 0 || projectsUnder
               // The folder to light the way down to: where the open note lives, or the one on show.
               const inFolder = list === 'article' && view.id === 'folders' ? view.folder : list && noteList === list ? homeFolder ?? undefined : view.id === section.id && !noteNow ? view.folder : undefined
-              const inScale = light === `scale:${view.id}` && scales.some((one) => one.id === view.id)
               // Writing folded with the note in front kept in one of its folders: its row holds the light, so there is always one.
               const here = light === `place:${section.id}` || (list === 'article' && !unfolded && light.startsWith('kept:'))
               // Writing as the top's tab picked: no Writing row over its tree (the lit tab says where you are already, the
@@ -3149,7 +3108,7 @@ export function Home(): React.JSX.Element {
                 aria-label={section.label}
                 aria-current={here ? 'page' : undefined}
                 onClick={() => open('view', section.id)}
-                className={`group relative flex items-center gap-2.5 transition-colors duration-80 ${narrow ? NARROW_ICON : 'rounded-md px-2 py-1.5'} ${here || inFolder || inScale ? 'text-foreground' : 'text-(--mf-muted-strong)'} data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_16%,transparent)] data-[queue-hot]:text-foreground data-[queue-hot]:ring-1 data-[queue-hot]:ring-[color-mix(in_oklab,var(--tt-color-text-blue)_45%,transparent)] data-[drop-hot]:bg-accent data-[drop-hot]:text-foreground`}
+                className={`group relative flex items-center gap-2.5 transition-colors duration-80 ${narrow ? NARROW_ICON : 'rounded-md px-2 py-1.5'} ${here || inFolder ? 'text-foreground' : 'text-(--mf-muted-strong)'} data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_16%,transparent)] data-[queue-hot]:text-foreground data-[queue-hot]:ring-1 data-[queue-hot]:ring-[color-mix(in_oklab,var(--tt-color-text-blue)_45%,transparent)] data-[drop-hot]:bg-accent data-[drop-hot]:text-foreground`}
               >
                 {/* While anything is being dragged, a fold row keeps its icon and count: the row moving under a still
                     pointer flipped it to its chevron and back. */}
@@ -3201,22 +3160,6 @@ export function Home(): React.JSX.Element {
               </div>
               </motion.div>
               </RowMenu>
-              {scales.length > 0 && (
-                <Unfold open={journalOpen || inScale}>
-                <Branches className="ml-5 flex flex-col gap-px">
-                  {scales.map((one) => (
-                    <button key={one.id} type="button" data-side-row data-side-scale={one.id} aria-current={light === `scale:${one.id}` ? 'page' : undefined}
-                      // Its own press, not the Journal row's carry (lib/own-press.ts): the press itself travels on.
-                      data-own-press=""
-                      onClick={() => setView({ id: one.id })}
-                      className={`group flex w-full min-w-0 items-center gap-2 rounded-md py-1 pr-2 pl-2 ${view.id === one.id ? 'text-foreground' : 'text-(--mf-muted-strong)'}`}>
-                      <span className="flex size-4 shrink-0 items-center justify-center [&_svg]:size-3.5"><PlaceIcon place={one} full={view.id === one.id} /></span>
-                      <Weighted on={view.id === one.id} className="flex-1 text-left">{one.label}</Weighted>
-                    </button>
-                  ))}
-                </Branches>
-                </Unfold>
-              )}
               {/* On the icon rail, Writing's and Gems' folders and groups are a menu away, under their icon. */}
               {narrow && list && settings?.sidebarFolders?.[list] !== false && (
                 <RailFolders list={list} onOpen={(id) => setView({ id: section.id, folder: id })} />
@@ -3932,11 +3875,9 @@ export function Home(): React.JSX.Element {
               { opacity: 0, transform: shift('translateX(8px)'), transition: { duration: 0.14, ease: EASE } })}
             className={`flex min-h-0 overflow-hidden rounded-xl border bg-background ${cramped ? 'absolute inset-y-0 right-0 z-20 w-72 shadow-(--mf-panel-shadow)' : 'w-72 shrink-0'}`}
           >
-            {recent.opened
-              ? <HistoryPanel className="flex-1" fresh={view.focus} onClose={() => setRecentState(null)} onOpen={(type, id) => open(type, id)} />
-              : <RecentPanel className="flex-1" until={recent.until ?? undefined} onClose={() => setRecentState(null)}
-                // Beside a week's page, a note opens in its own window so the page stays.
-                onOpen={(type, id) => (view.id === 'weekpage' && type !== 'task' ? openApart(type, id) : open(type, id))} />}
+            <RecentPanel className="flex-1" until={recent.until ?? undefined} onClose={() => setRecentState(null)}
+              // Beside a week's page, a note opens in its own window so the page stays.
+              onOpen={(type, id) => (view.id === 'weekpage' && type !== 'task' ? openApart(type, id) : open(type, id))} />
           </motion.div>
         )}
       </AnimatePresence>

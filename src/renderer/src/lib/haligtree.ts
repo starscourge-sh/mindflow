@@ -340,9 +340,6 @@ export const haligtree = {
   /** For the month calendar: how many things were captured each day, and the day of the first capture ever. */
   dayCaptures: (from: string, to: string) => call<{ first: string | null; counts: Record<string, number> }>('days:captures', from, to),
   /** A sitting's own score, 1 to 5, kept with its cards' tags; gives back its row, for an undo. */
-  saveRecall: (score: number, ids: string[]) => call<number>('recall:save', score, ids),
-  unsaveRecall: (row: number) => call<boolean>('recall:unsave', row),
-  recallScores: () => call<{ at: string; score: number; cards: number; tags: string[] }[]>('recall:scores'),
   /** Its words say what they were made from (`base`, or an editor's `words` and `wordsBase`): src/main/saved-words.ts. */
   savePeriod: (period: string, patch: { fields?: Record<string, string | null>; body?: unknown; base?: unknown; words?: Uint8Array; wordsBase?: Uint8Array }) =>
     call<true | { conflict: true; body: unknown }>('period:save', period, patch),
@@ -637,11 +634,6 @@ export const haligtree = {
   blurtSooner: (ids: string[]) => call<number>('blurt:sooner', ids),
   /** A blurt kept on today's page; gives back the day. */
   blurtKeep: (tag: string, text: string, missed: string[]) => call<string>('blurt:keep', tag, text, missed),
-  /** The Learn Haligtree deck: how many of its cards you have, and adding them (0 when already there). */
-  learnCount: () => call<number>('learn:count'),
-  learnAdd: () => call<number>('learn:add'),
-  /** The Learn Haligtree cards just added taken back, any reviewed since kept. Gives back how many went. */
-  learnUndo: () => call<number>('learn:undo'),
   /** The example deck a beginner can try from Review (main/example-deck.ts): how many of its cards there are, adding it, and taking it all away. */
   exampleCount: () => call<number>('example:count'),
   exampleAdd: () => call<number>('example:add'),
@@ -651,7 +643,6 @@ export const haligtree = {
   setCapture: (id: string, field: 'attribution' | 'medium' | 'capturedAt' | 'origin', value: string | number | null) => call('capture:set', id, field, value),
   linkSession: (id: string) => call('capture:session', id),
   gemFrom: (text: string, origin: { captureId?: string; attribution?: string | null; medium?: string | null; passage?: string | null; kind?: 'note' | 'quote' }) => call<string>('gem:from', text, origin),
-  random: () => call<{ id: string; kind: string; title: string; body: unknown }[]>('random'),
   study: (itemId: string, text: string, plain?: { from: number; to: number }) => call<Made>('study', itemId, text, plain),
   /** What you have typed in a field before, most used first. */
   values: (field: 'attribution' | 'medium') => call<string[]>('values', field),
@@ -714,10 +705,6 @@ export const haligtree = {
   /** Many tasks saved in one write with one change told, each with its own patch. */
   saveTasks: (saves: { id: string; patch: TaskPatch }[]) => call('task:save-many', saves),
   restoreMany: (list: { type: string; id: string }[]) => call('bin:restore-many', list),
-  /** Gems kept three months ago and more and never come back to (Month's page "Let go"): how many, and the oldest 40. */
-  letGo: () => call<{ total: number; rows: { id: string; kind: string; title: string; who: string | null; made: string }[] }>('let-go'),
-  /** Gems ticked to keep in "Let go": counted as come back to, asked about again in three months at the soonest. */
-  letGoKeep: (ids: string[], undo = false) => call<boolean>('let-go:keep', ids, undo),
   /** A gem's "Why I kept this" line; empty or null takes it away. */
   keptWhy: (id: string, text: string | null) => call<boolean>('kept-why', id, text),
   /** One thing in the Bin let go for good. */

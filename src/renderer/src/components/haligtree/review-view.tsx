@@ -4,7 +4,6 @@ import { tagsIn } from '../../../../main/tag-words'
 import { byDefault, useToolKeys } from '@/lib/tool-keys'
 import { fieldOf } from '@/components/capture-list'
 import { quoted } from '../../../../main/clip'
-import { RecallScore } from './recall-score'
 import type { JSONContent } from '@tiptap/core'
 
 import { AnimatePresence, animate, motion, useMotionValue, type AnimationPlaybackControls } from 'motion/react'
@@ -20,7 +19,6 @@ import { Example } from './example'
 import { Empty, Kbd, Page, Rolling, SectionHead, sayNow, toast, Typed, typing, refuse, quietly } from './ui'
 import { ProgressBar } from './progress-bar'
 import { working } from './beam'
-import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Tip } from '@/components/haligtree/ui'
 import { Button } from '@/components/ui/button'
@@ -44,7 +42,7 @@ import { tierItem } from './gem-or-card'
 import { binItem } from '@/lib/to-bin'
 import { AnotherWay } from './another-way'
 import { cardPerNumber } from './blank-panel'
-import { behindOf, pictureIn, picturesIn, withPicture } from '@/lib/answer-picture'
+import { behindOf, pictureIn, withPicture } from '@/lib/answer-picture'
 import { answersOf, askCloze, clozeNumbers } from '@/lib/blanks'
 import { AliveIcon } from '@/components/ui/alive-icon'
 import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
@@ -679,7 +677,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
         <div className="page-sheet mx-auto w-full">
         {queue.length || !(!unloaded(ideas) && !ideas.some((one) => one.prompt)) ? (
           // The end of the day's cards, or a day with none due: an ending, then the one way on.
-          <Finished ids={[...reviewed]} count={reviewed.size} total={reviewed.size} later={round ? 0 : new Set(queue.map((one) => one.id)).size - reviewed.size} compact={compact} onPick={startRound} onLearn={() => setLearning(true)} />
+          <Finished count={reviewed.size} total={reviewed.size} later={round ? 0 : new Set(queue.map((one) => one.id)).size - reviewed.size} compact={compact} onPick={startRound} onLearn={() => setLearning(true)} />
         ) : (
           <Example compact={compact} tryIt="“Make a card” on the Decks tab, or start with the example deck there.">
             <ExampleCard />
@@ -1038,7 +1036,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
 /**
  * The one quiet line over the card: where you are in the middle, how many
  * days in a row on the left, and on the right the exams (their readiness on
- * hover), the new cards to learn and Practise, which unfolds the rounds.
+ * hover), the new cards to learn and Extra rounds, which unfolds the rounds.
  * The card under it is the hero.
  */
 function TopLine({ at, total, fresh: today, exams, onPick, onLearn, onTrim }: { at: number; total: number; /** Of today's cards, the new ones: counted from the queue itself. */ fresh: number; exams: Exam[]; onPick: (bucket: Round) => void; onLearn: () => void; /** Keep only as many cards as fit 25 minutes. */ onTrim: (cards: number) => void }): React.JSX.Element {
@@ -1075,14 +1073,14 @@ function TopLine({ at, total, fresh: today, exams, onPick, onLearn, onTrim }: { 
           {fresh > 0 && (
             <Tip label={`${plural(fresh, 'card')} not studied yet: learn them in a guided round before they join the schedule`}>
               {/* A round takes eight at most: with more waiting it says "the next 8 cards", never as if eight were all
-                  there are, in no more room than the line has for it beside "Practise". */}
+                  there are, in no more room than the line has for it beside "Extra rounds". */}
               <button type="button" data-learn-new onClick={() => (chime('open'), onLearn())} className={quiet}>
                 Learn {fresh > 8 ? 'the next 8 cards' : `${num(fresh)} not studied yet`}
               </button>
             </Tip>
           )}
           <button type="button" data-practise aria-expanded={practising} onClick={() => (chime(practising ? 'fold' : 'open'), setPractising(!practising))} className={quiet}>
-            Practise
+            Extra rounds
           </button>
         </span>
       </div>
@@ -1207,7 +1205,7 @@ function Grown({ reveal }: { reveal: boolean }): React.JSX.Element | null {
  * there, else the new cards to learn, else Home. Practice stays a quiet link
  * away, unfolded only when asked for. Enter takes the way on.
  */
-function Finished({ count, total, later = 0, compact, onPick, onLearn, ids = [] }: { count: number; total: number; /** Cards put off with Not today in this sitting. */ later?: number; compact: boolean; onPick: (bucket: Round) => void; onLearn: () => void; /** The cards graded in this sitting, for its score. */ ids?: string[] }): React.JSX.Element {
+function Finished({ count, total, later = 0, compact, onPick, onLearn }: { count: number; total: number; /** Cards put off with Not today in this sitting. */ later?: number; compact: boolean; onPick: (bucket: Round) => void; onLearn: () => void }): React.JSX.Element {
   const counts = useLive(haligtree.buckets, null as Record<Round, number> | null, [], ['item'])
   const days = useLive(haligtree.daysInARow, null as { run: number; banked: number } | null, [], ['item'])
   const inbox = useLive(inboxOpen, null as number | null, [], undefined, 'review-inbox')
@@ -1281,14 +1279,12 @@ function Finished({ count, total, later = 0, compact, onPick, onLearn, ids = [] 
             <p className="text-control text-muted-foreground">
               {other && <>Or <button type="button" onClick={other.run} className={link}>{other.short}</button>, or </>}
               {!other && 'Or '}
-              <button type="button" data-practise aria-expanded={practising} onClick={() => (chime(practising ? 'fold' : 'open'), setPractising(!practising))} className={link}>practise a little more</button>.
+              <button type="button" data-practise aria-expanded={practising} onClick={() => (chime(practising ? 'fold' : 'open'), setPractising(!practising))} className={link}>take an extra round</button>.
             </p>
           </div>
           <Unfold open={practising}>
             <div className="-mx-5 -mt-3"><FocusChips round={null} onPick={onPick} /></div>
           </Unfold>
-          {/* The sitting's own score, and each topic's over time. */}
-          {done && <div className="mt-6 w-full"><RecallScore ids={ids} /></div>}
         </div>
       </Rest>
       {!done && exams.length > 0 && <div className="flex flex-col gap-4 px-5 pb-6">{exams.map((exam) => <Readiness key={exam.tag} exam={exam} />)}</div>}
@@ -1395,71 +1391,24 @@ function masked(prompt: string, answer: string | null): string {
 /**
  * Behind the answer, under it: the picture, the bigger story, why it is so
  * (the card's Context and an older Why, as one). With none, your latest gloss,
- * which often already says it; with neither, a line to write one, kept as the
- * card's "Behind the answer".
+ * which often already says it; with neither, nothing: no empty field asks for one.
  */
-function Behind({ card }: { card: Due }): React.JSX.Element {
-  const [behind, setBehind] = useState(() => behindOf(card))
-  // Words taken back to change (a click on a one-line one) or with Undo: in the field again, the caret at its end.
-  const [again, setAgain] = useState('')
-  // One line of words is changed where it is read; a longer one, or one with pictures, on the card's page ("Edit this card beside").
-  const oneLine = !!behind && !behind.includes('\n') && !picturesIn(behind).length
-  const keep = (line: string | null): void => {
-    card.context = line
-    card.why = null
-    setBehind(line ?? '')
-  }
+function Behind({ card }: { card: Due }): React.JSX.Element | null {
+  const behind = behindOf(card)
   if (behind)
     return (
       <div data-card-context className="-mt-2 flex flex-col gap-0.5 text-sm leading-relaxed">
         <span className="text-control font-medium text-(--mf-muted-strong)">Behind the answer</span>
-        {oneLine ? (
-          <Tip label="Click to change it">
-            <button type="button" data-why-saved className="self-start rounded text-left text-muted-foreground hover:bg-accent" onClick={() => { chime('tap'); setAgain(behind); setBehind('') }}>{behind}</button>
-          </Tip>
-        ) : <div className="text-muted-foreground"><WithPictures text={behind} /></div>}
+        <div className="text-muted-foreground"><WithPictures text={behind} /></div>
       </div>
     )
-  if (card.gloss && !again)
+  if (card.gloss)
     return (
       <p className="-mt-2 text-sm leading-relaxed">
         <span className="text-muted-foreground">Why, in your own words: </span>{card.gloss}
       </p>
     )
-  // The one field under the answer, named: a thought on the card is kept here too (; opens a dated one).
-  return (
-    <label data-why className="-mt-2 flex flex-col gap-1 text-sm">
-      <span><strong className="font-semibold">Why is it so?</strong> One line, shown behind the answer next time.</span>
-    <Input
-      key={again}
-      placeholder="Because…"
-      defaultValue={again}
-      autoFocus={!!again}
-      onFocus={(event) => event.currentTarget.setSelectionRange(event.currentTarget.value.length, event.currentTarget.value.length)}
-      // A ruled line written on in the serif, as the typed answer above it: not a grey box. The app's one ruled line (mf-ruled).
-      className="mf-ruled h-9 rounded-none border-0 bg-transparent px-0.5 font-serif text-body shadow-none placeholder:font-sans placeholder:text-sm placeholder:italic placeholder:text-muted-foreground focus-visible:ring-0 dark:bg-transparent"
-      // Opened to change it and left as it was: it stays saved and shown.
-      onBlur={(event) => { if (again && event.currentTarget.value.trim() === again) setBehind(again) }}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') return event.currentTarget.blur()
-        const line = event.currentTarget.value.trim()
-        if (event.key !== 'Enter' || !line) return
-        event.preventDefault()
-        // One being changed goes back to what it said before; a new one back to the empty field.
-        const before = again || null
-        keep(line)
-        chime('noted')
-        void haligtree.saveBehind(card.id, line).then(() =>
-          toast(before ? 'Changed: it shows behind the answer' : 'Saved: it shows behind the answer', () => {
-            keep(before)
-            if (!before) setAgain(line)
-            void haligtree.saveBehind(card.id, before)
-          }))
-        event.currentTarget.blur()
-      }}
-    />
-    </label>
-  )
+  return null
 }
 
 /**

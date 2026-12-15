@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button'
 import { CAPTURE_TYPES } from '@/components/capture-kinds/capture-kind-picker'
 import { notes, type MapNode, type NoteMap } from '@/lib/notes'
 import { realMove } from '@/lib/real-move'
+import { useCaptures } from '@/components/capture-list'
 import { GraphCanvas, KIND_EMOJI, NOTE_TINT, REPLAY_FADE, kindOf, replayOrder, tintOf } from './graph-canvas'
 import { useEmojiIcons } from '@/lib/icon-style'
 import { haligtree, useLive, type Settings } from '@/lib/haligtree'
@@ -106,7 +107,10 @@ function LinkMap({ onOpen, modes }: { onOpen: (type: string, id: string) => void
     setLook(next)
     if (save) void haligtree.setSettings({ mapLook: next })
   }
-  const map = useMemo(() => (example ? examples : real ? shownMap(real, now) : null), [example, examples, real, now.tags, now.files, now.pictures, now.sources, now.hideLonely, now.search]) // eslint-disable-line react-hooks/exhaustive-deps
+  // What is still in the Inbox, for "Inbox only" (the Inbox's own test, captures-view.tsx keepInbox).
+  const captures = useCaptures()
+  const inbox = useMemo(() => new Set(captures.filter((one) => one.status === 'open' && !one.archivedAt).map((one) => one.id)), [captures])
+  const map = useMemo(() => (example ? examples : real ? shownMap(real, now, inbox) : null), [example, examples, real, inbox, now.tags, now.files, now.pictures, now.sources, now.hideLonely, now.inbox, now.search]) // eslint-disable-line react-hooks/exhaustive-deps
   // The colour groups as the panel shows them: the saved ones, or until one is edited the automatic tag colours.
   const groups = useMemo(() => now.groups ?? autoGroups(real?.nodes ?? []), [now.groups, real])
   const paint = useCallback((node: MapNode): string | undefined => {
@@ -184,7 +188,7 @@ function LinkMap({ onOpen, modes }: { onOpen: (type: string, id: string) => void
       {/* Like every page, the line goes when it has nothing to count. */}
       {count && !example ? <header className="page-column @container flex h-10 shrink-0 items-center gap-2 border-b px-5 text-muted-foreground">
         <span className="shrink-0" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink))' }}>{modes}</span>
-        <span className="min-w-0 truncate whitespace-nowrap tabular-nums"><Rolling text={dots} /> {now.hideLonely ? 'linked ' : ''}{dots === 1 ? 'note' : 'notes'}</span>
+        <span className="min-w-0 truncate whitespace-nowrap tabular-nums"><Rolling text={dots} /> {now.hideLonely && !now.inbox ? 'linked ' : ''}{dots === 1 ? 'note' : 'notes'}{now.inbox ? ' in the Inbox' : ''}</span>
         <span className="hidden whitespace-nowrap tabular-nums @2xl:inline">· <Rolling text={map!.edges.length} /> {map!.edges.length === 1 ? 'link' : 'links'}</span>
         <div className="ml-auto flex shrink-0 items-center gap-1">
           <Tip label="Replay how the map grew">

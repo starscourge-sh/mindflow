@@ -5,7 +5,7 @@
 //
 // The pages and tabs it reaches, and what it does on each (the inventory's "Reading and keeping" share):
 //   the Terms and Check backs pages (from "What Haligtree can do" › "Try it": the other four kind pages, Notes, Tasks,
-//   Quotes and Links, have no way in at all, and the Inbox has no kind chips) · Inbox as tiles (Display › Small grid) · Tidy and Decide passes · Sort out the Inbox ·
+//   Quotes and Links, have no way in at all, and the Inbox has no kind chips) · Inbox as tiles (Display › Small grid) · Tidy and Decide passes ·
 //   Read through (a row's "Read") · a note over the page · the Queue and its reader · Feed › Reading, Liked ·
 //   Questions › Answered, Words · Gems as a grid · Sources as a grid · Archive › People and works · Tags list · Map · What's new ·
 //   Writing › a folder's Notes and Questions tabs · Files › Documents, Audio, Table · an EPUB in the reader ·
@@ -231,22 +231,6 @@ try {
     }
   })
 
-  // ---------- 5. Sort out the Inbox ----------
-  await chapter('Sort out the Inbox', async () => {
-    const found = await cmdk('Sort out the Inbox', 'Sort out the Inbox')
-    check('⌘K has "Sort out the Inbox"', found)
-    const up = await waitFor(() => h.locator('[data-sort-out="inbox"]').isVisible(), 4000)
-    check('it opens "Sort this out: your Inbox"', up, await said())
-    if (up) {
-      const lines = await h.locator('[data-sort-out="inbox"] [data-sort-row]').count()
-      check('it lists the Inbox, a line a capture', lines > 0, lines)
-      check('it has its gentle timer', (await h.locator('[data-sort-out="inbox"] [data-sort-timer]').count()) === 1)
-      await h.keyboard.press('Escape'); await wait(600)
-      check('Esc closes it, nothing moved', !(await h.locator('[data-sort-out="inbox"]').isVisible().catch(() => false)))
-    }
-    reached.add('sort-out')
-  })
-
   // ---------- 6. Read through: a row's "Read" ----------
   await chapter('Read through', async () => {
     await side('Inbox')
@@ -336,18 +320,6 @@ try {
     await like.scrollIntoViewIfNeeded().catch(() => {})
     await like.click(); await wait(800)
     check('the heart on a post fills in', (await like.getAttribute('aria-pressed')) === 'true')
-    await glideCheck('feed', 'reading', 'Feed › Reading')
-    check('Feed › Reading is on', await chipOn('feed', 'reading'))
-    const pages = await h.locator('[data-reading-row]').count()
-    const said1 = await h.locator('[data-reading-count]').innerText().catch(() => '')
-    check('Reading lists pages to read, or says how to get one', pages > 0 || (await h.locator('[data-reading-empty], [data-reading-none]').count()) > 0, said1)
-    if (pages) {
-      await h.locator('[data-reading-row]').first().click(); await wait(1200)
-      check('a page in Reading opens to read', (await h.locator('[data-reading-actions]').count()) > 0 || (await anyDialog()).length > 0, await said())
-      await h.keyboard.press('Escape'); await wait(700)
-    }
-    await footClear('Feed › Reading')
-    reached.add('feed:reading')
     await glideCheck('feed', 'liked', 'Feed › Liked')
     check('Feed › Liked is on', await chipOn('feed', 'liked'))
     const liked = await h.locator('[data-liked-row]').count()

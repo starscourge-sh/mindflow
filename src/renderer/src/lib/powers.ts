@@ -3,7 +3,7 @@ import { haligtree, type Item } from './haligtree'
 import { notes } from './notes'
 import { onboarding } from './onboarding'
 import { SANDBOX } from './sandbox'
-import { APP_NAME, LEARN_TAG } from '../../../main/name'
+import { APP_NAME } from '../../../main/name'
 import type { Need } from '../../../main/needs'
 
 /**
@@ -168,7 +168,7 @@ export const POWERS: Power[] = [
     show: { view: 'nuggets', at: ROW, text: 'Open a gem, select a word or two, click “Details” at its top right, then “Blank the selected words”.' }, used: (s) => s.items.some((item) => item.prompt?.includes('_____')) },
   { id: 'context', group: 'Remembering', name: 'Behind the answer', line: 'Add the picture and the story behind a gem, and Review shows it after the answer so it still makes sense.',
     show: { view: 'nuggets', at: ROW, text: 'Open a gem, click “Details” at its top right, and open “Behind the answer” to fill it in.' }, used: (s) => s.items.some((item) => !!item.context || !!item.why) },
-  { id: 'learnmode', group: 'Remembering', name: 'Learn mode', tryIt: 'In Review, choose “Learn” at the top, beside “Practise”; it says how many cards are not studied yet.', line: 'New cards asked first as a choice of answers, then written out, until each is learnt and joins the schedule.', keys: ['1', '2', '3', '4'],
+  { id: 'learnmode', group: 'Remembering', name: 'Learn mode', tryIt: 'In Review, choose “Learn” at the top, beside “Extra rounds”; it says how many cards are not studied yet.', line: 'New cards asked first as a choice of answers, then written out, until each is learnt and joins the schedule.', keys: ['1', '2', '3', '4'],
     show: { view: 'review', at: '[data-learn-new]', text: 'Learn the new cards before they join the schedule.' } },
   { id: 'typed', group: 'Remembering', name: 'Type the answer', needs: 'ai', tryIt: 'In Review, type your answer in your own words before turning the card, then press ⌘↵.', line: 'Type your answer before you look, and Hal AI checks it by what it means and suggests a grade; the grade is yours.', keys: ['⌘↵'],
     show: { view: 'review', at: '[data-typed-lines]', text: 'Type your answer in your own words here, then press ⌘↵.' } },
@@ -176,10 +176,10 @@ export const POWERS: Power[] = [
     show: { view: 'review', at: '[data-hint-ask]', text: 'Stuck? Press H for a nudge, and again for a stronger one.' } },
   { id: 'anotherway', group: 'Remembering', name: 'Ask another way', tryIt: 'Press A on a card in Review.', line: 'A on a card opens a new one under it with the same context, source and tags, so you write only the new question.', keys: ['A'],
     show: { view: 'review', at: '[data-review-card]', text: 'Press A on the card in front: the new card keeps its context, source and tags.' } },
-  { id: 'star', group: 'Remembering', name: 'Star a card', tryIt: 'Press S on a card in Review.', line: 'Press S to star a card, and “Starred” under “Practise” gives your starred cards a round of their own.', keys: ['S'],
-    show: { view: 'review', at: '[data-practise]', text: '“Starred” is the last round under “Practise”. S stars the card in front.' }, used: (s) => s.items.some((item) => !!item.starredAt && item.tier !== 'goal') },
-  { id: 'practice', group: 'Remembering', name: 'Practise by focus', line: '“Practise” at the top of Review opens short extra rounds: weak spots, ones still being learnt, old ones or new ones.',
-    show: { view: 'review', at: '[data-practise]', text: 'Choose “Practise”, then a round of up to ten. Only a grade moves a card’s next date.' } },
+  { id: 'star', group: 'Remembering', name: 'Star a card', tryIt: 'Press S on a card in Review.', line: 'Press S to star a card, and “Starred” under “Extra rounds” gives your starred cards a round of their own.', keys: ['S'],
+    show: { view: 'review', at: '[data-practise]', text: '“Starred” is the last round under “Extra rounds”. S stars the card in front.' }, used: (s) => s.items.some((item) => !!item.starredAt && item.tier !== 'goal') },
+  { id: 'practice', group: 'Remembering', name: 'Extra rounds by focus', line: '“Extra rounds” at the top of Review opens short extra rounds: weak spots, ones still being learnt, old ones or new ones.',
+    show: { view: 'review', at: '[data-practise]', text: 'Choose “Extra rounds”, then a round of up to ten. Only a grade moves a card’s next date.' } },
   { id: 'slipping', group: 'Remembering', name: 'Cards that keep slipping', line: 'Miss a card a fourth time and Review offers to rewrite it, split it in two or pause it.', keys: ['1', '2', '3'],
     show: { view: 'review', at: '[data-struggling]', text: 'Every card missed four times or more, with a way to pause it or bring it back.' }, used: (s) => s.items.some((item) => item.lapses >= 4) },
   { id: 'chaptercards', group: 'Remembering', name: 'Five cards from a chapter', needs: 'ai', tryIt: 'In a PDF, choose the sparkles button in the reader’s bar, or right-click a page.', line: 'Hal AI drafts five cards from the chapter you are in, your highlights first, and none is made until you keep it.',
@@ -194,8 +194,6 @@ export const POWERS: Power[] = [
     show: { view: 'nuggets', at: ROW, text: 'Open a gem, click “Details” at its top right, open “Wrong?” and choose “This turned out wrong…” to write what is true now.' }, used: (s) => s.items.some((item) => !!item.supersededBy) },
   { id: 'suspend', group: 'Remembering', name: 'Keep showing me, or pause it', tryIt: 'Open a gem, click “Details”, open “Comes back” and choose “Not at all”, or “Often” for a gem with no question.', line: 'Pause a gem until you want it back, or have one with no question come back often.',
     show: { view: 'nuggets', at: ROW, text: 'Open a gem, click “Details”, open “Comes back” and choose “Not at all”, or “Often” if it has no question.' }, used: (s) => s.items.some((item) => !!item.suspended) },
-  { id: 'letgo', group: 'Remembering', name: 'Let go of old gems', tryIt: 'Open this month’s page in the Journal: once a month, “Let go” sits on it.', line: 'Once a month, the Month page shows gems kept months ago and never revisited: tick the ones to keep.',
-    show: { view: 'monthpage', text: 'Once a month, “Let go” sits on this month’s page.' } },
   { id: 'strength', group: 'Remembering', name: 'A card’s own history', tryIt: 'Open a gem you have reviewed, click “Details”, and open “Comes back”.', line: 'Every gem you review keeps its dated grades, and a line of how long it would hold after each one.',
     show: { view: 'nuggets', focus: async () => (await haligtree.items('nugget')).find((item) => item.prompt && item.reviewed > 0 && !item.suspended)?.id, at: '[data-strength]', text: 'Its dated grades and strength line, under “Comes back” in “Details”.' } },
   { id: 'howitdecides', group: 'Remembering', name: 'How it decides', tryIt: 'Turn a card over in Review and open “How it decides”.', line: 'Under the grades, a fold says in plain words why this card comes back when it does.',
@@ -206,8 +204,6 @@ export const POWERS: Power[] = [
     show: { view: 'review', text: 'The count sits at the top left of Review, and under Done, once you have two days in a row.' } },
   { id: 'reviewreminder', group: 'Remembering', name: 'A reminder to review', tryIt: 'In Settings, turn on “Review reminder” and pick a time.', line: 'At the time you pick, a notification says how many cards are due, and stays quiet when none are.',
     show: { view: 'settings', settings: 'Review', find: 'Review reminder', at: '[data-setting]', text: 'Turn it on and pick a time. Never in quiet hours.' } },
-  { id: 'learnhaligtree', group: 'Remembering', name: `Learn ${APP_NAME} by reviewing it`, line: `One click adds about twenty cards on what ${APP_NAME} does without showing it, a few a day.`,
-    show: { view: 'powers', at: '[data-learn]', text: 'Add the deck here, or from Getting started.' }, used: (s) => s.tags.includes(LEARN_TAG) },
 
   // Tasks and time
   { id: 'writeday', group: 'Tasks and time', name: 'Write out your day', tryIt: 'On Today, click the space under the list, then write a line and press ↵.', line: 'Write Today’s list a task a line: ↵ for the next, ⇥ for a subtask, and O on a task starts one under it.', keys: ['O', '↵', '⇥'],

@@ -28,8 +28,8 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^(unfold|expand all)\b|^open the cards it folded/i, ChevronsUpDown],
   // "Folder" as a way to group a list: the folder, never the fold's chevrons its first letters once matched.
   [/^folder$/i, Folder],
-  // Tasks' "Fresh start: every open task into Maybe": a new start growing, never a task's tick.
-  [/^fresh start/i, Sprout],
+  // Tasks' "Move every open task to Maybe": a new start growing, never a task's tick or a move into a folder.
+  [/^move every open task to maybe/i, Sprout],
   [/^painted$/i, Brush],
   // A sticker's own menu (extensions/stickers.tsx): raised over its neighbours, peeled off the note, or its shelf row removed.
   [/^bring forward$/i, ArrowUp],
@@ -374,7 +374,10 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^new page/i, FilePlus],
   [/^new group|^group with|new note in group/i, FolderPlus],
   [/remove from group|^out of its group/i, FolderMinus],
-  [/^move (\d[\d,]* )?to writing/i, FileText],
+  [/^move (\d[\d,]* )?to writing|^write (it |[\d,]+ )?out|^write out [\d,]+$/i, FileText],
+  // The Inbox's ways out, named for what they do (capture-links.tsx EXITS): kept to see again is a gem, wondering a question.
+  [/^keep (it|[\d,]+) to see again/i, Lightbulb],
+  [/^keep wondering/i, MessageCircleQuestion],
   [/^move to group|^move .*to (group|list)|^move to list/i, FolderInput],
   [/^move to top/i, ArrowUp],
   [/^move to bottom/i, ArrowDown],
@@ -440,6 +443,8 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^not done/i, RotateCcw],
   [/^mark as read/i, CheckCheck],
   [/^unmark/i, RotateCcw],
+  // The Inbox's "Done with it" (once "Resolve"): resolve's tick, before "done" reads it as a task's.
+  [/^done with/i, CircleCheck],
   [/task|^complete|^done|^mark (it )?done|^finish it$/i, SquareCheck],
   [/^save as a gem/i, Lightbulb],
   [/^resolve|^made it|^cross it off|answered/i, CircleCheck],

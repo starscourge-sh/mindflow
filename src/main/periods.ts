@@ -1,11 +1,9 @@
 import { ipcMain } from 'electron'
 
-import { LABEL, changed, database } from './captures'
+import { LABEL, atomically, changed, database } from './captures'
 import { PLACES, saveWords } from './saved-words'
 import type { SavedWords } from './kept-words'
 import { dayjs } from './dates'
-import { tagsIn } from './tag-words'
-import { plain } from './haligtree'
 import { linkOf, resolveWaiting } from './renames'
 import { fileLink } from './pdf-highlights'
 
@@ -21,6 +19,50 @@ import { fileLink } from './pdf-highlights'
 
 const now = (): string => new Date().toISOString()
 const table = (name: unknown): 'captures' | 'nuggets' => (name === 'nuggets' ? 'nuggets' : 'captures')
+/** Moves a week page's old "wins" into its summary and its "intentions" into next week's theme, the old keys gone. */
+function foldWeekFields(db: ReturnType<typeof database>): void {
+  const rows = db.prepare("select period, fields from period_pages where period like 'week:%' and json_valid(fields) and (json_extract(fields, '$.wins') is not null or json_extract(fields, '$.intentions') is not null)").all() as { period: string; fields: string }[]
+  if (!rows.length) return
+  const read = (period: string): Record<string, string> => parse<Record<string, string>>((db.prepare('select fields from period_pages where period = ?').get(period) as { fields: string | null } | undefined)?.fields, {})
+  const write = (period: string, fields: Record<string, string>): void =>
+    void db.prepare(`insert into period_pages (period, fields, body, updated_at) values (?, ?, null, ?)
+      on conflict (period) do update set fields = excluded.fields, updated_at = excluded.updated_at`).run(period, JSON.stringify(fields), new Date().toISOString())
+  const joined = (was: string | undefined, more: string): string => (was?.trim() ? `${was.trim()}\n${more.trim()}` : more.trim())
+  atomically(() => {
+    for (const { period } of rows) {
+      const fields = read(period)
+      const { wins, intentions, ...rest } = fields
+      if (wins?.trim()) rest.summary = joined(rest.summary, wins)
+      write(period, rest)
+      if (intentions?.trim()) {
+        const next = `week:${dayjs(period.slice(5)).add(7, 'day').format('YYYY-MM-DD')}`
+        const ahead = read(next)
+        write(next, { ...ahead, theme: joined(ahead.theme, intentions) })
+      }
+    }
+  })
+}
+
+/** Moves a month page's old "focus" into the month before's "intentions", the old key gone. */
+function foldMonthFocus(db: ReturnType<typeof database>): void {
+  const rows = db.prepare("select period, fields from period_pages where period like 'month:%' and json_valid(fields) and json_extract(fields, '$.focus') is not null").all() as { period: string; fields: string }[]
+  if (!rows.length) return
+  const read = (period: string): Record<string, string> => parse<Record<string, string>>((db.prepare('select fields from period_pages where period = ?').get(period) as { fields: string | null } | undefined)?.fields, {})
+  const write = (period: string, fields: Record<string, string>): void =>
+    void db.prepare(`insert into period_pages (period, fields, body, updated_at) values (?, ?, null, ?)
+      on conflict (period) do update set fields = excluded.fields, updated_at = excluded.updated_at`).run(period, JSON.stringify(fields), new Date().toISOString())
+  atomically(() => {
+    for (const { period } of rows) {
+      const { focus, ...rest } = read(period)
+      write(period, rest)
+      if (!focus?.trim()) continue
+      const before = `month:${dayjs(`${period.slice(6)}-01`).subtract(1, 'month').format('YYYY-MM')}`
+      const was = read(before)
+      write(before, { ...was, intentions: was.intentions?.trim() ? `${was.intentions.trim()}\n${focus.trim()}` : focus.trim() })
+    }
+  })
+}
+
 const parse = <T>(text: string | null | undefined, fallback: T): T => {
   try {
     return (JSON.parse(text ?? 'null') as T) ?? fallback
@@ -59,6 +101,11 @@ export function registerPeriods(): void {
   // A page a week and a page a month, the less detail the wider the window:
   // `week:2026-10-05` (its Monday) or `month:2026-10`.
   db.exec('create table if not exists period_pages (period text primary key, fields text, body text, updated_at text not null)')
+  // A week's "Wins" is its Summary now, and its "Intentions for next week" is next week's Theme: what was written in
+  // either moves over once, added under what is there. Safe every start: once moved, nothing matches.
+  foldWeekFields(db)
+  // A month's "Focus" is last month's "Intentions for next month" now: what was written moves there once.
+  foldMonthFocus(db)
 
   // Decisions say Open, Deciding or Decided now. Proposed was open; a
   // reversed one was decided again, and keeps a note that it was reversed.
@@ -116,24 +163,8 @@ export function registerPeriods(): void {
     return { first, counts }
   })
 
-  // --- a score out of five after each review sitting, kept with the tags of the cards it held
+  // A score out of five after each review sitting, from before it was cut: the rows stay, nothing asks for one now.
   db.exec('create table if not exists recall_scores (at text not null, score integer not null, cards integer not null, tags text)')
-  handle('recall:save', (score: number, ids: string[]) => {
-    const value = Math.max(1, Math.min(5, Math.round(Number(score))))
-    const list = [...new Set((ids ?? []).map(String))]
-    const tags = new Set<string>()
-    for (const id of list) {
-      const row = db.prepare('select title, prompt, body from nuggets where id = ?').get(id) as { title: string | null; prompt: string | null; body: string | null } | undefined
-      if (row) for (const tag of tagsIn(`${row.title ?? ''} ${row.prompt ?? ''} ${plain(parse(row.body, null))}`)) tags.add(tag)
-    }
-    const { lastInsertRowid } = db.prepare('insert into recall_scores (at, score, cards, tags) values (?, ?, ?, ?)').run(now(), value, list.length, JSON.stringify([...tags]))
-    changed()
-    return Number(lastInsertRowid)
-  })
-  // Taken back (Undo on its notice).
-  handle('recall:unsave', (row: number) => (db.prepare('delete from recall_scores where rowid = ?').run(row), changed(), true))
-  handle('recall:scores', () => (db.prepare('select at, score, cards, tags from recall_scores order by at').all() as { at: string; score: number; cards: number; tags: string | null }[])
-    .map((row) => ({ at: row.at, score: row.score, cards: row.cards, tags: parse<string[]>(row.tags, []) })))
 
   // --- a page a week, a page a month
   handle('period', (period: string) => {
@@ -184,31 +215,6 @@ export function registerPeriods(): void {
   // --- why a gem was kept
   handle('kept-why', (id: string, text: string | null) => {
     db.prepare('update nuggets set kept_why = ? where id = ?').run(String(text ?? '').trim().slice(0, 300) || null, id)
-    changed()
-    return true
-  })
-
-  // --- letting go, once a month (Month's page): gems kept three months ago and more that you never came back to.
-  // Coming back is any sign of you: opened, edited, starred, pinned, a thought or a heart on it, a question to test
-  // it, a reason written for keeping it, or the app showing it as a hint. Private ones are never listed.
-  const QUIET = `from nuggets n where tier = 'nugget' and binned_at is null and archived_at is null and superseded_by is null
-    and private = 0 and pinned_at is null and starred_at is null and coalesce(prompt, '') = '' and coalesce(kept_why, '') = ''
-    and created_at < ? and coalesce(last_visited_at, '') < ? and coalesce(updated_at, '') < ? and coalesce(kept_at, '') < ?
-    and not exists (select 1 from note_opens o where o.id = n.id and o.at >= ?)
-    and not exists (select 1 from glosses g where g.item_id = n.id)
-    and not exists (select 1 from feed_reacts r where r.key = 'nugget:' || n.id and r.reaction = 'like')`
-  handle('let-go', () => {
-    const since = dayjs().subtract(90, 'day').toISOString()
-    const { n } = db.prepare(`select count(*) as n ${QUIET}`).get(since, since, since, since, since) as { n: number }
-    const rows = db.prepare(`select id, kind, gem_name(title, body) as title, attribution as who, created_at as made ${QUIET} order by created_at limit 40`)
-      .all(since, since, since, since, since) as { id: string; kind: string; title: string; who: string | null; made: string }[]
-    return { total: n, rows }
-  })
-  // The ones ticked to keep rest for another three months before they are asked about again (kept_at). `undo`
-  // takes the keeping back, so Undo leaves them as they were.
-  handle('let-go:keep', (ids: string[], undo = false) => {
-    const at = undo ? null : now()
-    for (const id of ids) db.prepare('update nuggets set kept_at = ? where id = ?').run(at, id)
     changed()
     return true
   })

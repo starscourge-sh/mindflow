@@ -28,14 +28,12 @@ import { SimilarNotes } from './similar-notes'
 import { chime, pageShown, pageTurn } from '@/lib/sound'
 import { cloneElement, Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Editor, JSONContent } from '@tiptap/core'
-import { Archive, ArrowLeft, ArrowUpRight, Calendar, Check, ChevronRight, FilePlus, FolderInput, Group, Inbox, Library, ListChecks, ListPlus, ListStart, ListTodo, Plus, Shuffle, SquareDashed, Trash2 } from 'lucide-react'
+import { Archive, ArrowLeft, ArrowUpRight, Calendar, Check, ChevronRight, FilePlus, FolderInput, Group, Inbox, Library, ListChecks, ListPlus, ListStart, ListTodo, Plus, SquareDashed, Trash2 } from 'lucide-react'
 
-import { Unfold } from './glide'
 
 import { HaligtreeEditor } from '../haligtree'
 import { keptDoc } from './haligtree-editor'
 import { Board, useBoard } from './board-view'
-import { textOf } from '../rot-cards'
 import { firstLineOf } from '@/extensions/tokens'
 import { ReadThrough } from './read-through'
 import { enqueue } from '@/lib/reading-queue'
@@ -79,7 +77,6 @@ import { RoomFoot, useWritingRoom } from './writing-room'
 import { useWritingSound } from './writing-sound'
 import { writerMenu } from './writer-tools'
 import { Proofread } from './proofread'
-import { RecentIsland } from './recent-island'
 import { askProofread } from '@/lib/grammar'
 import { ListSearch, NoteList, NoteRail, PaneButtons, matches, type Entry } from './note-list'
 import { archive, changeKind, pinMany, privateMany, publishSite, saveAttachments, useOpenNote, useOwnOrder } from '@/lib/notes'
@@ -581,7 +578,6 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
   useReadKey(() => setReadFrom(startAt(items, open?.id, cursor)), items.length)
   // The Luhmann move: two unrelated gems side by side, for the connection
   // nobody would have gone looking for.
-  const [pair, setPair] = useState<Awaited<ReturnType<typeof haligtree.random>>>([])
   // ⌘-click, ⇧-click, ⇧↑ and ⇧↓ pick as Finder does; a folder is not a note to pick.
   const picking = usePicking(items.map((one) => one.id), chosen, setChosen, { can: (id) => !isGroup(id) })
   const toggle = picking.toggle
@@ -610,7 +606,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
     // Opened in Writing, where pages live: opened here, beside the gems, it read as nothing having happened, and a second press made a second page.
     onOpen ? onOpen('article', id) : pick(id)
   })
-  // A study task for each one picked, linked to it, as "Study this" makes one.
+  // A study task for each one picked, linked to it, as "Plan to study it" makes one.
   const makeEach = (): void => {
     const notes = chosen.flatMap((id) => {
       const item = byId.get(id)
@@ -850,7 +846,6 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
               <Act group="go" icon={BookOpen} label="Read through" tip="One note at a time, full screen, from the highlighted one" keys="⇧⌘R" onSelect={() => setReadFrom(startAt(items, open?.id, cursor))} disabled={!items.length} />
               {menu}
             </> })}
-            {tier === 'nugget' && <Act group="pair" icon={Shuffle} label="Pair two at random" tip="Two of your gems side by side, to find what connects them" disabled={items.length < 2} onSelect={() => void haligtree.random().then(setPair)} />}
           </>
         )}
         // What is picked always shows: the buttons may fold into ⋯ in a narrow window, the count never does.
@@ -892,21 +887,6 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
         }
       >
         {!givenLead && questionsOnly && onAsk && <QuestionTabs on={ask ?? 'open'} pick={(one) => (onAsk(one), setCursor(-1))} />}
-        {/* The app's one fold (glide.tsx), so it follows Motion, Reduce motion and keys like every other. */}
-        <Unfold open={pair.length === 2}>
-            <div className="border-b">
-              <div className="grid grid-cols-2 gap-6 px-5 py-4">
-                {pair.map((one) => (
-                  <button key={one.id} type="button" onClick={() => pick(one.id)} className="line-clamp-5 self-start text-left whitespace-pre-line hover:text-foreground">
-                    {textOf(one.body)}
-                  </button>
-                ))}
-              </div>
-              <p className="px-5 pb-3 text-xs text-muted-foreground">
-                What connects these? <button type="button" className="underline-offset-2 hover:underline" onClick={() => setPair([])}>Close</button>
-              </p>
-            </div>
-        </Unfold>
         <div data-kind-chips className="list-words pt-4 pb-2 empty:hidden">
           {said}
           {questionsOnly && onAsk && <QuestionsSaid on={ask} />}
@@ -1548,7 +1528,6 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
         {later && <LocalGraph id={item.id} title={item.title} onOpen={onOpen} />}
         {later && pdf && <SameBook pdf={pdf} here={item.id} title={bookOf(item.medium)} />}
         {later && <SimilarNotes id={item.id} onOpen={onOpen} />}
-        {later && <RecentIsland id={item.id} onOpen={onOpen} />}
         <Island compact title="Wrong?">
           {item.supersededBy ? (
             <Prop icon={TriangleAlert}>Replaced: out of Review, kept beside what is true</Prop>
@@ -1777,10 +1756,10 @@ export function RemindMe({ table, id, at }: { table: 'captures' | 'nuggets'; id:
   )
 }
 
-/** Study this: a task to read it by a date, linked, so it is waiting when the task opens. */
+/** Plan to study it: a task to read it by a date, linked, so it is waiting when the task opens. */
 function StudyThis({ item }: { item: ItemFull }): React.JSX.Element {
   const [asking, setAsking] = useState(false)
-  if (!asking) return <Prop icon={BookOpen} onClick={() => setAsking(true)}>Study this…</Prop>
+  if (!asking) return <Prop icon={BookOpen} onClick={() => setAsking(true)}>Plan to study it…</Prop>
   return (
     <Input
       autoFocus

@@ -88,7 +88,7 @@ async function surface(name, w, root, open, { click = true, rows: only, emptied,
   await w.waitForSelector('[role=menu] [role=menuitem]', { timeout: 5000 }).catch(() => {})
   await w.waitForTimeout(200)
   const lines = await menu(w)
-  row.push(`right-click:${lines.filter((one) => /Bin|Discard|Close|Archive|Resolve/.test(one)).join(' / ') || lines.slice(0, 3).join(' / ')}`)
+  row.push(`right-click:${lines.filter((one) => /Bin|Discard|Close|Archive|Done with/.test(one)).join(' / ') || lines.slice(0, 3).join(' / ')}`)
   check(`${name}: right-click on the picked rows counts them and names the Bin`, lines.some((one) => /^Move \d[\d,]* to the Bin/.test(one) || (all === 1 && /to the Bin/.test(one))), lines.join(' / '))
   check(`${name}: no "Discard" in its menu`, !lines.some((one) => /Discard/.test(one)))
   // An offer that reaches only some of the picked says which it leaves out, so its count adds up (13 Dec, Home: ⌘A said
@@ -549,7 +549,7 @@ try {
   await h.keyboard.press('Meta+a'); await h.waitForTimeout(400)
   await h.locator(`${I} [data-row][data-picked]`).first().click({ button: 'right', position: { x: 30, y: 10 } })
   await h.waitForTimeout(400)
-  await h.getByRole('menuitem', { name: /^Resolve \d/ }).first().click()
+  await h.getByRole('menuitem', { name: /^Done with \d/ }).first().click()
   await h.waitForFunction(() => !!document.querySelector('[data-inbox-zero]'), null, { timeout: 8000 }).catch(() => {})
   check('Inbox emptied by resolving every one: “Inbox zero”', await h.evaluate(() => !!document.querySelector('[data-inbox-zero]') && /Everything you caught has a place/.test(document.body.innerText)))
   // The day's “Inbox empty” moment may come up over it: put away first.

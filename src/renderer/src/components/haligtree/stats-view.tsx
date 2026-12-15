@@ -261,7 +261,7 @@ function Figures({ part, stats }: { part: Part; stats: Stats }): React.JSX.Eleme
 
         <WritingSection />
         <KeptCard />
-        <StudySection brief />
+        <StudySection />
         {/* What reading in the reader really was: finished or left part way, and what it turned into. */}
         <ReadingSections />
 

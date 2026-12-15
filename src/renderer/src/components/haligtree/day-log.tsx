@@ -22,7 +22,7 @@ import { DOT_IN_MARGIN, SessionDot, TaskSpent, useTaskTime } from './task-time'
 type What = 'captured' | 'resolved' | 'studied' | 'done' | 'dated'
 const SAID: Record<What, { verb: string; icon: typeof Inbox }> = {
   captured: { verb: 'Captured', icon: Inbox },
-  resolved: { verb: 'Resolved', icon: CheckCircle2 },
+  resolved: { verb: 'Done with', icon: CheckCircle2 },
   studied: { verb: 'Studied', icon: Brain },
   done: { verb: 'Done', icon: ListTodo },
   dated: { verb: 'Planned', icon: CalendarClock }

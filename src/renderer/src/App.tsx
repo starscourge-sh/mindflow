@@ -70,7 +70,6 @@ import { keepTyped } from './lib/keep-typed'
 import { notePromoted } from './lib/promote'
 import { noteActions, useOpenNote } from './lib/notes'
 import { askTaskLinks, haligtree, type Item, type PinnedQuestion, type Settings } from './lib/haligtree'
-import { wearFinish } from './components/haligtree/review-toolbar'
 import { markFromBox } from './lib/milestones'
 import { makeListTasks, makeTask, makeTasks, onTodayIn, oneTask, picked, taskName } from './lib/tasks'
 import { boxKind, boxList } from './lib/line-tasks'
@@ -702,7 +701,6 @@ export default function App(): React.JSX.Element {
   // Loom; remembered, and put back on every start.
   const appSettings = useLive(haligtree.settings, null as Settings | null)
   // Review's finish on the card studied in the box too (review-toolbar.tsx).
-  useEffect(() => { if (appSettings) wearFinish(appSettings.reviewFinish ?? 'paper') }, [appSettings?.reviewFinish]) // eslint-disable-line react-hooks/exhaustive-deps
   // ⌘K's Abandon session, while one runs.
   const abandonAction = useAbandonAction()
   const practiceActions = usePracticeActions()
@@ -1719,7 +1717,7 @@ export default function App(): React.JSX.Element {
     const onWheel = (event: WheelEvent): void => {
       if (!thrown && !event.metaKey) return
       // The graph zooms with ⌘ and the wheel: left to it.
-      if (!thrown && (event.target as Element | null)?.closest?.('canvas, [data-inbox-graph]')) return
+      if (!thrown && (event.target as Element | null)?.closest?.('canvas')) return
       event.preventDefault()
       clearTimeout(quiet)
       if (thrown) return void (quiet = window.setTimeout(() => (thrown = false), 160))
@@ -3850,7 +3848,7 @@ function SidePanel({ captures, editing, onOpen, onOpenAny, reading, onRead, tab,
                       <Tip label="A task for each, linked to its note">
                         <Button variant="ghost" size="sm" onClick={makeEach}>{chosen.length === 1 ? 'Make it a task' : `Make ${num(chosen.length)} tasks`}</Button>
                       </Tip>
-                      <Button variant="ghost" size="sm" onClick={() => exitPicked('resolved')}>Resolve</Button>
+                      <Button variant="ghost" size="sm" onClick={() => exitPicked('resolved')}>Done with it</Button>
                       {/* Short for the narrow panel: the icon and its tip say where they go. */}
                       <Tip label={`Move to the Bin, where ${chosen.length === 1 ? 'it' : 'they'} can come back  ⌫`}>
                         <Button variant="ghost" size="sm" aria-label="Move to the Bin" onClick={() => toBin(chosen)}><TrashIcon size={14} /> Bin</Button>

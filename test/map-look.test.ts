@@ -22,6 +22,9 @@ test('each filter adds or takes away dots', () => {
   assert.equal(shownMap(map, lookOf({ hideLonely: false })).nodes.length, 4)
   assert.equal(shownMap(map, lookOf({ hideLonely: false, pictures: true })).nodes.length, 5)
   assert.deepEqual(shownMap(map, lookOf({ search: 'waits' })).nodes.map((one) => one.id), ['b'])
+  // Inbox only (the Inbox's "See on the Map"): what is still in the Inbox, a note with no links too, and the lines between them.
+  const inbox = shownMap(map, lookOf({ inbox: true }), new Set(['b', 'c']))
+  assert.deepEqual([inbox.nodes.map((one) => one.id), inbox.edges.length], [['b', 'c'], 0])
 })
 
 test('the groups the panel starts from colour every dot as the automatic colours do', () => {

@@ -60,7 +60,6 @@ import { lineCardsSoon, syncLineCards } from './line-cards'
 import { keptTagged, textOf, wordsOf, type SavedWords } from './kept-words'
 import { PLACES, saveWords } from './saved-words'
 import { busy } from './busy'
-import { LEARN_DECK, LEARN_EARLIER, LEARN_TAG } from './learn-deck'
 import { EXAMPLE_DECK, EXAMPLE_TAG, FORGETTING_CURVE } from './example-deck'
 import { assetsDir } from './pictures'
 import { asHtml, deckPackage } from './anki-export'
@@ -528,7 +527,6 @@ const DEFAULTS = {
   // A deck's face in Review: plain, in the theme's one tone, its due count large; on, a Coolshapes cover drawn from its name.
   deckShapes: false,
   // Review's finish: satin metal, or paper (the card stock of "Add many at once") on every deck, panel and card.
-  reviewFinish: 'paper' as 'satin' | 'paper',
   // Celebrations: a card on the rare milestones, playing something from this
   // folder (a GIF, a picture, a short clip). Empty is none: a grainy cover.
   celebrate: true,
@@ -571,7 +569,6 @@ const DEFAULTS = {
   // The same calendar's other mark: how many things you captured each day, and the days with none.
   monthCaptures: false,
   // In the morning, Home offers about ten minutes sorting the Inbox ("Sort this out" over it).
-  morningSort: true,
   // How many habits (routines) and goals can be active at once before the reviews say it is a lot.
   activeCap: 7,
   // A goal with no log for a week says so in the box, more plainly as it goes on.
@@ -2548,9 +2545,6 @@ export function registerHaligtree(): void {
     const { lastInsertRowid } = quietly(() => db.prepare('insert into hint_events (nugget_id, shown_at) values (?, ?)').run(hint.id, now()))
     return { ...body(hint), event: Number(lastInsertRowid) }
   })
-  // The Luhmann move: two unrelated things side by side, for the connection
-  // you would never have gone looking for.
-  handle('random', () => db.prepare("select id, kind, title, body from nuggets where archived_at is null and superseded_by is null and private = 0 and tier not in ('question', 'goal', 'card', 'deck') order by random() limit 2").all().map(body))
   // Dwell: how long the hint was in front of you before the window went. The
   // signal every hint produces, where a vote is the rare one.
   ipcMain.handle('hints:dwell', (_event, event: number, ms: number) =>
@@ -4426,38 +4420,6 @@ export function registerHaligtree(): void {
   })
   const para = (text: string): { type: string; content?: unknown[] } => (text ? { type: 'paragraph', content: [{ type: 'text', text }] } : { type: 'paragraph' })
 
-  // --- the deck that teaches Haligtree: a tag of gems, each a question about
-  // something the app does without showing it. Only ever added when asked.
-  const learnCount = (): number => (db.prepare("select count(*) n from nuggets where body like ? and archived_at is null").get(`%#${LEARN_TAG}%`) as { n: number }).n
-  // A card added before an answer was reworded takes the new words, if it still holds the old ones exactly.
-  {
-    const reword = db.prepare("update nuggets set body = ? where title = ? and body = ?")
-    for (const { question, answer } of LEARN_DECK)
-      for (const was of LEARN_EARLIER[question] ?? []) reword.run(JSON.stringify(`${answer}\n\n#${LEARN_TAG}`), question, JSON.stringify(`${was}\n\n#${LEARN_TAG}`))
-  }
-  handle('learn:count', learnCount)
-  handle('learn:add', () => {
-    if (learnCount()) return write(0)
-    // The first one asked first: each a moment after the last, as the queue takes new cards oldest first.
-    const start = Date.now()
-    learnAdded = LEARN_DECK.map(({ question, answer }, at) => {
-      const when = new Date(start + at * 1000).toISOString()
-      const id = randomUUID()
-      db.prepare("insert into nuggets (id, kind, title, body, prompt, created_at, updated_at) values (?, 'note', ?, ?, ?, ?, ?)")
-        .run(id, question, JSON.stringify(`${answer}\n\n#${LEARN_TAG}`), question, when, when)
-      return id
-    })
-    return write(LEARN_DECK.length)
-  })
-  // The deck just added taken back with Undo: the cards it made, never one reviewed since.
-  let learnAdded: string[] = []
-  handle('learn:undo', () => {
-    const ids = learnAdded
-    learnAdded = []
-    const gone = atomically(() => ids.filter((id) => db.prepare('delete from nuggets where id = ? and state is null').run(id).changes > 0).length)
-    return write(gone)
-  })
-
   // --- the example deck a beginner can try (main/example-deck.ts): scheduled
   // for real, never logged as reviews (review:grade), gone in one click.
   const exampleIds = (): string[] => (db.prepare('select id from nuggets where body like ?').all(`%#${EXAMPLE_TAG}"`) as { id: string }[]).map((row) => row.id)
@@ -4953,7 +4915,7 @@ export function registerHaligtree(): void {
     if (!made.existed) nameIfLong('task', made.id)
     return made
   })
-  // Study this: a task made from a gem or an article, linked to it, so the
+  // Plan to study it: a task made from a gem or an article, linked to it, so the
   // reading has a when and the material is waiting when the task opens.
   // `plain`: where the note's own title sits in the words, read as words and never as a date.
   handle('study', (itemId: string, text: string, plain?: { from: number; to: number }) => {
@@ -5379,14 +5341,6 @@ export function registerHaligtree(): void {
     await writeFile(filePath, await deckPackage(name, sides, cards))
     return { saved: true, cards: cards.length, pictureOnly, file: basename(filePath) }
   })
-  // Study sets, newest first; saving one under a name in use moves it to the new deck.
-  handle('sets:list', () => db.prepare('select name, tag from study_sets order by made_at desc').all())
-  handle('sets:save', (name: string, tag: string) => {
-    if (!name.trim() || !tag) return false
-    db.prepare('insert or replace into study_sets (name, tag, made_at) values (?, ?, ?)').run(name.trim().slice(0, 60), tag, new Date().toISOString())
-    return write(true)
-  })
-  handle('sets:remove', (name: string) => (db.prepare('delete from study_sets where name = ?').run(name), write(true)))
   handle('decks:made', () => (db.prepare('select tag from tag_meta where deck = 1 order by tag').all() as { tag: string }[]).map((row) => row.tag))
   handle('tag:meta', () => db.prepare('select tag, color, action, home_hidden as homeHidden from tag_meta').all())
   handle('tag:set', (tag: string, patch: { deck?: boolean; homeHidden?: boolean; color?: string | null; action?: boolean; aliasOf?: string | null; examAt?: string | null; priority?: 'maintaining' | 'paused' | null; lands?: string | null; speak?: string | null; typed?: string | null; newPerDay?: number | null; retention?: number | null; sides?: [string, string] | null; timer?: number | null }) => {

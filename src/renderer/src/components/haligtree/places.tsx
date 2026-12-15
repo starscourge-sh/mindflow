@@ -101,7 +101,7 @@ export const LIBRARY: Place = { id: 'library', emoji: '📚', label: 'Library', 
 /** Kept in the sidebar's foot as small icons beside the book's menu, out of the list: places you go to now and then. */
 export const FOOT = ['discarded', 'archived', 'powers'] as const
 
-/** Journal's Week, Month and Year, hung under its row in the sidebar as Writing's folders are (home.tsx). */
+/** Journal's Week, Month and Year: their tab icons (home.tsx). Their rows in the sidebar were cut: each page has its own Day, Week, Month, Year switch. */
 export const JOURNAL_SCALES: Place[] = [
   { id: 'weekpage', emoji: '🗓️', label: 'Week', icon: CalendarFold, tint: 'yellow' },
   { id: 'monthpage', emoji: '🌱', label: 'Month', icon: Sprout, tint: 'yellow' },

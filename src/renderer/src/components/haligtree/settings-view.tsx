@@ -36,7 +36,6 @@ import { FitToMe } from './study'
 import { onboarding, tryWelcome, useOnboarding } from '@/lib/onboarding'
 import { useCaptures, inInboxWindow } from '../capture-list'
 import { appSizeOf, call, unloaded, useLive, haligtree, windowRootSize, type BackupStatus, type GiphyMedia, type GiphyPin, type Item, type MomentKind, type Settings } from '@/lib/haligtree'
-import { wearFinish } from './review-toolbar'
 import { Chips } from './display'
 import { BACK_KINDS, backAll, backPerWeek, backSaid, type BackKind, type BackLevel } from '../../../../main/come-back'
 import { setBack } from '@/lib/come-back'
@@ -103,7 +102,7 @@ import { ThemeDial } from './theme-dial'
 import { TimeField } from './time-field'
 import { LongNamesSetting, RecordingNames } from './long-names'
 import { MOOD_INK } from './mood'
-import { folderChoices, tocChoices, type DeskLevel, StepAsideSample, BlurSample, DatesSample, OffersSample, DayHintsSample, FoldSample, LineJumpSample, LineNumbersSample, TypePauseSample, SpellSample, TimeGoneSample, TitleTopSample, TypewriterSample, DimLinesSample, Choices, CountSample, ListPictureSample, MarksSample, MiniBubble, MotionSample, PictureSample, POSTCARD_BORDERS, TempusSample, ThemeFileGuide, ThemeTiles, barChoices, boxPlaceChoices, boxScreenChoices, bubbleChoices, highlightChoices, paperChoices, pictureSizeChoices, propsPlaceChoices, tagLookChoices, IconColourSample, menuIconChoices, linkChoices, dockChoices, LockSample, meaningChoices, pillSitsChoices, postcardChoices, handChoices, saveStarterTheme, stickyChoices, timerShowsChoices, widthChoices, TranscribeSample, TalkSample, TidySample, citeStyleChoices, citeModeChoices, deskChoices, deskLevel, DESK_RULES, TypingSample, ThoughtBarSample, Win, Words, Column, COLUMN_OF, DarkFrame, AccentSwatches, SidebarLookChoice, SidebarSideChoice, SidebarStyleChoice } from './settings-show'
+import { folderChoices, tocChoices, StepAsideSample, BlurSample, DatesSample, OffersSample, DayHintsSample, FoldSample, LineJumpSample, LineNumbersSample, TypePauseSample, SpellSample, TimeGoneSample, TitleTopSample, TypewriterSample, DimLinesSample, Choices, CountSample, ListPictureSample, MarksSample, MiniBubble, MotionSample, PictureSample, POSTCARD_BORDERS, TempusSample, ThemeFileGuide, ThemeTiles, barChoices, boxPlaceChoices, boxScreenChoices, bubbleChoices, highlightChoices, paperChoices, pictureSizeChoices, propsPlaceChoices, tagLookChoices, IconColourSample, menuIconChoices, linkChoices, dockChoices, LockSample, meaningChoices, pillSitsChoices, postcardChoices, handChoices, saveStarterTheme, stickyChoices, timerShowsChoices, widthChoices, TranscribeSample, TalkSample, TidySample, citeStyleChoices, citeModeChoices, TypingSample, ThoughtBarSample, Win, Words, Column, COLUMN_OF, DarkFrame, AccentSwatches, SidebarLookChoice, SidebarSideChoice, SidebarStyleChoice } from './settings-show'
 import { useDeskAway } from '@/lib/desk-away'
 import { BookOpen as BookHeart, Brain, HardDrive, CircleHelp as LifeBuoy, ListTodo as ListChecks, Camera as Mountain, Brush as Palette, Pencil as PenLine, Sparkles, Volume2, X } from '@/components/ui/icons'
 import { APP_NAME, OLDER_CAPTURES } from '../../../../main/name'
@@ -1223,8 +1222,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="“Start here” on Home" note="The card at the top of Home: the day's one thing, your Inbox and today's Feed." more="Its × hides it until tomorrow; this turns it off until you turn it back on." keywords="home start here today card sticker inbox feed morning hide">
             <Switch checked={settings.homeStartHere !== false} onCheckedChange={(homeStartHere) => set({ homeStartHere })} aria-label="“Start here” on Home" />
           </Setting>
-          <Setting title="On your desk" note="How much your goal cards come out onto the desktop, beside your sticky notes." more="Balanced brings a card out at a pause: when you come back to the Mac, open Haligtree, or stop typing for a moment every few hours; it goes again after a minute, and in a goal's last week it stays. Present keeps them out, folded to pills at the screen's edge from 9 to 5 and during a focus session; point at a pill to open it. Every card steps away in meetings. A goal can choose its own." keywords="goals beacon on screen desk desktop cards stack calm balanced present always sometimes off tuck away hide peek pill edge work hours focus session"
-            below={<Choices label="On your desk" options={deskChoices} on={(id) => id === deskLevel(settings)} pick={(id) => set({ ...DESK_RULES[id as DeskLevel] })} />} />
         </Group>
         <Group section="What comes back to you" title="Hints and cards">
           <Setting title="Hints" note="How often quick capture shows you something you kept." more="Rare is the point: a hint every time is one you learn to ignore.">
@@ -1249,12 +1246,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <Chips className="shrink-0" options={[{ id: 'off', label: 'Off' }, { id: 'nearest', label: 'Nearest' }, { id: 'chosen', label: 'Chosen' }]}
               on={(id) => id === (settings.goalsOnHome ?? 'off')} pick={(goalsOnHome) => set({ goalsOnHome: goalsOnHome as Settings['goalsOnHome'] })} />
           </Setting>
-          {settings.goalsOnHome === 'nearest' && (
-            <Setting under title="How many" note="The nearest by their day, soonest first." keywords="goals home nearest closest count how many">
-              <Chips className="shrink-0" options={[{ id: '1', label: '1' }, { id: '2', label: '2' }, { id: '3', label: '3' }]}
-                on={(id) => Number(id) === (settings.goalsNearest ?? 2)} pick={(id) => set({ goalsNearest: Number(id) as Settings['goalsNearest'] })} />
-            </Setting>
-          )}
           {settings.goalsOnHome === 'chosen' && <HomeGoalRows settings={settings} />}
           <Setting title="Time as dots" note="How far through the day, week, month and year you are, in the menu bar." more="As beads, or as plain bars." keywords="tempus menu bar day week month year dots bars progress">
             <TempusSample dots={settings.tempusDots === true} />
@@ -1303,9 +1294,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <Switch checked={settings.wrapOffer !== false} onCheckedChange={(wrapOffer) => set({ wrapOffer })} />
           </Setting>
           <DigestDraftsSetting on={settings.digestDrafts !== false} set={(digestDrafts) => set({ digestDrafts })} />
-          <Setting title="Morning sort" note="Each morning, Home offers about ten minutes sorting your Inbox." more="“Sort this out” over the Inbox, a line a capture, with a gentle ten-minute timer. Stop any time: what is left waits. ⌘K has it any time." keywords="morning sort inbox ten minutes triage process daily timer">
-            <Switch checked={settings.morningSort !== false} onCheckedChange={(morningSort) => set({ morningSort })} />
-          </Setting>
           <InboxShowsSetting days={settings.inboxDays ?? 7} set={(inboxDays) => set({ inboxDays })} />
           <PutAwaySetting days={settings.autoArchive ?? 30} />
           <PutAwayBefore />
@@ -1394,9 +1382,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
         </Group>
 
         <Group section="Review" title="Remembering">
-          <Setting title="Finish" note="What Review's decks, panels and cards are made of." more="Also on Review's own toolbar, beside Stacks and List." keywords="finish satin metal paper card stock look decks cards review surface material"
-            below={<Choices label="Finish" min="6rem" options={(['satin', 'paper'] as const).map((look) => ({ id: look, label: look === 'satin' ? 'Satin' : 'Paper', show: <FinishSample look={look} /> }))}
-              on={(id) => id === (settings.reviewFinish ?? 'paper')} pick={(reviewFinish) => (wearFinish(reviewFinish as Settings['reviewFinish']), set({ reviewFinish: reviewFinish as Settings['reviewFinish'] }))} />} />
           <Setting title="How much to remember" note="How much you want to still know when a card comes back." more="Higher means more reviews; 90% is where most land. Drag the number, or click it and type (a sum works too: +2)." keywords="desired retention"
             below={<ReviewCost newPerDay={settings.newPerDay} retention={settings.retention} compare />}>
             <ScrubField label="How much to remember" min={80} max={97} value={Math.round(settings.retention * 100)} onChange={(percent) => set({ retention: percent / 100 })} className={SCRUB} />%
@@ -3125,16 +3110,6 @@ function AvatarSample({ look }: { look: 'shapes' | 'initials' }): React.JSX.Elem
   return (
     <span data-preview="avatars" data-avatar-look={look} className="flex h-full items-center justify-center gap-2">
       {['You', 'Seneca', 'Mary Oliver', 'Paul Graham'].map((name) => <Avatar key={name} name={name} size={30} look={look} />)}
-    </span>
-  )
-}
-
-/** A deck and a card in one finish, as Review draws them. */
-function FinishSample({ look }: { look: Settings['reviewFinish'] }): React.JSX.Element {
-  return (
-    <span data-review-finish={look} data-finish-sample={look} className="absolute inset-0 flex items-center justify-center gap-2.5">
-      <span className="mf-pile w-9"><span className="mf-pile-room" /><span className="mf-pile-card mf-pile-edge" style={{ '--n': 1 } as React.CSSProperties} /><span className="mf-pile-top mf-metal" /></span>
-      <span data-finish-face className="h-9 w-12 rounded-[6px] border" />
     </span>
   )
 }

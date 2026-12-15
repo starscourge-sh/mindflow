@@ -15,7 +15,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Chips } from './display'
 import { Rolling, Typed, refuse, toast } from './ui'
-import { APP_NAME, EXAMPLE_TAG, LEARN_TAG } from '../../../../main/name'
+import { APP_NAME, EXAMPLE_TAG } from '../../../../main/name'
 import { quoted } from '../../../../main/clip'
 
 /**
@@ -44,7 +44,7 @@ export function FocusChips({ round, onPick, onLearn }: { round: Round | null; on
     {rounds.length > 0 && (
     <div data-focus-chips className="flex flex-wrap items-center gap-x-2 gap-y-1 px-5 pt-5 text-xs text-muted-foreground">
       {/* The row's name, a lead-in with a colon, so it never reads as a chip already chosen. */}
-      <span data-focus-lead className="font-semibold text-foreground">Practise a round:</span>
+      <span data-focus-lead className="font-semibold text-foreground">An extra round:</span>
       <Chips
         options={rounds.map((one) => ({ id: one.id, label: `${one.label} ${num(counts[one.id])}` }))}
         on={(id) => id === round}
@@ -439,29 +439,3 @@ export function Blurt({ tag, onClose }: { tag: string; onClose: () => void }): R
   )
 }
 
-/**
- * Learn Haligtree in Review: one click adds about twenty cards about what
- * the app does without showing it, tagged with LEARN_TAG. Never added on its
- * own; once they are there it says where they are.
- */
-export function LearnOffer({ className = '' }: { className?: string }): React.JSX.Element | null {
-  const have = useLive(haligtree.learnCount, null as number | null, [], ['item'])
-  if (have === null) return null
-  if (have)
-    return (
-      <button type="button" data-learn="have" onClick={() => (chime('open'), window.api.openInHome('tag', LEARN_TAG))}
-        className={`inline-flex min-h-6 items-center self-start rounded-md px-2 text-control text-muted-foreground underline decoration-foreground/20 underline-offset-4 transition-colors hover:text-foreground ${className}`}>
-        Learn {APP_NAME}: {num(have)} cards, tagged #{LEARN_TAG}
-      </button>
-    )
-  return (
-    <button type="button" data-learn="offer"
-      onClick={() => void haligtree.learnAdd().then((added) => {
-        chime('promote')
-        toast(`${num(added)} cards about ${APP_NAME} are in Review, a few new ones a day`, () => void haligtree.learnUndo(), 'success', { label: 'Review', key: 'R', run: () => window.api.openInHome('view', 'review', ':today') })
-      })}
-      className={`inline-flex min-h-6 items-center self-start rounded-md px-2 text-control text-foreground underline decoration-foreground/25 underline-offset-4 transition-colors hover:decoration-foreground/60 ${className}`}>
-      Learn {APP_NAME} in Review
-    </button>
-  )
-}

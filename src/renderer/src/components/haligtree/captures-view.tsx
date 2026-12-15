@@ -20,13 +20,12 @@ import { ASKS, CAPTURE_TYPES, CaptureKindPicker, byKind, type CaptureType } from
 import { SourceFoot, pageIn } from './source-page'
 import { openSource, voiceOf } from '@/lib/sources'
 import { Proofread } from './proofread'
-import { RecentIsland } from './recent-island'
 import { askProofread } from '@/lib/grammar'
 import { CaptureList, fieldOf, captureEntry, highlightsToGems, captureMenu, captureWays, inInboxWindow, tagCaptures, useCaptures, whereFrom, type CaptureMeta } from '../capture-list'
 import { tagTint } from './tag-icon'
 import { AGES, CHIP_QUIET, COLUMNS_OR_LIST, Display, columnsOrList, inAge, FilterChips, arrange, islandsOn, period, useView, type Choice, type Density, type Facet, type View } from './display'
 import { useIslands, useShowOpen, type IslandState } from './islands'
-import { InboxGraph, useGraphShown } from './inbox-graph'
+import { lookOf, type MapLook } from '@/lib/map-look'
 import { DatePicker } from './date-picker'
 import { Lineage } from './lineage'
 import { EventSource } from './calendar-events'
@@ -260,8 +259,6 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   // Counted whole, islands or not: a folded island still holds its notes.
   const counted = narrowed.reduce((sum, [, list]) => sum + list.length, 0)
   // Graph, beside the Inbox's kinds: what you have been capturing, as a map.
-  const [graphOn, setGraphed] = useGraphShown('inbox')
-  const graphed = title === 'Inbox' && graphOn && counted > 0
   const shown: Row[] = groups.flatMap(([, list]) => list)
   // The whole list, rows behind "Show N more" and in a folded island too: what ⌘A,
   // "Select all" and the open note's "6 / 147" count. A step past a group's first few shows more of it.
@@ -639,8 +636,6 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
         <NoteRail entries={shown.map((one) => entryOf?.(one) ?? captureEntry(one, pick))} cursor={cursor} selected={open.id} onPick={pickRow} onShow={() => (boardShown ? setListOut(true) : setPane('list'))} />
       ) : (
       <Page aside={!!open || !!task || !!coming}
-        // The graph takes the page's height, as the Map does: a box of 290 pixels sat over as much empty page.
-        fit={graphed}
         // Its count and Display come with the list: for Everything, with its tasks and which captures became them too.
         waiting={listUnread || !listShown}
         apart={sent}
@@ -668,11 +663,10 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
             {cloneElement(display, { middle: title === 'Inbox'
               ? <GoThrough compact canRead={shown.length > 0} onRead={() => setReadFrom(readStart())} />
               : <><Act label="Read through" tip="One note at a time, full screen, from the highlighted one" keys="⇧⌘R" icon={BookOpen} group="go" onSelect={() => setReadFrom(readStart())} disabled={!readable.length} />{menu}</> })}
-            {/* The Graph is a view of the Inbox, so it sits with the views. */}
-            {title === 'Inbox' && kept.length > 0 && (
-              <Act label={graphOn ? 'Back to the list' : 'Graph'} tip={graphOn ? 'Back to the list' : 'What you have been capturing, as a map: every capture a dot, gathered round the tags they share'}
-                icon={Waypoints} group="graph" data-graph-toggle={graphOn ? 'on' : 'off'}
-                onSelect={() => (chime(graphOn ? 'fold' : 'open'), setGraphed(!graphOn))} />
+            {/* The Inbox as a map is the Map, turned to “Inbox only” (cut list #113): one map, never a second. */}
+            {title === 'Inbox' && kept.length > 0 && !!onOpen && (
+              <Act label="See on the Map" tip="The Map, showing only what is still in your Inbox" icon={Waypoints} group="graph"
+                onSelect={() => void haligtree.settings().then((now) => haligtree.setSettings({ mapLook: { ...lookOf(now.mapLook as Partial<MapLook> | undefined), inbox: true } })).then(() => (chime('open'), onOpen('view', 'map')))} />
             )}
           </>
         )}
@@ -693,7 +687,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
                   {notes.length === 1 ? 'Make it a task' : `Make ${num(notes.length)} tasks`}
                 </Act>
               )}
-              {notes.length > 0 && <Act icon={CheckCheck} label="Resolve" tip="Done with them, and out of the Inbox" keys="R" onSelect={() => exitPicked('resolved')}>Resolve</Act>}
+              {notes.length > 0 && <Act icon={CheckCheck} label="Done with it" tip="Done with them, and out of the Inbox" keys="R" onSelect={() => exitPicked('resolved')}>Resolve</Act>}
               <Act icon={Trash2} label="Move to the Bin" tip={`Into the Bin, where ${chosen.length === 1 ? 'it' : 'they'} can come back`} keys="⌫" onSelect={() => toBin(chosen)} />
               {/* A note's actions take the notes picked; the tasks among them are left as they are. */}
               {notes.length > 0 && (
@@ -756,9 +750,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
           <div data-kind-chips className="list-words pt-4 pb-2 empty:hidden">{said}{/* The chips are boxes (a border each): on the box edge with the islands under them; the words above on the ink edge. */}<div className="list-out empty:hidden">{chips}</div></div>
         )}
         {/* Everything waits for its tasks and for which captures became them: drawn before, the made ones show, then hide, and the box above pops in. */}
-        {everything && (unloaded(tasks) || !sources.ready) ? null : graphed ? (
-          <div className="flex min-h-0 flex-1 flex-col px-4 pb-4"><InboxGraph captures={narrowed.flatMap(([, list]) => list)} onOpen={onOpen ?? (() => undefined)} /></div>
-        ) : (islands ? groups.length : shown.length) ? (!listShown ? null :
+        {everything && (unloaded(tasks) || !sources.ready) ? null : (islands ? groups.length : shown.length) ? (!listShown ? null :
           <CaptureList groups={groups} islands={islands} density={density} selected={spread ? peek ?? undefined : coming ?? open?.id ?? task?.id} cursor={cursor} onCursor={setCursor} chosen={chosen}
             onPick={pickRow}
             picking={picking} entryOf={entryOf}
@@ -835,7 +827,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
           </Rest>
         )}
         {/* The older open captures, out of the list but never out of reach: one line at its end. */}
-        {windowed && !olderShown && older.length > 0 && !graphed && <OlderLine days={days} older={older.length} onFlip={() => showOlder(true)} />}
+        {windowed && !olderShown && older.length > 0 && <OlderLine days={days} older={older.length} onFlip={() => showOlder(true)} />}
       </Page>
       )}
       {readFrom !== null && (
@@ -1225,7 +1217,6 @@ export function CaptureProps({ capture, onOpen, className, fold, onBack }: { cap
       {later && <LocalGraph id={capture.id} title={capture.label} onOpen={onOpen} />}
       {later && pdfOfNote && <SameBook pdf={pdfOfNote} here={capture.id} title={capture.medium?.trim() || undefined} />}
       {later && <SimilarNotes id={capture.id} onOpen={onOpen} />}
-      {later && <RecentIsland id={capture.id} onOpen={onOpen} />}
       <Island compact title="Details">
         {/* Each value with a quiet word for what it is: a bare "Mac" or "7 Oct" left you guessing. */}
         <Prop icon={Hash}><Lead>Its number</Lead>{captureKey(capture.number)}</Prop>
@@ -1387,8 +1378,6 @@ export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: Vie
       density={density}
       onDensity={(next) => setView({ ...view, density: next })}
       {...(columned ? COLUMNS_OR_LIST : {})}
-      // Rows only: tiles keep their plain headings, so a grid is offered no "Sections as".
-      sections={density === 'list' || density === 'compact' ? islandsOn : undefined}
     />
   )
   const chips = <FilterChips view={view} onChange={setView} facets={facets} defaults={filter ?? {}} quick={kindChips ? 'kind' : ''} wrap />

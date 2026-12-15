@@ -72,16 +72,14 @@ export type View = {
   /** The density while the list fills the page: a grid unless you chose otherwise. */
   wideDensity?: Density
   pane?: Pane
-  /** Groups drawn as islands that fold, a few rows each: on by default when grouped by kind (islands.tsx). */
-  islands?: boolean
   /** Each row's folder at its right edge (Writing, Gems, Questions): on unless turned off. */
   folders?: boolean
   /** A task list's ticked tasks (item 302): leave the list at once (the default), or stay in place, struck, until tomorrow. */
   ticked?: 'leave' | 'stay'
 }
 
-/** Whether a list's groups are drawn as islands: asked for, or grouped by kind and not turned off. */
-export const islandsOn = (view: View): boolean => view.group !== 'none' && (view.islands ?? view.group === 'kind')
+/** Whether a list's groups are drawn as islands: grouped by kind, they are; any other way, one list (no switch: cut list #125). */
+export const islandsOn = (view: View): boolean => view.group === 'kind'
 
 export function useView(name: string, initial: { sort: string; group: string; filter?: View['filter'] }): [View, (view: View) => void] {
   const key = `view:${name}`
@@ -576,12 +574,10 @@ export function FilterChips<T>({ view, onChange, facets, defaults = {}, quick = 
  * back. F opens it from anywhere on the list; 1 to 4 pick a view while open.
  */
 const DISPLAY_ASKED = 'haligtree:display'
-/** A grouping as one of its sections is said ("Each date in a box of its own"). */
-const GROUP_WORD: Record<string, string> = { date: 'date', kind: 'kind', letter: 'letter', book: 'book', source: 'source', folder: 'folder', tag: 'tag' }
 /** Open the Display of the page in front, from a menu line where it has no button of its own. */
 export const openDisplay = (): void => void window.dispatchEvent(new CustomEvent(DISPLAY_ASKED))
 
-export function Display<T>({ view, onChange, facets, sorts: given, groups: offered = [], defaults = {}, compact = false, density, onDensity, densities = DENSITIES.map((one) => one.id), names = {}, icons = {}, folders = false, sections, count, hidden = false, sortNote, items, onOpen, room, addAt, ticked = false, middle }: {
+export function Display<T>({ view, onChange, facets, sorts: given, groups: offered = [], defaults = {}, compact = false, density, onDensity, densities = DENSITIES.map((one) => one.id), names = {}, icons = {}, folders = false, count, hidden = false, sortNote, items, onOpen, room, addAt, ticked = false, middle }: {
   /** Rows for the line's ⋯ between View as and Display… (a list's Read through). */
   middle?: React.ReactNode
   /** No button of its own: opened by F, or from a page's ⋯ (openDisplay), as a sheet from the right. */
@@ -625,12 +621,6 @@ export function Display<T>({ view, onChange, facets, sorts: given, groups: offer
   icons?: Partial<Record<Density, React.ComponentType<{ className?: string }>>>
   /** Rows that say their folder: offered "Show folder", kept in the view (`View.folders`). */
   folders?: boolean
-  /**
-   * Whether this list draws its groups as islands, as it reads `View.islands`: given only by a list that does, so
-   * "Sections as" is offered only where it changes something (Writing, Tasks and a tag's page drew one list whichever
-   * was picked, 25 Nov).
-   */
-  sections?: (view: View) => boolean
 }): React.JSX.Element | null {
   const views = DENSITIES.filter((one) => densities.includes(one.id)).map((one) => ({ ...one, label: names[one.id] ?? one.label, icon: icons[one.id] ?? one.icon }))
   const few = count !== undefined && count < 2
@@ -750,13 +740,6 @@ export function Display<T>({ view, onChange, facets, sorts: given, groups: offer
         {groups.length > 1 && (
           <PanelRow label="Grouping">
             <Pick options={groups} chosen={[view.group]} many={false} onPick={(group) => onChange({ ...view, group })} />
-          </PanelRow>
-        )}
-        {/* Grouped, each group can be its own island: a few rows each, folding, so a long list reads as a few short ones. */}
-        {sections && groups.length > 1 && view.group !== 'none' && (
-          <PanelRow label="Sections as">
-            <Pick options={[{ id: 'islands', label: 'Islands', hint: `Each ${GROUP_WORD[view.group] ?? 'group'} in a box of its own` }, { id: 'plain', label: 'One list', hint: 'Every row in one run, under its heading' }]} chosen={[sections(view) ? 'islands' : 'plain']} many={false}
-              onPick={(as) => (chime('tap'), onChange({ ...view, islands: as === 'islands' }))} />
           </PanelRow>
         )}
       </Section>

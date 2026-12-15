@@ -1,5 +1,4 @@
 import { call } from './haligtree'
-import { quoted } from '../../../main/clip'
 
 /**
  * A Feed post as a picture: a clean card in the app's own type and the
@@ -187,19 +186,4 @@ export async function drawCard(card: CardPost, element: HTMLElement | null): Pro
   ctx.font = `600 13px ${sans}`
   ctx.fillText('Haligtree', PAD, y)
   return canvas.toDataURL('image/png')
-}
-
-/** The words for X: a quote with its author, cut at a word to fit 280 with "…". */
-export function xText(card: CardPost): string {
-  const said = card.quote ? `${quoted((card.text || card.title).trim(), 80)}${card.who ? ` ${card.who}` : ''}` : [card.title, card.text].filter(Boolean).join('\n\n').trim()
-  if ([...said].length <= 280) return said
-  if (card.quote && card.who) {
-    const tail = `…” ${card.who}`
-    let head = `“${(card.text || card.title).trim()}`
-    while ([...head].length + [...tail].length > 280) head = head.replace(/\s*\S+$/, '')
-    return head + tail
-  }
-  let cut = said.slice(0, 279)
-  cut = cut.replace(/\s*\S*$/, '')
-  return `${cut}…`
 }

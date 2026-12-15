@@ -16,9 +16,6 @@ import { shiftTo } from './tasks-view'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { AskKey, Island, PANEL_FIELD, POP_ISLANDS, Tip, toast } from './ui'
 import { ChevronDown, Undo2, X } from 'lucide-react'
-import { takeExit, unpromote } from '@/lib/capture-links'
-import { markSorted } from '@/lib/sort-out'
-import { realMove } from '@/lib/real-move'
 import { menuOpen } from '@/lib/menu-keys'
 
 /**
@@ -51,17 +48,16 @@ const saying = (text: string): { words: string; by?: string } => {
 }
 
 export function SortSheet(): React.JSX.Element | null {
-  const [asked, setAsked] = useState<{ text: string; origin: string | null; inbox?: boolean; dump?: boolean } | null>(null)
+  const [asked, setAsked] = useState<{ text: string; origin: string | null; dump?: boolean } | null>(null)
   useEffect(() => {
     const open = (event: Event): void => {
       chime('open')
-      setAsked((event as CustomEvent<{ text: string; origin: string | null; inbox?: boolean; dump?: boolean }>).detail)
+      setAsked((event as CustomEvent<{ text: string; origin: string | null; dump?: boolean }>).detail)
     }
     window.addEventListener('haligtree:sort-out', open)
     return () => window.removeEventListener('haligtree:sort-out', open)
   }, [])
   if (!asked) return null
-  if (asked.inbox) return <InboxSort onClose={() => setAsked(null)} />
   if (asked.dump && !asked.text.trim()) return <DumpField onClose={() => setAsked(null)} onSplit={(text) => setAsked({ text, origin: null, dump: true })} />
   return <Sheet key={asked.text} text={asked.text} origin={asked.origin} dump={asked.dump} onClose={() => setAsked(null)} />
 }
@@ -319,167 +315,6 @@ function Sheet({ text, origin, dump = false, onClose }: { text: string; origin: 
           )}
           <Button type="button" variant="ghost" size="sm" className="cursor-pointer text-(--mf-muted-strong) hover:text-foreground" onClick={close}>Cancel<AskKey label="Escape">Esc</AskKey></Button>
           <Button size="sm" className="cursor-pointer" disabled={busy || !kept.length} onClick={() => void sort()}>{dump ? `Make ${kept.length === 1 ? 'it' : `${num(kept.length)} tasks`}` : 'Sort them'}<AskKey label="Command Return">⌘↵</AskKey></Button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-// --- the morning sort: "Sort this out" over the Inbox, about ten minutes
-
-/** How long the morning sort is meant to take. A guide, never a cut-off. */
-const SORT_MINUTES = 10
-
-type Way = 'task' | 'gem' | 'resolve' | 'bin' | 'leave'
-const WAYS: { id: Way; label: string; key: string; tint: string; said: [string, string] }[] = [
-  { id: 'task', label: 'Task', key: 'T', tint: 'var(--tt-color-text-orange)', said: ['task', 'tasks'] },
-  { id: 'gem', label: 'Gem', key: 'G', tint: 'var(--tt-color-text-purple)', said: ['gem', 'gems'] },
-  { id: 'resolve', label: 'Resolve', key: 'R', tint: 'var(--tt-color-text-green)', said: ['resolved', 'resolved'] },
-  { id: 'bin', label: 'Bin', key: 'B', tint: 'var(--tt-color-text-red)', said: ['to the Bin', 'to the Bin'] },
-  { id: 'leave', label: 'Later', key: 'L', tint: 'var(--muted-foreground)', said: ['left for later', 'left for later'] }
-]
-/** A first guess from the words, the way a pasted page is read: a to-do is a task, a saying or a word a gem; the rest is yours to say. */
-const guess = (text: string): Way => {
-  const kind = sortOut(text)[0]?.kind
-  return kind === 'task' ? 'task' : kind === 'saying' || kind === 'word' ? 'gem' : 'leave'
-}
-
-/**
- * The Inbox, a line a capture, each with where it goes: a task, a gem,
- * resolved, the Bin, or left for later. A gentle ten-minute clock runs at the
- * top; when it is up it says so once and nothing stops. Nothing moves until
- * “Sort them”, and one Undo takes all of it back.
- */
-function InboxSort({ onClose }: { onClose: () => void }): React.JSX.Element {
-  const keyed = useByKeys(true)
-  const [rows, setRows] = useState<{ id: string; text: string; way: Way }[] | null>(null)
-  const [cursor, setCursor] = useState(0)
-  const [busy, setBusy] = useState(false)
-  const [started] = useState(() => Date.now())
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    markSorted()
-    const day = new Date().toLocaleDateString('en-CA')
-    void window.api.captures.list().then((all) => setRows(all
-      .filter((one) => one.status === 'open' && !one.archivedAt && !one.keptIn && !(one.snoozedUntil && one.snoozedUntil > day))
-      .sort((a, b) => a.capturedAt.localeCompare(b.capturedAt))
-      .map((one) => ({ id: one.id, text: one.label, way: guess(one.label) }))))
-    const every = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(every)
-  }, [])
-  const left = Math.max(0, SORT_MINUTES * 60_000 - (now - started))
-  const up = left === 0
-  // Said once, softly, when the ten minutes are up.
-  const [told, setTold] = useState(false)
-  useEffect(() => void (up && !told && (setTold(true), chime('settled'))), [up, told])
-  const list = rows ?? []
-  const set = (id: string, way: Way): void => (chime('tap'), setRows((all) => (all ?? []).map((row) => (row.id === id ? { ...row, way } : row))))
-  const close = (): void => (chime('fold'), onClose())
-  const moving = list.filter((row) => row.way !== 'leave')
-
-  const sort = async (): Promise<void> => {
-    if (busy || !moving.length) return chime('nope')
-    setBusy(true)
-    const undo: (() => Promise<unknown>)[] = []
-    const done: Way[] = []
-    try {
-      for (const row of moving) {
-        if (row.way === 'task') {
-          const made = await haligtree.addTask(row.text, row.id)
-          await window.api.captures.save(row.id, { status: 'resolved' })
-          undo.push(() => haligtree.unmakeTask(made.id, made.existed, [], []), () => window.api.captures.save(row.id, { status: 'open' }))
-        } else if (row.way === 'gem') {
-          const result = await takeExit(row.id, 'promoted')
-          if (typeof result !== 'string') continue
-          undo.push(() => unpromote(row.id, result))
-        } else {
-          await window.api.captures.save(row.id, { status: row.way === 'bin' ? 'discarded' : 'resolved' })
-          undo.push(() => window.api.captures.save(row.id, { status: 'open' }))
-        }
-        done.push(row.way)
-      }
-    } finally {
-      setBusy(false)
-    }
-    chime('promote')
-    onClose()
-    const parts = WAYS.filter((way) => way.id !== 'leave').map((way) => [way, done.filter((one) => one === way.id).length] as const).filter(([, n]) => n)
-      .map(([way, n]) => `${num(n)} ${way.said[n === 1 ? 0 : 1]}`)
-    const waiting = list.length - done.length
-    toast(`Inbox sorted: ${parts.join(', ') || 'nothing moved'}${waiting ? `. ${num(waiting)} still waiting` : ''}`, () => (chime('undo'), void Promise.all(undo.map((run) => run()))), 'success')
-  }
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') return void (event.preventDefault(), event.stopImmediatePropagation(), close())
-      if (event.key === 'Enter' && event.metaKey) return void (event.preventDefault(), void sort())
-      if (event.metaKey || event.ctrlKey || event.altKey) return
-      const row = list[cursor]
-      const way = WAYS.find((one) => one.key.toLowerCase() === event.key.toLowerCase())
-      if (event.key === 'j' || event.key === 'ArrowDown') setCursor((at) => Math.min(list.length - 1, at + 1))
-      else if (event.key === 'k' || event.key === 'ArrowUp') setCursor((at) => Math.max(0, at - 1))
-      else if (row && way) (set(row.id, way.id), setCursor((at) => Math.min(list.length - 1, at + 1)))
-      else return
-      event.preventDefault()
-      event.stopPropagation()
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  })
-
-  const minutes = Math.ceil(left / 60_000)
-  return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 pt-[5vh]" onMouseDown={close}>
-      <div role="dialog" aria-label="Sort this out: your Inbox" data-sort-out="inbox"
-        className={`flex max-h-[88vh] w-[min(44rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border bg-background shadow-(--mf-panel-shadow) ${keyed ? '' : 'animate-in fade-in-0 slide-in-from-bottom-2 duration-200'}`}
-        onMouseDown={(event) => event.stopPropagation()}>
-        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 border-b px-5 py-3">
-          <h2 className="font-heading text-heading font-semibold text-foreground">Sort this out: your Inbox</h2>
-          <span className="flex-1" />
-          <span data-sort-timer={up ? 'up' : minutes} className="text-body font-semibold tabular-nums" style={{ color: up ? 'var(--tt-color-text-green)' : 'var(--foreground)' }}>
-            {up ? 'Ten minutes are up' : `${plural(minutes, 'minute')} left`}
-          </span>
-          {/* The clock as a thin line that empties, never a red alarm. */}
-          <span aria-hidden className="relative mt-1.5 block h-1 basis-full overflow-hidden rounded-[2px] bg-foreground/10">
-            <span className="absolute inset-0 origin-left rounded-[2px] bg-[var(--tt-color-text-green)] transition-transform duration-1000 ease-in-out" style={{ transform: `scaleX(${left / (SORT_MINUTES * 60_000)})` }} />
-          </span>
-          <p data-sort-note className="basis-full text-body text-foreground">
-            {rows === null ? '' : !list.length ? 'Your Inbox is empty. Nothing to sort this morning.'
-              : up ? <><strong className="font-semibold">That is the ten minutes.</strong> Sort what you have decided; the rest waits for tomorrow.</>
-              : <>Pick where each goes; <strong className="font-semibold">nothing moves until you say so</strong>.</>}
-          </p>
-        </div>
-        {/* One island under its count, as Display's popover draws a group: each line's ways as segmented tiles, the row
-            the keys act on showing each tile's key (the room for them kept on every row, so nothing shifts). */}
-        {list.length > 0 && (
-          <div className={`overflow-y-auto px-5 py-4 ${POP_ISLANDS}`}>
-            <Island compact title={`${plural(list.length, 'capture')}, oldest first`}>
-              {list.map((row, at) => (
-                <div key={row.id} data-sort-row={row.id} data-kind={row.way} data-cursor={at === cursor || undefined} onMouseMove={(event) => realMove(event) && setCursor(at)}
-                  className={`flex items-center gap-2 px-2 py-1.5 transition-colors ${at === cursor ? 'bg-accent/50' : ''}`}>
-                  <span className={`min-w-0 flex-1 truncate text-body ${row.way === 'bin' ? 'text-muted-foreground line-through' : 'text-foreground'}`}>{row.text || 'New note'}</span>
-                  <span className="flex shrink-0 items-center gap-0.5">
-                    {WAYS.map((way) => (
-                      <button key={way.id} type="button" aria-pressed={row.way === way.id} onClick={() => set(row.id, way.id)}
-                        className={`flex h-6 cursor-pointer items-center rounded-md px-2 text-control transition-colors ${row.way === way.id ? 'bg-accent font-semibold' : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground'}`}
-                        style={row.way === way.id && way.id !== 'leave' ? { color: way.tint } : undefined}>
-                        {way.label}<span className={at === cursor ? '' : 'invisible'}><AskKey label={way.key}>{way.key}</AskKey></span>
-                      </button>
-                    ))}
-                  </span>
-                </div>
-              ))}
-            </Island>
-          </div>
-        )}
-        <div className="flex flex-wrap items-center gap-3 border-t px-5 py-3">
-          <p data-sort-counts className="min-w-0 flex-1 text-body text-foreground">
-            {WAYS.map((way) => [way, list.filter((row) => row.way === way.id).length] as const).filter(([, n]) => n).map(([way, n], at) => (
-              <span key={way.id}>{at ? ', ' : ''}<strong className="font-semibold tabular-nums" style={{ color: way.tint }}>{num(n)}</strong> {way.said[n === 1 ? 0 : 1]}</span>
-            ))}
-          </p>
-          <Button type="button" variant="ghost" size="sm" className="cursor-pointer text-(--mf-muted-strong) hover:text-foreground" onClick={close}>Cancel<AskKey label="Escape">Esc</AskKey></Button>
-          <Button size="sm" className="cursor-pointer" disabled={busy || !moving.length} onClick={() => void sort()}>Sort them<AskKey label="Command Return">⌘↵</AskKey></Button>
         </div>
       </div>
     </div>

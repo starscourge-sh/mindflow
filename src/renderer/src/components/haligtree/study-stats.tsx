@@ -1,6 +1,5 @@
 import { haligtree, useLive } from '@/lib/haligtree'
 import { useReading } from '@/lib/reads-in'
-import { chime } from '@/lib/sound'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { INK_STEPS, inkShade, Ends, Funnel, MonoCard, PillBars, Spline, Switch, ToneBar, Chip, useHover } from './mono-card'
 import { Later, N, Section } from './stats-view'
@@ -17,7 +16,8 @@ type Studied = { streak: { current: number; longest: number; /** Rest days in ha
  * before, how many fall due in the next two weeks, and a year of review days.
  * Each chart says in a line what it shows, its bars named in their tips.
  */
-export function StudySection({ brief = false }: { /** On the Stats page: the number and its sentence, and the way to the charts, which live in Review's "Stats" alone. */ brief?: boolean }): React.JSX.Element | null {
+/** Remembering, on the Stats page: the number, its sentence and every chart of your cards (Review has no "Stats" of its own: cut list #71). */
+export function StudySection(): React.JSX.Element | null {
   const studied = useLive(() => window.api.haligtree('study:stats') as Promise<Studied>, null as Studied | null, [], ['item'])
   // Days reviewed of the last seven, today included: the week first, which one day off cannot break.
   const today = useLive(haligtree.reviewToday, null as Awaited<ReturnType<typeof haligtree.reviewToday>> | null, [], ['item'])
@@ -25,30 +25,21 @@ export function StudySection({ brief = false }: { /** On the Stats page: the num
   useReading(!studied)
   if (!studied) return null
   // Nothing to tell of before the first card: one quiet line on Stats, where the rest of the page is real.
-  if (brief && !studied.cards) return <Later title="Remembering" when="shows once you make cards" />
+  if (!studied.cards) return <Later title="Remembering" when="shows once you make cards" />
   const reviews = studied.month.reduce((sum, one) => sum + one.reviews, 0)
   const retention = studied.checked ? Math.round((studied.recalled / studied.checked) * 100) : null
-  const coming = studied.due.reduce((sum, one) => sum + one, 0)
   return (
     <>
     <Section title="Remembering" big={{ value: retention === null ? '–' : `${retention}%`, label: 'of cards remembered, last 30 days' }}>
-      {/* One sentence under the number. On Review's "Stats" the cards below say what is due, what is known and how long a
-          card takes, so it says none of them again (it said each twice, the owner's "text vomit" kind, 13 Dec). */}
+      {/* One sentence under the number. The cards below say what is due, what is known and how long a card takes, so it
+          says none of them again (it said each twice, the owner's "text vomit" kind, 13 Dec). */}
       <p data-study-said data-reviews={reviews}>
         {retention === null ? 'Nothing to measure yet: every card you reviewed in the last 30 days was new.' : <>Remembered {num(studied.recalled)} of {num(studied.checked)} cards you had seen before.</>}
-        {brief && <>{' '}<N>{plural(studied.due[0], 'card is', 'cards are')}</N> due today, and <N>{num(coming)}</N> in all over the next two weeks.</>}
-        {!brief && week > 0 && <>{' '}<N>{`${num(week)} of the last 7 days`}</N> reviewed.</>}
+        {week > 0 && <>{' '}<N>{`${num(week)} of the last 7 days`}</N> reviewed.</>}
       </p>
-      {/* One home per chart: the Stats page says the number, Review's "Stats" draws the charts behind it. */}
-      {brief && (
-        <p data-study-more>
-          <button type="button" data-study-more-go onClick={() => (chime('open'), void window.api.openInHome('view', 'review', ':stats'))}
-            className="cursor-pointer font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60">Every chart of your cards is in Review, under “Stats”</button>
-        </p>
-      )}
     </Section>
     {/* The cards on the page itself, under the sentences, never a box inside a box. */}
-    {!brief && <div className="mt-3"><StudyCards studied={studied} /></div>}
+    <div className="mt-3"><StudyCards studied={studied} /></div>
     </>
   )
 }

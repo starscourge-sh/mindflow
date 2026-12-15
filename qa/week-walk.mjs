@@ -637,11 +637,11 @@ try {
   await chapter('Month and Year', async () => {
     await cmdk("Month's page", "Month's page")
     check("Journal › Month: from ⌘K, this month's page", (await pageId()) === 'monthpage' && /This month/.test(await pageText()), await pageId())
-    // Its "Season of life", written in its own line, then left for another field (where it is kept).
-    const season = h.locator('[data-page] div.cursor-text').filter({ has: h.getByText('Season of life', { exact: true }) }).last().locator('[contenteditable="true"]').first()
+    // Its "The month's story", written in its own line, then left for another field (where it is kept).
+    const season = h.locator('[data-page] div.cursor-text').filter({ has: h.getByText("The month's story", { exact: true }) }).last().locator('[contenteditable="true"]').first()
     await season.scrollIntoViewIfNeeded(); await season.click(); await wait(300)
     await h.keyboard.type('The month of the move'); await wait(300)
-    await h.locator('[data-page] div.cursor-text').filter({ has: h.getByText('Focus', { exact: true }) }).last().locator('[contenteditable="true"]').first().click(); await wait(1200)
+    await h.locator('[data-page] div.cursor-text').filter({ has: h.getByText('Intentions for next month', { exact: true }) }).last().locator('[contenteditable="true"]').first().click(); await wait(1200)
     await h.keyboard.press('Escape'); await wait(300)
     await cmdk("year's page", "year's page")
     const year = await pageText()
@@ -701,15 +701,10 @@ try {
     })
     if (foot) check('a note\'s thought bar: “New” stands above it, never on its “Keep thought”', !foot.over, JSON.stringify(foot))
     else console.log('NOTE  no thought bar and “New” on show together here')
-    await h.keyboard.press('Meta+Alt+y'); await wait(1000)
-    const panel = h.locator('[data-history-panel]')
-    const listed = await panel.locator('[data-history-row]').count()
-    check('History panel: ⌥⌘Y opens it with rows', (await panel.count()) === 1 && listed > 0, String(listed))
-    // Its names as the Recent page's: a #tag drawn as a tag beside the name, never inside it.
-    const panelNames = await panel.locator('[data-history-row] .private-text').allInnerTexts()
-    check('History panel: names are shown without their #tags', panelNames.length > 0 && !panelNames.some((one) => /(^|\s)#\w/.test(one)), JSON.stringify(panelNames))
-    await panel.getByRole('button', { name: 'Close All history' }).click(); await wait(800)
-    check('History panel: its × closes it', !(await panel.count()))
+    // ⌥⌘Y: everything opened lately is the Recent page, the one list of it (no panel of its own beside the page).
+    await h.keyboard.press('Meta+Alt+y'); await wait(1200)
+    const listed = await h.locator('[data-recent-page] button[data-row]').count()
+    check('⌥⌘Y opens the Recent page, with rows', (await h.locator('[data-history-panel]').count()) === 0 && listed > 0, String(listed))
   })
 } catch (error) { check('ran', false, error.stack) } finally { await close() }
 done()

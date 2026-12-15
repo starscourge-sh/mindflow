@@ -5,7 +5,7 @@ import { startTransition, useEffect, useLayoutEffect, useRef, useState, type Com
 import { useStepped } from '@/lib/nav'
 import { heroAround, heroOpen } from '@/lib/hero'
 import { hoverNote, hoverThought } from './note-preview'
-import { ArrowLeft, ArrowUpRight, CalendarCheck, Check, FileText, Flag, SlidersHorizontal, Heart, CornerDownRight, EyeOff, ImageDown, HelpCircle, Link2, Lock, MessageCircle, Repeat2, RefreshCcw, Share2, Shuffle, Sparkles, SquareStack, Trash2, X } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, CalendarCheck, Check, FileText, Flag, SlidersHorizontal, Heart, CornerDownRight, EyeOff, ImageDown, HelpCircle, Link2, Lock, MessageCircle, Repeat2, RefreshCcw, Shuffle, Sparkles, SquareStack, Trash2, X } from 'lucide-react'
 
 import { call, haligtree, splitTags, unloaded, unread, useLive, type Gloss, type Settings } from '@/lib/haligtree'
 import { thumbsRead, useThumb } from '@/lib/notes'
@@ -41,9 +41,8 @@ import { copyLinkItem, type MenuItem } from './row-menu'
 import { dayLinkName } from './day-view'
 import { moveToBin } from '@/lib/to-bin'
 import { GoalPreview, ReadyMoment, useReady } from './goal-preview'
-import { FeedReading } from './feed-reading'
 import { QueuedProvider, ReadLaterLabelled } from './read-later'
-import { drawCard, xText, type CardPost } from '@/lib/feed-card'
+import { drawCard, type CardPost } from '@/lib/feed-card'
 import { LOOKABLE, lookAtPicture } from '@/components/image/image-look'
 import { openAside } from '@/lib/split'
 import { openItems } from '@/lib/open-ways'
@@ -198,9 +197,7 @@ const REACTIONS: { value: Reaction; label: string; tip: string; icon: typeof Hea
   { value: 'less', label: 'Less of this', tip: 'Less of this: it comes up less often', icon: EyeOff, cue: 'away', said: 'You will see this less often' }
 ]
 
-/** What the row's first two say they are for, in a newcomer's words (Reading's foot bar says the same). */
-/** How "Changed my mind" starts the note said again. */
-const MIND = 'I used to think this. Now: '
+/** What the row's first two say they are for, in a newcomer's words. */
 export const THOUGHT_TIP = 'Add a thought: a dated line kept under this note, shown with it when it comes back'
 export const AGAIN_TIP = 'Put it in your own words today: saying it again is how it sticks. Yours comes first tomorrow, this one quoted under it.'
 
@@ -244,12 +241,12 @@ const scrollerOf = (node: HTMLElement | null): HTMLElement | null => {
 
 /** Which tab the Feed was left on, for the next time it opens. */
 const TAB = 'feedTab'
-type FeedTab = 'notes' | 'reading' | 'liked'
-const FEED_TABS: { value: FeedTab; label: string }[] = [{ value: 'notes', label: 'Notes' }, { value: 'reading', label: 'Reading' }, { value: 'liked', label: 'Liked' }]
+type FeedTab = 'notes' | 'liked'
+const FEED_TABS: { value: FeedTab; label: string }[] = [{ value: 'notes', label: 'Notes' }, { value: 'liked', label: 'Liked' }]
 const keptTab = (): FeedTab => {
   try {
     const kept = localStorage.getItem(TAB)
-    return kept === 'reading' || kept === 'liked' ? kept : 'notes'
+    return kept === 'liked' ? kept : 'notes'
   } catch {
     return 'notes'
   }
@@ -351,7 +348,7 @@ export function FeedView({ onOpen: openNote, focus }: { onOpen: (type: string, i
     <Act label="What comes back…" tip="Which kinds come back, and how often: in Settings" icon={SlidersHorizontal} words={false} data-feed-come-back=""
       onSelect={() => (chime('open'), window.api.openInHome('view', 'settings', ':come-back'))} />
   ) : undefined
-  return <QueuedProvider>{tab === 'reading' ? <FeedReading tabs={tabs} onOpen={onOpen} /> : tab === 'liked' ? <FeedLiked tabs={tabs} onOpen={onOpen} /> : <FeedNotes tabs={tabs} extra={extra && <>{extra}{extraPrivate}{dials}</>} onOpen={onOpen} pages={pages} privateToo={privateToo} />}</QueuedProvider>
+  return <QueuedProvider>{tab === 'liked' ? <FeedLiked tabs={tabs} onOpen={onOpen} /> : <FeedNotes tabs={tabs} extra={extra && <>{extra}{extraPrivate}{dials}</>} onOpen={onOpen} pages={pages} privateToo={privateToo} />}</QueuedProvider>
 }
 
 function FeedNotes({ onOpen, tabs, extra, pages, privateToo }: { onOpen: (type: string, id: string) => void; tabs: React.ReactNode; extra?: React.ReactNode; pages: boolean; privateToo: boolean }): React.JSX.Element {
@@ -683,8 +680,6 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
   const [chosen, setChosen] = useState<Reaction | null>(post.react)
   useEffect(() => setChosen(post.react), [post.react])
   const [restacking, setRestacking] = useState(false)
-  // Opened by "Changed my mind": the same composer, already started, and the old note marked once it is kept.
-  const [mind, setMind] = useState(false)
   const [binned, setBinned] = useState(false)
   const self = useRef<HTMLLIElement>(null)
   // A quote's link back is said once, on its own line under it, not again at the foot of its words.
@@ -708,10 +703,7 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
     return () => node.removeEventListener('haligtree:feed-bin', toBin)
   })
   const menu: MenuItem[] = [
-    // Said again, started for you: the new note comes first tomorrow, and this one points to it from now on.
-    post.type !== 'day' && { id: 'changed', label: 'Changed my mind', icon: <RefreshCcw className="size-4" />, run: () => (chime('tap'), setMind(true), setRestacking(true)) },
     reaction('use'),
-    post.type !== 'day' && reaction('less'),
     'separator',
     // The ways in every list's row offers: here, in a new tab, or to the side (⌘-click and ⌥-click do the same).
     { id: 'open', label: 'Open', icon: <ArrowUpRight className="size-4" />, run: onOpen },
@@ -719,8 +711,7 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
     post.type !== 'highlight' && copyLinkItem(link, post.type === 'day' ? dayLinkName(post.id) : post.title),
     // A private one (shown by "Private too") is never made a picture or shared: those lines are not offered for it.
     !post.private && 'separator',
-    !post.private && { id: 'save-image', label: 'Save as image…', hint: 'A picture of this post, in the current theme, shown before it is saved', icon: <ImageDown className="size-4" />, run: () => void saveImage() },
-    !post.private && { id: 'share-x', label: 'Share to Twitter', hint: 'Its words in Twitter, its picture copied to paste in', icon: <Share2 className="size-4" />, run: () => void shareX() },
+    !post.private && { id: 'save-image', label: 'Share as picture…', hint: 'A picture of this post, in the current theme, shown before it is saved', icon: <ImageDown className="size-4" />, run: () => void saveImage() },
     // Housekeeping last: the note, gem, question or writing behind it to the Bin, the post gone at once and back with Undo. A day is not a thing to bin.
     note && 'separator',
     note && binItem
@@ -732,13 +723,6 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
     const seen = await askSure('Save this picture?', <span data-feed-save-preview className="mt-2 block"><img src={data} alt="The post as a picture" className="block max-h-[min(24rem,55vh)] w-full rounded-md object-contain shadow-[0_0_0_1px_var(--border)]" /><span className="mt-2 block">A PNG of this post in the current theme. You pick where it goes next.</span></span>, 'Save…')
     if (!seen) return
     if (await call<boolean>('feed:save-image', title, data)) (chime('saved'), toast('Saved as a picture'))
-  }
-  const shareX = async (): Promise<void> => {
-    const card = cardOf()
-    const data = await drawCard(card, self.current)
-    await call('feed:share-x', xText(card), data)
-    chime('send')
-    toast('Text in Twitter; the picture is copied, paste it in')
   }
   const title = post.type === 'day' ? dayjs(post.id).format(dayjs(post.id).year() === dayjs().year() ? 'dddd D MMMM' : 'dddd D MMMM YYYY') : splitTags(post.title).text || post.title
   // A restack's link to the old note is said by the card under it, not twice.
@@ -925,7 +909,7 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
               </button>
             </Tip>
             <Tip label={AGAIN_TIP}>
-              <button type="button" data-feed-restack aria-label="Say it again" aria-pressed={restacking} onClick={() => (chime(restacking ? 'fold' : 'tap'), setMind(false), setRestacking(!restacking))}
+              <button type="button" data-feed-restack aria-label="Say it again" aria-pressed={restacking} onClick={() => (chime(restacking ? 'fold' : 'tap'), setRestacking(!restacking))}
                 className={cn('flex h-7 items-center gap-1.5 rounded-md px-2 text-control transition-colors hover:bg-foreground/[0.06] hover:text-foreground', restacking && 'text-foreground')}>
                 <Repeat2 className="size-4 shrink-0" /> <span className="hidden @[26rem]/actions:inline">Say it again</span>
               </button>
@@ -964,7 +948,7 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
               “Add a thought” keeps a dated line under it, “Say it again” puts it in your own words for tomorrow, and “Read later” keeps it in your Queue.
             </p>
           )}
-          {restacking && <Restack post={post} mind={mind} initial={mind ? MIND : ''} onDone={() => (setRestacking(false), setMind(false))} onOpen={(id) => onOpenOther('nugget', id)} />}
+          {restacking && <Restack post={post} onDone={() => setRestacking(false)} onOpen={(id) => onOpenOther('nugget', id)} />}
         </div>
       </div>
     </li>
@@ -1591,19 +1575,17 @@ function Quoted({ note, onOpen }: { note: NonNullable<FeedPost['restack']> | Res
   )
 }
 
-/** What a restack quotes: a post, or a Page from Reading. */
+/** What a restack quotes: a post. */
 type Restackable = Pick<FeedPost, 'type' | 'id' | 'kind' | 'title' | 'text' | 'who'>
 /** Restack: a new gem in your words, the old note quoted under it. ⌘↵ keeps it; it comes first in tomorrow's Feed. `initial`: a line chosen from it, to say again. */
-export function Restack({ post, onDone, onOpen, initial = '', mind = false }: { post: Restackable; onDone: () => void; onOpen: (id: string) => void; initial?: string; /** "Changed my mind": the old note is marked as changed once it is kept. */ mind?: boolean }): React.JSX.Element {
-  const [words, setWords] = useState(initial)
-  useEffect(() => setWords(initial), [initial])
+export function Restack({ post, onDone, onOpen }: { post: Restackable; onDone: () => void; onOpen: (id: string) => void }): React.JSX.Element {
+  const [words, setWords] = useState('')
   const field = useRef<PlainHandle>(null)
-  // The caret after what is already there, so "Now: " is typed straight on.
-  useEffect(() => void requestAnimationFrame(() => { const box = field.current; if (box) (box.focus(), box.setSelectionRange(box.value.length, box.value.length)) }), [])
+  useEffect(() => void requestAnimationFrame(() => field.current?.focus()), [])
   const keep = async (): Promise<void> => {
     const said = words.trim()
-    if (!said || said === MIND.trim()) return
-    const id = await call<string | null>('feed:restack', `${post.type}:${post.id}`, said, mind)
+    if (!said) return
+    const id = await call<string | null>('feed:restack', `${post.type}:${post.id}`, said)
     if (!id) return toast('That could not be kept: the note it quotes may be in the Bin', undefined, 'error')
     chime('send')
     onDone()
@@ -1625,7 +1607,7 @@ export function Restack({ post, onDone, onOpen, initial = '', mind = false }: { 
       <div className="flex items-center justify-end gap-2 text-control text-muted-foreground">
         <span className="mr-auto pl-[2.2353rem]">A new gem, linked to this one</span>
         <button type="button" onClick={() => (chime('fold'), onDone())} className="h-7 rounded-md px-2.5 transition-colors hover:bg-foreground/[0.06] hover:text-foreground">Cancel</button>
-        <button type="button" data-feed-restack-save disabled={!words.trim() || words.trim() === MIND.trim()} onClick={() => void keep()}
+        <button type="button" data-feed-restack-save disabled={!words.trim()} onClick={() => void keep()}
           className="flex h-7 items-center gap-1.5 rounded-md bg-primary px-2.5 font-medium text-primary-foreground transition-opacity disabled:opacity-40">
           Say it again <Kbd className="border-primary-foreground/30 text-primary-foreground">⌘↵</Kbd>
         </button>
@@ -1713,7 +1695,7 @@ export function SideColumn({ onOpen }: { onOpen: (type: string, id: string) => v
   )
 }
 
-/** A section's heading in every Feed tab: Liked's months, Reading's "Today's read", one role, size and spacing. */
+/** A section's heading in every Feed tab: Liked's months, one role, size and spacing. */
 /** The Feed's words on its top line ("20 likes on 20 posts"), in the look of a count beside tabs: set apart by a hairline, small. */
 export function FeedSaid({ children, ...rest }: { children: React.ReactNode } & React.HTMLAttributes<HTMLSpanElement>): React.JSX.Element {
   // On a narrow page it gives its room to the tabs and the page's own controls, never cut off mid-word at the edge.

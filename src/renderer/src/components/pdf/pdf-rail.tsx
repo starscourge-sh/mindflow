@@ -1,4 +1,4 @@
-import { DARK_PAGE, useDarkPages, useOneInColour, type PageLayout } from "./paper"
+import { DARK_PAGE, useDarkPages, type PageLayout } from "./paper"
 import { truePictures } from "./pdf-pages"
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ChevronRight } from "lucide-react"
@@ -36,7 +36,6 @@ export function PdfRail({ tab, tabs, onTab, narrow, onDrag, children }: { tab: R
   const [list, setList] = useState<HTMLDivElement | null>(null)
   useEffect(() => (list ? handOn(list) : undefined), [list])
   // "Only this page in colour" (the reader's View menu): the other thumbnails greyed by one rule in pdf.css, nothing drawn again.
-  const [oneInColour] = useOneInColour()
   const drag = (event: React.PointerEvent<HTMLDivElement>): void => {
     event.preventDefault()
     onDrag?.()
@@ -53,7 +52,7 @@ export function PdfRail({ tab, tabs, onTab, narrow, onDrag, children }: { tab: R
     handle.addEventListener("pointerup", up, { once: true })
   }
   return (
-    <aside className="pdf-rail" data-narrow={narrow ? "" : undefined} data-one-in-colour={oneInColour ? "" : undefined} style={{ width }} aria-label="Sidebar">
+    <aside className="pdf-rail" data-narrow={narrow ? "" : undefined} style={{ width }} aria-label="Sidebar">
       {/* One list alone needs no tab: a lone full-width "Pages" tab only said what the list already shows. */}
       {tabs.length > 1 && <div className="pdf-rail-tabs" role="tablist">
         {tabs.map((one) => (

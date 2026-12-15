@@ -21,7 +21,6 @@ import { dayOf } from '@/lib/notes'
 import { chime } from '@/lib/sound'
 import { unloaded, useLive, haligtree, type Item, type PeriodPage, type Settings } from '@/lib/haligtree'
 import { KeepOrDrop } from './keep-drop'
-import { LetGo } from './let-go'
 import { openOnes } from './goals-view'
 import { exampleMonth } from '@/lib/examples'
 import { Example } from './example'
@@ -377,10 +376,9 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
     if (recentOpen) onRecent?.(current ? null : new Date(end).toISOString())
   }, [monday]) // eslint-disable-line react-hooks/exhaustive-deps
   const fields = page?.fields ?? {}
-  // Last week's intentions, and the aims of the month this week falls in (by its Thursday).
-  const before = usePeriod(`week:${addDays(monday, -7)}`)
+  // What was meant for the month this week falls in (by its Thursday): the month before's "Intentions for next month".
   const inMonth = addDays(monday, 3).slice(0, 7)
-  const monthPage = usePeriod(`month:${inMonth}`)
+  const monthPage = usePeriod(`month:${addMonths(inMonth, -1)}`)
   const goalsRead = useLive(() => haligtree.items('goal'), [] as Item[], [], ['item'])
   const goals = openOnes(goalsRead).filter((goal) => goal.goalAt!.slice(0, 7) === inMonth)
   const milestones = weekGoalLines(goalsRead.filter((goal) => !goal.archivedAt), monday)
@@ -396,8 +394,8 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
   const weekHead = headline(fields.theme) ?? headline(fields.summary)
   return (
     <Page
-      // Drawn once its pages (this week's, last week's, the month's) and the goals are in, with its banner: never in pieces.
-      waiting={!page || !before || !monthPage || unloaded(goalsRead)}
+      // Drawn once its pages (this week's and the month's) and the goals are in, with its banner: never in pieces.
+      waiting={!page || !monthPage || unloaded(goalsRead)}
       title="Week's page"
       lead={<PeriodSteps scale="week" onScale={onScale} atNow={current} go={go} />}
       actions={
@@ -434,8 +432,7 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
         {/* Its height glides as a line comes or goes (Goals due turned off in the ⋯): what is under it never jumps. */}
         <Grows className="list-out"><div data-week-carried className="pt-5 empty:hidden">
           <CarriedOver lines={[
-            ['Last week you meant to', before?.fields.intentions ?? ''],
-            [`${monthName(inMonth, false)}'s focus`, monthPage?.fields.focus ?? '', { period: `month:${inMonth}`, field: 'focus' }],
+            [`In ${monthName(inMonth, false)} you meant to`, monthPage?.fields.intentions ?? '', { period: `month:${addMonths(inMonth, -1)}`, field: 'intentions' }],
             [`Goals due in ${monthName(inMonth, false)}`, show.goals ? goals.map((goal) => `${goal.title}, by ${dayjs(goal.goalAt!).format('D MMMM')}`).join('\n') : '']
           ]} />
         </div></Grows>
@@ -488,7 +485,8 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
               <Field label="Theme" value={fields.theme ?? ''} placeholder="What it was about, or what you were going for" onSave={(text) => saveField(key, 'theme', text)} />
               <Field label="Projects" value={fields.projects ?? ''} placeholder="What you worked on" onSave={(text) => saveField(key, 'projects', text)} />
             </Island>
-            {/* The weekly review: wins, what was learned, and what you mean to do next. */}
+            {/* The weekly review: what failed, what was learned, what to do differently. What went well is the Summary
+                above, and next week's plan is next week's Theme. */}
             <h2 className="mt-10 mb-3 text-body font-semibold text-foreground">The week's review</h2>
             {/* A goal that passed halfway or was made this week: said first, the review's starting point. */}
             {milestones.length > 0 && (
@@ -497,11 +495,9 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
               </ul>
             )}
             <div data-week-review className="list-out"><Island>
-              <Field label="Wins" long value={fields.wins ?? ''} placeholder="What went well, big or small" onSave={(text) => saveField(key, 'wins', text)} />
               <Field label="What failed" long value={fields.failed ?? ''} placeholder="What did not work, said plainly" onSave={(text) => saveField(key, 'failed', text)} />
               <Field label="What I learned" long value={fields.learned ?? ''} placeholder="What it taught you" onSave={(text) => saveField(key, 'learned', text)} />
               <Field label="Next time" long value={fields.nextTime ?? ''} placeholder="What you would do differently" onSave={(text) => saveField(key, 'nextTime', text)} />
-              <Field label="Intentions for next week" long hint="They show at the top of next week's page." value={fields.intentions ?? ''} placeholder="What you mean to do next week" onSave={(text) => saveField(key, 'intentions', text)} />
             </Island></div>
             <div className="mt-8"><PlannedVsDid monday={monday} /></div>
             <AboutYou scale="week" from={monday} to={addDays(monday, 7)} />
@@ -591,10 +587,10 @@ export function MonthPage({ onScale, start, onDay }: { onScale?: (scale: Scale) 
             headline={headline(fields.season) ?? monthName(month)} named={!!headline(fields.season)} />} />
         {/* Both fields empty: the same two, filled in, to show the kind of thing
             that goes in them. Above the days, so it is seen without scrolling. */}
-        {page && !fields.focus && !fields.season && (
-          <Example flush className="list-out mt-4" tryIt="write a “Focus” as the month starts, and name its “Season of life” as it ends.">
+        {page && !fields.season && (
+          <Example flush className="list-out mt-4" tryIt="name “The month's story” as it ends.">
             <Island>
-              {([['Focus', exampleMonth.focus], ['Season of life', exampleMonth.season]] as const).map(([label, text]) => (
+              {([["The month's story", exampleMonth.season]] as const).map(([label, text]) => (
                 <p key={label} className="flex flex-col gap-0.5 px-4 py-2.5">
                   <span className="text-control font-medium text-foreground">{label}</span>
                   <span className="text-body text-foreground">{text}</span>
@@ -608,9 +604,7 @@ export function MonthPage({ onScale, start, onDay }: { onScale?: (scale: Scale) 
         <div className="list-out mt-5"><DayGrid key={month} calendar label={`${monthName(month)}, day by day`} days={Array.from({ length: dayjs(`${month}-01`).daysInMonth() }, (_, at) => `${month}-${String(at + 1).padStart(2, '0')}`)} onOpenDay={onDay} /></div>
         {page && (
           <Island key={key} className="list-out mt-6">
-            <Field label="Focus" long hint="Looking ahead: where to put your energy this month." value={fields.focus ?? ''}
-              placeholder="e.g. Finish the draft; protect mornings" onSave={(text) => saveField(key, 'focus', text)} />
-            <Field label="Season of life" long hint="Looking back: was there a story happening that you did not notice at the time?" value={fields.season ?? ''}
+            <Field label="The month's story" long hint="Looking back: was there a story happening that you did not notice at the time?" value={fields.season ?? ''}
               placeholder="e.g. The month I stopped waiting for permission" onSave={(text) => saveField(key, 'season', text)} />
             <Field label="Intentions for next month" long hint="They show at the top of next month's page." value={fields.intentions ?? ''}
               placeholder="What you mean to do next month" onSave={(text) => saveField(key, 'intentions', text)} />
@@ -619,7 +613,6 @@ export function MonthPage({ onScale, start, onDay }: { onScale?: (scale: Scale) 
         {page && <AboutYou scale="month" from={`${month}-01`} to={`${addMonths(month, 1)}-01`} />}
         {page && <KeepOrDrop scale="month" period={key} page={page} />}
         {/* Once a month, this month's page: the gems never come back to, to keep or let go. */}
-        {page && current && <LetGo period={key} page={page} />}
         {/* This month in figures, once Stats' "Your month" (cut list #68): only for the month you are in, as they count it. */}
         {current && <SpanFigures span="month" />}
         <EarlierPages scale="month" current={month} onPick={(start) => setMonth(start.slice(0, 7))} />
@@ -654,7 +647,7 @@ export function YearPage({ start, onScale, onMonth, onDay }: { start?: string; o
   const named = real.filter((one) => one.season).length
   // Only the person's own names: a made-up year ("The month I read Frankenstein in two nights") stood in a person's own
   // diary as if it were theirs (3 Dec pass).
-  const said = Object.fromEntries(real.map((one) => [one.month, { season: one.season, focus: one.focus }]))
+  const said = Object.fromEntries(real.map((one) => [one.month, { season: one.season }]))
   return (
     <Page
       waiting={unloaded(real)}
@@ -673,46 +666,9 @@ export function YearPage({ start, onScale, onMonth, onDay }: { start?: string; o
             again (the owner, 13 Dec: "mostly unjustified duplication"). */}
         {/* Its boxes on the page's box edge, pulled out of the sheet's word edge (list-out): they sat 8px further in than every other page's boxes. */}
         <div className="mt-6 list-out"><YearMarks key={year} year={year} onOpenDay={onDay} months={{ said, onOpen: (month) => (chime('season'), onMonth(month)) }} /></div>
-        {/* The yearly look back: forty questions, ten at a time, answered on the year's own page. */}
-        <YearQuestions key={year} year={year} />
         {/* This year in figures, once Stats' "Your year" (cut list #68): only for the year you are in, as they count it. */}
         {current && <SpanFigures span="year" />}
       </div>
     </Page>
-  )
-}
-
-/** Forty questions to look back on a year by, in four parts of ten: what happened, what you thought, how the days went, what comes next. */
-export const YEAR_QUESTIONS: { part: 'back' | 'mind' | 'days' | 'ahead'; label: string; asks: string[] }[] = [
-  { part: 'back', label: 'Looking back', asks: ['What was the best thing that happened this year?', 'What was the hardest?', 'What did you do for the first time?', 'Where did you go, and which place stayed with you?', 'Who did you grow closer to?', 'Who did you drift from?', 'What did you make that you are proud of?', 'What did you finish?', 'What did you give up on, and was it right?', 'What surprised you?'] },
-  { part: 'mind', label: 'What you thought', asks: ['Which book, film or song mattered most?', 'What idea changed how you see something?', 'What did you learn that you use every week?', 'What did you change your mind about?', 'What did you keep noting down?', 'Which note would you keep if you lost the rest?', 'What question did you carry all year?', 'What did you stop believing?', 'What were you curious about and never followed?', 'What did you read that you want to read again?'] },
-  { part: 'days', label: 'How the days went', asks: ['Which habit helped most?', 'Which habit did you drop?', 'How did you rest?', 'What took too much of your time?', 'What got too little of it?', 'When did you feel most like yourself?', 'What drained you?', 'What gave you energy?', 'What did you buy that was worth it?', 'How was your health, in a sentence?'] },
-  { part: 'ahead', label: 'What comes next', asks: ['What one word sums up this year?', 'What would you tell yourself on the first of January?', 'What are you grateful for?', 'What do you want more of next year?', 'What do you want less of?', 'What will you start?', 'What will you stop?', 'Who do you want to see more?', 'What do you want to learn?', 'What one word do you want next year to be?'] }
-]
-
-function YearQuestions({ year }: { year: string }): React.JSX.Element | null {
-  const key = `year:${year}`
-  const page = usePeriod(key)
-  const [part, setPart] = useState<(typeof YEAR_QUESTIONS)[number]['part']>('back')
-  if (!page) return null
-  const fields = page.fields ?? {}
-  const answered = YEAR_QUESTIONS.flatMap((one, at) => one.asks.map((_, index) => `q${at * 10 + index + 1}`)).filter((one) => fields[one]?.trim()).length
-  const shown = YEAR_QUESTIONS.findIndex((one) => one.part === part)
-  return (
-    <section data-year-questions className="mt-10">
-      <h2 className="mb-1 flex items-baseline gap-2 text-body font-semibold text-foreground">
-        The year in forty questions
-        <span data-year-answered className="text-meta font-normal text-muted-foreground tabular-nums">{answered ? `${num(answered)} of 40 answered` : 'none answered yet'}</span>
-      </h2>
-      <div className="mb-3 flex">
-        <TabChips name="Part of the year's questions" tabs={YEAR_QUESTIONS.map((one) => ({ value: one.part, label: one.label }))} value={part} onChange={setPart} />
-      </div>
-      <Island key={part} className="list-out">
-        {YEAR_QUESTIONS[shown].asks.map((ask, index) => {
-          const field = `q${shown * 10 + index + 1}`
-          return <Field key={field} label={`${shown * 10 + index + 1}. ${ask}`} value={fields[field] ?? ''} placeholder="A line or two" onSave={(text) => saveField(key, field, text)} />
-        })}
-      </Island>
-    </section>
   )
 }
