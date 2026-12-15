@@ -373,11 +373,11 @@ try {
   await h.keyboard.press('Escape'); await wait(600)
   check('…Esc ends it', !(await tour()))
   await section('Import and backups')
-  await row('Unused pictures and files').locator('button', { hasText: 'Find them' }).first().click()
+  await row('Free up space').locator('button', { hasText: 'Find unused files' }).first().click()
   const unused = await until(() => shown('[role="dialog"][aria-label="Unused pictures and files"]'))
   await wait(1500)
   const unusedSaid = await said('[role="dialog"][aria-label="Unused pictures and files"]')
-  check('Unused files: "Find them" opens its sheet, which says what it found', unused && unusedSaid.length > 10, unusedSaid.slice(0, 160))
+  check('Free up space: "Find unused files…" opens its sheet, which says what it found', unused && unusedSaid.length > 10, unusedSaid.slice(0, 160))
   await h.keyboard.press('Escape'); await wait(700)
   check('…Esc puts it away', !(await shown('[role="dialog"][aria-label="Unused pictures and files"]')))
 

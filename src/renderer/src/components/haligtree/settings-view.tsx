@@ -1487,11 +1487,15 @@ export function SettingsView({ focus: asked, nonce }: { /** 'book:<id>' and 'boo
             <Switch aria-label="Let other apps read this book" checked={!!settings.mcp} onCheckedChange={(mcp) => set({ mcp })} />
           </Setting>
           {settings.mcp && <McpReads />}
-          <SavedPagePictures />
-          <SmallerPictures />
-          <Setting title="Unused pictures and files" note="Pictures and files no note points at any more and not added to Files, to move to the Bin." more="Nor any old version or page. You see them first and keep any you like; the rest go to the Bin, never deleted outright." keywords="clear clean space disk images attachments trash bin">
-            <Button variant="outline" size="sm" onClick={() => window.dispatchEvent(new CustomEvent('haligtree:unused'))}>Find them</Button>
-          </Setting>
+          {/* One row for "my book is too big": three ways, each saying what it would win back. */}
+          <Setting title="Free up space" note="Room your book takes that you can win back. Nothing is deleted outright: each goes to the Bin or can be put back."
+            more="Saved pages' pictures: each leaves a quiet line in its place, and the page brings its pictures back the next time you read it online; a picture a note also uses stays. Make pictures smaller: pictures pasted before are kept as PNG, new ones as WebP, about a fifth the size; a backup is made first, and Undo puts the old ones back. Unused files: pictures and files no note points at any more and not added to Files, nor any old version or page; you see them first and keep any you like."
+            keywords="free up space clear clean disk size saved pages pictures images reader web offline smaller webp png compress shrink unused files attachments trash bin"
+            below={<div data-free-space className="flex flex-wrap items-center gap-2 pt-1">
+              <SavedPagePictures />
+              <SmallerPictures />
+              <Button variant="outline" size="sm" onClick={() => window.dispatchEvent(new CustomEvent('haligtree:unused'))}>Find unused files…</Button>
+            </div>} />
         </Group>
         <Group section="Import and backups" title="Backups">
           {/* Always on: there is no switch, so the row says so and where the copies go. */}
@@ -2696,7 +2700,7 @@ function SessionSounds({ chosen, pick }: { chosen: TickSound; pick: (sound: Tick
 }
 
 /**
- * "Saved pages' pictures": the room the pictures kept with pages read in the reader take, and clearing them. Each
+ * Under "Free up space": the room the pictures kept with pages read in the reader take, and clearing them. Each
  * cleared picture leaves a quiet line in its place, and the page brings its pictures back the next time it is read
  * online. Pictures a note also uses stay; the rest go to the Bin.
  */
@@ -2716,16 +2720,14 @@ function SavedPagePictures(): React.JSX.Element {
     toast(done.pictures ? `${plural(done.pictures, 'picture')} moved to the Bin, ${mb(done.bytes)} freed. Each page brings its pictures back when read again online` : 'Cleared from the pages. The pictures are still used by your notes, so they stay')
   }
   return (
-    <Setting title="Saved pages’ pictures" note={room?.pictures ? `${plural(room.pictures, 'picture')} kept with ${plural(room.pages, 'saved page')}, ${mb(room.bytes)}.` : `Pages read in the reader keep their pictures here, to read offline.${room ? ' None are kept yet, so there is nothing to clear.' : ''}`}
-      more="Cleared, each picture leaves a quiet line in its place, and the page brings its pictures back the next time you read it online. A picture a note also uses stays. The rest go to the Bin, never deleted outright."
-      keywords="clear saved pages pictures images reader articles web space disk offline fandom wiki">
-      <Button variant="outline" size="sm" disabled={!room?.pictures || clearing} onClick={() => void clear()}>{clearing ? 'Clearing…' : 'Clear'}</Button>
-    </Setting>
+    <Button variant="outline" size="sm" disabled={!room?.pictures || clearing} onClick={() => void clear()}>
+      {clearing ? 'Clearing…' : room?.pictures ? `Clear saved pages’ pictures, ${mb(room.bytes)}` : 'No saved pages’ pictures'}
+    </Button>
   )
 }
 
 /**
- * “Make pictures smaller” (main/smaller-pictures.ts, item 313): pictures pasted before new ones were kept as WebP,
+ * Under "Free up space", making pictures smaller (main/smaller-pictures.ts, item 313): pictures pasted before new ones were kept as WebP,
  * turned now, only when asked. The row says first how many and about how much it saves; a backup is made before
  * anything changes, and the notice's Undo (or the row's “Put them back”) brings the PNGs back from it.
  */
@@ -2751,20 +2753,13 @@ function SmallerPictures(): React.JSX.Element {
     chime('done')
     toast(done.turned ? `${plural(done.turned, 'picture')} made smaller: ${mb(done.before)} is now ${mb(done.after)}` : 'Nothing was made smaller: every picture is as small as it gets', done.turned ? () => void undo() : undefined)
   }
-  const note = !room
-    ? 'Pictures you pasted before are kept as PNG. New ones are kept as WebP, about a fifth the size.'
-    : room.count
-      ? `${plural(room.count, 'picture')} kept as PNG, ${mb(room.bytes)}. **Made smaller, they save about ${mb(room.saves)}.**`
-      : 'Every picture is already kept small.'
   return (
-    <Setting title="Make pictures smaller" note={note}
-      more="A backup of the book is made first. Each picture is kept as WebP, which looks the same, and every note that shows it still does. Undo puts the old ones back from the backup."
-      keywords="smaller pictures images webp png compress space disk shrink size">
-      <span className="flex gap-2">
-        {room?.undo && <Button variant="ghost" size="sm" disabled={!!working} onClick={() => void undo()}>{working === 'undoing' ? 'Putting back…' : 'Put them back'}</Button>}
-        <Button variant="outline" size="sm" data-smaller-pictures disabled={!room?.count || !!working} onClick={() => void run()}>{working === 'turning' ? 'Making smaller…' : working === 'measuring' ? 'Measuring…' : 'Make smaller'}</Button>
-      </span>
-    </Setting>
+    <span className="flex gap-2">
+      <Button variant="outline" size="sm" data-smaller-pictures disabled={!room?.count || !!working} onClick={() => void run()}>
+        {working === 'turning' ? 'Making smaller…' : working === 'measuring' ? 'Measuring…' : room?.count ? `Make pictures smaller, saves about ${mb(room.saves)}` : 'Pictures already small'}
+      </Button>
+      {room?.undo && <Button variant="ghost" size="sm" disabled={!!working} onClick={() => void undo()}>{working === 'undoing' ? 'Putting back…' : 'Put them back'}</Button>}
+    </span>
   )
 }
 
