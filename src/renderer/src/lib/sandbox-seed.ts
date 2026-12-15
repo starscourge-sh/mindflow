@@ -193,6 +193,17 @@ export async function seedSandbox(read: Read): Promise<SeedCounts> {
     if (node.type === 'paragraph' && starts.some((words) => node.content?.[0]?.text?.startsWith(words))) return { ...node, content: node.content?.map((text) => ({ ...text, marks: [...(text.marks ?? []), { type: 'hand', attrs: { hand: 'hand' } }] })) }
     return node.content ? { ...node, content: node.content.map((child) => inHand(child, starts)) } : node
   }
+  // Whether a block opens with these words, as they read on the page (no Markdown marks); `![` asks for a picture.
+  const opens = (node: JSONContent, words: string): boolean => (words === '![' ? node.type === 'image' || !!node.content?.some((child) => child.type === 'image') : !!node.content?.[0]?.text?.startsWith(words))
+  // The blocks from the one that opens with `from` to the one that opens with `to`, flowing in columns as a newsletter
+  // is set (extensions/text-columns.ts).
+  const flowing = (body: JSONContent, from: string, to: string, count: 2 | 3): JSONContent => {
+    const all = body.content ?? []
+    const [a, b] = [all.findIndex((node) => opens(node, from)), all.findIndex((node) => opens(node, to))]
+    return a < 0 || b < a ? body : { ...body, content: [...all.slice(0, a), { type: 'textColumns', attrs: { count }, content: all.slice(a, b + 1) }, ...all.slice(b + 1)] }
+  }
+  // The paragraph that opens with `words`, as a caption banner: a line in a bold display hand (extensions/banner.ts).
+  const bannered = (body: JSONContent, words: string): JSONContent => ({ ...body, content: (body.content ?? []).map((node) => (node.type === 'paragraph' && opens(node, words) ? { ...node, attrs: { ...node.attrs, banner: true } } : node)) })
   /** A note with the paragraphs that open with one of `starts` in the reader's hand. */
   const writeHand = (id: string, markdown: string, starts: string[]): Promise<unknown> => window.api.captures.save(id, { body: inHand(doc(markdown), starts), fetched: true })
   const field = (id: string, key: string, value: unknown): Promise<unknown> => call('notes:fields:set', 'captures', id, key, value)
@@ -737,7 +748,7 @@ painting, begun 1503. Sixteen years of work, and he never handed her over.
 
 > The painter who draws merely by practice and by eye, without any reason, is like a mirror which copies every thing placed in front of it without being conscious of their existence.
 
-book, 1883. From his notebooks, in Richter's translation.
+book, 1888. From his notebooks, in Richter's translation.
 
 About 7,000 pages survive, most of them written right to left, in mirror writing. He was left-handed, and the dull answer is that it kept the ink from smearing. The dull answer is probably the true one.
 
@@ -759,7 +770,7 @@ A man fitted to a circle and a square at once, from a rule in Vitruvius. He drew
 ![The Annunciation, by Leonardo da Vinci](${annunciation})
 
 painting, about 1472. He was barely twenty, and the angel's wings are a real bird's.
-`), ['painting, ', 'book, 1883', 'What gets me', 'A man fitted']), 'Still to look up', { src: vitruvianPic, x: 600, y: -745, w: 190, r: 6 }), fetched: true })
+`), ['painting, ', 'book, 1888', 'What gets me', 'A man fitted']), 'Still to look up', { src: vitruvianPic, x: 600, y: -745, w: 190, r: 6 }), fetched: true })
   await field(leonardo, '_width', 'wide')
 
   await write(endurance, `
@@ -911,33 +922,49 @@ The worm ride, the duel, the emperor beaten. It reads like a triumph. Herbert sa
 `, ['The worm ride'])
 
   const dorianCover = await picture(dorianCoverUrl)
-  await writeHand(dorian, `
+  // Set as a newsletter where Leonardo's page is a commonplace collage (the owner, 15 Dec, of the two side by side: "is
+  // there much of a difference here? what of the other cool blocks? e.g flow"): a caption banner, the story flowing in
+  // three columns round the cover, the plot as a diagram, and the marked lines in a table.
+  await window.api.captures.save(dorian, { body: bannered(flowing(inHand(doc(`
 The Picture of Dorian Gray #book
 
-<!-- columns -->
+Two evenings, one bad bargain.
 
 ![Lippincott's Monthly Magazine, July 1890: the first printing of Dorian Gray](${dorianCover})
 
 magazine, July 1890. Lippincott's Monthly, where it was first printed.
 
-<!-- column -->
+**The wish.** Basil Hallward paints Dorian while he is young, and Lord Henry tells him his looks are all he has. Dorian wishes the picture could grow old in his place. It does.
 
-Found in a second-hand shop in Dublin.
+**The cost.** He drops Sibyl Vane, an actress, and she kills herself. Overnight the painted mouth turns cruel. He locks the picture in his old schoolroom and goes on for eighteen years without a line on his face.
 
-Read it in two evenings. Lord Henry gets all the good lines, ${link(wilde, 'this one', 'nugget')} most of all, and the book makes Dorian pay for every one.
+**The bill.** He kills Basil for having seen it, then takes the same knife to the canvas. The servants find the portrait young again and an old man dead on the floor, known only by his rings.
 
-> Nowadays people know the price of everything, and the value of nothing.
+**The catch.** Nobody makes him do any of it. Every time he climbs the stairs to look he could stop, and every time he comes back down and carries on.
 
-**Three more I marked:**
+## Who pushes whom
 
-1. To define is to limit.
-2. Experience was merely the name men gave to their mistakes.
-3. The only way to get rid of a temptation is to yield to it.
+\`\`\`mermaid
+flowchart LR
+  B[Basil paints him] --> W[Dorian wishes]
+  H[Lord Henry talks] --> W
+  W --> P[The portrait ages]
+  P --> S[He hides it upstairs]
+  S --> K[He stabs it]
+\`\`\`
 
-The preface says all art is quite useless. Then he wrote two hundred pages to prove himself wrong.
+## Lines I marked
 
-<!-- /columns -->
-`, ['magazine, July 1890', 'The preface says'])
+Lord Henry gets all the good lines, ${link(wilde, 'this one', 'nugget')} most of all, and the book makes Dorian pay for every one.
+
+| The line | Who says it | What I make of it |
+| --- | --- | --- |
+| To define is to limit. | Lord Henry | True of labels. It is why I keep so few tags. |
+| The only way to get rid of a temptation is to yield to it. | Lord Henry | The whole plot in one line. |
+| All art is quite useless. | Wilde, in the preface | Then he wrote two hundred pages to prove himself wrong. |
+
+Found in a second-hand shop in Dublin. The next one off that shelf is his letter from prison.
+`), ['magazine, July 1890', 'Found in a second-hand']), '![', 'The catch.', 3), 'Two evenings'), fetched: true })
   await field(dorian, '_width', 'wide')
   await field(dorian, 'status', 'Finished')
   await field(dorian, 'rating', 4)
