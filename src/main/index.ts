@@ -489,7 +489,7 @@ function wearIcon(): void {
 let worn = { mode: 'dark', solid: false }
 const wear = (): void => void (nativeTheme.themeSource = worn.solid && !stickyGlass() ? 'system' : worn.mode === 'light' ? 'light' : 'dark')
 /**
- * A sticky chord from anywhere (⌃⌥⌘N, ⌃⌥⌘T, ⌃⌥⌘H) is under way: what it does lands at once, as Motion off
+ * A sticky chord from anywhere (⌃⌥⌘N) is under way: what it does lands at once, as Motion off
  * does, since a key is pressed many times a day and should never wait on a glide. The menu bar's items still glide.
  */
 let byKey = false
@@ -1625,7 +1625,7 @@ const stickyFile = (): string => join(app.getPath('userData'), 'stickies.json')
 // Bounds: the card's own frame, not its window's, so a card made again as glass (no room round it) or paper (room round it) stays put.
 // Asked: a goal's own card stuck by a page's ask (window.api.stick), not put up by the goal's “Goal on screen”: yours,
 // so it stays until you take it down, as any sticky does, whatever the goal's setting says (beacons).
-// Pill: folded to its one-line pill in the desk's stack (its “–”, ⌃⌥⌘H, or made as one); none, or false, is open, pinned
+// Pill: folded to its one-line pill in the desk's stack (its “–”, the menu bar's fold, or made as one); none, or false, is open, pinned
 // where it stands. Touched: when it was last folded, pinned or stuck, which orders the notes in the stack.
 type Stuck = { type: string; id: string; bounds?: Electron.Rectangle; hidden?: boolean; tint?: string; asked?: boolean; pill?: boolean; touched?: number }
 let stuck: Stuck[] = []
@@ -1979,13 +1979,13 @@ let toldSeen = false
 const stickiesSeen = (): boolean => [...stickies.values()].some((win) => !win.isDestroyed() && win.isVisible())
 /** "Show sticky notes" ticked: one is on the screen, or they are meant to be and nothing (safe mode) keeps them in. */
 const stickiesTicked = (): boolean => stickiesSeen() || (stickyPrefs().shown && !gate().blackout)
-/** The menus' ⌃⌥⌘H: every open card folded into its pill, or the ones it folded opened again; nothing when there is neither. */
+/** The menus' fold: every open card folded into its pill, or the ones it folded opened again; nothing when there is neither. */
 const foldWay = (): 'fold' | 'open' | null => (openCards().length ? 'fold' : foldedByKey.some((key) => stuckAs(key)?.pill) ? 'open' : null)
-const tuckItems = (): Electron.MenuItemConstructorOptions[] => tuckLines().map(({ label, run }) => ({ label, accelerator: chordFor('⌃⌥⌘H'), click: run }))
+const tuckItems = (): Electron.MenuItemConstructorOptions[] => tuckLines().map(({ label, run }) => ({ label, click: run }))
 /** The same line for a sticky's own menu (popup-menu.ts), with the keys it answers to. */
 const tuckLines = (): (PopupLine & { label: string; run: () => void })[] => {
   const way = foldWay()
-  return way === 'fold' ? [{ label: 'Fold every card into its pill', keys: '⌃⌥⌘H', run: foldDesk }] : way === 'open' ? [{ label: 'Open the cards it folded', keys: '⌃⌥⌘H', run: foldDesk }] : []
+  return way === 'fold' ? [{ label: 'Fold every card into its pill', run: foldDesk }] : way === 'open' ? [{ label: 'Open the cards it folded', run: foldDesk }] : []
 }
 /** Each window told when that count changes, and the menu bar rebuilt to match. */
 function tellStickiesOut(): void {
@@ -2354,7 +2354,7 @@ function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangl
       { swatches: STICKY_TINTS.map(([tint, label]) => ({ color: `rgb(${(TINT_DOTS[tint] ?? TINT_DOTS.plain).join(', ')})`, label, on: now === tint, run: () => tintSticky(key, tint) })) }
     ]
     const all: PopupLine[] = [
-      { label: 'Tidy stickies down the right edge', keys: '⌃⌥⌘T', run: () => void tidyStickies(page) },
+      { label: 'Tidy stickies down the right edge', run: () => void tidyStickies(page) },
       ...(canUntidy() ? [{ label: 'Put stickies back where they were', run: untidyStickies }] : []),
       ...tuckLines()
     ]
@@ -3208,13 +3208,13 @@ ipcMain.handle('beacon:peek:now', (event) => {
   const key = keyOfSticky(BrowserWindow.fromWebContents(event.sender))
   return key ? (peekSaid.get(key) ?? null) : null
 })
-/** Whether a card is a pill now: folded (its “–”, ⌃⌥⌘H, or made as one), or peeking by the clock's “Tuck away”. */
+/** Whether a card is a pill now: folded (its “–”, the menu bar's fold, or made as one), or peeking by the clock's “Tuck away”. */
 const pillWanted = (key: string): boolean => stuckAs(key)?.pill === true || ruled.get(key) === 'peek'
-/** The open cards on the desk: what ⌃⌥⌘H folds. */
+/** The open cards on the desk: what the menu bar's fold folds. */
 const openCards = (): string[] => [...stickies].filter(([key, win]) => !win.isDestroyed() && stickyUp(key) && !pillWanted(key)).map(([key]) => key)
-/** What ⌃⌥⌘H last folded, opened again by the next press. */
+/** What the fold last folded, opened again by the next. */
 let foldedByKey: string[] = []
-/** ⌃⌥⌘H: every open card folded into its pill; pressed again with none open, the ones it folded open again. */
+/** The menu bar's fold: every open card folded into its pill; pressed again with none open, the ones it folded open again. */
 function foldDesk(): void {
   const open = openCards()
   const back = open.length ? [] : foldedByKey
@@ -3515,7 +3515,7 @@ function shapeCard(key: string, win: BrowserWindow, lay = true): void {
   const tab = spot ?? { ...win.getBounds(), width: TAB_W, height: TAB_H }
   const pill = pillWindow(tab)
   if (!beaconHeld.has(key)) {
-    // Opened by your hand (pinned, ⌃⌥⌘H) or by the clock: its whole card at its own place, at once.
+    // Opened by your hand (pinned, the menu bar's fold) or by the clock: its whole card at its own place, at once.
     showCard(key, win, rest)
     if (lay) layStack()
     return
@@ -5717,7 +5717,7 @@ function updateTray(): void {
           // What is on the desk, each by name with what it is now: chosen, a pill opens and stays, an open card folds.
           ...(safe ? [] : deskLines()),
           // Only with a sticky out to tidy; the key does nothing then either.
-          ...(!safe && stickiesOut() > 0 ? [{ label: 'Tidy them', accelerator: chordFor('⌃⌥⌘T'), click: () => void tidyStickies() }] : []),
+          ...(!safe && stickiesOut() > 0 ? [{ label: 'Tidy them', click: () => void tidyStickies() }] : []),
           ...(canUntidy() ? [{ label: 'Put them back', click: untidyStickies }] : []),
           ...(canPutBack() && takenDown ? [{ label: takenDown.title ? `Put back ${quoted(takenDown.title, 28)}` : 'Put back the sticky', click: putStickyBack }] : [])
         ]
@@ -7731,9 +7731,6 @@ app.whenReady().then(() => {
     take('⇧⌘.', () => void areaIntoBox())
     // Safe mode's ⌥⌘S is the menu bar's (app-menu.ts), not the whole Mac's: taken here, it was VS Code's and Xcode's “Save All” too.
     take('⌃⌥⌘N', keyed(() => showStickies()))
-    take('⌃⌥⌘T', keyed(() => void tidyStickies()))
-    // Every open card folded into its pill at the edge, or the ones it folded opened again.
-    take('⌃⌥⌘H', keyed(foldDesk))
     // Ten more minutes on the session or break running, from anywhere; the pill rolls its time up and says so.
     take('⌃⌥⌘=', () => void extendRunning(10 * 60_000))
     // A bare focus session from anywhere, no task first: ⌘K opens on “Start focus”'s lengths.

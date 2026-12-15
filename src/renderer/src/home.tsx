@@ -2498,7 +2498,7 @@ export function Home(): React.JSX.Element {
     'separator',
     { label: 'Safe mode', keys: '⌥⌘S', trail: ticked(!!settings?.safeMode), run: () => safeMode() },
     { label: 'Blur private notes', trail: ticked(settings?.blur !== false), run: () => blurring() },
-    !settings?.safeMode && stickiesOut > 0 && { label: 'Tidy stickies', keys: '⌃⌥⌘T', run: () => window.api.tidyStickies() },
+    !settings?.safeMode && stickiesOut > 0 && { label: 'Tidy stickies', run: () => window.api.tidyStickies() },
     'separator',
     { label: 'Keyboard shortcuts', keys: '?', run: () => window.dispatchEvent(new CustomEvent('haligtree:shortcuts')) },
     { label: 'Show the welcome again', run: () => playWelcome() },
@@ -2788,7 +2788,7 @@ export function Home(): React.JSX.Element {
             // Each project by its name, once something is typed: with 30 of them, typing beats scrolling the sidebar.
             ...everyProject.map((one) => ({ label: one.name, hint: one.archived ? 'An archived project, in Tasks' : `A project in Tasks${one.open ? `, ${num(one.open)} open` : ''}`, words: 'project', typed: true, cue: null, mark: <ProjectMark project={one} />, run: () => setView({ id: 'project', folder: one.id }) })),
             ...(settings?.safeMode || desk?.hidden ? [] : [{ label: 'Bring sticky notes here', hint: 'Every sticky note, fanned out at the top right of this screen', cue: null, run: () => window.api.gatherStickies() }]),
-            ...(settings?.safeMode || !stickiesOut ? [] : [{ label: 'Tidy stickies', hint: 'Line the sticky notes up in a neat column', keys: '⌃⌥⌘T', cue: null, run: () => window.api.tidyStickies() }]),
+            ...(settings?.safeMode || !stickiesOut ? [] : [{ label: 'Tidy stickies', hint: 'Line the sticky notes up in a neat column', cue: null, run: () => window.api.tidyStickies() }]),
             { label: 'reveal' in document.documentElement.dataset ? 'Blur private titles again' : 'Show private titles', hint: 'For now', cue: 'reveal' in document.documentElement.dataset ? 'off' : 'on', run: () => {
               const root = document.documentElement
               const flip = (): void => void ('reveal' in root.dataset ? delete root.dataset.reveal : (root.dataset.reveal = ''))
@@ -3708,7 +3708,7 @@ export function Home(): React.JSX.Element {
                 Blur private notes
               </DropdownMenuCheckboxItem>
               {/* Every sticky down the right middle of its screen, clear of other apps' buttons at the top right. Only with one out to tidy. */}
-              {!settings?.safeMode && stickiesOut > 0 && <DropdownMenuItem data-peek="tidy" onSelect={() => window.api.tidyStickies()}>Tidy stickies<DropdownMenuShortcut>⌃⌥⌘T</DropdownMenuShortcut></DropdownMenuItem>}
+              {!settings?.safeMode && stickiesOut > 0 && <DropdownMenuItem data-peek="tidy" onSelect={() => window.api.tidyStickies()}>Tidy stickies</DropdownMenuItem>}
               <DropdownMenuSeparator />
               <DropdownMenuItem data-peek="shortcuts" onSelect={() => window.dispatchEvent(new CustomEvent('haligtree:shortcuts'))}>Keyboard shortcuts<DropdownMenuShortcut>?</DropdownMenuShortcut></DropdownMenuItem>
               <DropdownMenuItem data-peek="welcome" onSelect={() => playWelcome()}>Show the welcome again</DropdownMenuItem>

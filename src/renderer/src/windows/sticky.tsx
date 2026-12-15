@@ -30,7 +30,7 @@ start(
     {type === 'goal' ? <GoalSticky id={params.get('id') ?? ''} /> : type === 'goals' ? <GoalsSticky /> : type === 'today' ? <TodaySticky /> : <StickyNote type={type ?? 'capture'} id={params.get('id') ?? ''} />}
     {/* Folded: this window is the card's pill in the desk's stack, its card hidden under it (main's shapeCard). */}
     <DeskPill />
-    {/* A sticky says what the menu bar or ⌃⌥⌘T did when no other Haligtree window is out to say it. */}
+    {/* A sticky says what the menu bar did when no other Haligtree window is out to say it. */}
     <Toaster />
   </>
 )

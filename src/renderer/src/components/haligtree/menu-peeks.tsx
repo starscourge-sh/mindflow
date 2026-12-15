@@ -117,7 +117,6 @@ const PEEKS: Record<string, MenuPeekEntry> = {
   },
   tidy: {
     text: '**Tidy stickies: every sticky note into a neat column down the right of its screen.** Put them back after, from the same menu.',
-    keys: '⌃⌥⌘T',
     art: () => <Stickies />
   },
   shortcuts: {

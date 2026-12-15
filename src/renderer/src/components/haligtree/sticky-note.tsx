@@ -369,7 +369,7 @@ export function StickyHead({ title, count, controls, open = false, slot = '', ti
 /**
  * Every card's controls on its head, one set for a note, Today and a goal: ↗ opens it where it lives, and − takes it
  * off the desktop at once, said where it is seen with “Put it back” (main's takeDownSticky), as ⌘W and its menu's
- * “Take it down” do. Folding into its pill is ⌃⌥⌘H's and the menu bar's, never this button's (25 Nov: "like stickies,
+ * “Take it down” do. Folding into its pill is the menu bar's, never this button's (25 Nov: "like stickies,
  * they will be closing it. in what world does that icon mean fold?").
  */
 export function CardControls({ openLabel, onOpen, onDown }: { openLabel: string; onOpen: (event: React.MouseEvent) => void; onDown: () => void }): React.JSX.Element {

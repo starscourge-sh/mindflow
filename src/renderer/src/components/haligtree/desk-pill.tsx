@@ -75,7 +75,7 @@ const HIDDEN = 130
  */
 export function DeskPill(): React.JSX.Element | null {
   const [peek, setPeek] = useState<PillPeek | null>(null)
-  // Folded or opened by a key (⌃⌥⌘H): there at once, no motion.
+  // Folded or opened at once by the menu bar's “Fold every card into its pill”: there at once, no motion.
   const [instant, setInstant] = useState(false)
   const words = useSyncExternalStore(listen, () => said)
   const pill = useRef<HTMLButtonElement>(null)

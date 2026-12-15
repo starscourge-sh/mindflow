@@ -1980,7 +1980,7 @@ export function Toaster({ page }: {
     window.addEventListener('haligtree:wait', onWait)
     return () => window.removeEventListener('haligtree:wait', onWait)
   }, [])
-  // The stickies tidied down the right of the screen (⌃⌥⌘T, ⌘K, the menu bar, a
+  // The stickies tidied down the right of the screen (⌘K, the menu bar, a
   // sticky's right click), said in the one window main picks, with the way back.
   useEffect(() => window.api.onStickiesTidied((count) => {
     chime('gather')
