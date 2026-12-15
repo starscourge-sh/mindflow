@@ -276,6 +276,28 @@ try {
     }
     await surface(name, h, page(id), () => main(id), { click: id !== 'home' && id !== 'articles', emptied: id === 'inbox' || id === 'all' })
   }
+  // An everyday user with a book's panel open on Books in one tab and Home in another presses Home in the sidebar (or
+  // the ribbon, in the owner's look): Home comes and stays. The Books page, drawn again as its tab went back, took its
+  // own open book for a new pick and sent the window straight back to Books (the owner, 15 Dec: "im clicking the home
+  // page but it seems its just reopening the sidebar...?").
+  {
+    const homeAt = () => h.locator('[data-side-row][aria-label="Home"]:visible, [data-ribbon-place="home"]:visible').first()
+    await main('reading')
+    const cover = await h.locator('[data-page="reading"] [data-reading-book]').first().click({ timeout: 3000 }).then(() => true, () => false)
+    await h.waitForTimeout(700)
+    const booksTab = await h.evaluate(() => document.querySelector('[data-tab][data-tab-on]')?.getAttribute('data-tab') ?? '')
+    await h.keyboard.press('Meta+t'); await h.waitForTimeout(800)
+    await homeAt().click({ timeout: 3000 }).catch(() => {})
+    await h.waitForTimeout(900)
+    await h.locator(`[data-tab="${booksTab}"] [role="tab"]`).first().click({ timeout: 3000 }).catch(() => {})
+    const onBooks = await h.waitForFunction(() => [...document.querySelectorAll('[data-page="reading"]')].some((one) => one.checkVisibility()), null, { timeout: 4000 }).then(() => true, () => false)
+    const tabs = await h.evaluate(() => [...document.querySelectorAll('[data-tab]')].map((one) => `${one.getAttribute('data-tab')}${one.hasAttribute('data-tab-on') ? '*' : ''}`).join(' '))
+    const way = await homeAt().evaluate((one) => (one.hasAttribute('data-ribbon-place') ? 'ribbon' : 'sidebar row')).catch(() => 'none on show')
+    await homeAt().click({ timeout: 3000 }).catch(() => {})
+    await h.waitForTimeout(1500)
+    const shown = await h.evaluate(() => [...document.querySelectorAll('[data-page]')].filter((one) => one.checkVisibility()).map((one) => one.getAttribute('data-page')).join(', '))
+    check('Home: from Books with a book open, beside a Home tab, one press on Home shows Home and it stays', cover && onBooks && shown.split(', ').includes('home') && !shown.includes('reading'), `cover picked: ${cover}; back on Books (tab ${booksTab}): ${onBooks}, tabs ${tabs}; pressed Home (${way}); on show: ${shown}`)
+  }
   // The same in the dark look and a small window, as a person on a laptop has it: one gem to the Bin, its notice at
   // the foot under the page's words, never on the tab bar.
   await c.size(980, 700); await c.look('dark')
