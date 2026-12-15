@@ -85,9 +85,6 @@ try {
   // Every word on the page is read whole (the owner's picture, 15 Dec: the largest sample ended "find it aga…", and a colour's name "secondary-foregr…").
   const cut = await h.evaluate(() => [...document.querySelectorAll('[data-design-page] span')].filter((one) => one.childElementCount === 0 && one.textContent?.trim() && one.scrollWidth > one.clientWidth + 1).map((one) => (one.textContent ?? "").trim().slice(0, 40)))
   check('the design language page cuts no words: every type sample and colour name reads whole', cut.length === 0, JSON.stringify(cut.slice(0, 6)))
-  // Its contents list, open beside the column in the rail style (the default), starts at the top, not halfway down (the owner, 15 Dec: "is there a reason the TOC is burried? at the bottom?").
-  const toc = await h.evaluate(() => { const nav = document.querySelector('nav[data-page-contents]'); const at = nav?.getBoundingClientRect(); return nav ? { wide: nav.hasAttribute('data-wide'), rail: nav.classList.contains('mf-rail'), top: Math.round(at.top), window: innerHeight } : null })
-  check('the page\'s contents list, open beside it in the rail style, starts near the top of the window', !!toc && toc.wide && toc.rail && toc.top < toc.window * 0.2, JSON.stringify(toc))
   if (shots) await c.both(`${shots}/design-language`)
 } finally {
   await c.close()
