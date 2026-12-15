@@ -1,9 +1,11 @@
 // A power user on keys making the app theirs, through Settings, one section after another, each change seen where it
 // shows and then put back (the owner, 13 Dec: "id hate to find out you are barely testing much of them"):
 //   Search: "line num" finds the Line numbers row out of Writing; letters nothing has say so; Esc empties it.
-//   Writing: Line numbers off from the search, and a note has none; on again from Writing, and it has them.
+//   Writing: Line numbers off from the search, and a note has none; on again from Writing, and it has them, with its
+//   “Relative” hanging off it on a tree line.
 //   Appearance: another theme tile, and the note wears it; the first tile again, and it is back. The "Dino run" sample
-//   sits by its flag only once it has arrived and landed.
+//   sits by its flag only once it has arrived and landed. With “Preview on hover”, pointing at a tile wears it steadily
+//   and leaving puts yours back; the quick capture pictures play each time the pointer comes onto their row.
 //   What comes back to you: Goals on Home "Nearest", and Home shows the goals strip; "Off", and it goes.
 //   Review: Grades "2", and a turned card offers two grades; "4" again.
 //   Tasks: Focus timer on, and ⌘K offers "I have 15 minutes…", whose sheet (Fits) lists what fits; off, and it is gone.
@@ -119,6 +121,15 @@ try {
   await section('Writing')
   await switchOf('Line numbers').click(); await wait(600)
   check('Writing: Line numbers on again', await on('Line numbers'))
+  // A choice set in under another hangs off it on a tree line, with no divider between them (the owner, 15 Dec: "is this
+  // a tree not following our tree standard").
+  const tree = await h.evaluate(() => {
+    const kid = document.querySelector('[data-setting-title="Relative"]')
+    const line = kid?.querySelector('[data-tree-line]')?.getBoundingClientRect()
+    const parent = kid?.previousElementSibling
+    return { line: line ? Math.round(line.height) : 0, divider: parent ? getComputedStyle(parent).borderBottomWidth : 'none' }
+  })
+  check('…its “Relative”, set in under it, hangs off it on a tree line with no divider between them', tree.line > 8 && tree.divider === '0px', JSON.stringify(tree))
   await openNote()
   const onLines = await noteLines()
   check('…and the note numbers its lines', onLines > 0, `${onLines} numbers`)
@@ -141,6 +152,50 @@ try {
   await openNote()
   const back = await ink()
   check(`…the "${first}" tile again, and the note is as it was`, back.bg === before.bg && back.text === before.text, JSON.stringify({ before, back }))
+
+  // ── Appearance: pointing at theme tiles with "Preview on hover" on. The pointer goes on moving over one tile while the
+  // window turns over to it; the window keeps wearing that one (it flickered back to yours each time the pointer moved
+  // during the turn-over), and leaving the tiles puts yours back (the owner, 15 Dec: "the theme hover to preview is very
+  // buggy"). Then the preview is turned off again. ──
+  await openSettings()
+  await section('Appearance')
+  const previewWas = await on('Theme')
+  if (!previewWas) (await switchOf('Theme').click(), await wait(500))
+  const kept = await h.locator('[data-theme-tile][aria-pressed="true"]').first().getAttribute('data-theme-tile')
+  const tried = await h.evaluate((was) => [...document.querySelectorAll('[data-theme-tile]')].map((one) => one.getAttribute('data-theme-tile')).find((one) => one !== was && one !== 'dark'), kept)
+  // Every theme carries the class "dark", so the tried one is read by its own class, and yours is whatever is not it.
+  const wearing = () => h.evaluate(([mine, other]) => [document.documentElement.classList.contains(other) ? other : mine], [kept, tried])
+  const box = await h.locator(`[data-theme-tile="${tried}"]`).first().boundingBox()
+  const worn = []
+  if (box) {
+    await h.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    // Small moves inside the tile, each 30 ms apart, through the turn-over and after it.
+    for (let i = 0; i < 20; i++) { await h.mouse.move(box.x + box.width / 2 + (i % 2 ? 3 : -3), box.y + box.height / 2 + (i % 3)); await wait(30); worn.push((await wearing()).join(',')) }
+  }
+  const settled = worn.slice(4)
+  check(`…pointing at the "${tried}" tile wears it and keeps wearing it while the pointer moves on it`, !!box && settled.length > 0 && settled.every((one) => one === tried), JSON.stringify({ kept, tried, worn }))
+  await h.locator('[data-section="Appearance"]').first().hover(); await wait(500)
+  const left = (await wearing()).join(',')
+  check(`…leaving the tiles puts "${kept}" back`, left === kept, JSON.stringify({ kept, left }))
+  if (!previewWas) (await switchOf('Theme').click(), await wait(400))
+
+  // ── Appearance: the little pictures of quick capture play every time the pointer comes onto their row, its words
+  // included, not only onto the picture (the owner, 15 Dec: "neither works every time just sometimes"). ──
+  const panelWidths = () => h.evaluate(async () => {
+    const part = document.querySelector('[data-capture-preview="side-panel"] > span')
+    const seen = []
+    for (let i = 0; i < 16; i++) { seen.push(Math.round(part?.getBoundingClientRect().width ?? 0)); await new Promise((done) => setTimeout(done, 60)) }
+    return seen
+  })
+  const playsOnRow = async () => {
+    await row('Side panel in quick capture').locator('.text-body').first().hover()
+    const seen = await panelWidths()
+    await h.locator('[data-section="Appearance"]').first().hover(); await wait(2800)
+    return Math.max(...seen) - Math.min(...seen)
+  }
+  await row('Side panel in quick capture').scrollIntoViewIfNeeded()
+  const plays = [await playsOnRow(), await playsOnRow()]
+  check('…the “Side panel in quick capture” picture plays each time the pointer comes onto its row\'s words', plays.every((one) => one > 20), JSON.stringify(plays))
 
   // ── Appearance: the "Dino run" sample reaching its flag (item 10): it arrives, lands, and only then sits by the flag;
   // it never sits in the air, never steps back. Read every 50 ms as its loop fills, the pointer resting on it (awake).
