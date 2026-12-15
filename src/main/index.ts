@@ -785,7 +785,8 @@ function asideFirst(win: BrowserWindow): Promise<void> | null {
 /** The side of the card the last open put its hint on. */
 let hintSide: HintSide | undefined
 /** The box's left edge at a new width as its panel opens or shuts: about its middle with Settings' "centred", else where it is. */
-const panelX = (card: Electron.Rectangle, width: number): number => (boxPlacement().centred ? Math.round(card.x - (width - card.width) / 2) : card.x)
+// Opening the side panel grows the box out on both sides, so it stays centred where it was; up and down it grows from its top.
+const panelX = (card: Electron.Rectangle, width: number): number => Math.round(card.x - (width - card.width) / 2)
 /**
  * The box's card at its new place inside its window (`to`, else where it is), for ⌘\'s move: main moves nothing on
  * screen and the page draws the change (lib/box-morph.ts). Gives back the room round the card and the window's size,

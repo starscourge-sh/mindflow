@@ -318,10 +318,6 @@ const DEFAULTS = {
   writingSound: 'off' as 'off' | 'shore' | 'rain' | 'hearth',
   // Things ease in and out rather than appearing at once.
   motion: true,
-  // Where the box sits. Centred: opening the side panel grows it out on both
-  // sides, so it stays centred where it was; off, it grows right. Up and down
-  // it always grows from its top, so the writing stays where the eye is.
-  boxCentred: true,
   // Raycast's way, on to start: the box puts itself away when you click into another app, so a new
   // user who does not know Esc or the key is never left with a window that will not go (it has no
   // traffic lights). Off, it stays up beside what you are reading until Esc or the key.
@@ -962,10 +958,10 @@ export const blurOn = (): boolean => settings().blur !== false
 export const boxAutoHide = (): boolean => settings().boxAutoHide !== false
 /** Quick capture opens as one line: no side panel, and as short as the line. */
 export const boxOneLine = (): boolean => settings().boxOneLine === true
-/** Where the box goes: see boxCentred, boxPlace and boxScreen above. */
-export const boxPlacement = (): { centred: boolean; place: 'last' | 'top' | 'centre'; screen: 'pointer' | 'same' } => {
+/** Where the box goes: see boxPlace and boxScreen above. */
+export const boxPlacement = (): { place: 'last' | 'top' | 'centre'; screen: 'pointer' | 'same' } => {
   const now = settings()
-  return { centred: now.boxCentred !== false, place: now.boxPlace ?? 'last', screen: now.boxScreen ?? 'pointer' }
+  return { place: now.boxPlace ?? 'last', screen: now.boxScreen ?? 'pointer' }
 }
 
 /**

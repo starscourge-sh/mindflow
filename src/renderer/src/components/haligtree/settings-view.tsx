@@ -66,7 +66,7 @@ import { ReaderCard, ShelfCover, StampLedger, sinceSaid, type Facts } from './re
 import { DeckFace } from './deck-shelf'
 import { StartFresh } from './start-fresh'
 import { BarCustomize } from './bar-choice'
-import { BoxDimPreview, CentredPreview, GlancePreview, HideButtonsPreview, OneLinePreview, SidePanelPreview } from './capture-previews'
+import { BoxDimPreview, GlancePreview, HideButtonsPreview, OneLinePreview, SidePanelPreview } from './capture-previews'
 import { CoverChoice, DimPreview, FolderStrips, InFinder, isBuiltInScenery } from './settings-looks'
 import { builtInScenery } from '@/lib/built-in-scenery'
 import { byKeys, spring, still, useFirstVisit } from '@/lib/motion'
@@ -857,10 +857,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             below={<BarCustomize words={!!settings.barWords} setWords={(barWords) => set({ barWords })} />} />
         </Group>
         <Group section="Appearance" title="Window placement">
-          <Setting title="Keep quick capture centred" note="When its panel opens, quick capture grows on both sides and stays centred." more="Off, it grows to the right." keywords="box window centre center grow panel expand position place">
-            <CentredPreview on={settings.boxCentred !== false} />
-            <Switch checked={settings.boxCentred !== false} onCheckedChange={(boxCentred) => set({ boxCentred })} />
-          </Setting>
           <Setting title="Auto-close quick capture" note="Quick capture puts itself away when you click into another app." more="Like Raycast. What you wrote is kept. On to start; off, it stays open and steps aside when you click near it, until Esc or the key again. Also in quick capture's gear menu, as “Close when you click away”." keywords="close when you click away box window close hide blur focus click away raycast auto">
             <Switch checked={settings.boxAutoHide !== false} onCheckedChange={(boxAutoHide) => set({ boxAutoHide })} />
           </Setting>
