@@ -8,6 +8,7 @@ import { bookMenu, titleOf } from '@/components/pdf/book-menu'
 import { ask, toast } from '../ui'
 import type { RowItem } from '../row-menu'
 import { quoted } from '../../../../../main/clip'
+import { plural } from '../../../../../main/dates'
 
 /**
  * The Books page's one door to its data. Every part of the page (the covers, the filter list, the panel) reads and writes
@@ -131,7 +132,7 @@ export async function takeOffer(offer: GenreOffer): Promise<string | null> {
   if (!id) return null
   await readingActions.offerDone(offer.key)
   chime('noted')
-  toast(`Collection ${quoted(name, 41)} made with ${offer.srcs.length} books`, () => void readingActions.deleteCollection(id).then(() => readingActions.offerAgain(offer.key)).then(() => chime('undo')))
+  toast(`Collection ${quoted(name, 41)} made with ${plural(offer.srcs.length, 'book')}`, () => void readingActions.deleteCollection(id).then(() => readingActions.offerAgain(offer.key)).then(() => chime('undo')))
   return id
 }
 

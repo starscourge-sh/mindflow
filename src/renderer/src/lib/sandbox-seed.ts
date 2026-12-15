@@ -723,7 +723,7 @@ Monday, the 7.40 bus. Three apps for lists in two years and I abandoned every on
 
 Some days read better written out as a list, the most important thing first. Most days three things is plenty, and on a bad one, one is.
 
-By the way, I wanted to find out where "to-do list" comes from, and the best I found is that people were writing "things to do" at the top of a page long before anyone called it a list. Grandad's diaries have it: *To do,* underlined, every Sunday.
+By the way, I wanted to find out how old the list of jobs for the day is, and the best I found is that people were writing "things to do" at the top of a page long before anyone made an app of it. Grandad's diaries have it: *To do,* underlined, every Sunday.
 `, {
     hand: ['Monday, the 7.40', 'Some days read', 'By the way'],
     stickers: [['By the way', { src: sprout, x: 520, y: -34, w: 46, r: -6 }]]

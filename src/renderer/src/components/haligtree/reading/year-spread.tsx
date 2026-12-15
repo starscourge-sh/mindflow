@@ -63,7 +63,7 @@ export function YearSpread({ books, picked, onPick }: { books: Shelved[]; picked
     return (
       <Tip label={next === undefined ? (by < 0 ? 'Nothing finished before this year' : 'Nothing finished after this year') : `Finished in ${next}`}>
         <button type="button" aria-label={by < 0 ? 'Year before' : 'Year after'} data-reading-year-step={by} aria-disabled={next === undefined} onClick={() => step(by)}
-          className={`flex size-7 items-center justify-center rounded-full transition-colors ${next === undefined ? 'cursor-default text-muted-foreground/40' : 'cursor-pointer text-muted-foreground hover:bg-accent hover:text-foreground'}`}>
+          className={`flex size-7 items-center justify-center rounded-full transition-colors text-muted-foreground ${next === undefined ? 'cursor-default aria-disabled:opacity-40' : 'cursor-pointer hover:bg-accent hover:text-foreground'}`}>
           {by < 0 ? <ChevronLeft className="size-4" /> : <ChevronRight className="size-4" />}
         </button>
       </Tip>
