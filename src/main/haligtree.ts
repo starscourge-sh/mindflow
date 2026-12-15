@@ -1,4 +1,5 @@
 import { nameIfLong } from './long-names'
+import { withoutStickers } from './first-pictures'
 import { gradesInOrder } from './grade-days'
 import { NameBook, everyday, nameFrom, unlinkable } from './name-match'
 import { occlusionOf } from './occlusion'
@@ -3991,7 +3992,7 @@ export function registerHaligtree(): void {
     for (const row of db.prepare("select id, title, medium, passage, body from nuggets where passage like 'p. %' and body like '%![](%' and binned_at is null order by created_at desc limit 40").all() as { id: string; title: string; medium: string | null; passage: string; body: string }[])
       add(PICTURE.exec(row.body)?.[0], row.medium ? `${row.medium}, ${row.passage}` : row.title, row.id)
     for (const row of db.prepare(`select ${LABEL} as title, body from captures where status != 'discarded' and archived_at is null and body like '%\"type\":\"image\"%' order by coalesce(edited_at, captured_at) desc limit 40`).all() as { title: string; body: string }[])
-      for (const match of row.body.matchAll(new RegExp(PICTURE.source, 'gi'))) add(match[0], row.title || 'A note', null)
+      for (const match of withoutStickers(row.body).matchAll(new RegExp(PICTURE.source, 'gi'))) add(match[0], row.title || 'A note', null)
     return out
   })
   handle('cards:list:undo', (ids: string[]) => {
@@ -4094,7 +4095,7 @@ export function registerHaligtree(): void {
       where coalesce(prompt, '') != '' and archived_at is null and binned_at is null and superseded_by is null`).all() as { id: string; prompt: string; title: string | null; body: string | null; state: string | null; dueAt: string | null; createdAt: string; suspended: number; medium: string | null; passage: string | null; deck: string | null; lineOf: string | null }[])
       .map((row) => {
         // The first picture on the card, for its face in the grid.
-        const picture = /!\[[^\]]*\]\(([^)\s]+)\)|"src":"([^"]+)"/.exec(`${row.prompt} ${row.body ?? ''}`)
+        const picture = /!\[[^\]]*\]\(([^)\s]+)\)|"src":"([^"]+)"/.exec(`${row.prompt} ${withoutStickers(row.body ?? '')}`)
         // Where it was made: a page of a PDF, a line of a note, a shared deck, or typed.
         const made = row.deck ? 'deck' : /haligtree:\/\/pdf|"pdf"/.test(row.body ?? '') || /^p\. ?\d/.test(row.passage ?? '') ? 'pdf' : row.lineOf ? 'line' : 'typed'
         // As words: a snip's picture and its "Title, p. N" link read as what they are, never as Markdown.

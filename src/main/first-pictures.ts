@@ -6,10 +6,19 @@ const PICTURE = /haligtree:\/\/assets\/[a-f0-9]{64}\.(?:png|jpe?g|gif|webp|avif|
 const VIDEO = /haligtree:\/\/assets\/[a-f0-9]{64}\.(?:mp4|m4v|mov|webm)/
 
 /**
+ * A note's text without its stickers (a line's `stickers`, extensions/stickers.tsx): a sticker is stuck over the
+ * writing, never the note's own picture, so it is never its thumbnail or its dot (the owner, 15 Dec: "i dont like
+ * that notes/pages etc are taking the sticker image as their thumbnail"). Each sticker is a flat object, so the list
+ * ends at the first "]".
+ */
+export const withoutStickers = (body: string): string => (body.includes('"stickers":[{') ? body.replace(/"stickers":\[[^\]]*\]/g, '"stickers":[]') : body)
+
+/**
  * The first picture, or its painted copy while that is the one shown (the image's `painted` and `paintedOn`, from
  * the picture toolbar's “Painted”). The two sit in the same image's attributes, which hold no braces of their own.
  */
-function firstPicture(body: string): string | undefined {
+export function firstPicture(text: string): string | undefined {
+  const body = withoutStickers(text)
   const found = PICTURE.exec(body)
   if (!found) return undefined
   const attrs = body.slice(found.index, body.indexOf('}', found.index))
