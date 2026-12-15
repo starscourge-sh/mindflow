@@ -999,10 +999,6 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
                       ]}
                       // Events over several days, one bar across them; each piece knows the ends it holds. Then the draft's.
                       bars={[
-                        // The week's summary, its own, or Hal AI's read of it, one line across the week under its dates:
-                        // a lane of its own, so it never covers a day's events.
-                        ...[...weekLines].map(([monday, said]) => ({ key: `week-said:${monday}`, from: monday, to: dayKey(dayjs(monday).add(6, 'day')),
-                          render: () => <WeekLine monday={monday} said={said} onOpen={openWeek} across className="mt-0.5 h-[calc(1.25rem-2px)] w-full text-control" /> })),
                         ...shownEvents.filter(manyDays).map((one) => {
                           const [from, to] = firstLast(one)
                           return { key: one.key, from, to, render: (day: string) => <EventChip one={one} day={day} month calendars={layers.calendars} onOpen={openEvent} onNote={onOpen} onCarry={carryEvent} ends={{ start: day === from, end: sameWeek(day, to) }} /> }
@@ -1016,7 +1012,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
                       ]}
                       onDrawDays={drawDays}
                       onShown={(month) => void (top && setAnchor(month.isSame(dayjs(), 'month') ? dayjs().startOf('day') : month))}
-                      onDay={(day) => (setAnchor(dayjs(day)), setMode('day'))} onWeek={(monday) => (setAnchor(dayjs(monday)), setMode('week'))} />
+                      onDay={(day) => (setAnchor(dayjs(day)), setMode('day'))} onWeek={(monday) => (setAnchor(dayjs(monday)), setMode('week'))} weekSaid={weekLines} />
                   </div>
                 ) : (
                   <Grid days={levelDays(one)} wide={paneWide} startTop={top ? undefined : (one as Shadow).top} tasks={dayTasks} taskBars={shownTaskBars} marks={marked ? captures : undefined} study={study} goals={goalsOn} onHead={(day) => (setAnchor(day), setMode('day'))} onPoint={(at) => void (pointed.current = at)} calendars={layers.calendars} {...blockProps} draft={top ? draftAt : null} events={eventsOn(levelDays(one))}

@@ -1,4 +1,5 @@
 import { cloneElement, isValidElement, memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import type { WeekSaid } from './week-line'
 import { dragWords } from '@/lib/drag-words'
 import { useReading } from '@/lib/reads-in'
 import { AnimatePresence, motion } from 'motion/react'
@@ -139,7 +140,7 @@ export function MonthShowMenu({ children }: { /** More lines under the switches:
  * the month named above changing as a month's first week reaches the top.
  * Sideways swipes are never the month's: they are Back and Forward.
  */
-export function MonthPlan({ tasks, onDay, onSide, onTask, onAddDay, onOpen, onWeek, onMonth, onShown, month: held, bare = false, dayExtra, extraSaid = [], bars = [], onPickDay, dayMenu, onDrawDays, pictures, fresh, onPut }: {
+export function MonthPlan({ tasks, onDay, onSide, onTask, onAddDay, onOpen, onWeek, onMonth, onShown, month: held, bare = false, dayExtra, extraSaid = [], bars = [], onPickDay, dayMenu, onDrawDays, pictures, fresh, onPut, weekSaid }: {
   /** A task carried onto a day here: its id, for that day to keep it in sight (`fresh`). */
   onPut?: (id: string) => void
   /** What was just made or put on a day here (an event's key or a task's id), newest first: in its day, the newest of them keeps a line in sight, first. Told in `extraSaid` too. */
@@ -176,6 +177,8 @@ export function MonthPlan({ tasks, onDay, onSide, onTask, onAddDay, onOpen, onWe
   onOpen?: (type: string, id: string) => void
   onWeek?: (monday: string) => void
   onMonth?: (month: string) => void
+  /** Each week's summary (week-line.tsx useWeekLines): a dot under its number, the words in its tip. */
+  weekSaid?: Map<string, WeekSaid>
 }): React.JSX.Element {
   const [month, setShown] = useState(() => (held ?? dayjs()).startOf('month'))
   // Which way the last move went: the new month comes in from that side. A
@@ -349,12 +352,23 @@ export function MonthPlan({ tasks, onDay, onSide, onTask, onAddDay, onOpen, onWe
     const weekDays = Array.from({ length: 7 }, (_, at) => monday.add(at, 'day'))
     return (
       <div key={dayKey(monday)} data-month-week={dayKey(monday)} style={place} className={`${COLS} min-h-0 ${edge ? 'pt-px' : ''} ${place ? 'absolute inset-x-0' : 'relative'}`}>
-        <Tip label={`Open the week's page for week ${weekNumber(monday)}`}>
-          <button type="button" data-week-number={dayKey(monday)} onClick={() => (chime('open'), onWeek?.(dayKey(monday)))} aria-label={`Open week ${weekNumber(monday)}`}
-            className="flex justify-center bg-background pt-1.5 text-control text-muted-foreground tabular-nums transition-colors hover:bg-accent hover:text-foreground">
-            {weekNumber(monday)}
-          </button>
-        </Tip>
+        {/* The week's summary rests as a dot under its number, its words in the tip, as a calendar keeps a note out of the
+            way: a sentence run across the whole week was too much (the owner, 15 Dec: "need a better more apple/dia like to
+            display the week summary, this is a bit too much"). Hal AI's read is labelled so in the tip, its dot fainter. */}
+        {(() => {
+          const said = weekSaid?.get(dayKey(monday))
+          const text = said?.text.replace(/\s+/g, ' ')
+          return (
+            <Tip label={said ? <span className="block max-w-72 text-left leading-snug"><span className="mb-1 block font-medium">{said.kept ? `Week ${weekNumber(monday)}` : `Week ${weekNumber(monday)}, as Hal AI read it`}</span><span className={said.kept ? '' : 'italic'}>{text}</span></span> : `Open the week's page for week ${weekNumber(monday)}`}>
+              <button type="button" data-week-number={dayKey(monday)} data-week-said={said ? (said.kept ? 'kept' : 'read') : undefined} onClick={() => (chime('open'), onWeek?.(dayKey(monday)))}
+                aria-label={said ? `Open week ${weekNumber(monday)}. ${said.kept ? 'Its summary' : "Hal AI's read of it"}: ${text}` : `Open week ${weekNumber(monday)}`}
+                className="flex cursor-pointer flex-col items-center gap-1 bg-background pt-1.5 text-control text-muted-foreground tabular-nums transition-colors hover:bg-accent hover:text-foreground">
+                {weekNumber(monday)}
+                {said && <span aria-hidden className={`size-[5px] rounded-full ${said.kept ? 'bg-primary' : 'bg-foreground/35'}`} />}
+              </button>
+            </Tip>
+          )
+        })()}
         {weekDays.map((day) => {
           const key = dayKey(day)
           return <Cell key={key} wide={wide} fresh={fresh} day={day} lines={linesOf(on.get(key))} today={today} outside={!!shown && !day.isSame(shown, 'month')} count={marking ? (opens.get(key) ?? 0) : 0} caught={caught.get(key)} sky={skyOn.get(key)} flags={marksOn(marks, key)}

@@ -470,8 +470,10 @@ try {
     // From the day's page to Week, as the owner switched (13 Dec: the orb stood over the week a long moment): the banner
     // and the week's tasks are on show at once, never behind the orb; "Caught this week" fills in its own place after.
     await side('Journal')
-    const watch = h.evaluate(() => new Promise((done) => {
-      const start = performance.now()
+    // Timed from the press itself, as the person feels it: timed from before the test sent its click, the trip to the
+    // window (hundreds of ms on a busy Mac) counted against the page (15 Dec: 780 to 940 ms, the page not the cause).
+    await h.evaluate(() => { window.__weekPress = new Promise((pressed) => window.addEventListener('pointerdown', () => pressed(performance.now()), { capture: true, once: true })) })
+    const watch = h.evaluate(() => window.__weekPress.then((start) => new Promise((done) => {
       let orb = false
       const look = () => {
         orb ||= !!document.querySelector('[data-page-waiting]')
@@ -482,7 +484,7 @@ try {
         else requestAnimationFrame(look)
       }
       requestAnimationFrame(look)
-    }))
+    })))
     await h.getByRole('tab', { name: 'Week', exact: true }).first().click()
     const switched = await watch
     check("Week's page: switched to from the day, its banner and writing are on show within 600 ms, the orb never shown", switched.up && !switched.orb && switched.ms < 600, JSON.stringify(switched))
@@ -584,29 +586,31 @@ try {
   await chapter('Calendar weeks', async () => {
     await side('Calendar')
     await tab('Month'); await wait(1500)
-    const lines = () => h.evaluate(() => [...document.querySelectorAll('[data-cal-level] [data-week-said]')].map((one) => ({ monday: one.getAttribute('data-week-said'), kept: one.hasAttribute('data-kept'), text: one.innerText.replace(/\s+/g, ' ').trim(), color: getComputedStyle(one.querySelector('[data-week-said-text]')).color, style: getComputedStyle(one.querySelector('[data-week-said-text]')).fontStyle, ...(() => { const a = one.getBoundingClientRect(), week = one.closest('[data-month-week]')?.getBoundingClientRect(); return { width: Math.round(a.width), weekWidth: week ? Math.round(week.width) : 0, rule: !!one.querySelector('[data-week-said-rule]') } })() })))
-    for (let i = 0; i < 20 && !(await lines()).some((one) => !one.kept); i++) await wait(300)
-    const all = await lines()
+    // Each week's summary rests as a dot under its number, its words in the number's tip (the owner, 15 Dec: "need a better
+    // more apple/dia like to display the week summary, this is a bit too much", a sentence run across every week).
+    const marks = () => h.evaluate(() => [...document.querySelectorAll('[data-cal-level] [data-week-number][data-week-said]')].map((one) => ({ monday: one.getAttribute('data-week-number'), kept: one.getAttribute('data-week-said') === 'kept' })))
+    for (let i = 0; i < 20 && !(await marks()).some((one) => !one.kept); i++) await wait(300)
+    const all = await marks()
     const mine = all.find((one) => one.monday === monday)
     const read = all.find((one) => !one.kept)
-    check('Calendar › Month: this week carries its summary as last kept, in the person’s own ink', !!mine && mine.kept && mine.text === summary && mine.style !== 'italic', JSON.stringify(mine))
-    // Kept or not, the line runs across its whole week with a rule after its words, so it never reads as an event on the Monday.
-    check('Calendar › Month: each week’s line, kept or Hal AI’s, spans its week with a rule after its words', all.length > 1 && all.every((one) => one.rule && one.width > 0.8 * one.weekWidth), JSON.stringify(all.map(({ monday, kept, width, weekWidth, rule }) => ({ monday, kept, width, weekWidth, rule }))))
-    check('Calendar › Month: a week with no summary kept carries Hal AI’s read, labelled and in italic', !!read && /^Hal AI /.test(read.text) && read.style === 'italic' && read.color !== mine?.color, JSON.stringify(read))
-    // Each week's line in a lane of its own: no event or task of that week sits over it.
-    const over = await h.evaluate(() => [...document.querySelectorAll('[data-cal-level] [data-week-said]')].flatMap((line) => {
-      const a = line.getBoundingClientRect()
-      const week = line.closest('[data-month-week]')
-      return [...(week?.querySelectorAll('[data-cal-event-chip], [data-plan-task], [data-cal-task-bar]') ?? [])].filter((one) => { const b = one.getBoundingClientRect(); return b.width > 0 && b.left < a.right && b.right > a.left && b.top < a.bottom && b.bottom > a.top }).map((one) => one.textContent.slice(0, 30))
-    }))
-    check('Calendar › Month: no event or task covers a week’s line', over.length === 0, JSON.stringify(over))
+    const tipOf = async (at) => {
+      await h.locator(`[data-cal-level] [data-week-number="${at}"]`).first().hover(); await wait(900)
+      const said = await h.evaluate(() => [...document.querySelectorAll('[role="tooltip"], [data-slot="tooltip-content"]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean).at(-1) ?? '')
+      await h.mouse.move(5, 5); await wait(300)
+      return said
+    }
+    const mineTip = mine ? await tipOf(mine.monday) : ''
+    check('Calendar › Month: this week’s number carries a dot, its summary as last kept in the number’s tip', !!mine && mine.kept && mineTip.includes(summary.replace(/\s+/g, ' ').slice(0, 40)), JSON.stringify({ mine, mineTip }))
+    const readTip = read ? await tipOf(read.monday) : ''
+    check('Calendar › Month: a week with no summary kept carries Hal AI’s read, its dot fainter, Hal AI named in the tip', !!read && /Hal AI/.test(readTip), JSON.stringify({ read, readTip }))
+    const across = await h.evaluate(() => document.querySelectorAll('[data-cal-level] [data-month-week] [data-week-said-text]').length)
+    check('Calendar › Month: no sentence runs across a week; the summary waits in its number', across === 0, String(across))
     if (shots) for (const look of ['light', 'dark']) (await s.look(look), await h.screenshot({ path: `${shots}/calendar-month-lines-${look}.png` }))
     await s.look('light')
     if (read) {
-      await h.locator(`[data-cal-level] [data-week-said="${read.monday}"]`).first().click(); await wait(1500)
-      const week = await h.evaluate(() => ({ page: document.querySelector('[data-page]')?.getAttribute('data-page'), ai: document.querySelector('[data-ai-week-text]')?.textContent ?? '' }))
-      check('Calendar › Month: Hal AI’s line pressed opens that week’s page, its read the same words', week.page === 'weekpage' && week.ai.includes(read.text.replace(/^Hal AI /, '').slice(0, 40)), JSON.stringify({ week, read: read.text }))
-      await side('Calendar')
+      await h.locator(`[data-cal-level] [data-week-number="${read.monday}"]`).first().click(); await wait(1500)
+      const opened = await h.evaluate(() => document.querySelector('[data-cal-subtitle] [data-week-said]')?.getAttribute('data-week-said') ?? '')
+      check('Calendar › Month: a week’s number pressed opens that week, Hal AI’s read on the line under its title', opened === read.monday, JSON.stringify({ opened, read }))
     }
     await tab('Week'); await wait(1200)
     const head = await h.evaluate(() => document.querySelector('[data-cal-subtitle] [data-week-said]')?.innerText ?? '')
