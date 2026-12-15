@@ -6667,7 +6667,7 @@ app.whenReady().then(() => {
   ipcMain.handle('aerospace:here', () => !!AEROSPACE)
   // Whether the asking window is on screen: the sandbox's blade waits for it before its sound.
   ipcMain.handle('window:is-shown', (event) => !!BrowserWindow.fromWebContents(event.sender)?.isVisible())
-  ipcMain.on('shots:privacy', (_event, what: unknown) => void privacySettings())
+  ipcMain.on('shots:privacy', () => void privacySettings())
   // Whether the screen can be seen now, asked again whenever a notice about it is in view and its window comes to the front.
   noteScreenAtStart()
   ipcMain.handle('shots:access', () => screenAccess())

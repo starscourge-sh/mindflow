@@ -1,6 +1,6 @@
 import { ipcMain } from 'electron'
 
-import { LABEL, changed, database } from './captures'
+import { LABEL, atomically, changed, database } from './captures'
 import { PLACES, saveWords } from './saved-words'
 import type { SavedWords } from './kept-words'
 import { dayjs } from './dates'
@@ -28,7 +28,7 @@ function foldWeekFields(db: ReturnType<typeof database>): void {
     void db.prepare(`insert into period_pages (period, fields, body, updated_at) values (?, ?, null, ?)
       on conflict (period) do update set fields = excluded.fields, updated_at = excluded.updated_at`).run(period, JSON.stringify(fields), new Date().toISOString())
   const joined = (was: string | undefined, more: string): string => (was?.trim() ? `${was.trim()}\n${more.trim()}` : more.trim())
-  db.transaction(() => {
+  atomically(() => {
     for (const { period } of rows) {
       const fields = read(period)
       const { wins, intentions, ...rest } = fields
@@ -40,7 +40,7 @@ function foldWeekFields(db: ReturnType<typeof database>): void {
         write(next, { ...ahead, theme: joined(ahead.theme, intentions) })
       }
     }
-  })()
+  })
 }
 
 /** Moves a month page's old "focus" into the month before's "intentions", the old key gone. */
@@ -51,7 +51,7 @@ function foldMonthFocus(db: ReturnType<typeof database>): void {
   const write = (period: string, fields: Record<string, string>): void =>
     void db.prepare(`insert into period_pages (period, fields, body, updated_at) values (?, ?, null, ?)
       on conflict (period) do update set fields = excluded.fields, updated_at = excluded.updated_at`).run(period, JSON.stringify(fields), new Date().toISOString())
-  db.transaction(() => {
+  atomically(() => {
     for (const { period } of rows) {
       const { focus, ...rest } = read(period)
       write(period, rest)
@@ -60,7 +60,7 @@ function foldMonthFocus(db: ReturnType<typeof database>): void {
       const was = read(before)
       write(before, { ...was, intentions: was.intentions?.trim() ? `${was.intentions.trim()}\n${focus.trim()}` : focus.trim() })
     }
-  })()
+  })
 }
 
 const parse = <T>(text: string | null | undefined, fallback: T): T => {

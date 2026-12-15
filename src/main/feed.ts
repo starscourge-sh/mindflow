@@ -7,7 +7,6 @@ import { cut } from './clip'
 import { cardForQuiz, cardWords, comeBackDials, dueCards, feedTakesPages, feedTakesPrivate, gate, plain } from './haligtree'
 import { BACK_KINDS, SOMEDAY_DAYS, backAll, backOf, type BackKind } from './come-back'
 import { LEARN_TAG } from './name'
-import { READING_PACE } from './word-count'
 import { dayKey, dayjs } from './dates'
 import { LESS, bookFeed, fadedSteps, likedSteps, tableOf, type Row, type Table, type Takes } from './book-feed'
 import { ask } from './reader'
@@ -85,62 +84,19 @@ const POLL_AGAIN = 28
 /** Quiz cards a day at most. */
 const QUIZZES = 2
 export type Reaction = 'like' | 'changed' | 'use' | 'less'
-/** Words a minute: the app's one pace for a "min read" (word-count.ts). */
-const PACE = READING_PACE
-/** Today's read is a read, never a "1 min read": a page of three minutes at least. */
-const ESSAY = PACE * 2.5
 export type Feed = { day: string; posts: FeedPost[]; safe: boolean }
 /** The Feed's side column: who and what has gone quiet, and the tags you wrote most this week. Never anything about other people. */
 /** A post in Liked: the day you last liked it, and how many times in all. */
 export type LikedPost = FeedPost & { likedOn: string; likes: number }
-/** Liked's strip and side: likes per week over the last year (Monday first), what you keep liking, and a year ago today. */
+/** Liked's count: how many posts you have liked, and how many notes they are. */
 export type LikedSide = { total: number; notes: number }
 export type FeedSide = { quiet: { kind: 'source' | 'tag'; name: string; last: string }[]; week: { tag: string; n: number }[] }
 
-/** A Page's dek: about this long, cut at a word. */
-const DEK = 180
-/** A link's label clipped short: "Rosetta Stone, found in 1799: one decre…". */
-const CLIPPED = /(?:…|\.\.\.)\s*$/
-/** A date said first, as a clue or a dated line starts: "7 May 2026 · ", "Tue 4 March: ", "2026-05-07 - ". */
-const LEAD_DATE = /^(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\s+)?(?:\d{1,2}\s+[a-z]{3,9}\.?(?:\s+\d{4})?|[a-z]{3,9}\s+\d{1,2}(?:,?\s+\d{4})?|\d{4}-\d{2}-\d{2})\s*(?:[·:,–-]\s*)/i
-/** What a dek never reads: pictures, embeds and other blocks that are not prose. */
-const NOT_PROSE = new Set(['noteEmbed', 'image', 'imagePlaceholder', 'attachment', 'bookmark', 'excalidraw', 'graph', 'tableOfContents', 'codeBlock', 'horizontalRule', 'joinedFrom', 'table', 'columns'])
-/** Marks a line a clipped link was in, so it is never the dek. */
-const POISON = '\u0000'
-/**
- * A Page's lines as prose, for its dek: a link reads as its words, but one
- * whose label was clipped spoils its line, and date chips, mentions, embeds
- * and pictures are left out, so the dek never has "..." in its middle.
- */
-const proseLines = (raw: string): string[] => {
-  type Node = { type?: string; text?: string; attrs?: { label?: string }; content?: Node[] }
-  let doc: Node | string | null = null
-  try { doc = JSON.parse(raw) } catch { /* Markdown */ }
-  if (!doc || typeof doc !== 'object' || !Array.isArray(doc.content)) {
-    const text = typeof doc === 'string' ? doc : raw
-    return cardWords(text.replace(/\[\[@[^|\]]+\|([^\]]*)\]\]/g, (all, label: string) => (CLIPPED.test(label) ? POISON : all))).split('\n')
-  }
-  const inline = (nodes: Node[] = []): string => nodes.map((node) =>
-    node.type === 'text' ? (node.text ?? '') : node.type === 'noteLink' ? (CLIPPED.test(node.attrs?.label ?? '') ? POISON : (node.attrs?.label ?? '')) : node.type === 'hardBreak' ? ' ' : '').join('')
-  const block = (node: Node): string[] =>
-    NOT_PROSE.has(node.type ?? '') ? [] : node.type === 'paragraph' || node.type === 'heading' ? [inline(node.content)] : (node.content ?? []).flatMap(block)
-  return doc.content.flatMap(block)
-}
 /** Cut at a word, with one ellipsis, and only when it runs long. */
 const cutAt = (text: string, size: number): string => (text.length > size ? `${text.slice(0, size).replace(/\s+\S*$/, '').replace(/[\s,;:·–-]+$/, '')}…` : text)
 /** A like's step, the same size as a fade's the other way, and how far likes can take it. */
 const MORE = 1.5
 const MOST = 4
-/** A page's words a line a block: a paragraph with a link in it stays one line, as it reads. */
-const blockLines = (raw: string): string[] => {
-  let doc: { type?: string; content?: { type?: string }[] } | null = null
-  try { doc = JSON.parse(raw) } catch { /* Markdown */ }
-  if (!doc || typeof doc !== 'object' || !Array.isArray(doc.content)) return cardWords(raw).split('\n')
-  return doc.content.flatMap((block) => (block.type === 'paragraph' || block.type === 'heading' ? [plain(block).replace(/\n/g, '')] : plain(block).split('\n')))
-}
-/** Longest since you opened it first: never opened before all, then the oldest open, then the oldest written. */
-const forgotten = <T extends { opened: string | null; made: string }>(list: T[]): T[] =>
-  [...list].sort((a, b) => (a.opened ?? '').localeCompare(b.opened ?? '') || a.made.localeCompare(b.made))
 /** The id a note link names it by: a capture by its own id, a day as `day:`, the rest as `nugget:id`. */
 const linkId = (type: string, id: string): string => (type === 'capture' ? id : type === 'day' ? `day:${id}` : `nugget:${id}`)
 
