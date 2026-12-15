@@ -1791,7 +1791,9 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
             <div data-wrap-object className="flex min-h-0 flex-1 items-center py-[1em]"><div className="w-full"><Float hold={false} clock={{ period: 7.4, phase: 2.2 }}>
               {/* The stamp's own width on the held box, so its light and shadow lie on the stamp alone: on the box's full
                   width the light drew a grey slab beside it (the owner, 13 Dec: "wtf"). */}
-              <Held className={f.period === 'week' ? 'w-[min(64%,21em)]' : ''}>{object}</Held></Float></div></div>
+              {/* It no longer tips toward the pointer: a whole painting leaning after the hand read as a gimmick (the owner,
+                  15 Dec: "remove the cursor animation on this"). It still floats on its own slow clock. */}
+              <div data-series-held className={f.period === 'week' ? 'w-[min(64%,21em)]' : ''}>{object}</div></Float></div></div>
           )}
           <h1 data-wrap-dateline className="m-0" style={{ ...ROLE.label, fontSize: '0.8em', color: 'var(--wp-ink)' }}>{f.period === 'week' ? `The week of ${small}` : f.period === 'month' ? small : `${f.name}, ${small}`}</h1>
         </>,
@@ -2747,13 +2749,16 @@ function Ruled({ lines, at }: { lines: { text: string; said?: string }[]; at?: n
         const room = lines.length <= 2 ? 320 : lines.length <= 4 ? 200 : 140
         const words = (wholeSentence(line.text, room) ?? quoted(line.text, room).replace(/^“|”$/g, '')).split(/\s+/)
         const start = (at ?? 0) + lines.slice(0, i).reduce((sum, one) => sum + 0.3 + 0.07 * one.text.split(/\s+/).length, 0)
+        // Each word is wiped in by its own clip, which at rest stood at the word's box: a hand's letters reach past it, and the
+        // last letter's stem or tail was cut, "found" read "founa", "of" "ot" (the owner, 15 Dec: "why the words of this font
+        // here look cuttoff"). The clip opens past the box on every side.
         return (
         <li key={`${line.text}${i}`} className="relative text-pretty">
           <motion.span aria-hidden className="absolute right-full mr-[0.5em] text-[0.6em]" style={{ fontFamily: TYPE.display, color: 'var(--wp-red)' }}
             initial={at === undefined || still() ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3, delay: start }}>{i + 1}</motion.span>
           {words.map((word, w) => (
             <Fragment key={w}>
-              <motion.span className="inline-block" initial={at === undefined || still() ? false : { opacity: 0, clipPath: 'inset(0% 100% 0% 0%)' }} animate={{ opacity: 1, clipPath: 'inset(0% 0% 0% 0%)' }}
+              <motion.span className="inline-block" initial={at === undefined || still() ? false : { opacity: 0, clipPath: 'inset(-60% 100% -60% -30%)' }} animate={{ opacity: 1, clipPath: 'inset(-60% -50% -60% -30%)' }}
                 transition={{ duration: 0.16, ease: 'linear', delay: start + 0.07 * w }}>{word}</motion.span>{w < words.length - 1 ? ' ' : ''}
             </Fragment>
           ))}
