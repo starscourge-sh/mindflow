@@ -21,6 +21,9 @@ export function Marked({ text, query }: { text: string; query: string }): ReactN
   if (words.length > 1) {
     if (lower.includes(phrase.toLowerCase())) words = [phrase]
     else if (!words.every((word) => lower.includes(word.toLowerCase()))) return text
+    // Apart, only the words that say something: a lone "in" or "the" lit is noise (15 Dec, the week walk).
+    else words = words.filter((word) => word.length > 3)
+    if (!words.length) return text
   }
   // A word of one or two letters is marked only where a word starts: "s" marked every s ("Va[s]ari", "Au[s]ten"), as
   // the preview beside them did (13 Dec, read in a test's frames).
