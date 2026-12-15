@@ -1,4 +1,3 @@
-import { nameIfLong } from './long-names'
 import { gradesInOrder } from './grade-days'
 import { NameBook, everyday, nameFrom, unlinkable } from './name-match'
 import { occlusionOf } from './occlusion'
@@ -669,8 +668,6 @@ const DEFAULTS = {
   aiStudy: true,
   // Hal AI guesses a genre for each book with none of its own, kept apart and shown as its guess on the Books page (reading-genres.ts). Off until asked; Mac only.
   suggestGenres: false,
-  // Long names made short by Apple Intelligence as each note or task is made, the long one kept (long-names.ts). Off until asked.
-  nameLong: false,
   // Dates and times lit in notes as they are written, each saying the day it means (extensions/date-words.ts).
   datesLit: true,
   // Files no note uses yet offered as rows in the `/` menu (slash-items.tsx); off, only "/files" lists them.
@@ -935,7 +932,6 @@ export const sleepChoice = (): Settings['sessionSleep'] => settings().sessionSle
 /** The focus timer and website blocking on (Settings, Tasks): off, nothing of either is offered. */
 export const spotlightOn = (): boolean => settings().spotlight !== false
 export const aiStudyOn = (): boolean => settings().aiStudy !== false
-export const nameLongOn = (): boolean => settings().nameLong === true
 export const focusToolsOn = (): boolean => settings().focusTools === true
 /** Quick capture keeps the words you had picked in the app in front (Settings, “Keep the words you had picked”). */
 export const pickedOn = (): boolean => settings().captureSelection === true
@@ -4950,7 +4946,6 @@ export function registerHaligtree(): void {
   // `plain`: places in the words kept as plain text in the box ("today" kept as a word), never read as a date.
   handle('task:add', (text: string, origin?: string, today = false, plain?: { from: number; to: number }[]) => {
     const made = write(addTask(String(text), origin ?? null, today, (Array.isArray(plain) ? plain : []).filter((one) => Number.isInteger(one?.from) && Number.isInteger(one?.to)).map(({ from, to }) => ({ from, to }))))
-    if (!made.existed) nameIfLong('task', made.id)
     return made
   })
   // Study this: a task made from a gem or an article, linked to it, so the
