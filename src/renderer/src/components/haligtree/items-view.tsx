@@ -1480,7 +1480,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
             }} />
           {/* "Less of this" (the Feed's, or a hint's thumbs down) said in words, with the way back. */}
           <FadedLine type="nugget" id={item.id} className="px-2 pb-1" />
-          <Does does="A question this gem answers. Filled in, it is tested in Review on a schedule; empty, it comes back on its own now and then" set={!!prompt}>
+          <Does does="Filled in, Review tests it on a schedule; empty, it comes back now and then" set={!!prompt}>
           <Textarea
             value={prompt}
             onChange={(event) => setPrompt(event.target.value)}
@@ -1492,7 +1492,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
             className={`resize-none text-control ${GHOST}`}
           />
           </Does>
-          <Tip label="Select a few words in the note first. They become a blank you fill in when it comes up in Review">
+          <Tip label="Select words in the note first: Review asks you to fill them in">
             <div><Prop icon={SquareDashed} onClick={cloze}>{prompt.includes(BLANK) ? 'Blank more of the selected words' : 'Blank the selected words'}</Prop></div>
           </Tip>
           {prompt.includes(BLANK) && editor.current && (
@@ -1512,8 +1512,8 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
           <Prop icon={item.private ? EyeOff : Eye} active={!!item.private} onClick={() => void haligtree.setPrivate('nuggets', item.id, !item.private)}>
             {item.private ? 'Private' : 'Not private'}
           </Prop>
-          <Prop icon={Pin} active={!!item.pinnedAt} onClick={() => pin('nuggets', item.id, !item.pinnedAt)}>
-            {item.pinnedAt ? 'In Favorites, in the sidebar and quick capture' : 'Add to Favorites, in the sidebar and quick capture'}
+          <Prop icon={Pin} active={!!item.pinnedAt} onClick={() => pin('nuggets', item.id, !item.pinnedAt)} tip="Kept in the sidebar and in quick capture">
+            {item.pinnedAt ? 'In Favorites' : 'Add to Favorites'}
           </Prop>
           <RemindMe table="nuggets" id={item.id} at={item.remindAt} />
           <Prop icon={item.archivedAt ? ArchiveRestore : Archive} active={!!item.archivedAt} onClick={() => void archive('nuggets', [item.id], !item.archivedAt)} tip={item.archivedAt ? 'Bring it back' : 'Kept, out of sight'}>
