@@ -76,6 +76,8 @@ type Picking = {
  * 12 Dec: "the same job written twice, and the copies disagree"). What only one row can do (read from it, open it, move
  * it a step) is for one; reading them next, copying, marking them read and taking them out say how many.
  */
+/** A row with nothing picked beside it, as Home's small queue has its rows. */
+const ALONE: Picking = { picked: false, cursor: false, onPickClick: () => false, these: null, after: () => undefined, lines: [] }
 function upNextMenu(row: QueueRow, at: number, rows: QueueRow[], pick: Picking): MenuItem[] {
   const these = pick.these ?? [row]
   const one = these.length === 1
@@ -445,17 +447,8 @@ export function QueuePanel({ onView, className = '' }: { onView: (id: string) =>
           const kind = kindOf(row)
           return (
             <li key={row.id}>
-              {/* Right-click: what the Queue page's own row offers most. */}
-              <RowMenu items={[
-                { label: row.bare ? 'Open the page' : 'Read from here', keys: '↵', run: () => play(queue, at) },
-                !!row.bare && isReadable(row.url) && { label: 'Open in the reader', run: () => openArticle(row.url!) },
-                !!row.bare && isReadable(row.url) && canSplit() && { label: 'Open in the reader to the side', run: () => openArticle(row.url!, undefined, 'aside') },
-                at > 0 && { label: 'Read next', hint: 'To the top of Up next', run: () => void enqueue([row.itemId], true) },
-                { label: 'Open', run: () => window.api.openInHome(row.type, row.itemId) },
-                'separator',
-                { label: 'Mark as read', run: () => void readingQueue.done(row.id).then(() => (chime('done'), toast('Moved to Read', () => void readingQueue.undone(row.id, true)))) },
-                { label: 'Remove from queue', danger: true, run: () => void dequeue(row) }
-              ]}>
+              {/* Right-click: the Queue page's own row menu, the one menu a row of Up next has. */}
+              <RowMenu items={upNextMenu(row, at, queue, ALONE)}>
               <button type="button" data-queue-next data-private={row.private ? '' : undefined} onClick={() => play(queue, at)}
                 className="flex w-full items-center gap-2.5 rounded-md px-1.5 py-1.5 text-left text-control">
                 <span className="w-3 shrink-0 text-right text-xs text-muted-foreground tabular-nums">{at + 1}</span>
