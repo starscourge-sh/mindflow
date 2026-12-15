@@ -44,7 +44,7 @@ export const NEWS: News[] = [
   { id: 'cite', release: 'citations', day: '2026-11-27', lead: 'Citations.', text: 'Type / and choose “Cite a source” to cite a work in APA, MLA or Chicago, as footnotes or endnotes, from your own sources or Zotero, and a page sent to Word keeps them live.',
     show: { view: 'articles', at: ROW, text: 'Open a page, type / and choose “Cite a source”.' } },
   { id: 'columns', release: 'citations', day: '2026-11-27', lead: 'Columns.', text: 'Set blocks side by side in a page, two or three across or as cards in a row: pull the gap to resize, and take a column away from its grip.',
-    show: { view: 'articles', at: ROW, text: 'Open a page, type / and choose “Two columns”.' } },
+    show: { view: 'articles', at: ROW, text: 'Open a page, type / and choose “Columns”.' } },
   { id: 'random', release: 'citations', day: '2026-11-27', lead: 'A random note.', text: '⌥⌘J opens a page or gem by chance, to wander from.', keys: ['⌥⌘J'],
     show: { view: 'home', text: 'Press ⌘K and type “random”.' } },
   { id: 'came-by', release: 'citations', day: '2026-11-27', lead: 'How you got here.', text: 'A note reached by following links shows the trail you took to it above its name, each step a link back.',

@@ -865,7 +865,7 @@ export function BlockMenu({
                 </DropdownMenuItem>
               ))
             : null}
-          {/* A row of columns: each column a card of its own, or plain again ("Cards in a row" in the slash menu). */}
+          {/* A row of columns: each column a card of its own, or plain again. */}
           {thing?.type.name === "columns" && matches(thing.attrs.look === "cards" ? "Show as plain columns" : "Show as cards") ? (
             <DropdownMenuItem asChild>
               <button type="button" onClick={() => at(() => {
@@ -874,6 +874,32 @@ export function BlockMenu({
               })}>
                 <MenuGlyph label={thing.attrs.look === "cards" ? "Show as plain columns" : "Show as cards"} />
                 <span className="tiptap-slash-menu-title">{thing.attrs.look === "cards" ? "Show as plain columns" : "Show as cards"}</span>
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+          {/* How many across, chosen here, not in "/" (cut list #28: "/" has one "Columns" and one "Newsletter columns"). A row
+              of columns gains an empty third; a column is taken away from its own grip. */}
+          {thing?.type.name === "columns" && thing.childCount < 3 && editor.isEditable && matches("Add a column") ? (
+            <DropdownMenuItem asChild>
+              <button type="button" data-add-column onClick={() => at(() => {
+                const found = resolve()
+                if (!found) return
+                const end = found.pos + found.node.nodeSize - 1
+                editor.chain().focus().insertContentAt(end, { type: "column", content: [{ type: "paragraph" }] }).setTextSelection(end + 2).run()
+              })}>
+                <MenuGlyph label="Add a column" />
+                <span className="tiptap-slash-menu-title">Add a column</span>
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+          {thing?.type.name === "textColumns" && editor.isEditable && matches(thing.attrs.count === 3 ? "Two columns" : "Three columns") ? (
+            <DropdownMenuItem asChild>
+              <button type="button" data-text-columns-count onClick={() => at(() => {
+                const found = resolve()
+                if (found) editor.view.dispatch(editor.state.tr.setNodeMarkup(found.pos, undefined, { ...found.node.attrs, count: found.node.attrs.count === 3 ? 2 : 3 }))
+              })}>
+                <MenuGlyph label={thing.attrs.count === 3 ? "Two columns" : "Three columns"} />
+                <span className="tiptap-slash-menu-title">{thing.attrs.count === 3 ? "Two columns" : "Three columns"}</span>
               </button>
             </DropdownMenuItem>
           ) : null}

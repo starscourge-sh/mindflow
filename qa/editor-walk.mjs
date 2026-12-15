@@ -334,13 +334,13 @@ try {
   }
   check('a spreadsheet range pastes as a table', (await outline()).some((one) => one.startsWith('table:SourceYearPages')), JSON.stringify(await outline()))
 
-  // Columns with pictures, made as a person makes them: "Two columns" from the slash menu, then a photo copied in
+  // Columns with pictures, made as a person makes them: "Columns" from the slash menu, then a photo copied in
   // another app pasted into each column (a paste event carrying the picture, qa/pasteboard.mjs). The picture is 900 by
   // 600, wide enough to overflow a column. Set straight into the editor as HTML with a data: picture, it was dropped by
   // the picture block (it takes no data: pictures; a pasted one is saved as a file first), so no column had a picture
   // and the check read inside:null on every build (13 Dec).
   await fresh('Two pictures side by side.')
-  await slash('two columns'); await wait(200)
+  await slash('columns'); await wait(200)
   const bytes = await h.evaluate(async () => {
     const c = Object.assign(document.createElement('canvas'), { width: 900, height: 600 }); const g = c.getContext('2d')
     const fill = g.createLinearGradient(0, 0, 900, 600); fill.addColorStop(0, '#c96'); fill.addColorStop(1, '#369'); g.fillStyle = fill; g.fillRect(0, 0, 900, 600)

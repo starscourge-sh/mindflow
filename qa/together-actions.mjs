@@ -505,7 +505,7 @@ export async function togetherActions(c, { check, shots = process.env.QA_SHOTS ?
     if (ONLY.includes('slash')) {
       // Every "/" command a Vim user writes on a new line: o, then "/" and its name and ↵, then Esc. The new line itself
       // is made before the note is read, so ⌘Z is asked to take back the command alone.
-      const ITEMS = ['Text', 'Heading 1', 'Heading 2', 'Heading 3', 'Bulleted list', 'Numbered list', 'Checklist', 'Quote', 'Code', 'Math', 'Inline math', 'Footnote', 'Divider', 'Toggle', 'Callout', 'Two columns', 'Three columns', 'Cards in a row', 'Table of contents', 'Table', 'Diagram', 'Drawing', 'Graph', 'Margin note']
+      const ITEMS = ['Text', 'Heading 1', 'Heading 2', 'Heading 3', 'Bulleted list', 'Numbered list', 'Checklist', 'Quote', 'Code', 'Math', 'Inline math', 'Footnote', 'Divider', 'Toggle', 'Callout', 'Columns', 'Table of contents', 'Table', 'Diagram', 'Drawing', 'Graph', 'Margin note']
       for (const title of ITEMS) {
         await step(`"/${title}" with Vim on`, async () => {
           await h.keyboard.press('o'); await frame()

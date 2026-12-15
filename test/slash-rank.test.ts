@@ -11,7 +11,7 @@ const items = [
   { title: 'To-do list', group: 'Basic blocks', hint: '[]', keywords: ['todo', 'task', 'check', 'checkbox'] },
   { title: 'Math', group: 'Basic blocks', keywords: ['equation', 'latex'] },
   { title: 'Divider', group: 'Basic blocks', hint: '---', keywords: ['hr', 'rule', 'line'] },
-  { title: 'Three columns', group: 'Basic blocks', hint: 'side by side', keywords: ['columns', 'layout'] },
+  { title: 'Columns', group: 'Basic blocks', hint: 'side by side', keywords: ['columns', 'layout'] },
   { title: 'Table of contents', group: 'Basic blocks', hint: '[TOC]', keywords: ['toc', 'contents'] },
   { title: 'Table', group: 'Media', keywords: ['grid'] },
   { title: 'Insert row above', group: 'Table' },

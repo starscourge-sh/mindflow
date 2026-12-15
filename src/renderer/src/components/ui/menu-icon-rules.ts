@@ -136,6 +136,8 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   // A row of columns in a note (block-menu.tsx): each column a card, or plain columns again.
   [/^show as cards$/i, LayoutGrid],
   [/^show as plain columns$/i, Columns2],
+  // How many across, on a row's grip (cut list #28).
+  [/^add a column$|^(two|three) columns$/i, Columns2],
   // A table's row and column menus (table-menu.tsx): where the new one goes.
   [/^insert row above$/i, ArrowUpToLine],
   [/^insert row below$/i, ArrowDownToLine],
