@@ -2,7 +2,6 @@ import { useVim } from '@/lib/vim'
 import { openReader } from '@/lib/reader-here'
 import { CameBy } from './came-by'
 import { dateIt } from './dated-this-day'
-import { ScrapbookMark, scrapbookLine, useScrapbook } from './scrapbook'
 import { DictionaryEntry, Gutters, MarginRule, PAGE_LOOK_LABELS, PageLooksMark, pageLookLines, setNoteWidth, usePageLooks } from './page-looks'
 import { startCollect, stopCollect, useCollecting } from '@/lib/collect'
 import { ChangedLine } from './changed-line'
@@ -695,10 +694,9 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   const show = useShowLine() ?? { label: 'Show in list', run: () => window.api.openInHome(type, String(versions.id), 'show-in-list') }
   // "Date it…": when the note is about, a year to a day (dated-this-day.tsx), on every note's menu.
   const ownTable = versions.table === 'captures' || versions.table === 'nuggets' ? versions.table : undefined
-  const scrapbook = useScrapbook(ownTable, String(versions.id))
   // How its page looks, one note at a time (page-looks.tsx): each a tick under “Look”.
   const looks = usePageLooks(ownTable, String(versions.id))
-  const dating = ownTable ? [{ label: 'Date it…', hint: 'When it is about: 1831, 1818 to 1831, or a day', run: () => void dateIt(ownTable, String(versions.id)) }, scrapbookLine(ownTable, String(versions.id), scrapbook), ...pageLookLines(ownTable, String(versions.id), looks, { word: !!word })] : []
+  const dating = ownTable ? [{ label: 'Date it…', hint: 'When it is about: 1831, 1818 to 1831, or a day', run: () => void dateIt(ownTable, String(versions.id)) }, ...pageLookLines(ownTable, String(versions.id), looks, { word: !!word })] : []
   const all = (fits([...(show ? [show, 'separator' as const] : []), ...menu, ...dating]) as typeof menu).filter((item) => item && (item === 'separator' || !OWN.includes(item.label))) as Exclude<MenuItem | { label: string; items: RowItem[] }, false | null | undefined>[]
   // The ways to look at this note, together at the top of "…", each saying how it differs from the others.
   const VIEW_SAYS: Record<string, string> = {
@@ -717,7 +715,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   const given = all.filter((item): item is Line | Nest => item !== 'separator')
   const named = (test: (label: string) => boolean): (Line | Nest)[] => given.filter((item) => test(item.label))
   const OPEN_IN = ['Open over the page', 'Open in a new tab', 'Open to the side', 'Open in a new window', 'Stick on the desktop']
-  const LOOK = /^(Quiet room|Leave the quiet room|(Show|Hide) the list|(Show|Hide) properties|(Show|Hide) details|Scrapbook look|Plain look)/
+  const LOOK = /^(Quiet room|Leave the quiet room|(Show|Hide) the list|(Show|Hide) properties|(Show|Hide) details)/
   // The same islands, in the same order, as a row's right-click menu (capture-list.tsx `captureMenu`, item 183): dealing
   // with it (a capture's ways out of the Inbox, filing and hiding it among them; a question's answer), keeping it in
   // order, opening it, its words, sharing it, the Bin. A line has one home in both: “Make it private” and “Change kind…”
@@ -844,7 +842,6 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   return (
     <>
     <CameBy id={String(versions.id)} />
-    <ScrapbookMark on={scrapbook} />
     <PageLooksMark looks={looks} own={ownTable ? { table: ownTable, id: String(versions.id) } : undefined} />
     <Gutters />
     <MarginRule on={looks.margin} />

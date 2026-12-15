@@ -12,8 +12,8 @@
 //     Paper plain / dots / grid and its rule under the title (Settings), Contents style rail or lines (Settings),
 //     Text font and Heading font (Settings), Text size and Text and controls size (Settings' sliders, by keys),
 //     light and dark (Settings' theme tiles).
-//   The note's “…” › Look (note-extras.tsx, page-looks.tsx `pageLookLines`, scrapbook.tsx):
-//     Margin, Pictures' palette (Sepia), Scrapbook look,
+//   The note's “…” › Look (note-extras.tsx, page-looks.tsx `pageLookLines`):
+//     Margin, Pictures' palette (Sepia),
 //     Contents always open or when pointed at, Reading time left, Show details, Quiet room.
 //   Dictionary entry: only on a word, so a sandbox word is opened with everything above still on.
 //   Window: a narrow one (720) and a wide one (2000).
@@ -241,7 +241,6 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     const lastLine = await h.evaluate((ED) => [...document.querySelectorAll(`${ED} > p`)].map((one) => one.textContent).slice(-2), ED)
     console.log('last paragraphs after black and white:', JSON.stringify(lastLine))
     await h.locator(`${ED} > p`).last().click(); await wait(300)
-    await lookMenu('Scrapbook look'); await look('scrapbook look')
     await h.locator('[data-open] [data-note-head] button[aria-label="More"]').first().click(); await wait(350)
     await h.locator('[data-page-width-pick="wide"]').click(); await wait(600); await closeMenus(); await look('this note wide')
     await lookMenu('Show details'); await look('details shown')
@@ -358,7 +357,6 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     await lookMenu('Contents always open'); await look('contents always open')
     await command('Turn line numbers on'); await look('line numbers on again, margin off')
     await lookMenu('Margin'); await look('margin on again, over line numbers')
-    await lookMenu('Plain look'); await look('scrapbook off')
     await setting('Properties', choose('above')); await look('properties above')
     await setting('Text and controls size', slide('ArrowLeft', 2)); await look('everything back to its size')
     await setting('Paper', choose('plain')); await look('plain paper')

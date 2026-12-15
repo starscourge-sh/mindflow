@@ -12,7 +12,7 @@ import './page-looks.css'
 
 /**
  * How one note's page can look, from the owner's commonplace-book references (29 Nov: the Legacy and Heroine's Journey
- * pages). Each is a choice made on one note, in its ⋯ menu's “Look”, and off until asked for, as “Scrapbook look” is:
+ * pages). Each is a choice made on one note, in its ⋯ menu's “Look”, and off until asked for:
  *  - “Margin”: a narrow column beside the words for notes of your own beside a block (item 109,
  *    extensions/margin-notes.ts), and a quote's opening mark hung out into it (item 249).
  *  - “Pictures' palette”: every picture in the note drawn toward one palette, sepia, two inks or black and white (257).

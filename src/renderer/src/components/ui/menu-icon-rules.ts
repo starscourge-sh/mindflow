@@ -82,8 +82,6 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^mark (it )?complete/i, CircleCheck],
   // Home's “Start here” card put away (home-brief.tsx).
   [/^don.t show/i, EyeOff],
-  // The scrapbook's look turned back to plain pages (scrapbook.tsx).
-  [/^plain look$/i, FileText],
   // A task grown into a goal (tasks-view.tsx): the goal's own flag.
   [/^turn into a goal/i, Flag],
   [/^define a word/i, BookA],
@@ -132,7 +130,6 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^don’t show\b|^don't show\b/i, EyeOff],
   [/^gathers a tag|^gather them$/i, Hash],
   [/^follow a link$|^another$/i, Footprints],
-  [/^plain look$|^scrapbook look$/i, Palette],
   // A link to a name two notes in the vault have (note-link.ts chooseNote): each note by its path, or neither.
   [/\.md$/i, FileText],
   [/^a new empty note instead$/i, FilePlus],
