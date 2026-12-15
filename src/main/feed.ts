@@ -673,7 +673,7 @@ export function registerFeed(): void {
   }
 
   // --- restack: a new gem in your words, linking to the old note, at the top of tomorrow's Feed.
-  ipcMain.handle('haligtree:feed:restack', (_event, key: string, text: string, mind = false): string | null => {
+  ipcMain.handle('haligtree:feed:restack', (_event, key: string, text: string): string | null => {
     const said = String(text ?? '').trim()
     const old = lookUp(key)
     if (!said || !old) return null
@@ -685,11 +685,6 @@ export function registerFeed(): void {
     ] }
     db.prepare("insert into nuggets (id, kind, title, body, created_at, updated_at) values (?, 'note', ?, ?, ?, ?)").run(id, cut(said.split('\n')[0], 160), JSON.stringify(doc), at, at)
     db.prepare('insert into feed_restacks (id, of_key, made_day) values (?, ?, ?)').run(id, key, dayKey())
-    // "Changed my mind": the old note is marked, so wherever it shows it points to what you think now.
-    if (mind) {
-      db.prepare('insert or replace into feed_changed (id, new_id, at) values (?, ?, ?)').run(old.id, id, at)
-      changed({ kind: old.type === 'capture' ? 'capture' : 'item', id: old.id })
-    }
     changed({ kind: 'item', id })
     return id
   })
