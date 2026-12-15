@@ -1,5 +1,3 @@
-import { useLive, haligtree, type Settings } from '@/lib/haligtree'
-import { TimeGone } from './time-gone'
 import { NowSlot } from './now-slot'
 import { StillWondering } from './questions-view'
 import { PowersLine } from './powers-view'
@@ -8,12 +6,10 @@ import { PowersLine } from './powers-view'
  * What Home held that still matters, at the foot of today's page, under the
  * writing: the one card that fits the moment (now-slot.tsx), ranked by how much
  * it belongs to right now (Sunday's week, what is new,
- * then the steady ones; the next marked day is on the brief above), and the
- * time gone when it is switched on in Settings. Home's shelves of things opened and
+ * then the steady ones; the next marked day is on the brief above). Home's shelves of things opened and
  * kept are gone: ⌘K's Recent and the pages themselves hold them.
  */
 export function DayMoments({ onOpen, onView }: { onOpen?: (type: string, id: string) => void; onView?: (id: string, focus?: string) => void }): React.JSX.Element {
-  const settings = useLive(haligtree.settings, null as Settings | null)
   const open = onOpen ?? ((): void => undefined)
   const view = onView ?? ((): void => undefined)
   return (
@@ -27,7 +23,6 @@ export function DayMoments({ onOpen, onView }: { onOpen?: (type: string, id: str
         {/* "It is evening. Close the day" is Home's, as are Tasks › Today's button, ⌘K and the menu (the owner, 5 Dec: the
             day page made lean). */}
       </NowSlot>
-      {settings?.homeTimeGone === true && <div className="mt-6"><TimeGone heading={<h2 className="text-body font-semibold">Time gone</h2>} /></div>}
     </div>
   )
 }

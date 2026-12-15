@@ -185,7 +185,7 @@ const DATE_PILL = 'flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs whit
 
 /**
  * The box, drawn from its own parts, as the welcome keeps it (lesson mode,
- * App.tsx: no menu, no Create more, no word count): the words in the editor's
+ * App.tsx: no menu, no word count): the words in the editor's
  * face, the date or the who and where Haligtree read in them, the kind chip
  * guessing, and Create. A picture, never a control: nothing in it takes a click.
  */

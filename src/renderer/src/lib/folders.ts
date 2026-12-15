@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { call, haligtree, useLive } from '@/lib/haligtree'
 import { useKept } from '@/lib/groups'
 import { chime } from '@/lib/sound'
-import { num, plural } from '../../../main/dates'
+import { num } from '../../../main/dates'
 import { ask, refuse, toast } from '@/components/haligtree/ui'
 
 /**
@@ -52,9 +52,6 @@ export const folders = {
   offers: () => call<{ id: string; name: string; n: number }[]>('folders:offers'),
   archiveInstead: (id: string) => call<(FolderGone & { things: Thing[] }) | null>('folders:archive-instead', id),
   unarchive: (was: FolderGone & { things: Thing[] }) => call<boolean>('folders:unarchive', was),
-  unmove: () => call<boolean>('folders:unmove'),
-  moveState: () => call<'moved' | 'undone' | null>('folders:move-state'),
-  moveAgain: () => call<{ moved: false; why: string } | { moved: true; folders: number; things: number }>('folders:move-again'),
   // What a folder offers out of its own notes (main/folder-gems.ts).
   gemIdeas: (id: string) => call<{ by: 'ai' | 'rules'; lines: GemIdea[]; offered: boolean }>('folders:gem-ideas', id),
   gemsOffered: (id: string) => call<boolean>('folders:gems-offered', id),
@@ -168,20 +165,6 @@ const tasksStay = (things: Thing[]): string => {
 }
 
 /** Asks the one folder picker to open for these things (folder-picker.tsx, mounted once in the main window). */
-/** Writing's and Gems' old folders back as they were before the move (folders.ts `unmoveFolders`), said with its own Undo: the move again. */
-export async function putFoldersBack(): Promise<void> {
-  if (!(await folders.unmove())) return refuse('Nothing to put back: the old folders were never moved')
-  chime('separate')
-  toast('Writing’s and Gems’ old folders are back as they were', () => void moveFoldersAgain())
-}
-/** The move made again, after its own backup copy; said with Undo. */
-export async function moveFoldersAgain(): Promise<void> {
-  const done = await folders.moveAgain()
-  if (!done.moved) return refuse(done.why === 'nothing to move' ? 'No folders in Writing or Gems to move' : `Not moved: ${done.why}`)
-  chime('gather')
-  toast(`Moved into Writing's folders again: ${plural(done.folders, 'folder')} holding ${plural(done.things, 'thing')}`, () => void putFoldersBack())
-}
-
 /** The folder picker asked to move a folder into another (the folder's "Move to…"), beside what asked. */
 export const askFolderFor = (folder: Folder, at?: Element | null): void => void window.dispatchEvent(new CustomEvent('haligtree:keep-in-folder', { detail: { things: [], moving: folder, at } }))
 

@@ -3,7 +3,6 @@ import { TaskSite } from './task-site'
 import { useResumeCards, WelcomeBack } from './resume-cards'
 import { useReadsIn } from '@/lib/reads-in'
 import { useBeforePaint } from '@/lib/before-paint'
-import { TimeGone } from './time-gone'
 import { Children, Fragment, isValidElement, startTransition, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { CAPTURE_TYPES, signOf } from '@/components/capture-kinds/capture-kind-picker'
@@ -539,7 +538,7 @@ function Feature({ card, line, actions }: { card: Card; line: string; actions: A
  */
 function InboxLine({ onOpen, onResting }: { onOpen: () => void; onResting: () => void }): React.JSX.Element {
   const every = useCaptures(true)
-  // Split by the Inbox's own rule (Settings' “Inbox shows”, and a note touched or pinned lately counts as recent), so
+  // Split by the Inbox's own rule (useInboxDays, and a note touched or pinned lately counts as recent), so
   // the two numbers are the ones the Inbox shows: Home said "7 older wait" over an Inbox whose foot said 3 (3 Dec pass).
   const days = useInboxDays()
   const open = every.filter((one) => one.status === 'open')
@@ -1045,7 +1044,6 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
       {/* On Home: the time gone, once turned on in Settings, and what waits in the Inbox. */}
       <div data-home-plan className="page-column relative flex w-full flex-col gap-6 px-5 pt-4 empty:hidden">
         {/* No line for last month here: Home announces only the digest (its cover above), work list 303. */}
-        {settings?.homeTimeGone === true && <TimeGone heading={<Heading title="Time gone" />} />}
       </div>
       {empty && starting ? null : empty ? (
         // Nothing yet: Home as it will look, with a few made-up shelves, dimmed and out of reach.

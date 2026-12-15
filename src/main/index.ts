@@ -67,8 +67,8 @@ import { pageFor } from './pages'
 import { lineAt, menuOpenFor, onMenuShut, popupMenu, registerPopupMenu, type PopupLine } from './popup-menu'
 import { hintRoom, type HintSide } from './hint-room'
 import { registerLongNames } from './long-names'
-import { nameLongOn, aiStudyOn, activeSession, extendRunning, whenNudge, atLogin, badge, beaconDefault, tuckRules, tempusDots, blurOn, boxAutoHide, boxOneLine, boxPlacement, gate, motionOn, stickyGlass, openGoals, registerHome, registerHaligtree, showStickies, stickyPrefs, wasTucked, toggleSafeMode, whenKeys, whenRecordings, whenIcon, appIcon, dockBadgeIs, recordingPrefs, type Recordings, type OpenGoal, whenSafeMode, whenStepAway, meetingSeen, quietSeen, whenGoals, setGoalBeacon, whenStickies, focusBubbleShown, focusToolsOn, whenFocusShows, pillInNotch, pillYields, sleepChoice, startLook, sunPlace } from './haligtree'
-import { daysLeft, percent, tempus, wayThrough } from './goal-days'
+import { aiStudyOn, activeSession, extendRunning, whenNudge, atLogin, badge, beaconDefault, tuckRules, blurOn, boxAutoHide, boxOneLine, boxPlacement, gate, motionOn, openGoals, registerHome, registerHaligtree, showStickies, stickyPrefs, wasTucked, toggleSafeMode, whenKeys, whenRecordings, whenIcon, appIcon, dockBadgeIs, recordingPrefs, type Recordings, type OpenGoal, whenSafeMode, whenStepAway, meetingSeen, quietSeen, whenGoals, setGoalBeacon, whenStickies, focusBubbleShown, focusToolsOn, whenFocusShows, pillInNotch, pillYields, sleepChoice, startLook, sunPlace } from './haligtree'
+import { daysLeft, percent, wayThrough } from './goal-days'
 import { PEEK_OUT_MS, cardComesDown, peeksOut, restNow, type Rest } from './goal-tuck'
 import { cursorInBackground, cursorShown, sinceClick, tap, tapKinds, taps } from './haptic'
 import { fetchOutside, setOutsideAgent, isOutside } from './outside'
@@ -131,7 +131,7 @@ import { CARRIED, LEAVE, SNAP, cameOnto, guideLines, lineUp, type Held, type Lin
 import { throwSpot } from './throw-spot'
 import { CORNERS, REST_MS, beside, besidePill, clearPlace, cornerPlace, overlaps, topPlaces, type Corner } from './step-aside'
 import { stickyKindWord } from './sticky-kind'
-import { cardInView, cardOf, LIFT_MS, onFrames, outCubic, outQuart, outQuint, paceBy, rubber, settle as overshoot, tween, type Inset } from './sticky-place'
+import { cardInView, cardOf, onFrames, outCubic, outQuart, paceBy, rubber, settle as overshoot, tween, type Inset } from './sticky-place'
 import { registerDefine } from './define'
 import { registerPrivateLock } from './private-lock'
 import { findVaultNotes, isVault, registerObsidian, vaultChoices, vaultRoots } from './obsidian'
@@ -484,11 +484,11 @@ function wearIcon(): void {
 /** Motion off in Settings, or Reduce motion on in the Mac's Accessibility settings. */
 // The app's theme decides the frosting behind every window, not the system's: see-through, the text sits on it.
 // A solid theme hides it, so then the Mac's own look is followed and its dialogs (Save, Open) and menus match the
-// Mac, unless glass stickies are on, whose frosting must still match the theme. Worn again when that setting changes.
+// Mac. Worn again when that setting changes.
 let worn = { mode: 'dark', solid: false }
-const wear = (): void => void (nativeTheme.themeSource = worn.solid && !stickyGlass() ? 'system' : worn.mode === 'light' ? 'light' : 'dark')
+const wear = (): void => void (nativeTheme.themeSource = worn.solid ? 'system' : worn.mode === 'light' ? 'light' : 'dark')
 /**
- * A sticky chord from anywhere (⌃⌥⌘N, ⌃⌥⌘T, ⌃⌥⌘H) is under way: what it does lands at once, as Motion off
+ * A sticky chord from anywhere (⌃⌥⌘N) is under way: what it does lands at once, as Motion off
  * does, since a key is pressed many times a day and should never wait on a glide. The menu bar's items still glide.
  */
 let byKey = false
@@ -784,7 +784,8 @@ function asideFirst(win: BrowserWindow): Promise<void> | null {
 /** The side of the card the last open put its hint on. */
 let hintSide: HintSide | undefined
 /** The box's left edge at a new width as its panel opens or shuts: about its middle with Settings' "centred", else where it is. */
-const panelX = (card: Electron.Rectangle, width: number): number => (boxPlacement().centred ? Math.round(card.x - (width - card.width) / 2) : card.x)
+// Opening the side panel grows the box out on both sides, so it stays centred where it was; up and down it grows from its top.
+const panelX = (card: Electron.Rectangle, width: number): number => Math.round(card.x - (width - card.width) / 2)
 /**
  * The box's card at its new place inside its window (`to`, else where it is), for ⌘\'s move: main moves nothing on
  * screen and the page draws the change (lib/box-morph.ts). Gives back the room round the card and the window's size,
@@ -975,8 +976,7 @@ function heldInWelcome(input: Electron.Input, box: boolean): boolean {
   }
   // ⌃L picks the kind of what you are writing in the box: yours to use in the welcome too.
   if (input.control && !input.meta) return /^[0-9]$/.test(key) || ['j', 'k', 'f'].includes(key) || (!box && key === 'l')
-  // ⌥C turns Create more on, which would keep the box open after the welcome's one.
-  return input.alt && !input.meta && !input.control && input.code === 'KeyC'
+  return false
 }
 
 /** The capture prompt. Every other window is something else. */
@@ -1621,10 +1621,10 @@ const ours = (win: BrowserWindow): boolean => {
 const stickyFile = (): string => join(app.getPath('userData'), 'stickies.json')
 // Hidden: put away on its own ("Hide this one") until the stickies are next shown.
 // Tint: its paper's colour from its right-click menu (STICKY_TINTS); plain when none.
-// Bounds: the card's own frame, not its window's, so a card made again as glass (no room round it) or paper (room round it) stays put.
+// Bounds: the card's own frame, not its window's (paper keeps room round it).
 // Asked: a goal's own card stuck by a page's ask (window.api.stick), not put up by the goal's “Goal on screen”: yours,
 // so it stays until you take it down, as any sticky does, whatever the goal's setting says (beacons).
-// Pill: folded to its one-line pill in the desk's stack (its “–”, ⌃⌥⌘H, or made as one); none, or false, is open, pinned
+// Pill: folded to its one-line pill in the desk's stack (its “–”, the menu bar's fold, or made as one); none, or false, is open, pinned
 // where it stands. Touched: when it was last folded, pinned or stuck, which orders the notes in the stack.
 type Stuck = { type: string; id: string; bounds?: Electron.Rectangle; hidden?: boolean; tint?: string; asked?: boolean; pill?: boolean; touched?: number }
 let stuck: Stuck[] = []
@@ -1685,8 +1685,8 @@ function dragGuides(places: (card: Box) => Box[], reach: Reach = { snap: SNAP, l
     rest: (card, area) => lineUp(card, fixed?.cards ?? places(card), area, held, reach)
   }
 }
-/** How far in from its window the card is drawn: glass fills it; paper keeps room round it for its lean and shadow (sticky-note.tsx, goal-beacon.tsx). */
-const insetOf = (key: string): Inset => builtGlass.get(key) ? { left: 0, top: 0, right: 0, bottom: 0 } : { left: 20, top: 20, right: 20, bottom: 20 }
+/** How far in from its window the card is drawn: paper keeps room round it for its lean and shadow (sticky-note.tsx, goal-beacon.tsx). */
+const insetOf = (_key?: string): Inset => ({ left: 20, top: 20, right: 20, bottom: 20 })
 /** The cards on the screen now that a dragged sticky or quick capture lines up with: every sticky up, and the box when it is out; never `but`. */
 function stickyCards(but?: BrowserWindow): ReturnType<typeof cardOf>[] {
   // A pill in the stack, or a card opened out of one, is no card to line up with.
@@ -1786,8 +1786,6 @@ const nextArrival = (): void => {
  * Several at once (Show sticky notes, a restart) come one after another,
  * 40ms apart, as Tidy deals them. At once with Motion off.
  */
-/** Made again as glass or paper: it only fades in where the old one fades out, with no drop. */
-const quietly = new Set<string>()
 /** Each sticky's page, waited for until it says its words are in. */
 const readyWaits = new Map<number, () => void>()
 /**
@@ -1846,9 +1844,8 @@ function arriveSticky(win: BrowserWindow): void {
   stickyTimes.push(Math.round(performance.now()))
   // Its guides ready before it can be carried (guides.ts).
   readyGuides()
-  const quiet = quietly.delete(keyOfSticky(win) ?? '')
   if (stillness()) return win.showInactive()
-  const drop = quiet ? 0 : 8
+  const drop = 8
   const go = (): void => {
     // Put away while it waited its turn (Show sticky notes unticked as they came): it stays away.
     const key = keyOfSticky(win)
@@ -1863,7 +1860,7 @@ function arriveSticky(win: BrowserWindow): void {
     win.setPosition(start.x, start.y)
     win.showInactive()
     qaTrace(`sticky-${(key ?? '').replace(/[^a-z0-9]+/gi, '-')}`, win, { ready: stickyReady.has(win), key, bounds: rest, peek: peeking.has(key ?? '') })
-    if (!quiet) win.webContents.send('sticky:arrive')
+    win.webContents.send('sticky:arrive')
     moving.add(win)
     tween(from ? 360 : 180, (t) => {
       if (win.isDestroyed()) return false
@@ -1885,7 +1882,7 @@ function arriveSticky(win: BrowserWindow): void {
  * (paper turns 3° as it goes, drawn in the page), then the window is gone.
  * At once with Motion off.
  */
-/** Stickies on their way out (peeling, or fading as glass and paper swap): the one window left for a key besides its own. */
+/** Stickies on their way out (peeling): the one window left for a key besides its own. */
 const leaving = new WeakSet<BrowserWindow>()
 function peelSticky(win: BrowserWindow): void {
   if (win.isDestroyed()) return
@@ -1903,14 +1900,6 @@ function peelSticky(win: BrowserWindow): void {
     win.setPosition(from.x, y)
     return true
   }, () => !win.isDestroyed() && win.destroy())
-}
-
-/** Gone without a peel: faded out over 180ms where it stands (the old window when glass and paper swap). */
-function fadeOutSticky(win: BrowserWindow): void {
-  if (win.isDestroyed()) return
-  leaving.add(win)
-  if (stillness() || !win.isVisible()) return win.destroy()
-  tween(180, (t) => (win.isDestroyed() ? false : void win.setOpacity(1 - t)), () => !win.isDestroyed() && win.destroy())
 }
 
 /** The last sticky taken down from its own X or ⌘W, for "Put it back" while it is fresh. */
@@ -1978,13 +1967,13 @@ let toldSeen = false
 const stickiesSeen = (): boolean => [...stickies.values()].some((win) => !win.isDestroyed() && win.isVisible())
 /** "Show sticky notes" ticked: one is on the screen, or they are meant to be and nothing (safe mode) keeps them in. */
 const stickiesTicked = (): boolean => stickiesSeen() || (stickyPrefs().shown && !gate().blackout)
-/** The menus' ⌃⌥⌘H: every open card folded into its pill, or the ones it folded opened again; nothing when there is neither. */
+/** The menus' fold: every open card folded into its pill, or the ones it folded opened again; nothing when there is neither. */
 const foldWay = (): 'fold' | 'open' | null => (openCards().length ? 'fold' : foldedByKey.some((key) => stuckAs(key)?.pill) ? 'open' : null)
-const tuckItems = (): Electron.MenuItemConstructorOptions[] => tuckLines().map(({ label, run }) => ({ label, accelerator: chordFor('⌃⌥⌘H'), click: run }))
+const tuckItems = (): Electron.MenuItemConstructorOptions[] => tuckLines().map(({ label, run }) => ({ label, click: run }))
 /** The same line for a sticky's own menu (popup-menu.ts), with the keys it answers to. */
 const tuckLines = (): (PopupLine & { label: string; run: () => void })[] => {
   const way = foldWay()
-  return way === 'fold' ? [{ label: 'Fold every card into its pill', keys: '⌃⌥⌘H', run: foldDesk }] : way === 'open' ? [{ label: 'Open the cards it folded', keys: '⌃⌥⌘H', run: foldDesk }] : []
+  return way === 'fold' ? [{ label: 'Fold every card into its pill', run: foldDesk }] : way === 'open' ? [{ label: 'Open the cards it folded', run: foldDesk }] : []
 }
 /** Each window told when that count changes, and the menu bar rebuilt to match. */
 function tellStickiesOut(): void {
@@ -2092,8 +2081,6 @@ const awayItems = (): Electron.MenuItemConstructorOptions[] =>
     ? [{ label: deskWhy === 'meeting' ? 'Hidden for a meeting' : 'Hidden for quiet hours', enabled: false }, { label: 'Show anyway', click: () => showAnyway(true) }]
     : [{ label: deskWhy === 'meeting' ? 'Shown anyway for this meeting' : 'Shown anyway for these quiet hours', enabled: false }, { label: 'Hide them again', click: () => showAnyway(false) }]
 
-/** Which stickies were made as real glass, so a change of the setting remakes the rest. */
-const builtGlass = new Map<string, boolean>()
 
 function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangle): void {
   // A run that handed off to another book never puts a sticky up again: they belong to the book it left.
@@ -2128,12 +2115,8 @@ function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangl
   // unplugged, or a note dragged past an edge, never leaves it out of reach.
   // A goal's card is taller than a note: the days left and the road. The
   // goals together (type 'goals') a little wider: their lanes and the legend.
-  // Real glass: the Mac blurs whatever is behind the card, kept on while the window is not the active one (it never
-  // is). The card fills the window, so the note sits straight in it.
-  const glass = stickyGlass() && !nativeTheme.prefersReducedTransparency
   // Today's list is a little taller than a note: a few tasks under its title.
-  const size = madeSize(type, glass)
-  builtGlass.set(key, glass)
+  const size = madeSize(type)
   // A goal's card and the goals together keep their own size.
   const fixed = type === 'goal' || type === 'goals'
   // A saved place keeps the card itself on a screen: paper's clear room round it may hang past the edge.
@@ -2143,8 +2126,7 @@ function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangl
     : freeSpot(workArea, size.width, size.height, insetOf(key))
   const win = new BrowserWindow({
     ...place,
-    // See-through either way: as glass the Mac's blur is put under its card by the page (main/glass.ts, Raycast's
-    // way: cut to the card's rounded shape, the desktop's colour coming through darkened), never the whole window.
+    // See-through: the paper card is drawn by the page, with clear room round it.
     backgroundColor: '#00000000',
     // 6 points either side of its limits, for the corner grip's give (see sticky:resize).
     minWidth: 214,
@@ -2169,7 +2151,7 @@ function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangl
     maximizable: false,
     fullscreenable: false,
     skipTaskbar: true,
-    hasShadow: glass,
+    hasShadow: false,
     show: false,
     webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false }
   })
@@ -2181,9 +2163,9 @@ function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangl
   stationary(win)
   shield(win)
   // Paper's clear room round the card lets clicks through until the pointer is over the card.
-  if (!glass) passThrough(win, true)
+  passThrough(win, true)
   // The desktop picture, blurred, behind its paper (frost.ts).
-  frostWindow(win, () => stickyUp(key), fixed && !glass)
+  frostWindow(win, () => stickyUp(key))
   // Shown once its page has drawn what it holds (sticky:ready, a blank card was seen first) and the main window, if it
   // is opening, has painted: the desk comes in first, the cards are dealt onto it. Never later than PATIENCE.
   let painted = false
@@ -2353,7 +2335,7 @@ function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangl
       { swatches: STICKY_TINTS.map(([tint, label]) => ({ color: `rgb(${(TINT_DOTS[tint] ?? TINT_DOTS.plain).join(', ')})`, label, on: now === tint, run: () => tintSticky(key, tint) })) }
     ]
     const all: PopupLine[] = [
-      { label: 'Tidy stickies down the right edge', keys: '⌃⌥⌘T', run: () => void tidyStickies(page) },
+      { label: 'Tidy stickies down the right edge', run: () => void tidyStickies(page) },
       ...(canUntidy() ? [{ label: 'Put stickies back where they were', run: untidyStickies }] : []),
       ...tuckLines()
     ]
@@ -2385,7 +2367,7 @@ function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangl
   // Its place in line, so neighbours lean opposite ways.
   const nth = stuck.findIndex((one) => `${one.type}:${one.id}` === key)
   const tint = stuckAs(key)?.tint
-  load(win, `?view=sticky&type=${encodeURIComponent(type)}&id=${encodeURIComponent(id)}&nth=${nth}${glass ? '&glass=1' : ''}${tint && tint !== 'plain' ? `&tint=${tint}` : ''}`)
+  load(win, `?view=sticky&type=${encodeURIComponent(type)}&id=${encodeURIComponent(id)}&nth=${nth}${tint && tint !== 'plain' ? `&tint=${tint}` : ''}`)
 }
 /** A sticky's paper in another colour: kept, and the card told so it can change before your eyes. */
 function tintSticky(key: string, tint: string): void {
@@ -2471,7 +2453,6 @@ app.on('browser-window-created', (_event, win) => {
   setImmediate(() => !win.isDestroyed() && protect(win))
 })
 
-let homePainted = false
 /**
  * The main window's page has drawn itself (its first render, then a frame):
  * not just Chromium's first paint, which comes before any of the app's code
@@ -2853,12 +2834,11 @@ function makeHome(): BrowserWindow {
   home.on('closed', () => {
     if (made !== home) return
     home = null
-    homePainted = false
     homeDrawn = false
     homeAsked = false
   })
   reached('made')
-  home.once('ready-to-show', () => ((homePainted = true), reached('painted')))
+  home.once('ready-to-show', () => reached('painted'))
   home.once('show', () => void (reached('shown'), qaTrace('home', home!, { drawn: homeDrawn, url: home!.webContents.getURL() })))
   // The fill icon follows the window, however it was filled or brought back:
   // the green button, a drag, a tiling manager. Not while it glides.
@@ -2947,13 +2927,10 @@ function stickySize(width: number, height: number, at: Electron.Rectangle): { wi
  * itself when there are too many goals for cards of their own.
  */
 const GOAL_SIZE = { width: 308, height: 368 }
-/** As glass: the card fills it. */
-const GOAL_GLASS = { width: 268, height: 328 }
 const GOALS_SIZE = { width: 340, height: 400 }
-const GOALS_GLASS = { width: 300, height: 360 }
-/** A sticky's window as it is made, by its kind and material (stick). */
-const madeSize = (type: string, glass: boolean): { width: number; height: number } =>
-  type === 'goal' ? (glass ? GOAL_GLASS : GOAL_SIZE) : type === 'goals' ? (glass ? GOALS_GLASS : GOALS_SIZE) : type === 'today' ? { width: 280, height: 300 } : { width: 300, height: 220 }
+/** A sticky's window as it is made, by its kind (stick). */
+const madeSize = (type: string): { width: number; height: number } =>
+  type === 'goal' ? GOAL_SIZE : type === 'goals' ? GOALS_SIZE : type === 'today' ? { width: 280, height: 300 } : { width: 300, height: 220 }
 /**
  * A card's own paper width, the one width its pill and the card opened out of it both take (21 Nov: "make pill width
  * same as card"): a goal's card and the goals' are their design width, always; Today and a note keep the width they
@@ -2964,7 +2941,7 @@ function cardWide(key: string): number {
   const inset = insetOf(key)
   const room = inset.left + inset.right
   const type = key.slice(0, key.indexOf(':'))
-  const made = madeSize(type, builtGlass.get(key) === true).width - room
+  const made = madeSize(type).width - room
   if (type === 'goal' || type === 'goals') return made
   const saved = stuckAs(key)?.bounds?.width
   return saved ? Math.round(Math.max(220 - room, Math.min(480 - room, saved))) : made
@@ -3207,13 +3184,13 @@ ipcMain.handle('beacon:peek:now', (event) => {
   const key = keyOfSticky(BrowserWindow.fromWebContents(event.sender))
   return key ? (peekSaid.get(key) ?? null) : null
 })
-/** Whether a card is a pill now: folded (its “–”, ⌃⌥⌘H, or made as one), or peeking by the clock's “Tuck away”. */
+/** Whether a card is a pill now: folded (its “–”, the menu bar's fold, or made as one), or peeking by the clock's “Tuck away”. */
 const pillWanted = (key: string): boolean => stuckAs(key)?.pill === true || ruled.get(key) === 'peek'
-/** The open cards on the desk: what ⌃⌥⌘H folds. */
+/** The open cards on the desk: what the menu bar's fold folds. */
 const openCards = (): string[] => [...stickies].filter(([key, win]) => !win.isDestroyed() && stickyUp(key) && !pillWanted(key)).map(([key]) => key)
-/** What ⌃⌥⌘H last folded, opened again by the next press. */
+/** What the fold last folded, opened again by the next. */
 let foldedByKey: string[] = []
-/** ⌃⌥⌘H: every open card folded into its pill; pressed again with none open, the ones it folded open again. */
+/** The menu bar's fold: every open card folded into its pill; pressed again with none open, the ones it folded open again. */
 function foldDesk(): void {
   const open = openCards()
   const back = open.length ? [] : foldedByKey
@@ -3339,10 +3316,9 @@ ipcMain.on('stack:new-note', (event) => {
   const key = `capture:${id}`
   const { area } = stackPlaces()
   const at = from.getBounds()
-  const glass = stickyGlass() && !nativeTheme.prefersReducedTransparency
-  const size = madeSize('capture', glass)
+  const size = madeSize('capture')
   // The card's own frame, without the clear room a paper card's window keeps round it (insetOf).
-  const room = glass ? 0 : 20
+  const room = 20
   const plusY = at.y + at.height - PLUS_H
   const y = Math.max(area.y, Math.min(plusY - Math.round(size.height / 3), area.y + area.height - size.height))
   const x = stackSide === 'right' ? Math.round(area.x + area.width * 0.62 - size.width / 2) : Math.round(area.x + area.width * 0.38 - size.width / 2)
@@ -3497,9 +3473,8 @@ function shapeCard(key: string, win: BrowserWindow, lay = true): void {
       peekSaid.set(key, peek)
       win.webContents.send('beacon:peek', peek, byKey)
       // A pill has its own lift, drawn in its page; the clear room round it lets clicks through.
-      if (builtGlass.get(key)) (win.setHasShadow(false), passThrough(win, true))
       win.setMinimumSize(1, 1)
-      // As wide as its card, plus its clear room: past a card's own most (showCard) on glass.
+      // As wide as its card, plus its clear room.
       win.setMaximumSize(4000, 4000)
     }
     if (lay) layStack()
@@ -3514,7 +3489,7 @@ function shapeCard(key: string, win: BrowserWindow, lay = true): void {
   const tab = spot ?? { ...win.getBounds(), width: TAB_W, height: TAB_H }
   const pill = pillWindow(tab)
   if (!beaconHeld.has(key)) {
-    // Opened by your hand (pinned, ⌃⌥⌘H) or by the clock: its whole card at its own place, at once.
+    // Opened by your hand (pinned, the menu bar's fold) or by the clock: its whole card at its own place, at once.
     showCard(key, win, rest)
     if (lay) layStack()
     return
@@ -3584,7 +3559,6 @@ function showCard(key: string, win: BrowserWindow, at: Electron.Rectangle): void
   stopPeek(key)
   peekSaid.delete(key)
   win.webContents.send('beacon:peek', null, byKey)
-  if (builtGlass.get(key)) (win.setHasShadow(true), passThrough(win, false))
   win.setMinimumSize(214, 124)
   win.setMaximumSize(486, 526)
   placed.set(win, { x: at.x, y: at.y })
@@ -4044,16 +4018,13 @@ function keepPlace(at: { x: number; y: number }): void {
  * from the system's setting, fresh each time, as it can change at any moment.
  */
 const naturalScrolling = (): boolean => !['0', 'false', 'NO'].includes(String(systemPreferences.getUserDefault('com.apple.swipescrolldirection', 'string') ?? ''))
-/** Wheel deltas turned the way the fingers went. */
-const fingersWay = (dx: number, dy: number): [number, number] => (process.platform === 'darwin' && naturalScrolling() ? [-dx, -dy] : [dx, dy])
 
 /**
  * Thrown: the box glides along the way given until it is flush with the
  * screen's edge, and rests there. One curve from start to end on the
- * display's own frames, easing out: off at about the fingers' speed (`speed`,
- * px a ms, from a flick), slowing to a stop, never past and back. From the
- * wheel, the way is turned the fingers' way first. At once with Motion off or
- * Reduce motion.
+ * display's own frames, easing out, slowing to a stop, never past and back.
+ * Only stepping aside throws it now (the keys and the flick were cut). At once
+ * with Motion off or Reduce motion.
  */
 let throwing: (() => void) | null = null
 /** The throw under way stops where it is, and forgets where it was going, so a later hide never lands it there. */
@@ -4063,7 +4034,6 @@ function stopThrow(): void {
 }
 function throwBox(win: BrowserWindow, dx: number, dy: number, speed = 0, aside = false): void {
   if (win.isDestroyed() || (!dx && !dy)) return
-  if (speed > 0) [dx, dy] = fingersWay(dx, dy)
   if (pending?.win === win) (arriving?.(), settle())
   const from = win.getBounds()
   const display = screen.getDisplayMatching(from)
@@ -5542,110 +5512,6 @@ function createTray(): void {
   whenChanged(updateTray)
 }
 
-let tempusDrawn: { key: string; images: Electron.NativeImage[] } | null = null
-
-/** Draw the four Tempus rows in the main window's page, then put them in the menu. */
-async function drawTempus(key: string, rows: { label: string; share: number }[], dots: boolean, widest: string[]): Promise<void> {
-  const page = home && !home.isDestroyed() && homePainted ? home.webContents : null
-  if (!page) return
-  const urls = (await page.executeJavaScript(`(${tempusRows.toString()})(${JSON.stringify([rows, dots, widest])})`).catch(() => null)) as string[] | null
-  if (!urls?.length) return
-  tempusDrawn = { key, images: urls.map((url) => {
-    // Drawn at twice the size for a sharp Retina menu: said so, or the Mac shows it twice as big.
-    const image = nativeImage.createFromBuffer(Buffer.from(url.split(',')[1], 'base64'), { scaleFactor: 2 })
-    image.setTemplateImage(true)
-    return image
-  }) }
-  updateTray()
-}
-
-/**
- * Run in a page: each row as a PNG as wide as the menu's widest words, in the
- * menu's own font, black on clear so macOS can colour it as a template.
- */
-function tempusRows([rows, dots, widest]: [{ label: string; share: number }[], boolean, string[]]): string[] {
-  const scale = 2
-  const font = '13px -apple-system, system-ui'
-  const measure = document.createElement('canvas').getContext('2d')!
-  measure.font = font
-  // Across the menu's full width, the percent at its right edge with the menu's
-  // own shortcuts; as tall as a line of menu text, so the menu's padding makes
-  // it a row like the others rather than a taller, blown-up one.
-  const width = Math.ceil(Math.max(260, ...widest.map((words) => measure.measureText(words).width)))
-  const height = 16
-  return rows.map(({ label, share }) => {
-    const canvas = document.createElement('canvas')
-    canvas.width = width * scale
-    canvas.height = height * scale
-    const pen = canvas.getContext('2d')!
-    pen.scale(scale, scale)
-    pen.font = font
-    pen.textBaseline = 'middle'
-    pen.fillStyle = '#000'
-    pen.fillText(label, 0, height / 2)
-    // “83% gone”: the words say it is time used up, never a goal's progress.
-    const said = `${Math.round(share * 100)}% gone`
-    pen.textAlign = 'right'
-    pen.fillText(said, width, height / 2)
-    // The track runs from after the longest row name to before the widest percent.
-    const from = Math.max(...rows.map((row) => measure.measureText(row.label).width)) + 14
-    const to = width - measure.measureText('100% gone').width - 14
-    if (dots) {
-      const count = Math.max(8, Math.floor((to - from) / 11))
-      const lit = Math.round(share * count)
-      const step = (to - from) / count
-      for (let n = 0; n < count; n++) {
-        const x = from + step * n + step / 2
-        pen.beginPath()
-        pen.arc(x, height / 2, 3, 0, Math.PI * 2)
-        if (n < lit) {
-          pen.globalAlpha = 1
-          pen.fill()
-        } else {
-          pen.globalAlpha = 0.55
-          pen.lineWidth = 1.2
-          pen.stroke()
-        }
-      }
-    } else {
-      const bar = (end: number, alpha: number): void => {
-        pen.globalAlpha = alpha
-        pen.beginPath()
-        pen.roundRect(from, height / 2 - 2.5, Math.max(5, end - from), 5, 2.5)
-        pen.fill()
-      }
-      bar(to, 0.28)
-      if (share > 0) bar(from + (to - from) * share, 1)
-    }
-    pen.globalAlpha = 1
-    return canvas.toDataURL('image/png')
-  })
-}
-
-/**
- * A bar for the menu, 80 by 6 points, drawn as a template image so macOS
- * colours it to suit a light or dark menu: the part gone solid, the rest faint.
- */
-function tempusBar(share: number): Electron.NativeImage {
-  const scale = 2
-  const [width, height] = [80 * scale, 6 * scale]
-  const radius = height / 2
-  const filled = Math.round(Math.min(1, Math.max(0, share)) * width)
-  const pixels = Buffer.alloc(width * height * 4)
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      // Rounded ends: how far a pixel's centre is inside the capsule, as cover.
-      const cx = Math.min(Math.max(x + 0.5, radius), width - radius)
-      const inside = radius - Math.hypot(x + 0.5 - cx, y + 0.5 - radius)
-      const cover = Math.min(1, Math.max(0, inside + 0.5))
-      const alpha = Math.round(cover * (x < filled ? 255 : 70))
-      pixels.writeUInt32LE(alpha << 24 >>> 0, (y * width + x) * 4)
-    }
-  }
-  const image = nativeImage.createFromBitmap(pixels, { width, height, scaleFactor: scale })
-  image.setTemplateImage(true)
-  return image
-}
 
 /**
  * The menu bar: how many reviews are due beside the icon, and "Safe" while
@@ -5666,8 +5532,8 @@ function updateDock(): void {
   app.dock.setMenu(
     Menu.buildFromTemplate([
       { label: 'Quick capture', click: () => void (prompt?.isFocused() || toggleWindow()) },
-      // A fresh box, as ⌘N in it makes one: whatever was in it can be brought back.
-      { label: 'New note', click: newNote },
+      // A page in Writing, as the File menu's "New note" makes one.
+      { label: 'New note', click: () => inHome('haligtree:new-page') },
       // Apart from quick capture, which stays free: as the File menu and ⌥⌘. have it.
       { label: 'New note in a small window', click: () => smallWindows?.open(null) },
       { label: 'Today', click: () => sendHome('view', 'today', undefined, 'window') },
@@ -5688,7 +5554,6 @@ function appMenu(): void {
     name: APP_NAME,
     captureKey: chordFor('⌘.'),
     capture: () => void (prompt?.isFocused() || toggleWindow()),
-    newNote,
     smallNote: () => smallWindows?.open(null),
     smallKey: chordFor('⌥⌘.'),
     inHome,
@@ -5698,12 +5563,6 @@ function appMenu(): void {
     safeKey: chordFor('⌥⌘S'),
     safeMode: () => (toggleSafeMode(), updateTray())
   })
-}
-
-/** Quick capture on a fresh box: shown, then told ⌘N, the key that starts one over there. */
-function newNote(): void {
-  if (!prompt?.isVisible()) toggleWindow()
-  void prompt?.webContents.executeJavaScript(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', metaKey: true }))`).catch(() => undefined)
 }
 
 /**
@@ -5743,9 +5602,6 @@ function updateTray(): void {
     if (image) (tray.setImage(image), (trayWorn = wear))
   }
   tray.setToolTip(`${SANDBOX ? `${APP_NAME} sandbox` : `${APP_NAME} · ${nameOf(here())}`}${tasks ? ` · ${plural(tasks, 'task')} due now` : ''}${due ? ` · ${due} to review` : ''}${safe ? ' · safe mode on' : ''}`)
-  // Tempus: how far through the day, week, month and year, each a drawn bar
-  // of one width, so the four line up whatever their words.
-  const time = tempus()
   const hidden = safe || gate().held
   const marked = nextMilestones()
   // The nearest three: the rest are a click away in the app.
@@ -5757,14 +5613,6 @@ function updateTray(): void {
     // taller and narrower, rather than one long line setting its width.
     return { label: name, sublabel: `${when}  ·  ${percent(wayThrough(goal.goalFrom, goal.goalAt))} of the time gone`, click: () => sendHome('goal', goal.id, undefined, 'window') }
   })
-  // Each row as one picture the menu's width: the unit at the left, the bar or
-  // dots across, the percent at the right edge. Drawn by a page, since the
-  // main process cannot set text; until it is, the plain bar stands in.
-  // Said as time passing, under a heading of their own, so they are never read as the goal's bars above.
-  const rows = (['day', 'week', 'month', 'year'] as const).map((unit) => ({ label: unit === 'day' ? 'Today' : `This ${unit}`, share: Math.round(time[unit] * 100) / 100 }))
-  const widest = [...goalItems.flatMap((item) => [item.label ?? '', item.sublabel ?? '']), 'Import from Obsidian or Notion…']
-  const tempusKey = JSON.stringify([rows, tempusDots(), widest])
-  if (tempusDrawn?.key !== tempusKey) void drawTempus(tempusKey, rows, tempusDots(), widest)
   // What the menu bar used to say beside its counts, each on its own line here.
   const now: Electron.MenuItemConstructorOptions[] = [
     ...(tasks ? [{ label: `${plural(tasks, 'task')} due now`, click: () => sendHome('view', 'today', undefined, 'window') }] : []),
@@ -5799,16 +5647,6 @@ function updateTray(): void {
       // A note apart from quick capture, as the File menu, the Dock and ⌥⌘. have it.
       { label: 'New note in a small window', accelerator: chordFor('⌥⌘.'), click: () => smallWindows?.open(null) },
       { label: 'Close the day…', click: () => inHome('haligtree:close-day') },
-      // How far through the day, week, month and year: a look away, not in the way.
-      {
-        label: 'Time gone',
-        submenu: (['day', 'week', 'month', 'year'] as const).map((unit, at) => {
-          const drawn = tempusDrawn?.key === tempusKey ? tempusDrawn.images[at] : null
-          // The words drawn in the picture, kept as its tooltip so a probe (and a reader) can find them.
-          const words = `${rows[at].label}  ${Math.round(rows[at].share * 100)}% gone`
-          return drawn ? { label: '', icon: drawn, enabled: false, toolTip: words } : { label: `${rows[at].label}: ${percent(time[unit])} gone`, icon: tempusBar(time[unit]), enabled: false, toolTip: words }
-        })
-      },
       // The book open now, ticked, and the way to each of the others.
       {
         label: SANDBOX ? 'Book: Sandbox' : `Book: ${nameOf(here())}`,
@@ -5822,15 +5660,6 @@ function updateTray(): void {
           { label: 'New book…', enabled: !SANDBOX, click: () => inHome('haligtree:book-new') },
           // The sandbox is someone else's book, never one of yours: its own line, as in the sidebar's menu. In it, the way back is at this menu's top.
           ...(SANDBOX ? [] : [{ label: 'Open the sandbox…', click: () => openSandbox() }, { label: 'Restore from a backup…', click: () => void restore() }])
-        ]
-      },
-      {
-        label: 'Import',
-        submenu: [
-          { label: 'From Obsidian or Notion…', click: () => void importVault() },
-          { label: 'From Apple Notes…', click: () => inHome('haligtree:import-folders', { from: 'Apple Notes' }) },
-          { label: 'Files, Anki Decks or CSV…', click: () => void importFiles() },
-          ...(SANDBOX ? [] : [{ type: 'separator' as const }, { label: 'Into another book…', click: () => inHome('haligtree:book-import') }])
         ]
       },
       { type: 'separator' },
@@ -5848,7 +5677,7 @@ function updateTray(): void {
           // What is on the desk, each by name with what it is now: chosen, a pill opens and stays, an open card folds.
           ...(safe ? [] : deskLines()),
           // Only with a sticky out to tidy; the key does nothing then either.
-          ...(!safe && stickiesOut() > 0 ? [{ label: 'Tidy them', accelerator: chordFor('⌃⌥⌘T'), click: () => void tidyStickies() }] : []),
+          ...(!safe && stickiesOut() > 0 ? [{ label: 'Tidy them', click: () => void tidyStickies() }] : []),
           ...(canUntidy() ? [{ label: 'Put them back', click: untidyStickies }] : []),
           ...(canPutBack() && takenDown ? [{ label: takenDown.title ? `Put back ${quoted(takenDown.title, 28)}` : 'Put back the sticky', click: putStickyBack }] : [])
         ]
@@ -5860,7 +5689,7 @@ function updateTray(): void {
   if (process.env.HALIGTREE_QA_AWAY) (globalThis as { trayTitle?: string }).trayTitle = title
   if (process.env.HALIGTREE_QA_AWAY) (globalThis as { trayMenu?: unknown }).trayMenu = template.flatMap((item) => [item, ...((Array.isArray(item.submenu) ? item.submenu : []) as Electron.MenuItemConstructorOptions[])]).map((item) => ({ type: item.type ?? 'normal', label: item.label ?? '', sublabel: item.sublabel ?? '', toolTip: item.toolTip ?? '', enabled: item.enabled !== false, checked: item.checked === true, drawn: !!item.icon && !item.label }))
   // Told of every change, it builds the menu again only when what it says changed: a hundred moved to the Bin build it once, not a hundred times.
-  const shape = JSON.stringify([template, goals.slice(0, 3).map((goal) => goal.id), tempusDrawn?.key === tempusKey], (key, value) => (key === 'icon' ? !!value : value))
+  const shape = JSON.stringify([template, goals.slice(0, 3).map((goal) => goal.id)], (key, value) => (key === 'icon' ? !!value : value))
   if (shape === trayShape) return
   trayShape = shape
   const menu = Menu.buildFromTemplate(template)
@@ -6030,7 +5859,7 @@ app.whenReady().then(() => {
   registerPdfText()
   registerUnderstand()
   registerStudyAi(aiStudyOn)
-  registerLongNames(nameLongOn, aiStudyOn, () => (home && !home.isDestroyed() ? home : null))
+  registerLongNames(aiStudyOn, () => (home && !home.isDestroyed() ? home : null))
   registerServices()
   void registerShare()
   registerIphone()
@@ -6217,33 +6046,6 @@ app.whenReady().then(() => {
     seed = text
     if (!prompt?.isVisible() || !prompt.isFocused()) toggleWindow()
     if (prompt && !prompt.webContents.isLoading()) (prompt.webContents.send('box:seed', text), (seed = null))
-  })
-  // ⌘ and a two-finger flick, or ⌃⌥ and an arrow, in the box: thrown that way.
-  ipcMain.on('box:throw', (event, dx: unknown, dy: unknown, speed: unknown) => {
-    const win = BrowserWindow.fromWebContents(event.sender)
-    // A small window too: "is there a reason cmd+swipe doesnt also move it away" (16 Nov).
-    if (win && (win === prompt || isSmall(win))) throwBox(win, Number(dx) || 0, Number(dy) || 0, Number(speed) || 0)
-  })
-  // ⌘ and two fingers moving slowly: the window goes with them, kept on the screen.
-  ipcMain.on('box:nudge', (event, dx: unknown, dy: unknown) => {
-    const win = BrowserWindow.fromWebContents(event.sender)
-    if (!win || win.isDestroyed() || (win !== prompt && !isSmall(win))) return
-    if (win === prompt) stopThrow()
-    else stopAside(win)
-    if (pending?.win === win) (arriving?.(), settle())
-    const from = win.getBounds()
-    const [x, y] = fingersWay(Number(dx) || 0, Number(dy) || 0)
-    const to = onScreen({ ...from, x: from.x + x, y: from.y + y }, win === prompt ? BOX_ABOVE : 0)
-    win.setPosition(to.x, to.y)
-  })
-  // Let go slowly: it stays there, remembered for this screen as a throw is.
-  ipcMain.on('box:rest', (event) => {
-    const win = BrowserWindow.fromWebContents(event.sender)
-    if (!win || win !== prompt || win.isDestroyed()) return
-    const at = win.getBounds()
-    lastBounds = at
-    anchor = { y: at.y, became: at.y }
-    keepSpot(screen.getDisplayMatching(at).id, at)
   })
   // An undone send: the box back if it had gone, left as it is if it is up.
   ipcMain.on('prompt:reveal', () => void (!(prompt?.isVisible() && prompt.isFocused()) && toggleWindow()))
@@ -6767,7 +6569,7 @@ app.whenReady().then(() => {
     if (!win || !key || typeof tier !== 'string' || typeof id !== 'string') return
     const card = cardOf(win.getBounds(), insetOf(key))
     sendHome(tier, id, undefined, 'window')
-    growFrom(home, card, { title: String(title ?? ''), tint: stuckAs(key)?.tint, round: builtGlass.get(key) ? 10 : 8 })
+    growFrom(home, card, { title: String(title ?? ''), tint: stuckAs(key)?.tint, round: 8 })
     if (alt) takeDownSticky(win, String(title ?? ''))
   })
   ipcMain.on('stickies:tidy', (event) => void tidyStickies(event.sender))
@@ -6845,29 +6647,6 @@ app.whenReady().then(() => {
     const voice = front && ![...stickies.values()].includes(front) ? front : prompt
     if (shown !== stickiesShown && voice && !voice.isDestroyed()) voice.webContents.send('stickies:shown', shown)
     stickiesShown = shown
-    // Glass or not is how a window is made: one made the other way is made again, in place.
-    const glass = stickyGlass() && !nativeTheme.prefersReducedTransparency
-    for (const [key, win] of [...stickies]) {
-      if (win.isDestroyed() || builtGlass.get(key) === glass) continue
-      const [type, ...rest] = key.split(':')
-      // The card stays where it was, the same size: as paper it has room round it, as glass none.
-      const at = cardFrame(key, win)
-      builtGlass.set(key, glass)
-      // The old one stays until the new one is on screen, then fades out as it fades in: one card changing its
-      // material. Faded at once, every card was gone until its new page had drawn (a blink in a built run, seconds
-      // in a development one, where pages compile as they load: "my stickies disappear when I pick Paper").
-      stickies.delete(key)
-      leaving.add(win)
-      quietly.add(key)
-      stick(type, rest.join(':'), true, at)
-      const made = stickies.get(key)
-      if (!made || made === win || made.isDestroyed() || !win.isVisible()) fadeOutSticky(win)
-      else {
-        const swap = (): void => fadeOutSticky(win)
-        made.once('show', swap)
-        made.once('closed', swap)
-      }
-    }
     applyStickies()
     updateTray()
   })
@@ -6880,42 +6659,6 @@ app.whenReady().then(() => {
     byHand(String(key))
     if (!stickyPrefs().shown) return void showStickies(true)
     applyStickies()
-  })
-  // Pointed at, a sticky's window rises a few points, as a card picked off the
-  // desk does, and sets down again once the pointer has left it. The pointer is
-  // watched from here rather than the page, so the rise itself, slipping the
-  // window out from under a pointer near its foot, never counts as leaving.
-  const RISE = 6
-  const lifted = new WeakMap<BrowserWindow, { x: number; y: number }>()
-  ipcMain.on('sticky:lift', (event) => {
-    const win = BrowserWindow.fromWebContents(event.sender)
-    if (!win || win.isDestroyed() || stillness() || lifted.has(win) || held.has(win)) return
-    // A pill, or a card grown out of one, stays where the stack has it.
-    const key = keyOfSticky(win)
-    if (key && (peeking.has(key) || fromPill.has(key))) return
-    const rest = win.getBounds()
-    lifted.set(win, { x: rest.x, y: rest.y })
-    let rising = true
-    // Set down once the page says the pointer has gone from it (sticky:pointer), heard as it happens.
-    // The page asks for the lift only from above the window's foot (lib/card-pointer.ts), so the rise
-    // itself never slips the window out from under the pointer.
-    const settle = (): void => {
-      if (rising || win.isDestroyed() || onCard(win) || !lifted.has(win)) return
-      done()
-      // Dragged while up: wherever you put it is its place now.
-      if (!ours(win)) return
-      const from = win.getBounds().y
-      glide(win, LIFT_MS, (t) => ({ x: rest.x, y: Math.round(from + (rest.y - from) * outQuint(t)) }))
-    }
-    const unhear = hearPointer(win, settle)
-    // Called off: how far up it stands now, so a hand that takes it judges the guides by its place, not its rise.
-    const done = (): number => (unhear(), lifted.delete(win), unlift.delete(win), win.isDestroyed() ? 0 : Math.max(0, rest.y - win.getBounds().y))
-    // Picked up: wherever your hand puts it is its place, never set back down where it rose from.
-    unlift.set(win, done)
-    placed.set(win, { x: rest.x, y: rest.y })
-    // Up first, then set down if the pointer went meanwhile: a set-down starting mid-rise would fight it.
-    // The same length and curve as a paper card's lift in its page (LIFT_MS), so glass and paper feel one material.
-    glide(win, LIFT_MS, (t) => ({ x: rest.x, y: rest.y - Math.round(RISE * outQuint(t)) }), () => ((rising = false), settle()))
   })
   // Its corner grip: the window is not resizable (see stick), so the size is set
   // here, once a frame at most (the page sends no more). Pulled past its least or
@@ -6981,7 +6724,7 @@ app.whenReady().then(() => {
       skipTaskbar: true,
       hasShadow: false,
       enableLargerThanScreen: true,
-      // Blurring on, the desktop behind goes soft, as a note's page does behind
+      // "Blur private notes" on, the desktop behind goes soft, as a note's page does behind
       // the viewer in a window; the page's own dim lies over it either way.
       ...(blurOn() ? { vibrancy: 'fullscreen-ui' as const, visualEffectState: 'active' as const } : {}),
       show: false,
@@ -7859,13 +7602,13 @@ app.whenReady().then(() => {
     take('⇧⌘.', () => void areaIntoBox())
     // Safe mode's ⌥⌘S is the menu bar's (app-menu.ts), not the whole Mac's: taken here, it was VS Code's and Xcode's “Save All” too.
     take('⌃⌥⌘N', keyed(() => showStickies()))
-    take('⌃⌥⌘T', keyed(() => void tidyStickies()))
-    // Every open card folded into its pill at the edge, or the ones it folded opened again.
-    take('⌃⌥⌘H', keyed(foldDesk))
-    // Ten more minutes on the session or break running, from anywhere; the pill rolls its time up and says so.
-    take('⌃⌥⌘=', () => void extendRunning(10 * 60_000))
-    // A bare focus session from anywhere, no task first: ⌘K opens on “Start focus”'s lengths.
-    take('⌃⌥⌘S', askFocus)
+    // Only while the timer is on (Settings, Focus): off, these two keys stay every other app's.
+    if (focusToolsOn()) {
+      // Ten more minutes on the session or break running, from anywhere; the pill rolls its time up and says so.
+      take('⌃⌥⌘=', () => void extendRunning(10 * 60_000))
+      // A bare focus session from anywhere, no task first: ⌘K opens on “Start focus”'s lengths.
+      take('⌃⌥⌘S', askFocus)
+    }
     // Record a meeting from anywhere; while one records, the same key notes the moment.
     take('⌃⌥⌘M', () => void startMeeting())
     // Collect what I copy, on or off, from anywhere: on, into a new note in the Inbox (collect.ts).

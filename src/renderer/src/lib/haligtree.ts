@@ -10,15 +10,14 @@ import type { Bucket } from '../../../main/study'
 import type { Counts, SpanName } from '../../../main/counts'
 import { nameWithoutTags, tagsIn as tagWords } from '../../../main/tag-words'
 // The main process's own shapes, read from where they are made: type only, no code of main's comes along.
-// Settings is every setting as main keeps them (DEFAULTS), GiphyPin a GIF from Giphy kept downloaded.
+// Settings is every setting as main keeps them (DEFAULTS).
 import type { Media, Moment, MomentKind } from '../../../main/celebrate'
-import type { GiphyMedia } from '../../../main/giphy'
 import type { Mood, Scene } from '../../../main/scenery'
 import type { LogEntry } from '../../../main/session-log'
-import type { Pin as GiphyPin, Settings } from '../../../main/haligtree'
+import type { Settings } from '../../../main/haligtree'
 import type { FutureNote } from '../../../main/future-notes'
 import { wearBarHidden } from './bar-hidden'
-export type { GiphyMedia, GiphyPin, LogEntry, MomentKind, Mood, Scene, Settings }
+export type { LogEntry, MomentKind, Mood, Scene, Settings }
 
 /**
  * The main process's `haligtree:` channels, typed. One generic bridge in the
@@ -356,8 +355,6 @@ export const haligtree = {
   // The sidebar's side kept where the first frame can read it (home.tsx), as the theme is (theme.ts): settings come
   // back from main only after that frame, and a sidebar drawn left first then glided to the right on every start.
   settings: () => call<Settings>('settings').then((now) => { lastSettings = now; try { localStorage.setItem('sidebar-side', now.sidebarSide) } catch { /* only a head start */ } return now }),
-  /** Apps and pages notes came from, once that switch is on. */
-  captureFromStat: () => call<{ apps: { name: string; n: number }[]; pages: { url: string; n: number }[] }>('captures:from-stat'),
   setSettings: (patch: Partial<Settings>) => call<Settings>('settings:set', patch),
   /** Every language the spellchecker knows, and the ones it is using. */
   spellingLanguages: () => call<{ all: string[]; on: string[] }>('spelling:languages'),
@@ -392,18 +389,6 @@ export const haligtree = {
   celebrationPicks: () => call<Partial<Record<MomentKind, Media[]>>>('celebrations:picks'),
   /** A sticky's list just done: its celebration, or null when none may show now. */
   stickyDone: (id: string) => call<Moment | null>('celebrations:sticky', id),
-  /** A GIF from Giphy for a card now, or null to play what it would anyway. */
-  celebrationGiphy: () => call<GiphyMedia | null>('celebrations:giphy'),
-  /** The day's Giphy results with their still pictures, to star; why there are none, if none. */
-  giphyList: () => call<{ gifs: { id: string; title: string; still: string }[]; why?: 'off' | 'key' | 'offline' | 'failed' }>('celebrations:giphy:list'),
-  /** One of them, downloaded, to see in a card. */
-  giphyOne: (id: string) => call<GiphyMedia | null>('celebrations:giphy:one', id),
-  /** Giphy searched with words of your own, for a moment's row in Settings. */
-  giphySearch: (words: string) => call<{ gifs: { id: string; title: string; still: string }[]; why?: 'key' | 'offline' | 'failed' | 'none' }>('celebrations:giphy:search', words),
-  /** One of those, downloaded: what to save as the pin, and what to see in a card. */
-  giphyPick: (id: string) => call<{ pin: GiphyPin; media: GiphyMedia } | null>('celebrations:giphy:pick', id),
-  /** The GIF pinned for this kind of moment, ready to play (offline too), or null. */
-  giphyPinned: (kind: MomentKind) => call<GiphyMedia | null>('celebrations:giphy:pinned', kind),
   /** GIFs, pictures or clips, picked in the system's own chooser. */
   celebrationFiles: () => call<string[]>('celebrations:choose'),
   // Up for private, down for not, from whichever menu or button switched it.
@@ -1105,10 +1090,10 @@ export function useAppearance(): void {
     document.documentElement.dataset.bars = settings.progressBars ?? 'line'
     document.documentElement.dataset.folders = settings.folderLook ?? 'mac'
     document.documentElement.toggleAttribute('data-noblur', settings.blur === false)
-    // Dimming a window you leave is its own choice, off to start; off, nothing dims, the quick capture box included.
-    document.documentElement.toggleAttribute('data-nodim', settings.blur === false || settings.dimAway !== true)
-    // Quick capture (the window with no view of its own) keeps its full strength when you leave it, if you say so.
-    document.documentElement.toggleAttribute('data-box-nodim', settings.boxDim === false && !new URLSearchParams(window.location.search).get('view'))
+    // Dimming a window you leave is its own choice, off to start. Quick capture (the window with no view of its own)
+    // dims by its own: “When you click away” set to Dim.
+    const box = !new URLSearchParams(window.location.search).get('view')
+    document.documentElement.toggleAttribute('data-nodim', box ? settings.boxDim !== true : settings.dimAway !== true)
     // Inherited by every editor and field below; on, each keeps its own say.
     if (settings.spellcheck === false) document.documentElement.spellcheck = false
     else document.documentElement.removeAttribute('spellcheck')
@@ -1138,10 +1123,9 @@ export const focusToolsShown = (): boolean => lastSettings?.focusTools === true
 /** Whether private notes wait for Touch ID, as this window last read it: null until it has read the settings. */
 export const privateLockSet = (): boolean | null => (lastSettings ? lastSettings.privateLock === true : null)
 /**
- * How many days back the Inbox lists open captures (Settings' “Inbox shows”, 0
- * for everything), for a component: drawn again when it changes, and right
- * from the first frame once this window has read the settings.
+ * How many days back the Inbox lists open captures: 0, every one. “Put away captures I haven't sorted after” is what
+ * keeps the Inbox short; “Start fresh…” puts away those from before a day.
  */
-export const useInboxDays = (): number => (useLive(haligtree.settings, lastSettings)?.inboxDays ?? 7)
+export const useInboxDays = (): number => 0
 /** The same, for a component: drawn again when it is turned on or off. */
 export const useFocusTools = (): boolean => useLive(haligtree.settings, null as Settings | null)?.focusTools === true

@@ -221,15 +221,6 @@ chapters.first = async () => {
     await settle(800)
     see('the first note holds its title and line', /My first week/.test(await noteText()) && /starts here/.test(await noteText()), await noteText())
   })
-  await step('Settings › Reader card counts both notes', async () => {
-    // A thought caught in the welcome and a page in Writing: the card's “A hundred notes” says 2 of 100, never only
-    // the Inbox's 1 (13 Dec long run: “1 of 100” in a book of four notes).
-    await openSettings('Reader card')
-    const far = await h.locator('[data-stamp="A hundred notes"]').first().innerText().catch(() => '')
-    const n = Number((/([\d,]+) of 100/.exec(far)?.[1] ?? '0').replace(/,/g, ''))
-    see('“A hundred notes” counts the welcome’s thought and the Writing page', n >= 2, far.replace(/\s+/g, ' '))
-    await keys('Escape')
-  }, { skip: true })
 }
 
 /** A small orange picture, as a PNG's bytes: what a person copies from another app and pastes. */

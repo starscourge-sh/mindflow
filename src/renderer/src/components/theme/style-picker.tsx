@@ -33,7 +33,7 @@ export function StylePicker({ className = '' }: { className?: string }): React.J
     set(next)
   }
   return (
-    <div role="radiogroup" aria-label="Style" className={`mf-style-pick ${className}`}>
+    <div role="radiogroup" aria-label="Drawing style" className={`mf-style-pick ${className}`}>
       {OPTIONS.map((one) => (
         <button key={one.style} type="button" role="radio" aria-checked={style === one.style} data-keep-soft={one.style === 'soft' ? '' : undefined} className={`mf-style-${one.style}`} onClick={() => pick(one.style)}>
           {one.label}

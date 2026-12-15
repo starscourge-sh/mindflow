@@ -192,7 +192,7 @@ export function DesignLanguage(): React.JSX.Element {
         </Part>
 
         <Part name="Page tabs" file="components/haligtree/tab-chips.tsx">
-          <Row label="TabChips" note="Plain or boxed, as Settings › Appearance › “Page tabs” has it; ← and → move along">
+          <Row label="TabChips" note="Plain pills; ← and → move along">
             <TabChips name="design-language" tabs={[{ value: 'one', label: 'Notes' }, { value: 'two', label: 'Tasks', count: 12 }, { value: 'three', label: 'Cards' }]} value={tab} onChange={setTab} />
           </Row>
         </Part>

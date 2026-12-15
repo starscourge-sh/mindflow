@@ -8,10 +8,8 @@ import { haligtree, type MomentKind } from '@/lib/haligtree'
 import { chime } from '@/lib/sound'
 import { EASE, shift, still } from '@/lib/motion'
 import { GrainFill, PAPER_INK, drawingFor } from './grain'
-import { sourceOf } from '../../../../main/moment-source'
 import type { Moment as MainMoment } from '../../../../main/celebrate'
 import { Tip, toast } from './ui'
-import { working } from './beam'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { readingNow } from '@/lib/read-aloud'
 
@@ -28,9 +26,7 @@ import { readingNow } from '@/lib/read-aloud'
 
 /** A milestone as main sends it (src/main/celebrate.ts), or a preview of one file in particular, from Settings. */
 export type Moment = MainMoment & { play?: Media }
-type Media = { url: string; video: boolean; name: string; sprite?: boolean
-  /** From Giphy: said so on the card, as its terms ask, with its still frame for when nothing should move. */
-  giphy?: true; still?: string; width?: number; height?: number }
+type Media = { url: string; video: boolean; name: string; sprite?: boolean }
 /** A sprite's size on screen, worked out from its own once it has loaded. */
 type Size = { width: number; height: number; pixel: boolean }
 
@@ -84,28 +80,13 @@ function pick(items: Media[]): Media | null {
 }
 
 /**
- * A GIF from Giphy, when it is on (main says null when it is not, or has no
- * key, or is offline). Never waited on for long: past three seconds the card
- * plays what it would have anyway, and the GIF is kept for the next one.
- */
-const fromGiphy = (): Promise<Media | null> =>
-  // The beam turns while it is fetched.
-  working(Promise.race([haligtree.celebrationGiphy().catch(() => null), new Promise<null>((done) => setTimeout(() => done(null), 3000))]))
-
-/**
- * What a card plays, as Settings › “What plays for each” says for its kind
- * (moment-source.ts): one given to it first (a file seen from Settings). Your
- * file is one of this kind's own, else any from the Celebrations folder.
- * Giphy is the GIF pinned for it, else a random one for your words, else
- * (offline) the folder. Nothing, or Haligtree's drawing: null, and the card
- * shows its paper drawing (Fallback).
+ * What a card plays: one given to it first, else one of this kind's own files,
+ * else any from the Celebrations folder. None: null, and the card shows its
+ * paper drawing (Fallback).
  */
 async function chooseMedia(moment: Moment, own: Media[], items: Media[]): Promise<Media | null> {
   if (moment.play) return moment.play
-  const source = sourceOf(moment.kind, await haligtree.settings().catch(() => ({})))
-  if (source === 'file') return pickOwn(moment.kind, own) ?? fromFolder(items)
-  if (source === 'giphy') return (await haligtree.giphyPinned(moment.kind).catch(() => null)) ?? (await fromGiphy()) ?? fromFolder(items)
-  return null
+  return pickOwn(moment.kind, own) ?? fromFolder(items)
 }
 
 /** One of the folder's files, looked at only now it is to play: a few tries past any gone or too large. */
@@ -408,11 +389,6 @@ function Card({ moment, media, origin, fill, docked = false, onDone, onTooLong }
   }, [media?.url])
 
   const quick = still() ? 0 : 1
-  // A GIF from Giphy is shown whole-ish, at its own shape (within reason), and
-  // with Motion off or Reduce motion as its still frame.
-  const giphy = !!media?.giphy && !broken
-  const tall = giphy && !fill && media?.width && media.height ? Math.round(Math.min(docked ? 140 : 220, Math.max(docked ? 96 : 130, ((docked ? 190 : 276) * media.height) / media.width))) : undefined
-  const frozen = giphy && quick === 0 && !!media?.still
   return (
     <motion.div
       role="status"
@@ -431,11 +407,9 @@ function Card({ moment, media, origin, fill, docked = false, onDone, onTooLong }
         ? 'pointer-events-auto absolute inset-0 flex cursor-pointer flex-col overflow-hidden rounded-[inherit] bg-popover text-popover-foreground select-none'
         : `pointer-events-auto relative ${docked ? 'w-full' : 'w-72'} cursor-pointer rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-(--mf-panel-shadow) select-none`}
     >
-      <div className={`relative overflow-hidden ${fill ? 'min-h-0 flex-1' : docked ? 'h-28 rounded-lg' : 'h-40 rounded-lg'}`} style={{ background: `color-mix(in oklab, ${moment.tint} 30%, var(--popover))`, height: tall }}>
+      <div className={`relative overflow-hidden ${fill ? 'min-h-0 flex-1' : docked ? 'h-28 rounded-lg' : 'h-40 rounded-lg'}`} style={{ background: `color-mix(in oklab, ${moment.tint} 30%, var(--popover))`}}>
         {media && !broken ? (
-          frozen ? (
-            <img src={media.still} alt="" draggable={false} onError={() => setBroken(true)} className="absolute inset-0 size-full object-cover" />
-          ) : media.video ? (
+          media.video ? (
             <video
               src={media.url}
               autoPlay
@@ -463,13 +437,7 @@ function Card({ moment, media, origin, fill, docked = false, onDone, onTooLong }
             <X className="size-3.5" />
           </button>
         </Tip>
-        {giphy && (
-          // Giphy's terms ask for this wherever one of theirs is shown.
-          <span data-giphy-attribution className="absolute bottom-1.5 left-1.5 rounded-[4px] bg-neutral-900 px-1.5 py-0.5 text-[0.625rem] leading-none font-semibold tracking-[0.02em] text-white">
-            Powered by GIPHY
-          </span>
-        )}
-        {media?.video && !broken && !giphy && (
+        {media?.video && !broken && (
           <Tip label={loud ? 'Sound off' : 'Sound on'}>
             <button type="button" tabIndex={-1} aria-label={loud ? 'Sound off' : 'Sound on'} className={`${OVER} right-1.5 bottom-1.5`} onClick={(event) => {
               event.stopPropagation()

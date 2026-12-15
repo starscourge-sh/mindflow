@@ -100,16 +100,6 @@ html:root[data-style='paper'] {
   background: transparent;
 }
 
-/* A glass sticky note is a window of its own: a hairline at its edge. */
-:root[data-style='paper'] body[data-sticky='glass']::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  border: 1px solid var(--mf-rule);
-  pointer-events: none;
-  z-index: 40;
-}
-
 /* The capture box: the note's bottom edge a hairline drawn inset, short of
    the window's rounded corners. */
 :root[data-style='paper'] .mf-faded[class*='border-b'] {

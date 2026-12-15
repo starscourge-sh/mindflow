@@ -8,11 +8,9 @@ import { CardAt, CarriedCard, DropWell, RoomAt } from '@/components/haligtree/ca
 import { useRemindersInStep } from '@/lib/reminders'
 import { useBackLine } from '@/lib/back-line'
 import { toolTakes } from '@/lib/tool-keys'
-import { askCaret, whatNote } from '@/lib/what-note'
 import { CameContext, cameSteps, type Came } from '@/components/haligtree/came-by'
 import { RecentView } from '@/components/haligtree/recent-view'
 import { wander } from '@/lib/wander'
-import { keyFor } from '@/lib/keys'
 import { useToday } from '@/lib/use-today'
 import { showInList } from '@/lib/show-in-list'
 import { TagColourPick } from './components/haligtree/tag-colour-pick'
@@ -90,11 +88,10 @@ import { matrixOnAll } from './components/haligtree/matrix-view'
 import { comingBack } from '@/lib/note-place'
 import { bucket, onToday, onTodayIn, picked, taskName } from './lib/tasks'
 import { stickOnDesktop } from './components/haligtree/sticky-note'
-import { AskKey, Count, Kbd, POP_ISLANDS, Toaster, sayNow, toast, refuse, typing, HELD, SoundToggle, quietly, askSure } from './components/haligtree/ui'
+import { AskKey, Count, Kbd, POP_ISLANDS, Toaster, sayNow, toast, refuse, typing, HELD, quietly, askSure } from './components/haligtree/ui'
 import { shownName } from '@/lib/haligtree'
 import { GrowFrom } from './components/haligtree/grow-from'
 import { TooltipProvider } from './components/ui/tooltip'
-import { SidePeek } from './components/haligtree/page-peeks'
 import { MenuPeek } from './components/haligtree/menu-peeks'
 import { useStickiesOut } from './lib/stickies-out'
 import { useReadsIn } from './lib/reads-in'
@@ -105,7 +102,7 @@ import { MoreBelow, Tip, showTopTitle, useTopTitle, Pressed, useEscapeLeavesEdit
 import { recordAsCapture } from '@/components/haligtree/voice-note'
 import { MEETING_WORDS, recordMeeting } from '@/lib/meeting'
 import { recordingsWithoutWords, transcribePage } from '@/lib/transcribe'
-import { Celebrations, tryCelebration } from '@/components/haligtree/celebrate'
+import { Celebrations } from '@/components/haligtree/celebrate'
 import MagnifierIcon from '@/components/ui/magnifier-icon'
 import GearIcon from '@/components/ui/gear-icon'
 import LayoutSidebarRightIcon from '@/components/ui/layout-sidebar-right-icon'
@@ -171,7 +168,6 @@ import { openDump } from '@/lib/sort-out'
 import { ReadSheet } from '@/components/haligtree/read-through'
 import { openCloseWeek } from '@/components/haligtree/close-week'
 import { FIT_CHOICES, FitsSheet, fitsHeard, openFits } from '@/components/haligtree/fits'
-import { openPlaybook } from '@/lib/playbook'
 import { menuShowing } from '@/lib/menu-keys'
 import { ArrowRight, ChevronRight, History } from '@/components/ui/icons'
 import { glideWay } from '@/lib/motion'
@@ -1319,17 +1315,6 @@ export function Home(): React.JSX.Element {
   // page shows. `until` null reaches back from now. Everything opened lately is the Recent page (⌥⌘Y).
   const [recent, setRecentState] = useState<{ until: string | null } | null>(null)
   const setRecent = (until: string | null | 'close'): void => setRecentState(until === 'close' ? null : { until })
-  // The "What" note, the few things you must remember (lib/what-note.ts): ⌥⌘W or ⌘K. Made on the first ask; asked for
-  // while it is open, back to where you were.
-  const openWhat = (): void => {
-    if (view.focus && view.focus === settings?.whatNote) return step(-1)
-    void whatNote().then(({ id, made }) => {
-      chime(made ? 'promote' : 'page')
-      askCaret(id)
-      open('article', id)
-      if (made) toast(`Made your “What” note, pinned on Home and in Writing: ${keyFor('⌥⌘W')} brings it back from anywhere in this window`)
-    })
-  }
   const toggleRecent = (): void => {
     const off = !!recent
     chime(off ? 'fold' : 'slide')
@@ -1722,8 +1707,6 @@ export function Home(): React.JSX.Element {
       </button>
     </Tip>
   )
-  // Page previews on pointing (peek.tsx), switched off in Settings.
-  useEffect(() => void document.documentElement.toggleAttribute('data-no-previews', settings?.pagePreviews === false), [settings?.pagePreviews])
   // Kept on screen while it slides back, then gone.
   const [peekMounted, setPeekMounted] = useState(false)
   const [peekIn, setPeekIn] = useState(false)
@@ -1801,12 +1784,11 @@ export function Home(): React.JSX.Element {
     sayNow(haligtree.setSettings({ safeMode: on }), on ? 'Safe mode on: nothing comes up on its own' : 'Safe mode off', () => void haligtree.setSettings({ safeMode: !on }))
   }
 
-  // Blurring, beside Safe mode: private words blurred, the dim when you leave
-  // the window, words arriving from a soft blur. One switch for all of it.
+  // "Blur private notes", beside Safe mode: private words blurred until pointed at.
   const blurring = (): void => {
     const on = settings?.blur === false
     chime(on ? 'on' : 'off')
-    sayNow(haligtree.setSettings({ blur: on }), on ? 'Blurring on: notes marked “Private” stay blurred until you point at them' : 'Blurring off: everything plain and sharp', () => void haligtree.setSettings({ blur: !on }))
+    sayNow(haligtree.setSettings({ blur: on }), on ? 'Private notes blurred until you point at them' : 'Private notes shown plainly', () => void haligtree.setSettings({ blur: !on }))
   }
 
   // The keyboard, Linear's way: G then a letter goes somewhere, C captures.
@@ -1828,14 +1810,6 @@ export function Home(): React.JSX.Element {
       if (event.metaKey && !event.ctrlKey && !event.shiftKey && event.code === 'Backslash') {
         event.preventDefault()
         return splitRight(event.altKey)
-      }
-      // ⌘O, Obsidian's quick switcher: search for what to open in the pane in front, in its place. A note open in
-      // front takes ⌘O first, out to its own window (lib/apart.tsx).
-      if (event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && event.code === 'KeyO' && !event.defaultPrevented) {
-        event.preventDefault()
-        if (view.id === 'pick') return
-        chime('open')
-        return setView({ id: 'pick' })
       }
       // ⌃H and ⌃L move between panes as Vim moves between windows, ⌃W closes
       // one. Only while split, and taken before the editor (which keeps none
@@ -1904,13 +1878,6 @@ export function Home(): React.JSX.Element {
         event.stopPropagation()
         return void wander(open)
       }
-      // ⌥⌘W: the "What" note, the few things you must remember (lib/what-note.ts), made on the first press; pressed on
-      // it, back to where you were.
-      if (event.metaKey && event.altKey && !event.shiftKey && !event.ctrlKey && event.code === 'KeyW') {
-        event.preventDefault()
-        event.stopPropagation()
-        return openWhat()
-      }
       // ⌥⌘[ is the editor's fold, not Back.
       if (event.metaKey && !event.altKey && event.key === '[') return step(-1)
       if (event.metaKey && !event.altKey && event.key === ']') return step(1)
@@ -1931,8 +1898,7 @@ export function Home(): React.JSX.Element {
       if (event.key === 'Shift') return
       if (gPending.current) {
         gPending.current = false
-        // G + is the = key, with Shift or without, as its keycap says.
-        const letter = event.key === '=' ? '+' : event.key.toLowerCase()
+        const letter = event.key.toLowerCase()
         const to = SECTIONS.find((section) => section.key === letter)?.id ?? G_ALIASES[letter]
         // Taken here, so G T goes to Tasks and does not also move a task to today.
         if (to) {
@@ -2472,8 +2438,6 @@ export function Home(): React.JSX.Element {
       'separator' as const
     ] : []),
     { label: 'Customize the sidebar…', run: () => setCustomizing(true) },
-    { swatches: (['left', 'right'] as const).map((side) => ({ color: 'transparent', label: `Sidebar on the ${side}`, word: side === 'left' ? 'Left' : 'Right', closes: true, on: (side === 'right') === right,
-      icon: side === 'left' ? <PanelLeft className="size-3.5" /> : <PanelRight className="size-3.5" />, run: () => { if ((side === 'right') !== right) (chime('slide'), void haligtree.setSettings({ sidebarSide: side })) } })), name: 'Sidebar side', row: 'Sidebar' },
     // Inset or Island beside the side (the owner, 9 Dec, Settings' "Sidebar style" sent with this menu: "add").
     { swatches: (['inset', 'island'] as const).map((style) => ({ color: 'transparent', label: style === 'inset' ? 'Sidebar flush on the window' : 'Sidebar as a floating panel', word: style === 'inset' ? 'Inset' : 'Island', closes: true, on: (style === 'inset') === inset,
       icon: style === 'inset' ? <Columns2 className="size-3.5" /> : <LayoutPanelLeft className="size-3.5" />, run: () => { if ((style === 'inset') !== inset) (chime('slide'), void haligtree.setSettings({ sidebarOnWindow: style === 'inset' })) } })), name: 'Sidebar style', row: 'Sidebar style' },
@@ -2484,8 +2448,8 @@ export function Home(): React.JSX.Element {
     ] },
     'separator',
     { label: 'Safe mode', keys: '⌥⌘S', trail: ticked(!!settings?.safeMode), run: () => safeMode() },
-    { label: 'Blurring', trail: ticked(settings?.blur !== false), run: () => blurring() },
-    !settings?.safeMode && stickiesOut > 0 && { label: 'Tidy stickies', keys: '⌃⌥⌘T', run: () => window.api.tidyStickies() },
+    { label: 'Blur private notes', trail: ticked(settings?.blur !== false), run: () => blurring() },
+    !settings?.safeMode && stickiesOut > 0 && { label: 'Tidy stickies', run: () => window.api.tidyStickies() },
     'separator',
     { label: 'Keyboard shortcuts', keys: '?', run: () => window.dispatchEvent(new CustomEvent('haligtree:shortcuts')) },
     'separator',
@@ -2543,7 +2507,7 @@ export function Home(): React.JSX.Element {
 
   return (
     <TooltipProvider delayDuration={600} skipDelayDuration={400}>
-    <div data-tab-look={settings?.tabsFade === false ? 'pills' : 'faded'} data-frame={settings?.darkFrame === false ? undefined : 'dark'} data-frame-grain={settings?.frameGrain === false ? undefined : ''} style={{ '--mf-frame-depth': settings?.frameDepth ?? 75 } as CSSProperties} className="isolate flex h-screen flex-col bg-background text-foreground">
+    <div data-tab-look="faded" data-frame={settings?.darkFrame === false ? undefined : 'dark'} data-frame-grain={settings?.darkFrame === false ? undefined : ''} className="isolate flex h-screen flex-col bg-background text-foreground">
       {/* Centred over the page, not the sidebar beside it. */}
       <div data-toast-lane className={`contents ${sidebar ? (right ? (narrow ? '[--toast-right:4rem]' : '[--toast-right:15rem]') : (narrow ? '[--toast-left:4rem]' : '[--toast-left:15rem]')) : ''}`}><Toaster page={view.id} /></div>
       <ExportPreview />
@@ -2683,16 +2647,14 @@ export function Home(): React.JSX.Element {
             ...(settings?.focusTools === true ? [{ label: 'I have 15 minutes…', hint: 'Tasks that fit the time you have', cue: null, run: () => {},
               choices: () => FIT_CHOICES.map((minutes) => ({ label: `${minutes} minutes`, note: minutes === (settings?.fitMinutes ?? 15) ? 'last time' : undefined, run: () => openFits(minutes) })),
               heard: (typed: string) => { const minutes = fitsHeard(typed); return minutes ? { label: `I have ${minutes} minutes`, hint: 'Tasks that fit', cue: null, run: () => openFits(minutes) } : null } }] : []),
-            { label: 'Open my playbook', hint: 'How I work, in my own words', cue: null, run: () => void openPlaybook() },
             { label: 'Show the welcome again', hint: 'The first-run tour, from the start', cue: null, run: () => playWelcome() },
-            { label: 'Try a celebration', hint: 'One of the moments the app marks, like an empty Inbox, shown now', cue: null, run: () => tryCelebration() },
             ...placesTo(),
             { label: sidebar ? 'Hide the sidebar' : 'Show the sidebar', hint: sidebar ? 'More room for the page; ⌘B brings it back' : 'Your pages, folders and favorites on the left', keys: '⌘B', cue: sidebar ? 'fold' : 'slide', run: () => (setSidebar(!sidebar), (sidebar ? toast('Sidebar hidden. ⌘B brings it back', () => setSidebar(sidebar)) : quietly(() => setSidebar(sidebar)))) },
             { label: sidebar || detailsShown() ? 'Hide every sidebar' : 'Show every sidebar', hint: sidebar || detailsShown() ? 'The page alone, with nothing at its sides' : 'The sidebar on the left and the details on the right', keys: '⇧⌘B', cue: null, run: () => { const open = sidebar || detailsShown(); showDetails(!open); setSidebar(!open); (open ? toast('Every sidebar hidden. ⇧⌘B brings them back', () => (showDetails(open), setSidebar(open))) : quietly(() => (showDetails(open), setSidebar(open)))) } },
             { label: fill ? 'Back to compact' : 'Fill the screen', hint: fill ? 'The window back to the size it was' : 'The window as big as the screen, without going full screen', keys: '⌃⇧F', cue: null, run: () => (setFill(!fill), (fill ? quietly(() => setFill(fill)) : toast('Filling the screen. ⌃⇧F goes back', () => setFill(fill)))) },
-            { label: 'Split the page', hint: 'This page again beside it; ⌘O there opens something else', keys: '⌘\\', cue: null, run: () => splitRight() },
+            { label: 'Split the page', hint: 'This page again beside it', keys: '⌘\\', cue: null, run: () => splitRight() },
             { label: 'Open in a split to the right', hint: 'A new side, searching for what to open', keys: '⌥⌘\\', cue: null, run: () => splitRight(true) },
-            { label: 'Open something here', hint: 'Search for a page or note to open in this tab', keys: '⌘O', cue: null, run: () => setView({ id: 'pick' }) },
+            { label: 'Open something here', hint: 'Search for a page or note to open in this tab', cue: null, run: () => setView({ id: 'pick' }) },
             { label: 'New tab', hint: 'On the Journal, in this split', keys: '⌘T', cue: null, run: () => openTab(LANDING, frontRef.current, true) },
             { label: 'Close this tab', hint: 'The page in front; ⇧⌘T brings it back', keys: '⌃W', cue: null, run: () => closeTabIn() },
             { label: 'Reopen what you closed', hint: 'The last tab closed, or the last note left', keys: '⇧⌘T', cue: null, run: reopen },
@@ -2765,7 +2727,7 @@ export function Home(): React.JSX.Element {
             // Each project by its name, once something is typed: with 30 of them, typing beats scrolling the sidebar.
             ...everyProject.map((one) => ({ label: one.name, hint: one.archived ? 'An archived project, in Tasks' : `A project in Tasks${one.open ? `, ${num(one.open)} open` : ''}`, words: 'project', typed: true, cue: null, mark: <ProjectMark project={one} />, run: () => setView({ id: 'project', folder: one.id }) })),
             ...(settings?.safeMode || desk?.hidden ? [] : [{ label: 'Bring sticky notes here', hint: 'Every sticky note, fanned out at the top right of this screen', cue: null, run: () => window.api.gatherStickies() }]),
-            ...(settings?.safeMode || !stickiesOut ? [] : [{ label: 'Tidy stickies', hint: 'Line the sticky notes up in a neat column', keys: '⌃⌥⌘T', cue: null, run: () => window.api.tidyStickies() }]),
+            ...(settings?.safeMode || !stickiesOut ? [] : [{ label: 'Tidy stickies', hint: 'Line the sticky notes up in a neat column', cue: null, run: () => window.api.tidyStickies() }]),
             { label: 'reveal' in document.documentElement.dataset ? 'Blur private titles again' : 'Show private titles', hint: 'For now', cue: 'reveal' in document.documentElement.dataset ? 'off' : 'on', run: () => {
               const root = document.documentElement
               const flip = (): void => void ('reveal' in root.dataset ? delete root.dataset.reveal : (root.dataset.reveal = ''))
@@ -2797,18 +2759,16 @@ export function Home(): React.JSX.Element {
               : { label: 'Gallery wall', hint: 'Your book’s pictures hung in frames on a deep wall', words: 'gallery wall frames pictures museum', cue: null, run: () => askGallery() },
             { label: 'Clear unused pictures…', hint: 'Pictures no note shows any more: see them, keep any, the rest go to the Mac’s Bin', cue: null, run: () => window.dispatchEvent(new CustomEvent('haligtree:unused')) },
             ...themeActions((text, undo) => toast(text, undo)),
-            { label: settings?.blur === false ? 'Turn blurring on' : 'Turn blurring off', hint: settings?.blur === false ? 'Private notes blurred until you point at them' : 'Private notes shown plainly', cue: null, run: blurring },
+            { label: settings?.blur === false ? 'Blur private notes' : 'Show private notes plainly', hint: settings?.blur === false ? 'Private notes blurred until you point at them' : 'Private notes shown plainly', cue: null, run: blurring },
             { label: 'Settings', hint: 'Look, sounds, keys, backups and your book', keys: '⌘,', run: () => setView({ id: 'settings' }) },
             // For anyone who finds it all too small: said the way they would ask, with the keys that do it.
             { label: 'Make everything bigger', hint: 'Text and controls, in every window', keys: '⌘+', cue: null, run: () => void window.dispatchEvent(new CustomEvent('haligtree:app-size', { detail: 1 })) },
             { label: 'Make everything smaller', hint: 'Text and controls, in every window', keys: '⌘−', cue: null, run: () => void window.dispatchEvent(new CustomEvent('haligtree:app-size', { detail: -1 })) },
-            { label: 'Your reader card', hint: 'Your book on a card, in Settings', cue: null, run: () => setView({ id: 'settings', focus: 'reader-card', nonce: Date.now() }) },
             // The same chooser as Settings' "Selection bar", brought into view: which buttons show over selected words, and their order.
             { label: 'Customize selection bar…', hint: 'Choose which buttons show over words you select, in Settings', words: 'customise toolbar buttons hide show order bubble menu', cue: null, run: () => setView({ id: 'settings', focus: 'selection-bar', nonce: Date.now() }) },
             { label: 'Start fresh…', hint: 'Archive almost everything at once, then bring back only what you choose from Archive', cue: null, run: () => setView({ id: 'settings', focus: 'start-fresh', nonce: Date.now() }) },
             // The wrench on a sidebar heading shows only on pointing: found here too.
             { label: 'Customize the sidebar…', hint: 'Choose and order the pages it shows', cue: null, run: () => setCustomizing(true) },
-            { label: 'Open the “What” note', hint: 'The few things you must remember, on one pinned page', keys: '⌥⌘W', cue: null, run: openWhat },
             { label: recent ? 'Hide Newest' : 'Show Newest', hint: recent ? 'The list of what you made lately goes away' : 'Newest: everything made lately, beside the page', keys: '⇧⌘Y', cue: null, run: toggleRecent },
             { label: "Open the year's page", hint: 'Your seasons of life, month by month', cue: 'season', run: () => setView({ id: 'yearpage' }) },
             ...noteActions({ day: false }),
@@ -3073,9 +3033,7 @@ export function Home(): React.JSX.Element {
               {/* A row that has just joined the sidebar rises in, once. */}
               <motion.div className="flex flex-col" initial={risen.has(section.id) ? { opacity: 0, y: 6 } : false} animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.42, ease: [0.42, 0, 0.58, 1] as const }} onAnimationComplete={() => risen.delete(section.id)}>
-              {/* Its preview: a picture of the page, a line on what it is for, and its keys. */}
               <div className="group/fold relative flex flex-col">
-              <SidePeek id={section.id} keys={`G ${section.key.toUpperCase()}`}>
               <button
                 type="button"
                 data-home={homeOf(section.id)}
@@ -3112,7 +3070,6 @@ export function Home(): React.JSX.Element {
                   </Tip>
                 ) : null}
               </button>
-              </SidePeek>
               {/* In the count's place, until pointed at (Notion's way): its menu ("···", the right click's own), and a +: a page
                   in Writing, a folder in Gems (gems come from notes, never blank). */}
               {list && !narrow && (list === 'article' || settings?.sidebarFolders?.[list] !== false) && (
@@ -3191,12 +3148,10 @@ export function Home(): React.JSX.Element {
               {sideTags.length > 0 && <ChevronRight className={`size-3 transition-transform duration-80 ${tagsOpen ? 'rotate-90' : ''}`} />}
             </button>
             <span aria-hidden className="invisible">Tags</span>
-            <SidePeek id="tags" keys="G #">
               <button type="button" aria-label="Open the Tags page" data-tags-page onClick={() => setView({ id: 'tags' })}
                 className="relative ml-auto flex size-5 items-center justify-center rounded text-muted-foreground opacity-0 transition-[color,background-color,opacity] duration-80 group-hover/head:opacity-100 hover:bg-accent hover:text-foreground focus-visible:opacity-100">
                 <ArrowRight className="size-3" />
               </button>
-            </SidePeek>
           </div>
           </RowMenu>
         )}
@@ -3529,7 +3484,7 @@ export function Home(): React.JSX.Element {
             band, under the same hairline as the foot row, so the list's faded last row reads as the list's edge, never as tucked behind the card. */}
         {!narrow && <div data-corner-dock className="mx-2 mb-2 shrink-0 border-t pt-2 empty:hidden" />}
         {/* One row at the foot, the way Notion keeps its workspace menu: Settings,
-            Safe mode, Blurring, and the keys wait behind Haligtree's name.
+            Safe mode, “Blur private notes” and the keys wait behind Haligtree's name.
             Safe mode on still shows, since a quiet box should say why. */}
         <div className={`mx-2 mb-2 flex shrink-0 items-center gap-1 border-t pt-2 ${narrow ? 'flex-col' : ''}`}>
           {/* A book's own menu (its colour, its name, its place in Settings), opened where it was right-clicked: on
@@ -3666,10 +3621,10 @@ export function Home(): React.JSX.Element {
                 Safe mode<DropdownMenuShortcut>⌥⌘S</DropdownMenuShortcut>
               </DropdownMenuCheckboxItem>
               <DropdownMenuCheckboxItem data-peek="blur" checked={settings?.blur !== false} onSelect={(event) => event.preventDefault()} onCheckedChange={() => blurring()}>
-                Blurring
+                Blur private notes
               </DropdownMenuCheckboxItem>
               {/* Every sticky down the right middle of its screen, clear of other apps' buttons at the top right. Only with one out to tidy. */}
-              {!settings?.safeMode && stickiesOut > 0 && <DropdownMenuItem data-peek="tidy" onSelect={() => window.api.tidyStickies()}>Tidy stickies<DropdownMenuShortcut>⌃⌥⌘T</DropdownMenuShortcut></DropdownMenuItem>}
+              {!settings?.safeMode && stickiesOut > 0 && <DropdownMenuItem data-peek="tidy" onSelect={() => window.api.tidyStickies()}>Tidy stickies</DropdownMenuItem>}
               <DropdownMenuSeparator />
               <DropdownMenuItem data-peek="shortcuts" onSelect={() => window.dispatchEvent(new CustomEvent('haligtree:shortcuts'))}>Keyboard shortcuts<DropdownMenuShortcut>?</DropdownMenuShortcut></DropdownMenuItem>
               <DropdownMenuSeparator />
@@ -3785,11 +3740,6 @@ export function Home(): React.JSX.Element {
         title={<TopTitle on={settings?.topTitle !== false} />}
         corner={right && sidebar ? corner : null}
         tail={<span data-on-frame className="mr-1 flex shrink-0 items-center self-center">
-        {/* The window's own setting, quiet: what you hear. How much screen it takes is the green button's (and ⌃⇧F's),
-            so the room here goes to the note's own "Read" (note-extras.tsx). */}
-        <span className="flex shrink-0 items-center">
-          <SoundToggle className={ROW_TOOL} />
-        </span>
         {/* The sidebar folded away on the right: its button keeps its place, last in the window's top-right corner. */}
         {right && !sidebar && sideToggle}
         </span>}

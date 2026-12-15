@@ -6,7 +6,7 @@ import { ProjectMark } from './side-folder-section'
 import { PickerAt, placeFor } from './picker-at'
 import { importCardUp } from './import-done'
 import { chime } from '@/lib/sound'
-import { folders, keepIn, keepInNew, matchFolders, putFoldersBack, useFolders, type Folder, type Thing } from '@/lib/folders'
+import { folders, keepIn, keepInNew, matchFolders, useFolders, type Folder, type Thing } from '@/lib/folders'
 import { asFolders, moveToNewProject, moveToProject, projects, sayProjectMove, useProjects, type Project } from '@/lib/projects'
 import { Pressed, news, refuse, toast, typing } from './ui'
 import { haligtree, useLive } from '@/lib/haligtree'
@@ -75,8 +75,7 @@ export function FolderPicker({ onFolders, onProjects }: { /** "Show me" on the m
     void folders.moved().then((said) => {
       if (!said) return
       if ('failed' in said) return refuse(`Writing's and Gems' folders were not moved into Writing: ${said.failed}. Nothing was changed.`)
-      // Undo puts the old folders back, there in Writing and Gems as before; Settings > Backups offers it again later.
-      news(`Writing's and Gems' folders are folders in Writing now: ${plural(said.folders, 'folder')} holding ${plural(said.things, 'thing')}. Nothing was lost, and a copy of your book from before is in your backups.`, () => void putFoldersBack(), 'info',
+      news(`Writing's and Gems' folders are folders in Writing now: ${plural(said.folders, 'folder')} holding ${plural(said.things, 'thing')}. Nothing was lost, and a copy of your book from before is in your backups.`, undefined, 'info',
         { label: 'Show me', key: 'S', run: onFolders })
     })
     // And tasks kept in folders, moved once into projects of the same names.

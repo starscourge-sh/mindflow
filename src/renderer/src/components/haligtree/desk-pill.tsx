@@ -42,9 +42,8 @@ type Box = { x: number; y: number; width: number; height: number }
 /** The card a tab opens, in its own room's points, measured once per opening. */
 type Shape = { paper: Box; edge: 'left' | 'right'; room: { width: number; height: number } }
 /** A glass card's window (the setting): its pill is frosted on the Mac's blur, as the card is. */
-const GLASS = new URLSearchParams(location.search).has('glass')
 /** Glass fills its window; paper keeps room round the card for its lean and shadow (main's insetOf). */
-const INSET = GLASS ? 0 : 20
+const INSET = 20
 /**
  * A tab's row in the desk's stack (main's TAB_W, TAB_H, TAB_ROOM): against the screen's edge, as wide as its card at
  * its widest, its window keeping clear room on its inner side and above and below it for the card's shadow.
@@ -75,7 +74,7 @@ const HIDDEN = 130
  */
 export function DeskPill(): React.JSX.Element | null {
   const [peek, setPeek] = useState<PillPeek | null>(null)
-  // Folded or opened by a key (⌃⌥⌘H): there at once, no motion.
+  // Folded or opened at once by the menu bar's “Fold every card into its pill”: there at once, no motion.
   const [instant, setInstant] = useState(false)
   const words = useSyncExternalStore(listen, () => said)
   const pill = useRef<HTMLButtonElement>(null)

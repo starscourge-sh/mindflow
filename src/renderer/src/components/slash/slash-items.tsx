@@ -26,7 +26,6 @@ import { linkCard } from '@/lib/link-card'
 import { emptyColumns } from '@/extensions/columns'
 import { embedNote } from '@/extensions/note-link'
 import { blockOf, looseFiles } from '@/lib/media-files'
-import { slashFilesOn } from '@/lib/slash-rank'
 
 // --- Icons ---
 import { HeadingOneIcon } from '@/components/tiptap-icons/heading-one-icon'
@@ -90,12 +89,12 @@ const FROM_MEDIA = 'From Files, in no note yet'
 /**
  * What `/` offers of the book: files added to Media that no note uses yet,
  * found by name or the words in them, each going in as the block its kind has.
- * With the setting on, a few with nothing typed; "/files" or "/media" always asks for them by name.
+ * Only when asked: "/files" or "/media" lists them, found by name.
  */
 export const slashMedia = async (editor: Editor, query: string): Promise<SlashItem[]> => {
   if (!editor.schema.nodes.image || !editor.schema.nodes.attachment) return []
   const asked = /^(media|from media|files)\b/i.test(query.trim())
-  if (!asked && !slashFilesOn()) return []
+  if (!asked) return []
   const files = await looseFiles(asked ? '' : query, query.trim() ? 8 : 4)
   // Its card says its whole name: a long one is cut short in the row, and the card is where it is read.
   return files.map((one) => ({ key: one.src, title: one.label, hint: one.word, group: FROM_MEDIA, icon: one.icon, peek: `**${one.name || one.label}** ${/^[AEIOU]/.test(one.word) ? 'An' : 'A'} ${one.word === 'PDF' || one.word === 'GIF' ? one.word : one.word.toLowerCase()} in Files, in no note yet. Pick it to put it in this note.`, run: (at) => void at.chain().focus().insertContent(blockOf(one)).run() }))

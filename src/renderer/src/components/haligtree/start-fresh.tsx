@@ -3,9 +3,10 @@ import { call } from '@/lib/haligtree'
 import { chime } from '@/lib/sound'
 import { Button } from '@/components/ui/button'
 import { HoldButton } from './hold-button'
+import { Chips } from './display'
 import { Setting } from './settings-view'
 import { Grows, news, refuse } from './ui'
-import { num, plural } from '../../../../main/dates'
+import { dayjs, num, plural } from '../../../../main/dates'
 import type { Plan, Result } from '../../../../main/start-fresh'
 
 /** The Archive page, from the notice's "Show me": where everything archived waits to be brought back. */
@@ -19,6 +20,9 @@ export function StartFresh({ point }: { /** Asked for from ⌘K: unfolded. */ po
   const [open, setOpen] = useState(false)
   const [plan, setPlan] = useState<Plan | null>(null)
   const [running, setRunning] = useState(false)
+  // The Inbox's captures from before a day go too, into one dated folder in Archived (main's putaway:before); '' keeps them.
+  const befores = [1, 3, 12].map((months) => dayjs().subtract(months, 'month').format('YYYY-MM-DD'))
+  const [before, setBefore] = useState('')
   const unfold = (): void => {
     chime('open')
     setOpen(true)
@@ -30,10 +34,11 @@ export function StartFresh({ point }: { /** Asked for from ⌘K: unfolded. */ po
     // A failure inside the run (the book refusing a change) rolls every change back: said with its own words, never silent.
     const done = await call<Result>('fresh:run').catch((error: unknown) => ({ done: false as const, why: `Start fresh stopped: ${String((error as Error)?.message ?? error).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')}` })).finally(() => setRunning(false))
     if (!done.done) return refuse(`${done.why}. Your book was left as it was.`)
+    const inbox = before ? await call<{ moved: number }>('putaway:before', before).catch(() => ({ moved: 0 })) : { moved: 0 }
     chime('anew')
     setOpen(false)
     setPlan(null)
-    news(`Started fresh: ${plural(done.away, 'thing')} archived, ${plural(done.gone, 'record')} from PDFs and stats deleted. A whole copy is in “${done.backup.split('/').pop()}” in your backup folder.`, undefined, 'success', { label: 'Open Archive', key: 'V', run: showArchive })
+    news(`Started fresh: ${plural(done.away, 'thing')} archived${inbox.moved ? `, ${plural(inbox.moved, 'capture')} from the Inbox put away` : ''}, ${plural(done.gone, 'record')} from PDFs and stats deleted. A whole copy is in “${done.backup.split('/').pop()}” in your backup folder.`, undefined, 'success', { label: 'Open Archive', key: 'V', run: showArchive })
   }
   const list = (lines: Plan['away']): React.JSX.Element => (
     <ul className="mt-2 grid gap-1.5">
@@ -47,7 +52,7 @@ export function StartFresh({ point }: { /** Asked for from ⌘K: unfolded. */ po
   )
   return (
     <Setting title="Archive almost everything" anchor="start-fresh" note="All at once, then bring back only what you choose from the Archive page. **Nothing of yours is deleted**; test material from PDFs and every stat is."
-      more="Every folder, page, gem and deck is archived where it is, and open tasks go into Maybe in “From before”. The Inbox stays as it is. A whole copy of the book is made first."
+      more="Every folder, page, gem and deck is archived where it is, and open tasks go into Maybe in “From before”. The Inbox stays as it is, or its captures from before a day you pick go into one dated folder in Archived. A whole copy of the book is made first."
       keywords="start fresh over clean slate reset archive put away bring back own obsidian test pdf stats"
       below={open && (
         <Grows inner="pt-3" data-fresh-plan="">
@@ -56,7 +61,10 @@ export function StartFresh({ point }: { /** Asked for from ⌘K: unfolded. */ po
               <section data-fresh-group="away">
                 <p className="text-body text-foreground"><strong className="font-semibold">Archived.</strong> Nothing deleted: all of it waits in Archive, out of sight everywhere else, until you bring it back.</p>
                 {plan.away.length ? list(plan.away) : <p className="mt-2 text-body text-foreground">Nothing to archive.</p>}
-                <p className="mt-2 text-body text-foreground">Captures in the Inbox stay as they are.</p>
+                <div data-fresh-inbox className="mt-2 flex flex-wrap items-center gap-2 text-body text-foreground">
+                  <span>Captures in the Inbox:</span>
+                  <Chips options={[{ id: '', label: 'Stay' }, ...befores.map((id) => ({ id, label: `Before ${dayjs(id).format(dayjs(id).year() === dayjs().year() ? 'D MMM' : 'D MMM YYYY')}` }))]} on={(id) => id === before} pick={setBefore} />
+                </div>
               </section>
               <section data-fresh-group="gone">
                 <p className="text-body text-foreground"><strong className="font-semibold">Deleted for good.</strong> Test material: what PDFs made, and every stat.</p>

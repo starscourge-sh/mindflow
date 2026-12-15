@@ -6,15 +6,14 @@ import { Orb } from './orb'
 import { PlaceIcon, SECTIONS } from './places'
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { motion } from 'motion/react'
-import { BorderBeam } from 'border-beam'
 import { allThemes, applyTheme, currentTheme, themeName, type Theme } from '@/lib/theme'
 import { chime, step, thockSample } from '@/lib/sound'
 import { EASING, still } from '@/lib/motion'
-import { useAlive, useSurface } from '@/lib/use-alive'
+import { useAlive } from '@/lib/use-alive'
 import { Weighted } from './glide'
 import { ProgressBar, type BarStyle } from './progress-bar'
 import { DotMatrix } from './dot-matrix'
-import { Gleam, Ring, SHADOW, SMOKE_EASE, SOLID, Wisps } from './focus-pill'
+import { Ring, SHADOW, SOLID } from './focus-pill'
 import { useFollowLabel, useTilt } from './tilt'
 import { drawingFor } from './grain'
 import { Struck, Ring as Circled } from './marks'
@@ -95,7 +94,7 @@ export function Choices({ options, on, pick, label, min = '7.5rem', tall = false
 /**
  * Every theme as a small page in its own colours, named under it: click to
  * keep it. With preview on, point at one and the whole window wears it, leave
- * and yours comes back. The dial (below it in Settings) is the same list, to turn.
+ * and yours comes back.
  */
 export function ThemeTiles({ preview }: { preview: boolean }): React.JSX.Element {
   const [kept, setKept] = useState<Theme>(currentTheme)
@@ -255,35 +254,20 @@ export const barChoices = [
 
 /**
  * The session bubble in small, from its own parts: the ring, the dinosaur in
- * either of its ways, the clock or the count in, and, when asked, its gleam
- * (shown every few seconds here, every 45 or so for real) and its smoke
- * (stronger under the pointer, as it is).
+ * either of its ways, the clock or the count in.
  */
-export function MiniBubble({ kind = 'circle', gleam = false, smoke = false, count = null, time = '18:24', goal = 'Write the essay', className = '' }: {
+export function MiniBubble({ kind = 'circle', count = null, time = '18:24', goal = 'Write the essay', className = '' }: {
   kind?: 'circle' | 'runner' | 'progress' | 'saber'
-  gleam?: boolean
-  smoke?: boolean
   count?: number | null
   time?: string
   goal?: string
   className?: string
 }): React.JSX.Element {
-  const light = useSurface() === 'light'
   const moving = useAlive()
-  const [shine, setShine] = useState(0)
-  const [over, setOver] = useState(false)
-  useEffect(() => {
-    if (!gleam) return
-    setShine(1)
-    const every = setInterval(() => setShine((n) => n + 1), 3600)
-    return () => clearInterval(every)
-  }, [gleam])
   return (
-    <span data-mini-bubble={kind} onPointerEnter={() => setOver(true)} onPointerLeave={() => setOver(false)}
+    <span data-mini-bubble={kind}
       className={`relative isolate flex h-[34px] min-w-0 items-center gap-2 overflow-hidden rounded-[22px] border pr-3 pl-1.5 font-[system-ui,-apple-system,sans-serif] text-[0.7059rem] text-foreground ${SHADOW} ${className}`}
       style={{ backgroundImage: SOLID, backgroundColor: 'Canvas' }}>
-      {smoke && moving && <Wisps light={light} />}
-      {gleam && shine > 0 && <Gleam key={shine} light={light} />}
       <Ring share={count !== null ? 0 : kind === 'circle' ? 0.62 : 0.62} over={false} paused={false} />
       <span className="min-w-0 flex-1 truncate font-medium">{goal}</span>
       {kind === 'saber' && count === null && (
@@ -298,12 +282,6 @@ export function MiniBubble({ kind = 'circle', gleam = false, smoke = false, coun
       <span className="flex shrink-0 items-center gap-1.5 font-semibold whitespace-nowrap">
         {count !== null ? <><span className="font-medium text-muted-foreground">Starting in</span><DotMatrix text={String(count)} className="h-[12px]" /></> : <DotMatrix text={time} className="h-[12px]" />}
       </span>
-      {smoke && (
-        <BorderBeam size="pulse-inner" colorVariant="mono" strength={0.4} css={SMOKE_EASE} brightness={light ? 0.5 : undefined} style={light ? ({ '--beam-stroke-opacity': 9, '--beam-inner-opacity': 0.75 } as CSSProperties) : undefined}
-          duration={3.4} theme={light ? 'light' : 'dark'} borderRadius={22} active={moving && over} className="pointer-events-none absolute inset-0">
-          <div className="h-full w-full rounded-[22px]" />
-        </BorderBeam>
-      )}
     </span>
   )
 }
@@ -605,7 +583,7 @@ export function MotionSample({ on }: { on: boolean }): React.JSX.Element {
   )
 }
 
-/** A private note's title in a list: blurred until pointed at, with Blurring on (it follows the real switch). */
+/** A private note's title in a list: blurred until pointed at, with “Blur private notes” on (it follows the real switch). */
 export const BlurSample = (): React.JSX.Element => (
   <span data-preview="blur" data-private className="flex h-9 cursor-default items-center gap-2 rounded-md border bg-background px-2.5 text-control">
     <span className="size-1.5 shrink-0 rounded-full bg-[var(--tt-color-text-purple)]" />
@@ -639,36 +617,11 @@ export const ListPictureSample = ({ on }: { on: boolean }): React.JSX.Element =>
   </span>
 )
 
-/** How far through the day, as beads or a bar, as the menu bar's menu draws it. */
-export const TempusSample = ({ dots }: { dots: boolean }): React.JSX.Element => (
-  <span data-preview="tempus" className="flex h-9 items-center gap-2 rounded-md border bg-background px-2.5 text-control text-foreground">
-    Day
-    {dots ? (
-      <span className="flex gap-[0.1765rem]">{Array.from({ length: 10 }, (_, i) => <span key={i} className={`size-[0.2941rem] rounded-full ${i < 6 ? 'bg-foreground' : 'bg-foreground/20'}`} />)}</span>
-    ) : (
-      <span className="relative block h-[5px] w-[67px] overflow-hidden rounded-full bg-foreground/15"><span className="absolute inset-y-0 left-0 w-[60%] rounded-full bg-foreground" /></span>
-    )}
-    <span className="text-muted-foreground tabular-nums">60%</span>
-  </span>
-)
-
 /** Today's lines over its list, small: "2 of 5 done" with its bar, and the day's hours. Faded while they are off. */
 export const DayHintsSample = ({ on }: { on: boolean }): React.JSX.Element => (
   <span data-preview="day-hints" className={`flex h-9 flex-col justify-center gap-[0.1765rem] rounded-md border bg-background px-2.5 text-[0.6471rem] leading-none font-medium tabular-nums text-foreground transition-opacity duration-200 ${on ? '' : 'opacity-40'}`}>
     <span className="flex items-center gap-1.5">2 of 5 done<span className="w-[28px]"><ProgressBar edge silent value={0.4} label="2 of 5 done" thick={3} duration={0} /></span></span>
     <span style={{ color: 'var(--tt-color-text-orange)' }}>2 h planned, 4 h left</span>
-  </span>
-)
-
-/** Home's four bars of time gone, small: the day, the week, the month and the year. Faded while it is off. */
-export const TimeGoneSample = ({ on }: { on: boolean }): React.JSX.Element => (
-  <span data-preview="home-time-gone" className={`flex h-9 items-center gap-2 rounded-md border bg-background px-2.5 text-[0.6471rem] text-muted-foreground transition-opacity duration-200 ${on ? '' : 'opacity-40'}`}>
-    {([['D', 60], ['W', 40], ['M', 70], ['Y', 80]] as const).map(([name, share]) => (
-      <span key={name} className="flex flex-col items-center gap-[0.1765rem] leading-none">
-        <span className="flex h-[4px] w-[22px] items-center"><ProgressBar edge silent value={share / 100} label={`${share}% gone`} thick={4} duration={0} className="w-full" /></span>
-        {name}
-      </span>
-    ))}
   </span>
 )
 
@@ -725,14 +678,6 @@ export const TypePauseSample = ({ on }: { on: boolean }): React.JSX.Element => (
   <span data-preview="type-pause" data-on={on || undefined} className="flex h-9 w-40 items-center gap-2 rounded-md border bg-background px-2 text-control text-foreground">
     <span aria-hidden className="flex h-5 w-7 shrink-0 items-center justify-center rounded-[4px] bg-foreground/80 text-[0.5294rem] text-background">{on ? '❙❙' : '▶'}</span>
     <span className="truncate">{on && <span className="text-primary underline decoration-primary/40 underline-offset-2">[4:05]</span>} tides turn</span>
-  </span>
-)
-
-/** A misspelt word as that place shows it: on, its soft squiggle; off, the word left plain. */
-export const SpellSample = ({ on, words }: { on: boolean; words: string }): React.JSX.Element => (
-  <span data-preview="spell" data-on={on || undefined} className="flex h-9 w-40 items-center justify-center rounded-md border bg-background px-2.5 text-control text-foreground">
-    <span className="underline decoration-wavy decoration-1 underline-offset-[3px] transition-[text-decoration-color] duration-200"
-      style={{ textDecorationColor: on ? 'color-mix(in oklab, var(--tt-cursor-color) 55%, transparent)' : 'transparent' }}>{words}</span>
   </span>
 )
 
@@ -883,26 +828,6 @@ function useWallpaper(): string {
   }, [])
   return url ? `center / cover no-repeat url("${url}")` : WALL
 }
-/**
- * A sticky on your desktop in each material, drawn over your own desktop picture: paper is the note's own colour,
- * solid, nothing showing through; glass is the Mac's window glass, your desktop showing through it, blurred.
- */
-function Sticky({ made }: { made: 'paper' | 'glass' }): React.JSX.Element {
-  const desk = useWallpaper()
-  return (
-    <span className="absolute inset-0" style={{ background: desk }}>
-      <span className="absolute top-2.5 left-1/2 block h-12 w-16 -translate-x-1/2 overflow-hidden rounded-[5px] shadow-[0_6px_14px_-4px_rgb(0_0_0/0.45)]" style={{ background: made === 'paper' ? '#f6e7a6' : undefined }}>
-        {made === 'glass' && <span className="absolute -inset-4 blur-[8px] saturate-150" style={{ background: desk }} />}
-        {made === 'glass' && <span className="absolute inset-0 bg-[rgb(255_255_255/0.22)] ring-1 ring-white/40 ring-inset" />}
-        <span className="relative block">{NOTE_LINES(made === 'glass' ? 'rgb(20 20 28 / 0.75)' : 'rgb(40 34 25 / 0.6)')}</span>
-      </span>
-    </span>
-  )
-}
-export const stickyChoices = [
-  { id: 'paper', label: 'Paper', said: 'Solid, in the note’s own colour.' },
-  { id: 'glass', label: 'Glass', said: 'Your desktop shows through, blurred.' }
-].map((one) => ({ ...one, show: <Sticky made={one.id as 'paper'} /> }))
 
 
 // --- Where things go ------------------------------------------------------------

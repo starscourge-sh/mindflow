@@ -48,9 +48,6 @@
 /* The one tab switch (tab-chips.tsx) on a list page: its pill on the list's box edge and its words on the list's ink edge
    (qa/list-edges.mjs), so its tabs sit a little tighter there. */
 [data-list-tabs] [data-chips] [role='tab'] { padding-inline: 0.5rem; }
-/* The boxed look (Settings › Appearance › Page tabs) draws a track round the pills, its frame and inset 3px: the track
-   steps out by as much, so the pill stays on the box edge in either look. */
-:is([data-list-tabs], [data-period-steps]) [data-tab-look='boxed'] { margin-left: -3px; }
 /* A chart's or a page's big number: the one other place the heading face shows besides a page's title (the one type rule:
    the display face for titles and big numbers, the text font for everything else). */
 @utility mf-big-number {
@@ -919,9 +916,7 @@ html[data-overhang] .app-container::after {
 html[data-overhang][data-blurred='on'] .app-container::after {
   opacity: 0.45;
 }
-:root[data-noblur][data-overhang][data-blurred='on'] .app-container::after,
-:root[data-nodim][data-overhang][data-blurred='on'] .app-container::after,
-:root[data-box-nodim][data-overhang][data-blurred='on'] .app-container::after {
+:root[data-nodim][data-overhang][data-blurred='on'] .app-container::after {
   opacity: 0;
 }
 /* A menu line with a quiet second line under its name (lib/float.ts MENU_HINT): its drawing and its tick sit on the
@@ -2042,7 +2037,6 @@ body {
 [data-dim='veil'][data-blurred='on'] body::after {
   opacity: 0.45;
 }
-:root[data-noblur][data-dim='veil'][data-blurred='on'] body::after,
 :root[data-nodim][data-dim='veil'][data-blurred='on'] body::after { opacity: 0; }
 /* The window that draws stickies' menus is clear around its menu and never dims (windows/menu.tsx). */
 :root[data-menu-window] body { opacity: 1 !important; }
@@ -2578,18 +2572,10 @@ input[type='number']::-webkit-outer-spin-button {
 [data-cell='end']::before { bottom: 0; border-width: 1px 1px 1px; border-bottom-left-radius: 0.75rem; border-bottom-right-radius: 0.75rem; }
 [data-cell='one']::before { bottom: 0; border-width: 1px; border-radius: 0.75rem; }
 
-/* Blurring off, a choice in Settings: private words show plainly, a window
-   you have left keeps its full strength, and hint words arrive by fading
-   alone. */
+/* "Blur private notes" off, a choice in Settings: private words show plainly. A window you have left keeps its full
+   strength unless "Dim when you leave" is on; hint words arriving follow Motion. */
 :root[data-noblur] [data-private] .private-text { filter: none; }
-:root[data-noblur][data-blurred='on'] body,
 :root[data-nodim][data-blurred='on'] body { opacity: 1; }
-:root[data-box-nodim][data-blurred='on'] body { opacity: 1; }
-:root[data-noblur] .mf-typed { animation-name: mf-typed-plain; }
-@keyframes mf-typed-plain {
-  from { opacity: 0; transform: translateY(2px); }
-  to { opacity: 1; transform: none; }
-}
 
 /* An orb with words for a real wait, bare, in place: no chip around it
    (the user liked the orb, not the pill). The words shimmer: a copy of them
@@ -3329,7 +3315,7 @@ button.mf-signed:hover .mf-signature { text-decoration: underline; text-decorati
 @media (hover: hover) and (pointer: fine) {
   .group:hover > .mf-tape, .group:hover .mf-tape { rotate: -1deg; translate: -50% -1px; }
 }
-/* On the sticky's one lift: 240ms on the same curve as the card and a glass window (LIFT_MS, main/sticky-place.ts). */
+/* On the sticky's one lift: 240ms on the same curve as the card. */
 .mf-tape { transition: rotate 240ms var(--mf-ease), translate 240ms var(--mf-ease), opacity 150ms var(--mf-ease); }
 :root[data-motion='off'] .mf-tape { transition: none; }
 @media (prefers-reduced-motion: reduce) { .mf-tape { transition: none; } }
@@ -4735,22 +4721,6 @@ textarea[data-talking]::selection {
 .mf-faded[data-caret-room] .haligtree-editor-wrapper { display: flex; flex-direction: column; }
 .mf-faded[data-caret-room] .haligtree-editor-wrapper > .haligtree-editor-content { flex: 1 1 auto; min-height: 0; }
 .mf-faded[data-caret-room] .haligtree-editor-wrapper > [data-find-holder] { position: relative; bottom: auto; flex: none; }
-/* Stickies on real glass (windows/sticky.tsx, lib/glass.ts): how much of the theme's paper washes over the Mac's blur.
-   The whole paper with no glass under it (Reduce Transparency, a solid look); on glass, Raycast's mix: the desktop's
-   colour through a dark page darkened, and through a light one paled, the words keeping their contrast. A thin
-   lighter rim where the light catches the card's edge. */
-:root { --mf-glass-wash: 100%; }
-:root[data-glass='dark'] { --mf-glass-wash: 62%; }
-:root[data-glass='light'] { --mf-glass-wash: 74%; }
-/* But a sticky's card is whole paper on glass too, as its pill is (21 Nov): on the user's Mac the blur under it let the
-   window behind read straight through, so a goal's card over its own page in Goals drew its words over the page's
-   ("Finish Dune" over “How it went” and “Keep this goal on screen”, 23 Nov). A sticky floats over other windows, so
-   its paper must hide them. The glass keeps its rim and its round corners. */
-:root[data-sticky-window][data-glass] { --mf-glass-wash: 100%; }
-:root[data-glass] body[data-sticky='glass'] .mf-card {
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, white 9%, transparent), inset 0 1px 0 color-mix(in oklab, white 12%, transparent);
-}
-
 /* Frost: menus, pop-ups, tips, hover cards, ⌘K and the Display sheet in the solid windows (the main one and a
    drawing's, data-dim='veil' from main.tsx) are frosted glass, as macOS draws its menus: the page under them
    blurred and its colour carried up, through a fill of the theme's own popover colour, with a hairline rim (FLOAT's
@@ -5176,7 +5146,7 @@ aside[data-side-on='window'][data-book-tint] {
   animation-duration: 2s;
 }
 
-/* Tabs that fade (Settings › "Tabs fade into the bar", home.tsx data-tab-look): every tab not on show stands where the
+/* Tabs that fade (home.tsx data-tab-look): every tab not on show stands where the
    open one stands, in its shape, its fill strongest at the top and fading out before it meets the page, so nothing
    pill-shaped sits against the page's edge (the owner, 1 Dec: "the pills touching the page looks amateur"). */
 [data-tab-look='faded'] [data-tab]:not([data-tab-on]) { height: auto; align-self: stretch; margin-top: 0.25rem; padding-block: 3px; }

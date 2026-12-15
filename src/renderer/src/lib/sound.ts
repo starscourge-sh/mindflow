@@ -3,12 +3,9 @@ import crumpleUrl from '@/assets/sounds/paper-crumple.m4a'
 import saidUrl from '@/assets/sounds/haligtree-said.mp3'
 import foldUrl from '@/assets/sounds/paper-fold.m4a'
 import pageUrl from '@/assets/sounds/page-turn.m4a'
-import tickUrl from '@/assets/sounds/clock-tick.m4a'
 import wallUrl from '@/assets/sounds/clock-wall.m4a'
-import watchUrl from '@/assets/sounds/clock-watch.m4a'
 // One tick of the pocket watch in a second of quiet: under a cinematic sound it ticks once a second, on the second.
 import watchSecondUrl from '@/assets/sounds/clock-watch-second.m4a'
-import deskUrl from '@/assets/sounds/clock-desk.m4a'
 import alarmUrl from '@/assets/sounds/clock-alarm.m4a'
 import saberOnUrl from '@/assets/sounds/saber-on.m4a'
 import saberOffUrl from '@/assets/sounds/saber-off.m4a'
@@ -20,7 +17,6 @@ import sessionBraamUrl from '@/assets/sounds/session-braam.m4a'
 import sessionOminousUrl from '@/assets/sounds/session-ominous.m4a'
 import sessionDroneUrl from '@/assets/sounds/session-drone.m4a'
 import sessionGrandfatherUrl from '@/assets/sounds/session-grandfather.m4a'
-import sessionMantelUrl from '@/assets/sounds/session-mantel.m4a'
 import { markKeyed } from './motion'
 
 /**
@@ -415,8 +411,7 @@ function play(notes: Note[]): void {
   if (!context) return
   const start = context.currentTime
   const sound = PACKS[pack]
-  // Square and saw are loud for their level; they are brought down to match.
-  const loud = sound.osc === 'square' || sound.osc === 'sawtooth' ? 0.45 : 1
+  const loud = 1
   const full = FULL[pack]
   for (const [frequency, delay, length = 0.18, peak = 0.07, to, swell = 0.004] of notes) {
     const at = start + delay
@@ -480,20 +475,14 @@ const CLICKS = {
   rub: { duration: 0.11, frequency: 1300, q: 0.7, volume: 0.09, decay: 1600, ease: [0.42, 0, 0.58, 1] as const }
 }
 /**
- * sensory-ui's nine packs, from its published table: the waveform under each
+ * Three packs (two from sensory-ui's published table): the waveform under each
  * sound, and how each pack bends the pitch, the resonance, the length and the
- * level. Every cue plays through whichever pack is chosen in Settings.
+ * level. Every cue plays through whichever pack is chosen in Settings; a pack
+ * saved before the other seven went plays as Soft.
  */
 export const PACKS = {
   soft: { label: 'Soft', feel: 'Warm and rounded, felt mallets on soft pads', osc: 'sine', pitch: 0.8, q: 1, decay: 1.5, gain: 0.7 },
-  aero: { label: 'Aero', feel: 'Airy and breathy, wind through chimes', osc: 'sine', pitch: 1, q: 2, decay: 1, gain: 0.9 },
-  organic: { label: 'Organic', feel: 'Natural and wooden, marimba and wood blocks', osc: 'triangle', pitch: 0.9, q: 3, decay: 1.3, gain: 0.85 },
   glass: { label: 'Glass', feel: 'Crystalline and bright, struck glass or bells', osc: 'sine', pitch: 1.8, q: 10, decay: 1.2, gain: 0.75 },
-  minimal: { label: 'Minimal', feel: 'Clean and sparse, pure tones only', osc: 'sine', pitch: 1, q: 1, decay: 0.8, gain: 0.4 },
-  crisp: { label: 'Crisp', feel: 'Sharp and defined, good headphones', osc: 'triangle', pitch: 1.1, q: 4, decay: 0.6, gain: 1 },
-  retro: { label: 'Retro', feel: 'Analog synth, vintage and warm', osc: 'square', pitch: 0.85, q: 2, decay: 1.1, gain: 0.8 },
-  arcade: { label: 'Arcade', feel: '8-bit chiptune, square waves, punchy', osc: 'square', pitch: 1.5, q: 8, decay: 0.5, gain: 1 },
-  industrial: { label: 'Industrial', feel: 'Metallic and mechanical', osc: 'sawtooth', pitch: 0.7, q: 12, decay: 0.6, gain: 1.2 },
   // The one pack the player itself plays differently (FULL, below): every other pack is the same quick tap in another wave.
   calm: { label: 'Calm', feel: 'Rounded and quiet, clean the way a Mac’s own sounds are', osc: 'sine', pitch: 1, q: 1, decay: 1, gain: 0.75 }
 } as const
@@ -533,7 +522,7 @@ let pack: PackName = 'soft'
 
 /** The Sound pack setting. */
 export const setPack = (name: string): void => {
-  if (name in PACKS) pack = name as PackName
+  pack = name in PACKS ? (name as PackName) : 'soft'
 }
 
 /** Play with another pack for a moment: how Settings previews one. */
@@ -1044,14 +1033,10 @@ function clockBuffer(context: BaseAudioContext): AudioBuffer {
 
 /** What plays while a session runs, to choose from in Settings: clocks, then tenser sounds, each a loop (assets/sounds/SOURCES.txt). */
 export const TICKS = [
-  // The clocks first, together; then, for a session that wants tension rather than a clock, the cinematic ones the
-  // user chose (17 Nov), each a loop of up to 30 s.
+  // Three clocks first, together; then, for a session that wants tension rather than a clock, the cinematic ones the
+  // user chose (17 Nov), each a loop of up to 30 s. A clock picked before that is gone plays the Wall clock.
   { id: 'made', label: 'Clock', url: MADE, kind: 'clock' },
-  { id: 'old', label: 'Old clock', url: tickUrl, kind: 'clock' },
   { id: 'wall', label: 'Wall clock', url: wallUrl, kind: 'clock' },
-  { id: 'watch', label: 'Pocket watch', url: watchUrl, kind: 'clock' },
-  { id: 'desk', label: 'Desk clock', url: deskUrl, kind: 'clock' },
-  { id: 'mantel', label: 'Mantel clock', url: sessionMantelUrl, kind: 'clock' },
   { id: 'grandfather', label: 'Grandfather clock', url: sessionGrandfatherUrl, kind: 'clock' },
   { id: 'pulse', label: 'Dark pulse', url: sessionPulseUrl, kind: 'cinematic' },
   { id: 'heartbeat', label: 'Heartbeat', url: sessionHeartbeatUrl, kind: 'cinematic' },
@@ -1201,7 +1186,7 @@ export function holding(ms: number): (how: 'done' | 'early') => void {
   if (!context) return () => undefined
   const at = context.currentTime
   const sound = PACKS[pack]
-  const loud = sound.osc === 'square' || sound.osc === 'sawtooth' ? 0.45 : 1
+  const loud = 1
   const peak = 0.035 * sound.gain * loud * volume
   const level = context.createGain()
   level.gain.setValueAtTime(0.0001, at)

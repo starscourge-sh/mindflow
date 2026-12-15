@@ -10,7 +10,7 @@ import { HaligtreeEditor, TAGS } from '../haligtree'
 import { findCaptures, findHeadings, follow } from '@/lib/capture-links'
 import { dayOf, notes, type Day } from '@/lib/notes'
 import { chime } from '@/lib/sound'
-import { unloaded, useLive, haligtree, type DaySession, type Pin, type Settings, type Task } from '@/lib/haligtree'
+import { unloaded, useLive, haligtree, type DaySession, type Pin, type Task } from '@/lib/haligtree'
 import { copyLink } from './row-menu'
 import { taskMenu, useTaskNow } from './tasks-view'
 import { useKept } from '@/lib/nav'
@@ -81,7 +81,6 @@ export function DayView({ onOpen, start, onScale, onView }: {
   // A row's right click: a task's menu as on Today, a note's as in the sidebar.
   const tasks = useLive(haligtree.tasks, [] as Task[])
   const pins = useLive(haligtree.pins, [] as Pin[])
-  const settings = useLive(haligtree.settings, null as Settings | null)
   const taskNow = useTaskNow()
   // Each task's length, so every list on the page says its time as Tasks does (“40 min of 1 h”): one lookup, not a search a row.
   const lengths = useMemo(() => new Map(tasks.map((one) => [one.id, one.estimate])), [tasks])
@@ -158,7 +157,7 @@ export function DayView({ onOpen, start, onScale, onView }: {
         {data?.day === day && !past && (
           // The words on a sheet of their own, a shade lighter than the page, its edges the banner's: plainly the place to
           // start (the owner, 6 Dec). A click anywhere on it puts the caret in.
-          <div data-day-write data-caret-room {...room.room} spellCheck={settings?.spellJournal === false ? false : undefined} onClick={(event) => void (event.target === event.currentTarget && writer && !writer.isDestroyed && writer.commands.focus('end'))}
+          <div data-day-write data-caret-room {...room.room} onClick={(event) => void (event.target === event.currentTarget && writer && !writer.isDestroyed && writer.commands.focus('end'))}
             className="list-out relative mt-3 min-h-24 cursor-text rounded-2xl border bg-foreground/[0.035] px-5 pt-3 pb-2 transition-colors duration-200 hover:border-foreground/20 focus-within:border-foreground/30 focus-within:bg-foreground/[0.05] [--mf-padding:0.25rem_0]">
           {room.on && <RoomFirst way={room.way} />}
           {day === today && <p data-day-caption className="mb-1 text-sm text-muted-foreground">{caption}</p>}

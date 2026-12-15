@@ -10,7 +10,6 @@ import { Rolling, Tip } from './ui'
 import { useSideways } from './display'
 import { useOnShow } from './page-swap'
 import { useBeforePaint } from '@/lib/before-paint'
-import { haligtree, useLive, type Settings } from '@/lib/haligtree'
 
 /** The boxed look's track and its raised pill: the app's one segmented control, also drawn small where a menu holds a two-way choice (home.tsx, the sidebar's side). */
 export const SEG_TRACK = 'rounded-lg border border-foreground/10 bg-accent/40 p-0.5'
@@ -42,9 +41,6 @@ export function TabChips<T extends string>({ name, tabs, value, onChange, classN
   /** The page decides and sounds every press itself, the chosen tab's too (Review: pressed again, it shuts a form open over it). */
   quiet?: boolean
 }): React.JSX.Element {
-  // Two looks, one switch (Settings › Appearance › Page tabs): plain pills, the Journal's compact row, to start; or a
-  // boxed bar with a raised pill.
-  const boxed = useLive(haligtree.settings, null as Settings | null)?.tabLook === 'boxed'
   const ink = useInkPlace(name, float, value, tabs)
   return (
     <span ref={ink.ref} role="tablist" data-chips={name} onKeyDown={(event) => {
@@ -59,14 +55,14 @@ export function TabChips<T extends string>({ name, tabs, value, onChange, classN
       if (!quiet) chime('tap')
       onChange(to.value)
       event.currentTarget.querySelector<HTMLElement>(`[data-chip="${to.value}"]`)?.focus()
-    }} data-tab-look={float ? 'float' : boxed ? 'boxed' : 'plain'} className={cn('flex w-fit shrink-0 items-center text-control', float ? 'relative isolate h-7 gap-0.5' : boxed ? cn('h-8', SEG_TRACK) : 'h-8 gap-0.5', className)}>
+    }} data-tab-look={float ? 'float' : 'plain'} className={cn('flex w-fit shrink-0 items-center text-control', float ? 'relative isolate h-7 gap-0.5' : 'h-8 gap-0.5', className)}>
       {tabs.map((one) => (
         <Tip key={one.value} label={one.tip ?? ''}>
           <button type="button" role="tab" data-chip={one.value} {...(data ? { [`data-${data}`]: one.value } : {})} aria-selected={value === one.value}
             aria-label={!one.count ? one.label : `${one.label} ${num(one.count)}`} data-row-drop={drops?.[one.value]}
             onClick={() => void (quiet ? onChange(one.value) : value !== one.value && (chime('tap'), onChange(one.value)))}
-            className={cn('relative cursor-pointer whitespace-nowrap', 'h-7 px-3', !float && boxed ? 'rounded-md' : 'rounded-full', ' transition-[color,transform,scale] duration-[120ms] ease-in-out active:scale-[0.97]', drops?.[one.value] && DROP_LIT, value === one.value ? 'text-foreground' : cn('text-muted-foreground hover:text-foreground', float && 'transition-colors hover:bg-foreground/[0.07]'))}>
-            {!float && value === one.value && <motion.span layoutId={`${name}-tab`} className={cn('absolute inset-0 -z-10', boxed ? SEG_LIT : 'rounded-full bg-accent')} transition={{ duration: 0.35, ease: [0.42, 0, 0.58, 1] as const }} />}
+            className={cn('relative cursor-pointer whitespace-nowrap', 'h-7 px-3', 'rounded-full', ' transition-[color,transform,scale] duration-[120ms] ease-in-out active:scale-[0.97]', drops?.[one.value] && DROP_LIT, value === one.value ? 'text-foreground' : cn('text-muted-foreground hover:text-foreground', float && 'transition-colors hover:bg-foreground/[0.07]'))}>
+            {!float && value === one.value && <motion.span layoutId={`${name}-tab`} className="absolute inset-0 -z-10 rounded-full bg-accent" transition={{ duration: 0.35, ease: [0.42, 0, 0.58, 1] as const }} />}
             {one.label}
             {/* On the floating bar's dark chosen pill the count takes the pill's own ink (an alpha on it would fade the words): in the grey it had, "Goals 6"
                 read "Goals" with the 6 lost in the pill (UI pass, 3 Dec). */}

@@ -65,7 +65,7 @@ function Box({ buttons = 1, className = '', few = false }: { buttons?: number | 
   )
 }
 
-/** “Dim quick capture”: the box over another app's window, fading to half once you click into that window. */
+/** “When you click away” set to Dim: the box over another app's window, fading to half once you click into that window. */
 export function BoxDimPreview({ on, blur }: { on: boolean; blur: boolean }): React.JSX.Element {
   const shows = on && blur
   const { playing, enter, done } = usePlay(shows)
@@ -112,22 +112,6 @@ const PanelBox = (): React.JSX.Element => (
     </span>
   </>
 )
-
-/** “Keep quick capture centred”: its panel opening, the box growing on both sides about the screen's middle, or to the right. */
-export function CentredPreview({ on }: { on: boolean }): React.JSX.Element {
-  const { playing, enter, done } = usePlay(on)
-  return (
-    <Desk label="centred" enter={enter}>
-      {/* The middle of the screen. */}
-      <span className="absolute inset-y-[6px] left-[78px] border-l border-dashed border-foreground/30" />
-      <motion.span className="absolute top-[14px] flex h-[56px] overflow-hidden rounded-[7px] border border-foreground/15 bg-popover shadow-[0_2px_8px_-2px_rgb(0_0_0/0.3)]"
-        initial={false} animate={{ width: playing ? [null, 88, 88, 140, 140, 88] : 88, left: playing && on ? [null, 34, 34, 8, 8, 34] : 34 }}
-        transition={playing ? PLAY : REST} onAnimationComplete={done}>
-        <PanelBox />
-      </motion.span>
-    </Desk>
-  )
-}
 
 /** “Side panel in quick capture”: Inbox, Tasks, Review and Saved sliding in beside the box. */
 export function SidePanelPreview({ on }: { on: boolean }): React.JSX.Element {

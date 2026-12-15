@@ -1,4 +1,3 @@
-import { nameIfLong } from './long-names'
 import { gradesInOrder } from './grade-days'
 import { NameBook, everyday, nameFrom, unlinkable } from './name-match'
 import { occlusionOf } from './occlusion'
@@ -51,8 +50,6 @@ import { foldKept, goalsOut, toReminders } from './properties'
 import { celebrateAfter, goalPassed, watches, type MomentKind } from './celebrate'
 import { meetingSignals } from './in-meeting'
 import { awayWhy, inMeeting, quietSaid, seenSaid } from './meeting-away'
-import type { MomentSource } from './moment-source'
-import { keepPins, warmGiphy } from './giphy'
 import { YEAR, daysBetween, daysLeft, leftSaid } from './goal-days'
 import { hintedTimes } from './study-ai'
 import { LEECH_AT, balancedDay, bucketOf, thingsIn, withinTagLimits, daysInARow, fitFirstDays, minutesFor, shuffleNew, struggling, siblingsOf, burySiblings, type Bucket } from './study'
@@ -247,15 +244,6 @@ const ownData = (): boolean => !app.isPackaged && !process.env.HALIGTREE_USER_DA
 
 /** The files picked for each kind of moment, one of which plays at random. */
 type Picks = Partial<Record<MomentKind, string[]>>
-/** A GIF from Giphy pinned for a moment: enough to download it again and show it. */
-export type Pin = { id: string; title: string; mp4: string; still: string; width: number; height: number }
-type Pins = Partial<Record<MomentKind, Pin>>
-/** Saved pins, each one whole, or passed over. */
-const asPins = (saved: unknown): Pins =>
-  saved && typeof saved === 'object'
-    ? Object.fromEntries(Object.entries(saved).filter(([, pin]) => pin && typeof pin === 'object' && typeof (pin as Pin).id === 'string' && typeof (pin as Pin).mp4 === 'string'))
-    : {}
-
 /** Saved picks as lists: a single path, as the one-file-per-kind version saved them, reads as a list of one. */
 const asLists = (saved: unknown): Picks =>
   saved && typeof saved === 'object'
@@ -324,38 +312,26 @@ const DEFAULTS = {
   sessionTickUnder: false,
   sessionTickVolume: 0.5,
   // Which tick, from the recordings in Settings.
-  sessionTickSound: 'wall' as 'made' | 'old' | 'wall' | 'watch' | 'desk' | 'pulse' | 'heartbeat' | 'tense-loop' | 'approaching' | 'braam' | 'ominous' | 'drone' | 'grandfather' | 'mantel',
+  sessionTickSound: 'wall' as 'made' | 'wall' | 'pulse' | 'heartbeat' | 'tense-loop' | 'approaching' | 'braam' | 'ominous' | 'drone' | 'grandfather',
   // A soundscape while you write on today's page or in the quiet room, off at first.
   writingSound: 'off' as 'off' | 'shore' | 'rain' | 'hearth',
-  // Now and then a light glides across the session bubble, in case it was forgotten.
-  sessionGleam: true,
-  // The bubble's soft smoke kept on all session, faint, stronger under the pointer.
-  sessionSmoke: true,
   // Things ease in and out rather than appearing at once.
   motion: true,
-  // Where the box sits. Centred: opening the side panel grows it out on both
-  // sides, so it stays centred where it was; off, it grows right. Up and down
-  // it always grows from its top, so the writing stays where the eye is.
-  boxCentred: true,
   // Raycast's way, on to start: the box puts itself away when you click into another app, so a new
   // user who does not know Esc or the key is never left with a window that will not go (it has no
   // traffic lights). Off, it stays up beside what you are reading until Esc or the key.
   boxAutoHide: true,
-  // Which apps and pages notes came from, counted in Settings. Off until asked. A private window is never in it.
-  captureApps: false,
   // The words you had picked in the app in front as quick capture came up, kept on the note. Off until asked, it needs the
   // Mac's Accessibility permission, and a private browser window is never read.
   captureSelection: false,
   // Where "Book as a folder" keeps this book when chosen with "Change…" (null: ~/Documents/Haligtree/<book>).
   bookFolderAt: null as string | null,
-  // Left for another app, the box dims as every window does; off, it stays at full strength.
-  boxDim: true,
+  // Left for another app and not closing itself (boxAutoHide off), the box dims to half; off, it stays at full strength.
+  boxDim: false,
   // Quick capture's buttons out of sight until pointed at (⌥⌘,). Off to start, so nobody is left looking for them.
   boxHideButtons: false,
   // Quick capture opens as one line (a pill) and grows only once there is more to show. Off to start.
   boxOneLine: false,
-  // Page tabs (Tasks, Questions, the Journal…): plain pills, the Journal's compact look, or a boxed bar. Plain to start.
-  tabLook: 'plain' as 'plain' | 'boxed',
   // Glance tabs on the one line (Write, Notes, Today): on to start whenever “One line to start” is on.
   boxGlance: true,
   // The Dock's icon: the leaves in bronze or gold.
@@ -411,14 +387,9 @@ const DEFAULTS = {
   // Misspelt words underlined as you write, in the languages picked; none
   // picked means the Mac's own.
   spellcheck: true,
-  // Each place's own say under it: the Journal's day pages, and Writing's pages.
-  spellJournal: true,
-  spellWriting: true,
   spellLanguages: [] as string[],
   // Notes and the app in the Mac's own font, under headings in Fraunces (headingFont), unless another is chosen.
   noteFont: 'system' as string,
-  // The font is the whole app's unless this says it is only for notes.
-  fontNotesOnly: false,
   // Headings in a font of their own, the way Dia sets a serif over plain text; 'same' follows the text.
   headingFont: 'default' as string,
   // The pen's hand for whole lines of your words (Wrapped's lines, a note's thoughts): caveat, dancing, kalam, patrick, nanum or aurore.
@@ -468,8 +439,7 @@ const DEFAULTS = {
   // Margin marks: a few things drawn as if by hand (a strike when a to-do is
   // done, a ring round today, an arrow when there is nothing yet).
   marks: true,
-  // Blurring: private words blurred in lists, the window dimmed when you leave
-  // it, words arriving from a soft blur. One switch turns all of it off.
+  // "Blur private notes": private words blurred in lists until pointed at. The dims and the word fade are their own.
   blur: true,
   // The window dims when you click into another app. Off to start (the owner, 3 Dec: off by default).
   dimAway: false,
@@ -499,18 +469,12 @@ const DEFAULTS = {
   newTasksTop: true,
   // A note's first picture, small, at the end of its row in every list.
   thumbnails: true,
-  // Scenery: pictures from your own folders at the quiet moments. Where they
-  // come from, the four places they may show, whether they follow the time of
-  // day, how far they are dimmed, and a number "Show another" turns over.
+  // Scenery: pictures from your own folders at the quiet moments, in every
+  // place, following the hour. Where they come from, how far they are dimmed,
+  // and a number "Show another" turns over.
   scenery: true,
   sceneryFolders: [devFolder('Documents/img/Elden Ring Environments')].filter(Boolean) as string[],
-  sceneryRest: true,
-  sceneryRecap: true,
-  sceneryToday: true,
-  sceneryTime: true,
   sceneryDim: 0.5,
-  // A fine moving film grain over every painting.
-  sceneryGrain: true,
   sceneryShuffle: 0,
   // Covers: soft grainy pictures from one folder, behind whatever has no
   // picture of its own (a tag, a text-only note), each thing always the same
@@ -535,20 +499,9 @@ const DEFAULTS = {
   ownPicks: {} as Picks,
   // Read back only: the settings still on the developer's own folders (devFolder), never to be carried.
   devOnly: [] as string[],
-  // What each kind of celebration plays: Haligtree's drawing, your file or Giphy
-  // (moment-source.ts). Never chosen, Giphy; a task done, just its tick.
-  celebrationSources: {} as Partial<Record<MomentKind, MomentSource>>,
-  // Giphy: a random GIF for these words when a moment has none pinned, found
-  // with Haligtree's key or your own, and the ones you starred to see more often.
-  // Your key is kept here, in your settings, and nowhere else.
-  giphyKey: '',
-  giphyWords: 'ed edd n eddy celebrate',
-  giphyStars: [] as string[],
   // The sticker shelf: pictures kept to stick on notes again (“/sticker”, extensions/stickers.tsx), newest first, each a
   // picture kept in the book.
   stickerShelf: [] as string[],
-  // One GIF from Giphy pinned for a kind of moment, kept downloaded so it plays offline too (giphy.ts).
-  giphyPins: {} as Pins,
   // Goals at the top of Home and of today's Journal page. Off until asked for (the user, 12 Nov: "showing goals on
   // home should be opt in and i should be able to pick"); then the nearest few (goalsNearest), or only the ones
   // chosen, in the order they were put (goalsChosen, their ids).
@@ -652,9 +605,6 @@ const DEFAULTS = {
   // Arc's Today tabs, for the Inbox: at the start of a day, a capture left
   // untouched this many days moves to Archived on its own (0: never).
   autoArchive: 30 as number,
-  // How far back the Inbox lists open captures, in days (0: everything); older
-  // ones wait behind one line at the list's end, and search still finds them.
-  inboxDays: 7 as number,
   // Your Mac's calendar on Today and the week, read only; off until you ask for it.
   macCalendar: false,
   // Your notes in Spotlight (spotlight.ts): on, never private ones; off takes them all out.
@@ -663,12 +613,8 @@ const DEFAULTS = {
   aiStudy: true,
   // Hal AI guesses a genre for each book with none of its own, kept apart and shown as its guess on the Books page (reading-genres.ts). Off until asked; Mac only.
   suggestGenres: false,
-  // Long names made short by Apple Intelligence as each note or task is made, the long one kept (long-names.ts). Off until asked.
-  nameLong: false,
   // Dates and times lit in notes as they are written, each saying the day it means (extensions/date-words.ts).
   datesLit: true,
-  // Files no note uses yet offered as rows in the `/` menu (slash-items.tsx); off, only "/files" lists them.
-  slashFiles: false,
   // Back after four hours or more locked or asleep: one line saying what came due (away.ts, back-line.ts).
   backLine: true,
   // Where your sun is reckoned for: a time zone city from zone.tab ('Europe/Lisbon'), or '' for this Mac's own (sun.ts).
@@ -695,21 +641,11 @@ const DEFAULTS = {
   gapDays: 7,
   // Closing the day: offered once an evening, after this hour.
   closeDay: true,
-  // Settings' theme tiles: pointing at one wears it for a moment. Off, so a pointer resting there as Settings opens changes nothing.
-  themePreview: false,
   // The strip round the sidebar and the page is dark (near black in a dark theme), so the page stands out on it (main.css).
   darkFrame: true,
   // The sidebar's rows straight on the window's ground, the page the one raised sheet (the owner, 29 Nov); off, the
   // sidebar is a card of its own beside the page's.
   sidebarOnWindow: true,
-  // The tabs not on show drawn as the open one's shape, their fill fading down into the bar (the owner, 1 Dec: pills
-  // against the page looked amateur up close); off, each is a pill on the bar's middle line.
-  tabsFade: true,
-  // How dark that frame is, 0 to 100: a deep shade of the theme to all but black.
-  frameDepth: 75,
-  /** A fine grain on the dark frame, as a notebook's cover: on by default. */
-  frameGrain: true,
-  // How much of the day, week, month and year has gone, on Home: off until turned on in Settings.
   /** Each Journal day's mood, read by Hal AI on this Mac or set by you (main/day-moods.ts): on until turned off. */
   dayMood: true,
   /** The town each Journal entry was written in, asked of this Mac's own location (main/day-sky.ts): off until turned on. */
@@ -724,7 +660,6 @@ const DEFAULTS = {
   weekGoals: true,
   weekTasks: true,
   weekRead: true,
-  homeTimeGone: false,
   // Home's "Start here" card: on until turned off (its right-click, or Settings).
   homeStartHere: true,
   // This season's habits, ticked on Close the day: their names, in order.
@@ -732,14 +667,10 @@ const DEFAULTS = {
   closeDayAt: '18:00',
   // Tomorrow's first task, picked when the day was closed: it leads Today and the day brief that day.
   frog: null as { id: string; day: string } | null,
-  // The menu bar's day, week, month and year as rows of dots instead of bars.
-  tempusDots: false,
-  // A plain-text copy of each capture beside the backups (never a private one).
-  markdownCopies: true,
   // The book also kept as a real folder, ~/Documents/Haligtree/<book>/, as you write (book-folder.ts). Off until turned on.
   bookFolder: false,
-  // How far back the Recent panel reaches, in days.
-  recentDays: 7,
+  // How far back the Newest panel reaches, in days: changed only by its own − and + (Settings' slider was cut).
+  recentDays: 8,
   // The questions you keep in view, shown small while you capture and tidy.
   pinnedQuestions: true,
   // Headings fold away what is under them, as a view: the note never changes.
@@ -779,8 +710,6 @@ const DEFAULTS = {
   sidebarGroupsOff: [] as string[],
   // The sidebar's sections under the places, top to bottom, as dragged by their headings.
   sideSections: ['library', 'look', 'pinned', 'recent', 'tags'] as string[],
-  // Pointing at a sidebar row, or a row of the Haligtree menu, shows a card of what that page is.
-  pagePreviews: true,
   // The box's tabs, Recent among them: a note filed away as it was kept is found there (the owner, 7 Dec).
   boxTabs: ['inbox', 'today', 'review', 'kept', 'recent'] as string[],
   // The sidebar's places, the box's tabs and the pins (type:id) in your own order; empty is the usual one.
@@ -812,8 +741,6 @@ const DEFAULTS = {
   stickiesUnshared: true,
   // Sticky notes over the desktop picture, softly blurred (see frost.ts); off, plain paper.
   stickiesFrosted: true,
-  // Frosted by the Mac itself: real glass that blurs whatever is behind, sitting straight (no lean).
-  stickiesGlass: true,
   // Stickies and goal cards out of sight while a call may be on (in-meeting.ts), back the moment it ends.
   stepAway: true,
   // And in quiet hours too, only if asked: off to start, quiet hours leave the stickies and goal cards as they are.
@@ -834,8 +761,6 @@ export type Settings = typeof DEFAULTS & {
   mapLook?: Record<string, unknown>
   /** “I have N minutes”: the length last asked for. */
   fitMinutes?: number
-  /** The playbook, “How I work”: the piece of writing it is. */
-  playbook?: string
   /** The last season closed (or skipped) in Close the week, as "2026-Q4". */
   seasonClosed?: string
   /** Narrow, Wide or Full; unset, it follows fullWidth (see widthOf in reading.ts). */
@@ -848,13 +773,9 @@ export type Settings = typeof DEFAULTS & {
   avatars?: 'shapes' | 'initials'
   /** Pages and notes glide when scrolled (Lenis); off, they move as the Mac moves them. On unless turned off. */
   smoothScroll?: boolean
-  /** The one “What” note (⌥⌘W): a page of the few things you must remember. Unset until the key is first pressed. */
-  whatNote?: string
   /** How citations are written (cite-style.ts): APA unless chosen, and in the text unless footnotes or endnotes are. */
   citeStyle?: 'apa' | 'mla' | 'chicago'
   citeMode?: 'in-text' | 'footnote' | 'endnote'
-  /** A line about you, up to 160 letters, shown with your face. */
-  bio?: string
   /** The person who is you (“This is me” on their page): they wear your photo everywhere a face is shown. Unset or '', no one. */
   me?: string
   /** The next marked days in the menu bar's menu, under the bars (read by milestones.ts). */
@@ -900,7 +821,6 @@ export const tuckRules = (): { on: boolean; showUntil: string; showFrom: string;
   const now = settings()
   return { on: now.goalTuck === true, showUntil: now.goalShowUntil, showFrom: now.goalShowFrom, between: now.goalBetween === 'tuck' ? 'tuck' : 'peek', inFocus: now.goalInFocus === 'peek' || now.goalInFocus === 'stay' ? now.goalInFocus : 'tuck', peekOut: now.goalPeekOut !== false }
 }
-export const tempusDots = (): boolean => settings().tempusDots === true
 
 /** Told when where a session's time shows changes: the bubble comes or goes. */
 /** The kinds of window that show in screen recordings, or not, each on its own. */
@@ -929,7 +849,6 @@ export const sleepChoice = (): Settings['sessionSleep'] => settings().sessionSle
 /** The focus timer and website blocking on (Settings, Tasks): off, nothing of either is offered. */
 export const spotlightOn = (): boolean => settings().spotlight !== false
 export const aiStudyOn = (): boolean => settings().aiStudy !== false
-export const nameLongOn = (): boolean => settings().nameLong === true
 export const focusToolsOn = (): boolean => settings().focusTools === true
 /** Quick capture keeps the words you had picked in the app in front (Settings, “Keep the words you had picked”). */
 export const pickedOn = (): boolean => settings().captureSelection === true
@@ -952,8 +871,6 @@ export function atLogin(): void {
 }
 /** Stickies frosted over the desktop picture, unless turned off. */
 export const stickyFrost = (): boolean => settings().stickiesFrosted !== false
-/** Frosted by the Mac's own blur rather than the desktop picture. */
-export const stickyGlass = (): boolean => settings().stickiesFrosted !== false && settings().stickiesGlass === true
 export const stickyPrefs = (): { shown: boolean } => ({ shown: settings().stickiesShown })
 /**
  * Whether every sticky was tucked at the screen's edge before each card had a pill of its own: read once as the
@@ -994,13 +911,9 @@ function spellingLanguages(): string[] {
 }
 
 /** Whether milestones are celebrated, from which folder, and the files picked for each kind. */
-export const celebrationPrefs = (): { on: boolean; folder: string; picks: Picks; pins: Pins; sources: Settings['celebrationSources']; giphyKey: string; giphyWords: string; giphyStars: string[] } => {
+export const celebrationPrefs = (): { on: boolean; folder: string; picks: Picks } => {
   const now = settings()
-  return {
-    on: now.celebrate !== false, folder: now.celebrationsFolder || '', picks: now.celebrationPicks ?? {}, pins: asPins(now.giphyPins),
-    sources: now.celebrationSources && typeof now.celebrationSources === 'object' ? now.celebrationSources : {}, giphyKey: typeof now.giphyKey === 'string' ? now.giphyKey : '',
-    giphyWords: typeof now.giphyWords === 'string' ? now.giphyWords : '', giphyStars: Array.isArray(now.giphyStars) ? now.giphyStars : []
-  }
+  return { on: now.celebrate !== false, folder: now.celebrationsFolder || '', picks: now.celebrationPicks ?? {} }
 }
 
 /** The Motion setting, for the window's own arrival. */
@@ -1017,10 +930,10 @@ export const blurOn = (): boolean => settings().blur !== false
 export const boxAutoHide = (): boolean => settings().boxAutoHide !== false
 /** Quick capture opens as one line: no side panel, and as short as the line. */
 export const boxOneLine = (): boolean => settings().boxOneLine === true
-/** Where the box goes: see boxCentred, boxPlace and boxScreen above. */
-export const boxPlacement = (): { centred: boolean; place: 'last' | 'top' | 'centre'; screen: 'pointer' | 'same' } => {
+/** Where the box goes: see boxPlace and boxScreen above. */
+export const boxPlacement = (): { place: 'last' | 'top' | 'centre'; screen: 'pointer' | 'same' } => {
   const now = settings()
-  return { centred: now.boxCentred !== false, place: now.boxPlace ?? 'last', screen: now.boxScreen ?? 'pointer' }
+  return { place: now.boxPlace ?? 'last', screen: now.boxScreen ?? 'pointer' }
 }
 
 /**
@@ -1852,15 +1765,6 @@ export function registerHaligtree(): void {
 
   // --- settings and privacy
   handle('settings', () => settings())
-  /** Which apps and pages notes came from. Empty until the switch is on. A private window never has a page stored. */
-  handle('captures:from-stat', () => {
-    if (!settings().captureApps) return { apps: [], pages: [] }
-    const db = database()
-    // Imports keep their file or service in `source` too (imported_at set): only notes caught in an app count.
-    const apps = db.prepare("select source as name, count(*) as n from captures where ifnull(source, '') != '' and imported_at is null and status != 'discarded' group by source order by n desc limit 8").all() as { name: string; n: number }[]
-    const pages = db.prepare("select page_url as url, count(*) as n from captures where ifnull(page_url, '') != '' and imported_at is null and status != 'discarded' group by page_url order by n desc limit 8").all() as { url: string; n: number }[]
-    return { apps, pages }
-  })
   // The welcome's Permissions step: alerts turned on, one sample sent at once, so macOS asks now (it asks on an app's
   // first notification) rather than in the middle of a task's time. A test run sends none to the screen: it counts it.
   let samples = 0
@@ -1908,16 +1812,17 @@ export function registerHaligtree(): void {
     if ('showSnoozed' in patch) changed()
     if (patch.safeMode !== undefined && patch.safeMode !== wasSafe) safeModeTold(patch.safeMode)
     if ('stepAway' in patch || 'quietDesk' in patch || 'quietStart' in patch || 'quietEnd' in patch) stepAwayTold()
-    if (patch.keys) keysTold(patch.keys)
+    // The focus keys from anywhere are taken only while the timer is on, so turning it on or off takes or frees them.
+    if (patch.keys || 'focusTools' in patch) keysTold(settings().keys)
     // Spotlight's switch: notes put in or taken out now (spotlight.ts).
     if ('spotlight' in patch) app.emit('haligtree:spotlight')
     // Genres guessed for the books with none: begun now, and every window's shelf shows or drops the guesses.
     if ('suggestGenres' in patch) (app.emit('haligtree:suggest-genres'), changed())
     if ('mcp' in patch) patch.mcp ? startMcp(mcpBook) : stopMcp()
-    if ('stickiesShown' in patch || 'stickiesFrosted' in patch || 'stickiesGlass' in patch) stickiesTold()
+    if ('stickiesShown' in patch || 'stickiesFrosted' in patch) stickiesTold()
     if ('spellcheck' in patch || 'spellLanguages' in patch) spelling()
     if ('openAtLogin' in patch) atLogin()
-    if ('goalBeacon' in patch || 'tempusDots' in patch || Object.keys(patch).some((key) => /^goal(Tuck|Show|Between|InFocus|PeekOut)/.test(key))) goalsTold()
+    if ('goalBeacon' in patch || Object.keys(patch).some((key) => /^goal(Tuck|Show|Between|InFocus|PeekOut)/.test(key))) goalsTold()
     if ('focusShows' in patch || 'pillSits' in patch || 'focusTools' in patch) focusShowsTold()
     if ('inRecordings' in patch) recordingsTold()
     if ('appIcon' in patch) iconTold()
@@ -1925,10 +1830,6 @@ export function registerHaligtree(): void {
     if ('dockBadge' in patch) app.emit('haligtree:dock-badge')
     // The lock turned on or off: private notes are shut again, to be checked afresh (private-lock.ts).
     if ('privateLock' in patch) app.emit('haligtree:private-lock')
-    // Celebrations turned on, or Giphy asked for other words: a few fetched now, so the next card has one ready.
-    if ('giphyWords' in patch || 'giphyKey' in patch || patch.celebrate === true) warmGiphy(0)
-    // A GIF pinned for a moment: kept downloaded straight away, so it plays offline.
-    if ('giphyPins' in patch) keepPins(0)
     return write(settings())
   })
   // Spelling: the languages there are and the ones in use, and a word kept as
@@ -4906,7 +4807,6 @@ export function registerHaligtree(): void {
   // `plain`: places in the words kept as plain text in the box ("today" kept as a word), never read as a date.
   handle('task:add', (text: string, origin?: string, today = false, plain?: { from: number; to: number }[]) => {
     const made = write(addTask(String(text), origin ?? null, today, (Array.isArray(plain) ? plain : []).filter((one) => Number.isInteger(one?.from) && Number.isInteger(one?.to)).map(({ from, to }) => ({ from, to }))))
-    if (!made.existed) nameIfLong('task', made.id)
     return made
   })
   // Plan to study it: a task made from a gem or an article, linked to it, so the

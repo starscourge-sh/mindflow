@@ -22,7 +22,7 @@ import { quoted } from '../../../../main/clip'
 
 const ORANGE = 'var(--tt-color-text-orange)'
 
-/** The working day, in minutes: Settings' "A working day is about N hours", 8 until changed. */
+/** The working day, in minutes: Settings' "A day holds", 8 hours until changed. */
 function useWorkRoom(): number {
   const settings = useLive(haligtree.settings, null as Settings | null)
   return Math.round((settings?.workHours ?? 8) * 60)

@@ -11,9 +11,8 @@ import { Pressed, WithMarks } from './ui'
 /**
  * Notion's slash-menu preview, for anything whose name alone does not say
  * what it is: a small picture of the thing with made-up content in Haligtree's
- * voice, one bold line on what it is for, and its keys. The sidebar shows one
- * beside a page's row (page-peeks.tsx), the editor's `/` menu beside a block
- * (slash/slash-peek.tsx).
+ * voice, one bold line on what it is for, and its keys. The editor's `/` menu
+ * shows one beside a block (slash/slash-peek.tsx).
  *
  * Opaque, never blurred: backdrop blur does not draw in the main window.
  */
@@ -27,8 +26,6 @@ export const carrying = (): boolean => {
   return 'dragging' in root || 'splitDrag' in root
 }
 
-/** Page previews switched off in Settings (home.tsx marks the page): no card on pointing. */
-export const previewsOff = (): boolean => 'noPreviews' in document.documentElement.dataset
 
 /** The picture, the line and the keys; `text` is `**Lead.** The rest.` */
 export function PeekCard({ art, text, keys, foot, fit = false, whole = false }: { /** Left out for a card of words alone: a menu row's longer meaning. */ art?: ReactNode; text: string; keys?: string; /** A quiet last line under the words: the other way to do it (⌥C keeps it as a gem too). */ foot?: ReactNode; /** As tall as the picture needs, up to the usual height: a block is often one line. */ fit?: boolean; /** A picture that fits whole: not faded at its foot. */ whole?: boolean }): React.JSX.Element {
@@ -66,7 +63,7 @@ export function Peek({ art, text, keys, off = false, children }: { art: () => Re
   // Only for a resting pointer: Tab through the sidebar moves on without a
   // large card opening over the page at each stop (the row says its own name).
   return (
-    <Tooltip card open={open} onOpenChange={(next) => setOpen(next && !off && !carrying() && !previewsOff() && !!trigger.current?.matches(':hover'))} delayDuration={225} disableHoverableContent>
+    <Tooltip card open={open} onOpenChange={(next) => setOpen(next && !off && !carrying() && !!trigger.current?.matches(':hover'))} delayDuration={225} disableHoverableContent>
       <TooltipTrigger asChild ref={trigger} onPointerMove={(event) => {
         if (!realMove(event) || event.buttons || carrying()) event.preventDefault()
       }}>{children}</TooltipTrigger>

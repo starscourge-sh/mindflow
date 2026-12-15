@@ -78,10 +78,6 @@ try {
   // ── Settings search, then Writing's Line numbers from it ──
   await openSettings()
   check('⌘, (the menu\'s "Settings…") opens Settings on "Your book"', (await pageId()) === 'settings' && (await h.locator('[data-section][aria-current="page"]').first().getAttribute('data-section')) === 'Your book')
-  // The reader card's ledger counts the days written in the Journal's day pages too: it said "0 of 30" while the Journal
-  // showed pages a week, a month and a year back (13 Dec, read in a test's frames).
-  const journalStamp = ((await h.locator('[data-stamp="Thirty days of Journal"]').first().textContent({ timeout: 3000 }).catch(() => '')) ?? '').replace(/\s+/g, ' ')
-  check('"Thirty days of Journal" counts the example book\'s written days, not "0 of 30"', !!journalStamp && !/(^|\D)0 of 30/.test(journalStamp), journalStamp)
   const search = h.locator('[data-sections] ~ * input[placeholder="Search…"], input[placeholder="Search…"]').first()
   await search.click()
   await h.keyboard.type('line num', { delay: 40 }); await wait(900)
@@ -310,11 +306,11 @@ try {
   // ── Import and backups: unused files ──
   await openSettings()
   await section('Import and backups')
-  await row('Unused pictures and files').locator('button', { hasText: 'Find them' }).first().click()
+  await row('Free up space').locator('button', { hasText: 'Find unused files' }).first().click()
   const unused = await until(() => shown('[role="dialog"][aria-label="Unused pictures and files"]'))
   await wait(1500)
   const unusedSaid = await said('[role="dialog"][aria-label="Unused pictures and files"]')
-  check('Unused files: "Find them" opens its sheet, which says what it found', unused && unusedSaid.length > 10, unusedSaid.slice(0, 160))
+  check('Free up space: "Find unused files…" opens its sheet, which says what it found', unused && unusedSaid.length > 10, unusedSaid.slice(0, 160))
   await h.keyboard.press('Escape'); await wait(700)
   check('…Esc puts it away', !(await shown('[role="dialog"][aria-label="Unused pictures and files"]')))
 

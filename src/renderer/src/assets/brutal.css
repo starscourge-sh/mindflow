@@ -210,16 +210,6 @@ html:root[data-style='brutal']:not([data-light]) {
 }
 :root[data-style='brutal'] .mf-tape::after { display: none; }
 
-/* A glass sticky note is a window of its own, the card filling it: outlined at its edge like a card.
-   Paper draws its own outlined card inside clear room, so its window gets no second outline round that room. */
-:root[data-style='brutal'] body[data-sticky='glass']::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  border: var(--mf-line-width) solid var(--mf-line);
-  pointer-events: none;
-  z-index: 40;
-}
 
 /* ---- The style picker ---------------------------------------------------
    Each option drawn in its own style, whichever style is on. Soft is a

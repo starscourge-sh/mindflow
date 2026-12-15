@@ -51,7 +51,7 @@ export function RecentPanel({ until, onOpen, onClose, className = '' }: {
   className?: string
 }): React.JSX.Element {
   const settings = useLive(haligtree.settings, null as Settings | null)
-  const days = until ? 7 : settings?.recentDays ?? 7
+  const days = until ? 7 : settings?.recentDays ?? 8
   const list = useLive(() => haligtree.recent(days, until ?? null), null as Recent[] | null, [days, until])
   // One light over the rows, gliding to the nearest; over a day's heading it stays on a row.
   const rows = useRef<HTMLDivElement>(null)

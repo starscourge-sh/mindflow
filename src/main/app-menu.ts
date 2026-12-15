@@ -9,7 +9,6 @@ type MenuActs = {
   /** The capture key as it is now (⌘. unless changed in Settings), as an accelerator. */
   captureKey?: string
   capture: () => void
-  newNote: () => void
   /** A new note in a small window of its own (small-window.ts), and its key from anywhere. */
   smallNote: () => void
   smallKey?: string
@@ -71,9 +70,9 @@ export function setAppMenu(acts: MenuActs): void {
       label: 'File',
       submenu: [
         { label: 'Quick capture', ...shown(acts.captureKey), click: acts.capture },
-        { label: 'New note', click: acts.newNote },
+        // A note is a page in Writing (the owner: "i see all of them as notes"); quick capture is the row above.
+        { label: 'New note', click: () => acts.inHome('haligtree:new-page') },
         { label: 'New note in a small window', ...shown(acts.smallKey), click: acts.smallNote },
-        { label: 'New page', click: () => acts.inHome('haligtree:new-page') },
         { type: 'separator' },
         {
           label: 'Import',
