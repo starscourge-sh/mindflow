@@ -1617,10 +1617,12 @@ function Thread({ at, of, chapters, play, ink: color, rest, clock, seconds }: { 
         {chapters.map((one, i) => {
           const here = at >= one.at && (chapters[i + 1]?.at ?? Infinity) > at
           return (
-            <span key={one.at} data-wrap-chapter={one.name} data-here={here ? '' : undefined} className="absolute top-0 h-full" style={{ left: `${(of > 1 ? one.at / (of - 1) : 0) * 100}%` }}>
+            <span key={one.at} data-wrap-chapter={one.name} data-here={here ? '' : undefined} className="absolute top-0 h-full" style={{ left: `${(of > 1 ? one.at / (of - 1) : 0) * 100}%`, width: `${of > 1 ? (((chapters[i + 1]?.at ?? of - 1) - one.at) / (of - 1)) * 100 : 0}%` }}>
               <span className="absolute top-1/2 left-0 block h-[7px] w-px -translate-y-1/2" style={{ background: color, opacity: here ? 0.9 : 0.45 }} />
-              <span className="absolute bottom-full left-0 -translate-x-1/2 text-[0.5882rem] font-semibold tracking-[0.14em] whitespace-nowrap uppercase"
-                style={{ fontFamily: TYPE.label, color, opacity: here ? 0.95 : 0.5, transition: play ? 'opacity 0.35s ease' : 'none' }}>{one.name}</span>
+              {/* Its name over the middle of its stretch of the line, not over its notch: a chapter one page long put its name
+                  and the next one's side by side, touching ("READ DAYS", 15 Dec frames). */}
+              <span className="absolute bottom-full -translate-x-1/2 text-[0.5882rem] font-semibold tracking-[0.14em] whitespace-nowrap uppercase"
+                style={{ left: '50%', fontFamily: TYPE.label, color, opacity: here ? 0.95 : 0.5, transition: play ? 'opacity 0.35s ease' : 'none' }}>{one.name}</span>
             </span>
           )
         })}

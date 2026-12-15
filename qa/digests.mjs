@@ -526,6 +526,9 @@ try {
     // 14 Dec: "why arent chapters obvious?"; mixed pages read "Kept, Read, Kept, Days, Time, Kept, Time").
     const chapters = await h.evaluate(() => [...document.querySelectorAll('[data-wrap-chapter]')].map((one) => (one.hasAttribute('data-here') ? '*' : '') + one.getAttribute('data-wrap-chapter')))
     check(`${said}: the foot's line names each chapter once, the one on show marked`, chapters.length > 0 && new Set(chapters.map((one) => one.replace('*', ''))).size === chapters.length && chapters.filter((one) => one.startsWith('*')).length === 1, JSON.stringify(chapters))
+    // Each name stands clear of the next, a one-page chapter too ("READ DAYS" touching, 15 Dec frames).
+    const crowded = await h.evaluate(() => { const boxes = [...document.querySelectorAll('[data-wrap-chapter] > span:last-child')].map((one) => one.getBoundingClientRect()); return boxes.slice(1).map((box, i) => Math.round(box.left - boxes[i].right)).filter((gap) => gap < 8) })
+    check(`${said}: the chapters' names on the foot stand clear of each other`, crowded.length === 0, JSON.stringify(crowded))
     // The close: × on the foot, framed.
     const closeJumps = paintedFrames(h, 60, 'body')
     await h.locator('[data-wrap-close]').first().click().catch(() => h.keyboard.press('Escape'))
