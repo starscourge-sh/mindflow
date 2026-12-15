@@ -9,6 +9,7 @@ import { BookHead, BookInfo, readLibrary, type Book } from "./book-head"
 import type { PdfCover } from "./pdf-cover"
 import { MARK_COLORS, markCss } from "./read-bar"
 import { pdfBytes, type PdfMark } from "./pdf-pages"
+import { chapterOf, useEpubChapters } from "./epub-chapters"
 import { InYourNotes, PageBar, type RibbonMark, PartHead, StuckHead, inNotes, linesOf, partAt, partsOf, useCitedRead, useFolded, type Cited, type Line } from "./book-links"
 
 const NONE: Cited[] = []
@@ -23,7 +24,7 @@ const LONG = 30
  * are many, each a way back to its place), and every note and gem that holds
  * it or links into it. Long lists draw only the rows in view.
  */
-export function ReadDetails({ src, name, cover, title, author, pages, page, ribbon, chapters = [], marks, lit, onMark, onGather, onPage, onJoin, scan }: {
+export function ReadDetails({ src, name, cover, title, author, pages, page, ribbon, chapters = [], at, marks, lit, onMark, onGather, onPage, onJoin, scan }: {
   src: string
   /** The name it arrived under, for a page bar's tick to open it by. */
   name: string
@@ -37,6 +38,8 @@ export function ReadDetails({ src, name, cover, title, author, pages, page, ribb
   ribbon?: RibbonMark | null
   /** The outline's entries, for folding long lists by chapter: page runs when there are none. */
   chapters?: { title: string; page: number; depth: number }[]
+  /** An EPUB's place now (its CFI): its strip is its chapters, as on the Books page (epub-chapters.ts). */
+  at?: string | null
   marks: PdfMark[]
   lit: string | null
   onMark: (mark: PdfMark) => void
@@ -53,6 +56,8 @@ export function ReadDetails({ src, name, cover, title, author, pages, page, ribb
   const [words, setWords] = useState("")
   const [box, setBox] = useState<HTMLElement | null>(null)
   const [colour, setColour] = useState<string | null | undefined>(undefined)
+  const epub = /\.epub$/i.test(src)
+  const epubParts = useEpubChapters(epub ? src : null, name)
   const parts = useMemo(() => (pages ? partsOf(pages, chapters.filter((one) => one.depth === 0)) : []), [pages, chapters])
   const look = words.trim().toLowerCase()
   const shown = useMemo(
@@ -84,7 +89,9 @@ export function ReadDetails({ src, name, cover, title, author, pages, page, ribb
     <aside className="read-details book-panel" aria-label="Details">
       <div className="book-panel-head">
         <BookHead src={src} cover={cover} title={title} author={author} pages={pages} bytes={book?.bytes ?? pdfBytes(src)} />
-        {pages ? <PageBar src={src} name={name} pages={pages} page={page} ribbon={ribbon} cited={cited} marks={marks} onPage={onPage} /> : null}
+        {/* An EPUB's pages are its reader's own count, with no picture to show: its strip is a stroke a chapter, as the Books page draws it. */}
+        {epub ? (epubParts?.length ? <PageBar src={src} name={name} pages={epubParts.length} page={chapterOf(epubParts, at)} cited={[]} marks={marks.flatMap((mark) => (mark.cfi ? [{ page: chapterOf(epubParts, mark.cfi), color: mark.color }] : []))} chapters={epubParts} /> : null)
+          : pages ? <PageBar src={src} name={name} pages={pages} page={page} ribbon={ribbon} cited={cited} marks={marks} onPage={onPage} /> : null}
         {scan}
       </div>
       <div ref={setBox} className="book-panel-body" data-panel-scroll>

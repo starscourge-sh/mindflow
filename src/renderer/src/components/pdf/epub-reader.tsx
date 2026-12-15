@@ -1127,7 +1127,7 @@ export function EpubReader({ src, name, at, page: pageAsked, onPlace }: { src: s
             onKeep={async (question, answer, at) => void (await cardOf(question, answer, at, ""))} />
         ) : detailsOut && detailsFit && (
           <ReadDetails src={src} name={name} cover={cover} title={title} author={author} pages={pages || undefined} page={page || undefined}
-            chapters={contents.filter((one) => one.page)} marks={marks} lit={lit}
+            chapters={contents.filter((one) => one.page)} at={here?.cfi ?? null} marks={marks} lit={lit}
             onMark={(one) => (setLit(one.id), one.cfi && goTo(one.cfi))} onGather={() => void gather()} onPage={goToPage} />
         )}
       </div>
