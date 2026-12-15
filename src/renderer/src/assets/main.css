@@ -5051,7 +5051,10 @@ textarea[data-talking]::selection {
    110%, and every list's last rows before its first scroll). Only the pane New floats over: the right-hand one in a
    split (a pane with a shown pane after it is clear of it), and not a list beside an open note (Page's `aside`, its
    section marked data-chrome), which stands on the left while the note holds New's corner. */
-:root[data-new-float] [data-pane]:not(:has(~ [data-pane]:not(.hidden))) [data-page-scroll]:not(section[data-chrome] > * > *) { margin-bottom: var(--mf-new-room); }
+/* Once per page: a scroller inside another (Books' covers, inside its Page's) is already above the room, and kept it
+   twice, so its covers stopped on a straight line with an empty band under them (the owner, 15 Dec: "why the cuttoof
+   at the bottom"). */
+:root[data-new-float] [data-pane]:not(:has(~ [data-pane]:not(.hidden))) [data-page-scroll]:not(section[data-chrome] > * > *, [data-page-scroll] *) { margin-bottom: var(--mf-new-room); }
 /* Collecting what you copy (collect-pill.tsx): its pill sits on New's line, in New's room. A window with no New (a
    note's own, or New turned off) keeps the same room while the pill shows, so a note's last line scrolls clear of it. */
 :root[data-collect-on]:not([data-new-float]) { --mf-new-room: calc(var(--spacing) * 14); }

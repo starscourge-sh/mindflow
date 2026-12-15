@@ -41,6 +41,10 @@ try {
   const foot = await h.evaluate(() => { const scroll = document.querySelector('[data-reading-page] [data-page-scroll]'); return scroll ? { mask: getComputedStyle(scroll).maskImage, room: !!scroll.closest('[data-float-room]') } : null })
   check('Books, with the Journal in a tab behind, keeps its whole foot: no fade or room for a switch it does not have', !!foot && foot.mask === 'none' && !foot.room, JSON.stringify(foot))
   check('Books opens on its covers, with no Home or Shelf tab', await waitFor(() => count('[data-reading-book]').then((n) => n > 0)) && (await count('[data-chips="reading"]')) === 0 && (await count('[data-reading-hero], [data-shelf-spine]')) === 0)
+  // The covers scroll to the page's own foot: New's room is kept once, by the page, not again by the covers' box inside
+  // it, which stopped the covers on a straight line over an empty band (the owner, 15 Dec: "why the cuttoof at the bottom").
+  const band = await h.evaluate(() => { const side = document.querySelector('.reading-side'); const page = side?.parentElement?.closest('[data-page-scroll]'); return side && page ? Math.round(page.getBoundingClientRect().bottom - side.getBoundingClientRect().bottom) : null })
+  check('the covers run down to the page’s foot, with no empty band under them', band !== null && band <= 1, String(band))
   // A cover shows its whole picture, the author and the publisher's town at its foot too (the owner, 15 Dec: "most of
   // these seem cutoff at the bottom ... maybe they should be taller?"): a book's cover loses at most a sliver to its box.
   for (let i = 0; i < 20 && (await h.evaluate(() => [...document.querySelectorAll('[data-reading-cover] img')].filter((img) => img.complete && img.naturalWidth).length)) < 3; i++) await wait(250)
