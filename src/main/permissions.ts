@@ -226,6 +226,9 @@ async function grant(id: PermitId): Promise<Stand | 'settings'> {
 
 export function registerPermissions(): void {
   ipcMain.handle('haligtree:permissions:read', () => permits())
+  // The microphone alone, at once, for a recording that heard nothing: whether macOS lets the app (or, run from source,
+  // the terminal it was started from, which macOS asks for instead) use it, so the notice names the real cause.
+  ipcMain.handle('haligtree:permissions:mic', () => ({ mic: media('microphone'), source: !app.isPackaged }))
   ipcMain.handle('haligtree:permissions:grant', (_event, id: unknown) => (typeof id === 'string' && id in PANES ? grant(id as PermitId) : 'denied'))
   // Screen Recording takes hold only once Haligtree opens again.
   ipcMain.handle('haligtree:permissions:reopen', () => {

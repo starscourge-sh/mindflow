@@ -1383,7 +1383,14 @@ export const refuseMic = (denied: boolean): void => {
  */
 export const refuseSilence = (): void => {
   chime('nope')
-  toast(`Nothing was heard, so the recording was not kept. Check that ${APP_NAME} may use the microphone, and that the right one is chosen, in System Settings › Privacy & Security › Microphone`, undefined, 'warning', { label: 'Open Microphone settings', key: 'S', run: () => void window.api.haligtree('mic:privacy') })
+  // Said as what was checked (the owner's mute recordings, 12 Dec): the permission when macOS withholds the microphone,
+  // which from source is the terminal's to give, never the app's; else the input chosen in Sound.
+  void call<{ mic: string; source: boolean }>('permissions:mic').catch(() => null).then((read) => {
+    const who = read?.source ? 'the terminal you started it from' : APP_NAME
+    toast(read && read.mic !== 'granted'
+      ? `Nothing was heard: macOS does not let ${who} use the microphone. Turn it on in System Settings › Privacy & Security › Microphone`
+      : 'Nothing was heard, so the recording was not kept. The input chosen in System Settings › Sound may be muted or the wrong one', undefined, 'warning')
+  })
 }
 
 /**
