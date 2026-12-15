@@ -1343,7 +1343,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
             kind="preview"
           />
         ) : rereading ? <NoteWaiting title={name} /> : (
-        <div className={boardShown ? 'hidden' : 'contents'} spellCheck={item.tier === 'article' && settings?.spellWriting === false ? false : undefined}>
+        <div className={boardShown ? 'hidden' : 'contents'}>
         <HaligtreeEditor
           key={restored?.rev ?? 0}
           kind="note"

@@ -388,9 +388,6 @@ const DEFAULTS = {
   // Misspelt words underlined as you write, in the languages picked; none
   // picked means the Mac's own.
   spellcheck: true,
-  // Each place's own say under it: the Journal's day pages, and Writing's pages.
-  spellJournal: true,
-  spellWriting: true,
   spellLanguages: [] as string[],
   // Notes and the app in the Mac's own font, under headings in Fraunces (headingFont), unless another is chosen.
   noteFont: 'system' as string,
