@@ -87,10 +87,10 @@ const noteHere = (pane: string): string | null => {
   const note = openNoteIn(pane)
   return note?.type === 'capture' ? note.id : null
 }
-/** Whether "Make study questions" and "Make a question" are offered for what a pane shows. */
+/** Whether "Make cards from this note" and "Make a question" are offered for what a pane shows. */
 export const questionsFit = (pane = frontPane() ?? ''): boolean => !!noteHere(pane)
 
-/** "Make study questions" (a note's "…", ⌘K): three to five drafts from the note in a pane, in its list. */
+/** "Make cards from this note" (a note's "…", ⌘K): three to five drafts from the note in a pane, in its list. */
 export function makeQuestions(pane = frontPane() ?? ''): void {
   const note = noteHere(pane)
   const editor = editorIn(pane)

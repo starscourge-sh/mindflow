@@ -445,9 +445,9 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^spelling$/i, SpellCheck],
   // One drawing, one meaning (the owner, 28 Nov, item 183: "one question icon on four different lines"): an open
   // question is the bubble; a clue filed under one is a piece of its answer; study questions are for learning, as
-  // "Study it as cards" is ("Make them": the offer line's study questions, note-offers.tsx).
+  // "Study it as cards" is.
   [/clue/i, Puzzle],
-  [/^make study questions|^make them$/i, GraduationCap],
+  [/^make cards from this note/i, GraduationCap],
   [/question|^test me|^ask/i, MessageCircleQuestion],
   [/^study|^review|tested/i, GraduationCap],
   [/thought|^comment/i, MessageSquare],

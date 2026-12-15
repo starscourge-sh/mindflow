@@ -375,7 +375,7 @@ export function noteActions({ day = true }: { day?: boolean } = {}): Action[] {
       windowRow(() => openApart(note.type, note.id), smallHolds(note.type) ? () => openSmall(note.type, note.id) : null, { hint: smallHolds(note.type) ? 'This note, in its own window or a small one' : 'This note, in its own window', ...(canSplit() ? { keys: '⌘O' } : {}), cue: null }),
       { label: 'Set a word aim', hint: 'For this note: 800 words, or 800 by Friday', cue: null, run: () => void window.dispatchEvent(new CustomEvent('haligtree:aim')) },
       // Drafted from the note's own words, kept or dropped beside it (note-questions.tsx).
-      ...(questionsFit() ? [{ label: 'Make study questions', hint: 'Three to five from this note, to keep or drop', cue: null, run: () => makeQuestions() }] : []),
+      ...(questionsFit() ? [{ label: 'Make cards from this note', hint: 'Three to five study cards drafted from it, to keep or drop', cue: null, run: () => makeQuestions() }] : []),
       ...read,
       { label: 'Version history', hint: 'Of this note', cue: null, run: () => window.dispatchEvent(new CustomEvent('haligtree:versions', { detail: note.id })) },
       { label: detailsShown(frontPane()) ? "Hide this note's details" : "Show this note's details", cue: null, run: () => showDetails(!detailsShown(frontPane()), frontPane()) },

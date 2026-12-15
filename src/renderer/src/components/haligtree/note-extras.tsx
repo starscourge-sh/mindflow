@@ -907,7 +907,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
                   ...changes.map((one) => entry(one)),
                   line({ label: 'Version history', run: open }),
                   /* Drafted from the note's own words, kept or dropped where its Details open (note-questions.tsx); ⌘K has it too. */
-                  type === 'capture' && <DropdownMenuItem key="questions" data-make-questions onSelect={() => makeQuestions(inPane ?? '')}>Make study questions</DropdownMenuItem>,
+                  type === 'capture' && <DropdownMenuItem key="questions" data-make-questions onSelect={() => makeQuestions(inPane ?? '')}>Make cards from this note</DropdownMenuItem>,
                   /* Everything copied on this Mac goes into this note, until you stop (main/collect.ts); the pill says so in every window. */
                   type === 'capture' && (collectingInto?.id === String(versions.id)
                     ? <DropdownMenuItem key="collect" data-collect-here onSelect={stopCollect}>Stop collecting into this note</DropdownMenuItem>
