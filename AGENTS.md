@@ -79,7 +79,7 @@ A one-line look fix gets a screenshot read by eye, not a new probe. Deleting a u
 and PDFs) and waits for it to be laid down. `qa/README.md` says more; `qa/REMOVED-18nov.md` lists the main journeys.
 
 The standing set is `qa/standing.txt`: one probe per main journey (a first-timer, an everyday user, a power user on
-keys), 53 of them (59 lines: together-actions runs as four parts, digests as four: week, year, and both again dark, one narrow). `qa/gate.sh` runs all of them in one batch, three at a time, and every one must pass: a red one means
+keys), 53 of them (60 lines: together-actions runs as four parts, digests as five: week, month, year, and week and year again dark, one narrow). `qa/gate.sh` runs all of them in one batch, three at a time, and every one must pass: a red one means
 the branch broke it. The other 436 probes are in `qa/archive/` (not run, not kept green; `qa/archive/README.md` says how
 to bring one back). A new probe is added to `qa/standing.txt` only for a new main journey, and one probe that stops
 mattering is deleted with its line.
