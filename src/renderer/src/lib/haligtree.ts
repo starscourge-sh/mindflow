@@ -340,9 +340,6 @@ export const haligtree = {
   /** For the month calendar: how many things were captured each day, and the day of the first capture ever. */
   dayCaptures: (from: string, to: string) => call<{ first: string | null; counts: Record<string, number> }>('days:captures', from, to),
   /** A sitting's own score, 1 to 5, kept with its cards' tags; gives back its row, for an undo. */
-  saveRecall: (score: number, ids: string[]) => call<number>('recall:save', score, ids),
-  unsaveRecall: (row: number) => call<boolean>('recall:unsave', row),
-  recallScores: () => call<{ at: string; score: number; cards: number; tags: string[] }[]>('recall:scores'),
   /** Its words say what they were made from (`base`, or an editor's `words` and `wordsBase`): src/main/saved-words.ts. */
   savePeriod: (period: string, patch: { fields?: Record<string, string | null>; body?: unknown; base?: unknown; words?: Uint8Array; wordsBase?: Uint8Array }) =>
     call<true | { conflict: true; body: unknown }>('period:save', period, patch),

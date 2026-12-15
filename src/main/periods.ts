@@ -116,24 +116,8 @@ export function registerPeriods(): void {
     return { first, counts }
   })
 
-  // --- a score out of five after each review sitting, kept with the tags of the cards it held
+  // A score out of five after each review sitting, from before it was cut: the rows stay, nothing asks for one now.
   db.exec('create table if not exists recall_scores (at text not null, score integer not null, cards integer not null, tags text)')
-  handle('recall:save', (score: number, ids: string[]) => {
-    const value = Math.max(1, Math.min(5, Math.round(Number(score))))
-    const list = [...new Set((ids ?? []).map(String))]
-    const tags = new Set<string>()
-    for (const id of list) {
-      const row = db.prepare('select title, prompt, body from nuggets where id = ?').get(id) as { title: string | null; prompt: string | null; body: string | null } | undefined
-      if (row) for (const tag of tagsIn(`${row.title ?? ''} ${row.prompt ?? ''} ${plain(parse(row.body, null))}`)) tags.add(tag)
-    }
-    const { lastInsertRowid } = db.prepare('insert into recall_scores (at, score, cards, tags) values (?, ?, ?, ?)').run(now(), value, list.length, JSON.stringify([...tags]))
-    changed()
-    return Number(lastInsertRowid)
-  })
-  // Taken back (Undo on its notice).
-  handle('recall:unsave', (row: number) => (db.prepare('delete from recall_scores where rowid = ?').run(row), changed(), true))
-  handle('recall:scores', () => (db.prepare('select at, score, cards, tags from recall_scores order by at').all() as { at: string; score: number; cards: number; tags: string | null }[])
-    .map((row) => ({ at: row.at, score: row.score, cards: row.cards, tags: parse<string[]>(row.tags, []) })))
 
   // --- a page a week, a page a month
   handle('period', (period: string) => {
