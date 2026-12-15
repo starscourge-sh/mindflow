@@ -1,6 +1,6 @@
 // Books, as an everyday reader meets it, all through the screen: in by ⌘K, finds a book by typing part of its name, picks
 // it, opens it where they left off, comes back, makes a collection, puts the book in it from its right-click menu and
-// finds it there; force-clicks a PDF's cover to open it over the page, reads its panel (a full-width cover, the page strip), then opens it and marks their place with ⌘D. Nothing is set up by a direct write; the page's own state is only read to check.
+// finds it there; presses the author's name for their page and Esc's back; reads the Finished year's spread; force-clicks a PDF's cover to open it over the page, reads its panel (a full-width cover, the page strip), then opens it and marks their place with ⌘D. Nothing is set up by a direct write; the page's own state is only read to check.
 //   QA_ARGS=--sandbox QA_DATA=<a copy of the seed> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/reading-everyday.mjs
 //   (qa/run-one.sh out-x reading-everyday)
 import { join } from 'node:path'
@@ -138,6 +138,42 @@ try {
   }))
   await wait(500)
   await shot('collection')
+
+  // 7b. Wonders what else they keep by Melville: presses his name under the title in Moby-Dick's details, and lands on his
+  // page, his name large, his books under it, Moby-Dick among them, every one his; Esc goes back where they were, the panel
+  // first. Then "Finished": the year's spread counts the books finished this year, a month for each, and holds that many
+  // covers, none in a month still to come (step 5 of docs/product/reader-plan.md).
+  await h.locator(`[data-reading-book="${moby}"]`).click()
+  await waitFor(() => count(`[data-reading-panel="${moby}"]`).then((n) => n === 1))
+  const by = h.locator(`[data-reading-panel="${moby}"] [data-reading-author]`).first()
+  const author = (await by.getAttribute('data-reading-author').catch(() => null)) ?? ''
+  await by.click().catch(() => undefined)
+  const authorPage = await waitFor(() => h.evaluate((name) => document.querySelector('[data-reading-author-head]')?.getAttribute('data-reading-author-head') === name && document.querySelector('[data-reading-heading]')?.textContent === name, author))
+  const his = await h.evaluate(() => [...document.querySelectorAll('[data-reading-book]')].map((one) => one.querySelector('.pdf-book-meta')?.textContent ?? ''))
+  check('pressing the author\'s name opens their page: their name, and only their books, Moby-Dick among them', !!author && authorPage && (await count(`[data-reading-book="${moby}"]`)) === 1 && his.length > 0 && his.every((meta) => meta.includes(author)), JSON.stringify({ author, authorPage, his }))
+  await shot('author')
+  await h.keyboard.press('Escape')
+  await waitFor(() => count('[data-reading-panel]').then((n) => n === 0), 3000)
+  await h.keyboard.press('Escape')
+  check('Esc puts the panel away, then leaves the author\'s page for where they came from', await waitFor(() => count('[data-reading-author-head]').then((n) => n === 0)) && await h.locator('[data-reading-heading]').textContent().then((t) => t === 'Sea stories'))
+  await h.locator('[data-reading-filters] [data-reading-filter="finished"]').click()
+  const spread = await waitFor(() => count('[data-reading-year]').then((n) => n === 1))
+  const year = await h.evaluate(() => {
+    const box = document.querySelector('[data-reading-year]')
+    const months = [...document.querySelectorAll('[data-reading-month]')]
+    const now = new Date()
+    return {
+      year: Number(box?.getAttribute('data-reading-year')), total: Number(box?.getAttribute('data-reading-year-count')), months: months.length,
+      covers: document.querySelectorAll('[data-reading-year] [data-reading-year-book]').length,
+      // Three covers stand in a month at most; the month's own count says how many more.
+      standing: months.reduce((sum, one) => sum + Math.min(3, Number(one.getAttribute('data-books'))), 0),
+      held: months.reduce((sum, one) => sum + Number(one.getAttribute('data-books')), 0),
+      ahead: months.filter((one) => Number(one.getAttribute('data-reading-month')) > now.getMonth() + 1 && Number(one.getAttribute('data-books')) > 0).length,
+      thisYear: now.getFullYear()
+    }
+  })
+  check('"Finished" opens on this year\'s spread: twelve months, the count of books finished this year, that many covers, none ahead of today', spread && year.year === year.thisYear && year.months === 12 && year.total > 0 && year.held === year.total && year.covers === year.standing && year.ahead === 0, JSON.stringify(year))
+  await shot('year')
 
   // 8. Opens a PDF from the shelf's "PDFs" and marks their place with ⌘D: the page's small picture in the rail shows the
   // ribbon too, small (the owner, 14 Dec: "why doesnt the thumbnail also indicate the book mark? tiny and subtly though").

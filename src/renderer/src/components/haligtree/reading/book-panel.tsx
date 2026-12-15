@@ -10,6 +10,7 @@ import { Island, PanelRow, CloseBeside, Tip } from '../ui'
 import { RowMenu, openFromGrip } from '../row-menu'
 import { num } from '../../../../../main/dates'
 import { PlainCover } from './book-card'
+import { AuthorLinks } from './author-view'
 import { BookMenuContext, markFinished, markUnfinished, newCollectionWith, openBook, placeOf, setWant, toggleInCollection, type Collection, type Shelved } from './use-reading'
 
 const when = (iso: string | null): string => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'Not yet')
@@ -35,7 +36,7 @@ const openWords = (one: Shelved): string => {
  * which no store can show. Two voices only: the book's serif for its name, the app's own type for everything else.
  * Reading opens the app's own reader; this page never makes a second one.
  */
-export function BookPanel({ one, collections, onClose }: { one: Shelved; collections: Collection[]; onClose: () => void }): React.JSX.Element {
+export function BookPanel({ one, collections, onClose, onAuthor }: { one: Shelved; collections: Collection[]; onClose: () => void; /** Their page on the shelf, from the name under the title. */ onAuthor: (name: string) => void }): React.JSX.Element {
   const { book } = one
   const read = useRef<HTMLButtonElement>(null)
   // A new book chosen starts the panel at its top.
@@ -79,7 +80,7 @@ export function BookPanel({ one, collections, onClose }: { one: Shelved; collect
           </div>
         </RowMenu>
         <h2 className="reading-hero-title !mt-5 text-center !text-[1.5rem]">{one.title}</h2>
-        {book.author ? <p className="reading-hero-by text-center">{book.author}</p> : null}
+        {book.author ? <AuthorLinks line={book.author} onAuthor={onAuthor} className="reading-hero-by text-center" /> : null}
 
         <Button ref={read} data-reading-read className="mt-4 w-full cursor-pointer" onClick={() => heroOpen(read.current, () => openBook(one, finished ? 1 : placeOf(one)))}>{openWords(one)}</Button>
         <div className="mt-2 grid grid-cols-2 gap-2">

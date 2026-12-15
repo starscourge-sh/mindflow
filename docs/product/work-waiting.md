@@ -50,7 +50,7 @@ Read-only check of docs/product/work-waiting.md items not marked done. Verdicts:
 | 12 Dec h6 | 7. High priority hid subtasks | FIXED | 442f8c508 (count opens every subtask). Leftover listed: a subtask held by a fresh start stays in On hold, uncounted (small) | |
 | 12 Dec h6 | 8. add a task into Today's three directly | FIXED | 442f8c508; tasks-view.tsx:4264 | |
 | 12 Dec h9 | 1. + beside the number for subtasks | FIXED | 4474f87f8; tasks-view.tsx:1812 addSubtaskHere | |
-| 11 Dec | 1. Apple Books inspired reader page | PARTLY | Steps 1-4 of docs/product/reader-plan.md:110-119 built (reading/*.tsx, 5c062eb80 PDFs/EPUBs out of Files). Missing: step 5 author page and finished-this-year spread (no code), step 6 on-Mac genre suggestions (main/reading-words.ts:41 "Nothing fills it yet") | |
+| 11 Dec | 1. Apple Books inspired reader page | PARTLY | Steps 1-4 of docs/product/reader-plan.md:110-119 built (reading/*.tsx, 5c062eb80 PDFs/EPUBs out of Files). Step 5 written 15 Dec, not yet seen working (reading/author-view.tsx, year-spread.tsx; reading-everyday step 7b). Missing: step 6 on-Mac genre suggestions (main/reading-words.ts:41 "Nothing fills it yet") | |
 | 11 Dec | 2. force click slider keeps dragging | FIXED | 713c1af64. Not yet seen working | |
 | 11 Dec | 3. duplicating the file system | FIXED | 6c904c76b (no Pages tab beside the tree) | |
 | 11 Dec | 4. everything requested was ignored (41 items) | OPEN | The list audit itself; this audit is that work; then mark items in the file | medium |

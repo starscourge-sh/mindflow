@@ -115,7 +115,13 @@ before step 3 is merged (rule: Beside the reference).
 3. The Shelf (spines, chips, pinned, the leaning book, the shelf and grid switch) and Browse.
 4. Files stops listing PDFs and EPUBs (pictures, GIFs, recordings stay); every link into the old place (search, Quick
    Look, the Details panel's strip, a note's embedded book) is moved; the old Library panel is deleted, with grep as proof.
-5. The author page and the finished-this-year spread.
+5. The author page and the finished-this-year spread. **Written 15 Dec, not yet seen working** (reading/author-view.tsx,
+   reading/year-spread.tsx): a book's author under its title in its details is a link to their page on the shelf (their
+   face as Sources keeps it, their name large in the serif, what you hold of them in figures, their books as the page's own
+   covers, every passage you highlighted in them with your note, each opening the book at its page; “Their page” goes to
+   Sources; Back and Esc return). "Finished" opens on the year's spread: the count large, twelve month cards, each with the
+   covers finished in it (three at most, the newest in front), a past empty month a blank page, other years a step away.
+   Checked by reading-everyday's step 7b.
 6. The on-Mac suggestions of genre and collection, last, behind a switch.
 
 Rough size in agent time: steps 1 to 3 are the bulk (three helpers over two rounds); step 4 is the risky one (it

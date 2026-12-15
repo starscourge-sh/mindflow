@@ -181,3 +181,125 @@ html:is([data-width='page'], [data-width='wide']) .reading-room:has(.reading-pan
   .reading-filter .reading-collections-list > svg { display: none; }
 }
 
+/* A figure that is the hero, the word after it quiet (the board's "3, then a human sentence"): the books' serif, lining digits. */
+.reading-figure {
+  font-family: var(--mf-display);
+  font-size: 1.75rem;
+  font-weight: 650;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--foreground);
+}
+.reading-figure-large {
+  font-size: clamp(2.5rem, 5cqw, 3.25rem);
+  letter-spacing: -0.02em;
+}
+
+/* An author's page head: on the column's edge, over the hairline the covers stand under, as a part's heading is. */
+.reading-author {
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--tt-border-color);
+}
+/* A passage kept from their books, in the books' serif: the person's words under it stay the app's own type. */
+.reading-kept-quote {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  font-family: var(--mf-display);
+  font-size: var(--text-body);
+  line-height: 1.5;
+  color: var(--foreground);
+}
+
+/* Finished this year: the count, then the twelve months as a spread of even cards, two rows of six on a wide page. */
+.reading-year {
+  padding-top: 1.5rem;
+}
+.reading-months {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.625rem;
+  margin-top: 1rem;
+}
+@container reading (max-width: 62rem) {
+  .reading-months { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container reading (max-width: 40rem) {
+  .reading-months { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.reading-month {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.625rem 0.625rem 0.75rem;
+  border-radius: 6px;
+  background-color: var(--mf-surface);
+}
+.reading-month-name {
+  font-size: var(--text-meta);
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+.reading-month[data-now] .reading-month-name {
+  color: var(--tt-brand-color-500);
+}
+/* A month still to come: only its name, faint; nothing is drawn where nothing can be yet. */
+.reading-month.is-ahead .reading-month-name {
+  opacity: 0.45;
+}
+/* Up to three covers in a month, the newest in front at the left, the others standing behind it a step to the right and a
+   little smaller, so each can be pointed at and pressed. One alone stands in the middle. */
+.reading-month-shelf {
+  position: relative;
+  aspect-ratio: 25 / 24;
+}
+.reading-month-book {
+  position: absolute;
+  bottom: 0;
+  left: calc(14% - (var(--of) - 1) * 7% + var(--at) * 14%);
+  z-index: calc(3 - var(--at));
+  width: 72%;
+  cursor: pointer;
+  transform: scale(calc(1 - var(--at) * 0.06));
+  transform-origin: bottom center;
+  transition: transform 200ms var(--mf-ease);
+}
+.reading-month-book .pdf-book-cover {
+  margin-bottom: 0;
+}
+/* Pointed at or reached by the keys, a cover lifts and comes to the front; never a ring round it. */
+.reading-month-book:is(:hover, :focus-within) {
+  z-index: 4;
+  transform: translateY(-3px) scale(1);
+  outline: none;
+}
+.reading-month-book.is-picked .pdf-book-cover {
+  box-shadow: 0 0 0 2px var(--tt-brand-color-500), 0 8px 20px rgb(0 0 0 / 0.14);
+}
+@media (prefers-reduced-motion: reduce) {
+  .reading-month-book { transition: none; }
+}
+/* A month gone by with nothing finished in it: a blank page the size of a cover. */
+.reading-month-blank {
+  position: absolute;
+  bottom: 0;
+  left: 14%;
+  width: 72%;
+  aspect-ratio: 3 / 4;
+  border: 1px solid var(--tt-border-color);
+  background-color: var(--background);
+}
+.reading-month-title {
+  display: -webkit-box;
+  min-height: calc(2 * 1.3 * 0.75rem);
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 0.75rem;
+  line-height: 1.3;
+  color: var(--muted-foreground);
+  text-align: center;
+}
+

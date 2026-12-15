@@ -12,7 +12,8 @@ import { takeShownBook } from '@/lib/reading-shelf'
 import { Page, typing } from '../ui'
 import { ListSearch } from '../note-list'
 import { Orb } from '../orb'
-import { AllTab } from './all-tab'
+import { AllTab, FILTERS } from './all-tab'
+import { AUTHOR } from './author-view'
 import { BookPanel } from './book-panel'
 import { EmptyLibrary } from './empty-shelf'
 import { useReading, bookMenuFrom, BookMenuContext, type Shelved } from './use-reading'
@@ -41,10 +42,23 @@ const keep = (key: string, value: string): void => {
  */
 export function ReadingPage({ focus }: { /** A book to open the panel on: the step's own, as Back and Forward keep it. */ focus?: string }): React.JSX.Element {
   const { books, collections, loaded } = useReading()
-  const [filter, setFilterNow] = useState(() => kept(FILTER, 'all'))
+  const [filter, setFilterNow] = useState(() => ((was) => (was.startsWith(AUTHOR) ? 'all' : was))(kept(FILTER, 'all')))
   const [pickedSrc, setPicked] = useState<string | null>(null)
   const [query, setQuery] = useState('')
-  const setFilter = (next: string): void => (setFilterNow(next), keep(FILTER, next))
+  // An author's page is a place you pass through: it is never the filter the page opens on next time.
+  const setFilter = (next: string): void => {
+    setFilterNow(next)
+    if (!next.startsWith(AUTHOR)) keep(FILTER, next)
+  }
+  // Where an author's page was opened from, for its "Back" and Esc.
+  const [from, setFrom] = useState('all')
+  const toAuthor = (name: string): void => {
+    if (!filter.startsWith(AUTHOR)) setFrom(filter)
+    setQuery('')
+    setFilter(`${AUTHOR}${name}`)
+  }
+  const backFrom = (): void => setFilter(from)
+  const fromLabel = FILTERS.find((one) => one.id === from)?.label ?? collections.find((one) => `c:${one.id}` === from)?.name ?? 'All'
   // A book asked for from outside (a menu's “Book details”, search) opens with its panel up: the one that was asked for
   // before this page was drawn, and any asked for while it is. Opening it is a step, so Back closes it.
   useEffect(() => {
@@ -68,20 +82,22 @@ export function ReadingPage({ focus }: { /** A book to open the panel on: the st
   const here = useHere()
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape' || !pickedSrc || !here() || typing() || menuOpen() || event.defaultPrevented) return
+      // One layer at a time: the panel first, then an author's page back to where it was opened from.
+      if (event.key !== 'Escape' || (!pickedSrc && !filter.startsWith(AUTHOR)) || !here() || typing() || menuOpen() || event.defaultPrevented) return
       event.preventDefault()
       chime('fold')
-      setPicked(null)
+      if (pickedSrc) setPicked(null)
+      else backFrom()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [pickedSrc, here])
+  }, [pickedSrc, here, filter, from]) // eslint-disable-line react-hooks/exhaustive-deps
   const body = !loaded ? (
     <div className="flex justify-center pt-24"><Orb label="Opening your shelf" /></div>
   ) : !books.length ? (
     <EmptyLibrary />
   ) : (
-    <AllTab books={books} collections={collections} filter={filter} onFilter={setFilter} query={query} picked={pickedSrc} onPick={onPick} />
+    <AllTab books={books} collections={collections} filter={filter} onFilter={setFilter} query={query} picked={pickedSrc} onPick={onPick} back={{ label: fromLabel, go: backFrom }} />
   )
   return (
     <Page title="Books" dock waiting={!loaded} count={books.length || undefined} unit={['book', 'books']}
@@ -96,7 +112,7 @@ export function ReadingPage({ focus }: { /** A book to open the panel on: the st
         <AnimatePresence initial={false}>
           {picked ? (
             <motion.div key="panel" className="reading-panel-slot" initial={{ width: 0 }} animate={{ width: '20rem' }} exit={{ width: 0 }} transition={{ duration: still() ? 0 : 0.22, ease: EASE }}>
-              <BookPanel one={picked} collections={collections} onClose={() => setPicked(null)} />
+              <BookPanel one={picked} collections={collections} onClose={() => setPicked(null)} onAuthor={toAuthor} />
             </motion.div>
           ) : null}
         </AnimatePresence>
