@@ -5563,8 +5563,8 @@ function updateDock(): void {
   app.dock.setMenu(
     Menu.buildFromTemplate([
       { label: 'Quick capture', click: () => void (prompt?.isFocused() || toggleWindow()) },
-      // A fresh box, as ⌘N in it makes one: whatever was in it can be brought back.
-      { label: 'New note', click: newNote },
+      // A page in Writing, as the File menu's "New note" makes one.
+      { label: 'New note', click: () => inHome('haligtree:new-page') },
       // Apart from quick capture, which stays free: as the File menu and ⌥⌘. have it.
       { label: 'New note in a small window', click: () => smallWindows?.open(null) },
       { label: 'Today', click: () => sendHome('view', 'today', undefined, 'window') },
@@ -5585,7 +5585,6 @@ function appMenu(): void {
     name: APP_NAME,
     captureKey: chordFor('⌘.'),
     capture: () => void (prompt?.isFocused() || toggleWindow()),
-    newNote,
     smallNote: () => smallWindows?.open(null),
     smallKey: chordFor('⌥⌘.'),
     inHome,
@@ -5595,12 +5594,6 @@ function appMenu(): void {
     safeKey: chordFor('⌥⌘S'),
     safeMode: () => (toggleSafeMode(), updateTray())
   })
-}
-
-/** Quick capture on a fresh box: shown, then told ⌘N, the key that starts one over there. */
-function newNote(): void {
-  if (!prompt?.isVisible()) toggleWindow()
-  void prompt?.webContents.executeJavaScript(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', metaKey: true }))`).catch(() => undefined)
 }
 
 /**
