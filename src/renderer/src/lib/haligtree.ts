@@ -10,15 +10,14 @@ import type { Bucket } from '../../../main/study'
 import type { Counts, SpanName } from '../../../main/counts'
 import { nameWithoutTags, tagsIn as tagWords } from '../../../main/tag-words'
 // The main process's own shapes, read from where they are made: type only, no code of main's comes along.
-// Settings is every setting as main keeps them (DEFAULTS), GiphyPin a GIF from Giphy kept downloaded.
+// Settings is every setting as main keeps them (DEFAULTS).
 import type { Media, Moment, MomentKind } from '../../../main/celebrate'
-import type { GiphyMedia } from '../../../main/giphy'
 import type { Mood, Scene } from '../../../main/scenery'
 import type { LogEntry } from '../../../main/session-log'
-import type { Pin as GiphyPin, Settings } from '../../../main/haligtree'
+import type { Settings } from '../../../main/haligtree'
 import type { FutureNote } from '../../../main/future-notes'
 import { wearBarHidden } from './bar-hidden'
-export type { GiphyMedia, GiphyPin, LogEntry, MomentKind, Mood, Scene, Settings }
+export type { LogEntry, MomentKind, Mood, Scene, Settings }
 
 /**
  * The main process's `haligtree:` channels, typed. One generic bridge in the
@@ -397,18 +396,6 @@ export const haligtree = {
   celebrationPicks: () => call<Partial<Record<MomentKind, Media[]>>>('celebrations:picks'),
   /** A sticky's list just done: its celebration, or null when none may show now. */
   stickyDone: (id: string) => call<Moment | null>('celebrations:sticky', id),
-  /** A GIF from Giphy for a card now, or null to play what it would anyway. */
-  celebrationGiphy: () => call<GiphyMedia | null>('celebrations:giphy'),
-  /** The day's Giphy results with their still pictures, to star; why there are none, if none. */
-  giphyList: () => call<{ gifs: { id: string; title: string; still: string }[]; why?: 'off' | 'key' | 'offline' | 'failed' }>('celebrations:giphy:list'),
-  /** One of them, downloaded, to see in a card. */
-  giphyOne: (id: string) => call<GiphyMedia | null>('celebrations:giphy:one', id),
-  /** Giphy searched with words of your own, for a moment's row in Settings. */
-  giphySearch: (words: string) => call<{ gifs: { id: string; title: string; still: string }[]; why?: 'key' | 'offline' | 'failed' | 'none' }>('celebrations:giphy:search', words),
-  /** One of those, downloaded: what to save as the pin, and what to see in a card. */
-  giphyPick: (id: string) => call<{ pin: GiphyPin; media: GiphyMedia } | null>('celebrations:giphy:pick', id),
-  /** The GIF pinned for this kind of moment, ready to play (offline too), or null. */
-  giphyPinned: (kind: MomentKind) => call<GiphyMedia | null>('celebrations:giphy:pinned', kind),
   /** GIFs, pictures or clips, picked in the system's own chooser. */
   celebrationFiles: () => call<string[]>('celebrations:choose'),
   // Up for private, down for not, from whichever menu or button switched it.

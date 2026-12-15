@@ -16,13 +16,13 @@ export const SANDBOX = new URLSearchParams(location.search).has('sandbox')
  * your celebrations, the GIFs and pictures that make a milestone yours. Its
  * scenery stays its own public-domain landscapes (SandboxHost): the book is someone else's.
  */
-const CARRY_SETTINGS = ['motion', 'sounds', 'volume', 'soundPack', 'keys', 'marks', 'textSize', 'interfaceSize', 'progressBars', 'celebrationsFolder', 'celebrationPicks', 'celebrationSources', 'giphyKey', 'giphyWords', 'giphyStars', 'giphyPins', 'inRecordings'] as const
+const CARRY_SETTINGS = ['motion', 'sounds', 'volume', 'soundPack', 'keys', 'marks', 'textSize', 'interfaceSize', 'progressBars', 'celebrationsFolder', 'celebrationPicks', 'inRecordings'] as const
 /**
  * Your celebrations, worn again on every visit, not only the first: a sandbox
- * set out before you turned on Giphy (or chose new files) kept playing the old
+ * set out before you chose new files kept playing the old
  * ones, since the rest of the carry is only worn when the sandbox is set out.
  */
-export const CARRY_CELEBRATIONS = ['celebrationsFolder', 'celebrationPicks', 'celebrationSources', 'giphyKey', 'giphyWords', 'giphyStars', 'giphyPins'] as const
+export const CARRY_CELEBRATIONS = ['celebrationsFolder', 'celebrationPicks'] as const
 /** And from the window's own storage: the theme and Vim. Which windows show in screen recordings comes as a setting (inRecordings). */
 const CARRY_LOCAL = ['theme', 'custom-themes', 'style', 'vim'] as const
 
