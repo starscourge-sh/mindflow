@@ -107,7 +107,7 @@ export function DesignLanguage(): React.JSX.Element {
   const [amount, setAmount] = useState(40)
   const [typed, setTyped] = useState('')
   const [who, setWho] = useState('')
-  const [waiting, setWaiting] = useState(true)
+  const [waiting, setWaiting] = useState(false)
   const [order, setOrder] = useState(['Write the essay', 'Read chapter three', 'Make cards from the lecture', 'Look up the word', 'Close the week'])
   const rows = useRef(Array.from({ length: 1000 }, (_, at) => `Row ${num(at + 1)} of 1,000`)).current
 
@@ -312,7 +312,7 @@ export function DesignLanguage(): React.JSX.Element {
 
         <Part name="Orb" file="components/haligtree/orb.tsx">
           <Row label="Every real wait" note="The dotted orb and its shimmering words, with “Stop” where the job can be given up; never grey bars">
-            {waiting ? <Orb label="Reading your library…" stop={() => setWaiting(false)} /> : <Button variant="outline" size="sm" onClick={() => setWaiting(true)}>Show the wait again</Button>}
+            {waiting ? <Orb label="Reading your library…" stop={() => setWaiting(false)} /> : <Button variant="outline" size="sm" onClick={() => setWaiting(true)}>Show the wait</Button>}
           </Row>
         </Part>
 
