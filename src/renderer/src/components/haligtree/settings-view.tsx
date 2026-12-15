@@ -1125,10 +1125,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'book:<id>' and 'boo
           <Setting title="Questions in view" note="Questions you keep in view show small while you capture, ready for a clue." more="Up to twelve, from Questions; also while you tidy.">
             <Switch checked={settings.pinnedQuestions !== false} onCheckedChange={(pinnedQuestions) => set({ pinnedQuestions })} />
           </Setting>
-          <Setting title="Newest reaches back" note="How many days the Newest panel lists." more="Newest first, every kind of thing; ⇧⌘Y opens it beside any page.">
-            <SettingSlider min={1} max={30} step={1} rest={7} value={settings.recentDays ?? 7} onSave={(recentDays) => set({ recentDays })} />
-            <span className={SLIDER_VALUE}><Rolling text={(settings.recentDays ?? 7) === 1 ? '1 day' : `${settings.recentDays ?? 7} days`} /></span>
-          </Setting>
         </Group>
         <Group section="What comes back to you" title="Goals">
           <Setting title="Goals on Home" note="Your goals in a slim strip at the top of Home and of today in the Journal." more="Off to start. “Nearest” shows the next few by their day. “Chosen” shows only the goals you pick, in the order you put them: right-click any goal and choose “Show on Home”, or add one here. Each says its days left, a line of the time gone, and when you last logged." keywords="goals strip home journal today countdown hide show visibility at the top nearest closest chosen pick order opt in">

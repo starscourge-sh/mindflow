@@ -674,8 +674,8 @@ const DEFAULTS = {
   frog: null as { id: string; day: string } | null,
   // The book also kept as a real folder, ~/Documents/Haligtree/<book>/, as you write (book-folder.ts). Off until turned on.
   bookFolder: false,
-  // How far back the Recent panel reaches, in days.
-  recentDays: 7,
+  // How far back the Newest panel reaches, in days: changed only by its own − and + (Settings' slider was cut).
+  recentDays: 8,
   // The questions you keep in view, shown small while you capture and tidy.
   pinnedQuestions: true,
   // Headings fold away what is under them, as a view: the note never changes.
