@@ -67,7 +67,7 @@ import { pageFor } from './pages'
 import { lineAt, menuOpenFor, onMenuShut, popupMenu, registerPopupMenu, type PopupLine } from './popup-menu'
 import { hintRoom, type HintSide } from './hint-room'
 import { registerLongNames } from './long-names'
-import { aiStudyOn, activeSession, extendRunning, whenNudge, atLogin, badge, beaconDefault, tuckRules, blurOn, boxAutoHide, boxOneLine, boxPlacement, gate, motionOn, openGoals, registerHome, registerHaligtree, showStickies, stickyPrefs, wasTucked, toggleSafeMode, whenKeys, whenRecordings, whenIcon, appIcon, dockBadgeIs, recordingPrefs, type Recordings, type OpenGoal, whenSafeMode, whenStepAway, meetingSeen, quietSeen, whenGoals, setGoalBeacon, whenStickies, focusBubbleShown, focusToolsOn, whenFocusShows, pillInNotch, pillYields, sleepChoice, startLook, sunPlace } from './haligtree'
+import { aiStudyOn, activeSession, extendRunning, whenNudge, atLogin, badge, beaconDefault, tuckRules, boxAutoHide, boxOneLine, boxPlacement, gate, motionOn, openGoals, registerHome, registerHaligtree, showStickies, stickyPrefs, wasTucked, toggleSafeMode, whenKeys, whenRecordings, whenIcon, appIcon, dockBadgeIs, recordingPrefs, type Recordings, type OpenGoal, whenSafeMode, whenStepAway, meetingSeen, quietSeen, whenGoals, setGoalBeacon, whenStickies, focusBubbleShown, focusToolsOn, whenFocusShows, pillInNotch, pillYields, sleepChoice, startLook, sunPlace } from './haligtree'
 import { daysLeft, percent, wayThrough } from './goal-days'
 import { PEEK_OUT_MS, cardComesDown, peeksOut, restNow, type Rest } from './goal-tuck'
 import { cursorInBackground, cursorShown, sinceClick, tap, tapKinds, taps } from './haptic'
@@ -6724,9 +6724,10 @@ app.whenReady().then(() => {
       skipTaskbar: true,
       hasShadow: false,
       enableLargerThanScreen: true,
-      // "Blur private notes" on, the desktop behind goes soft, as a note's page does behind
-      // the viewer in a window; the page's own dim lies over it either way.
-      ...(blurOn() ? { vibrancy: 'fullscreen-ui' as const, visualEffectState: 'active' as const } : {}),
+      // The desktop behind goes soft, as a note's page does behind the viewer in a window, with the page's own dim
+      // over it. Never tied to "Blur private notes", which blurs private notes alone (cut list #95).
+      vibrancy: 'fullscreen-ui',
+      visualEffectState: 'active',
       show: false,
       webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false }
     })

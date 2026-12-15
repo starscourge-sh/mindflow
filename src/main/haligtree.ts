@@ -923,7 +923,6 @@ export const appIcon = (): 'bronze' | 'gold' => settings().appIcon
 export const dockBadgeIs = (): 'cards' | 'tasks' | 'off' => settings().dockBadge
 /** Private notes open only after Touch ID (main/private-lock.ts). */
 export const privateLockOn = (): boolean => settings().privateLock === true
-export const blurOn = (): boolean => settings().blur !== false
 /** Whether the box puts itself away when it loses the focus. */
 export const boxAutoHide = (): boolean => settings().boxAutoHide !== false
 /** Quick capture opens as one line: no side panel, and as short as the line. */
