@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useHas } from '@/lib/needs'
 import { call } from '@/lib/haligtree'
 import { chime } from '@/lib/sound'
 import { Button } from '@/components/ui/button'
