@@ -1,7 +1,6 @@
 import { useVim } from '@/lib/vim'
 import { openReader } from '@/lib/reader-here'
 import { CameBy } from './came-by'
-import { RateIt } from './rate-it'
 import { dateIt } from './dated-this-day'
 import { ScrapbookMark, scrapbookLine, useScrapbook } from './scrapbook'
 import { DictionaryEntry, Gutters, MarginSource, PAGE_LOOK_LABELS, PageLooksMark, pageLookLines, setNoteWidth, usePageLooks } from './page-looks'
@@ -881,7 +880,6 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
             {tools}
             {/* Rated: a gem, or a note that names who or what it came from (a book, a film, a page). Never your own writing (the owner, 12 Dec: "why the fuck do i have an option to rate my own notes...?"). */}
             {/* Pages and gems share a table (`nuggets`): a gem is told by its kind, `type`. */}
-            {(versions.table === 'captures' || versions.table === 'nuggets') && (type === 'nugget' || sourced) && <RateIt type={type} id={String(versions.id)} className={TOOL} />}
             <Tip label="Read">
               <button type="button" aria-label="Read" onClick={() => (chime('open'), setReading(true))} className={TOOL}><AliveIcon icon={BookIcon} size={16} /></button>
             </Tip>

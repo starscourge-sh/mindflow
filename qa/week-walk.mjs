@@ -1,14 +1,14 @@
 // An everyday user's week on one book, through the screen (the owner, 13 Dec: "there are a lot of pages on haligtree, so
 // id hate to find out you are barely testing much of them"). Sunday evening, as the week's planning, doing and closing
 // all meet: they start a project and plan it as a list and a board, set a someday goal and move it to On ice and
-// Ended, put an appointment on the Calendar's Day, sort a task in the Eisenhower matrix, tick tasks off, rate a note
-// and find it in "Everything rated", run a practice, close the day and close the week, then look back: the Month's
+// Ended, put an appointment on the Calendar's Day, sort a task in the Eisenhower matrix, tick tasks off,
+// run a practice, close the day and close the week, then look back: the Month's
 // and Year's pages, Stats' three tabs, Recent and the history panel. Every step is a click, a key or ⌘K; nothing is
 // set up behind the app's back (reading the book to check is fine).
 //
 // Pages and tabs it reaches, and the one thing done on each: Projects (new project), one project (tasks added),
 // its List and Board (a section added), Goals › Someday, On ice, Ended (a goal moved through them), Calendar › Day (an
-// event made with N), the Eisenhower matrix (a card sent to Plan with 2), Everything rated (a note rated), Practices
+// event made with N), the Eisenhower matrix (a card sent to Plan with 2), Practices
 // (a practice started and ended), Close the day (a task sent to tomorrow, the frog picked, the day's line kept),
 // Close the week (a task moved on, the summary and next week's one thing), Journal › Month (its season named) and
 // Year (that name read back, the month opened from it), Stats at a glance (the
@@ -228,26 +228,6 @@ try {
     // the day sent on, leaving "What moves on" empty (the 14 Dec run).
     await h.getByPlaceholder(/^Add a task/).first().click(); await h.keyboard.type('Finish packing the kitchen'); await h.keyboard.press('Enter'); await wait(1000)
     await h.keyboard.press('Escape'); await wait(300)
-  })
-
-  // ---- A gem rated, then found in "Everything rated".
-  await chapter('Everything rated', async () => {
-    await cmdk('Everything rated', 'Everything rated')
-    const before = await countSaid()
-    const empty = await h.locator('[data-rated-empty]').innerText().catch(() => null)
-    // Empty, it says where the gauge is: on gems and on notes from a book or a person, never "any note" (1198f0794).
-    check('Everything rated: from ⌘K; empty, it says the gauge is on gems, not on any note', Number.isFinite(before) || (!!empty && /gem/.test(empty) && !/any note/.test(empty)), JSON.stringify({ before, empty }))
-    await cmdk('gems', 'Go to Gems')
-    const first = h.locator('[data-page] button[data-row]').first()
-    const title = (await first.innerText()).split('\n')[0].trim()
-    await first.click(); await wait(1500)
-    await h.locator('[data-rate-it]').first().click(); await wait(500)
-    await h.locator('[data-score="6"]').first().click(); await wait(900)
-    await h.locator('[data-rate-it]').first().click(); await wait(500)
-    await h.locator('[data-everything-rated]').first().click(); await wait(1400)
-    const after = await countSaid()
-    const under = await h.evaluate(() => document.querySelector('[data-rated-score="6"]')?.innerText ?? '')
-    check('Everything rated: a gem given 6 from its gauge is listed under 6, the count one up', under.includes(title.slice(0, 20)) && after === (Number.isFinite(before) ? before : 0) + 1 && (await pageId()) === 'rated', JSON.stringify({ title, before, after, under: under.slice(0, 200) }))
   })
 
   // ---- A practice from ⌘K, ended from the focus pill.

@@ -119,7 +119,6 @@ import { floatingPanel, glassShapes, nonActivating, registerGlass, claimForce, s
 import { registerPeople } from './people'
 import { registerSources } from './sources'
 import { registerCite } from './cite'
-import { registerRatings } from './ratings'
 import { registerDated } from './dated-notes'
 import { registerMoods } from './day-moods'
 import { registerDaySky } from './day-sky'
@@ -6049,7 +6048,6 @@ app.whenReady().then(() => {
   registerPeople()
   registerSources()
   registerCite()
-  registerRatings()
   registerDated()
   registerMoods()
   registerDaySky()
