@@ -338,9 +338,9 @@ export function StickyHead({ title, count, controls, open = false, slot = '', ti
     // :has() rule, which made every page in every window restyle whole on each change.
     // Everything on the title's first line: a title over two lines keeps its buttons and count at its top, never
     // centred beside it (25 Nov). Each part is one button tall (24 points), the title's first line centred in that.
-    // On glass the tape lies on the card's head (tape.tsx): the head starts under it, so a long title never runs
-    // beneath the tape and its "Sandbox" ("Bronze leaves f[Sandbox]r the cover", 13 Dec frames).
-    <div className={`group/head flex items-start gap-1 ${pad}`}>
+    // The tape lies over the card's head: the head starts under it, so a long title never runs beneath the tape
+    // ("Bronze leaves f[Sandbox]r the cover", 13 Dec frames). This room went with glass's cut, and the tape lay over the title again.
+    <div className={`group/head mt-3 flex items-start gap-1 ${pad}`}>
       <p className={`min-w-0 grow truncate py-0.5 font-medium ${titleClass}`}>{title}</p>
       {/* The practice copy's stamp steps aside while the controls are out, so the title is never cut to "To…". */}
       <span className={`flex min-h-6 shrink-0 items-center group-hover:hidden group-focus-within/head:hidden ${open ? 'hidden' : ''}`}><SandboxStamp inline /></span>
