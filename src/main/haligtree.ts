@@ -313,7 +313,7 @@ const DEFAULTS = {
   sessionTickUnder: false,
   sessionTickVolume: 0.5,
   // Which tick, from the recordings in Settings.
-  sessionTickSound: 'wall' as 'made' | 'old' | 'wall' | 'watch' | 'desk' | 'pulse' | 'heartbeat' | 'tense-loop' | 'approaching' | 'braam' | 'ominous' | 'drone' | 'grandfather' | 'mantel',
+  sessionTickSound: 'wall' as 'made' | 'wall' | 'pulse' | 'heartbeat' | 'tense-loop' | 'approaching' | 'braam' | 'ominous' | 'drone' | 'grandfather',
   // A soundscape while you write on today's page or in the quiet room, off at first.
   writingSound: 'off' as 'off' | 'shore' | 'rain' | 'hearth',
   // Things ease in and out rather than appearing at once.

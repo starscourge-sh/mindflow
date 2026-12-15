@@ -3,12 +3,9 @@ import crumpleUrl from '@/assets/sounds/paper-crumple.m4a'
 import saidUrl from '@/assets/sounds/haligtree-said.mp3'
 import foldUrl from '@/assets/sounds/paper-fold.m4a'
 import pageUrl from '@/assets/sounds/page-turn.m4a'
-import tickUrl from '@/assets/sounds/clock-tick.m4a'
 import wallUrl from '@/assets/sounds/clock-wall.m4a'
-import watchUrl from '@/assets/sounds/clock-watch.m4a'
 // One tick of the pocket watch in a second of quiet: under a cinematic sound it ticks once a second, on the second.
 import watchSecondUrl from '@/assets/sounds/clock-watch-second.m4a'
-import deskUrl from '@/assets/sounds/clock-desk.m4a'
 import alarmUrl from '@/assets/sounds/clock-alarm.m4a'
 import saberOnUrl from '@/assets/sounds/saber-on.m4a'
 import saberOffUrl from '@/assets/sounds/saber-off.m4a'
@@ -20,7 +17,6 @@ import sessionBraamUrl from '@/assets/sounds/session-braam.m4a'
 import sessionOminousUrl from '@/assets/sounds/session-ominous.m4a'
 import sessionDroneUrl from '@/assets/sounds/session-drone.m4a'
 import sessionGrandfatherUrl from '@/assets/sounds/session-grandfather.m4a'
-import sessionMantelUrl from '@/assets/sounds/session-mantel.m4a'
 import { markKeyed } from './motion'
 
 /**
@@ -1038,14 +1034,10 @@ function clockBuffer(context: BaseAudioContext): AudioBuffer {
 
 /** What plays while a session runs, to choose from in Settings: clocks, then tenser sounds, each a loop (assets/sounds/SOURCES.txt). */
 export const TICKS = [
-  // The clocks first, together; then, for a session that wants tension rather than a clock, the cinematic ones the
-  // user chose (17 Nov), each a loop of up to 30 s.
+  // Three clocks first, together; then, for a session that wants tension rather than a clock, the cinematic ones the
+  // user chose (17 Nov), each a loop of up to 30 s. A clock picked before that is gone plays the Wall clock.
   { id: 'made', label: 'Clock', url: MADE, kind: 'clock' },
-  { id: 'old', label: 'Old clock', url: tickUrl, kind: 'clock' },
   { id: 'wall', label: 'Wall clock', url: wallUrl, kind: 'clock' },
-  { id: 'watch', label: 'Pocket watch', url: watchUrl, kind: 'clock' },
-  { id: 'desk', label: 'Desk clock', url: deskUrl, kind: 'clock' },
-  { id: 'mantel', label: 'Mantel clock', url: sessionMantelUrl, kind: 'clock' },
   { id: 'grandfather', label: 'Grandfather clock', url: sessionGrandfatherUrl, kind: 'clock' },
   { id: 'pulse', label: 'Dark pulse', url: sessionPulseUrl, kind: 'cinematic' },
   { id: 'heartbeat', label: 'Heartbeat', url: sessionHeartbeatUrl, kind: 'cinematic' },
