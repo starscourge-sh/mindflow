@@ -86,7 +86,7 @@ export function KindAsker(): React.JSX.Element | null {
     const onAsk = (event: Event): void => {
       const detail = (event as CustomEvent).detail
       chime('open')
-      setRow(CAPTURE_TYPES.find((type) => type.id === detail.current)?.label ?? '')
+      setRow(CAPTURE_TYPES.find((type) => type.id === detail.current)?.job ?? '')
       setAsked(detail)
     }
     window.addEventListener('haligtree:pick-kind', onAsk)
@@ -106,7 +106,7 @@ export function KindAsker(): React.JSX.Element | null {
           className={KIND_LIST}
           value={row}
           onValueChange={(label) => {
-            const at = CAPTURE_TYPES.findIndex((type) => type.label === label)
+            const at = CAPTURE_TYPES.findIndex((type) => type.job === label)
             if (at >= 0 && label !== row) step(at)
             setRow(label)
           }}
@@ -123,10 +123,10 @@ export function KindAsker(): React.JSX.Element | null {
           <Island compact title="Kinds">
           <CommandList className="max-h-[min(26rem,60vh)]">
             {CAPTURE_TYPES.map((type, index) => (
-              <CommandItem key={type.id} value={type.label} onSelect={() => done(type.id)}>
+              <CommandItem key={type.id} value={type.job} keywords={[type.label]} onSelect={() => done(type.id)}>
                 <type.icon style={{ color: type.tint }} />
                 <span className="flex min-w-0 flex-col">
-                  <span className="text-xs">{type.label}</span>
+                  <span className="text-xs">{type.job}</span>
                   <span className="text-meta text-muted-foreground">{type.does}</span>
                 </span>
                 {type.id === asked.current && <Check className="ml-auto size-4" />}
