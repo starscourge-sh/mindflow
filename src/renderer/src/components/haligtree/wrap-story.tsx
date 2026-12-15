@@ -1596,6 +1596,30 @@ function Sheet({ head, date, tab, a, b, drawing, ratio = '1.05fr 1fr', grid = 'd
  */
 function Thread({ at, of, chapters, play, ink: color, rest, clock, seconds }: { at: number; of: number; chapters: { at: number; name: string }[]; play: boolean; ink: string; /** When the page has come to rest: the gull waits till then. */ rest: number; clock?: 'running' | 'held' | 'reading'; seconds?: number }): React.JSX.Element {
   const to = of > 1 ? at / (of - 1) : 0
+  // Each name nudged just clear of the one before it, and the last kept inside the line: on a narrow window two short
+  // chapters' names still met over the middle of their stretches ("READ DAYS", 620 wide, 15 Dec).
+  const names = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const box = names.current
+    if (!box) return
+    const spread = (): void => {
+      const all = [...box.querySelectorAll<HTMLElement>('[data-wrap-chapter] > span:last-child')]
+      for (const one of all) one.style.marginLeft = ''
+      const at = all.map((one) => one.getBoundingClientRect())
+      const shift = at.map(() => 0)
+      for (let i = 1; i < at.length; i++) shift[i] = Math.max(0, at[i - 1].right + shift[i - 1] + 8 - at[i].left)
+      const end = box.getBoundingClientRect().right + 11
+      for (let i = at.length - 1; i >= 0; i--) {
+        const over = Math.max(0, at[i].right + shift[i] - (i === at.length - 1 ? end : at[i + 1].left + shift[i + 1] - 8))
+        shift[i] -= over
+      }
+      all.forEach((one, i) => { if (shift[i]) one.style.marginLeft = `${shift[i]}px` })
+    }
+    spread()
+    const watch = new ResizeObserver(spread)
+    watch.observe(box)
+    return () => watch.disconnect()
+  }, [chapters, of])
   return (
     <span aria-hidden data-wrap-thread={`${at + 1}/${of}`} data-wrap-clock={clock} data-wrap-clock-s={clock === 'running' ? seconds : undefined} className="relative mx-2 h-6 min-w-0 flex-1">
       {/* A drawn horizon, not a rule: its swell shows (under a point before, so it read as "a solid straight line", the
@@ -1613,7 +1637,7 @@ function Thread({ at, of, chapters, play, ink: color, rest, clock, seconds }: { 
           clear of the copy button beside it. */}
       {/* Where each chapter begins: a notch in the line and its name over it, the one you are in in full ink (the owner,
           14 Dec: "why arent chapters obvious?"). A chapter is the pages wrap-backdrop.tsx CHAPTER puts together. */}
-      <span className="pointer-events-none absolute inset-y-0 right-[11px] left-[11px]">
+      <span ref={names} className="pointer-events-none absolute inset-y-0 right-[11px] left-[11px]">
         {chapters.map((one, i) => {
           const here = at >= one.at && (chapters[i + 1]?.at ?? Infinity) > at
           return (
@@ -1869,13 +1893,18 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
         ratio: '1.35fr 1fr',
         a: <>
           {heading}
-          <figure data-wrap-margin-papers className="m-0 my-auto">
+          {/* The room above it shares the page's spare height with the room below, but never more than a sixth of the
+              column: on a narrow window the column stood tall, and the passage floated a quarter of the page under its
+              heading (620 wide, dark, 15 Dec). */}
+          <span aria-hidden className="block max-h-[16%] min-h-[0.8em] flex-1" />
+          <figure data-wrap-margin-papers className="m-0">
             <p className="m-0 mb-[0.7em]" style={ROLE.label}>{t.from ? cut(t.from, 48) : t.who ?? 'The passage'}</p>
             {/* A short passage is set larger, so it fills the page instead of floating in a wide empty band above and
                 below it (item 19: "the pages' wide empty bands (Margins)"); the useFitted step down still guards a long one. */}
             <blockquote data-wrap-passage className="m-0 text-pretty" style={{ ...ROLE.lead, fontSize: t.passage.length <= 140 ? '2.5em' : t.passage.length <= 200 ? '2.15em' : '1.9em', lineHeight: 1.3 }}>{quoted(t.passage, 260)}</blockquote>
             {t.who && !sameName(t.who, t.from) && <figcaption className="mt-[0.6em]" style={{ ...ROLE.small, fontStyle: 'italic' }}>{t.who}</figcaption>}
           </figure>
+          <span aria-hidden className="block flex-1" />
           {b.margins > 1 && <Note>One of {plural(b.margins, 'note')} you wrote beside a passage {spanWord(f)}.</Note>}
         </>,
         b: <>

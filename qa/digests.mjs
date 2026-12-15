@@ -211,12 +211,16 @@ const read = () => h.evaluate(() => {
     const el = walker.currentNode.parentElement
     const said = walker.currentNode.textContent.trim()
     if (!said || !el || el.closest('[aria-hidden="true"], [role="img"], svg') || el.getClientRects().length === 0) continue
-    let alpha = 1, onPaper = true
+    let alpha = 1, onPaper = true, own = null
     for (let up = el; up && up !== paperEl; up = up.parentElement) {
       const st = getComputedStyle(up)
       alpha *= Number(st.opacity)
       const fill = rgba(st.backgroundColor)
       if ((fill && fill[3] > 0.05) || st.backgroundImage.includes('url(')) { onPaper = false; break }
+      // A sheet of its own drawn as a gradient of solid colours (the focus page's receipt, cream in every look) is the
+      // words' ground, not the page's paper: read against the paper, its dark ink came out 1.07 to 1 in the dark look.
+      const sheet = st.backgroundImage.startsWith('linear-gradient(') ? rgba(st.backgroundImage.replace(/^linear-gradient\([^,]*?deg,\s*/, '').replace(/^linear-gradient\(/, '')) : null
+      if (sheet && sheet[3] >= 0.95 && !/transparent|rgba?\([^)]*,\s*0(\.\d+)?\)|\/ 0(\.\d+)?\)/.test(st.backgroundImage)) { own = sheet; break }
     }
     const ink = rgba(getComputedStyle(el).color)
     // Words set over a painting carry a shadow to lift them off it (the intro's banner title): not on the paper.
@@ -225,7 +229,7 @@ const read = () => h.evaluate(() => {
     // figures page's stamps are a perforated shape drawn under the words, "4,345" in paper ink on the week's cloth) is
     // their ground, not the paper (the 14 Dec run read that figure against the paper at 1.01:1). A texture laid over
     // in a blend (the stamp's grain) or a ruled gradient is seen through; a picture under them is not the paper.
-    let under = ground
+    let under = own ?? ground
     const range = document.createRange(); range.selectNodeContents(walker.currentNode)
     const r = range.getBoundingClientRect()
     for (const one of document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2)) {
