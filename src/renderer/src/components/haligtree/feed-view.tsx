@@ -5,7 +5,7 @@ import { startTransition, useEffect, useLayoutEffect, useRef, useState, type Com
 import { useStepped } from '@/lib/nav'
 import { heroAround, heroOpen } from '@/lib/hero'
 import { hoverNote, hoverThought } from './note-preview'
-import { ArrowLeft, ArrowUpRight, CalendarCheck, Check, FileText, Flag, SlidersHorizontal, Heart, CornerDownRight, EyeOff, ImageDown, HelpCircle, Link2, Lock, MessageCircle, Repeat2, RefreshCcw, Share2, Shuffle, Sparkles, SquareStack, Trash2, X } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, CalendarCheck, Check, FileText, Flag, SlidersHorizontal, Heart, CornerDownRight, EyeOff, ImageDown, HelpCircle, Link2, Lock, MessageCircle, Repeat2, RefreshCcw, Shuffle, Sparkles, SquareStack, Trash2, X } from 'lucide-react'
 
 import { call, haligtree, splitTags, unloaded, unread, useLive, type Gloss, type Settings } from '@/lib/haligtree'
 import { thumbsRead, useThumb } from '@/lib/notes'
@@ -43,7 +43,7 @@ import { moveToBin } from '@/lib/to-bin'
 import { GoalPreview, ReadyMoment, useReady } from './goal-preview'
 import { FeedReading } from './feed-reading'
 import { QueuedProvider, ReadLaterLabelled } from './read-later'
-import { drawCard, xText, type CardPost } from '@/lib/feed-card'
+import { drawCard, type CardPost } from '@/lib/feed-card'
 import { LOOKABLE, lookAtPicture } from '@/components/image/image-look'
 import { openAside } from '@/lib/split'
 import { openItems } from '@/lib/open-ways'
@@ -712,8 +712,7 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
     post.type !== 'highlight' && copyLinkItem(link, post.type === 'day' ? dayLinkName(post.id) : post.title),
     // A private one (shown by "Private too") is never made a picture or shared: those lines are not offered for it.
     !post.private && 'separator',
-    !post.private && { id: 'save-image', label: 'Save as image…', hint: 'A picture of this post, in the current theme, shown before it is saved', icon: <ImageDown className="size-4" />, run: () => void saveImage() },
-    !post.private && { id: 'share-x', label: 'Share to Twitter', hint: 'Its words in Twitter, its picture copied to paste in', icon: <Share2 className="size-4" />, run: () => void shareX() },
+    !post.private && { id: 'save-image', label: 'Share as picture…', hint: 'A picture of this post, in the current theme, shown before it is saved', icon: <ImageDown className="size-4" />, run: () => void saveImage() },
     // Housekeeping last: the note, gem, question or writing behind it to the Bin, the post gone at once and back with Undo. A day is not a thing to bin.
     note && 'separator',
     note && binItem
@@ -725,13 +724,6 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
     const seen = await askSure('Save this picture?', <span data-feed-save-preview className="mt-2 block"><img src={data} alt="The post as a picture" className="block max-h-[min(24rem,55vh)] w-full rounded-md object-contain shadow-[0_0_0_1px_var(--border)]" /><span className="mt-2 block">A PNG of this post in the current theme. You pick where it goes next.</span></span>, 'Save…')
     if (!seen) return
     if (await call<boolean>('feed:save-image', title, data)) (chime('saved'), toast('Saved as a picture'))
-  }
-  const shareX = async (): Promise<void> => {
-    const card = cardOf()
-    const data = await drawCard(card, self.current)
-    await call('feed:share-x', xText(card), data)
-    chime('send')
-    toast('Text in Twitter; the picture is copied, paste it in')
   }
   const title = post.type === 'day' ? dayjs(post.id).format(dayjs(post.id).year() === dayjs().year() ? 'dddd D MMMM' : 'dddd D MMMM YYYY') : splitTags(post.title).text || post.title
   // A restack's link to the old note is said by the card under it, not twice.

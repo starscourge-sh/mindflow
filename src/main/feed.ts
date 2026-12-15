@@ -1,5 +1,4 @@
-import { ClipboardItem, dialog, ipcMain, net, shell } from 'electron'
-import { pasteboard } from './pasteboard'
+import { dialog, ipcMain, net } from 'electron'
 import { writeFile } from 'fs/promises'
 import { randomUUID } from 'crypto'
 
@@ -339,18 +338,13 @@ export function registerFeed(): void {
   // A highlight's way back into its PDF or web page, for a post, a quoted one or a Liked one opened by its id.
   ipcMain.handle('haligtree:feed:highlight', (_event, id: string): string | null => lookUp(`highlight:${String(id)}`)?.href ?? null)
 
-  // --- a post as a picture: saved where you choose, or copied for X with its words in X's compose page.
+  // --- a post as a picture: saved where you choose.
   const pngOf = (data: string): Buffer => Buffer.from(String(data).replace(/^data:image\/png;base64,/, ''), 'base64')
   ipcMain.handle('haligtree:feed:save-image', async (_event, name: string, data: string): Promise<boolean> => {
     const safe = String(name).replace(/[/\\:*?"<>|]+/g, ' ').trim().slice(0, 60) || 'Post'
     const { canceled, filePath } = await dialog.showSaveDialog({ defaultPath: `${safe}.png`, filters: [{ name: 'PNG picture', extensions: ['png'] }] })
     if (canceled || !filePath) return false
     await writeFile(filePath, pngOf(data))
-    return true
-  })
-  ipcMain.handle('haligtree:feed:share-x', async (_event, text: string, data: string): Promise<boolean> => {
-    await pasteboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(pngOf(data))], { type: 'image/png' }) })])
-    void shell.openExternal(`https://x.com/intent/post?text=${encodeURIComponent(String(text))}`)
     return true
   })
   // A picture of the app's own (haligtree://) as a data address, so a card drawn in a window can carry it.
