@@ -608,7 +608,11 @@ export function Shelf({ books, at }: { books: { title: string; by?: string | nul
       <span aria-hidden className="absolute inset-0" style={{ background: BOOK.cloth, transform: `translateZ(-${D / 2}em) rotateY(180deg)` }} />
       <span aria-hidden className="absolute top-[0.2em] bottom-[0.2em] block" style={{ left: `${W - 0.08}em`, width: `${D - 0.16}em`, transformOrigin: 'left center', transform: `translateZ(-${D / 2 - 0.08}em) rotateY(-90deg)`, background: 'repeating-linear-gradient(90deg, #f1eadb 0 1px, #ddd3bf 1px 2px)' }} />
       <span className="absolute top-0 left-0 flex justify-center pt-[0.7em]" style={{ width: `${D}em`, height: `${H}em`, transformOrigin: 'left center', transform: `translateZ(-${D / 2}em) rotateY(-90deg)`, background: `linear-gradient(90deg, rgb(0 0 0 / 0.3), rgb(255 255 255 / 0.08) 40%, rgb(0 0 0 / 0.25)), ${BOOK.cloth}`, color: BOOK.ink }}>
-        <SpineTitle title={top.title} along={H - 1.4} />
+        {/* Read while the book comes in spine first; turned to face you (22°), the spine is a sliver that cut its title to a
+            stray strip of letters (15 Dec frames), so the title goes as the cover, which carries it, comes round. */}
+        <motion.span className="flex" initial={at === undefined || still() ? false : { opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 0.5, ease: EASE, delay: turnAt + 0.4 }}>
+          <SpineTitle title={top.title} along={H - 1.4} />
+        </motion.span>
       </span>
       <div data-series-cover className="absolute inset-0 flex flex-col overflow-hidden p-[0.85em]" style={{ transform: `translateZ(${D / 2}em)`, background: `linear-gradient(90deg, rgb(0 0 0 / 0.35), rgb(255 255 255 / 0.06) 3%, transparent 8%, transparent 92%, rgb(0 0 0 / 0.2)), ${BOOK.cloth}`, color: BOOK.ink, boxShadow: '0 1px 0 rgb(255 255 255 / 0.06) inset, 0 0 0 1px color-mix(in srgb, var(--wp-ink) 12%, transparent)' }}>
         {/* The cover is turned 22° in depth, which prints its far side a few per cent smaller than set: its small print stands a step over the floor so it still reads at the labels' size (round 48: "Mary Shelley" at 6.7 px). */}
