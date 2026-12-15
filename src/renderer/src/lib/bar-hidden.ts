@@ -15,7 +15,6 @@ export const BAR_BUTTONS: Record<string, string> = {
   lines: ':is([data-look-up], [data-make-captures])',
   move: '[data-turn-into-page]',
   picture: '[data-copy-image]',
-  card: '[data-share-card-button]',
   help: 'button[aria-label="Writing help"]'
 }
 

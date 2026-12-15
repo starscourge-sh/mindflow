@@ -16,7 +16,6 @@ import { Bookmark, Camera, Gem, Inbox, ListTodo } from '@/components/ui/icons'
 import { Copy, FileOutput, Quote, Sparkles } from 'lucide-react'
 import { turnIntoPage } from '@/lib/turn-into-page'
 import { pickedBlocks, sharePicture } from '@/lib/note-picture'
-import { shareAsCard } from '@/lib/share-card'
 import { WritingHelp, helpWith } from './writing-help'
 import { BarMore } from './bar-choice'
 import { BarMenu } from './sub-menu'
@@ -74,15 +73,6 @@ export function selectionActions(origin: Origin, { reading = false }: { reading?
           </Tooltip>
           </>}
           <CopyAsPicture editor={editor} />
-          <Tooltip delay={200}>
-            <TooltipTrigger asChild>
-              <button type="button" className={button} aria-label="Share as card" data-share-card-button
-                onClick={() => shareAsCard({ words: words(), who: origin.attribution })}>
-                <Quote /> <span className="tiptap-button-text">Card</span>
-              </button>
-            </TooltipTrigger>
-            <TooltipContent><TipText text={`Share as card\nThese words as a quote card to post, square or story`} /></TooltipContent>
-          </Tooltip>
           {/* Apple Intelligence on this Mac, all in one place (⌃⌘W): only the keeping ones on a note locked for reading. */}
           <WritingHelp editor={editor} reading={reading} />
           {/* What is switched off (Settings, or a right-click on the bar), still a click away. */}
