@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 
 import { useLive } from '@/lib/haligtree'
 import { notes, type NoteTable } from '@/lib/notes'
@@ -14,8 +13,8 @@ import './page-looks.css'
 /**
  * How one note's page can look, from the owner's commonplace-book references (29 Nov: the Legacy and Heroine's Journey
  * pages). Each is a choice made on one note, in its ⋯ menu's “Look”, and off until asked for, as “Scrapbook look” is:
- *  - “Margin”: a narrow column beside the words: where a quote or gem came from, in a hand, and a quote's opening mark
- *    hung out into it (item 249); and notes of your own beside a block (item 109, extensions/margin-notes.ts).
+ *  - “Margin”: a narrow column beside the words for notes of your own beside a block (item 109,
+ *    extensions/margin-notes.ts), and a quote's opening mark hung out into it (item 249).
  *  - “Pictures' palette”: every picture in the note drawn toward one palette, sepia, two inks or black and white (257).
  *  - “Dictionary entry”: a kept word set as a dictionary prints it (item 255).
  * Only the look: the words and pictures are as they were, and each is kept in the note's own hidden property, so it
@@ -59,14 +58,14 @@ function flip(table: NoteTable, id: string, key: keyof typeof FIELD, now: unknow
  * The note's lines for its “Look”: each a tick that says what it does. The source line only on a note that names a
  * source, the dictionary line only on a word: never a choice that would change nothing.
  */
-export function pageLookLines(table: NoteTable, id: string, looks: PageLooks, has: { source: boolean; word: boolean }): (Line | { label: string; items: Line[] })[] {
+export function pageLookLines(table: NoteTable, id: string, looks: PageLooks, has: { word: boolean }): (Line | { label: string; items: Line[] })[] {
   const line = (key: 'margin' | 'entry', label: string, hint: string, on: string | (() => string), off: string): Line => ({
     label, hint, on: looks[key], run: () => flip(table, id, key, looks[key] || null, !looks[key] || null, looks[key] ? off : typeof on === 'string' ? on : on())
   })
-  // Said only when true: on a page too narrow for the column, the source stays under the words until it is wider.
-  const marginSaid = (): string => (marginFits(id) ? (has.source ? 'The margin is on: its source sits in it now' : 'The margin is on: click beside a line to write in it') : 'The margin is on: it shows when the page is wider')
+  // Said only when true: on a page too narrow for the column, it shows once the page is wider.
+  const marginSaid = (): string => (marginFits(id) ? 'The margin is on: click beside a line to write in it' : 'The margin is on: it shows when the page is wider')
   return [
-    line('margin', 'Margin', 'A column for your own notes and its source', marginSaid, 'The margin is put away'),
+    line('margin', 'Margin', 'A column for your own notes', marginSaid, 'The margin is put away'),
     ...(has.word ? [line('entry', 'Dictionary entry', 'The word as a dictionary prints it', 'Set as a dictionary entry', 'The plain word is back')] : []),
     {
       label: 'Pictures’ palette',
@@ -241,50 +240,22 @@ function underTitle(words: HTMLElement): number {
 }
 
 /**
- * Where a quote or gem came from, in the margin column beside its first lines (item 249): “book, 2016 / from The
- * Revenge of Analog”, in the person's hand font, level with the words it belongs to. On a page too narrow for a
- * margin it is not drawn, and the source stays where it always is, under the words.
+ * The margin's rule starts under the title, never through it. The source no longer stands in the margin (cut list #4):
+ * it showed twice, beside the words and as "said by" under them; the margin is for the person's own notes.
  */
-export function MarginSource({ on, who, where, year }: { on: boolean; who?: string | null; where?: string | null; year?: string | null }): React.JSX.Element {
+export function MarginRule({ on }: { on: boolean }): React.JSX.Element {
   const mark = useRef<HTMLSpanElement>(null)
   const held = useWords(on, mark)
-  const box = held?.box ?? null
-  // Level with the words it belongs to: the first line after the title, in the margin column's own left edge (the
-  // words' column is centred on a wide page, so both are read from it as it is, when its size changes).
-  const [at, setAt] = useState<{ left: number; top: number } | null>(null)
   useEffect(() => {
-    const words = held?.words
-    if (!words || !box) return setAt(null)
-    const measure = (): void => {
-      const style = getComputedStyle(words)
-      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
-      // The margin column and the gap after it (where the block handle stands), in rem (page-looks.css).
-      const column = ((parseFloat(style.getPropertyValue('--mf-margin-col')) || 0) + (parseFloat(style.getPropertyValue('--mf-margin-gap')) || 0)) * rem
-      const from = underTitle(words)
-      setAt({ left: words.offsetLeft + parseFloat(style.paddingLeft) - column, top: words.offsetTop + from })
-      // The margin rule starts there, under the title, never through it.
-      box.style.setProperty('--mf-rule-top', `${from}px`)
-    }
+    const words = held?.words, box = held?.box
+    if (!words || !box) return
+    const measure = (): void => void box.style.setProperty('--mf-rule-top', `${underTitle(words)}px`)
     const watch = new ResizeObserver(measure)
     watch.observe(words)
     return () => watch.disconnect()
-  }, [held]) // eslint-disable-line react-hooks/exhaustive-deps
-  const first = [who, year].filter(Boolean).join(', ')
-  return (
-    <>
-      <span ref={mark} hidden />
-      {box && at && (who || where) && createPortal(
-        <aside data-margin-source aria-label="Source" style={{ left: at.left, top: at.top }}>
-          {first && <span>{first}</span>}
-          {where && <span>from {where}</span>}
-        </aside>,
-        box
-      )}
-    </>
-  )
+  }, [held])
+  return <span ref={mark} hidden />
 }
-
-
 
 /**
  * A kept word as a dictionary prints it (item 255, the "love / [luv] noun" card on the oxblood wall): the word large in

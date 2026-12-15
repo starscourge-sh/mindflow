@@ -79,7 +79,6 @@ export function basics(c, { check, shots = null, prefix = 'step', middle = null,
     const kinds = {
       'line number': '.mf-lines > *',
       'margin note': '[data-margin-note] .mf-margin-text, .mf-margin-mark',
-      'margin source': '[data-margin-source]',
       'page number': '[data-page-number]',
       'property strip': '[data-property-strip]',
       'contents rail': '.tiptap-toc',

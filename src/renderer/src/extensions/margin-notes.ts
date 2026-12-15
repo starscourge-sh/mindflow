@@ -140,8 +140,8 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
     const shown = !!view.dom.closest("[data-look-margin]") && view.editable && !!style.getPropertyValue("--mf-margin-col").trim()
     const state = key.getState(view.state)
     let at = hovered
-    // Resting beside the first line only while the margin is empty, and no source stands at its top.
-    if (at == null && !state?.count && !host.querySelector("[data-margin-source]")) {
+    // Resting beside the first line only while the margin is empty.
+    if (at == null && !state?.count) {
       view.state.doc.forEach((node, pos) => void (at == null && MARGINABLE.includes(node.type.name) && node.textContent.trim() && (at = pos)))
     }
     const node = at == null ? null : view.state.doc.nodeAt(at)

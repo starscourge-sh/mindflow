@@ -3,7 +3,7 @@ import { openReader } from '@/lib/reader-here'
 import { CameBy } from './came-by'
 import { dateIt } from './dated-this-day'
 import { ScrapbookMark, scrapbookLine, useScrapbook } from './scrapbook'
-import { DictionaryEntry, Gutters, MarginSource, PAGE_LOOK_LABELS, PageLooksMark, pageLookLines, setNoteWidth, usePageLooks } from './page-looks'
+import { DictionaryEntry, Gutters, MarginRule, PAGE_LOOK_LABELS, PageLooksMark, pageLookLines, setNoteWidth, usePageLooks } from './page-looks'
 import { startCollect, stopCollect, useCollecting } from '@/lib/collect'
 import { ChangedLine } from './changed-line'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -698,8 +698,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   const scrapbook = useScrapbook(ownTable, String(versions.id))
   // How its page looks, one note at a time (page-looks.tsx): each a tick under “Look”.
   const looks = usePageLooks(ownTable, String(versions.id))
-  const sourced = !!(source?.who || source?.where)
-  const dating = ownTable ? [{ label: 'Date it…', hint: 'When it is about: 1831, 1818 to 1831, or a day', run: () => void dateIt(ownTable, String(versions.id)) }, scrapbookLine(ownTable, String(versions.id), scrapbook), ...pageLookLines(ownTable, String(versions.id), looks, { source: sourced, word: !!word })] : []
+  const dating = ownTable ? [{ label: 'Date it…', hint: 'When it is about: 1831, 1818 to 1831, or a day', run: () => void dateIt(ownTable, String(versions.id)) }, scrapbookLine(ownTable, String(versions.id), scrapbook), ...pageLookLines(ownTable, String(versions.id), looks, { word: !!word })] : []
   const all = (fits([...(show ? [show, 'separator' as const] : []), ...menu, ...dating]) as typeof menu).filter((item) => item && (item === 'separator' || !OWN.includes(item.label))) as Exclude<MenuItem | { label: string; items: RowItem[] }, false | null | undefined>[]
   // The ways to look at this note, together at the top of "…", each saying how it differs from the others.
   const VIEW_SAYS: Record<string, string> = {
@@ -853,7 +852,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
     <ScrapbookMark on={scrapbook} />
     <PageLooksMark looks={looks} own={ownTable ? { table: ownTable, id: String(versions.id) } : undefined} />
     <Gutters />
-    <MarginSource on={looks.margin && sourced} who={source?.who} where={source?.where} year={source?.year} />
+    <MarginRule on={looks.margin} />
     <div ref={head} data-note-head className={`@container/head flex min-h-7 items-center justify-between gap-2 px-3 @[40rem]/page:px-[clamp(0.75rem,10%,4.25rem)] ${className}`}>
       {reading && <ReadThrough items={[{ type, id: versions.id }]} onClose={() => setReading(false)} />}
       {/* Where it lives first, then the list's stepper: the stepper comes with the list, so nothing beside it ever moves when it does. */}
