@@ -31,15 +31,12 @@ import { num } from '../../../../main/dates'
  * Haligtree can do.
  */
 
-export type Help = 'fix' | 'shorter' | 'friendlier' | 'plainer' | 'mine' | 'card' | 'ask' | 'quote'
+export type Help = 'fix' | 'card' | 'ask' | 'quote'
 type Row = { id: Help; label: string; does: string; working: string; /** It changes the words: never on a note locked for reading. */ edits?: true }
-/** In the menu's order: the five that reword what you wrote, then the three that keep something from it. */
+/** In the menu's order: the one that fixes what you wrote, then the three that keep something from it. The rewordings
+ * ("Shorter", "Friendlier", "Plainer", "In my words") are cut (cut list #77): Hal AI never writes the person's notes. */
 export const HELPS: Row[] = [
   { id: 'fix', label: 'Fix it', does: 'Spelling, punctuation and dictation slips; your words stay', working: 'Fixing it on this Mac…', edits: true },
-  { id: 'shorter', label: 'Shorter', does: 'The same thought, tightened', working: 'Making it shorter on this Mac…', edits: true },
-  { id: 'friendlier', label: 'Friendlier', does: 'The same thought, warmer', working: 'Making it friendlier on this Mac…', edits: true },
-  { id: 'plainer', label: 'Plainer', does: 'The same thought, in everyday words', working: 'Making it plainer on this Mac…', edits: true },
-  { id: 'mine', label: 'In my words', does: 'Retold in your voice, learned from your notes', working: 'Retelling it in your words on this Mac…', edits: true },
   { id: 'card', label: 'Make it a card', does: 'A question and its answer, for Review', working: 'Writing a card on this Mac…' },
   { id: 'ask', label: 'Ask me about this', does: 'A question you hold, to gather clues', working: 'Finding its question on this Mac…' },
   { id: 'quote', label: 'Pull the quote', does: 'The line worth keeping, as a gem', working: 'Finding the line worth keeping on this Mac…' }
@@ -303,7 +300,7 @@ export function WritingHelp({ editor, reading = false }: { editor: Editor; readi
   const rows = HELP_LINES.filter((one) => !reading || !one.edits)
   return (
     <BarMenu label="Writing help" text="Writing help" icon={Sparkles} lit={false} column openOn={opener(editor)}
-      tip={<>Writing help <ShortcutDisplay shortcuts={['⌃⌘W']} /><span className="block text-muted-foreground">Hal AI on this Mac: “Fix it”, “Shorter”, “Plainer”…</span></>}>
+      tip={<>Writing help <ShortcutDisplay shortcuts={['⌃⌘W']} /><span className="block text-muted-foreground">Hal AI on this Mac: “Fix it”, “Ask me about this”, “Pull the quote”</span></>}>
       {(close) => <Rows rows={rows} pick={(id) => (close(), helpWith(id, editor))} close={close} />}
     </BarMenu>
   )
@@ -337,9 +334,9 @@ function Rows({ rows, pick, close }: { rows: Row[]; pick: (id: Help) => void; cl
     addEventListener('keydown', keys, true)
     return () => removeEventListener('keydown', keys, true)
   })
-  // Two islands, as the list's Display popover groups its rows: what rewords your words, then what keeps something
-  // from them. The numbers run on across both, so 1 to 7 stay the keys they were.
-  const groups = ([['Reword', rows.filter((one) => one.edits)], ['Keep from it', rows.filter((one) => !one.edits)]] as const).filter(([, list]) => list.length)
+  // Two islands, as the list's Display popover groups its rows: what fixes your words, then what keeps something
+  // from them. The numbers run on across both.
+  const groups = ([['Fix', rows.filter((one) => one.edits)], ['Keep from it', rows.filter((one) => !one.edits)]] as const).filter(([, list]) => list.length)
   return (
     <div className={`flex w-60 flex-col p-1 ${POP_ISLANDS}`}>
       {groups.map(([title, list]) => (

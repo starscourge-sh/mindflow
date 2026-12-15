@@ -150,7 +150,7 @@ export async function leaveSandbox(): Promise<void> {
 
 /**
  * Asked for from ⌘K, the Haligtree menu, the menu bar or an old example's
- * Freshen: the pill up top asks, and Start over there is held, since nothing
+ * Reset the sandbox: the pill up top asks, and Start over there is held, since nothing
  * brings back what was there.
  */
 export async function resetSandbox(): Promise<void> {

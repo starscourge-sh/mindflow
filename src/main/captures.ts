@@ -191,9 +191,9 @@ export function shutDatabase(): void {
  * What a window may send to make or change a capture, checked here rather
  * than trusted: `as CapturePatch` is a hope, this is a check. The kinds are
  * six; a bit and a book are tags now (#bit, #book), an excerpt a long quote, a
- * decision and an experiment a Check back, a goal made from Goals.
+ * decision, an experiment and a Check back a note with a reminder that asks (properties.ts), a goal made from Goals.
  */
-export const KINDS = ['note', 'todo', 'quote', 'word', 'link', 'checkback'] as const
+export const KINDS = ['note', 'todo', 'quote', 'word', 'link'] as const
 const makePatch = () => z.object({
   // A title past 500 letters is cut at a word: the words are all in the body.
   title: z.string().transform((title) => fittedTitle(title) ?? title).optional(),
@@ -1288,7 +1288,7 @@ export function importNote(path: string, text: string, modified: Date, hidden = 
   // several lines is never a task, whatever its first word (a checklist stays a note with its tasks in it); unsure
   // stays a note.
   const guess = kindOf(body.split('\n').length > 1 ? body : body.trim())
-  const guessed = guess && !(guess === 'todo' && body.includes('\n')) && guess !== 'checkback' && (KINDS as readonly string[]).includes(guess) ? (guess as (typeof KINDS)[number]) : null
+  const guessed = guess && !(guess === 'todo' && body.includes('\n')) && (KINDS as readonly string[]).includes(guess) ? (guess as (typeof KINDS)[number]) : null
   const kind = (KINDS as readonly string[]).includes(fields.kind) ? (fields.kind as (typeof KINDS)[number]) : guessed ?? 'note'
   if (kind !== 'note') delete fields.kind
   const own = Object.keys(fields).length ? JSON.stringify(fields) : null

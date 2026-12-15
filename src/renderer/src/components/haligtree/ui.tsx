@@ -28,7 +28,7 @@ import { useDecoded } from '@/lib/decoded'
 import { chime, quietFor, setVolume, soundOn, type Cue } from '@/lib/sound'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
-import { useStoredChoice, useStoredFlag } from '@/lib/use-stored-flag'
+import { useStoredChoice } from '@/lib/use-stored-flag'
 import { useDetailsShown } from '@/lib/reading'
 import { keyFor, useKeyChanges, withKeys } from '@/lib/keys'
 import { Kbd as ShadKbd, KbdGroup, TipText } from '@/components/ui/kbd'
@@ -3065,38 +3065,6 @@ function Tipped({ label, offset, side, handed: { ref: outer, ...handed } = {}, c
       <TooltipTrigger asChild {...handed} ref={both}>{children}</TooltipTrigger>
       <TooltipContent sideOffset={offset} side={side ?? place.side} {...(place.clearTop || place.inset || (open && underMenuBar()) ? { collisionPadding: { top: Math.max(place.clearTop ?? place.inset ?? 8, open ? underMenuBar() + 4 : 0), right: place.inset ?? 8, bottom: place.inset ?? 4, left: place.inset ?? 8 } } : {})}>{typeof shown === 'string' ? <TipText text={shown} /> : shown}</TooltipContent>
     </Tooltip>
-  )
-}
-
-/**
- * Focus: everything but the thing you are on goes, until ⇧⌘F again. Each
- * window keeps its own; the parts that go are marked data-chrome.
- */
-export function useFocusMode(name: string): boolean {
-  const [on, setOn] = useStoredFlag(`focus:${name}`)
-  const now = useRef(on)
-  now.current = on
-  useEffect(() => void (document.documentElement.dataset.focus = on ? 'on' : 'off'), [on])
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent): void => {
-      if (!event.metaKey || !event.shiftKey || event.code !== 'KeyF') return
-      event.preventDefault()
-      // Heard as a switch, the way safe mode is.
-      chime(now.current ? 'off' : 'on')
-      setOn(!now.current)
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [])
-  return on
-}
-
-/** The way out of focus, small, in a corner. */
-export function FocusNote(): React.JSX.Element {
-  return (
-    <div className="pointer-events-none fixed right-4 bottom-4 z-30 hidden rounded-full bg-popover px-3 py-1 font-sans text-xs text-muted-foreground shadow [[data-focus=on]_&]:block">
-      Focus · ⇧⌘F to come back
-    </div>
   )
 }
 

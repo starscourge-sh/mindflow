@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { ipcMain } from 'electron'
 import { database } from './captures'
 import { caps, shaped, understand } from './understand'
-import { num, plural } from './dates'
+import { num } from './dates'
 import { isProse, MODEL_KINDS, modelKind } from './import'
 
 /**
@@ -52,27 +52,11 @@ const KEEP = 'Keep every fact, name and number; never add one. Answer with the r
 /** "Make it a card": asked as two fields (ai:help below). */
 const CARD = 'You write one study flashcard from a passage: a question someone would answer from memory, and its short answer, taken from the passage. Never put the answer in the question; never add a fact that is not in the passage.'
 /** What each Writing help asks of the model, and the stand-in's answer for tests (marked as a stand-in's). */
-const HELP: Record<string, { instructions: string; stand: (words: string, mine: number) => string }> = {
+const HELP: Record<string, { instructions: string; stand: (words: string) => string }> = {
   fix: { instructions: `You fix spelling, punctuation, capitals and the slips of dictation (a doubled word, a wrong homophone) in someone's own writing, and change nothing else: not their words, not their order, not their tone. ${KEEP}`, stand: (words) => `${words} (a stand-in's fix)` },
-  shorter: { instructions: `You make someone's writing shorter: the same thought, tightened, about half as long. ${KEEP}`, stand: (words) => `${words.split(/\s+/).slice(0, Math.max(3, Math.ceil(words.split(/\s+/).length / 2))).join(' ')} (a stand-in's shorter)` },
-  friendlier: { instructions: `You make someone's writing friendlier: the same thought, warmer and kinder, as said to a friend. ${KEEP}`, stand: (words) => `${words} (a stand-in's friendlier)` },
-  plainer: { instructions: `You make someone's writing plainer: the same thought in short, everyday words a fourteen-year-old would follow. ${KEEP}`, stand: (words) => `${words} (a stand-in's plainer)` },
-  mine: { instructions: `You retell a passage someone copied in their own voice: their words, rhythm and tone, as their own writing in SAMPLES shows it. Say what the passage says, in about as many words. ${KEEP}`, stand: (words, mine) => `${words} (a stand-in's retelling, in the voice of ${plural(mine, 'note')} of yours)` },
   card: { instructions: '', stand: () => '' },
   ask: { instructions: 'You turn a passage into one open question its reader could keep thinking about, the kind that gathers clues over months; use only the passage and the NOTE it sits in. Answer with the question alone, ending in a question mark.', stand: (words) => `What follows from “${words.split(/\s+/).slice(0, 6).join(' ')}”? (a stand-in's question)` },
   quote: { instructions: 'You find the one sentence in a passage most worth keeping as a quote. Answer with that sentence alone, copied exactly as it stands in the passage, every word and mark the same.', stand: (words) => [...words.split(/(?<=[.!?])\s+/)].sort((a, b) => b.length - a.length)[0] }
-}
-
-/** A few hundred words of the person's own writing (notes and pages, not private), newest first, for "In my words" to learn their voice from. */
-function ownWriting(db: ReturnType<typeof database>): string[] {
-  // The newest thirty of each read, not the whole book.
-  const recent = db.prepare(
-    `select text from (
-       select * from (select words(id, body) as text, captured_at as at from captures where kind = 'note' and status != 'discarded' and private = 0 order by captured_at desc limit 30)
-       union all select * from (select words(id, body), created_at from nuggets where tier = 'article' and private = 0 and binned_at is null order by created_at desc limit 30))
-     where length(text) > 120 order by at desc limit 6`
-  ).all() as { text: string }[]
-  return recent.map((row) => row.text.replace(/\s+/g, ' ').slice(0, 400))
 }
 
 /** A theme as a #tag reads: lower case, words joined by hyphens, letters and numbers only. */
@@ -171,18 +155,15 @@ export function registerWrite(): void {
       () => ({ kind: process.env.HALIGTREE_QA_KIND ?? 'note' }))
     return 'error' in said ? null : modelKind(said.kind)
   })
-  // Writing help on picked words: the words alone (and, for "Ask me about this", the note they sit in), or the
-  // person's own writing beside them for "In my words". Every refusal says what it found, never a catch-all.
+  // Writing help on picked words: the words alone (and, for "Ask me about this", the note they sit in). Every refusal
+  // says what it found, never a catch-all.
   ipcMain.handle('haligtree:ai:help', async (_event, op: unknown, text: unknown, note: unknown) => {
     const help = Object.hasOwn(HELP, String(op)) ? HELP[String(op)] : null
     const words = String(text ?? '').trim()
     if (!help) return { error: 'There is no such help' }
     if (!words) return { error: 'There are no words picked' }
     if (words.length > HELP_MOST) return { error: `Too long for Hal AI on this Mac: ${num(words.length)} characters picked, ${num(HELP_MOST)} at most` }
-    const mine = op === 'mine' ? ownWriting(db) : []
-    if (op === 'mine' && !mine.length) return { error: 'None of your own notes to learn your voice from yet: write a few, then ask again' }
-    const prompt = op === 'mine' ? `SAMPLES:\n${mine.join('\n---\n')}\n\nPASSAGE:\n${words}`
-      : op === 'ask' ? `NOTE:\n${String(note ?? '').slice(0, 3000)}\n\nPASSAGE:\n${words}` : words
+    const prompt = op === 'ask' ? `NOTE:\n${String(note ?? '').slice(0, 3000)}\n\nPASSAGE:\n${words}` : words
     // A card is two fields the model fills, never a "Q: … || A: …" line read back.
     if (op === 'card') {
       const card = await shaped<{ question: string; answer: string }>(CARD, words, { type: 'object', properties: [
@@ -193,25 +174,13 @@ export function registerWrite(): void {
       const question = String(card.question ?? '').trim(), answer = String(card.answer ?? '').trim()
       return question && answer ? { question, answer } : { error: 'Hal AI did not write a question and answer' }
     }
-    const count = (text: string): number => text.split(/\s+/).filter(Boolean).length
     const clean = (text: string): string => text.replace(/^["“'‘]+|["”'’]+$/g, '').trim()
-    // Not done what was asked: the words back as they were, or "Shorter" no shorter.
-    const missed = (text: string): boolean => text === words || (op === 'shorter' && count(text) > count(words) * 0.85)
-    let said = await write(help.instructions, prompt, help.stand(words, mine.length))
+    const said = await write(help.instructions, prompt, help.stand(words))
     if ('error' in said) return said
-    let answer = clean(said.text)
-    // The small model on this Mac sometimes hands the words straight back (the user, 22 Nov: "Shorter" came back the
-    // same): asked once more, plainly, with the length to reach, before it says so.
-    if (answer && op !== 'quote' && op !== 'fix' && missed(answer)) {
-      const firmer = op === 'shorter' ? `${help.instructions} Use at most ${Math.max(4, Math.round(count(words) / 2))} words. Never give the words back unchanged.`
-        : `${help.instructions} Change the wording: never give the words back unchanged.`
-      said = await write(firmer, prompt, help.stand(words, mine.length))
-      if (!('error' in said) && clean(said.text)) answer = clean(said.text)
-    }
+    const answer = clean(said.text)
     if (!answer) return { error: 'Hal AI gave no answer' }
     if (op === 'quote') return { text: lineIn(words, answer) }
-    if (answer === words) return { error: op === 'fix' ? 'Nothing to fix: Hal AI found it right as it is' : 'Hal AI gave your words back unchanged, twice' }
-    if (op === 'shorter' && count(answer) >= count(words)) return { error: 'Hal AI could not make it shorter' }
+    if (answer === words) return { error: op === 'fix' ? 'Nothing to fix: Hal AI found it right as it is' : 'Hal AI gave your words back unchanged' }
     return { text: answer }
   })
 }

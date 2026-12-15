@@ -4,7 +4,7 @@
 // own lists are only read to check what the screen says (how many, which kind).
 //
 // The pages and tabs it reaches, and what it does on each (the inventory's "Reading and keeping" share):
-//   the Terms and Check backs pages (from "What Haligtree can do" › "Try it": the other four kind pages, Notes, Tasks,
+//   the Terms page (from "What Haligtree can do" › "Try it": the other four kind pages, Notes, Tasks,
 //   Quotes and Links, have no way in at all, and the Inbox has no kind chips) · Inbox as tiles (Display › Small grid) · Tidy and Decide passes ·
 //   Read through (a row's "Read") · a note over the page · the Queue and its reader · Feed › Reading, Liked ·
 //   Questions › Answered, Words · Gems as a grid · Sources as a grid · Archive › People and works · Tags list · Map · What's new ·
@@ -139,9 +139,9 @@ const openIn = async (row, label) => {
 }
 
 try {
-  // ---------- 2. Terms and Check backs: "What Haligtree can do" › Show me lands on the Inbox, whose folds part them by kind (cut list #66) ----------
-  await chapter('Terms and Check backs in the Inbox', async () => {
-    for (const [power, view, label, group] of [['glossary', 'inbox', 'Terms', 'Remembering'], ['checkback', 'inbox', 'Check backs', 'Tasks and time']]) {
+  // ---------- 2. Terms: "What Haligtree can do" › Show me lands on the Inbox, whose folds part them by kind (cut list #66; Check backs are reminders now, #6) ----------
+  await chapter('Terms in the Inbox', async () => {
+    for (const [power, view, label, group] of [['glossary', 'inbox', 'Terms', 'Remembering']]) {
       await cmdk('What Haligtree can do')
       await wait(600)
       check(`⌘K opens "What Haligtree can do"`, (await page()) === 'powers', await said())

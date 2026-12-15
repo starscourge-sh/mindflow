@@ -23,7 +23,6 @@ import { slashItems } from "@/components/slash/slash-items"
 import { dockRoom } from "@/lib/dock-room"
 import { lookAtSelected } from "@/components/image/image-look"
 import { monoAt, paintAt } from "@/components/image/image-menu"
-import type { Tear } from "@/lib/painted"
 import { startCaption } from "@/extensions/caption"
 import { marginTarget, startMarginNote } from "@/extensions/margin-notes"
 import { isAudio, showTimes, spokenOf, transcribe } from "@/lib/transcribe"
@@ -40,7 +39,7 @@ import { isWebPage, openArticle } from "@/components/pdf/web-reader"
 import { canSplit } from "@/lib/split"
 import { cardQuestion, cardSource, openLineCard } from "@/extensions/line-cards"
 import { ClickedRows, type Clicked } from "./clicked"
-import { binLetGo, isKept, keepInFiles, letGoSaid, noteTitle, putAtEnd } from "@/lib/media-files"
+import { isKept, keepInFiles, letGoSaid, noteTitle, putAtEnd } from "@/lib/media-files"
 import { MOVE_TO, MOVES_HEARD, duplicatePicked, pickRun, pickedBlocks } from "@/extensions/picked-blocks"
 import { blocksOf } from "@/extensions/columns"
 import { NodeRangeSelection } from "@tiptap/extension-node-range"
@@ -308,12 +307,6 @@ export function BlockMenu({
   const stored = (thing?.type.name === "image" || thing?.type.name === "attachment") && /^(haligtree|mindflow):\/\/assets\//.test(String(thing.attrs.src ?? "")) ? String(thing.attrs.src) : null
   const storedWhat = thing?.type.name === "image" ? "Picture" : "File"
   const kept = stored ? isKept(stored) : false
-  /** Whether the note still holds this file somewhere else, after one copy of it is taken out. */
-  const stillHolds = (src: string): boolean => {
-    let found = false
-    editor.state.doc.descendants((node) => { if (node.attrs?.src === src) found = true; return !found })
-    return found
-  }
   const undoRemove = () => void editor.chain().focus().undo().run()
 
   /**
@@ -872,7 +865,7 @@ export function BlockMenu({
                 </DropdownMenuItem>
               ))
             : null}
-          {/* A row of columns: each column a card of its own, or plain again ("Cards in a row" in the slash menu). */}
+          {/* A row of columns: each column a card of its own, or plain again. */}
           {thing?.type.name === "columns" && matches(thing.attrs.look === "cards" ? "Show as plain columns" : "Show as cards") ? (
             <DropdownMenuItem asChild>
               <button type="button" onClick={() => at(() => {
@@ -881,6 +874,32 @@ export function BlockMenu({
               })}>
                 <MenuGlyph label={thing.attrs.look === "cards" ? "Show as plain columns" : "Show as cards"} />
                 <span className="tiptap-slash-menu-title">{thing.attrs.look === "cards" ? "Show as plain columns" : "Show as cards"}</span>
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+          {/* How many across, chosen here, not in "/" (cut list #28: "/" has one "Columns" and one "Newsletter columns"). A row
+              of columns gains an empty third; a column is taken away from its own grip. */}
+          {thing?.type.name === "columns" && thing.childCount < 3 && editor.isEditable && matches("Add a column") ? (
+            <DropdownMenuItem asChild>
+              <button type="button" data-add-column onClick={() => at(() => {
+                const found = resolve()
+                if (!found) return
+                const end = found.pos + found.node.nodeSize - 1
+                editor.chain().focus().insertContentAt(end, { type: "column", content: [{ type: "paragraph" }] }).setTextSelection(end + 2).run()
+              })}>
+                <MenuGlyph label="Add a column" />
+                <span className="tiptap-slash-menu-title">Add a column</span>
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+          {thing?.type.name === "textColumns" && editor.isEditable && matches(thing.attrs.count === 3 ? "Two columns" : "Three columns") ? (
+            <DropdownMenuItem asChild>
+              <button type="button" data-text-columns-count onClick={() => at(() => {
+                const found = resolve()
+                if (found) editor.view.dispatch(editor.state.tr.setNodeMarkup(found.pos, undefined, { ...found.node.attrs, count: found.node.attrs.count === 3 ? 2 : 3 }))
+              })}>
+                <MenuGlyph label={thing.attrs.count === 3 ? "Two columns" : "Three columns"} />
+                <span className="tiptap-slash-menu-title">{thing.attrs.count === 3 ? "Two columns" : "Three columns"}</span>
               </button>
             </DropdownMenuItem>
           ) : null}
@@ -957,11 +976,11 @@ export function BlockMenu({
               </button>
             </DropdownMenuItem>
           ) : null}
-          {/* Painted, as the picture's brush has it: on or off, and while on, which side it tears (lib/painted.ts). */}
+          {/* Painted, as the picture's brush has it: on or off, with a plain edge (lib/painted.ts; no tear choices, cut list #44). */}
           {imageSrc?.startsWith("haligtree://assets/") && editor.isEditable && matches("Painted") ? (
             <DropdownMenuItem asChild>
               <button type="button" data-painted-line aria-checked={!!thing?.attrs.paintedOn} role="menuitemcheckbox"
-                onClick={() => { const pos = resolve()?.pos; if (pos != null) void paintAt(editor, pos, thing?.attrs.paintedOn ? null : ((thing?.attrs.tear ?? "auto") as Tear)) }}>
+                onClick={() => { const pos = resolve()?.pos; if (pos != null) void paintAt(editor, pos, thing?.attrs.paintedOn ? null : "none") }}>
                 <MenuGlyph label="Painted" />
                 <span className="tiptap-slash-menu-title">Painted</span>
                 <span className="tiptap-slash-menu-hint">{thing?.attrs.paintedOn ? "On" : "Off"}</span>
@@ -977,30 +996,6 @@ export function BlockMenu({
                 <span className="tiptap-slash-menu-hint">{thing.attrs.mono ? "On" : "Off"}</span>
               </button>
             </DropdownMenuItem>
-          ) : null}
-          {imageSrc?.startsWith("haligtree://assets/") && editor.isEditable && thing?.attrs.paintedOn && matches("Where it tears") ? (
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger data-tear-sub>
-                <MenuGlyph label="Where it tears" />
-                <span className="tiptap-slash-menu-title">Where it tears</span>
-                <span className="tiptap-slash-menu-hint">&rsaquo;</span>
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent className="tiptap-block-menu tiptap-block-menu-sub">
-                <div className="tiptap-block-menu-list mf-more">
-                {([["auto", "Right round", "In turns"], ["top", "Top"], ["right", "Right"], ["bottom", "Bottom"], ["left", "Left"], ["none", "No tear"]] as [Tear, string, string?][]).map(([tear, label, hint]) => (
-                  <DropdownMenuItem asChild key={tear}>
-                    <button type="button" data-tear={tear} role="menuitemradio" aria-checked={(thing.attrs.tear ?? "auto") === tear}
-                      onClick={() => { const pos = resolve()?.pos; if (pos != null) void paintAt(editor, pos, tear) }}>
-                      <MenuGlyph label={tear === "auto" || tear === "none" ? label : `Tear ${tear}`} />
-                      <span className="tiptap-slash-menu-title">{label}</span>
-                      {hint ? <span className="tiptap-slash-menu-hint">{hint}</span> : null}
-                      <Check aria-hidden className={`ml-auto size-3.5 shrink-0 text-muted-foreground ${(thing.attrs.tear ?? "auto") === tear ? "" : "invisible"}`} />
-                    </button>
-                  </DropdownMenuItem>
-                ))}
-                </div>
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
           ) : null}
           {stored && editor.isEditable && matches("Keep in Files") ? (
             <DropdownMenuItem asChild>
@@ -1093,11 +1088,11 @@ export function BlockMenu({
               </button>
             </DropdownMenuItem>
           ) : null}
-          {lineable && matches("Copy and sync") ? (
+          {lineable && matches("Copy as synced") ? (
             <DropdownMenuItem asChild>
               <button type="button" data-copy-line-embed onClick={() => void copyLine(true)}>
-                <MenuGlyph label="Copy and sync" />
-                <span className="tiptap-slash-menu-title">Copy and sync</span>
+                <MenuGlyph label="Copy as synced" />
+                <span className="tiptap-slash-menu-title">Copy as synced</span>
               </button>
             </DropdownMenuItem>
           ) : null}
@@ -1149,18 +1144,12 @@ export function BlockMenu({
               </button>
             </DropdownMenuItem>
           ) : null}
-          {/* A stored picture or file: out of the note, and either kept in Files or to the Bin (lib/media-files.tsx says which happened, with Undo). */}
+          {/* A stored picture or file: out of the note, kept in Files, with Undo (lib/media-files.tsx). One row: the Bin is a
+              step from Files (cut list #89). */}
           {stored && editor.isEditable && matches("Remove from note") ? (
             <DropdownMenuItem asChild variant="destructive">
               <button type="button" data-remove-from-note onClick={() => at(() => (remove(), letGoSaid(stored, storedWhat, undoRemove)))}>
                 <Hinted label="Remove from note" hint="It stays in Files" nameClass="tiptap-slash-menu-title" />
-              </button>
-            </DropdownMenuItem>
-          ) : null}
-          {stored && editor.isEditable && matches("Remove and move to the Bin") ? (
-            <DropdownMenuItem asChild variant="destructive">
-              <button type="button" data-remove-to-bin onClick={() => at(() => (remove(), void binLetGo(stored, storedWhat, stillHolds(stored), undoRemove)))}>
-                <Hinted label="Remove and move to the Bin" hint="It can come back" nameClass="tiptap-slash-menu-title" />
               </button>
             </DropdownMenuItem>
           ) : null}

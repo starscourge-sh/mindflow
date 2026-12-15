@@ -15,16 +15,20 @@ import { quoted } from '../../../../main/clip'
 import { minutesToRead, sizeOf } from '@/lib/note-size'
 
 /**
- * Writer's tools, as iA Writer and Scrivener have them: a focus band that
- * dims all but the sentence or paragraph you are on, an aim for the words
+ * Writer's tools, as iA Writer and Scrivener have them: "Dim all but…" the line, sentence or paragraph you are on
+ * (one choice, here and in Settings; cut list #51 folded "Focus on" and "Dim all but the current line" into it), an aim for the words
  * (word-aim.tsx: a thin line that fills, a soft chime at the aim), and a
  * short report on the prose in plain sentences. In the quiet room's foot,
  * and in a piece of Writing's own menu.
  */
 
-export type Focus = 'off' | 'sentence' | 'paragraph'
+/**
+ * "Dim all but…": the line (every block but the caret's fades, everywhere you write: extensions/dim-lines.ts), or the
+ * sentence or paragraph (the focus band below, in the quiet room). One store; the old `dim-line` flag is not read.
+ */
+export type Focus = 'off' | 'line' | 'sentence' | 'paragraph'
 const FOCUS_KEY = 'writing-focus'
-const readFocus = (): Focus => { try { const one = localStorage.getItem(FOCUS_KEY); return one === 'sentence' || one === 'paragraph' ? one : 'off' } catch { return 'off' } }
+const readFocus = (): Focus => { try { const one = localStorage.getItem(FOCUS_KEY); return one === 'line' || one === 'sentence' || one === 'paragraph' ? one : 'off' } catch { return 'off' } }
 /** Off at first; the choice is kept for every page you write on. */
 export const setFocus = (to: Focus): void => {
   try { localStorage.setItem(FOCUS_KEY, to) } catch { /* only a nicety */ }
@@ -56,7 +60,7 @@ const sentenceAt = (text: string, at: number): [number, number] => {
  * Blocks wholly outside are faded whole; inside the block that holds the lit part, the words around it are faded,
  * and so are the list markers and pictures there.
  */
-const focusPlugin = (focus: Exclude<Focus, 'off'>): Plugin => new Plugin({
+const focusPlugin = (focus: 'sentence' | 'paragraph'): Plugin => new Plugin({
   key: band,
   props: {
     attributes: { 'data-focus-band': focus },
@@ -104,11 +108,11 @@ const focusPlugin = (focus: Exclude<Focus, 'off'>): Plugin => new Plugin({
   }
 })
 
-/** The focus band on this editor, as chosen, and only in the quiet room (`on`): chosen there, it never dims a page read or written outside it. */
+/** The focus band on this editor, for a sentence or paragraph, and only in the quiet room (`on`): it never dims a page read or written outside it. */
 export function useFocusBand(editor: Editor | null, on: boolean): void {
   const focus = useFocus()
   useEffect(() => {
-    if (!editor || editor.isDestroyed || focus === 'off' || !on) return
+    if (!editor || editor.isDestroyed || (focus !== 'sentence' && focus !== 'paragraph') || !on) return
     editor.registerPlugin(focusPlugin(focus))
     return () => void (!editor.isDestroyed && editor.unregisterPlugin(band))
   }, [editor, focus, on])
@@ -171,7 +175,7 @@ const markLive = (on: boolean): void => {
 /** The Prose report with what the grammar checker found folded in (it loads on first use). */
 const fullReport = (editor: Editor): Promise<string> => grammarSentence(editor.state.doc).then((line) => `${proseReport(editor)} ${line}`.trim(), () => proseReport(editor))
 
-/** The tools in the quiet room's foot: Focus (off, sentence, paragraph), Aim, and the report over the foot. */
+/** The tools in the quiet room's foot: Dim all but (off, line, sentence, paragraph), Aim, and the report over the foot. */
 export function WriterTools({ editor, proof = false, live = proof, reads = true }: { editor: Editor | null; /** "How it reads": Writing's, never the Journal's (the owner, 6 Dec: "remoive 'how it reads' from journal"); a day's pages are not marked for style. */ reads?: boolean; /** Proofread and the grammar line in the report: Writing and the Journal. */ proof?: boolean; /** "Check as I write" too: Writing only, so a day's pages are never marked up as they are written. */ live?: boolean }): React.JSX.Element {
   const focus = useFocus()
   const [report, setReport] = useState<string | null>(null)
@@ -229,9 +233,9 @@ export function WriterTools({ editor, proof = false, live = proof, reads = true 
         </PopoverTrigger>
         <PopoverContent data-room-tools-panel side="top" align="end" className={`z-[70] w-72 gap-0 p-2 text-control ${POP_ISLANDS}`} onCloseAutoFocus={(event) => (event.preventDefault(), !document.querySelector('[data-ask]') && editor?.commands.focus())}>
           {/* Each says what it does; pressed again, it is off. */}
-          <Island compact name="Focus on" title={<span data-focus-label>Focus on</span>}>
-            <div className="grid grid-cols-[repeat(3,minmax(min-content,1fr))] gap-1 p-1">
-              {([['off', 'Whole page'], ['sentence', 'Sentence'], ['paragraph', 'Paragraph']] as const).map(([to, label]) => (
+          <Island compact name="Dim all but" title={<span data-focus-label>Dim all but…</span>}>
+            <div className="grid grid-cols-[repeat(2,minmax(min-content,1fr))] gap-1 p-1">
+              {([['off', 'Whole page'], ['line', 'Line'], ['sentence', 'Sentence'], ['paragraph', 'Paragraph']] as const).map(([to, label]) => (
                 <button key={to} type="button" data-focus={to} data-on={focus === to || undefined} aria-pressed={focus === to} className={tile} onClick={() => setFocus(to === 'off' || focus === to ? 'off' : to)}>{label}</button>
               ))}
             </div>

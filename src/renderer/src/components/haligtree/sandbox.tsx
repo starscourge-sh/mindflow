@@ -309,7 +309,7 @@ export function SandboxHost(): React.JSX.Element | null {
         const days = state.seededOn ? Math.round((Date.now() - new Date(`${state.seededOn}T12:00`).getTime()) / 86_400_000) : 0
         // Said as the one notice, at the window's foot: a pill of its own at the top stood over the page's bar and the
         // sidebar's buttons ("Sort: Your order" read "t: Your order" under it, the reader of 13 Dec's sheets).
-        if (days > 7) news(`These examples are from ${num(days)} days ago, so their dates have drifted`, undefined, 'info', { label: 'Freshen', key: 'F', run: () => void resetSandbox() })
+        if (days > 7) news(`These examples are from ${num(days)} days ago, so their dates have drifted`, undefined, 'info', { label: 'Reset the sandbox', key: 'R', run: () => void resetSandbox() })
         return
       }
       // Once per sandbox: a seed cut short is never seeded over (main clears the sandbox and starts it again).

@@ -47,7 +47,7 @@ import { startMcp, stopMcp } from './mcp-server'
 import { layoutBook, type ExportPreview } from './premium-export'
 import { bookHome } from './book-home'
 import { bookMentions } from './book-mentions'
-import { foldKept, goalsOut, toCheckBack } from './properties'
+import { foldKept, goalsOut, toReminders } from './properties'
 import { celebrateAfter, goalPassed, watches, type MomentKind } from './celebrate'
 import { meetingSignals } from './in-meeting'
 import { awayWhy, inMeeting, quietSaid, seenSaid } from './meeting-away'
@@ -443,8 +443,6 @@ const DEFAULTS = {
   paperRule: false as boolean,
   // Pictures in notes printed as if on film: the paper's dots or squares show faintly through them.
   filmPictures: false as boolean,
-  // A note's foot band (links, mentions, works cited): a strip under one rule, or running on to the foot of the page.
-  noteFoot: 'strip' as 'strip' | 'full',
   // How wide a picture shows in a note when it was given no size of its own (its menu's S, M, L give one).
   pictureSize: 'full' as 'full' | 'medium' | 'small',
   // Where a note's Properties sit: 'above' the text, under the title, or 'beside' the page, in its right margin
@@ -509,7 +507,6 @@ const DEFAULTS = {
   sceneryRest: true,
   sceneryRecap: true,
   sceneryToday: true,
-  sceneryFocus: true,
   sceneryTime: true,
   sceneryDim: 0.5,
   // A fine moving film grain over every painting.
@@ -686,7 +683,7 @@ const DEFAULTS = {
   workHours: 8,
   /** Today's soft cap: the one big thing plus this many more (3 to 6). Past it Today says so, and never stops you. */
   todayCap: 3,
-  /** Words to write today, for Today's "120 of 500 words today" line that fills as you write; 0 for none. */
+  /** Words to write each day, for Today's "120 of 500 words today" line that fills as you write; 0 for none. */
   writeTarget: 0,
   /** A deep, full thock for every key you write with (lib/sound.ts thock): off until turned on in Settings › Writing. */
   typingSound: false,
@@ -1710,7 +1707,7 @@ export function registerHaligtree(): void {
     db.exec('pragma user_version = 7')
   }
   // Properties on any note (properties.ts): fields a change of kind hid come
-  // back, decisions and experiments are Check backs, and a goal is made from
+  // back, decisions, experiments and Check backs are notes with a reminder and its question, and a goal is made from
   // Goals only. Each reads only rows of the old shape, so every start is safe.
   column('captures', 'fields text')
   column('nuggets', 'fields text')
@@ -1729,7 +1726,7 @@ export function registerHaligtree(): void {
       if (folded !== body) (db.prepare('update captures set body = ? where id = ?').run(JSON.stringify(folded), row.id), checkMarkdown(row.id))
     } catch { /* Not JSON: not a meeting. */ }
   }
-  toCheckBack(db)
+  toReminders(db)
   goalsOut(db, (capture) => {
     const named = dateIn(capture.title ?? '')
     const target = dayKey(named && named.getTime() > Date.now() ? named : new Date(Date.now() + 30 * 86400000))
@@ -2252,7 +2249,7 @@ export function registerHaligtree(): void {
     if (forgetWho) db.prepare('update captures set attribution = null where id = ?').run(captureId)
     return write(true)
   })
-  // A note's synced lines: for each of its lines shown live in other notes ("Copy and sync", a `noteEmbed` with a
+  // A note's synced lines: for each of its lines shown live in other notes ("Copy as synced", a `noteEmbed` with a
   // `block`), the notes it is shown in, so the line can say where else it lives. Asked once as the note opens.
   handle('synced:in', (id: string) => {
     const wanted = `%${id}"%`
@@ -2280,11 +2277,9 @@ export function registerHaligtree(): void {
     }
     return out
   })
-  // Where something came from, what it became, and what links to it: the
-  // lineage both ways, and the backlinks an @ link leaves.
+  // Where something came from and what it became: the lineage both ways. What links to it is the foot's "linked
+  // mentions" (cut list #92: "Linked from" in Details said it again).
   handle('lineage', (id: string) => {
-    const links = (table: string, title: string): { type: string; id: string; title: string }[] =>
-      db.prepare(`select ${table === 'captures' ? "'capture'" : 'tier'} as type, id, ${title} as title, kind, private from ${table} where body like ? or body like ? or body like ? or body like ?`).all(`%"id":"${id}"%`, `%"id":"%:${id}"%`, `%[[@%${id}|%`, `%[[@%${id}#%`) as never
     // Words in a note made into something stay there marked as kept, with its id (extensions/kept.ts).
     const keptIn = `%"keptId":"${id}"%`
     const body = (db.prepare('select body from captures where id = ? union all select body from nuggets where id = ?').get(id, id) as { body: string | null } | undefined)?.body ?? ''
@@ -2314,8 +2309,7 @@ export function registerHaligtree(): void {
           db.prepare("select 'task' as type, id, title, 0 as private from tasks where id = ?").get(one),
           db.prepare(`select 'capture' as type, id, ${LABEL} as title, kind, private from captures where id = ?`).get(one)
         ]).filter(Boolean) as never[])
-      ]),
-      linked: [...links('captures', LABEL), ...links('nuggets', 'title')].filter((row) => row.id !== id)
+      ])
     }
   })
   // Backlinks the way Obsidian lists them under a note (book-mentions.ts), read on the reading thread: they read
@@ -2578,7 +2572,7 @@ export function registerHaligtree(): void {
     state is not null as reviewed, created_at as createdAt, updated_at as updatedAt, capture_id as captureId, remind_at as remindAt,
     (select count(*) from review_log where item_id = nuggets.id and grade = 1 and first = 0) as lapses, attribution, medium, context, mode, superseded_by as supersededBy, archived_at as archivedAt, revisions, why,
     closed_at as closedAt, closed_how as closedHow, passage, (select count(*) from glosses where item_id = nuggets.id) as clues,
-    goal_at as goalAt, goal_from as goalFrom, goal_beacon as beacon, goal_color as goalColor, case when tier = 'goal' then ${goalTouched('nuggets.id')} else (select max(created_at) from glosses where item_id = nuggets.id) end as lastLog, line_of as lineOf, starred_at as starredAt, fields, unsorted, kept_why as keptWhy,
+    goal_at as goalAt, goal_from as goalFrom, goal_beacon as beacon, goal_color as goalColor, case when tier = 'goal' then ${goalTouched('nuggets.id')} else (select max(created_at) from glosses where item_id = nuggets.id) end as lastLog, line_of as lineOf, starred_at as starredAt, fields, unsorted,
     coalesce(nullif(page_url, ''), (select page_url from captures where captures.id = nuggets.capture_id)) as pageUrl, case when nullif(page_url, '') is not null then page_name else (select window_title from captures where captures.id = nuggets.capture_id and page_url is not null) end as pageName`
   // A question's row says its answer (the page "Answered" made from it, its words after the question it quotes) and
   // when it may come back to you: a fortnight after it last did (question:back), or any day if it never has.

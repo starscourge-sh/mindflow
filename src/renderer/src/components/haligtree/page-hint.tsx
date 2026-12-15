@@ -89,17 +89,8 @@ export function PageHint({ page: shown }: { page: string }): React.JSX.Element |
       setGot(page)
       setTimeout(put, GOT_IT_MS)
     }
-    // Home's line offers the tour: gone through to its end, the line has done its job. It is hidden while the
-    // tour runs, so it is put away as it is, not learned.
-    const toured = (): void => {
-      const now = latest.current
-      if (page !== 'home' || !now || now.hintsSeen.includes('home')) return
-      setGone((was) => [...was, 'home'])
-      void onboarding.set({ hintsSeen: [...now.hintsSeen, 'home'] })
-    }
-    window.addEventListener('haligtree:toured', toured)
     const off = onCue((cue) => void (LEARNED[page]?.includes(cue) && learned()))
-    return () => (off(), window.removeEventListener('haligtree:toured', toured))
+    return off
   }, [page])
   // Only the page's own line, while it is up, can be learned: set again below when it is.
   showing.current = null
@@ -135,7 +126,7 @@ export function PageHint({ page: shown }: { page: string }): React.JSX.Element |
     setGone((all) => [...all, was.page])
     void onboarding.set({ hintsSeen: [...now.hintsSeen, was.page] })
   }, [page, waiting])
-  const allOff = (): void => (chime('fold'), void onboarding.set({ pageHints: false }).then(() => toast('No more tips. “What pages are for” in Settings brings them back', () => void onboarding.set({ pageHints: true }))))
+  const allOff = (): void => (chime('fold'), void onboarding.set({ pageHints: false }).then(() => toast('No more tips. “Show them again” in Settings brings them back', () => void onboarding.set({ pageHints: true }))))
   if (arrival && !welcomeUp && dock) {
     // In the sidebar's corner, over "Sandbox" at its foot, where "Back to my notes" is: said under the page, it stood
     // where a note's thought bar stands, a second bar at the foot of a Journal that has none (13 Dec frames).
@@ -204,8 +195,6 @@ export function PageHint({ page: shown }: { page: string }): React.JSX.Element |
           {/* What was got, said with it: "You've got it." alone named nothing (the reader of 13 Dec's sheets). */}
           {got === page ? <><strong>You’ve got it:</strong> <span className="text-muted-foreground">{lead.charAt(0).toLowerCase() + lead.slice(1)}</span></> : <>
           <strong>{lead}</strong> <Typed text={rest} delay={0} within={220} />
-          {/* Home's line: the tour, again. */}
-          {page === 'home' && <>{' '}<button type="button" onClick={() => (chime('tap'), window.dispatchEvent(new CustomEvent('haligtree:tour-stops')))} className="font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60">Show me around</button></>}
           </>}
         </Line>
       )}

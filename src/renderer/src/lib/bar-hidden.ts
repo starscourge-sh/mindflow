@@ -12,10 +12,9 @@ export const BAR_BUTTONS: Record<string, string> = {
   capture: 'button[aria-label="Capture"][data-keep-word]',
   gem: 'button[aria-label="Gem"][data-keep-word]',
   task: ':is(button[aria-label="Task"], [data-make-tasks])',
-  lines: ':is([data-look-up], [data-make-captures])',
+  lines: '[data-look-up]',
   move: '[data-turn-into-page]',
   picture: '[data-copy-image]',
-  card: '[data-share-card-button]',
   help: 'button[aria-label="Writing help"]'
 }
 

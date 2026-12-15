@@ -481,7 +481,7 @@ export function NotePreview(): React.JSX.Element | null {
           <span className="private-text truncate font-medium text-foreground">{shown.thought.on}</span>
         </div>
       )}
-      {/* A preview only: what can be done with it is in its right-click menu (Open to the side, Add to queue, Read next, Show the line here). */}
+      {/* A preview only: what can be done with it is in its right-click menu (Open to the side, Add to queue, Read next, Sync this line here). */}
       {!shown.thought && (shown.binned || !shown.row || shown.foot) && (
       <p data-preview-foot className="mt-2 border-t pt-2 text-xs text-muted-foreground">
         {shown.binned ? 'In the Bin. Click the row to look inside, or Space to see it large.' : shown.foot ? shown.foot : `${clicks(shown.aside)}. Right-click for more.`}

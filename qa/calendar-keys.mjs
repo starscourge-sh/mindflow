@@ -2,7 +2,6 @@
 // hours to the day's end and g g back to its start; in Month, G picks the month's last day and g g its first; then at
 // 560 by 400, N in Month and in Week opens a new event on a day, whole inside the window, its line taking the keys.
 // In Month, the run moved to its top by the browser (no hand on it) goes back, never naming January 1900.
-// Last, quick capture: picking the kind “Check back” opens its day box at once, its words field taking the keys (item 38).
 //
 //   qa/run-one.sh out-gate calendar-keys            (QA_SHOTS=dir keeps a picture of each step)
 import { mkdirSync } from 'node:fs'
@@ -96,18 +95,6 @@ try {
   }
   await size(1300, 860)
 
-  // Quick capture: “Check back” picked from the kind chip opens its day box straight away, its words field focused.
-  await page.evaluate(() => window.api.showPrompt())
-  await wait(900)
-  await page.click('[data-kind-chip]')
-  await wait(500)
-  await page.keyboard.type('Check back')
-  await page.keyboard.press('Enter')
-  await wait(900)
-  const box = await page.evaluate(() => ({ open: !!document.querySelector('[data-when-panes]'), focused: document.activeElement?.getAttribute('aria-label') ?? null }))
-  await shot('check-back', page)
-  check('quick capture: “Check back” opens its day box at once, “When, in words” taking the keys', box.open && box.focused === 'When, in words', JSON.stringify(box))
-  await page.keyboard.press('Escape')
 } finally {
   console.log(c.errors.length ? c.errors.join('\n') : 'no page errors')
   console.log(`${results.filter(Boolean).length}/${results.length}`)

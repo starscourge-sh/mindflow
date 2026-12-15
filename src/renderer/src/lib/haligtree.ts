@@ -80,8 +80,6 @@ export type Item = {
   unsorted?: number
   /** Why the answer is so: one line under it in review. */
   why: string | null
-  /** A gem: why you kept it, one line of your own, which the Feed brings back with it. */
-  keptWhy?: string | null
   /** A question: when it was settled, and how; both null while it is held. */
   closedAt: string | null
   closedHow: 'answered' | 'let go' | 'made it' | 'missed' | 'on ice' | null
@@ -425,7 +423,7 @@ export const haligtree = {
   unlinkMention: (sourceType: string, sourceId: string, was: string, linked: string) => call<boolean>('mention:unlink', sourceType, sourceId, was, linked),
   /** Notes sharing tags with this one and not linked to it, rarest tags first. */
   related: (id: string) => call<{ type: string; id: string; title: string; excerpt: string; private: boolean; at: string; shared: string[] }[]>('related', id),
-  lineage: (id: string) => call<Record<'from' | 'became' | 'linked', { type: string; id: string; title: string; kind?: string | null; private?: number }[]>>('lineage', id),
+  lineage: (id: string) => call<Record<'from' | 'became', { type: string; id: string; title: string; kind?: string | null; private?: number }[]>>('lineage', id),
   newArticle: () => call<string>('article:new'),
   findItems: (query: string) => call<{ id: string; tier: 'nugget' | 'article' | 'question'; title: string; updatedAt?: string; goalAt?: string | null; closedHow?: string | null }[]>('items:find', query),
   /** `whole`: one task however many lines; otherwise a list makes a task a line, and a page of mixed lines comes back to be sorted. */
@@ -705,8 +703,6 @@ export const haligtree = {
   /** Many tasks saved in one write with one change told, each with its own patch. */
   saveTasks: (saves: { id: string; patch: TaskPatch }[]) => call('task:save-many', saves),
   restoreMany: (list: { type: string; id: string }[]) => call('bin:restore-many', list),
-  /** A gem's "Why I kept this" line; empty or null takes it away. */
-  keptWhy: (id: string, text: string | null) => call<boolean>('kept-why', id, text),
   /** One thing in the Bin let go for good. */
   forgetBinned: (type: string, id: string) => call<boolean>('bin:forget', type, id),
   emptyBin: () => call<number>('bin:empty'),
@@ -1098,7 +1094,6 @@ export function useAppearance(): void {
     document.documentElement.dataset.paper = settings.paper ?? 'plain'
     document.documentElement.toggleAttribute('data-paper-rule', !!settings.paperRule)
     document.documentElement.toggleAttribute('data-film-pictures', !!settings.filmPictures)
-    document.documentElement.dataset.footLook = settings.noteFoot ?? 'strip'
     document.documentElement.dataset.hand = settings.handFont ?? 'caveat'
     document.documentElement.dataset.pictureSize = settings.pictureSize ?? 'full'
     document.documentElement.dataset.propsPlace = settings.propsPlace ?? 'above'

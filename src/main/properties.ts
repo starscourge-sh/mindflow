@@ -43,17 +43,18 @@ export function foldKept(db: DatabaseSync): number {
 }
 
 /**
- * Decisions and experiments become Check backs: a date, then a question back
- * to you. The day it comes back is `back`, what it asks `ask`, what you said
- * `answer`. A decision asks whether its call still holds; an experiment asks
- * its main question, or what you found. Every other field stays as a property,
- * and the old kind in `kind_was`. Rows already converted are not touched.
+ * Decisions, experiments and Check backs become notes with a reminder: "Remind me" on its day, with a question kept
+ * as the reminder's line (cut list #6 folded the Check back kind into it). The day it asks is `back`, what it asks
+ * `ask`, what you said `answer`; Home's "Returning" shelf asks it on that day, the one place the app asks. A decision
+ * asks whether its call still holds; an experiment asks its main question, or what you found. A day still ahead is
+ * the note's reminder too (`remind_at`), unless it has one. Every other field stays as a property, and the old kind
+ * in `kind_was`. Rows already converted are not touched.
  */
-export function toCheckBack(db: DatabaseSync): number {
+export function toReminders(db: DatabaseSync): number {
   let moved = 0
   for (const table of ['captures', 'nuggets']) {
     const rows = db.prepare(`select id, kind, fields from ${table} where kind in ('decision', 'experiment')`).all() as { id: string; kind: string; fields: string | null }[]
-    const save = db.prepare(`update ${table} set kind = 'checkback', kind_was = coalesce(kind_was, ?), fields = ? where id = ?`)
+    const save = db.prepare(`update ${table} set kind = 'note', kind_was = coalesce(kind_was, ?), fields = ? where id = ?`)
     for (const row of rows) {
       const f = parse(row.fields)
       const out: Record<string, unknown> = { ...f }
@@ -75,6 +76,11 @@ export function toCheckBack(db: DatabaseSync): number {
       save.run(row.kind, stringify(out), row.id)
       moved++
     }
+    // A Check back made as one: a note now, its question and answer kept as they were.
+    moved += Number(db.prepare(`update ${table} set kind = 'note', kind_was = coalesce(kind_was, 'checkback') where kind = 'checkback'`).run().changes)
+    // Its day still ahead and asking something: the note's reminder, so it comes back as every reminder does.
+    db.prepare(`update ${table} set remind_at = json_extract(fields, '$.back') where remind_at is null and json_valid(fields) and json_extract(fields, '$.ask') is not null
+      and json_extract(fields, '$.back') > ? and json_extract(fields, '$.answeredAt') is null`).run(new Date().toISOString())
   }
   return moved
 }

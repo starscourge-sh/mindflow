@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Book, BookOpen, Check, FlaskConical, Keyboard, Lightbulb, Bookmark, RotateCcw, Settings2, Sparkles, Undo2, Upload } from 'lucide-react'
+import { Book, BookOpen, Check, FlaskConical, Keyboard, Lightbulb, Bookmark, RotateCcw, Settings2, Undo2, Upload } from 'lucide-react'
 import { BesidePeek, MCard, MChip, MRow, MTitle, PeekCard, carrying, previewsOff, tinted } from './peek'
 import { APP_NAME } from '../../../../main/name'
 import { Win, Words } from './settings-show'
@@ -133,17 +133,6 @@ const PEEKS: Record<string, MenuPeekEntry> = {
         </div>
       ))}
     </>)
-  },
-  welcome: {
-    text: `**Show the welcome again: the short tour from your first day.** What ${APP_NAME} is for, in a minute.`,
-    art: () => (
-      <div className="flex h-full flex-col items-center justify-center gap-1 text-center">
-        <Sparkles className="size-5" style={tinted('orange')} />
-        <div className="font-serif text-[0.7647rem] font-semibold">Welcome to {APP_NAME}</div>
-        <div className="text-[0.5588rem] text-muted-foreground">Catch a thought, keep what matters, and it comes back to you.</div>
-        <div className="mt-1 flex gap-1">{[0, 1, 2, 3].map((n) => <span key={n} className={`size-1.5 rounded-full ${n ? 'bg-foreground/20' : 'bg-foreground/70'}`} />)}</div>
-      </div>
-    )
   },
   'new-book': {
     text: `**New book: an empty ${APP_NAME} of its own.** Its notes and settings are kept apart from this book's; your look comes along.`,

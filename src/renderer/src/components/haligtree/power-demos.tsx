@@ -731,12 +731,12 @@ const CheckBackDemo: Demo = ({ live }) => {
     <Col>
       <div className="flex items-center gap-2 rounded-lg border bg-background px-3 py-1.5 text-meta text-muted-foreground">
         Today <span className="font-medium text-foreground tabular-nums"><Rolling text={at === 0 ? today : later} by="word" /></span>
-        <span className="ml-auto">Check back on {later}</span>
+        <span className="ml-auto">Remind me on {later}</span>
       </div>
       <AnimatePresence>
         {at === 2 && (
           <motion.div key="back" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={spring.slow} className="rounded-xl border bg-popover px-3 py-2.5 shadow-[0_6px_16px_-6px_color-mix(in_oklab,var(--mf-shadow-ink)_25%,transparent)]">
-            <div className="text-meta" style={{ color: 'var(--tt-color-text-red)' }}>Check back today</div>
+            <div className="text-meta" style={{ color: 'var(--tt-color-text-red)' }}>Reminder today</div>
             <div className="mt-0.5 text-control text-foreground">Did the walk after lunch shrink the 3pm slump?</div>
             <div className="mt-2 flex gap-1.5"><span className="rounded-md bg-primary px-2 py-0.5 text-meta text-primary-foreground">Answer</span><span className="rounded-md border px-2 py-0.5 text-meta text-muted-foreground">Ask again in a week</span></div>
           </motion.div>
@@ -2078,23 +2078,23 @@ const UntitledDemo: Demo = ({ live }) => {
   )
 }
 
-/** Words picked, Writing help's "Shorter" chosen, the new wording after the old one, then used. */
+/** Words picked, Writing help's "Fix it" chosen, the fixed words after the old ones, then used. */
 const WritingHelpDemo: Demo = ({ live }) => {
   const at = useSteps([1300, 1500, 2600], live, 2)
-  const was = 'I think that we should probably meet again sometime next week to talk it over.'
+  const was = 'I think we shuold meet again next week too talk it over.'
   return (
     <Col>
       <div className="rounded-lg border bg-background px-3 py-2 font-serif text-[0.7059rem] leading-snug text-foreground">
         {at < 2 ? (
           <span className={at === 1 ? 'bg-[color-mix(in_oklab,var(--tt-color-text-blue)_16%,transparent)]' : 'bg-[color-mix(in_oklab,var(--accent)_70%,transparent)]'}>{was}</span>
         ) : (
-          <><span className="text-muted-foreground line-through">{was}</span><span className="bg-[color-mix(in_oklab,var(--tt-color-text-blue)_10%,transparent)]"> Let’s meet next week to talk it over.</span></>
+          <><span className="text-muted-foreground line-through">{was}</span><span className="bg-[color-mix(in_oklab,var(--tt-color-text-blue)_10%,transparent)]"> I think we should meet again next week to talk it over.</span></>
         )}
       </div>
       <div className="flex items-center gap-2 rounded-lg border bg-background px-2.5 py-1.5 text-meta text-muted-foreground">
         <Sparkles className="size-3.5 shrink-0" />
-        <b className="font-medium text-foreground">{at === 0 ? 'Writing help' : 'Shorter'}</b>
-        <span className="ml-auto flex items-center gap-1.5">{at === 2 ? <><Btn>Use this</Btn>↵</> : at === 1 ? 'Making it shorter…' : 'Fix it · Shorter · Make it a card…'}</span>
+        <b className="font-medium text-foreground">{at === 0 ? 'Writing help' : 'Fix it'}</b>
+        <span className="ml-auto flex items-center gap-1.5">{at === 2 ? <><Btn>Use this</Btn>↵</> : at === 1 ? 'Fixing it…' : 'Fix it · Ask me about this · Pull the quote'}</span>
       </div>
     </Col>
   )

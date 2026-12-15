@@ -102,7 +102,7 @@ const SAMPLE_POSTS: FeedPost[] = ([
 }))
 const react = (post: FeedPost, reaction: Reaction | null): Promise<Reaction | null> => call<Reaction | null>('feed:react', `${post.type}:${post.id}`, reaction)
 
-const KIND_WORD: Record<FeedPost['type'], string> = { nugget: 'Gem', capture: 'Note', article: 'Page', question: 'Question', day: 'Journal', highlight: 'Highlight', poll: 'Poll', quiz: 'Review card', pair: 'Thread', insight: 'Insight', checkback: 'Check back', someday: 'Someday goal' }
+const KIND_WORD: Record<FeedPost['type'], string> = { nugget: 'Gem', capture: 'Note', article: 'Page', question: 'Question', day: 'Journal', highlight: 'Highlight', poll: 'Poll', quiz: 'Review card', pair: 'Thread', insight: 'Insight', checkback: 'Reminder', someday: 'Someday goal' }
 // A capture is called by its kind ("Term", "Link"), as its mark shows it: a term headed "Note" beside a bookmark read as two kinds.
 export const kindWord = (post: { kind: string; type: FeedPost['type'] }): string => (post.kind === 'quote' ? 'Quote' : post.type === 'capture' && post.kind !== 'note' && CAPTURE_TYPES.some((one) => one.id === post.kind) ? CAPTURE_TYPES.find((one) => one.id === post.kind)!.label : KIND_WORD[post.type])
 
@@ -833,12 +833,6 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
                 className="private-text line-clamp-[8] cursor-pointer text-body leading-relaxed whitespace-pre-line hyphens-auto [overflow-wrap:break-word] text-foreground/90"><Linked text={text} links={post.links} onOpen={onOpenOther} /></p>}
             </>
           )}
-          {/* Why you kept it, in your own line from its page: what makes it worth seeing again, brought back with it. */}
-          {post.keptWhy && (
-            <p data-feed-kept-why className="private-text text-body hyphens-auto [overflow-wrap:break-word] text-foreground">
-              <span className="font-semibold">Why you kept it:</span> {post.keptWhy}
-            </p>
-          )}
           {post.tags.length > 0 && (
             <p data-feed-tags className="flex flex-wrap gap-x-2 text-control">
               {post.tags.map((tag) => <button key={tag} type="button" data-feed-tag={tag} {...hoverNote('tag', tag)} onClick={(event) => (chime('page'), openTag(tag, event.altKey))} className="rounded-sm text-muted-foreground hover:text-foreground hover:underline">#{tag}</button>)}
@@ -1147,11 +1141,11 @@ function CheckBackPost({ post, onOpen, mark }: { post: FeedPost; onOpen: (type: 
           <p className="flex min-w-0 items-baseline gap-1.5 text-control">
             <span data-feed-kind-lead className="shrink-0 font-semibold text-foreground">Decision</span>
             <span aria-hidden className="shrink-0 text-muted-foreground">·</span>
-            <span data-feed-context className="truncate text-muted-foreground">check back {when}</span>
+            <span data-feed-context className="truncate text-muted-foreground">reminder {when}</span>
           </p>
           <h3 data-checkback-head className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-body font-semibold text-foreground">
             <CalendarCheck className="size-4 shrink-0 text-muted-foreground" />
-            <span className="shrink-0">Check back:</span>
+            <span className="shrink-0">Reminder:</span>
             <OfferNote link={`${back.open.type}:${back.open.id}`} onOpen={onOpen} className="min-w-0 cursor-pointer truncate rounded-sm text-left underline-offset-2 hover:underline">
               <span data-checkback-title>{post.title}</span>
             </OfferNote>

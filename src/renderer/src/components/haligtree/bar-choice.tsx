@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Editor } from '@tiptap/core'
-import { Bold, Bookmark as BookmarkLine, Camera, Check, FileOutput, Gem, Inbox, Italic, Link, ListTodo, MoreHorizontal, Quote, Search, Sparkles, Type } from 'lucide-react'
+import { Bold, Bookmark as BookmarkLine, Camera, Check, FileOutput, Gem, Inbox, Italic, Link, ListTodo, MoreHorizontal, Search, Sparkles, Type } from 'lucide-react'
 import { chime } from '@/lib/sound'
 import { haligtree, useLive, type Settings } from '@/lib/haligtree'
 import { BAR_BUTTONS, wearBarHidden } from '@/lib/bar-hidden'
@@ -36,7 +36,6 @@ const PARTS: Part[] = [
   { id: 'lines', label: 'Look up', icon: Search },
   { id: 'move', label: 'Move out', icon: FileOutput },
   { id: 'picture', label: 'Copy as picture', icon: Camera },
-  { id: 'card', label: 'Card', icon: Quote },
   { id: 'help', label: 'Writing help', icon: Sparkles }
 ]
 const USUAL = PARTS.map((part) => part.id)

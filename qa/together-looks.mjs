@@ -7,14 +7,14 @@
 // What changes how a note is drawn or edited, read from the code (12 Dec), and how a person reaches each here:
 //   App settings (main/haligtree.ts DEFAULTS, Settings › Writing and Appearance):
 //     line numbers (⌘K “Turn line numbers on”), Relative (Settings), Vim keys and Jump by line numbers (Settings),
-//     typewriter scrolling (⌘K), Dim all but the current line (Settings), Fold headings (on, as it starts),
+//     typewriter scrolling (⌘K), Dim all but… the line (Settings), Fold headings (on, as it starts),
 //     Properties above or beside (Settings), Page width narrow / wide / full (Settings and the note's “…” row),
 //     Paper plain / dots / grid and its rule under the title (Settings), Contents style rail or lines (Settings),
 //     Text font and Heading font (Settings), Text size and Text and controls size (Settings' sliders, by keys),
 //     light and dark (Settings' theme tiles).
-//   The note's “…” › Look (note-extras.tsx, page-looks.tsx `pageLookLines`, scrapbook.tsx):
-//     Margin, Pictures' palette (Sepia), Scrapbook look, Links and mentions in a band
-//     or on full paper, Contents always open or when pointed at, Reading time left, Show details, Quiet room.
+//   The note's “…” › Look (note-extras.tsx, page-looks.tsx `pageLookLines`):
+//     Margin, Pictures' palette (Sepia),
+//     Contents always open or when pointed at, Reading time left, Show details, Quiet room.
 //   Dictionary entry: only on a word, so a sandbox word is opened with everything above still on.
 //   Window: a narrow one (720) and a wide one (2000).
 // Not here, with why: spellcheck, dates lit, math as you type, highlights and tag look change words' colour or a
@@ -199,7 +199,7 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     await setting('Vim keys', flipSwitch(true)); await look('vim keys')
     await setting('Jump by line numbers', flipSwitch(true)); await look('jump by line numbers')
     await command('Turn typewriter scrolling on'); await look('typewriter scrolling')
-    await setting('Dim all but the current line', flipSwitch(true)); await look('dim all but the current line')
+    await setting('Dim all but', choose('line')); await look('dim all but the current line')
     // Writing in the last line, the other words fade back and the picture stays whole: faded to a third, the pale
     // drawing read as a plain brown box with nothing in it on a dark page (13 Dec long run).
     await h.locator(ED).getByText('The last line of the note.').click(); await wait(500)
@@ -211,7 +211,6 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     check('dim all but the current line: the other words fade back, the picture stays whole', faded.dimming && faded.picture === '1' && Number(faded.words) < 1, JSON.stringify(faded))
     await lookMenu('Contents when pointed at'); await look('contents when pointed at')
     await lookMenu('Reading time left'); await look('reading time left off')
-    await lookMenu('Links and mentions on full paper'); await look('links on full paper')
     await lookMenu('Margin'); await look('margin')
     // The empty margin says, in few words, what a click there does, beside the first line and inside the margin's
     // column (margin-notes.ts marginCue, told by the page's look, not a watch on the whole window).
@@ -242,7 +241,6 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     const lastLine = await h.evaluate((ED) => [...document.querySelectorAll(`${ED} > p`)].map((one) => one.textContent).slice(-2), ED)
     console.log('last paragraphs after black and white:', JSON.stringify(lastLine))
     await h.locator(`${ED} > p`).last().click(); await wait(300)
-    await lookMenu('Scrapbook look'); await look('scrapbook look')
     await h.locator('[data-open] [data-note-head] button[aria-label="More"]').first().click(); await wait(350)
     await h.locator('[data-page-width-pick="wide"]').click(); await wait(600); await closeMenus(); await look('this note wide')
     await lookMenu('Show details'); await look('details shown')
@@ -359,14 +357,12 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     await lookMenu('Contents always open'); await look('contents always open')
     await command('Turn line numbers on'); await look('line numbers on again, margin off')
     await lookMenu('Margin'); await look('margin on again, over line numbers')
-    await lookMenu('Plain look'); await look('scrapbook off')
     await setting('Properties', choose('above')); await look('properties above')
     await setting('Text and controls size', slide('ArrowLeft', 2)); await look('everything back to its size')
     await setting('Paper', choose('plain')); await look('plain paper')
     await setting('Text font', font('System')); await look('system text')
     await command('Turn typewriter scrolling off'); await look('typewriter off')
-    await setting('Dim all but the current line', flipSwitch(false)); await look('dim off')
-    await lookMenu('Links and mentions in a band'); await look('links in a band')
+    await setting('Dim all but', choose('off')); await look('dim off')
     await lookMenu('Reading time left'); await look('reading time left on')
     await h.locator('[data-open] [data-note-head] button[aria-label="More"]').first().click(); await wait(350)
     await h.locator('[data-page-width-pick="narrow"]').click(); await wait(600); await closeMenus(); await look('this note narrow')

@@ -8,7 +8,7 @@ import { capsNow, meets } from '@/lib/needs'
 import { Orb } from './orb'
 import { CloseBeside, toast, refuse, whyFailed } from './ui'
 import { DraftFoot, DraftList, type CardDraft } from './card-drafts'
-import { draftFromWords, draftQuestions, type QuestionDraft } from '../../../../main/note-questions'
+import { draftQuestions, type QuestionDraft } from '../../../../main/note-questions'
 import { cutWords } from '../../../../main/study-ai'
 import { num, plural } from '../../../../main/dates'
 
@@ -87,26 +87,15 @@ const noteHere = (pane: string): string | null => {
   const note = openNoteIn(pane)
   return note?.type === 'capture' ? note.id : null
 }
-/** Whether "Make study questions" and "Make a question" are offered for what a pane shows. */
+/** Whether "Make cards from this note" is offered for what a pane shows. */
 export const questionsFit = (pane = frontPane() ?? ''): boolean => !!noteHere(pane)
 
-/** "Make study questions" (a note's "…", ⌘K): three to five drafts from the note in a pane, in its list. */
+/** "Make cards from this note" (a note's "…", ⌘K): three to five drafts from the note in a pane, in its list. */
 export function makeQuestions(pane = frontPane() ?? ''): void {
   const note = noteHere(pane)
   const editor = editorIn(pane)
   if (!note || !editor) return refuse('Open a note first')
   void ask(pane, note, false, draftQuestions(editor.getJSON()))
-}
-
-/** "Make a question" on words picked in a note: one draft from them, in the same list. */
-export function makeQuestion(editor: Editor, from: number, to: number): void {
-  const pane = editor.view.dom.closest<HTMLElement>('[data-pane]')?.dataset.pane ?? ''
-  const note = noteHere(pane)
-  if (!note) return refuse('Open a note first')
-  const $from = editor.state.doc.resolve(from)
-  const around = editor.state.doc.textBetween($from.start(), $from.end(), ' ')
-  const one = draftFromWords(editor.state.doc.textBetween(from, to, ' '), around)
-  void ask(pane, note, true, one ? [one] : [])
 }
 
 /** Whether a pane's note has questions out, for Props to show them in the Details' place: the asking's number, 0 for none. */

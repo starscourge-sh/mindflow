@@ -66,7 +66,6 @@ export const SHORTCUTS: Shortcut[] = [
   { group: 'Getting around', keys: '⌃W', does: 'Close the tab in front', where: 'Main window' },
   { group: 'Getting around', keys: '⇧⌘B', does: 'Hide or show every sidebar at once, the page on its own', where: 'Main window' },
   { group: 'Getting around', keys: '⌃⇧F', does: 'Make the window bigger, or back to compact', where: 'Both windows' },
-  { group: 'Getting around', keys: '⇧⌘F', does: 'Focus mode on or off', where: 'Both windows' },
   { group: 'Getting around', keys: '⌘Q', does: 'Quit', where: 'Both windows' },
   // In the sidebar's order: Inbox, Home, Journal, Pages, Gems, Review, then Tasks and Calendar, then the rest.
   { group: 'Getting around', keys: 'G I', does: 'Go to Inbox', where: 'Main window' },
@@ -142,7 +141,7 @@ export const SHORTCUTS: Shortcut[] = [
   { group: 'Editing', keys: '⌘E', does: 'Show or hide the source', where: 'In a note' },
   { group: 'Editing', keys: '⌃⌘C', does: 'Selected words: a capture, in a card to reword them first (⌘↵ saves it)', where: 'In a note' },
   { group: 'Editing', keys: '⌃⌘I', does: 'Selected words: a gem, in a card to reword them first, with its review question', where: 'In a note' },
-  { group: 'Editing', keys: '⌃⌘W', does: 'Selected words: Writing help by Hal AI on this Mac (Fix it, Shorter, Plainer…); ↑ ↓ and ↵, or 1 to 7, pick one', where: 'In a note', ai: true },
+  { group: 'Editing', keys: '⌃⌘W', does: 'Selected words: Writing help by Hal AI on this Mac (Fix it, Ask me about this, Pull the quote); ↑ ↓ and ↵, or 1 to 3, pick one', where: 'In a note', ai: true },
   { group: 'Editing', keys: '⌘↵', does: 'Selected words: a capture just as they are (in quick capture, the whole note selected still sends it)', where: 'In a note' },
   { group: 'Editing', keys: '⇧⌘D', does: 'Details of the open capture', where: 'Quick capture' },
   { group: 'Editing', keys: '⌘A', does: 'Select more with each press: the line, its block, its list, its section, then the whole note (“Select All” in the Edit menu takes it all at once)', where: 'In a note' },

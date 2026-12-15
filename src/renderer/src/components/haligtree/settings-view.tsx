@@ -84,6 +84,7 @@ import { SpellLanguages } from './spell-languages'
 import { isMac } from '@/lib/tiptap-utils'
 import { currentVim, onVimChange, setVim, VIM_LINES } from '@/lib/vim'
 import { useStoredFlag } from '@/lib/use-stored-flag'
+import { setFocus, useFocus, type Focus } from './writer-tools'
 import { cn } from '@/lib/cn'
 import { RECORDING_KINDS } from '@/lib/recordings'
 import { SANDBOX, enterSandbox, leaveSandbox, startSandboxOver } from '@/lib/sandbox'
@@ -689,7 +690,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
   const iconHover = useFluidHover(iconRow, { items: ':scope > button', axis: 'x' })
   const iconChosen = useChosen(iconRow, ':scope > button[aria-checked="true"]', settings?.appIcon ?? 'bronze')
   const [typewriter, setTypewriter] = useStoredFlag('typewriter')
-  const [dimLines, setDimLines] = useStoredFlag('dim-line')
+  const dimAll = useFocus()
   const [vimLines, setVimLines] = useStoredFlag(VIM_LINES)
   // Asked for the reader card or a book, or for what Home shows of your goals: its section, with no search hiding
   // it, and for the goals the row brought into view.
@@ -1028,8 +1029,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           {([
             ['sceneryRest', 'When there is nothing to do', 'A wide picture when the Inbox is empty, review is done and nothing is due.', 'empty inbox zero review done'],
             ['sceneryToday', 'Journal', "A painted picture at the top of each day's, week's and month's page.", 'banner header day daily'],
-            ['sceneryRecap', 'Recaps', 'Each page of a month or year recap over its own picture.', 'wrapped month year'],
-            ['sceneryFocus', 'Focus', 'Behind ⇧⌘F Focus, dimmed so the words read as well as on a plain page.', 'read mode focus backdrop']
+            ['sceneryRecap', 'Recaps', 'Each page of a month or year recap over its own picture.', 'wrapped month year']
           ] as const).map(([key, title, note, keywords]) => (
             <Setting key={key} off={!settings.scenery && <Needs what="Scenery" turnOn={() => set({ scenery: true })} />} title={title} note={note} keywords={`scenery pictures ${keywords}`}>
               <Switch disabled={!settings.scenery} checked={settings[key] !== false} onCheckedChange={(on) => set({ [key]: on })} />
@@ -1109,15 +1109,13 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <TypewriterSample on={!!typewriter} />
             <Switch checked={typewriter} onCheckedChange={setTypewriter} />
           </Setting>
-          <Setting title="Dim all but the current line" note="While you write, every paragraph but the one you are in fades back." more="Click away, select a stretch or read, and the whole page is back. Everywhere you write more than one line: notes, the Journal and quick capture." keywords="dim focus mode current line paragraph fade iA writer concentrate writing distraction">
-            <DimLinesSample on={dimLines} />
-            <Switch aria-label="Dim all but the current line" checked={dimLines} onCheckedChange={setDimLines} />
-          </Setting>
+          <Setting title="Dim all but…" note="While you write, all but the line, sentence or paragraph you are on fades back." more="The line: everywhere you write more than one line (notes, the Journal and quick capture). The sentence or paragraph: in the quiet room, whose Tools choose it too. Click away, select a stretch or read, and the whole page is back." keywords="dim focus mode focus on current line sentence paragraph fade iA writer concentrate writing distraction"
+            below={<Choices label="Dim all but" options={([['off', 'Nothing'], ['line', 'Line'], ['sentence', 'Sentence'], ['paragraph', 'Paragraph']] as const).map(([id, label]) => ({ id, label, show: <DimLinesSample on={id !== 'off'} /> }))} on={(id) => id === dimAll} pick={(id) => setFocus(id as Focus)} />} />
           <Setting off={!settings.sounds && <Needs what="Sounds" turnOn={() => set({ sounds: true })} />} title="Typing sounds" note="A deep, soft thock for every key as you write." more="Lower for the space bar and Return. Only where you write: notes, the Journal and quick capture, never in search or a field. Point at the picture to hear it." keywords="typing sound sounds keyboard key keys thock click clack mechanical typewriter writing">
             <TypingSample on={settings.typingSound === true && settings.sounds} />
             <Switch aria-label="Typing sounds" disabled={!settings.sounds} checked={settings.typingSound === true} onCheckedChange={(typingSound) => (typingOn(typingSound), typingSound && thockSample(), set({ typingSound }))} />
           </Setting>
-          <Setting title="Words to write today" note="Today shows a line that fills as you write toward it." more="Counted as Stats counts your writing: only words you add here, never an import. Starts again each morning. At 0, no line." keywords="session target word count goal words today write writing daily target progress">
+          <Setting title="Words to write each day" note="Today shows a line that fills as you write toward it." more="Counted as Stats counts your writing: only words you add here, never an import. Starts again each morning. At 0, no line." keywords="session target word count goal words today write writing daily target progress">
             <SettingSlider min={0} max={3000} step={50} rest={0} value={settings.writeTarget ?? 0} onSave={(writeTarget) => set({ writeTarget })} />
             <span className={SLIDER_VALUE}><Rolling text={settings.writeTarget ? `${num(settings.writeTarget)} words` : 'None'} /></span>
           </Setting>
@@ -1562,9 +1560,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
         </Group>
         <Group section="Help" title="Getting started">
           <WelcomeRow />
-          <Setting title="Tour" note="The places to know, each lit up in turn." more="The Inbox, Review, quick capture, search and Getting started." keywords="tour coach marks show me around where things are">
-            <Button variant="outline" size="sm" onClick={() => window.dispatchEvent(new CustomEvent('haligtree:tour-stops'))}>Show me around</Button>
-          </Setting>
           <Setting title="Sandbox" note={SANDBOX ? "You're in it now: a peek into someone else's book." : "A peek into someone else's book, to try anything on."} more="Their reading, films, questions and goals. Your own notes stay exactly as they are." keywords="sandbox practice examples demo try sample playground peek someone">
             {SANDBOX ? (<>
               <Button variant="outline" size="sm" onClick={() => void leaveSandbox()}>Back to my notes</Button>
@@ -2351,8 +2346,8 @@ function OnboardingRows(): React.JSX.Element | null {
   return (
     <>
       <Setting title="What pages are for" note="One line the first time you reach most pages, saying what it is for." keywords="page hints tips help first time page introductions">
-        {state.hintsSeen.length > 0 && <Button variant="outline" size="sm" onClick={() => void onboarding.set({ hintsSeen: [], pageHints: true }).then(() => toast('Each page will say what it is for again'))}>Show them again</Button>}
-        <Switch checked={state.pageHints} onCheckedChange={(on) => void onboarding.set({ pageHints: on })} />
+        {/* No switch: the hints go by themselves once seen, and each one's own line can turn them all off (cut list #93). */}
+        {state.hintsSeen.length > 0 || !state.pageHints ? <Button variant="outline" size="sm" onClick={() => void onboarding.set({ hintsSeen: [], pageHints: true }).then(() => toast('Each page will say what it is for again'))}>Show them again</Button> : <span className="text-control text-muted-foreground">On</span>}
       </Setting>
       {!state.sandbox && state.welcomed && !(state.doneAt && Date.now() - new Date(state.doneAt).getTime() > LINGER) && (
         <Setting title="Getting started" note="A short list of first steps in the Journal that tick themselves as you go." more="The list goes a few days after the last." keywords="getting started checklist onboarding">

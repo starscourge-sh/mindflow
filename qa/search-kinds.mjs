@@ -19,7 +19,7 @@ const para = (text) => ({ type: 'paragraph', content: [{ type: 'text', text }] }
 const doc = (...lines) => ({ type: 'doc', content: lines.map(para) })
 try {
   const made = []
-  for (const kind of ['note', 'todo', 'quote', 'word', 'link', 'checkback']) {
+  for (const kind of ['note', 'todo', 'quote', 'word', 'link']) {
     const id = await h.evaluate(([k, d]) => window.api.captures.create({ kind: k, body: d }), [kind, doc(`Zephyr${kind}name`, `Quillon${kind}body`)])
     made.push({ what: `capture (${kind})`, type: 'capture', id, name: `Zephyr${kind}name`, body: `Quillon${kind}body` })
   }

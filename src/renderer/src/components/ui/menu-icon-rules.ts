@@ -3,7 +3,7 @@ import {
   ArrowDownAZ, CalendarArrowDown, CalendarArrowUp, ClockArrowDown, ClockArrowUp,
   AlarmClock, AppWindow, PictureInPicture2, ArrowUpRight, BellOff, Archive, ArchiveRestore, BookPlus, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpDown, Ban, Bell, Braces, BookCopy, BookOpen, Bookmark, BookmarkMinus, BookmarkPlus, Brain, Calendar,
   CalendarClock, CalendarDays, CalendarPlus, CalendarX, Camera, CameraOff, ChartBar, CheckCheck, ChevronsDownUp, ChevronsUpDown, CircleCheck, CircleOff,
-  PanelBottom, MousePointerClick, CircleX, Clipboard, Clock, Folder, Columns2, Copy, CopyPlus, Dice5, DoorOpen, Download, GripVertical, Eraser, ExternalLink, Eye, EyeOff, FilePlus, FileText, Files, Flag,
+  MousePointerClick, CircleX, Clipboard, Clock, Folder, Columns2, Copy, CopyPlus, Dice5, DoorOpen, Download, GripVertical, Eraser, ExternalLink, Eye, EyeOff, FilePlus, FileText, Files, Flag,
   FolderCheck, FolderInput, FolderMinus, FolderPlus, Footprints, Gift, GraduationCap, Hash, History, Hourglass, House, Image, Images, Inbox, Keyboard, LayoutGrid,
   Library, Lightbulb, Link, List, ListChecks, ListStart, Lock, LockOpen, LogOut, Map as MapIcon, Maximize2, Merge, MessageCircleQuestion, MessageSquare, Minimize2, Monitor,
   Share2, MoveRight, NotebookText, Palette, Languages, Scissors, Pause, Play, Scale, ScanText, PanelLeft, PanelRight, Pencil, Pin, PinOff, Plus, Quote, Repeat, RotateCcw, Search, Settings, Shapes, Shield,
@@ -45,13 +45,6 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   // A picture run across the margin column, breaking the page's grid on purpose (page-looks.css).
   [/^across the margin$/i, ArrowLeftRight],
   [/^cut out the subject$/i, Scissors],
-  [/^where it tears$/i, Scissors],
-  [/^right round$/i, WandSparkles],
-  [/^no tear$/i, CircleOff],
-  [/^tear top$/i, ArrowUpToLine],
-  [/^tear bottom$/i, ArrowDownToLine],
-  [/^tear left$/i, ArrowLeft],
-  [/^tear right$/i, ArrowRight],
   [/^header row$/i, PanelTop],
   [/^header column$/i, PanelLeft],
   [/^fit to width$/i, ArrowLeftRight],
@@ -82,8 +75,6 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^mark (it )?complete/i, CircleCheck],
   // Home's “Start here” card put away (home-brief.tsx).
   [/^don.t show/i, EyeOff],
-  // The scrapbook's look turned back to plain pages (scrapbook.tsx).
-  [/^plain look$/i, FileText],
   // A task grown into a goal (tasks-view.tsx): the goal's own flag.
   [/^turn into a goal/i, Flag],
   [/^define a word/i, BookA],
@@ -111,8 +102,8 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   // Lines found falling back to the dot (test/menu-icons.test.ts lists any new ones).
   // ⌘K's Actions and the lines menus build from a name (the owner, 27 Nov: "Go again: Chip at the wall…" on a bare dot).
   [/^go again\b/i, RotateCcw],
-  // The sandbox's notice when its examples' dates have drifted: "Freshen" lays them down again, dated from today.
-  [/^freshen\b/i, RotateCcw],
+  // The sandbox's notice when its examples' dates have drifted: "Reset the sandbox" lays them down again, dated from today.
+  [/^reset the sandbox\b/i, RotateCcw],
   [/^define\b|^what .+ means by\b/i, BookA],
   [/^what can .+ do\?$/i, Lightbulb],
   // A length on its own ("15 min", "1 h 30 min", "2 h"): how long a task takes, picked from its menu (the owner, 3 Dec).
@@ -132,7 +123,6 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^don’t show\b|^don't show\b/i, EyeOff],
   [/^gathers a tag|^gather them$/i, Hash],
   [/^follow a link$|^another$/i, Footprints],
-  [/^plain look$|^scrapbook look$/i, Palette],
   // A link to a name two notes in the vault have (note-link.ts chooseNote): each note by its path, or neither.
   [/\.md$/i, FileText],
   [/^a new empty note instead$/i, FilePlus],
@@ -146,6 +136,8 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   // A row of columns in a note (block-menu.tsx): each column a card, or plain columns again.
   [/^show as cards$/i, LayoutGrid],
   [/^show as plain columns$/i, Columns2],
+  // How many across, on a row's grip (cut list #28).
+  [/^add a column$|^(two|three) columns$/i, Columns2],
   // A table's row and column menus (table-menu.tsx): where the new one goes.
   [/^insert row above$/i, ArrowUpToLine],
   [/^insert row below$/i, ArrowDownToLine],
@@ -214,8 +206,6 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^missed$/i, CircleX],
   // A goal's own lines: a someday goal wears the telescope wherever it shows; given a day, the calendar with a plus; settled, opened again.
   [/^make it someday$/i, Telescope],
-  [/^everything rated$|^rated$/i, Star],
-  [/^links and mentions (in a band|on full paper)$/i, PanelBottom],
   // The contents rail beside a long note: standing open, or the line until pointed at (a note's menu).
   [/^contents always open$|^contents when pointed at$/i, PanelRight],
   [/^smooth scrolling$/i, MousePointerClick],
@@ -396,7 +386,8 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^translate/i, Languages],
   [/^copy .*links?$|^copy link|all links/i, Link],
   // A synced line: the mark its copies wear (note-embed-view.tsx).
-  [/^copy and sync/i, Repeat],
+  [/^copy as synced/i, Repeat],
+  [/^sync (this line|a note) here/i, Repeat],
   [/^duplicate/i, CopyPlus],
   // The menu for the whole line a link or a word sits on: drawn as the grip that opens the same menu beside a line.
   [/^block$/i, GripVertical],
@@ -461,9 +452,9 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^spelling$/i, SpellCheck],
   // One drawing, one meaning (the owner, 28 Nov, item 183: "one question icon on four different lines"): an open
   // question is the bubble; a clue filed under one is a piece of its answer; study questions are for learning, as
-  // "Study it as cards" is ("Make them": the offer line's study questions, note-offers.tsx).
+  // "Study it as cards" is.
   [/clue/i, Puzzle],
-  [/^make study questions|^make them$/i, GraduationCap],
+  [/^make cards from this note/i, GraduationCap],
   [/question|^test me|^ask/i, MessageCircleQuestion],
   [/^study|^review|tested/i, GraduationCap],
   [/thought|^comment/i, MessageSquare],

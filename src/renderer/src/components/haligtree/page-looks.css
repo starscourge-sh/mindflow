@@ -1,9 +1,7 @@
 /* How one note's page can look (page-looks.tsx), each turned on in that note's "Look" alone. From the owner's
    commonplace-book references, 29 Nov: Studio/research/commonplace-refs-29nov (the Legacy and Heroine's Journey pages). */
 
-/* --- The margin (items 249 and 109): one column on the page's left, for the source of a quote or gem and for notes of
-   your own beside a block. Only on a page wide enough for it; narrower, a note folds to a small mark. */
-[data-margin-source] { display: none; }
+/* --- The margin (items 249 and 109): one column on the page's left, for notes of your own beside a block. Only on a page wide enough for it; narrower, a note folds to a small mark. */
 /* A block with a margin note is the place its note is laid from. */
 .tiptap.ProseMirror.haligtree-editor [data-margin] { position: relative; }
 
@@ -69,9 +67,9 @@ html[data-motion='off'] .mf-margin-cue { animation: none; }
 @keyframes mf-margin-in { from { opacity: 0; translate: 0 -0.25rem; } }
 
 /* The page from its left edge: the handle's room (the "+ ⋮⋮" stands at the margin's outer edge), the margin column
-   (the source, a note: both in a hand), the rule, a small gap, then the words. Line numbers are not drawn: the margin
+   (a note, in a hand), the rule, a small gap, then the words. Line numbers are not drawn: the margin
    takes their place, as a printed page has none (3 Dec: “Gaston [+⋮⋮] Vere”, the numbers 2 to 5 over it).
-   `--mf-margin-gap` is the gap after the column; MarginSource (page-looks.tsx) reads both widths to place the source,
+   `--mf-margin-gap` is the gap after the column; MarginRule (page-looks.tsx) starts the rule under the title,
    and the handle (haligtree-editor.tsx, `clearOfLines`) stands at the page's left edge. 46rem, as `MARGIN_FROM_REM`
    there says, so the notice never claims a column the page cannot show. */
 @container note (min-width: 46rem) {
@@ -113,20 +111,6 @@ html[data-motion='off'] .mf-margin-cue { animation: none; }
   }
   [data-look-margin] .mf-margin-mark { display: none; }
   [data-look-margin] .mf-margin-text { display: block; }
-  [data-margin-source] {
-    display: flex;
-    flex-direction: column;
-    gap: 0.125rem;
-    position: absolute;
-    width: calc(8rem - 0.75rem);
-    font-family: var(--mf-hand);
-    font-size: 1.15rem;
-    line-height: 1.15;
-    color: color-mix(in oklab, var(--foreground) 72%, transparent);
-    overflow-wrap: anywhere;
-    pointer-events: none;
-  }
-  [data-margin-source] > :first-child { font-size: 1.3rem; }
   /* A quote's opening mark hung out past the words' edge, as a printer hangs it. */
   [data-look-margin] .tiptap.ProseMirror.haligtree-editor blockquote { position: relative; }
   [data-look-margin] .tiptap.ProseMirror.haligtree-editor blockquote > p:first-child::after {
@@ -198,7 +182,7 @@ html[data-motion='off'] [data-look-palette] .tiptap.ProseMirror img { transition
 }
 
 /* --- Stickers and banners (extensions/banner.ts): a picture cut out (picture-looks.ts) with a thin white die-cut edge
-   and a soft shadow, as a sticker sits on the page; no box round it. A caption banner: a line in a bold display hand. */
+   and a soft shadow, as a sticker sits on the page; no box round it. A banner line: a line in a bold display hand. */
 .tiptap.ProseMirror.haligtree-editor img[data-sticker] {
   /* A few lines tall, on one side, the words running beside it. */
   float: right;

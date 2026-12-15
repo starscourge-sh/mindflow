@@ -8,7 +8,7 @@ import { toast } from './ui'
 import { dayMonth, dayjs } from '../../../../main/dates'
 
 /**
- * A Check back on its day: a date, then a question back to you. It shows
+ * A reminder's question on its day ("Remind me…" with "Ask me then"; it was the Check back kind). It shows
  * what it asks and what you said last time, takes your answer in place, and
  * can ask again later. Home, the day's brief and the box all show it the same way.
  */
@@ -32,9 +32,9 @@ export const returningHint = (): Promise<Returning | null> => window.api.haligtr
 
 const tableOf = (one: Returning): NoteTable => (one.type === 'capture' ? 'captures' : 'nuggets')
 
-/** What a coming-back card says above its title: "Check back today", "Check back, since 3 Oct". */
+/** What a coming-back card says above its title: "Reminder today", "Reminder, since 3 Oct". */
 export const backLine = (one: Returning): string =>
-  dayjs(one.at).isSame(dayjs(), 'day') ? 'Check back today' : `Check back, since ${dayMonth(one.at)}`
+  dayjs(one.at).isSame(dayjs(), 'day') ? 'Reminder today' : `Reminder, since ${dayMonth(one.at)}`
 
 /** Several fields at once, and the same back again for the undo. */
 async function patch(one: Returning, next: Record<string, string | null>): Promise<() => void> {

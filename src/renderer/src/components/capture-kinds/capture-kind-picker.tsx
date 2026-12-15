@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 import { chime, step } from "@/lib/sound"
-import { CalendarClock, Sparkles, type LucideIcon } from "lucide-react"
+import { Sparkles, type LucideIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -35,16 +35,17 @@ const tint = (color: BlockColor): string => `var(--tt-color-text-${color})`
  * it - so the list is the documentation for the shortcut and cannot drift from
  * it. Order implies purpose, and Haligtree is writing first: Note, then Task,
  * then the rest, here and everywhere kinds are listed (kindRank). A joke and a book are tags now (#bit, #book), a long paste a quote.
+ * `job` is what the pickers ("Change kind…") show: the job in plain words, not the kind's name ("i see all of them as
+ * notes", the owner); the name still finds it.
  */
 export const CAPTURE_TYPES = [
   // The page sign Writing's pages wear: a plain note and a page are one thing to look at (signOf).
-  { id: "note", label: "Note", many: "Notes", icon: FileText, tint: tint("gray"), does: "Anything else" },
-  { id: "todo", label: "Task", many: "Tasks", icon: ListTodo, tint: tint("orange"), does: "Goes to your tasks" },
-  { id: "quote", label: "Quote", many: "Quotes", icon: Quote, tint: tint("purple"), does: "Someone's words" },
-  { id: "word", label: "Term", many: "Terms", icon: Bookmark, tint: tint("green"), does: "To look up" },
-  { id: "link", label: "Link", many: "Links", icon: Link, tint: tint("blue"), does: "Kept as a card" },
+  { id: "note", label: "Note", job: "Note", many: "Notes", icon: FileText, tint: tint("gray"), does: "Anything else" },
+  { id: "todo", label: "Task", job: "A task", many: "Tasks", icon: ListTodo, tint: tint("orange"), does: "Goes to your tasks" },
+  { id: "quote", label: "Quote", job: "Someone's words", many: "Quotes", icon: Quote, tint: tint("purple"), does: "Kept with who said it" },
+  { id: "word", label: "Term", job: "A word to look up", many: "Terms", icon: Bookmark, tint: tint("green"), does: "Its meaning kept with it" },
+  { id: "link", label: "Link", job: "A link", many: "Links", icon: Link, tint: tint("blue"), does: "Kept as a card" },
   // A date, then a question back to you: what a decision and an experiment both were.
-  { id: "checkback", label: "Check back", many: "Check backs", icon: CalendarClock, tint: tint("red"), does: "Asks you again on a date" },
 ] as const
 /** A kind by its id; an unknown one reads as a Note. */
 export const kindOf = (id: string): (typeof CAPTURE_TYPES)[number] => CAPTURE_TYPES.find((type) => type.id === id) ?? CAPTURE_TYPES[0]
@@ -146,7 +147,7 @@ export function CaptureKindPicker({ value, onChange, suggested = false, flat = f
   // Asked for with ⌃L while the details it lives in were put away: open as they come out.
   useEffect(() => void (flat && kindAsked && ((kindAsked = false), byKey(true))), []) // eslint-disable-line react-hooks/exhaustive-deps
   // Opened by click or ⌃L, the cursor starts on the type it is now.
-  useEffect(() => void (open && setRow(current.label)), [open]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => void (open && setRow(current.job)), [open]) // eslint-disable-line react-hooks/exhaustive-deps
   const Icon = current.icon
 
   return (
@@ -179,7 +180,7 @@ export function CaptureKindPicker({ value, onChange, suggested = false, flat = f
           // have: a scale under the list. Picking one lands with a chord.
           value={row}
           onValueChange={(label) => {
-            const at = CAPTURE_TYPES.findIndex((type) => type.label === label)
+            const at = CAPTURE_TYPES.findIndex((type) => type.job === label)
             if (at >= 0 && label !== row) step(at)
             setRow(label)
           }}
@@ -210,9 +211,9 @@ export function CaptureKindPicker({ value, onChange, suggested = false, flat = f
                   key={type.id}
                   // `value` is what the search matches on: the label, not the
                   // id, because the label is what was typed.
-                  value={type.label}
-                  // Found by its old name too: "todo" still finds Task.
-                  keywords={type.id === "todo" ? ["todo", "to-do", "to do"] : type.id === "checkback" ? ["decision", "experiment", "remind", "later"] : undefined}
+                  value={type.job}
+                  // Found by its kind's name and old names too: "Quote" still finds Someone's words, "todo" A task.
+                  keywords={[type.label, ...(type.id === "todo" ? ["todo", "to-do", "to do"] : [])]}
                   onSelect={() => {
                     chime('settled')
                     onChange(type.id)
@@ -222,7 +223,7 @@ export function CaptureKindPicker({ value, onChange, suggested = false, flat = f
                   <Mark style={{ color: type.tint }} />
                   {/* What it does, in a few words on the same line: the difference between them, said where you choose. */}
                   <span className="flex min-w-0 items-baseline gap-1.5">
-                    <span className="shrink-0 text-xs">{type.label}</span>
+                    <span className="shrink-0 text-xs">{type.job}</span>
                     <span className="truncate text-meta text-muted-foreground">{type.does}</span>
                   </span>
                   {type.id === value && <Check className="ml-auto size-4" />}
@@ -252,7 +253,6 @@ export const ASKS: Record<CaptureType, { who?: string; where?: string }> = {
   quote: { who: 'Who said it', where: 'Where from' },
   word: { where: 'Where you met it' },
   link: { who: 'Who made it', where: 'Site' },
-  checkback: {}
 }
 
 /** What the box asks, by kind and by the words: tagged #book, any kind asks who wrote it. */

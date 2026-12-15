@@ -237,7 +237,7 @@ export async function togetherActions(c, { check, shots = process.env.QA_SHOTS ?
   // Rows that open the note somewhere else (a list, a sheet over the page, a side pane, a tab, the quiet room) leave
   // this page: each is its own journey, walked by its own probe.
   const ELSEWHERE = /^(Show in list|Open over the page|Open to the side|Open in a new tab|Quiet room)$/
-  const OUTSIDE = /^(Copy|Copy link|Copy link to block|Copy and sync|Copy image|From your iPhone…|Save a copy|Download|Open in the default app|Open in the browser|Read it to me|Collect what I copy into this note|Stick on the desktop|Open in a new window|Save as .*|Transcribe|Play.*|Make study questions|Proofread|Cut out the subject|Copy title|Move to a new book…|Move to book|Move to the Bin)$/
+  const OUTSIDE = /^(Copy|Copy link|Copy link to block|Copy as synced|Copy image|From your iPhone…|Save a copy|Download|Open in the default app|Open in the browser|Read it to me|Stick on the desktop|Open in a new window|Save as .*|Transcribe|Play.*|Make cards from this note|Proofread|Cut out the subject|Copy title|Move to a new book…|Move to book|Move to the Bin)$/
 
   // Rows that show something of their own (a sheet, a way of reading, a field) and are left as a person leaves them: it
   // must have shown, then its own way out, and the note is back to write in.
@@ -505,7 +505,7 @@ export async function togetherActions(c, { check, shots = process.env.QA_SHOTS ?
     if (ONLY.includes('slash')) {
       // Every "/" command a Vim user writes on a new line: o, then "/" and its name and ↵, then Esc. The new line itself
       // is made before the note is read, so ⌘Z is asked to take back the command alone.
-      const ITEMS = ['Text', 'Heading 1', 'Heading 2', 'Heading 3', 'Bulleted list', 'Numbered list', 'Checklist', 'Quote', 'Code', 'Math', 'Inline math', 'Footnote', 'Divider', 'Toggle', 'Callout', 'Two columns', 'Three columns', 'Cards in a row', 'Table of contents', 'Table', 'Diagram', 'Drawing', 'Graph', 'Margin note']
+      const ITEMS = ['Text', 'Heading 1', 'Heading 2', 'Heading 3', 'Bulleted list', 'Numbered list', 'Checklist', 'Quote', 'Code', 'Math', 'Inline math', 'Footnote', 'Divider', 'Toggle', 'Callout', 'Columns', 'Table of contents', 'Table', 'Diagram', 'Drawing', 'Graph', 'Margin note']
       for (const title of ITEMS) {
         await step(`"/${title}" with Vim on`, async () => {
           await h.keyboard.press('o'); await frame()

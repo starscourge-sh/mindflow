@@ -474,7 +474,7 @@ chapters['every-grip'] = () => togetherActions(c, { check: chapterCheck, shots: 
 chapters['every-slash'] = () => togetherActions(c, { check: chapterCheck, shots: SHOTS, only: ['slash', 'subtask', 'leave'], made: true })
 
 // 4. Organising: a folder, a tag, a move, a link and an embedded note.
-// Features: Writing's “New folder”, “Keep in folder…” from the note's head, #tags as you type, [[ links, "/Embed a note".
+// Features: Writing's “New folder”, “Keep in folder…” from the note's head, #tags as you type, [[ links, "/Sync a note here".
 chapters.organising = async () => {
   await step('a folder in Writing', async () => {
     // Writing's own menu in the sidebar (its "···", shown when pointed at): Writing itself opens on the page last read.
@@ -510,9 +510,9 @@ chapters.organising = async () => {
     const json = JSON.stringify(await noteJSON())
     see('“[[My first” and ↵ make a link to “My first week”', /My first week/.test(json) && !/\[\[My first/.test(json), json.slice(-300))
   })
-  await step('“/Embed a note” by its name', async () => {
+  await step('“/Sync a note here” by its name', async () => {
     await toEnd(); await keys('Enter')
-    await slash('Embed a note')
+    await slash('Sync a note here')
     await write('My first week'); await settle(900)
     await keys('Enter'); await settle(1200)
     if ((await h.locator(NOTE).first().getAttribute('data-vim-mode').catch(() => null)) === 'insert') await keys('Escape')

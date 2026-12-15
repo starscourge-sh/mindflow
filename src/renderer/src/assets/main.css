@@ -1552,7 +1552,7 @@ html:is([data-width='page'], [data-width='wide']) [data-day-write] .haligtree-ed
   padding: var(--mf-padding, 1rem 4.75rem);
   padding-block: 0;
   /* The room line numbers add on the left of the words (line-numbers.ts, --mf-lines-extra), added here too, so a
-     title or a "Why I kept this" keeps the words' edge with the numbers on (it stood 23px left at 900). An unseen
+     title keeps the words' edge with the numbers on (it stood 23px left at 900). An unseen
      edge rather than padding: the gutters above come as one shorthand whose left part cannot be read alone. */
   border-left: var(--mf-lines-extra, 0px) solid transparent;
   font-size: calc(1rem * var(--mf-text-scale, 1));
@@ -1608,39 +1608,14 @@ html[data-width='full'] .note-pane {
   display: flex;
   flex-direction: column;
 }
-html:not([data-foot-look='full']) :is([data-editor-after], [data-editor-after] > div):has(> [data-note-foot] > :not(:empty))::after {
+:is([data-editor-after], [data-editor-after] > div):has(> [data-note-foot] > :not(:empty))::after {
   content: '';
   flex: 1 0 3.5rem;
   order: 1;
 }
-html:not([data-foot-look='full']) :is([data-editor-after], [data-editor-after] > div) > [data-note-foot]:has(> :not(:empty)) {
+:is([data-editor-after], [data-editor-after] > div) > [data-note-foot]:has(> :not(:empty)) {
   order: 2;
   margin-top: 0;
-}
-/* "Footer to the bottom" (the note's ⋯ menu, setting noteFoot): the same paper, coming in by degrees with no rule and
-   running on to the foot of the page, under the room kept for the thought bar: the band grows to fill the room. */
-html[data-foot-look='full'] [data-note-foot]:has(> :not(:empty)) {
-  position: relative;
-  isolation: isolate;
-  margin-top: 2.5rem;
-  padding-top: 0.75rem;
-  border-top: 0;
-  background: none;
-}
-html[data-foot-look='full'] :is([data-editor-after], [data-editor-after] > div) > [data-note-foot]:has(> :not(:empty)) {
-  flex: 1 0 auto;
-}
-html[data-foot-look='full'] [data-note-foot]:has(> :not(:empty))::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 calc(-1 * (var(--mf-dock-h, 0px) + max(3.25rem, var(--mf-new-room, 0px))));
-  z-index: -1;
-  pointer-events: none;
-  background-color: color-mix(in oklab, var(--foreground) 2.5%, transparent);
-  background-image: var(--reader-desk-grain);
-  background-size: 160px;
-  mask-image: linear-gradient(to bottom, transparent, #000 1.5rem);
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 1.5rem);
 }
 /* Inside the band the parts keep none of the room they keep standing alone (Related's 4rem under it and 1.5rem over
    it): the band was some 190px tall round one "1 unlinked mention" line (13 Dec frames). The band's own padding is
@@ -2031,17 +2006,6 @@ html[data-growing] :is([role='dialog'], [role='alertdialog'], [role='menu'], [ro
   opacity: 0 !important;
   pointer-events: none !important;
   animation-play-state: paused !important;
-}
-
-/* Focus: the marked parts go, and what is left has the window. */
-[data-focus='on'] [data-chrome] {
-  display: none !important;
-}
-/* Focus over its painting (Settings › Scenery › Focus): the page's card is clear, so the painting behind it shows,
-   dimmed by its own veil until the words read as on a plain page (scenery.tsx sets data-focus-scene).
-   As strong as the frame's own rule for the card (:root[data-light] [data-frame='dark'] [data-pane-card]), and later. */
-:root[data-focus='on'][data-focus-scene] [data-pane-card] {
-  background-color: transparent;
 }
 
 /* A window that has lost focus dims slightly, and comes back as you return:
@@ -2542,46 +2506,6 @@ input[type='number']::-webkit-outer-spin-button {
 :root:root .tiptap.ProseMirror img[data-painted-on][data-painted-on].ProseMirror-selectednode {
   outline: none;
   filter: drop-shadow(0 0 1px var(--tt-brand-color-500)) drop-shadow(0 0 6px color-mix(in oklab, var(--tt-brand-color-500) 55%, transparent)) drop-shadow(0 8px 12px rgb(0 0 0 / 0.22)) var(--mf-grey,);
-}
-
-/* The scrapbook look, one note at a time (scrapbook.tsx): its pictures stuck on as prints, a white edge, a soft
-   shadow, each a degree or so askew (every other one the other way), a strip of tape over its top edge; the page a
-   shade warmer. Still and quiet: nothing moves, and the words are untouched. */
-[data-scrapbook] {
-  background-color: color-mix(in oklab, #c9a66b 7%, var(--background));
-}
-[data-scrapbook] .tiptap.ProseMirror :has(> img:not([data-type='emoji'] img, .ProseMirror-separator)) {
-  position: relative;
-}
-[data-scrapbook] .tiptap.ProseMirror img:not([data-type='emoji'] img, .ProseMirror-widget img, .ProseMirror-separator, .tiptap-bookmark img) {
-  padding: 0.45rem 0.45rem 1.1rem;
-  background: #fbf8f1;
-  border-radius: 2px;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.16), 0 12px 26px -12px rgb(0 0 0 / 0.4);
-  rotate: -1.2deg;
-}
-[data-scrapbook] .tiptap.ProseMirror img[data-lean]:not([data-type='emoji'] img, .ProseMirror-widget img, .ProseMirror-separator, .tiptap-bookmark img) {
-  rotate: 1deg;
-}
-[data-scrapbook] .tiptap.ProseMirror :has(> img:not([data-type='emoji'] img, .ProseMirror-separator))::before {
-  content: '';
-  position: absolute;
-  z-index: 1;
-  top: -0.35rem;
-  left: 50%;
-  width: 4.5rem;
-  height: 1.1rem;
-  translate: -50% 0;
-  rotate: -3deg;
-  background: color-mix(in oklab, #efe3c2 78%, transparent);
-  box-shadow: 0 1px 1px rgb(0 0 0 / 0.08);
-  pointer-events: none;
-}
-.dark [data-scrapbook] {
-  background-color: color-mix(in oklab, #c9a66b 5%, var(--background));
-}
-.dark [data-scrapbook] .tiptap.ProseMirror img:not([data-type='emoji'] img, .ProseMirror-widget img, .ProseMirror-separator, .tiptap-bookmark img) {
-  background: #e9e3d6;
 }
 
 /* The focus pill at time up: the accent washes in from its edge twice, with

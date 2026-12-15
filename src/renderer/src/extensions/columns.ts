@@ -58,7 +58,7 @@ export const Columns = Node.create({
 
   addAttributes() {
     return {
-      // "cards": each column a quiet card of its own (the slash menu's "Cards in a row", or the row's own menu).
+      // "cards": each column a quiet card of its own ("Show as cards" on the row's own menu).
       look: {
         default: null,
         parseHTML: (element) => (element.getAttribute("data-look") === "cards" ? "cards" : null),
@@ -130,7 +130,7 @@ export const Columns = Node.create({
   },
 })
 
-/** A row of `count` empty columns, for `/columns`; `cards`, each a card of its own ("Cards in a row"). */
+/** A row of `count` empty columns, for "/" › "Columns"; `cards`, each a card of its own. */
 export const emptyColumns = (count: number, cards = false): JSONContent => ({
   type: "columns",
   ...(cards ? { attrs: { look: "cards" } } : {}),

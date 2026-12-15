@@ -5,40 +5,26 @@ import { Button } from '@/components/ui/button'
 import { Kbd, Rolling, Pressed } from './ui'
 import { enterSandbox } from '@/lib/sandbox'
 import { onboarding } from '@/lib/onboarding'
-import { APP_NAME } from '../../../../main/name'
 
 /**
- * Five places to know, after the welcome's Start fresh, and again whenever
- * asked (Settings, Help; Home's hint): where captures wait, where things come
- * back, the box over any app, where to find anything, and the checklist that
- * shows the rest. Each lit up with the rest of the window dimmed. The ideas
- * themselves are the welcome's (welcome.tsx); this only says where things
- * are. Esc ends it; seen to the end, Getting started ticks it.
+ * One place pointed at, from elsewhere (What Haligtree can do's "Show me", What's new's "Show me"): lit up with the
+ * rest of the window dimmed, a card beside it. The five-stop tour that used to run here after the welcome is cut
+ * (cut list #55): Getting started and the page hints teach by doing. Esc or "Got it" ends it.
  */
 type Stop = { title: string; text: string; keys?: string[]; at: string; /** Offer the sandbox too, for a power shown in your own notes. */ sandbox?: boolean
   /** The page this stop says what it is for: its own first-visit line is put away, so the page never says it again (13 Dec). */ page?: string }
-const STOPS: Stop[] = [
-  { title: 'Your Inbox', at: '[data-tour="inbox"]', page: 'inbox', keys: ['G I'], text: 'Everything you catch waits here. Nothing to tidy as you write: that comes later, a few minutes at a time.' },
-  { title: 'Review', at: '[data-tour="review"]', page: 'review', keys: ['G R'], text: 'What you keep comes back here, a few cards a day. Each one you know waits longer before it comes again.' },
-  { title: 'Quick capture', at: '', keys: ['⌘.'], text: 'Opens over any app. Write the thought, press ⌘↵, and you are back where you were.' },
-  { title: 'Find anything', at: '[data-tour="search"]', keys: ['⌘K'], text: `Every note, and every action ${APP_NAME} has. Press ? for every key.` },
-  { title: 'Getting started', at: '[data-tour="started"]', text: 'A short list of firsts. It ticks itself as you do them, and goes a few days after you are done.' }
-]
 
 export function Tour(): React.JSX.Element | null {
   // -1 is closed.
   const [at, setAt] = useState(-1)
   // Each stop reached by a key is simply there; by a click it rises in.
   const keyed = useByKeys(at)
-  // The three stops, or one thing pointed at from elsewhere (What Haligtree can do's Try it, What's new's Show me).
-  const [stops, setStops] = useState(STOPS)
+  // One thing pointed at from elsewhere (What Haligtree can do's Try it, What's new's Show me).
+  const [stops, setStops] = useState<Stop[]>([])
   useEffect(() => {
-    // Only the stops there to point at: Getting started, once gone, or away from Home, is left out.
-    const start = (): void => (setStops(STOPS.filter((one) => !one.at || document.querySelector(one.at))), setAt(0))
     const point = (event: Event): void => (setStops([(event as CustomEvent<Stop>).detail]), setAt(0))
-    window.addEventListener('haligtree:tour-stops', start)
     window.addEventListener('haligtree:point', point)
-    return () => (window.removeEventListener('haligtree:tour-stops', start), window.removeEventListener('haligtree:point', point))
+    return () => window.removeEventListener('haligtree:point', point)
   }, [])
 
   // Page hints keep quiet under it.
@@ -72,10 +58,6 @@ export function Tour(): React.JSX.Element | null {
 
   const end = (skipped: boolean): void => {
     chime(skipped ? 'away' : 'done')
-    // The whole tour seen: Getting started ticks it.
-    if (!skipped && stops.length > 1) void onboarding.mark('tour')
-    // Gone through to the end: Home's line, which offered it, folds away.
-    if (!skipped) window.dispatchEvent(new CustomEvent('haligtree:toured'))
     setAt(-1)
   }
   const go = (to: number): void => {

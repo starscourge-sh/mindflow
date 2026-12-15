@@ -41,7 +41,7 @@ import { ReviewView } from './components/haligtree/review-view'
 import { SessionFooter } from './components/haligtree/session-footer'
 import { afterPaint, shownName, unloaded, useAppearance, useInboxDays, useLive, warmLive } from './lib/haligtree'
 import { allRecorded, moveOldRecordable, recordAll } from './lib/recordings'
-import { BackToTop, Empty, Island, Kbd, Remembered, Strip, StripSlot, typing, useListKeys, useReadKey, useSmooth, FocusNote, useFocusMode, startAt, quietly } from './components/haligtree/ui'
+import { BackToTop, Empty, Island, Kbd, Remembered, Strip, StripSlot, typing, useListKeys, useReadKey, useSmooth, startAt, quietly } from './components/haligtree/ui'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './components/ui/tooltip'
 import { cn } from '@/lib/cn'
 import { Count, Rolling, Toaster, Typed, refuse, sayNow, toast, whyFailed } from './components/haligtree/ui'
@@ -138,7 +138,7 @@ const VOICE_CHOICES: RoundChoice[] = [
 import { useStoredFlag } from '@/lib/use-stored-flag'
 import { ShortcutSheet } from '@/components/haligtree/shortcut-sheet'
 import { WordNotes } from '@/components/haligtree/term'
-import { FocusScenery, Rest } from './components/haligtree/scenery'
+import { Rest } from './components/haligtree/scenery'
 import { brief, dayjs, num, plural, wrapNow } from '../../main/dates'
 import { readTask } from '../../main/task-words'
 import { holdKeys, useLesson, useWelcomePlaceholder, useWelcoming } from './lib/welcome-box'
@@ -146,7 +146,6 @@ import { SandboxChip } from '@/components/haligtree/sandbox'
 import { DefineGhost, defineable, fixIn, useDefinition } from '@/components/haligtree/word-define'
 import { notes } from './lib/notes'
 import { sources } from './lib/sources'
-import { DatePicker } from './components/haligtree/date-picker'
 import { useFitBox } from './lib/fit-box'
 import { caretTakesEscape, menuShowing, layerOpen, menuOpen } from '@/lib/menu-keys'
 import { clip, quoted } from '../../main/clip'
@@ -161,7 +160,7 @@ import { APP_NAME } from '../../main/name'
 import { domOf } from '@/lib/editor-dom'
 import { ArrowUpDown, Layers2 } from 'lucide-react'
 import { CollectChip } from '@/components/haligtree/collect-pill'
-import { collectingNow, collectLine, startCollect, stopCollect, useCollecting } from '@/lib/collect'
+import { collectingNow, collectLine, useCollecting } from '@/lib/collect'
 import { clearRoom } from '@/lib/clear-room'
 import { Apart } from '@/lib/apart'
 
@@ -601,17 +600,12 @@ export default function App(): React.JSX.Element {
   const autoWhere = useRef('')
   useEffect(() => window.api.onHeld(heldNote), [])
   const [kind, setKind] = useState<CaptureType>('note')
-  // A Check back's day, picked as the kind is: the calendar opens straight away, and the day stays on its button.
-  const [backOn, setBackOn] = useState<string | null>(null)
-  const [backAsk, setBackAsk] = useState(0)
   // Picked by hand: from then on the wording no longer suggests one.
   const [chosen, setChosen] = useState(false)
   // Archived ones too: Display's Archived filter reaches them; every other
   // use here leaves them out itself.
   const captures = useCaptures(true)
   useAppearance()
-  // Focus: only the writing, until ⇧⌘F again.
-  const focus = useFocusMode('prompt')
   // Once a launch, a little after it: links still bare become cards, and
   // cards whose pictures live on their sites keep a copy.
   useEffect(() => void setTimeout(cardsUp, 5000), [])
@@ -925,8 +919,6 @@ export default function App(): React.JSX.Element {
   useEffect(() => (setAskSource(false), setOffersAll(false)), [editing?.id])
   // Closed again whenever a different capture opens or the box is put down.
   useEffect(() => setDetails(false), [editing?.id])
-  // An open Check back shows the day it already has.
-  useEffect(() => void (editing ? notes.fields('captures', editing.id).then((all) => setBackOn(typeof all.back === 'string' ? all.back : null)) : setBackOn(null)), [editing?.id])
 
   // Never a taken-down editor: Tiptap empties one's storage when it goes, so
   // turning it into Markdown threw "reading 'manager'" and nothing was kept.
@@ -1806,7 +1798,6 @@ export default function App(): React.JSX.Element {
     openedAt.current = Date.now()
     setEditing(null)
     setBody(draft ?? null)
-    setBackOn(null)
     setAttribution('')
     setMedium('')
     // The names read from the last quote's tail go with it, or the next quote's never fills in.
@@ -2037,7 +2028,6 @@ export default function App(): React.JSX.Element {
       if (!more) putAway()
       return
     }
-    const back = backOn
     // Nothing to keep: said with the "not allowed" sound, not in silence. A
     // picture or a drawing with no words is still something.
     const something = (doc as JSONContent | null)?.content?.some((node) => node.type !== 'paragraph' || node.content?.length)
@@ -2204,7 +2194,6 @@ export default function App(): React.JSX.Element {
         }
         // A letter to future you: out of every list until its day, then back on Today saying when you wrote it.
         if (later && !action) await haligtree.snoozeCapture(id, later.day)
-        if (sorted === 'checkback' && back) await notes.setField('captures', id, 'back', back)
         // "- Mary Shelley, Frankenstein, 1818, p. 42": the page is the quote's own; the year is its source's (set
         // on Frankenstein if it has none yet), and the quote's own only when it names no source.
         const year = sorted === 'quote' ? plan?.signature?.year : ''
@@ -2252,7 +2241,6 @@ export default function App(): React.JSX.Element {
   // ⌘↵ from anywhere in the window saves and closes; ⌥⌘↵ saves and starts another. Caught before the
   // editor, where it would otherwise only step out of a code block.
   const pick = (next: CaptureType): void => {
-    if (next === 'checkback') setBackAsk((n) => n + 1)
     setKind(next)
     setChosen(true)
     saveField({ kind: next })
@@ -2417,13 +2405,6 @@ export default function App(): React.JSX.Element {
       ...(offersHidden > 0 ? [{ label: 'Add to a question or goal…', run: () => setOffersAll(true) }] : [])
     ] : []),
     { label: 'Attach a screenshot', hint: `The screen as you see it, without ${SMALL ? 'this window' : 'quick capture'}`, keys: '⇧⌘2', run: () => setTimeout(() => void attachScreenshot(), 200) },
-    // Reading a report and keeping what matters: everything copied on this Mac goes into a new note, until you stop.
-    // A small window is a note's own window: there, into that note.
-    SMALL && editing
-      ? collectingNow()?.id === editing.id
-        ? { label: 'Stop collecting into this note', hint: 'What you copy stays on the clipboard only', run: stopCollect }
-        : { label: 'Collect what I copy into this note', hint: 'Everything you copy goes into this note, until you stop', run: () => startCollect(editing.id) }
-      : collectLine(collectingNow()),
     ...(hasNote ? [
       // Who and where, out of sight until there is something to say: brought out here.
       ...(!askSource && !medium && !attribution && !lesson ? [{ label: asks.who || !asks.where ? 'Add who and where it’s from' : 'Add where it’s from', hint: 'The person, book or site it came from', run: () => {
@@ -2636,8 +2617,6 @@ export default function App(): React.JSX.Element {
         />
       )}
       </AnimatePresence>
-      <FocusNote />
-      <FocusScenery />
       <Header panel={panel} drawn={panelDrawn} onExpanded={setExpandedBox} onPanel={SMALL ? undefined : () => setPanel(!panelWanted.current)} onBrowse={SMALL ? () => (chime('tap'), setSearching('notes')) : undefined} onAutoSize={SMALL && small && !small.auto ? () => (chime('on'), setSmallSwitch({ auto: true })) : undefined} nav={trail.stack.length > 1 && (
         // Back and forward, joined in one pill as Safari and Raycast do it.
         <span className="mf-segs ml-3 self-center rounded-full shrink-0 border border-foreground/15 [&_svg]:size-3">
@@ -2733,11 +2712,11 @@ export default function App(): React.JSX.Element {
       <ResizablePanelGroup
         orientation="horizontal"
         className="w-full h-full"
-        style={!focus && panelDrawn ? { width: '100%', minWidth: BOX_WIDTH + PANEL_WIDTH, alignSelf: 'flex-start' } : undefined}
+        style={panelDrawn ? { width: '100%', minWidth: BOX_WIDTH + PANEL_WIDTH, alignSelf: 'flex-start' } : undefined}
       >
         <ResizablePanel
-          defaultSize={!focus && panelDrawn ? `${BOX_WIDTH}px` : '100%'}
-          minSize={!focus && panelDrawn ? '50%' : '100%'}
+          defaultSize={panelDrawn ? `${BOX_WIDTH}px` : '100%'}
+          minSize={panelDrawn ? '50%' : '100%'}
           className="h-full w-full"
         >
           {/* Behind a glance tab's line the writing waits, kept as it is and out of sight. */}
@@ -3046,14 +3025,14 @@ export default function App(): React.JSX.Element {
             </div>
             {/* Where else it could go, the questions kept in view and the open goals, on
                 one quiet line, and only once a few words are written: an empty box asks nothing. */}
-            {started && !plus && !focus && !lesson && textOf(body).trim().split(/\s+/).length >= 3 && (
+            {started && !plus && !lesson && textOf(body).trim().split(/\s+/).length >= 3 && (
               <div data-under-tall-toast><BoxOffers quietAsk={plan?.kind === 'todo' || !!loneQuestion(plan, boxText)} words={textOf(body)} linked={JSON.stringify(body)} all={offersAll} onHidden={setOffersHidden} onClue={clueToPinned} onLog={logToGoal} onAsk={keepAsQuestion} onTag={tagFromBox} author={saidOffer} onSaid={takePageSaid} /></div>
             )}
             {/* A hint: a glance at something you wrote once, while you are here to write. Usually empty. In a
                 note's own window it sits at the foot of the card; in quick capture, in the room above it (below). */}
             {!window.api.room.left && (
               <div data-chrome data-under-tall-toast data-hint-foot className="px-[4.75rem]">
-                {!focus && !lesson && <HintCard onOpen={openAny} />}
+                {!lesson && <HintCard onOpen={openAny} />}
               </div>
             )}
             </motion.div>
@@ -3070,7 +3049,7 @@ export default function App(): React.JSX.Element {
             )}
             {/* Quick capture's hint, out of the card: above its top left edge, beside the round controls, never
                 over them. Kept while it waits (the pill, a menu, ⌘K, recording, reading) and gone at the first word. */}
-            {!!window.api.room.left && !focus && !lesson && (
+            {!!window.api.room.left && !lesson && (
               <HintRoom away={started || pill || recording || !!reading || !!searching}>
                 <HintCard onOpen={openAny} />
               </HintRoom>
@@ -3089,15 +3068,6 @@ export default function App(): React.JSX.Element {
                 value={kind}
                 onChange={pick}
               /></span>
-              {kind === 'checkback' && (
-                <span data-under-toast data-zen-keep className="inline-flex min-w-28">
-                  {/* The one part of the row that gives way when it is short: its words cut, never Create. */}
-                  <DatePicker key={backAsk} startOpen={backAsk > 0} value={backOn} placeholder="Which day?"
-                    suggest={['tomorrow', 'in a week', 'in 2 weeks', 'in a month', 'in 3 months', 'in a year']}
-                    lead={backOn ? 'Check back on' : undefined} className="h-8 min-w-28 rounded-full border"
-                    onChange={(iso) => (setBackOn(iso), editing && void notes.setField('captures', editing.id, 'back', iso))} />
-                </span>
-              )}
               {/* The camera: a whole screen or just an area, as a picture in the note (shot-button.tsx). Out of the way of the first capture's lesson, whose word sits where it is. */}
               {!locked && <span data-lesson="hide" data-under-toast data-while-recording={listening ? 'dim' : undefined} inert={listening} className="inline-flex"><ShotButton onShot={(area) => void attachScreenshot(area)} /></span>}
               {/* The microphone, beside the camera and the camera's pair in its own: "Record" a voice note, kept in the
@@ -3119,7 +3089,7 @@ export default function App(): React.JSX.Element {
                 <Tip label="Keep quick capture open after each save  ⌥C">
                 <label data-lesson="hide" data-under-toast data-while-recording={listening ? 'dim' : undefined} inert={listening} className="mr-2 flex shrink-0 cursor-pointer items-center gap-2 text-control whitespace-nowrap text-muted-foreground">
                   <Switch size="sm" checked={createMore} onCheckedChange={setCreateMore} aria-label="Create more" />
-                  {/* A short row (Check back's day beside it): the switch alone, its name in its tip, so Create is never cut off. */}
+                  {/* A short row: the switch alone, its name in its tip, so Create is never cut off. */}
                   <span className={collecting ? 'sr-only' : '@max-[24rem]/row:sr-only'}>Create more</span>
                 </label>
                 </Tip>
@@ -3141,11 +3111,11 @@ export default function App(): React.JSX.Element {
           <SourceDrawer open={source} doc={body} onOpenChange={setSource} />
           {editing && <DetailsDrawer open={details} id={editing.id} captures={captures} onOpenChange={setDetails} onOpen={openAny} />}
           {/* No list in sight (the pill, the box with its panel shut): F, off the writing, still opens the Inbox's Display, as a sheet over the box. */}
-          {(focus || !panelDrawn) && !welcoming && <InboxDisplay captures={captures} onOpen={setSheetUp} />}
+          {!panelDrawn && !welcoming && <InboxDisplay captures={captures} onOpen={setSheetUp} />}
         </ResizablePanel>
 
-        {!focus && panelDrawn && <ResizableHandle withHandle />}
-        {!focus && panelDrawn && (
+        {panelDrawn && <ResizableHandle withHandle />}
+        {panelDrawn && (
           <ResizablePanel defaultSize={`${PANEL_WIDTH - 1}px`} minSize="30%">
             <SidePanel tab={tab} setTab={setTab} captures={captures} editing={editing?.id} onOpen={(id, quiet) => openCapture(id, false, quiet)} onOpenAny={openAny} reading={reading?.id} onRead={(items, start) => setReadList({ items, start })} />
           </ResizablePanel>
