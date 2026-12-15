@@ -109,3 +109,12 @@ section[data-group] :is(h2, h3)[data-landed] {
   color: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
 }
+
+/* The rail style on a page starts at the top too, as "Lines" does: the note's centring rule (haligtree-editor.scss,
+   `.tiptap-toc.mf-rail[data-wide]`) moved it down to half the window's height with nothing lifting it back, so on
+   Settings and the design language page the list began halfway down (the owner, 15 Dec: "is there a reason the TOC is
+   burried? at the bottom?"). */
+.tiptap-toc.mf-page-toc.mf-rail[data-wide] {
+  top: 1rem;
+  max-height: calc(100% - 8rem);
+}
