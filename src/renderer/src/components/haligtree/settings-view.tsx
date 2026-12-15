@@ -84,7 +84,7 @@ import { isMac } from '@/lib/tiptap-utils'
 import { currentVim, onVimChange, setVim, VIM_LINES } from '@/lib/vim'
 import { useStoredFlag } from '@/lib/use-stored-flag'
 import { cn } from '@/lib/cn'
-import { RECORDING_KINDS } from '@/lib/recordings'
+import { RECORDING_KINDS, recordAll } from '@/lib/recordings'
 import { SANDBOX, enterSandbox, leaveSandbox, startSandboxOver } from '@/lib/sandbox'
 import { HoldButton } from './hold-button'
 import { SiteBlockField, openAutomation, useBlockRefused } from './site-block-field'
@@ -1276,20 +1276,10 @@ export function SettingsView({ focus: asked, nonce }: { /** 'book:<id>' and 'boo
             below={<Choices label="Sticky note material" options={stickyChoices} on={(id) => id === (settings.stickiesFrosted !== false && settings.stickiesGlass ? 'glass' : 'paper')}
               pick={(id) => set({ stickiesFrosted: id === 'glass', stickiesGlass: id === 'glass' })} />} />
           <AeroSpaceSetting />
-          <Setting title="Hide from recordings" note="Leaves a window out of a shared screen, while you still see it." more="Screenshots and some recorders still show it, so try yours once. All show to start; turn one on before you share your screen. ⌘K hides or shows them all at once." keywords="hide from screen recordings and shares record recording screen share sharing zoom loom demo screenshot capture hide show main window quick capture sticky notes goal cards session bubble">
-            {/* What the windows are now: all seen, or some blank to a camera. */}
+          <Setting title="Hide from recordings" note="Leaves Haligtree's windows out of a shared screen, while you still see them." more="Every window: the main one and notes in their own, quick capture, sticky notes and goal cards, and the session bubble with its glow. Screenshots and some recorders still show them, so try yours once. ⌘K hides or shows them too." keywords="hide from screen recordings and shares record recording screen share sharing zoom loom demo screenshot capture hide show main window quick capture sticky notes goal cards session bubble">
             <AliveIcon icon={RECORDING_KINDS.some((kind) => !recorded[kind]) ? CameraOffIcon : CameraIcon} size={16} className="text-muted-foreground" />
+            <Switch data-recording="all" checked={RECORDING_KINDS.some((kind) => !recorded[kind])} onCheckedChange={(hide) => recordAll(!hide, recorded)} />
           </Setting>
-          {([
-            ['main', 'The main window', 'Notes and drawings in windows of their own too.'],
-            ['box', 'Quick capture', 'The box you write in, from ⌘. or the menu bar.'],
-            ['stickies', 'Sticky notes and goal cards', 'And a picture opened from a sticky.'],
-            ['bubble', 'The session bubble', 'And the glow round the screen when a session ends.']
-          ] as const).map(([kind, title, note]) => (
-            <Setting key={kind} under title={title} note={note} keywords="record recording screen share sharing hide show blank zoom loom demo">
-              <Switch data-recording={kind} checked={!recorded[kind]} onCheckedChange={(hide) => set({ inRecordings: { ...recorded, [kind]: !hide } })} />
-            </Setting>
-          ))}
         </Group>
 
         <Group section="Review" title="Remembering">
