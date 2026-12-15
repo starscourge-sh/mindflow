@@ -6853,7 +6853,7 @@ app.whenReady().then(() => {
       skipTaskbar: true,
       hasShadow: false,
       enableLargerThanScreen: true,
-      // Blurring on, the desktop behind goes soft, as a note's page does behind
+      // "Blur private notes" on, the desktop behind goes soft, as a note's page does behind
       // the viewer in a window; the page's own dim lies over it either way.
       ...(blurOn() ? { vibrancy: 'fullscreen-ui' as const, visualEffectState: 'active' as const } : {}),
       show: false,

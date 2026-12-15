@@ -442,8 +442,7 @@ const DEFAULTS = {
   // Margin marks: a few things drawn as if by hand (a strike when a to-do is
   // done, a ring round today, an arrow when there is nothing yet).
   marks: true,
-  // Blurring: private words blurred in lists, the window dimmed when you leave
-  // it, words arriving from a soft blur. One switch turns all of it off.
+  // "Blur private notes": private words blurred in lists until pointed at. The dims and the word fade are their own.
   blur: true,
   // The window dims when you click into another app. Off to start (the owner, 3 Dec: off by default).
   dimAway: false,

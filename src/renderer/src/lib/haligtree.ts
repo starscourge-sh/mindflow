@@ -1111,7 +1111,7 @@ export function useAppearance(): void {
     // Dimming a window you leave is its own choice, off to start. Quick capture (the window with no view of its own)
     // dims by its own: “When you click away” set to Dim.
     const box = !new URLSearchParams(window.location.search).get('view')
-    document.documentElement.toggleAttribute('data-nodim', box ? settings.boxDim !== true : settings.blur === false || settings.dimAway !== true)
+    document.documentElement.toggleAttribute('data-nodim', box ? settings.boxDim !== true : settings.dimAway !== true)
     // Inherited by every editor and field below; on, each keeps its own say.
     if (settings.spellcheck === false) document.documentElement.spellcheck = false
     else document.documentElement.removeAttribute('spellcheck')

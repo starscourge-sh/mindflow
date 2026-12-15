@@ -745,7 +745,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'book:<id>' and 'boo
             <MotionSample on={settings.motion} />
             <Switch checked={settings.motion} onCheckedChange={(motion) => set({ motion })} />
           </Setting>
-          <Setting title="Blurring" note="Private notes stay blurred in lists until you point at them." more="New words fade in from a blur. Off, all is sharp." keywords="blur private soft">
+          <Setting title="Blur private notes" note="Private notes stay blurred in lists until you point at them." more="Off, they show plainly." keywords="blurring blur private soft">
             <BlurSample />
             <Switch checked={settings.blur !== false} onCheckedChange={(blur) => set({ blur })} />
           </Setting>
@@ -761,7 +761,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'book:<id>' and 'boo
             </Setting>
           )}
           <Setting title="Dim when you leave" note="Haligtree fades a little when you click into another app." more="So the window you are in stands out. Off to start: Haligtree stays as bright as when you use it." keywords="dim fade unfocused focus away leave another app" off>
-            <Switch disabled={settings.blur === false} checked={settings.dimAway === true} onCheckedChange={(dimAway) => set({ dimAway })} />
+            <Switch checked={settings.dimAway === true} onCheckedChange={(dimAway) => set({ dimAway })} />
           </Setting>
           <Setting title="Highlights" note="The colours you mark words with: “Soft” pastels, or “Rich”, deeper and fuller." keywords="highlight colour color marker pastel rich pale saturated vivid mark"
             below={<Choices label="Highlights" options={highlightChoices(!document.documentElement.hasAttribute('data-light'))} on={(id) => id === (settings.highlights ?? 'soft')} pick={(highlights) => set({ highlights: highlights as Settings['highlights'] })} />} />

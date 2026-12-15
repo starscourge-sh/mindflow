@@ -10,7 +10,7 @@ import '@/components/haligtree/haligtree-editor.scss'
  * place in the sticky and goes back into it; then the window is gone.
  */
 export function LookWindow(): React.JSX.Element | null {
-  // Motion, Blurring and the sounds as Settings say, as in any window.
+  // Motion, “Blur private notes” and the sounds as Settings say, as in any window.
   useAppearance()
   const [shown, setShown] = useState<{ pictures: Picture[]; at: number } | null>(null)
 

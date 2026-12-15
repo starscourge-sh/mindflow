@@ -583,7 +583,7 @@ export function MotionSample({ on }: { on: boolean }): React.JSX.Element {
   )
 }
 
-/** A private note's title in a list: blurred until pointed at, with Blurring on (it follows the real switch). */
+/** A private note's title in a list: blurred until pointed at, with “Blur private notes” on (it follows the real switch). */
 export const BlurSample = (): React.JSX.Element => (
   <span data-preview="blur" data-private className="flex h-9 cursor-default items-center gap-2 rounded-md border bg-background px-2.5 text-control">
     <span className="size-1.5 shrink-0 rounded-full bg-[var(--tt-color-text-purple)]" />

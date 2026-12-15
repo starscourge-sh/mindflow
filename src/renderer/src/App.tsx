@@ -2593,9 +2593,9 @@ export default function App(): React.JSX.Element {
             { label: 'Import from Apple Notes…', hint: 'Folder by folder, into Writing, to sort', cue: null, run: () => void window.api.importFrom('apple-notes') },
             { label: 'Import highlights and files…', hint: 'Readwise, Kindle, Markdown, bookmarks, Anki decks (.apkg, .colpkg) or CSV', cue: null, run: () => void window.api.importFrom('files') },
             ...themeActions((text, undo) => toast(text, undo)),
-            { label: appSettings?.blur === false ? 'Turn blurring on' : 'Turn blurring off', hint: appSettings?.blur === false ? 'Private notes blurred until you point at them' : 'Private notes shown plainly', cue: appSettings?.blur === false ? 'on' : 'off', run: () => {
+            { label: appSettings?.blur === false ? 'Blur private notes' : 'Show private notes plainly', hint: appSettings?.blur === false ? 'Private notes blurred until you point at them' : 'Private notes shown plainly', cue: appSettings?.blur === false ? 'on' : 'off', run: () => {
               const on = appSettings?.blur === false
-              sayNow(haligtree.setSettings({ blur: on }), on ? 'Blurring on' : 'Blurring off', () => void haligtree.setSettings({ blur: !on }))
+              sayNow(haligtree.setSettings({ blur: on }), on ? 'Private notes blurred' : 'Private notes shown plainly', () => void haligtree.setSettings({ blur: !on }))
             } },
             { label: 'Settings', hint: 'Look, sounds, keys, backups and your book', keys: '⌘,', run: () => window.api.openInHome('view', 'settings') },
             // The recap opens in the main window, over Stats.

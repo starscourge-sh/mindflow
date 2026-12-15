@@ -916,7 +916,6 @@ html[data-overhang] .app-container::after {
 html[data-overhang][data-blurred='on'] .app-container::after {
   opacity: 0.45;
 }
-:root[data-noblur][data-overhang][data-blurred='on'] .app-container::after,
 :root[data-nodim][data-overhang][data-blurred='on'] .app-container::after {
   opacity: 0;
 }
@@ -2074,7 +2073,6 @@ body {
 [data-dim='veil'][data-blurred='on'] body::after {
   opacity: 0.45;
 }
-:root[data-noblur][data-dim='veil'][data-blurred='on'] body::after,
 :root[data-nodim][data-dim='veil'][data-blurred='on'] body::after { opacity: 0; }
 /* The window that draws stickies' menus is clear around its menu and never dims (windows/menu.tsx). */
 :root[data-menu-window] body { opacity: 1 !important; }
@@ -2650,17 +2648,10 @@ input[type='number']::-webkit-outer-spin-button {
 [data-cell='end']::before { bottom: 0; border-width: 1px 1px 1px; border-bottom-left-radius: 0.75rem; border-bottom-right-radius: 0.75rem; }
 [data-cell='one']::before { bottom: 0; border-width: 1px; border-radius: 0.75rem; }
 
-/* Blurring off, a choice in Settings: private words show plainly, a window
-   you have left keeps its full strength, and hint words arrive by fading
-   alone. */
+/* "Blur private notes" off, a choice in Settings: private words show plainly. A window you have left keeps its full
+   strength unless "Dim when you leave" is on; hint words arriving follow Motion. */
 :root[data-noblur] [data-private] .private-text { filter: none; }
-:root[data-noblur][data-blurred='on'] body,
 :root[data-nodim][data-blurred='on'] body { opacity: 1; }
-:root[data-noblur] .mf-typed { animation-name: mf-typed-plain; }
-@keyframes mf-typed-plain {
-  from { opacity: 0; transform: translateY(2px); }
-  to { opacity: 1; transform: none; }
-}
 
 /* An orb with words for a real wait, bare, in place: no chip around it
    (the user liked the orb, not the pill). The words shimmer: a copy of them

@@ -1819,12 +1819,11 @@ export function Home(): React.JSX.Element {
     sayNow(haligtree.setSettings({ safeMode: on }), on ? 'Safe mode on: nothing comes up on its own' : 'Safe mode off', () => void haligtree.setSettings({ safeMode: !on }))
   }
 
-  // Blurring, beside Safe mode: private words blurred, the dim when you leave
-  // the window, words arriving from a soft blur. One switch for all of it.
+  // "Blur private notes", beside Safe mode: private words blurred until pointed at.
   const blurring = (): void => {
     const on = settings?.blur === false
     chime(on ? 'on' : 'off')
-    sayNow(haligtree.setSettings({ blur: on }), on ? 'Blurring on: notes marked “Private” stay blurred until you point at them' : 'Blurring off: everything plain and sharp', () => void haligtree.setSettings({ blur: !on }))
+    sayNow(haligtree.setSettings({ blur: on }), on ? 'Private notes blurred until you point at them' : 'Private notes shown plainly', () => void haligtree.setSettings({ blur: !on }))
   }
 
   // The keyboard, Linear's way: G then a letter goes somewhere, C captures.
@@ -2498,7 +2497,7 @@ export function Home(): React.JSX.Element {
     ] },
     'separator',
     { label: 'Safe mode', keys: '⌥⌘S', trail: ticked(!!settings?.safeMode), run: () => safeMode() },
-    { label: 'Blurring', trail: ticked(settings?.blur !== false), run: () => blurring() },
+    { label: 'Blur private notes', trail: ticked(settings?.blur !== false), run: () => blurring() },
     !settings?.safeMode && stickiesOut > 0 && { label: 'Tidy stickies', keys: '⌃⌥⌘T', run: () => window.api.tidyStickies() },
     'separator',
     { label: 'Keyboard shortcuts', keys: '?', run: () => window.dispatchEvent(new CustomEvent('haligtree:shortcuts')) },
@@ -2821,7 +2820,7 @@ export function Home(): React.JSX.Element {
               : { label: 'Gallery wall', hint: 'Your book’s pictures hung in frames on a deep wall', words: 'gallery wall frames pictures museum', cue: null, run: () => askGallery() },
             { label: 'Clear unused pictures…', hint: 'Pictures no note shows any more: see them, keep any, the rest go to the Mac’s Bin', cue: null, run: () => window.dispatchEvent(new CustomEvent('haligtree:unused')) },
             ...themeActions((text, undo) => toast(text, undo)),
-            { label: settings?.blur === false ? 'Turn blurring on' : 'Turn blurring off', hint: settings?.blur === false ? 'Private notes blurred until you point at them' : 'Private notes shown plainly', cue: null, run: blurring },
+            { label: settings?.blur === false ? 'Blur private notes' : 'Show private notes plainly', hint: settings?.blur === false ? 'Private notes blurred until you point at them' : 'Private notes shown plainly', cue: null, run: blurring },
             { label: 'Settings', hint: 'Look, sounds, keys, backups and your book', keys: '⌘,', run: () => setView({ id: 'settings' }) },
             // For anyone who finds it all too small: said the way they would ask, with the keys that do it.
             { label: 'Make everything bigger', hint: 'Text and controls, in every window', keys: '⌘+', cue: null, run: () => void window.dispatchEvent(new CustomEvent('haligtree:app-size', { detail: 1 })) },
@@ -3569,7 +3568,7 @@ export function Home(): React.JSX.Element {
             band, under the same hairline as the foot row, so the list's faded last row reads as the list's edge, never as tucked behind the card. */}
         {!narrow && <div data-corner-dock className="mx-2 mb-2 shrink-0 border-t pt-2 empty:hidden" />}
         {/* One row at the foot, the way Notion keeps its workspace menu: Settings,
-            Safe mode, Blurring, the keys and the tour wait behind Haligtree's name.
+            Safe mode, “Blur private notes”, the keys and the tour wait behind Haligtree's name.
             Safe mode on still shows, since a quiet box should say why. */}
         <div className={`mx-2 mb-2 flex shrink-0 items-center gap-1 border-t pt-2 ${narrow ? 'flex-col' : ''}`}>
           {/* A book's own menu (its colour, its name, its place in Settings), opened where it was right-clicked: on
@@ -3706,7 +3705,7 @@ export function Home(): React.JSX.Element {
                 Safe mode<DropdownMenuShortcut>⌥⌘S</DropdownMenuShortcut>
               </DropdownMenuCheckboxItem>
               <DropdownMenuCheckboxItem data-peek="blur" checked={settings?.blur !== false} onSelect={(event) => event.preventDefault()} onCheckedChange={() => blurring()}>
-                Blurring
+                Blur private notes
               </DropdownMenuCheckboxItem>
               {/* Every sticky down the right middle of its screen, clear of other apps' buttons at the top right. Only with one out to tidy. */}
               {!settings?.safeMode && stickiesOut > 0 && <DropdownMenuItem data-peek="tidy" onSelect={() => window.api.tidyStickies()}>Tidy stickies<DropdownMenuShortcut>⌃⌥⌘T</DropdownMenuShortcut></DropdownMenuItem>}

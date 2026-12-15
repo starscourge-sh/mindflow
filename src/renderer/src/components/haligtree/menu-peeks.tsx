@@ -79,7 +79,7 @@ const PEEKS: Record<string, MenuPeekEntry> = {
     keys: '⌘,',
     art: () => (<>
       <MTitle>Settings</MTitle>
-      {[['Theme', 'Paper'], ['Sounds', true], ['Blurring', true], ['Quiet hours', '22:00 to 7:00'], ['Open at login', true]].map(([name, value]) => (
+      {[['Theme', 'Paper'], ['Sounds', true], ['Blur private notes', true], ['Quiet hours', '22:00 to 7:00'], ['Open at login', true]].map(([name, value]) => (
         <div key={name as string} className="flex items-center gap-1.5 border-b border-foreground/[0.06] py-[0.1765rem] last:border-b-0">
           <Settings2 className="size-3 text-muted-foreground" />
           <span className="flex-1">{name as string}</span>
@@ -105,7 +105,7 @@ const PEEKS: Record<string, MenuPeekEntry> = {
     art: () => <div className="flex h-full gap-2.5 pb-1"><SafeSide on={false} /><SafeSide on /></div>
   },
   blur: {
-    text: '**Blurring: notes you mark “Private” stay blurred until you point at them.** A window you step away from dims, and new text fades in from a soft blur.',
+    text: '**Blur private notes: notes you mark “Private” stay blurred until you point at them.**',
     art: () => (<>
       <MTitle count={4}>Inbox</MTitle>
       <MRow meta="Note">Frankenstein began as a ghost story</MRow>
