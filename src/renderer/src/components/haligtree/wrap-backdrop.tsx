@@ -1,27 +1,14 @@
 import { AnimatePresence, motion } from 'motion/react'
-import Grainient from '@/components/ui/grainient-rb'
 import Silk from '@/components/ui/silk'
-import LineWaves from '@/components/ui/line-waves-rb'
 import { useStill } from '@/lib/motion'
 import { useSurface } from '@/lib/use-alive'
-import { PAGES } from './wrap-look'
+import { PAGES, WASH } from './wrap-look'
 
 /**
- * The light behind Wrapped's card, one React Bits background per span (components/ui, each copied as published, with
- * its licence notice), so a week, a month and a year each have their own and keep it from page to page and opening to
- * opening (the owner, 26 Nov):
- * - a week: Gradient Blinds, a soft light through blinds that follows the pointer, in warm paper colours from the
- *   book's cloth, laid faintly over the dimmed window.
- * - a month: Grainient, as React Bits shows it: its own settings, at full strength, its palette turned to the book's
- *   hue (the same lightness and saturation ramp), edge to edge.
- * - a year: Silk, slow folds of silk with a sheen, in the book's cloth, laid faintly over the dimmed window.
- * The title page and the last page wear the span's own; every other page its chapter's, from the React Bits
- * backgrounds the owner gave (work list 151, each copied as published with its licence notice). Every one is tinted in the
- * book's own cloth (SPAN_INK: the series object's ink and the book on the last page; work list 131's eighth point) and
- * laid at three quarters, so the frosted window still shows through.
- * Only one is drawn at a time; the page's colour changes (a fade) only once a turned page has come to rest
- * (wrap-story.tsx), and each draws nothing while the window is hidden. With Reduce motion or the app's Motion off they
- * hold still.
+ * The light behind a digest's card: Silk from React Bits (components/ui/silk.tsx, copied as published with its licence
+ * notice), slow folds with a sheen, the one background every digest wears. Its colour follows the chapter (below), and
+ * changes, a fade, only once a turned page has come to rest (wrap-story.tsx); it draws nothing while the window is
+ * hidden, and with Reduce motion or the app's Motion off it holds still in the page's red.
  */
 
 type Rgb = [number, number, number]
@@ -34,26 +21,10 @@ const mix = (a: Rgb, b: Rgb, k: number): Rgb => [a[0] + (b[0] - a[0]) * k, a[1] 
 const BROWN: Rgb = [58, 40, 28]
 const CREAM: Rgb = [247, 236, 214]
 
-type Look = 'grain' | 'silk' | 'waves'
 /**
- * The one background each span is lit by. No blinds, hatching or tiles any more (the 3 Dec critique: the week's blinds
- * and the magnet lines' hatching "read as a building site or a window blind", the mosaic's tiles "as a bathroom
- * wall"): the week is dust turning in lamplight (Particles), the month the published Grainient, the year Silk.
- */
-export const LOOK_OF = { week: 'grain', month: 'grain', year: 'silk' } as const satisfies Record<string, Look>
-/**
- * Each chapter's own light, so it changes only where the story does and a reader can see why (the 3 Dec critique:
- * "the backdrops change per page ... with no reason a reader can see"): four chapters, not eleven lights.
- * - What you kept (lines, margins, your words, themes, tag, words, pictures): Silk.
- * - Who and what you read: Line Waves.
- * - The journal and the days (journal, learned, well, habits, days): Silk.
- * - Your time (hours, focus, sites kept off, plans, your goals): Line Waves.
- * Iridescence and Ferrofluid were cut (the owner, 15 Dec: "irridascence and ferrofluid backgrounds can be deleted"),
- * as were Beams, Neon Glyphs and the starry Galaxy before them; with none of theirs left unused, the four chapters
- * take turns between the two that remain, so the light still changes at every chapter (kept, read, journal, time).
- * Every chapter wears a different one of the backgrounds the owner gave, never the span's own again (14 Dec: "i gave
- * you quite a lot but im unusually seeing the same ones"): a cut one is replaced by another of theirs, not by Grainient.
- * The title page and the last page wear the span's own.
+ * One animated background for every digest, Silk, its colour changing with the chapter so the light still turns where
+ * the story does (the owner, 15 Dec: "lets move to a single animated background for digests, they can still alternative
+ * accordingly"). Grainient and Line Waves were the others; three kinds of light read as three apps.
  */
 export type Chapter = 'Kept' | 'Read' | 'Days' | 'Time'
 /** Each page's chapter, named on the foot's line (wrap-story.tsx): its own, never read back from its background, so a
@@ -64,75 +35,28 @@ export const CHAPTER: Record<string, Chapter> = {
   journal: 'Days', known: 'Days', learned: 'Days', well: 'Days', habits: 'Days', days: 'Days', moods: 'Days', about: 'Days',
   hours: 'Time', focus: 'Time', sites: 'Time', plan: 'Time', goals: 'Time'
 }
-const CHAPTER_LOOK: Record<Chapter, Look> = { Kept: 'silk', Read: 'waves', Days: 'silk', Time: 'waves' }
-const KIND_LOOK: Record<string, Look> = Object.fromEntries(Object.entries(CHAPTER).map(([kind, chapter]) => [kind, CHAPTER_LOOK[chapter]]))
+/** Each chapter's colour of silk, from the page's own washes; the title page and the last page wear the page's red. */
+const CHAPTER_TINT: Record<Chapter, string> = { Kept: WASH.madder, Read: WASH.indigo, Days: WASH.sap, Time: WASH.ochre }
 
-/** React Bits' own Grainient palette (grainient-rb.tsx DEFAULT_COLORS), its key colour the fourth. */
-const GRAIN = ['#120f17', '#2a0f0a', '#9a3412', '#f97316', '#fed7aa']
-const hslOf = ([r, g, b]: Rgb): [number, number, number] => {
-  const [R, G, B] = [r / 255, g / 255, b / 255]
-  const max = Math.max(R, G, B)
-  const min = Math.min(R, G, B)
-  const l = (max + min) / 2
-  if (max === min) return [0, 0, l]
-  const d = max - min
-  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min)
-  const h = max === R ? (G - B) / d + (G < B ? 6 : 0) : max === G ? (B - R) / d + 2 : (R - G) / d + 4
-  return [h * 60, s, l]
-}
-const rgbOfHsl = ([h, s, l]: [number, number, number]): Rgb => {
-  const k = (n: number): number => (n + h / 30) % 12
-  const a = s * Math.min(l, 1 - l)
-  return [0, 8, 4].map((n) => 255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)))) as Rgb
-}
-/**
- * The published palette turned round the colour wheel so its key colour takes the book's hue, its lightness ramp kept.
- * Always turned, even a little: the month's red book was "near enough" to the orange and kept it (the owner, 3 Dec).
- */
-const grainFor = (cloth: string): string[] => {
-  const turn = hslOf(rgbOf(cloth))[0] - hslOf(rgbOf(GRAIN[3]))[0]
-  return GRAIN.map((one) => {
-    const [h, s, l] = hslOf(rgbOf(one))
-    return hexOf(rgbOfHsl([(h + turn + 360) % 360, s, l]))
-  })
-}
-
-export function WrapBackdrop({ period, first, kind, last }: { period: keyof typeof LOOK_OF; /** The title page: the span's own light. */ first: boolean; /** The page at rest, for its own light. */ kind?: string; /** The last page: the span's own light comes back. */ last?: boolean }): React.JSX.Element {
+export function WrapBackdrop({ first, kind, last }: { period?: string; /** The title page: the page's own red. */ first: boolean; /** The page at rest, for its chapter's colour. */ kind?: string; /** The last page: the page's red comes back. */ last?: boolean }): React.JSX.Element {
   const calm = useStill()
   const surface = useSurface()
-  // With Reduce motion or Motion off, only the span's own, held still: one light that never changes under still pages.
-  const look: Look = calm || first || last || !kind ? LOOK_OF[period] : KIND_LOOK[kind] ?? LOOK_OF[period]
-  // Every light is in the page's own colours: its red (the date, the drop cap, the margin's rule) over its brown ink,
-  // lit with its cream, so the room and the paper read as one set (the owner, 14 Dec: "make the backgrounds better
-  // match the page colors"; on 3 Dec they were the book's cloth, the week's blue under cream paper and red ink).
-  const tint: string = PAGES[surface].red
+  // With Reduce motion or Motion off, one colour held still under still pages.
+  const chapter = calm || first || last || !kind ? null : CHAPTER[kind] ?? null
+  // In the page's own colours: its red, or the chapter's wash, over its brown ink, lit with its cream (14 Dec).
+  const tint: string = chapter ? CHAPTER_TINT[chapter] : PAGES[surface].red
   const w = rgbOf(tint)
-  const bright = hexOf(mix(w, CREAM, 0.45))
-  const own = look === 'grain' || look === 'silk'
   return (
-    <div aria-hidden data-wrap-backdrop={look} className="pointer-events-none absolute inset-0">
+    <div aria-hidden data-wrap-backdrop="silk" data-wrap-backdrop-tint={chapter ?? 'span'} className="pointer-events-none absolute inset-0">
       <AnimatePresence initial={false}>
-        {/* Edge to edge and whole, as React Bits draws them, on a dark ground in the book's cloth: at three quarters the
-            window showed through and the backgrounds read as see-through (the owner, 14 Dec). */}
-        <motion.div key={`${look}:${tint}`} className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.6, ease: 'easeInOut' }}
-          style={own ? undefined : { background: hexOf(mix([14, 11, 9], w, 0.14)) }}>
-          {look === 'grain'
-            // React Bits' own settings; only the click's swirl is off (a click on the dim closes Wrapped) and its
-            // opening flourish, which would play again at every page.
-            ? <Grainient colors={grainFor(tint)} speed={calm ? 0 : 1} clickSwirl={false} intro={false} />
-            : look === 'silk'
-              ? <Silk color={hexOf(mix(BROWN, w, 0.55))} sheenColor={hexOf(CREAM)} speed={calm ? 0 : 3} noiseIntensity={1.4} sheen={0.4} glow={0.25} clickRipple={false} intro={false} paused={calm} dpr={1} />
-              : <LineWaves color1={bright} color2={hexOf(w)} color3={hexOf(CREAM)} speed={0.18} lineCount={56} glow={0.45} brightness={0.8} enableMouseInteraction={false} clickRipple={false} intro={false} maxDevicePixelRatio={1} />}
+        {/* Edge to edge and whole, as React Bits draws it; a new colour fades in over the last. */}
+        <motion.div key={tint} className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.6, ease: 'easeInOut' }}>
+          <Silk color={hexOf(mix(BROWN, w, 0.55))} sheenColor={hexOf(CREAM)} speed={calm ? 0 : 3} noiseIntensity={1.4} sheen={0.4} glow={0.25} clickRipple={false} intro={false} paused={calm} dpr={1} />
         </motion.div>
       </AnimatePresence>
-      {/* Which background this is, by React Bits' own name, so the owner can name the ones to cut (13 Dec: "show a label
-          from now on, so i can tell you"). For the audit: take out with it. It sits in the band above the page (the page is
-          28px down at every size, main.css .wrap-card), never on the page's corner: at top-3 with its padding it ran 4px
-          onto the paper, and on a small window, where the page filled the slider, over the page's spine (13 Dec frames). */}
-      <span data-wrap-backdrop-name className="absolute top-[7px] left-4 rounded-full bg-neutral-900 px-2 font-mono text-[11px] leading-[14px] text-neutral-200">Background: {BACKDROP_NAME[look]}</span>
+      {/* Its name, so the owner can tell which it is (13 Dec: "show a label from now on, so i can tell you"). It sits in the
+          band above the page, never on the page's corner. */}
+      <span data-wrap-backdrop-name className="absolute top-[7px] left-4 rounded-full bg-neutral-900 px-2 font-mono text-[11px] leading-[14px] text-neutral-200">Background: Silk</span>
     </div>
   )
 }
-
-/** React Bits' own names for the digest's backgrounds, for the label above. */
-const BACKDROP_NAME: Record<Look, string> = { grain: 'Grainient', silk: 'Silk', waves: 'Line Waves' }
