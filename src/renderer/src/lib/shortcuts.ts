@@ -46,7 +46,7 @@ export const SHORTCUTS: Shortcut[] = [
   { group: 'Getting around', keys: '⌘[', does: 'Back', where: 'Both windows' },
   { group: 'Getting around', keys: '⌘]', does: 'Forward', where: 'Both windows' },
   { group: 'Getting around', keys: '⌘B', does: 'Show or hide the sidebar, while writing too (with words selected in a note, Bold)', where: 'Main window' },
-  { group: 'Getting around', keys: '⌘\\', does: 'Split: the page again, to its right; ⌘O there opens something else', where: 'Main window' },
+  { group: 'Getting around', keys: '⌘\\', does: 'Split: the page again, to its right', where: 'Main window' },
   { group: 'Getting around', keys: '⌘\\', does: 'Show or hide the side panel', where: 'Quick capture' },
   { group: 'Getting around', keys: '⌥⌘\\', does: 'Split: a new side to the right, searching for what to open (Esc closes it while empty)', where: 'Main window' },
   { group: 'Getting around', keys: '⌘', does: 'A link, tag, time or page in a note opens on a plain click; ⌘-click opens it in a new tab, in a note’s own window a window of its own (to edit a link, click beside it, arrow in, or right-click and “Edit link”)', where: 'Both windows' },
@@ -121,7 +121,6 @@ export const SHORTCUTS: Shortcut[] = [
   { group: 'Getting around', keys: 'Esc', does: 'Hide quick capture (with Vim on, Escape stays in the note: the close dot top left hides it)', where: 'Quick capture' },
   { group: 'Getting around', keys: '⌘O', does: 'Open the main window', where: 'Quick capture' },
   { group: 'Getting around', keys: '⌘O', does: 'The open note to a window of its own, or back from it, the caret where it was', where: 'Main window' },
-  { group: 'Getting around', keys: '⌘O', does: 'With no note open in front: search for a page or note to open in the pane in front', where: 'Main window' },
   { group: 'Getting around', keys: '⌘O', does: `Open in ${APP_NAME}: this note back in the main window, the caret where it was`, where: 'Note window' },
 
   { group: 'Editing', keys: '⌘↵', does: 'Send the capture', where: 'Quick capture' },
