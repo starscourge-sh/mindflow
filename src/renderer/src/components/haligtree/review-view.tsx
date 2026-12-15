@@ -19,6 +19,7 @@ import { Example } from './example'
 import { Empty, Kbd, Page, Rolling, SectionHead, sayNow, toast, Typed, typing, refuse, quietly } from './ui'
 import { ProgressBar } from './progress-bar'
 import { working } from './beam'
+import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Tip } from '@/components/haligtree/ui'
 import { Button } from '@/components/ui/button'
@@ -42,7 +43,7 @@ import { tierItem } from './gem-or-card'
 import { binItem } from '@/lib/to-bin'
 import { AnotherWay } from './another-way'
 import { cardPerNumber } from './blank-panel'
-import { behindOf, pictureIn, withPicture } from '@/lib/answer-picture'
+import { behindOf, pictureIn, picturesIn, withPicture } from '@/lib/answer-picture'
 import { answersOf, askCloze, clozeNumbers } from '@/lib/blanks'
 import { AliveIcon } from '@/components/ui/alive-icon'
 import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
@@ -1391,24 +1392,71 @@ function masked(prompt: string, answer: string | null): string {
 /**
  * Behind the answer, under it: the picture, the bigger story, why it is so
  * (the card's Context and an older Why, as one). With none, your latest gloss,
- * which often already says it; with neither, nothing: no empty field asks for one.
+ * which often already says it; with neither, a line to write one, kept as the
+ * card's "Behind the answer".
  */
-function Behind({ card }: { card: Due }): React.JSX.Element | null {
-  const behind = behindOf(card)
+function Behind({ card }: { card: Due }): React.JSX.Element {
+  const [behind, setBehind] = useState(() => behindOf(card))
+  // Words taken back to change (a click on a one-line one) or with Undo: in the field again, the caret at its end.
+  const [again, setAgain] = useState('')
+  // One line of words is changed where it is read; a longer one, or one with pictures, on the card's page ("Edit this card beside").
+  const oneLine = !!behind && !behind.includes('\n') && !picturesIn(behind).length
+  const keep = (line: string | null): void => {
+    card.context = line
+    card.why = null
+    setBehind(line ?? '')
+  }
   if (behind)
     return (
       <div data-card-context className="-mt-2 flex flex-col gap-0.5 text-sm leading-relaxed">
         <span className="text-control font-medium text-(--mf-muted-strong)">Behind the answer</span>
-        <div className="text-muted-foreground"><WithPictures text={behind} /></div>
+        {oneLine ? (
+          <Tip label="Click to change it">
+            <button type="button" data-why-saved className="self-start rounded text-left text-muted-foreground hover:bg-accent" onClick={() => { chime('tap'); setAgain(behind); setBehind('') }}>{behind}</button>
+          </Tip>
+        ) : <div className="text-muted-foreground"><WithPictures text={behind} /></div>}
       </div>
     )
-  if (card.gloss)
+  if (card.gloss && !again)
     return (
       <p className="-mt-2 text-sm leading-relaxed">
         <span className="text-muted-foreground">Why, in your own words: </span>{card.gloss}
       </p>
     )
-  return null
+  // The one field under the answer, named: a thought on the card is kept here too (; opens a dated one).
+  return (
+    <label data-why className="-mt-2 flex flex-col gap-1 text-sm">
+      <span><strong className="font-semibold">Why is it so?</strong> One line, shown behind the answer next time.</span>
+    <Input
+      key={again}
+      placeholder="Because…"
+      defaultValue={again}
+      autoFocus={!!again}
+      onFocus={(event) => event.currentTarget.setSelectionRange(event.currentTarget.value.length, event.currentTarget.value.length)}
+      // A ruled line written on in the serif, as the typed answer above it: not a grey box. The app's one ruled line (mf-ruled).
+      className="mf-ruled h-9 rounded-none border-0 bg-transparent px-0.5 font-serif text-body shadow-none placeholder:font-sans placeholder:text-sm placeholder:italic placeholder:text-muted-foreground focus-visible:ring-0 dark:bg-transparent"
+      // Opened to change it and left as it was: it stays saved and shown.
+      onBlur={(event) => { if (again && event.currentTarget.value.trim() === again) setBehind(again) }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') return event.currentTarget.blur()
+        const line = event.currentTarget.value.trim()
+        if (event.key !== 'Enter' || !line) return
+        event.preventDefault()
+        // One being changed goes back to what it said before; a new one back to the empty field.
+        const before = again || null
+        keep(line)
+        chime('noted')
+        void haligtree.saveBehind(card.id, line).then(() =>
+          toast(before ? 'Changed: it shows behind the answer' : 'Saved: it shows behind the answer', () => {
+            keep(before)
+            if (!before) setAgain(line)
+            void haligtree.saveBehind(card.id, before)
+          }))
+        event.currentTarget.blur()
+      }}
+    />
+    </label>
+  )
 }
 
 /**
