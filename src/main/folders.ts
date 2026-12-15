@@ -211,7 +211,6 @@ export async function moveFolders(copy: (to: string) => Promise<void> = (to) => 
   // for one, every project became a folder at the next start, its tasks with it (the user, 23 Nov: "No projects yet").
   const oldOne = (one: { folder: unknown; list: string }): boolean => !!one.folder && (one.list === 'article' || one.list === 'nugget')
   if (!all().some(oldOne)) return { moved: false, why: 'nothing to move' }
-  // Put back by the person ("Put the old folders back"): left so until they ask for the move again.
   if (setting<{ undone?: string } | null>('folderMove', null)?.undone) return { moved: false, why: 'nothing to move' }
   const dir = join(backupDir(), 'database')
   const backup = join(dir, `haligtree-before-folders-${dayKey()}.db`)
@@ -318,33 +317,6 @@ export function tidyMovedGroups(): string[] {
   return gone
 }
 
-/** The move undone, everything back as it was before, from folder_move. */
-export function unmoveFolders(): boolean {
-  const db = database()
-  const rows = db.prepare('select thing, what, was from folder_move order by rowid desc').all() as { thing: string; what: string; was: string }[]
-  if (!rows.length) return false
-  atomically(() => {
-    for (const row of rows) {
-      const was = JSON.parse(row.was)
-      if (row.what === 'note') db.prepare('update nuggets set folder_id = ?, group_id = ?, group_order = ? where id = ?').run(was.folder, was.group, was.order, was.id)
-      else if (row.what === 'group') db.prepare('update note_groups set parent_id = ? where id = ?').run(was.parent, row.thing.slice(2))
-      else if (row.what === 'folder')
-        db.prepare('insert or replace into note_groups (id, list, name, icon, color, folded, created_at, parent_id, folder, starred) values (?, ?, ?, ?, ?, ?, ?, ?, 1, 0)')
-          .run(was.id, was.list, was.name, was.icon, was.color, was.folded, was.made, was.parent)
-      else if (row.what === 'order') {
-        db.exec("delete from note_order where list in ('article', 'nugget')")
-        const add = db.prepare('insert or ignore into note_order (list, id, position) values (?, ?, ?)')
-        for (const one of was as { list: string; id: string; position: number }[]) add.run(one.list, one.id, one.position)
-      }
-    }
-    for (const row of rows) if (row.what === 'folder') db.prepare(`delete from note_order where list = '${LIST}' and id = ?`).run(row.thing)
-    db.exec('delete from folder_move')
-    db.prepare("insert or replace into settings (key, value) values ('folderMove', ?)").run(JSON.stringify({ undone: now() }))
-  })
-  changed()
-  return true
-}
-
 /** A folder an import named "Archive", to be offered once: archived things, in sight nowhere, instead of a place. */
 export function offerArchive(id: string): void {
   const was = setting<string[]>('archiveOffers', [])
@@ -439,19 +411,6 @@ export function registerFolders(): void {
     atomically(() => restoreFolder(db, was))
     changed()
     return true
-  })
-  handle('folders:unmove', () => unmoveFolders())
-  // For Settings > Backups: whether the move can be put back, or made again after it was.
-  handle('folders:move-state', () => {
-    const said = setting<{ at?: string; undone?: string } | null>('folderMove', null)
-    const kept = (db.prepare('select count(*) as n from folder_move').get() as { n: number }).n
-    return kept ? 'moved' : said?.undone ? 'undone' : null
-  })
-  handle('folders:move-again', async () => {
-    db.prepare("delete from settings where key = 'folderMove'").run()
-    const done = await moveFolders()
-    if (done.moved) db.prepare("insert or replace into settings (key, value) values ('folderMove', ?)").run(JSON.stringify({ at: now(), folders: done.folders, things: done.things, backup: done.backup, told: true }))
-    return done
   })
   // Each import's "Archive" folder still to offer, with what it holds; taken off the list once said.
   handle('folders:offers', () => {

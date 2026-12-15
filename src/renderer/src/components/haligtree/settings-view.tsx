@@ -2,7 +2,7 @@ import { lacks, meets, useCaps } from '@/lib/needs'
 import { useMinute } from '@/lib/clock'
 import { TopCountChips } from './tab-chips'
 import { topCount, topName } from '@/lib/tasks'
-import { folders, moveFoldersAgain, putFoldersBack } from '@/lib/folders'
+import { folders } from '@/lib/folders'
 import { calendar } from '@/lib/mac-calendar'
 import { SunSetting } from './sun-setting'
 import { eveningAt } from '@/lib/sun'
@@ -2005,7 +2005,6 @@ const heldIn = (held: NonNullable<BackupStatus['checked']>): string =>
 function BackupPlace(): React.JSX.Element {
   const [where, setWhere] = useState('')
   const [status, setStatus] = useState<BackupStatus | null>(null)
-  const moveState = useLive(folders.moveState, null as 'moved' | 'undone' | null, [], undefined, 'folders:move-state')
   // Read again when a backup is chosen elsewhere or main says how they are going, and each minute for the "ago".
   useMinute()
   useEffect(() => {
@@ -2049,16 +2048,6 @@ function BackupPlace(): React.JSX.Element {
         </div>
       )}
       <DailyCopies />
-      {/* The one-time move of Writing's and Gems' folders into Folders (folders.ts), undone or made again from here. */}
-      {moveState && (
-        <div className="flex flex-wrap items-center gap-1.5 pt-1" data-folder-move-state={moveState}>
-          <Button variant="outline" size="sm" data-folders-put-back="" onClick={() => void (moveState === 'moved' ? putFoldersBack() : moveFoldersAgain())}>
-            {moveState === 'moved' ? 'Put the old folders back' : 'Move the old folders into Writing'}
-          </Button>
-          {/* What the button does, at the row's own size (never small grey): it is the one thing this line is for. */}
-          <span className="text-sm text-foreground">{moveState === 'moved' ? 'Writing’s and Gems’ folders, as they were before.' : 'They are Writing’s and Gems’ groups, as before.'}</span>
-        </div>
-      )}
     </div>
   )
 }
