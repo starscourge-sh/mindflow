@@ -29,8 +29,13 @@ try {
   writeFileSync(`${OUT}/pages.txt`, pages.map((p) => p.title).join('\n'))
   const NOTES = (process.env.NOTES ?? "Leonardo's notebooks|The Odyssey|Mnemosyne|Mission log").split('|').filter(Boolean)
   const PAGES = (process.env.PAGES ?? 'home,day,calendar,feed,map,sources,goals,reading,today,review').split(',')
-  for (const t of (process.env.LOOKS ?? 'light,gruvbox').split(',')) {
-    await look(t); await wait(900)
+  // LOOKS=light is the plain light look, Paper (as sandbox-lib's look has it); "=light" is the theme named Light.
+  for (const asked of (process.env.LOOKS ?? 'light,gruvbox').split(',')) {
+    const t = asked.replace('=', '')
+    if (asked === t) await look(t)
+    else await h.evaluate((id) => { localStorage.setItem('theme', id); window.dispatchEvent(new StorageEvent('storage', { key: 'theme' })) }, t)
+    const as = asked === 'light' ? 'paper' : t
+    await wait(900)
     for (const title of NOTES) {
       try {
         const page = pages.find((p) => (p.title ?? '').startsWith(title))
@@ -42,7 +47,7 @@ try {
         // A note opens beside the Inbox's list: the list is folded to its pictures, so the page has the room.
         const fold = h.getByRole('button', { name: 'Fold the list to pictures' })
         if (await fold.count()) { await fold.first().click({ timeout: 2000 }).catch(() => {}); await h.mouse.move(2, 640); await wait(1200) }
-        const name = `${OUT}/now-note-${title.slice(0, 8).toLowerCase().replace(/\W/g, '')}-${t === 'light' ? 'paper' : t}`
+        const name = `${OUT}/now-note-${title.slice(0, 8).toLowerCase().replace(/\W/g, '')}-${as}`
         await shot(`${name}.png`)
         // And once more further down, for what the first screen does not reach.
         await h.mouse.move(1200, 700); await h.mouse.wheel(0, 760); await wait(1200); await h.mouse.move(2, 640); await wait(600)
@@ -60,7 +65,7 @@ try {
         await go(right); await wait(2600)
         await h.evaluate(() => { document.activeElement?.blur?.(); getSelection()?.removeAllRanges() })
         await h.mouse.move(2, 640); await wait(900)
-        await shot(`${OUT}/now-split-${left}-${t === 'light' ? 'paper' : t}.png`)
+        await shot(`${OUT}/now-split-${left}-${as}.png`)
         console.log('PASS split', pair, t, 'panes', await h.locator('[data-split-area] [data-pane]').count()); passed++
         // Back to one page, so the next picture is of a whole window.
         for (let i = 0; i < 3 && (await h.locator('[data-split-area] [data-pane]').count()) > 1; i++) { await h.locator('[data-split-area] [data-pane]').last().locator('[data-tab-close]').first().click({ force: true }).catch(() => {}); await wait(700) }
@@ -72,7 +77,7 @@ try {
         for (let k = 0; k < 3; k++) { const b = h.getByRole('button', { name: 'Got it', exact: true }); if (!(await b.count())) break; await b.first().click({ timeout: 1000 }).catch(() => {}); await wait(500) }
         await h.evaluate(() => { document.activeElement?.blur?.(); getSelection()?.removeAllRanges() })
         await h.mouse.move(2, 640); await wait(900)
-        await shot(`${OUT}/now-${id}-${t === 'light' ? 'paper' : t}.png`)
+        await shot(`${OUT}/now-${id}-${as}.png`)
         console.log('PASS shot', id, t); passed++
       } catch (e) { console.log('FAIL shot', id, t, e.message.split('\n')[0]); failed++ }
     }

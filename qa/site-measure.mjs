@@ -1,12 +1,17 @@
 // Measures the reader's own parts as the app draws them, for the site's live copies (haligtree-site, the cards
 // section): each part's boxes, type, colours and shadows, the page's lines of words where they sit, and a sharp
 // picture of every state to hold the copy against. Not a test: measuring.
-//   QA_SHOTS=/some/folder BOOKS=/folder/of/pdfs qa/solo.sh node qa/site-measure.mjs
+//   qa/run-one.sh <out-dir> site-measure QA_SHOTS=/some/folder BOOKS=/folder/of/pdfs [SHEET=/one/page.pdf] [PARTS=passage,sheet,chapter]
+// SHEET is a one-page PDF with a drawing on it (its box, in points, is DRAWING below): the figure scene boxes that drawing.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { sandbox } from './sandbox-lib.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 const OUT = process.env.QA_SHOTS
 const B = process.env.BOOKS
+const PARTS = (process.env.PARTS ?? 'passage,figure,sheet,chapter').split(',')
+const ASKED = process.env.ASKED ?? 'Feared or loved: which is safer?'
+// The drawing on SHEET: left, top, width, height in points of a 612 x 792 page.
+const DRAWING = [184.5, 66, 243, 330]
 mkdirSync(OUT, { recursive: true })
 const c = await sandbox({ width: 1920, height: 1206, at: '10:20' })
 const { h, v, go, look, send } = c
@@ -97,13 +102,44 @@ const pick = async (w) => {
   for (let i = 1; i <= 24; i++) { const t = i / 24; await h.mouse.move(w.first.x + 1 + (w.last.x - 2 - w.first.x) * t, w.first.y + (w.last.y - w.first.y) * t); await wait(20) }
   await h.mouse.up(); await wait(700)
 }
-const part = async (name, fn) => { try { await fn() } catch (e) { console.log('FAIL', name, e.message.split('\n')[0]); await shot(`${name}-error`).catch(() => {}) } }
+const part = async (name, fn) => { if (!PARTS.includes(name.split('-')[0])) return; try { await fn() } catch (e) { console.log('FAIL', name, e.message.split('\n')[0]); await shot(`${name}-error`).catch(() => {}) } }
 const shutPanels = async () => {
   for (const label of ['Sidebar', 'Details']) {
     const b = h.locator(`.pdf-reader .pdf-reader-bar button[aria-label="${label}"]:visible`).first()
     if (await b.count() && await b.getAttribute('data-active-state') === 'on') { await b.click(); await wait(800) }
   }
 }
+/** How a part answers the pointer: the cursor it asks for, and its fill and colour with the pointer on it and off it. */
+const feel = async (name, selector) => {
+  const one = h.locator(selector).first()
+  if (!(await one.count())) return console.log('FAIL', 'feel', name, `nothing for ${selector}`)
+  const read = () => one.evaluate((el) => { const s = getComputedStyle(el); return { cursor: s.cursor, backgroundColor: s.backgroundColor, color: s.color, boxShadow: s.boxShadow, transform: s.transform, transition: s.transition.slice(0, 160) } })
+  await h.mouse.move(2, 640); await wait(350)
+  const off = await read()
+  await one.hover(); await wait(450)
+  out[name] = { off, on: await read() }
+  console.log('PASS', 'feel', name, JSON.stringify(out[name].on).slice(0, 160))
+}
+/** Review's list of cards, searched down to one: the page before its row is opened and after. */
+const inReview = async (name, find, link) => {
+  await go('review', ':cards'); await wait(1800)
+  const box = h.getByPlaceholder(/Search cards/).first()
+  if (await box.count()) { await box.click(); await h.keyboard.type(find, { delay: 20 }); await wait(1400) }
+  await h.mouse.move(2, 640); await wait(400)
+  await h.evaluate(() => { let el = document.querySelector('input[placeholder*="Search cards"]'); while (el?.parentElement && !(el.getBoundingClientRect().width > 1500 && el.getBoundingClientRect().height > 1000)) el = el.parentElement; el?.setAttribute('data-site-review', '') })
+  await shot(`${name}-5-in-review`)
+  await tree(`review-page-${name}`, '[data-site-review]', 400)
+  const row = h.locator('[data-site-review]').getByText(ASKED_NOW).first()
+  await feel(`review-row-${name}`, `[data-site-review] :text("${ASKED_NOW}")`)
+  await shot(`${name}-5b-row-under-pointer`)
+  if (await row.count()) { await row.click(); await wait(1200) }
+  await h.mouse.move(2, 640); await wait(400)
+  await shot(`${name}-6-card-open`)
+  await tree(`review-open-${name}`, '[data-site-review]', 400)
+  await h.evaluate((link) => { const el = [...document.querySelectorAll('*')].find((n) => n.childElementCount === 0 && n.textContent?.includes(link)); let box = el; for (let i = 0; i < 5 && box?.parentElement; i++) { box = box.parentElement; if (box.getBoundingClientRect().height > 70) break } box?.setAttribute('data-site-card', '') }, link)
+  await tree(`review-card-${name}`, '[data-site-card]')
+}
+let ASKED_NOW = ASKED
 const colours = () => h.evaluate(() => { const s = getComputedStyle(document.documentElement); const names = ['--background', '--foreground', '--card', '--popover', '--primary', '--primary-foreground', '--muted', '--muted-foreground', '--border', '--mf-muted', '--mf-muted-strong', '--tt-border-color', '--accent', '--ring', '--float', '--mf-float']; return Object.fromEntries(names.map((n) => [n, s.getPropertyValue(n).trim()])) })
 
 try {
@@ -123,6 +159,10 @@ try {
       await lines(`passage-lines-${L}`, 52)
       await tree(`reader-bar-${L}`, '.pdf-reader .pdf-reader-bar')
       await tree(`reader-${L}`, '.pdf-reader', 40)
+      out[`cursor-words-${L}`] = await h.evaluate(() => getComputedStyle(document.querySelector('.pdf-reader .pdf-page[data-page="52"] .textLayer span')).cursor)
+      await feel(`bar-button-${L}`, '.pdf-reader .pdf-reader-bar button[aria-label="Keep a figure"]:visible')
+      await shot(`passage-${L}-0b-tool-under-pointer`)
+      await h.mouse.move(2, 640); await wait(300)
       const w = await find(sentence, 52)
       out[`passage-picked-${L}`] = w
       await pick(w)
@@ -134,25 +174,26 @@ try {
       const focused = await h.evaluate(() => { let el = document.activeElement; for (let i = 0; i < 6 && el && el.parentElement; i++) { if (/Answer:/.test(el.textContent ?? '') || el.querySelector?.('input, textarea') && /Answer:/.test(el.parentElement.textContent ?? '')) break; el = el.parentElement } el?.setAttribute('data-site-ask', ''); return el?.outerHTML.slice(0, 300) })
       console.log('ask bar is', focused)
       await tree(`ask-empty-${L}`, '[data-site-ask]')
-      await h.keyboard.type('Is it safer for a prince to be feared or loved?', { delay: 20 }); await wait(500)
+      await h.keyboard.type(ASKED, { delay: 20 }); await wait(500)
       await shot(`passage-${L}-3-ask-typed`)
       await tree(`ask-typed-${L}`, '[data-site-ask]')
       await h.keyboard.press('Enter'); await wait(1200)
       await shot(`passage-${L}-4-made`)
       await tree(`toast-${L}`, '[data-sonner-toast], [data-toast], [role="status"]')
       await wait(600)
-      // The card, in Review's list of cards: its line says where it came from.
-      await go('review', ':cards'); await wait(1800)
-      const box = h.getByPlaceholder(/Search cards/).first()
-      if (await box.count()) { await box.click(); await h.keyboard.type('feared', { delay: 20 }); await wait(1400) }
-      await h.mouse.move(2, 640); await wait(400)
-      await shot(`passage-${L}-5-in-review`)
-      const row = h.getByText('Is it safer for a prince to be feared or loved?').first()
-      if (await row.count()) { await row.click(); await wait(1200) }
-      await h.mouse.move(2, 640); await wait(400)
-      await shot(`passage-${L}-6-card-open`)
-      await h.evaluate(() => { const el = [...document.querySelectorAll('*')].find((n) => n.childElementCount === 0 && /The Prince, p/.test(n.textContent ?? '')); let box = el; for (let i = 0; i < 5 && box?.parentElement; i++) { box = box.parentElement; if (box.getBoundingClientRect().height > 70) break } box?.setAttribute('data-site-card', '') })
-      await tree(`review-card-${L}`, '[data-site-card]')
+      // The notice's own words open what was made: where a press on them lands (VIA_NOTICE), instead of walking to Review.
+      if (process.env.VIA_NOTICE) {
+        await feel(`notice-words-${L}`, '[data-toast-made]')
+        await shot(`passage-${L}-4b-notice-under-pointer`)
+        await h.locator('[data-toast-made]').first().click(); await wait(1800)
+        await h.mouse.move(2, 640); await wait(400)
+        await shot(`passage-${L}-7-opened-from-notice`)
+        await h.evaluate(() => { let el = document.elementFromPoint(1000, 600); while (el?.parentElement && !(el.getBoundingClientRect().width > 1500 && el.getBoundingClientRect().height > 1000)) el = el.parentElement; el?.setAttribute('data-site-opened', '') })
+        await tree(`opened-from-notice-${L}`, '[data-site-opened]', 300)
+        return
+      }
+      ASKED_NOW = ASKED
+      await inReview(`passage-${L}`, 'feared', 'The Prince, p')
     })
 
     // ── A figure boxed: the tool, the box while it is drawn, and its bar ──
@@ -181,8 +222,47 @@ try {
       await shot(`figure-${L}-3-made`)
     })
 
+    // ── A drawing boxed on a one-page sheet: where the app puts each bar, and the card with the picture as its answer ──
+    await part(`sheet-${L}`, async () => {
+      const src = await saveBig(process.env.SHEET, 'Vitruvian Man.pdf')
+      await open(src, 'Vitruvian Man.pdf', 1); await shutPanels()
+      await h.mouse.move(2, 640); await wait(500)
+      await shot(`sheet-${L}-0-page`)
+      await lines(`sheet-lines-${L}`, 1)
+      await tree(`sheet-bar-${L}`, '.pdf-reader .pdf-reader-bar')
+      const b = await h.evaluate(() => { const r = document.querySelector('.pdf-reader .pdf-page[data-page="1"]').getBoundingClientRect(); return { x: r.left, y: r.top, k: r.width / 612 } })
+      await h.locator('.pdf-reader .pdf-reader-bar button[aria-label="Keep a figure"]:visible').first().click(); await wait(700)
+      await shot(`sheet-${L}-1-tool-on`)
+      await tree(`sheet-bar-tool-on-${L}`, '.pdf-reader .pdf-reader-bar')
+      out[`cursor-snip-${L}`] = await h.evaluate(() => getComputedStyle(document.querySelector('.pdf-snip-layer')).cursor)
+      // Half an em (7.5 pt) clear of the drawing on every side.
+      const [x, y, w, hh] = [b.x + (DRAWING[0] - 7.5) * b.k, b.y + (DRAWING[1] - 7.5) * b.k, (DRAWING[2] + 15) * b.k, (DRAWING[3] + 15) * b.k]
+      out[`sheet-drag-${L}`] = [x, y, w, hh].map((n) => Math.round(n * 10) / 10)
+      await h.mouse.move(x, y, { steps: 10 }); await h.mouse.down()
+      for (let i = 1; i <= 16; i++) { await h.mouse.move(x + w * i / 16, y + hh * i / 16); await wait(25) }
+      await shot(`sheet-${L}-2-drawing`)
+      await tree(`sheet-snip-${L}`, '.pdf-snip-box')
+      await h.mouse.up(); await wait(1200)
+      await shot(`sheet-${L}-3-boxed`)
+      await tree(`sheet-keep-bar-${L}`, '.pdf-keep-bar')
+      await feel(`keep-bar-button-${L}`, '.pdf-keep-bar button[aria-label="Card"]')
+      await shot(`sheet-${L}-3b-card-under-pointer`)
+      await h.locator('.pdf-keep-bar button[aria-label="Card"]').first().click(); await wait(900)
+      await shot(`sheet-${L}-4-ask`)
+      await tree(`sheet-ask-${L}`, '.pdf-why')
+      ASKED_NOW = 'What does the Vitruvian Man show?'
+      await h.keyboard.type(ASKED_NOW, { delay: 20 }); await wait(400)
+      await shot(`sheet-${L}-5a-ask-typed`)
+      await h.keyboard.press('Enter'); await wait(1200)
+      await shot(`sheet-${L}-5c-made`)
+      await tree(`sheet-toast-${L}`, '[data-sonner-toast], [data-toast], [role="status"]')
+      await wait(600)
+      await inReview(`sheet-${L}`, 'vitruvian', 'Vitruvian Man, p')
+    })
+
     // ── Five cards from the pages in front of you ──
     await part(`chapter-${L}`, async () => {
+      if (!PARTS.includes('figure')) { const src = await saveBig(`${B}/Frankenstein-Mary_Shelley.pdf`, 'Frankenstein.pdf'); await open(src, 'Frankenstein.pdf', 151); await shutPanels(); await lines(`chapter-lines-${L}`, 151) }
       await h.mouse.move(2, 640); await wait(400)
       const ask = '.pdf-reader .pdf-reader-bar button[aria-label="Five cards from this chapter"]'
       if (await h.locator(ask).first().isVisible().catch(() => false)) { await shot(`chapter-${L}-0-bar`); await h.click(ask) }
@@ -203,7 +283,16 @@ try {
       await tree(`cards-${L}`, '.chapter-cards', 400)
       out[`cards-words-${L}`] = await h.evaluate(() => [...document.querySelectorAll('.chapter-card')].map((one) => ({ q: one.querySelector('.chapter-card-question')?.value, a: one.querySelector('.chapter-card-answer')?.value, from: one.querySelector('.chapter-card-link')?.textContent })))
       const keep = h.locator('[data-chapter-card-keep]').first()
+      await feel(`draft-keep-${L}`, '[data-chapter-card-keep]')
+      await shot(`chapter-${L}-2b-keep-under-pointer`)
       if (await keep.count()) { await keep.click(); await wait(900); await h.mouse.move(2, 640); await shot(`chapter-${L}-3-one-kept`); await tree(`cards-kept-${L}`, '.chapter-cards', 400) }
+      // The rest in one press: the button at the panel's foot, whatever it says now.
+      const rest = h.locator('.chapter-cards button').filter({ hasText: /Keep the \d+ left/ }).first()
+      if (await rest.count()) {
+        await feel(`draft-rest-${L}`, '.chapter-cards button:has-text("left")')
+        await rest.click(); await wait(1400); await h.mouse.move(2, 640); await wait(300)
+        await shot(`chapter-${L}-4-all-kept`); await tree(`cards-all-kept-${L}`, '.chapter-cards', 400)
+      } else console.log('FAIL', 'chapter', 'no “Keep the N left” button')
       const close = h.locator('.chapter-cards-close').first()
       if (await close.count()) await close.click().catch(() => {})
     })
