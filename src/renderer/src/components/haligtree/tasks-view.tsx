@@ -55,7 +55,7 @@ import { startGoal } from './goals-view'
 import { ThreeMark, saveThree } from './day-list'
 import { DayLine, type LineHandle } from './day-line'
 import { type AtLink } from './at-notes'
-import { MatrixView } from './matrix-view'
+import { MatrixView, matrixOnAll } from './matrix-view'
 import { readLines, tasksOf, tasksSaid } from '../../../../main/day-lines'
 import { DatePicker } from './date-picker'
 import { placeFor } from './picker-at'
@@ -1316,8 +1316,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     document.addEventListener('focusin', handed)
     return () => document.removeEventListener('focusin', handed)
   }, [writing?.after, writing?.before, writing?.step, !writing]) // eslint-disable-line react-hooks/exhaustive-deps
-  // Or as the Matrix: only today's tasks, in its four boxes; the Matrix's own keys and drags take over.
-  const matrixed = mode === 'today' && view.group === 'matrix'
+  // Or as the Matrix: Today's tasks, or on All every task, in its four boxes; the Matrix's own keys and drags take over.
+  const matrixed = (mode === 'today' || mode === 'alltasks') && view.group === 'matrix'
   const facets = taskFacets(tasks)
   // Filtered and ordered first; the view's own groups are cut from what is left.
   // By the one table of orders (lib/tasks.ts TASK_ORDERS), the one Today is listed by everywhere else too.
@@ -2355,8 +2355,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           })()}
           <OptionsMenu label="More" side="bottom" align="end" sections={[
             { items: [
-              // Today's tasks in four boxes; from another tab, every task's.
-              { label: 'Eisenhower matrix', hint: 'Your tasks in four boxes: urgent by date, important by the flag', on: matrixed, set: (on) => (mode === 'today' ? setView({ ...view, group: on ? 'matrix' : 'when' }) : onOpen?.('view', 'matrix')) },
+              // Today's tasks in four boxes, or All's; from another tab, All's.
+              { label: 'Eisenhower matrix', hint: 'Your tasks in four boxes: urgent by date, important by the flag', on: matrixed, set: (on) => (mode === 'today' || mode === 'alltasks' ? setView({ ...view, group: on ? 'matrix' : 'when' }) : (matrixOnAll(), onOpen?.('view', 'alltasks'))) },
               // Sort, group and filter is the Display button beside this menu (and F): one home.
               { label: 'Your order', hint: 'In the order you set with ⌥J and ⌥K, not by date', on: view.sort === 'manual', set: (on) => setView({ ...view, sort: on ? 'manual' : 'due' }) },
             ] },
@@ -2372,11 +2372,12 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           ]} />
         </span>
   )
-  // The Matrix's own page, kept to the tasks the list would show: the same set, late ones too.
+  // Today's matrix, kept to the tasks the list would show: the same set, late ones too. All's holds every open task.
   // Sent here for one task: the task is drawn first and the list beside it
   // the frame after, whole (Page's `apart`), so it never waits behind every row.
   const sent = !!focus && !matrixed && (coming ?? open?.id) === focus
-  if (matrixed) return <MatrixView focus={focus} onOpen={onOpen} today={{ ids: base.map((task) => task.id), done: dayDone, actions, lead, onAll: () => onOpen?.('view', 'matrix') }} />
+  if (matrixed) return mode === 'alltasks' ? <MatrixView focus={focus} onOpen={onOpen} all={{ actions, lead }} />
+    : <MatrixView focus={focus} onOpen={onOpen} today={{ ids: base.map((task) => task.id), done: dayDone, actions, lead, onAll: () => (matrixOnAll(), onOpen?.('view', 'alltasks')) }} />
   return (
     // The list and the task open beside it come in together, once both are read (lib/reads-in.tsx).
     <ReadsIn className="contents">

@@ -89,7 +89,7 @@ import { prefetchTag, tagLines } from './components/haligtree/tag-read'
 import { SubtaskPicker } from './components/haligtree/subtask-picker'
 import { TaskDateAt, TasksView, askDate, askParent, askSessions, askSubtask } from './components/haligtree/tasks-view'
 import { CalendarView } from './components/haligtree/calendar-view'
-import { MatrixView } from './components/haligtree/matrix-view'
+import { matrixOnAll } from './components/haligtree/matrix-view'
 import { comingBack } from '@/lib/note-place'
 import { bucket, onToday, onTodayIn, picked, taskName } from './lib/tasks'
 import { stickOnDesktop } from './components/haligtree/sticky-note'
@@ -343,6 +343,8 @@ function landing(view: View): View {
   if (view.id === 'kind:practice') return { ...view, id: 'practices' }
   if (view.id.startsWith('kind:')) return { ...view, id: 'inbox', tab: 'sorted' }
   if (view.id === 'tomorrow' || view.id === 'week') return { ...view, id: 'upcoming' }
+  // The Matrix's own page is Tasks' All tab as the matrix (G Q, ⌘K and an old tab land there).
+  if (view.id === 'matrix') return (matrixOnAll(), { ...view, id: 'alltasks' })
   return view
 }
 /** Pages that hold one note open beside their list, its id as the step's focus. */
@@ -373,7 +375,7 @@ function RailPin({ title, kind }: { title: string; kind: (typeof CAPTURE_TYPES)[
 const SETTINGS_PLACE: Place = { id: 'settings', label: 'Settings', icon: SettingsLine, alive: GearIcon, emoji: '⚙️', tint: 'gray' }
 const holdsNotes = (id: string): boolean => !['pick', 'home', 'day', 'weekpage', 'monthpage', 'yearpage', 'tags', 'sources', 'source', 'stats', 'map', 'feed', 'reading', 'powers', 'whatsnew', 'rated', 'recent', 'design', 'settings', 'review', 'queue', 'calendar', 'practices', 'pdf', 'web'].includes(id)
 /** A step onto a note (not a task, a day or an event): the page that shows it turns, as a book's does. */
-const turnsPage = (view: View): boolean => !!view.focus && holdsNotes(view.id) && !['today', 'tomorrow', 'upcoming', 'routines', 'later', 'alltasks', 'goals', 'week', 'matrix', 'discarded'].includes(view.id)
+const turnsPage = (view: View): boolean => !!view.focus && holdsNotes(view.id) && !['today', 'tomorrow', 'upcoming', 'routines', 'later', 'alltasks', 'goals', 'week', 'discarded'].includes(view.id)
 /** Where one thing opens: a view by name, a day's page, or a note or task in its section. */
 const stepOf = (type: string, id: string): View =>
   // A Writing or Gems folder: "article:<group>" or "nugget:<group>", its list opened inside it.
@@ -626,8 +628,6 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
         <ProjectView id={view.folder} focus={view.focus} onOpen={go} />
       ) : view.id === 'calendar' ? (
         <CalendarView focus={view.focus} onOpen={go} />
-      ) : view.id === 'matrix' ? (
-        <MatrixView focus={view.focus} onOpen={go} />
       ) : view.id === 'articles' || view.id === 'folders' ? (
         // Writing: its top level (folders, then the pages and gems in none, and Recent) or one folder's page, one place.
         <FoldersView focus={view.id === 'folders' ? view.folder : undefined} note={view.focus} tab={view.tab} onTab={(tab) => does.setView({ id: view.id, folder: view.folder, tab }, key)} onOpen={(type, id, folder) => does.open(type, id, key, folder)}
@@ -2152,7 +2152,7 @@ export function Home(): React.JSX.Element {
   // something the person never opened (13 Dec).
   // A folder's page is named for the folder in its tab, as a note's is for the note.
   const folderLabel = (focus?: string): string => (!focus || focus === 'all' || focus === 'unfiled' ? 'Writing' : everyFolder.find((one) => one.id === focus)?.name ?? 'Folder')
-  const labelOf = (view: View): string => datedName(view) ?? (view.id === 'folders' ? folderLabel(view.folder) : null) ?? (view.id === 'project' ? everyProject.find((one) => one.id === view.folder)?.name ?? 'Project' : null) ?? (view.id === 'matrix' ? 'Eisenhower matrix' : TASK_PAGES.includes(view.id) ? 'Tasks' : view.id === 'questions' || view.id === 'lookups' ? 'Questions' : null) ?? SECTIONS.find((section) => section.id === view.id)?.label ?? (view.id === 'source' ? view.focus?.slice(view.focus.indexOf(':') + 1) || 'Source' : view.id === 'settings' ? 'Settings' : view.id === 'pick' ? 'Open anything here' : view.id === 'whatsnew' ? "What's new" : view.id === 'rated' ? 'Everything rated' : view.id === 'recent' ? 'Recent' : view.id === 'design' ? 'Design language' : view.id === 'pdf' ? pdfName(fromPdfFocus(view.focus ?? '').src, fromPdfFocus(view.focus ?? '').name) : view.id === 'web' ? articleName(view.focus ?? '') : view.id === 'practices' ? 'Practices' : view.id === 'yearpage' ? 'Year' : view.id === 'day' ? 'Day' : view.id === 'weekpage' ? 'Week' : view.id === 'monthpage' ? 'Month' : '')
+  const labelOf = (view: View): string => datedName(view) ?? (view.id === 'folders' ? folderLabel(view.folder) : null) ?? (view.id === 'project' ? everyProject.find((one) => one.id === view.folder)?.name ?? 'Project' : null) ?? (TASK_PAGES.includes(view.id) ? 'Tasks' : view.id === 'questions' || view.id === 'lookups' ? 'Questions' : null) ?? SECTIONS.find((section) => section.id === view.id)?.label ?? (view.id === 'source' ? view.focus?.slice(view.focus.indexOf(':') + 1) || 'Source' : view.id === 'settings' ? 'Settings' : view.id === 'pick' ? 'Open anything here' : view.id === 'whatsnew' ? "What's new" : view.id === 'rated' ? 'Everything rated' : view.id === 'recent' ? 'Recent' : view.id === 'design' ? 'Design language' : view.id === 'pdf' ? pdfName(fromPdfFocus(view.focus ?? '').src, fromPdfFocus(view.focus ?? '').name) : view.id === 'web' ? articleName(view.focus ?? '') : view.id === 'practices' ? 'Practices' : view.id === 'yearpage' ? 'Year' : view.id === 'day' ? 'Day' : view.id === 'weekpage' ? 'Week' : view.id === 'monthpage' ? 'Month' : '')
   const paneWidth = (key: string, width: PaneWidth): void => {
     chime(width === 'narrow' ? 'fold' : 'slide')
     setSplit((now) => ({ ...now, panes: now.panes.map((one) => (one.key === key ? { ...one, width } : one)) }))

@@ -172,7 +172,7 @@ export async function sandbox({ width = 1000, height = 700, seeded = true, at, w
   // anki-apkg nine times with the page on show (15 Dec gate).
   const go = async (id, heading) => {
     await send('view', id, heading)
-    const want = ({ all: 'inbox', tomorrow: 'upcoming', week: 'upcoming' })[id] ?? id
+    const want = ({ all: 'inbox', tomorrow: 'upcoming', week: 'upcoming', matrix: 'alltasks' })[id] ?? id
     const came = id === 'tidy' || id === 'decide' || await h.waitForFunction((want) => [...document.querySelectorAll(`[data-page="${want}"]`)].some((one) => one.checkVisibility({ visibilityProperty: true })), want, { timeout: 5000 }).then(() => true, () => false)
     if (!came) {
       const shown = await h.evaluate(() => [...document.querySelectorAll('[data-page]')].filter((one) => one.getBoundingClientRect().height > 0).map((one) => one.getAttribute('data-page')).join(', ') || 'no page').catch(() => 'no window')

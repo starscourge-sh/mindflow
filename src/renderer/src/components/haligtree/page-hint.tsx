@@ -55,7 +55,7 @@ const SAME_LINE: Record<string, string> = { weekpage: 'day', monthpage: 'day', y
 
 /** Pages of notes and tasks: their line is not shown while one of their notes or tasks is open (13 Dec frames: Upcoming's
  *  line under a task's page opened from ⌘K, the Inbox's under a task made from a note). */
-const LISTS = ['inbox', 'nuggets', 'articles', 'questions', 'goals', 'tags', 'today', 'upcoming', 'later', 'routines', 'matrix']
+const LISTS = ['inbox', 'nuggets', 'articles', 'questions', 'goals', 'tags', 'today', 'upcoming', 'later', 'routines']
 
 /** Said once a launch in the sandbox, in this line's place: shown on the page you arrive on, gone from the next. */
 let arrived = false

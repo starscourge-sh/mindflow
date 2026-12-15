@@ -69,7 +69,20 @@ const onDay = (days: number, from: string | null): string => {
  * saved as each task's own order as the week board and Today's page keep it;
  * the rest follow by date, then priority.
  */
-export function MatrixView({ focus, onOpen, today }: { focus?: string; onOpen?: (type: string, id: string) => void; today?: TodayScope }): React.JSX.Element {
+/**
+ * Every task in four boxes is Tasks' All tab drawn as the matrix (its own page is gone, cut list #121): this turns
+ * that tab's matrix on, kept as the tab's own view, for "Every task", G Q and an old Matrix tab to land on.
+ */
+export function matrixOnAll(): void {
+  const key = 'view:tasks:alltasks'
+  let kept = {}
+  try { kept = JSON.parse(localStorage.getItem(key) ?? '{}') } catch { kept = {} }
+  const view = { sort: 'manual', group: 'when', filter: {}, ...kept, group: 'matrix' }
+  try { localStorage.setItem(key, JSON.stringify(view)) } catch { /* not kept, still applied */ }
+  window.dispatchEvent(new CustomEvent('haligtree:view', { detail: { key, view } }))
+}
+
+export function MatrixView({ focus, onOpen, today, all }: { focus?: string; onOpen?: (type: string, id: string) => void; today?: TodayScope; /** Tasks' All tab: its bar and its switch, as Today passes its own. */ all?: { actions: ReactNode; lead?: ReactNode } }): React.JSX.Element {
   const vim = useVim()
   const real = useLive(haligtree.tasks, [] as Task[])
   const taskNow = useTaskNow()
@@ -258,14 +271,14 @@ export function MatrixView({ focus, onOpen, today }: { focus?: string; onOpen?: 
 
   return (
     <>
-      <Page aside={!!open} wide={!today} fit="columns" title={today ? 'today' : 'matrix'} count={example ? undefined : several.chosen.length || live.length} unit={several.chosen.length ? ['selected', 'selected'] : today ? ['task today', 'tasks today'] : ['task', 'tasks']} actions={several.bar ?? today?.actions ??
+      <Page aside={!!open} wide={!today} fit="columns" title={today ? 'today' : 'matrix'} count={example ? undefined : several.chosen.length || live.length} unit={several.chosen.length ? ['selected', 'selected'] : today ? ['task today', 'tasks today'] : ['task', 'tasks']} actions={several.bar ?? today?.actions ?? all?.actions ??
         // The one fact the boxes rest on, said plainly; the keys are its tip (and in the Keys list), never a cheat sheet
         // of keycaps across the bar in place of controls (3 Dec). A picked task's box heads say "Send it here 1" in place.
         <Tip label={<span className="flex items-center gap-1">{vim ? <><Pressed keys="H" /><Pressed keys="J" /><Pressed keys="K" /><Pressed keys="L" /></> : <><Pressed keys="←" /><Pressed keys="↓" /><Pressed keys="↑" /><Pressed keys="→" /></>} move · <Pressed keys="⌥↑" /><Pressed keys="⌥↓" /> order · <Pressed keys="1" /> to <Pressed keys="4" /> send to a box</span>}>
           <span data-matrix-rule className="hidden text-control whitespace-nowrap text-muted-foreground @[52rem]/page:inline">Urgent: late, or within two days</span>
         </Tip>
       }>
-        {!several.chosen.length && today?.lead}
+        {!several.chosen.length && (today?.lead ?? all?.lead)}
         <DndContext accessibility={dragWords}
           sensors={sensors}
           collisionDetection={cardsFirst}
