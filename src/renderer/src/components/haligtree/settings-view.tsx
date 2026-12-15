@@ -852,12 +852,13 @@ export function SettingsView({ focus: asked, nonce }: { /** 'book:<id>' and 'boo
             below={<BarCustomize words={!!settings.barWords} setWords={(barWords) => set({ barWords })} />} />
         </Group>
         <Group section="Appearance" title="Window placement">
-          <Setting title="Auto-close quick capture" note="Quick capture puts itself away when you click into another app." more="Like Raycast. What you wrote is kept. On to start; off, it stays open and steps aside when you click near it, until Esc or the key again. Also in quick capture's gear menu, as “Close when you click away”." keywords="close when you click away box window close hide blur focus click away raycast auto">
-            <Switch checked={settings.boxAutoHide !== false} onCheckedChange={(boxAutoHide) => set({ boxAutoHide })} />
-          </Setting>
-          <Setting title="Dim quick capture" note="Quick capture fades to half strength when you click into another app." more="So the window you are in is clear. Off, it stays as bright as when you write in it." off={settings.blur === false && <Needs what="Blurring" turnOn={() => set({ blur: true })} />} keywords="dim when you click away box window dim fade faded transparent opacity blur focus click away lose">
-            <BoxDimPreview on={settings.boxDim !== false} blur={settings.blur !== false} />
-            <Switch disabled={settings.blur === false || settings.dimAway !== true} checked={settings.boxDim !== false} onCheckedChange={(boxDim) => set({ boxDim })} />
+          {/* One question, one answer: what quick capture does when you click into another app. */}
+          <Setting title="When you click away" note="What quick capture does when you click into another app: close, dim to half strength, or stay as it is."
+            more="Close is Raycast's way, and what you wrote is kept. Dim leaves it open, faded, so the window you are in is clear. Stay leaves it open at full strength and steps aside when you click near it. Either way Esc or the key again puts it away." keywords="close when you click away box window close hide dim fade faded transparent opacity stay blur focus click away raycast auto lose"
+            below={<Chips options={[{ id: 'close', label: 'Close' }, { id: 'dim', label: 'Dim' }, { id: 'stay', label: 'Stay' }]}
+              on={(id) => id === (settings.boxAutoHide !== false ? 'close' : settings.boxDim === true ? 'dim' : 'stay')}
+              pick={(id) => set({ boxAutoHide: id === 'close', boxDim: id === 'dim' })} />}>
+            <BoxDimPreview on={settings.boxAutoHide === false && settings.boxDim === true} blur />
           </Setting>
           <Setting title="Hide capture buttons" note="Quick capture's buttons stay hidden until you point at them." more="⌥⌘, switches it from quick capture. Either way, they fade while you type." keywords="hide buttons in quick capture box window hide buttons zen quiet minimal clean distraction free chrome toolbar footer format raycast">
             <HideButtonsPreview on={settings.boxHideButtons === true} />

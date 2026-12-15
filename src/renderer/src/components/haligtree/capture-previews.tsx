@@ -65,7 +65,7 @@ function Box({ buttons = 1, className = '', few = false }: { buttons?: number | 
   )
 }
 
-/** “Dim quick capture”: the box over another app's window, fading to half once you click into that window. */
+/** “When you click away” set to Dim: the box over another app's window, fading to half once you click into that window. */
 export function BoxDimPreview({ on, blur }: { on: boolean; blur: boolean }): React.JSX.Element {
   const shows = on && blur
   const { playing, enter, done } = usePlay(shows)

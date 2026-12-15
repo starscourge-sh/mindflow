@@ -327,8 +327,8 @@ const DEFAULTS = {
   captureSelection: false,
   // Where "Book as a folder" keeps this book when chosen with "Change…" (null: ~/Documents/Haligtree/<book>).
   bookFolderAt: null as string | null,
-  // Left for another app, the box dims as every window does; off, it stays at full strength.
-  boxDim: true,
+  // Left for another app and not closing itself (boxAutoHide off), the box dims to half; off, it stays at full strength.
+  boxDim: false,
   // Quick capture's buttons out of sight until pointed at (⌥⌘,). Off to start, so nobody is left looking for them.
   boxHideButtons: false,
   // Quick capture opens as one line (a pill) and grows only once there is more to show. Off to start.

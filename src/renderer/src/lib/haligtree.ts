@@ -1108,10 +1108,10 @@ export function useAppearance(): void {
     document.documentElement.dataset.bars = settings.progressBars ?? 'line'
     document.documentElement.dataset.folders = settings.folderLook ?? 'mac'
     document.documentElement.toggleAttribute('data-noblur', settings.blur === false)
-    // Dimming a window you leave is its own choice, off to start; off, nothing dims, the quick capture box included.
-    document.documentElement.toggleAttribute('data-nodim', settings.blur === false || settings.dimAway !== true)
-    // Quick capture (the window with no view of its own) keeps its full strength when you leave it, if you say so.
-    document.documentElement.toggleAttribute('data-box-nodim', settings.boxDim === false && !new URLSearchParams(window.location.search).get('view'))
+    // Dimming a window you leave is its own choice, off to start. Quick capture (the window with no view of its own)
+    // dims by its own: “When you click away” set to Dim.
+    const box = !new URLSearchParams(window.location.search).get('view')
+    document.documentElement.toggleAttribute('data-nodim', box ? settings.boxDim !== true : settings.blur === false || settings.dimAway !== true)
     // Inherited by every editor and field below; on, each keeps its own say.
     if (settings.spellcheck === false) document.documentElement.spellcheck = false
     else document.documentElement.removeAttribute('spellcheck')
