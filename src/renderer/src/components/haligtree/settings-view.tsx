@@ -1,4 +1,5 @@
 import { lacks, meets, useCaps } from '@/lib/needs'
+import { useMinute } from '@/lib/clock'
 import { TopCountChips } from './tab-chips'
 import { topCount, topName } from '@/lib/tasks'
 import { folders, moveFoldersAgain, putFoldersBack } from '@/lib/folders'
@@ -2026,16 +2027,15 @@ function BackupPlace(): React.JSX.Element {
   const [status, setStatus] = useState<BackupStatus | null>(null)
   const moveState = useLive(folders.moveState, null as 'moved' | 'undone' | null, [], undefined, 'folders:move-state')
   // Read again when a backup is chosen elsewhere or main says how they are going, and each minute for the "ago".
-  const [, setTick] = useState(0)
+  useMinute()
   useEffect(() => {
     const read = (): void => {
       void haligtree.backupsWhere().then(setWhere)
       void haligtree.backupStatus().then(setStatus)
     }
     read()
-    const minute = setInterval(() => setTick((n) => n + 1), 60000)
     window.addEventListener('haligtree:backups', read)
-    return () => (clearInterval(minute), window.removeEventListener('haligtree:backups', read))
+    return () => window.removeEventListener('haligtree:backups', read)
   }, [])
   const choose = async (usual = false): Promise<void> => {
     const next = await chooseBackupFolder(usual)
@@ -2774,7 +2774,8 @@ type FolderStatus = { folder: string | null; chosen: boolean; refused: string | 
 function BookFolder({ on, turn }: { on: boolean; turn: (on: boolean) => void }): React.JSX.Element {
   // Read again as the book changes (each write it mirrors) and as it is turned on or off, never on a timer: it asked
   // every 4 seconds while Settings stood open.
-  const status = useLive(() => window.api.haligtree<FolderStatus>('book-folder').catch(() => null), null as FolderStatus | null, [on])
+  const [chosen, setChosen] = useState(0)
+  const status = useLive(() => window.api.haligtree<FolderStatus>('book-folder').catch(() => null), null as FolderStatus | null, [on, chosen])
   const where = status?.folder?.replace(/^\/Users\/[^/]+/, '~') ?? '~/Documents/Haligtree'
   return (
     <Setting title="Book as a folder" note="This book, written as Markdown files in the folder below and kept up to date as you write." more="Pages at the top in their folders, then Journal by date, People, Library, Gems, Decks and Attachments; links stay links. Never a private note. The book stays the one to trust: edits made there are not read back, and a file deleted there is written again." keywords="folder markdown obsidian files file over app mirror vault documents plain text export"
@@ -2784,7 +2785,7 @@ function BookFolder({ on, turn }: { on: boolean; turn: (on: boolean) => void }):
           {on && status ? ` · ${status.refused ? `Not written: ${status.refused}` : status.failing ? `Not kept up to date: ${status.failing}` : status.at ? `${plural(status.count, 'file')} · updated ${ago(new Date(status.at).toISOString())}` : 'Writing it now'}` : ''}
         </p>
       }>
-      <Button variant="ghost" size="sm" onClick={() => void window.api.haligtree<FolderStatus>('book-folder:choose').then((now) => (setStatus(now), now.folder && !now.failing && !now.refused && (turn(true), chime('settled'))))}>{on ? 'Change…' : 'Choose and turn on…'}</Button>
+      <Button variant="ghost" size="sm" onClick={() => void window.api.haligtree<FolderStatus>('book-folder:choose').then((now) => (setChosen((n) => n + 1), now.folder && !now.failing && !now.refused && (turn(true), chime('settled'))))}>{on ? 'Change…' : 'Choose and turn on…'}</Button>
       {on && status?.at ? <Button variant="ghost" size="sm" onClick={() => void window.api.haligtree('book-folder:show').then((why) => (why ? refuse(String(why)) : chime('open')))}>Show in Finder</Button> : null}
       <Switch aria-label="Keep this book as a folder" checked={on} onCheckedChange={(next) => (turn(next), chime(next ? 'settled' : 'off'), next ? undefined : toast('No longer kept up to date. The files already there stay', undefined, 'info'))} />
     </Setting>

@@ -9,7 +9,7 @@ import { useStickyDo } from '@/lib/sticky-do'
 import { byKeys, EASE, shift } from '@/lib/motion'
 import { useAppearance, useLive, haligtree, type Finished, type Task } from '@/lib/haligtree'
 import { dayKey, num } from '../../../../main/dates'
-import { clock } from '@/lib/clock'
+import { clock, useMinute } from '@/lib/clock'
 import { Rolling, Tags, Tip } from './ui'
 import { Struck, Tick } from './marks'
 import { StickyCelebration, type Moment } from './celebrate'
@@ -79,11 +79,7 @@ export function TodaySticky(): React.JSX.Element {
   // The time on these tasks and the session running on one (task-time.tsx).
   const time = useTaskTime()
   // Looked at again each minute, so midnight turns the day over.
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 60_000)
-    return () => clearInterval(timer)
-  }, [])
+  const now = useMinute()
   const [ticked, setTicked] = useState<Record<string, Ticked>>({})
   const card = useRef<HTMLDivElement>(null)
   const tilt = GLASS ? 0 : tiltOf('today', Number(new URLSearchParams(location.search).get('nth')) || 0)

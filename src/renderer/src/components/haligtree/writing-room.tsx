@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useMinute } from '@/lib/clock'
 import { Square } from 'lucide-react'
 import type { Editor } from '@tiptap/react'
 
@@ -211,12 +212,8 @@ export function SpeakFoot(): React.JSX.Element {
 export function RoomFoot({ editor, title, id, spent, proof, live = proof, reads = true }: { editor: Editor | null; title: string; /** A note's own id: its time is the note's writing time (`words:note`), the one Details says. */ id?: string; spent?: number; /** "How it reads": not on the Journal's pages. */ reads?: boolean; /** Proofread and the grammar line: Writing and the Journal. */ proof?: boolean; /** "Check as I write": Writing only. */ live?: boolean }): React.JSX.Element {
   const counts = useCounts(editor)
   const [since] = useState(Date.now)
-  const [, tick] = useState(0)
-  // The minutes move on once a minute, never per frame.
-  useEffect(() => {
-    const timer = window.setInterval(() => tick((n) => n + 1), 60_000)
-    return () => clearInterval(timer)
-  }, [])
+  // The minutes move on with the clock's minute, never per frame.
+  useMinute()
   // A note's time is the one its Details say, from the same count of its writing (`words:note`): counted from the room's
   // opening, the foot said "writing for under a minute" beside Details' "About 3 min" (13 Dec long run).
   const logged = useLive(() => (id ? (window.api.haligtree('words:note', id) as Promise<{ seconds: number }>) : Promise.resolve(null)), null as { seconds: number } | null, [id])

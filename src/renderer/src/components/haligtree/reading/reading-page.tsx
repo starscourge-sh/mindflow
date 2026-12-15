@@ -41,7 +41,7 @@ const keep = (key: string, value: string): void => {
  * use-reading.ts. Its Home and Shelf tabs were taken out (the owner, 14 Dec: "garbage, remove").
  */
 export function ReadingPage({ focus }: { /** A book to open the panel on: the step's own, as Back and Forward keep it. */ focus?: string }): React.JSX.Element {
-  const { books, collections, loaded } = useReading()
+  const { books, collections, offers, loaded } = useReading()
   const [filter, setFilterNow] = useState(() => ((was) => (was.startsWith(AUTHOR) ? 'all' : was))(kept(FILTER, 'all')))
   const [pickedSrc, setPicked] = useState<string | null>(null)
   const [query, setQuery] = useState('')

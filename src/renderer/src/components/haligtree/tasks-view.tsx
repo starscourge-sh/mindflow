@@ -42,7 +42,7 @@ import { dateIn, lengthApart, PRIORITY_NAMES, type ReadTask } from '../../../../
 import { arrayMove } from '@dnd-kit/sortable'
 import { openRows, placeOf, ROWS_MOVING, shutRows } from '@/lib/row-folds'
 import { NameInPlace } from './name-in-place'
-import { short } from '@/lib/clock'
+import { short, useMinute } from '@/lib/clock'
 import { PriorityRing, PriorityWord, TaskInput, keptIn, planFor, setPriority, tickRing, tickSaid, useKept } from './task-input'
 import { TaskPeople } from '@/lib/task-people'
 import { ListSearch, useArrivals } from './note-list'
@@ -107,7 +107,6 @@ import { openFits } from './fits'
 import { Bell, Timer as CalendarClock, Check, Gem, History, Timer as Hourglass, ListTodo as ListChecks, Repeat, Bookmark as Telescope, Timer, X } from '@/components/ui/icons'
 import { Sign } from '../capture-kinds/capture-kind-picker'
 import { SpanPill, sessionEnd } from './session-span'
-import { useMinute } from '@/lib/clock'
 import { APP_NAME } from '../../../../main/name'
 import { quoted } from '../../../../main/clip'
 
@@ -1368,11 +1367,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const now = useTaskNow()
   // The time spent on every task here, and the session running on one: read once for the list (task-time.tsx).
   const time = useTaskTime()
-  const [, minute] = useState(0)
-  useEffect(() => {
-    const every = setInterval(() => minute((n) => n + 1), 60_000)
-    return () => clearInterval(every)
-  }, [])
+  useMinute()
   // A task that runs over days is today's every day it runs (item 307), never late until its last day has gone.
   const today = base.filter((task) => dayOf(task) >= startOfDay() || running(task))
   // Today's three, kept for the day (lib/tasks.ts threeOf): chosen from the late ones, then today's, in the page's order.

@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
 
+import { useMinute } from '@/lib/clock'
 import { percent, tempus } from '../../../../main/goal-days'
 import { ProgressBar } from './progress-bar'
 import { Rolling } from './ui'
@@ -17,11 +17,7 @@ const UNITS = [
  * that line up, each with its percent beside it. Moves on once a minute.
  */
 export function TimeGone({ heading }: { /** Home's own heading, so it reads as one of Home's parts. */ heading: React.ReactNode }): React.JSX.Element {
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 60_000)
-    return () => clearInterval(timer)
-  }, [])
+  const now = useMinute()
   const time = tempus(now)
   return (
     <section data-time-gone aria-label="Time gone" className="flex flex-col gap-2">

@@ -1,4 +1,5 @@
 import { FloatingSwitch } from './tab-chips'
+import { useMinute } from '@/lib/clock'
 import { PlainField, type PlainHandle } from './presets'
 import { startTransition, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties } from 'react'
 import { useStepped } from '@/lib/nav'
@@ -228,11 +229,7 @@ export function FadedLine({ type, id, className }: { type: string; id: string; c
 
 /** Time until tomorrow's set, in words: "9 hours 12 minutes". */
 function useUntilTomorrow(): string {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const tick = window.setInterval(() => setNow(Date.now()), 60_000)
-    return () => window.clearInterval(tick)
-  }, [])
+  const now = useMinute().getTime()
   const minutes = Math.max(1, dayjs(now).endOf('day').diff(dayjs(now), 'minute') + 1)
   const hours = Math.floor(minutes / 60)
   const rest = minutes % 60
