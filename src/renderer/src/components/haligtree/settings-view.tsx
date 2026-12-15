@@ -934,9 +934,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           </Setting>
           <Setting title="Handwriting" note="The pen's hand your saved lines are written in." more="In your digests and under a note's thoughts. A quote's signature keeps its own hand." keywords="handwriting hand pen script cursive wrapped lines thoughts caveat dancing kalam patrick nanum belle aurore"
             below={<Choices label="Handwriting" min="8rem" options={handChoices()} on={(id) => id === (settings.handFont ?? 'caveat')} pick={(handFont) => set({ handFont: handFont as Settings['handFont'] })} />} />
-          <Setting title="Notes only" note="The font above is only for your writing; the app's own words stay in Fraunces.">
-            <Switch checked={!!settings.fontNotesOnly} onCheckedChange={(fontNotesOnly) => set({ fontNotesOnly })} />
-          </Setting>
           <AppSize value={appSizeOf(settings)} onSave={(interfaceSize) => set({ interfaceSize })} />
           <TextSizeSetting value={settings.textSize} onSave={(textSize) => set({ textSize })} />
         </Group>

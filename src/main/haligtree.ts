@@ -400,8 +400,6 @@ const DEFAULTS = {
   spellLanguages: [] as string[],
   // Notes and the app in the Mac's own font, under headings in Fraunces (headingFont), unless another is chosen.
   noteFont: 'system' as string,
-  // The font is the whole app's unless this says it is only for notes.
-  fontNotesOnly: false,
   // Headings in a font of their own, the way Dia sets a serif over plain text; 'same' follows the text.
   headingFont: 'default' as string,
   // The pen's hand for whole lines of your words (Wrapped's lines, a note's thoughts): caveat, dancing, kalam, patrick, nanum or aurore.

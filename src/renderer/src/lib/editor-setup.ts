@@ -149,13 +149,13 @@ export function useEditorSetup(settings: Settings | null): void {
       '--mf-font': familyOf(settings.noteFont),
       // The menus, lists and labels too, unless the font is for notes only. The serif is the
       // notes' own: the app's labels stay in their sans beside it.
-      '--mf-app-font': settings.fontNotesOnly ? null : familyOf(settings.noteFont === 'default' ? 'system' : settings.noteFont),
+      '--mf-app-font': familyOf(settings.noteFont === 'default' ? 'system' : settings.noteFont),
       // Headings, in notes and on the app's own pages, in theirs when one is chosen.
       '--mf-heading-font': !settings.headingFont || settings.headingFont === 'same' ? null : familyOf(settings.headingFont),
       '--mf-heading-adjust': String(NOTE_FONTS.find((one) => one.id === settings.headingFont)?.adjust ?? '') || null,
       '--mf-text-scale': String(settings.textSize)
     }, true)
-  }, [settings?.calc, settings?.typePause, settings?.foldHeadings, settings?.lineNumbers, settings?.relativeLineNumbers, vim, settings?.datesLit, settings?.slashFiles, settings?.noteFont, settings?.fontNotesOnly, settings?.headingFont, settings?.textSize]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [settings?.calc, settings?.typePause, settings?.foldHeadings, settings?.lineNumbers, settings?.relativeLineNumbers, vim, settings?.datesLit, settings?.slashFiles, settings?.noteFont, settings?.headingFont, settings?.textSize]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ⌘+ and ⌘− grow and shrink the whole app, in every window, and ⌘0 puts it
   // back; ⌥⌘+ and ⌥⌘− do the same for the words in notes alone. Taken before
