@@ -2280,11 +2280,9 @@ export function registerHaligtree(): void {
     }
     return out
   })
-  // Where something came from, what it became, and what links to it: the
-  // lineage both ways, and the backlinks an @ link leaves.
+  // Where something came from and what it became: the lineage both ways. What links to it is the foot's "linked
+  // mentions" (cut list #92: "Linked from" in Details said it again).
   handle('lineage', (id: string) => {
-    const links = (table: string, title: string): { type: string; id: string; title: string }[] =>
-      db.prepare(`select ${table === 'captures' ? "'capture'" : 'tier'} as type, id, ${title} as title, kind, private from ${table} where body like ? or body like ? or body like ? or body like ?`).all(`%"id":"${id}"%`, `%"id":"%:${id}"%`, `%[[@%${id}|%`, `%[[@%${id}#%`) as never
     // Words in a note made into something stay there marked as kept, with its id (extensions/kept.ts).
     const keptIn = `%"keptId":"${id}"%`
     const body = (db.prepare('select body from captures where id = ? union all select body from nuggets where id = ?').get(id, id) as { body: string | null } | undefined)?.body ?? ''
@@ -2314,8 +2312,7 @@ export function registerHaligtree(): void {
           db.prepare("select 'task' as type, id, title, 0 as private from tasks where id = ?").get(one),
           db.prepare(`select 'capture' as type, id, ${LABEL} as title, kind, private from captures where id = ?`).get(one)
         ]).filter(Boolean) as never[])
-      ]),
-      linked: [...links('captures', LABEL), ...links('nuggets', 'title')].filter((row) => row.id !== id)
+      ])
     }
   })
   // Backlinks the way Obsidian lists them under a note (book-mentions.ts), read on the reading thread: they read
