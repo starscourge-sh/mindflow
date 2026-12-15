@@ -2826,7 +2826,6 @@ export function Home(): React.JSX.Element {
             // For anyone who finds it all too small: said the way they would ask, with the keys that do it.
             { label: 'Make everything bigger', hint: 'Text and controls, in every window', keys: '⌘+', cue: null, run: () => void window.dispatchEvent(new CustomEvent('haligtree:app-size', { detail: 1 })) },
             { label: 'Make everything smaller', hint: 'Text and controls, in every window', keys: '⌘−', cue: null, run: () => void window.dispatchEvent(new CustomEvent('haligtree:app-size', { detail: -1 })) },
-            { label: 'Your reader card', hint: 'Your book on a card, in Settings', cue: null, run: () => setView({ id: 'settings', focus: 'reader-card', nonce: Date.now() }) },
             // The same chooser as Settings' "Selection bar", brought into view: which buttons show over selected words, and their order.
             { label: 'Customize selection bar…', hint: 'Choose which buttons show over words you select, in Settings', words: 'customise toolbar buttons hide show order bubble menu', cue: null, run: () => setView({ id: 'settings', focus: 'selection-bar', nonce: Date.now() }) },
             { label: 'Start fresh…', hint: 'Archive almost everything at once, then bring back only what you choose from Archive', cue: null, run: () => setView({ id: 'settings', focus: 'start-fresh', nonce: Date.now() }) },
