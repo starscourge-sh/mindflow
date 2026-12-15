@@ -11,7 +11,7 @@
 //   Scenery: Focus (⇧⌘F) has its painting behind it; "Focus" under Where they show off, and it has none.
 //   Sound: Sounds off, Volume says it needs Sounds and a click plays nothing; "Turn on" from that row, and a click plays.
 //   Keys: Go to Inbox moved from G I to G X: G X goes there, the shortcut sheet (?) says G X, G I no longer does; Reset.
-//   Help: "Show me around" walks the tour by →, Esc ends it. Unused files: "Find them" opens its sheet, Esc closes it.
+//   Unused files: "Find them" opens its sheet, Esc closes it.
 // Everything is set up through the screen (tests-set-up-like-a-person); the one seam is named where it is used.
 //   qa/run-one.sh out-x settings-walk
 import { checks } from './harness.mjs'
@@ -365,17 +365,8 @@ try {
   await goKeys(['g', 'i'])
   check('…Reset, and G I goes to the Inbox again', (await pageId()) === 'inbox', await pageId())
 
-  // ── Help: the tour; Import and backups: unused files ──
+  // ── Import and backups: unused files ──
   await openSettings()
-  await section('Help')
-  await row('Tour').locator('button', { hasText: 'Show me around' }).first().click(); await wait(900)
-  const tour = () => h.evaluate(() => { const one = document.querySelector('[role="dialog"][aria-label="Where things are"]'); return one ? one.textContent.replace(/\s+/g, ' ').trim() : '' })
-  const stop1 = await tour()
-  await h.keyboard.press('ArrowRight'); await wait(700)
-  const stop2 = await tour()
-  check('Help: "Show me around" starts the tour at "1 of N", and → steps to the next place', /1 of \d/.test(stop1) && /2 of \d/.test(stop2) && stop1 !== stop2, JSON.stringify([stop1.slice(0, 80), stop2.slice(0, 80)]))
-  await h.keyboard.press('Escape'); await wait(600)
-  check('…Esc ends it', !(await tour()))
   await section('Import and backups')
   await row('Unused pictures and files').locator('button', { hasText: 'Find them' }).first().click()
   const unused = await until(() => shown('[role="dialog"][aria-label="Unused pictures and files"]'))

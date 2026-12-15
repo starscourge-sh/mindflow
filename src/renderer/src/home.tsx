@@ -3590,7 +3590,7 @@ export function Home(): React.JSX.Element {
             band, under the same hairline as the foot row, so the list's faded last row reads as the list's edge, never as tucked behind the card. */}
         {!narrow && <div data-corner-dock className="mx-2 mb-2 shrink-0 border-t pt-2 empty:hidden" />}
         {/* One row at the foot, the way Notion keeps its workspace menu: Settings,
-            Safe mode, Blurring, the keys and the tour wait behind Haligtree's name.
+            Safe mode, Blurring, and the keys wait behind Haligtree's name.
             Safe mode on still shows, since a quiet box should say why. */}
         <div className={`mx-2 mb-2 flex shrink-0 items-center gap-1 border-t pt-2 ${narrow ? 'flex-col' : ''}`}>
           {/* A book's own menu (its colour, its name, its place in Settings), opened where it was right-clicked: on
