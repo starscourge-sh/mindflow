@@ -170,14 +170,14 @@ function KindIcon({ card, className = '', paper = false }: { card: Card; classNa
 }
 
 /** Read, as a round button: what a card or tile offers on hover. 30px, its tip kept clear of it. */
-function RoundRead({ onRead, className = '' }: { onRead: () => void; className?: string }): React.JSX.Element {
+function RoundRead({ onRead, big = false, className = '' }: { onRead: () => void; /** The feature card's: as large as Review now beside it, on a quiet fill. */ big?: boolean; className?: string }): React.JSX.Element {
   return (
     <Tip label="Read it, full screen" offset={6}>
       {/* In the tab order after its card, so the keyboard finds it where the pointer does. */}
       <button
         type="button"
         onClick={(event) => (event.stopPropagation(), onRead())}
-        className={`flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_6px_14px_-6px_color-mix(in_oklab,var(--mf-shadow-ink)_45%,transparent)] transition-[opacity,translate,scale] duration-250 ease-(--mf-ease) motion-safe:hover:scale-[1.04] active:scale-[0.95] ${className}`}
+        className={`flex items-center justify-center rounded-full transition-[opacity,translate,scale,background-color] duration-250 ease-(--mf-ease) motion-safe:hover:scale-[1.04] active:scale-[0.95] ${big ? 'size-9 bg-foreground/[0.08] text-foreground hover:bg-foreground/[0.12]' : 'size-7 bg-primary text-primary-foreground shadow-[0_6px_14px_-6px_color-mix(in_oklab,var(--mf-shadow-ink)_45%,transparent)]'} ${className}`}
       >
         <BookOpen className="size-3.5" />
       </button>
@@ -657,7 +657,7 @@ function Quotes({ title, onAll, onReview, cards, actions }: { title: ReactNode; 
                     </button>
                   </Tip>
                 )}
-                {readable(lead) && <RoundRead onRead={() => actions.read(cards, 0)} className="!size-9 !bg-foreground/[0.08] !text-foreground !shadow-none hover:!bg-foreground/[0.12]" />}
+                {readable(lead) && <RoundRead big onRead={() => actions.read(cards, 0)} />}
                 <MenuButton small items={() => flatMenu(menuFor(lead, actions, cards, 0))} />
               </span>
             </div>
@@ -835,7 +835,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
       seen.add(key)
       const meta = captures.find((one) => one.id === id)
       const card: Card = found.article
-        ? { type: 'article', id: found.article.id, title: found.article.title, kind: 'note', private: 0, at: meta?.capturedAt ?? '', count: found.n, sub: 'You wrote the thing' }
+        ? { type: 'article', id: found.article.id, title: found.article.title, kind: 'note', private: 0, at: meta?.capturedAt ?? '', count: found.n, sub: 'You wrote a page on it' }
         : { type: 'capture', id, title: found.ids[0]?.title ?? '', kind: meta?.kind ?? 'note', private: 0, at: meta?.capturedAt ?? '', count: found.n }
       return [card]
     }).slice(0, 5)
@@ -1050,7 +1050,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
       {empty && starting ? null : empty ? (
         // Nothing yet: Home as it will look, with a few made-up shelves, dimmed and out of reach.
         <Example className="page-column relative w-full" tryIt={<>
-          <strong><button type="button" onClick={() => (chime('open'), window.api.showPrompt())} className="text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60">catch a thought</button> with ⌘. from anywhere, or <button type="button" onClick={() => void window.api.importFrom('vault')} className="text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60">bring your notes in</button>.</strong> What you open, keep and wonder about gathers here.
+          <strong><button type="button" onClick={() => (chime('open'), window.api.showPrompt())} className="text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60">catch a thought</button> with ⌘. from anywhere, or <button type="button" onClick={() => void window.api.importFrom('vault')} className="text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60">bring your notes in</button>.</strong>
         </>}>
           <ExampleHome />
         </Example>
@@ -1153,7 +1153,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
             <Row key={name} title={<>More from <button type="button" data-home-tag={name} {...hoverNote('tag', name)} onClick={() => (chime('page'), onView('tags', name))}
               className="rounded px-0.5 decoration-1 underline-offset-4 transition-colors duration-80 hover:bg-[color-mix(in_oklab,var(--tag-ink)_18%,transparent)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
               style={{ color: tagColour(name, color), '--tag-ink': tagColour(name, color) } as React.CSSProperties}>#{name}</button></>} onAll={() => onView('tags', name)}
-              menu={[{ label: `Hide #${name} from Home`, hint: 'Another tag takes its place. Bring it back from the tag’s own page.', run: () => sayNow(haligtree.setTag(name, { homeHidden: true }), `#${name} is off Home`, () => void haligtree.setTag(name, { homeHidden: false })) }]}>
+              menu={[{ label: `Hide #${name} from Home`, hint: 'Another tag takes its place', run: () => sayNow(haligtree.setTag(name, { homeHidden: true }), `#${name} is off Home`, () => void haligtree.setTag(name, { homeHidden: false })) }]}>
               {cards.map((card, at) => <RowCard key={`${card.type}:${card.id}`} card={card} list={cards} at={at} actions={actions} />)}
             </Row>
           ))}
@@ -1166,7 +1166,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
 
           {nothing && (
             <p className="px-5 text-control text-muted-foreground">
-              {chip === 'all' ? 'Nothing is waiting to come back yet. It will, as you open and keep things.' : `No ${CHIPS.find((one) => one.id === chip)!.label.toLowerCase()} to bring back yet.`}
+              {chip === 'all' ? 'Nothing is waiting to come back yet.' : `No ${CHIPS.find((one) => one.id === chip)!.label.toLowerCase()} to bring back yet.`}
             </p>
           )}
           {settings?.safeMode && <p data-safe-note className="px-5 text-body text-foreground"><strong className="font-semibold">Safe mode is on</strong>, so nothing comes back on its own.</p>}
@@ -1196,7 +1196,7 @@ function SourcesRow({ onAll }: { onAll: () => void }): React.JSX.Element | null 
   const shown = list.filter((one) => one.count > 0 && !one.work).sort((a, b) => b.last.localeCompare(a.last)).slice(0, 12)
   if (shown.length < 2) return null
   return (
-    <Row title="Who and what you took from lately" onAll={onAll}>
+    <Row title="Sources lately" onAll={onAll}>
       {shown.map((one) => {
         const person = one.field === 'attribution'
         return (
