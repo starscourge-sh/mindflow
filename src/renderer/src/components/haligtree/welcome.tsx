@@ -1886,7 +1886,7 @@ function YoursChapter({ play, report, onPick, mine }: { play: boolean; report: (
       applyTheme(was.theme)
     } else if (at === 1 && before) {
       if (book && kept.current.hue !== undefined && book.color !== kept.current.hue) pickBookColor(book, kept.current.hue)
-      void haligtree.setSettings({ frameGrain: before.frameGrain, darkFrame: before.darkFrame })
+      void haligtree.setSettings({ darkFrame: before.darkFrame })
     } else if (at === 2 && before) {
       void haligtree.setSettings({ sidebarSide: before.sidebarSide, sidebarOnWindow: before.sidebarOnWindow })
       if ((before.sidebarLook ?? 'haligtree') !== (settings?.sidebarLook ?? 'haligtree')) void pickLook(before.sidebarLook ?? 'haligtree', true)

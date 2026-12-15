@@ -5297,7 +5297,7 @@ aside[data-side-on='window'][data-book-tint] {
   animation-duration: 2s;
 }
 
-/* Tabs that fade (Settings › "Tabs fade into the bar", home.tsx data-tab-look): every tab not on show stands where the
+/* Tabs that fade (home.tsx data-tab-look): every tab not on show stands where the
    open one stands, in its shape, its fill strongest at the top and fading out before it meets the page, so nothing
    pill-shaped sits against the page's edge (the owner, 1 Dec: "the pills touching the page looks amateur"). */
 [data-tab-look='faded'] [data-tab]:not([data-tab-on]) { height: auto; align-self: stretch; margin-top: 0.25rem; padding-block: 3px; }
