@@ -594,6 +594,19 @@ export function DayBanner({ day, seed = `day:${day}`, title, line, named: titled
   // Its page waits for it: a banner arriving a beat late pushed the whole page down. Its folders still being looked
   // through, its room is kept, unwaited, and the painting comes in place.
   useReading(!settings || (!!settings.scenery && !!settings.sceneryToday && loading))
+  // A day's page warms its week's and month's paintings too, once the page is quiet: the next step from a day is
+  // often its week, and a week other than this one was decoded only as its page waited (the week walk, 15 Dec: the
+  // Week's page held 270 ms for its painting after a day of last week).
+  const near = seed.startsWith('day:') && settings?.scenery && settings.sceneryToday && scenes.length ? scenes : null
+  useEffect(() => {
+    if (!near || !settings) return
+    const at = dayjs(day)
+    const ahead = [`week:${dayOf(at.startOf('week').toDate())}`, `month:${at.format('YYYY-MM')}`]
+      .map((page) => ownScene(settings, near, page) ?? choose(near, `${page}:${settings.sceneryShuffle ?? 0}`, ['day', 'dusk', 'night', 'interior'], true, true))
+    const id = window.requestIdleCallback(() => void ahead.reduce<Promise<unknown>>((before, one) => before.then(() => (one ? warm(one.url) : undefined)), Promise.resolve()), { timeout: 3000 })
+    return () => window.cancelIdleCallback(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [near, day])
   if (!settings?.scenery || !settings.sceneryToday || (!scenes.length && !scanning)) return <>{fallback}</>
   // Named as the day's own picture is: the same scene the banner below picks.
   const scene = ownScene(settings, scenes, seed) ?? choose(scenes, `${seed}:${settings.sceneryShuffle ?? 0}`, ['day', 'dusk', 'night', 'interior'], true)
