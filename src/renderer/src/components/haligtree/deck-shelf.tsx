@@ -559,7 +559,7 @@ function Setting({ name, says, children, own, id }: { name: string; says?: strin
  * choices, the one in use lit, what it does said once under it. Every change
  * is kept at once, with Undo.
  */
-function DeckSettings({ tag, name, at, study, onClose }: { tag: string; name: string; at: HTMLElement; study: { sides: Record<string, [string, string]>; typed: Record<string, string>; newPerDay: Record<string, number>; retention: Record<string, number>; timer: Record<string, number> }; onClose: () => void }): React.JSX.Element {
+export function DeckSettings({ tag, name, at, study, onClose }: { tag: string; name: string; at: HTMLElement; study: { sides: Record<string, [string, string]>; typed: Record<string, string>; newPerDay: Record<string, number>; retention: Record<string, number>; timer: Record<string, number> }; onClose: () => void }): React.JSX.Element {
   const perDay = study.newPerDay[tag]
   const keep = study.retention[tag]
   const timer = study.timer[tag] ?? 0
