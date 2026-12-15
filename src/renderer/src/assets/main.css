@@ -5560,3 +5560,6 @@ html[data-dragging] [data-task-row] button[data-add-subtask] { opacity: 0; visib
 .mf-pin-head [data-side-heading] { transition: opacity 150ms ease-out; }
 html[data-split-pin] .mf-pin-head [data-side-heading] { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .mf-pin-head [data-side-heading] { transition: none; } }
+/* The row a "Change kind" list is open for wears the open row's highlight while the list is up (note-extras.tsx KindAsker),
+   so the list never loses which note it is for (the owner, 15 Dec). */
+[data-row][data-asking] { background-color: var(--accent); }
