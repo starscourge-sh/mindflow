@@ -4,8 +4,12 @@ Work list items 72 and 8. The owner, 8 Dec: "there are quite a few features that
 they even are in there." This file is the answer to "what can it do, and does each thing work?" It has three parts:
 
 1. What has and has not been tried (kept by hand, below).
-2. The app's own feature list, 110 entries, each checked against the code (generated, below).
+2. The app's own feature list, 112 entries, each checked against the code (generated, below).
 3. What is built but not on that list, and what is promised but not built (kept by hand, at the foot).
+
+Everything the app can do, item by item (2,492: every page, right-click menu, note option, slash command, key and
+Settings row, each with where it lives in the code), is in `docs/product/everything-it-does.md`, made from the code and
+reviewed by a second reader on 15 Dec. This file is the shorter list of headline features with their cards.
 
 The website's docs page (`/docs`, in the site repo `haligtree-site`) is drawn from the same list and adds a few basics.
 When a feature changes, change `src/renderer/src/lib/powers.ts`, run `node scripts/features-doc.mjs` here, then
@@ -17,8 +21,8 @@ When a feature changes, change `src/renderer/src/lib/powers.ts`, run `node scrip
 A feature is **wired** when the code agrees with its card: the card has a demo; the page it opens exists; the Settings
 section and the setting it points at exist; every button or menu name in its words is somewhere in the app's own strings; and
 every key it names is handled somewhere other than the list. That is a read of the code, run by
-`scripts/features-doc.mjs` (`--check` fails when one breaks). It does not click anything. On 11 Dec all 110 were wired, after
-one fix (below).
+`scripts/features-doc.mjs` (`--check` fails when one breaks). It does not click anything. On 15 Dec all 112 were wired (on 11 Dec, 110, after
+one fix, below).
 
 **Tried by a person on a real Mac: none, in this pass.** Nobody can drive a Mac's own boxes, microphone or Spotlight from a
 test without taking over the owner's screen, so this needs the owner or a quiet Mac. The nearest thing that exists is the
@@ -107,7 +111,7 @@ Books and the questions you are holding open.
 | Add a clue to a question `clue` | In quick capture, start with + and a question’s or a goal’s name, and what you write joins it. | In quick capture, type + and the start of a question’s name. | ⌘. |  | wired |
 | Read through a list `readthrough` | Go through a list of notes or gems one at a time, full size, with nothing else on screen. | Press ⇧⌘R on a list of notes or gems, or pick “Read through” in the list’s ⋯ menu. | ⇧⌘R |  | wired |
 | A reading queue `queue` | Line up what you mean to read, then read it one after another with “Up next” under the page. | Right-click a note, point at “Reading queue”, and choose “Add to queue” or “Read next”. | G B |  | wired |
-| Books on a shelf `books` | Every PDF and EPUB stands as a spine on a shelf: pin the ones in hand, filter by status, genre and decade, or press Browse to slide through them. | Open Books, right-click a spine and choose “Pin to shelf”. | G ; |  | wired |
+| Your books `books` | Every PDF and EPUB as a cover, with All, Want to Read, Finished and your own collections beside them. | Open Books and right-click a cover. | G ; |  | wired |
 | A ribbon to keep your place `ribbon` | Lay a PDF’s one ribbon on a page and the book opens there, and ⇧⌘D takes you back to it. | In a PDF, right-click a page and choose “Lay the ribbon here”, or press ⌘D. | ⌘D ⇧⌘D |  | wired |
 | Your pace through a book `pace` | After two days with a PDF, it says the day you will finish at the pages a day you read. | Read a PDF on two different days, then look under it on Home. |  |  | wired |
 | Translate on this Mac `translate` | Words picked in a book, a web page or a picture, put into your own language by your Mac, with nothing sent anywhere. | Pick some words in a PDF, right-click them and choose “Translate”. |  | macOS 26 and later | wired |
@@ -224,7 +228,7 @@ page do not say them. Adding a card needs a demo each (`power-demos.tsx`), so th
 | Feature | Where it is | Item |
 | --- | --- | --- |
 | Journal moods, placed on a five-step scale by the Mac's own model (Apple Intelligence Macs) | `src/main/day-moods.ts`, Wrapped's mood page | 58 |
-| A drawn sun, cloud, rain, storm or snow on each Calendar day and Journal day; "You write brighter on sunny days" | `components/haligtree/sky.tsx`, `src/main/day-sky.ts`; capture weather needs wttr.in, which has no commercial licence: switch it off or replace it before selling | 59 |
+| A drawn sun, cloud, rain, storm or snow on each Calendar day and Journal day, and the day's weather under Today's name | `components/haligtree/sky.tsx`, `src/main/day-sky.ts` (MET Norway's forecast, free with credit under NLOD / CC BY 4.0) | 59 |
 | Wrapped's music dims on the page that asks for your one goal, and a round song button at the card's top right (hover for the name, click to mute) | `components/haligtree/wrap-music.ts`, `components/haligtree/wrap-song.tsx` | 60, 61 |
 | Where you wrote it: each Journal day keeps its town (Mac only, off to start) | Settings › "Where you wrote it", `native/where.swift` | 63 |
 | The Mac's Thesaurus, a "Like:" line of similar words under a word's meaning, offline (Mac only) | `native/thesaurus.swift`, `src/main/mac-thesaurus.ts` | 64 |
@@ -239,12 +243,11 @@ page do not say them. Adding a card needs a demo each (`power-demos.tsx`), so th
 
 ## Promised but not built
 
-- 62 A book from its barcode (Vision reads the ISBN, Open Library fills the rest).
-- 67 Mood of writing on any Mac (Natural Language's score, where the Apple Intelligence model is not there).
-- 68 Scanning from your iPhone (Continuity Camera: "Take Photo" and "Scan Documents" in a note).
-- 69 "Share › Haligtree" in the Share menu of Safari, Dia and most apps.
-- 71 A message to future you by paper plane.
-- 55's statistics line ("You kept 4 quotes from Sol Hyde this month").
+None, as read in the code on 15 Dec. The six once listed here are built: 62 a book from its barcode and 68 the iPhone's
+camera (`src/main/iphone.ts`), 67 mood of writing on any Mac (`src/main/day-moods.ts`, the Mac's own sentiment score),
+69 "Share › Haligtree" (`native/share/`), 71 the postcard to future you (`components/haligtree/postcard.tsx`), and 55's
+statistics line (`components/haligtree/stats-view.tsx`). "You write brighter on sunny days", once promised with the
+weather, was never built.
 
 Not on the list on purpose: the 30 "basics" the website's docs page writes by hand (the "/" menu, links, tags, themes,
 Vim keys and so on; also, since 11 Dec, a note's own page width, the Dock number and the Touch ID lock): they are in
