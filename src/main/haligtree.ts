@@ -5378,14 +5378,6 @@ export function registerHaligtree(): void {
     await writeFile(filePath, await deckPackage(name, sides, cards))
     return { saved: true, cards: cards.length, pictureOnly, file: basename(filePath) }
   })
-  // Study sets, newest first; saving one under a name in use moves it to the new deck.
-  handle('sets:list', () => db.prepare('select name, tag from study_sets order by made_at desc').all())
-  handle('sets:save', (name: string, tag: string) => {
-    if (!name.trim() || !tag) return false
-    db.prepare('insert or replace into study_sets (name, tag, made_at) values (?, ?, ?)').run(name.trim().slice(0, 60), tag, new Date().toISOString())
-    return write(true)
-  })
-  handle('sets:remove', (name: string) => (db.prepare('delete from study_sets where name = ?').run(name), write(true)))
   handle('decks:made', () => (db.prepare('select tag from tag_meta where deck = 1 order by tag').all() as { tag: string }[]).map((row) => row.tag))
   handle('tag:meta', () => db.prepare('select tag, color, action, home_hidden as homeHidden from tag_meta').all())
   handle('tag:set', (tag: string, patch: { deck?: boolean; homeHidden?: boolean; color?: string | null; action?: boolean; aliasOf?: string | null; examAt?: string | null; priority?: 'maintaining' | 'paused' | null; lands?: string | null; speak?: string | null; typed?: string | null; newPerDay?: number | null; retention?: number | null; sides?: [string, string] | null; timer?: number | null }) => {
