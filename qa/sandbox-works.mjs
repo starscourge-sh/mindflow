@@ -171,6 +171,16 @@ try {
   check('the Journal\'s empty page: the question typed in is still the one there 9 s later', asked.length > 6 && day.asked === asked, JSON.stringify({ asked, later: day.asked }))
   check('the Journal says plainly what its box is for and where you are: a caption that says to write, "Today" not a greyed button', /\bwrite\b/i.test(day.caption) && !day.nowButton, JSON.stringify(day))
   check('the Journal\'s box keeps a few lines of room to write, not a third of the window', day.lines !== null && day.lines <= 6, JSON.stringify(day))
+  // A writer glances at the time on today's line just after the minute turns: it says the new minute, as the Mac's clock
+  // does. Its own once-a-minute timer, counted from the page opening, showed the old minute for up to a minute (15 Dec).
+  // Waits for the next minute to turn, at most 61.5 s.
+  await wait(Math.min(61500, 60000 - (Date.now() % 60000) + 1500))
+  const time = await h.evaluate(() => {
+    const now = new Date(); const shown = document.querySelector('[data-writer-time]')?.textContent?.trim() ?? null
+    const m = String(now.getMinutes()).padStart(2, '0')
+    return { shown, want: [`${now.getHours()}:${m}`, `${now.getHours() % 12 || 12}:${m} ${now.getHours() < 12 ? 'AM' : 'PM'}`] }
+  })
+  check('the time on today\'s writing line turns with the clock\'s minute', !!time.shown && time.want.includes(time.shown), JSON.stringify(time))
   // A note archived from ⌘K in a narrow window: its notice keeps clear of the floating "New" over the thought bar, never
   // pressed against it ("The margin is put away · Undo" beside "New", 13 Dec frames). Then Undo, as they would.
   await h.locator('aside [data-side-row]', { hasText: 'Why the Pale Blue' }).first().click()

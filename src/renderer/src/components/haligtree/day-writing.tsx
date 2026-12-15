@@ -13,7 +13,8 @@ import { EASING, still, useStill } from '@/lib/motion'
 import { useLive, haligtree, type Settings } from '@/lib/haligtree'
 import { read as aimOf } from '@/components/count/word-aim'
 import { Kbd, Rolling } from './ui'
-import { clock, num } from '../../../../main/dates'
+import { num } from '../../../../main/dates'
+import { clock, useMinute } from '@/lib/clock'
 import { useEditorDom } from '@/lib/editor-dom'
 import { BlurEdge } from './blur-edge'
 import { useOnShow } from './page-swap'
@@ -443,13 +444,9 @@ export function WriterLine({ editor, day, spent, today }: { editor: Editor | nul
       lane?.style.removeProperty('--mf-writer-toast')
     }
   }, [dom])
-  const [, tick] = useState(0)
-  // The time moves on once a minute, never per frame.
-  useEffect(() => {
-    if (!today) return
-    const timer = window.setInterval(() => tick((n) => n + 1), 60_000)
-    return () => clearInterval(timer)
-  }, [today])
+  // The time, on the minute as the Mac's own clock turns, after a sleep too (lib/clock.ts): its own timer, counted from
+  // the page opening, showed 14:05 until nearly 14:06.
+  const now = useMinute()
   const settings = useLive(haligtree.settings, null as Settings | null)
   const words = held.current
   // Today's line is there from the first moment, with only the time and its controls until there are words.
@@ -488,7 +485,7 @@ export function WriterLine({ editor, day, spent, today }: { editor: Editor | nul
           </span>,
           // Said as the Quiet room's bar says it (writing-room.tsx RoomFoot): the two ways of writing alone read alike.
           minutes > 0 && <span key="minutes">writing for <Rolling text={num(minutes)} /> {minutes === 1 ? 'minute' : 'minutes'}</span>,
-          today && <span key="time" data-writer-time>{clock(Date.now())}</span>,
+          today && <span key="time" data-writer-time>{clock(now)}</span>,
           // Its two controls only once writing mode has begun (the page faded): before that there is nothing for them to do.
           // A sound chosen stays reachable whenever the line shows, so whatever is playing can always be turned off here.
           today && (writingNow || (settings?.writingSound ?? 'off') !== 'off') && <WritingSound key="sound" className="pointer-events-auto -mx-1.5" />,
