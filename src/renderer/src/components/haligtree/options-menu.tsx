@@ -74,7 +74,13 @@ function ThemeItem(): React.JSX.Element {
   return (
     <DropdownMenuSub onOpenChange={(open) => void (!open && applyTheme(theme, false))}>
       <DropdownMenuSubTrigger>Theme <span className="flex-1 text-right text-muted-foreground">{themeName(theme)}</span></DropdownMenuSubTrigger>
-      <DropdownMenuSubContent className="text-control" onPointerLeave={() => applyTheme(theme, false)}>
+      {/* Put back only when the pointer is really off the list: while a theme turns the window over (a view transition)
+          the page is a picture over everything, and the list got a leave whenever the pointer moved on it, so the window
+          flickered back to yours mid-pass (the owner, 15 Dec, of the same in Settings' tiles). */}
+      <DropdownMenuSubContent className="text-control" onPointerLeave={(event) => {
+        const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect()
+        if (event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom) applyTheme(theme, false)
+      }}>
         <DropdownMenuRadioGroup
           value={theme}
           onValueChange={(next) => {
