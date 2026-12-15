@@ -3,6 +3,7 @@ import { TaskSite } from './task-site'
 import { useResumeCards, WelcomeBack } from './resume-cards'
 import { useReadsIn } from '@/lib/reads-in'
 import { useBeforePaint } from '@/lib/before-paint'
+import { TimeGone } from './time-gone'
 import { Children, Fragment, isValidElement, startTransition, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { CAPTURE_TYPES, signOf } from '@/components/capture-kinds/capture-kind-picker'
@@ -1044,6 +1045,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
       {/* On Home: the time gone, once turned on in Settings, and what waits in the Inbox. */}
       <div data-home-plan className="page-column relative flex w-full flex-col gap-6 px-5 pt-4 empty:hidden">
         {/* No line for last month here: Home announces only the digest (its cover above), work list 303. */}
+        {settings?.homeTimeGone === true && <TimeGone heading={<Heading title="Time gone" />} />}
       </div>
       {empty && starting ? null : empty ? (
         // Nothing yet: Home as it will look, with a few made-up shelves, dimmed and out of reach.

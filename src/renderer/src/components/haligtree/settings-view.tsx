@@ -96,7 +96,7 @@ import { backedUpAgo, chooseBackupFolder } from '@/lib/backups'
 import { TimeField } from './time-field'
 import { LongNamesSetting, RecordingNames } from './long-names'
 import { MOOD_INK } from './mood'
-import { AccentSwatches, barChoices, BlurSample, boxPlaceChoices, boxScreenChoices, bubbleChoices, Choices, citeModeChoices, citeStyleChoices, Column, COLUMN_OF, CountSample, DarkFrame, DatesSample, DayHintsSample, DimLinesSample, dockChoices, folderChoices, FoldSample, handChoices, highlightChoices, IconColourSample, LineJumpSample, LineNumbersSample, linkChoices, ListPictureSample, LockSample, MarksSample, meaningChoices, menuIconChoices, MotionSample, OffersSample, paperChoices, PictureSample, pictureSizeChoices, pillSitsChoices, POSTCARD_BORDERS, postcardChoices, propsPlaceChoices, saveStarterTheme, SidebarLookChoice, SidebarSideChoice, SidebarStyleChoice, StepAsideSample, tagLookChoices, TalkSample, ThemeFileGuide, ThemeTiles, ThoughtBarSample, TidySample, timerShowsChoices, TitleTopSample, tocChoices, TranscribeSample, TypePauseSample, TypewriterSample, TypingSample, widthChoices, Win, Words } from './settings-show'
+import { AccentSwatches, barChoices, BlurSample, boxPlaceChoices, boxScreenChoices, bubbleChoices, Choices, citeModeChoices, citeStyleChoices, Column, COLUMN_OF, CountSample, DarkFrame, DatesSample, DayHintsSample, DimLinesSample, dockChoices, folderChoices, FoldSample, handChoices, highlightChoices, IconColourSample, LineJumpSample, LineNumbersSample, linkChoices, ListPictureSample, LockSample, MarksSample, meaningChoices, menuIconChoices, MotionSample, OffersSample, paperChoices, PictureSample, pictureSizeChoices, pillSitsChoices, POSTCARD_BORDERS, postcardChoices, propsPlaceChoices, saveStarterTheme, SidebarLookChoice, SidebarSideChoice, SidebarStyleChoice, StepAsideSample, tagLookChoices, TalkSample, ThemeFileGuide, ThemeTiles, ThoughtBarSample, TidySample, timerShowsChoices, TimeGoneSample, TitleTopSample, tocChoices, TranscribeSample, TypePauseSample, TypewriterSample, TypingSample, widthChoices, Win, Words } from './settings-show'
 import { useDeskAway } from '@/lib/desk-away'
 import { BookOpen as BookHeart, Brain, HardDrive, CircleHelp as LifeBuoy, ListTodo as ListChecks, Camera as Mountain, Brush as Palette, Pencil as PenLine, Sparkles, Volume2, X } from '@/components/ui/icons'
 import { APP_NAME, OLDER_CAPTURES } from '../../../../main/name'
@@ -1125,6 +1125,10 @@ export function SettingsView({ focus: asked, nonce }: { /** 'book:<id>' and 'boo
               on={(id) => id === (settings.goalsOnHome ?? 'off')} pick={(goalsOnHome) => set({ goalsOnHome: goalsOnHome as Settings['goalsOnHome'] })} />
           </Setting>
           {settings.goalsOnHome === 'chosen' && <HomeGoalRows settings={settings} />}
+          <Setting title="Time as dots" note="How far through the day, week, month and year you are, in the menu bar." more="As beads, or as plain bars." keywords="tempus menu bar day week month year dots bars progress">
+            <TempusSample dots={settings.tempusDots === true} />
+            <Switch checked={settings.tempusDots === true} onCheckedChange={(tempusDots) => set({ tempusDots })} />
+          </Setting>
           <Setting title="Marked days" note="The next three marked days in the menu bar's menu, with the days to go." more="A day is marked from its page, a right-click on any day, or !milestone in quick capture." keywords="marked days in the menu bar milestones marked days exam launch birthday menu bar countdown">
             <Switch checked={settings.milestonesInMenu !== false} onCheckedChange={(milestonesInMenu) => set({ milestonesInMenu })} />
           </Setting>
@@ -1322,6 +1326,10 @@ export function SettingsView({ focus: asked, nonce }: { /** 'book:<id>' and 'boo
         {focus && <SiteBlockGroup settings={settings} set={set} />}
 
         <Group section="Calendar" title="In the Journal">
+          <Setting title="Show the time gone in the Journal" note="The Journal shows how much of today, this week, this month and this year has gone." more="The same four bars as “Time gone” in the menu bar." keywords="home memento mori time gone percent day week month year progress">
+            <TimeGoneSample on={settings.homeTimeGone === true} />
+            <Switch checked={settings.homeTimeGone === true} onCheckedChange={(homeTimeGone) => set({ homeTimeGone })} aria-label="Show the time gone in the Journal" />
+          </Setting>
           <MoodSetting on={settings.dayMood !== false} set={set} />
           <Setting title="Where you wrote it" note="Each Journal entry keeps the town it was written in, from this Mac's own location." more="Off to start. Turning it on, macOS asks once whether Haligtree may use your location. The town is kept in your book and its name goes nowhere; the ✕ beside it on a day forgets it. With “Fill in the weather” on, today's weather is then asked for this rough spot (to about a kilometre) instead of your time zone's city; nothing else is sent. Only on a Mac." keywords="place location town where journal map day one">
             <Switch data-journal-place checked={settings.journalPlace === true} onCheckedChange={(journalPlace) => (set({ journalPlace }), journalPlace && void call('place:ask'))} aria-label="Where you wrote it" />

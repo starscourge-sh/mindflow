@@ -1,3 +1,5 @@
+import { useLive, haligtree, type Settings } from '@/lib/haligtree'
+import { TimeGone } from './time-gone'
 import { NowSlot } from './now-slot'
 import { StillWondering } from './questions-view'
 import { PowersLine } from './powers-view'
@@ -23,6 +25,7 @@ export function DayMoments({ onOpen, onView }: { onOpen?: (type: string, id: str
         {/* "It is evening. Close the day" is Home's, as are Tasks › Today's button, ⌘K and the menu (the owner, 5 Dec: the
             day page made lean). */}
       </NowSlot>
+      {settings?.homeTimeGone === true && <div className="mt-6"><TimeGone heading={<h2 className="text-body font-semibold">Time gone</h2>} /></div>}
     </div>
   )
 }

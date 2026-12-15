@@ -663,6 +663,7 @@ const DEFAULTS = {
   weekGoals: true,
   weekTasks: true,
   weekRead: true,
+  homeTimeGone: false,
   // Home's "Start here" card: on until turned off (its right-click, or Settings).
   homeStartHere: true,
   // This season's habits, ticked on Close the day: their names, in order.
@@ -670,6 +671,8 @@ const DEFAULTS = {
   closeDayAt: '18:00',
   // Tomorrow's first task, picked when the day was closed: it leads Today and the day brief that day.
   frog: null as { id: string; day: string } | null,
+  // The menu bar's day, week, month and year as rows of dots instead of bars.
+  tempusDots: false,
   // The book also kept as a real folder, ~/Documents/Haligtree/<book>/, as you write (book-folder.ts). Off until turned on.
   bookFolder: false,
   // How far back the Newest panel reaches, in days: changed only by its own − and + (Settings' slider was cut).
@@ -824,6 +827,7 @@ export const tuckRules = (): { on: boolean; showUntil: string; showFrom: string;
   const now = settings()
   return { on: now.goalTuck === true, showUntil: now.goalShowUntil, showFrom: now.goalShowFrom, between: now.goalBetween === 'tuck' ? 'tuck' : 'peek', inFocus: now.goalInFocus === 'peek' || now.goalInFocus === 'stay' ? now.goalInFocus : 'tuck', peekOut: now.goalPeekOut !== false }
 }
+export const tempusDots = (): boolean => settings().tempusDots === true
 
 /** Told when where a session's time shows changes: the bubble comes or goes. */
 /** The kinds of window that show in screen recordings, or not, each on its own. */
@@ -1826,7 +1830,7 @@ export function registerHaligtree(): void {
     if ('stickiesShown' in patch || 'stickiesFrosted' in patch) stickiesTold()
     if ('spellcheck' in patch || 'spellLanguages' in patch) spelling()
     if ('openAtLogin' in patch) atLogin()
-    if ('goalBeacon' in patch || Object.keys(patch).some((key) => /^goal(Tuck|Show|Between|InFocus|PeekOut)/.test(key))) goalsTold()
+    if ('goalBeacon' in patch || 'tempusDots' in patch || Object.keys(patch).some((key) => /^goal(Tuck|Show|Between|InFocus|PeekOut)/.test(key))) goalsTold()
     if ('focusShows' in patch || 'pillSits' in patch || 'focusTools' in patch) focusShowsTold()
     if ('inRecordings' in patch) recordingsTold()
     if ('appIcon' in patch) iconTold()

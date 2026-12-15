@@ -67,8 +67,8 @@ import { pageFor } from './pages'
 import { lineAt, menuOpenFor, onMenuShut, popupMenu, registerPopupMenu, type PopupLine } from './popup-menu'
 import { hintRoom, type HintSide } from './hint-room'
 import { registerLongNames } from './long-names'
-import { nameLongOn, aiStudyOn, activeSession, extendRunning, whenNudge, atLogin, badge, beaconDefault, tuckRules, blurOn, boxAutoHide, boxOneLine, boxPlacement, gate, motionOn, openGoals, registerHome, registerHaligtree, showStickies, stickyPrefs, wasTucked, toggleSafeMode, whenKeys, whenRecordings, whenIcon, appIcon, dockBadgeIs, recordingPrefs, type Recordings, type OpenGoal, whenSafeMode, whenStepAway, meetingSeen, quietSeen, whenGoals, setGoalBeacon, whenStickies, focusBubbleShown, focusToolsOn, whenFocusShows, pillInNotch, pillYields, sleepChoice, startLook, sunPlace } from './haligtree'
-import { daysLeft, percent, wayThrough } from './goal-days'
+import { nameLongOn, aiStudyOn, activeSession, extendRunning, whenNudge, atLogin, badge, beaconDefault, tuckRules, tempusDots, blurOn, boxAutoHide, boxOneLine, boxPlacement, gate, motionOn, openGoals, registerHome, registerHaligtree, showStickies, stickyPrefs, wasTucked, toggleSafeMode, whenKeys, whenRecordings, whenIcon, appIcon, dockBadgeIs, recordingPrefs, type Recordings, type OpenGoal, whenSafeMode, whenStepAway, meetingSeen, quietSeen, whenGoals, setGoalBeacon, whenStickies, focusBubbleShown, focusToolsOn, whenFocusShows, pillInNotch, pillYields, sleepChoice, startLook, sunPlace } from './haligtree'
+import { daysLeft, percent, tempus, wayThrough } from './goal-days'
 import { PEEK_OUT_MS, cardComesDown, peeksOut, restNow, type Rest } from './goal-tuck'
 import { cursorInBackground, cursorShown, sinceClick, tap, tapKinds, taps } from './haptic'
 import { fetchOutside, setOutsideAgent, isOutside } from './outside'
@@ -5512,6 +5512,110 @@ function createTray(): void {
   whenChanged(updateTray)
 }
 
+let tempusDrawn: { key: string; images: Electron.NativeImage[] } | null = null
+
+/** Draw the four Tempus rows in the main window's page, then put them in the menu. */
+async function drawTempus(key: string, rows: { label: string; share: number }[], dots: boolean, widest: string[]): Promise<void> {
+  const page = home && !home.isDestroyed() && homePainted ? home.webContents : null
+  if (!page) return
+  const urls = (await page.executeJavaScript(`(${tempusRows.toString()})(${JSON.stringify([rows, dots, widest])})`).catch(() => null)) as string[] | null
+  if (!urls?.length) return
+  tempusDrawn = { key, images: urls.map((url) => {
+    // Drawn at twice the size for a sharp Retina menu: said so, or the Mac shows it twice as big.
+    const image = nativeImage.createFromBuffer(Buffer.from(url.split(',')[1], 'base64'), { scaleFactor: 2 })
+    image.setTemplateImage(true)
+    return image
+  }) }
+  updateTray()
+}
+
+/**
+ * Run in a page: each row as a PNG as wide as the menu's widest words, in the
+ * menu's own font, black on clear so macOS can colour it as a template.
+ */
+function tempusRows([rows, dots, widest]: [{ label: string; share: number }[], boolean, string[]]): string[] {
+  const scale = 2
+  const font = '13px -apple-system, system-ui'
+  const measure = document.createElement('canvas').getContext('2d')!
+  measure.font = font
+  // Across the menu's full width, the percent at its right edge with the menu's
+  // own shortcuts; as tall as a line of menu text, so the menu's padding makes
+  // it a row like the others rather than a taller, blown-up one.
+  const width = Math.ceil(Math.max(260, ...widest.map((words) => measure.measureText(words).width)))
+  const height = 16
+  return rows.map(({ label, share }) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = width * scale
+    canvas.height = height * scale
+    const pen = canvas.getContext('2d')!
+    pen.scale(scale, scale)
+    pen.font = font
+    pen.textBaseline = 'middle'
+    pen.fillStyle = '#000'
+    pen.fillText(label, 0, height / 2)
+    // “83% gone”: the words say it is time used up, never a goal's progress.
+    const said = `${Math.round(share * 100)}% gone`
+    pen.textAlign = 'right'
+    pen.fillText(said, width, height / 2)
+    // The track runs from after the longest row name to before the widest percent.
+    const from = Math.max(...rows.map((row) => measure.measureText(row.label).width)) + 14
+    const to = width - measure.measureText('100% gone').width - 14
+    if (dots) {
+      const count = Math.max(8, Math.floor((to - from) / 11))
+      const lit = Math.round(share * count)
+      const step = (to - from) / count
+      for (let n = 0; n < count; n++) {
+        const x = from + step * n + step / 2
+        pen.beginPath()
+        pen.arc(x, height / 2, 3, 0, Math.PI * 2)
+        if (n < lit) {
+          pen.globalAlpha = 1
+          pen.fill()
+        } else {
+          pen.globalAlpha = 0.55
+          pen.lineWidth = 1.2
+          pen.stroke()
+        }
+      }
+    } else {
+      const bar = (end: number, alpha: number): void => {
+        pen.globalAlpha = alpha
+        pen.beginPath()
+        pen.roundRect(from, height / 2 - 2.5, Math.max(5, end - from), 5, 2.5)
+        pen.fill()
+      }
+      bar(to, 0.28)
+      if (share > 0) bar(from + (to - from) * share, 1)
+    }
+    pen.globalAlpha = 1
+    return canvas.toDataURL('image/png')
+  })
+}
+
+/**
+ * A bar for the menu, 80 by 6 points, drawn as a template image so macOS
+ * colours it to suit a light or dark menu: the part gone solid, the rest faint.
+ */
+function tempusBar(share: number): Electron.NativeImage {
+  const scale = 2
+  const [width, height] = [80 * scale, 6 * scale]
+  const radius = height / 2
+  const filled = Math.round(Math.min(1, Math.max(0, share)) * width)
+  const pixels = Buffer.alloc(width * height * 4)
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      // Rounded ends: how far a pixel's centre is inside the capsule, as cover.
+      const cx = Math.min(Math.max(x + 0.5, radius), width - radius)
+      const inside = radius - Math.hypot(x + 0.5 - cx, y + 0.5 - radius)
+      const cover = Math.min(1, Math.max(0, inside + 0.5))
+      const alpha = Math.round(cover * (x < filled ? 255 : 70))
+      pixels.writeUInt32LE(alpha << 24 >>> 0, (y * width + x) * 4)
+    }
+  }
+  const image = nativeImage.createFromBitmap(pixels, { width, height, scaleFactor: scale })
+  image.setTemplateImage(true)
+  return image
+}
 
 /**
  * The menu bar: how many reviews are due beside the icon, and "Safe" while
@@ -5602,6 +5706,9 @@ function updateTray(): void {
     if (image) (tray.setImage(image), (trayWorn = wear))
   }
   tray.setToolTip(`${SANDBOX ? `${APP_NAME} sandbox` : `${APP_NAME} · ${nameOf(here())}`}${tasks ? ` · ${plural(tasks, 'task')} due now` : ''}${due ? ` · ${due} to review` : ''}${safe ? ' · safe mode on' : ''}`)
+  // Tempus: how far through the day, week, month and year, each a drawn bar
+  // of one width, so the four line up whatever their words.
+  const time = tempus()
   const hidden = safe || gate().held
   const marked = nextMilestones()
   // The nearest three: the rest are a click away in the app.
@@ -5613,6 +5720,14 @@ function updateTray(): void {
     // taller and narrower, rather than one long line setting its width.
     return { label: name, sublabel: `${when}  ·  ${percent(wayThrough(goal.goalFrom, goal.goalAt))} of the time gone`, click: () => sendHome('goal', goal.id, undefined, 'window') }
   })
+  // Each row as one picture the menu's width: the unit at the left, the bar or
+  // dots across, the percent at the right edge. Drawn by a page, since the
+  // main process cannot set text; until it is, the plain bar stands in.
+  // Said as time passing, under a heading of their own, so they are never read as the goal's bars above.
+  const rows = (['day', 'week', 'month', 'year'] as const).map((unit) => ({ label: unit === 'day' ? 'Today' : `This ${unit}`, share: Math.round(time[unit] * 100) / 100 }))
+  const widest = [...goalItems.flatMap((item) => [item.label ?? '', item.sublabel ?? '']), 'Import from Obsidian or Notion…']
+  const tempusKey = JSON.stringify([rows, tempusDots(), widest])
+  if (tempusDrawn?.key !== tempusKey) void drawTempus(tempusKey, rows, tempusDots(), widest)
   // What the menu bar used to say beside its counts, each on its own line here.
   const now: Electron.MenuItemConstructorOptions[] = [
     ...(tasks ? [{ label: `${plural(tasks, 'task')} due now`, click: () => sendHome('view', 'today', undefined, 'window') }] : []),
@@ -5647,6 +5762,16 @@ function updateTray(): void {
       // A note apart from quick capture, as the File menu, the Dock and ⌥⌘. have it.
       { label: 'New note in a small window', accelerator: chordFor('⌥⌘.'), click: () => smallWindows?.open(null) },
       { label: 'Close the day…', click: () => inHome('haligtree:close-day') },
+      // How far through the day, week, month and year: a look away, not in the way.
+      {
+        label: 'Time gone',
+        submenu: (['day', 'week', 'month', 'year'] as const).map((unit, at) => {
+          const drawn = tempusDrawn?.key === tempusKey ? tempusDrawn.images[at] : null
+          // The words drawn in the picture, kept as its tooltip so a probe (and a reader) can find them.
+          const words = `${rows[at].label}  ${Math.round(rows[at].share * 100)}% gone`
+          return drawn ? { label: '', icon: drawn, enabled: false, toolTip: words } : { label: `${rows[at].label}: ${percent(time[unit])} gone`, icon: tempusBar(time[unit]), enabled: false, toolTip: words }
+        })
+      },
       // The book open now, ticked, and the way to each of the others.
       {
         label: SANDBOX ? 'Book: Sandbox' : `Book: ${nameOf(here())}`,
@@ -5689,7 +5814,7 @@ function updateTray(): void {
   if (process.env.HALIGTREE_QA_AWAY) (globalThis as { trayTitle?: string }).trayTitle = title
   if (process.env.HALIGTREE_QA_AWAY) (globalThis as { trayMenu?: unknown }).trayMenu = template.flatMap((item) => [item, ...((Array.isArray(item.submenu) ? item.submenu : []) as Electron.MenuItemConstructorOptions[])]).map((item) => ({ type: item.type ?? 'normal', label: item.label ?? '', sublabel: item.sublabel ?? '', toolTip: item.toolTip ?? '', enabled: item.enabled !== false, checked: item.checked === true, drawn: !!item.icon && !item.label }))
   // Told of every change, it builds the menu again only when what it says changed: a hundred moved to the Bin build it once, not a hundred times.
-  const shape = JSON.stringify([template, goals.slice(0, 3).map((goal) => goal.id)], (key, value) => (key === 'icon' ? !!value : value))
+  const shape = JSON.stringify([template, goals.slice(0, 3).map((goal) => goal.id), tempusDrawn?.key === tempusKey], (key, value) => (key === 'icon' ? !!value : value))
   if (shape === trayShape) return
   trayShape = shape
   const menu = Menu.buildFromTemplate(template)
