@@ -137,7 +137,8 @@ export function registerDaySky(): void {
   /**
    * Today's weather from MET Norway, when the person lets the app find it. Asked at most every three hours and a few
    * minutes (never on the hour), never before the last answer's Expires, longer after a 429 or 403; nothing loops.
-   * Under test or in the sandbox nothing is sent: HALIGTREE_QA_WEATHER may name a JSON file read as the answer.
+   * Under test nothing is sent (HALIGTREE_QA_WEATHER may name a JSON file read as the answer); the sandbox asks for its
+   * time zone's city, never the Mac's own spot.
    */
   let spot: { lat: string; lon: string } | null = null
   let filling = false
@@ -152,8 +153,12 @@ export function registerDaySky(): void {
   }
   fill = async (): Promise<void> => {
     const day = dayKey()
-    const fake = quiet() ? process.env.HALIGTREE_QA_WEATHER : undefined
-    if (filling || setting('journalWeather') === false || (quiet() && !fake)) return
+    // Under test nothing is sent (a JSON file may stand in for the answer). The sandbox does ask, for the time zone's
+    // city only: it is the book the app is shown in, and its Today stood with no weather under its name (the owner, 15
+    // Dec: "i remember telling you that i wanted the weather as subtext on the image").
+    const away = !!process.env.HALIGTREE_QA_AWAY
+    const fake = away ? process.env.HALIGTREE_QA_WEATHER : undefined
+    if (filling || setting('journalWeather') === false || (away && !fake)) return
     // Your own pick wins, so there is nothing to ask.
     if (db.prepare('select 1 from day_weather where day = ?').get(day) || Date.now() < notBefore) return
     filling = true
