@@ -29,12 +29,12 @@ import { MenuGlyph } from '@/components/ui/menu-icon'
  * readable over it.
  */
 
-export type Place = 'rest' | 'recap' | 'today' | 'focus'
+export type Place = 'rest' | 'recap' | 'today'
 
 /** About how wide each place's box is, over its height: the Day, Week and Month banners are a strip, Focus a window. */
-const ASPECT: Record<Place, number> = { today: 4, rest: 2.5, recap: 2.5, focus: 1.6 }
+const ASPECT: Record<Place, number> = { today: 4, rest: 2.5, recap: 2.5 }
 
-const SWITCH: Record<Place, keyof Settings> = { rest: 'sceneryRest', recap: 'sceneryRecap', today: 'sceneryToday', focus: 'sceneryFocus' }
+const SWITCH: Record<Place, keyof Settings> = { rest: 'sceneryRest', recap: 'sceneryRecap', today: 'sceneryToday' }
 
 /** The hour's moods: golden by day, dusk in the evening, night (or candlelight) after. */
 function moodsNow(hour = new Date().getHours()): Mood[] {
@@ -229,14 +229,6 @@ export function Scenery({ place, seed, mood, text = 'none', fade = false, wide =
   // A page's own cover (Change cover…), where its page has one; else the one picked for it.
   const own = place === 'today' ? ownScene(settings, scenes, seed) : null
   const scene = on ? (own ?? choose(scenes, `${seed}:${settings?.sceneryShuffle ?? 0}`, moods, wide)) : null
-  // Behind Focus the page steps aside for the painting: while one is there the root says so, and the page's own card
-  // turns clear (main.css). Without it the card covered the painting whole, and Focus looked like a plain page.
-  const behindFocus = place === 'focus' && !!scene
-  useEffect(() => {
-    if (!behindFocus) return
-    document.documentElement.setAttribute('data-focus-scene', '')
-    return () => document.documentElement.removeAttribute('data-focus-scene')
-  }, [behindFocus])
   // How far down the picture shows, as Notion's Reposition: being dragged now, or kept for the page.
   const y = useMovingY(place === 'today' ? seed : null) ?? (place === 'today' ? settings?.pageCovers?.[seed]?.y : undefined)
   // A picture decoded once this session shows at once after that: coming back
@@ -688,7 +680,7 @@ const ALL_MOODS: Mood[] = ['day', 'dusk', 'night', 'interior']
  * decoded one at a time off the page's thread, so opening any of them draws the painting whole in its first frame.
  * Nothing is fetched from outside: they are the copies main already keeps on this Mac.
  */
-function usePaintingsAhead(): void {
+export function usePaintingsAhead(): void {
   const { settings, scenes } = useScenery()
   const on = !!settings?.scenery && !!settings.sceneryToday
   const shuffle = settings?.sceneryShuffle ?? 0
@@ -724,24 +716,6 @@ function usePaintingsAhead(): void {
     return () => void ((gone = true), stop())
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on, list, shuffle, today])
-}
-
-/**
- * Behind Focus (⇧⌘F): a scene filling the window, dimmed far enough that the
- * words over it read as well as on the plain page. Only while focus is on.
- */
-export function FocusScenery(): React.JSX.Element | null {
-  // Mounted for the window's whole life: the place the paintings are got ready from.
-  usePaintingsAhead()
-  const [on, setOn] = useState(() => document.documentElement.dataset.focus === 'on')
-  useEffect(() => {
-    const watch = new MutationObserver(() => setOn(document.documentElement.dataset.focus === 'on'))
-    watch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-focus'] })
-    return () => watch.disconnect()
-  }, [])
-  if (!on) return null
-  // Words can be anywhere in focus, so the whole window is dimmed for them.
-  return <Scenery place="focus" seed={`focus:${dayOf()}`} text="all" className="fixed inset-0 -z-10" />
 }
 
 /**

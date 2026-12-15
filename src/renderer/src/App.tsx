@@ -41,7 +41,7 @@ import { ReviewView } from './components/haligtree/review-view'
 import { SessionFooter } from './components/haligtree/session-footer'
 import { afterPaint, shownName, unloaded, useAppearance, useInboxDays, useLive, warmLive } from './lib/haligtree'
 import { allRecorded, moveOldRecordable, recordAll } from './lib/recordings'
-import { BackToTop, Empty, Island, Kbd, Remembered, Strip, StripSlot, typing, useListKeys, useReadKey, useSmooth, FocusNote, useFocusMode, startAt, quietly } from './components/haligtree/ui'
+import { BackToTop, Empty, Island, Kbd, Remembered, Strip, StripSlot, typing, useListKeys, useReadKey, useSmooth, startAt, quietly } from './components/haligtree/ui'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './components/ui/tooltip'
 import { cn } from '@/lib/cn'
 import { Count, Rolling, Toaster, Typed, refuse, sayNow, toast, whyFailed } from './components/haligtree/ui'
@@ -139,7 +139,7 @@ const VOICE_CHOICES: RoundChoice[] = [
 import { useStoredFlag } from '@/lib/use-stored-flag'
 import { ShortcutSheet } from '@/components/haligtree/shortcut-sheet'
 import { WordNotes } from '@/components/haligtree/term'
-import { FocusScenery, Rest } from './components/haligtree/scenery'
+import { Rest } from './components/haligtree/scenery'
 import { brief, dayjs, num, plural, wrapNow } from '../../main/dates'
 import { readTask } from '../../main/task-words'
 import { holdKeys, useLesson, useWelcomePlaceholder, useWelcoming } from './lib/welcome-box'
@@ -611,8 +611,6 @@ export default function App(): React.JSX.Element {
   // use here leaves them out itself.
   const captures = useCaptures(true)
   useAppearance()
-  // Focus: only the writing, until ⇧⌘F again.
-  const focus = useFocusMode('prompt')
   // Once a launch, a little after it: links still bare become cards, and
   // cards whose pictures live on their sites keep a copy.
   useEffect(() => void setTimeout(cardsUp, 5000), [])
@@ -2638,8 +2636,6 @@ export default function App(): React.JSX.Element {
         />
       )}
       </AnimatePresence>
-      <FocusNote />
-      <FocusScenery />
       <Header panel={panel} drawn={panelDrawn} onExpanded={setExpandedBox} onPanel={SMALL ? undefined : () => setPanel(!panelWanted.current)} onBrowse={SMALL ? () => (chime('tap'), setSearching('notes')) : undefined} onAutoSize={SMALL && small && !small.auto ? () => (chime('on'), setSmallSwitch({ auto: true })) : undefined} nav={trail.stack.length > 1 && (
         // Back and forward, joined in one pill as Safari and Raycast do it.
         <span className="mf-segs ml-3 self-center rounded-full shrink-0 border border-foreground/15 [&_svg]:size-3">
@@ -2735,11 +2731,11 @@ export default function App(): React.JSX.Element {
       <ResizablePanelGroup
         orientation="horizontal"
         className="w-full h-full"
-        style={!focus && panelDrawn ? { width: '100%', minWidth: BOX_WIDTH + PANEL_WIDTH, alignSelf: 'flex-start' } : undefined}
+        style={panelDrawn ? { width: '100%', minWidth: BOX_WIDTH + PANEL_WIDTH, alignSelf: 'flex-start' } : undefined}
       >
         <ResizablePanel
-          defaultSize={!focus && panelDrawn ? `${BOX_WIDTH}px` : '100%'}
-          minSize={!focus && panelDrawn ? '50%' : '100%'}
+          defaultSize={panelDrawn ? `${BOX_WIDTH}px` : '100%'}
+          minSize={panelDrawn ? '50%' : '100%'}
           className="h-full w-full"
         >
           {/* Behind a glance tab's line the writing waits, kept as it is and out of sight. */}
@@ -3048,14 +3044,14 @@ export default function App(): React.JSX.Element {
             </div>
             {/* Where else it could go, the questions kept in view and the open goals, on
                 one quiet line, and only once a few words are written: an empty box asks nothing. */}
-            {started && !plus && !focus && !lesson && textOf(body).trim().split(/\s+/).length >= 3 && (
+            {started && !plus && !lesson && textOf(body).trim().split(/\s+/).length >= 3 && (
               <div data-under-tall-toast><BoxOffers quietAsk={plan?.kind === 'todo' || !!loneQuestion(plan, boxText)} words={textOf(body)} linked={JSON.stringify(body)} all={offersAll} onHidden={setOffersHidden} onClue={clueToPinned} onLog={logToGoal} onAsk={keepAsQuestion} onTag={tagFromBox} author={saidOffer} onSaid={takePageSaid} /></div>
             )}
             {/* A hint: a glance at something you wrote once, while you are here to write. Usually empty. In a
                 note's own window it sits at the foot of the card; in quick capture, in the room above it (below). */}
             {!window.api.room.left && (
               <div data-chrome data-under-tall-toast data-hint-foot className="px-[4.75rem]">
-                {!focus && !lesson && <HintCard onOpen={openAny} />}
+                {!lesson && <HintCard onOpen={openAny} />}
               </div>
             )}
             </motion.div>
@@ -3072,7 +3068,7 @@ export default function App(): React.JSX.Element {
             )}
             {/* Quick capture's hint, out of the card: above its top left edge, beside the round controls, never
                 over them. Kept while it waits (the pill, a menu, ⌘K, recording, reading) and gone at the first word. */}
-            {!!window.api.room.left && !focus && !lesson && (
+            {!!window.api.room.left && !lesson && (
               <HintRoom away={started || pill || recording || !!reading || !!searching}>
                 <HintCard onOpen={openAny} />
               </HintRoom>
@@ -3143,11 +3139,11 @@ export default function App(): React.JSX.Element {
           <SourceDrawer open={source} doc={body} onOpenChange={setSource} />
           {editing && <DetailsDrawer open={details} id={editing.id} captures={captures} onOpenChange={setDetails} onOpen={openAny} />}
           {/* No list in sight (the pill, the box with its panel shut): F, off the writing, still opens the Inbox's Display, as a sheet over the box. */}
-          {(focus || !panelDrawn) && !welcoming && <InboxDisplay captures={captures} onOpen={setSheetUp} />}
+          {!panelDrawn && !welcoming && <InboxDisplay captures={captures} onOpen={setSheetUp} />}
         </ResizablePanel>
 
-        {!focus && panelDrawn && <ResizableHandle withHandle />}
-        {!focus && panelDrawn && (
+        {panelDrawn && <ResizableHandle withHandle />}
+        {panelDrawn && (
           <ResizablePanel defaultSize={`${PANEL_WIDTH - 1}px`} minSize="30%">
             <SidePanel tab={tab} setTab={setTab} captures={captures} editing={editing?.id} onOpen={(id, quiet) => openCapture(id, false, quiet)} onOpenAny={openAny} reading={reading?.id} onRead={(items, start) => setReadList({ items, start })} />
           </ResizablePanel>

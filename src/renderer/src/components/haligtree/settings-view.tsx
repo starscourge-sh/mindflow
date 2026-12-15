@@ -1029,8 +1029,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           {([
             ['sceneryRest', 'When there is nothing to do', 'A wide picture when the Inbox is empty, review is done and nothing is due.', 'empty inbox zero review done'],
             ['sceneryToday', 'Journal', "A painted picture at the top of each day's, week's and month's page.", 'banner header day daily'],
-            ['sceneryRecap', 'Recaps', 'Each page of a month or year recap over its own picture.', 'wrapped month year'],
-            ['sceneryFocus', 'Focus', 'Behind ⇧⌘F Focus, dimmed so the words read as well as on a plain page.', 'read mode focus backdrop']
+            ['sceneryRecap', 'Recaps', 'Each page of a month or year recap over its own picture.', 'wrapped month year']
           ] as const).map(([key, title, note, keywords]) => (
             <Setting key={key} off={!settings.scenery && <Needs what="Scenery" turnOn={() => set({ scenery: true })} />} title={title} note={note} keywords={`scenery pictures ${keywords}`}>
               <Switch disabled={!settings.scenery} checked={settings[key] !== false} onCheckedChange={(on) => set({ [key]: on })} />

@@ -8,7 +8,6 @@
 //   Review: Grades "2", and a turned card offers two grades; "4" again.
 //   Tasks: Focus timer on, and ⌘K offers "I have 15 minutes…", whose sheet (Fits) lists what fits; off, and it is gone.
 //   Calendar: a second time zone, Tokyo, and the Calendar's week has its column; off, and it goes.
-//   Scenery: Focus (⇧⌘F) has its painting behind it; "Focus" under Where they show off, and it has none.
 //   Sound: Sounds off, Volume says it needs Sounds and a click plays nothing; "Turn on" from that row, and a click plays.
 //   Keys: Go to Inbox moved from G I to G X: G X goes there, the shortcut sheet (?) says G X, G I no longer does; Reset.
 //   Unused files: "Find them" opens its sheet, Esc closes it.
@@ -261,63 +260,6 @@ try {
   await h.locator('[data-zone-switch]').first().click(); await wait(600)
   await goKeys(['g', 'c'])
   check('…off, and the week has one column of hours', !(await shown('[data-cal-zone-name]')))
-
-  // ── Scenery: the painting behind Focus ──
-  const focusOn = () => h.evaluate(() => document.documentElement.dataset.focus === 'on')
-  const focusKey = async () => { await h.evaluate(() => document.activeElement?.blur?.()); await h.keyboard.press('Meta+Shift+f'); await wait(1500) }
-  // How much the empty part of the page beside the note varies, read from a picture of it: a plain page is one colour,
-  // a painting behind it is not (a painting drawn under a card that covers it is not seen).
-  const spread = async () => {
-    const size = await h.evaluate(() => ({ w: innerWidth, h: innerHeight }))
-    const png = await h.screenshot({ clip: { x: Math.round(size.w * 0.78), y: Math.round(size.h * 0.3), width: Math.round(size.w * 0.15), height: Math.round(size.h * 0.4) } })
-    return h.evaluate(async (data) => {
-      const img = new Image()
-      img.src = `data:image/png;base64,${data}`
-      await img.decode()
-      const canvas = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height })
-      const ctx = canvas.getContext('2d')
-      ctx.drawImage(img, 0, 0)
-      const px = ctx.getImageData(0, 0, img.width, img.height).data
-      const lum = []
-      for (let i = 0; i < px.length; i += 16) lum.push(0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2])
-      const mean = lum.reduce((a, b) => a + b, 0) / lum.length
-      return Math.round(Math.sqrt(lum.reduce((a, b) => a + (b - mean) ** 2, 0) / lum.length) * 10) / 10
-    }, png.toString('base64'))
-  }
-  await openNote()
-  await focusKey()
-  const painted = await until(() => shown('[data-scene="focus"][data-painted]'), 5000)
-  await wait(800)
-  const behind = await spread()
-  // Seen beside the note: the strip right of it varies as a painting does (a plain page measures 0 here, below; the
-  // veil keeps the words readable, so the painting is faint: 2.4 on one day's painting, 1.5 on a darker one, 13 Dec; the
-  // painting changes daily, so the floor asks only that it shows at all, well clear of the plain page's 0). What lies over
-  // it, when it does not show.
-  const over = behind > 3 ? [] : await h.evaluate(() => {
-    const x = innerWidth * 0.85, y = innerHeight * 0.5
-    return [...document.querySelectorAll('body *')].filter((one) => {
-      const box = one.getBoundingClientRect(); const css = getComputedStyle(one)
-      const solid = !/rgba\(0, 0, 0, 0\)|transparent/.test(css.backgroundColor) || css.backgroundImage !== 'none'
-      return box.left <= x && box.right >= x && box.top <= y && box.bottom >= y && (solid || one.dataset.scene || css.opacity !== '1' || css.visibility !== 'visible')
-    }).map((one) => { const css = getComputedStyle(one); return `${one.tagName.toLowerCase()}${one.dataset.scene ? `[scene=${one.dataset.scene}]` : ''}${one.hasAttribute('data-pane-card') ? '[pane-card]' : ''}.${String(one.className).slice(0, 40)} bg=${css.backgroundColor} img=${css.backgroundImage.slice(0, 20)} op=${css.opacity} vis=${css.visibility} z=${css.zIndex}` }).slice(0, 14)
-  })
-  if (over.length) console.log('focus layers, top of the page last:\n  ' + over.join('\n  '))
-  check('Scenery: ⇧⌘F Focus has its painting behind the note, seen beside it', (await focusOn()) && painted && behind > 0.8, JSON.stringify({ painted, behind, over }))
-  await focusKey()
-  check('…⇧⌘F again leaves Focus, and the painting goes', !(await focusOn()) && !(await shown('[data-scene="focus"]')))
-  await openSettings()
-  await section('Scenery')
-  await switchOf('Focus').click(); await wait(600)
-  await openNote()
-  await focusKey()
-  await wait(800)
-  const bare = await spread()
-  check('…"Focus" under Where they show off: Focus with no painting, a plain page', (await focusOn()) && !(await shown('[data-scene="focus"]')) && bare < 1.5, `spread ${bare}`)
-  await focusKey()
-  await openSettings()
-  await section('Scenery')
-  await switchOf('Focus').click(); await wait(600)
-  check('…and on again', await on('Focus'))
 
   // ── Sound ──
   await section('Sound')

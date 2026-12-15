@@ -508,7 +508,6 @@ const DEFAULTS = {
   sceneryRest: true,
   sceneryRecap: true,
   sceneryToday: true,
-  sceneryFocus: true,
   sceneryTime: true,
   sceneryDim: 0.5,
   // A fine moving film grain over every painting.

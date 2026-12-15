@@ -1,4 +1,5 @@
 import { ArchiveView } from './components/haligtree/archive-view'
+import { usePaintingsAhead } from './components/haligtree/scenery'
 import { movedOn } from '@/lib/to-bin'
 import { detailsShown, showDetails } from '@/lib/reading'
 import { deskAwayAction, useDeskAway } from '@/lib/desk-away'
@@ -90,10 +91,9 @@ import { matrixOnAll } from './components/haligtree/matrix-view'
 import { comingBack } from '@/lib/note-place'
 import { bucket, onToday, onTodayIn, picked, taskName } from './lib/tasks'
 import { stickOnDesktop } from './components/haligtree/sticky-note'
-import { AskKey, Count, Kbd, POP_ISLANDS, Toaster, sayNow, toast, refuse, typing, HELD, FocusNote, useFocusMode, SoundToggle, quietly, askSure } from './components/haligtree/ui'
+import { AskKey, Count, Kbd, POP_ISLANDS, Toaster, sayNow, toast, refuse, typing, HELD, SoundToggle, quietly, askSure } from './components/haligtree/ui'
 import { shownName } from '@/lib/haligtree'
 import { GrowFrom } from './components/haligtree/grow-from'
-import { FocusScenery } from './components/haligtree/scenery'
 import { TooltipProvider } from './components/ui/tooltip'
 import { SidePeek } from './components/haligtree/page-peeks'
 import { MenuPeek } from './components/haligtree/menu-peeks'
@@ -696,6 +696,8 @@ export function Home(): React.JSX.Element {
   useEscapeLeavesEditor()
   // The Bin's paper made ready while the app is idle (lib/fly-home.ts).
   useEffect(warmBin, [])
+  // The Journal's next paintings decoded while the app is idle (scenery.tsx); Focus's painting used to host it.
+  usePaintingsAhead()
   // Back after hours away: what came due, said once (lib/back-line.ts).
   useBackLine()
   // A task in your Mac's Reminders kept ticked in step (lib/reminders.ts).
@@ -1327,7 +1329,6 @@ export function Home(): React.JSX.Element {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
   useAppearance()
-  useFocusMode('home')
   // ⌘K: notes and every action. ⌘P, Obsidian's quick open: notes only. ⌃⌥⌘S from anywhere: ⌘K on “Start focus”'s lengths.
   const [searching, setSearching] = useState<false | 'all' | 'notes' | 'focus'>(false)
   // What an @ link to a person searches for: every note with their words.
@@ -2601,8 +2602,6 @@ export function Home(): React.JSX.Element {
       <SortSheet />
       <ReadSheet />
       <SandboxHost />
-      <FocusNote />
-      <FocusScenery />
       <WrapSheet />
       {/* A digest just out lands in the sidebar's corner, where achievements land, while Home (which has it as its hero) is not on show. */}
       <WrapCorner hidden={split.panes.some((pane) => onShow(pane).id === 'home')} />
