@@ -1,5 +1,5 @@
 # Was com.starskourge.vigil until the rename: macOS knows an app by this, so a
-# packaged build asks once more for every permission (calendar, camera, Notes).
+# packaged build asks once more for every permission (calendar, Notes).
 appId: com.starskourge.haligtree
 # The name people see; src/main/name.ts says it inside the app.
 productName: Haligtree
@@ -81,7 +81,6 @@ mac:
     NSLocationWhenInUseUsageDescription: Haligtree keeps the town you wrote a Journal entry in, only if you turn that on. The place stays on this Mac.
     NSBluetoothAlwaysUsageDescription: null
     NSBluetoothPeripheralUsageDescription: null
-    NSCameraUsageDescription: Haligtree uses the camera only when you snap something you are holding, a page or a sketch, into the log of the task you are focused on. Nothing is recorded or sent anywhere.
     NSDocumentsFolderUsageDescription: Haligtree opens only the folders you choose in Documents, such as an Obsidian vault to bring in or a folder of pictures.
     NSDownloadsFolderUsageDescription: Haligtree opens only the folders you choose in Downloads, such as a folder of pictures.
     NSCalendarsUsageDescription: Haligtree reads your calendar's events to show them on Today and the week. It never changes them.

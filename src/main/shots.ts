@@ -8,23 +8,15 @@ import { outQuart, tween } from './sticky-place'
 
 /**
  * Pictures Haligtree takes for you: a screenshot of a screen without any of
- * Haligtree's own windows in it, and the camera for a selfie in a session's log.
- * Both need a macOS permission, asked for the way macOS expects; refused,
+ * Haligtree's own windows in it. It needs a macOS permission, asked for the way macOS expects; refused,
  * the window says so in plain words and offers the Privacy settings.
  *
- * For test runs, which have no camera or screen to look at:
- * HALIGTREE_QA_FAKE_SCREEN=1 answers with a made-up picture of a desktop, and
- * HALIGTREE_QA_FAKE_CAMERA=1 hands the windows Chromium's own pretend camera.
- * Either set to "denied" answers as a refused permission does.
+ * For test runs, which have no screen to look at:
+ * HALIGTREE_QA_FAKE_SCREEN=1 answers with a made-up picture of a desktop;
+ * set to "denied" it answers as a refused permission does.
  */
 
 const FAKE_SCREEN = process.env.HALIGTREE_QA_FAKE_SCREEN
-const FAKE_CAMERA = process.env.HALIGTREE_QA_FAKE_CAMERA
-// Chromium's pretend camera, with no "allow" question: set before the app is ready.
-if (FAKE_CAMERA && FAKE_CAMERA !== 'denied') {
-  app.commandLine.appendSwitch('use-fake-device-for-media-stream')
-  app.commandLine.appendSwitch('use-fake-ui-for-media-stream')
-}
 
 /** Refused: `asked` when macOS has just asked; `restart` when allowed since Haligtree started, so usable once it starts again. */
 type ScreenShot = { png: Buffer; app: string } | { denied: true; asked: boolean; restart?: boolean; /** The picture came back black: macOS let the call through but showed nothing. */ blank?: boolean }
@@ -293,16 +285,5 @@ export async function shootArea(box: BrowserWindow | null): Promise<ScreenShot |
 /** The screen a window is on. */
 export const displayOf = (win: BrowserWindow | null): Display => (win && !win.isDestroyed() ? screen.getDisplayMatching(win.getBounds()) : screen.getPrimaryDisplay())
 
-/** The camera, asked for once the way macOS asks; 'granted' or 'denied'. */
-export async function cameraAccess(): Promise<'granted' | 'denied'> {
-  if (FAKE_CAMERA) return FAKE_CAMERA === 'denied' ? 'denied' : 'granted'
-  if (process.platform !== 'darwin') return 'granted'
-  const now = systemPreferences.getMediaAccessStatus('camera')
-  if (now === 'granted') return 'granted'
-  if (now !== 'not-determined') return 'denied'
-  return (await systemPreferences.askForMediaAccess('camera').catch(() => false)) ? 'granted' : 'denied'
-}
-
-/** macOS's Privacy settings, at the camera's page or the screen's. */
-export const privacySettings = (what: 'camera' | 'screen'): Promise<void> =>
-  shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?Privacy_${what === 'camera' ? 'Camera' : 'ScreenCapture'}`)
+/** macOS's Privacy settings, at Screen Recording's page. */
+export const privacySettings = (): Promise<void> => shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture')
