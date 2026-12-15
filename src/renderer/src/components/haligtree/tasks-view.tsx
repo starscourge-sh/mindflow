@@ -2366,7 +2366,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
               ...(mode === 'today' ? [{ label: 'Top tasks', field: <TopCountChips value={top} onChange={(topTasks) => void haligtree.setSettings({ topTasks })} /> }] : []),
               ...(focusTools ? [{ label: 'I have 15 min', hint: 'What fits in the time you have, to start one', run: () => openFits() }] : []),
               { label: 'Stick Today on the desktop', run: () => stickOnDesktop('today', 'today') },
-              { label: 'Fresh start: every open task into Maybe', run: freshStart }
+              { label: 'Move every open task to Maybe', run: freshStart }
             ] }
           ]} />
         </span>

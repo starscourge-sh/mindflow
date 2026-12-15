@@ -28,8 +28,8 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^(unfold|expand all)\b|^open the cards it folded/i, ChevronsUpDown],
   // "Folder" as a way to group a list: the folder, never the fold's chevrons its first letters once matched.
   [/^folder$/i, Folder],
-  // Tasks' "Fresh start: every open task into Maybe": a new start growing, never a task's tick.
-  [/^fresh start/i, Sprout],
+  // Tasks' "Move every open task to Maybe": a new start growing, never a task's tick or a move into a folder.
+  [/^move every open task to maybe/i, Sprout],
   [/^painted$/i, Brush],
   // A sticker's own menu (extensions/stickers.tsx): raised over its neighbours, peeled off the note, or its shelf row removed.
   [/^bring forward$/i, ArrowUp],
