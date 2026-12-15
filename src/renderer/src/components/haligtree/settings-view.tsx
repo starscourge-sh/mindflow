@@ -169,6 +169,17 @@ function BoxPanelSetting({ oneLine }: { oneLine: boolean }): React.JSX.Element {
 /** A slider's value beside it: one width for every slider, so the sliders line up down a section. */
 const SLIDER_VALUE = 'w-24 text-right tabular-nums'
 
+/** A page's address said short: its site, then as much of its path as fits. */
+const shortPage = (url: string): string => {
+  try {
+    const { hostname, pathname } = new URL(url)
+    return `${hostname.replace(/^www\./, '')}${pathname === '/' ? '' : pathname}`
+  } catch {
+    return url
+  }
+}
+
+/** The apps and pages notes came from, most first: shown under "Where your notes come from" while it is on. */
 /**
  * Under “Keep the words you had picked”, once it is on: whether the Mac lets Haligtree read them. Asked once as it is
  * switched on (the Mac's own question); refused, a line says so with the way to allow it. Read again as you come back.
@@ -187,6 +198,37 @@ function PickedAccess(): React.JSX.Element | null {
       Your Mac does not let Haligtree read picked words yet. Allow it under Privacy & Security, Accessibility.
       <Button variant="outline" size="sm" className="h-6 px-2 text-xs" onClick={() => (chime('tap'), void window.api.haligtree('box:picked-access', 'open'))}>Open Accessibility…</Button>
     </span>
+  )
+}
+
+function FromStat(): React.JSX.Element {
+  const stat = useLive(haligtree.captureFromStat, null as { apps: { name: string; n: number }[]; pages: { url: string; n: number }[] } | null, [], ['capture'])
+  if (!stat) return <div className="h-6" />
+  if (!stat.apps.length && !stat.pages.length) {
+    return <p data-from-stat="empty" className="animate-in fade-in text-meta text-muted-foreground">No note has an app or page kept with it yet. The next one saved in quick capture counts here.</p>
+  }
+  const column = (title: string, rows: { key: string; label: string; n: number; href?: string }[]): React.JSX.Element => (
+    <div className="min-w-0">
+      <div className="mb-1 text-meta font-medium text-(--mf-muted-strong)">{title}</div>
+      {rows.length ? (
+        <ol className="flex flex-col">
+          {rows.map((row) => (
+            <li key={row.key} className="flex items-baseline justify-between gap-3 py-0.5">
+              <span className="min-w-0 truncate text-body text-foreground" title={row.href ?? row.label}>{row.label}</span>
+              <span className="shrink-0 text-meta tabular-nums text-muted-foreground">{row.n.toLocaleString()} {row.n === 1 ? 'note' : 'notes'}</span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="text-meta text-muted-foreground">None yet: a page is kept only from a browser you let quick capture read.</p>
+      )}
+    </div>
+  )
+  return (
+    <div data-from-stat className="animate-in fade-in grid gap-x-8 gap-y-4 sm:grid-cols-2">
+      {column('Apps', stat.apps.map((app) => ({ key: app.name, label: app.name, n: app.n })))}
+      {column('Pages', stat.pages.map((page) => ({ key: page.url, label: shortPage(page.url), n: page.n, href: page.url })))}
+    </div>
   )
 }
 
@@ -1391,6 +1433,10 @@ export function SettingsView({ focus: asked, nonce }: { /** 'book:<id>' and 'boo
         </Group>
 
         <Group section="Writing" title="With each capture">
+          <Setting title="Where your notes come from" note="Counts which app and web page each note saved in quick capture came from." more="Off to start. Each note keeps the app and page on its chip already, and × in quick capture leaves them off that note. A private browser window is never read, so its pages are never kept or counted. Nothing leaves this Mac." keywords="apps links pages websites sites stat statistics source from capture where browser private incognito count"
+            below={settings.captureApps === true && <FromStat />}>
+            <Switch checked={settings.captureApps === true} onCheckedChange={(captureApps) => set({ captureApps })} />
+          </Setting>
           <Setting title="Keep the words you had picked" note="A note saved in quick capture keeps the words you had picked in the app or page you were in, shown in its details." more="Off to start. It needs your Mac's Accessibility permission, asked once as you switch it on. A private browser window is never read, and × in quick capture leaves the app, the page and the words off that note. The page's saved address then opens at those words, lit. For a video (YouTube, Vimeo, Twitch) it also opens at the second you were at, when your browser lets Haligtree ask the player: in Chrome, Arc and Dia turn on “Allow JavaScript from Apple Events” under View, then Developer; in Safari, under Develop. Nothing leaves this Mac." keywords="selection selected picked highlighted words text context capture from app page browser accessibility private incognito video moment time youtube javascript apple events"
             below={settings.captureSelection === true && <PickedAccess />}>
             <Switch checked={settings.captureSelection === true} onCheckedChange={(captureSelection) => {
