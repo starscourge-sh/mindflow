@@ -77,7 +77,7 @@ export function matrixOnAll(): void {
   const key = 'view:tasks:alltasks'
   let kept = {}
   try { kept = JSON.parse(localStorage.getItem(key) ?? '{}') } catch { kept = {} }
-  const view = { sort: 'manual', group: 'when', filter: {}, ...kept, group: 'matrix' }
+  const view = { sort: 'manual', filter: {}, ...kept, group: 'matrix' }
   try { localStorage.setItem(key, JSON.stringify(view)) } catch { /* not kept, still applied */ }
   window.dispatchEvent(new CustomEvent('haligtree:view', { detail: { key, view } }))
 }
