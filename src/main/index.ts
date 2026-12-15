@@ -3123,18 +3123,21 @@ const peekingOut = new Map<string, number>()
 /**
  * The desk's one stack: every card folded is a tab, and all of them stand in one column at the screen's edge (the
  * right to start), from STACK_TOP down: Today first, then the goals nearest first, then the notes most lately touched,
- * and under the last a “+” for a new note. As the reference's stickies are (work-waiting 81): at rest each tab is a
- * thin strip of its colour against the edge; the pointer coming near the stack slides them all out into upright tabs,
- * each with its name set sideways (desk-pill.tsx, told by stackNear). A tab is TAB_W wide and TAB_H tall, TAB_GAP
- * from the next, flush with the edge. Its window keeps clear room on its inner side and above and below for its lift,
- * which lets clicks through to the app behind (lib/clear-room.ts) and hears the pointer coming near.
+ * and under the last a “+” for a new note. At rest each tab is a small capsule of its colour standing just in from the
+ * edge (REST_W of the screen is all it takes); the pointer coming near the stack slides them all out as rounded cards,
+ * each with its mark and its name set level, one row under another like bookmarks (desk-pill.tsx, told by stackNear).
+ * A tab's row is TAB_W wide (room for its card at its widest) and TAB_H tall, TAB_GAP from the next, against the edge.
+ * Its window keeps clear room on its inner side and above and below for the card's shadow, which lets clicks through
+ * to the app behind (lib/clear-room.ts); only the edge and the card itself count as the pointer near (card-pointer.ts).
  */
-const TAB_W = 26
-const TAB_H = 104
-const TAB_GAP = 4
-const TAB_ROOM = { side: 10, top: 4, bottom: 6 }
+const TAB_W = 240
+const TAB_H = 36
+const TAB_GAP = 6
+const TAB_ROOM = { side: 18, top: 6, bottom: 16 }
+/** What a tab takes of the screen at rest, its capsule and the edge beside it: open cards and new ones keep clear of it. */
+const REST_W = 14
 /** The “+” under the last tab: its height, and so how much longer the last tab's window is. */
-const PLUS_H = 24
+const PLUS_H = 34
 const STACK_TOP = 0.18
 /**
  * Where the stack stands: its edge, its first pill's top, and its screen. The right edge 18% down the main screen to
@@ -3280,7 +3283,8 @@ function stackPlaces(): { area: Electron.Rectangle; at: Map<string, Electron.Rec
   const wanted = Math.max(area.y + TAB_GAP, Math.min(stackTop ?? area.y + Math.round(area.height * STACK_TOP), area.y + area.height - TAB_GAP - tall))
   // Never over an open card's words: the stack's band steps below any card standing in its column, where there is
   // room; with none, it stays where it was wanted.
-  const column = stackSide === 'right' ? { x: area.x + area.width - TAB_W - TAB_ROOM.side, right: area.x + area.width } : { x: area.x, right: area.x + TAB_W + TAB_ROOM.side }
+  // The band the stack stands in at rest, its capsules: slid out, its cards pass over what is beside them for a moment.
+  const column = stackSide === 'right' ? { x: area.x + area.width - REST_W, right: area.x + area.width } : { x: area.x, right: area.x + REST_W }
   const cards = [...stickies].filter(([key, win]) => !win.isDestroyed() && win.isVisible() && !peeking.has(key) && !fromPill.has(key))
     .map(([key, win]) => cardOf(win.getBounds(), insetOf(key)))
     .filter((one) => one.x < column.right && one.x + one.width > column.x)
@@ -3343,7 +3347,7 @@ ipcMain.on('stack:new-note', (event) => {
   const plusY = at.y + at.height - PLUS_H
   const y = Math.max(area.y, Math.min(plusY - Math.round(size.height / 3), area.y + area.height - size.height))
   const x = stackSide === 'right' ? Math.round(area.x + area.width * 0.62 - size.width / 2) : Math.round(area.x + area.width * 0.38 - size.width / 2)
-  arriveFrom.set(key, { x: stackSide === 'right' ? at.x - size.width + TAB_W : at.x, y: plusY - Math.round(size.height / 2) })
+  arriveFrom.set(key, { x: stackSide === 'right' ? at.x + at.width - size.width : at.x, y: plusY - Math.round(size.height / 2) })
   byHand(key)
   handStuck.add(key)
   stick('capture', id, true, { x: x + room, y: y + room, width: size.width - 2 * room, height: size.height - 2 * room })
@@ -3530,7 +3534,8 @@ function shapeCard(key: string, win: BrowserWindow, lay = true): void {
   // screen: the Mac pushed one that did back in (11 points), so the card stood short of the pill's edge.
   // Beside the tabs, its top level with its own tab's: it comes out of the stack toward the screen's middle.
   const top = Math.max(area.y, Math.min(tab.y - inset.top, area.y + area.height - rest.height))
-  const paperX = stackSide === 'right' ? tab.x - TAB_GAP * 2 - wide : tab.x + TAB_W + TAB_GAP * 2
+  // Beside the stack's capsules, not its rows: the tab is hidden while its card is out, so its row is empty room.
+  const paperX = stackSide === 'right' ? tab.x + TAB_W - REST_W - TAB_GAP * 2 - wide : tab.x + REST_W + TAB_GAP * 2
   const card = { x: paperX - inset.left, y: top, width: wide + inset.left + inset.right, height: rest.height }
   // The window holds the card and the pill's place both, inside the screen: the card's clear room on the stack's side
   // is cut to what the screen allows (its page lays the card out past the window there, desk-pill.tsx), so the card's
@@ -3703,9 +3708,10 @@ function freeSpot(area: Electron.Rectangle, width: number, height: number, inset
   const taken = [...stickies].filter(([key, win]) => !win.isDestroyed() && !peeking.has(key) && !fromPill.has(key)).map(([key, win]) => cardOf(win.getBounds(), insetOf(key)))
   const band = [...stackPlaces().at.values()]
   if (band.length) {
-    const x = Math.min(...band.map((one) => one.x))
+    // Its capsules' band at the edge: the rows slide out over a card beside them only while the pointer is there.
+    const x = stackSide === 'right' ? Math.max(...band.map((one) => one.x + one.width)) - REST_W : Math.min(...band.map((one) => one.x))
     const y = band[0].y
-    taken.push({ x, y, width: Math.max(...band.map((one) => one.x + one.width)) - x, height: band.at(-1)!.y + TAB_H + PLUS_H - y })
+    taken.push({ x, y, width: REST_W, height: band.at(-1)!.y + TAB_H + PLUS_H - y })
   }
   const card = cardOf({ x: 0, y: 0, width, height }, inset)
   const clear = (spot: Electron.Rectangle): boolean =>

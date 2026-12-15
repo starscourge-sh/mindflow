@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { animate, motion, motionValue } from 'motion/react'
 import { EASE, still } from '@/lib/motion'
 import { chime } from '@/lib/sound'
 import { wornStyle } from '@/lib/theme'
-import { LIFT, SOLID } from '@/lib/float'
+import { SOLID } from '@/lib/float'
 import { carryWindow } from '@/lib/carry'
+import { countPointerOn } from '@/lib/card-pointer'
 import { Plus } from 'lucide-react'
 import type { PillPeek } from '../../../../preload'
 
@@ -28,7 +29,7 @@ export function usePillWords(words: PillWords | null): void {
   }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-/** A tab's slide in from the edge, and out of its strip and back. */
+/** A tab's card sliding out from the edge, and back behind it to its capsule. */
 const SPRING = { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const } as const
 /**
  * A tab's card sliding out: the session pill's island spring in feel (a little give past the end, focus-pill.tsx),
@@ -45,14 +46,25 @@ const GLASS = new URLSearchParams(location.search).has('glass')
 /** Glass fills its window; paper keeps room round the card for its lean and shadow (main's insetOf). */
 const INSET = GLASS ? 0 : 20
 /**
- * A tab in the desk's stack (main's TAB_W, TAB_H, TAB_ROOM): upright against the screen's edge, its window keeping
- * clear room on its inner side and above it; at rest only STRIP points of it show, its colour, as the reference's do.
+ * A tab's row in the desk's stack (main's TAB_W, TAB_H, TAB_ROOM): against the screen's edge, as wide as its card at
+ * its widest, its window keeping clear room on its inner side and above and below it for the card's shadow.
  */
-const TAB_W = 26
-const TAB_H = 104
-const TAB_ROOM = 10
-const TAB_TOP = 4
-const STRIP = 5
+const TAB_W = 240
+const TAB_H = 36
+const TAB_ROOM = 18
+const TAB_TOP = 6
+/** The card's height in its row, and how far in from the screen's edge it stands, all four corners round. */
+const CARD_H = 34
+const EDGE = 6
+/** At rest: a capsule of the card's colour, standing this far in from the edge, never glued to it. */
+const GRIP = { width: 4, height: 30, in: 3 }
+/** The “+” under the last tab: a small card of the same make, this far under the last row (main's PLUS_H holds both). */
+const PLUS = 28
+const TAB_GAP_PLUS = 6
+/** How far from the edge the pointer brings the stack out (the card itself always does). */
+const NEAR_EDGE = 24
+/** Slid away past the screen's edge, as a share of the card's own width: the card, its gap and its shadow all go. */
+const HIDDEN = 130
 
 /**
  * A card folded at the screen's edge (main's shapeCard and layStack): a tab in the desk's stack. Clicked, its card
@@ -70,7 +82,7 @@ export function DeskPill(): React.JSX.Element | null {
   // The stack's last tab past six stands for the cards past it: it says how many, and a click lists them.
   const [more, setMore] = useState(0)
   useEffect(() => window.api.onPillMore(setMore), [])
-  // The pointer near the stack (main's stackNear): every tab out of its strip.
+  // The pointer near the stack (main's stackNear): every tab's card out from behind the edge.
   const [near, setNear] = useState(false)
   useEffect(() => window.api.onStackNear(setNear), [])
   // The stack's last tab carries the “+” under it; which edge the stack stands on comes with it.
@@ -197,6 +209,25 @@ export function DeskPill(): React.JSX.Element | null {
     window.addEventListener('pointerdown', pin, true)
     return () => window.removeEventListener('pointerdown', pin, true)
   }, [opened])
+  // Only the screen's edge and the drawn tab bring the stack out: the clear room across the row is not near it.
+  const folded = !!peek && !peek.opened
+  const side = peek?.side
+  useEffect(() => {
+    if (!folded) return countPointerOn(null)
+    countPointerOn((event) => {
+      const edge = side === 'right' ? innerWidth - event.clientX : event.clientX
+      return edge <= NEAR_EDGE || (event.target instanceof Element && !!event.target.closest('[data-desk-pill], [data-desk-grip]'))
+    })
+    return () => countPointerOn(null)
+  }, [folded, side])
+  // A name longer than the card at its widest fades out at its end, never cut short with an ellipsis.
+  const wordsAt = useRef<HTMLSpanElement>(null)
+  const [long, setLong] = useState(false)
+  const name = more ? `${more} more` : words.words.trim()
+  useLayoutEffect(() => {
+    const one = wordsAt.current
+    if (one) setLong(one.scrollWidth > one.clientWidth + 0.5)
+  }, [name, peek])
   // Pressed and moved a little, a pill carries the whole stack (main's carryStack), from the point it was taken by;
   // pressed and let go where it was, it is a click.
   const press = useRef<PointerEvent | null>(null)
@@ -204,75 +235,102 @@ export function DeskPill(): React.JSX.Element | null {
   if (!peek) return null
   const right = peek.side === 'right'
   const at = peek.opened?.pill
-  // Where the tab stands in its window: flush with the screen's edge, the clear room on its inner side (main's pillWindow).
+  // The tab's row in its window, against the screen's edge, the clear room on its inner side (main's pillWindow).
   const left = at ? at.x : right ? TAB_ROOM : 0
   const top = at ? at.y : TAB_TOP
-  // At rest a thin strip of its colour at the edge; the pointer near the stack, the whole tab, its name set sideways.
+  // At rest a capsule of its colour; the pointer near the stack, the whole card slid out, its name set level.
   const out = near || !!peek.opened
-  const tuck = right ? TAB_W - STRIP : -(TAB_W - STRIP)
-  const rest = `translateX(${out ? 0 : tuck}px)`
-  const away = right ? TAB_W : -TAB_W
-  // On glass (windows/sticky.tsx tells main its shape) it comes in at full strength, sliding out from the edge: the
-  // Mac's blur under it cannot fade, so a tab fading in over it would show the blur alone first.
-  const frosted = GLASS && !matchMedia('(prefers-reduced-transparency: reduce)').matches && !('solid' in document.documentElement.dataset)
-  // Its colour: a note's paper, a goal's ring, laid over the tab's ground; what the strip shows at rest.
+  // Shares of the card's own width, so a short name and a long one both slide clear of the screen's edge.
+  const hidden = `translateX(${right ? HIDDEN : -HIDDEN}%)`
+  const rest = out ? 'translateX(0%)' : hidden
+  // The capsule steps back into the edge as its card comes out over it.
+  const grip = `translateX(${out ? (right ? 1 : -1) * (GRIP.width + GRIP.in) : 0}px)`
+  // Its colour: a note's paper, a goal's ring; the capsule at rest is this, at full strength.
   const tone = words.dot ?? words.ring?.ink ?? 'var(--mf-pill-dot)'
-  const name = more ? `${more} more` : words.words.trim()
-  const lift = { ['--pill-solid' as string]: SOLID, ['--pill-lift' as string]: wornStyle() === 'paper' ? 'none' : LIFT }
+  // Paper prints everything flat: no shadow there, its hairline only (main.css [data-desk-pill][data-flat]).
+  const flat = wornStyle() === 'paper' ? '' : undefined
+  const ground = { ['--pill-solid' as string]: SOLID }
+  const edgeSide = right ? 'right' : 'left'
+  const open = (event: React.MouseEvent): void => {
+    if (carried.current) return void (carried.current = false)
+    if (more) (chime('tap'), window.api.pillMore(event.clientX, event.clientY))
+    else (chime('pin'), window.api.pinSticky(true))
+  }
+  // The card and its capsule both take a press: a click opens, a press carried a little takes the whole stack.
+  const hands = {
+    onPointerDown: (event: React.PointerEvent): void => void (event.button === 0 && ((press.current = event.nativeEvent), (carried.current = false))),
+    onPointerMove: (event: React.PointerEvent): void => {
+      const down = press.current
+      if (!down || carried.current || !(event.buttons & 1) || Math.hypot(event.screenX - down.screenX, event.screenY - down.screenY) < 4) return
+      carried.current = true
+      carryWindow(down, event.currentTarget)
+    },
+    onPointerUp: (): void => void (press.current = null),
+    onClick: open
+  }
+  const glide = still() ? { duration: 0 } : SPRING
   // Outside the card's own root: the card slides and is cut while the tab stays where it stands, drawn over nothing.
   return createPortal(
     <div data-clear className="pointer-events-none fixed inset-0 z-50" style={{ visibility: 'visible' }}>
-      <motion.button
-        ref={pill}
-        type="button"
-        data-desk-pill={more ? 'more' : peek.opened ? 'open' : 'folded'}
-        data-stack-near={out ? 'out' : 'strip'}
-        aria-label={more ? `${more} more on the desk` : `${words.words}${words.number ? `, ${words.number}` : ''}. Click to open`}
-        onPointerDown={(event) => void (event.button === 0 && ((press.current = event.nativeEvent), (carried.current = false)))}
-        onPointerMove={(event) => {
-          const down = press.current
-          if (!down || carried.current || !(event.buttons & 1) || Math.hypot(event.screenX - down.screenX, event.screenY - down.screenY) < 4) return
-          carried.current = true
-          carryWindow(down, event.currentTarget)
-        }}
-        onPointerUp={() => void (press.current = null)}
-        onClick={(event) => carried.current ? void (carried.current = false) : (more ? (chime('tap'), window.api.pillMore(event.clientX, event.clientY)) : (chime('pin'), window.api.pinSticky(true)))}
-        // A full transform string, not Motion's x: on this Motion (14.0) only that runs on the compositor.
-        initial={still() || instant || peek.opened ? false : { opacity: frosted ? 1 : 0, transform: `translateX(${away}px)` }}
-        animate={{ opacity: 1, transform: peek.nudge && !still() ? [away, tuck * 0.2, tuck * 0.9, tuck * 0.6, out ? 0 : tuck].map((x) => `translateX(${x}px)`) : rest }}
-        transition={peek.nudge ? { duration: 0.7, ease: EASE } : still() ? { duration: 0 } : SPRING}
-        style={{
-          // Its ground and lift (main.css [data-desk-pill]): the session bubble's solid, or frosted on the Mac's blur.
-          ...lift,
-          left, top, width: TAB_W, height: TAB_H,
-          // While its card is out the tab is the card: it grew out of the tab, so a tab left standing beside it read as
-          // a second thing. Folded back, the tab shows again in the same task as main makes the window a tab.
-          visibility: peek.opened ? 'hidden' : 'visible'
-        }}
-        className={`pointer-events-auto absolute flex cursor-pointer flex-col items-center overflow-hidden border py-2 font-sans text-foreground transition-[scale] duration-150 active:scale-[0.97] ${right ? 'rounded-l-[8px] border-r-0' : 'rounded-r-[8px] border-l-0'}`}
-      >
-        {/* Its colour over the tab's ground, with a fine inner edge so a dark note's strip still shows on a dark desktop: the
-            strip at rest is this. */}
-        <span aria-hidden className="pointer-events-none absolute inset-0" style={{ background: `color-mix(in oklab, ${tone} 42%, transparent)`, boxShadow: `inset ${right ? 1 : -1}px 0 0 color-mix(in oklab, var(--foreground) 28%, transparent)` }} />
-        {/* Its name, set sideways, there only while the tab is out: at rest the strip is its colour alone. Its days or count
-            are its ring's and its card's (and in its label): set across a tab this narrow they wrapped past its edge. */}
-        <span className="relative flex min-h-0 flex-1 flex-col items-center gap-1.5 transition-opacity duration-150 ease-in-out motion-reduce:transition-none" style={{ opacity: out ? 1 : 0 }}>
-          {!more && <PillMark words={words} />}
-          <span data-pill-words className="min-h-0 flex-1 truncate text-[0.6176rem] leading-none font-semibold tracking-[0.04em] uppercase [writing-mode:vertical-rl]">{name}</span>
-        </span>
-      </motion.button>
-      {/* The stack's “+”, under its last tab: a new note, out on the desktop. Out with the tabs, gone with them. */}
-      {plus && !peek.opened && (
-        <motion.button type="button" data-stack-plus aria-label="New sticky note" title="New sticky note"
-          onClick={() => (chime('pin'), window.api.newStickyNote())}
+      {/* The tab's row: clear room, its card against the screen's edge. While its card is out the tab is the card (it grew
+          out of the tab), so the row is hidden; folded back, it shows again in the same task as main makes it a tab. */}
+      <div data-clear className="absolute" style={{ left, top, width: TAB_W, height: TAB_H, visibility: peek.opened ? 'hidden' : 'visible' }}>
+        {/* The card first: the glass under a frosted tab follows the first [data-desk-pill] (windows/sticky.tsx). */}
+        <motion.button
+          ref={pill}
+          type="button"
+          data-desk-pill={more ? 'more' : peek.opened ? 'open' : 'folded'}
+          data-stack-near={out ? 'out' : 'strip'}
+          data-flat={flat}
+          aria-label={more ? `${more} more on the desk` : `${words.words}${words.number ? `, ${words.number}` : ''}. Click to open`}
+          {...hands}
+          // A full transform string, not Motion's x: on this Motion (14.0) only that runs on the compositor.
           initial={false}
-          animate={{ opacity: out ? 1 : 0, transform: rest }}
-          transition={still() ? { duration: 0 } : SPRING}
-          style={{ ...lift, left: left + (TAB_W - 20) / 2, top: top + TAB_H + 3, width: 20, height: 20, pointerEvents: out ? 'auto' : 'none' }}
-          data-desk-pill="plus"
-          className="absolute flex cursor-pointer items-center justify-center rounded-full border text-muted-foreground transition-[scale,color] duration-150 hover:text-foreground active:scale-[0.92]">
-          <Plus className="size-3" strokeWidth={2.25} />
+          animate={{ transform: peek.nudge && !still() ? [HIDDEN, 40, 75, 55, out ? 0 : HIDDEN].map((x) => `translateX(${right ? x : -x}%)`) : rest }}
+          transition={peek.nudge ? { duration: 0.7, ease: EASE } : glide}
+          style={{ ...ground, [edgeSide]: EDGE, top: (TAB_H - CARD_H) / 2, height: CARD_H, pointerEvents: out ? 'auto' : 'none' }}
+          className="absolute flex max-w-[228px] cursor-pointer items-center gap-2 rounded-[10px] pr-3 pl-2.5 font-sans text-foreground outline-none transition-[scale] duration-150 active:scale-[0.97]"
+        >
+          {!more && <PillMark words={words} />}
+          {/* Its name, level and whole, at the app's own size for a control; past the card's widest it fades out at its end. */}
+          <span
+            ref={wordsAt}
+            data-pill-words
+            className="min-w-0 overflow-hidden text-[0.8125rem] leading-4 font-medium whitespace-nowrap"
+            style={long ? { maskImage: 'linear-gradient(to right, #000 calc(100% - 28px), transparent)' } : undefined}
+          >
+            {name}
+          </span>
         </motion.button>
+        {/* At rest: a capsule of the card's own colour, a few points in from the edge, with a small soft shadow. */}
+        <motion.span
+          data-desk-grip
+          data-flat={flat}
+          aria-hidden
+          {...hands}
+          initial={still() || instant || peek.opened ? false : { opacity: 0, transform: `translateX(${right ? 10 : -10}px)` }}
+          animate={{ opacity: out ? 0 : 1, transform: grip }}
+          transition={glide}
+          style={{ [edgeSide]: GRIP.in, top: (TAB_H - GRIP.height) / 2, width: GRIP.width, height: GRIP.height, background: tone, pointerEvents: out ? 'none' : 'auto' }}
+          className="absolute cursor-pointer rounded-full"
+        />
+      </div>
+      {/* The stack's “+”, under its last tab: a new note, out on the desktop. A small card of the same make, out with the
+          tabs and gone with them. */}
+      {plus && !peek.opened && (
+        <div data-clear className="absolute" style={{ left, top: top + TAB_H + TAB_GAP_PLUS, width: TAB_W, height: PLUS }}>
+          <motion.button type="button" data-stack-plus aria-label="New sticky note" title="New sticky note"
+            onClick={() => (chime('pin'), window.api.newStickyNote())}
+            initial={false}
+            animate={{ transform: rest }}
+            transition={glide}
+            style={{ ...ground, [edgeSide]: EDGE, top: 0, width: PLUS, height: PLUS, pointerEvents: out ? 'auto' : 'none' }}
+            data-desk-pill="plus"
+            data-flat={flat}
+            className="absolute flex cursor-pointer items-center justify-center rounded-[10px] text-muted-foreground outline-none transition-[scale,color] duration-150 hover:text-foreground active:scale-[0.92]">
+            <Plus className="size-3.5" strokeWidth={2} />
+          </motion.button>
+        </div>
       )}
     </div>,
     document.body

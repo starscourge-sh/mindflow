@@ -6,7 +6,9 @@
 //   sticky's X takes it down.
 //   Today's sticky (the sandbox sets it out): a tick there marks the task done in the book, another undoes it. A
 //   right-click on a task opens the stickies' menu window; its "Mark it done" does so. A right-click on the card itself:
-//   "Fold every card into its pill" leaves the desk pill, saying Today's count; its menu opens the cards again.
+//   "Fold every card into its pill" leaves the desk pill, saying Today's count. The note's tab, "Bronze leaves for the
+//   cover", rests as a small capsule standing off the screen's edge; the pointer at the edge slides it out as a rounded
+//   card with its name level and whole. The pill's menu opens the cards again; the note's X takes it off the desk.
 //   ⌘K "Stick all goals": the goals sticky lists every goal; its X takes it down.
 //   "/drawing" in quick capture, "Open in full screen": the drawing window, its canvas drawn on; closed, the block in
 //   the note holds what was drawn.
@@ -223,8 +225,6 @@ try {
     const away = (await visible({ view: 'look' })) === 0
     const back = await noteSticky.evaluate(() => getComputedStyle(document.querySelector('img')).visibility !== 'hidden')
     check('…Esc puts Quick Look away, and the sticky shows its picture again', away && back, JSON.stringify({ away, back }))
-    await noteSticky.locator('[data-sticky-close]').first().click({ force: true }); await wait(1500)
-    check('…the sticky\'s X takes it off the desk', (await visible({ view: 'sticky', id: made?.id })) === 0)
   }
 
   // ── Today's sticky: a tick, the menu window, the desk pill ──
@@ -279,12 +279,58 @@ try {
     const pill = await sticky.evaluate(() => { const one = document.querySelector('[data-desk-pill]'); return one && one.getBoundingClientRect().width > 0 ? one.getAttribute('aria-label') ?? '' : '' })
     const open = cardSays.match(/\d+/)?.[0] ?? ''
     check("…folded: the desk pill, saying the card's own count", !!pill && !!open && pill.includes(open), JSON.stringify({ pill, cardSays }))
-    await shot(sticky, 'desk-pill')
+    // The note folded with it, as a person meets its tab (the owner, 15 Dec: a pale strip glued to the edge, and out, a
+    // flat squared tab with its name sideways in tiny capitals, cut off as "FINISH D…"). At rest: a capsule a few
+    // points wide, round at its ends, standing off the screen's edge, its card slid away past the edge.
+    if (noteSticky) {
+      const tab = () => noteSticky.evaluate(() => {
+        const box = (one) => { const r = one?.getBoundingClientRect(); return r ? { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height } : null }
+        const card = document.querySelector('[data-desk-pill]:not([data-desk-pill="plus"])')
+        const grip = document.querySelector('[data-desk-grip]')
+        const words = card?.querySelector('[data-pill-words]')
+        const look = words ? getComputedStyle(words) : null
+        const corners = card ? ['TopLeft', 'TopRight', 'BottomRight', 'BottomLeft'].map((one) => parseFloat(getComputedStyle(card)[`border${one}Radius`]) || 0) : []
+        return {
+          width: innerWidth, near: card?.getAttribute('data-stack-near') ?? null, label: card?.getAttribute('aria-label') ?? '',
+          card: box(card), grip: box(grip), gripRound: grip ? parseFloat(getComputedStyle(grip).borderTopLeftRadius) || 0 : 0, gripShown: grip ? Number(getComputedStyle(grip).opacity) : 0,
+          words: words?.textContent ?? '', whole: !!words && words.scrollWidth <= words.clientWidth + 1, wordsBox: box(words),
+          sideways: look?.writingMode ?? '', capitals: look?.textTransform ?? '', size: look ? parseFloat(look.fontSize) : 0, corners
+        }
+      })
+      // The stack stands on the right to begin with; its screen edge is the window's right side.
+      await noteSticky.mouse.move(4, 4); await wait(900)
+      const rest = await tab()
+      const off = rest.grip ? rest.width - rest.grip.right : -1
+      check('…the note\'s tab at rest: a capsule a few points wide, round, standing off the screen\'s edge, its card away past the edge',
+        !!rest.grip && rest.grip.width <= 6 && rest.grip.height >= 24 && rest.gripRound >= rest.grip.width / 2 - 0.5 && off >= 2 && off <= 8 && rest.gripShown > 0.9 && !!rest.card && rest.card.left >= rest.width - 1,
+        JSON.stringify({ grip: rest.grip, round: rest.gripRound, off, card: rest.card, width: rest.width }))
+      await shot(noteSticky, 'desk-pill-rest')
+      // The pointer brought to the screen's edge beside it: the card slides out (the spring, then a beat to settle).
+      if (rest.grip) await noteSticky.mouse.move(rest.width - 3, (rest.grip.top + rest.grip.bottom) / 2)
+      const slid = await until(async () => (await tab()).near === 'out', 3000)
+      await wait(900)
+      const outNow = await tab()
+      const name = outNow.label.replace(/\. Click to open$/, '')
+      const level = outNow.sideways.startsWith('horizontal') && outNow.capitals !== 'uppercase' && !!outNow.wordsBox && outNow.wordsBox.width > outNow.wordsBox.height
+      check('…the pointer at the edge: its card slides out, its name "Bronze leaves for the cover" level, in sentence case, whole and readable',
+        slid && /^Bronze leaves for the cover/.test(name) && outNow.words === name && outNow.whole && level && outNow.size >= 12.5,
+        JSON.stringify({ slid, name, words: outNow.words, whole: outNow.whole, sideways: outNow.sideways, capitals: outNow.capitals, size: outNow.size, box: outNow.wordsBox }))
+      const inFrom = outNow.card ? outNow.width - outNow.card.right : -1
+      check('…its card round at all four corners, standing in from the edge, whole in its window',
+        outNow.corners.length === 4 && outNow.corners.every((one) => one >= 8) && inFrom >= 3 && !!outNow.card && outNow.card.left >= 0,
+        JSON.stringify({ corners: outNow.corners, inFrom, card: outNow.card }))
+      await shot(noteSticky, 'desk-pill')
+      await noteSticky.mouse.move(4, 4)
+    }
     await sticky.locator('[data-desk-pill]').first().click({ button: 'right' }).catch(() => {}); await wait(1200)
     const pillItems = menu ? await menu.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim())) : []
     if (menu && pillItems.some((one) => /Open the cards it folded/.test(one))) await menu.getByRole('menuitem', { name: /Open the cards it folded/ }).first().click()
     await wait(1800)
     check('…the pill\'s menu "Open the cards it folded": the card again, its rows in it', pillItems.some((one) => /Open the cards it folded/.test(one)) && (await shown(sticky, '[data-sticky-row]')), pillItems.slice(0, 8).join(' | '))
+  }
+  if (noteSticky) {
+    await noteSticky.locator('[data-sticky-close]').first().click({ force: true }); await wait(1500)
+    check('…the note sticky\'s X takes it off the desk', (await visible({ view: 'sticky', id: made?.id })) === 0)
   }
 
   // ── The goals together on one sticky ──
