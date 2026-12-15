@@ -2362,8 +2362,8 @@ function OnboardingRows(): React.JSX.Element | null {
   return (
     <>
       <Setting title="What pages are for" note="One line the first time you reach most pages, saying what it is for." keywords="page hints tips help first time page introductions">
-        {state.hintsSeen.length > 0 && <Button variant="outline" size="sm" onClick={() => void onboarding.set({ hintsSeen: [], pageHints: true }).then(() => toast('Each page will say what it is for again'))}>Show them again</Button>}
-        <Switch checked={state.pageHints} onCheckedChange={(on) => void onboarding.set({ pageHints: on })} />
+        {/* No switch: the hints go by themselves once seen, and each one's own line can turn them all off (cut list #93). */}
+        {state.hintsSeen.length > 0 || !state.pageHints ? <Button variant="outline" size="sm" onClick={() => void onboarding.set({ hintsSeen: [], pageHints: true }).then(() => toast('Each page will say what it is for again'))}>Show them again</Button> : <span className="text-control text-muted-foreground">On</span>}
       </Setting>
       {!state.sandbox && state.welcomed && !(state.doneAt && Date.now() - new Date(state.doneAt).getTime() > LINGER) && (
         <Setting title="Getting started" note="A short list of first steps in the Journal that tick themselves as you go." more="The list goes a few days after the last." keywords="getting started checklist onboarding">

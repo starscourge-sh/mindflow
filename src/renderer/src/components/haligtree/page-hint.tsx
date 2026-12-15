@@ -126,7 +126,7 @@ export function PageHint({ page: shown }: { page: string }): React.JSX.Element |
     setGone((all) => [...all, was.page])
     void onboarding.set({ hintsSeen: [...now.hintsSeen, was.page] })
   }, [page, waiting])
-  const allOff = (): void => (chime('fold'), void onboarding.set({ pageHints: false }).then(() => toast('No more tips. “What pages are for” in Settings brings them back', () => void onboarding.set({ pageHints: true }))))
+  const allOff = (): void => (chime('fold'), void onboarding.set({ pageHints: false }).then(() => toast('No more tips. “Show them again” in Settings brings them back', () => void onboarding.set({ pageHints: true }))))
   if (arrival && !welcomeUp && dock) {
     // In the sidebar's corner, over "Sandbox" at its foot, where "Back to my notes" is: said under the page, it stood
     // where a note's thought bar stands, a second bar at the foot of a Journal that has none (13 Dec frames).
