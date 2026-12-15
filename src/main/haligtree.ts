@@ -796,8 +796,6 @@ export type Settings = typeof DEFAULTS & {
   /** How citations are written (cite-style.ts): APA unless chosen, and in the text unless footnotes or endnotes are. */
   citeStyle?: 'apa' | 'mla' | 'chicago'
   citeMode?: 'in-text' | 'footnote' | 'endnote'
-  /** A line about you, up to 160 letters, shown with your face. */
-  bio?: string
   /** The person who is you (“This is me” on their page): they wear your photo everywhere a face is shown. Unset or '', no one. */
   me?: string
   /** The next marked days in the menu bar's menu, under the bars (read by milestones.ts). */
