@@ -31,7 +31,6 @@ import { Example } from './components/haligtree/example'
 import { exampleInbox } from './lib/examples'
 import { Waiting, textOf } from './components/rot-cards'
 import { BOX_PINS } from './components/pins'
-import { THROWS, comboOf } from './lib/keys'
 import { HintCard, HintRoom } from './components/hint-card'
 import { createPortal, flushSync } from 'react-dom'
 import { TodayPanel } from './components/haligtree/today-panel'
@@ -1517,7 +1516,7 @@ export default function App(): React.JSX.Element {
   }, [meaningWaits]) // eslint-disable-line react-hooks/exhaustive-deps
   // The meaning gone (the word changed, or put away): the next one grows the pill afresh.
   useEffect(() => void (!meaningFound && setRoomFor(null)), [meaningFound])
-  // No two-finger swipe back and forward here: ⌘ and two fingers throw the box, and the two fought. ⌘[ and ⌘] still step back and on.
+  // ⌘[ and ⌘] step back and on.
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (!event.metaKey || event.shiftKey || event.altKey || event.ctrlKey || (event.key !== '[' && event.key !== ']')) return
@@ -1653,82 +1652,6 @@ export default function App(): React.JSX.Element {
     // The picture is in the note in front of you: no toast to read, ⌘Z still takes it out.
     quietly(() => editor.commands.undo())
   }
-  // Thrown to an edge or a corner: ⌃⌥ and an arrow, or ⌘ held with a
-  // two-finger flick while the box has the keys. Holding ⌘ makes the flick
-  // a deliberate act, so plain scrolling of the lists never moves the box.
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent): void => {
-      // ⌃⌥ and an arrow as made: keys changed in Settings arrive as these (lib/keys.ts), and these themselves are stopped.
-      const combo = comboOf(event)
-      const at = combo ? THROWS.indexOf(combo) : -1
-      if (at < 0) return
-      const way = ([[-1, 0], [1, 0], [0, -1], [0, 1]] as [number, number][])[at]
-      event.preventDefault()
-      event.stopPropagation()
-      chime('slide')
-      window.api.throwBox(...way)
-    }
-    // ⌘ and two fingers over the box, focused or not (macOS sends the wheel
-    // to the window under the pointer): when they let go it is thrown all the
-    // way that way, to an edge or a corner, never left partway. The page has no word for "the
-    // fingers lifted", so the trackpad's glide after them (each step a little
-    // shorter than the last) is taken as the let go. Once thrown, the rest of
-    // that glide is swallowed until the wheel goes quiet, so it never fights
-    // the throw. Deltas go to main as they came: it knows which way the Mac
-    // scrolls and turns them the fingers' way.
-    let samples: { t: number; x: number; y: number }[] = []
-    let frame = 0
-    let quiet = 0
-    let thrown = false
-    // How far and how fast the fingers went over their last tenth of a second.
-    const recent = (): { x: number; y: number; far: number; speed: number } => {
-      const last = samples[samples.length - 1]?.t ?? 0
-      const near = samples.filter((one) => last - one.t <= 100)
-      const x = near.reduce((sum, one) => sum + one.x, 0)
-      const y = near.reduce((sum, one) => sum + one.y, 0)
-      const far = Math.hypot(x, y)
-      return { x, y, far, speed: far / (near.length ? last - near[0].t + 16 : 16) }
-    }
-    // Let go: thrown all the way the way the fingers went over the whole stroke (a nudge too small to read stays put).
-    const letGo = (): void => {
-      if (frame) cancelAnimationFrame(frame), (frame = 0)
-      const x = samples.reduce((sum, one) => sum + one.x, 0)
-      const y = samples.reduce((sum, one) => sum + one.y, 0)
-      const far = Math.hypot(x, y)
-      const { speed } = recent()
-      samples = []
-      if (far < 12) return window.api.restBox()
-      chime('slide')
-      window.api.throwBox(x / far, y / far, Math.max(speed, 0.6))
-      thrown = true
-      clearTimeout(quiet)
-      quiet = window.setTimeout(() => (thrown = false), 160)
-    }
-    // The trackpad's own glide: four steps in a row, each shorter than the one before.
-    const gliding = (): boolean => {
-      const tail = samples.slice(-4).map((one) => Math.hypot(one.x, one.y))
-      return tail.length === 4 && tail.every((one, n) => !n || one < tail[n - 1] * 0.97)
-    }
-    const onWheel = (event: WheelEvent): void => {
-      if (!thrown && !event.metaKey) return
-      // The graph zooms with ⌘ and the wheel: left to it.
-      if (!thrown && (event.target as Element | null)?.closest?.('canvas, [data-inbox-graph]')) return
-      event.preventDefault()
-      clearTimeout(quiet)
-      if (thrown) return void (quiet = window.setTimeout(() => (thrown = false), 160))
-      samples.push({ t: performance.now(), x: event.deltaX, y: event.deltaY })
-      if (gliding()) return letGo()
-      quiet = window.setTimeout(letGo, 160)
-    }
-    window.addEventListener('keydown', onKey, true)
-    window.addEventListener('wheel', onWheel, { passive: false, capture: true })
-    return () => {
-      window.removeEventListener('keydown', onKey, true)
-      window.removeEventListener('wheel', onWheel, { capture: true })
-      clearTimeout(quiet)
-      cancelAnimationFrame(frame)
-    }
-  }, [])
   // ⇧⌘. from anywhere: an area already picked, put in the note under the line you write on, the caret on a line after it.
   const attachRef = useRef(attachScreenshot)
   attachRef.current = attachScreenshot

@@ -757,14 +757,6 @@ const api = {
   /** The app's log in Finder (main-errors.log, where a window's error is kept): '' when shown, otherwise why not. From the crash screen (main.tsx). */
   revealLogs: (): Promise<string> => ipcRenderer.invoke('logs:reveal'),
   /** In the box: words sent to finish here (⌘K's "in quick capture"), now and from here on. */
-  /**
-   * Quick capture thrown toward an edge or corner: dx and dy say which way, -1 to 1.
-   * With `speed` (px a ms) it came from the wheel, read as it came: main turns it the fingers' way.
-   */
-  throwBox: (dx: number, dy: number, speed?: number): void => ipcRenderer.send('box:throw', dx, dy, speed),
-  /** Quick capture moved with the fingers by these wheel deltas (main turns them the fingers' way); restBox when they let go slowly. */
-  moveBox: (dx: number, dy: number): void => ipcRenderer.send('box:nudge', dx, dy),
-  restBox: (): void => ipcRenderer.send('box:rest'),
   /** A picture from ⇧⌘.'s area pick, to put in the note with the caret under it. */
   onPicture: (listen: (shot: { url: string; app: string } | { denied: true; asked: boolean }) => void): (() => void) => {
     const relay = (_event: Electron.IpcRendererEvent, shot: { url: string; app: string } | { denied: true; asked: boolean }): void => listen(shot)

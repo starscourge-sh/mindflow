@@ -4045,16 +4045,13 @@ function keepPlace(at: { x: number; y: number }): void {
  * from the system's setting, fresh each time, as it can change at any moment.
  */
 const naturalScrolling = (): boolean => !['0', 'false', 'NO'].includes(String(systemPreferences.getUserDefault('com.apple.swipescrolldirection', 'string') ?? ''))
-/** Wheel deltas turned the way the fingers went. */
-const fingersWay = (dx: number, dy: number): [number, number] => (process.platform === 'darwin' && naturalScrolling() ? [-dx, -dy] : [dx, dy])
 
 /**
  * Thrown: the box glides along the way given until it is flush with the
  * screen's edge, and rests there. One curve from start to end on the
- * display's own frames, easing out: off at about the fingers' speed (`speed`,
- * px a ms, from a flick), slowing to a stop, never past and back. From the
- * wheel, the way is turned the fingers' way first. At once with Motion off or
- * Reduce motion.
+ * display's own frames, easing out, slowing to a stop, never past and back.
+ * Only stepping aside throws it now (the keys and the flick were cut). At once
+ * with Motion off or Reduce motion.
  */
 let throwing: (() => void) | null = null
 /** The throw under way stops where it is, and forgets where it was going, so a later hide never lands it there. */
@@ -4064,7 +4061,6 @@ function stopThrow(): void {
 }
 function throwBox(win: BrowserWindow, dx: number, dy: number, speed = 0, aside = false): void {
   if (win.isDestroyed() || (!dx && !dy)) return
-  if (speed > 0) [dx, dy] = fingersWay(dx, dy)
   if (pending?.win === win) (arriving?.(), settle())
   const from = win.getBounds()
   const display = screen.getDisplayMatching(from)
@@ -6087,33 +6083,6 @@ app.whenReady().then(() => {
     seed = text
     if (!prompt?.isVisible() || !prompt.isFocused()) toggleWindow()
     if (prompt && !prompt.webContents.isLoading()) (prompt.webContents.send('box:seed', text), (seed = null))
-  })
-  // ⌘ and a two-finger flick, or ⌃⌥ and an arrow, in the box: thrown that way.
-  ipcMain.on('box:throw', (event, dx: unknown, dy: unknown, speed: unknown) => {
-    const win = BrowserWindow.fromWebContents(event.sender)
-    // A small window too: "is there a reason cmd+swipe doesnt also move it away" (16 Nov).
-    if (win && (win === prompt || isSmall(win))) throwBox(win, Number(dx) || 0, Number(dy) || 0, Number(speed) || 0)
-  })
-  // ⌘ and two fingers moving slowly: the window goes with them, kept on the screen.
-  ipcMain.on('box:nudge', (event, dx: unknown, dy: unknown) => {
-    const win = BrowserWindow.fromWebContents(event.sender)
-    if (!win || win.isDestroyed() || (win !== prompt && !isSmall(win))) return
-    if (win === prompt) stopThrow()
-    else stopAside(win)
-    if (pending?.win === win) (arriving?.(), settle())
-    const from = win.getBounds()
-    const [x, y] = fingersWay(Number(dx) || 0, Number(dy) || 0)
-    const to = onScreen({ ...from, x: from.x + x, y: from.y + y }, win === prompt ? BOX_ABOVE : 0)
-    win.setPosition(to.x, to.y)
-  })
-  // Let go slowly: it stays there, remembered for this screen as a throw is.
-  ipcMain.on('box:rest', (event) => {
-    const win = BrowserWindow.fromWebContents(event.sender)
-    if (!win || win !== prompt || win.isDestroyed()) return
-    const at = win.getBounds()
-    lastBounds = at
-    anchor = { y: at.y, became: at.y }
-    keepSpot(screen.getDisplayMatching(at).id, at)
   })
   // An undone send: the box back if it had gone, left as it is if it is up.
   ipcMain.on('prompt:reveal', () => void (!(prompt?.isVisible() && prompt.isFocused()) && toggleWindow()))
