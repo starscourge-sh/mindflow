@@ -97,6 +97,10 @@ try {
   await h.keyboard.press('Escape'); await wait(500)
   const emptied = await search.inputValue()
   check('Line numbers turned off from the search; Esc empties the search', wasLines && turnedOff && emptied === '', JSON.stringify({ wasLines, turnedOff, emptied }))
+  // With the whole page back, its contents list stands beside it from the top, in the rail style (the default) as in Lines (the owner, 15 Dec: "is there a reason the TOC is burried? at the bottom?").
+  await wait(600)
+  const toc = await h.evaluate(() => { const nav = document.querySelector('nav[aria-label="Settings on this page"]'); const at = nav?.getBoundingClientRect(); return nav ? { wide: nav.hasAttribute('data-wide'), rail: nav.classList.contains('mf-rail'), top: Math.round(at.top), window: innerHeight } : null })
+  check('“Settings on this page”, open beside the page in the rail style, starts near the top of the window, not halfway down', !!toc && toc.wide && toc.rail && toc.top < toc.window * 0.2, JSON.stringify(toc))
   // A search that finds one setting has no contents beside it: "Settings on this page" stood alone mid-page beside
   // the one row (13 Dec long run).
   await search.click()
