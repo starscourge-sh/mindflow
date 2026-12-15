@@ -639,36 +639,11 @@ export const ListPictureSample = ({ on }: { on: boolean }): React.JSX.Element =>
   </span>
 )
 
-/** How far through the day, as beads or a bar, as the menu bar's menu draws it. */
-export const TempusSample = ({ dots }: { dots: boolean }): React.JSX.Element => (
-  <span data-preview="tempus" className="flex h-9 items-center gap-2 rounded-md border bg-background px-2.5 text-control text-foreground">
-    Day
-    {dots ? (
-      <span className="flex gap-[0.1765rem]">{Array.from({ length: 10 }, (_, i) => <span key={i} className={`size-[0.2941rem] rounded-full ${i < 6 ? 'bg-foreground' : 'bg-foreground/20'}`} />)}</span>
-    ) : (
-      <span className="relative block h-[5px] w-[67px] overflow-hidden rounded-full bg-foreground/15"><span className="absolute inset-y-0 left-0 w-[60%] rounded-full bg-foreground" /></span>
-    )}
-    <span className="text-muted-foreground tabular-nums">60%</span>
-  </span>
-)
-
 /** Today's lines over its list, small: "2 of 5 done" with its bar, and the day's hours. Faded while they are off. */
 export const DayHintsSample = ({ on }: { on: boolean }): React.JSX.Element => (
   <span data-preview="day-hints" className={`flex h-9 flex-col justify-center gap-[0.1765rem] rounded-md border bg-background px-2.5 text-[0.6471rem] leading-none font-medium tabular-nums text-foreground transition-opacity duration-200 ${on ? '' : 'opacity-40'}`}>
     <span className="flex items-center gap-1.5">2 of 5 done<span className="w-[28px]"><ProgressBar edge silent value={0.4} label="2 of 5 done" thick={3} duration={0} /></span></span>
     <span style={{ color: 'var(--tt-color-text-orange)' }}>2 h planned, 4 h left</span>
-  </span>
-)
-
-/** Home's four bars of time gone, small: the day, the week, the month and the year. Faded while it is off. */
-export const TimeGoneSample = ({ on }: { on: boolean }): React.JSX.Element => (
-  <span data-preview="home-time-gone" className={`flex h-9 items-center gap-2 rounded-md border bg-background px-2.5 text-[0.6471rem] text-muted-foreground transition-opacity duration-200 ${on ? '' : 'opacity-40'}`}>
-    {([['D', 60], ['W', 40], ['M', 70], ['Y', 80]] as const).map(([name, share]) => (
-      <span key={name} className="flex flex-col items-center gap-[0.1765rem] leading-none">
-        <span className="flex h-[4px] w-[22px] items-center"><ProgressBar edge silent value={share / 100} label={`${share}% gone`} thick={4} duration={0} className="w-full" /></span>
-        {name}
-      </span>
-    ))}
   </span>
 )
 
