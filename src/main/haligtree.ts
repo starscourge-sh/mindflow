@@ -58,6 +58,7 @@ import { lineCardsSoon, syncLineCards } from './line-cards'
 import { keptTagged, textOf, wordsOf, type SavedWords } from './kept-words'
 import { PLACES, saveWords } from './saved-words'
 import { busy } from './busy'
+import { LEARN_DECK, LEARN_EARLIER, LEARN_TAG } from './learn-deck'
 import { EXAMPLE_DECK, EXAMPLE_TAG, FORGETTING_CURVE } from './example-deck'
 import { assetsDir } from './pictures'
 import { asHtml, deckPackage } from './anki-export'
@@ -4333,6 +4334,38 @@ export function registerHaligtree(): void {
     return write(day)
   })
   const para = (text: string): { type: string; content?: unknown[] } => (text ? { type: 'paragraph', content: [{ type: 'text', text }] } : { type: 'paragraph' })
+
+  // --- the deck that teaches Haligtree: a tag of gems, each a question about
+  // something the app does without showing it. Only ever added when asked.
+  const learnCount = (): number => (db.prepare("select count(*) n from nuggets where body like ? and archived_at is null").get(`%#${LEARN_TAG}%`) as { n: number }).n
+  // A card added before an answer was reworded takes the new words, if it still holds the old ones exactly.
+  {
+    const reword = db.prepare("update nuggets set body = ? where title = ? and body = ?")
+    for (const { question, answer } of LEARN_DECK)
+      for (const was of LEARN_EARLIER[question] ?? []) reword.run(JSON.stringify(`${answer}\n\n#${LEARN_TAG}`), question, JSON.stringify(`${was}\n\n#${LEARN_TAG}`))
+  }
+  handle('learn:count', learnCount)
+  handle('learn:add', () => {
+    if (learnCount()) return write(0)
+    // The first one asked first: each a moment after the last, as the queue takes new cards oldest first.
+    const start = Date.now()
+    learnAdded = LEARN_DECK.map(({ question, answer }, at) => {
+      const when = new Date(start + at * 1000).toISOString()
+      const id = randomUUID()
+      db.prepare("insert into nuggets (id, kind, title, body, prompt, created_at, updated_at) values (?, 'note', ?, ?, ?, ?, ?)")
+        .run(id, question, JSON.stringify(`${answer}\n\n#${LEARN_TAG}`), question, when, when)
+      return id
+    })
+    return write(LEARN_DECK.length)
+  })
+  // The deck just added taken back with Undo: the cards it made, never one reviewed since.
+  let learnAdded: string[] = []
+  handle('learn:undo', () => {
+    const ids = learnAdded
+    learnAdded = []
+    const gone = atomically(() => ids.filter((id) => db.prepare('delete from nuggets where id = ? and state is null').run(id).changes > 0).length)
+    return write(gone)
+  })
 
   // --- the example deck a beginner can try (main/example-deck.ts): scheduled
   // for real, never logged as reviews (review:grade), gone in one click.

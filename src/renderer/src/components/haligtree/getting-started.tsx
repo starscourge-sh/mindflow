@@ -9,6 +9,7 @@ import { onboarding, useOnboarding, type Setup } from '@/lib/onboarding'
 import { ImportSheet, sourceFrom } from './welcome-import'
 import { haligtree } from '@/lib/haligtree'
 import { MenuButton } from './collection-header'
+import { LearnOffer } from './study'
 import { Kbd, Rolling, toast } from './ui'
 import { ProgressBar } from './progress-bar'
 import { APP_NAME } from '../../../../main/name'
@@ -144,6 +145,7 @@ export function GettingStarted({ onOpen, onView }: { onOpen: (type: string, id: 
       )}
       <div className="flex flex-wrap items-center gap-x-2">
         <button type="button" onClick={() => (chime('tap'), onView('powers'))} className="self-start rounded-md px-2 py-0.5 text-control text-muted-foreground underline decoration-foreground/20 underline-offset-4 transition-colors hover:text-foreground">See everything else {APP_NAME} can do</button>
+        <LearnOffer />
       </div>
       {importing && <ImportSheet start={sourceFrom(state.setup?.from ?? [])} onClose={() => setImporting(false)} />}
     </section>

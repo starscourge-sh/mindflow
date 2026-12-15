@@ -3,7 +3,7 @@ import { haligtree, type Item } from './haligtree'
 import { notes } from './notes'
 import { onboarding } from './onboarding'
 import { SANDBOX } from './sandbox'
-import { APP_NAME } from '../../../main/name'
+import { APP_NAME, LEARN_TAG } from '../../../main/name'
 import type { Need } from '../../../main/needs'
 
 /**
@@ -204,6 +204,8 @@ export const POWERS: Power[] = [
     show: { view: 'review', text: 'The count sits at the top left of Review, and under Done, once you have two days in a row.' } },
   { id: 'reviewreminder', group: 'Remembering', name: 'A reminder to review', tryIt: 'In Settings, turn on “Review reminder” and pick a time.', line: 'At the time you pick, a notification says how many cards are due, and stays quiet when none are.',
     show: { view: 'settings', settings: 'Review', find: 'Review reminder', at: '[data-setting]', text: 'Turn it on and pick a time. Never in quiet hours.' } },
+  { id: 'learnhaligtree', group: 'Remembering', name: `Learn ${APP_NAME} by reviewing it`, line: `One click adds about twenty cards on what ${APP_NAME} does without showing it, a few a day.`,
+    show: { view: 'powers', at: '[data-learn]', text: 'Add the deck here, or from Getting started.' }, used: (s) => s.tags.includes(LEARN_TAG) },
 
   // Tasks and time
   { id: 'writeday', group: 'Tasks and time', name: 'Write out your day', tryIt: 'On Today, click the space under the list, then write a line and press ↵.', line: 'Write Today’s list a task a line: ↵ for the next, ⇥ for a subtask, and O on a task starts one under it.', keys: ['O', '↵', '⇥'],
