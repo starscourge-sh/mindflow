@@ -3909,7 +3909,10 @@ html:not([data-light]) {
 /* The words in the Journal's one writing box (ui.tsx WRITE_BOX: the Day's page, the Week's notes, every field of the
    Week, Month and Year): a touch larger than a note's, the caret drawn in the accent colour, and the example in the
    same plain muted words in every one of them (the owner, 15 Dec). */
-[data-write-box] .tiptap.ProseMirror.haligtree-editor { font-size: calc(1.0625rem * var(--mf-text-scale, 1)); line-height: 1.7; }
+/* One size in every Journal box, whatever kind of editor holds the words: Read's larger page (.mf-read, 1.125rem) took the
+   Day's box, and the one-line fields of the Month and Year kept the small type of a field, so the four pages wrote at three
+   sizes (15 Dec week-walk). Doubled to outrank both. */
+[data-write-box][data-write-box] .haligtree-editor-wrapper .tiptap.ProseMirror.haligtree-editor { font-size: calc(1.0625rem * var(--mf-text-scale, 1)); line-height: 1.7; }
 [data-write-box] .tiptap.ProseMirror .is-empty[data-placeholder]::before { font-style: normal; }
 /* Today written out: each line's words at the size and leading its row asks for, the Tasks list's, never the page editor's. */
 [data-day-list] .haligtree-editor-wrapper.is-line .tiptap.ProseMirror.haligtree-editor { font-size: inherit; line-height: inherit; }
