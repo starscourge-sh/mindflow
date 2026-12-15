@@ -2489,8 +2489,6 @@ export function Home(): React.JSX.Element {
       'separator' as const
     ] : []),
     { label: 'Customize the sidebar…', run: () => setCustomizing(true) },
-    { swatches: (['left', 'right'] as const).map((side) => ({ color: 'transparent', label: `Sidebar on the ${side}`, word: side === 'left' ? 'Left' : 'Right', closes: true, on: (side === 'right') === right,
-      icon: side === 'left' ? <PanelLeft className="size-3.5" /> : <PanelRight className="size-3.5" />, run: () => { if ((side === 'right') !== right) (chime('slide'), void haligtree.setSettings({ sidebarSide: side })) } })), name: 'Sidebar side', row: 'Sidebar' },
     // Inset or Island beside the side (the owner, 9 Dec, Settings' "Sidebar style" sent with this menu: "add").
     { swatches: (['inset', 'island'] as const).map((style) => ({ color: 'transparent', label: style === 'inset' ? 'Sidebar flush on the window' : 'Sidebar as a floating panel', word: style === 'inset' ? 'Inset' : 'Island', closes: true, on: (style === 'inset') === inset,
       icon: style === 'inset' ? <Columns2 className="size-3.5" /> : <LayoutPanelLeft className="size-3.5" />, run: () => { if ((style === 'inset') !== inset) (chime('slide'), void haligtree.setSettings({ sidebarOnWindow: style === 'inset' })) } })), name: 'Sidebar style', row: 'Sidebar style' },
