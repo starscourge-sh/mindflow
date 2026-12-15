@@ -30,6 +30,9 @@ const BLINK = 350
 const TEST = typeof window !== 'undefined' && !!window.api?.testRun
 const heldPast: { page: string; self: boolean; waiting: string[]; at: number }[] = []
 if (TEST) (window as { haligtreeHeld?: typeof heldPast }).haligtreeHeld = heldPast
+// And, in a test run, when each part let its page go (the last 200): a slow page names the part it waited on longest.
+const letGo: { part: string; at: number }[] = []
+if (TEST) (window as { haligtreeLetGo?: typeof letGo }).haligtreeLetGo = letGo
 /** The caller of the hook that asks: a fresh stack's fourth line (the error, this, the hook, its caller). */
 const madeAt = (): string => (new Error().stack?.split('\n')[3] ?? '').trim()
 
@@ -57,6 +60,7 @@ export function useReadsIn(reading = false, apart = false, { label = '', pages =
     if ((pages && !page) || waiting.current.has(id) === on) return
     if (on) waiting.current.add(id)
     else waiting.current.delete(id)
+    if (TEST && !on) (letGo.push({ part: id.description ?? '', at: Math.round(performance.now()) }), letGo.length > 200 && letGo.shift())
     redraw((n) => n + 1)
   }, [pages])
   const ready = counted && !reading && waiting.current.size === 0

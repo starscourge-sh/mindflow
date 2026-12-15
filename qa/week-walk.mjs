@@ -472,7 +472,7 @@ try {
     await side('Journal')
     // Timed from the press itself, as the person feels it: timed from before the test sent its click, the trip to the
     // window (hundreds of ms on a busy Mac) counted against the page (15 Dec: 780 to 940 ms, the page not the cause).
-    await h.evaluate(() => { window.__weekPress = new Promise((pressed) => window.addEventListener('pointerdown', () => pressed(performance.now()), { capture: true, once: true })) })
+    await h.evaluate(() => { window.__weekPress = new Promise((pressed) => window.addEventListener('pointerdown', () => pressed(window.__weekPressAt = performance.now()), { capture: true, once: true })) })
     const watch = h.evaluate(() => window.__weekPress.then((start) => new Promise((done) => {
       let orb = false
       const look = () => {
@@ -487,6 +487,8 @@ try {
     })))
     await h.getByRole('tab', { name: 'Week', exact: true }).first().click()
     const switched = await watch
+    // Over its limit, the parts the page waited on, the slowest last (reads-in.tsx, test runs only).
+    if (!(switched.ms < 600)) switched.waited = await h.evaluate(() => { const start = window.__weekPressAt ?? 0; return (window.haligtreeLetGo ?? []).filter((one) => one.at >= start).slice(-5).map((one) => `${one.at - start}ms ${one.part.replace(/^part |^page /, '').replace(/\(.*\/src\//, '(').slice(0, 90)}`) })
     check("Week's page: switched to from the day, its banner and writing are on show within 600 ms, the orb never shown", switched.up && !switched.orb && switched.ms < 600, JSON.stringify(switched))
     await cmdk("Week's page", "Week's page")
     // "Caught this week": each card says what it is, never only "today" or "yesterday" on every card.
