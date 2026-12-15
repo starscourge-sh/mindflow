@@ -151,6 +151,13 @@ try {
   const authorPage = await waitFor(() => h.evaluate((name) => document.querySelector('[data-reading-author-head]')?.getAttribute('data-reading-author-head') === name && document.querySelector('[data-reading-heading]')?.textContent === name, author))
   const his = await h.evaluate(() => [...document.querySelectorAll('[data-reading-book]')].map((one) => one.querySelector('.pdf-book-meta')?.textContent ?? ''))
   check('pressing the author\'s name opens their page: their name, and only their books, Moby-Dick among them', !!author && authorPage && (await count(`[data-reading-book="${moby}"]`)) === 1 && his.length > 0 && his.every((meta) => meta.includes(author)), JSON.stringify({ author, authorPage, his }))
+  // Their name in whole words, never broken inside one ("Herm / an / Melvil / le", 15 Dec frames, the panel open beside it).
+  const broken = await h.evaluate(() => {
+    const node = document.querySelector('[data-reading-heading]')?.firstChild
+    if (!node || node.nodeType !== 3) return ['no name']
+    return [...node.data.matchAll(/\S+/g)].filter((m) => { const r = document.createRange(); r.setStart(node, m.index); r.setEnd(node, m.index + m[0].length); return new Set([...r.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top))).size > 1 }).map((m) => m[0])
+  })
+  check('their name is set in whole words, none broken across lines', !broken.length, JSON.stringify(broken))
   await shot('author')
   await h.keyboard.press('Escape')
   await waitFor(() => count('[data-reading-panel]').then((n) => n === 0), 3000)
@@ -164,6 +171,10 @@ try {
     const now = new Date()
     return {
       year: Number(box?.getAttribute('data-reading-year')), total: Number(box?.getAttribute('data-reading-year-count')), months: months.length,
+      // It opens on a book: the first month shown holds one, and a cover stands in sight without scrolling (15 Dec: eight
+      // blank months led the view, the year's books below them out of sight).
+      firstHolds: Number(months[0]?.getAttribute('data-books') ?? 0) > 0,
+      coverSeen: [...document.querySelectorAll('[data-reading-year] [data-reading-year-book]')].some((one) => { const r = one.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0 && r.height > 0 }),
       covers: document.querySelectorAll('[data-reading-year] [data-reading-year-book]').length,
       // Three covers stand in a month at most; the month's own count says how many more.
       standing: months.reduce((sum, one) => sum + Math.min(3, Number(one.getAttribute('data-books'))), 0),
@@ -172,7 +183,7 @@ try {
       thisYear: now.getFullYear()
     }
   })
-  check('"Finished" opens on this year\'s spread: twelve months, the count of books finished this year, that many covers, none ahead of today', spread && year.year === year.thisYear && year.months === 12 && year.total > 0 && year.held === year.total && year.covers === year.standing && year.ahead === 0, JSON.stringify(year))
+  check('"Finished" opens on this year\'s spread: it opens on a month with a book, a cover in sight, the count of books finished this year, that many covers, none ahead of today', spread && year.year === year.thisYear && year.firstHolds && year.coverSeen && year.total > 0 && year.held === year.total && year.covers === year.standing && year.ahead === 0, JSON.stringify(year))
   await shot('year')
 
   // 8. Opens a PDF from the shelf's "PDFs" and marks their place with ⌘D: the page's small picture in the rail shows the

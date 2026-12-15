@@ -36,7 +36,7 @@ function Standing({ one, at, of, picked, onPick }: { one: Shelved; at: number; o
 
 /**
  * Finished this year (the paper planner's "Monthly favorites", in the page's own covers): the year's count large, then
- * twelve months as a spread, each holding the covers of what you finished in it, newest in front. A month gone by with
+ * its months as a spread, from the first that holds a book, each holding the covers of what you finished in it, newest in front. A month gone by with
  * nothing in it is a blank page; one still to come is only its name. Other years are a step away when there are any.
  */
 export function YearSpread({ books, picked, onPick }: { books: Shelved[]; picked: string | null; onPick: (one: Shelved) => void }): React.JSX.Element | null {
@@ -70,6 +70,11 @@ export function YearSpread({ books, picked, onPick }: { books: Shelved[]; picked
     )
   }
   const past = (month: number): boolean => year < now.getFullYear() || (year === now.getFullYear() && month <= now.getMonth())
+  // From the first month that holds a book to the last (or to this month, in this year): eight blank pages led the
+  // view, the year's books below them out of sight (15 Dec frames). A blank page stays only between two months read.
+  const held = months.map((list, month) => (list.length ? month : -1)).filter((month) => month >= 0)
+  const from = held.length ? held[0] : year === now.getFullYear() ? now.getMonth() : 0
+  const to = Math.max(held.at(-1) ?? from, year === now.getFullYear() ? now.getMonth() : held.at(-1) ?? 11)
   return (
     <section data-reading-year={year} data-reading-year-count={total} aria-label={`Finished in ${year}`} className="reading-year">
       <div className="flex items-end justify-between gap-4">
@@ -82,6 +87,7 @@ export function YearSpread({ books, picked, onPick }: { books: Shelved[]; picked
       <AnimatePresence mode="wait" initial={false}>
         <motion.div key={year} className="reading-months" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: still() ? 0 : 0.16, ease: EASE }}>
           {months.map((list, month) => {
+            if (month < from || month > to) return null
             const current = year === now.getFullYear() && month === now.getMonth()
             return (
               <div key={month} data-reading-month={month + 1} data-books={list.length} data-now={current ? '' : undefined} className={`reading-month${past(month) ? '' : ' is-ahead'}`}>

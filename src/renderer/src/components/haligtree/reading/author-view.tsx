@@ -72,20 +72,22 @@ export function AuthorHead({ name, books, back, onBack }: { name: string; books:
       <div className="mt-3 flex items-end gap-5">
         <Avatar name={name} size={88} className="shrink-0" />
         <div className="min-w-0 flex-1 pb-1">
-          <h2 data-reading-heading className="reading-hero-title !mt-0">{name}</h2>
+          {/* Whole words only: a name broken inside a word ("Herm / an / Melvil / le") beside the panel (15 Dec frames). */}
+          <h2 data-reading-heading className="reading-hero-title !mt-0 [overflow-wrap:normal] [hyphens:none]">{name}</h2>
+          {/* "Their page" ends the figures' row, so it takes no width from the name beside the open details panel. */}
           <div className="mt-3 flex flex-wrap items-baseline gap-x-5 gap-y-2">
             <Figure n={books.length} word={['book on your shelf', 'books on your shelf']} />
             <Figure n={finished} word={['finished', 'finished']} />
             <Figure n={highlights} word={['highlight', 'highlights']} />
             <Figure n={gems} word={['gem', 'gems']} />
+            <Tip label="What you wrote about them, in Sources">
+              <button type="button" data-reading-author-source onClick={() => (chime('page'), openSource('attribution', name))}
+                className="-ml-2 flex h-7 shrink-0 cursor-pointer items-center gap-1 self-center rounded-md px-2 text-control text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground">
+                Their page<ArrowUpRight className="size-3.5" />
+              </button>
+            </Tip>
           </div>
         </div>
-        <Tip label="What you wrote about them, in Sources">
-          <button type="button" data-reading-author-source onClick={() => (chime('page'), openSource('attribution', name))}
-            className="mb-1 flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 text-control text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground">
-            Their page<ArrowUpRight className="size-3.5" />
-          </button>
-        </Tip>
       </div>
     </header>
   )
