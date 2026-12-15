@@ -245,7 +245,7 @@ export const POWERS: Power[] = [
   { id: 'linetasks', group: 'Tasks and time', name: 'Lines into tasks', tryIt: 'Select three lines in a note and choose “3 tasks”.', line: 'Make several lines of a note tasks at once, each line keeping a box that ticks with its task.',
     show: { view: 'inbox', text: 'Open a note, select a few lines, and choose “tasks” in the bar.' } },
   { id: 'checkback', group: 'Tasks and time', name: 'A reminder that asks', tryIt: 'In a note’s details, choose “Remind me…”, write the question under “Ask me then” and pick a day.', line: `Give a decision or a trial a day and a question, and on that day ${APP_NAME} asks you on Home and keeps your answer.`,
-    show: { view: 'home', text: 'On its day, a reminder with a question comes back on Home with its question, to be answered in place.' } },
+    show: { view: 'home', text: 'On its day, a reminder with a question comes back on Home, to be answered in place.' } },
   { id: 'closeday', group: 'Tasks and time', name: 'Close the day', tryIt: 'Press ⌘K and choose “Close the day”.', line: 'Each evening, a short look back sends each open task to tomorrow, next week or away, and picks tomorrow’s first.', keys: ['⌘K'],
     show: { view: 'settings', settings: 'What comes back to you', find: 'Close the day', at: '[data-setting]', text: 'Pick when it is offered each evening, or press ⌘K and choose “Close the day”.' } },
   { id: 'away', group: 'Tasks and time', name: 'Welcome back', needs: 'every', line: 'Back after hours away, one line says what came due, and a day your Mac slept never breaks a streak.',

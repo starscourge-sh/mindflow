@@ -175,7 +175,7 @@ Tasks, timers and goals that check in on you.
 | Tags that make a task `tagtask` | Mark a tag as one that makes tasks, and anything you write with it lands in your tasks. | Open a tag, choose “Manage”, turn on “Tagged notes become tasks”, and pick a day beside “dated:”. |  |  | wired |
 | One task from many notes `onetask` | Pick a few notes that are really one job, and turn them into one task that links back to each. | ⇧-click a few rows to pick them, then ⌘K and “Make one task”. | ⌘K |  | wired |
 | Lines into tasks `linetasks` | Make several lines of a note tasks at once, each line keeping a box that ticks with its task. | Select three lines in a note and choose “3 tasks”. |  |  | wired |
-| Check back on a date `checkback` | Give a decision or a trial a date and a question, and on that day Haligtree asks you and keeps your answer. | In quick capture, pick the kind “Check back”, then set its day and its question under the title. |  |  | wired |
+| A reminder that asks `checkback` | Give a decision or a trial a day and a question, and on that day Haligtree asks you on Home and keeps your answer. | In a note’s details, choose “Remind me…”, write the question under “Ask me then” and pick a day. |  |  | wired |
 | Close the day `closeday` | Each evening, a short look back sends each open task to tomorrow, next week or away, and picks tomorrow’s first. | Press ⌘K and choose “Close the day”. | ⌘K |  | wired |
 | Welcome back `away` | Back after hours away, one line says what came due, and a day your Mac slept never breaks a streak. | On, unless you turn it off here. |  |  | wired |
 | Timers in plain words `timer` | Type 5m tea in quick capture and a timer starts, with a bell when it is done. | Type 5m tea and press ⌘↵. | ⌘. |  | wired |
@@ -216,7 +216,7 @@ Haligtree outside its own window.
 | The bubble in the notch `notch` | On a Mac with a notch, the session bubble can sit tucked around it and open when you point at it. | In Settings, set “Bubble sits” to “Under the notch”. |  |  | wired |
 | Lock a note `lock` | Lock the note open in quick capture as read only, so a stray key cannot change it. | In quick capture, open the gear menu at the top right and choose “Lock”. |  |  | wired |
 | One Bin, with Restore `bin` | What you move to the Bin waits in one place, each with “Restore”, until you hold to empty it. | Press G D. | G D |  | wired |
-| What’s new `news` | After an update, Home shows what changed once, and ⌘K opens the whole list any time, as the last tab of What Haligtree can do. | Press ⌘K and choose “What's new”. | ⌘K |  | wired |
+| What’s new `news` | After an update, Home shows what changed once, and ⌘K opens the whole list any time. | Press ⌘K and choose “What's new”. | ⌘K |  | wired |
 
 <!-- features:end -->
 
