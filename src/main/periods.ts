@@ -51,8 +51,15 @@ export function registerPeriods(): void {
   // A question kept in view: shown, small, while you capture and tidy, so
   // something new can be matched against what you are trying to work out.
   column('nuggets', 'question_pinned_at text')
-  // Why a gem was kept, one line in your own words: the Feed brings it back with the gem.
+  // Why a gem was kept, one line in your own words: no longer shown (cut list #9). Any line written moves into the
+  // gem's thoughts, dated as the gem, so it is its first; safe every start: once moved, nothing matches.
   column('nuggets', 'kept_why text')
+  try {
+    db.exec(`insert into glosses (id, item_id, body, created_at) select lower(hex(randomblob(16))), id, trim(kept_why), created_at from nuggets where trim(coalesce(kept_why, '')) != ''`)
+    db.exec(`update nuggets set kept_why = null where kept_why is not null`)
+  } catch {
+    // No thoughts table yet: a new book has no lines to move.
+  }
   // When a gem was kept in Let go: it rests three months from then before it is asked about again. Apart from
   // last_visited_at, so keeping one never moves when it comes back to you (resurfacing reads that).
   column('nuggets', 'kept_at text')
@@ -181,16 +188,9 @@ export function registerPeriods(): void {
     (db.prepare("select period, fields from period_pages where period like ? order by period").all(`month:${String(year).slice(0, 4)}-%`) as { period: string; fields: string | null }[])
       .map((row) => ({ month: row.period.slice(6), ...parse<Record<string, string>>(row.fields, {}) })))
 
-  // --- why a gem was kept
-  handle('kept-why', (id: string, text: string | null) => {
-    db.prepare('update nuggets set kept_why = ? where id = ?').run(String(text ?? '').trim().slice(0, 300) || null, id)
-    changed()
-    return true
-  })
-
   // --- letting go, once a month (Month's page): gems kept three months ago and more that you never came back to.
   // Coming back is any sign of you: opened, edited, starred, pinned, a thought or a heart on it, a question to test
-  // it, a reason written for keeping it, or the app showing it as a hint. Private ones are never listed.
+  // it, or the app showing it as a hint. Private ones are never listed.
   const QUIET = `from nuggets n where tier = 'nugget' and binned_at is null and archived_at is null and superseded_by is null
     and private = 0 and pinned_at is null and starred_at is null and coalesce(prompt, '') = '' and coalesce(kept_why, '') = ''
     and created_at < ? and coalesce(last_visited_at, '') < ? and coalesce(updated_at, '') < ? and coalesce(kept_at, '') < ?

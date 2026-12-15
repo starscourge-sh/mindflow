@@ -80,8 +80,6 @@ export type Item = {
   unsorted?: number
   /** Why the answer is so: one line under it in review. */
   why: string | null
-  /** A gem: why you kept it, one line of your own, which the Feed brings back with it. */
-  keptWhy?: string | null
   /** A question: when it was settled, and how; both null while it is held. */
   closedAt: string | null
   closedHow: 'answered' | 'let go' | 'made it' | 'missed' | 'on ice' | null
@@ -718,8 +716,6 @@ export const haligtree = {
   letGo: () => call<{ total: number; rows: { id: string; kind: string; title: string; who: string | null; made: string }[] }>('let-go'),
   /** Gems ticked to keep in "Let go": counted as come back to, asked about again in three months at the soonest. */
   letGoKeep: (ids: string[], undo = false) => call<boolean>('let-go:keep', ids, undo),
-  /** A gem's "Why I kept this" line; empty or null takes it away. */
-  keptWhy: (id: string, text: string | null) => call<boolean>('kept-why', id, text),
   /** One thing in the Bin let go for good. */
   forgetBinned: (type: string, id: string) => call<boolean>('bin:forget', type, id),
   emptyBin: () => call<number>('bin:empty'),

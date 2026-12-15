@@ -1552,7 +1552,7 @@ html:is([data-width='page'], [data-width='wide']) [data-day-write] .haligtree-ed
   padding: var(--mf-padding, 1rem 4.75rem);
   padding-block: 0;
   /* The room line numbers add on the left of the words (line-numbers.ts, --mf-lines-extra), added here too, so a
-     title or a "Why I kept this" keeps the words' edge with the numbers on (it stood 23px left at 900). An unseen
+     title keeps the words' edge with the numbers on (it stood 23px left at 900). An unseen
      edge rather than padding: the gutters above come as one shorthand whose left part cannot be read alone. */
   border-left: var(--mf-lines-extra, 0px) solid transparent;
   font-size: calc(1rem * var(--mf-text-scale, 1));

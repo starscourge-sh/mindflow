@@ -2584,7 +2584,7 @@ export function registerHaligtree(): void {
     state is not null as reviewed, created_at as createdAt, updated_at as updatedAt, capture_id as captureId, remind_at as remindAt,
     (select count(*) from review_log where item_id = nuggets.id and grade = 1 and first = 0) as lapses, attribution, medium, context, mode, superseded_by as supersededBy, archived_at as archivedAt, revisions, why,
     closed_at as closedAt, closed_how as closedHow, passage, (select count(*) from glosses where item_id = nuggets.id) as clues,
-    goal_at as goalAt, goal_from as goalFrom, goal_beacon as beacon, goal_color as goalColor, case when tier = 'goal' then ${goalTouched('nuggets.id')} else (select max(created_at) from glosses where item_id = nuggets.id) end as lastLog, line_of as lineOf, starred_at as starredAt, fields, unsorted, kept_why as keptWhy,
+    goal_at as goalAt, goal_from as goalFrom, goal_beacon as beacon, goal_color as goalColor, case when tier = 'goal' then ${goalTouched('nuggets.id')} else (select max(created_at) from glosses where item_id = nuggets.id) end as lastLog, line_of as lineOf, starred_at as starredAt, fields, unsorted,
     coalesce(nullif(page_url, ''), (select page_url from captures where captures.id = nuggets.capture_id)) as pageUrl, case when nullif(page_url, '') is not null then page_name else (select window_title from captures where captures.id = nuggets.capture_id and page_url is not null) end as pageName`
   // A question's row says its answer (the page "Answered" made from it, its words after the question it quotes) and
   // when it may come back to you: a fortnight after it last did (question:back), or any day if it never has.

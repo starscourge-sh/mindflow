@@ -9,7 +9,6 @@ import { behindOf } from '@/lib/answer-picture'
 import { notePowers } from './note-powers'
 import { hoverNote } from './note-preview'
 import { PropertyStrip } from './property-strip'
-import { KeptWhy } from './kept-why'
 import { FadedLine } from './feed-view'
 import { openRead } from './read-through'
 import { propertySorts } from '@/lib/property-sorts'
@@ -1367,7 +1366,6 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
           after={<ReadsIn apart reading={!later} data-apart="foot">
             {/* What sits under the words (its source, what links here) comes in whole, once its reads are in: a part arriving a beat late moved the foot from the page's bottom up under the words. */}
             {/* Why it was kept, a line of your own: what the Feed brings back with it. */}
-            {item.tier === 'nugget' && !item.supersededBy && <KeptWhy id={item.id} why={item.keptWhy} />}
             {/* No question yet: the way into Review, said once under the words. */}
             {/* Offered on the day it was kept only: after that, it is not asked again. */}
             {item.tier === 'nugget' && !prompt && !item.supersededBy && recallOffered(item.createdAt) && (
