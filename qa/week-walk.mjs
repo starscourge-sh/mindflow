@@ -758,7 +758,9 @@ try {
     const said = await countSaid()
     const rows = await h.locator('[data-recent-page] button[data-row]').count()
     const text = await pageText()
-    check('Recent: from ⌘K, today\'s heading and the count is the rows', (await pageId()) === 'recent' && /Today/.test(text) && rows > 0 && (said === rows || said >= rows), JSON.stringify({ said, rows }))
+    // A day's heading over its rows: "Today" only when the example book was laid down before this walk's Sunday clock;
+    // a seed made later (15 Dec) files its rows under that later day, so the heading is read as any day's name.
+    check('Recent: from ⌘K, the rows under their day\'s heading and the count is the rows', (await pageId()) === 'recent' && /Today|Yesterday|(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day/.test(text) && rows > 0 && (said === rows || said >= rows), JSON.stringify({ said, rows }))
     // A note named with a #tag ("The Picture of Dorian Gray #book") shows the tag as a tag, as the history panel does.
     const named = await h.evaluate(() => [...document.querySelectorAll('[data-recent-page] button[data-row]')].map((one) => (one.querySelector('[data-app-named]') ?? one).innerText.split('\n')[0].trim()))
     check('Recent: names are shown without their #tags', named.length > 0 && !named.some((one) => /(^|\s)#\w/.test(one)), JSON.stringify(named))
