@@ -51,6 +51,9 @@ try {
   }))
   const cropped = covers.filter((one) => one.lost > 8)
   check('every book’s cover shows whole, its foot not cut off by its box', covers.length >= 3 && cropped.length === 0, JSON.stringify({ measured: covers.length, cropped }))
+  // Covers of different shapes stand on one floor: the titles along a row of the grid start on one line.
+  const rowTitles = await h.evaluate(() => { const titles = [...document.querySelectorAll('[data-reading-book] .pdf-book-title')].map((one) => one.getBoundingClientRect()); const first = titles[0]; return first ? titles.filter((one) => Math.abs(one.top - first.top) < first.height * 3 && one.top > 0).map((one) => Math.round(one.top - first.top)) : [] })
+  check('the titles along a row of covers line up, whatever each cover’s shape', rowTitles.length >= 3 && rowTitles.every((gap) => gap === 0), JSON.stringify(rowTitles))
   // No reading progress on a cover or under it (the owner, 14 Dec: "dont need reading progress"): no bar, no percent.
   const progress = await h.evaluate(() => ({ bars: document.querySelectorAll('[data-reading-cover] [role="progressbar"], .reading-cover-progress').length, percents: [...document.querySelectorAll('[data-reading-book]')].filter((one) => /\d+%/.test(one.textContent ?? '')).length }))
   check('no cover shows how far it is read, by a bar or a percent', progress.bars === 0 && progress.percents === 0, JSON.stringify(progress))

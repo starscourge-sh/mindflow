@@ -276,7 +276,7 @@ html:is([data-width='page'], [data-width='wide']) .reading-room:has(.reading-pan
   transform: translateY(-3px) scale(1);
   outline: none;
 }
-.reading-month-book.is-picked .pdf-book-cover {
+.reading-month-book.is-picked .pdf-book-cover > * {
   box-shadow: 0 0 0 2px var(--tt-brand-color-500), 0 8px 20px rgb(0 0 0 / 0.14);
 }
 @media (prefers-reduced-motion: reduce) {

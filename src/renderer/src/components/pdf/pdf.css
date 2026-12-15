@@ -2184,21 +2184,32 @@
 
 .pdf-book-cover {
   position: relative;
-  display: block;
-  /* A printed book's shape: at 3 / 4 the covers lost their foot, the author's name and the publisher's town (the owner,
-     15 Dec: "most of these seem cutoff at the bottom ... maybe they should be taller?"). A PDF's page, wider, gives up
-     a little of its side margins instead. */
-  aspect-ratio: 2 / 3;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  /* Each cover at its own shape, standing on one floor so the titles under them line up, as a shelf of real books
+     does: one fixed shape cut the taller ones' feet whatever it was, the author's name and the publisher's town (the
+     owner, 15 Dec: "most of these seem cutoff at the bottom ... maybe they should be taller?"). The room is a tall
+     book's; a common one stands a little shorter in it, and a PDF's wider page shorter still. */
+  aspect-ratio: 3 / 5;
   margin-bottom: 0.25rem;
-  overflow: hidden;
+  transition: transform 200ms cubic-bezier(0.42, 0, 0.58, 1);
+}
+
+/* The cover itself, flat, with the app's quiet shadow; the bound book is Continue reading's alone ([data-book-face]). */
+.pdf-book-cover > img,
+.pdf-book-cover > .pdf-book-blank {
+  display: block;
+  width: 100%;
   background-color: #fff;
-  /* A plain cover, flat, with the app's quiet shadow; the bound book is Continue reading's alone ([data-book-face]). */
   box-shadow: 0 0 0 1px var(--tt-border-color), 0 4px 12px rgb(0 0 0 / 0.1);
-  transition: transform 200ms cubic-bezier(0.42, 0, 0.58, 1), box-shadow 200ms cubic-bezier(0.42, 0, 0.58, 1);
+  transition: box-shadow 200ms cubic-bezier(0.42, 0, 0.58, 1);
 }
 
 .pdf-book:hover .pdf-book-cover {
   transform: translateY(-2px);
+}
+.pdf-book:hover .pdf-book-cover > * {
   box-shadow: 0 0 0 1px var(--tt-border-color), 0 8px 20px rgb(0 0 0 / 0.14);
 }
 
@@ -2206,17 +2217,17 @@
   .pdf-book:hover .pdf-book-cover { transform: none; }
 }
 
+/* Whole, never cropped: only a cover taller than the room is drawn a little narrower. */
 .pdf-book-cover img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: top;
+  height: auto;
+  max-height: 100%;
+  object-fit: contain;
+  object-position: bottom;
 }
 
 .pdf-book-blank {
   display: flex;
-  width: 100%;
-  height: 100%;
+  aspect-ratio: 2 / 3;
   align-items: center;
   justify-content: center;
   color: var(--mf-muted);
