@@ -255,7 +255,8 @@ const read = () => h.evaluate(() => {
   const passage = stage?.querySelector('[data-wrap-margin-papers]')?.getBoundingClientRect()
   const heading = stage?.querySelector('h2')?.getBoundingClientRect()
   if (passage && heading && box) band = (passage.top - heading.bottom) / box.height
-  return { tagOver, again, creditCut, faint, band, paintings, tiny, aiCounts, seenShort, split, fit, reach, twice, cut, sums, unevenInk, nothing, lastYear: /This time last year/i.test(text), text: text.slice(0, 4000) }
+  const backdrop = document.querySelector('[data-wrap-backdrop-name]')?.textContent ?? ''
+  return { tagOver, backdrop, again, creditCut, faint, band, paintings, tiny, aiCounts, seenShort, split, fit, reach, twice, cut, sums, unevenInk, nothing, lastYear: /This time last year/i.test(text), text: text.slice(0, 4000) }
 })
 
 // Every turn of the walk, watched on every painted frame (the 13 Dec audit): the text layers on the page (each page
@@ -409,7 +410,7 @@ try {
     check(`${period}: paused by P, the foot says "Paused" with its key, never "Held"`, !/\bHeld\b/.test(footSays) && /Paused/.test(footSays), JSON.stringify(footSays.replace(/\s+/g, ' ').slice(0, 120)))
     await watchTurns()
     const seen = []
-    const tagOn = [], saidAgain = [], creditCut = [], faint = [], bands = []
+    const tagOn = [], cutLights = [], saidAgain = [], creditCut = [], faint = [], bands = []
     const issues = [], empty = [], twice = [], cut = [], sums = [], uneven = [], nothing = [], lastYear = [], small = [], tiny = [], counted = [], seenShort = [], split = []
     const painted = {}
     let letter = ''
@@ -453,6 +454,8 @@ try {
       split.push(...page.split.map((w) => `${kind}: ${w}`))
       if (page.fit < 0.7) small.push(`${kind} ${page.fit.toFixed(2)}`)
       if (page.tagOver > 0.5) tagOn.push(`${kind} ${page.tagOver.toFixed(1)}px`)
+      // The backgrounds the owner cut are drawn on no page (15 Dec: "irridascence and ferrofluid backgrounds can be deleted").
+      if (/Iridescence|Ferrofluid/.test(page.backdrop)) cutLights.push(`${kind}: ${page.backdrop}`)
       saidAgain.push(...page.again.map((one) => `${kind}: ${one}`))
       creditCut.push(...page.creditCut.map((one) => `${kind}: ${one}`))
       faint.push(...page.faint.slice(0, 3).map((one) => `${kind}: ${one}`))
@@ -503,6 +506,7 @@ try {
     if (hours) hoursRead(period, hours)
     const said = `${period} (${LOOK}, ${WIDTH}px)`
     check(`${said}: the background's name sits above the page, never on its corner`, !tagOn.length, JSON.stringify(tagOn.slice(0, 4)))
+    check(`${said}: no page is lit by a background the owner cut (Iridescence, Ferrofluid)`, !cutLights.length, JSON.stringify(cutLights.slice(0, 4)))
     check(`${said}: no page names its section twice, in its running head and again under it`, !saidAgain.length, JSON.stringify(saidAgain.slice(0, 4)))
     check(`${said}: every painting's credit shows whole, painter and year`, !creditCut.length, JSON.stringify(creditCut.slice(0, 4)))
     check(`${said}: no words on the paper fainter than 3 to 1 in this look`, !faint.length, JSON.stringify(faint.slice(0, 8)))
