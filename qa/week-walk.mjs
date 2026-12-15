@@ -627,7 +627,7 @@ try {
       const opened = await h.evaluate(() => document.querySelector('[data-cal-subtitle] [data-week-said]')?.getAttribute('data-week-said') ?? '')
       check('Calendar › Month: a week’s number pressed opens that week, Hal AI’s read on the line under its title', opened === read.monday, JSON.stringify({ opened, read }))
     }
-    // Two Calendars side by side (the owner, 15 Dec: "the calendar page is buggy"): opened again beside itself (⌥⌘\),
+    // Two Calendars side by side (the owner, 15 Dec: "the calendar page is buggy"): opened again beside itself (⌘\, as ⌥⌘\ opens "Open anything here"),
     // each draws its weeks where it shows them and names its own month; closed again (⌃W), the one left still draws, and
     // after "Today" too. It went blank, the day names over an empty grey grid.
     await tab('Month'); await wait(900)
@@ -639,17 +639,22 @@ try {
       return { run: true, days, title: pane.querySelector('[data-cal-title]')?.textContent ?? '' }
     }))
     await h.keyboard.press('Escape'); await h.evaluate(() => document.activeElement?.blur?.())
-    await h.keyboard.press('Alt+Meta+Backslash')
+    await h.keyboard.press('Meta+Backslash')
     for (let i = 0; i < 20 && (await drawn()).length < 2; i++) await wait(300)
     await wait(1200)
     const two = await drawn()
-    // The new one, in front, a month on: each heading names its own month.
-    await h.locator('[data-split-area] [data-pane]').nth(1).locator('[data-cal-next]').first().click(); await wait(1500)
-    const stepped = await drawn()
+    // The new one, in front, a month on: each heading names its own month. Never left split for the chapters after it.
+    let stepped = []
+    try {
+      await h.locator('[data-split-area] [data-pane]').nth(1).locator('[data-cal-next]').first().click({ timeout: 4000 }); await wait(1500)
+      stepped = await drawn()
+    } catch (error) { stepped = [{ error: error.message.split('\n')[0] }] }
     check('Calendar › Month, opened again beside itself: both draw their weeks where they show them, each heading naming its own month',
       two.length === 2 && two.every((one) => one.run && one.days >= 28) && stepped.length === 2 && stepped.every((one) => one.run && one.days >= 28) && stepped[0].title !== stepped[1].title, JSON.stringify({ two, stepped }))
-    await h.keyboard.press('Control+KeyW')
-    for (let i = 0; i < 20 && (await drawn()).length > 1; i++) await wait(300)
+    for (let i = 0; i < 3 && (await drawn()).length > 1; i++) {
+      await h.keyboard.press('Control+KeyW')
+      for (let j = 0; j < 10 && (await drawn()).length > 1; j++) await wait(300)
+    }
     await wait(1200)
     const left = await drawn()
     await h.locator('[data-cal-today]').first().click(); await wait(1500)
@@ -690,7 +695,8 @@ try {
   // the differences in typing input areas": a box on the Day, bare words on the Week, dashed lines and italic "e.g." on
   // the Month and Year).
   await chapter('Journal: one column, one writing box', async () => {
-    const boxLook = () => h.evaluate(() => {
+    // Read at rest: nothing focused and the pointer away, so no box wears its hover or writing edge.
+    const boxLook = async () => (await h.mouse.move(5, 5), await h.evaluate(() => document.activeElement?.blur?.()), await wait(400), h.evaluate(() => {
       const page = document.querySelector('[data-page]')
       const box = page?.querySelector('[data-write-box]')
       if (!box) return { box: false, ruled: page?.querySelectorAll('.mf-ruled').length ?? 0 }
@@ -703,7 +709,7 @@ try {
         label: label ? `${getComputedStyle(label).fontSize} ${getComputedStyle(label).color}` : null, words: words ? getComputedStyle(words).fontSize : null,
         italic: empty ? getComputedStyle(empty, '::before').fontStyle === 'italic' : false
       }
-    })
+    }))
     await side('Journal')
     await tab('Day'); await wait(800)
     const day = await boxLook()
@@ -726,9 +732,10 @@ try {
     check('Journal › Month: its figures share the column of its fields, one left edge and one width', same(monthEdges), JSON.stringify(monthEdges))
     check('Journal › Year: its figures and its forty questions share the column of the year\'s strokes, one left edge and one width', same(yearEdges), JSON.stringify(yearEdges))
     const keys = ['radius', 'fill', 'edge', 'pad', 'label', 'words']
-    const alike = ['week', 'month', 'year'].every((one) => looks[one].box && keys.every((key) => looks[one][key] === day[key]))
+    // What differs from the Day's, page by page: the whole of each look ran past the log's line.
+    const differs = Object.fromEntries(['week', 'month', 'year'].map((one) => [one, Object.fromEntries([...keys, 'box', 'ruled', 'italic'].filter((key) => key === 'box' ? !looks[one].box : key === 'ruled' ? looks[one].ruled > 0 : key === 'italic' ? looks[one].italic : looks[one][key] !== day[key]).map((key) => [key, looks[one][key]]))]).filter(([, one]) => Object.keys(one).length))
     check('Journal: the Week, Month and Year write in the Day\'s box: its corners, fill, edge, padding, label and words; no dashed lines, no italic examples',
-      day.box && alike && Object.values(looks).every((one) => one.ruled === 0 && !one.italic), JSON.stringify(looks))
+      day.box && !day.ruled && !day.italic && !Object.keys(differs).length, JSON.stringify({ differs, day: keys.map((key) => day[key]) }))
   })
 
   // ---- Stats, at a glance (its month and year are on the Month and Year pages now, cut list #68): the day's ticks counted.
