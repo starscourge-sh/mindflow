@@ -12,7 +12,6 @@ import plaqueStickerUrl from '@/assets/sandbox/odysseus-plaque-sticker.webp'
 // Two pixel stickers drawn for the app, cell by cell: see assets/sandbox/SOURCES.txt.
 import sproutUrl from '@/assets/sandbox/sticker-sprout.webp'
 import rocketUrl from '@/assets/sandbox/sticker-rocket.webp'
-import headUrl from '@/assets/sandbox/marble-head.webp'
 import champollionUrl from '@/assets/sandbox/champollion.webp'
 import dotUrl from '@/assets/sandbox/pale-blue-dot.webp'
 import monaUrl from '@/assets/sandbox/mona-lisa.webp'
@@ -67,6 +66,23 @@ import temeraireUrl from '@/assets/scenery/fighting-temeraire.webp'
 import wandererUrl from '@/assets/scenery/wanderer.webp'
 import ninthWaveUrl from '@/assets/scenery/ninth-wave.webp'
 import oxbowUrl from '@/assets/scenery/the-oxbow.webp'
+// Cut out on this Mac from the Met's open-access photographs (the stickers' own "lifted off a plain background"), and
+// pictures pasted into pages: all public domain or CC0, SOURCES.txt says where each is from.
+import headStickerUrl from '@/assets/sandbox/marble-head-sticker.webp'
+import amphoraStickerUrl from '@/assets/sandbox/amphora-sticker.webp'
+import watchStickerUrl from '@/assets/sandbox/pocket-watch-sticker.webp'
+import wedjatStickerUrl from '@/assets/sandbox/wedjat-eye-sticker.webp'
+import denariusStickerUrl from '@/assets/sandbox/denarius-sticker.webp'
+import medalStickerUrl from '@/assets/sandbox/medici-medal-sticker.webp'
+import beadStickerUrl from '@/assets/sandbox/death-head-bead-sticker.webp'
+import rossettiUrl from '@/assets/sandbox/mnemosyne-rossetti.webp'
+import kellarUrl from '@/assets/sandbox/kellar-poster.webp'
+import caveUrl from '@/assets/sandbox/platos-cave.webp'
+import earthriseUrl from '@/assets/sandbox/earthrise.webp'
+import jeremiahUrl from '@/assets/sandbox/jeremiah.webp'
+import ignudoUrl from '@/assets/sandbox/ignudo.webp'
+import pridePageUrl from '@/assets/sandbox/title-page-pride.webp'
+import frankensteinPageUrl from '@/assets/sandbox/title-page-frankenstein.webp'
 import { clip } from '../../../main/clip'
 import { call } from '@/lib/haligtree'
 import { recordingBytes } from '@/lib/sound'
@@ -208,14 +224,57 @@ export async function seedSandbox(read: Read): Promise<SeedCounts> {
   const writeHand = (id: string, markdown: string, starts: string[]): Promise<unknown> => window.api.captures.save(id, { body: inHand(doc(markdown), starts), fetched: true })
   const field = (id: string, key: string, value: unknown): Promise<unknown> => call('notes:fields:set', 'captures', id, key, value)
 
+  // A page of a commonplace book, as the owner's references keep one (15 Dec, the Hobonichi and Traveler's Notebook pages):
+  // the lines copied word for word, where they came from in the margin column (extensions/margin-notes.ts, medium and year
+  // first), the keeper's own thoughts in a hand, and cut-outs and pasted photos stuck over the words at a tilt
+  // (extensions/stickers.tsx), never one big picture. Each is matched by the words its block opens with.
+  type Stick = { src: string; x: number; y: number; w: number; r: number }
+  type Laid = { hand?: string[]; margins?: [string, string][]; stickers?: [string, Stick][]; banners?: string[] }
+  // The words a block opens with, however deep they sit (a list's first line, a quote's first paragraph).
+  const opening = (node: JSONContent): string => node.text ?? (node.content?.length ? opening(node.content[0]) : '')
+  const laid = (body: JSONContent, { hand = [], margins = [], stickers = [], banners = [] }: Laid): JSONContent => {
+    const placed = new Set<number>()
+    let made = 0
+    // A sticker is kept on a line (a paragraph or a heading), at any depth: each goes on the first line it names.
+    const stick = (node: JSONContent): JSONContent => {
+      const own = node.type === 'paragraph' || node.type === 'heading'
+        ? stickers.flatMap(([words, sticker], at) => (!placed.has(at) && words && opening(node).startsWith(words) ? (placed.add(at), [{ id: `s-${(made += 1)}-${words.slice(0, 4).toLowerCase().replace(/\W/g, '')}`, z: made, ...sticker }]) : []))
+        : []
+      const next = node.content ? { ...node, content: node.content.map(stick) } : node
+      return own.length ? { ...next, attrs: { ...next.attrs, stickers: own } } : next
+    }
+    const noted = new Set<number>()
+    const content = (inHand(body, hand).content ?? []).map((node) => {
+      const words = opening(node)
+      const note = margins.findIndex(([start], at) => !noted.has(at) && words.startsWith(start))
+      const banner = node.type === 'paragraph' && banners.some((start) => words.startsWith(start))
+      if (note < 0 && !banner) return node
+      if (note >= 0) noted.add(note)
+      return { ...node, attrs: { ...node.attrs, ...(note >= 0 ? { margin: margins[note][1] } : {}), ...(banner ? { banner: true } : {}) } }
+    })
+    return stick({ ...body, content })
+  }
+  /** A note written as a commonplace page, its margin column drawn (page-looks.tsx, “Margin”) when it has notes there. */
+  const writePage = async (id: string, markdown: string, look: Laid): Promise<void> => {
+    await window.api.captures.save(id, { body: laid(doc(markdown), look), fetched: true })
+    if (look.margins?.length) await field(id, '_margin', true)
+  }
+  /** A page of writing (a Writing note), laid out the same way. */
+  const pageOf = async (id: string, title: string, markdown: string, look: Laid): Promise<void> => {
+    await call('item:save', id, { title, body: laid(doc(markdown), look) })
+    if (look.margins?.length) await call('notes:fields:set', 'nuggets', id, '_margin', true)
+  }
+
   // Practice tasks never send a notification, and nothing celebrates while
   // the examples go in; the sandbox's own look is set by the caller.
   // One goal's card on the desktop (Dune's, set below), no other: two stickies in all, with Today's.
   // The example book has turned its goals on for Home (off in a new book): the nearest two, where a newcomer looks first.
   await call('settings:set', { notify: 'quiet', celebrate: false, goalBeacon: 'off', goalsOnHome: 'nearest', goalsNearest: 2, bio: 'Reads on the bus, cooks on Sundays, and keeps the lines worth keeping.' })
 
-  const [tablet, plaque, head, dot, mona, annunciation, supper, adam, primavera, tabletSticker, plaqueSticker, sprout, rocket, vitruvianPic, erminePic, copernicusPic] = await Promise.all(
-    [tabletUrl, plaqueUrl, headUrl, dotUrl, monaUrl, annunciationUrl, supperUrl, adamUrl, primaveraUrl, tabletStickerUrl, plaqueStickerUrl, sproutUrl, rocketUrl, vitruvianUrl, ermineUrl, copernicusUrl].map(picture))
+  const [tablet, plaque, dot, mona, annunciation, supper, adam, primavera, tabletSticker, plaqueSticker, sprout, rocket, vitruvianPic, erminePic, copernicusPic] = await Promise.all(
+    [tabletUrl, plaqueUrl, dotUrl, monaUrl, annunciationUrl, supperUrl, adamUrl, primaveraUrl, tabletStickerUrl, plaqueStickerUrl, sproutUrl, rocketUrl, vitruvianUrl, ermineUrl, copernicusUrl].map(picture))
+  const [headSticker, amphoraSticker, watchSticker, wedjatSticker, denariusSticker, medalSticker, beadSticker, rossetti, kellar, cave, earthrise, jeremiahPic, ignudoPic, pridePage, frankensteinPage] = await Promise.all(
+    [headStickerUrl, amphoraStickerUrl, watchStickerUrl, wedjatStickerUrl, denariusStickerUrl, medalStickerUrl, beadStickerUrl, rossettiUrl, kellarUrl, caveUrl, earthriseUrl, jeremiahUrl, ignudoUrl, pridePageUrl, frankensteinPageUrl].map(picture))
 
   // --- the captures, newest first as the Inbox reads them --------------------------------
   const start = await capture({}, earlier(2))
@@ -357,22 +416,43 @@ Tycho had the best numbers in Europe and would not share them. Kepler got them o
   gems++
 
   // An article: a page of your own, written from what you kept.
+  // One subject to a page, as the owner's Hobonichi pages keep one (15 Dec, of the old version, one huge marble head over
+  // plain paragraphs: "for a commonplace book, it falls short"): the lines copied word for word at the top, where each is
+  // from in the margin, the keeper's own thoughts in a hand, the head cut out and stuck across the margin's rule, a small
+  // painting in a frame of its own. Hesiod in Evelyn-White's English (1914), Ebbinghaus in Ruger and Bussenius's (1913),
+  // each line checked against that edition.
   const article = await call<string>('article:new')
-  await call('item:save', article, {
-    title: "Mnemosyne's problem: how memory fades",
-    body: doc(`
-![A Greek marble head of a woman, 425 to 400 BC](${head})
+  await pageOf(article, "Mnemosyne's problem: how memory fades", `
+- “Them in Pieria did Mnemosyne (Memory), who reigns over the hills of Eleuther, bear of union with the father, the son of Cronos, a forgetting of ills and a rest from sorrow.”
+- “And again, he loved Mnemosyne with the beautiful hair: and of her the nine gold-crowned Muses were born who delight in feasts and the pleasures of song.”
 
-*A Greek marble head, 425 to 400 BC. The Met, open access.*
+Memory first, then every art: the Muses are her daughters. And the first thing Hesiod says they bring is a forgetting of ills. I love that the goddess of remembering has children whose gift is forgetting.
 
-Mnemosyne was the Greek goddess of memory, and the mother of the nine Muses. The order matters: memory first, then every art.
+- “Left to itself every mental content gradually loses its capacity for being revived, or at least suffers loss in this regard under the influence of time.”
+- “Facts crammed at examination time soon vanish, if they were not sufficiently grounded by other study and later subjected to a sufficient review.”
+- “People in whom we are interested we may see daily and yet not be able to recall the color of their hair or of their eyes.”
 
-In 1885 Hermann Ebbinghaus learnt lists of nonsense syllables and tested himself as they slipped away. Most of a list was gone within a day, and what was left faded more slowly after that: the forgetting curve.
+<!-- columns -->
 
-The fix is old and dull and works. Meet the thing again as it starts to fade, and each time it lasts longer. That is all Review does: ${link(schwarzschild, 'What is a Schwarzschild radius?', 'nugget')} has come back three times, each gap longer than the last.
+![Mnemosyne, by Dante Gabriel Rossetti|200](${rossetti})
 
-What you keep, rather than what you read, is what returns: ${link(petrichor, 'Petrichor', 'nugget')}, ${link(overfitting, 'Overfitting', 'nugget')}.
-`)
+painting, 1881. Rossetti's Mnemosyne, the lamp of memory in her hand. Delaware Art Museum.
+
+<!-- column -->
+
+**The forgetting curve.** Ebbinghaus learnt lists of nonsense syllables and tested himself as they slipped away. Most of a list was gone within a day; what was left faded more slowly after that.
+
+**The fix is old and dull, and it works.** Meet the thing again just as it starts to fade, and each time it lasts longer. ${link(schwarzschild, 'What is a Schwarzschild radius?', 'nugget')} has come back three times, each gap longer than the last.
+
+What I keep comes back, not what I read: ${link(petrichor, 'Petrichor', 'nugget')}, ${link(overfitting, 'Overfitting', 'nugget')}.
+
+<!-- /columns -->
+
+He wrote “examination time” in 1885 and I proved him right again last June: a week of cramming, a good mark, and by August not one formula left. This time the cards can do the remembering, and I will do the meeting again.
+`, {
+    margins: [['“Them in Pieria', 'poem, about 700 BC\nfrom Theogony by Hesiod, tr. Hugh G. Evelyn-White'], ['“Left to itself', 'book, 1885\nfrom Memory by Hermann Ebbinghaus']],
+    hand: ['Memory first', 'painting, 1881', 'He wrote “examination'],
+    stickers: [['Memory first', { src: headSticker, x: -86, y: -14, w: 86, r: -7 }], ['He wrote “examination', { src: amphoraSticker, x: 452, y: -64, w: 70, r: 9 }]]
   })
   gems++
 
@@ -635,13 +715,19 @@ Each of these is done on one of their notes. Open it from the link, do the one t
 `)
   await call('pin', 'captures', start, true)
 
-  await write(errands, `
+  // A pocket diary's page: written straight through in one hand on the bus, and an aside after it with a sticker to open it.
+  await writePage(errands, `
 Tasks, said in plain words
 
-What finally worked: write a task the way I would say it out loud. *Call Mr Wolf tomorrow 9am.* *Send the budget by Friday.* *Chip at the wall every day.* The date takes care of itself.
+Monday, the 7.40 bus. Three apps for lists in two years and I abandoned every one of them, always for the same reason: they wanted a form filled in before they would take a thing off my mind. What finally worked is stupid. I write the task the way I would say it out loud to Sam. *Call Mr Wolf tomorrow 9am.* *Send the budget by Friday.* *Chip at the wall every day.* The date takes care of itself, and I never see a calendar picker.
 
-Some days read better written out as a list, the most important thing first. Most days, three things is plenty.
-`)
+Some days read better written out as a list, the most important thing first. Most days three things is plenty, and on a bad one, one is.
+
+By the way, I wanted to find out where "to-do list" comes from, and the best I found is that people were writing "things to do" at the top of a page long before anyone called it a list. Grandad's diaries have it: *To do,* underlined, every Sunday.
+`, {
+    hand: ['Monday, the 7.40', 'Some days read', 'By the way'],
+    stickers: [['By the way', { src: sprout, x: 520, y: -34, w: 46, r: -6 }]]
+  })
 
   await writeHand(hal, `
 Which AI flies the ship: HAL or TARS?
@@ -713,13 +799,15 @@ Heard it on a podcast about conspiracy theories, then saw a face in my toast the
   await field(apophenia, 'definition', 'Seeing meaningful patterns in random things.')
   await field(apophenia, 'example', 'Faces in clouds; a model that finds a cat in static.')
 
-  await write(odyssey, `
+  // Its book and edition stand in the margin on their own (a quote's source, page-looks.tsx); under the lines, the reader's
+  // own two, and the plaque of him coming home cut out and stuck at the corner.
+  await window.api.captures.save(odyssey, { fetched: true, body: laid(doc(`
 Tell me, O muse, of that ingenious hero who travelled far and wide after he had sacked the famous town of Troy. Many cities did he visit, and many were the nations with whose manners and customs he was acquainted; moreover he suffered much by sea while trying to save his own life and bring his men safely home; but do what he might he could not save his men, for they perished through their own sheer folly in eating the cattle of the Sun-god Hyperion; so the god prevented them from ever reaching home.
 
-![A clay plaque from Melos showing Odysseus|360](${plaque})
+The whole plot, and the ending, in the first sentence. He tells you the men die before you have met one of them, and you read on anyway.
 
-*Odysseus home at last. A clay plaque from Melos, about 450 BC. The Met, open access.*
-`)
+clay plaque, about 450 BC. Odysseus coming home at last, twenty years late. Made on Melos, now in the Met.
+`), { hand: ['The whole plot', 'clay plaque'], stickers: [['clay plaque', { src: plaqueSticker, x: 400, y: -50, w: 120, r: -5 }]] }) })
   // The book is said in where it is from, so its place there is only the lines: said once, not "Book 1 … Book 1".
   await field(odyssey, 'location', 'the opening lines')
   // Set as a page of a commonplace book (page-looks.tsx): the margin column holds where the lines are from, in a hand.
@@ -773,10 +861,14 @@ painting, about 1472. He was barely twenty, and the angel's wings are a real bir
 `), ['painting, ', 'book, 1888', 'What gets me', 'A man fitted']), 'Still to look up', { src: vitruvianPic, x: 600, y: -745, w: 190, r: 6 }), fetched: true })
   await field(leonardo, '_width', 'wide')
 
-  await write(endurance, `
+  // A film night's page: where it is from in the margin, a real photograph of the Earth from far off pasted over the
+  // corner (NASA's, public domain: the film's own stills are not ours to use), and the blocks it was written with.
+  await writePage(endurance, `
 Mission log, Endurance
 
-Watched it again with the sound up. Notes for next time.
+Watched it again with the sound up, on the floor in front of the speakers. Notes for next time.
+
+The docking scene still gets me, and it is mostly an organ and a man counting. At the cinema I thought it was a film about space. Now I think it is a film about a father missing his daughter's whole life, one hour at a time.
 
 > [!warning] Murphy's law
 > Anything that can happen, will happen. Cooper named his daughter after it, and meant it kindly.
@@ -803,10 +895,33 @@ Ice clouds, and data that was too good to be true.
 
 Same director as the spinning top: ${link(top, 'Is the top still spinning?', 'question')} #interstellar
 
-`)
+Earthrise, Christmas Eve 1968: the first time anyone saw the Earth come up over the Moon. Bill Anders took it on a camera with no light meter, and nobody had planned to.
+`, {
+    margins: [['Watched it again', 'film, 2014\nInterstellar, by Christopher Nolan'], ['Earthrise, Christmas', 'photograph, 1968\nApollo 8, NASA']],
+    hand: ['The docking scene', 'Earthrise, Christmas'],
+    stickers: [['The docking scene', { src: earthrise, x: 448, y: -70, w: 132, r: 5 }]]
+  })
 
-  await writeHand(prestige, `
+  // A film page: its name set large in spaced capitals, where it is from in the margin, and a real magician's poster of the
+  // years it is set in pasted beside the first lines (Library of Congress, public domain; the film's stills are not ours).
+  await writePage(prestige, `
 Every great trick has three acts
+
+T H E   P R E S T I G E
+
+<!-- columns -->
+
+![Kellar's levitation poster, Strobridge Lithographing, 1894|230](${kellar})
+
+poster, 1894. Harry Kellar floating a woman over the stage. Library of Congress.
+
+<!-- column -->
+
+Two magicians in London ruin each other over one trick, and the film is built like the trick it is about. I watched it twice in one weekend, the second time only to watch the hands.
+
+Every time I tell someone the twist, I tell it wrong on purpose. They should get to be fooled too.
+
+<!-- /columns -->
 
 ## The Pledge
 
@@ -821,7 +936,11 @@ Then the ordinary thing does something extraordinary. The bird is gone, the cage
 Making something disappear is not enough; you have to bring it back. The bird returns, and everyone claps, and nobody asks what happened to the first bird.
 
 Same shape as a good essay: something plain, something strange, and then the plain thing handed back changed.
-`, ['Same shape as'])
+`, {
+    margins: [['T H E', 'film, 2006\nThe Prestige, by Christopher Nolan, from Christopher Priest’s novel']],
+    banners: ['T H E'],
+    hand: ['poster, 1894', 'Every time I tell', 'Same shape as']
+  })
 
   await write(totem, `
 Take the Ring to Mordor #quest
@@ -868,21 +987,94 @@ The road to Mordor
 Second breakfast at every stop. Keep away from the lights in the Dead Marshes.
 `)
 
-  const renaissance = [
-    [mona17, mona, 'Mona Lisa|420', 'No eyebrows: lost to cleaning over the centuries, or never painted?'],
-    [supper18, supper, 'The Last Supper', 'Painted on dry plaster, not wet. It began flaking within twenty years.'],
-    [adam19, adam, 'The Creation of Adam', "The fingers don't touch. The gap is the whole painting."],
-    [primavera20, primavera, 'Primavera', 'About 500 plants, painted carefully enough to be named by botanists.']
-  ] as const
-  for (const [id, src, name, line] of renaissance) {
-    await write(id, `
-${name.split('|')[0]} #renaissance
+  // Four paintings, a page each, each set out its own way: what Vasari wrote of it copied out with his book in the margin
+  // (de Vere's translation, 1912 to 1915, every line checked against it), the painting small in its own frame, and what
+  // I make of it in my hand. Vasari's Lives came out in 1550 and again, longer, in 1568.
+  await writePage(mona17, `
+Mona Lisa #renaissance
 
-![${name}](${src})
+- “after toiling over it for four years, he left it unfinished”
+- “The eyebrows, through his having shown the manner in which the hairs spring from the flesh, here more close and here more scanty, and curve according to the pores of the skin, could not be more natural.”
+- “he always employed, while he was painting her portrait, persons to play or sing, and jesters, who might make her remain merry”
 
-${line}
-`)
-  }
+She has no eyebrows. Not a hair. Either five hundred years of cleaning took them, or Vasari was describing a painting he had never seen. I know which I believe, and it is the less flattering one.
+
+<!-- columns -->
+
+![Mona Lisa, by Leonardo da Vinci|230](${mona})
+
+painting, begun 1503. The Louvre, behind glass, with a crowd six deep in front of her.
+
+<!-- column -->
+
+**Musicians and jesters**, hired so she would not look bored. If that is true, it is the best explanation of her face anyone has given.
+
+A scan in 2007 claimed to find a trace of one eyebrow under the varnish. Nobody agrees on what it found.
+
+<!-- /columns -->
+`, {
+    margins: [['“after toiling', 'book, 1550\nfrom the Life of Leonardo, in Vasari’s Lives']],
+    hand: ['She has no eyebrows', 'painting, begun 1503']
+  })
+  await writePage(supper18, `
+The Last Supper #renaissance
+
+- “he left the head of Christ unfinished, not believing that he was able to give it that divine air which is essential to the image of Christ.”
+- “even in the tablecloth the texture of the stuff is counterfeited in such a manner that linen itself could not seem more real.”
+- “men of lofty genius sometimes accomplish the most when they work the least”
+
+![The Last Supper, by Leonardo da Vinci|420](${supper})
+
+wall painting, 1495 to 1498. Santa Maria delle Grazie, Milan. Fifteen minutes a visit, booked months ahead. I have not been yet.
+
+The last line is what he told the Duke when the prior complained that he stood about half the day looking at the wall. It worked for him. It has never once worked for me.
+
+Painted on dry plaster, not wet, so he could go slowly. It began to flake within twenty years. Going slowly had a price too.
+`, {
+    margins: [['“he left the head', 'book, 1550\nfrom the Life of Leonardo, in Vasari’s Lives']],
+    hand: ['wall painting, 1495', 'The last line is', 'Painted on dry plaster']
+  })
+  await writePage(adam19, `
+The Creation of Adam #renaissance
+
+- “a figure of such a kind in its beauty, in the attitude, and in the outlines, that it appears as if newly fashioned by the first and supreme Creator rather than by the brush and design of a mortal man.”
+
+<!-- columns -->
+
+![The Creation of Adam, by Michelangelo|300](${adam})
+
+fresco, about 1512. The Sistine Chapel ceiling, high enough that you need the binoculars.
+
+<!-- column -->
+
+The fingers don't touch. Adam's hand hangs as if he has not decided to want it yet; God reaches with his whole body behind the hand.
+
+Vasari's God is "borne by a group of nude Angels". I had only ever seen the two hands, on mugs and posters. The whole panel is mostly empty ground and a cloak full of angels.
+
+<!-- /columns -->
+
+The gap is the whole painting. It is the moment before, and I have always liked the moment before better than the moment after.
+`, {
+    margins: [['“a figure of such', 'book, 1568\nfrom the Life of Michelangelo, in Vasari’s Lives']],
+    hand: ['fresco, about 1512', 'The gap is the whole']
+  })
+  await writePage(primavera20, `
+Primavera #renaissance
+
+- “another Venus, whom the Graces are covering with flowers, as a symbol of spring; and all this he is seen to have expressed very gracefully.”
+
+![Primavera, by Sandro Botticelli|420](${primavera})
+
+painting, about 1480. The Uffizi. About 500 plants in it, painted carefully enough to be named by botanists.
+
+Painted for the Medici, a few years after the Pazzi tried to kill the family at Mass in the cathedral. Lorenzo got away; his brother Giuliano did not. Then this, all flowers and spring. I do not think that is an accident.
+
+Vasari never names it Primavera. He saw it in a villa and called it a Venus. The name came later, and stuck.
+`, {
+    margins: [['“another Venus', 'book, 1550\nfrom the Life of Botticelli, in Vasari’s Lives'], ['Painted for the Medici', 'medal, 1478\nBertoldo’s medal for Giuliano, the Met']],
+    hand: ['painting, about 1480', 'Painted for the Medici', 'Vasari never names it'],
+    stickers: [['Painted for the Medici', { src: medalSticker, x: 470, y: -26, w: 92, r: -8 }]]
+  })
   await call('tag:set', 'renaissance', { color: 'orange' })
 
   await write(pitch, `
@@ -901,7 +1093,7 @@ Reading notes, a part at a time: ${link(duneNotes, "Dune, as I read it", '', "Bo
 `)
   await field(dune, 'status', 'Reading')
 
-  await writeHand(duneNotes, `
+  await writePage(duneNotes, `
 Dune, as I read it
 
 ## Book One: Dune
@@ -918,8 +1110,14 @@ He knows, and he goes on. That is where I began to wonder: ${link(paul, 'Is Paul
 
 ## Book Three: The Prophet
 
-The worm ride, the duel, the emperor beaten. It reads like a triumph. Herbert said it was meant as a warning.
-`, ['The worm ride'])
+Started it last night. Sam has already told me how it ends, the worm ride, the duel, the emperor beaten, and that it reads like a triumph. Herbert said it was meant as a warning.
+
+I am still cheering for Paul, which I think is exactly what Herbert was worried about. I want to finish before the film tells me how to picture any of it.
+`, {
+    // Where and when each part was read, in the margin, as a reading diary keeps it; the book is in copyright, so not a line of it is copied here.
+    margins: [['Book One', 'novel, 1965\nread on the bus, two weeks'], ['Book Two', 'in bed, mostly\nmissed my stop once'], ['Book Three', 'still going']],
+    hand: ['Started it last night', 'I am still cheering']
+  })
 
   const dorianCover = await picture(dorianCoverUrl)
   // Set as a newsletter where Leonardo's page is a commonplace collage (the owner, 15 Dec, of the two side by side: "is
@@ -1265,10 +1463,78 @@ Jimmy's rule in Goodfellas: never rat on your friends, and always keep your mout
   const monsterLink = link(monster, 'Who is the monster in Frankenstein?', 'question')
   const madLink = link(mad, 'Is Hamlet mad, or acting?', 'question')
   await call('item:save', mad, { body: doc(`The lines that keep it open: ${linesOf('Hamlet')}. From ${bookLink('Hamlet')}.`) })
-  await write(bookId['Meditations'], `Meditations #book\n\nLines kept: ${linesOf('Meditations')} · ${link(aurelius, 'Very little is needed for a happy life', 'nugget')}`)
-  await write(bookId['Pride and Prejudice'], `Pride and Prejudice #book\n\nLines kept: ${linesOf('Pride and Prejudice')}\n\nJudged on sight, as the creature is in ${bookLink('Frankenstein')}, only here someone changes their mind.`)
-  await write(bookId['Frankenstein'], `Frankenstein #book\n\nLines kept: ${linesOf('Frankenstein')}\n\nThe question it left me with: ${monsterLink}`)
-  await write(bookId['Hamlet'], `Hamlet #book\n\nLines kept: ${linesOf('Hamlet')}\n\nStill circling: ${madLink}. Thinking makes it so, as ${bookLink('Meditations')} says, and says calmer.`)
+  // Each book finished this year as a page of its own: the lines marked in it copied out (the same lines kept as gems,
+  // each checked against its edition), the book in the margin, what it left me with in my hand, and something of its
+  // world stuck on: a coin with his face, a first edition's title page, a rosary bead with a skull on its back.
+  await writePage(bookId['Meditations'], `
+Meditations #book
+
+- “Begin the morning by saying to thyself, I shall meet with the busy-body, the ungrateful, arrogant, deceitful, envious, unsocial.”
+- “Remember this, that very little is needed for living a happy life.”
+- “Do not act as if thou wert going to live ten thousand years.”
+
+Grandad's copy, his pencil still in the margins. He underlined the busy-body line twice, and I have met every one of them since, usually by ten in the morning. It does not make them nicer. It makes me less surprised, which turns out to be most of it.
+
+He paid the soldiers with coins like this one. Strange to carry his face about in my pocket, and his diary in my bag.
+
+Lines kept: ${linesOf('Meditations')} · ${link(aurelius, 'Very little is needed for a happy life', 'nugget')}
+`, {
+    margins: [['“Begin the morning', 'book, 1862\nfrom Meditations by Marcus Aurelius, tr. George Long'], ['He paid the soldiers', 'coin, 176 to 177\na silver denarius, the Met']],
+    hand: ["Grandad's copy", 'He paid the soldiers'],
+    stickers: [['He paid the soldiers', { src: denariusSticker, x: 452, y: -38, w: 78, r: 12 }]]
+  })
+  await writePage(bookId['Pride and Prejudice'], `
+Pride and Prejudice #book
+
+- “It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife.”
+- “I could easily forgive his pride, if he had not mortified mine.”
+- “I declare after all there is no enjoyment like reading! How much sooner one tires of any thing than of a book!”
+
+The book club's pick, and I was the only one who had not read it. I expected a romance and got a comedy about being wrong in public. Elizabeth decides who Darcy is at the first ball, and the rest of the book is her taking it back, line by line, out loud.
+
+Lines kept: ${linesOf('Pride and Prejudice')}
+
+Judged on sight, as the creature is in ${bookLink('Frankenstein')}, only here someone changes their mind.
+`, {
+    margins: [['“It is a truth', 'novel, 1813\nfrom Pride and Prejudice by Jane Austen']],
+    hand: ['The book club'],
+    stickers: [['The book club', { src: pridePage, x: 470, y: -96, w: 84, r: 6 }]]
+  })
+  await writePage(bookId['Frankenstein'], `
+Frankenstein #book
+
+- “I was benevolent and good; misery made me a fiend. Make me happy, and I shall again be virtuous.”
+- “Beware; for I am fearless, and therefore powerful.”
+
+Ordered it halfway through a podcast about the wet summer of 1816, and read it in four nights. Everyone says the monster; nobody says he reads Milton and Plutarch, and argues better than the man who made him. She was eighteen when she began it.
+
+Lines kept: ${linesOf('Frankenstein')}
+
+The question it left me with: ${monsterLink}
+`, {
+    margins: [['“I was benevolent', 'novel, 1831\nfrom Frankenstein by Mary Shelley, the text she revised']],
+    hand: ['Ordered it halfway'],
+    stickers: [['Ordered it halfway', { src: frankensteinPage, x: -96, y: -20, w: 80, r: -5 }]]
+  })
+  await writePage(bookId['Hamlet'], `
+Hamlet #book
+
+- “There is nothing either good or bad, but thinking makes it so.”
+- “There are more things in heaven and earth, Horatio, / Than are dreamt of in your philosophy.”
+- “The rest is silence.”
+
+Saw it in the park before I read it, a dog barking all through the ghost. On the page he is a man who thinks. On the grass he was a man who could not stop talking, and both are true.
+
+Lovers on one side, a skull on the other: a bead from the end of a rosary, about five hundred years old. Turn it round in your fingers and that is the whole play.
+
+Lines kept: ${linesOf('Hamlet')}
+
+Still circling: ${madLink}. Thinking makes it so, as ${bookLink('Meditations')} says, and says calmer.
+`, {
+    margins: [['“There is nothing', 'play, about 1600\nfrom Hamlet by William Shakespeare'], ['Lovers on one side', 'rosary bead, about 1500\nthe Met']],
+    hand: ['Saw it in the park', 'Lovers on one side'],
+    stickers: [['Lovers on one side', { src: beadSticker, x: 480, y: -54, w: 46, r: -9 }]]
+  })
   // Notes caught in passing, each joined to what it was about.
   const noteLink = (start: string): string => {
     const [words, id] = [...passed].find(([one]) => one.startsWith(start))!
@@ -1338,12 +1604,26 @@ Jimmy's rule in Goodfellas: never rat on your friends, and always keep your mout
     gems++
     return id
   }
-  const matrix = await essay('What The Matrix gets right about choosing', `
+  // A film page (the owner's Past Lives page, 15 Dec): its name in spaced capitals, one line from it, and the oldest
+  // version of the same story beside it: Plato's cave, in Jowett's English (1871, checked against it) and in Saenredam's
+  // engraving (1604, the National Gallery of Art, CC0). The film's own stills are not ours to use.
+  const matrix = await call<string>('article:new')
+  gems++
+  await pageOf(matrix, 'What The Matrix gets right about choosing', `
+T H E   M A T R I X
+
+- “All I'm offering is the truth. Nothing more.”
+
 Morpheus holds out two pills and asks Neo to choose. Most people remember the choice. I keep thinking about what comes after it.
 
-> All I'm offering is the truth. Nothing more.
->
-> Morpheus, The Matrix (1999)
+![Plato's Cave, engraved by Jan Saenredam|440](${cave})
+
+engraving, 1604. The prisoners watch shadows on the wall and argue about them; behind them, the fire and the people carrying the shapes.
+
+- “To them, I said, the truth would be literally nothing but the shadows of the images.”
+- “Will he not fancy that the shadows which he formerly saw are truer than the objects which are now shown to him?”
+
+The same film, two thousand years early. Plato even has the part where it hurts: the freed one is dazzled, and would rather go back to the shadows.
 
 ## The red pill is not the reward
 
@@ -1359,50 +1639,85 @@ Cypher eats a steak he knows is not real and says ignorance is bliss. He is the 
 ## The small version
 
 Nobody offers me pills. The small version is the note I would rather not reread, the question I keep open instead of answering. ${link(top, 'Is the top still spinning?', 'question')} is a film asking the same thing with a spinning top.
-`)
-  const hermione = await essay("Hermione's method, a term later", `
-At the start of term I wrote down ${noteLink("Hermione's method")}: read the book before the lecture. A term later, here is what happened.
+`, {
+    banners: ['T H E'],
+    margins: [['T H E', 'film, 1999\nThe Matrix, by Lana and Lilly Wachowski'], ['“To them, I said', 'dialogue, about 375 BC\nfrom The Republic by Plato, Book VII, tr. Benjamin Jowett']],
+    hand: ['engraving, 1604', 'The same film, two']
+  })
+  // A diary page, written straight through on the last day of term: one running hand, the list ticked as it was kept, and
+  // an aside at the end, opened by a sticker, the way a pocket diary carries one.
+  const hermione = await call<string>('article:new')
+  gems++
+  await pageOf(hermione, "Hermione's method, a term later", `
+Last lecture of term, written on the steps outside because the library was full.
 
-## What she actually does
+At the start of term I wrote down ${noteLink("Hermione's method")}: read the book before the lecture. I half expected to give it up by week three, like every other plan I have made in September. I did not. In the third book she has a Time-Turner so she can take more classes than one day has room for, and by the end she gives two of them up and hands it back. Even she ran out of hours. The trick was never more hours. It was meeting everything twice.
 
-In the third book Hermione is given a Time-Turner so she can take more classes than one day has room for. By the end she has given two of them up and handed it back. Even she ran out of hours. The trick was never more hours. It was meeting everything twice.
+- [x] Read the chapter the night before each lecture, slowly, without notes.
+- [x] In the lecture, write down only what surprised me.
+- [x] Turn each surprise into a card, so it comes back before I forget it.
+- [ ] Do the same for the seminar readings. Next term.
 
-## What I did
+The lecture stopped being the first time I heard anything. It was the second reading, and the second time is when things stick. I sat in the front row twice, which past me would not believe.
 
-- Read the chapter the night before each lecture, slowly, without notes.
-- In the lecture, wrote down only what surprised me.
-- Turned each surprise into a card, so it came back before I forgot it.
-
-> [!tip] What worked
-> The lecture stopped being the first time I heard anything. It was the second reading, and the second time is when things stick.
-
-## What did not
-
-Reading ahead does not stop forgetting. ${noteLink('A Remembrall')} turns red and never says what you forgot. That is where Review comes in, the way ${link(article, "Mnemosyne's problem", 'article')} says: ${link(schwarzschild, 'What is a Schwarzschild radius?', 'nugget')} has come back three times and still holds.
-`)
-  const timeGiven = await essay('On Gandalf and the time given us', `
-Frodo, at Bag End, wishes none of this had happened in his time. Gandalf does not argue with the wish. He tells him, more or less, that nobody gets to choose their time, only what they do with it. Marcus Aurelius wrote ${link(gandalf, 'the same thing to himself', 'nugget')}, seventeen centuries earlier:
+By the way: reading ahead does not stop forgetting. ${noteLink('A Remembrall')} turns red and never says what you forgot. That is what Review is for, the way ${link(article, "Mnemosyne's problem", 'article')} says: ${link(schwarzschild, 'What is a Schwarzschild radius?', 'nugget')} has come back three times and still holds.
+`, {
+    hand: ['Last lecture of term', 'At the start of term', 'The lecture stopped', 'By the way'],
+    stickers: [['By the way', { src: rocket, x: 500, y: -30, w: 52, r: 8 }]]
+  })
+  // A spread of lines that ring together, as the owner's Traveler's Notebook keeps one ("Resonate", 15 Dec): its word at
+  // the top in a display hand, each line with who said it and where under it, thin rules between, the pocket watch stuck
+  // on, and one line set large in my own hand. Long (1862), Thoreau (1854) and the King James (1611), checked word for word;
+  // Middle-earth's wizard is in copyright, so his scene is in my words.
+  const timeGiven = await call<string>('article:new')
+  gems++
+  await pageOf(timeGiven, 'On Gandalf and the time given us', `
+Time, given
 
 > Do not act as if thou wert going to live ten thousand years. Death hangs over thee. While thou livest, while it is in thy power, be good.
 >
-> Marcus Aurelius, Meditations, Book 4 (tr. George Long, 1862)
+> Marcus Aurelius, Meditations, Book 4, tr. George Long
 
-## Not chosen, only used
+---
 
-Nobody picks their time. Frodo did not ask for the Ring, and Gandalf does not pretend he did. What is left to decide is smaller and more useful: what to do on an ordinary Tuesday.
+> Time is but the stream I go a-fishing in. I drink at it; but while I drink I see the sandy bottom and detect how shallow it is.
+>
+> Henry David Thoreau, Walden
 
-## Where I see it now
+---
+
+> To every thing there is a season, and a time to every purpose under the heaven:
+>
+> Ecclesiastes 3:1, the King James Bible
+
+---
+
+Frodo, at Bag End, wishes none of this had happened in his time. Gandalf does not argue with the wish. He tells him, more or less, that nobody gets to choose their time, only what they do with it. Marcus Aurelius wrote ${link(gandalf, 'the same thing to himself', 'nugget')}, seventeen centuries earlier, in a tent on the Danube.
+
+Nobody picks their time. I only get to pick the Tuesday.
 
 ${link(aurelius, 'Very little is needed for a happy life', 'nugget')}, he says elsewhere. Same advice, less wizard. And ${link(mars, 'Get to Mars before the dust storm', 'goal')} is only ever one day of steps at a time.
 
 > [!note] Still open
 > ${link(frodo, 'Did Frodo fail at Mount Doom?', 'question')} He did not choose the time either, and at the very end he could not choose at all.
-`)
+`, {
+    banners: ['Time, given'],
+    hand: ['Nobody picks their time'],
+    stickers: [['Nobody picks their time', { src: watchSticker, x: 420, y: -40, w: 82, r: 14 }]]
+  })
   // The scene it is about is in The Fellowship of the Ring: its where, so Gandalf's "in The Fellowship of the Ring" opens a page with it.
   await call('item:save', timeGiven, { medium: characters.find(([who]) => who === 'Gandalf')![1] })
 
-  const rosetta = await essay('The Rosetta Stone and the key in plain sight', `
+  // A page about one object, as a museum visit is written up: the words he is said to have shouted, with the margin saying
+  // who told it, his portrait small beside my lines, and an eye of Horus amulet (the Met, CC0) stuck across the margin's rule.
+  const rosetta = await call<string>('article:new')
+  gems++
+  await pageOf(rosetta, 'The Rosetta Stone and the key in plain sight', `
 ${noteLink('Rosetta Stone')} was the note. This is the longer version, because the story is better than the stone.
+
+- “Je tiens l'affaire!”
+
+I've got it! Then, the story goes, he fainted, and was in bed for five days. Four words, after years of trying.
 
 ## One decree, three scripts
 
@@ -1410,9 +1725,19 @@ French soldiers found the stone in 1799 near Rashid, which Europeans called Rose
 
 ## Twenty years to read it
 
-The British took the stone in 1801, and it has been in the British Museum since 1802. Thomas Young worked out that the oval rings, the cartouches, held royal names. In 1822 Jean-François Champollion showed that hieroglyphs spell sounds as well as ideas, and the whole script opened up.
+<!-- columns -->
 
-![Jean-François Champollion, painted by Léon Cogniet in 1831|300](${await picture(champollionUrl)})
+![Jean-François Champollion, painted by Léon Cogniet in 1831|220](${await picture(champollionUrl)})
+
+painting, 1831. Champollion by Léon Cogniet, a year before he died. The Louvre.
+
+<!-- column -->
+
+The British took the stone in 1801, and it has been in the British Museum since 1802. Thomas Young worked out that the oval rings, the cartouches, held royal names.
+
+In 1822 Champollion showed that hieroglyphs spell sounds as well as ideas, and the whole script opened up.
+
+<!-- /columns -->
 
 > [!info] What made it work
 > Not a genius alone: a text everyone could already read, sitting beside the ones nobody could.
@@ -1420,7 +1745,13 @@ The British took the stone in 1801, and it has been in the British Museum since 
 ## Why it is in my notes
 
 The same move works on anything hard. Put what you know beside what you do not. ${link(gilgamesh, 'Gilgamesh came home with a story')}, and ${link(akkadian, 'Learn enough Akkadian?')} is still a someday. And for what was lost instead of found: ${link(alexandria, 'Did the Library of Alexandria burn?', 'question')}
-`)
+
+I stood in the crowd round it at the British Museum and could not get closer than three people deep. It is smaller than you expect, and darker, and everyone is photographing it instead of reading it. Me too.
+`, {
+    margins: [['“Je tiens', 'said, 14 September 1822\nChampollion, running into his brother’s office, as the family told it']],
+    hand: ["I've got it!", 'painting, 1831', 'I stood in the crowd'],
+    stickers: [['I stood in the crowd', { src: wedjatSticker, x: -92, y: -16, w: 84, r: -10 }]]
+  })
 
   // Reviewed as Review asks, each gap longer than the last, so the days add
   // up across the year: a day, three, eight, eighteen, forty, then months.
@@ -1697,9 +2028,9 @@ He was twenty-four, with three years left. Everyone who painted in Florence afte
   const notebooks = await call<string>('article:new')
   const ceiling = await call<string>('article:new')
   gems += 3
-  await call('item:save', florence, {
-    title: 'How Florence learned perspective',
-    body: doc(`
+  // Laid out as the book's other pages are: the Latin with its book in the margin, pictures kept to the column, and the
+  // reader's own last word in a hand.
+  await pageOf(florence, 'How Florence learned perspective', `
 Between about 1415 and 1435, a handful of people in one city worked out how to make a flat wall look like a room. This started as ${link(pierced, 'one line of Vasari I kept', 'nugget')} and turned into ${link(perspectiveQ, 'a question', 'question')}. Here is what I have so far.
 
 ## The mirror in the doorway
@@ -1710,13 +2041,19 @@ Vasari, a century later, says he found the method ${link(vasariBrunelleschi, 'by
 
 ## A hole in the wall
 
-![The Holy Trinity, by Masaccio|340](${trinityPic})
+<!-- columns -->
 
-*Masaccio, The Holy Trinity, about 1426 to 1428. Santa Maria Novella, Florence. Public domain, via Wikimedia Commons.*
+![The Holy Trinity, by Masaccio|240](${trinityPic})
+
+fresco, about 1426 to 1428. Masaccio's Trinity, Santa Maria Novella, Florence.
+
+<!-- column -->
 
 Masaccio's Trinity is the first large painting to use the method all the way through. Every line of the painted vault runs to one point, at about the eye height of a person standing in the church. Stand there, and the chapel goes back into the wall.
 
 Under it, a painted skeleton lies on a tomb with the words *Io fu già quel che voi sete, e quel ch'i son voi anco sarete*: I was once what you are, and what I am you will be.
+
+<!-- /columns -->
 
 ## Alberti writes it down
 
@@ -1726,9 +2063,9 @@ In 1435 Leon Battista Alberti put the method into a book, *De pictura*, On Paint
 >
 > Alberti, De pictura, Book 1 (1435). My own rough translation: the frame I draw is, for me, an open window through which the story is seen.
 
-![The Ideal City, Urbino](${idealCityPic})
+![The Ideal City, Urbino|380](${idealCityPic})
 
-*The Ideal City, unknown painter, 1480s. Galleria Nazionale delle Marche, Urbino. Public domain, via Wikimedia Commons.*
+panel, 1480s. The Ideal City, painter unknown. Urbino, where I saw it in the rain.
 
 Fifty years on, painters could build a whole city on a panel with nobody in it, just to show they could.
 
@@ -1746,11 +2083,14 @@ Fifty years on, painters could build a whole city on a panel with nobody in it, 
 ${link(perspectiveQ, 'Why did linear perspective arrive in Florence and not elsewhere?', 'question')} Money, guilds and one stubborn goldsmith explain some of it. Leonardo, a generation later, took it as the first rule: ${link(gateway, 'perspective is the guide and the gateway', 'nugget')}. More on him in ${link(notebooks, 'Leonardo kept a commonplace book', 'article')}.
 
 Before the seminar: ${link(brancacci, 'Brancacci Chapel')}, where Masaccio did the same with light. #renaissance
-`)
+
+What I keep coming back to: a goldsmith, a painter who died at twenty-six and a man with a book, all in one city in twenty years. Nothing in my life has had a room like that in it. Maybe a good seminar, once.
+`, {
+    margins: [['Quod quidem', 'book, 1435\nfrom De pictura by Leon Battista Alberti, my own translation']],
+    hand: ['fresco, about 1426', 'panel, 1480s', 'What I keep coming back to']
   })
-  await call('item:save', notebooks, {
-    title: 'Leonardo kept a commonplace book',
-    body: doc(`
+  // The same way: his lines with where they are from in the margin, the codex page kept to the column, my list in a hand.
+  await pageOf(notebooks, 'Leonardo kept a commonplace book', `
 ${link(leonardo, "Leonardo's notebooks")} was where I first kept a few of his pages. This is the longer version: his notebooks were a commonplace book, and he said so himself.
 
 ## A collection without order
@@ -1759,11 +2099,19 @@ ${link(leonardo, "Leonardo's notebooks")} was where I first kept a few of his pa
 >
 > Leonardo da Vinci, begun at Florence, 22 March 1508. The Notebooks, §4, tr. Jean Paul Richter (1883)
 
+<!-- columns -->
+
 In the same breath he says sorry for repeating himself, because ${link(memoryLine, 'memory cannot retain them all', 'nugget')}. Five hundred years on, that is still the reason to write things down.
 
-![A page of the Codex Atlanticus, by Leonardo da Vinci](${atlanticusPic})
+He apologises to a reader he was not sure he would ever have. I like him most for that.
 
-*Leonardo da Vinci, Codex Atlanticus, folio 26 verso, about 1480: machines for lifting water, the notes in mirror writing. Biblioteca Ambrosiana, Milan. Public domain, via Wikimedia Commons.*
+<!-- column -->
+
+![A page of the Codex Atlanticus, by Leonardo da Vinci|260](${atlanticusPic})
+
+folio 26 verso, about 1480. Machines for lifting water, the notes in mirror writing. Biblioteca Ambrosiana, Milan.
+
+<!-- /columns -->
 
 ## The little book at his belt
 
@@ -1780,57 +2128,75 @@ He told every painter to carry one:
 3. **Come back to it.** ${link(sfumato, 'Sfumato', 'nugget')} took him years of returning to the same faces.
 4. **Theory and practice together.** ${link(gateway, 'Perspective is the guide and the gateway', 'nugget')}, which he learnt from the Florentines: ${link(florence, 'How Florence learned perspective', 'article')}.
 
-![Vitruvian Man, by Leonardo da Vinci|300](${vitruvianPic})
+<!-- columns -->
 
-*Leonardo da Vinci, Vitruvian Man, about 1490. Gallerie dell'Accademia, Venice. Public domain, via Wikimedia Commons.*
+![Vitruvian Man, by Leonardo da Vinci|220](${vitruvianPic})
+
+pen and ink, about 1490. Gallerie dell'Accademia, Venice, and hardly ever shown: light fades it.
+
+<!-- column -->
 
 The proportions are from Vitruvius, a Roman architect; the drawing, and the mirror writing above and below it, are Leonardo's.
 
 Next: ${link(vasariGoal, "Read Vasari's Lives of Leonardo and Michelangelo", 'goal')}, and the ceiling read the same way: ${link(ceiling, "Michelangelo's Sistine ceiling", 'article')}. #renaissance
-`)
+
+<!-- /columns -->
+`, {
+    margins: [['And this is to be', 'notebook, 1508\nbegun at Florence, 22 March'], ['You must go about', 'notebook\nhis advice to painters, §571']],
+    hand: ['He apologises', 'folio 26 verso', 'pen and ink, about 1490']
   })
-  await call('item:save', ceiling, {
-    title: "Michelangelo's Sistine ceiling: a reading note",
-    body: doc(`
-Notes from Vasari's Life of Michelangelo, read with the ceiling open beside it. The most famous panel has a note of its own: ${link(adam19, 'The Creation of Adam')}.
+  // A week planner kept as a series (the owner's week of warrior queens, 15 Dec): one figure from the ceiling a day, each
+  // a picture, a name and a few lines under it, Vasari's words where he has some (de Vere, checked against it). The
+  // pictures are public domain (Wikimedia Commons, PD-Art) and the Met's chalk study is CC0.
+  await pageOf(ceiling, "Michelangelo's Sistine ceiling: a reading note", `
+One figure from the ceiling a day, the week before the drawings room at the museum: Vasari open on the bus, the picture on my phone, five minutes each. The panel everyone knows has a note of its own: ${link(adam19, 'The Creation of Adam')}.
 
-## Four years on a scaffold
+<!-- columns -->
 
-Pope Julius II asked for twelve apostles. Michelangelo talked him into the story of Genesis instead, and painted it from 1508 to 1512, standing on a scaffold of his own design and bending backwards, not lying down as the films have it.
+### Monday · Jeremiah
 
-When the Pope kept asking when it would be done, Vasari has him answer: ${link(vasariMichelangelo, '"It will be finished when I shall have satisfied myself in the matter of art."')}
+![The prophet Jeremiah, by Michelangelo|190](${jeremiahPic})
 
-## Drawing first
+Legs crossed, chin in his hand, head down. Vasari says it shows "the melancholy, cogitation, anxious thought and bitterness of soul that his people cause him". It looks like me on a Monday.
 
-![Studies for the Libyan Sibyl, by Michelangelo](${sibylStudyPic})
+<!-- column -->
 
-*Michelangelo, Studies for the Libyan Sibyl, red chalk, about 1510 to 1511. The Metropolitan Museum of Art, 24.197.2. Open Access, CC0.*
+### Tuesday · the Libyan Sibyl
 
-He drew the Sibyl from a young man, again and again: the twist of the back, the shoulder, the left hand, the big toe. The sheet is in New York, and ${link(metLink, "the Met's page for it")} lets anyone download it.
+![Studies for the Libyan Sibyl, by Michelangelo|190](${sibylStudyPic})
 
-## What to look for
+The drawing, not the fresco: red chalk, a young man for his model, the big toe tried more than once in the corner. Vasari: "she makes as if to rise and to close the book". The sheet is in New York, and ${link(metLink, "the Met's page for it")} lets anyone download it.
 
-| Where | What | Look for |
-|---|---|---|
-| The centre | Nine scenes from Genesis | Painted in reverse: he began with Noah, over the door |
-| Along the sides | Seven prophets and five sibyls | The figures grow larger as he grows bolder |
-| The four corners | Four rescues of Israel, David and Goliath among them | Bodies bent to fit curved, awkward spaces |
-| Between the scenes | Twenty nude youths, the ignudi | Every pose a twist, no two alike |
+<!-- /columns -->
 
-The ignudi are ${link(contrapposto, 'contrapposto', 'nugget')} pushed as far as it goes: weight on one side, shoulders turned against the hips.
+<!-- columns -->
 
-![The Delphic Sibyl, by Michelangelo](${delphicPic})
+### Wednesday · the Delphic Sibyl
 
-*Michelangelo, The Delphic Sibyl, about 1509. Sistine Chapel ceiling, Vatican. Public domain, via Wikimedia Commons.*
+![The Delphic Sibyl, by Michelangelo|190](${delphicPic})
 
-## Vasari's verdict
+Young, eyes wide, turned as if someone has just said her name. A scroll in one hand. Of all of them she is the one I would have a coffee with.
 
-> This work, in truth, has been and still is the lamp of our art, and has bestowed such benefits and shed so much light on the art of painting, that it has served to illuminate a world that had lain in darkness for so many hundreds of years.
->
-> Giorgio Vasari, Life of Michelagnolo Buonarroti, tr. Gaston du C. de Vere (1912)
+<!-- column -->
+
+### Thursday · an ignudo
+
+![One of the ignudi, by Michelangelo|190](${ignudoPic})
+
+Twenty nude young men sit between the scenes holding up garlands and bronze medallions, and no two sit alike: ${link(contrapposto, 'contrapposto', 'nugget')} pushed as far as it goes.
+
+<!-- /columns -->
+
+### Friday · Michelangelo himself
+
+Four years on a scaffold, 1508 to 1512, standing and bending backwards, not lying down as the films have it. When the Pope kept asking when it would be done, Vasari has him answer: ${link(vasariMichelangelo, '"It will be finished when I shall have satisfied myself in the matter of art."')}
+
+- “This work, in truth, has been and still is the lamp of our art”
 
 High praise from a friend, and Vasari was one. Still, eighty years after ${link(florence, "Masaccio's hole in the wall", 'article')}, the whole ceiling seems to open onto the sky. #renaissance
-`)
+`, {
+    margins: [['“This work, in truth', 'book, 1568\nfrom the Life of Michelangelo, in Vasari’s Lives']],
+    hand: ['One figure from the ceiling', 'High praise from a friend']
   })
   // The question, closed over its clues, points on to where it was written up.
   await call('item:save', perspectiveQ, { body: doc(`It began with ${link(pierced, 'a line of Vasari', 'nugget')}, and grew into ${link(florence, 'How Florence learned perspective', 'article')}. #renaissance`) })
@@ -1999,13 +2365,18 @@ host: en.wikipedia.org
   }
   // A page with a picture, from a trip two summers ago, not opened since: it comes back "From the archives".
   const urbino = await call<string>('article:new')
-  await call('item:save', urbino, {
-    title: 'Urbino in the rain',
-    body: doc(`
-![The Ideal City, a painted panel in Urbino](${await picture(idealCityUrl)})
+  // A diary page from the trip, written that evening in one dense hand: a picture of the painting pasted in, and an aside
+  // after it, the way a pocket diary carries one.
+  await pageOf(urbino, 'Urbino in the rain', `
+18 June. Rain from the minute the bus came up the hill, the whole town the colour of wet brick. Everyone else from the bus went for coffee. I went into the Ducal Palace because it was dry, and because the ticket was the only thing in town cheaper than a coffee and an umbrella.
 
-A whole town painted with nobody in it. I stood in front of it for twenty minutes while it rained outside, and it was the calmest room I have been in.
-`)
+![The Ideal City, a painted panel in Urbino|400](${await picture(idealCityUrl)})
+
+A whole town painted with nobody in it. A round church in the middle, its door open, the squares swept, not one person, not even a cat. I stood in front of it for twenty minutes while it rained outside, and it was the calmest room I have been in. The guard came by twice to see if I was all right.
+
+By the way, I wanted to find out who painted it, and nobody knows. It was given to Piero della Francesca for a long time, then to half a dozen others. I like it better without a name. It suits a picture of a town with no one in it.
+`, {
+    hand: ['18 June', 'A whole town', 'By the way']
   })
   gems++
   threadAges.push({ createdAt: yearsBack(2, 6, 18, '16:40'), gemId: urbino })
@@ -2404,7 +2775,7 @@ From ${link(keplerDrawn, "Kepler's orbits")}: a planet sweeps equal areas in equ
   await call('item:save', creatureReads, {
     title: "The creature's three books",
     body: cited(doc(`
-![Theodor von Holst, the frontispiece to the 1831 Frankenstein: Victor runs from what he made](${frankensteinPlate})
+![Theodor von Holst, the frontispiece to the 1831 Frankenstein: Victor runs from what he made|260](${frankensteinPlate})
 
 Hiding beside the cottage, the creature finds a satchel with three books in it: Paradise Lost, Plutarch's Lives and The Sorrows of Young Werther ⟦shelley⟧. ==He learns what a person is from them before any person has been kind to him.==[^1]
 
@@ -2625,17 +2996,56 @@ Brought in from my old Obsidian vault, with the rest of this folder. A little sc
 
 The code block says which file it is in its header, and numbers its lines.
 `, [{ type: 'codeBlock', attrs: { language: 'python', fileName: 'words_per_month.py', lineNumbers: true }, content: [{ type: 'text', text: script }] }])
-  const commonplace = await imported('What a commonplace book is', `
-A commonplace book is a notebook of the lines you want to keep, each copied under its subject. Locke kept one, and wrote a whole method for indexing it in 1685: a heading for each subject, a page for each heading, and an index of two letters at the front.
+  // Brought in plain, then made a page in the book's own way: the two oldest descriptions of the habit copied out with
+  // where they are from in the margin (Seneca in Gummere's English, 1920; Leonardo in Richter's, 1883: both checked), and
+  // what I make of them in my hand.
+  const commonplace = await call<string>('article:new')
+  gems++
+  await pageOf(commonplace, 'What a commonplace book is', `
+- “We should follow, men say, the example of the bees, who flit about and cull the flowers that are suitable for producing honey, and then arrange and assort in their cells all that they have brought in”
+- “We must digest it; otherwise it will merely enter the memory and not the reasoning power.”
 
-The idea is old and simple. You copy out what is worth keeping, under a heading, and you add your own line beside it. Then you read it back.
-`)
-  const reading2024 = await imported('Reading list, the year before', `
-- Pride and Prejudice, Jane Austen
-- Frankenstein, Mary Shelley
-- Hamlet, William Shakespeare
-- Meditations, Marcus Aurelius, in George Long's English
-`)
+Seneca's bees are the whole idea. Copying a line out is the gathering; the line of my own under it is the honey. A page with nothing of mine on it is a jar of pollen.
+
+- “And this is to be a collection without order, taken from many papers which I have copied here, hoping to arrange them later each in its place”
+
+And Leonardo, hoping to sort it all later, never did. Neither will I, and that is fine as long as I can find it again.
+
+A commonplace book is a notebook of the lines you want to keep, each copied under its subject. Locke kept one, and printed his way of indexing it in 1686: a page for each heading, and an index at the front by first letter and first vowel.
+`, {
+    margins: [['“We should follow', 'letter, about 65 AD\nfrom Seneca’s Letter 84, On gathering ideas, tr. Richard M. Gummere'], ['“And this is to be', 'notebook, 1508\nfrom Leonardo’s notebooks, tr. Jean Paul Richter']],
+    hand: ["Seneca's bees", 'And Leonardo, hoping']
+  })
+  // A reading tracker as a bullet journal keeps one (the owner's "25 Series in 2025" page, 15 Dec): the books ranked, a
+  // square for each part read with what each square means under it, a taped-in list of re-reads with its boxes, and two
+  // first editions' title pages stuck on as covers (both public domain, in the reading shelf too).
+  const reading2024 = await call<string>('article:new')
+  gems++
+  await pageOf(reading2024, 'Reading list, the year before', `
+Four books, one year
+
+| | Book | By | Parts | Read |
+| --- | --- | --- | --- | --- |
+| Longest | Pride and Prejudice | Jane Austen | 3 volumes | ■ ■ ■ |
+| Oldest | Meditations | Marcus Aurelius | 12 books | ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ |
+| Shortest | Hamlet | William Shakespeare | 5 acts | ■ ■ ■ ■ ■ |
+| Best | Frankenstein | Mary Shelley | 3 volumes | ■ ■ ■ |
+
+■ read · □ still to read · ✕ gave up
+
+**Re-reads**
+
+- [x] Pride and Prejudice, chapter 1, aloud
+- [x] Meditations, Book 2, on the bus
+- [ ] Frankenstein, chapters 11 to 16, for the club
+- [ ] Hamlet, the graveyard scene
+
+Four is not many. But I finished every one I started, which has never happened before, and I can still tell you a line from each without looking.
+`, {
+    banners: ['Four books, one year'],
+    hand: ['Four is not many'],
+    stickers: [['Four books, one year', { src: pridePage, x: 440, y: -24, w: 70, r: -7 }], ['Four is not many', { src: frankensteinPage, x: 470, y: -60, w: 66, r: 8 }]]
+  })
   const obsidian = await call<string>('folders:make', 'Obsidian', null)
   await call('folders:set', obsidian, { icon: '🪨', color: 'purple', cover: await picture(hayWainUrl) })
   const vaultOld = await call<string>('folders:make', 'Old reading notes', obsidian)

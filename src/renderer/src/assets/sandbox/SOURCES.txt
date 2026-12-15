@@ -49,9 +49,6 @@ The Metropolitan Museum of Art, Open Access (CC0 1.0), downloaded 2026-10-07:
   cuneiform-tablet-sticker.webp, odysseus-plaque-sticker.webp
                           The same two pictures with their plain backgrounds keyed out (5 Dec 2026), for the example
                           book's stickers (extensions/stickers.tsx). Still CC0.
-  marble-head.webp        Marble head of a woman wearing diadem and veil. Greek, 425 to 400 BC.
-                          Accession 2007.328, object 258079.
-                          https://www.metmuseum.org/art/collection/search/258079
 
 NASA (public domain; no NASA logo, no endorsement implied), downloaded 2026-10-07:
 
@@ -322,3 +319,41 @@ The Books page's twelve books (sandbox only, 11 Dec 2026; src/renderer/src/lib/s
   header is not part of the text kept): Dracula 345, A Study in Scarlet 244, Leaves of Grass 1322, The Wonderful Wizard of Oz 55,
   Frankenstein 84, Pride and Prejudice 1342, Moby-Dick 2701, The Great Gatsby 64317, Alice's Adventures in Wonderland 11,
   The Communist Manifesto 61, Thus Spoke Zarathustra 1998 (Thomas Common's translation), Meditations 2680 (George Long's translation).
+
+Added 2026-12-15 so the example pages read like real commonplace-book pages (stickers, small framed pictures).
+Stickers are cut out of their museum photographs with the app's own Vision helper (resources/labels --cutout),
+then cropped and saved as webp. Each licence read on the object's or file's own page that day.
+
+The Metropolitan Museum of Art, Open Access (CC0 1.0):
+  marble-head-sticker.webp   Marble head of a woman wearing diadem and veil. Greek, 425 to 400 BC. Accession 2007.328.
+                             https://www.metmuseum.org/art/collection/search/258079
+  wedjat-eye-sticker.webp    Wedjat Eye Amulet. Egyptian, 332 to 30 BC. Accession 23.2.68.
+                             https://www.metmuseum.org/art/collection/search/547767
+  amphora-sticker.webp       Terracotta amphora, attributed to the Antimenes Painter. Attic, about 510 BC. Accession 41.162.174.
+                             https://www.metmuseum.org/art/collection/search/254345
+  pocket-watch-sticker.webp  Pocket watch, Robert Roskell, Liverpool, 1820 to 21. Accession 44.18.
+                             https://www.metmuseum.org/art/collection/search/199408
+  denarius-sticker.webp      Silver denarius of Marcus Aurelius, Roman, 176 to 177. Accession 08.170.332.
+                             https://www.metmuseum.org/art/collection/search/248048
+  medici-medal-sticker.webp  Bertoldo di Giovanni, medal to commemorate the Pazzi Conspiracy, 1478. Accession 2023.569.27.
+                             https://www.metmuseum.org/art/collection/search/855141
+  death-head-bead-sticker.webp  Rosary terminal bead with lovers and a death's head, about 1500 to 1525. Accession 17.190.305.
+                             The death's-head side. https://www.metmuseum.org/art/collection/search/464299
+
+Wikimedia Commons, public domain (PD-Art / PD-old, or as marked):
+  mnemosyne-rossetti.webp    Dante Gabriel Rossetti, Mnemosyne, 1881. Delaware Art Museum. PD.
+                             https://commons.wikimedia.org/wiki/File:Mnemosyne_Rosetti.jpg
+  kellar-poster.webp         Strobridge Lithographing Co., Kellar levitation poster, 1894. Library of Congress. PD.
+                             https://commons.wikimedia.org/wiki/File:Kellar_levitation_poster.jpg
+  platos-cave.webp           Jan Saenredam after Cornelis van Haarlem, Plato's Cave, 1604. National Gallery of Art 62542. CC0.
+                             https://commons.wikimedia.org/wiki/File:Jan_Pietersz_Saenredam_after_Cornelis_Cornelisz_van_Haarlem,_Plato%27s_Cave,_1604,_NGA_62542.jpg
+  earthrise.webp             Earthrise, Apollo 8, NASA (Bill Anders), 24 December 1968. PD (NASA; no logo, no endorsement implied).
+                             https://commons.wikimedia.org/wiki/File:Cropped_NASA-Apollo8-Dec24-Earthrise_(cropped).jpg
+  jeremiah.webp              Michelangelo, the prophet Jeremiah, Sistine Chapel ceiling, 1511 to 1512. PD.
+                             https://commons.wikimedia.org/wiki/File:Michelangelo,_profeti,_Jeremiah_01.jpg
+  ignudo.webp                Michelangelo, an ignudo, Sistine Chapel ceiling, 1508 to 1512. PD.
+                             https://commons.wikimedia.org/wiki/File:Michelangelo,_ignudo_01.jpg
+
+From the books already listed above (public domain):
+  title-page-pride.webp, title-page-frankenstein.webp
+                             The Pride and Prejudice (1813) and Frankenstein (1818) title pages, from books/*.jpg, as webp.

@@ -120,6 +120,33 @@ try {
     return document.querySelector('[data-wrap-corner]') ? { said: said?.innerText.replace(/\s+/g, ' ') ?? '', size: said ? parseFloat(getComputedStyle(said).fontSize) : 0 } : null
   })
   if (corner) check('the digest in the sidebar corner says what it is, readable', /digest is out/.test(corner.said) && corner.size >= 12, JSON.stringify(corner))
+  // Someone who keeps a paper commonplace book looks up the sample page on memory from ⌘K, as the site shows it (15 Dec:
+  // one huge marble head over plain paragraphs "falls short" for them): the lines copied out with where they are from
+  // in the margin column beside them, cut-outs stuck on, a paragraph in the keeper's hand, and no picture wider than the
+  // words' column.
+  await h.keyboard.press('Meta+k'); await wait(500); await h.keyboard.type('Mnemosyne'); await wait(900)
+  const memoryRow = h.locator('div[aria-label="Search"] button', { hasText: "Mnemosyne's problem" }).first()
+  if (await memoryRow.count()) await memoryRow.click()
+  else await h.keyboard.press('Escape')
+  await h.locator('.hg-sticker').first().waitFor({ timeout: 8000 }).catch(() => {})
+  await wait(1200)
+  const memory = await h.evaluate(() => {
+    const words = [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor')].find((one) => one.checkVisibility() && one.textContent.includes('Mnemosyne'))
+    if (!words) return { open: false }
+    const style = getComputedStyle(words)
+    const column = words.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+    // A copied line in quotation marks whose block carries a note in the margin, standing left of the words, naming a year.
+    const sourced = [...words.querySelectorAll(':scope > [data-margin]')].filter((block) => /“/.test(block.textContent)).map((block) => {
+      const note = block.querySelector('.mf-margin-text')
+      const at = note?.getBoundingClientRect()
+      return { said: note?.textContent ?? '', shown: !!note?.checkVisibility(), beside: !!at && at.right <= block.getBoundingClientRect().left + 1 && at.width > 0 }
+    })
+    const hand = [...words.querySelectorAll('p')].filter((line) => line.querySelector('.mf-hand') && line.textContent.trim().length > 40).length
+    const pictures = [...words.querySelectorAll('img')].filter((one) => !one.closest('.hg-sticker')).map((one) => Math.round(one.getBoundingClientRect().width))
+    return { open: true, column: Math.round(column), sourced, stickers: words.querySelectorAll('.hg-sticker').length, hand, pictures }
+  })
+  check('“Mnemosyne’s problem”: copied lines with their source and year in the margin column beside them', memory.open && memory.sourced?.some((one) => one.shown && one.beside && /\b(1[0-9]{3}|[0-9]+ BC)\b/.test(one.said)), JSON.stringify(memory))
+  check('“Mnemosyne’s problem”: at least two stickers stuck on, a paragraph in the keeper’s hand, and no picture wider than the words', memory.stickers >= 2 && memory.hand >= 1 && (memory.pictures ?? [1e9]).every((width) => width <= memory.column + 1), JSON.stringify(memory))
   // The Journal's empty page: one question a visit, held still once typed in (it typed a new one every few seconds);
   // a caption that says what the box is for; "Today" in the bar saying where they are, not a greyed button; and a box
   // sized to a few lines to write, not a third of the window.
