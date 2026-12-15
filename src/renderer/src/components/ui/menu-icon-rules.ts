@@ -220,6 +220,7 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^contents always open$|^contents when pointed at$/i, PanelRight],
   [/^smooth scrolling$/i, MousePointerClick],
   [/^what's new$|^what’s new$/i, Sparkles],
+  [/^design language$/i, Shapes],
   // Maybe, one mark wherever it is offered: a cloud, a thought not yet a plan (the owner, 1 Dec: "cloud/thought icon for 'maybe'").
   [/^maybe$|^(move|put) (it |\d+ )?(in|into) maybe|^bring (it|all|\d+) back/i, Cloud],
   [/^give it a day$/i, CalendarPlus],

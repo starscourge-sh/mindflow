@@ -72,6 +72,17 @@ try {
   check('an action’s key sits under its sentence, near its name (under 80px), never at the card’s foot', keyed.length > 3 && keyed.every((one) => one.keysGap < 80 && !one.foot), keyed.map((one) => [one.lit, one.keysGap, one.foot]))
   const nc = seen.get('New capture')
   check('"New capture" says what it does', !!nc?.said && /capture/i.test(nc.said), nc?.said)
+  // The hidden design language page (work list 98): never in the sidebar, only ⌘K's "Design language" and ↵. It draws
+  // the real shared parts, each in an island named for the part.
+  await h.locator('[role=dialog][aria-label=Search] input').first().fill(''); await h.keyboard.type('Design language', { delay: 15 }); await wait(800)
+  const litNow = () => h.evaluate(() => document.querySelector('[data-search-at] [data-action-label]')?.textContent ?? null)
+  for (let i = 0; i < 12 && (await litNow()) !== 'Design language'; i++) { await h.keyboard.press('ArrowDown'); await wait(80) }
+  const litDesign = await litNow()
+  await h.keyboard.press('Enter'); await wait(1500)
+  const parts = await h.evaluate(() => [...document.querySelectorAll('[data-design-page] section[data-group]')].map((one) => one.dataset.group))
+  check('⌘K "Design language" and ↵ open the page of live parts: ten or more named islands, Island, PanelRow and Orb among them',
+    litDesign === 'Design language' && parts.length >= 10 && ['Island', 'PanelRow', 'Orb'].every((name) => parts.includes(name)), JSON.stringify({ litDesign, parts }))
+  if (shots) await c.both(`${shots}/design-language`)
 } finally {
   await c.close()
 }

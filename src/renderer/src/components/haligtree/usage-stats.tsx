@@ -8,7 +8,7 @@ import { N, Section } from './stats-view'
 import { num } from '../../../../main/dates'
 
 // The pages that are not in the sidebar, named as the top bar names them.
-const OTHER_PAGES: Record<string, string> = { settings: 'Settings', whatsnew: "What's new", practices: 'Practices', yearpage: 'Year', source: 'A source' }
+const OTHER_PAGES: Record<string, string> = { settings: 'Settings', whatsnew: "What's new", practices: 'Practices', design: 'Design language', yearpage: 'Year', source: 'A source' }
 const pageName = (id: string): string =>
   SECTIONS.find((one) => one.id === id)?.label ?? CAPTURE_TYPES.find((one) => `kind:${one.id}` === id)?.label ?? OTHER_PAGES[id] ?? id
 const share = (n: number, total: number): string => (total ? `${Math.round((n / total) * 100)}%` : '0%')

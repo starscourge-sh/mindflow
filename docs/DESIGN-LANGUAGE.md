@@ -5,6 +5,12 @@ feel and lists the rules. This file says which part to use for which job and wha
 Every number below was read from the code on 11 Dec 2026 (the file is named at each part), not from memory. Nothing was
 measured in a running window, so a part that looks off by a pixel is worth measuring, and this file corrected.
 
+**See the parts live in the app:** press ⌘K, type “Design language” and press Return. That hidden page (never in the
+sidebar; `components/haligtree/design-language.tsx`) draws every part below from the real components and tokens, in the
+order this file lists them, each in an island named for the part with the file it lives in. It measures the type sizes
+and corners as drawn and reads each colour token off the theme, so it follows the theme, style and app size you have on
+(its “…” switches the theme). A new shared part is added there in the same change that adds it here.
+
 Then look at the owner's reference board, `~/Documents/haligtree/Studio/ui references/` (the uiarc set, 9 Dec, is the
 closest to what item 98 asks for), and put a shot of the nearest existing screen beside yours.
 
@@ -195,5 +201,6 @@ wins until `DESIGN.md` is rewritten (the first three were edited into it on 11 D
 
 ## Not built yet (item 98's larger plan)
 
-A hidden in-app page that renders every part live (never redrawn copies), with a screenshot beside each spec, and a copy
-of this file as an artifact for the owner. The written spec above is the first half; the live page needs its own pass.
+The live page is built (above). Still to come: a copy of this file as an artifact for the owner. The hover card
+(`note-preview.tsx`) and the pane tabs are not on the live page: the first needs a real note under the pointer, the
+second is the row over every page already.
