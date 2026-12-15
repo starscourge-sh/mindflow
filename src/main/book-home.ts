@@ -17,7 +17,7 @@ import { noteTags } from './book-tags'
 
 /** One thing on a Home shelf: a capture, gem, article or question. */
 export type Shelved = { type: string; id: string; title: string; kind: string; private: number; at: string; who?: string | null; where?: string | null; year?: string | null }
-/** A Check back whose day has come: `at` is that day, `ask` what it asks you then, `answer` what you said last time. */
+/** A reminder with a question whose day has come: `at` is that day, `ask` what it asks you then, `answer` what you said last time. */
 export type Returning = Shelved & { ask: string; answer: string }
 /** What main knows and Home needs: quiet hours and Safe mode (`gate`), and the cards Review would ask now, in its order. */
 export type HomeAsk = { blackout: boolean; hidePrivate: boolean; due: string[] }
@@ -32,14 +32,13 @@ export function bookHome(db: DatabaseSync) {
   const strip = ({ type, id, title, kind, private: hidden, at, who, where, year }: Shelved): Shelved => ({ type, id, title, kind, private: hidden, at, ...(kind === 'quote' && who ? { who, where, year } : {}) })
 
 
-  // A Check back on its day, not answered since: one of the kind, or a page
-  // (a question page among them) tagged #checkback and given its day and its
-  // question. Each comes back with its question, to be answered in place. Oldest due first; a date said in words
-  // before dates were dates never counts.
+  // A note whose "Remind me" carries a question, on its day and not answered since (any note or page, a question
+  // page among them). Each comes back with its question, to be answered in place: the one place the app asks. Oldest
+  // due first; a date said in words before dates were dates never counts.
   const returning = (): Returning[] => {
     const end = dayjs().endOf('day').toISOString()
-    const rows = db.prepare(`select id, 'capture' as type, ${LABEL} as title, kind, private, fields from captures where status != 'discarded' and archived_at is null and kind = 'checkback' and fields is not null
-      union all select id, tier, gem_name(title, body), kind, private, fields from nuggets where archived_at is null and superseded_by is null and (kind = 'checkback' or (json_valid(fields) and json_extract(fields, '$.back') is not null and json_extract(fields, '$.ask') is not null)) and fields is not null`).all() as (Shelved & { fields: string })[]
+    const rows = db.prepare(`select id, 'capture' as type, ${LABEL} as title, kind, private, fields from captures where status != 'discarded' and archived_at is null and json_valid(fields) and json_extract(fields, '$.back') is not null and json_extract(fields, '$.ask') is not null
+      union all select id, tier, gem_name(title, body), kind, private, fields from nuggets where archived_at is null and superseded_by is null and json_valid(fields) and json_extract(fields, '$.back') is not null and json_extract(fields, '$.ask') is not null`).all() as (Shelved & { fields: string })[]
     return rows.flatMap(({ fields, ...row }) => {
       let f: Record<string, string> = {}
       try { f = JSON.parse(fields) } catch { return [] }

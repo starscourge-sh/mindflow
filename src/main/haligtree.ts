@@ -47,7 +47,7 @@ import { startMcp, stopMcp } from './mcp-server'
 import { layoutBook, type ExportPreview } from './premium-export'
 import { bookHome } from './book-home'
 import { bookMentions } from './book-mentions'
-import { foldKept, goalsOut, toCheckBack } from './properties'
+import { foldKept, goalsOut, toReminders } from './properties'
 import { celebrateAfter, goalPassed, watches, type MomentKind } from './celebrate'
 import { meetingSignals } from './in-meeting'
 import { awayWhy, inMeeting, quietSaid, seenSaid } from './meeting-away'
@@ -1710,7 +1710,7 @@ export function registerHaligtree(): void {
     db.exec('pragma user_version = 7')
   }
   // Properties on any note (properties.ts): fields a change of kind hid come
-  // back, decisions and experiments are Check backs, and a goal is made from
+  // back, decisions, experiments and Check backs are notes with a reminder and its question, and a goal is made from
   // Goals only. Each reads only rows of the old shape, so every start is safe.
   column('captures', 'fields text')
   column('nuggets', 'fields text')
@@ -1729,7 +1729,7 @@ export function registerHaligtree(): void {
       if (folded !== body) (db.prepare('update captures set body = ? where id = ?').run(JSON.stringify(folded), row.id), checkMarkdown(row.id))
     } catch { /* Not JSON: not a meeting. */ }
   }
-  toCheckBack(db)
+  toReminders(db)
   goalsOut(db, (capture) => {
     const named = dateIn(capture.title ?? '')
     const target = dayKey(named && named.getTime() > Date.now() ? named : new Date(Date.now() + 30 * 86400000))

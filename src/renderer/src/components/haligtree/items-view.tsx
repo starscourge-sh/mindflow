@@ -81,7 +81,7 @@ import { Proofread } from './proofread'
 import { RecentIsland } from './recent-island'
 import { askProofread } from '@/lib/grammar'
 import { ListSearch, NoteList, NoteRail, PaneButtons, matches, type Entry } from './note-list'
-import { archive, changeKind, pinMany, privateMany, publishSite, saveAttachments, useOpenNote, useOwnOrder } from '@/lib/notes'
+import { archive, changeKind, notes, pinMany, privateMany, publishSite, saveAttachments, useOpenNote, useOwnOrder } from '@/lib/notes'
 import { actsOn, keepLines, pickLines, taskLines, type Selecting } from '@/lib/one-or-many'
 import { moveToBookItem } from '@/lib/books'
 import { useOpened } from '@/lib/nav'
@@ -1711,12 +1711,17 @@ function AskLine({ onAsk }: { onAsk: (question: string) => void }): React.JSX.El
 /**
  * A reminder is a pin with a date: pick a time and the item pins itself to the
  * prompt when it comes round. The only kind of nudge that runs on your clock.
+ * It can carry a question ("Was it worth it?"), kept as the note's `ask` with its day as `back`: on that day Home's
+ * "Returning" shelf asks it and takes your answer in place (kind-back.tsx). This is what the Check back kind was.
  */
 export function RemindMe({ table, id, at }: { table: 'captures' | 'nuggets'; id: string; at: string | null }): React.JSX.Element {
   // Linear's picker: say when in words, or take one of four, each showing the
   // date it lands on.
   const [open, setOpen] = useState(false)
   const [words, setWords] = useState('')
+  // The question it asks on its day, read when the picker opens.
+  const [ask, setAsk] = useState('')
+  useEffect(() => void (open && notes.fields(table, id).then((all) => setAsk(typeof all.ask === 'string' ? all.ask : ''))), [open, table, id])
   const nine = (days: number): Date => dayjs().add(days, 'day').hour(9).startOf('hour').toDate()
   const presets: [string, Date][] = [
     ['An hour from now', dayjs().add(1, 'hour').toDate()],
@@ -1730,6 +1735,11 @@ export function RemindMe({ table, id, at }: { table: 'captures' | 'nuggets'; id:
     setWords('')
     // The reminder it had, back with Undo: a cleared or moved date is never lost to a slip.
     const was = at
+    // Its question asked on the day; cleared, nothing asks. A new day asks afresh.
+    const question = ask.trim()
+    void Promise.all(date && question
+      ? [notes.setField(table, id, 'ask', question), notes.setField(table, id, 'back', date.toISOString()), notes.setField(table, id, 'answeredAt', null)]
+      : [notes.setField(table, id, 'back', null)])
     void haligtree.remind(table, id, date ? date.toISOString() : null).then(() =>
       (chime(date ? 'pin' : 'off'), toast(date ? `Joins your Favorites ${whenInLine(date.toISOString(), false)}, with a “waiting” chip at the top of quick capture` : 'Reminder cleared', () => void haligtree.remind(table, id, was))))
   }
@@ -1751,6 +1761,15 @@ export function RemindMe({ table, id, at }: { table: 'captures' | 'nuggets'; id:
           onKeyDown={(event) => event.key === 'Enter' && typed && set(typed)}
           placeholder="Try: 4 pm, 2 days, in 5 weeks…"
           aria-label="When to remind you"
+          className="mb-2 h-9 w-full rounded-lg border bg-transparent px-3 text-body text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-foreground/25"
+        />
+        <input
+          value={ask}
+          onChange={(event) => setAsk(event.target.value)}
+          onKeyDown={(event) => event.key === 'Enter' && typed && set(typed)}
+          placeholder="Ask me then (optional): was it worth it?"
+          aria-label="What to ask you then"
+          data-remind-ask
           className="mb-3 h-9 w-full rounded-lg border bg-transparent px-3 text-body text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-foreground/25"
         />
         {/* What it is set to now beside the heading, as the Calendar's Reminder island says it (calendar-events.tsx RemindPicker). */}
