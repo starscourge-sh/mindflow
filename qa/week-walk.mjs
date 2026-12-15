@@ -389,6 +389,9 @@ try {
     await openSettings()
     const search = h.locator('input[placeholder="Search…"]').first()
     await search.click(); await h.keyboard.type('in the digest', { delay: 25 }); await wait(900)
+    // What is lit is the phrase, never every lone "in" and "the" on the page (14 Dec, this walk's frames).
+    const lit = await h.evaluate(() => [...document.querySelectorAll('mark')].filter((one) => one.checkVisibility()).map((one) => one.textContent.toLowerCase()))
+    check('Settings search: “in the digest” lights the phrase, never a lone “in” or “the”', lit.includes('in the digest') && !lit.some((one) => one === 'in' || one === 'the'), JSON.stringify(lit.slice(0, 12)))
     const was = await draftsSwitch().getAttribute('aria-checked')
     await draftsSwitch().click(); await wait(600)
     const sample = await h.evaluate(() => document.querySelector('[data-preview="digest-drafts"]')?.hasAttribute('data-on'))

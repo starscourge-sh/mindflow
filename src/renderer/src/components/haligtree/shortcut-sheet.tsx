@@ -11,9 +11,17 @@ import { Lock, Search as SearchIcon, X } from '@/components/ui/icons'
 
 /** What was searched for, marked where it appears in a label. */
 export function Marked({ text, query }: { text: string; query: string }): ReactNode {
+  const phrase = query.trim().replace(/\s+/g, ' ')
   // Each word searched for, the longest first, so "cell biology" marks both words wherever they are.
-  const words = [...new Set(query.trim().split(/\s+/).filter(Boolean))].sort((a, b) => b.length - a.length)
+  let words = [...new Set(phrase.split(' ').filter(Boolean))].sort((a, b) => b.length - a.length)
   if (!words.length) return text
+  // Several words: the phrase itself where it stands whole, and the words apart only where every one of them is in
+  // this line. "in the digest" lit every lone "in" and "the" in Settings (14 Dec, read in a test's frames).
+  const lower = text.toLowerCase()
+  if (words.length > 1) {
+    if (lower.includes(phrase.toLowerCase())) words = [phrase]
+    else if (!words.every((word) => lower.includes(word.toLowerCase()))) return text
+  }
   // A word of one or two letters is marked only where a word starts: "s" marked every s ("Va[s]ari", "Au[s]ten"), as
   // the preview beside them did (13 Dec, read in a test's frames).
   const parts = text.split(new RegExp(`(${words.map((word) => (word.length < 3 ? '(?<![\\p{L}\\p{N}])' : '') + word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'iu'))
