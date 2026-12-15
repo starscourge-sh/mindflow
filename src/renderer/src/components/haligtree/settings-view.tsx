@@ -59,7 +59,6 @@ import { GrainFill, PAINTED } from './grain'
 import { PageContents } from './page-contents'
 import { SectionSearch, SectionTabs } from './section-tabs'
 import { ShelfCover, sinceSaid, type Facts } from './reader-card'
-import { DeckFace } from './deck-shelf'
 import { StartFresh } from './start-fresh'
 import { BarCustomize } from './bar-choice'
 import { BoxDimPreview, HideButtonsPreview, OneLinePreview, SidePanelPreview } from './capture-previews'
@@ -96,7 +95,7 @@ import { backedUpAgo, chooseBackupFolder } from '@/lib/backups'
 import { TimeField } from './time-field'
 import { RecordingNames } from './long-names'
 import { MOOD_INK } from './mood'
-import { AccentSwatches, barChoices, BlurSample, boxPlaceChoices, boxScreenChoices, bubbleChoices, Choices, citeModeChoices, citeStyleChoices, Column, COLUMN_OF, CountSample, DarkFrame, DatesSample, DayHintsSample, DimLinesSample, dockChoices, folderChoices, FoldSample, handChoices, highlightChoices, IconColourSample, LineJumpSample, LineNumbersSample, linkChoices, ListPictureSample, LockSample, MarksSample, meaningChoices, menuIconChoices, MotionSample, OffersSample, paperChoices, PictureSample, pictureSizeChoices, pillSitsChoices, POSTCARD_BORDERS, postcardChoices, propsPlaceChoices, saveStarterTheme, SidebarLookChoice, SidebarSideChoice, SidebarStyleChoice, StepAsideSample, tagLookChoices, TalkSample, ThemeFileGuide, ThemeTiles, ThoughtBarSample, TidySample, timerShowsChoices, TitleTopSample, tocChoices, TranscribeSample, TypePauseSample, TypewriterSample, TypingSample, widthChoices, Win, Words } from './settings-show'
+import { AccentSwatches, barChoices, BlurSample, boxPlaceChoices, boxScreenChoices, Choices, citeModeChoices, citeStyleChoices, Column, COLUMN_OF, CountSample, DarkFrame, DatesSample, DayHintsSample, DimLinesSample, dockChoices, FoldSample, handChoices, LineJumpSample, LineNumbersSample, ListPictureSample, LockSample, meaningChoices, MotionSample, OffersSample, paperChoices, pictureSizeChoices, propsPlaceChoices, saveStarterTheme, SidebarLookChoice, SidebarSideChoice, SidebarStyleChoice, TalkSample, ThemeFileGuide, ThemeTiles, ThoughtBarSample, TidySample, timerShowsChoices, TitleTopSample, TranscribeSample, TypePauseSample, TypewriterSample, TypingSample, widthChoices, Win, Words } from './settings-show'
 import { useDeskAway } from '@/lib/desk-away'
 import { BookOpen as BookHeart, Brain, HardDrive, CircleHelp as LifeBuoy, ListTodo as ListChecks, Camera as Mountain, Brush as Palette, Pencil as PenLine, Sparkles, Volume2, X } from '@/components/ui/icons'
 import { APP_NAME, OLDER_CAPTURES } from '../../../../main/name'
@@ -495,14 +494,6 @@ function Needs({ what, turnOn }: { what: string; turnOn: () => void }): React.JS
   )
 }
 
-function BubbleOff({ set }: { set: (patch: Partial<Settings>) => void }): React.JSX.Element {
-  return (
-    <span data-bubble-off className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      Shows when “Session timer shows in” is “The bubble” or “Both”.
-      <Button variant="outline" size="sm" className="h-6 px-2 text-xs" onClick={() => (chime('settled'), set({ focusShows: 'both' }))}>Show both</Button>
-    </span>
-  )
-}
 
 /**
  * The settings. Each one is a value read in one place, and each says what it
@@ -756,73 +747,23 @@ export function SettingsView({ focus: asked, nonce }: { /** 'book:<id>' and 'boo
               }} />
             </Setting>
           )}
-          <Setting title="Dim when you leave" note="Haligtree fades a little when you click into another app." more="So the window you are in stands out. Off to start: Haligtree stays as bright as when you use it." keywords="dim fade unfocused focus away leave another app" off>
-            <Switch checked={settings.dimAway === true} onCheckedChange={(dimAway) => set({ dimAway })} />
-          </Setting>
-          <Setting title="Highlights" note="The colours you mark words with: “Soft” pastels, or “Rich”, deeper and fuller." keywords="highlight colour color marker pastel rich pale saturated vivid mark"
-            below={<Choices label="Highlights" options={highlightChoices(!document.documentElement.hasAttribute('data-light'))} on={(id) => id === (settings.highlights ?? 'soft')} pick={(highlights) => set({ highlights: highlights as Settings['highlights'] })} />} />
-          <Setting title="Tag look" note="How a #tag is drawn: “Solid”, filled with its colour, or “Dot”, an outline with a dot of its colour." keywords="tag tags chip badge pill dot outline solid filled hashtag"
-            below={<Choices label="Tag look" options={tagLookChoices} on={(id) => id === (settings.tagLook ?? 'solid')} pick={(tagLook) => set({ tagLook: tagLook as Settings['tagLook'] })} />} />
           <Setting title="Paper" note="What your pages are written on, as a notebook's: plain, dots or a grid." more="Notes, the Journal, the week's notes and the quiet room." keywords="paper dots dotted grid squared graph notebook page background lines"
             below={<Choices label="Paper" options={paperChoices} on={(id) => id === (settings.paper ?? 'plain')} pick={(paper) => set({ paper: paper as Settings['paper'] })} />} />
-          <Setting under title="Rule under the title" note="A fine printed line under a note's title, as a ruled notebook's head." keywords="paper rule ruled line header head title notebook printed">
-            <span aria-hidden data-paper-rule-sample={settings.paperRule ? '' : undefined} className="relative block h-9 w-14 shrink-0 overflow-hidden rounded-md border bg-background"><span className="absolute top-2 left-2 h-1.5 w-7 rounded-full bg-foreground/45" /><span className={`absolute top-[1.15rem] right-2 left-2 h-px bg-foreground/40 transition-opacity duration-200 ${settings.paperRule ? 'opacity-100' : 'opacity-0'}`} /><span className="absolute top-6 left-2 h-1 w-9 rounded-full bg-foreground/15" /></span>
-            <Switch aria-label="Rule under the title" checked={!!settings.paperRule} onCheckedChange={(paperRule) => set({ paperRule })} />
-          </Setting>
-          <Setting under off={(settings.paper ?? 'plain') === 'plain' && <Needs what="Grid" turnOn={() => set({ paper: 'grid' })} />} title="Pictures on film" note="Pictures sit as if printed on film, the paper's dots or squares showing faintly through." more="With Dots or Grid paper." keywords="picture pictures image film print translucent paper grid dots through">
-            <Switch aria-label="Pictures on film" checked={!!settings.filmPictures} onCheckedChange={(filmPictures) => set({ filmPictures })} />
-          </Setting>
           <Setting title="Pictures in notes" note="How wide a picture shows in a note; a picture's own menu (S, M, L) sizes that one alone." keywords="picture pictures image images photo size small medium full width smaller"
             below={<Choices label="Pictures in notes" options={pictureSizeChoices} on={(id) => id === (settings.pictureSize ?? 'full')} pick={(pictureSize) => set({ pictureSize: pictureSize as Settings['pictureSize'] })} />} />
-          <Setting title="Icons" note="The sidebar's pages and tags, and the Map's dots: “Lines”, or each one's own emoji; menus keep their lines." keywords="icons emoji lines symbols sidebar tags pages map"
-            below={<Choices label="Icons" options={menuIconChoices()} on={(id) => id === (settings.menuIcons ?? 'lines')} pick={(menuIcons) => set({ menuIcons: menuIcons as Settings['menuIcons'] })} />} />
-          <Setting title="Folders" note="How a folder is drawn in the sidebar and in lists: the Mac's own, a line, or Haligtree's drawing. An unfolded folder shows open." keywords="folder folders icon icons mac finder obsidian line outline drawn blue open"
-            below={<Choices label="Folders" options={folderChoices} on={(id) => id === (settings.folderLook ?? 'mac')} pick={(folderLook) => set({ folderLook: folderLook as Settings['folderLook'] })} />} />
-          <Setting title="Contents style" note="How a long note's or page's headings are listed at its side: “Rail”, one line lit down to where you are reading with how long is left, or “Lines”, a short rule a heading." keywords="contents table of contents toc outline headings rail lines on this page reading minutes left"
-            below={<Choices tall label="Contents style" options={tocChoices} on={(id) => id === (settings.tocStyle ?? 'rail')} pick={(tocStyle) => set({ tocStyle: tocStyle as Settings['tocStyle'] })} />} />
-          <Setting title="Coloured icons" note="The sidebar's pages and tags each in their own colour; off, all in one colour, emoji greyed too." keywords="monochrome icons colour color grey gray sidebar vivaldi plain tint"
-            ><IconColourSample />
-            <Switch checked={settings.iconColour !== false} onCheckedChange={(iconColour) => set({ iconColour })} />
-          </Setting>
           <Setting title="“New” button" note="“New” floats at the window's bottom right, beside “Top”; off, ⌘N and ⌘K still make a new one." keywords="new button floating corner bottom right plus add create fab notion todoist hide"
             ><span aria-hidden className="relative block h-9 w-14 shrink-0 rounded-md border bg-background"><span className={`absolute right-1 bottom-1 h-2.5 w-5 rounded-full border bg-popover shadow-sm transition-[opacity,translate] duration-200 ${settings.newButton !== false ? 'opacity-100' : 'translate-y-1 opacity-0'}`} /></span>
             <Switch checked={settings.newButton !== false} onCheckedChange={(newButton) => set({ newButton })} />
           </Setting>
-          <Setting title="Postcards" note="Pictures in notes and memories in the Journal get a border and shadow, like a print on a desk." more="Videos too. A page's banner stays unframed, like every page's picture." keywords="images pictures photos border frame white memories memory">
-            <PictureSample caption={null} frame={settings.postcards ? POSTCARD_BORDERS[settings.postcardBorder ?? 'auto']() : undefined} />
-            <Switch checked={!!settings.postcards} onCheckedChange={(postcards) => set({ postcards })} />
-          </Setting>
-          <Setting under off={!settings.postcards && <Needs what="Postcards" turnOn={() => set({ postcards: true })} />} title="Postcard border" note="The border's colour, where “Auto” follows your theme." keywords="postcard border frame colour color white cream black accent paper print"
-            below={<Choices label="Postcard border" min="5.5rem" options={postcardChoices()} on={(id) => id === (settings.postcardBorder ?? 'auto')} pick={(postcardBorder) => set({ postcardBorder: postcardBorder as Settings['postcardBorder'] })} />} />
-          <Setting title="Tilt pictures in notes" note="A picture leans toward the pointer; point at this one to see." keywords="tilt picture image photo hover move 3d motion">
-            <PictureSample tilt={!!settings.tiltPictures} caption={null} />
-            <Switch checked={!!settings.tiltPictures} onCheckedChange={(tiltPictures) => set({ tiltPictures })} />
-          </Setting>
-          <Setting title="Link pictures" note="The picture on a link card: “Fill” crops it, “Whole” shows all of it." keywords="bookmark link card youtube video thumbnail image picture crop cover contain fit"
-            below={<Choices label="Link pictures" options={linkChoices} on={(id) => id === (settings.linkPictures ?? 'fill')} pick={(linkPictures) => set({ linkPictures: linkPictures as Settings['linkPictures'] })} />} />
-          <Setting title="Margin marks" note="A few marks drawn by hand, like a line through a finished task." more="A circle round today, too. Off, every line is straight." keywords="hand drawn handwritten sketch doodle pen ink circle tick strike arrow personal">
-            <MarksSample on={settings.marks !== false} />
-            <Switch checked={settings.marks !== false} onCheckedChange={(marks) => set({ marks })} />
-          </Setting>
           <Setting title="Progress bars" note="How every bar that fills is drawn, from goals to Getting started." keywords="progress bar line plain lightsaber saber dino dinosaur run fun playful style"
             below={<Choices label="Progress bars" options={barChoices} on={(id) => id === (settings.progressBars ?? 'line')} pick={(progressBars) => set({ progressBars: progressBars as Settings['progressBars'] })} />} />
           {focus && <>
-          <Setting off={settings.focusShows === 'note' && <BubbleOff set={set} />} title="Session bubble" note="The bubble that floats while you focus, its circle filling as time goes." more="The dinosaur can run beside it, or along a line that ends with the time. The lightsaber is a blade that fills as the time goes." keywords="focus session pill bubble timer circle ring dino dinosaur runner run progress fun playful"
-            below={<Choices label="Session bubble" min="10rem" options={bubbleChoices} on={(id) => id === (settings.focusBubble ?? 'circle')} pick={(focusBubble) => set({ focusBubble: focusBubble as Settings['focusBubble'] })} />} />
           <Setting title="Session timer shows in" note="Where a focus session's time shows." more="In the note, it is a quiet line at its foot: time left, dots that light up, words written. With the note alone, there is no bubble and no count in." keywords="focus session timer footer note foot dots words count bubble pill where"
             below={<Choices label="Session timer shows in" options={timerShowsChoices} on={(id) => id === (settings.focusShows ?? 'bubble')} pick={(focusShows) => set({ focusShows: focusShows as Settings['focusShows'] })} />} />
           <Setting title="Count in a session" note="A session counts down from 5, a tick each, before its clock starts." more="Off, it starts at once." keywords="five second rule count countdown 5 4 3 2 1 start session focus tick launch" below={<CountSample on={settings.countIn !== false} />}>
             <Switch checked={settings.countIn !== false} onCheckedChange={(countIn) => set({ countIn })} />
           </Setting>
-          {/* With the time in the note alone there is no bubble to place, but it stays here to find and set, saying so. */}
-          <Setting off={settings.focusShows === 'note' && <BubbleOff set={set} />} title="Bubble sits" note="On a Mac with a notch, the bubble can wrap round it as a slim black band." more="It opens when you point at it." keywords="focus session pill bubble notch island menu bar top dynamic where place"
-            below={<Choices label="Bubble sits" options={pillSitsChoices} on={(id) => id === (settings.pillSits ?? 'free')} pick={(pillSits) => set({ pillSits: pillSits as Settings['pillSits'] })} />} />
           </>}
-          {/* The bubble and the corner's cards get out of the way of a pointer at rest (main/step-aside.ts): shown on the small screen as the switch turns. */}
-          <Setting title="Steps aside for the pointer" note="When the pointer rests beside the session bubble or a corner card, it glides out of the way." more="Point at it and it stays. Drag the bubble and it stays where you put it for that session. It is back in its place at the next session, or from “Back to its place” in its right-click menu." keywords="pill bubble card corner move out of the way step aside yield pointer cursor mouse rest dodge glide typing cover covers hide">
-            <StepAsideSample on={settings.pillYields !== false} />
-            <Switch checked={settings.pillYields !== false} onCheckedChange={(pillYields) => set({ pillYields })} />
-          </Setting>
           <Setting title="Pictures in lists" note="A note's first picture, small, at the end of its row and on its card.">
             <ListPictureSample on={settings.thumbnails !== false} />
             <Switch checked={settings.thumbnails !== false} onCheckedChange={(thumbnails) => set({ thumbnails })} />
@@ -831,10 +772,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'book:<id>' and 'boo
           <Setting title="Torn edges" note="Every cover's tile torn round its edge, as if pulled from an old book." more="For whichever covers you choose. Off, the tiles are square." keywords="torn tear edges ragged covers tiles paper rough cut">
             <span data-torn-sample className="relative h-12 w-16"><GrainFill cover={PAINTED[3]} shade="none" deep={3} /></span>
             <Switch aria-label="Torn edges" checked={settings.coverTorn !== false} onCheckedChange={(coverTorn) => set({ coverTorn })} />
-          </Setting>
-          <Setting title="Shapes on decks" note="In Review, each deck wears a coloured shape drawn from its name." more="Off, every deck is a plain box in your theme's tone, its due count large." keywords="decks deck covers shapes coolshapes stacks review cards colour plain">
-            <span data-deck-shapes-sample className="flex items-center gap-1.5"><DeckFace name="Biology" due={12} fresh={30} shapes={settings.deckShapes === true} small /></span>
-            <Switch aria-label="Shapes on decks" checked={settings.deckShapes === true} onCheckedChange={(deckShapes) => set({ deckShapes })} />
           </Setting>
           <Setting title="Your photo" note="Your face in the Feed, on your replies and on your own card in People." more="Choose who you are here, or with “This is me” on their page." keywords="profile photo picture avatar face me you owner portrait upload this is me shown as person myself"
             below={<YourProfile />} />

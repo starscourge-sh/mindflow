@@ -211,7 +211,7 @@ Haligtree outside its own window.
 | Send files from Finder `finder` | Right-click any file in Finder and “Send files to Haligtree” puts it in Files, or makes Markdown and text a note. | In Finder, right-click any file, then Quick Actions or Services, “Send files to Haligtree”. |  |  | wired |
 | Hidden from screen recordings `recordings` | Hidden, Haligtree is left out of a shared screen while you still see it, each kind of window with its own switch. | Before you share your screen, turn on “The main window” under “Hide from recordings”, or hide it all from ⌘K. |  |  | wired |
 | Safe mode `safe` | One key stops hints, old captures and favorites coming up on their own, for when someone is looking over your shoulder. | Press ⌥⌘S, and again to come back. | ⌥⌘S |  | wired |
-| The bubble in the notch `notch` | On a Mac with a notch, the session bubble can sit tucked around it and open when you point at it. | In Settings, set “Bubble sits” to “Under the notch”. |  |  | wired |
+| The bubble in the notch `notch` | On a Mac with a notch, the session bubble sits tucked around it and opens when you point at it. | Start a focus session on a Mac with a notch. |  |  | wired |
 | Lock a note `lock` | Lock the note open in quick capture as read only, so a stray key cannot change it. | In quick capture, open the gear menu at the top right and choose “Lock”. |  |  | wired |
 | One Bin, with Restore `bin` | What you move to the Bin waits in one place, each with “Restore”, until you hold to empty it. | Press G D. | G D |  | wired |
 | What’s new `news` | After an update, Home shows what changed once, and ⌘K opens the whole list any time. | Press ⌘K and choose “What's new”. | ⌘K |  | wired |

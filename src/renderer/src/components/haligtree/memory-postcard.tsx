@@ -1,6 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 
-import { useLive, haligtree, type Settings } from '@/lib/haligtree'
 import { Scenery } from './scenery'
 import { GrainFill, useCover } from './grain'
 import { dayjs } from '../../../../main/dates'
@@ -13,8 +12,8 @@ import { CancelMark } from './ink'
  * when Scenery has pictures. Off, a memory is the hint card it always was.
  */
 
-/** Whether memories come as postcards: Postcards on in Settings. */
-export const usePostcard = (memory: boolean): boolean => !!useLive(haligtree.settings, null as Settings | null)?.postcards && memory
+/** Whether a memory comes as a postcard: always, Postcards being the one look (cut list #54). */
+export const usePostcard = (memory: boolean): boolean => memory
 
 /**
  * A postmark struck by hand (ink.tsx CancelMark): HALIGTREE round the top of its ring and the day round its foot,

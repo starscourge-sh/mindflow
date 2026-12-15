@@ -9,7 +9,7 @@
 //     line numbers (⌘K “Turn line numbers on”), Relative (Settings), Vim keys and Jump by line numbers (Settings),
 //     typewriter scrolling (⌘K), Dim all but… the line (Settings), Fold headings (on, as it starts),
 //     Properties above or beside (Settings), Page width narrow / wide / full (Settings and the note's “…” row),
-//     Paper plain / dots / grid and its rule under the title (Settings), Contents style rail or lines (Settings),
+//     Paper plain / dots / grid (Settings),
 //     Text font and Heading font (Settings), Text size and Text and controls size (Settings' sliders, by keys),
 //     light and dark (Settings' theme tiles).
 //   The note's “…” › Look (note-extras.tsx, page-looks.tsx `pageLookLines`):
@@ -250,8 +250,6 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     check('details shown: the note says one count of words, the header\'s, none other in Details', !counts.details || !/\d[\d,]* words?/.test(counts.details) || counts.details.includes(counts.head ?? '\u0000'), JSON.stringify(counts))
     await setting('Properties', choose('beside')); await look('properties beside')
     await setting('Paper', choose('grid')); await look('grid paper')
-    await setting('Rule under the title', flipSwitch(true)); await look('rule under the title')
-    await setting('Contents style', choose('lines')); await look('contents as lines')
     await setting('Text font', font('Monospace')); await look('monospace text')
     await setting('Heading font', font('Instrument Serif')); await look('instrument serif headings')
     // Every heading reads bigger than the words under it in the monospace text: a heading face with short small letters
@@ -353,7 +351,6 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     await command('Turn line numbers off'); await look('line numbers off')
     await setting('Text size', slide('ArrowLeft', 3)); await look('text back')
     await setting('Vim keys', flipSwitch(false)); await look('vim off')
-    await setting('Contents style', choose('rail')); await look('contents as the rail')
     await lookMenu('Contents always open'); await look('contents always open')
     await command('Turn line numbers on'); await look('line numbers on again, margin off')
     await lookMenu('Margin'); await look('margin on again, over line numbers')

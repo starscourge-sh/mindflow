@@ -504,7 +504,6 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
         c.textAlign = 'center'
         c.textBaseline = 'middle'
         c.globalAlpha = 0.9
-        if (document.documentElement.dataset.iconColour === 'off') c.filter = 'grayscale(1)'
         c.fillText(emoji, 0, dot.r * 0.06)
         c.filter = 'none'
         c.globalAlpha = 1

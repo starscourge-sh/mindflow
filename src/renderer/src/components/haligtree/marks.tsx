@@ -10,9 +10,7 @@ import { useState, type CSSProperties, type ReactNode } from 'react'
  * Each one wobbles a little differently, seeded by what it marks, so no two
  * look stamped; the same thing always gets the same wobble. Drawn with the
  * pen's speed only when your pointer did the thing that brought it; reached
- * by a key, or with Motion off, it is simply there. Margin marks off in
- * Settings (data-marks="off" on the root) hides every one, and the plain
- * line each replaces comes back (main.css).
+ * by a key, or with Motion off, it is simply there.
  */
 
 /**

@@ -392,55 +392,29 @@ const DEFAULTS = {
   headingFont: 'default' as string,
   // The pen's hand for whole lines of your words (Wrapped's lines, a note's thoughts): caveat, dancing, kalam, patrick, nanum or aurore.
   handFont: 'caveat' as 'caveat' | 'dancing' | 'kalam' | 'patrick' | 'nanum' | 'aurore',
-  // Pictures in notes framed like a postcard: a border and a soft shadow.
-  postcards: true,
-  // The postcard's border: 'auto' takes it from the theme.
-  postcardBorder: 'auto' as 'auto' | 'white' | 'cream' | 'black' | 'accent',
-  // Highlighted words: 'soft' pastels, or 'rich', deeper and fuller.
-  highlights: 'soft' as 'soft' | 'rich',
-  // How a #tag chip looks: 'solid', its colour's wash behind its colour's words, or 'dot', an outline with a dot of its colour.
-  tagLook: 'solid' as 'solid' | 'dot',
-  // How a page's contents are drawn: 'rail', one line lit to where you read (the default, 9 Dec), or 'lines', a rule a heading.
-  tocStyle: 'rail' as 'rail' | 'lines',
   // The rail beside a note: standing open where there is room, or the line alone until pointed at; and whether its
   // head says how long is left (the owner, 9 Dec, from a note's "…" menu).
   tocOpen: 'stay' as 'stay' | 'hover',
   tocMinutes: true,
   // The paper a page is written on, as a notebook's: plain, dotted or squared.
   paper: 'plain' as 'plain' | 'dots' | 'grid',
-  // A fine printed rule under a note's title, as a ruled notebook's head (Settings › Paper).
-  paperRule: false as boolean,
-  // Pictures in notes printed as if on film: the paper's dots or squares show faintly through them.
-  filmPictures: false as boolean,
   // How wide a picture shows in a note when it was given no size of its own (its menu's S, M, L give one).
   pictureSize: 'full' as 'full' | 'medium' | 'small',
   // Where a note's Properties sit: 'above' the text, under the title, or 'beside' the page, in its right margin
   // (above the text all the same when the window has no room for it).
   propsPlace: 'above' as 'above' | 'beside',
-  // A menu line's drawing: 'lines', or 'emoji' (each line's own emoji).
-  menuIcons: 'lines' as 'lines' | 'emoji',
-  // The sidebar's pages each in their own colour; off, all in one, as Vivaldi's monochrome icons (emoji greyed too).
-  iconColour: true,
   // The selection bar's buttons with their words beside their icons; off, icons only, the tooltips saying what each does.
   barWords: false,
   // The selection bar's buttons switched off (bar-choice.tsx), by name; still in the bar's "…".
   selectionBarHidden: [] as string[],
   // The selection bar's buttons in your own order, by name (bar-choice.tsx); empty is the usual order.
   selectionBarOrder: [] as string[],
-  // A picture in a note tips toward the pointer. Off by default: a lot for a
-  // page of notes. Focus and full screen tilt anyway.
-  tiltPictures: false,
   // "What Haligtree can do" kept at the top of Pinned for a newcomer, until they unpin it.
   powersPinned: true,
   // A picture's caption rides beside the pointer while it is on the picture.
   captionFollows: true,
-  // Margin marks: a few things drawn as if by hand (a strike when a to-do is
-  // done, a ring round today, an arrow when there is nothing yet).
-  marks: true,
   // "Blur private notes": private words blurred in lists until pointed at. The dims and the word fade are their own.
   blur: true,
-  // The window dims when you click into another app. Off to start (the owner, 3 Dec: off by default).
-  dimAway: false,
   // How big the whole app is, in percent (⌘+ and ⌘−). Small, medium or large
   // were the old sizes; they are read as 95, 100 and 110.
   interfaceSize: 100 as number | 'small' | 'medium' | 'large',
@@ -483,8 +457,6 @@ const DEFAULTS = {
   coverStyle: 'painted' as 'painted' | 'paper' | 'gradients',
   // Every cover's tile torn round its edge, in turns, whichever covers are chosen; off, square tiles.
   coverTorn: true,
-  // A deck's face in Review: plain, in the theme's one tone, its due count large; on, a Coolshapes cover drawn from its name.
-  deckShapes: false,
   // Review's finish: satin metal, or paper (the card stock of "Add many at once") on every deck, panel and card.
   // Celebrations: a card on the rare milestones, playing something from this
   // folder (a GIF, a picture, a short clip). Empty is none: a grainy cover.
@@ -537,21 +509,11 @@ const DEFAULTS = {
   // Every bar that fills: the plain line (the Goals page's, to start), a
   // plain bar, a lightsaber, or a dinosaur running along it.
   progressBars: 'line' as 'line' | 'plain' | 'saber' | 'dino',
-  // How a folder is drawn: the Mac's blue folder, a line folder (as Obsidian's), or Haligtree's own drawing.
-  folderLook: 'mac' as 'mac' | 'outline' | 'drawn',
   // How many top tasks a day holds on Today, 1 to 5 (the owner, 9 Dec: "i might want a top 5 instead of 3").
   topTasks: 3,
-  // The focus pill: its ring alone, the progress bars' dinosaur beside it (running in place or along a line that fills
-  // with the session), or a lightsaber's blade filling as the session's time goes.
-  focusBubble: 'circle' as 'circle' | 'runner' | 'progress' | 'saber',
   // Where a session's time shows: the floating bubble, a quiet footer under
   // the note being written in (the bubble then stays away), or both.
   focusShows: 'bubble' as 'bubble' | 'note' | 'both',
-  // Where the session pill sits: tucked under the notch on a Mac that has
-  // one, compact until pointed at, or wherever you dragged it.
-  pillSits: 'free' as 'notch' | 'free',
-  // The bubble and the corner's cards step aside when the pointer comes to rest beside them (step-aside.ts). On to start.
-  pillYields: true,
   // The five-second rule: a session counts 5, 4, 3, 2, 1 with a tick before its clock starts.
   // On to start; anyone who turned it off keeps their own saved choice.
   countIn: true,
@@ -763,8 +725,6 @@ export type Settings = typeof DEFAULTS & {
   pageWidth?: 'narrow' | 'wide' | 'full'
   /** How wide an article in the reader is: as wide as notes (the usual), or a book's narrow column. */
   readerWidth?: 'notes' | 'book'
-  /** A link card's picture: filling its box (cover), or shown whole (contain). */
-  linkPictures?: 'fill' | 'whole'
   /** A face with no picture: a shape from Coolshapes with the initials over it, or the initials in a circle. */
   avatars?: 'shapes' | 'initials'
   /** Pages and notes glide when scrolled (Lenis); off, they move as the Mac moves them. On unless turned off. */
@@ -836,10 +796,6 @@ export const whenFocusShows = (tell: () => void): void => void (focusShowsTold =
 export const focusBubbleShown = (): boolean => settings().focusShows !== 'note'
 /** The city your sun is reckoned for ('' for this Mac's time zone): sun.ts. */
 export const sunPlace = (): string => settings().sunPlace ?? ''
-/** The pill tucked under the notch, where the Mac has one. */
-export const pillInNotch = (): boolean => settings().pillSits === 'notch'
-/** What floats over your work steps aside for a pointer at rest beside it (Settings, “Steps aside for the pointer”). */
-export const pillYields = (): boolean => settings().pillYields !== false
 /** What a session does when the Mac sleeps in it (Settings, “When the Mac sleeps”). */
 export const sleepChoice = (): Settings['sessionSleep'] => settings().sessionSleep
 /** The focus timer and website blocking on (Settings, Tasks): off, nothing of either is offered. */
@@ -1818,7 +1774,7 @@ export function registerHaligtree(): void {
     if ('spellcheck' in patch || 'spellLanguages' in patch) spelling()
     if ('openAtLogin' in patch) atLogin()
     if ('goalBeacon' in patch || Object.keys(patch).some((key) => /^goal(Tuck|Show|Between|InFocus|PeekOut)/.test(key))) goalsTold()
-    if ('focusShows' in patch || 'pillSits' in patch || 'focusTools' in patch) focusShowsTold()
+    if ('focusShows' in patch || 'focusTools' in patch) focusShowsTold()
     if ('inRecordings' in patch) recordingsTold()
     if ('appIcon' in patch) iconTold()
     // The Dock's number counts something else, or nothing: worn at once (index.ts wearBadge).

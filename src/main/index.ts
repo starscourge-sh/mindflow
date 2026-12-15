@@ -67,7 +67,7 @@ import { pageFor } from './pages'
 import { lineAt, menuOpenFor, onMenuShut, popupMenu, registerPopupMenu, type PopupLine } from './popup-menu'
 import { hintRoom, type HintSide } from './hint-room'
 import { registerLongNames } from './long-names'
-import { aiStudyOn, activeSession, extendRunning, whenNudge, atLogin, badge, beaconDefault, tuckRules, boxAutoHide, boxOneLine, boxPlacement, gate, motionOn, openGoals, registerHome, registerHaligtree, showStickies, stickyPrefs, wasTucked, toggleSafeMode, whenKeys, whenRecordings, whenIcon, appIcon, dockBadgeIs, recordingPrefs, type Recordings, type OpenGoal, whenSafeMode, whenStepAway, meetingSeen, quietSeen, whenGoals, setGoalBeacon, whenStickies, focusBubbleShown, focusToolsOn, whenFocusShows, pillInNotch, pillYields, sleepChoice, startLook, sunPlace } from './haligtree'
+import { aiStudyOn, activeSession, extendRunning, whenNudge, atLogin, badge, beaconDefault, tuckRules, boxAutoHide, boxOneLine, boxPlacement, gate, motionOn, openGoals, registerHome, registerHaligtree, showStickies, stickyPrefs, wasTucked, toggleSafeMode, whenKeys, whenRecordings, whenIcon, appIcon, dockBadgeIs, recordingPrefs, type Recordings, type OpenGoal, whenSafeMode, whenStepAway, meetingSeen, quietSeen, whenGoals, setGoalBeacon, whenStickies, focusBubbleShown, focusToolsOn, whenFocusShows, sleepChoice, startLook, sunPlace } from './haligtree'
 import { daysLeft, percent, wayThrough } from './goal-days'
 import { PEEK_OUT_MS, cardComesDown, peeksOut, restNow, type Rest } from './goal-tuck'
 import { cursorInBackground, cursorShown, sinceClick, tap, tapKinds, taps } from './haptic'
@@ -1063,9 +1063,8 @@ function notchOf(display: Electron.Display): { height: number } | null {
   if (process.env.HALIGTREE_QA_NOTCH) return { height: Math.max(bar, 32) }
   return process.platform === 'darwin' && display.internal && bar >= 30 ? { height: bar } : null
 }
-/** The screen with the notch, if the pill is to sit under one: the Mac's own display. */
+/** The screen with the notch: the pill sits under it wherever the Mac has one (the owner's choice, cut list #54). */
 const notchScreen = (): { display: Electron.Display; height: number } | null => {
-  if (!pillInNotch()) return null
   for (const display of screen.getAllDisplays()) {
     const notch = notchOf(display)
     if (notch) return { display, ...notch }
@@ -1145,7 +1144,7 @@ let focusTucked = false
  * Only where it sits free: under the notch it is in the menu bar, over nothing of yours. A test run's pointer is
  * the Mac's real one, so the rule runs there only when asked for (HALIGTREE_QA_STEPASIDE, as quick capture's does).
  */
-const stepsAside = (): boolean => pillYields() && !(process.env.HALIGTREE_QA_AWAY && !process.env.HALIGTREE_QA_STEPASIDE)
+const stepsAside = (): boolean => !(process.env.HALIGTREE_QA_AWAY && !process.env.HALIGTREE_QA_STEPASIDE)
 /**
  * Taller than this, its window is not at rest: the bubble has opened into the island, or is asking how a session
  * went. At rest the window is as tall as the bubble, the room over it and its shadow's (64 to about 76).
@@ -6329,7 +6328,7 @@ app.whenReady().then(() => {
   // The pill's right-click: a quick switch for its ticking. The menu's close
   // can come before its click, so the close waits a moment before saying none.
   ipcMain.handle('focus:menu', (event, ticking: unknown, abandon: unknown, extend: unknown, endBreak: unknown, early: unknown, finish: unknown) =>
-    new Promise<'tick' | 'abandon' | 'extend' | 'end' | 'early' | 'finish' | 'notch' | 'free' | null>((resolve) => {
+    new Promise<'tick' | 'abandon' | 'extend' | 'end' | 'early' | 'finish' | null>((resolve) => {
       const win = BrowserWindow.fromWebContents(event.sender) ?? undefined
       Menu.buildFromTemplate([
         // Ten more minutes, for one with a length; ⌃⌥⌘= does the same from anywhere.
@@ -6340,10 +6339,6 @@ app.whenReady().then(() => {
         ...(abandon ? [{ type: 'separator' as const }, ...(finish ? [{ label: 'Finished it: end and close the task', click: () => resolve('finish') }] : []), ...(early ? [{ label: 'End early, count it', click: () => resolve('early') }] : []), { label: "Abandon, don't count it", click: () => resolve('abandon') }] : []),
         // A break ended with no session after it (“Back to work” starts one).
         ...(endBreak ? [{ type: 'separator' as const }, { label: 'End the break', click: () => resolve('end') }] : []),
-        // Where it sits, switched from the pill itself: Settings' "Bubble sits", in its words.
-        { type: 'separator' as const },
-        { label: 'Under the notch', type: 'radio', checked: pillInNotch(), click: () => resolve('notch') },
-        { label: 'Where I put it', type: 'radio', checked: !pillInNotch(), click: () => resolve('free') },
         // Stepped aside for the pointer: sent back where it was by a press (it is back by itself at the next session).
         ...(pillHome && !focusTucked ? [{ label: 'Back to its place', click: () => (pillGoesHome(true), resolve(null)) }] : [])
       ]).popup({ window: win, callback: () => setTimeout(() => resolve(null), 100) })

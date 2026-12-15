@@ -1024,13 +1024,12 @@ export const windowRootSize = (percent: number): string => rootSizeAt(SIZED ? pe
 const WORN = 'worn-settings'
 ;(function wornBefore(): void {
   try {
-    const worn = JSON.parse(localStorage.getItem(WORN) ?? 'null') as { size?: number; data?: Record<string, string>; postcards?: boolean; noblur?: boolean; nodim?: boolean; still?: boolean } | null
+    const worn = JSON.parse(localStorage.getItem(WORN) ?? 'null') as { size?: number; data?: Record<string, string>; noblur?: boolean; nodim?: boolean; still?: boolean } | null
     if (!worn) return
     const root = document.documentElement
     if (typeof worn.size === 'number') root.style.fontSize = windowRootSize(worn.size)
     // Only what the settings set: a window's own marks (its view, its focus) are its own.
-    for (const key of ['width', 'linkPictures', 'motion', 'postcardBorder', 'highlights', 'tagLook', 'menuIcons', 'iconColour', 'barWords', 'marks', 'bars', 'avatars', 'hand']) if (worn.data?.[key] && !root.dataset[key]) root.dataset[key] = worn.data[key]
-    root.toggleAttribute('data-postcards', !!worn.postcards)
+    for (const key of ['width', 'motion', 'barWords', 'bars', 'avatars', 'hand']) if (worn.data?.[key] && !root.dataset[key]) root.dataset[key] = worn.data[key]
     root.toggleAttribute('data-noblur', !!worn.noblur)
     root.toggleAttribute('data-nodim', worn.nodim !== false)
     if (worn.still) MotionGlobalConfig.skipAnimations = true
@@ -1064,36 +1063,24 @@ export function useAppearance(): void {
     const width = settings.pageWidth ?? (settings.fullWidth ? 'full' : 'narrow')
     document.documentElement.dataset.width = width === 'narrow' ? 'page' : width
     document.documentElement.dataset.readerWidth = settings.readerWidth ?? 'notes'
-    document.documentElement.dataset.linkPictures = settings.linkPictures ?? 'fill'
     document.documentElement.dataset.avatars = settings.avatars ?? 'initials'
     document.documentElement.dataset.smoothScroll = settings.smoothScroll === false ? 'off' : 'on'
     document.documentElement.dataset.motion = settings.motion ? 'on' : 'off'
-    document.documentElement.toggleAttribute('data-postcards', !!settings.postcards)
-    document.documentElement.dataset.postcardBorder = settings.postcardBorder ?? 'auto'
-    document.documentElement.dataset.highlights = settings.highlights ?? 'soft'
-    document.documentElement.dataset.tagLook = settings.tagLook ?? 'solid'
-    document.documentElement.dataset.toc = settings.tocStyle ?? 'rail'
     document.documentElement.dataset.tocOpen = settings.tocOpen ?? 'stay'
     // Away from its default only when turned off: before the settings are read the rail already says its time left.
     document.documentElement.dataset.tocMinutes = settings.tocMinutes === false ? 'off' : 'on'
     document.documentElement.dataset.paper = settings.paper ?? 'plain'
-    document.documentElement.toggleAttribute('data-paper-rule', !!settings.paperRule)
-    document.documentElement.toggleAttribute('data-film-pictures', !!settings.filmPictures)
     document.documentElement.dataset.hand = settings.handFont ?? 'caveat'
     document.documentElement.dataset.pictureSize = settings.pictureSize ?? 'full'
     document.documentElement.dataset.propsPlace = settings.propsPlace ?? 'above'
-    document.documentElement.dataset.menuIcons = settings.menuIcons ?? 'lines'
-    document.documentElement.dataset.iconColour = settings.iconColour === false ? 'off' : 'on'
     document.documentElement.dataset.barWords = settings.barWords ? 'on' : 'off'
     wearBarHidden(settings.selectionBarHidden ?? [], settings.selectionBarOrder ?? [])
-    document.documentElement.dataset.marks = settings.marks === false ? 'off' : 'on'
     document.documentElement.dataset.bars = settings.progressBars ?? 'line'
-    document.documentElement.dataset.folders = settings.folderLook ?? 'mac'
     document.documentElement.toggleAttribute('data-noblur', settings.blur === false)
-    // Dimming a window you leave is its own choice, off to start. Quick capture (the window with no view of its own)
-    // dims by its own: “When you click away” set to Dim.
+    // Only quick capture (the window with no view of its own) dims when you leave it: “When you click away” set to Dim,
+    // its one control. The main window stays as bright as when you use it (cut list #54).
     const box = !new URLSearchParams(window.location.search).get('view')
-    document.documentElement.toggleAttribute('data-nodim', box ? settings.boxDim !== true : settings.dimAway !== true)
+    document.documentElement.toggleAttribute('data-nodim', box ? settings.boxDim !== true : true)
     // Inherited by every editor and field below; on, each keeps its own say.
     if (settings.spellcheck === false) document.documentElement.spellcheck = false
     else document.documentElement.removeAttribute('spellcheck')
@@ -1105,7 +1092,7 @@ export function useAppearance(): void {
     // Kept for the next window, or this one reloaded, to wear from its first frame (wornBefore).
     try {
       const root = document.documentElement
-      localStorage.setItem(WORN, JSON.stringify({ size: appSizeOf(settings), data: { ...root.dataset }, postcards: root.hasAttribute('data-postcards'), noblur: root.hasAttribute('data-noblur'), nodim: root.hasAttribute('data-nodim'), still: !settings.motion }))
+      localStorage.setItem(WORN, JSON.stringify({ size: appSizeOf(settings), data: { ...root.dataset }, noblur: root.hasAttribute('data-noblur'), nodim: root.hasAttribute('data-nodim'), still: !settings.motion }))
     } catch {
       // Not kept: the window wears the settings once they are read, as before.
     }
@@ -1113,7 +1100,7 @@ export function useAppearance(): void {
     setVolume(settings.volume)
     setPack(settings.soundPack)
     typingOn(settings.typingSound === true)
-  }, [settings?.fullWidth, settings?.pageWidth, settings?.readerWidth, settings?.linkPictures, settings?.avatars, settings?.tocStyle, settings?.tocOpen, settings?.tocMinutes, settings?.smoothScroll, settings?.motion, settings?.postcards, settings?.postcardBorder, settings?.highlights, settings?.tagLook, settings?.paper, settings?.paperRule, settings?.filmPictures, settings?.handFont, settings?.pictureSize, settings?.propsPlace, settings?.menuIcons, settings?.iconColour, settings?.barWords, settings?.selectionBarHidden, settings?.selectionBarOrder, settings?.marks, settings?.progressBars, settings?.folderLook, settings?.blur, settings?.boxDim, settings?.spellcheck, settings?.interfaceSize, settings?.sounds, settings?.volume, settings?.soundPack, settings?.typingSound])
+  }, [settings?.fullWidth, settings?.pageWidth, settings?.readerWidth, settings?.avatars, settings?.tocOpen, settings?.tocMinutes, settings?.smoothScroll, settings?.motion, settings?.paper, settings?.handFont, settings?.pictureSize, settings?.propsPlace, settings?.barWords, settings?.selectionBarHidden, settings?.selectionBarOrder, settings?.progressBars, settings?.blur, settings?.boxDim, settings?.spellcheck, settings?.interfaceSize, settings?.sounds, settings?.volume, settings?.soundPack, settings?.typingSound])
 }
 
 /** The settings as this window last read them, for code that is not a component (a row's menu). */

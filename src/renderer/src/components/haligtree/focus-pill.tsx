@@ -405,7 +405,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
   const tucked = notch > 0
   const top = tucked ? 0 : TOP
   const restH = tucked ? notch : REST
-  const bubble = settings?.focusBubble ?? 'circle'
+  // The bubble's one look: the dinosaur running along a line that fills with the session (the owner's, cut list #54).
   const rang = useRef<string | null>(null)
   // Hover told by the pointer itself: a window's drag area never reports it.
   const [hover, setHover] = useState(false)
@@ -870,7 +870,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
   // The dinosaur beside the ring: along a line that fills with the session, or
   // running in place, hopping a cactus now and then. A session with no length
   // has no line to fill, so it only runs.
-  const along = bubble === 'progress' && share !== null
+  const along = share !== null
 
   // --- the log: a thought, maybe with a picture or a file, stamped now
   // A file that will not open (Apple Notes hands over a pointer into its own
@@ -1357,7 +1357,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
           event.preventDefault()
           const on = !!settings?.sessionTick
           void menuShown(window.api.focusMenu(on, !timer, focus.plannedMs !== null, focus.kind === 'break', !timer && !over, !timer && !bare && !onBreak && !practiceTarget)).then((picked) =>
-            picked === 'notch' || picked === 'free' ? void haligtree.setSettings({ pillSits: picked }).then(() => chime('tap')) : picked === 'abandon' ? abandon() : picked === 'finish' ? finishIt() : picked === 'early' ? end() : picked === 'extend' ? extend() : picked === 'end' ? void haligtree.cancelSession(focus.id).then(() => glowEnd('cancel'))
+            picked === 'abandon' ? abandon() : picked === 'finish' ? finishIt() : picked === 'early' ? end() : picked === 'extend' ? extend() : picked === 'end' ? void haligtree.cancelSession(focus.id).then(() => glowEnd('cancel'))
               : picked === 'tick' && haligtree.setSettings({ sessionTick: !on }).then(() => chime(on ? 'off' : 'on')))
         }}
         // Solid, whatever the theme: a glass theme's see-through colours let the
@@ -1427,14 +1427,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
                 Paused, it steps out: "Paused" needs the room, and the goal keeps its words. */}
             {/* A chip on the pill (+10 min, Go again) takes the track's room: the track gives way, never the goal,
                 which was cut to its first letter beside both (3 Dec, "r…"). The ring still shows how far along it is. */}
-            {bubble === 'saber' && !paused && !chipDue && (
-              // The lightsaber: its blade out as far as the session has gone, full at time up. A press goes through it to
-              // the bubble (its hum is for the app's own bars), and it is silent here: the end has its own sound.
-              <span className="pointer-events-none shrink-0">
-                <ProgressBar as="saber" silent value={share === null ? 0 : over ? 1 : share} label="The session so far" thick={3} duration={0} className="w-[64px]" />
-              </span>
-            )}
-            {bubble !== 'circle' && bubble !== 'saber' && !paused && !chipDue && (
+            {!paused && !chipDue && (
               <span className={`shrink-0 ${(over && !along) ? 'mf-bubble-still' : alive ? 'mf-bubble-run' : ''} ${over && along && alive ? 'mf-bubble-cheer' : ''}`}>
                 <ProgressBar as="dino" value={along ? (over ? 1 : share!) : 0} label="The session so far" duration={0} className={along ? 'w-[64px]' : 'w-[44px]'} />
               </span>
