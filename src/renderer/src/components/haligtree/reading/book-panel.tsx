@@ -5,6 +5,7 @@ import { chime } from '@/lib/sound'
 import { heroOpen } from '@/lib/hero'
 import { labelFor } from '@/components/pdf/pdf-labels'
 import { PageBar, useCitedRead } from '@/components/pdf/book-links'
+import { chapterOf, useEpubChapters } from '@/components/pdf/epub-chapters'
 import { call } from '@/lib/haligtree'
 import { Island, PanelRow, CloseBeside, Tip } from '../ui'
 import { RowMenu, openFromGrip } from '../row-menu'
@@ -47,12 +48,25 @@ export function BookPanel({ one, collections, onClose, onAuthor }: { one: Shelve
   // The page strip Files' book panel had before the books left it (5c062eb80): the book's length as thin strokes, taller
   // where your highlights and notes are, the one you are on lit; pointed at it shows a page, pressed it opens there.
   const cited = useCitedRead(book.src, book.highlights) ?? []
-  const [marks, setMarks] = useState<{ page: number; color?: string | null }[]>([])
+  const [marks, setMarks] = useState<{ page: number; color?: string | null; cfi?: string | null }[]>([])
   useEffect(() => {
     let live = true
-    void call<{ page: number; color?: string | null }[]>('pdf:highlights', book.src).then((rows) => live && setMarks(rows ?? []))
+    void call<{ page: number; color?: string | null; cfi?: string | null }[]>('pdf:highlights', book.src).then((rows) => live && setMarks(rows ?? []))
     return () => void (live = false)
   }, [book.src, book.highlights])
+  // An EPUB has no fixed pages: its strip is its chapters, read from the book once and kept (epub-chapters.ts), each
+  // highlight and the place you are at found in its chapter by where it is in the book's files.
+  const epub = one.format === 'EPUB'
+  const chapters = useEpubChapters(epub ? book.src : null, book.name)
+  const [placed, setPlaced] = useState<string | null>(null)
+  useEffect(() => {
+    if (!epub) return
+    let live = true
+    void call<{ cfi: string | null } | null>('pdf:place', book.src).then((row) => live && setPlaced(row?.cfi ?? null))
+    return () => void (live = false)
+  }, [epub, book.src, book.readAt, book.page])
+  // The chapter you are on: by the place kept, else (a place kept as a page alone) by how far through the book it is.
+  const onChapter = !chapters?.length ? null : placed ? chapterOf(chapters, placed) : book.page && book.pages ? Math.max(1, Math.min(chapters.length, Math.ceil((book.page / book.pages) * chapters.length))) : null
   return (
     <aside aria-label="About this book" data-reading-panel={book.src} className="reading-panel">
       <div ref={scroll} className="reading-panel-scroll" key={book.src}>
@@ -100,11 +114,20 @@ export function BookPanel({ one, collections, onClose, onAuthor }: { one: Shelve
           </Tip>
         </div>
 
-        {book.pages ? <div className="mt-5"><PageBar src={book.src} name={book.name} pages={book.pages} page={book.page} cited={cited} marks={marks} /></div> : null}
+        {epub ? (
+          chapters === null ? null : (
+            <div className="mt-5">
+              <PageBar src={book.src} name={book.name} pages={chapters?.length ?? 0} page={onChapter} cited={[]}
+                marks={chapters?.length ? marks.flatMap((mark) => (mark.cfi ? [{ page: chapterOf(chapters, mark.cfi), color: mark.color }] : [])) : []} chapters={chapters ?? []} />
+            </div>
+          )
+        ) : book.pages ? <div className="mt-5"><PageBar src={book.src} name={book.name} pages={book.pages} page={book.page} cited={cited} marks={marks} /></div> : null}
 
         <Island compact title="About it">
           <PanelRow label="Format"><V>{one.format === 'EPUB' ? 'Book (EPUB)' : 'PDF'}</V></PanelRow>
-          <PanelRow label="Pages"><V>{book.pages ? num(book.pages) : 'Not counted yet'}</V></PanelRow>
+          {/* An EPUB's length is its chapters, known as soon as its contents are read: never "Not counted yet". */}
+          {epub ? <PanelRow label="Chapters"><V>{chapters ? num(chapters.length) : chapters === null ? 'Not listed' : ''}</V></PanelRow>
+            : <PanelRow label="Pages"><V>{book.pages ? num(book.pages) : 'Not counted yet'}</V></PanelRow>}
           <PanelRow label="Added"><V>{when(book.addedAt)}</V></PanelRow>
           <PanelRow label="Last read"><V>{when(book.readAt)}</V></PanelRow>
         </Island>

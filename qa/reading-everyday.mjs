@@ -1,6 +1,8 @@
 // Books, as an everyday reader meets it, all through the screen: in by ⌘K, finds a book by typing part of its name, picks
-// it, opens it where they left off, comes back, makes a collection, puts the book in it from its right-click menu and
-// finds it there; presses the author's name for their page and Esc's back; reads the Finished year's spread; force-clicks a PDF's cover to open it over the page, reads its panel (a full-width cover, the page strip), then opens it and marks their place with ⌘D. Nothing is set up by a direct write; the page's own state is only read to check.
+// it, opens it where they left off, comes back, points along its strip of chapters and opens one, makes a collection, puts
+// the book in it from its right-click menu and finds it there; presses the author's name for their page and Esc's back;
+// reads the Finished year's spread; force-clicks a PDF's cover to open it over the page, reads its panel (a full-width
+// cover, the page strip), then opens it and marks their place.
 //   QA_ARGS=--sandbox QA_DATA=<a copy of the seed> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/reading-everyday.mjs
 //   (qa/run-one.sh out-x reading-everyday)
 import { join } from 'node:path'
@@ -77,6 +79,10 @@ try {
   // "Pages 2" once opened, the sandbox's file holding the book's opening pages).
   const pagesSaid = () => h.evaluate(() => /Pages\s*([\d,]+|Not counted yet)/.exec(document.querySelector('[data-reading-panel]')?.textContent ?? '')?.[1] ?? '')
   const pagesBefore = await pagesSaid()
+  // An EPUB's length is its chapters, read from its contents, never "Not counted yet" (the owner, 15 Dec: "why is this
+  // not showing for all books?"): the same count before it is opened and after.
+  const chaptersSaid = () => h.evaluate(() => /Chapters\s*([\d,]+)/.exec(document.querySelector('[data-reading-panel]')?.textContent ?? '')?.[1] ?? '')
+  const chaptersBefore = (await waitFor(() => chaptersSaid().then(Boolean), 8000)) ? await chaptersSaid() : ''
 
   // 4. Opens it: the app's own reader comes up on that book.
   const wanted = Number(/p\. (\d+)/.exec((await read.textContent()) ?? '')?.[1] ?? 0)
@@ -100,7 +106,11 @@ try {
   // Read once, it has a place: its button says where, p. 1 too, never "Start reading" under "Reading · 50%" (13 Dec).
   const againSaid = ((await h.locator('[data-reading-read]').textContent().catch(() => '')) ?? '').trim()
   check('read once, its button continues at its page, p. 1 too', /^Continue at p\. \d+/.test(againSaid), againSaid)
-  check('its pages are one count: the details before opening it, the reader, and the details after', !!readerOf && pagesAfter === readerOf && (pagesBefore === 'Not counted yet' || pagesBefore === readerOf), `before ${pagesBefore}, reader ${readerOf}, after ${pagesAfter}`)
+  // A PDF's pages are one count everywhere; an EPUB's details count its chapters instead, the same before and after.
+  const chaptersAfter = await chaptersSaid()
+  check('its length is one count: a PDF\'s pages in the details and the reader, an EPUB\'s chapters before and after opening it, never "Not counted yet"',
+    chaptersBefore ? chaptersAfter === chaptersBefore && !pagesBefore && !pagesAfter : !!readerOf && pagesAfter === readerOf && (pagesBefore === 'Not counted yet' || pagesBefore === readerOf),
+    `pages before ${pagesBefore}, reader ${readerOf}, after ${pagesAfter}; chapters before ${chaptersBefore}, after ${chaptersAfter}`)
   // Just read: its details say today, not the day before it was opened.
   const today = await h.evaluate(() => new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }))
   check('"Last read" says today after reading it', await waitFor(() => h.evaluate((day) => (document.querySelector('[data-reading-panel]')?.textContent ?? '').includes(`Last read${day}`), today), 4000), await h.evaluate(() => /Last read[^A-Z]*/.exec(document.querySelector('[data-reading-panel]')?.textContent ?? '')?.[0] ?? 'no panel'))
@@ -116,6 +126,40 @@ try {
   check('the panel\'s "…" opens the book\'s menu under it', !!more && !!menuBox && menuBox.y >= more.y + more.height - 2 && menuBox.x + menuBox.width >= more.x && menuBox.x + menuBox.width <= more.x + more.width + 1, JSON.stringify({ more, menuBox }))
   await h.keyboard.press('Escape')
   await waitFor(() => h.locator('[role="menu"]').count().then((n) => n === 0), 3000)
+
+  // 5b. An EPUB has the page strip too, a stroke a chapter (the owner, 15 Dec: "why is this not showing for all books?"):
+  // pointing at its middle shows a small printed page with the chapter's words on it and "ch." under the strip; a click
+  // opens the reader at that chapter, which its bar names.
+  const epubStrip = h.locator(`[data-reading-panel="${moby}"] [data-page-bar] .book-bar-strip`)
+  const epubHas = await waitFor(() => epubStrip.count().then((n) => n === 1), 8000)
+  if (epubHas) await epubStrip.scrollIntoViewIfNeeded()
+  await wait(400)
+  const epubBox = epubHas ? await epubStrip.boundingBox() : null
+  if (epubBox) await h.mouse.move(epubBox.x + epubBox.width / 2, epubBox.y + epubBox.height / 2, { steps: 4 })
+  const pointedAt = () => h.evaluate(() => {
+    const bar = document.querySelector('[data-reading-panel] [data-page-bar]')
+    return {
+      words: (bar?.querySelector('[data-page-picture] [data-chapter-page]')?.textContent ?? '').trim().length,
+      title: bar?.querySelector('[data-page-picture] .book-thumb-words-title')?.textContent?.trim() ?? '',
+      number: bar?.querySelector('[data-page-picture-number]')?.textContent?.trim() ?? '',
+      under: /ch\. \d+/.test(bar?.querySelector('.book-bar-strip')?.textContent ?? ''),
+    }
+  })
+  const shown = epubBox ? await waitFor(() => pointedAt().then((p) => p.words > 40 && p.under && /^\d+$/.test(p.number)), 3000) : false
+  const epubPoint = await pointedAt()
+  check('an EPUB\'s details have the page strip; pointing at its middle shows a chapter\'s page with words on it, its number under it, and "ch." under the strip', !!epubBox && shown, JSON.stringify({ epubBox, ...epubPoint }))
+  await shot('epub-strip')
+  if (epubBox && shown) {
+    await h.mouse.click(epubBox.x + epubBox.width / 2, epubBox.y + epubBox.height / 2)
+    // The reader names the chapter it is in, in its bar, as the book's contents call it.
+    const plain = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, '')
+    const want = plain(epubPoint.title)
+    const there = await waitFor(() => h.evaluate(() => document.querySelector('[data-epub-reader] [data-pdf-chapter]')?.textContent ?? '').then((text) => !!want && !!plain(text) && (want.includes(plain(text)) || plain(text).includes(want))), 15000)
+    check('a click on the strip opens the reader at that chapter', there, JSON.stringify({ want: epubPoint.title, bar: await h.evaluate(() => document.querySelector('[data-epub-reader] [data-pdf-chapter]')?.textContent ?? 'no chapter in the bar') }))
+    await h.keyboard.press('Meta+[')
+    await waitFor(() => count(`[data-reading-panel="${moby}"]`).then((n) => n === 1))
+  } else check('a click on the strip opens the reader at that chapter', false, 'no chapter page was shown to click')
+
   // The search is let go of, as a person would: Esc in the field, else the field emptied.
   const field = h.getByLabel('Find by title or author')
   if (((await field.inputValue().catch(() => '')) ?? '') !== '') { await field.click(); await h.keyboard.press('Escape') }

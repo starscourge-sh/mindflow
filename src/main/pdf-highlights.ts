@@ -196,6 +196,22 @@ export function registerPdfHighlights(): void {
     db.prepare('insert or replace into pdf_covers (src, file, author, pages) values (?, ?, ?, ?)').run(String(src), file, String(author ?? ''), Number.isInteger(pages) ? pages! : null)
     return true
   })
+  // An EPUB's chapters, read once from its contents by the renderer (pdf/epub-chapters.ts) and kept here as a PDF's page
+  // count is: each chapter's title, where it starts (its CFI) and its first lines, for the details' strip.
+  db.exec('create table if not exists epub_chapters (src text primary key, chapters text not null)')
+  ipcMain.handle('haligtree:pdf:chapters', (_event, src: unknown) => {
+    const row = db.prepare('select chapters from epub_chapters where src = ?').get(String(src)) as { chapters: string } | undefined
+    try {
+      return row ? JSON.parse(row.chapters) : null
+    } catch {
+      return null
+    }
+  })
+  ipcMain.handle('haligtree:pdf:chapters:set', (_event, src: unknown, chapters: unknown) => {
+    if (!/\.epub$/i.test(String(src)) || !Array.isArray(chapters) || !chapters.length) return false
+    db.prepare('insert or replace into epub_chapters (src, chapters) values (?, ?)').run(String(src), JSON.stringify(chapters))
+    return true
+  })
   // The library: every PDF kept, once each, with what its card and inspector say: title, author,
   // pages, where you are, when you last read it, how many highlights and how many notes hold it.
   // Every PDF is found by reading each note that holds a file: on the reading thread, never main (300 ms of a big book).

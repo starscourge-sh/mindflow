@@ -64,6 +64,13 @@ const readingNow = (): Reading => {
   return { font: FONTS.some((one) => one.id === font) ? font! : "book", size: SIZES.includes(kept.size ?? 1) ? (kept.size ?? 1) : 1, spacing: kept.spacing ?? "normal", pages: kept.pages === 1 ? 1 : 2, scroll: kept.scroll !== false }
 }
 
+/** The face the reader sets books in, for a small printed page of one outside it (the details' strip): the face picked,
+ * or for "The book's", which only its own file knows, the reader's printed serif. */
+export const readingFace = (): string => {
+  const { font } = readingNow()
+  return font === "app" ? "var(--font-sans)" : (FONTS.find((one) => one.id === font)?.family ?? FONTS.find((one) => one.id === "classic")!.family!)
+}
+
 /** The app's own face for the book's pages: its family as the app resolves it, and its @font-face rules, whose files the page inside the frame cannot see otherwise. */
 function appFace(): { family: string; faces: string } {
   const family = getComputedStyle(document.documentElement).getPropertyValue("--font-sans").trim() || "Georgia, serif"

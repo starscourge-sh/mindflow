@@ -2394,6 +2394,49 @@
   display: none;
 }
 
+/* An EPUB's chapter as a small printed page: its title and first lines on paper, in the reader's face. Set at twice
+   the size and scaled down, so the type keeps a printed page's proportions; its own ink, as the paper is fixed. */
+.book-thumb-words {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 200%;
+  height: 200%;
+  padding: 1.25rem 0.8125rem 0;
+  transform: scale(0.5);
+  transform-origin: 0 0;
+  color: #2b2620;
+  overflow: hidden;
+}
+
+.book-thumb-words-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 1.2;
+  font-weight: 600;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* Whole lines only, as a page ends: never a line cut through by the sheet's edge. */
+.book-thumb-words-body {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 14;
+  overflow: hidden;
+  font-size: 7.5px;
+  line-height: 1.45;
+  text-align: justify;
+  text-indent: 1em;
+  hyphens: auto;
+}
+
 /* A page drawn after it was pointed at fades in over its blank sheet; one already drawn is simply there. */
 .book-thumb-sheet .is-late {
   animation: book-thumb-in 140ms ease-in-out;

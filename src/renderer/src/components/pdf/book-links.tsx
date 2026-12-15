@@ -10,6 +10,8 @@ import { hoverNote } from "@/components/haligtree/note-preview"
 import { open, pagesOf, type Cited } from "./same-book"
 export { useCited, useCitedRead, type Cited } from "./same-book"
 import { openPdf } from "./pdf-reader"
+import type { Chapter } from "./epub-chapters"
+import { readingFace } from "./epub-reader"
 import { num } from '../../../../main/dates'
 import { GAP, LOW, STEP, evenStep, STROKE_INK, StrokeAxis, StrokeRule, StrokeTip, Strokes, TALL, strokeAt } from "@/components/haligtree/time-strokes"
 import { SWELL, useSwell, useYearZoom } from "@/components/haligtree/year-zoom"
@@ -197,7 +199,9 @@ const STRIP_ROOM = Math.max(LOW + SWELL + 2, TALL + 6)
 /** The ribbon as the details show it: its page, its colour, and going there (pdf-reader.tsx goRibbon). */
 export type RibbonMark = { page: number; hue: Hue | null; go: () => void }
 
-export function PageBar({ src, name, pages, page, ribbon, cited, marks, onPage }: { src: string; name: string; pages: number; page?: number | null; /** In the reader, where the ribbon lies. */ ribbon?: RibbonMark | null; cited: Cited[]; marks: Mark[]; /** In the reader: go to the page there. */ onPage?: (page: number) => void }): React.JSX.Element {
+export function PageBar({ src, name, pages, page, ribbon, cited, marks, onPage, chapters }: { src: string; name: string; pages: number; page?: number | null; /** In the reader, where the ribbon lies. */ ribbon?: RibbonMark | null; cited: Cited[]; marks: Mark[]; /** In the reader: go to the page there. */ onPage?: (page: number) => void; /** An EPUB's: a stroke a chapter, where `pages` counts them and `page` and `marks` name them (from 1); empty while they are read. */ chapters?: Chapter[] }): React.JSX.Element {
+  // A place named as the strip names it: a chapter's number, or a page as printed.
+  const said = (n: number): string => (chapters ? `ch. ${num(n)}` : `p. ${labelFor(src, n)}`)
   const strip = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   // Its width from the size watch alone, which tells it as soon as the page is laid out: read by hand as the reader
@@ -252,6 +256,11 @@ export function PageBar({ src, name, pages, page, ribbon, cited, marks, onPage }
   const at = (clientX: number, el: Element): number | null => strokeAt(clientX + pan, el.getBoundingClientRect().left, count, step)
   const whereOf = (i: number): string => {
     const one = stretches[i]
+    if (chapters) {
+      // Its own title beside its number, when short enough to read at a glance.
+      const title = one.from === one.to ? (chapters[one.from - 1]?.title ?? "") : ""
+      return one.from === one.to ? (title && title.length <= 28 ? `ch. ${num(one.from)}: ${title}` : `ch. ${num(one.from)}`) : `ch. ${num(one.from)} to ${num(one.to)}`
+    }
     return one.from === one.to ? `p. ${labelFor(src, one.from)}` : `pp. ${labelFor(src, one.from)} to ${labelFor(src, one.to)}`
   }
   const whatOf = (i: number): string => {
@@ -266,6 +275,8 @@ export function PageBar({ src, name, pages, page, ribbon, cited, marks, onPage }
   const go = (to: number): void => {
     chime("open")
     if (onPage) onPage(to)
+    // A chapter opens the reader where it starts.
+    else if (chapters) openPdf(src, name, undefined, undefined, false, chapters[to - 1]?.cfi)
     else openPdf(src, name, to)
   }
   // Zoomed, the pages are numbered under the strokes at a round step that leaves room between the numbers.
@@ -273,7 +284,7 @@ export function PageBar({ src, name, pages, page, ribbon, cited, marks, onPage }
   const ticks = zoomed
     ? Array.from({ length: Math.floor(pages / every) + 1 }, (_, k) => Math.max(1, k * every)).flatMap((p) => {
         const x = strokeOf(p) * step
-        return x >= pan - 90 && x <= pan + width + 10 ? [{ x, text: labelFor(src, p) }] : []
+        return x >= pan - 90 && x <= pan + width + 10 ? [{ x, text: chapters ? num(p) : labelFor(src, p) }] : []
       })
     : []
   const x = lit === null ? 0 : lit * step - pan
@@ -283,7 +294,9 @@ export function PageBar({ src, name, pages, page, ribbon, cited, marks, onPage }
       <p className="book-bar-you">
         {/* One count everywhere, the reader's bar's: the file's pages ("1 of 535"), the printed page named before it when
             the book numbers its own ("p. i, 1 of 535"). The last page's printed number ("511") read as a second total. */}
-        {page ? ((p) => <>You are on {p.lead}<span className="font-normal text-muted-foreground">{p.rest.startsWith("of") ? " " : ", "}{p.rest}</span></>)(pageParts(src, page, pages)) : "Not started"}
+        {chapters && !pages ? <span className="font-normal text-muted-foreground">Reading its chapters</span>
+          : chapters && page ? <>You are on chapter {num(page)}<span className="font-normal text-muted-foreground"> of {num(pages)}</span></>
+          : page ? ((p) => <>You are on {p.lead}<span className="font-normal text-muted-foreground">{p.rest.startsWith("of") ? " " : ", "}{p.rest}</span></>)(pageParts(src, page, pages)) : "Not started"}
       </p>
       {/* Where the ribbon lies, in its colour, and a way back to it (⇧⌘D). */}
       {ribbon && (
@@ -295,14 +308,15 @@ export function PageBar({ src, name, pages, page, ribbon, cited, marks, onPage }
       )}
       {/* The switch sits where the strip is (the owner, 8 Dec: "a toggle for those that want to disable the pdf seeking"); the reader's View menu keeps the same one. */}
       <StrokeRule>
-        {seeks ? "Taller strokes hold highlights and notes; pinch to look closer" : "Taller strokes hold highlights and notes"}
+        {/* An EPUB's notes link to its pages, which a strip of chapters does not place: only its highlights stand taller. */}
+        {chapters ? "Taller strokes hold highlights" : "Taller strokes hold highlights and notes"}{seeks ? "; pinch to look closer" : ""}
         {" · "}
         <button type="button" data-strip-seeks-switch aria-pressed={seeks} onClick={() => (chime("tap"), setSeeks(!seeks))} className="cursor-pointer text-foreground underline decoration-foreground/30 underline-offset-2 hover:decoration-foreground">
           {seeks ? "Turn off pointing to see a page" : "Turn on pointing to see a page"}
         </button>
       </StrokeRule>
       <div ref={strip} className="book-bar-strip relative" data-swipe-own data-zoom-band={0} data-book-zoom={Math.round(z * 100) / 100} onDoubleClick={whole}>
-        {width > 0 && (
+        {width > 0 && pages > 0 && (
           <>
             {/* The ribbon's page on the strip: a short ribbon standing over its stroke, in its colour. */}
             {ribbon && ribbon.page <= pages && strokeOf(ribbon.page) * step - pan >= -2 && strokeOf(ribbon.page) * step - pan <= width + 2 && (
@@ -310,7 +324,7 @@ export function PageBar({ src, name, pages, page, ribbon, cited, marks, onPage }
                 style={{ ...ribbonInk(ribbon.hue), transform: `translateX(${strokeOf(ribbon.page) * step - pan - 2}px)` }} />
             )}
             <div data-zoom-clip className="overflow-hidden pb-0.5 [contain:layout_paint]">
-              <Strokes count={count} step={step} shift={pan} view={width} height={STRIP_ROOM} role="img" aria-label={page ? pageAndCount(src, page, pages) : `${num(pages)} pages`} className={seeks ? "cursor-pointer" : undefined}
+              <Strokes count={count} step={step} shift={pan} view={width} height={STRIP_ROOM} role="img" aria-label={chapters ? (page ? `Chapter ${num(page)} of ${num(pages)}` : `${num(pages)} chapters`) : page ? pageAndCount(src, page, pages) : `${num(pages)} pages`} className={seeks ? "cursor-pointer" : undefined}
                 ink={(i) => (i === here ? STROKE_INK.here : stretches[i].marks + stretches[i].notes + stretches[i].cards ? "var(--foreground)" : i < here ? STROKE_INK.gone : STROKE_INK.ahead)}
                 tall={(i) => { const all = stretches[i].marks + stretches[i].notes + stretches[i].cards; return all ? Math.round(Math.sqrt(all / most) * 6) : i === here || (calm && i === lit) }}
                 attrs={(i) => { const one = stretches[i]; const all = one.marks + one.notes + one.cards; return { "data-here": i === here ? page ?? undefined : undefined, "data-gone": i < here ? "" : undefined, "data-tick": all ? (one.notes ? "note" : one.marks ? "mark" : "card") : undefined, "data-tick-page": all ? one.first : undefined } }}
@@ -326,7 +340,7 @@ export function PageBar({ src, name, pages, page, ribbon, cited, marks, onPage }
             </div>
             {lit !== null && (
               <>
-                <PagePicture src={src} page={pageOf(lit)} x={x} width={width} quick={quick} />
+                <PagePicture src={src} page={pageOf(lit)} x={x} width={width} quick={quick} chapter={chapters?.[pageOf(lit) - 1]} />
                 <StrokeTip x={x} width={width}>
                   <span className="font-medium">{whereOf(lit)}</span>
                   <span className="text-muted-foreground"> · {whatOf(lit) || "click for its page"}</span>
@@ -345,8 +359,8 @@ export function PageBar({ src, name, pages, page, ribbon, cited, marks, onPage }
           </div>
         ) : (
           <div className="book-bar-ends">
-            <span>p. {labelFor(src, 1)}</span>
-            <span>p. {labelFor(src, pages)}</span>
+            {pages > 0 && <span>{said(1)}</span>}
+            {pages > 0 && <span>{said(pages)}</span>}
           </div>
         )}
       </div>
@@ -356,6 +370,9 @@ export function PageBar({ src, name, pages, page, ribbon, cited, marks, onPage }
     </div>
   )
 }
+
+/** A printed book's page, taller than it is wide: the shape a chapter's small page is drawn in. */
+const CHAPTER_SHAPE = 1.45
 
 /** The rail's drawing of a page, if this book's reader has drawn it there as printed (pdf-rail.tsx): the strip's pictures show a page as it is, never dark. */
 const railDrawn = (near: Element | null, page: number): HTMLCanvasElement | null => {
@@ -380,7 +397,7 @@ const cardLeft = (x: number, width: number): number => {
  * pointer rests on it, one at a time, the newest asked for first. A page already drawn is shown from the pointer's own
  * event (`quick`), before React draws again; its number shows at once either way, and a page drawn late fades in.
  */
-function PagePicture({ src, page, x, width, quick }: { src: string; page: number; x: number; width: number; quick: React.MutableRefObject<Quick | null> }): React.JSX.Element {
+function PagePicture({ src, page, x, width, quick, chapter }: { src: string; page: number; x: number; width: number; quick: React.MutableRefObject<Quick | null>; /** An EPUB's chapter (`page` its number): a small printed page of its opening, set in the reader's face, instead of a drawn page. */ chapter?: Chapter }): React.JSX.Element {
   const box = useRef<HTMLSpanElement>(null)
   const img = useRef<HTMLImageElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -417,9 +434,9 @@ function PagePicture({ src, page, x, width, quick }: { src: string; page: number
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shape, width])
   // Looked up as it is drawn: a page already drawn is on the first frame, never a frame later.
-  const ready = railDrawn(box.current, page) ?? drawnPage(src, page) ?? null
+  const ready = chapter ? null : (railDrawn(box.current, page) ?? drawnPage(src, page) ?? null)
   useEffect(() => {
-    if (ready) return
+    if (ready || chapter) return
     let live = true
     // Drawn only once the pointer rests on the page: a page takes some 35ms to draw (up to 100ms, qa/page-strip.mjs), so
     // drawing the pages a fast sweep passes dropped frames; swept past, a page shows its number alone.
@@ -432,7 +449,7 @@ function PagePicture({ src, page, x, width, quick }: { src: string; page: number
       live = false
       clearTimeout(rest)
     }
-  }, [src, page, ready])
+  }, [src, page, ready, chapter])
   const image = ready ?? (late?.page === page ? late.image : null)
   const fading = !ready && !!image
   useLayoutEffect(() => {
@@ -445,6 +462,7 @@ function PagePicture({ src, page, x, width, quick }: { src: string; page: number
   // The pointer's fast way in: a page already drawn as a picture goes straight onto the card, with its number and place.
   // React then draws the same, so the two never disagree.
   useLayoutEffect(() => {
+    if (chapter) return
     quick.current = (to, at) => {
       const now = drawnPage(src, to)
       const node = box.current
@@ -463,13 +481,19 @@ function PagePicture({ src, page, x, width, quick }: { src: string; page: number
   const left = cardLeft(x, width)
   return (
     <span ref={box} data-page-picture={page} data-lift={lift} aria-hidden className="book-thumb" style={{ left, bottom: "100%", paddingTop: 4 + lift }}>
-      <span className={`book-thumb-sheet${paper ? " is-paper" : ""}`} style={{ width: THUMB, height: Math.round(THUMB * shape) }}>
+      <span className={`book-thumb-sheet${paper || chapter ? " is-paper" : ""}`} style={{ width: THUMB, height: Math.round(THUMB * (chapter ? CHAPTER_SHAPE : shape)) }}>
+        {chapter ? (
+          <span data-chapter-page className="book-thumb-words" style={{ fontFamily: readingFace() }}>
+            <span className="book-thumb-words-title">{chapter.title}</span>
+            <span className="book-thumb-words-body">{chapter.words}</span>
+          </span>
+        ) : null}
         {image instanceof HTMLCanvasElement ? <canvas ref={canvas} className={fading ? "is-late" : undefined} /> : null}
         {/* Always there, so the pointer's fast way in has a picture to put a page on. */}
         <img key={fading ? `late${page}` : "img"} ref={img} src={typeof image === "string" ? image : undefined} hidden={typeof image !== "string"} alt="" draggable={false} decoding="sync"
           className={fading ? "is-late" : undefined} onLoad={(event) => setShape(event.currentTarget.naturalHeight / event.currentTarget.naturalWidth || 1.3)} />
       </span>
-      <span ref={number} data-page-picture-number className="book-thumb-number">{labelFor(src, page)}</span>
+      <span ref={number} data-page-picture-number className="book-thumb-number">{chapter ? num(page) : labelFor(src, page)}</span>
       <span ref={arrow} aria-hidden className="book-thumb-arrow" style={{ left: `calc(50% + ${Math.round(x - left)}px)` }} />
     </span>
   )
