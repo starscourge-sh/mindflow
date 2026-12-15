@@ -176,16 +176,13 @@ export function BookAsker(): React.JSX.Element | null {
     // From the menu bar, which has no page of its own to ask on.
     const onSwitch = (event: Event): void => void switchBook(String((event as CustomEvent).detail))
     const onNew = (): void => void askNewBook()
-    const onImport = (): void => askBook('import')
     window.addEventListener('haligtree:book-ask', onAsk)
     window.addEventListener('haligtree:book-switch', onSwitch)
     window.addEventListener('haligtree:book-new', onNew)
-    window.addEventListener('haligtree:book-import', onImport)
     return () => {
       window.removeEventListener('haligtree:book-ask', onAsk)
       window.removeEventListener('haligtree:book-switch', onSwitch)
       window.removeEventListener('haligtree:book-new', onNew)
-      window.removeEventListener('haligtree:book-import', onImport)
     }
   }, [])
   if (running) {
