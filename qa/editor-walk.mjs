@@ -268,7 +268,11 @@ try {
   check('everyday: the count of picked words sits above the thought bar, not over it', typeof pill.count === 'number' && pill.count <= pill.dock, JSON.stringify(pill))
   await openGrip('Alpha line.')
   await choose('Move to…'); await wait(400)
+  // Typed once its search field has the keys, as a person types once they see the caret there: typed sooner, the
+  // words went nowhere and ↵ sent the line to the list's first note (15 Dec, The Picture of Dorian Gray).
+  const typing = await h.waitForFunction(() => document.activeElement?.closest('[role=dialog]') && document.activeElement.matches('input'), null, { timeout: 4000 }).then(() => true, () => false)
   await h.keyboard.type('Why Rome', { delay: 20 }); await wait(800)
+  const first = await h.evaluate(() => document.querySelector('[role=dialog] [aria-selected="true"], [role=dialog] [data-active], [role=dialog] [data-selected="true"]')?.textContent?.slice(0, 60) ?? '')
   // A page of Writing is found under "Writing", never under "Gems" beside questions (13 Dec frames).
   const under = await h.evaluate(() => {
     let head = null
@@ -283,7 +287,7 @@ try {
   await h.keyboard.press('Enter'); await wait(1200)
   made = await outline()
   const there = JSON.stringify((await v('item', target))?.body ?? '')
-  check('everyday: "Move to…" takes the line out of this note and puts it at the end of the note picked', made.filter((one) => one === 'paragraph:Alpha line.').length === 1 && there.includes('Alpha line.'), JSON.stringify({ made, there: there.slice(-200) }))
+  check('everyday: "Move to…" takes the line out of this note and puts it at the end of the note picked', made.filter((one) => one === 'paragraph:Alpha line.').length === 1 && there.includes('Alpha line.'), JSON.stringify({ typing, first, made, there: there.slice(-200) }))
 
   // Worst case: 500 blocks.
   const big = Array.from({ length: 500 }, (_, i) => (i % 25 === 0 ? { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: `Part ${i / 25 + 1}` }] } : p(`Line ${i}: a sentence of ordinary length about the reading for this week, to fill the page.`)))

@@ -187,12 +187,15 @@ try {
   for (let i = 0; i < 20 && (await v('item', lagrange)).suspended !== 1; i++) await wait(150)
   check('3 sets it aside', (await v('item', lagrange)).suspended === 1)
   // Its notice stands clear of the Decks / All cards / Stats switch under it, with air between, never pressed onto it.
-  await wait(500)
-  const gap = await h.evaluate(() => {
+  // Read once it has glided to its place (up to 2 s): it steps round the switch with a glide, never a jump.
+  const gapNow = () => h.evaluate(() => {
     const note = [...document.querySelectorAll('[data-toast]')].find((one) => /Paused/.test(one.textContent ?? ''))?.getBoundingClientRect()
     const under = document.querySelector('[data-float-switch]')?.getBoundingClientRect()
     return note && under ? Math.round(under.top - note.bottom) : `notice ${!!note}, switch ${!!under}: ${[...document.querySelectorAll('[data-toast]')].map((one) => one.textContent).join(' / ')}`
   })
+  let gap = await gapNow()
+  for (let i = 0; i < 10 && !(typeof gap === 'number' && gap >= 12); i++) { await wait(200); gap = await gapNow() }
+  if (typeof gap === 'number' && gap < 12) gap = `${gap}: ${await h.evaluate(() => JSON.stringify({ toast: [...document.querySelectorAll('[data-toast]')].map((one) => { const r = one.getBoundingClientRect(); return [one.textContent?.slice(0, 30), Math.round(r.top), Math.round(r.bottom), getComputedStyle(one).opacity] }), switches: [...document.querySelectorAll('[data-float-switch]')].map((one) => { const r = one.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom), one.className.includes('invisible')] }) }))}`
   check('the "Paused" notice keeps 12px or more above the switch under it', typeof gap === 'number' && gap >= 12, String(gap))
   await go('home')
   await go('review', ':today')

@@ -757,7 +757,7 @@ try {
     const question = await move('questions', 'questions', 'open')
     check('a question\'s right-click moves it into a folder', question.moved, question.menu)
     // A click on a folder's row in the sidebar folds it; ⌘-click opens its page (side-folder-section.tsx).
-    await h.locator(`aside [data-side-folder="${folder.id}"]`).first().click({ modifiers: ['Meta'] }); await wait(1500)
+    await h.locator(`aside [data-side-folder="${folder.id}"]`).first().click({ modifiers: ['Meta'], timeout: 8000 }).catch(() => {}); await wait(1500)
     check('⌘-click on the folder in the sidebar opens its page', (await page()) === 'folders', await said())
     for (const [value, id] of [['notes', note.id], ['questions', question.id]]) {
       const there = await h.locator(`[data-chips="folder-kinds"] [data-chip="${value}"]`).count()
