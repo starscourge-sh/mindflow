@@ -188,6 +188,13 @@ export async function seedSandbox(read: Read): Promise<SeedCounts> {
     })
     return { ...body, content }
   }
+  // Paragraphs that open with one of `starts`, written in the reader's own hand (extensions/hand.ts), wherever they sit.
+  const inHand = (node: JSONContent, starts: string[]): JSONContent => {
+    if (node.type === 'paragraph' && starts.some((words) => node.content?.[0]?.text?.startsWith(words))) return { ...node, content: node.content?.map((text) => ({ ...text, marks: [...(text.marks ?? []), { type: 'hand', attrs: { hand: 'hand' } }] })) }
+    return node.content ? { ...node, content: node.content.map((child) => inHand(child, starts)) } : node
+  }
+  /** A note with the paragraphs that open with one of `starts` in the reader's hand. */
+  const writeHand = (id: string, markdown: string, starts: string[]): Promise<unknown> => window.api.captures.save(id, { body: inHand(doc(markdown), starts), fetched: true })
   const field = (id: string, key: string, value: unknown): Promise<unknown> => call('notes:fields:set', 'captures', id, key, value)
 
   // Practice tasks never send a notification, and nothing celebrates while
@@ -196,8 +203,8 @@ export async function seedSandbox(read: Read): Promise<SeedCounts> {
   // The example book has turned its goals on for Home (off in a new book): the nearest two, where a newcomer looks first.
   await call('settings:set', { notify: 'quiet', celebrate: false, goalBeacon: 'off', goalsOnHome: 'nearest', goalsNearest: 2, bio: 'Reads on the bus, cooks on Sundays, and keeps the lines worth keeping.' })
 
-  const [tablet, plaque, head, dot, mona, annunciation, supper, adam, primavera, tabletSticker, plaqueSticker, sprout, rocket] = await Promise.all(
-    [tabletUrl, plaqueUrl, headUrl, dotUrl, monaUrl, annunciationUrl, supperUrl, adamUrl, primaveraUrl, tabletStickerUrl, plaqueStickerUrl, sproutUrl, rocketUrl].map(picture))
+  const [tablet, plaque, head, dot, mona, annunciation, supper, adam, primavera, tabletSticker, plaqueSticker, sprout, rocket, vitruvianPic, erminePic, copernicusPic] = await Promise.all(
+    [tabletUrl, plaqueUrl, headUrl, dotUrl, monaUrl, annunciationUrl, supperUrl, adamUrl, primaveraUrl, tabletStickerUrl, plaqueStickerUrl, sproutUrl, rocketUrl, vitruvianUrl, ermineUrl, copernicusUrl].map(picture))
 
   // --- the captures, newest first as the Inbox reads them --------------------------------
   const start = await capture({}, earlier(2))
@@ -302,13 +309,30 @@ export async function seedSandbox(read: Read): Promise<SeedCounts> {
 
   // Cards written inside a note: every line with a question, two colons and an answer is a card of its own.
   const kepler = await capture({}, at(-3, '20:10'))
-  await write(kepler, `
-Kepler's three laws, for the #astrophysics exam. He threw out the circle after years of Tycho's numbers, and Mars finally fit.
+  await writeHand(kepler, `
+Kepler's three laws
+
+For the #astrophysics exam. He threw out the circle after years of Tycho's numbers, and Mars finally fit.
+
+<!-- columns -->
+
+![Astronomer Copernicus, or Conversations with God, by Jan Matejko](${copernicusPic})
+
+painting, 1873. Matejko's Copernicus on his roof at Frombork. Kepler met his book as a student and never let go of it.
+
+<!-- column -->
+
+What I keep forgetting: the laws are in the order he found them. One and two came in 1609. The third took him ten more years.
+
+Tycho had the best numbers in Europe and would not share them. Kepler got them only when Tycho died.
+
+<!-- /columns -->
 
 - First law :: Every planet moves in an ellipse, with the Sun at one focus.
 - Second law :: A line from the Sun to a planet sweeps out equal areas in equal times.
 - Third law :: The square of a planet's year is proportional to the cube of its orbit's size.
-`)
+`, ['painting, 1873', 'What I keep forgetting'])
+  await field(kepler, '_width', 'wide')
 
   // Corrected, not erased.
   const pluto = await call<string>('gem:from', 'Pluto is the ninth planet.', {})
@@ -411,6 +435,9 @@ What you keep, rather than what you read, is what returns: ${link(petrichor, 'Pe
   const blackHole = await task('Black hole data from the probe')
   await call('task:save', blackHole, { waitingOn: 'TARS', due: at(3, '09:00') })
   await call('task:save', wall, { due: at(0, '21:00'), reschedules: 0 })
+  // Two things that take more than a day, so Today, the Calendar and the year's page each show a task as a run of days.
+  await call('task:save', await task('Revise for the astrophysics exam'), { due: at(-1, '09:00'), allDay: 1, spanEnd: day(4) })
+  await call('task:save', await task('Reread Frankenstein for the book club'), { due: at(2, '09:00'), allDay: 1, spanEnd: day(6) })
   const cuneiform = await task('Learn to read cuneiform someday')
   // Important and not yet urgent: the matrix's Plan box.
   const oxygenator = await task('Draft the oxygenator repair plan next week !!')
@@ -605,7 +632,7 @@ What finally worked: write a task the way I would say it out loud. *Call Mr Wolf
 Some days read better written out as a list, the most important thing first. Most days, three things is plenty.
 `)
 
-  await write(hal, `
+  await writeHand(hal, `
 Which AI flies the ship: HAL or TARS?
 
 Settled over film night, with a table, as all serious questions should be.
@@ -618,7 +645,7 @@ Settled over film night, with a table, as all serious questions should be.
 | Survives a black hole | Not tested | Yes, and sends the data |
 
 **The call:** TARS. Humour at 75%.
-`)
+`, ['The call'])
   await field(hal, 'The call', 'TARS, with humour at 75%')
   await field(hal, 'Options weighed', 'HAL 9000, TARS, or flying it by hand')
   await field(hal, 'Reopen only if', 'HAL learns to say sorry.')
@@ -653,7 +680,7 @@ A Royale with Cheese, four times, in dollars. Still cheaper than the cinema.
 Never interrupt your enemy when he is making a mistake.
 `)
 
-  await write(blueDot, `
+  await writeHand(blueDot, `
 Pale Blue Dot, Voyager 1, 1990
 
 \`\`\`cardlink
@@ -665,7 +692,7 @@ image: ${dot}
 \`\`\`
 
 Sagan's point about this picture, in two words: be kind. Everyone who ever lived, on less than a pixel.
-`)
+`, ["Sagan's point"])
 
   await write(apophenia, `
 Apophenia: seeing patterns in noise.
@@ -687,23 +714,53 @@ Tell me, O muse, of that ingenious hero who travelled far and wide after he had 
   // Set as a page of a commonplace book (page-looks.tsx): the margin column holds where the lines are from, in a hand.
   await field(odyssey, '_margin', true)
 
-  await write(leonardo, `
+  // Laid out as a page of a commonplace book is (the owner's Hermes and Cleopatra pages in ui references, 14 Dec: "a note
+  // and a picture right under it, I could do that in Obsidian"): pictures down one side with the words beside them, the
+  // book's line with where it is from, the reader's own thoughts after it, and a cut-out the words run round.
+  // The owner, 14 Dec, of the first go: "right direction, still too domesticated, also add a sticker placement and just a
+  // little more, have some handwritten text": so, as those pages do, where each picture is from and the reader's own
+  // thoughts are in a hand, a list sits beside the words, a cut-out is stuck across the seam at a tilt, and the page is wide.
+  await window.api.captures.save(leonardo, { body: stuck(inHand(doc(`
 Leonardo's notebooks
 
-He filled thousands of pages, and about 7,000 survive, most written right to left, in mirror writing.
+<!-- columns -->
 
-![The Annunciation, by Leonardo da Vinci|360](${annunciation})
+![Lady with an Ermine, by Leonardo da Vinci](${erminePic})
 
-*The Annunciation, about 1472. He was barely twenty.*
+painting, about 1490. Cecilia Gallerani, about sixteen. The ermine is a pun on her name.
+
+![The Mona Lisa, by Leonardo da Vinci](${mona})
+
+painting, begun 1503. Sixteen years of work, and he never handed her over.
+
+<!-- column -->
 
 > The painter who draws merely by practice and by eye, without any reason, is like a mirror which copies every thing placed in front of it without being conscious of their existence.
 
-*Leonardo, from his notebooks (Richter's translation, 1883)*
+book, 1883. From his notebooks, in Richter's translation.
 
-![The Mona Lisa, by Leonardo da Vinci|340](${mona})
+About 7,000 pages survive, most of them written right to left, in mirror writing. He was left-handed, and the dull answer is that it kept the ink from smearing. The dull answer is probably the true one.
 
-*Mona Lisa. He kept working on her for about sixteen years, and never handed her over.*
-`)
+**Notes to himself, from one sheet:**
+
+1. Describe the tongue of the woodpecker.
+2. Get the master of arithmetic to show you how to square a triangle.
+3. Ask about the measurement of the sun.
+4. Draw Milan.
+
+What gets me is how little he sorted. A flying machine, the muscles of a horse's leg and a shopping list can all sit on one sheet. He trusted himself to find it again. I do not, which is why this page has a title.
+
+<!-- /columns -->
+
+**Still to look up.** Why keep the Mona Lisa for sixteen years? Was it never finished, or did he just like having her in the room? Vasari says he left her unfinished, but Vasari never saw her.
+
+A man fitted to a circle and a square at once, from a rule in Vitruvius. He drew it for himself, on a loose sheet. As far as anyone knows, nobody asked for it.
+
+![The Annunciation, by Leonardo da Vinci](${annunciation})
+
+painting, about 1472. He was barely twenty, and the angel's wings are a real bird's.
+`), ['painting, ', 'book, 1883', 'What gets me', 'A man fitted']), 'Still to look up', { src: vitruvianPic, x: 600, y: -745, w: 190, r: 6 }), fetched: true })
+  await field(leonardo, '_width', 'wide')
   // The head as a printed form, the day it was begun stamped, as the owner's Cleopatra page in ui references does (item 248).
   await field(leonardo, '_form', true)
 
@@ -739,7 +796,7 @@ Same director as the spinning top: ${link(top, 'Is the top still spinning?', 'qu
 
 `)
 
-  await write(prestige, `
+  await writeHand(prestige, `
 Every great trick has three acts
 
 ## The Pledge
@@ -753,7 +810,9 @@ Then the ordinary thing does something extraordinary. The bird is gone, the cage
 ## The Prestige
 
 Making something disappear is not enough; you have to bring it back. The bird returns, and everyone claps, and nobody asks what happened to the first bird.
-`)
+
+Same shape as a good essay: something plain, something strange, and then the plain thing handed back changed.
+`, ['Same shape as'])
 
   await write(totem, `
 Take the Ring to Mordor #quest
@@ -833,7 +892,7 @@ Reading notes, a part at a time: ${link(duneNotes, "Dune, as I read it", '', "Bo
 `)
   await field(dune, 'status', 'Reading')
 
-  await write(duneNotes, `
+  await writeHand(duneNotes, `
 Dune, as I read it
 
 ## Book One: Dune
@@ -851,18 +910,37 @@ He knows, and he goes on. That is where I began to wonder: ${link(paul, 'Is Paul
 ## Book Three: The Prophet
 
 The worm ride, the duel, the emperor beaten. It reads like a triumph. Herbert said it was meant as a warning.
-`)
+`, ['The worm ride'])
 
   const dorianCover = await picture(dorianCoverUrl)
-  await write(dorian, `
+  await writeHand(dorian, `
 The Picture of Dorian Gray #book
 
-Found in a second-hand shop in Dublin.
+<!-- columns -->
 
 ![Lippincott's Monthly Magazine, July 1890: the first printing of Dorian Gray](${dorianCover})
 
+magazine, July 1890. Lippincott's Monthly, where it was first printed.
+
+<!-- column -->
+
+Found in a second-hand shop in Dublin.
+
 Read it in two evenings. Lord Henry gets all the good lines, ${link(wilde, 'this one', 'nugget')} most of all, and the book makes Dorian pay for every one.
-`)
+
+> Nowadays people know the price of everything, and the value of nothing.
+
+**Three more I marked:**
+
+1. To define is to limit.
+2. Experience was merely the name men gave to their mistakes.
+3. The only way to get rid of a temptation is to yield to it.
+
+The preface says all art is quite useless. Then he wrote two hundred pages to prove himself wrong.
+
+<!-- /columns -->
+`, ['magazine, July 1890', 'The preface says'])
+  await field(dorian, '_width', 'wide')
   await field(dorian, 'status', 'Finished')
   await field(dorian, 'rating', 4)
   await field(dorian, 'takeaway', 'A face can stay young while the life behind it does not. The bill is paid somewhere.')
@@ -1452,8 +1530,8 @@ The same move works on anything hard. Put what you know beside what you do not. 
   // which were a commonplace book; a reading note on the Sistine ceiling.
   // Every picture is public domain or CC0 (SOURCES.txt beside them), every
   // quote checked against the public-domain edition it cites.
-  const [trinityPic, tributePic, idealCityPic, vitruvianPic, atlanticusPic, delphicPic, sibylStudyPic] = await Promise.all(
-    [trinityUrl, tributeUrl, idealCityUrl, vitruvianUrl, atlanticusUrl, delphicUrl, sibylStudyUrl].map(picture))
+  const [trinityPic, tributePic, idealCityPic, atlanticusPic, delphicPic, sibylStudyPic] = await Promise.all(
+    [trinityUrl, tributeUrl, idealCityUrl, atlanticusUrl, delphicUrl, sibylStudyUrl].map(picture))
 
   // A few gems kept with the painting they are about, from long ago, so the
   // Feed has pictures to show the way a real book would. All public domain,
@@ -1549,19 +1627,30 @@ Hundreds of thousands of public-domain artworks are free to download from museum
 
   // A note for a seminar, and the task made from it.
   const brancacci = await capture({}, at(-5, '19:30'))
-  await write(brancacci, `
+  // As a page of a commonplace book, like Leonardo's above: the picture down one side with where it is from in a hand, what
+  // to look at as a list beside it, and the reader's own line after (the owner, 14 Dec: "too many are dry").
+  await window.api.captures.save(brancacci, { body: inHand(doc(`
 Brancacci Chapel #renaissance
+
+<!-- columns -->
 
 ![The Tribute Money, by Masaccio](${tributePic})
 
-*Masaccio, The Tribute Money, about 1425. Brancacci Chapel, Florence. Public domain, via Wikimedia Commons.*
+fresco, about 1425. Masaccio, The Tribute Money. Brancacci Chapel, Florence.
 
-For the seminar. What to look at:
+<!-- column -->
 
-- One story told three times in one picture: Christ tells Peter to pay, Peter finds the coin in a fish's mouth (left), Peter pays the tax collector (right).
-- The light comes from the right, the side of the chapel's real window, so every shadow falls the way the room's would.
-- The lines of the building on the right run to one point, at Christ's head.
-`)
+For the seminar. **What to look at:**
+
+1. One story told three times in one picture: Christ tells Peter to pay, Peter finds the coin in a fish's mouth (left), Peter pays the tax collector (right).
+2. The light comes from the right, the side of the chapel's real window, so every shadow falls the way the room's would.
+3. The lines of the building on the right run to one point, at Christ's head.
+
+He was twenty-four, with three years left. Everyone who painted in Florence afterwards came here to copy him, Michelangelo included.
+
+<!-- /columns -->
+`), ['fresco, about 1425', 'He was twenty-four']), fetched: true })
+  await field(brancacci, '_width', 'wide')
   await call('tasks:from', [brancacci], 'Read the Brancacci Chapel notes before the seminar')
   tasks++
   const seminarTask = (await call<{ id: string; title: string }[]>('tasks')).find((one) => one.title.startsWith('Read the Brancacci'))
@@ -2341,15 +2430,17 @@ From ${link(bookId['Frankenstein'], 'Frankenstein')}.
   await event(13, '14:00', '15:30', 'Seminar: Masaccio and the Brancacci Chapel', 'History of Art, room 2.14', lectures)
   // The book club's own note, linked to the evening both ways.
   const clubNote = await capture({}, at(-2, '21:20'))
-  await write(clubNote, `
+  await window.api.captures.save(clubNote, { body: inHand(doc(`
 Frankenstein book club: my three questions
 
 1. Who is the monster? I have an answer, and I want to hear theirs first.
 2. Why does the creature read before he speaks to anyone?
 3. Would it be a different book if Victor had stayed in the room?
 
+My answer to the first, before they talk me out of it: the one who left the room.
+
 My notes for it: ${link(creatureReads, "The creature's three books", 'article')}.
-`)
+`), ['My answer to the first']), fetched: true })
   await call('event:note:link', club, clubNote)
   // Something still to come today, whatever the hour it is set out (an hour or so ahead, on the half hour), and two
   // tomorrow: Home says what is next, and the Journal's day lists them.
