@@ -7,7 +7,6 @@ import { CardAt, CarriedCard, DropWell, RoomAt } from '@/components/haligtree/ca
 import { useRemindersInStep } from '@/lib/reminders'
 import { useBackLine } from '@/lib/back-line'
 import { toolTakes } from '@/lib/tool-keys'
-import { askCaret, whatNote } from '@/lib/what-note'
 import { CameContext, cameSteps, type Came } from '@/components/haligtree/came-by'
 import { RatedView } from '@/components/haligtree/rated-view'
 import { RecentView } from '@/components/haligtree/recent-view'
@@ -1348,17 +1347,6 @@ export function Home(): React.JSX.Element {
   // Or, in the same place, All history: everything opened lately in any tab (`opened`), what Back's and Forward's menus end with.
   const [recent, setRecentState] = useState<{ until: string | null; opened?: boolean } | null>(null)
   const setRecent = (until: string | null | 'close'): void => setRecentState(until === 'close' ? null : { until })
-  // The "What" note, the few things you must remember (lib/what-note.ts): ⌥⌘W or ⌘K. Made on the first ask; asked for
-  // while it is open, back to where you were.
-  const openWhat = (): void => {
-    if (view.focus && view.focus === settings?.whatNote) return step(-1)
-    void whatNote().then(({ id, made }) => {
-      chime(made ? 'promote' : 'page')
-      askCaret(id)
-      open('article', id)
-      if (made) toast(`Made your “What” note, pinned on Home and in Writing: ${keyFor('⌥⌘W')} brings it back from anywhere in this window`)
-    })
-  }
   const toggleRecent = (): void => {
     const off = !!recent && !recent.opened
     chime(off ? 'fold' : 'slide')
@@ -1937,13 +1925,6 @@ export function Home(): React.JSX.Element {
         event.preventDefault()
         event.stopPropagation()
         return void wander(open)
-      }
-      // ⌥⌘W: the "What" note, the few things you must remember (lib/what-note.ts), made on the first press; pressed on
-      // it, back to where you were.
-      if (event.metaKey && event.altKey && !event.shiftKey && !event.ctrlKey && event.code === 'KeyW') {
-        event.preventDefault()
-        event.stopPropagation()
-        return openWhat()
       }
       // ⌥⌘[ is the editor's fold, not Back.
       if (event.metaKey && !event.altKey && event.key === '[') return step(-1)
@@ -2858,7 +2839,6 @@ export function Home(): React.JSX.Element {
             { label: 'Start fresh…', hint: 'Archive almost everything at once, then bring back only what you choose from Archive', cue: null, run: () => setView({ id: 'settings', focus: 'start-fresh', nonce: Date.now() }) },
             // The wrench on a sidebar heading shows only on pointing: found here too.
             { label: 'Customize the sidebar…', hint: 'Choose and order the pages it shows', cue: null, run: () => setCustomizing(true) },
-            { label: 'Open the “What” note', hint: 'The few things you must remember, on one pinned page', keys: '⌥⌘W', cue: null, run: openWhat },
             { label: recent && !recent.opened ? 'Hide Newest' : 'Show Newest', hint: recent && !recent.opened ? 'The list of what you made lately goes away' : 'Newest: everything made lately, beside the page', keys: '⇧⌘Y', cue: null, run: toggleRecent },
             { label: recent?.opened ? 'Hide all history' : 'Show all history', hint: recent?.opened ? 'The list of what you opened lately goes away' : 'Every note, book and page opened lately, in any tab', keys: '⌥⌘Y', cue: null, run: toggleHistory },
             { label: "Open the year's page", hint: 'Your seasons of life, month by month', cue: 'season', run: () => setView({ id: 'yearpage' }) },

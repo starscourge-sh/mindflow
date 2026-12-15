@@ -13,8 +13,7 @@ import { KeptWhy } from './kept-why'
 import { FadedLine } from './feed-view'
 import { openRead } from './read-through'
 import { propertySorts } from '@/lib/property-sorts'
-import { ReadsIn, useFocusWhenShown } from '@/lib/reads-in'
-import { caretAsked, caretTaken } from '@/lib/what-note'
+import { ReadsIn } from '@/lib/reads-in'
 import { quoted } from '../../../../main/clip'
 import { backOf } from '../../../../main/come-back'
 import { UNATTRIBUTED, openSource, voiceOf, type SourceField } from '@/lib/sources'
@@ -1168,8 +1167,6 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
   useOpenNote({ table: 'nuggets', type: item.tier, id: item.id, kind: item.kind, archived: !!item.archivedAt })
   // Its words seen as a board, in their place, as an Inbox note can be (board-view.tsx).
   const [ready, setReady] = useState<Editor | null>(null)
-  // Asked for by key (⌥⌘W, the What note): the caret at the end of its words once the page is truly on show, ready to type.
-  useFocusWhenShown(() => (ready?.commands.focus('end'), caretTaken()), () => (ready?.isFocused ? (caretTaken(), true) : false), !!ready && caretAsked(item.id))
   // A note opens at its top, not at the last note's scroll: the scroller outlives the note in it. Its own kept place, or Back's, is put back after this.
   useLayoutEffect(() => {
     const box = ready?.view.dom.parentElement
@@ -1355,7 +1352,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
           {...(item.tier === 'article' && !titled && !item.line ? { autofocus: 'start' as const } : {})}
           // A tag opens its page: everything carrying it.
           {...notePowers({ table: 'nuggets', id: item.id, kind: item.kind, fields: item.fields, text: name, body: item.body, titled: item.tier === 'article', created: item.createdAt, updated: item.updatedAt, origin: { captureId: item.captureId ?? undefined, attribution: item.attribution, from: item.id }, cites: leadIsWho ? undefined : { who: item.attribution, where: item.medium }, onOpen: (type, id) => onOpen?.(type, id), caption })}
-          caretOnOpen={!caretAsked(item.id)}
+          caretOnOpen
           // A gem's page is a canvas under its quote: one quiet line says where your words go, and a press anywhere
           // in the empty page under it puts the caret there (extensions/body-hint.ts, 25 Nov).
           {...(item.tier === 'nugget' ? { bodyHint: 'What you make of it, in your own words' } : {})}

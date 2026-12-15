@@ -822,8 +822,6 @@ export type Settings = typeof DEFAULTS & {
   avatars?: 'shapes' | 'initials'
   /** Pages and notes glide when scrolled (Lenis); off, they move as the Mac moves them. On unless turned off. */
   smoothScroll?: boolean
-  /** The one “What” note (⌥⌘W): a page of the few things you must remember. Unset until the key is first pressed. */
-  whatNote?: string
   /** How citations are written (cite-style.ts): APA unless chosen, and in the text unless footnotes or endnotes are. */
   citeStyle?: 'apa' | 'mla' | 'chicago'
   citeMode?: 'in-text' | 'footnote' | 'endnote'
