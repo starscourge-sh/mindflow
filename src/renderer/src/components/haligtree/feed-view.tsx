@@ -41,7 +41,6 @@ import { copyLinkItem, type MenuItem } from './row-menu'
 import { dayLinkName } from './day-view'
 import { moveToBin } from '@/lib/to-bin'
 import { GoalPreview, ReadyMoment, useReady } from './goal-preview'
-import { FeedReading } from './feed-reading'
 import { QueuedProvider, ReadLaterLabelled } from './read-later'
 import { drawCard, type CardPost } from '@/lib/feed-card'
 import { LOOKABLE, lookAtPicture } from '@/components/image/image-look'
@@ -198,7 +197,7 @@ const REACTIONS: { value: Reaction; label: string; tip: string; icon: typeof Hea
   { value: 'less', label: 'Less of this', tip: 'Less of this: it comes up less often', icon: EyeOff, cue: 'away', said: 'You will see this less often' }
 ]
 
-/** What the row's first two say they are for, in a newcomer's words (Reading's foot bar says the same). */
+/** What the row's first two say they are for, in a newcomer's words. */
 export const THOUGHT_TIP = 'Add a thought: a dated line kept under this note, shown with it when it comes back'
 export const AGAIN_TIP = 'Put it in your own words today: saying it again is how it sticks. Yours comes first tomorrow, this one quoted under it.'
 
@@ -242,12 +241,12 @@ const scrollerOf = (node: HTMLElement | null): HTMLElement | null => {
 
 /** Which tab the Feed was left on, for the next time it opens. */
 const TAB = 'feedTab'
-type FeedTab = 'notes' | 'reading' | 'liked'
-const FEED_TABS: { value: FeedTab; label: string }[] = [{ value: 'notes', label: 'Notes' }, { value: 'reading', label: 'Reading' }, { value: 'liked', label: 'Liked' }]
+type FeedTab = 'notes' | 'liked'
+const FEED_TABS: { value: FeedTab; label: string }[] = [{ value: 'notes', label: 'Notes' }, { value: 'liked', label: 'Liked' }]
 const keptTab = (): FeedTab => {
   try {
     const kept = localStorage.getItem(TAB)
-    return kept === 'reading' || kept === 'liked' ? kept : 'notes'
+    return kept === 'liked' ? kept : 'notes'
   } catch {
     return 'notes'
   }
@@ -349,7 +348,7 @@ export function FeedView({ onOpen: openNote, focus }: { onOpen: (type: string, i
     <Act label="What comes back…" tip="Which kinds come back, and how often: in Settings" icon={SlidersHorizontal} words={false} data-feed-come-back=""
       onSelect={() => (chime('open'), window.api.openInHome('view', 'settings', ':come-back'))} />
   ) : undefined
-  return <QueuedProvider>{tab === 'reading' ? <FeedReading tabs={tabs} onOpen={onOpen} /> : tab === 'liked' ? <FeedLiked tabs={tabs} onOpen={onOpen} /> : <FeedNotes tabs={tabs} extra={extra && <>{extra}{extraPrivate}{dials}</>} onOpen={onOpen} pages={pages} privateToo={privateToo} />}</QueuedProvider>
+  return <QueuedProvider>{tab === 'liked' ? <FeedLiked tabs={tabs} onOpen={onOpen} /> : <FeedNotes tabs={tabs} extra={extra && <>{extra}{extraPrivate}{dials}</>} onOpen={onOpen} pages={pages} privateToo={privateToo} />}</QueuedProvider>
 }
 
 function FeedNotes({ onOpen, tabs, extra, pages, privateToo }: { onOpen: (type: string, id: string) => void; tabs: React.ReactNode; extra?: React.ReactNode; pages: boolean; privateToo: boolean }): React.JSX.Element {
@@ -1576,15 +1575,13 @@ function Quoted({ note, onOpen }: { note: NonNullable<FeedPost['restack']> | Res
   )
 }
 
-/** What a restack quotes: a post, or a Page from Reading. */
+/** What a restack quotes: a post. */
 type Restackable = Pick<FeedPost, 'type' | 'id' | 'kind' | 'title' | 'text' | 'who'>
 /** Restack: a new gem in your words, the old note quoted under it. ⌘↵ keeps it; it comes first in tomorrow's Feed. `initial`: a line chosen from it, to say again. */
-export function Restack({ post, onDone, onOpen, initial = '' }: { post: Restackable; onDone: () => void; onOpen: (id: string) => void; initial?: string }): React.JSX.Element {
-  const [words, setWords] = useState(initial)
-  useEffect(() => setWords(initial), [initial])
+export function Restack({ post, onDone, onOpen }: { post: Restackable; onDone: () => void; onOpen: (id: string) => void }): React.JSX.Element {
+  const [words, setWords] = useState('')
   const field = useRef<PlainHandle>(null)
-  // The caret after what is already there, so "Now: " is typed straight on.
-  useEffect(() => void requestAnimationFrame(() => { const box = field.current; if (box) (box.focus(), box.setSelectionRange(box.value.length, box.value.length)) }), [])
+  useEffect(() => void requestAnimationFrame(() => field.current?.focus()), [])
   const keep = async (): Promise<void> => {
     const said = words.trim()
     if (!said) return
@@ -1698,7 +1695,7 @@ export function SideColumn({ onOpen }: { onOpen: (type: string, id: string) => v
   )
 }
 
-/** A section's heading in every Feed tab: Liked's months, Reading's "Today's read", one role, size and spacing. */
+/** A section's heading in every Feed tab: Liked's months, one role, size and spacing. */
 /** The Feed's words on its top line ("20 likes on 20 posts"), in the look of a count beside tabs: set apart by a hairline, small. */
 export function FeedSaid({ children, ...rest }: { children: React.ReactNode } & React.HTMLAttributes<HTMLSpanElement>): React.JSX.Element {
   // On a narrow page it gives its room to the tabs and the page's own controls, never cut off mid-word at the edge.

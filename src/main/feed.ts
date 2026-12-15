@@ -85,20 +85,6 @@ const POLL_AGAIN = 28
 /** Quiz cards a day at most. */
 const QUIZZES = 2
 export type Reaction = 'like' | 'changed' | 'use' | 'less'
-/** A Page as Reading lists it: where it is from, its title and first line, how long it takes, when you last opened it. */
-export type ReadingPage = {
-  id: string
-  title: string
-  dek: string
-  words: number
-  minutes: number
-  made: string
-  opened: string | null
-  saved: boolean
-  /** Its "publication": the group it sits in, or else its first tag. */
-  from: { kind: 'group'; name: string; icon: string | null; color: string | null } | { kind: 'tag'; name: string } | null
-}
-export type Reading = { day: string; today: string | null; pages: ReadingPage[]; safe: boolean }
 /** Words a minute: the app's one pace for a "min read" (word-count.ts). */
 const PACE = READING_PACE
 /** Today's read is a read, never a "1 min read": a page of three minutes at least. */
@@ -436,47 +422,6 @@ export function registerFeed(): void {
   // Who and what has gone quiet, and this week's tags: they read every note of yours, so on the reading thread
   // (book-feed.ts `side`), never on this one, which answers every window (it held them all 263 ms on a real book).
   ipcMain.handle('haligtree:feed:side', (): FeedSide | Promise<FeedSide> => (gate().blackout ? { quiet: [], week: [] } : ask('feed:side', [takes()])))
-
-  // --- Reading: your Pages as a reading list, the one longest unread first.
-  ipcMain.handle('haligtree:feed:reading', (): Reading => {
-    const today = dayKey()
-    if (gate().blackout) return { day: today, today: null, pages: [], safe: true }
-    const opens = new Map((db.prepare('select id, at from note_opens').all() as { id: string; at: string }[]).map((row) => [row.id, row.at]))
-    const rows = db.prepare(`select n.id, gem_name(n.title, n.body) as title, n.body, n.created_at as made, n.last_visited_at as visited, n.pinned_at as pinned,
-        g.name as groupName, g.icon as groupIcon, g.color as groupColor
-      from nuggets n left join note_groups g on g.id = n.group_id
-      where n.tier = 'article' and n.private = 0 and n.archived_at is null and n.superseded_by is null and n.binned_at is null`).all() as
-      { id: string; title: string; body: string | null; made: string; visited: string | null; pinned: string | null; groupName: string | null; groupIcon: string | null; groupColor: string | null }[]
-    const pages = rows.flatMap((row): ReadingPage[] => {
-      if (/(^|\s)#bit\b/i.test(`${row.title} ${row.body ?? ''}`)) return []
-      const flat = (said: string): string => said.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
-      const lines = blockLines(row.body ?? '').map((line) => line.replace(/(?<=^|\s)#\p{L}[\p{L}\p{N}_/-]*/gu, '').trim()).filter(Boolean)
-      // The title is said once; the first line after it is the dek.
-      while (lines.length && flat(row.title).includes(flat(lines[0]))) lines.shift()
-      const count = lines.join(' ').split(/\s+/).filter((word) => /\p{L}/u.test(word)).length
-      if (!count) return []
-      // The dek: the first full sentence's line, not a heading or a line that leads into a list,
-      // read as prose: no clipped link, no date at its start, no "..." before its end.
-      const prose = proseLines(row.body ?? '').map((line) => line.replace(/(?<=^|\s)#\p{L}[\p{L}\p{N}_/-]*/gu, '').replace(/\s+/g, ' ').trim().replace(LEAD_DATE, ''))
-        .filter((line) => line && !line.includes(POISON) && !/(?:…|\.\.\.)(?=.*\S)/.test(line.replace(/(?:…|\.\.\.)\s*$/, '')))
-      while (prose.length && flat(row.title).includes(flat(prose[0]))) prose.shift()
-      const first = prose.find((line) => line.split(/\s+/).length >= 8 && !/[:…]$/.test(line)) ?? prose[0] ?? ''
-      const dek = cutAt(first, DEK)
-      const tag = tagsOfRow(row).find((one) => one !== 'bit' && one !== LEARN_TAG)
-      const opened = [opens.get(row.id), row.visited].filter((one): one is string => !!one).sort().at(-1) ?? null
-      return [{
-        id: row.id, title: row.title, dek, words: count, minutes: Math.max(1, Math.round(count / PACE)), made: row.made, opened, saved: !!row.pinned,
-        from: row.groupName ? { kind: 'group', name: row.groupName, icon: row.groupIcon, color: row.groupColor } : tag ? { kind: 'tag', name: tag } : null
-      }]
-    })
-    // Today's read: the most forgotten essay, picked once and kept all day.
-    let pick = (db.prepare('select id from feed_reads where day = ?').get(today) as { id: string } | undefined)?.id ?? null
-    if (!pick || !pages.some((one) => one.id === pick && one.words >= ESSAY)) {
-      pick = forgotten(pages.filter((one) => one.words >= ESSAY))[0]?.id ?? null
-      if (pick) db.prepare('insert or replace into feed_reads (day, id) values (?, ?)').run(today, pick)
-    }
-    return { day: today, today: pick, pages: forgotten(pages), safe: false }
-  })
 
   // --- reactions: what you mean by it, each changing when it next comes up.
   // One a post a day; choosing another first takes the last one's effect back.

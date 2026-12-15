@@ -339,18 +339,6 @@ try {
     await like.scrollIntoViewIfNeeded().catch(() => {})
     await like.click(); await wait(800)
     check('the heart on a post fills in', (await like.getAttribute('aria-pressed')) === 'true')
-    await glideCheck('feed', 'reading', 'Feed › Reading')
-    check('Feed › Reading is on', await chipOn('feed', 'reading'))
-    const pages = await h.locator('[data-reading-row]').count()
-    const said1 = await h.locator('[data-reading-count]').innerText().catch(() => '')
-    check('Reading lists pages to read, or says how to get one', pages > 0 || (await h.locator('[data-reading-empty], [data-reading-none]').count()) > 0, said1)
-    if (pages) {
-      await h.locator('[data-reading-row]').first().click(); await wait(1200)
-      check('a page in Reading opens to read', (await h.locator('[data-reading-actions]').count()) > 0 || (await anyDialog()).length > 0, await said())
-      await h.keyboard.press('Escape'); await wait(700)
-    }
-    await footClear('Feed › Reading')
-    reached.add('feed:reading')
     await glideCheck('feed', 'liked', 'Feed › Liked')
     check('Feed › Liked is on', await chipOn('feed', 'liked'))
     const liked = await h.locator('[data-liked-row]').count()
