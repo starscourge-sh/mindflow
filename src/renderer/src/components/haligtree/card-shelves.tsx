@@ -2,7 +2,8 @@ import { CoveredPicture } from './picture-cards'
 import { GroupCover } from './group-cover'
 import { small } from '@/lib/small-picture'
 import { Decoded } from './ui'
-import { deckTitle } from './decks'
+import { deckTitle, nameFit } from './decks'
+import { WholeLines } from './whole-lines'
 import { useEffect, useRef, useState } from 'react'
 import { chime } from '@/lib/sound'
 import { still } from '@/lib/motion'
@@ -114,7 +115,7 @@ export function Poster({ card, over, onTurn, picked, onPick, question, answer, s
   const stage = card.known ? 'known' : card.stage
   const where = [card.source, card.at].filter(Boolean).join(', ')
   const face = (side: 'front' | 'back', children: React.ReactNode): React.JSX.Element => (
-    <div data-card-face={side} className={`mf-poster relative flex aspect-[4/5] w-full min-w-0 flex-col overflow-hidden rounded-lg ${size === 'lg' ? 'p-6' : 'p-4'} ${picked ? 'ring-2 ring-[var(--tt-brand-color-400)]' : ''}`} style={{ '--tint': tint } as React.CSSProperties}>
+    <div data-card-face={side} className={`mf-poster @container relative flex aspect-[4/5] w-full min-w-0 flex-col overflow-hidden rounded-lg ${size === 'lg' ? 'p-6' : 'p-4'} ${picked ? 'ring-2 ring-[var(--tt-brand-color-400)]' : ''}`} style={{ '--tint': tint } as React.CSSProperties}>
       {children}
       <div className={`${side === 'front' ? 'mt-3' : 'mt-auto pt-2'} flex items-end justify-between gap-2 text-[0.6471rem] leading-tight text-muted-foreground`}>
         <span className="min-w-0 truncate">{where || (card.tags[0] ? deckTitle(card.tags[0]) : '')}</span>
@@ -134,10 +135,14 @@ export function Poster({ card, over, onTurn, picked, onPick, question, answer, s
       onPointerUpCapture={(event) => (event.metaKey || event.shiftKey) && !event.altKey && (event.stopPropagation(), onPick(event))}>
       <Flip over={over} onTurn={(to) => (chime('tap'), onTurn(to))}
         front={face('front', <>
-          <div className={`font-heading font-semibold leading-[1.15] text-pretty text-foreground ${size === 'lg' ? 'text-2xl line-clamp-5' : size === 'sm' ? 'text-sm line-clamp-4' : 'text-[1.05rem] line-clamp-4'}`}>{question}</div>
+          {/* In the room the picture and the foot leave, in whole lines, the last ending in an ellipsis: four lines of a card
+              too narrow for four were cut through the last (the owner, 15 Dec). A word wider than the card takes the type a
+              step smaller first, and breaks only if it is wider still ("skeuomorphis / m”"). */}
+          <WholeLines most={size === 'lg' ? 5 : 4} data-poster-question className="font-heading font-semibold leading-[1.15] text-pretty text-foreground [overflow-wrap:break-word]"
+            style={nameFit(card.prompt.replace(/!\[[^\]]*\]\([^)]*\)/g, ''), '0rem', size === 'lg' ? { most: '1.5rem', least: '1.25rem', per: 0.6 } : size === 'sm' ? { most: '0.875rem', least: '0.75rem', per: 0.6 } : { most: '1.05rem', least: '0.875rem', per: 0.6 })}>{question}</WholeLines>
           {/* Laid in, not sized by: a picture or figure never widens the card. One size on every card and
               always at the foot, above the deck's name, however long the question is. */}
-          <div className="relative mt-auto h-[40%] shrink-0">
+          <div className="relative mt-3 h-[40%] shrink-0">
             {card.occlusion ? <div className="absolute inset-0 grid place-items-center overflow-hidden rounded"><CoveredPicture occlusion={card.occlusion} shown={false} all={card.occlusion.hide === 'all'} fit="max-h-full" /></div>
               : card.picture ? <Decoded src={small(card.picture, 640)} onError={(event) => (event.currentTarget.hidden = true)} className="absolute inset-0 h-full w-full rounded object-cover" />
               // No picture: a Coolshape in the card's colour, as groups and decks wear, never a line drawing.
@@ -147,7 +152,7 @@ export function Poster({ card, over, onTurn, picked, onPick, question, answer, s
         back={face('back', <>
           {card.occlusion ? <div className="mb-3 grid max-h-[55%] place-items-center overflow-hidden rounded"><CoveredPicture occlusion={card.occlusion} shown all={card.occlusion.hide === 'all'} fit="max-h-full" /></div>
             : card.picture && <Decoded src={small(card.picture, 640)} onError={(event) => (event.currentTarget.hidden = true)} className="-mx-4 -mt-4 mb-3 max-h-[55%] w-[calc(100%+2rem)] max-w-none object-cover" />}
-          <p className={`text-foreground ${size === 'lg' ? 'text-lg leading-relaxed line-clamp-[10]' : 'text-sm leading-relaxed line-clamp-[8]'}`}>{answer || 'No answer yet'}</p>
+          <WholeLines most={size === 'lg' ? 10 : 8} data-poster-answer className={`text-foreground [overflow-wrap:break-word] ${size === 'lg' ? 'text-lg leading-relaxed' : 'text-sm leading-relaxed'}`}>{answer || 'No answer yet'}</WholeLines>
         </>)} />
     </div>
   )
