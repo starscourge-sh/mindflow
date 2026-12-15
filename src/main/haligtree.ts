@@ -687,7 +687,7 @@ const DEFAULTS = {
   workHours: 8,
   /** Today's soft cap: the one big thing plus this many more (3 to 6). Past it Today says so, and never stops you. */
   todayCap: 3,
-  /** Words to write today, for Today's "120 of 500 words today" line that fills as you write; 0 for none. */
+  /** Words to write each day, for Today's "120 of 500 words today" line that fills as you write; 0 for none. */
   writeTarget: 0,
   /** A deep, full thock for every key you write with (lib/sound.ts thock): off until turned on in Settings › Writing. */
   typingSound: false,

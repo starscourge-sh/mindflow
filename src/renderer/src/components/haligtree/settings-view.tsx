@@ -1118,7 +1118,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <TypingSample on={settings.typingSound === true && settings.sounds} />
             <Switch aria-label="Typing sounds" disabled={!settings.sounds} checked={settings.typingSound === true} onCheckedChange={(typingSound) => (typingOn(typingSound), typingSound && thockSample(), set({ typingSound }))} />
           </Setting>
-          <Setting title="Words to write today" note="Today shows a line that fills as you write toward it." more="Counted as Stats counts your writing: only words you add here, never an import. Starts again each morning. At 0, no line." keywords="session target word count goal words today write writing daily target progress">
+          <Setting title="Words to write each day" note="Today shows a line that fills as you write toward it." more="Counted as Stats counts your writing: only words you add here, never an import. Starts again each morning. At 0, no line." keywords="session target word count goal words today write writing daily target progress">
             <SettingSlider min={0} max={3000} step={50} rest={0} value={settings.writeTarget ?? 0} onSave={(writeTarget) => set({ writeTarget })} />
             <span className={SLIDER_VALUE}><Rolling text={settings.writeTarget ? `${num(settings.writeTarget)} words` : 'None'} /></span>
           </Setting>
