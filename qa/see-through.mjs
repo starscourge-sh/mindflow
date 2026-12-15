@@ -27,7 +27,7 @@ for (let i = 0; i < 150; i++) {
   await h.waitForTimeout(200)
 }
 await h.evaluate((s) => localStorage.setItem('style', s), process.env.STYLE ?? 'soft')
-// Examples set out three weeks ago: the pill offering to freshen them floats over the page after the reload.
+// Examples set out three weeks ago: the pill offering to reset the sandbox floats over the page after the reload.
 await c.v('settings:set', { sandboxSeededOn: new Date(Date.now() - 21 * 86_400_000).toISOString().slice(0, 10) })
 await c.theme(theme)
 await c.size(1000, 700)
