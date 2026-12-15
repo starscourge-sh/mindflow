@@ -696,7 +696,8 @@ try {
 
   await chapter("What's new", async () => {
     const found = await cmdk("What's new")
-    check("⌘K \"What's new\" opens it", found && (await page()) === 'whatsnew', await said())
+    // A tab of What Haligtree can do now (cut list #122), not a page of its own.
+    check("⌘K \"What's new\" opens What Haligtree can do on its \"What's new\" tab", found && (await page()) === 'powers' && (await h.locator('[data-powers-tab="What\'s new"]').count()) === 1, await said())
     const releases = await h.locator('[data-release-page]').count()
     check("What's new lists the releases, each dated", releases > 0 && (await h.locator('[data-release-page][data-day]').count()) === releases, releases)
     // No line under a release's title that only says its first headings again, joined (with their capitals mid-line).
@@ -707,11 +708,6 @@ try {
       return [...page.querySelectorAll('p')].filter((one) => !one.closest('[data-news]')).map((one) => one.textContent.trim()).find((text) => heads.filter((head) => head && text.includes(head)).length >= 2) ?? ''
     })
     check("What's new: no line under the title repeats the headings below it", echo === '', echo)
-    const months = h.locator('[data-month]:not([disabled])')
-    if ((await months.count()) > 1) {
-      await months.nth(1).click(); await wait(900)
-      check('a month on the side scrolls to it', (await months.nth(1).getAttribute('aria-current')) === 'true')
-    }
     reached.add('whatsnew')
   })
 

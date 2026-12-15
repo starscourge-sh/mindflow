@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { useReading } from '@/lib/reads-in'
 import { X } from 'lucide-react'
 import { chime } from '@/lib/sound'
-import { glideWay, useByKeys } from '@/lib/motion'
+import { useByKeys } from '@/lib/motion'
 import { NEWS, RELEASES, SEEN_NEWS, type News } from '@/lib/whats-new'
 import { useOnboarding } from '@/lib/onboarding'
 import { SANDBOX } from '@/lib/sandbox'
 import { Button } from '@/components/ui/button'
-import { Page, Pressed } from './ui'
+import { Pressed } from './ui'
 import { showMe } from './powers-view'
 import { dated, dayjs, num, plural } from '../../../../main/dates'
 import { APP_NAME } from '../../../../main/name'
@@ -16,7 +16,8 @@ import { APP_NAME } from '../../../../main/name'
  * What's new after an update, the way GitHub's changelog reads: a timeline of
  * dated entries, each a bold lead-in and one sentence, with Show me to go
  * there. Fed from lib/whats-new.ts. Home shows what came since you last
- * looked, once; ⌘K and the Haligtree menu open the whole timeline any time.
+ * looked, once; ⌘K and the Haligtree menu open the whole timeline any time,
+ * as the last tab of What Haligtree can do.
  */
 
 const seenId = (): string | null => {
@@ -43,7 +44,7 @@ function unseenNews(seen = seenId()): News[] {
   return (at < 0 ? NEWS.slice(0, 6) : NEWS.slice(0, at)).filter((one) => one.day >= fresh)
 }
 
-/** Open the What's new pages: from ⌘K, the Haligtree menu or the card. The main window listens. */
+/** Open What's new, What Haligtree can do's tab: from ⌘K, the Haligtree menu or the card. The main window listens. */
 export const openWhatsNew = (): void => void window.dispatchEvent(new CustomEvent('haligtree:whats-new'))
 
 /** The keys that reach it too, said as such after Show me: "or press G D". Bare keycaps beside the button read as
@@ -133,101 +134,46 @@ export function WhatsNewCard({ onView }: { onView: (id: string, focus?: string) 
 }
 
 /**
- * What's new as a changelog, the way Dia's reads (Studio/research/dia-refs-26nov): the year and its months down the
- * left, a short bar marking the month in view and a dot for each other, and every release one after another on the
- * right: its date small, its title large in the book's serif, its version and count as chips, one italic line, then
- * its changes two across, a bold lead-in over one quiet sentence, with Show me. Built in and read only, never in your
+ * What's new as a changelog, a tab of What Haligtree can do (its own page is gone, cut list #122): every release one
+ * after another, its date small, its title large in the book's serif, its version and count as chips, then its
+ * changes two across, a bold lead-in over one quiet sentence, with Show me. Built in and read only, never in your
  * lists or search. Reached from the card on Home, ⌘K and the Haligtree menu; `focus` opens it at one release.
  */
-export function WhatsNewPage({ focus, onView }: { focus?: string; onView: (id: string, focus?: string) => void }): React.JSX.Element {
+export function WhatsNewReleases({ focus, onView }: { focus?: string; onView: (id: string, focus?: string) => void }): React.JSX.Element {
   useEffect(() => (markSeen(), void window.dispatchEvent(new CustomEvent('haligtree:news-seen'))), [])
   const box = useRef<HTMLDivElement>(null)
-  const [month, setMonth] = useState(() => monthOf((RELEASES.find((one) => one.id === focus) ?? RELEASES[0]).day))
-  const years = [...new Set(RELEASES.map((one) => one.day.slice(0, 4)))]
-  const has = new Set(RELEASES.map((one) => monthOf(one.day)))
-  const at = (id: string): Element | null | undefined => box.current?.querySelector(`[data-release-page="${id}"]`)
   // Opened at one release: there, at once.
-  useEffect(() => void (focus && at(focus)?.scrollIntoView({ block: 'start' })), [focus])
-  // The month in view: the one the topmost release in the top half of the page belongs to.
-  useEffect(() => {
-    const all = [...(box.current?.querySelectorAll<HTMLElement>('[data-release-page]') ?? [])]
-    if (!all.length || typeof IntersectionObserver === 'undefined') return
-    const seen = new Map<Element, boolean>()
-    const watch = new IntersectionObserver((list) => {
-      for (const one of list) seen.set(one.target, one.isIntersecting)
-      const top = all.find((one) => seen.get(one))
-      if (top?.dataset.day) setMonth(monthOf(top.dataset.day))
-    }, { rootMargin: '0px 0px -50% 0px' })
-    all.forEach((one) => watch.observe(one))
-    return () => watch.disconnect()
-  }, [])
+  useEffect(() => void (focus && box.current?.querySelector(`[data-release-page="${focus}"]`)?.scrollIntoView({ block: 'start' })), [focus])
   return (
-    <Page title="What's new">
-      <div data-whats-new ref={box} className="mx-auto flex w-full max-w-5xl gap-12 px-6 pt-8 pb-24">
-        <nav aria-label="Months" className="sticky top-6 hidden w-36 shrink-0 self-start @[44rem]/page:block">
-          {years.map((year) => (
-            <div key={year} className="flex flex-col">
-              <p className="mb-2 text-[1.125rem] text-foreground tabular-nums">{year}</p>
-              <ol className="flex flex-col">
-                {monthsOf(year).map((one) => {
-                  const on = one === month
-                  const first = RELEASES.find((release) => monthOf(release.day) === one)
-                  return (
-                    <li key={one}>
-                      <button type="button" data-month={one} aria-current={on ? 'true' : undefined} disabled={!first}
-                        onClick={() => first && (chime('page'), setMonth(one), at(first.id)?.scrollIntoView({ block: 'start', behavior: glideWay() }))}
-                        className={`group/month flex h-8 w-full items-center gap-3 text-left text-control transition-colors duration-200 ${first ? 'cursor-pointer' : 'cursor-default'} ${on ? 'text-foreground' : has.has(one) ? 'text-muted-foreground hover:text-foreground' : 'text-muted-foreground'}`}>
-                        {/* A month with nothing new is told by its fainter dot and no hover, never by fading its name. */}
-                        {/* The marker: a dot for each month, a short upright bar for the one in view, growing as it moves. */}
-                        <span aria-hidden className={`w-[5px] shrink-0 rounded-full transition-[height,background-color] duration-300 ease-(--mf-ease) ${on ? 'h-4 bg-foreground' : has.has(one) ? 'h-[5px] bg-foreground/20 group-hover/month:bg-foreground/40' : 'h-[5px] bg-foreground/10'}`} />
-                        {dayjs(`${one}-01`).format('MMMM')}
-                      </button>
-                    </li>
-                  )
-                })}
-              </ol>
+    <div data-whats-new ref={box} className="mt-8 flex min-w-0 flex-col gap-20">
+      {RELEASES.map((release) => {
+        const list = NEWS.filter((one) => one.release === release.id)
+        return (
+          <article key={release.id} data-release-page={release.id} data-day={release.day} className="min-w-0 scroll-mt-6">
+            <p className="text-control text-muted-foreground tabular-nums">{dayjs(release.day).format('D MMMM YYYY')}</p>
+            <h2 className="mt-1 text-[clamp(2rem,5cqi,2.75rem)] leading-[1.05] font-medium tracking-[-0.025em] text-balance text-foreground" style={{ fontFamily: 'var(--mf-display)' }}>{release.title}</h2>
+            <div className="mt-4 flex flex-wrap gap-1.5">
+              {release.version && <span data-release-version className="inline-flex h-7 items-center rounded-full border border-foreground/70 px-3 text-control font-medium text-foreground tabular-nums">{APP_NAME} {release.version}</span>}
+              <span className="inline-flex h-7 items-center rounded-full border px-3 text-control text-muted-foreground tabular-nums">{plural(list.length, 'change')}</span>
             </div>
-          ))}
-        </nav>
-        <div className="flex min-w-0 flex-1 flex-col gap-20">
-          {RELEASES.map((release) => {
-            const list = NEWS.filter((one) => one.release === release.id)
-            return (
-              <article key={release.id} data-release-page={release.id} data-day={release.day} className="min-w-0 scroll-mt-6">
-                <p className="text-control text-muted-foreground tabular-nums">{dayjs(release.day).format('D MMMM YYYY')}</p>
-                <h2 className="mt-1 text-[clamp(2rem,5cqi,2.75rem)] leading-[1.05] font-medium tracking-[-0.025em] text-balance text-foreground" style={{ fontFamily: 'var(--mf-display)' }}>{release.title}</h2>
-                <div className="mt-4 flex flex-wrap gap-1.5">
-                  {release.version && <span data-release-version className="inline-flex h-7 items-center rounded-full border border-foreground/70 px-3 text-control font-medium text-foreground tabular-nums">{APP_NAME} {release.version}</span>}
-                  <span className="inline-flex h-7 items-center rounded-full border px-3 text-control text-muted-foreground tabular-nums">{plural(list.length, 'change')}</span>
-                </div>
-                {/* No line joining the first three headings under the title: it said again the headings just below it,
-                    each still capitalised mid-sentence ("Search remembers, Only your own book in the Feed"), 13 Dec. */}
-                <ol className="mt-8 grid grid-cols-1 gap-x-10 gap-y-8 @[52rem]/page:grid-cols-2">
-                  {list.map((news) => (
-                    <li key={news.id} data-news={news.id} className="flex min-w-0 flex-col">
-                      <p className="text-[0.9375rem] leading-snug font-semibold text-foreground">{news.lead.replace(/\.$/, '')}</p>
-                      <p className="mt-1.5 text-control leading-relaxed text-pretty text-muted-foreground">{news.text}</p>
-                      <div className="mt-3 flex items-center gap-2">
-                        <Button size="sm" variant="outline" className="h-7 px-2.5 text-control" onClick={() => void showMe({ name: news.lead.replace(/\.$/, ''), keys: news.keys, show: news.show }, onView)}>Show me</Button>
-                        <NewsKeys keys={news.keys} />
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              </article>
-            )
-          })}
-          <p className="text-control text-muted-foreground">Built in and read only: it comes with {APP_NAME} and stays out of your lists and search.</p>
-        </div>
-      </div>
-    </Page>
+            {/* No line joining the first three headings under the title: it said again the headings just below it,
+                each still capitalised mid-sentence ("Search remembers, Only your own book in the Feed"), 13 Dec. */}
+            <ol className="mt-8 grid grid-cols-1 gap-x-10 gap-y-8 @[40rem]/powers:grid-cols-2">
+              {list.map((news) => (
+                <li key={news.id} data-news={news.id} className="flex min-w-0 flex-col">
+                  <p className="text-[0.9375rem] leading-snug font-semibold text-foreground">{news.lead.replace(/\.$/, '')}</p>
+                  <p className="mt-1.5 text-control leading-relaxed text-pretty text-muted-foreground">{news.text}</p>
+                  <div className="mt-3 flex items-center gap-2">
+                    <Button size="sm" variant="outline" className="h-7 px-2.5 text-control" onClick={() => void showMe({ name: news.lead.replace(/\.$/, ''), keys: news.keys, show: news.show }, onView)}>Show me</Button>
+                    <NewsKeys keys={news.keys} />
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </article>
+        )
+      })}
+      <p className="text-control text-muted-foreground">Built in and read only: it comes with {APP_NAME} and stays out of your lists and search.</p>
+    </div>
   )
-}
-
-const monthOf = (day: string): string => day.slice(0, 7)
-/** A year's months up to its newest release (all twelve for a year gone by), newest first: a month with nothing in it stays quiet. */
-const monthsOf = (year: string): string[] => {
-  const newest = dayjs(RELEASES[0].day)
-  const last = year === newest.format('YYYY') ? newest.month() : 11
-  return Array.from({ length: last + 1 }, (_, at) => `${year}-${String(last - at + 1).padStart(2, '0')}`)
 }

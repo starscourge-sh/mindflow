@@ -216,7 +216,7 @@ Haligtree outside its own window.
 | The bubble in the notch `notch` | On a Mac with a notch, the session bubble can sit tucked around it and open when you point at it. | In Settings, set “Bubble sits” to “Under the notch”. |  |  | wired |
 | Lock a note `lock` | Lock the note open in quick capture as read only, so a stray key cannot change it. | In quick capture, open the gear menu at the top right and choose “Lock”. |  |  | wired |
 | One Bin, with Restore `bin` | What you move to the Bin waits in one place, each with “Restore”, until you hold to empty it. | Press G D. | G D |  | wired |
-| What’s new `news` | After an update, Home shows what changed once, and ⌘K opens the whole list any time. | Press ⌘K and choose “What's new”. | ⌘K |  | wired |
+| What’s new `news` | After an update, Home shows what changed once, and ⌘K opens the whole list any time, as the last tab of What Haligtree can do. | Press ⌘K and choose “What's new”. | ⌘K |  | wired |
 
 <!-- features:end -->
 

@@ -10,7 +10,7 @@ process.env.QA_ARGS ??= '--sandbox'
 const theme = process.env.THEME ?? 'paper'
 const shots = process.env.SHOTS
 if (shots) mkdirSync(shots, { recursive: true })
-const pages = (process.env.PAGES ?? 'home,inbox,today,day,week,weekpage,monthpage,yearpage,review,queue,later,upcoming,matrix,goals,questions,nuggets,articles,all,tags,stats,map,settings,powers,whatsnew,discarded,archived').split(',')
+const pages = (process.env.PAGES ?? 'home,inbox,today,day,week,weekpage,monthpage,yearpage,review,queue,later,upcoming,matrix,goals,questions,nuggets,articles,all,tags,stats,map,settings,powers,discarded,archived').split(',')
 const c = await sandbox({ width: 1000, height: 700, seeded: false })
 const { h, go } = c
 const report = {}

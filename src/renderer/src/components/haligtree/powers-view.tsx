@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStepped } from '@/lib/nav'
 import { step } from '@/lib/sound'
-import { BookOpen, Brain, Inbox, Laptop, LayoutGrid, ListTodo, Pencil, Sun } from '@/components/ui/icons'
+import { BookOpen, Brain, Inbox, Laptop, LayoutGrid, ListTodo, Pencil, Sparkles, Sun } from '@/components/ui/icons'
 import { SectionSearch, SectionTabs, type SectionTab } from './section-tabs'
 import { useReading } from '@/lib/reads-in'
 import { useStill } from '@/lib/motion'
@@ -19,6 +19,7 @@ import { PlaceIcon, SECTIONS, type Place } from './places'
 import { BackToTop, drawnBoxes, jumpTo, Pressed, SectionHead, Tip, toast, useScrollEnds, useSmooth } from './ui'
 import { ProgressBar } from './progress-bar'
 import { LearnOffer } from './study'
+import { WhatsNewReleases } from './whats-new'
 import './powers.css'
 import rainSteamSpeed from '@/assets/scenery/rain-steam-speed.webp'
 import ninthWave from '@/assets/scenery/ninth-wave.webp'
@@ -31,8 +32,10 @@ import jungfrau from '@/assets/scenery/jungfrau.webp'
 import { APP_NAME } from '../../../../main/name'
 import { num, plural } from '../../../../main/dates'
 
-/** The page's tabs, as Settings' sections: one group of cards each, writing first, and every page last. */
+/** The page's tabs, as Settings' sections: one group of cards each, writing first, then every page, then what is new. */
 const EVERY_PAGE = 'Every page'
+/** What changed lately, release by release: its own page once, a tab here now (cut list #122). */
+export const WHATS_NEW = "What's new"
 const TAB_LOOKS: Record<string, Omit<SectionTab, 'title'>> = {
   Writing: { icon: Pencil, tint: 'orange' },
   Catching: { icon: Inbox, tint: 'blue' },
@@ -41,9 +44,10 @@ const TAB_LOOKS: Record<string, Omit<SectionTab, 'title'>> = {
   'Tasks and time': { icon: ListTodo, tint: 'green' },
   'Days and seasons': { icon: Sun, tint: 'yellow' },
   'Windows and your Mac': { icon: Laptop, tint: 'purple' },
-  [EVERY_PAGE]: { icon: LayoutGrid, tint: 'gray' }
+  [EVERY_PAGE]: { icon: LayoutGrid, tint: 'gray' },
+  [WHATS_NEW]: { icon: Sparkles, tint: 'blue' }
 }
-const TABS: SectionTab[] = [...GROUPS.map((group) => group.id), EVERY_PAGE].map((title) => ({ title, ...TAB_LOOKS[title] }))
+const TABS: SectionTab[] = [...GROUPS.map((group) => group.id), EVERY_PAGE, WHATS_NEW].map((title) => ({ title, ...TAB_LOOKS[title] }))
 const TAB_KEY = 'powers:tab'
 
 /**
@@ -58,7 +62,7 @@ const TAB_KEY = 'powers:tab'
  * the place, and where there is nothing yet to point at, offers the sandbox.
  * A soft tick marks what your own notes say you have already used.
  */
-export function PowersView({ onView }: { onView: (id: string, focus?: string) => void }): React.JSX.Element {
+export function PowersView({ onView, focus }: { onView: (id: string, focus?: string) => void; /** On What's new, the release to open at. */ focus?: string }): React.JSX.Element {
   const used = useUsed()
   // The focus timer turned off: its powers are not here, only the line saying where it is turned on.
   const focusTools = useFocusTools()
@@ -137,7 +141,7 @@ export function PowersView({ onView }: { onView: (id: string, focus?: string) =>
               {searching ? (
                 <p className="text-body text-muted-foreground">{shown.length ? `${plural(shown.length, 'card holds', 'cards hold')} “${query.trim()}”.` : `Nothing here matches “${query.trim()}”. Try fewer letters, or what it does.`}</p>
               ) : (
-                <p className="mt-2 text-body text-muted-foreground">{group ? group.line : `Most of ${APP_NAME} stays out of sight until you need it. These are its pages: G and a letter goes to each one from anywhere in the window.`}</p>
+                <p className="mt-2 text-body text-muted-foreground">{group ? group.line : tab === WHATS_NEW ? `What changed in ${APP_NAME} lately, newest first, with a way to try each.` : `Most of ${APP_NAME} stays out of sight until you need it. These are its pages: G and a letter goes to each one from anywhere in the window.`}</p>
               )}
               {/* How far through this tab, always: from 0, so there is something to fill. */}
               {here.length > 0 && (
@@ -171,7 +175,7 @@ export function PowersView({ onView }: { onView: (id: string, focus?: string) =>
                 </p>
               )}
             </header>
-            {tab === EVERY_PAGE && !searching ? <Pages onView={onView} /> : (
+            {tab === WHATS_NEW && !searching ? <WhatsNewReleases focus={focus} onView={onView} /> : tab === EVERY_PAGE && !searching ? <Pages onView={onView} /> : (
               // Two across where there is room, as Tips lays its tips out; one in a narrow window.
               <div className="mt-6 grid grid-cols-1 gap-3 @[40rem]/powers:grid-cols-2">
                 {shown.map((power, at) => (
