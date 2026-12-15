@@ -1602,7 +1602,7 @@ function Surface({
               parseHTML: (element) => element.getAttribute("data-painted"),
               renderHTML: ({ painted }) => (painted ? { "data-painted": painted } : {}),
             },
-            // Where it tears, picked from its right-click menu; none said is its calmest side.
+            // The side it was painted tearing on, kept as saved; new paintings have a plain edge ("none", cut list #44).
             tear: {
               default: null,
               parseHTML: (element) => element.getAttribute("data-tear"),

@@ -256,7 +256,7 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
                 aria-label="Painted"
                 data-active-state={attrs.paintedOn ? "on" : "off"}
                 disabled={painting}
-                onClick={() => (setPainting(true), void paintAt(editor, editor.state.selection.from, attrs.paintedOn ? null : attrs.tear).finally(() => setPainting(false)))}
+                onClick={() => (setPainting(true), void paintAt(editor, editor.state.selection.from, attrs.paintedOn ? null : "none").finally(() => setPainting(false)))}
               >
                 <Brush className="tiptap-button-icon" />
               </Button>
@@ -357,7 +357,7 @@ export function monoAt(editor: Editor, at: number): void {
  * The picture at `at` painted, tearing as `tear` says, or back to its original (null). Painted afresh each time, so a
  * picture painted before the look changed gets the new one; the same picture and tear paint the same, so the copy is
  * stored once. The note's cover, a gem's picture and Home's card all show the copy while it is on. The picture
- * toolbar's brush and the picture's right-click menu ("Painted", "Where it tears") both come here.
+ * toolbar's brush and the picture's right-click menu ("Painted") both come here, with a plain edge.
  */
 export async function paintAt(editor: Editor, at: number, tear: Tear | null): Promise<void> {
   const node = editor.state.doc.nodeAt(at)
