@@ -111,6 +111,7 @@ import { LINES, LineNumbers } from "@/extensions/line-numbers"
 import { codeColours } from "@/extensions/code-colours"
 import { Typewriter } from "@/extensions/typewriter"
 import { DimLines } from "@/extensions/dim-lines"
+import { useFocus } from "./writer-tools"
 import { useStoredFlag } from "@/lib/use-stored-flag"
 
 /** Every mark the editor can register. */
@@ -885,8 +886,8 @@ function Surface({
   const [typewriterOn] = useStoredFlag("typewriter")
   const typing = (typewriter === "always" || (typewriter && typewriterOn)) && !readOnly
   const typingRef = useLatest(typing)
-  const [dimOn] = useStoredFlag("dim-line")
-  const dimming = dimOn && !readOnly && shape === "document"
+  // "Dim all but…" the line (writer-tools.tsx, one choice with the quiet room's sentence and paragraph).
+  const dimming = useFocus() === "line" && !readOnly && shape === "document"
   const dimRef = useLatest(dimming)
 
   /** Scroll the document while a block is dragged or carried near its edge (lib/edge-scroll.ts, which the box drawn round blocks uses too). */

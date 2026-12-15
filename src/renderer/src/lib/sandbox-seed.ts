@@ -3074,10 +3074,10 @@ Four is not many. But I finished every one I started, which has never happened b
   const covers = (await call<{ pageCovers?: Record<string, unknown> }>('settings'))?.pageCovers ?? {}
   await call('settings:set', { pageCovers: { ...covers, [`day:${day(0)}`]: { url: await picture(temeraireUrl), y: 68, name: 'The Fighting Temeraire, J. M. W. Turner, 1839' } } })
 
-  // Today's three, chosen: the briefcase, the test, the wall. Dim all but the current line stays off here.
+  // Today's three, chosen: the briefcase, the test, the wall. "Dim all but…" stays off here.
   if (briefcase) saveThree([briefcase.id, voightKampff, wall])
   try {
-    localStorage.setItem('dim-line', 'off')
+    localStorage.setItem('writing-focus', 'off')
   } catch {
     // Off already, unless said otherwise.
   }

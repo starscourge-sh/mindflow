@@ -7,7 +7,7 @@
 // What changes how a note is drawn or edited, read from the code (12 Dec), and how a person reaches each here:
 //   App settings (main/haligtree.ts DEFAULTS, Settings › Writing and Appearance):
 //     line numbers (⌘K “Turn line numbers on”), Relative (Settings), Vim keys and Jump by line numbers (Settings),
-//     typewriter scrolling (⌘K), Dim all but the current line (Settings), Fold headings (on, as it starts),
+//     typewriter scrolling (⌘K), Dim all but… the line (Settings), Fold headings (on, as it starts),
 //     Properties above or beside (Settings), Page width narrow / wide / full (Settings and the note's “…” row),
 //     Paper plain / dots / grid and its rule under the title (Settings), Contents style rail or lines (Settings),
 //     Text font and Heading font (Settings), Text size and Text and controls size (Settings' sliders, by keys),
@@ -199,7 +199,7 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     await setting('Vim keys', flipSwitch(true)); await look('vim keys')
     await setting('Jump by line numbers', flipSwitch(true)); await look('jump by line numbers')
     await command('Turn typewriter scrolling on'); await look('typewriter scrolling')
-    await setting('Dim all but the current line', flipSwitch(true)); await look('dim all but the current line')
+    await setting('Dim all but', choose('line')); await look('dim all but the current line')
     // Writing in the last line, the other words fade back and the picture stays whole: faded to a third, the pale
     // drawing read as a plain brown box with nothing in it on a dark page (13 Dec long run).
     await h.locator(ED).getByText('The last line of the note.').click(); await wait(500)
@@ -362,7 +362,7 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     await setting('Paper', choose('plain')); await look('plain paper')
     await setting('Text font', font('System')); await look('system text')
     await command('Turn typewriter scrolling off'); await look('typewriter off')
-    await setting('Dim all but the current line', flipSwitch(false)); await look('dim off')
+    await setting('Dim all but', choose('off')); await look('dim off')
     await lookMenu('Reading time left'); await look('reading time left on')
     await h.locator('[data-open] [data-note-head] button[aria-label="More"]').first().click(); await wait(350)
     await h.locator('[data-page-width-pick="narrow"]').click(); await wait(600); await closeMenus(); await look('this note narrow')
