@@ -837,7 +837,14 @@ try {
     const title = books.find(Boolean)
     check('the sandbox holds an EPUB', !!title, JSON.stringify(books).slice(0, 200))
     if (!title) return
-    await cmdk(String(title).split(/[:(]/)[0].trim().slice(0, 30))
+    // The book's own row, under its kind, as a person picks it: a note of the same name (the example book's
+    // "Pride and Prejudice, chapter 34") comes first, notes before files.
+    await h.keyboard.press('Meta+k'); await wait(600)
+    await h.keyboard.type(String(title).split(/[:(]/)[0].trim().slice(0, 30), { delay: 20 }); await wait(900)
+    const bookRow = h.locator('[role=dialog][aria-label=Search] button[data-row]:has([data-pdf-peek])').first()
+    if (await bookRow.count()) await bookRow.click()
+    else await h.keyboard.press('Enter')
+    await wait(1200)
     const up = await waitFor(async () => (await page()) === 'pdf', 6000)
     check('⌘K and the book\'s name opens it in the reader', up, await said())
     // The book's words are drawn inside the reader's own closed frame (foliate-view), out of a probe's reach: what shows

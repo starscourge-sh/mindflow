@@ -244,8 +244,12 @@ try {
     if (firstNote) {
       await send('capture', firstNote)
       const field = h.locator('[data-thought-dock] [data-plain-field] .ProseMirror').first()
-      const there = await field.waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false)
-      check('the note opens with its thought bar at the foot', there, await h.evaluate(() => document.querySelector('[data-page]')?.getAttribute('data-page') ?? 'no page'))
+      // Their own setting first: with “A thought for later” off (the owner's book has it off) the note is the page
+      // alone, and the thoughts below are this walk's run on the sandbox to check.
+      const barOn = (await v('settings')).thoughtBar !== false
+      const there = barOn && await field.waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false)
+      if (barOn) check('the note opens with its thought bar at the foot', there, await h.evaluate(() => document.querySelector('[data-page]')?.getAttribute('data-page') ?? 'no page'))
+      else check('with the thought bar off in Settings, the note opens with none at its foot', await h.locator('[data-open]').first().waitFor({ timeout: 10000 }).then(() => true, () => false) && !(await h.locator('[data-thought-dock]').count()))
       const thoughts = async (words) => (await v('glosses', firstNote)).filter((one) => one.body === words).length
       const all = async () => (await v('glosses', firstNote)).map((one) => one.body)
       const sendThought = async (words, after, twice = false) => {

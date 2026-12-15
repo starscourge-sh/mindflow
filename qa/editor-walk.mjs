@@ -284,6 +284,7 @@ try {
     return `not found; islands: ${heads.join(', ')}`
   })
   check('everyday: a page of Writing is found under "Writing", not "Gems"', under === 'Writing', String(under))
+  if (shots) await shot('move-to-list')
   await h.keyboard.press('Enter'); await wait(1200)
   made = await outline()
   const there = JSON.stringify((await v('item', target))?.body ?? '')

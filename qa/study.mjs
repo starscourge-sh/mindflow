@@ -196,6 +196,7 @@ try {
   let gap = await gapNow()
   for (let i = 0; i < 10 && !(typeof gap === 'number' && gap >= 12); i++) { await wait(200); gap = await gapNow() }
   if (typeof gap === 'number' && gap < 12) gap = `${gap}: ${await h.evaluate(() => JSON.stringify({ toast: [...document.querySelectorAll('[data-toast]')].map((one) => { const r = one.getBoundingClientRect(); return [one.textContent?.slice(0, 30), Math.round(r.top), Math.round(r.bottom), getComputedStyle(one).opacity] }), switches: [...document.querySelectorAll('[data-float-switch]')].map((one) => { const r = one.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom), one.className.includes('invisible')] }) }))}`
+  await shot('paused-notice')
   check('the "Paused" notice keeps 12px or more above the switch under it', typeof gap === 'number' && gap >= 12, String(gap))
   await go('home')
   await go('review', ':today')

@@ -125,7 +125,7 @@ try {
   // in the margin column beside them, cut-outs stuck on, a paragraph in the keeper's hand, and no picture wider than the
   // words' column.
   await h.keyboard.press('Meta+k'); await wait(500); await h.keyboard.type('Mnemosyne'); await wait(900)
-  const memoryRow = h.locator('div[aria-label="Search"] button', { hasText: /Mnemosyne.s problem/ }).first()
+  const memoryRow = h.locator('div[aria-label="Search"] button[data-row]', { hasText: /Mnemosyne.s problem/ }).first()
   const memoryRows = await memoryRow.count()
   const memorySearch = memoryRows ? '' : await h.evaluate(() => document.querySelector('div[aria-label="Search"]')?.innerText.slice(0, 300) ?? 'no search')
   if (memoryRows) await memoryRow.click()
