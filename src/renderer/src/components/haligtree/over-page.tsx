@@ -193,7 +193,7 @@ export function OverPage({ nameOf, openMain }: {
   }
 
   // Esc puts it away, the caret in its note or not (as Dia's), unless something in it takes Esc first: a menu, a
-  // field's own, Vim's normal mode, words picked in the note (Esc lets go of them first).
+  // field's own, Vim's Insert mode, words picked in the note (Esc lets go of them first).
   useEffect(() => {
     if (!trail) return
     // The editor marks every Esc as handled, so whether this one is spent is read before it gets there, as quick
@@ -203,7 +203,10 @@ export function OverPage({ nameOf, openMain }: {
     const before = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
         const note = event.target instanceof Element ? event.target.closest('.ProseMirror') : null
-        free = !document.querySelector(layer) && (!note || (!note.hasAttribute('data-vim-mode') && (window.getSelection()?.isCollapsed ?? true) && !caretTakesEscape()))
+        // With Vim on, the Esc that leaves Insert stays in the note; one pressed already in Normal puts the panel away,
+        // as quick capture's does (App.tsx). Before, no Esc at all closed it with Vim on (gestures, the owner's setup).
+        const mode = note?.getAttribute('data-vim-mode')
+        free = !document.querySelector(layer) && (!note || ((!mode || mode === 'normal') && (window.getSelection()?.isCollapsed ?? true) && !caretTakesEscape()))
       }
       // ⌘[ and ⌘] step through the panel's own trail, never the page's under it (which stands down while it is up).
       if (event.metaKey && !event.altKey && !event.ctrlKey && !event.shiftKey && (event.key === '[' || event.key === ']')) {

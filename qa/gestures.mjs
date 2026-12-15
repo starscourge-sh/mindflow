@@ -378,6 +378,8 @@ try {
       s = await state()
       check('Modifiers: ⇧⌥-click opens it over the page, the Inbox still under it, nothing picked', s.over && s.panes === base.panes && !s.picked.length && calm(s), JSON.stringify(s))
       for (let i = 0; i < 3 && (await h.locator('[data-over-page]').count()); i++) { await h.keyboard.press('Escape'); await h.waitForTimeout(400) }
+      // Esc puts it away, Vim on too (the owner's setup): one leaves Insert, the next, in Normal, closes the panel.
+      check('Modifiers: Esc puts the panel over the page away, with Vim on too', !(await h.locator('[data-over-page]').count()))
       await main('inbox')
       const openBefore = (await state()).open
       await press(r2, ['Control']); await h.waitForTimeout(700)
