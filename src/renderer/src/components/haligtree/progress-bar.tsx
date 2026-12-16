@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { byKeys, still } from '@/lib/motion'
-import { SABER_OUT, SANDBOX } from '@/lib/sandbox'
+import { SANDBOX } from '@/lib/sandbox'
 import { chime, chimedWithin, saberCharged, saberTouch } from '@/lib/sound'
 
 /**
@@ -108,9 +108,9 @@ function filled(bar: HTMLElement, kind: BarStyle, quiet: boolean): void {
   bar.animate([{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], { duration: 600, easing: 'cubic-bezier(0.42, 0, 0.58, 1)', pseudoElement: '::after' })
 }
 
-/** The run's own pieces: the hop, the cacti's and ground's slide, the legs and scarf (main.css). One lap each. */
+/** The run's own pieces: the hop, the cacti's and ground's slide, the run cycle, the dust (main.css). One lap each. */
 const runOf = (bar: HTMLElement): CSSAnimation[] =>
-  bar.getAnimations({ subtree: true }).filter((one): one is CSSAnimation => /^pb-(hop|scroll|frame-[ab])$/.test((one as CSSAnimation).animationName ?? ''))
+  bar.getAnimations({ subtree: true }).filter((one): one is CSSAnimation => /^pb-(hop|scroll|run|dust)$/.test((one as CSSAnimation).animationName ?? ''))
 
 /** The hop's ground: the share of its lap the dinosaur is standing in (main.css, pb-hop). */
 const HOP_ON_GROUND = [0.1829, 0.8171]
@@ -152,8 +152,21 @@ function arrived(bar: HTMLElement): Promise<unknown> {
   return Promise.all([landRun(bar), ...(fill?.getAnimations() ?? []).map((one) => one.finished.catch(() => {}))])
 }
 
-/** The ignition: quick and out, on the sandbox blade's own curve. */
-const IGNITE = `transform 220ms ${SABER_OUT}`
+/**
+ * The ignition: the blade shoots out of the emitter and settles into its length, fast then slow (an ease-out with a
+ * long tail), never a linear slide. The sandbox's blade keeps its own curve, timed to its recording (lib/sandbox.ts).
+ */
+const IGNITE_MS = 320
+const IGNITE = `transform ${IGNITE_MS}ms cubic-bezier(0.16, 1, 0.3, 1)`
+
+/** Lit from dark: a flash at the emitter as the blade leaves it, gone as it reaches its length. */
+function flash(bar: HTMLElement): void {
+  if (still()) return
+  bar.querySelector('.pb-flash')?.animate(
+    [{ opacity: 0, transform: 'translateY(-50%) scale(0.4)' }, { opacity: 1, transform: 'translateY(-50%) scale(1)', offset: 0.18 }, { opacity: 0, transform: 'translateY(-50%) scale(1.6)' }],
+    { duration: 420, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' }
+  )
+}
 
 export function ProgressBar({
   value, label, className = '', thick = 4, fill = 'color-mix(in oklab, var(--foreground) 45%, transparent)',
@@ -207,14 +220,20 @@ export function ProgressBar({
   // ticking by, it only slides (lib/motion.ts, rule 5).
   const was = useRef(at)
   const grew = at - was.current >= 0.01 && !byKeys()
-  useEffect(() => void (was.current = at), [at])
   const shown = phase === 'dark' ? 0 : at
   const quick = phase === 'lit' || grew
+  const self = useRef<HTMLSpanElement>(null)
+  // Lit from nothing or a nub (arriving lit, or grown from empty by a click): the emitter flashes as the blade leaves it.
+  useEffect(() => {
+    if (kind === 'saber' && at > 0 && self.current && ((grew && was.current <= 0.05) || phase === 'lit')) flash(self.current)
+    was.current = at
+    // Only lighting counts: a new value, or arriving lit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [at, phase === 'lit'])
   // Full just now, not opened full: the flare, once (above), when the blade
   // has slid all the way out, not as it starts to.
-  const self = useRef<HTMLSpanElement>(null)
   const before = useRef(at)
-  const arrive = quick ? 220 : duration
+  const arrive = quick ? (kind === 'saber' ? IGNITE_MS : 220) : duration
   useEffect(() => {
     const full = at >= 1 && before.current < 1
     before.current = at
@@ -280,20 +299,25 @@ export function ProgressBar({
             <span className="pb-blade absolute top-1/2 left-2 w-[calc(100%-1rem)] -translate-y-1/2 rounded-full" style={{ height: core }}>
               {/* Put away, a little further in, so not even its glow shows at the emitter. */}
               <span data-bar-fill className="block h-full w-full rounded-full" style={{ ...move, transform: `translateX(calc(${(shown - 1) * 100}% - ${(1 - shown) * 16}px))` }}>
+                {/* The light it gives off, wider and softer than the core's own glow, with the hum's quick flicker. */}
+                <span className="pb-bloom absolute inset-0 rounded-full" />
                 <span className="pb-core block h-full w-full rounded-full" />
               </span>
             </span>
+            <span className="pb-flash pointer-events-none absolute top-1/2 left-1 rounded-full opacity-0" style={{ width: core * 4, height: core * 4, marginLeft: -core }} />
           </span>
+          {/* The light it casts back on the hilt's emitter, there while the blade is out. */}
+          {(!edge || withHilt) && <span className="pb-spill pointer-events-none absolute top-1/2 -left-[7px] z-20 -translate-y-1/2 rounded-full transition-opacity duration-300" style={{ width: hilt + 2, height: hilt + 2, opacity: shown > 0 ? 1 : 0 }} />}
         </span>
       </span>
     )
   }
 
   if (kind === 'dino' && edge) {
-    // No room to run: its dotted ground, the way so far drawn over it in ink.
+    // No room to run: its faint horizon, the way so far drawn over it in ink.
     return (
       <span {...bar} ref={self} className={`pb-dino relative block h-[1.5px] overflow-hidden text-foreground ${className}`}>
-        <span aria-hidden className="pb-ground absolute inset-0" />
+        <span aria-hidden className="absolute inset-0 bg-current opacity-30" />
         <span aria-hidden className="absolute inset-0 origin-left bg-current opacity-55" style={{ ...move, transform: `scaleX(${shown})` }} />
       </span>
     )
@@ -305,13 +329,15 @@ export function ProgressBar({
       // Seated, the ground and the cacti stop where they are, by a rule (main.css), the cacti fading: taken away, they leapt
       // back to the lap's start. Paused from here instead, the window's own pause (unlooked at) no longer reached them.
       <span {...bar} ref={self} data-seated={done ? '' : undefined} className={`pb-dino relative block h-[22px] overflow-x-clip text-foreground ${className}`}>
-        {/* The ground: dots all the way, sliding by while it runs, the run so far drawn over them. */}
-        <span aria-hidden className="absolute inset-x-0 bottom-[2px] h-[1.5px] overflow-hidden">
+        {/* The ground: a faint horizon, and on it and under it an uneven scatter of stones and ruts sliding by while it
+            runs (an even row of dots sliding by looked still), the run so far drawn over them. */}
+        <span aria-hidden className="absolute inset-x-0 overflow-hidden" style={{ bottom: 'calc(2px - var(--pu))', height: pu(2) }}>
+          <span className="absolute inset-x-0 top-0 bg-current opacity-20" style={{ height: pu(1) }} />
           <span className="pb-ground pb-scroll absolute inset-y-0 left-0 -right-28" />
         </span>
         {/* Its way ends where it sits, beside the flag, running or not: a way that shortened as it arrived put it 10px back in one frame. */}
         <span aria-hidden data-bar-fill className="absolute inset-y-0 left-0 right-[34px]" style={{ ...move, transform: `translateX(${shown * 100}%)` }}>
-          <span className="absolute bottom-[2px] h-[1.5px] w-[200vw] right-[calc(100%-12px)] bg-current opacity-55" />
+          <span className="absolute bottom-[2px] w-[200vw] right-[calc(100%-12px)] bg-current opacity-55" style={{ height: pu(1) }} />
           {/* The cacti come in from the right at one speed, pass under the
               dinosaur as it hops, and fade a little way behind it. */}
           <span className={`absolute inset-y-0 -left-10 w-[200vw] [mask-image:linear-gradient(to_right,transparent,black_28px)] transition-opacity duration-300 ease-(--mf-ease) ${done ? 'opacity-0' : ''}`}>
@@ -319,7 +345,7 @@ export function ProgressBar({
               {[-1, 0, 1, 2, 3, 4, 5].map((k) => <Cactus key={k} at={40 + 8 + k * 112} />)}
             </span>
           </span>
-          <span className="pb-runner absolute bottom-0 left-0 block h-full w-6"><Dino done={done} /></span>
+          <span className="pb-runner absolute bottom-0 left-0 block h-full w-6">{!done && <Dust />}<Dino done={done} /></span>
         </span>
         {done && <Flag />}
       </span>
@@ -374,8 +400,10 @@ function Hilt({ height }: { height: number }): React.JSX.Element {
 }
 
 // The dinosaur, Haligtree's own: a small long-necked sauropod in the ink of
-// the page, with a red scarf. Drawn on a 16 by 12 grid, a pixel 1.5px (3 on
-// a Retina screen, so every pixel is whole).
+// the page, with a red scarf. Drawn on a 16 by 12 grid, one grid pixel `--pu`
+// (main.css): 1.5px on a Retina screen (3 device pixels), 1px on a 1x one,
+// so every pixel is whole and none is blurred; it only ever moves by whole
+// grid pixels too. Its cactus, flag and dust are drawn on the same grid.
 const BODY = [
   '...........###..',
   '..........##.##.',
@@ -388,42 +416,74 @@ const BODY = [
   '.###########....',
   '#...########....'
 ]
-const LEGS_A = ['....##...##.....', '...##.....##....']
-const LEGS_B = ['.....##.##......', '.....##.##......']
 const SIT = ['..##########....', '................']
 const SCARF = ['', '', '', '', '..........####..', '.........#......']
 const SCARF_A = ['', '', '', '', '........##......', '']
 const SCARF_B = ['', '', '', '........#.......', '.........#......', '']
 
-/** A grid's filled cells as one path, row by row. */
-const cells = (rows: string[], top = 0): string =>
-  rows.flatMap((row, y) => [...row.matchAll(/#+/g)].map((run) => `M${run.index}.0 ${y + top}h${run[0].length}v1h-${run[0].length}z`)).join('')
+/**
+ * Its run, a real cycle of four poses on the ground and one in the air, each a frame of one strip: reaching (legs
+ * apart, the near foot down), passing (the body a pixel up, the back leg swinging through), reaching with the other
+ * pair, passing again; in the air the legs tucked. The scarf streams back between two shapes in step with the feet.
+ * `lift` raises the body a pixel on the passing poses; their legs are then a pixel longer to stay on the ground.
+ */
+const POSES: { legs: string[]; lift: 0 | 1; scarf: string[] }[] = [
+  { legs: ['....##...##.....', '...##.....##....'], lift: 0, scarf: SCARF_A },
+  { legs: ['....##...##.....', '.....##..##.....', '.........##.....'], lift: 1, scarf: SCARF_B },
+  { legs: ['....##...##.....', '.....##.##......'], lift: 0, scarf: SCARF_A },
+  { legs: ['....##...##.....', '....##....##....', '....##..........'], lift: 1, scarf: SCARF_B },
+  { legs: ['.....##.##......', '.....##.##......'], lift: 0, scarf: SCARF_B }
+]
+/** The strip is one frame taller than the dinosaur, for the passing poses' lift. */
+const FRAME_H = 13
+
+/** A grid's filled cells as one path, row by row, `left` and `top` in grid pixels. */
+const cells = (rows: string[], top = 0, left = 0): string =>
+  rows.flatMap((row, y) => [...row.matchAll(/#+/g)].map((run) => `M${left + (run.index ?? 0)} ${y + top}h${run[0].length}v1h-${run[0].length}z`)).join('')
+
+const STRIP_INK = POSES.map((pose, i) => cells(BODY, 1 - pose.lift, i * 16) + cells(pose.legs, 11 - pose.lift, i * 16)).join('')
+const STRIP_SCARF = POSES.map((pose, i) => cells(SCARF, 1 - pose.lift, i * 16) + cells(pose.scarf, 1 - pose.lift, i * 16)).join('')
+const SAT_INK = cells(BODY.slice(0, 9), 2) + cells(SIT, 11)
+const SAT_SCARF = cells(SCARF, 2) + cells(SCARF_A, 2)
+
+/** A length in grid pixels. */
+const pu = (n: number): string => `calc(var(--pu) * ${n})`
 
 function Dino({ done }: { done: boolean }): React.JSX.Element {
+  // One element hops, running or seated, so its hop, let finish on landing (landRun), is never started afresh by sitting.
   return (
-    <svg viewBox="0 0 16 12" width={24} height={18} shapeRendering="crispEdges" className="pb-hop absolute bottom-[3.5px] left-0">
-      <g transform={done ? 'translate(0 2)' : undefined}>
-        <path d={cells(BODY.slice(0, 9))} fill="currentColor" />
-        <path d={done ? cells(SIT, 9) : cells(BODY.slice(9), 9)} fill="currentColor" />
-        <path d={cells(SCARF)} fill="var(--tt-color-text-red)" />
-        <path className="pb-frame-a" d={cells(SCARF_A)} fill="var(--tt-color-text-red)" />
-        {!done && <path className="pb-frame-b" d={cells(SCARF_B)} fill="var(--tt-color-text-red)" />}
-      </g>
-      {!done && (
-        <>
-          <path className="pb-frame-a" d={cells(LEGS_A, 10)} fill="currentColor" />
-          <path className="pb-frame-b" d={cells(LEGS_B, 10)} fill="currentColor" />
-        </>
+    <span className="pb-hop absolute left-0 block overflow-hidden" style={{ bottom: 'calc(2px + var(--pu))', width: pu(16), height: pu(FRAME_H) }}>
+      {done ? (
+        // Seated: one still drawing, sat down on the ground.
+        <svg viewBox="0 0 16 12" shapeRendering="crispEdges" className="absolute bottom-0 left-0" style={{ width: pu(16), height: pu(12) }}>
+          <path d={SAT_INK} fill="currentColor" />
+          <path d={SAT_SCARF} fill="var(--tt-color-text-red)" />
+        </svg>
+      ) : (
+        // Running: a window one frame wide over the strip, which steps along it by whole frames (main.css, pb-run).
+        <svg viewBox={`0 0 ${16 * POSES.length} ${FRAME_H}`} shapeRendering="crispEdges" className="pb-run absolute top-0 left-0" style={{ width: pu(16 * POSES.length), height: pu(FRAME_H) }}>
+          <path d={STRIP_INK} fill="currentColor" />
+          <path d={STRIP_SCARF} fill="var(--tt-color-text-red)" />
+        </svg>
       )}
+    </span>
+  )
+}
+
+/** The dust its feet kick up behind it: a puff at each push-off, the biggest on landing, drifting back and gone. */
+function Dust(): React.JSX.Element {
+  return (
+    <svg aria-hidden viewBox="0 0 4 2" shapeRendering="crispEdges" className="pb-dust absolute opacity-0" style={{ left: pu(-1), bottom: 'calc(2px + var(--pu))', width: pu(4), height: pu(2) }}>
+      <path d="M1 0h1v1h-1zM0 1h1v1h-1zM2 1h1v1h-1z" fill="currentColor" />
     </svg>
   )
 }
 
-/** A cactus ahead, arms up. */
+/** A cactus ahead, arms up, on the dinosaur's grid. */
 function Cactus({ at }: { at: number }): React.JSX.Element {
   return (
-    <svg viewBox="0 0 5 7" width={5} height={7} shapeRendering="crispEdges" className="absolute bottom-[3.5px] opacity-50" style={{ left: at }}>
-      <path d="M2 0h1v7h-1zM0 1h1v3h1v1h-2zM4 2h1v3h-2v-1h1z" fill="currentColor" />
+    <svg viewBox="0 0 5 6" shapeRendering="crispEdges" className="absolute opacity-50" style={{ left: at, bottom: 'calc(2px + var(--pu))', width: pu(5), height: pu(6) }}>
+      <path d={cells(['..#..', '#.#..', '#.#.#', '###.#', '..###', '..#..'])} fill="currentColor" />
     </svg>
   )
 }
@@ -431,7 +491,7 @@ function Cactus({ at }: { at: number }): React.JSX.Element {
 /** At the end, a pennant in the ground. */
 function Flag(): React.JSX.Element {
   return (
-    <svg aria-hidden viewBox="0 0 6 12" width={9} height={18} shapeRendering="crispEdges" className="absolute right-0 bottom-[2px] animate-in fade-in duration-300">
+    <svg aria-hidden viewBox="0 0 6 12" shapeRendering="crispEdges" className="absolute right-0 bottom-[2px] animate-in fade-in duration-300" style={{ width: pu(6), height: pu(12) }}>
       <path d="M1 0h1v12h-1z" fill="currentColor" />
       <path d="M2 0h4v1h-1v1h1v1h-4z" fill="var(--tt-color-text-red)" />
     </svg>

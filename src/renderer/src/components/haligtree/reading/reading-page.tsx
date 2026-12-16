@@ -12,7 +12,7 @@ import { takeShownBook } from '@/lib/reading-shelf'
 import { Page, typing } from '../ui'
 import { ListSearch } from '../note-list'
 import { Orb } from '../orb'
-import { AllTab } from './all-tab'
+import { AllTab, GENRE } from './all-tab'
 import { openSource } from '@/lib/sources'
 import { BookPanel } from './book-panel'
 import { EmptyLibrary } from './empty-shelf'
@@ -36,7 +36,7 @@ const keep = (key: string, value: string): void => {
 }
 
 /**
- * Books: every book as a cover beside a filter list (All, Want to Read, Finished, collections). A book picked opens its
+ * Books: every book as a cover beside a filter list (All, Want to Read, Finished, collections, genres). A book picked opens its
  * panel docked at the right; reading opens the app's own reader. Everything it knows about a book comes through
  * use-reading.ts. Its Home and Shelf tabs were taken out (the owner, 14 Dec: "garbage, remove").
  */
@@ -64,6 +64,10 @@ export function ReadingPage({ focus }: { /** A book to open the panel on: the st
   useEffect(() => {
     if (loaded && filter.startsWith('c:') && !collections.some((one) => `c:${one.id}` === filter)) setFilter('all')
   }, [loaded, collections]) // eslint-disable-line react-hooks/exhaustive-deps
+  // So is a genre no book has any more (its last book given another): asked when the books change.
+  useEffect(() => {
+    if (loaded && filter.startsWith(GENRE) && !books.some((one) => one.entry.genre === filter.slice(GENRE.length))) setFilter('all')
+  }, [loaded, books]) // eslint-disable-line react-hooks/exhaustive-deps
   // The book whose panel is open is a step: Back closes it.
   useOpened(pickedSrc ?? undefined, focus, (id) => setPicked(id), () => setPicked(null))
   const picked = useMemo(() => books.find((one) => one.book.src === pickedSrc) ?? null, [books, pickedSrc])

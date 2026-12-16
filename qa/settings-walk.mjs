@@ -5,7 +5,8 @@
 //   “Relative” hanging off it on a tree line.
 //   Appearance: another theme tile, and the note wears it; the first tile again, and it is back. The "Dino run" sample
 //   sits by its flag only once it has arrived and landed. With “Preview on hover”, pointing at a tile wears it steadily
-//   and leaving puts yours back; the quick capture pictures play each time the pointer comes onto their row.
+//   and leaving puts yours back. With Motion off a long tip wraps, whole. "Colours from a file": the starter file saved and loaded back, a CSS theme loaded,
+//   each worn with its tile lit; a file with no accent refused, saying so. The quick capture pictures play each time the pointer comes onto their row.
 //   What comes back to you: Goals on Home "Nearest", and Home shows the goals strip; "Off", and it goes.
 //   Review: Grades "2", and a turned card offers two grades; "4" again.
 //   Tasks: Focus timer on, and ⌘K offers "I have 15 minutes…", whose sheet (Fits) lists what fits; off, and it is gone.
@@ -15,8 +16,13 @@
 //   Unused files: "Find them" opens its sheet, Esc closes it.
 //   Split: Home on the left, Settings › Writing on the right, wheeled to its end in small pushes: the last row whole,
 //   above the pane's foot and clear of “Top” and “New”.
+//   Sidebar look: Writing hidden from its row, then "Notes first" (Writing's tree is the sidebar) and "Haligtree" again
+//   from Settings: Writing's row is back, and opens Writing.
 // Everything is set up through the screen (tests-set-up-like-a-person); the one seam is named where it is used.
 //   qa/run-one.sh out-x settings-walk
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
 process.env.QA_ARGS ??= '--sandbox'
@@ -86,6 +92,62 @@ try {
   // showed pages a week, a month and a year back (13 Dec, read in a test's frames).
   const journalStamp = ((await h.locator('[data-stamp="Thirty days of Journal"]').first().textContent({ timeout: 3000 }).catch(() => '')) ?? '').replace(/\s+/g, ' ')
   check('"Thirty days of Journal" counts the example book\'s written days, not "0 of 30"', !!journalStamp && !/(^|\D)0 of 30/.test(journalStamp), journalStamp)
+
+  // ── Your book: the 3D book under the pointer. It went flat to face you the moment the pointer came onto it, and after
+  // a spin it landed flat if the pointer stayed on it (the owner, 16 Dec: "why is the book stiff. when i hover it just
+  // snaps straight?"). Pointed at, it now eases over several frames into a pose that keeps its depth and leans after
+  // the pointer; spun and let go over it, it settles into that same pose with no step between frames. ──
+  const hold = h.locator('[data-reader-hold]').first()
+  await hold.scrollIntoViewIfNeeded().catch(() => {})
+  await wait(400)
+  // Every frame's turn and tilt of the book's case, as motion writes them, for `frames` frames (capped), the turn kept
+  // between -180 and 180 so a whole turn spun round reads as the same book.
+  const bookFrames = (frames) => h.evaluate((most) => new Promise((done) => {
+    const book = document.querySelector('[data-reader-hold] .mf-book-case')
+    const seen = []
+    const read = () => {
+      const said = book?.style.transform ?? ''
+      const deg = (name) => { const one = new RegExp(`${name}\\((-?[\\d.]+)deg\\)`).exec(said); return one ? Number(one[1]) : 0 }
+      const turn = ((deg('rotateY') % 360) + 540) % 360 - 180
+      seen.push({ turn: Math.round(turn * 10) / 10, tip: Math.round(deg('rotateX') * 10) / 10 })
+      if (seen.length >= most) return done(seen)
+      requestAnimationFrame(read)
+    }
+    requestAnimationFrame(read)
+  }), frames)
+  // A turn is read in -180..180, so one crossing the back of the book is a small step, not a whole way round.
+  const moves = (seen) => seen.slice(1).map((one, i) => Math.hypot(((one.turn - seen[i].turn + 540) % 360) - 180, one.tip - seen[i].tip))
+  const bookBox = await hold.boundingBox()
+  if (bookBox) {
+    await h.mouse.move(bookBox.x - 200, bookBox.y + bookBox.height / 2); await wait(900)
+    const resting = (await bookFrames(2))[1]
+    const onto = bookFrames(70)
+    await h.mouse.move(bookBox.x + bookBox.width * 0.7, bookBox.y + bookBox.height * 0.45)
+    const hovered = await onto
+    const moved = moves(hovered)
+    const whole = Math.hypot(hovered.at(-1).turn - resting.turn, hovered.at(-1).tip - resting.tip)
+    const settledOn = hovered.at(-1)
+    check('Your book: pointed at, the book eases over several frames into a pose that keeps its depth, never a jump flat to face you',
+      whole > 3 && moved.filter((one) => one > 0.05).length >= 6 && Math.max(...moved) <= whole * 0.35 && Math.abs(settledOn.turn) >= 8,
+      JSON.stringify({ resting, settledOn, whole: Math.round(whole * 10) / 10, biggest: Math.round(Math.max(...moved) * 10) / 10, frames: moved.filter((one) => one > 0.05).length }))
+    // Grabbed, spun a good way round and let go with the pointer still on it.
+    const from = { x: bookBox.x + bookBox.width * 0.25, y: bookBox.y + bookBox.height * 0.45 }
+    await h.mouse.move(from.x, from.y); await wait(500)
+    await h.mouse.down()
+    await h.mouse.move(from.x + bookBox.width * 0.5, from.y, { steps: 8 })
+    const after = bookFrames(110)
+    await h.mouse.up()
+    const spun = await after
+    const spinSteps = moves(spun)
+    const landed = spun.at(-1)
+    // Smooth: no frame's step stands out from those beside it (a jump is one step many times its neighbours), and the
+    // last frames are still; landed in the pointer's pose, its depth kept, not flat.
+    const jumps = spinSteps.filter((one, i) => i > 0 && i < spinSteps.length - 1 && one > 4 && one > 3 * Math.max(spinSteps[i - 1], spinSteps[i + 1]))
+    check('…spun and let go with the pointer kept on it, it settles smoothly into the pointer\'s pose, never snapping flat when done',
+      jumps.length === 0 && Math.max(...spinSteps.slice(-10)) < 0.5 && Math.abs(landed.turn) >= 8,
+      JSON.stringify({ landed, jumps: jumps.map((one) => Math.round(one * 10) / 10), biggest: Math.round(Math.max(...spinSteps) * 10) / 10, last: spinSteps.slice(-10).map((one) => Math.round(one * 100) / 100) }))
+    await h.mouse.move(bookBox.x - 200, bookBox.y + bookBox.height / 2); await wait(600)
+  } else check('Your book: the 3D book is on the page to point at', false, 'no [data-reader-hold]')
   const search = h.locator('[data-sections] ~ * input[placeholder="Search…"], input[placeholder="Search…"]').first()
   await search.click()
   await h.keyboard.type('line num', { delay: 40 }); await wait(900)
@@ -186,6 +248,62 @@ try {
   check(`…leaving the tiles puts "${kept}" back`, left === kept, JSON.stringify({ kept, left }))
   if (!previewWas) (await switchOf('Theme').click(), await wait(400))
 
+  // ── Appearance: "Colours from a file" (the owner, 16 Dec: "has this ever been tested"). The starter file is saved,
+  // read as JSON with bg, ink and accent, and loaded back; a CSS theme is loaded; a file with no accent is refused,
+  // saying so, and nothing changes. Each loaded theme is the window's: its page, its words, its accent, and its tile
+  // lit. The Mac's Save and Open sheets are the one seam: main's own dialogs are stood in for, answering with files
+  // in a folder of this run's own. ──
+  const themeDir = mkdtempSync(join(tmpdir(), 'haligtree-themes-'))
+  // Read as the pixel it paints: a mix (the words are ink mixed with the page) is said as color(srgb …), not rgb().
+  const colourOf = (value) => h.evaluate((value) => {
+    const probe = document.createElement('i'); probe.style.color = value; document.body.append(probe)
+    const pen = document.createElement('canvas').getContext('2d'); pen.fillStyle = getComputedStyle(probe).color; probe.remove()
+    pen.fillRect(0, 0, 1, 1); const [r, g, b] = pen.getImageData(0, 0, 1, 1).data; return `rgb(${r}, ${g}, ${b})`
+  }, value)
+  const wornColours = async () => ({ bg: await colourOf('var(--background)'), ink: await colourOf('var(--foreground)'), accent: await colourOf('var(--tt-brand-color-400)') })
+  const lit = () => h.evaluate(() => document.querySelector('[data-theme-tile][aria-pressed="true"]')?.getAttribute('data-theme-tile') ?? '')
+  const toasts = () => h.evaluate(() => [...document.querySelectorAll('[data-toast]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim()).join(' | '))
+  const loadTheme = async (path) => {
+    await electron.evaluate((_electron, path) => { globalThis.qaPick = path }, path)
+    await row('Colours from a file').getByRole('button', { name: 'Load a theme file…' }).click()
+    await wait(1200)
+  }
+  try {
+    await electron.evaluate((_electron, dir) => {
+      const g = globalThis
+      g.qaRealDialogs = { open: g.nativeDialog.showOpenDialog, save: g.nativeDialog.showSaveDialog }
+      g.nativeDialog.showSaveDialog = async (...args) => ({ canceled: false, filePath: `${dir}/${args.find((one) => one && typeof one === 'object' && 'defaultPath' in one)?.defaultPath ?? 'saved'}` })
+      g.nativeDialog.showOpenDialog = async () => ({ canceled: false, filePaths: [g.qaPick] })
+    }, themeDir)
+    await row('Colours from a file').scrollIntoViewIfNeeded()
+    await row('Colours from a file').getByRole('button', { name: 'Get a starter file…' }).click()
+    const starter = join(themeDir, 'my-theme.json')
+    await until(async () => existsSync(starter))
+    let parsed = null
+    try { parsed = JSON.parse(readFileSync(starter, 'utf8')) } catch {}
+    check('Colours from a file: "Get a starter file…" saves a JSON theme with bg, ink and accent', !!parsed && ['bg', 'ink', 'accent'].every((key) => /^#[0-9a-f]{6}$/i.test(parsed[key] ?? '')), JSON.stringify(parsed))
+    await loadTheme(starter)
+    const harbour = await wornColours()
+    check('…loaded back, the starter is the window\'s theme: its page, words and accent, and its tile lit', harbour.bg === 'rgb(16, 32, 43)' && harbour.ink === 'rgb(227, 235, 240)' && harbour.accent === 'rgb(79, 179, 191)' && (await lit()) === 'custom-harbour', JSON.stringify({ ...harbour, lit: await lit() }))
+    const css = join(themeDir, 'ember.css')
+    writeFileSync(css, ':root {\n  --bg: #2a1712;\n  --ink: #f4e6dc;\n  --accent: #e0703c;\n}\n')
+    await loadTheme(css)
+    const ember = await wornColours()
+    check('…a CSS theme file, loaded, is the window\'s theme, named after its file', ember.bg === 'rgb(42, 23, 18)' && ember.ink === 'rgb(244, 230, 220)' && ember.accent === 'rgb(224, 112, 60)' && (await lit()) === 'custom-ember', JSON.stringify({ ...ember, lit: await lit() }))
+    const noAccent = join(themeDir, 'no-accent.json')
+    writeFileSync(noAccent, JSON.stringify({ name: 'No accent', bg: '#ffffff', ink: '#111111' }))
+    await loadTheme(noAccent)
+    const refused = await toasts()
+    const still = await wornColours()
+    check('…a file with no accent is refused, saying accent is missing, and the theme worn stays', /missing accent/.test(refused) && still.bg === ember.bg && (await lit()) === 'custom-ember' && !(await h.locator('[data-theme-tile="custom-no-accent"]').count()), JSON.stringify({ refused, still }))
+    // Put back: both taken out, the first tile worn again.
+    for (const name of ['Harbour', 'ember']) { await row('Colours from a file').getByRole('button', { name: `Remove ${name}` }).click().catch(() => {}); await wait(400) }
+    await h.locator(`[data-theme-tile="${first}"]`).first().click(); await wait(900)
+  } finally {
+    await electron.evaluate(() => { const g = globalThis; if (g.qaRealDialogs) Object.assign(g.nativeDialog, { showOpenDialog: g.qaRealDialogs.open, showSaveDialog: g.qaRealDialogs.save }) }).catch(() => {})
+    rmSync(themeDir, { recursive: true, force: true })
+  }
+
   // ── Appearance: the little pictures of quick capture play every time the pointer comes onto their row, its words
   // included, not only onto the picture (the owner, 15 Dec: "neither works every time just sometimes"). ──
   const panelWidths = () => h.evaluate(async () => {
@@ -204,6 +322,25 @@ try {
   await row('Side panel in quick capture').scrollIntoViewIfNeeded()
   const plays = [await playsOnRow(), await playsOnRow()]
   check('…the “Side panel in quick capture” picture plays each time the pointer comes onto its row\'s words', plays.every((one) => one > 40), JSON.stringify(plays))
+
+  // ── Appearance: a long tip with Motion off. Its words cannot glide, so they wrap inside the tip, every one of them
+  // shown; they stopped at "…" (16 Dec frames: "Off to start: quick capture is the box alone. ⌘\ in quic…"). ──
+  const motionWas = await on('Motion')
+  if (motionWas) (await switchOf('Motion').click(), await wait(500))
+  await row('Side panel in quick capture').scrollIntoViewIfNeeded()
+  await row('Side panel in quick capture').locator('[data-setting-more]').hover()
+  await until(() => shown('[data-slot="tooltip-content"]'), 3000)
+  await wait(300)
+  const stillTip = await h.evaluate(() => {
+    const tip = [...document.querySelectorAll('[data-slot="tooltip-content"]')].find((one) => one.getBoundingClientRect().height > 0)
+    if (!tip) return null
+    const box = tip.getBoundingClientRect()
+    const cut = [tip, ...tip.querySelectorAll('*')].filter((one) => one.scrollWidth > one.clientWidth + 1).length
+    return { text: tip.textContent.replace(/\s+/g, ' ').trim(), cut, inside: box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight }
+  })
+  check('…with Motion off, the “Side panel in quick capture” row\'s “?” tip shows its whole sentence, wrapped, inside the window', !!stillTip && stillTip.cut === 0 && stillTip.inside && /hides it too\.$/.test(stillTip.text), JSON.stringify(stillTip))
+  await h.locator('[data-section="Appearance"]').first().hover(); await wait(400)
+  if (motionWas) (await switchOf('Motion').click(), await wait(500))
 
   // ── Appearance: the "Dino run" sample reaching its flag (item 10): it arrives, lands, and only then sits by the flag;
   // it never sits in the air, never steps back. Read every 50 ms as its loop fills, the pointer resting on it (awake).
@@ -236,6 +373,61 @@ try {
 
   const bars = [...new Set(frames.map((one) => one.bar))]
   check('…and the page around it holds still while it runs: the bar keeps its place and width', bars.length === 1, JSON.stringify(bars))
+
+  // ── The "Dino run" and "Lightsaber" samples, drawn with care (the owner, 16 Dec: "increase the fidelity and premium
+  // feeling of the dino and lightsaber animations. make them feel less cheap"). Read every frame the window draws,
+  // capped in time. The dinosaur runs a real cycle (four poses on the ground and the tucked one in the air: five places
+  // on its strip), kicks up dust, and its ground's uneven scatter slides by; every step of the run is by whole grid
+  // pixels. The blade, at each step of the sample, eases out of the hilt over three frames or more, fast then slow,
+  // its bloom flickering and its light on the hilt.
+  await until(async () => !(await frame()).flag, 7000)
+  const run = await dino.evaluate((el) => new Promise((done) => {
+    const at = (sel, prop) => { const one = el.querySelector(sel); return one ? getComputedStyle(one)[prop] : null }
+    const pu = parseFloat(getComputedStyle(el).getPropertyValue('--pu'))
+    const out = []
+    const ends = performance.now() + 1800
+    const stop = setTimeout(() => done(out), 2800)
+    const tick = () => {
+      out.push({ strip: at('.pb-run', 'transform'), dust: at('.pb-dust', 'opacity'), ground: at('.pb-ground', 'transform'), pu })
+      if (performance.now() < ends) requestAnimationFrame(tick)
+      else (clearTimeout(stop), done(out))
+    }
+    requestAnimationFrame(tick)
+  }))
+  const strips = [...new Set(run.map((one) => one.strip).filter(Boolean))]
+  const whole = strips.every((one) => { const x = one === 'none' ? 0 : Number(/matrix(?:3d)?\(([^)]*)\)/.exec(one)?.[1].split(',').at(one.startsWith('matrix3d') ? 12 : 4) ?? 0); return Math.abs(x / run[0].pu - Math.round(x / run[0].pu)) < 0.01 })
+  const dusts = new Set(run.map((one) => one.dust).filter((one) => one !== null))
+  const grounds = new Set(run.map((one) => one.ground).filter(Boolean))
+  check('Appearance: the "Dino run" sample runs a real cycle by whole pixels, kicks up dust, and its ground slides by',
+    run.length > 20 && strips.length >= 5 && whole && dusts.size >= 3 && grounds.size >= 10, JSON.stringify({ frames: run.length, strips, whole, dust: [...dusts], ground: grounds.size }))
+
+  const saber = h.locator('[data-loop-bar="saber"]').first()
+  await saber.hover()
+  const blade = await saber.evaluate((el) => new Promise((done) => {
+    const out = []
+    const ends = performance.now() + 1600
+    const stop = setTimeout(() => done(out), 2600)
+    const tick = () => {
+      const fill = el.querySelector('[data-bar-fill]')
+      const bloom = el.querySelector('.pb-bloom')
+      out.push({ x: fill ? new DOMMatrix(getComputedStyle(fill).transform).m41 : null, bloom: !!bloom && bloom.getAnimations().some((one) => one.playState === 'running'), spill: Number(el.querySelector('.pb-spill')?.style.opacity ?? 0) })
+      if (performance.now() < ends) requestAnimationFrame(tick)
+      else (clearTimeout(stop), done(out))
+    }
+    requestAnimationFrame(tick)
+  }))
+  // Each step out of the hilt: a run of frames that each moved the blade on, read from its first move to its last.
+  const steps = []
+  let now = []
+  for (let i = 1; i < blade.length; i++) {
+    const moved = blade[i].x !== null && blade[i - 1].x !== null ? blade[i].x - blade[i - 1].x : 0
+    if (moved > 0.01) now.push(moved)
+    else if (now.length) (steps.push(now), (now = []))
+  }
+  if (now.length) steps.push(now)
+  const eased = steps.filter((one) => one.length >= 3 && one[0] > one[one.length - 1] * 2)
+  check('Appearance: the "Lightsaber" sample\'s blade eases out of the hilt over three frames or more, fast then slow, flickering and lighting its hilt',
+    eased.length > 0 && blade.some((one) => one.bloom) && blade.some((one) => one.spill === 1), JSON.stringify({ frames: blade.length, steps: steps.map((one) => one.map((d) => Math.round(d * 100) / 100)), bloom: blade.some((one) => one.bloom), spill: blade.some((one) => one.spill === 1) }))
 
   // ── What comes back to you: goals on Home ──
   await openSettings()
@@ -379,6 +571,42 @@ try {
   await goKeys(['g', 'i'])
   check('…Reset, and G I goes to the Inbox again', (await pageId()) === 'inbox', await pageId())
 
+  // ── Appearance: the sidebar's look, both ways, with Writing hidden first (the owner, 16 Dec: "ive switched to the
+  // haligtree sidebar. where did my notes and writing go?"). Writing hidden from its row's right-click in the Haligtree
+  // look; "Notes first" draws Writing's tree as the sidebar all the same; "Haligtree" again must bring Writing's row back
+  // (picking a look switches Writing on), and its row opens Writing. Notes first drew it whatever its switch said, so the
+  // switch stayed off unseen and Haligtree took Writing away.
+  const writingRow = () => h.locator('aside nav button[data-side-row][aria-label="Writing"]').first()
+  const lookNow = async () => (await h.evaluate(() => window.api.haligtree('settings'))).sidebarLook ?? 'haligtree'
+  const pickSidebarLook = async (look) => {
+    await openSettings()
+    await section('Appearance')
+    const choice = h.locator(`[data-choices="Sidebar look"] [data-choice="${look}"]`).first()
+    await choice.scrollIntoViewIfNeeded()
+    await choice.click()
+    await until(async () => (await lookNow()) === look)
+    await wait(1200)
+  }
+  if ((await lookNow()) !== 'haligtree') await pickSidebarLook('haligtree')
+  await h.keyboard.press('Escape')
+  await writingRow().click({ button: 'right' })
+  await h.getByRole('menuitem', { name: 'Hide from the sidebar' }).first().click()
+  await until(async () => !(await writingRow().isVisible().catch(() => false)))
+  check('Sidebar look: Writing hidden from its row\'s right-click is gone from the Haligtree sidebar', !(await writingRow().isVisible().catch(() => false)))
+  await pickSidebarLook('notes')
+  await h.keyboard.press('Escape'); await wait(600)
+  const notesTree = await h.evaluate(() => [...document.querySelectorAll('[data-side-tab-tree="articles"] button')].filter((one) => one.getBoundingClientRect().height > 0).length)
+  check('…"Notes first" picked in Settings: Writing\'s folders and pages are the sidebar', notesTree > 0, `${notesTree} rows in Writing's tree`)
+  await pickSidebarLook('haligtree')
+  await h.keyboard.press('Escape')
+  const writingBack = await until(() => writingRow().isVisible(), 4000)
+  check('…"Haligtree" picked again: Writing\'s row is back in the sidebar', writingBack, JSON.stringify(await h.evaluate(() => [...document.querySelectorAll('aside nav button[data-side-row]')].map((one) => one.getAttribute('aria-label')).filter(Boolean).slice(0, 12))))
+  if (writingBack) {
+    await writingRow().click()
+    await until(async () => (await pageId()) === 'articles')
+    check('…and pressing it opens Writing, its pages listed', (await pageId()) === 'articles' && (await h.locator('[data-page] [data-row]').count()) > 0, await pageId())
+  }
+
   // ── Import and backups: unused files ──
   await openSettings()
   await section('Import and backups')
@@ -433,6 +661,94 @@ try {
   }, rightScroller)
   check('Settings › Writing in the right half of a split, wheeled to its end: its last row stands whole above the pane\'s foot, clear of “Top” and “New”',
     splitSettings && foot.atEnd && !!foot.row && foot.rowBottom > 0 && foot.rowBottom <= foot.paneBottom - 8 && !foot.underNew && !foot.underTop, JSON.stringify({ splitSettings, ...foot }))
+
+  // ── Every picker of picture tiles in Settings (themes, looks, cards, the sidebar, quick capture, Review…), in every
+  // section: each picture stands in the middle of its tile (what it draws, measured by what paints, within 2 px), and
+  // no row of tiles ends with one alone at any width from narrow to wide (the owner, 16 Dec, of “Dim all but…”: “its
+  // not weird to you that this is not centered etc?”, its sample pinned top left and “Paragraph” alone on a second
+  // row). ──
+  await openSettings()
+  const sectionNames = await h.evaluate(() => [...new Set([...document.querySelectorAll('[data-section]')].map((one) => one.getAttribute('data-section')))])
+  const offCentre = []
+  const lone = []
+  let pickers = 0
+  const pageWidths = []
+  for (const name of sectionNames) {
+    await section(name)
+    const found = await h.evaluate(async () => {
+      const frame = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 40))))
+      const grids = [...document.querySelectorAll('[data-choices], [data-theme-tiles]')].filter((one) => one.getBoundingClientRect().height > 0)
+      const off = []
+      const alone = []
+      // What a picture draws: its painted boxes, pictures and words, inside the tile.
+      const ink = (tile) => {
+        const box = tile.getBoundingClientRect()
+        let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity
+        const add = (one) => {
+          const L = Math.max(one.left, box.left + 1), T = Math.max(one.top, box.top + 1), R = Math.min(one.right, box.right - 1), B = Math.min(one.bottom, box.bottom - 1)
+          if (R - L < 0.5 || B - T < 0.5) return
+          l = Math.min(l, L); t = Math.min(t, T); r = Math.max(r, R); b = Math.max(b, B)
+        }
+        // What a box clipping its overflow cuts off is not drawn: a bar's fill slid off its left end, a blurred picture
+        // scaled past its frame. Read inside every such box between it and the tile, and nothing under one that is clear.
+        const seen = (el) => {
+          let shown = el.getBoundingClientRect()
+          for (let up = el; up && up !== tile; up = up.parentElement) {
+            const look = getComputedStyle(up)
+            if (Number(look.opacity) === 0) return null
+            if (up !== el && look.overflow !== 'visible') {
+              const clip = up.getBoundingClientRect()
+              shown = { left: Math.max(shown.left, clip.left), top: Math.max(shown.top, clip.top), right: Math.min(shown.right, clip.right), bottom: Math.min(shown.bottom, clip.bottom) }
+            }
+          }
+          return shown
+        }
+        const within = (el, one) => { const clip = seen(el); return clip && add({ left: Math.max(one.left, clip.left), top: Math.max(one.top, clip.top), right: Math.min(one.right, clip.right), bottom: Math.min(one.bottom, clip.bottom) }) }
+        for (const el of tile.querySelectorAll('*')) {
+          const look = getComputedStyle(el)
+          if (look.display === 'none' || look.visibility === 'hidden') continue
+          const inSvg = el.closest('svg') && el.tagName.toLowerCase() !== 'svg'
+          const paints = /^(svg|img|canvas|video)$/i.test(el.tagName) || look.backgroundImage !== 'none' || !/rgba\(.*,\s*0\)$|transparent/.test(look.backgroundColor) || parseFloat(look.borderTopWidth) > 0 || parseFloat(look.borderLeftWidth) > 0
+          if (paints && !inSvg) within(el, el.getBoundingClientRect())
+          for (const node of el.childNodes) if (node.nodeType === 3 && node.textContent.trim()) { const range = document.createRange(); range.selectNodeContents(node); for (const one of range.getClientRects()) within(el, one) }
+        }
+        return l === Infinity ? null : { dx: Math.round(((l + r) / 2 - (box.left + box.right) / 2) * 10) / 10, dy: Math.round(((t + b) / 2 - (box.top + box.bottom) / 2) * 10) / 10 }
+      }
+      for (const grid of grids) {
+        const label = grid.getAttribute('data-choices') ?? 'Theme'
+        for (const tile of grid.querySelectorAll(':scope > * [data-preview]')) {
+          const at = ink(tile)
+          if (at && (Math.abs(at.dx) > 2 || Math.abs(at.dy) > 2)) off.push(`${label} › ${tile.parentElement?.textContent?.trim().slice(0, 30)}: ${at.dx},${at.dy}`)
+        }
+        // From narrow to wide: the tiles in a row, read once the grid has been laid out at that width.
+        const count = grid.children.length
+        const was = grid.style.width
+        for (const width of [220, 260, 300, 340, 380, 420, 480, 540, 600, 680]) {
+          grid.style.width = `${width}px`
+          await frame()
+          const across = getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length
+          if (across > 1 && count > across && count % across === 1) alone.push(`${label} at ${width}px: ${count} in rows of ${across}`)
+        }
+        grid.style.width = was
+        await frame()
+      }
+      // Page width: each picture's words as wide as that width really is in the owner's window, so each is clearly
+      // wider than the one before (the owner, 16 Dec: "look very similar, maybe make narrow narrower").
+      const widths = [...document.querySelectorAll('[data-choices="Page width"] [data-preview]')].map((tile) => {
+        const words = tile.querySelector('[data-words-column]')
+        return words ? Math.round((words.getBoundingClientRect().width / words.parentElement.getBoundingClientRect().width) * 1000) / 10 : null
+      })
+      return { pickers: grids.length, off, alone, widths }
+    })
+    pickers += found.pickers
+    offCentre.push(...found.off.map((one) => `${name}: ${one}`))
+    lone.push(...found.alone.map((one) => `${name}: ${one}`))
+    if (found.widths.length) pageWidths.push(...found.widths)
+  }
+  check('…Page width\'s pictures: Narrow, Wide and Full each clearly wider than the one before (by 18% of the little page or more; by eye they were 56, 78, 94)',
+    pageWidths.length === 3 && pageWidths.every((one) => one !== null) && pageWidths[1] - pageWidths[0] >= 18 && pageWidths[2] - pageWidths[1] >= 18, JSON.stringify(pageWidths))
+  check('Settings: every tile picker\'s picture stands in the middle of its tile, within 2 px', pickers > 10 && offCentre.length === 0, `${pickers} pickers; ${offCentre.length} off: ${offCentre.join(' | ')}`)
+  check('…and no row of tiles ends with one alone, at any width', pickers > 10 && lone.length === 0, `${lone.length}: ${lone.join(' | ')}`)
 
   check('no page errors along the way', c.errors.filter((one) => one.includes('PAGEERROR')).length === 0, c.errors.join(' | ').slice(0, 300))
 } catch (error) {

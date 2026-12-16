@@ -11,6 +11,7 @@ import { GrainFill, PAPER_INK, drawingFor } from './grain'
 import { sourceOf } from '../../../../main/moment-source'
 import type { Moment as MainMoment } from '../../../../main/celebrate'
 import { Tip, toast } from './ui'
+import { working } from './beam'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { readingNow } from '@/lib/read-aloud'
 

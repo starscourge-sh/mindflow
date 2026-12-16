@@ -548,8 +548,6 @@ const DEFAULTS = {
   transcribeAsYouRecord: false,
   // The Journal's "Speak" keeps its recording after the words, as one quiet line (spoken-entry.tsx). Off to start: the words are what is kept.
   keepSpokenRecording: false,
-  // A transcript's ums, uhs and doubled words taken out by rules (lib/fillers.ts); the words as said stay one Undo away. On to start.
-  tidyTranscripts: true,
   // Talk to type: hold a key in any text field and what you say is typed at the caret (main/dictation.ts).
   talkToType: true,
   // The key held (or tapped, with talkTaps) to talk: ⌥Space, or the right-hand ⌥ alone.
@@ -596,8 +594,10 @@ const DEFAULTS = {
   spotlight: true,
   // Apple Intelligence in Review and the reader (understand.ts): answers checked by meaning, hints, cards from a chapter.
   aiStudy: true,
-  // Hal AI guesses a genre for each book with none of its own, kept apart and shown as its guess on the Books page (reading-genres.ts). Off until asked; Mac only.
-  suggestGenres: false,
+  // Hal AI guesses a genre for each book with none of its own, kept apart and shown as its guess on the Books page (reading-genres.ts). On to start (the owner, 16 Dec: "turn it on by default"); Mac only.
+  suggestGenres: true,
+  // Hal AI's genre written as the book's own for one with none, marked as set by Hal AI, never over the person's (reading-genres.ts). Off until asked.
+  genresForMe: false,
   // Long names made short by Apple Intelligence as each note or task is made, the long one kept (long-names.ts). Off until asked.
   nameLong: false,
   // A shorter name offered under a long note, from Hal AI (note-offers.tsx), on its own switch: “Notes first” turns the
@@ -621,8 +621,6 @@ const DEFAULTS = {
   todayCap: 3,
   /** Words to write each day, for Today's "120 of 500 words today" line that fills as you write; 0 for none. */
   writeTarget: 0,
-  /** A deep, full thock for every key you write with (lib/sound.ts thock): off until turned on in Settings › Writing. */
-  typingSound: false,
   /** Today's "2 of 5 done", its hours planned and left, and the note past a short day: off until turned on in Settings. */
   dayHints: false,
   /** Carried over this many times, a task asks to be scheduled, dropped or moved to Someday. */
@@ -850,6 +848,10 @@ export const sleepChoice = (): Settings['sessionSleep'] => settings().sessionSle
 export const spotlightOn = (): boolean => settings().spotlight !== false
 export const aiStudyOn = (): boolean => settings().aiStudy !== false
 export const nameLongOn = (): boolean => settings().nameLong === true
+/** Settings' “Suggest a genre for books” (reading-genres.ts): Hal AI's guess shown beside a book with no genre. */
+export const suggestGenresOn = (): boolean => settings().suggestGenres !== false
+/** Settings' “Set the genre for me” (reading-genres.ts): Hal AI's genre written as the book's own where it has none. */
+export const genresForMeOn = (): boolean => settings().genresForMe === true
 export const focusToolsOn = (): boolean => settings().focusTools === true
 /** Quick capture keeps the words you had picked in the app in front (Settings, “Keep the words you had picked”). */
 export const pickedOn = (): boolean => settings().captureSelection === true
@@ -1829,8 +1831,8 @@ export function registerHaligtree(): void {
     if (patch.keys || 'focusTools' in patch) keysTold(settings().keys)
     // Spotlight's switch: notes put in or taken out now (spotlight.ts).
     if ('spotlight' in patch) app.emit('haligtree:spotlight')
-    // Genres guessed for the books with none: begun now, and every window's shelf shows or drops the guesses.
-    if ('suggestGenres' in patch) (app.emit('haligtree:suggest-genres'), changed())
+    // Genres guessed (or set) for the books with none: begun now, and every window's shelf shows or drops the guesses.
+    if ('suggestGenres' in patch || 'genresForMe' in patch) (app.emit('haligtree:suggest-genres'), changed())
     if ('mcp' in patch) patch.mcp ? startMcp(mcpBook) : stopMcp()
     if ('stickiesShown' in patch || 'stickiesFrosted' in patch) stickiesTold()
     if ('spellcheck' in patch || 'spellLanguages' in patch) spelling()

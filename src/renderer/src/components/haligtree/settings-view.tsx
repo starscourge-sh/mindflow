@@ -14,9 +14,10 @@ import { WorkdaySample } from './week-fit'
 import { lengthSaid } from '../../../../main/day-load'
 import { Children, createContext, isValidElement, useContext, useDeferredValue, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useStepped } from '@/lib/nav'
-import { PACKS, SCAPES, TICKS, scapeSample, type Scape, chime, click, setVolume, soundOn, step, thockSample, tickSample, typingOn, type PackName, type TickSound } from '@/lib/sound'
+import { PACKS, SCAPES, TICKS, scapeSample, type Scape, chime, click, setVolume, soundOn, step, tickSample, type PackName, type TickSound } from '@/lib/sound'
 import { NOTE_FONTS } from '@/lib/editor-setup'
-import { CalendarDays, Check, ChevronDown, FlaskConical, FolderPlus, Keyboard, Plus, RotateCcw, type LucideIcon } from 'lucide-react'
+import { CalendarDays, Check, ChevronDown, FlaskConical, FolderPlus, Image as ImageIcon, Keyboard, Pin, Play, Plus, RotateCcw, Shuffle, Star, type LucideIcon } from 'lucide-react'
+import { Input } from '@/components/ui/input'
 import { SecondZoneSetting } from './calendar-events'
 import InfoCircleIcon from '@/components/ui/info-circle-icon'
 import CameraIcon from '@/components/ui/camera-icon'
@@ -31,9 +32,7 @@ import { Slider } from '@/components/ui/slider'
 import { Switch as PlainSwitch } from '@/components/ui/switch'
 import { FitToMe } from './study'
 import { onboarding, tryWelcome, useOnboarding } from '@/lib/onboarding'
-import { useCaptures, inInboxWindow } from '../capture-list'
-import { appSizeOf, call, unloaded, useLive, haligtree, windowRootSize, type BackupStatus, type GiphyMedia, type GiphyPin, type Item, type MomentKind, type Settings } from '@/lib/haligtree'
-import { wearFinish } from './review-toolbar'
+import { appSizeOf, call, useLive, haligtree, windowRootSize, type BackupStatus, type GiphyMedia, type GiphyPin, type Item, type MomentKind, type Settings } from '@/lib/haligtree'
 import { Chips } from './display'
 import { BACK_KINDS, backAll, backPerWeek, backSaid, type BackKind, type BackLevel } from '../../../../main/come-back'
 import { setBack } from '@/lib/come-back'
@@ -49,7 +48,7 @@ import { SoundPacks } from './sound-packs'
 import { FontPicker } from './font-picker'
 import { TEXT_SIZES } from '@/lib/editor-setup'
 import { SCRUB, ScrubField } from '../pdf/scrub-field'
-import { BackToTop, Kbd, Rolling, Tip, ask, jumpTo, listEnd, quietly, refuse, stopJob, toast, useSmooth, waiting, whyFailed } from './ui'
+import { BackToTop, MoreBelow, Kbd, Rolling, Tip, ask, jumpTo, listEnd, quietly, refuse, stopJob, toast, useSmooth, waiting, whyFailed } from './ui'
 import { PermissionCount, PermissionRows, usePermissions } from './permissions'
 import { working } from './beam'
 import { Term } from './term'
@@ -57,10 +56,10 @@ import { Button } from '@/components/ui/button'
 import { Orb } from './orb'
 import { LINGER } from './getting-started'
 import { tryCelebration } from './celebrate'
-import { GrainFill, PAINTED } from './grain'
+import { drawingFor, GrainFill, PAINTED } from './grain'
 import { PageContents } from './page-contents'
 import { SectionSearch, SectionTabs } from './section-tabs'
-import { ReaderCard, ShelfCover, StampLedger, sinceSaid, type Facts } from './reader-card'
+import { ReaderCard, StampLedger, sinceSaid, type Facts } from './reader-card'
 import { StartFresh } from './start-fresh'
 import { BarCustomize } from './bar-choice'
 import { BoxDimPreview, HideButtonsPreview, OneLinePreview, SidePanelPreview } from './capture-previews'
@@ -86,7 +85,7 @@ import { RECORDING_KINDS, recordAll } from '@/lib/recordings'
 import { SANDBOX, enterSandbox, leaveSandbox, startSandboxOver } from '@/lib/sandbox'
 import { HoldButton } from './hold-button'
 import { SiteBlockField, openAutomation, useBlockRefused } from './site-block-field'
-import { HUES, askBook, askCards, bookCardNow, bookCardOf, deleteBook, moveBook, newBook, renameBook, switchBook, useShelf, type Book } from '@/lib/books'
+import { HUES, askBook, askCards, bookCardNow, bookCardOf, deleteBook, markInk, moveBook, newBook, renameBook, switchBook, useShelf, type Book } from '@/lib/books'
 import { SortableList, SortableRow } from './sortable'
 import { BookMark, bookMenu } from './books'
 import { RowMenu, openFromGrip } from './row-menu'
@@ -98,7 +97,7 @@ import { backedUpAgo, chooseBackupFolder } from '@/lib/backups'
 import { TimeField } from './time-field'
 import { LongNamesSetting, RecordingNames } from './long-names'
 import { MOOD_INK } from './mood'
-import { AccentSwatches, barChoices, BlurSample, boxPlaceChoices, boxScreenChoices, Choices, citeModeChoices, citeStyleChoices, Column, COLUMN_OF, CountSample, DarkFrame, DatesSample, DayHintsSample, DimLinesSample, dockChoices, FoldSample, handChoices, LineJumpSample, LineNumbersSample, ListPictureSample, LockSample, meaningChoices, MotionSample, OffersSample, paperChoices, pictureSizeChoices, propsPlaceChoices, saveStarterTheme, SidebarLookChoice, SidebarSideChoice, SidebarStyleChoice, TalkSample, ThemeFileGuide, ThemeTiles, ThoughtBarSample, TidySample, timerShowsChoices, TimeGoneSample, TempusSample, TitleTopSample, TranscribeSample, TypePauseSample, TypewriterSample, TypingSample, widthChoices, Win, Words } from './settings-show'
+import { AccentSwatches, barChoices, BlurSample, boxPlaceChoices, boxScreenChoices, Choices, citeModeChoices, citeStyleChoices, Column, COLUMN_OF, CountSample, DarkFrame, DatesSample, DayHintsSample, DimLinesSample, dockChoices, FoldSample, handChoices, LineJumpSample, LineNumbersSample, ListPictureSample, LockSample, meaningChoices, MotionSample, OffersSample, paperChoices, pictureSizeChoices, propsPlaceChoices, saveStarterTheme, SidebarLookChoice, SidebarSideChoice, SidebarStyleChoice, TalkSample, ThemeFileGuide, ThemeTiles, ThoughtBarSample, timerShowsChoices, TimeGoneSample, TempusSample, TitleTopSample, TranscribeSample, TypePauseSample, TypewriterSample, widthChoices, Win, Words } from './settings-show'
 import { useDeskAway } from '@/lib/desk-away'
 import { BookOpen as BookHeart, Brain, HardDrive, CircleHelp as LifeBuoy, ListTodo as ListChecks, Camera as Mountain, Brush as Palette, Pencil as PenLine, Sparkles, Volume2, X } from '@/components/ui/icons'
 import { APP_NAME, OLDER_CAPTURES } from '../../../../main/name'
@@ -692,7 +691,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
   // Asked for the reader card or a book, or for what Home shows of your goals: its section, with no search hiding
   // it, and for the goals the row brought into view.
   useEffect(() => {
-    const row = asked === 'reader-card' || asked?.startsWith('book') ? ['Your book', ''] : asked === 'goals-home' ? ['What comes back to you', 'Goals on Home'] : asked === 'come-back' ? ['What comes back to you', 'Gems'] : asked === 'start-fresh' ? ['Your book', 'Archive almost everything'] : asked === 'selection-bar' ? ['Appearance', 'Buttons'] : null
+    const row = asked === 'reader-card' || asked?.startsWith('book') ? ['Your book', ''] : asked === 'goals-home' ? ['What comes back to you', 'Goals on Home'] : asked === 'come-back' ? ['What comes back to you', 'Gems'] : asked === 'start-fresh' ? ['Your book', 'Archive almost everything'] : asked === 'selection-bar' ? ['Appearance', 'Buttons'] : asked === 'long-names' ? ['Writing', 'Name long notes for me'] : asked === 'recording-names' ? ['Review', 'Hal AI'] : null
     if (!row) return
     setQuery('')
     setSection(row[0])
@@ -1006,10 +1005,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           </Setting>
           <Setting title="Dim all but…" note="While you write, all but the line, sentence or paragraph you are on fades back." more="The line: everywhere you write more than one line (notes, the Journal and quick capture). The sentence or paragraph: in the quiet room, whose Tools choose it too. Click away, select a stretch or read, and the whole page is back." keywords="dim focus mode focus on current line sentence paragraph fade iA writer concentrate writing distraction"
             below={<Choices label="Dim all but" options={([['off', 'Nothing'], ['line', 'Line'], ['sentence', 'Sentence'], ['paragraph', 'Paragraph']] as const).map(([id, label]) => ({ id, label, show: <DimLinesSample on={id !== 'off'} /> }))} on={(id) => id === dimAll} pick={(id) => setFocus(id as Focus)} />} />
-          <Setting off={!settings.sounds && <Needs what="Sounds" turnOn={() => set({ sounds: true })} />} title="Typing sounds" note="A deep, soft thock for every key as you write." more="Lower for the space bar and Return. Only where you write: notes, the Journal and quick capture, never in search or a field. Point at the picture to hear it." keywords="typing sound sounds keyboard key keys thock click clack mechanical typewriter writing">
-            <TypingSample on={settings.typingSound === true && settings.sounds} />
-            <Switch aria-label="Typing sounds" disabled={!settings.sounds} checked={settings.typingSound === true} onCheckedChange={(typingSound) => (typingOn(typingSound), typingSound && thockSample(), set({ typingSound }))} />
-          </Setting>
           <Setting title="Words to write each day" note="Today shows a line that fills as you write toward it." more="Counted as Stats counts your writing: only words you add here, never an import. Starts again each morning. At 0, no line." keywords="session target word count goal words today write writing daily target progress">
             <SettingSlider min={0} max={3000} step={50} rest={0} value={settings.writeTarget ?? 0} onSave={(writeTarget) => set({ writeTarget })} />
             <span className={SLIDER_VALUE}><Rolling text={settings.writeTarget ? `${num(settings.writeTarget)} words` : 'None'} /></span>
@@ -1275,7 +1270,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Grades" note="How you answer once a card is turned over." more="Four out of the box, as Anki shows them. Two is what many people end up using: Forgot when you hesitated at all, Got it when it came. With two, the keys 2 and 4 still give Hard and Easy, as in Anki." keywords="grade buttons again hard good easy forgot got it two four anki"
             below={<Choices label="Grades" options={gradeChoices} on={(id) => id === String(settings.grades ?? 4)} pick={(id) => set({ grades: Number(id) as 2 | 4 })} />} />
           <StudyAiSetting on={settings.aiStudy !== false} set={(aiStudy) => set({ aiStudy })} />
-          <GenreSetting on={settings.suggestGenres === true} set={(suggestGenres) => set({ suggestGenres })} />
+          <GenreSetting on={settings.suggestGenres !== false} set={(suggestGenres) => set({ suggestGenres })} forMe={settings.genresForMe === true} setForMe={(genresForMe) => set({ genresForMe })} />
           <Setting title="Review reminder" note="A reminder at the time you pick, when cards are due." more="A small card in the corner, like “12 cards, about 6 minutes” (a Mac notification when the screen is locked). Clicking it opens Review. Once a day, never in quiet hours or safe mode. Miss a day and nothing is owed: the cards wait." keywords="review reminder notification study time daily">
             {settings.reviewReminder && (
               <TimeField label="Reminder time" value={settings.reviewReminder} onChange={(reviewReminder) => set({ reviewReminder })} />
@@ -1381,10 +1376,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             below={<TranscribeSample on={settings.transcribeAsYouRecord === true} />}>
             <Switch checked={settings.transcribeAsYouRecord === true} onCheckedChange={(transcribeAsYouRecord) => set({ transcribeAsYouRecord })} />
           </Setting>
-          <Setting title="Tidy transcripts" note="A transcript leaves out the ums, uhs and words said twice; the rest stays exactly as you said it." more="By plain rules on this Mac, no AI. When a recording is first written out, Undo on its notice puts the words back exactly as said." keywords="transcript tidy filler um uh repeated words clean speech voice note"
-            below={<TidySample on={settings.tidyTranscripts !== false} />}>
-            <Switch checked={settings.tidyTranscripts !== false} onCheckedChange={(tidyTranscripts) => set({ tidyTranscripts })} />
-          </Setting>
           <Setting title="Keep the recording with the words" note="When you speak on a Journal day, the sound is kept too, as one quiet line after what you said." more="Off, only your words are kept: what you said is written on the page and the sound is let go. On, “Recording · 2:14” follows the words and plays them back when clicked." keywords="speak journal recording audio keep voice sound dictation spoken entry"
             below={<p data-keep-recording-sample className="mt-2 text-sm text-muted-foreground">{settings.keepSpokenRecording === true ? 'Recording · 2:14' : 'Only the words'}</p>}>
             <Switch data-keep-spoken-recording checked={settings.keepSpokenRecording === true} onCheckedChange={(keepSpokenRecording) => set({ keepSpokenRecording })} />
@@ -1477,6 +1468,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
       </DarkFrame.Provider></Shown.Provider>
       </Query.Provider>
       </div>
+      <MoreBelow target={scroller} />
       <BackToTop target={scroller} />
       </div>
     </section>
@@ -1529,8 +1521,6 @@ function HomeGoalRows({ settings }: { settings: Settings }): React.JSX.Element {
 }
 
 /** A book's row, as System Settings lists users: its mark, its name over one quiet fact, and at the right only “Open” and its “…”. */
-/** The open book's cover above the list: the card scaled to a label 44px tall (labelOf takes 4px each side). */
-const THUMB = { wide: 42, high: 52, thick: 4, board: 1, overhang: 0 }
 const BOOK_ROW = 'flex min-h-11 flex-wrap items-center gap-x-3 gap-y-2 py-1.5 pr-3 pl-4'
 const BOOK_KEYS = 'book books rename delete open switch colour color accent tint hue space arc vault workspace'
 
@@ -1640,9 +1630,13 @@ function BookRows({ asked, nonce = 0 }: { /** 'book:<id>', 'book-rename:<id>' or
         <RowMenu items={bookMenu(open, { rename: () => (setAsking(null), setNaming(open.id)), remove: () => (chime('open'), setAsking(open.id)), only: shelf.books.length < 2 })}>
           <div data-setting data-setting-title={open.name} data-setting-anchor={`book:${open.id}`} data-book-row={open.id} data-book-lead aria-current="true"
             className="mb-3 flex min-h-16 items-center gap-3 px-1">
-            {/* A small cover of its card, never a second full book: "Your card" above already stands it in 3D. */}
-            <span aria-hidden data-book-thumb className="relative h-11 w-[30px] shrink-0 overflow-hidden rounded-[3px] bg-[#fffbea] shadow-[0_0_0_0.5px_rgb(50_30_10/0.42),0_1px_3px_rgb(0_0_0/0.25)]">
-              <ShelfCover name={open.name} size={THUMB} />
+            {/* A small cover drawn as a cover, not the card shrunk: the card's words at 44px were a blur nobody could read (the
+                owner, 16 Dec: "either remove or improve the look of this"). Its cloth in the book's colour, a darker spine
+                down the left, and its mark, the one every other book's row wears. "Your card" above stands it in 3D. */}
+            <span aria-hidden data-book-thumb className="relative flex h-11 w-8 shrink-0 items-center justify-center overflow-hidden rounded-r-[4px] rounded-l-[2px] shadow-[0_0_0_0.5px_rgb(0_0_0/0.28),0_1px_3px_rgb(0_0_0/0.22)]"
+              style={{ background: `color-mix(in oklab, ${markInk(open.color)} 22%, var(--background))` }}>
+              <span className="absolute inset-y-0 left-0 w-[5px]" style={{ background: `color-mix(in oklab, ${markInk(open.color)} 55%, var(--background))` }} />
+              <BookMark hue={open.color} className="ml-[5px] size-4" />
             </span>
             <span className="min-w-0 flex-1">
               {naming === open.id ? nameField(open) : <span title={open.name} className="block text-title font-semibold text-foreground"><Marked text={open.name} query={shown} /></span>}
@@ -1913,8 +1907,10 @@ async function loadThemeFile(refresh: () => void): Promise<void> {
   if (!picked) return
   const made = importTheme(picked.name, await picked.text())
   if (typeof made === 'string') return refuse(made, 'error')
-  refresh()
+  // Worn before the tiles are told: told first, they read the old theme as yours, so its tile stayed lit and leaving
+  // the tiles with "Preview on hover" put the old one back over the new.
   applyTheme(made.id)
+  refresh()
   chime('settled')
   toast(`Imported ${made.name} and switched to it`, () => (made.undo(), refresh()))
 }
@@ -2976,16 +2972,17 @@ function StudyAiSetting({ on, set }: { on: boolean; set: (on: boolean) => void }
 
 /**
  * “Suggest a genre for books” (main/reading-genres.ts), beside Hal AI's own switch: Hal AI guesses a genre for each book
- * with none, shown on the Books page as its guess, never as the person's. Off to start. Mac only, and only where Hal AI
- * is on this Mac: anywhere else nothing of it is drawn (as “Name long notes for me”). Its sample is a book's details row,
- * the guess in the quiet panel app-made words wear.
+ * with none, shown on the Books page as its guess, never as the person's. On to start (the owner, 16 Dec). Paired, as
+ * “Suggest names for long notes” is with “Name long notes for me”, with “Set the genre for me” (off to start): the guess
+ * written as the book's genre itself, marked as set by Hal AI, never over one the person gave. Mac only, and only where
+ * Hal AI is on this Mac: anywhere else nothing of it is drawn. Each sample is a book's details row as it would show.
  */
-function GenreSetting({ on, set }: { on: boolean; set: (on: boolean) => void }): React.JSX.Element | null {
+function GenreSetting({ on, set, forMe, setForMe }: { on: boolean; set: (on: boolean) => void; forMe: boolean; setForMe: (on: boolean) => void }): React.JSX.Element | null {
   if (!meets(useCaps(), 'ai') || !isMac()) return null
   return (
     <div data-mac-needs="ai">
       <Setting title="Suggest a genre for books" note="A book with no genre of its own gets Hal AI’s guess in its details on the Books page, for you to use or put aside."
-        more="Read on this Mac from the book’s title, author and first pages; nothing is sent anywhere. Each book is asked about once. A guess is never your genre until you press “Use it”. When three or more books share a guess, the Books page offers to make them a collection, once."
+        more="Read on this Mac from the book’s title, author and first pages; nothing is sent anywhere. Each book is asked about once. Unless “Set the genre for me” is on, a guess is never your genre until you press “Use it”. When three or more books share a guess, the Books page offers to make them a collection, once."
         keywords="genre books suggest guess hal ai apple intelligence collection shelf reading library">
         <span aria-hidden data-preview="genre-guess" className="flex h-9 w-40 items-center gap-1.5 rounded-md border bg-background px-2">
           <span className="text-[0.5294rem] text-muted-foreground">Genre</span>
@@ -2994,6 +2991,17 @@ function GenreSetting({ on, set }: { on: boolean; set: (on: boolean) => void }):
           </span>
         </span>
         <Switch aria-label="Suggest a genre for books" checked={on} onCheckedChange={set} />
+      </Setting>
+      <Setting title="Set the genre for me" note="A book or document with no genre gets Hal AI’s genre as its own, marked as set by Hal AI. One you gave is never changed."
+        more="Guesses already waiting are taken too. On the Books page each genre is a filter. To take one back, press “Not this” in the book’s details; that book is not asked about again."
+        keywords="genre books set auto automatic hal ai apple intelligence filter shelf reading library document pdf">
+        <span aria-hidden data-preview="genre-set" className="flex h-9 w-40 items-center gap-1.5 rounded-md border bg-background px-2">
+          <span className="text-[0.5294rem] text-muted-foreground">Genre</span>
+          <span className={`flex min-w-0 items-baseline gap-1 rounded-[4px] px-1 py-0.5 text-[0.5294rem] leading-[0.7647rem] transition-colors duration-200 ${forMe ? 'bg-foreground/[0.05]' : ''}`}>
+            {forMe ? <><b className="shrink-0 font-medium text-muted-foreground">Set by Hal AI</b><span className="truncate italic text-(--mf-muted-strong)">Gothic novel</span></> : <span className="text-muted-foreground">Add a genre</span>}
+          </span>
+        </span>
+        <Switch aria-label="Set the genre for me" checked={forMe} onCheckedChange={setForMe} />
       </Setting>
     </div>
   )

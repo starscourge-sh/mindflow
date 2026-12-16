@@ -453,48 +453,6 @@
   border-radius: 0 !important;
 }
 
-/* A book part way through (Home's Continue reading, picture-row.tsx): a bound book, not a flat print of its cover,
-   to the Settings book's standard (book-box.tsx). The hinge a cover bends at, a little in from the spine: shadow at
-   the spine, a lit ridge, the groove, then the board; a soft light falling across the board; and the block of pages
-   showing at the fore-edge and the foot, leaf on leaf, the book's own shadow under it (3 Dec pass: "flat").
-   Only here: Files' tiles hold no books now, the bound book kept for the
-   one row of books you are part way through (the owner, 5 Dec: "keep the book look only on continue reading"). */
-[data-book-face] {
-  --mf-leaf: #f4ecdb;
-  --mf-leaf-dark: color-mix(in srgb, var(--mf-leaf) 72%, #4a3a24);
-  --mf-leaf-mid: color-mix(in srgb, var(--mf-leaf) 86%, #4a3a24);
-  /* The block of pages: leaf on leaf out past the fore-edge, set in from the board top and foot (a hardcover's boards
-     overhang its pages), darker the further from the light; then the book's foot on the table and its cast shadow
-     (the owner, 5 Dec: "more realistic"). Shadows, not a pseudo-element: the cover clips what is drawn inside it. */
-  box-shadow:
-    1px 0 0 -1px var(--mf-leaf-dark),
-    2px 0 0 -2px var(--mf-leaf),
-    3px 0 0 -2px var(--mf-leaf-mid),
-    4px 0 0 -2px var(--mf-leaf),
-    5px 0 0 -2px var(--mf-leaf-mid),
-    6px 0 0 -2px var(--mf-leaf),
-    7px 0 0 -2px var(--mf-leaf-dark),
-    0 1px 1px rgb(0 0 0 / 0.35),
-    2px 3px 4px -1px rgb(0 0 0 / 0.3),
-    4px 14px 20px -10px rgb(0 0 0 / 0.55),
-    10px 8px 22px -12px rgb(0 0 0 / 0.35);
-}
-[data-book-face]::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    /* The spine and its hinge: shadow at the spine, a lit ridge, the groove, then the board. */
-    linear-gradient(to right, rgb(0 0 0 / 0.34) 0, rgb(0 0 0 / 0.08) 2%, rgb(255 255 255 / 0.26) 3.4%, rgb(0 0 0 / 0.2) 4.8%, rgb(0 0 0 / 0.05) 6.4%, transparent 9%),
-    /* The board's own edge: lit along the head, darker down the fore-edge and the foot. */
-    linear-gradient(to bottom, rgb(255 255 255 / 0.28) 0, transparent 1.2%),
-    linear-gradient(to left, rgb(0 0 0 / 0.22) 0, transparent 1.6%),
-    linear-gradient(to top, rgb(0 0 0 / 0.2) 0, transparent 1.4%),
-    /* Light falling across the board from the top left, the far corner in shade. */
-    linear-gradient(118deg, rgb(255 255 255 / 0.16) 0%, transparent 34%, transparent 66%, rgb(0 0 0 / 0.1) 100%);
-}
-
 /* Fit width means a reading width, as a note's column: a wide pane never blows a page up past it. */
 .pdf-reader .pdf-pages {
   max-width: 56rem;
@@ -2187,10 +2145,12 @@
   transition: transform 200ms cubic-bezier(0.42, 0, 0.58, 1);
 }
 
-/* The cover itself, flat, with the app's quiet shadow; the bound book is Continue reading's alone ([data-book-face]). */
-.pdf-book-cover > img,
-.pdf-book-cover > .pdf-book-blank {
+/* The cover itself, flat, with the app's quiet shadow, Continue reading's too (the owner, 16 Dec: "just show the plainer look"). */
+.pdf-book-cover > img {
   display: block;
+}
+.pdf-book-cover > img,
+.pdf-book-cover > .pdf-book-made {
   width: 100%;
   background-color: #fff;
   box-shadow: 0 0 0 1px var(--tt-border-color), 0 4px 12px rgb(0 0 0 / 0.1);
@@ -2216,13 +2176,46 @@
   object-position: bottom;
 }
 
-.pdf-book-blank {
+/* A book with no cover picture, made one (reading/book-card.tsx): its cloth, the title at the head, the author at the
+   foot, sized to the cover's own width so a small card and the details panel's large one read the same. */
+.pdf-book-made {
+  container-type: inline-size;
   display: flex;
   aspect-ratio: 2 / 3;
-  align-items: center;
-  justify-content: center;
-  color: var(--mf-muted);
-  background-color: var(--mf-surface);
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.5rem;
+  /* Against the cover's width (cqw here would be measured on the cover's own parent). */
+  padding: 14% 11% 12%;
+  overflow: hidden;
+}
+.pdf-book-made-title {
+  font-family: var(--mf-display);
+  font-size: clamp(0.75rem, 12.5cqw, 2rem);
+  font-weight: 500;
+  line-height: 1.12;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+.pdf-book-made-author {
+  font-family: var(--mf-display);
+  font-size: clamp(0.625rem, 9cqw, 1.5rem);
+  line-height: 1.15;
+  opacity: 0.75;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+/* Its cover on its way: the room held, nothing drawn in it. */
+.pdf-book-waiting {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
 }
 
 /* The few facts about the file, last: hairlines between even rows, labels quiet, values to the right. */

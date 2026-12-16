@@ -184,18 +184,26 @@ static NSArray<NSPasteboardType> *PictureTypes(void) {
 @end
 @implementation HTPhone
 - (NSView *)hitTest:(NSPoint)point { return nil; }
-- (BOOL)acceptsFirstResponder { return NO; }
+// It takes the keyboard while its menu is open: macOS enables “Take Photo” only for the first responder's chain, and the
+// page's own view takes no pictures, so every choice was grey with the phone listed (the owner, 16 Dec).
+- (BOOL)acceptsFirstResponder { return YES; }
 - (id)validRequestorForSendType:(NSPasteboardType)sendType returnType:(NSPasteboardType)returnType {
   if (!sendType && returnType && [PictureTypes() containsObject:returnType]) return self;
   return [super validRequestorForSendType:sendType returnType:returnType];
 }
-/** With no phone near macOS adds nothing: the menu says so, rather than open empty or not at all. */
+/** With no phone near macOS adds nothing: the menu says so, rather than open empty. macOS adds the phone a moment after
+ * the menu opens, so the menu is read once that has had its moment, never as it opens (it said "No iPhone or iPad
+ * nearby" over the owner's own iPhone, 16 Dec). */
 - (void)menuWillOpen:(NSMenu *)menu {
-  for (NSMenuItem *item in menu.itemArray) if (item.action == NSSelectorFromString(@"importFromDevice:")) return;
+  [self performSelector:@selector(sayNone:) withObject:menu afterDelay:0.6 inModes:@[NSEventTrackingRunLoopMode, NSDefaultRunLoopMode]];
+}
+- (void)sayNone:(NSMenu *)menu {
+  if (menu.numberOfItems > 0) return;
   NSMenuItem *none = [[NSMenuItem alloc] initWithTitle:@"No iPhone or iPad nearby" action:nil keyEquivalent:@""];
   none.enabled = NO;
   [menu addItem:none];
 }
+- (void)menuDidClose:(NSMenu *)menu { [NSObject cancelPreviousPerformRequestsWithTarget:self]; }
 - (BOOL)writeSelectionToPasteboard:(NSPasteboard *)board types:(NSArray<NSPasteboardType> *)types { return NO; }
 - (BOOL)readSelectionFromPasteboard:(NSPasteboard *)board {
   NSMutableArray<NSString *> *paths = [NSMutableArray array];
@@ -260,7 +268,11 @@ static napi_value IphoneMenu(napi_env env, napi_callback_info info) {
     windowNumber:window.windowNumber context:nil eventNumber:0 clickCount:1 pressure:1];
   NSMenu *menu = [[NSMenu alloc] initWithTitle:@"iPhone"];
   menu.delegate = phone;
+  NSResponder *was = window.firstResponder;
+  [window makeFirstResponder:phone];
   [NSMenu popUpContextMenu:menu withEvent:event forView:phone];
+  // The picture comes later, to this view as the requestor macOS kept; the keyboard goes back to the page at once.
+  if (window.firstResponder == phone) [window makeFirstResponder:was];
   return napi_get_boolean(env, true, &answer), answer;
 }
 

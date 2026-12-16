@@ -1,6 +1,7 @@
 // Shared for the sandbox runs: open the app (QA_ARGS says whether it is the
 // sandbox), find the main window, wait for the seed, and a few helpers.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { audit } from './page-audit.mjs'
 import { open } from './harness.mjs'
 
@@ -13,19 +14,8 @@ import { open } from './harness.mjs'
  */
 const OWNER = process.env.OWNER_SETUP ? JSON.parse(readFileSync(process.env.OWNER_LOOK, 'utf8')) : null
 
-/** The clock moved by `offset` ms, in whichever process runs it (main or a window). */
-export function shiftClock(offset) {
-  const Real = globalThis.__realDate ?? Date
-  globalThis.__realDate = Real
-  class Shifted extends Real {
-    constructor(...args) { if (args.length) super(...args); else super(Real.now() + offset) }
-    static now() { return Real.now() + offset }
-  }
-  globalThis.Date = Shifted
-  // In main, the reading thread too (src/main/reader.ts): Home and the Week's page are read there, and by the real
-  // clock a Sunday-evening run read the real Monday's week, nothing caught in it (14 Dec). Absent in a window.
-  globalThis.readerClock?.(offset)
-}
+// The clock moved by `offset` ms, in main or a window: kept in qa/clock.cjs, which also moves it as the app starts.
+export { shiftClock } from './clock.cjs'
 
 /**
  * A quiet hour for quick capture's probes: mid-afternoon, when no practice is offered at the hour. In the evening
@@ -80,6 +70,27 @@ async function untilSeeded(read, h) {
 export async function sandbox({ width = 1000, height = 700, seeded = true, at, weekday } = {}) {
   // The owner's own window, whatever size the probe asked for: the layout they see is the one tested.
   if (OWNER?.size) ({ width, height } = OWNER.size)
+  let offset = 0
+  if (at) {
+    const [hour, minute] = at.split(':').map(Number)
+    const target = new Date()
+    target.setHours(hour, minute, 0, 0)
+    // The nearest such day, back or ahead: always the coming one put a Monday's run six days on, past everything the
+    // sandbox had just laid down for today (and, in December's last week, into the year's digest), 14 Dec.
+    if (weekday !== undefined) { const ahead = (weekday - target.getDay() + 7) % 7; target.setDate(target.getDate() + (ahead > 3 ? ahead - 7 : ahead)) }
+    offset = target.getTime() - Date.now()
+  }
+  // Moved as the app starts, in main and in every window before its page runs (qa/clock.cjs, loaded by qa/harness.mjs).
+  if (offset) process.env.HALIGTREE_QA_SHIFT = String(offset)
+  else delete process.env.HALIGTREE_QA_SHIFT
+  // Another day's example book is laid down on that day: the day's seed (qa/run-one.sh) is put aside and the app sets
+  // the sandbox out afresh by the moved clock, as make-seed.mjs does, with the same story. On the real day's seed a
+  // Wednesday's run set to Sunday read notes from three days on, and Close the week found nothing of its week (16 Dec).
+  const dataDir = process.env.QA_DATA
+  if (weekday !== undefined && seeded && dataDir && (process.env.QA_ARGS ?? '').includes('--sandbox')) {
+    rmSync(join(dataDir, 'sandbox'), { recursive: true, force: true })
+    process.env.HALIGTREE_QA_STORY ??= 'frankenstein'
+  }
   const qa = await open()
   const { electron, page } = qa
   const errors = []
@@ -90,18 +101,6 @@ export async function sandbox({ width = 1000, height = 700, seeded = true, at, w
       await page.waitForTimeout(200)
     }
     throw new Error('no main window')
-  }
-  let offset = 0
-  if (at) {
-    const [hour, minute] = at.split(':').map(Number)
-    const target = new Date()
-    target.setHours(hour, minute, 0, 0)
-    // The nearest such day, back or ahead: always the coming one put a Monday's run six days on, past everything the
-    // sandbox had just laid down for today (and, in December's last week, into the year's digest), 14 Dec.
-    if (weekday !== undefined) { const ahead = (weekday - target.getDay() + 7) % 7; target.setDate(target.getDate() + (ahead > 3 ? ahead - 7 : ahead)) }
-    offset = target.getTime() - Date.now()
-    await electron.evaluate((_, [code, by]) => new Function(`(${code})(${by})`)(), [shiftClock.toString(), offset])
-    await electron.context().addInitScript(`(${shiftClock.toString()})(${offset})`)
   }
   const h = await homeWindow()
   if (at) {

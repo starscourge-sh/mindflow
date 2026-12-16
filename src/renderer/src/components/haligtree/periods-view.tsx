@@ -19,7 +19,7 @@ import { Button } from '@/components/ui/button'
 import { findCaptures, findHeadings, follow } from '@/lib/capture-links'
 import { dayOf } from '@/lib/notes'
 import { chime } from '@/lib/sound'
-import { unloaded, useLive, haligtree, type Item, type PeriodPage, type Settings } from '@/lib/haligtree'
+import { unloaded, useLive, warmLive, haligtree, type Item, type PeriodPage, type Settings } from '@/lib/haligtree'
 import { KeepOrDrop } from './keep-drop'
 import { openOnes } from './goals-view'
 import { exampleMonth } from '@/lib/examples'
@@ -32,7 +32,7 @@ import { FoldItem, Grows, MenuRows, Island, Page, PanelAction, PanelRow, POP_ISL
 import { dayjs, noon, num, plural } from '../../../../main/dates'
 import { useHere } from '@/lib/split'
 import { useSameWords } from '@/lib/same-words'
-import { DayGrid, YearMarks } from './milestones'
+import { DayGrid, YearMarks, warmDayGrid } from './milestones'
 import { ArrowLeft, ArrowRight, BookOpen as BookOpenText } from '@/components/ui/icons'
 import { Flag, History } from 'lucide-react'
 import { weekGoalLines } from '../../../../main/goal-days'
@@ -216,9 +216,22 @@ const FIELDS = 'list-out flex flex-col gap-3'
 
 
 /** A period's page as stored, read again whenever anything is written; tagged with its key. */
+// A week's, month's or year's page, and the goals, kept by name (lib/haligtree.ts useLive): a page opened again, or
+// warmed from the day before it (warmWeek), starts on what they last said and is drawn at once, read afresh after.
+// Asked anew on each opening, the Week's page stood unseen for a trip to the main process each, queued behind the Day
+// page's own reads (the week walk, 16 Dec: 911 to 4,062 ms from the day, past its 800).
+const readPeriod = (period: string) => (): Promise<PeriodPage> => haligtree.period(period)
+const readGoals = (): Promise<Item[]> => haligtree.items('goal')
 const usePeriod = (period: string): PeriodPage | null => {
-  const page = useLive(() => haligtree.period(period), null as PeriodPage | null, [period])
+  const page = useLive(readPeriod(period), null as PeriodPage | null, [period], undefined, 'period')
   return page?.period === period ? page : null
+}
+/** What a week's page waits on, read ahead in the Day page's spare time: the next step from a day is often its week. */
+export function warmWeek(day: string): void {
+  const monday = mondayOf(noon(day).toDate())
+  for (const period of [`week:${monday}`, `week:${addDays(monday, -7)}`, `month:${addDays(monday, 3).slice(0, 7)}`]) warmLive(readPeriod(period), [period], 'period')
+  warmLive(readGoals)
+  warmDayGrid(Array.from({ length: 7 }, (_, at) => addDays(monday, at)))
 }
 const saveField = (period: string, key: string, text: string): void =>
   void haligtree.savePeriod(period, { fields: { [key]: text || null } }).then(() => chime('noted'))
@@ -382,7 +395,7 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
   // What was meant for the month this week falls in (by its Thursday): the month before's "Intentions for next month".
   const inMonth = addDays(monday, 3).slice(0, 7)
   const monthPage = usePeriod(`month:${addMonths(inMonth, -1)}`)
-  const goalsRead = useLive(() => haligtree.items('goal'), [] as Item[], [], ['item'])
+  const goalsRead = useLive(readGoals, [] as Item[], [], ['item'])
   const goals = openOnes(goalsRead).filter((goal) => goal.goalAt!.slice(0, 7) === inMonth)
   const milestones = weekGoalLines(goalsRead.filter((goal) => !goal.archivedAt), monday)
   // What the page shows, chosen in its ⋯ (WeekShow) and Settings › In the Journal.

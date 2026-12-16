@@ -2184,8 +2184,9 @@ html[data-card-focus] [data-cursor] {
 /* A page under a floating switch (Day, Week, Month, Year; tab-chips.tsx FloatingSwitch): while more is below, its
    foot fades out and is clear under the switch, so a line never runs sharp beneath it (3 Dec pass: a task's words ran
    under "Day Week Month Year" at the top of the Day). At the end of the page, no fade, and the foot's room
-   ([data-new-room]) keeps the last row clear of it. */
-[data-float-room] [data-page-scroll] {
+   ([data-new-room]) keeps the last row clear of it. A page with its round ↓ (ui.tsx SmoothScroll's MoreBelow) has the
+   ↓'s own strip instead ([data-more-room], above), reaching up over the switch to the ↓ standing on it. */
+[data-float-room] [data-page-scroll]:not([data-more-room]) {
   mask-image: linear-gradient(to bottom, #000 calc(100% - var(--mf-fade-end)), transparent calc(100% - var(--mf-fade-end) * 0.55));
   animation: mf-fade-float steps(1, jump-end) both;
   animation-timeline: scroll(self);
@@ -2193,7 +2194,10 @@ html[data-card-focus] [data-cursor] {
 @keyframes mf-fade-float { from { --mf-fade-end: 8rem; } to { --mf-fade-end: 0px; } }
 /* Writing on the day's page, the switch has faded with everything else, so there is nothing for the foot to clear: the
    page is never masked then, and the words reach the writer's line and pass under its own blur (qa/foot-blur.mjs). */
-:root[data-day-writing] [data-float-room] [data-page-scroll] { mask-image: none; animation: none; }
+:root[data-day-writing] :is([data-float-room], [data-day-path]) [data-page-scroll] { mask-image: none; animation: none; }
+/* The page's round ↓ fades with the switch as you write (it is beside the words' way: data-day-aside), and its button,
+   which asks for the pointer itself, passes every click while it is faded. */
+:root[data-day-writing] [data-day-path] [data-page-scroll] ~ [data-more-below] * { pointer-events: none !important; }
 
 /* Typed: each word of a hint sentence arrives in turn, from a soft blur. */
 .mf-typed {
@@ -3165,6 +3169,36 @@ button.mf-signed:hover .mf-signature { text-decoration: underline; text-decorati
   57% { opacity: 0.72; }
   76% { opacity: 0.52; }
 }
+/* Its light, wider and softer than the core's own glow, flickering as a blade hums: small quick wavers in brightness
+   over the slow swell above, never a blink. Kept inside the 8px its glow may spill. Opacity only, on the compositor. */
+.pb-bloom {
+  box-shadow: 0 0 5px 2px color-mix(in oklab, var(--blade) 42%, transparent), 0 0 8px 0 color-mix(in oklab, var(--blade) 30%, transparent);
+  animation: pb-flicker 1.3s linear infinite;
+}
+@keyframes pb-flicker {
+  0%, 100% { opacity: 0.92; }
+  9% { opacity: 1; }
+  15% { opacity: 0.84; }
+  27% { opacity: 0.97; }
+  38% { opacity: 0.88; }
+  46% { opacity: 1; }
+  61% { opacity: 0.86; }
+  70% { opacity: 0.95; }
+  83% { opacity: 0.82; }
+  91% { opacity: 0.98; }
+}
+/* Lit from dark, a flash where the blade leaves the emitter (progress-bar.tsx, flash). */
+.pb-flash { background: radial-gradient(circle, white 0 18%, color-mix(in oklab, var(--blade) 70%, white) 30%, color-mix(in oklab, var(--blade) 35%, transparent) 50%, transparent 70%); transform: translateY(-50%); }
+/* The light it casts on the hilt's emitter while it is out: added to the metal, so it tints it, never covers it. */
+.pb-spill { background: radial-gradient(closest-side, color-mix(in oklab, var(--blade) 55%, transparent), transparent); mix-blend-mode: plus-lighter; }
+/* On a light page a white core on white paper is lost: the blade there is its colour, paler through the middle, and
+   its glow tighter. */
+:root[data-light]:not([data-style='paper'], [data-style='brutal']) .pb-core {
+  background: linear-gradient(color-mix(in oklab, var(--blade) 88%, black), color-mix(in oklab, var(--blade) 45%, white) 35% 65%, color-mix(in oklab, var(--blade) 88%, black));
+  box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--blade) 80%, black), 0 0 4px 0.5px color-mix(in oklab, var(--blade) 55%, transparent);
+}
+:root[data-light] .pb-bloom { box-shadow: 0 0 5px 1.5px color-mix(in oklab, var(--blade) 30%, transparent); }
+:root[data-light] .pb-spill { mix-blend-mode: normal; background: radial-gradient(closest-side, color-mix(in oklab, var(--blade) 22%, transparent), transparent); }
 /* Nearly full (progress-bar.tsx, from 90%): the blade gathers. A wider halo
    of its colour comes up and breathes, slow and calm, and the core runs a
    little hotter, both growing to their strongest at 100% (--charge, 0 to 1).
@@ -3186,63 +3220,102 @@ button.mf-signed:hover .mf-signature { text-decoration: underline; text-decorati
 @keyframes pb-charge {
   50% { opacity: calc(0.15 + 0.4 * var(--charge, 0)); }
 }
-/* The dinosaur's ground: a dotted line, the dots of the page's ink. */
+/* The dinosaur's grid pixel (progress-bar.tsx): 3 device pixels on a Retina screen, 1 on a 1x one, so its pixel art
+   is never scaled between whole pixels. */
+:root { --pu: 1.5px; }
+@media (max-resolution: 1.99dppx) { :root { --pu: 1px; } }
 /* A plain bar's glow when it fills: drawn once, faded in and out by progress-bar.tsx. */
 .pb-plain::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 6px 1px var(--pb-glow); opacity: 0; pointer-events: none; }
+/* The dinosaur's ground: an uneven scatter of ruts on the horizon and stones under it, one lap (112px) wide, in the
+   page's ink. Uneven, so its slide reads as the ground going by; an even row of dots sliding by looked still. */
 .pb-ground {
-  background: radial-gradient(circle, currentColor 0.75px, transparent 0.9px) 0 50% / 4px 1.5px repeat-x;
-  opacity: 0.35;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 112 2' preserveAspectRatio='none' shape-rendering='crispEdges'%3E%3Crect x='0' y='0' width='6' height='1'/%3E%3Crect x='10' y='0' width='3' height='1'/%3E%3Crect x='19' y='0' width='9' height='1'/%3E%3Crect x='33' y='0' width='4.5' height='1'/%3E%3Crect x='43' y='0' width='1.5' height='1'/%3E%3Crect x='49' y='0' width='7.5' height='1'/%3E%3Crect x='63' y='0' width='3' height='1'/%3E%3Crect x='72' y='0' width='10.5' height='1'/%3E%3Crect x='88' y='0' width='4.5' height='1'/%3E%3Crect x='97' y='0' width='1.5' height='1'/%3E%3Crect x='102' y='0' width='6' height='1'/%3E%3Cg opacity='0.6'%3E%3Crect x='4.5' y='1' width='1.5' height='1'/%3E%3Crect x='15' y='1' width='3' height='1'/%3E%3Crect x='27' y='1' width='1.5' height='1'/%3E%3Crect x='39' y='1' width='1.5' height='1'/%3E%3Crect x='55.5' y='1' width='3' height='1'/%3E%3Crect x='67.5' y='1' width='1.5' height='1'/%3E%3Crect x='81' y='1' width='1.5' height='1'/%3E%3Crect x='93' y='1' width='3' height='1'/%3E%3Crect x='106.5' y='1' width='1.5' height='1'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 112px 100% repeat-x;
+  opacity: 0.45;
 }
-/* Its run: two frames of legs and scarf, and the ground and cacti sliding
-   by at one speed, 64px a second, as in the game. A cactus every 112px, so
-   one reaches the dinosaur every 1.75s, and it is at the top of its hop
-   (10px on a true arc over 0.64s, clear of the 7px cactus) just as the cactus passes under its
-   feet. Everything starts half a lap in, so the dinosaur starts on the ground.
-   The legs and scarf are on the same lap (item 10, the choreography of the jump): on the ground three strides, a
-   footfall each 0.185s, and in the air the legs hold tucked (pose B), as the game's dinosaur holds still while it
-   is over the cactus; the first footfall is the landing. One lap, one clock: progress-bar.tsx `syncRun` puts every
-   piece of the run back on the same start whenever they could have drifted. */
-.pb-frame-a { animation: pb-frame-a 1.75s steps(1) -0.875s infinite; }
-.pb-frame-b { animation: pb-frame-b 1.75s steps(1) -0.875s infinite; opacity: 0; }
-@keyframes pb-frame-a { 0%, 71.14%, 100% { opacity: 0; } 18.29%, 39.43%, 60.57% { opacity: 1; } 28.86%, 50% { opacity: 0; } }
-@keyframes pb-frame-b { 0%, 71.14%, 100% { opacity: 1; } 18.29%, 39.43%, 60.57% { opacity: 0; } 28.86%, 50% { opacity: 1; } }
+/* Its run: the ground and cacti sliding by at one speed, 64px a second, as in the game. A cactus every 112px, so
+   one reaches the dinosaur every 1.75s, and it is at the top of its hop (7 grid pixels, clear of the 6-pixel cactus)
+   just as the cactus passes under its feet. Everything starts half a lap in, so the dinosaur starts on the ground.
+   On the ground (18.29% to 81.71% of the lap) a run cycle of four poses, 92ms each, three strides, each stride's
+   push-off kicking up a puff of dust, the landing the biggest; in the air the legs tucked. The hop, the poses and
+   the dust step by whole grid pixels and whole frames (steps), as pixel art moves, so nothing is drawn between
+   pixels; only the ground and cacti glide. One lap, one clock: progress-bar.tsx `syncRun` puts every piece of the
+   run back on the same start whenever they could have drifted. */
+.pb-run { animation: pb-run 1.75s steps(1, end) -0.875s infinite; }
+@keyframes pb-run {
+  0% { transform: translateX(calc(var(--pu) * -64)); }
+  18.29% { transform: translateX(0); }
+  23.57% { transform: translateX(calc(var(--pu) * -16)); }
+  28.86% { transform: translateX(calc(var(--pu) * -32)); }
+  34.14% { transform: translateX(calc(var(--pu) * -48)); }
+  39.43% { transform: translateX(0); }
+  44.71% { transform: translateX(calc(var(--pu) * -16)); }
+  50.0% { transform: translateX(calc(var(--pu) * -32)); }
+  55.29% { transform: translateX(calc(var(--pu) * -48)); }
+  60.57% { transform: translateX(0); }
+  65.86% { transform: translateX(calc(var(--pu) * -16)); }
+  71.14% { transform: translateX(calc(var(--pu) * -32)); }
+  76.43% { transform: translateX(calc(var(--pu) * -48)); }
+  81.71%, 100% { transform: translateX(calc(var(--pu) * -64)); }
+}
+.pb-dust { animation: pb-dust 1.75s steps(1, end) -0.875s infinite; }
+@keyframes pb-dust {
+  0% { opacity: 0; transform: translate(0, 0); }
+  18.29% { opacity: 0.55; transform: translate(0, 0); }
+  20.93% { opacity: 0.55; transform: translate(calc(var(--pu) * -2), calc(var(--pu) * -1)); }
+  23.58% { opacity: 0.33; transform: translate(calc(var(--pu) * -4), calc(var(--pu) * -1)); }
+  26.22% { opacity: 0.17; transform: translate(calc(var(--pu) * -6), calc(var(--pu) * -2)); }
+  28.86% { opacity: 0; transform: translate(0, 0); }
+  39.43% { opacity: 0.3; transform: translate(0, 0); }
+  42.07% { opacity: 0.3; transform: translate(calc(var(--pu) * -2), calc(var(--pu) * -1)); }
+  44.72% { opacity: 0.18; transform: translate(calc(var(--pu) * -4), calc(var(--pu) * -1)); }
+  47.36% { opacity: 0.09; transform: translate(calc(var(--pu) * -6), calc(var(--pu) * -2)); }
+  50.0% { opacity: 0; transform: translate(0, 0); }
+  60.57% { opacity: 0.3; transform: translate(0, 0); }
+  63.21% { opacity: 0.3; transform: translate(calc(var(--pu) * -2), calc(var(--pu) * -1)); }
+  65.86% { opacity: 0.18; transform: translate(calc(var(--pu) * -4), calc(var(--pu) * -1)); }
+  68.5% { opacity: 0.09; transform: translate(calc(var(--pu) * -6), calc(var(--pu) * -2)); }
+  71.14% { opacity: 0; transform: translate(0, 0); }
+  100% { opacity: 0; transform: translate(0, 0); }
+}
 .pb-scroll { animation: pb-scroll 1.75s linear -0.875s infinite; }
 @keyframes pb-scroll { to { transform: translateX(-112px); } }
-.pb-hop { animation: pb-hop 1.75s linear -0.875s infinite; }
+.pb-hop { animation: pb-hop 1.75s steps(1, end) -0.875s infinite; }
 @keyframes pb-hop {
-  0.00% { transform: translateY(-10.00px); }
-  2.29% { transform: translateY(-9.84px); }
-  4.57% { transform: translateY(-9.38px); }
-  6.86% { transform: translateY(-8.59px); }
-  9.14% { transform: translateY(-7.50px); }
-  11.43% { transform: translateY(-6.09px); }
-  13.71% { transform: translateY(-4.38px); }
-  16.00% { transform: translateY(-2.34px); }
-  18.29% { transform: translateY(-0.00px); }
+  0% { transform: translateY(calc(var(--pu) * -7)); }
+  4.89% { transform: translateY(calc(var(--pu) * -6)); }
+  8.46% { transform: translateY(calc(var(--pu) * -5)); }
+  10.93% { transform: translateY(calc(var(--pu) * -4)); }
+  12.93% { transform: translateY(calc(var(--pu) * -3)); }
+  14.66% { transform: translateY(calc(var(--pu) * -2)); }
+  16.21% { transform: translateY(calc(var(--pu) * -1)); }
+  17.62% { transform: translateY(0); }
+  18.29% { transform: translateY(0); }
   81.71% { transform: translateY(0); }
-  84.00% { transform: translateY(-2.34px); }
-  86.29% { transform: translateY(-4.38px); }
-  88.57% { transform: translateY(-6.09px); }
-  90.86% { transform: translateY(-7.50px); }
-  93.14% { transform: translateY(-8.59px); }
-  95.43% { transform: translateY(-9.38px); }
-  97.71% { transform: translateY(-9.84px); }
-  100.00% { transform: translateY(-10.00px); }
+  82.38% { transform: translateY(calc(var(--pu) * -1)); }
+  83.79% { transform: translateY(calc(var(--pu) * -2)); }
+  85.34% { transform: translateY(calc(var(--pu) * -3)); }
+  87.07% { transform: translateY(calc(var(--pu) * -4)); }
+  89.07% { transform: translateY(calc(var(--pu) * -5)); }
+  91.54% { transform: translateY(calc(var(--pu) * -6)); }
+  95.11% { transform: translateY(calc(var(--pu) * -7)); }
+  100% { transform: translateY(calc(var(--pu) * -7)); }
 }
 /* Only while the window is looked at; hidden, tucked or left, they hold. Seated by its flag, the ground and cacti hold too. */
-:root:not([data-awake]) :is(.pb-frame-a, .pb-frame-b, .pb-hop, .pb-scroll) { animation-play-state: paused; }
-:root .pb-dino[data-seated] :is(.pb-scroll, .pb-frame-a) { animation-play-state: paused; }
+:root:not([data-awake]) :is(.pb-run, .pb-dust, .pb-hop, .pb-scroll) { animation-play-state: paused; }
+:root .pb-dino[data-seated] .pb-scroll { animation-play-state: paused; }
 :root:not([data-awake]) .pb-core::after,
-:root:not([data-awake]) .pb-core::before { animation-play-state: paused; }
+:root:not([data-awake]) .pb-core::before,
+:root:not([data-awake]) .pb-bloom { animation-play-state: paused; }
 /* A goal's today breathing and the tape's glint hold too: a card left on the desk draws nothing. */
 :root:not([data-awake]) .mf-goal-today,
 :root:not([data-awake]) .mf-tape::after { animation-play-state: paused; }
 /* Motion off or Reduce motion: the blade lit and still, the dinosaur standing. */
-:root[data-motion='off'] :is(.pb-frame-a, .pb-frame-b, .pb-hop, .pb-scroll) { animation: none; }
+:root[data-motion='off'] :is(.pb-run, .pb-dust, .pb-hop, .pb-scroll, .pb-bloom) { animation: none; }
 :root[data-motion='off'] .pb-core::after { animation: none; }
 :root[data-motion='off'] .pb-saber[data-charged] .pb-core::before { animation: none; }
 @media (prefers-reduced-motion: reduce) {
-  :is(.pb-frame-a, .pb-frame-b, .pb-hop, .pb-scroll) { animation: none; }
+  :is(.pb-run, .pb-dust, .pb-hop, .pb-scroll, .pb-bloom) { animation: none; }
   .pb-core::after { animation: none; }
   .pb-saber[data-charged] .pb-core::before { animation: none; }
 }
@@ -3250,9 +3323,9 @@ button.mf-signed:hover .mf-signature { text-decoration: underline; text-decorati
    the pill is watched without being focused; it is told when it is hidden.
    Paused, it stands. At the end of its line, a small jump for joy: quick up,
    falling back, twice. */
-:root .mf-bubble-run :is(.pb-frame-a, .pb-frame-b, .pb-hop, .pb-scroll) { animation-play-state: running; }
-.mf-bubble-still :is(.pb-frame-a, .pb-frame-b, .pb-hop, .pb-scroll) { animation: none; }
-.mf-bubble-cheer .pb-dino svg.left-0 { animation: pb-cheer 0.42s 2; }
+:root .mf-bubble-run :is(.pb-run, .pb-dust, .pb-hop, .pb-scroll) { animation-play-state: running; }
+.mf-bubble-still :is(.pb-run, .pb-dust, .pb-hop, .pb-scroll) { animation: none; }
+.mf-bubble-cheer .pb-dino .pb-hop { animation: pb-cheer 0.42s 2; }
 @keyframes pb-cheer {
   0% { transform: translateY(0); animation-timing-function: var(--mf-ease); }
   45% { transform: translateY(-6px); animation-timing-function: cubic-bezier(0.42, 0, 0.58, 1); }

@@ -3,7 +3,7 @@ import { tagColors } from '@/extensions/tokens'
 import type { BlockColor } from '@/extensions/block-color'
 import { MotionGlobalConfig } from 'motion/react'
 import { offline, whenOnline } from './offline'
-import { chime, installTicks, setPack, setVolume, soundOn, typingOn } from './sound'
+import { chime, installTicks, setPack, setVolume, soundOn } from './sound'
 import { useEditorSetup } from './editor-setup'
 import { watchBands } from './video-bands'
 import type { Bucket } from '../../../main/study'
@@ -872,11 +872,12 @@ export function afterPaint(run: () => void): () => void {
 /**
  * A read made ahead of the view that shows it (quick capture's side panel, before ⌘\ opens it), so the view starts on
  * its answer, drawn whole as it first shows, as when opened again (useLive). Only a read that is the same function each
- * time can be kept.
+ * time can be kept, or one named by `keep` as its view names it.
  */
-export function warmLive<T>(read: () => Promise<T>, deps: unknown[] = []): void {
+export function warmLive<T>(read: () => Promise<T>, deps: unknown[] = [], keep?: string): void {
   const key = keyOf(deps)
-  if (key !== null) void readOnce(read, key, read).then(({ next, json }) => void (said.get(read) ?? said.set(read, new Map()).get(read)!).set(key, { value: next, json }), () => undefined)
+  const by = keep ?? read
+  if (key !== null) void readOnce(by, key, read).then(({ next, json }) => void (said.get(by) ?? said.set(by, new Map()).get(by)!).set(key, { value: next, json }), () => undefined)
 }
 
 /**
@@ -1119,8 +1120,7 @@ export function useAppearance(): void {
     soundOn(settings.sounds)
     setVolume(settings.volume)
     setPack(settings.soundPack)
-    typingOn(settings.typingSound === true)
-  }, [settings?.fullWidth, settings?.pageWidth, settings?.readerWidth, settings?.avatars, settings?.tocOpen, settings?.tocMinutes, settings?.smoothScroll, settings?.motion, settings?.paper, settings?.handFont, settings?.pictureSize, settings?.propsPlace, settings?.barWords, settings?.selectionBarHidden, settings?.selectionBarOrder, settings?.progressBars, settings?.blur, settings?.boxDim, settings?.spellcheck, settings?.interfaceSize, settings?.sounds, settings?.volume, settings?.soundPack, settings?.typingSound])
+  }, [settings?.fullWidth, settings?.pageWidth, settings?.readerWidth, settings?.avatars, settings?.tocOpen, settings?.tocMinutes, settings?.smoothScroll, settings?.motion, settings?.paper, settings?.handFont, settings?.pictureSize, settings?.propsPlace, settings?.barWords, settings?.selectionBarHidden, settings?.selectionBarOrder, settings?.progressBars, settings?.blur, settings?.boxDim, settings?.spellcheck, settings?.interfaceSize, settings?.sounds, settings?.volume, settings?.soundPack])
 }
 
 /** The settings as this window last read them, for code that is not a component (a row's menu). */

@@ -4,6 +4,7 @@ import { database } from './captures'
 import { caps, shaped, understand } from './understand'
 import { num } from './dates'
 import { isProse, MODEL_KINDS, modelKind } from './import'
+import { inTheirCase } from './long-rule'
 
 /**
  * Words written for you by Apple Intelligence's on-device model (FoundationModels,
@@ -38,13 +39,18 @@ const PLAIN = 'Write in plain, warm English a student could read. Use only what 
 
 /**
  * A note's short title, filled as a field by Apple Intelligence: its long first line and what follows it (long-names.ts),
- * or the words of a note with none (ai-offers.tsx). A stand-in answers under HALIGTREE_QA_CAPS=ai.
+ * or the words of a note with none (ai-offers.tsx). Written in the person's own case, as their first line is
+ * (long-rule.ts `inTheirCase`): the model answers in Title Case whatever it is shown. A stand-in answers under
+ * HALIGTREE_QA_CAPS=ai, in Title Case as the model does, so the person's case is still what makes the name theirs.
  */
-export const titled = (name: string, more = ''): Promise<{ title: string } | { error: string }> => shaped<{ title: string }>(
-  'You give a note a short title, the way a person would name it, from its first words and what follows them.',
-  `${name}\n${more}`.trim().slice(0, 1500),
-  { type: 'object', properties: [{ name: 'title', type: 'string', description: 'Two to five words, in the note\'s own language, saying what it is about. Under 56 characters. No quotation marks and no full stop' }] },
-  () => ({ title: `${name.replace(/(?<=^|\s)#\S+/g, '').trim().split(/\s+/).slice(0, 3).join(' ')} (a stand-in name)` }))
+export const titled = async (name: string, more = ''): Promise<{ title: string } | { error: string }> => {
+  const said = await shaped<{ title: string }>(
+    'You give a note a short title, the way a person would name it, from its first words and what follows them.',
+    `${name}\n${more}`.trim().slice(0, 1500),
+    { type: 'object', properties: [{ name: 'title', type: 'string', description: 'Two to five words, in the note\'s own language, saying what it is about, with capital letters only where its first words have them. Under 56 characters. No quotation marks and no full stop' }] },
+    () => ({ title: `${name.replace(/(?<=^|\s)#\S+/g, '').trim().split(/\s+/).slice(0, 3).map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')} (a stand-in name)` }))
+  return 'error' in said ? said : { title: inTheirCase(String(said.title ?? '').trim(), name) }
+}
 
 /** The most a pick may hold for Writing help: the model reads about this much at once, and a rewrite must see all of it. */
 export const HELP_MOST = 4000

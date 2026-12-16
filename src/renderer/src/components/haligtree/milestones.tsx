@@ -6,12 +6,12 @@ import { useReading } from '@/lib/reads-in'
 import { FlagTriangleRight } from 'lucide-react'
 
 import { chime } from '@/lib/sound'
-import { call, unloaded, useLive, haligtree, type Recent } from '@/lib/haligtree'
+import { call, unloaded, useLive, warmLive, haligtree, type Recent } from '@/lib/haligtree'
 import { MOOD_INK, MOOD_WORD, type Mood } from './mood'
 import { SKY_WORD, SkyMark } from './sky'
 import type { DaySky } from '../../../../main/sky'
 import { findCaptures, follow } from '@/lib/capture-links'
-import { MARK_COLORS, MARK_ICONS, countdown, inkOf, markDay, marks, nextOf, onDay, openMark, useMilestones, type Milestone } from '@/lib/milestones'
+import { MARK_COLORS, MARK_ICONS, countdown, inkOf, markDay, marks, nextOf, onDay, openMark, readMilestones, useMilestones, type Milestone } from '@/lib/milestones'
 import { Button } from '@/components/ui/button'
 import { RowMenu, Swatch, type RowItem } from './row-menu'
 import { DatePicker } from './date-picker'
@@ -288,6 +288,23 @@ function WeekNo({ week }: { week: { key: string; no: number } }): React.JSX.Elem
   return <span data-week-number={week.key} className="flex justify-center bg-background pt-1.5 text-control text-muted-foreground tabular-nums">{week.no}</span>
 }
 
+/** What each day gone by caught, for DayGrid's counts: the days it reads and the read, shared with `warmDayGrid`. */
+const madeDeps = (days: string[]): string[] => [days[0], days[days.length - 1] < dayKey() ? days[days.length - 1] : dayKey()]
+const readMade = (days: string[]) => (): Promise<Recent[]> => {
+  const [first, last] = madeDeps(days)
+  return first > dayKey() ? Promise.resolve([]) : haligtree.recent(daysBetween(first, last) + 1, noon(last).endOf('day').toISOString())
+}
+/**
+ * The reads a grid of these days holds its page for, made ahead (the Day page warms its week's), so the page they are
+ * on is drawn at once when opened: each kept by name, as DayGrid reads them (useLive). Not the Calendar's own marks.
+ */
+export function warmDayGrid(days: string[]): void {
+  warmLive(readMilestones(days[0], days[days.length - 1]), [days[0], days[days.length - 1]], 'milestones')
+  warmLive(readMade(days), madeDeps(days), 'day-grid:made')
+  warmLive(() => Promise.resolve({ pages: [] as string[], reviews: {} as Record<string, number> }), [false, days[0], days[days.length - 1]], 'day-grid:marks')
+  warmLive(() => Promise.resolve([] as number[]), [false, days[days.length - 1] >= dayKey() ? daysBetween(dayKey(), days[days.length - 1]) + 1 : 0], 'day-grid:load')
+}
+
 export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: string[]; onOpenDay?: (day: string) => void; label: string; calendar?: boolean }): React.JSX.Element {
   const all = useMilestones(days[0], days[days.length - 1])
   const today = dayKey()
@@ -301,16 +318,14 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
   const lead = (noon(days[0]).day() + 6) % 7
   // What you caught on each day gone by (captures and notes, not tasks), counted in its cell: "caught", the word the
   // week's "Caught this week" and its earlier weeks' cards use for the same count (UI pass, 3 Dec), never "kept" beside them.
-  const last = days[days.length - 1] < today ? days[days.length - 1] : today
-  const made = useLive(() => (days[0] > today ? Promise.resolve([] as Recent[]) : haligtree.recent(daysBetween(days[0], last) + 1, noon(last).endOf('day').toISOString())),
-    [] as Recent[], [days[0], last], ['capture', 'item'])
+  const made = useLive(readMade(days), [] as Recent[], madeDeps(days), ['capture', 'item'], 'day-grid:made')
   const kept = new Map<string, number>()
   for (const one of made) if (one.type !== 'task') kept.set(dayKey(one.at), (kept.get(dayKey(one.at)) ?? 0) + 1)
   // The calendar's own marks: pages and reviews on the days gone, cards due on the days ahead.
   const marked = useLive(() => (calendar ? haligtree.dayMarks(days[0], days[days.length - 1]) : Promise.resolve({ pages: [] as string[], reviews: {} as Record<string, number> })),
-    { pages: [] as string[], reviews: {} as Record<string, number> }, [calendar, days[0], days[days.length - 1]])
+    { pages: [] as string[], reviews: {} as Record<string, number> }, [calendar, days[0], days[days.length - 1]], undefined, 'day-grid:marks')
   const ahead = days[days.length - 1] >= today ? daysBetween(today, days[days.length - 1]) + 1 : 0
-  const load = useLive(() => (calendar && ahead > 0 ? haligtree.reviewLoad(1) : Promise.resolve([] as number[])), [] as number[], [calendar, ahead], ['item'])
+  const load = useLive(() => (calendar && ahead > 0 ? haligtree.reviewLoad(1) : Promise.resolve([] as number[])), [] as number[], [calendar, ahead], ['item'], 'day-grid:load')
   // Its page waits for these (lib/reads-in.tsx): before, each day's "6 kept" and its marks came a beat after the days.
   useReading(unloaded(all) || unloaded(made) || unloaded(marked) || unloaded(load))
   const pages = new Set(marked.pages)

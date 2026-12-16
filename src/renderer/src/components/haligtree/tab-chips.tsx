@@ -250,6 +250,8 @@ function keepRoom(): void {
   }
   for (const one of document.querySelectorAll('[data-float-room]')) if (!rooms.has(one)) one.removeAttribute('data-float-room')
   for (const one of rooms) one.setAttribute('data-float-room', '')
+  // A page's round ↓ stands over a floating switch (ui.tsx MoreBelow): placed again as one comes, goes or moves to the top.
+  window.dispatchEvent(new Event('mf-float-switch'))
 }
 
 

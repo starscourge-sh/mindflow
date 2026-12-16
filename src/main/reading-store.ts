@@ -36,7 +36,7 @@ export type SandboxLay = {
   collections: string[]
 }
 
-type Kept = { src: string; status: ReadingStatus | null; status_at: string | null; finished_at: string | null; genre: string | null; suggested_genre: string | null; genre_asked_at: string | null; year: number | null; original_title: string | null; spine: string | null; pinned_at: string | null }
+type Kept = { src: string; status: ReadingStatus | null; status_at: string | null; finished_at: string | null; genre: string | null; suggested_genre: string | null; genre_asked_at: string | null; genre_by_app: string | null; year: number | null; original_title: string | null; spine: string | null; pinned_at: string | null }
 const SRC = /\.(pdf|epub)$/i
 const asSrcs = (given: string | string[]): string[] => [...new Set((Array.isArray(given) ? given : [given]).filter((one): one is string => typeof one === 'string' && SRC.test(one)))]
 
@@ -47,6 +47,8 @@ export function readingStore(db: DatabaseSync) {
   if (!(db.prepare('pragma table_info(reading_kept)').all() as { name: string }[]).some((one) => one.name === 'pinned_at')) db.exec('alter table reading_kept add column pinned_at text')
   // When Hal AI was asked for its genre (reading-genres.ts): a book is asked once, whatever it answered or the person did with it.
   if (!(db.prepare('pragma table_info(reading_kept)').all() as { name: string }[]).some((one) => one.name === 'genre_asked_at')) db.exec('alter table reading_kept add column genre_asked_at text')
+  // When Hal AI wrote the genre itself (Settings' “Set the genre for me”): the Books page marks it as set by Hal AI until the person gives their own.
+  if (!(db.prepare('pragma table_info(reading_kept)').all() as { name: string }[]).some((one) => one.name === 'genre_by_app')) db.exec('alter table reading_kept add column genre_by_app text')
   // The genres whose collection was offered and taken or put aside: never offered again.
   db.exec('create table if not exists reading_offers_done (key text primary key, at text not null)')
   db.exec('create table if not exists reading_collections (id text primary key, name text not null, position real not null, created_at text not null)')
@@ -55,7 +57,7 @@ export function readingStore(db: DatabaseSync) {
   const place = (src: string): { page: number; pages: number } | undefined => (hasPlace() ? (db.prepare('select page, pages from pdf_reading where src = ?').get(src) as { page: number; pages: number } | undefined) : undefined)
   const keptOf = (src: string): Kept | undefined => db.prepare('select * from reading_kept where src = ?').get(src) as Kept | undefined
   /** One field of what is kept for a book, the row made when there is none. */
-  const keep = (src: string, field: 'status' | 'status_at' | 'finished_at' | 'genre' | 'suggested_genre' | 'genre_asked_at' | 'year' | 'original_title' | 'pinned_at', value: string | number | null): void => {
+  const keep = (src: string, field: 'status' | 'status_at' | 'finished_at' | 'genre' | 'suggested_genre' | 'genre_asked_at' | 'genre_by_app' | 'year' | 'original_title' | 'pinned_at', value: string | number | null): void => {
     db.prepare('insert or ignore into reading_kept (src) values (?)').run(src)
     db.prepare(`update reading_kept set ${field} = ? where src = ?`).run(value, src)
     // A row with nothing left in it is not kept.
@@ -87,6 +89,7 @@ export function readingStore(db: DatabaseSync) {
           progress: status === 'finished' ? 1 : row.page && row.pages ? Math.min(1, row.page / row.pages) : status === 'want' || status === null ? (row.pages ? 0 : null) : null,
           finishedAt: status === 'finished' ? ((wordInForce(mine?.status ?? null, mine?.status_at ?? null, row.readAt) === 'finished' ? mine?.finished_at : null) ?? row.readAt) : null,
           genre: mine?.genre ?? null,
+          genreByApp: !!mine?.genre && !!mine?.genre_by_app,
           // A guess stands only beside no genre of the person's own.
           suggestedGenre: suggesting && !mine?.genre ? (mine?.suggested_genre ?? null) : null,
           year: mine?.year ?? null,
@@ -136,7 +139,32 @@ export function readingStore(db: DatabaseSync) {
       const typed = tidy(genre, 40)
       const now = typed ? matchGenre(typed, knownGenres()) : null
       keep(src, 'genre', now)
+      // The person's word: no longer Hal AI's.
+      keep(src, 'genre_by_app', null)
       return now
+    },
+
+    /**
+     * Hal AI's genre written as the book's own (Settings' “Set the genre for me”), marked as set by it; never over a genre
+     * the book already has. The book is marked asked either way, so taking it away again never brings it back. Also Undo's
+     * way to put it back. Answers the genre kept, or null when nothing was written.
+     */
+    setByApp(src: string, genre: string | null, now = new Date().toISOString()): string | null {
+      if (!asSrcs(src).length) return null
+      keep(src, 'genre_asked_at', keptOf(src)?.genre_asked_at ?? now)
+      const typed = tidy(genre, 40)
+      if (!typed || keptOf(src)?.genre) return null
+      const kept = matchGenre(typed, knownGenres())
+      keep(src, 'genre', kept)
+      keep(src, 'genre_by_app', now)
+      keep(src, 'suggested_genre', null)
+      return kept
+    },
+
+    /** Every guess still waiting beside a book with no genre, written as its genre by Hal AI (the switch just turned on). Answers how many. */
+    adoptGuesses(): number {
+      const waiting = db.prepare('select src, suggested_genre as guess from reading_kept where genre is null and suggested_genre is not null').all() as { src: string; guess: string }[]
+      return waiting.filter((one) => store.setByApp(one.src, one.guess) !== null).length
     },
 
     /** The books of `library` with no genre of their own that Hal AI was never asked about, newest first. */

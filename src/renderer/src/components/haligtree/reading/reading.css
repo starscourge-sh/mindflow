@@ -186,6 +186,8 @@ html:is([data-width='page'], [data-width='wide']) .reading-room:has(.reading-pan
   .reading-filter [data-reading-filter] { padding-inline: 0.75rem; }
   .reading-filter [data-reading-fold] { display: none; }
   .reading-filter [data-reading-collections-head] { margin-top: 0 !important; padding: 0; }
+  /* Narrow, the genres run on in the same row after the collections, with no heading of their own. */
+  .reading-filter [data-reading-genres-head] { display: none; }
   .reading-filter > .overflow-hidden, .reading-filter .reading-collections-list { display: contents; }
   .reading-filter .reading-collections-list > svg { display: none; }
 }

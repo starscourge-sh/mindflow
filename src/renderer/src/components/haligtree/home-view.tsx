@@ -34,7 +34,7 @@ import { TaskPriority, TaskWhen, taskMenu, useTaskNow, useTickOff } from './task
 import { SessionDot, SpentTip, useTaskTime, type TaskTime } from './task-time'
 import { sideMenu, useFullMenu } from './side-menu'
 import { byPriority, tickRing, tickSaid } from './task-input'
-import { SectionHead, Tags, Tip, pin, sayNow, useScrollEnds } from './ui'
+import { MoreBelow, SectionHead, Tags, Tip, pin, sayNow, useScrollEnds } from './ui'
 import { NowSlot } from './now-slot'
 import { Example } from './example'
 import { exampleIdeas, exampleInbox, exampleQuestions, exampleTasks } from '@/lib/examples'
@@ -999,8 +999,10 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
   const nothing = !loading && !feature && !nextUp.length && !jump.length && !back.length && !questions.length && !tidy.length && !again.length && !tagRows.length && !week.length
 
   return provide(
-    // A page's own scroller (data-page-scroll): it ends above the floating "New", as every page does (main.css), so no
-    // line stands under it at rest either: at 820 by 600 the goals' "11 days left" sat under it (13 Dec).
+    // Its round ↓ beside it while more of Home is under the window's foot, as every page has (ui.tsx SmoothScroll).
+    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+    {/* A page's own scroller (data-page-scroll): it ends above the floating "New", as every page does (main.css), so no
+        line stands under it at rest either: at 820 by 600 the goals' "11 days left" sat under it (13 Dec). */}
     <div ref={root} data-page-scroll="" data-new-room="no" style={readsStyle} className={`mf-more mf-sections relative flex min-w-0 flex-1 flex-col overflow-y-auto ${PICKED_CARD} ${fresh ? 'mf-opened' : ''}`}>
       {/* What is picked, and what can be done with it all: held at the top while you scroll. Opaque, never over the cards see-through. */}
       {several.bar && (
@@ -1175,6 +1177,8 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
       {/* What the page was made from, counted, as a brief signs off. */}
       {!empty && !loading && <MadeFrom things={madeFrom} />}
       {reading && <ReadThrough items={reading.items} start={reading.start} onClose={() => setReading(null)} />}
+    </div>
+    <MoreBelow target={root} />
     </div>
   ) as React.JSX.Element
 }

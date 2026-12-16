@@ -1,3 +1,4 @@
+// batch: own launch, it lays the example book down afresh on its own Sunday (sandbox({ weekday }))
 // An everyday user's week on one book, through the screen (the owner, 13 Dec: "there are a lot of pages on haligtree, so
 // id hate to find out you are barely testing much of them"). Sunday evening, as the week's planning, doing and closing
 // all meet: they start a project and plan it as a list and a board, set a someday goal and move it to On ice and
@@ -14,6 +15,8 @@
 // Year (that name read back, the month opened from it), Stats at a glance (the
 // day's ticks counted), Recent (opened from) and the history panel (⌥⌘Y, opened from, closed); the Week's page (Hal AI's
 // draft kept once, @ in People finding a person, the banner fitting a long summary, the caught cards named).
+// Names: a long note's offered name in its own case; Settings › Writing › “Rename the long ones I have…” left mid-run
+// and found going on, a lower-case note named in lower case, “was” under it, “Rename all N” and one Undo for the lot.
 // The week's digest too (the owner, 13 Dec: "i do want the ai drafts in digest ... digests should trigger a macos
 // notification so i know its ready"): out on Home on Sunday, and said in a notification (under test only asked for:
 // wrap:told); opened from Home, it has Hal AI's read of the week, set apart as Hal AI's; Settings' "Hal AI's read, in
@@ -57,6 +60,10 @@ const cmdk = async (words, row) => {
 const tab = async (name) => { await h.getByRole('tab', typeof name === 'string' ? { name, exact: true } : { name }).first().click(); await wait(900) }
 const side = async (name) => { await h.locator('aside [data-side-row]', { hasText: new RegExp(`^${name}`) }).first().click(); await wait(1300) }
 const today = await h.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })
+// The example book was laid down on this walk's Sunday: on the real day's seed a Wednesday's run read notes from three days
+// on, and Close the week found nothing of its week (16 Dec).
+const laid = (await s.v('sandbox:state'))?.seededOn
+check('The example book is laid down on the walk\'s own day', laid === today && (await h.evaluate(() => new Date().getDay())) === 0, JSON.stringify({ laid, today }))
 // Each chapter on its own: one that breaks is a FAIL, and the week goes on.
 // Settings, as its menu line opens it (⌘, never reaches the Mac's menu bar from a probe: the one seam, settings-walk's too).
 const openSettings = async () => {
@@ -87,6 +94,17 @@ const openDigest = async () => {
   await h.waitForSelector('[data-wrap-card]', { timeout: 15000 }); await pastArrival(h); await wait(600)
 }
 const mondayOf = (weeks = 0) => h.evaluate((n) => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + 7 * n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }, weeks)
+// A page's round ↓ "More below" (ui.tsx MoreBelow, in every page's SmoothScroll), as the window shows it: where it stands
+// against the Day/Week/Month/Year switch and "New", and how much of the page is still under the fold.
+const pageCue = () => h.evaluate(() => {
+  const page = document.querySelector('[data-page]')
+  const box = page?.querySelector('[data-page-scroll]')
+  const button = page?.querySelector('[data-more-below] button[aria-label="More below"]')
+  const rect = (el) => { const b = el?.getBoundingClientRect(); return b && b.width ? { left: Math.round(b.left), top: Math.round(b.top), right: Math.round(b.right), bottom: Math.round(b.bottom) } : null }
+  const hit = (a, b) => !!a && !!b && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+  const at = rect(button), pill = rect(document.querySelector('[data-float-switch]')), add = rect(document.querySelector('[data-new]'))
+  return { shown: !!at && Number(getComputedStyle(button).opacity) > 0.5 && at.bottom <= innerHeight, at, pill, add, onPill: hit(at, pill), onNew: hit(at, add), top: box ? Math.round(box.scrollTop) : -1, left: box ? Math.round(box.scrollHeight - box.scrollTop - box.clientHeight) : -1 }
+})
 const chapter = async (name, run) => {
   try { await run() } catch (error) { check(`${name}: ran`, false, error.stack?.split('\n').slice(0, 3).join(' < ')) }
   await h.keyboard.press('Escape').catch(() => {}); await wait(300)
@@ -615,7 +633,15 @@ try {
     check('Calendar › Week: the week’s summary on the line under its title', head === summary, head)
     // Narrow, the Week shows three days, which can cross into the next week: no one week's line, the days said whole.
     await s.size(820, 900); await wait(900)
-    const narrow = await h.evaluate(() => { const first = document.querySelector('[data-cal-subtitle] [data-unfaded]'); return { first: first ? first.scrollWidth <= first.clientWidth + 1 : false, line: !!document.querySelector('[data-cal-subtitle] [data-week-said]'), said: first?.textContent ?? '' } })
+    // Read on the Calendar on show: a copy kept behind another tab is a second one, hidden (sandbox-lib's go(), 15 Dec),
+    // and the first in the page may be that one. Its line names how many there are, the window's width and the days'.
+    const narrow = await h.evaluate(() => {
+      const all = [...document.querySelectorAll('[data-cal-subtitle]')]
+      const line = all.find((one) => one.checkVisibility({ visibilityProperty: true }))
+      const first = line?.querySelector('[data-unfaded]')
+      const shown = first && [...first.children].find((one) => one.checkVisibility())
+      return { first: shown ? shown.scrollWidth <= shown.clientWidth + 1 && first.scrollWidth <= first.clientWidth + 1 : false, line: !!line?.querySelector('[data-week-said]'), said: shown?.textContent ?? '', copies: all.length, window: innerWidth, days: line?.closest('[data-page]')?.querySelector('[data-cal-level]')?.parentElement?.clientWidth ?? null }
+    })
     check('Calendar › Week, narrow: three days, no one week’s line over them, the days said whole', narrow.first && !narrow.line && /3 days/.test(narrow.said), JSON.stringify(narrow))
     if (shots) for (const look of ['light', 'dark']) (await s.look(look), await h.screenshot({ path: `${shots}/calendar-week-narrow-${look}.png` }))
     await s.look('light')
@@ -667,6 +693,10 @@ try {
   await chapter('Month and Year', async () => {
     await cmdk("Month's page", "Month's page")
     check("Journal › Month: from ⌘K, this month's page", (await pageId()) === 'monthpage' && /This month/.test(await pageText()), await pageId())
+    // Its fields and earlier months under the window's foot: the sidebar's round ↓ says so, standing over the switch (the
+    // owner, 16 Dec: "like the sidebar these pages need the little arrow button that indicates you can scroll down").
+    const monthCue = await pageCue()
+    check('Journal › Month: more under the fold, the round ↓ shows, over the Day/Week/Month/Year switch and clear of “New”', monthCue.left > 8 && monthCue.shown && !!monthCue.pill && !monthCue.onPill && !monthCue.onNew && monthCue.at.bottom <= monthCue.pill.top, JSON.stringify(monthCue))
     // A day's weather sits on the date's row beside its count of cards due, never laid over it (the owner, 16 Dec: "ui bug",
     // the sun on "5 cards").
     const skies = await h.evaluate(() => [...document.querySelectorAll('[data-page] [data-grid-day] [data-day-weather]')].map((sky) => {
@@ -694,6 +724,14 @@ try {
     })
     check("Journal › Year: each month once, as the strokes' own words, this month's carrying its name; no list of months under the year",
       once.now === 1 && once.inStrokes && once.months === 12 && once.list === 0 && once.named.includes('The month of the move'), JSON.stringify(once))
+    // The forty questions under the fold: the round ↓ shows, clear of the switch; pressed, the page goes down a screenful
+    // at a time, and at the foot it goes.
+    const yearCue = await pageCue()
+    check('Journal › Year: more under the fold, the round ↓ shows, over the Day/Week/Month/Year switch and clear of “New”', yearCue.left > 8 && yearCue.shown && !!yearCue.pill && !yearCue.onPill && !yearCue.onNew && yearCue.at.bottom <= yearCue.pill.top, JSON.stringify(yearCue))
+    const steps = []
+    for (let i = 0; i < 30 && (await pageCue()).shown; i++) { await h.locator('[data-page] [data-more-below] button').click(); await wait(900); steps.push((await pageCue()).top) }
+    const yearEnd = await pageCue()
+    check('Journal › Year: pressed, the ↓ takes the page down a screenful at a time, and at its foot the ↓ is gone', steps.length > 1 && steps.every((top, at) => top > (steps[at - 1] ?? yearCue.top)) && yearEnd.left <= 8 && !yearEnd.shown, JSON.stringify({ steps, yearEnd }))
     await h.locator('[data-year-marks] button[aria-current="date"]').click(); await wait(1300)
     check("Journal › Year: this month's word under the strokes opens its page", (await pageId()) === 'monthpage' && (await pageText()).includes(month), await pageId())
   })
@@ -803,6 +841,10 @@ try {
     await h.keyboard.press('Escape'); await h.keyboard.press('Meta+n'); await wait(1400)
     await h.keyboard.type(LONG, { delay: 4 }); await h.keyboard.press('Enter'); await h.keyboard.type('Why the sneaky ones get through.', { delay: 4 })
     const offered = await offerOn()
+    const offerName = async () => ((await h.locator('[data-note-offer="name"]').first().innerText().catch(() => '')).match(/“([^”]+)”/)?.[1] ?? '')
+    // In the case its line is written in (long-rule.ts inTheirCase; the stand-in answers in Title Case, as the model does).
+    const sentence = await offerName()
+    check('Names: the name offered for a sentence-case line is in sentence case, not Title Case', /^Honest answer/.test(sentence), sentence)
     const stop = h.locator('[data-note-offer="name"] [data-offer-stop-names]')
     const quiet = await stop.evaluate((one) => one.tagName === 'BUTTON' && !one.closest('[data-offer-ticks]') && getComputedStyle(one).fontWeight < 600).catch(() => false)
     check('Names: a note with a long first line is offered a short name, with a quiet "Stop suggesting names" after its reason', offered && quiet, JSON.stringify({ offered, quiet }))
@@ -812,6 +854,68 @@ try {
     await h.keyboard.type(LONG.replace('Honest', 'Plain'), { delay: 4 }); await h.keyboard.press('Enter'); await h.keyboard.type('Another long one.', { delay: 4 })
     const again = await offerOn()
     check('…pressed, it goes, and the next long note is offered no name', gone && !again, JSON.stringify({ gone, again }))
+
+    // The owner writes in lower case ("app ideas"): a long first line in lower case is named in lower case, and the
+    // grey line under the new name says what the note “was” (the owner, 16 Dec: "Image Handle Tilt" over
+    // "Note, now “for images on notes…”" read backwards and not like them).
+    const LOWER = 'for images on notes, ability to grab a handle figma-style and tilt them a little'
+    await h.keyboard.press('Escape'); await h.keyboard.press('Meta+n'); await wait(1400)
+    await h.keyboard.type(LOWER, { delay: 4 }); await h.keyboard.press('Enter'); await h.keyboard.type('like a picture on a desk.', { delay: 4 }); await wait(2600)
+    // Settings › Writing › “Rename the long ones I have…”, started, then left at once for Home and come back to: the
+    // naming went on while away and the list is there (it lived in the row, and leaving Settings threw it away). The
+    // stand-in takes 300 ms a name here, as a real model takes its time (the one seam: main reads it per answer).
+    await electron.evaluate(() => void (process.env.HALIGTREE_QA_AI_DELAY = '300'))
+    const run = () => h.evaluate(() => document.querySelector('[data-long-names] [data-rename-preview]')?.getAttribute('data-rename-run') ?? 'none')
+    const doneSoFar = () => h.evaluate(() => Number((document.querySelector('[data-long-names] [role="status"]')?.textContent ?? '').match(/Naming ([\d,]+)/)?.[1]?.replace(/,/g, '') ?? NaN))
+    await openSettings()
+    await h.locator('[data-section="Writing"]').first().click(); await wait(700)
+    const look = h.locator('[data-long-names] [data-rename-look]')
+    await look.scrollIntoViewIfNeeded(); await look.click()
+    for (let i = 0; i < 20 && (await run()) !== 'naming'; i++) await wait(100)
+    const before = await doneSoFar()
+    await side('Home'); await wait(2500)
+    // Read while away, where a notice of its end shows.
+    const said = await toastText()
+    await openSettings()
+    await h.locator('[data-section="Writing"]').first().click(); await wait(700)
+    await h.locator('[data-long-names]').first().scrollIntoViewIfNeeded()
+    const back = await run()
+    const after = await doneSoFar()
+    check('Rename the long ones: left for Home mid-run and back, the naming went on and its list is still there',
+      (back === 'naming' && after > before) || (back === 'ready' && (await h.locator('[data-long-name]').count()) > 0), JSON.stringify({ before, back, after }))
+    // Finished while away, a quiet notice said how many there are to look over.
+    if (back === 'ready') check('…finished out of sight, a notice says how many new names there are to look over', /new names? to look over/.test(said), said)
+    // Stop still stops it.
+    if (back === 'naming') {
+      await h.locator('[data-long-names] [data-job-stop]').first().click()
+      for (let i = 0; i < 30 && (await run()) !== 'ready'; i++) await wait(200)
+      check('…“Stop” stops the naming and leaves the names found so far to look over', (await run()) === 'ready')
+    }
+    await electron.evaluate(() => void (process.env.HALIGTREE_QA_AI_DELAY = '0'))
+    // The newest long ones are named first: the lower-case note is among them, named in lower case, "was" its long line.
+    const lowRow = h.locator('[data-long-name]', { has: h.locator('[data-long-was]', { hasText: 'for images on notes' }) }).first()
+    const lowTo = await lowRow.locator('input').inputValue().catch(() => '')
+    const lowWas = await lowRow.locator('[data-long-was]').innerText().catch(() => '')
+    check('Rename the long ones: a lower-case long name gets a lower-case short one', !!lowTo && lowTo === lowTo.toLowerCase(), lowTo)
+    check('…and the grey line says what it was: “Note · was …”, never “now”', /^Note · was “for images on notes/.test(lowWas) && !/\bnow\b/.test(lowWas), lowWas)
+    // Ticks, not switches (a list to pick from, not settings), all ticked, and “Rename all N” up front renames every one.
+    const ticks = await h.locator('[data-long-name] [role="checkbox"][aria-checked="true"]').count()
+    const switches = await h.locator('[data-rename-list] [role="switch"]').count()
+    const shownRows = await h.evaluate(() => [...document.querySelectorAll('[data-long-name]')].map((one) => ({ id: one.getAttribute('data-long-name'), was: one.querySelector('[data-long-was]')?.getAttribute('title') ?? '' })))
+    const apply = h.locator('[data-long-names] [data-rename-apply]')
+    const applyWords = (await apply.innerText()).trim()
+    check('…each row is a tick, all ticked, and “Rename all N” comes before the list', ticks === shownRows.length && ticks > 0 && !switches && /^Rename all [\d,]+$/.test(applyWords), JSON.stringify({ ticks, rows: shownRows.length, switches, applyWords }))
+    await apply.click(); await wait(1500)
+    const labels = async () => Object.fromEntries((await h.evaluate(() => window.api.captures.list())).map((one) => [one.id, (one.label ?? '').trim()]))
+    const renamed = await labels()
+    const lowNote = shownRows.find((one) => one.was.startsWith('for images on notes'))
+    check('“Rename all”: the lower-case note now goes by its lower-case short name', !!lowNote && renamed[lowNote.id] === lowTo, JSON.stringify({ now: lowNote && renamed[lowNote.id], lowTo }))
+    // One Undo, on its notice, brings every one back.
+    await h.locator('[data-toast]', { hasText: 'Renamed' }).getByRole('button', { name: /Undo/ }).first().click(); await wait(1500)
+    const undone = await labels()
+    const notes = shownRows.filter((one) => one.id in undone)
+    const stuck = notes.filter((one) => undone[one.id] !== one.was.trim())
+    check('…and one Undo puts every name back', notes.length > 0 && !stuck.length, JSON.stringify({ notes: notes.length, stuck: stuck.slice(0, 3).map((one) => ({ was: one.was.slice(0, 40), now: undone[one.id]?.slice(0, 40) })) }))
   })
 } catch (error) { check('ran', false, error.stack) } finally { await close() }
 done()

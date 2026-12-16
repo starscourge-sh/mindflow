@@ -16,7 +16,7 @@ import { useOnboarding } from '@/lib/onboarding'
 import { AliveIcon } from '@/components/ui/alive-icon'
 import { DEMOS, DemoLive } from './power-demos'
 import { PlaceIcon, SECTIONS, type Place } from './places'
-import { BackToTop, drawnBoxes, jumpTo, Pressed, SectionHead, Tip, toast, useScrollEnds, useSmooth } from './ui'
+import { BackToTop, MoreBelow, drawnBoxes, jumpTo, Pressed, SectionHead, Tip, toast, useScrollEnds, useSmooth } from './ui'
 import { ProgressBar } from './progress-bar'
 import { WhatsNewReleases } from './whats-new'
 import { LearnOffer } from './study'
@@ -185,7 +185,8 @@ export function PowersView({ onView, focus }: { onView: (id: string, focus?: str
             )}
           </div>
         </div>
-        <BackToTop target={scroller} />
+        <MoreBelow target={scroller} />
+      <BackToTop target={scroller} />
       </div>
     </section>
   )

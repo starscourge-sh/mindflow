@@ -314,7 +314,7 @@ The Books page's twelve books (sandbox only, 11 Dec 2026; src/renderer/src/lib/s
   alice.jpg                 Alice's Adventures in Wonderland, 1865 cover. File: Alice's Adventures in Wonderland cover (1865).jpg. PD.
   communist-manifesto.jpg   Manifest der Kommunistischen Partei, London, 1848 first edition cover. File: Communist-manifesto.png. PD.
   zarathustra.jpg           Also sprach Zarathustra, 1883 edition cover. File: Also sprach Zarathustra (1883).png. PD.
-  Meditations has no cover on purpose: it shows how the Books page draws a plain spine for a book with none.
+  Meditations has no cover on purpose: it shows the cover the Books page makes for a book with none (its title and author on a cloth).
   Words: the opening pages of each, from Project Gutenberg (public domain in the US; the Project Gutenberg licence
   header is not part of the text kept): Dracula 345, A Study in Scarlet 244, Leaves of Grass 1322, The Wonderful Wizard of Oz 55,
   Frankenstein 84, Pride and Prejudice 1342, Moby-Dick 2701, The Great Gatsby 64317, Alice's Adventures in Wonderland 11,

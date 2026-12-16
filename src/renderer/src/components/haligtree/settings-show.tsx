@@ -1,12 +1,11 @@
 import { AudioLines } from 'lucide-react'
 import iconBronze from '@/assets/app-icon/bronze.png'
-import { tidySpeech } from '@/lib/fillers'
 import { Orb } from './orb'
 import { useRowEnter } from './capture-previews'
-import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { motion } from 'motion/react'
 import { allThemes, applyTheme, currentTheme, themeName, type Theme } from '@/lib/theme'
-import { chime, step, thockSample } from '@/lib/sound'
+import { chime, step } from '@/lib/sound'
 import { EASING, still } from '@/lib/motion'
 import { useAlive } from '@/lib/use-alive'
 import { Weighted } from './glide'
@@ -36,9 +35,59 @@ import { entry, inText, MODES, STYLES } from '../../../../main/cite-style'
 const PICTURE = drawingFor('settings-sample').url
 
 /**
+ * How many tiles across a row of `count` takes in `width` px, each at least `least` px with `gap` between: as many as
+ * fit, then evened out over the rows they need, so no last row holds one tile alone (four where three fit go two and
+ * two; five go three and two). Where that still leaves one alone (three where two fit), the tiles may narrow to three
+ * fifths of `least`; failing that, one tile a row. The one rule for every picker of picture tiles in Settings (the owner, 16 Dec,
+ * of “Dim all but…”: three in a row and “Paragraph” alone under them).
+ */
+const evenColumns = (count: number, width: number, least: number, gap = 8): number => {
+  const lone = (across: number): boolean => across > 1 && count > across && count % across === 1
+  const at = (size: number): number => {
+    const most = Math.max(1, Math.min(count, Math.floor((width + gap) / (size + gap))))
+    const even = Math.ceil(count / Math.ceil(count / most))
+    // Evened out it can still leave one alone (seven where three fit: three, three, one): one fewer across, if that clears it.
+    return lone(even) && even > 2 && !lone(even - 1) ? even - 1 : even
+  }
+  const across = at(least)
+  if (!lone(across)) return across
+  // Still one alone: the tiles narrow to four fifths, then three fifths, if that clears it (three at 300 px stand in
+  // one row of about 95 px each); else one tile a row, all alike, rather than two and one left under them.
+  for (const share of [0.8, 0.6]) {
+    const narrower = at(least * share)
+    if (!lone(narrower)) return narrower
+  }
+  return 1
+}
+
+/** The columns a grid of `count` tiles at least `least` wide (a CSS length) takes at its width now, read before it is drawn. */
+function useEvenColumns(grid: RefObject<HTMLElement | null>, count: number, least: string, gap = 8): number {
+  const [columns, setColumns] = useState(count)
+  useLayoutEffect(() => {
+    const el = grid.current
+    if (!el) return undefined
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+    const px = least.endsWith('rem') ? parseFloat(least) * rem : parseFloat(least)
+    const read = (): void => setColumns(evenColumns(count, el.clientWidth, px, gap))
+    read()
+    const watch = new ResizeObserver(read)
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [grid, count, least, gap])
+  return columns
+}
+
+/**
+ * A tile's picture: whatever it shows stands in its middle, with even room round it, never pinned to its top left
+ * corner (a sample of fixed size, as “Dim all but…” drew, sat top left and ran off the right edge).
+ */
+const TILE_PICTURE = 'relative flex items-center justify-center overflow-hidden rounded-lg border transition-[box-shadow,border-color] duration-150'
+
+/**
  * Choices as tiles: each a small picture of what it gives, its name under
  * it, the chosen one ringed in the accent. One click picks; arrow keys move
- * between them as between radio buttons.
+ * between them as between radio buttons. As many in a row as fit, evened out
+ * (evenColumns); each picture centred in its tile, each name centred under it.
  */
 export function Choices({ options, on, pick, label, min = '7.5rem', tall = false }: {
   /** `said`: one line under the name, saying what the choice does. */
@@ -50,8 +99,10 @@ export function Choices({ options, on, pick, label, min = '7.5rem', tall = false
   min?: string
   tall?: boolean
 }): React.JSX.Element {
+  const grid = useRef<HTMLDivElement>(null)
+  const columns = useEvenColumns(grid, options.length, min)
   return (
-    <div role="radiogroup" aria-label={label} data-choices={label} className="mt-3 grid gap-2" style={{ gridTemplateColumns: `repeat(auto-fit, minmax(min(${min}, 100%), 1fr))`, maxWidth: options.length * 13 + 'rem' }}
+    <div ref={grid} role="radiogroup" aria-label={label} data-choices={label} className="mt-3 grid gap-2" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, maxWidth: options.length * 13 + 'rem' }}
       onKeyDown={(event) => {
         const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key]
         if (!by) return
@@ -72,11 +123,11 @@ export function Choices({ options, on, pick, label, min = '7.5rem', tall = false
           <button key={option.id} type="button" role="radio" aria-checked={chosen} tabIndex={chosen ? 0 : -1} data-choice={option.id}
             onClick={() => !chosen && (chime('tap'), pick(option.id))}
             className="group flex min-w-0 flex-col gap-1.5 rounded-xl p-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
-            <span aria-hidden data-preview className={`relative block ${tall ? 'h-20' : 'h-16'} overflow-hidden rounded-lg border bg-background transition-[box-shadow,border-color] duration-150 ${chosen ? 'border-transparent ring-2 ring-[var(--tt-brand-color-400)]' : 'group-hover:border-foreground/30'}`}>
+            <span aria-hidden data-preview className={`${TILE_PICTURE} ${tall ? 'h-20' : 'h-16'} bg-background ${chosen ? 'border-transparent ring-2 ring-[var(--tt-brand-color-400)]' : 'group-hover:border-foreground/30'}`}>
               {option.show}
             </span>
-            <span className={`px-0.5 text-control ${chosen ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground'}`}><Weighted on={chosen}>{option.label}</Weighted></span>
-            {option.said && <span data-choice-said className="px-0.5 text-meta text-muted-foreground text-pretty">{option.said}</span>}
+            <span className={`px-0.5 text-center text-control ${chosen ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground'}`}><Weighted on={chosen}>{option.label}</Weighted></span>
+            {option.said && <span data-choice-said className="px-0.5 text-center text-meta text-muted-foreground text-pretty">{option.said}</span>}
           </button>
         )
       })}
@@ -169,9 +220,11 @@ export function ThemeTiles({ preview }: { preview: boolean }): React.JSX.Element
       restore()
     }
   }, [preview])
+  const themes = allThemes()
+  const columns = useEvenColumns(grid, themes.length, '6.25rem')
   return (
-    <div ref={grid} data-theme-tiles className="mt-3 grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(6.25rem, 1fr))' }}>
-      {allThemes().map((theme) => {
+    <div ref={grid} data-theme-tiles className="mt-3 grid gap-2" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+      {themes.map((theme) => {
         const chosen = theme === kept
         return (
           <button key={theme} type="button" aria-pressed={chosen} data-theme-tile={theme}
@@ -194,7 +247,7 @@ export function ThemeTiles({ preview }: { preview: boolean }): React.JSX.Element
                 <span className="block h-[3px] w-[55%] rounded-full" style={{ background: 'var(--sw-quote)' }} />
               </span>
             </span>
-            <span className={`truncate px-0.5 text-control ${chosen ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground'}`}><Weighted on={chosen}>{themeName(theme)}</Weighted></span>
+            <span className={`truncate px-0.5 text-center text-control ${chosen ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground'}`}><Weighted on={chosen}>{themeName(theme)}</Weighted></span>
           </button>
         )
       })}
@@ -673,7 +726,7 @@ export type DimPart = 'off' | 'line' | 'sentence' | 'paragraph'
 const DIM_PAGE: { para: number; pieces: { from: number; to: number; sentence: number }[] }[] = [
   { para: 0, pieces: [{ from: 0, to: 46, sentence: 0 }, { from: 50, to: 88, sentence: 1 }] },
   { para: 0, pieces: [{ from: 0, to: 60, sentence: 1 }] },
-  { para: 1, pieces: [{ from: 0, to: 40, sentence: 2 }, { from: 44, to: 92, sentence: 3 }] },
+  { para: 1, pieces: [{ from: 0, to: 40, sentence: 2 }, { from: 44, to: 100, sentence: 3 }] },
   { para: 1, pieces: [{ from: 0, to: 38, sentence: 3 }, { from: 42, to: 86, sentence: 4 }] },
   { para: 1, pieces: [{ from: 0, to: 52, sentence: 4 }] }
 ]
@@ -694,35 +747,6 @@ export function DimPartSample({ part }: { part: DimPart }): React.JSX.Element {
           {i === DIM_CARET.line && <span aria-hidden className="absolute top-0 h-[7px] w-px bg-[var(--tt-brand-color-400)]" style={{ left: `${DIM_CARET.at}%` }} />}
         </span>
       ))}
-    </span>
-  )
-}
-
-/**
- * A word being typed, letter by letter, beside Typing sounds: on, each letter lands with a small press of its key
- * (the keycap under the word dips) and pointing at it plays the word in the sound it makes (thockSample), once per
- * visit; off, the word types in silence and the key stays up. Still with motion off: the word whole.
- */
-export function TypingSample({ on }: { on: boolean }): React.JSX.Element {
-  const WORD = 'Thock'
-  const [shown, setShown] = useState(WORD.length)
-  const [quiet] = useState(() => still())
-  useEffect(() => {
-    if (quiet) return
-    const timer = setInterval(() => setShown((was) => (was >= WORD.length + 3 ? 0 : was + 1)), 180)
-    return () => clearInterval(timer)
-  }, [quiet])
-  const pressed = on && shown > 0 && shown <= WORD.length
-  return (
-    <span data-preview="typing-sound" data-on={on || undefined} onPointerEnter={() => on && thockSample()}
-      className="flex h-9 w-28 items-center justify-center gap-2 rounded-md border bg-background px-2">
-      <span className="min-w-0 font-serif text-control text-foreground">
-        {WORD.slice(0, Math.min(shown, WORD.length))}
-        <span className="ml-px inline-block h-[0.9em] w-px translate-y-[0.1em] bg-[var(--tt-brand-color-400)]" />
-      </span>
-      {/* The key, pressed with each letter while sounds are on. */}
-      <span aria-hidden className="block size-4 shrink-0 rounded-[3px] border border-foreground/25 bg-foreground/[0.06] transition-transform duration-75"
-        style={{ transform: pressed && shown % 2 ? 'translateY(1px) scale(0.94)' : 'none', boxShadow: '0 1px 0 color-mix(in oklab, var(--foreground) 20%, transparent)' }} />
     </span>
   )
 }
@@ -816,7 +840,7 @@ export function Win({ children, side = true, right = false, tabs = false, sideCa
 /** A page's words in small: a real heading word in the heading font, then soft lines, in a column `width` wide, centred. */
 export const Words = ({ width = '80%', title = 'Notes', lines = [100, 92, 97, 70], top = 5 }: { width?: string; title?: string; lines?: number[]; top?: number }): React.JSX.Element => (
   <span className="absolute inset-x-0 flex justify-center transition-[top] duration-200" style={{ top }}>
-    <span className="flex flex-col gap-[0.1765rem] transition-[width] duration-200" style={{ width }}>
+    <span data-words-column className="flex flex-col gap-[0.1765rem] transition-[width] duration-200" style={{ width }}>
       <span className="block truncate text-[0.4118rem] leading-[0.4706rem] font-semibold" style={{ fontFamily: 'var(--mf-heading-font, var(--mf-font))' }}>{title}</span>
       {lines.map((w, i) => <span key={i} className="block h-[2px] rounded-full bg-foreground/30" style={{ width: `${w}%` }} />)}
     </span>
@@ -916,7 +940,15 @@ export const propsPlaceChoices = [
   { id: 'beside', label: 'Beside the page', show: <PropsPage beside /> }
 ]
 /** How much of the page each Page width takes in the small windows (also the reader's “As wide as notes”). */
-export const COLUMN_OF: Record<string, string> = { narrow: '56%', wide: '78%', full: '94%' }
+/**
+ * Each page width's words as a share of the note's pane, worked out from the real column (main.css: 54rem Narrow,
+ * 72rem Wide, the whole pane Full, each less the editor's 4.75rem padding either side) in the owner's window, 1830
+ * wide less its sidebar, about 1530. Narrow 46.5%, Wide 65.4%, Full 90.1%. Set by eye at 56, 78 and 94 they looked
+ * alike (the owner, 16 Dec: "look very similar, maybe make narrow narrower").
+ */
+const PANE = 1530
+const WORDS_OF = (column: number): string => `${(((column - 2 * 4.75 * 16) / PANE) * 100).toFixed(1)}%`
+export const COLUMN_OF: Record<string, string> = { narrow: WORDS_OF(54 * 16), wide: WORDS_OF(72 * 16), full: WORDS_OF(PANE) }
 export const widthChoices = [
   { id: 'narrow', label: 'Narrow', show: <Column width={COLUMN_OF.narrow} /> },
   { id: 'wide', label: 'Wide', show: <Column width={COLUMN_OF.wide} /> },
@@ -945,7 +977,9 @@ const OneWordBox = ({ meaning, chip = false }: { meaning: boolean; chip?: boolea
  */
 const DockIcon = ({ count }: { count?: number }): React.JSX.Element => (
   <span className="absolute inset-0 flex items-center justify-center">
-    <span className="relative size-10">
+    {/* With its number, the icon and the badge over its corner stand in the middle together: the badge reaches 8 px
+        right and 6 px up, so the pair sits 4 px left and 3 px down of the icon alone. */}
+    <span className={`relative size-10 ${count !== undefined ? '-translate-x-1 translate-y-[3px]' : ''}`}>
       <img src={iconBronze} alt="" draggable={false} className="size-10" />
       {count !== undefined && (
         <span data-dock-number className="absolute -top-1.5 -right-2 flex h-[1.125rem] min-w-[1.125rem] items-center justify-center rounded-full bg-[#ff3b30] px-1 text-[0.625rem] leading-none font-semibold text-white tabular-nums shadow-sm">{count}</span>
@@ -1013,23 +1047,6 @@ export function TranscribeSample({ on }: { on: boolean }): React.JSX.Element {
   )
 }
 
-/**
- * "Tidy transcripts", shown: one line as it was said, and (on) the same line
- * as it is kept, the ums and the doubled word gone; off, as said.
- */
-const SAID_LINE = 'Um, so the the Venetian statute, uh, came first, you know.'
-export function TidySample({ on }: { on: boolean }): React.JSX.Element {
-  return (
-    <div data-preview="tidy" className="mt-3 flex w-80 max-w-full flex-col gap-1.5 rounded-lg border border-border/60 bg-background p-3 text-control">
-      <p className="text-xs text-muted-foreground">As said</p>
-      <p className="text-muted-foreground">{SAID_LINE}</p>
-      <p className="mt-1 text-xs text-muted-foreground">Kept in the note</p>
-      <motion.p key={String(on)} data-tidy-kept initial={still() ? false : { opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: [0.42, 0, 0.58, 1] as const }}>
-        {on ? tidySpeech(SAID_LINE) : SAID_LINE}
-      </motion.p>
-    </div>
-  )
-}
 
 /** Talk to type, shown: the key, then the words coming in faint and firming up, as in a note. */
 const TALK_WORDS = ['Pick up', 'Pick up the', 'Pick up the books from', 'Pick up the books from the library.']

@@ -224,6 +224,17 @@ try {
     check(`writer: a ${kind} row's column carried along its row with a wavering hand never offers a place above or below the row`, flips.length === 0, JSON.stringify(flips))
     check(`writer: a ${kind} row's column carried beside its neighbour, the row holds still: every column's top, height, sides and the gaps as at rest, all the way`, !worst && same(mid), JSON.stringify({ rest, worst, mid }))
     check(`writer: carried within its own ${kind} row, the line stands in the gap and the card says the row stays three`, upright && /Move here, 3 side by side/.test(said), JSON.stringify({ upright, said }))
+    // On along the row to the last column's right edge, near the window's: the card, its words in, rides inside the
+    // window all the way, turning to the pointer's left where it would not fit. It ran off the right edge (16 Dec frames:
+    // "Move here, 3 side by side" cut), placed as if it were narrower than it is.
+    const third = await cols.nth(2).boundingBox()
+    const out = []
+    for (let x = second.x + second.width / 2; x <= third.x + third.width; x += 24) {
+      await h.mouse.move(x, middle, { steps: 2 }); await wait(60)
+      const card = await h.evaluate(() => { const one = document.querySelector('[data-carried-card]')?.getBoundingClientRect(); return one && { left: Math.round(one.left), right: Math.round(one.right), width: innerWidth } })
+      if (card && (card.left < 0 || card.right > card.width)) out.push({ x: Math.round(x), ...card })
+    }
+    check(`writer: a ${kind} row's column carried to the row's right end keeps its card, words and all, inside the window`, out.length === 0, JSON.stringify(out.slice(0, 4)))
     // Well below the row and held still: only after the rest (carry.tsx DWELL, 550 ms) is a place between the lines offered.
     await h.mouse.move(toX, second.y + second.height + 90, { steps: 6 }); await wait(150)
     const early = await h.evaluate(() => !!document.querySelector('[data-drop-line^="block:"]'))

@@ -1,9 +1,12 @@
-// Books, as an everyday reader meets it, all through the screen: in by ⌘K, finds a book by typing part of its name, picks
+// Books, as an everyday reader meets it, all through the screen: in by ⌘K, sees every book's cover (one made for a book
+// with no picture), finds a book by typing part of its name, picks
 // it, opens it where they left off, comes back, points along its strip of chapters and opens one, makes a collection, puts
 // the book in it from its right-click menu and finds it there; presses the author's name for their page in Sources and goes back;
 // reads the Finished year's spread; force-clicks a PDF's cover to open it over the page, reads its panel (a full-width
-// cover, the page strip), then opens it and marks their place with ⌘D; last, turns on “Suggest a genre for books” and takes Hal AI's guess for a
-// book with no genre. Nothing is set up by a direct write; the page's own state is only read to check.
+// cover, the page strip), then opens it and marks their place with ⌘D; then takes Hal AI's guess (“Suggest a genre for
+// books”, on to start) for a book with no genre, turns on “Set the genre for me”, clears a book's genre and sees Hal AI
+// fill it while a set one stays, narrows the shelf by a genre, and takes Hal AI's genre back. Nothing is set up by a
+// direct write; the page's own state is only read to check.
 //   QA_ARGS=--sandbox QA_DATA=<a copy of the seed> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/reading-everyday.mjs
 //   (qa/run-one.sh out-x reading-everyday)
 import { join } from 'node:path'
@@ -65,6 +68,36 @@ try {
   // No reading progress on a cover or under it (the owner, 14 Dec: "dont need reading progress"): no bar, no percent.
   const progress = await h.evaluate(() => ({ bars: document.querySelectorAll('[data-reading-cover] [role="progressbar"], .reading-cover-progress').length, percents: [...document.querySelectorAll('[data-reading-book]')].filter((one) => /\d+%/.test(one.textContent ?? '')).length }))
   check('no cover shows how far it is read, by a bar or a percent', progress.bars === 0 && progress.percents === 0, JSON.stringify(progress))
+  // Every book has a cover once they are in: its picture, or one made for a book with none (the sandbox's Meditations, an
+  // EPUB with no cover picture), its title and author set on a coloured cloth. It was a white card with a small book
+  // drawn on it (16 Dec, this probe's frames).
+  // The shelf draws only the lines in view, so it is read down its whole length, as a person scrolls it, and back up.
+  const seenFaces = new Map()
+  for (let i = 0; i < 12; i++) {
+    await waitFor(() => h.evaluate(() => !document.querySelector('[data-reading-cover][data-cover="waiting"]')), 4000)
+    const here = await h.evaluate(() => [...document.querySelectorAll('[data-reading-book]')].map((book) => {
+      const cover = book.querySelector('[data-reading-cover]')
+      const made = cover?.querySelector('.pdf-book-made')
+      const paint = made ? getComputedStyle(made).backgroundColor : ''
+      return { title: book.querySelector('.pdf-book-title')?.textContent ?? '', cover: cover?.getAttribute('data-cover') ?? 'none', words: made?.textContent ?? '', by: book.querySelector('.pdf-book-meta')?.firstChild?.textContent ?? '', white: /^rgba?\(255, 255, 255/.test(paint) || /^rgba?\(0, 0, 0, 0\)/.test(paint), tall: Math.round(made?.getBoundingClientRect().height ?? 0) }
+    }))
+    for (const one of here) seenFaces.set(one.title, one)
+    const more = await h.evaluate(() => {
+      let box = document.querySelector('[data-reading-book]')?.parentElement
+      while (box && !(box.scrollHeight > box.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement
+      if (!box || box.scrollTop + box.clientHeight >= box.scrollHeight - 2) return false
+      box.scrollTop += box.clientHeight * 0.8
+      return true
+    })
+    if (!more) break
+    await wait(400)
+  }
+  await h.evaluate(() => { let box = document.querySelector('[data-reading-book]')?.parentElement; while (box && !(box.scrollTop > 0)) box = box.parentElement; if (box) box.scrollTop = 0 })
+  await wait(400)
+  const faces = [...seenFaces.values()]
+  const meditations = faces.find((one) => one.title === 'Meditations')
+  const blank = faces.filter((one) => one.cover !== 'image' && (one.cover !== 'made' || one.white || !one.words.includes(one.title) || one.tall < 40))
+  check('every cover on the shelf is drawn: its picture, or for a book with none (Meditations) its title and author on a coloured cloth, never a white card', faces.length > 3 && meditations?.cover === 'made' && meditations.words.includes(meditations.by) && /Aurelius/.test(meditations.by) && blank.length === 0, JSON.stringify({ meditations, blank }))
   await wait(800)
 
   // 2. Finds a book by typing part of its name in the page's search: the page goes to All, and only it is left.
@@ -323,7 +356,7 @@ try {
   const marked = await waitFor(() => thumbs().then((t) => t.wide > 0 && t.wide <= 12 && t.marks === 1), 5000)
   check('⌘D lays the ribbon in a PDF, and the page\'s thumbnail in the rail shows a small ribbon, on that page only', opened && laid && marked, JSON.stringify({ opened, laid, ...(await thumbs()) }))
 
-  // 9. Turns on “Suggest a genre for books” in Settings (off to start), goes back to Books and picks The Communist
+  // 9. Finds “Suggest a genre for books” in Settings on to start (the owner, 16 Dec: "turn it on by default"), goes back to Books and picks The Communist
   // Manifesto, the one book on the shelf they never gave a genre: its details show Hal AI's guess (the stand-in's,
   // HALIGTREE_QA_GENRE) set apart as app-made, labelled “Suggested”, never as its genre; one press on “Use it” makes it
   // the book's own genre, and the guess is gone.
@@ -337,10 +370,7 @@ try {
   if (await waitFor(() => reviewPart.count().then((n) => n === 1), 8000)) await reviewPart.click()
   const genreSwitch = h.locator('[data-setting-title="Suggest a genre for books"] [role="switch"]').first()
   const offered = await waitFor(() => genreSwitch.count().then((n) => n === 1), 8000)
-  check('Settings has “Suggest a genre for books”, off to start', offered && (await genreSwitch.getAttribute('aria-checked')) === 'false', JSON.stringify({ offered, checked: offered ? await genreSwitch.getAttribute('aria-checked') : null }))
-  if (offered) await genreSwitch.click()
-  await waitFor(() => genreSwitch.getAttribute('aria-checked').then((v) => v === 'true').catch(() => false), 3000)
-  await wait(400)
+  check('Settings has “Suggest a genre for books”, on to start', offered && (await genreSwitch.getAttribute('aria-checked')) === 'true', JSON.stringify({ offered, checked: offered ? await genreSwitch.getAttribute('aria-checked') : null }))
   await h.keyboard.press('Meta+k')
   await wait(600)
   await h.keyboard.type('Books', { delay: 40 })
@@ -372,6 +402,69 @@ try {
   if (before) await h.locator('[data-reading-panel] [data-reading-take-genre]').click()
   const taken = await waitFor(() => guessed().then((one) => one.own === 'Political philosophy' && one.guess === null), 5000)
   check('one press on “Use it” makes it the book\'s own genre, and the guess is gone', taken, JSON.stringify(await guessed()))
+
+  // 9b. Turns on “Set the genre for me” in Settings (off to start), back in Books clears Dracula's genre (“Gothic”, a
+  // wrong shelf to them): Hal AI writes its genre as Dracula's own, marked “Set by Hal AI”, while Frankenstein keeps the
+  // “Gothic” they gave it and the Manifesto keeps the genre they took (the owner, 16 Dec: "does it itself if book / doc
+  // has no genre"). Without the fix the cleared genre stays empty, or only a guess is offered.
+  await h.keyboard.press('Escape')
+  await electron.evaluate(({ Menu }) => {
+    const find = (items) => { for (const item of items) { if (item.label === 'Settings…') return item; const deeper = item.submenu && find(item.submenu.items); if (deeper) return deeper } }
+    find(Menu.getApplicationMenu()?.items ?? [])?.click()
+  })
+  if (await waitFor(() => reviewPart.count().then((n) => n === 1), 8000)) await reviewPart.click()
+  const forMe = h.locator('[data-setting-title="Set the genre for me"] [role="switch"]').first()
+  const forMeThere = await waitFor(() => forMe.count().then((n) => n === 1), 8000)
+  check('Settings has “Set the genre for me”, off to start, under the suggestion', forMeThere && (await forMe.getAttribute('aria-checked')) === 'false', JSON.stringify({ forMeThere }))
+  if (forMeThere) await forMe.click()
+  await waitFor(() => forMe.getAttribute('aria-checked').then((v) => v === 'true').catch(() => false), 3000)
+  await h.keyboard.press('Meta+k')
+  await wait(600)
+  await h.keyboard.type('Books', { delay: 40 })
+  await wait(400)
+  await h.keyboard.press('Enter')
+  await waitFor(onPage)
+  await h.locator('[data-reading-filters] [data-reading-filter="all"]').click()
+  const genreOf = async (title) => {
+    const cover = h.locator('[data-reading-book]', { hasText: title }).first()
+    const src = await cover.getAttribute('data-reading-book')
+    await cover.click()
+    await waitFor(() => count(`[data-reading-panel="${src}"]`).then((n) => n === 1))
+    return h.evaluate(() => {
+      const panel = document.querySelector('[data-reading-panel]')
+      return { own: panel?.querySelector('[data-reading-genre]')?.getAttribute('data-reading-genre') ?? null, byApp: panel?.querySelector('[data-reading-genre-by-app]')?.getAttribute('data-reading-genre-by-app') ?? null, add: !!panel?.querySelector('[data-reading-genre-add]') }
+    })
+  }
+  const draculaWas = await genreOf('Dracula')
+  await h.locator('[data-reading-panel] [data-reading-genre]').first().click()
+  await h.keyboard.press('Backspace')
+  await h.keyboard.press('Enter')
+  const filled = await waitFor(() => genreOf('Dracula').then((one) => one.byApp === 'Political philosophy' && one.own === 'Political philosophy'), 15000)
+  const dracula = await genreOf('Dracula')
+  await shot('genre-set-by-app')
+  const frankenstein = await genreOf('Frankenstein')
+  const manifestoNow = await genreOf('Communist Manifesto')
+  check('“Set the genre for me” fills a cleared genre with Hal AI\'s, marked as set by it, and never changes one already set', draculaWas.own === 'Gothic' && filled && frankenstein.own === 'Gothic' && !frankenstein.byApp && manifestoNow.own === 'Political philosophy' && !manifestoNow.byApp, JSON.stringify({ draculaWas, dracula, frankenstein, manifestoNow }))
+
+  // 9c. Narrows the shelf by a genre: the list shows only genres some book has, each with its count, under “All”; the
+  // Manifesto's and Dracula's genre shows those two books and no other.
+  const genreRows = await h.evaluate(() => [...document.querySelectorAll('[data-reading-filters] [data-reading-filter]')].map((one) => ({ id: one.getAttribute('data-reading-filter'), n: Number(one.textContent?.match(/[\d,]+$/)?.[0]?.replace(/,/g, '') ?? -1) })))
+  const shelfGenres = genreRows.filter((one) => one.id?.startsWith('g:'))
+  const political = shelfGenres.find((one) => one.id === 'g:Political philosophy')
+  await h.locator('[data-reading-filters] [data-reading-filter="g:Political philosophy"]').click()
+  const narrowed = await waitFor(() => h.evaluate(() => document.querySelector('[data-reading-heading]')?.textContent === 'Political philosophy'), 3000)
+  const inGenre = await h.evaluate(() => [...document.querySelectorAll('[data-reading-grid] [data-reading-book]')].map((one) => one.textContent ?? ''))
+  await shot('genre-filter')
+  check('a genre in the filter list narrows the shelf to its books, its count beside it, “All” first and no empty genre listed', genreRows[0]?.id === 'all' && !shelfGenres.some((one) => one.id === 'g:Gothic' && one.n !== 1) && political?.n === 2 && narrowed && inGenre.length === 2 && inGenre.some((t) => t.includes('Dracula')) && inGenre.some((t) => t.includes('Communist Manifesto')), JSON.stringify({ shelfGenres, narrowed, shown: inGenre.map((t) => t.slice(0, 30)) }))
+  await h.locator('[data-reading-filters] [data-reading-filter="all"]').click()
+
+  // 9d. Takes Hal AI's genre back from Dracula's details with “Not this”: it has none, and Hal AI does not fill it again.
+  await genreOf('Dracula')
+  await h.locator('[data-reading-panel] [data-reading-unset-genre]').click()
+  await waitFor(() => genreOf('Dracula').then((one) => one.add), 5000)
+  await wait(1500)
+  const back = await genreOf('Dracula')
+  check('“Not this” takes Hal AI\'s genre away and it is not set again', back.add && !back.own && !back.byApp, JSON.stringify(back))
 
   // 10. Splits the page with ⌥⌘\ (Books again beside itself, each in half the window, its covers stacked under the
   // filter row), and in the new half goes to the Journal and back to Books: every frame from the press on is already the

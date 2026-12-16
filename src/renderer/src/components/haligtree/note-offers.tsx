@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom'
+import { isLong } from '../../../../main/long-rule'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Editor } from '@tiptap/core'
 import { Copy, FolderInput, Hash, Link2, Sparkles, UserRound, UserRoundPlus, UsersRound, VenetianMask, X } from 'lucide-react'
@@ -327,7 +328,7 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
       // A title too long to be a name, whatever its shape ("Confirmation bias: The tendency to search for…", the user,
       // 22 Nov): Apple Intelligence offers a short one, and the whole title is kept as the note's first line.
       const long = item?.title?.trim() ?? ''
-      if (naming && canName.current && titled && long.length > 60 && !gone.has(`${own}|name`)) {
+      if (naming && canName.current && titled && isLong(long) && !gone.has(`${own}|name`)) {
         named.current ??= await (mine.name ??= nameFor(`${long}\n${text}`))
         if (named.current && named.current.length < long.length && live && turn === asked.current) all.unshift({ kind: 'name', name: named.current, shorter: { id, meaning: long, first: (item?.tier ?? 'nugget') === 'nugget' } })
       }

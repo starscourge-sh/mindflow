@@ -29,8 +29,10 @@ export const MARK_ICONS = ['🎓', '🚀', '🎂', '📚', '✈️', '🏁', '�
 export const inkOf = (one: Pick<Milestone, 'color'>): string => (one.color ? `var(--tt-color-text-${one.color})` : 'var(--tt-brand-color-400)')
 
 /** Every marked day, read again whenever anything is written. */
+// Kept by name: a page opened again (the Week's from the day) starts on what the same days last said (useLive).
+export const readMilestones = (from?: string | null, to?: string | null) => (): Promise<Milestone[]> => marks.list(from, to)
 export function useMilestones(from?: string | null, to?: string | null): Milestone[] {
-  return useLive(() => marks.list(from, to), [] as Milestone[], [from, to])
+  return useLive(readMilestones(from, to), [] as Milestone[], [from, to], undefined, 'milestones')
 }
 
 /** The marked days on one day. */

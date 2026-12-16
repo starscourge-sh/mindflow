@@ -15,7 +15,7 @@ import { PALE_HUES, plainHue } from "@/components/haligtree/reading/spine"
 
 /**
  * A book whose first page cannot be drawn (the file gone, or one pdf.js cannot read) gets the cover the Books page draws
- * for it (reading/cover.tsx): its cloth taken from its title, the title set on it. The row takes pictures, so it is drawn
+ * for it (reading/book-card.tsx): its cloth taken from its title, the title set on it. The row takes pictures, so it is drawn
  * as one. Blank white cards stood in its place on Home (13 Dec: six of them, "Ten Caesars", "Nietzsche's Values").
  */
 function drawnCover(title: string): string | null {
