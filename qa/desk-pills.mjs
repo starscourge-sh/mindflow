@@ -275,7 +275,7 @@ try {
     check('that can be typed in at once', await fresh.evaluate(() => document.body.textContent?.includes('milk')), String(!!note))
     await fresh.evaluate(() => window.api.pinSticky(false)); await wait(1500)
     check('folded, the new note is a disc in the column', (await read(fresh))?.state !== undefined && Math.abs(((await read(fresh))?.w ?? 0) - 40) <= 0.5 || (await read(fresh))?.state === 'out', JSON.stringify(await read(fresh)))
-  } else check('the stack has its “+”', false)
+  } else check('the stack has its “+”', false, JSON.stringify(await Promise.all(stickies().map(async (w) => ({ w: (/type=(\w+)/.exec(w.url())?.[1] ?? '?') + ':' + (/id=([\w]{4})/.exec(w.url())?.[1] ?? '') + ':' + (/nth=(\d+)/.exec(w.url())?.[1] ?? ''), ...(await w.evaluate(() => ({ p: [...document.querySelectorAll('[data-desk-pill]')].map((one) => one.getAttribute('data-desk-pill')).join('+'), v: document.visibilityState[0] })).catch((e) => ({ err: String(e).slice(0, 60) }))) })))))
 } catch (error) {
   check(`the walk ran to its end (${String(error?.message ?? error).slice(0, 300)})`, false)
 } finally {

@@ -3254,7 +3254,9 @@ const STACK_MAX = 6
 /** Cards folded past the stack's last place: their windows away, listed by the last pill. */
 const stackHidden = new Set<string>()
 /** What each pill was last told about the cards it stands for past the stack's end (0: none, it is itself). */
-const moreSaid = new Map<string, number>()
+// What each window was last told, kept by the window itself: a pill taken down and put up again is a new window that
+// has heard nothing, and kept by its name it was never told again (the stack's last disc stood with no “+” under it).
+const moreSaid = new WeakMap<BrowserWindow, number>()
 /**
  * The screen the stack stands on, and where each of its pills goes: in its column, never past the menu bar or the
  * Dock. `more`: past STACK_MAX, the cards the last pill stands for, itself first.
@@ -3294,7 +3296,7 @@ function stackPlaces(): { area: Electron.Rectangle; at: Map<string, Electron.Rec
 const pillWindow = (pill: Electron.Rectangle, plus = false): Electron.Rectangle =>
   ({ x: stackSide === 'right' ? pill.x - TAB_ROOM.side : pill.x, y: pill.y - TAB_ROOM.top, width: TAB_W + TAB_ROOM.side, height: TAB_H + TAB_ROOM.top + TAB_ROOM.bottom + (plus ? PLUS_H : 0) })
 /** Which tab's window carries the “+” (the last in the stack) and on which edge the stack stands, as each was last told. */
-const plusSaid = new Map<string, string>()
+const plusSaid = new WeakMap<BrowserWindow, string>()
 /**
  * The pointer near the stack: a slowed pointer by the discs in any row's window (its page says so from its own
  * pointer events, main's sticky:pointer; the rule is goal-glance.ts comesOut), so every disc grows into its pill
@@ -3356,16 +3358,17 @@ function layStack(): void {
   for (const key of away) if (!stackHidden.has(key)) (stackHidden.add(key), stickies.get(key)?.hide())
   for (const [key, win] of stickies) {
     const count = key === more[0] ? more.length : 0
-    if (win.isDestroyed() || (moreSaid.get(key) ?? 0) === count) continue
-    moreSaid.set(key, count)
+    // One not ready yet is told as it arrives (shapeCard lays the stack again): told sooner, nothing is there to hear it.
+    if (win.isDestroyed() || !stickyReady.has(win) || (moreSaid.get(win) ?? 0) === count) continue
+    moreSaid.set(win, count)
     win.webContents.send('pill:more', count)
   }
   const last = [...at.keys()].at(-1)
   for (const [key, win] of stickies) {
     const plus = key === last
     const said = `${plus}:${stackSide}`
-    if (win.isDestroyed() || plusSaid.get(key) === said) continue
-    plusSaid.set(key, said)
+    if (win.isDestroyed() || !stickyReady.has(win) || plusSaid.get(win) === said) continue
+    plusSaid.set(win, said)
     win.webContents.send('pill:plus', plus, stackSide)
   }
   for (const [key, pill] of at) {
