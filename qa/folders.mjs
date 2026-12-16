@@ -834,6 +834,10 @@ try {
     const sideSeen = inDeep ? await seen(`aside [data-folder-thing="${inDeep.id}"]`) : null
     check('a note two folders down, opened with ⌘K, shows its row in the sidebar, its folders unfolded', !!sideSeen?.on, JSON.stringify({ note: inDeep?.title, folder: deep?.name, in: deep?.up?.name, ...sideSeen }))
     await shot('list-reveals-note')
+    // A note in a folder has the page to itself beside the sidebar's tree: its folder's list came back beside it as the
+    // folder's page was given its folders again (16 Dec).
+    const listToo = await h.locator('[data-page="folders"] button[data-row]').evaluateAll((all) => all.filter((one) => one.checkVisibility()).length)
+    check('a note in a folder has the page to itself beside the tree, no list of its folder beside it', listToo === 0, `${listToo} rows`)
     // The contents beside the words, never over them, after the window grew and the list beside it went.
     const beside = await h.evaluate(() => {
       const nav = [...document.querySelectorAll('.mf-rail[data-wide]')].find((one) => one.getClientRects().length)
@@ -975,8 +979,9 @@ try {
   // glitchy": it grew 150 ms late).
   {
     await h.keyboard.press('Meta+t'); await wait(800); await c.go('settings'); await wait(1200)
-    const other = h.locator('[data-tab]:not([data-tab-on]) button[role="tab"]').last()
-    const key = await h.locator('[data-tab]:not([data-tab-on])').last().getAttribute('data-tab')
+    // The tab with the longest name: a short one is whole already in a full row, and opened has no room to grow into.
+    const key = await h.locator('[data-tab]:not([data-tab-on])').evaluateAll((all) => [...all].sort((a, b) => b.dataset.dragTitle.length - a.dataset.dragTitle.length)[0].dataset.tab)
+    const other = h.locator(`[data-tab="${key}"] button[role="tab"]`).first()
     await h.evaluate((key) => {
       window.__tw = []; const t0 = performance.now()
       const tick = () => { const one = document.querySelector(`[data-tab="${CSS.escape(key)}"]`); if (one) window.__tw.push({ t: Math.round(performance.now() - t0), on: one.hasAttribute('data-tab-on'), w: Math.round(one.getBoundingClientRect().width) }); if (performance.now() - t0 < 900) requestAnimationFrame(tick) }
@@ -986,7 +991,7 @@ try {
     const frames = await h.evaluate(() => window.__tw)
     const first = frames.findIndex((one) => one.on)
     const grew = first >= 0 && frames.slice(first, first + 3).some((one) => one.w > frames[Math.max(0, first - 1)].w)
-    check('a tab picked grows into its room as it turns open, never a beat after', grew, JSON.stringify(frames.slice(Math.max(0, first - 1), first + 6)))
+    check('a tab picked grows into its room as it turns open, never a beat after', grew, JSON.stringify({ from: frames[Math.max(0, first - 1)]?.w, to: frames.at(-1)?.w, frames: frames.slice(Math.max(0, first - 1), first + 6) }))
   }
   // A folder's own page shows the folders inside it, even with the sidebar's tree beside it (the owner, 16 Dec: "if a
   // folder has folders, i should see them in their page").

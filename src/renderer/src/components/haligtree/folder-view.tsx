@@ -44,7 +44,7 @@ export function FoldersView({ focus, note, tab, onTab, onOpen, onPlace, group, o
   sideTree?: boolean }): React.JSX.Element {
   const all = useFolders()
   const top = !focus || focus === 'all' || focus === 'unfiled'
-  return <OneFolder key={top ? TOP : focus} id={top ? TOP : focus} note={note} all={all} tab={tab} onTab={onTab} onOpen={onOpen} onPlace={onPlace} group={top ? group : undefined} onGroup={top ? onGroup : undefined} onlyLoose={sideTree && top} />
+  return <OneFolder key={top ? TOP : focus} id={top ? TOP : focus} note={note} all={all} tab={tab} onTab={onTab} onOpen={onOpen} onPlace={onPlace} group={top ? group : undefined} onGroup={top ? onGroup : undefined} onlyLoose={sideTree && top} beside={sideTree} />
 }
 
 /** Writing's top level: what is in no folder (folders.ts `folderItems`), never a folder of its own. */
@@ -68,7 +68,7 @@ export const tabOfKind = (type: string): KindTab | undefined => KIND_TABS.find((
  * where the folder is, its one fact and the folders inside it. Never a list of its own (the user, 19 Nov: "what a
  * downgrade", beside Writing).
  */
-function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup, onlyLoose }: { id: string; note?: string; all: Folder[]; tab?: string; onTab: (tab: string) => void; onOpen: (type: string, id: string, folder?: string) => void; onPlace: (id: string | null) => void; group?: string; onGroup?: (id: string | null, reveal?: boolean) => void; onlyLoose?: boolean }): React.JSX.Element {
+function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup, onlyLoose, beside }: { id: string; note?: string; all: Folder[]; tab?: string; onTab: (tab: string) => void; onOpen: (type: string, id: string, folder?: string) => void; onPlace: (id: string | null) => void; group?: string; onGroup?: (id: string | null, reveal?: boolean) => void; onlyLoose?: boolean; /** The sidebar's tree is beside the page: a note opened here has the page to itself, no list of the same notes beside it. */ beside?: boolean }): React.JSX.Element {
   const items = useLive(() => folders.items(id), null as FolderItem[] | null, [id], undefined, `folders:items:${id}`)
   // "Add words" asked for from the head's actions: the words' editor opens under the path, the caret in it.
   const [writing, setWriting] = useState(false)
@@ -214,7 +214,7 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup,
       )}
     </AnimatePresence>
   )
-  const box = { id, name, folders: onlyLoose ? 0 : inside.length, aside: onlyLoose ? inside.length : 0, beside: onlyLoose }
+  const box = { id, name, folders: onlyLoose ? 0 : inside.length, aside: onlyLoose ? inside.length : 0, beside }
   // A folder's two bigger moves, in the page's ⋯ rather than a second line of buttons over its list (the owner, 5 Dec:
   // "too busy"); the path's line keeps the gem offer and "New folder".
   const project = folder ? folderProjectItem(folder, projects, (one) => onOpen('project', one)) : null
@@ -230,7 +230,7 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup,
   // Edited is every page and gem by date, wherever kept: no folder's head ("Writing", "New folder") over it, which
   // belongs to Pages' folders (the owner, 16 Dec).
   if (on === 'recent') return <RecentList key="recent" lead={kinds} onOpen={onOpen} />
-  if (on === 'notes') return <CapturesView key={`${id}:notes`} title={name} keep={(one) => ofCaptures[one.id] === id && one.status !== 'discarded'} focus={note} lead={kinds} said={said} onOpen={onOpen} nested={!top} menu={menu} beside={!!onlyLoose} />
+  if (on === 'notes') return <CapturesView key={`${id}:notes`} title={name} keep={(one) => ofCaptures[one.id] === id && one.status !== 'discarded'} focus={note} lead={kinds} said={said} onOpen={onOpen} nested={!top} menu={menu} beside={!!beside} />
   return <ItemsView key={`${id}:${on}`} tier={on === 'gems' ? 'nugget' : 'article'} only={on === 'questions' ? 'questions' : undefined} inFolder={box} focus={note} lead={kinds} said={head} under={rows} onOpen={onOpen} menu={menu}
     folder={top && on === 'pages' ? group : undefined} onFolder={top && on === 'pages' ? onGroup : undefined} />
 }
