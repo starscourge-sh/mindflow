@@ -52,7 +52,7 @@ import { SoundPacks } from './sound-packs'
 import { FontPicker } from './font-picker'
 import { TEXT_SIZES } from '@/lib/editor-setup'
 import { SCRUB, ScrubField } from '../pdf/scrub-field'
-import { BackToTop, Kbd, Rolling, Tip, ask, jumpTo, listEnd, quietly, refuse, stopJob, toast, useSmooth, waiting, whyFailed } from './ui'
+import { BackToTop, MoreBelow, Kbd, Rolling, Tip, ask, jumpTo, listEnd, quietly, refuse, stopJob, toast, useSmooth, waiting, whyFailed } from './ui'
 import { PermissionCount, PermissionRows, usePermissions } from './permissions'
 import { working } from './beam'
 import { Term } from './term'
@@ -1646,6 +1646,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
       </DarkFrame.Provider></Shown.Provider>
       </Query.Provider>
       </div>
+      <MoreBelow target={scroller} />
       <BackToTop target={scroller} />
       </div>
     </section>
