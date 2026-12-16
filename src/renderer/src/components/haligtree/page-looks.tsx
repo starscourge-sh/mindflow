@@ -29,11 +29,12 @@ const PALETTES: { id: Palette; label: string; hint: string }[] = [
 ]
 
 export const usePageLooks = (table: NoteTable | undefined, id: string): PageLooks => {
-  const read = useLive<{ of: string; values: Record<string, unknown> } | null>(() => (table ? notes.fields(table, id) : Promise.resolve({})).then((values) => ({ of: `${table}:${id}`, values })), null, [table, id], undefined, 'pagelooks')
+  const read = useLive<{ of: string; values: Record<string, unknown> } | null>(() => (table ? notes.fields(table, id).catch(() => ({})) : Promise.resolve({})).then((values) => ({ of: `${table}:${id}`, values })), null, [table, id], undefined, 'pagelooks')
   const fields = read?.of === `${table}:${id}` ? read.values : {}
   const palette = fields[FIELD.palette]
   return {
-    // Not yet read for this note: its words wait unseen (PageLooksMark), never drawn first without the note's look.
+    // Not yet read for this note: its words wait unseen (PageLooksMark), never drawn first without the note's look. A
+    // read that fails answers as no looks, so the words are never kept unseen by it.
     reading: !!table && read?.of !== `${table}:${id}`,
     margin: !!fields[FIELD.margin],
     palette: palette === 'sepia' || palette === 'duotone' || palette === 'mono' ? palette : null,
