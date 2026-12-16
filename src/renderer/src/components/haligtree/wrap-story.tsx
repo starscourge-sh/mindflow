@@ -2905,16 +2905,19 @@ function MoodDays({ f, wash, at }: { f: Facts; wash: string; at?: number }): Rea
     ...(weather.length ? [['Weather', weather.map((sky) => <DayMark key={sky} kind={sky} words={SKY_WORD[sky]}><SkyMark sky={sky} ink="var(--wp-ink)" className="size-[1.2em]" /></DayMark>)] as [string, ReactNode]] : [])
   ]
   return (
-    <div data-wrap-moods className="mt-[1.2em] max-w-[26em]">
+    // In a column too narrow for a date and the weather side by side (seven squares under 24em: a 620px window), a day
+    // is a taller square and reads down: its date, the weather under it, then its colour. Kept on one row there, the
+    // weather sat on every two-figure date (the week's dark walk at 620, 16 Dec: "the weather is over the date").
+    <div data-wrap-moods className="@container mt-[1.2em] max-w-[26em]">
       <Label className="mb-[0.7em]">Day by day</Label>
-      <DayGrid from={f.from} to={f.to} period={f.period} at={at} bare="not written" marks={marks} day={(day) => {
+      <DayGrid from={f.from} to={f.to} period={f.period} at={at} bare="not written" marks={marks} cell="@max-[24em]:aspect-[1/1.3]" day={(day) => {
         const lean = leanOf(day)
         const sky = skyOf(day)
         return {
           on: !!lean, 'data-mood-day': day, 'data-mood-lean': lean ?? undefined,
           held: <>
-            {sky && <span data-wrap-sky={sky} className="absolute top-[0.3em] right-[0.35em] grid" title={SKY_WORD[sky]}><SkyMark sky={sky} ink="var(--wp-ink)" className="size-[0.95em]" /></span>}
-            {lean && <span data-mood-fill className="absolute inset-x-[0.35em] top-[1.7em] bottom-[0.35em] rounded-[2px]" style={LEAN[lean].fill} title={`${dayFull(day)}: ${LEAN[lean].said}`} />}
+            {sky && <span data-wrap-sky={sky} className="absolute top-[0.3em] right-[0.35em] grid @max-[24em]:top-[1.7em] @max-[24em]:right-auto @max-[24em]:left-[0.42em]" title={SKY_WORD[sky]}><SkyMark sky={sky} ink="var(--wp-ink)" className="size-[0.95em]" /></span>}
+            {lean && <span data-mood-fill className="absolute inset-x-[0.35em] top-[1.7em] bottom-[0.35em] rounded-[2px] @max-[24em]:top-[2.9em]" style={LEAN[lean].fill} title={`${dayFull(day)}: ${LEAN[lean].said}`} />}
           </>
         }
       }} />

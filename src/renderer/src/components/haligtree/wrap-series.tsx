@@ -856,7 +856,7 @@ export const DAY_SMALL = {
  * of mark: the page's own (`marks`), then the days' (a day gone by with nothing, today, the days to come), each only
  * where the span has one. A month hangs from its Monday; a week is its own seven days.
  */
-export function DayGrid({ from, to, period, at, ink = 'var(--wp-ink)', day: read, marks = [], bare }: {
+export function DayGrid({ from, to, period, at, ink = 'var(--wp-ink)', day: read, marks = [], bare, cell = '' }: {
   from: string; to: string; period: Period; at?: number
   /** The ink of the date of a day that held something. */
   ink?: string
@@ -866,6 +866,8 @@ export function DayGrid({ from, to, period, at, ink = 'var(--wp-ink)', day: read
   marks?: [name: string, marks: ReactNode][]
   /** What the key calls a day gone by that held nothing ("not written"), on a page whose key should name it. */
   bare?: string
+  /** A class for every day's square: a page whose marks need more room in a narrow column gives the square another shape there. */
+  cell?: string
 }): React.JSX.Element {
   const start = period === 'week' ? dayjs(from) : dayjs(from).startOf('month')
   const cells: (string | null)[] = period === 'week' ? [] : Array.from({ length: (start.day() + 6) % 7 }, () => null)
@@ -898,7 +900,7 @@ export function DayGrid({ from, to, period, at, ink = 'var(--wp-ink)', day: read
           const { day, on, held, ...attrs } = one
           const ahead = day > today
           return (
-            <motion.span key={day} data-day={day} data-day-when={ahead ? 'ahead' : day === today ? 'today' : undefined} {...attrs} className="relative block aspect-[1/0.86] overflow-hidden" style={{ backgroundColor: 'var(--wp-page)', backgroundImage: ahead ? AHEAD : undefined }}
+            <motion.span key={day} data-day={day} data-day-when={ahead ? 'ahead' : day === today ? 'today' : undefined} {...attrs} className={`relative block aspect-[1/0.86] overflow-hidden ${cell}`} style={{ backgroundColor: 'var(--wp-page)', backgroundImage: ahead ? AHEAD : undefined }}
               initial={at === undefined || still() || !on ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4, ease: EASE, delay: (at ?? 0) + (i % 7) * 0.03 }}>
               {/* The date keeps one box in every square: its corner, its size and its inset never change with what the day held. */}
               <span data-day-date className="absolute top-0 left-0 px-[0.42em] pt-[0.26em] pb-[0.16em] tabular-nums" style={{ ...date, ...(day === today ? now : ahead ? later : { color: on ? ink : 'var(--wp-quiet)' }) }}>{dayjs(day).date()}</span>
