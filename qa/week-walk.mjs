@@ -739,6 +739,13 @@ try {
     for (let i = 0; i < 30 && (await pageCue()).shown; i++) { await h.locator('[data-page] [data-more-below] button').click(); await wait(900); steps.push((await pageCue()).top) }
     const yearEnd = await pageCue()
     check('Journal › Year: pressed, the ↓ takes the page down a screenful at a time, and at its foot the ↓ is gone', steps.length > 1 && steps.every((top, at) => top > (steps[at - 1] ?? yearCue.top)) && yearEnd.left <= 8 && !yearEnd.shown, JSON.stringify({ steps, yearEnd }))
+    // A year's question asks for "A line or two": Return starts the second line, never leaves the box (the owner, 16 Dec:
+    // "a line or two, yet 'enter' leaves the input").
+    const ask = h.locator('[data-page] [data-field^="1. "] [contenteditable="true"]').first()
+    await ask.scrollIntoViewIfNeeded(); await ask.click(); await h.keyboard.type('First line'); await h.keyboard.press('Enter'); await h.keyboard.type('second line'); await wait(300)
+    const asked2 = await h.evaluate(() => { const box = document.querySelector('[data-page] [data-field^="1. "]'); return { lines: box?.querySelectorAll('.ProseMirror > p').length ?? 0, still: !!box?.contains(document.activeElement) } })
+    check('Journal › Year: a question\'s box takes a second line on Return and keeps the caret', asked2.lines === 2 && asked2.still, JSON.stringify(asked2))
+    await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace'); await h.mouse.click(4, 300); await wait(600)
     await h.locator('[data-year-marks] button[aria-current="date"]').click(); await wait(1300)
     check("Journal › Year: this month's word under the strokes opens its page", (await pageId()) === 'monthpage' && (await pageText()).includes(month), await pageId())
     // Unnamed, this month says “Name it” on the Year's page; pressed, its page opens with “The month's story” in sight

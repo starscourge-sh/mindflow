@@ -747,7 +747,7 @@ function YearQuestions({ year }: { year: string }): React.JSX.Element | null {
       <div key={part} className={FIELDS}>
         {YEAR_QUESTIONS[shown].asks.map((ask, index) => {
           const field = `q${shown * 10 + index + 1}`
-          return <Field key={field} label={`${shown * 10 + index + 1}. ${ask}`} value={fields[field] ?? ''} placeholder="A line or two" onSave={(text) => saveField(key, field, text)} />
+          return <Field key={field} long label={`${shown * 10 + index + 1}. ${ask}`} value={fields[field] ?? ''} placeholder="A line or two" onSave={(text) => saveField(key, field, text)} />
         })}
       </div>
     </section>
