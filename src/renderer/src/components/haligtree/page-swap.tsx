@@ -83,7 +83,11 @@ export function PageSwap({ id, children }: { id: string; children: ReactNode }):
         // unless it is the page to come's, so nothing counts the other as a page (panes.tsx, lib/hero.ts).
         return (
           <div key={place} ref={keep[place]} data-page-place="" className="absolute inset-0 flex min-w-0" style={next || (last && !!old) ? undefined : { display: 'none' }} data-page-held={next ? undefined : ''}>
-            {[last && going && <Held key={going.id} next={false} shown={!!old}>{going.node}</Held>, next && <Covered.Provider key={id} value={!!old}><Held next onSeen={() => (setSeen(id), setWaits(null))} onWaits={() => setWaits(id)}>{children}</Held></Covered.Provider>].filter(Boolean)}
+            {/* Both in the same wrapping, key for key: with the cover round the next page only, the page being left changed its
+                shape as it became the one left, and React built it all again: a note lost its list, its foot and its cursor
+                and a book opened anew, on show for as long as the next page read (the owner, 16 Dec: "flash the page, and
+                then went back"). */}
+            {[last && going && <Covered.Provider key={going.id} value={false}><Held next={false} shown={!!old}>{going.node}</Held></Covered.Provider>, next && <Covered.Provider key={id} value={!!old}><Held next onSeen={() => (setSeen(id), setWaits(null))} onWaits={() => setWaits(id)}>{children}</Held></Covered.Provider>].filter(Boolean)}
           </div>
         )
       })}

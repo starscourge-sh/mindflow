@@ -346,13 +346,17 @@ function PaneFrame({ pane, apis, places, split, front, hidden, least, groups, ac
     if (!want || !root) return
     // The boxes scrolled since this step was left: every box heard that it does not name.
     const tops = [...seen.current].filter(([path]) => !want.some(([one]) => one === path)).map(([, one]) => one.box)
+    // The page being left, still up until the next one's reads are in (page-swap.tsx), is never moved: its own scroller was
+    // sent to its top there, so a book jumped to the top of its page and stood so until Home came (the owner, 16 Dec: "flash
+    // the page, and then went back"), and that top was then kept as the place to come back to.
+    const leaving = (box: Element): boolean => !!box.closest('[data-page-held]')
     const place = (): void => {
       const named = want.map(([path]) => atPath(root, path))
-      for (const box of tops) if (box instanceof HTMLElement && !named.includes(box) && root.contains(box) && !placedHere(box) && box.scrollTop > 1) jumpTo(box, 0)
+      for (const box of tops) if (box instanceof HTMLElement && !named.includes(box) && root.contains(box) && !leaving(box) && !placedHere(box) && box.scrollTop > 1) jumpTo(box, 0)
       for (const [path, top, row, at] of want) {
         const box = atPath(root, path)
         // A note's own scroller (a step kept before it was left alone, or another box's path now leading to it): not this one's to move.
-        if (box instanceof HTMLElement && !placedHere(box)) putBack(box, top, row, at)
+        if (box instanceof HTMLElement && !leaving(box) && !placedHere(box)) putBack(box, top, row, at)
       }
     }
     const grows = new ResizeObserver(place)

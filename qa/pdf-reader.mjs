@@ -351,10 +351,30 @@ try {
   check('a page in the sidebar goes to it', await h.evaluate(() => document.querySelector('.pdf-reader-page-field').value) === '3', '')
   // Left with ⌘[ and come back with ⌘], the book opens at page 3 from its first frame: drawn anew, it opened at page 1
   // and then leapt to the place (the owner, 16 Dec: "the pdf page refreshes itself or reopens itself").
+  // Left a little way down the page: while the page before it reads in, the book stays up and must not move (it was sent
+  // to its top for half a second, "flash the page, and then went back"), and it is come back to where it was left.
+  const bookAt = await h.evaluate(() => { const box = document.querySelector('.pdf-reader-scroll'); box.scrollBy(0, 120); return Math.round(box.scrollTop) })
+  await wait(400)
+  // Every time a page being left is built again: its box is a new one, put in while it should only stand there.
+  const watchRebuilt = (what) => h.evaluate((what) => {
+    const made = (window.__rebuilt = [])
+    const tops = (window.__pdfLeft = [])
+    const box = document.querySelector(what)
+    box.addEventListener('scroll', () => tops.push(Math.round(box.scrollTop)))
+    const watch = new MutationObserver((all) => { for (const one of all) for (const node of one.addedNodes) if (node instanceof Element && (node.matches(what) || node.querySelector(what))) made.push(what) })
+    watch.observe(document.body, { childList: true, subtree: true })
+    window.__rebuiltDone = () => (watch.disconnect(), made.length)
+  }, what)
+  await watchRebuilt('.pdf-reader-scroll')
   await h.keyboard.press('Meta+BracketLeft')
   for (let i = 0; i < 40 && (await h.evaluate(() => !!document.querySelector('.pdf-reader-page-field'))); i++) await wait(150)
+  const bookRebuilt = await h.evaluate(() => window.__rebuiltDone())
   await h.evaluate(() => { const seen = (window.__pdfBack = []); let n = 0; const look = () => { const field = document.querySelector('.pdf-reader-page-field'); if (field && document.querySelector('.pdf-reader .pdf-page')) seen.push(field.value); if (++n < 240) requestAnimationFrame(look) }; requestAnimationFrame(look) })
   await h.keyboard.press('Meta+BracketRight'); await wait(2500)
+  const bookLeft = await h.evaluate(() => window.__pdfLeft)
+  check('left with ⌘[, the book is never built again nor moved while the page before it reads in', bookAt > 0 && bookRebuilt === 0 && bookLeft.every((top) => Math.abs(top - bookAt) <= 1), JSON.stringify({ bookAt, bookRebuilt, moved: bookLeft }))
+  const bookBack = await h.evaluate(() => Math.round(document.querySelector('.pdf-reader-scroll')?.scrollTop ?? -1))
+  check('and is come back to at the line it was left at', Math.abs(bookBack - bookAt) <= 2, JSON.stringify({ bookAt, bookBack }))
   const backPages = await h.evaluate(() => window.__pdfBack)
   check('back at the book with ⌘], it is at page 3 from its first frame, never page 1 first', backPages.length > 0 && backPages.every((one) => one === '3'), [...new Set(backPages)].join(' → '))
   // Its edge dragged makes it wider, kept for the next PDF.
@@ -498,6 +518,8 @@ try {
   const gemPage = await h.evaluate((gemId) => [...document.querySelectorAll(`[data-open="${gemId}"] [data-page-number] input`)].map((one) => one.value), marks[0]?.gemId)
   check('the gem\'s page under its quote is the page it was kept from', gemPage.length > 0 && gemPage.every((one) => one === '3'), JSON.stringify(gemPage))
   await h.screenshot({ path: `${process.env.QA_SHOTS ?? '/tmp'}/pdf-open-gem.png` })
+  // A note left the same way stays as it is too: it lost its list, its foot and its cursor as it was left.
+  await watchRebuilt('[data-page] .ProseMirror')
   await h.keyboard.press('Meta+BracketLeft')
   await h.waitForSelector('.pdf-reader .pdf-page[data-page="3"] canvas', { timeout: 10000 }).catch(() => {})
   await wait(800)
@@ -506,6 +528,8 @@ try {
     const sheet = document.querySelector('.pdf-reader .pdf-page[data-page="3"]')?.getBoundingClientRect()
     return { reader: !!document.querySelector('.pdf-reader'), page: document.querySelector('.pdf-reader-page-field')?.value, top: box && sheet ? Math.round(sheet.top - box.top) : null }
   })
+  const noteRebuilt = await h.evaluate(() => window.__rebuiltDone())
+  check('a note left with ⌘[ is never built again while the book reads in', noteRebuilt === 0, JSON.stringify({ noteRebuilt }))
   check('Back from the gem returns to the PDF', returned.reader, JSON.stringify(returned))
   check('at the page you were on, not page 1', returned.page === '3' && returned.top !== null && Math.abs(returned.top) < 60, JSON.stringify(returned))
   await h.fill('.pdf-reader-page-field', '3'); await h.keyboard.press('Enter'); await wait(1000)
