@@ -652,10 +652,18 @@ try {
     check('Calendar › Week, narrow: three days, no one week’s line over them, the days said whole', narrow.first && !narrow.line && /3 days/.test(narrow.said), JSON.stringify(narrow))
     if (shots) for (const look of ['light', 'dark']) (await s.look(look), await h.screenshot({ path: `${shots}/calendar-week-narrow-${look}.png` }))
     await s.look('light')
-    await s.size(1300, 900); await wait(700)
-    // Last, as it moves the calendar to that week: a week's number pressed opens it.
-    await tab('Month'); await wait(1200)
-    if (read) {
+    // Back to the walk's width before going on: at 820 the bar is narrow and its tabs are said by their letters (M, W, D,
+    // each name in its tip), so "Month" is not there until the window is wide again.
+    await s.size(1300, 900)
+    for (let i = 0; i < 20 && (await h.evaluate(() => innerWidth)) !== 1300; i++) await wait(150)
+    await wait(500)
+    // Last, as it moves the calendar to that week: a week's number pressed opens it. The switch on show is pressed.
+    const monthTab = h.getByRole('tab', { name: 'Month', exact: true }).locator('visible=true').first()
+    const wide = !!(await monthTab.count())
+    if (!wide) check('Calendar: wide again after the narrow window, the level switch names "Month" whole', false, JSON.stringify(await h.evaluate(() => ({ window: innerWidth, tabs: [...document.querySelectorAll('[role="tab"]')].filter((one) => one.checkVisibility()).map((one) => one.textContent.trim()) }))))
+    else await monthTab.click()
+    await wait(1200)
+    if (read && wide) {
       await h.locator(`[data-cal-level] [data-week-number="${read.monday}"]`).first().click(); await wait(1500)
       const opened = await h.evaluate(() => document.querySelector('[data-cal-subtitle] [data-week-said]')?.getAttribute('data-week-said') ?? '')
       check('Calendar › Month: a week’s number pressed opens that week, Hal AI’s read on the line under its title', opened === read.monday, JSON.stringify({ opened, read }))
