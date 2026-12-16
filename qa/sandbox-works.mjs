@@ -163,7 +163,8 @@ try {
   // A quote of their own, written under the third: out of that quote with two Returns, then "> ", the words, Return, who.
   if (three.length === 3) {
     const third = h.locator('.tiptap.ProseMirror.haligtree-editor blockquote >> nth=2').locator('p').last()
-    await third.click(); await h.keyboard.press('End'); await h.keyboard.press('Enter'); await h.keyboard.press('Enter'); await wait(300)
+    // ⌘→ is a Mac's end of line: End only scrolls the page there, and leaves the caret where it was.
+    await third.click(); await h.keyboard.press('Meta+ArrowRight'); await h.keyboard.press('Enter'); await h.keyboard.press('Enter'); await wait(300)
     await h.keyboard.type('> We suffer more often in imagination than in reality.'); await h.keyboard.press('Enter'); await h.keyboard.type('Seneca, Letters'); await wait(500)
     const writing = (await readQuotes())?.quotes ?? []
     await h.keyboard.press('ArrowUp'); await wait(700)
@@ -172,7 +173,7 @@ try {
       writing.length === 4 && writing[3].lines === 2 && !writing[3].credit && writing[3].bySlant === 'italic' && left.length === 4 && left[3].credit && left[3].bySlant === 'normal' && left[3].by === 'Seneca, Letters' && left[2].credit && writing[2].credit,
       JSON.stringify({ writing: writing.slice(2).map(({ by, credit, bySlant, lines }) => ({ by, credit, bySlant, lines })), left: left.slice(2).map(({ by, credit, bySlant }) => ({ by, credit, bySlant })) }))
     // A full stop makes it a sentence of the quote again: the way out when the app is wrong about a line.
-    await h.keyboard.press('ArrowDown'); await h.keyboard.press('End'); await h.keyboard.type('.'); await wait(400)
+    await h.keyboard.press('ArrowDown'); await h.keyboard.press('Meta+ArrowRight'); await h.keyboard.type('.'); await wait(400)
     const stopped = (await readQuotes())?.quotes ?? []
     check('a quote of their own: a full stop at its end makes the last line a line of the quote again', stopped.length === 4 && !stopped[3].credit && stopped[3].bySlant === 'italic', JSON.stringify(stopped.slice(3).map(({ by, credit, bySlant }) => ({ by, credit, bySlant }))))
     if (shots) await h.screenshot({ path: `${shots}/quote-own.png` })
@@ -264,8 +265,11 @@ try {
     await today.click(); await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace'); await wait(600)
     await c.send('view', 'home'); await wait(800); await c.send('view', 'day')
   }
-  await wait(3500)
-  const asked = await h.evaluate(() => document.querySelector('[data-day-write]')?.style.getPropertyValue('--mf-day-ph') ?? '')
+  // The question types in, so it is read once it has stopped growing: read at a fixed 3.5 s it was once caught a
+  // letter short ("…feel good" then "…feel good?"), which is the same question, not a new one.
+  const question = () => h.evaluate(() => document.querySelector('[data-day-write]')?.style.getPropertyValue('--mf-day-ph') ?? '')
+  let asked = ''
+  for (let tries = 0; tries < 24; tries++) { await wait(500); const now = await question(); if (now.length > 6 && now === asked) break; asked = now }
   await wait(9000)
   const day = await h.evaluate(() => {
     const words = document.querySelector('[data-day-write] .tiptap.ProseMirror')
