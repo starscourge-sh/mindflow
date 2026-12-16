@@ -108,7 +108,8 @@ try {
     }
     requestAnimationFrame(read)
   }), frames)
-  const moves = (seen) => seen.slice(1).map((one, i) => Math.hypot(one.turn - seen[i].turn, one.tip - seen[i].tip))
+  // A turn is read in -180..180, so one crossing the back of the book is a small step, not a whole way round.
+  const moves = (seen) => seen.slice(1).map((one, i) => Math.hypot(((one.turn - seen[i].turn + 540) % 360) - 180, one.tip - seen[i].tip))
   const bookBox = await hold.boundingBox()
   if (bookBox) {
     await h.mouse.move(bookBox.x - 200, bookBox.y + bookBox.height / 2); await wait(900)
@@ -312,7 +313,7 @@ try {
     requestAnimationFrame(tick)
   }))
   const strips = [...new Set(run.map((one) => one.strip).filter(Boolean))]
-  const whole = strips.every((one) => { const x = new DOMMatrix(one).m41; return Math.abs(x / run[0].pu - Math.round(x / run[0].pu)) < 0.01 })
+  const whole = strips.every((one) => { const x = one === 'none' ? 0 : Number(/matrix(?:3d)?\(([^)]*)\)/.exec(one)?.[1].split(',').at(one.startsWith('matrix3d') ? 12 : 4) ?? 0); return Math.abs(x / run[0].pu - Math.round(x / run[0].pu)) < 0.01 })
   const dusts = new Set(run.map((one) => one.dust).filter((one) => one !== null))
   const grounds = new Set(run.map((one) => one.ground).filter(Boolean))
   check('Appearance: the "Dino run" sample runs a real cycle by whole pixels, kicks up dust, and its ground slides by',
