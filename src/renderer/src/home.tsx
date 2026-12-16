@@ -24,7 +24,7 @@ import { warmBin } from '@/lib/fly-home'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react'
 import { wearFinish } from './components/haligtree/review-toolbar'
 import { liftOnto } from './components/haligtree/blur-edge'
-import { Bookmark, BookOpen, ChevronsDownUp, ChevronsUpDown, File as BlankPage, PanelLeft, PanelRight, PanelsTopLeft, Plus, Settings as SettingsLine, Shapes, Sparkles, Columns2, LayoutPanelLeft } from 'lucide-react'
+import { Bookmark, BookOpen, ChevronsDownUp, ChevronsUpDown, File as BlankPage, PanelLeft, PanelRight, PanelsTopLeft, Plus, Settings as SettingsLine, Shapes, Sparkles, Columns2, LayoutPanelLeft, LayoutList, ListTree, NotebookPen } from 'lucide-react'
 import CameraIcon from '@/components/ui/camera-icon'
 import CameraOffIcon from '@/components/ui/camera-off-icon'
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -105,7 +105,7 @@ import { useReadsIn } from './lib/reads-in'
 import { call, unloaded, unread, useAppearance, useLive, haligtree, type Item, type Pin, type Settings, type Task } from './lib/haligtree'
 import { Button } from '@/components/ui/button'
 import { allRecorded, recordAll } from './lib/recordings'
-import { MoreBelow, Tip, showTopTitle, useTopTitle, Pressed, useEscapeLeavesEditor } from '@/components/haligtree/ui'
+import { Act, MoreBelow, Tip, showTopTitle, useTopTitle, Pressed, useEscapeLeavesEditor } from '@/components/haligtree/ui'
 import { recordAsCapture } from '@/components/haligtree/voice-note'
 import { MEETING_WORDS, recordMeeting } from '@/lib/meeting'
 import { recordingsWithoutWords, transcribePage } from '@/lib/transcribe'
@@ -142,7 +142,7 @@ import { MediaView } from '@/components/haligtree/media-view'
 import { ReadingPage } from '@/components/haligtree/reading/reading-page'
 import { sideOrder, sectionMoves, useSectionDrag } from '@/lib/side-sections'
 import { sideTagsOf } from '@/lib/side-tags'
-import { homeOf, homePlaces, placesIn, usualIn, moveItems, hideItem, HomeSlot, HOME_GROUPS, HOMED, type Home } from '@/components/haligtree/place-homes'
+import { homeOf, homePlaces, placesIn, usualIn, moveItems, hideItem, HomeSlot, HOME_GROUPS, HOMED, LOOKS, pickLook, type Home } from '@/components/haligtree/place-homes'
 import { blockOf, FOOT, G_ALIASES, JOURNAL_SCALES, LIBRARY, SECTIONS as PLACES, OFF_SIDEBAR, startPageOf, PlaceIcon, SECTIONS, SIDE_GROUPS, ShowList, showGroup, type Place, placeDrawing, TASK_PAGES, dropInBlock, dropOrder, orderItems, risen, litRow, showWords, sidebarItself, sidebarParts, useInOrder, useOrder, useSections, useShown } from '@/components/haligtree/places'
 import { BlockList, SortableList, SortableRow } from '@/components/haligtree/sortable'
 import { pageTravel } from '@/lib/page-travel'
@@ -161,7 +161,7 @@ import { dropLayout, PinnedSplit, pinLayout, sameLayout, short, usePinnedLayouts
 import type { TabActions } from '@/components/haligtree/tab-row'
 import { activeTab, addTab, bareSplit, closeTab, frontOf, insertPane, keepTabs, moveTab, newTab, onShow, paneOf, pinTab, readSplit, removePane, selectTab, tabStep, tabToNewPane, type Split as SplitState, type Pane as PaneState, type Tab, type Trail } from '@/lib/tabs'
 import type { RowItem } from '@/components/haligtree/row-menu'
-import { keepTitle, setPaneNotes, setPanes, spendAsideClick, takeClick, takeOver, titleOf, type PaneWidth } from '@/lib/split'
+import { PaneContext, keepTitle, setPaneNotes, setPanes, spendAsideClick, takeClick, takeOver, titleOf, type PaneWidth } from '@/lib/split'
 import { openItems } from '@/lib/open-ways'
 import { WhatsNewPage, openWhatsNew } from '@/components/haligtree/whats-new'
 import { PdfReader, articlePlaceLink, followPdfLink, articlePlaces, bookPlaces, epubLink, fromPdfFocus, isEpub, pdfFocus, pdfName } from '@/components/pdf/pdf-reader'
@@ -2506,6 +2506,16 @@ export function Home(): React.JSX.Element {
   // owner, 6 Dec: "there are some options here that should be here too e.g moving sidebar position or changing accent
   // color ... if not all"), in the book menu's order.
   const ticked = (on: boolean): React.ReactNode => (on ? <Check className="size-3.5" /> : undefined)
+  // The sidebar's look, and in Notes first how Writing is drawn there: its tree, or its own list (kept with the book).
+  const sideLook = settings?.sidebarLook ?? 'haligtree'
+  const writingView = settings?.sidebarWritingView ?? 'tree'
+  const writingAsList = sideLook === 'notes' && writingView === 'list'
+  const setWritingView = (next: 'tree' | 'list'): void => {
+    if (next === writingView) return
+    chime('slide')
+    void haligtree.setSettings({ sidebarWritingView: next })
+    toast(next === 'list' ? 'Writing shows as its list in the sidebar' : 'Writing shows as a file tree in the sidebar', () => void haligtree.setSettings({ sidebarWritingView: writingView }).then(() => chime('shift')))
+  }
   const spaceMenu = (): RowItem[] => [
     { label: 'New page', run: () => addPage() },
     { label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(null) },
@@ -2518,6 +2528,12 @@ export function Home(): React.JSX.Element {
       'separator' as const
     ] : []),
     { label: 'Customize the sidebar…', run: () => setCustomizing(true) },
+    // Notes first's Writing: the file tree, or Writing's own list with its pictures, groups and filters (16 Dec).
+    ...(sideLook === 'notes' ? [{ swatches: (['tree', 'list'] as const).map((one) => ({ color: 'transparent', label: one === 'tree' ? 'Writing as a file tree' : 'Writing as its list, with pictures and groups', word: one === 'tree' ? 'Tree' : 'List', closes: true, on: one === writingView,
+      icon: one === 'tree' ? <ListTree className="size-3.5" /> : <LayoutList className="size-3.5" />, run: () => setWritingView(one) })), name: 'Writing as', row: 'Writing as' }] : []),
+    // The two looks, switched in place with Undo, as Settings' "Sidebar look" does (place-homes.tsx pickLook).
+    { swatches: LOOKS.map((one) => ({ color: 'transparent', label: one.said, word: one.label, closes: true, on: one.id === sideLook,
+      icon: one.id === 'haligtree' ? <PanelLeft className="size-3.5" /> : <NotebookPen className="size-3.5" />, run: () => { if (one.id !== sideLook) void pickLook(one.id) } })), name: 'Sidebar look', row: 'Sidebar look' },
     { swatches: (['left', 'right'] as const).map((side) => ({ color: 'transparent', label: `Sidebar on the ${side}`, word: side === 'left' ? 'Left' : 'Right', closes: true, on: (side === 'right') === right,
       icon: side === 'left' ? <PanelLeft className="size-3.5" /> : <PanelRight className="size-3.5" />, run: () => { if ((side === 'right') !== right) (chime('slide'), void haligtree.setSettings({ sidebarSide: side })) } })), name: 'Sidebar side', row: 'Sidebar' },
     // Inset or Island beside the side (the owner, 9 Dec, Settings' "Sidebar style" sent with this menu: "add").
@@ -3125,9 +3141,16 @@ export function Home(): React.JSX.Element {
               // top, as one let go on the row did. The panel runs to the sidebar's foot, so there is always room to aim at.
               if (headless) return (
                 <RowMenu key={section.id} list items={spaceMenu}>
-                  <div data-side-tab-tree={section.id} data-menu-room data-writing-drop="" data-keep-drop="none" data-row-drop={TOP_DROP} aria-label={`${section.label}: its folders and pages`}
+                  <div data-side-tab-tree={section.id} data-side-view={writingAsList ? 'list' : 'tree'} data-menu-room data-writing-drop="" data-keep-drop="none" data-row-drop={TOP_DROP} aria-label={`${section.label}: its folders and pages`}
                     className="flex min-h-24 flex-1 flex-col rounded-md pb-6 transition-colors duration-80 data-[drop-hot]:bg-accent/40 data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_10%,transparent)]">
-                    {tree}
+                    {/* Notes first's "List": Writing's own list in the sidebar's place, its rows, groups, Display and filters
+                        (items-view.tsx `sidebar`), in a pane of its own so the page's list keeps the keys. */}
+                    {writingAsList ? (
+                      <PaneContext.Provider value="sidebar">
+                        <ItemsView tier="article" sidebar={{ onOpen: (type, id) => open(type, id), lit: noteNow?.id }}
+                          menu={<Act group="go" icon={ListTree} label="View as a tree" tip="Writing's folders and pages as a file tree" onSelect={() => setWritingView('tree')} />} />
+                      </PaneContext.Provider>
+                    ) : tree}
                   </div>
                 </RowMenu>
               )
@@ -3709,6 +3732,25 @@ export function Home(): React.JSX.Element {
                     return (
                       <DropdownMenuItem key={side} role="menuitemradio" aria-checked={on} aria-label={`Sidebar on the ${side}`} data-side-pick={side} data-peek={`side-${side}`}
                         onSelect={(event) => (on ? event.preventDefault() : (chime('slide'), void haligtree.setSettings({ sidebarSide: side })))}
+                        className={`flex h-5 min-h-0 w-7 justify-center rounded-md border p-0 transition-colors duration-[120ms] ${on ? `${SEG_LIT} text-foreground` : 'border-transparent text-muted-foreground focus:bg-foreground/[0.07] focus:text-foreground'}`}>
+                        <Icon className="size-3.5" />
+                      </DropdownMenuItem>
+                    )
+                  })}
+                </span>
+              </div>
+              {/* The two looks a press apart, made as "Sidebar style" under it, with Undo (place-homes.tsx pickLook; the owner, 16 Dec:
+                  "add a quick switch here to move between notes first and halig"). */}
+              <div role="group" aria-label="Sidebar look" data-look-pair className="flex min-h-7 items-center gap-2 px-2">
+                <MenuGlyph label="Sidebar look" small />
+                <span className="flex-1 text-control text-foreground">Sidebar look</span>
+                <span className={`flex items-center gap-0.5 ${SEG_TRACK}`}>
+                  {LOOKS.map((one) => {
+                    const on = one.id === sideLook
+                    const Icon = one.id === 'haligtree' ? PanelLeft : NotebookPen
+                    return (
+                      <DropdownMenuItem key={one.id} role="menuitemradio" aria-checked={on} aria-label={`${one.label}: ${one.said}`} data-look-pick={one.id}
+                        onSelect={(event) => (on ? event.preventDefault() : void pickLook(one.id))}
                         className={`flex h-5 min-h-0 w-7 justify-center rounded-md border p-0 transition-colors duration-[120ms] ${on ? `${SEG_LIT} text-foreground` : 'border-transparent text-muted-foreground focus:bg-foreground/[0.07] focus:text-foreground'}`}>
                         <Icon className="size-3.5" />
                       </DropdownMenuItem>
