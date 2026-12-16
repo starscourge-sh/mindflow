@@ -189,7 +189,7 @@ function GroupPick({ nodes, pick, children }: { nodes: MapNode[]; pick: (query: 
     </div>
   )
   return (
-    <Popover open={open} onOpenChange={(next) => (next && chime('open'), setOpen(next))}>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
       <PopoverContent align="start" className={`w-64 gap-0 overflow-y-auto p-2 text-control ${POP_ISLANDS}`}>
         {choices.folders.length ? <Island compact title="Folders">{rows(choices.folders)}</Island> : null}
