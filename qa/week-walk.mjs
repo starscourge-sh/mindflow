@@ -890,8 +890,19 @@ try {
       await wait(700)
       const read = await h.evaluate(readYear)
       faults.push(...read.bands.map((band) => uneven(band, false)).filter(Boolean).map((said) => `at rest, zoom ${read.zoom}: ${said}`))
-      check(`Journal › Year strokes, ${state}: through the pinch and where it rests, one width, one gap inside the months, one space between them, on the screen's own pixels`,
-        read.zoom > 1 && pitches.size > 1 && !faults.length, JSON.stringify({ faults: faults.slice(0, 4), zoom: read.zoom, pitchesPassed: [...pitches], bands: read.bands.map(pitchOf) }))
+      // Two fingers sideways along the pinched year, by amounts that are no whole pixel: it moves, and by whole screen pixels.
+      let along = true
+      if (state === 'pinch-1') {
+        for (let i = 0; i < 6; i++) {
+          await h.evaluate(([x, y]) => { (document.elementFromPoint(x, y) ?? document.body).dispatchEvent(new WheelEvent('wheel', { deltaX: 37.4, deltaY: 0, clientX: x, clientY: y, bubbles: true, cancelable: true })) }, [mid.x, mid.y]); await wait(60)
+          const frame = await h.evaluate(readYear)
+          faults.push(...frame.bands.map((band) => uneven(band, false)).filter(Boolean).map((said) => `swipe ${i + 1}: ${said}`))
+          along = frame.bands[0]?.strokes[0]?.day !== read.bands[0]?.strokes[0]?.day
+        }
+        await wait(700)
+      }
+      check(`Journal › Year strokes, ${state}: through the pinch${state === 'pinch-1' ? ', a swipe along it' : ''} and where it rests, one width, one gap inside the months, one space between them, on the screen's own pixels`,
+        read.zoom > 1 && pitches.size > 1 && along && !faults.length, JSON.stringify({ faults: faults.slice(0, 4), along, zoom: read.zoom, pitchesPassed: [...pitches], bands: read.bands.map(pitchOf) }))
       await yearShot(state)
     }
     await h.keyboard.press('Escape'); await wait(1200)
