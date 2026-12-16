@@ -2927,7 +2927,8 @@ function stickySize(width: number, height: number, at: Electron.Rectangle): { wi
  * legend, is one more sticky, 'goals:all', put up by hand like a note, or by
  * itself when there are too many goals for cards of their own.
  */
-const GOAL_SIZE = { width: 308, height: 368 }
+/** A goal's card: 300 points wide, a small widget, with the 20 points of room round it that every card's window keeps for its shadow. */
+const GOAL_SIZE = { width: 340, height: 412 }
 const GOALS_SIZE = { width: 340, height: 400 }
 /** A sticky's window as it is made, by its kind (stick). */
 const madeSize = (type: string): { width: number; height: number } =>
@@ -2949,8 +2950,6 @@ function cardWide(key: string): number {
 }
 /** At most this many goal cards on their own; more share the goals sticky. */
 const GOAL_CARDS = 3
-/** Goals made this close together came in together (an import), not one by one. */
-const BULK_MS = 60_000
 /** How long a goal just made waits for others before its card comes out. */
 const FRESH_MS = 2000
 let freshWait: ReturnType<typeof setTimeout> | undefined
@@ -2964,6 +2963,9 @@ const tucked = new Map<string, number>()
 const beaconModes = new Map<string, 'always' | 'sometimes'>()
 /** The goals whose “Goal on screen” asks for a card of their own, as of the last look at the goals (beacons). */
 let ownCards = new Set<string>()
+/** How many goals on screen have no disc of their own (past the third): what the goals' one disc says, "+2". */
+let goalsPast = 0
+ipcMain.handle('goals:past', () => goalsPast)
 /** The goal cards the pointer is on: they never tuck away. */
 const beaconHeld = new Set<string>()
 const tuckTimers = new Map<string, ReturnType<typeof setTimeout>>()
@@ -3011,9 +3013,7 @@ function beacons(): void {
     }
   }
   // A window for each goal with a beacon, nearest day first so they fan down in that order; none for the rest.
-  // Never a flood: past GOAL_CARDS beacons (an import, say), or goals made
-  // together, they share the one goals sticky instead, and only goals set to
-  // "Always" by hand keep a card of their own, still no more than GOAL_CARDS.
+  // Never a flood: past GOAL_CARDS beacons (an import, say) the rest share the one goals sticky.
   // A goal made a moment ago waits a breath, so one made with others is never
   // put up only to be taken down again; one set to "Always" was asked for and
   // comes at once (the sandbox's Dune card, so it is the first in its column).
@@ -3023,8 +3023,11 @@ function beacons(): void {
   if (fresh.length) (clearTimeout(freshWait), (freshWait = setTimeout(beacons, FRESH_MS)))
   const out = goals.filter((goal) => beaconModes.has(`goal:${goal.id}`))
   const crowded = out.length > GOAL_CARDS
-  const together = (goal: OpenGoal): boolean => goals.some((other) => other !== goal && Math.abs(made(other) - made(goal)) < BULK_MS)
-  const own = new Set((crowded ? out.filter((goal) => goal.beacon === 'always') : out.filter((goal) => goal.beacon === 'always' || !together(goal))).filter((goal) => goal.beacon === 'always' || !fresh.includes(goal)).slice(0, GOAL_CARDS).map((goal) => `goal:${goal.id}`))
+  // The nearest three have a disc each (one set to "Always" by hand before the rest); more fold into the goals' one
+  // disc, which says how many ("+2"). A disc is small, so a crowd no longer sends every goal to the shared card.
+  const asked = out.filter((goal) => goal.beacon === 'always')
+  const own = new Set([...asked, ...out.filter((goal) => goal.beacon !== 'always' && !fresh.includes(goal))].slice(0, GOAL_CARDS).map((goal) => `goal:${goal.id}`))
+  goalsPast = out.filter((goal) => !own.has(`goal:${goal.id}`)).length
   // None for the rest, but one: a card stuck by hand (a page asked for it) is the person's own, and stays while its
   // goal is open. Taken down here it went by itself at the next look, half a minute at most after it was stuck
   // (the menu bar's clock runs this), with nothing changed: seen as a card that vanishes.
@@ -3046,7 +3049,7 @@ function beacons(): void {
       gatheredOurs = true
       if (!stickies.has('goals:all')) {
         stick('goals', 'all', true)
-        if (home && !home.isDestroyed()) home.webContents.send('goals:gathered', out.length)
+        if (home && !home.isDestroyed()) home.webContents.send('goals:gathered', goalsPast)
       }
     }
     if (!gather && gathered && gatheredOurs) (stick('goals', 'all', false), (gatheredOurs = false))
@@ -3100,21 +3103,24 @@ const peekingOut = new Map<string, number>()
 /**
  * The desk's one stack: every card folded is a tab, and all of them stand in one column at the screen's edge (the
  * right to start), from STACK_TOP down: Today first, then the goals nearest first, then the notes most lately touched,
- * and under the last a “+” for a new note. At rest each tab is a small capsule of its colour standing just in from the
- * edge (REST_W of the screen is all it takes); the pointer coming near the stack slides them all out as rounded cards,
- * each with its mark and its name set level, one row under another like bookmarks (desk-pill.tsx, told by stackNear).
- * A tab's row is TAB_W wide (room for its card at its widest) and TAB_H tall, TAB_GAP from the next, against the edge.
- * Its window keeps clear room on its inner side and above and below for the card's shadow, which lets clicks through
- * to the app behind (lib/clear-room.ts); only the edge and the card itself count as the pointer near (card-pointer.ts).
+ * and under the last a “+” for a new note. At rest each is a round disc, 40 points across, standing 8 points in from
+ * the edge (REST_W of the screen is all it takes) with its ring and its number; the pointer coming near, slowed
+ * (goal-glance.ts comesOut), every disc grows sideways into its pill, the disc its head and its name beside it
+ * (desk-pill.tsx, told by stackNear), all sharing the one edge.
+ * A row is TAB_W wide (room for a pill at its widest) and TAB_H tall (the disc), TAB_GAP from the next, against the edge.
+ * Its window keeps clear room on its inner side and above and below for the shadow, which lets clicks through
+ * to the app behind (lib/clear-room.ts); only a slowed pointer by the discs counts as near (card-pointer.ts).
  */
-const TAB_W = 240
-const TAB_H = 36
-const TAB_GAP = 6
-const TAB_ROOM = { side: 18, top: 6, bottom: 16 }
-/** What a tab takes of the screen at rest, its capsule and the edge beside it: open cards and new ones keep clear of it. */
-const REST_W = 14
-/** The “+” under the last tab: its height, and so how much longer the last tab's window is. */
-const PLUS_H = 34
+const TAB_W = 400
+const TAB_H = 40
+const TAB_GAP = 8
+const TAB_ROOM = { side: 18, top: 8, bottom: 16 }
+/** How far in from the screen's edge a disc stands (desk-pill.tsx EDGE). */
+const DISC_IN = 8
+/** What a row takes of the screen at rest, its disc and the edge beside it: open cards and new ones keep clear of it. */
+const REST_W = TAB_H + DISC_IN
+/** The “+” under the last row, a disc of its own a gap below: so how much longer the last row's window is. */
+const PLUS_H = TAB_GAP + TAB_H
 const STACK_TOP = 0.18
 /**
  * Where the stack stands: its edge, its first pill's top, and its screen. The right edge 18% down the main screen to
@@ -3285,17 +3291,20 @@ const pillWindow = (pill: Electron.Rectangle, plus = false): Electron.Rectangle 
 /** Which tab's window carries the “+” (the last in the stack) and on which edge the stack stands, as each was last told. */
 const plusSaid = new Map<string, string>()
 /**
- * The pointer near the stack: on any tab's window (the tab or the clear room beside it, heard from the window's own
- * pointer events, main's sticky:pointer), so every tab slides out of its strip at once. Gone from them all, they slide
- * back a moment later (STACK_LEAVE), so a pointer crossing the gap between two tabs keeps them out.
+ * The pointer near the stack: a slowed pointer by the discs in any row's window (its page says so from its own
+ * pointer events, main's sticky:pointer; the rule is goal-glance.ts comesOut), so every disc grows into its pill
+ * together. Gone from them all, they go back a moment later (STACK_LEAVE), so a pointer crossing the gap between two
+ * rows keeps them out.
  */
 let stackNear = false
 let stackLeave: ReturnType<typeof setTimeout> | undefined
-const STACK_LEAVE = 450
+const STACK_LEAVE = 200
 function tellStackNear(near: boolean): void {
   if (stackNear === near) return
   stackNear = near
-  for (const [key, win] of stickies) if (!win.isDestroyed() && peeking.has(key)) win.webContents.send('stack:near', near)
+  // Each with its place in the stack: the pills come out one a beat after the other, from the top (desk-pill.tsx).
+  const order = stackKeys()
+  for (const [key, win] of stickies) if (!win.isDestroyed() && peeking.has(key)) win.webContents.send('stack:near', near, Math.max(0, order.indexOf(key)))
 }
 function stackPointer(): void {
   const on = [...stickies].some(([key, win]) => !win.isDestroyed() && peeking.has(key) && pointerOn.get(win) === true)
@@ -3458,7 +3467,9 @@ onMenuShut((owner) => {
  */
 function shapeCard(key: string, win: BrowserWindow, lay = true): void {
   if (win.isDestroyed()) return
-  const want = stickyUp(key) && pillWanted(key) && !beaconHeld.has(key)
+  // Gone from the desk while its card was out (quiet hours, a meeting, a now-and-then card tucked): back, it is its disc.
+  if (!stickyUp(key)) openedByHand.delete(key)
+  const want = stickyUp(key) && pillWanted(key) && !beaconHeld.has(key) && !openedByHand.has(key)
   if (want) {
     if (!peeking.has(key)) {
       madeOver(win)
@@ -3473,6 +3484,8 @@ function shapeCard(key: string, win: BrowserWindow, lay = true): void {
       const peek: Peek = { side: stackSide, nudge: nudging.delete(key), width: pillWide(key) }
       peekSaid.set(key, peek)
       win.webContents.send('beacon:peek', peek, byKey)
+      // A pill again: told whether the stack's pills are out now, as the others were while it was a card.
+      win.webContents.send('stack:near', stackNear, Math.max(0, stackKeys().indexOf(key)))
       // A pill has its own lift, drawn in its page; the clear room round it lets clicks through.
       win.setMinimumSize(1, 1)
       // As wide as its card, plus its clear room.
@@ -3489,7 +3502,7 @@ function shapeCard(key: string, win: BrowserWindow, lay = true): void {
   peeking.delete(key)
   const tab = spot ?? { ...win.getBounds(), width: TAB_W, height: TAB_H }
   const pill = pillWindow(tab)
-  if (!beaconHeld.has(key)) {
+  if (!beaconHeld.has(key) && !openedByHand.has(key)) {
     // Opened by your hand (pinned, the menu bar's fold) or by the clock: its whole card at its own place, at once.
     showCard(key, win, rest)
     if (lay) layStack()
@@ -3510,7 +3523,12 @@ function shapeCard(key: string, win: BrowserWindow, lay = true): void {
   // Beside the tabs, its top level with its own tab's: it comes out of the stack toward the screen's middle.
   const top = Math.max(area.y, Math.min(tab.y - inset.top, area.y + area.height - rest.height))
   // Beside the stack's capsules, not its rows: the tab is hidden while its card is out, so its row is empty room.
-  const paperX = stackSide === 'right' ? tab.x + TAB_W - REST_W - TAB_GAP * 2 - wide : tab.x + REST_W + TAB_GAP * 2
+  // A goal's card grows out of its own disc (one surface: its edge by the screen's edge and its top are the disc's),
+  // over the discs below it while it is out. A note's or Today's slides out beside the discs and stays there.
+  const grows = openedByHand.has(key)
+  const paperX = grows
+    ? (stackSide === 'right' ? tab.x + TAB_W - DISC_IN - wide : tab.x + DISC_IN)
+    : stackSide === 'right' ? tab.x + TAB_W - REST_W - TAB_GAP - wide : tab.x + REST_W + TAB_GAP
   const card = { x: paperX - inset.left, y: top, width: wide + inset.left + inset.right, height: rest.height }
   // The window holds the card and the pill's place both, inside the screen: the card's clear room on the stack's side
   // is cut to what the screen allows (its page lays the card out past the window there, desk-pill.tsx), so the card's
@@ -3625,12 +3643,40 @@ const folding = new Set<string>()
 ipcMain.on('beacon:folded', (event) => {
   const win = BrowserWindow.fromWebContents(event.sender)
   const key = keyOfSticky(win)
-  if (win && key && folding.has(key)) foldBack(key, win)
+  if (win && key && (folding.has(key) || openedByHand.has(key))) foldBack(key, win)
 })
 function foldBack(key: string, win: BrowserWindow): void {
   stopPeek(key)
   beaconHeld.delete(key)
+  openedByHand.delete(key)
   shapeCard(key, win)
+}
+/**
+ * A goal's cards grown out of their discs by a click: each stays its disc's own (never pinned, its place in the stack
+ * kept) until it is folded back by its close control, Esc or a click away, drawn by its page (desk-pill.tsx), which
+ * then says so (beacon:folded). Nothing but a click puts a card here: pointing at a disc opens nothing.
+ */
+const openedByHand = new Set<string>()
+function openCard(key: string, win: BrowserWindow): void {
+  if (win.isDestroyed() || !peeking.has(key)) return
+  openedByHand.add(key)
+  shapeCard(key, win, false)
+  // No watch on the pointer: it stays open wherever the pointer goes.
+  stopPeek(key)
+  // Its row is no longer a pill under the pointer: the other pills go back to their discs, as if the pointer had left.
+  stackPointer()
+  layStack()
+  tellStickiesOut()
+  updateTray()
+  // The click that opened it gave its window the keys (it is never given them unasked), so Esc folds it; and a click
+  // in any other window folds it too: heard here as the window losing the keys, never while a menu of its own took them.
+  const away = (): void => {
+    if (win.isDestroyed() || !openedByHand.has(key)) return void win.off('blur', away)
+    if (menuOpenFor(win)) return
+    win.off('blur', away)
+    win.webContents.send('beacon:fold', true)
+  }
+  win.on('blur', away)
 }
 /**
  * A card folded or pinned by a page of the main window (the welcome's goal card), by its key. Asked before its card
@@ -3666,6 +3712,8 @@ ipcMain.on('sticky:pin', (event, on: unknown) => {
   const key = keyOfSticky(win)
   if (!win || !key) return
   if (on === false) foldCard(key, win)
+  // A goal's disc (or the goals' together) grows into its card and folds back; a note's or Today's card is pinned open.
+  else if (key.startsWith('goal') && peeking.has(key)) openCard(key, win)
   else pinCard(key, win)
 })
 

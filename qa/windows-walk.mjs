@@ -275,49 +275,54 @@ try {
     check('…a right-click on the card offers "Fold every card into its pill"', cardItems.some((one) => /Fold every card/.test(one)), cardItems.slice(0, 8).join(' | '))
     if (menu && cardItems.some((one) => /Fold every card/.test(one))) await menu.getByRole('menuitem', { name: /Fold every card/ }).first().click()
     await wait(1800)
-    // The tab is too narrow for a number: its count is in its ring and its name (desk-pill.tsx), as a screen reader says it.
+    // Folded, Today is a disc at the screen's edge: its open tasks counted in its ring, and said whole in its name
+    // (desk-pill.tsx), as a screen reader says it.
     const pill = await sticky.evaluate(() => { const one = document.querySelector('[data-desk-pill]'); return one && one.getBoundingClientRect().width > 0 ? one.getAttribute('aria-label') ?? '' : '' })
     const open = cardSays.match(/\d+/)?.[0] ?? ''
     check("…folded: the desk pill, saying the card's own count", !!pill && !!open && pill.includes(open), JSON.stringify({ pill, cardSays }))
-    // The note folded with it, as a person meets its tab (the owner, 15 Dec: a pale strip glued to the edge, and out, a
-    // flat squared tab with its name sideways in tiny capitals, cut off as "FINISH D…"). At rest: a capsule a few
-    // points wide, round at its ends, standing off the screen's edge, its card slid away past the edge.
+    // The note folded with it, as a person meets it (the owner, 15 Dec: a pale strip glued to the edge, and out, a
+    // flat squared tab with its name sideways in tiny capitals, cut off as "FINISH D…"; 16 Dec: "look like it was
+    // designed by apple themselves"). At rest: a round disc 40 points across, standing 8 in from the screen's edge.
     if (noteSticky) {
       const tab = () => noteSticky.evaluate(() => {
         const box = (one) => { const r = one?.getBoundingClientRect(); return r ? { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height } : null }
         const card = document.querySelector('[data-desk-pill]:not([data-desk-pill="plus"])')
-        const grip = document.querySelector('[data-desk-grip]')
         const words = card?.querySelector('[data-pill-words]')
+        const name = card?.querySelector('[data-pill-name]')
         const look = words ? getComputedStyle(words) : null
         const corners = card ? ['TopLeft', 'TopRight', 'BottomRight', 'BottomLeft'].map((one) => parseFloat(getComputedStyle(card)[`border${one}Radius`]) || 0) : []
         return {
           width: innerWidth, near: card?.getAttribute('data-stack-near') ?? null, label: card?.getAttribute('aria-label') ?? '',
-          card: box(card), grip: box(grip), gripRound: grip ? parseFloat(getComputedStyle(grip).borderTopLeftRadius) || 0 : 0, gripShown: grip ? Number(getComputedStyle(grip).opacity) : 0,
-          words: words?.textContent ?? '', whole: !!words && words.scrollWidth <= words.clientWidth + 1, wordsBox: box(words),
+          card: box(card), words: words?.textContent ?? '', whole: !!name && name.scrollWidth <= name.clientWidth + 1, wordsBox: box(words),
           sideways: look?.writingMode ?? '', capitals: look?.textTransform ?? '', size: look ? parseFloat(look.fontSize) : 0, corners
         }
       })
       // The stack stands on the right to begin with; its screen edge is the window's right side.
       await noteSticky.mouse.move(4, 4); await wait(900)
       const rest = await tab()
-      const off = rest.grip ? rest.width - rest.grip.right : -1
-      check('…the note\'s tab at rest: a capsule a few points wide, round, standing off the screen\'s edge, its card away past the edge',
-        !!rest.grip && rest.grip.width <= 6 && rest.grip.height >= 24 && rest.gripRound >= rest.grip.width / 2 - 0.5 && off >= 2 && off <= 8 && rest.gripShown > 0.9 && !!rest.card && rest.card.left >= rest.width - 1,
-        JSON.stringify({ grip: rest.grip, round: rest.gripRound, off, card: rest.card, width: rest.width }))
+      const off = rest.card ? rest.width - rest.card.right : -1
+      check('…the note at rest: a round disc 40 points across, standing 8 in from the screen\'s edge',
+        !!rest.card && rest.near === 'disc' && Math.abs(rest.card.width - 40) <= 0.5 && Math.abs(rest.card.height - 40) <= 0.5 && rest.corners.every((one) => one >= 20) && off === 8,
+        JSON.stringify({ card: rest.card, corners: rest.corners, off, near: rest.near, width: rest.width }))
       await shot(noteSticky, 'desk-pill-rest')
-      // The pointer brought to the screen's edge beside it: the card slides out (the spring, then a beat to settle).
-      if (rest.grip) await noteSticky.mouse.move(rest.width - 3, (rest.grip.top + rest.grip.bottom) / 2)
+      // A pointer flung to the screen's edge (for a scroll bar there) brings nothing out; one that slows onto the
+      // disc does: the disc grows sideways into its pill, its name beside it.
+      const mid = rest.card ? (rest.card.top + rest.card.bottom) / 2 : 28
+      await noteSticky.mouse.move(rest.width - 200, mid); await noteSticky.mouse.move(rest.width - 1, mid); await wait(500)
+      check('…a pointer flung to the edge brings no pill out', (await tab()).near === 'disc')
+      await noteSticky.mouse.move(4, 4); await wait(400)
+      for (let x = rest.width - 110; x <= rest.width - 28; x += 5) { await noteSticky.mouse.move(x, mid); await wait(25) }
       const slid = await until(async () => (await tab()).near === 'out', 3000)
       await wait(900)
       const outNow = await tab()
       const name = outNow.label.replace(/\. Click to open$/, '')
       const level = outNow.sideways.startsWith('horizontal') && outNow.capitals !== 'uppercase' && !!outNow.wordsBox && outNow.wordsBox.width > outNow.wordsBox.height
-      check('…the pointer at the edge: its card slides out, its name "Bronze leaves for the cover" level, in sentence case, whole and readable',
+      check('…a pointer that slows onto it: its pill grows out, its name "Bronze leaves for the cover" level, in sentence case, whole and readable',
         slid && /^Bronze leaves for the cover/.test(name) && outNow.words === name && outNow.whole && level && outNow.size >= 12.5,
         JSON.stringify({ slid, name, words: outNow.words, whole: outNow.whole, sideways: outNow.sideways, capitals: outNow.capitals, size: outNow.size, box: outNow.wordsBox }))
       const inFrom = outNow.card ? outNow.width - outNow.card.right : -1
-      check('…its card round at all four corners, standing in from the edge, whole in its window',
-        outNow.corners.length === 4 && outNow.corners.every((one) => one >= 8) && inFrom >= 3 && !!outNow.card && outNow.card.left >= 0,
+      check('…its pill round at both ends, its disc still 8 in from the edge where it stood, whole in its window',
+        outNow.corners.length === 4 && outNow.corners.every((one) => one >= 20) && inFrom === 8 && !!outNow.card && outNow.card.left >= 0 && outNow.card.width > 100,
         JSON.stringify({ corners: outNow.corners, inFrom, card: outNow.card }))
       await shot(noteSticky, 'desk-pill')
       await noteSticky.mouse.move(4, 4)

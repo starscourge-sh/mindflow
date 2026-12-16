@@ -516,10 +516,10 @@ function GoalOnDesk({ title, by, still, example = false }: { title: string; by: 
             initial={still ? { opacity: 0 } : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: still ? 0 : 8, transition: { duration: 0.18, ease: EASE } }}
             transition={still ? { duration: 0.2, ease: [0.42, 0, 0.58, 1] as const } : { duration: 0.7, ease: [0.42, 0, 0.58, 1] as const }}>
             <Float hold={false}>
-              {/* The real card is drawn at its desktop size, then set down at three quarters. */}
-              {/* Leaning a little, as it is taped to the desk; the words under it stay level. */}
-              <div className="relative h-[246px] w-[201px] rotate-2 transition-opacity duration-300" style={{ opacity: example ? 0.62 : 1 }}>
-                <div className="origin-top-left scale-75"><GoalCardPreview title={title} goalAt={by} /></div>
+              {/* Level, as a goal's card stands on the desktop (no tape and no lean: those are a note's), in the room it
+                  always had here: the card is 300 by 372 now, so it is set down at two thirds. */}
+              <div className="relative h-[246px] w-[201px] transition-opacity duration-300" style={{ opacity: example ? 0.62 : 1 }}>
+                <div className="origin-top-left scale-[0.66]"><GoalCardPreview title={title} goalAt={by} /></div>
               </div>
             </Float>
             <figcaption data-goal-example={example || undefined} className="text-[1.0625rem] leading-snug font-medium text-pretty text-foreground">
