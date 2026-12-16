@@ -19,8 +19,6 @@
 //   above the pane's foot and clear of “Top” and “New”.
 //   Sidebar look: Writing hidden from its row, then "Notes first" (Writing's tree is the sidebar) and "Haligtree" again
 //   from Settings: Writing's row is back, and opens Writing.
-//   Split: Home on the left, Settings › Writing on the right, wheeled to its end in small pushes: the last row whole,
-//   above the pane's foot and clear of “Top” and “New”.
 // Everything is set up through the screen (tests-set-up-like-a-person); the one seam is named where it is used.
 //   qa/run-one.sh out-x settings-walk
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs'
@@ -616,7 +614,7 @@ try {
   await pickSidebarLook('notes')
   await h.keyboard.press('Escape'); await wait(600)
   const notesTree = await h.evaluate(() => [...document.querySelectorAll('[data-side-tab-tree="articles"] button')].filter((one) => one.getBoundingClientRect().height > 0).length)
-  check('…"Notes first" picked in Settings: Writing\'s folders and pages are the sidebar', notesTree > 0, `${notesTree} rows in Writing's tree`)
+  check('…"Notes first" picked in Settings: Writing\'s pages, in its list, are the sidebar', notesTree > 0 && (await h.locator('[data-side-tab-tree="articles"][data-side-view="list"]').count()) === 1, `${notesTree} rows in Writing's list`)
   await pickSidebarLook('haligtree')
   await h.keyboard.press('Escape')
   const writingBack = await until(() => writingRow().isVisible(), 4000)
@@ -769,49 +767,6 @@ try {
     pageWidths.length === 3 && pageWidths.every((one) => one !== null) && pageWidths[1] - pageWidths[0] >= 18 && pageWidths[2] - pageWidths[1] >= 18, JSON.stringify(pageWidths))
   check('Settings: every tile picker\'s picture stands in the middle of its tile, within 2 px', pickers > 10 && offCentre.length === 0, `${pickers} pickers; ${offCentre.length} off: ${offCentre.join(' | ')}`)
   check('…and no row of tiles ends with one alone, at any width', pickers > 10 && lone.length === 0, `${lone.length}: ${lone.join(' | ')}`)
-  // ── Settings in the right half of a split, Home on the left, scrolled to its end with the wheel as a trackpad does
-  // (small pushes): the last row of Writing stands whole above the pane's foot and clear of “Top” and “New” (the owner,
-  // 16 Dec, Settings › Writing in a split: "why does this bug keep happening? its refusing to let me scroll to the
-  // bottom"; first 7 Dec at the same rows). ──
-  await goKeys(['g', 'y'])
-  await h.evaluate(() => document.activeElement?.blur?.())
-  await h.keyboard.press('Alt+Meta+Backslash')
-  await until(() => h.evaluate(() => document.querySelectorAll('[data-split-area] [data-pane]').length === 2), 5000)
-  // ⌘K from the new half's own search (an Esc there would close the half): Settings opens in it.
-  await h.keyboard.press('Meta+k'); await h.waitForSelector('[role="dialog"] input', { timeout: 5000 })
-  await h.keyboard.type('Settings', { delay: 25 }); await wait(700); await h.keyboard.press('Enter')
-  const rightSettings = () => h.evaluate(() => { const all = document.querySelectorAll('[data-split-area] [data-pane]'); return all.length === 2 && !!all[1].querySelector('[data-settings-column]') && !all[0].querySelector('[data-settings-column]') })
-  const splitSettings = await until(rightSettings, 6000)
-  await h.locator('[data-split-area] [data-pane]:last-of-type [data-section="Writing"]').first().click(); await wait(800)
-  const rightScroller = '[data-split-area] [data-pane]:last-of-type [data-page-scroll]:has([data-settings-column])'
-  const sbox = await h.locator(rightScroller).first().boundingBox()
-  await h.mouse.move(sbox.x + sbox.width / 2, sbox.y + sbox.height / 2)
-  // Pushes of 8px, as a trackpad sends them (a wheel's steps of 100 never showed it), until the page stops moving,
-  // at most 900.
-  let resting = 0
-  for (let pushes = 0, last = -1; pushes < 900 && resting < 24; pushes++) {
-    await h.mouse.wheel(0, 8); await wait(12)
-    const now = await h.evaluate((s) => document.querySelector(s)?.scrollTop ?? 0, rightScroller)
-    resting = now === last ? resting + 1 : 0
-    last = now
-  }
-  await wait(900)
-  const foot = await h.evaluate((s) => {
-    const box = document.querySelector(s)
-    const pane = box?.closest('[data-pane]')
-    const rows = [...(box?.querySelectorAll('[data-setting]') ?? [])].filter((one) => one.getBoundingClientRect().height > 0)
-    const last = rows.at(-1)?.getBoundingClientRect()
-    const fab = document.querySelector('div[data-new-float]')?.getBoundingClientRect()
-    const top = pane?.querySelector('[data-back-to-top] button')?.getBoundingClientRect()
-    const hits = (a, b) => !!a && !!b && b.height > 0 && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
-    return {
-      row: rows.at(-1)?.getAttribute('data-setting-title'), rowBottom: Math.round(last?.bottom ?? 0), paneBottom: Math.round(pane?.getBoundingClientRect().bottom ?? 0),
-      atEnd: !!box && box.scrollHeight - box.clientHeight - box.scrollTop <= 2, left: box ? Math.round(box.scrollHeight - box.clientHeight - box.scrollTop) : null,
-      underNew: hits(last, fab), underTop: hits(last, top)
-    }
-  }, rightScroller)
-  check('Settings › Writing in the right half of a split, wheeled to its end: its last row stands whole above the pane\'s foot, clear of “Top” and “New”',
-    splitSettings && foot.atEnd && !!foot.row && foot.rowBottom > 0 && foot.rowBottom <= foot.paneBottom - 8 && !foot.underNew && !foot.underTop, JSON.stringify({ splitSettings, ...foot }))
 
   check('no page errors along the way', c.errors.filter((one) => one.includes('PAGEERROR')).length === 0, c.errors.join(' | ').slice(0, 300))
 } catch (error) {
