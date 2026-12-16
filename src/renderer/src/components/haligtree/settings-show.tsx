@@ -8,6 +8,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import { motion } from 'motion/react'
 import { BorderBeam } from 'border-beam'
 import { allThemes, applyTheme, currentTheme, themeName, type Theme } from '@/lib/theme'
+import { useThemesWorn, wornFor } from '@/lib/theme-worn'
 import { chime, step } from '@/lib/sound'
 import { EASING, still } from '@/lib/motion'
 import { useAlive, useSurface } from '@/lib/use-alive'
@@ -149,6 +150,8 @@ export function Choices({ options, on, pick, label, min = '7.5rem', tall = false
  * keep it. With preview on, point at one and the whole window wears it, leave
  * and yours comes back. The dial (below it in Settings) is the same list, to turn.
  */
+/** How long the pointer rests on a theme's tile before the window tries it on. */
+const REST_MS = 220
 export function ThemeTiles({ preview }: { preview: boolean }): React.JSX.Element {
   const [kept, setKept] = useState<Theme>(currentTheme)
   // A theme loaded from a file or taken away: the tiles are read again.
@@ -188,7 +191,16 @@ export function ThemeTiles({ preview }: { preview: boolean }): React.JSX.Element
       const { left, right, top, bottom } = box.getBoundingClientRect()
       return x >= left && x < right && y >= top && y < bottom
     }
+    // A tile is tried on only once the pointer rests on it a moment (REST_MS): passed over on the way to another, or
+    // across the grid to somewhere else, the window stays as it is (the owner, 16 Dec: "have a short grace period
+    // before switching on hover").
+    let resting: { theme: Theme; timer: number } | null = null
+    const settle = (): void => {
+      if (resting) window.clearTimeout(resting.timer)
+      resting = null
+    }
     const restore = (): void => {
+      settle()
       if (worn.current === keptNow.current) return
       worn.current = keptNow.current
       applyTheme(keptNow.current, false)
@@ -200,11 +212,16 @@ export function ThemeTiles({ preview }: { preview: boolean }): React.JSX.Element
       if (!inside(box, at.x, at.y)) return restore()
       const tile = [...box.querySelectorAll<HTMLElement>('[data-theme-tile]')].find((one) => inside(one, at!.x, at!.y))
       const theme = tile?.dataset.themeTile as Theme | undefined
-      if (theme && worn.current !== theme) {
+      if (!theme) return settle()
+      if (resting?.theme === theme) return
+      settle()
+      if (worn.current === theme) return
+      resting = { theme, timer: window.setTimeout(() => {
+        resting = null
         worn.current = theme
         step(themes.indexOf(theme))
         applyTheme(theme, false)
-      }
+      }, REST_MS) }
     }
     const move = (event: PointerEvent): void => {
       if (event.pointerType === 'touch') return
@@ -229,6 +246,7 @@ export function ThemeTiles({ preview }: { preview: boolean }): React.JSX.Element
   }, [preview])
   const themes = allThemes()
   const columns = useEvenColumns(grid, themes.length, '6.25rem')
+  const wornTimes = useThemesWorn()
   return (
     <div ref={grid} data-theme-tiles className="mt-3 grid gap-2" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
       {themes.map((theme) => {
@@ -255,6 +273,9 @@ export function ThemeTiles({ preview }: { preview: boolean }): React.JSX.Element
               </span>
             </span>
             <span className={`truncate px-0.5 text-center text-control ${chosen ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground'}`}><Weighted on={chosen}>{themeName(theme)}</Weighted></span>
+            {/* How long it has been worn in this book: the rarely worn are what is looked for, so “never worn” is
+                in the page's ink and the rest quieter (the owner, 16 Dec). */}
+            <span data-theme-worn className={`truncate px-0.5 text-center text-meta ${wornTimes[theme] ? 'text-muted-foreground' : 'text-foreground'}`}>{wornFor(wornTimes[theme])}</span>
           </button>
         )
       })}
@@ -1091,7 +1112,9 @@ export const DarkFrame = createContext(true)
  * you are on lit), a tab strip where a setting touches it, and the page as one raised sheet in the theme's own paper
  * and ink. The page holds the sample's own words (`children`); `Words` draws a heading and lines for it.
  */
-export function Win({ children, side = true, right = false, tabs = false, sideCard = false, ribbon = false, className = 'absolute inset-1.5' }: {
+export function Win({ children, side = true, right = false, tabs = false, sideCard = false, ribbon = false, list = false, className = 'absolute inset-1.5' }: {
+  /** With `ribbon`: Writing drawn as its list (a picture and a line a row) instead of its tree. */
+  list?: boolean
   children?: ReactNode
   /** The sidebar shown; `right` puts it on the right. */
   side?: boolean
@@ -1123,7 +1146,9 @@ export function Win({ children, side = true, right = false, tabs = false, sideCa
               <span className="flex min-w-0 flex-1 flex-col gap-[0.1765rem]">
                 <span className={`-mx-[2px] block rounded-[2px] px-[2px] py-[1.5px] ${sideCard ? 'bg-foreground/10' : dark ? 'bg-white/15' : 'bg-foreground/10'}`}><span className={`block h-[2px] w-[80%] rounded-full ${sideCard ? 'bg-foreground/60' : dark ? 'bg-white/75' : 'bg-foreground/60'}`} /></span>
                 {/* Notes first: the sidebar is your notes' tree, a folder open with its pages hung off a line under it. */}
-                {ribbon ? (<>
+                {ribbon && list ? [70, 55, 80, 65].map((w) => (
+                  <span key={w} data-win-list-row className="flex items-center gap-[2px]"><i className={`block size-[0.35rem] shrink-0 rounded-[1px] ${sideCard ? 'bg-foreground/40' : dark ? 'bg-white/55' : 'bg-foreground/40'}`} /><span className={`block h-[2px] rounded-full ${sideCard ? 'bg-foreground/25' : ink}`} style={{ width: `${w}%` }} /></span>
+                )) : ribbon ? (<>
                   <span className={`block h-[2px] w-[75%] rounded-full ${sideCard ? 'bg-foreground/25' : ink}`} />
                   <span data-win-tree className={`ml-[2px] flex flex-col gap-[0.1765rem] border-l-[0.5px] pl-[0.1765rem] ${sideCard ? 'border-foreground/25' : dark ? 'border-white/40' : 'border-foreground/25'}`}>
                     {[70, 55].map((w) => <span key={w} className={`block h-[2px] rounded-full ${sideCard ? 'bg-foreground/25' : ink}`} style={{ width: `${w}%` }} />)}
@@ -1475,6 +1500,14 @@ export function SidebarLookChoice({ settings, quiet = false }: { settings: Setti
   return (
     <Choices label="Sidebar look" min="8rem" options={LOOKS.map((look) => ({ id: look.id, label: look.label, said: look.said, show: <Win right={settings.sidebarSide === 'right'} sideCard={settings.sidebarOnWindow === false} ribbon={look.id === 'notes'} tabs><Words width="80%" /></Win> }))}
       on={(id) => id === (settings.sidebarLook ?? 'haligtree') && !Object.keys(settings.placeHomes ?? {}).length} pick={(look) => void pickLook(look as Look, quiet)} />
+  )
+}
+
+/** Notes first's Writing in the sidebar: its file tree, or its own list (pictures, groups, filters), each shown as it looks. */
+export function WritingViewChoice({ settings, set }: { settings: Settings; set: (patch: Partial<Settings>) => void }): React.JSX.Element {
+  return (
+    <Choices label="Writing in the sidebar" min="8rem" options={([['tree', 'Tree', 'Folders and pages as a file tree'], ['list', 'List', 'Each page with its picture, age and folder; groups and filters']] as const).map(([id, label, said]) => ({ id, label, said, show: <Win right={settings.sidebarSide === 'right'} sideCard={settings.sidebarOnWindow === false} ribbon list={id === 'list'} tabs><Words width="80%" /></Win> }))}
+      on={(id) => id === (settings.sidebarWritingView ?? 'tree')} pick={(id) => set({ sidebarWritingView: id as Settings['sidebarWritingView'] })} />
   )
 }
 

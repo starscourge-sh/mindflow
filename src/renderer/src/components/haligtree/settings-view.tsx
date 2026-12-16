@@ -103,7 +103,7 @@ import { ThemeDial } from './theme-dial'
 import { TimeField } from './time-field'
 import { LongNamesSetting, RecordingNames } from './long-names'
 import { MOOD_INK } from './mood'
-import { folderChoices, tocChoices, type DeskLevel, StepAsideSample, BlurSample, DatesSample, OffersSample, DayHintsSample, FoldSample, LineJumpSample, LineNumbersSample, TypePauseSample, SpellSample, TimeGoneSample, TitleTopSample, TypewriterSample, DimLinesSample, Choices, CountSample, ListPictureSample, MarksSample, MiniBubble, MotionSample, PictureSample, POSTCARD_BORDERS, TempusSample, ThemeFileGuide, ThemeTiles, barChoices, boxPlaceChoices, boxScreenChoices, bubbleChoices, highlightChoices, paperChoices, pictureSizeChoices, propsPlaceChoices, tagLookChoices, IconColourSample, menuIconChoices, linkChoices, dockChoices, LockSample, meaningChoices, pillSitsChoices, postcardChoices, handChoices, saveStarterTheme, stickyChoices, timerShowsChoices, widthChoices, TranscribeSample, TalkSample, citeStyleChoices, citeModeChoices, deskChoices, deskLevel, DESK_RULES, ThoughtBarSample, Win, Words, Column, COLUMN_OF, DarkFrame, AccentSwatches, SidebarLookChoice, SidebarSideChoice, SidebarStyleChoice } from './settings-show'
+import { folderChoices, tocChoices, type DeskLevel, StepAsideSample, BlurSample, DatesSample, OffersSample, DayHintsSample, FoldSample, LineJumpSample, LineNumbersSample, TypePauseSample, SpellSample, TimeGoneSample, TitleTopSample, TypewriterSample, DimLinesSample, Choices, CountSample, ListPictureSample, MarksSample, MiniBubble, MotionSample, PictureSample, POSTCARD_BORDERS, TempusSample, ThemeFileGuide, ThemeTiles, barChoices, boxPlaceChoices, boxScreenChoices, bubbleChoices, highlightChoices, paperChoices, pictureSizeChoices, propsPlaceChoices, tagLookChoices, IconColourSample, menuIconChoices, linkChoices, dockChoices, LockSample, meaningChoices, pillSitsChoices, postcardChoices, handChoices, saveStarterTheme, stickyChoices, timerShowsChoices, widthChoices, TranscribeSample, TalkSample, citeStyleChoices, citeModeChoices, deskChoices, deskLevel, DESK_RULES, ThoughtBarSample, Win, Words, Column, COLUMN_OF, DarkFrame, AccentSwatches, SidebarLookChoice, SidebarSideChoice, SidebarStyleChoice, WritingViewChoice } from './settings-show'
 import { useDeskAway } from '@/lib/desk-away'
 import { BookOpen as BookHeart, Brain, HardDrive, CircleHelp as LifeBuoy, ListTodo as ListChecks, Camera as Mountain, Brush as Palette, Pencil as PenLine, Sparkles, Volume2, X } from '@/components/ui/icons'
 import { APP_NAME, OLDER_CAPTURES } from '../../../../main/name'
@@ -756,7 +756,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
         {!listing && <h2 className="px-1 text-lg font-semibold text-foreground"><Term>{section}</Term></h2>}
         <p data-none className="px-1 text-body text-muted-foreground">Nothing here matches {quoted(found, 80)}. Try fewer letters, or what it changes.</p>
         <Group section="Appearance" title="Colours">
-          <Setting title="Theme" note={settings.themePreview ? 'Point at one to try it on, click to keep it.' : 'Click one to wear it.'} below={<ThemeTiles preview={settings.themePreview === true} />} keywords={`${allThemes().map(themeName).join(' ')} preview hover try`}>
+          <Setting title="Theme" note={settings.themePreview ? 'Point at one to try it on, click to keep it.' : 'Click one to wear it.'} below={<ThemeTiles preview={settings.themePreview === true} />} keywords={`${allThemes().map(themeName).join(' ')} preview hover try worn used rarely never`}>
             <span className="text-muted-foreground">Preview on hover</span>
             <Switch aria-label="Preview on hover" checked={settings.themePreview === true} onCheckedChange={(themePreview) => set({ themePreview })} />
           </Setting>
@@ -767,9 +767,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           </Setting>
           <Setting title="Smooth scrolling" note="The wheel and trackpad glide a page to a stop." more="Off, pages move as the Mac moves them. Either way a link or a key takes you straight there." keywords="scroll smooth glide wheel trackpad ease">
             <Switch aria-label="Smooth scrolling" checked={settings.smoothScroll !== false} onCheckedChange={(smoothScroll) => set({ smoothScroll })} />
-          </Setting>
-          <Setting title="Tabs fade into the bar" note="Tabs not on show take the open tab's shape, their colour fading down into the bar." more="Off, each is a pill on the bar's middle line." keywords="tabs tab pill fade shape bar chrome">
-            <Switch aria-label="Tabs fade into the bar" checked={settings.tabsFade !== false} onCheckedChange={(tabsFade) => set({ tabsFade })} />
           </Setting>
           <Setting under off={settings.darkFrame === false && <Needs what="Dark frame" turnOn={() => set({ darkFrame: true })} />} title="How dark" note="From a deep shade of your theme to all but black." keywords="frame backdrop dark darkness depth black">
             <SettingSlider min={0} max={100} step={5} rest={75} value={settings.frameDepth ?? 75} onSave={(frameDepth) => set({ frameDepth })}
@@ -958,8 +955,15 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
               on={(id) => id === (settings.tabLook ?? 'plain')} pick={(tabLook) => set({ tabLook: tabLook as Settings['tabLook'] })} />} />
           {/* The sidebar's look: where every place lives (place-homes.tsx). Picking one sets every place's home; a place
               moved by hand afterwards keeps its own until a look is picked again. */}
+          <Setting title="Tabs fade into the bar" note="Tabs not on show take the open tab's shape, their colour fading down into the bar." more="Off, each is a pill on the bar's middle line." keywords="tabs tab pill fade shape bar chrome">
+            <Switch aria-label="Tabs fade into the bar" checked={settings.tabsFade !== false} onCheckedChange={(tabsFade) => set({ tabsFade })} />
+          </Setting>
           <Setting title="Sidebar look" note="Where your places live: all as rows in the sidebar, or the sidebar given to your notes with the places in a ribbon of icons." more="Right-click any place to move it to the ribbon, the sidebar or the top yourself. Picking a look again puts every place back where that look keeps it." keywords="sidebar look layout ribbon top tabs icons notes first vault places move"
             below={<SidebarLookChoice settings={settings} />} />
+          {(settings.sidebarLook ?? 'haligtree') === 'notes' && (
+            <Setting title="Writing in the sidebar" note="In Notes first, Writing as a file tree of its folders and pages, or as its own list: each page with its picture, age and folder, its groups, sort and filters." more="Also in the sidebar's right-click menu, and in the list's ⋯." keywords="writing sidebar tree list view pictures thumbnails groups filter notes first obsidian"
+              below={<WritingViewChoice settings={settings} set={set} />} />
+          )}
           <Setting title="Sidebar side" note="Which side of the main window the sidebar sits on." keywords="sidebar left right side swap flip mirror position"
             below={<SidebarSideChoice settings={settings} set={set} />} />
           <Setting title="Sidebar style" note="Inset sits flush on the window, the page the one sheet raised on it. Island floats the sidebar as a rounded panel of its own." keywords="sidebar style island inset card flat window background frame panel floating rounded"
@@ -1141,6 +1145,9 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           </Setting>
         </Group>
 
+        <Group section="Writing" title="Books">
+          <GenreSetting on={settings.suggestGenres !== false} set={(suggestGenres) => set({ suggestGenres })} forMe={settings.genresForMe === true} setForMe={(genresForMe) => set({ genresForMe })} />
+        </Group>
         <Group section="Writing" title="Citations">
           <Setting title="Style" note="How a citation reads in your words, and its entry in the list at the note's foot." more="APA calls the list “References”, MLA “Works Cited”, Chicago “Bibliography”. Every note follows it, and so does “Export as Word”." keywords="citation cite style apa mla chicago references works cited bibliography academic"
             below={<Choices label="Citation style" min="9rem" options={citeStyleChoices} on={(id) => id === (settings.citeStyle ?? 'apa')} pick={(citeStyle) => set({ citeStyle: citeStyle as Settings['citeStyle'] })} />} />
@@ -1431,7 +1438,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Grades" note="How you answer once a card is turned over." more="Four out of the box, as Anki shows them. Two is what many people end up using: Forgot when you hesitated at all, Got it when it came. With two, the keys 2 and 4 still give Hard and Easy, as in Anki." keywords="grade buttons again hard good easy forgot got it two four anki"
             below={<Choices label="Grades" options={gradeChoices} on={(id) => id === String(settings.grades ?? 4)} pick={(id) => set({ grades: Number(id) as 2 | 4 })} />} />
           <StudyAiSetting on={settings.aiStudy !== false} set={(aiStudy) => set({ aiStudy })} />
-          <GenreSetting on={settings.suggestGenres !== false} set={(suggestGenres) => set({ suggestGenres })} forMe={settings.genresForMe === true} setForMe={(genresForMe) => set({ genresForMe })} />
           <Setting title="Review reminder" note="A reminder at the time you pick, when cards are due." more="A small card in the corner, like “12 cards, about 6 minutes” (a Mac notification when the screen is locked). Clicking it opens Review. Once a day, never in quiet hours or safe mode. Miss a day and nothing is owed: the cards wait." keywords="review reminder notification study time daily">
             {settings.reviewReminder && (
               <TimeField label="Reminder time" value={settings.reviewReminder} onChange={(reviewReminder) => set({ reviewReminder })} />

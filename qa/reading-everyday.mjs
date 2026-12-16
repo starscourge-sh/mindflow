@@ -374,11 +374,14 @@ try {
     const find = (items) => { for (const item of items) { if (item.label === 'Settings…') return item; const deeper = item.submenu && find(item.submenu.items); if (deeper) return deeper } }
     find(Menu.getApplicationMenu()?.items ?? [])?.click()
   })
-  // Settings opens on “Your book”; the switch is in Review's part, beside Hal AI's.
-  const reviewPart = h.locator('[data-section="Review"]').first()
-  if (await waitFor(() => reviewPart.count().then((n) => n === 1), 8000)) await reviewPart.click()
+  // Settings opens on “Your book”; the switch is in Writing's part, under “Books”, never in Review's, where it sat among
+  // cards and grades with nothing to do with them (the owner, 16 Dec: "not sure what this is doing under 'review'").
+  const writingPart = h.locator('[data-section="Writing"]').first()
+  if (await waitFor(() => writingPart.count().then((n) => n === 1), 8000)) await writingPart.click()
   const genreSwitch = h.locator('[data-setting-title="Suggest a genre for books"] [role="switch"]').first()
   const offered = await waitFor(() => genreSwitch.count().then((n) => n === 1), 8000)
+  const home = await h.evaluate(() => document.querySelector('[data-setting-title="Suggest a genre for books"]')?.closest('[data-group]')?.getAttribute('data-group') ?? null)
+  check('“Suggest a genre for books” sits under Writing › Books, not among Review’s cards', home === 'Books', JSON.stringify({ home }))
   check('Settings has “Suggest a genre for books”, on to start', offered && (await genreSwitch.getAttribute('aria-checked')) === 'true', JSON.stringify({ offered, checked: offered ? await genreSwitch.getAttribute('aria-checked') : null }))
   await h.keyboard.press('Meta+k')
   await wait(600)

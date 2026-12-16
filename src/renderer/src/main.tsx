@@ -48,6 +48,7 @@ import * as React from 'react'
 import { routeFileInputs } from './lib/pick-files'
 import { Component, StrictMode, type ReactNode } from 'react'
 import { applyTheme, currentTheme } from './lib/theme'
+import { countThemesWorn } from './lib/theme-worn'
 import { TitleTips } from './components/ui/title-tips'
 import { PdfPeek } from './components/pdf/pdf-peek'
 import { LookUpHost } from './components/pdf/look-up'
@@ -236,6 +237,8 @@ stillTransforms()
 
 // Each time Haligtree opens, a note's details start put away.
 if (params.get('view') === 'home') putDetailsAway()
+// The main window counts how long each theme is worn while it is in front (Settings › Appearance's tiles).
+if (params.get('view') === 'home') countThemesWorn()
 
 /**
  * Draw this window's page. Each kind of window has a page of its own (an HTML
