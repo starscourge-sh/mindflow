@@ -5,7 +5,8 @@
 //   “Relative” hanging off it on a tree line.
 //   Appearance: another theme tile, and the note wears it; the first tile again, and it is back. The "Dino run" sample
 //   sits by its flag only once it has arrived and landed. With “Preview on hover”, pointing at a tile wears it steadily
-//   and leaving puts yours back; the quick capture pictures play each time the pointer comes onto their row.
+//   and leaving puts yours back. "Colours from a file": the starter file saved and loaded back, a CSS theme loaded,
+//   each worn with its tile lit; a file with no accent refused, saying so. The quick capture pictures play each time the pointer comes onto their row.
 //   What comes back to you: Goals on Home "Nearest", and Home shows the goals strip; "Off", and it goes.
 //   Review: Grades "2", and a turned card offers two grades; "4" again.
 //   Tasks: Focus timer on, and ⌘K offers "I have 15 minutes…", whose sheet (Fits) lists what fits; off, and it is gone.
@@ -18,6 +19,9 @@
 //   from Settings: Writing's row is back, and opens Writing.
 // Everything is set up through the screen (tests-set-up-like-a-person); the one seam is named where it is used.
 //   qa/run-one.sh out-x settings-walk
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
 process.env.QA_ARGS ??= '--sandbox'
@@ -242,6 +246,62 @@ try {
   const left = (await wearing()).join(',')
   check(`…leaving the tiles puts "${kept}" back`, left === kept, JSON.stringify({ kept, left }))
   if (!previewWas) (await switchOf('Theme').click(), await wait(400))
+
+  // ── Appearance: "Colours from a file" (the owner, 16 Dec: "has this ever been tested"). The starter file is saved,
+  // read as JSON with bg, ink and accent, and loaded back; a CSS theme is loaded; a file with no accent is refused,
+  // saying so, and nothing changes. Each loaded theme is the window's: its page, its words, its accent, and its tile
+  // lit. The Mac's Save and Open sheets are the one seam: main's own dialogs are stood in for, answering with files
+  // in a folder of this run's own. ──
+  const themeDir = mkdtempSync(join(tmpdir(), 'haligtree-themes-'))
+  // Read as the pixel it paints: a mix (the words are ink mixed with the page) is said as color(srgb …), not rgb().
+  const colourOf = (value) => h.evaluate((value) => {
+    const probe = document.createElement('i'); probe.style.color = value; document.body.append(probe)
+    const pen = document.createElement('canvas').getContext('2d'); pen.fillStyle = getComputedStyle(probe).color; probe.remove()
+    pen.fillRect(0, 0, 1, 1); const [r, g, b] = pen.getImageData(0, 0, 1, 1).data; return `rgb(${r}, ${g}, ${b})`
+  }, value)
+  const wornColours = async () => ({ bg: await colourOf('var(--background)'), ink: await colourOf('var(--foreground)'), accent: await colourOf('var(--tt-brand-color-400)') })
+  const lit = () => h.evaluate(() => document.querySelector('[data-theme-tile][aria-pressed="true"]')?.getAttribute('data-theme-tile') ?? '')
+  const toasts = () => h.evaluate(() => [...document.querySelectorAll('[data-toast]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim()).join(' | '))
+  const loadTheme = async (path) => {
+    await electron.evaluate((_electron, path) => { globalThis.qaPick = path }, path)
+    await row('Colours from a file').getByRole('button', { name: 'Load a theme file…' }).click()
+    await wait(1200)
+  }
+  try {
+    await electron.evaluate((_electron, dir) => {
+      const g = globalThis
+      g.qaRealDialogs = { open: g.nativeDialog.showOpenDialog, save: g.nativeDialog.showSaveDialog }
+      g.nativeDialog.showSaveDialog = async (...args) => ({ canceled: false, filePath: `${dir}/${args.find((one) => one && typeof one === 'object' && 'defaultPath' in one)?.defaultPath ?? 'saved'}` })
+      g.nativeDialog.showOpenDialog = async () => ({ canceled: false, filePaths: [g.qaPick] })
+    }, themeDir)
+    await row('Colours from a file').scrollIntoViewIfNeeded()
+    await row('Colours from a file').getByRole('button', { name: 'Get a starter file…' }).click()
+    const starter = join(themeDir, 'my-theme.json')
+    await until(async () => existsSync(starter))
+    let parsed = null
+    try { parsed = JSON.parse(readFileSync(starter, 'utf8')) } catch {}
+    check('Colours from a file: "Get a starter file…" saves a JSON theme with bg, ink and accent', !!parsed && ['bg', 'ink', 'accent'].every((key) => /^#[0-9a-f]{6}$/i.test(parsed[key] ?? '')), JSON.stringify(parsed))
+    await loadTheme(starter)
+    const harbour = await wornColours()
+    check('…loaded back, the starter is the window\'s theme: its page, words and accent, and its tile lit', harbour.bg === 'rgb(16, 32, 43)' && harbour.ink === 'rgb(227, 235, 240)' && harbour.accent === 'rgb(79, 179, 191)' && (await lit()) === 'custom-harbour', JSON.stringify({ ...harbour, lit: await lit() }))
+    const css = join(themeDir, 'ember.css')
+    writeFileSync(css, ':root {\n  --bg: #2a1712;\n  --ink: #f4e6dc;\n  --accent: #e0703c;\n}\n')
+    await loadTheme(css)
+    const ember = await wornColours()
+    check('…a CSS theme file, loaded, is the window\'s theme, named after its file', ember.bg === 'rgb(42, 23, 18)' && ember.ink === 'rgb(244, 230, 220)' && ember.accent === 'rgb(224, 112, 60)' && (await lit()) === 'custom-ember', JSON.stringify({ ...ember, lit: await lit() }))
+    const noAccent = join(themeDir, 'no-accent.json')
+    writeFileSync(noAccent, JSON.stringify({ name: 'No accent', bg: '#ffffff', ink: '#111111' }))
+    await loadTheme(noAccent)
+    const refused = await toasts()
+    const still = await wornColours()
+    check('…a file with no accent is refused, saying accent is missing, and the theme worn stays', /missing accent/.test(refused) && still.bg === ember.bg && (await lit()) === 'custom-ember' && !(await h.locator('[data-theme-tile="custom-no-accent"]').count()), JSON.stringify({ refused, still }))
+    // Put back: both taken out, the first tile worn again.
+    for (const name of ['Harbour', 'ember']) { await row('Colours from a file').getByRole('button', { name: `Remove ${name}` }).click().catch(() => {}); await wait(400) }
+    await h.locator(`[data-theme-tile="${first}"]`).first().click(); await wait(900)
+  } finally {
+    await electron.evaluate(() => { const g = globalThis; if (g.qaRealDialogs) Object.assign(g.nativeDialog, { showOpenDialog: g.qaRealDialogs.open, showSaveDialog: g.qaRealDialogs.save }) }).catch(() => {})
+    rmSync(themeDir, { recursive: true, force: true })
+  }
 
   // ── Appearance: the little pictures of quick capture play every time the pointer comes onto their row, its words
   // included, not only onto the picture (the owner, 15 Dec: "neither works every time just sometimes"). ──

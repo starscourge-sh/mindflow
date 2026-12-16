@@ -2105,8 +2105,10 @@ async function loadThemeFile(refresh: () => void): Promise<void> {
   if (!picked) return
   const made = importTheme(picked.name, await picked.text())
   if (typeof made === 'string') return refuse(made, 'error')
-  refresh()
+  // Worn before the tiles are told: told first, they read the old theme as yours, so its tile stayed lit and leaving
+  // the tiles with "Preview on hover" put the old one back over the new.
   applyTheme(made.id)
+  refresh()
   chime('settled')
   toast(`Imported ${made.name} and switched to it`, () => (made.undo(), refresh()))
 }
