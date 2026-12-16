@@ -5582,6 +5582,24 @@ $run-next: '.react-renderer:has(> .tiptap-attachment.is-audio) + .react-renderer
   visibility: hidden;
 }
 
+// A column carried by its grip is its own place's band: its box stays in the row, as wide and tall as at rest, its
+// blocks out of sight and the room's quiet tint over it; a card keeps its edge. A band drawn apart over it stood inset,
+// without the card's edge, out of line with its neighbours (the owner, 16 Dec).
+.ProseMirror .mf-column[data-carried] {
+  visibility: visible;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--tt-brand-color-400) 6%, transparent);
+
+  > * {
+    visibility: hidden;
+  }
+}
+
+.mf-columns[data-look="cards"] > .mf-columns-row > .mf-column[data-carried] {
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--tt-brand-color-400) 6%, transparent);
+}
+
 html[data-dragging] .tiptap-drag-handle {
   visibility: hidden !important;
 }

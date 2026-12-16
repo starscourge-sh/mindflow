@@ -180,6 +180,60 @@ try {
   check('writer: a toggle with a hidden line', made.some((one) => one.startsWith('details:Notes to self')), JSON.stringify(made))
   await shot('writer')
 
+  // The owner, 16 Dec ("wtf", then "you dont notice that things are misaligned there"): a card carried by its grip
+  // toward its neighbour's side moved the row under the pointer. The neighbour leaned 8px into the gap, so the gaps went
+  // uneven, and the carried card's place was a band drawn apart over it, inset, without the card's edge. Mid-carry, what
+  // is seen at each column's place (the column, or the band over it) keeps its at-rest top, height, sides and gaps; the
+  // card says the row stays three. Cards and plain columns both.
+  for (const [kind, query] of [['cards', 'cards in a row'], ['plain', 'three columns']]) {
+    await fresh(`Reading list, ${kind}.`)
+    await slash(query); await type('To read'); await h.mouse.move(2, 2); await wait(400)
+    const q = `${sel} .mf-columns .mf-columns-row > .mf-column`
+    const seen = () => h.evaluate((q) => {
+      const band = document.querySelector('[data-own-room]')
+      const boxes = [...document.querySelectorAll(q)].map((one) => (getComputedStyle(one).visibility === 'visible' || !band ? one : band).getBoundingClientRect())
+      return { boxes: boxes.map((b) => ({ top: Math.round(b.top), height: Math.round(b.height), left: Math.round(b.left), right: Math.round(b.right) })), gaps: boxes.slice(1).map((b, i) => Math.round(b.left - boxes[i].right)) }
+    }, q)
+    const rest = await seen()
+    const cols = h.locator(q)
+    const [first, second] = [await cols.nth(0).boundingBox(), await cols.nth(1).boundingBox()]
+    await h.mouse.move(first.x + first.width / 2, first.y + first.height / 2, { steps: 4 })
+    await h.waitForFunction(() => { const g = document.querySelector('.mf-column-grip'); return !!g && !g.hidden && g.getBoundingClientRect().width > 0 }, null, { timeout: 5000 })
+    const grip = await h.locator('.mf-column-grip').boundingBox()
+    await h.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2); await h.mouse.down()
+    // Slowly along the row to the right quarter of the second column, the hand wavering 15px up and down as a hand does
+    // (the owner, 16 Dec: "it was suggesting spots above and then below then repeat, while doint that it would shift the
+    // actual row i am trying to stay within"): never a line above or below the row, and nothing in the row moves.
+    const middle = first.y + first.height / 2
+    const [fromX, toX] = [grip.x + grip.width / 2, second.x + second.width * 0.9]
+    const flips = []
+    let worst = null
+    const same = (now) => now.boxes.length === 3 && now.boxes.every((b, i) => ['top', 'height', 'left', 'right'].every((k) => Math.abs(b[k] - rest.boxes[i][k]) <= 1)) && now.gaps.every((g, i) => Math.abs(g - rest.gaps[i]) <= 1)
+    for (let i = 1; i <= 16; i++) {
+      await h.mouse.move(fromX + ((toX - fromX) * i) / 16, middle + (i % 2 ? 15 : -15), { steps: 3 }); await wait(90)
+      const line = await h.evaluate(() => [...document.querySelectorAll('[data-drop-line]')].map((one) => one.getAttribute('data-drop-line')).find((how) => !how.startsWith('beside:')) ?? null)
+      if (line) flips.push(`${i}:${line}`)
+      const now = await seen()
+      if (!same(now)) worst ??= { step: i, now }
+    }
+    await wait(500)
+    const mid = await seen()
+    const said = await h.evaluate(() => document.querySelector('[data-carried-card]')?.textContent ?? '')
+    const upright = await h.evaluate(() => !!document.querySelector('[data-drop-line^="beside:right"]'))
+    if (shots) await shot(`carry-${kind}`)
+    check(`writer: a ${kind} row's column carried along its row with a wavering hand never offers a place above or below the row`, flips.length === 0, JSON.stringify(flips))
+    check(`writer: a ${kind} row's column carried beside its neighbour, the row holds still: every column's top, height, sides and the gaps as at rest, all the way`, !worst && same(mid), JSON.stringify({ rest, worst, mid }))
+    check(`writer: carried within its own ${kind} row, the line stands in the gap and the card says the row stays three`, upright && /Move here, 3 side by side/.test(said), JSON.stringify({ upright, said }))
+    // Well below the row and held still: only after the rest (carry.tsx DWELL, 550 ms) is a place between the lines offered.
+    await h.mouse.move(toX, second.y + second.height + 90, { steps: 6 }); await wait(150)
+    const early = await h.evaluate(() => !!document.querySelector('[data-drop-line^="block:"]'))
+    await wait(600)
+    const late = await h.evaluate(() => !!document.querySelector('[data-drop-line^="block:"]'))
+    const below = await seen()
+    check(`writer: a ${kind} row's column held still well below its row is offered a place there only after a rest, and nothing moves for it`, !early && late && same(below), JSON.stringify({ early, late, below }))
+    await h.keyboard.press('Escape'); await h.mouse.up(); await wait(400)
+  }
+
   // Researcher.
   await fresh('Sources.')
   await slash('embed a note'); await type('Why Rome'); await wait(700); await h.keyboard.press('Enter'); await wait(800)

@@ -79,6 +79,10 @@ type Held = {
   icon: React.ReactNode
   /** Resting on an item's middle, as a list's row rests on another to become its step (carry.tsx `rester`). */
   rest: ReturnType<typeof rester>
+  /** A column carried by its grip: resting on a place outside its own row, before that place is offered (carry.tsx `rester`). */
+  far: ReturnType<typeof rester>
+  /** A column carried by its grip: where it would land between the note's blocks, the thin line alone, nothing moved. */
+  line: { top: number; left: number; width: number } | null
   /** Carried by the browser's own drag (a picture or file taken by itself): the system draws what is in hand. */
   away: boolean
   /** Lifted from a pick: let go, they are still picked where they land. */
@@ -218,8 +222,9 @@ function lift(view: EditorView, pos: number, x: number, y: number, copy: boolean
   const column = $in.parent.type.name === 'column' ? { start: $in.start(), end: $in.end() } : null
   // Held still on an item's middle: the aim is read again, as no move comes.
   const rest = rester(() => void (held && point(held)))
+  const far = rester(() => void (held && point(held)))
   const count = nodes.reduce((sum, one) => sum + (picked && LISTS.has(one.type.name) ? one.childCount : 1), 0)
-  return { view, from, to, nodes, sources, pieces, laid, me, tall: last.bottom - first.top, x, y, copy, column, aim: null, room: null, place: 'own', scrolled: false, kept: null, ticks, ring, title: nameOf(picked ? nodes[0] : node), icon: iconOf(picked ? nodes[0] : node), rest, away, picked, count }
+  return { view, from, to, nodes, sources, pieces, laid, me, tall: last.bottom - first.top, x, y, copy, column, aim: null, room: null, place: 'own', scrolled: false, kept: null, ticks, ring, title: nameOf(picked ? nodes[0] : node), icon: iconOf(picked ? nodes[0] : node), rest, far, line: null, away, picked, count }
 }
 
 /** What holds a place in the note: a crossing of it is the firm tick. */
@@ -228,8 +233,55 @@ const holderOf = (view: EditorView, at: number): string => {
   return $at.depth ? `${$at.before()}` : 'note'
 }
 
-/** What letting go here would do, read off the blocks as they lay at the lift: so the room never chases itself. */
+/** A column carried by its grip: its own row, as laid out at the lift. */
+const ownRowOf = (one: Held): Held['laid'][number] | null =>
+  one.nodes.length === 1 && one.nodes[0].type.name === 'column' && !one.copy ? one.laid.find((each) => each.piece.node.type.name === 'columns' && each.piece.pos < one.from && one.from < each.piece.end) ?? null : null
+/** How far above or below its own row a carried column goes before it means "out of the row". */
+const ROW_HOLD = 24
+
+/**
+ * What letting go here would do. A column carried by its grip keeps to its own row until the pointer is clearly out of
+ * it (ROW_HOLD past its top or foot): along the row the line stands at once in the gap it would open, and a hand that
+ * wavers up and down never flips it to a line above or below the row. Out of the row, a place is offered only once the
+ * pointer has rested on it (carry.tsx DWELL, as pages and tasks wait), and nothing in the note moves until the drop
+ * (the owner, 16 Dec: "it was suggesting spots above and then below then repeat ... its fighting with me").
+ */
 function aimOf(one: Held): Aim | null {
+  const row = ownRowOf(one)
+  if (!row) return spotOf(one)
+  const top = one.view.dom.getBoundingClientRect().top + row.top
+  const inRow = one.y >= top - ROW_HOLD && one.y <= top + row.height + ROW_HOLD && one.x >= row.left - 96 && one.x <= row.left + row.width + 96
+  const along = inRow ? alongRow(one, row.piece) : undefined
+  if (along !== undefined) return (one.far.undwell(), along)
+  const spot = spotOf(one)
+  return spot && one.far.rested(spot.key) ? spot : null
+}
+
+/**
+ * Along its own row: beside the column whose span (its half gaps either side included) the pointer is over, on the side
+ * of its middle the pointer is on; past either end, beside the end column. Its own place, null: no line. A row stacked
+ * on a narrow page is read as any other blocks (undefined).
+ */
+function alongRow(one: Held, piece: Piece): Aim | null | undefined {
+  const { view, x } = one
+  const boxes: { pos: number; el: HTMLElement; box: DOMRect }[] = []
+  piece.node.forEach((_column, offset) => {
+    const el = view.nodeDOM(piece.pos + 1 + offset)
+    if (el instanceof HTMLElement) boxes.push({ pos: piece.pos + 1 + offset, el, box: el.getBoundingClientRect() })
+  })
+  if (boxes.length !== piece.node.childCount || boxes.some((one) => Math.abs(one.box.top - boxes[0].box.top) > 1)) return undefined
+  const mine = boxes.findIndex((each) => each.pos === one.from)
+  let at = boxes.findIndex((each, i) => x < (boxes[i + 1] ? (each.box.right + boxes[i + 1].box.left) / 2 : Infinity))
+  if (at < 0) at = boxes.length - 1
+  const { pos, el, box } = boxes[at]
+  const side = x < box.left + box.width / 2 ? 'left' : 'right'
+  // Where it already stands: its own column, or the side of a neighbour that touches it.
+  if (at === mine || (side === 'left' && at === mine + 1) || (side === 'right' && at === mine - 1)) return null
+  return { kind: 'beside', beside: { kind: 'column', pos, side }, box: { top: box.top, left: box.left, height: box.height, width: box.width }, lean: el, words: `Move here, ${boxes.length} side by side`, refused: false, key: `beside:${pos}:${side}`, holds: `beside:${pos}` }
+}
+
+/** What letting go here would do, read off the blocks as they lay at the lift: so the room never chases itself. */
+function spotOf(one: Held): Aim | null {
   const { view, x, y } = one
   const page = view.dom.getBoundingClientRect()
   // Off the note: nowhere, and letting go puts it back.
@@ -372,7 +424,8 @@ function besideOf(one: Held, piece: Piece, box: { top: number; left: number; hei
   const count = row ? row.childCount - (leaving ? 1 : 0) : 1
   const refused = count >= MOST
   const beside: Beside = { kind: row ? 'column' : 'wrap', pos, side }
-  const words = refused ? `A row holds ${MOST} side by side at most` : row ? `Add a column, ${count + 1} side by side` : 'Side by side'
+  // Within its own row nothing is added: the row keeps its count, the carried one only changes place.
+  const words = refused ? `A row holds ${MOST} side by side at most` : row && leaving ? `Move here, ${count + 1} side by side` : row ? `Add a column, ${count + 1} side by side` : 'Side by side'
   return { kind: 'beside', beside, box: { top: area.top, left: area.left, height: area.height, width: area.width }, lean: dom, words, refused, key: `beside:${pos}:${side}`, holds: `beside:${pos}` }
 }
 
@@ -401,7 +454,20 @@ function point(one: Held, again = false): void {
     one.aim = next
     const quiet = (change: () => void): void => quietly(one.view, change)
     const all = one.pieces.filter((piece) => piece.el === one.me || !one.sources.includes(piece.el)).map((piece) => piece.el)
-    if (next?.kind === 'line') {
+    const ownColumn = one.nodes.length === 1 && one.nodes[0].type.name === 'column'
+    one.line = null
+    if (next?.kind === 'line' && ownColumn && !one.copy) {
+      // A column out of its row: only the thin line where it would land, halfway between the blocks either side; nothing
+      // makes way until the drop, so the page never shifts under the pointer.
+      makeWay(all, one.me, null, one.tall, quiet, now)
+      const page = one.view.dom.getBoundingClientRect().top
+      const [above, below] = [one.laid[next.gap], one.laid[next.gap + 1]]
+      const by = restBox(next.by.el)
+      const y = above && below ? (above.top + above.height + below.top) / 2 : above ? above.top + above.height + 4 : below ? below.top - 4 : 0
+      one.line = { top: page + y, left: by.left + 12, width: by.width - 20 }
+      one.room = null
+      lean(null, 0)
+    } else if (next?.kind === 'line') {
       // Its own place is where it lands in the note, not its neighbour in the run: a column's last block (or a list's
       // last item) carried to just past its row (or list) moves out, though nothing comes between them in the run. It
       // closes nothing there (its row keeps its other column), so only the room where it lands opens.
@@ -416,11 +482,16 @@ function point(one: Held, again = false): void {
       one.room = spot && { ...spot, left: by.left, width: by.width }
       lean(null, 0)
     } else {
-      // Beside a block, into an item, or nowhere: nothing opens, all at home, its own place the band.
+      // Beside a block, into an item, or nowhere: nothing opens, all at home, its own place the band. A column carried by
+      // its grip is its own band: it keeps its box in the row, only its blocks out of sight (haligtree-editor.scss
+      // `.mf-column[data-carried]`); a band drawn over it stood apart from its neighbours, inset and without the card's
+      // edge (the owner, 16 Dec: "you dont notice that things are misaligned there").
       makeWay(all, one.me, null, one.tall, quiet, now)
       const home = restBox(one.me)
-      one.room = one.copy ? null : { ...home, height: one.tall, own: true }
-      lean(next?.kind === 'beside' && !next.refused ? next.lean : null, next?.kind === 'beside' ? (next.beside.side === 'left' ? 8 : -8) : 0)
+      one.room = one.copy || ownColumn ? null : { ...home, height: one.tall, own: true }
+      // The block beside which it would go into a new row leans away from the line. A row's columns hold still: leaned,
+      // a column slid into the gap and the gaps either side of it went uneven under the pointer.
+      lean(next?.kind === 'beside' && !next.refused && next.beside.kind === 'wrap' ? next.lean : null, next?.kind === 'beside' ? (next.beside.side === 'left' ? 8 : -8) : 0)
     }
     // Its own line lit (a task's line sits inside the task's own view, which keeps nothing written on itself).
     const line = next?.kind === 'into' ? one.view.nodeDOM(next.into.pos + 1) : null
@@ -448,6 +519,7 @@ function end(drop: boolean, heard = true): void {
   delete document.documentElement.dataset.blockCarry
   let moved = false
   one.rest.undwell()
+  one.far.undwell()
   light(view, null)
   // Where everything stood as it was let go, read before the note changes: what it lands from.
   const first = view.isDestroyed || still() ? null : standing(one, !!(drop && aim))
@@ -615,10 +687,11 @@ function draw(): void {
           </div>
         </CardAt>
       )}
+      {one.line && <DropLine fixed how={aim?.kind === 'line' ? `block:${aim.at}` : 'line'} style={one.line} />}
       {room && <RoomAt at={room} how={aim?.kind === 'line' ? `block:${aim.at}` : 'own'} place={aim?.kind === 'line' ? one.place : 'own'} now={one.scrolled} />}
       {/* Beside a block: the line stands up at the seam its new column will open at, the height of the block. */}
       {side && !side.refused && (
-        <DropLine fixed upright how={`beside:${side.beside.side}`} style={{ top: side.box.top, height: side.box.height, left: side.beside.side === 'left' ? side.box.left - 10 : side.box.left + side.box.width + 8, animation: roomWait() }} />
+        <DropLine fixed upright how={`beside:${side.beside.side}`} style={{ top: side.box.top, height: side.box.height, left: side.beside.side === 'left' ? side.box.left - 10 : side.box.left + side.box.width + 8, animation: one.nodes[0]?.type.name === 'column' ? undefined : roomWait() }} />
       )}
     </>
   )
