@@ -405,12 +405,13 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
                     </span>
                   )}
                   {due > 0 && <span data-due-count className="ml-auto shrink-0 text-[0.6875rem] text-foreground tabular-nums">{plural(due, 'card')}</span>}
+                  {/* The day's weather on the date's own row, after the cards due: laid over the corner, it stood on "5 cards" (the owner, 16 Dec: "ui bug"). */}
+                  {calendar && sky && <Tip label={`${SKY_WORD[sky.sky][0].toUpperCase()}${SKY_WORD[sky.sky].slice(1)}${sky.said ? `: ${sky.said}` : ', set by you'}`}><span data-day-weather={sky.sky} className={`grid shrink-0 self-center ${due > 0 ? '' : 'ml-auto'}`}><SkyMark sky={sky.sky} size={14} /></span></Tip>}
                 </span>
                 {calendar ? (
                   <>
                     {exams.length > 0 && <DayFlags marks={exams} named className="max-w-full" />}
                     {own.length > 0 && <span className="max-w-full truncate text-[0.6875rem] leading-tight font-medium" style={{ color: inkOf(own[0]) }}>{own[0].icon ? `${own[0].icon} ` : ''}{own[0].title}</span>}
-                    {sky && <Tip label={`${SKY_WORD[sky.sky][0].toUpperCase()}${SKY_WORD[sky.sky].slice(1)}${sky.said ? `: ${sky.said}` : ', set by you'}`}><span data-day-weather={sky.sky} className="absolute top-1.5 right-1.5 grid"><SkyMark sky={sky.sky} size={14} /></span></Tip>}
                     {page && <span data-page-dot aria-hidden className="absolute bottom-1.5 left-1.5 size-[0.2941rem] rounded-full" style={{ background: 'color-mix(in oklab, var(--foreground) 55%, transparent)' }} />}
                   </>
                 ) : <DayFlags marks={here} named className="max-w-full" />}

@@ -637,6 +637,14 @@ try {
   await chapter('Month and Year', async () => {
     await cmdk("Month's page", "Month's page")
     check("Journal › Month: from ⌘K, this month's page", (await pageId()) === 'monthpage' && /This month/.test(await pageText()), await pageId())
+    // A day's weather sits on the date's row beside its count of cards due, never laid over it (the owner, 16 Dec: "ui bug",
+    // the sun on "5 cards").
+    const skies = await h.evaluate(() => [...document.querySelectorAll('[data-page] [data-grid-day] [data-day-weather]')].map((sky) => {
+      const day = sky.closest('[data-grid-day]'); const row = day.querySelector('[data-day-number]')?.parentElement
+      const due = day.querySelector('[data-due-count]')?.getBoundingClientRect(); const at = sky.getBoundingClientRect()
+      return { day: day.dataset.gridDay, onRow: !!row?.contains(sky), over: !!due && at.left < due.right && at.right > due.left && at.top < due.bottom && at.bottom > due.top }
+    }))
+    check('Journal › Month: each day\'s weather sits on its date\'s row, clear of the cards due', skies.length > 0 && skies.every((one) => one.onRow && !one.over), JSON.stringify(skies.slice(0, 6)))
     // Its "Season of life", written in its own line, then left for another field (where it is kept).
     const season = h.locator('[data-page] div.cursor-text').filter({ has: h.getByText('Season of life', { exact: true }) }).last().locator('[contenteditable="true"]').first()
     await season.scrollIntoViewIfNeeded(); await season.click(); await wait(300)
