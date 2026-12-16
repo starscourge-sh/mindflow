@@ -1,19 +1,24 @@
-import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { animate, motion, useMotionValue } from 'motion/react'
 import { EASE, still } from '@/lib/motion'
 import { chime } from '@/lib/sound'
 import { useSurface } from '@/lib/use-alive'
 import { useFaceFocus } from '@/lib/face-focus'
 import { dayjs, dayKey, num, plural } from '../../../../main/dates'
+import ruinsOnAHill from '@/assets/drawings/38892.webp'
+import ruinsByABridge from '@/assets/drawings/63538.webp'
+import mountainLake from '@/assets/drawings/62998.webp'
+import treesByAFence from '@/assets/drawings/48967.webp'
 import { PRESS } from './ink'
-import { TYPE } from './wrap-look'
+import { TYPE, WASH } from './wrap-look'
+import { Hand } from './wrap-art'
 import { hashOf, paintingFor } from './wrap-series'
 import './digest-reel.css'
 
 /**
- * The days you wrote, as the objects in the owner's pictures of 16 Dec (Studio/research/digest-refs-29nov,
+ * Two of the digest's pages as the objects in the owner's pictures of 16 Dec (Studio/research/digest-refs-29nov,
  * 16dec-*): the days of a week as a picture reel (videos 1 and 2), the days of a month or a year as strips of film
- * (picture 3). Each is made of its own material under one light from the upper left, its wear seeded
+ * (picture 3), and a thought of yours in your hand over a pen drawing (picture 4). Each is made of its own material under one light from the upper left, its wear seeded
  * by the span so an issue always looks the same; the dark look is a second printing on dark stock, never an inversion.
  */
 
@@ -313,4 +318,89 @@ export function DaysOnFilm({ period, from, to, book, pictures, heading, words, a
 function OwnFrame({ src, title }: { src: string; title: string }): React.JSX.Element {
   const focus = useFaceFocus(src, 1.55)
   return <img src={src} alt={title} draggable={false} decoding="async" className="absolute inset-0 size-full object-cover" style={{ objectPosition: focus }} />
+}
+
+/* ------------------------------------------------------------------ A thought in the hand, over a drawing */
+
+/**
+ * The app's own pen drawings that have a sky to set a sun in (assets/drawings). `ink`: how dark a mark must be to print,
+ * and how fast it fills in, over each sheet's own paper tone. `night`: the same in light ink on dark stock, where a wash
+ * drawing reads as a photograph's negative, so it has none and is not printed there. `sun`: where it stands and how big;
+ * `view`: the part shown, both in hundredths of the drawing's own width.
+ */
+const DRAWINGS = [
+  { src: ruinsOnAHill, box: [100, 58], view: [4, 8, 92, 48], ink: [0.76, 3.2], night: null, sun: [25, 27, 8] },
+  { src: ruinsByABridge, box: [100, 68], view: [3, 16, 94, 49], ink: [0.56, 3.4], night: [0.56, 3.4], sun: [47, 37, 7.5] },
+  { src: mountainLake, box: [100, 58], view: [3, 8, 94, 48], ink: [0.82, 5], night: [0.75, 4.4], sun: [58, 21, 6.5] },
+  { src: treesByAFence, box: [100, 143], view: [3, 84, 94, 56], ink: [0.86, 4.2], night: [0.86, 4.2], sun: [82, 102, 9] }
+] as const
+/** Long fibres lying in the sheet (the owner's picture 4), drawn once and kept. */
+const FIBRE = ((): string => {
+  let seed = 11
+  const next = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const strands = Array.from({ length: 420 }, () => {
+    const [x, y, long, turn, bend] = [next() * 620, next() * 620, 2 + next() * next() * 15, next() * 360, (next() - 0.5) * 6]
+    return `<path d='M0 0q${(long / 2).toFixed(1)} ${bend.toFixed(1)} ${long.toFixed(1)} 0' transform='translate(${x.toFixed(0)} ${y.toFixed(0)}) rotate(${turn.toFixed(0)})' stroke-opacity='${(0.12 + next() * 0.4).toFixed(2)}' stroke-width='${(0.4 + next() * 0.5).toFixed(2)}'/>`
+  }).join('')
+  return svgUrl(`<svg xmlns='http://www.w3.org/2000/svg' width='620' height='620'><g fill='none' stroke='#9a7d52'>${strands}</g></svg>`)
+})()
+
+/** A museum drawing printed in the page's one ink: its paper dropped out, its lines kept, fading at its edges, and its sun laid in flat under them. */
+function PenDrawing({ seed }: { seed: string }): React.JSX.Element {
+  const id = useId().replace(/:/g, '')
+  const night = useSurface() === 'dark'
+  const set = DRAWINGS.filter((each) => !night || each.night)
+  const one = set[hashOf(seed) % set.length]
+  const [dark, gain] = (night && one.night) || one.ink
+  const [w, h] = one.box
+  const [vx, vy, vw, vh] = one.view
+  const [x, y, r] = one.sun
+  return (
+    <div className="dr-drawing" data-thought-drawing aria-hidden>
+      <svg viewBox={one.view.join(' ')} preserveAspectRatio="xMidYMax meet" className="absolute inset-0 size-full">
+        <defs>
+          {/* Ink where the sheet is darker than its own paper, none where it is not. */}
+          <filter id={`ink${id}`} colorInterpolationFilters="sRGB" x="0" y="0" width="100%" height="100%">
+            <feColorMatrix type="matrix" values={`0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  ${-0.3 * gain} ${-0.59 * gain} ${-0.11 * gain} 0 ${dark * gain}`} result="line" />
+            <feFlood style={{ floodColor: 'var(--wp-ink)' }} />
+            <feComposite in2="line" operator="in" />
+          </filter>
+          <filter id={`flat${id}`} x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.5" numOctaves="3" seed="8" /><feDisplacementMap in="SourceGraphic" scale="0.7" /></filter>
+          <radialGradient id={`edge${id}`}><stop offset="0.78" stopColor="#fff" /><stop offset="1" stopColor="#000" /></radialGradient>
+          <mask id={`fade${id}`}><rect x={vx} y={vy} width={vw} height={vh} fill={`url(#edge${id})`} /></mask>
+        </defs>
+        <circle data-thought-colour cx={x} cy={y} r={r} fill={WASH.ochre} fillOpacity="0.78" filter={`url(#flat${id})`} />
+        <g mask={`url(#fade${id})`}>
+          <image href={one.src} width={w} height={h} preserveAspectRatio="xMidYMid slice" filter={`url(#ink${id})`} />
+        </g>
+      </svg>
+    </div>
+  )
+}
+
+/** Your own line, as large as its length allows. */
+const handSize = (n: number): string => (n <= 40 ? '4.2em' : n <= 80 ? '3.2em' : n <= 130 ? '2.4em' : n <= 220 ? '2em' : '1.7em')
+
+/** What you wrote beside a passage, as the page's own line; the passage it answers, whole, beside it. */
+export function ThoughtOverDrawing({ thought, when, note }: { thought: { text: string; passage: string; who: string | null; from: string | null }; when: string; note: string | null }): React.JSX.Element {
+  const { text, passage, who, from } = thought
+  const source = from ?? who
+  const by = who && from && who.trim().toLowerCase() !== from.trim().toLowerCase() ? who : null
+  return (
+    <Page object="thought" a="1.6fr" b="1fr" words={<div className="dr-thought h-full">
+      <div data-wrap-card-note className="pt-[0.5em] text-center" style={{ fontSize: `calc(${handSize(text.length)} * var(--dr-big, 1))`, lineHeight: 1.16 }}><Hand text={clip(text, 420)} /></div>
+      <PenDrawing seed={passage} />
+      {source && <div data-thought-source className="-mt-[0.6em] self-end pr-[6%]" style={{ fontSize: '1.45em', lineHeight: 1.2 }}><Hand text={clip(source, 40)} /></div>}
+    </div>}>
+      <div className="relative flex flex-col justify-center">
+        <figure data-wrap-margin-papers className="m-0">
+          <p className="m-0 mb-[0.8em]" style={label('0.7em', { color: 'var(--wp-red)' })}>What you were answering</p>
+          <blockquote data-wrap-passage className="m-0 text-pretty" style={{ fontFamily: TYPE.serif, fontSize: passage.length <= 140 ? '1.5em' : passage.length <= 240 ? '1.3em' : '1.12em', lineHeight: 1.4 }}>“{passage.replace(/^["“]|["”]$/g, '')}”</blockquote>
+          {source && <figcaption className="mt-[0.8em]" style={{ ...small, fontSize: '0.95em' }}><i>{source}</i>{by ? `, ${by}` : ''}</figcaption>}
+        </figure>
+        <p className="m-0 mt-[1.6em] text-pretty" style={small}>You wrote this on {when}.{note ? ` ${note}` : ''}</p>
+      </div>
+      <span aria-hidden className="dr-fibre" style={{ backgroundImage: FIBRE }} />
+    </Page>
+  )
 }

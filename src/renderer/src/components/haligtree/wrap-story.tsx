@@ -45,7 +45,7 @@ import { MOOD_INK, MOOD_WORD, type Mood } from './mood'
 import { SKY_WORD, SkyMark } from './sky'
 import type { DaySky } from '../../../../main/sky'
 import { PRESS, PressInk } from './ink'
-import { DaysOnFilm, WeekReel, WrapHeld } from './digest-reel'
+import { DaysOnFilm, ThoughtOverDrawing, WeekReel, WrapHeld } from './digest-reel'
 import { DAY_SMALL, DayGrid, DayMark, FilmStrip, freshPaintings, Struck, HabitDots, Held, HourDots, MonoCard, Painting, paintingFor, Receipt, WordBars, MonthSheet, SeriesCassette, SeriesStamp, Shelf, StampSheet, ThemeCountdown, Timeline } from './wrap-series'
 
 /**
@@ -1908,43 +1908,9 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
     }
     case 'thought': {
       const t = b.thought!
-      // Two real pieces of paper, held (the owner, 2 Dec, on the margins page: "like the idea, but execution still
-      // tacky, realism can help (e.g the 3d interactive book)"): the passage as a leaf torn from its book, set in the
-      // book's type with its running head, and your note on a ruled index card laid over its corner in your hand, each
-      // tipping in the hand as the 3D book does (Held). A detail of one of your pictures beside them, cropped round its
-      // faces; with none, the lamp drawn in ink.
-      // The two papers alone, larger: a picture beside them was never the passage's own (the 3 Dec critique: "an
-      // unrelated detail ... cropped with the faces cut away").
-      // Set as a printed page with a note in its margin, no papers (the owner, 3 Dec, of the torn leaf and the index
-      // card: "tacky looking paper"): the passage large in the book's type on the left, your note beside it in your
-      // hand, level with it, the way you wrote it in the margin.
-      const heading = <Heading title="A passage, and what you made of it" wash={WASH.ochre} />
-      return sheet({
-        ratio: '1.35fr 1fr',
-        a: <>
-          {heading}
-          {/* The room above it shares the page's spare height with the room below, but never more than a sixth of the
-              column: on a narrow window the column stood tall, and the passage floated a quarter of the page under its
-              heading (620 wide, dark, 15 Dec). */}
-          <span aria-hidden className="block max-h-[16%] min-h-[0.8em] flex-1" />
-          <figure data-wrap-margin-papers className="m-0">
-            <p className="m-0 mb-[0.7em]" style={ROLE.label}>{t.from ? cut(t.from, 48) : t.who ?? 'The passage'}</p>
-            {/* A short passage is set larger, so it fills the page instead of floating in a wide empty band above and
-                below it (item 19: "the pages' wide empty bands (Margins)"); the useFitted step down still guards a long one. */}
-            <blockquote data-wrap-passage className="m-0 text-pretty" style={{ ...ROLE.lead, fontSize: t.passage.length <= 140 ? '2.5em' : t.passage.length <= 200 ? '2.15em' : '1.9em', lineHeight: 1.3 }}>{quoted(t.passage, 260)}</blockquote>
-            {t.who && !sameName(t.who, t.from) && <figcaption className="mt-[0.6em]" style={{ ...ROLE.small, fontStyle: 'italic' }}>{t.who}</figcaption>}
-          </figure>
-          <span aria-hidden className="block flex-1" />
-          {b.margins > 1 && <Note>One of {plural(b.margins, 'note')} you wrote beside a passage {spanWord(f)}.</Note>}
-        </>,
-        b: <>
-          <div aria-hidden className="invisible">{heading}</div>
-          <div data-wrap-card-note className="my-auto">
-            <p className="m-0 mb-[0.5em]" style={{ ...ROLE.label, color: 'var(--wp-red)' }}>Your note, {dayFull(t.at)}</p>
-            <Hand text={t.text} className={`${t.text.length > 160 ? 'text-[1.6em]' : 'text-[2em]'} leading-[1.45em] text-pretty`} />
-          </div>
-        </>
-      })
+      // Your line in your hand, large over a pen drawing, and the passage it answers whole beside it (digest-reel.tsx;
+      // the owner's picture of 16 Dec, “Expect nothing appreciate everything.”).
+      return sheet({ ratio: '1fr', a: <ThoughtOverDrawing thought={t} when={dayFull(t.at)} note={b.margins > 1 ? `One of ${plural(b.margins, 'note')} you wrote beside a passage ${spanWord(f)}.` : null} /> })
     }
     case 'reading': {
       const { total, finished, left } = f.reads

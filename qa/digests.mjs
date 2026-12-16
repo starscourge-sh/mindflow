@@ -440,7 +440,7 @@ const yearDays = () => h.evaluate(() => {
 // Pages that are the objects in the owner's pictures of 16 Dec ("barely anything is noticeabley different"), used as an
 // everyday reader uses them. A week's days: a reel with a window for each day written, and no other, which a day pointed
 // at in the list turns to its top. A month's or a year's: a frame of film a day, as many exposed as the page says in
-// figures.
+// figures. A thought: your line larger than the passage it answers, over a drawing it never runs into.
 const objects = async (kind, said) => {
   if (kind === 'days' && await h.locator('[data-wrap-room] [data-series-reel]').count()) {
     const rows = h.locator('[data-reel-day] button')
@@ -462,6 +462,15 @@ const objects = async (kind, said) => {
       return box && { frames: box.querySelectorAll('[data-film-day]').length, exposed: box.querySelectorAll('[data-film-day][data-written]').length, figure: Number(figure) }
     })
     check(`${said}: the days are frames of film, one a day, as many exposed as the page's figure says`, !!film && film.frames >= 28 && film.exposed === film.figure, JSON.stringify(film))
+  }
+  if (kind === 'thought') {
+    const page = await h.evaluate(() => {
+      const box = (at) => document.querySelector(`[data-wrap-room] ${at}`)
+      const [line, passage, drawing] = [box('[data-wrap-card-note] p'), box('[data-wrap-passage]'), box('[data-thought-drawing]')]
+      if (!line || !passage || !drawing) return null
+      return { line: parseFloat(getComputedStyle(line).fontSize), passage: parseFloat(getComputedStyle(passage).fontSize), clear: drawing.getBoundingClientRect().top - line.getBoundingClientRect().bottom, tall: drawing.getBoundingClientRect().height }
+    })
+    check(`${said}: your own line is the page's largest, over a drawing it never runs into`, !!page && page.line > page.passage && page.clear >= -1 && page.tall > 80, JSON.stringify(page))
   }
 }
 
