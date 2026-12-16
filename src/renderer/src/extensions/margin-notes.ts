@@ -180,7 +180,6 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
     const host = view.dom.parentElement
     if (!host) return
     if (bound !== host) bind(host)
-    if (cue.parentElement !== host) host.append(cue)
     const col = view.editable ? column(view) : null
     const state = key.getState(view.state)
     let at = hovered
@@ -195,6 +194,9 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
       cue.hidden = true
       return
     }
+    // On the page from the first time it has somewhere to stand: an editor with no margin (a title, a thought's box)
+    // never carries one. Once there it stays, faded while it has nothing to say, so it can fade back in and glide.
+    if (cue.parentElement !== host) host.append(cue)
     const em = parseFloat(getComputedStyle(view.dom).fontSize) || 16
     const hostBox = host.getBoundingClientRect()
     cue.style.left = `${col.left - hostBox.left}px`

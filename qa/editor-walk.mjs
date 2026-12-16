@@ -548,8 +548,11 @@ try {
   // is it snapping in and out as i move my cursor down or up").
   const after = await lineOf('After it.')
   await h.evaluate(() => {
-    const cue = document.querySelector('[data-open] .mf-margin-cue')
+    // The words on show beside the first line: the one thing that is to glide. (Asked for as the first such element on
+    // the page, this read another editor's, never shown: 40 frames "hidden" while the real one moved.)
+    const cue = document.querySelector('[data-open] .mf-margin-cue:not([hidden])')
     const seen = (window.__cueSeen = [])
+    if (!cue) return
     let n = 0
     const tick = () => { seen.push({ top: Math.round(cue.getBoundingClientRect().top), hidden: cue.hidden, faint: Number(getComputedStyle(cue).opacity) < 0.9 }); if (++n < 40) requestAnimationFrame(tick) }
     requestAnimationFrame(tick)
@@ -559,7 +562,7 @@ try {
   const cueEnd = (await marginRead()).cue
   const onTheWay = cueSeen.filter((one) => one.top > before.top + 4 && one.top < after.top - 4).length
   check('margin: the pointer moved down to the next line, "Click to write a note" glides there, never hidden or faded on the way',
-    !!cueEnd && Math.abs(cueEnd.top - after.top) <= 6 && onTheWay >= 1 && cueSeen.every((one) => !one.hidden && !one.faint),
+    !!cueEnd && Math.abs(cueEnd.top - after.top) <= 6 && cueSeen.length >= 20 && onTheWay >= 1 && cueSeen.every((one) => !one.hidden && !one.faint),
     JSON.stringify({ from: before.top, to: after.top, end: cueEnd?.top ?? null, onTheWay, hidden: cueSeen.filter((one) => one.hidden).length, faint: cueSeen.filter((one) => one.faint).length, tops: [...new Set(cueSeen.map((one) => one.top))].slice(0, 12) }))
   await h.mouse.move(before.left - 140, before.top + before.height / 2); await wait(500)
   // Clicked there, left empty, Esc: nothing stays, nothing over the title, the page where it was.
