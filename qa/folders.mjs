@@ -90,6 +90,21 @@ try {
     check('a right-click on the sidebar\'s empty space gives the sidebar\'s own menu', /New page/.test(offered ?? '') && /Customize the sidebar/.test(offered ?? ''), offered?.slice(0, 120))
     await h.keyboard.press('Escape')
     await wait(250)
+    // Quick changes in a row: each two-way pick (Writing as, Sidebar look, Sidebar style) keeps the menu open, and
+    // picked back the sidebar is as it was (the owner, 16 Dec: "why does it close after making quick edits").
+    await h.mouse.click(space.x, space.y, { button: 'right' }); await wait(300)
+    const stays = []
+    for (const row of await h.locator('[data-slot="context-menu-content"] [data-menu-pair]').evaluateAll((all) => all.map((one) => one.getAttribute('data-menu-pair')))) {
+      for (const round of [0, 1]) {
+        const pick = h.locator(`[data-slot="context-menu-content"] [data-menu-pair="${row}"] [data-pair-pick][aria-checked="false"]`).first()
+        if (!(await pick.count())) { stays.push(`${row}: no menu`); break }
+        await pick.click(); await wait(700)
+        stays.push(`${row} ${round}: ${await h.locator('[data-slot="context-menu-content"]').count() ? 'open' : 'closed'}`)
+      }
+    }
+    check('the sidebar\'s menu stays open through quick changes: each two-way pick, picked and picked back', stays.length >= 4 && stays.every((one) => one.endsWith('open')), stays.join(', '))
+    await h.keyboard.press('Escape')
+    await wait(250)
   }
   // Back to the sidebar's top, by the wheel, for Writing's rows below.
   if (sideBox) {
