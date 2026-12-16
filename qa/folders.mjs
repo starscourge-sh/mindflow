@@ -781,6 +781,18 @@ try {
     return { wide: box.scrollWidth - box.clientWidth, past: Math.round(box.scrollHeight - Math.max(last, box.clientHeight)), out }
   })
   check('the sidebar List ends at its last row and never scrolls sideways', !!sideScroll && sideScroll.wide <= 0 && sideScroll.past <= 120, JSON.stringify(sideScroll))
+  // A note under a folder unfolded in the List opens in that folder, its place chip naming it, never in the Inbox or
+  // Gems with their whole list beside it (the owner, 16 Dec: "very confusing").
+  {
+    const fold = h.locator('aside [data-folder-page-fold]').first()
+    const folderId = await fold.getAttribute('data-folder-page-fold').catch(() => null)
+    if (folderId && !(await h.locator(`aside [data-folder-page-in="${folderId}"]`).count())) { await fold.click(); await wait(700) }
+    const folderName = await h.evaluate((id) => document.querySelector(`aside [data-side-folder="${id}"], aside [data-folder-open="${id}"]`)?.textContent?.trim().split('\n')[0] ?? '', folderId)
+    const inner = h.locator(`aside [data-folder-page-in="${folderId}"] button[data-row]`).first()
+    await inner.click().catch(() => {}); await wait(1200)
+    const where = await h.evaluate(() => ({ page: document.querySelector('[data-pane-front] [data-page], [data-split-area] [data-page]')?.getAttribute('data-page'), chip: document.querySelector('[data-pane-front] [data-place-chip], [data-split-area] [data-place-chip]')?.textContent?.trim() ?? '', tidy: /Today.s tidy/.test(document.querySelector('[data-split-area]')?.textContent ?? '') }))
+    check('a note under a folder in the List opens in that folder, never in the Inbox or Gems with their list beside it', !!folderId && where.page === 'folders' && !where.tidy, JSON.stringify({ folderName, ...where }))
+  }
   // The sidebar's right edge widens it under the hand and keeps that width; a double-click gives back its own (the owner,
   // 16 Dec: "why cant i adjust the width of the sidebar even a little?").
   const widthSide = h.locator('aside:has([data-side-width])').first()

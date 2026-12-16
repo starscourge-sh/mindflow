@@ -565,8 +565,9 @@ export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen
  */
 export function FolderRows({ parent, onPlace, onOpenItem, listOf, lit }: { parent: string | null; onPlace: (id: string) => void; onOpenItem: (type: string, id: string, folder?: string) => void
   /** The list these rows head (a folder's id, or Writing's top, 'unfiled'): a page opened from under an unfolded folder
-   *  opens beside this list, which stays as it is (the owner, 26 Nov: "less jarring if it opens in place"). */
-  listOf: string
+   *  opens beside this list, which stays as it is (the owner, 26 Nov: "less jarring if it opens in place"). Left out in
+   *  the sidebar, where no list stands beside: each note opens in its own folder. */
+  listOf?: string
   /** The page open beside the list: its row lit where it hangs. */
   lit?: string }): React.JSX.Element | null {
   const all = useFolders()
@@ -618,7 +619,10 @@ export function FolderRows({ parent, onPlace, onOpenItem, listOf, lit }: { paren
       ...(open ? [<div key={`${one.id}:in`} data-no-twig="" data-own-press="" data-folder-page-in={one.id} {...(kids.length ? { 'data-folder-step': '' } : { style: { '--list-step': '0px' } as React.CSSProperties })}>
         <Branches rows="[data-folder-open], [data-row]" reach trunkAt={5.5} className="ml-[calc(3.125rem_-_5.5px)] flex flex-col gap-px">
           {kids.length > 0 && level(kids, false)}
-          <PageThings key={`${one.id}:things`} folder={one} lit={lit} onOpen={(type, id) => onOpenItem(type, id, listOf)} />
+          {/* With no list beside it (the sidebar), opened in its own folder, so its note takes the page there as any of the
+              folder's does: a saved note (a capture) opened with no folder went to the Inbox, its 57 notes beside it (the
+              owner, 16 Dec: "very confusing"). */}
+          <PageThings key={`${one.id}:things`} folder={one} lit={lit} onOpen={(type, id) => onOpenItem(type, id, listOf ?? one.id)} />
         </Branches>
       </div>] : [])
     ]

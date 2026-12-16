@@ -3142,7 +3142,7 @@ export function Home(): React.JSX.Element {
                             as a tree, then only the pages in no folder, by date. A page in a folder lives in it, never in the list
                             with its folder named (the owner, 16 Dec: "where are the folders?"). */}
                         <ItemsView tier="article" inFolder={{ id: 'unfiled', name: 'Writing' }} sidebar={{ onOpen: (type, id) => open(type, id), lit: noteNow?.id, room: ['separator', ...spaceMenu().slice(2)] }}
-                          under={<FolderRows parent={null} onPlace={(id) => setView({ id: 'folders', folder: id })} onOpenItem={(type, id) => open(type, id)} listOf="unfiled" lit={noteNow?.id} />}
+                          under={<FolderRows parent={null} onPlace={(id) => setView({ id: 'folders', folder: id })} onOpenItem={(type, id, folder) => open(type, id, undefined, folder)} lit={noteNow?.id} />}
                           menu={<Act group="go" icon={ListTree} label="View as a tree" tip="Writing's folders and pages as a file tree" onSelect={() => setWritingView('tree')} />} />
                       </PaneContext.Provider>
                     ) : tree}
