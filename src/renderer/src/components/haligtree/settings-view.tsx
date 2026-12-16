@@ -85,7 +85,7 @@ import { RECORDING_KINDS, recordAll } from '@/lib/recordings'
 import { SANDBOX, enterSandbox, leaveSandbox, startSandboxOver } from '@/lib/sandbox'
 import { HoldButton } from './hold-button'
 import { SiteBlockField, openAutomation, useBlockRefused } from './site-block-field'
-import { HUES, askBook, askCards, bookCardNow, bookCardOf, deleteBook, markInk, moveBook, newBook, renameBook, switchBook, useShelf, type Book } from '@/lib/books'
+import { HUES, askBook, askCards, bookCardNow, bookCardOf, deleteBook, moveBook, newBook, renameBook, switchBook, useShelf, type Book } from '@/lib/books'
 import { SortableList, SortableRow } from './sortable'
 import { BookMark, bookMenu } from './books'
 import { RowMenu, openFromGrip } from './row-menu'
@@ -1636,14 +1636,10 @@ function BookRows({ asked, nonce = 0 }: { /** 'book:<id>', 'book-rename:<id>' or
         <RowMenu items={bookMenu(open, { rename: () => (setAsking(null), setNaming(open.id)), remove: () => (chime('open'), setAsking(open.id)), only: shelf.books.length < 2 })}>
           <div data-setting data-setting-title={open.name} data-setting-anchor={`book:${open.id}`} data-book-row={open.id} data-book-lead aria-current="true"
             className="mb-3 flex min-h-16 items-center gap-3 px-1">
-            {/* A small cover drawn as a cover, not the card shrunk: the card's words at 44px were a blur nobody could read (the
-                owner, 16 Dec: "either remove or improve the look of this"). Its cloth in the book's colour, a darker spine
-                down the left, and its mark, the one every other book's row wears. "Your card" above stands it in 3D. */}
-            <span aria-hidden data-book-thumb className="relative flex h-11 w-8 shrink-0 items-center justify-center overflow-hidden rounded-r-[4px] rounded-l-[2px] shadow-[0_0_0_0.5px_rgb(0_0_0/0.28),0_1px_3px_rgb(0_0_0/0.22)]"
-              style={{ background: `color-mix(in oklab, ${markInk(open.color)} 22%, var(--background))` }}>
-              <span className="absolute inset-y-0 left-0 w-[5px]" style={{ background: `color-mix(in oklab, ${markInk(open.color)} 55%, var(--background))` }} />
-              <BookMark hue={open.color} className="ml-[5px] size-4" />
-            </span>
+            {/* Its mark, the one every other book's row wears, a size up: a small cover drawn here, a flat block with a
+                darker strip, looked cheap (the owner, 16 Dec: "wtf is this garbage"), and "Your card" above already stands
+                the book in 3D. It stands apart by its place and its name's size. */}
+            <BookMark hue={open.color} className="size-5 shrink-0" />
             <span className="min-w-0 flex-1">
               {naming === open.id ? nameField(open) : <span title={open.name} className="block text-title font-semibold text-foreground"><Marked text={open.name} query={shown} /></span>}
               <span data-book-fact className={fact}>{factOf(open)}</span>
