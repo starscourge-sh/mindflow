@@ -8,6 +8,7 @@ import { createPortal, flushSync } from 'react-dom'
 import { elementScroll, useVirtualizer, type VirtualItem, type Virtualizer } from '@tanstack/react-virtual'
 import { Check, ChevronRight, CircleX, Tag as TagMark, type LucideIcon } from 'lucide-react'
 import { AliveIcon } from '@/components/ui/alive-icon'
+import { Check as Ticked } from '@/components/ui/icons'
 import XIcon from '@/components/ui/x-icon'
 import { AnimatePresence, motion } from 'motion/react'
 import { clearOfFoot } from './blur-edge'
@@ -3981,6 +3982,19 @@ export function PanelRow({ label, children, className, ...rest }: { label: React
       <div className={PANEL_LABEL}>{label}</div>
       {children}
     </div>
+  )
+}
+
+/**
+ * A tick box in the app's own look, never the browser's: a small square, filled in the accent with a tick once ticked.
+ * Only the mark: the row or button holding it is what is pressed, and says role="checkbox" (a list of things to pick,
+ * never settings: those are switches).
+ */
+export function TickBox({ on, className }: { on: boolean; className?: string }): React.JSX.Element {
+  return (
+    <span aria-hidden className={cn('flex size-4 shrink-0 items-center justify-center rounded-sm border transition-colors duration-150', on ? 'border-[var(--tt-brand-color-400)] bg-[var(--tt-brand-color-400)] mf-on-accent' : 'border-input', className)}>
+      {on && <Ticked className="size-3" />}
+    </span>
   )
 }
 

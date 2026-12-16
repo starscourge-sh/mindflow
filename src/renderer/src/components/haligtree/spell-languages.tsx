@@ -5,8 +5,7 @@ import GearIcon from '@/components/ui/gear-icon'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { chime } from '@/lib/sound'
 import { haligtree } from '@/lib/haligtree'
-import { Island, POP_ISLANDS, Tip } from './ui'
-import { Check } from '@/components/ui/icons'
+import { Island, POP_ISLANDS, Tip, TickBox } from './ui'
 
 const NAMES = new Intl.DisplayNames(['en'], { type: 'language' })
 const nameOf = (code: string): string => NAMES.of(code) ?? code
@@ -66,11 +65,9 @@ export function SpellLanguages({ picked, disabled }: { picked: string[]; disable
                 role="menuitemcheckbox"
                 aria-checked={ticked}
                 onClick={() => toggle(code)}
-                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-accent"
+                className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-accent"
               >
-                <span className={`flex size-4 shrink-0 items-center justify-center rounded-sm border ${ticked ? 'border-[var(--tt-brand-color-400)] bg-[var(--tt-brand-color-400)] mf-on-accent' : 'border-input'}`}>
-                  {ticked && <Check className="size-3" />}
-                </span>
+                <TickBox on={ticked} />
                 <span className="min-w-0 flex-1 truncate">{nameOf(code)}</span>
                 <span className="text-meta text-muted-foreground">{code}</span>
               </button>

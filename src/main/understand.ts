@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { app, ipcMain, shell } from 'electron'
 import helper from '../../resources/understand?asset&asarUnpack'
 import { groupNamed } from './groups'
+import { inTheirCase } from './long-rule'
 import { meets, standIn, type Caps } from './needs'
 import { answerInNote, flat, givesAway, type QuestionDraft } from './note-questions'
 import { VOICES, leadFor, standLine, wrapInstructions, wrapPrompt, wrapSchema, type Voice, type WrapPage } from './wrap-lines'
@@ -319,8 +320,10 @@ export function registerStudyAi(on: () => boolean): void {
       : stand
       ? new Promise<{ name: string } | { error: string }>((done) => setTimeout(() => done(stand === 'fail' ? { error: 'no' } : { name: stand }), Number(process.env.HALIGTREE_QA_GROUP_NAME_MS ?? 300)))
       // Asked for "the topic" with the titles laid out: asked for "a name", it answered "Notes from titles" (19 Nov).
+      // In the case the titles are written in (long-rule.ts `inTheirCase`): "reading list" among titles all in lower case.
       : shaped<{ name: string }>('You name a folder that holds some notes, the way a person names a folder on their desk. Read the note titles and find the one topic they share.', prompt,
-        { type: 'object', properties: [{ name: 'name', type: 'string', description: 'The shared topic alone: one to three words, Title Case, in the language of the titles. Never the words "notes", "titles", "group" or "things". No quotation marks and no full stop' }] }, undefined, 5000)
+        { type: 'object', properties: [{ name: 'name', type: 'string', description: 'The shared topic alone: one to three words, with capital letters only where the titles have them, in the language of the titles. Never the words "notes", "titles", "group" or "things". No quotation marks and no full stop' }] }, undefined, 5000)
+        .then((one) => ('name' in one && typeof one.name === 'string' ? { name: inTheirCase(one.name, titles.slice(0, 12).map(String).join(' ')) } : one))
     const answer = await said
     return 'name' in answer && typeof answer.name === 'string' && answer.name.trim() ? answer.name.trim() : null
   })
