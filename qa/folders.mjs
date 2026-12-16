@@ -886,6 +886,20 @@ try {
   await edge.dblclick().catch(() => {}); await wait(600)
   const wideBack = await widthSide.evaluate((el) => el.getBoundingClientRect().width).catch(() => 0)
   check('a double-click on its edge gives the sidebar back its own width', Math.abs(wideBack - wideBefore) <= 2 && !(await c.v('settings')).sidebarWidth, `${Math.round(wideBack)} against ${Math.round(wideBefore)}`)
+  // The fold-all button beside the search reaches Writing's folders of pages too: all shut, then all open (the owner,
+  // 16 Dec: "does not work", "Films and books" and "History" stayed open).
+  {
+    const button = h.locator('[data-side-fold-all]').first()
+    const open = () => h.locator('aside [data-folder-page-in]').count()
+    // From all shut, however many presses that takes; then one press opens them and the next shuts them.
+    for (let i = 0; i < 2 && (await button.getAttribute('data-side-fold-all')) !== 'unfold'; i++) { await button.click(); await wait(800) }
+    const shut = await open()
+    await button.click(); await wait(800)
+    const opened = await open()
+    await button.click(); await wait(800)
+    const shutAgain = await open()
+    check('the fold-all button unfolds every folder of pages in the sidebar, and folds them all again', shut === 0 && opened > 0 && shutAgain === 0, JSON.stringify({ shut, opened, shutAgain }))
+  }
   // One right-click on the panel's empty room holds what the bar and the head offered, and the way back to the tree.
   await panel.evaluate((el) => el.scrollIntoView({ block: 'end' })); await wait(400)
   const room = await panel.boundingBox()
@@ -973,20 +987,6 @@ try {
     const first = frames.findIndex((one) => one.on)
     const grew = first >= 0 && frames.slice(first, first + 3).some((one) => one.w > frames[Math.max(0, first - 1)].w)
     check('a tab picked grows into its room as it turns open, never a beat after', grew, JSON.stringify(frames.slice(Math.max(0, first - 1), first + 6)))
-  }
-  // The fold-all button beside the search reaches Writing's folders of pages too: all shut, then all open (the owner,
-  // 16 Dec: "does not work", "Films and books" and "History" stayed open).
-  {
-    const button = h.locator('[data-side-fold-all]').first()
-    const open = () => h.locator('aside [data-folder-page-in]').count()
-    // From all shut, however many presses that takes; then one press opens them and the next shuts them.
-    for (let i = 0; i < 2 && (await button.getAttribute('data-side-fold-all')) !== 'unfold'; i++) { await button.click(); await wait(800) }
-    const shut = await open()
-    await button.click(); await wait(800)
-    const opened = await open()
-    await button.click(); await wait(800)
-    const shutAgain = await open()
-    check('the fold-all button unfolds every folder of pages in the sidebar, and folds them all again', shut === 0 && opened > 0 && shutAgain === 0, JSON.stringify({ shut, opened, shutAgain }))
   }
   check('no page errors', !errors.length, errors.slice(0, 3).join(' | '))
 } finally {
