@@ -2,7 +2,7 @@ import { FloatingSwitch, TabChips } from './tab-chips'
 import { SpanFigures } from './stats-view'
 import { WeekAtlas, readAtlas, saveAtlas, type Atlas } from './week-atlas'
 import { AnimatePresence, motion } from 'motion/react'
-import { EASE, useStill } from '@/lib/motion'
+import { EASE, still, useStill } from '@/lib/motion'
 import { useHas } from '@/lib/needs'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
@@ -214,6 +214,13 @@ function Field({ label, hint, value, placeholder, long = false, onSave }: {
 /** A page's fields, each its own writing box, a step apart on the page's box edge. */
 const FIELDS = 'list-out flex flex-col gap-3'
 
+
+/**
+ * The month asked to be named from the Year's page (“Name it” under this month): its page opens with “The month's
+ * story” in sight and the caret in it, never a page left to search (the owner, 16 Dec: "leaves me confused after
+ * clicking it, why not then scroll down and focus on the input?"). Used once, by the page it was meant for.
+ */
+let nameAsked: string | null = null
 
 /** A period's page as stored, read again whenever anything is written; tagged with its key. */
 // A week's, month's or year's page, and the goals, kept by name (lib/haligtree.ts useLive): a page opened again, or
@@ -572,6 +579,25 @@ export function MonthPage({ onScale, start, onDay }: { onScale?: (scale: Scale) 
   const key = `month:${month}`
   const page = usePeriod(key)
   const current = month === thisMonth
+  // Come from the Year's “Name it”: once its fields are drawn, glide to the story and put the caret in it.
+  const named = !!page?.fields.season
+  useEffect(() => {
+    if (nameAsked !== month || !page) return
+    if (named) return void (nameAsked = null)
+    // Its writing box is an editor laid down a frame or two after the page: looked for each frame, at most a second.
+    let frames = 0
+    let next = 0
+    const find = (): void => {
+      const field = document.querySelector<HTMLElement>(`[data-month-fields] [data-field="The month's story"]`)
+      const editable = field?.querySelector<HTMLElement>('[contenteditable="true"]')
+      if (!field || !editable) { if (++frames < 60) next = requestAnimationFrame(find); else nameAsked = null; return }
+      nameAsked = null
+      field.scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'center' })
+      editable.focus({ preventScroll: true })
+    }
+    next = requestAnimationFrame(find)
+    return () => cancelAnimationFrame(next)
+  }, [month, page, named])
   // Its numbers, told back by the month's one recap, its digest (work list 303): kept off the page, which asks for none.
   const readBack = (): void => openWrap(key)
   const go = (by: -1 | 1 | 0): void => {
@@ -684,7 +710,7 @@ export function YearPage({ start, onScale, onMonth, onDay }: { start?: string; o
             month is the way into its page, with the name you gave it; a list of twelve rows under it said every month
             again (the owner, 13 Dec: "mostly unjustified duplication"). */}
         {/* Its boxes on the page's box edge, pulled out of the sheet's word edge (list-out): they sat 8px further in than every other page's boxes. */}
-        <div className="mt-6 list-out"><YearMarks key={year} year={year} onOpenDay={onDay} months={{ said, onOpen: (month) => (chime('season'), onMonth(month)) }} /></div>
+        <div className="mt-6 list-out"><YearMarks key={year} year={year} onOpenDay={onDay} months={{ said, onOpen: (month) => (chime('season'), month === monthOf() && !said[month]?.season && (nameAsked = month), onMonth(month)) }} /></div>
         {/* This year in figures, once Stats' "Your year" (cut list #68): only for the year you are in, as they count it. */}
         {current && <SpanFigures span="year" />}
         {/* The yearly look back: forty questions, ten at a time, answered on the year's own page. */}

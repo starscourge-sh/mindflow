@@ -741,6 +741,30 @@ try {
     check('Journal › Year: pressed, the ↓ takes the page down a screenful at a time, and at its foot the ↓ is gone', steps.length > 1 && steps.every((top, at) => top > (steps[at - 1] ?? yearCue.top)) && yearEnd.left <= 8 && !yearEnd.shown, JSON.stringify({ steps, yearEnd }))
     await h.locator('[data-year-marks] button[aria-current="date"]').click(); await wait(1300)
     check("Journal › Year: this month's word under the strokes opens its page", (await pageId()) === 'monthpage' && (await pageText()).includes(month), await pageId())
+    // Unnamed, this month says “Name it” on the Year's page; pressed, its page opens with “The month's story” in sight
+    // and the caret in it (the owner, 16 Dec: "leaves me confused after clicking it, why not then scroll down and focus
+    // on the input?"). Its name is taken away first, as a person clears it, then asked for again from the Year.
+    const story = h.locator(`[data-month-fields] [data-field="The month's story"] [contenteditable="true"]`).first()
+    await story.click(); await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace'); await h.mouse.click(4, 300); await wait(600)
+    await h.keyboard.press('Escape'); await wait(300)
+    await cmdk("year's page", "year's page"); await wait(1300)
+    await h.locator('[data-year-marks] button[aria-current="date"]').click(); await wait(1600)
+    const asked = await h.evaluate(() => {
+      const field = document.querySelector(`[data-month-fields] [data-field="The month's story"]`)
+      const box = field?.getBoundingClientRect()
+      return { page: !!document.querySelector('[data-month-fields]'), inView: !!box && box.top >= 0 && box.bottom <= innerHeight, caret: !!field && field.contains(document.activeElement) }
+    })
+    check("Journal › Year: “Name it” opens the month with “The month's story” in view and the caret in it", (await pageId()) === 'monthpage' && asked.inView && asked.caret, JSON.stringify(asked))
+    // Written in, its lines stand a small step apart as a diary's, never a blank line's room apart (the owner, 16 Dec:
+    // "whats up with this spacing", of four lines in the month's story; every Journal field is the same box).
+    await h.keyboard.type('The month of the move'); await h.keyboard.press('Enter'); await h.keyboard.type('Boxes everywhere'); await wait(300)
+    const lines = await h.evaluate(() => {
+      const ps = [...document.querySelectorAll(`[data-month-fields] [data-field="The month's story"] .ProseMirror > p`)]
+      const [a, b] = ps.map((one) => one.getBoundingClientRect())
+      return { count: ps.length, step: a && b ? Math.round(b.top - a.top) : 0, line: Math.round(parseFloat(getComputedStyle(ps[0]).lineHeight)) }
+    })
+    check('Journal › Month: two lines in a field stand a small step apart, not a blank line', lines.count === 2 && lines.step > 0 && lines.step <= lines.line * 1.45, JSON.stringify(lines))
+    await h.mouse.click(4, 300); await wait(600)
   })
 
   // ---- The Journal's four pages, one column and one place to write (the owner, 15 Dec: "does our ui standards allow
