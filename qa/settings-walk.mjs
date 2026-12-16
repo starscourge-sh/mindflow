@@ -240,8 +240,16 @@ try {
     // Small moves inside the tile, each 30 ms apart, through the turn-over and after it.
     for (let i = 0; i < 20; i++) { await h.mouse.move(box.x + box.width / 2 + (i % 2 ? 3 : -3), box.y + box.height / 2 + (i % 3)); await wait(30); worn.push((await wearing()).join(',')) }
   }
-  const settled = worn.slice(4)
+  // The tile is tried on once the pointer has rested on it a moment (220 ms), so the first reads may still be yours.
+  const settled = worn.slice(12)
   check(`…pointing at the "${tried}" tile wears it and keeps wearing it while the pointer moves on it`, !!box && settled.length > 0 && settled.every((one) => one === tried), JSON.stringify({ kept, tried, worn }))
+  // Swept across the row on the way somewhere else, 60 ms a tile, no tile is tried on: the window keeps what it wore
+  // (the owner, 16 Dec: "have a short grace period before switching on hover").
+  await h.locator('[data-section="Appearance"]').first().hover(); await wait(500)
+  const sweep = await h.evaluate(() => [...document.querySelectorAll('[data-theme-tile]')].slice(0, 4).map((one) => { const r = one.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }))
+  const passed = []
+  for (const at of sweep) { await h.mouse.move(at.x, at.y, { steps: 3 }); await wait(60); passed.push(await h.evaluate(() => document.documentElement.className)) }
+  check('…swept across the tiles on the way elsewhere, the window tries none of them on', passed.every((one) => one === passed[0]), JSON.stringify({ classes: [...new Set(passed)].length }))
   await h.locator('[data-section="Appearance"]').first().hover(); await wait(500)
   const left = (await wearing()).join(',')
   check(`…leaving the tiles puts "${kept}" back`, left === kept, JSON.stringify({ kept, left }))

@@ -149,6 +149,8 @@ export function Choices({ options, on, pick, label, min = '7.5rem', tall = false
  * keep it. With preview on, point at one and the whole window wears it, leave
  * and yours comes back. The dial (below it in Settings) is the same list, to turn.
  */
+/** How long the pointer rests on a theme's tile before the window tries it on. */
+const REST_MS = 220
 export function ThemeTiles({ preview }: { preview: boolean }): React.JSX.Element {
   const [kept, setKept] = useState<Theme>(currentTheme)
   // A theme loaded from a file or taken away: the tiles are read again.
@@ -188,7 +190,16 @@ export function ThemeTiles({ preview }: { preview: boolean }): React.JSX.Element
       const { left, right, top, bottom } = box.getBoundingClientRect()
       return x >= left && x < right && y >= top && y < bottom
     }
+    // A tile is tried on only once the pointer rests on it a moment (REST_MS): passed over on the way to another, or
+    // across the grid to somewhere else, the window stays as it is (the owner, 16 Dec: "have a short grace period
+    // before switching on hover").
+    let resting: { theme: Theme; timer: number } | null = null
+    const settle = (): void => {
+      if (resting) window.clearTimeout(resting.timer)
+      resting = null
+    }
     const restore = (): void => {
+      settle()
       if (worn.current === keptNow.current) return
       worn.current = keptNow.current
       applyTheme(keptNow.current, false)
@@ -200,11 +211,16 @@ export function ThemeTiles({ preview }: { preview: boolean }): React.JSX.Element
       if (!inside(box, at.x, at.y)) return restore()
       const tile = [...box.querySelectorAll<HTMLElement>('[data-theme-tile]')].find((one) => inside(one, at!.x, at!.y))
       const theme = tile?.dataset.themeTile as Theme | undefined
-      if (theme && worn.current !== theme) {
+      if (!theme) return settle()
+      if (resting?.theme === theme) return
+      settle()
+      if (worn.current === theme) return
+      resting = { theme, timer: window.setTimeout(() => {
+        resting = null
         worn.current = theme
         step(themes.indexOf(theme))
         applyTheme(theme, false)
-      }
+      }, REST_MS) }
     }
     const move = (event: PointerEvent): void => {
       if (event.pointerType === 'touch') return
