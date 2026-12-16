@@ -7,7 +7,7 @@ import {
   FolderCheck, FolderInput, FolderMinus, FolderPlus, Footprints, Gift, GraduationCap, Hash, History, Hourglass, House, Image, Images, Inbox, Keyboard, LayoutGrid,
   Library, Lightbulb, Link, List, ListChecks, ListStart, Lock, LockOpen, LogOut, Map as MapIcon, Maximize2, Merge, MessageCircleQuestion, MessageSquare, Minimize2, Monitor,
   Share2, MoveRight, NotebookText, Palette, Languages, Scissors, Pause, Play, Scale, ScanText, PanelLeft, PanelRight, Pencil, Pin, PinOff, Plus, Quote, Repeat, RotateCcw, Search, Settings, Shapes, Shield,
-  ShieldCheck, Smile, Snowflake, Sparkles, Sprout, SquareCheck, SquareSquare, SquareKanban, SquarePen, Star, StickyNote, Sun, Tag, Target, Timer, Trash2, Type, Undo2, Ungroup, Upload,
+  ShieldCheck, Smile, Snowflake, Sparkles, Sprout, Sticker, SquareCheck, SquareSquare, SquareKanban, SquarePen, Star, StickyNote, Sun, Tag, Target, Timer, Trash2, Type, Undo2, Ungroup, Upload,
   PanelTop, PanelsTopLeft, Speech, ThumbsDown, ThumbsUp, Unlink, User, UserCheck, UserX, Video, Volume2, VolumeX, WandSparkles, Wrench, X, Zap, PenLine, SpellCheck, Mic, ArrowLeftRight, ClipboardPaste, Minus, Highlighter, Layers, Heart, StarOff, ArrowUpToLine, ArrowDownToLine, ToggleLeft, ToggleRight, FlipVertical2, GalleryVertical, File as FileIcon, Moon, ScrollText, Users, Magnet, Mountain, PaintBucket, Telescope, Cloud, ImagePlus, ImageOff, Crop, Brush, Contrast, Puzzle, Frame, type LucideIcon
 } from 'lucide-react'
 /** The projects' own cabinet, named here and drawn by menu-icon.tsx: its drawing (components/ui/icons.tsx) is not
@@ -35,6 +35,8 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^bring forward$/i, ArrowUp],
   [/^peel off$/i, Eraser],
   [/^take off the shelf$/i, SquareMinus],
+  // Onto the shelf, from a sticker's menu or a picture's: the sticker itself, never the plain plus of adding a row.
+  [/^add to sticker shelf$/i, Sticker],
   // A picture in its own colours, as it was taken (page-looks.tsx), beside “Painted” and “Black and white”.
   [/^as taken$/i, Camera],
   // The iPhone's camera, as the Mac offers it (Continuity Camera): "From your iPhone…" in a note's menu, "From its barcode, with your iPhone…" among the sources.

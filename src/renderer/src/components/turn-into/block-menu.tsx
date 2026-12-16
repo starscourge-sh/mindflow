@@ -1,5 +1,6 @@
 import { MenuGlyph } from "@/components/ui/menu-icon"
 import { bleedAt, cutoutAt, labelAt } from "@/components/image/picture-looks"
+import { shelvePicture } from "@/extensions/stickers"
 import { Children, useEffect, useRef, useState } from "react"
 import { Selection, TextSelection, type Transaction } from "@tiptap/pm/state"
 import { liftTarget } from "@tiptap/pm/transform"
@@ -1102,6 +1103,15 @@ export function BlockMenu({
               <button type="button" data-save-copy onClick={() => void host().saveFileAs?.(imageSrc, thing?.attrs.alt ? `${thing.attrs.alt}.${imageSrc.split(".").pop()}` : imageSrc.split("/").pop() ?? "Picture")}>
                 <MenuGlyph label="Download" />
                 <span className="tiptap-slash-menu-title">Save a copy</span>
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+          {/* Onto the book's sticker shelf, to stick on any note (extensions/stickers.tsx): the words a sticker's own menu uses. */}
+          {imageSrc?.startsWith("haligtree://assets/") && thing?.type.name === "image" && editor.isEditable && matches("Add to sticker shelf") ? (
+            <DropdownMenuItem asChild>
+              <button type="button" data-shelve-picture onClick={() => { const pos = resolve()?.pos; if (pos != null) void shelvePicture(editor, pos) }}>
+                <MenuGlyph label="Add to sticker shelf" />
+                <span className="tiptap-slash-menu-title">Add to sticker shelf</span>
               </button>
             </DropdownMenuItem>
           ) : null}

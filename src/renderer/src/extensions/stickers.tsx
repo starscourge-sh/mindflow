@@ -245,12 +245,39 @@ function layer(view: EditorView, id: string, up: boolean): void {
   chime(up ? "shift" : "tuck")
 }
 
-async function shelve(src: string): Promise<void> {
+/** Kept on the shelf, newest first, and said so with the way to it; `whole` is why a picture could not be cut out. */
+async function shelve(src: string, whole?: string): Promise<void> {
   const now = (await haligtree.settings()).stickerShelf ?? []
   if (now.includes(src)) return void toast("Already on your sticker shelf")
   await haligtree.setSettings({ stickerShelf: [src, ...now].slice(0, 60) })
   chime("shelve")
-  toast("Kept on your sticker shelf", () => void haligtree.setSettings({ stickerShelf: now }))
+  toast(whole ? `Kept on your sticker shelf whole: ${whole}` : "Kept on your sticker shelf: type /sticker in a note to stick it on", () => void haligtree.setSettings({ stickerShelf: now }))
+}
+
+/**
+ * A picture standing in a note, put on the sticker shelf from its own menu (“Add to sticker shelf”, the words a
+ * sticker's own menu uses; the owner, 16 Dec: "maybe even add option to add image to 'stickers'"). As a new picture
+ * brought to the shelf is (`bring`): its cut-out where the note already keeps one, a picture with a clear background
+ * as it is, any other lifted from its background on this Mac, and kept whole with the reason said where that cannot
+ * be done. A cut-out made here is kept beside the picture, as “Cut out the subject” keeps it, so asking twice finds
+ * the same one and says it is already there.
+ */
+export async function shelvePicture(editor: Editor, at: number): Promise<void> {
+  const node = editor.state.doc.nodeAt(at)
+  if (node?.type.name !== "image") return
+  if (node.attrs.cutout) return shelve(String(node.attrs.cutout))
+  const src = String(node.attrs.src ?? "")
+  // Read through fetch, as a sticker's paper is: a picture kept in the book is another origin, which a canvas may not read.
+  const local = await fetch(src).then((one) => one.blob()).then((blob) => URL.createObjectURL(blob)).catch(() => null)
+  const look = await seeThrough(local ?? src).catch(() => ({ clear: false, ratio: 1 })).finally(() => local && URL.revokeObjectURL(local))
+  if (look.clear || /\.svg$/i.test(src)) return shelve(src)
+  const made = await window.api.haligtree<{ bytes: Uint8Array } | { error: string }>("picture:cutout", src).catch((error: unknown) => ({ error: error instanceof Error ? error.message : String(error) }))
+  if ("error" in made) return shelve(src, made.error.replace(/\.$/, ""))
+  const kept = await host().saveImage?.("image/png", made.bytes).catch(() => null)
+  if (!kept) return shelve(src, "the cut-out could not be kept in your book")
+  // Only onto the same picture: it may have been moved or removed while it was cut. Not a step of its own to undo.
+  if (!editor.isDestroyed && editor.state.doc.nodeAt(at)?.attrs.src === src) editor.view.dispatch(editor.state.tr.setNodeAttribute(at, "cutout", kept).setMeta("addToHistory", false))
+  return shelve(kept)
 }
 
 /** A small turn, never quite straight, as a hand sticks one down. */
