@@ -118,6 +118,22 @@ try {
   check('the details offer to continue, or to start a book with no place yet', /Continue at p\.|Start reading/.test((await read.textContent()) ?? ''), (await read.textContent()) ?? '')
   await wait(400)
   await shot('details')
+  // In a window about 820 tall the panel's “Start reading” (or “Finished” a row down) stood at the window's foot, under
+  // the floating “New” (the owner, 16 Dec). The panel runs to the window's foot with its own main button, so no button in
+  // it is ever under “New”, at rest.
+  const homeBounds = (size) => electron.evaluate(({ BrowserWindow }, size) => { const win = BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().includes('view=home')); const was = win?.getBounds(); if (win && size) win.setBounds({ ...was, ...size }); return was }, size)
+  const tall = await homeBounds({ height: 820 })
+  await waitFor(() => h.evaluate(() => innerHeight < 840), 3000)
+  await wait(600)
+  const under = await h.evaluate(() => {
+    const fab = document.querySelector('div[data-new-float] button[data-new]')?.getBoundingClientRect()
+    const hit = (one) => fab && one.width > 0 && one.left < fab.right && one.right > fab.left && one.top < fab.bottom && one.bottom > fab.top
+    return { height: innerHeight, newShown: !!fab, under: [...document.querySelectorAll('[data-reading-panel] button')].filter((one) => hit(one.getBoundingClientRect())).map((one) => one.textContent.trim() || one.getAttribute('aria-label')) }
+  })
+  await shot('details-820')
+  check('in a window 820 tall, no button on a book’s panel stands under the floating “New”', under.height <= 840 && under.under.length === 0, JSON.stringify(under))
+  if (tall) await homeBounds({ height: tall.height })
+  await wait(400)
   // The pages its details give before it is opened: what its file has, or "Not counted yet" for a book the reader counts
   // as it lays it out (an EPUB never opened). Never a count the reader then contradicts (13 Dec: "Pages 635", then
   // "Pages 2" once opened, the sandbox's file holding the book's opening pages).

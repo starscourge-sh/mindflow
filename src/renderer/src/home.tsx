@@ -1436,7 +1436,9 @@ export function Home(): React.JSX.Element {
   // The floating "New" up: lists keep room under their last row for it, and a page's "Top" stands over it (main.css).
   // Said on the root only while it is really there: every page's scroller ends above its room (main.css), and the PDF
   // reader and the Calendar, which it never floats over, keep their foot.
-  const newFloat = !!settings && settings.newButton !== false && view.id !== 'pdf' && view.id !== 'calendar'
+  // Nor over a book's panel on Books: it runs to the window's foot in New's corner with its own main button, and in a
+  // window about 820 tall New stood on “Start reading” (the owner, 16 Dec).
+  const newFloat = !!settings && settings.newButton !== false && view.id !== 'pdf' && view.id !== 'calendar' && !(view.id === 'reading' && view.focus)
   useEffect(() => {
     document.documentElement.toggleAttribute('data-new-float', newFloat)
   }, [newFloat])
@@ -3858,7 +3860,8 @@ export function Home(): React.JSX.Element {
       <AnimatePresence>
         {/* Not over the PDF reader: its side panel runs to the window's foot, and a new page has no place in a book being read.
             Not over the Calendar either: its days run to the window's foot, and "New" stood on Sunday's events and the
-            last week's days, a second "New" beside the page's own "New event" (13 Dec, read in a test's frames). */}
+            last week's days, a second "New" beside the page's own "New event" (13 Dec, read in a test's frames). Nor over a
+            book's panel, which runs to the foot with its own “Start reading” (newFloat). */}
         {newFloat && (
           <motion.div key="new" ref={liftOnto} data-new-float data-floating="" className="pointer-events-none absolute right-5 bottom-5 z-30 flex"
             {...keyedMotion({ opacity: 0, transform: shift('translateY(10px) scale(0.96)') }, { opacity: 1, transform: shift('translateY(0px) scale(1)') }, { duration: 0.24, ease: EASE },
