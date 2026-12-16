@@ -206,6 +206,8 @@ Total, 131 items not marked done below: 89 fixed (67.9%), 15 partly (11.5%), 9 o
 - [x] "this looks ridiculous ... whats up with this spacing" / "its all journal inputs": lines a small step apart, the Day's lines on its rules (16 Dec, f011807e1, 9f2db0d4a, in the owner's app).
 - [x] "leaves me confused after clicking it" (“Name it”): the month's story in view with the caret (16 Dec, 6a1b924b8, in the owner's app).
 - [x] "surely size and justification can be grouped into submenus": “Size” and “Align”, no “Save a copy” on the bar (16 Dec, 972f68dfa, in the owner's app).
+- [ ] A plain line steps 49 px, a bullet line 29 px, on main (the owner, 13 Dec: "No gap"; lost on the cuts side) (helper line-gap).
+- [ ] Books: the floating “New” covers the book panel's “Start reading” in an 820-tall window (helper line-gap).
 - [ ] Seen in the owner's List pictures (16 Dec, "there is a bit of charm that exists with the haligtree filetree"): a folder inside a folder (Renaissance) has its fold chevron on the right beside "···", every other folder on the left.
 - [ ] The folder's right-click menu: “Rename…” and “Change icon…” wear the same pencil.
 - [ ] The margin source beside a quote repeats its “said by” line, unlabelled (the owner: "ive never really understood how this appears here"); explained, nothing changed.
