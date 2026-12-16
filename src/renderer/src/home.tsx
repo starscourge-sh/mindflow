@@ -2456,7 +2456,7 @@ export function Home(): React.JSX.Element {
   const ticked = (on: boolean): React.ReactNode => (on ? <Check className="size-3.5" /> : undefined)
   // The sidebar's look, and in Notes first how Writing is drawn there: its tree, or its own list (kept with the book).
   const sideLook = settings?.sidebarLook ?? 'haligtree'
-  const writingView = settings?.sidebarWritingView ?? 'list'
+  const writingView = settings?.sidebarWritingView ?? 'tree'
   const writingAsList = sideLook === 'notes' && writingView === 'list'
   const setWritingView = (next: 'tree' | 'list'): void => {
     if (next === writingView) return
