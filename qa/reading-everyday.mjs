@@ -438,6 +438,21 @@ try {
   await h.keyboard.press('Escape')
   await waitFor(() => count('[data-over-page]').then((n) => n === 0), 4000)
   await wait(400)
+  // Rested on, then slid across, a book's cover turns its pages in place, as on Home (the owner, 16 Dec: "why do the books
+  // on the books page not have the same hover to seek like the others?"); left, the cover is back.
+  {
+    const face = await h.locator(`[data-reading-book="${pdf}"] .pdf-book-face`).boundingBox()
+    await h.mouse.move(face.x + face.width * 0.2, face.y + face.height / 2); await wait(2200)
+    const said = () => h.evaluate((src) => document.querySelector(`[data-reading-book="${CSS.escape(src)}"] [data-pdf-scrub-page]`)?.textContent?.trim() ?? null, pdf)
+    const before = await said()
+    await h.mouse.move(face.x + face.width * 0.5, face.y + face.height / 2, { steps: 6 })
+    const middle = (await waitFor(said, 6000)) && (await said())
+    await h.mouse.move(face.x + face.width * 0.95, face.y + face.height / 2, { steps: 6 }); await wait(900)
+    const far = await said()
+    if (SHOTS) await h.screenshot({ path: join(SHOTS, 'books-cover-turned.png') })
+    await h.mouse.move(5, 5); await wait(400)
+    check('a cover on the Books page rested on and slid across turns its pages in place, and is a cover again once left', before === null && !!middle && !!far && far !== middle && (await said()) === null, JSON.stringify({ before, middle, far, after: await said() }))
+  }
   await h.locator(`[data-reading-book="${pdf}"]`).click()
   await waitFor(() => count(`[data-reading-panel="${pdf}"]`).then((n) => n === 1))
   await wait(500)

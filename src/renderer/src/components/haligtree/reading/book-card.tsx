@@ -3,6 +3,7 @@ import { heroOpen } from '@/lib/hero'
 import { goingElsewhere } from '@/lib/split'
 import { RowMenu } from '../row-menu'
 import { usePdfCover } from '@/components/pdf/pdf-cover'
+import { scrubbedPage } from '@/components/pdf/pdf-peek'
 import { clothOf, inked } from '../book-box'
 import { PALE_HUES, plainHue } from './spine'
 import { BookMenuContext, openBook, type Shelved } from './use-reading'
@@ -27,14 +28,18 @@ export function PlainCover({ one }: { one: Shelved }): React.JSX.Element {
   const cover = usePdfCover(one.book.src, one.book.name)
   const hue = plainHue(one.title)
   const pale = PALE_HUES.has(hue)
+  // Rested on and slid across, a PDF's cover turns its pages in place (pdf-peek.tsx), as Home's Continue reading does:
+  // left behind when the books moved here from Files (the owner, 16 Dec: "why do the books on the books page not have
+  // the same hover to seek like the others?"). An EPUB has no drawn pages to turn.
+  const pages = { 'data-pdf-peek': one.book.src, 'data-pdf-peek-name': one.book.name, 'data-pdf-peek-scrub': '' }
   return (
     <span className="pdf-book-cover" data-reading-cover={one.book.src} data-cover={cover?.image ? 'image' : cover === null ? 'made' : 'waiting'}>
       {/* A bound book's face: the picture under a hinge's crease down its left edge and a little light on its board
           (pdf.css `.pdf-book-face`), as a shelf of real books shows (the owner, 16 Dec: "make the books look like this"). */}
       {cover?.image ? (
-        <span className="pdf-book-face"><img src={cover.image} alt="" draggable={false} /></span>
+        <span className="pdf-book-face" {...pages}><img src={cover.image} alt="" draggable={false} /></span>
       ) : cover === null ? (
-        <span className="pdf-book-face">
+        <span className="pdf-book-face" {...pages}>
           <span className="pdf-book-made" style={{ background: clothOf(hue), color: inked(hue, pale ? 0.25 : 0.94, pale ? 0.05 : 0.03) }}>
             <span dir="auto" className="pdf-book-made-title">{one.title}</span>
             {one.book.author ? <span dir="auto" className="pdf-book-made-author">{one.book.author}</span> : null}
@@ -49,7 +54,7 @@ export function PlainCover({ one }: { one: Shelved }): React.JSX.Element {
 
 /**
  * One book among the Books page's covers, drawn as Files' Reading shelf drew it (pdf.css `.pdf-book`). A press picks it (its panel opens beside); a double press,
- * or Enter on it, opens the reader where you left off. A press asked to open somewhere else opens it there instead of
+ * or Enter on it, opens the reader where you left off, or at the page its cover was turned to. A press asked to open somewhere else opens it there instead of
  * picking it: a force click (over-page.tsx arms "over the page", then clicks the card), ⇧⌥-click, ⌥-click or ⌘-click. Its right-click is the one book menu every place that shows a book uses.
  */
 export function BookCard({ one, picked, onPick, onShow }: { one: Shelved; picked: boolean; onPick: (one: Shelved) => void; /** "Book details" from its menu. */ onShow?: (one: Shelved) => void }): React.JSX.Element {
@@ -57,7 +62,7 @@ export function BookCard({ one, picked, onPick, onShow }: { one: Shelved; picked
   return (
     <RowMenu items={() => menu(one.book, { details: () => (onShow ?? onPick)(one) })}>
       <button type="button" aria-pressed={picked} data-reading-book={one.book.src} data-id={one.book.src} data-drag-open={`pdf:${one.book.src}|${one.book.name}`} data-drag-title={one.title}
-        className={`pdf-book min-w-0${picked ? ' is-picked' : ''}`} onClick={() => (goingElsewhere() ? openBook(one) : onPick(one))} onDoubleClick={(event) => heroOpen(event, () => openBook(one))}
+        className={`pdf-book min-w-0${picked ? ' is-picked' : ''}`} onClick={() => (goingElsewhere() ? openBook(one) : onPick(one))} onDoubleClick={(event) => { const page = scrubbedPage(one.book.src) ?? undefined; heroOpen(event, () => openBook(one, page)) }}
         onKeyDown={(event) => event.key === 'Enter' && (event.preventDefault(), heroOpen(event.currentTarget, () => openBook(one)))}>
         <PlainCover one={one} />
         <span dir="auto" className="pdf-book-title">{one.title}</span>
