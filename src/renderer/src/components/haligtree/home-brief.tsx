@@ -112,7 +112,7 @@ export function HomeBrief({ onView, inbox, more, digest }: { onView: (id: string
             sits top right beside the heading and the greeting under it, in the room the art leaves beside them (kept
             clear of the × that shows there on pointing, the owner, 29 Nov). Wide, the art sits under the heading and the
             greeting on the heading's line, over the day's one thing: the greeting costs the page no height either way. */}
-        <SectionHead title="Start here" className="col-start-1 row-start-1" />
+        <SectionHead chip="Today" title="Start here" className="col-start-1 row-start-1" />
         {/* Narrow with the digest's ticket, the greeting goes under the ticket, across the card: beside a ticket some
             150px wide it was squeezed to a column of one or two words a line (13 Dec, read in a test's frames). */}
         <HomeGreeting className={cn(digest ? 'col-span-2 col-start-1 row-start-2' : 'col-start-1 row-start-2', 'self-start @[44rem]/page:col-span-1 @[44rem]/page:col-start-2 @[44rem]/page:row-start-1 @[44rem]/page:self-center')} />

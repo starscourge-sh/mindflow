@@ -5,7 +5,7 @@ import { dayjs, dayKey } from '../../../../main/dates'
 import { RepeatMark, TaskWhen, useTickOff } from './tasks-view'
 import { tickRing, tickSaid } from './task-input'
 import { Check } from '@/components/ui/icons'
-import { Tags } from './ui'
+import { SectionHead, Tags } from './ui'
 import { MeetingItems } from './meeting-items'
 import { DOT_IN_MARGIN, SessionDot, TaskSpent, useTaskTime } from './task-time'
 
@@ -30,7 +30,7 @@ export function WeekTasks({ monday, onOpen }: { monday: string; onOpen?: (type: 
   const byDay = days.map((day) => [day, open.filter((task) => dayFor(task) === day)] as const).filter(([, list]) => list.length)
   return (
     <section data-week-tasks className="mt-8">
-      <h2 className="mb-1 text-body font-semibold text-foreground">This week’s tasks</h2>
+      <SectionHead chip="Tasks" title="This week’s tasks" className="mb-2" />
       {!byDay.length && (
         <p className="text-body text-muted-foreground">
           Nothing planned for this week yet.{' '}

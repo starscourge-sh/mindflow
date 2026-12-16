@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { chime, binSound } from '@/lib/sound'
 import { haligtree, useLive, type PeriodPage } from '@/lib/haligtree'
 import { Button } from '@/components/ui/button'
-import { Island, toast } from './ui'
+import { Island, SectionHead, toast } from './ui'
 import { hoverNote } from './note-preview'
 import { dayMonth, num, plural } from '../../../../main/dates'
 
@@ -20,7 +20,7 @@ export function LetGo({ period, page }: { period: string; page: PeriodPage }): R
   if (said) {
     return (
       <section data-let-go="done" className="mt-8">
-        <h2 className="mb-1 text-body font-semibold text-foreground">Let go</h2>
+        <SectionHead chip="Gems" title="Let go" className="mb-2" />
         <p className="text-body text-foreground/85">
           <strong className="font-semibold text-foreground">Done for this month:</strong> {plural(said.binned, 'gem')} to the Bin{said.kept ? `, ${num(said.kept)} kept` : ''}. Anything in the Bin can be brought back.
         </p>
@@ -57,7 +57,7 @@ export function LetGo({ period, page }: { period: string; page: PeriodPage }): R
   }
   return (
     <section data-let-go="asking" className="mt-8">
-      <h2 className="mb-1 text-body font-semibold text-foreground">Let go</h2>
+      <SectionHead chip="Gems" title="Let go" className="mb-2" />
       <p className="mb-2 text-body text-foreground/85">
         <strong className="font-semibold text-foreground">{plural(total, 'gem')} you kept and never came back to,</strong> each kept three months ago or more.
         {total > rows.length ? ` The oldest ${num(rows.length)} are here; the other ${num(total - rows.length)} wait for next month.` : ''} Keep any?

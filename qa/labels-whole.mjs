@@ -133,6 +133,35 @@ try {
   })
   check('Home at 1300 px: "Next up" and "Questions you\'re holding" side by side, headings level', pair.next !== null && pair.questions !== null && Math.abs(pair.next - pair.questions) <= 2, JSON.stringify(pair))
 
+  // Every part of Home wears the section head's chip, its number in an ink dot over the italic heading (the owner,
+  // 16 Dec, of the design language page's sample: "you dont use this but i very much like it"). The numbers are Home's
+  // own count (main.css mf-sections), so they run 1, 2, 3 as read only if: every head seen has a chip and dot, no dot
+  // sets its own number, no dot counts while unseen (a hidden part would leave a gap), and the order the count follows
+  // (the page's) is the order read, top to bottom and left to right. The two lists side by side have their chips level.
+  const parts = await h.evaluate(() => {
+    const root = document.querySelector('.mf-sections[data-page-scroll]')
+    if (!root) return { error: 'no counted Home scroller' }
+    const seen = (el) => { const box = el.getBoundingClientRect(); return box.width > 0 && box.height > 0 && getComputedStyle(el).visibility !== 'hidden' && !el.closest('[aria-hidden="true"], [inert]') }
+    const heads = [...root.querySelectorAll('[data-section-head]')].filter(seen)
+    const dots = [...root.querySelectorAll('.mf-section-n')].filter((dot) => dot.getClientRects().length > 0)
+    const where = (el) => { const box = el.getBoundingClientRect(); return { top: Math.round(box.top + root.scrollTop), left: Math.round(box.left) } }
+    const rows = heads.map((head) => ({ title: head.querySelector('h2')?.textContent.trim().slice(0, 40), chip: head.querySelector('[data-section-chip]')?.textContent.trim() ?? null, dot: !!head.querySelector('.mf-section-n'), ...where(head) }))
+    // Read as a person reads: by top (heads within 4px are one line), then left.
+    const read = [...rows].sort((a, b) => (Math.abs(a.top - b.top) > 4 ? a.top - b.top : a.left - b.left)).map((one) => one.title)
+    const chipTop = (words) => { const head = heads.find((one) => one.querySelector('h2')?.textContent.trim() === words); const chip = head?.querySelector('[data-section-chip]'); return chip ? Math.round(chip.getBoundingClientRect().top) : null }
+    return {
+      rows, read,
+      unchipped: rows.filter((one) => !one.chip || !one.dot).map((one) => one.title),
+      ownNumber: dots.filter((dot) => dot.hasAttribute('data-n')).length,
+      hiddenDots: dots.filter((dot) => !seen(dot.closest('[data-section-head]'))).length,
+      level: { next: chipTop('Next up'), questions: chipTop("Questions you're holding") }
+    }
+  })
+  check('Home: every part shown has the numbered chip, counted only where seen, numbered 1, 2, 3… in reading order',
+    !parts.error && parts.rows.length >= 3 && parts.unchipped.length === 0 && parts.ownNumber === 0 && parts.hiddenDots === 0 && parts.read.join('|') === parts.rows.map((one) => one.title).join('|'),
+    JSON.stringify(parts.error ? parts : { unchipped: parts.unchipped, ownNumber: parts.ownNumber, hiddenDots: parts.hiddenDots, page: parts.rows.map((one) => `${one.chip}: ${one.title}`), read: parts.read }))
+  check('Home at 1300 px: the chips over "Next up" and "Questions you\'re holding" are level', parts.level?.next != null && parts.level?.questions != null && Math.abs(parts.level.next - parts.level.questions) <= 2, JSON.stringify(parts.level))
+
   // The Maybe heading in a list beside an open task (about 330 px, as in the owner's picture of 12 Dec): its hint on the
   // heading's line, or whole under it.
   await size(1300, 860); await look('light')

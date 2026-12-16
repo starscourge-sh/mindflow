@@ -73,7 +73,7 @@ export function HomeLetter(): React.JSX.Element | null {
           <div className="absolute inset-0" style={{ boxShadow: '0 1px 2px rgb(0 0 0 / 0.14), 0 14px 30px -12px rgb(0 0 0 / 0.38)' }}>{face}</div>
         </div>
         <div className="min-w-0 self-center">
-          <SectionHead title="A note from you" />
+          <SectionHead chip="Postcard" title="A note from you" />
           <p className="m-0 mt-1 text-control leading-relaxed text-pretty text-muted-foreground">You wrote it on {written.format('dddd D MMMM')}, {when}.</p>
           <button type="button" data-letter-put-away onClick={putAway} className="mt-3 cursor-pointer text-control font-medium text-foreground underline decoration-foreground/30 underline-offset-4 transition-colors hover:decoration-foreground/70">Put it away</button>
         </div>
