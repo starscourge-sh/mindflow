@@ -889,6 +889,8 @@ try {
     JSON.stringify({ inNote: dayOpen.inNote, card: dayCard, kept: { inPage: dayKept.inPage, notes: dayKept.notes, caret: dayKept.caret } }))
   // The day is left as it was found: the note and the line taken back.
   for (let i = 0; i < 3; i++) { await h.keyboard.press('Meta+z'); await wait(200) }
+  // Back by Writing, as a person goes: the Day page's own list stands where Writing's rows are.
+  await c.go('articles')
   await h.locator('[data-side-row]').filter({ hasText: 'Editor walk' }).first().click(); await wait(1500)
 
 
