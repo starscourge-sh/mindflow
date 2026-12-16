@@ -216,7 +216,8 @@ try {
     const down = tops.slice(1).map((top, at) => top - tops[at] - firstCard.tall)
     const pictures = [...new Set(wideFaces.cards.map((one) => one.picture).filter(Boolean))]
     check(`All cards as cards: every card says its whole question (${wideFaces.cards.length} read, ${wideFaces.scrolling} scroll)`, wideFaces.cards.length >= 8 && !wideFaces.cut.length && !wideFaces.broken.length && !wideFaces.clipped.length && wideFaces.scrolling <= 1, JSON.stringify({ cut: wideFaces.cut, broken: wideFaces.broken, clipped: wideFaces.clipped, scrolling: wideFaces.scrolling }))
-    check('All cards as cards: the deck’s name is said in full at every card’s foot, and a book’s citation whole on the back', wideFaces.cards.every((one) => one.whereCut === false) && wideFaces.cards.filter((one) => one.where).length >= 6 && wideFaces.cards.some((one) => one.from) && wideFaces.cards.every((one) => !one.fromCut), JSON.stringify({ cut: wideFaces.cards.filter((one) => one.whereCut !== false || one.fromCut).map((one) => one.where || one.from).slice(0, 4), named: wideFaces.cards.filter((one) => one.where).length, cited: wideFaces.cards.filter((one) => one.from).length }))
+    check('All cards as cards: the deck’s name is said in full at every card’s foot', wideFaces.cards.every((one) => one.whereCut === false) && wideFaces.cards.filter((one) => one.where).length >= 6,
+      JSON.stringify({ cut: wideFaces.cards.filter((one) => one.whereCut).map((one) => one.where), named: wideFaces.cards.filter((one) => one.where).length }))
     check('All cards as cards: no card wears a shape drawn only to fill it, and every picture is one height', wideFaces.cards.every((one) => !one.filler) && pictures.length <= 1, JSON.stringify({ filler: wideFaces.cards.filter((one) => one.filler).length, pictures }))
     check('All cards as cards: the rows stand as far apart as the columns, every row alike', across !== null && down.length >= 1 && down.every((gap) => Math.abs(gap - across) <= 1), JSON.stringify({ across, down, tops, notes: wideFaces.cards.filter((one) => one.note).length }))
     await shot('review-cards-grid')
@@ -234,6 +235,23 @@ try {
       !!backFace && Math.abs(backFace.wide - firstCard.wide) <= 1 && Math.abs(backFace.tall - firstCard.tall) <= 1 && Math.abs(backFace.left - firstCard.left) <= 4 && backCut.side === 'Answer' && backCut.whole && backCut.answer.length > 0, JSON.stringify({ backFace, firstCard: { left: firstCard.left, top: firstCard.top, wide: firstCard.wide, tall: firstCard.tall }, backCut }))
     await shot('review-cards-turned')
     await turnedCard.click(); await wait(900)
+    // A card made from a book says the book on its back, whole, however long its citation: the back is only drawn once
+    // a card is turned, so cards are turned over until one says it (the first twelve at most).
+    let cited = null
+    for (let at = 0; at < Math.min(12, await h.locator('[data-card-grid] [data-pick]').count()) && !cited; at++) {
+      const one = h.locator('[data-card-grid] [data-pick]').nth(at)
+      await one.click(); await wait(800)
+      cited = await h.evaluate(() => {
+        const from = document.querySelector('[data-card-grid] [data-card-face="back"] [data-poster-from]')
+        const face = from?.closest('[data-card-face]')
+        if (!from || !face) return null
+        const floor = (face.querySelector('[data-poster-foot]') ?? face).getBoundingClientRect()
+        return { said: from.textContent, cut: from.scrollWidth > from.clientWidth + 1 || from.getBoundingClientRect().bottom > (face.querySelector('[data-poster-foot]') ? floor.top : floor.bottom) + 1 }
+      })
+      if (cited) await shot('review-cards-cited')
+      await one.click(); await wait(600)
+    }
+    check('All cards as cards: a card made from a book says the book whole on its back', !!cited && !cited.cut && cited.said.length > 8, JSON.stringify(cited))
     await viewAs('List')
     await size(1300, 860); await wait(500)
     // An Anki user types a list to make many cards at once and checks them before adding: each small card under the box
