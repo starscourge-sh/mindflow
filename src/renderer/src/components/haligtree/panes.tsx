@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, 
 import { LayoutGroup, motion } from 'motion/react'
 
 import '@/assets/split.css'
-import { byKeys, EASE, EASING, growFrom, still } from '@/lib/motion'
+import { byKeys, EASE, growFrom, still } from '@/lib/motion'
 import { takeLanding } from './split-drop'
 import { chime } from '@/lib/sound'
 import { PANE_GAP, PANE_MIN, PaneContext, PaneWidthContext, panesFit, type PaneWidth } from '@/lib/split'
@@ -168,6 +168,9 @@ export function SplitPanes({ panes, front, sizes, onSizes, onFront, onWidth, api
   // Each pane's place as last laid out, kept by its own size watch (PaneFrame): a pane gone, the ones left glide out to
   // their new room. They are laid out once at their new width and their edge sweeps out to it (a clip), never a width
   // eased frame by frame, which rewrapped every line on the way.
+  // The closed one is gone at once; the one left then fills the room quickly, fast at first and settling (an ease out):
+  // an ease in and out at 320 ms felt slow and unnatural (the owner, 16 Dec: "maybe snap split out, Then glide quickly").
+  const FILL_EASE = 'cubic-bezier(0.16, 1, 0.3, 1)'
   const places = useRef(new Map<string, { left: number; right: number }>())
   const keys = panes.map((one) => one.key).join(' ')
   const count = useRef(panes.length)
@@ -181,13 +184,13 @@ export function SplitPanes({ panes, front, sizes, onSizes, onFront, onWidth, api
       const now = pane.getBoundingClientRect()
       if (!was || (was.left - now.left < 1 && now.right - was.right < 1)) continue
       const from = `inset(0px ${Math.max(0, now.right - was.right)}px 0px ${Math.max(0, was.left - now.left)}px round 0.75rem)`
-      pane.animate([{ clipPath: from }, { clipPath: 'inset(0px 0px 0px 0px round 0.75rem)' }], { duration: 320, easing: EASING })
+      pane.animate([{ clipPath: from }, { clipPath: 'inset(0px 0px 0px 0px round 0.75rem)' }], { duration: 200, easing: FILL_EASE })
       // What it holds glides with it, as Dia's split fills the room a closed one left (the owner, 16 Dec): laid out at
       // its new width at once, the tabs would wait unseen under the sweep at the far edge and the words leap to the new
       // middle. Instead the tab row rides its edge, and the page's words slide from the old middle to the new.
       const edge = was.left - now.left
       const middle = (was.left + was.right) / 2 - (now.left + now.right) / 2
-      const ride = (el: Element, by: number): void => void (Math.abs(by) >= 1 && el.animate([{ transform: `translateX(${by}px)` }, { transform: 'translateX(0px)' }], { duration: 320, easing: EASING }))
+      const ride = (el: Element, by: number): void => void (Math.abs(by) >= 1 && el.animate([{ transform: `translateX(${by}px)` }, { transform: 'translateX(0px)' }], { duration: 200, easing: FILL_EASE }))
       for (const part of pane.children) {
         if (!part.hasAttribute('data-pane-card')) ride(part, edge)
         else for (const inner of part.children) ride(inner, middle)
