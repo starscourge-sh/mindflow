@@ -50,7 +50,7 @@ export function glanceOf(goal: GlanceGoal, today: string, at = new Date()): Glan
 /**
  * The goals past the stack's three discs, as their one disc says them: "+2". Nothing when there are none.
  */
-export const moreSaid = (count: number): string => (count > 0 ? `+${count}` : '')
+export const moreSaid = (count: number): string => (count > 0 ? `+${num(count)}` : '')
 
 /**
  * A name set in a pill: whole on one line where it fits, else on two, and past two lines cut after a whole word with
