@@ -574,6 +574,14 @@ export function StickyNote({ type, id }: { type: string; id: string }): React.JS
     hold()
     setEditing({ body: note.body, at })
   }
+  // A note with nothing in it yet (the stack's “+” makes one) opens ready to write: the first key lands in it, with no
+  // double-click first. Once only, so Esc out of an empty note leaves it be.
+  const began = useRef(false)
+  useEffect(() => {
+    if (began.current || !note || editing) return
+    began.current = true
+    if (type === 'capture' && !note.title && !firstLine && (doc.content?.length ?? 0) <= 1) edit()
+  })
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (event.metaKey || event.ctrlKey || event.altKey) return
