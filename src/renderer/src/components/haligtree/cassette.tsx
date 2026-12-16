@@ -139,8 +139,12 @@ export function Cassette({ title, side = 'A', stamp, day, length, notes = [], se
   const run = useMotionValue(place.get())
   const leftTurn = useMotionValue(0)
   const rightTurn = useMotionValue(0)
-  const leftSpool = useTransform(run, (at) => Math.sqrt(BARE * BARE + wound * (1 - Math.min(1, Math.max(0, at)))))
-  const rightSpool = useTransform(run, (at) => Math.sqrt(BARE * BARE + wound * Math.min(1, Math.max(0, at))))
+  // How much tape there is can be learnt after the tape is drawn (a new recording's length is read from its sound):
+  // the spools follow that too, not only where the sound is.
+  const tape = useMotionValue(wound)
+  useEffect(() => tape.set(wound), [tape, wound])
+  const leftSpool = useTransform(() => Math.sqrt(BARE * BARE + tape.get() * (1 - Math.min(1, Math.max(0, run.get())))))
+  const rightSpool = useTransform(() => Math.sqrt(BARE * BARE + tape.get() * Math.min(1, Math.max(0, run.get()))))
   const [live, setLive] = useState(false)
   // The tape's own speed when no player says where the sound is, as a share of full speed.
   const pace = useRef(0)

@@ -3,7 +3,6 @@ import type { Media } from '../../../../main/media'
 import { bytes } from './unused-files'
 import { clock, soundTitle } from './sound-player'
 import { Cassette } from './cassette'
-import { placeOf } from '@/lib/media-opened'
 import './files-records.css'
 
 /**
@@ -56,7 +55,7 @@ export function Tape({ one, playing = false, played, front = false, size = 'larg
   const day = one.at ? DAY.format(new Date(one.at)) : ''
   // Its length as the list has it, else as this Mac learnt it when its sound was first read (media-opened.ts): a new
   // recording's length is not in the list yet, and every such tape was drawn equally full, a 3 s one as a 6 s one.
-  const seconds = placeOf(one)?.seconds ?? one.seconds
+  const seconds = one.seconds
   const length = seconds ? clock(seconds) : ''
   const kind = /\.([a-z0-9]{2,5})$/i.exec(one.src)?.[1].toUpperCase()
   const kept = one.uses[0]?.title

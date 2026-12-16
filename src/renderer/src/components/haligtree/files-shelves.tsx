@@ -595,13 +595,17 @@ const AudioPiece = memo(function AudioPiece({ one, here, picked, island, ways }:
   const [playing, setPlaying] = useState(false)
   // Where its player is, for the tape's spools: a value the tape reads as it moves, never a redraw of the row.
   const played = useMotionValue(0)
+  // Its length as its player reads it from the sound: the list does not have a new recording's yet, and without it
+  // every new tape was drawn equally full.
+  const [heard, setHeard] = useState<number | null>(null)
+  const known = one.seconds || !heard ? one : { ...one, seconds: heard }
   return (
     <div data-audio-island={island} className={`files-audio-piece ${ISLAND_SURFACE} ${island === 'one' || island === 'top' ? 'rounded-t-xl border-t' : ''} ${island === 'one' || island === 'end' ? 'rounded-b-xl border-b' : ''}`}>
     <RowMenu items={() => ways.current.menuFor(one)}>
       <div data-media="audio" data-src={one.src} data-id={one.src} data-cursor={here || undefined} data-picked={picked || undefined} role="button" tabIndex={-1}
         onClick={onClick}
         className={`files-audio-row grid min-h-[60px] cursor-pointer items-center gap-x-4 rounded-md px-3 py-3 transition-[background-color] duration-150 ${picked ? 'bg-[color-mix(in_srgb,var(--tt-brand-color-400)_14%,transparent)]' : here ? 'bg-accent/50' : 'hover:bg-accent/50'}`}>
-        <Tape one={one} playing={playing} played={played} size="small" className="files-audio-record" />
+        <Tape one={known} playing={playing} played={played} size="small" className="files-audio-record" />
         <span className="flex min-w-0 flex-col">
           <span dir="auto" data-media-name className={`truncate text-body font-medium text-foreground ${one.private ? 'private-text' : ''}`}>{nameOf(one)}</span>
           {one.uses.length ? (
@@ -609,7 +613,7 @@ const AudioPiece = memo(function AudioPiece({ one, here, picked, island, ways }:
           ) : <span data-media-where className="text-xs text-muted-foreground">{whereOf(one)}</span>}
         </span>
         {/* Played where it sits: a press on the player is the player's, never the row's (which opens the note). */}
-        <span className="files-audio-player min-w-0" onClick={(event) => event.stopPropagation()}><SoundPlayer src={one.src} className="w-full" inline onPlaying={setPlaying} onPlace={(share) => played.set(share)} /></span>
+        <span className="files-audio-player min-w-0" onClick={(event) => event.stopPropagation()}><SoundPlayer src={one.src} className="w-full" inline onPlaying={setPlaying} onPlace={(share) => played.set(share)} onLength={setHeard} /></span>
         <span className="files-audio-time text-right text-xs text-muted-foreground tabular-nums">{one.at ? TIME.format(new Date(one.at)) : ''}</span>
       </div>
     </RowMenu>
