@@ -167,6 +167,11 @@ try {
     }, sel)
     check(`writer: two columns show a rule down their gap at rest, the empty one too (${name})`, cue.content !== 'none' && cue.width === '1px' && cue.alpha > 0.05 && cue.height === cue.row && Math.abs(cue.at - cue.gapMiddle) <= 1 && cue.empty, JSON.stringify(cue))
   }
+  // With the pointer in the row its grips stand in the gap: the rule makes way, never crossing a grip (the owner, 16 Dec: "collision").
+  await h.locator(`${sel} .mf-columns-row > .mf-column`).nth(1).hover(); await wait(400)
+  const away = await h.evaluate((sel) => getComputedStyle(document.querySelector(`${sel} .mf-columns-row`).children[1], '::before').opacity, sel)
+  check('writer: the pointer in the row, the gap\'s rule fades so the grips stand clear', away === '0', `opacity ${away}`)
+  await h.mouse.move(2, 2); await wait(300)
   await h.evaluate((theme) => { theme === null ? localStorage.removeItem('theme') : localStorage.setItem('theme', theme); window.dispatchEvent(new StorageEvent('storage', { key: 'theme' })) }, wasTheme); await wait(400)
   await h.evaluate((sel) => document.querySelector(sel).editor.commands.focus('end'), sel)
   await slash('toggle'); await type('Notes to self'); await h.keyboard.press('Enter'); await type('Cut the second scene.')

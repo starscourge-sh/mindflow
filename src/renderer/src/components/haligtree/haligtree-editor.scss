@@ -2614,10 +2614,18 @@ html[data-motion="off"] .tiptap.ProseMirror.haligtree-editor .mf-caption {
     width: 1px;
     background: var(--tt-border-color);
     pointer-events: none;
+    transition: opacity 160ms var(--mf-ease);
   }
 
   > .mf-column + .mf-column::before {
     left: calc(-0.875rem - 0.5px);
+  }
+
+  // A cue for the row at rest only: with the pointer in the row its blocks' grips (+ and ⋮⋮) stand in the gap, and the
+  // gap's own strip shows its line, so the rule fades out and never crosses a grip (the owner, 16 Dec: "collision").
+  &:hover > .mf-column + .mf-column::before,
+  &:hover > .mf-column:only-child::after {
+    opacity: 0;
   }
 
   > .mf-column:only-child {
