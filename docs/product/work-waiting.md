@@ -196,6 +196,8 @@ Total, 131 items not marked done below: 89 fixed (67.9%), 15 partly (11.5%), 9 o
 - [ ] The goal on screen: "look premiumm, feel premium, not be invasive ... look like it was designed by apple themselves, allow me to see what i need to see at a glance"; the open card "jolts when i hover" (other pane: goal-glance; brief in Studio/research/goal-on-screen-16dec).
 - [ ] "does not look nor feel premium AT ALL" (drag to the Bin): other pane, bin-drop.
 - [ ] Little Nemo is on the site (haligtree-site/app/v1) but in no book in the app: the site shows a screen the app does not have.
+- [ ] Seen in the owner's List pictures (16 Dec, "there is a bit of charm that exists with the haligtree filetree"): a folder inside a folder (Renaissance) has its fold chevron on the right beside "···", every other folder on the left.
+- [ ] The folder's right-click menu: “Rename…” and “Change icon…” wear the same pencil.
 - [ ] The margin source beside a quote repeats its “said by” line, unlabelled (the owner: "ive never really understood how this appears here"); explained, nothing changed.
 
 ## 14 Dec, evening (the owner's words, and what the frames showed)
