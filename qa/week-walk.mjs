@@ -798,6 +798,21 @@ try {
     await tab('Day'); await wait(800)
     const day = await boxLook()
     const looks = { day }
+    // A day a week ago, stepped to with ←, keeps today's column: the past day's page took a narrower one, so the page
+    // shrank as you stepped from today (the owner, 16 Dec: "why does the page width shrink?").
+    const column = () => h.evaluate(() => {
+      const box = document.querySelector('[data-page] [data-day-write]')?.getBoundingClientRect()
+      return box ? [Math.round(box.left), Math.round(box.width)] : null
+    })
+    const todayColumn = await column()
+    for (let i = 0; i < 7; i++) { await h.locator('[data-period-step="before"]').first().click(); await wait(500) }
+    let weekAgoColumn = null
+    for (let i = 0; i < 20 && !weekAgoColumn; i++) { await wait(200); weekAgoColumn = await column() }
+    const away = await h.evaluate(() => !document.querySelector('[data-period-now][data-at-now]'))
+    check("Journal › Day: a day a week ago writes in today's column, its writing box at the same left edge and width",
+      away && !!todayColumn && !!weekAgoColumn && Math.abs(todayColumn[0] - weekAgoColumn[0]) <= 2 && Math.abs(todayColumn[1] - weekAgoColumn[1]) <= 2,
+      JSON.stringify({ away, todayColumn, weekAgoColumn }))
+    await h.locator('[data-period-now]').first().click(); await wait(800)
     await cmdk("Week's page", "Week's page"); looks.week = await boxLook()
     await cmdk("Month's page", "Month's page"); looks.month = await boxLook()
     // The Month's figures (its month in numbers) on the column its fields stand on: no narrower box under them.
