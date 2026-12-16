@@ -2157,7 +2157,9 @@ function Surface({
     const dom = page
     const onMove = (event: MouseEvent): void => {
       const at = blockTarget.current?.pos
-      if (at == null || event.buttons || editor.state.doc.resolve(at).depth === 0) return
+      // The block it last held may be gone (the note changed under it, a toggle folded): a place past the note's end
+      // threw “Position 42 out of range” on the next move of the pointer (editor-walk, 16 Dec).
+      if (at == null || event.buttons || at > editor.state.doc.content.size || editor.state.doc.resolve(at).depth === 0) return
       const block = editor.view.nodeDOM(at)
       if (!(block instanceof HTMLElement)) return
       const box = block.getBoundingClientRect()
