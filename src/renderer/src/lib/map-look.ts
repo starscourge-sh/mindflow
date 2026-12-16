@@ -55,20 +55,51 @@ export const quietTint = (colour: string): string => `color-mix(in oklab, ${colo
 /** A hue, by its name on the page's tokens, as a dot wears it. */
 export const hueTint = (hue: string): string => quietTint(`var(--tt-color-text-${hue})`)
 
-/** The groups the automatic colours make: one a tag, the commonest first. What the panel starts from. */
+/** The groups the automatic colours make: one a tag, then one a folder (a note with no tag wears its folder's), the
+ *  commonest first. What the panel starts from, so it lists the colours the map already wears. */
 export const autoGroups = (nodes: MapNode[]): MapGroup[] => {
   const count = new Map<string, { n: number; colour: string }>()
-  for (const node of nodes) if (node.tag && node.tint) count.set(node.tag, { n: (count.get(node.tag)?.n ?? 0) + 1, colour: node.tint })
-  return [...count].sort((a, b) => b[1].n - a[1].n).map(([tag, { colour }]) => ({ query: `#${tag}`, colour }))
+  for (const node of nodes) {
+    const query = node.tag ? `#${node.tag}` : node.folder ? `folder:${node.folder}` : null
+    if (query && node.tint) count.set(query, { n: (count.get(query)?.n ?? 0) + 1, colour: node.tint })
+  }
+  return [...count].sort((a, b) => Number(a[0].startsWith('folder:')) - Number(b[0].startsWith('folder:')) || b[1].n - a[1].n).map(([query, { colour }]) => ({ query, colour }))
 }
 
-/** Whether a note is in a group: `#tag` by its tags, `kind:quote` by its kind, otherwise by words in its name. */
+/** Whether a note is in a group: `#tag` by its tags, `folder:` by the folder it is kept in, `kind:quote` by its kind,
+ *  otherwise by words in its name. */
 export const inGroup = (node: MapNode, query: string): boolean => {
   const want = query.trim().toLowerCase()
   if (!want) return false
   if (want.startsWith('#')) return (node.tags ?? (node.tag ? [node.tag] : [])).some((tag) => tag.toLowerCase() === want.slice(1))
+  if (want.startsWith('folder:')) return node.folder?.toLowerCase() === want.slice(7)
   if (want.startsWith('kind:')) return node.kind.toLowerCase() === want.slice(5).trim()
   return node.title.toLowerCase().includes(want)
+}
+
+const kindName = (kind: string): string => kind ? kind[0].toUpperCase() + kind.slice(1) : 'Note'
+/** A group as the panel names it: a tag by its #, a folder by its name, a kind by its own word, words in quotes. */
+export const groupName = (query: string): string => {
+  const said = query.trim()
+  if (said.startsWith('folder:')) return said.slice(7)
+  if (said.startsWith('kind:')) return kindName(said.slice(5).trim())
+  return said.startsWith('#') ? said : `“${said}”`
+}
+
+export type GroupChoice = { query: string; label: string; count: number }
+/** What a group can be, picked from what is on the map: its tags, its folders, its kinds, each with how many dots. */
+export const groupChoices = (nodes: MapNode[]): { tags: GroupChoice[]; folders: GroupChoice[]; kinds: GroupChoice[] } => {
+  const tally = (pairs: [string, string][]): GroupChoice[] => {
+    const seen = new Map<string, GroupChoice>()
+    for (const [query, label] of pairs) seen.set(query, { query, label, count: (seen.get(query)?.count ?? 0) + 1 })
+    return [...seen.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
+  }
+  const notes = nodes.filter((node) => !node.from)
+  return {
+    tags: tally(notes.flatMap((node) => (node.tags ?? (node.tag ? [node.tag] : [])).map((tag): [string, string] => [`#${tag}`, `#${tag}`]))),
+    folders: tally(notes.flatMap((node): [string, string][] => (node.folder ? [[`folder:${node.folder}`, node.folder]] : []))),
+    kinds: tally(notes.map((node): [string, string] => [`kind:${node.kind}`, kindName(node.kind)])),
+  }
 }
 
 /**
@@ -78,6 +109,7 @@ export const inGroup = (node: MapNode, query: string): boolean => {
  */
 export const groupHue = (node: MapNode, groups: MapGroup[]): string | undefined =>
   (node.tag ? groups.find((group) => group.query.trim().toLowerCase() === `#${node.tag!.toLowerCase()}`) : undefined)?.colour ??
+  (node.folder ? groups.find((group) => group.query.trim().toLowerCase() === `folder:${node.folder!.toLowerCase()}`) : undefined)?.colour ??
   groups.find((group) => inGroup(node, group.query))?.colour
 
 const fileName = (url: string): string => url.slice(url.lastIndexOf('/') + 1)

@@ -111,8 +111,8 @@
   }
 
   // The editor's band on the caret's line (Vim's cursor line): too loud on a card this small.
-  .vim-cursor-line::before {
-    display: none;
+  .vim-cursor-line {
+    border-image: none !important;
   }
 }
 

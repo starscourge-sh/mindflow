@@ -1,4 +1,5 @@
 import { useContext, useLayoutEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { heroOpen } from '@/lib/hero'
 import { goingElsewhere } from '@/lib/split'
 import { RowMenu } from '../row-menu'
@@ -81,7 +82,10 @@ export function useAcross(): [React.RefObject<HTMLDivElement | null>, number] {
     if (!box) return
     const count = (): void => setAcross(Math.max(1, getComputedStyle(box).gridTemplateColumns.split(' ').length))
     count()
-    const watch = new ResizeObserver(count)
+    // Counted again in the frame the grid changes width, before it is painted: left to React's next turn, a split drew one
+    // or two frames with the old count's lines in the new width, four small covers across, then three (the owner, 16 Dec:
+    // "books still get blown out of proportion briefly, when splitting").
+    const watch = new ResizeObserver(() => flushSync(count))
     watch.observe(box)
     return () => watch.disconnect()
   }, [])

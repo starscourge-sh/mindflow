@@ -183,9 +183,10 @@
 // the padding to match - reached into the gutter where the drag handle looks
 // for what you are pointing at, and the handle started answering with the line
 // the caret was on instead of the one under the mouse.
-.tiptap.ProseMirror.haligtree-editor:not(.is-line) .vim-cursor-line {
-  position: relative;
-}
+// Painted by the line's own border image, set out past both its sides (`border-image-outset`): it takes no room, no
+// pointer and no stacking of its own. A band drawn by `::before` needed the line `position: relative`, which made the
+// caret's line the box a margin note is placed in: the note stepped 17px right whenever the caret came onto its line
+// (the owner, 16 Dec: "the margin note shifts depending on whether you are on its corresponding line or not").
 
 // Never on a line showing its placeholder: there `::before` is the
 // placeholder, and the band's fill drew a box round the hint's words. Nor in
@@ -198,25 +199,23 @@
 // or go, and with the app's group variants in the stylesheet (`group-focus-within:`, which reach any element
 // under their group) it looks at every box under the note: 70 ms each way in a 7,017-block note, on every press
 // outside it. A class asks only the lines that wear `vim-cursor-line`.
-.tiptap.ProseMirror.haligtree-editor.ProseMirror-focused:not(.is-line):not(:is([data-cursor-line="off"], [data-room]) *) .vim-cursor-line:not(.is-empty[data-placeholder]:not([data-placeholder=""]))::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  top: 0;
-  bottom: 0;
+.tiptap.ProseMirror.haligtree-editor.ProseMirror-focused:not(.is-line):not(:is([data-cursor-line="off"], [data-room]) *) .vim-cursor-line:not(.is-empty[data-placeholder]:not([data-placeholder=""])) {
   // More than any indent; the scrolling box's `overflow-x: hidden` takes the rest.
-  left: -50rem;
-  right: -50rem;
-  background-color: var(--mf-cursor-line, color-mix(in srgb, currentColor 7%, transparent));
-  pointer-events: none;
+  border-image: linear-gradient(var(--mf-cursor-line, color-mix(in srgb, currentColor 7%, transparent)), var(--mf-cursor-line, color-mix(in srgb, currentColor 7%, transparent))) fill 0 / 0 / 0 50rem;
 }
 
 // A band never leaves the box its line is in. A code block is one line to the band and a box of its own: lit, the
 // band hid behind the block's fill and showed only past both its sides, as tall as the block. None there, as in a
 // table's cell (vim-mode.ts leaves cells out); in a callout it is clipped to the callout (below, .tiptap-callout).
 // (Written as the band's own rule is, with `pre` added, so it outranks it.)
-.tiptap.ProseMirror.haligtree-editor.ProseMirror-focused:not(.is-line):not(:is([data-cursor-line="off"], [data-room]) *) pre.vim-cursor-line:not(.is-empty[data-placeholder]:not([data-placeholder=""]))::before {
-  content: none;
+.tiptap.ProseMirror.haligtree-editor.ProseMirror-focused:not(.is-line):not(:is([data-cursor-line="off"], [data-room]) *) pre.vim-cursor-line:not(.is-empty[data-placeholder]:not([data-placeholder=""])) {
+  border-image: none;
+}
+
+// In a column, the band keeps to its own column: set out past the line's sides it ran across the next column too and
+// greyed the callout standing there (the owner, 16 Dec: "wtf"). A column's line is lit edge to edge of its column.
+.tiptap.ProseMirror.haligtree-editor .mf-column .vim-cursor-line {
+  border-image-outset: 0 !important;
 }
 
 .tiptap.ProseMirror.haligtree-editor ol,

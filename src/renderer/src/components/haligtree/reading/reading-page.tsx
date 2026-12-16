@@ -71,6 +71,17 @@ export function ReadingPage({ focus }: { /** A book to open the panel on: the st
   // The book whose panel is open is a step: Back closes it.
   useOpened(pickedSrc ?? undefined, focus, (id) => setPicked(id), () => setPicked(null))
   const picked = useMemo(() => books.find((one) => one.book.src === pickedSrc) ?? null, [books, pickedSrc])
+  // The covers' room glides only while the book's panel opens or closes: when the page itself changes width (a split, a
+  // pane closed, the window resized) its room is laid out at once. The glide ran on every width change, so on a split
+  // the covers' grid widened over 220 ms and the covers were laid out two across, then three, growing back (the owner,
+  // 16 Dec: "books still get blown out of proportion briefly, when splitting"). Set in the same render as the panel comes
+  // or goes (React's way of keeping a value from the last render), cleared when its slide is done.
+  const [hadPanel, setHadPanel] = useState(false)
+  const [gliding, setGliding] = useState(false)
+  if (hadPanel !== !!picked) {
+    setHadPanel(!!picked)
+    setGliding(true)
+  }
   const onPick = (one: Shelved | null): void => setPicked(one ? one.book.src : null)
   const menu = useMemo(() => bookMenuFrom({ books, collections }), [books, collections])
   // Esc puts the panel away, when nothing else is using it.
@@ -98,13 +109,13 @@ export function ReadingPage({ focus }: { /** A book to open the panel on: the st
       main={<Button variant="outline" size="sm" className="h-7 cursor-pointer px-3" data-reading-add onClick={() => (chime('open'), void addFromPicker())}><Plus className="size-3.5" />Add</Button>}>
       <BookMenuContext.Provider value={menu}>
       <div className="reading-frame">
-      <div className="reading-room" data-reading-page>
+      <div className="reading-room" data-reading-page data-gliding={gliding ? '' : undefined}>
         <div data-page-scroll="" className="reading-side">
           <div className="reading-column">{body}</div>
         </div>
-        <AnimatePresence initial={false}>
+        <AnimatePresence initial={false} onExitComplete={() => setGliding(false)}>
           {picked ? (
-            <motion.div key="panel" className="reading-panel-slot" initial={{ width: 0 }} animate={{ width: '20rem' }} exit={{ width: 0 }} transition={{ duration: still() ? 0 : 0.22, ease: EASE }}>
+            <motion.div key="panel" onAnimationComplete={() => setGliding(false)} className="reading-panel-slot" initial={{ width: 0 }} animate={{ width: '20rem' }} exit={{ width: 0 }} transition={{ duration: still() ? 0 : 0.22, ease: EASE }}>
               <BookPanel one={picked} collections={collections} onClose={() => setPicked(null)} onAuthor={(name) => openSource('attribution', name)} />
             </motion.div>
           ) : null}

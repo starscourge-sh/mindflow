@@ -35,8 +35,9 @@ html:is([data-width='page'], [data-width='wide']) .reading-column,
 :is([data-pane], [data-page-place]):is([data-width='page'], [data-width='wide']) .reading-column {
   padding-left: calc(max(0px, (100cqw - var(--mf-col-page)) / 2) + 1.25rem);
   padding-right: calc(max(0px, (100cqw - var(--mf-col-page)) / 2) + 1.25rem);
-  transition: padding-right 220ms var(--mf-ease);
 }
+/* Glided only while the book's panel comes or goes (reading-page.tsx): a change of the page's own width is laid out at once. */
+.reading-room[data-gliding] .reading-column { transition: padding-right 220ms var(--mf-ease); }
 html:is([data-width='page'], [data-width='wide']) .reading-room:has(.reading-panel-slot) .reading-column,
 :is([data-pane], [data-page-place]):is([data-width='page'], [data-width='wide']) .reading-room:has(.reading-panel-slot) .reading-column {
   padding-right: max(1.25rem, calc(max(0px, (100cqw - var(--mf-col-page)) / 2) + 1.25rem - 20rem));
@@ -190,6 +191,10 @@ html:is([data-width='page'], [data-width='wide']) .reading-room:has(.reading-pan
   .reading-filter [data-reading-genres-head] { display: none; }
   .reading-filter > .overflow-hidden, .reading-filter .reading-collections-list { display: contents; }
   .reading-filter .reading-collections-list > svg { display: none; }
+  /* With no collection yet, one “+ New collection” on one line, never the heading's lone + beside a second + whose words
+     were squeezed to three cut-off lines (the owner, 16 Dec: "what the fuck is" a "+ + the firs" at the row's end). */
+  .reading-filter [data-reading-first-collection] { width: auto; white-space: nowrap; padding-inline: 0.75rem; }
+  .reading-filter:has([data-reading-first-collection]) [data-reading-new-collection] { display: none; }
 }
 
 /* A figure that is the hero, the word after it quiet (the board's "3, then a human sentence"): the books' serif, lining digits. */

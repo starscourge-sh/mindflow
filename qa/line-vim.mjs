@@ -218,6 +218,25 @@ try {
   const cut = await code()
   const rows = cut.code?.split('\n') ?? []
   check('Vim on: 2dd in code takes two lines and cc empties one, never the block or the words after it', rows.length === 12 && rows[0] === 'func main() {' && !rows.includes('// this is a single line comment') && !rows.includes('/* a block comment') && rows.filter((one) => one === '').length === 1 && cut.after, JSON.stringify(cut))
+
+  // A margin note keeps its place whether or not the caret is on its line (the owner, 16 Dec: "the margin note shifts
+  // depending on whether you are on its corresponding line or not"): the caret line's band made that line the box the
+  // note is placed in, and it stepped 17px right.
+  await h.keyboard.press('Escape'); await h.waitForTimeout(200)
+  await h.keyboard.press('Meta+k'); await h.waitForTimeout(500)
+  await h.keyboard.type('Michelangelo', { delay: 30 }); await h.waitForTimeout(900)
+  await h.keyboard.press('Enter'); await h.waitForTimeout(2500)
+  const noteAt = () => h.evaluate(() => { const one = document.querySelector('[data-open] [data-margin-note]'); if (!one) return null; const r = one.getBoundingClientRect(); return { left: Math.round(r.left), top: Math.round(r.top - one.parentElement.getBoundingClientRect().top), on: one.parentElement.classList.contains('vim-cursor-line') } })
+  await h.evaluate(() => document.querySelector('[data-open] [data-margin-note]')?.parentElement.scrollIntoView({ block: 'center' })); await h.waitForTimeout(700)
+  const noteSpot = await h.evaluate(() => { const b = document.querySelector('[data-open] [data-margin-note]')?.parentElement.getBoundingClientRect(); return b ? { x: b.left + 40, y: b.top + 8 } : null })
+  const placed = []
+  if (noteSpot) {
+    await h.mouse.click(noteSpot.x, noteSpot.y); await h.waitForTimeout(400)
+    placed.push(await noteAt())
+    await h.keyboard.press('Escape'); await h.keyboard.press('k'); await h.keyboard.press('k'); await h.waitForTimeout(400)
+    placed.push(await noteAt())
+  }
+  check('Vim on: a margin note stands in one place with the caret on its line and off it', placed.length === 2 && placed[0]?.on && !placed[1]?.on && placed[0].left === placed[1].left && placed[0].top === placed[1].top, JSON.stringify(placed))
 } finally {
   await c.close()
 }

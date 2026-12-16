@@ -287,6 +287,22 @@ try {
   const added = await h.evaluate(async (b) => window.api.haligtree('media:add', [{ name: 'Quiet Sentences.pdf', bytes: Uint8Array.from(b) }]), bytes)
   const file = added.added[0]
   const mark = await v('pdf:highlight', file.src, { page: 1, quote: 'The xylophone harvest is worth keeping.', start: 0, end: 39, gemId: null, color: null })
+  // A first-timer types words nothing is called, a letter at a time: once "Keep … as a note" is offered it stays, each
+  // letter only changing its words; it went at every letter and came back a moment later, and the pane beside it and
+  // Enter's word under the list flickered with it (the owner, 16 Dec: "not a big fan of this").
+  await go('home')
+  await h.keyboard.press('Meta+k'); await h.waitForTimeout(500)
+  await h.evaluate(() => {
+    const seen = (window.__keepFrames = [])
+    const look = () => { if (!document.querySelector('div[aria-label="Search"]')) return; seen.push(/Keep “/.test(document.querySelector('div[aria-label="Search"]').innerText)); requestAnimationFrame(look) }
+    requestAnimationFrame(look)
+  })
+  await h.keyboard.type('qwzxvbnmkjqwzx', { delay: 70 }); await h.waitForTimeout(600)
+  const keepFrames = await h.evaluate(() => window.__keepFrames)
+  const first = keepFrames.indexOf(true)
+  const gone = first < 0 ? -1 : keepFrames.slice(first).filter((on) => !on).length
+  check('⌘K, typed a letter at a time with nothing called that: "Keep …" once offered stays in every frame', first >= 0 && gone === 0, JSON.stringify({ frames: keepFrames.length, first, gone }))
+  await h.keyboard.press('Escape'); await h.waitForTimeout(400)
   await go('home')
   await h.keyboard.press('Meta+k'); await h.waitForTimeout(500)
   await h.keyboard.type('xylophone harvest'); await h.waitForTimeout(900)
