@@ -813,6 +813,15 @@ try {
     const after = await lineTops()
     const keptAs = (await noteState()).notes
     await shot(`margin-still-${name}-2-kept`)
+    // The caret in the noted line, then on the page's last line: the note stands still (the owner, 16 Dec: "why is that
+    // margin note shifting horizontally depending on whether im on its corresponding line or not").
+    const noteLeft = () => h.evaluate(([sel, tag]) => Math.round(document.querySelector(`${sel} > ${tag} [data-margin-note]`)?.getBoundingClientRect().left * 10) / 10, [sel, tag])
+    const onLine = await h.evaluate(([sel, tag]) => { const lit = document.querySelector(`${sel} .vim-cursor-line`); return { at: !!lit?.closest(tag) } }, [sel, tag])
+    const noteOn = await noteLeft()
+    const last = await lineOf('The last line.')
+    await h.mouse.click(last.left + 20, last.top + last.height / 2); await wait(400)
+    const noteOff = await noteLeft()
+    check(`margin: the note beside a ${name} stands still as the caret leaves its line`, onLine.at && Math.abs(noteOn - noteOff) <= 0.5, JSON.stringify({ caretInIt: onLine.at, on: noteOn, off: noteOff }))
     check(`margin: a note opened beside a ${name}, written and kept: no line of the page moves by more than 1px`,
       inIt && keptAs.includes(`beside the ${name}`) && was.length === open.length && was.length === after.length && !movedBy(was, open).length && !movedBy(was, after).length,
       JSON.stringify({ inNote: inIt, kept: keptAs, movedOpen: movedBy(was, open), movedKept: movedBy(was, after), lines: was.length }))

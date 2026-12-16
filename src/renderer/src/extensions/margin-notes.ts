@@ -379,6 +379,7 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
  */
 function decorate(editor: Editor, state: EditorState, editing: number | null): { set: DecorationSet; count: number } {
   const found: Decoration[] = []
+  let count = 0
   // Every block that holds a note, wherever it is: a list's item, and a noted line since turned into a list, a quote
   // or a callout, which keeps its note inside its new wrapping (only top-level blocks were looked at, so such a note
   // was kept but no longer drawn). Words are not gone into.
@@ -388,12 +389,17 @@ function decorate(editor: Editor, state: EditorState, editing: number | null): {
     const write = pos === editing
     if (!NOTED.has(node.type.name) || !(text || write)) return !node.isTextblock
     const line = firstLine(node, pos)
+    count += 1
     found.push(
       // The block the note is laid from: its note stands level with its top, whether or not it has words yet. The
       // block, not the line inside it: a quote's own marks are placed from the quote (its opening mark, page-looks.css).
       // It says nothing of the note's words: kept while it is still being written (`keep`), the note's block is drawn
       // again, and with this unchanged its widget, and the small editor in it, is carried over, not made again.
       Decoration.node(pos, pos + node.nodeSize, { "data-margin-host": "" }),
+      // The line its widget is in is what it is measured from, whether or not the caret is there: the caret's own line
+      // is positioned (its band), so a note on a list was measured from its first item while the caret was in it and
+      // from the list otherwise, and stepped 17px sideways (the owner, 16 Dec: "why is that margin note shifting").
+      Decoration.node(line.pos, line.pos + line.node.nodeSize, { "data-margin-line": "" }),
       Decoration.widget(line.pos + 1, (view, getPos) => noteView(editor, view, getPos, text, write, line.drop), {
         side: -1,
         key: write ? `margin:writing:${line.drop}` : `margin:${line.drop}:${text}`,
@@ -409,7 +415,7 @@ function decorate(editor: Editor, state: EditorState, editing: number | null): {
     )
     return !node.isTextblock
   })
-  return { set: DecorationSet.create(state.doc, found), count: found.length / 2 }
+  return { set: DecorationSet.create(state.doc, found), count }
 }
 
 /**

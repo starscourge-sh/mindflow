@@ -2,8 +2,8 @@
    commonplace-book references, 29 Nov: Studio/research/commonplace-refs-29nov (the Legacy and Heroine's Journey pages). */
 
 /* --- The margin (items 249 and 109): one column on the page's left, for notes of your own beside a block. Only on a page wide enough for it; narrower, a note folds to a small mark. */
-/* A block with a margin note is the place its note is laid from. */
-.tiptap.ProseMirror.haligtree-editor :is([data-margin], [data-margin-host]) { position: relative; }
+/* A margin note is laid from the line it is in (margin-notes.ts `data-margin-line`), its block placed for its own marks. */
+.tiptap.ProseMirror.haligtree-editor :is([data-margin], [data-margin-host], [data-margin-line]) { position: relative; }
 
 /* A margin note, narrow: its mark, hung in the gutter beside the block, a small tab as the ribbon is; the words open
    under the block's first line on a click and fold away when you leave them. */
