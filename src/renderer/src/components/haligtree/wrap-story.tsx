@@ -2629,9 +2629,11 @@ function SpanBook({ period, seed }: { period: Period; seed: number | undefined }
  */
 function Pictures({ f, sheet, at }: { f: Facts; sheet: (props: Omit<SheetProps, 'head' | 'date' | 'tab'>) => React.JSX.Element; at?: number }): React.JSX.Element {
   const n = f.pictures.length
+  // By the day each was kept, the pile and the list alike: going through the pile walks down the list, which never moves.
+  const pictures = useMemo(() => [...f.pictures].sort((a, b) => (a.at ?? '9').localeCompare(b.at ?? '9')), [f.pictures])
   const [order, setOrder] = useState(() => f.pictures.map((_, i) => i))
   // What each is, by its own name, never a line of a note (the 3 Dec run: "Includes i dont think you should add…").
-  const named = f.pictures.map((one, place) => ({ ...one, place, name: one.title.replace(/\.[a-z0-9]+$/i, '').trim() })).slice(0, 7).filter((one) => one.name.length > 1 && one.name.length <= 60)
+  const named = pictures.map((one, place) => ({ ...one, place, name: one.title.replace(/\.[a-z0-9]+$/i, '').trim() })).slice(0, 7).filter((one) => one.name.length > 1 && one.name.length <= 60)
   return sheet({
     ratio: '0.9fr 1.35fr',
     a: <>
@@ -2640,7 +2642,7 @@ function Pictures({ f, sheet, at }: { f: Facts; sheet: (props: Omit<SheetProps, 
       <Heading lead title={`${n === 1 ? 'One picture' : `${num(n)} pictures`} of your own`} note={`Photographs and paintings you kept ${spanWord(f)}, never a screenshot or a website's picture.${n > 1 ? ' Click the pile to lift the top one off.' : ''}`} wash={WASH.rose} />
       {named.length > 0 && <ol data-wrap-print-names className="m-0 mt-[1.6em] list-none border-t p-0" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 25%, transparent)' }}>
         {named.map((one) => (
-          <li key={one.id} className="border-b" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 12%, transparent)' }}>
+          <li key={one.id} data-day={one.at} className="border-b" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 12%, transparent)' }}>
             <button type="button" data-wrap-print-name={one.id} aria-current={order[0] === one.place} disabled={n === 1} onClick={() => order[0] !== one.place && setOrder([...order.slice(order.indexOf(one.place)), ...order.slice(0, order.indexOf(one.place))])}
               className="flex w-full cursor-pointer items-baseline gap-[0.8em] py-[0.45em] text-left transition-opacity duration-200 outline-none hover:opacity-100 focus-visible:underline disabled:cursor-default" style={{ opacity: order[0] === one.place ? 1 : 0.72 }}>
               <span className="w-[4.8em] shrink-0 tabular-nums whitespace-nowrap" style={{ ...ROLE.label, color: 'var(--wp-red)' }}>{one.at ? dayjs(one.at).format('D MMM') : ''}</span>
@@ -2652,7 +2654,7 @@ function Pictures({ f, sheet, at }: { f: Facts; sheet: (props: Omit<SheetProps, 
         {n > named.length && <li data-wrap-print-more className="py-[0.45em]" style={{ ...ROLE.small, color: 'var(--wp-quiet)' }}>and {num(n - named.length)} more in the pile</li>}
       </ol>}
     </>,
-    b: <div data-wrap-prints className="my-auto mx-auto w-full max-w-[34em]"><PrintPile pictures={f.pictures.map((one) => ({ src: one.stored ?? one.src, title: one.title, id: one.id }))} order={order} onOrder={setOrder} at={at} /></div>
+    b: <div data-wrap-prints className="my-auto mx-auto w-full max-w-[34em]"><PrintPile pictures={pictures.map((one) => ({ src: one.stored ?? one.src, title: one.title, id: one.id }))} order={order} onOrder={setOrder} at={at} /></div>
   })
 }
 

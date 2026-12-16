@@ -286,8 +286,15 @@ const pileAsDrawn = async () => {
   const top = () => pile.getAttribute('data-print-top')
   const names = () => h.evaluate(() => [...document.querySelectorAll('[data-wrap-print-name]')].filter((one) => one.getAttribute('aria-current') === 'true').map((one) => one.getAttribute('data-wrap-print-name')))
   const n = Number(await pile.getAttribute('data-print-pile'))
-  if (n < 2) return []
-  const wrong = [], page = await atNow(), first = await top()
+  // Every print whole, in its picture's own shape (the top of a portrait's head was cropped off, 16 Dec), and the list by day.
+  const wrong = await h.evaluate(() => {
+    const cropped = [...document.querySelectorAll('[data-print-pile] [data-series-print]')].filter((one) => one.naturalWidth && Math.abs(one.offsetWidth / one.offsetHeight / (one.naturalWidth / one.naturalHeight) - 1) > 0.03).map((one) => `pile: "${one.alt.slice(0, 30)}" is cropped`)
+    const days = [...document.querySelectorAll('[data-wrap-print-names] li[data-day]')].map((one) => one.getAttribute('data-day'))
+    return [...cropped, ...(days.some((day, i) => i && day < days[i - 1]) ? ['pile: the list is out of date order'] : [])]
+  })
+  const listed = () => h.evaluate(() => [...document.querySelectorAll('[data-wrap-print-name]')].map((one) => one.getAttribute('data-wrap-print-name')).join())
+  if (n < 2) return wrong
+  const list = await listed(), page = await atNow(), first = await top()
   await pile.click(); await wait(700)
   const second = await top()
   if (second === first) wrong.push('pile: a click did not lift the top print off')
@@ -301,6 +308,7 @@ const pileAsDrawn = async () => {
   if (n > 2 && ((await atNow()) !== page || (await top()) === [...met].at(-1))) wrong.push('pile: ← did not bring the last print back')
   const name = h.locator(`[data-wrap-print-name="${first}"]`)
   if (await name.count()) { await name.click(); await wait(700); if ((await top()) !== first) wrong.push('pile: pressing a name did not bring its print up') }
+  if ((await listed()) !== list) wrong.push('pile: the list moved as the prints did')
   await h.evaluate(() => document.activeElement?.blur())
   return wrong
 }

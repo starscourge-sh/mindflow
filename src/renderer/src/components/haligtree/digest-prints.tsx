@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode 
 import { motion } from 'motion/react'
 import { EASE, still } from '@/lib/motion'
 import { paper as paperSound, stamp as stampSound } from '@/lib/sound'
-import { useFaceFocus, useFramed } from '@/lib/face-focus'
+import { useFaceDetail, useFaceFocus, useFramed } from '@/lib/face-focus'
 import { useSurface } from '@/lib/use-alive'
 import { issueOf, SPAN_INK } from '@/lib/share-card'
 import { dayjs } from '../../../../main/dates'
@@ -106,11 +106,43 @@ export const cutTo = (d: string, w: number, h: number): CSSProperties => {
   return { maskImage: image, maskSize: '100% 100%', maskRepeat: 'no-repeat' }
 }
 
-/** A picture filling its place, cropped round its faces, unseen until its crop is known so it never moves after. */
-function Print({ one, aspect, at, className = '', style }: { one: Shown; aspect: number; /** A crop asked for by hand: another part of the same picture. */ at?: string; className?: string; style?: CSSProperties }): React.JSX.Element {
+/** How wide a picture is for its height, read once as it loads; null until then, and 1 for one that cannot be read. */
+const shapes = new Map<string, number>()
+const useShapes = (srcs: string[]): boolean => {
+  const [done, setDone] = useState(() => srcs.every((src) => shapes.has(src)))
+  useEffect(() => {
+    let live = true
+    void Promise.all(srcs.filter((src) => !shapes.has(src)).map((src) => new Promise<void>((next) => {
+      const image = new Image()
+      image.onload = () => (shapes.set(src, image.naturalWidth / image.naturalHeight), next())
+      image.onerror = () => (shapes.set(src, 1), next())
+      image.src = src
+    }))).then(() => live && setDone(true))
+    return () => void (live = false)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return done
+}
+
+/** Where a person's head is in a picture taller than it is wide, as a rule: this far down it. */
+const HEAD = 0.18
+/**
+ * A picture filling a window of another shape. Cropped round its faces where the Mac has found any; with none found, a
+ * picture taller than its window is shown round where a head would be, near its top, never round its middle: a
+ * portrait in a wide frame was all shoulders. Unseen until its crop is known, so it never moves after.
+ */
+function Print({ one, aspect, at, style }: { one: Shown; aspect: number; /** Which part across it, of a picture shown more than once. */ at?: string; style?: CSSProperties }): React.JSX.Element {
   const focus = useFaceFocus(one.src, aspect)
+  const faces = useFaceDetail(one.src)
   const framed = useFramed(one.src)
-  return <img src={one.src} alt={one.title} draggable={false} decoding="async" className={`block size-full object-cover transition-opacity duration-300 ${className}`} style={{ objectPosition: at ?? focus ?? '50% 28%', opacity: framed ? 1 : 0, ...style }} />
+  const [shape, setShape] = useState(() => shapes.get(one.src))
+  // The share of its height that shows, and how far down its spare height the window sits.
+  const seen = Math.min(1, (shape ?? 1) / aspect)
+  const down = seen < 1 ? (Math.min(1 - seen, Math.max(0, HEAD - seen / 2)) / (1 - seen)) * 100 : 50
+  const place = faces && !at ? focus : `${at ?? focus?.split(' ')[0] ?? '50%'} ${faces && focus ? focus.split(' ')[1] : `${down.toFixed(1)}%`}`
+  return (
+    <img src={one.src} alt={one.title} draggable={false} decoding="async" onLoad={({ currentTarget: own }) => { shapes.set(one.src, own.naturalWidth / own.naturalHeight); setShape(own.naturalWidth / own.naturalHeight) }}
+      className="block size-full object-cover transition-opacity duration-300" style={{ objectPosition: place, opacity: framed && shape ? 1 : 0, ...style }} />
+  )
 }
 
 /** Set down on the page with the stamp's own thud: 300 ms, from a little above. No `at`: simply there. */
@@ -240,13 +272,13 @@ function ArchTickets({ from, to, running, kept, pictures, at }: { from: string; 
   return (
     <div role="img" data-arch-tickets aria-label={`Three tickets for ${dayjs(from).format('MMMM YYYY')}`} className="flex w-full items-end justify-between">
       <SetDown at={set(0)} quiet style={{ width: `${SHORT.w / 1.08}%` }}>
-        <ArchTicket {...look} art={second ?? first} crop={second ? undefined : '12% 40%'} glyph="1" name={dayjs(from).format('ddd')} line="First day" below={dayjs(from).format('D MMM')} />
+        <ArchTicket {...look} art={second ?? first} crop={second ? undefined : '12%'} glyph="1" name={dayjs(from).format('ddd')} line="First day" below={dayjs(from).format('D MMM')} />
       </SetDown>
       <SetDown at={set(1)} style={{ width: `${TALL.w / 1.08}%` }}>
         <ArchTicket {...look} tall art={first} glyph={String(dayjs(from).month() + 1)} name={dayjs(from).format('MMMM')} line={`No. ${dayjs(from).month() + 1}`} below={`Kept in ${cut(kept, 22)}.`} />
       </SetDown>
       <SetDown at={set(2)} quiet style={{ width: `${SHORT.w / 1.08}%` }}>
-        <ArchTicket {...look} art={third ?? first} crop={third ? undefined : '88% 60%'} glyph={String(dayjs(to).date())} name={dayjs(to).format('ddd')} line={running ? 'So far' : 'Last day'} below={dayjs(to).format('D MMM')} />
+        <ArchTicket {...look} art={third ?? first} crop={third ? undefined : '88%'} glyph={String(dayjs(to).date())} name={dayjs(to).format('ddd')} line={running ? 'So far' : 'Last day'} below={dayjs(to).format('D MMM')} />
       </SetDown>
     </div>
   )
@@ -260,9 +292,12 @@ function ArchTickets({ from, to, running, kept, pictures, at }: { from: string; 
  */
 function YearFilm({ from, words, kept, pictures, at }: { from: string; words: string; kept: string; pictures: Shown[]; at?: number }): React.JSX.Element {
   const id = useId().replace(/[^a-z0-9]/gi, '')
-  const own = pictures.slice(0, 4)
-  // One after another round the film; a single picture is panned across, as a camera would, never shown the same twice.
-  const frames = Array.from({ length: 5 }, (_, i) => (own.length ? { one: own[i % own.length], at: own.length > 1 ? undefined : `${12 + i * 19}% ${30 + i * 9}%` } : { one: paintingFor(`film:${from}:${i}`), at: undefined }))
+  // Wide pictures first, as a camera takes them, and those alone where there are enough for the three frames in full view.
+  const known = useShapes(pictures.map((one) => one.src))
+  const wide = pictures.filter((one) => (shapes.get(one.src) ?? 1) >= 1.2)
+  const own = (wide.length >= 3 ? wide : [...wide, ...pictures.filter((one) => !wide.includes(one))]).slice(0, 4)
+  // One after another round the film; a single picture is several exposures of one scene, panned a little across.
+  const frames = Array.from({ length: 5 }, (_, i) => (own.length ? { one: own[(i + own.length - 1) % own.length], at: own.length > 1 ? undefined : `${12 + i * 19}%` } : { one: paintingFor(`film:${from}:${i}`), at: undefined }))
   const calm = at === undefined || still()
   return (
     <div role="img" data-year-film aria-label={`${dayjs(from).format('YYYY')} on film`} className="absolute inset-0 overflow-hidden [container-type:size]" style={{ background: '#0b0807' }}>
@@ -282,7 +317,7 @@ function YearFilm({ from, words, kept, pictures, at }: { from: string; words: st
           <span className="absolute inset-y-0 left-0 w-[21%]" style={{ background: 'linear-gradient(90deg, #2a1207, #1a0c06 55%, transparent)' }} />
           {frames.map((frame, i) => (
             <span key={i} className="absolute block overflow-hidden" style={{ left: '17%', right: '4%', top: `${3 + i * 32}cqh`, height: '30.4cqh', borderRadius: '5.4cqh', cornerShape: 'round', background: '#1b120c' } as CSSProperties}>
-              <Print one={frame.one} aspect={2.1} at={frame.at} style={{ filter: `${i === 3 ? 'brightness(0.52) ' : 'brightness(0.94) '}contrast(1.12) saturate(0.92) sepia(0.24)` }} />
+              {known && <Print key={frame.one.src} one={frame.one} aspect={2.1} at={frame.at} style={{ filter: `${i === 3 ? 'brightness(0.52) ' : 'brightness(0.94) '}contrast(1.12) saturate(0.92) sepia(0.24)` }} />}
               <span className="absolute inset-0" style={{ background: 'radial-gradient(ellipse 75% 78% at 52% 48%, transparent 45%, rgb(20 8 2 / 0.62)), linear-gradient(100deg, rgb(255 138 52 / 0.26), transparent 24%)' }} />
             </span>
           ))}
@@ -329,23 +364,6 @@ export function Cover({ period, from, to, running, kept, words, pictures, captio
   )
 }
 
-/** How wide a picture is for its height, read once as it loads; null until then, and 1 for one that cannot be read. */
-const shapes = new Map<string, number>()
-const useShapes = (srcs: string[]): boolean => {
-  const [done, setDone] = useState(() => srcs.every((src) => shapes.has(src)))
-  useEffect(() => {
-    let live = true
-    void Promise.all(srcs.filter((src) => !shapes.has(src)).map((src) => new Promise<void>((next) => {
-      const image = new Image()
-      image.onload = () => (shapes.set(src, image.naturalWidth / image.naturalHeight), next())
-      image.onerror = () => (shapes.set(src, 1), next())
-      image.src = src
-    }))).then(() => live && setDone(true))
-    return () => void (live = false)
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  return done
-}
-
 /** A print's outline, cut by a deckle: small scallops, each a little longer, deeper or shallower than the last, a corner worn soft. */
 const deckled = (w: number, h: number, next: () => number): string => {
   const corners: Point[] = [[0, 0], [w, 0], [w, h], [0, h]]
@@ -368,16 +386,25 @@ const deckled = (w: number, h: number, next: () => number): string => {
   return `${d}Z`
 }
 
-/** The three formats a print comes in, by the picture's own shape: 100 units is the pile's width. */
-const FORMATS = [{ w: 62, h: 82 }, { w: 72, h: 72 }, { w: 86, h: 64 }]
-const formatFor = (src: string): (typeof FORMATS)[number] => { const shape = shapes.get(src) ?? 1; return shape < 0.88 ? FORMATS[0] : shape < 1.14 ? FORMATS[1] : FORMATS[2] }
+/** The white round a print's picture; 100 units is the pile's width. */
+const RIM = 2.1
+/**
+ * A print's size, from its picture's own shape, so nothing is cropped off it: every picture about as much paper as the
+ * next, none past the pile's room, and one very long or very narrow on a sheet wide enough to hold.
+ */
+const formatFor = (src: string): { w: number; h: number; inner: { w: number; h: number } } => {
+  const shape = shapes.get(src) ?? 1
+  const full = Math.sqrt(4600 * shape)
+  const w = Math.min(full, 82, 82 * shape)
+  const inner = { w, h: w / shape }
+  return { w: Math.max(26, inner.w + RIM * 2), h: Math.max(26, inner.h + RIM * 2), inner }
+}
 
 /** One old photograph: deckled cream paper gone tan at its edges, the picture printed on it in warm, faded ink. */
 function Photograph({ one, seed, lifted }: { one: Shown; seed: string; lifted: boolean }): React.JSX.Element {
   const id = useId().replace(/[^a-z0-9]/gi, '')
-  const { w, h } = formatFor(one.src)
+  const { w, h, inner } = formatFor(one.src)
   const [d] = useState(() => deckled(w, h, seeded(seed)))
-  const rim = 2.1
   return (
     <span className="relative block" style={{ width: `${w}cqw`, height: `${h}cqw` }}>
       <svg aria-hidden viewBox={`0 0 ${w} ${h}`} className="absolute inset-0 size-full overflow-visible">
@@ -395,8 +422,8 @@ function Photograph({ one, seed, lifted }: { one: Shown; seed: string; lifted: b
       <span className="absolute inset-0" style={cutTo(d, w, h)}>
         <span className="absolute inset-0" style={{ backgroundImage: `${STAIN}, ${TOOTH}`, backgroundSize: '420px, 170px', opacity: 0.5 }} />
       </span>
-      <span className="absolute overflow-hidden" style={{ inset: `${rim}cqw`, background: '#b79f80' }}>
-        <img data-series-print src={one.src} alt={one.title} draggable={false} decoding="async" className="block size-full object-cover" style={{ objectPosition: `var(--print-at, 50% 40%)`, filter: 'sepia(0.92) hue-rotate(-9deg) saturate(0.66) contrast(1.04) brightness(1.04)' }} />
+      <span className="absolute overflow-hidden" style={{ left: `${(w - inner.w) / 2}cqw`, top: `${(h - inner.h) / 2}cqw`, width: `${inner.w}cqw`, height: `${inner.h}cqw`, background: '#b79f80' }}>
+        <img data-series-print src={one.src} alt={one.title} draggable={false} decoding="async" className="block size-full" style={{ filter: 'sepia(0.92) hue-rotate(-9deg) saturate(0.66) contrast(1.04) brightness(1.04)' }} />
         {/* Faded as prints fade: the darks gone warm and thin, the paper's surface over the whole. */}
         <span className="absolute inset-0" style={{ background: 'linear-gradient(135deg, rgb(255 236 204 / 0.2), rgb(120 70 30 / 0.12))' }} />
         <span className="absolute inset-0" style={{ backgroundImage: TOOTH, backgroundSize: '150px', opacity: 0.35 }} />
@@ -431,12 +458,6 @@ const lie = (seed: string, place: number, depth: number): { x: string; y: string
   if (!depth) return { x: '0cqw', y: '0cqw', rotate: 0.6 + a * 1.2 }
   const way = place % 2 ? 1 : -1
   return { x: `${(way * (1.5 + b * 4.5)).toFixed(2)}cqw`, y: `${((c - 0.5) * 9).toFixed(2)}cqw`, rotate: way * (2.2 + a * 7) }
-}
-/** One print's crop, kept round its faces for the format it is printed in. */
-function Cropped({ src, children }: { src: string; children: ReactNode }): React.JSX.Element {
-  const { w, h } = formatFor(src)
-  const focus = useFaceFocus(src, w / h)
-  return <span className="block" style={focus ? ({ '--print-at': focus } as CSSProperties) : undefined}>{children}</span>
 }
 /** A print drawn out of the pile, then laid back: 240 ms each way. */
 const LEAF = 0.24
@@ -492,7 +513,7 @@ export function PrintPile({ pictures, order, onOrder, at }: { pictures: (Shown &
         return (
           <motion.span key={one.id} aria-hidden={depth > 0 || held} className="absolute block" style={{ left: `${50 - w / 2}%`, top: `calc(50% - ${h / 2}cqw)`, zIndex: pictures.length - depth }}
             initial={false} animate={held ? { x: '62cqw', y: '-6cqw', rotate: 9, scale: 1.03 } : { ...pose, scale: 1 }} transition={still() ? { duration: 0 } : { duration: LEAF, ease: held ? [0.4, 0, 0.4, 1] : [0.4, 0, 0.2, 1] }}>
-            <Cropped src={one.src}><span className={`block transition-transform duration-200 ${depth === 0 && many ? 'group-hover:-translate-y-[0.6cqw] group-focus-visible:-translate-y-[1cqw]' : ''}`}><Photograph one={one} seed={one.id} lifted={held} /></span></Cropped>
+            <span className={`block transition-transform duration-200 ${depth === 0 && many ? 'group-hover:-translate-y-[0.6cqw] group-focus-visible:-translate-y-[1cqw]' : ''}`}><Photograph one={one} seed={one.id} lifted={held} /></span>
           </motion.span>
         )
       })}
