@@ -123,9 +123,21 @@ try {
   check('with the sidebar hidden, its folders are the page\'s rows', await until(async () => (await thesisRow.count()) === 1))
   await h.keyboard.press('Meta+b')
   check('the sidebar back, the page lets go of them again', await until(async () => (await thesisRow.count()) === 0))
-  // A page in no folder yet: Pages lists every page now, newest first, and the newest may already be kept somewhere (its row names the folder).
-  // Beside the tree Writing's page is Edited alone (no Pages tab: the tree is every page and its folder).
-  check('beside the tree, Writing has no Pages tab, only Edited', await until(async () => (await h.locator('[data-folder-kinds] [role="tab"]').allTextContents()).every((one) => !/^Pages/.test(one))))
+  // The owner, 16 Dec ("this is an obvious bug"): with Writing's row unfolded in the sidebar the page's tabs read "Edited
+  // Gems", Pages gone and the rest moved under the pointer; folded, "Pages Gems Edited". The tabs are the folder's own,
+  // whatever the sidebar shows: an everyday user folds and unfolds Writing's row and the tab row stays word for word,
+  // with Pages first, and Edited never wears Pages' head ("Writing", "New folder").
+  const tabWords = async () => (await h.locator('[data-folder-kinds] [role="tab"]').allTextContents()).map((one) => one.trim()).join(' | ')
+  const writingFold = h.locator('aside [data-folders-fold="article"]').first()
+  if ((await writingFold.getAttribute('aria-expanded').catch(() => null)) !== 'true') { await writingFold.click().catch(() => {}); await wait(600) }
+  const tabsUnfolded = await tabWords()
+  await writingFold.click().catch(() => {}); await wait(700)
+  const tabsFolded = await tabWords()
+  check('Writing\'s tab row is the same with its sidebar row folded and unfolded, Pages first', !!tabsFolded && tabsFolded === tabsUnfolded && /^Pages/.test(tabsUnfolded), JSON.stringify({ tabsUnfolded, tabsFolded }))
+  await writingFold.click().catch(() => {}); await wait(600)
+  await h.locator('[data-folder-kinds] [role="tab"]', { hasText: /^Edited/ }).first().click().catch(() => {}); await wait(600)
+  check('Edited has no folder head over it ("Writing", "New folder")', (await h.locator('[data-page="articles"] [data-folders-title], [data-page="articles"] [data-folders-new-page]').count()) === 0)
+  await h.locator('[data-folder-kinds] [role="tab"]', { hasText: /^Pages/ }).first().click().catch(() => {}); await wait(600)
   const filedNow = await c.v('folders:of', 'nuggets')
   const page = (await c.v('items', 'article')).find((one) => !filedNow[one.id])?.id
   const row = await reveal(`[data-page="articles"] button[data-row][data-id="${page}"]`)
@@ -149,9 +161,8 @@ try {
   await wait(700)
   check('↵ keeps it there, said with its notice', await until(async () => /Moved the page into “Thesis”/.test(await said())), await said())
   check('it is in Thesis', await until(async () => (await c.v('folders:of', 'nuggets'))[page] === thesis.id), JSON.stringify((await c.v('folders:of', 'nuggets'))[page] ?? null))
-  // Beside the sidebar's tree, Writing's Pages is every page, newest-edited first, each naming its folder quietly (the tree
-  // already is the file system, so the page lists notes, not a second copy of the folders): it stays, now saying Thesis.
-  check('beside the tree, it stays in Writing\'s Edited, naming Thesis on its row', await until(async () => ((await h.locator(`[data-page="articles"] button[data-row][data-id="${page}"] [data-row-folder]`).first().textContent({ timeout: 500 }).catch(() => '')) ?? '').includes('Thesis')))
+  // Beside the sidebar's tree, Writing's Pages holds what is in no folder: kept in Thesis, it leaves Pages for Thesis's fold.
+  check('kept in Thesis, it leaves Writing\'s Pages', await until(async () => (await h.locator(`[data-page="articles"] button[data-row][data-id="${page}"]`).count()) === 0))
   // ⌘Z puts it back.
   await h.keyboard.press('Meta+z')
   await wait(700)
@@ -462,6 +473,7 @@ try {
   check('carried onto Writing\'s row, it leaves every folder', await until(async () => (await folderOfPage()) === null), JSON.stringify(await folderOfPage()))
   await h.keyboard.press('Meta+z')
   check('⌘Z puts it back in its folder', await until(async () => (await folderOfPage()) === reading.id), JSON.stringify(await folderOfPage()))
+
   // Carried from under its folder in the sidebar onto "Open on the right", it opens there in its folder's page, as a click
   // on it does: it opened in Everything, with the Inbox's tidy and tasks beside it (the owner, 14 Dec: "why does it seem
   // like it was opened through the inbox route").
