@@ -170,8 +170,23 @@ const rgb = (color: string): [number, number, number] => {
  * out every style on the page first, and a Journal day of 5,000 notes spent 7 seconds there on each draw (qa/day-scale.mjs).
  * `light`: whether the page colour is a light one.
  */
+// Worked out once per look and aim for the whole window: each picture that mounted asked the page's colours afresh as
+// it was first drawn, and the Week's page from the day did so in the frame it was being built, the browser working
+// out every style in the window, both pages' (the 15 Dec profile: 39 ms in getPropertyValue on one switch).
+const floors = new Map<string, { floor: number; light: boolean }>()
+// The look: the root's classes, inline style and solidity, and a theme of your own's colours (lib/theme.ts paintCustom).
+const lookNow = (): string => { const root = document.documentElement; return `${root.className}|${root.getAttribute('style') ?? ''}|${root.getAttribute('data-solid') ?? ''}|${document.getElementById('mf-custom-themes')?.textContent ?? ''}` }
 function useReadable(target = 4.8): { floor: number; light: boolean } {
   const work = (): { floor: number; light: boolean } => {
+    const look = `${lookNow()}|${target}`
+    const known = floors.get(look)
+    if (known) return known
+    const found = measure()
+    if (floors.size > 40) floors.clear()
+    floors.set(look, found)
+    return found
+  }
+  const measure = (): { floor: number; light: boolean } => {
     const style = getComputedStyle(document.documentElement)
     const page = rgb(style.getPropertyValue('--background'))
     const light = (page[0] * 299 + page[1] * 587 + page[2] * 114) / 1000 > 140
