@@ -133,6 +133,12 @@
   --list-edge: 0px;
   --list-ink: 0.5rem;
 }
+/* Writing's list as Notes first's sidebar (items-view.tsx `sidebar`): its rows fill the sidebar, as the tree's do, and
+   their words start where the tree's do. */
+[data-side-list] {
+  --list-edge: 0px;
+  --list-ink: 0.5rem;
+}
 /* A box or line on the box edge. */
 @utility list-edge {
   margin-inline: var(--list-edge);

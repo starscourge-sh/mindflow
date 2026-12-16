@@ -185,7 +185,20 @@ async function surface(name, w, root, open, { click = true, rows: only, emptied,
 }
 
 try {
-  await v('settings:set', { sounds: false, hintRate: 0, countIn: false })
+  await v('settings:set', { sounds: false, hintRate: 0, countIn: false, inboxDays: 0 })
+  // A sidebar row with a menu: pointed at, its "···" takes the count's place and the count fades, on every such row,
+  // folding or not. On Gems, under Library, the "···" sat on top of a "100" still drawn (the owner, 16 Dec).
+  const overlaps = []
+  const rows = await h.evaluate(() => [...document.querySelectorAll('[data-side-more]')].map((more) => {
+    const row = more.closest('[class*="group/fold"]'); const count = row?.querySelector('[data-side-count]')
+    if (!row || !count) return null
+    const box = row.getBoundingClientRect(); return { list: more.getAttribute('data-side-more'), x: box.left + box.width / 3, y: box.top + box.height / 2 }
+  }).filter(Boolean))
+  for (const one of rows) {
+    await h.mouse.move(one.x, one.y); await wait(300)
+    overlaps.push(await h.evaluate((list) => { const more = document.querySelector(`[data-side-more="${list}"]`); const row = more.closest('[class*="group/fold"]'); return { list, count: Number(getComputedStyle(row.querySelector('[data-side-count]')).opacity) } }, one.list))
+  }
+  check('a sidebar row pointed at shows its "···" in the count’s place, the count faded, never both', overlaps.length > 0 && overlaps.every((one) => one.count < 0.1), JSON.stringify(overlaps))
   // The whole Inbox, every capture a row (the sandbox's are older than the Inbox's usual 7 days): its gestures are what this checks.
   // Something in every list: a resolved capture among the open ones, an archived pair, a goal, a question, a later task.
   // A task set for a day ahead and a routine, so Upcoming and Routines have rows in any book (a real one may have none).

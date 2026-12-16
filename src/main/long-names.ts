@@ -42,10 +42,15 @@ const askName = async (name: string, more = ''): Promise<string | null> => {
   return short && short.length <= 60 && !isLong(short) && short.toLowerCase() !== name.toLowerCase() ? short : null
 }
 
-/** The long ones kept: open notes and open tasks, newest first, private notes left out. */
+/**
+ * The long ones kept: open notes and open tasks, private notes left out, the last made first, so the note just written
+ * (the one in mind) is named before Stop or the end of a long list. By the book's own count (`number`), never by the
+ * time each says it was made: a note dated ahead of today (an import, a clock moved, the example book laid down under
+ * another clock) put a note just typed behind twenty others (16 Dec).
+ */
 function longOnes(): Long[] {
   const db = database()
-  const notes = (db.prepare(`select 'capture' as kind, id, ${LABEL} as name from captures where status not in ('discarded') and private = 0 order by captured_at desc limit 4000`).all() as Long[])
+  const notes = (db.prepare(`select 'capture' as kind, id, ${LABEL} as name from captures where status not in ('discarded') and private = 0 order by number desc limit 4000`).all() as Long[])
   const tasks = (db.prepare("select 'task' as kind, id, title as name from tasks where status = 'open' order by created_at desc limit 4000").all() as Long[])
   return [...notes, ...tasks].filter((one) => one.name && isLong(one.name))
 }
