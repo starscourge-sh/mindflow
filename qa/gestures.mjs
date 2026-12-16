@@ -188,6 +188,10 @@ try {
   await v('settings:set', { sounds: false, hintRate: 0, countIn: false, inboxDays: 0 })
   // A sidebar row with a menu: pointed at, its "···" takes the count's place and the count fades, on every such row,
   // folding or not. On Gems, under Library, the "···" sat on top of a "100" still drawn (the owner, 16 Dec).
+  // Those rows are the Haligtree sidebar's; the owner keeps Notes first, whose ribbon has none, so the walk turns to it
+  // for this step and back.
+  const lookBefore = (await v('settings')).sidebarLook ?? 'haligtree'
+  await v('settings:set', { sidebarLook: 'haligtree' }); await h.waitForTimeout(800)
   const overlaps = []
   const rows = await h.evaluate(() => [...document.querySelectorAll('[data-side-more]')].map((more) => {
     const row = more.closest('[class*="group/fold"]'); const count = row?.querySelector('[data-side-count]')
@@ -199,6 +203,7 @@ try {
     overlaps.push(await h.evaluate((list) => { const more = document.querySelector(`[data-side-more="${list}"]`); const row = more.closest('[class*="group/fold"]'); return { list, count: Number(getComputedStyle(row.querySelector('[data-side-count]')).opacity) } }, one.list))
   }
   check('a sidebar row pointed at shows its "···" in the count’s place, the count faded, never both', overlaps.length > 0 && overlaps.every((one) => one.count < 0.1), JSON.stringify(overlaps))
+  await v('settings:set', { sidebarLook: lookBefore }); await h.waitForTimeout(800)
   // The book menu's rename says what it renames (the owner, 16 Dec: "'rename' what?"): a bare "Rename…" under the book's
   // colour read as renaming whatever was last pointed at. Only a real book has the row (the sandbox hides it), so it is
   // read here, where gestures runs on the owner's book too; on the sandbox it is not drawn and the step says so.
