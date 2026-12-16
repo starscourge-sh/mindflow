@@ -18,7 +18,7 @@ import { sameName } from '@/lib/clean-title'
  * The digest as a series of printed things (work list 244, Studio/research/digest-244-plan.md, from the owner's board in
  * Studio/ui references): every digest a numbered issue, each span its own object. The week a postage stamp (Kokuro
  * 1995, Kitsune 46c, Gatuno 81, Side Step '26, Japan 100), the month a museum ticket with its stub (MUMO, Magritte,
- * Rijksmuseum, Louvre excursion, LUCK N-198), the year a cassette and a sheet of its twelve month tickets (the NCT sheet,
+ * Rijksmuseum, Louvre excursion, LUCK N-198), the year a cassette (the NCT sheet,
  * Mix Tape, Stone Temple Pilots, GK.DSN). Two inks an issue: the paper's and the span's cloth.
  *
  * Every motion here is a real-world one (set down, pressed, slid, risen, hung, drawn along a line), a transform or a
@@ -319,34 +319,6 @@ export function Detail({ src, title, focus: asked = '50% 32%', zoom: near = 2.1,
   return (
     <div data-series-detail data-faces={faces ? 'framed' : faces === null ? 'none' : undefined} className={`relative overflow-hidden ${className}`}>
       <img src={src} alt={title} draggable={false} decoding="async" className={`block size-full transition-opacity duration-300 ${faces === null ? 'object-contain' : 'object-cover'}`} style={{ transform: `scale(${zoom})`, transformOrigin: focus, objectPosition: focus, opacity: faces === undefined ? 0 : 1 }} />
-    </div>
-  )
-}
-
-/**
- * The year's sheet of twelve month tickets (the NCT sheet, GK.DSN's nine): each month a small ticket in the cloth,
- * the days written in it as its figure; a month with nothing in it has no figure, and one still to come is faint.
- */
-export function MonthSheet({ from, days }: { from: string; /** Days written on, by month index. */ days: number[] }): React.JSX.Element {
-  const cloth = clothInk('year')
-  const now = dayjs()
-  // Three across on a narrow page, so a ticket's month and "days" stay readable (4 to 6 px at 820 wide, the 13 Dec walk).
-  return (
-    <div data-series-sheet className="grid grid-cols-3 gap-[0.5em] @2xl:grid-cols-4">
-      {days.map((n, i) => {
-        const m = dayjs(from).add(i, 'month')
-        const ahead = m.isAfter(now, 'month')
-        return (
-          <div key={i} data-series-month={m.format('MM')} className="flex aspect-[1.7/1] overflow-hidden rounded-[3px] [container-type:inline-size]"
-            style={{ background: PRINT.paper, color: PRINT.ink, opacity: ahead ? 0.3 : n ? 1 : 0.6, boxShadow: '0 1px 2px rgb(30 20 10 / 0.18)' }}>
-            <span className="w-[16%] shrink-0" style={{ background: cloth }} />
-            <span className="flex min-w-0 flex-1 flex-col justify-between p-[6cqw_7cqw]">
-              <span style={caps('max(11cqw, var(--wp-floor, 0px))', { fontWeight: 800 })}>{m.format('MMM')}</span>
-              {n > 0 && <span className="flex items-baseline gap-[4cqw]"><span className="tabular-nums" style={{ fontFamily: TYPE.display, fontSize: '30cqw', lineHeight: 0.8, color: cloth }}>{num(n)}</span><span style={caps('max(10.5cqw, var(--wp-floor, 0px))', { color: PRINT.quiet, letterSpacing: '0.06em' })}>{n === 1 ? 'day' : 'days'}</span></span>}
-            </span>
-          </div>
-        )
-      })}
     </div>
   )
 }

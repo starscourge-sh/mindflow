@@ -47,7 +47,7 @@ import { PRESS, PressInk } from './ink'
 import { DaysOnFilm, ThoughtOverDrawing, WeekReel, WhoYouMet, WrapHeld } from './digest-reel'
 import { Cover, COVER_SHARE, IssueStamp, PrintPile, type Issue } from './digest-prints'
 import { Planner, type PlannerDay } from './digest-planner'
-import { DAY_SMALL, DayMark, freshPaintings, Struck, HabitDots, Held, HourDots, MonoCard, Painting, paintingFor, Receipt, WordBars, MonthSheet, CoilStamp, Shelf, StampSheet, ThemeCountdown } from './wrap-series'
+import { DAY_SMALL, DayMark, freshPaintings, Struck, HabitDots, Held, HourDots, MonoCard, Painting, paintingFor, Receipt, WordBars, CoilStamp, Shelf, StampSheet, ThemeCountdown } from './wrap-series'
 
 /**
  * A week, a month or a year, wrapped: a short run of cream pages, one thing each, turning like a trailer. The lines
@@ -1794,19 +1794,16 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       // A week across two months names both ("30 November to 6 December", never "30 to 6 December").
       const small = f.period === 'year' ? `1 January to ${dayjs(f.days >= 365 ? f.to : dayKey()).format('D MMMM')}` : f.period === 'month' ? `1 to ${dayjs(f.days < dayjs(f.to).date() ? dayKey() : f.to).format('D MMMM YYYY')}` : `${dayjs(f.from).format(dayjs(f.from).month() === dayjs(f.to).month() ? 'D' : 'D MMMM')} to ${dayjs(f.to).format('D MMMM YYYY')}`
       const picture = f.pictures[0]
-      // The year's twelve month tickets, each with its days written (nothing in a month: no figure on its ticket).
-      const months = Array.from({ length: 12 }, (_, i) => b.wroteOn.filter((day) => dayjs(day).month() === i).length)
       return sheet({
         ratio: `${COVER_SHARE[f.period]}fr 1fr`,
         // The issue as the thing it is printed as: a stamp, three tickets, a length of film (digest-prints.tsx).
-        a: <Cover period={f.period} from={f.from} to={dayKey() < f.to ? dayKey() : f.to} running={dayKey() < f.to} kept={bookName} words={small} at={accent}
+        a: <Cover period={f.period} from={f.from} to={dayKey() < f.to ? dayKey() : f.to} running={dayKey() < f.to} kept={bookName} at={accent}
           pictures={f.pictures.map((one) => ({ src: one.stored ?? one.src, title: one.title }))}
           caption={picture && { name: cut(picture.title.replace(/\.[a-z0-9]+$/i, ''), 90), said: `your picture of ${dayjs(picture.at ?? f.from).format('D MMMM')}` }} />,
         // From the page's own top line (the label's), as the left column is: the sheet's one-em lift is taken back.
         b: <div className="-mt-[1em]">
           <Label>{bookName}, a digest · {f.period === 'year' ? `${f.name} in full` : `No. ${issueOf(f.period, f.from)}`}</Label>
           <h1 data-wrap-dateline className="m-0 mt-[0.35em] mb-[1.1em] text-balance" style={{ ...ROLE.lead, color: 'var(--wp-ink)' }}>{f.period === 'week' ? `The week of ${small}` : f.period === 'month' ? small : `${f.name}, ${small}`}</h1>
-          {f.period === 'year' && <div className="mb-[1.4em]"><Label className="mb-[0.6em]">The twelve months, by days you wrote on</Label><MonthSheet from={f.from} days={months} /></div>}
           {/* What is in this issue, as a book's contents page: each page's name and its number, and no figure yet (item
               132's roast: the title page spent every figure the last page then said again, so nothing was left to turn
               the page for; "do you not know what suspense is?"). The figures come one page at a time and all together

@@ -286,11 +286,12 @@ function ArchTickets({ from, to, running, kept, pictures, at }: { from: string; 
 
 /**
  * The year as a length of film (picture 5, with the stock of picture 3): frames with round corners running off the
- * page's head and foot, so there is more before and after; the base brown where light leaks round the sprocket hole; the
- * red and blue a hair apart; the year set inside a frame, in letter-spaced yellow, and the credit up the edge. It is
- * wound on one frame as the page lands, then rests.
+ * page's head and foot, so there is more before and after; the base near black; one sprocket hole in the margin by the
+ * middle frame, its light spilling on that frame alone (the owner, 16 Dec: "the reference only has one of those"); the
+ * red and blue a hair apart; the year set inside a frame, in letter-spaced yellow, and the credit up the edge, ending
+ * under the hole. It is wound on one frame as the page lands, then rests.
  */
-function YearFilm({ from, words, kept, pictures, at }: { from: string; words: string; kept: string; pictures: Shown[]; at?: number }): React.JSX.Element {
+function YearFilm({ from, to, kept, pictures, at }: { from: string; to: string; kept: string; pictures: Shown[]; at?: number }): React.JSX.Element {
   const id = useId().replace(/[^a-z0-9]/gi, '')
   // Wide pictures first, as a camera takes them, and those alone where there are enough for the three frames in full view.
   const known = useShapes(pictures.map((one) => one.src))
@@ -300,7 +301,7 @@ function YearFilm({ from, words, kept, pictures, at }: { from: string; words: st
   const frames = Array.from({ length: 5 }, (_, i) => (own.length ? { one: own[(i + own.length - 1) % own.length], at: own.length > 1 ? undefined : `${12 + i * 19}%` } : { one: paintingFor(`film:${from}:${i}`), at: undefined }))
   const calm = at === undefined || still()
   return (
-    <div role="img" data-year-film aria-label={`${dayjs(from).format('YYYY')} on film`} className="absolute inset-0 overflow-hidden [container-type:size]" style={{ background: '#0b0807' }}>
+    <div role="img" data-year-film aria-label={`${dayjs(from).format('YYYY')} on film`} className="absolute inset-0 overflow-hidden [container-type:size]" style={{ background: '#060505' }}>
       <svg aria-hidden width="0" height="0" className="absolute">
         {/* The three colours printed a hair apart, and each frame's edge soft as a gate throws it. */}
         <filter id={`${id}f`} x="-2%" y="0" width="104%" height="100%" colorInterpolationFilters="sRGB">
@@ -312,25 +313,22 @@ function YearFilm({ from, words, kept, pictures, at }: { from: string; words: st
         </filter>
       </svg>
       <motion.div className="absolute inset-x-0 top-0" style={{ height: '100cqh' }} initial={calm ? false : { y: '-32cqh' }} animate={{ y: 0 }} transition={{ duration: 0.4, ease: [0.45, 0, 0.2, 1], delay: at ?? 0 }}>
-        <div className="absolute inset-x-0" style={{ top: '-32cqh', height: '164cqh', background: '#0b0807', filter: `url(#${id}f)` }}>
-          {/* The base itself: burnt brown along its edges, lighter round the holes where it is worn. */}
-          <span className="absolute inset-y-0 left-0 w-[21%]" style={{ background: 'linear-gradient(90deg, #2a1207, #1a0c06 55%, transparent)' }} />
+        <div className="absolute inset-x-0" style={{ top: '-32cqh', height: '164cqh', background: '#060505', filter: `url(#${id}f)` }}>
           {frames.map((frame, i) => (
-            <span key={i} className="absolute block overflow-hidden" style={{ left: '17%', right: '4%', top: `${3 + i * 32}cqh`, height: '30.4cqh', borderRadius: '5.4cqh', cornerShape: 'round', background: '#1b120c' } as CSSProperties}>
+            <span key={i} className="absolute block overflow-hidden" style={{ left: '17%', right: '2%', top: `${3 + i * 32}cqh`, height: '30.6cqh', borderRadius: '4.6cqh', cornerShape: 'round', background: '#1b120c' } as CSSProperties}>
               {known && <Print key={frame.one.src} one={frame.one} aspect={2.1} at={frame.at} style={{ filter: `${i === 3 ? 'brightness(0.52) ' : 'brightness(0.94) '}contrast(1.12) saturate(0.92) sepia(0.24)` }} />}
-              <span className="absolute inset-0" style={{ background: 'radial-gradient(ellipse 75% 78% at 52% 48%, transparent 45%, rgb(20 8 2 / 0.62)), linear-gradient(100deg, rgb(255 138 52 / 0.26), transparent 24%)' }} />
+              <span className="absolute inset-0" style={{ background: 'radial-gradient(ellipse 75% 78% at 52% 48%, transparent 45%, rgb(12 8 6 / 0.6))' }} />
+              {i === 2 && <span className="absolute inset-0" style={{ background: 'radial-gradient(ellipse 13% 62% at 0% 50%, rgb(255 232 208 / 0.78), rgb(255 214 180 / 0.3) 52%, transparent)' }} />}
             </span>
           ))}
-          {/* A hole a frame, half over it, the light of the gate burning its edge. */}
-          {frames.map((_, i) => (
-            <span key={i} className="absolute block" style={{ left: '7.4%', width: '13%', top: `${9.4 + i * 32}cqh`, height: '17.6cqh', borderRadius: '2.4cqh', cornerShape: 'round', background: '#020101', boxShadow: '0 0 1.2px 1.2px rgb(255 226 190 / 0.75), 0 0 9px 2px rgb(255 134 46 / 0.42), 0 0 26px 5px rgb(214 84 20 / 0.22)' } as CSSProperties} />
-          ))}
+          <span aria-hidden className="absolute inset-0" style={{ backgroundImage: TOOTH, backgroundSize: '130px', opacity: 0.6 }} />
+          {/* The one hole, over the grain: nothing is there to have any. */}
+          <span data-film-hole className="absolute block" style={{ right: '81.2%', width: 'min(16.4cqw, 13.6cqh)', top: '72.8cqh', height: '19cqh', borderRadius: '2.2cqh', cornerShape: 'round', background: '#000', boxShadow: '0 0 1.5px 1px rgb(255 240 226 / 0.62), 0 0 6px 1px rgb(255 224 198 / 0.26)' } as CSSProperties} />
         </div>
-        {/* The title, in the picture and not over the page: the third frame down, low on its left. */}
-        <p className="absolute m-0 whitespace-nowrap" style={{ left: '22%', top: `${3 + 2 * 32 + 19.5}cqh`, color: '#e2cf4a', fontFamily: "'Helvetica Neue', Arial, sans-serif", fontWeight: 700, fontSize: '6.6cqw', lineHeight: 1, letterSpacing: '0.2em', textShadow: '-0.8px 0 rgb(255 70 40 / 0.5), 0.9px 0 rgb(60 150 255 / 0.4), 0 1px 8px rgb(0 0 0 / 0.5)' }}>Your {dayjs(from).format('YYYY')}</p>
+        {/* The title, in the picture and not over the page: the third frame down, on its left. */}
+        <p className="absolute m-0 whitespace-nowrap" style={{ left: '20.5%', top: '79cqh', color: '#d8c545', fontFamily: "'Helvetica Neue', Arial, sans-serif", fontWeight: 700, fontSize: '5.6cqw', lineHeight: 1, letterSpacing: '0.18em', textShadow: '-0.8px 0 rgb(255 70 40 / 0.5), 0.9px 0 rgb(60 150 255 / 0.4), 0 1px 8px rgb(0 0 0 / 0.5)' }}>Your {dayjs(from).format('YYYY')}</p>
       </motion.div>
-      <p className="absolute bottom-[5cqh] left-[0.8%] m-0 whitespace-nowrap uppercase" style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)', color: 'rgb(246 240 228 / 0.86)', fontFamily: "'Helvetica Neue', Arial, sans-serif", fontWeight: 500, fontSize: 'max(0.7em, var(--wp-floor, 0px))', letterSpacing: '0.03em' }}>Kept in {cut(kept, 22)} | {words}</p>
-      <div aria-hidden className="pointer-events-none absolute inset-0" style={{ backgroundImage: TOOTH, backgroundSize: '130px', opacity: 0.6 }} />
+      <p data-film-credit className="absolute bottom-[2.6cqh] m-0 overflow-hidden text-ellipsis whitespace-nowrap uppercase" style={{ right: 'calc(83% + 0.45em)', maxHeight: '35cqh', writingMode: 'vertical-rl', transform: 'rotate(180deg)', color: 'rgb(246 240 228 / 0.86)', fontFamily: "'Helvetica Neue', Arial, sans-serif", fontWeight: 500, fontSize: 'max(0.7em, var(--wp-floor, 0px))', letterSpacing: '0.03em' }}>{kept.length > 16 ? cut(kept, 26) : `Kept in ${kept}`} | {dayjs(from).format('D MMM')} to {dayjs(to).format('D MMM')}</p>
     </div>
   )
 }
@@ -343,7 +341,7 @@ export const COVER_SHARE: Record<Period, number> = { week: 1.5, month: 1.5, year
  * rule, running off its head and foot. On a narrow page the sheet is a band across the top with the contents under it.
  * Placed on the page's stage itself, whose insets its own undo (5.5% above, 5% below, 3.5% from the rule).
  */
-export function Cover({ period, from, to, running, kept, words, pictures, caption, at }: { period: Period; from: string; /** The last day it counts: today while it still runs. */ to: string; running: boolean; kept: string; /** Its days, in words. */ words: string; pictures: Shown[]; /** The picture's name and day, under the week's stamp. */ caption?: { name: string; said: string }; at?: number }): React.JSX.Element {
+export function Cover({ period, from, to, running, kept, pictures, caption, at }: { period: Period; from: string; /** The last day it counts: today while it still runs. */ to: string; running: boolean; kept: string; pictures: Shown[]; /** The picture's name and day, under the week's stamp. */ caption?: { name: string; said: string }; at?: number }): React.JSX.Element {
   const dark = useSurface() === 'dark'
   const share = COVER_SHARE[period] / (COVER_SHARE[period] + 1)
   return (
@@ -353,7 +351,7 @@ export function Cover({ period, from, to, running, kept, words, pictures, captio
       <div className="absolute inset-0 flex flex-col items-center justify-center overflow-hidden [container-type:size]" style={{ background: period === 'week' ? (dark ? '#24505c' : '#3a7687') : '#0e0c0b' }}>
         {period !== 'year' && <span aria-hidden className="pointer-events-none absolute inset-0" style={{ backgroundImage: `${TOOTH}, ${GLINT}`, backgroundSize: '170px, 210px', opacity: period === 'week' ? 0.5 : 0.22 }} />}
         {period !== 'year' && <span aria-hidden className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(ellipse 80% 60% at 25% 22%, rgb(255 246 226 / 0.13), transparent 70%)' }} />}
-        {period === 'year' ? <YearFilm from={from} words={words} kept={kept} pictures={pictures} at={at} />
+        {period === 'year' ? <YearFilm from={from} to={to} kept={kept} pictures={pictures} at={at} />
           : period === 'week' ? <SetDown at={at} className="relative w-[min(80cqw,78cqh)]"><div className="rotate-[-0.8deg]"><IssueStamp period="week" from={from} picture={pictures[0]} kept={kept} /></div></SetDown>
             : <div className="relative w-[min(88cqw,79cqh)]"><ArchTickets from={from} to={to} running={running} kept={kept} pictures={pictures} at={at} /></div>}
         {caption && period !== 'year' && (

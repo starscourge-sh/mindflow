@@ -267,12 +267,13 @@ const coverAsDrawn = async (period) => {
     const thing = cover?.querySelector({ week: '[data-issue-stamp]', month: '[data-arch-tickets]', year: '[data-year-film]' }[period])
     const r = thing?.getBoundingClientRect()
     const beside = sheet && page && sheet.width < page.width * 0.8
-    return !page || !r ? null : { name: thing.getAttribute('aria-label'), tall: r.height / page.height, whole: period === 'year' || (r.left >= sheet.left && r.right <= sheet.right && r.top >= sheet.top && r.bottom <= sheet.bottom), bleeds: !beside || (sheet.top <= page.top + 1 && sheet.bottom >= page.bottom - 1), contents: !!document.querySelector('[data-wrap-contents], [data-wrap-held-lead]') }
+    return !page || !r ? null : { name: thing.getAttribute('aria-label'), tall: r.height / page.height, whole: period === 'year' || (r.left >= sheet.left && r.right <= sheet.right && r.top >= sheet.top && r.bottom <= sheet.bottom), bleeds: !beside || (sheet.top <= page.top + 1 && sheet.bottom >= page.bottom - 1), contents: !!document.querySelector('[data-wrap-contents], [data-wrap-held-lead]'), holes: cover.querySelectorAll('[data-film-hole]').length, credit: (({ scrollHeight, clientHeight } = {}) => scrollHeight > clientHeight + 1)(cover.querySelector('[data-film-credit]') ?? {}) }
   }, period)
   if (!seen) return ['cover: no printed thing on it']
   coverStamp = period === 'week' ? seen.name : null
   // On a narrow page the thing is as wide as its sheet lets it be.
-  return [seen.tall < (WIDTH < 900 ? 0.2 : 0.5) && `cover: only ${Math.round(seen.tall * 100)}% of the page tall`, !seen.whole && 'cover: cut off by its sheet', !seen.bleeds && 'cover: its sheet stops short of the page', !seen.contents && 'cover: no contents beside it'].filter(Boolean)
+  return [period === 'year' && seen.holes !== 1 && `cover: ${seen.holes} holes in the film, the picture has one`, seen.credit && 'cover: the words up the film are cut',
+    seen.tall < (WIDTH < 900 ? 0.2 : 0.5) && `cover: only ${Math.round(seen.tall * 100)}% of the page tall`, !seen.whole && 'cover: cut off by its sheet', !seen.bleeds && 'cover: its sheet stops short of the page', !seen.contents && 'cover: no contents beside it'].filter(Boolean)
 }
 // The pile: a click lifts the top print off; then → goes through the rest with the page held, and only past the last
 // turns it; ← brings one back; a name pressed brings its own up.
