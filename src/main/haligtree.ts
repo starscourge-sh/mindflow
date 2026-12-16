@@ -52,6 +52,8 @@ import { foldKept, goalsOut, toReminders } from './properties'
 import { celebrateAfter, goalPassed, watches, type MomentKind } from './celebrate'
 import { meetingSignals } from './in-meeting'
 import { awayWhy, inMeeting, quietSaid, seenSaid } from './meeting-away'
+import type { MomentSource } from './moment-source'
+import { keepPins, warmGiphy } from './giphy'
 import { YEAR, daysBetween, daysLeft, leftSaid } from './goal-days'
 import { hintedTimes } from './study-ai'
 import { LEECH_AT, balancedDay, bucketOf, thingsIn, withinTagLimits, daysInARow, fitFirstDays, minutesFor, shuffleNew, struggling, siblingsOf, burySiblings, type Bucket } from './study'
@@ -247,6 +249,15 @@ const ownData = (): boolean => !app.isPackaged && !process.env.HALIGTREE_USER_DA
 
 /** The files picked for each kind of moment, one of which plays at random. */
 type Picks = Partial<Record<MomentKind, string[]>>
+/** A GIF from Giphy pinned for a moment: enough to download it again and show it. */
+export type Pin = { id: string; title: string; mp4: string; still: string; width: number; height: number }
+type Pins = Partial<Record<MomentKind, Pin>>
+/** Saved pins, each one whole, or passed over. */
+const asPins = (saved: unknown): Pins =>
+  saved && typeof saved === 'object'
+    ? Object.fromEntries(Object.entries(saved).filter(([, pin]) => pin && typeof pin === 'object' && typeof (pin as Pin).id === 'string' && typeof (pin as Pin).mp4 === 'string'))
+    : {}
+
 /** Saved picks as lists: a single path, as the one-file-per-kind version saved them, reads as a list of one. */
 const asLists = (saved: unknown): Picks =>
   saved && typeof saved === 'object'
@@ -474,9 +485,20 @@ const DEFAULTS = {
   ownPicks: {} as Picks,
   // Read back only: the settings still on the developer's own folders (devFolder), never to be carried.
   devOnly: [] as string[],
+  // What each kind of celebration plays: Haligtree's drawing, your file or Giphy
+  // (moment-source.ts). Never chosen, Giphy; a task done, just its tick.
+  celebrationSources: {} as Partial<Record<MomentKind, MomentSource>>,
+  // Giphy: a random GIF for these words when a moment has none pinned, found
+  // with Haligtree's key or your own, and the ones you starred to see more often.
+  // Your key is kept here, in your settings, and nowhere else.
+  giphyKey: '',
+  giphyWords: 'ed edd n eddy celebrate',
+  giphyStars: [] as string[],
   // The sticker shelf: pictures kept to stick on notes again (“/sticker”, extensions/stickers.tsx), newest first, each a
   // picture kept in the book.
   stickerShelf: [] as string[],
+  // One GIF from Giphy pinned for a kind of moment, kept downloaded so it plays offline too (giphy.ts).
+  giphyPins: {} as Pins,
   // Goals at the top of Home and of today's Journal page. Off until asked for (the user, 12 Nov: "showing goals on
   // home should be opt in and i should be able to pick"); then the nearest few (goalsNearest), or only the ones
   // chosen, in the order they were put (goalsChosen, their ids).
@@ -890,9 +912,13 @@ function spellingLanguages(): string[] {
 }
 
 /** Whether milestones are celebrated, from which folder, and the files picked for each kind. */
-export const celebrationPrefs = (): { on: boolean; folder: string; picks: Picks } => {
+export const celebrationPrefs = (): { on: boolean; folder: string; picks: Picks; pins: Pins; sources: Settings['celebrationSources']; giphyKey: string; giphyWords: string; giphyStars: string[] } => {
   const now = settings()
-  return { on: now.celebrate !== false, folder: now.celebrationsFolder || '', picks: now.celebrationPicks ?? {} }
+  return {
+    on: now.celebrate !== false, folder: now.celebrationsFolder || '', picks: now.celebrationPicks ?? {}, pins: asPins(now.giphyPins),
+    sources: now.celebrationSources && typeof now.celebrationSources === 'object' ? now.celebrationSources : {}, giphyKey: typeof now.giphyKey === 'string' ? now.giphyKey : '',
+    giphyWords: typeof now.giphyWords === 'string' ? now.giphyWords : '', giphyStars: Array.isArray(now.giphyStars) ? now.giphyStars : []
+  }
 }
 
 /** The Motion setting, for the window's own arrival. */
@@ -1817,6 +1843,10 @@ export function registerHaligtree(): void {
     if ('dockBadge' in patch) app.emit('haligtree:dock-badge')
     // The lock turned on or off: private notes are shut again, to be checked afresh (private-lock.ts).
     if ('privateLock' in patch) app.emit('haligtree:private-lock')
+    // Celebrations turned on, or Giphy asked for other words: a few fetched now, so the next card has one ready.
+    if ('giphyWords' in patch || 'giphyKey' in patch || patch.celebrate === true) warmGiphy(0)
+    // A GIF pinned for a moment: kept downloaded straight away, so it plays offline.
+    if ('giphyPins' in patch) keepPins(0)
     return write(settings())
   })
   // Spelling: the languages there are and the ones in use, and a word kept as

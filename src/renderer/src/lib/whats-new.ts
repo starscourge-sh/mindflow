@@ -85,6 +85,8 @@ export const NEWS: News[] = [
     show: { view: 'settings', settings: 'Appearance', find: 'Style', at: '[data-setting]', text: 'Pick “Brutal”, in any theme.' } },
   { id: 'tidy-stickies', release: 'map-and-gems', day: '2026-10-10', lead: 'Tidy stickies.', text: 'The menu bar gathers every sticky note into a neat column down the right of its screen, and puts them back after.',
     show: { view: 'inbox', at: ROW, text: 'Stick a note on the desktop from its right-click menu, then pick “Tidy them” in the menu bar’s “Sticky notes”.' } },
+  { id: 'giphy', release: 'map-and-gems', day: '2026-10-10', lead: 'A GIF for a task done.', text: 'Finishing a task can celebrate with a GIF from Giphy, found by the words you choose.',
+    show: { view: 'settings', settings: 'Scenery', find: 'Giphy', at: '[data-setting]', text: 'Pick “Giphy” for a moment, then the words to search for.' } },
   { id: 'session-log', release: 'map-and-gems', day: '2026-10-10', lead: 'The session log.', text: 'While a focus session runs, add a thought, a picture or a screenshot from the session bubble, and it is kept with the task.',
     show: { view: 'today', at: ROW, text: 'Open a task and start a focus session, then point at its bubble.' } },
   { id: 'queue', release: 'map-and-gems', day: '2026-10-10', lead: 'A reading queue.', text: 'Line up what you mean to read or watch, and Home shows the next few with a way to start.', keys: ['G B'],

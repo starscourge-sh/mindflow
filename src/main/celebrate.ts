@@ -9,8 +9,11 @@ import { dayjs, dayKey, num, startOfDay } from './dates'
 import { celebrationPrefs, gate, openGoals } from './haligtree'
 import { daysBetween, daysLeft, wayThrough } from './goal-days'
 import { isSprite } from './sprite'
+import { sourceOf } from './moment-source'
 import { daysInARow } from './study'
 import { awayDays } from './away'
+import { giphyFile, giphyList, giphyNow, giphyOne, giphyPick, giphyPinned, giphySearch, keepPins, warmGiphy } from './giphy'
+import { unreached } from './outside'
 
 /**
  * Celebrations: a small card for the rare milestones (a 100th capture, an
@@ -137,7 +140,7 @@ async function picks(): Promise<Partial<Record<MomentKind, Media[]>>> {
 }
 
 /** Where a name the protocol was asked for lives, if it came from the folder or a pick. */
-export const celebrationFile = (name: string): string | null => served.get(name) ?? picked.get(name) ?? null
+export const celebrationFile = (name: string): string | null => served.get(name) ?? picked.get(name) ?? giphyFile(name) ?? null
 
 // The windows that can show one: the box and the main window. A milestone
 // reached anywhere else (a note in its own window, a sticky) waits for one of
@@ -382,14 +385,15 @@ export function celebrateAfter(channel: string, sender: WebContents, args: unkno
 /** Two tasks ticked in a breath get one card, not two. */
 let taskAt = 0
 /**
- * A task done in the main window or the box: just the tick, unless it has
- * files of its own picked. Then a card of its
+ * A task done in the main window or the box: just the tick, unless you chose
+ * “Your file” or “Giphy” for “A task done” in Settings. Then a card of its
  * own, every time, never written down and never holding a milestone back.
  * Its name only when nothing private may show. A sticky's tasks never get
  * one each: the sticky celebrates its list all done.
  */
 function taskDone(id: unknown): Moment | null {
-  if (!celebrationPrefs().picks.taskDone?.length) return null
+  const { picks, pins, sources } = celebrationPrefs()
+  if (sourceOf('taskDone', { celebrationPicks: picks, giphyPins: pins, celebrationSources: sources }) === 'drawing') return null
   if (Date.now() - taskAt < 3000) return null
   taskAt = Date.now()
   const row = typeof id === 'string' ? (database().prepare('select title from tasks where id = ?').get(id) as { title: string } | undefined) : undefined
@@ -473,6 +477,16 @@ export function registerCelebrations(): void {
   ipcMain.handle('haligtree:celebrations:one', (_event, url: unknown) => one(url))
   // The files picked for each moment, from the settings, each followed and checked by picks().
   ipcMain.handle('haligtree:celebrations:picks', () => picks())
+  // A GIF from Giphy for a card now (null: play what it would anyway), the day's results to star, and one to see.
+  ipcMain.handle('haligtree:celebrations:giphy', () => giphyNow().catch(() => null))
+  ipcMain.handle('haligtree:celebrations:giphy:list', () => giphyList().catch(() => ({ gifs: [], why: 'failed' in unreached() ? 'failed' as const : 'offline' as const })))
+  ipcMain.handle('haligtree:celebrations:giphy:one', (_event, id: unknown) => giphyOne(id).catch(() => null))
+  warmGiphy()
+  // One GIF pinned for a moment: searched for, picked, and played (from the cache, offline too).
+  ipcMain.handle('haligtree:celebrations:giphy:search', (_event, words: unknown) => giphySearch(words).catch(() => ({ gifs: [], why: 'failed' in unreached() ? 'failed' as const : 'offline' as const })))
+  ipcMain.handle('haligtree:celebrations:giphy:pick', (_event, id: unknown) => giphyPick(id).catch(() => null))
+  ipcMain.handle('haligtree:celebrations:giphy:pinned', (_event, kind: unknown) => giphyPinned(kind).catch(() => null))
+  keepPins()
   ipcMain.handle('haligtree:celebrations:sticky', (_event, id: unknown) => stickyDone(id))
   ipcMain.handle('haligtree:celebrations:choose', async () => {
     const { filePaths } = await dialog.showOpenDialog({
