@@ -685,36 +685,57 @@ try {
   await wait(400)
   await h.locator('[data-menu-pair="Writing as"] [data-pair-pick="List"]').click().catch(() => h.keyboard.press('Escape')); await wait(1000)
   const listRows = h.locator('aside [data-side-list] button[data-row][data-id]')
-  check('"List" turns the sidebar\'s Writing into its list', await until(async () => (await h.locator('aside [data-side-tab-tree][data-side-view="list"]').count()) === 1 && (await listRows.count()) > 2), String(await listRows.count()))
+  const listed = h.locator('aside [data-side-list] [data-folder-open], aside [data-side-list] button[data-row][data-id]')
+  check('"List" turns the sidebar\'s Writing into its list', await until(async () => (await h.locator('aside [data-side-tab-tree][data-side-view="list"]').count()) === 1 && (await listed.count()) > 2), String(await listed.count()))
+  // The owner, 16 Dec, on their own book: "what the fuck is this and where are the folders?" (a flat list of pages, each
+  // naming its folder, none of the folders). The List is Writing's page: its folders first, each folding open in place on
+  // the tree's lines, then only the pages in no folder, by date, with no bar over them ("with context menu consolidated").
+  const side = h.locator('aside [data-side-list]')
+  const sideOrder = await side.evaluate((root) => [...root.querySelectorAll('[data-folder-open], button[data-row][data-id]')]
+    .filter((el) => !el.closest('[data-folder-page-in]')).map((el) => (el.hasAttribute('data-folder-open') ? 'folder' : 'page'))).catch(() => [])
+  const folderCount = (await c.v('folders')).filter((one) => !one.parent && !one.archived).length
+  check('the List leads with Writing\'s folders, every one before any page', folderCount > 0 && sideOrder.slice(0, folderCount).every((one) => one === 'folder') && sideOrder.filter((one) => one === 'folder').length === folderCount, `${folderCount} folders; ${sideOrder.slice(0, folderCount + 2).join(' ')}`)
+  check('no row names a folder: a page in one lives inside it', (await side.locator('[data-row-folder]').count()) === 0, String(await side.locator('[data-row-folder]').count()))
+  check('no bar over it: no tabs, no search, no ⋯ (the ribbon is the way about)', (await side.locator('[data-list-tabs], [data-side-list-line], [data-list-search]').count()) === 0)
   const firstRow = await listRows.first().evaluate((el) => ({ tile: !!el.querySelector('[data-row-mark]'), text: el.innerText })).catch(() => null)
-  check('its rows are Writing\'s: a picture or sign in a tile, and an age', !!firstRow && firstRow.tile && /(\d+\s?(m|h|d|w|mo|y)\b|now|today|yesterday)/i.test(firstRow.text), JSON.stringify(firstRow))
-  check('a page kept in a folder names it on its row', (await h.locator('aside [data-side-list] [data-row-folder]').count()) > 0)
-  // A group made on Writing's page (⌘-click two rows, ⌘G) stands in the sidebar's list by its name.
-  await c.go('articles'); await wait(800)
-  const pageRows = h.locator('[data-page="articles"] button[data-row][data-id]')
-  if ((await pageRows.count()) >= 2) {
-    await pageRows.nth(0).click({ modifiers: ['Meta'] }).catch(() => {}); await pageRows.nth(1).click({ modifiers: ['Meta'] }).catch(() => {}); await wait(300)
-    await h.keyboard.press('Meta+g'); await wait(800); await h.keyboard.press('Enter'); await wait(600)
+  check('its pages are Writing\'s rows: a picture or sign in a tile, and an age', !!firstRow && firstRow.tile && /(\d+\s?(m|h|d|w|mo|y)\b|now)/i.test(firstRow.text), JSON.stringify(firstRow))
+  // A row's heading and its age come from the same date: "meanings cr…" under "Today" said "1mo" (its making, not its edit).
+  const ages = await side.evaluate((root) => {
+    const heads = [...root.querySelectorAll('[data-group-head]')]
+    return [...root.querySelectorAll('button[data-row][data-id]')].filter((el) => !el.closest('[data-folder-page-in]')).map((row) => {
+      const head = heads.filter((one) => one.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1)?.getAttribute('data-group-head') ?? ''
+      const age = row.innerText.split('\n').map((line) => line.trim()).reverse().find((line) => /^(now|\d+(m|h|d|w|mo|y))$/.test(line)) ?? ''
+      return { head, age, title: row.innerText.split('\n')[0] }
+    })
+  }).catch(() => [])
+  const agrees = ({ head, age }) => {
+    const n = Number(age.replace(/\D+/g, '')) || 0
+    if (!head || !age) return true
+    if (head === 'Today') return /^(now|\d+m|\d+h)$/.test(age)
+    if (head === 'Previous 7 days') return /h$/.test(age) || (/^\d+d$/.test(age) && n <= 7)
+    if (head === 'Previous 30 days') return /^\d+d$/.test(age) && n <= 31
+    return !/^(now|\d+m|\d+h)$/.test(age)
   }
-  const made = (await c.v('groups', 'article')).filter((g) => !g.folder).at(-1)
-  check('a group made on Writing\'s page is in the sidebar\'s list, by its name', !!made && await until(async () => ((await h.locator('aside [data-side-list]').innerText().catch(() => '')) ?? '').includes(made.name)), made?.name ?? 'no group made')
-  // Its search narrows it as you type.
-  const firstId = await listRows.first().getAttribute('data-id')
-  const name = (await c.v('items', 'article')).find((one) => one.id === firstId)?.title ?? ''
-  const all = await listRows.count()
-  await h.locator('aside [data-side-list] label[data-list-search]').first().click().catch(() => {})
-  await h.keyboard.type((name.split(/\s+/)[0] || 'a').slice(0, 12)); await wait(600)
-  check('its search narrows the list', await until(async () => (await listRows.count()) > 0 && (await listRows.count()) < all), `${all} → ${await listRows.count()}`)
-  await h.keyboard.press('Escape'); await wait(300)
-  await shot('sidebar-writing-list')
-  // Back to the tree, and to the look this walk started in.
-  await panel.evaluate((el) => el.scrollIntoView({ block: 'start' })); await wait(400)
-  const pbox2 = await panel.boundingBox()
-  // On the list's short line, left of its search and ⋯: the sidebar's own room.
-  if (pbox2) await h.mouse.click(pbox2.x + 8, pbox2.y + 12, { button: 'right' })
+  const wrong = ages.filter((one) => !agrees(one))
+  check('every page\'s age agrees with the date heading it stands under', ages.length > 0 && !wrong.length, wrong.length ? JSON.stringify(wrong.slice(0, 3)) : `${ages.length} rows`)
+  // A folder unfolds in place: its pages hang inside it, under the tree's lines.
+  const fold = side.locator('[data-folder-page-fold]').first()
+  const foldOf = await fold.getAttribute('data-folder-page-fold').catch(() => null)
+  await fold.click().catch(() => {}); await wait(700)
+  const inside = side.locator(`[data-folder-page-in="${foldOf}"]`)
+  check('unfolding a folder shows what it holds inside it, on a tree line', !!foldOf && await until(async () => (await inside.locator('[data-folder-thing], [data-folder-open]').count()) > 0) && (await inside.locator('svg path').count()) > 0, `${foldOf}: ${await inside.locator('[data-folder-thing], [data-folder-open]').count()} inside`)
+  await shot('sidebar-writing-list-open')
+  await fold.click().catch(() => {}); await wait(500)
+  // One right-click on the panel's empty room holds what the bar and the head offered, and the way back to the tree.
+  await panel.evaluate((el) => el.scrollIntoView({ block: 'end' })); await wait(400)
+  const room = await panel.boundingBox()
+  if (room) await h.mouse.click(room.x + room.width / 2, room.y + room.height - 8, { button: 'right' })
   await wait(400)
+  const menuText = (await h.locator('[role="menu"]').last().innerText().catch(() => '')) ?? ''
+  check('the List\'s right-click holds New page, New folder, Sort and "Writing as"', ['New page', 'New folder', 'Sort', 'Search in Writing'].every((word) => menuText.includes(word)) && (await h.locator('[data-menu-pair="Writing as"] [data-pair-pick="Tree"]').count()) === 1, menuText.replace(/\s+/g, ' ').slice(0, 160))
+  await shot('sidebar-writing-list')
   await h.locator('[data-menu-pair="Writing as"] [data-pair-pick="Tree"]').click().catch(() => h.keyboard.press('Escape')); await wait(800)
-  check('"Tree" brings Writing\'s file tree back', await until(async () => (await h.locator('aside [data-side-tab-tree][data-side-view="tree"]').count()) === 1))
+  check('"Tree" there brings Writing\'s file tree back', await until(async () => (await h.locator('aside [data-side-tab-tree][data-side-view="tree"]').count()) === 1))
   if (lookBefore !== 'notes') { await bookButton.click(); await wait(400); await h.locator(`[data-look-pick="${lookBefore}"]`).click().catch(() => h.keyboard.press('Escape')); await wait(800) }
 
   // Frames of the other surfaces this changed: Gems' bar (no "New folder"), Settings > Backups.

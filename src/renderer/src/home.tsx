@@ -65,7 +65,7 @@ import { FeedView, showLiked } from './components/haligtree/feed-view'
 import { PowersView, WHATS_NEW } from './components/haligtree/powers-view'
 import { TagsView } from './components/haligtree/tags-view'
 import { RailFolders, SideFolders } from './components/haligtree/side-folders'
-import { ProjectMark, TOP_DROP, projectIcon, WritingFolders, newFolderHere } from './components/haligtree/side-folder-section'
+import { FolderRows, ProjectMark, TOP_DROP, projectIcon, WritingFolders, newFolderHere } from './components/haligtree/side-folder-section'
 import { PROJECTS_TOP, ProjectsTree } from './components/haligtree/side-projects'
 import { ProjectView, ProjectsView } from './components/haligtree/projects-view'
 import { askProject, newProjectHere, projects, useProjects } from '@/lib/projects'
@@ -2464,6 +2464,9 @@ export function Home(): React.JSX.Element {
     void haligtree.setSettings({ sidebarWritingView: next })
     toast(next === 'list' ? 'Writing shows as its list in the sidebar' : 'Writing shows as a file tree in the sidebar', () => void haligtree.setSettings({ sidebarWritingView: writingView }).then(() => chime('shift')))
   }
+  // "Writing as" Tree or List: in the sidebar's right-click, and in the List's own empty room, the way back to the tree.
+  const writingAs = (): RowItem => ({ swatches: (['tree', 'list'] as const).map((one) => ({ color: 'transparent', label: one === 'tree' ? 'Writing as a file tree' : 'Writing as its list, with pictures and groups', word: one === 'tree' ? 'Tree' : 'List', closes: true, on: one === writingView,
+    icon: one === 'tree' ? <ListTree className="size-3.5" /> : <LayoutList className="size-3.5" />, run: () => setWritingView(one) })), name: 'Writing as', row: 'Writing as' })
   const spaceMenu = (): RowItem[] => [
     { label: 'New page', run: () => addPage() },
     { label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(null) },
@@ -2477,8 +2480,7 @@ export function Home(): React.JSX.Element {
     ] : []),
     { label: 'Customize the sidebar…', run: () => setCustomizing(true) },
     // Notes first's Writing: the file tree, or Writing's own list with its pictures, groups and filters (16 Dec).
-    ...(sideLook === 'notes' ? [{ swatches: (['tree', 'list'] as const).map((one) => ({ color: 'transparent', label: one === 'tree' ? 'Writing as a file tree' : 'Writing as its list, with pictures and groups', word: one === 'tree' ? 'Tree' : 'List', closes: true, on: one === writingView,
-      icon: one === 'tree' ? <ListTree className="size-3.5" /> : <LayoutList className="size-3.5" />, run: () => setWritingView(one) })), name: 'Writing as', row: 'Writing as' }] : []),
+    ...(sideLook === 'notes' ? [writingAs()] : []),
     // The two looks, switched in place with Undo, as Settings' "Sidebar look" does (place-homes.tsx pickLook).
     { swatches: LOOKS.map((one) => ({ color: 'transparent', label: one.said, word: one.label, closes: true, on: one.id === sideLook,
       icon: one.id === 'haligtree' ? <PanelLeft className="size-3.5" /> : <NotebookPen className="size-3.5" />, run: () => { if (one.id !== sideLook) void pickLook(one.id) } })), name: 'Sidebar look', row: 'Sidebar look' },
@@ -3076,7 +3078,11 @@ export function Home(): React.JSX.Element {
                         (items-view.tsx `sidebar`), in a pane of its own so the page's list keeps the keys. */}
                     {writingAsList ? (
                       <PaneContext.Provider value="sidebar">
-                        <ItemsView tier="article" sidebar={{ onOpen: (type, id) => open(type, id), lit: noteNow?.id }}
+                        {/* Writing's page's own top level (folder-view.tsx OneFolder): its folders first, each folding open in place
+                            as a tree, then only the pages in no folder, by date. A page in a folder lives in it, never in the list
+                            with its folder named (the owner, 16 Dec: "where are the folders?"). */}
+                        <ItemsView tier="article" inFolder={{ id: 'unfiled', name: 'Writing' }} sidebar={{ onOpen: (type, id) => open(type, id), lit: noteNow?.id, room: ['separator', ...spaceMenu().slice(2)] }}
+                          under={<FolderRows parent={null} onPlace={(id) => setView({ id: 'folders', folder: id })} onOpenItem={(type, id) => open(type, id)} listOf="unfiled" lit={noteNow?.id} />}
                           menu={<Act group="go" icon={ListTree} label="View as a tree" tip="Writing's folders and pages as a file tree" onSelect={() => setWritingView('tree')} />} />
                       </PaneContext.Provider>
                     ) : tree}
