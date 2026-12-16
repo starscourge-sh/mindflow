@@ -42,12 +42,12 @@ import { WrapStamp, WrapTicket } from './wrap-stamp'
 import { CARD_SHADOW, H as CARD_H, PlaneRun, PostcardFace, W as CARD_W, type Run } from './postcard'
 import { Postmark } from './memory-postcard'
 import { MOOD_INK, MOOD_WORD, type Mood } from './mood'
-import { SKY_WORD, SkyMark } from './sky'
 import type { DaySky } from '../../../../main/sky'
 import { PRESS, PressInk } from './ink'
 import { DaysOnFilm, ThoughtOverDrawing, WeekReel, WhoYouMet, WrapHeld } from './digest-reel'
-import { Cover, COVER_SHARE, PrintPile, type Issue } from './digest-prints'
-import { DAY_SMALL, DayGrid, DayMark, freshPaintings, Struck, HabitDots, Held, HourDots, MonoCard, Painting, paintingFor, Receipt, WordBars, MonthSheet, SeriesStamp, Shelf, StampSheet, ThemeCountdown } from './wrap-series'
+import { Cover, COVER_SHARE, IssueStamp, PrintPile, type Issue } from './digest-prints'
+import { Planner, type PlannerDay } from './digest-planner'
+import { DAY_SMALL, DayMark, freshPaintings, Struck, HabitDots, Held, HourDots, MonoCard, Painting, paintingFor, Receipt, WordBars, MonthSheet, CoilStamp, Shelf, StampSheet, ThemeCountdown } from './wrap-series'
 
 /**
  * A week, a month or a year, wrapped: a short run of cream pages, one thing each, turning like a trailer. The lines
@@ -914,6 +914,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   const firstShow = useRef(true)
   // A key pressed before the pages are read is kept, and taken the moment they are.
   const early = useRef<number | null>(null)
+  const [held, setHeld] = useState({ press: false, foot: false, key: false, pile: false, back: false })
   const go = (to: number): void => {
     // A turn asked for while the arrival still plays skips to its end: the card comes to its place and the page up at once.
     if (arriving.current) return void ((arriving.current = false), setSkipped(true))
@@ -926,6 +927,8 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
     // A quick turn cuts the fading page at once (a new run): nothing is left fading. A plain turn starts a fade.
     fading.current = !quick
     setTurn((was) => ({ dir: next > at ? 1 : -1, run: was.run + (quick ? 1 : 0) }))
+    // Gone back to a page, you are reading it: it stays till you go on yourself, and then it plays itself again.
+    setHeld((was) => ({ ...was, back: next < at }))
     setAt(next)
   }
   useEffect(() => {
@@ -1039,13 +1042,16 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   const close = onClose
   // It plays itself (AUTO, work list 147): how long this page holds, read from the words on it once it is laid down.
   // Held while the pointer is pressed on the page or rests on the foot's
-  // controls, or by P; ← → and the side arrows still step and start the clock again. Reduce motion: no turning by itself.
+  // controls, by P, or once you have gone back a page (`back`); → and the side arrow still step and start the clock again. Reduce motion: no turning by itself.
   const auto = !still()
-  const [held, setHeld] = useState({ press: false, foot: false, key: false, pile: false })
-  const holding = held.press || held.foot || held.key || held.pile
+  const holding = held.press || held.foot || held.key || held.pile || held.back
   const [clock, setClock] = useState<{ at: number; total: number } | null>(null)
+  const left = useRef({ at: -1, ms: 0 })
   useEffect(() => {
     setClock(null)
+    // Each showing of a page has its whole time: what was left the last time it was up sent a page gone back to straight
+    // on again (the owner, 16 Dec: "why is clicking back buggy, it runs 2 seconds then returns").
+    left.current = { at: -1, ms: 0 }
     setHeld((was) => (was.pile ? { ...was, pile: false } : was))
     // Never before the arrival has ended and the page is up (`arrived`): the first page's clock starts at its rest.
     if (!auto || !arrived || !kinds.length || at === last || kinds[at] === 'next' || stage === 'room') return
@@ -1059,7 +1065,6 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
     return () => clearTimeout(measure)
   }, [at, kinds.length, stage === 'room', arrived]) // eslint-disable-line react-hooks/exhaustive-deps
   // The clock runs only while nothing holds it; what is left is kept across a hold.
-  const left = useRef({ at: -1, ms: 0 })
   useEffect(() => {
     if (!clock || clock.at !== at || holding || finishing) return
     if (left.current.at !== at) left.current = { at, ms: clock.total * 1000 }
@@ -1725,7 +1730,7 @@ const FOOT = {
 /** A tag's stamp held in the hand: printed with a picture from the tag's own notes when one fits (picturesOf), else a painting the app ships. */
 const tagStamp = (f: Facts, tag: { name: string; n: number; ids?: string[] }, at: number | undefined): React.JSX.Element => {
   const own = f.pictures.find((one) => tag.ids?.includes(one.id))
-  return <Held by={7} className="mx-auto w-[min(100%,16em)]"><SeriesStamp period={f.period} from={f.from} words="" at={at} tag={{ name: tag.name, count: tag.n, unit: tag.n === 1 ? 'note' : 'notes', picture: own ? { src: own.stored ?? own.src, title: own.title } : null }} /></Held>
+  return <Held by={7} className="mx-auto w-[min(100%,16em)]"><CoilStamp at={at} className="" postDay={dayjs(f.from).format('D MMM').toUpperCase()} name={tag.name} count={tag.n} unit={tag.n === 1 ? 'note' : 'notes'} picture={own ? { src: own.stored ?? own.src, title: own.title } : null} /></Held>
 }
 /** A public-domain painting the app ships, in place of a drawing (the owner, 3 Dec: "tacky artwork ... just using the art pieces you already have access to"). */
 const ink = (seed: string, className: string): React.JSX.Element => <Painting seed={seed} className={className} />
@@ -1772,8 +1777,9 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
           {/* A first week with little in it still has Hal AI's read of what there was, set apart as Hal AI's. */}
           {f.drafts.length > 0 && <div data-wrap-quiet-drafts className="mt-[1.6em]"><DraftWeeks f={f} /></div>}
         </>,
-        // One small stamp with no numeral: the issue still came, there was little in it. No ceremony.
-        b: <div className="my-auto grid place-items-center"><SeriesStamp period={f.period} from={f.from} words={spanSaid(f)} blank mark={false} className="w-[38%]" /></div>
+        // The issue's own stamp, small (digest-prints.tsx, as the cover's is), never a plain field with type on it (the
+        // owner, 16 Dec: "this is ugly, i gave you better examples"): the issue still came, there was little in it.
+        b: <div className="my-auto grid place-items-center"><div className="w-[min(62%,15em)] rotate-[-0.8deg]"><IssueStamp period={f.period} from={f.from} picture={f.pictures[0] && { src: f.pictures[0].stored ?? f.pictures[0].src, title: f.pictures[0].title }} /></div></div>
       })
     }
     case 'intro': {
@@ -1991,48 +1997,46 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       // already asked for changes here"): the feeling words that came most, each with the line it came from in your
       // hand; which way the month leaned; the day you write on; how long you write; and the same span a year ago.
       // Plain words found in your entries, never a guess or a diagnosis. The year's page, which the owner kept, is as it was.
-      const insights = f.period !== 'year' && read && (read.feelings.length > 0 || read.weekday || read.yearAgo)
       // This time last year is said once: on "What you keep returning to" when that page has it, else here.
       const yearAgo = read?.yearAgo && !(contents.includes('about') && b.about?.lastYear) ? read.yearAgo : null
-      const lifts = read?.feelings.filter((one) => one.lifts) ?? []
-      const weighs = read?.feelings.filter((one) => !one.lifts) ?? []
+      const wrote = `${plural(j.days, 'day')} ${spanWord(f)}.${j.run.n >= 2 ? ` The longest run was ${num(j.run.n)} days in a row, ${dayFull(j.run.from)} to ${dayFull(j.run.to)}.` : ''}${read?.weekday ? ` ${read.weekday.name}s were your day: ${num(read.weekday.n)} of them.` : ''}${read?.perDay ? ` About ${plural(read.perDay, 'word')} an entry${read.fullest && read.fullest.words > read.perDay * 1.6 ? `, most on ${dayFull(read.fullest.day)} (${num(read.fullest.words)})` : ''}.` : ''}`
+      // A week and a month are a page of a planner, as wide as the page (digest-planner.tsx).
+      if (f.period !== 'year') {
+        const lifts = read?.feelings.filter((one) => one.lifts) ?? []
+        const weighs = read?.feelings.filter((one) => !one.lifts) ?? []
+        const top = read?.feelings[0]
+        return sheet({
+          ratio: '1fr',
+          a: <>
+            <div className="grid items-end gap-x-[2em] gap-y-[0.5em] @xl:grid-cols-[auto_minmax(0,1fr)]">
+              <Heading title="What your journal says" wash={WASH.ochre} />
+              <p className="m-0 text-pretty @xl:text-right" style={{ ...ROLE.small, lineHeight: 1.45 }}>You wrote in your journal on {wrote}</p>
+            </div>
+            <Planner period={f.period} from={f.from} days={plannerDays(f)} at={accent}
+              note={top ? { text: cut(top.line, 90), day: top.day, said: `“${top.word}”, ${times(top.n)}` } : j.first ? { text: cut(j.first.line, 90), day: j.first.day, said: j.last ? 'The first line' : 'Its one day' } : null}
+              beside={<>
+                {(lifts.length > 0 || weighs.length > 0) && read && <p className="m-0 text-pretty" style={ROLE.body}>
+                  {read.lean.lifts > read.lean.weighs * 1.5 ? 'It leaned light: ' : read.lean.weighs > read.lean.lifts * 1.5 ? 'It leaned heavy: ' : 'It held about even: '}
+                  {/* Never a figure of nothing (work list 311: "against 0 like “tired”"): a side with none is said in words. */}
+                  {read.lean.lifts ? <>{num(read.lean.lifts)} {read.lean.lifts === 1 ? 'word' : 'words'} like {lifts.slice(0, 2).map((one) => `“${one.word}”`).join(' and ')}</> : 'nothing like “glad”'}
+                  {read.lean.weighs ? <>, against {num(read.lean.weighs)} like {weighs.slice(0, 2).map((one) => `“${one.word}”`).join(' and ')}</> : <>, and nothing like “tired” or “anxious”</>}.
+                </p>}
+                {yearAgo && <p className="m-0 mt-[0.4em] text-pretty" style={ROLE.small}>This time last year: {plural(yearAgo.days, 'day')} written{yearAgo.word ? `, and the feeling that came most was “${yearAgo.word}”` : ''}.</p>}
+              </>} />
+          </>
+        })
+      }
       return sheet({
-        ratio: insights ? '0.95fr 1.05fr' : undefined,
         a: <>
-          <Heading title={insights ? 'What your journal says' : 'The journal, first line to last'} wash={WASH.ochre} />
+          <Heading title="The journal, first line to last" wash={WASH.ochre} />
           <div className="text-pretty" style={{ ...ROLE.body, lineHeight: 1.55, color: 'var(--wp-quiet)' }}>
             <DropCap letter="Y" />
-            ou wrote in your journal on {plural(j.days, 'day')} {spanWord(f)}.{j.run.n >= 2 ? ` The longest run was ${num(j.run.n)} days in a row, ${dayFull(j.run.from)} to ${dayFull(j.run.to)}.` : ''}{read?.weekday ? ` ${read.weekday.name}s were your day: ${num(read.weekday.n)} of them.` : ''}{read?.perDay ? ` About ${plural(read.perDay, 'word')} an entry${read.fullest && read.fullest.words > read.perDay * 1.6 ? `, most on ${dayFull(read.fullest.day)} (${num(read.fullest.words)})` : ''}.` : ''}
+            ou wrote in your journal on {wrote}
           </div>
-          {/* The span's weather, day by day: the days page has the torn calendar of every day written, so the journal's
-              own is the days its words leaned light or heavy (moods over time, the owner's 20 Nov ask), never a second
-              torn calendar one page from the first. */}
-          {f.period === 'year' ? <JournalDays f={f} wash={WASH.ochre} /> : <MoodDays f={f} wash={WASH.ochre} at={accent} />}
-          {/* The horizon over the insights: its water flows and its sun glows (the owner, 26 Nov: "the water is not flowing
-              neither is the sun glowing"). It sits under the day grid, so the left half is not bare under it (the 13 Dec walk). */}
-          {/* A month's calendar takes the column to its foot, so the horizon is the week's alone: under a month of
-              squares a person can read, the two cannot share the column (the owner, 16 Dec, of the squares: "could look better").
-              On the week it is a wider strip (2 to 1, not 4 to 3): the taller squares and their key take about 60 px
-              more of the column, and a page that runs past its foot shrinks all its words to fit (useFitted). */}
-          {insights && f.period === 'week' && <div data-wrap-journal-horizon className="mt-auto w-[82%] pt-[1.4em] [&_img]:aspect-[2/1]">{ink(`journal:${f.from}`, 'w-full')}</div>}
+          <JournalDays f={f} wash={WASH.ochre} />
         </>,
-        drawing: f.period === 'year' ? ink(`journal:${f.from}`, 'w-[80%]') : undefined,
-        b: insights && read ? <div data-wrap-journal-insight className="my-auto space-y-[1.3em]">
-          {read.feelings.slice(0, yearAgo ? 2 : 3).map((one) => (
-            <div key={one.word}>
-              <Label>“{one.word}”, {times(one.n)}</Label>
-              <Hand text={cut(one.line, 120)} className="mt-[0.3em] text-[1.55em] leading-[1.22] text-pretty" />
-              <p className="m-0 mt-[0.15em]" style={ROLE.small}>{dayFull(one.day)}</p>
-            </div>
-          ))}
-          {(lifts.length > 0 || weighs.length > 0) && <p className="m-0 text-pretty" style={ROLE.lead}>
-            {read.lean.lifts > read.lean.weighs * 1.5 ? 'It leaned light: ' : read.lean.weighs > read.lean.lifts * 1.5 ? 'It leaned heavy: ' : 'It held about even: '}
-            {/* Never a figure of nothing (work list 311: "against 0 like “tired”"): a side with none is said in words. */}
-            {read.lean.lifts ? <>{num(read.lean.lifts)} {read.lean.lifts === 1 ? 'word' : 'words'} like {lifts.slice(0, 2).map((one) => `“${one.word}”`).join(' and ')}</> : 'nothing like “glad”'}
-            {read.lean.weighs ? <>, against {num(read.lean.weighs)} like {weighs.slice(0, 2).map((one) => `“${one.word}”`).join(' and ')}</> : <>, and nothing like “tired” or “anxious”</>}.
-          </p>}
-          {yearAgo && <p className="m-0 text-pretty" style={ROLE.body}><span style={ROLE.label}>This time last year </span><br />{plural(yearAgo.days, 'day')} written{yearAgo.word ? <>, and the feeling that came most was “{yearAgo.word}”</> : null}.</p>}
-        </div> : <div className="my-auto space-y-[1.8em]">
+        drawing: ink(`journal:${f.from}`, 'w-[80%]'),
+        b: <div className="my-auto space-y-[1.8em]">
           {j.first && <div>
             <div><Label>{j.last ? 'The first line' : 'Its one day'}, {dayFull(j.first.day)}</Label></div>
             <Hand text={cut(j.first.line, 110)} className="mt-[0.4em] text-[1.9em] leading-[1.22] text-pretty" />
@@ -2808,62 +2812,25 @@ function DraftWeeks({ f }: { f: Facts }): React.JSX.Element {
 }
 
 /**
- * The journal's days as the digest's own wall calendar (wrap-series DayGrid, the days page's): how each day's words
- * leaned, and the weather it kept (the owner, 20 Nov, moods over time; 8 Dec, the weather). The owner, 16 Dec, of
- * small squares with the date in the middle, the weather drawn over it and the fill under it: "could look better".
- * So each thing has its own place in the square and none touches another: the date in the top left corner, the
- * weather in the top right, and the lean as a chip along the foot. A day not written has its date and nothing else.
- * The key under the grid names, in words, every chip and every mark this span shows, and only those: a row for the
- * words, a row for the weather, a row for the days.
+ * Each day of a week or a month as the planner prints it: whether the journal was written, which way its words leaned, the
+ * weather it kept (never a day still to come), your line from it and a picture of yours from it. Of two pictures from one
+ * day it takes the later, the film and the reel a page away the first, so the two pages do not show the same one.
  */
-function MoodDays({ f, wash, at }: { f: Facts; wash: string; at?: number }): React.JSX.Element {
+function plannerDays(f: Facts): PlannerDay[] {
   const moods = new Map(f.book.journal.insight.moods.map((one) => [one.day, one]))
   const skies = new Map((f.skies ?? []).map((one) => [one.day, one.sky]))
-  const heavy = 'color-mix(in srgb, var(--wp-ink) 62%, transparent)'
-  // How a day's words leaned, as the chip in its square: in the key's order. `words` follow the key's "Words"; `said` stands alone.
-  const LEAN = {
-    lifts: { words: 'like “glad”', said: 'words like “glad”', fill: { background: wash } },
-    weighs: { words: 'like “tired”', said: 'words like “tired”', fill: { background: heavy } },
-    both: { words: 'both', said: 'words like “glad” and words like “tired”', fill: { background: `linear-gradient(135deg, ${wash} 50%, ${heavy} 50%)` } },
-    neither: { words: 'neither', said: 'written, with neither kind of word', fill: { boxShadow: `inset 0 0 0 1.5px ${wash}` } }
-  } as const satisfies Record<string, { words: string; said: string; fill: CSSProperties }>
-  type Lean = keyof typeof LEAN
-  const leanOf = (day: string): Lean | null => {
-    const one = moods.get(day)
-    return !one ? null : one.lifts && one.weighs ? 'both' : one.lifts ? 'lifts' : one.weighs ? 'weighs' : 'neither'
-  }
-  // The key is read off the squares the grid draws (a month's whole month, a week's seven days), so it never names a mark that is not there.
-  const first = f.period === 'week' ? dayjs(f.from) : dayjs(f.from).startOf('month')
-  const days = Array.from({ length: (f.period === 'week' ? dayjs(f.to) : first.endOf('month')).diff(first, 'day') + 1 }, (_, i) => dayKey(first.add(i, 'day')))
+  const wrote = new Set(f.book.journal.written)
+  const pictures = new Map(f.pictures.filter((one) => one.at).map((one) => [dayKey(one.at), { src: one.stored ?? one.src, title: one.title }]))
   const today = dayKey()
-  const leans = (Object.keys(LEAN) as Lean[]).filter((lean) => days.some((day) => leanOf(day) === lean))
-  // The weather a day kept, never a forecast: a day still to come shows none.
-  const skyOf = (day: string): DaySky['sky'] | undefined => (day > today ? undefined : skies.get(day))
-  const weather = (Object.keys(SKY_WORD) as DaySky['sky'][]).filter((sky) => days.some((day) => skyOf(day) === sky))
-  const chip = 'block h-[0.8em] w-[1.3em] rounded-[2px]'
-  const marks: [string, ReactNode][] = [
-    ...(leans.length ? [['Words', leans.map((lean) => <DayMark key={lean} kind={lean} words={LEAN[lean].words}><span className={chip} style={LEAN[lean].fill} /></DayMark>)] as [string, ReactNode]] : []),
-    ...(weather.length ? [['Weather', weather.map((sky) => <DayMark key={sky} kind={sky} words={SKY_WORD[sky]}><SkyMark sky={sky} ink="var(--wp-ink)" className="size-[1.2em]" /></DayMark>)] as [string, ReactNode]] : [])
-  ]
-  return (
-    // In a column too narrow for a date and the weather side by side (seven squares under 24em: a 620px window), a day
-    // is a taller square and reads down: its date, the weather under it, then its colour. Kept on one row there, the
-    // weather sat on every two-figure date (the week's dark walk at 620, 16 Dec: "the weather is over the date").
-    <div data-wrap-moods className="@container mt-[1.2em] max-w-[26em]">
-      <Label className="mb-[0.7em]">Day by day</Label>
-      <DayGrid from={f.from} to={f.to} period={f.period} at={at} bare="not written" marks={marks} cell="@max-[24em]:aspect-[1/1.3]" day={(day) => {
-        const lean = leanOf(day)
-        const sky = skyOf(day)
-        return {
-          on: !!lean, 'data-mood-day': day, 'data-mood-lean': lean ?? undefined,
-          held: <>
-            {sky && <span data-wrap-sky={sky} className="absolute top-[0.3em] right-[0.35em] grid @max-[24em]:top-[1.7em] @max-[24em]:right-auto @max-[24em]:left-[0.42em]" title={SKY_WORD[sky]}><SkyMark sky={sky} ink="var(--wp-ink)" className="size-[0.95em]" /></span>}
-            {lean && <span data-mood-fill className="absolute inset-x-[0.35em] top-[1.7em] bottom-[0.35em] rounded-[2px] @max-[24em]:top-[2.9em]" style={LEAN[lean].fill} title={`${dayFull(day)}: ${LEAN[lean].said}`} />}
-          </>
-        }
-      }} />
-    </div>
-  )
+  const first = f.period === 'week' ? dayjs(f.from) : dayjs(f.from).startOf('month')
+  return Array.from({ length: f.period === 'week' ? 7 : first.daysInMonth() }, (_, i) => {
+    const day = dayKey(first.add(i, 'day'))
+    const one = moods.get(day)
+    return {
+      day, written: wrote.has(day), sky: day > today ? undefined : skies.get(day), line: f.book.dayLines[day], picture: pictures.get(day) ?? null,
+      lean: !one ? null : one.lifts && one.weighs ? 'both' : one.lifts ? 'lifts' : one.weighs ? 'weighs' : 'neither'
+    }
+  })
 }
 
 /** The journal's days as a strip of small squares, a month to a row: a day written in is filled in the wash. */

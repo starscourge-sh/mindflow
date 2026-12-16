@@ -64,7 +64,6 @@ const ALLOWED: [file: string, bit: string, why: string][] = [
   ['src/renderer/src/components/haligtree/note-window.tsx', ':${trail.length}', 'a React key'],
   ['src/renderer/src/components/haligtree/permissions.tsx', '${given}/${shown.length}', 'an attribute read by the probes, not shown'],
   ['src/renderer/src/components/haligtree/span-strip.tsx', 'repeat(${days.length}', 'a CSS grid column count'],
-  ['src/renderer/src/components/haligtree/wrap-series.tsx', '${total}', "a drawing's viewBox"],
   ['src/renderer/src/components/haligtree/wrap-stamp.tsx', '${sun.size}%', 'a CSS size'],
   ['src/renderer/src/lib/docx.ts', 'rLink${links.length}', 'an id inside an exported Word file'],
 ]

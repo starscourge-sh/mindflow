@@ -640,7 +640,7 @@ function Mark({ words }: { words: PillWords }): React.JSX.Element {
           style={{ transition: still() ? undefined : 'stroke-dasharray 900ms cubic-bezier(0.42, 0, 0.58, 1)' }} />
       </svg>
       {/* The card's large number, small: its face, weight and colour, so the one that grows out of here is the same number. */}
-      <span data-pill-number className="relative flex flex-col items-center font-heading leading-none font-semibold tabular-nums" style={{ fontSize: size, color: numberInk ?? warm ?? 'var(--foreground)', letterSpacing: shown.length >= 3 ? '-0.02em' : undefined }}>
+      <span data-pill-number className="relative flex flex-col items-center font-heading leading-none font-semibold tabular-nums" style={{ fontSize: size, color: numberInk ?? warm ?? 'var(--foreground)', '--number-ink': numberInk ?? warm ?? 'var(--foreground)', letterSpacing: shown.length >= 3 ? '-0.02em' : undefined } as CSSProperties}>
         {days !== null ? <Rolling text={shown} eager up={false} /> : shown}
         {unit && <span data-pill-unit className="mt-px text-[0.5rem] leading-none font-medium text-muted-foreground">{unit}</span>}
       </span>

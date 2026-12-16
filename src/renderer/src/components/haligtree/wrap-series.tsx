@@ -1,16 +1,18 @@
-import { Fragment, useEffect, useId, useRef, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from 'react'
 import { animate, motion, useMotionTemplate, useMotionValue, useTransform, type TargetAndTransition, type Transition } from 'motion/react'
 import { EASE, still } from '@/lib/motion'
 import { pageTurn, paper as paperSound, stamp as stampSound } from '@/lib/sound'
-import { barsOf, issueOf, SPAN_INK } from '@/lib/share-card'
+import { barsOf, SPAN_INK } from '@/lib/share-card'
 import { dayjs, num } from '../../../../main/dates'
 import { barCount, hourName, hourTicks, tickAlign } from '@/lib/hour-chart'
 import { TYPE } from './wrap-look'
 import { RollText } from './wrap-art'
 import { CancelMark, PRESS } from './ink'
+import { BOOK_CORNERS, grooveOn, jointOn, LABEL_EDGE, TURNED_OVER } from './book-box'
 import { paintingCredit } from './scenery'
 import { useTilt } from './tilt'
 import { useFaceDetail } from '@/lib/face-focus'
+import { sameName } from '@/lib/clean-title'
 
 /**
  * The digest as a series of printed things (work list 244, Studio/research/digest-244-plan.md, from the owner's board in
@@ -242,7 +244,7 @@ const caps = (size: string, extra: CSSProperties = {}): CSSProperties => ({ font
  * cancel pressed over its top corner in the page's red, which reads on the stamp's cream and on the page round it in
  * light and in dark alike (black ink off the stamp vanished on the dark page and read as a stray ring, 3 Dec).
  */
-function CoilStamp({ name, count, unit, picture, at, className, postDay }: { name: string; count: number; unit: string; picture?: { src: string; title: string } | null; at?: number; className: string; /** The day in the postmark's rings ("3 DEC"). */ postDay?: string }): React.JSX.Element {
+export function CoilStamp({ name, count, unit, picture, at, className, postDay }: { name: string; count: number; unit: string; picture?: { src: string; title: string } | null; at?: number; className: string; /** The day in the postmark's rings ("3 DEC"). */ postDay?: string }): React.JSX.Element {
   const id = useId().replace(/[^a-z0-9]/gi, '')
   const painting = picture ? null : paintingFor(`tag:${name}`)
   // The name sized to its band; on two lines once one would set too small.
@@ -305,57 +307,6 @@ function CoilStamp({ name, count, unit, picture, at, className, postDay }: { nam
   )
 }
 
-/**
- * The week's stamp (Kokuro 1995, Kitsune 46c, Side Step '26): perforated paper, a field in the cloth with a frame line
- * inside it and engraved hairlines across its foot, the issue's numeral huge with a round full stop, the year's mark in
- * the value corner, the span in small capitals. `blank`: the quiet page's stamp, no numeral. `at`: set down then.
- */
-export function SeriesStamp({ period, from, words, blank = false, at, mark = true, picture, tag, className = '' }: { period: Period; from: string; /** A tag's stamp instead of the span's: a coil stamp with its picture, its count as the value and its name in the title band (CoilStamp). */ tag?: { name: string; count: number; unit: string; picture?: { src: string; title: string } | null }; /** The span, in small capitals at its foot. */ words: string; blank?: boolean; at?: number; /** The postmark, pressed after it lands. */ mark?: boolean; /** One of your pictures, printed in the stamp's field in the cloth's ink, as a stamp's engraving is. */ picture?: { src: string; title: string }; className?: string }): React.JSX.Element {
-  if (tag) return <CoilStamp {...tag} at={at} className={className} postDay={dayjs(from).format('D MMM').toUpperCase()} />
-  const cloth = clothInk(period)
-  const issue = issueOf(period, from)
-  return (
-    <motion.div data-series-stamp={period} className={`relative aspect-[4/5] [container-type:inline-size] ${className}`} style={LIFT} {...setDown(at)}>
-      <svg aria-hidden viewBox="0 0 100 125" className="absolute inset-0 size-full">
-        <defs>
-          <pattern id={`engrave-${period}`} width="2" height="2.4" patternUnits="userSpaceOnUse"><path d="M0 0.6 H2" stroke={PRINT.paper} strokeWidth="0.5" opacity="0.32" /></pattern>
-        </defs>
-        <path d={perforated(100, 125, 13)} fill={PRINT.paper} />
-        <rect x="8" y="8" width="84" height="109" fill={cloth} />
-        <circle cx="70" cy="44" r="24" fill={PRINT.paper} opacity="0.13" />
-        <rect x="8" y="82" width="84" height="35" fill={`url(#engrave-${period})`} />
-        <rect x="11.5" y="11.5" width="77" height="102" fill="none" stroke={PRINT.paper} strokeWidth="0.6" opacity="0.85" />
-      </svg>
-      {/* A real stamp's picture (the owner's references: postage stamps with public-domain art and a big numeral; the
-          owner, 2 Dec, on the flat field with a pale disc: "tacky"): one of your pictures printed in two inks, its
-          darks in the cloth and its lights the paper, cropped round its faces, fine engraving lines over it, and the
-          cloth deepening at its foot so the numeral and the words stay legible. */}
-      {picture && <div aria-hidden data-series-stamp-picture className="absolute top-[6.4%] right-[8%] bottom-[6.4%] left-[8%] overflow-hidden" style={{ background: PRINT.paper }}>
-        <Detail src={picture.src} title={picture.title} zoom={1.15} className="size-full [&_img]:[filter:grayscale(1)_contrast(1.25)_brightness(1.08)]" />
-        <span className="absolute inset-0 mix-blend-screen" style={{ background: cloth }} />
-        <span className="absolute inset-0" style={{ background: `linear-gradient(180deg, color-mix(in srgb, ${cloth} 70%, transparent) 0%, transparent 26%, transparent 42%, color-mix(in srgb, ${cloth} 92%, transparent) 78%)` }} />
-        <span className="absolute inset-0 opacity-30" style={{ backgroundImage: `repeating-linear-gradient(0deg, ${PRINT.paper} 0 0.5px, transparent 0.5px 2.4px)` }} />
-        <span className="absolute inset-[4%] border" style={{ borderColor: `color-mix(in srgb, ${PRINT.paper} 85%, transparent)` }} />
-      </div>}
-      <div className="absolute inset-[12%_14%_12%_14%] flex flex-col" style={{ color: PRINT.paper }}>
-        <div className="flex items-start justify-between">
-          <span style={caps('6.5cqw')}>Haligtree</span>
-          <span style={{ fontFamily: TYPE.display, fontSize: '13cqw', lineHeight: 0.8 }}>{yearMark(from)}</span>
-        </div>
-        {!blank && <p className="m-0 mt-auto tabular-nums" style={{ fontFamily: TYPE.display, fontSize: '50cqw', lineHeight: 0.8, letterSpacing: '-0.02em' }}>
-          {issue}<span aria-hidden className="ml-[0.04em] inline-block size-[0.14em] rounded-full align-baseline" style={{ background: PRINT.paper }} />
-        </p>}
-        <p className={`m-0 ${blank ? 'mt-auto' : 'mt-[5cqw]'}`} style={caps('7.5cqw')}>{period === 'week' ? `Week No. ${issue}` : period === 'month' ? `No. ${issue}` : 'The year'}</p>
-        <p className="m-0 mt-[1.6cqw]" style={caps('5.4cqw', { fontWeight: 600 })}>{words}</p>
-      </div>
-      {/* Pressed over the field's sun, right of the numeral, its cancel lines running off the right edge: across the
-          picture and the edge, never over a word. */}
-      {/* Pressed on the stamp's own top right corner, rings only: the cancel lines that ran off into the page read as a stray. */}
-      {mark && <Postmark at={at === undefined ? undefined : at + 0.3} tilt={12} seed={7} label={dayjs(from).format('D MMM').toUpperCase()} className="top-[2%] right-[-10%] w-[44%] opacity-90" />}
-    </motion.div>
-  )
-}
-
 /** A detail of one of your pictures, never the whole image (MUMO's crops, "Sometimes we are too sad"). */
 export function Detail({ src, title, focus: asked = '50% 32%', zoom: near = 2.1, className = '' }: { src: string; title: string; focus?: string; zoom?: number; className?: string }): React.JSX.Element {
   // Leaned in on the faces the Mac finds (lib/face-focus.ts), never through them; a picture with none is shown less
@@ -400,24 +351,45 @@ export function MonthSheet({ from, days }: { from: string; /** Days written on, 
   )
 }
 
-/** Plain cloth spines in a few muted inks (R163's rust, greys and charcoal), each with the ink its title is set in. */
-const SPINES = [{ cloth: '#9c4421', ink: '#f6eee2' }, { cloth: '#bcb8b1', ink: '#1f1c19' }, { cloth: '#2b2927', ink: '#efe8dc' }, { cloth: '#d1cdc6', ink: '#1f1c19' }, { cloth: '#5c564f', ink: '#f3ece0' }]
-/** The book turned to face you: charcoal cloth, cream ink, as R163's. */
-const BOOK = { cloth: '#242220', ink: '#eee7da' }
+/** The spines' bookcloths: rust, stone, bottle green, navy and ochre, no two books the same size, as a real shelf has. */
+const SPINES = [{ cloth: '#8f3d22', w: 2.35, h: 12.6 }, { cloth: '#b9b2a4', w: 2, h: 11.7 }, { cloth: '#2f4638', w: 2.7, h: 12.3 }, { cloth: '#26374f', w: 2.15, h: 11.3 }, { cloth: '#b3873c', w: 2.45, h: 12.1 }]
+/** The book turned to face you: charcoal cloth, as R163's. */
+const BOOK = '#2b2825'
+/** A book's cloth and the foil a binder would pick for it (shelf.css .mf-book-case, the Settings book's own). */
+const bound = (cloth: string): CSSProperties => ({ '--mf-cloth': cloth, '--mf-weave': '4px' }) as CSSProperties
 /** A title kept whole: cut only past 70 letters, and then at a word. */
 const whole = (title: string): string => (title.length > 70 ? `${title.slice(0, 69).replace(/\s+\S*$/, '')}…` : title)
 
-/** A title down a spine, read top to bottom, sized to fit whole: one column, or two broken at a word when it is long. */
-function SpineTitle({ title, along }: { title: string; along: number }): React.JSX.Element {
+/**
+ * A cloth spine, made of the app's own book's parts (book-box.tsx, shelf.css): woven cloth over a round back, a valley at
+ * each joint, two foil rules at its head and foot, and its title pressed in foil between them, whole, on one line or
+ * two broken at a word. Plain rectangles with a name on them stood beside the one real book (the owner, 16 Dec: "why
+ * only the opened book, looks realistic").
+ */
+function ClothSpine({ title, cloth, h, w, by }: { title: string; cloth: string; h: number; w: number; /** How far its words show: they go as the book comes round. */ by?: { to: number; delay: number } }): React.JSX.Element {
   const text = whole(title)
-  const one = along / (text.length * 0.56)
-  const size = one >= 0.7 ? Math.min(0.95, one) : Math.max(0.58, Math.min(0.78, (2 * along) / (text.length * 0.56)))
-  return <span className="block" style={{ writingMode: 'vertical-rl', fontFamily: TYPE.label, fontWeight: 600, fontSize: `${size}em`, lineHeight: 1.08, height: `${along / size}em`, wordBreak: 'keep-all', overflowWrap: 'normal' }}>{text}</span>
+  const along = h - 2.5
+  const one = along / (text.length * 0.66)
+  const size = one >= 0.66 ? Math.min(1, w * 0.42, one) : Math.max(0.5, Math.min(0.72, (w - 0.75) / 2.2, (1.85 * along) / (text.length * 0.66)))
+  return (
+    <span className="mf-book-case absolute inset-0 block" style={bound(cloth)}>
+      <span data-series-cloth className="mf-book-spine absolute inset-0 flex items-center justify-center overflow-hidden" style={{ borderRadius: '0.5em / 3px' }}>
+        {(['left', 'right'] as const).map((side) => <span key={side} aria-hidden className="absolute inset-y-0 w-[6px]" style={{ [side]: 0, background: jointOn(6, side === 'left' ? 'right' : 'left').background }} />)}
+        <span aria-hidden className="mf-book-spine-rule" style={{ top: '0.55em', insetInline: 6 }} />
+        <span aria-hidden className="mf-book-spine-rule" style={{ bottom: '0.55em', insetInline: 6 }} />
+        <motion.span className="mf-book-spine-words" initial={by ? { opacity: 1 } : false} animate={{ opacity: by ? by.to : 1 }} transition={{ duration: 0.5, ease: EASE, delay: by?.delay ?? 0 }}
+          style={{ fontSize: `${size}em`, lineHeight: 1.08, maxHeight: `${along / size}em`, whiteSpace: one >= 0.66 ? 'nowrap' : 'normal' }}>
+          <span aria-hidden className="mf-book-spine-deboss">{text}</span>
+          <span className="mf-book-spine-title">{text}</span>
+        </motion.span>
+      </span>
+    </span>
+  )
 }
 
 /**
- * The works you kept lines from (the owner, 3 Dec: "yes" to R163, "Favorite books"): a row of plain spines in a few
- * muted inks, each title set whole down its spine, under a thin-ruled heading in small capitals; and among them the
+ * The works you kept lines from (the owner, 3 Dec: "yes" to R163, "Favorite books"): a row of cloth spines in a few
+ * muted inks, each title pressed whole down its spine in foil, under a thin-ruled heading in small capitals; and among them the
  * work you kept most from, turned in depth to face you as a real book is, its spine and the thickness of its pages
  * seen on the turn, its cover drawn: the title, the author, a fine line drawing of the app's own, and how many lines
  * you kept from it, small. The spines rise in, then the book turns once with a paper slide. Motion off: it is there.
@@ -433,21 +405,21 @@ export function Shelf({ books, at }: { books: { title: string; by?: string | nul
     <motion.div key=":book" data-series-face className="relative shrink-0 [transform-style:preserve-3d]" style={{ width: `${W}em`, height: `${H}em` }}
       initial={at === undefined || still() ? false : { rotateY: 86 }} animate={{ rotateY: 22 }} transition={{ duration: 1.1, ease: EASE, delay: turnAt }}>
       {/* The back board, the page block on the fore-edge, and the spine, so the turn shows a book, not a card. */}
-      <span aria-hidden className="absolute inset-0" style={{ background: BOOK.cloth, transform: `translateZ(-${D / 2}em) rotateY(180deg)` }} />
+      <span aria-hidden className="absolute inset-0" style={{ background: BOOK, transform: `translateZ(-${D / 2}em) rotateY(180deg)` }} />
       <span aria-hidden className="absolute top-[0.2em] bottom-[0.2em] block" style={{ left: `${W - 0.08}em`, width: `${D - 0.16}em`, transformOrigin: 'left center', transform: `translateZ(-${D / 2 - 0.08}em) rotateY(-90deg)`, background: 'repeating-linear-gradient(90deg, #f1eadb 0 1px, #ddd3bf 1px 2px)' }} />
-      <span className="absolute top-0 left-0 flex justify-center pt-[0.7em]" style={{ width: `${D}em`, height: `${H}em`, transformOrigin: 'left center', transform: `translateZ(-${D / 2}em) rotateY(-90deg)`, background: `linear-gradient(90deg, rgb(0 0 0 / 0.3), rgb(255 255 255 / 0.08) 40%, rgb(0 0 0 / 0.25)), ${BOOK.cloth}`, color: BOOK.ink }}>
-        {/* Read while the book comes in spine first; turned to face you (22°), the spine is a sliver that cut its title to a
-            stray strip of letters (15 Dec frames), so the title goes as the cover, which carries it, comes round. */}
-        <motion.span className="flex" initial={at === undefined || still() ? false : { opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 0.5, ease: EASE, delay: turnAt + 0.4 }}>
-          <SpineTitle title={top.title} along={H - 1.4} />
-        </motion.span>
+      {/* Read while the book comes in spine first; turned to face you (22°), the spine is a sliver that cut its title to a
+          stray strip of letters (15 Dec frames), so the title goes as the cover, which carries it, comes round. */}
+      <span className="absolute top-0 left-0 block" style={{ width: `${D}em`, height: `${H}em`, transformOrigin: 'left center', transform: `translateZ(-${D / 2}em) rotateY(-90deg)` }}>
+        <ClothSpine title={top.title} cloth={BOOK} h={H} w={D} by={{ to: 0, delay: at === undefined || still() ? 0 : turnAt + 0.4 }} />
       </span>
-      <div data-series-cover className="absolute inset-0 flex flex-col overflow-hidden p-[0.85em]" style={{ transform: `translateZ(${D / 2}em)`, background: `linear-gradient(90deg, rgb(0 0 0 / 0.35), rgb(255 255 255 / 0.06) 3%, transparent 8%, transparent 92%, rgb(0 0 0 / 0.2)), ${BOOK.cloth}`, color: BOOK.ink, boxShadow: '0 1px 0 rgb(255 255 255 / 0.06) inset, 0 0 0 1px color-mix(in srgb, var(--wp-ink) 12%, transparent)' }}>
+      <div data-series-cover className="mf-book-case mf-cloth absolute inset-0 flex flex-col overflow-hidden p-[0.85em] pl-[1.25em]" style={{ ...bound(BOOK), transform: `translateZ(${D / 2}em)`, color: '#eee7da', borderRadius: BOOK_CORNERS, boxShadow: `${TURNED_OVER('right')}, 0 0 0 1px color-mix(in srgb, var(--wp-ink) 12%, transparent)` }}>
         {/* The cover is turned 22° in depth, which prints its far side a few per cent smaller than set: its small print stands a step over the floor so it still reads at the labels' size (round 48: "Mary Shelley" at 6.7 px). */}
-        <span aria-hidden className="absolute inset-0 opacity-30 mix-blend-screen" style={{ backgroundImage: 'var(--wp-grain)', backgroundSize: '90px' }} />
-        <span className="relative text-pretty" style={{ fontFamily: TYPE.label, fontWeight: 600, fontSize: whole(top.title).length > 34 ? '0.78em' : '0.98em', lineHeight: 1.12 }}>{whole(top.title)}</span>
-        {top.by && <span className="relative mt-[0.5em]" style={caps('max(0.68em, var(--wp-floor, 0px))', { opacity: 0.8, letterSpacing: '0.08em' })}>{top.by.length > 32 ? `${top.by.slice(0, 31)}…` : top.by}</span>}
-        <span className="relative my-auto block aspect-[4/3] w-full overflow-hidden"><img src={paintingFor(top.title, top.by).src} alt="" draggable={false} decoding="async" className="block size-full object-cover" /></span>
+        <span aria-hidden className="absolute inset-y-0 left-0 w-[7px]" style={{ background: grooveOn(7, 'right').background }} />
+        <span aria-hidden className="absolute inset-0" style={{ background: 'linear-gradient(105deg, rgb(255 255 255 / 0.1), transparent 45%, rgb(0 0 0 / 0.22))' }} />
+        <span className="mf-book-spine-title text-pretty" style={{ fontFamily: "'Fraunces Variable', Georgia, serif", fontWeight: 700, '--mf-foil-way': '100deg', '--mf-foil-at': 0.35, fontSize: whole(top.title).length > 34 ? '0.8em' : '1.05em', lineHeight: 1.12 } as CSSProperties}>{whole(top.title)}</span>
+        {/* Named after itself (a work whose author was never written down), its name is said once. */}
+        {top.by && !sameName(top.by, top.title) && <span data-series-cover-by className="relative mt-[0.5em]" style={caps('max(0.68em, var(--wp-floor, 0px))', { opacity: 0.8, letterSpacing: '0.08em' })}>{top.by.length > 32 ? `${top.by.slice(0, 31)}…` : top.by}</span>}
+        <span className="relative my-auto block aspect-[4/3] w-full overflow-hidden rounded-[1.5px]" style={{ boxShadow: LABEL_EDGE }}><img src={paintingFor(top.title, top.by).src} alt="" draggable={false} decoding="async" className="block size-full object-cover" /></span>
         <span data-series-cover-count className="relative flex items-baseline gap-[0.35em]">
           <span className="tabular-nums" style={{ fontFamily: TYPE.label, fontWeight: 600, fontSize: 'max(0.68em, var(--wp-floor, 0px))' }}>{num(top.n)}</span>
           <span style={caps('max(0.68em, var(--wp-floor, 0px))', { opacity: 0.75, letterSpacing: '0.08em' })}>{top.n === 1 ? 'line kept' : 'lines kept'}</span>
@@ -456,13 +428,14 @@ export function Shelf({ books, at }: { books: { title: string; by?: string | nul
     </motion.div>
   )
   const row = spines.map((one, i) => {
-    const look = SPINES[i % SPINES.length]
-    // A hairline in the page's ink round each spine and the cover: in the dark look the dark cloths (#2b2927, #242220)
-    // sat on the dark paper (#27231e) with no edge at all, the book gone but for its title.
+    const { cloth, w, h } = SPINES[i % SPINES.length]
+    // A hairline in the page's ink round each spine and the cover: in the dark look a dark cloth sat on the dark paper
+    // with no edge at all, the book gone but for its title. Under it, where it stands, its own shadow.
     return (
-      <motion.div key={one.title} data-series-spine className="flex shrink-0 justify-center pt-[0.8em]" style={{ width: '2.3em', height: '12.6em', background: look.cloth, color: look.ink, boxShadow: 'inset 0 1px 0 rgb(255 255 255 / 0.12), 0 0 0 1px color-mix(in srgb, var(--wp-ink) 12%, transparent), 0 6px 10px -6px rgb(20 12 4 / 0.45)' }}
+      <motion.div key={one.title} data-series-spine className="relative shrink-0" style={{ width: `${w}em`, height: `${h}em` }}
         initial={at === undefined || still() ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: EASE, delay: (at ?? 0) + 0.06 * i }}>
-        <SpineTitle title={one.title} along={11} />
+        <span aria-hidden className="absolute inset-0" style={{ borderRadius: '0.5em / 3px', boxShadow: '0 0 0 1px color-mix(in srgb, var(--wp-ink) 12%, transparent), 0 2px 2px rgb(20 12 4 / 0.4), 3px 5px 8px -2px rgb(20 12 4 / 0.45), 7px 6px 16px -4px rgb(20 12 4 / 0.28)' }} />
+        <ClothSpine title={one.title} cloth={cloth} h={h} w={w} />
       </motion.div>
     )
   })
@@ -500,10 +473,6 @@ export function Painting({ seed, className = '' }: { seed: string; className?: s
   )
 }
 
-/** A day still to come: its square struck through with fine lines, as a printed calendar hatches the days it does not cover, never left bare as a day with nothing written is. */
-const AHEAD = 'repeating-linear-gradient(135deg, color-mix(in srgb, var(--wp-ink) 13%, transparent) 0 1px, transparent 1px 6px)'
-/** The grid's hairline, and the square of an empty lead-in cell. */
-const DAY_RULE = 'color-mix(in srgb, var(--wp-ink) 18%, transparent)'
 /**
  * A day drawn too small to carry its date (a year's twelve months of squares): the calendar's two marks at that size,
  * so a day is one look in a week, a month and a year. Today is ringed in the red its tab has in a month, clear of its
@@ -514,88 +483,6 @@ export const DAY_SMALL = {
   today: { boxShadow: '0 0 0 1px var(--wp-page), 0 0 0 2px var(--wp-red)' },
   ahead: { backgroundImage: 'linear-gradient(135deg, transparent 42%, color-mix(in srgb, var(--wp-ink) 32%, transparent) 42% 58%, transparent 58%)' }
 } as const satisfies Record<string, CSSProperties>
-
-/**
- * A span's days as a paper wall calendar prints them, the one way the digest draws a day that has a date (the board's
- * R023, R082, R130; the owner, 3 Dec, of the days page: "that calendar is tacky, you have ui references", and 16 Dec,
- * of the journal's small squares with the weather drawn over their dates: "could look better"): one hairline grid as
- * wide as its column, the squares meeting on its lines; each day's date small in its top left corner, always there
- * and never under anything; what the day held drawn by its page in the rest of the square (`held`). A day that held
- * something has its date in `ink`, one with nothing in the quiet ink; today's is reversed out of a red tab, and a day
- * still to come is hatched with its date on a clear tab of the paper, so neither reads as a day with nothing written.
- * No date is dimmed: every one is read at full ink. Under the grid, one key in words, a short named row for each kind
- * of mark: the page's own (`marks`), then the days' (a day gone by with nothing, today, the days to come), each only
- * where the span has one. A month hangs from its Monday; a week is its own seven days.
- */
-export function DayGrid({ from, to, period, at, ink = 'var(--wp-ink)', day: read, marks = [], bare, cell = '' }: {
-  from: string; to: string; period: Period; at?: number
-  /** The ink of the date of a day that held something. */
-  ink?: string
-  /** What a day held: `on` when it held anything, and what is drawn in its square, clear of its date. Anything else is set on the square. */
-  day: (day: string) => { on: boolean; held?: ReactNode; [attr: `data-${string}`]: string | number | undefined }
-  /** The page's own marks for the key: a named row of them each ("Weather", then every weather mark with its word). */
-  marks?: [name: string, marks: ReactNode][]
-  /** What the key calls a day gone by that held nothing ("not written"), on a page whose key should name it. */
-  bare?: string
-  /** A class for every day's square: a page whose marks need more room in a narrow column gives the square another shape there. */
-  cell?: string
-}): React.JSX.Element {
-  const start = period === 'week' ? dayjs(from) : dayjs(from).startOf('month')
-  const cells: (string | null)[] = period === 'week' ? [] : Array.from({ length: (start.day() + 6) % 7 }, () => null)
-  const end = period === 'week' ? dayjs(to) : start.endOf('month')
-  for (let d = start; !d.isAfter(end, 'day'); d = d.add(1, 'day')) cells.push(d.format('YYYY-MM-DD'))
-  // The last week is drawn whole, as the first is: left short, the grid's own line colour showed through where its
-  // squares were missing, a grey slab after the month's last day (the month's walk, 16 Dec: three squares after the 31st).
-  while (cells.length % 7) cells.push(null)
-  const today = dayjs().format('YYYY-MM-DD')
-  const date: CSSProperties = { fontFamily: TYPE.display, fontSize: '0.95em', lineHeight: 1.1 }
-  const tab: CSSProperties = { borderBottomRightRadius: '0.45em' }
-  const now: CSSProperties = { ...tab, background: 'var(--wp-red)', color: 'var(--wp-page)' }
-  const later: CSSProperties = { ...tab, background: 'var(--wp-page)', color: 'var(--wp-quiet)' }
-  const days = cells.map((day) => (day ? { day, ...read(day) } : null))
-  const has = { today: cells.includes(today), ahead: cells.some((day) => !!day && day > today), bare: !!bare && days.some((one) => !!one && one.day < today && !one.on) }
-  // The days' own row of the key, in the order they come: gone by, today, still to come.
-  const rows: [string, ReactNode][] = [...marks, ...(has.bare || has.today || has.ahead ? [['Days', <>
-    {has.bare && <DayMark kind="bare" words={bare ?? ''}><span className="block size-[1.05em]" style={{ boxShadow: `inset 0 0 0 1px ${DAY_RULE}` }} /></DayMark>}
-    {has.today && <DayMark kind="today" words="today"><span className="px-[0.42em] pt-[0.1em] pb-[0.06em] tabular-nums" style={{ ...date, ...now }}>{dayjs(today).date()}</span></DayMark>}
-    {has.ahead && <DayMark kind="ahead" words="still to come"><span className="block size-[1.05em]" style={{ backgroundImage: AHEAD, boxShadow: `inset 0 0 0 1px ${DAY_RULE}` }} /></DayMark>}
-  </>] as [string, ReactNode]] : [])]
-  return (
-    <>
-      <div className="grid grid-cols-7">
-        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((one) => <span key={one} className="pb-[0.5em] pl-[0.4em]" style={caps('0.66em', { color: 'var(--wp-quiet)' })}>{one}</span>)}
-      </div>
-      <div data-series-days className="grid grid-cols-7" style={{ border: `1px solid ${DAY_RULE}`, gap: '1px', background: DAY_RULE }}>
-        {days.map((one, i) => {
-          if (!one) return <span key={i} style={{ background: 'var(--wp-page)' }} />
-          const { day, on, held, ...attrs } = one
-          const ahead = day > today
-          return (
-            <motion.span key={day} data-day={day} data-day-when={ahead ? 'ahead' : day === today ? 'today' : undefined} {...attrs} className={`relative block aspect-[1/0.86] overflow-hidden ${cell}`} style={{ backgroundColor: 'var(--wp-page)', backgroundImage: ahead ? AHEAD : undefined }}
-              initial={at === undefined || still() || !on ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4, ease: EASE, delay: (at ?? 0) + (i % 7) * 0.03 }}>
-              {/* The date keeps one box in every square: its corner, its size and its inset never change with what the day held. */}
-              <span data-day-date className="absolute top-0 left-0 px-[0.42em] pt-[0.26em] pb-[0.16em] tabular-nums" style={{ ...date, ...(day === today ? now : ahead ? later : { color: on ? ink : 'var(--wp-quiet)' }) }}>{dayjs(day).date()}</span>
-              {held}
-            </motion.span>
-          )
-        })}
-      </div>
-      {/* Each kind of mark on its own short line, its name leading it in the page's ink once there is more than one kind
-          (eleven marks run together wrapped into three lines with no order to them). The names are plain words, not
-          small capitals: the grid's own label over it is the one heading here. */}
-      {rows.length > 0 && (
-        <div data-series-days-key className="mt-[0.7em] grid items-start gap-x-[0.9em] gap-y-[0.35em] text-[0.74em] leading-[1.3]" style={{ gridTemplateColumns: rows.length > 1 ? 'auto minmax(0, 1fr)' : 'minmax(0, 1fr)', color: 'var(--wp-quiet)' }}>
-          {rows.map(([name, of]) => (
-            <Fragment key={name}>
-              {rows.length > 1 && <span style={{ color: 'var(--wp-ink)' }}>{name}</span>}
-              <span className="flex flex-wrap items-center gap-x-[1.2em] gap-y-[0.3em]">{of}</span>
-            </Fragment>
-          ))}
-        </div>
-      )}
-    </>
-  )
-}
 
 /** One entry of a day grid's key: the mark as it is drawn in a square, then its words. `kind` names what it is the key of. */
 export function DayMark({ kind, words, children }: { kind: string; words: string; children: ReactNode }): React.JSX.Element {

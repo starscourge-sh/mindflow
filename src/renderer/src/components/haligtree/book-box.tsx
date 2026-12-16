@@ -107,7 +107,7 @@ export const BOOK_CORNERS = '2px 5px 5px 2px'
  * light. At the shelf's size 4px: a dark line of 2.75px and a lip of 1.25px.
  */
 const grooveOf = (wide: number): number => Math.max(4, Math.round(wide * 0.036))
-const grooveOn = (wide: number, way: 'right' | 'left'): { background: string; lip: number } => {
+export const grooveOn = (wide: number, way: 'right' | 'left'): { background: string; lip: number } => {
   const lip = wide >= 7 ? 2 : 1.25
   const floor = wide - lip
   return {
@@ -119,7 +119,7 @@ const grooveOn = (wide: number, way: 'right' | 'left'): { background: string; li
  * The same valley seen from the spine, at each of its edges: the board's edge as a lit lip at the very edge, then the
  * channel, then the spine's rounded back rising out of it.
  */
-const jointOn = (wide: number, way: 'right' | 'left'): { background: string; lip: number } => {
+export const jointOn = (wide: number, way: 'right' | 'left'): { background: string; lip: number } => {
   const lip = wide >= 6 ? 1.5 : 1.25
   return {
     lip,
@@ -136,10 +136,10 @@ export function labelOf({ wide, high }: Pick<BookSize, 'wide' | 'high'>): { top:
   return { top: edge, left, wide: wide - left - edge, high: high - 2 * edge }
 }
 /** The cloth turned over each board's edges, seen on its face: a hair lighter at the head and fore-edge, darker at the foot. */
-const TURNED_OVER = (fore: 'right' | 'left'): string =>
+export const TURNED_OVER = (fore: 'right' | 'left'): string =>
   `inset ${fore === 'right' ? -1 : 1}px 0 0 rgb(255 255 255 / 0.14), inset 0 1px 0 rgb(255 255 255 / 0.12), inset 0 -1px 0 rgb(0 0 0 / 0.2)`
 /** A paper label's edge on cloth: a hairline where it is cut, and the least shadow, as it lies flat, pasted down. */
-const LABEL_EDGE = '0 0 0 0.5px rgb(50 30 10 / 0.42), 0 0.5px 1.5px rgb(0 0 0 / 0.3)'
+export const LABEL_EDGE = '0 0 0 0.5px rgb(50 30 10 / 0.42), 0 0.5px 1.5px rgb(0 0 0 / 0.3)'
 
 /**
  * Where the light comes from: above, a little to the right and in front, as a window over your shoulder. A unit

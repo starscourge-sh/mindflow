@@ -4287,8 +4287,10 @@ html[data-sticky-window][data-tint] { --mf-pill-dot: oklch(0.7 0.13 var(--mf-tin
    words come most of the way to the ink, as on quick capture's glass. Pressed, its card starts as that tint and is whole
    paper before it has left the disc (desk-pill.tsx `--grow-paper`). Reduce Transparency: no data-glass, whole paper. */
 html[data-glass] [data-desk-pill].mf-glance:not([data-handover]) {
-  background-color: color-mix(in oklab, var(--mf-float, var(--popover)) 72%, transparent);
+  background-color: color-mix(in oklab, var(--mf-float, var(--popover)) 78%, transparent);
 }
+/* A coloured number (a goal's) keeps its hue, deepened toward the ink: over a dark desktop the glass is darker than paper. */
+html[data-glass] [data-desk-pill] [data-pill-number] { color: color-mix(in oklab, var(--number-ink, var(--foreground)) 45%, var(--foreground)) !important; }
 html[data-glass] [data-desk-pill] .text-muted-foreground { color: color-mix(in oklab, var(--muted-foreground) 40%, var(--foreground)); }
 html[data-glass] #root[data-growing] :is([data-goal-card], [data-goals-sticky]).mf-glance { background-color: color-mix(in oklab, var(--mf-float, var(--popover)) var(--grow-paper, 100%), transparent); }
 /* Paper prints everything flat: no shadow, its hairline only (data-flat is set by the worn look). */

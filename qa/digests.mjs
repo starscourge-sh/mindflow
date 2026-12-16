@@ -439,12 +439,12 @@ const dayByDay = () => h.evaluate(() => {
     if (lean) shown.add(lean)
     if (sky) shown.add(sky.getAttribute('data-wrap-sky'))
     if (when !== 'past') shown.add(when)
-    else if (!lean && cell.hasAttribute('data-day')) shown.add('bare')
+    else if (!cell.hasAttribute('data-held')) shown.add('bare')
     // How the square looks apart from its number and its weather: its own ground, its fill, its date's ink and tab.
     looks.push({ day, when, look: [fillOf(cell), getComputedStyle(cell).opacity, fill ? fillOf(fill) : '', dateEl === cell ? getComputedStyle(cell).color : `${getComputedStyle(dateEl).color} ${fillOf(dateEl)}`].join(' | ') })
   }
   const key = root.innerText.replace(/\s+/g, ' ')
-  const WORDS = { lifts: /like “glad”/, weighs: /like “tired”/, both: /\bboth\b/, neither: /\bneither\b/, bare: /not written/, today: /\btoday\b/, ahead: /to come/, sun: /sunny/, cloud: /cloudy/, rain: /rainy/, storm: /stormy/, snow: /snowy/ }
+  const WORDS = { lifts: /like “glad”/, weighs: /like “tired”/, both: /\bboth\b/, bare: /not written/, today: /\btoday\b/, ahead: /to come/, sun: /sunny/, cloud: /cloudy/, rain: /rainy/, storm: /stormy/, snow: /snowy/ }
   const unnamed = [...shown].filter((kind) => !WORDS[kind]?.test(key))
   const extra = [...root.querySelectorAll('[data-day-key]')].map((one) => one.getAttribute('data-day-key')).filter((kind) => !shown.has(kind))
   // Today, and each day still to come, never drawn as a day gone by is: a day to come as a day with nothing written, today as any other.
@@ -502,6 +502,36 @@ const yearDays = () => h.evaluate(() => {
 // into. Who you met: faces
 // standing clear of each other round the word, which says who one is when pointed at, and the span again when left.
 const objectPages = async (kind, said) => {
+  // The shelf (the owner, 16 Dec: "why only the opened book, looks realistic"): every spine is bound as the turned book
+  // is, in cloth with foil, its whole title inside it; and a work named for its speaker says the name once.
+  if (kind === 'reading' && await h.locator('[data-wrap-room] [data-series-shelf]').count()) {
+    const shelf = await h.evaluate(() => {
+      const spines = [...document.querySelectorAll('[data-wrap-room] [data-series-spine]')].map((one) => {
+        const cloth = one.querySelector('[data-series-cloth]'), words = one.querySelector('.mf-book-spine-title')
+        const [box, at] = [cloth?.getBoundingClientRect(), words?.getBoundingClientRect()]
+        return { title: words?.textContent, bound: !!cloth && getComputedStyle(cloth).backgroundImage.includes('url(') && getComputedStyle(words).backgroundImage.includes('gradient'), whole: !!at && at.top >= box.top && at.bottom <= box.bottom && at.left >= box.left && at.right <= box.right }
+      })
+      const cover = document.querySelector('[data-wrap-room] [data-series-cover]')
+      const name = cover.querySelector('.mf-book-spine-title')?.textContent.trim().toLowerCase()
+      return { spines, twice: cover.querySelector('[data-series-cover-by]')?.textContent.trim().toLowerCase() === name }
+    })
+    check(`${said}: every book on the shelf is bound in cloth and foil, its title whole, and the turned one names itself once`, shelf.spines.every((one) => one.bound && one.whole) && !shelf.twice, JSON.stringify(shelf))
+  }
+  // The journal as a planner (the owner's three planner pictures, 16 Dec): each day's own picture or line is in its
+  // square, nothing hangs past it, and under a week the arrow's tip is in the square of the day the line is from.
+  if (kind === 'journal' && await h.locator('[data-wrap-room] [data-planner]').count()) {
+    const page = await h.evaluate(() => {
+      const root = document.querySelector('[data-wrap-room] [data-planner]')
+      const wide = root.getBoundingClientRect().width / document.querySelector('[data-wrap-room] [data-wrap-stage]').getBoundingClientRect().width
+      const held = [...root.querySelectorAll('[data-held]')]
+      const bare = held.filter((one) => !one.querySelector('[data-planner-picture], [data-planner-line], .mf-planner-lean') && !one.matches('[data-day-when="today"]')).map((one) => one.getAttribute('data-day'))
+      const cut = [...root.querySelectorAll('[data-planner-line]')].filter((one) => one.offsetParent && one.scrollHeight > one.clientHeight + 3).map((one) => one.textContent)
+      const arrow = root.querySelector('[data-planner-arrow]')?.getBoundingClientRect()
+      const grid = root.querySelector('[data-series-days]').getBoundingClientRect()
+      return { wide, held: held.length, bare, cut, pictures: root.querySelectorAll('[data-planner-picture]').length, arrow: arrow ? { into: arrow.top < grid.bottom, x: arrow.left + arrow.width * 0.25 } : null }
+    })
+    check(`${said}: the journal is a planner page as wide as the page, with a picture or a line in its days and none cut`, page.wide > 0.97 && page.held > 0 && page.bare.length <= 1 && !page.cut.length && (!page.arrow || page.arrow.into), JSON.stringify(page))
+  }
   if (kind === 'days' && await h.locator('[data-wrap-room] [data-series-reel]').count()) {
     const rows = h.locator('[data-reel-day] button')
     const n = await rows.count()
@@ -749,6 +779,20 @@ try {
     // Then on through every page with →, each read once its pieces have set down.
     // (Never back with ←: the last page holds the note to write, where ← moves the caret.)
     await wait(3400)
+    // Back a page, it stays there: longer than any page's least time (4 s) and its settling, and it has not gone on by
+    // itself (the owner, 16 Dec: "why is clicking back buggy, it runs 2 seconds then returns").
+    if (period === 'week' && LOOK === 'light') {
+      // The walk is paused by P: let go for this, or P would be what holds it.
+      const from = await atNow()
+      const paused = await h.locator('[data-wrap-held]').count()
+      if (paused) await h.keyboard.press('p')
+      await h.keyboard.press('ArrowLeft'); await wait(800)
+      const back = await atNow()
+      await wait(10500)
+      check('a page gone back to stays till you go on', back === from - 1 && await atNow() === back, JSON.stringify({ from, back, after: await atNow() }))
+      if (paused) await h.keyboard.press('p')
+      await h.keyboard.press('ArrowRight'); await wait(3400)
+    }
     for (let i = 0; i < 24; i++) {
       const at = await readPage()
       await h.keyboard.press('ArrowRight'); await wait(3400)

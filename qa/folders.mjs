@@ -909,6 +909,12 @@ try {
   const errors = c.errors.filter((one) => !/ERR_FILE_NOT_FOUND|status of 404/.test(one))
   // Last, as they change how the sidebar is drawn: quick changes in the sidebar's menu (the owner, 16 Dec).
   await c.go('articles'); await wait(800)
+  // To the foot of the list first, by the wheel: a long List has its empty room only there.
+  if (sideBox) {
+    await h.mouse.move(sideBox.x + sideBox.width / 2, sideBox.y + sideBox.height / 2)
+    for (let i = 0; i < 40 && (await sideList.evaluate((one) => one.scrollTop + one.clientHeight < one.scrollHeight - 1)); i++) { await h.mouse.wheel(0, 600); await wait(120) }
+    await wait(400)
+  }
   const menuAt = await h.evaluate(() => {
     const list = document.querySelector('aside [data-menu-room][data-row-drop="sidebar"]')
     if (!list) return { why: 'no sidebar list' }
@@ -962,13 +968,15 @@ try {
   // 16 Dec: "does not work", "Films and books" and "History" stayed open).
   {
     const button = h.locator('[data-side-fold-all]').first()
-    if ((await button.getAttribute('data-side-fold-all')) === 'unfold') { await button.click(); await wait(700) }
-    const openBefore = await h.locator('aside [data-folder-page-in]').count()
+    const open = () => h.locator('aside [data-folder-page-in]').count()
+    // From all shut, however many presses that takes; then one press opens them and the next shuts them.
+    for (let i = 0; i < 2 && (await button.getAttribute('data-side-fold-all')) !== 'unfold'; i++) { await button.click(); await wait(800) }
+    const shut = await open()
     await button.click(); await wait(800)
-    const openAfter = await h.locator('aside [data-folder-page-in]').count()
+    const opened = await open()
     await button.click(); await wait(800)
-    const openAgain = await h.locator('aside [data-folder-page-in]').count()
-    check('the fold-all button folds every folder of pages in the sidebar, and unfolds them all again', openBefore > 0 && openAfter === 0 && openAgain > 0, JSON.stringify({ openBefore, openAfter, openAgain }))
+    const shutAgain = await open()
+    check('the fold-all button unfolds every folder of pages in the sidebar, and folds them all again', shut === 0 && opened > 0 && shutAgain === 0, JSON.stringify({ shut, opened, shutAgain }))
   }
   check('no page errors', !errors.length, errors.slice(0, 3).join(' | '))
 } finally {
