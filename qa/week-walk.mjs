@@ -817,6 +817,15 @@ try {
     await electron.evaluate(() => void (process.env.HALIGTREE_QA_AI_DELAY = '0'))
     // The newest long ones are named first: the lower-case note is among them, named in lower case, "was" its long line.
     const lowRow = h.locator('[data-long-name]', { has: h.locator('[data-long-was]', { hasText: 'for images on notes' }) }).first()
+    // Looked for down the list as a person scrolls it: only the rows in sight are drawn.
+    let moved = 0
+    for (let i = 0; i < 40 && !(await lowRow.count()); i++, moved++) {
+      if (!(await h.evaluate(() => { const box = document.querySelector('[data-rename-list]'); if (!box || box.scrollTop + box.clientHeight >= box.scrollHeight - 1) return false; box.scrollBy(0, 240); return true }))) break
+      await wait(150)
+    }
+    // The note just written is the one in mind: named first, so it is in the list's first rows (main/long-names.ts longOnes).
+    const lowAt = await h.evaluate(() => [...document.querySelectorAll('[data-long-name] [data-long-was]')].findIndex((one) => one.textContent.includes('for images on notes')))
+    check('Rename the long ones: the note just written is among the first named', !moved && lowAt >= 0 && lowAt < 3, JSON.stringify({ lowAt, moved }))
     const lowTo = await lowRow.locator('input').inputValue().catch(() => '')
     const lowWas = await lowRow.locator('[data-long-was]').innerText().catch(() => '')
     check('Rename the long ones: a lower-case long name gets a lower-case short one', !!lowTo && lowTo === lowTo.toLowerCase(), lowTo)
