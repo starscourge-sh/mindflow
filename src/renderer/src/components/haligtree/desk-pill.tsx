@@ -605,8 +605,8 @@ function Mark({ words }: { words: PillWords }): React.JSX.Element {
         {days !== null ? <Rolling text={shown} eager up={false} /> : shown}
         {unit && <span data-pill-unit className="mt-px text-[0.5rem] leading-none font-medium text-muted-foreground">{unit}</span>}
       </span>
-      {/* It needs you: one small still dot on the rim, as an unread mark. */}
-      {needs && <span data-pill-needs aria-hidden className="absolute top-[3px] right-[3px] size-[7px] rounded-full bg-(--tt-color-text-red) shadow-[0_0_0_1.5px_var(--mf-float,var(--popover))]" />}
+      {/* It needs you: one small still dot on the rim, as an unread mark, in the ink: a red one would read as an alarm. */}
+      {needs && <span data-pill-needs aria-hidden className="absolute top-[3px] right-[3px] size-[7px] rounded-full bg-foreground shadow-[0_0_0_1.5px_var(--mf-float,var(--popover))]" />}
     </span>
   )
 }
