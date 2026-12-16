@@ -388,9 +388,9 @@ function decorate(editor: Editor, state: EditorState, editing: number | null): {
     found.push(
       // The block the note is laid from: its note stands level with its top, whether or not it has words yet. The
       // block, not the line inside it: a quote's own marks are placed from the quote (its opening mark, page-looks.css).
-      // `note` and `words` (how far in its first line's words start) are read when a change takes the block away or
-      // empties it (`rescued`).
-      Decoration.node(pos, pos + node.nodeSize, { "data-margin-host": "" }, { note: text, words: line.pos + 1 - pos }),
+      // It says nothing of the note's words: kept while it is still being written (`keep`), the note's block is drawn
+      // again, and with this unchanged its widget, and the small editor in it, is carried over, not made again.
+      Decoration.node(pos, pos + node.nodeSize, { "data-margin-host": "" }),
       Decoration.widget(line.pos + 1, (view, getPos) => noteView(editor, view, getPos, text, write, line.drop), {
         side: -1,
         key: write ? `margin:writing:${line.drop}` : `margin:${line.drop}:${text}`,
@@ -438,17 +438,20 @@ function rescued(trs: readonly Transaction[], before: EditorState, after: Editor
     }
     return to
   }
+  // Every noted block as it was before the change.
+  const noted: { was: PMNode; from: number; text: string }[] = []
+  before.doc.descendants((node, pos) => {
+    if (NOTED.has(node.type.name) && node.attrs.margin) noted.push({ was: node, from: pos, text: node.attrs.margin as string })
+    return !node.isTextblock
+  })
   /** Notes handed to a block, and blocks whose note goes (gone down with its words, or a split's copy). */
   const give = new Map<number, string[]>()
   const take = new Set<number>()
-  for (const deco of held.set.find(undefined, undefined, (spec) => typeof spec.note === "string" && !!spec.note)) {
-    const text = deco.spec.note as string
-    const was = before.doc.nodeAt(deco.from)
-    if (!was) continue
+  for (const { was, from, text } of noted) {
     // Where the block, the start of its words and its end are after every change, and whether each was deleted.
-    let at = deco.from
-    let first = deco.from + ((deco.spec.words as number | undefined) ?? 1)
-    let last = deco.to - 1
+    let at = from
+    let first = firstLine(was, from).pos + 1
+    let last = from + was.nodeSize - 1
     let firstGone = false
     let lastGone = false
     for (const tr of trs) {
