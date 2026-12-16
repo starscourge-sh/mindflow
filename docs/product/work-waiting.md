@@ -174,7 +174,23 @@ Total, 131 items not marked done below: 89 fixed (67.9%), 15 partly (11.5%), 9 o
 - [ ] "its refusing to let me scroll to the bottom" (Settings in a split): reproduced on cuts with small pushes, the scroll snaps back 69 px; cause being found.
 - [ ] "the more native haligtree list … grouping, filtering, views": in Notes first, a Tree or List view choice, and a look switch in the book menu (helper side-list). The Writing page's “Pages” tab vanishing when the sidebar tree is open (same helper).
 - [ ] Week page speed (0.9 to 4 s against 0.8 s) and Calendar's narrow Week line (helper week-speed).
-- [ ] Found in frames: Meditations' blank cover, a clipped tip in Settings, the column drag label off the window's edge (helper loose-ends).
+- [x] Found in frames: Meditations' blank cover (made cover now), the cut tip (wraps with Motion off), the column drag label (kept inside) (16 Dec, loose-ends).
+- [x] "have a short grace period before switching on hover": a theme is tried on after 220 ms at rest (16 Dec, dbe793034).
+- [x] "maybe too large" (Dock icon): the leaves sit smaller on their tile (16 Dec, 264b87b8b).
+- [x] "not sure what this is doing under 'review'": the genre switch moved to Writing › Books (16 Dec, caa8c32dd).
+- [x] "where is the option to change the shape of the tabs?": “Tabs fade into the bar” moved to Sidebar and tabs (16 Dec, 9b036e0bd); back on cuts with How dark and Grain (11a618c44).
+- [x] "i want giphy back, and … make the key default": Giphy back on cuts, every build carries the built-in key (16 Dec, 6f20a703a, d7063a479).
+- [x] "'rename' what?": the book menu says “Rename the book…” (16 Dec, 484d0d4f0).
+- [x] "whats happening here" (Gems count under “···”): the count fades on every row with a menu (16 Dec, b83e22ad3).
+- [x] "no clue what the heck the hab is": the sandbox project is “Mars base” (16 Dec, 36c083223).
+- [x] "i do" (track theme use): each theme tile says how long it was worn, or “never worn” (16 Dec, 5c02025f7).
+- [x] "you dont use this but i very much like it": numbered chips on Home, What Haligtree can do, Week, Month, Year (16 Dec, 036924938); being tested.
+- [x] "are these books really just one page???" / "i want the books please": the 12 sandbox books whole, swipe back at a book's first page, one-chapter books draw no strip (16 Dec, 7d94136f0); being tested.
+- [ ] Drops land at once (16 Dec, 42cbfba83, being tested); still lagging: an Inbox note into a folder, a note onto Favorites, the leaving row's fade.
+- [ ] Margin: the cue snapping, Tab to the footer, Vim in a margin note, clicking the cue pushes the page down (other pane: margin-glide, margin-field).
+- [ ] "does not look nor feel premium AT ALL" (drag to the Bin): other pane, bin-drop.
+- [ ] Little Nemo is on the site (haligtree-site/app/v1) but in no book in the app: the site shows a screen the app does not have.
+- [ ] The margin source beside a quote repeats its “said by” line, unlabelled (the owner: "ive never really understood how this appears here"); explained, nothing changed.
 
 ## 14 Dec, evening (the owner's words, and what the frames showed)
 - [x] Sandbox notice's “Got it” drawn as an empty box on the sidebar (screenshot #5810): a word in the notice's ink now (14 Dec).
