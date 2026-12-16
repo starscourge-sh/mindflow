@@ -705,6 +705,21 @@ try {
     await wait(2000)
     await shot(`${period}-after`)
   }
+  // Someone in a hurry: the digest opened again and → pressed twice as it begins. The page is there at once, its foot
+  // and both arrows with it, never an empty card until the opening's own clock runs out (the owner, 16 Dec: "app seems
+  // to get stuck temporarily if you clik the next and prev arrow keys at the beginning").
+  if (!FIRST && ONLY[0] === 'week' && LOOK === 'light') {
+    await h.keyboard.press('Meta+k'); await wait(600)
+    await h.keyboard.type('Your week’s digest'); await wait(900)
+    await h.locator('div[aria-label="Search"] button', { hasText: 'Your week’s digest' }).first().click()
+    await h.waitForSelector('[data-wrap-card]', { timeout: 15000 }); await wait(2500)
+    await h.keyboard.press('ArrowRight'); await wait(200)
+    await h.keyboard.press('ArrowRight'); await wait(1600)
+    const there = await h.evaluate(() => Object.fromEntries([['page', '[data-wrap-room]'], ['foot', '[data-wrap-foot]'], ['back', '[data-wrap-side="back"]'], ['next', '[data-wrap-side="next"]']].map(([name, sel]) => { const one = document.querySelector(sel); return [name, one ? Number(Number(getComputedStyle(one).opacity).toFixed(2)) : null] })))
+    await shot('week-skipped')
+    check('the opening skipped with → twice: the page, its foot and both arrows are there within 2 seconds', Object.values(there).every((one) => one !== null && one > 0.95), JSON.stringify({ ...there, at: await atNow() }))
+    await h.keyboard.press('Escape'); await wait(1500)
+  }
   // A power user's month, laid over the real one as worst-case facts (break-ui): thousands caught, the most at 1 am,
   // right beside midnight, and something every hour. Most other pages are emptied so the hours page is in the run.
   if (ONLY.includes('month') && !FIRST) {

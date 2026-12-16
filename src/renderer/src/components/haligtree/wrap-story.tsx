@@ -6,6 +6,7 @@ import { EASE, still } from '@/lib/motion'
 import { CAM, ENTER, MORPH, MOVE } from './welcome-reel'
 import { useSurface } from '@/lib/use-alive'
 import { call, useLive, haligtree, type Counts, type GoalAttention, type Item, type Recap, type Settings, type SpanSession, type Task } from '@/lib/haligtree'
+import { spanBefore } from '@/lib/span-before'
 import { meets, readCaps, useHas } from '@/lib/needs'
 import { useShelf, type Hue } from '@/lib/books'
 import { pulpFor, type Voice, type WrapPage } from '../../../../main/wrap-lines'
@@ -304,13 +305,13 @@ const warmDrafts = (id: string): void => {
 /** `drafts`: Hal AI's reads written for the weeks that lack them (draftsOf); only as the digest opens, never for Home's question. */
 async function factsOf({ period, from, to }: Span, { drafts: withDrafts = false } = {}): Promise<Omit<Facts, 'pictures' | 'thin'>> {
   const [since, until] = [dayjs(from).startOf('day').toISOString(), dayjs(to).endOf('day').toISOString()]
-  const prior = dayjs(from).subtract(1, period).startOf(period).toISOString()
+  const prior = spanBefore(period, from, to, dayKey())
   const mondays = mondaysOf({ period, from, to })
   const [recap, counts, before, book, sessions, tasks, pages, sent, read, moodDays, moodPatterns, skies, goals] = await Promise.all([
     haligtree.recap(period, since) as Promise<Recap>,
     // Every figure that Stats shows too comes from the one count (work list 303), so the two never disagree.
     haligtree.counts({ from: since, to: until }),
-    haligtree.counts({ from: prior, to: since }),
+    haligtree.counts({ from: dayjs(prior.from).startOf('day').toISOString(), to: dayjs(prior.till).endOf('day').toISOString() }),
     call<WrapBook>('wrap:book', from, to),
     haligtree.sessionsSpan(since, until) as Promise<SpanSession[]>,
     haligtree.tasks() as Promise<Task[]>,
@@ -1009,7 +1010,9 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   // end, or the moment its facts are read if they come after).
   const cut = late && !full
   const prelude = cut || still() || skipped ? 0 : tl.page - OPEN.page
-  /** A target a hair off its own, so a skip starts the move to it again, now, on the quick transition. */
+  /** A target a hair off its own, so a skip starts the move to it again, now, on the quick transition. The fade needs it
+   *  too (1.001 shows as 1): left at 1 it kept the whole arrival's wait, so the page, its foot and the arrow on stayed
+   *  unseen for seconds on an empty card (the owner, 16 Dec: "app seems to get stuck temporarily"). */
   const hair = skipped ? 0.001 : 0
   const shift = cut || still() ? 0 : -(OPEN.page + prelude + gap)
   // The page and its foot: after the arrival, or at once when they come after the card; with Reduce motion, a fade.
@@ -1174,7 +1177,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
         // into its light (opacity only, the light already whole and in place), and draws in to its place once the name has
         // risen: the same transform throughout, so the hand-off into the shrink has no jump.
         initial={still() ? { opacity: 0 } : full ? { opacity: 0, transform: `translate(0px, 0px) scale(${cover})` } : { opacity: 0, transform: `translate(${from.x}px, ${from.y}px) scale(${from.scale})` }}
-        animate={stage === 'room' ? undefined : full ? { opacity: 1, transform: `translate(0px, ${hair}px) scale(1)` } : { opacity: 1, transform: 'translate(0px, 0px) scale(1)' }}
+        animate={stage === 'room' ? undefined : full ? { opacity: 1 + hair, transform: `translate(0px, ${hair}px) scale(1)` } : { opacity: 1, transform: 'translate(0px, 0px) scale(1)' }}
         exit={still() ? { opacity: 0, transition: CLOSE.slider } : { opacity: 0, transform: 'translate(0px, 0px) scale(0.96)', transition: CLOSE.slider }}
         transition={still() ? { duration: 0.25, ease: ENTER } : full && skipped ? { duration: 0.45, ease: ENTER } : full
           ? { opacity: { delay: ARRIVAL.cover[0], duration: ARRIVAL.cover[1] - ARRIVAL.cover[0], ease: [0.42, 0, 0.58, 1] as const }, transform: { delay: ARRIVAL.shrink[0], duration: ARRIVAL.shrink[1] - ARRIVAL.shrink[0], ease: [0.42, 0, 0.58, 1] as const } }
@@ -1289,7 +1292,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.2, ease: ENTER } }} transition={{ duration: 0.2, ease: ENTER }}><Orb label="Gathering your pages…" /></motion.div>}
       </AnimatePresence>
       <motion.div ref={card} data-wrap-room onAnimationComplete={() => ((arriving.current = false), setArrived(true))} data-wrap-page-card={kind ?? 'loading'} data-wrap-grain={grain ? '' : undefined}
-        initial={still() ? { opacity: 0 } : { opacity: 0, transform: 'translateY(8px)' }} animate={up ? { opacity: 1, transform: `translateY(${hair}px)` } : undefined}
+        initial={still() ? { opacity: 0 } : { opacity: 0, transform: 'translateY(8px)' }} animate={up ? { opacity: 1 + hair, transform: `translateY(${hair}px)` } : undefined}
         transition={pageIn}
         className="wrap-card @container flex cursor-default flex-col overflow-hidden"
         style={{ background: ink.page, color: ink.ink, boxShadow: STAGE.shadow, perspective: '1400px', fontFamily: TYPE.serif, ...vars(ink), ...(grain ? {} : { '--wp-grain': 'none' }) } as CSSProperties}>
@@ -1334,7 +1337,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
             small and evenly spaced, in the light's own cream. */}
         {facts && !facts.thin && rise && (
           <motion.div data-wrap-foot className="wrap-foot flex items-center px-[1.5%]" style={{ color: FOOT.ink, textShadow: FOOT.shadow }}
-            initial={still() ? { opacity: 0 } : { opacity: 0, transform: 'translateY(8px)' }} animate={up ? { opacity: 1, transform: `translateY(${hair}px)` } : undefined} transition={pageIn}>
+            initial={still() ? { opacity: 0 } : { opacity: 0, transform: 'translateY(8px)' }} animate={up ? { opacity: 1 + hair, transform: `translateY(${hair}px)` } : undefined} transition={pageIn}>
             <div data-wrap-controls className="flex min-w-0 flex-1 items-center gap-3" onPointerEnter={() => setHeld((was) => ({ ...was, foot: true }))} onPointerLeave={() => setHeld((was) => ({ ...was, foot: false }))}>
             <button type="button" aria-label="Previous page" disabled={at === 0} onClick={() => go(at - 1)} className={`${button} text-[1rem] min-[1151px]:sr-only`}>‹</button>
             {/* Where you are, said to a screen reader; to the eye the gull says it. */}
@@ -1374,7 +1377,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
             className="absolute top-1/2 z-[2] grid size-12 shrink-0 -translate-y-1/2 cursor-pointer place-items-center rounded-full bg-[rgb(52_50_48)] text-white transition-[background-color,opacity] duration-200 hover:bg-[rgb(74_72_70)] active:scale-[0.96] disabled:cursor-default disabled:opacity-0 max-[1150px]:hidden"
             style={{ [dir < 0 ? 'left' : 'right']: 'calc(50vw - min(520px, 46vw) - 66px)', boxShadow: '0 6px 24px -8px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.18)' }}
             // They go first when the digest closes, never left hanging over the window as it clears (the owner, 3 Dec).
-            initial={{ opacity: 0 }} animate={up ? { opacity: off ? 0 : 1 } : undefined} exit={{ opacity: 0, transition: { duration: 0.15, ease: [0.42, 0, 0.58, 1] as const } }} transition={pageIn}>
+            initial={{ opacity: 0 }} animate={up ? { opacity: off ? 0 : 1 + hair } : undefined} exit={{ opacity: 0, transition: { duration: 0.15, ease: [0.42, 0, 0.58, 1] as const } }} transition={pageIn}>
             {dir < 0 ? <ChevronLeft className="size-5" strokeWidth={2} /> : <ChevronRight className="size-5" strokeWidth={2} />}
           </motion.button>
         )
@@ -2589,7 +2592,8 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       if (b.wroteOn.length && !shown.has('days')) add('Days you wrote on', num(b.wroteOn.length), num(b.wroteOn.length), b.wroteOn.length >= f.days ? 'every day, no gap' : `of ${plural(f.days, 'day')}`)
       if (b.streak.n >= 2 && b.streak.n < b.wroteOn.length && !shown.has('days')) add('Longest run', `${num(b.streak.n)} days`, `${num(b.streak.n)} days`, `${dayjs(b.streak.from).format('D MMM')} to ${dayjs(b.streak.to).format('D MMM')}`)
       if (b.hour && !shown.has('hours')) add('Busiest hour', hourSaid(b.hour.hour), hourSaid(b.hour.hour), `${num(b.hour.n)} notes and gems`)
-      if (f.captures) add('Things caught', num(f.captures), num(f.captures), f.before > 0 ? `${num(f.before)} ${f.period === 'month' ? `in ${dayjs(f.from).subtract(1, 'month').format('MMMM')}` : f.period === 'year' ? `in ${dayjs(f.from).year() - 1}` : 'the week before'}` : undefined)
+      const prior = spanBefore(f.period, f.from, f.to, dayKey())
+      if (f.captures) add('Things caught', num(f.captures), num(f.captures), f.before > 0 ? `${num(f.before)} ${!prior.whole ? `by ${dayjs(prior.till).format(f.period === 'week' ? '[last] dddd' : f.period === 'month' ? 'D MMMM' : 'D MMM YYYY')}` : f.period === 'month' ? `in ${dayjs(f.from).subtract(1, 'month').format('MMMM')}` : f.period === 'year' ? `in ${dayjs(f.from).year() - 1}` : 'the week before'}` : undefined)
       if (f.gems) add('Gems kept', num(f.gems), num(f.gems))
       if (f.counts.reviews) add('Cards reviewed', num(f.counts.reviews), num(f.counts.reviews), `on ${plural(f.counts.reviewDays, 'day')}`)
       if (f.counts.tasksDone) add('Tasks done', num(f.counts.tasksDone), num(f.counts.tasksDone))
