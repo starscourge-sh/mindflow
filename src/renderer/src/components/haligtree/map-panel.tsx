@@ -6,7 +6,8 @@ import { Switch } from '@/components/ui/switch'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { chime } from '@/lib/sound'
 import { cn } from '@/lib/cn'
-import { hueTint, MAP_HUES, MAP_LOOK, type MapGroup, type MapLook } from '@/lib/map-look'
+import { groupChoices, groupName, hueTint, MAP_HUES, MAP_LOOK, type GroupChoice, type MapGroup, type MapLook } from '@/lib/map-look'
+import type { MapNode } from '@/lib/notes'
 import { Island, POP_ISLANDS, Tip } from './ui'
 import { Swatch } from './row-menu'
 import { SCRUB, ScrubField } from '@/components/pdf/scrub-field'
@@ -16,8 +17,10 @@ import { SCRUB, ScrubField } from '@/components/pdf/scrub-field'
  * shows, its colour groups, how it looks and how it lays out. Every change
  * shows on the map at once; "Reset" puts them all back.
  */
-export function MapPanel({ look, groups, onChange, onClose }: {
+export function MapPanel({ look, groups, nodes, onChange, onClose }: {
   look: MapLook
+  /** The map's dots, whose tags, folders and kinds a colour group is picked from. */
+  nodes: MapNode[]
   /** The groups as shown: the saved ones, or the automatic tag colours until one is edited. */
   groups: MapGroup[]
   /** `save`: false while a slider is still being dragged. */
@@ -71,13 +74,18 @@ export function MapPanel({ look, groups, onChange, onClose }: {
           <Toggle id="inbox" label="Inbox only" on={look.inbox} set={(on) => onChange({ inbox: on })} />
         </Section>
         <Section id="groups" title="Colour groups" open={look.open.groups} onFold={fold}>
-          <p className="px-2 pb-1.5 text-muted-foreground">A dot takes the colour of the first group it is in. Type a <span className="text-foreground">#tag</span>, <span className="text-foreground">kind:quote</span> or words from a name.</p>
+          <p className="px-2 pb-1.5 text-muted-foreground">A dot takes the colour of the first group it is in.</p>
+          {/* Each group is a tag, a folder or a kind picked from the map's own, never words in a made-up syntax typed into
+              an empty field (the owner, 16 Dec: "this is not intuitive or user friendly at all"). */}
           <div data-map-groups className="flex flex-col gap-1 px-2">
             {groups.map((group, at) => (
               <div key={at} data-map-group={group.query} className="flex items-center gap-1.5">
-                <input value={group.query} placeholder="#tag, kind:quote or words" spellCheck={false} aria-label="Which notes"
-                  onChange={(event) => setGroups(groups.map((one, n) => (n === at ? { ...one, query: event.target.value } : one)))}
-                  className="h-7 min-w-0 flex-1 rounded-md bg-accent/60 px-2 text-foreground outline-none placeholder:text-muted-foreground focus:bg-accent" />
+                <GroupPick nodes={nodes} pick={(query) => setGroups(groups.map((one, n) => (n === at ? { ...one, query } : one)))}>
+                  <button type="button" aria-label="Which notes" data-map-group-pick
+                    className="flex h-7 min-w-0 flex-1 cursor-pointer items-center rounded-md bg-accent/60 px-2 text-left text-foreground transition-colors hover:bg-accent">
+                    <span className="truncate">{groupName(group.query)}</span>
+                  </button>
+                </GroupPick>
                 <Colour hue={group.colour} pick={(colour) => setGroups(groups.map((one, n) => (n === at ? { ...one, colour } : one)))} />
                 <button type="button" aria-label="Remove this group" data-map-group-remove onClick={() => (chime('off'), setGroups(groups.filter((_, n) => n !== at)))}
                   className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
@@ -85,10 +93,11 @@ export function MapPanel({ look, groups, onChange, onClose }: {
                 </button>
               </div>
             ))}
-            <Button data-map-group-new variant="outline" size="sm" className="mt-1 w-full"
-              onClick={() => (chime('tap'), setGroups([...groups, { query: '', colour: MAP_HUES[groups.length % MAP_HUES.length] }]))}>
-              <Plus className="size-3.5" />New group
-            </Button>
+            <GroupPick nodes={nodes} pick={(query) => setGroups([...groups, { query, colour: MAP_HUES[groups.length % MAP_HUES.length] }])}>
+              <Button data-map-group-new variant="outline" size="sm" className="mt-1 w-full">
+                <Plus className="size-3.5" />New group
+              </Button>
+            </GroupPick>
           </div>
         </Section>
         <Section id="look" title="Look" open={look.open.look} onFold={fold}>
@@ -162,6 +171,41 @@ function Range({ id, label, value, min, max, step, percent, ends, set }: {
 }
 
 /** A group's colour: a swatch that opens the theme's colours to pick from. */
+/** What a colour group is, picked from the map's own tags, folders and kinds, each with how many dots it holds; words in
+ *  a note's name last, for what none of those catch. */
+function GroupPick({ nodes, pick, children }: { nodes: MapNode[]; pick: (query: string) => void; children: React.ReactNode }): React.JSX.Element {
+  const [open, setOpen] = useState(false)
+  const [words, setWords] = useState('')
+  const choices = groupChoices(nodes)
+  const take = (query: string): void => (chime('tap'), pick(query), setOpen(false), setWords(''))
+  const rows = (list: GroupChoice[]): React.JSX.Element => (
+    <div className="flex flex-col p-1">
+      {list.map((one) => (
+        <button key={one.query} type="button" data-map-group-choice={one.query} onClick={() => take(one.query)}
+          className="flex h-7 cursor-pointer items-center justify-between gap-3 rounded-md px-2 text-left text-foreground transition-colors hover:bg-accent">
+          <span className="truncate">{one.label}</span><span className="shrink-0 text-muted-foreground tabular-nums">{one.count}</span>
+        </button>
+      ))}
+    </div>
+  )
+  return (
+    <Popover open={open} onOpenChange={(next) => (next && chime('open'), setOpen(next))}>
+      <PopoverTrigger asChild>{children}</PopoverTrigger>
+      <PopoverContent align="start" className={`w-64 gap-0 overflow-y-auto p-2 text-control ${POP_ISLANDS}`}>
+        {choices.folders.length ? <Island compact title="Folders">{rows(choices.folders)}</Island> : null}
+        {choices.tags.length ? <Island compact title="Tags">{rows(choices.tags)}</Island> : null}
+        <Island compact title="Kinds">{rows(choices.kinds)}</Island>
+        <Island compact title="Words in a name">
+          <form className="p-1" onSubmit={(event) => (event.preventDefault(), words.trim() && take(words.trim()))}>
+            <input value={words} onChange={(event) => setWords(event.target.value)} placeholder="Words, then ↵" spellCheck={false} aria-label="Words in a note's name"
+              className="h-7 w-full min-w-0 rounded-md bg-accent/60 px-2 text-foreground outline-none placeholder:text-muted-foreground focus:bg-accent" />
+          </form>
+        </Island>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
 function Colour({ hue, pick }: { hue: string; pick: (hue: string) => void }): React.JSX.Element {
   const [open, setOpen] = useState(false)
   return (
