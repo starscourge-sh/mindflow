@@ -412,14 +412,6 @@ export function registerMedia(): void {
     if (binned.length) changed()
     return binned
   })
-  // "Remove and move to the Bin" from a note, asked once the note's words are saved: to the Bin only when no note holds it now.
-  ipcMain.handle('haligtree:media:bin-let-go', (_event, src: unknown) => {
-    const one = allMedia().find((each) => !each.deck && each.src === String(src))
-    if (!one || one.uses.length) return { binned: false, others: one?.uses.length ?? 0 }
-    toBin(database(), one, new Date().toISOString())
-    changed()
-    return { binned: true, others: 0 }
-  })
   ipcMain.handle('haligtree:media:unbin', (_event, srcs: unknown) => {
     for (const src of Array.isArray(srcs) ? srcs.map(String) : []) mediaFromBin(src)
     changed()

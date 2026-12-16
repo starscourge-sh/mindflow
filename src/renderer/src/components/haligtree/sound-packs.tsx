@@ -112,7 +112,7 @@ export function SoundPacks({ chosen }: { chosen: PackName }): React.JSX.Element 
           <p className="mb-1 text-xs text-muted-foreground">Everything else: each thing you do has its own sound</p>
           <div className="flex flex-wrap gap-2">
             {([
-              ['resolve', 'Resolve'], ['away', 'Move to the Bin'], ['promote', 'Save as a gem'], ['noted', 'Add a task'],
+              ['resolve', 'Done with it'], ['away', 'Move to the Bin'], ['promote', 'Save as a gem'], ['noted', 'Add a task'],
               ['undo', 'Undo'], ['copy', 'Copy'], ['pin', 'Pin'], ['unpin', 'Unpin'], ['tag', 'Add a tag'], ['untag', 'Take a tag off'], ['search', 'Search'],
               ['lift', 'Pick up to drag'], ['move', 'Move a card across'], ['tuck', 'Fold a heading'], ['look', 'Quick Look'],
               ['open', 'A menu opens'], ['on', 'Switch on'], ['off', 'Switch off'],

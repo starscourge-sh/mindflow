@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Book, BookOpen, Check, FlaskConical, Keyboard, Lightbulb, Bookmark, RotateCcw, Settings2, Sparkles, Undo2, Upload } from 'lucide-react'
-import { BesidePeek, MCard, MChip, MRow, MTitle, PeekCard, carrying, previewsOff, tinted } from './peek'
+import { Book, BookOpen, Check, FlaskConical, Keyboard, Lightbulb, Bookmark, RotateCcw, Settings2, Undo2, Upload } from 'lucide-react'
+import { BesidePeek, MCard, MChip, MRow, MTitle, PeekCard, carrying, tinted } from './peek'
 import { APP_NAME } from '../../../../main/name'
 import { Win, Words } from './settings-show'
 
 /**
  * The Haligtree menu's previews, at the foot of the sidebar: pointed at or
- * arrowed to, a row shows a card beside the menu saying what it does, the
- * same card as a sidebar entry's (page-peeks.tsx). A row says which card is
- * its own with `data-peek`.
+ * arrowed to, a row shows a card beside the menu saying what it does (peek.tsx).
+ * A row says which card is its own with `data-peek`.
  */
 
 export type MenuPeekEntry = { text: string; /** Left out for a card of words alone. */ art?: () => ReactNode; keys?: string; /** A quiet last line under the words (peek.tsx). */ foot?: ReactNode; /** Drawn to fit, so not faded at its foot. */ whole?: boolean; /** As tall as its picture: a few lines of words leave no empty box. */ fit?: boolean }
@@ -80,7 +79,7 @@ const PEEKS: Record<string, MenuPeekEntry> = {
     keys: '⌘,',
     art: () => (<>
       <MTitle>Settings</MTitle>
-      {[['Theme', 'Paper'], ['Sounds', true], ['Blurring', true], ['Quiet hours', '22:00 to 7:00'], ['Open at login', true]].map(([name, value]) => (
+      {[['Theme', 'Paper'], ['Sounds', true], ['Blur private notes', true], ['Quiet hours', '22:00 to 7:00'], ['Open at login', true]].map(([name, value]) => (
         <div key={name as string} className="flex items-center gap-1.5 border-b border-foreground/[0.06] py-[0.1765rem] last:border-b-0">
           <Settings2 className="size-3 text-muted-foreground" />
           <span className="flex-1">{name as string}</span>
@@ -106,19 +105,17 @@ const PEEKS: Record<string, MenuPeekEntry> = {
     art: () => <div className="flex h-full gap-2.5 pb-1"><SafeSide on={false} /><SafeSide on /></div>
   },
   blur: {
-    text: '**Blurring: notes you mark “Private” stay blurred until you point at them.** A window you step away from dims, and new text fades in from a soft blur.',
+    text: '**Blur private notes: notes you mark “Private” stay blurred until you point at them.**',
     art: () => (<>
       <MTitle count={4}>Inbox</MTitle>
       <MRow meta="Note">Frankenstein began as a ghost story</MRow>
       <MRow meta="Private"><span className="blur-[3px]">Ask about the job in Bath</span></MRow>
       <MRow meta="Quote">To be, or not to be</MRow>
       <MRow meta="Private"><span className="blur-[3px]">What I really think of Mr Collins</span></MRow>
-      <div className="mt-1.5 flex items-center gap-1.5 text-[0.6471rem] text-muted-foreground"><span className="inline-block h-3 w-5 rounded-sm border border-foreground/20 bg-foreground/10 opacity-60" />A window you leave dims</div>
     </>)
   },
   tidy: {
     text: '**Tidy stickies: every sticky note into a neat column down the right of its screen.** Put them back after, from the same menu.',
-    keys: '⌃⌥⌘T',
     art: () => <Stickies />
   },
   shortcuts: {
@@ -133,17 +130,6 @@ const PEEKS: Record<string, MenuPeekEntry> = {
         </div>
       ))}
     </>)
-  },
-  welcome: {
-    text: `**Show the welcome again: the short tour from your first day.** What ${APP_NAME} is for, in a minute.`,
-    art: () => (
-      <div className="flex h-full flex-col items-center justify-center gap-1 text-center">
-        <Sparkles className="size-5" style={tinted('orange')} />
-        <div className="font-serif text-[0.7647rem] font-semibold">Welcome to {APP_NAME}</div>
-        <div className="text-[0.5588rem] text-muted-foreground">Catch a thought, keep what matters, and it comes back to you.</div>
-        <div className="mt-1 flex gap-1">{[0, 1, 2, 3].map((n) => <span key={n} className={`size-1.5 rounded-full ${n ? 'bg-foreground/20' : 'bg-foreground/70'}`} />)}</div>
-      </div>
-    )
   },
   'new-book': {
     text: `**New book: an empty ${APP_NAME} of its own.** Its notes and settings are kept apart from this book's; your look comes along.`,
@@ -223,7 +209,7 @@ export function MenuPeek({ entries = PEEKS }: { /** Another menu's own cards (th
     return () => clearTimeout(timer)
   }, [id, ready])
   useEffect(() => void (ready && id && (seen.current = true)))
-  const peek = ready && id && !carrying() && !previewsOff() ? entries[id] : undefined
+  const peek = ready && id && !carrying() ? entries[id] : undefined
   return (<>
     <span ref={probe} hidden />
     {peek && (

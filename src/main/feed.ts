@@ -1,5 +1,4 @@
-import { ClipboardItem, dialog, ipcMain, net, shell } from 'electron'
-import { pasteboard } from './pasteboard'
+import { dialog, ipcMain, net } from 'electron'
 import { writeFile } from 'fs/promises'
 import { randomUUID } from 'crypto'
 
@@ -8,7 +7,6 @@ import { cut } from './clip'
 import { cardForQuiz, cardWords, comeBackDials, dueCards, feedTakesPages, feedTakesPrivate, gate, plain } from './haligtree'
 import { BACK_KINDS, SOMEDAY_DAYS, backAll, backOf, type BackKind } from './come-back'
 import { LEARN_TAG } from './name'
-import { READING_PACE } from './word-count'
 import { dayKey, dayjs } from './dates'
 import { LESS, bookFeed, fadedSteps, likedSteps, tableOf, type Row, type Table, type Takes } from './book-feed'
 import { ask } from './reader'
@@ -58,8 +56,6 @@ export type FeedPost = {
   from?: { name: string; page: number | null; href: string }
   /** "Changed my mind": the note you said it again in, and when. Shown as one quiet line that opens it. */
   changedTo?: { id: string; at: string } | null
-  /** A gem: why you kept it, in your own line (its page's “Why I kept this”); shown under its words. */
-  keptWhy?: string | null
   /** A gem you restacked: the note it quotes. */
   restack: { type: FeedPost['type']; id: string; title: string; text: string; who: string | null; kind: string } | null
   /** A decision made weeks ago, asked about again: what you said today, and every answer you have given it. */
@@ -86,24 +82,6 @@ const POLL_AGAIN = 28
 /** Quiz cards a day at most. */
 const QUIZZES = 2
 export type Reaction = 'like' | 'changed' | 'use' | 'less'
-/** A Page as Reading lists it: where it is from, its title and first line, how long it takes, when you last opened it. */
-export type ReadingPage = {
-  id: string
-  title: string
-  dek: string
-  words: number
-  minutes: number
-  made: string
-  opened: string | null
-  saved: boolean
-  /** Its "publication": the group it sits in, or else its first tag. */
-  from: { kind: 'group'; name: string; icon: string | null; color: string | null } | { kind: 'tag'; name: string } | null
-}
-export type Reading = { day: string; today: string | null; pages: ReadingPage[]; safe: boolean }
-/** Words a minute: the app's one pace for a "min read" (word-count.ts). */
-const PACE = READING_PACE
-/** Today's read is a read, never a "1 min read": a page of three minutes at least. */
-const ESSAY = PACE * 2.5
 export type Feed = { day: string; posts: FeedPost[]; safe: boolean }
 /** The Feed's side column: who and what has gone quiet, and the tags you wrote most this week. Never anything about other people. */
 /** A post in Liked: the day you last liked it, and how many times in all. */
@@ -112,50 +90,11 @@ export type LikedPost = FeedPost & { likedOn: string; likes: number }
 export type LikedSide = { total: number; notes: number; weeks: { start: string; n: number }[]; tags: { tag: string; n: number }[]; sources: { name: string; n: number }[]; yearAgo: LikedPost[]; yearAgoExact: boolean }
 export type FeedSide = { quiet: { kind: 'source' | 'tag'; name: string; last: string }[]; week: { tag: string; n: number }[] }
 
-/** A Page's dek: about this long, cut at a word. */
-const DEK = 180
-/** A link's label clipped short: "Rosetta Stone, found in 1799: one decre…". */
-const CLIPPED = /(?:…|\.\.\.)\s*$/
-/** A date said first, as a clue or a dated line starts: "7 May 2026 · ", "Tue 4 March: ", "2026-05-07 - ". */
-const LEAD_DATE = /^(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\s+)?(?:\d{1,2}\s+[a-z]{3,9}\.?(?:\s+\d{4})?|[a-z]{3,9}\s+\d{1,2}(?:,?\s+\d{4})?|\d{4}-\d{2}-\d{2})\s*(?:[·:,–-]\s*)/i
-/** What a dek never reads: pictures, embeds and other blocks that are not prose. */
-const NOT_PROSE = new Set(['noteEmbed', 'image', 'imagePlaceholder', 'attachment', 'bookmark', 'excalidraw', 'graph', 'tableOfContents', 'codeBlock', 'horizontalRule', 'joinedFrom', 'table', 'columns'])
-/** Marks a line a clipped link was in, so it is never the dek. */
-const POISON = '\u0000'
-/**
- * A Page's lines as prose, for its dek: a link reads as its words, but one
- * whose label was clipped spoils its line, and date chips, mentions, embeds
- * and pictures are left out, so the dek never has "..." in its middle.
- */
-const proseLines = (raw: string): string[] => {
-  type Node = { type?: string; text?: string; attrs?: { label?: string }; content?: Node[] }
-  let doc: Node | string | null = null
-  try { doc = JSON.parse(raw) } catch { /* Markdown */ }
-  if (!doc || typeof doc !== 'object' || !Array.isArray(doc.content)) {
-    const text = typeof doc === 'string' ? doc : raw
-    return cardWords(text.replace(/\[\[@[^|\]]+\|([^\]]*)\]\]/g, (all, label: string) => (CLIPPED.test(label) ? POISON : all))).split('\n')
-  }
-  const inline = (nodes: Node[] = []): string => nodes.map((node) =>
-    node.type === 'text' ? (node.text ?? '') : node.type === 'noteLink' ? (CLIPPED.test(node.attrs?.label ?? '') ? POISON : (node.attrs?.label ?? '')) : node.type === 'hardBreak' ? ' ' : '').join('')
-  const block = (node: Node): string[] =>
-    NOT_PROSE.has(node.type ?? '') ? [] : node.type === 'paragraph' || node.type === 'heading' ? [inline(node.content)] : (node.content ?? []).flatMap(block)
-  return doc.content.flatMap(block)
-}
 /** Cut at a word, with one ellipsis, and only when it runs long. */
 const cutAt = (text: string, size: number): string => (text.length > size ? `${text.slice(0, size).replace(/\s+\S*$/, '').replace(/[\s,;:·–-]+$/, '')}…` : text)
 /** A like's step, the same size as a fade's the other way, and how far likes can take it. */
 const MORE = 1.5
 const MOST = 4
-/** A page's words a line a block: a paragraph with a link in it stays one line, as it reads. */
-const blockLines = (raw: string): string[] => {
-  let doc: { type?: string; content?: { type?: string }[] } | null = null
-  try { doc = JSON.parse(raw) } catch { /* Markdown */ }
-  if (!doc || typeof doc !== 'object' || !Array.isArray(doc.content)) return cardWords(raw).split('\n')
-  return doc.content.flatMap((block) => (block.type === 'paragraph' || block.type === 'heading' ? [plain(block).replace(/\n/g, '')] : plain(block).split('\n')))
-}
-/** Longest since you opened it first: never opened before all, then the oldest open, then the oldest written. */
-const forgotten = <T extends { opened: string | null; made: string }>(list: T[]): T[] =>
-  [...list].sort((a, b) => (a.opened ?? '').localeCompare(b.opened ?? '') || a.made.localeCompare(b.made))
 /** The id a note link names it by: a capture by its own id, a day as `day:`, the rest as `nugget:id`. */
 const linkId = (type: string, id: string): string => (type === 'capture' ? id : type === 'day' ? `day:${id}` : `nugget:${id}`)
 
@@ -179,11 +118,11 @@ export function registerFeed(): void {
   // --- polls: a decision made weeks ago, asked about again.
   type Decision = { table: 'captures' | 'nuggets'; id: string; title: string; fields: string; made: string }
   const decisionOf = (table: 'captures' | 'nuggets', id: string): Decision | undefined => decisions(id).find((one) => one.table === table)
-  /** Every decision that is Decided, of yours and not private; one id alone, or all of them. */
+  /** Every decision that is Decided (any note whose status says so; Check back is no longer a kind, cut list #6), of yours and not private; one id alone, or all of them. */
   const decisions = (only?: string): Decision[] => {
     const one = only ? 'and id = ?' : ''
     const args = only ? [only] : []
-    const where = "kind in ('decision', 'checkback') and private = 0 and archived_at is null and json_valid(fields) and json_extract(fields, '$.state') = 'Decided'"
+    const where = "private = 0 and archived_at is null and json_valid(fields) and json_extract(fields, '$.state') = 'Decided'"
     return [
       ...db.prepare(`select 'captures' as \`table\`, id, ${LABEL} as title, fields, captured_at as made from captures where ${where} and status != 'discarded' and id not in (select capture_id from nuggets where capture_id is not null) ${one}`).all(...args),
       ...db.prepare(`select 'nuggets' as \`table\`, id, gem_name(title, body) as title, fields, created_at as made from nuggets where ${where} and binned_at is null and superseded_by is null ${one}`).all(...args)
@@ -339,18 +278,13 @@ export function registerFeed(): void {
   // A highlight's way back into its PDF or web page, for a post, a quoted one or a Liked one opened by its id.
   ipcMain.handle('haligtree:feed:highlight', (_event, id: string): string | null => lookUp(`highlight:${String(id)}`)?.href ?? null)
 
-  // --- a post as a picture: saved where you choose, or copied for X with its words in X's compose page.
+  // --- a post as a picture: saved where you choose.
   const pngOf = (data: string): Buffer => Buffer.from(String(data).replace(/^data:image\/png;base64,/, ''), 'base64')
   ipcMain.handle('haligtree:feed:save-image', async (_event, name: string, data: string): Promise<boolean> => {
     const safe = String(name).replace(/[/\\:*?"<>|]+/g, ' ').trim().slice(0, 60) || 'Post'
     const { canceled, filePath } = await dialog.showSaveDialog({ defaultPath: `${safe}.png`, filters: [{ name: 'PNG picture', extensions: ['png'] }] })
     if (canceled || !filePath) return false
     await writeFile(filePath, pngOf(data))
-    return true
-  })
-  ipcMain.handle('haligtree:feed:share-x', async (_event, text: string, data: string): Promise<boolean> => {
-    await pasteboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(pngOf(data))], { type: 'image/png' }) })])
-    void shell.openExternal(`https://x.com/intent/post?text=${encodeURIComponent(String(text))}`)
     return true
   })
   // A picture of the app's own (haligtree://) as a data address, so a card drawn in a window can carry it.
@@ -443,47 +377,6 @@ export function registerFeed(): void {
   // Who and what has gone quiet, and this week's tags: they read every note of yours, so on the reading thread
   // (book-feed.ts `side`), never on this one, which answers every window (it held them all 263 ms on a real book).
   ipcMain.handle('haligtree:feed:side', (): FeedSide | Promise<FeedSide> => (gate().blackout ? { quiet: [], week: [] } : ask('feed:side', [takes()])))
-
-  // --- Reading: your Pages as a reading list, the one longest unread first.
-  ipcMain.handle('haligtree:feed:reading', (): Reading => {
-    const today = dayKey()
-    if (gate().blackout) return { day: today, today: null, pages: [], safe: true }
-    const opens = new Map((db.prepare('select id, at from note_opens').all() as { id: string; at: string }[]).map((row) => [row.id, row.at]))
-    const rows = db.prepare(`select n.id, gem_name(n.title, n.body) as title, n.body, n.created_at as made, n.last_visited_at as visited, n.pinned_at as pinned,
-        g.name as groupName, g.icon as groupIcon, g.color as groupColor
-      from nuggets n left join note_groups g on g.id = n.group_id
-      where n.tier = 'article' and n.private = 0 and n.archived_at is null and n.superseded_by is null and n.binned_at is null`).all() as
-      { id: string; title: string; body: string | null; made: string; visited: string | null; pinned: string | null; groupName: string | null; groupIcon: string | null; groupColor: string | null }[]
-    const pages = rows.flatMap((row): ReadingPage[] => {
-      if (/(^|\s)#bit\b/i.test(`${row.title} ${row.body ?? ''}`)) return []
-      const flat = (said: string): string => said.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
-      const lines = blockLines(row.body ?? '').map((line) => line.replace(/(?<=^|\s)#\p{L}[\p{L}\p{N}_/-]*/gu, '').trim()).filter(Boolean)
-      // The title is said once; the first line after it is the dek.
-      while (lines.length && flat(row.title).includes(flat(lines[0]))) lines.shift()
-      const count = lines.join(' ').split(/\s+/).filter((word) => /\p{L}/u.test(word)).length
-      if (!count) return []
-      // The dek: the first full sentence's line, not a heading or a line that leads into a list,
-      // read as prose: no clipped link, no date at its start, no "..." before its end.
-      const prose = proseLines(row.body ?? '').map((line) => line.replace(/(?<=^|\s)#\p{L}[\p{L}\p{N}_/-]*/gu, '').replace(/\s+/g, ' ').trim().replace(LEAD_DATE, ''))
-        .filter((line) => line && !line.includes(POISON) && !/(?:…|\.\.\.)(?=.*\S)/.test(line.replace(/(?:…|\.\.\.)\s*$/, '')))
-      while (prose.length && flat(row.title).includes(flat(prose[0]))) prose.shift()
-      const first = prose.find((line) => line.split(/\s+/).length >= 8 && !/[:…]$/.test(line)) ?? prose[0] ?? ''
-      const dek = cutAt(first, DEK)
-      const tag = tagsOfRow(row).find((one) => one !== 'bit' && one !== LEARN_TAG)
-      const opened = [opens.get(row.id), row.visited].filter((one): one is string => !!one).sort().at(-1) ?? null
-      return [{
-        id: row.id, title: row.title, dek, words: count, minutes: Math.max(1, Math.round(count / PACE)), made: row.made, opened, saved: !!row.pinned,
-        from: row.groupName ? { kind: 'group', name: row.groupName, icon: row.groupIcon, color: row.groupColor } : tag ? { kind: 'tag', name: tag } : null
-      }]
-    })
-    // Today's read: the most forgotten essay, picked once and kept all day.
-    let pick = (db.prepare('select id from feed_reads where day = ?').get(today) as { id: string } | undefined)?.id ?? null
-    if (!pick || !pages.some((one) => one.id === pick && one.words >= ESSAY)) {
-      pick = forgotten(pages.filter((one) => one.words >= ESSAY))[0]?.id ?? null
-      if (pick) db.prepare('insert or replace into feed_reads (day, id) values (?, ?)').run(today, pick)
-    }
-    return { day: today, today: pick, pages: forgotten(pages), safe: false }
-  })
 
   // --- reactions: what you mean by it, each changing when it next comes up.
   // One a post a day; choosing another first takes the last one's effect back.
@@ -673,7 +566,7 @@ export function registerFeed(): void {
   }
 
   // --- restack: a new gem in your words, linking to the old note, at the top of tomorrow's Feed.
-  ipcMain.handle('haligtree:feed:restack', (_event, key: string, text: string, mind = false): string | null => {
+  ipcMain.handle('haligtree:feed:restack', (_event, key: string, text: string): string | null => {
     const said = String(text ?? '').trim()
     const old = lookUp(key)
     if (!said || !old) return null
@@ -685,11 +578,6 @@ export function registerFeed(): void {
     ] }
     db.prepare("insert into nuggets (id, kind, title, body, created_at, updated_at) values (?, 'note', ?, ?, ?, ?)").run(id, cut(said.split('\n')[0], 160), JSON.stringify(doc), at, at)
     db.prepare('insert into feed_restacks (id, of_key, made_day) values (?, ?, ?)').run(id, key, dayKey())
-    // "Changed my mind": the old note is marked, so wherever it shows it points to what you think now.
-    if (mind) {
-      db.prepare('insert or replace into feed_changed (id, new_id, at) values (?, ?, ?)').run(old.id, id, at)
-      changed({ kind: old.type === 'capture' ? 'capture' : 'item', id: old.id })
-    }
     changed({ kind: 'item', id })
     return id
   })

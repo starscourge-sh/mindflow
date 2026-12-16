@@ -54,32 +54,6 @@ const noHand = (scope) => h.evaluate((scope) => {
   return out
 }, scope)
 
-/** Every dot a deck's counts show that ends its line, or starts one, with nothing on its other side. */
-const danglingDots = () => h.evaluate(() => {
-  const out = []
-  for (const line of document.querySelectorAll('[data-deck-counts]')) {
-    const clip = ([...line.querySelectorAll('*')].find((one) => getComputedStyle(one).overflow === 'hidden') ?? line).getBoundingClientRect()
-    const glyphs = []
-    const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT)
-    for (let node; (node = walker.nextNode());) {
-      for (let i = 0; i < node.data.length; i++) {
-        if (/\s/.test(node.data[i])) continue
-        const range = document.createRange()
-        range.setStart(node, i); range.setEnd(node, i + 1)
-        const box = range.getBoundingClientRect()
-        if (box.width && box.right > clip.left + 0.5 && box.left < clip.right - 0.5) glyphs.push({ ch: node.data[i], left: box.left, right: box.right, top: Math.round(box.top) })
-      }
-    }
-    const deck = line.closest('[data-deck]')?.getAttribute('data-deck')
-    for (const g of glyphs.filter((one) => one.ch === '·')) {
-      const row = glyphs.filter((one) => one !== g && Math.abs(one.top - g.top) < 4)
-      if (!row.some((one) => one.left >= g.right - 0.5)) out.push(`${deck}: "·" ends a line`)
-      if (!row.some((one) => one.right <= g.left + 0.5)) out.push(`${deck}: "·" starts a line`)
-    }
-  }
-  return out
-})
-
 try {
   // The book as it opens on Home: the Journal's floating Day, Week, Month, Year is the Journal's alone, never left over
   // Home's cards (13 Dec sheets: it stood on "A year ago today"). Looked at for three seconds, as the window settles.
@@ -142,10 +116,8 @@ try {
     await shot('review-decks')
     let miss = await noHand('[data-review-page]')
     check('Decks: the hand over everything a click does something to', miss.length === 0, miss.join(' | '))
-    const dots = await danglingDots()
-    check(`Decks: no deck's counts leave a dot hanging at the end of a line (${await h.evaluate(() => document.querySelectorAll('[data-deck-counts]').length)} decks)`, dots.length === 0, dots.join(' | '))
     // Decks opens on the decks, as Anki's does: the first row of decks whole on the first screen.
-    const firstRow = await h.evaluate(() => { const one = document.querySelector('[data-deck-grid] [data-deck], [data-deck-list] [data-deck]')?.getBoundingClientRect(); return one ? { top: Math.round(one.top), bottom: Math.round(one.bottom), height: innerHeight } : null })
+    const firstRow = await h.evaluate(() => { const one = document.querySelector('[data-deck-list] [data-deck-row]')?.getBoundingClientRect(); return one ? { top: Math.round(one.top), bottom: Math.round(one.bottom), height: innerHeight } : null })
     check(`Decks: the first row of decks is whole on the first screen (${firstRow ? `${firstRow.top} to ${firstRow.bottom} in a window ${firstRow.height} tall` : 'no deck'})`, !!firstRow && firstRow.bottom <= firstRow.height, JSON.stringify(firstRow))
     const page = await h.evaluate(() => document.querySelector('[data-review-page]')?.textContent ?? '')
     check('Decks: no line reads the mind ("just before you would forget")', !/just before you|just as you would forget|before you would forget/.test(page), (page.match(/[^.]*(?:just before you|would forget)[^.]*\./) ?? [''])[0])
@@ -212,7 +184,9 @@ try {
     await shot('review-cards-narrow')
     await viewAs('List')
     await size(1300, 860); await wait(500)
-    await h.locator('[data-chips="review"] button', { hasText: 'Stats' }).click(); await wait(1200)
+    // How remembering goes is on the Stats page, every chart of it: Review has no "Stats" tab of its own (cut list #71).
+    check('Review has no "Stats" tab', (await h.locator('[data-chips="review"] button', { hasText: 'Stats' }).count()) === 0)
+    await go('stats'); await wait(1500)
     await shot('review-stats')
     // One count of what is due: Stats' "N cards are due today" is the number the sidebar's "Review" shows (gate 13 Dec:
     // Stats said 15 while the sidebar said 23, the day's new cards left out of one of them).
@@ -226,6 +200,7 @@ try {
     check('Stats: the sentence over the cards repeats none of them (due, known, seconds a card)', !!said && !/due today|known|seconds?\b/.test(said) && !honest, said)
 
     // ── Study now ──
+    await go('review'); await wait(1200)
     await h.locator('[data-study-now]').click()
     check('"Study now": a card', await waitFor(async () => !!(await asked())))
     await wait(900)
@@ -235,9 +210,9 @@ try {
     const fresh = (await v('review:buckets').catch(() => null))?.new
     const learn = await h.evaluate(() => document.querySelector('[data-learn-new]')?.textContent.trim() ?? '')
     if (learn) check(`"Learn …" never says there are eight when more are waiting (${fresh ?? '?'} not studied yet): "${learn}"`, /^Learn (the next 8 cards|\d not studied yet)$/.test(learn) && !(fresh > 8 && /^Learn 8 /.test(learn)), learn)
-    // The line over the card stays one line at this width: "Learn …" and "Practise" side by side, the card where it was.
+    // The line over the card stays one line at this width: "Learn …" and "Extra rounds" side by side, the card where it was.
     const line = await h.evaluate(() => { const one = document.querySelector('[data-learn-new]')?.getBoundingClientRect(); const two = document.querySelector('[data-review-top] [data-practise]')?.getBoundingClientRect(); return one && two ? { learn: Math.round(one.top), practise: Math.round(two.top) } : null })
-    if (learn) check('the line over the card stays one line: "Learn …" and "Practise" side by side', !!line && Math.abs(line.learn - line.practise) <= 2, JSON.stringify(line))
+    if (learn) check('the line over the card stays one line: "Learn …" and "Extra rounds" side by side', !!line && Math.abs(line.learn - line.practise) <= 2, JSON.stringify(line))
     const first = await asked()
     miss = await noHand('[data-review-sheet]')
     check('the card: the hand over everything a click does something to', miss.length === 0, miss.join(' | '))

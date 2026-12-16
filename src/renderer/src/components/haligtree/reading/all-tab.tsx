@@ -14,7 +14,6 @@ import { num, plural } from '../../../../../main/dates'
 import { quoted } from '../../../../../main/clip'
 import { BookCard, useAcross } from './book-card'
 import { createCollection, deleteCollection, dismissOffer, takeOffer, type Collection, type Shelved } from './use-reading'
-import { AUTHOR, AuthorHead, KeptFrom, wroteIt } from './author-view'
 import { YearSpread } from './year-spread'
 import type { GenreOffer } from '@/lib/reading-shelf'
 
@@ -31,7 +30,7 @@ export const FILTERS = [
 export const GENRE = 'g:'
 
 export const matches = (one: Shelved, filter: string): boolean =>
-  filter === 'all' ? true : filter === 'want' ? one.status === 'want' : filter === 'finished' ? one.status === 'finished' : filter === 'books' ? one.format === 'EPUB' : filter === 'pdfs' ? one.format === 'PDF' : filter.startsWith(AUTHOR) ? wroteIt(one, filter.slice(AUTHOR.length)) : filter.startsWith(GENRE) ? one.entry.genre === filter.slice(GENRE.length) : one.collections.includes(filter.slice(2))
+  filter === 'all' ? true : filter === 'want' ? one.status === 'want' : filter === 'finished' ? one.status === 'finished' : filter === 'books' ? one.format === 'EPUB' : filter === 'pdfs' ? one.format === 'PDF' : filter.startsWith(GENRE) ? one.entry.genre === filter.slice(GENRE.length) : one.collections.includes(filter.slice(2))
 
 /** The genres on the shelf, each with how many books have it, most first: one pass over the books, however many. */
 function genresOf(books: Shelved[]): { name: string; count: number }[] {
@@ -184,12 +183,11 @@ const lines = (list: Shelved[], across: number): Shelved[][] => {
  * every book as a flat cover with its title and author under it, as Apple Books' All lays them. Arrows move through the
  * covers, Enter reads, Esc puts the panel away.
  */
-export function AllTab({ books, collections, offers, filter, onFilter, query, picked, onPick, back }: { books: Shelved[]; collections: Collection[]; offers: GenreOffer[]; filter: string; onFilter: (id: string) => void; query: string; picked: string | null; onPick: (one: Shelved | null) => void; /** On an author's page: where "Back" goes, and its name. */ back: { label: string; go: () => void } }): React.JSX.Element {
+export function AllTab({ books, collections, offers, filter, onFilter, query, picked, onPick }: { books: Shelved[]; collections: Collection[]; offers: GenreOffer[]; filter: string; onFilter: (id: string) => void; query: string; picked: string | null; onPick: (one: Shelved | null) => void }): React.JSX.Element {
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
   const shown = useMemo(() => books.filter((one) => matches(one, filter) && words.every((word) => `${one.title} ${one.book.author} ${one.book.name}`.toLowerCase().includes(word))), [books, filter, words.join(' ')]) // eslint-disable-line react-hooks/exhaustive-deps
   const collection = collections.find((one) => `c:${one.id}` === filter)
-  const author = filter.startsWith(AUTHOR) ? filter.slice(AUTHOR.length) : null
-  const name = FILTERS.find((one) => one.id === filter)?.label ?? collection?.name ?? author ?? (filter.startsWith(GENRE) ? filter.slice(GENRE.length) : null) ?? 'All'
+  const name = FILTERS.find((one) => one.id === filter)?.label ?? collection?.name ?? (filter.startsWith(GENRE) ? filter.slice(GENRE.length) : null) ?? 'All'
   // How many covers stand across, counted from an empty grid of the same tracks before the first paint.
   const [probe, across] = useAcross()
   const rows = useMemo(() => lines(shown, across), [shown, across])
@@ -219,12 +217,10 @@ export function AllTab({ books, collections, offers, filter, onFilter, query, pi
     <div data-reading-all className="reading-all">
       <Filters books={books} collections={collections} filter={filter} onFilter={onFilter} />
       <div className="min-w-0 flex-1">
-        {author && !query.trim() ? <AuthorHead name={author} books={shown} back={back.label} onBack={back.go} /> : (
-          <div className="reading-heading">
-            <h2 data-reading-heading>{query.trim() ? `Found in ${name}` : name}</h2>
-            <span data-reading-count className="text-meta text-muted-foreground tabular-nums">{plural(shown.length, 'book')}</span>
-          </div>
-        )}
+        <div className="reading-heading">
+          <h2 data-reading-heading>{query.trim() ? `Found in ${name}` : name}</h2>
+          <span data-reading-count className="text-meta text-muted-foreground tabular-nums">{plural(shown.length, 'book')}</span>
+        </div>
         {filter === 'finished' && !query.trim() ? <YearSpread books={shown} picked={picked} onPick={onPick} /> : null}
         {/* A collection Hal AI's guesses offer, one at a time, over all the books only: it glides open and shut. */}
         <AnimatePresence initial={false}>
@@ -246,7 +242,6 @@ export function AllTab({ books, collections, offers, filter, onFilter, query, pi
                 </div>
               )}
             </VirtualList>
-            {author && !query.trim() ? <KeptFrom key={author} name={author} books={shown} /> : null}
           </div>
         ) : collection && !query.trim() ? (
           // A collection with nothing in it yet is a place to fill, not a search that missed: the way to fill it.

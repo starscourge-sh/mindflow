@@ -101,7 +101,7 @@ export const LIBRARY: Place = { id: 'library', emoji: '📚', label: 'Library', 
 /** Kept in the sidebar's foot as small icons beside the book's menu, out of the list: places you go to now and then. */
 export const FOOT = ['discarded', 'archived', 'powers'] as const
 
-/** Journal's Week, Month and Year, hung under its row in the sidebar as Writing's folders are (home.tsx). */
+/** Journal's Week, Month and Year: their tab icons (home.tsx). Their rows in the sidebar were cut: each page has its own Day, Week, Month, Year switch. */
 export const JOURNAL_SCALES: Place[] = [
   { id: 'weekpage', emoji: '🗓️', label: 'Week', icon: CalendarFold, tint: 'yellow' },
   { id: 'monthpage', emoji: '🌱', label: 'Month', icon: Sprout, tint: 'yellow' },
@@ -136,10 +136,10 @@ export const SHAPE = SIDEBAR_SHAPE
  * G and a letter for pages that are not rows of their own any more: the task
  * lists are tabs of one row now, and still a G away.
  */
-export const G_ALIASES: Record<string, string> = { u: 'upcoming', '+': 'upcoming', z: 'later', o: 'routines', '*': 'alltasks', q: 'matrix', l: 'all', '.': 'lookups' }
+export const G_ALIASES: Record<string, string> = { u: 'upcoming', z: 'later', o: 'routines', '*': 'alltasks', q: 'matrix', l: 'all', '.': 'lookups' }
 
 /** The task lists that are tabs of the one Tasks row: on any of them, its row is lit. */
-export const TASK_PAGES = ['today', 'tomorrow', 'week', 'upcoming', 'later', 'routines', 'alltasks', 'matrix', 'projects', 'project']
+export const TASK_PAGES = ['today', 'tomorrow', 'week', 'upcoming', 'later', 'routines', 'alltasks', 'projects', 'project']
 
 /**
  * The row a page lights, the one rule: a page opened from a row lights that
@@ -149,7 +149,7 @@ export const TASK_PAGES = ['today', 'tomorrow', 'week', 'upcoming', 'later', 'ro
  * that row is in the sidebar (`shown`).
  */
 export const litRow = (id: string, shown: string[] = []): string =>
-  TASK_PAGES.includes(id) ? 'today' : id === 'folders' ? 'articles' : id === 'lookups' ? 'questions' : id === 'all' || id.startsWith('kind:') ? 'inbox' : id === 'pdf' ? 'reading' : id === 'web' ? 'queue' : id === 'source' ? 'sources'
+  TASK_PAGES.includes(id) ? 'today' : id === 'folders' ? 'articles' : id === 'lookups' ? 'questions' : id === 'all' ? 'inbox' : id === 'pdf' ? 'reading' : id === 'web' ? 'queue' : id === 'source' ? 'sources'
     : (id === 'weekpage' || id === 'monthpage') && shown.includes(id) ? id : id === 'weekpage' || id === 'monthpage' || id === 'yearpage' ? 'day' : id
 
 /**
@@ -368,7 +368,7 @@ export const placeDrawing = (place: Place): Drawing => {
  * right-click it to move it a step.
  */
 /** The sidebar's pages that carry a count beside them (home.tsx, counts); the rest only show something, or are a place to set things down. */
-const COUNTED = ['review', 'today', 'nuggets', 'articles', 'questions', 'goals', 'queue', 'lookups', 'sources']
+const COUNTED = ['review', 'today', 'nuggets', 'articles', 'questions', 'goals', 'queue', 'sources']
 
 export function ShowList({ places: every, setting, counts, islands = false }: {
   places: Place[]; setting: Shown; counts?: Record<string, number>

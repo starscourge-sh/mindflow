@@ -21,7 +21,7 @@ import { num } from '../../../../main/dates'
  * The design language, drawn from the live parts (work list 98): every shared part the app is built from, imported and
  * rendered here, never redrawn, so this page can never go stale the way a screenshot does. Each part sits in an island
  * named for the part, with the file it lives in, in the order docs/DESIGN-LANGUAGE.md lists them. It wears whatever
- * theme, style and app size are on now, so every look can be read on it. Hidden: only ⌘K's “Design language” opens it.
+ * theme, style and app size are on now, so every look can be read on it. Hidden: only ⌘K's “Design language” opens it, and only in a development build (home.tsx).
  */
 
 /** Bumped when the root's theme, style or app size changes, so every figure measured off the page is read again. */
@@ -192,7 +192,7 @@ export function DesignLanguage(): React.JSX.Element {
         </Part>
 
         <Part name="Page tabs" file="components/haligtree/tab-chips.tsx">
-          <Row label="TabChips" note="Plain or boxed, as Settings › Appearance › “Page tabs” has it; ← and → move along">
+          <Row label="TabChips" note="Plain pills; ← and → move along">
             <TabChips name="design-language" tabs={[{ value: 'one', label: 'Notes' }, { value: 'two', label: 'Tasks', count: 12 }, { value: 'three', label: 'Cards' }]} value={tab} onChange={setTab} />
           </Row>
         </Part>

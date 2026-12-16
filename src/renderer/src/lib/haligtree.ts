@@ -80,8 +80,6 @@ export type Item = {
   unsorted?: number
   /** Why the answer is so: one line under it in review. */
   why: string | null
-  /** A gem: why you kept it, one line of your own, which the Feed brings back with it. */
-  keptWhy?: string | null
   /** A question: when it was settled, and how; both null while it is held. */
   closedAt: string | null
   closedHow: 'answered' | 'let go' | 'made it' | 'missed' | 'on ice' | null
@@ -340,9 +338,6 @@ export const haligtree = {
   /** For the month calendar: how many things were captured each day, and the day of the first capture ever. */
   dayCaptures: (from: string, to: string) => call<{ first: string | null; counts: Record<string, number> }>('days:captures', from, to),
   /** A sitting's own score, 1 to 5, kept with its cards' tags; gives back its row, for an undo. */
-  saveRecall: (score: number, ids: string[]) => call<number>('recall:save', score, ids),
-  unsaveRecall: (row: number) => call<boolean>('recall:unsave', row),
-  recallScores: () => call<{ at: string; score: number; cards: number; tags: string[] }[]>('recall:scores'),
   /** Its words say what they were made from (`base`, or an editor's `words` and `wordsBase`): src/main/saved-words.ts. */
   savePeriod: (period: string, patch: { fields?: Record<string, string | null>; body?: unknown; base?: unknown; words?: Uint8Array; wordsBase?: Uint8Array }) =>
     call<true | { conflict: true; body: unknown }>('period:save', period, patch),
@@ -428,7 +423,7 @@ export const haligtree = {
   unlinkMention: (sourceType: string, sourceId: string, was: string, linked: string) => call<boolean>('mention:unlink', sourceType, sourceId, was, linked),
   /** Notes sharing tags with this one and not linked to it, rarest tags first. */
   related: (id: string) => call<{ type: string; id: string; title: string; excerpt: string; private: boolean; at: string; shared: string[] }[]>('related', id),
-  lineage: (id: string) => call<Record<'from' | 'became' | 'linked', { type: string; id: string; title: string; kind?: string | null; private?: number }[]>>('lineage', id),
+  lineage: (id: string) => call<Record<'from' | 'became', { type: string; id: string; title: string; kind?: string | null; private?: number }[]>>('lineage', id),
   newArticle: () => call<string>('article:new'),
   findItems: (query: string) => call<{ id: string; tier: 'nugget' | 'article' | 'question'; title: string; updatedAt?: string; goalAt?: string | null; closedHow?: string | null }[]>('items:find', query),
   /** `whole`: one task however many lines; otherwise a list makes a task a line, and a page of mixed lines comes back to be sorted. */
@@ -651,7 +646,6 @@ export const haligtree = {
   setCapture: (id: string, field: 'attribution' | 'medium' | 'capturedAt' | 'origin', value: string | number | null) => call('capture:set', id, field, value),
   linkSession: (id: string) => call('capture:session', id),
   gemFrom: (text: string, origin: { captureId?: string; attribution?: string | null; medium?: string | null; passage?: string | null; kind?: 'note' | 'quote' }) => call<string>('gem:from', text, origin),
-  random: () => call<{ id: string; kind: string; title: string; body: unknown }[]>('random'),
   study: (itemId: string, text: string, plain?: { from: number; to: number }) => call<Made>('study', itemId, text, plain),
   /** What you have typed in a field before, most used first. */
   values: (field: 'attribution' | 'medium') => call<string[]>('values', field),
@@ -714,12 +708,6 @@ export const haligtree = {
   /** Many tasks saved in one write with one change told, each with its own patch. */
   saveTasks: (saves: { id: string; patch: TaskPatch }[]) => call('task:save-many', saves),
   restoreMany: (list: { type: string; id: string }[]) => call('bin:restore-many', list),
-  /** Gems kept three months ago and more and never come back to (Month's page "Let go"): how many, and the oldest 40. */
-  letGo: () => call<{ total: number; rows: { id: string; kind: string; title: string; who: string | null; made: string }[] }>('let-go'),
-  /** Gems ticked to keep in "Let go": counted as come back to, asked about again in three months at the soonest. */
-  letGoKeep: (ids: string[], undo = false) => call<boolean>('let-go:keep', ids, undo),
-  /** A gem's "Why I kept this" line; empty or null takes it away. */
-  keptWhy: (id: string, text: string | null) => call<boolean>('kept-why', id, text),
   /** One thing in the Bin let go for good. */
   forgetBinned: (type: string, id: string) => call<boolean>('bin:forget', type, id),
   emptyBin: () => call<number>('bin:empty'),
@@ -1154,13 +1142,12 @@ export const windowRootSize = (percent: number): string => rootSizeAt(SIZED ? pe
 const WORN = 'worn-settings'
 ;(function wornBefore(): void {
   try {
-    const worn = JSON.parse(localStorage.getItem(WORN) ?? 'null') as { size?: number; data?: Record<string, string>; postcards?: boolean; noblur?: boolean; nodim?: boolean; still?: boolean } | null
+    const worn = JSON.parse(localStorage.getItem(WORN) ?? 'null') as { size?: number; data?: Record<string, string>; noblur?: boolean; nodim?: boolean; still?: boolean } | null
     if (!worn) return
     const root = document.documentElement
     if (typeof worn.size === 'number') root.style.fontSize = windowRootSize(worn.size)
     // Only what the settings set: a window's own marks (its view, its focus) are its own.
-    for (const key of ['width', 'linkPictures', 'motion', 'postcardBorder', 'highlights', 'tagLook', 'menuIcons', 'iconColour', 'barWords', 'marks', 'bars', 'avatars', 'hand']) if (worn.data?.[key] && !root.dataset[key]) root.dataset[key] = worn.data[key]
-    root.toggleAttribute('data-postcards', !!worn.postcards)
+    for (const key of ['width', 'motion', 'barWords', 'bars', 'avatars', 'hand']) if (worn.data?.[key] && !root.dataset[key]) root.dataset[key] = worn.data[key]
     root.toggleAttribute('data-noblur', !!worn.noblur)
     root.toggleAttribute('data-nodim', worn.nodim !== false)
     if (worn.still) MotionGlobalConfig.skipAnimations = true
@@ -1194,37 +1181,24 @@ export function useAppearance(): void {
     const width = settings.pageWidth ?? (settings.fullWidth ? 'full' : 'narrow')
     document.documentElement.dataset.width = width === 'narrow' ? 'page' : width
     document.documentElement.dataset.readerWidth = settings.readerWidth ?? 'notes'
-    document.documentElement.dataset.linkPictures = settings.linkPictures ?? 'fill'
     document.documentElement.dataset.avatars = settings.avatars ?? 'initials'
     document.documentElement.dataset.smoothScroll = settings.smoothScroll === false ? 'off' : 'on'
     document.documentElement.dataset.motion = settings.motion ? 'on' : 'off'
-    document.documentElement.toggleAttribute('data-postcards', !!settings.postcards)
-    document.documentElement.dataset.postcardBorder = settings.postcardBorder ?? 'auto'
-    document.documentElement.dataset.highlights = settings.highlights ?? 'soft'
-    document.documentElement.dataset.tagLook = settings.tagLook ?? 'solid'
-    document.documentElement.dataset.toc = settings.tocStyle ?? 'rail'
     document.documentElement.dataset.tocOpen = settings.tocOpen ?? 'stay'
     // Away from its default only when turned off: before the settings are read the rail already says its time left.
     document.documentElement.dataset.tocMinutes = settings.tocMinutes === false ? 'off' : 'on'
     document.documentElement.dataset.paper = settings.paper ?? 'plain'
-    document.documentElement.toggleAttribute('data-paper-rule', !!settings.paperRule)
-    document.documentElement.toggleAttribute('data-film-pictures', !!settings.filmPictures)
-    document.documentElement.dataset.footLook = settings.noteFoot ?? 'strip'
     document.documentElement.dataset.hand = settings.handFont ?? 'caveat'
     document.documentElement.dataset.pictureSize = settings.pictureSize ?? 'full'
     document.documentElement.dataset.propsPlace = settings.propsPlace ?? 'above'
-    document.documentElement.dataset.menuIcons = settings.menuIcons ?? 'lines'
-    document.documentElement.dataset.iconColour = settings.iconColour === false ? 'off' : 'on'
     document.documentElement.dataset.barWords = settings.barWords ? 'on' : 'off'
     wearBarHidden(settings.selectionBarHidden ?? [], settings.selectionBarOrder ?? [])
-    document.documentElement.dataset.marks = settings.marks === false ? 'off' : 'on'
     document.documentElement.dataset.bars = settings.progressBars ?? 'line'
-    document.documentElement.dataset.folders = settings.folderLook ?? 'mac'
     document.documentElement.toggleAttribute('data-noblur', settings.blur === false)
-    // Dimming a window you leave is its own choice, off to start; off, nothing dims, the quick capture box included.
-    document.documentElement.toggleAttribute('data-nodim', settings.blur === false || settings.dimAway !== true)
-    // Quick capture (the window with no view of its own) keeps its full strength when you leave it, if you say so.
-    document.documentElement.toggleAttribute('data-box-nodim', settings.boxDim === false && !new URLSearchParams(window.location.search).get('view'))
+    // Only quick capture (the window with no view of its own) dims when you leave it: “When you click away” set to Dim,
+    // its one control. The main window stays as bright as when you use it (cut list #54).
+    const box = !new URLSearchParams(window.location.search).get('view')
+    document.documentElement.toggleAttribute('data-nodim', box ? settings.boxDim !== true : true)
     // Inherited by every editor and field below; on, each keeps its own say.
     if (settings.spellcheck === false) document.documentElement.spellcheck = false
     else document.documentElement.removeAttribute('spellcheck')
@@ -1236,14 +1210,14 @@ export function useAppearance(): void {
     // Kept for the next window, or this one reloaded, to wear from its first frame (wornBefore).
     try {
       const root = document.documentElement
-      localStorage.setItem(WORN, JSON.stringify({ size: appSizeOf(settings), data: { ...root.dataset }, postcards: root.hasAttribute('data-postcards'), noblur: root.hasAttribute('data-noblur'), nodim: root.hasAttribute('data-nodim'), still: !settings.motion }))
+      localStorage.setItem(WORN, JSON.stringify({ size: appSizeOf(settings), data: { ...root.dataset }, noblur: root.hasAttribute('data-noblur'), nodim: root.hasAttribute('data-nodim'), still: !settings.motion }))
     } catch {
       // Not kept: the window wears the settings once they are read, as before.
     }
     soundOn(settings.sounds)
     setVolume(settings.volume)
     setPack(settings.soundPack)
-  }, [settings?.fullWidth, settings?.pageWidth, settings?.readerWidth, settings?.linkPictures, settings?.avatars, settings?.tocStyle, settings?.tocOpen, settings?.tocMinutes, settings?.smoothScroll, settings?.motion, settings?.postcards, settings?.postcardBorder, settings?.highlights, settings?.tagLook, settings?.paper, settings?.paperRule, settings?.filmPictures, settings?.handFont, settings?.pictureSize, settings?.propsPlace, settings?.menuIcons, settings?.iconColour, settings?.barWords, settings?.selectionBarHidden, settings?.selectionBarOrder, settings?.marks, settings?.progressBars, settings?.folderLook, settings?.blur, settings?.boxDim, settings?.spellcheck, settings?.interfaceSize, settings?.sounds, settings?.volume, settings?.soundPack])
+  }, [settings?.fullWidth, settings?.pageWidth, settings?.readerWidth, settings?.avatars, settings?.tocOpen, settings?.tocMinutes, settings?.smoothScroll, settings?.motion, settings?.paper, settings?.handFont, settings?.pictureSize, settings?.propsPlace, settings?.barWords, settings?.selectionBarHidden, settings?.selectionBarOrder, settings?.progressBars, settings?.blur, settings?.boxDim, settings?.spellcheck, settings?.interfaceSize, settings?.sounds, settings?.volume, settings?.soundPack])
 }
 
 /** The settings as this window last read them, for code that is not a component (a row's menu). */
@@ -1253,10 +1227,9 @@ export const focusToolsShown = (): boolean => lastSettings?.focusTools === true
 /** Whether private notes wait for Touch ID, as this window last read it: null until it has read the settings. */
 export const privateLockSet = (): boolean | null => (lastSettings ? lastSettings.privateLock === true : null)
 /**
- * How many days back the Inbox lists open captures (Settings' “Inbox shows”, 0
- * for everything), for a component: drawn again when it changes, and right
- * from the first frame once this window has read the settings.
+ * How many days back the Inbox lists open captures: 0, every one. “Put away captures I haven't sorted after” is what
+ * keeps the Inbox short; “Start fresh…” puts away those from before a day.
  */
-export const useInboxDays = (): number => (useLive(haligtree.settings, lastSettings)?.inboxDays ?? 7)
+export const useInboxDays = (): number => 0
 /** The same, for a component: drawn again when it is turned on or off. */
 export const useFocusTools = (): boolean => useLive(haligtree.settings, null as Settings | null)?.focusTools === true

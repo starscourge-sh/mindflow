@@ -2004,10 +2004,6 @@
   border-radius: 0;
 }
 
-html[data-link-pictures="whole"] .tiptap.ProseMirror.haligtree-editor .tiptap-bookmark-frame:not([data-fill]) .tiptap-bookmark-image {
-  object-fit: contain;
-}
-
 // A 4:3 YouTube thumbnail with black bands over and under its 16:9 picture:
 // the bands are cut away first, so Fill and Whole both see only the picture.
 .tiptap.ProseMirror.haligtree-editor .tiptap-bookmark-frame[data-banded] .tiptap-bookmark-image {

@@ -1,4 +1,5 @@
 import { ArchiveView } from './components/haligtree/archive-view'
+import { usePaintingsAhead } from './components/haligtree/scenery'
 import { movedOn } from '@/lib/to-bin'
 import { detailsShown, showDetails } from '@/lib/reading'
 import { deskAwayAction, useDeskAway } from '@/lib/desk-away'
@@ -7,24 +8,18 @@ import { CardAt, CarriedCard, DropWell, RoomAt } from '@/components/haligtree/ca
 import { useRemindersInStep } from '@/lib/reminders'
 import { useBackLine } from '@/lib/back-line'
 import { toolTakes } from '@/lib/tool-keys'
-import { askCaret, whatNote } from '@/lib/what-note'
 import { CameContext, cameSteps, type Came } from '@/components/haligtree/came-by'
-import { RatedView } from '@/components/haligtree/rated-view'
 import { RecentView } from '@/components/haligtree/recent-view'
-import { DesignLanguage } from '@/components/haligtree/design-language'
-import { EVERYTHING_RATED } from '@/components/haligtree/rate-it'
 import { wander } from '@/lib/wander'
-import { keyFor } from '@/lib/keys'
 import { useToday } from '@/lib/use-today'
 import { showInList } from '@/lib/show-in-list'
 import { TagColourPick } from './components/haligtree/tag-colour-pick'
 import { themeActions } from '@/lib/theme'
 import { START_FOCUS, useAbandonAction } from '@/lib/abandon'
 import { warmBin } from '@/lib/fly-home'
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react'
-import { wearFinish } from './components/haligtree/review-toolbar'
+import { lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react'
 import { liftOnto } from './components/haligtree/blur-edge'
-import { Bookmark, BookOpen, ChevronsDownUp, ChevronsUpDown, File as BlankPage, PanelLeft, PanelRight, PanelsTopLeft, Plus, Settings as SettingsLine, Shapes, Sparkles, Columns2, LayoutPanelLeft, LayoutList, ListTree, NotebookPen } from 'lucide-react'
+import { Bookmark, BookOpen, ChevronsDownUp, ChevronsUpDown, File as BlankPage, PanelLeft, PanelRight, PanelsTopLeft, Plus, Settings as SettingsLine, Shapes, Columns2, LayoutPanelLeft, LayoutList, ListTree, NotebookPen } from 'lucide-react'
 import CameraIcon from '@/components/ui/camera-icon'
 import CameraOffIcon from '@/components/ui/camera-off-icon'
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -54,7 +49,7 @@ import { HomeView } from './components/haligtree/home-view'
 import { PracticeAsked } from './components/haligtree/practice-now'
 import { LAST_PLACE } from './components/haligtree/resume-cards'
 import { ItemsView } from './components/haligtree/items-view'
-import { ASKED, QuestionTabs, QuestionsSaid, startQuestion, type Asked } from './components/haligtree/questions-view'
+import { ASKED, WordsView, startQuestion, type Asked } from './components/haligtree/questions-view'
 import { GoalsView, startGoal } from './components/haligtree/goals-view'
 import { QueueReader, QueueView } from './components/haligtree/queue-view'
 import { useQueue } from './lib/reading-queue'
@@ -67,7 +62,7 @@ import { PracticesView } from './components/haligtree/practices-view'
 import { usePracticeActions } from '@/lib/practices'
 import { MapView } from './components/haligtree/map-view'
 import { FeedView, showLiked } from './components/haligtree/feed-view'
-import { PowersView } from './components/haligtree/powers-view'
+import { PowersView, WHATS_NEW } from './components/haligtree/powers-view'
 import { TagsView } from './components/haligtree/tags-view'
 import { RailFolders, SideFolders } from './components/haligtree/side-folders'
 import { ProjectMark, TOP_DROP, projectIcon, WritingFolders, newFolderHere } from './components/haligtree/side-folder-section'
@@ -89,16 +84,14 @@ import { prefetchTag, tagLines } from './components/haligtree/tag-read'
 import { SubtaskPicker } from './components/haligtree/subtask-picker'
 import { TaskDateAt, TasksView, askDate, askParent, askSessions, askSubtask } from './components/haligtree/tasks-view'
 import { CalendarView } from './components/haligtree/calendar-view'
-import { MatrixView } from './components/haligtree/matrix-view'
+import { matrixOnAll } from './components/haligtree/matrix-view'
 import { comingBack } from '@/lib/note-place'
 import { bucket, onToday, onTodayIn, picked, taskName } from './lib/tasks'
 import { stickOnDesktop } from './components/haligtree/sticky-note'
-import { AskKey, Count, Kbd, POP_ISLANDS, Toaster, sayNow, toast, refuse, typing, HELD, FocusNote, useFocusMode, SoundToggle, quietly, askSure } from './components/haligtree/ui'
+import { AskKey, Count, Kbd, POP_ISLANDS, Toaster, sayNow, toast, refuse, typing, HELD, SoundToggle, quietly, askSure } from './components/haligtree/ui'
 import { shownName } from '@/lib/haligtree'
 import { GrowFrom } from './components/haligtree/grow-from'
-import { FocusScenery } from './components/haligtree/scenery'
 import { TooltipProvider } from './components/ui/tooltip'
-import { SidePeek } from './components/haligtree/page-peeks'
 import { MenuPeek } from './components/haligtree/menu-peeks'
 import { useStickiesOut } from './lib/stickies-out'
 import { useReadsIn } from './lib/reads-in'
@@ -129,10 +122,10 @@ import { NAMING_MENU } from '@/components/haligtree/name-in-place'
 import { BookMark, BookName, BookShelf, NewBookRow, askNewBook, bookMenu, colourChoices, colourHeading, colourSwatches } from '@/components/haligtree/books'
 import { Welcome } from '@/components/haligtree/welcome'
 import { PageHint, pageSaid } from '@/components/haligtree/page-hint'
-import { onboarding, playWelcome, tryWelcome } from '@/lib/onboarding'
+import { onboarding, playWelcome } from '@/lib/onboarding'
 import { DayView } from '@/components/haligtree/day-view'
 import { MonthPage, SCALE_VIEW, WeekPage, YearPage, mondayOf, type Scale } from '@/components/haligtree/periods-view'
-import { HistoryPanel, RecentPanel } from '@/components/haligtree/recent-panel'
+import { RecentPanel } from '@/components/haligtree/recent-panel'
 import { OpenedIcon, pdfDrawing, type Opened } from '@/components/haligtree/recent-island'
 import { Passes, openPass } from '@/components/haligtree/pass'
 import { noteActions } from '@/lib/notes'
@@ -163,7 +156,7 @@ import { activeTab, addTab, bareSplit, closeTab, frontOf, insertPane, keepTabs, 
 import type { RowItem } from '@/components/haligtree/row-menu'
 import { PaneContext, keepTitle, setPaneNotes, setPanes, spendAsideClick, takeClick, takeOver, titleOf, type PaneWidth } from '@/lib/split'
 import { openItems } from '@/lib/open-ways'
-import { WhatsNewPage, openWhatsNew } from '@/components/haligtree/whats-new'
+import { openWhatsNew } from '@/components/haligtree/whats-new'
 import { PdfReader, articlePlaceLink, followPdfLink, articlePlaces, bookPlaces, epubLink, fromPdfFocus, isEpub, pdfFocus, pdfName } from '@/components/pdf/pdf-reader'
 import { WebReader, articleName } from '@/components/pdf/web-reader'
 import { OverPage } from '@/components/haligtree/over-page'
@@ -171,11 +164,10 @@ import { fitsOver, openOver, overTakes } from '@/lib/over-page'
 import { BinView } from '@/components/haligtree/bin-view'
 import { CloseDaySheet, openCloseDay } from '@/components/haligtree/close-day'
 import { SortSheet } from '@/components/haligtree/sort-out'
-import { openDump, openInboxSort } from '@/lib/sort-out'
+import { openDump } from '@/lib/sort-out'
 import { ReadSheet } from '@/components/haligtree/read-through'
 import { openCloseWeek } from '@/components/haligtree/close-week'
 import { FIT_CHOICES, FitsSheet, fitsHeard, openFits } from '@/components/haligtree/fits'
-import { openPlaybook } from '@/lib/playbook'
 import { menuShowing } from '@/lib/menu-keys'
 import { ArrowRight, ChevronRight, History } from '@/components/ui/icons'
 import { glideWay } from '@/lib/motion'
@@ -271,7 +263,6 @@ const placeName = (view: View): string | null => {
   // Tasks' tabs and Questions' lists are pages of their own: each named, so a swipe back walks them one by one rather
   // than passing every one called "Tasks" (owner, 3 Dec: "why does back just jump me back to journal").
   if (TASK_PAGES.includes(view.id)) return ({ today: 'Today', tomorrow: 'Tomorrow', upcoming: 'Upcoming', later: 'Later', routines: 'Routines', alltasks: 'All', projects: 'Projects' } as Record<string, string>)[view.id] ?? null
-  if (view.id === 'lookups') return 'Looked up'
   if (view.id === 'questions') return ASKED.find((one) => one.id === (view.folder ?? 'open'))?.label ?? null
   const tab = view.tab
   if (!tab) return null
@@ -285,7 +276,6 @@ const placeName = (view: View): string | null => {
   if (view.id === 'goals') return ({ someday: 'Someday', iced: 'On ice', settled: 'Ended' } as Record<string, string>)[tab] ?? null
   if (view.id === 'review') return reviewPlaceName(tab)
   if (view.id === 'feed') return ({ notes: 'Notes', reading: 'Reading', liked: 'Liked' } as Record<string, string>)[tab] ?? null
-  if (view.id === 'stats') return ({ now: 'At a glance', month: 'Your month', year: 'Your year' } as Record<string, string>)[tab] ?? null
   if (view.id === 'reading') return ({ home: 'Home', shelf: 'Shelf', all: 'All' } as Record<string, string>)[tab] ?? null
   if (view.id === 'media') return tab === 'all' ? 'All' : SHELVES.find((one) => one.id === tab)?.label ?? null
   // Settings' sections and What Haligtree can do's tabs are kept by the words they show.
@@ -328,16 +318,35 @@ const SPLIT = 'split'
 const fresh = (views: View[] = [{ id: 'day' }]): PaneState => paneOf(newTab(views.map(landing)))
 /** What the + opens, and what the last tab of the only pane goes to when it closes. */
 const LANDING: View = { id: 'day' }
+/**
+ * The design language (every shared part drawn live) is for building the app, not for the person: only a development
+ * build has it, and the sold app leaves its code out (cut list #82).
+ */
+const DesignLanguage = import.meta.env.DEV ? lazy(() => import('@/components/haligtree/design-language').then((one) => ({ default: one.DesignLanguage }))) : null
 /** Whether a capture is still in the Inbox without "Show dealt with too": asked by `landing` (set by Home). */
 let unsorted: (id: string) => boolean = () => false
 /**
  * Pages that are not places of their own any more, sent where they live now:
  * Everything is the Inbox with "Show dealt with too" on (only
  * when what it opens needs it), Tomorrow and This week the top of Upcoming.
+ * A kind's own page ("kind:quote") is the Inbox, whose folds part it by kind, with
+ * "Show dealt with too" on so every one of that kind shows; Tasks' is All tasks, and Practices' is Practices.
  */
 function landing(view: View): View {
   if (view.id === 'all') return { ...view, id: 'inbox', tab: view.focus && unsorted(view.focus) ? undefined : 'sorted' }
+  if (view.id === 'kind:todo' && !view.focus) return { ...view, id: 'alltasks' }
+  if (view.id === 'kind:practice') return { ...view, id: 'practices' }
+  if (view.id.startsWith('kind:')) return { ...view, id: 'inbox', tab: 'sorted' }
   if (view.id === 'tomorrow' || view.id === 'week') return { ...view, id: 'upcoming' }
+  // Lookups, then Questions' Looked up: one Words tab with the word gems now.
+  if (view.id === 'lookups' || (view.id === 'questions' && view.folder === 'looked')) return { ...view, id: 'questions', folder: 'words' }
+  // Stats' "Your month" and "Your year" are at the foot of the Month and Year pages now.
+  if (view.id === 'stats' && (view.tab === 'month' || view.tab === 'year')) return { id: view.tab === 'month' ? 'monthpage' : 'yearpage' }
+  if (view.id === 'design' && !DesignLanguage) return { id: 'home' }
+  // What's new is What Haligtree can do's last tab, open at the release asked for.
+  if (view.id === 'whatsnew') return { ...view, id: 'powers', tab: WHATS_NEW }
+  // The Matrix's own page is Tasks' All tab as the matrix (G Q, ⌘K and an old tab land there).
+  if (view.id === 'matrix') return (matrixOnAll(), { ...view, id: 'alltasks' })
   return view
 }
 /** Pages that hold one note open beside their list, its id as the step's focus. */
@@ -366,9 +375,9 @@ function RailPin({ title, kind }: { title: string; kind: (typeof CAPTURE_TYPES)[
   )
 }
 const SETTINGS_PLACE: Place = { id: 'settings', label: 'Settings', icon: SettingsLine, alive: GearIcon, emoji: '⚙️', tint: 'gray' }
-const holdsNotes = (id: string): boolean => !['pick', 'home', 'day', 'weekpage', 'monthpage', 'yearpage', 'tags', 'sources', 'source', 'stats', 'map', 'feed', 'reading', 'powers', 'whatsnew', 'rated', 'recent', 'design', 'settings', 'review', 'queue', 'calendar', 'practices', 'kind:practice', 'pdf', 'web'].includes(id)
+const holdsNotes = (id: string): boolean => !['pick', 'home', 'day', 'weekpage', 'monthpage', 'yearpage', 'tags', 'sources', 'source', 'stats', 'map', 'feed', 'reading', 'powers', 'recent', 'design', 'settings', 'review', 'queue', 'calendar', 'practices', 'pdf', 'web'].includes(id)
 /** A step onto a note (not a task, a day or an event): the page that shows it turns, as a book's does. */
-const turnsPage = (view: View): boolean => !!view.focus && holdsNotes(view.id) && !['today', 'tomorrow', 'upcoming', 'routines', 'later', 'alltasks', 'goals', 'week', 'matrix', 'discarded'].includes(view.id)
+const turnsPage = (view: View): boolean => !!view.focus && holdsNotes(view.id) && !['today', 'tomorrow', 'upcoming', 'routines', 'later', 'alltasks', 'goals', 'week', 'discarded'].includes(view.id)
 /** Where one thing opens: a view by name, a day's page, or a note or task in its section. */
 const stepOf = (type: string, id: string): View =>
   // A Writing or Gems folder: "article:<group>" or "nugget:<group>", its list opened inside it.
@@ -471,8 +480,6 @@ async function startList(icon: string, name: string): Promise<string> {
   return made
 }
 
-/** A capture kind's own page ("kind:idea"), if that is where a step is. */
-const kind = (view: View): (typeof CAPTURE_TYPES)[number] | undefined => CAPTURE_TYPES.find((type) => `kind:${type.id}` === view.id)
 /** Which captures each list of them keeps. */
 const keep: Record<string, (capture: CaptureMeta) => boolean> = {
   // What has no exit yet; archived is kept, out of sight, so not waiting here.
@@ -481,9 +488,7 @@ const keep: Record<string, (capture: CaptureMeta) => boolean> = {
   // Nothing is destroyed: a discard lands here, and comes back from here.
   discarded: (capture) => capture.status === 'discarded',
   // Out of sight but kept: one moved to the Bin is in the Bin, not here.
-  archived: (capture) => !!capture.archivedAt && capture.status !== 'discarded',
-  // Every word or term looked up (Questions, Looked up): one kept asking is an open question now, listed there instead.
-  lookups: (capture) => capture.kind === 'word' && capture.status !== 'discarded' && capture.status !== 'question' && !capture.archivedAt
+  archived: (capture) => !!capture.archivedAt && capture.status !== 'discarded'
 }
 
 /**
@@ -590,14 +595,9 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
         <HomeView onOpen={(type, id) => (via('home'), go(type, id))} onView={(id, focus) => (via('home'), does.setView({ id, focus }, key))} />
       ) : view.id === 'discarded' ? (
         <BinView onOpen={go} focus={view.focus} />
-      ) : view.id === 'lookups' || (view.id === 'questions' && view.folder === 'looked') ? (
-        // Lookups are questions answered at once: Questions' Looked up list. An old link to Lookups lands here too.
-        // Its tabs float at the pane's foot, so they are no lead: as one they left the top line's left empty, the count
-        // pushed right behind a hairline (3 Dec). The count opens the line, as on Questions' other lists.
-        <>
-          <CapturesView title="Questions" lookups keep={keep.lookups} focus={view.focus} onOpen={go} said={<QuestionsSaid on="looked" />} />
-          <QuestionTabs on="looked" pick={(one) => does.setView({ id: 'questions', folder: one }, key)} />
-        </>
+      ) : view.id === 'questions' && view.folder === 'words' ? (
+        // Questions › Words: the words looked up and the word gems, one list (Looked up folded in, cut list #69).
+        <WordsView onOpen={go} onAsk={(one) => does.setView({ id: 'questions', folder: one }, key)} />
       ) : view.id === 'archived' ? (
         <ArchiveView onOpen={go} focus={view.focus} />
       ) : view.id === 'inbox' ? (
@@ -610,10 +610,8 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
         <MonthPage start={view.focus} onScale={scale} onDay={(day) => go('day', day)} />
       ) : view.id === 'yearpage' ? (
         <YearPage start={view.focus} onScale={scale} onMonth={(month) => does.setView({ id: 'monthpage', focus: month }, key)} onDay={(day) => go('day', day)} />
-      ) : view.id === 'practices' || view.id === 'kind:practice' ? (
+      ) : view.id === 'practices' ? (
         <PracticesView key={view.focus === 'new' ? `new-${view.nonce ?? ''}` : 'practices'} focus={view.focus} onOpen={go} />
-      ) : kind(view) ? (
-        <CapturesView title={kind(view)!.label} tiles={kind(view)!.id === 'word'} keep={(capture) => capture.kind === kind(view)!.id && capture.status !== 'discarded'} focus={view.focus} onOpen={go} />
       ) : view.id === 'review' ? (
         <ReviewArea key={view.focus ?? ''} focus={view.focus} onOpen={go} />
       ) : view.id === 'today' || view.id === 'upcoming' || view.id === 'routines' || view.id === 'later' || view.id === 'alltasks' ? (
@@ -625,8 +623,6 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
         <ProjectView id={view.folder} focus={view.focus} onOpen={go} />
       ) : view.id === 'calendar' ? (
         <CalendarView focus={view.focus} onOpen={go} />
-      ) : view.id === 'matrix' ? (
-        <MatrixView focus={view.focus} onOpen={go} />
       ) : view.id === 'articles' || view.id === 'folders' ? (
         // Writing: its top level (folders, then the pages and gems in none, and Recent) or one folder's page, one place.
         <FoldersView focus={view.id === 'folders' ? view.folder : undefined} note={view.focus} tab={view.tab} onTab={(tab) => does.setView({ id: view.id, folder: view.folder, tab }, key)} onOpen={(type, id, folder) => does.open(type, id, key, folder)}
@@ -638,7 +634,7 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
       ) : view.id === 'nuggets' || view.id === 'questions' ? (
         // Questions are pages in Pages: sent to one, Writing opens with its "Questions" chip on.
         <ItemsView tier={view.id === 'nuggets' ? 'nugget' : 'article'} only={view.id === 'questions' ? 'questions' : undefined} focus={view.focus}
-          ask={view.id === 'questions' && (view.folder === 'answered' || view.folder === 'words') ? view.folder : 'open'} onAsk={view.id === 'questions' ? (one: Asked) => does.setView({ id: 'questions', folder: one }, key) : undefined}
+          ask={view.id === 'questions' && view.folder === 'answered' ? view.folder : 'open'} onAsk={view.id === 'questions' ? (one: Asked) => does.setView({ id: 'questions', folder: one }, key) : undefined}
           // Gone into to show the note open there (`reveal`), the folder is the place you are already at, not a step: the
           // note stays open and Back is as it was. Asked for (a press on a folder), it is a step of its own.
           folder={view.id !== 'questions' ? view.folder : undefined} onFolder={(id, reveal) => reveal
@@ -666,18 +662,14 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
         <PdfReader key={view.focus} {...fromPdfFocus(view.focus)} page={Number(view.tab) || undefined} at={view.tab} onPage={(page) => nav.keep({ tab: String(page) })} onPlace={(cfi) => nav.keep({ tab: cfi })} />
       ) : view.id === 'web' && view.focus ? (
         <WebReader key={view.focus} href={view.focus} />
-      ) : view.id === 'rated' ? (
-        <RatedView onOpen={go} />
       ) : view.id === 'recent' ? (
         <RecentView onOpen={go} />
-      ) : view.id === 'design' ? (
-        <DesignLanguage />
-      ) : view.id === 'whatsnew' ? (
-        <WhatsNewPage focus={view.focus} onView={(id, focus) => does.setView({ id, focus }, key)} />
+      ) : view.id === 'design' && DesignLanguage ? (
+        <Suspense><DesignLanguage /></Suspense>
       ) : view.id === 'feed' ? (
         <FeedView onOpen={go} focus={view.focus} />
       ) : view.id === 'powers' ? (
-        <PowersView onView={(id, focus) => does.setView({ id, focus }, key)} />
+        <PowersView focus={view.focus} onView={(id, focus) => does.setView({ id, focus }, key)} />
       ) : view.id === 'settings' ? (
         <SettingsView focus={view.focus} nonce={view.nonce} />
       ) : (
@@ -699,6 +691,8 @@ export function Home(): React.JSX.Element {
   useEscapeLeavesEditor()
   // The Bin's paper made ready while the app is idle (lib/fly-home.ts).
   useEffect(warmBin, [])
+  // The Journal's next paintings decoded while the app is idle (scenery.tsx); Focus's painting used to host it.
+  usePaintingsAhead()
   // Back after hours away: what came due, said once (lib/back-line.ts).
   useBackLine()
   // A task in your Mac's Reminders kept ticked in step (lib/reminders.ts).
@@ -1197,15 +1191,9 @@ export function Home(): React.JSX.Element {
     window.addEventListener('haligtree:show-writing', onGo)
     return () => window.removeEventListener('haligtree:show-writing', onGo)
   })
-  // "Everything rated", from a note's rating (rate-it.tsx).
-  useEffect(() => {
-    const onRated = (): void => setView({ id: 'rated' })
-    window.addEventListener(EVERYTHING_RATED, onRated)
-    return () => window.removeEventListener(EVERYTHING_RATED, onRated)
-  })
   // What's new, asked for by the card, ⌘K or the Haligtree menu: its built-in pages.
   useEffect(() => {
-    const onNews = (): void => (chime('page'), setView({ id: 'whatsnew' }))
+    const onNews = (): void => (chime('page'), setView({ id: 'powers', tab: WHATS_NEW }))
     window.addEventListener('haligtree:whats-new', onNews)
     return () => window.removeEventListener('haligtree:whats-new', onNews)
   })
@@ -1343,7 +1331,6 @@ export function Home(): React.JSX.Element {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
   useAppearance()
-  useFocusMode('home')
   // ⌘K: notes and every action. ⌘P, Obsidian's quick open: notes only. ⌃⌥⌘S from anywhere: ⌘K on “Start focus”'s lengths.
   const [searching, setSearching] = useState<false | 'all' | 'notes' | 'focus'>(false)
   // What an @ link to a person searches for: every note with their words.
@@ -1351,31 +1338,16 @@ export function Home(): React.JSX.Element {
   // Getting started's last step: ⌘K opened once.
   useEffect(() => void (searching && onboarding.mark('search')), [searching])
   // Recent beside the page: everything made lately, or in the week a week's
-  // page shows. `until` null reaches back from now.
-  // Or, in the same place, All history: everything opened lately in any tab (`opened`), what Back's and Forward's menus end with.
-  const [recent, setRecentState] = useState<{ until: string | null; opened?: boolean } | null>(null)
+  // page shows. `until` null reaches back from now. Everything opened lately is the Recent page (⌥⌘Y).
+  const [recent, setRecentState] = useState<{ until: string | null } | null>(null)
   const setRecent = (until: string | null | 'close'): void => setRecentState(until === 'close' ? null : { until })
-  // The "What" note, the few things you must remember (lib/what-note.ts): ⌥⌘W or ⌘K. Made on the first ask; asked for
-  // while it is open, back to where you were.
-  const openWhat = (): void => {
-    if (view.focus && view.focus === settings?.whatNote) return step(-1)
-    void whatNote().then(({ id, made }) => {
-      chime(made ? 'promote' : 'page')
-      askCaret(id)
-      open('article', id)
-      if (made) toast(`Made your “What” note, pinned on Home and in Writing: ${keyFor('⌥⌘W')} brings it back from anywhere in this window`)
-    })
-  }
   const toggleRecent = (): void => {
-    const off = !!recent && !recent.opened
+    const off = !!recent
     chime(off ? 'fold' : 'slide')
     setRecentState(off ? null : { until: null })
   }
-  const toggleHistory = (): void => {
-    const off = !!recent?.opened
-    chime(off ? 'fold' : 'slide')
-    setRecentState(off ? null : { until: null, opened: true })
-  }
+  // Everything opened lately, in any tab: the Recent page, the one list of it.
+  const openHistory = (): void => (chime('page'), setView({ id: 'recent' }))
   // Folded away unless you open them, and kept the way you left them.
   const [tagsKept, keepTags] = useFold('sidebar:tags')
   // Pinned folds, Notion's way, and starts open.
@@ -1392,7 +1364,6 @@ export function Home(): React.JSX.Element {
   const [articleKept, keepArticle] = useFold('sidebar:folders:article')
   const [gemKept, keepGem] = useFold('sidebar:folders:nugget')
   // Journal's Week, Month and Year fold as Writing's folders do, open to start.
-  const [journalOpen, setJournalOpen] = useFold('sidebar:journal')
   const [tasksOpen, setTasksOpen] = useFold('sidebar:tasks')
   const [customizing, setCustomizing] = useState(false)
   // Your books, for the menu under the book's name and for ⌘K, kept current as one is made, renamed, coloured or
@@ -1477,7 +1448,6 @@ export function Home(): React.JSX.Element {
     void haligtree.setSettings({ sidebarGroups: {}, sideSections: ['library', 'pinned', 'recent', 'tags'], libraryOnce: true, sidebarByUseOnce: true })
   }, [settings?.sidebarByUseOnce]) // eslint-disable-line react-hooks/exhaustive-deps
   // Review's finish, satin or paper, worn from the start and whenever it changes (review-toolbar.tsx).
-  useEffect(() => { if (settings) wearFinish(settings.reviewFinish ?? 'paper') }, [settings?.reviewFinish]) // eslint-disable-line react-hooks/exhaustive-deps
   // With "Open folders on their page", Writing's and Gems' folders and the tags unfold as their page (or one of its
   // folders) opens. Leaving never folds them: only the arrow does, so a fold never shuts by itself as you click
   // elsewhere (the user: "weird that the writing tab collapses itself when you click on a different tab").
@@ -1615,7 +1585,7 @@ export function Home(): React.JSX.Element {
 
   // The note in front, opened: ⌘K lists it under Recent (lib/open-today.ts).
   useEffect(() => {
-    const type = view.id === 'nuggets' ? 'nugget' : view.id === 'articles' ? 'article' : view.id === 'questions' ? 'question' : view.id === 'goals' ? 'goal' : ['inbox', 'all'].includes(view.id) || view.id.startsWith('kind:') ? 'capture' : null
+    const type = view.id === 'nuggets' ? 'nugget' : view.id === 'articles' ? 'article' : view.id === 'questions' ? 'question' : view.id === 'goals' ? 'goal' : ['inbox', 'all'].includes(view.id) ? 'capture' : null
     // Everything holds tasks too: a task open there is not a note opened.
     if (type && view.focus && !(view.id === 'all' && tasks.some((one) => one.id === view.focus))) touchOpen(type, view.focus)
   }, [view.id, view.focus]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -1765,8 +1735,6 @@ export function Home(): React.JSX.Element {
       </button>
     </Tip>
   )
-  // Page previews on pointing (peek.tsx), switched off in Settings.
-  useEffect(() => void document.documentElement.toggleAttribute('data-no-previews', settings?.pagePreviews === false), [settings?.pagePreviews])
   // Kept on screen while it slides back, then gone.
   const [peekMounted, setPeekMounted] = useState(false)
   const [peekIn, setPeekIn] = useState(false)
@@ -1784,7 +1752,7 @@ export function Home(): React.JSX.Element {
 
   /** What a sidebar count counts, in words, for its tip. */
   const countSaid = (id: string, n: number): string => {
-    const said: Record<string, [string, string]> = { review: ['card to review now', 'cards to review now'], today: ['task due today or before', 'tasks due today or before'], nuggets: ['gem kept', 'gems kept'], articles: ['page or note in Writing', 'pages and notes in Writing'], questions: ['question still open', 'questions still open'], goals: ['goal under way', 'goals under way'], queue: ['thing to read next', 'things to read next'], lookups: ['word still asked', 'words still asked'], sources: ['person or work', 'people and works'], reading: ['book on your shelf', 'books on your shelf'] }
+    const said: Record<string, [string, string]> = { review: ['card to review now', 'cards to review now'], today: ['task due today or before', 'tasks due today or before'], nuggets: ['gem kept', 'gems kept'], articles: ['page or note in Writing', 'pages and notes in Writing'], questions: ['question still open', 'questions still open'], goals: ['goal under way', 'goals under way'], queue: ['thing to read next', 'things to read next'], sources: ['person or work', 'people and works'], reading: ['book on your shelf', 'books on your shelf'] }
     const [one, many] = said[id] ?? ['', '']
     return one ? plural(n, one, many) : ''
   }
@@ -1805,8 +1773,6 @@ export function Home(): React.JSX.Element {
     questions: questions.filter((one) => !one.archivedAt && !one.closedAt).length,
     goals: goals.filter((one) => one.goalAt && !one.archivedAt && !one.closedAt).length,
     queue: queued.queue.length,
-    // Asked and not answered yet, as the Lookups page lists them.
-    lookups: captures.filter((one) => one.lookup === 'asked' && one.status !== 'discarded' && !one.archivedAt).length,
     // Every person and work with a page, as the Sources page counts them.
     sources: sourceList.length,
     // Every PDF and EPUB the Books page lists.
@@ -1844,12 +1810,11 @@ export function Home(): React.JSX.Element {
     sayNow(haligtree.setSettings({ safeMode: on }), on ? 'Safe mode on: nothing comes up on its own' : 'Safe mode off', () => void haligtree.setSettings({ safeMode: !on }))
   }
 
-  // Blurring, beside Safe mode: private words blurred, the dim when you leave
-  // the window, words arriving from a soft blur. One switch for all of it.
+  // "Blur private notes", beside Safe mode: private words blurred until pointed at.
   const blurring = (): void => {
     const on = settings?.blur === false
     chime(on ? 'on' : 'off')
-    sayNow(haligtree.setSettings({ blur: on }), on ? 'Blurring on: notes marked “Private” stay blurred until you point at them' : 'Blurring off: everything plain and sharp', () => void haligtree.setSettings({ blur: !on }))
+    sayNow(haligtree.setSettings({ blur: on }), on ? 'Private notes blurred until you point at them' : 'Private notes shown plainly', () => void haligtree.setSettings({ blur: !on }))
   }
 
   // The keyboard, Linear's way: G then a letter goes somewhere, C captures.
@@ -1871,14 +1836,6 @@ export function Home(): React.JSX.Element {
       if (event.metaKey && !event.ctrlKey && !event.shiftKey && event.code === 'Backslash') {
         event.preventDefault()
         return splitRight(event.altKey)
-      }
-      // ⌘O, Obsidian's quick switcher: search for what to open in the pane in front, in its place. A note open in
-      // front takes ⌘O first, out to its own window (lib/apart.tsx).
-      if (event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && event.code === 'KeyO' && !event.defaultPrevented) {
-        event.preventDefault()
-        if (view.id === 'pick') return
-        chime('open')
-        return setView({ id: 'pick' })
       }
       // ⌃H and ⌃L move between panes as Vim moves between windows, ⌃W closes
       // one. Only while split, and taken before the editor (which keeps none
@@ -1936,23 +1893,16 @@ export function Home(): React.JSX.Element {
         event.preventDefault()
         return toggleRecent()
       }
-      // ⌥⌘Y: All history beside the page, or away again (⇧⌘H is the editor's highlight, ⌘Y its redo).
+      // ⌥⌘Y: the Recent page, everything opened lately (⇧⌘H is the editor's highlight, ⌘Y its redo).
       if (event.metaKey && event.altKey && !event.shiftKey && event.code === 'KeyY') {
         event.preventDefault()
-        return toggleHistory()
+        return openHistory()
       }
       // ⌥⌘J: a random note, then a way on through its links (lib/wander.ts).
       if (event.metaKey && event.altKey && !event.shiftKey && !event.ctrlKey && event.code === 'KeyJ') {
         event.preventDefault()
         event.stopPropagation()
         return void wander(open)
-      }
-      // ⌥⌘W: the "What" note, the few things you must remember (lib/what-note.ts), made on the first press; pressed on
-      // it, back to where you were.
-      if (event.metaKey && event.altKey && !event.shiftKey && !event.ctrlKey && event.code === 'KeyW') {
-        event.preventDefault()
-        event.stopPropagation()
-        return openWhat()
       }
       // ⌥⌘[ is the editor's fold, not Back.
       if (event.metaKey && !event.altKey && event.key === '[') return step(-1)
@@ -1974,8 +1924,7 @@ export function Home(): React.JSX.Element {
       if (event.key === 'Shift') return
       if (gPending.current) {
         gPending.current = false
-        // G + is the = key, with Shift or without, as its keycap says.
-        const letter = event.key === '=' ? '+' : event.key.toLowerCase()
+        const letter = event.key.toLowerCase()
         const to = SECTIONS.find((section) => section.key === letter)?.id ?? G_ALIASES[letter]
         // Taken here, so G T goes to Tasks and does not also move a task to today.
         if (to) {
@@ -2160,7 +2109,7 @@ export function Home(): React.JSX.Element {
   // something the person never opened (13 Dec).
   // A folder's page is named for the folder in its tab, as a note's is for the note.
   const folderLabel = (focus?: string): string => (!focus || focus === 'all' || focus === 'unfiled' ? 'Writing' : everyFolder.find((one) => one.id === focus)?.name ?? 'Folder')
-  const labelOf = (view: View): string => datedName(view) ?? (view.id === 'folders' ? folderLabel(view.folder) : null) ?? (view.id === 'project' ? everyProject.find((one) => one.id === view.folder)?.name ?? 'Project' : null) ?? (view.id === 'matrix' ? 'Eisenhower matrix' : TASK_PAGES.includes(view.id) ? 'Tasks' : view.id === 'questions' || view.id === 'lookups' ? 'Questions' : null) ?? SECTIONS.find((section) => section.id === view.id)?.label ?? kind(view)?.label ?? (view.id === 'source' ? view.focus?.slice(view.focus.indexOf(':') + 1) || 'Source' : view.id === 'settings' ? 'Settings' : view.id === 'pick' ? 'Open anything here' : view.id === 'whatsnew' ? "What's new" : view.id === 'rated' ? 'Everything rated' : view.id === 'recent' ? 'Recent' : view.id === 'design' ? 'Design language' : view.id === 'pdf' ? pdfName(fromPdfFocus(view.focus ?? '').src, fromPdfFocus(view.focus ?? '').name) : view.id === 'web' ? articleName(view.focus ?? '') : view.id === 'practices' ? 'Practices' : view.id === 'yearpage' ? 'Year' : view.id === 'day' ? 'Day' : view.id === 'weekpage' ? 'Week' : view.id === 'monthpage' ? 'Month' : '')
+  const labelOf = (view: View): string => datedName(view) ?? (view.id === 'folders' ? folderLabel(view.folder) : null) ?? (view.id === 'project' ? everyProject.find((one) => one.id === view.folder)?.name ?? 'Project' : null) ?? (TASK_PAGES.includes(view.id) ? 'Tasks' : view.id === 'questions' || view.id === 'lookups' ? 'Questions' : null) ?? SECTIONS.find((section) => section.id === view.id)?.label ?? (view.id === 'source' ? view.focus?.slice(view.focus.indexOf(':') + 1) || 'Source' : view.id === 'settings' ? 'Settings' : view.id === 'pick' ? 'Open anything here' : view.id === 'recent' ? 'Recent' : view.id === 'design' ? 'Design language' : view.id === 'pdf' ? pdfName(fromPdfFocus(view.focus ?? '').src, fromPdfFocus(view.focus ?? '').name) : view.id === 'web' ? articleName(view.focus ?? '') : view.id === 'practices' ? 'Practices' : view.id === 'yearpage' ? 'Year' : view.id === 'day' ? 'Day' : view.id === 'weekpage' ? 'Week' : view.id === 'monthpage' ? 'Month' : '')
   const paneWidth = (key: string, width: PaneWidth): void => {
     chime(width === 'narrow' ? 'fold' : 'slide')
     setSplit((now) => ({ ...now, panes: now.panes.map((one) => (one.key === key ? { ...one, width } : one)) }))
@@ -2168,7 +2117,7 @@ export function Home(): React.JSX.Element {
 
   /**
    * A page's icon, the one the sidebar draws for it: its place's (Home's house,
-   * Tasks' list, the Journal's sun for its Week, Month and Year), a kind's own, the
+   * Tasks' list, the Journal's sun for its Week, Month and Year), the
    * gear for Settings, a PDF's cover, the open book for a page read in the reader.
    */
   const pageLook = (view: View): Pick<PaneName, 'icon' | 'tint' | 'kind'> => {
@@ -2177,14 +2126,11 @@ export function Home(): React.JSX.Element {
     if (view.id === 'settings') return { icon: placeDrawing(SETTINGS_PLACE) }
     // Its own marks, as the sidebar's foot draws "What Haligtree can do": the window icon said nothing (3 Dec pass).
     if (view.id === 'powers') { const powers = PLACES.find((one) => one.id === 'powers')!; return { icon: placeDrawing(powers), tint: `var(--mf-icon-tint, var(--tt-color-text-${powers.tint}))` } }
-    if (view.id === 'whatsnew') return { icon: Sparkles }
     if (view.id === 'design') return { icon: Shapes }
     if (view.id === 'recent') { const recent = SIDE_GROUPS[1]; return { icon: placeDrawing(recent), tint: `var(--mf-icon-tint, var(--tt-color-text-${recent.tint}))` } }
     if (view.id === 'folders' && view.folder && view.folder !== 'all' && view.folder !== 'unfiled') return { icon: FolderOpen }
     // A project's tab wears the project's own mark, as the sidebar and its page do (work list 279), not Tasks' tick.
     if (view.id === 'project') return { icon: projectIcon(everyProject.find((one) => one.id === view.folder) ?? { icon: null, color: null }) }
-    const owned = kind(view)
-    if (owned) return { icon: owned.icon, tint: owned.tint }
     const place = [...JOURNAL_SCALES, ...SECTIONS].find((one) => one.id === view.id) ?? SECTIONS.find((one) => one.id === litRow(view.id === 'source' ? 'sources' : view.id))
     return place ? { icon: placeDrawing(place), tint: `var(--mf-icon-tint, var(--tt-color-text-${place.tint}))` } : { icon: PanelsTopLeft }
   }
@@ -2209,9 +2155,9 @@ export function Home(): React.JSX.Element {
     // the list catches up.
     const item = found.item ?? (!found.capture && !task ? peekRead<NonNullable<typeof found.item>>('article', view.focus) : undefined)
     const capture = found.capture ?? (!item && !task ? peekRead<CaptureMeta>('capture', view.focus) : undefined)
-    // A list of captures (the Inbox, a kind's own list) shows only a capture, and the Inbox a task: never
+    // A list of captures (the Inbox) shows only a capture, and the Inbox a task: never
     // named by a gem or a page that has the same id (an older link's step did that: the tab named the gem over an empty Inbox).
-    if ((['inbox', 'all', 'lookups'].includes(view.id) || kind(view) || (view.id === 'questions' && view.folder === 'looked')) && !capture && !(task && ['inbox', 'all'].includes(view.id))) return null
+    if (['inbox', 'all'].includes(view.id) && !capture && !(task && ['inbox', 'all'].includes(view.id))) return null
     if (capture) {
       const kind = CAPTURE_TYPES.find((type) => type.id === capture.kind) ?? CAPTURE_TYPES[0]
       return { type: 'capture', id: capture.id, name: { title: taskName(capture.label).text || 'New note', icon: kind.icon, tint: kind.tint, private: !!capture.private, kind: kind.label } }
@@ -2226,7 +2172,7 @@ export function Home(): React.JSX.Element {
   // A place in the app (Settings, Gems) is named by itself, with no kind: "Page" is a piece of writing.
   // A page the app does not know draws Home (the switch above), so its tab says Home, with Home's house: it said
   // "Haligtree" with a window icon over Home's own content (3 Dec pass, an old "captures" link).
-  const paneName = (view: View): PaneName => noteIn(view)?.name ?? (labelOf(view) || kind(view) ? { title: labelOf(view) || APP_NAME, ...pageLook(view) } : { title: 'Home', ...pageLook({ id: 'home' }) })
+  const paneName = (view: View): PaneName => noteIn(view)?.name ?? (labelOf(view) ? { title: labelOf(view) || APP_NAME, ...pageLook(view) } : { title: 'Home', ...pageLook({ id: 'home' }) })
   // A step named for what was on show there, for swipe back's list: the note open in it, else the place and its folder ("Writing › YouTube").
   const writingFolders = useGroups('article')
   const gemFolders = useGroups('nugget')
@@ -2296,7 +2242,6 @@ export function Home(): React.JSX.Element {
     if (inRecent && recentOn && (from === 'recent' || !placeShown)) return `recent:${view.focus}`
     if (narrow) return `place:${litRow(view.id, shown)}`
     if ((view.id === 'articles' || view.id === 'nuggets') && view.folder && !noteNow && foldersOn(view.id === 'articles' ? 'article' : 'nugget')) return `folder:${view.folder}`
-    if (!shown.includes(view.id) && JOURNAL_SCALES.some((one) => one.id === view.id)) return `scale:${view.id}`
     if (view.id === 'tags' && shown.includes('tags')) return view.focus && sideTags.some(({ tag }) => tag === view.focus) ? `tag:${view.focus}` : 'tags'
     return `place:${litRow(view.id, shown)}`
   })()
@@ -2305,7 +2250,6 @@ export function Home(): React.JSX.Element {
     : wanted.startsWith('pin:') && !pinsOpen ? (inRecent && recentOn && recentOpen ? `recent:${view.focus}` : `place:${litRow(view.id, shown)}`)
     : wanted.startsWith('recent:') && !recentOpen ? `place:${litRow(view.id, shown)}`
     : wanted.startsWith('tag:') && !tagsOpen ? 'tags'
-    : wanted.startsWith('scale:') && !journalOpen ? `place:day`
     : wanted
   const sideChosen = useChosen(sideList, '[data-side-row][aria-current="page"]:not([inert] *)', light)
   useEffect(() => {
@@ -2414,7 +2358,7 @@ export function Home(): React.JSX.Element {
     // Back by a click on the button, onto the page something grew open from: it shrinks back into its place (lib/hero.ts).
     step: (key, by) => (by < 0 ? heroBack(() => stepBy(by, key)) : stepBy(by, key)),
     // Held or right-clicked, Back and Forward list this tab's own last five steps, nearest first, as a browser's do,
-    // and end with All history: what was opened in every tab.
+    // and end with Recent: what was opened in every tab.
     history: (key, by) => {
       const pane = split.panes.find((one) => one.key === key)
       if (!pane) return []
@@ -2424,7 +2368,7 @@ export function Home(): React.JSX.Element {
           label: name.title, icon: <name.icon className="size-3.5 shrink-0" style={{ color: name.tint }} />, run: () => (step(index - trail.at, key), toFront(key))
         })),
         'separator' as const,
-        { label: 'Show all history', keys: '⌥⌘Y', icon: <History className="size-3.5 shrink-0" />, run: () => setRecentState({ until: null, opened: true }) }
+        { label: 'Recent', keys: '⌥⌘Y', icon: <History className="size-3.5 shrink-0" />, run: openHistory }
       ]
     },
     canStep: (key, by) => {
@@ -2438,7 +2382,7 @@ export function Home(): React.JSX.Element {
   const placesTo = (key?: string): Action[] => [
     ...SECTIONS.map((section) => ({ label: `Go to ${section.label}`, hint: pageSaid(section.id), keys: `G ${section.key.toUpperCase()}`, run: () => setView({ id: section.id }, key) })),
     // The Tasks row's other tabs, and the pages that are a chip or a menu line now: still a G and a letter away.
-    ...([['Upcoming', 'upcoming', 'U'], ['Later', 'later', 'Z'], ['Routines', 'routines', 'O'], ['All tasks', 'alltasks', '*'], ['Eisenhower matrix', 'matrix', 'Q'], ['Questions: Looked up', 'lookups', '.']] as const).map(([name, id, letter]) => ({ label: `Go to ${name}`, hint: pageSaid(id), keys: `G ${letter}`, run: () => setView({ id }, key) }))
+    ...([['Upcoming', 'upcoming', 'U'], ['Later', 'later', 'Z'], ['Routines', 'routines', 'O'], ['All tasks', 'alltasks', '*'], ['Eisenhower matrix', 'matrix', 'Q'], ['Questions: Words', 'lookups', '.']] as const).map(([name, id, letter]) => ({ label: `Go to ${name}`, hint: pageSaid(id), keys: `G ${letter}`, run: () => setView({ id }, key) }))
   ]
 
   /** What a pane's page asks of the window, the same functions for the window's whole life (useNewest). */
@@ -2536,8 +2480,6 @@ export function Home(): React.JSX.Element {
     // The two looks, switched in place with Undo, as Settings' "Sidebar look" does (place-homes.tsx pickLook).
     { swatches: LOOKS.map((one) => ({ color: 'transparent', label: one.said, word: one.label, closes: true, on: one.id === sideLook,
       icon: one.id === 'haligtree' ? <PanelLeft className="size-3.5" /> : <NotebookPen className="size-3.5" />, run: () => { if (one.id !== sideLook) void pickLook(one.id) } })), name: 'Sidebar look', row: 'Sidebar look' },
-    { swatches: (['left', 'right'] as const).map((side) => ({ color: 'transparent', label: `Sidebar on the ${side}`, word: side === 'left' ? 'Left' : 'Right', closes: true, on: (side === 'right') === right,
-      icon: side === 'left' ? <PanelLeft className="size-3.5" /> : <PanelRight className="size-3.5" />, run: () => { if ((side === 'right') !== right) (chime('slide'), void haligtree.setSettings({ sidebarSide: side })) } })), name: 'Sidebar side', row: 'Sidebar' },
     // Inset or Island beside the side (the owner, 9 Dec, Settings' "Sidebar style" sent with this menu: "add").
     { swatches: (['inset', 'island'] as const).map((style) => ({ color: 'transparent', label: style === 'inset' ? 'Sidebar flush on the window' : 'Sidebar as a floating panel', word: style === 'inset' ? 'Inset' : 'Island', closes: true, on: (style === 'inset') === inset,
       icon: style === 'inset' ? <Columns2 className="size-3.5" /> : <LayoutPanelLeft className="size-3.5" />, run: () => { if ((style === 'inset') !== inset) (chime('slide'), void haligtree.setSettings({ sidebarOnWindow: style === 'inset' })) } })), name: 'Sidebar style', row: 'Sidebar style' },
@@ -2548,11 +2490,10 @@ export function Home(): React.JSX.Element {
     ] },
     'separator',
     { label: 'Safe mode', keys: '⌥⌘S', trail: ticked(!!settings?.safeMode), run: () => safeMode() },
-    { label: 'Blurring', trail: ticked(settings?.blur !== false), run: () => blurring() },
-    !settings?.safeMode && stickiesOut > 0 && { label: 'Tidy stickies', keys: '⌃⌥⌘T', run: () => window.api.tidyStickies() },
+    { label: 'Blur private notes', trail: ticked(settings?.blur !== false), run: () => blurring() },
+    !settings?.safeMode && stickiesOut > 0 && { label: 'Tidy stickies', run: () => window.api.tidyStickies() },
     'separator',
     { label: 'Keyboard shortcuts', keys: '?', run: () => window.dispatchEvent(new CustomEvent('haligtree:shortcuts')) },
-    { label: 'Show the welcome again', run: () => playWelcome() },
     'separator',
     ...(SANDBOX ? [{ label: 'Back to my notes', run: () => void leaveSandbox() }, { label: 'Reset the sandbox', run: () => void resetSandbox() }] : [{ label: 'Open the sandbox…', run: () => void enterSandbox() }]),
     'separator',
@@ -2638,8 +2579,6 @@ export function Home(): React.JSX.Element {
       <SortSheet />
       <ReadSheet />
       <SandboxHost />
-      <FocusNote />
-      <FocusScenery />
       <WrapSheet />
       {/* A digest just out lands in the sidebar's corner, where achievements land, while Home (which has it as its hero) is not on show. */}
       <WrapCorner hidden={split.panes.some((pane) => onShow(pane).id === 'home')} />
@@ -2694,20 +2633,17 @@ export function Home(): React.JSX.Element {
             }] : []),
             // What Home shows of your goals: none, the nearest few, or only the ones you choose. Settings has the same, and their order.
             ...(goals.some((one) => !one.archivedAt && !one.closedAt) ? [{
-              label: 'Goals on Home…', hint: 'None, the nearest few, or only the ones you choose', words: 'strip top show hide nearest closest chosen pick', cue: null, run: () => {},
+              label: 'Goals on Home…', hint: 'None, the nearest, or only the ones you choose', words: 'strip top show hide nearest closest chosen pick', cue: null, run: () => {},
               choices: () => {
-                const was = { goalsOnHome: settings?.goalsOnHome ?? 'off', goalsNearest: settings?.goalsNearest ?? 2 } as const
-                const keep = (next: { goalsOnHome: 'off' | 'nearest' | 'chosen'; goalsNearest?: 1 | 2 | 3 }, said: string) => (): void => void haligtree.setSettings(next).then(() => {
+                const was = { goalsOnHome: settings?.goalsOnHome ?? 'off' } as const
+                const keep = (next: { goalsOnHome: 'off' | 'nearest' | 'chosen' }, said: string) => (): void => void haligtree.setSettings(next).then(() => {
                   chime(next.goalsOnHome === 'off' ? 'unstick' : 'stick')
                   toast(said, () => void haligtree.setSettings(was))
                 })
-                const here = (mode: string, count?: number): boolean => was.goalsOnHome === mode && (count === undefined || was.goalsNearest === count)
+                const here = (mode: string): boolean => was.goalsOnHome === mode
                 return [
                   !here('off') && { label: 'No goals on Home', note: 'the strip goes', run: keep({ goalsOnHome: 'off' }, 'No goals on Home now') },
-                  ...([1, 2, 3] as const).filter((count) => !here('nearest', count)).map((count) => ({
-                    label: count === 1 ? 'The nearest goal' : `The nearest ${plural(count, 'goal')}`, note: 'by their day, soonest first',
-                    run: keep({ goalsOnHome: 'nearest', goalsNearest: count }, count === 1 ? 'Home shows your nearest goal' : `Home shows your nearest ${plural(count, 'goal')}`)
-                  })),
+                  !here('nearest') && { label: 'The nearest goals', note: 'by their day, soonest first', run: keep({ goalsOnHome: 'nearest' }, 'Home shows your nearest goals') },
                   !here('chosen') && { label: 'Only the goals I choose', note: 'in the order you put them', run: keep({ goalsOnHome: 'chosen' }, 'Home shows the goals you choose: right-click a goal and choose “Show on Home”') }
                 ].filter((one): one is { label: string; note: string; run: () => void } => !!one)
               }
@@ -2741,13 +2677,11 @@ export function Home(): React.JSX.Element {
             ]),
             { label: `What can ${APP_NAME} do?`, hint: 'Every power, with a way to try it', cue: null, run: () => setView({ id: 'powers' }) },
             { label: "What's new", hint: `The latest in ${APP_NAME}, with a way to try each`, cue: null, run: openWhatsNew },
-            { label: 'Recent', hint: 'Everything you opened, newest first: notes, books and pages', words: 'recent opened history lately last viewed', cue: null, run: () => (chime('page'), setView({ id: 'recent' })) },
-            { label: 'Everything rated', hint: 'All you gave a 1 to 7, from what changed your life down', words: 'ratings rated score scores best', cue: null, run: () => (chime('page'), setView({ id: 'rated' })) },
-            // Hidden: every shared part drawn live, for whoever builds a screen; only this line opens it, never the sidebar.
-            { label: 'Design language', hint: 'Every shared part of the app drawn live: type, colours, corners, menus, islands', words: 'design system parts components tokens type scale colours colors swatches styles gallery', cue: null, run: () => (chime('page'), setView({ id: 'design' })) },
+            { label: 'Recent', hint: 'Everything you opened, newest first: notes, books and pages', words: 'recent opened history lately last viewed all history', keys: '⌥⌘Y', cue: null, run: openHistory },
+            // Hidden: every shared part drawn live, for whoever builds a screen; only this line opens it, in a development build only.
+            ...(DesignLanguage ? [{ label: 'Design language', hint: 'Every shared part of the app drawn live: type, colours, corners, menus, islands', words: 'design system parts components tokens type scale colours colors swatches styles gallery', cue: null, run: () => (chime('page'), setView({ id: 'design' })) }] : []),
             { label: 'Open a random note', hint: 'A page or gem by chance, then follow its links', words: 'random shuffle surprise wander serendipity', keys: '⌥⌘J', cue: null, run: () => void wander(open) },
             { label: 'Close the day', first: true, hint: "What got done, and tomorrow's first task", cue: null, run: openCloseDay },
-            { label: 'Sort out the Inbox', hint: 'About ten minutes: where each capture goes', cue: null, run: openInboxSort },
             { label: 'Brain dump to tasks', hint: 'Say or paste what is on your mind: each thing a task, with its day', words: 'brain dump speak messy list tasks reminders voice dictate', cue: null, run: () => openDump() },
             { label: 'Close the week', hint: 'What went well, what moves on, and the one thing for next week', cue: null, run: openCloseWeek },
             // A spare few minutes: what fits them, in the Matrix's order. "i have 20" or "20 min" asks straight away.
@@ -2755,18 +2689,15 @@ export function Home(): React.JSX.Element {
             ...(settings?.focusTools === true ? [{ label: 'I have 15 minutes…', hint: 'Tasks that fit the time you have', cue: null, run: () => {},
               choices: () => FIT_CHOICES.map((minutes) => ({ label: `${minutes} minutes`, note: minutes === (settings?.fitMinutes ?? 15) ? 'last time' : undefined, run: () => openFits(minutes) })),
               heard: (typed: string) => { const minutes = fitsHeard(typed); return minutes ? { label: `I have ${minutes} minutes`, hint: 'Tasks that fit', cue: null, run: () => openFits(minutes) } : null } }] : []),
-            { label: 'Open my playbook', hint: 'How I work, in my own words', cue: null, run: () => void openPlaybook() },
             { label: 'Show the welcome again', hint: 'The first-run tour, from the start', cue: null, run: () => playWelcome() },
-            // Either welcome, to feel which is right: played in the sandbox, so your own book is never touched.
-            { label: 'Show the welcome in the sandbox', hint: 'Your own notes stay as they are', cue: null, run: () => void tryWelcome() },
             { label: 'Try a celebration', hint: 'One of the moments the app marks, like an empty Inbox, shown now', cue: null, run: () => tryCelebration() },
             ...placesTo(),
             { label: sidebar ? 'Hide the sidebar' : 'Show the sidebar', hint: sidebar ? 'More room for the page; ⌘B brings it back' : 'Your pages, folders and favorites on the left', keys: '⌘B', cue: sidebar ? 'fold' : 'slide', run: () => (setSidebar(!sidebar), (sidebar ? toast('Sidebar hidden. ⌘B brings it back', () => setSidebar(sidebar)) : quietly(() => setSidebar(sidebar)))) },
             { label: sidebar || detailsShown() ? 'Hide every sidebar' : 'Show every sidebar', hint: sidebar || detailsShown() ? 'The page alone, with nothing at its sides' : 'The sidebar on the left and the details on the right', keys: '⇧⌘B', cue: null, run: () => { const open = sidebar || detailsShown(); showDetails(!open); setSidebar(!open); (open ? toast('Every sidebar hidden. ⇧⌘B brings them back', () => (showDetails(open), setSidebar(open))) : quietly(() => (showDetails(open), setSidebar(open)))) } },
             { label: fill ? 'Back to compact' : 'Fill the screen', hint: fill ? 'The window back to the size it was' : 'The window as big as the screen, without going full screen', keys: '⌃⇧F', cue: null, run: () => (setFill(!fill), (fill ? quietly(() => setFill(fill)) : toast('Filling the screen. ⌃⇧F goes back', () => setFill(fill)))) },
-            { label: 'Split the page', hint: 'This page again beside it; ⌘O there opens something else', keys: '⌘\\', cue: null, run: () => splitRight() },
+            { label: 'Split the page', hint: 'This page again beside it', keys: '⌘\\', cue: null, run: () => splitRight() },
             { label: 'Open in a split to the right', hint: 'A new side, searching for what to open', keys: '⌥⌘\\', cue: null, run: () => splitRight(true) },
-            { label: 'Open something here', hint: 'Search for a page or note to open in this tab', keys: '⌘O', cue: null, run: () => setView({ id: 'pick' }) },
+            { label: 'Open something here', hint: 'Search for a page or note to open in this tab', cue: null, run: () => setView({ id: 'pick' }) },
             { label: 'New tab', hint: 'On the Journal, in this split', keys: '⌘T', cue: null, run: () => openTab(LANDING, frontRef.current, true) },
             { label: 'Close this tab', hint: 'The page in front; ⇧⌘T brings it back', keys: '⌃W', cue: null, run: () => closeTabIn() },
             { label: 'Reopen what you closed', hint: 'The last tab closed, or the last note left', keys: '⇧⌘T', cue: null, run: reopen },
@@ -2841,7 +2772,7 @@ export function Home(): React.JSX.Element {
             // Each project by its name, once something is typed: with 30 of them, typing beats scrolling the sidebar.
             ...everyProject.map((one) => ({ label: one.name, hint: one.archived ? 'An archived project, in Tasks' : `A project in Tasks${one.open ? `, ${num(one.open)} open` : ''}`, words: 'project', typed: true, cue: null, mark: <ProjectMark project={one} />, run: () => setView({ id: 'project', folder: one.id }) })),
             ...(settings?.safeMode || desk?.hidden ? [] : [{ label: 'Bring sticky notes here', hint: 'Every sticky note, fanned out at the top right of this screen', cue: null, run: () => window.api.gatherStickies() }]),
-            ...(settings?.safeMode || !stickiesOut ? [] : [{ label: 'Tidy stickies', hint: 'Line the sticky notes up in a neat column', keys: '⌃⌥⌘T', cue: null, run: () => window.api.tidyStickies() }]),
+            ...(settings?.safeMode || !stickiesOut ? [] : [{ label: 'Tidy stickies', hint: 'Line the sticky notes up in a neat column', cue: null, run: () => window.api.tidyStickies() }]),
             { label: 'reveal' in document.documentElement.dataset ? 'Blur private titles again' : 'Show private titles', hint: 'For now', cue: 'reveal' in document.documentElement.dataset ? 'off' : 'on', run: () => {
               const root = document.documentElement
               const flip = (): void => void ('reveal' in root.dataset ? delete root.dataset.reveal : (root.dataset.reveal = ''))
@@ -2850,7 +2781,7 @@ export function Home(): React.JSX.Element {
             } },
             ...abandonAction,
             ...practiceActions,
-            { label: 'Study stats', hint: 'Reviews a day, how often you remember, what falls due', cue: null, run: () => setView({ id: 'review', focus: ':stats' }) },
+            { label: 'Study stats', hint: 'Reviews a day, how often you remember, what falls due: on the Stats page', cue: null, run: () => setView({ id: 'stats' }) },
             { label: 'Decks', hint: 'Your decks, and shared Anki decks on their own shelf', cue: null, run: () => setView({ id: 'review', focus: ':decks' }) },
             { label: 'New deck', hint: 'A deck is a tag your cards share: name it, then make a card or add many at once', words: 'flashcard flashcards anki', cue: null, run: () => (setView({ id: 'review', focus: ':decks' }), nameNewDeck()) },
             ...deckTags.map((tag) => ({ label: `New card in #${tag}`, hint: 'Type the question and its answer, in Review', cue: null, run: () => setView({ id: 'review', focus: `:new:${tag}` }) })),
@@ -2873,7 +2804,7 @@ export function Home(): React.JSX.Element {
               : { label: 'Gallery wall', hint: 'Your book’s pictures hung in frames on a deep wall', words: 'gallery wall frames pictures museum', cue: null, run: () => askGallery() },
             { label: 'Clear unused pictures…', hint: 'Pictures no note shows any more: see them, keep any, the rest go to the Mac’s Bin', cue: null, run: () => window.dispatchEvent(new CustomEvent('haligtree:unused')) },
             ...themeActions((text, undo) => toast(text, undo)),
-            { label: settings?.blur === false ? 'Turn blurring on' : 'Turn blurring off', hint: settings?.blur === false ? 'Private notes blurred until you point at them' : 'Private notes shown plainly', cue: null, run: blurring },
+            { label: settings?.blur === false ? 'Blur private notes' : 'Show private notes plainly', hint: settings?.blur === false ? 'Private notes blurred until you point at them' : 'Private notes shown plainly', cue: null, run: blurring },
             { label: 'Settings', hint: 'Look, sounds, keys, backups and your book', keys: '⌘,', run: () => setView({ id: 'settings' }) },
             // For anyone who finds it all too small: said the way they would ask, with the keys that do it.
             { label: 'Make everything bigger', hint: 'Text and controls, in every window', keys: '⌘+', cue: null, run: () => void window.dispatchEvent(new CustomEvent('haligtree:app-size', { detail: 1 })) },
@@ -2884,9 +2815,7 @@ export function Home(): React.JSX.Element {
             { label: 'Start fresh…', hint: 'Archive almost everything at once, then bring back only what you choose from Archive', cue: null, run: () => setView({ id: 'settings', focus: 'start-fresh', nonce: Date.now() }) },
             // The wrench on a sidebar heading shows only on pointing: found here too.
             { label: 'Customize the sidebar…', hint: 'Choose and order the pages it shows', cue: null, run: () => setCustomizing(true) },
-            { label: 'Open the “What” note', hint: 'The few things you must remember, on one pinned page', keys: '⌥⌘W', cue: null, run: openWhat },
-            { label: recent && !recent.opened ? 'Hide Newest' : 'Show Newest', hint: recent && !recent.opened ? 'The list of what you made lately goes away' : 'Newest: everything made lately, beside the page', keys: '⇧⌘Y', cue: null, run: toggleRecent },
-            { label: recent?.opened ? 'Hide all history' : 'Show all history', hint: recent?.opened ? 'The list of what you opened lately goes away' : 'Every note, book and page opened lately, in any tab', keys: '⌥⌘Y', cue: null, run: toggleHistory },
+            { label: recent ? 'Hide Newest' : 'Show Newest', hint: recent ? 'The list of what you made lately goes away' : 'Newest: everything made lately, beside the page', keys: '⇧⌘Y', cue: null, run: toggleRecent },
             { label: "Open the year's page", hint: 'Your seasons of life, month by month', cue: 'season', run: () => setView({ id: 'yearpage' }) },
             ...noteActions({ day: false }),
             // The recap, Wrapped's way, over Stats.
@@ -3081,26 +3010,22 @@ export function Home(): React.JSX.Element {
             const row = (section: (typeof SECTIONS)[number], among: string[] = [], still = false, /** Drawn as a top tab's panel: its tree open. */ asTab = false): React.JSX.Element => {
               // Writing and Gems hold their groups as folders, folded with the chevron over the row's icon.
               const list = section.id === 'articles' ? 'article' : section.id === 'nuggets' ? 'nugget' : null
-              // Journal's other scales hang under it as Writing's folders do: Day is Journal itself, so it is not one;
-              // a scale with a row of its own in the sidebar is not listed twice.
-              const scales = section.id === 'day' && !narrow ? JOURNAL_SCALES.filter((one) => !shown.includes(one.id)) : []
               const folders = list && !narrow && settings?.sidebarFolders?.[list] !== false ? (list === 'article' ? articles : gems) : null
-              const [foldedOpen, setUnfolded] = list === 'article' ? [articleFolders, setArticleFolders] : list === 'nugget' ? [gemKept, keepGem] : section.id === 'today' ? [tasksOpen, setTasksOpen] : [journalOpen, setJournalOpen]
+              const [foldedOpen, setUnfolded] = list === 'article' ? [articleFolders, setArticleFolders] : list === 'nugget' ? [gemKept, keepGem] : [tasksOpen, setTasksOpen]
               const unfolded = asTab || foldedOpen
               // Writing's pages, under its row as a folder's are under it (side-writing.tsx), archived ones aside.
               // Only the loose ones: a page in a folder shows under its folder (folders isolate).
               const pages = list === 'article' && folders ? folders.filter((one) => !one.archivedAt && !keptGems[one.id]) : []
               // Writing's folders hang under it first, as Finder's sidebar has them (side-folder-section.tsx `WritingFolders`).
               const writingTops = list === 'article' && !narrow ? everyFolder.filter((one) => !one.archived && !one.parent).length : 0
-              // What the chevron over the icon folds: Writing's folders, groups and loose pages, Gems' folders, or Journal's
-              // scales; only with something to fold (a Writing with no pages and no folders has none, nor Gems with no
+              // What the chevron over the icon folds: Writing's folders, groups and loose pages, Gems' folders, or Tasks'
+              // projects; only with something to fold (a Writing with no pages and no folders has none, nor Gems with no
               // folders: its chevron once folded nothing, the user 25 Nov).
               // Tasks folds its projects as Writing folds its folders (the owner, 1 Dec: "why the heck can i not collapse the task tab like all other tabs").
               const projectsUnder = section.id === 'today' && !narrow && !quiet && everyProject.some((one) => !one.archived)
-              const folds = (!!(folders && list) && (list === 'nugget' ? gemFolders.some(isFolder) : pages.length > 0 || writingFolders.some(isFolder))) || writingTops > 0 || scales.length > 0 || projectsUnder
+              const folds = (!!(folders && list) && (list === 'nugget' ? gemFolders.some(isFolder) : pages.length > 0 || writingFolders.some(isFolder))) || writingTops > 0 || projectsUnder
               // The folder to light the way down to: where the open note lives, or the one on show.
               const inFolder = list === 'article' && view.id === 'folders' ? view.folder : list && noteList === list ? homeFolder ?? undefined : view.id === section.id && !noteNow ? view.folder : undefined
-              const inScale = light === `scale:${view.id}` && scales.some((one) => one.id === view.id)
               // Writing folded with the note in front kept in one of its folders: its row holds the light, so there is always one.
               const here = light === `place:${section.id}` || (list === 'article' && !unfolded && light.startsWith('kept:'))
               // Writing as the top's tab picked: no Writing row over its tree (the lit tab says where you are already, the
@@ -3163,9 +3088,7 @@ export function Home(): React.JSX.Element {
               {/* A row that has just joined the sidebar rises in, once. */}
               <motion.div className="flex flex-col" initial={risen.has(section.id) ? { opacity: 0, y: 6 } : false} animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.42, ease: [0.42, 0, 0.58, 1] as const }} onAnimationComplete={() => risen.delete(section.id)}>
-              {/* Its preview: a picture of the page, a line on what it is for, and its keys. */}
               <div className="group/fold relative flex flex-col">
-              <SidePeek id={section.id} keys={`G ${section.key.toUpperCase()}`}>
               <button
                 type="button"
                 data-home={homeOf(section.id)}
@@ -3183,7 +3106,7 @@ export function Home(): React.JSX.Element {
                 aria-label={section.label}
                 aria-current={here ? 'page' : undefined}
                 onClick={() => open('view', section.id)}
-                className={`group relative flex items-center gap-2.5 transition-colors duration-80 ${narrow ? NARROW_ICON : 'rounded-md px-2 py-1.5'} ${here || inFolder || inScale ? 'text-foreground' : 'text-(--mf-muted-strong)'} data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_16%,transparent)] data-[queue-hot]:text-foreground data-[queue-hot]:ring-1 data-[queue-hot]:ring-[color-mix(in_oklab,var(--tt-color-text-blue)_45%,transparent)] data-[drop-hot]:bg-accent data-[drop-hot]:text-foreground`}
+                className={`group relative flex items-center gap-2.5 transition-colors duration-80 ${narrow ? NARROW_ICON : 'rounded-md px-2 py-1.5'} ${here || inFolder ? 'text-foreground' : 'text-(--mf-muted-strong)'} data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_16%,transparent)] data-[queue-hot]:text-foreground data-[queue-hot]:ring-1 data-[queue-hot]:ring-[color-mix(in_oklab,var(--tt-color-text-blue)_45%,transparent)] data-[drop-hot]:bg-accent data-[drop-hot]:text-foreground`}
               >
                 {/* While anything is being dragged, a fold row keeps its icon and count: the row moving under a still
                     pointer flipped it to its chevron and back. */}
@@ -3202,7 +3125,6 @@ export function Home(): React.JSX.Element {
                   </Tip>
                 ) : null}
               </button>
-              </SidePeek>
               {/* In the count's place, until pointed at (Notion's way): its menu ("···", the right click's own), and a +: a page
                   in Writing, a folder in Gems (gems come from notes, never blank). */}
               {list && !narrow && (list === 'article' || settings?.sidebarFolders?.[list] !== false) && (
@@ -3235,22 +3157,6 @@ export function Home(): React.JSX.Element {
               </div>
               </motion.div>
               </RowMenu>
-              {scales.length > 0 && (
-                <Unfold open={journalOpen || inScale}>
-                <Branches className="ml-5 flex flex-col gap-px">
-                  {scales.map((one) => (
-                    <button key={one.id} type="button" data-side-row data-side-scale={one.id} aria-current={light === `scale:${one.id}` ? 'page' : undefined}
-                      // Its own press, not the Journal row's carry (lib/own-press.ts): the press itself travels on.
-                      data-own-press=""
-                      onClick={() => setView({ id: one.id })}
-                      className={`group flex w-full min-w-0 items-center gap-2 rounded-md py-1 pr-2 pl-2 ${view.id === one.id ? 'text-foreground' : 'text-(--mf-muted-strong)'}`}>
-                      <span className="flex size-4 shrink-0 items-center justify-center [&_svg]:size-3.5"><PlaceIcon place={one} full={view.id === one.id} /></span>
-                      <Weighted on={view.id === one.id} className="flex-1 text-left">{one.label}</Weighted>
-                    </button>
-                  ))}
-                </Branches>
-                </Unfold>
-              )}
               {/* On the icon rail, Writing's and Gems' folders and groups are a menu away, under their icon. */}
               {narrow && list && settings?.sidebarFolders?.[list] !== false && (
                 <RailFolders list={list} onOpen={(id) => setView({ id: section.id, folder: id })} />
@@ -3297,12 +3203,10 @@ export function Home(): React.JSX.Element {
               {sideTags.length > 0 && <ChevronRight className={`size-3 transition-transform duration-80 ${tagsOpen ? 'rotate-90' : ''}`} />}
             </button>
             <span aria-hidden className="invisible">Tags</span>
-            <SidePeek id="tags" keys="G #">
               <button type="button" aria-label="Open the Tags page" data-tags-page onClick={() => setView({ id: 'tags' })}
                 className="relative ml-auto flex size-5 items-center justify-center rounded text-muted-foreground opacity-0 transition-[color,background-color,opacity] duration-80 group-hover/head:opacity-100 hover:bg-accent hover:text-foreground focus-visible:opacity-100">
                 <ArrowRight className="size-3" />
               </button>
-            </SidePeek>
           </div>
           </RowMenu>
         )}
@@ -3635,7 +3539,7 @@ export function Home(): React.JSX.Element {
             band, under the same hairline as the foot row, so the list's faded last row reads as the list's edge, never as tucked behind the card. */}
         {!narrow && <div data-corner-dock className="mx-2 mb-2 shrink-0 border-t pt-2 empty:hidden" />}
         {/* One row at the foot, the way Notion keeps its workspace menu: Settings,
-            Safe mode, Blurring, the keys and the tour wait behind Haligtree's name.
+            Safe mode, “Blur private notes” and the keys wait behind Haligtree's name.
             Safe mode on still shows, since a quiet box should say why. */}
         <div data-foot="" className={`mx-2 mb-2 flex shrink-0 items-center gap-1 border-t pt-2 ${narrow ? 'flex-col' : ''}`}>
           {/* A book's own menu (its colour, its name, its place in Settings), opened where it was right-clicked: on
@@ -3791,13 +3695,12 @@ export function Home(): React.JSX.Element {
                 Safe mode<DropdownMenuShortcut>⌥⌘S</DropdownMenuShortcut>
               </DropdownMenuCheckboxItem>
               <DropdownMenuCheckboxItem data-peek="blur" checked={settings?.blur !== false} onSelect={(event) => event.preventDefault()} onCheckedChange={() => blurring()}>
-                Blurring
+                Blur private notes
               </DropdownMenuCheckboxItem>
               {/* Every sticky down the right middle of its screen, clear of other apps' buttons at the top right. Only with one out to tidy. */}
-              {!settings?.safeMode && stickiesOut > 0 && <DropdownMenuItem data-peek="tidy" onSelect={() => window.api.tidyStickies()}>Tidy stickies<DropdownMenuShortcut>⌃⌥⌘T</DropdownMenuShortcut></DropdownMenuItem>}
+              {!settings?.safeMode && stickiesOut > 0 && <DropdownMenuItem data-peek="tidy" onSelect={() => window.api.tidyStickies()}>Tidy stickies</DropdownMenuItem>}
               <DropdownMenuSeparator />
               <DropdownMenuItem data-peek="shortcuts" onSelect={() => window.dispatchEvent(new CustomEvent('haligtree:shortcuts'))}>Keyboard shortcuts<DropdownMenuShortcut>?</DropdownMenuShortcut></DropdownMenuItem>
-              <DropdownMenuItem data-peek="welcome" onSelect={() => playWelcome()}>Show the welcome again</DropdownMenuItem>
               <DropdownMenuSeparator />
               {/* The sandbox is someone else's book, never one of yours: its own line, not a row among your books. */}
               {SANDBOX ? (<>
@@ -3985,11 +3888,9 @@ export function Home(): React.JSX.Element {
               { opacity: 0, transform: shift('translateX(8px)'), transition: { duration: 0.14, ease: EASE } })}
             className={`flex min-h-0 overflow-hidden rounded-xl border bg-background ${cramped ? 'absolute inset-y-0 right-0 z-20 w-72 shadow-(--mf-panel-shadow)' : 'w-72 shrink-0'}`}
           >
-            {recent.opened
-              ? <HistoryPanel className="flex-1" fresh={view.focus} onClose={() => setRecentState(null)} onOpen={(type, id) => open(type, id)} />
-              : <RecentPanel className="flex-1" until={recent.until ?? undefined} onClose={() => setRecentState(null)}
-                // Beside a week's page, a note opens in its own window so the page stays.
-                onOpen={(type, id) => (view.id === 'weekpage' && type !== 'task' ? openApart(type, id) : open(type, id))} />}
+            <RecentPanel className="flex-1" until={recent.until ?? undefined} onClose={() => setRecentState(null)}
+              // Beside a week's page, a note opens in its own window so the page stays.
+              onOpen={(type, id) => (view.id === 'weekpage' && type !== 'task' ? openApart(type, id) : open(type, id))} />
           </motion.div>
         )}
       </AnimatePresence>

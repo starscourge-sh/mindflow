@@ -2,11 +2,9 @@ import { lacks, meets, useCaps } from '@/lib/needs'
 import { useMinute } from '@/lib/clock'
 import { TopCountChips } from './tab-chips'
 import { topCount, topName } from '@/lib/tasks'
-import { folders, moveFoldersAgain, putFoldersBack } from '@/lib/folders'
 import { calendar } from '@/lib/mac-calendar'
-import { SunSetting } from './sun-setting'
+import { SunPlace } from './sun-setting'
 import { eveningAt } from '@/lib/sun'
-import { SidePeek } from './page-peeks'
 import { HabitList } from './habits'
 import { WRAP_SETTING, openWrap } from './wrap-story'
 import { musicSample } from './wrap-music'
@@ -19,6 +17,7 @@ import { useStepped } from '@/lib/nav'
 import { PACKS, SCAPES, TICKS, scapeSample, type Scape, chime, click, setVolume, soundOn, step, tickSample, type PackName, type TickSound } from '@/lib/sound'
 import { NOTE_FONTS } from '@/lib/editor-setup'
 import { CalendarDays, Check, ChevronDown, FlaskConical, FolderPlus, Image as ImageIcon, Keyboard, Pin, Play, Plus, RotateCcw, Shuffle, Star, type LucideIcon } from 'lucide-react'
+import { Input } from '@/components/ui/input'
 import { SecondZoneSetting } from './calendar-events'
 import InfoCircleIcon from '@/components/ui/info-circle-icon'
 import CameraIcon from '@/components/ui/camera-icon'
@@ -30,13 +29,10 @@ import { Swatch } from '../theme/theme-picker'
 import { StylePicker } from '../theme/style-picker'
 
 import { Slider } from '@/components/ui/slider'
-import { Input } from '@/components/ui/input'
 import { Switch as PlainSwitch } from '@/components/ui/switch'
 import { FitToMe } from './study'
 import { onboarding, tryWelcome, useOnboarding } from '@/lib/onboarding'
-import { useCaptures, inInboxWindow } from '../capture-list'
-import { appSizeOf, call, unloaded, useLive, haligtree, windowRootSize, type BackupStatus, type GiphyMedia, type GiphyPin, type Item, type MomentKind, type Settings } from '@/lib/haligtree'
-import { wearFinish } from './review-toolbar'
+import { appSizeOf, call, useLive, haligtree, windowRootSize, type BackupStatus, type GiphyMedia, type GiphyPin, type Item, type MomentKind, type Settings } from '@/lib/haligtree'
 import { Chips } from './display'
 import { BACK_KINDS, backAll, backPerWeek, backSaid, type BackKind, type BackLevel } from '../../../../main/come-back'
 import { setBack } from '@/lib/come-back'
@@ -64,10 +60,9 @@ import { drawingFor, GrainFill, PAINTED } from './grain'
 import { PageContents } from './page-contents'
 import { SectionSearch, SectionTabs } from './section-tabs'
 import { ReaderCard, StampLedger, sinceSaid, type Facts } from './reader-card'
-import { DeckFace } from './deck-shelf'
 import { StartFresh } from './start-fresh'
 import { BarCustomize } from './bar-choice'
-import { BoxDimPreview, CentredPreview, GlancePreview, HideButtonsPreview, OneLinePreview, SidePanelPreview } from './capture-previews'
+import { BoxDimPreview, HideButtonsPreview, OneLinePreview, SidePanelPreview } from './capture-previews'
 import { CoverChoice, DimPreview, FolderStrips, InFinder, isBuiltInScenery } from './settings-looks'
 import { builtInScenery } from '@/lib/built-in-scenery'
 import { sourceOf } from '../../../../main/moment-source'
@@ -85,8 +80,8 @@ import { SpellLanguages } from './spell-languages'
 import { isMac } from '@/lib/tiptap-utils'
 import { currentVim, onVimChange, setVim, VIM_LINES } from '@/lib/vim'
 import { useStoredFlag } from '@/lib/use-stored-flag'
-import { cn } from '@/lib/cn'
-import { RECORDING_KINDS } from '@/lib/recordings'
+import { setFocus, useFocus, type Focus } from './writer-tools'
+import { RECORDING_KINDS, recordAll } from '@/lib/recordings'
 import { SANDBOX, enterSandbox, leaveSandbox, startSandboxOver } from '@/lib/sandbox'
 import { HoldButton } from './hold-button'
 import { SiteBlockField, openAutomation, useBlockRefused } from './site-block-field'
@@ -99,11 +94,10 @@ import { NameInPlace } from './name-in-place'
 import { useHere } from '@/lib/split'
 import { Lead, plain } from './lead'
 import { backedUpAgo, chooseBackupFolder } from '@/lib/backups'
-import { ThemeDial } from './theme-dial'
 import { TimeField } from './time-field'
 import { LongNamesSetting, RecordingNames } from './long-names'
 import { MOOD_INK } from './mood'
-import { folderChoices, tocChoices, type DeskLevel, StepAsideSample, BlurSample, DatesSample, OffersSample, DayHintsSample, FoldSample, LineJumpSample, LineNumbersSample, TypePauseSample, SpellSample, TimeGoneSample, TitleTopSample, TypewriterSample, DimLinesSample, Choices, CountSample, ListPictureSample, MarksSample, MiniBubble, MotionSample, PictureSample, POSTCARD_BORDERS, TempusSample, ThemeFileGuide, ThemeTiles, barChoices, boxPlaceChoices, boxScreenChoices, bubbleChoices, highlightChoices, paperChoices, pictureSizeChoices, propsPlaceChoices, tagLookChoices, IconColourSample, menuIconChoices, linkChoices, dockChoices, LockSample, meaningChoices, pillSitsChoices, postcardChoices, handChoices, saveStarterTheme, stickyChoices, timerShowsChoices, widthChoices, TranscribeSample, TalkSample, citeStyleChoices, citeModeChoices, deskChoices, deskLevel, DESK_RULES, ThoughtBarSample, Win, Words, Column, COLUMN_OF, DarkFrame, AccentSwatches, SidebarLookChoice, SidebarSideChoice, SidebarStyleChoice, WritingViewChoice } from './settings-show'
+import { WritingViewChoice, AccentSwatches, barChoices, BlurSample, boxPlaceChoices, boxScreenChoices, Choices, citeModeChoices, citeStyleChoices, Column, COLUMN_OF, CountSample, DarkFrame, DatesSample, DayHintsSample, DimLinesSample, dockChoices, FoldSample, handChoices, LineJumpSample, LineNumbersSample, ListPictureSample, LockSample, meaningChoices, MotionSample, OffersSample, paperChoices, pictureSizeChoices, propsPlaceChoices, saveStarterTheme, SidebarLookChoice, SidebarSideChoice, SidebarStyleChoice, TalkSample, ThemeFileGuide, ThemeTiles, ThoughtBarSample, timerShowsChoices, TimeGoneSample, TempusSample, TitleTopSample, TranscribeSample, TypePauseSample, TypewriterSample, widthChoices, Win, Words } from './settings-show'
 import { useDeskAway } from '@/lib/desk-away'
 import { BookOpen as BookHeart, Brain, HardDrive, CircleHelp as LifeBuoy, ListTodo as ListChecks, Camera as Mountain, Brush as Palette, Pencil as PenLine, Sparkles, Volume2, X } from '@/components/ui/icons'
 import { APP_NAME, OLDER_CAPTURES } from '../../../../main/name'
@@ -554,14 +548,6 @@ function Needs({ what, turnOn }: { what: string; turnOn: () => void }): React.JS
   )
 }
 
-function BubbleOff({ set }: { set: (patch: Partial<Settings>) => void }): React.JSX.Element {
-  return (
-    <span data-bubble-off className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      Shows when “Session timer shows in” is “The bubble” or “Both”.
-      <Button variant="outline" size="sm" className="h-6 px-2 text-xs" onClick={() => (chime('settled'), set({ focusShows: 'both' }))}>Show both</Button>
-    </span>
-  )
-}
 
 /**
  * The settings. Each one is a value read in one place, and each says what it
@@ -700,7 +686,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
   const iconHover = useFluidHover(iconRow, { items: ':scope > button', axis: 'x' })
   const iconChosen = useChosen(iconRow, ':scope > button[aria-checked="true"]', settings?.appIcon ?? 'bronze')
   const [typewriter, setTypewriter] = useStoredFlag('typewriter')
-  const [dimLines, setDimLines] = useStoredFlag('dim-line')
+  const dimAll = useFocus()
   const [vimLines, setVimLines] = useStoredFlag(VIM_LINES)
   // Asked for the reader card or a book, or for what Home shows of your goals: its section, with no search hiding
   // it, and for the goals the row brought into view.
@@ -760,16 +746,12 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <span className="text-muted-foreground">Preview on hover</span>
             <Switch aria-label="Preview on hover" checked={settings.themePreview === true} onCheckedChange={(themePreview) => set({ themePreview })} />
           </Setting>
-          <Setting under title="Turn the dial" note="The same themes on a dial: drag it round, or use ← and →." more="The one at the top is kept when you stop." below={<ThemeDialRow />} keywords={allThemes().map(themeName).join(' ') + ' theme dial turn wheel'} />
           <AccentRow />
           <Setting title="Dark frame" note="The strip round the sidebar and the page goes dark, in your theme’s own colour, so the page stands out." keywords="frame backdrop border window dark edge">
             <Switch aria-label="Dark frame" checked={settings.darkFrame !== false} onCheckedChange={(darkFrame) => set({ darkFrame })} />
           </Setting>
           <Setting title="Smooth scrolling" note="The wheel and trackpad glide a page to a stop." more="Off, pages move as the Mac moves them. Either way a link or a key takes you straight there." keywords="scroll smooth glide wheel trackpad ease">
             <Switch aria-label="Smooth scrolling" checked={settings.smoothScroll !== false} onCheckedChange={(smoothScroll) => set({ smoothScroll })} />
-          </Setting>
-          <Setting title="Tabs fade into the bar" note="Tabs not on show take the open tab's shape, their colour fading down into the bar." more="Off, each is a pill on the bar's middle line." keywords="tabs tab pill fade shape bar chrome">
-            <Switch aria-label="Tabs fade into the bar" checked={settings.tabsFade !== false} onCheckedChange={(tabsFade) => set({ tabsFade })} />
           </Setting>
           <Setting under off={settings.darkFrame === false && <Needs what="Dark frame" turnOn={() => set({ darkFrame: true })} />} title="How dark" note="From a deep shade of your theme to all but black." keywords="frame backdrop dark darkness depth black">
             <SettingSlider min={0} max={100} step={5} rest={75} value={settings.frameDepth ?? 75} onSave={(frameDepth) => set({ frameDepth })}
@@ -778,7 +760,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting under off={settings.darkFrame === false && <Needs what="Dark frame" turnOn={() => set({ darkFrame: true })} />} title="Grain" note="A fine grain on the dark frame, like a notebook’s cover; the pages stay clean." keywords="frame grain texture noise paper notebook cover film">
             <Switch aria-label="Grain" checked={settings.frameGrain !== false} onCheckedChange={(frameGrain) => set({ frameGrain })} />
           </Setting>
-          <Setting title="Style" note="How things are drawn in any theme: shape, lines, shadows and type." more="“Soft” is rounded and lifted on soft shadows. “Brutal” is square, outlined in the theme's ink, and stands on hard shadows. “Paper” is square, ruled with fine lines, with no shadows and serif headings." keywords="style brutal soft paper neobrutalism editorial grid serif square corners outline hard shadow">
+          <Setting title="Drawing style" note="How things are drawn in any theme: shape, lines, shadows and type." more="“Soft” is rounded and lifted on soft shadows. “Brutal” is square, outlined in the theme's ink, and stands on hard shadows. “Paper” is square, ruled with fine lines, with no shadows and serif headings." keywords="drawing style brutal soft paper neobrutalism editorial grid serif square corners outline hard shadow">
             <StylePicker className="-mr-1" />
           </Setting>
           <Setting title="App icon" note={`The icon ${APP_NAME} shows in the Dock.`} more="“Leaves” and “Gold leaves” are a gathering of leaves, as a commonplace book gathers the best lines." keywords="app icon dock logo mark gold leaves">
@@ -814,7 +796,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <MotionSample on={settings.motion} />
             <Switch checked={settings.motion} onCheckedChange={(motion) => set({ motion })} />
           </Setting>
-          <Setting title="Blurring" note="Private notes stay blurred in lists until you point at them." more="New words fade in from a blur. Off, all is sharp." keywords="blur private soft">
+          <Setting title="Blur private notes" note="Private notes stay blurred in lists until you point at them." more="Off, they show plainly." keywords="blurring blur private soft">
             <BlurSample />
             <Switch checked={settings.blur !== false} onCheckedChange={(blur) => set({ blur })} />
           </Setting>
@@ -829,73 +811,23 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
               }} />
             </Setting>
           )}
-          <Setting title="Dim when you leave" note="Haligtree fades a little when you click into another app." more="So the window you are in stands out. Off to start: Haligtree stays as bright as when you use it." keywords="dim fade unfocused focus away leave another app" off>
-            <Switch disabled={settings.blur === false} checked={settings.dimAway === true} onCheckedChange={(dimAway) => set({ dimAway })} />
-          </Setting>
-          <Setting title="Highlights" note="The colours you mark words with: “Soft” pastels, or “Rich”, deeper and fuller." keywords="highlight colour color marker pastel rich pale saturated vivid mark"
-            below={<Choices label="Highlights" options={highlightChoices(!document.documentElement.hasAttribute('data-light'))} on={(id) => id === (settings.highlights ?? 'soft')} pick={(highlights) => set({ highlights: highlights as Settings['highlights'] })} />} />
-          <Setting title="Tag look" note="How a #tag is drawn: “Solid”, filled with its colour, or “Dot”, an outline with a dot of its colour." keywords="tag tags chip badge pill dot outline solid filled hashtag"
-            below={<Choices label="Tag look" options={tagLookChoices} on={(id) => id === (settings.tagLook ?? 'solid')} pick={(tagLook) => set({ tagLook: tagLook as Settings['tagLook'] })} />} />
           <Setting title="Paper" note="What your pages are written on, as a notebook's: plain, dots or a grid." more="Notes, the Journal, the week's notes and the quiet room." keywords="paper dots dotted grid squared graph notebook page background lines"
             below={<Choices label="Paper" options={paperChoices} on={(id) => id === (settings.paper ?? 'plain')} pick={(paper) => set({ paper: paper as Settings['paper'] })} />} />
-          <Setting under title="Rule under the title" note="A fine printed line under a note's title, as a ruled notebook's head." keywords="paper rule ruled line header head title notebook printed">
-            <span aria-hidden data-paper-rule-sample={settings.paperRule ? '' : undefined} className="relative block h-9 w-14 shrink-0 overflow-hidden rounded-md border bg-background"><span className="absolute top-2 left-2 h-1.5 w-7 rounded-full bg-foreground/45" /><span className={`absolute top-[1.15rem] right-2 left-2 h-px bg-foreground/40 transition-opacity duration-200 ${settings.paperRule ? 'opacity-100' : 'opacity-0'}`} /><span className="absolute top-6 left-2 h-1 w-9 rounded-full bg-foreground/15" /></span>
-            <Switch aria-label="Rule under the title" checked={!!settings.paperRule} onCheckedChange={(paperRule) => set({ paperRule })} />
-          </Setting>
-          <Setting under off={(settings.paper ?? 'plain') === 'plain' && <Needs what="Grid" turnOn={() => set({ paper: 'grid' })} />} title="Pictures on film" note="Pictures sit as if printed on film, the paper's dots or squares showing faintly through." more="With Dots or Grid paper." keywords="picture pictures image film print translucent paper grid dots through">
-            <Switch aria-label="Pictures on film" checked={!!settings.filmPictures} onCheckedChange={(filmPictures) => set({ filmPictures })} />
-          </Setting>
           <Setting title="Pictures in notes" note="The size every picture starts at, new ones included, until you size it yourself. A picture's own menu (S, M, L) still sizes that one alone." keywords="picture pictures image images photo size small medium full width smaller"
             below={<Choices label="Pictures in notes" options={pictureSizeChoices} on={(id) => id === (settings.pictureSize ?? 'full')} pick={(pictureSize) => set({ pictureSize: pictureSize as Settings['pictureSize'] })} />} />
-          <Setting title="Icons" note="The sidebar's pages and tags, and the Map's dots: “Lines”, or each one's own emoji; menus keep their lines." keywords="icons emoji lines symbols sidebar tags pages map"
-            below={<Choices label="Icons" options={menuIconChoices()} on={(id) => id === (settings.menuIcons ?? 'lines')} pick={(menuIcons) => set({ menuIcons: menuIcons as Settings['menuIcons'] })} />} />
-          <Setting title="Folders" note="How a folder is drawn in the sidebar and in lists: the Mac's own, a line, or Haligtree's drawing. An unfolded folder shows open." keywords="folder folders icon icons mac finder obsidian line outline drawn blue open"
-            below={<Choices label="Folders" options={folderChoices} on={(id) => id === (settings.folderLook ?? 'mac')} pick={(folderLook) => set({ folderLook: folderLook as Settings['folderLook'] })} />} />
-          <Setting title="Contents style" note="How a long note's or page's headings are listed at its side: “Rail”, one line lit down to where you are reading with how long is left, or “Lines”, a short rule a heading." keywords="contents table of contents toc outline headings rail lines on this page reading minutes left"
-            below={<Choices tall label="Contents style" options={tocChoices} on={(id) => id === (settings.tocStyle ?? 'rail')} pick={(tocStyle) => set({ tocStyle: tocStyle as Settings['tocStyle'] })} />} />
-          <Setting title="Coloured icons" note="The sidebar's pages and tags each in their own colour; off, all in one colour, emoji greyed too." keywords="monochrome icons colour color grey gray sidebar vivaldi plain tint"
-            ><IconColourSample />
-            <Switch checked={settings.iconColour !== false} onCheckedChange={(iconColour) => set({ iconColour })} />
-          </Setting>
           <Setting title="“New” button" note="“New” floats at the window's bottom right, beside “Top”; off, ⌘N and ⌘K still make a new one." keywords="new button floating corner bottom right plus add create fab notion todoist hide"
             ><span aria-hidden className="relative block h-9 w-14 shrink-0 rounded-md border bg-background"><span className={`absolute right-1 bottom-1 h-2.5 w-5 rounded-full border bg-popover shadow-sm transition-[opacity,translate] duration-200 ${settings.newButton !== false ? 'opacity-100' : 'translate-y-1 opacity-0'}`} /></span>
             <Switch checked={settings.newButton !== false} onCheckedChange={(newButton) => set({ newButton })} />
           </Setting>
-          <Setting title="Postcards" note="Pictures in notes and memories in the Journal get a border and shadow, like a print on a desk." more="Videos too. A page's banner stays unframed, like every page's picture." keywords="images pictures photos border frame white memories memory">
-            <PictureSample caption={null} frame={settings.postcards ? POSTCARD_BORDERS[settings.postcardBorder ?? 'auto']() : undefined} />
-            <Switch checked={!!settings.postcards} onCheckedChange={(postcards) => set({ postcards })} />
-          </Setting>
-          <Setting under off={!settings.postcards && <Needs what="Postcards" turnOn={() => set({ postcards: true })} />} title="Postcard border" note="The border's colour, where “Auto” follows your theme." keywords="postcard border frame colour color white cream black accent paper print"
-            below={<Choices label="Postcard border" min="5.5rem" options={postcardChoices()} on={(id) => id === (settings.postcardBorder ?? 'auto')} pick={(postcardBorder) => set({ postcardBorder: postcardBorder as Settings['postcardBorder'] })} />} />
-          <Setting title="Tilt pictures in notes" note="A picture leans toward the pointer; point at this one to see." keywords="tilt picture image photo hover move 3d motion">
-            <PictureSample tilt={!!settings.tiltPictures} caption={null} />
-            <Switch checked={!!settings.tiltPictures} onCheckedChange={(tiltPictures) => set({ tiltPictures })} />
-          </Setting>
-          <Setting title="Link pictures" note="The picture on a link card: “Fill” crops it, “Whole” shows all of it." keywords="bookmark link card youtube video thumbnail image picture crop cover contain fit"
-            below={<Choices label="Link pictures" options={linkChoices} on={(id) => id === (settings.linkPictures ?? 'fill')} pick={(linkPictures) => set({ linkPictures: linkPictures as Settings['linkPictures'] })} />} />
-          <Setting title="Margin marks" note="A few marks drawn by hand, like a line through a finished task." more="A circle round today, too. Off, every line is straight." keywords="hand drawn handwritten sketch doodle pen ink circle tick strike arrow personal">
-            <MarksSample on={settings.marks !== false} />
-            <Switch checked={settings.marks !== false} onCheckedChange={(marks) => set({ marks })} />
-          </Setting>
           <Setting title="Progress bars" note="How every bar that fills is drawn, from goals to Getting started." keywords="progress bar line plain lightsaber saber dino dinosaur run fun playful style"
             below={<Choices label="Progress bars" options={barChoices} on={(id) => id === (settings.progressBars ?? 'line')} pick={(progressBars) => set({ progressBars: progressBars as Settings['progressBars'] })} />} />
           {focus && <>
-          <Setting off={settings.focusShows === 'note' && <BubbleOff set={set} />} title="Session bubble" note="The bubble that floats while you focus, its circle filling as time goes." more="The dinosaur can run beside it, or along a line that ends with the time. The lightsaber is a blade that fills as the time goes." keywords="focus session pill bubble timer circle ring dino dinosaur runner run progress fun playful"
-            below={<Choices label="Session bubble" min="10rem" options={bubbleChoices} on={(id) => id === (settings.focusBubble ?? 'circle')} pick={(focusBubble) => set({ focusBubble: focusBubble as Settings['focusBubble'] })} />} />
           <Setting title="Session timer shows in" note="Where a focus session's time shows." more="In the note, it is a quiet line at its foot: time left, dots that light up, words written. With the note alone, there is no bubble and no count in." keywords="focus session timer footer note foot dots words count bubble pill where"
             below={<Choices label="Session timer shows in" options={timerShowsChoices} on={(id) => id === (settings.focusShows ?? 'bubble')} pick={(focusShows) => set({ focusShows: focusShows as Settings['focusShows'] })} />} />
           <Setting title="Count in a session" note="A session counts down from 5, a tick each, before its clock starts." more="Off, it starts at once." keywords="five second rule count countdown 5 4 3 2 1 start session focus tick launch" below={<CountSample on={settings.countIn !== false} />}>
             <Switch checked={settings.countIn !== false} onCheckedChange={(countIn) => set({ countIn })} />
           </Setting>
-          {/* With the time in the note alone there is no bubble to place, but it stays here to find and set, saying so. */}
-          <Setting off={settings.focusShows === 'note' && <BubbleOff set={set} />} title="Bubble sits" note="On a Mac with a notch, the bubble can wrap round it as a slim black band." more="It opens when you point at it." keywords="focus session pill bubble notch island menu bar top dynamic where place"
-            below={<Choices label="Bubble sits" options={pillSitsChoices} on={(id) => id === (settings.pillSits ?? 'free')} pick={(pillSits) => set({ pillSits: pillSits as Settings['pillSits'] })} />} />
           </>}
-          {/* The bubble and the corner's cards get out of the way of a pointer at rest (main/step-aside.ts): shown on the small screen as the switch turns. */}
-          <Setting title="Steps aside for the pointer" note="When the pointer rests beside the session bubble or a corner card, it glides out of the way." more="Point at it and it stays. Drag the bubble and it stays where you put it for that session. It is back in its place at the next session, or from “Back to its place” in its right-click menu." keywords="pill bubble card corner move out of the way step aside yield pointer cursor mouse rest dodge glide typing cover covers hide">
-            <StepAsideSample on={settings.pillYields !== false} />
-            <Switch checked={settings.pillYields !== false} onCheckedChange={(pillYields) => set({ pillYields })} />
-          </Setting>
           <Setting title="Pictures in lists" note="A note's first picture, small, at the end of its row and on its card.">
             <ListPictureSample on={settings.thumbnails !== false} />
             <Switch checked={settings.thumbnails !== false} onCheckedChange={(thumbnails) => set({ thumbnails })} />
@@ -904,10 +836,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Torn edges" note="Every cover's tile torn round its edge, as if pulled from an old book." more="For whichever covers you choose. Off, the tiles are square." keywords="torn tear edges ragged covers tiles paper rough cut">
             <span data-torn-sample className="relative h-12 w-16"><GrainFill cover={PAINTED[3]} shade="none" deep={3} /></span>
             <Switch aria-label="Torn edges" checked={settings.coverTorn !== false} onCheckedChange={(coverTorn) => set({ coverTorn })} />
-          </Setting>
-          <Setting title="Shapes on decks" note="In Review, each deck wears a coloured shape drawn from its name." more="Off, every deck is a plain box in your theme's tone, its due count large." keywords="decks deck covers shapes coolshapes stacks review cards colour plain">
-            <span data-deck-shapes-sample className="flex items-center gap-1.5"><DeckFace name="Biology" due={12} fresh={30} shapes={settings.deckShapes === true} small /></span>
-            <Switch aria-label="Shapes on decks" checked={settings.deckShapes === true} onCheckedChange={(deckShapes) => set({ deckShapes })} />
           </Setting>
           <Setting title="Your photo" note="Your face in the Feed, on your replies and on your own card in People." more="Choose who you are here, or with “This is me” on their page." keywords="profile photo picture avatar face me you owner portrait upload this is me shown as person myself"
             below={<YourProfile bio={settings.bio ?? ''} setBio={(bio) => set({ bio })} />} />
@@ -921,16 +849,13 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             below={<BarCustomize words={!!settings.barWords} setWords={(barWords) => set({ barWords })} />} />
         </Group>
         <Group section="Appearance" title="Window placement">
-          <Setting title="Keep quick capture centred" note="When its panel opens, quick capture grows on both sides and stays centred." more="Off, it grows to the right." keywords="box window centre center grow panel expand position place">
-            <CentredPreview on={settings.boxCentred !== false} />
-            <Switch checked={settings.boxCentred !== false} onCheckedChange={(boxCentred) => set({ boxCentred })} />
-          </Setting>
-          <Setting title="Auto-close quick capture" note="Quick capture puts itself away when you click into another app." more="Like Raycast. What you wrote is kept. On to start; off, it stays open and steps aside when you click near it, until Esc or the key again. Also in quick capture's gear menu, as “Close when you click away”." keywords="close when you click away box window close hide blur focus click away raycast auto">
-            <Switch checked={settings.boxAutoHide !== false} onCheckedChange={(boxAutoHide) => set({ boxAutoHide })} />
-          </Setting>
-          <Setting title="Dim quick capture" note="Quick capture fades to half strength when you click into another app." more="So the window you are in is clear. Off, it stays as bright as when you write in it." off={settings.blur === false && <Needs what="Blurring" turnOn={() => set({ blur: true })} />} keywords="dim when you click away box window dim fade faded transparent opacity blur focus click away lose">
-            <BoxDimPreview on={settings.boxDim !== false} blur={settings.blur !== false} />
-            <Switch disabled={settings.blur === false || settings.dimAway !== true} checked={settings.boxDim !== false} onCheckedChange={(boxDim) => set({ boxDim })} />
+          {/* One question, one answer: what quick capture does when you click into another app. */}
+          <Setting title="When you click away" note="What quick capture does when you click into another app: close, dim to half strength, or stay as it is."
+            more="Close is Raycast's way, and what you wrote is kept. Dim leaves it open, faded, so the window you are in is clear. Stay leaves it open at full strength and steps aside when you click near it. Either way Esc or the key again puts it away." keywords="close when you click away box window close hide dim fade faded transparent opacity stay blur focus click away raycast auto lose"
+            below={<Chips options={[{ id: 'close', label: 'Close' }, { id: 'dim', label: 'Dim' }, { id: 'stay', label: 'Stay' }]}
+              on={(id) => id === (settings.boxAutoHide !== false ? 'close' : settings.boxDim === true ? 'dim' : 'stay')}
+              pick={(id) => set({ boxAutoHide: id === 'close', boxDim: id === 'dim' })} />}>
+            <BoxDimPreview on={settings.boxAutoHide === false && settings.boxDim === true} blur />
           </Setting>
           <Setting title="Hide capture buttons" note="Quick capture's buttons stay hidden until you point at them." more="⌥⌘, switches it from quick capture. Either way, they fade while you type." keywords="hide buttons in quick capture box window hide buttons zen quiet minimal clean distraction free chrome toolbar footer format raycast">
             <HideButtonsPreview on={settings.boxHideButtons === true} />
@@ -941,10 +866,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <OneLinePreview on={settings.boxOneLine === true} />
             <Switch checked={settings.boxOneLine === true} onCheckedChange={(boxOneLine) => set({ boxOneLine })} />
           </Setting>
-          <Setting title="Glance tabs" note="Write, Notes, Today, Calendar and Review as tabs on the one line, with a glance under it." more="On to start. Notes finds a note by name or starts one; Today shows today’s events and tasks, and its line adds a task for today; Calendar shows the week ahead’s events and Review the cards due today, each opening in the main window. ⇧⌘] and ⇧⌘[ step through the tabs, ⌃⌥1 to ⌃⌥5 pick one, and Esc goes back to Write." off={settings.boxOneLine !== true && <Needs what="One line to start" turnOn={() => set({ boxOneLine: true })} />} keywords="glance tabs at a glance quick look notes today tasks events one line pill launcher peek">
-            <GlancePreview on={settings.boxGlance !== false} oneLine={settings.boxOneLine === true} />
-            <Switch disabled={settings.boxOneLine !== true} checked={settings.boxGlance !== false} onCheckedChange={(boxGlance) => set({ boxGlance })} />
-          </Setting>
           <Setting title="Where quick capture appears"note="Where quick capture opens when you call it up." more="⌃⌘C puts it in the middle of the screen whenever it is up." keywords="box window summon open position place top middle centre center last shortcut"
             below={<Choices label="Where quick capture appears" options={boxPlaceChoices} on={(id) => id === (settings.boxPlace ?? 'last')} pick={(boxPlace) => set({ boxPlace: boxPlace as Settings['boxPlace'] })} />} />
           <Setting title="Which screen" note="With two or more screens: the one the pointer is on, or the last one." keywords="box window display monitor screen pointer second"
@@ -953,11 +874,11 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
         <Group section="Appearance" title="Sidebar and tabs">
           <Setting title={`Open ${APP_NAME} to`} note={`The page the main window shows when ${APP_NAME} starts.`} more="Any other page is a G and its letter, or ⌘K, away." keywords="start page open first launch home today inbox map default landing"
             below={<div data-start-page><Chips options={START_PAGES.filter((id) => shownPages(settings).includes(id)).map((id) => ({ id, label: PLACES.find((one) => one.id === id)?.label ?? id }))} on={(id) => id === startPageOf(settings, START_PAGES)} pick={(startPage) => (chime('tap'), set({ startPage }))} className="mt-3 flex-wrap" /></div>} />
-          <Setting title="Page tabs" note="How the tabs at the top of a page look: Tasks', the Journal's, Questions', Review's." keywords="tabs tab bar pills boxed segmented look style compact"
-            below={<Choices label="Page tabs" min="6rem" options={(['plain', 'boxed'] as const).map((look) => ({ id: look, label: look === 'plain' ? 'Plain' : 'Boxed', show: <TabLookSample look={look} /> }))}
-              on={(id) => id === (settings.tabLook ?? 'plain')} pick={(tabLook) => set({ tabLook: tabLook as Settings['tabLook'] })} />} />
           {/* The sidebar's look: where every place lives (place-homes.tsx). Picking one sets every place's home; a place
               moved by hand afterwards keeps its own until a look is picked again. */}
+          <Setting title="Tabs fade into the bar" note="Tabs not on show take the open tab's shape, their colour fading down into the bar." more="Off, each is a pill on the bar's middle line." keywords="tabs tab pill fade shape bar chrome">
+            <Switch aria-label="Tabs fade into the bar" checked={settings.tabsFade !== false} onCheckedChange={(tabsFade) => set({ tabsFade })} />
+          </Setting>
           <Setting title="Sidebar look" note="Where your places live: all as rows in the sidebar, or the sidebar given to your notes with the places in a ribbon of icons." more="Right-click any place to move it to the ribbon, the sidebar or the top yourself. Picking a look again puts every place back where that look keeps it." keywords="sidebar look layout ribbon top tabs icons notes first vault places move"
             below={<SidebarLookChoice settings={settings} />} />
           {(settings.sidebarLook ?? 'haligtree') === 'notes' && (
@@ -972,27 +893,20 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <PeekSample side={settings.sidebarSide ?? 'left'} on={settings.sidebarPeek !== false} />
             <Switch checked={settings.sidebarPeek !== false} onCheckedChange={(sidebarPeek) => set({ sidebarPeek })} />
           </Setting>
-          <Setting title="Page previews" note="Point at a sidebar row, or a row of the Haligtree menu, and a card shows what that page is." more="Point at the sample row to see it." keywords="preview peek hover card tooltip sidebar menu explain page">
-            <SidePeek id="inbox"><span data-previews-sample className="inline-flex h-8 items-center rounded-md border border-border bg-background px-2.5 text-control text-foreground">Inbox</span></SidePeek>
-            <Switch checked={settings.pagePreviews !== false} onCheckedChange={(pagePreviews) => set({ pagePreviews })} aria-label="Page previews" />
-          </Setting>
-          {(['article', 'nugget'] as const).map((list) => {
-            const name = list === 'article' ? 'Writing' : 'Gems'
-            // "Gems's" was wrong, and two titles cut to the same "Show groups in the sid..." in the contents list: the
-            // list's own name leads, with its possessive right.
-            const owner = list === 'article' ? 'Writing’s' : 'Gems’'
-            const on = settings.sidebarFolders?.[list] !== false
+          {(() => {
+            // One switch for both lists: Writing's and Gems' groups were two rows for the same choice.
+            const on = settings.sidebarFolders?.article !== false || settings.sidebarFolders?.nugget !== false
             return (
-              <Setting key={list} title={`${owner} groups in the sidebar`} note={`${owner} groups as folders under its sidebar row, each with its count; a click opens the group alone.`} keywords="folders groups tree sidebar nest notion apple notes">
+              <Setting title="Groups in the sidebar" note="Writing's and Gems' groups as folders under their sidebar rows, each with its count; a click opens the group alone." keywords="folders groups tree sidebar nest notion apple notes writing gems">
                 {/* Its sample: the row, and a folder under it that comes and goes with the switch. */}
-                <span data-folders-sample={list} className="inline-flex flex-col rounded-md border border-border bg-background px-2.5 py-1 text-control text-foreground">
-                  <span>{name}</span>
+                <span data-folders-sample className="inline-flex flex-col rounded-md border border-border bg-background px-2.5 py-1 text-control text-foreground">
+                  <span>Writing</span>
                   <span className={`ml-1 overflow-hidden border-l border-foreground/20 pl-2 transition-[opacity,max-height] duration-200 ${on ? 'max-h-6 text-(--mf-muted-strong)' : 'max-h-0 opacity-0'}`}>📁 Money</span>
                 </span>
-                <Switch checked={on} onCheckedChange={(shown) => set({ sidebarFolders: { ...(settings.sidebarFolders ?? { article: true, nugget: true }), [list]: shown } })} aria-label={`${owner} groups in the sidebar`} />
+                <Switch checked={on} onCheckedChange={(shown) => set({ sidebarFolders: { article: shown, nugget: shown } })} aria-label="Groups in the sidebar" />
               </Setting>
             )
-          })}
+          })()}
           <Setting title="Open folders on their page" note="Writing's and Gems' folders, and your tags, unfold when their page opens." more="Going elsewhere leaves them open; only the arrow folds them. Point at the sample to see it." keywords="folders tags fold unfold follow auto open close collapse expand sidebar page">
             <FoldersFollowSample on={!!settings.foldersFollow} />
             <Switch checked={!!settings.foldersFollow} onCheckedChange={(foldersFollow) => set({ foldersFollow })} aria-label="Open folders on their page" />
@@ -1009,15 +923,12 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           </Setting>
           <Setting title="Handwriting" note="The pen's hand your saved lines are written in." more="In your digests and under a note's thoughts. A quote's signature keeps its own hand." keywords="handwriting hand pen script cursive wrapped lines thoughts caveat dancing kalam patrick nanum belle aurore"
             below={<Choices label="Handwriting" min="8rem" options={handChoices()} on={(id) => id === (settings.handFont ?? 'caveat')} pick={(handFont) => set({ handFont: handFont as Settings['handFont'] })} />} />
-          <Setting title="Notes only" note="The font above is only for your writing; the app's own words stay in Fraunces.">
-            <Switch checked={!!settings.fontNotesOnly} onCheckedChange={(fontNotesOnly) => set({ fontNotesOnly })} />
-          </Setting>
           <AppSize value={appSizeOf(settings)} onSave={(interfaceSize) => set({ interfaceSize })} />
           <TextSizeSetting value={settings.textSize} onSave={(textSize) => set({ textSize })} />
         </Group>
 
         <Group section="Scenery" title="Pictures at rest">
-          <Setting title="Scenery" note="Haligtree’s paintings, or pictures from your own folders, in the places where you rest." more="An empty Inbox, a finished review, the top of today's page, and dimmed behind Focus if you let it." keywords="pictures images photos wallpaper background landscape scenes art">
+          <Setting title="Scenery" note="Haligtree’s paintings, or pictures from your own folders, in the places where you rest." more="An empty Inbox, a finished review, the top of each Journal page, recaps, and dimmed behind Focus. They follow the hour, golden by day and candlelight after dark, under a fine film grain." keywords="pictures images photos wallpaper background landscape scenes art">
             <Switch checked={settings.scenery} onCheckedChange={(scenery) => set({ scenery })} />
           </Setting>
           <SceneryFolders folders={settings.sceneryFolders} on={settings.scenery} onSave={(sceneryFolders) => set({ sceneryFolders })} />
@@ -1039,27 +950,8 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <CelebrationPicks settings={settings} on={settings.celebrate !== false} set={set} />
           <GiphySettings settings={settings} on={settings.celebrate !== false} set={set} />
         </Group>
-        <Group section="Scenery" title="Where they show">
-          {([
-            ['sceneryRest', 'When there is nothing to do', 'A wide picture when the Inbox is empty, review is done and nothing is due.', 'empty inbox zero review done'],
-            ['sceneryToday', 'Journal', "A painted picture at the top of each day's, week's and month's page.", 'banner header day daily'],
-            ['sceneryRecap', 'Recaps', 'Each page of a month or year recap over its own picture.', 'wrapped month year'],
-            ['sceneryFocus', 'Focus', 'Behind ⇧⌘F Focus, dimmed so the words read as well as on a plain page.', 'read mode focus backdrop']
-          ] as const).map(([key, title, note, keywords]) => (
-            <Setting key={key} off={!settings.scenery && <Needs what="Scenery" turnOn={() => set({ scenery: true })} />} title={title} note={note} keywords={`scenery pictures ${keywords}`}>
-              <Switch disabled={!settings.scenery} checked={settings[key] !== false} onCheckedChange={(on) => set({ [key]: on })} />
-            </Setting>
-          ))}
-        </Group>
         <Group section="Scenery" title="How they look">
-          <Setting off={!settings.scenery && <Needs what="Scenery" turnOn={() => set({ scenery: true })} />} title="Match the hour" note="Pictures follow the hour: golden by day, dusk in the evening, candlelight after dark." more="Where you rest and behind Focus. Off, any picture at any hour. The Journal keeps one picture all day, and recaps pick their own." keywords="match the time of day scenery morning evening night dusk golden hour mood">
-            <Switch disabled={!settings.scenery} checked={settings.sceneryTime} onCheckedChange={(sceneryTime) => set({ sceneryTime })} />
-          </Setting>
           <DimSetting settings={settings} set={set} />
-          <Setting off={!settings.scenery && <Needs what="Scenery" turnOn={() => set({ scenery: true })} />} title="Film grain" note="A fine moving grain over the pictures, as on a film still." more="Over the picture only, never the words. It holds still with Motion off." keywords="scenery grain noise film texture analog"
-            below={<DimPreview dim={settings.sceneryDim} on={settings.scenery} folders={settings.sceneryFolders} grain={settings.sceneryGrain !== false} words={false} height="h-20" />}>
-            <Switch disabled={!settings.scenery} checked={settings.sceneryGrain !== false} onCheckedChange={(sceneryGrain) => set({ sceneryGrain })} />
-          </Setting>
         </Group>
 
         <Group section="Writing" title="As you write">
@@ -1095,20 +987,11 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <DatesSample on={settings.datesLit !== false} />
             <Switch checked={settings.datesLit !== false} onCheckedChange={(datesLit) => set({ datesLit })} />
           </Setting>
-          <Setting title="Files in the / menu" note="Pictures and files no note uses yet show under the blocks in the / menu, found by name." more="Off, the / menu lists blocks only; type /files to see them there all the same." keywords="slash menu pictures images files media picture rows insert">
-            <Switch checked={settings.slashFiles === true} onCheckedChange={(slashFiles) => set({ slashFiles })} />
-          </Setting>
           <Setting title="Spellcheck" note="Underline misspelt words; right-click one for what it might be." more={isMac() ? 'The Mac picks the language from what you type.' : 'The gear picks the languages.'} keywords="spelling spell check dictionary language typo">
             {/* On a Mac the system checks in whatever language you type, and ignores a list. */}
             {!isMac() && <SpellLanguages picked={settings.spellLanguages ?? []} disabled={settings.spellcheck === false} />}
             <Switch checked={settings.spellcheck !== false} onCheckedChange={(spellcheck) => set({ spellcheck })} />
           </Setting>
-          {([['spellJournal', 'Spellcheck in the Journal', 'Squiggles and the suggestion under a word on your day pages.', 'Dear jornal'], ['spellWriting', 'Spellcheck in Writing', 'Squiggles on the pages you write in Writing.', 'Chapter ownee']] as const).map(([key, title, note, sample]) => (
-            <Setting key={key} off={settings.spellcheck === false && <Needs what="Spellcheck" turnOn={() => set({ spellcheck: true })} />} title={title} note={note} keywords="spelling spell check squiggle journal day writing article">
-              <SpellSample on={settings.spellcheck !== false && settings[key] !== false} words={sample} />
-              <Switch disabled={settings.spellcheck === false} checked={settings[key] !== false} onCheckedChange={(on) => set({ [key]: on })} />
-            </Setting>
-          ))}
           <Setting title="Word meanings" note="Write one word in quick capture and pause to see its meaning under it." more="From your Mac's own Dictionary, so it works offline. Nothing moves and nothing is saved unless you press Tab. Esc hides it for that word. “Only for Word” waits until you pick the Word kind." keywords="define definition dictionary meaning look up lookup word vocabulary pronunciation quick capture box"
             below={<Choices label="Word meanings" options={meaningChoices} on={(id) => id === (settings.wordMeanings ?? 'one-word')} pick={(wordMeanings) => set({ wordMeanings: wordMeanings as Settings['wordMeanings'] })} />} />
           <Setting title="Vim keys" note="Move and edit with Vim's keys as you write." more="Not in reading mode, while you tidy or decide, or in a board's cards. With them on, “Jump by line numbers” shows under them." keywords="vim keys keyboard bindings modal normal insert count jump line numbers 4j">
@@ -1124,11 +1007,9 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <TypewriterSample on={!!typewriter} />
             <Switch checked={typewriter} onCheckedChange={setTypewriter} />
           </Setting>
-          <Setting title="Dim all but the current line" note="While you write, every paragraph but the one you are in fades back." more="Click away, select a stretch or read, and the whole page is back. Everywhere you write more than one line: notes, the Journal and quick capture." keywords="dim focus mode current line paragraph fade iA writer concentrate writing distraction">
-            <DimLinesSample on={dimLines} />
-            <Switch aria-label="Dim all but the current line" checked={dimLines} onCheckedChange={setDimLines} />
-          </Setting>
-          <Setting title="Words to write today" note="Today shows a line that fills as you write toward it." more="Counted as Stats counts your writing: only words you add here, never an import. Starts again each morning. At 0, no line." keywords="session target word count goal words today write writing daily target progress">
+          <Setting title="Dim all but…" note="While you write, all but the line, sentence or paragraph you are on fades back." more="The line: everywhere you write more than one line (notes, the Journal and quick capture). The sentence or paragraph: in the quiet room, whose Tools choose it too. Click away, select a stretch or read, and the whole page is back." keywords="dim focus mode focus on current line sentence paragraph fade iA writer concentrate writing distraction"
+            below={<Choices label="Dim all but" options={([['off', 'Nothing'], ['line', 'Line'], ['sentence', 'Sentence'], ['paragraph', 'Paragraph']] as const).map(([id, label]) => ({ id, label, show: <DimLinesSample on={id !== 'off'} /> }))} on={(id) => id === dimAll} pick={(id) => setFocus(id as Focus)} />} />
+          <Setting title="Words to write each day" note="Today shows a line that fills as you write toward it." more="Counted as Stats counts your writing: only words you add here, never an import. Starts again each morning. At 0, no line." keywords="session target word count goal words today write writing daily target progress">
             <SettingSlider min={0} max={3000} step={50} rest={0} value={settings.writeTarget ?? 0} onSave={(writeTarget) => set({ writeTarget })} />
             <span className={SLIDER_VALUE}><Rolling text={settings.writeTarget ? `${num(settings.writeTarget)} words` : 'None'} /></span>
           </Setting>
@@ -1207,21 +1088,13 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
               }} />
             </Setting>
           )}
-          <Setting off={settings.focusShows === 'note' && <BubbleOff set={set} />} title="Gleam on the bubble" note="Now and then a light glides across the bubble, so you don't forget it." more="About every 45 seconds, faster near the end. With “Motion” off, a soft glow instead." keywords="gleam on the session bubble gleam shine reflection sweep glint focus session bubble pill timer attention remind">
-            <MiniBubble gleam={settings.sessionGleam !== false} goal="Essay" className="w-44" />
-            <Switch checked={settings.sessionGleam !== false} onCheckedChange={(sessionGleam) => set({ sessionGleam })} />
-          </Setting>
-          <Setting off={settings.focusShows === 'note' && <BubbleOff set={set} />} title="Smoke in the bubble" note="A faint smoke drifts inside the bubble all session; point at this one." more="Stronger under the pointer. Off, only at the start and the end." keywords="smoke on the session bubble smoke glow breathe beam focus session bubble pill timer attention remind">
-            <MiniBubble smoke={settings.sessionSmoke !== false} goal="Essay" className="w-44" />
-            <Switch checked={settings.sessionSmoke !== false} onCheckedChange={(sessionSmoke) => set({ sessionSmoke })} />
-          </Setting>
           </>}
           <Setting
             off={!settings.sounds && <Needs what="Sounds" turnOn={() => set({ sounds: true })} />}
             title="Sound pack"
-            note="Ten characters for the same sounds; point at one to hear it." more="Click to make it yours; the pieces on the right play the one you have."
+            note="Three characters for the same sounds; point at one to hear it." more="Click to make it yours; the pieces on the right play the one you have."
             keywords={Object.values(PACKS).map((one) => `${one.label} ${one.feel}`).join(' ')}
-            below={<div inert={!settings.sounds} className={settings.sounds ? '' : 'opacity-50'}><SoundPacks chosen={settings.soundPack as PackName} /></div>}
+            below={<div inert={!settings.sounds} className={settings.sounds ? '' : 'opacity-50'}><SoundPacks chosen={(settings.soundPack in PACKS ? settings.soundPack : 'soft') as PackName} /></div>}
           />
         </Group>
 
@@ -1233,8 +1106,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="“Start here” on Home" note="The card at the top of Home: the day's one thing, your Inbox and today's Feed." more="Its × hides it until tomorrow; this turns it off until you turn it back on." keywords="home start here today card sticker inbox feed morning hide">
             <Switch checked={settings.homeStartHere !== false} onCheckedChange={(homeStartHere) => set({ homeStartHere })} aria-label="“Start here” on Home" />
           </Setting>
-          <Setting title="On your desk" note="How much your goal cards come out onto the desktop, beside your sticky notes." more="Balanced brings a card out at a pause: when you come back to the Mac, open Haligtree, or stop typing for a moment every few hours; it goes again after a minute, and in a goal's last week it stays. Present keeps them out, folded to pills at the screen's edge from 9 to 5 and during a focus session; point at a pill to open it. Every card steps away in meetings. A goal can choose its own." keywords="goals beacon on screen desk desktop cards stack calm balanced present always sometimes off tuck away hide peek pill edge work hours focus session"
-            below={<Choices label="On your desk" options={deskChoices} on={(id) => id === deskLevel(settings)} pick={(id) => set({ ...DESK_RULES[id as DeskLevel] })} />} />
         </Group>
         <Group section="What comes back to you" title="Hints and cards">
           <Setting title="Hints" note="How often quick capture shows you something you kept." more="Rare is the point: a hint every time is one you learn to ignore.">
@@ -1249,22 +1120,12 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Questions in view" note="Questions you keep in view show small while you capture, ready for a clue." more="Up to twelve, from Questions; also while you tidy.">
             <Switch checked={settings.pinnedQuestions !== false} onCheckedChange={(pinnedQuestions) => set({ pinnedQuestions })} />
           </Setting>
-          <Setting title="Newest reaches back" note="How many days the Newest panel lists." more="Newest first, every kind of thing; ⇧⌘Y opens it beside any page.">
-            <SettingSlider min={1} max={30} step={1} rest={7} value={settings.recentDays ?? 7} onSave={(recentDays) => set({ recentDays })} />
-            <span className={SLIDER_VALUE}><Rolling text={(settings.recentDays ?? 7) === 1 ? '1 day' : `${settings.recentDays ?? 7} days`} /></span>
-          </Setting>
         </Group>
         <Group section="What comes back to you" title="Goals">
           <Setting title="Goals on Home" note="Your goals in a slim strip at the top of Home and of today in the Journal." more="Off to start. “Nearest” shows the next few by their day. “Chosen” shows only the goals you pick, in the order you put them: right-click any goal and choose “Show on Home”, or add one here. Each says its days left, a line of the time gone, and when you last logged." keywords="goals strip home journal today countdown hide show visibility at the top nearest closest chosen pick order opt in">
             <Chips className="shrink-0" options={[{ id: 'off', label: 'Off' }, { id: 'nearest', label: 'Nearest' }, { id: 'chosen', label: 'Chosen' }]}
               on={(id) => id === (settings.goalsOnHome ?? 'off')} pick={(goalsOnHome) => set({ goalsOnHome: goalsOnHome as Settings['goalsOnHome'] })} />
           </Setting>
-          {settings.goalsOnHome === 'nearest' && (
-            <Setting under title="How many" note="The nearest by their day, soonest first." keywords="goals home nearest closest count how many">
-              <Chips className="shrink-0" options={[{ id: '1', label: '1' }, { id: '2', label: '2' }, { id: '3', label: '3' }]}
-                on={(id) => Number(id) === (settings.goalsNearest ?? 2)} pick={(id) => set({ goalsNearest: Number(id) as Settings['goalsNearest'] })} />
-            </Setting>
-          )}
           {settings.goalsOnHome === 'chosen' && <HomeGoalRows settings={settings} />}
           <Setting title="Time as dots" note="How far through the day, week, month and year you are, in the menu bar." more="As beads, or as plain bars." keywords="tempus menu bar day week month year dots bars progress">
             <TempusSample dots={settings.tempusDots === true} />
@@ -1281,8 +1142,42 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Top tasks" note={`Today starts with “${topName(topCount(settings))}”: the tasks the day is for, picked each morning from the top of Today.`} more="Drag a task onto them, or off; one ticked stays, so they can be finished." keywords="top three today's three five most important tasks day">
             <TopCountChips value={topCount(settings)} onChange={(topTasks) => set({ topTasks })} />
           </Setting>
-          <Setting title="Close the day" note={`After this time each evening, ${APP_NAME} offers to close the day.`} more="What got done, where each open task goes, anything on your mind for tomorrow, a line for today's page and tomorrow's first task. ⌘K has it any time." keywords="evening close day shutdown wrap up review plan tomorrow frog first task">
-            {(settings.closeDay !== false || settings.tomorrowBox !== false) && (settings.closeDayAt === 'sunset' ? <span className="text-control text-muted-foreground">At sunset, {eveningAt(settings)}</span> : <TimeField label="Offer it after" value={settings.closeDayAt ?? '18:00'} onChange={(closeDayAt) => set({ closeDayAt })} />)}
+          {/* The morning look: what piled up, offered once a day at the top of the Inbox, never in quiet hours. One switch
+              for the daily tidy and the deciding day, which were two rows for one look (cut list #53). */}
+          {(() => {
+            const morning = settings.dailyTidy !== false || settings.weeklyReview !== false
+            return (
+              <Setting title="Morning look" note="Each morning, the top of the Inbox offers a few minutes with what piled up: a tidy of your latest captures, and on the day you pick, a keep, finish or Bin for what waited." more="Tidying decides nothing: tags, a bold line, a fold. On the deciding day, what you set aside and what has waited longest. Never in quiet hours." keywords="morning look daily tidy deciding day weekly review decide keep bin inbox routine pile">
+                {morning && (
+                  <div className="flex rounded-md border p-0.5">
+                    {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((letter, day) => (
+                      <button
+                        key={day}
+                        type="button"
+                        aria-label={weekdayName(day)}
+                        onMouseEnter={() => step(day)}
+                        onClick={() => {
+                          chime('settled')
+                          set({ weeklyDay: day })
+                        }}
+                        className={`w-6 rounded-sm py-1 transition-colors ${settings.weeklyDay === day ? 'bg-accent text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+                      >
+                        {letter}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <Switch checked={morning} onCheckedChange={(on) => set({ dailyTidy: on, weeklyReview: on })} />
+              </Setting>
+            )
+          })()}
+          <Setting title="Close the day" note={`After this time each evening, ${APP_NAME} offers to close the day.`} more="What got done, where each open task goes, anything on your mind for tomorrow, a line for today's page and tomorrow's first task. ⌘K has it any time." keywords="evening close day shutdown wrap up review plan tomorrow frog first task sun sunset dusk city time zone"
+            below={settings.closeDayAt === 'sunset' && (settings.closeDay !== false || settings.tomorrowBox !== false) ? <SunPlace settings={settings} set={set} /> : undefined}>
+            {(settings.closeDay !== false || settings.tomorrowBox !== false) && <>
+              {/* “At sunset” is one of the times: “For tomorrow” and the scenery's light follow it too. */}
+              <Chips options={[{ id: 'time', label: 'At a time' }, { id: 'sunset', label: 'At sunset' }]} on={(id) => (id === 'sunset') === (settings.closeDayAt === 'sunset')} pick={(id) => set({ closeDayAt: id === 'sunset' ? 'sunset' : '18:00' })} />
+              {settings.closeDayAt === 'sunset' ? <span className="text-control text-muted-foreground tabular-nums">{eveningAt(settings)}</span> : <TimeField label="Offer it after" value={settings.closeDayAt ?? '18:00'} onChange={(closeDayAt) => set({ closeDayAt })} />}
+            </>}
             <Switch checked={settings.closeDay !== false} onCheckedChange={(closeDay) => set({ closeDay })} />
           </Setting>
           <Setting under title="Habits this season" note="Each one gets a tick on Close the day, and Stats shows how they went." more="No reminders and no streak to keep. A day not ticked shows what you wrote that night, so it keeps its reason." keywords="habit habits tracker tick checkbox daily season streak routine"
@@ -1291,7 +1186,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             below={<TomorrowPreview at={eveningAt(settings)} on={settings.tomorrowBox !== false} />}>
             <Switch checked={settings.tomorrowBox !== false} onCheckedChange={(tomorrowBox) => set({ tomorrowBox })} />
           </Setting>
-          <SunSetting settings={settings} set={set} />
           <Setting title="Welcome back" note="Back after four hours or more locked or asleep, one line says what came due while you were away." more="Nothing is said when nothing came due. And a day your Mac was locked or asleep for (20 hours or more) never breaks a streak in Review or Focus: it neither counts nor ends one, while this app was running." keywords="away lock locked sleep asleep back return catch up streak pause holiday welcome">
             <Switch checked={settings.backLine !== false} onCheckedChange={(backLine) => set({ backLine })} />
           </Setting>
@@ -1313,50 +1207,11 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <Switch checked={settings.wrapOffer !== false} onCheckedChange={(wrapOffer) => set({ wrapOffer })} />
           </Setting>
           <DigestDraftsSetting on={settings.digestDrafts !== false} set={(digestDrafts) => set({ digestDrafts })} />
-          <Setting title="Morning sort" note="Each morning, Home offers about ten minutes sorting your Inbox." more="“Sort this out” over the Inbox, a line a capture, with a gentle ten-minute timer. Stop any time: what is left waits. ⌘K has it any time." keywords="morning sort inbox ten minutes triage process daily timer">
-            <Switch checked={settings.morningSort !== false} onCheckedChange={(morningSort) => set({ morningSort })} />
-          </Setting>
-          <InboxShowsSetting days={settings.inboxDays ?? 7} set={(inboxDays) => set({ inboxDays })} />
           <PutAwaySetting days={settings.autoArchive ?? 30} />
-          <PutAwayBefore />
-          <Setting title="Day ends at" note="Today counts the hours left until then, beside the hours your tasks will take." more="Write ~30m or ~1h on a task to give it a length." keywords="day end evening hours left planned estimate length time budget">
-            <TimeField label="Day ends at" value={settings.dayEnd ?? '22:00'} onChange={(dayEnd) => set({ dayEnd })} />
-          </Setting>
-          <WorkHoursSetting hours={settings.workHours ?? 8} set={(workHours) => set({ workHours })} />
+          <WorkHoursSetting hours={settings.workHours ?? 8} set={(workHours) => set({ workHours })} dayEnd={settings.dayEnd ?? '22:00'} setDayEnd={(dayEnd) => set({ dayEnd })} />
           <Setting title="Back after a while" note={`Away this long, ${APP_NAME} opens with only the Inbox, Journal and Tasks: not a wall of everything.`} more="The rest stays out of sight until the next start, and “Show everything”, at the foot of the sidebar or in ⌘K, brings it back at once." keywords="return away gap long break holiday quiet calm come back fresh">
             <SettingSlider min={2} max={30} step={1} rest={7} value={settings.gapDays ?? 7} onSave={(gapDays) => set({ gapDays })} />
             <span className={SLIDER_VALUE}><Rolling text={`${settings.gapDays ?? 7} days`} /></span>
-          </Setting>
-          <Setting title="Daily tidy" note="Once a day, a few minutes tidying your latest captures, deciding nothing." more="Add tags, bold a line, fold a section, cross off what is done; never in quiet hours.">
-            <Switch checked={settings.dailyTidy} onCheckedChange={(dailyTidy) => set({ dailyTidy })} />
-          </Setting>
-        </Group>
-        <Group section="What comes back to you" title="Once a week">
-          <Setting title="Habits and goals together" note="Past this many routines and goals going at once, the week's and month's pages say so, softly." more="Each habit and goal is asked “Keep or drop” once: daily habits on the week's page, the rest on the month's. Nothing is ever stopped." keywords="cap limit active habits routines goals areas keep drop review too many">
-            <Chips className="shrink-0" options={[{ id: '5', label: '5' }, { id: '7', label: '7' }, { id: '10', label: '10' }, { id: '0', label: 'No limit' }]}
-              on={(id) => Number(id) === (settings.activeCap ?? 7)} pick={(cap) => set({ activeCap: Number(cap) })} />
-          </Setting>
-          <Setting title="Deciding day" note="On the day you pick, choose what waited: keep it, finish it or move it to the Bin." more="What you set aside and what has waited longest. Old captures that come back only ask for a tidy, and never in quiet hours.">
-            {settings.weeklyReview && (
-              <div className="flex rounded-md border p-0.5">
-                {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((letter, day) => (
-                  <button
-                    key={day}
-                    type="button"
-                    aria-label={weekdayName(day)}
-                    onMouseEnter={() => step(day)}
-                    onClick={() => {
-                      chime('settled')
-                      set({ weeklyDay: day })
-                    }}
-                    className={`w-6 rounded-sm py-1 transition-colors ${settings.weeklyDay === day ? 'bg-accent text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
-                  >
-                    {letter}
-                  </button>
-                ))}
-              </div>
-            )}
-            <Switch checked={settings.weeklyReview} onCheckedChange={(weeklyReview) => set({ weeklyReview })} />
           </Setting>
         </Group>
         <Group section="What comes back to you" title="Keeping it quiet">
@@ -1383,30 +1238,14 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Open at login" note={`${APP_NAME} starts quietly with your Mac, in the Dock and the menu bar.`} more={`No window opens. ⌘. works straight away, and your sticky notes are back where you left them. Opening ${APP_NAME} yourself, or clicking it in the Dock, shows the main window.`}>
             <Switch checked={settings.openAtLogin !== false} onCheckedChange={(openAtLogin) => set({ openAtLogin })} />
           </Setting>
-          <Setting title="Sticky note material" note="What sticky notes and goal cards look like on the desktop." keywords="sticky notes are made of paper glass sticky notes frosted glass blur wallpaper desktop transparent see-through solid opaque vibrancy"
-            below={<Choices label="Sticky note material" options={stickyChoices} on={(id) => id === (settings.stickiesFrosted !== false && settings.stickiesGlass ? 'glass' : 'paper')}
-              pick={(id) => set({ stickiesFrosted: id === 'glass', stickiesGlass: id === 'glass' })} />} />
           <AeroSpaceSetting />
-          <Setting title="Hide from recordings" note="Leaves a window out of a shared screen, while you still see it." more="Screenshots and some recorders still show it, so try yours once. All show to start; turn one on before you share your screen. ⌘K hides or shows them all at once." keywords="hide from screen recordings and shares record recording screen share sharing zoom loom demo screenshot capture hide show main window quick capture sticky notes goal cards session bubble">
-            {/* What the windows are now: all seen, or some blank to a camera. */}
+          <Setting title="Hide from recordings" note="Leaves Haligtree's windows out of a shared screen, while you still see them." more="Every window: the main one and notes in their own, quick capture, sticky notes and goal cards, and the session bubble with its glow. Screenshots and some recorders still show them, so try yours once. ⌘K hides or shows them too." keywords="hide from screen recordings and shares record recording screen share sharing zoom loom demo screenshot capture hide show main window quick capture sticky notes goal cards session bubble">
             <AliveIcon icon={RECORDING_KINDS.some((kind) => !recorded[kind]) ? CameraOffIcon : CameraIcon} size={16} className="text-muted-foreground" />
+            <Switch data-recording="all" checked={RECORDING_KINDS.some((kind) => !recorded[kind])} onCheckedChange={(hide) => recordAll(!hide, recorded)} />
           </Setting>
-          {([
-            ['main', 'The main window', 'Notes and drawings in windows of their own too.'],
-            ['box', 'Quick capture', 'The box you write in, from ⌘. or the menu bar.'],
-            ['stickies', 'Sticky notes and goal cards', 'And a picture opened from a sticky.'],
-            ['bubble', 'The session bubble', 'And the glow round the screen when a session ends.']
-          ] as const).map(([kind, title, note]) => (
-            <Setting key={kind} under title={title} note={note} keywords="record recording screen share sharing hide show blank zoom loom demo">
-              <Switch data-recording={kind} checked={!recorded[kind]} onCheckedChange={(hide) => set({ inRecordings: { ...recorded, [kind]: !hide } })} />
-            </Setting>
-          ))}
         </Group>
 
         <Group section="Review" title="Remembering">
-          <Setting title="Finish" note="What Review's decks, panels and cards are made of." more="Also on Review's own toolbar, beside Stacks and List." keywords="finish satin metal paper card stock look decks cards review surface material"
-            below={<Choices label="Finish" min="6rem" options={(['satin', 'paper'] as const).map((look) => ({ id: look, label: look === 'satin' ? 'Satin' : 'Paper', show: <FinishSample look={look} /> }))}
-              on={(id) => id === (settings.reviewFinish ?? 'paper')} pick={(reviewFinish) => (wearFinish(reviewFinish as Settings['reviewFinish']), set({ reviewFinish: reviewFinish as Settings['reviewFinish'] }))} />} />
           <Setting title="How much to remember" note="How much you want to still know when a card comes back." more="Higher means more reviews; 90% is where most land. Drag the number, or click it and type (a sum works too: +2)." keywords="desired retention"
             below={<ReviewCost newPerDay={settings.newPerDay} retention={settings.retention} compare />}>
             <ScrubField label="How much to remember" min={80} max={97} value={Math.round(settings.retention * 100)} onChange={(percent) => set({ retention: percent / 100 })} className={SCRUB} />%
@@ -1465,7 +1304,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
               <span className={SLIDER_VALUE}><Rolling text={`1 + ${settings.todayCap ?? 3} tasks`} /></span>
             </Setting>
           )}
-          <Setting title="Carried over too often" note="Carried over this many times, a task asks: pick a date, drop it, or move it to Someday." more="Each day a task is left undone past its day counts once, and so does each time it is moved later. Its row shows the count." keywords="carry over rollover rolled moved again postponed reschedule someday drop">
+          <Setting title="Carried over too often" note="Carried over this many times, a task asks: pick a date, move it to Someday, or move it to the Bin." more="Each day a task is left undone past its day counts once, and so does each time it is moved later. Its row shows the count." keywords="carry over rollover rolled moved again postponed reschedule someday drop">
             <SettingSlider min={2} max={10} step={1} rest={5} value={settings.carryAsk ?? 5} onSave={(carryAsk) => set({ carryAsk })} />
             <span className={SLIDER_VALUE}><Rolling text={`${settings.carryAsk ?? 5} times`} /></span>
           </Setting>
@@ -1503,13 +1342,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           </Setting>
           <Setting title="What your journal shows about you" note="The digest notices what you keep returning to, what you wrote about against what you did, and this time last year." more="Counted on this Mac from your own journal and tasks, and shown with the lines it came from. No model writes it, no label is put on you, and it is never offered to outside tools." keywords="insights patterns about you returning themes digest journal tasks last year">
             <Switch data-about-you checked={settings.aboutYou !== false} onCheckedChange={(aboutYou) => set({ aboutYou })} aria-label="What your journal shows about you" />
-          </Setting>
-          <Setting title="What the Week page shows" note="The same switches as the Week page's ⋯ menu." more="“The week's subject” gives the week to one thing, a column a day with a picture and a name. Turning a part off only hides it: what you wrote there stays. “Hal AI’s read of the week” is the line a week with no summary carries on the Calendar too." keywords="week page subject board atlas goals due tasks hal ai read hide show calendar">
-            <span className="flex flex-col items-end gap-1.5">
-              {([['weekSubject', 'The week’s subject', settings.weekSubject === true], ['weekGoals', 'Goals due', settings.weekGoals !== false], ['weekTasks', 'This week’s tasks', settings.weekTasks !== false], ['weekRead', 'Hal AI’s read of the week', settings.weekRead !== false]] as const).map(([id, label, on]) => (
-                <label key={id} data-week-setting={id} className="flex cursor-pointer items-center gap-2 text-control text-muted-foreground">{label}<Switch checked={on} onCheckedChange={(next) => set({ [id]: next })} aria-label={label} /></label>
-              ))}
-            </span>
           </Setting>
         </Group>
         <Group section="Calendar" title="Time zones">
@@ -1583,9 +1415,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
         </Group>
         <Group section="Help" title="Getting started">
           <WelcomeRow />
-          <Setting title="Tour" note="The places to know, each lit up in turn." more="The Inbox, Review, quick capture, search and Getting started." keywords="tour coach marks show me around where things are">
-            <Button variant="outline" size="sm" onClick={() => window.dispatchEvent(new CustomEvent('haligtree:tour-stops'))}>Show me around</Button>
-          </Setting>
           <Setting title="Sandbox" note={SANDBOX ? "You're in it now: a peek into someone else's book." : "A peek into someone else's book, to try anything on."} more="Their reading, films, questions and goals. Your own notes stay exactly as they are." keywords="sandbox practice examples demo try sample playground peek someone">
             {SANDBOX ? (<>
               <Button variant="outline" size="sm" onClick={() => void leaveSandbox()}>Back to my notes</Button>
@@ -1618,11 +1447,15 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <Switch aria-label="Let other apps read this book" checked={!!settings.mcp} onCheckedChange={(mcp) => set({ mcp })} />
           </Setting>
           {settings.mcp && <McpReads />}
-          <SavedPagePictures />
-          <SmallerPictures />
-          <Setting title="Unused pictures and files" note="Pictures and files no note points at any more and not added to Files, to move to the Bin." more="Nor any old version or page. You see them first and keep any you like; the rest go to the Bin, never deleted outright." keywords="clear clean space disk images attachments trash bin">
-            <Button variant="outline" size="sm" onClick={() => window.dispatchEvent(new CustomEvent('haligtree:unused'))}>Find them</Button>
-          </Setting>
+          {/* One row for "my book is too big": three ways, each saying what it would win back. */}
+          <Setting title="Free up space" note="Room your book takes that you can win back. Nothing is deleted outright: each goes to the Bin or can be put back."
+            more="Saved pages' pictures: each leaves a quiet line in its place, and the page brings its pictures back the next time you read it online; a picture a note also uses stays. Make pictures smaller: pictures pasted before are kept as PNG, new ones as WebP, about a fifth the size; a backup is made first, and Undo puts the old ones back. Unused files: pictures and files no note points at any more and not added to Files, nor any old version or page; you see them first and keep any you like."
+            keywords="free up space clear clean disk size saved pages pictures images reader web offline smaller webp png compress shrink unused files attachments trash bin"
+            below={<div data-free-space className="flex flex-wrap items-center gap-2 pt-1">
+              <SavedPagePictures />
+              <SmallerPictures />
+              <Button variant="outline" size="sm" onClick={() => window.dispatchEvent(new CustomEvent('haligtree:unused'))}>Find unused files…</Button>
+            </div>} />
         </Group>
         <Group section="Import and backups" title="Backups">
           {/* Always on: there is no switch, so the row says so and where the copies go. */}
@@ -1630,9 +1463,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           {!SANDBOX && <Setting title="Restore from a backup" note={`Go back to one of those daily copies. What you have now is saved first, **then ${APP_NAME} starts again** on the copy you chose.`} more="So a restore can be undone the same way. Also in ⌘K." keywords="restore backup undo go back copy recover">
             <Button variant="outline" size="sm" onClick={() => void window.api.restoreBackup()}>Restore…</Button>
           </Setting>}
-          <Setting title="Markdown copies" note="Each capture is also kept there as a plain Markdown file, **removed within the hour if you turn this off**." more="Never a private one or one in the Bin; the daily backup goes on either way." keywords="backup markdown copies plain text files icloud">
-            <Switch checked={settings.markdownCopies !== false} onCheckedChange={(markdownCopies) => set({ markdownCopies })} />
-          </Setting>
         </Group>
 
         <Group section="Keys" title="Every key">
@@ -1899,23 +1729,6 @@ function AccentRow(): React.JSX.Element | null {
   )
 }
 
-function ThemeDialRow(): React.JSX.Element {
-  const keep = useRef<ReturnType<typeof setTimeout>>(undefined)
-  useEffect(() => () => clearTimeout(keep.current), [])
-  return (
-    <div data-theme-dial className="mt-2 flex justify-center py-3">
-      <ThemeDial calm size={168} onPick={(theme) => {
-        clearTimeout(keep.current)
-        keep.current = setTimeout(() => {
-          applyTheme(theme)
-          // The picker beside it, and the other windows, follow.
-          window.dispatchEvent(new StorageEvent('storage', { key: 'theme' }))
-        }, 500)
-      }} />
-    </div>
-  )
-}
-
 /**
  * Where the backups go (iCloud Drive when there is one, otherwise beside the
  * app's data, or a folder you chose), when the last one was made, and, when
@@ -2034,7 +1847,6 @@ const heldIn = (held: NonNullable<BackupStatus['checked']>): string =>
 function BackupPlace(): React.JSX.Element {
   const [where, setWhere] = useState('')
   const [status, setStatus] = useState<BackupStatus | null>(null)
-  const moveState = useLive(folders.moveState, null as 'moved' | 'undone' | null, [], undefined, 'folders:move-state')
   // Read again when a backup is chosen elsewhere or main says how they are going, and each minute for the "ago".
   useMinute()
   useEffect(() => {
@@ -2078,16 +1890,6 @@ function BackupPlace(): React.JSX.Element {
         </div>
       )}
       <DailyCopies />
-      {/* The one-time move of Writing's and Gems' folders into Folders (folders.ts), undone or made again from here. */}
-      {moveState && (
-        <div className="flex flex-wrap items-center gap-1.5 pt-1" data-folder-move-state={moveState}>
-          <Button variant="outline" size="sm" data-folders-put-back="" onClick={() => void (moveState === 'moved' ? putFoldersBack() : moveFoldersAgain())}>
-            {moveState === 'moved' ? 'Put the old folders back' : 'Move the old folders into Writing'}
-          </Button>
-          {/* What the button does, at the row's own size (never small grey): it is the one thing this line is for. */}
-          <span className="text-sm text-foreground">{moveState === 'moved' ? 'Writing’s and Gems’ folders, as they were before.' : 'They are Writing’s and Gems’ groups, as before.'}</span>
-        </div>
-      )}
     </div>
   )
 }
@@ -2310,7 +2112,7 @@ function DimSetting({ settings, set }: { settings: Settings; set: (patch: Partia
   const dim = live ?? settings.sceneryDim
   return (
     <Setting off={!settings.scenery && <Needs what="Scenery" turnOn={() => set({ scenery: true })} />} title="Dimness" note="How far the pictures fade toward the page colour." more="Under words they fade further, as below." keywords="scenery dim darken fade brightness opacity preview"
-      below={<DimPreview dim={dim} on={settings.scenery} folders={settings.sceneryFolders} grain={settings.sceneryGrain !== false} />}>
+      below={<DimPreview dim={dim} on={settings.scenery} folders={settings.sceneryFolders} grain />}>
       <SettingSlider disabled={!settings.scenery} min={0} max={0.9} step={0.05} rest={0.5} value={settings.sceneryDim} onLive={setLive} onSave={(sceneryDim) => set({ sceneryDim })} />
       <span className={SLIDER_VALUE}><Rolling text={`${Math.round(dim * 100)}%`} /></span>
     </Setting>
@@ -2377,8 +2179,8 @@ function OnboardingRows(): React.JSX.Element | null {
   return (
     <>
       <Setting title="What pages are for" note="One line the first time you reach most pages, saying what it is for." keywords="page hints tips help first time page introductions">
-        {state.hintsSeen.length > 0 && <Button variant="outline" size="sm" onClick={() => void onboarding.set({ hintsSeen: [], pageHints: true }).then(() => toast('Each page will say what it is for again'))}>Show them again</Button>}
-        <Switch checked={state.pageHints} onCheckedChange={(on) => void onboarding.set({ pageHints: on })} />
+        {/* No switch: the hints go by themselves once seen, and each one's own line can turn them all off (cut list #93). */}
+        {state.hintsSeen.length > 0 || !state.pageHints ? <Button variant="outline" size="sm" onClick={() => void onboarding.set({ hintsSeen: [], pageHints: true }).then(() => toast('Each page will say what it is for again'))}>Show them again</Button> : <span className="text-control text-muted-foreground">On</span>}
       </Setting>
       {!state.sandbox && state.welcomed && !(state.doneAt && Date.now() - new Date(state.doneAt).getTime() > LINGER) && (
         <Setting title="Getting started" note="A short list of first steps in the Journal that tick themselves as you go." more="The list goes a few days after the last." keywords="getting started checklist onboarding">
@@ -2789,7 +2591,7 @@ function BookFolder({ on, turn }: { on: boolean; turn: (on: boolean) => void }):
   const status = useLive(() => window.api.haligtree<FolderStatus>('book-folder').catch(() => null), null as FolderStatus | null, [on, chosen])
   const where = status?.folder?.replace(/^\/Users\/[^/]+/, '~') ?? '~/Documents/Haligtree'
   return (
-    <Setting title="Book as a folder" note="This book, written as Markdown files in the folder below and kept up to date as you write." more="Pages at the top in their folders, then Journal by date, People, Library, Gems, Decks and Attachments; links stay links. Never a private note. The book stays the one to trust: edits made there are not read back, and a file deleted there is written again." keywords="folder markdown obsidian files file over app mirror vault documents plain text export"
+    <Setting title="Book as a folder" note="This book, written as Markdown files in the folder below and kept up to date as you write." more="Pages at the top in their folders, then Journal by date, People, Library, Gems, Decks and Attachments; links stay links. Never a private note. The book stays the one to trust: edits made there are not read back, and a file deleted there is written again. Off, each note is still kept as a plain Markdown file beside the daily backup." keywords="folder markdown obsidian files file over app mirror vault documents plain text export"
       below={
         <p data-book-folder className={`mt-2 text-control [overflow-wrap:anywhere] ${on && (status?.failing || status?.refused) ? 'text-destructive' : 'text-foreground'}`}>
           {where}
@@ -2905,12 +2707,13 @@ function ImportButton({ what, children }: { what: 'vault' | 'files' | 'apple-not
   )
 }
 
-/** A working day's length, for whether a day fits; the sample day beside it shows free or over as it moves. */
-function WorkHoursSetting({ hours, set }: { hours: number; set: (hours: number) => void }): React.JSX.Element {
+/** “A day holds”: about how many hours of work, and when the day ends. One row: they both say how much a day holds. */
+function WorkHoursSetting({ hours, set, dayEnd, setDayEnd }: { hours: number; set: (hours: number) => void; dayEnd: string; setDayEnd: (at: string) => void }): React.JSX.Element {
   const [live, setLive] = useState<number | null>(null)
   const shown = live ?? hours
   return (
-    <Setting title="A working day" note="About how many hours a day holds, meetings and tasks together." more="The week and “Close the week” weigh each day against it and say when one is over-full." keywords="working day hours work length fit over full meetings calendar capacity week">
+    <Setting title="A day holds" note="About how many hours of meetings and tasks, and the time it ends." more="The week and “Close the week” weigh each day against the hours and say when one is over-full. Today counts the hours left until the day ends, beside the hours your tasks will take; write ~30m or ~1h on a task to give it a length." keywords="working day hours work length fit over full meetings calendar capacity week day end evening hours left planned estimate time budget"
+      below={<span className="flex items-center gap-2 text-control text-foreground">Ends at <TimeField label="Day ends at" value={dayEnd} onChange={setDayEnd} /></span>}>
       <WorkdaySample hours={shown} />
       <SettingSlider min={2} max={14} step={0.5} rest={8} value={hours} onLive={setLive} onSave={(next) => (setLive(null), set(next))} />
       <span className={SLIDER_VALUE}><Rolling text={lengthSaid(shown * 60)} /></span>
@@ -3020,27 +2823,6 @@ function SiteBlockGroup({ settings, set }: { settings: Settings; set: (patch: Pa
 
 
 /**
- * “Inbox shows”, with what it means right now under it: how many captures the
- * Inbox lists at the chosen days, and how many wait behind its line.
- */
-function InboxShowsSetting({ days, set }: { days: number; set: (days: number) => void }): React.JSX.Element {
-  const all = useCaptures(true)
-  const open = all.filter((one) => one.status === 'open' && !one.archivedAt)
-  const listed = open.filter((one) => inInboxWindow(one, days)).length
-  const behind = open.length - listed
-  const said = (n: number): string => (n === 1 ? '1 capture' : `${num(n)} captures`)
-  return (
-    <Setting title="Inbox shows" note="Captures from this far back; older ones wait behind one line at the end of the Inbox." more="Favorites always show. Search, tags, ⌘K and the Map still find every note, and quick capture's Inbox shows the same days." keywords="inbox recent days window older calm hide old captures arc everything"
-      below={unloaded(all) ? null : <p data-inbox-shows-preview className="text-body text-(--mf-muted-strong)">
-        {days ? <>The Inbox lists <strong className="font-semibold text-foreground">{said(listed)}</strong> now{behind ? <>, and <strong className="font-semibold text-foreground">{num(behind)}</strong> older wait behind its line.</> : ', and none are older.'}</> : <>The Inbox lists all <strong className="font-semibold text-foreground">{said(open.length)}</strong> still waiting.</>}
-      </p>}>
-      <Chips className="shrink-0" options={[{ id: '7', label: '7 days' }, { id: '14', label: '14 days' }, { id: '30', label: '30 days' }, { id: '0', label: 'Everything' }]}
-        on={(id) => Number(id) === days} pick={(id) => set(Number(id))} />
-    </Setting>
-  )
-}
-
-/**
  * “Put away captures I haven't sorted after”, with what it means under it: the
  * day before which untouched captures go. Chosen, it runs at once, once the
  * new days are saved, not at the next quarter hour.
@@ -3057,37 +2839,15 @@ function PutAwaySetting({ days }: { days: number }): React.JSX.Element {
   // The other choices' counts, on the same line, so the difference is read before one is picked (a tip only shows to a pointer).
   const others = [1, 7, 30].filter((one) => one !== days && would[one] !== undefined).map((one) => `${one === 1 ? '1 day' : `${one} days`}: ${num(would[one])}`)
   return (
-    <Setting title="Put away captures I haven't sorted after" note={`Untouched captures go to “${OLDER_CAPTURES}”, a folder in Archived, **never favorites or any with a reminder, a date or a thought**.`} more="Nor a task's source. At the start of a day, as Arc tidies old tabs. The Inbox says how many went, with Undo; each one has “Bring back”, and nothing is deleted. Search still finds them, and the Feed still offers them. One you archive yourself stays outside the folder." keywords="archive auto old captures inbox tidy put away stale untouched sorted older resting folder"
+    <Setting title="Put away captures I haven't sorted after" note={`The Inbox lists the rest. Untouched captures go to “${OLDER_CAPTURES}”, a folder in Archived, **never favorites or any with a reminder, a date or a thought**.`} more="Nor a task's source. At the start of a day, as Arc tidies old tabs. The Inbox says how many went, with Undo; each one has “Bring back”, and nothing is deleted. Search still finds them, and the Feed still offers them. One you archive yourself stays outside the folder." keywords="archive auto old captures inbox tidy put away stale untouched sorted older resting folder"
       below={<p data-put-away-preview className="text-body text-(--mf-muted-strong)">
-        {example ? <>In this example book nothing moves on its own; in your own book, captures untouched for the days chosen go to “{OLDER_CAPTURES}”.</> : days ? <>Captures untouched since <strong className="font-semibold text-foreground">{since}</strong> go next, at the start of a day{would[days] === undefined ? '.' : would[days] ? <>: <strong data-put-away-would className="font-semibold text-foreground tabular-nums">{many(would[days])}</strong> would move now.</> : ': none would move now.'}{others.length > 0 && <span data-put-away-others> At {others.join(', ')}.</span>}</> : <>Nothing goes on its own. “Put away everything before” does it by hand.</>}
+        {example ? <>In this example book nothing moves on its own; in your own book, captures untouched for the days chosen go to “{OLDER_CAPTURES}”.</> : days ? <>Captures untouched since <strong className="font-semibold text-foreground">{since}</strong> go next, at the start of a day{would[days] === undefined ? '.' : would[days] ? <>: <strong data-put-away-would className="font-semibold text-foreground tabular-nums">{many(would[days])}</strong> would move now.</> : ': none would move now.'}{others.length > 0 && <span data-put-away-others> At {others.join(', ')}.</span>}</> : <>Nothing goes on its own, and the Inbox lists every capture. “Start fresh…” under Your book puts away those from before a day.</>}
       </p>}>
       <Chips className="shrink-0" options={[{ id: '1', label: '1 day' }, { id: '7', label: '7 days' }, { id: '30', label: '30 days' }, { id: '0', label: 'Never' }]}
         on={(id) => Number(id) === days} pick={pick} />
     </Setting>
   )
 }
-/**
- * Put away everything before a day: every open capture from before it goes,
- * unsorted, into one folder in Archived named for that day. Still found by
- * search, never deleted; the toast's Undo brings the whole folder back.
- */
-function PutAwayBefore(): React.JSX.Element {
-  const choices = [1, 3, 12].map((months) => dayjs().subtract(months, 'month').format('YYYY-MM-DD'))
-  const [day, setDay] = useState(choices[0])
-  const go = (): void =>
-    void call<{ at: string; moved: number; folder: string }>('putaway:before', day).then(({ at, moved, folder }) => {
-      if (!moved) return void (chime('nope'), toast(`Nothing open from before ${dayjs(day).format('D MMMM YYYY')}`))
-      chime('away')
-      toast(`${moved === 1 ? '1 capture' : `${num(moved)} captures`} put away in ${quoted(folder, 80)}, in Archived`, () => void call('putaway:undo', at).then(() => chime('unshelve')))
-    })
-  return (
-    <Setting title="Put away everything before" note="Every open capture from before this day goes into one dated folder in Archived, unsorted." more="Favorites and ones with a reminder stay. Search still finds them, nothing is deleted, and Undo brings them all back." keywords="archive old captures backlog bankruptcy folder dated put away before inbox">
-      <Chips className="shrink-0" options={choices.map((id) => ({ id, label: dayjs(id).format(dayjs(id).year() === dayjs().year() ? 'D MMM' : 'D MMM YYYY') }))} on={(id) => id === day} pick={setDay} />
-      <Button variant="secondary" size="sm" onClick={go}>Put away</Button>
-    </Setting>
-  )
-}
-
 /** A few faces as they would look: the names a Feed is likely to hold. */
 /** Your own face and a line about you: a photo cut to a circle (kept in the book), or your shape; and a bio of up to 160 letters. */
 /** Which person is you, asked by name (completing from People); “No one” leaves no one as you. */
@@ -3136,16 +2896,6 @@ function AvatarSample({ look }: { look: 'shapes' | 'initials' }): React.JSX.Elem
   return (
     <span data-preview="avatars" data-avatar-look={look} className="flex h-full items-center justify-center gap-2">
       {['You', 'Seneca', 'Mary Oliver', 'Paul Graham'].map((name) => <Avatar key={name} name={name} size={30} look={look} />)}
-    </span>
-  )
-}
-
-/** A deck and a card in one finish, as Review draws them. */
-function FinishSample({ look }: { look: Settings['reviewFinish'] }): React.JSX.Element {
-  return (
-    <span data-review-finish={look} data-finish-sample={look} className="absolute inset-0 flex items-center justify-center gap-2.5">
-      <span className="mf-pile w-9"><span className="mf-pile-room" /><span className="mf-pile-card mf-pile-edge" style={{ '--n': 1 } as React.CSSProperties} /><span className="mf-pile-top mf-metal" /></span>
-      <span data-finish-face className="h-9 w-12 rounded-[6px] border" />
     </span>
   )
 }
@@ -3310,20 +3060,8 @@ function SessionSounds({ chosen, pick }: { chosen: TickSound; pick: (sound: Tick
   )
 }
 
-/** "Page tabs" shown as itself: three small tabs in each look, the first chosen. */
-function TabLookSample({ look }: { look: 'plain' | 'boxed' }): React.JSX.Element {
-  return (
-    <span aria-hidden className={cn('flex items-center gap-0.5 text-[0.625rem]', look === 'boxed' ? 'rounded-md border border-foreground/10 bg-accent/40 p-0.5' : 'pl-1.5')}>
-      {/* Plain: the last word's own room is empty, so the same room before the lit first one keeps the drawing centred. */}
-      {['Day', 'Week', 'Month'].map((word, n) => (
-        <span key={word} className={cn('px-1.5 py-0.5', look === 'boxed' ? 'rounded' : 'rounded-full', n === 0 ? (look === 'boxed' ? 'border border-foreground/15 bg-background text-foreground shadow-sm' : 'bg-accent text-foreground') : 'text-muted-foreground')}>{word}</span>
-      ))}
-    </span>
-  )
-}
-
 /**
- * "Saved pages' pictures": the room the pictures kept with pages read in the reader take, and clearing them. Each
+ * Under "Free up space": the room the pictures kept with pages read in the reader take, and clearing them. Each
  * cleared picture leaves a quiet line in its place, and the page brings its pictures back the next time it is read
  * online. Pictures a note also uses stay; the rest go to the Bin.
  */
@@ -3343,16 +3081,14 @@ function SavedPagePictures(): React.JSX.Element {
     toast(done.pictures ? `${plural(done.pictures, 'picture')} moved to the Bin, ${mb(done.bytes)} freed. Each page brings its pictures back when read again online` : 'Cleared from the pages. The pictures are still used by your notes, so they stay')
   }
   return (
-    <Setting title="Saved pages’ pictures" note={room?.pictures ? `${plural(room.pictures, 'picture')} kept with ${plural(room.pages, 'saved page')}, ${mb(room.bytes)}.` : `Pages read in the reader keep their pictures here, to read offline.${room ? ' None are kept yet, so there is nothing to clear.' : ''}`}
-      more="Cleared, each picture leaves a quiet line in its place, and the page brings its pictures back the next time you read it online. A picture a note also uses stays. The rest go to the Bin, never deleted outright."
-      keywords="clear saved pages pictures images reader articles web space disk offline fandom wiki">
-      <Button variant="outline" size="sm" disabled={!room?.pictures || clearing} onClick={() => void clear()}>{clearing ? 'Clearing…' : 'Clear'}</Button>
-    </Setting>
+    <Button variant="outline" size="sm" disabled={!room?.pictures || clearing} onClick={() => void clear()}>
+      {clearing ? 'Clearing…' : room?.pictures ? `Clear saved pages’ pictures, ${mb(room.bytes)}` : 'No saved pages’ pictures'}
+    </Button>
   )
 }
 
 /**
- * “Make pictures smaller” (main/smaller-pictures.ts, item 313): pictures pasted before new ones were kept as WebP,
+ * Under "Free up space", making pictures smaller (main/smaller-pictures.ts, item 313): pictures pasted before new ones were kept as WebP,
  * turned now, only when asked. The row says first how many and about how much it saves; a backup is made before
  * anything changes, and the notice's Undo (or the row's “Put them back”) brings the PNGs back from it.
  */
@@ -3378,20 +3114,13 @@ function SmallerPictures(): React.JSX.Element {
     chime('done')
     toast(done.turned ? `${plural(done.turned, 'picture')} made smaller: ${mb(done.before)} is now ${mb(done.after)}` : 'Nothing was made smaller: every picture is as small as it gets', done.turned ? () => void undo() : undefined)
   }
-  const note = !room
-    ? 'Pictures you pasted before are kept as PNG. New ones are kept as WebP, about a fifth the size.'
-    : room.count
-      ? `${plural(room.count, 'picture')} kept as PNG, ${mb(room.bytes)}. **Made smaller, they save about ${mb(room.saves)}.**`
-      : 'Every picture is already kept small.'
   return (
-    <Setting title="Make pictures smaller" note={note}
-      more="A backup of the book is made first. Each picture is kept as WebP, which looks the same, and every note that shows it still does. Undo puts the old ones back from the backup."
-      keywords="smaller pictures images webp png compress space disk shrink size">
-      <span className="flex gap-2">
-        {room?.undo && <Button variant="ghost" size="sm" disabled={!!working} onClick={() => void undo()}>{working === 'undoing' ? 'Putting back…' : 'Put them back'}</Button>}
-        <Button variant="outline" size="sm" data-smaller-pictures disabled={!room?.count || !!working} onClick={() => void run()}>{working === 'turning' ? 'Making smaller…' : working === 'measuring' ? 'Measuring…' : 'Make smaller'}</Button>
-      </span>
-    </Setting>
+    <span className="flex gap-2">
+      <Button variant="outline" size="sm" data-smaller-pictures disabled={!room?.count || !!working} onClick={() => void run()}>
+        {working === 'turning' ? 'Making smaller…' : working === 'measuring' ? 'Measuring…' : room?.count ? `Make pictures smaller, saves about ${mb(room.saves)}` : 'Pictures already small'}
+      </Button>
+      {room?.undo && <Button variant="ghost" size="sm" disabled={!!working} onClick={() => void undo()}>{working === 'undoing' ? 'Putting back…' : 'Put them back'}</Button>}
+    </span>
   )
 }
 

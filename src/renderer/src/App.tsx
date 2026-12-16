@@ -31,17 +31,15 @@ import { Example } from './components/haligtree/example'
 import { exampleInbox } from './lib/examples'
 import { Waiting, textOf } from './components/rot-cards'
 import { BOX_PINS } from './components/pins'
-import { THROWS, comboOf } from './lib/keys'
 import { HintCard, HintRoom } from './components/hint-card'
 import { createPortal, flushSync } from 'react-dom'
 import { TodayPanel } from './components/haligtree/today-panel'
-import { BoxGlance, type Glance } from './components/haligtree/box-glance'
 import { selectionActions } from './components/haligtree/selection-actions'
 import { ReviewView } from './components/haligtree/review-view'
 import { SessionFooter } from './components/haligtree/session-footer'
 import { afterPaint, shownName, unloaded, useAppearance, useInboxDays, useLive, warmLive } from './lib/haligtree'
 import { allRecorded, moveOldRecordable, recordAll } from './lib/recordings'
-import { BackToTop, Empty, Island, Kbd, Remembered, Strip, StripSlot, typing, useListKeys, useReadKey, useSmooth, FocusNote, useFocusMode, startAt, quietly } from './components/haligtree/ui'
+import { BackToTop, Empty, Island, Kbd, Remembered, Strip, StripSlot, typing, useListKeys, useReadKey, useSmooth, startAt, quietly } from './components/haligtree/ui'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './components/ui/tooltip'
 import { cn } from '@/lib/cn'
 import { Count, Rolling, Toaster, Typed, refuse, sayNow, toast, whyFailed } from './components/haligtree/ui'
@@ -51,8 +49,7 @@ import { OptionsMenu, PointMenu, type Section } from './components/haligtree/opt
 import { useZen } from './lib/zen'
 import { ReadThrough, type Readable } from './components/haligtree/read-through'
 import { Passes, openPass } from './components/haligtree/pass'
-import { assetsOf } from './lib/document'
-import { tagsOf, type TokenPattern } from './extensions/tokens'
+import { type TokenPattern } from './extensions/tokens'
 import { KeptPanel } from './components/haligtree/kept-panel'
 import { startQuestion } from './components/haligtree/questions-view'
 import { clueInto } from './components/haligtree/pinned-questions'
@@ -70,7 +67,6 @@ import { keepTyped } from './lib/keep-typed'
 import { notePromoted } from './lib/promote'
 import { noteActions, useOpenNote } from './lib/notes'
 import { askTaskLinks, haligtree, type Item, type PinnedQuestion, type Settings } from './lib/haligtree'
-import { wearFinish } from './components/haligtree/review-toolbar'
 import { markFromBox } from './lib/milestones'
 import { makeListTasks, makeTask, makeTasks, onTodayIn, oneTask, picked, taskName } from './lib/tasks'
 import { boxKind, boxList } from './lib/line-tasks'
@@ -118,7 +114,6 @@ import { recordingNow, useRecording } from '@/lib/recording'
 import { recordingsWithoutWords, transcribePage } from '@/lib/transcribe'
 import { Celebrations } from '@/components/haligtree/celebrate'
 import { Mentions } from '@/components/haligtree/mentions'
-import { Switch } from '@/components/ui/switch'
 import { Button } from '@/components/ui/button'
 import LayoutSidebarRightIcon from '@/components/ui/layout-sidebar-right-icon'
 import GearIcon from '@/components/ui/gear-icon'
@@ -139,7 +134,7 @@ const VOICE_CHOICES: RoundChoice[] = [
 import { useStoredFlag } from '@/lib/use-stored-flag'
 import { ShortcutSheet } from '@/components/haligtree/shortcut-sheet'
 import { WordNotes } from '@/components/haligtree/term'
-import { FocusScenery, Rest } from './components/haligtree/scenery'
+import { Rest } from './components/haligtree/scenery'
 import { brief, dayjs, num, plural, wrapNow } from '../../main/dates'
 import { readTask } from '../../main/task-words'
 import { holdKeys, useLesson, useWelcomePlaceholder, useWelcoming } from './lib/welcome-box'
@@ -147,7 +142,6 @@ import { SandboxChip } from '@/components/haligtree/sandbox'
 import { DefineGhost, defineable, fixIn, useDefinition } from '@/components/haligtree/word-define'
 import { notes } from './lib/notes'
 import { sources } from './lib/sources'
-import { DatePicker } from './components/haligtree/date-picker'
 import { useFitBox } from './lib/fit-box'
 import { caretTakesEscape, menuShowing, layerOpen, menuOpen } from '@/lib/menu-keys'
 import { clip, quoted } from '../../main/clip'
@@ -162,7 +156,7 @@ import { APP_NAME } from '../../main/name'
 import { domOf } from '@/lib/editor-dom'
 import { ArrowUpDown, Layers2 } from 'lucide-react'
 import { CollectChip } from '@/components/haligtree/collect-pill'
-import { collectingNow, collectLine, startCollect, stopCollect, useCollecting } from '@/lib/collect'
+import { collectingNow, collectLine } from '@/lib/collect'
 import { clearRoom } from '@/lib/clear-room'
 import { Apart } from '@/lib/apart'
 
@@ -602,17 +596,12 @@ export default function App(): React.JSX.Element {
   const autoWhere = useRef('')
   useEffect(() => window.api.onHeld(heldNote), [])
   const [kind, setKind] = useState<CaptureType>('note')
-  // A Check back's day, picked as the kind is: the calendar opens straight away, and the day stays on its button.
-  const [backOn, setBackOn] = useState<string | null>(null)
-  const [backAsk, setBackAsk] = useState(0)
   // Picked by hand: from then on the wording no longer suggests one.
   const [chosen, setChosen] = useState(false)
   // Archived ones too: Display's Archived filter reaches them; every other
   // use here leaves them out itself.
   const captures = useCaptures(true)
   useAppearance()
-  // Focus: only the writing, until ⇧⌘F again.
-  const focus = useFocusMode('prompt')
   // Once a launch, a little after it: links still bare become cards, and
   // cards whose pictures live on their sites keep a copy.
   useEffect(() => void setTimeout(cardsUp, 5000), [])
@@ -651,7 +640,6 @@ export default function App(): React.JSX.Element {
   const [outline, setOutline] = useStoredFlag('outline')
   // The note's first line while it is scrolled out of sight, for the top bar.
   const [topTitle, setTopTitle] = useState<string | null>(null)
-  const [source, setSource] = useState(false)
   const [details, setDetails] = useState(false)
   // ⇧⌘D: the open capture's details, in the prompt (⌘I stays italic).
   useEffect(() => {
@@ -702,7 +690,6 @@ export default function App(): React.JSX.Element {
   // Loom; remembered, and put back on every start.
   const appSettings = useLive(haligtree.settings, null as Settings | null)
   // Review's finish on the card studied in the box too (review-toolbar.tsx).
-  useEffect(() => { if (appSettings) wearFinish(appSettings.reviewFinish ?? 'paper') }, [appSettings?.reviewFinish]) // eslint-disable-line react-hooks/exhaustive-deps
   // ⌘K's Abandon session, while one runs.
   const abandonAction = useAbandonAction()
   const practiceActions = usePracticeActions()
@@ -766,18 +753,13 @@ export default function App(): React.JSX.Element {
     if (document.visibilityState === 'visible') tell()
     return window.api.onShown(tell)
   }, [])
-  // Linear's "Create more": on, a save keeps the box open for the next one.
-  const [createMore, setCreateMore] = useStoredFlag('create-more')
-  // Collecting what you copy takes a place in the row (CollectChip): "Create more" keeps its switch, its name in its tip.
-  const collecting = !!useCollecting()
-  // Put away, the box starts its next opening clean: "Create more" off, and no
-  // notice left over from the last save (its Undo still held for ⌘Z).
+  // Put away, the box starts its next opening clean: no notice left over from the last save (its Undo still held for ⌘Z).
   useEffect(() => {
     const root = document.documentElement
-    const offHiding = window.api.onHiding(() => (root.setAttribute('data-box-away', ''), untoast(), setCreateMore(false)))
+    const offHiding = window.api.onHiding(() => (root.setAttribute('data-box-away', ''), untoast()))
     const offShown = window.api.onShown(() => root.removeAttribute('data-box-away'))
     return () => (offHiding(), offShown())
-  }, [setCreateMore])
+  }, [])
   // When the box was opened, for how long a capture took to write.
   const openedAt = useRef(Date.now())
   // What you were in (main's boxFrom): said on the chip, × leaves it off this note. The tab you save on wins.
@@ -927,8 +909,6 @@ export default function App(): React.JSX.Element {
   useEffect(() => (setAskSource(false), setOffersAll(false)), [editing?.id])
   // Closed again whenever a different capture opens or the box is put down.
   useEffect(() => setDetails(false), [editing?.id])
-  // An open Check back shows the day it already has.
-  useEffect(() => void (editing ? notes.fields('captures', editing.id).then((all) => setBackOn(typeof all.back === 'string' ? all.back : null)) : setBackOn(null)), [editing?.id])
 
   // Never a taken-down editor: Tiptap empties one's storage when it goes, so
   // turning it into Markdown threw "reading 'manager'" and nothing was kept.
@@ -1174,7 +1154,7 @@ export default function App(): React.JSX.Element {
     const step = `${type}:${id}`
     if (!travelling) setTrail((now) => (now.stack[now.at] === step ? now : { stack: [...now.stack.slice(0, now.at + 1), step], at: now.at + 1 }))
     setReading({ type, id })
-    // A task on the left lights the list it lives in, however it came (the glance, search, ⌘[, a small window), so the
+    // A task on the left lights the list it lives in, however it came (search, ⌘[, a small window), so the
     // panel never says Inbox beside an open task (the owner, 7 Dec: "confusing that its still on the task when i reopen
     // but it says im on 'inbox'"). Recent lists it too, so Recent stays.
     if (type === 'task') setTab((now) => (now === 'recent' ? now : 'today'))
@@ -1349,7 +1329,7 @@ export default function App(): React.JSX.Element {
         // The panel as last asked for: a second press before the first has landed turns the move round.
         return setPanel(!panelWanted.current)
       }
-      // ⌃ and a number alone: with ⌥ too it is a glance tab's key (box-glance.tsx), never a side panel's list.
+      // ⌃ and a number: the side panel's list in that place, on the pill as in the box.
       const to = event.ctrlKey && !event.metaKey && !event.altKey ? TABS[Number(event.key) - 1] : undefined
       if (!to) return
       event.preventDefault()
@@ -1448,29 +1428,6 @@ export default function App(): React.JSX.Element {
   const pill = pillOtherwise && !meaningShown
   // Whether it will be the pill once the panel is put away (setPanel tells the box's height before the glide).
   pillAfterPanel.current = oneLine && !reading && !editing && !lesson && !opened && !wraps && !meaningShown
-  // “Glance tabs” (Settings, on to start with “One line to start”): Write, Notes and Today standing on the pill
-  // (box-glance.tsx). Write is the pill as it is; another tab puts its own line where the writing's is and hangs its
-  // glance under the pill. Only while it is the pill: grown into the box, by anything, it is Write again. Every open
-  // starts on Write, put back as the box hides (main keeps it painting while hidden), so its first frame back is Write:
-  // put back as it showed, it came up on the last tab and snapped to Write a frame later.
-  const glanceOn = oneLine && appSettings?.boxGlance !== false
-  const [glanceTab, setGlance] = useState<Glance>('write')
-  const glance: Glance = glanceOn && pill ? glanceTab : 'write'
-  const glanceNow = useRef<Glance>('write')
-  useEffect(() => {
-    const was = glanceNow.current
-    glanceNow.current = glance
-    if (glance !== 'write') return
-    setGlance('write')
-    // Back on Write by its tab, its key or Esc, the caret is in the writing again (not when the pill grew into the box).
-    if (was !== 'write' && pill) editorRef.current?.commands.focus()
-  }, [glance]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => window.api.onHiding(() => setGlance('write')), [])
-  // One sound for the change, whichever way it was asked: a tab pressed or its key (a tap), Esc back to Write (a fold).
-  const pickGlance = useCallback((to: Glance, cue: Parameters<typeof chime>[0] = 'tap'): void => {
-    if (glanceNow.current !== to) chime(cue)
-    setGlance(to)
-  }, [])
   // Measured before it is drawn, so a second line grows the box in the frame it appears: on each change in the editor
   // (onReady below), not only when the box draws again. The box draws again only once the editor's words are handed
   // up, half a second after the typing stops (haligtree-editor.tsx SAVE_DEBOUNCE_MS), and a new line sat squeezed
@@ -1507,8 +1464,8 @@ export default function App(): React.JSX.Element {
   }, [pill]) // eslint-disable-line react-hooks/exhaustive-deps
   // Emptied (sent, or cleared): back to the pill for the next one.
   useEffect(() => void (!boxText.trim() && setOpened(false)), [boxText])
-  // Esc on a glance tab shuts its glance first (back to Write, the pill alone); the next one puts the box away.
-  foldPill.current = () => (glance !== 'write' ? (pickGlance('write', 'fold'), true) : oneLine && opened && !wraps && !plan?.tokens.length ? (chime('fold'), setOpened(false), true) : false)
+  // Esc on the grown pill folds it back; the next one puts the box away.
+  foldPill.current = () => (oneLine && opened && !wraps && !plan?.tokens.length ? (chime('fold'), setOpened(false), true) : false)
   // The window as tall as the writing, from short to full (or one line, as the pill): see fit-box. A page read in quick
   // capture takes its full height; a small window's page is its note, as tall as its words.
   // Main sizes the box itself with its side panel open, or ⌃⇧F's expander on: the page never holds the card at a height of its own then.
@@ -1524,7 +1481,7 @@ export default function App(): React.JSX.Element {
   }, [meaningWaits]) // eslint-disable-line react-hooks/exhaustive-deps
   // The meaning gone (the word changed, or put away): the next one grows the pill afresh.
   useEffect(() => void (!meaningFound && setRoomFor(null)), [meaningFound])
-  // No two-finger swipe back and forward here: ⌘ and two fingers throw the box, and the two fought. ⌘[ and ⌘] still step back and on.
+  // ⌘[ and ⌘] step back and on.
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (!event.metaKey || event.shiftKey || event.altKey || event.ctrlKey || (event.key !== '[' && event.key !== ']')) return
@@ -1660,82 +1617,6 @@ export default function App(): React.JSX.Element {
     // The picture is in the note in front of you: no toast to read, ⌘Z still takes it out.
     quietly(() => editor.commands.undo())
   }
-  // Thrown to an edge or a corner: ⌃⌥ and an arrow, or ⌘ held with a
-  // two-finger flick while the box has the keys. Holding ⌘ makes the flick
-  // a deliberate act, so plain scrolling of the lists never moves the box.
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent): void => {
-      // ⌃⌥ and an arrow as made: keys changed in Settings arrive as these (lib/keys.ts), and these themselves are stopped.
-      const combo = comboOf(event)
-      const at = combo ? THROWS.indexOf(combo) : -1
-      if (at < 0) return
-      const way = ([[-1, 0], [1, 0], [0, -1], [0, 1]] as [number, number][])[at]
-      event.preventDefault()
-      event.stopPropagation()
-      chime('slide')
-      window.api.throwBox(...way)
-    }
-    // ⌘ and two fingers over the box, focused or not (macOS sends the wheel
-    // to the window under the pointer): when they let go it is thrown all the
-    // way that way, to an edge or a corner, never left partway. The page has no word for "the
-    // fingers lifted", so the trackpad's glide after them (each step a little
-    // shorter than the last) is taken as the let go. Once thrown, the rest of
-    // that glide is swallowed until the wheel goes quiet, so it never fights
-    // the throw. Deltas go to main as they came: it knows which way the Mac
-    // scrolls and turns them the fingers' way.
-    let samples: { t: number; x: number; y: number }[] = []
-    let frame = 0
-    let quiet = 0
-    let thrown = false
-    // How far and how fast the fingers went over their last tenth of a second.
-    const recent = (): { x: number; y: number; far: number; speed: number } => {
-      const last = samples[samples.length - 1]?.t ?? 0
-      const near = samples.filter((one) => last - one.t <= 100)
-      const x = near.reduce((sum, one) => sum + one.x, 0)
-      const y = near.reduce((sum, one) => sum + one.y, 0)
-      const far = Math.hypot(x, y)
-      return { x, y, far, speed: far / (near.length ? last - near[0].t + 16 : 16) }
-    }
-    // Let go: thrown all the way the way the fingers went over the whole stroke (a nudge too small to read stays put).
-    const letGo = (): void => {
-      if (frame) cancelAnimationFrame(frame), (frame = 0)
-      const x = samples.reduce((sum, one) => sum + one.x, 0)
-      const y = samples.reduce((sum, one) => sum + one.y, 0)
-      const far = Math.hypot(x, y)
-      const { speed } = recent()
-      samples = []
-      if (far < 12) return window.api.restBox()
-      chime('slide')
-      window.api.throwBox(x / far, y / far, Math.max(speed, 0.6))
-      thrown = true
-      clearTimeout(quiet)
-      quiet = window.setTimeout(() => (thrown = false), 160)
-    }
-    // The trackpad's own glide: four steps in a row, each shorter than the one before.
-    const gliding = (): boolean => {
-      const tail = samples.slice(-4).map((one) => Math.hypot(one.x, one.y))
-      return tail.length === 4 && tail.every((one, n) => !n || one < tail[n - 1] * 0.97)
-    }
-    const onWheel = (event: WheelEvent): void => {
-      if (!thrown && !event.metaKey) return
-      // The graph zooms with ⌘ and the wheel: left to it.
-      if (!thrown && (event.target as Element | null)?.closest?.('canvas, [data-inbox-graph]')) return
-      event.preventDefault()
-      clearTimeout(quiet)
-      if (thrown) return void (quiet = window.setTimeout(() => (thrown = false), 160))
-      samples.push({ t: performance.now(), x: event.deltaX, y: event.deltaY })
-      if (gliding()) return letGo()
-      quiet = window.setTimeout(letGo, 160)
-    }
-    window.addEventListener('keydown', onKey, true)
-    window.addEventListener('wheel', onWheel, { passive: false, capture: true })
-    return () => {
-      window.removeEventListener('keydown', onKey, true)
-      window.removeEventListener('wheel', onWheel, { capture: true })
-      clearTimeout(quiet)
-      cancelAnimationFrame(frame)
-    }
-  }, [])
   // ⇧⌘. from anywhere: an area already picked, put in the note under the line you write on, the caret on a line after it.
   const attachRef = useRef(attachScreenshot)
   attachRef.current = attachScreenshot
@@ -1779,20 +1660,6 @@ export default function App(): React.JSX.Element {
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   })
-  // ⌥C: Create more on or off from the keys. Read by its key's place, since
-  // ⌥C types ç on a Mac, and taken before the editor can write it.
-  useEffect(() => {
-    if (editing) return
-    const onKey = (event: KeyboardEvent): void => {
-      if (!event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || event.code !== 'KeyC') return
-      event.preventDefault()
-      event.stopPropagation()
-      setCreateMore(!createMore)
-      chime(createMore ? 'off' : 'on')
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [editing, createMore, setCreateMore])
   const fresh = (keepDraft = false, travelling = false): void => {
     // A small window's note put down (Close note, sent to the Bin, opened in a window of its own): the window goes
     // with it, the note kept where it lives.
@@ -1808,7 +1675,6 @@ export default function App(): React.JSX.Element {
     openedAt.current = Date.now()
     setEditing(null)
     setBody(draft ?? null)
-    setBackOn(null)
     setAttribution('')
     setMedium('')
     // The names read from the last quote's tail go with it, or the next quote's never fills in.
@@ -1993,7 +1859,7 @@ export default function App(): React.JSX.Element {
   const bringBack = (sent: { doc: JSONContent; attribution: string; medium: string; kind: CaptureType; chosen: boolean; secret: boolean; pieces: string[]; editor: Editor | null }): void => {
     clearOnHide.current = false
     setSending(false)
-    // A fresh box started since (⌥⌘↵, Create more) with words in it already.
+    // A fresh box started since (⌥⌘↵) with words in it already.
     const now = editorRef.current !== sent.editor && !latestEditing.current ? editorRef.current?.getJSON() : undefined
     const doc = now && hasContent(now) ? { ...sent.doc, content: [...(sent.doc.content ?? []), ...(now.content ?? [])] } : sent.doc
     putDraft(doc)
@@ -2014,8 +1880,8 @@ export default function App(): React.JSX.Element {
   // The box going after a save: marked first, so the notice the save sends does not flash up as it leaves.
   const putAway = (): void => (document.documentElement.setAttribute('data-box-away', ''), putWindowAway())
   const submit = (once = false): void => {
-    // In the welcome, one is kept and the box goes, whatever Create more says.
-    const more = (once || createMore) && !lesson
+    // ⌥⌘↵ keeps the box open for the next one; in the welcome, one is kept and the box goes.
+    const more = once && !lesson
     if (editing) return fresh(true)
     // A second ⌘↵ while the first is still on its way would keep it twice.
     if (sending) return
@@ -2039,7 +1905,6 @@ export default function App(): React.JSX.Element {
       if (!more) putAway()
       return
     }
-    const back = backOn
     // Nothing to keep: said with the "not allowed" sound, not in silence. A
     // picture or a drawing with no words is still something.
     const something = (doc as JSONContent | null)?.content?.some((node) => node.type !== 'paragraph' || node.content?.length)
@@ -2206,7 +2071,6 @@ export default function App(): React.JSX.Element {
         }
         // A letter to future you: out of every list until its day, then back on Today saying when you wrote it.
         if (later && !action) await haligtree.snoozeCapture(id, later.day)
-        if (sorted === 'checkback' && back) await notes.setField('captures', id, 'back', back)
         // "- Mary Shelley, Frankenstein, 1818, p. 42": the page is the quote's own; the year is its source's (set
         // on Frankenstein if it has none yet), and the quote's own only when it names no source.
         const year = sorted === 'quote' ? plan?.signature?.year : ''
@@ -2254,7 +2118,6 @@ export default function App(): React.JSX.Element {
   // ⌘↵ from anywhere in the window saves and closes; ⌥⌘↵ saves and starts another. Caught before the
   // editor, where it would otherwise only step out of a code block.
   const pick = (next: CaptureType): void => {
-    if (next === 'checkback') setBackAsk((n) => n + 1)
     setKind(next)
     setChosen(true)
     saveField({ kind: next })
@@ -2265,14 +2128,12 @@ export default function App(): React.JSX.Element {
   boxKind.pick = () => (chime('settled'), latestPick.current('todo'))
   const latestSubmit = useRef(submit)
   latestSubmit.current = submit
-  const latestOver = useRef({ searching, reading, glance: false })
-  latestOver.current = { searching, reading, glance: glance !== 'write' }
+  const latestOver = useRef({ searching, reading })
+  latestOver.current = { searching, reading }
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       // A voice note recording has the keys: Esc and ⌘↵ are its own (voice-note.tsx).
       if (recordingNow()) return
-      // A glance tab's line has the keys (box-glance.tsx): ⌘↵ and ⌘1 to ⌘9 are not the draft's, out of sight behind it.
-      if (latestOver.current.glance) return
       // Search, a dialog or a menu has the keys: the note under it is not
       // touched, and ⌘↵ is not taken as a plain ↵ by what is open either.
       // An editor's own suggestions (a tag, a link) are not one: ⌘↵ sends what is written, as typed.
@@ -2310,8 +2171,8 @@ export default function App(): React.JSX.Element {
   }, [])
 
   // A toast says its piece in the footer's own row, between the kind and
-  // Create, never over the writing or its fields; Create more and the sandbox
-  // chip step back while it is up (box-extras.css).
+  // Create, never over the writing or its fields; the sandbox
+  // chip steps back while it is up (box-extras.css).
   const footer = useRef<HTMLElement>(null)
   const [toastLane, setToastLane] = useState<CSSProperties | undefined>(undefined)
   const [toastWidth, setToastWidth] = useState(0)
@@ -2333,22 +2194,12 @@ export default function App(): React.JSX.Element {
         const controls = document.querySelector('.mf-top')?.getBoundingClientRect()
         const end = controls?.width && controls.bottom <= card.top + 1 && controls.left > card.left ? Math.min(card.right, controls.left - 8) : card.right
         const sides = { '--toast-left': `${Math.round(card.left)}px`, '--toast-right': `${Math.round(window.innerWidth - end)}px` }
-        // A glance hanging under the pill (box-glance.tsx): the notice goes under it where the window has the room, and
-        // over its foot where it has not, as a notice lies over the foot of any list; never over the rows nearest the
-        // line. A glance hung above its tabs (the screen's foot) has its foot at its top. Above the pill the notice
-        // stays clear of the glance tabs standing there.
-        const glance = document.querySelector('[data-glance-panel]')?.getBoundingClientRect()
-        const under = glance?.height && glance.top >= card.bottom ? glance : null
-        const over = glance?.height && glance.bottom <= card.top ? glance : null
-        const tabs = document.querySelector('[data-glance-tabs]')?.getBoundingClientRect()
-        const foot = under ? under.bottom : card.bottom
+        const foot = card.bottom
         const roomUnder = window.innerHeight - foot
         // Under the card nothing of its own is in the way: centred on the whole card.
         const whole = { '--toast-left': `${Math.round(card.left)}px`, '--toast-right': `${Math.round(window.innerWidth - card.right)}px` }
         const lane = (roomUnder >= 72 ? { ...whole, '--toast-top': `${Math.round(foot + 8)}px`, '--toast-bottom': '0px' }
-          : under ? { ...whole, '--toast-bottom': `${Math.round(window.innerHeight - under.bottom + 8)}px` }
-          : over ? { ...whole, '--toast-top': `${Math.round(over.top + 8)}px`, '--toast-bottom': '0px' }
-          : { ...sides, '--toast-bottom': `${Math.round(window.innerHeight - (tabs?.height ? tabs.top : card.top) + 8)}px` }) as unknown as CSSProperties
+          : { ...sides, '--toast-bottom': `${Math.round(window.innerHeight - card.top + 8)}px` }) as unknown as CSSProperties
         setToastLane((was) => (JSON.stringify(was) === JSON.stringify(lane) ? was : lane))
         return
       }
@@ -2371,12 +2222,9 @@ export default function App(): React.JSX.Element {
     const watch = new ResizeObserver(place)
     watch.observe(row)
     for (const child of row.children) watch.observe(child)
-    // The glance under the pill grows and shrinks with its rows: the notice keeps clear of it as it does.
-    const hung = document.querySelector('[data-glance-panel]')
-    if (hung) watch.observe(hung)
     window.addEventListener('resize', place)
     return () => (watch.disconnect(), window.removeEventListener('resize', place))
-  }, [reading, kind, editing, panel, chosen, toastWidth, glance])
+  }, [reading, kind, editing, panel, chosen, toastWidth])
   // The footer is told while a toast is up, so what shares its row steps back.
   const toasts = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -2419,13 +2267,6 @@ export default function App(): React.JSX.Element {
       ...(offersHidden > 0 ? [{ label: 'Add to a question or goal…', run: () => setOffersAll(true) }] : [])
     ] : []),
     { label: 'Attach a screenshot', hint: `The screen as you see it, without ${SMALL ? 'this window' : 'quick capture'}`, keys: '⇧⌘2', run: () => setTimeout(() => void attachScreenshot(), 200) },
-    // Reading a report and keeping what matters: everything copied on this Mac goes into a new note, until you stop.
-    // A small window is a note's own window: there, into that note.
-    SMALL && editing
-      ? collectingNow()?.id === editing.id
-        ? { label: 'Stop collecting into this note', hint: 'What you copy stays on the clipboard only', run: stopCollect }
-        : { label: 'Collect what I copy into this note', hint: 'Everything you copy goes into this note, until you stop', run: () => startCollect(editing.id) }
-      : collectLine(collectingNow()),
     ...(hasNote ? [
       // Who and where, out of sight until there is something to say: brought out here.
       ...(!askSource && !medium && !attribution && !lesson ? [{ label: asks.who || !asks.where ? 'Add who and where it’s from' : 'Add where it’s from', hint: 'The person, book or site it came from', run: () => {
@@ -2451,7 +2292,7 @@ export default function App(): React.JSX.Element {
   const [noteMenuAt, setNoteMenuAt] = useState<{ x: number; y: number } | null>(null)
   return (
     <TooltipProvider delayDuration={500}>
-    <div data-one-line={oneLine || undefined} data-pill={pill || undefined} data-glance={(glanceOn && pill) || undefined} className={`app-container ${pointerIn ? 'pointer-in' : ''} isolate flex flex-col items-center justify-center relative flex h-full w-full flex-col pt-10 color-white`}>
+    <div data-one-line={oneLine || undefined} data-pill={pill || undefined} className={`app-container ${pointerIn ? 'pointer-in' : ''} isolate flex flex-col items-center justify-center relative flex h-full w-full flex-col pt-10 color-white`}>
       {/* A small window growing keeps clear room below its card, so its own foot is not where a hand reaches: the
           card's foot resizes it, as a window's edge does (main's small:height), and growing stops there. */}
       {SMALL && (
@@ -2470,11 +2311,7 @@ export default function App(): React.JSX.Element {
       )}
       {/* The pill's two ends: the kind it will be kept as (pressed, the box grows to show the kind picker) and ⌘↵.
           With no header, the room at each end drags the window, as the header does; the line between is for writing. */}
-      {/* The glance tabs stand on the pill; a tab other than Write has its own line here, in the writing's place. */}
-      {glanceOn && pill && <BoxGlance on={glance} pick={pickGlance} captures={captures}
-        // A note, an event or the Calendar opens in the main window; a task here, in quick capture, as from the side panel.
-        onOpen={(type, id) => (type === 'task' ? openAny(type, id) : (type === 'capture' && chime('open'), window.api.openInHome(type, id)))} />}
-      {oneLine && !reading && glance === 'write' && (
+      {oneLine && !reading && (
         <div data-pill-ends aria-hidden={!pill} className={cn('pointer-events-none absolute inset-x-0 top-0 z-10 flex h-[var(--mf-pill-h)] items-center justify-between', !pill && 'transition-opacity duration-150 ease-in-out motion-reduce:transition-none')} style={{ opacity: pill ? 1 : 0 }}>
           {/* Back as the pill (by a key: Esc, ⌫, ⌘↵), the ends are simply there; growing, they fade as the row under the writing arrives. */}
           {(() => {
@@ -2576,10 +2413,8 @@ export default function App(): React.JSX.Element {
             { label: outline ? 'Hide the outline' : 'Show the outline', hint: 'The note’s headings, to jump between them', cue: outline ? 'off' : 'on', run: () => (setOutline(!outline), quietly(() => setOutline(outline))) },
             { label: 'Fold every heading', hint: 'In the note in front: only its headings show', cue: null, run: () => void (foldEverything(true) || chime('nope')) },
             { label: 'Unfold every heading', hint: 'In the note in front: everything under its headings shows again', cue: null, run: () => void (foldEverything(false) || chime('nope')) },
-            { label: source ? 'Hide the source' : 'Show the source', hint: 'The note as JSON, for the technical', keys: '⌘E', cue: null, run: () => setSource(!source) },
             { label: vim ? 'Turn vim keys off' : 'Turn vim keys on', hint: vim ? 'Keys type as they usually do' : 'Move and edit with Vim’s keys: Esc, then h, j, k, l', cue: vim ? 'off' : 'on', run: () => (setVim(!vim), toast(vim ? 'Vim keys off' : 'Vim keys on', () => setVim(vim))) },
             { label: hideButtons ? 'Show the buttons again' : 'Hide the buttons', hint: hideButtons ? 'Every button shows all the time' : 'Until you point at them', keys: '⌥⌘,', cue: hideButtons ? 'off' : 'on', run: () => setHideButtons(!hideButtons) },
-            ...(editing ? [] : [{ label: createMore ? 'Turn “Create more” off' : 'Turn “Create more” on', hint: 'Keep quick capture open after each save', keys: '⌥C', cue: (createMore ? 'off' : 'on') as 'off' | 'on', run: () => setCreateMore(!createMore) }]),
             { label: counting ? 'Hide the word count' : 'Show the word count', hint: 'Under the note', cue: counting ? 'off' : 'on', run: () => (setCounting(!counting), quietly(() => setCounting(counting))) },
             { label: appSettings?.sounds ? 'Turn sounds off' : 'Turn sounds on', hint: appSettings?.sounds ? 'Every action happens quietly' : 'A small sound answers each action', cue: null, run: () => {
               soundOn(!appSettings?.sounds)
@@ -2600,7 +2435,7 @@ export default function App(): React.JSX.Element {
               void haligtree.setSettings({ stickiesShown: show }).then(() => (show ? quietly : (undo: () => void) => toast('Sticky notes hidden. ⌃⌥⌘N brings them back', undo))(() => void haligtree.setSettings({ stickiesShown: !show })))
             } },
             ...(desk?.hidden ? [] : [{ label: 'Bring sticky notes here', hint: 'Every sticky note, fanned out at the top right of this screen', cue: null, run: () => window.api.gatherStickies() }]),
-            ...(stickiesOut > 0 && !appSettings?.safeMode ? [{ label: 'Tidy stickies', hint: 'Line the sticky notes up in a neat column', keys: '⌃⌥⌘T', cue: null, run: () => window.api.tidyStickies() }] : []),
+            ...(stickiesOut > 0 && !appSettings?.safeMode ? [{ label: 'Tidy stickies', hint: 'Line the sticky notes up in a neat column', cue: null, run: () => window.api.tidyStickies() }] : []),
             { label: reveal ? 'Blur private titles again' : 'Show private titles', hint: reveal ? 'Private titles blurred until you point at them' : 'For now', cue: reveal ? 'off' : 'on', run: () => (setReveal(!reveal), quietly(() => setReveal(reveal))) },
             { label: editing || reading || hasContent(body) ? 'Open in main window' : 'Open the main window', hint: editing || reading || hasContent(body) ? 'This note in the main window, kept first' : 'Every page of your book', keys: '⌘O', first: true, run: () => void promote() },
             ...(SMALL ? [] : [{ label: 'Open in a small window', hint: 'Keeps writing there while quick capture stays free', keys: '⌥⌘O', first: true, cue: null, run: () => void promote('small') }]),
@@ -2616,9 +2451,9 @@ export default function App(): React.JSX.Element {
             { label: 'Import from Apple Notes…', hint: 'Folder by folder, into Writing, to sort', cue: null, run: () => void window.api.importFrom('apple-notes') },
             { label: 'Import highlights and files…', hint: 'Readwise, Kindle, Markdown, bookmarks, Anki decks (.apkg, .colpkg) or CSV', cue: null, run: () => void window.api.importFrom('files') },
             ...themeActions((text, undo) => toast(text, undo)),
-            { label: appSettings?.blur === false ? 'Turn blurring on' : 'Turn blurring off', hint: appSettings?.blur === false ? 'Private notes blurred until you point at them' : 'Private notes shown plainly', cue: appSettings?.blur === false ? 'on' : 'off', run: () => {
+            { label: appSettings?.blur === false ? 'Blur private notes' : 'Show private notes plainly', hint: appSettings?.blur === false ? 'Private notes blurred until you point at them' : 'Private notes shown plainly', cue: appSettings?.blur === false ? 'on' : 'off', run: () => {
               const on = appSettings?.blur === false
-              sayNow(haligtree.setSettings({ blur: on }), on ? 'Blurring on' : 'Blurring off', () => void haligtree.setSettings({ blur: !on }))
+              sayNow(haligtree.setSettings({ blur: on }), on ? 'Private notes blurred' : 'Private notes shown plainly', () => void haligtree.setSettings({ blur: !on }))
             } },
             { label: 'Settings', hint: 'Look, sounds, keys, backups and your book', keys: '⌘,', run: () => window.api.openInHome('view', 'settings') },
             // The recap opens in the main window, over Stats.
@@ -2638,8 +2473,6 @@ export default function App(): React.JSX.Element {
         />
       )}
       </AnimatePresence>
-      <FocusNote />
-      <FocusScenery />
       <Header panel={panel} drawn={panelDrawn} onExpanded={setExpandedBox} onPanel={SMALL ? undefined : () => setPanel(!panelWanted.current)} onBrowse={SMALL ? () => (chime('tap'), setSearching('notes')) : undefined} onAutoSize={SMALL && small && !small.auto ? () => (chime('on'), setSmallSwitch({ auto: true })) : undefined} nav={trail.stack.length > 1 && (
         // Back and forward, joined in one pill as Safari and Raycast do it.
         <span className="mf-segs ml-3 self-center rounded-full shrink-0 border border-foreground/15 [&_svg]:size-3">
@@ -2698,8 +2531,6 @@ export default function App(): React.JSX.Element {
             { label: SMALL ? 'Small window' : 'Quick capture', items: [
               'sounds',
               'theme',
-              { label: 'Hide buttons', hint: 'They show when you point at them', on: hideButtons, keys: '⌥⌘,', set: (on: boolean) => setHideButtons(on) },
-              { label: 'Vim keys', on: vim, set: setVim },
               { label: 'Word count', hint: 'Under the note', on: counting, set: setCounting },
               // A small window's own two: it grows with the words (off once resized by hand), and it steps aside when
               // clicked past close by, as quick capture does kept open (main's stepAside).
@@ -2707,14 +2538,7 @@ export default function App(): React.JSX.Element {
                 { label: 'Auto-size', hint: 'Grows as you write', on: small.auto, set: (auto: boolean) => setSmallSwitch({ auto }) },
                 { label: 'Steps aside', hint: 'When you click past it, close by', on: small.aside, set: (aside: boolean) => setSmallSwitch({ aside }) },
                 { label: 'Keep on top', hint: 'Over other apps, as quick capture is', on: small.top, set: (top: boolean) => setSmallSwitch({ top }) }
-              ] : SMALL ? [] : [
-                // Settings' "Auto-close quick capture", here too: off, the box stays open and steps aside (main's stepAside).
-                { label: 'Close when you click away', hint: 'Off: it stays open and steps aside', on: appSettings?.boxAutoHide !== false, set: (boxAutoHide: boolean) => void haligtree.setSettings({ boxAutoHide }) }
-              ]),
-              { label: 'Show in screen recordings', on: recordable, set: setRecordable },
-              { label: 'Show private titles', hint: SMALL ? 'Until this window closes' : 'Until quick capture closes', on: reveal, set: setReveal },
-              // For the technical: the note open, as JSON.
-              ...(hasNote ? [{ label: 'Raw data', hint: 'The note as JSON, for the technical', on: source, keys: '⌘E', set: setSource }] : [])
+              ] : [])
             ] },
             { label: 'Window', items: [
               { label: editing || reading || hasContent(body) ? 'Open in main window' : 'Open the main window', keys: '⌘O', run: () => void promote() },
@@ -2735,15 +2559,14 @@ export default function App(): React.JSX.Element {
       <ResizablePanelGroup
         orientation="horizontal"
         className="w-full h-full"
-        style={!focus && panelDrawn ? { width: '100%', minWidth: BOX_WIDTH + PANEL_WIDTH, alignSelf: 'flex-start' } : undefined}
+        style={panelDrawn ? { width: '100%', minWidth: BOX_WIDTH + PANEL_WIDTH, alignSelf: 'flex-start' } : undefined}
       >
         <ResizablePanel
-          defaultSize={!focus && panelDrawn ? `${BOX_WIDTH}px` : '100%'}
-          minSize={!focus && panelDrawn ? '50%' : '100%'}
+          defaultSize={panelDrawn ? `${BOX_WIDTH}px` : '100%'}
+          minSize={panelDrawn ? '50%' : '100%'}
           className="h-full w-full"
         >
-          {/* Behind a glance tab's line the writing waits, kept as it is and out of sight. */}
-          <motion.div ref={column} className="h-full w-full flex flex-col" style={glance !== 'write' ? { visibility: 'hidden' } : undefined}>
+          <motion.div ref={column} className="h-full w-full flex flex-col">
             {reading ? (
               <motion.div key={reading.id} initial={byKeys() ? false : { opacity: 0, transform: shift(`translateX(${8 * cameBy.current}px)`) }} animate={{ opacity: 1, transform: shift('translateX(0px)') }} transition={{ duration: 0.1, ease: EASE }} className="flex min-h-0 flex-1 flex-col">
                 {/* A small window holds this one page and no note behind it: nothing to go back to but its own Back. */}
@@ -2865,12 +2688,11 @@ export default function App(): React.JSX.Element {
                 {/* Made just now by a link to a name found nowhere: why it is empty, said under its name (captures-view.tsx says it over its words). */}
                 {madeByLink(editing.id) && <p data-made-by-link className="mt-1 text-body text-foreground"><strong className="font-semibold">A new note:</strong> {madeByLink(editing.id)}</p>}
                 <Mentions id={editing.id} compact onOpen={(type, id) => openAny(type, id)} />
-              </> : leftover && !started && glance === 'write' && !(pill && window.api.room.left)
+              </> : leftover && !started && !(pill && window.api.room.left)
                 // Grown into the box, the chip sits right under the writing line, in the room after the words: as its own
                 // row under the writing's room it floated mid-box, a blank of three lines over it and two rows under it.
                 ? <LeftoverChip underWords doc={leftover} onBack={leftoverBack} onDrop={dropLeftover} className="flex items-center px-[4.75rem] pt-2" />
                 : definition && <DefineGhost definition={meaningWaits ? { ...definition, state: 'looking' } : definition} onKeep={keepDefinition} onHide={hideDefinition} picked={chosen} mode={meanings === 'off' ? 'one-word' : meanings} onFix={(fix) => definition && fixIn(editorRef.current, definition.word, fix)} />}
-              onSource={() => setSource((open) => !open)}
               // A tag opens its page in the main window, as a note link opens there.
               onTag={(tag) => (chime('open'), window.api.openInHome('tag', tag))}
               onChange={(doc, editor) => {
@@ -2895,7 +2717,7 @@ export default function App(): React.JSX.Element {
             {/* A draft left an hour or more: a small chip, never the top of the box. */}
             {/* While it is the pill (in quick capture's room), the chip is drawn outside the writing's scroller, in the
                 page's own layer, so it is never overflow there for the caret to scroll the words away to (main.css). */}
-            {leftover && !editing && !started && glance === 'write' && pill && window.api.room.left && createPortal(<LeftoverChip doc={leftover} onBack={leftoverBack} onDrop={dropLeftover} className="flex items-center px-[4.75rem] pt-1.5" />, document.body)}
+            {leftover && !editing && !started && pill && window.api.room.left && createPortal(<LeftoverChip doc={leftover} onBack={leftoverBack} onDrop={dropLeftover} className="flex items-center px-[4.75rem] pt-1.5" />, document.body)}
             {/* Reading another capture with a note half written: the way back
                 to it stays in view, so a link followed never loses the draft. */}
             {waiting && (
@@ -3048,14 +2870,14 @@ export default function App(): React.JSX.Element {
             </div>
             {/* Where else it could go, the questions kept in view and the open goals, on
                 one quiet line, and only once a few words are written: an empty box asks nothing. */}
-            {started && !plus && !focus && !lesson && textOf(body).trim().split(/\s+/).length >= 3 && (
+            {started && !plus && !lesson && textOf(body).trim().split(/\s+/).length >= 3 && (
               <div data-under-tall-toast><BoxOffers quietAsk={plan?.kind === 'todo' || !!loneQuestion(plan, boxText)} words={textOf(body)} linked={JSON.stringify(body)} all={offersAll} onHidden={setOffersHidden} onClue={clueToPinned} onLog={logToGoal} onAsk={keepAsQuestion} onTag={tagFromBox} author={saidOffer} onSaid={takePageSaid} /></div>
             )}
             {/* A hint: a glance at something you wrote once, while you are here to write. Usually empty. In a
                 note's own window it sits at the foot of the card; in quick capture, in the room above it (below). */}
             {!window.api.room.left && (
               <div data-chrome data-under-tall-toast data-hint-foot className="px-[4.75rem]">
-                {!focus && !lesson && <HintCard onOpen={openAny} />}
+                {!lesson && <HintCard onOpen={openAny} />}
               </div>
             )}
             </motion.div>
@@ -3072,7 +2894,7 @@ export default function App(): React.JSX.Element {
             )}
             {/* Quick capture's hint, out of the card: above its top left edge, beside the round controls, never
                 over them. Kept while it waits (the pill, a menu, ⌘K, recording, reading) and gone at the first word. */}
-            {!!window.api.room.left && !focus && !lesson && (
+            {!!window.api.room.left && !lesson && (
               <HintRoom away={started || pill || recording || !!reading || !!searching}>
                 <HintCard onOpen={openAny} />
               </HintRoom>
@@ -3091,15 +2913,6 @@ export default function App(): React.JSX.Element {
                 value={kind}
                 onChange={pick}
               /></span>
-              {kind === 'checkback' && (
-                <span data-under-toast data-zen-keep className="inline-flex min-w-28">
-                  {/* The one part of the row that gives way when it is short: its words cut, never Create. */}
-                  <DatePicker key={backAsk} startOpen={backAsk > 0} value={backOn} placeholder="Which day?"
-                    suggest={['tomorrow', 'in a week', 'in 2 weeks', 'in a month', 'in 3 months', 'in a year']}
-                    lead={backOn ? 'Check back on' : undefined} className="h-8 min-w-28 rounded-full border"
-                    onChange={(iso) => (setBackOn(iso), editing && void notes.setField('captures', editing.id, 'back', iso))} />
-                </span>
-              )}
               {/* The camera: a whole screen or just an area, as a picture in the note (shot-button.tsx). Out of the way of the first capture's lesson, whose word sits where it is. */}
               {!locked && <span data-lesson="hide" data-under-toast data-while-recording={listening ? 'dim' : undefined} inert={listening} className="inline-flex"><ShotButton onShot={(area) => void attachScreenshot(area)} /></span>}
               {/* The microphone, beside the camera and the camera's pair in its own: "Record" a voice note, kept in the
@@ -3116,20 +2929,10 @@ export default function App(): React.JSX.Element {
               <span data-under-toast data-while-recording={listening ? 'dim' : undefined} inert={listening} className="inline-flex"><SandboxChip /></span>
               {/* Collecting what you copy: said in this row, as the sandbox is, never floating over the card (collect-pill.tsx). */}
               <span data-under-toast data-while-recording={listening ? 'dim' : undefined} inert={listening} className="inline-flex"><CollectChip /></span>
-              {/* Beside Create, as in Linear: on, a save keeps the box open for the next one. */}
-              {!editing && (
-                <Tip label="Keep quick capture open after each save  ⌥C">
-                <label data-lesson="hide" data-under-toast data-while-recording={listening ? 'dim' : undefined} inert={listening} className="mr-2 flex shrink-0 cursor-pointer items-center gap-2 text-control whitespace-nowrap text-muted-foreground">
-                  <Switch size="sm" checked={createMore} onCheckedChange={setCreateMore} aria-label="Create more" />
-                  {/* A short row (Check back's day beside it): the switch alone, its name in its tip, so Create is never cut off. */}
-                  <span className={collecting ? 'sr-only' : '@max-[24rem]/row:sr-only'}>Create more</span>
-                </label>
-                </Tip>
-              )}
               {/* Under the recorder bar while it records, whose red Stop sits where this is and answers ⌘↵ too. */}
               <span data-while-recording={listening ? 'dim' : undefined} inert={listening} className="relative inline-flex shrink-0">
               {/* The button shows its own words and ⌘↵: the tip says only what it does not. */}
-              <Tip label={createMore && !editing ? 'Then empties quick capture for the next one' : (editing ? (SMALL ? 'Closes this window: changes already save as you make them' : 'Back to your draft: changes already save as you make them') : 'Then empties it for the next one:  ⌥⌘↵')}>
+              <Tip label={(editing ? (SMALL ? 'Closes this window: changes already save as you make them' : 'Back to your draft: changes already save as you make them') : 'Then empties it for the next one:  ⌥⌘↵')}>
               <Button variant="secondary" data-create onClick={(event) => submit(event.altKey)} className="shrink-0 text-control">
                 {/* Open on a saved note: closing it, since changes already save. */}
                 <Rolling text={editing ? 'Close note' : saved ? 'Saved' : plan?.clue && !editing ? (plusGoal ? 'Add log' : 'Add clue') : 'Create'} /> <kbd className="font-sans text-key text-(--mf-muted-strong)">⌘↵</kbd>
@@ -3140,14 +2943,13 @@ export default function App(): React.JSX.Element {
             )}
           </motion.div>
           <PointMenu at={noteMenuAt} onClose={() => setNoteMenuAt(null)} sections={[noteSection]} />
-          <SourceDrawer open={source} doc={body} onOpenChange={setSource} />
           {editing && <DetailsDrawer open={details} id={editing.id} captures={captures} onOpenChange={setDetails} onOpen={openAny} />}
           {/* No list in sight (the pill, the box with its panel shut): F, off the writing, still opens the Inbox's Display, as a sheet over the box. */}
-          {(focus || !panelDrawn) && !welcoming && <InboxDisplay captures={captures} onOpen={setSheetUp} />}
+          {!panelDrawn && !welcoming && <InboxDisplay captures={captures} onOpen={setSheetUp} />}
         </ResizablePanel>
 
-        {!focus && panelDrawn && <ResizableHandle withHandle />}
-        {!focus && panelDrawn && (
+        {panelDrawn && <ResizableHandle withHandle />}
+        {panelDrawn && (
           <ResizablePanel defaultSize={`${PANEL_WIDTH - 1}px`} minSize="30%">
             <SidePanel tab={tab} setTab={setTab} captures={captures} editing={editing?.id} onOpen={(id, quiet) => openCapture(id, false, quiet)} onOpenAny={openAny} reading={reading?.id} onRead={(items, start) => setReadList({ items, start })} />
           </ResizablePanel>
@@ -3306,77 +3108,6 @@ function DetailsDrawer({ open, id, captures, onOpenChange, onOpen }: {
   )
 }
 
-/**
- * The document as JSON, in a drawer off the right edge.
- *
- * Beside the note rather than over it: the editor's own source panel takes the
- * window, and reading the shape of what you wrote while you cannot see what you
- * wrote is not much use. It is fed by `onChange`, so it is whatever the editor
- * last handed over.
- */
-const SourceDrawer = ({
-  open,
-  doc,
-  onOpenChange
-}: {
-  open: boolean
-  doc: JSONContent | null
-  onOpenChange: (open: boolean) => void
-}): React.JSX.Element => (
-  <Sheet open={open} onOpenChange={onOpenChange}>
-    <SheetContent side="right" className="gap-0 p-0"
-      // Closed, the keys go back to the writing, so ⌘E opens it again.
-      onCloseAutoFocus={(event) => {
-        event.preventDefault()
-        document.querySelector<HTMLElement>('.tiptap.ProseMirror')?.focus()
-      }}
-      // ⌘E closes it as it opened it.
-      onKeyDown={(event) => {
-        if (event.metaKey && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'e') {
-          event.preventDefault()
-          onOpenChange(false)
-        }
-      }}
-    >
-      <SheetHeader className="border-b p-4">
-        <SheetTitle className="text-sm">Source</SheetTitle>
-        <SheetDescription className="sr-only">
-          The note as the editor last handed it over.
-        </SheetDescription>
-      </SheetHeader>
-      {/* What the note uses, before what it is: its tags, and the files a
-          backup has to carry with it. */}
-      {doc && (tagsOf(doc).length > 0 || assetsOf(doc).length > 0) && (
-        <div className="border-b p-2 pb-3">
-          {tagsOf(doc).length > 0 && (
-            <Island compact title="Tags">
-              <p className="px-2 py-1.5 text-control text-foreground">{tagsOf(doc).map((tag) => `#${tag.value}${tag.count > 1 ? ` ×${tag.count}` : ''}`).join('  ')}</p>
-            </Island>
-          )}
-          {assetsOf(doc).length > 0 && (
-            // What the note holds besides words, as you would know them: a picture by its look, a file by its name. The
-            // store names them by a hash of their bytes, which means nothing to read.
-            <Island compact title="Pictures and files">
-              <ul className="flex flex-wrap gap-2 p-2">
-                {assetsOf(doc).map((asset) => (
-                  <li key={asset.src} className="flex min-w-0 items-center gap-2">
-                    {asset.kind === 'image'
-                      ? <img src={asset.src} alt="" className="size-12 rounded-md border object-cover" />
-                      : <span className="max-w-48 truncate rounded-md border px-2 py-1 text-control">{asset.name ?? 'File'}</span>}
-                  </li>
-                ))}
-              </ul>
-            </Island>
-          )}
-        </div>
-      )}
-      <pre className="flex-1 overflow-auto p-4 text-xs leading-relaxed break-words whitespace-pre-wrap">
-        {doc ? JSON.stringify(doc, null, 2) : ''}
-      </pre>
-    </SheetContent>
-  </Sheet>
-)
-
 /** Captures lifted out of the note being written, waiting for it to be saved. */
 // Kept beside the draft, so quitting with a draft does not lose its links.
 const lifted: string[] = (() => {
@@ -3424,7 +3155,6 @@ const CapturePrompt = ({
   onReady,
   onOpenNote,
   from,
-  onSource,
   onTag,
   onTitleOut,
   after,
@@ -3438,7 +3168,6 @@ const CapturePrompt = ({
   after?: React.ReactNode
   /** A line under the words already offers the word's fix (a Word being defined): the spelling pill stays away, so two suggestions never stack. */
   quietSpelling?: boolean
-  onSource: () => void
   /** What the editor lights up: tags, and a todo's date and priority words. */
   tokens?: TokenPattern[]
   /** The first line went out of sight (its words), or came back (null). */
@@ -3488,7 +3217,8 @@ const CapturePrompt = ({
         defaultContent={initial}
         tokens={tokens}
         onTokenClick={(token) => token.name === 'tag' && onTag(token.value)}
-        onToggleSource={onSource}
+        // ⌘E opens no source here: the note as JSON is a developer's view, not the box's (cut list #120).
+        onToggleSource={() => undefined}
         // documentId={note ? `doc-${note.id}` : null}
         foldKey={from ? `capture-${from}` : undefined}
 
@@ -3638,7 +3368,7 @@ function SidePanel({ captures, editing, onOpen, onOpenAny, reading, onRead, tab,
   // The same Display menu as the main window's inbox: filter, sort, group.
   // Every capture, starting on those with no exit: Display's Status reaches
   // the handled and discarded ones without leaving the prompt.
-  // The same days as the Inbox page (Settings' “Inbox shows”): older open ones wait there, behind its line.
+  // The same days as the Inbox page (useInboxDays): older open ones wait there, behind its line.
   const days = useInboxDays()
   const recent = open.filter((capture) => inInboxWindow(capture, days))
   const older = open.length - recent.length
@@ -3850,7 +3580,7 @@ function SidePanel({ captures, editing, onOpen, onOpenAny, reading, onRead, tab,
                       <Tip label="A task for each, linked to its note">
                         <Button variant="ghost" size="sm" onClick={makeEach}>{chosen.length === 1 ? 'Make it a task' : `Make ${num(chosen.length)} tasks`}</Button>
                       </Tip>
-                      <Button variant="ghost" size="sm" onClick={() => exitPicked('resolved')}>Resolve</Button>
+                      <Button variant="ghost" size="sm" onClick={() => exitPicked('resolved')}>Done with it</Button>
                       {/* Short for the narrow panel: the icon and its tip say where they go. */}
                       <Tip label={`Move to the Bin, where ${chosen.length === 1 ? 'it' : 'they'} can come back  ⌫`}>
                         <Button variant="ghost" size="sm" aria-label="Move to the Bin" onClick={() => toBin(chosen)}><TrashIcon size={14} /> Bin</Button>

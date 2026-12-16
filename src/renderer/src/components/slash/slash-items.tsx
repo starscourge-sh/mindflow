@@ -1,4 +1,4 @@
-import { ChartSpline, Columns2, Columns3, GalleryHorizontal, Newspaper, Workflow as DiagramIcon, FileStack as EmbedIcon, Link2 as LinkIcon, TableOfContents as ContentsIcon, Minus as DividerIcon, Sigma as SigmaIcon, Superscript as FootnoteIcon, Table as TableIcon, Paperclip, Speech, SquarePlay as VideoIcon, Users, BookMarked as CiteIcon, Sticker as StickerIcon } from 'lucide-react'
+import { ChartSpline, Columns2, Newspaper, Workflow as DiagramIcon, FileStack as EmbedIcon, Link2 as LinkIcon, TableOfContents as ContentsIcon, Minus as DividerIcon, Sigma as SigmaIcon, Superscript as FootnoteIcon, Table as TableIcon, Paperclip, Speech, SquarePlay as VideoIcon, Users, BookMarked as CiteIcon, Sticker as StickerIcon } from 'lucide-react'
 
 import type { Editor } from '@tiptap/core'
 import { isInTable } from '@tiptap/pm/tables'
@@ -26,7 +26,6 @@ import { linkCard } from '@/lib/link-card'
 import { emptyColumns } from '@/extensions/columns'
 import { embedNote } from '@/extensions/note-link'
 import { blockOf, looseFiles } from '@/lib/media-files'
-import { slashFilesOn } from '@/lib/slash-rank'
 
 // --- Icons ---
 import { HeadingOneIcon } from '@/components/tiptap-icons/heading-one-icon'
@@ -90,12 +89,12 @@ const FROM_MEDIA = 'From Files, in no note yet'
 /**
  * What `/` offers of the book: files added to Media that no note uses yet,
  * found by name or the words in them, each going in as the block its kind has.
- * With the setting on, a few with nothing typed; "/files" or "/media" always asks for them by name.
+ * Only when asked: "/files" or "/media" lists them, found by name.
  */
 export const slashMedia = async (editor: Editor, query: string): Promise<SlashItem[]> => {
   if (!editor.schema.nodes.image || !editor.schema.nodes.attachment) return []
   const asked = /^(media|from media|files)\b/i.test(query.trim())
-  if (!asked && !slashFilesOn()) return []
+  if (!asked) return []
   const files = await looseFiles(asked ? '' : query, query.trim() ? 8 : 4)
   // Its card says its whole name: a long one is cut short in the row, and the card is where it is read.
   return files.map((one) => ({ key: one.src, title: one.label, hint: one.word, group: FROM_MEDIA, icon: one.icon, peek: `**${one.name || one.label}** ${/^[AEIOU]/.test(one.word) ? 'An' : 'A'} ${one.word === 'PDF' || one.word === 'GIF' ? one.word : one.word.toLowerCase()} in Files, in no note yet. Pick it to put it in this note.`, run: (at) => void at.chain().focus().insertContent(blockOf(one)).run() }))
@@ -297,17 +296,18 @@ const everyItem: SlashItem[] = [
       editor.commands.toggleHeadingSection()
     }
   },
-  // A section set in two or three columns, one flow, as a newsletter (owner 29 Nov). Picked lines, or the caret's.
-  ...([['Text in two columns', 2], ['Text in three columns', 3]] as const).map(([title, count]): SlashItem => ({
-    title,
+  // A section set in columns, one flow, as a newsletter (owner 29 Nov). Picked lines, or the caret's. Two; three is
+  // on its grip (cut list #28: five rows for columns became two).
+  {
+    title: 'Newsletter columns',
     group: 'Layout',
-    // Told apart from "Two columns" (blocks side by side) at a glance: its own sign and what it does, where both read as twins.
+    // Told apart from "Columns" (blocks side by side) at a glance: its own sign and what it does.
     hint: 'flowing on, as a newsletter',
-    keywords: ['columns', 'newsletter', 'flow', 'multi column', `${count} columns`, 'magazine'],
+    keywords: ['columns', 'newsletter', 'flow', 'multi column', 'text in columns', 'magazine'],
     icon: <Newspaper />,
-    when: (editor) => editor.can().setTextColumns(count),
-    run: (editor) => void editor.chain().focus().setTextColumns(count).run()
-  })),
+    when: (editor) => editor.can().setTextColumns(2),
+    run: (editor) => void editor.chain().focus().setTextColumns(2).run()
+  },
   {
     title: 'Callout',
     group: 'Text',
@@ -324,14 +324,13 @@ const everyItem: SlashItem[] = [
     }
   },
   // Side by side, each column any blocks. Not inside another row: Markdown
-  // could not tell where the inner one ends.
-  // "Cards in a row": three, each column a quiet card of its own (Obsidian's cards in a row).
-  ...([2, 3, 'cards'] as const).map((count) => ({
-    title: count === 'cards' ? 'Cards in a row' : `${count === 2 ? 'Two' : 'Three'} columns`,
+  // could not tell where the inner one ends. Two; a third column and "Show as cards" are on its grip (cut list #28).
+  {
+    title: 'Columns',
     group: 'Layout',
-    hint: count === 'cards' ? 'each in a soft card' : 'blocks side by side',
-    keywords: ['columns', 'layout', 'side by side', ...(count === 'cards' ? ['cards', 'panels', 'board'] : [])],
-    icon: count === 2 ? <Columns2 /> : count === 3 ? <Columns3 /> : <GalleryHorizontal />,
+    hint: 'blocks side by side',
+    keywords: ['columns', 'layout', 'side by side', 'two columns', 'three columns', 'cards', 'cards in a row', 'panels'],
+    icon: <Columns2 />,
     // Not in another row, nor in a table's cell.
     when: (editor: Editor) => !editor.isActive('column') && !isInTable(editor.state),
     run: (editor: Editor) => {
@@ -339,9 +338,9 @@ const everyItem: SlashItem[] = [
       // On an empty line the row takes its place; otherwise it goes under it.
       const range = $from.parent.content.size ? $from.after() : { from: $from.before(), to: $from.after() }
       const at = typeof range === 'number' ? range : range.from
-      editor.chain().focus().insertContentAt(range, count === 'cards' ? emptyColumns(3, true) : emptyColumns(count)).setTextSelection(at + 3).run()
+      editor.chain().focus().insertContentAt(range, emptyColumns(2)).setTextSelection(at + 3).run()
     }
-  })),
+  },
   {
     title: 'Table of contents',
     group: 'Layout',
@@ -414,9 +413,9 @@ const everyItem: SlashItem[] = [
       if (target) startMarginNote(editor, target.pos)
     }
   },
-  // A caption banner: the line in a bold display hand (extensions/banner.ts).
+  // A banner line: the line in a bold display hand (extensions/banner.ts).
   {
-    title: 'Caption banner',
+    title: 'Banner line',
     group: 'Layout',
     keywords: ['banner', 'caption', 'display', 'hand', 'title'],
     hint: 'in a bold hand',
@@ -508,10 +507,10 @@ const everyItem: SlashItem[] = [
     run: (editor) => void editor.chain().focus().insertContent('[[').run()
   },
   {
-    title: 'Embed a note',
+    title: 'Sync a note here',
     group: 'Other notes',
     hint: 'its words, live',
-    keywords: ['embed', 'transclude', 'transclusion', 'note', 'page', 'show', 'include', 'quote'],
+    keywords: ['embed', 'sync', 'synced', 'transclude', 'transclusion', 'note', 'page', 'show', 'include', 'quote'],
     icon: <EmbedIcon />,
     // Shown whole and live: edited here, it is edited where it lives.
     when: (editor) => !!editor.schema.nodes.noteEmbed,

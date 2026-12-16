@@ -69,7 +69,6 @@ import { followGhost } from "@/extensions/note-link"
 import { chime } from "@/lib/sound"
 import { enqueue } from "@/lib/reading-queue"
 import { quoted } from '../../../../main/clip'
-import { makeQuestion, questionsFit } from "@/components/haligtree/note-questions"
 import { helpLines, helpWith } from "@/components/haligtree/writing-help"
 import { capsNow, meets } from "@/lib/needs"
 
@@ -280,7 +279,7 @@ export function clickedLines(editor: Editor, clicked: Clicked): Line[] {
       openIn.length > 1 && { label: "Open in…", data: "open-in", run: () => undefined, sub: openIn },
       openIn.length === 1 && openIn[0],
       // A link to one line: that line shown here instead, live (what its preview card once offered).
-      !!id && !!editor.state.doc.nodeAt(pos)?.attrs.block && { label: "Show the line here", edits: true, data: "line-here", run: () => showLineHere(editor, pos) },
+      !!id && !!editor.state.doc.nodeAt(pos)?.attrs.block && { label: "Sync this line here", edits: true, data: "line-here", run: () => showLineHere(editor, pos) },
       // Spotify's two verbs, for the note it leads to, as one line, as every row's menu keeps them (row-menu.tsx "Queue").
       queue.length > 0 && { label: "Queue", data: "queue", run: () => undefined, sub: queue },
       !!id && { label: "Copy link", data: "copy-link", run: () => copyLink(id, label) },
@@ -452,8 +451,6 @@ export function clickedLines(editor: Editor, clicked: Clicked): Line[] {
         chime("noted")
       },
     },
-    // One drafted question from these words, kept or dropped beside the note (note-questions.tsx); the note itself is not changed.
-    questionsFit(editor.view.dom.closest<HTMLElement>("[data-pane]")?.dataset.pane ?? "") && { label: "Make a question", hint: "A draft from these words, to keep or drop", data: "question", run: () => makeQuestion(editor, from, to) },
     // Apple Intelligence on this Mac, the bar's Writing help (writing-help.tsx): not drawn on a Mac without it.
     helpLines(editor, from, to).length > 0 && { label: "Writing help", hint: "On this Mac", data: "writing-help", run: () => undefined, sub: helpLines(editor, from, to) },
     editor.isEditable && editor.extensionManager.extensions.some((one) => one.name === "highlight") && { label: "Highlight", data: "highlight", run: () => void editor.chain().focus().setTextSelection({ from, to }).toggleHighlight().run() },

@@ -127,8 +127,7 @@ const Foot = ({ side }: { side: 'left' | 'right' }): React.JSX.Element => (
 
 /**
  * The open tab's drawn shape: round top corners, straight sides and a small foot either side, one surface with what
- * it stands on (`--mf-tab` its fill, `--mf-tab-line` its hairline). Quick capture's glance tabs wear it too, standing
- * on the pill (box-glance.tsx), so a tab is one shape wherever the app draws one.
+ * it stands on (`--mf-tab` its fill, `--mf-tab-line` its hairline).
  */
 export const TabShape = (): React.JSX.Element => (
   // As wide as the tab's own place, as the other tabs' shapes are: drawn a quarter rem in from each side, its

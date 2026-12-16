@@ -60,12 +60,7 @@ export const worked = (focus: Focus, now = Date.now()): number =>
 /** Carried by Haligtree when its grabber is pressed (lib/carry.ts), as every floating card is. */
 const DRAG = { '--mf-drag': '1' } as CSSProperties
 
-/** When the screen last glowed: the bubble's beam keeps clear of it, never two lights at once. */
-let glowedAt = 0
-const glowScreen = (...args: Parameters<typeof window.api.glow>): void => {
-  glowedAt = Date.now()
-  window.api.glow(...args)
-}
+const glowScreen = (...args: Parameters<typeof window.api.glow>): void => window.api.glow(...args)
 
 /**
  * A session or timer over: light around the screen's edge and a sound, one
@@ -411,7 +406,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
   const tucked = notch > 0
   const top = tucked ? 0 : TOP
   const restH = tucked ? notch : REST
-  const bubble = settings?.focusBubble ?? 'circle'
+  // The bubble's one look: the dinosaur running along a line that fills with the session (the owner's, cut list #54).
   const rang = useRef<string | null>(null)
   // Hover told by the pointer itself: a window's drag area never reports it.
   const [hover, setHover] = useState(false)
@@ -650,25 +645,11 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
     chime('fold')
   }
 
-  // The gleam: now and then a light glides across the pill, so a session left
-  // running is not forgotten. Every 45 seconds, every 15 in the last minute
-  // and past the time; never under the pointer, nor hidden, nor while nobody
-  // is at the computer. Each one is a new key, which plays it once.
+  // The gleam: a light glides once round the pill as a nudge asks whether you are still at it. Each one is a new key,
+  // which plays it once.
   const [gleam, setGleam] = useState(0)
   const done = worked(focus, now)
   const left = focus.plannedMs ? focus.plannedMs - done : null
-  const gleamOn = !focus.pausedAt && settings?.sessionGleam !== false && !hover && !open
-  const urgent = left !== null && left <= 60_000
-  useEffect(() => {
-    if (!gleamOn) return
-    // Once soon after it settles, so the beam is seen as the session starts, then on its interval.
-    const first = setTimeout(() => !document.hidden && setGleam((n) => (n ? n : 1)), 3000)
-    const every = setInterval(() => {
-      if (document.hidden) return
-      void window.api.idleSeconds().then((idle) => idle < 60 && !document.hidden && Date.now() - glowedAt > 4000 && setGleam((n) => n + 1))
-    }, urgent ? 15_000 : 45_000)
-    return () => (clearTimeout(first), clearInterval(every))
-  }, [gleamOn, urgent])
 
   // This session's log, as it grows. A bare session (no task) has one too: only a timer, a break or rounds do not.
   const timer = !isSession(focus)
@@ -895,7 +876,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
   // The dinosaur beside the ring: along a line that fills with the session, or
   // running in place, hopping a cactus now and then. A session with no length
   // has no line to fill, so it only runs.
-  const along = bubble === 'progress' && share !== null
+  const along = share !== null
 
   // --- the log: a thought, maybe with a picture or a file, stamped now
   // A file that will not open (Apple Notes hands over a pointer into its own
@@ -1395,7 +1376,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
           event.preventDefault()
           const on = !!settings?.sessionTick
           void menuShown(window.api.focusMenu(on, !timer, focus.plannedMs !== null, focus.kind === 'break', !timer && !over, !timer && !bare && !onBreak && !practiceTarget)).then((picked) =>
-            picked === 'notch' || picked === 'free' ? void haligtree.setSettings({ pillSits: picked }).then(() => chime('tap')) : picked === 'abandon' ? abandon() : picked === 'finish' ? finishIt() : picked === 'early' ? end() : picked === 'extend' ? extend() : picked === 'end' ? void haligtree.cancelSession(focus.id).then(() => glowEnd('cancel'))
+            picked === 'abandon' ? abandon() : picked === 'finish' ? finishIt() : picked === 'early' ? end() : picked === 'extend' ? extend() : picked === 'end' ? void haligtree.cancelSession(focus.id).then(() => glowEnd('cancel'))
               : picked === 'tick' && haligtree.setSettings({ sessionTick: !on }).then(() => chime(on ? 'off' : 'on')))
         }}
         // Solid, whatever the theme: a glass theme's see-through colours let the
@@ -1431,11 +1412,6 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
             </motion.span>
           )}
         </AnimatePresence>
-        {/* At rest, the smoke is a few soft wisps drifting on the compositor:
-            the beam's own loop restyles thirty times a second, too much to
-            run all session, so it takes over only under the pointer, in the
-            first and last moments, and past the time. */}
-        {alive && !paused && !tucked && !onBreak && settings?.sessionSmoke !== false && <Wisps light={light} />}
         <motion.div
           ref={setInner}
           className="absolute top-0 left-1/2 w-[322px] -translate-x-1/2"
@@ -1470,14 +1446,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
                 Paused, it steps out: "Paused" needs the room, and the goal keeps its words. */}
             {/* A chip on the pill (+10 min, Go again) takes the track's room: the track gives way, never the goal,
                 which was cut to its first letter beside both (3 Dec, "r…"). The ring still shows how far along it is. */}
-            {bubble === 'saber' && !paused && !chipDue && (
-              // The lightsaber: its blade out as far as the session has gone, full at time up. A press goes through it to
-              // the bubble (its hum is for the app's own bars), and it is silent here: the end has its own sound.
-              <span className="pointer-events-none shrink-0">
-                <ProgressBar as="saber" silent value={share === null ? 0 : over ? 1 : share} label="The session so far" thick={3} duration={0} className="w-[64px]" />
-              </span>
-            )}
-            {bubble !== 'circle' && bubble !== 'saber' && !paused && !chipDue && (
+            {!paused && !chipDue && (
               <span className={`shrink-0 ${(over && !along) ? 'mf-bubble-still' : alive ? 'mf-bubble-run' : ''} ${over && along && alive ? 'mf-bubble-cheer' : ''}`}>
                 <ProgressBar as="dino" value={along ? (over ? 1 : share!) : 0} label="The session so far" duration={0} className={along ? 'w-[64px]' : 'w-[44px]'} />
               </span>
@@ -1518,7 +1487,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
           back to only the first moments, hover and the last minute), a step
           stronger once past the time, and full under the pointer, easing
           between them. It is the beam's own breathing. */}
-      {!tucked && <BorderBeam size="pulse-inner" colorVariant="mono" strength={over && !hover ? 0.3 : 0.4} css={SMOKE_EASE} brightness={light ? 0.5 : undefined} style={light ? ({ '--beam-stroke-opacity': 9, '--beam-inner-opacity': 0.75 } as CSSProperties) : undefined} duration={3.4} theme={surface} borderRadius={22} active={alive && !paused && stage === 'rest' && (hover || done < 8000 || last || (over && settings?.sessionSmoke !== false))} className="pointer-events-none absolute inset-0">
+      {!tucked && <BorderBeam size="pulse-inner" colorVariant="mono" strength={over && !hover ? 0.3 : 0.4} css={SMOKE_EASE} brightness={light ? 0.5 : undefined} style={light ? ({ '--beam-stroke-opacity': 9, '--beam-inner-opacity': 0.75 } as CSSProperties) : undefined} duration={3.4} theme={surface} borderRadius={22} active={alive && !paused && stage === 'rest' && (hover || done < 8000 || last)} className="pointer-events-none absolute inset-0">
         <div className="h-full w-full rounded-[22px]" />
       </BorderBeam>}
       </motion.div>
@@ -1853,31 +1822,6 @@ function Abandoned({ id, onDone }: { id: string; onDone: () => void }): React.JS
     <span data-abandoned role="status" {...wait} className="flex min-w-0 flex-1 items-center gap-2.5 pl-1.5">
       <span className="min-w-0 flex-1 truncate font-medium">Session abandoned<span className="font-normal text-muted-foreground">, not counted</span></span>
       <button type="button" onClick={undo} className={`${WORD_BUTTON} text-foreground`}>Undo</button>
-    </span>
-  )
-}
-
-/**
- * The idle smoke: three soft blots of light, already blurred by their own
- * gradients, drifting and breathing on transform and opacity alone, so the
- * compositor runs them with no work on the page. Faint, on purpose.
- */
-const WISPS = `@keyframes mf-wisp-a { 0%, 100% { transform: translate(-10%, 10%) scale(1); opacity: .5 } 50% { transform: translate(35%, -12%) scale(1.25); opacity: 1 } }
-@keyframes mf-wisp-b { 0%, 100% { transform: translate(20%, -8%) scale(1.15); opacity: .9 } 50% { transform: translate(-25%, 12%) scale(.9); opacity: .4 } }
-@keyframes mf-wisp-c { 0%, 100% { transform: translate(0, 6%) scale(.9); opacity: .4 } 50% { transform: translate(-30%, -10%) scale(1.2); opacity: .9 } }`
-export function Wisps({ light }: { light: boolean }): React.JSX.Element {
-  const ink = light ? 'rgb(60 60 60 / 0.07)' : 'rgb(255 255 255 / 0.07)'
-  const blot = (left: string, width: string, name: string, seconds: number): CSSProperties => ({
-    left, width, top: '-30%', height: '160%', background: `radial-gradient(closest-side, ${ink}, transparent)`,
-    animation: `${name} ${seconds}s ease-in-out infinite`, willChange: 'transform, opacity'
-  })
-  return (
-    // Along the pill's own band, its top 44px, so the island's open card is not smoked all over.
-    <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[44px] overflow-hidden rounded-[22px]">
-      <style>{WISPS}</style>
-      <span className="absolute" style={blot('2%', '38%', 'mf-wisp-a', 9)} />
-      <span className="absolute" style={blot('35%', '34%', 'mf-wisp-b', 11)} />
-      <span className="absolute" style={blot('62%', '36%', 'mf-wisp-c', 13)} />
     </span>
   )
 }

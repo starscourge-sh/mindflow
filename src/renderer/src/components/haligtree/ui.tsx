@@ -14,7 +14,6 @@ import { AnimatePresence, motion } from 'motion/react'
 import { clearOfFoot } from './blur-edge'
 import { byKeys, EASE, glides, glideWay, hush, shift, speak, speakAfter, still } from '@/lib/motion'
 import { ROWS_MOVING } from '@/lib/row-folds'
-import { stepTap } from '@/lib/haptics'
 import { detent, slotTicker } from '@/lib/proximity'
 import { Arrow } from './marks'
 import { InHand } from './carry'
@@ -27,9 +26,11 @@ import type { SuggestionListHandle } from '@/components/suggestion/suggestion-re
 import { useReading, useReadsIn, useSeen } from '@/lib/reads-in'
 import { useDecoded } from '@/lib/decoded'
 import { chime, quietFor, setVolume, soundOn, type Cue } from '@/lib/sound'
+import { stepTap } from '@/lib/haptics'
+import { Slider } from '@/components/ui/slider'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
-import { useStoredChoice, useStoredFlag } from '@/lib/use-stored-flag'
+import { useStoredChoice } from '@/lib/use-stored-flag'
 import { useDetailsShown } from '@/lib/reading'
 import { keyFor, useKeyChanges, withKeys } from '@/lib/keys'
 import { Kbd as ShadKbd, KbdGroup, TipText } from '@/components/ui/kbd'
@@ -60,7 +61,6 @@ import { chooseBackupFolder } from '@/lib/backups'
 import { useSaveTrouble } from '@/lib/save-trouble'
 import { Beam, beam, startWorking } from './beam'
 import type { AnimatedIconHandle, AnimatedIconProps } from '@/components/ui/types'
-import { Slider } from '@/components/ui/slider'
 import CheckedIcon from '@/components/ui/checked-icon'
 import InfoCircleIcon from '@/components/ui/info-circle-icon'
 import TriangleAlertIcon from '@/components/ui/triangle-alert-icon'
@@ -1120,9 +1120,6 @@ export function useListKeys(count: number, { onOpen, onEscape, enabled = true, o
     if (!same) showRow(row)
   }, [at]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Whether ↓ or ↑ walked into the list from its line since the line last had the caret or a word: only then are g g
-  // and G its ends. The first row is lit from the start (so ↵ works at once), and a name starting with G was eaten.
-  const walked = useRef(false)
   useEffect(() => {
     if (!enabled) return
     const onKey = (event: KeyboardEvent): void => {
@@ -1150,21 +1147,6 @@ export function useListKeys(count: number, { onOpen, onEscape, enabled = true, o
       }
       if ((chord && event.key === 'j') || (!inBox && !chord && (event.key === 'j' || event.key === 'ArrowDown'))) return move(at < 0 ? 0 : upDown ? upDown(at, 1) : at + across)
       if ((chord && event.key === 'k') || (!inBox && !chord && (event.key === 'k' || event.key === 'ArrowUp'))) return move(upDown && at >= 0 ? upDown(at, -1) : at - across)
-      // A list's own line (data-list-line: quick capture's glance line, box-glance.tsx): ↓ and ↑ walk the list from
-      // the line, the caret staying in it, and ↵ opens the row they reached unless the line took it first.
-      if (inBox && !chord && document.activeElement?.closest('[data-list-line]')) {
-        if (by && !event.shiftKey) return ((walked.current = true), move(at < 0 ? 0 : at + by * across))
-        // g g and G once ↓ has walked into the list and the line is empty: its first and last row, as every list's.
-        // Neither g is typed then; with words in the line, or before ↓, they are words.
-        const line = document.activeElement as HTMLInputElement | null
-        if (walked.current && at >= 0 && (event.key === 'g' || event.key === 'G') && !line?.value) {
-          event.preventDefault()
-          const end = listEnd(event)
-          if (end) move(end === 'last' ? count - 1 : 0)
-          return
-        }
-        if (event.key === 'Enter' && onOpen && at >= 0 && at < count) (event.preventDefault(), onOpen(at))
-      }
       if (inBox) return
       if (across > 1 && !chord && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) return move(at < 0 ? 0 : at + (event.key === 'ArrowRight' ? 1 : -1))
       const end = listEnd(event)
@@ -1179,12 +1161,8 @@ export function useListKeys(count: number, { onOpen, onEscape, enabled = true, o
       }
       if (event.key === 'Escape' && onEscape) onEscape()
     }
-    // A word typed, or the line taking the caret again (a tab picked, the box shown): no longer walked in.
-    const reset = (event: Event): void => void ((event.target as Element | null)?.closest?.('[data-list-line]') && (walked.current = false))
     window.addEventListener('keydown', onKey)
-    window.addEventListener('input', reset, true)
-    window.addEventListener('focusin', reset, true)
-    return () => (window.removeEventListener('keydown', onKey), window.removeEventListener('input', reset, true), window.removeEventListener('focusin', reset, true))
+    return () => window.removeEventListener('keydown', onKey)
   }, [enabled])
 
   return [at, setAt]
@@ -1981,7 +1959,7 @@ export function Toaster({ page }: {
     window.addEventListener('haligtree:wait', onWait)
     return () => window.removeEventListener('haligtree:wait', onWait)
   }, [])
-  // The stickies tidied down the right of the screen (⌃⌥⌘T, ⌘K, the menu bar, a
+  // The stickies tidied down the right of the screen (⌘K, the menu bar, a
   // sticky's right click), said in the one window main picks, with the way back.
   useEffect(() => window.api.onStickiesTidied((count) => {
     chime('gather')
@@ -3095,38 +3073,6 @@ function Tipped({ label, offset, side, handed: { ref: outer, ...handed } = {}, c
 }
 
 /**
- * Focus: everything but the thing you are on goes, until ⇧⌘F again. Each
- * window keeps its own; the parts that go are marked data-chrome.
- */
-export function useFocusMode(name: string): boolean {
-  const [on, setOn] = useStoredFlag(`focus:${name}`)
-  const now = useRef(on)
-  now.current = on
-  useEffect(() => void (document.documentElement.dataset.focus = on ? 'on' : 'off'), [on])
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent): void => {
-      if (!event.metaKey || !event.shiftKey || event.code !== 'KeyF') return
-      event.preventDefault()
-      // Heard as a switch, the way safe mode is.
-      chime(now.current ? 'off' : 'on')
-      setOn(!now.current)
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [])
-  return on
-}
-
-/** The way out of focus, small, in a corner. */
-export function FocusNote(): React.JSX.Element {
-  return (
-    <div className="pointer-events-none fixed right-4 bottom-4 z-30 hidden rounded-full bg-popover px-3 py-1 font-sans text-xs text-muted-foreground shadow [[data-focus=on]_&]:block">
-      Focus · ⇧⌘F to come back
-    </div>
-  )
-}
-
-/**
  * A picture in a grid or a list, whole in the first frame it is drawn: decoded before the page it is on first paints,
  * the page waiting a moment at most (lib/decoded.ts `useDecoded`), never loaded lazily or faded in. A grid or a list
  * that comes in after its page holds itself for its pictures the same way inside a `ReadsIn`. `ahead` false: a picture
@@ -3901,6 +3847,16 @@ export function Grows({ className, inner, children, ...rest }: { className?: str
     </div>
   )
 }
+
+/**
+ * The Journal's one place to write: a sheet a shade lighter than the page, its edges the banner's, a darker edge under
+ * the pointer and while you write. The Day's page, the Week's notes and every field of the Week, Month and Year pages
+ * wear it, with its name in WRITE_LABEL at its top (the owner, 15 Dec: "notice the differences in typing input areas").
+ * The words in it are set by `[data-write-box]` in main.css: one size, one plain placeholder, no ruled lines.
+ */
+export const WRITE_BOX = 'relative cursor-text rounded-2xl border bg-foreground/[0.035] px-5 pt-3 pb-2 transition-colors duration-200 hover:border-foreground/20 focus-within:border-foreground/30 focus-within:bg-foreground/[0.05]'
+/** A writing box's name, at its top: the Day's caption. */
+export const WRITE_LABEL = 'mb-1 text-sm text-muted-foreground'
 
 export const ISLAND = 'mf-island divide-y divide-border/60 overflow-hidden border bg-accent/25'
 const ISLAND_COMPACT = 'rounded-lg [&>*]:rounded-none [&>button]:w-full [&>textarea]:border-0 [&>textarea]:bg-transparent [&>textarea]:shadow-none [&>textarea]:focus-visible:ring-0 [&>input]:border-0 [&>input]:bg-transparent [&>input]:shadow-none [&>input]:focus-visible:ring-0'

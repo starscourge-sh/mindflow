@@ -78,7 +78,7 @@ export function KeptPanel({ onOpen, open, onRead, inFront }: { onOpen: (type: st
   const allPicked = items.length > 0 && items.every((one) => chosenSet.has(one.id))
   // The questions held in quick capture, so a question's menu says whether it shows there.
   const pinned = new Set(useLive(haligtree.pinnedQuestions, [] as Awaited<ReturnType<typeof haligtree.pinnedQuestions>>).map((one) => one.id))
-  // A study task for each one picked, linked to it, as "Study this" makes one.
+  // A study task for each one picked, linked to it, as "Plan to study it" makes one.
   const makeEach = (): void =>
     void makeTasks(chosen.flatMap((id) => {
       const item = all.find((one) => one.id === id)
@@ -110,7 +110,7 @@ export function KeptPanel({ onOpen, open, onRead, inFront }: { onOpen: (type: st
       turn: acted.length > 1 ? [] : [
         { label: 'Add a thought', keys: ';', run: () => setGlossing(item.id) },
         { label: item.prompt ? 'Change the question' : 'Test me on this', run: () => void ask('The question it answers', item.prompt ?? 'A question this answers', { action: item.prompt ? 'Change the question' : 'Test me on it' }).then((prompt) => { if (prompt) void haligtree.saveItem(item.id, { prompt }).then(() => toast('Now tested: it will come up in review')) }) },
-        { label: 'Study this', run: () => void ask('When will you study it?', 'e.g. read it again on Thursday', { action: 'Make the task' }).then((when) => { if (when) void makeTask({ item: item.id, text: `Study ${quoted(item.title, 200)} ${when}` }, 'A task, with this linked') }) }
+        { label: 'Plan to study it', run: () => void ask('When will you study it?', 'e.g. read it again on Thursday', { action: 'Make the task' }).then((when) => { if (when) void makeTask({ item: item.id, text: `Study ${quoted(item.title, 200)} ${when}` }, 'A task, with this linked') }) }
       ],
       page: () => article(acted.map((one) => one.id)),
       pick: selecting,

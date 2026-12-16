@@ -1,5 +1,4 @@
 import { dialog, ipcMain, webContents, type WebContents } from 'electron'
-import { unreached } from './outside'
 import { createHash } from 'crypto'
 import { readdir, realpath, stat } from 'fs/promises'
 import { basename, extname, isAbsolute, join } from 'path'
@@ -14,6 +13,7 @@ import { sourceOf } from './moment-source'
 import { daysInARow } from './study'
 import { awayDays } from './away'
 import { giphyFile, giphyList, giphyNow, giphyOne, giphyPick, giphyPinned, giphySearch, keepPins, warmGiphy } from './giphy'
+import { unreached } from './outside'
 
 /**
  * Celebrations: a small card for the rare milestones (a 100th capture, an

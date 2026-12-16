@@ -46,9 +46,9 @@ const capture = (n: number, part: Partial<CaptureMeta> & { label: string }): Cap
 export const exampleInbox = (): CaptureMeta[] => [
   capture(7, { kind: 'quote', label: 'It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife.', attribution: 'Jane Austen' }),
   capture(6, { kind: 'note', label: 'Frankenstein began as a ghost story, one wet summer by Lake Geneva' }),
-  capture(5, { kind: 'checkback', label: 'Decided: read Dune before the film. Check back after the first chapter' }),
+  capture(5, { kind: 'note', label: 'Decided: read Dune before the film. Check back after the first chapter' }),
   capture(4, { kind: 'word', label: 'Soliloquy: speaking your thoughts aloud, alone on stage' }),
-  capture(3, { kind: 'checkback', label: "Hermione's method for two weeks: read the chapter before the lecture" }),
+  capture(3, { kind: 'note', label: "Hermione's method for two weeks: read the chapter before the lecture" }),
   capture(2, { kind: 'link', label: 'The Rosetta Stone, found in 1799: one decree in three scripts', medium: 'Website' }),
   capture(1, { kind: 'note', label: 'Yoda never explains the Force. Maybe the best teachers show, then stop talking #writing' })
 ]
@@ -64,13 +64,6 @@ export const exampleDiscarded = (): CaptureMeta[] => [
 export const exampleArchived = (): CaptureMeta[] => [
   capture(2, { kind: 'note', label: 'Reading notes from the Hamlet course, spring term', archivedAt: minutesAgo(3000), status: 'resolved' }),
   capture(1, { kind: 'quote', label: 'To be, or not to be, that is the question', attribution: 'William Shakespeare', archivedAt: minutesAgo(6000), status: 'promoted' })
-]
-
-/** Lookups: words and terms waiting for a meaning. */
-export const exampleLookups = (): CaptureMeta[] => [
-  capture(3, { kind: 'word', label: 'Hubris', lookup: 'asked' }),
-  capture(2, { kind: 'word', label: 'Why does Gatsby watch the green light?', lookup: 'asked' }),
-  capture(1, { kind: 'word', label: 'Sonder', lookup: 'asked' })
 ]
 
 /** The reading queue: a gem, a page and a link, in the order you would read them. */
@@ -129,13 +122,6 @@ export const exampleIdeas = (): Item[] => [
   item(5, { tier: 'nugget', kind: 'quote', title: 'While thou livest, while it is in thy power, be good.', attribution: 'Marcus Aurelius, Meditations', mode: 'pushed' })
 ]
 
-/** Words: words you are learning, each a gem with its meaning that comes back in Review. */
-export const exampleWords = (): Item[] => [
-  item(1, { tier: 'nugget', kind: 'word', title: 'Hiraeth: a longing for a home you cannot return to, or that never was.', prompt: 'What is hiraeth?', dueAt: at(1) }),
-  item(2, { tier: 'nugget', kind: 'word', title: 'Petrichor: the smell of rain on dry earth.', prompt: 'What is petrichor?', dueAt: at(3) }),
-  item(3, { tier: 'nugget', kind: 'word', title: 'Soliloquy: a speech made alone, so we hear what a character really thinks.', prompt: 'What is a soliloquy?', dueAt: at(0) })
-]
-
 /** Writing: your own pages, built from ideas. */
 export const exampleWriting = (): Item[] => [
   item(1, { tier: 'article', title: 'What Frankenstein gets right about ambition', attribution: 'From 3 gems' }),
@@ -185,7 +171,7 @@ export const exampleMap = (): NoteMap => {
     node('darcy', 'Mr Darcy, misjudged', 'note'), node('bath', 'Visit Bath', 'todo'), node('ball', 'The Netherfield ball', 'note'),
     node('frank', 'Frankenstein', 'note'), node('nameless', 'The creature has no name', 'note', 'nugget'), node('ambition', 'What Frankenstein gets right about ambition', 'note', 'article'),
     node('hamlet', 'Hamlet', 'note'), node('waits', 'Why Hamlet waits', 'note', 'article'), node('soliloquy', 'Soliloquy', 'word'), node('mad', 'Is Hamlet mad?', 'note', 'question'),
-    node('dune', 'Decided: read Dune before the film', 'checkback'), node('fear', 'Naming a fear makes it smaller', 'quote', 'nugget'), node('yoda', 'Yoda shows, then stops talking', 'note'),
+    node('dune', 'Decided: read Dune before the film', 'note'), node('fear', 'Naming a fear makes it smaller', 'quote', 'nugget'), node('yoda', 'Yoda shows, then stops talking', 'note'),
     node('matrix', 'The Matrix', 'note'), node('pill', 'Red pill or blue pill?', 'note', 'nugget')
   ]
   const pairs: [string, string][] = [['austen', 'first'], ['austen', 'darcy'], ['first', 'darcy'], ['austen', 'bath'], ['austen', 'ball'], ['darcy', 'ball'],
@@ -202,4 +188,4 @@ export const exampleMap = (): NoteMap => {
 export const exampleCard = { prompt: 'Red pill or blue pill: which one does Neo take, and what does it cost him?', answer: 'The red. He wakes up in a pod, and the comfortable world he knew is gone for good. Cypher later wants it back: ignorance is bliss.', from: 'The Matrix (1999)' }
 
 /** The month's two fields, filled in. */
-export const exampleMonth = { season: 'The month I stopped waiting for permission', focus: 'Finish the Frankenstein essay; read in the mornings, not the evenings' }
+export const exampleMonth = { season: 'The month I stopped waiting for permission' }

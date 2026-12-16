@@ -2,7 +2,7 @@ import { createPortal } from 'react-dom'
 import { isLong } from '../../../../main/long-rule'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Editor } from '@tiptap/core'
-import { Copy, FolderInput, Hash, Link2, MessageCircleQuestion, Sparkles, UserRound, UserRoundPlus, UsersRound, VenetianMask, X } from 'lucide-react'
+import { Copy, FolderInput, Hash, Link2, Sparkles, UserRound, UserRoundPlus, UsersRound, VenetianMask, X } from 'lucide-react'
 
 import { call, haligtree } from '@/lib/haligtree'
 import { follow } from '@/lib/capture-links'
@@ -22,11 +22,9 @@ import { useHas } from '@/lib/needs'
 import { putTag } from './property-strip'
 import type { NoteOffers as Offers } from '../../../../main/offers'
 import { clip, cut, quoted, unquoted } from '../../../../main/clip'
-import { draftQuestions } from '../../../../main/note-questions'
 import { num, plural } from '../../../../main/dates'
 import { tagsIn } from '../../../../main/tag-words'
 import { tagsKept } from '../../../../main/property-tags'
-import { makeQuestions } from './note-questions'
 
 /**
  * One quiet offer under a note, from your own book (main/offers.ts, by shared
@@ -83,14 +81,13 @@ type Offer =
   | ({ kind: 'tag' } & Fit)
   | { kind: 'deck'; tag: string; language: string }
   | { kind: 'tags'; list: Fit[] }
-  | { kind: 'questions'; count: number }
 
 /** What × puts away, as "kind:target": for several at once, each of them, so none comes back for the note, alone or with others. */
 const idsOf = (offer: Offer): string[] =>
   offer.kind === 'people' ? offer.list.map((one) => `person:${one.name}`)
   : offer.kind === 'characters' ? offer.list.map((one) => `character:${one.name}`)
   : offer.kind === 'tags' ? offer.list.map((one) => `tag:${one.tag}`)
-  : offer.kind === 'name' || offer.kind === 'questions' ? [offer.kind]
+  : offer.kind === 'name' ? [offer.kind]
   : [`${offer.kind}:${'key' in offer ? offer.key : 'id' in offer ? offer.id : 'tag' in offer ? offer.tag : offer.name}`]
 
 /** The ticks of an offer of several, each by what × puts away. */
@@ -112,15 +109,6 @@ const listed = (names: string[], few = 3): string =>
 
 /** Ticks shown before "and N more": the rest one press away. */
 const FEW = 3
-
-/**
- * Study questions are offered for a note with enough in it (main/note-questions.ts), read from a copy of the
- * user's own book: of its 84 notes kept as rich text, none of the 75 under 80 words gave three drafts; two of
- * the seven of 150 words or more gave five (the long study notes). So: three drafts or more, 150 words or more,
- * and no card from it yet: offered on 2 of 84 notes there, never on a short one.
- */
-const QUESTIONS_WORDS = 150
-const QUESTIONS_DRAFTS = 3
 
 /** A note with no name of its own: no words in its first block (a picture, a recording) or a whole paragraph for a first line. */
 const unnamed = (editor: Editor): boolean => {
@@ -335,13 +323,6 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
         ...(tags.length > 1 ? [{ kind: 'tags' as const, list: tags }] : tags.map((one) => ({ kind: 'tag' as const, ...one }))),
       ]
       const fresh = (one: Offer): boolean => idsOf(one).every((each) => !gone.has(`${own}|${each}`))
-      // Study questions, after all of those (so drafted only when none of them would show), once a note (a capture)
-      // holds enough and has made no card yet.
-      if (on && key && !all.some(fresh) && !gone.has(`${own}|questions`) && text.split(/\s+/).length >= QUESTIONS_WORDS && !/\s::(\s|$)/m.test(text)) {
-        const count = draftQuestions(editor.getJSON()).length
-        const carded = count >= QUESTIONS_DRAFTS && (await call<{ captureId: string | null }[]>('items', 'card').catch(() => [])).some((one) => one.captureId === key)
-        if (count >= QUESTIONS_DRAFTS && !carded && live && turn === asked.current) all.push({ kind: 'questions', count })
-      }
       // Apple Intelligence, where the Mac has it: a name for a note that has none (ai-offers.tsx).
       // A note without a name is offered one first: it is how the note is found again.
       // A title too long to be a name, whatever its shape ("Confirmation bias: The tendency to search for…", the user,
@@ -583,16 +564,6 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
       if (putTag(editor, list)) (editor.commands.focus(), chime('noted'), toast(`Tagged ${listed(list.map((tag) => `#${tag}`))}`, () => editor.commands.undo()))
       done()
     }, 'tags')]
-  } else if (offer.kind === 'questions') {
-    icon = <MessageCircleQuestion className="size-4" />
-    lead = 'Make study questions from this?'
-    rest = `${plural(offer.count, 'question')} drafted from its own words, to keep or drop.`
-    // Offered once: made, it is not offered for this note again, as its × does, with the list's own sound alone.
-    actions = [{ label: 'Make them', data: 'questions', run: () => {
-      makeQuestions(editor.view.dom.closest('[data-pane]')?.getAttribute('data-pane') ?? '')
-      putAway(['questions'])
-      done()
-    } }]
   } else if (offer.kind === 'character') {
     icon = <VenetianMask className="size-4" />
     lead = `${offer.name} is a character in ${cut(offer.work, 60)}.`

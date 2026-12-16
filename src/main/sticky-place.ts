@@ -13,12 +13,7 @@ export type Inset = { left: number; top: number; right: number; bottom: number }
 /** Quick off the mark, then settling: most of the way at once. */
 export const outQuart = (t: number): number => 1 - (1 - t) ** 4
 export const outCubic = (t: number): number => 1 - (1 - t) ** 3
-/**
- * A sticky pointed at lifts, and sets down, in this long on this curve,
- * glass (its window rises) and paper (its card rises in the page) alike: the
- * page's CSS uses cubic-bezier(0.22, 1, 0.36, 1) over the same 240ms.
- */
-export const LIFT_MS = 240
+/** Out on a quint: fast, then settling. */
 export const outQuint = (t: number): number => 1 - (1 - t) ** 5
 /** Past the mark by a hair, then back: a thing set down settles rather than stopping dead. */
 export const settle = (t: number): number => {

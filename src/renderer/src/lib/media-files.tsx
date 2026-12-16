@@ -232,23 +232,6 @@ export function letGoSaid(src: string, what: 'Picture' | 'File', undoNote: () =>
   toast(leftNoteSaid(src, what), () => (undoNote(), chime('undo')), 'success', isKept(src) ? undefined : seeUnlinked)
 }
 
-/**
- * "Remove and move to the Bin": out of the note, and to the Bin unless another note still holds it (then it is said).
- * Undo puts it back in the note and takes it out of the Bin.
- */
-export async function binLetGo(src: string, what: 'Picture' | 'File', stillHere: boolean, undoNote: () => void): Promise<void> {
-  // The note's words saved first (main takes them in order), so main sees whether any note still holds it.
-  window.dispatchEvent(new Event('haligtree:flush'))
-  const said = stillHere ? null : await call<{ binned: boolean; others: number }>('media:bin-let-go', src)
-  if (!said?.binned) {
-    chime('off')
-    const others = said?.others ?? 0
-    return toast(stillHere ? `${what} removed here. The note holds it again further on, so it stays` : `${what} removed from the note. It stays in Files: ${plural(others, 'other note')} ${others === 1 ? 'holds' : 'hold'} it`, () => (undoNote(), chime('undo')))
-  }
-  binSound()
-  toast(`${what} removed and moved to the Bin`, () => void call('media:unbin', [src]).then(() => (undoNote(), chime('undo'))), 'success', seeTheBin)
-}
-
 /** "Move all to the Bin" on Unlinked: every attachment no note holds, one notice and one Undo for them all. */
 export async function binUnlinked(): Promise<void> {
   const binned = await call<string[]>('media:bin-unlinked')

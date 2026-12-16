@@ -587,14 +587,6 @@ $mf-themes: (
   --mf-highlight-weight: 42%;
 }
 
-/* "Rich" highlights: the same colours, fuller, still read through. */
-:root[data-highlights="rich"] {
-  --mf-highlight-weight: 58%;
-}
-:root[data-highlights="rich"]:not([data-light]) {
-  --mf-highlight-weight: 70%;
-}
-
 /* A chip's words on its own colour (a tag, a lit word), set by lightness so
    they always read (4.5:1, qa/chip-contrast.mjs). "Soft": the colour's wash,
    its words the colour made dark (a light page) or light (a dark one). "Rich":
@@ -613,12 +605,5 @@ $mf-themes: (
   /* A softer wash than a highlight's on a dark page: bright theme colours (Dracula's yellow) left near-white words too little to stand off. */
   @each $name in ("gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red") {
     --mf-chip-bg-#{$name}: color-mix(in srgb, var(--tt-color-text-#{$name}) 30%, transparent);
-  }
-}
-/* After the dark page's softer wash, so "Rich" stays solid there too. */
-:root[data-highlights="rich"] {
-  @each $name in ("gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red") {
-    --mf-chip-bg-#{$name}: oklch(from var(--tt-color-text-#{$name}) 0.46 min(c, 0.16) h);
-    --mf-chip-ink-#{$name}: oklch(0.98 0 0);
   }
 }

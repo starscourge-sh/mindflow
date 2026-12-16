@@ -299,22 +299,22 @@ const GLOSS_FEW = 20
 /**
  * Every gloss on it, newest first and dated: the history of your thinking
  * about one item, in a detail panel. One written by AI says so, so it never
- * passes for your own words.
+ * passes for your own words. Only where the thought bar is not under the page: with the bar there, its history (the
+ * clock) is the one list, never the same thoughts behind two doors (cut list #108).
  */
-export function GlossTimeline({ id }: { id: string }): React.JSX.Element {
+export function GlossTimeline({ id }: { id: string }): React.JSX.Element | null {
   const glosses = useLive(() => haligtree.glosses(id), [] as Gloss[], [id])
   // A note thought about for years opens on its newest few; the rest wait under "Show more".
   const few = useShowMore(glosses, GLOSS_FEW, id)
   // The composer under the page takes new ones, and the ; key, when it is there.
   const composed = useComposed(id)
   useGlossKey(id, !composed)
+  if (composed) return null
   return (
     <Island compact name="Thoughts on this note" filled={glosses.length > 0} title={<span className="flex items-baseline gap-1.5"><Term>Thoughts on this note</Term> {glosses.length > 0 && <Rolling text={glosses.length} className="font-normal text-muted-foreground tabular-nums" />}</span>}>
-      {!composed && (
-        <div className="px-2 py-1.5">
-          <GlossLine id={id} latest={false} placeholder="Why you kept it, or where you disagree" />
-        </div>
-      )}
+      <div className="px-2 py-1.5">
+        <GlossLine id={id} latest={false} placeholder="Why you kept it, or where you disagree" />
+      </div>
       {/* None yet: what one looks like, faint and plainly an example, never kept. */}
       {!glosses.length && !unloaded(glosses) && (
         <Tip label="A thought is a dated line on this note. They pile up, newest first, so you can see your mind change">

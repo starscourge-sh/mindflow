@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { answerInNote, draftFromWords, draftQuestions, givesAway, noteText } from '../src/main/note-questions.ts'
+import { answerInNote, draftQuestions, givesAway, noteText } from '../src/main/note-questions.ts'
 
 // A note as the editor keeps it (TipTap's JSON).
 const text = (words: string, bold = false) => ({ type: 'text', text: words, ...(bold ? { marks: [{ type: 'bold' }] } : {}) })
@@ -92,15 +92,4 @@ test('a long note is read only as far as it needs: a million letters drafted at 
   const at = performance.now()
   draftQuestions(big)
   assert.ok(performance.now() - at < 3000)
-})
-
-test('words picked in a note: a definition, a gap in their sentence, or a line to finish', () => {
-  assert.equal(draftFromWords('A sonnet is a poem of fourteen lines.')?.question, 'What is a sonnet?')
-  const gap = draftFromWords('fourteen', 'A sonnet has fourteen lines and a turn near the end.')
-  assert.equal(gap?.question, 'Fill the gap: A sonnet has _____ lines and a turn near the end.')
-  assert.equal(gap?.answer, 'fourteen')
-  const line = draftFromWords('The unexamined life is not worth living for a man.')
-  assert.equal(line?.rule, 'line')
-  assert.ok(line && line.question.startsWith('Finish the line: “The unexamined'))
-  assert.equal(draftFromWords(''), null)
 })

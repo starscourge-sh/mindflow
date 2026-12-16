@@ -1,4 +1,3 @@
-import { FloatingSwitch } from './tab-chips'
 import { YearOfAnswers } from './journal'
 import { HabitGrid } from './habits'
 import { Children, useEffect, useState, type ReactNode } from 'react'
@@ -21,9 +20,7 @@ import { WRAP_ROW, openWrap } from './wrap-story'
 import { FocusSections, GoalSection, HabitSections, TagSection, hourSaid, timeSaid } from './focus-stats'
 import { PracticeStats } from './practices-view'
 import { PageContents } from './page-contents'
-import { TabChips } from './tab-chips'
 import { ReadsIn } from '@/lib/reads-in'
-import { useStepped } from '@/lib/nav'
 import { UsageSections } from './usage-stats'
 import { dayjs, monthName, num, plural, wrapNow } from '../../../../main/dates'
 import { quoted } from '../../../../main/clip'
@@ -166,18 +163,40 @@ function MetSection({ counts, span }: { counts: Counts; span: string }): React.J
   )
 }
 
+/**
+ * Stats is "At a glance" alone: today and this week. This calendar month's figures and this calendar year's are at the
+ * foot of the Month and Year pages (SpanFigures), where the month and the year already are (cut list #68).
+ */
 export function StatsView({ recap: asked }: { recap?: string }): React.JSX.Element {
   const stats = useLive(haligtree.stats, null as Stats | null)
-  // The focus timer turned off (Settings, Tasks): no focus sections.
-  const focusTools = useFocusTools()
   // The column, for the contents beside it to read.
   const [column, setColumn] = useState<HTMLDivElement | null>(null)
   // The one recap of a span is its digest (work list 303): asked for a recap (⌘K, the menu), it opens over the window, once.
   useEffect(() => void ((asked === 'year' || asked === 'month') && openWrap(wrapNow(asked))), [asked])
-  // Which page of Stats, each one span: today and this week, this calendar month, this calendar year.
-  const [part, setPart] = useState<Part>(asked === 'month' || asked === 'year' ? asked : 'now')
-  useStepped(part, setPart)
   if (!stats) return <Page title="Stats" waiting><div /></Page>
+  return (
+    <Page title="Stats" beside={(box) => <PageContents page={column} scroller={box} label="Sections on this page" />} actions={(
+      // The week's one recap, its digest, on the bar's right where every page keeps its own actions (work list 303).
+      <span data-stats-recap className="flex items-center gap-1">
+        <Button variant="ghost" size="sm" data-stats-digest={wrapNow('week')} onClick={() => openWrap(wrapNow('week'))}><BookOpen className="size-3.5" /> {WRAP_ROW.week}</Button>
+        <MenuRows><FoldItem icon={BookOpen} label={WRAP_ROW.week} onSelect={() => openWrap(wrapNow('week'))} /></MenuRows>
+      </span>
+    )}>
+      <div ref={setColumn} className="list-edge max-w-[62ch] pb-20"><Figures part="now" stats={stats} /></div>
+    </Page>
+  )
+}
+
+/** This calendar month's or year's figures, at the foot of the Month or Year page (once Stats' "Your month" and "Your year"). */
+export function SpanFigures({ span }: { span: 'month' | 'year' }): React.JSX.Element | null {
+  const stats = useLive(haligtree.stats, null as Stats | null)
+  if (!stats) return null
+  return <div data-span-figures={span} className="list-out mt-10"><Figures part={span} stats={stats} /></div>
+}
+
+function Figures({ part, stats }: { part: Part; stats: Stats }): React.JSX.Element {
+  // The focus timer turned off (Settings, Tasks): no focus sections.
+  const focusTools = useFocusTools()
 
   const { today, week, month, year } = stats.spans
   const change = stats.lastWeek ? Math.round(((week.captures - stats.lastWeek) / stats.lastWeek) * 100) : null
@@ -219,20 +238,9 @@ export function StatsView({ recap: asked }: { recap?: string }): React.JSX.Eleme
   const tags = Object.entries(stats.tagsMonth).sort((a, b) => b[1] - a[1]).slice(0, 3)
   const yearLead = strongest([{ n: year.captures, one: 'capture', many: 'captures' }, { n: year.gems, one: 'gem kept', many: 'gems kept' }, { n: year.pages, one: 'page written', many: 'pages written' }])
   const yearParts = nonZero([{ n: year.captures, one: 'capture', many: 'captures', label: 'Captures' }, { n: year.gems, one: 'gem kept', many: 'gems kept', label: 'Gems kept' }, { n: year.terms, one: 'term kept', many: 'terms kept', label: 'Terms kept' }, { n: year.pages, one: 'page written', many: 'pages written', label: 'Pages written' }, { n: year.reviews, one: 'card reviewed', many: 'cards reviewed', label: 'Reviews' }])
-  const digest = part === 'month' ? { label: WRAP_ROW.month, id: wrapNow('month') } : part === 'year' ? { label: WRAP_ROW.year, id: wrapNow('year') } : { label: WRAP_ROW.week, id: wrapNow('week') }
 
   return (
-    <Page title="Stats" beside={(box) => <PageContents key={part} page={column} scroller={box} label="Sections on this page" />} actions={(
-      // The span's one recap, its digest, on the bar's right where every page keeps its own actions (work list 303).
-      <span data-stats-recap className="flex items-center gap-1">
-        <Button variant="ghost" size="sm" data-stats-digest={digest.id} onClick={() => openWrap(digest.id)}><BookOpen className="size-3.5" /> {digest.label}</Button>
-        <MenuRows><FoldItem icon={BookOpen} label={digest.label} onSelect={() => openWrap(digest.id)} /></MenuRows>
-      </span>
-    )} lead={
-      // Each tab one span; on the bar's left, where every page keeps its tabs, in one place whichever is picked.
-      <div data-list-tabs className="flex shrink-0" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink))' }}><FloatingSwitch><TabChips name="stats" float tabs={[{ value: 'now', label: 'At a glance', tip: 'Today and this week' }, { value: 'month', label: 'Your month', tip: `${monthName(dayjs().month())} so far` }, { value: 'year', label: 'Your year', tip: `${dayjs().year()} so far` }] as { value: Part; label: string; tip: string }[]} value={part} onChange={setPart} /></FloatingSwitch></div>
-    }>
-      <div ref={setColumn} className="list-edge max-w-[62ch] pb-20">
+      <>
         {/* Each page of Stats drawn whole once its parts are read, never a part popping in after the rest. */}
         <ReadsIn key={part} className="contents">
         {part === 'now' ? <>
@@ -253,7 +261,7 @@ export function StatsView({ recap: asked }: { recap?: string }): React.JSX.Eleme
 
         <WritingSection />
         <KeptCard />
-        <StudySection brief />
+        <StudySection />
         {/* What reading in the reader really was: finished or left part way, and what it turned into. */}
         <ReadingSections />
 
@@ -412,7 +420,6 @@ export function StatsView({ recap: asked }: { recap?: string }): React.JSX.Eleme
 
         </>}
         </ReadsIn>
-      </div>
-    </Page>
+      </>
   )
 }

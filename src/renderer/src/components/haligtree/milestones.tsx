@@ -497,8 +497,8 @@ const ROOM = LOW + SWELL + 2
  * three or four bands of months, never squeezing a day. Pointed at, a day
  * says which it is; clicked, it opens or is marked; right-clicked, it can be marked.
  */
-/** A year's months as the Journal's Year knows them: each one's season of life and focus, and the way into its page. */
-export type YearMonths = { said: Record<string, { season?: string; focus?: string }>; onOpen: (month: string) => void }
+/** A year's months as the Journal's Year knows them: each one's story, and the way into its page. */
+export type YearMonths = { said: Record<string, { season?: string }>; onOpen: (month: string) => void }
 
 export function YearMarks({ year, onOpenDay, months }: { year: string; onOpenDay?: (day: string) => void; /** Given, each month's word under the strokes opens its page and says its name (the Journal's Year). */ months?: YearMonths }): React.JSX.Element {
   const all = useMilestones(`${year}-01-01`, `${year}-12-31`)
@@ -716,7 +716,7 @@ function MonthWays({ year, first, count, xOf, endOf, width, pan, months }: {
         if (month > thisMonth) {
           return <span key={month} data-year-month={month} data-year-month-ahead className="absolute top-0 text-[0.6471rem] leading-4 text-muted-foreground" style={{ left }}>{short}</span>
         }
-        const tip = `${said?.season ? `${full}: ${said.season}` : now ? `${full}: open it to give it a name` : `Open ${full}'s page`}${said?.focus ? `. Focus: ${said.focus}` : ''}`
+        const tip = `${said?.season ? `${full}: ${said.season}` : now ? `${full}: open it to give it a name` : `Open ${full}'s page`}`
         return (
           <Tip key={month} label={tip}>
             <button type="button" data-year-month={month} data-year-month-named={said?.season ? '' : undefined} aria-current={now ? 'date' : undefined}

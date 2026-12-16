@@ -30,7 +30,7 @@ function label(places: Place[]): HTMLElement {
 }
 
 /**
- * A line of this note shown live in other notes ("Copy and sync" in its block menu) wears the synced block's quiet
+ * A line of this note shown live in other notes ("Copy as synced" in its block menu) wears the synced block's quiet
  * panel here too, with the notes it is in named after it, each a click away. Asked once as the note opens: a copy
  * pasted elsewhere is seen the next time this note is.
  */

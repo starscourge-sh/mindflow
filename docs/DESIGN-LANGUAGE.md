@@ -134,6 +134,9 @@ screen in the app, use its parts, and add the new part here in the same change.
   islands at `rounded-sm` (`POP_ISLANDS`). Inside a page, use `IslandRow` (`px-4 py-2.5`, name `text-body`, a note under it
   in `text-meta` quiet ink). An action among a popover's rows (“Copy link”) is a `PanelAction` (`ui.tsx`): a 14px icon, its
   name, `px-2 py-1.5`, the accent wash on hover.
+- A place to write in the Journal (the Day's page, the Week's notes, every field of the Week, Month and Year) is one
+  `WRITE_BOX` (`ui.tsx`) with `data-write-box`, its name at its top in `WRITE_LABEL`: never a bare editor, dashed lines
+  or italic examples beside it. Fields stand a step apart (`gap-3`) on the page's box edge, never inside an island.
 - Every popover and panel groups its rows in islands; a bare run of rows reads dry. A gap or a divider between groups needs a
   one-line reason; no reason, no gap.
 - `SectionHead` (`ui.tsx:3519`) heads a section on a page that holds several kinds of thing.

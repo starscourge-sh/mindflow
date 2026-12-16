@@ -4,10 +4,10 @@
 // own lists are only read to check what the screen says (how many, which kind).
 //
 // The pages and tabs it reaches, and what it does on each (the inventory's "Reading and keeping" share):
-//   the Terms and Check backs pages (from "What Haligtree can do" › "Try it": the other four kind pages, Notes, Tasks,
-//   Quotes and Links, have no way in at all, and the Inbox has no kind chips) · Inbox as tiles (Display › Small grid) · Tidy and Decide passes · Sort out the Inbox ·
+//   the Terms page (from "What Haligtree can do" › "Try it": the other four kind pages, Notes, Tasks,
+//   Quotes and Links, have no way in at all, and the Inbox has no kind chips) · Inbox as tiles (Display › Small grid) · Tidy and Decide passes ·
 //   Read through (a row's "Read") · a note over the page · the Queue and its reader · Feed › Reading, Liked ·
-//   Questions › Answered, Looked up, Words · Gems as a grid · Sources as a grid · Archive › People and works · Tags list · Map · What's new ·
+//   Questions › Answered, Words · Gems as a grid · Sources as a grid · Archive › People and works · Tags list · Map · What's new ·
 //   Writing › a folder's Notes and Questions tabs · Files › Documents, Audio, Table · an EPUB in the reader ·
 //   "Open anything here".
 //   qa/run-one.sh out-x keep-walk
@@ -139,9 +139,9 @@ const openIn = async (row, label) => {
 }
 
 try {
-  // ---------- 2. The kind pages that still have a way in: "What Haligtree can do" › Show me ----------
-  await chapter('Terms and Check backs pages', async () => {
-    for (const [power, view, label, group] of [['glossary', 'kind:word', 'Terms', 'Remembering'], ['checkback', 'kind:checkback', 'Check backs', 'Tasks and time']]) {
+  // ---------- 2. Terms: "What Haligtree can do" › Show me lands on the Inbox, whose folds part them by kind (cut list #66; Check backs are reminders now, #6) ----------
+  await chapter('Terms in the Inbox', async () => {
+    for (const [power, view, label, group] of [['glossary', 'inbox', 'Terms', 'Remembering']]) {
       await cmdk('What Haligtree can do')
       await wait(600)
       check(`⌘K opens "What Haligtree can do"`, (await page()) === 'powers', await said())
@@ -163,12 +163,9 @@ try {
       await card.scrollIntoViewIfNeeded().catch(() => {})
       await card.locator('button[aria-label="Try it"]').first().click()
       await wait(1600)
-      check(`"Try it" on ${label} opens its page`, (await page()) === view, await said())
-      const ids = await rows()
-      const kinds = await h.evaluate((ids) => window.api.captures.list().then((list) => ids.map((id) => list.find((one) => one.id === id)?.kind)), ids)
-      check(`the ${label} page lists only ${label.toLowerCase()}`, ids.length > 0 && kinds.every((one) => one === view.slice(5)), `${ids.length}: ${[...new Set(kinds)].join(',')}`)
+      check(`"Try it" on ${label} opens the Inbox`, (await page()) === view, await said())
       await h.keyboard.press('Escape'); await wait(500)
-      reached.add(view)
+      reached.add(`${view}:${power}`)
     }
   })
 
@@ -232,22 +229,6 @@ try {
       check(`${aria}: Esc puts the pass away`, !(await anyDialog()).includes(aria))
       reached.add(aria)
     }
-  })
-
-  // ---------- 5. Sort out the Inbox ----------
-  await chapter('Sort out the Inbox', async () => {
-    const found = await cmdk('Sort out the Inbox', 'Sort out the Inbox')
-    check('⌘K has "Sort out the Inbox"', found)
-    const up = await waitFor(() => h.locator('[data-sort-out="inbox"]').isVisible(), 4000)
-    check('it opens "Sort this out: your Inbox"', up, await said())
-    if (up) {
-      const lines = await h.locator('[data-sort-out="inbox"] [data-sort-row]').count()
-      check('it lists the Inbox, a line a capture', lines > 0, lines)
-      check('it has its gentle timer', (await h.locator('[data-sort-out="inbox"] [data-sort-timer]').count()) === 1)
-      await h.keyboard.press('Escape'); await wait(600)
-      check('Esc closes it, nothing moved', !(await h.locator('[data-sort-out="inbox"]').isVisible().catch(() => false)))
-    }
-    reached.add('sort-out')
   })
 
   // ---------- 6. Read through: a row's "Read" ----------
@@ -339,18 +320,6 @@ try {
     await like.scrollIntoViewIfNeeded().catch(() => {})
     await like.click(); await wait(800)
     check('the heart on a post fills in', (await like.getAttribute('aria-pressed')) === 'true')
-    await glideCheck('feed', 'reading', 'Feed › Reading')
-    check('Feed › Reading is on', await chipOn('feed', 'reading'))
-    const pages = await h.locator('[data-reading-row]').count()
-    const said1 = await h.locator('[data-reading-count]').innerText().catch(() => '')
-    check('Reading lists pages to read, or says how to get one', pages > 0 || (await h.locator('[data-reading-empty], [data-reading-none]').count()) > 0, said1)
-    if (pages) {
-      await h.locator('[data-reading-row]').first().click(); await wait(1200)
-      check('a page in Reading opens to read', (await h.locator('[data-reading-actions]').count()) > 0 || (await anyDialog()).length > 0, await said())
-      await h.keyboard.press('Escape'); await wait(700)
-    }
-    await footClear('Feed › Reading')
-    reached.add('feed:reading')
     await glideCheck('feed', 'liked', 'Feed › Liked')
     check('Feed › Liked is on', await chipOn('feed', 'liked'))
     const liked = await h.locator('[data-liked-row]').count()
@@ -361,12 +330,12 @@ try {
     reached.add('feed:liked')
   })
 
-  // ---------- 10. Questions › Answered, Looked up, Words ----------
+  // ---------- 10. Questions › Answered, Words (Looked up folded into Words, cut list #69) ----------
   await chapter('Questions tabs', async () => {
     await keys('g', 'h')
     check('G H opens Questions', (await page()) === 'questions', await said())
     await footClear('Questions')
-    for (const [value, label] of [['answered', 'Answered'], ['looked', 'Looked up'], ['words', 'Words']]) {
+    for (const [value, label] of [['answered', 'Answered'], ['words', 'Words']]) {
       await glideCheck('questions', value, `Questions › ${label}`)
       check(`Questions › ${label} is on`, await chipOn('questions', value), await said())
       const ids = await rows()
@@ -378,7 +347,7 @@ try {
     }
     // ⌘Z after nothing changes nothing, and Esc leaves you on the page.
     await h.keyboard.press('Escape'); await wait(400)
-    check('Esc on a list stays on Questions', (await page()) === 'questions' || (await page()) === 'lookups')
+    check('Esc on a list stays on Questions', (await page()) === 'questions')
   })
 
   // ---------- 11. Gems as a grid, Sources as a grid ----------
@@ -699,7 +668,8 @@ try {
 
   await chapter("What's new", async () => {
     const found = await cmdk("What's new")
-    check("⌘K \"What's new\" opens it", found && (await page()) === 'whatsnew', await said())
+    // A tab of What Haligtree can do now (cut list #122), not a page of its own.
+    check("⌘K \"What's new\" opens What Haligtree can do on its \"What's new\" tab", found && (await page()) === 'powers' && (await h.locator('[data-powers-tab="What\'s new"]').count()) === 1, await said())
     const releases = await h.locator('[data-release-page]').count()
     check("What's new lists the releases, each dated", releases > 0 && (await h.locator('[data-release-page][data-day]').count()) === releases, releases)
     // No line under a release's title that only says its first headings again, joined (with their capitals mid-line).
@@ -710,11 +680,6 @@ try {
       return [...page.querySelectorAll('p')].filter((one) => !one.closest('[data-news]')).map((one) => one.textContent.trim()).find((text) => heads.filter((head) => head && text.includes(head)).length >= 2) ?? ''
     })
     check("What's new: no line under the title repeats the headings below it", echo === '', echo)
-    const months = h.locator('[data-month]:not([disabled])')
-    if ((await months.count()) > 1) {
-      await months.nth(1).click(); await wait(900)
-      check('a month on the side scrolls to it', (await months.nth(1).getAttribute('aria-current')) === 'true')
-    }
     reached.add('whatsnew')
   })
 

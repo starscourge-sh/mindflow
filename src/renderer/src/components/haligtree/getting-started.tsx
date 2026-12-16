@@ -19,13 +19,13 @@ import { APP_NAME } from '../../../../main/name'
  * ("2 of 6"): the three firsts that show what Haligtree is for (catch a thought
  * from anywhere, keep it, have it come back), then your first space, your
  * notes from the app you came from (only if you said one Haligtree can bring
- * things in from), a goal, and the tour (its card counts its own stops; a number here said “five” beside the shelf's “1 of 6”). Each ticks itself from
+ * things in from), and a goal. Each ticks itself from
  * what is really there (the main process reads the data). Each row does its
  * step, or takes you to where it is done. All of them, and it celebrates
  * once, then says Done and goes three days later. Hidden from its ··· menu;
  * back from Settings.
  */
-type Step = { id: 'catch' | 'keep' | 'review' | 'space' | 'import' | 'goal' | 'tour'; label: string; keys?: string }
+type Step = { id: 'catch' | 'keep' | 'review' | 'space' | 'import' | 'goal'; label: string; keys?: string }
 const BASE: Step[] = [
   { id: 'catch', label: 'Catch a thought from any app', keys: '⌘.' },
   { id: 'keep', label: 'Save one from your Inbox as a gem, to see it again', keys: 'P' },
@@ -38,8 +38,7 @@ function stepsFor(setup: Setup | null): Step[] {
     ...BASE,
     { id: 'space', label: setup?.space ? `Your first tag: #${setup.space}` : 'Pick your first #tag, for a project or a course' },
     ...(from && from !== 'Other files' ? [{ id: 'import' as const, label: `Bring your notes from ${from}` }] : []),
-    { id: 'goal', label: 'Set a goal' },
-    { id: 'tour', label: 'Take the tour of where things are' }
+    { id: 'goal', label: 'Set a goal' }
   ]
 }
 export const LINGER = 3 * 86400000
@@ -93,7 +92,6 @@ export function GettingStarted({ onOpen, onView }: { onOpen: (type: string, id: 
     if (step.id === 'space') return (onView('tags'), toast('Write a #tag in any note, and it has its own page here.', undefined, 'info'))
     if (step.id === 'import') return setImporting(true)
     if (step.id === 'goal') return onView('goals')
-    if (step.id === 'tour') return void window.dispatchEvent(new CustomEvent('haligtree:tour-stops'))
     // Review asks only about what has a question: with none due yet, the newest
     // idea opens, to be given one.
     if (await haligtree.dueCount()) return onView('review', ':today')

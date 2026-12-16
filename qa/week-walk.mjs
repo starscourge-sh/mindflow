@@ -2,17 +2,17 @@
 // An everyday user's week on one book, through the screen (the owner, 13 Dec: "there are a lot of pages on haligtree, so
 // id hate to find out you are barely testing much of them"). Sunday evening, as the week's planning, doing and closing
 // all meet: they start a project and plan it as a list and a board, set a someday goal and move it to On ice and
-// Ended, put an appointment on the Calendar's Day, sort a task in the Eisenhower matrix, tick tasks off, rate a note
-// and find it in "Everything rated", run a practice, close the day and close the week, then look back: the Month's
+// Ended, put an appointment on the Calendar's Day, sort a task in the Eisenhower matrix, tick tasks off,
+// run a practice, close the day and close the week, then look back: the Month's
 // and Year's pages, Stats' three tabs, Recent and the history panel. Every step is a click, a key or ⌘K; nothing is
 // set up behind the app's back (reading the book to check is fine).
 //
 // Pages and tabs it reaches, and the one thing done on each: Projects (new project), one project (tasks added),
 // its List and Board (a section added), Goals › Someday, On ice, Ended (a goal moved through them), Calendar › Day (an
-// event made with N), the Eisenhower matrix (a card sent to Plan with 2), Everything rated (a note rated), Practices
+// event made with N), the Eisenhower matrix (a card sent to Plan with 2), Practices
 // (a practice started and ended), Close the day (a task sent to tomorrow, the frog picked, the day's line kept),
 // Close the week (a task moved on, the summary and next week's one thing), Journal › Month (its season named) and
-// Year (that name read back, the month opened from it), Stats › At a glance, Your month, Your year (switched, the
+// Year (that name read back, the month opened from it), Stats at a glance (the
 // day's ticks counted), Recent (opened from) and the history panel (⌥⌘Y, opened from, closed); the Week's page (Hal AI's
 // draft kept once, @ in People finding a person, the banner fitting a long summary, the caught cards named).
 // Names: a long note's offered name in its own case; Settings › Writing › “Rename the long ones I have…” left mid-run
@@ -246,26 +246,6 @@ try {
     // the day sent on, leaving "What moves on" empty (the 14 Dec run).
     await h.getByPlaceholder(/^Add a task/).first().click(); await h.keyboard.type('Finish packing the kitchen'); await h.keyboard.press('Enter'); await wait(1000)
     await h.keyboard.press('Escape'); await wait(300)
-  })
-
-  // ---- A gem rated, then found in "Everything rated".
-  await chapter('Everything rated', async () => {
-    await cmdk('Everything rated', 'Everything rated')
-    const before = await countSaid()
-    const empty = await h.locator('[data-rated-empty]').innerText().catch(() => null)
-    // Empty, it says where the gauge is: on gems and on notes from a book or a person, never "any note" (1198f0794).
-    check('Everything rated: from ⌘K; empty, it says the gauge is on gems, not on any note', Number.isFinite(before) || (!!empty && /gem/.test(empty) && !/any note/.test(empty)), JSON.stringify({ before, empty }))
-    await cmdk('gems', 'Go to Gems')
-    const first = h.locator('[data-page] button[data-row]').first()
-    const title = (await first.innerText()).split('\n')[0].trim()
-    await first.click(); await wait(1500)
-    await h.locator('[data-rate-it]').first().click(); await wait(500)
-    await h.locator('[data-score="6"]').first().click(); await wait(900)
-    await h.locator('[data-rate-it]').first().click(); await wait(500)
-    await h.locator('[data-everything-rated]').first().click(); await wait(1400)
-    const after = await countSaid()
-    const under = await h.evaluate(() => document.querySelector('[data-rated-score="6"]')?.innerText ?? '')
-    check('Everything rated: a gem given 6 from its gauge is listed under 6, the count one up', under.includes(title.slice(0, 20)) && after === (Number.isFinite(before) ? before : 0) + 1 && (await pageId()) === 'rated', JSON.stringify({ title, before, after, under: under.slice(0, 200) }))
   })
 
   // ---- A practice from ⌘K, ended from the focus pill.
@@ -517,6 +497,22 @@ try {
     await h.waitForSelector('[data-week-caught] button[data-nav]', { timeout: 6000 }).catch(() => {})
     const feet = await h.evaluate(() => [...document.querySelectorAll('[data-week-caught] button[data-nav]')].map((one) => one.innerText.trim().split('\n').at(-1)))
     check("Week's page: each card caught this week says what it is and its day, not only \"today\"", feet.length > 0 && feet.every((one) => / · /.test(one) && !/^(today|yesterday)$/i.test(one)), JSON.stringify(feet.slice(0, 6)))
+    // The first card whole (the owner, 15 Dec: "cuttoff", its panel's left side and corner cut away): nothing around the
+    // row clips it on the left, and it starts on the page's box edge, the painting's left edge.
+    const whole = await h.evaluate(() => {
+      const card = document.querySelector('[data-week-caught] button[data-nav]')
+      if (!card) return null
+      const left = card.getBoundingClientRect().left
+      let clip = null
+      for (let up = card.closest('[data-week-caught]')?.parentElement; up && up !== document.body; up = up.parentElement) {
+        const look = getComputedStyle(up)
+        if (look.overflowX !== 'visible') { clip = Math.round(up.getBoundingClientRect().left + parseFloat(look.borderLeftWidth)); break }
+      }
+      const banner = document.querySelector('[data-page] [data-banner-title]')?.closest('figure')?.getBoundingClientRect().left ?? null
+      return { left: Math.round(left), clip, banner: banner === null ? null : Math.round(banner) }
+    })
+    check("Week's page: the first card caught this week is whole, nothing clipping its left side, on the painting's left edge",
+      !!whole && (whole.clip === null || whole.clip <= whole.left) && (whole.banner === null || Math.abs(whole.left - whole.banner) <= 1), JSON.stringify(whole))
     // Hal AI's draft (a stand-in, HALIGTREE_QA_CAPS=ai), kept into the summary: then on the page once, never twice.
     const keep = h.locator('[data-ai-keep]').first()
     await keep.scrollIntoViewIfNeeded(); await wait(400)
@@ -657,6 +653,40 @@ try {
       const opened = await h.evaluate(() => document.querySelector('[data-cal-subtitle] [data-week-said]')?.getAttribute('data-week-said') ?? '')
       check('Calendar › Month: a week’s number pressed opens that week, Hal AI’s read on the line under its title', opened === read.monday, JSON.stringify({ opened, read }))
     }
+    // Two Calendars side by side (the owner, 15 Dec: "the calendar page is buggy"): opened again beside itself (⌘\, as ⌥⌘\ opens "Open anything here"),
+    // each draws its weeks where it shows them and names its own month; closed again (⌃W), the one left still draws, and
+    // after "Today" too. It went blank, the day names over an empty grey grid.
+    await tab('Month'); await wait(900)
+    const drawn = () => h.evaluate(() => [...document.querySelectorAll('[data-split-area] [data-pane]')].map((pane) => {
+      const run = pane.querySelector('[data-cal-level] [data-month-scroll]')
+      if (!run) return { run: false }
+      const box = run.getBoundingClientRect()
+      const days = [...run.querySelectorAll('[data-day]')].filter((one) => { const r = one.getBoundingClientRect(); return r.height > 0 && r.bottom > box.top + 1 && r.top < box.bottom - 1 }).length
+      return { run: true, days, title: pane.querySelector('[data-cal-title]')?.textContent ?? '' }
+    }))
+    await h.keyboard.press('Escape'); await h.evaluate(() => document.activeElement?.blur?.())
+    await h.keyboard.press('Meta+Backslash')
+    for (let i = 0; i < 20 && (await drawn()).length < 2; i++) await wait(300)
+    await wait(1200)
+    const two = await drawn()
+    // The new one, in front, a month on: each heading names its own month. Never left split for the chapters after it.
+    let stepped = []
+    try {
+      await h.locator('[data-split-area] [data-pane]').nth(1).locator('[data-cal-next]').first().click({ timeout: 4000 }); await wait(1500)
+      stepped = await drawn()
+    } catch (error) { stepped = [{ error: error.message.split('\n')[0] }] }
+    check('Calendar › Month, opened again beside itself: both draw their weeks where they show them, each heading naming its own month',
+      two.length === 2 && two.every((one) => one.run && one.days >= 28) && stepped.length === 2 && stepped.every((one) => one.run && one.days >= 28) && stepped[0].title !== stepped[1].title, JSON.stringify({ two, stepped }))
+    for (let i = 0; i < 3 && (await drawn()).length > 1; i++) {
+      await h.keyboard.press('Control+KeyW')
+      for (let j = 0; j < 10 && (await drawn()).length > 1; j++) await wait(300)
+    }
+    await wait(1200)
+    const left = await drawn()
+    await h.locator('[data-cal-today]').first().click(); await wait(1500)
+    const today = await drawn()
+    check('Calendar › Month, the side closed: the one left draws its weeks, and again after “Today”',
+      left.length === 1 && left[0].run && left[0].days >= 28 && today.length === 1 && today[0].days >= 28, JSON.stringify({ left, today }))
   })
 
   // ---- Looking back: the month's page named, read back on the year's.
@@ -675,11 +705,11 @@ try {
       return { day: day.dataset.gridDay, onRow: !!row?.contains(sky), over: !!due && at.left < due.right && at.right > due.left && at.top < due.bottom && at.bottom > due.top }
     }))
     check('Journal › Month: each day\'s weather sits on its date\'s row, clear of the cards due', skies.length > 0 && skies.every((one) => one.onRow && !one.over), JSON.stringify(skies.slice(0, 6)))
-    // Its "Season of life", written in its own line, then left for another field (where it is kept).
-    const season = h.locator('[data-page] div.cursor-text').filter({ has: h.getByText('Season of life', { exact: true }) }).last().locator('[contenteditable="true"]').first()
+    // Its "The month's story", written in its own line, then left for another field (where it is kept).
+    const season = h.locator(`[data-page] [data-field="The month's story"] [contenteditable="true"]`).first()
     await season.scrollIntoViewIfNeeded(); await season.click(); await wait(300)
     await h.keyboard.type('The month of the move'); await wait(300)
-    await h.locator('[data-page] div.cursor-text').filter({ has: h.getByText('Focus', { exact: true }) }).last().locator('[contenteditable="true"]').first().click(); await wait(1200)
+    await h.locator('[data-page] [data-field="Intentions for next month"] [contenteditable="true"]').first().click(); await wait(1200)
     await h.keyboard.press('Escape'); await wait(300)
     await cmdk("year's page", "year's page")
     const year = await pageText()
@@ -706,10 +736,57 @@ try {
     check("Journal › Year: this month's word under the strokes opens its page", (await pageId()) === 'monthpage' && (await pageText()).includes(month), await pageId())
   })
 
-  // ---- Stats, three tabs: the day's ticks counted.
+  // ---- The Journal's four pages, one column and one place to write (the owner, 15 Dec: "does our ui standards allow
+  // this", of the Year's figures two thirds wide under a full-width painting with its questions wider again; and "notice
+  // the differences in typing input areas": a box on the Day, bare words on the Week, dashed lines and italic "e.g." on
+  // the Month and Year).
+  await chapter('Journal: one column, one writing box', async () => {
+    // Read at rest: nothing focused and the pointer away, so no box wears its hover or writing edge.
+    const boxLook = async () => (await h.mouse.move(5, 5), await h.evaluate(() => document.activeElement?.blur?.()), await wait(400), h.evaluate(() => {
+      const page = document.querySelector('[data-page]')
+      const box = page?.querySelector('[data-write-box]')
+      if (!box) return { box: false, ruled: page?.querySelectorAll('.mf-ruled').length ?? 0 }
+      const look = getComputedStyle(box)
+      const label = box.querySelector(':scope > :is(p, span)')
+      const words = box.querySelector('.tiptap')
+      const empty = box.querySelector('.tiptap .is-empty')
+      return {
+        box: true, ruled: page.querySelectorAll('.mf-ruled').length, radius: look.borderTopLeftRadius, fill: look.backgroundColor, edge: look.borderTopWidth, pad: look.paddingLeft,
+        label: label ? `${getComputedStyle(label).fontSize} ${getComputedStyle(label).color}` : null, words: words ? getComputedStyle(words).fontSize : null,
+        italic: empty ? getComputedStyle(empty, '::before').fontStyle === 'italic' : false
+      }
+    }))
+    await side('Journal')
+    await tab('Day'); await wait(800)
+    const day = await boxLook()
+    const looks = { day }
+    await cmdk("Week's page", "Week's page"); looks.week = await boxLook()
+    await cmdk("Month's page", "Month's page"); looks.month = await boxLook()
+    // The Month's figures (its month in numbers) on the column its fields stand on: no narrower box under them.
+    const monthEdges = await h.evaluate(() => {
+      const ref = document.querySelector('[data-month-fields]')?.getBoundingClientRect()
+      const parts = [...document.querySelectorAll('[data-span-figures] section[data-group] > .mf-island, [data-span-figures] [data-island-head]')].map((one) => one.getBoundingClientRect())
+      return { ref: ref && [Math.round(ref.left), Math.round(ref.width)], parts: parts.map((one) => [Math.round(one.left), Math.round(one.width)]) }
+    })
+    await cmdk("year's page", "year's page"); looks.year = await boxLook()
+    const yearEdges = await h.evaluate(() => {
+      const ref = document.querySelector('[data-year-marks]')?.getBoundingClientRect()
+      const parts = [...document.querySelectorAll('[data-span-figures] section[data-group] > .mf-island, [data-span-figures] [data-island-head], [data-year-questions] [data-write-box]')].map((one) => one.getBoundingClientRect())
+      return { ref: ref && [Math.round(ref.left), Math.round(ref.width)], parts: parts.map((one) => [Math.round(one.left), Math.round(one.width)]) }
+    })
+    const same = (one) => !!one?.ref && one.parts.length > 0 && one.parts.every(([left, width]) => Math.abs(left - one.ref[0]) <= 1 && Math.abs(width - one.ref[1]) <= 1)
+    check('Journal › Month: its figures share the column of its fields, one left edge and one width', same(monthEdges), JSON.stringify(monthEdges))
+    check('Journal › Year: its figures and its forty questions share the column of the year\'s strokes, one left edge and one width', same(yearEdges), JSON.stringify(yearEdges))
+    const keys = ['radius', 'fill', 'edge', 'pad', 'label', 'words']
+    // What differs from the Day's, page by page: the whole of each look ran past the log's line.
+    const differs = Object.fromEntries(['week', 'month', 'year'].map((one) => [one, Object.fromEntries([...keys, 'box', 'ruled', 'italic'].filter((key) => key === 'box' ? !looks[one].box : key === 'ruled' ? looks[one].ruled > 0 : key === 'italic' ? looks[one].italic : looks[one][key] !== day[key]).map((key) => [key, looks[one][key]]))]).filter(([, one]) => Object.keys(one).length))
+    check('Journal: the Week, Month and Year write in the Day\'s box: its corners, fill, edge, padding, label and words; no dashed lines, no italic examples',
+      day.box && !day.ruled && !day.italic && !Object.keys(differs).length, JSON.stringify({ differs, day: keys.map((key) => day[key]) }))
+  })
+
+  // ---- Stats, at a glance (its month and year are on the Month and Year pages now, cut list #68): the day's ticks counted.
   await chapter('Stats', async () => {
     await cmdk('stats', 'Go to Stats')
-    await tab('At a glance')
     const glance = await pageText()
     // The same week, counted in two places: Close the week's "finished" and Stats' "Tasks closed" this week.
     // Read inside "This week" only: Today's own "Tasks closed" row comes first on the page, and when tasks lead the
@@ -719,11 +796,6 @@ try {
     const m = week.match(/Tasks closed\s*(\d+)|(\d+)\s*tasks? closed since Monday/)
     const closed = Number(m?.[1] ?? m?.[2] ?? NaN)
     check('Stats › At a glance: "This week" counts the tasks closed as Close the week did', /This week/.test(glance) && closed === weekFigures.finished, JSON.stringify({ closed, weekFigures, week: week.slice(0, 400) }))
-    await tab('Your month')
-    const month = await pageText()
-    await tab('Your year')
-    const year = await pageText()
-    check('Stats › Your month and Your year: each its own page, its digest named for it', month !== year && /month/i.test(month) && /year/i.test(year), JSON.stringify({ month: month.slice(0, 120), year: year.slice(0, 120) }))
   })
 
   // ---- Recent and the history panel: what was opened this week, opened again.
@@ -732,7 +804,9 @@ try {
     const said = await countSaid()
     const rows = await h.locator('[data-recent-page] button[data-row]').count()
     const text = await pageText()
-    check('Recent: from ⌘K, today\'s heading and the count is the rows', (await pageId()) === 'recent' && /Today/.test(text) && rows > 0 && (said === rows || said >= rows), JSON.stringify({ said, rows }))
+    // A day's heading over its rows: "Today" only when the example book was laid down before this walk's Sunday clock;
+    // a seed made later (15 Dec) files its rows under that later day, so the heading is read as any day's name.
+    check('Recent: from ⌘K, the rows under their day\'s heading and the count is the rows', (await pageId()) === 'recent' && /Today|Yesterday|(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day/.test(text) && rows > 0 && (said === rows || said >= rows), JSON.stringify({ said, rows }))
     // A note named with a #tag ("The Picture of Dorian Gray #book") shows the tag as a tag, as the history panel does.
     const named = await h.evaluate(() => [...document.querySelectorAll('[data-recent-page] button[data-row]')].map((one) => (one.querySelector('[data-app-named]') ?? one).innerText.split('\n')[0].trim()))
     check('Recent: names are shown without their #tags', named.length > 0 && !named.some((one) => /(^|\s)#\w/.test(one)), JSON.stringify(named))
@@ -753,15 +827,10 @@ try {
     })
     if (foot) check('a note\'s thought bar: “New” stands above it, never on its “Keep thought”', !foot.over, JSON.stringify(foot))
     else console.log('NOTE  no thought bar and “New” on show together here')
-    await h.keyboard.press('Meta+Alt+y'); await wait(1000)
-    const panel = h.locator('[data-history-panel]')
-    const listed = await panel.locator('[data-history-row]').count()
-    check('History panel: ⌥⌘Y opens it with rows', (await panel.count()) === 1 && listed > 0, String(listed))
-    // Its names as the Recent page's: a #tag drawn as a tag beside the name, never inside it.
-    const panelNames = await panel.locator('[data-history-row] .private-text').allInnerTexts()
-    check('History panel: names are shown without their #tags', panelNames.length > 0 && !panelNames.some((one) => /(^|\s)#\w/.test(one)), JSON.stringify(panelNames))
-    await panel.getByRole('button', { name: 'Close All history' }).click(); await wait(800)
-    check('History panel: its × closes it', !(await panel.count()))
+    // ⌥⌘Y: everything opened lately is the Recent page, the one list of it (no panel of its own beside the page).
+    await h.keyboard.press('Meta+Alt+y'); await wait(1200)
+    const listed = await h.locator('[data-recent-page] button[data-row]').count()
+    check('⌥⌘Y opens the Recent page, with rows', (await h.locator('[data-history-panel]').count()) === 0 && listed > 0, String(listed))
   })
   // ---- A long note's name: Hal AI (a stand-in here) offers a short one, and its quiet "Stop suggesting names" stops it for
   // every note after, on its own switch: "Notes first" turned all offers off and the name went with them (the owner, 16 Dec:

@@ -206,11 +206,6 @@ html:is([data-width='page'], [data-width='wide']) .reading-room:has(.reading-pan
   letter-spacing: -0.02em;
 }
 
-/* An author's page head: on the column's edge, over the hairline the covers stand under, as a part's heading is. */
-.reading-author {
-  padding-bottom: 1.25rem;
-  border-bottom: 1px solid var(--tt-border-color);
-}
 /* A passage kept from their books, in the books' serif: the person's words under it stay the app's own type. */
 .reading-kept-quote {
   display: -webkit-box;

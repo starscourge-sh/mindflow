@@ -34,7 +34,6 @@ import { cut } from '../../../../main/clip'
 import { EASING, still } from '@/lib/motion'
 import { menuShowing } from '@/lib/menu-showing'
 import { ofTheWriting } from '@/lib/writing-floats'
-import { liftCard } from '@/lib/card-pointer'
 import { APP_NAME } from '../../../../main/name'
 import { num } from '../../../../main/dates'
 import { usePillWords } from './desk-pill'
@@ -51,7 +50,6 @@ export const STILL = { '--mf-drag': '0' } as CSSProperties
 const LIST: CSSProperties = { marginBlock: '0.25rem', paddingLeft: '1rem' }
 
 /** Made as real glass (the setting): the Mac's blur behind, the note sitting straight. */
-export const GLASS = new URLSearchParams(location.search).has('glass')
 /**
  * Each note's own lean, 1.2 to 3 degrees, sized from its id so it is the same
  * every launch; which way goes by its place in line, so neighbours lean apart.
@@ -249,22 +247,14 @@ const firstInSight = (box: HTMLElement | null): { text: string; top: number } | 
 }
 const lineOf = (box: HTMLElement, text: string): Element | undefined => linesIn(box).find((one) => one.textContent === text)
 
-/** Paper with nothing showing through: plain paper's, and a tucked tab's, which has no glass behind it even on glass. */
+/** A sticky's paper, nothing showing through: the card's and a tucked tab's. */
 const SOLID_PAPER: CSSProperties = { backgroundImage: 'linear-gradient(rgb(255 255 255 / 0.05), transparent 40%), linear-gradient(var(--mf-paper-tint), var(--mf-paper-tint)), linear-gradient(var(--mf-paper), var(--mf-paper)), linear-gradient(var(--background), var(--background))', backgroundColor: 'Canvas' }
+export const PAPER: CSSProperties = SOLID_PAPER
 /**
- * Real glass: the Mac's blur of the desktop shows through a wash of the theme's paper, Raycast's way, the desktop's
- * colour coming through darkened (--mf-glass-wash, main.css: lighter on a dark page, more on a light one, and the
- * whole paper when there is no glass under it, as with Reduce Transparency).
+ * The card itself: paper, leaning, and straightening as it lifts, 240ms on one curve.
+ * Picked up by your hand (data-held), it lifts further: it straightens with a deeper shadow.
  */
-export const PAPER: CSSProperties = GLASS
-  ? { backgroundImage: 'linear-gradient(rgb(255 255 255 / 0.05), transparent 40%), linear-gradient(var(--mf-paper-tint), var(--mf-paper-tint)), linear-gradient(color-mix(in oklab, var(--mf-paper) var(--mf-glass-wash), transparent), color-mix(in oklab, var(--mf-paper) var(--mf-glass-wash), transparent))' }
-  : SOLID_PAPER
-/**
- * The card itself: on glass, straight with its words lifting on hover; as paper, leaning, and straightening as it lifts.
- * One lift for both, 240ms on one curve, the same as a glass window's own rise (LIFT_MS in main/sticky-place.ts).
- * Picked up by your hand (data-held), it lifts further: paper straightens with a deeper shadow, glass's words rise a little more.
- */
-export const CARD = GLASS ? 'mf-card group relative flex h-full flex-col rounded-[10px] text-control text-foreground [&>*]:transition-transform [&>*]:duration-240 [&>*]:ease-(--mf-ease) hover:[&>*]:-translate-y-0.5 data-held:[&>*]:-translate-y-1! motion-reduce:[&>*]:transition-none' : 'mf-card group relative flex h-full rotate-(--tilt) flex-col rounded-lg border border-(--mf-float-ring) text-control text-foreground shadow-[0_1px_2px_color-mix(in_oklab,var(--mf-shadow-ink)_14%,transparent),0_4px_10px_-2px_color-mix(in_oklab,var(--mf-shadow-ink)_16%,transparent)] transition-[rotate,scale,box-shadow] duration-240 ease-(--mf-ease) hover:scale-102 hover:rotate-0 hover:shadow-[0_2px_4px_color-mix(in_oklab,var(--mf-shadow-ink)_12%,transparent),0_10px_18px_-4px_color-mix(in_oklab,var(--mf-shadow-ink)_24%,transparent)] data-held:scale-103! data-held:rotate-0! data-held:shadow-[0_4px_8px_color-mix(in_oklab,var(--mf-shadow-ink)_14%,transparent),0_18px_30px_-6px_color-mix(in_oklab,var(--mf-shadow-ink)_30%,transparent)]! motion-reduce:transition-none'
+export const CARD = 'mf-card group relative flex h-full rotate-(--tilt) flex-col rounded-lg border border-(--mf-float-ring) text-control text-foreground shadow-[0_1px_2px_color-mix(in_oklab,var(--mf-shadow-ink)_14%,transparent),0_4px_10px_-2px_color-mix(in_oklab,var(--mf-shadow-ink)_16%,transparent)] transition-[rotate,scale,box-shadow] duration-240 ease-(--mf-ease) hover:scale-102 hover:rotate-0 hover:shadow-[0_2px_4px_color-mix(in_oklab,var(--mf-shadow-ink)_12%,transparent),0_10px_18px_-4px_color-mix(in_oklab,var(--mf-shadow-ink)_24%,transparent)] data-held:scale-103! data-held:rotate-0! data-held:shadow-[0_4px_8px_color-mix(in_oklab,var(--mf-shadow-ink)_14%,transparent),0_18px_30px_-6px_color-mix(in_oklab,var(--mf-shadow-ink)_30%,transparent)]! motion-reduce:transition-none'
 
 /** How long a list stays all ticked before it is celebrated, so an untick straight after takes it back unseen. */
 export const GRACE = 2500
@@ -318,7 +308,7 @@ export function useStickyMotion(card: RefObject<HTMLElement | null>, tilt: numbe
       const el = card.current
       if (what === 'tint') return (paper('tap'), paintTint(String(value)))
       if (!el) return
-      const lean = GLASS ? 0 : Math.sign(tilt) || 1
+      const lean = Math.sign(tilt) || 1
       if (what === 'held') {
         el.toggleAttribute('data-held', Boolean(value))
         if (value) return
@@ -348,9 +338,9 @@ export function StickyHead({ title, count, controls, open = false, slot = '', ti
     // :has() rule, which made every page in every window restyle whole on each change.
     // Everything on the title's first line: a title over two lines keeps its buttons and count at its top, never
     // centred beside it (25 Nov). Each part is one button tall (24 points), the title's first line centred in that.
-    // On glass the tape lies on the card's head (tape.tsx): the head starts under it, so a long title never runs
-    // beneath the tape and its "Sandbox" ("Bronze leaves f[Sandbox]r the cover", 13 Dec frames).
-    <div className={`group/head flex items-start gap-1 ${pad} ${GLASS ? 'mt-3' : ''}`}>
+    // The tape lies over the card's head: the head starts under it, so a long title never runs beneath the tape
+    // ("Bronze leaves f[Sandbox]r the cover", 13 Dec frames). This room went with glass's cut, and the tape lay over the title again.
+    <div className={`group/head mt-3 flex items-start gap-1 ${pad}`}>
       <p className={`min-w-0 grow truncate py-0.5 font-medium ${titleClass}`}>{title}</p>
       {/* The practice copy's stamp steps aside while the controls are out, so the title is never cut to "To…". */}
       <span className={`flex min-h-6 shrink-0 items-center group-hover:hidden group-focus-within/head:hidden ${open ? 'hidden' : ''}`}><SandboxStamp inline /></span>
@@ -369,7 +359,7 @@ export function StickyHead({ title, count, controls, open = false, slot = '', ti
 /**
  * Every card's controls on its head, one set for a note, Today and a goal: ↗ opens it where it lives, and − takes it
  * off the desktop at once, said where it is seen with “Put it back” (main's takeDownSticky), as ⌘W and its menu's
- * “Take it down” do. Folding into its pill is ⌃⌥⌘H's and the menu bar's, never this button's (25 Nov: "like stickies,
+ * “Take it down” do. Folding into its pill is the menu bar's, never this button's (25 Nov: "like stickies,
  * they will be closing it. in what world does that icon mean fold?").
  */
 export function CardControls({ openLabel, onOpen, onDown }: { openLabel: string; onOpen: (event: React.MouseEvent) => void; onDown: () => void }): React.JSX.Element {
@@ -481,7 +471,7 @@ export function StickyNote({ type, id }: { type: string; id: string }): React.JS
     document.documentElement.style.background = 'transparent'
     document.body.style.background = 'transparent'
     // For the styles that keep the editor's picture controls out of a card this small.
-    document.body.dataset.sticky = GLASS ? 'glass' : 'paper'
+    document.body.dataset.sticky = 'paper'
   }, [])
   // Taken down (its −, ⌘W, its menu's line): peeled off at once, and the window in sight offers "Put it back".
   const titleNow = useRef('')
@@ -516,7 +506,7 @@ export function StickyNote({ type, id }: { type: string; id: string }): React.JS
   const peel = usePatience(gone === 'bin' || gone === 'done' ? 4000 : 2500, () => window.api.stick(type, id, false), !!gone)
   const card = useRef<HTMLDivElement>(null)
   const tilt = tiltOf(id, Number(new URLSearchParams(location.search).get('nth')) || 0)
-  useStickyMotion(card, GLASS ? 0 : tilt)
+  useStickyMotion(card, tilt)
   // A box ticked here shows at once; the stored note takes over when it comes back.
   // Kept with the words it was ticked on, so any newer read drops it.
   const [ticked, setTicked] = useState<{ on: unknown; body: unknown }>()
@@ -699,28 +689,26 @@ export function StickyNote({ type, id }: { type: string; id: string }): React.JS
 
   return (
     // Room all round for the lean, the lift and the shadow, so none of it is cut off at the window's edge.
-    <div data-clear className={GLASS ? 'h-screen' : 'h-screen p-[1.1765rem]'}>
+    <div data-clear className="h-screen p-[1.1765rem]">
       <div
         ref={card}
         // Pointed at, a glass note's window rises a little (main sets it down); paper lifts in its own window.
-        onPointerEnter={(event) => GLASS && liftCard(event)}
-        onPointerMove={GLASS ? liftCard : undefined}
         data-private={note?.private ? '' : undefined}
         // Paper: solid, as the timer pill is (a glass theme's colours would let the desktop show through),
         // the theme's own paper (--mf-paper, sticky-note.scss), warmed a little by its own yellow (or the colour you gave it) and lit from the top. Frosted (the setting), <Frost> lays the blurred desktop under it. Leans its own way; pointed at, it straightens and lifts.
         style={{
           ...DRAG,
-          '--tilt': GLASS ? '0deg' : `${tilt}deg`,
+          '--tilt': `${tilt}deg`,
           ...PAPER
         } as unknown as CSSProperties}
         className={CARD}
       >
         {/* Frosted: the desktop picture behind it, blurred, under the same paper. */}
-        {!GLASS && <Frost tint="--mf-paper-tint" lift />}
+        <Frost tint="--mf-paper-tint" lift />
         <SandboxStamp />
         {/* The strip of tape that holds it up. While the card grows out of its pill it stays hidden until the clip has cleared it. */}
-        <div data-pill-later aria-hidden className="pointer-events-none absolute inset-0 z-20"><Tape inside={GLASS} /></div>
-        <Grabber label="Move this sticky" inside={GLASS} />
+        <div data-pill-later aria-hidden className="pointer-events-none absolute inset-0 z-20"><Tape /></div>
+        <Grabber label="Move this sticky" />
         <StickyHead title={<span className="flex min-w-0 items-center gap-1.5">{/* What it is, before its words: its sign, and its name when pointed at (a note, a task, a gem). */}<Tip label={stickyKindWord(type, note?.kind)}><Sign className="size-3.5 shrink-0 text-muted-foreground" aria-hidden /></Tip><span className="truncate">{named.tags.length ? named.text : title}</span>{named.tags.length > 0 && <Tags tags={named.tags} go={false} />}</span>} titleClass="private-text"
           // "All done" gives way first when the title needs the room, down to a ✓.
           slot={todos.length > 0 && !left ? 'basis-15' : ''}

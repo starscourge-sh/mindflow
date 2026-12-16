@@ -187,7 +187,7 @@ export function WillDo({ plan, when, source, joins, list, onSort, onKeep, onNotT
           {plan?.miss && (
             <button type="button" data-will-new className="cursor-pointer rounded-sm px-1 text-(--mf-muted-strong) underline decoration-foreground/25 underline-offset-2 transition-colors hover:bg-accent/60 hover:text-foreground"
               onMouseDown={(event) => event.preventDefault()} onClick={() => onNewQuestion(plan.miss!.name)}>
-              Start an open question from this
+              Keep wondering about it
             </button>
           )}
           <button type="button" data-will-plain className="cursor-pointer rounded-sm px-1 text-(--mf-muted-strong) underline decoration-foreground/25 underline-offset-2 transition-colors hover:bg-accent/60 hover:text-foreground"

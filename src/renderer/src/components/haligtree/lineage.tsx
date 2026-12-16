@@ -7,7 +7,7 @@ import { itemName } from '@/lib/tasks'
 import { RowMenu } from './row-menu'
 import { taskMenu, useTaskNow } from './tasks-view'
 import { EASE, spring, WEIGHT } from '@/lib/motion'
-import { Island, Prop, Tip } from './ui'
+import { Island, Tip } from './ui'
 import { Gem, ListTodo, Orbit } from '@/components/ui/icons'
 import { num } from '../../../../main/dates'
 import { hoverNote } from './note-preview'
@@ -53,14 +53,6 @@ function useRead<T>(id: string, read: (id: string) => Promise<T>): T | null {
 }
 
 type One = Awaited<ReturnType<typeof haligtree.lineage>>['became'][number]
-const Row = ({ one, onOpen }: { one: One; onOpen?: (type: string, id: string) => void }): React.JSX.Element => {
-  const row = (
-    <Prop secret={!!one.private} icon={signFor(one)} onClick={onOpen && (() => onOpen(one.type, one.id))}>
-      <span {...hoverNote(one.type, one.id)}>{titleOf(one) || 'New note'}</span>
-    </Prop>
-  )
-  return one.type === 'task' ? <TaskMenu id={one.id} onOpen={onOpen}><span className="block">{row}</span></TaskMenu> : row
-}
 
 /** A task's words as every list shows them, without its #tags. */
 const titleOf = (one: { type: string; title: string }): string => itemName(one.type, one.title).text
@@ -74,7 +66,7 @@ function TaskMenu({ id, onOpen, children }: { id: string; onOpen?: (type: string
 }
 
 type Kin = One & { kids: Kin[] }
-type Family = { me: One; from: Kin[]; became: Kin[]; linked: One[] }
+type Family = { me: One; from: Kin[]; became: Kin[] }
 
 /** How far the tree reaches each way: enough for a capture, the task made from it, and the note after. */
 const DEPTH = 3
@@ -102,14 +94,13 @@ async function readFamily(id: string): Promise<Family> {
       return { ...one, kids: depth > 1 ? await grow(one.id, side, depth - 1) : [] }
     }))
   }
-  const own = await lineage(id)
   const [from, became] = await Promise.all([grow(id, 'from', DEPTH), grow(id, 'became', DEPTH)])
   if (!me && (from.length || became.length)) me = { type: 'capture', id, title: (await haligtree.mentions(id)).me }
-  return { me: me ?? { type: 'capture', id, title: '' }, from, became, linked: own.linked }
+  return { me: me ?? { type: 'capture', id, title: '' }, from, became }
 }
 
 /**
- * Where a thing came from, what it became, and what links to it. A promoted
+ * Where a thing came from and what it became (what links to it is the foot's linked mentions). A promoted
  * capture stays as it was written, so its words before the gem was edited
  * are always one click away, and the gem one click back. Its family is a
  * small tree, older on the left and newer on the right, with this note lit.
@@ -122,11 +113,6 @@ export function Lineage({ id, onOpen }: { id: string; onOpen?: (type: string, id
       {family.from.length + family.became.length > 0 && (
         <Island compact name="Family" title={<Tip label="What this came from, and what came of it: the notes, gems and tasks it grew into"><span>Family</span></Tip>}>
           <FamilyTree key={id} family={family} onOpen={onOpen} />
-        </Island>
-      )}
-      {family.linked.length > 0 && (
-        <Island compact title="Linked from">
-          {family.linked.map((one) => <Row key={one.id} one={one} onOpen={onOpen} />)}
         </Island>
       )}
     </>

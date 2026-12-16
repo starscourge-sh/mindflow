@@ -26,8 +26,6 @@ writeFileSync(process.env.HALIGTREE_QA_WEATHER, JSON.stringify({ type: 'Feature'
   instant: { details: { air_temperature: 9.1 } }, next_1_hours: { summary: { symbol_code: 'lightrainshowers_day' } }, next_6_hours: { summary: { symbol_code: 'cloudy' } } } }] } }))
 process.on('exit', () => rmSync(fakeSky, { recursive: true, force: true }))
 
-// A notch stood in, so the notch's ways and the rounded glow can be seen on any Mac.
-process.env.HALIGTREE_QA_NOTCH = '1'
 const SHOT = process.env.SHOT ?? 'scratchpad/focus-wave'
 mkdirSync(SHOT, { recursive: true })
 const { check, done } = checks()
@@ -67,7 +65,7 @@ try {
   check('weather: “Fill in the weather” is on to start', fresh.journalWeather === true, String(fresh.journalWeather))
   // "Where you wrote it" off, as nearly everyone has it (the example book turns it on for its places): the weather below
   // must fill in from the time zone alone (the owner, 13 Dec: "no one will turn on, but everyone will love finding out").
-  await v('settings:set', { sounds: true, motion: true, countIn: false, focusShows: 'bubble', pillSits: 'free', siteBlock: true, blockSites: [], quietStart: '03:00', quietEnd: '03:01', journalPlace: false })
+  await v('settings:set', { sounds: true, motion: true, countIn: false, focusShows: 'bubble', siteBlock: true, blockSites: [], quietStart: '03:00', quietEnd: '03:01', journalPlace: false })
 
   // --- 25: ⌘K's Start focus, a length typed, and no task.
   await c.go('today')
@@ -356,6 +354,9 @@ try {
   await pill.waitForTimeout(1500)
   check('38: “Done for now” ends it there', !(await v('focus:now')))
 
+  // A notch stood in from here on, so the notch's ways and the rounded glow can be seen on any Mac: the bubble sits
+  // under a notch wherever there is one (its one place since cut list #54), and the steps above are walked without.
+  await electron.evaluate(() => { process.env.HALIGTREE_QA_NOTCH = '1' })
   // --- 3, 49: the glow is never a full-screen window, and on a Mac's own screen it follows the corners.
   await h.evaluate(() => window.api.glow('done'))
   const glow = await windowOf('view=glow')
@@ -369,7 +370,6 @@ try {
   check('49: on a Mac’s own screen the light reaches the very top, its top corners rounded as the screen’s, with no line to leave a gap', edge?.rounded && parseFloat(edge.inset) === 0 && parseFloat(edge.radius) >= 12 && !edge.line, JSON.stringify(edge))
 
   // --- 14, 17: under the notch.
-  await v('settings:set', { pillSits: 'notch' })
   const tasked = await v('session:start', task.id, 'Under the notch', 25 * 60000)
   await h.evaluate(() => window.api.showFocus(true))
   await pill.waitForTimeout(2500)

@@ -45,7 +45,7 @@ export const fieldOf = (fields: string | null | undefined, key: string): string 
 export type CaptureMeta = Awaited<ReturnType<typeof window.api.captures.list>>[number]
 
 /**
- * Listed in the Inbox as it stands (Settings' “Inbox shows”): written, edited,
+ * Listed in the Inbox as it stands (useInboxDays): written, edited,
  * imported or back from hiding in the last `days` days, or pinned. 0 days is
  * everything. Older ones wait behind one line at the list's end; search, tags,
  * ⌘K and the Map find them all the same.
@@ -232,10 +232,10 @@ export const captureWays = (capture: Pick<CaptureMeta, 'id' | 'kind' | 'status'>
 
 /** What a way out is called for several picked at once ("Move 3 to Writing"), by the exit's own name for one. */
 const MANY: Record<string, (n: string) => string> = {
-  promoted: (n) => `Save ${n} as gems`,
-  writing: (n) => `Move ${n} to Writing`,
-  question: (n) => `Start ${n} open questions`,
-  resolved: (n) => `Resolve ${n}`
+  promoted: (n) => `Keep ${n} to see again`,
+  writing: (n) => `Write out ${n}`,
+  question: (n) => `Keep wondering about ${n}`,
+  resolved: (n) => `Done with ${n}`
 }
 
 /**

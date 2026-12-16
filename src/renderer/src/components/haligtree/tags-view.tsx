@@ -1,7 +1,5 @@
 import { chime, step } from '@/lib/sound'
-import { useHas } from '@/lib/needs'
 import { toggleSideTag } from '@/lib/side-tags'
-import { SCRUB, ScrubField } from '../pdf/scrub-field'
 import { TagColourPick } from './tag-colour-pick'
 import { ReadsIn } from '@/lib/reads-in'
 import { useLayoutEffect, useMemo, useState } from 'react'
@@ -37,6 +35,7 @@ import { Readiness } from './review-view'
 import { openApart } from '@/lib/apart'
 import { TagStream, prefetchTag, renameTag, tagLines, useLiveFor } from './tag-read'
 import { useMadeDecks } from './decks'
+import { DeckSettings } from './deck-shelf'
 import { tagTint } from './tag-icon'
 import { BookOpen, EyeOff, Star, SquareCheck } from 'lucide-react'
 import { ago, dayMonth, num } from '../../../../main/dates'
@@ -145,7 +144,8 @@ export function TagsView({ onOpen, focus }: { onOpen: (type: string, id: string)
   // A tag open to read has the keys for its own notes (↑ ↓ ↵, tag-read.tsx); the list of tags is clicked meanwhile.
   const [cursor, setCursor] = useListKeys(example ? 0 : topics.length, { onOpen: (index) => setChosen(topics[index].tag), across, enabled: !(chosen && tab === 'read') })
   const speaking = useLive(haligtree.tagSpeak, {} as Record<string, string>, [], ['item'])
-  const typing = useHas('ai')
+  // The deck's own settings sheet, opened from the Manage tab's link, beside it.
+  const [deckSheet, setDeckSheet] = useState<HTMLElement | null>(null)
   const study = useLive(haligtree.tagStudy, { sides: {}, timer: {}, place: {}, typed: {}, newPerDay: {}, retention: {} } as Awaited<ReturnType<typeof haligtree.tagStudy>>, [], ['item'])
   const current = tags.find((one) => one.tag === chosen)
   // How ready each tag with an exam date is, for the open tag's bar.
@@ -328,40 +328,11 @@ export function TagsView({ onOpen, focus }: { onOpen: (type: string, id: string)
               <Chips options={LANGUAGES} on={(id) => id === (speaking[chosen] ?? '')}
                 pick={(id) => { const was = speaking[chosen] ?? null; void haligtree.setTag(chosen, { speak: id || null }).then(() => (id && preview(id), quietly(() => void haligtree.setTag(chosen, { speak: was })))) }} />
             </span>
-            {/* How its typed answers are checked in Review: the test should ask for exactly what you will need. Only where
-                Review has a box to type in: a Mac with Apple Intelligence. */}
-            {typing && <span data-tag-typed className="flex flex-wrap items-center gap-1.5 text-xs">
-              <span className="whitespace-nowrap font-medium text-foreground">Typed answers:</span>
-              <Chips options={[
-                { id: '', label: 'Usual', tip: 'The answer word for word counts at once, capitals and stops aside; anything else is judged by its meaning, and you grade' },
-                { id: 'exact', label: 'Exact', tip: 'Only every mark the same, capitals too, counts at once: formulas, symbols, case names' }
-              ]}
-                on={(id) => id === (study.typed[chosen] ?? '')}
-                pick={(id) => { const was = study.typed[chosen] ?? null; void haligtree.setTag(chosen, { typed: (id || null) as 'exact' | 'meaning' | null }).then(() => (chime('settled'), quietly(() => void haligtree.setTag(chosen, { typed: was })))) }} />
-            </span>}
-            {/* Its own new cards a day, under the book's: a big deck under one tag never crowds out the rest. */}
-            <span data-tag-new className="flex flex-wrap items-center gap-1.5 text-xs">
-              <span className="whitespace-nowrap font-medium text-foreground">New cards a day:</span>
-              {/* As in Settings, or its own number: dragged sideways, typed, or a sum (+5, 20*2). */}
-              <Chips options={[{ id: '', label: 'As in Settings' }, { id: 'own', label: 'Its own' }]}
-                on={(id) => (id === 'own') === (study.newPerDay[chosen] !== undefined)}
-                pick={(id) => { const was = study.newPerDay[chosen] ?? null; void haligtree.setTag(chosen, { newPerDay: id === '' ? null : (was ?? 10) }).then(() => (chime('settled'), quietly(() => void haligtree.setTag(chosen, { newPerDay: was })))) }} />
-              {study.newPerDay[chosen] !== undefined && (
-                <ScrubField label={`New cards a day for #${chosen}`} min={0} max={999} value={study.newPerDay[chosen]} className={SCRUB}
-                  onChange={(n) => void haligtree.setTag(chosen, { newPerDay: n })} />
-              )}
-            </span>
-            {/* How much of it to remember, its own, as Anki's desired retention per deck: the same as its deck menu. */}
-            <span data-tag-keep className="flex basis-full flex-wrap items-center gap-1.5 text-xs">
-              <span className="whitespace-nowrap font-medium text-foreground">How much to remember:</span>
-              <Chips options={[{ id: '', label: 'As in Settings' }, { id: 'own', label: 'Its own', tip: 'Higher brings its cards back sooner and more often' }]}
-                on={(id) => (id === 'own') === (study.retention?.[chosen] !== undefined)}
-                pick={(id) => { const was = study.retention?.[chosen] ?? null; void haligtree.setTag(chosen, { retention: id === '' ? null : (was ?? 0.9) }).then(() => (chime('settled'), quietly(() => void haligtree.setTag(chosen, { retention: was })))) }} />
-              {study.retention?.[chosen] !== undefined && (
-                <span className="flex items-center gap-0.5"><ScrubField label={`How much to remember of #${chosen}`} min={70} max={99} value={Math.round(study.retention[chosen] * 100)} className={SCRUB}
-                  onChange={(n) => void haligtree.setTag(chosen, { retention: n / 100 })} />%</span>
-              )}
-            </span>
+            {/* Its new cards a day, how much to remember, its timer and typed answers: the deck's own settings, the one place
+                they are set (Review › Decks has the same sheet on the deck's ⋯). */}
+            <button type="button" data-tag-deck-settings onClick={(event) => (chime('open'), setDeckSheet(event.currentTarget))}
+              className="cursor-pointer rounded-sm text-xs font-medium text-primary underline-offset-2 hover:underline">Deck settings…</button>
+            {deckSheet && <DeckSettings key={chosen} tag={chosen} name={`#${chosen}`} at={deckSheet} study={study} onClose={() => setDeckSheet(null)} />}
             {/* An alias: this tag counts as another without the words changing. */}
             <TagEntry
               key={`alias-${chosen}`}

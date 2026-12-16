@@ -1,7 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react'
 
 /**
- * Every fold in the sidebar, in one store: each section's heading, Writing's pages, Gems' folders, Journal's scales,
+ * Every fold in the sidebar, in one store: each section's heading, Writing's pages, Gems' folders, Tasks' projects,
  * Library, and which folders in Folders' tree are unfolded. Kept across launches (localStorage), and read by the one
  * button beside the search that folds or unfolds them all, so a fold drawn anywhere in the sidebar follows it.
  */
@@ -13,7 +13,6 @@ const FOLDS = {
   'sidebar:tags': false,
   'sidebar:folders:article': true,
   'sidebar:folders:nugget': true,
-  'sidebar:journal': true,
   // Tasks' projects, under its row, folded with its chevron as Writing's folders are (the owner, 1 Dec).
   'sidebar:tasks': true
 } as const

@@ -175,7 +175,7 @@ export type TaskNote = { id: string; title: string; private?: boolean } & ({ cap
 
 /**
  * Several picked notes, a task each, made the way one is ("Make it a task" on
- * a capture, "Study this" on a gem) and linked to its note the same way. A
+ * a capture, "Plan to study it" on a gem) and linked to its note the same way. A
  * note that is a task already, or a capture already out of the Inbox, is left
  * as it is and the notice says so. One undo takes back every task this made.
  * Gives back how many were made.

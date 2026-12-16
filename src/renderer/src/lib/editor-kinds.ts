@@ -66,7 +66,7 @@ export const EDITOR_KINDS = {
    * line. A few words, not a page: no count or Vim mode under them (an "Insert" chip sat under a folder's words).
    */
   field: { ...BOX, foot: "none" },
-  /** A box with room for a page's worth, its count under it once long: a sticky note, a board's card, a playbook, a card's answer. */
+  /** A box with room for a page's worth, its count under it once long: a sticky note, a board's card, a card's answer. */
   box: { ...BOX, foot: "count" },
   /** A note shown inside another: one line of the note it sits in, numbered and counted there, not in itself. */
   embed: { ...BOX, foot: "none" },

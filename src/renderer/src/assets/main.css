@@ -48,9 +48,6 @@
 /* The one tab switch (tab-chips.tsx) on a list page: its pill on the list's box edge and its words on the list's ink edge
    (qa/list-edges.mjs), so its tabs sit a little tighter there. */
 [data-list-tabs] [data-chips] [role='tab'] { padding-inline: 0.5rem; }
-/* The boxed look (Settings › Appearance › Page tabs) draws a track round the pills, its frame and inset 3px: the track
-   steps out by as much, so the pill stays on the box edge in either look. */
-:is([data-list-tabs], [data-period-steps]) [data-tab-look='boxed'] { margin-left: -3px; }
 /* A chart's or a page's big number: the one other place the heading face shows besides a page's title (the one type rule:
    the display face for titles and big numbers, the text font for everything else). */
 @utility mf-big-number {
@@ -109,15 +106,12 @@
   --mark-front: 32%;
   --mark-edge: 62%;
 }
-/* Settings › Folders: which of FolderMark's three looks shows (kept-groups.tsx); the Mac's folder unless chosen. */
+/* FolderMark's look (kept-groups.tsx): the Mac's folder, the one look (cut list #54). */
 /* A task with no length: its "+ time" shows only while its row is pointed at, or while its picker is open (tasks-view.tsx TaskLength). */
 [data-length-ghost] { opacity: 0; }
 [data-task-row]:hover [data-length-ghost], [data-subtask-row]:hover [data-length-ghost], [data-length-pick][data-state='open'] [data-length-ghost], [data-length-pick]:focus-visible [data-length-ghost] { opacity: 1; }
 [data-folder-look] { display: none; }
-:root:not([data-folders]) [data-folder-look='mac'],
-:root[data-folders='mac'] [data-folder-look='mac'],
-:root[data-folders='outline'] [data-folder-look='outline'],
-:root[data-folders='drawn'] [data-folder-look='drawn'] { display: block; }
+[data-folder-look='mac'] { display: block; }
 /* Settings' samples show their own look whatever is chosen. */
 :root:root [data-folders-sample] [data-folder-look] { display: none; }
 :root:root [data-folders-sample='mac'] [data-folder-look='mac'],
@@ -739,14 +733,6 @@ html[data-overhang] [data-grabber] {
   opacity: 0;
   transition: opacity 150ms var(--mf-ease);
 }
-/* With the glance tabs standing on the pill, its top edge is taken: Write to Review run past its middle and the round
-   controls fill the rest. The grabber hangs under the pill's middle instead, in the same 8px gap, its bar just below
-   the edge (a glance, when one shows, hangs 8px under the pill and starts past it). */
-html[data-overhang] .app-container[data-glance] [data-grabber] {
-  top: calc(var(--mf-room-top) + var(--mf-pill-h) - 2px);
-  height: 10px;
-  padding-top: 4px;
-}
 /* The same grabber on every floating card (grabber.tsx): stickies, goal cards, the meeting and nudge cards and the
    focus pill. Absolute in the card, centred, just above its top edge in the clear room round it (inside the top edge
    when the window has none), shown with the pointer on the card. Look, hover and press are quick capture's, below. */
@@ -919,9 +905,7 @@ html[data-overhang] .app-container::after {
 html[data-overhang][data-blurred='on'] .app-container::after {
   opacity: 0.45;
 }
-:root[data-noblur][data-overhang][data-blurred='on'] .app-container::after,
-:root[data-nodim][data-overhang][data-blurred='on'] .app-container::after,
-:root[data-box-nodim][data-overhang][data-blurred='on'] .app-container::after {
+:root[data-nodim][data-overhang][data-blurred='on'] .app-container::after {
   opacity: 0;
 }
 /* A menu line with a quiet second line under its name (lib/float.ts MENU_HINT): its drawing and its tick sit on the
@@ -1512,7 +1496,7 @@ html:is([data-width='page'], [data-width='wide']) .note-pane .haligtree-editor-w
 }
 /* A day's writing in the Journal reads as a note does: lines of about seventy characters, from the same left edge
    as the day's name and tasks, not across the whole sheet (note 1c7d6afe, "too long": a hundred and twenty a line). */
-html:is([data-width='page'], [data-width='wide']) [data-day-write] .haligtree-editor-wrapper:not(.is-line, .is-plain) .tiptap.ProseMirror.haligtree-editor {
+html:is([data-width='page'], [data-width='wide']) [data-write-box] .haligtree-editor-wrapper:not(.is-line, .is-plain) .tiptap.ProseMirror.haligtree-editor {
   max-width: var(--mf-col-note);
   margin-inline: 0;
 }
@@ -1552,7 +1536,7 @@ html:is([data-width='page'], [data-width='wide']) [data-day-write] .haligtree-ed
   padding: var(--mf-padding, 1rem 4.75rem);
   padding-block: 0;
   /* The room line numbers add on the left of the words (line-numbers.ts, --mf-lines-extra), added here too, so a
-     title or a "Why I kept this" keeps the words' edge with the numbers on (it stood 23px left at 900). An unseen
+     title keeps the words' edge with the numbers on (it stood 23px left at 900). An unseen
      edge rather than padding: the gutters above come as one shorthand whose left part cannot be read alone. */
   border-left: var(--mf-lines-extra, 0px) solid transparent;
   font-size: calc(1rem * var(--mf-text-scale, 1));
@@ -1608,39 +1592,14 @@ html[data-width='full'] .note-pane {
   display: flex;
   flex-direction: column;
 }
-html:not([data-foot-look='full']) :is([data-editor-after], [data-editor-after] > div):has(> [data-note-foot] > :not(:empty))::after {
+:is([data-editor-after], [data-editor-after] > div):has(> [data-note-foot] > :not(:empty))::after {
   content: '';
   flex: 1 0 3.5rem;
   order: 1;
 }
-html:not([data-foot-look='full']) :is([data-editor-after], [data-editor-after] > div) > [data-note-foot]:has(> :not(:empty)) {
+:is([data-editor-after], [data-editor-after] > div) > [data-note-foot]:has(> :not(:empty)) {
   order: 2;
   margin-top: 0;
-}
-/* "Footer to the bottom" (the note's ⋯ menu, setting noteFoot): the same paper, coming in by degrees with no rule and
-   running on to the foot of the page, under the room kept for the thought bar: the band grows to fill the room. */
-html[data-foot-look='full'] [data-note-foot]:has(> :not(:empty)) {
-  position: relative;
-  isolation: isolate;
-  margin-top: 2.5rem;
-  padding-top: 0.75rem;
-  border-top: 0;
-  background: none;
-}
-html[data-foot-look='full'] :is([data-editor-after], [data-editor-after] > div) > [data-note-foot]:has(> :not(:empty)) {
-  flex: 1 0 auto;
-}
-html[data-foot-look='full'] [data-note-foot]:has(> :not(:empty))::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 calc(-1 * (var(--mf-dock-h, 0px) + max(3.25rem, var(--mf-new-room, 0px))));
-  z-index: -1;
-  pointer-events: none;
-  background-color: color-mix(in oklab, var(--foreground) 2.5%, transparent);
-  background-image: var(--reader-desk-grain);
-  background-size: 160px;
-  mask-image: linear-gradient(to bottom, transparent, #000 1.5rem);
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 1.5rem);
 }
 /* Inside the band the parts keep none of the room they keep standing alone (Related's 4rem under it and 1.5rem over
    it): the band was some 190px tall round one "1 unlinked mention" line (13 Dec frames). The band's own padding is
@@ -2033,17 +1992,6 @@ html[data-growing] :is([role='dialog'], [role='alertdialog'], [role='menu'], [ro
   animation-play-state: paused !important;
 }
 
-/* Focus: the marked parts go, and what is left has the window. */
-[data-focus='on'] [data-chrome] {
-  display: none !important;
-}
-/* Focus over its painting (Settings › Scenery › Focus): the page's card is clear, so the painting behind it shows,
-   dimmed by its own veil until the words read as on a plain page (scenery.tsx sets data-focus-scene).
-   As strong as the frame's own rule for the card (:root[data-light] [data-frame='dark'] [data-pane-card]), and later. */
-:root[data-focus='on'][data-focus-scene] [data-pane-card] {
-  background-color: transparent;
-}
-
 /* A window that has lost focus dims slightly, and comes back as you return:
    a 200ms fade both ways, opacity only. */
 body {
@@ -2078,7 +2026,6 @@ body {
 [data-dim='veil'][data-blurred='on'] body::after {
   opacity: 0.45;
 }
-:root[data-noblur][data-dim='veil'][data-blurred='on'] body::after,
 :root[data-nodim][data-dim='veil'][data-blurred='on'] body::after { opacity: 0; }
 /* The window that draws stickies' menus is clear around its menu and never dims (windows/menu.tsx). */
 :root[data-menu-window] body { opacity: 1 !important; }
@@ -2502,14 +2449,9 @@ input[type='number']::-webkit-outer-spin-button {
   font-family: var(--mf-heading-font, inherit);
 }
 
-/* Postcards, a choice in Settings: a picture in a note sits in a border
-   with rounded corners and a soft shadow under it, as a print does on a
-   table. The border is chosen beside it; "Auto" takes it from the theme: a
-   near-white print paper tinted by the page on a light theme, a softer one
-   on a dark theme so it does not glare, and the ink itself on Brutal. */
-:root { --mf-postcard: color-mix(in oklab, white 88%, var(--popover)); }
-:root:not(.light, .paper, [data-light]) { --mf-postcard: color-mix(in oklab, white 84%, var(--background)); }
-:root[data-style='brutal'] { --mf-postcard: var(--foreground); }
+/* Postcards: a picture in a note, and a memory in the Journal, sits in a black border with rounded corners and a
+   soft shadow under it, as a print does on a table. One look, the owner's (cut list #54). */
+:root { --mf-postcard: #18181a; }
 
 /* The Calendar's events, a soft fill from each calendar's colour: a light
    tint with darker words on a light page, a muted tint with lighter words in
@@ -2520,14 +2462,10 @@ input[type='number']::-webkit-outer-spin-button {
 /* Paper's ink is the softest, so its words take more of it: at 64% the grey of a note captured read 4.4:1 on its
    fill and the yellow 4.3:1; at 56% every hue reads 4.5:1 or more (test/theme-contrast.test.ts). */
 :root.paper { --cal-ink: 56%; }
-:root:root[data-postcard-border='white'] { --mf-postcard: #fff; }
-:root:root[data-postcard-border='cream'] { --mf-postcard: #f3ead6; }
-:root:root[data-postcard-border='black'] { --mf-postcard: #18181a; }
-:root:root[data-postcard-border='accent'] { --mf-postcard: var(--primary); }
 /* Never ProseMirror's own separator, the empty picture it puts after an
    answer or any mark at a line's end: framed, it was a white dot there. */
-:root[data-postcards] .tiptap.ProseMirror img:not([data-type='emoji'] img, .ProseMirror-widget img, .ProseMirror-separator, .tiptap-bookmark img),
-:root[data-postcards] .tiptap.ProseMirror .tiptap-video-frame {
+:root:root .tiptap.ProseMirror img:not([data-type='emoji'] img, .ProseMirror-widget img, .ProseMirror-separator, .tiptap-bookmark img),
+:root:root .tiptap.ProseMirror .tiptap-video-frame {
   padding: 0.4rem;
   background: var(--mf-postcard);
   border-radius: 0.75rem;
@@ -2546,46 +2484,6 @@ input[type='number']::-webkit-outer-spin-button {
 :root:root .tiptap.ProseMirror img[data-painted-on][data-painted-on].ProseMirror-selectednode {
   outline: none;
   filter: drop-shadow(0 0 1px var(--tt-brand-color-500)) drop-shadow(0 0 6px color-mix(in oklab, var(--tt-brand-color-500) 55%, transparent)) drop-shadow(0 8px 12px rgb(0 0 0 / 0.22)) var(--mf-grey,);
-}
-
-/* The scrapbook look, one note at a time (scrapbook.tsx): its pictures stuck on as prints, a white edge, a soft
-   shadow, each a degree or so askew (every other one the other way), a strip of tape over its top edge; the page a
-   shade warmer. Still and quiet: nothing moves, and the words are untouched. */
-[data-scrapbook] {
-  background-color: color-mix(in oklab, #c9a66b 7%, var(--background));
-}
-[data-scrapbook] .tiptap.ProseMirror :has(> img:not([data-type='emoji'] img, .ProseMirror-separator)) {
-  position: relative;
-}
-[data-scrapbook] .tiptap.ProseMirror img:not([data-type='emoji'] img, .ProseMirror-widget img, .ProseMirror-separator, .tiptap-bookmark img) {
-  padding: 0.45rem 0.45rem 1.1rem;
-  background: #fbf8f1;
-  border-radius: 2px;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.16), 0 12px 26px -12px rgb(0 0 0 / 0.4);
-  rotate: -1.2deg;
-}
-[data-scrapbook] .tiptap.ProseMirror img[data-lean]:not([data-type='emoji'] img, .ProseMirror-widget img, .ProseMirror-separator, .tiptap-bookmark img) {
-  rotate: 1deg;
-}
-[data-scrapbook] .tiptap.ProseMirror :has(> img:not([data-type='emoji'] img, .ProseMirror-separator))::before {
-  content: '';
-  position: absolute;
-  z-index: 1;
-  top: -0.35rem;
-  left: 50%;
-  width: 4.5rem;
-  height: 1.1rem;
-  translate: -50% 0;
-  rotate: -3deg;
-  background: color-mix(in oklab, #efe3c2 78%, transparent);
-  box-shadow: 0 1px 1px rgb(0 0 0 / 0.08);
-  pointer-events: none;
-}
-.dark [data-scrapbook] {
-  background-color: color-mix(in oklab, #c9a66b 5%, var(--background));
-}
-.dark [data-scrapbook] .tiptap.ProseMirror img:not([data-type='emoji'] img, .ProseMirror-widget img, .ProseMirror-separator, .tiptap-bookmark img) {
-  background: #e9e3d6;
 }
 
 /* The focus pill at time up: the accent washes in from its edge twice, with
@@ -2658,18 +2556,10 @@ input[type='number']::-webkit-outer-spin-button {
 [data-cell='end']::before { bottom: 0; border-width: 1px 1px 1px; border-bottom-left-radius: 0.75rem; border-bottom-right-radius: 0.75rem; }
 [data-cell='one']::before { bottom: 0; border-width: 1px; border-radius: 0.75rem; }
 
-/* Blurring off, a choice in Settings: private words show plainly, a window
-   you have left keeps its full strength, and hint words arrive by fading
-   alone. */
+/* "Blur private notes" off, a choice in Settings: private words show plainly. A window you have left keeps its full
+   strength unless "Dim when you leave" is on; hint words arriving follow Motion. */
 :root[data-noblur] [data-private] .private-text { filter: none; }
-:root[data-noblur][data-blurred='on'] body,
 :root[data-nodim][data-blurred='on'] body { opacity: 1; }
-:root[data-box-nodim][data-blurred='on'] body { opacity: 1; }
-:root[data-noblur] .mf-typed { animation-name: mf-typed-plain; }
-@keyframes mf-typed-plain {
-  from { opacity: 0; transform: translateY(2px); }
-  to { opacity: 1; transform: none; }
-}
 
 /* An orb with words for a real wait, bare, in place: no chip around it
    (the user liked the orb, not the pill). The words shimmer: a copy of them
@@ -2848,11 +2738,10 @@ input[type='number']::-webkit-outer-spin-button {
 .mf-pen-across { animation: mf-across 300ms cubic-bezier(0.42, 0, 0.58, 1) 200ms both; }
 @keyframes mf-across { from { clip-path: inset(-4px 100% -4px 0); } to { clip-path: inset(-4px 0 -4px 0); } }
 /* Off in Settings: every mark gone, and the plain line each stood in for back. */
-:root[data-marks='off'] .mf-mark { display: none; }
-:root:not([data-marks='off']) .mf-unmarked { display: none; }
-:root:not([data-marks='off']) .mf-hand-struck { text-decoration-line: none; }
-:root:not([data-marks='off']) .mf-hand-ruled { border-top-color: transparent; }
-:root:not([data-marks='off']) .mf-ringed { margin-inline: 0.45em; }
+:root:root .mf-unmarked { display: none; }
+:root:root .mf-hand-struck { text-decoration-line: none; }
+:root:root .mf-hand-ruled { border-top-color: transparent; }
+:root:root .mf-ringed { margin-inline: 0.45em; }
 /* Instrument Serif (OFL, assets/fonts): a font choice for headings, the open look-alike of Dia's display serif,
    Exposure (205TF, sold under licence only). Bundled, so nothing is fetched. */
 @font-face {
@@ -3063,7 +2952,6 @@ button.mf-signed:hover .mf-signature { text-decoration: underline; text-decorati
   color: color-mix(in oklab, var(--foreground) 85%, transparent);
   unicode-bidi: plaintext;
 }
-:root[data-marks='off'] .mf-thought { font-family: inherit; font-size: 1em; }
 
 /* Whose words a note is, as one quiet colour each, from the theme's own hues:
    the source's words, your reading of them, and your own. A small dot at the
@@ -3089,12 +2977,11 @@ button.mf-signed:hover .mf-signature { text-decoration: underline; text-decorati
 /* The pen's capitals reach far past their own box: the R of "Ralph" swings out to the left and up, and the box clips
    (it must, for the ellipsis), so the R was cut (the owner, 7 Dec). Room on every side for the swashes and the tails
    of g and y, given back by a margin above and to the left, so the name stands where it stood and only its ink gets the room. */
-:root:not([data-marks='off']) .mf-signature { font-family: 'Haligtree Signature', var(--mf-app-font, 'Fraunces Variable', Georgia, serif); font-weight: 400; font-style: normal; letter-spacing: 0; word-spacing: -0.12em;
+:root:root .mf-signature { font-family: 'Haligtree Signature', var(--mf-app-font, 'Fraunces Variable', Georgia, serif); font-weight: 400; font-style: normal; letter-spacing: 0; word-spacing: -0.12em;
   padding: 0.3em 0.2em 0.12em 0.4em; margin: -0.3em -0.05em 0 -0.4em; }
-:root[data-marks='off'] .mf-signature { font-size: 1em; }
 /* A note's rule, in Read mode and wherever a note is only read: a pen line
    across, not a hairline. A mask, so it keeps the rule's own colour. */
-:root:not([data-marks='off']) .tiptap.ProseMirror[contenteditable='false'] hr {
+:root:root .tiptap.ProseMirror[contenteditable='false'] hr {
   height: 6px;
   margin-block: -2.5px;
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 6' preserveAspectRatio='none'%3E%3Cpath d='M0.5 3.4C14 2.1 27 4.3 41 3.1S70 2.2 82 3.6 95 3.2 99.5 2.6' fill='none' stroke='black' stroke-width='1.3' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
@@ -3102,7 +2989,7 @@ button.mf-signed:hover .mf-signature { text-decoration: underline; text-decorati
 }
 /* The other pen line on every second rule, its place asked last, once the :where() has found a note only read: asked
    of every rule, it had every block of a note being written in restyled whenever a line came or went. */
-:root:not([data-marks='off']) .tiptap.ProseMirror[contenteditable='false'] :is(hr:where([contenteditable='false'] *):nth-of-type(even), [data-type='horizontalRule']:where([contenteditable='false'] *):nth-of-type(even) hr) {
+:root:root .tiptap.ProseMirror[contenteditable='false'] :is(hr:where([contenteditable='false'] *):nth-of-type(even), [data-type='horizontalRule']:where([contenteditable='false'] *):nth-of-type(even) hr) {
   -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 6' preserveAspectRatio='none'%3E%3Cpath d='M0.5 2.8C18 3.9 30 2.2 47 3.3S77 3.9 88 2.9 97 3.3 99.5 3.5' fill='none' stroke='black' stroke-width='1.3' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
 }
 /* One voice at a time (lib/motion.ts, rule 6): while a line types itself
@@ -3478,7 +3365,7 @@ button.mf-signed:hover .mf-signature { text-decoration: underline; text-decorati
 @media (hover: hover) and (pointer: fine) {
   .group:hover > .mf-tape, .group:hover .mf-tape { rotate: -1deg; translate: -50% -1px; }
 }
-/* On the sticky's one lift: 240ms on the same curve as the card and a glass window (LIFT_MS, main/sticky-place.ts). */
+/* On the sticky's one lift: 240ms on the same curve as the card. */
 .mf-tape { transition: rotate 240ms var(--mf-ease), translate 240ms var(--mf-ease), opacity 150ms var(--mf-ease); }
 :root[data-motion='off'] .mf-tape { transition: none; }
 @media (prefers-reduced-motion: reduce) { .mf-tape { transition: none; } }
@@ -4092,12 +3979,17 @@ html:not([data-light]) {
   content: var(--mf-day-ph, attr(data-placeholder));
 }
 
-/* The day's words on the page itself (day-writing.tsx): a touch larger than a
-   note's, with the caret drawn in the accent colour. */
-[data-day-write] .tiptap.ProseMirror.haligtree-editor { font-size: calc(1.0625rem * var(--mf-text-scale, 1)); line-height: 1.7; }
+/* The words in the Journal's one writing box (ui.tsx WRITE_BOX: the Day's page, the Week's notes, every field of the
+   Week, Month and Year): a touch larger than a note's, the caret drawn in the accent colour, and the example in the
+   same plain muted words in every one of them (the owner, 15 Dec). */
+/* One size in every Journal box, whatever kind of editor holds the words: Read's larger page (.mf-read, 1.125rem) took the
+   Day's box, and the one-line fields of the Month and Year kept the small type of a field, so the four pages wrote at three
+   sizes (15 Dec week-walk). Doubled to outrank both. */
+[data-write-box][data-write-box] .haligtree-editor-wrapper .tiptap.ProseMirror.haligtree-editor { font-size: calc(1.0625rem * var(--mf-text-scale, 1)); line-height: 1.7; }
+[data-write-box] .tiptap.ProseMirror .is-empty[data-placeholder]::before { font-style: normal; }
 /* Today written out: each line's words at the size and leading its row asks for, the Tasks list's, never the page editor's. */
 [data-day-list] .haligtree-editor-wrapper.is-line .tiptap.ProseMirror.haligtree-editor { font-size: inherit; line-height: inherit; }
-[data-day-write] .tiptap.ProseMirror { caret-color: var(--tt-cursor-color); }
+[data-write-box] .tiptap.ProseMirror { caret-color: var(--tt-cursor-color); }
 /* The living caret: the system's is hidden and this one glides to each letter,
    solid while you type and a slow soft blink once you rest. Under reduced
    motion it is not drawn, and the plain accent caret above stays. */
@@ -4320,8 +4212,6 @@ html:not([data-light]) {
 
 /* "Coloured icons" off: the sidebar's pages and the tags' icons in one colour (places.tsx, tag-icon.tsx), and
    menu emoji greyed, as Vivaldi's monochrome icons. A tag's chip and words keep their colour: there it is the tag. */
-:root[data-icon-colour='off'] { --mf-icon-tint: color-mix(in oklab, var(--foreground) 72%, transparent); }
-:root[data-icon-colour='off'] .mf-emoji-icon { filter: grayscale(1); opacity: 0.85; }
 
 /* Writing mode and the quiet room, nothing but the words: no scrollbar on what scrolls them while everything
    else is faded or covered (the wheel and the keys still scroll). Only on those boxes, named: written as `*` under
@@ -4422,59 +4312,11 @@ html[data-pill-open] #root { position: fixed; top: var(--pill-top, 0px); height:
 :root[data-paper='grid'] .tiptap.ProseMirror.haligtree-editor :is(.tableWrapper, pre, [data-callout]) {
   background-color: var(--background);
 }
-/* A fine printed rule under a note's title (Settings › Paper › “Rule under the title”), as a ruled notebook's head. */
-/* The title is the note's first line, a paragraph or a heading (extensions/property-lines.ts says the same). */
-:root[data-paper-rule] .note-pane .tiptap.ProseMirror.haligtree-editor > :first-child:is(p, h1, h2, h3):not(.is-empty),
-:root[data-paper-rule] [data-day-write] .tiptap.ProseMirror.haligtree-editor > :first-child:is(p, h1, h2, h3):not(.is-empty) {
-  padding-bottom: 0.4rem;
-  border-bottom: 1px solid color-mix(in oklab, var(--foreground) 18%, transparent);
-}
-/* Pictures on film (Settings › Paper): the page's dots or squares show faintly through each picture, as through a
-   print on translucent film; multiplied on a light page, a touch see-through on a dark one. */
-:root[data-film-pictures]:is([data-paper='dots'], [data-paper='grid']):not(.dark) .note-pane .tiptap.ProseMirror.haligtree-editor img:not([data-type='emoji'] img, .ProseMirror-separator, .ProseMirror-widget img) {
-  mix-blend-mode: multiply;
-}
-:root[data-film-pictures]:is([data-paper='dots'], [data-paper='grid']).dark .note-pane .tiptap.ProseMirror.haligtree-editor img:not([data-type='emoji'] img, .ProseMirror-separator, .ProseMirror-widget img) {
-  opacity: 0.88;
-}
 /* The welcome's easter egg (welcome.tsx, useNameEgg): the word "Haligtree" lit gold for a moment as it is said. */
 ::highlight(mf-name-said) { background-color: color-mix(in oklab, #fabd2f 45%, transparent); color: inherit; }
 
 /* "Open on the left / right" float over the page (split-drop.tsx); the page never steps back for them. */
 
-/* "Tag look: Dot" (Settings, Appearance): every #tag chip, in a list, a note's
-   Properties, a note's words and quick capture, drawn as an outline in the
-   page's own ink with a dot of the tag's colour before its name, as a badge's
-   dot variant. "Solid" (the default) keeps its colour's wash. The words are the
-   page's, so they read as well as any text; the dot is the theme's tuned text
-   colour. A full ring, never a line on one side. */
-.tiptap-token[data-token="tag"][data-token-color="gray"] { --mf-tag-dot: var(--tt-color-text-gray); }
-.tiptap-token[data-token="tag"][data-token-color="brown"] { --mf-tag-dot: var(--tt-color-text-brown); }
-.tiptap-token[data-token="tag"][data-token-color="orange"] { --mf-tag-dot: var(--tt-color-text-orange); }
-.tiptap-token[data-token="tag"][data-token-color="yellow"] { --mf-tag-dot: var(--tt-color-text-yellow); }
-.tiptap-token[data-token="tag"][data-token-color="green"] { --mf-tag-dot: var(--tt-color-text-green); }
-.tiptap-token[data-token="tag"][data-token-color="blue"] { --mf-tag-dot: var(--tt-color-text-blue); }
-.tiptap-token[data-token="tag"][data-token-color="purple"] { --mf-tag-dot: var(--tt-color-text-purple); }
-.tiptap-token[data-token="tag"][data-token-color="pink"] { --mf-tag-dot: var(--tt-color-text-pink); }
-.tiptap-token[data-token="tag"][data-token-color="red"] { --mf-tag-dot: var(--tt-color-text-red); }
-:root[data-tag-look="dot"] :is([data-tag-chip], .tiptap-token[data-token="tag"]) {
-  background: transparent !important;
-  color: var(--foreground) !important;
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 20%, transparent);
-}
-:root[data-tag-look="dot"] .tiptap-token[data-token="tag"] { padding: 0.05em 0.35em; }
-:root[data-tag-look="dot"] :is([data-tag-chip], .tiptap-token[data-token="tag"])::before {
-  content: "";
-  display: inline-block;
-  flex-shrink: 0;
-  width: 0.45em;
-  height: 0.45em;
-  margin-right: 0.35em;
-  border-radius: 9999px;
-  corner-shape: round;
-  vertical-align: 0.1em;
-  background: var(--mf-tag-dot, currentColor);
-}
 
 /* “One line to start”: quick capture as one line, a pill. No header strip in
    either state, so the writing stays exactly where it is as the pill grows
@@ -4567,107 +4409,6 @@ html[data-overhang] body > [data-leftover-row] [data-leftover]:hover {
   background: color-mix(in oklab, var(--foreground) 15%, var(--background));
 }
 
-/* Glance tabs (box-glance.tsx): Write, Notes and Today standing on the pill's top edge, at its left, in the room the
-   window keeps above the card. The chosen one is the app's own tab shape (tab-row.tsx, TabShape) in the pill's
-   material, a pixel over the pill's edge so no hairline runs between them: tab and line are one surface. The others
-   are small round surfaces of the same material, as the round controls are, standing just clear of the pill. The row
-   starts past the pill's round end and stops short of the grabber at its middle. */
-html[data-overhang] [data-glance-tabs] {
-  position: fixed;
-  z-index: 20;
-  /* Its foot on the pill's top edge, not over it: the two fills are see-through on glass, and a pixel of the one over
-     the other drew a dark line between them (in dark looks most). */
-  top: calc(var(--mf-room-top) - 30px);
-  /* Past the pill's round end (28px) by a tab's foot (8px), so the first tab's foot stands on its flat top. */
-  left: calc(var(--mf-room-left, var(--mf-room)) + 36px);
-  height: 30px;
-  --mf-tab: var(--mf-glass-fill);
-  --mf-tab-line: color-mix(in oklab, var(--foreground) 13%, transparent);
-}
-/* While the tabs stand on it, the pill's hairline and shadow are drawn by a shape of their own the size of the pill,
-   just over its fill (box-glance.tsx, data-glance-edge), the same in every other way, with a gap cut where the
-   chosen tab stands on it: there tab and pill are one surface, no hairline or shadow running between them. */
-html[data-overhang] .app-container[data-pill][data-glance] {
-  box-shadow: none;
-  /* Never scrolled, even by a key: at a large text size a tab's line is taller than the pill, and the caret going
-     into it scrolled the whole pill up by 9px under its own edge (qa/box-glance.mjs, looks). */
-  overflow: clip;
-}
-html[data-overhang] [data-glance-edge] {
-  position: fixed;
-  z-index: -1;
-  top: var(--mf-room-top);
-  left: var(--mf-room-left, var(--mf-room));
-  right: var(--mf-room-right, var(--mf-room));
-  height: var(--mf-pill-h);
-  border-radius: calc(var(--mf-pill-h) / 2);
-  pointer-events: none;
-  box-shadow: var(--mf-glass-rim), var(--mf-glass-edge), var(--mf-glass-drop);
-  clip-path: polygon(-96px -96px, var(--glance-from, 0px) -96px, var(--glance-from, 0px) 1.5px, var(--glance-to, 0px) 1.5px, var(--glance-to, 0px) -96px, calc(100% + 96px) -96px, calc(100% + 96px) calc(100% + 96px), -96px calc(100% + 96px));
-}
-/* An unchosen tab's round: a shape of its own inside the tab (box-glance.tsx), made as the tab loses the choice, so its
-   fill is there in the first frame. Worn by the button, the fill came in by every button's 120ms fade ("Every button
-   answers the press", above) while its hairline came at once: a bare ring for a few frames at each change. A pointer
-   on it still eases its fill, as the round controls' does. */
-html[data-overhang] [data-glance-round] {
-  background: var(--mf-glass-fill);
-  box-shadow: var(--mf-glass-rim), var(--mf-glass-edge), var(--mf-glass-drop-small);
-  transition: background-color 120ms var(--mf-ease);
-}
-html[data-overhang] [data-glance-tab]:hover > [data-glance-round] {
-  background: color-mix(in oklab, var(--foreground) 8%, var(--mf-glass-fill));
-}
-/* A tab's own line, in the writing's place: the same words at the same size (the rule for the writing, above), and
-   its prompt in the writing's own quiet ink (paragraph-node.scss), on glass too. */
-.app-container[data-one-line] .mf-glance-words {
-  font-family: var(--mf-font, "Fraunces Variable", Georgia, serif);
-  font-size: calc(1.1875rem * var(--mf-text-scale, 1));
-  letter-spacing: -0.01em;
-  /* On the writing's first line to the pixel at every text size: its paragraph's line height (paragraph-node.scss),
-     from the editor's top padding less the 4px the rule above lifts it by (haligtree-editor.scss). Centred in the
-     pill instead, the words stood 4px under the writing's at the smallest text size. */
-  line-height: 1.6;
-  align-self: flex-start;
-  margin-top: calc(1rem - 4px);
-}
-/* The glance line's hint is Faded Ink like every field's (glass sets Faded Ink to its own quiet ink). */
-.app-container [data-glance-line] input::placeholder { color: var(--muted-foreground); opacity: 1; }
-/* The tags offered as one is typed on Today's line (task-input.tsx) hang under the pill from where the words start, as
-   the # list does from the writing, over the glance: held inside the pill, they were cut off by its edge. */
-html[data-overhang] [data-glance-line] [data-tag-offers] {
-  position: fixed;
-  top: calc(var(--mf-room-top) + var(--mf-pill-h) + 6px);
-  left: calc(var(--mf-room-left, var(--mf-room)) + 4.75rem);
-  margin-top: 0;
-  /* In the app's own face, as the same list is in the side panel: not the line's writing face. */
-  font-family: var(--font-sans);
-  letter-spacing: normal;
-}
-/* With the glance above the tabs (the screen's foot), the tags offered hang above the tabs too, over the glance. */
-html[data-overhang] [data-glance-line][data-glance-above] [data-tag-offers] {
-  top: auto;
-  bottom: calc(100vh - var(--mf-room-top) + 30px + 6px);
-}
-/* The glance itself hangs under the pill, as wide as it, in the room the window keeps there for the box a new line
-   grows the pill into (main's hint-room.ts): as tall as what it holds, up to that room less its own shadow's, then it
-   scrolls. Nothing of the window changes when a tab is chosen, so the line never moves. */
-html[data-overhang] [data-glance-panel] {
-  position: fixed;
-  z-index: 10;
-  top: calc(var(--mf-room-top) + var(--mf-pill-h) + 8px);
-  left: var(--mf-room-left, var(--mf-room));
-  right: var(--mf-room-right, var(--mf-room));
-  /* The room kept for the pill's grown box (224px) less its shadow's: never taller when the window keeps more. */
-  max-height: min(calc(var(--mf-room) - 32px), 240px);
-}
-/* Near the screen's foot there is little room under the pill: the glance hangs above its tabs, 8px clear of them,
-   in the room main keeps there instead (box-glance.tsx, useHangsAbove), and grows up out of them. */
-html[data-overhang] [data-glance-panel][data-glance-above] {
-  top: auto;
-  bottom: calc(100vh - var(--mf-room-top) + 30px + 8px);
-  max-height: calc(var(--mf-room-top) - 30px - 8px - 12px);
-}
-
 /* All cards' index cards (card-browser.tsx): card stock, cream on a light theme and a warm lifted paper on a dark one,
    a fine edge all round, the red rule an index card has under its heading, and a small lift under the pointer. */
 :root { --mf-index-paper: color-mix(in oklab, var(--background) 35%, #fffcf3); --mf-index-rule: color-mix(in oklab, #c2410c 38%, transparent); }
@@ -4680,7 +4421,6 @@ html[data-overhang] [data-glance-panel][data-glance-above] {
   box-shadow: var(--mf-metal-shadow);
 }
 .mf-index-rule { height: 1px; flex-shrink: 0; background: color-mix(in oklab, var(--foreground) 12%, transparent); }
-[data-review-finish='paper'] .mf-index-rule { background: var(--mf-index-rule); }
 .mf-index-lift { transition: transform 200ms var(--mf-ease); }
 .mf-index-lift .mf-index-card { transition: box-shadow 200ms var(--mf-ease); }
 .mf-index-lift:hover { transform: translateY(-2px); }
@@ -4787,46 +4527,19 @@ textarea[data-talking]::selection {
 
 /* Satin metal: Review's one surface for decks, pockets and panels. No colour and no picture, only the theme's own ink:
    a faint vertical sheen, a 1px light along the top edge, a soft shadow inside the bottom. Opaque, so no blur is needed. */
-:root, [data-review-finish='satin'] {
+:root {
   /* Satin metal in the theme's ink, smooth with no lines: a soft light pooled at the top left, a sheen falling across, a lit top edge. */
   --mf-metal-bg:
     radial-gradient(120% 70% at 18% 0%, color-mix(in oklab, white 7%, transparent), transparent 60%),
     linear-gradient(165deg, color-mix(in oklab, var(--foreground) 22%, var(--background)) 0%, color-mix(in oklab, var(--foreground) 8%, var(--background)) 42%, color-mix(in oklab, var(--foreground) 4%, var(--background)) 58%, color-mix(in oklab, var(--foreground) 11%, var(--background)) 100%);
   --mf-metal-shadow: inset 0 1px 1px color-mix(in oklab, white 32%, transparent), inset 0 -1px 2px color-mix(in oklab, black 35%, transparent), 0 1px 2px color-mix(in oklab, black 30%, transparent), 0 6px 14px -8px color-mix(in oklab, black 45%, transparent);
 }
-:root:is(.light, .paper), :root:is(.light, .paper) [data-review-finish='satin'] {
+:root:is(.light, .paper) {
   --mf-metal-bg:
     radial-gradient(120% 70% at 18% 0%, color-mix(in oklab, white 55%, transparent), transparent 60%),
     linear-gradient(165deg, color-mix(in oklab, white 70%, var(--background)) 0%, color-mix(in oklab, var(--foreground) 5%, var(--background)) 45%, color-mix(in oklab, var(--foreground) 9%, var(--background)) 60%, color-mix(in oklab, white 35%, var(--background)) 100%);
   --mf-metal-shadow: inset 0 1px 1px color-mix(in oklab, white 90%, transparent), inset 0 -1px 2px color-mix(in oklab, var(--foreground) 14%, transparent), 0 1px 2px color-mix(in oklab, var(--foreground) 14%, transparent), 0 6px 14px -8px color-mix(in oklab, var(--foreground) 30%, transparent);
 }
-/* Review's second finish, Paper (Settings › Review, or "Satin · Paper" on Review's toolbar): the card stock of
-   "Add many at once" (.mf-index-card) in place of the metal, on every deck, pile, panel and card. Cream on a light theme,
-   a warm lifted paper on a dark one; a fine edge and a soft drop, no sheen. The same attribute on any element makes
-   what is inside it paper (Settings' sample). */
-:is(:root, *)[data-review-finish='paper'] {
-  /* Card stock and its fibre: a fine warm grain over the stock, the same on every paper surface. */
-  --mf-paper-stock: var(--mf-index-paper);
-  --mf-paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.27 0 0 0 0 0.16 0 0 0 0.16 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23f)'/%3E%3C/svg%3E");
-  --mf-metal-bg: var(--mf-paper-grain), var(--mf-paper-stock);
-  --mf-metal-shadow: 0 1px 2px rgb(0 0 0 / 0.07), 0 6px 14px -10px rgb(0 0 0 / 0.22);
-  --mf-finish-edge: color-mix(in oklab, var(--foreground) 12%, transparent);
-}
-:root:not(.light, .paper, [data-light])[data-review-finish='paper'], :root:not(.light, .paper, [data-light]) [data-review-finish='paper'] {
-  /* On a dark theme a warm tan stock, lighter than the page, with a stronger fibre: paper under a lamp, never a grey slab. */
-  --mf-paper-stock: color-mix(in oklab, var(--background) 72%, #d8c29a);
-  /* The tan stock is mid-tone: the heat ramp starts a step lighter on it, so its faintest day still reads at 3:1 (qa/charts-pass.mjs). */
-  --mf-heat-lift: 47%;
-  --mf-paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.27 0 0 0 0 0.16 0 0 0 0.3 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23f)'/%3E%3C/svg%3E");
-  --mf-metal-bg: var(--mf-paper-grain), var(--mf-paper-stock);
-  --mf-metal-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 8px 18px -10px rgb(0 0 0 / 0.55);
-  --mf-finish-edge: color-mix(in oklab, var(--foreground) 14%, transparent);
-}
-[data-review-finish='paper'] .mf-metal { border-color: var(--mf-finish-edge); }
-[data-review-finish='paper'] .mf-metal-hover:hover { filter: none; border-color: color-mix(in oklab, var(--foreground) 24%, transparent); }
-/* The cards behind a deck's top card: plain sheets, each with its edge, no lit rim. */
-[data-review-finish='paper'] .mf-pile-card { box-shadow: none; border-color: color-mix(in oklab, var(--foreground) 16%, transparent); }
-[data-review-finish='paper'] .mf-pile-edge:last-of-type { box-shadow: 0 2px 6px -2px rgb(0 0 0 / 0.25); }
 /* A card that turns over (Flip, review-view.tsx) is the size of its side that is up: at rest the side turned down is not
    laid out, so a long answer turned back to its question leaves no empty card (the user, 13 Nov: "spot the problem after
    closing a card"). While it turns both sides are laid out, each held to the card's height at that point of the turn
@@ -4836,20 +4549,9 @@ textarea[data-talking]::selection {
 /* The words are cut at the card's own edge; the 6px past the side above is for the card's shadow alone. */
 [data-flip][data-sized] [data-flip-side] [data-finish-face] { overflow: clip; }
 /* The cards themselves (the study card's two sides, the three card forms, the example card) and any sheet Review opens
-   (a deck's settings, a question asked from a deck): whichever finish is chosen, never a third material. */
+   (a deck's settings, a question asked from a deck): the satin, never a third material. */
 [data-finish-face] { background: var(--mf-metal-bg); border-color: color-mix(in oklab, var(--foreground) 11%, transparent); border-radius: 6px; box-shadow: var(--mf-metal-shadow); }
 [data-finish-sheet] { background: var(--mf-metal-bg); }
-[data-review-finish='paper'] :is([data-finish-face], [data-finish-sheet]) { border-color: var(--mf-finish-edge); }
-/* All cards: each card in the list an index card of its own; the Table on one sheet; the Cards grid and Flip through on card stock with only a hint of the deck's colour. */
-[data-review-finish='paper'] [data-card-browser][data-density='list'] [data-card-list] [data-pick] { margin-block: 3px; border-radius: 6px; background: var(--mf-metal-bg); box-shadow: inset 0 0 0 1px var(--mf-finish-edge), 0 1px 2px rgb(0 0 0 / 0.06); }
-[data-review-finish='paper'] [data-card-browser][data-density='list'] [data-card-list] [data-pick]:hover { background: var(--mf-paper-grain), color-mix(in oklab, var(--foreground) 4%, var(--mf-paper-stock)); }
-[data-review-finish='paper'] [data-card-browser][data-density='list'] [data-card-list] [data-pick][aria-selected='true'] { background: var(--mf-paper-grain), color-mix(in oklab, var(--foreground) 9%, var(--mf-paper-stock)); }
-[data-review-finish='paper'] [data-card-browser][data-density='compact'] [data-card-list] { border-radius: 6px; background: var(--mf-metal-bg); box-shadow: inset 0 0 0 1px var(--mf-finish-edge), var(--mf-metal-shadow); padding-block: 4px; }
-:is(:root, *)[data-review-finish='paper'] .mf-poster { background: var(--mf-paper-grain), color-mix(in oklab, var(--tint, var(--foreground)) 6%, var(--mf-paper-stock)); border-color: var(--mf-finish-edge); border-radius: 6px; box-shadow: var(--mf-metal-shadow); }
-/* Settings' satin sample, shown while the page itself wears paper: the satin's own edges back. */
-[data-finish-sample='satin'] .mf-metal { border-color: color-mix(in oklab, var(--foreground) 11%, transparent); }
-[data-finish-sample='satin'] .mf-pile-card { border-color: color-mix(in oklab, var(--foreground) 18%, transparent); box-shadow: inset 0 1px 1px color-mix(in oklab, white 40%, transparent), 0 2px 6px -2px color-mix(in oklab, black 30%, transparent); }
-[data-finish-sample='satin'] [data-finish-face] { border-color: color-mix(in oklab, var(--foreground) 11%, transparent); }
 /* On the metal card (a mid grey in some dark themes, Everforest and Tokyo Night) the quiet ink fell to 3.8:1; inside
    it the quiet ink is the page's ink at 90% (80% still read 4.2:1), 4.5:1 or more in every theme. */
 .mf-metal {
@@ -4913,12 +4615,6 @@ textarea[data-talking]::selection {
   .mf-pile:hover > .mf-pile-proud { transform: translateY(-7px); }
 }
 
-/* Review's Stats in the Decks tab's look: one surface (satin, 5px corners), so the three tabs read as one page. */
-[data-review-stats] [data-mono-card], [data-review-stats] .mf-island { border-radius: 6px; background: var(--mf-metal-bg); border: 1px solid color-mix(in oklab, var(--foreground) 11%, transparent); box-shadow: var(--mf-metal-shadow); }
-/* Its heading named (a section's h2, stats-view.tsx), never ":first-child > :first-child": a first-child asked of any
-   element on the way had the app's root restyled whole, 42,000 elements and 300ms in a dark look, whenever a menu put its
-   focus guard first in the body (20 Nov 2026). */
-[data-review-stats] > :first-child, [data-review-stats] > section:first-child > h2 { margin-top: 0; }
 /* Listening (talk.tsx, data-talking): an empty line's placeholder goes the moment dictation starts, so the words
    heard never come in over "Write a thought…". */
 :root[data-talking] .tiptap.ProseMirror .is-empty::before {
@@ -4929,22 +4625,6 @@ textarea[data-talking]::selection {
 .mf-faded[data-caret-room] .haligtree-editor-wrapper { display: flex; flex-direction: column; }
 .mf-faded[data-caret-room] .haligtree-editor-wrapper > .haligtree-editor-content { flex: 1 1 auto; min-height: 0; }
 .mf-faded[data-caret-room] .haligtree-editor-wrapper > [data-find-holder] { position: relative; bottom: auto; flex: none; }
-/* Stickies on real glass (windows/sticky.tsx, lib/glass.ts): how much of the theme's paper washes over the Mac's blur.
-   The whole paper with no glass under it (Reduce Transparency, a solid look); on glass, Raycast's mix: the desktop's
-   colour through a dark page darkened, and through a light one paled, the words keeping their contrast. A thin
-   lighter rim where the light catches the card's edge. */
-:root { --mf-glass-wash: 100%; }
-:root[data-glass='dark'] { --mf-glass-wash: 62%; }
-:root[data-glass='light'] { --mf-glass-wash: 74%; }
-/* But a sticky's card is whole paper on glass too, as its pill is (21 Nov): on the user's Mac the blur under it let the
-   window behind read straight through, so a goal's card over its own page in Goals drew its words over the page's
-   ("Finish Dune" over “How it went” and “Keep this goal on screen”, 23 Nov). A sticky floats over other windows, so
-   its paper must hide them. The glass keeps its rim and its round corners. */
-:root[data-sticky-window][data-glass] { --mf-glass-wash: 100%; }
-:root[data-glass] body[data-sticky='glass'] .mf-card {
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, white 9%, transparent), inset 0 1px 0 color-mix(in oklab, white 12%, transparent);
-}
-
 /* Frost: menus, pop-ups, tips, hover cards, ⌘K and the Display sheet in the solid windows (the main one and a
    drawing's, data-dim='veil' from main.tsx) are frosted glass, as macOS draws its menus: the page under them
    blurred and its colour carried up, through a fill of the theme's own popover colour, with a hairline rim (FLOAT's

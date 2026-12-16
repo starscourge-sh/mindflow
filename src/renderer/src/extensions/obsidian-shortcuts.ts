@@ -362,9 +362,6 @@ export const ObsidianShortcuts = Extension.create<ObsidianShortcutOptions>({
       // checkboxes, which is what makes the fall-through the conversion.
       "Mod-Alt-4": () =>
         toggleChecks(this.editor) || turnInto("toggleTaskList", "taskList")(),
-      // Obsidian's own key for it ("Toggle checkbox status"), pressed by habit: it did nothing in a note. Reading's ⌘L
-      // (unlock to edit) is the page's, where the note is not being written.
-      "Mod-l": () => this.editor.isEditable && (toggleChecks(this.editor) || turnInto("toggleTaskList", "taskList")()),
       "Mod-Alt-5": turnInto("toggleBulletList", "bulletList"),
       "Mod-Alt-6": turnInto("toggleOrderedList", "orderedList"),
       // Notion's numbering: 4 to-do, 5 bulleted, 6 numbered, 7 toggle.

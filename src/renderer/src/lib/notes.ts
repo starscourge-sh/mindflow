@@ -16,7 +16,7 @@ import { canSplit, frontPane, usePane } from '@/lib/split'
 import { makeQuestions, questionsFit } from '@/components/haligtree/note-questions'
 import { openApart, openSmall, smallHolds } from '@/lib/apart'
 import { windowRow } from '@/lib/window-row'
-import { useMade, warm } from '@/lib/decoded'
+import { useMade } from '@/lib/decoded'
 
 /**
  * The main process's `notes:` channels, typed, and the actions built on them
@@ -119,14 +119,6 @@ const subscribe = (listen: () => void): (() => void) => {
 export const thumbsRead = (): boolean => thumbsIn
 /** The same, as a hook that draws again once they are read (asked for, it starts the read). */
 export const useThumbsRead = (): boolean => useSyncExternalStore(subscribe, () => thumbsIn)
-/**
- * A note's picture made small and decoded ahead, before any row asks (the Notes glance's, while its tabs stand), so
- * its row draws it in its first frame without a wait. Nothing when the pictures are not read yet or it has none.
- */
-export const warmThumb = (id: string, large = false): void => {
-  const src = showThumbs ? thumbs[id] : undefined
-  if (src) void smallPicture(src, large).then((url) => void (url && warm(url)), () => undefined)
-}
 /** Whether a note has a picture of its own to show (read once the pictures are read: useThumbsRead). */
 export const hasThumb = (id: string): boolean => showThumbs && !!thumbs[id]
 /** The first picture in a note, or nothing; nothing too when the setting is off. */
@@ -342,10 +334,6 @@ export function noteActions({ day = true }: { day?: boolean } = {}): Action[] {
   const width: Action = fullWidth()
     ? { label: 'Contained width', hint: 'The words in a reading column', cue: null, run: () => setFullWidth(false) }
     : { label: 'Full width', hint: 'The words across the whole window', cue: null, run: () => setFullWidth(true) }
-  // The foot band's look (the owner, 27 Nov): the strip as it was, or running on to the foot of the page.
-  const foot: Action = document.documentElement.dataset.footLook === 'full'
-    ? { label: 'Links and mentions in a band', hint: 'Links and mentions on a band under one rule', cue: null, run: () => (chime('fold'), void haligtree.setSettings({ noteFoot: 'strip' })) }
-    : { label: 'Links and mentions on full paper', hint: 'Links and mentions on paper that runs to the foot of the page', cue: null, run: () => (chime('slide'), void haligtree.setSettings({ noteFoot: 'full' })) }
   // The page in front, read aloud by the Mac's voice, a word lit at a time; the same line stops it.
   const read: Action[] = frontEditor()?.textContent?.trim()
     ? [readingNow() ? { label: 'Stop reading', hint: 'The voice stops where it is', keys: 'esc', cue: null, run: stopReading } : { label: 'Read it to me', hint: 'Aloud, in your Mac\'s voice', cue: null, run: readFront }]
@@ -359,7 +347,7 @@ export function noteActions({ day = true }: { day?: boolean } = {}): Action[] {
     : lit ? captureWays(lit, note ? { merge: () => void window.dispatchEvent(new CustomEvent('haligtree:merge', { detail: lit.id })) } : {})
       .map((way) => ({ label: way.label, hint: way.hint ?? (note ? 'This note' : 'The highlighted capture'), keys: way.keys, cue: null, own: true, run: way.run }))
     : []
-  if (!note) return [...page, ...ways, ...read, width, foot, all]
+  if (!note) return [...page, ...ways, ...read, width, all]
   // Marked as this note's own, so search ranks them above going somewhere.
   return [
     ...page,
@@ -379,7 +367,7 @@ export function noteActions({ day = true }: { day?: boolean } = {}): Action[] {
       windowRow(() => openApart(note.type, note.id), smallHolds(note.type) ? () => openSmall(note.type, note.id) : null, { hint: smallHolds(note.type) ? 'This note, in its own window or a small one' : 'This note, in its own window', ...(canSplit() ? { keys: '⌘O' } : {}), cue: null }),
       { label: 'Set a word aim', hint: 'For this note: 800 words, or 800 by Friday', cue: null, run: () => void window.dispatchEvent(new CustomEvent('haligtree:aim')) },
       // Drafted from the note's own words, kept or dropped beside it (note-questions.tsx).
-      ...(questionsFit() ? [{ label: 'Make study questions', hint: 'Three to five from this note, to keep or drop', cue: null, run: () => makeQuestions() }] : []),
+      ...(questionsFit() ? [{ label: 'Make cards from this note', hint: 'Three to five study cards drafted from it, to keep or drop', cue: null, run: () => makeQuestions() }] : []),
       ...read,
       { label: 'Version history', hint: 'Of this note', cue: null, run: () => window.dispatchEvent(new CustomEvent('haligtree:versions', { detail: note.id })) },
       { label: detailsShown(frontPane()) ? "Hide this note's details" : "Show this note's details", cue: null, run: () => showDetails(!detailsShown(frontPane()), frontPane()) },
@@ -387,7 +375,6 @@ export function noteActions({ day = true }: { day?: boolean } = {}): Action[] {
       ...(note.table === 'captures' || note.table === 'nuggets' ? [{ label: 'Publish as a website…', hint: 'This note and the notes it links to, as web pages', cue: null, run: () => void publishSite(note.id) }] : []),
     ] as Action[]).map((one) => ({ ...one, own: true })),
     width,
-    foot,
     all
   ]
 }

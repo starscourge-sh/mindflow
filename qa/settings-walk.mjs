@@ -11,10 +11,11 @@
 //   Review: Grades "2", and a turned card offers two grades; "4" again.
 //   Tasks: Focus timer on, and ⌘K offers "I have 15 minutes…", whose sheet (Fits) lists what fits; off, and it is gone.
 //   Calendar: a second time zone, Tokyo, and the Calendar's week has its column; off, and it goes.
-//   Scenery: Focus (⇧⌘F) has its painting behind it; "Focus" under Where they show off, and it has none.
 //   Sound: Sounds off, Volume says it needs Sounds and a click plays nothing; "Turn on" from that row, and a click plays.
 //   Keys: Go to Inbox moved from G I to G X: G X goes there, the shortcut sheet (?) says G X, G I no longer does; Reset.
-//   Help: "Show me around" walks the tour by →, Esc ends it. Unused files: "Find them" opens its sheet, Esc closes it.
+//   Unused files: "Find them" opens its sheet, Esc closes it.
+//   Split: Home on the left, Settings › Writing on the right, wheeled to its end in small pushes: the last row whole,
+//   above the pane's foot and clear of “Top” and “New”.
 //   Sidebar look: Writing hidden from its row, then "Notes first" (Writing's tree is the sidebar) and "Haligtree" again
 //   from Settings: Writing's row is back, and opens Writing.
 //   Split: Home on the left, Settings › Writing on the right, wheeled to its end in small pushes: the last row whole,
@@ -524,64 +525,9 @@ try {
   await goKeys(['g', 'c'])
   check('…off, and the week has one column of hours', !(await shown('[data-cal-zone-name]')))
 
-  // ── Scenery: the painting behind Focus ──
-  const focusOn = () => h.evaluate(() => document.documentElement.dataset.focus === 'on')
-  const focusKey = async () => { await h.evaluate(() => document.activeElement?.blur?.()); await h.keyboard.press('Meta+Shift+f'); await wait(1500) }
-  // How much the empty part of the page beside the note varies, read from a picture of it: a plain page is one colour,
-  // a painting behind it is not (a painting drawn under a card that covers it is not seen).
-  const spread = async () => {
-    const size = await h.evaluate(() => ({ w: innerWidth, h: innerHeight }))
-    const png = await h.screenshot({ clip: { x: Math.round(size.w * 0.78), y: Math.round(size.h * 0.3), width: Math.round(size.w * 0.15), height: Math.round(size.h * 0.4) } })
-    return h.evaluate(async (data) => {
-      const img = new Image()
-      img.src = `data:image/png;base64,${data}`
-      await img.decode()
-      const canvas = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height })
-      const ctx = canvas.getContext('2d')
-      ctx.drawImage(img, 0, 0)
-      const px = ctx.getImageData(0, 0, img.width, img.height).data
-      const lum = []
-      for (let i = 0; i < px.length; i += 16) lum.push(0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2])
-      const mean = lum.reduce((a, b) => a + b, 0) / lum.length
-      return Math.round(Math.sqrt(lum.reduce((a, b) => a + (b - mean) ** 2, 0) / lum.length) * 10) / 10
-    }, png.toString('base64'))
-  }
-  await openNote()
-  await focusKey()
-  const painted = await until(() => shown('[data-scene="focus"][data-painted]'), 5000)
-  await wait(800)
-  const behind = await spread()
-  // Seen beside the note: the strip right of it varies as a painting does (a plain page measures 0 here, below; the
-  // veil keeps the words readable, so the painting is faint: 2.4 on one day's painting, 1.5 on a darker one, 13 Dec; the
-  // painting changes daily, so the floor asks only that it shows at all, well clear of the plain page's 0). What lies over
-  // it, when it does not show.
-  const over = behind > 3 ? [] : await h.evaluate(() => {
-    const x = innerWidth * 0.85, y = innerHeight * 0.5
-    return [...document.querySelectorAll('body *')].filter((one) => {
-      const box = one.getBoundingClientRect(); const css = getComputedStyle(one)
-      const solid = !/rgba\(0, 0, 0, 0\)|transparent/.test(css.backgroundColor) || css.backgroundImage !== 'none'
-      return box.left <= x && box.right >= x && box.top <= y && box.bottom >= y && (solid || one.dataset.scene || css.opacity !== '1' || css.visibility !== 'visible')
-    }).map((one) => { const css = getComputedStyle(one); return `${one.tagName.toLowerCase()}${one.dataset.scene ? `[scene=${one.dataset.scene}]` : ''}${one.hasAttribute('data-pane-card') ? '[pane-card]' : ''}.${String(one.className).slice(0, 40)} bg=${css.backgroundColor} img=${css.backgroundImage.slice(0, 20)} op=${css.opacity} vis=${css.visibility} z=${css.zIndex}` }).slice(0, 14)
-  })
-  if (over.length) console.log('focus layers, top of the page last:\n  ' + over.join('\n  '))
-  check('Scenery: ⇧⌘F Focus has its painting behind the note, seen beside it', (await focusOn()) && painted && behind > 0.8, JSON.stringify({ painted, behind, over }))
-  await focusKey()
-  check('…⇧⌘F again leaves Focus, and the painting goes', !(await focusOn()) && !(await shown('[data-scene="focus"]')))
-  await openSettings()
-  await section('Scenery')
-  await switchOf('Focus').click(); await wait(600)
-  await openNote()
-  await focusKey()
-  await wait(800)
-  const bare = await spread()
-  check('…"Focus" under Where they show off: Focus with no painting, a plain page', (await focusOn()) && !(await shown('[data-scene="focus"]')) && bare < 1.5, `spread ${bare}`)
-  await focusKey()
-  await openSettings()
-  await section('Scenery')
-  await switchOf('Focus').click(); await wait(600)
-  check('…and on again', await on('Focus'))
-
   // ── Sound ──
+  // Back to Settings first: the Focus steps that came between ended there, and went with Focus mode's cut.
+  await openSettings()
   await section('Sound')
   await switchOf('Sounds').click(); await wait(600)
   const needs = await row('Volume').textContent()
@@ -627,7 +573,6 @@ try {
   await goKeys(['g', 'i'])
   check('…Reset, and G I goes to the Inbox again', (await pageId()) === 'inbox', await pageId())
 
-  // ── Help: the tour; Import and backups: unused files ──
   // ── Appearance: the sidebar's look, both ways, with Writing hidden first (the owner, 16 Dec: "ive switched to the
   // haligtree sidebar. where did my notes and writing go?"). Writing hidden from its row's right-click in the Haligtree
   // look; "Notes first" draws Writing's tree as the sidebar all the same; "Haligtree" again must bring Writing's row back
@@ -666,23 +611,58 @@ try {
 
   // ── Import and backups: unused files ──
   await openSettings()
-  await section('Help')
-  await row('Tour').locator('button', { hasText: 'Show me around' }).first().click(); await wait(900)
-  const tour = () => h.evaluate(() => { const one = document.querySelector('[role="dialog"][aria-label="Where things are"]'); return one ? one.textContent.replace(/\s+/g, ' ').trim() : '' })
-  const stop1 = await tour()
-  await h.keyboard.press('ArrowRight'); await wait(700)
-  const stop2 = await tour()
-  check('Help: "Show me around" starts the tour at "1 of N", and → steps to the next place', /1 of \d/.test(stop1) && /2 of \d/.test(stop2) && stop1 !== stop2, JSON.stringify([stop1.slice(0, 80), stop2.slice(0, 80)]))
-  await h.keyboard.press('Escape'); await wait(600)
-  check('…Esc ends it', !(await tour()))
   await section('Import and backups')
-  await row('Unused pictures and files').locator('button', { hasText: 'Find them' }).first().click()
+  await row('Free up space').locator('button', { hasText: 'Find unused files' }).first().click()
   const unused = await until(() => shown('[role="dialog"][aria-label="Unused pictures and files"]'))
   await wait(1500)
   const unusedSaid = await said('[role="dialog"][aria-label="Unused pictures and files"]')
-  check('Unused files: "Find them" opens its sheet, which says what it found', unused && unusedSaid.length > 10, unusedSaid.slice(0, 160))
+  check('Free up space: "Find unused files…" opens its sheet, which says what it found', unused && unusedSaid.length > 10, unusedSaid.slice(0, 160))
   await h.keyboard.press('Escape'); await wait(700)
   check('…Esc puts it away', !(await shown('[role="dialog"][aria-label="Unused pictures and files"]')))
+
+  // ── Settings in the right half of a split, Home on the left, scrolled to its end with the wheel as a trackpad does
+  // (small pushes): the last row of Writing stands whole above the pane's foot and clear of “Top” and “New” (the owner,
+  // 16 Dec, Settings › Writing in a split: "why does this bug keep happening? its refusing to let me scroll to the
+  // bottom"; first 7 Dec at the same rows). ──
+  await goKeys(['g', 'y'])
+  await h.evaluate(() => document.activeElement?.blur?.())
+  await h.keyboard.press('Alt+Meta+Backslash')
+  await until(() => h.evaluate(() => document.querySelectorAll('[data-split-area] [data-pane]').length === 2), 5000)
+  // ⌘K from the new half's own search (an Esc there would close the half): Settings opens in it.
+  await h.keyboard.press('Meta+k'); await h.waitForSelector('[role="dialog"] input', { timeout: 5000 })
+  await h.keyboard.type('Settings', { delay: 25 }); await wait(700); await h.keyboard.press('Enter')
+  const rightSettings = () => h.evaluate(() => { const all = document.querySelectorAll('[data-split-area] [data-pane]'); return all.length === 2 && !!all[1].querySelector('[data-settings-column]') && !all[0].querySelector('[data-settings-column]') })
+  const splitSettings = await until(rightSettings, 6000)
+  await h.locator('[data-split-area] [data-pane]:last-of-type [data-section="Writing"]').first().click(); await wait(800)
+  const rightScroller = '[data-split-area] [data-pane]:last-of-type [data-page-scroll]:has([data-settings-column])'
+  const sbox = await h.locator(rightScroller).first().boundingBox()
+  await h.mouse.move(sbox.x + sbox.width / 2, sbox.y + sbox.height / 2)
+  // Pushes of 8px, as a trackpad sends them (a wheel's steps of 100 never showed it), until the page stops moving,
+  // at most 900.
+  let resting = 0
+  for (let pushes = 0, last = -1; pushes < 900 && resting < 24; pushes++) {
+    await h.mouse.wheel(0, 8); await wait(12)
+    const now = await h.evaluate((s) => document.querySelector(s)?.scrollTop ?? 0, rightScroller)
+    resting = now === last ? resting + 1 : 0
+    last = now
+  }
+  await wait(900)
+  const foot = await h.evaluate((s) => {
+    const box = document.querySelector(s)
+    const pane = box?.closest('[data-pane]')
+    const rows = [...(box?.querySelectorAll('[data-setting]') ?? [])].filter((one) => one.getBoundingClientRect().height > 0)
+    const last = rows.at(-1)?.getBoundingClientRect()
+    const fab = document.querySelector('div[data-new-float]')?.getBoundingClientRect()
+    const top = pane?.querySelector('[data-back-to-top] button')?.getBoundingClientRect()
+    const hits = (a, b) => !!a && !!b && b.height > 0 && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+    return {
+      row: rows.at(-1)?.getAttribute('data-setting-title'), rowBottom: Math.round(last?.bottom ?? 0), paneBottom: Math.round(pane?.getBoundingClientRect().bottom ?? 0),
+      atEnd: !!box && box.scrollHeight - box.clientHeight - box.scrollTop <= 2, left: box ? Math.round(box.scrollHeight - box.clientHeight - box.scrollTop) : null,
+      underNew: hits(last, fab), underTop: hits(last, top)
+    }
+  }, rightScroller)
+  check('Settings › Writing in the right half of a split, wheeled to its end: its last row stands whole above the pane\'s foot, clear of “Top” and “New”',
+    splitSettings && foot.atEnd && !!foot.row && foot.rowBottom > 0 && foot.rowBottom <= foot.paneBottom - 8 && !foot.underNew && !foot.underTop, JSON.stringify({ splitSettings, ...foot }))
 
   // ── Every picker of picture tiles in Settings (themes, looks, cards, the sidebar, quick capture, Review…), in every
   // section: each picture stands in the middle of its tile (what it draws, measured by what paints, within 2 px), and

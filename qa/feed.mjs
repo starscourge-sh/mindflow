@@ -119,7 +119,7 @@ try {
     await locked.first().locator('[data-feed-words], [data-feed-quote], [data-feed-title]').first().click({ button: 'right' })
     await h.waitForTimeout(500)
     const lines = await h.locator('[role="menu"]').last().textContent().catch(() => '')
-    check('a private post is never offered as a picture or to Twitter', !!lines && !/Save as image|Share to Twitter/.test(lines), lines?.slice(0, 160))
+    check('a private post is never offered as a picture', !!lines && !/Share as picture/.test(lines), lines?.slice(0, 160))
     await h.keyboard.press('Escape')
   }
   if (process.env.QA_SHOTS) await h.screenshot({ path: `${process.env.QA_SHOTS}/feed-private-too.png` })

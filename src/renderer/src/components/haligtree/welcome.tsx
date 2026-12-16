@@ -519,11 +519,9 @@ export function Welcome(): React.JSX.Element | null {
     }
     if (how === 'fresh') {
       chime('decided')
-      // Home, unless it is hidden from the sidebar: then the Inbox, where the tour's first stop points, never a page
-      // you put away (restarted from a hidden Home, the welcome ended on it).
+      // Home, unless it is hidden from the sidebar: then the Inbox, never a page you put away (restarted from a hidden
+      // Home, the welcome ended on it).
       void inSidebar('home').then((shown) => window.api.openInHome('view', shown ? 'home' : 'inbox'))
-      // Once the paper has gone and Home has said it was opened: then the tour's first stop.
-      setTimeout(() => window.dispatchEvent(new CustomEvent('haligtree:tour-stops')), quiet ? 450 : 4000)
     } else if (how === 'sandbox') {
       void enterSandbox().catch(() => (setOpening(false), setAt(-1), toast('The sandbox could not open just now. It waits in ⌘K, under “Open the sandbox”.', undefined, 'warning')))
     } else if (how === 'notes') {
@@ -778,7 +776,7 @@ export function Welcome(): React.JSX.Element | null {
             )}
             {!trying && !stepping && (
               <button type="button" data-skip onClick={skip} className={`${QUIET_BUTTON} whitespace-nowrap`}>
-                {at === LAST ? 'Start without the tour' : 'Skip the welcome'}
+                {at === LAST ? 'Close the welcome' : 'Skip the welcome'}
               </button>
             )}
             {trying && (

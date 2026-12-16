@@ -95,7 +95,7 @@ export const WORDS: Word[] = [
     line: 'A dated thought on a note: what it means to you now',
     origin: 'Old English þōht, what is in the mind',
     here: '**Your reaction to a thing, kept beside it with its date.** Past you and present you can disagree in the open.',
-    try: 'Add one under “Thoughts on this note” beside any capture or gem, or press ⌘; on a search result.',
+    try: 'Write one in the bar under any note, or press ⌘; on a search result.',
     history: 'Thought is Old English þōht, from the same root as think. Medieval readers wrote theirs in the margins of books, dated or not, and later copyists sometimes folded them into the text as if the author had written them.',
     see: ['nugget', 'clue', 'review']
   },

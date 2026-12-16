@@ -1,7 +1,7 @@
 import { execFile } from 'child_process'
 import { stat } from 'fs/promises'
 import { BrowserWindow, ipcMain, nativeImage, nativeTheme, screen, type Display } from 'electron'
-import { stickyFrost, stickyGlass } from './haligtree'
+import { stickyFrost } from './haligtree'
 import type { Frost } from '../preload/index.d'
 
 /**
@@ -30,7 +30,7 @@ JSON.stringify(out)`
 
 /** Each screen's desktop picture, as last asked: its path, when it last changed, and the blurred copy once made. */
 const pictures = new Map<number, { path: string; stamp: string; image?: Promise<string | null> }>()
-const windows = new Map<BrowserWindow, { up: () => boolean; display?: number; paper?: boolean }>()
+const windows = new Map<BrowserWindow, { up: () => boolean; display?: number }>()
 
 /** Ask which picture each screen shows now. Quiet on failure: no picture is the fallback. */
 let asking: Promise<void> | null = null
@@ -102,14 +102,14 @@ function boxBlur(pixels: Buffer, w: number, h: number, r: number): void {
   for (let x = 0; x < w; x++) run(h, (y) => (y * w + x) * 4)
 }
 
-/** Frosted unless turned off in Settings or Reduce transparency is on; with real glass, only a window that is never made as glass (`paper`). */
-const frostOn = (win?: BrowserWindow): boolean => stickyFrost() && (!stickyGlass() || Boolean(win && windows.get(win)?.paper)) && !nativeTheme.prefersReducedTransparency
+/** Frosted unless turned off (a book that once picked plain paper) or Reduce transparency is on. */
+const frostOn = (): boolean => stickyFrost() && !nativeTheme.prefersReducedTransparency
 
 /** Everything a sticky needs to draw its frost now. */
 async function frostOf(win: BrowserWindow): Promise<Frost> {
   const bounds = win.getBounds()
   const display = screen.getDisplayMatching(bounds)
-  const on = frostOn(win)
+  const on = frostOn()
   const picture = on ? pictures.get(display.id) : undefined
   if (picture && !picture.image) picture.image = blurred(picture.path, display).catch(() => null)
   return { on, image: (await picture?.image) ?? null, display: display.bounds, at: { x: bounds.x, y: bounds.y } }
@@ -143,11 +143,10 @@ async function refresh(all = false): Promise<void> {
 /**
  * A sticky (or the goal stack) frosted: told when it loads and is shown, and
  * where it is as it moves. `up` says whether it is on the desktop now; one
- * put away is not told anything until it is back. `paper`: made as paper
- * while the setting is glass (the stack when it cannot be glass), so frosted here.
+ * put away is not told anything until it is back.
  */
-export function frostWindow(win: BrowserWindow, up: () => boolean, paper = false): void {
-  windows.set(win, { up, paper })
+export function frostWindow(win: BrowserWindow, up: () => boolean): void {
+  windows.set(win, { up })
   win.on('closed', () => windows.delete(win))
   win.webContents.on('did-finish-load', () => void tell(win))
   // Shown after a while away: the picture may have changed meanwhile.
@@ -155,7 +154,7 @@ export function frostWindow(win: BrowserWindow, up: () => boolean, paper = false
   // Where it is, as it moves; a full telling when it crosses to another screen.
   win.on('move', () => {
     const one = windows.get(win)
-    if (!one || win.isDestroyed() || !frostOn(win)) return
+    if (!one || win.isDestroyed() || !frostOn()) return
     const bounds = win.getBounds()
     if (screen.getDisplayMatching(bounds).id !== one.display) return void tell(win)
     win.webContents.send('frost:at', { x: bounds.x, y: bounds.y })
@@ -169,15 +168,6 @@ export function frostWindow(win: BrowserWindow, up: () => boolean, paper = false
  * transparency change. Nothing at all while every sticky is put away.
  */
 export function registerFrost(): void {
-  // Settings' material previews: a small, sharp copy of the main screen's own picture, so each sample sits on your
-  // desktop rather than a made-up one. Read here only, never sent anywhere; none when it can't be read.
-  ipcMain.handle('wallpaper', async () => {
-    await ask()
-    const display = screen.getPrimaryDisplay()
-    const one = pictures.get(display.id) ?? [...pictures.values()][0]
-    const thumb = one ? await nativeImage.createThumbnailFromPath(one.path, { width: 480, height: 480 }).catch(() => null) : null
-    return thumb && !thumb.isEmpty() ? thumb.toDataURL() : null
-  })
   ipcMain.handle('frost', (event) => {
     const win = BrowserWindow.fromWebContents(event.sender)
     return win && windows.has(win) ? frostOf(win) : null

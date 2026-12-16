@@ -8,7 +8,6 @@ import { GraduationCap } from 'lucide-react'
 import { useStepped } from '@/lib/nav'
 import { ReviewView } from './review-view'
 import { CardBrowser, cardFront } from './card-browser'
-import { StudySection } from './study-stats'
 import { DeckShelf, NO_PLACE, placeOf, placeWords, type DeckPlace } from './deck-shelf'
 import { StrugglingShelf } from './study'
 import { PictureCards } from './picture-cards'
@@ -35,23 +34,22 @@ export function reviewPlaceName(tab: string | undefined): string | null {
     const { inside, pictures, links } = placeOf(tab)
     return pictures ? `${pictures}: pictures` : links ? `${links}: links` : inside.length ? `Decks › ${((one) => (/[A-Z ]/.test(one) ? one : deckTitle(one)))(inside[inside.length - 1])}` : 'Decks'
   }
-  return tab === 'stats' ? 'Stats' : tab === 'today' ? 'Study now' : null
+  return tab === 'today' ? 'Study now' : null
 }
 
 /** Review's own pages: the decks (first, as Anki opens), every card, and how remembering goes; 'today' is studying, from "Study now". */
-export type ReviewTab = 'today' | 'cards' | 'decks' | 'stats'
+export type ReviewTab = 'today' | 'cards' | 'decks'
 const TABS: { id: ReviewTab; label: string }[] = [
   { id: 'decks', label: 'Decks' },
-  { id: 'cards', label: 'All cards' },
-  { id: 'stats', label: 'Stats' }
+  { id: 'cards', label: 'All cards' }
 ]
 
 /**
  * Review, opening on the decks with "Study now" beside its tabs, on the
  * page's line on the right where per-page actions sit. `focus` is a tag to
- * study, ":today" to study at once, or ":decks", ":cards", ":stats", ":paste" (⌘K).
+ * study, ":today" to study at once, or ":decks", ":cards", ":paste" (⌘K).
  * `onFocus` hears where Review is now, in the same words: ":decks", ":cards",
- * ":stats", ":today", or the tag of the deck being studied. Each is a step
+ * ":today", or the tag of the deck being studied. Each is a step
  * Back and Forward can return to; a new `focus` coming in moves Review there.
  */
 export function ReviewArea({ focus, onOpen, onFocus }: { focus?: string; onOpen: (type: string, id: string) => void; onFocus?: (focus: string) => void }): React.JSX.Element {
@@ -68,7 +66,7 @@ export function ReviewArea({ focus, onOpen, onFocus }: { focus?: string; onOpen:
   const [compact, setCompact] = useState(false)
   // Just the cards an import made, from its "Show the new cards" (":newest:" and how many it made).
   const [newest, setNewest] = useState<number | null>(focus?.startsWith(':newest:') ? Number(focus.slice(8)) || null : null)
-  const [tab, setTab] = useState<ReviewTab>(newest || focus === ':cards' || focus === ':paste' || focus?.startsWith(':new:') ? 'cards' : focus === ':stats' ? 'stats' : focus === ':today' || (focus && !focus.startsWith(':')) ? 'today' : 'decks')
+  const [tab, setTab] = useState<ReviewTab>(newest || focus === ':cards' || focus === ':paste' || focus?.startsWith(':new:') ? 'cards' : focus === ':today' || (focus && !focus.startsWith(':')) ? 'today' : 'decks')
   // What is open on the Decks tab: a deck's sub-decks, a shared deck's pictures or its links.
   const [place, setPlace] = useState<DeckPlace>(NO_PLACE)
   // The card open for editing in All cards: each one opened is a step too.
@@ -109,7 +107,7 @@ export function ReviewArea({ focus, onOpen, onFocus }: { focus?: string; onOpen:
     if (came.current === focus) return
     came.current = focus
     if (!focus || focus === here) return
-    if (focus === ':decks' || focus === ':cards' || focus === ':stats' || focus === ':today') return void (setStudying(null), setAim(null), setOnly(null), setNewest(null), setTab(focus.slice(1) as ReviewTab))
+    if (focus === ':decks' || focus === ':cards' || focus === ':today') return void (setStudying(null), setAim(null), setOnly(null), setNewest(null), setTab(focus.slice(1) as ReviewTab))
     if (!focus.startsWith(':')) return void (setStudying(focus), setTab('today'))
   }, [focus]) // eslint-disable-line react-hooks/exhaustive-deps
   const go = (to: ReviewTab): void => void ((tab !== to || picture || studying) && (chime(to === 'today' ? 'riffle' : 'tap'), setStudying(null), setAim(null), setOnly(null), setNewest(null), setPicture(null), setPlace(NO_PLACE), setCard(null), setTab(to)))
@@ -149,7 +147,7 @@ export function ReviewArea({ focus, onOpen, onFocus }: { focus?: string; onOpen:
     setAim({ deck: null, one })
     setTab('cards')
   }
-  if (tab === 'cards' || tab === 'decks' || tab === 'stats')
+  if (tab === 'cards' || tab === 'decks')
     return (
       <Page title="Review" lead={tabs} actions={studyNow}>
         <ToolbarSlot.Provider value={slot}><ToolbarCompact.Provider value={compact}>
@@ -162,7 +160,6 @@ export function ReviewArea({ focus, onOpen, onFocus }: { focus?: string; onOpen:
             {tab === 'decks' && <DeckShelf place={place} onPlace={setPlace} onOpen={onOpen} onStudy={(tag) => (setStudying(tag), setTab('today'))} onPaste={(deck, one = false) => (setPicture(null), setAim({ deck, one }), setTab('cards'))} onPicture={(deck) => (chime('open'), setAim(null), setPicture({ deck }))} onShow={show} />}
             {/* The cards that keep slipping, under the decks they are in: not under a card being studied. */}
             {tab === 'decks' && <StrugglingShelf />}
-            {tab === 'stats' && <div data-review-stats className="list-edge pt-4 pb-20"><StudySection /></div>}
           </div>
         </ToolbarCompact.Provider></ToolbarSlot.Provider>
       </Page>

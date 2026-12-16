@@ -10,7 +10,7 @@ import { Book as BookIcon, Plus } from 'lucide-react'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { ShelfList, ShelfRow, useCarried as useHeldInRow } from './sortable'
 import { pointerAt } from './carry'
-import { HUES, askBook, moveBook, moveToBook, type MovedKind, askCards, bookCardNow, bookCardOf, copyToBook, followBookHue, hueName, markInk, newBook, pickBookColor, shelf, switchBook, useShelf, type Book, type BookCard, type BookRef, type Hue, type RunningAsk } from '@/lib/books'
+import { HUES, moveBook, moveToBook, type MovedKind, askCards, bookCardNow, bookCardOf, copyToBook, followBookHue, hueName, markInk, newBook, pickBookColor, shelf, switchBook, useShelf, type Book, type BookCard, type BookRef, type Hue, type RunningAsk } from '@/lib/books'
 import { SANDBOX } from '@/lib/sandbox'
 import { chime } from '@/lib/sound'
 import { applyTheme, currentTheme } from '@/lib/theme'
@@ -176,16 +176,13 @@ export function BookAsker(): React.JSX.Element | null {
     // From the menu bar, which has no page of its own to ask on.
     const onSwitch = (event: Event): void => void switchBook(String((event as CustomEvent).detail))
     const onNew = (): void => void askNewBook()
-    const onImport = (): void => askBook('import')
     window.addEventListener('haligtree:book-ask', onAsk)
     window.addEventListener('haligtree:book-switch', onSwitch)
     window.addEventListener('haligtree:book-new', onNew)
-    window.addEventListener('haligtree:book-import', onImport)
     return () => {
       window.removeEventListener('haligtree:book-ask', onAsk)
       window.removeEventListener('haligtree:book-switch', onSwitch)
       window.removeEventListener('haligtree:book-new', onNew)
-      window.removeEventListener('haligtree:book-import', onImport)
     }
   }, [])
   if (running) {

@@ -1,11 +1,8 @@
 import { useVim } from '@/lib/vim'
 import { openReader } from '@/lib/reader-here'
 import { CameBy } from './came-by'
-import { RateIt } from './rate-it'
 import { dateIt } from './dated-this-day'
-import { ScrapbookMark, scrapbookLine, useScrapbook } from './scrapbook'
-import { DictionaryEntry, Gutters, MarginSource, PAGE_LOOK_LABELS, PageLooksMark, pageLookLines, setNoteWidth, usePageLooks } from './page-looks'
-import { startCollect, stopCollect, useCollecting } from '@/lib/collect'
+import { DictionaryEntry, Gutters, MarginRule, PAGE_LOOK_LABELS, PageLooksMark, pageLookLines, setNoteWidth, usePageLooks } from './page-looks'
 import { ChangedLine } from './changed-line'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useReading } from '@/lib/reads-in'
@@ -35,7 +32,6 @@ import { Hinted, MenuIsland, RowMenu, copy, fits, openFromGrip, tidy, type MenuI
 import { MENU_LINE } from '@/lib/float'
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
-import BookIcon from '@/components/ui/book-icon'
 import LayoutSidebarRightIcon from '@/components/ui/layout-sidebar-right-icon'
 import { PAGE_WIDTHS, setPageWidth as setWidthEverywhere, showDetails, useDetailsShown, widthOf, type PageWidth } from '@/lib/reading'
 import { canSplit, usePane, usePaneWidth } from '@/lib/split'
@@ -91,7 +87,7 @@ export function KindAsker(): React.JSX.Element | null {
     const onAsk = (event: Event): void => {
       const detail = (event as CustomEvent).detail
       chime('open')
-      setRow(CAPTURE_TYPES.find((type) => type.id === detail.current)?.label ?? '')
+      setRow(CAPTURE_TYPES.find((type) => type.id === detail.current)?.job ?? '')
       const lit = detail.id ? [...document.querySelectorAll<HTMLElement>(`[data-row][data-id="${CSS.escape(detail.id)}"]`)].find((one) => one.getClientRects().length) : undefined
       const box = lit?.getBoundingClientRect()
       if (lit) lit.dataset.asking = ''
@@ -117,7 +113,7 @@ export function KindAsker(): React.JSX.Element | null {
           className={KIND_LIST}
           value={row}
           onValueChange={(label) => {
-            const at = CAPTURE_TYPES.findIndex((type) => type.label === label)
+            const at = CAPTURE_TYPES.findIndex((type) => type.job === label)
             if (at >= 0 && label !== row) step(at)
             setRow(label)
           }}
@@ -134,10 +130,10 @@ export function KindAsker(): React.JSX.Element | null {
           <Island compact title="Kinds">
           <CommandList className="max-h-[min(26rem,60vh)]">
             {CAPTURE_TYPES.map((type, index) => (
-              <CommandItem key={type.id} value={type.label} onSelect={() => done(type.id)}>
+              <CommandItem key={type.id} value={type.job} keywords={[type.label]} onSelect={() => done(type.id)}>
                 <type.icon style={{ color: type.tint }} />
                 <span className="flex min-w-0 flex-col">
-                  <span className="text-xs">{type.label}</span>
+                  <span className="text-xs">{type.job}</span>
                   <span className="text-meta text-muted-foreground">{type.does}</span>
                 </span>
                 {type.id === asked.current && <Check className="ml-auto size-4" />}
@@ -706,11 +702,9 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   const show = useShowLine() ?? { label: 'Show in list', run: () => window.api.openInHome(type, String(versions.id), 'show-in-list') }
   // "Date it…": when the note is about, a year to a day (dated-this-day.tsx), on every note's menu.
   const ownTable = versions.table === 'captures' || versions.table === 'nuggets' ? versions.table : undefined
-  const scrapbook = useScrapbook(ownTable, String(versions.id))
   // How its page looks, one note at a time (page-looks.tsx): each a tick under “Look”.
   const looks = usePageLooks(ownTable, String(versions.id))
-  const sourced = !!(source?.who || source?.where)
-  const dating = ownTable ? [{ label: 'Date it…', hint: 'When it is about: 1831, 1818 to 1831, or a day', run: () => void dateIt(ownTable, String(versions.id)) }, scrapbookLine(ownTable, String(versions.id), scrapbook), ...pageLookLines(ownTable, String(versions.id), looks, { source: sourced, word: !!word })] : []
+  const dating = ownTable ? [{ label: 'Date it…', hint: 'When it is about: 1831, 1818 to 1831, or a day', run: () => void dateIt(ownTable, String(versions.id)) }, ...pageLookLines(ownTable, String(versions.id), looks, { word: !!word })] : []
   const all = (fits([...(show ? [show, 'separator' as const] : []), ...menu, ...dating]) as typeof menu).filter((item) => item && (item === 'separator' || !OWN.includes(item.label))) as Exclude<MenuItem | { label: string; items: RowItem[] }, false | null | undefined>[]
   // The ways to look at this note, together at the top of "…", each saying how it differs from the others.
   const VIEW_SAYS: Record<string, string> = {
@@ -729,7 +723,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   const given = all.filter((item): item is Line | Nest => item !== 'separator')
   const named = (test: (label: string) => boolean): (Line | Nest)[] => given.filter((item) => test(item.label))
   const OPEN_IN = ['Open over the page', 'Open in a new tab', 'Open to the side', 'Open in a new window', 'Stick on the desktop']
-  const LOOK = /^(Quiet room|Leave the quiet room|(Show|Hide) the list|(Show|Hide) properties|(Show|Hide) details|Scrapbook look|Plain look)/
+  const LOOK = /^(Quiet room|Leave the quiet room|(Show|Hide) the list|(Show|Hide) properties|(Show|Hide) details)/
   // The same islands, in the same order, as a row's right-click menu (capture-list.tsx `captureMenu`, item 183): dealing
   // with it (a capture's ways out of the Inbox, filing and hiding it among them; a question's answer), keeping it in
   // order, opening it, its words, sharing it, the Bin. A line has one home in both: “Make it private” and “Change kind…”
@@ -765,7 +759,6 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   const width = widthOf(settings)
   // Its line says Vim's keys only to someone who has Vim on.
   const vim = useVim()
-  const collectingInto = useCollecting()
   // One line of the menu: its name, at the top alone; one step in, with what it means under it.
   const line = (one: Line, hinted = false): React.ReactNode => (
     <DropdownMenuItem key={one.label} data-menu-line={one.label} variant={one.danger ? 'destructive' : 'default'}
@@ -819,14 +812,9 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
     <>
       {/* A note that keeps its own width has it in the row at the top of this menu, not here. */}
       {!ownTable && <PageWidthMenu width={width} />}
-      {/* The foot of every note: the strip as it was, or paper running on to the page's foot (⌘K has both lines too). */}
-      <DropdownMenuRadioGroup value={settings?.noteFoot ?? 'strip'} onValueChange={(next) => (chime(next === 'full' ? 'slide' : 'fold'), void haligtree.setSettings({ noteFoot: next as 'strip' | 'full' }))}>
-        <DropdownMenuRadioItem value="strip" data-menu-line="Links and mentions in a band" onSelect={(event) => event.preventDefault()}>Links and mentions in a band</DropdownMenuRadioItem>
-        <DropdownMenuRadioItem value="full" data-menu-line="Links and mentions on full paper" onSelect={(event) => event.preventDefault()}>Links and mentions on full paper</DropdownMenuRadioItem>
-      </DropdownMenuRadioGroup>
       {/* The contents rail beside a long note: standing open where there is room, or the line until pointed at; and
           whether it says how long is left. Every note's, as the footer is (the owner, 9 Dec). */}
-      {(settings?.tocStyle ?? 'rail') === 'rail' && (
+      {(
         <>
           <DropdownMenuSeparator />
           <DropdownMenuRadioGroup value={settings?.tocOpen ?? 'stay'} onValueChange={(next) => (chime(next === 'stay' ? 'slide' : 'fold'), void haligtree.setSettings({ tocOpen: next as 'stay' | 'hover' }))}>
@@ -861,10 +849,9 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   return (
     <>
     <CameBy id={String(versions.id)} />
-    <ScrapbookMark on={scrapbook} />
     <PageLooksMark looks={looks} />
     <Gutters />
-    <MarginSource on={looks.margin && sourced} who={source?.who} where={source?.where} year={source?.year} />
+    <MarginRule on={looks.margin} />
     <div ref={head} data-note-head className={`@container/head flex min-h-7 items-center justify-between gap-2 px-3 @[40rem]/page:px-[clamp(0.75rem,10%,4.25rem)] ${className}`}>
       {reading && <ReadThrough items={[{ type, id: versions.id }]} onClose={() => setReading(false)} />}
       {/* Where it lives first, then the list's stepper: the stepper comes with the list, so nothing beside it ever moves when it does. */}
@@ -889,12 +876,6 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
               </Tip>
             </div>
             {tools}
-            {/* Rated: a gem, or a note that names who or what it came from (a book, a film, a page). Never your own writing (the owner, 12 Dec: "why the fuck do i have an option to rate my own notes...?"). */}
-            {/* Pages and gems share a table (`nuggets`): a gem is told by its kind, `type`. */}
-            {(versions.table === 'captures' || versions.table === 'nuggets') && (type === 'nugget' || sourced) && <RateIt type={type} id={String(versions.id)} className={TOOL} />}
-            <Tip label="Read">
-              <button type="button" aria-label="Read" onClick={() => (chime('open'), setReading(true))} className={TOOL}><AliveIcon icon={BookIcon} size={16} /></button>
-            </Tip>
             {back}
             {/* Out to a small window of its own, as Arc's Little Arc; ⌘O there brings it back. Main window only. */}
             {canSplit() && type !== 'task' && type !== 'goal' && (
@@ -934,11 +915,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
                   ...changes.map((one) => entry(one)),
                   line({ label: 'Version history', run: open }),
                   /* Drafted from the note's own words, kept or dropped where its Details open (note-questions.tsx); ⌘K has it too. */
-                  type === 'capture' && <DropdownMenuItem key="questions" data-make-questions onSelect={() => makeQuestions(inPane ?? '')}>Make study questions</DropdownMenuItem>,
-                  /* Everything copied on this Mac goes into this note, until you stop (main/collect.ts); the pill says so in every window. */
-                  type === 'capture' && (collectingInto?.id === String(versions.id)
-                    ? <DropdownMenuItem key="collect" data-collect-here onSelect={stopCollect}>Stop collecting into this note</DropdownMenuItem>
-                    : <DropdownMenuItem key="collect" data-collect-here onSelect={() => startCollect(String(versions.id))}>Collect what I copy into this note</DropdownMenuItem>)
+                  type === 'capture' && <DropdownMenuItem key="questions" data-make-questions onSelect={() => makeQuestions(inPane ?? '')}>Make cards from this note</DropdownMenuItem>
                 ])}
                 {/* Taking it elsewhere: its link with the rest of its copies, then another book, rare, last before the Bin. */}
                 {island('Share', true, [

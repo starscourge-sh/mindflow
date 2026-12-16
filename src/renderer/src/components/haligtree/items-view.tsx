@@ -9,12 +9,10 @@ import { behindOf } from '@/lib/answer-picture'
 import { notePowers } from './note-powers'
 import { hoverNote } from './note-preview'
 import { PropertyStrip } from './property-strip'
-import { KeptWhy } from './kept-why'
 import { FadedLine } from './feed-view'
 import { openRead } from './read-through'
 import { propertySorts } from '@/lib/property-sorts'
-import { ReadsIn, useFocusWhenShown } from '@/lib/reads-in'
-import { caretAsked, caretTaken } from '@/lib/what-note'
+import { ReadsIn } from '@/lib/reads-in'
 import { quoted } from '../../../../main/clip'
 import { backOf } from '../../../../main/come-back'
 import { UNATTRIBUTED, openSource, voiceOf, type SourceField } from '@/lib/sources'
@@ -28,14 +26,12 @@ import { SimilarNotes } from './similar-notes'
 import { chime, pageShown, pageTurn } from '@/lib/sound'
 import { cloneElement, Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Editor, JSONContent } from '@tiptap/core'
-import { Archive, ArrowLeft, ArrowUpRight, Calendar, Check, ChevronRight, FilePlus, FolderInput, Group, Inbox, Library, ListChecks, ListPlus, ListStart, ListTodo, Plus, Shuffle, SquareDashed, Trash2 } from 'lucide-react'
+import { Archive, ArrowLeft, ArrowUpRight, Calendar, Check, ChevronRight, FilePlus, FolderInput, Group, Inbox, Library, ListChecks, ListPlus, ListStart, ListTodo, Plus, SquareDashed, Trash2 } from 'lucide-react'
 
-import { Unfold } from './glide'
 
 import { HaligtreeEditor } from '../haligtree'
 import { keptDoc } from './haligtree-editor'
 import { Board, useBoard } from './board-view'
-import { textOf } from '../rot-cards'
 import { firstLineOf } from '@/extensions/tokens'
 import { ReadThrough } from './read-through'
 import { enqueue } from '@/lib/reading-queue'
@@ -44,7 +40,7 @@ import { age, fieldOf } from '../capture-list'
 import { headword, letterOf } from '@/lib/headword'
 import { follow, noteLinkText, recallOffered } from '@/lib/capture-links'
 import { splitTags, unloaded, unread, useLastAsked, useLive, haligtree, whenInLine, type Item, type ItemFull, type Settings } from '@/lib/haligtree'
-import { exampleIdeas, exampleWords, exampleQuestions, exampleWriting } from '@/lib/examples'
+import { exampleIdeas, exampleQuestions, exampleWriting } from '@/lib/examples'
 import { Example } from './example'
 import { makeTask, makeTasks } from '@/lib/tasks'
 import { escapeLetsGo, useSelectAll } from '@/lib/select-all'
@@ -79,10 +75,9 @@ import { RoomFoot, useWritingRoom } from './writing-room'
 import { useWritingSound } from './writing-sound'
 import { writerMenu } from './writer-tools'
 import { Proofread } from './proofread'
-import { RecentIsland } from './recent-island'
 import { askProofread } from '@/lib/grammar'
 import { ListSearch, NoteList, NoteRail, PaneButtons, matches, type Entry } from './note-list'
-import { archive, changeKind, pinMany, privateMany, publishSite, saveAttachments, useOpenNote, useOwnOrder } from '@/lib/notes'
+import { archive, changeKind, notes, pinMany, privateMany, publishSite, saveAttachments, useOpenNote, useOwnOrder } from '@/lib/notes'
 import { actsOn, keepLines, pickLines, taskLines, type Selecting } from '@/lib/one-or-many'
 import { moveToBookItem } from '@/lib/books'
 import { useOpened } from '@/lib/nav'
@@ -329,7 +324,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
   onFolder?: (id: string | null, reveal?: boolean) => void
   onOpen?: (type: string, id: string) => void
   only?: 'questions'
-  /** In Questions: which ones, open or answered (Looked up is the lookups' own list, home.tsx). */
+  /** In Questions: which ones, open or answered (Words is its own page, WordsView in questions-view.tsx). */
   ask?: Asked
   onAsk?: (one: Asked) => void
 }): React.JSX.Element {
@@ -351,10 +346,8 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
   // Whether open questions come back at all, so each row's "can come back" line is true (question:back).
   const backSettings = useLive(haligtree.settings, null as Settings | null)
   const backOn = backOf(backSettings?.comeBack, 'questions').on && backSettings?.hintRate !== 0
-  // Questions' Words: the word gems you are learning, read only while that filter is on.
-  const learning = useLive(() => (writing && only === 'questions' && ask === 'words' ? haligtree.items('nugget') : Promise.resolve([] as Item[])), [] as Item[], [writing, only, ask], ['item'], 'questions-words')
-  const all = useMemo(() => (unloaded(own) || unloaded(held) ? unread([] as Item[]) : !writing ? own : questionsOnly && onAsk && ask === 'words' ? (unloaded(learning) ? unread([] as Item[]) : learning.filter((one) => one.kind === 'word')) : questionsOnly ? (onAsk ? held.filter((one) => (ask === 'answered' ? !!one.closedAt : !one.closedAt)) : held) : own),
-    [own, held, writing, questionsOnly, ask, onAsk, learning])
+  const all = useMemo(() => (unloaded(own) || unloaded(held) ? unread([] as Item[]) : !writing ? own : questionsOnly ? (onAsk ? held.filter((one) => (ask === 'answered' ? !!one.closedAt : !one.closedAt)) : held) : own),
+    [own, held, writing, questionsOnly, ask, onAsk])
   // A folder opened from the sidebar: the list as ever, with only what the folder holds (its subfolders' too).
   // Only what is shown narrows: the layout is still read from every note, so a move inside keeps the rest in place.
   const shelf = useGroups(tier)
@@ -370,7 +363,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
     const held = new Set(shelf.filter((one) => under.has(one.id)).flatMap((one) => one.members))
     return all.filter((one) => held.has(one.id))
   }, [all, shelf, opened, inFolder, folderOfItem])
-  const { groups: arranged, display, sorts, chips, density, view, setView, move, moveBy, ownOrder, order, mine, heads: sourceHeads, sourceSaid } = useItemDisplay(questionsOnly ? (onAsk && ask === 'words' ? WORDS : 'question') : tier, listed, !questionsOnly, !inFolder, !!inFolder && inFolder.id !== 'unfiled')
+  const { groups: arranged, display, sorts, chips, density, view, setView, move, moveBy, ownOrder, order, mine, heads: sourceHeads, sourceSaid } = useItemDisplay(questionsOnly ? 'question' : tier, listed, !questionsOnly, !inFolder, !!inFolder && inFolder.id !== 'unfiled')
   // The list's width: beside the note, over the whole page, or a rail of pictures.
   const pane = view.pane ?? 'list'
   const [query, setQuery] = useState('')
@@ -601,7 +594,6 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
   useReadKey(() => setReadFrom(startAt(items, open?.id, cursor)), items.length)
   // The Luhmann move: two unrelated gems side by side, for the connection
   // nobody would have gone looking for.
-  const [pair, setPair] = useState<Awaited<ReturnType<typeof haligtree.random>>>([])
   // ⌘-click, ⇧-click, ⇧↑ and ⇧↓ pick as Finder does; a folder is not a note to pick.
   const picking = usePicking(items.map((one) => one.id), chosen, setChosen, { can: (id) => !isGroup(id) })
   const toggle = picking.toggle
@@ -630,7 +622,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
     // Opened in Writing, where pages live: opened here, beside the gems, it read as nothing having happened, and a second press made a second page.
     onOpen ? onOpen('article', id) : pick(id)
   })
-  // A study task for each one picked, linked to it, as "Study this" makes one.
+  // A study task for each one picked, linked to it, as "Plan to study it" makes one.
   const makeEach = (): void => {
     const notes = chosen.flatMap((id) => {
       const item = byId.get(id)
@@ -871,12 +863,11 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
               <Act group="go" icon={BookOpen} label="Read through" tip="One note at a time, full screen, from the highlighted one" keys="⇧⌘R" onSelect={() => setReadFrom(startAt(items, open?.id, cursor))} disabled={!items.length} />
               {menu}
             </> })}
-            {tier === 'nugget' && <Act group="pair" icon={Shuffle} label="Pair two at random" tip="Two of your gems side by side, to find what connects them" disabled={items.length < 2} onSelect={() => void haligtree.random().then(setPair)} />}
           </>
         )}
         // What is picked always shows: the buttons may fold into ⋯ in a narrow window, the count never does.
         // In a folder holding folders, they are said too: "2 pages" over a list led by a folder of 3 read as a miscount (25 Nov).
-        unit={chosen.length ? ['selected', 'selected'] : (tier === 'nugget' ? ['gem', 'gems'] : questionsOnly ? (onAsk && ask === 'words' ? ['word', 'words'] : ['question', 'questions']) : ['page', 'pages']).map((word) => (inFolder?.folders ? `${word}, ${plural(inFolder.folders, 'folder')}` : word)) as [string, string]}
+        unit={chosen.length ? ['selected', 'selected'] : (tier === 'nugget' ? ['gem', 'gems'] : questionsOnly ? ['question', 'questions'] : ['page', 'pages']).map((word) => (inFolder?.folders ? `${word}, ${plural(inFolder.folders, 'folder')}` : word)) as [string, string]}
         actions={
           chosen.length ? (
             <span className="flex items-center gap-2 text-muted-foreground">
@@ -913,21 +904,6 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
         }
       >
         {!givenLead && questionsOnly && onAsk && <QuestionTabs on={ask ?? 'open'} pick={(one) => (onAsk(one), setCursor(-1))} />}
-        {/* The app's one fold (glide.tsx), so it follows Motion, Reduce motion and keys like every other. */}
-        <Unfold open={pair.length === 2}>
-            <div className="border-b">
-              <div className="grid grid-cols-2 gap-6 px-5 py-4">
-                {pair.map((one) => (
-                  <button key={one.id} type="button" onClick={() => pick(one.id)} className="line-clamp-5 self-start text-left whitespace-pre-line hover:text-foreground">
-                    {textOf(one.body)}
-                  </button>
-                ))}
-              </div>
-              <p className="px-5 pb-3 text-xs text-muted-foreground">
-                What connects these? <button type="button" className="underline-offset-2 hover:underline" onClick={() => setPair([])}>Close</button>
-              </p>
-            </div>
-        </Unfold>
         <div data-kind-chips className="list-words pt-4 pb-2 empty:hidden">
           {said}
           {questionsOnly && onAsk && <QuestionsSaid on={ask} />}
@@ -998,9 +974,8 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
           </SectionHeads.Provider>
         ) : questionsOnly && !unloaded(all) && !all.length ? (
           // No questions yet: the page as it will look, as every other list shows itself.
-          // Words has its own: a word with its meaning, kept from Looked up, not a question.
-          <Example tryIt={ask === 'words' ? 'open “Looked up”, right-click a word with its meaning and choose “Turn it into”, then “Save as a gem”. It is kept here and comes back in Review.' : 'press H on a note in your Inbox, or “New question” above. It is held here, gathering dated clues until you know.'}>
-            <NoteList groups={[['', ask === 'words' ? exampleWords().map((one) => itemEntry(one)) : exampleQuestions().filter((one) => (ask === 'answered' ? !!one.closedAt : !one.closedAt)).map((one) => questionEntry(one, false, undefined, true, density === 'compact'))]]} density={density} table="nuggets" cursor={-1} onPick={() => undefined} columns={density === 'compact'} className="list-edge my-2" />
+          <Example tryIt={'press H on a note in your Inbox, or “New question” above. It is held here, gathering dated clues until you know.'}>
+            <NoteList groups={[['', exampleQuestions().filter((one) => (ask === 'answered' ? !!one.closedAt : !one.closedAt)).map((one) => questionEntry(one, false, undefined, true, density === 'compact'))]]} density={density} table="nuggets" cursor={-1} onPick={() => undefined} columns={density === 'compact'} className="list-edge my-2" />
           </Example>
         ) : all.length && query.trim() ? (
           <NoMatch typed={query} what="No title here" />
@@ -1189,8 +1164,6 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
   useOpenNote({ table: 'nuggets', type: item.tier, id: item.id, kind: item.kind, archived: !!item.archivedAt })
   // Its words seen as a board, in their place, as an Inbox note can be (board-view.tsx).
   const [ready, setReady] = useState<Editor | null>(null)
-  // Asked for by key (⌥⌘W, the What note): the caret at the end of its words once the page is truly on show, ready to type.
-  useFocusWhenShown(() => (ready?.commands.focus('end'), caretTaken()), () => (ready?.isFocused ? (caretTaken(), true) : false), !!ready && caretAsked(item.id))
   // A note opens at its top, not at the last note's scroll: the scroller outlives the note in it. Its own kept place, or Back's, is put back after this.
   useLayoutEffect(() => {
     const box = ready?.view.dom.parentElement
@@ -1200,7 +1173,6 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
   // A piece of Writing can be written in the quiet room: only its title and words, over the whole window.
   const room = useWritingRoom(item.tier === 'article' ? ready : null)
   useWritingSound(ready, room.on)
-  const settings = useLive(haligtree.settings, null as Settings | null)
   const boardShown = board.on && !past && !!ready && !ready.isDestroyed
   // The board needs the room: the details step aside while it shows, a click away.
   const [propsOut, setPropsOut] = useState(false)
@@ -1367,7 +1339,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
             kind="preview"
           />
         ) : rereading ? <NoteWaiting title={name} /> : (
-        <div className={boardShown ? 'hidden' : 'contents'} spellCheck={item.tier === 'article' && settings?.spellWriting === false ? false : undefined}>
+        <div className={boardShown ? 'hidden' : 'contents'}>
         <HaligtreeEditor
           key={restored?.rev ?? 0}
           kind="note"
@@ -1376,7 +1348,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
           {...(item.tier === 'article' && !titled && !item.line ? { autofocus: 'start' as const } : {})}
           // A tag opens its page: everything carrying it.
           {...notePowers({ table: 'nuggets', id: item.id, kind: item.kind, fields: item.fields, text: name, body: item.body, titled: item.tier === 'article', created: item.createdAt, updated: item.updatedAt, origin: { captureId: item.captureId ?? undefined, attribution: item.attribution, from: item.id }, cites: leadIsWho ? undefined : { who: item.attribution, where: item.medium }, onOpen: (type, id) => onOpen?.(type, id), caption })}
-          caretOnOpen={!caretAsked(item.id)}
+          caretOnOpen
           // A gem's page is a canvas under its quote: one quiet line says where your words go, and a press anywhere
           // in the empty page under it puts the caret there (extensions/body-hint.ts, 25 Nov).
           {...(item.tier === 'nugget' ? { bodyHint: 'What you make of it, in your own words' } : {})}
@@ -1388,7 +1360,6 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
           after={<ReadsIn apart reading={!later} data-apart="foot">
             {/* What sits under the words (its source, what links here) comes in whole, once its reads are in: a part arriving a beat late moved the foot from the page's bottom up under the words. */}
             {/* Why it was kept, a line of your own: what the Feed brings back with it. */}
-            {item.tier === 'nugget' && !item.supersededBy && <KeptWhy id={item.id} why={item.keptWhy} />}
             {/* No question yet: the way into Review, said once under the words. */}
             {/* Offered on the day it was kept only: after that, it is not asked again. */}
             {item.tier === 'nugget' && !prompt && !item.supersededBy && recallOffered(item.createdAt) && (
@@ -1569,7 +1540,6 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
         {later && <LocalGraph id={item.id} title={item.title} onOpen={onOpen} />}
         {later && pdf && <SameBook pdf={pdf} here={item.id} title={bookOf(item.medium)} />}
         {later && <SimilarNotes id={item.id} onOpen={onOpen} />}
-        {later && <RecentIsland id={item.id} onOpen={onOpen} />}
         <Island compact title="Wrong?">
           {item.supersededBy ? (
             <Prop icon={TriangleAlert}>Replaced: out of Review, kept beside what is true</Prop>
@@ -1734,12 +1704,17 @@ function AskLine({ onAsk }: { onAsk: (question: string) => void }): React.JSX.El
 /**
  * A reminder is a pin with a date: pick a time and the item pins itself to the
  * prompt when it comes round. The only kind of nudge that runs on your clock.
+ * It can carry a question ("Was it worth it?"), kept as the note's `ask` with its day as `back`: on that day Home's
+ * "Returning" shelf asks it and takes your answer in place (kind-back.tsx). This is what the Check back kind was.
  */
 export function RemindMe({ table, id, at }: { table: 'captures' | 'nuggets'; id: string; at: string | null }): React.JSX.Element {
   // Linear's picker: say when in words, or take one of four, each showing the
   // date it lands on.
   const [open, setOpen] = useState(false)
   const [words, setWords] = useState('')
+  // The question it asks on its day, read when the picker opens.
+  const [ask, setAsk] = useState('')
+  useEffect(() => void (open && notes.fields(table, id).then((all) => setAsk(typeof all.ask === 'string' ? all.ask : ''))), [open, table, id])
   const nine = (days: number): Date => dayjs().add(days, 'day').hour(9).startOf('hour').toDate()
   const presets: [string, Date][] = [
     ['An hour from now', dayjs().add(1, 'hour').toDate()],
@@ -1753,6 +1728,11 @@ export function RemindMe({ table, id, at }: { table: 'captures' | 'nuggets'; id:
     setWords('')
     // The reminder it had, back with Undo: a cleared or moved date is never lost to a slip.
     const was = at
+    // Its question asked on the day; cleared, nothing asks. A new day asks afresh.
+    const question = ask.trim()
+    void Promise.all(date && question
+      ? [notes.setField(table, id, 'ask', question), notes.setField(table, id, 'back', date.toISOString()), notes.setField(table, id, 'answeredAt', null)]
+      : [notes.setField(table, id, 'back', null)])
     void haligtree.remind(table, id, date ? date.toISOString() : null).then(() =>
       (chime(date ? 'pin' : 'off'), toast(date ? `Joins your Favorites ${whenInLine(date.toISOString(), false)}, with a “waiting” chip at the top of quick capture` : 'Reminder cleared', () => void haligtree.remind(table, id, was))))
   }
@@ -1774,6 +1754,15 @@ export function RemindMe({ table, id, at }: { table: 'captures' | 'nuggets'; id:
           onKeyDown={(event) => event.key === 'Enter' && typed && set(typed)}
           placeholder="Try: 4 pm, 2 days, in 5 weeks…"
           aria-label="When to remind you"
+          className="mb-2 h-9 w-full rounded-lg border bg-transparent px-3 text-body text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-foreground/25"
+        />
+        <input
+          value={ask}
+          onChange={(event) => setAsk(event.target.value)}
+          onKeyDown={(event) => event.key === 'Enter' && typed && set(typed)}
+          placeholder="Ask me then (optional): was it worth it?"
+          aria-label="What to ask you then"
+          data-remind-ask
           className="mb-3 h-9 w-full rounded-lg border bg-transparent px-3 text-body text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-foreground/25"
         />
         {/* What it is set to now beside the heading, as the Calendar's Reminder island says it (calendar-events.tsx RemindPicker). */}
@@ -1798,10 +1787,10 @@ export function RemindMe({ table, id, at }: { table: 'captures' | 'nuggets'; id:
   )
 }
 
-/** Study this: a task to read it by a date, linked, so it is waiting when the task opens. */
+/** Plan to study it: a task to read it by a date, linked, so it is waiting when the task opens. */
 function StudyThis({ item }: { item: ItemFull }): React.JSX.Element {
   const [asking, setAsking] = useState(false)
-  if (!asking) return <Prop icon={BookOpen} onClick={() => setAsking(true)}>Study this…</Prop>
+  if (!asking) return <Prop icon={BookOpen} onClick={() => setAsking(true)}>Plan to study it…</Prop>
   return (
     <Input
       autoFocus
@@ -1859,9 +1848,6 @@ const propOf = (one: Item): { status?: string; rating?: number } => {
  * sets them: the same in the main window and the prompt's Kept tab.
  */
 
-/** Questions › Words' Display, kept apart from Open's and Answered's. */
-const WORDS = 'question:words'
-
 /** `folderCue`: the list's rows say their folder (ItemsView's, off a folder's own page), so Display offers "Show folder". */
 export function useItemDisplay(name: string, every: Item[], withGroups = false, folderCue = false, /** A folder's own list: no date headings. */ nested = false): {
   groups: [string, Item[]][]
@@ -1890,8 +1876,7 @@ export function useItemDisplay(name: string, every: Item[], withGroups = false, 
 } {
   // Newest first under date headings to start, as Notebook Navigator's list (Today, Previous 7 days, Previous 30 days,
   // then each year): a sort or grouping the person chose is kept as theirs (useView).
-  // Words, as Looked up: A to Z under their letters (a list of its own, so Open and Answered keep theirs).
-  const [kept, keep] = useView(name, name === WORDS ? { sort: 'name', group: 'letter' } : { sort: name === 'article' ? 'changed' : 'newest', group: 'date' })
+  const [kept, keep] = useView(name, { sort: name === 'article' ? 'changed' : 'newest', group: 'date' })
   // Inside a folder, no date headings: its pages read the same opened as unfolded under it, folders first then its pages
   // (the owner, 26 Nov: one folder's pages under "Previous 7 days" in one place and bare in another broke continuity).
   // Dates head the top of Writing and Gems, where loose recency matters. The kind's one view is shared with the top, so
@@ -2021,7 +2006,7 @@ export function useItemDisplay(name: string, every: Item[], withGroups = false, 
   // Questions are one-line rows in newspaper columns, or the List with each row's picture boxed at its left, and no
   // grid (the user, 20 Nov: "Remove the grid views", then the List back); every other list starts on rows, and a
   // choice made in Display is kept.
-  const columned = name === 'question' || name === WORDS
+  const columned = name === 'question'
   // Columns are for a long list: a few questions are laid down the page as the List, each with how long it has been held,
   // its clues and when it comes back under it. Two questions side by side over an empty page, a line each, read as a grid
   // for two items with no sense of where each stood (3 Dec critique).

@@ -77,7 +77,7 @@ if (window.api.room.left) {
     const out = picked >= 0
     if (event.key === 'Tab' && !event.metaKey && !event.altKey) {
       // Heard before the editor (capture). A list open that takes Tab itself (a quote's "- who", lib/source-rows.tsx;
-      // "Embed a note" stepping in) has it; one that does not (# tags, @ notes) leaves it to the box as ever, so focus
+      // "Sync a note here" stepping in) has it; one that does not (# tags, @ notes) leaves it to the box as ever, so focus
       // never jumps out of the writing.
       if (!out && !event.ctrlKey && menuShowing('.tiptap-suggestion-popup [data-takes-tab]')) return
       const toControls = asPill() ? !event.ctrlKey : event.ctrlKey
@@ -144,9 +144,8 @@ if (window.api.room.left) {
   // under a wash of its own colour with a lit hairline (main.css, data-glass). Reduce Transparency, a solid look or the
   // card put away take the glass away: every surface opaque. Menus, lists and tips are opaque here (main.css, Frost):
   // the card's words showed sharp through a frosted one.
-  // The glance tabs standing on the pill are its material too (box-glance.tsx marks each one's shape).
   // None while ⌘\ moves the card's shape (lib/box-morph.ts): drawn a frame or two behind the page, it showed beside it.
-  followGlass(() => [document.querySelector('.app-container'), ...buttons(), ...document.querySelectorAll('[data-glance-glass]'), document.querySelector('[data-hint-room] [data-hint-surface]')], () => root.hasAttribute('data-card-gone') || root.hasAttribute('data-frost-off'))
+  followGlass(() => [document.querySelector('.app-container'), ...buttons(), document.querySelector('[data-hint-room] [data-hint-surface]')], () => root.hasAttribute('data-card-gone') || root.hasAttribute('data-frost-off'))
   // The round controls, the grabber, the hint and the offer belong to the card: drawn only while the card itself is
   // drawn in the window at a real size. A card squeezed to a line, or out of the window, takes them with it, so they
   // never float alone over whatever is behind (main.css, data-card-gone; qa/box-never-bare.mjs).

@@ -18,15 +18,13 @@ export const markdownOf = (editor: Editor, doc: JSONContent): string =>
 /** The editor's document as Markdown. */
 export const toMarkdown = (editor: Editor): string => markdownOf(editor, editor.getJSON())
 
-type ExportFormat = "markdown" | "json" | "html" | "pdf" | "docx"
+type ExportFormat = "markdown" | "pdf" | "docx"
 
-/** What each format is called and what it is saved as. */
+/** What each format is called and what it is saved as: Markdown, PDF and Word. */
 export const EXPORTS: Array<{ format: ExportFormat; label: string; extension: string }> = [
   { format: "markdown", label: "Markdown", extension: "md" },
   { format: "pdf", label: "PDF", extension: "pdf" },
   { format: "docx", label: "Word", extension: "docx" },
-  { format: "json", label: "JSON", extension: "json" },
-  { format: "html", label: "HTML", extension: "html" },
 ]
 
 /**
@@ -100,12 +98,6 @@ export async function exportDocument(
     return (await host().exportBytes?.(name, bytes)) ?? false
   }
 
-  const text =
-    format === "json"
-      ? JSON.stringify(editor.getJSON(), null, 2)
-      : format === "html"
-        ? withPictures(editor)
-        : toMarkdown(editor)
-
-  return (await host().exportText?.(name, text)) ?? false
+  // Markdown. JSON and HTML are not offered (cut list #117): "Publish as a website…" makes HTML.
+  return (await host().exportText?.(name, toMarkdown(editor))) ?? false
 }

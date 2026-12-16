@@ -1,5 +1,5 @@
 import { chime, binSound } from '@/lib/sound'
-import { useLive, haligtree, type Item, type PeriodPage, type Settings, type Task } from '@/lib/haligtree'
+import { useLive, haligtree, type Item, type PeriodPage, type Task } from '@/lib/haligtree'
 import { taskName } from '@/lib/tasks'
 import { Island, toast } from './ui'
 import { openOnes } from './goals-view'
@@ -11,13 +11,12 @@ import { quoted } from '../../../../main/clip'
  * Keep or drop: in the periodic review, each habit (a routine) and each goal
  * asked once, at its own cadence. Habits kept every day come up in the week's
  * review; slower habits and goals in the month's, so nothing is asked twice.
- * Past the cap on active ones (Settings), a soft line says so; nothing is
+ * Past seven active ones, a soft line says so; nothing is
  * stopped. Drop sends a routine to the Bin and lets a goal go, each with Undo.
  */
 export function KeepOrDrop({ scale, period, page }: { scale: 'week' | 'month'; period: string; page: PeriodPage | null }): React.JSX.Element | null {
   const tasks = useLive(haligtree.tasks, [] as Task[])
   const goals = openOnes(useLive(() => haligtree.items('goal'), [] as Item[], [], ['item']))
-  const settings = useLive(haligtree.settings, null as Settings | null)
   const routines = tasks.filter((task) => task.status === 'open' && !!task.recurrence)
   const daily = routines.filter((task) => isDaily(task.recurrence))
   type Row = { id: string; name: string; how: string; type: 'routine' | 'goal' }
@@ -28,7 +27,8 @@ export function KeepOrDrop({ scale, period, page }: { scale: 'week' | 'month'; p
         ...goals.map((goal) => ({ id: goal.id, name: goal.title, how: 'a goal', type: 'goal' as const }))
       ]
   const active = routines.length + goals.length
-  const cap = settings?.activeCap ?? 7
+  // Past seven habits and goals at once, the page says so softly: one number, no setting (cut list #53).
+  const cap = 7
   const over = overCap(active, cap)
   const kept = new Set<string>(JSON.parse(page?.fields.kept ?? '[]') as string[])
   if (!page || (!rows.length && !over)) return null

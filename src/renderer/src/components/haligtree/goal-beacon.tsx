@@ -9,7 +9,6 @@ import { sayNow } from './ui'
 
 import { EASE, shift, still } from '@/lib/motion'
 import { chime } from '@/lib/sound'
-import { liftCard } from '@/lib/card-pointer'
 import { useStickyDo } from '@/lib/sticky-do'
 import { useAppearance, useLive, haligtree, type ItemFull } from '@/lib/haligtree'
 import { useMilestones, type Milestone } from '@/lib/milestones'
@@ -18,27 +17,23 @@ import { Answers, Journey, goalInk, markOf, openOnes, useToday, warmth } from '.
 import { dayKey, dayMonth, num } from '../../../../main/dates'
 import { YEAR, daysBetween, daysLeft, farOff, leftSaid, percent, wayThrough } from '../../../../main/goal-days'
 import { SandboxStamp } from '@/components/haligtree/sandbox'
-import { SANDBOX } from '@/lib/sandbox'
 import { Frost } from './frost'
 import { quoted } from '../../../../main/clip'
 
 
 
 /** Made as real glass (the setting): the card fills its window. */
-const GLASS = new URLSearchParams(location.search).has('glass')
 /** A goal in its last week, due today or past its day: drawn warm. */
 const pressing = (goalAt: string | null | undefined, today: string): boolean => Boolean(goalAt) && daysLeft(goalAt!, today) <= 7
 
 /** The card's foot: on glass in the sandbox, room for the stamp. */
-const FOOT = GLASS && SANDBOX ? 'pb-6' : 'pb-4'
+const FOOT = 'pb-4'
 
-/** A card's paper, lit from the top: solid theme paper (frosted over the desktop picture), or a wash over real glass (--mf-glass-wash). */
-const PAPER = GLASS
-  ? 'linear-gradient(rgb(255 255 255 / 0.05), transparent 40%), linear-gradient(color-mix(in oklab, var(--popover) var(--mf-glass-wash), transparent), color-mix(in oklab, var(--popover) var(--mf-glass-wash), transparent))'
-  : 'linear-gradient(rgb(255 255 255 / 0.05), transparent 40%), linear-gradient(var(--mf-float, var(--popover)), var(--mf-float, var(--popover))), linear-gradient(var(--background), var(--background))'
+/** A card's paper, lit from the top: solid theme paper, frosted over the desktop picture. */
+const PAPER = 'linear-gradient(rgb(255 255 255 / 0.05), transparent 40%), linear-gradient(var(--mf-float, var(--popover)), var(--mf-float, var(--popover))), linear-gradient(var(--background), var(--background))'
 // The stickies' own lift, in the theme's shadow ink: the panel shadow's spread would be cut off by the window's 20px of room.
-const SHADOW = GLASS ? '0 1px 2px color-mix(in oklab, var(--mf-shadow-ink) 16%, transparent)' : '0 1px 2px color-mix(in oklab, var(--mf-shadow-ink) 14%, transparent), 0 4px 10px -2px color-mix(in oklab, var(--mf-shadow-ink) 16%, transparent)'
-const CARD = `relative isolate flex h-full flex-col gap-2.5 ${GLASS ? 'rounded-[10px]' : 'rounded-xl border border-(--mf-float-ring)'} px-4 pt-3 ${FOOT} text-control text-foreground`
+const SHADOW = '0 1px 2px color-mix(in oklab, var(--mf-shadow-ink) 14%, transparent), 0 4px 10px -2px color-mix(in oklab, var(--mf-shadow-ink) 16%, transparent)'
+const CARD = `relative isolate flex h-full flex-col gap-2.5 rounded-xl border border-(--mf-float-ring) px-4 pt-3 ${FOOT} text-control text-foreground`
 
 type Goal = ItemFull
 
@@ -67,18 +62,17 @@ function Desk({ shown, children, onEnter, onLeave }: { shown: number; children: 
       transition={{ duration: 0.24, ease: EASE }}
       // Paper keeps room round the card for its shadow (main's insetOf); glass is the card.
       data-clear
-      className={GLASS ? 'group h-screen' : 'group h-screen p-[1.1765rem]'}
-      onPointerEnter={(event) => (onEnter?.(), GLASS && liftCard(event))}
-      onPointerMove={GLASS ? liftCard : undefined}
+      className="group h-screen p-[1.1765rem]"
+      onPointerEnter={() => onEnter?.()}
       onPointerLeave={onLeave}
     >
       <div className="relative h-full">
         {children}
         <div data-pill-later aria-hidden className="pointer-events-none absolute inset-0 z-30"><SandboxStamp /></div>
         {/* The tape holding it to the desk. */}
-        <div data-pill-later aria-hidden className="pointer-events-none absolute inset-0 z-30"><Tape inside={GLASS} /></div>
+        <div data-pill-later aria-hidden className="pointer-events-none absolute inset-0 z-30"><Tape /></div>
         {/* The pointer on the card: the grabber that moves it, in the tape's place, as on every floating card. */}
-        <Grabber label="Move this card" inside={GLASS} style={DRAG} />
+        <Grabber label="Move this card" style={DRAG} />
       </div>
     </motion.div>
   )
@@ -158,13 +152,13 @@ function Card({ id, today, preview }: { id: string; today: string; /** A goal no
       style={{
         ...(!preview ? DRAG : {}),
         backgroundImage: PAPER,
-        backgroundColor: GLASS ? undefined : 'Canvas',
+        backgroundColor: 'Canvas',
         // In its last week, a warm rim as well.
-        boxShadow: `${urgent ? `inset 0 0 0 1px color-mix(in oklab, ${warm} 45%, transparent), ${GLASS ? '' : `0 0 0 3px color-mix(in oklab, ${warm} 12%, transparent), `}` : ''}${SHADOW}`
+        boxShadow: `${urgent ? `inset 0 0 0 1px color-mix(in oklab, ${warm} 45%, transparent), 0 0 0 3px color-mix(in oklab, ${warm} 12%, transparent), ` : ''}${SHADOW}`
       }}
       className={`${CARD} ${urgent ? 'border-transparent' : ''}`}
     >
-      {!GLASS && !preview && <Frost />}
+      {!preview && <Frost />}
       {/* The once-only light of a full road: the goal's warmth all round the card, coming and going. */}
       <span ref={glow} aria-hidden className="pointer-events-none absolute -inset-px rounded-[inherit] opacity-0"
         style={{ boxShadow: `0 0 0 2px color-mix(in oklab, ${warm} 70%, transparent), 0 0 24px 2px color-mix(in oklab, ${warm} 45%, transparent), inset 0 0 18px color-mix(in oklab, ${warm} 22%, transparent)` }} />
@@ -317,8 +311,8 @@ export function GoalsSticky(): React.JSX.Element {
     .slice(0, 3)
   return (
     <Desk shown={shown}>
-      <div data-goals-sticky style={{ ...DRAG, backgroundImage: PAPER, backgroundColor: GLASS ? undefined : 'Canvas', boxShadow: SHADOW }} className={CARD}>
-        {!GLASS && <Frost />}
+      <div data-goals-sticky style={{ ...DRAG, backgroundImage: PAPER, backgroundColor: 'Canvas', boxShadow: SHADOW }} className={CARD}>
+        <Frost />
         {/* The head every card has (sticky-note.tsx): its name and count, and pointed at, ↗ and −. */}
         <div data-card-head>
           <StickyHead pad="-mx-1 -mt-1"

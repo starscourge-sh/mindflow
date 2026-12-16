@@ -1,25 +1,19 @@
-import { AudioLines, MousePointer2 } from 'lucide-react'
+import { AudioLines } from 'lucide-react'
 import iconBronze from '@/assets/app-icon/bronze.png'
-import { FolderMark } from './kept-groups'
 import { Orb } from './orb'
 import { useRowEnter } from './capture-previews'
-import { PlaceIcon, SECTIONS } from './places'
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { motion } from 'motion/react'
-import { BorderBeam } from 'border-beam'
 import { allThemes, applyTheme, currentTheme, themeName, type Theme } from '@/lib/theme'
 import { chime, step } from '@/lib/sound'
 import { EASING, still } from '@/lib/motion'
-import { useAlive, useSurface } from '@/lib/use-alive'
+import { useAlive } from '@/lib/use-alive'
 import { Weighted } from './glide'
 import { ProgressBar, type BarStyle } from './progress-bar'
 import { DotMatrix } from './dot-matrix'
-import { Gleam, Ring, SHADOW, SMOKE_EASE, SOLID, Wisps } from './focus-pill'
-import { useFollowLabel, useTilt } from './tilt'
+import { Ring, SHADOW, SOLID } from './focus-pill'
 import { drawingFor } from './grain'
-import { Struck, Ring as Circled } from './marks'
 import { Chips } from './display'
-import { TocRail } from '@/components/toc/toc-rail'
 import { Button } from '@/components/ui/button'
 import { Kbd, Tip, refuse, toast } from './ui'
 import { HUES, hueName, markInk, pickBookColor, type Book, type Hue } from '@/lib/books'
@@ -39,7 +33,6 @@ import { entry, inText, MODES, STYLES } from '../../../../main/cite-style'
 
 /** A picture to show pictures with: one of Haligtree's own paper drawings. */
 const PICTURE = drawingFor('settings-sample').url
-const OTHER_PICTURE = drawingFor('a link card').url
 
 /**
  * How many tiles across a row of `count` takes in `width` px, each at least `least` px with `gap` between: as many as
@@ -147,7 +140,7 @@ export function Choices({ options, on, pick, label, min = '7.5rem', tall = false
 /**
  * Every theme as a small page in its own colours, named under it: click to
  * keep it. With preview on, point at one and the whole window wears it, leave
- * and yours comes back. The dial (below it in Settings) is the same list, to turn.
+ * and yours comes back.
  */
 export function ThemeTiles({ preview }: { preview: boolean }): React.JSX.Element {
   const [kept, setKept] = useState<Theme>(currentTheme)
@@ -360,35 +353,20 @@ export const barChoices = [
 
 /**
  * The session bubble in small, from its own parts: the ring, the dinosaur in
- * either of its ways, the clock or the count in, and, when asked, its gleam
- * (shown every few seconds here, every 45 or so for real) and its smoke
- * (stronger under the pointer, as it is).
+ * either of its ways, the clock or the count in.
  */
-export function MiniBubble({ kind = 'circle', gleam = false, smoke = false, count = null, time = '18:24', goal = 'Write the essay', className = '' }: {
+export function MiniBubble({ kind = 'circle', count = null, time = '18:24', goal = 'Write the essay', className = '' }: {
   kind?: 'circle' | 'runner' | 'progress' | 'saber'
-  gleam?: boolean
-  smoke?: boolean
   count?: number | null
   time?: string
   goal?: string
   className?: string
 }): React.JSX.Element {
-  const light = useSurface() === 'light'
   const moving = useAlive()
-  const [shine, setShine] = useState(0)
-  const [over, setOver] = useState(false)
-  useEffect(() => {
-    if (!gleam) return
-    setShine(1)
-    const every = setInterval(() => setShine((n) => n + 1), 3600)
-    return () => clearInterval(every)
-  }, [gleam])
   return (
-    <span data-mini-bubble={kind} onPointerEnter={() => setOver(true)} onPointerLeave={() => setOver(false)}
+    <span data-mini-bubble={kind}
       className={`relative isolate flex h-[34px] min-w-0 items-center gap-2 overflow-hidden rounded-[22px] border pr-3 pl-1.5 font-[system-ui,-apple-system,sans-serif] text-[0.7059rem] text-foreground ${SHADOW} ${className}`}
       style={{ backgroundImage: SOLID, backgroundColor: 'Canvas' }}>
-      {smoke && moving && <Wisps light={light} />}
-      {gleam && shine > 0 && <Gleam key={shine} light={light} />}
       <Ring share={count !== null ? 0 : kind === 'circle' ? 0.62 : 0.62} over={false} paused={false} />
       <span className="min-w-0 flex-1 truncate font-medium">{goal}</span>
       {kind === 'saber' && count === null && (
@@ -403,22 +381,9 @@ export function MiniBubble({ kind = 'circle', gleam = false, smoke = false, coun
       <span className="flex shrink-0 items-center gap-1.5 font-semibold whitespace-nowrap">
         {count !== null ? <><span className="font-medium text-muted-foreground">Starting in</span><DotMatrix text={String(count)} className="h-[12px]" /></> : <DotMatrix text={time} className="h-[12px]" />}
       </span>
-      {smoke && (
-        <BorderBeam size="pulse-inner" colorVariant="mono" strength={0.4} css={SMOKE_EASE} brightness={light ? 0.5 : undefined} style={light ? ({ '--beam-stroke-opacity': 9, '--beam-inner-opacity': 0.75 } as CSSProperties) : undefined}
-          duration={3.4} theme={light ? 'light' : 'dark'} borderRadius={22} active={moving && over} className="pointer-events-none absolute inset-0">
-          <div className="h-full w-full rounded-[22px]" />
-        </BorderBeam>
-      )}
     </span>
   )
 }
-
-export const bubbleChoices = [
-  { id: 'circle', label: 'Circle' },
-  { id: 'runner', label: 'Runner' },
-  { id: 'progress', label: 'Runner as progress' },
-  { id: 'saber', label: 'Lightsaber' }
-].map((one) => ({ ...one, show: <span className="absolute inset-0 flex items-center px-2"><MiniBubble kind={one.id as 'circle'} goal={one.id === 'circle' || one.id === 'saber' ? 'Essay' : ''} className="w-full" /></span> }))
 
 /**
  * The count in, played on asking: 5, 4, 3, 2, 1 with a tick each (heard with
@@ -467,51 +432,6 @@ export function CountSample({ on }: { on: boolean }): React.JSX.Element {
 
 // --- Pictures ---------------------------------------------------------------------
 
-/** A picture as it sits in a note: framed or not, tilting or not, its caption riding with the pointer or not. */
-export function PictureSample({ tilt = false, follow = false, frame, caption = 'Harbour at dawn', className = '' }: { tilt?: boolean; follow?: boolean; frame?: string; caption?: string | null; className?: string }): React.JSX.Element {
-  const lean = useTilt(6, 1.015)
-  const label = useFollowLabel({ wrap: true, most: 3 })
-  const [riding, setRiding] = useState(false)
-  lean.onFlat(() => undefined)
-  return (
-    <span data-picture-sample className={`flex shrink-0 flex-col items-end gap-1 ${className}`}>
-      <span className="relative block"
-        onPointerMove={(event) => {
-          if (tilt) lean.lean(event, event.currentTarget)
-          if (follow && caption && event.pointerType === 'mouse') {
-            label.measure(caption)
-            label.follow(event.clientX, event.clientY)
-            setRiding(true)
-          }
-        }}
-        onPointerLeave={() => (lean.flat(), label.hide(), setRiding(false))}>
-        <motion.span className="block" style={{ rotateX: lean.x, rotateY: lean.y, scale: lean.grow, transformPerspective: 700 }}>
-          <img src={PICTURE} alt="" draggable={false} className="block h-[60px] w-[84px] object-cover"
-            style={frame ? { padding: 4, background: frame, borderRadius: 9, boxShadow: '0 1px 2px rgb(0 0 0 / 0.14), 0 8px 20px -8px rgb(0 0 0 / 0.35)' } : { borderRadius: 4 }} />
-        </motion.span>
-      </span>
-      {caption && <span className={`text-meta text-muted-foreground italic transition-opacity duration-150 ${riding ? 'opacity-0' : ''}`}>{caption}</span>}
-      {caption && label.label(caption)}
-    </span>
-  )
-}
-
-/** The postcard's border as the theme's Auto would draw it, worked out the way main.css does. */
-const autoPostcard = (): string => {
-  const root = document.documentElement
-  // Brutal's is the ink; Paper keeps the theme's own print, as Soft does.
-  if (root.dataset.style === 'brutal') return 'var(--foreground)'
-  return root.classList.contains('light') || root.classList.contains('paper') || root.hasAttribute('data-light')
-    ? 'color-mix(in oklab, white 88%, var(--popover))' : 'color-mix(in oklab, white 84%, var(--background))'
-}
-export const POSTCARD_BORDERS: Record<string, () => string> = {
-  auto: autoPostcard, white: () => '#fff', cream: () => '#f3ead6', black: () => '#18181a', accent: () => 'var(--primary)'
-}
-export const postcardChoices = (): { id: string; label: string; show: ReactNode }[] =>
-  [['auto', 'Auto'], ['white', 'White'], ['cream', 'Cream'], ['black', 'Black'], ['accent', 'Accent']].map(([id, label]) => ({
-    id, label, show: <span className="absolute inset-0 grid place-items-center bg-accent/40"><img src={PICTURE} alt="" draggable={false} className="h-[46px] w-[62px] object-cover" style={{ padding: 3, background: POSTCARD_BORDERS[id](), borderRadius: 7, boxShadow: '0 1px 2px rgb(0 0 0 / 0.14), 0 6px 14px -6px rgb(0 0 0 / 0.35)' }} /></span>
-  }))
-
 /** The hands “Handwriting” offers (main.css, data-hand), each tile writing a line in its own face. */
 const HANDS: [id: string, label: string, family: string][] = [
   ['caveat', 'Caveat', "'Caveat'"], ['dancing', 'Dancing Script', "'Dancing Script'"], ['kalam', 'Kalam', "'Kalam'"],
@@ -522,142 +442,12 @@ export const handChoices = (): { id: string; label: string; show: ReactNode }[] 
     id, label, show: <span className="absolute inset-0 grid place-items-center px-2 text-center text-[1.2rem] leading-tight text-foreground/85" style={{ fontFamily: `${family}, serif` }}>Lines worth keeping</span>
   }))
 
-/** "Lines" and "Emoji" icons, each as a few of the sidebar's rows would show. */
-/** Settings › Folders: each look as it is, closed and open, beside a name, as the sidebar draws them. */
-export const folderChoices = [
-  { id: 'mac', label: 'Mac' },
-  { id: 'outline', label: 'Line' },
-  { id: 'drawn', label: 'Drawn' }
-].map((one) => ({
-  ...one,
-  show: (
-    <span data-folders-sample={one.id} className="absolute inset-0 m-auto flex size-fit flex-col items-start gap-2 text-[0.7059rem] leading-none text-foreground">
-      <span className="flex items-center gap-2"><span className="flex w-4 justify-center"><FolderMark icon={null} color={null} className="h-[0.6875rem] w-3.5" /></span>Reading</span>
-      <span className="flex items-center gap-2"><span className="flex w-4 justify-center"><FolderMark icon={null} color={null} open className="h-[0.6875rem] w-3.5" /></span>Writing</span>
-    </span>
-  )
-}))
-
-/** Settings › Contents style: the rail, its light moving down a short page as you would read it, and the lines. */
-const TOC_SAMPLE = [{ level: 2, text: 'Why it matters' }, { level: 3, text: 'Measuring' }, { level: 3, text: 'Tracing' }, { level: 2, text: 'Results' }]
-function RailSample(): React.JSX.Element {
-  const [at, setAt] = useState(1)
-  const lit = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    if (still()) return
-    const turn = setInterval(() => setAt((n) => (n + 1) % TOC_SAMPLE.length), 1400)
-    return () => clearInterval(turn)
-  }, [])
-  return (
-    <span className="absolute inset-0 grid place-items-center">
-      <span className="tiptap-toc mf-page-toc mf-rail mf-toc-sample"><span className="tiptap-toc-list">
-        <TocRail entries={TOC_SAMPLE} active={at} keyed={null} activeRef={lit} rowId={(n) => `toc-sample-${n}`} scroller={null} />
-      </span></span>
-    </span>
-  )
-}
-export const tocChoices = [
-  { id: 'rail', label: 'Rail', said: 'One line, lit to where you read', show: <RailSample /> },
-  { id: 'lines', label: 'Lines', said: 'A short rule a heading', show: (
-    <span className="absolute inset-0 m-auto flex size-fit flex-col items-end gap-2">
-      {[20, 12, 12, 20].map((width, n) => <span key={n} className={`h-0.5 rounded-full bg-current ${n === 1 ? 'text-foreground' : 'text-foreground/40'}`} style={{ width }} />)}
-    </span>
-  ) }
-]
-
-export const menuIconChoices = (): { id: string; label: string; show: ReactNode }[] =>
-  [{ id: 'lines', label: 'Lines' }, { id: 'emoji', label: 'Emoji' }].map((one) => ({
-    ...one,
-    show: (
-      <span data-menu-icons-sample={one.id} className="absolute inset-0 m-auto flex size-fit flex-col items-start gap-1.5 text-[0.7059rem] leading-none text-foreground">
-        {SECTIONS.filter((place) => ['inbox', 'day', 'nuggets'].includes(place.id)).map((place) => (
-          <span key={place.id} className="flex items-center gap-2">
-            {one.id === 'emoji' ? <span className="mf-emoji-icon flex size-3.5 items-center justify-center text-[0.8125rem]">{place.emoji}</span> : <place.icon className="size-3.5 text-muted-foreground" />}
-            {place.label}
-          </span>
-        ))}
-      </span>
-    )
-  }))
-
-/** A few of the sidebar's pages, as the sidebar draws them: in their own colours, or all in one with "Coloured icons" off. */
-export function IconColourSample(): React.JSX.Element {
-  return (
-    <span aria-hidden data-icon-colour-sample className="flex items-center gap-2.5 rounded-lg border px-2.5 py-1.5 shadow-xs">
-      {SECTIONS.filter((one) => ['inbox', 'day', 'nuggets', 'today', 'calendar'].includes(one.id)).map((place) => <PlaceIcon key={place.id} place={place} full />)}
-    </span>
-  )
-}
-
-/** "Soft" and "Rich" highlights, each a line of words marked at its own weight in this theme's colours. */
-const HIGHLIGHT_WEIGHT: Record<string, [light: number, dark: number]> = { soft: [28, 42], rich: [58, 70] }
-const Marked = ({ hue, weight, children }: { hue: string; weight: number; children: ReactNode }): React.JSX.Element => (
-  <mark className="rounded-[3px] px-0.5 text-inherit" style={{ background: `color-mix(in srgb, var(--tt-color-text-${hue}) ${weight}%, transparent)` }}>{children}</mark>
-)
-export const highlightChoices = (dark: boolean): { id: string; label: string; show: ReactNode }[] =>
-  [{ id: 'soft', label: 'Soft' }, { id: 'rich', label: 'Rich' }].map((one) => {
-    const weight = HIGHLIGHT_WEIGHT[one.id][dark ? 1 : 0]
-    return {
-      ...one,
-      show: (
-        <span data-hl-sample={one.id} className="absolute inset-0 m-auto flex size-fit flex-col items-start gap-1.5 text-[0.7647rem] leading-none text-foreground">
-          <span><Marked hue="yellow" weight={weight}>kept</Marked> and <Marked hue="green" weight={weight}>found</Marked></span>
-          <span><Marked hue="blue" weight={weight}>read</Marked> <Marked hue="pink" weight={weight}>again</Marked></span>
-        </span>
-      )
-    }
-  })
-
-/** A #tag chip in one look, drawn as itself whatever the app's look is now, so both choices show side by side. */
-const SampleTag = ({ look, tag, hue }: { look: string; tag: string; hue: string }): React.JSX.Element =>
-  look === 'dot' ? (
-    <span className="flex items-center gap-1.5 rounded-full py-0.5 pr-2 pl-1.5 text-foreground shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_20%,transparent)]">
-      <span className="size-1.5 rounded-full shrink-0" style={{ background: `var(--tt-color-text-${hue})` }} />#{tag}
-    </span>
-  ) : (
-    <span className="rounded-full px-2 py-0.5" style={{ background: `var(--mf-chip-bg-${hue})`, color: `var(--mf-chip-ink-${hue})` }}>#{tag}</span>
-  )
-
-/** How a #tag chip looks, each choice drawn with two chips of its own. */
-export const tagLookChoices = [
-  { id: 'solid', label: 'Solid' },
-  { id: 'dot', label: 'Dot' }
-].map((one) => ({
-  ...one,
-  show: (
-    <span data-tag-look-sample={one.id} className="absolute inset-0 flex flex-wrap items-center justify-center gap-1.5 px-2 text-[0.7059rem] leading-none">
-      <SampleTag look={one.id} tag="reading" hue="blue" />
-      <SampleTag look={one.id} tag="ideas" hue="green" />
-    </span>
-  )
-}))
-
 /** The paper a note's page is written on, each choice drawn as a swatch of itself. */
 export const paperChoices = [
   { id: 'plain', label: 'Plain' },
   { id: 'dots', label: 'Dots' },
   { id: 'grid', label: 'Grid' }
 ].map((one) => ({ ...one, show: <span data-paper-sample={one.id} className="mf-paper absolute inset-0" /> }))
-
-export const linkChoices = [
-  { id: 'fill', label: 'Fill' },
-  { id: 'whole', label: 'Whole' }
-].map((one) => ({
-  ...one,
-  show: (
-    <span className="absolute inset-1.5 flex overflow-hidden rounded-md border bg-popover">
-      {/* A tall picture in a wide box: cropped to fill it, or whole with its own colours blurred either side. */}
-      <span className="relative flex w-[52%] shrink-0 justify-center overflow-hidden bg-muted">
-        {one.id === 'whole' && <img src={OTHER_PICTURE} alt="" draggable={false} className="absolute inset-0 size-full scale-125 object-cover opacity-70 blur-[6px]" />}
-        <img src={OTHER_PICTURE} alt="" draggable={false} className={`relative h-full object-cover ${one.id === 'fill' ? 'w-full object-[50%_30%]' : 'aspect-[3/4] w-auto shadow-[0_0_6px_color-mix(in_oklab,var(--mf-shadow-ink)_25%,transparent)]'}`} />
-      </span>
-      <span className="flex flex-1 flex-col justify-center gap-1 px-2">
-        <span className="block h-[3px] w-[80%] rounded-full bg-foreground/60" />
-        <span className="block h-[3px] w-[55%] rounded-full bg-foreground/25" />
-      </span>
-    </span>
-  )
-}))
 
 /** Citation styles, each tile the same work written its way: the cite in the words, and its entry in the list. */
 const SAMPLE_WORK = { work: 'Frankenstein', authors: 'Mary Shelley', year: '1831', publisher: 'Henry Colburn', page: '82' }
@@ -711,7 +501,7 @@ export function MotionSample({ on }: { on: boolean }): React.JSX.Element {
   )
 }
 
-/** A private note's title in a list: blurred until pointed at, with Blurring on (it follows the real switch). */
+/** A private note's title in a list: blurred until pointed at, with “Blur private notes” on (it follows the real switch). */
 export const BlurSample = (): React.JSX.Element => (
   <span data-preview="blur" data-private className="flex h-9 cursor-default items-center gap-2 rounded-md border bg-background px-2.5 text-control">
     <span className="size-1.5 shrink-0 rounded-full bg-[var(--tt-color-text-purple)]" />
@@ -725,14 +515,6 @@ export const LockSample = ({ on }: { on: boolean }): React.JSX.Element => (
     <span className="size-1.5 shrink-0 rounded-full bg-[var(--tt-color-text-purple)]" />
     <span className="private-text whitespace-nowrap text-muted-foreground" data-private>Gift ideas for Sam</span>
     <span className="ml-1 whitespace-nowrap text-meta text-muted-foreground transition-opacity duration-200">{on ? 'Touch ID first' : 'Opens at once'}</span>
-  </span>
-)
-
-/** A checklist line struck through by hand and a day ringed, written with the pen again each time the switch turns. */
-export const MarksSample = ({ on }: { on: boolean }): React.JSX.Element => (
-  <span key={String(on)} data-preview="marks" className="flex h-9 items-center gap-3 rounded-md border bg-background px-2.5 text-control text-foreground">
-    <Struck seed="settings-sample" draw={on}>Water the plants</Struck>
-    <Circled seed="settings-day" draw={on} ink="var(--tt-brand-color-400)">12</Circled>
   </span>
 )
 
@@ -831,14 +613,6 @@ export const TypePauseSample = ({ on }: { on: boolean }): React.JSX.Element => (
   <span data-preview="type-pause" data-on={on || undefined} className="flex h-9 w-40 items-center gap-2 rounded-md border bg-background px-2 text-control text-foreground">
     <span aria-hidden className="flex h-5 w-7 shrink-0 items-center justify-center rounded-[4px] bg-foreground/80 text-[0.5294rem] text-background">{on ? '❙❙' : '▶'}</span>
     <span className="truncate">{on && <span className="text-primary underline decoration-primary/40 underline-offset-2">[4:05]</span>} tides turn</span>
-  </span>
-)
-
-/** A misspelt word as that place shows it: on, its soft squiggle; off, the word left plain. */
-export const SpellSample = ({ on, words }: { on: boolean; words: string }): React.JSX.Element => (
-  <span data-preview="spell" data-on={on || undefined} className="flex h-9 w-40 items-center justify-center rounded-md border bg-background px-2.5 text-control text-foreground">
-    <span className="underline decoration-wavy decoration-1 underline-offset-[3px] transition-[text-decoration-color] duration-200"
-      style={{ textDecorationColor: on ? 'color-mix(in oklab, var(--tt-cursor-color) 55%, transparent)' : 'transparent' }}>{words}</span>
   </span>
 )
 
@@ -977,95 +751,7 @@ export function DimPartSample({ part }: { part: DimPart }): React.JSX.Element {
   )
 }
 
-// A desktop picture for the sticky samples: bright, so what each material does to it shows.
-const WALL = 'linear-gradient(135deg, #5b7fd4 0%, #b77fc0 45%, #f2a65e 100%)'
-const NOTE_LINES = (ink: string): React.JSX.Element => (
-  <span className="flex flex-col gap-[0.1765rem] p-1.5">
-    <span className="block h-[2px] w-[80%] rounded-full" style={{ background: ink }} />
-    <span className="block h-[2px] w-[60%] rounded-full" style={{ background: ink }} />
-    <span className="block h-[2px] w-[70%] rounded-full" style={{ background: ink }} />
-  </span>
-)
-/** Your own desktop picture (main/frost.ts), read once for the material previews; the made-up one until it comes, or when it can't be read. */
-let wallpaper: Promise<string | null> | null = null
-function useWallpaper(): string {
-  const [url, setUrl] = useState<string | null>(null)
-  useEffect(() => {
-    let live = true
-    void (wallpaper ??= window.api?.wallpaper?.() ?? Promise.resolve(null)).then((one) => live && setUrl(one), () => undefined)
-    return () => void (live = false)
-  }, [])
-  return url ? `center / cover no-repeat url("${url}")` : WALL
-}
-/**
- * A sticky on your desktop in each material, drawn over your own desktop picture: paper is the note's own colour,
- * solid, nothing showing through; glass is the Mac's window glass, your desktop showing through it, blurred.
- */
-function Sticky({ made }: { made: 'paper' | 'glass' }): React.JSX.Element {
-  const desk = useWallpaper()
-  return (
-    <span className="absolute inset-0" style={{ background: desk }}>
-      <span className="absolute top-2.5 left-1/2 block h-12 w-16 -translate-x-1/2 overflow-hidden rounded-[5px] shadow-[0_6px_14px_-4px_rgb(0_0_0/0.45)]" style={{ background: made === 'paper' ? '#f6e7a6' : undefined }}>
-        {made === 'glass' && <span className="absolute -inset-4 blur-[8px] saturate-150" style={{ background: desk }} />}
-        {made === 'glass' && <span className="absolute inset-0 bg-[rgb(255_255_255/0.22)] ring-1 ring-white/40 ring-inset" />}
-        <span className="relative block">{NOTE_LINES(made === 'glass' ? 'rgb(20 20 28 / 0.75)' : 'rgb(40 34 25 / 0.6)')}</span>
-      </span>
-    </span>
-  )
-}
-export const stickyChoices = [
-  { id: 'paper', label: 'Paper', said: 'Solid, in the note’s own colour.' },
-  { id: 'glass', label: 'Glass', said: 'Your desktop shows through, blurred.' }
-].map((one) => ({ ...one, show: <Sticky made={one.id as 'paper'} /> }))
 
-export type DeskLevel = 'calm' | 'balanced' | 'present'
-type DeskRules = { goalBeacon: 'off' | 'sometimes' | 'always'; goalTuck: boolean; goalShowUntil: string; goalShowFrom: string; goalBetween: 'peek' | 'tuck'; goalInFocus: 'tuck' | 'peek' | 'stay'; goalPeekOut: boolean }
-const DESK_BASE = { goalShowUntil: '09:00', goalShowFrom: '17:00', goalPeekOut: true } as const
-export const DESK_RULES: Record<DeskLevel, DeskRules> = {
-  calm: { ...DESK_BASE, goalBeacon: 'off', goalTuck: false, goalBetween: 'peek', goalInFocus: 'tuck' },
-  balanced: { ...DESK_BASE, goalBeacon: 'sometimes', goalTuck: false, goalBetween: 'peek', goalInFocus: 'tuck' },
-  present: { ...DESK_BASE, goalBeacon: 'always', goalTuck: true, goalBetween: 'peek', goalInFocus: 'peek' }
-}
-/** Which level the desk is at now, read from the settings it stands for. */
-export const deskLevel = (settings: { goalBeacon?: string }): DeskLevel =>
-  settings.goalBeacon === 'off' ? 'calm' : settings.goalBeacon === 'always' ? 'present' : 'balanced'
-
-/**
- * The desk in small, as each level keeps it: the app's window, and at the screen's right edge the stack of pills
- * (Today, a goal) with a goal's card out as it comes. Pointed at, Balanced plays what happens: its card slides away and
- * out again, as it does at a pause. Calm has no card on the desk; Present has two pills at the edge and a card out.
- */
-function Desk({ level }: { level: DeskLevel }): React.JSX.Element {
-  const desk = useWallpaper()
-  const pill = 'block h-[5px] w-6 rounded-full border border-foreground/15 bg-popover shadow-[0_1px_2px_rgb(0_0_0/0.25)]'
-  return (
-    <span className="absolute inset-0" style={{ background: desk }}>
-      {/* The app, where you work. */}
-      <span className="absolute top-2 left-2 block h-10 w-14 rounded-[4px] bg-background shadow-[0_4px_10px_-3px_rgb(0_0_0/0.4)]">{NOTE_LINES('color-mix(in oklab, var(--foreground) 45%, transparent)')}</span>
-      {level !== 'calm' && (
-        <span className="absolute top-2 right-1.5 flex flex-col items-end gap-[0.1765rem]">
-          <span className={pill} />
-          {level === 'present' && <span className={pill} />}
-        </span>
-      )}
-      {level !== 'calm' && (
-        <span data-preview-card={level}
-          className={`absolute right-1.5 bottom-2 flex h-5 w-9 items-start gap-1 rounded-[4px] border border-foreground/10 bg-popover p-1 shadow-[0_3px_6px_-2px_color-mix(in_oklab,var(--mf-shadow-ink)_40%,transparent)] ${level === 'balanced' ? 'group-hover:animate-[mf-desk-pause_3.2s_ease-in-out_infinite] motion-reduce:animate-none' : ''}`}>
-          <svg viewBox="0 0 10 10" className="size-2 shrink-0 -rotate-90" aria-hidden>
-            <circle cx="5" cy="5" r="3.6" fill="none" stroke="currentColor" strokeOpacity={0.2} strokeWidth={1.6} />
-            <circle cx="5" cy="5" r="3.6" fill="none" stroke="var(--tt-color-text-orange)" strokeWidth={1.6} strokeDasharray="14 23" />
-          </svg>
-          <span className="mt-0.5 block h-[2px] flex-1 rounded-full bg-foreground/50" />
-        </span>
-      )}
-    </span>
-  )
-}
-export const deskChoices = [
-  { id: 'calm', label: 'Calm', said: 'Goal cards stay in the app, unless a goal asks for its own.' },
-  { id: 'balanced', label: 'Balanced', said: 'A card comes out for a minute when you pause or come back.' },
-  { id: 'present', label: 'Present', said: 'Always out: pills at the edge in the day, whole cards before 9 and after 5.' }
-].map((one) => ({ ...one, show: <Desk level={one.id as DeskLevel} /> }))
 
 // --- Where things go ------------------------------------------------------------
 
@@ -1212,35 +898,6 @@ export const timerShowsChoices = [
   { id: 'note', label: 'The note', show: <NoteWindow bubble={false} foot /> },
   { id: 'both', label: 'Both', show: <NoteWindow bubble foot /> }
 ]
-export const pillSitsChoices = [
-  {
-    id: 'notch', label: 'Under the notch',
-    show: <Screen><span className="absolute top-0 left-1/2 flex h-[9px] w-[74px] -translate-x-1/2 items-center justify-between rounded-b-[5px] bg-black px-1"><span className="size-1.5 rounded-full shrink-0 border border-[var(--tt-brand-color-400)]" /><span className="text-[0.3529rem] leading-none font-semibold text-white">18:24</span></span></Screen>
-  },
-  {
-    id: 'free', label: 'Where I put it',
-    show: <Screen><span className="absolute right-2.5 bottom-3 flex h-3 w-14 items-center gap-1 rounded-full bg-popover px-1 shadow-sm ring-1 ring-foreground/20"><span className="size-1.5 rounded-full shrink-0 border border-[var(--tt-brand-color-400)]" /><span className="h-[2px] flex-1 rounded-full bg-foreground/40" /></span></Screen>
-  }
-]
-
-/**
- * “Steps aside for the pointer”, shown: the bubble on a small screen with the pointer at rest just under it. On, it
- * has glided along the top to the corner, clear of the pointer; off, it stays over it. It glides as the switch turns.
- */
-export function StepAsideSample({ on }: { on: boolean }): React.JSX.Element {
-  return (
-    <span data-step-aside-sample={on ? 'aside' : 'stays'} aria-hidden className="relative block h-12 w-[5.5rem] shrink-0">
-      <Screen>
-        <span className={`absolute top-[9px] left-1/2 flex h-2.5 w-9 items-center gap-1 rounded-full bg-popover px-1 shadow-sm ring-1 ring-foreground/20 ${still() ? '' : 'transition-transform duration-[420ms] ease-in-out'}`}
-          style={{ transform: on ? 'translateX(calc(-50% - 17px))' : 'translateX(-50%)' }}>
-          <span className="size-1.5 shrink-0 rounded-full border border-[var(--tt-brand-color-400)]" /><span className="h-[2px] flex-1 rounded-full bg-foreground/40" />
-        </span>
-        <MousePointer2 className="absolute top-[19px] left-[46px] size-2.5 fill-foreground text-foreground" />
-      </Screen>
-    </span>
-  )
-}
-
 /** A page in the window: its column narrow, wide, or edge to edge. */
 export const Column = ({ width, title = 'Notes' }: { width: string; title?: string }): React.JSX.Element => (
   <Win tabs><Words width={width} title={title} /></Win>

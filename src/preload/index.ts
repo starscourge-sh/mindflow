@@ -538,8 +538,6 @@ const api = {
     heard.on('home:grow', relay)
     return () => heard.off('home:grow', relay)
   },
-  /** Pointed at: the window rises a little, and sets down once the pointer leaves. */
-  lift: (): void => ipcRenderer.send('sticky:lift'),
   /** The pointer come onto the sticky's window (true) or gone from it (false), from the page's own pointer events. */
   pointerOn: (on: boolean): void => ipcRenderer.send('sticky:pointer', on),
   /** The pointer resting on a pill (it opens out of it), or on a goal's card (it stays) or off it. */
@@ -582,7 +580,6 @@ const api = {
   /** A sticky's frost: the desktop picture blurred, its screen and where the window is; asked once, then told on each change. */
   frost: (): Promise<Frost | null> => ipcRenderer.invoke('frost'),
   /** The main screen's desktop picture, small, for Settings' sticky material previews; null when it can't be read. */
-  wallpaper: (): Promise<string | null> => ipcRenderer.invoke('wallpaper'),
   onFrost: (listen: (frost: Frost) => void): (() => void) => {
     const relay = (_event: unknown, frost: Frost): void => listen(frost)
     heard.on('frost', relay)
@@ -757,14 +754,6 @@ const api = {
   /** The app's log in Finder (main-errors.log, where a window's error is kept): '' when shown, otherwise why not. From the crash screen (main.tsx). */
   revealLogs: (): Promise<string> => ipcRenderer.invoke('logs:reveal'),
   /** In the box: words sent to finish here (⌘K's "in quick capture"), now and from here on. */
-  /**
-   * Quick capture thrown toward an edge or corner: dx and dy say which way, -1 to 1.
-   * With `speed` (px a ms) it came from the wheel, read as it came: main turns it the fingers' way.
-   */
-  throwBox: (dx: number, dy: number, speed?: number): void => ipcRenderer.send('box:throw', dx, dy, speed),
-  /** Quick capture moved with the fingers by these wheel deltas (main turns them the fingers' way); restBox when they let go slowly. */
-  moveBox: (dx: number, dy: number): void => ipcRenderer.send('box:nudge', dx, dy),
-  restBox: (): void => ipcRenderer.send('box:rest'),
   /** A picture from ⇧⌘.'s area pick, to put in the note with the caret under it. */
   onPicture: (listen: (shot: { url: string; app: string } | { denied: true; asked: boolean }) => void): (() => void) => {
     const relay = (_event: Electron.IpcRendererEvent, shot: { url: string; app: string } | { denied: true; asked: boolean }): void => listen(shot)

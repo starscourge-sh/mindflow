@@ -111,7 +111,7 @@ function Box({ buttons, shown = 1, className = '', few = false }: { buttons?: Re
   )
 }
 
-/** “Dim quick capture”: the box over another app's window, fading to half once you click into that window. */
+/** “When you click away” set to Dim: the box over another app's window, fading to half once you click into that window. */
 export function BoxDimPreview({ on, blur }: { on: boolean; blur: boolean }): React.JSX.Element {
   const shows = on && blur
   const { round, desk } = usePlay(shows, blur)
@@ -163,23 +163,6 @@ const PanelBox = (): React.JSX.Element => (
   </>
 )
 
-/** “Keep quick capture centred”: its panel opening, the box growing on both sides about the screen's middle, or to the right. */
-export function CentredPreview({ on }: { on: boolean }): React.JSX.Element {
-  const { round, desk } = usePlay(on)
-  const rest = { width: 88, left: 34 }
-  const box = usePart(rest, { width: [null, 88, 88, 140, 140, 88], left: on ? [null, 34, 34, 8, 8, 34] : 34 }, round)
-  return (
-    <Desk label="centred" desk={desk}>
-      {/* The middle of the screen. */}
-      <span className="absolute inset-y-[6px] left-[78px] border-l border-dashed border-foreground/30" />
-      <motion.span className="absolute top-[14px] flex h-[56px] overflow-hidden rounded-[7px] border border-foreground/15 bg-popover shadow-[0_2px_8px_-2px_rgb(0_0_0/0.3)]"
-        initial={rest} animate={box}>
-        <PanelBox />
-      </motion.span>
-    </Desk>
-  )
-}
-
 /** “Side panel in quick capture”: Inbox, Tasks, Review and Saved sliding in beside the box. */
 export function SidePanelPreview({ on }: { on: boolean }): React.JSX.Element {
   const { round, desk } = usePlay(on)
@@ -213,30 +196,3 @@ export function OneLinePreview({ on }: { on: boolean }): React.JSX.Element {
   )
 }
 
-/** “Glance tabs”: Write, Notes and Today standing on the one line, and Today's glance opening under it. */
-export function GlancePreview({ on, oneLine }: { on: boolean; oneLine: boolean }): React.JSX.Element {
-  const shows = on && oneLine
-  const { round, desk } = usePlay(shows, oneLine)
-  const tabsRest = { opacity: shows ? 1 : 0 }
-  const tabs = usePart(tabsRest, play(tabsRest, { opacity: 0 }, { opacity: 1 }), round)
-  const glanceRest = { height: 0, opacity: 0 }
-  const glance = usePart(glanceRest, play(glanceRest, { height: 0, opacity: 0 }, { height: 30, opacity: 1 }), round)
-  return (
-    <Desk label="glance" desk={desk}>
-      <span className="absolute top-[12px] left-[14px] w-[128px]">
-        <motion.span className="flex gap-[2px] pl-[0.4706rem] text-[0.3824rem] leading-[0.5294rem]" initial={tabsRest} animate={tabs}>
-          {['Write', 'Notes', 'Today'].map((one) => (
-            <span key={one} className={`relative z-10 -mb-px rounded-t-[3px] border border-b-0 px-[0.2353rem] ${one === 'Today' ? 'border-foreground/15 bg-popover text-foreground' : 'border-transparent text-muted-foreground'}`}>{one}</span>
-          ))}
-        </motion.span>
-        <span className="flex h-[18px] items-center gap-[0.2353rem] rounded-[9px] border border-foreground/15 bg-popover px-[0.4118rem] shadow-[0_2px_8px_-2px_rgb(0_0_0/0.3)]"><Search className="size-[0.4706rem] text-muted-foreground" /><Field words="Add a task for today" /></span>
-        {/* Today's glance: the day's events and tasks, under the line. */}
-        <motion.span className="mx-[0.3529rem] flex flex-col overflow-hidden rounded-b-[6px] border border-t-0 border-foreground/15 bg-popover px-[0.3529rem] text-[0.3824rem] leading-[0.5882rem] text-muted-foreground"
-          initial={glanceRest} animate={glance}>
-          <span className="pt-[0.1765rem]"><span className="text-foreground">9:30</span> Seminar, room 4</span>
-          <span>○ Return the library books</span>
-        </motion.span>
-      </span>
-    </Desk>
-  )
-}

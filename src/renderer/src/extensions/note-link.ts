@@ -490,7 +490,7 @@ export const LINK_ASK = "Link to a note"
 export const EMBED_ASK = "Show a note's words here"
 
 /**
- * Editors where "Embed a note" (the / menu) has just opened the note list: the
+ * Editors where "Sync a note here" (the / menu) has just opened the note list: the
  * `[[` it wrote shows the note picked here whole, rather than linking it.
  * Typing `![[` by hand does nothing special.
  */
@@ -501,7 +501,7 @@ export function embedNote(editor: Editor): void {
 }
 
 /**
- * A row "Embed a note" can show whole: a note (its bare id) or a page, gem or question (`article:`, `nugget:`,
+ * A row "Sync a note here" can show whole: a note (its bare id) or a page, gem or question (`article:`, `nugget:`,
  * `question:` and its id). Not a person, a character, a tag, a task, a PDF or a web page: none has words of its own to
  * show. Pages were once left out with them (every id holding a colon), so a page's name found nothing and ↵ made a
  * second, empty note of the same name.
@@ -777,7 +777,7 @@ export const NoteLink = Node.create<NoteLinkOptions>({
       return part.startsWith("^") ? rows : [...found, ...rows]
     }
     /**
-     * "Embed a note", stepped into a note (`Note#words`): its headings and
+     * "Sync a note here", stepped into a note (`Note#words`): its headings and
      * paragraphs in reading order, each a row that shows its own words, so
      * one of them can be shown here alone. The note itself stays first, to
      * show it whole.
@@ -897,7 +897,7 @@ export const NoteLink = Node.create<NoteLinkOptions>({
         shouldShow: typedOnly(({ query }) => !/^\s/.test(query)),
         allowSpaces: true,
         allowedPrefixes: null,
-        // Not an Obsidian embed, `![[picture.png]]`, nor a link already closed, nor the list "Embed a note" opened.
+        // Not an Obsidian embed, `![[picture.png]]`, nor a link already closed, nor the list "Sync a note here" opened.
         allow: ({ state, range }) =>
           !embedding.has(editor) && state.doc.textBetween(Math.max(0, range.from - 1), range.from, "", "") !== "!" && !state.doc.textBetween(range.from, range.to, "", "").includes("]]"),
         // Nothing by that name yet: a link to it all the same, which finds its
@@ -911,7 +911,7 @@ export const NoteLink = Node.create<NoteLinkOptions>({
         render: wikiRender ?? render,
       }),
 
-      // "Embed a note" in the / menu: the same notes as `[[`, but the one
+      // "Sync a note here" in the / menu: the same notes as `[[`, but the one
       // picked is shown here whole (note-embed.ts). A name with no note offers
       // to make one, as a row that says so; nothing is made unless it is picked.
       ...(this.editor.schema.nodes.noteEmbed

@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useHas } from '@/lib/needs'
 import { call } from '@/lib/haligtree'
 import { chime } from '@/lib/sound'
-import { useHas } from '@/lib/needs'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { Setting } from './settings-view'

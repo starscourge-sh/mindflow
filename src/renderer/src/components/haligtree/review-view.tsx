@@ -4,7 +4,6 @@ import { tagsIn } from '../../../../main/tag-words'
 import { byDefault, useToolKeys } from '@/lib/tool-keys'
 import { fieldOf } from '@/components/capture-list'
 import { quoted } from '../../../../main/clip'
-import { RecallScore } from './recall-score'
 import type { JSONContent } from '@tiptap/core'
 
 import { AnimatePresence, animate, motion, useMotionValue, type AnimationPlaybackControls } from 'motion/react'
@@ -679,7 +678,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
         <div className="page-sheet mx-auto w-full">
         {queue.length || !(!unloaded(ideas) && !ideas.some((one) => one.prompt)) ? (
           // The end of the day's cards, or a day with none due: an ending, then the one way on.
-          <Finished ids={[...reviewed]} count={reviewed.size} total={reviewed.size} later={round ? 0 : new Set(queue.map((one) => one.id)).size - reviewed.size} compact={compact} onPick={startRound} onLearn={() => setLearning(true)} />
+          <Finished count={reviewed.size} total={reviewed.size} later={round ? 0 : new Set(queue.map((one) => one.id)).size - reviewed.size} compact={compact} onPick={startRound} onLearn={() => setLearning(true)} />
         ) : (
           <Example compact={compact} tryIt="“Make a card” on the Decks tab, or start with the example deck there.">
             <ExampleCard />
@@ -1038,7 +1037,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
 /**
  * The one quiet line over the card: where you are in the middle, how many
  * days in a row on the left, and on the right the exams (their readiness on
- * hover), the new cards to learn and Practise, which unfolds the rounds.
+ * hover), the new cards to learn and Extra rounds, which unfolds the rounds.
  * The card under it is the hero.
  */
 function TopLine({ at, total, fresh: today, exams, onPick, onLearn, onTrim }: { at: number; total: number; /** Of today's cards, the new ones: counted from the queue itself. */ fresh: number; exams: Exam[]; onPick: (bucket: Round) => void; onLearn: () => void; /** Keep only as many cards as fit 25 minutes. */ onTrim: (cards: number) => void }): React.JSX.Element {
@@ -1075,14 +1074,14 @@ function TopLine({ at, total, fresh: today, exams, onPick, onLearn, onTrim }: { 
           {fresh > 0 && (
             <Tip label={`${plural(fresh, 'card')} not studied yet: learn them in a guided round before they join the schedule`}>
               {/* A round takes eight at most: with more waiting it says "the next 8 cards", never as if eight were all
-                  there are, in no more room than the line has for it beside "Practise". */}
+                  there are, in no more room than the line has for it beside "Extra rounds". */}
               <button type="button" data-learn-new onClick={() => (chime('open'), onLearn())} className={quiet}>
                 Learn {fresh > 8 ? 'the next 8 cards' : `${num(fresh)} not studied yet`}
               </button>
             </Tip>
           )}
           <button type="button" data-practise aria-expanded={practising} onClick={() => (chime(practising ? 'fold' : 'open'), setPractising(!practising))} className={quiet}>
-            Practise
+            Extra rounds
           </button>
         </span>
       </div>
@@ -1207,7 +1206,7 @@ function Grown({ reveal }: { reveal: boolean }): React.JSX.Element | null {
  * there, else the new cards to learn, else Home. Practice stays a quiet link
  * away, unfolded only when asked for. Enter takes the way on.
  */
-function Finished({ count, total, later = 0, compact, onPick, onLearn, ids = [] }: { count: number; total: number; /** Cards put off with Not today in this sitting. */ later?: number; compact: boolean; onPick: (bucket: Round) => void; onLearn: () => void; /** The cards graded in this sitting, for its score. */ ids?: string[] }): React.JSX.Element {
+function Finished({ count, total, later = 0, compact, onPick, onLearn }: { count: number; total: number; /** Cards put off with Not today in this sitting. */ later?: number; compact: boolean; onPick: (bucket: Round) => void; onLearn: () => void }): React.JSX.Element {
   const counts = useLive(haligtree.buckets, null as Record<Round, number> | null, [], ['item'])
   const days = useLive(haligtree.daysInARow, null as { run: number; banked: number } | null, [], ['item'])
   const inbox = useLive(inboxOpen, null as number | null, [], undefined, 'review-inbox')
@@ -1281,14 +1280,12 @@ function Finished({ count, total, later = 0, compact, onPick, onLearn, ids = [] 
             <p className="text-control text-muted-foreground">
               {other && <>Or <button type="button" onClick={other.run} className={link}>{other.short}</button>, or </>}
               {!other && 'Or '}
-              <button type="button" data-practise aria-expanded={practising} onClick={() => (chime(practising ? 'fold' : 'open'), setPractising(!practising))} className={link}>practise a little more</button>.
+              <button type="button" data-practise aria-expanded={practising} onClick={() => (chime(practising ? 'fold' : 'open'), setPractising(!practising))} className={link}>take an extra round</button>.
             </p>
           </div>
           <Unfold open={practising}>
             <div className="-mx-5 -mt-3"><FocusChips round={null} onPick={onPick} /></div>
           </Unfold>
-          {/* The sitting's own score, and each topic's over time. */}
-          {done && <div className="mt-6 w-full"><RecallScore ids={ids} /></div>}
         </div>
       </Rest>
       {!done && exams.length > 0 && <div className="flex flex-col gap-4 px-5 pb-6">{exams.map((exam) => <Readiness key={exam.tag} exam={exam} />)}</div>}

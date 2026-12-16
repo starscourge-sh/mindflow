@@ -8,8 +8,7 @@ import { PowersLine } from './powers-view'
  * What Home held that still matters, at the foot of today's page, under the
  * writing: the one card that fits the moment (now-slot.tsx), ranked by how much
  * it belongs to right now (Sunday's week, what is new,
- * then the steady ones; the next marked day is on the brief above), and the
- * time gone when it is switched on in Settings. Home's shelves of things opened and
+ * then the steady ones; the next marked day is on the brief above). Home's shelves of things opened and
  * kept are gone: ⌘K's Recent and the pages themselves hold them.
  */
 export function DayMoments({ onOpen, onView }: { onOpen?: (type: string, id: string) => void; onView?: (id: string, focus?: string) => void }): React.JSX.Element {

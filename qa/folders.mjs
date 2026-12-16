@@ -642,18 +642,12 @@ try {
   check('"Tree" brings Writing\'s file tree back', await until(async () => (await h.locator('aside [data-side-tab-tree][data-side-view="tree"]').count()) === 1))
   if (lookBefore !== 'notes') { await bookButton.click(); await wait(400); await h.locator(`[data-look-pick="${lookBefore}"]`).click().catch(() => h.keyboard.press('Escape')); await wait(800) }
 
-  // Frames of the other surfaces this changed: Gems' bar (no "New folder"), Settings > Backups' line for the move.
+  // Frames of the other surfaces this changed: Gems' bar (no "New folder"), Settings > Backups.
   await c.go('nuggets')
   await shot('gems')
   await c.go('settings')
   await h.getByRole('button', { name: 'Import and backups' }).first().click().catch(() => h.getByText('Import and backups').first().click())
   await wait(500)
-  const line = h.locator('[data-folder-move-state]')
-  if (await line.count()) await line.scrollIntoViewIfNeeded()
-  // Only a book whose old Writing and Gems folders were moved at its start has the line: the example book is made with
-  // folders of the new kind, so it has none to put back, and says nothing (main's folders:move-state).
-  const moved = await c.v('folders:move-state')
-  check('Settings > Backups offers to put the old folders back only after a move', moved === 'moved' ? (await line.count()) === 1 && /Put the old folders back/.test((await line.textContent()) ?? '') : (await line.count()) === (moved ? 1 : 0), `${moved}: ${await line.textContent().catch(() => '')}`)
   await shot('settings-backups')
   const errors = c.errors.filter((one) => !/ERR_FILE_NOT_FOUND|status of 404/.test(one))
   check('no page errors', !errors.length, errors.slice(0, 3).join(' | '))

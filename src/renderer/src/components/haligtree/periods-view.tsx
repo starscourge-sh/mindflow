@@ -1,4 +1,5 @@
 import { FloatingSwitch, TabChips } from './tab-chips'
+import { SpanFigures } from './stats-view'
 import { WeekAtlas, readAtlas, saveAtlas, type Atlas } from './week-atlas'
 import { AnimatePresence, motion } from 'motion/react'
 import { EASE, useStill } from '@/lib/motion'
@@ -20,7 +21,6 @@ import { dayOf } from '@/lib/notes'
 import { chime } from '@/lib/sound'
 import { unloaded, useLive, warmLive, haligtree, type Item, type PeriodPage, type Settings } from '@/lib/haligtree'
 import { KeepOrDrop } from './keep-drop'
-import { LetGo } from './let-go'
 import { openOnes } from './goals-view'
 import { exampleMonth } from '@/lib/examples'
 import { Example } from './example'
@@ -28,7 +28,7 @@ import { useKept } from '@/lib/nav'
 import { DayBanner } from './scenery'
 import { WRAP_ROW, openWrap } from './wrap-story'
 import { EarlierPages, SERIF, weekSpan } from './issue'
-import { FoldItem, Grows, MenuRows, Island, Page, PanelAction, PanelRow, POP_ISLANDS, Rolling, Tip, Typed, typing } from './ui'
+import { FoldItem, Grows, MenuRows, Island, Page, PanelAction, PanelRow, POP_ISLANDS, Rolling, Tip, Typed, typing, WRITE_BOX, WRITE_LABEL } from './ui'
 import { dayjs, noon, num, plural } from '../../../../main/dates'
 import { useHere } from '@/lib/split'
 import { useSameWords } from '@/lib/same-words'
@@ -200,17 +200,20 @@ function Field({ label, hint, value, placeholder, long = false, onSave }: {
   onSave: (text: string) => void
 }): React.JSX.Element {
   return (
-    // Written in the one editor (PlainField), so it keys as a note does, Vim and all.
-    <div className="flex cursor-text flex-col gap-1 px-4 py-3 focus-within:bg-accent/40" onMouseDown={writeHere}>
-      <span className="text-control font-medium text-foreground">{label}</span>
-      {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
+    // Written in the one editor (PlainField), so it keys as a note does, Vim and all. In the Day page's writing box, its
+    // name at its top and its example plain in the box (the owner, 15 Dec: four pages, four kinds of input: dashed
+    // lines and italic "e.g." here, a box on the Day, bare words on the Week).
+    <div data-write-box data-field={label} className={`flex flex-col ${WRITE_BOX}`} onMouseDown={writeHere}>
+      <span className={WRITE_LABEL}>{label}{hint && <span className="text-muted-foreground/70"> · {hint}</span>}</span>
       <PlainField value={value} placeholder={placeholder} label={label} line={!long} onSave={(text) => text !== value && onSave(text)}
-        // One look on the Week, Month and Year pages: one dashed line under what you write (mf-ruled), never a stack of
-        // solid ruled lines (the owner, 27 Nov: "the lines are ugly, stick to" the Week's).
-        className={`mf-ruled ${long ? 'mt-1 min-h-[3lh]' : 'mt-0.5'} text-body text-foreground [&_.is-empty]:before:italic`} />
+        className={`${long ? 'min-h-[2lh]' : ''} text-foreground`} />
     </div>
   )
 }
+
+/** A page's fields, each its own writing box, a step apart on the page's box edge. */
+const FIELDS = 'list-out flex flex-col gap-3'
+
 
 /** A period's page as stored, read again whenever anything is written; tagged with its key. */
 // A week's, month's or year's page, and the goals, kept by name (lib/haligtree.ts useLive): a page opened again, or
@@ -389,10 +392,9 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
     if (recentOpen) onRecent?.(current ? null : new Date(end).toISOString())
   }, [monday]) // eslint-disable-line react-hooks/exhaustive-deps
   const fields = page?.fields ?? {}
-  // Last week's intentions, and the aims of the month this week falls in (by its Thursday).
-  const before = usePeriod(`week:${addDays(monday, -7)}`)
+  // What was meant for the month this week falls in (by its Thursday): the month before's "Intentions for next month".
   const inMonth = addDays(monday, 3).slice(0, 7)
-  const monthPage = usePeriod(`month:${inMonth}`)
+  const monthPage = usePeriod(`month:${addMonths(inMonth, -1)}`)
   const goalsRead = useLive(readGoals, [] as Item[], [], ['item'])
   const goals = openOnes(goalsRead).filter((goal) => goal.goalAt!.slice(0, 7) === inMonth)
   const milestones = weekGoalLines(goalsRead.filter((goal) => !goal.archivedAt), monday)
@@ -408,8 +410,8 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
   const weekHead = headline(fields.theme) ?? headline(fields.summary)
   return (
     <Page
-      // Drawn once its pages (this week's, last week's, the month's) and the goals are in, with its banner: never in pieces.
-      waiting={!page || !before || !monthPage || unloaded(goalsRead)}
+      // Drawn once its pages (this week's and the month's) and the goals are in, with its banner: never in pieces.
+      waiting={!page || !monthPage || unloaded(goalsRead)}
       title="Week's page"
       lead={<PeriodSteps scale="week" onScale={onScale} atNow={current} go={go} />}
       actions={
@@ -446,19 +448,18 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
         {/* Its height glides as a line comes or goes (Goals due turned off in the ⋯): what is under it never jumps. */}
         <Grows className="list-out"><div data-week-carried className="pt-5 empty:hidden">
           <CarriedOver lines={[
-            ['Last week you meant to', before?.fields.intentions ?? ''],
-            [`${monthName(inMonth, false)}'s focus`, monthPage?.fields.focus ?? '', { period: `month:${inMonth}`, field: 'focus' }],
+            [`In ${monthName(inMonth, false)} you meant to`, monthPage?.fields.intentions ?? '', { period: `month:${addMonths(inMonth, -1)}`, field: 'intentions' }],
             [`Goals due in ${monthName(inMonth, false)}`, show.goals ? goals.map((goal) => `${goal.title}, by ${dayjs(goal.goalAt!).format('D MMMM')}`).join('\n') : '']
           ]} />
         </div></Grows>
         {/* The week's writing on top, then the week's tasks: the Day page's shape, a week wide. */}
         {page && <div key={`write-${key}`}>
-            <h2 className="mt-8 mb-3 flex items-baseline gap-2 text-body font-semibold">
-              This week in notes
-              <span className="text-xs font-normal text-muted-foreground">{"write freely about the week as a whole"}</span>
-            </h2>
-            {/* Open paper on the page's own dots, as the Day page writes: no box around it. */}
-            <div data-week-write className="min-h-28 cursor-text [--mf-padding:0.25rem_0]">
+            {/* The Day page's writing box (WRITE_BOX), its name at its top: bare words under a heading here read as a
+                second kind of input beside the Day's box and the Month's fields (the owner, 15 Dec). A click anywhere
+                on it puts the caret in, as the Day's does. */}
+            <div data-week-write data-write-box onClick={(event) => void (event.target === event.currentTarget && event.currentTarget.querySelector<HTMLElement>('[contenteditable="true"]')?.focus())}
+              className={`list-out mt-8 min-h-28 ${WRITE_BOX} [--mf-padding:0.25rem_0]`}>
+            <p className={WRITE_LABEL}>This week in notes</p>
             <HaligtreeEditor
               key={`week-${monday}`}
               // A journal's page, as the Day page is (lib/editor-kinds.ts): no line numbers (the owner, 12 Dec: three
@@ -488,19 +489,22 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
             behind whatever else it is doing, then on each card's picture: it held the whole page, banner and tasks
             too, behind the orb (the owner, 13 Dec: "what on the week page would take that long to load"). It comes
             in whole on its own, in its own place, its height gliding open, and never holds the page. */}
-        {current && <Grows><ReadsIn apart data-week-caught-box=""><WeekCaught onOpen={onOpen} /></ReadsIn></Grows>}
+        {/* Its room padded out either side, as the ⋯'s parts are (Shown): the cards stand out past the column on the box
+            edge, and the glide's clip cut the first card's left side and corner away (the owner, 15 Dec: "cuttoff"). */}
+        {current && <Grows className="-mx-4 px-4"><ReadsIn apart data-week-caught-box=""><WeekCaught onOpen={onOpen} /></ReadsIn></Grows>}
         <div className="list-out mt-8"><DayGrid label="The week's days" days={Array.from({ length: 7 }, (_, at) => addDays(monday, at))} onOpenDay={onDay} /></div>
         {page && (
           <div key={key} className="mt-6">
             {/* Hal AI's paragraph of the week, written as the page opens, kept as its summary only when asked (ai-offers.tsx). */}
             <Shown on={show.read} name="read"><WeekParagraph monday={monday} had={fields.summary ?? ''} onKeep={(text) => saveField(key, 'summary', text)} /></Shown>
-            <Island className="list-out">
+            <div data-week-fields className={FIELDS}>
               <Field label="Summary" long value={fields.summary ?? ''} placeholder="How did the week go, in a sentence or two?" onSave={(text) => saveField(key, 'summary', text)} />
               <Field label="People" value={fields.people ?? ''} placeholder="Who was in it" onSave={(text) => saveField(key, 'people', text)} />
               <Field label="Theme" value={fields.theme ?? ''} placeholder="What it was about, or what you were going for" onSave={(text) => saveField(key, 'theme', text)} />
               <Field label="Projects" value={fields.projects ?? ''} placeholder="What you worked on" onSave={(text) => saveField(key, 'projects', text)} />
-            </Island>
-            {/* The weekly review: wins, what was learned, and what you mean to do next. */}
+            </div>
+            {/* The weekly review: what failed, what was learned, what to do differently. What went well is the Summary
+                above, and next week's plan is next week's Theme. */}
             <h2 className="mt-10 mb-3 text-body font-semibold text-foreground">The week's review</h2>
             {/* A goal that passed halfway or was made this week: said first, the review's starting point. */}
             {milestones.length > 0 && (
@@ -508,13 +512,11 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
                 {milestones.map((line) => <li key={line} className="flex items-center gap-2 text-body text-foreground"><Flag className="size-4 shrink-0 text-muted-foreground" />{line}</li>)}
               </ul>
             )}
-            <div data-week-review className="list-out"><Island>
-              <Field label="Wins" long value={fields.wins ?? ''} placeholder="What went well, big or small" onSave={(text) => saveField(key, 'wins', text)} />
+            <div data-week-review className={FIELDS}>
               <Field label="What failed" long value={fields.failed ?? ''} placeholder="What did not work, said plainly" onSave={(text) => saveField(key, 'failed', text)} />
               <Field label="What I learned" long value={fields.learned ?? ''} placeholder="What it taught you" onSave={(text) => saveField(key, 'learned', text)} />
               <Field label="Next time" long value={fields.nextTime ?? ''} placeholder="What you would do differently" onSave={(text) => saveField(key, 'nextTime', text)} />
-              <Field label="Intentions for next week" long hint="They show at the top of next week's page." value={fields.intentions ?? ''} placeholder="What you mean to do next week" onSave={(text) => saveField(key, 'intentions', text)} />
-            </Island></div>
+            </div>
             <div className="mt-8"><PlannedVsDid monday={monday} /></div>
             <AboutYou scale="week" from={monday} to={addDays(monday, 7)} />
             <KeepOrDrop scale="week" period={key} page={page} />
@@ -603,10 +605,10 @@ export function MonthPage({ onScale, start, onDay }: { onScale?: (scale: Scale) 
             headline={headline(fields.season) ?? monthName(month)} named={!!headline(fields.season)} />} />
         {/* Both fields empty: the same two, filled in, to show the kind of thing
             that goes in them. Above the days, so it is seen without scrolling. */}
-        {page && !fields.focus && !fields.season && (
-          <Example flush className="list-out mt-4" tryIt="write a “Focus” as the month starts, and name its “Season of life” as it ends.">
+        {page && !fields.season && (
+          <Example flush className="list-out mt-4" tryIt="name “The month's story” as it ends.">
             <Island>
-              {([['Focus', exampleMonth.focus], ['Season of life', exampleMonth.season]] as const).map(([label, text]) => (
+              {([["The month's story", exampleMonth.season]] as const).map(([label, text]) => (
                 <p key={label} className="flex flex-col gap-0.5 px-4 py-2.5">
                   <span className="text-control font-medium text-foreground">{label}</span>
                   <span className="text-body text-foreground">{text}</span>
@@ -619,19 +621,18 @@ export function MonthPage({ onScale, start, onDay }: { onScale?: (scale: Scale) 
         {/* The month's days, each wearing its mark: right-click one to mark it. */}
         <div className="list-out mt-5"><DayGrid key={month} calendar label={`${monthName(month)}, day by day`} days={Array.from({ length: dayjs(`${month}-01`).daysInMonth() }, (_, at) => `${month}-${String(at + 1).padStart(2, '0')}`)} onOpenDay={onDay} /></div>
         {page && (
-          <Island key={key} className="list-out mt-6">
-            <Field label="Focus" long hint="Looking ahead: where to put your energy this month." value={fields.focus ?? ''}
-              placeholder="e.g. Finish the draft; protect mornings" onSave={(text) => saveField(key, 'focus', text)} />
-            <Field label="Season of life" long hint="Looking back: was there a story happening that you did not notice at the time?" value={fields.season ?? ''}
-              placeholder="e.g. The month I stopped waiting for permission" onSave={(text) => saveField(key, 'season', text)} />
+          <div key={key} data-month-fields className={`${FIELDS} mt-6`}>
+            <Field label="The month's story" long hint="Looking back: was there a story happening that you did not notice at the time?" value={fields.season ?? ''}
+              placeholder="What the month was about, in a line" onSave={(text) => saveField(key, 'season', text)} />
             <Field label="Intentions for next month" long hint="They show at the top of next month's page." value={fields.intentions ?? ''}
               placeholder="What you mean to do next month" onSave={(text) => saveField(key, 'intentions', text)} />
-          </Island>
+          </div>
         )}
         {page && <AboutYou scale="month" from={`${month}-01`} to={`${addMonths(month, 1)}-01`} />}
         {page && <KeepOrDrop scale="month" period={key} page={page} />}
         {/* Once a month, this month's page: the gems never come back to, to keep or let go. */}
-        {page && current && <LetGo period={key} page={page} />}
+        {/* This month in figures, once Stats' "Your month" (cut list #68): only for the month you are in, as they count it. */}
+        {current && <SpanFigures span="month" />}
         <EarlierPages scale="month" current={month} onPick={(start) => setMonth(start.slice(0, 7))} />
       </div>
     </Page>
@@ -664,7 +665,7 @@ export function YearPage({ start, onScale, onMonth, onDay }: { start?: string; o
   const named = real.filter((one) => one.season).length
   // Only the person's own names: a made-up year ("The month I read Frankenstein in two nights") stood in a person's own
   // diary as if it were theirs (3 Dec pass).
-  const said = Object.fromEntries(real.map((one) => [one.month, { season: one.season, focus: one.focus }]))
+  const said = Object.fromEntries(real.map((one) => [one.month, { season: one.season }]))
   return (
     <Page
       waiting={unloaded(real)}
@@ -683,6 +684,8 @@ export function YearPage({ start, onScale, onMonth, onDay }: { start?: string; o
             again (the owner, 13 Dec: "mostly unjustified duplication"). */}
         {/* Its boxes on the page's box edge, pulled out of the sheet's word edge (list-out): they sat 8px further in than every other page's boxes. */}
         <div className="mt-6 list-out"><YearMarks key={year} year={year} onOpenDay={onDay} months={{ said, onOpen: (month) => (chime('season'), onMonth(month)) }} /></div>
+        {/* This year in figures, once Stats' "Your year" (cut list #68): only for the year you are in, as they count it. */}
+        {current && <SpanFigures span="year" />}
         {/* The yearly look back: forty questions, ten at a time, answered on the year's own page. */}
         <YearQuestions key={year} year={year} />
       </div>
@@ -715,12 +718,12 @@ function YearQuestions({ year }: { year: string }): React.JSX.Element | null {
       <div className="mb-3 flex">
         <TabChips name="Part of the year's questions" tabs={YEAR_QUESTIONS.map((one) => ({ value: one.part, label: one.label }))} value={part} onChange={setPart} />
       </div>
-      <Island key={part} className="list-out">
+      <div key={part} className={FIELDS}>
         {YEAR_QUESTIONS[shown].asks.map((ask, index) => {
           const field = `q${shown * 10 + index + 1}`
           return <Field key={field} label={`${shown * 10 + index + 1}. ${ask}`} value={fields[field] ?? ''} placeholder="A line or two" onSave={(text) => saveField(key, field, text)} />
         })}
-      </Island>
+      </div>
     </section>
   )
 }

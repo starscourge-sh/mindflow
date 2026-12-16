@@ -48,7 +48,7 @@ import { startMcp, stopMcp } from './mcp-server'
 import { layoutBook, type ExportPreview } from './premium-export'
 import { bookHome } from './book-home'
 import { bookMentions } from './book-mentions'
-import { foldKept, goalsOut, toCheckBack } from './properties'
+import { foldKept, goalsOut, toReminders } from './properties'
 import { celebrateAfter, goalPassed, watches, type MomentKind } from './celebrate'
 import { meetingSignals } from './in-meeting'
 import { awayWhy, inMeeting, quietSaid, seenSaid } from './meeting-away'
@@ -326,19 +326,11 @@ const DEFAULTS = {
   sessionTickUnder: false,
   sessionTickVolume: 0.5,
   // Which tick, from the recordings in Settings.
-  sessionTickSound: 'wall' as 'made' | 'old' | 'wall' | 'watch' | 'desk' | 'pulse' | 'heartbeat' | 'tense-loop' | 'approaching' | 'braam' | 'ominous' | 'drone' | 'grandfather' | 'mantel',
+  sessionTickSound: 'wall' as 'made' | 'wall' | 'pulse' | 'heartbeat' | 'tense-loop' | 'approaching' | 'braam' | 'ominous' | 'drone' | 'grandfather',
   // A soundscape while you write on today's page or in the quiet room, off at first.
   writingSound: 'off' as 'off' | 'shore' | 'rain' | 'hearth',
-  // Now and then a light glides across the session bubble, in case it was forgotten.
-  sessionGleam: true,
-  // The bubble's soft smoke kept on all session, faint, stronger under the pointer.
-  sessionSmoke: true,
   // Things ease in and out rather than appearing at once.
   motion: true,
-  // Where the box sits. Centred: opening the side panel grows it out on both
-  // sides, so it stays centred where it was; off, it grows right. Up and down
-  // it always grows from its top, so the writing stays where the eye is.
-  boxCentred: true,
   // Raycast's way, on to start: the box puts itself away when you click into another app, so a new
   // user who does not know Esc or the key is never left with a window that will not go (it has no
   // traffic lights). Off, it stays up beside what you are reading until Esc or the key.
@@ -350,16 +342,12 @@ const DEFAULTS = {
   captureSelection: false,
   // Where "Book as a folder" keeps this book when chosen with "Change…" (null: ~/Documents/Haligtree/<book>).
   bookFolderAt: null as string | null,
-  // Left for another app, the box dims as every window does; off, it stays at full strength.
-  boxDim: true,
+  // Left for another app and not closing itself (boxAutoHide off), the box dims to half; off, it stays at full strength.
+  boxDim: false,
   // Quick capture's buttons out of sight until pointed at (⌥⌘,). Off to start, so nobody is left looking for them.
   boxHideButtons: false,
   // Quick capture opens as one line (a pill) and grows only once there is more to show. Off to start.
   boxOneLine: false,
-  // Page tabs (Tasks, Questions, the Journal…): plain pills, the Journal's compact look, or a boxed bar. Plain to start.
-  tabLook: 'plain' as 'plain' | 'boxed',
-  // Glance tabs on the one line (Write, Notes, Today): on to start whenever “One line to start” is on.
-  boxGlance: true,
   // The Dock's icon: the leaves in bronze or gold.
   appIcon: 'bronze' as 'bronze' | 'gold',
   // The one number on the Dock icon (Mac only: the Dock is Apple's, and Linux has no such badge): the cards due now, or
@@ -413,70 +401,36 @@ const DEFAULTS = {
   // Misspelt words underlined as you write, in the languages picked; none
   // picked means the Mac's own.
   spellcheck: true,
-  // Each place's own say under it: the Journal's day pages, and Writing's pages.
-  spellJournal: true,
-  spellWriting: true,
   spellLanguages: [] as string[],
   // Notes and the app in the Mac's own font, under headings in Fraunces (headingFont), unless another is chosen.
   noteFont: 'system' as string,
-  // The font is the whole app's unless this says it is only for notes.
-  fontNotesOnly: false,
   // Headings in a font of their own, the way Dia sets a serif over plain text; 'same' follows the text.
   headingFont: 'default' as string,
   // The pen's hand for whole lines of your words (Wrapped's lines, a note's thoughts): caveat, dancing, kalam, patrick, nanum or aurore.
   handFont: 'caveat' as 'caveat' | 'dancing' | 'kalam' | 'patrick' | 'nanum' | 'aurore',
-  // Pictures in notes framed like a postcard: a border and a soft shadow.
-  postcards: true,
-  // The postcard's border: 'auto' takes it from the theme.
-  postcardBorder: 'auto' as 'auto' | 'white' | 'cream' | 'black' | 'accent',
-  // Highlighted words: 'soft' pastels, or 'rich', deeper and fuller.
-  highlights: 'soft' as 'soft' | 'rich',
-  // How a #tag chip looks: 'solid', its colour's wash behind its colour's words, or 'dot', an outline with a dot of its colour.
-  tagLook: 'solid' as 'solid' | 'dot',
-  // How a page's contents are drawn: 'rail', one line lit to where you read (the default, 9 Dec), or 'lines', a rule a heading.
-  tocStyle: 'rail' as 'rail' | 'lines',
   // The rail beside a note: standing open where there is room, or the line alone until pointed at; and whether its
   // head says how long is left (the owner, 9 Dec, from a note's "…" menu).
   tocOpen: 'stay' as 'stay' | 'hover',
   tocMinutes: true,
   // The paper a page is written on, as a notebook's: plain, dotted or squared.
   paper: 'plain' as 'plain' | 'dots' | 'grid',
-  // A fine printed rule under a note's title, as a ruled notebook's head (Settings › Paper).
-  paperRule: false as boolean,
-  // Pictures in notes printed as if on film: the paper's dots or squares show faintly through them.
-  filmPictures: false as boolean,
-  // A note's foot band (links, mentions, works cited): a strip under one rule, or running on to the foot of the page.
-  noteFoot: 'strip' as 'strip' | 'full',
   // How wide a picture shows in a note when it was given no size of its own (its menu's S, M, L give one).
   pictureSize: 'full' as 'full' | 'medium' | 'small',
   // Where a note's Properties sit: 'above' the text, under the title, or 'beside' the page, in its right margin
   // (above the text all the same when the window has no room for it).
   propsPlace: 'above' as 'above' | 'beside',
-  // A menu line's drawing: 'lines', or 'emoji' (each line's own emoji).
-  menuIcons: 'lines' as 'lines' | 'emoji',
-  // The sidebar's pages each in their own colour; off, all in one, as Vivaldi's monochrome icons (emoji greyed too).
-  iconColour: true,
   // The selection bar's buttons with their words beside their icons; off, icons only, the tooltips saying what each does.
   barWords: false,
   // The selection bar's buttons switched off (bar-choice.tsx), by name; still in the bar's "…".
   selectionBarHidden: [] as string[],
   // The selection bar's buttons in your own order, by name (bar-choice.tsx); empty is the usual order.
   selectionBarOrder: [] as string[],
-  // A picture in a note tips toward the pointer. Off by default: a lot for a
-  // page of notes. Focus and full screen tilt anyway.
-  tiltPictures: false,
   // "What Haligtree can do" kept at the top of Pinned for a newcomer, until they unpin it.
   powersPinned: true,
   // A picture's caption rides beside the pointer while it is on the picture.
   captionFollows: true,
-  // Margin marks: a few things drawn as if by hand (a strike when a to-do is
-  // done, a ring round today, an arrow when there is nothing yet).
-  marks: true,
-  // Blurring: private words blurred in lists, the window dimmed when you leave
-  // it, words arriving from a soft blur. One switch turns all of it off.
+  // "Blur private notes": private words blurred in lists until pointed at. The dims and the word fade are their own.
   blur: true,
-  // The window dims when you click into another app. Off to start (the owner, 3 Dec: off by default).
-  dimAway: false,
   // How big the whole app is, in percent (⌘+ and ⌘−). Small, medium or large
   // were the old sizes; they are read as 95, 100 and 110.
   interfaceSize: 100 as number | 'small' | 'medium' | 'large',
@@ -503,19 +457,12 @@ const DEFAULTS = {
   newTasksTop: true,
   // A note's first picture, small, at the end of its row in every list.
   thumbnails: true,
-  // Scenery: pictures from your own folders at the quiet moments. Where they
-  // come from, the four places they may show, whether they follow the time of
-  // day, how far they are dimmed, and a number "Show another" turns over.
+  // Scenery: pictures from your own folders at the quiet moments, in every
+  // place, following the hour. Where they come from, how far they are dimmed,
+  // and a number "Show another" turns over.
   scenery: true,
   sceneryFolders: [devFolder('Documents/img/Elden Ring Environments')].filter(Boolean) as string[],
-  sceneryRest: true,
-  sceneryRecap: true,
-  sceneryToday: true,
-  sceneryFocus: true,
-  sceneryTime: true,
   sceneryDim: 0.5,
-  // A fine moving film grain over every painting.
-  sceneryGrain: true,
   sceneryShuffle: 0,
   // Covers: soft grainy pictures from one folder, behind whatever has no
   // picture of its own (a tag, a text-only note), each thing always the same
@@ -526,10 +473,7 @@ const DEFAULTS = {
   coverStyle: 'painted' as 'painted' | 'paper' | 'gradients',
   // Every cover's tile torn round its edge, in turns, whichever covers are chosen; off, square tiles.
   coverTorn: true,
-  // A deck's face in Review: plain, in the theme's one tone, its due count large; on, a Coolshapes cover drawn from its name.
-  deckShapes: false,
   // Review's finish: satin metal, or paper (the card stock of "Add many at once") on every deck, panel and card.
-  reviewFinish: 'paper' as 'satin' | 'paper',
   // Celebrations: a card on the rare milestones, playing something from this
   // folder (a GIF, a picture, a short clip). Empty is none: a grainy cover.
   celebrate: true,
@@ -572,9 +516,6 @@ const DEFAULTS = {
   // The same calendar's other mark: how many things you captured each day, and the days with none.
   monthCaptures: false,
   // In the morning, Home offers about ten minutes sorting the Inbox ("Sort this out" over it).
-  morningSort: true,
-  // How many habits (routines) and goals can be active at once before the reviews say it is a lot.
-  activeCap: 7,
   // A goal with no log for a week says so in the box, more plainly as it goes on.
   goalNudges: true,
   // A goal's beacon, a small window of its own on every Space: 'always',
@@ -595,21 +536,11 @@ const DEFAULTS = {
   // Every bar that fills: the plain line (the Goals page's, to start), a
   // plain bar, a lightsaber, or a dinosaur running along it.
   progressBars: 'line' as 'line' | 'plain' | 'saber' | 'dino',
-  // How a folder is drawn: the Mac's blue folder, a line folder (as Obsidian's), or Haligtree's own drawing.
-  folderLook: 'mac' as 'mac' | 'outline' | 'drawn',
   // How many top tasks a day holds on Today, 1 to 5 (the owner, 9 Dec: "i might want a top 5 instead of 3").
   topTasks: 3,
-  // The focus pill: its ring alone, the progress bars' dinosaur beside it (running in place or along a line that fills
-  // with the session), or a lightsaber's blade filling as the session's time goes.
-  focusBubble: 'circle' as 'circle' | 'runner' | 'progress' | 'saber',
   // Where a session's time shows: the floating bubble, a quiet footer under
   // the note being written in (the bubble then stays away), or both.
   focusShows: 'bubble' as 'bubble' | 'note' | 'both',
-  // Where the session pill sits: tucked under the notch on a Mac that has
-  // one, compact until pointed at, or wherever you dragged it.
-  pillSits: 'free' as 'notch' | 'free',
-  // The bubble and the corner's cards step aside when the pointer comes to rest beside them (step-aside.ts). On to start.
-  pillYields: true,
   // The five-second rule: a session counts 5, 4, 3, 2, 1 with a tick before its clock starts.
   // On to start; anyone who turned it off keeps their own saved choice.
   countIn: true,
@@ -657,9 +588,6 @@ const DEFAULTS = {
   // Arc's Today tabs, for the Inbox: at the start of a day, a capture left
   // untouched this many days moves to Archived on its own (0: never).
   autoArchive: 30 as number,
-  // How far back the Inbox lists open captures, in days (0: everything); older
-  // ones wait behind one line at the list's end, and search still finds them.
-  inboxDays: 7 as number,
   // Your Mac's calendar on Today and the week, read only; off until you ask for it.
   macCalendar: false,
   // Your notes in Spotlight (spotlight.ts): on, never private ones; off takes them all out.
@@ -677,8 +605,6 @@ const DEFAULTS = {
   nameOffers: true,
   // Dates and times lit in notes as they are written, each saying the day it means (extensions/date-words.ts).
   datesLit: true,
-  // Files no note uses yet offered as rows in the `/` menu (slash-items.tsx); off, only "/files" lists them.
-  slashFiles: false,
   // Back after four hours or more locked or asleep: one line saying what came due (away.ts, back-line.ts).
   backLine: true,
   // Where your sun is reckoned for: a time zone city from zone.tab ('Europe/Lisbon'), or '' for this Mac's own (sun.ts).
@@ -693,7 +619,7 @@ const DEFAULTS = {
   workHours: 8,
   /** Today's soft cap: the one big thing plus this many more (3 to 6). Past it Today says so, and never stops you. */
   todayCap: 3,
-  /** Words to write today, for Today's "120 of 500 words today" line that fills as you write; 0 for none. */
+  /** Words to write each day, for Today's "120 of 500 words today" line that fills as you write; 0 for none. */
   writeTarget: 0,
   /** Today's "2 of 5 done", its hours planned and left, and the note past a short day: off until turned on in Settings. */
   dayHints: false,
@@ -742,12 +668,10 @@ const DEFAULTS = {
   frog: null as { id: string; day: string } | null,
   // The menu bar's day, week, month and year as rows of dots instead of bars.
   tempusDots: false,
-  // A plain-text copy of each capture beside the backups (never a private one).
-  markdownCopies: true,
   // The book also kept as a real folder, ~/Documents/Haligtree/<book>/, as you write (book-folder.ts). Off until turned on.
   bookFolder: false,
-  // How far back the Recent panel reaches, in days.
-  recentDays: 7,
+  // How far back the Newest panel reaches, in days: changed only by its own − and + (Settings' slider was cut).
+  recentDays: 8,
   // The questions you keep in view, shown small while you capture and tidy.
   pinnedQuestions: true,
   // Headings fold away what is under them, as a view: the note never changes.
@@ -790,8 +714,6 @@ const DEFAULTS = {
   sidebarGroupsOff: [] as string[],
   // The sidebar's sections under the places, top to bottom, as dragged by their headings.
   sideSections: ['library', 'look', 'pinned', 'recent', 'tags'] as string[],
-  // Pointing at a sidebar row, or a row of the Haligtree menu, shows a card of what that page is.
-  pagePreviews: true,
   // The box's tabs, Recent among them: a note filed away as it was kept is found there (the owner, 7 Dec).
   boxTabs: ['inbox', 'today', 'review', 'kept', 'recent'] as string[],
   // The sidebar's places, the box's tabs and the pins (type:id) in your own order; empty is the usual one.
@@ -823,8 +745,6 @@ const DEFAULTS = {
   stickiesUnshared: true,
   // Sticky notes over the desktop picture, softly blurred (see frost.ts); off, plain paper.
   stickiesFrosted: true,
-  // Frosted by the Mac itself: real glass that blurs whatever is behind, sitting straight (no lean).
-  stickiesGlass: true,
   // Stickies and goal cards out of sight while a call may be on (in-meeting.ts), back the moment it ends.
   stepAway: true,
   // And in quiet hours too, only if asked: off to start, quiet hours leave the stickies and goal cards as they are.
@@ -845,22 +765,16 @@ export type Settings = typeof DEFAULTS & {
   mapLook?: Record<string, unknown>
   /** “I have N minutes”: the length last asked for. */
   fitMinutes?: number
-  /** The playbook, “How I work”: the piece of writing it is. */
-  playbook?: string
   /** The last season closed (or skipped) in Close the week, as "2026-Q4". */
   seasonClosed?: string
   /** Narrow, Wide or Full; unset, it follows fullWidth (see widthOf in reading.ts). */
   pageWidth?: 'narrow' | 'wide' | 'full'
   /** How wide an article in the reader is: as wide as notes (the usual), or a book's narrow column. */
   readerWidth?: 'notes' | 'book'
-  /** A link card's picture: filling its box (cover), or shown whole (contain). */
-  linkPictures?: 'fill' | 'whole'
   /** A face with no picture: a shape from Coolshapes with the initials over it, or the initials in a circle. */
   avatars?: 'shapes' | 'initials'
   /** Pages and notes glide when scrolled (Lenis); off, they move as the Mac moves them. On unless turned off. */
   smoothScroll?: boolean
-  /** The one “What” note (⌥⌘W): a page of the few things you must remember. Unset until the key is first pressed. */
-  whatNote?: string
   /** How citations are written (cite-style.ts): APA unless chosen, and in the text unless footnotes or endnotes are. */
   citeStyle?: 'apa' | 'mla' | 'chicago'
   citeMode?: 'in-text' | 'footnote' | 'endnote'
@@ -931,10 +845,6 @@ export const whenFocusShows = (tell: () => void): void => void (focusShowsTold =
 export const focusBubbleShown = (): boolean => settings().focusShows !== 'note'
 /** The city your sun is reckoned for ('' for this Mac's time zone): sun.ts. */
 export const sunPlace = (): string => settings().sunPlace ?? ''
-/** The pill tucked under the notch, where the Mac has one. */
-export const pillInNotch = (): boolean => settings().pillSits === 'notch'
-/** What floats over your work steps aside for a pointer at rest beside it (Settings, “Steps aside for the pointer”). */
-export const pillYields = (): boolean => settings().pillYields !== false
 /** What a session does when the Mac sleeps in it (Settings, “When the Mac sleeps”). */
 export const sleepChoice = (): Settings['sessionSleep'] => settings().sessionSleep
 /** The focus timer and website blocking on (Settings, Tasks): off, nothing of either is offered. */
@@ -967,8 +877,6 @@ export function atLogin(): void {
 }
 /** Stickies frosted over the desktop picture, unless turned off. */
 export const stickyFrost = (): boolean => settings().stickiesFrosted !== false
-/** Frosted by the Mac's own blur rather than the desktop picture. */
-export const stickyGlass = (): boolean => settings().stickiesFrosted !== false && settings().stickiesGlass === true
 export const stickyPrefs = (): { shown: boolean } => ({ shown: settings().stickiesShown })
 /**
  * Whether every sticky was tucked at the screen's edge before each card had a pill of its own: read once as the
@@ -1027,15 +935,14 @@ export const appIcon = (): 'bronze' | 'gold' => settings().appIcon
 export const dockBadgeIs = (): 'cards' | 'tasks' | 'off' => settings().dockBadge
 /** Private notes open only after Touch ID (main/private-lock.ts). */
 export const privateLockOn = (): boolean => settings().privateLock === true
-export const blurOn = (): boolean => settings().blur !== false
 /** Whether the box puts itself away when it loses the focus. */
 export const boxAutoHide = (): boolean => settings().boxAutoHide !== false
 /** Quick capture opens as one line: no side panel, and as short as the line. */
 export const boxOneLine = (): boolean => settings().boxOneLine === true
-/** Where the box goes: see boxCentred, boxPlace and boxScreen above. */
-export const boxPlacement = (): { centred: boolean; place: 'last' | 'top' | 'centre'; screen: 'pointer' | 'same' } => {
+/** Where the box goes: see boxPlace and boxScreen above. */
+export const boxPlacement = (): { place: 'last' | 'top' | 'centre'; screen: 'pointer' | 'same' } => {
   const now = settings()
-  return { centred: now.boxCentred !== false, place: now.boxPlace ?? 'last', screen: now.boxScreen ?? 'pointer' }
+  return { place: now.boxPlace ?? 'last', screen: now.boxScreen ?? 'pointer' }
 }
 
 /**
@@ -1722,7 +1629,7 @@ export function registerHaligtree(): void {
     db.exec('pragma user_version = 7')
   }
   // Properties on any note (properties.ts): fields a change of kind hid come
-  // back, decisions and experiments are Check backs, and a goal is made from
+  // back, decisions, experiments and Check backs are notes with a reminder and its question, and a goal is made from
   // Goals only. Each reads only rows of the old shape, so every start is safe.
   column('captures', 'fields text')
   column('nuggets', 'fields text')
@@ -1741,7 +1648,7 @@ export function registerHaligtree(): void {
       if (folded !== body) (db.prepare('update captures set body = ? where id = ?').run(JSON.stringify(folded), row.id), checkMarkdown(row.id))
     } catch { /* Not JSON: not a meeting. */ }
   }
-  toCheckBack(db)
+  toReminders(db)
   goalsOut(db, (capture) => {
     const named = dateIn(capture.title ?? '')
     const target = dayKey(named && named.getTime() > Date.now() ? named : new Date(Date.now() + 30 * 86400000))
@@ -1923,17 +1830,18 @@ export function registerHaligtree(): void {
     if ('showSnoozed' in patch) changed()
     if (patch.safeMode !== undefined && patch.safeMode !== wasSafe) safeModeTold(patch.safeMode)
     if ('stepAway' in patch || 'quietDesk' in patch || 'quietStart' in patch || 'quietEnd' in patch) stepAwayTold()
-    if (patch.keys) keysTold(patch.keys)
+    // The focus keys from anywhere are taken only while the timer is on, so turning it on or off takes or frees them.
+    if (patch.keys || 'focusTools' in patch) keysTold(settings().keys)
     // Spotlight's switch: notes put in or taken out now (spotlight.ts).
     if ('spotlight' in patch) app.emit('haligtree:spotlight')
     // Genres guessed (or set) for the books with none: begun now, and every window's shelf shows or drops the guesses.
     if ('suggestGenres' in patch || 'genresForMe' in patch) (app.emit('haligtree:suggest-genres'), changed())
     if ('mcp' in patch) patch.mcp ? startMcp(mcpBook) : stopMcp()
-    if ('stickiesShown' in patch || 'stickiesFrosted' in patch || 'stickiesGlass' in patch) stickiesTold()
+    if ('stickiesShown' in patch || 'stickiesFrosted' in patch) stickiesTold()
     if ('spellcheck' in patch || 'spellLanguages' in patch) spelling()
     if ('openAtLogin' in patch) atLogin()
     if ('goalBeacon' in patch || 'tempusDots' in patch || Object.keys(patch).some((key) => /^goal(Tuck|Show|Between|InFocus|PeekOut)/.test(key))) goalsTold()
-    if ('focusShows' in patch || 'pillSits' in patch || 'focusTools' in patch) focusShowsTold()
+    if ('focusShows' in patch || 'focusTools' in patch) focusShowsTold()
     if ('inRecordings' in patch) recordingsTold()
     if ('appIcon' in patch) iconTold()
     // The Dock's number counts something else, or nothing: worn at once (index.ts wearBadge).
@@ -2264,7 +2172,7 @@ export function registerHaligtree(): void {
     if (forgetWho) db.prepare('update captures set attribution = null where id = ?').run(captureId)
     return write(true)
   })
-  // A note's synced lines: for each of its lines shown live in other notes ("Copy and sync", a `noteEmbed` with a
+  // A note's synced lines: for each of its lines shown live in other notes ("Copy as synced", a `noteEmbed` with a
   // `block`), the notes it is shown in, so the line can say where else it lives. Asked once as the note opens.
   handle('synced:in', (id: string) => {
     const wanted = `%${id}"%`
@@ -2292,11 +2200,9 @@ export function registerHaligtree(): void {
     }
     return out
   })
-  // Where something came from, what it became, and what links to it: the
-  // lineage both ways, and the backlinks an @ link leaves.
+  // Where something came from and what it became: the lineage both ways. What links to it is the foot's "linked
+  // mentions" (cut list #92: "Linked from" in Details said it again).
   handle('lineage', (id: string) => {
-    const links = (table: string, title: string): { type: string; id: string; title: string }[] =>
-      db.prepare(`select ${table === 'captures' ? "'capture'" : 'tier'} as type, id, ${title} as title, kind, private from ${table} where body like ? or body like ? or body like ? or body like ?`).all(`%"id":"${id}"%`, `%"id":"%:${id}"%`, `%[[@%${id}|%`, `%[[@%${id}#%`) as never
     // Words in a note made into something stay there marked as kept, with its id (extensions/kept.ts).
     const keptIn = `%"keptId":"${id}"%`
     const body = (db.prepare('select body from captures where id = ? union all select body from nuggets where id = ?').get(id, id) as { body: string | null } | undefined)?.body ?? ''
@@ -2326,8 +2232,7 @@ export function registerHaligtree(): void {
           db.prepare("select 'task' as type, id, title, 0 as private from tasks where id = ?").get(one),
           db.prepare(`select 'capture' as type, id, ${LABEL} as title, kind, private from captures where id = ?`).get(one)
         ]).filter(Boolean) as never[])
-      ]),
-      linked: [...links('captures', LABEL), ...links('nuggets', 'title')].filter((row) => row.id !== id)
+      ])
     }
   })
   // Backlinks the way Obsidian lists them under a note (book-mentions.ts), read on the reading thread: they read
@@ -2557,9 +2462,6 @@ export function registerHaligtree(): void {
     const { lastInsertRowid } = quietly(() => db.prepare('insert into hint_events (nugget_id, shown_at) values (?, ?)').run(hint.id, now()))
     return { ...body(hint), event: Number(lastInsertRowid) }
   })
-  // The Luhmann move: two unrelated things side by side, for the connection
-  // you would never have gone looking for.
-  handle('random', () => db.prepare("select id, kind, title, body from nuggets where archived_at is null and superseded_by is null and private = 0 and tier not in ('question', 'goal', 'card', 'deck') order by random() limit 2").all().map(body))
   // Dwell: how long the hint was in front of you before the window went. The
   // signal every hint produces, where a vote is the rare one.
   ipcMain.handle('hints:dwell', (_event, event: number, ms: number) =>
@@ -2593,7 +2495,7 @@ export function registerHaligtree(): void {
     state is not null as reviewed, created_at as createdAt, updated_at as updatedAt, capture_id as captureId, remind_at as remindAt,
     (select count(*) from review_log where item_id = nuggets.id and grade = 1 and first = 0) as lapses, attribution, medium, context, mode, superseded_by as supersededBy, archived_at as archivedAt, revisions, why,
     closed_at as closedAt, closed_how as closedHow, passage, (select count(*) from glosses where item_id = nuggets.id) as clues,
-    goal_at as goalAt, goal_from as goalFrom, goal_beacon as beacon, goal_color as goalColor, case when tier = 'goal' then ${goalTouched('nuggets.id')} else (select max(created_at) from glosses where item_id = nuggets.id) end as lastLog, line_of as lineOf, starred_at as starredAt, fields, unsorted, kept_why as keptWhy,
+    goal_at as goalAt, goal_from as goalFrom, goal_beacon as beacon, goal_color as goalColor, case when tier = 'goal' then ${goalTouched('nuggets.id')} else (select max(created_at) from glosses where item_id = nuggets.id) end as lastLog, line_of as lineOf, starred_at as starredAt, fields, unsorted,
     coalesce(nullif(page_url, ''), (select page_url from captures where captures.id = nuggets.capture_id)) as pageUrl, case when nullif(page_url, '') is not null then page_name else (select window_title from captures where captures.id = nuggets.capture_id and page_url is not null) end as pageName`
   // A question's row says its answer (the page "Answered" made from it, its words after the question it quotes) and
   // when it may come back to you: a fortnight after it last did (question:back), or any day if it never has.
@@ -4962,7 +4864,7 @@ export function registerHaligtree(): void {
     if (!made.existed) nameIfLong('task', made.id)
     return made
   })
-  // Study this: a task made from a gem or an article, linked to it, so the
+  // Plan to study it: a task made from a gem or an article, linked to it, so the
   // reading has a when and the material is waiting when the task opens.
   // `plain`: where the note's own title sits in the words, read as words and never as a date.
   handle('study', (itemId: string, text: string, plain?: { from: number; to: number }) => {
@@ -5388,14 +5290,6 @@ export function registerHaligtree(): void {
     await writeFile(filePath, await deckPackage(name, sides, cards))
     return { saved: true, cards: cards.length, pictureOnly, file: basename(filePath) }
   })
-  // Study sets, newest first; saving one under a name in use moves it to the new deck.
-  handle('sets:list', () => db.prepare('select name, tag from study_sets order by made_at desc').all())
-  handle('sets:save', (name: string, tag: string) => {
-    if (!name.trim() || !tag) return false
-    db.prepare('insert or replace into study_sets (name, tag, made_at) values (?, ?, ?)').run(name.trim().slice(0, 60), tag, new Date().toISOString())
-    return write(true)
-  })
-  handle('sets:remove', (name: string) => (db.prepare('delete from study_sets where name = ?').run(name), write(true)))
   handle('decks:made', () => (db.prepare('select tag from tag_meta where deck = 1 order by tag').all() as { tag: string }[]).map((row) => row.tag))
   handle('tag:meta', () => db.prepare('select tag, color, action, home_hidden as homeHidden from tag_meta').all())
   handle('tag:set', (tag: string, patch: { deck?: boolean; homeHidden?: boolean; color?: string | null; action?: boolean; aliasOf?: string | null; examAt?: string | null; priority?: 'maintaining' | 'paused' | null; lands?: string | null; speak?: string | null; typed?: string | null; newPerDay?: number | null; retention?: number | null; sides?: [string, string] | null; timer?: number | null }) => {

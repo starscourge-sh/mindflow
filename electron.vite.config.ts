@@ -115,7 +115,10 @@ const PAGES = ['index', 'drawing', 'home', 'note', 'nudge', 'meeting', 'pill', '
 export default defineConfig({
   // The lazy libraries are left to their stand-ins, each requiring its library itself when first asked
   // (src/main/lazy): a dependency named external is never shown to the plugin, and stayed required as main starts.
-  main: { plugins: [lazy()], build: { externalizeDeps: { exclude: Object.keys(LAZY) } } },
+  // The built-in Giphy key (MAIN_VITE_GIPHY_KEY) lives in .env.local in the main checkout, kept out of git. Read from
+  // there in every worktree too (node_modules is a link to that checkout's), so each build, the owner's dev app
+  // included, ships the key everyone without one of their own uses; a build from a worktree had none.
+  main: { envDir: resolve(realpathSync(resolve('node_modules')), '..'), plugins: [lazy()], build: { externalizeDeps: { exclude: Object.keys(LAZY) } } },
   preload: {},
   renderer: {
     // Run from a git worktree whose node_modules is a link to the main checkout's, the fonts and other files a page
