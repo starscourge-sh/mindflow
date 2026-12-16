@@ -3,18 +3,18 @@
 //
 // - The words are someone else's, so they are in another voice: the page's display face (`--mf-display`, the italic
 //   serif of every section head), a step up from the writing round them, in full ink.
-// - An opening mark in the quote's ink stands at the page's left edge, with a hair of the same ink down from it to
-//   the quote's foot: the bar it replaces said "indented" and nothing else. A quote of one line has the mark alone.
+// - It is set in from the page's edge, its opening mark hung out before the first line, as in the owner's own
+//   commonplace book (Studio/research/commonplace-refs-29nov, the Legacy page). A big green “ with a line hanging from
+//   it stood here for a day (the owner, 16 Dec: "tacky"): a quote's dress is its face, its room and its credit.
 // - The line that says who said it (extensions/quote-credit.ts marks it, from its words) is the credit: back in the
 //   note's own upright face, small and quiet, after a short drawn rule. The app's own caption of where a copy came
 //   from (`data-said-from`, main/collect.ts) and a web page's <cite> are set the same way, a step quieter.
 //
 // The face goes on the quote's lines, not on the quote, so the credit keeps the note's own face without naming it.
 .tiptap.ProseMirror.haligtree-editor blockquote {
-  --quote-ink: var(--mf-quote-ink, var(--mf-accent-ink, currentColor));
   position: relative;
   margin-block: 1.4em;
-  padding: 0.05em 0 0.15em 2.1em;
+  padding: 0.05em 0 0.15em 1.6em;
   font-size: 1.15em;
 
   > :not(.mf-quote-credit, [data-said-from], cite) {
@@ -36,32 +36,26 @@
     margin-top: 0.65em;
   }
 
-  // The opening mark.
+  // The opening mark, hung out before the first line: a letter of the quote like any other, its size and its ink. None
+  // where the words open with a mark of their own, or the quote opens on something else (`data-own-mark`).
   &::after {
     position: absolute;
-    top: -0.08em;
-    left: -0.1em;
-    font: italic 500 3.1em/1 var(--mf-display);
-    font-variation-settings: "SOFT" 100, "WONK" 1;
-    color: var(--quote-ink);
+    top: 0.05em;
+    right: calc(100% - 1.6em + 0.06em);
+    font: italic 380 1em/1.45 var(--mf-display);
+    font-variation-settings: "SOFT" 50, "WONK" 0;
     content: "\201C";
     pointer-events: none;
   }
 
-  // Its stem. `.is-empty` too: an empty quote's hint is on its line, and this must not become a second one.
+  &[data-own-mark]::after {
+    content: none;
+  }
+
+  // The quote block came with a bar down its left side: none here.
   &::before,
   &.is-empty::before {
-    position: absolute;
-    top: 1.75em;
-    bottom: 0.35em;
-    left: 0.56em;
-    float: none;
-    width: 1px;
-    height: auto;
-    border-radius: 0;
-    background-color: color-mix(in oklab, var(--quote-ink) 45%, transparent);
-    content: "";
-    pointer-events: none;
+    content: none;
   }
 
   // Who said it.
@@ -93,7 +87,8 @@
     height: 1px;
     margin-right: 0.6em;
     vertical-align: 0.32em;
-    background-color: var(--quote-ink);
+    background-color: currentColor;
+    opacity: 0.5;
     content: "";
   }
 
@@ -102,7 +97,7 @@
     animation: mf-quote-credit-set 0.22s var(--mf-ease);
   }
 
-  // A quote inside a quote: the same voice at the same size, under a stem of its own and no second mark.
+  // A quote inside a quote: the same voice at the same size, set in once more, with no second mark.
   blockquote {
     margin-block: 0.7em;
     padding-left: 1.2em;
@@ -110,12 +105,6 @@
 
     &::after {
       content: none;
-    }
-
-    &::before,
-    &.is-empty::before {
-      top: 0.3em;
-      left: 0;
     }
   }
 }

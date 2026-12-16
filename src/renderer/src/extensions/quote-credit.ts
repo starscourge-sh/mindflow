@@ -48,9 +48,20 @@ function wear(line: Element, want: Kind): void {
   line.toggleAttribute("data-dashed", want === "dashed")
 }
 
+/** The quotes in and under `holder` whose opening mark is to be taken off, or put back: the words bring their own, or it opens on no line of words. */
+const marks = (holder: Element): [Element, boolean][] =>
+  [...(holder.matches("blockquote") ? [holder] : []), ...holder.querySelectorAll("blockquote")].flatMap((quote): [Element, boolean][] => {
+    const first = [...quote.children].find((one) => !one.classList.contains("ProseMirror-widget"))
+    // A margin note is drawn inside the line it stands beside: its words are not the quote's.
+    const words = [...(first?.childNodes ?? [])].filter((one) => !(one instanceof Element && one.classList.contains("ProseMirror-widget"))).map((one) => one.textContent).join("")
+    const own = !!first && (first.tagName !== "P" || /^\s*["'\u201C\u2018\u00AB]/.test(words))
+    return own === quote.hasAttribute("data-own-mark") ? [] : [[quote, own]]
+  })
+
 /** The same marks on quotes drawn outside an editor (a long note's first screen, drawn before its editor is made). */
 export function markCredits(holder: Element): void {
   for (const [line, want] of wanted(holder)) wear(line, want)
+  for (const [quote, own] of marks(holder)) quote.toggleAttribute("data-own-mark", own)
 }
 
 /** A top-level block that can hold a quote: anything but a line of words, a heading, a rule or code. */
@@ -63,12 +74,15 @@ const mayHold = (one: Element): boolean => !/^(?:P|H[1-6]|HR|PRE)$/.test(one.tag
 function paint(view: EditorView, holders: Iterable<Element | null | undefined>, settle = false, away = false): void {
   const head = !away && view.editable && view.hasFocus() ? view.domAtPos(view.state.selection.head).node : null
   const writing = (head instanceof Element ? head : head?.parentElement)?.closest("p") ?? null
-  const todo = [...new Set(holders)].flatMap((one) => (one && mayHold(one) ? wanted(one, writing) : []))
-  if (!todo.length) return
+  const within = [...new Set(holders)].filter((one): one is Element => !!one && mayHold(one))
+  const todo = within.flatMap((one) => wanted(one, writing))
+  const own = within.flatMap(marks)
+  if (!todo.length && !own.length) return
   // ProseMirror is not told: a mark is no change to the note (block-room.ts).
   const watch = (view as unknown as { domObserver: { stop: () => void; start: () => void } }).domObserver
   const quietly = (change: () => void): void => (watch.stop(), change(), watch.start())
   quietly(() => {
+    for (const [quote, has] of own) quote.toggleAttribute("data-own-mark", has)
     for (const [line, want] of todo) {
       wear(line, want)
       if (!settle || !want || still()) continue

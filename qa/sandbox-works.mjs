@@ -144,7 +144,7 @@ try {
         const mark = getComputedStyle(quote, '::after')
         return {
           said: first?.textContent.slice(0, 24) ?? '', face: said?.fontFamily.split(',')[0].replace(/["']/g, '') ?? '', slant: said?.fontStyle, size: said ? parseFloat(said.fontSize) : 0, ink: said?.color,
-          mark: mark.content.replace(/["']/g, ''), markInk: mark.color,
+          mark: mark.content.replace(/["']/g, ''), markInk: mark.color, markSize: parseFloat(mark.fontSize), bar: getComputedStyle(quote, '::before').content,
           lines: lines.length, credit: lines.length > 1 && last.classList.contains('mf-quote-credit'), by: last?.textContent ?? '', bySlant: by?.fontStyle, bySize: by ? parseFloat(by.fontSize) : 0,
           byFace: by?.fontFamily.split(',')[0] ?? '', edge: first && last ? Math.round(last.getBoundingClientRect().left - first.getBoundingClientRect().left) : null
         }
@@ -153,8 +153,8 @@ try {
   })
   const quoted = await readQuotes()
   const three = quoted?.quotes.slice(0, 3) ?? []
-  check('a page of quotes: each quote is in the display italic, larger than the writing round it, under an opening mark in an ink of its own',
-    three.length === 3 && three.every((one) => /Fraunces/.test(one.face) && one.slant === 'italic' && one.size > quoted.own.size + 1 && one.mark === '“' && one.markInk !== one.ink), JSON.stringify({ own: quoted?.own, three: three.map(({ said, face, slant, size, mark, markInk, ink }) => ({ said, face, slant, size, mark, markInk, ink })) }))
+  check('a page of quotes: each quote is in the display italic, larger than the writing round it, its opening mark a letter of it, in its size and ink, and no bar (the owner, 16 Dec, of a big green one: "tacky")',
+    three.length === 3 && three.every((one) => /Fraunces/.test(one.face) && one.slant === 'italic' && one.size > quoted.own.size + 1 && one.mark === '“' && one.markInk === one.ink && Math.abs(one.markSize - one.size) < 0.5 && one.bar === 'none'), JSON.stringify({ own: quoted?.own, three: three.map(({ said, face, slant, size, mark, markInk, markSize, bar, ink }) => ({ said, face, slant, size, mark, markInk, markSize, bar, ink })) }))
   check('a page of quotes: the line that says who said it is the credit: upright, smaller than the writing, in the note’s own face, on the quote’s left edge',
     three.length === 3 && three.every((one) => one.credit && one.bySlant === 'normal' && one.bySize < quoted.own.size && one.byFace === quoted.own.face && one.edge === 0) && /Marcus Aurelius/.test(three[0].by) && /Thoreau/.test(three[1].by) && /Ecclesiastes/.test(three[2].by),
     JSON.stringify(three.map(({ by, credit, bySlant, bySize, byFace, edge }) => ({ by, credit, bySlant, bySize, byFace, edge }))))

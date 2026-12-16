@@ -861,7 +861,7 @@ Two open caveats, both worth knowing before you build panels around this:
    `dark` as well, since they are all dark themes in different paint, and the
    choice is kept in `localStorage` under `theme`. Each one past `dark` also
    sets four accent tokens, `--mf-heading`, `--mf-accent-ink`, `--mf-code-ink`
-   and `--mf-quote-ink`, which colour headings, list markers, inline code and
+   which colour headings, list markers, inline code and
    the quote bar. Prose carries no syntax to highlight, so without them a
    document reads as one flat hue. `dark` sets none of them and every use site
    falls back to the colour it already had.

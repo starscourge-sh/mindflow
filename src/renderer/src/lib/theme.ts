@@ -278,7 +278,6 @@ function fromPalette(palette: Record<string, string>): Record<string, string> {
   for (const hue of HUES) if (palette[hue]) vars[`--tt-color-text-${hue}`] = palette[hue]
   if (palette.yellow) vars["--mf-heading"] = palette.yellow
   if (palette.red) vars["--mf-code-ink"] = palette.red
-  if (palette.green) vars["--mf-quote-ink"] = palette.green
   return vars
 }
 
