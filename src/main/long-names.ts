@@ -1,6 +1,6 @@
 import { ipcMain, type BrowserWindow } from 'electron'
 import { changed, database } from './captures'
-import { LABEL } from './book-words'
+import { GEM_NAME, LABEL } from './book-words'
 import { titled } from './write'
 import { writeMarkdown } from './backup'
 import { markdown } from './haligtree'
@@ -23,14 +23,14 @@ import { transcriptLines, type MeetingLine } from './meeting-doc'
 import { isLong } from './long-rule'
 export { isLong }
 
-export type Long = { kind: 'capture' | 'task'; id: string; name: string }
+export type Long = { kind: 'capture' | 'task' | 'article'; id: string; name: string }
 export type Renamed = Long & { to: string }
 /**
  * As it was, for Undo; `heading`: the name its heading was given (a note named for itself), put back alone. `to`: the
  * short name given, and `wrote`: the body (or a task's description) as the rename left it, so Undo can tell what was
  * changed since and never writes over it.
  */
-type Was = { kind: 'capture' | 'task'; id: string; title: string; body: string | null; aliases: string | null; named: number; heading?: string; to?: string; wrote?: string }
+type Was = { kind: 'capture' | 'task' | 'article'; id: string; title: string; body: string | null; aliases: string | null; named: number; heading?: string; to?: string; wrote?: string; /** A page's long name, kept as another name of it. */ long?: string }
 
 type Doc = { type: 'doc'; content?: { type: string; attrs?: Record<string, unknown>; content?: unknown[] }[] }
 const text = (words: string): { type: 'text'; text: string } => ({ type: 'text', text: words })
@@ -43,16 +43,34 @@ const askName = async (name: string, more = ''): Promise<string | null> => {
 }
 
 /**
- * The long ones kept: open notes and open tasks, private notes left out, the last made first, so the note just written
- * (the one in mind) is named before Stop or the end of a long list. By the book's own count (`number`), never by the
- * time each says it was made: a note dated ahead of today (an import, a clock moved, the example book laid down under
- * another clock) put a note just typed behind twenty others (16 Dec).
+ * The long ones kept: open notes, pages in Writing and open tasks, private ones left out, the last made first, so the
+ * note just written (the one in mind) is named before Stop or the end of a long list. A page is what ⌘N makes (16 Dec:
+ * the owner's lower-case note, typed with ⌘N, was never in the list at all: only captures and tasks were read).
+ * Each kind in the book's own order of making (a note's `number`, a page's row), never by the time each says it was
+ * made: a note dated ahead of today (an import, a clock moved, the example book laid down under another clock) put a
+ * note just typed behind twenty others (16 Dec). The kinds are woven together by that time, none counted past now.
  */
 function longOnes(): Long[] {
   const db = database()
-  const notes = (db.prepare(`select 'capture' as kind, id, ${LABEL} as name from captures where status not in ('discarded') and private = 0 order by number desc limit 4000`).all() as Long[])
-  const tasks = (db.prepare("select 'task' as kind, id, title as name from tasks where status = 'open' order by created_at desc limit 4000").all() as Long[])
-  return [...notes, ...tasks].filter((one) => one.name && isLong(one.name))
+  type Made = Long & { at: string }
+  const notes = db.prepare(`select 'capture' as kind, id, ${LABEL} as name, captured_at as at from captures where status not in ('discarded') and private = 0 order by number desc limit 4000`).all() as Made[]
+  const pages = db.prepare(`select 'article' as kind, id, ${GEM_NAME} as name, created_at as at from nuggets where tier = 'article' and private = 0 and binned_at is null and archived_at is null and superseded_by is null order by rowid desc limit 4000`).all() as Made[]
+  const tasks = db.prepare("select 'task' as kind, id, title as name, created_at as at from tasks where status = 'open' order by created_at desc limit 4000").all() as Made[]
+  const lists = [pages, notes, tasks].map((list) => list.filter((one) => one.name && isLong(one.name)))
+  const now = new Date().toISOString()
+  const when = (one: Made): string => (one.at && one.at < now ? one.at : now)
+  const woven: Long[] = []
+  const next = [0, 0, 0]
+  for (;;) {
+    let pick = -1
+    lists.forEach((list, at) => {
+      const head = list[next[at]]
+      if (head && (pick < 0 || when(head) > when(lists[pick][next[pick]]))) pick = at
+    })
+    if (pick < 0) return woven
+    const { kind, id, name } = lists[pick][next[pick]++]
+    woven.push({ kind, id, name })
+  }
 }
 
 function rename(one: Renamed): Was | null {
@@ -66,6 +84,24 @@ function rename(one: Renamed): Was | null {
     const wrote = JSON.stringify({ type: 'doc', content: [{ type: 'paragraph', content: [text(row.title)] }, ...kept] })
     db.prepare('update tasks set title = ?, notes = ? where id = ?').run(one.to, wrote, one.id)
     return { kind: 'task', id: one.id, title: row.title, body: row.notes, aliases: null, named: 0, to: one.to, wrote }
+  }
+  if (one.kind === 'article') {
+    const row = db.prepare(`select title, body, aliases, ${GEM_NAME} as name from nuggets where id = ?`).get(one.id) as { title: string; body: string | null; aliases: string | null; name: string } | undefined
+    if (!row || row.name !== one.name) return null
+    let aliases: string[] = []
+    try { aliases = JSON.parse(row.aliases || '[]') as string[] } catch { /* none readable: started afresh */ }
+    // Named by its title: the long title stays as its first line, under the short name (as its own offer does,
+    // note-offers.tsx). Named by its first line, that line is there already.
+    let wrote: string | undefined
+    const own = row.title.trim()
+    if (own && own !== 'Untitled') {
+      let doc: Doc | null = null
+      try { doc = JSON.parse(row.body || 'null') as Doc | null } catch { /* words kept another way: left as they are */ }
+      if (!row.body || doc?.type === 'doc') wrote = JSON.stringify({ type: 'doc', content: [{ type: 'paragraph', content: [text(one.name)] }, ...(doc?.content ?? [])] })
+    }
+    db.prepare('update nuggets set title = ?, aliases = ?, body = coalesce(?, body), updated_at = ? where id = ?')
+      .run(one.to, JSON.stringify([...new Set([...aliases, one.name])]), wrote ?? null, new Date().toISOString(), one.id)
+    return { kind: 'article', id: one.id, title: row.title, body: row.body, aliases: row.aliases, named: 0, to: one.to, long: one.name, ...(wrote ? { wrote } : {}) }
   }
   const row = db.prepare(`select number, title, body, named, aliases, ${LABEL} as name from captures where id = ?`).get(one.id) as { number: number; title: string; body: string | null; named: number; aliases: string | null; name: string } | undefined
   if (!row || row.name !== one.name) return null
@@ -117,6 +153,13 @@ function putBack(list: Was[]): void {
       // Its description goes back only if untouched since; else the long words stay in it, above what was added.
       const notes = one.wrote === undefined || now.notes === one.wrote ? one.body : now.notes
       db.prepare('update tasks set title = ?, notes = ? where id = ?').run(one.title, notes, one.id)
+    } else if (one.kind === 'article') {
+      // A page: its title back unless renamed since; its words back only if untouched since, else the long line stays.
+      const now = db.prepare('select title, body, aliases from nuggets where id = ?').get(one.id) as { title: string; body: string | null; aliases: string | null } | undefined
+      if (!now || now.title !== one.to) continue
+      const body = one.wrote !== undefined && now.body === one.wrote ? one.body : now.body
+      db.prepare('update nuggets set title = ?, body = ?, aliases = ?, updated_at = ? where id = ?')
+        .run(one.title, body, one.long ? aliasesBack(now.aliases, one.aliases, one.long) : now.aliases, new Date().toISOString(), one.id)
     } else if (one.named) {
       // A note named for itself (a meeting's): its name and heading go back, and whatever was written in it since stays.
       const now = db.prepare('select number, title, body, aliases from captures where id = ?').get(one.id) as { number: number; title: string; body: string | null; aliases: string | null } | undefined
@@ -273,7 +316,7 @@ export function registerLongNames(on: () => boolean, ai: () => boolean, main: ()
   ipcMain.handle('haligtree:names:ask', (_event, name: unknown) => askName(String(name ?? '')))
   ipcMain.handle('haligtree:names:apply', (_event, list: unknown) => {
     const done = (Array.isArray(list) ? list : []).flatMap((one: Renamed) => {
-      const was = one && typeof one.to === 'string' && one.to.trim() ? rename({ kind: one.kind === 'task' ? 'task' : 'capture', id: String(one.id), name: String(one.name), to: one.to.trim() }) : null
+      const was = one && typeof one.to === 'string' && one.to.trim() ? rename({ kind: one.kind === 'task' || one.kind === 'article' ? one.kind : 'capture', id: String(one.id), name: String(one.name), to: one.to.trim() }) : null
       return was ? [was] : []
     })
     if (done.length) changed()

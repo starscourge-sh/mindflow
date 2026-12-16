@@ -10,7 +10,7 @@ import { namedByApp, news, TickBox, toast, VirtualList } from './ui'
 import { num, plural } from '../../../../main/dates'
 import { quoted } from '../../../../main/clip'
 
-type Long = { kind: 'capture' | 'task'; id: string; name: string; /** A recording named after its event, not by what was said. */ fromEvent?: boolean }
+type Long = { kind: 'capture' | 'task' | 'article'; id: string; name: string; /** A recording named after its event, not by what was said. */ fromEvent?: boolean }
 type Row = Long & { to: string; on: boolean }
 
 /** A long name and, on, the short one Apple Intelligence gives it, the long one kept under it. */
@@ -165,7 +165,7 @@ export function LongNamesSetting({ on, set, suggest, setSuggest }: { on: boolean
         below={(
           <div data-long-names>
             <RenamePreview run="long-names" where="long-names" offer="Rename the long ones I have…" list={() => call<Long[]>('names:long')} ask={(one) => call<string | null>('names:ask', one.name)}
-              done={(count) => `Renamed ${plural(count, 'note or task', 'notes and tasks')}, their long names kept`} kind={(one) => (one.kind === 'task' ? 'Task' : 'Note')} />
+              done={(count) => `Renamed ${plural(count, 'note or task', 'notes and tasks')}, their long names kept`} kind={(one) => (one.kind === 'task' ? 'Task' : one.kind === 'article' ? 'Page' : 'Note')} />
           </div>
         )}>
         <LongNamesSample on={on} />
