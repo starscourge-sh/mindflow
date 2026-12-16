@@ -74,19 +74,29 @@ const GROWS = KIND === 'goal' || KIND === 'goals'
 const INSET = 20
 /**
  * A row in the desk's stack (main's TAB_W, TAB_H, TAB_ROOM.top): against the screen's edge, as wide as a pill at its
- * widest, its window keeping clear room on its inner side and above and below it for the shadow.
+ * widest (a name at NAME_MAX beside the longest days in words), its window keeping clear room on its inner side and
+ * above and below it for the shadow.
  */
-const TAB_W = 400
+const TAB_W = 430
 const TAB_H = 40
 const TAB_TOP = 8
 /** The disc: 40 points across, standing this far in from the screen's edge, never glued to it. */
 const DISC = 40
 const EDGE = 8
-/** A pill's words: this far from its round end and from its disc, the name and the days this far apart, and never wider together than this. */
+/** A pill's words: this far from its round end and from its disc, the name and the days this far apart. */
 const PAD = 16
 const BESIDE = 6
 const BETWEEN = 10
-const WORDS_MAX = 320
+/** The clear room a row keeps on its inner side for the pill's shadow. */
+const SHADOW = 10
+/**
+ * A name is whole on one line up to this width, then takes a second: its own measure, whatever the days beside it
+ * say. It was 320 less the days' words, so “215 days left” took a line away from a name that “12 days left” would
+ * have left whole (“Read the whole Odyssey: 24 books”, 16 Dec: a point short, set in two lines with “books” alone).
+ */
+const NAME_MAX = 240
+/** And the words together never wider than the row has room for. */
+const WORDS_MAX = TAB_W - EDGE - SHADOW - PAD - BESIDE - DISC
 /** A name over two lines sets the pill this tall: two points into the gap above and below, so no neighbour moves. */
 const TWO_LINES = 44
 /** The “+” under the last row: a disc of the same make, this far under it (main's PLUS_H holds both). */
@@ -278,9 +288,13 @@ export function DeskPill(): React.JSX.Element | null {
         html.setAttribute('data-pill-open', now.side)
         // Its one shadow is the room's (main.css); a look that prints flat (Paper) has none.
         if (GROWS) html.setAttribute('data-pill-grows', wornStyle() === 'paper' ? 'flat' : '')
-        // The card's own room in the window, where main put it.
-        html.style.setProperty('--pill-card', `${now.opened.card.width}px`)
-        html.style.setProperty('--pill-left', `${now.opened.card.x}px`)
+        // The card's own room in the window, where main put it. A goal's card is as wide as its pill (never narrower
+        // than main's card): a pill wider than that opens straight down into a card of its own width, on the pill's
+        // own two sides (21 Nov: "don't like expansion includes width"). The wider card reaches toward the screen's
+        // middle, inside the row's own window, which is as wide as a pill at its widest.
+        const more = GROWS ? Math.max(0, (Number(pill.current?.dataset.pillWide) || 0) - (now.opened.card.width - 2 * INSET)) : 0
+        html.style.setProperty('--pill-card', `${now.opened.card.width + more}px`)
+        html.style.setProperty('--pill-left', `${now.opened.card.x - (now.side === 'right' ? more : 0)}px`)
         html.style.setProperty('--pill-top', `${now.opened.card.y}px`)
         html.style.setProperty('--pill-tall', `${now.opened.card.height}px`)
       } else {
@@ -430,6 +444,8 @@ export function DeskPill(): React.JSX.Element | null {
           out of it), so the row is hidden; folded back, it shows again in the same task as main makes it a row. */}
       <div data-clear className="absolute" style={{ [edge]: 0, top, width: TAB_W, height: TAB_H, visibility: peek.opened ? 'hidden' : 'visible' }}>
         <Surface ref={pill} kind={more ? 'more' : peek.opened ? 'open' : 'folded'} right={right} out={out} nth={nth} instant={instant || still()} flat={flat} nudge={peek.nudge}
+          // A goal's pill rests at its card's width at least (main's pillWide is cardWide), so a click never makes it wider.
+          least={GROWS && !more ? peek.width : 0}
           label={more ? `${more} more on the desk` : `${words.words}${gist ? `, ${gist}` : ''}. Click to open`} name={name} gist={gist} hands={hands}>
           {more ? <Count text={`+${more}`} /> : <Mark words={words} />}
         </Surface>
@@ -455,7 +471,7 @@ export function DeskPill(): React.JSX.Element | null {
  * showing the name (whole, on one line or two: goal-glance.ts nameLines) and then the days in words. Measured once
  * as its words change, so its width is its words' and nothing is cut.
  */
-function Surface({ ref, kind, right, out, nth, instant, flat, nudge = false, label, name, gist, hands, children }: {
+function Surface({ ref, kind, right, out, nth, instant, flat, nudge = false, least = 0, label, name, gist, hands, children }: {
   ref?: React.Ref<HTMLButtonElement>
   kind: 'folded' | 'open' | 'more' | 'plus'
   right: boolean
@@ -466,6 +482,8 @@ function Surface({ ref, kind, right, out, nth, instant, flat, nudge = false, lab
   flat: '' | undefined
   /** Out by itself after two days unseen: its ring draws round once, nothing else moves. */
   nudge?: boolean
+  /** Never narrower than this as a pill: its card's width, for a card that grows out of it. */
+  least?: number
   label: string
   name: string
   gist?: string
@@ -475,21 +493,29 @@ function Surface({ ref, kind, right, out, nth, instant, flat, nudge = false, lab
   const ruler = useRef<HTMLSpanElement>(null)
   const quiet = useRef<HTMLSpanElement>(null)
   const [set, setSet] = useState<{ lines: string[]; name: number; gist: number }>({ lines: [name], name: 0, gist: 0 })
-  // Measured again once its fonts are in: a width read before them is the fallback face's.
+  // Measured again once its fonts are in, and each time another face arrives (`ready` alone is over before a face
+  // first asked for later has come): a width read before them is the fallback face's.
   const [fonts, again] = useState(0)
-  useEffect(() => void document.fonts.ready.then(() => again((n) => n + 1)), [])
+  useEffect(() => {
+    const more = (): void => again((n) => n + 1)
+    void document.fonts.ready.then(more)
+    document.fonts.addEventListener('loadingdone', more)
+    return () => document.fonts.removeEventListener('loadingdone', more)
+  }, [])
   useLayoutEffect(() => {
     const one = ruler.current
     if (!one) return
     const wide = (text: string): number => ((one.textContent = text), one.getBoundingClientRect().width)
     const gistWide = gist && quiet.current ? Math.ceil(quiet.current.getBoundingClientRect().width) : 0
-    const room = WORDS_MAX - (gistWide ? gistWide + BETWEEN : 0)
+    const room = Math.min(NAME_MAX, WORDS_MAX - (gistWide ? gistWide + BETWEEN : 0))
     const lines = nameLines(name, (text) => wide(text) <= room)
     setSet({ lines, name: Math.ceil(Math.max(...lines.map(wide))), gist: gistWide })
     one.textContent = ''
   }, [name, gist, fonts])
-  const words = set.name + (set.gist ? BETWEEN + set.gist : 0)
-  const wide = out && set.name ? PAD + words + BESIDE + DISC : DISC
+  // As wide as its words ask, and as its card at least: the name at the pill's far end, the days by the disc.
+  const words = Math.max(set.name + (set.gist ? BETWEEN + set.gist : 0), least - PAD - BESIDE - DISC)
+  const pillWide = PAD + words + BESIDE + DISC
+  const wide = out && set.name ? pillWide : DISC
   const tall = out && set.lines.length > 1 ? TWO_LINES : DISC
   const edge = right ? 'right' : 'left'
   const move = instant ? { duration: 0 } : out ? { ...OPEN, delay: nth * STAGGER } : CLOSE
@@ -499,6 +525,8 @@ function Surface({ ref, kind, right, out, nth, instant, flat, nudge = false, lab
       type="button"
       data-desk-pill={kind}
       data-stack-near={out ? 'out' : 'disc'}
+      // The width it has as a pill, out or not: its card takes the same (above).
+      data-pill-wide={set.name ? pillWide : undefined}
       data-flat={flat}
       data-nudge={nudge ? '' : undefined}
       aria-label={label}
@@ -520,9 +548,10 @@ function Surface({ ref, kind, right, out, nth, instant, flat, nudge = false, lab
         animate={{ opacity: out ? 1 : 0, transform: `translateX(${out ? 0 : right ? 10 : -10}px)` }}
         transition={instant ? { duration: 0 } : out ? { ...OPEN, delay: nth * STAGGER + 0.06 } : { duration: 0.12, ease: EASE }}
         style={{ [edge]: DISC + BESIDE, width: words }}
-        className="absolute top-1/2 flex -translate-y-1/2 items-center text-[0.8125rem] leading-4"
+        className="absolute top-1/2 flex -translate-y-1/2 items-center justify-between text-[0.8125rem] leading-4"
       >
-        <span data-pill-name className="flex shrink-0 flex-col font-medium whitespace-nowrap" style={{ width: set.name, alignItems: right ? 'flex-end' : 'flex-start' }}>
+        {/* Every line from the name's own left edge, as its card sets it: a second line never hangs from the right. */}
+        <span data-pill-name className="flex shrink-0 flex-col items-start font-medium whitespace-nowrap" style={{ width: set.name }}>
           {set.lines.map((line, at) => <span key={at} data-pill-line>{line}</span>)}
         </span>
         {gist && <span ref={quiet} data-pill-said className="shrink-0 whitespace-nowrap text-muted-foreground tabular-nums" style={{ marginLeft: BETWEEN }}>{gist}</span>}

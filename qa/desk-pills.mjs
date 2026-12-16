@@ -14,8 +14,10 @@
 // NOT YET AS A PERSON: the extra goals are made with the calls the Goals page itself makes (goal:new, goal:beacon:set),
 // not through its “New goal” asker; and the pointer's nearness for the frame steps is stood in by
 // globalThis.haligtreeStackNear, since every test window is parked off screen (the slow and the flung pointer are
-// real pointer moves in the disc's own window, steps 3). A click away is the card's window losing the keys, emitted
-// here because test runs switch focus off. Written, not seen working: this helper may not run probes.
+// real pointer moves in the disc's own window, steps 3). A click away is heard by the app as the card's own window
+// losing the keys (main's openCard). No test window ever holds the Mac's keys, so the walk says “you lost the keys” to
+// that one window, found by its goal's id, as box-parity does for the capture box. What that cannot show: that the
+// Mac really takes the keys from the card on a click elsewhere.
 //   qa/run-one.sh out-gate desk-pills            (QA_SHOTS=<folder> keeps the pictures; default qa/local.noindex/shots/desk-pills)
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -143,6 +145,8 @@ try {
   check('the pills share one right edge, 8 in', outs.every((one) => one?.right === 8), JSON.stringify(outs.map((one) => one?.right)))
   check('one-line pills are one height (40); the two-line one 44', outs[0]?.h === 40 && outs[1]?.h === 40 && outs[2]?.h === 44, JSON.stringify(outs.map((one) => one?.h)))
   check('no window changed size as the pills came out', !!before && before.win.w === outs[0]?.win.w && before.win.h === outs[0]?.win.h, JSON.stringify([before?.win, outs[0]?.win]))
+  // Never narrower than its card (300): a short name's pill rests at the card's width, so a click never widens it.
+  check('every goal’s pill is as wide as its card at least (300)', outs.every((one) => one && one.w >= 299.5), JSON.stringify(outs.map((one) => one?.w)))
   check('the pill says the disc’s number in words', !!outs[0] && outs[0].said.startsWith(`${outs[0].number} day`), `${outs[0]?.number} / ${outs[0]?.said}`)
 
   // 5. A click: the pill grows into its card, frames every 50 ms; only ever larger; the number drawn once throughout.
@@ -152,6 +156,8 @@ try {
     opened = await frames(duneWin, '5-open', 600, '[data-goal-card]')
   }
   check('clicked, the surface only ever grows until it rests', opened.length > 6 && onlyGrows(opened) && opened.at(-1).w >= 298, JSON.stringify(opened.map((one) => `${one.w}x${one.h}`)))
+  // "don't like expansion includes width" (the owner, 21 Nov): from the pill, the card opens downward only.
+  check('clicked, the pill opens straight down: its width is the pill’s own in every frame', opened.length > 6 && opened.every((one) => Math.abs(one.w - outs[0].w) <= 1) && opened.at(-1).h > 200, `pill ${outs[0]?.w}; frames ${JSON.stringify(opened.map((one) => one.w))}`)
   check('the number is drawn once in every frame of the opening', opened.every((one) => one.numbers === 1), JSON.stringify(opened.map((one) => one.numbers)))
   const cardSays = duneWin && await duneWin.evaluate(() => ({ days: document.querySelector('[data-need-days]')?.textContent?.trim(), gone: document.querySelector('[data-need-logs]')?.textContent ?? '', next: document.querySelector('[data-goal-next]')?.textContent ?? '', grid: !!document.querySelector('[data-goal-grid] *'), tape: !!document.querySelector('[data-tape], .mf-tape'), log: !!document.querySelector('[data-need-log]') }))
   check('disc, pill and card say one number', !!cardSays && cardSays.days === outs[0]?.number, JSON.stringify(cardSays))

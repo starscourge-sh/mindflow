@@ -3112,7 +3112,7 @@ const peekingOut = new Map<string, number>()
  * Its window keeps clear room on its inner side and above and below for the shadow, which lets clicks through
  * to the app behind (lib/clear-room.ts); only a slowed pointer by the discs counts as near (card-pointer.ts).
  */
-const TAB_W = 400
+const TAB_W = 430
 const TAB_H = 40
 const TAB_GAP = 8
 const TAB_ROOM = { side: 18, top: 8, bottom: 16 }
