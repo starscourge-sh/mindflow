@@ -185,10 +185,27 @@ try {
   // uneven, and the carried card's place was a band drawn apart over it, inset, without the card's edge. Mid-carry, what
   // is seen at each column's place (the column, or the band over it) keeps its at-rest top, height, sides and gaps; the
   // card says the row stays three. Cards and plain columns both.
-  for (const [kind, query] of [['cards', 'cards in a row'], ['plain', 'three columns']]) {
+  for (const kind of ['cards', 'plain']) {
     await fresh(`Reading list, ${kind}.`)
-    await slash(query); await type('To read'); await h.mouse.move(2, 2); await wait(400)
     const q = `${sel} .mf-columns .mf-columns-row > .mf-column`
+    // A row of three, made as a person makes one now: "/" has one “Columns”, of two (cut list #28), and the row's own
+    // grip, which stands by the row in the gap between its columns, adds the third and shows them as cards. Before, this
+    // step asked "/" for “Cards in a row” and “Three columns”, which are gone: it got two columns and stopped the walk.
+    await slash('columns'); await type('To read'); await wait(300)
+    const rowMenu = async (title) => {
+      const two = await h.evaluate((q) => [...document.querySelectorAll(q)].slice(0, 2).map((one) => { const r = one.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom } }), q)
+      await h.mouse.move(2, 2); await h.mouse.move((two[0].right + two[1].left) / 2, (two[0].top + two[0].bottom) / 2, { steps: 4 })
+      await h.waitForFunction(() => !!document.querySelector('[data-open] .tiptap-drag-handle-grip')?.getBoundingClientRect().height, null, { timeout: 5000 })
+      const g = await h.locator('[data-open] .tiptap-drag-handle-grip').boundingBox()
+      await h.mouse.click(g.x + g.width / 2, g.y + g.height / 2)
+      await h.locator('.tiptap-block-menu[data-state="open"]').first().waitFor({ timeout: 4000 }); await wait(200)
+      await h.locator('.tiptap-block-menu[data-state="open"] button', { has: h.locator('.tiptap-slash-menu-title', { hasText: new RegExp(`^${title}$`) }) }).first().click(); await wait(400)
+    }
+    await rowMenu('Add a column')
+    if (kind === 'cards') await rowMenu('Show as cards')
+    await h.keyboard.press('Escape'); await h.mouse.move(2, 2); await wait(400)
+    const made3 = await h.evaluate((q) => ({ columns: document.querySelectorAll(q).length, look: document.querySelector(q)?.closest('.mf-columns')?.getAttribute('data-look') ?? null }), q)
+    check(`writer: “Columns”, then “Add a column”${kind === 'cards' ? ' and “Show as cards”' : ''} on the row's grip, makes a row of three ${kind === 'cards' ? 'cards' : 'columns'}`, made3.columns === 3 && (made3.look === 'cards') === (kind === 'cards'), JSON.stringify(made3))
     const seen = () => h.evaluate((q) => {
       const band = document.querySelector('[data-own-room]')
       const boxes = [...document.querySelectorAll(q)].map((one) => (getComputedStyle(one).visibility === 'visible' || !band ? one : band).getBoundingClientRect())
