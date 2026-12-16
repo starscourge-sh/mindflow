@@ -121,6 +121,34 @@ try {
   check('beside the sidebar\'s tree, Writing\'s page lists no folder rows', await until(async () => (await h.locator('[data-page="articles"] [data-folder-rows] [data-folder-open]').count()) === 0))
   await h.keyboard.press('Meta+b')
   check('with the sidebar hidden, its folders are the page\'s rows', await until(async () => (await thesisRow.count()) === 1))
+  // A folder inside a folder wears its fold where its parent does: just left of its drawing, on show without pointing,
+  // never at the right beside "···" (the owner, 16 Dec: Renaissance's chevron on the right, every other folder's on the left).
+  {
+    const at = async (name) => {
+      const row = h.locator(`[data-page="articles"] [data-folder-rows] [data-folder-open][data-folder-name="${name}"]`).first()
+      const id = await row.getAttribute('data-folder-open', { timeout: 4000 }).catch(() => null)
+      return id && { id, row }
+    }
+    const fold = (id) => h.locator(`[data-page="articles"] [data-folder-page-fold="${id}"]`)
+    const place = (one) => h.evaluate((id) => {
+      const row = document.querySelector(`[data-page="articles"] [data-folder-open="${id}"]`)
+      const tile = row?.querySelector('[data-row-mark]')?.getBoundingClientRect()
+      const chev = document.querySelector(`[data-page="articles"] [data-folder-page-fold="${id}"]`)
+      const box = chev?.getBoundingClientRect()
+      return tile && box ? { gap: Math.round(tile.left - box.right), shown: Number(getComputedStyle(chev.parentElement).opacity) > 0.9 && Number(getComputedStyle(chev).opacity) > 0.9 } : null
+    }, one.id)
+    const history = await at('History')
+    if (history) await fold(history.id).click()
+    await wait(600)
+    const renaissance = await at('Renaissance')
+    const outer = history && (await place(history))
+    const inner = renaissance && (await place(renaissance))
+    if (shots) await h.screenshot({ path: `${shots}/folders-nested-fold.png` })
+    check('a folder inside a folder (Renaissance in History) has its fold left of its drawing, on show, as History does',
+      !!outer && !!inner && inner.gap >= 0 && inner.gap <= 2 && Math.abs(inner.gap - outer.gap) <= 1 && inner.shown, JSON.stringify({ outer, inner }))
+    if (history) await fold(history.id).click()
+    await wait(400)
+  }
   await h.keyboard.press('Meta+b')
   check('the sidebar back, the page lets go of them again', await until(async () => (await thesisRow.count()) === 0))
   // The owner, 16 Dec ("this is an obvious bug"): with Writing's row unfolded in the sidebar the page's tabs read "Edited

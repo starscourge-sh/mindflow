@@ -364,18 +364,18 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
     return (
       <section key={group.key} data-archive-section={group.key} className="flex flex-col">
         <div className={cn('group/arch relative rounded-md', index >= 0 ? lit(group.key, index) : '')} data-cursor={index >= 0 && index === cursor ? '' : undefined}>
-          <FolderRow page inner={depth > 0} folder={asFolder(group)} all={[]} here={false} n={group.count || null} naming={false} open={open && holds}
+          <FolderRow page folder={asFolder(group)} all={[]} here={false} n={group.count || null} naming={false} open={open && holds}
             onNamed={() => undefined} onRename={() => undefined} onAdd={() => undefined}
             // The row's own press already sounds ("page"): the fold it opens or shuts says nothing more.
             onOpen={() => (setCursor(index), holds && setUnfolded(open ? unfolded.filter((one) => one !== group.key) : [...unfolded, group.key]))} onFold={holds ? (event?: { altKey?: boolean }) => (event?.altKey ? foldAll() : toggle(group.key)) : undefined}
             picked={isChosen(group.key)} onPick={group.kind === 'loose' ? undefined : (event) => (setCursor(index), picking.click(event, group.key))}
             kind={{ set: () => Promise.resolve(), menu: () => menuFor(group.key, own), held, add: null, tile,
               marks: { 'data-folder-open': group.key, 'data-archive-group': group.kind, 'data-name': group.name } }} />
-          {group.kind !== 'loose' && !opened && backButton([group.key], depth > 0 ? 'right-14' : 'right-8')}
+          {group.kind !== 'loose' && !opened && backButton([group.key], 'right-8')}
         </div>
         {open && holds && (
-          <div data-no-twig="">
-            <Branches rows="[data-folder-open], [data-row]" reach className="ml-[1.875rem] flex flex-col gap-px">
+          <div data-no-twig="" data-folder-step="">
+            <Branches rows="[data-folder-open], [data-row]" reach className="ml-[calc(1.875rem+var(--list-step,0px))] flex flex-col gap-px">
               {group.subs.map((sub) => groupBlock(sub, depth + 1))}
               {group.things.length > DRAWN ? (
                 <VirtualList items={group.things} keyOf={thingKey} cursor={at >= 0 ? at : undefined} estimate={53} rowClass="pb-px">{thingRow}</VirtualList>
