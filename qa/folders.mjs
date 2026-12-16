@@ -571,6 +571,10 @@ try {
   const lookBefore = await lookNow()
   const bookButton = h.locator('aside button:has([data-sidebar-book-name])').first()
   await bookButton.click(); await wait(400)
+  // Its Rename says what it renames: under the book's colour, a bare "Rename…" read as renaming whatever was last
+  // pointed at (the owner, 16 Dec: "'rename' what?").
+  const renameWords = await h.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].map((one) => one.textContent?.trim() ?? '').filter((one) => one.startsWith('Rename')))
+  check('the book menu’s rename row says “Rename the book…”, never a bare “Rename…”', renameWords.length === 1 && renameWords[0] === 'Rename the book…', JSON.stringify(renameWords))
   check('the book menu has a "Sidebar look" switch of two beside "Sidebar style"', (await h.locator('[data-look-pair] [data-look-pick]').count()) === 2 && (await h.locator('[data-style-pair]').count()) === 1)
   const other = lookBefore === 'notes' ? 'haligtree' : 'notes'
   await h.locator(`[data-look-pick="${other}"]`).click(); await wait(800)
