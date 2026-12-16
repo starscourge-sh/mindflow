@@ -226,7 +226,10 @@ export function setMarks(marks: HTMLElement[], rows: HTMLElement[], top: number,
     // By what holds it and what it is: a quote's or a callout's words may be set apart from the page's.
     // The note's first line is its title, set larger (haligtree-editor.scss, `p:first-child`): a kind of its own, or
     // every paragraph under it took the title's line height and its number stood half a line low.
-    const kind = `${row === title ? "title:" : ""}${first === row ? "" : `${row.tagName}.${row.className.split(" ")[0]}>`}${first.tagName}`
+    // A banner line, a quote's words and its credit are each set in a size of their own too: remembered as one kind
+    // with the page's lines, a note that opened on a banner had every number under it 12px low (16 Dec).
+    const held = first.parentElement?.tagName === "BLOCKQUOTE" ? (first.classList.contains("mf-quote-credit") ? "credit:" : "quote:") : ""
+    const kind = `${row === title ? "title:" : ""}${first.hasAttribute("data-banner") ? "banner:" : ""}${held}${first === row ? "" : `${row.tagName}.${row.className.split(" ")[0]}>`}${first.tagName}`
     let line = kinds.get(kind)
     if (!line) {
       const text = first.tagName === "LI" ? (first.querySelector<HTMLElement>("p") ?? first) : first.tagName === "PRE" ? (first.querySelector<HTMLElement>("code") ?? first) : first

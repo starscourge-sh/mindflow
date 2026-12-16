@@ -158,6 +158,18 @@ try {
   check('a page of quotes: the line that says who said it is the credit: upright, smaller than the writing, in the note’s own face, on the quote’s left edge',
     three.length === 3 && three.every((one) => one.credit && one.bySlant === 'normal' && one.bySize < quoted.own.size && one.byFace === quoted.own.face && one.edge === 0) && /Marcus Aurelius/.test(three[0].by) && /Thoreau/.test(three[1].by) && /Ecclesiastes/.test(three[2].by),
     JSON.stringify(three.map(({ by, credit, bySlant, bySize, byFace, edge }) => ({ by, credit, bySlant, bySize, byFace, edge }))))
+  // Each margin number by its own line's first words: in this note, which opens on a banner, they all stood 12px low.
+  const beside = await h.evaluate(() => {
+    const words = [...document.querySelectorAll('[data-open] .tiptap.ProseMirror')].find((one) => one.querySelector('blockquote') && one.getBoundingClientRect().width)
+    const middle = (r) => r.top + r.height / 2
+    const marks = [...(words?.parentElement.querySelectorAll('.mf-lines .mf-line > span') ?? [])].map((one) => middle(one.getBoundingClientRect()))
+    return [...(words?.querySelectorAll(':scope > p, :scope > blockquote > p') ?? [])].filter((one) => one.textContent.trim()).map((one) => {
+      const range = document.createRange(); range.selectNodeContents(one)
+      const line = middle(range.getClientRects()[0])
+      return { words: one.textContent.slice(0, 16), off: Math.round(Math.min(...marks.map((at) => Math.abs(at - line))) * 10) / 10 }
+    })
+  })
+  check('a page of quotes under a banner: every line number stands by the first line of its own words', beside.length >= 7 && beside.every((one) => one.off <= 7), JSON.stringify(beside))
   if (shots) for (const name of ['light', 'dark']) { await look(name); await wait(300); await h.screenshot({ path: `${shots}/quote-look-${name}.png` }) }
   if (shots) await look('light')
   // A quote of their own, written under the third: out of that quote with two Returns, then "> ", the words, Return, who.
