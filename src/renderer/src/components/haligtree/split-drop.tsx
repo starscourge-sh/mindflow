@@ -389,7 +389,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       const foot = bin.closest<HTMLElement>('[data-foot]')?.getBoundingClientRect()
       const width = Math.min(foot?.width ?? 11 * rem, window.innerWidth - 16)
       const left = Math.max(8, Math.min(foot?.left ?? box.right - width, window.innerWidth - 8 - width))
-      welled = { left, width, mid: Math.min(box.top + box.height / 2, window.innerHeight - 6 - 1.375 * rem), from: box.left + box.width / 2 - left }
+      // Half its height (2.75rem, and never under 44px at a small interface size) kept clear of the window's foot.
+      welled = { left, width, mid: Math.min(box.top + box.height / 2, window.innerHeight - 6 - Math.max(22, 1.375 * rem)), from: box.left + box.width / 2 - left }
       setWell(welled)
       document.documentElement.dataset.binOpen = ''
     }
@@ -1300,7 +1301,7 @@ function BinWell({ at, armed, lift, clap, dip }: { at: Well; armed: boolean; lif
         transition={{ opacity: { duration: 0.12, ease: EASE }, scale: SPRUNG }}>
         <motion.div data-bin-face=""
           // The carried card's own paper (carry.tsx CARD), taller and rounder; its ink is quiet, and the Bin's red only with the hand on it.
-          className="relative flex h-11 items-center gap-1.5 rounded-[16px] bg-popover pr-4 pl-3 font-medium text-control shadow-(--mf-shadow-lift) ring-1 ring-foreground/10 transition-colors duration-150"
+          className="relative flex h-11 min-h-[44px] items-center gap-1.5 rounded-[16px] bg-popover pr-4 pl-3 font-medium text-control shadow-(--mf-shadow-lift) ring-1 ring-foreground/10 transition-colors duration-150"
           style={{ y: dip, scale: lean, transformOrigin: `${at.from}px 50%`, color: armed ? 'var(--tt-color-text-red)' : 'var(--mf-muted-strong)', '--bin-t': lid } as unknown as MotionStyle}>
           <span aria-hidden className={cn('pointer-events-none absolute inset-1 rounded-[12px] border border-dashed transition-colors duration-150', armed ? 'border-foreground/45' : 'border-foreground/20')} />
           <motion.span data-bin-mouth="" className="relative flex size-6 shrink-0 items-center justify-center" style={{ scale: mouth }}><PlaceIcon place={binPlace()} /></motion.span>
