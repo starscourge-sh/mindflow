@@ -225,6 +225,47 @@ try {
   // one huge marble head over plain paragraphs "falls short" for them): the lines copied out with where they are from
   // in the margin column beside them, cut-outs stuck on, a paragraph in the keeper's hand, and no picture wider than the
   // words' column.
+  // First, a note just opened with a sticker low in the window: its first few px of scroll carry it from where it stands,
+  // never to another place first (the owner, 16 Dec, of the watch on Gandalf's page: "seems to snap into a slightly
+  // different position first and then start").
+  await h.keyboard.press('Meta+k'); await wait(500); await h.keyboard.type('On Gandalf'); await wait(900)
+  await h.locator('div[aria-label="Search"] button[data-row]', { hasText: /On Gandalf/ }).first().click()
+  await h.waitForFunction(() => [...document.querySelectorAll('.hg-sticker img')].some((one) => one.checkVisibility() && one.naturalWidth > 0), null, { timeout: 12000 }).catch(() => {})
+  await wait(1200)
+  const firstStep = await h.evaluate(async () => {
+    const one = [...document.querySelectorAll('.hg-sticker')].find((it) => it.checkVisibility()); const page = one?.closest('.tiptap')
+    let box = page?.parentElement
+    while (box && !(box.scrollHeight > box.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement
+    if (!one || !box) return null
+    const at = () => Math.round(one.getBoundingClientRect().top * 10) / 10
+    const low = Math.round(((at() - box.getBoundingClientRect().top) / box.clientHeight) * 100) / 100
+    const seen = [at()]
+    for (const y of [4, 8, 12]) { box.scrollTop = y; await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))); seen.push(at()) }
+    return { low, seen, steps: seen.slice(1).map((y, i) => Math.round((seen[i] - y) * 10) / 10) }
+  })
+  check('a note just opened, scrolled for the first time: its sticker goes from where it stands, each 4px of scroll moving it 4 to 5px, the first as the rest', !!firstStep && firstStep.low > 0.5 && firstStep.steps.every((by) => by >= 4 && by <= 5.2), JSON.stringify(firstStep))
+  // Then their reading board: a card carried to the next list rides as long as its words, and the room it would land in
+  // is as wide as the cards beside it (the owner, 16 Dec, twice, of the long empty bar: "unnecessary widths").
+  await h.keyboard.press('Meta+k'); await wait(500); await h.keyboard.type('Reading this winter'); await wait(900)
+  await h.locator('div[aria-label="Search"] button[data-row]', { hasText: /Reading this winter/ }).first().click()
+  const lane = (name) => h.locator('section[data-lane]', { hasText: name }).first()
+  await lane('Finished').waitFor({ timeout: 8000 }).catch(() => {}); await wait(700)
+  const [card, to] = [await lane('To read').locator('[data-sortable-id]').nth(1).boundingBox().catch(() => null), await lane('Reading').locator('[data-sortable-id]').first().boundingBox().catch(() => null)]
+  let board = null
+  if (card && to) {
+    await h.mouse.move(card.x + 40, card.y + card.height / 2); await h.mouse.down()
+    await h.mouse.move(card.x + 60, card.y + card.height / 2 + 6, { steps: 5 }); await h.mouse.move(to.x + 60, to.y + to.height + 10, { steps: 14 }); await wait(600)
+    board = await h.evaluate(() => {
+      const one = [...document.querySelectorAll('[data-carried-card]')].find((it) => it.checkVisibility({ opacityProperty: true })), room = document.querySelector('[data-lane] [data-drop-room]')
+      if (!one || !room) return { card: !!one, room: !!room }
+      const range = document.createRange(); range.selectNodeContents([...one.querySelectorAll('[data-drag-label]')].at(-1) ?? one.querySelector('.private-text'))
+      const cards = [...room.closest('[data-lane]').querySelectorAll('[data-sortable-id]')].filter((it) => !it.contains(room)).map((it) => Math.round(it.offsetWidth))
+      return { empty: Math.round(one.getBoundingClientRect().right - range.getBoundingClientRect().right), says: one.textContent, room: Math.round(room.offsetWidth), cards: [...new Set(cards)] }
+    })
+    if (shots) await h.screenshot({ path: `${shots}/board-carried.png` })
+    await h.keyboard.press('Escape'); await h.mouse.up(); await wait(500)
+  }
+  check('a card carried on a board rides no longer than its words, and the room it would land in is as wide as the cards there', !!board && board.empty <= 16 && board.cards?.length === 1 && Math.abs(board.room - board.cards[0]) <= 2, JSON.stringify(board ?? { card, to }))
   await h.keyboard.press('Meta+k'); await wait(500); await h.keyboard.type('Mnemosyne'); await wait(900)
   const memoryRow = h.locator('div[aria-label="Search"] button[data-row]', { hasText: /Mnemosyne.s problem/ }).first()
   const memoryRows = await memoryRow.count()
@@ -254,7 +295,7 @@ try {
   check('“Mnemosyne’s problem”: copied lines with their source and year in the margin column beside them', memory.open && memory.sourced?.some((one) => one.shown && one.beside && /\b(1[0-9]{3}|[0-9]+ BC)\b/.test(one.said)), JSON.stringify(memory))
   check('“Mnemosyne’s problem”: at least two stickers stuck on, a paragraph in the keeper’s hand, and no picture wider than the words', memory.stickers >= 2 && memory.hand >= 1 && (memory.pictures ?? [1e9]).every((width) => width <= memory.column + 1), JSON.stringify(memory))
   // The owner, 16 Dec: "they kind of glide at a different pace as you scroll", and of a first try that trailed 7px and
-  // caught up, "i barely see any glide". Scrolled through the view, a sticker goes by faster than the words, by 15% to 40% with its size,
+  // caught up, "i barely see any glide". Scrolled through the view, a sticker goes by faster than the words, by 10% to 25% with its size,
   // and stays there when the scrolling stops; at the note's top it is where it was stuck; carried, it stays where it is let go.
   const pace = await h.evaluate(async () => {
     const one = document.querySelector('.hg-sticker'); const page = one?.closest('.tiptap')
@@ -266,13 +307,21 @@ try {
     box.scrollTop = 0; await settle()
     const top = off(), seen = []
     for (let y = 0; y <= 400; y += 100) { box.scrollTop = y; await settle(); seen.push([Math.round(box.scrollTop), off()]) }
-    await new Promise((done) => setTimeout(done, 600))
-    const stays = off() === seen.at(-1)[1]
+    // Its weight (the owner, 16 Dec: "i want stickers to feel like they have momentum"): the scroll stopped, it goes on
+    // past its place, rocking, and comes to rest there by itself.
+    const turn = () => Math.abs(parseFloat(/rotate\((.+)deg/.exec(one.querySelector('.hg-sticker-body').style.transform)?.[1]) || 0)
+    const after = []
+    for (const began = performance.now(); performance.now() - began < 2600;) { await settle(); after.push([off(), turn()]) }
+    const rest = after.at(-1)[0]
+    const past = Math.round((rest - Math.min(...after.map(([y]) => y))) * 10) / 10, rocked = Math.max(...after.map(([, by]) => by))
+    seen[seen.length - 1][1] = rest
+    await new Promise((done) => setTimeout(done, 300))
+    const stays = off() === rest && turn() === 0
     const from = seen.at(0), to = seen.at(-1)
-    return { top, seen, stays, faster: Math.round(((from[1] - to[1]) / (to[0] - from[0])) * 100) / 100, box: one.getBoundingClientRect().toJSON() }
+    return { top, seen, stays, past, rocked, faster: Math.round(((from[1] - to[1]) / (to[0] - from[0])) * 100) / 100, box: one.getBoundingClientRect().toJSON() }
   })
   // Its own full pace begins once the scroll passes the point that puts it mid-view, so over these steps it is less than 40%.
-  check('scrolled, a sticker goes by at its own pace, faster than the words, and stays where that leaves it', !!pace && pace.faster >= 0.1 && pace.faster <= 0.42 && pace.stays, JSON.stringify(pace))
+  check('scrolled, a sticker goes by at its own pace, faster than the words, goes on a little past its place when the scroll stops, rocking, and comes to rest', !!pace && pace.past >= 1 && pace.rocked >= 0.5 && pace.faster >= 0.07 && pace.faster <= 0.27 && pace.stays, JSON.stringify(pace))
   // Part way down, the sticker in view and off its place: picked up and put down there.
   await h.evaluate(() => { for (const one of document.querySelectorAll('*')) if (one.scrollTop > 120 && one.querySelector('.hg-sticker')) one.scrollTop = 120 }); await wait(400)
   const held = h.locator('.hg-sticker').first()
@@ -636,6 +685,17 @@ try {
   }))
   await h.screenshot({ path: `${process.env.QA_SHOTS ?? '/tmp'}/goals-page.png` })
   check('Goals: only the nearest day, or a week or more without a log, needs you now; the rest are “Your other goals”', goals.cards.length > 0 && /Nearest day|Its day has passed/.test(goals.cards[0]) && goals.cards.slice(1).every((one) => Number(/No log for (\d+) day/.exec(one)?.[1] ?? 0) >= 7 || /Not logged yet/.test(one)) && goals.rest === 'Your other goals' && goals.dots === 0, JSON.stringify(goals))
+  // Each other goal's days left are as small and quiet as “Nearest day”, under its name (the owner, 16 Dec: "demending too much visual attention").
+  const days = await h.evaluate(() => [...document.querySelectorAll('[data-goals-rest] ~ * [data-goal-days], [data-goal-days]')].map((one) => { const inner = one.querySelector('input, button, [role]') ?? one; const at = getComputedStyle(inner); return { size: parseFloat(at.fontSize), weight: at.fontWeight } }))
+  const base = await h.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize))
+  check('Goals: the days left down the list are small and not bold', days.length > 0 && days.every((one) => one.size <= base * 0.8 && Number(one.weight) < 600), JSON.stringify({ base, days: days.slice(0, 3) }))
+  // A person's kept line is there when their page opens (the owner, 16 Dec: "what happend to the wikipedia auto details
+  // fetch on sources?": the words were kept, and the box that shows them was drawn empty).
+  await h.evaluate(() => window.dispatchEvent(new CustomEvent('haligtree:source', { detail: 'attribution:Leonardo da Vinci' })))
+  await wait(1800)
+  const line = await h.evaluate(() => { const bio = document.querySelector('[data-source-page] [data-bio-text]'); return bio ? bio.textContent.trim() : null })
+  await h.screenshot({ path: `${process.env.QA_SHOTS ?? '/tmp'}/person-line.png` })
+  check('Sources: Leonardo\'s kept line is shown on their page', !!line && line.length > 10, JSON.stringify(line))
   check('no page errors', errors.length === 0, errors.join(' | ').slice(0, 300))
 } finally {
   await c.close()

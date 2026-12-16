@@ -127,6 +127,30 @@ try {
   await flip()
   await h.waitForTimeout(2000)
   check('off again, no private post is left', (await h.locator('[data-feed-post][data-private]').count()) === 0)
+  // “What comes back…” to Settings and ⌘[: straight back to the Feed, never to a section of Settings not visited (the owner,
+  // 16 Dec). Then a section picked there by hand is a step of its own.
+  const onSection = () => h.locator('[data-page="settings"] [data-sections] [aria-current], [data-page="settings"] [data-sections] [aria-selected="true"]').first().innerText().catch(() => '')
+  await h.evaluate(() => window.api.openInHome('view', 'settings', ':come-back'))
+  await h.waitForTimeout(1500)
+  check('“What comes back…” opens Settings on that section', /What comes back/.test(await onSection()), await onSection())
+  await h.keyboard.press('Meta+[')
+  await h.waitForTimeout(1200)
+  check('⌘[ from there is the Feed again', await h.locator('[data-page="feed"]').count() === 1)
+  await h.keyboard.press('Meta+]')
+  await h.waitForTimeout(1200)
+  await h.locator('[data-sections]').getByText('Writing', { exact: true }).first().click()
+  await h.waitForTimeout(900)
+  await h.keyboard.press('Meta+[')
+  await h.waitForTimeout(900)
+  check('a section picked by hand is a step: ⌘[ returns to the one before', /What comes back/.test(await onSection()), await onSection())
+  await h.keyboard.press('Meta+[')
+  await h.waitForTimeout(1200)
+  // The Feed's questions wear the clasped hands, and every picture beside a post the one sepia.
+  const toned = await h.locator('[data-page="feed"] :is(.mf-avatar-print, [data-feed-own-mark="picture"])').evaluateAll((all) => all.map((one) => getComputedStyle(one).filter))
+  check('every face in the Feed is the same sepia', toned.length > 2 && new Set(toned).size === 1 && toned[0].includes('sepia'), [...new Set(toned)].join(' | '))
+  const asks = h.locator('[data-feed-post="question"], [data-insight="stretch"]')
+  check('a question wears the clasped hands', await asks.count() === 0 || await asks.first().locator('[data-feed-own-mark="picture"]').count() === 1, await asks.count())
+  if (process.env.QA_SHOTS && await asks.count()) { await asks.first().scrollIntoViewIfNeeded(); await h.waitForTimeout(600); await h.screenshot({ path: `${process.env.QA_SHOTS}/feed-sepia.png` }) }
   check('no page errors', !errors.length, errors.join(' | '))
 } catch (error) {
   check('ran to the end', false, error.message)

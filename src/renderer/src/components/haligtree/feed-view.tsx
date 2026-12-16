@@ -5,7 +5,8 @@ import { startTransition, useEffect, useLayoutEffect, useRef, useState, type Com
 import { useStepped } from '@/lib/nav'
 import { heroAround, heroOpen } from '@/lib/hero'
 import { hoverNote, hoverThought } from './note-preview'
-import { ArrowLeft, ArrowUpRight, CalendarCheck, Check, FileText, Flag, SlidersHorizontal, Heart, CornerDownRight, EyeOff, ImageDown, HelpCircle, Link2, Lock, MessageCircle, Repeat2, RefreshCcw, Shuffle, Sparkles, SquareStack, Trash2, X } from 'lucide-react'
+import claspedHands from '@/assets/drawings/marks/clasped-hands.webp'
+import { ArrowLeft, ArrowUpRight, CalendarCheck, Check, FileText, Flag, SlidersHorizontal, Heart, CornerDownRight, EyeOff, ImageDown, Link2, Lock, MessageCircle, Repeat2, RefreshCcw, Shuffle, Sparkles, SquareStack, Trash2, X } from 'lucide-react'
 
 import { call, haligtree, splitTags, unloaded, unread, useLive, type Gloss, type Settings } from '@/lib/haligtree'
 import { thumbsRead, useThumb } from '@/lib/notes'
@@ -111,19 +112,24 @@ export const kindWord = (post: { kind: string; type: FeedPost['type'] }): string
  * (review, insight) wear. Your own face on every post repeated one picture down the page (3 Dec critique); a quote
  * from someone keeps their face, so a face now means someone else's words.
  */
-export function OwnMark({ icon: Icon, tint }: { icon: ComponentType<{ className?: string; style?: CSSProperties }>; tint?: string }): React.JSX.Element {
+type Face = { icon: ComponentType<{ className?: string; style?: CSSProperties }>; tint?: string } | { picture: string }
+export function OwnMark(mark: Face): React.JSX.Element {
+  if ('picture' in mark) return <img src={mark.picture} alt="" aria-hidden draggable={false} data-feed-own-mark="picture" className="mt-0.5 size-[36px] shrink-0 rounded-full object-cover [corner-shape:round]" />
+  const { icon: Icon, tint } = mark
   return (
     <span aria-hidden data-feed-own-mark className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-[color-mix(in_oklab,var(--foreground)_6%,var(--background))] text-(--mf-muted-strong)">
       <Icon className="size-4" style={tint ? { color: tint } : undefined} />
     </span>
   )
 }
+/** A question's mark, a poll's and a stretch's: hands clasped in thought, in chalk and wash (the owner, 16 Dec, in place of a “?”). */
+const ASKING = { picture: claspedHands }
 /** A post's own kind, as its mark: the capture's kind, else what the post is. */
-const markOf = (post: FeedPost): { icon: ComponentType<{ className?: string; style?: CSSProperties }>; tint?: string } => {
+const markOf = (post: FeedPost): Face => {
   const kind = CAPTURE_TYPES.find((one) => one.id === post.kind)
   if (post.type === 'capture' && kind) return { icon: kind.icon, tint: kind.tint }
   if (post.type === 'nugget' && post.kind !== 'quote') return { icon: Gem }
-  if (post.type === 'question') return { icon: HelpCircle }
+  if (post.type === 'question') return ASKING
   if (post.type === 'article') return { icon: signOf('article') }
   if (post.type === 'day') return { icon: CalendarCheck }
   return kind ? { icon: kind.icon, tint: kind.tint } : { icon: signOf(post.type, post.kind) }
@@ -305,7 +311,6 @@ export function FeedView({ onOpen: openNote, focus }: { onOpen: (type: string, i
   // A highlight opens its PDF or web page at the line, as its link back does; everything else as a note.
   const onOpen = (type: string, id: string): void => (type === 'highlight' ? void call<string | null>('feed:highlight', id).then((href) => href && followPdfLink(href)) : openNote(type, id))
   const [tab, setTab] = useState<FeedTab>(() => (focus === ':liked' ? 'liked' : keptTab()))
-  useEffect(() => void (focus === ':liked' && setTab('liked')), [focus])
   useStepped(tab, setTab)
   useEffect(() => {
     const liked = (): void => setTab('liked')
@@ -1036,9 +1041,7 @@ function InsightPost({ card, onOpen, mark }: { card: Insight; onOpen: (type: str
       </Tip>
       <div className="flex gap-3">
         <div className="flex w-9 shrink-0 flex-col items-center">
-          <span aria-hidden className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-[color-mix(in_oklab,var(--foreground)_6%,var(--background))] text-(--mf-muted-strong)">
-            {card.level === 'connect' ? <Link2 className="size-4" /> : card.level === 'stretch' ? <HelpCircle className="size-4" /> : card.level === 'surprise' ? <Shuffle className="size-4" /> : <Sparkles className="size-4" />}
-          </span>
+          <OwnMark {...(card.level === 'stretch' ? ASKING : { icon: card.level === 'connect' ? Link2 : card.level === 'surprise' ? Shuffle : Sparkles })} />
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <div data-insight-panel className="flex flex-col gap-1 rounded-lg bg-[color-mix(in_oklab,var(--foreground)_4%,var(--background))] px-3.5 py-3">
@@ -1304,7 +1307,7 @@ function PollPost({ post, onOpen, mark }: { post: FeedPost; onOpen: () => void; 
     <li data-feed-post="poll" data-feed-id={post.id} data-feed-at={mark?.at} onPointerDown={mark?.onPoint} data-feed-answer={answer ?? undefined} className="relative isolate flex flex-col gap-1 border-b py-4 first:pt-0 last:border-b-0">
       <CursorRing on={!!mark?.cursor} />
       <div className="flex gap-3">
-        <div className="flex w-9 shrink-0 flex-col items-center"><OwnMark icon={HelpCircle} /></div>
+        <div className="flex w-9 shrink-0 flex-col items-center"><OwnMark {...ASKING} /></div>
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <PostHead post={post} said="decided" />
           <p data-feed-poll-ask className="text-body hyphens-auto [overflow-wrap:break-word] text-foreground">You chose <strong className="font-semibold">{post.title.replace(/[.\s]+$/, '')}</strong>. Was it right?</p>

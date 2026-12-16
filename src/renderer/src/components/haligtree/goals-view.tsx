@@ -1806,7 +1806,7 @@ const HELD = {
 // Its words on the row's word edge, lit or not: no padding of its own, and a box only while typed in (a ring drawn
 // outside it, so nothing moves). Dragged, the row's own fill is the one lit look: a second box inside it read as tacky
 // (the owner, 27 Nov).
-const DAYS_CHIP = 'h-6 w-full cursor-ew-resize rounded-sm bg-transparent px-0 text-right font-semibold tabular-nums outline-none transition-[box-shadow,background-color] focus:cursor-text focus:bg-input/20 focus:shadow-[0_0_0_4px_var(--background),0_0_0_5px_var(--ring)]'
+const DAYS_CHIP = 'h-6 w-full cursor-ew-resize rounded-sm bg-transparent px-0 text-right tabular-nums outline-none transition-[box-shadow,background-color] focus:cursor-text focus:bg-input/20 focus:shadow-[0_0_0_4px_var(--background),0_0_0_5px_var(--ring)]'
 const daysSaid = (n: number): string => (n === 0 ? 'Today' : plural(n, 'day'))
 /** A number typed in the days chip: "30", "30 days"; else null, and the words are worked out as a sum ("+7"). */
 const daysTyped = (typed: string): number | null => (/^\s*[\d,]+\s*(days?)?\s*$/i.test(typed) ? Number(typed.replace(/\D/g, '')) : null)
@@ -1854,12 +1854,13 @@ function GoalDays({ item, today, live }: { item: Item; today: string; live: bool
   useEffect(() => setDraftOf(item.id, null), [target, item.id])
   const days = draft ?? left
   const next = useRef<number | null>(null)
-  const ink = { color: days > 30 ? 'var(--foreground)' : undefined }
+  // As small and grey as “Nearest day” on the card above: in bold ink the column of numbers was read before the goals'
+  // names (the owner, 16 Dec: "the numbers/days are demending too much visual attention"). A day passed still speaks up.
   if (left < 0 || !live) return (
-    <span data-goal-days {...loud(leftLoud(left), 'shrink-0 text-right text-control font-semibold tabular-nums')} style={{ ...ink, width: DAYS_WIDTH }}>{left < 0 ? leftSaid(left) : daysSaid(left)}</span>
+    <span data-goal-days {...loud(left < 0 ? 'late' : undefined, `shrink-0 text-right text-xs tabular-nums ${left < 0 ? 'font-semibold' : 'text-muted-foreground'}`)} style={{ width: DAYS_WIDTH }}>{left < 0 ? leftSaid(left) : daysSaid(left)}</span>
   )
   return (
-    <span data-goal-days {...HELD} {...loud(leftLoud(days), 'inline-flex shrink-0 text-control')} style={{ ...ink, width: DAYS_WIDTH }}>
+    <span data-goal-days {...HELD} className="inline-flex shrink-0 text-xs text-muted-foreground" style={{ width: DAYS_WIDTH }}>
       <ScrubField label="Days to go: drag to move the day" min={0} max={9999} value={days} show={daysSaid} read={daysTyped} shiftBy={7} className={DAYS_CHIP}
         onChange={(n) => ((next.current = n), setDraftOf(item.id, n))}
         onSettle={() => next.current !== null && saveDay(item, today, dayKey(noon(today).add(next.current, 'day').toDate()))} />

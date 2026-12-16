@@ -54,3 +54,7 @@ the ink is left, saved as webp; "-body" is the same shape filled in.
   goats-on-a-crag.webp   images/i236.jpg    two goats on a crag over a lake
   rowing-home.webp       images/i286.jpg    two men in a rowing boat under a hill
   marsden-rock.webp      images/i323.jpg    a man on the shore by Marsden Rock
+
+  marks/clasped-hands.webp   Clasped hands, Humbert de Superville (1770 to 1849), chalk and grey wash.
+               Given by the owner, 16 Dec 2026, for the Feed's questions; cropped to the hands.
+               The drawing is in the public domain; where the scan came from is not known yet.

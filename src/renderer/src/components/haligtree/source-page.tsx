@@ -20,6 +20,7 @@ import { ListSearch, NoteList, type Entry } from './note-list'
 import { Example } from './example'
 import { Display, useView } from './display'
 import { Count, Empty, NoMatch, FoldItem, Grows, MenuRows, Page, Tip, ask, askSure, openTag, quietly, sayNow, toast, typing } from './ui'
+import { useFullMenu } from './side-menu'
 import { MenuIsland, RowMenu, type RowItem } from './row-menu'
 import { IslandBox, useIslands } from './islands'
 import { withoutTags } from '../../../../main/tag-words'
@@ -785,6 +786,7 @@ const dayFull = (at: string): string => new Date(at).toLocaleDateString('en-GB',
  */
 export function SourcePageView({ focus, onOpen, onSources }: { focus?: string; onOpen: (type: string, id: string) => void; /** To the Sources page, from the path over this one. */ onSources?: () => void }): React.JSX.Element {
   const which = readFocus(focus)
+  const fullMenu = useFullMenu()
   const page = useLive(() => (which ? sources.page(which.field, which.name) : Promise.resolve(null)), null, [focus])
   // A work's details as its citations keep them, read before the page shows (its `waiting`): who wrote it came in a beat after the page, a line dropped in under its name.
   // Asked before the notes that cite it (a look through every note's words), so the page never waits for those.
@@ -846,7 +848,8 @@ export function SourcePageView({ focus, onOpen, onSources }: { focus?: string; o
   /** What shows of a section: its first few, or all of it once opened past "Show more". */
   const shown = <T,>(title: string): T[] => (showing.find(([one]) => one === title)?.[1] ?? []) as T[]
   const takeOff = (item: SourceItem): void => sayNow(setSource(item, field, null), `No longer from ${name}`, () => void setSource(item, field, name))
-  const menu = (item: SourceItem): RowItem[] => [{ label: 'Open', run: () => open(item) }, { label: `Take off ${quoted(name, 80)}`, run: () => takeOff(item) }]
+  // Its own full menu, with this page's line first.
+  const menu = (item: SourceItem): RowItem[] => [{ label: `Take off ${quoted(name, 80)}`, run: () => takeOff(item) }, 'separator', ...(fullMenu(item.type, item.id, () => open(item)) ?? [{ label: 'Open', run: () => open(item) }])]
   const pick = (list: SourceItem[]) => (id: string): void => open(list.find((one) => one.id === id)!)
   const box = (portrait: string, title: string, icon: React.ReactNode, children: React.ReactNode, count: number, uncounted = false): React.ReactNode => islands?.[title] && (
     <div data-portrait={portrait} className="mt-2 first:mt-0">
