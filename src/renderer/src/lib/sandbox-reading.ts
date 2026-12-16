@@ -3,7 +3,7 @@ import { call } from '@/lib/haligtree'
 import type { SandboxLay } from '../../../main/reading-store'
 
 /**
- * The sandbox's reading shelf: fifteen public-domain books, each the whole book, every chapter in order under its real
+ * The sandbox's reading shelf: sixteen public-domain books, each the whole book, every chapter in order under its real
  * title, made from Project Gutenberg's plain text with its own name and licence cut (scripts/sandbox-books.mjs; the
  * texts are assets/sandbox/books/text/<slug>.json.gz, files fetched only here, while the sandbox is laid down, never
  * part of the window's code), with its real public-domain cover from Wikimedia Commons (assets/sandbox/books, named
@@ -30,6 +30,8 @@ type Book = {
   year: number
   original?: string
   hasCover?: boolean
+  /** A scanned book: its pages are photos (assets/sandbox/books/pictures/<slug>/<date>.webp), with no words in them. */
+  scan?: boolean
 }
 
 const BOOKS: Book[] = [
@@ -37,6 +39,8 @@ const BOOKS: Book[] = [
   { slug: 'dracula', title: 'Dracula', author: 'Bram Stoker', format: 'epub', pages: 418, page: 142, ago: 1, genre: 'Gothic', year: 1897 },
   { slug: 'frankenstein', title: 'Frankenstein', author: 'Mary Shelley', format: 'pdf', pages: 280, page: 61, ago: 3, genre: 'Gothic', year: 1818, original: 'Frankenstein; or, The Modern Prometheus' },
   { slug: 'moby-dick', title: 'Moby-Dick', author: 'Herman Melville', format: 'epub', pages: 635, page: 388, ago: 2, genre: 'Adventure', year: 1851, original: 'Moby-Dick; or, The Whale' },
+  // A scanned comic, its Sunday pages as photos, so the reader offers to read the words on them (the site shows it, 16 Dec).
+  { slug: 'little-nemo', title: 'Little Nemo in Slumberland, 1905', author: 'Winsor McCay', format: 'pdf', pages: 12, page: 3, ago: 4, genre: 'Comics', year: 1905, scan: true },
   { slug: 'leaves-of-grass', title: 'Leaves of Grass', author: 'Walt Whitman', format: 'pdf', pages: 145, page: 12, ago: 6, genre: 'Poetry', year: 1855 },
   // Want to read, one of them with no cover.
   { slug: 'wizard-of-oz', title: 'The Wonderful Wizard of Oz', author: 'L. Frank Baum', format: 'epub', pages: 154, status: 'want', genre: 'Fantasy', year: 1900 },
@@ -57,7 +61,7 @@ const BOOKS: Book[] = [
 
 const COLLECTIONS: [name: string, slugs: string[]][] = [
   ['Gothic and uncanny', ['dracula', 'frankenstein']],
-  ['Picture books', ['alice', 'wizard-of-oz', 'peter-and-wendy', 'grimm-fairy-tales', 'arabian-nights']],
+  ['Picture books', ['alice', 'wizard-of-oz', 'peter-and-wendy', 'grimm-fairy-tales', 'arabian-nights', 'little-nemo']],
   ['Ideas worth arguing with', ['frankenstein', 'zarathustra', 'meditations', 'communist-manifesto']]
 ]
 
@@ -247,11 +251,72 @@ export function pdfOf(book: Pick<Book, 'title' | 'author'>, chapters: Chapter[])
   return { bytes: Uint8Array.from(out, (one) => one.charCodeAt(0)), pages: pages.length }
 }
 
-/** Lays the fifteen books into the sandbox: the files into the book's store, then what the person keeps about each. */
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+
+/**
+ * A scanned book as a PDF: each picture (named by its date, 1905-10-15.webp) a page of its own, the photo filling it
+ * and no words on it, as a scanner makes one, so the reader takes it for a scan. Each page is in the outline under its
+ * date ("15 October 1905"). A PDF holds JPEG, not WEBP, so each is drawn once and saved as a JPEG here.
+ */
+export async function scanPdfOf(book: Pick<Book, 'title' | 'author'>, pictures: Record<string, Uint8Array>): Promise<{ bytes: Uint8Array; pages: number }> {
+  const pages = await Promise.all(Object.keys(pictures).sort().map(async (name) => {
+    const image = await createImageBitmap(new Blob([pictures[name] as BlobPart], { type: 'image/webp' }))
+    const canvas = new OffscreenCanvas(image.width, image.height)
+    canvas.getContext('2d')!.drawImage(image, 0, 0)
+    const jpeg = new Uint8Array(await (await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.82 })).arrayBuffer())
+    const [year, month, day] = name.replace(/\.webp$/, '').split('-').map(Number)
+    return { jpeg, width: image.width, height: image.height, title: `${day} ${MONTHS[month - 1]} ${year}` }
+  }))
+  // Objects: 1 catalog, 2 page tree, 3 info, 4 outline root, then a page, its stream and its picture for each page, then
+  // one outline entry per page.
+  const PAGE = (at: number): number => 5 + at * 3
+  const mark = (at: number): number => PAGE(pages.length) + at
+  const parts: (string | Uint8Array)[][] = [
+    ['<< /Type /Catalog /Pages 2 0 R /Outlines 4 0 R >>'],
+    [`<< /Type /Pages /Kids [${pages.map((_, at) => `${PAGE(at)} 0 R`).join(' ')}] /Count ${pages.length} >>`],
+    [`<< /Title ${pdfName(book.title)} /Author ${pdfName(book.author)} >>`],
+    [`<< /Type /Outlines /First ${mark(0)} 0 R /Last ${mark(pages.length - 1)} 0 R /Count ${pages.length} >>`]
+  ]
+  pages.forEach(({ jpeg, width, height }, at) => {
+    const w = 612
+    const h = Math.round((612 * height) / width)
+    const draw = `q ${w} 0 0 ${h} 0 0 cm /Page Do Q`
+    parts.push([`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Resources << /XObject << /Page ${PAGE(at) + 2} 0 R >> >> /Contents ${PAGE(at) + 1} 0 R >>`])
+    parts.push([`<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`])
+    parts.push([`<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`, jpeg, '\nendstream'])
+  })
+  pages.forEach(({ title }, at) => parts.push([`<< /Title ${pdfName(title)} /Parent 4 0 R${at ? ` /Prev ${mark(at - 1)} 0 R` : ''}${at < pages.length - 1 ? ` /Next ${mark(at + 1)} 0 R` : ''} /Dest [${PAGE(at)} 0 R /Fit] >>`]))
+  // Written as bytes, since the pictures are: every offset counts bytes.
+  const chunks: Uint8Array[] = []
+  let length = 0
+  const put = (one: string | Uint8Array): void => {
+    const bytes = typeof one === 'string' ? bytesOf(one) : one
+    chunks.push(bytes)
+    length += bytes.length
+  }
+  put('%PDF-1.4\n')
+  const at: number[] = []
+  parts.forEach((part, index) => {
+    at.push(length)
+    put(`${index + 1} 0 obj\n`)
+    part.forEach(put)
+    put('\nendobj\n')
+  })
+  const xref = length
+  put(`xref\n0 ${parts.length + 1}\n0000000000 65535 f \n${at.map((one) => `${String(one).padStart(10, '0')} 00000 n \n`).join('')}`)
+  put(`trailer\n<< /Size ${parts.length + 1} /Root 1 0 R /Info 3 0 R >>\nstartxref\n${xref}\n%%EOF\n`)
+  const out = new Uint8Array(length)
+  let from = 0
+  for (const one of chunks) (out.set(one, from), (from += one.length))
+  return { bytes: out, pages: pages.length }
+}
+
+/** Lays the sixteen books into the sandbox: the files into the book's store, then what the person keeps about each. */
 export async function layReadingShelf(): Promise<void> {
   const files = await Promise.all(BOOKS.map(async (book) => {
     const cover = book.hasCover === false ? null : await coverOf(book.slug)
     const chapters = await textOf(book.slug)
+    if (book.scan) return { book, cover, ...(await scanPdfOf(book, await picturesOf(book.slug))) }
     return { book, cover, ...(book.format === 'epub' ? { bytes: epubOf(book, chapters, cover, await picturesOf(book.slug)), pages: null } : pdfOf(book, chapters)) }
   }))
   const made = await call<{ added: { src: string; name: string }[]; met: { src: string; name: string }[] }>('media:add', files.map(({ book, bytes }) => ({ name: `${book.title}.${book.format}`, bytes })))

@@ -99,7 +99,9 @@ try {
   const blank = faces.filter((one) => one.cover !== 'image' && (one.cover !== 'made' || one.white || !one.words.includes(one.title) || one.tall < 40))
   // The three books added for their pictures (16 Dec) each show their edition's real cover, a picture, not a made one.
   const added = ['Peter and Wendy', 'Snowdrop and Other Tales', 'Stories from the Arabian Nights'].map((title) => faces.find((one) => one.title === title))
-  check('Peter and Wendy, Snowdrop and Other Tales and the Arabian Nights stand on the shelf with their real cover pictures', added.every((one) => one?.cover === 'image'), JSON.stringify(added.map((one) => one && { title: one.title, cover: one.cover })))
+  // Little Nemo, a scanned comic the site shows open in the reader, stands there too, its first Sunday page as its cover.
+  added.push(faces.find((one) => one.title === 'Little Nemo in Slumberland, 1905'))
+  check('Peter and Wendy, Snowdrop and Other Tales, the Arabian Nights and Little Nemo stand on the shelf with their real cover pictures', added.every((one) => one?.cover === 'image'), JSON.stringify(added.map((one) => one && { title: one.title, cover: one.cover })))
   check('every cover on the shelf is drawn: its picture, or for a book with none (Meditations) its title and author on a coloured cloth, never a white card', faces.length > 3 && meditations?.cover === 'made' && meditations.words.includes(meditations.by) && /Aurelius/.test(meditations.by) && blank.length === 0, JSON.stringify({ meditations, blank }))
   await wait(800)
 

@@ -7,7 +7,7 @@
 // A book with `art` keeps the pictures of its illustrated edition where they stood, with their captions: the folder
 // also holds pg<n>-h/ (gutenberg.org/cache/epub/<n>/pg<n>-h.zip unpacked), and each picture is saved, at most 1200 px
 // on its long side, as books/pictures/<slug>/<nn>.webp (sips and cwebp, on the Mac that runs this).
-import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync, statSync } from 'node:fs'
+import { readFileSync, readdirSync, writeFileSync, mkdirSync, rmSync, existsSync, statSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { join, dirname } from 'node:path'
 import { execFileSync } from 'node:child_process'
@@ -182,6 +182,30 @@ function place(slug, chapters, pictures) {
   })
   rmSync(tmp, { force: true })
   console.log(`${slug}: ${set.length} of ${pictures.length} pictures placed, ${bytes} bytes`)
+}
+
+// Little Nemo in Slumberland (16 Dec): no text, only its Sunday pages, a scanned book. Each page, from Wikimedia Commons
+// (SOURCES.txt), is books/pictures/little-nemo/<date>.webp, at most 1600 px on its long side, so its lettering reads;
+// its first page is its cover. sandbox-reading.ts makes them a PDF of photos, one page per Sunday, each under its date.
+//   node scripts/sandbox-books.mjs nemo <folder holding <yyyy-mm-dd>.jpg, the Commons originals>
+if (process.argv[2] === 'nemo') {
+  const dir = process.argv[3]
+  const out = join(PICTURES, 'little-nemo')
+  rmSync(out, { recursive: true, force: true })
+  mkdirSync(out, { recursive: true })
+  const tmp = join(tmpdir(), `sandbox-nemo-${process.pid}.png`)
+  let bytes = 0
+  for (const name of readdirSync(dir).filter((one) => /^\d{4}-\d\d-\d\d\.jpe?g$/.test(one)).sort()) {
+    const [, w, h] = /pixelWidth: (\d+)[^]*pixelHeight: (\d+)/.exec(execFileSync('sips', ['-g', 'pixelWidth', '-g', 'pixelHeight', join(dir, name)], { encoding: 'utf8' })).map(Number)
+    execFileSync('sips', [...(Math.max(w, h) > 1600 ? ['-Z', '1600'] : []), '-s', 'format', 'png', join(dir, name), '--out', tmp], { stdio: 'ignore' })
+    execFileSync('cwebp', ['-quiet', '-q', '74', '-m', '6', tmp, '-o', join(out, name.replace(/\.jpe?g$/, '.webp'))])
+    bytes += statSync(join(out, name.replace(/\.jpe?g$/, '.webp'))).size
+  }
+  const first = readdirSync(dir).filter((one) => /^\d{4}-/.test(one)).sort()[0]
+  execFileSync('sips', ['--resampleWidth', '420', '-s', 'format', 'jpeg', '-s', 'formatOptions', '82', join(dir, first), '--out', join(dirname(OUT.replace(/\/$/, '')), 'little-nemo.jpg')], { stdio: 'ignore' })
+  rmSync(tmp, { force: true })
+  console.log(`little-nemo: ${readdirSync(out).length} pages, ${bytes} bytes`)
+  process.exit(0)
 }
 
 mkdirSync(OUT, { recursive: true })
