@@ -178,7 +178,8 @@ try {
     check('a picture’s menu has “Add to sticker shelf”, with its own icon', first.there && first.icon, JSON.stringify(first))
     check('…chosen, a notice says it is kept on the sticker shelf, with Undo', /Kept on your sticker shelf/.test(kept) && /Undo/.test(kept), kept)
     // The shelf, as a person reaches it: “/sticker” on a line of the note.
-    await h.locator('.tiptap.ProseMirror.haligtree-editor p', { hasText: 'What I keep comes back' }).first().click(); await h.keyboard.press('End'); await h.keyboard.press('Enter')
+    // On its first word: the line ends in two links, and a click on one would open it.
+    await h.locator('.tiptap.ProseMirror.haligtree-editor p', { hasText: 'What I keep comes back' }).first().click({ position: { x: 6, y: 8 } }); await h.keyboard.press('End'); await h.keyboard.press('Enter')
     await h.keyboard.type('/sticker', { delay: 20 }); await wait(700); await h.keyboard.press('Enter')
     const shelfOpen = await h.locator('[data-sticker-shelf]').first().waitFor({ timeout: 4000 }).then(() => true, () => false)
     const onShelf = shelfOpen ? await h.evaluate(() => {
