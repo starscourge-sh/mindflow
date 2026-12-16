@@ -4,7 +4,7 @@ import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/p
 import { AttrStep } from "@tiptap/pm/transform"
 import { closeHistory, redoDepth, redoNoScroll, undoDepth, undoNoScroll } from "@tiptap/pm/history"
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view"
-import { useEffect, useRef, useState, useSyncExternalStore } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import { flushSync } from "react-dom"
 import { createRoot, type Root } from "react-dom/client"
 
@@ -643,6 +643,8 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
   const isPicked = usePicked(view, id)
   const outer = useRef<HTMLDivElement>(null)
   const body = useRef<HTMLDivElement>(null)
+  // Drawn part way down a note, it stands at its own pace's place from its first frame (glide).
+  useLayoutEffect(() => void (!view.isDestroyed && glide(view)), [view, sticker?.w, sticker?.y])
   // Pointer over it with Alt held: the copy pointer (copyLook), kept only while it is over.
   const hovering = useRef<(() => void) | null>(null)
   useEffect(() => () => hovering.current?.(), [])
@@ -705,7 +707,7 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
         flight.removeAttribute("data-sticker")
         flight.dataset.stickerFlight = ""
         flight.setAttribute("aria-hidden", "true")
-        Object.assign(flight.style, { position: "fixed", left: `${base.left}px`, top: `${base.top}px`, zIndex: "70", pointerEvents: "none", margin: "0" })
+        Object.assign(flight.style, { position: "fixed", left: `${base.left}px`, top: `${base.top}px`, zIndex: "70", pointerEvents: "none", margin: "0", transform: "" })
         document.body.append(flight)
         // Swapped in the same frame: the one in its pane hides as the one over the window shows, never two, never none.
         element.style.visibility = "hidden"
@@ -796,7 +798,7 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
       if (to == null || !line) return goHome()
       const lineBox = line.getBoundingClientRect()
       const x = Math.round(Math.max(page.left - lineBox.left - box.width * 0.4, Math.min(box.left - lineBox.left, page.right - lineBox.left - box.width * 0.6)))
-      const y = Math.round(box.top - lineBox.top)
+      const y = Math.round(box.top - slipSeen(target, box.top, box.width) - lineBox.top)
       const top = Math.max(0, ...[...(liveOf(target)?.stickers.values() ?? [])].map((one) => one.sticker.z))
       const landed: Sticker = { ...here.sticker, id: newId(), x, y, z: top + 1 }
       const tr = closeHistory(target.state.tr)
@@ -840,7 +842,8 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
       if (to == null || !line) return goHome()
       const lineBox = line.getBoundingClientRect()
       const x = Math.round(Math.max(page.left - lineBox.left - box.width * 0.4, Math.min(box.left - lineBox.left, page.right - lineBox.left - box.width * 0.6)))
-      const y = Math.round(box.top - lineBox.top)
+      // Kept where it is seen, less how far off its place it stands there (glide): let go, it does not move.
+      const y = Math.round(box.top - slipSeen(view, box.top, box.width) - lineBox.top)
       const here = live?.stickers.get(id)
       const same = to === here?.pos
       if (!same) arriving.set(id, "dropped")
@@ -851,6 +854,7 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
         element.style.top = `${y}px`
         element.style.translate = ""
         delete element.dataset.held
+        glide(view)
       }
       if (copying && here) {
         // The copy is the one carried (on top); the first stays where it was. One step, so one Undo takes both back.
@@ -905,7 +909,9 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
       // Let go, it is pressed onto the page as a moved one is: a small lift that settles, and the soft sound.
       setLifted("dropped")
       chime("settled")
-      change(view, id, next)
+      // Its size sets its pace, so its place is put right for the new one: it stays where it is seen.
+      const y = Math.round(sticker.y + slipSeen(view, box.top, sticker.w) - slipSeen(view, box.top, next.w))
+      change(view, id, { ...next, y })
     }
     window.addEventListener("pointermove", move)
     window.addEventListener("pointerup", up)
@@ -984,52 +990,50 @@ function ghosts(view: EditorView): void {
 }
 
 /**
- * A sticker is a cut-out lying on the page, a hair above it: while the page is scrolled it comes along a moment late,
- * and settles where it was stuck as the scrolling stops (the owner, 16 Dec: "a subtle scroll animation on stickies
- * where they kind of glide at a different pace as you scroll"). It trails by a few pixels at most, a larger sticker a
- * little more than a small one (it reads as nearer), and at rest it is exactly where the person put it: it was placed
- * beside or over particular words and must not end up over others. Still while one is carried, and with motion off.
- * Written on each sticker's body, never on the page: nothing else is laid out or drawn again as it moves.
+ * A sticker is a cut-out lying above the page, so it goes by at its own pace as the page is scrolled, faster than the
+ * words for as long as you scroll: a small one by 15%, a large one, which reads as nearer, by up to 40% (the owner, 16 Dec: "they kind of glide at a different pace as you scroll",
+ * and of a first try that only trailed 7px and caught up: "i barely see any glide"). In the middle of the view it is
+ * exactly where it was stuck, and one too near the note's start or end to reach the middle is so at that end: opened at
+ * the top, every sticker in sight stands in its place. Nothing is laid out again: it is the sticker's own `transform`
+ * (its carry is `translate`, its turn is on its body). Still with motion off or Reduce motion.
  */
-const DRIFT = { perPixel: 0.1, most: 7, ease: 0.86 }
-function drift(view: EditorView): () => void {
-  let behind = 0
-  let frame = 0
-  let last: number | null = null
-  let box: Element | null = null
-  const bodies = (): HTMLElement[] => [...view.dom.querySelectorAll<HTMLElement>(".hg-sticker:not([data-held]) > .hg-sticker-body")]
-  const still = (): boolean => document.documentElement.dataset.motion === "off" || matchMedia("(prefers-reduced-motion: reduce)").matches
-  const paint = (): void => {
-    for (const body of bodies()) {
-      const depth = Math.max(0.6, Math.min(1.4, body.offsetWidth / 110))
-      const by = Math.round(behind * depth * 10) / 10
-      body.style.transform = by ? `translateY(${by}px)` : ""
-    }
-  }
-  const tick = (): void => {
-    behind *= DRIFT.ease
-    if (Math.abs(behind) < 0.15) behind = 0
-    paint()
-    frame = behind ? requestAnimationFrame(tick) : 0
-  }
+const paceOf = (wide: number): number => 0.15 + Math.max(0, Math.min(1, (wide - 60) / 240)) * 0.25
+const scrollerOf = (view: EditorView): HTMLElement | null => {
+  for (let at = view.dom.parentElement; at; at = at.parentElement) if (at.scrollHeight > at.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(at).overflowY)) return at
+  return null
+}
+/** How far off its place a sticker stands now, its place's top being `top` on screen (its top: known before its picture is read). */
+const slipAt = (box: HTMLElement | null, top: number, wide: number): number => {
+  if (!box || still()) return 0
+  const inPage = top - box.getBoundingClientRect().top + box.scrollTop
+  const centred = Math.max(0, Math.min(box.scrollHeight - box.clientHeight, inPage - box.clientHeight / 2))
+  return (centred - box.scrollTop) * paceOf(wide)
+}
+/** The same asked from where it is seen: how far off its place a sticker seen with its top at `seen` is. */
+const slipSeen = (view: EditorView, seen: number, wide: number): number => {
+  const box = scrollerOf(view)
+  let slip = 0
+  for (let n = 0; n < 12; n++) slip = slipAt(box, seen - slip, wide)
+  return slip
+}
+const slips = new WeakMap<HTMLElement, number>()
+function glide(view: EditorView, box = scrollerOf(view)): void {
+  const all = [...view.dom.querySelectorAll<HTMLElement>(".hg-sticker:not([data-held])")]
+  // Every one read before any is moved, so the page is worked out once.
+  const to = all.map((one) => Math.round(slipAt(box, one.getBoundingClientRect().top - (slips.get(one) ?? 0), one.offsetWidth) * 10) / 10)
+  all.forEach((one, n) => {
+    if (to[n] === (slips.get(one) ?? 0)) return
+    slips.set(one, to[n])
+    one.style.transform = to[n] ? `translateY(${to[n]}px)` : ""
+  })
+}
+function glides(view: EditorView): () => void {
   const scrolled = (event: Event): void => {
-    const target = event.target instanceof Document ? event.target.scrollingElement : (event.target as Element | null)
-    if (!target || !target.contains(view.dom)) return
-    const top = target.scrollTop
-    const moved = box === target && last != null ? top - last : 0
-    box = target
-    last = top
-    if (!moved || still() || !liveOf(view)?.stickers.size) return
-    // The page went up by `moved`: the sticker stays that much lower for a moment, up to its most.
-    behind = Math.max(-DRIFT.most, Math.min(DRIFT.most, behind + moved * DRIFT.perPixel))
-    if (!frame) frame = requestAnimationFrame(tick)
+    const box = event.target
+    if (box instanceof HTMLElement && box.contains(view.dom) && liveOf(view)?.stickers.size) glide(view, box)
   }
   document.addEventListener("scroll", scrolled, { capture: true, passive: true })
-  return () => {
-    document.removeEventListener("scroll", scrolled, true)
-    cancelAnimationFrame(frame)
-    for (const body of bodies()) body.style.transform = ""
-  }
+  return () => document.removeEventListener("scroll", scrolled, true)
 }
 
 export const Stickers = Extension.create({
@@ -1094,14 +1098,16 @@ export const Stickers = Extension.create({
           const live: Live = { stickers: new Map(), doc: null, listeners: new Set(), view, editor }
           lives.set(view, live)
           notes.add(view)
-          const stopDrift = drift(view)
+          const stopGlide = glides(view)
           return {
             update: (now, was) => {
               if (now.state.doc !== was.doc) refresh(live)
+              // The words above it changed: its place moved on the screen, and how far off it stands with it.
+              if (now.state.doc !== was.doc && live.stickers.size) glide(now)
               if (now.state.selection !== was.selection || now.state.doc !== was.doc) ghosts(now)
             },
             destroy: () => {
-              stopDrift()
+              stopGlide()
               lives.delete(view)
               notes.delete(view)
               for (const one of crossings) if (one.ends.some((end) => end.view === view)) crossings.delete(one)

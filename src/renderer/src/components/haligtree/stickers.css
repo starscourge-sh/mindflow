@@ -16,6 +16,8 @@
   -webkit-user-select: none;
   outline: none;
   transition: opacity 180ms ease;
+  /* Moves at its own pace as the page scrolls (stickers.tsx glide): a layer of its own, its shadow never drawn again. */
+  will-change: transform;
 }
 :root:not([data-light]) .hg-sticker { --hg-edge: #efe9dc; }
 .hg-sticker[data-held] { cursor: grabbing; }

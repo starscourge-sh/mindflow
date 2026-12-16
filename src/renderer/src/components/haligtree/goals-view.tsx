@@ -490,15 +490,18 @@ const sectionsOf = (dated: Item[], today: string): Map<string, string> | undefin
 
 /**
  * The one or two goals that need you now, drawn as cards over the list: the one whose day is nearest, and, in a
- * longer list, the one left longest without a log (never logged counts as the longest). The rest are the list.
+ * longer list, the one left longest without a log, once that is a week or more (never logged: since it was set). Any
+ * shorter and it does not need you: a goal 215 days off, logged six days ago, stood over ones 40 days off (the owner,
+ * 16 Dec: "something is not making sense here"). The rest are the list.
  */
+const QUIET_DAYS = 7
 const needingYou = (open: Item[], today: string): Item[] => {
   const dated = open.filter((one) => one.goalAt)
   if (!dated.length) return []
   const nearest = [...dated].sort((a, b) => a.goalAt!.localeCompare(b.goalAt!))[0]
   if (dated.length < 4) return [nearest]
-  const quiet = (one: Item): number => (one.lastLog ? daysBetween(dayKey(one.lastLog), today) : daysBetween(dayKey(one.createdAt), today) + 10000)
-  const stale = dated.filter((one) => one.id !== nearest.id && daysLeft(one.goalAt!, today) >= 0).sort((a, b) => quiet(b) - quiet(a))[0]
+  const quiet = (one: Item): number => daysBetween(dayKey(one.lastLog ?? one.createdAt), today)
+  const stale = dated.filter((one) => one.id !== nearest.id && daysLeft(one.goalAt!, today) >= 0 && quiet(one) >= QUIET_DAYS).sort((a, b) => quiet(b) - quiet(a))[0]
   return stale ? [nearest, stale] : [nearest]
 }
 
@@ -578,8 +581,8 @@ export function NeedBody({ item, today, quiet, onLog, onAnswer, corner, extra }:
           </span>
         </span>
         {extra}
-        {left >= 0 && (corner !== undefined ? (
-          // The desktop card's foot: the share of time gone and the logs on a line of their own, on the card's one left
+        {left >= 0 && (
+          // The card's foot, on the Goals page and the desktop alike, pinned there so two cards side by side end on one line: the share of time gone and the logs on a line of their own, on the card's one left
           // edge and at the size of the day's line above, then the button. Beside the button in a card 268 points wide
           // inside, the words broke after a hanging “·” and ran to the card's edge (16 Dec). Each phrase is kept whole;
           // where the two do not fit one line the second starts the next, and no dot is drawn at a line's start or end
@@ -590,15 +593,7 @@ export function NeedBody({ item, today, quiet, onLog, onAnswer, corner, extra }:
             </span>
             {log}
           </span>
-        ) : (
-          // Pinned to the card's foot, so two cards side by side end on one line whatever their names.
-          <span data-grow-fade className="mt-auto flex min-w-0 items-center gap-2 pt-1">
-            {log}
-            {/* Each phrase kept whole: on a narrow card the line breaks between them, never inside "of the time gone" (goals at
-                900 wide, 13 Dec). The dot stays at the end of the first line. */}
-            <span data-need-logs className="ml-auto min-w-0 text-right text-xs text-pretty text-muted-foreground tabular-nums"><span className="whitespace-nowrap">{percent(way)} of the time gone{item.clues ? '\u00a0·' : ''}</span>{item.clues ? <> <span className="whitespace-nowrap">{plural(item.clues, 'log')} in {plural(span, 'day')}</span></> : null}</span>
-          </span>
-        ))}
+        )}
     </>
   )
 }
@@ -870,7 +865,7 @@ export function GoalsView({ focus, onOpen }: { focus?: string; onOpen?: (type: s
             </section>
           )}
           {listed.length > 0 && <>
-          {needs.length > 0 && <h3 data-goals-rest className={`list-edge mt-6 ${GOALS_HEAD}`}>Further off</h3>}
+          {needs.length > 0 && <h3 data-goals-rest className={`list-edge mt-6 ${GOALS_HEAD}`}>Your other goals</h3>}
           <NoteList groups={[['', entries]]} density="list" table="nuggets" selected={coming ?? open?.id} cursor={cursor} onCursor={setCursor} onPick={pick} chosen={several.chosen} picking={several.picking} className={`list-edge ${needs.length ? 'mt-0 mb-2' : 'my-2'}`}
             folds={folding.rows ? { ...islandFolds(folding.folds(menuFor, entryOf)), picked: several.chosen, days: false, onNewNote: pick,
               parts: { of: partOf, take: takes, drop: toDay }, places: { said: (place, id) => tabMove(id, place)?.label ?? null, drop: (id, place) => tabMove(id, place)?.run() },
@@ -1817,7 +1812,7 @@ const daysSaid = (n: number): string => (n === 0 ? 'Today' : plural(n, 'day'))
 const daysTyped = (typed: string): number | null => (/^\s*[\d,]+\s*(days?)?\s*$/i.test(typed) ? Number(typed.replace(/\D/g, '')) : null)
 /** One width for every row's days ("9,999 days"), so they stand in one column. */
 const DAYS_WIDTH = '10ch'
-/** The heads over Goals' two parts, "Needs you now" and "Further off": a row of their own in the ink, on the list's ink edge. */
+/** The heads over Goals' two parts, "Needs you now" and "Your other goals": a row of their own in the ink, on the list's ink edge. */
 const GOALS_HEAD = 'px-[calc(var(--list-ink)-var(--list-edge))] pb-2 text-control font-semibold text-foreground'
 
 /**

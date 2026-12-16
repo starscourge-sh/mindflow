@@ -253,28 +253,36 @@ try {
   if (!memory.open) Object.assign(memory, { rows: memoryRows, memorySearch })
   check('“Mnemosyne’s problem”: copied lines with their source and year in the margin column beside them', memory.open && memory.sourced?.some((one) => one.shown && one.beside && /\b(1[0-9]{3}|[0-9]+ BC)\b/.test(one.said)), JSON.stringify(memory))
   check('“Mnemosyne’s problem”: at least two stickers stuck on, a paragraph in the keeper’s hand, and no picture wider than the words', memory.stickers >= 2 && memory.hand >= 1 && (memory.pictures ?? [1e9]).every((width) => width <= memory.column + 1), JSON.stringify(memory))
-  // The owner, 16 Dec: "a subtle scroll animation on stickies where they kind of glide at a different pace as you
-  // scroll". Scrolled, a sticker trails the page by a few pixels and no more; the scrolling over, it is exactly where
-  // it was stuck, to the page, and nothing is left written on it.
-  const stuck = () => h.evaluate(() => {
+  // The owner, 16 Dec: "they kind of glide at a different pace as you scroll", and of a first try that trailed 7px and
+  // caught up, "i barely see any glide". Scrolled through the view, a sticker goes by faster than the words, by 15% to 40% with its size,
+  // and stays there when the scrolling stops; at the note's top it is where it was stuck; carried, it stays where it is let go.
+  const pace = await h.evaluate(async () => {
     const one = document.querySelector('.hg-sticker'); const page = one?.closest('.tiptap')
-    return one && page ? Math.round((one.getBoundingClientRect().top - page.getBoundingClientRect().top) * 10) / 10 : null
+    let box = page?.parentElement
+    while (box && !(box.scrollHeight > box.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement
+    if (!one || !box) return null
+    const settle = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+    const off = () => Math.round((one.getBoundingClientRect().top - page.getBoundingClientRect().top) * 10) / 10
+    box.scrollTop = 0; await settle()
+    const top = off(), seen = []
+    for (let y = 0; y <= 400; y += 100) { box.scrollTop = y; await settle(); seen.push([Math.round(box.scrollTop), off()]) }
+    await new Promise((done) => setTimeout(done, 600))
+    const stays = off() === seen.at(-1)[1]
+    const from = seen.at(0), to = seen.at(-1)
+    return { top, seen, stays, faster: Math.round(((from[1] - to[1]) / (to[0] - from[0])) * 100) / 100, box: one.getBoundingClientRect().toJSON() }
   })
-  const atRest = await stuck()
-  const words = await h.locator('.hg-sticker').first().boundingBox()
-  if (words) await h.mouse.move(words.x + 300, words.y + 120)
-  await h.evaluate(() => {
-    window.__drift = []
-    const read = () => { const body = document.querySelector('.hg-sticker > .hg-sticker-body'); if (!body || window.__drift.length > 90) return; window.__drift.push(new DOMMatrixReadOnly(getComputedStyle(body).transform).m42); requestAnimationFrame(read) }
-    requestAnimationFrame(read)
-  })
-  for (let n = 0; n < 6; n++) { await h.mouse.wheel(0, 60); await wait(30) }
-  await wait(1500)
-  const trail = await h.evaluate(() => ({ most: Math.max(...window.__drift.map(Math.abs)), last: window.__drift.at(-1), frames: window.__drift.length, seen: window.__drift.filter((_, at) => at % 4 === 0).map((one) => Math.round(one * 10) / 10).join(' '), left: document.querySelector('.hg-sticker > .hg-sticker-body')?.style.transform ?? null }))
-  const back = await stuck()
-  check('scrolled, a sticker trails the page by 1 to 10px, and comes to rest exactly where it was stuck, nothing left written on it',
-    trail.frames > 20 && trail.most >= 1 && trail.most <= 10 && trail.last === 0 && trail.left === '' && atRest != null && Math.abs(back - atRest) <= 0.5, JSON.stringify({ trail, atRest, back }))
-  await h.mouse.wheel(0, -360); await wait(900)
+  // Its own full pace begins once the scroll passes the point that puts it mid-view, so over these steps it is less than 40%.
+  check('scrolled, a sticker goes by at its own pace, faster than the words, and stays where that leaves it', !!pace && pace.faster >= 0.1 && pace.faster <= 0.42 && pace.stays, JSON.stringify(pace))
+  const held = h.locator('.hg-sticker').first()
+  const heldAt = await held.boundingBox()
+  if (heldAt) {
+    const at = { x: heldAt.x + heldAt.width / 2, y: heldAt.y + heldAt.height / 2 }
+    await h.mouse.move(at.x, at.y); await h.mouse.down(); await h.mouse.move(at.x + 20, at.y + 30, { steps: 6 }); await wait(80); await h.mouse.up(); await wait(900)
+    const landed = await h.locator('.hg-sticker').evaluateAll((all, want) => Math.min(...all.map((one) => { const r = one.getBoundingClientRect(); return Math.hypot(r.x - want.x, r.y - want.y) })), { x: heldAt.x + 20, y: heldAt.y + 30 })
+    check('carried part way down a note, a sticker stays where it is let go', landed <= 3, `${landed.toFixed(1)}px off`)
+    await h.keyboard.press('Meta+z'); await wait(500)
+  } else check('carried part way down a note, a sticker stays where it is let go', false, 'no sticker in view')
+  await h.evaluate(() => { for (const one of document.querySelectorAll('*')) if (one.scrollTop > 0 && one.querySelector('.tiptap')) one.scrollTop = 0 }); await wait(500)
   // Right-clicked, a sticker's own menu opens and no other: the text block's under it opened too, one over the other
   // (the owner, 16 Dec: "wat the heck? is it because its a gif").
   {
@@ -616,6 +624,16 @@ try {
     const folded = await width()
     check('the Sandbox pill opens under the pointer, stays open a moment after the pointer slips off, then folds', opened > rest + 40 && slipped >= opened - 2 && folded <= rest + 2, JSON.stringify({ rest, opened, slipped, folded }))
   }
+  // Goals: a card says “Needs you now” only for the nearest day or a week without a log, and no line ends in a hanging dot
+  // (the owner, 16 Dec, of one 215 days off and logged 6 days ago over ones 40 days off: "something is not making sense here").
+  await h.keyboard.press('Escape'); await c.go('goals'); await wait(1200)
+  const goals = await h.evaluate(() => ({
+    cards: [...document.querySelectorAll('[data-need-card]')].map((one) => one.innerText.replace(/\s+/g, ' ')),
+    rest: document.querySelector('[data-goals-rest]')?.textContent ?? null,
+    dots: [...document.querySelectorAll('[data-need-logs]')].filter((one) => /·\s*(\n|$)/.test(one.innerText)).length
+  }))
+  await h.screenshot({ path: `${process.env.QA_SHOTS ?? '/tmp'}/goals-page.png` })
+  check('Goals: only the nearest day, or a week or more without a log, needs you now; the rest are “Your other goals”', goals.cards.length > 0 && /Nearest day|Its day has passed/.test(goals.cards[0]) && goals.cards.slice(1).every((one) => Number(/No log for (\d+) day/.exec(one)?.[1] ?? 0) >= 7 || /Not logged yet/.test(one)) && goals.rest === 'Your other goals' && goals.dots === 0, JSON.stringify(goals))
   check('no page errors', errors.length === 0, errors.join(' | ').slice(0, 300))
 } finally {
   await c.close()
