@@ -116,7 +116,7 @@ export async function sandbox({ width = 1000, height = 700, seeded = true, at, w
   }
   // With the first two lines of where it was thrown, so a failure names the code, not only the message.
   // Said where it happens too, so the log shows which step threw it.
-  h.on('pageerror', (e) => { const said = 'PAGEERROR ' + e.message + ' @ ' + (e.stack ?? '').split('\n').slice(1, 3).map((line) => line.trim()).join(' < '); errors.push(said); console.log(`  (${said.slice(0, 200)})`) })
+  h.on('pageerror', (e) => { const said = 'PAGEERROR ' + e.message + ' @ ' + (e.stack ?? '').split('\n').slice(1, 9).map((line) => line.trim()).join(' < '); errors.push(said); console.log(`  (${said.slice(0, 1200)})`) })
   // A resource that failed says which one (its address), so a red names what was missing. A copy of a real book holds
   // its databases only, never its pictures (qa/README.md, the book shelf): a picture of that book not found is the
   // copy's, not the app's, and is left out.
