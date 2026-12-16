@@ -466,3 +466,65 @@ function part(row: HTMLElement, by: number): void {
   for (let at: HTMLElement = row; at.parentElement && at !== scroller && at !== document.body; at = at.parentElement)
     for (let next = at.nextElementSibling; next; next = next.nextElementSibling) if (next instanceof HTMLElement) ride('translate', next, -by, 0)
 }
+
+/**
+ * Rows a move takes out of their place in the frame it is let go (haligtree.ts `landing`): each fades where it stood
+ * while the rows after it close up, never simply gone (the owner, 16 Dec: "it first disappears"). Told before the move
+ * is drawn, by what each row stands for (`data-id`, a sidebar row's `data-side-thing`); a row that stays where it is
+ * (a list that still holds it, a move refused) is left be. Motion off or Reduce motion: simply gone, and the rows
+ * simply there, as every room here (a copy fading over the row that jumped into its place read as two at once).
+ */
+export function leaveFading(ids: string[]): void {
+  if (still() || !ids.length) return
+  const want = new Set(ids)
+  const found = [...document.querySelectorAll<HTMLElement>('[data-id], [data-side-thing]')]
+    .filter((one) => want.has(one.dataset.id ?? one.dataset.sideThing ?? '') && !one.closest('[data-split-card], [data-crumple]') && one.getClientRects().length)
+  // The outermost of each: a list wraps its row's button in a box with the same name.
+  const rows = found.filter((one) => !found.some((other) => other !== one && other.contains(one)))
+  if (!rows.length) return
+  const going = rows.map((row) => {
+    const scroller = scrollerOf(row)
+    // Beside what scrolls the list, not in it: what closes the room counts the rows in it, and a copy there would be one.
+    const into = (scroller ?? row.parentElement)?.parentElement ?? document.body
+    const name = row.dataset.id ? `[data-id="${CSS.escape(row.dataset.id)}"]` : `[data-side-thing="${CSS.escape(row.dataset.sideThing ?? '')}"]`
+    return { row, name, box: row.parentElement, into, place: row.getBoundingClientRect(), copy: copyOf(row), room: keepRoom(row), shown: false }
+  })
+  for (const one of going) one.room?.close()
+  const watch = new MutationObserver(() => {
+    for (const one of going) {
+      if (one.shown || one.row.isConnected) continue
+      one.shown = true
+      // Drawn afresh in the same place (a list that draws its rows anew): it never left.
+      if (one.box?.isConnected && one.box.querySelector(one.name)) continue
+      show(one.copy, one.into, one.place)
+    }
+    if (going.every((one) => one.shown)) stop()
+  })
+  // Not a wait for anything: only so the page is not watched for ever for rows that stayed.
+  const giveUp = setTimeout(() => stop(), LATEST)
+  const stop = (): void => (watch.disconnect(), clearTimeout(giveUp))
+  watch.observe(document.body, { childList: true, subtree: true })
+}
+
+/** A row's look, with nothing that names it: no list, test or carry finds it as the row. */
+function copyOf(row: HTMLElement): HTMLElement {
+  const copy = row.cloneNode(true) as HTMLElement
+  for (const one of [copy, ...copy.querySelectorAll<HTMLElement>('*')])
+    for (const name of [...one.getAttributeNames()]) if (name === 'id' || name.startsWith('data-') || name.startsWith('aria-')) one.removeAttribute(name)
+  const style = getComputedStyle(row)
+  Object.assign(copy.style, { color: style.color, font: style.font, letterSpacing: style.letterSpacing, margin: '0', transform: 'none', translate: 'none', transition: 'none' })
+  copy.setAttribute('data-crumple', '')
+  copy.setAttribute('aria-hidden', 'true')
+  copy.inert = true
+  return copy
+}
+
+/** The copy where the row stood, on top, fading out on the rows' clock, then gone. */
+function show(copy: HTMLElement, into: HTMLElement, place: DOMRect): void {
+  Object.assign(copy.style, { position: 'fixed', left: `${place.left}px`, top: `${place.top}px`, width: `${place.width}px`, height: `${place.height}px`, zIndex: '5', pointerEvents: 'none', boxSizing: 'border-box' })
+  into.appendChild(copy)
+  // Inside a box that moves or is filtered, fixed is laid out from that box: set back by however far it is off.
+  const now = copy.getBoundingClientRect()
+  if (Math.abs(now.left - place.left) > 0.5 || Math.abs(now.top - place.top) > 0.5) Object.assign(copy.style, { left: `${2 * place.left - now.left}px`, top: `${2 * place.top - now.top}px` })
+  copy.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ROOM_MS, easing: ROOM_EASE, fill: 'forwards' }).finished.then(() => copy.remove(), () => copy.remove())
+}

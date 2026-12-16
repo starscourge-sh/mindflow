@@ -466,7 +466,7 @@ try {
   const drag = async (from, to, watch) => {
     // Writing's row at the sidebar's top first: with Journal's Week, Month and Year and the rest above it, the page
     // under Thesis sat under the sidebar's foot, and the press opened the book's menu instead of carrying it.
-    await writingRow().evaluate((el) => el.scrollIntoView({ block: 'start' }))
+    if (!watch?.stay) await writingRow().evaluate((el) => el.scrollIntoView({ block: 'start' }))
     await wait(300)
     const a = await from.boundingBox()
     const b = await to.boundingBox()
@@ -483,13 +483,16 @@ try {
     if (shots) await h.screenshot({ path: `${shots}/tree-drag-${to === unfiledRow ? 'out' : 'across'}.png` })
     // Every frame from here, read where the page's row stands (under which folder) and whether the notice is up: at most
     // 240 frames, then the watch stops itself.
-    if (watch) await h.evaluate(({ id, from: was, to: into }) => {
+    // `there` and `here` (CSS): where it goes and where it was, when the two are not folders of the tree.
+    if (watch) await h.evaluate(({ id, from: was, to: into, there, here }) => {
       const frames = (window.__landing = [])
       let dropped = false
       window.addEventListener('pointerup', () => void (dropped = true), { capture: true, once: true })
       const look = () => {
         const under = [...document.querySelectorAll(`aside [data-side-thing="${id}"]`)].map((one) => one.closest('[data-folder-group]')?.getAttribute('data-folder-group') ?? 'loose')
-        frames.push({ dropped, into: under.includes(into), was: under.includes(was), toast: [...document.querySelectorAll('[role="status"]')].some((one) => /Moved/.test(one.textContent ?? '')) })
+        const toast = [...document.querySelectorAll('[role="status"]')].some((one) => /Moved|Favorites/.test(one.textContent ?? ''))
+        if (there) frames.push({ dropped, into: !!document.querySelector(there), was: !!here && !!document.querySelector(here), toast })
+        else frames.push({ dropped, into: under.includes(into), was: under.includes(was), toast })
         if (frames.length < 240) requestAnimationFrame(look)
       }
       requestAnimationFrame(look)
@@ -526,6 +529,45 @@ try {
   check('carried onto Writing\'s row, it leaves every folder', await until(async () => (await folderOfPage()) === null), JSON.stringify(await folderOfPage()))
   await h.keyboard.press('Meta+z')
   check('⌘Z puts it back in its folder', await until(async () => (await folderOfPage()) === reading.id), JSON.stringify(await folderOfPage()))
+
+  // The owner, 16 Dec, of every drop ("it first disappears, then i see the toast ... and then i see it pop in"): an Inbox
+  // note carried onto a folder in the sidebar, and a note carried onto Favorites, are at their new place in the first
+  // frame after the drop, and never missing from both places in between. Read every frame from the drop, as above.
+  const landed = (frames, where, from) => {
+    const after = frames.filter((one) => one.dropped)
+    const at = (one) => (one ? `${one.into ? `in ${where}` : `not in ${where}`}${from ? `, ${one.was ? `still in ${from}` : `out of ${from}`}` : ''}${one.toast ? ', notice up' : ''}` : 'no frame after the drop')
+    const lost = after.findIndex((one) => !one.into && !one.was)
+    return { first: at(after[0]), firstOk: !!after[0]?.into && !after[0].was, lost: lost < 0 ? null : `frame ${lost + 1} of ${after.length}: ${at(after[lost])}`, count: after.length }
+  }
+  {
+    await c.go('inbox')
+    await wait(600)
+    const inboxRow = h.locator('[data-page="inbox"] button[data-row][data-type="capture"]').first()
+    const note = await inboxRow.getAttribute('data-id')
+    const inFolder = async () => (await c.v('folders:of', 'captures'))[note] ?? null
+    await drag(h.locator(`[data-page="inbox"] button[data-row][data-id="${note}"]`), h.locator(`[data-side-folder="${reading.id}"]`), { id: note, there: `aside [data-folder-group="${reading.id}"] [data-side-thing="${note}"]`, here: `[data-page="inbox"] [data-id="${note}"]` })
+    check('an Inbox note carried onto a folder in the sidebar goes into it', await until(async () => (await inFolder()) === reading.id), JSON.stringify(await inFolder()))
+    const got = landed(await h.evaluate(() => window.__landing ?? []), 'Reading list', 'the Inbox')
+    check('the frame after the drop shows the note under Reading list in the sidebar, out of the Inbox', got.firstOk, got.first)
+    check('in no frame after the drop is the note in neither place, before or after the notice', got.count > 0 && !got.lost, got.lost ?? `${got.count} frames`)
+    await h.keyboard.press('Meta+z')
+    check('⌘Z takes it out of the folder, back to the Inbox', await until(async () => (await inFolder()) === null && (await h.locator(`[data-page="inbox"] [data-id="${note}"]`).count()) > 0))
+    // Favorites drawn with a row in it first, another note kept there from its menu as a person would, then the note carried on.
+    const other = await h.locator(`[data-page="inbox"] button[data-row][data-type="capture"]:not([data-id="${note}"])`).first().getAttribute('data-id')
+    await menu(h.locator(`[data-page="inbox"] button[data-row][data-id="${other}"]`), 'Add to Favorites')
+    const favorites = h.locator('aside [data-side-drop="pinned"]').first()
+    check('a note kept in Favorites from its menu draws Favorites', await until(async () => (await favorites.count()) > 0 && !!(await favorites.boundingBox())?.height))
+    await favorites.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    const pinned = async () => (await c.v('pins')).some((one) => one.id === note)
+    await drag(h.locator(`[data-page="inbox"] button[data-row][data-id="${note}"]`), favorites, { id: note, there: `aside [data-side-drop="pinned"] [data-drag-open="capture:${note}"]`, stay: true })
+    check('the note carried onto Favorites is kept there', await until(pinned))
+    const fav = landed(await h.evaluate(() => window.__landing ?? []), 'Favorites')
+    check('the frame after the drop shows the note in Favorites', fav.firstOk, fav.first)
+    check('and it stays there in every frame after, before or after the notice', fav.count > 0 && !fav.lost, fav.lost ?? `${fav.count} frames`)
+    // Both out of Favorites again, by their menus, for the rest of the walk.
+    for (const id of [note, other]) await menu(h.locator(`[data-page="inbox"] button[data-row][data-id="${id}"]`), 'Remove from Favorites')
+    check('both taken out of Favorites again', await until(async () => !(await c.v('pins')).some((one) => one.id === note || one.id === other)))
+  }
 
   // Carried from under its folder in the sidebar onto "Open on the right", it opens there in its folder's page, as a click
   // on it does: it opened in Everything, with the Inbox's tidy and tasks beside it (the owner, 14 Dec: "why does it seem
