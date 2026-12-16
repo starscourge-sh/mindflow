@@ -739,6 +739,15 @@ try {
     })
     check("Journal › Year: each month once, as the strokes' own words, this month's carrying its name; no list of months under the year",
       once.now === 1 && once.inStrokes && once.months === 12 && once.list === 0 && once.named.includes('The month of the move'), JSON.stringify(once))
+    // The name is read whole: it took only its own month's width and read "The mo…" under December beside an empty row.
+    const nameCut = await h.evaluate(() => {
+      const name = document.querySelector('[data-year-marks] [data-year-month-name]')
+      const row = name?.closest('[data-year-month-row]')
+      if (!name || !row) return null
+      const [n, r] = [name.getBoundingClientRect(), row.getBoundingClientRect()]
+      return { needs: name.scrollWidth, has: name.clientWidth, inRow: n.left >= r.left - 1 && n.right <= r.right + 1, left: Math.round(n.left - r.left), right: Math.round(r.right - n.right) }
+    })
+    check("Journal › Year: the month's name under the strokes is whole, not cut, and inside the row", !!nameCut && nameCut.needs <= nameCut.has && nameCut.inRow, JSON.stringify(nameCut))
     // The forty questions under the fold: the round ↓ shows, clear of the switch; pressed, the page goes down a screenful
     // at a time, and at the foot it goes.
     const yearCue = await pageCue()
