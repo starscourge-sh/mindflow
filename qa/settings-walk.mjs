@@ -224,7 +224,7 @@ try {
   // use"): the one just worn now reads a time, and one never put on reads "never worn".
   const wornLines = await h.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-theme-tile]')].map((one) => [one.getAttribute('data-theme-tile'), one.querySelector('[data-theme-worn]')?.textContent ?? ''])))
   const unworn = Object.keys(wornLines).find((one) => one !== first && one !== other)
-  check(`…the "${other}" tile now says how long it was worn, and "${unworn}", never put on, says "never worn"`, /^worn (under 1 min|\d+ (min|h|d))$/.test(worn[other]) && worn[unworn] === 'never worn', JSON.stringify({ [other]: worn[other], [unworn]: worn[unworn] }))
+  check(`…the "${other}" tile now says how long it was worn, and "${unworn}", never put on, says "never worn"`, /^worn (under 1 min|\d+ (min|h|d))$/.test(wornLines[other]) && wornLines[unworn] === 'never worn', JSON.stringify({ [other]: wornLines[other], [unworn]: wornLines[unworn] }))
   await openNote()
   const back = await ink()
   check(`…the "${first}" tile again, and the note is as it was`, back.bg === before.bg && back.text === before.text, JSON.stringify({ before, back }))

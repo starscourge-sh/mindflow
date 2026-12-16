@@ -424,7 +424,8 @@ try {
     const find = (items) => { for (const item of items) { if (item.label === 'Settings…') return item; const deeper = item.submenu && find(item.submenu.items); if (deeper) return deeper } }
     find(Menu.getApplicationMenu()?.items ?? [])?.click()
   })
-  if (await waitFor(() => reviewPart.count().then((n) => n === 1), 8000)) await reviewPart.click()
+  const writingAgain = h.locator('[data-section="Writing"]').first()
+  if (await waitFor(() => writingAgain.count().then((n) => n === 1), 8000)) await writingAgain.click()
   const forMe = h.locator('[data-setting-title="Set the genre for me"] [role="switch"]').first()
   const forMeThere = await waitFor(() => forMe.count().then((n) => n === 1), 8000)
   check('Settings has “Set the genre for me”, off to start, under the suggestion', forMeThere && (await forMe.getAttribute('aria-checked')) === 'false', JSON.stringify({ forMeThere }))
