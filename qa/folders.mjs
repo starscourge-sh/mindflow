@@ -698,6 +698,7 @@ try {
   check('⌘Z puts the look back', await until(async () => (await lookNow()) === lookBefore), await lookNow())
   await bookButton.click(); await wait(400)
   await h.locator('[data-look-pick="notes"]').click().catch(() => h.keyboard.press('Escape')); await wait(900)
+  if (await h.locator('[role="menu"]').count()) { await h.keyboard.press('Escape'); await wait(300) }
   check('Notes first is on, its sidebar Writing\'s tree to start', await until(async () => (await lookNow()) === 'notes' && (await h.locator('aside [data-side-tab-tree][data-side-view="tree"]').count()) === 1))
   // Writing as its list, from the sidebar's own right-click: the menu's "Writing as" pair.
   // The panel runs past the window's foot with a long tree: scrolled to its end, as a person scrolls, and right-clicked
@@ -707,7 +708,9 @@ try {
   const pbox = await panel.boundingBox()
   if (pbox) await h.mouse.click(pbox.x + pbox.width / 2, pbox.y + pbox.height - 8, { button: 'right' })
   await wait(400)
-  await h.locator('[data-menu-pair="Writing as"] [data-pair-pick="List"]').click().catch(() => h.keyboard.press('Escape')); await wait(1000)
+  await h.locator('[data-menu-pair="Writing as"] [data-pair-pick="List"]').click().catch(() => {}); await wait(1000)
+  // The menu stays open for the next change (the owner, 16 Dec); Esc puts it away.
+  if (await h.locator('[data-slot="context-menu-content"]').count()) { await h.keyboard.press('Escape'); await wait(300) }
   const listRows = h.locator('aside [data-side-list] button[data-row][data-id]')
   const listed = h.locator('aside [data-side-list] [data-folder-open], aside [data-side-list] button[data-row][data-id]')
   check('"List" turns the sidebar\'s Writing into its list', await until(async () => (await h.locator('aside [data-side-tab-tree][data-side-view="list"]').count()) === 1 && (await listed.count()) > 2), String(await listed.count()))
@@ -825,7 +828,8 @@ try {
   const menuText = (await h.locator('[role="menu"]').last().innerText().catch(() => '')) ?? ''
   check('the List\'s right-click holds New page, New folder, Sort and "Writing as"', ['New page', 'New folder', 'Sort', 'Search in Writing'].every((word) => menuText.includes(word)) && (await h.locator('[data-menu-pair="Writing as"] [data-pair-pick="Tree"]').count()) === 1, menuText.replace(/\s+/g, ' ').slice(0, 160) + ` under: ${underClick}`)
   await shot('sidebar-writing-list')
-  await h.locator('[data-menu-pair="Writing as"] [data-pair-pick="Tree"]').click().catch(() => h.keyboard.press('Escape')); await wait(800)
+  await h.locator('[data-menu-pair="Writing as"] [data-pair-pick="Tree"]').click().catch(() => {}); await wait(800)
+  if (await h.locator('[data-slot="context-menu-content"]').count()) { await h.keyboard.press('Escape'); await wait(300) }
   check('"Tree" there brings Writing\'s file tree back', await until(async () => (await h.locator('aside [data-side-tab-tree][data-side-view="tree"]').count()) === 1))
   if (lookBefore !== 'notes') { await bookButton.click(); await wait(400); await h.locator(`[data-look-pick="${lookBefore}"]`).click().catch(() => h.keyboard.press('Escape')); await wait(800) }
 
