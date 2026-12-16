@@ -445,6 +445,26 @@ try {
   check('columns with pictures: each picture fits its column', cols.length === 2 && cols.every((one) => one.img > 0 && one.inside), JSON.stringify(cols))
   await shot('columns-pictures')
 
+  // Apple's Look Up badge on a picked picture (main/look-up.ts, Mac only). Apple's badge and panel are a native view
+  // over the page, which no probe can see (page.screenshot draws the page alone) and which Apple fills from its own
+  // servers, which a test run never reaches: under test the bridge keeps each ask instead (globalThis.lookUpAsked).
+  // An everyday user clicks the second picture: the bridge is asked with that picture's own file and the place it is
+  // drawn; a click back in the words takes the badge away.
+  const lookUps = () => c.electron.evaluate(() => globalThis.lookUpAsked?.slice() ?? null)
+  const lookBefore = (await lookUps())?.length ?? 0
+  const lookPic = await h.locator(`${sel} .mf-column img`).nth(1)
+  await lookPic.click(); await wait(600)
+  const want = await lookPic.evaluate((img) => { const r = img.getBoundingClientRect(); return { name: img.getAttribute('src').split('?')[0].split('/').pop(), x: r.x, y: r.y, width: r.width } })
+  const zoom = await c.electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().includes('view=home'))?.webContents.getZoomFactor() ?? 1)
+  const lookedUp = ((await lookUps()) ?? []).slice(lookBefore).find((one) => one.file)
+  const nearBy = (a, b) => Math.abs(a - b) < 2
+  check('Look Up: a picked picture asks for Apple\'s badge with its own file and where it is drawn (zoom included)', process.platform !== 'darwin' ? !lookedUp
+    : !!lookedUp && lookedUp.file.endsWith(want.name) && !lookedUp.open && nearBy(lookedUp.picture.x, want.x * zoom) && nearBy(lookedUp.picture.y, want.y * zoom) && nearBy(lookedUp.picture.width, want.width * zoom),
+    JSON.stringify({ lookedUp, want, zoom }))
+  await h.locator(`${sel} p`, { hasText: 'Two pictures side by side.' }).first().click(); await wait(400)
+  const lookAfter = ((await lookUps()) ?? []).slice(lookBefore)
+  check('Look Up: a click back in the words takes the badge away', process.platform !== 'darwin' || lookAfter.at(-1)?.hide === true, JSON.stringify(lookAfter.slice(-2)))
+
   // A programmer reading a long source file kept as a note (the owner, 12 Dec: "crazy that i feel im seeing 3
   // different scrollers when scrolling long files"): a few headings round a 700-line code block with long lines,
   // Relative line numbers on, scrolled with the wheel. The right edge shows ONE thing that says where you are: the
