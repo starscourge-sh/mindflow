@@ -190,17 +190,17 @@ export async function binDrop(h, check, from) {
   // Picked up and rested where it is, well away from the Bin: the Bin is already a place.
   await to(grab.x + 6, grab.y + 14); await wait(350)
   const up = await look()
-  check('First-timer: the moment a page is picked up, the Bin at the sidebar\'s foot is a place: a well 44px tall or more that says “Bin”, its ink quiet, the icons it stands over faded out of its way',
-    !!up.well && up.well.h >= 44 && up.well.shown > 0.9 && up.says === 'Bin' && up.beside.length > 0 && up.beside.every((one) => one < 0.1), JSON.stringify({ well: up.well, says: up.says, ink: up.ink, beside: up.beside }))
+  check('First-timer: the moment a page is picked up, the Bin at the sidebar\'s foot is a place: a well 44px tall or more and wider than its words (120px or more) that says “Bin”, the icons it stands over faded out under it',
+    !!up.well && up.well.h >= 44 && up.well.w >= 120 && up.well.shown > 0.9 && up.says === 'Bin' && up.beside.length > 0 && up.beside.every((one) => one < 0.1), JSON.stringify({ well: up.well, says: up.says, ink: up.ink, beside: up.beside }))
   // Onto it: over the well's middle, a little right of its icon.
   const well = up.well ?? { left: bin.x, top: bin.y - 10, w: 80, h: 44 }
   const on = { x: well.left + Math.min(60, well.w * 0.6), y: well.top + well.h / 2 }
   await to(on.x, on.y - 90); await to(on.x, on.y); await wait(450)
   const armed = await look()
   const rounded = armed.behind.every((one) => one.h >= 44 && one.w >= 44 && one.radius >= 10)
-  check('First-timer: with the hand on the well it says “Move to the Bin” in the Bin\'s red, and nothing filled lies behind its icon: only the rounded well itself, the same paper as before, the small icon under it neither filled nor swollen',
-    armed.says === 'Move to the Bin' && armed.ink !== up.ink && armed.paper === up.paper && armed.behind.length >= 1 && rounded && !!armed.small && !armed.small.filled && (armed.small.scale === 'none' || armed.small.scale === '1'),
-    JSON.stringify({ says: armed.says, ink: `${up.ink} > ${armed.ink}`, paper: `${up.paper} > ${armed.paper}`, behind: armed.behind, small: armed.small }))
+  check('First-timer: with the hand on the well it says “Move to the Bin” in the Bin\'s red, and nothing filled lies behind its icon: only the rounded well itself, the same paper and the same size as before, the small icon under it neither filled nor swollen',
+    armed.says === 'Move to the Bin' && armed.ink !== up.ink && armed.paper === up.paper && Math.abs((armed.well?.w ?? 0) - (up.well?.w ?? 0)) <= 12 && armed.behind.length >= 1 && rounded && !!armed.small && !armed.small.filled && (armed.small.scale === 'none' || armed.small.scale === '1'),
+    JSON.stringify({ says: armed.says, ink: `${up.ink} > ${armed.ink}`, paper: `${up.paper} > ${armed.paper}`, wide: `${up.well?.w} > ${armed.well?.w}`, behind: armed.behind, small: armed.small }))
   check('First-timer: on the well the card is docked over its mouth as a small tile that still reads (its title, 150px wide or more, drawn at 70 to 90% of its size, its foot at the well\'s lip), and says nothing itself: the well says it',
     !!armed.card && armed.card.split && armed.card.size >= 0.7 && armed.card.size <= 0.9 && armed.card.w >= 150 && armed.card.title.length > 0 && armed.card.words === '' && Math.abs(armed.card.bottom - well.top) <= 24,
     JSON.stringify({ inHand: up.card, docked: armed.card, well }))
@@ -225,7 +225,7 @@ export async function binDrop(h, check, from) {
   await film
   const frames = await h.evaluate(() => ((window.__binSeen.on = false), window.__binSeen.frames))
   // Between any two pictures 50 ms apart: the well's edges and the card (past what the hand itself moved) go a glide's
-  // step at the most. A jump is the whole way in one: the well's words grow it by some 80px, the card docks from 50px or more.
+  // step at the most. A jump is the whole way in one: the well grows some 60px out of its icon, the card docks from 50px or more.
   let wellStep = 0, cardStep = 0, wellAt = '', cardAt = ''
   for (let i = 0, j = 0; i < frames.length; i++) {
     while (j < frames.length - 1 && frames[j].t - frames[i].t < 50) j++

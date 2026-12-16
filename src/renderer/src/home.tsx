@@ -3637,7 +3637,7 @@ export function Home(): React.JSX.Element {
         {/* One row at the foot, the way Notion keeps its workspace menu: Settings,
             Safe mode, Blurring, the keys and the tour wait behind Haligtree's name.
             Safe mode on still shows, since a quiet box should say why. */}
-        <div className={`mx-2 mb-2 flex shrink-0 items-center gap-1 border-t pt-2 ${narrow ? 'flex-col' : ''}`}>
+        <div data-foot="" className={`mx-2 mb-2 flex shrink-0 items-center gap-1 border-t pt-2 ${narrow ? 'flex-col' : ''}`}>
           {/* A book's own menu (its colour, its name, its place in Settings), opened where it was right-clicked: on
               its row in the menu below, which shuts as this opens, or on the book's name here. Held by a point of
               its own, so the menu below can go without taking it along. */}

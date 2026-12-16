@@ -5326,13 +5326,13 @@ aside[data-side-on='window'][data-book-tint] {
 }
 
 /* The Bin at the sidebar's foot while something it takes is carried (split-drop.tsx BinWell): the Bin makes itself a
-   place, a well with its name that grows out of the icon and stands over the foot. The icon under it and the two beside
-   it fade out of its way and the book's name steps back, so nothing else at the foot asks to be looked at; all come back
-   as the well goes. The small icon swelled over a red square before, which read as an alarm on a target too small to
-   hit (the owner, 16 Dec: "does not look nor feel premium AT ALL"). No fill is ever laid behind the icon. */
+   place, a well with its name that grows out of its icon and stands over the whole foot, a row of the sidebar. What it
+   stands over (the book's name, the Bin's own small icon and the two beside it) fades out under it as it comes, so
+   nothing else at the foot asks to be looked at, and comes back as it goes. The small icon swelled over a red square
+   before, which read as an alarm on a target too small to hit (the owner, 16 Dec: "does not look nor feel premium AT
+   ALL"). No fill is ever laid behind the icon. */
 [data-side-foot], [data-foot-book] { transition: opacity 140ms var(--mf-ease), color 100ms var(--mf-ease), background-color 100ms var(--mf-ease), scale 100ms var(--mf-ease); }
-:root[data-bin-open] [data-side-foot] { opacity: 0; }
-:root[data-bin-open] [data-foot-book] { opacity: 0.35; }
+:root[data-bin-open] :is([data-side-foot], [data-foot-book]) { opacity: 0; }
 /* The well's lid lifts with the hand's nearness (--bin-t, sprung in split-drop.tsx: 0 far off, 1 on it, a little under 0
    as it claps shut on what was let go). */
 [data-bin-well] :is(.trash-lid-upper, .trash-lid-lower) {

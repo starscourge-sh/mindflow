@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { gatherTag, keepIn, type FolderKind } from '@/lib/folders'
 import { moveToProject } from '@/lib/projects'
 import { createPortal } from 'react-dom'
@@ -39,8 +39,8 @@ import '@/lib/carry-cursor'
  * there goes to another box, and across its two columns it left its own.
  *
  * The Bin, at the sidebar's foot, is a place of the same family (BinWell, below): the moment something it takes is picked
- * up it grows out of its icon into a well with its name, big enough to hit without aiming. Its lid lifts as the hand
- * nears, on a spring. On it, the card docks over its mouth as a small tilted tile and the well says “Move to the Bin”;
+ * up it grows out of its icon into a well with its name, a row as wide as the sidebar's foot, found without aiming. Its
+ * lid lifts as the hand nears, on a spring. On it, the card docks over its mouth as a small tilted tile and the well says “Move to the Bin”;
  * let go, the tile drops in, the lid claps shut and the well settles back into the icon. Leaving, all of it springs back.
  *
  * A row or card that drags inside its own list or board (your own order,
@@ -368,26 +368,28 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
     // The Bin's well, while something the Bin takes is in hand: where it stands (`welled`), and its box as it is laid out,
     // never as drawn (it grows in, and leans to the hand, by a scale), with the Bin's own button under it.
     let welled: Well | null = null
-    const wellBox = (): { left: number; right: number; top: number; bottom: number; full: number; bin: HTMLElement } | null => {
+    const wellBox = (): { left: number; right: number; top: number; bottom: number; bin: HTMLElement } | null => {
       const el = welled && document.querySelector<HTMLElement>('[data-bin-well]')
       const bin = el && document.querySelector<HTMLElement>('[data-bin-drop]')
       if (!welled || !el || !bin) return null
-      // How wide it stands once it says “Move to the Bin”, whatever its words are growing to now: what a docked tile is centred over.
-      const full = el.offsetWidth - (el.querySelector<HTMLElement>('[data-bin-words]')?.offsetWidth ?? 0) + (el.querySelector<HTMLElement>('[data-bin-word="on"]')?.offsetWidth ?? 0)
-      return { left: welled.left, right: welled.left + el.offsetWidth, top: welled.mid - el.offsetHeight / 2, bottom: welled.mid + el.offsetHeight / 2, full, bin }
+      return { left: welled.left, right: welled.left + welled.width, top: welled.mid - el.offsetHeight / 2, bottom: welled.mid + el.offsetHeight / 2, bin }
     }
     /** Something the Bin takes is in hand: the Bin makes itself a place, out of its own icon (BinWell). */
     const openWell = (): void => {
       if (welled || !down || !binRefOf(down.source.carried, down.source.node)) return
-      const box = document.querySelector<HTMLElement>('[data-bin-drop]')?.getBoundingClientRect()
-      if (!box?.width) return
+      const bin = document.querySelector<HTMLElement>('[data-bin-drop]')
+      const box = bin?.getBoundingClientRect()
+      if (!bin || !box?.width) return
       // Motion as it is set now: the lid answers before the split has the carry (`begin` reads it again).
       quiet = still()
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
-      // Its icon stands right where the Bin's own does (the well's left padding, 0.75rem, out from it), so the Bin is seen
-      // growing, never swapped for something beside it. Kept inside the window where the sidebar lies against its right edge.
-      const left = Math.max(8, Math.min(box.left - 0.75 * rem, window.innerWidth - 8 - 10.5 * rem))
-      welled = { left, mid: Math.min(box.top + box.height / 2, window.innerHeight - 6 - 1.375 * rem), from: box.left + box.width / 2 - left }
+      // A row of the sidebar, as wide as the foot it stands over (home.tsx `data-foot`), as a Mac's sidebars take a
+      // thing let go on them: one size from its first frame, its words changing in place, nothing in it moving under
+      // the hand, and all of it inside the sidebar. It grows out of the Bin's own icon (`from`), at that icon's height.
+      const foot = bin.closest<HTMLElement>('[data-foot]')?.getBoundingClientRect()
+      const width = Math.min(foot?.width ?? 11 * rem, window.innerWidth - 16)
+      const left = Math.max(8, Math.min(foot?.left ?? box.right - width, window.innerWidth - 8 - width))
+      welled = { left, width, mid: Math.min(box.top + box.height / 2, window.innerHeight - 6 - 1.375 * rem), from: box.left + box.width / 2 - left }
       setWell(welled)
       document.documentElement.dataset.binOpen = ''
     }
@@ -777,7 +779,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         const tile = document.querySelector<HTMLElement>('[data-split-card]')
         const rem = tile?.offsetWidth ? 0 : parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
         const half = { x: ((tile?.offsetWidth || 14 * rem) * TILE) / 2, y: ((tile?.offsetHeight || 2.2 * rem) * TILE) / 2 }
-        const mid = { x: dock.left + dock.full / 2, y: (dock.top + dock.bottom) / 2 }
+        const mid = { x: (dock.left + dock.right) / 2, y: (dock.top + dock.bottom) / 2 }
         toX = Math.max(8 + half.x, Math.min(window.innerWidth - 8 - half.x, mid.x + (px - mid.x) * GIVE))
         // Its foot a few pixels behind the well's lip (the well is drawn over it): on its way in.
         toY = dock.top - half.y + 5 + (py - mid.y) * GIVE
@@ -868,13 +870,13 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       const run = [
         // It gathers speed as a thing that falls does, and ends wholly behind the well's face; only then is it faded away.
         animate(card.y, (box.top + box.bottom) / 2 + 2, { duration: 0.2, ease: [0.11, 0, 0.5, 0] as const }),
-        animate(card.x, box.left + box.full / 2, { duration: 0.2, ease: EASE }),
+        animate(card.x, (box.left + box.right) / 2, { duration: 0.2, ease: EASE }),
         animate(cardFade, 0, { duration: 0.06, delay: 0.16, ease: 'linear' }),
         animate(clap, [0, 0, -1.16, -0.96, -1], { duration: 0.46, times: [0, 0.3, 0.6, 0.8, 1], ease: 'easeInOut', onUpdate: (at) => void (at < -1.05 && shut()) }),
         animate(dip, [0, 0, 3, -0.8, 0], { duration: 0.46, times: [0, 0.36, 0.6, 0.82, 1], ease: 'easeInOut' })
       ]
       backing = { stop: () => (run.forEach((one) => one.stop()), shut()) }
-      // In: the hand has let go, so the well is the Bin by name again in its quiet ink, drawing in toward its icon as the lid shuts.
+      // In: the hand has let go, so the well is the Bin by name again, in its quiet ink, as the lid shuts.
       void run[0].then(() => void (backing && setArmed(false)))
       void run[3].then(() => {
         shut()
@@ -1270,13 +1272,14 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
   )
 }
 
-/** Where the Bin's well stands: its left edge and its middle's height in the window, and how far in from its left the Bin's own icon is, which it grows out of. */
-type Well = { left: number; mid: number; from: number }
+/** Where the Bin's well stands: its left edge, its width and its middle's height in the window, and how far in from its left the Bin's own icon is, which it grows out of. */
+type Well = { left: number; width: number; mid: number; from: number }
 
 /**
  * The Bin while something it takes is carried: a well with its name, grown out of the Bin's icon at the sidebar's foot
- * and standing over it (the icons under it fade out of its way, main.css `data-bin-open`). 2.75rem tall, a place the
- * hand finds without aiming, and as wide as its words. Nothing is laid behind the icon: the well is the app's floating
+ * and standing over it (what it stands over fades out under it, main.css `data-bin-open`). 2.75rem tall and as wide as
+ * the foot: a row of the sidebar the hand finds without aiming, one size whatever it says, so nothing in it moves under
+ * the hand. Nothing is laid behind the icon: the well is the app's floating
  * card (popover paper, a hairline, the lifted shadow) with the dashed inner edge every place to let go has (ZoneBox,
  * carry.tsx DropWell). Its lid lifts with the hand's nearness, on a spring. With the hand on it its edge firms, its
  * icon and words take the Bin's red and it says what letting go does. Drawn over the carried card, so a tile let go on
@@ -1285,23 +1288,12 @@ type Well = { left: number; mid: number; from: number }
 function BinWell({ at, armed, lift, clap, dip }: { at: Well; armed: boolean; lift: MotionValue<number>; clap: MotionValue<number>; dip: MotionValue<number> }): React.JSX.Element {
   // Motion off, or the Mac's Reduce motion: it fades in and out where it stands, and nothing in it travels.
   const plain = still()
-  const words = useRef<Record<'bin' | 'on', HTMLSpanElement | null>>({ bin: null, on: null })
-  // As wide as the words it says now, sprung from one to the other: its left edge and its icon never move.
-  const wide = useMotionValue(0)
-  const wideS = useFollowValue(wide, SPRUNG)
-  const first = useRef(true)
-  useLayoutEffect(() => {
-    const to = words.current[armed ? 'on' : 'bin']?.offsetWidth ?? 0
-    wide.set(to)
-    if (first.current || plain) wideS.jump(to)
-    first.current = false
-  }, [armed]) // eslint-disable-line react-hooks/exhaustive-deps
   // The lid: lifted by the hand's nearness, and clapped a little past shut on what was let go (main.css reads --bin-t).
   const lid = useTransform(() => lift.get() + clap.get())
   const mouth = useTransform(lid, (t) => 1 + Math.max(0, Math.min(1, t)) * 0.15)
   const lean = useTransform(lift, (t) => 1 + t * 0.03)
   return (
-    <div data-bin-well="" data-armed={armed ? '' : undefined} aria-hidden className="pointer-events-none fixed z-[81] -translate-y-1/2" style={{ left: at.left, top: at.mid }}>
+    <div data-bin-well="" data-armed={armed ? '' : undefined} aria-hidden className="pointer-events-none fixed z-[81] -translate-y-1/2" style={{ left: at.left, top: at.mid, width: at.width }}>
       <motion.div style={{ transformOrigin: `${at.from}px 50%` }}
         initial={{ opacity: 0, scale: plain ? 1 : 0.6 }} animate={{ opacity: 1, scale: 1 }}
         exit={{ opacity: 0, scale: plain ? 1 : 0.6, transition: { duration: 0.16, ease: EASE } }}
@@ -1312,11 +1304,12 @@ function BinWell({ at, armed, lift, clap, dip }: { at: Well; armed: boolean; lif
           style={{ y: dip, scale: lean, transformOrigin: `${at.from}px 50%`, color: armed ? 'var(--tt-color-text-red)' : 'var(--mf-muted-strong)', '--bin-t': lid } as unknown as MotionStyle}>
           <span aria-hidden className={cn('pointer-events-none absolute inset-1 rounded-[12px] border border-dashed transition-colors duration-150', armed ? 'border-foreground/45' : 'border-foreground/20')} />
           <motion.span data-bin-mouth="" className="relative flex size-6 shrink-0 items-center justify-center" style={{ scale: mouth }}><PlaceIcon place={binPlace()} /></motion.span>
-          <motion.span data-bin-words="" className="relative grid h-[1.5em] shrink-0 items-center justify-items-start overflow-hidden whitespace-nowrap" style={{ width: wideS }}>
+          {/* Its words change in place, one fading into the other: the well itself never resizes. */}
+          <span data-bin-words="" className="relative grid min-w-0 flex-1 items-center justify-items-start overflow-hidden whitespace-nowrap">
             {(['bin', 'on'] as const).map((one) => (
-              <span key={one} ref={(el) => void (words.current[one] = el)} data-bin-word={one} className={cn('[grid-area:1/1] transition-opacity duration-150', (one === 'on') !== armed && 'opacity-0')}>{one === 'on' ? 'Move to the Bin' : 'Bin'}</span>
+              <span key={one} data-bin-word={one} className={cn('max-w-full truncate [grid-area:1/1] transition-opacity duration-150', (one === 'on') !== armed && 'opacity-0')}>{one === 'on' ? 'Move to the Bin' : 'Bin'}</span>
             ))}
-          </motion.span>
+          </span>
         </motion.div>
       </motion.div>
     </div>
