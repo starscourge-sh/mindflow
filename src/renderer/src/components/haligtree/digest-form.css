@@ -4,17 +4,17 @@
   /* The page's own colour on its red: white on the dark look's salmon could hardly be read. */
   color: var(--wp-page);
   background: linear-gradient(to bottom, color-mix(in srgb, var(--wp-red) 88%, white), var(--wp-red) 60%, color-mix(in srgb, var(--wp-red) 92%, black));
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3), 0 0 0 1px color-mix(in srgb, var(--wp-red) 74%, black), 0 1px 1px rgb(20 10 0 / 0.24), 0 5px 9px -4px rgb(20 10 0 / 0.42);
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.3), 0 0 0 1px color-mix(in srgb, var(--wp-red) 74%, black), 0 1px 1px rgb(20 10 0 / 0.24), 0 5px 9px -4px rgb(20 10 0 / 0.42);
   transition: color 220ms, box-shadow 160ms, transform 120ms cubic-bezier(0.22, 1, 0.36, 1), filter 160ms; }
 /* Nothing to keep yet, or the lesser of two: the same button cut from the page's paper. Whole, never faded. */
-.wf-press:is([data-quiet], [aria-disabled='true']) { color: var(--wp-ink); background: linear-gradient(to bottom, color-mix(in srgb, var(--wp-ink) 5%, var(--wf-paper, var(--wp-page))), color-mix(in srgb, var(--wp-ink) 11%, var(--wf-paper, var(--wp-page)))); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), 0 0 0 1px color-mix(in srgb, var(--wp-ink) 26%, transparent), 0 1px 2px rgb(20 10 0 / 0.16); }
+.wf-press:is([data-quiet], [aria-disabled='true']) { color: var(--wp-ink); background: linear-gradient(to bottom, color-mix(in srgb, var(--wp-ink) 5%, var(--wf-paper, var(--wp-page))), color-mix(in srgb, var(--wp-ink) 11%, var(--wf-paper, var(--wp-page)))); box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.16), 0 0 0 1px color-mix(in srgb, var(--wp-ink) 26%, transparent), 0 1px 2px rgb(20 10 0 / 0.16); }
 .wf-press:hover { filter: brightness(1.06); }
 .wf-press:focus-visible { filter: brightness(1.12); transform: translateY(-1px); }
 .wf-press:active { transform: translateY(1px); box-shadow: inset 0 1px 2px rgb(20 10 0 / 0.32), 0 0 0 1px color-mix(in srgb, var(--wp-ink) 30%, transparent); }
 .wf-press kbd { font: inherit; font-weight: 500; opacity: 0.62; }
 
 .wf-slip { --wf-paper: #fcf8ee; position: relative; max-width: 33em; border-radius: 3px; corner-shape: round; background: var(--wf-paper); rotate: -0.5deg; box-shadow: 0 0 0 0.5px rgb(60 40 15 / 0.2), 0 1px 1px rgb(30 20 8 / 0.16), 0 3px 5px -1px rgb(30 20 8 / 0.14), 0 18px 28px -14px rgb(30 20 8 / 0.4); }
-.wf-slip[data-dark] { --wf-paper: #453d32; box-shadow: inset 0 1px 0 rgb(255 240 215 / 0.09), 0 1px 1px rgb(0 0 0 / 0.4), 0 18px 28px -12px rgb(0 0 0 / 0.6); }
+.wf-slip[data-dark] { --wf-paper: #453d32; box-shadow: inset 0 1px 1px rgb(255 240 215 / 0.09), 0 1px 1px rgb(0 0 0 / 0.4), 0 18px 28px -12px rgb(0 0 0 / 0.6); }
 /* The tooth of the card, under everything written on it. */
 .wf-slip > i { position: absolute; inset: 0; border-radius: inherit; background-size: 160px; opacity: 0.26; pointer-events: none; }
 .wf-slip > :not(i) { position: relative; }
@@ -36,6 +36,6 @@
 .wf-leaf > i:nth-of-type(1) { transform: translate(3px, 5px) rotate(0.9deg); box-shadow: 0 0 0 0.5px rgb(60 40 15 / 0.28), 4px 16px 26px -8px rgb(20 10 0 / 0.5); }
 .wf-leaf > i:nth-of-type(2) { transform: translate(1.5px, 2.5px) rotate(-0.4deg); background: #f1e8d5; }
 .wf-leaf > div { position: absolute; inset: 0; overflow: hidden; border-radius: 3px; text-align: center; background: linear-gradient(168deg, #fffaf0, #f6eedd 70%, #ece1ca); }
-.wf-leaf-band { display: flex; justify-content: space-between; padding: 1.05em 1.2em 0.62em; font-size: 0.86em; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #fff6e8; background: linear-gradient(#a5402f, #8d3023); box-shadow: inset 0 -1px 0 rgb(0 0 0 / 0.25); }
+.wf-leaf-band { display: flex; justify-content: space-between; padding: 1.05em 1.2em 0.62em; font-size: 0.86em; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #fff6e8; background: linear-gradient(#a5402f, #8d3023); box-shadow: inset 0 -1px 1px rgb(0 0 0 / 0.25); }
 .wf-leaf-band::before, .wf-leaf-band::after { content: ''; position: absolute; top: 0.42em; width: 0.52em; height: 0.52em; border-radius: 50%; background: #3a1510; box-shadow: inset 0 1px 1px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 235 210 / 0.22); }
 .wf-leaf-band::before { left: 32%; } .wf-leaf-band::after { right: 32%; }

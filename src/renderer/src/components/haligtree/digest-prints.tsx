@@ -565,7 +565,7 @@ export function Piled({ prints, children, at }: { prints: TallPrint[]; children:
             const left = (100 - w) / 2 + way * Math.min(7, (100 - w) / 3) * (0.5 + next() * 0.5)
             const up = lit === one.id
             return (
-              <motion.span key={one.id} aria-hidden data-tall-print={one.id} data-lit={up ? '' : undefined} className="absolute block" style={{ left: `${left}%`, top: prints.length > 1 ? `calc(6% + min(${i * step}%, (94% - ${h + 9}cqw) * ${i / (prints.length - 1)}))` : '16%', zIndex: up ? 20 : prints.length - i }}
+              <motion.span key={one.id} aria-hidden data-tall-print={one.id} data-lit={up ? '' : undefined} className="absolute block" style={{ left: `${left}%`, top: prints.length > 1 ? `calc(6% + min(${i * step}%, ${i * 46}cqw, (94% - ${h + 9}cqw) * ${i / (prints.length - 1)}))` : '16%', zIndex: up ? 20 : prints.length - i }}
                 onPointerEnter={() => point(one.id)} onPointerLeave={() => point(null)}
                 initial={calm ? false : { opacity: 0, y: -46, rotate: turn * 2.4 }} animate={{ opacity: 1, y: 0, x: up ? '-3cqw' : '0cqw', rotate: up ? turn * 0.2 : turn, scale: up ? 1.05 : 1 }}
                 transition={still() ? { duration: 0 } : { duration: 0.34, ease: [0.22, 1, 0.36, 1], ...(lit === null && !calm ? { opacity: { duration: 0.2, delay: at! + (prints.length - 1 - i) * 0.13 }, y: { duration: 0.5, ease: [0.22, 1, 0.36, 1], delay: at! + (prints.length - 1 - i) * 0.13 } } : {}) }}>
@@ -574,7 +574,7 @@ export function Piled({ prints, children, at }: { prints: TallPrint[]; children:
               </motion.span>
             )
           })}
-          {ready && <motion.span aria-hidden className="pointer-events-none absolute block w-[27cqw]" style={{ left: '-3%', top: prints.length > 1 ? `${step + 6}%` : '30%', zIndex: 21 }}
+          {ready && <motion.span aria-hidden className="pointer-events-none absolute block w-[27cqw]" style={{ left: '-3%', top: prints.length > 1 ? `calc(8% + min(${step}%, 46cqw))` : '30%', zIndex: 21 }}
             initial={calm ? false : { opacity: 0, x: -30 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.3, ease: EASE, delay: calm ? 0 : at! + prints.length * 0.13 + 0.25 }}><Paperclip className="inset-0 w-full" style={{ rotate: '13deg' }} /></motion.span>}
         </div>
       </div>

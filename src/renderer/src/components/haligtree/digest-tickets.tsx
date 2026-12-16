@@ -95,18 +95,18 @@ function MonthTicket({ from, days, book, figures, art, at }: TicketProps): React
         <div className="tk-month">
           <Print art={art[0]} />
           <div className="tk-foot" style={label}>
-            <p className="tk-small flex flex-col"><span>{art[0].title}</span><span className="mt-auto opacity-65">Good for one month. Not to be lost.</span></p>
-            <div>
+            <p className="tk-name tk-small flex flex-col"><span>{art[0].title}</span><span className="mt-auto text-[#6a635a]">Good for one month. Not to be lost.</span></p>
+            <div className="tk-when">
               <p className="flex items-center gap-[0.9cqw]"><span className="tabular-nums" style={{ fontSize: '4.6cqw', lineHeight: 0.95, fontWeight: 600, letterSpacing: '-0.04em' }}>{day.format('MM')}</span>
                 <span className="tk-small border-l border-[rgb(38_34_30/0.4)] pl-[0.9cqw]">{day.format('MMMM')}<br />{day.format('YYYY')}</span></p>
               <p className="tk-small mt-[1.2cqw]">{num(days)} {days === 1 ? 'day' : 'days'}{days < day.daysInMonth() ? ' so far' : ''}, from the 1st.</p>
             </div>
-            <div className="min-w-0">
+            <div className="tk-mid min-w-0">
               <p className="truncate text-center uppercase" style={{ fontSize: '2.5cqw', lineHeight: 1.05, fontWeight: 300, letterSpacing: '-0.01em' }}>{book}</p>
               <p className="tk-small text-center">Monthly digest</p>
               <Figures figures={figures.slice(0, 6)} />
             </div>
-            <div className="flex flex-col border-l-0! pl-0!">
+            <div className="tk-code flex flex-col">
               <Bars of={from} className="min-h-0 w-full flex-1" />
               <p className="mt-[0.6cqw] flex justify-between tabular-nums" style={{ fontSize: 'max(0.95cqw, 0.68em)' }}>{digits(from, days).split(' ').map((one, i) => <span key={i}>{one}</span>)}</p>
             </div>

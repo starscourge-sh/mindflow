@@ -956,7 +956,7 @@ export function GroupBlock({ group, entries, parts, start, cursor, estimate, row
                       <PopoverAnchor asChild><PanelTile group={group} onIcon={() => setPicking(true)} /></PopoverAnchor>
                       <span className="min-w-0 truncate text-xs font-semibold"><AppNamed id={group.id} text={name} /></span>
                       {/* How many it holds, open or folded, on the right as a folder's row says it: one place whatever the name's length. */}
-                      <span className={cn('ml-auto min-w-6 shrink-0 pl-3 text-right text-xs text-muted-foreground tabular-nums transition-opacity duration-150', (over || shown) && 'opacity-0')}><Count n={count} /><span className="@max-[18rem]:hidden"> {count === 1 ? noun : `${noun}s`}</span></span>
+                      <span className={cn('ml-auto min-w-5 shrink-0 pl-1 text-right text-xs text-muted-foreground tabular-nums transition-opacity duration-150', (over || shown) && 'opacity-0')}><Count n={count} /><span className="@max-[18rem]:hidden"> {count === 1 ? noun : `${noun}s`}</span></span>
                       {/* Open, a hairline under it, inside the group's box. */}
                       {group.open && <span aria-hidden data-head-line="" className="pointer-events-none absolute inset-x-2 bottom-0 h-px" style={{ background: `color-mix(in srgb, var(--group-tint) ${tint ? 18 : 10}%, transparent)` }} />}
                     </button>

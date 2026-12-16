@@ -35,7 +35,7 @@
 /* The month's: a long white ticket, the painting a wide band over a quiet row of print. */
 .tk-month { width: 100%; aspect-ratio: 2.5; padding: 1.7cqw; background: linear-gradient(170deg, #fffefb, #f6f3ec); color: #26221e; display: grid; grid-template-rows: 1fr auto; gap: 1.9cqw; }
 .tk-foot { display: grid; grid-template-columns: 15.5cqw 15cqw 1fr 17cqw; gap: 0 2.2cqw; align-items: stretch; }
-.tk-foot > * + * { border-left: 1px solid rgb(38 34 30 / 0.3); padding-left: 2.2cqw; }
+.tk-foot > :is(.tk-when, .tk-mid) { border-left: 1px solid rgb(38 34 30 / 0.3); padding-left: 2.2cqw; }
 .tk-small { font-size: max(1.16cqw, 0.68em); line-height: 1.32; }
 .tk-month dl { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 1.1cqw 1.6cqw; margin-top: 1.4cqw; }
 .tk-month dt { font-size: max(1.08cqw, 0.68em); }
@@ -62,11 +62,12 @@
   .dp-piled { grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr); }
   .dp-tall { display: block; }
 }
+@container (max-width: 44rem) { .tk-fan > * { width: 82%; margin-left: 0 !important; } .tk-fan > [data-wrap-ticket-of='Kept'] { margin-left: 18% !important; } }
 @container (max-width: 36rem) {
   .tk-fan > * { width: 100%; }
   .tk-month { aspect-ratio: auto; grid-template-rows: 9em auto; }
   .tk-foot { grid-template-columns: 24cqw 1fr; gap: 3cqw 2.2cqw; }
-  .tk-foot > :nth-child(1), .tk-foot > :nth-child(4) { display: none; }
-  .tk-foot > :nth-child(2) { border: 0; padding: 0; }
+  .tk-foot > :is(.tk-name, .tk-code) { display: none; }
+  .tk-foot > .tk-when { border: 0; padding: 0; }
   .tk-month dd, .tk-year dd { font-size: 3.4cqw; }
 }

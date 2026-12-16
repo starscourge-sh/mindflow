@@ -810,7 +810,8 @@ try {
       await h.keyboard.type('Read together'); await h.keyboard.press('Enter'); await wait(700)
       said.name = (await block.first().locator('[data-group-row]').textContent().catch(() => '')) ?? ''
       said.inside = await block.locator('[data-folder-thing]').count()
-      said.cut = await block.first().locator('[data-group-row] .truncate').first().evaluate((one) => one.scrollWidth > one.clientWidth + 1)
+      // Its name whole, or given what room there is: the count had taken it (“Rea…”).
+      said.cut = await block.first().locator('[data-group-row] .truncate').first().evaluate((one) => one.scrollWidth > one.clientWidth + 1 && one.clientWidth < 70)
       await shot('sidebar-folder-group')
       await block.first().locator('[data-group-row]').click(); await wait(500)
       said.folded = await held.level.locator('[data-group-block] [data-folder-thing]').count()
