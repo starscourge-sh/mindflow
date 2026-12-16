@@ -2204,7 +2204,7 @@ html[data-card-focus] [data-cursor] {
 :root[data-day-writing] :is([data-float-room], [data-day-path]) [data-page-scroll] { mask-image: none; animation: none; }
 /* The page's round ↓ fades with the switch as you write (it is beside the words' way: data-day-aside), and its button,
    which asks for the pointer itself, passes every click while it is faded. */
-:root[data-day-writing] [data-day-path] [data-page-scroll] ~ [data-more-below] * { pointer-events: none !important; }
+:root[data-day-writing] [data-day-path] [data-page-scroll] ~ [data-more-below] button { pointer-events: none !important; }
 
 /* Typed: each word of a hint sentence arrives in turn, from a soft blur. */
 .mf-typed {

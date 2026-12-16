@@ -204,7 +204,7 @@ function Field({ label, hint, value, placeholder, long = false, onSave }: {
     // name at its top and its example plain in the box (the owner, 15 Dec: four pages, four kinds of input: dashed
     // lines and italic "e.g." here, a box on the Day, bare words on the Week).
     <div data-write-box data-field={label} className={`flex flex-col ${WRITE_BOX}`} onMouseDown={writeHere}>
-      <span className={WRITE_LABEL}>{label}{hint && <span className="text-muted-foreground/70"> · {hint}</span>}</span>
+      <span className={WRITE_LABEL}>{label}{hint && <span className="text-muted-foreground"> · {hint}</span>}</span>
       <PlainField value={value} placeholder={placeholder} label={label} line={!long} onSave={(text) => text !== value && onSave(text)}
         className={`${long ? 'min-h-[2lh]' : ''} text-foreground`} />
     </div>
