@@ -30,9 +30,12 @@
   outline: none;
   caret-color: var(--tt-cursor-color);
 
-  // Paragraph spacing
+  // No gap between lines: a plain line steps down as a bullet line does (the owner, 13 Dec: "padding and margin of the
+  // line seems to change if its a raw line versus a bullet", then "No gap"). Said here, once. An equal rule in
+  // haligtree-editor.scss used to undo a 20px gap from here, and which one won hung on the order the bundle met the two
+  // files: an import added on 15 Dec (periods-view.tsx reading stats-view) flipped it and the gap came back.
   p:not(:first-child):not(td p):not(th p) {
-    margin-top: 20px;
+    margin-top: 0;
   }
 
   p:not(td p):not(th p) {
