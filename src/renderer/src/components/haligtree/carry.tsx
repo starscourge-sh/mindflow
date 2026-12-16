@@ -221,6 +221,8 @@ const ways = new Map<HTMLElement, Glider & { quiet: Quiet }>()
 export type Quiet = (change: () => void) => void
 const aloud: Quiet = (change) => change()
 const moved = (y: number): string => (y ? `translateY(${y}px)` : '')
+/** Two slides closer than this go to the same place. */
+const SAME_PLACE = 0.05
 const glideEl = (el: HTMLElement, y: number, now: boolean, quiet: Quiet): void => {
   let one = ways.get(el)
   if (!one) {
@@ -230,10 +232,25 @@ const glideEl = (el: HTMLElement, y: number, now: boolean, quiet: Quiet): void =
     ways.set(el, one)
     gliders.add(one)
   }
-  if (one.to[0] === y && !now) return
+  // The same place as it is already going to: nothing starts again. A place read off the page while its pieces are
+  // mid-slide (makeWay's `span`, a rest box worked back from a transform the browser hands back rounded) differs from
+  // the last reading in its far decimals, and told apart by `===` every reading was a new place: the one clock began
+  // again from standstill each time. A picture carried by itself hears `dragover` again and again while the pointer
+  // rests, so its caption crawled for seconds under a room and a line already drawn where it was going (the owner,
+  // 16 Dec: three pictures of one place, the caption at three heights). A twentieth of a pixel is never a new place.
+  if (Math.abs(one.to[0] - y) < SAME_PLACE && !now) return
   one.to = [y, 1]
   if (now || still()) return void ((one.from = one.at = [y, 1]), one.y.jump(y), one.quiet(() => void (el.style.transform = moved(y))))
   retarget()
+}
+/**
+ * One piece slid by `y` on the one clock, for a page whose pieces do not lie in one run (a note's row of columns: the
+ * row moves as one, the blocks in a column close up inside it), where makeWay's "everything after the gap" cannot say
+ * which piece goes how far. clearWay brings these home with the rest.
+ */
+export function slidePiece(el: HTMLElement, y: number, quiet: Quiet = aloud, now = scrolled): void {
+  quiet(() => void (el.dataset.carryPiece = ''))
+  glideEl(el, y, now, quiet)
 }
 /** Where a piece is laid out, its slide left out. */
 export const restBox = (el: HTMLElement): { top: number; height: number; left: number; width: number } => {
@@ -1118,6 +1135,51 @@ export function CarriedCount({ n, carried = n }: { n: number; carried?: number }
         {brief(n)}
       </span>
     </>
+  )
+}
+
+/**
+ * A thing carried as itself, where the thing taken hold of is a picture (a note's picture taken by its own body,
+ * lib/block-carry.tsx): what is in hand is what was taken. The very picture the note shows (its cut-out when it is
+ * shown cut out, black and white when it is), at the size it stands at there, opaque, held at the point it was taken
+ * by, risen as a sticker rises (stickers.css): a little larger, the deep soft shadow under its own shape. What letting
+ * go would do rides beside the pointer in the card's own material, as the card's words do. The system's drag drew a
+ * see-through copy half the size, and the uncut file for a cut-out (the owner, 16 Dec).
+ */
+export type Self = {
+  src: string
+  width: number
+  height: number
+  /** Where in it the pointer holds it, from its top left corner. */
+  dx: number
+  dy: number
+  /** Its own look in the note, read off it: its corners, its filter (black and white, a cut-out's edge), its lean. */
+  look: CSSProperties
+}
+/** How much larger it is in hand than at rest: a sticker's rise, less for a thing many times a sticker's size. */
+export const SELF_LIFT = 1.03
+export function CarriedSelf({ self, x, y, at, words, refused = false }: { self: Self; x: number; y: number; /** Where it stands, its top left, where that is not simply held at the pointer (kept under the note's title). */ at?: { left: number; top: number }; words?: string | null; refused?: boolean }): React.JSX.Element {
+  const calm = still()
+  const { left, top } = at ?? { left: x - self.dx, top: y - self.dy }
+  return createPortal(
+    <>
+      <div aria-hidden data-carried-picture="" className="pointer-events-none fixed top-0 left-0 z-[80]" style={{ width: self.width, height: self.height, translate: `${left}px ${top}px` }}>
+        <motion.div className="size-full" style={{ filter: 'drop-shadow(0 2px 2px rgb(0 0 0 / 0.16)) drop-shadow(0 14px 18px rgb(0 0 0 / 0.24))' }}
+          initial={calm ? false : { scale: 1 }} animate={{ scale: calm ? 1 : SELF_LIFT }} transition={calm ? { duration: 0 } : springs.fast}>
+          <img src={self.src} alt="" draggable={false} className="block size-full max-w-none" style={self.look} />
+        </motion.div>
+      </div>
+      {words && (
+        <CardAt x={x} y={y}>
+          <motion.span key={words} data-drag-label="" data-refused={refused ? '' : undefined} className={cn(CARD, 'flex max-w-[min(26rem,calc(100vw-18rem))] items-center gap-1.5 px-2.5 py-1 text-xs', refused ? 'text-foreground' : 'whitespace-nowrap text-muted-foreground')}
+            initial={calm ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={calm ? { duration: 0 } : springs.fast}>
+            <span className="size-1.5 shrink-0 rounded-full bg-muted-foreground" />
+            <span className="min-w-0">{words}</span>
+          </motion.span>
+        </CardAt>
+      )}
+    </>,
+    document.body
   )
 }
 

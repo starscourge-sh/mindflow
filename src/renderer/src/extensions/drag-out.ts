@@ -2,7 +2,7 @@ import { Extension } from "@tiptap/core"
 import { Plugin, PluginKey } from "@tiptap/pm/state"
 import type { EditorView } from "@tiptap/pm/view"
 import { host } from "@/lib/host"
-import { carryAway } from "@/lib/block-carry"
+import { carryAway, carryByBody } from "@/lib/block-carry"
 
 const STORED = /^haligtree:\/\/assets\//
 
@@ -114,11 +114,15 @@ function faceOf(card: Element, name: string): string | undefined {
 }
 
 /**
- * A picture or file card dragged by its body goes out of the note to the app
- * it lands in (Finder, a chat, a browser, a bug tracker) as the real file,
- * under its own name, carrying a picture of itself. Over its own note it is
- * a move as its grip's carry is, the blocks making way where it would land
- * (lib/block-carry.tsx `carryAway`); let go there, it moves, and nothing is added.
+ * A picture or file card taken by its body. Inside the window it is the note's own carry, as its grip's is, begun from
+ * the thing itself (lib/block-carry.tsx `carryByBody`): the picture in hand as the note shows it, the blocks making
+ * way where it would land; let go there, it moves, and nothing is added. Once the pointer leaves the window it goes
+ * out to the app it lands in (Finder, a chat, a browser, a bug tracker) as the real file, under its own name, by the
+ * system's drag, which begins only then: a move inside a note never wakes another app's drop shelf, and never shows
+ * the system's see-through copy of the file.
+ *
+ * Any other block taken by its body (a link's card, an embedded note), and a picture not kept in the app, goes by the
+ * browser's own drag, heard over the note by `carryAway`.
  */
 function dragStarted(view: EditorView, event: DragEvent): void {
   const target = event.target instanceof Element ? event.target : null
@@ -130,17 +134,22 @@ function dragStarted(view: EditorView, event: DragEvent): void {
   const card = target.closest(".tiptap-attachment") ?? target.querySelector(":scope > .tiptap-attachment")
   const pos = (img && blockAt(view, img, "image")) ?? (card && blockAt(view, card, "attachment")) ?? wholeAt(view, target)
   if (pos == null) return
-  carryAway(view, pos)
-  // Only a picture or a file goes out as a file of its own; any other block goes by the browser's own drag.
-  if (!["image", "attachment"].includes(view.state.doc.nodeAt(pos)!.type.name)) return
-  // Kept in the app: the system's drag, with the real file. Anything else (a picture on the web) goes by the browser's own.
-  // The page's own host, or Haligtree's bridge where an editor (the box, a sticky) was given none.
+  const node = view.state.doc.nodeAt(pos)!
+  // Only a picture or a file kept in the app goes out as a file of its own: the page's own host hands it over, or
+  // Haligtree's bridge where an editor (the box, a sticky) was given none. Anything else (a link's card, a picture on
+  // the web) goes by the browser's own drag.
   const out = host().dragOut ?? api()?.dragOut
-  const src: string = view.state.doc.nodeAt(pos)!.attrs.src ?? ""
-  if (!out || !STORED.test(src)) return
-  const name = img ? img.getAttribute("alt") || img.getAttribute("title") || "" : view.state.doc.nodeAt(pos)!.attrs.name ?? ""
+  const src: string = node.attrs.src ?? ""
+  if (!["image", "attachment"].includes(node.type.name) || !out || !STORED.test(src)) return carryAway(view, pos)
+  const name = img ? img.getAttribute("alt") || img.getAttribute("title") || "" : node.attrs.name ?? ""
+  // A file card's picture of itself for the system's drag, drawn now, while the card stands in the note.
+  const face = card && !img ? faceOf(card, name) : undefined
+  // The browser's drag never starts: the pointer carries it from here, and the system's drag waits for the window's edge.
   event.preventDefault()
-  out(src, name, card && !img ? faceOf(card, name) : undefined)
+  if (carryByBody(view, pos, event.clientX, event.clientY, event.altKey, () => out(src, name, face))) return
+  // A note that cannot be changed carries nothing, but its picture still goes out: the system's drag at once, as it was.
+  carryAway(view, pos)
+  out(src, name, face)
 }
 
 export const DragOut = Extension.create({

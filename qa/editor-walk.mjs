@@ -9,7 +9,9 @@
 //   worst case: 500 blocks, a list 6 deep, a 20 x 20 table, pasted Word, a web
 //   page and a spreadsheet range, columns with pictures; no step may freeze.
 //   QA_DATA=$(mktemp -d) QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 QA_ARGS=--sandbox node qa/editor-walk.mjs
-import { checks } from './harness.mjs'
+//   QA_ONLY=picture: a first-timer takes the sample note's painting by the picture itself and carries it about
+//   (`pictureCarry`, at the foot of this file); QA_ONLY=walk: everything above. Left out, both.
+import { checks, paintedFrames, jumpsIn } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
 import { paste as pasteAs } from './pasteboard.mjs'
 process.env.QA_ARGS ??= '--sandbox'
@@ -41,9 +43,11 @@ const outline = () => h.evaluate((sel) => {
   return out
 }, sel)
 const log = (who, step, made) => console.log(`WALK ${who.padEnd(10)} ${step.padEnd(28)} ${JSON.stringify(made).slice(0, 260)}`)
+const ONLY = (process.env.QA_ONLY ?? 'walk,picture').split(',')
 
 try {
   await v('settings:set', { sounds: false, hintRate: 0 })
+  if (ONLY.includes('walk')) {
   const target = await v('article:new')
   await v('item:save', target, { title: 'Why Rome fell', body: { type: 'doc', content: [{ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Gibbon' }] }, p('Decline came from within.')] } })
   const id = await v('article:new')
@@ -1234,6 +1238,9 @@ try {
   await vimKeys(false)
 
   await c.size(1280, 900); await wait(400)
+  }
+  // On the example book's own sample note, which the walk above never opens.
+  if (ONLY.includes('picture')) await pictureCarry()
   check('no page errors', !c.errors.some((one) => /PAGEERROR/.test(one)), c.errors.join(' / ').slice(0, 400))
 } finally {
   await c.close()
@@ -1241,3 +1248,397 @@ try {
 done()
 
 async function slash2Safe() { await wait(200) }
+
+/**
+ * The owner, 16 Dec, eight pictures of the sample note “Mnemosyne's problem: how memory fades” while pulling its
+ * painting about by the picture itself: "you've got some work to do here"; 17 Dec: "there were more than 1 issue in
+ * what i gave you". A first-timer with Vim on (as the owner has it) finds the note with ⌘K, clicks into its last
+ * paragraph, takes the painting by itself near its top and moves it in small steps: down over its caption, up between
+ * the bulleted quotes (two fingers on the trackpad bring them into view, the picture still in hand), on up past the
+ * top of the words towards the note's title, down to the foot, lets go between the row and the paragraph under it,
+ * takes it back with ⌘Z; takes it again and presses Esc; takes it again and carries it out of the window. At every
+ * stop the page itself is read as if it were at rest:
+ *   - nothing of the page has moved since the picture was taken: no block, no caption sliding into its empty place
+ *     (fault 1), no band as tall as the painting at home or where it is aimed (fault 2), nothing slid onto the row's
+ *     other column (fault 4);
+ *   - the one line, where the picture's top would land, crosses no line of words (fault 3);
+ *   - what is in hand is the picture the note shows, at the size it stands at, opaque, and the Mac's own drag has not
+ *     begun (faults 5 and 6: main's `drag-out` is a recorder here, as a test never begins the Mac's drag);
+ *   - the picture in hand never stands above the top of the note's words, over its title (fault 7);
+ *   - Vim's “Normal” has stood down (fault 9);
+ * and once let go: the picture is set down from where it was held, at its own size, gliding (fault 8), nothing left on
+ * it or the page, “Normal” back and on no words.
+ * Then the same places are read once more for a drag the app does not draw, the Mac's own once the picture has left
+ * the window and is brought back in: the `dragover` the page would hear, every 50 ms while the pointer rests, made up
+ * here as qa/archive/block-carry.mjs `hear` made them (the Mac's drag cannot run off screen). There the blocks make way
+ * for a room as for any block carried by its grip.
+ * Seams, each a stand-in for something outside the app: the recorder for main's `drag-out`; those made-up `dragover`s;
+ * and the cut-out, which the Mac's Vision makes: a see-through picture already in the note (a sticker's) is set as the
+ * painting's cut-out by the editor's own command.
+ */
+async function pictureCarry() {
+  const say = (step, made) => console.log(`PIC  ${step.padEnd(26)} ${JSON.stringify(made).slice(0, 420)}`)
+  await c.size(1400, 1000); await wait(400)
+  await c.electron.evaluate(({ ipcMain }) => {
+    ipcMain.removeAllListeners('drag-out')
+    globalThis.__outs = []
+    ipcMain.on('drag-out', (_event, src, name) => globalThis.__outs.push({ src: String(src), name: String(name) }))
+  })
+  const outs = () => c.electron.evaluate(() => globalThis.__outs.slice())
+  // Vim on, through Settings, as the owner has it: its “Normal” stands at the note's foot.
+  const vim = async (on) => {
+    await c.go('settings')
+    await h.locator('input[placeholder="Search…"]').fill('Vim keys'); await wait(400)
+    const row = h.locator('[data-setting-title="Vim keys"]').first()
+    await row.scrollIntoViewIfNeeded()
+    const one = row.locator('[role="switch"]').first()
+    if ((await one.getAttribute('aria-checked')) !== String(on)) await one.click()
+    await wait(400)
+  }
+  await vim(true)
+  await h.keyboard.press('Meta+k'); await wait(500); await h.keyboard.type('Mnemosyne'); await wait(900)
+  const row = h.locator('div[aria-label="Search"] button[data-row]', { hasText: /Mnemosyne.s problem/ }).first()
+  if (await row.count()) await row.click()
+  else await h.keyboard.press('Escape')
+  await h.waitForFunction(() => [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor')].some((one) => one.checkVisibility() && one.textContent.includes('Pieria')), null, { timeout: 12000 }).catch(() => {})
+  await wait(1500)
+
+  /** The page as it stands: every block of words by its lines, the room, the line, what is in hand, the painting, the pill. */
+  const read = () => h.evaluate(() => {
+    const ed = [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor')].find((one) => one.checkVisibility() && one.textContent.includes('Pieria'))
+    if (!ed) return null
+    const box = (r) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height })
+    const seen = (el) => getComputedStyle(el).visibility !== 'hidden' && el.getClientRects().length > 0
+    const img = [...ed.querySelectorAll('img')].find((one) => /^Mnemosyne/.test(one.alt))
+    // A block's words by their own lines. A note in the margin beside it, or a sticker on it, is not its words.
+    const APART = '.mf-margin-note, .hg-sticker-host'
+    const linesOf = (el) => {
+      const lines = []
+      let said = ''
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+      for (let node = walker.nextNode(), n = 0; node && n < 200; node = walker.nextNode(), n++) {
+        if (!node.textContent.trim() || node.parentElement.closest(APART)) continue
+        said += node.textContent
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        for (const r of range.getClientRects()) if (r.width > 3 && r.height > 3) lines.push(box(r))
+      }
+      return { words: said.trim().slice(0, 24), lines }
+    }
+    // What stands in the page outside its blocks (the offer under the last line) is words too, by its whole box; the
+    // mode's pill is read on its own below.
+    const widgets = [...ed.children].filter((el) => el.getAttribute('contenteditable') === 'false' && !el.matches('img') && !el.querySelector('.tiptap-word-count') && el.textContent.trim() && seen(el))
+    const blocks = [...ed.querySelectorAll('p, h1, h2, h3, h4, h5, h6')].filter((el) => seen(el) && !el.closest(APART) && !widgets.some((one) => one.contains(el))).map(linesOf)
+      .concat(widgets.map((el) => ({ words: `[${el.textContent.trim().slice(0, 22)}]`, lines: [box(el.getBoundingClientRect())] })))
+      .filter((one) => one.lines.length && one.words)
+    let scroller = ed.parentElement
+    while (scroller && !(/(auto|scroll)/.test(getComputedStyle(scroller).overflowY) && scroller.scrollHeight > scroller.clientHeight + 1)) scroller = scroller.parentElement
+    const view = scroller ? scroller.getBoundingClientRect() : { top: 0, bottom: innerHeight }
+    const line = document.querySelector('[data-drop-line]')
+    const room = document.querySelector('body > [data-drop-room], body > [data-own-room]')
+    const hand = document.querySelector('[data-carried-picture]')
+    const pill = ed.querySelector('.tiptap-word-count')
+    const look = img ? getComputedStyle(img) : null
+    const outline = []
+    ed.editor.state.doc.forEach((node) => {
+      if (node.type.name !== 'columns') return void outline.push(node.type.name === 'image' ? 'PICTURE' : `${node.type.name}:${node.textContent.slice(0, 8)}`)
+      const columns = []
+      node.forEach((column) => { const names = []; column.forEach((one) => names.push(one.type.name === 'image' ? 'PICTURE' : one.type.name)); columns.push(names.join(',')) })
+      outline.push(`columns(${columns.join(' | ')})`)
+    })
+    return {
+      blocks, outline: outline.join(' / '), edTop: ed.getBoundingClientRect().top, viewTop: view.top,
+      // Well inside the page: its top and foot scroll it while something is held near them.
+      safe: { top: view.top + 120, bottom: view.bottom - 120 },
+      line: line ? { ...box(line.getBoundingClientRect()), shown: Number(getComputedStyle(line).opacity) } : null,
+      room: room ? { ...box(room.getBoundingClientRect()), own: room.hasAttribute('data-own-room'), shown: Number(getComputedStyle(room).opacity) } : null,
+      hand: hand ? { ...box(hand.getBoundingClientRect()), wide: hand.offsetWidth, tall: hand.offsetHeight, src: hand.querySelector('img')?.getAttribute('src') ?? '', shown: Number(getComputedStyle(hand).opacity) } : null,
+      picture: img ? { ...box(img.getBoundingClientRect()), wide: img.offsetWidth, tall: img.offsetHeight, hidden: look.visibility === 'hidden', src: img.getAttribute('src') ?? '', on: [look.transform, look.translate, look.scale].filter((one) => one && one !== 'none').join(' '), moving: img.getAnimations().length, inColumn: !!img.closest('.mf-column'), asked: parseFloat(img.style.width) || 0 } : null,
+      column: img?.closest('.mf-column') ? box(img.closest('.mf-column').getBoundingClientRect()) : null,
+      pill: pill ? { ...box(pill.getBoundingClientRect()), words: pill.textContent.trim(), shown: Number(getComputedStyle(pill).opacity) } : null,
+      left: { marks: ed.querySelectorAll('[data-carried], [data-carry-piece], [data-carry-held]').length, slid: [...ed.querySelectorAll('[style*="transform"]')].filter((el) => el.style.transform && el.style.transform !== 'none').length, carrying: document.documentElement.hasAttribute('data-block-carry') },
+      viewer: !!document.querySelector('.mf-look'),
+    }
+  })
+  const meets = (a, b, wide = 3, tall = 3) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > wide && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > tall
+  /** Blocks of words drawn on top of each other. */
+  const overlaps = (s) => {
+    const found = []
+    for (let i = 0; i < s.blocks.length; i++) for (let j = i + 1; j < s.blocks.length; j++) {
+      if (s.blocks[i].lines.some((a) => s.blocks[j].lines.some((b) => meets(a, b)))) found.push(`“${s.blocks[i].words}” over “${s.blocks[j].words}”`)
+    }
+    return found
+  }
+  /** The blocks whose words the line runs through, and those the room stands over, once each is drawn. */
+  const struck = (s) => (!s.line || s.line.shown < 0.5 ? [] : s.blocks.filter((one) => one.lines.some((l) => meets(s.line, l, 4, 0.5))).map((one) => one.words))
+  const covered = (s) => (!s.room || s.room.own || s.room.shown < 0.5 ? [] : s.blocks.filter((one) => one.lines.some((l) => meets(s.room, l))).map((one) => one.words))
+  const block = (s, starts) => {
+    const one = s.blocks.find((each) => starts.test(each.words))
+    return one ? { top: Math.min(...one.lines.map((l) => l.top)), bottom: Math.max(...one.lines.map((l) => l.bottom)) } : null
+  }
+  /** Each block's first line, from the note's own top: the same at rest and mid-carry wherever the note is scrolled. */
+  const tops = (s) => Object.fromEntries(s.blocks.filter((one) => !one.words.startsWith('[')).map((one) => [one.words, Math.round((one.lines[0].top - s.edTop) * 10) / 10]))
+  /** The blocks that have moved between two looks. */
+  const moving = (a, b) => { const [was, now] = [tops(a), tops(b)]; return Object.keys(now).filter((key) => key in was && Math.abs(now[key] - was[key]) > 0.6).map((key) => `“${key}” ${was[key]} → ${now[key]}`) }
+  const NAMED = { quote1: /^.?Left to itself/, quote2: /^.?Facts crammed/, quote3: /^.?People in whom/, caption: /^painting, 1881/, beside: /^The forgetting curve/, keep: /^What I keep/, after: /^He wrote/ }
+
+  // Into the note's last paragraph, so the note has the keys and Vim's word stands at its foot.
+  await h.locator('.tiptap.ProseMirror.haligtree-editor p', { hasText: /^He wrote/ }).first().click().catch(() => {})
+  await wait(600)
+  const start = await read()
+  // Where each block lies at rest, from the note's top. A place is aimed at where its block lies, as nothing moves.
+  const home = start ? Object.fromEntries(Object.entries(NAMED).map(([name, starts]) => { const at = block(start, starts); return [name, at && { top: at.top - start.edTop, bottom: at.bottom - start.edTop }] })) : {}
+  if (!start?.picture || !start.column || Object.values(home).some((one) => !one)) return void check(`picture: the sample note “Mnemosyne's problem” is open, its painting in a column, its quotes and paragraphs found`, false, JSON.stringify({ open: !!start, picture: start?.picture ?? null, home }))
+  const base = new Set(overlaps(start))
+  const before = start.outline
+  const x = start.column.left + start.column.width / 2
+  say('at rest', { outline: before, picture: [start.picture.wide, start.picture.tall], column: Math.round(start.column.width), pill: start.pill })
+  check('picture: at rest the painting stands in the left column of its row, its caption under it, Vim\'s “Normal” at the foot', /columns\(PICTURE,paragraph \| /.test(before) && /Normal/.test(start.pill?.words ?? '') && start.pill.shown > 0.5, JSON.stringify({ before, pill: start.pill }))
+
+  /** Two fingers on the trackpad until the place is well inside the page, away from the edges that scroll it. */
+  const bring = async (name, part) => {
+    let s = await read()
+    let last = null
+    for (let turn = 0; turn < 5; turn++) {
+      const at = name === 'picture' ? { top: s.picture.top - s.edTop, bottom: s.picture.bottom - s.edTop } : home[name]
+      const y = s.edTop + at.top + (at.bottom - at.top) * part
+      // Inside, or as far as the note scrolls.
+      if ((y > s.safe.top && y < s.safe.bottom) || (last !== null && Math.abs(last - y) < 1 && y > s.safe.top - 100 && y < s.safe.bottom + 100)) return { s, x, y, found: true }
+      last = y
+      await h.mouse.wheel(0, Math.round(y - (s.safe.top + s.safe.bottom) / 2)); await wait(450)
+      s = await read()
+    }
+    return { s, x, y: 0, found: false }
+  }
+  /** Where the pointer holds the painting, below its top, as the last take found it. */
+  let grip = 40
+  /** Takes the painting by itself: pressed a little below its top and moved a few pixels, as a hand does. */
+  const take = async () => {
+    const mid = await read()
+    await h.mouse.move(x, (mid.safe.top + mid.safe.bottom) / 2); await wait(120)
+    const place = await bring('picture', 0.05)
+    const y = place.s.picture.top + 30
+    await h.mouse.move(place.x, y); await wait(120)
+    await h.mouse.down(); await wait(80)
+    await h.mouse.move(place.x + 3, y + 3); await h.mouse.move(place.x + 6, y + 7); await h.mouse.move(place.x + 8, y + 10); await wait(350)
+    const now = await read()
+    if (now.hand) grip = y + 10 - now.hand.top
+    return { x: place.x + 8, y: y + 10 }
+  }
+  /** Nothing of the page moved since the lift, no band anywhere: read against the page at rest. */
+  const still = (s) => !moving(start, s).length && !s.room && s.left.slid === start.left.slid
+  const stillSays = (s) => JSON.stringify({ moved: moving(start, s).slice(0, 3), room: s.room, slid: [start.left.slid, s.left.slid] })
+  /**
+   * One stop of the carry: the pointer brought in small steps to where the picture's top is at `part` of a block, the
+   * page read once it should be at rest, and again.
+   */
+  const stop = async (name, where, part, expect) => {
+    const place = await bring(where, part)
+    if (!place.found) return void check(`picture, ${name}: its place is on the page`, false, where)
+    await h.mouse.move(place.x, place.y + grip, { steps: 8 }); await wait(450)
+    const s = await read()
+    await wait(300)
+    const later = await read()
+    if (shots) await h.screenshot({ path: `${shots}/pic-stop-${name.replace(/\W+/g, '-')}.png` })
+    const rest = start.picture
+    const over = overlaps(later).filter((one) => !base.has(one))
+    const gone = await outs()
+    say(name, { line: later.line && Math.round(later.line.top), hand: later.hand && [Math.round(later.hand.top), later.hand.wide, later.hand.tall], over, struck: struck(later), moved: moving(start, later), pill: later.pill?.shown })
+    check(`picture, ${name}: no two blocks of words are drawn on top of each other`, !over.length, over.slice(0, 3).join(' · '))
+    check(`picture, ${name}: nothing of the page has moved since the picture was taken, no band drawn at home or where it is aimed`, still(s) && still(later), stillSays(later))
+    check(`picture, ${name}: the line is drawn where its top would land, and crosses no line of words`, !!later.line && later.line.shown > 0.5 && !struck(later).length, JSON.stringify({ line: later.line, struck: struck(later) }))
+    check(`picture, ${name}: in hand is the painting itself, the size it stands at in the note, opaque; the Mac's drag has not begun`, !!later.hand && Math.abs(later.hand.wide - rest.wide) <= 1 && Math.abs(later.hand.tall - rest.tall) <= 1 && later.hand.src === rest.src && later.hand.shown === 1 && gone.length === 0, JSON.stringify({ hand: later.hand, rest: [rest.wide, rest.tall], outs: gone }))
+    check(`picture, ${name}: Vim's “Normal” has stood down while the picture is carried`, !!later.pill && later.pill.shown < 0.05, JSON.stringify(later.pill))
+    if (expect) {
+      // A block not found there is said, not thrown: the walk goes on to its other stops.
+      let holds = false
+      let shown = ''
+      try { holds = !!expect.holds(later); shown = JSON.stringify(expect.shows(later)) } catch (error) { shown = `${shown} ${String(error)}` }
+      check(`picture, ${name}: ${expect.says}`, holds, shown)
+    }
+    return later
+  }
+  /** Nothing of a carry left: no room, no line, nothing in hand, no slide on any block, the picture at its own size with nothing on it. */
+  const clean = (s) => !s.room && !s.line && !s.hand && s.left.marks === start.left.marks && s.left.slid === start.left.slid && !s.left.carrying && !s.picture.hidden && s.picture.on === start.picture.on && !s.picture.moving && Math.abs(s.picture.width / s.picture.wide - start.picture.width / start.picture.wide) < 0.01
+  const cleanSays = (s) => JSON.stringify({ room: s.room, line: s.line, hand: s.hand, left: s.left, picture: s.picture })
+  /** “Normal” is back once the picture has landed, and on no words. */
+  const pillBack = (s) => !!s.pill && s.pill.shown > 0.95 && !s.blocks.some((one) => one.lines.some((l) => meets(s.pill, l, 1, 1)))
+
+  // 1. Taken by itself: it is in hand as itself, exactly over where it stood, and its place is left bare.
+  await take()
+  let s = await read()
+  const first = await outs()
+  if (shots) await h.screenshot({ path: `${shots}/pic-stop-taken.png` })
+  check(`picture, taken by itself: it lifts into the hand as itself where it stood, the note's own out of sight, no band and no line drawn, nothing moved`,
+    !!s.hand && s.picture.hidden && Math.abs(s.hand.top + s.hand.height / 2 - (s.picture.top + s.picture.height / 2)) <= 12 && Math.abs(s.hand.wide - start.picture.wide) <= 1 && s.hand.src === start.picture.src && !s.line && still(s) && first.length === 0,
+    JSON.stringify({ hand: s.hand, picture: s.picture, line: s.line, moved: stillSays(s), outs: first }))
+  // 2. Down over its caption: the caption stays where it is, nothing slid; the line under it, in its own column.
+  await stop('over its caption', 'caption', 0.8, {
+    says: 'the line is under the caption, inside its own column, clear of the words beside it',
+    holds: (now) => now.line.left >= start.column.left - 8 && now.line.right <= start.column.right + 8 && now.line.top >= block(now, NAMED.caption).bottom - 1,
+    shows: (now) => ({ line: now.line, caption: block(now, NAMED.caption), column: start.column }),
+  })
+  // 3. Up between the last two quotes: the line in the gap between them.
+  await stop('between the last two quotes', 'quote3', 0.2, {
+    says: 'the line stands in the gap between the two quotes',
+    holds: (now) => now.line.top >= block(now, NAMED.quote2).bottom - 1 && now.line.top <= block(now, NAMED.quote3).top + 1,
+    shows: (now) => ({ line: now.line, quote2: block(now, NAMED.quote2), quote3: block(now, NAMED.quote3) }),
+  })
+  // The three places a hand passes on its way up, every painted frame read: nothing jumps (nothing moves at all).
+  let near = await bring('quote3', 0.5)
+  await h.mouse.wheel(0, Math.round(near.y - (near.s.safe.top + near.s.safe.bottom) / 2)); await wait(450)
+  near = await bring('quote3', 0.5)
+  const spot = (name, part) => ({ x, y: near.s.edTop + home[name].top + (home[name].bottom - home[name].top) * part + grip })
+  const places = [spot('quote2', 0.2), spot('quote3', 0.85), spot('quote3', 0.2)]
+  const frames = paintedFrames(h, 110, '.tiptap.ProseMirror.haligtree-editor')
+  for (const place of places) { await h.mouse.move(place.x, place.y, { steps: 6 }); await wait(380) }
+  const jumps = jumpsIn(await frames)
+  check('picture, through three places: nothing on the page jumps in one frame', near.found && jumps.length === 0, JSON.stringify(jumps.slice(0, 4)))
+  if (shots) {
+    // The strip: a picture every 50 ms through the same three places, to be read by eye.
+    let n = 0
+    for (const place of [...places].reverse()) {
+      await h.mouse.move(place.x, place.y, { steps: 4 })
+      for (let i = 0; i < 6; i++) { await h.screenshot({ path: `${shots}/pic-drag-${String(n++).padStart(2, '0')}.png` }); await wait(50) }
+    }
+  }
+  await stop('over the first quote, the top', 'quote1', 0.2)
+  // 4. On up past the words' top, the pointer over the note's title: the painting stays under the title.
+  s = await read()
+  await h.mouse.move(x, s.viewTop - 30, { steps: 10 }); await wait(300)
+  s = await read()
+  if (shots) await h.screenshot({ path: `${shots}/pic-stop-over-the-title.png` })
+  check('picture, carried up past the top of the words: it stays under the note\'s title, its top no higher than the words\' top',
+    !!s.hand && s.hand.top >= s.viewTop - 1, JSON.stringify({ hand: s.hand, wordsTop: s.viewTop }))
+  // Back into the page, away from its top edge, so the note stops scrolling under the hand.
+  await h.mouse.move(x, (s.safe.top + s.safe.bottom) / 2, { steps: 10 }); await wait(300)
+  // 5. Down to the foot, between the row and the paragraph under it, and let go there.
+  const foot = await stop('at the foot, before the last paragraph', 'after', 0.2, {
+    says: 'the line stands under the whole row, below both its columns, over the paragraph under it',
+    holds: (now) => now.line.top >= block(now, NAMED.caption).bottom - 1 && now.line.top >= block(now, NAMED.keep).bottom - 1 && now.line.top <= block(now, NAMED.after).top + 1,
+    shows: (now) => ({ line: now.line, caption: block(now, NAMED.caption), keep: block(now, NAMED.keep), after: block(now, NAMED.after) }),
+  })
+  await h.mouse.up(); await wait(60)
+  const landing = await read()
+  await wait(900)
+  s = await read()
+  if (shots) await h.screenshot({ path: `${shots}/pic-let-go.png` })
+  say('let go', { outline: s.outline, picture: s.picture, hand: foot?.hand, landing: landing.picture })
+  check('picture, let go between two blocks: it stands there, out of its column, before the paragraph it was let go over; its caption stays in the column',
+    /columns\(paragraph \| [^)]*\) \/ PICTURE \/ paragraph:He wrote/.test(s.outline), s.outline)
+  // Set down where it was held, as a sticker is: it glides from the hand, and its top lands near where the hand's top was.
+  // 60 ms after letting go it is still nearer where it was held than where it lands (it stood small in a tall empty
+  // panel there, the owner's last picture); it lands at the width the note gives it outside its column.
+  const middle = (r) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 })
+  const apart = (a, b) => Math.hypot(middle(a).x - middle(b).x, middle(a).y - middle(b).y)
+  const settledFrom = (hand, early, landed) => apart(landed, hand) < 10 || apart(early, hand) < apart(landed, hand)
+  check('picture, let go: it is set down from where it was held, gliding, its top landing near where its top was in hand',
+    !!foot?.hand && landing.picture.moving > 0 && settledFrom(foot.hand, landing.picture, s.picture) && Math.abs(s.picture.top - foot.hand.top) <= 80,
+    JSON.stringify({ hand: foot?.hand, landing: landing.picture, landed: s.picture }))
+  check('picture, let go: it stands at its own size, nothing left on it or on the page (no slide, no scale, no band)', clean(s), cleanSays(s))
+  check('picture, let go: no two blocks of words are on top of each other, and its picture viewer did not open', !overlaps(s).filter((one) => !base.has(one)).length && !s.viewer, JSON.stringify({ over: overlaps(s).slice(0, 3), viewer: s.viewer }))
+  check('picture, let go: Vim\'s “Normal” is back once it has landed, on no words', pillBack(s), JSON.stringify(s.pill))
+  await h.keyboard.press('Meta+z'); await wait(900)
+  s = await read()
+  check('picture, ⌘Z: one step puts it back in its column over its caption', s.outline === before && s.picture.inColumn && clean(s), `${s.outline} ${cleanSays(s)}`)
+
+  // 6. Taken again and Esc: back where it was, as it was.
+  await take()
+  const was = await read()
+  const up = await bring('quote3', 0.5)
+  await h.mouse.move(up.x, up.y + grip, { steps: 6 }); await wait(400)
+  const held = await read()
+  await h.keyboard.press('Escape'); await wait(900)
+  await h.mouse.up(); await wait(400)
+  s = await read()
+  check('picture, taken again and Esc: it is in hand until Esc, then back in its place at its own size with nothing left on it, the note as it was, no viewer opened, “Normal” back',
+    !!held.hand && s.outline === before && clean(s) && Math.abs((s.picture.top - s.edTop) - (was.picture.top - was.edTop)) <= 1.5 && Math.abs(s.picture.left - was.picture.left) <= 1.5 && !s.viewer && pillBack(s), `${cleanSays(s)} was ${JSON.stringify([was.picture.left, was.picture.top - was.edTop])} pill ${JSON.stringify(s.pill)}`)
+
+  // 7. A cut-out is carried as its cut-out (the cut-out itself is the seam named above).
+  const cut = await h.evaluate(() => {
+    const ed = [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor')].find((one) => one.checkVisibility() && one.textContent.includes('Pieria'))
+    const sticker = (ed.querySelector('.hg-sticker-body')?.style.getPropertyValue('--src') ?? '').trim().replace(/^url\("?/, '').replace(/"?\)$/, '')
+    let at = -1
+    ed.editor.state.doc.descendants((node, pos) => void (node.type.name === 'image' && /^Mnemosyne/.test(node.attrs.alt ?? '') && (at = pos)))
+    if (!sticker || at < 0) return ''
+    ed.editor.chain().setNodeSelection(at).updateAttributes('image', { cutout: sticker, cutoutOn: true }).run()
+    return sticker
+  })
+  await wait(900)
+  await take()
+  s = await read()
+  check('picture, shown as a cut-out and taken by itself: the cut-out is what is in hand, not the whole picture', !!cut && !!s.hand && s.hand.src === cut && s.picture.src === cut && cut !== start.picture.src, JSON.stringify({ cut, hand: s.hand?.src, shown: s.picture.src }))
+  await h.keyboard.press('Escape'); await wait(700)
+  await h.mouse.up(); await wait(300)
+  if (cut) await h.evaluate(() => [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor')].find((one) => one.checkVisibility() && one.textContent.includes('Pieria'))?.editor.commands.undo())
+  await wait(900)
+
+  // 8. Carried out of the window: everything is at home, and only now is the real file handed to the Mac's drag.
+  const from = await take()
+  const inside = (await outs()).length
+  await h.mouse.move(-40, from.y, { steps: 10 }).catch(() => {}); await wait(500)
+  let by = 'the pointer'
+  if ((await outs()).length === inside) {
+    // Should the driven pointer report no place past the window's edge, the move the page would hear is made up.
+    by = 'a made-up pointer move, the driven pointer having reported no place past the edge'
+    await h.evaluate((y) => window.dispatchEvent(new PointerEvent('pointermove', { clientX: -40, clientY: y, buttons: 1, bubbles: true })), from.y); await wait(500)
+  }
+  const gone = await outs()
+  s = await read()
+  say('out of the window', { by, inside, gone })
+  check(`picture, carried out of the window (by ${by}): nothing went to the Mac's drag while inside, one real file goes once it is out, under the picture's name, and the note is as it was`,
+    inside === 0 && gone.length === 1 && /^haligtree:\/\/assets\//.test(gone[0].src) && /Mnemosyne/.test(gone[0].name) && s.outline === before && !s.hand && !s.room && !s.picture.hidden, JSON.stringify({ inside, gone, hand: s.hand, room: s.room, hidden: s.picture.hidden }))
+  await h.mouse.move(x, (s.safe.top + s.safe.bottom) / 2); await h.mouse.up(); await wait(400)
+
+  // 9. Brought back in by the Mac's drag: the page hears `dragover`, again and again while the pointer rests. The app
+  // does not draw what is in hand there, so the blocks make way for a room as for a block carried by its grip.
+  const hear = (px, py, kind = 'dragover') => h.evaluate(([px, py, kind]) => {
+    window.__carried ??= new DataTransfer()
+    const target = kind === 'dragleave' || kind === 'dragend' ? document.body : document.elementFromPoint(px, py) ?? document.body
+    target.dispatchEvent(new DragEvent(kind, { bubbles: true, cancelable: true, dataTransfer: window.__carried, clientX: px, clientY: py, relatedTarget: null }))
+  }, [px, py, kind])
+  /** Taken by itself and out of the window at once, as the page hears it: the Mac's drag has it from here. */
+  const away = () => h.evaluate(() => {
+    const ed = [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor')].find((one) => one.checkVisibility() && one.textContent.includes('Pieria'))
+    const img = [...ed.querySelectorAll('img')].find((one) => /^Mnemosyne/.test(one.alt))
+    const at = img.getBoundingClientRect()
+    window.__carried = new DataTransfer()
+    img.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: window.__carried, clientX: at.left + at.width / 2, clientY: at.top + at.height / 2 }))
+    window.dispatchEvent(new PointerEvent('pointermove', { clientX: -40, clientY: at.top + 40, buttons: 1, bubbles: true }))
+  })
+  /** The pointer resting at one place for 800 ms, a `dragover` every 50 ms, the page read at about 450 ms and at the end. */
+  const rest = async (name, where, part) => {
+    const place = await bring(where, part)
+    await away()
+    let early = null
+    for (let i = 0; i < 16; i++) {
+      await hear(place.x, place.y); await wait(50)
+      if (i === 8) early = await read()
+    }
+    const later = await read()
+    if (shots) await h.screenshot({ path: `${shots}/pic-back-${name.replace(/\W+/g, '-')}.png` })
+    const over = overlaps(later).filter((one) => !base.has(one))
+    const pic = start.picture
+    // As tall as it will stand there: outside its narrow column, at the width it asks for.
+    const roomMost = pic.tall * Math.max(1, Math.min(pic.asked || pic.wide, later.room?.width ?? pic.wide) / pic.wide) + 4
+    say(`back in, ${name}`, { room: later.room && [Math.round(later.room.top), Math.round(later.room.height)], over, struck: struck(later), covered: covered(later), moving: moving(early, later) })
+    check(`picture, brought back in, ${name}: no two blocks of words are drawn on top of each other`, place.found && !over.length, over.slice(0, 3).join(' · '))
+    check(`picture, brought back in, ${name}: the room is there, no taller than the picture will stand in it, the line crosses no line of words, and the room stands over none`, !!later.room && !later.room.own && later.room.height <= roomMost && !struck(later).length && !covered(later).length, JSON.stringify({ room: later.room, most: Math.round(roomMost), line: struck(later), over: covered(later) }))
+    check(`picture, brought back in, ${name}: the blocks are at rest by 450 ms and still there at 800 ms, the pointer never having moved`, !moving(early, later).length, moving(early, later).slice(0, 3).join(' · '))
+    return place
+  }
+  // Between two quotes (the quotes slid down onto the row's other column), just after the last quote (the room stood a
+  // picture's height too low, over words and the offer), and over its own caption (the caption crawled).
+  await rest('between the last two quotes', 'quote3', 0.2)
+  await hear(2, 2, 'dragleave'); await hear(2, 2, 'dragend'); await wait(600)
+  await rest('after the last quote, over the row', 'quote3', 0.85)
+  await hear(2, 2, 'dragleave'); await hear(2, 2, 'dragend'); await wait(600)
+  const last = await rest('over its caption', 'caption', 0.8)
+  await hear(last.x, last.y, 'drop'); await hear(2, 2, 'dragend'); await wait(900)
+  s = await read()
+  check('picture, brought back in and let go under its caption: it stands there in its column, nothing left on it or on the page', /columns\(paragraph,PICTURE \| /.test(s.outline) && clean(s), `${s.outline} ${cleanSays(s)}`)
+  await h.keyboard.press('Meta+z'); await wait(700)
+  s = await read()
+  check('picture, ⌘Z after that: back over its caption, the note as it was', s.outline === before && clean(s), `${s.outline} ${cleanSays(s)}`)
+  await vim(false)
+}

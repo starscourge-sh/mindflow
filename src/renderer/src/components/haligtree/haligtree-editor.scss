@@ -5639,6 +5639,12 @@ html[data-block-carry] .mf-lines {
   visibility: hidden;
 }
 
+// And the mode's pill at the note's foot (components/count/word-count.tsx), from the lift until the landing is over: it
+// places itself clear of the words, and placed while they made way it went from the foot to the note's middle and back.
+html:is([data-block-carry], [data-block-landing]) .tiptap-word-count {
+  opacity: 0;
+}
+
 // And a picked picture's bar (or the words' bar) fades while a block is carried: it stood over the room opening above
 // the picture, beside the card (25 Nov).
 html[data-block-carry] .tiptap-toolbar[data-variant="floating"] {
