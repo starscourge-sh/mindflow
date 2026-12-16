@@ -46,11 +46,11 @@ const laid = (at: number | undefined, i = 0, turn = 0): object => ({
 
 const WEEK = [
   { paper: '#efdcb6', band: '#6d6726', on: '#f7efd9', left: '3%', turn: 4.5 },
-  { paper: '#f6efe3', band: '#e17a5c', on: '#33150b', left: '37%', turn: -1.6 },
+  { paper: '#f6efe3', band: '#e17a5c', on: '#33150b', left: '44%', turn: -1.6 },
   { paper: '#efdcb6', band: '#b9cbef', on: '#1c2740', left: '2%', turn: -2.6 }
 ] as const
 
-function WeekTickets({ from, book, figures, art, at }: TicketProps): React.JSX.Element {
+function WeekTickets({ from, figures, art, at }: TicketProps): React.JSX.Element {
   const dark = useSurface() === 'dark' || undefined
   const sets = (['Wrote', 'Kept', 'Did'] as const).map((kind) => ({ kind, all: figures.filter((one) => one.kind === kind).slice(0, 3) })).filter((one) => one.all.length)
   return (
@@ -74,7 +74,7 @@ function WeekTickets({ from, book, figures, art, at }: TicketProps): React.JSX.E
                   <Tooth />
                 </div>
                 <div className="tk-stub">
-                  <span className="tk-side" style={{ ...label, fontSize: 'max(1.3cqw, 0.68em)', rotate: '180deg', maxHeight: '100%' }}>{dayjs(from).format('D MMM YYYY')} · {book}</span>
+                  <span className="tk-side" style={{ ...label, fontSize: 'max(1.3cqw, 0.68em)', rotate: '180deg', maxHeight: '100%' }}>{dayjs(from).format('D MMM YYYY')}</span>
                   <Bars of={`${from}:${kind}`} upright style={{ width: '4.6cqw', height: '100%' }} />
                   <Tooth />
                 </div>

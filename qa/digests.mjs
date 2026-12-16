@@ -582,7 +582,9 @@ const objectPages = async (kind, said) => {
     }
     const past = await h.evaluate(() => {
       const sheet = document.querySelector('[data-wrap-room] [data-wrap-paper]').getBoundingClientRect()
-      return [...document.querySelectorAll('[data-wrap-room] [data-tall-print]')].filter((one) => { const r = one.getBoundingClientRect(); return r.right > sheet.right + 1 || r.bottom > sheet.bottom + 1 }).length
+      // Nor over the date stamped in the page's corner.
+      const date = [...document.querySelectorAll('[data-wrap-room] [data-wrap-date]')].find((one) => one.checkVisibility())?.getBoundingClientRect()
+      return [...document.querySelectorAll('[data-wrap-room] [data-tall-print]')].filter((one) => { const r = one.getBoundingClientRect(); return r.right > sheet.right + 1 || r.bottom > sheet.bottom + 1 || (date && r.left < date.right && r.right > date.left && r.top < date.bottom - 1) }).length
     })
     check(`${said}: the tall pile stands on the page, and a line pointed at brings out its own print alone`, past === 0 && (lit === null || lit === 1), JSON.stringify({ prints: await pile.count(), lit, past }))
   }
@@ -592,9 +594,11 @@ const objectPages = async (kind, said) => {
       const root = document.querySelector('[data-wrap-room] [data-wrap-tickets]')
       if (!root) return null
       const box = root.getBoundingClientRect()
-      return { figures: root.querySelectorAll('[data-ticket-figure]').length, cut: [...root.querySelectorAll('[data-ticket-figure]')].filter((one) => one.scrollWidth > one.clientWidth + 2 || one.scrollHeight > one.clientHeight + 4).map((one) => one.textContent), wide: Math.round(box.width) }
+      return { figures: root.querySelectorAll('[data-ticket-figure]').length, cut: [...root.querySelectorAll('[data-ticket-figure]')].filter((one) => one.scrollWidth > one.clientWidth + 2 || one.scrollHeight > one.clientHeight + 4).map((one) => one.textContent), wide: Math.round(box.width),
+        // What lies over a figure, or over the name on a picture, is its own ticket, never the next one.
+        hidden: [...root.querySelectorAll('[data-ticket-figure], .tk-print > b')].filter((one) => { const r = one.getBoundingClientRect(); return [[r.left + 3, r.top + 3], [r.right - 3, r.bottom - 3]].some(([x, y]) => { const tk = one.closest('.tk'); const on = document.elementsFromPoint(x, y).map((it) => it.closest('.tk')).find(Boolean); return on && on !== tk }) }).map((one) => one.textContent) }
     })
-    check(`${said}: its figures are on tickets, each whole`, !!tickets && tickets.figures >= 2 && !tickets.cut.length, JSON.stringify(tickets))
+    check(`${said}: its figures are on tickets, each whole`, !!tickets && tickets.figures >= 2 && !tickets.cut.length && !tickets.hidden.length, JSON.stringify(tickets))
   }
   if (kind === 'thought') {
     const page = await h.evaluate(() => {
