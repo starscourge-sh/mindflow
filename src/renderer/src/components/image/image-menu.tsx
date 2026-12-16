@@ -17,7 +17,7 @@ import MagnifierIcon from "@/components/ui/magnifier-icon"
 import { lookAtSelected } from "@/components/image/image-look"
 import { paintPicture, type Tear } from "@/lib/painted"
 import { cutoutAt } from "@/components/image/picture-looks"
-import { lookUpPicture } from "@/lib/picture-look-up"
+import { leaveLookUp, lookUpPicture } from "@/lib/picture-look-up"
 
 import { Toolbar, ToolbarGroup, ToolbarSeparator } from "@/components/tiptap-ui-primitive/toolbar"
 import { Button } from "@/components/tiptap-ui-primitive/button"
@@ -141,6 +141,16 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
   // (the owner, 16 Dec: "surely size and justification can be grouped into submenus ... tool bar is being made long for
   // weak reasons"). Closed when another picture is picked.
   const [open, setOpen] = useState<"size" | "align" | null>(null)
+  // While a choice's little bar is open it hangs over the picture's top, where Apple's Look Up view lies over the page
+  // and took the presses meant for “S”, “M”, “L” or the alignments: Look Up steps aside until the choice is made, and
+  // the bar's every move asked it back at once (the owner, 16 Dec: "none of these are working").
+  const choosing = useRef(false)
+  choosing.current = open !== null
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return
+    if (open) leaveLookUp()
+    else void lookUpPicture(editor, editor.state.selection.from)
+  }, [open, editor])
   const pickedAt = editor?.state.selection.from
   useEffect(() => setOpen(null), [pickedAt])
   const bar = useRef<HTMLDivElement>(null)
@@ -166,12 +176,12 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
       onHide: () => void (held = null),
       // Apple's Look Up badge on the picture while it is picked (Mac only, lib/picture-look-up.ts): asked as the bar shows
       // and as it moves to another picture; it goes with the picture's pick, not with the bar (which hides on a blur).
-      onShow: () => void (editor && !editor.isDestroyed && lookUpPicture(editor, editor.state.selection.from)),
+      onShow: () => void (editor && !editor.isDestroyed && !choosing.current && lookUpPicture(editor, editor.state.selection.from)),
       onUpdate: () => {
         const el = bar.current
         if (!el || !editor || editor.isDestroyed) return
         const pos = editor.state.selection.from
-        void lookUpPicture(editor, pos)
+        if (!choosing.current) void lookUpPicture(editor, pos)
         const dom = editor.view.nodeDOM(pos)
         if (!(dom instanceof HTMLElement)) return
         // Where the picture stands in the box the bar is laid in (which scrolls with it).

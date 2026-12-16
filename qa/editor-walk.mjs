@@ -557,6 +557,18 @@ try {
   check('Look Up: a picked picture asks for Apple\'s badge with its own file and where it is drawn (zoom included)', process.platform !== 'darwin' ? !lookedUp
     : !!lookedUp && lookedUp.file.endsWith(want.name) && !lookedUp.open && nearBy(lookedUp.picture.x, want.x * zoom) && nearBy(lookedUp.picture.y, want.y * zoom) && nearBy(lookedUp.picture.width, want.width * zoom),
     JSON.stringify({ lookedUp, want, zoom }))
+  // The picture's “Size” opened: its choices hang over the picture's top, so Look Up steps aside until one is picked,
+  // and comes back after (the owner, 16 Dec, the bar's Size and Align: "none of these are working").
+  if (process.platform === 'darwin') {
+    const at = ((await lookUps()) ?? []).length
+    await h.locator('button[aria-label="Size"]').first().click(); await wait(700)
+    const whileOpen = ((await lookUps()) ?? []).slice(at)
+    await h.locator('[data-image-choices] button').first().click(); await wait(700)
+    const afterPick = ((await lookUps()) ?? []).slice(at + whileOpen.length)
+    check('Look Up: the picture\'s “Size” choices open with Apple\'s view put away, never asked back while they are open, and it returns once a size is picked',
+      whileOpen.at(-1)?.hide === true && !whileOpen.some((one, i) => one.file && i > whileOpen.findIndex((x) => x.hide)) && afterPick.some((one) => one.file),
+      JSON.stringify({ whileOpen: whileOpen.map((one) => one.hide ? 'hide' : 'show'), afterPick: afterPick.map((one) => one.hide ? 'hide' : 'show') }))
+  }
   await h.locator(`${sel} p`, { hasText: 'Two pictures side by side.' }).first().click(); await wait(400)
   const lookAfter = ((await lookUps()) ?? []).slice(lookBefore)
   check('Look Up: a click back in the words takes the badge away', process.platform !== 'darwin' || lookAfter.at(-1)?.hide === true, JSON.stringify(lookAfter.slice(-2)))
