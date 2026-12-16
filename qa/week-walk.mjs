@@ -782,6 +782,149 @@ try {
     await h.mouse.click(4, 300); await wait(600)
   })
 
+  // ---- The year's strokes, as drawn: its own chapter, so a fault here never hides the Month's and Year's own steps.
+  await chapter('The year\'s strokes', async () => {
+    await cmdk("year's page", "year's page")
+    check("Journal › Year strokes: the year's page is open", (await pageId()) === 'yearpage' && (await h.locator('[data-year-marks] svg[data-strokes] rect[data-stroke]').count()) > 300, await pageId())
+    // The year's strokes (the owner, 16 Dec, the second time of asking: "why do weird gaps appear sometimes , +
+    // inconsistent width and cert zooms. fix"). Read as drawn, in the screen's own pixels, every way the strip is seen:
+    // at rest at three window widths (the walk's own, one between two pitches, one narrow enough for bands of months),
+    // under the pointer in the middle and near each end, and through two pinches frame by frame; then Esc for the whole
+    // year. Its only look setting is Motion (off, the pointed-at stroke stands up and nothing spreads: the same checks hold).
+    const readYear = () => {
+      const k = window.devicePixelRatio
+      return { scale: k, zoom: Number(document.querySelector('[data-year-zoom]')?.getAttribute('data-year-zoom') ?? 0), tip: document.querySelector('[data-year-marks] [data-stroke-tip]')?.innerText ?? '', bands: [...document.querySelectorAll('[data-year-marks] [data-year-band]')].map((band) => {
+        const clip = band.querySelector('[data-year-clip]').getBoundingClientRect()
+        const svg = band.querySelector('svg[data-strokes]').getBoundingClientRect()
+        const strokes = [...band.querySelectorAll('svg[data-strokes] rect[data-stroke]')].map((rect) => { const at = rect.getBoundingClientRect(); return { day: rect.getAttribute('data-year-day'), left: at.left * k, width: at.width * k, height: at.height * k, marked: rect.hasAttribute('data-stroke-mark') } })
+        const words = [...band.querySelectorAll('[data-year-month]')].map((word) => ({ month: word.getAttribute('data-year-month'), left: word.getBoundingClientRect().left * k }))
+        return { left: clip.left * k, right: clip.right * k, top: svg.top, bottom: svg.bottom, strokes, words }
+      }) }
+    }
+    const px = (n) => Math.round(n * 100) / 100
+    // What is uneven in one band as drawn, in words, or '': two widths, two gaps inside a month, two spaces between
+    // months, an edge between two screen pixels; and at rest, a row that does not fill its card or a month's word off its month.
+    const uneven = (band, atRest) => {
+      const { strokes } = band
+      if (strokes.length < (atRest ? 60 : 6)) return `only ${strokes.length} strokes drawn`
+      const widths = [...new Set(strokes.map((one) => px(one.width)))]
+      if (widths.length > 1) return `strokes ${widths.join(' and ')} px wide`
+      const inside = new Map()
+      const between = new Map()
+      for (let i = 1; i < strokes.length; i++) (strokes[i].day.slice(0, 7) === strokes[i - 1].day.slice(0, 7) ? inside : between).set(px(strokes[i].left - strokes[i - 1].left - strokes[i - 1].width), strokes[i].day)
+      const said = (gaps) => [...gaps].map(([gap, day]) => `${gap} px (before ${day})`).join(' and ')
+      if (inside.size > 1) return `gaps inside a month of ${said(inside)}`
+      if (between.size > 1) return `spaces between months of ${said(between)}`
+      if (between.size && inside.size && [...between.keys()][0] <= [...inside.keys()][0]) return `months ${said(between)} apart, days ${said(inside)}`
+      const off = strokes.find((one) => Math.abs(one.left - Math.round(one.left)) > 0.05 || Math.abs(one.width - Math.round(one.width)) > 0.05)
+      if (off) return `the stroke of ${off.day} between two screen pixels: left ${off.left}, width ${off.width}`
+      if (!atRest) return ''
+      const lead = strokes[0].left - band.left
+      const short = band.right - strokes[strokes.length - 1].left - strokes[0].width
+      if (Math.abs(lead) > 0.6 || short < -0.05 || short > 12) return `the row starts ${px(lead)} px in and ends ${px(short)} px short of its card`
+      const astray = band.words.map((word) => ({ word, first: strokes.find((one) => one.day === `${word.month}-01`) })).find(({ word, first }) => !first || Math.abs(word.left - first.left) > 1)
+      return astray ? `the word of ${astray.word.month} stands ${astray.first ? px(astray.word.left - astray.first.left) : '?'} px from its month's first stroke` : ''
+    }
+    // The pitch and the months' space a band is drawn at, for the log.
+    const pitchOf = (band) => ({ strokes: band.strokes.length, wide: px(band.strokes[0]?.width ?? 0), pitch: px((band.strokes[1]?.left ?? 0) - (band.strokes[0]?.left ?? 0)), months: px(Math.max(0, ...band.strokes.slice(1).map((one, i) => one.left - band.strokes[i].left))) })
+    const yearShot = async (state, clip) => {
+      if (!shots) return
+      if (clip) await h.screenshot({ path: `${shots}/year-strokes-${state}.png`, clip })
+      else await h.locator('[data-year-marks] [data-year-zoom]').screenshot({ path: `${shots}/year-strokes-${state}.png` })
+    }
+    const atRest = async (state, bandsWanted) => {
+      await h.mouse.move(5, 5); await wait(1200)
+      const read = await h.evaluate(readYear)
+      const faults = read.bands.map((band) => uneven(band, true)).filter(Boolean)
+      check(`Journal › Year strokes, ${state}: every stroke as wide as the next, one gap inside the months (the same in every band), one space between a band's months, on the screen's own pixels, the card filled, each month's word at its first stroke`,
+        read.zoom === 1 && bandsWanted(read.bands.length) && !faults.length && new Set(read.bands.map((band) => pitchOf(band).pitch)).size === 1, JSON.stringify({ faults, scale: read.scale, zoom: read.zoom, bands: read.bands.map(pitchOf) }))
+      await yearShot(state)
+      return read
+    }
+    await h.locator('[data-year-marks]').scrollIntoViewIfNeeded(); await wait(400)
+    const wide = await atRest('wide', (n) => n === 1)
+    // Under the pointer: a plain day in the middle, and one near each end. No stroke wider than another; the one pointed
+    // at stays where it is, stands clear of the ones beside it, and is the day the line under it names; what a gap gains
+    // only ever falls going outward, until the strokes that closed up to make the room are passed, and nothing past them moves.
+    const plain = (one) => one && !one.marked && one.day !== today
+    const row = wide.bands[0]?.strokes ?? []
+    const pick = (from) => { for (let n = 0; n < 40; n++) for (const i of [from + n, from - n]) if (i > 1 && i < row.length - 2 && plain(row[i]) && plain(row[i - 1]) && plain(row[i + 1])) return i; return -1 }
+    for (const [state, from] of [['pointer-middle', Math.floor(row.length / 2)], ['pointer-start', 3], ['pointer-end', row.length - 4]]) {
+      const c = pick(from)
+      const x = c < 0 ? 0 : (row[c].left + row[c].width / 2) / wide.scale
+      const y = (wide.bands[0]?.bottom ?? 0) - 5
+      await h.mouse.move(x + 9, y); await h.mouse.move(x + 3, y); await h.mouse.move(x, y); await wait(900)
+      const read = await h.evaluate(readYear)
+      const now = read.bands[0]?.strokes ?? []
+      const by = now.map((one, i) => px(one.left - (row[i]?.left ?? NaN)))
+      const widths = [...new Set(now.map((one) => px(one.width)))]
+      const faults = []
+      if (c < 0 || now.length !== row.length) faults.push(`no plain stroke to point at, or ${now.length} strokes drawn for ${row.length}`)
+      if (widths.length > 1) faults.push(`strokes ${widths.join(' and ')} px wide`)
+      if (by[c] !== 0) faults.push(`the pointed-at stroke moved ${by[c]} px`)
+      for (const way of c < 0 ? [] : [-1, 1]) {
+        let gain = Infinity
+        let past = false
+        for (let i = c + way; i >= 0 && i < now.length && !faults.length; i += way) {
+          const more = px((by[i] - by[i - way]) * way)
+          // Where the closed-up strokes end the gaps are the resting ones again: after that nothing may have moved.
+          if (!past && gain < 0 && more === 0) past = true
+          else if (past ? more !== 0 : more > gain) faults.push(`the gap before ${now[i].day} gains ${more} px, the one nearer the pointer ${gain}${past ? ', past where the spread ended' : ''}`)
+          if (Math.abs(i - c) > 64 && by[i] !== 0) faults.push(`${now[i].day}, ${Math.abs(i - c)} strokes from the pointer, moved ${by[i]} px`)
+          gain = more
+        }
+      }
+      const beside = Math.max(now[c - 1]?.height ?? 0, now[c + 1]?.height ?? 0)
+      if (c >= 0 && (now[c]?.height ?? 0) < beside + 2 * read.scale) faults.push(`the pointed-at stroke is ${px(now[c]?.height ?? 0)} px tall, the taller of its neighbours ${px(beside)}`)
+      const named = c >= 0 && new RegExp(`^\\s*${Number(row[c].day.slice(8))}\\b`).test(read.tip)
+      check(`Journal › Year strokes, ${state}: under the pointer no stroke is wider than another, the one pointed at stays put, stands clear and is the day named, and the spread only falls going outward`,
+        !faults.length && named, JSON.stringify({ faults, day: row[c]?.day, tip: read.tip, spreadBy: Math.max(0, ...by.map(Math.abs).filter(Number.isFinite)), movedStrokes: by.filter((one) => one !== 0).length }))
+      await yearShot(state, { x: Math.max(0, x - 80), y: (wide.bands[0]?.top ?? 0) - 6, width: 160, height: (wide.bands[0]?.bottom ?? 0) - (wide.bands[0]?.top ?? 0) + 12 })
+    }
+    // The pointer away, and the swell given the time it takes to go down before the strip is read again.
+    await h.mouse.move(5, 5); await wait(1200)
+    // Pinched, as a trackpad sends it (wheel events with ctrlKey at the pointer), one event at a time with the strip read
+    // after each: no step of a pinch shows two gaps inside a month or two month spaces, and each rests the same way.
+    const mid = { x: ((wide.bands[0]?.left ?? 0) + (wide.bands[0]?.right ?? 0)) / 2 / wide.scale, y: (wide.bands[0]?.bottom ?? 0) - 5 }
+    const pinchOnce = (deltaY) => h.evaluate(([x, y, deltaY]) => { (document.elementFromPoint(x, y) ?? document.body).dispatchEvent(new WheelEvent('wheel', { deltaY, deltaX: 0, ctrlKey: true, clientX: x, clientY: y, bubbles: true, cancelable: true })) }, [mid.x, mid.y, deltaY])
+    for (const [state, deltaY, events] of [['pinch-1', -8, 10], ['pinch-2', -12, 14]]) {
+      const faults = []
+      const pitches = new Set()
+      for (let i = 0; i < events; i++) {
+        await pinchOnce(deltaY); await wait(60)
+        const frame = await h.evaluate(readYear)
+        for (const band of frame.bands) { const said = uneven(band, false); if (said) faults.push(`event ${i + 1}, zoom ${frame.zoom}: ${said}`); pitches.add(pitchOf(band).pitch) }
+      }
+      await wait(700)
+      const read = await h.evaluate(readYear)
+      faults.push(...read.bands.map((band) => uneven(band, false)).filter(Boolean).map((said) => `at rest, zoom ${read.zoom}: ${said}`))
+      // Two fingers sideways along the pinched year, by amounts that are no whole pixel: it moves, and by whole screen pixels.
+      let along = true
+      if (state === 'pinch-1') {
+        for (let i = 0; i < 6; i++) {
+          await h.evaluate(([x, y]) => { (document.elementFromPoint(x, y) ?? document.body).dispatchEvent(new WheelEvent('wheel', { deltaX: 37.4, deltaY: 0, clientX: x, clientY: y, bubbles: true, cancelable: true })) }, [mid.x, mid.y]); await wait(60)
+          const frame = await h.evaluate(readYear)
+          faults.push(...frame.bands.map((band) => uneven(band, false)).filter(Boolean).map((said) => `swipe ${i + 1}: ${said}`))
+          along = frame.bands[0]?.strokes[0]?.day !== read.bands[0]?.strokes[0]?.day
+        }
+        await wait(700)
+      }
+      check(`Journal › Year strokes, ${state}: through the pinch${state === 'pinch-1' ? ', a swipe along it' : ''} and where it rests, one width, one gap inside the months, one space between them, on the screen's own pixels`,
+        read.zoom > 1 && pitches.size > 1 && along && !faults.length, JSON.stringify({ faults: faults.slice(0, 4), along, zoom: read.zoom, pitchesPassed: [...pitches], bands: read.bands.map(pitchOf) }))
+      await yearShot(state)
+    }
+    await h.keyboard.press('Escape'); await wait(1200)
+    const back = await atRest('whole-again', (n) => n === 1)
+    check('Journal › Year strokes: Esc puts the whole year back where it was, to the pixel', JSON.stringify(back.bands[0]?.strokes.map((one) => px(one.left))) === JSON.stringify(row.map((one) => px(one.left))), JSON.stringify({ was: pitchOf(wide.bands[0] ?? { strokes: [] }), now: pitchOf(back.bands[0] ?? { strokes: [] }) }))
+    // The walk's own window again whatever happens here: every later chapter is read at that size.
+    try {
+      await s.size(1043, 900); await wait(900)
+      await atRest('between-pitches', (n) => n >= 1)
+      await s.size(820, 900); await wait(900)
+      await atRest('narrow', (n) => n > 1)
+    } finally { await s.size(1300, 900); await wait(900) }
+  })
+
   // ---- The Journal's four pages, one column and one place to write (the owner, 15 Dec: "does our ui standards allow
   // this", of the Year's figures two thirds wide under a full-width painting with its questions wider again; and "notice
   // the differences in typing input areas": a box on the Day, bare words on the Week, dashed lines and italic "e.g." on
