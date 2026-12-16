@@ -50,7 +50,7 @@ try {
   const item = h.locator('[data-margin-note-line]')
   check('the grip menu offers “Margin note”', await item.count() === 1)
   await item.click(); await wait(600)
-  const writing = await h.evaluate(() => document.activeElement?.classList.contains('mf-margin-text'))
+  const writing = await h.evaluate(() => !!document.activeElement?.closest('[data-margin-note] [data-words-field]'))
   check('the note is ready to write in at once (nothing to click)', writing)
   await h.keyboard.type('check the date', { delay: 20 })
   await h.keyboard.press('Enter'); await wait(700)

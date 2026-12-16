@@ -16,7 +16,7 @@ import { ask, refuse } from '@/components/haligtree/ui'
 import { MenuGlyph } from '@/components/ui/menu-icon'
 import { isMac } from '@/lib/tiptap-utils'
 import { fromIphone } from '@/lib/iphone'
-import { marginTarget, startMarginNote } from '@/extensions/margin-notes'
+import { marginTarget, startMarginNote, takesMarginNotes } from '@/extensions/margin-notes'
 import { MOVE_TO, MOVES_HEARD, pickRun } from '@/extensions/picked-blocks'
 import { fitToWidth } from '@/lib/table'
 
@@ -407,7 +407,7 @@ const everyItem: SlashItem[] = [
     hint: '⌥⌘M',
     keywords: ['margin', 'aside', 'annotate', 'annotation', 'gloss', 'side note', 'comment'],
     icon: <MenuGlyph label="Margin note" />,
-    when: (editor) => editor.isEditable && !!editor.view.dom.closest('.note-pane') && !!marginTarget(editor.state, editor.state.selection.from),
+    when: (editor) => takesMarginNotes(editor) && !!marginTarget(editor.state, editor.state.selection.from),
     run: (editor) => {
       const target = marginTarget(editor.state, editor.state.selection.from)
       if (target) startMarginNote(editor, target.pos)

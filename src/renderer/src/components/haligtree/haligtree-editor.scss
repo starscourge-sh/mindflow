@@ -2571,6 +2571,43 @@ html[data-motion="off"] .tiptap.ProseMirror.haligtree-editor .mf-caption {
   transition: none;
 }
 
+// A margin note or a caption being written (extensions/words-field.ts): the app's one editor, as a plain field, in
+// the note's own box and type. Nothing of a page comes with it (a page's padding, column, line height or scrolling),
+// so the words stand where they stood at rest and only the caret says the note is open: no ring round the field.
+[data-words-field] {
+  :is(.haligtree-editor-wrapper, .haligtree-editor-content) {
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    background: none;
+  }
+
+  .haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor.is-plain {
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    font: inherit;
+    letter-spacing: inherit;
+    line-height: inherit;
+    color: inherit;
+    text-align: inherit;
+    background: none;
+    outline: none;
+    box-shadow: none;
+
+    > p {
+      margin: 0;
+      padding: 0;
+      font: inherit;
+      line-height: inherit;
+      color: inherit;
+    }
+  }
+}
+
 // Blocks side by side. The outer box is what is measured, so a narrow pane
 // stacks the columns instead of crushing them.
 .tiptap.ProseMirror.haligtree-editor .mf-columns {

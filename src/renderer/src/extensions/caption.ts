@@ -1,10 +1,12 @@
 import { Extension, type Editor, type JSONContent } from "@tiptap/core"
-import { NodeSelection, Plugin, PluginKey, TextSelection, type EditorState } from "@tiptap/pm/state"
+import { NodeSelection, Plugin, PluginKey, Selection, TextSelection, type EditorState } from "@tiptap/pm/state"
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view"
 
 import { onlyWordsChanged } from "@/lib/tiptap-utils"
 import { isAudio } from "@/lib/transcribe"
 import { under } from "./block-room"
+import { vimPluginKey } from "./vim-mode"
+import { openWordsField, type WordsField } from "./words-field"
 
 /** What can carry a caption: a picture, a YouTube video, a stored video or recording, a graph or a drawing. */
 const MEDIA = new Set(["image", "youtube", "attachment", "graph", "excalidraw"])
@@ -47,9 +49,30 @@ const absorbAll = (node: JSONContent): JSONContent => {
 export const captioned = (markdown: string, node: JSONContent): string =>
   node.attrs?.caption ? `${markdown}\n\n*${String(node.attrs.caption).replace(/([*_])/g, "\\$1")}*` : markdown
 
+/** The caption being written in each editor: its small editor, and where its line stands now. */
+const writing = new WeakMap<EditorView, { field: WordsField; at: () => number | undefined }>()
+/** Each such caption's widget, so its small editor goes when the widget does. */
+const fields = new WeakMap<HTMLElement, { field: WordsField; view: EditorView }>()
+/** Where the click that opened a caption landed in its words: the caret starts there. */
+let clicked: { x: number; y: number } | null = null
+
+/**
+ * Go into the caption of the media at `pos`, a new one if it has none. A caption already being written elsewhere on
+ * the page is kept first: it is taken away as this one opens, and its words went with it.
+ */
+function enter(view: EditorView, pos: number, at: { x: number; y: number } | null = null): void {
+  if (!view.editable) return
+  const open = writing.get(view)
+  const now = key.getState(view.state)?.editing
+  const from = open && now != null && now !== pos ? open.at() : undefined
+  if (open && from != null) leave(view, from, open.field.text())
+  clicked = at
+  view.dispatch(view.state.tr.setMeta(key, pos))
+}
+
 /** Write a caption for the media at `pos`, or go back into the one it has. */
 export function startCaption(editor: Editor, pos: number): void {
-  editor.view.dispatch(editor.state.tr.setMeta(key, pos))
+  enter(editor.view, pos)
 }
 
 /** The media that ends where a caption sits. */
@@ -58,20 +81,28 @@ const mediaBefore = (state: EditorState, at: number): { pos: number; node: NonNu
   return node && MEDIA.has(node.type.name) ? { pos: at - node.nodeSize, node } : null
 }
 
+/** A caption's words as they are kept: one line; an empty one is no caption. */
+const kept = (text: string): string | null => text.replace(/\s+/g, " ").trim() || null
+
 /**
  * Leave the caption: keep its words (an empty one goes), then go where asked.
- * "below" is Enter, a new line under the media; "media" selects the media.
+ * "below" is Enter, a new line under the media; "media" selects the media; "on" is the line after it, where there
+ * is one (→ at the caption's end, ↓, Vim's j). Left from Vim's normal mode inside it, the page is in normal mode too.
  */
-function leave(view: EditorView, at: number, text: string, then?: "below" | "media"): void {
+function leave(view: EditorView, at: number, text: string, then?: "below" | "media" | "on", normal = false): void {
   const media = mediaBefore(view.state, at)
   if (!media) return
-  const value = text.replace(/\s+/g, " ").trim() || null
+  const value = kept(text)
   const tr = view.state.tr.setMeta(key, null)
   if (value !== (media.node.attrs.caption ?? null)) tr.setNodeAttribute(media.pos, "caption", value)
+  const next = then === "on" ? Selection.findFrom(tr.doc.resolve(at), 1, true) : null
   if (then === "below") {
     tr.insert(at, view.state.schema.nodes.paragraph.create())
     tr.setSelection(TextSelection.create(tr.doc, at + 1))
-  } else if (then === "media") tr.setSelection(NodeSelection.create(tr.doc, media.pos))
+  } else if (next) tr.setSelection(next)
+  else if (then) tr.setSelection(NodeSelection.create(tr.doc, media.pos))
+  const vim = vimPluginKey.getState(view.state)
+  if (then && then !== "below" && normal && vim?.enabled && vim.mode !== "normal") tr.setMeta(vimPluginKey, { mode: "normal", visualAnchor: null, visualHead: null, pendingJ: null })
   view.dispatch(tr.scrollIntoView())
   if (!then) return
   view.focus()
@@ -79,8 +110,21 @@ function leave(view: EditorView, at: number, text: string, then?: "below" | "med
   if (then === "below") (view.dom as HTMLElement & { editor?: Editor }).editor?.commands.enterInsertMode?.()
 }
 
-/** The line under the media: its own small text field, outside the document's text. */
-function captionView(view: EditorView, getPos: () => number | undefined, caption: string, focus: boolean): HTMLElement {
+/** The caption's words kept while it is still being written: the window lost the keys, or its page closed under it. */
+function keep(view: EditorView, at: number, text: string, field: WordsField | null): void {
+  if (view.isDestroyed) return
+  const media = mediaBefore(view.state, at)
+  const value = kept(text)
+  if (!media || value === (media.node.attrs.caption ?? null)) return
+  view.dispatch(view.state.tr.setNodeAttribute(media.pos, "caption", value))
+  field?.focus()
+}
+
+/**
+ * The line under the media. At rest: its words, plain. Being written: the same line with the small editor in it
+ * (words-field.ts), so a caption keys as a note does, Vim and all, as a margin note is written.
+ */
+function captionView(editor: Editor, view: EditorView, getPos: () => number | undefined, caption: string, write: boolean): HTMLElement {
   const media = mediaBefore(view.state, getPos() ?? 0)?.node
   const wrap = document.createElement("div")
   wrap.className = "mf-caption mf-caption-look"
@@ -92,47 +136,51 @@ function captionView(view: EditorView, getPos: () => number | undefined, caption
   field.className = "mf-caption-text"
   field.textContent = caption
   field.dataset.placeholder = "Write a caption"
-  field.spellcheck = true
   field.setAttribute("role", "textbox")
   field.setAttribute("aria-placeholder", "Write a caption")
-  if (view.editable) field.contentEditable = "plaintext-only"
   wrap.append(field)
-  let done = false
-  const finish = (then?: "below" | "media"): void => {
-    if (done) return
-    done = true
-    const at = getPos()
-    if (at != null) leave(view, at, field.textContent ?? "", then)
+  if (!write) {
+    // A press on the line goes into it, the caret where its words were pressed.
+    if (view.editable)
+      field.addEventListener("mousedown", (event) => {
+        const found = mediaBefore(view.state, getPos() ?? 0)
+        if (event.button !== 0 || !found) return
+        event.preventDefault()
+        enter(view, found.pos, { x: event.clientX, y: event.clientY })
+      })
+    return wrap
   }
-  field.addEventListener("keydown", (event) => {
-    if (event.isComposing) return
-    const meta = event.metaKey || event.ctrlKey
-    // Tab is done too, back on the picture: left to the browser it went to the next thing that takes the keyboard, the
-    // links under the page, as it did from a margin note (the owner, 16 Dec: "why does tabbing jump me to the footer?").
-    const tab = event.key === "Tab" && !meta && !event.altKey
-    const then = event.key === "Enter" && !event.shiftKey ? "below" : event.key === "Escape" || tab || (event.key === "Backspace" && !field.textContent) ? "media" : null
-    // The browser's own select all reaches for the whole note around it.
-    if (!then && !(meta && event.key === "a")) return
-    event.preventDefault()
-    if (then) finish(then)
-    else getSelection()?.selectAllChildren(field)
+  wrap.setAttribute("data-writing", "")
+  const opened: WordsField | null = openWordsField(editor, field, {
+    text: caption,
+    label: "Caption",
+    placeholder: "Write a caption",
+    line: true,
+    what: "A caption",
+    onLeave: (words, how, normal) => {
+      const at = getPos()
+      // ↵ is a new line under the picture; → at its end, ↓ and j go on to the line after; the caret taken elsewhere
+      // leaves it where it went; every other way out is back on the picture.
+      if (at != null) leave(view, at, words, how === "enter" ? "below" : how === "down" ? "on" : how === "away" ? undefined : "media", normal)
+    },
+    onKeep: (words, gone) => {
+      const at = getPos()
+      if (at != null) keep(view, at, words, gone ? null : opened)
+    },
   })
-  // The same line is kept when nothing about it changed, so each visit starts afresh.
-  field.addEventListener("focus", () => (done = false))
-  // Not when the whole window goes to the back: you come back to the same line.
-  field.addEventListener("blur", () => document.hasFocus() && finish())
-  if (focus)
-    requestAnimationFrame(() => {
-      field.focus()
-      // At the end of what is there, ready to add to it.
-      getSelection()?.selectAllChildren(field)
-      getSelection()?.collapseToEnd()
-    })
+  if (!opened) return wrap
+  fields.set(wrap, { field: opened, view })
+  writing.set(view, { field: opened, at: getPos })
+  // A frame later: the menu that asked for it gives the keys back to the editor as it closes. The caret where its
+  // words were pressed, else at the end of what is there, ready to add to it.
+  const at = clicked
+  clicked = null
+  requestAnimationFrame(() => opened.focus(at))
   return wrap
 }
 
 /** Every caption, and the empty one being written, as a line under its media. */
-function decorate(state: EditorState, editing: number | null): DecorationSet {
+function decorate(editor: Editor, state: EditorState, editing: number | null): DecorationSet {
   const found: Decoration[] = []
   state.doc.descendants((node, pos) => {
     if (node.isTextblock) return false
@@ -143,11 +191,19 @@ function decorate(state: EditorState, editing: number | null): DecorationSet {
     if (caption || pos === editing || node.type.name === "youtube") {
       const end = pos + node.nodeSize
       found.push(
-        Decoration.widget(end, (view, getPos) => captionView(view, getPos, caption, pos === editing), {
+        Decoration.widget(end, (view, getPos) => captionView(editor, view, getPos, caption, pos === editing), {
           side: -1,
-          key: `caption:${pos}:${caption}:${pos === editing}:${node.attrs.align ?? ""}:${node.attrs.width ?? ""}`,
+          // Known by its words, not its place, and the one being written by that alone: never made again under the
+          // writer, whatever is typed in it or changes in the lines above it.
+          key: `caption:${pos === editing ? "writing" : caption}:${node.attrs.align ?? ""}:${node.attrs.width ?? ""}`,
           stopEvent: () => true,
           ignoreSelection: true,
+          destroy: (dom) => {
+            const held = fields.get(dom as HTMLElement)
+            if (!held) return
+            held.field.destroy()
+            if (writing.get(held.view)?.field === held.field) writing.delete(held.view)
+          },
         }),
       )
     }
@@ -208,18 +264,19 @@ export const Caption = Extension.create({
   },
 
   addProseMirrorPlugins() {
+    const editor = this.editor
     return [
       new Plugin<State>({
         key,
         state: {
-          init: (_, state) => ({ editing: null, set: decorate(state, null) }),
+          init: (_, state) => ({ editing: null, set: decorate(editor, state, null) }),
           apply(tr, old, _, state) {
             const meta = tr.getMeta(key) as number | null | undefined
             if (meta === undefined && !tr.docChanged) return old
             // Words typed in a line: every caption only moves with the text.
             if (meta === undefined && old.editing == null && onlyWordsChanged(tr)) return { editing: null, set: old.set.map(tr.mapping, tr.doc) }
             const editing = meta !== undefined ? meta : old.editing == null ? null : tr.mapping.map(old.editing)
-            return { editing, set: decorate(state, editing) }
+            return { editing, set: decorate(editor, state, editing) }
           },
         },
         props: { decorations: (state) => under(state.doc, key.getState(state)?.set) },

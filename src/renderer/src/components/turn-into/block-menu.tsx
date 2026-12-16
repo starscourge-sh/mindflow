@@ -25,7 +25,7 @@ import { dockRoom } from "@/lib/dock-room"
 import { lookAtSelected } from "@/components/image/image-look"
 import { monoAt, paintAt } from "@/components/image/image-menu"
 import { startCaption } from "@/extensions/caption"
-import { marginTarget, startMarginNote } from "@/extensions/margin-notes"
+import { marginTarget, startMarginNote, takesMarginNotes } from "@/extensions/margin-notes"
 import { isAudio, showTimes, spokenOf, transcribe } from "@/lib/transcribe"
 import { BLOCK_COLORS, COLORABLE } from "@/extensions/block-color"
 import { host, said } from "@/lib/host"
@@ -325,7 +325,7 @@ export function BlockMenu({
   // A recording has no caption shown: its words, written under it, are what it offers instead.
   const recording = isAudio(thing)
   // A line, heading, quote or list on a note's page can carry a note of its own in the margin (extensions/margin-notes.ts).
-  const marginal = !many && thing && editor.isEditable && editor.view.dom.closest(".note-pane") ? marginTarget(editor.state, block ? block.pos + 1 : 0) : null
+  const marginal = !many && thing && takesMarginNotes(editor) ? marginTarget(editor.state, block ? block.pos + 1 : 0) : null
   const captionable =!!thing && !recording && ["image", "youtube", "attachment", "graph", "excalidraw"].includes(thing.type.name)
   /** A file block's own name for itself, the heading its own actions sit under, as Notion's menu does. */
   const fileName = String(thing?.attrs.name || thing?.attrs.src || "")

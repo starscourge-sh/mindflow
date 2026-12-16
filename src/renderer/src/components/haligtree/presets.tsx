@@ -123,7 +123,7 @@ const plainOf = (editor: Editor): string => editor.state.doc.textBetween(0, edit
  * to keep, ↑ for what came before, Escape to put it away) and takes it by `preventDefault`; Escape goes to Vim first
  * while Vim has a use for it (leaving insert mode, cancelling a half-typed command).
  */
-export function PlainField({ value, placeholder, label, line = false, className = "", autoFocus = false, vimStart = "normal", style, handle, onChange, onSave, onLeave, onKey, ...rest }: {
+export function PlainField({ value, placeholder, label, line = false, className = "", autoFocus = false, vimStart = "normal", style, handle, onChange, onSave, onLeave, onKey, onEditor, ...rest }: {
   value: string
   /** A field summoned to write in (a thought, a log) starts Vim in insert mode, as quick capture does; a page's field in normal. */
   vimStart?: "normal" | "insert"
@@ -139,6 +139,8 @@ export function PlainField({ value, placeholder, label, line = false, className 
   /** The caret gone elsewhere (not into its own menus): a field that closes when left empty. */
   onLeave?: () => void
   onKey?: (event: KeyboardEvent) => void
+  /** The editor its words are written in, once it is there: for a caller that asks more of it than its words (extensions/words-field.ts: its Vim mode, its undo). */
+  onEditor?: (editor: Editor) => void
 } & { [data: `data-${string}`]: string | boolean | undefined }): React.JSX.Element {
   const editor = useRef<Editor | null>(null)
   const kept = useRef(value)
@@ -147,6 +149,8 @@ export function PlainField({ value, placeholder, label, line = false, className 
   changed.current = onChange
   const keyed = useRef(onKey)
   keyed.current = onKey
+  const made = useRef(onEditor)
+  made.current = onEditor
   // The caller's words changed by the caller (cleared once kept, a thought put back to reword): laid in. Its own
   // typing comes back the same, and lays nothing in.
   useEffect(() => {
@@ -227,6 +231,7 @@ export function PlainField({ value, placeholder, label, line = false, className 
         }}
         onReady={(one) => {
           editor.current = one
+          made.current?.(one)
           one.on("update", () => changed.current?.(plainOf(one)))
           // Come back to empty (a thought kept, or put away with Escape), it is ready to type again, as it opened: in
           // normal mode, the first letters were taken as commands and only the end of the words was written.
