@@ -11,7 +11,6 @@
 // Built by native/build-services.sh into resources/services.node.
 #import <AppKit/AppKit.h>
 #import <PDFKit/PDFKit.h>
-#import <objc/runtime.h>
 #include <node_api.h>
 
 static napi_threadsafe_function told = NULL;
@@ -140,15 +139,21 @@ static napi_value SendFiles(napi_env env, napi_callback_info info) {
 }
 // ---------------------------------------------------------------------------------------------------------------------
 // Continuity Camera (items 68 and 62, Mac only): "Take Photo", "Scan Documents" and "Add Sketch" from a nearby iPhone.
-// macOS fills a menu item that carries NSMenuItemImportFromDeviceIdentifier with those lines, and hands what the phone
-// made to the responder that says it takes pictures (NSServicesMenuRequestor). Electron's page view takes only words, so
-// the app's own delegate says it takes pictures, but only while this menu is up. Each picture is kept as a file in
-// the temporary folder (a scan of several pages, as one picture a page) and its paths go to JavaScript, one a line.
+// The lines are put in by macOS itself, and only into a context menu: NSMenu popUpContextMenu:withEvent:forView: runs
+// AppKit's context menu plug-ins, one of which (_NSServicesSidecarContextMenuUpdater) asks the view's responder chain
+// who takes pictures (validRequestorForSendType:returnType:, with no send type and an image return type) and, when one
+// does and a phone is near, adds the phone's name and its three lines. What the phone made is handed to that responder
+// (NSServicesMenuRequestor). Electron's page view takes only words, so the menu is popped for a view of our own, one
+// point in size where the pointer is, which takes pictures and nothing else. Each picture is kept as a file in the
+// temporary folder (a scan of several pages, as one picture a page) and its paths go to JavaScript, one a line.
 //   iphone(callback)    callback({ files }) for each thing the phone made
-//   iphoneMenu()        pops the menu where the pointer is; nothing to show (no phone near) is said by the menu itself
+//   iphoneMenu()        pops the menu where the pointer is, in the window in front; false when there is no window
+// Until 16 Dec the menu was popped with popUpMenuPositioningItem and our own item carrying
+// NSMenuItemImportFromDeviceIdentifier: macOS fills that identifier only in the main menu bar, at launch
+// (-[NSApplication _customizeImportFromDeviceMenuItem]), so the line stayed a dead grey "Import from iPhone or iPad"
+// and nothing happened (the owner, 16 Dec: "import from iphone does not work and has never worked").
 // ---------------------------------------------------------------------------------------------------------------------
 static napi_threadsafe_function phoned = NULL;
-static BOOL wantingPhoto = NO;
 
 struct Photo { NSString *files; };
 static void CallPhoto(napi_env env, napi_value callback, void *context, void *data) {
@@ -170,9 +175,27 @@ static NSString *KeepPicture(NSData *data, NSString *extension) {
   return [data writeToFile:path atomically:YES] ? path : nil;
 }
 
-@interface HTPhone : NSObject <NSServicesMenuRequestor>
+static NSArray<NSPasteboardType> *PictureTypes(void) {
+  return @[NSPasteboardTypePNG, NSPasteboardTypeTIFF, NSPasteboardTypePDF, @"public.jpeg", @"com.adobe.pdf"];
+}
+
+/** The view the menu is popped for: one point where the pointer is, never clicked (hitTest is nil), never focused. */
+@interface HTPhone : NSView <NSServicesMenuRequestor, NSMenuDelegate>
 @end
 @implementation HTPhone
+- (NSView *)hitTest:(NSPoint)point { return nil; }
+- (BOOL)acceptsFirstResponder { return NO; }
+- (id)validRequestorForSendType:(NSPasteboardType)sendType returnType:(NSPasteboardType)returnType {
+  if (!sendType && returnType && [PictureTypes() containsObject:returnType]) return self;
+  return [super validRequestorForSendType:sendType returnType:returnType];
+}
+/** With no phone near macOS adds nothing: the menu says so, rather than open empty or not at all. */
+- (void)menuWillOpen:(NSMenu *)menu {
+  for (NSMenuItem *item in menu.itemArray) if (item.action == NSSelectorFromString(@"importFromDevice:")) return;
+  NSMenuItem *none = [[NSMenuItem alloc] initWithTitle:@"No iPhone or iPad nearby" action:nil keyEquivalent:@""];
+  none.enabled = NO;
+  [menu addItem:none];
+}
 - (BOOL)writeSelectionToPasteboard:(NSPasteboard *)board types:(NSArray<NSPasteboardType> *)types { return NO; }
 - (BOOL)readSelectionFromPasteboard:(NSPasteboard *)board {
   NSMutableArray<NSString *> *paths = [NSMutableArray array];
@@ -203,23 +226,10 @@ static NSString *KeepPicture(NSData *data, NSString *extension) {
 }
 @end
 
+// Kept in its window after the menu shuts: the phone's pictures come later, and are handed to this same view.
 static HTPhone *phone = nil;
-/**
- * Who takes the picture, asked of the app itself (the end of every responder chain) while the iPhone menu is up, and
- * never otherwise: else the app's own answer. Put on the app's own class, never its delegate: AppKit reads once, when the
- * delegate is set, whether that delegate answers this, and Electron sets it long before this runs, so a method added to
- * the delegate afterwards was never asked, the menu's iPhone line stayed empty, and "From your iPhone…" did nothing
- * (12 Dec, proven by a small Cocoa program: added after the delegate was set, NSApp's answer stayed nil).
- */
-static IMP appRequestor = NULL;
-static id PhoneRequestor(id self, SEL cmd, NSPasteboardType sendType, NSPasteboardType returnType) {
-  if (wantingPhoto && !sendType)
-    for (NSString *type in @[NSPasteboardTypePNG, NSPasteboardTypeTIFF, NSPasteboardTypePDF, @"public.jpeg", @"com.adobe.pdf"])
-      if ([returnType isEqualToString:type]) return phone;
-  return appRequestor ? ((id (*)(id, SEL, NSPasteboardType, NSPasteboardType))appRequestor)(self, cmd, sendType, returnType) : nil;
-}
 
-static void Unphone(void *) { phoned = NULL; wantingPhoto = NO; }
+static void Unphone(void *) { phoned = NULL; }
 
 static napi_value Iphone(napi_env env, napi_callback_info info) {
   size_t argc = 1;
@@ -234,29 +244,24 @@ static napi_value Iphone(napi_env env, napi_callback_info info) {
   napi_create_threadsafe_function(env, argv[0], NULL, name, 0, 1, NULL, NULL, NULL, CallPhoto, &phoned);
   napi_unref_threadsafe_function(env, phoned);
   napi_add_env_cleanup_hook(env, Unphone, NULL);
-  phone = phone ?: [HTPhone new];
-  // Once: the app's own answer kept, and asked for everything that is not the iPhone's picture.
-  if (!appRequestor) {
-    SEL ask = @selector(validRequestorForSendType:returnType:);
-    Method own = class_getInstanceMethod([NSApp class], ask);
-    appRequestor = method_getImplementation(own);
-    class_replaceMethod([NSApp class], ask, (IMP)PhoneRequestor, method_getTypeEncoding(own));
-  }
   return nothing;
 }
 
 static napi_value IphoneMenu(napi_env env, napi_callback_info info) {
-  napi_value nothing;
-  napi_get_undefined(env, &nothing);
-  if (!phoned) return nothing;
+  napi_value answer;
+  NSWindow *window = NSApp.keyWindow ?: NSApp.mainWindow;
+  NSView *content = window.contentView;
+  if (!phoned || !content) return napi_get_boolean(env, false, &answer), answer;
+  phone = phone ?: [[HTPhone alloc] initWithFrame:NSMakeRect(0, 0, 1, 1)];
+  NSPoint inWindow = [window convertPointFromScreen:NSEvent.mouseLocation];
+  [phone setFrameOrigin:[content convertPoint:inWindow fromView:nil]];
+  if (phone.superview != content) [content addSubview:phone];
+  NSEvent *event = [NSEvent mouseEventWithType:NSEventTypeRightMouseDown location:inWindow modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
+    windowNumber:window.windowNumber context:nil eventNumber:0 clickCount:1 pressure:1];
   NSMenu *menu = [[NSMenu alloc] initWithTitle:@"iPhone"];
-  NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:@"Import from iPhone or iPad" action:nil keyEquivalent:@""];
-  item.identifier = NSMenuItemImportFromDeviceIdentifier;
-  [menu addItem:item];
-  wantingPhoto = YES;
-  [menu popUpMenuPositioningItem:nil atLocation:NSEvent.mouseLocation inView:nil];
-  // The pictures arrive after the menu is shut (the phone takes them), so macOS asks again a moment later: still wanted.
-  return nothing;
+  menu.delegate = phone;
+  [NSMenu popUpContextMenu:menu withEvent:event forView:phone];
+  return napi_get_boolean(env, true, &answer), answer;
 }
 
 static napi_value Init(napi_env env, napi_value exports) {
