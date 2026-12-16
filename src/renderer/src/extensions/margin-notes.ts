@@ -506,9 +506,7 @@ function stack(view: EditorView): void {
   const ins = notes.map((one) => (one.offsetParent ? Math.round(one.offsetParent.getBoundingClientRect().left - words) : 0))
   const shown = notes.map((one) => !!one.querySelector<HTMLElement>(".mf-margin-text")?.offsetParent && !one.hasAttribute("data-open"))
   const rects = notes.map((one) => one.getBoundingClientRect())
-  // With the “Margin” look on, the page's own source stands at the column's top (page-looks.tsx): taken room too.
-  const source = view.dom.parentElement?.querySelector<HTMLElement>("[data-margin-source]")
-  let free = source?.offsetParent ? source.getBoundingClientRect().bottom + 4 : -Infinity
+  let free = -Infinity
   notes.forEach((one, at) => {
     const push = shown[at] ? Math.max(0, free - rects[at].top) : 0
     if (shown[at]) free = rects[at].bottom + push + 4
