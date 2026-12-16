@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { tagColors } from '@/extensions/tokens'
 import type { BlockColor } from '@/extensions/block-color'
 import { MotionGlobalConfig } from 'motion/react'
@@ -786,7 +786,13 @@ const keyOf = (deps: unknown[]): string | null => {
  */
 const asking = new Map<unknown, Map<string, Promise<{ next: unknown; json: string }>>>()
 function readOnce<T>(by: unknown, key: string | null, read: () => Promise<T>): Promise<{ next: T; json: string }> {
-  const ask = (): Promise<{ next: T; json: string }> => read().then((next) => ({ next, json: JSON.stringify(next) }))
+  // Numbered as it is asked, so a move in flight knows whether this answer has it (`landing`).
+  const ask = (): Promise<{ next: T; json: string }> => {
+    const sent = ++sentCount
+    const asked = read().then((next) => ({ next, json: JSON.stringify(next) }))
+    sentOf.set(asked, sent)
+    return asked
+  }
   if (key === null) return ask()
   let mine = asking.get(by)
   if (!mine) asking.set(by, (mine = new Map()))
@@ -842,6 +848,93 @@ export function together<T>(read: Promise<T>, apply: (value: T) => void): void {
   }
   void read.then((value) => (mine.apply.push(() => apply(value)), settle()), settle)
 }
+
+/**
+ * Moves in flight: a drop shows where it lands in the frame it is let go, and the book catches up behind it. A move
+ * says, for each list that shows what moved (named as `useLive` names it: its `keep`, or the read itself), how that
+ * list's last answer looks with the move made. Every list shows it at once; a list lets it go once it reads an answer
+ * sent after the write (main answers in the order asked, so that answer has the move in it). A write that fails or is
+ * refused lets go of all of it: every row goes back to where it was.
+ *
+ * Before, a drop changed nothing on screen until the write came back and every list in every window had read again,
+ * a trip and a wave of reads late: the row was gone from where it was, the notice came, and only then did it appear
+ * where it was dropped (the owner, 16 Dec: "it first disappears, then i see the toast ... and then i see it pop in").
+ */
+export type Landing = [by: object | string, apply: (value: never) => unknown]
+type Flight = { lands: Map<object | string, (value: never) => unknown>; sent: number }
+const flights = new Set<Flight>()
+/** Everything asked of main, in order: a read numbered after a write is answered after it. */
+let sentCount = 0
+const sentOf = new WeakMap<Promise<unknown>, number>()
+/** Who shows each list now, told when a move in flight over it starts or ends. */
+const landWatch = new Map<object | string, Set<() => void>>()
+const landStamp = new Map<object | string, number>()
+const tellLanded = (by: object | string): void => {
+  landStamp.set(by, (landStamp.get(by) ?? 0) + 1)
+  landWatch.get(by)?.forEach((one) => one())
+}
+const watchLanding = (by: object | string, tell: () => void): (() => void) => {
+  const all = landWatch.get(by) ?? landWatch.set(by, new Set()).get(by)!
+  all.add(tell)
+  return () => void (all.delete(tell), all.size || landWatch.get(by) !== all || landWatch.delete(by))
+}
+/** A list's answer with every move in flight over it made. */
+const withLanded = <T,>(by: object | string, value: T): T => {
+  if (unloaded(value)) return value
+  let now: unknown = value
+  for (const flight of flights) {
+    const apply = flight.lands.get(by)
+    if (apply) now = (apply as (value: unknown) => unknown)(now)
+  }
+  return now as T
+}
+/** A list read an answer: a move it holds that was written before that read was asked is in it now, so let go. */
+const caughtUp = (by: object | string, sent: number): void => {
+  let any = false
+  for (const flight of flights) {
+    if (flight.sent >= sent || !flight.lands.delete(by)) continue
+    any = true
+    if (!flight.lands.size) flights.delete(flight)
+  }
+  if (any) tellLanded(by)
+}
+/**
+ * Shows `lands` on every list at once, then writes. The write's answer says whether it moved anything: `kept(answer)`
+ * false (refused, nothing changed) or a failed write, and every list goes back to its last answer.
+ */
+export async function landing<T>(lands: Landing[], write: () => Promise<T>, kept: (answer: T) => boolean = () => true): Promise<T> {
+  if (!lands.length) return write()
+  const flight: Flight = { lands: new Map(lands), sent: ++sentCount }
+  flights.add(flight)
+  for (const by of flight.lands.keys()) tellLanded(by)
+  const off = (): void => {
+    flights.delete(flight)
+    for (const by of flight.lands.keys()) tellLanded(by)
+  }
+  try {
+    const answer = await write()
+    if (!kept(answer)) return (off(), answer)
+    // A list nobody shows now hears no change: its kept answer takes the move, so it opens on it, and it lets go.
+    for (const [by, apply] of [...flight.lands]) {
+      if (landWatch.get(by)?.size) continue
+      const kept = said.get(by)
+      kept?.forEach((one, key) => {
+        const next = (apply as (value: unknown) => unknown)(one.value)
+        kept.set(key, { value: next, json: JSON.stringify(next) })
+      })
+      flight.lands.delete(by)
+    }
+    if (!flight.lands.size) flights.delete(flight)
+    return answer
+  } catch (error) {
+    off()
+    throw error
+  }
+}
+/** What a list named `by` last said, for each thing it was asked (its deps): for a move to work out how it lands there. */
+export const liveAll = <T,>(by: string): T[] => [...(said.get(by)?.values() ?? [])].map((one) => one.value as T)
+/** What a list named `by` asked of nothing else (no deps, or its one id in its name) last said. */
+export const liveNow = <T,>(by: string): T | undefined => liveAll<T>(by).at(-1)
 
 /** A row, a block or a tab is in hand: the marks every carry sets on the page (sortable.tsx, side-sections.ts, block-carry.ts, split-drop.tsx). */
 const carrying = (): boolean => document.documentElement.hasAttribute('data-dragging') || document.documentElement.hasAttribute('data-split-drag')
@@ -919,7 +1012,9 @@ export function useLive<T>(read: () => Promise<T>, initial: T, deps: unknown[] =
     const kept = keptFor()
     if (kept) setShown({ key, value: kept.value as T, json: kept.json })
   }
-  const value = shown.value
+  // With every move in flight over this list made (`landing`): a drop shows where it lands at once.
+  const landed = useSyncExternalStore(useCallback((tell: () => void) => watchLanding(by, tell), [by]), () => landStamp.get(by) ?? 0)
+  const value = useMemo(() => withLanded(by, shown.value), [by, shown.value, landed])
   useEffect(() => {
     // Every write anywhere reloads every list, a note being typed in included:
     // an answer the same as the last keeps the old value, so nothing redraws.
@@ -937,6 +1032,8 @@ export function useLive<T>(read: () => Promise<T>, initial: T, deps: unknown[] =
     const load = (changed = false): void => {
       const mine = ++asked
       const take = ({ next, json: now }: { next: T; json: string }): void => {
+        // A move in flight written before this read was asked is in this answer: the list lets go of it.
+        caughtUp(by, sentOf.get(asking) ?? 0)
         if (key !== null) (said.get(by) ?? said.set(by, new Map()).get(by)!).set(key, { value: next, json: now })
         if (gone || mine !== asked || now === last) return
         // Nothing moves under the hand: a change met while a row is carried (a reminder come due, pinning itself at

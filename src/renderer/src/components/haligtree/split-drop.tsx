@@ -971,7 +971,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         const folder = queued.dataset.keepDrop === 'none' ? null : { id: queued.dataset.keepDrop, name: queued.dataset.folderName ?? 'the folder' }
         // Every picked row with it, from any list (the Inbox's captures too), one notice and one Undo.
         const many = pickedWith(what).map((row) => ({ type: thing.type, id: row.dataset.id! }))
-        if (window.dispatchEvent(new CustomEvent('haligtree:keep-drop', { cancelable: true, detail: { folder, thing } }))) void keepIn(many.length ? many : [thing], folder)
+        if (window.dispatchEvent(new CustomEvent('haligtree:keep-drop', { cancelable: true, detail: { folder, thing } }))) void keepIn(many.length ? many : [thing], folder, { titles: { [thing.id]: what.title } })
       } else if (!side && queued?.dataset.folderNo !== undefined && what.row) {
         dropListDrag()
         event.preventDefault()

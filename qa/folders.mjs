@@ -424,7 +424,7 @@ try {
   // The tree's own drag: a page under Thesis carried onto Reading list goes into it; onto Writing's row, out of every
   // folder; ⌘Z puts it back. The app's one carry (split-drop.tsx), as a pin's.
   let seen = []
-  const drag = async (from, to) => {
+  const drag = async (from, to, watch) => {
     // Writing's row at the sidebar's top first: with Journal's Week, Month and Year and the rest above it, the page
     // under Thesis sat under the sidebar's foot, and the press opened the book's menu instead of carrying it.
     await writingRow().evaluate((el) => el.scrollIntoView({ block: 'start' }))
@@ -442,6 +442,19 @@ try {
     }
     await wait(250)
     if (shots) await h.screenshot({ path: `${shots}/tree-drag-${to === unfiledRow ? 'out' : 'across'}.png` })
+    // Every frame from here, read where the page's row stands (under which folder) and whether the notice is up: at most
+    // 240 frames, then the watch stops itself.
+    if (watch) await h.evaluate(({ id, from: was, to: into }) => {
+      const frames = (window.__landing = [])
+      let dropped = false
+      window.addEventListener('pointerup', () => void (dropped = true), { capture: true, once: true })
+      const look = () => {
+        const under = [...document.querySelectorAll(`aside [data-side-thing="${id}"]`)].map((one) => one.closest('[data-folder-group]')?.getAttribute('data-folder-group') ?? 'loose')
+        frames.push({ dropped, into: under.includes(into), was: under.includes(was), toast: [...document.querySelectorAll('[role="status"]')].some((one) => /Moved/.test(one.textContent ?? '')) })
+        if (frames.length < 240) requestAnimationFrame(look)
+      }
+      requestAnimationFrame(look)
+    }, watch)
     await h.mouse.up()
     await wait(700)
   }
@@ -452,12 +465,24 @@ try {
   await fRow.hover()
   await h.locator(`aside [data-folder-fold="${thesis.id}"]`).click()
   await wait(700)
-  await drag(h.locator(`aside [data-side-folders-section] [data-side-thing="${page}"]`), h.locator(`[data-side-folder="${reading.id}"]`))
+  // Reading list open too (it holds the gem kept above), so the page is seen arriving in its rows.
+  await h.locator(`[data-side-folder="${reading.id}"]`).hover()
+  if ((await h.locator(`aside [data-folder-fold="${reading.id}"]`).getAttribute('aria-expanded')) !== 'true') await h.locator(`aside [data-folder-fold="${reading.id}"]`).click()
+  await wait(700)
+  await drag(h.locator(`aside [data-side-folders-section] [data-side-thing="${page}"]`), h.locator(`[data-side-folder="${reading.id}"]`), { id: page, from: thesis.id, to: reading.id })
   check('a page carried in the tree onto another folder goes into it', await until(async () => (await folderOfPage()) === reading.id), JSON.stringify(await folderOfPage()))
   check('its card was in the hand from the first moves to the folder, never coming and going on the rows between', seen.length === 14 && seen.slice(3).every((n) => n === 1), JSON.stringify(seen))
-  await h.locator(`[data-side-folder="${reading.id}"]`).hover()
-  await h.locator(`aside [data-folder-fold="${reading.id}"]`).click()
-  await wait(700)
+  // The owner, 16 Dec: "when you drop something. it first disappears, then i see the toast and beam indicating success and
+  // then i see it pop in where i dropped it". Let go, the row is in the folder from the very next frame, out of the one it
+  // left, and in no frame is it in neither, before the notice or after.
+  {
+    const frames = await h.evaluate(() => window.__landing ?? [])
+    const after = frames.filter((one) => one.dropped)
+    const at = (one) => (one ? `${one.into ? 'in Reading list' : 'not in Reading list'}, ${one.was ? 'still in Thesis' : 'out of Thesis'}${one.toast ? ', notice up' : ''}` : 'no frame after the drop')
+    check('the frame after the drop shows the page in Reading list\'s open rows, out of Thesis', !!after[0]?.into && !after[0].was, at(after[0]))
+    const lost = after.findIndex((one) => !one.into && !one.was)
+    check('in no frame after the drop is the page in neither folder, before or after the notice', after.length > 0 && lost < 0, lost < 0 ? `${after.length} frames` : `frame ${lost + 1} of ${after.length}: ${at(after[lost])}; the notice first up at frame ${after.findIndex((one) => one.toast) + 1}`)
+  }
   await drag(h.locator(`aside [data-side-folders-section] [data-side-thing="${page}"]`), unfiledRow)
   check('carried onto Writing\'s row, it leaves every folder', await until(async () => (await folderOfPage()) === null), JSON.stringify(await folderOfPage()))
   await h.keyboard.press('Meta+z')

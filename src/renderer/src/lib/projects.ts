@@ -1,4 +1,4 @@
-import { call, useLive } from '@/lib/haligtree'
+import { call, haligtree, landing, liveNow, useLive, type Landing, type Task } from '@/lib/haligtree'
 import { useKept } from '@/lib/groups'
 import { chime } from '@/lib/sound'
 import { num } from '../../../main/dates'
@@ -84,15 +84,29 @@ export const openIn = (all: Project[], id: string): number => all.reduce((sum, o
 const said = (n: number): string => (n === 1 ? 'the task' : `${num(n)} tasks`)
 
 /** These tasks moved into a project (null: out of every project), with the notice, sound and Undo every move has. */
+/**
+ * Tasks moved into `project` as every task list shows them, for `landing`: in it from the frame they are let go, out of
+ * the old one's groups and sections (main/projects.ts `putTasks`), their light subtasks with them.
+ */
+const tasksLand = (ids: string[], project: string | null): Landing[] => {
+  const moving = new Set(ids)
+  const move = (list: Task[] | null): Task[] | null => list && list.map((one) => (moving.has(one.id) || (one.stepOf && moving.has(one.stepOf) && one.projectId) ? { ...one, projectId: project, taskGroup: null, taskSection: null } : one))
+  return [[haligtree.tasks, move], [haligtree.tasksWithHidden, move], ['everything-tasks', move]]
+}
+
 export async function moveToProject(ids: string[], project: { id: string; name: string } | null, { away = false }: { /** From quick capture as it goes: said in the main window too. */ away?: boolean } = {}): Promise<void> {
   if (!ids.length) return
-  const was = await projects.file(ids, project?.id ?? null)
+  const was = await landing(tasksLand(ids, project?.id ?? null), () => projects.file(ids, project?.id ?? null), (was) => was.some((one) => one.project !== (project?.id ?? null))).catch((error: unknown) => {
+    refuse(`Not moved: ${error instanceof Error ? error.message : String(error)}`)
+    return null
+  })
+  if (!was) return
   const moved = was.filter((one) => one.project !== (project?.id ?? null))
   if (!moved.length) return refuse(project ? `Already in ${project.name}` : 'Already in no project')
   chime(project ? 'gather' : 'separate')
   // Out of a project, the project named: "Taken out of “work”", one notice whichever way it was asked (the owner, 30 Nov).
   const from = project ? [] : [...new Set(moved.map((one) => one.project))]
-  const fromName = from.length === 1 ? (await projects.list()).find((one) => one.id === from[0])?.name : undefined
+  const fromName = from.length === 1 ? (liveNow<Project[]>('projects') ?? (await projects.list())).find((one) => one.id === from[0])?.name : undefined
   const text = project ? `Moved ${said(moved.length)} to ${project.name}` : fromName ? `${moved.length === 1 ? 'Taken' : `Took ${num(moved.length)}`} out of “${fromName}”` : `Took ${said(moved.length)} out of ${moved.length === 1 ? 'its project' : 'their projects'}`
   toast(text, () => void projects.unfile(was).then(() => chime(project ? 'separate' : 'gather')))
   if (away) window.api.sayInHome({ text, moved: was, undo: [], open: null })
@@ -106,7 +120,7 @@ export async function moveToNewProject(ids: string[], name: string, parent: stri
     toast(`Made the project ${name}`, () => void projects.remove(id))
     return id
   }
-  const was = await projects.file(ids, id)
+  const was = await landing(tasksLand(ids, id), () => projects.file(ids, id))
   toast(`Moved ${said(ids.length)} to the new project ${name}`, () => void projects.unfile(was).then(() => projects.remove(id)))
   return id
 }
