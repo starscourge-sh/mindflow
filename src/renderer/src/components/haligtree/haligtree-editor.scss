@@ -1198,7 +1198,8 @@
   pointer-events: none;
   & .tiptap-toc-list { padding: 0; overflow: visible; }
   & .mf-rail-item.tiptap-toc-item { min-height: 1rem; }
-  & .tiptap-toc-text { display: block; font-size: 0.6471rem; line-height: 1rem; padding-block: 0; }
+  // No room kept after the words: in a tile it pushed the drawing 4 px left of the middle (the owner, 16 Dec: "not centered").
+  & .tiptap-toc-text { display: block; font-size: 0.6471rem; line-height: 1rem; padding-block: 0; padding-right: 0; }
 }
 
 // Block colour. The tint runs the full measure, so it needs the padding a

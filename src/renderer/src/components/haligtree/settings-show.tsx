@@ -44,8 +44,8 @@ const OTHER_PICTURE = drawingFor('a link card').url
 /**
  * How many tiles across a row of `count` takes in `width` px, each at least `least` px with `gap` between: as many as
  * fit, then evened out over the rows they need, so no last row holds one tile alone (four where three fit go two and
- * two; five go three and two). Where that still leaves one alone (three where two fit), the tiles may narrow to four
- * fifths of `least` to stand in one row. The one rule for every picker of picture tiles in Settings (the owner, 16 Dec,
+ * two; five go three and two). Where that still leaves one alone (three where two fit), the tiles may narrow to three
+ * fifths of `least`; failing that, one tile a row. The one rule for every picker of picture tiles in Settings (the owner, 16 Dec,
  * of “Dim all but…”: three in a row and “Paragraph” alone under them).
  */
 const evenColumns = (count: number, width: number, least: number, gap = 8): number => {
@@ -57,8 +57,14 @@ const evenColumns = (count: number, width: number, least: number, gap = 8): numb
     return lone(even) && even > 2 && !lone(even - 1) ? even - 1 : even
   }
   const across = at(least)
-  const narrower = at(least * 0.8)
-  return lone(across) && !lone(narrower) ? narrower : across
+  if (!lone(across)) return across
+  // Still one alone: the tiles narrow to four fifths, then three fifths, if that clears it (three at 300 px stand in
+  // one row of about 95 px each); else one tile a row, all alike, rather than two and one left under them.
+  for (const share of [0.8, 0.6]) {
+    const narrower = at(least * share)
+    if (!lone(narrower)) return narrower
+  }
+  return 1
 }
 
 /** The columns a grid of `count` tiles at least `least` wide (a CSS length) takes at its width now, read before it is drawn. */
@@ -1314,7 +1320,9 @@ const OneWordBox = ({ meaning, chip = false }: { meaning: boolean; chip?: boolea
  */
 const DockIcon = ({ count }: { count?: number }): React.JSX.Element => (
   <span className="absolute inset-0 flex items-center justify-center">
-    <span className="relative size-10">
+    {/* With its number, the icon and the badge over its corner stand in the middle together: the badge reaches 8 px
+        right and 6 px up, so the pair sits 4 px left and 3 px down of the icon alone. */}
+    <span className={`relative size-10 ${count !== undefined ? '-translate-x-1 translate-y-[3px]' : ''}`}>
       <img src={iconBronze} alt="" draggable={false} className="size-10" />
       {count !== undefined && (
         <span data-dock-number className="absolute -top-1.5 -right-2 flex h-[1.125rem] min-w-[1.125rem] items-center justify-center rounded-full bg-[#ff3b30] px-1 text-[0.625rem] leading-none font-semibold text-white tabular-nums shadow-sm">{count}</span>

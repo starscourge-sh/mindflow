@@ -591,13 +591,28 @@ try {
           if (R - L < 0.5 || B - T < 0.5) return
           l = Math.min(l, L); t = Math.min(t, T); r = Math.max(r, R); b = Math.max(b, B)
         }
+        // What a box clipping its overflow cuts off is not drawn: a bar's fill slid off its left end, a blurred picture
+        // scaled past its frame. Read inside every such box between it and the tile, and nothing under one that is clear.
+        const seen = (el) => {
+          let shown = el.getBoundingClientRect()
+          for (let up = el; up && up !== tile; up = up.parentElement) {
+            const look = getComputedStyle(up)
+            if (Number(look.opacity) === 0) return null
+            if (up !== el && look.overflow !== 'visible') {
+              const clip = up.getBoundingClientRect()
+              shown = { left: Math.max(shown.left, clip.left), top: Math.max(shown.top, clip.top), right: Math.min(shown.right, clip.right), bottom: Math.min(shown.bottom, clip.bottom) }
+            }
+          }
+          return shown
+        }
+        const within = (el, one) => { const clip = seen(el); return clip && add({ left: Math.max(one.left, clip.left), top: Math.max(one.top, clip.top), right: Math.min(one.right, clip.right), bottom: Math.min(one.bottom, clip.bottom) }) }
         for (const el of tile.querySelectorAll('*')) {
           const look = getComputedStyle(el)
           if (look.display === 'none' || look.visibility === 'hidden') continue
           const inSvg = el.closest('svg') && el.tagName.toLowerCase() !== 'svg'
           const paints = /^(svg|img|canvas|video)$/i.test(el.tagName) || look.backgroundImage !== 'none' || !/rgba\(.*,\s*0\)$|transparent/.test(look.backgroundColor) || parseFloat(look.borderTopWidth) > 0 || parseFloat(look.borderLeftWidth) > 0
-          if (paints && !inSvg) add(el.getBoundingClientRect())
-          for (const node of el.childNodes) if (node.nodeType === 3 && node.textContent.trim()) { const range = document.createRange(); range.selectNodeContents(node); for (const one of range.getClientRects()) add(one) }
+          if (paints && !inSvg) within(el, el.getBoundingClientRect())
+          for (const node of el.childNodes) if (node.nodeType === 3 && node.textContent.trim()) { const range = document.createRange(); range.selectNodeContents(node); for (const one of range.getClientRects()) within(el, one) }
         }
         return l === Infinity ? null : { dx: Math.round(((l + r) / 2 - (box.left + box.right) / 2) * 10) / 10, dy: Math.round(((t + b) / 2 - (box.top + box.bottom) / 2) * 10) / 10 }
       }
@@ -634,8 +649,8 @@ try {
   }
   check('…Page width\'s pictures: Narrow, Wide and Full each clearly wider than the one before (by 18% of the little page or more; by eye they were 56, 78, 94)',
     pageWidths.length === 3 && pageWidths.every((one) => one !== null) && pageWidths[1] - pageWidths[0] >= 18 && pageWidths[2] - pageWidths[1] >= 18, JSON.stringify(pageWidths))
-  check('Settings: every tile picker\'s picture stands in the middle of its tile, within 2 px', pickers > 10 && offCentre.length === 0, `${pickers} pickers; ${offCentre.slice(0, 8).join(' | ')}`)
-  check('…and no row of tiles ends with one alone, at any width', pickers > 10 && lone.length === 0, lone.slice(0, 8).join(' | '))
+  check('Settings: every tile picker\'s picture stands in the middle of its tile, within 2 px', pickers > 10 && offCentre.length === 0, `${pickers} pickers; ${offCentre.length} off: ${offCentre.join(' | ')}`)
+  check('…and no row of tiles ends with one alone, at any width', pickers > 10 && lone.length === 0, `${lone.length}: ${lone.join(' | ')}`)
 
   check('no page errors along the way', c.errors.filter((one) => one.includes('PAGEERROR')).length === 0, c.errors.join(' | ').slice(0, 300))
 } catch (error) {
