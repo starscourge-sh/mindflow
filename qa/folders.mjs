@@ -726,6 +726,24 @@ try {
   check('unfolding a folder shows what it holds inside it, on a tree line', !!foldOf && await until(async () => (await inside.locator('[data-folder-thing], [data-folder-open]').count()) > 0) && (await inside.locator('svg path').count()) > 0, `${foldOf}: ${await inside.locator('[data-folder-thing], [data-folder-open]').count()} inside`)
   await shot('sidebar-writing-list-open')
   await fold.click().catch(() => {}); await wait(500)
+  // A folder of pages hangs them on short twigs: no fold's room is kept where no folder is (the owner, 16 Dec: "those
+  // horizontal strokes are maybe too long", then "still too long"). The first such folder down the list, as a person
+  // opens one after another.
+  let twigRun = null
+  const folds = side.locator('[data-folder-page-fold]')
+  for (let i = 0; i < Math.min(6, await folds.count()) && twigRun === null; i++) {
+    const one = folds.nth(i); const id = await one.getAttribute('data-folder-page-fold').catch(() => null)
+    await one.click().catch(() => {}); await wait(600)
+    twigRun = await side.locator(`[data-folder-page-in="${id}"]`).first().evaluate((level) => {
+      const box = level.querySelector('[data-branches]'); const path = box?.querySelector('[data-branch-level]')
+      if (!box || box.querySelector('[data-folder-open]')) return null
+      const tile = [...box.querySelectorAll('[data-row-mark]')].find((mark) => mark.closest('[data-branches]') === box)
+      const x = Number(path?.getAttribute('d')?.match(/^M\s*(-?[\d.]+)/)?.[1])
+      return tile && Number.isFinite(x) ? Math.round(tile.getBoundingClientRect().left - (box.getBoundingClientRect().left + x)) : null
+    }).catch(() => null)
+    await one.click().catch(() => {}); await wait(400)
+  }
+  check('a folder of pages hangs them on short twigs: at most 16px from the trunk to a page\'s tile', twigRun !== null && twigRun <= 16, String(twigRun))
   // One right-click on the panel's empty room holds what the bar and the head offered, and the way back to the tree.
   await panel.evaluate((el) => el.scrollIntoView({ block: 'end' })); await wait(400)
   const room = await panel.boundingBox()

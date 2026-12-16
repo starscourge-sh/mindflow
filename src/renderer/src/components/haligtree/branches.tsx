@@ -51,9 +51,12 @@ const free = (row: HTMLElement): boolean => !/^(fixed|absolute)$/.test(getComput
  *  they are with `data-twig-of`, their parent `data-twig-id`: they hang off a trunk of the parent's own, from its
  *  `[data-twig-anchor]` (its tick) when it has one. `kids`: only those, no trunk of its own.
  *  Bare, as on the icon rail, just the rows. */
-export function Branches({ current = -1, bare, join, kids, rows: deep, reach, className, children }: { current?: number; bare?: boolean; join?: boolean; kids?: boolean; /** Where the rows are, when they sit deeper than its own children (a list that drags); each twig meets the row's first line. */ rows?: string
+export function Branches({ current = -1, bare, join, kids, rows: deep, reach, trunkAt = 0, className, children }: { current?: number; bare?: boolean; join?: boolean; kids?: boolean; /** Where the rows are, when they sit deeper than its own children (a list that drags); each twig meets the row's first line. */ rows?: string
   /** Each twig runs on to its row's tile (`[data-row-mark]`), meeting its middle, as a folder's pages hang under it on Writing's page. */
-  reach?: boolean; className?: string; children: ReactNode }): React.JSX.Element {
+  reach?: boolean;
+  /** How far right of its usual place the trunk stands, in px: a level whose box starts further left keeps its trunk under its folder. */
+  trunkAt?: number; className?: string; children: ReactNode }): React.JSX.Element {
+  const T = TRUNK + trunkAt
   const box = useRef<HTMLDivElement>(null)
   // Each level's trunk and twigs, read off the rows themselves, since their heights differ.
   const [levels, setLevels] = useState<Level[]>([])
@@ -98,7 +101,7 @@ export function Branches({ current = -1, bare, join, kids, rows: deep, reach, cl
         const tile = reach ? fold ?? [...row.querySelectorAll<HTMLElement>('[data-row-mark]')].find((one) => one.closest('[data-branches]') === rows) : undefined
         return tile ? Math.round(tile.getBoundingClientRect().left - frame.left) + TIP : TIP
       }
-      const next: Level[] = own.length ? [{ x: TRUNK, top: -2, twigs: own.map((row) => ({ y: mid(row), end: stop(row) })) }] : []
+      const next: Level[] = own.length ? [{ x: T, top: -2, twigs: own.map((row) => ({ y: mid(row), end: stop(row) })) }] : []
       // Rows nested in a flat list, each set off its parent's own trunk.
       const sets = new Map<string, HTMLElement[]>()
       for (const row of rows.querySelectorAll<HTMLElement>('[data-twig-of]')) {
@@ -147,12 +150,12 @@ export function Branches({ current = -1, bare, join, kids, rows: deep, reach, cl
     }
     rows.addEventListener(ROWS_MOVING, onMoving)
     return () => (watch.disconnect(), moved.disconnect(), cancelAnimationFrame(frame), cancelAnimationFrame(following), (gliding = 0), rows.removeEventListener(ROWS_MOVING, onMoving))
-  }, [join, bare, kids, deep, reach])
+  }, [join, bare, kids, deep, reach, T])
   const twig = (x: number, y: number, end: number): string => `M ${x} ${y - BEND} A ${BEND} ${BEND} 0 0 0 ${x + BEND} ${y} H ${Math.max(end, x + BEND)}`
   // The whole level in one path: its trunk, then each twig starting on it.
   const drawn = (level: Level): string => `M ${level.x} ${level.top} V ${level.twigs[level.twigs.length - 1].y - BEND} ${level.twigs.map((one) => twig(level.x, one.y, one.end)).join(' ')}`
   const line = { fill: 'none', strokeWidth: 1 } as const
-  const top = levels[0]?.x === TRUNK && levels[0].top === -2 ? levels[0] : null
+  const top = levels[0]?.x === T && levels[0].top === -2 ? levels[0] : null
   return (
     <div ref={box} data-branches={join ? 'join' : ''} className={`relative ${className ?? ''}`}>
       {children}
@@ -165,7 +168,7 @@ export function Branches({ current = -1, bare, join, kids, rows: deep, reach, cl
           {/* From the top every time, so moving between pages, the light runs down
               the trunk and round; moved by a key (G and a letter), it is there at once. */}
           {current >= 0 && top && top.twigs.map(({ y, end }, k) => (
-            <motion.path key={`lit${k}`} d={`M ${TRUNK} -2 V ${y - BEND} A ${BEND} ${BEND} 0 0 0 ${TRUNK + BEND} ${y} H ${end}`} {...line} stroke="var(--primary)"
+            <motion.path key={`lit${k}`} d={`M ${T} -2 V ${y - BEND} A ${BEND} ${BEND} 0 0 0 ${T + BEND} ${y} H ${end}`} {...line} stroke="var(--primary)"
               initial={still ? false : { pathLength: 0 }} animate={{ pathLength: k === current ? 1 : 0 }} transition={{ duration: still || byKeys() ? 0 : 0.2, ease: EASE }} />
           ))}
         </svg>
