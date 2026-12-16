@@ -13,8 +13,9 @@ import { openPdf } from "./pdf-reader"
 import type { Chapter } from "./epub-chapters"
 import { readingFace } from "./epub-reader"
 import { num } from '../../../../main/dates'
-import { GAP, LOW, STEP, evenStep, STROKE_INK, StrokeAxis, StrokeRule, StrokeTip, Strokes, TALL, strokeAt } from "@/components/haligtree/time-strokes"
+import { LOW, STROKE_INK, StrokeAxis, StrokeRule, StrokeTip, Strokes, TALL, useScreenScale } from "@/components/haligtree/time-strokes"
 import { SWELL, useSwell, useYearZoom } from "@/components/haligtree/year-zoom"
+import { GAP, strip as stripOf } from "@/lib/stroke-places"
 import { useStill } from "@/lib/motion"
 import { pdfCover } from "./pdf-cover"
 import { drawnPage, pageImage } from "./pdf-peek"
@@ -214,19 +215,21 @@ export function PageBar({ src, name, pages, page, ribbon, cited, marks, onPage, 
     return () => watch.disconnect()
   }, [])
   // Pinched, the book spreads wider inside the card: each page `base` px apart at the whole book, `PAGE_DEEP` at the closest.
-  const { view, whole } = useYearZoom(strip, [{ base: (width + GAP) / Math.max(1, pages), count: Math.max(1, pages), clip: width }], PAGE_DEEP)
+  // Where each stroke stands is lib/stroke-places.ts `strip`: whole screen pixels at one pitch, as many hairlines as fit
+  // and never more than the pages, the (pinched) width filled to within one pitch, which stays at the strip's end.
+  const scale = useScreenScale()
+  const { view, whole } = useYearZoom(strip, [{ base: (width + GAP) / Math.max(1, pages), wide: (at) => stripOf(pages, width * at, scale).width, clip: width, scale }], PAGE_DEEP)
   const z = view.z
   const zoomed = z > 1.001
   const pan = view.pans[0] ?? 0
   const spread = width * z
-  // As many hairlines as fit a stroke and a gap each, never more than the pages; spread across the whole (pinched) width.
-  const count = Math.max(1, Math.min(pages, Math.floor((spread + GAP) / STEP)))
-  const step = evenStep(count > 1 ? (spread - 1) / (count - 1) : STEP, count)
+  const row = stripOf(pages, spread, scale)
+  const count = row.count
   // Turned off (here, or in the reader's View menu): the strip then only shows, it does not seek (paper.ts), and its
   // strokes no longer stand up under the pointer, a cue that would promise a page it will not open.
   const [seeks, setSeeks] = usePageStripSeeks()
   const still = useRef<HTMLDivElement>(null)
-  useSwell(seeks ? strip : still, () => step / z)
+  useSwell(seeks ? strip : still, () => row.step / z)
   const calm = useStill()
   const strokeOf = (p: number): number => Math.min(count - 1, Math.floor(((p - 1) * count) / Math.max(1, pages)))
   const stretches = useMemo(() => {
@@ -248,12 +251,12 @@ export function PageBar({ src, name, pages, page, ribbon, cited, marks, onPage, 
   // picture and the line under it stayed with the stroke pointed at before, pushed to the strip's edge (12 Nov).
   const [aim, setAim] = useState<number | null>(null)
   const quick = useRef<Quick | null>(null)
-  const lit = aim === null ? null : strokeAt(aim + pan, 0, count, step)
+  const lit = aim === null ? null : row.at(aim + pan)
   // The page the picture shows, which is what a click opens: set in the pointer's own event (a busy machine may not
   // have drawn the strip again since), and again each time the strip is drawn (the pages moved under the pointer).
   const pointed = useRef<number | null>(null)
   const counted = (n: number, one: string, many: string): string => (n ? `${n.toLocaleString()} ${n === 1 ? one : many}` : "")
-  const at = (clientX: number, el: Element): number | null => strokeAt(clientX + pan, el.getBoundingClientRect().left, count, step)
+  const at = (clientX: number, el: Element): number | null => row.at(clientX - el.getBoundingClientRect().left + pan)
   const whereOf = (i: number): string => {
     const one = stretches[i]
     if (chapters) {
@@ -283,11 +286,11 @@ export function PageBar({ src, name, pages, page, ribbon, cited, marks, onPage, 
   const every = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000].find((n) => (n * spread) / pages >= 44) ?? 10000
   const ticks = zoomed
     ? Array.from({ length: Math.floor(pages / every) + 1 }, (_, k) => Math.max(1, k * every)).flatMap((p) => {
-        const x = strokeOf(p) * step
+        const x = row.x(strokeOf(p))
         return x >= pan - 90 && x <= pan + width + 10 ? [{ x, text: chapters ? num(p) : labelFor(src, p) }] : []
       })
     : []
-  const x = lit === null ? 0 : lit * step - pan
+  const x = lit === null ? 0 : row.x(lit) - pan
   return (
     <div className="book-bar" data-page-bar>
       {/* The point first, in full ink; then what the strip shows; then the strip, the first and last page under it. */}
@@ -319,12 +322,12 @@ export function PageBar({ src, name, pages, page, ribbon, cited, marks, onPage, 
         {width > 0 && pages > 0 && (
           <>
             {/* The ribbon's page on the strip: a short ribbon standing over its stroke, in its colour. */}
-            {ribbon && ribbon.page <= pages && strokeOf(ribbon.page) * step - pan >= -2 && strokeOf(ribbon.page) * step - pan <= width + 2 && (
+            {ribbon && ribbon.page <= pages && row.x(strokeOf(ribbon.page)) - pan >= -2 && row.x(strokeOf(ribbon.page)) - pan <= width + 2 && (
               <span aria-hidden className="book-bar-ribbon-tick" data-book-ribbon-tick={ribbon.page} data-ribbon-hue={ribbon.hue ?? undefined}
-                style={{ ...ribbonInk(ribbon.hue), transform: `translateX(${strokeOf(ribbon.page) * step - pan - 2}px)` }} />
+                style={{ ...ribbonInk(ribbon.hue), transform: `translateX(${row.x(strokeOf(ribbon.page)) - pan - 2}px)` }} />
             )}
             <div data-zoom-clip className="overflow-hidden pb-0.5 [contain:layout_paint]">
-              <Strokes count={count} step={step} shift={pan} view={width} height={STRIP_ROOM} role="img" aria-label={chapters ? (page ? `Chapter ${num(page)} of ${num(pages)}` : `${num(pages)} chapters`) : page ? pageAndCount(src, page, pages) : `${num(pages)} pages`} className={seeks ? "cursor-pointer" : undefined}
+              <Strokes row={row} shift={pan} view={width} height={STRIP_ROOM} role="img" aria-label={chapters ? (page ? `Chapter ${num(page)} of ${num(pages)}` : `${num(pages)} chapters`) : page ? pageAndCount(src, page, pages) : `${num(pages)} pages`} className={seeks ? "cursor-pointer" : undefined}
                 ink={(i) => (i === here ? STROKE_INK.here : stretches[i].marks + stretches[i].notes + stretches[i].cards ? "var(--foreground)" : i < here ? STROKE_INK.gone : STROKE_INK.ahead)}
                 tall={(i) => { const all = stretches[i].marks + stretches[i].notes + stretches[i].cards; return all ? Math.round(Math.sqrt(all / most) * 6) : i === here || (calm && i === lit) }}
                 attrs={(i) => { const one = stretches[i]; const all = one.marks + one.notes + one.cards; return { "data-here": i === here ? page ?? undefined : undefined, "data-gone": i < here ? "" : undefined, "data-tick": all ? (one.notes ? "note" : one.marks ? "mark" : "card") : undefined, "data-tick-page": all ? one.first : undefined } }}
@@ -333,7 +336,7 @@ export function PageBar({ src, name, pages, page, ribbon, cited, marks, onPage, 
                   const i = at(event.clientX, event.currentTarget)
                   pointed.current = i === null ? null : pageOf(i)
                   // A page already drawn goes onto the picture now, from this event; React follows with the rest.
-                  if (i !== null && i !== lit) quick.current?.(pageOf(i), i * step - pan)
+                  if (i !== null && i !== lit) quick.current?.(pageOf(i), row.x(i) - pan)
                   setAim(event.clientX - event.currentTarget.getBoundingClientRect().left)
                 }} onPointerLeave={() => ((pointed.current = null), setAim(null))}
                 onClick={(event) => { if (!seeks) return; const i = at(event.clientX, event.currentTarget); const to = pointed.current ?? (i === null ? null : pageOf(i)); if (to !== null) go(to) }} />

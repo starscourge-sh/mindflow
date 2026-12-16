@@ -4,22 +4,14 @@
  * stroke where you are). Solid ink for what is gone, faint for what is ahead,
  * the one you are on a taller stroke in the accent, a marked one a taller
  * stroke in its own colour with its name above, the months named under, and
- * one plain line saying what a stroke is. Heat maps and day grids draw small
- * squares instead, and the Goals road dots (time-dots.tsx).
+ * one plain line saying what a stroke is. Where each stroke stands is
+ * lib/stroke-places.ts, for everything that asks. Heat maps and day grids draw
+ * small squares instead, and the Goals road dots (time-dots.tsx).
  */
-import type { ReactNode } from 'react'
+import { useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from 'react'
 import { TIP } from '@/lib/float'
+import type { Places } from '@/lib/stroke-places'
 
-/** A stroke's width, the gap between two, and so their step. */
-export const STROKE = 1
-export const GAP = 1
-export const STEP = STROKE + GAP
-/**
- * The spacing for strokes stretched to fill a width: STEP itself when stretching would add only a few pixels in all,
- * as rounding gathers those into one or two gaps a pixel wider than the rest, a gap in the strip (the owner, 5 Dec: "why
- * the gap?"); the strip then ends those few pixels short, unseen. More than that spreads evenly enough to keep.
- */
-export const evenStep = (fill: number, count: number): number => (fill > STEP && (fill - STEP) * (count - 1) < 4 ? STEP : Math.max(STEP, fill))
 /** A stroke's height, and the taller one for where you are or a marked one. */
 export const LOW = 14
 export const TALL = 22
@@ -31,38 +23,54 @@ export const STROKE_INK = {
   here: 'var(--tt-brand-color-400)'
 } as const
 
-/** Where a pointer is along a row of strokes: the index under it, or null past either end. */
-export const strokeAt = (clientX: number, left: number, count: number, step = STEP): number | null => {
-  const at = Math.floor((clientX - left + GAP / 2) / step)
-  return at >= 0 && at < count ? at : null
-}
+/** How many of the screen's own pixels make a CSS px here, kept up as the window is zoomed or moved to another screen: the strokes stand on those. */
+const watchScale = (tell: () => void): (() => void) => (window.addEventListener('resize', tell), () => window.removeEventListener('resize', tell))
+export const useScreenScale = (): number => useSyncExternalStore(watchScale, () => window.devicePixelRatio || 1)
+
+/** Each row as it is drawn now: its places (lib/stroke-places.ts), how far along it is drawn from and its first stroke in sight. The swell (year-zoom.ts) asks here, never the drawing. */
+export const drawn = new WeakMap<SVGSVGElement, { row: Places; shift: number; first: number }>()
 
 /**
- * A row of strokes as one drawing: `ink` colours each, `tall` raises one (to `TALL`, or by a number of px over it,
- * so a marked stroke can reach up to its name), `attrs` tags each for probes and tips. `step` spreads a whole span
- * (the Journal's year) across its card, as the year's hairlines always were; never less than `STEP`. A place whose
- * `ink` is null is left empty: the Journal's year leaves one between two months.
+ * A row of strokes as one drawing, each where `row` says (lib/stroke-places.ts: whole screen pixels, one pitch): `ink`
+ * colours each, `tall` raises one (to `TALL`, or by a number of px over it, so a marked stroke can reach up to its
+ * name), `attrs` tags each for probes and tips.
  */
-export function Strokes({ count, ink, tall, attrs, height = TALL, step = STEP, shift = 0, view, className = '', ...rest }: {
-  count: number; ink: (at: number) => string | null; tall?: (at: number) => boolean | number; attrs?: (at: number) => Record<string, string | number | undefined>; height?: number; step?: number
+export function Strokes({ row, ink, tall, attrs, height = TALL, shift = 0, view, className = '', ...rest }: {
+  row: Places; ink: (at: number) => string; tall?: (at: number) => boolean | number; attrs?: (at: number) => Record<string, string | number | undefined>; height?: number
   /** A row spread wider than its card (the Journal's year, pinched): `view` px of it are drawn, starting `shift` px in. */
   shift?: number; view?: number; className?: string
 } & Omit<React.SVGProps<SVGSVGElement>, 'height' | 'width'>): React.JSX.Element {
-  const width = view ?? Math.max(0, count * step - GAP)
+  const width = view ?? row.width
   // Only the strokes in sight: a year spread to thousands of px is never drawn whole.
-  const first = Math.max(0, Math.floor((shift - 2) / step))
-  const last = Math.min(count, Math.ceil((shift + width + 2) / step) + 1)
+  const first = row.near(shift - 2)
+  const last = row.count ? row.near(shift + width + 2) + 1 : 0
+  // The drawing's own left edge is wherever its card puts it, often between two screen pixels: the strokes take up
+  // that fraction, so their edges land on the pixels themselves, measured each time the row is drawn or the window sized.
+  const svg = useRef<SVGSVGElement>(null)
+  const sit = useRef(() => {})
+  sit.current = () => {
+    const el = svg.current
+    if (!el) return
+    drawn.set(el, { row, shift, first })
+    const left = el.getBoundingClientRect().left * row.scale
+    el.firstElementChild?.setAttribute('transform', `translate(${(Math.round(left) - left) / row.scale} 0)`)
+  }
+  useLayoutEffect(() => sit.current())
+  useLayoutEffect(() => {
+    const again = (): void => sit.current()
+    window.addEventListener('resize', again)
+    return () => window.removeEventListener('resize', again)
+  }, [])
   return (
-    <svg data-strokes width={width} height={height} className={`block shrink-0 overflow-visible ${className}`} {...rest}>
-      {Array.from({ length: Math.max(0, last - first) }, (_, i) => {
-        const at = first + i
-        const fill = ink(at)
-        if (fill === null) return null
-        const up = tall?.(at) ?? false
-        const h = up === false ? LOW : up === true ? TALL : TALL + up
-        // On whole pixels: at half pixels a 1px stroke was drawn as two faint ones, and a year of them beat into bands.
-        return <rect key={at} data-stroke x={Math.round(at * step) - Math.round(shift)} y={height - h} width={STROKE} height={h} fill={fill} shapeRendering="crispEdges" {...attrs?.(at)} />
-      })}
+    <svg ref={svg} data-strokes width={width} height={height} className={`block shrink-0 overflow-visible ${className}`} {...rest}>
+      <g>
+        {Array.from({ length: Math.max(0, last - first) }, (_, i) => {
+          const at = first + i
+          const up = tall?.(at) ?? false
+          const h = up === false ? LOW : up === true ? TALL : TALL + up
+          return <rect key={at} data-stroke x={row.x(at) - shift} y={height - h} width={row.wide} height={h} fill={ink(at)} shapeRendering="crispEdges" {...attrs?.(at)} />
+        })}
+      </g>
     </svg>
   )
 }

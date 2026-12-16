@@ -10,7 +10,8 @@ import { detent, edge } from '@/lib/haptics'
  */
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { awakeFrames, still } from '@/lib/motion'
-import { GAP, LOW } from './time-strokes'
+import { LOW, drawn } from './time-strokes'
+import { fan } from '@/lib/stroke-places'
 import { rubber, spring, step } from '@/lib/snap'
 
 // The spring and the give are the app's one way of landing (lib/snap.ts).
@@ -18,8 +19,9 @@ export { rubber, step }
 
 /** How far a day may spread at the deepest zoom: room for its own name, "Mon 24 Nov", with air. */
 export const DEEP = 84
-/** How much taller the stroke under the pointer stands, over the low ones. */
+/** How much taller the stroke under the pointer stands, over the low ones; and how far it stands clear of the ones beside it, which is how it is told from them. */
 export const SWELL = 14
+const CLEAR = 4
 /** How many days either side of the pointer the swell reaches, counted at the whole year's spacing. */
 const REACH = 12
 
@@ -36,13 +38,14 @@ export const frameLoop = (tick: (now: number) => boolean): { again: () => void; 
   return { again: () => void (frame || (frame = requestAnimationFrame(run))), stop: () => (cancelAnimationFrame(frame), (frame = 0), undefined) }
 }
 
-export type Band = { base: number; count: number; clip: number }
+/** A band of strokes to zoom: its pitch at the whole (CSS px), how wide it stands at a zoom (lib/stroke-places.ts says), the card's room for it, and the screen's pixels to a CSS px, which a pan moves by whole. */
+export type Band = { base: number; wide: (z: number) => number; clip: number; scale: number }
 export type YearView = { z: number; pans: number[] }
 
-/** How far a band can move along at a zoom: from its start to its end; a year narrower than its card sits centred. */
+/** How far a band can move along at a zoom: from its start to its end; pulled in past the whole, it closes toward its middle. */
 const room = (band: Band, z: number): [number, number] => {
-  const over = band.count * band.base * z - GAP - band.clip
-  return over < 0 ? [over / 2, over / 2] : [0, over]
+  const under = band.wide(z) - band.wide(1)
+  return under < 0 ? [under / 2, under / 2] : [0, Math.max(0, band.wide(z) - band.clip)]
 }
 
 /**
@@ -73,8 +76,8 @@ export function useYearZoom(box: RefObject<HTMLElement | null>, bands: Band[], d
     }
     const publish = (): void => {
       const next = seen()
-      // Whole pixels along, so a stroke never lands between two and blurs.
-      setView({ z: next.z, pans: next.pans.map(Math.round) })
+      // Whole screen pixels along, so a stroke never lands between two and blurs.
+      setView({ z: next.z, pans: next.pans.map((pan, b) => { const scale = geometry.current[b]?.scale ?? 1; return Math.round(pan * scale) / scale }) })
     }
     // Where it rests: inside the limits, or the whole year when asked for.
     const rest = (): { lz: number; pans: number[] } => {
@@ -127,11 +130,12 @@ export function useYearZoom(box: RefObject<HTMLElement | null>, bands: Band[], d
         event.preventDefault()
         const clip = band?.querySelector('[data-zoom-clip]')?.getBoundingClientRect()
         const px = clip ? event.clientX - clip.left : one.clip / 2
-        const day = (px + at.pans[b]) / (one.base * at.z)
         raw.lz = Math.log(at.z) - Math.max(-40, Math.min(40, event.deltaY)) * 0.01
         const z = Math.exp(soft(raw.lz, 0, deepest(), 0.35))
+        // What is under the pointer stays under it (in the other bands, what is at the middle): by how much the band grew.
         geometry.current.forEach((other, i) => {
-          raw.pans[i] = i === b ? day * one.base * z - px : (at.pans[i] + other.clip / 2) * (z / at.z) - other.clip / 2
+          const grew = other.wide(z) / other.wide(at.z)
+          raw.pans[i] = i === b ? (px + at.pans[b]) * grew - px : (at.pans[i] + other.clip / 2) * grew - other.clip / 2
         })
       } else if (at.z > 1.01 && Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
         // Sideways only while zoomed; up and down is always the page's own scroll.
@@ -175,22 +179,17 @@ export function useYearZoom(box: RefObject<HTMLElement | null>, bands: Band[], d
   return { view, whole: () => whole.current() }
 }
 
-/** The normal curve's share left of `u` (Abramowitz and Stegun 7.1.26, close to a thousandth): the fisheye's sweep. */
-const below = (u: number): number => {
-  const x = Math.abs(u) / Math.SQRT2
-  const t = 1 / (1 + 0.3275911 * x)
-  const erf = 1 - t * (0.254829592 + t * (-0.284496736 + t * (1.421413758 + t * (-1.453152027 + t * 1.061405429)))) * Math.exp(-x * x)
-  return u < 0 ? (1 - erf) / 2 : (1 + erf) / 2
-}
 const bell = (u: number): number => Math.exp(-(u * u) / 2)
 
 /**
- * The Dock, on the year: near the pointer the strokes stand taller, grow wider (one pixel to three under it) and
- * brighten, and spread apart, the ones a little further off closing up to make the room, so the row keeps its width
- * and strokes far off never move. Falls off over about ten strokes either side, like Line Sidebar. The stroke under the
- * pointer stays where it is, widest and tallest: the one a click opens. Marked strokes (`data-stroke-mark`, their key) keep their colour
- * and height and move with the spread, their names (`[data-mark-label][data-mark-day]` of that key) with them. Written straight onto each stroke's style a frame at a time (React draws
- * the year once). Nothing moves with Motion off or Reduce motion; the pointed-at stroke still stands up as before.
+ * The Dock, on the year: near the pointer the strokes stand taller and brighten, and the row spreads from the stroke
+ * pointed at (lib/stroke-places.ts `fan`: whole screen pixels, counted outward, the strokes a little further off closing
+ * up to make the room, so strokes far off never move). No stroke is ever wider than the next: the one under the pointer,
+ * the one a click opens, stays where it is and is told by standing clear of its neighbours in full ink. Falls off over
+ * about ten strokes either side, like Line Sidebar. Marked strokes (`data-stroke-mark`, their key) keep their colour and
+ * height and move with the spread, their names (`[data-mark-label][data-mark-day]` of that key) with them. Written
+ * straight onto each stroke's style a frame at a time (React draws the year once). Nothing moves with Motion off or
+ * Reduce motion; the pointed-at stroke still stands up as before.
  */
 export function useSwell(box: RefObject<HTMLElement | null>, reach: () => number): void {
   const far = useRef(reach)
@@ -198,78 +197,52 @@ export function useSwell(box: RefObject<HTMLElement | null>, reach: () => number
   useEffect(() => {
     const el = box.current
     if (!el) return
-    type One = { a: number; speed: number; x: number; /** Where the pointer is along the row. */ px: number; to: number; touched: Set<SVGRectElement | HTMLElement> }
-    // The stroke at or before `px` along a row, by where it stands with nothing spread.
-    const under = (svg: SVGSVGElement, px: number): { x: number; on: SVGRectElement | null } => {
-      let x = 0
-      let on: SVGRectElement | null = null
-      for (const rect of svg.querySelectorAll<SVGRectElement>('rect[data-stroke]')) {
-        const rx = rect.x.baseVal.value
-        if (rx > px) break
-        x = rx
-        on = rect
-      }
-      return { x, on }
+    type One = { a: number; speed: number; /** The stroke pointed at. */ on: number; /** Where the pointer is along the row. */ px: number; to: number; touched: Set<SVGRectElement | HTMLElement> }
+    // The stroke under the pointer, asked of the row as it is drawn now; false when the pointer is past its ends.
+    const aim = (svg: SVGSVGElement, one: One): boolean => {
+      const at = drawn.get(svg)
+      const on = at ? at.row.at(one.px + at.shift) : null
+      if (on !== null) one.on = on
+      return on !== null
     }
     const states = new Map<SVGSVGElement, One>()
     const plain = (node: SVGRectElement | HTMLElement): void => {
       if (node instanceof HTMLElement) return void node.style.removeProperty('translate')
-      for (const one of ['height', 'y', 'x', 'width', 'fill']) node.style.removeProperty(one)
+      for (const one of ['height', 'y', 'x', 'fill']) node.style.removeProperty(one)
     }
     const draw = (svg: SVGSVGElement, one: One): void => {
-      const rects = [...svg.querySelectorAll<SVGRectElement>('rect[data-stroke]')]
-      if (rects.length < 2) return
+      const at = drawn.get(svg)
+      if (!at) return
+      const { row, shift, first } = at
+      const rects = svg.querySelectorAll<SVGRectElement>('rect[data-stroke]')
       const tall = svg.height.baseVal.value
-      const wide = svg.width.baseVal.value
-      const xs = rects.map((rect) => rect.x.baseVal.value)
-      const step = (xs[xs.length - 1] - xs[0]) / (xs.length - 1)
-      const c = one.x
       const a = one.a
-      // The spread: the strokes by the pointer at least 5px apart, paid for by the next few dozen closing up, never
-      // below 2px apart (a pixel of gap), so two strokes never merge. Zoomed in, there is room already: no spread.
-      const near = 3 * step
-      const ring = 8 * near
-      const gain = Math.min(Math.max(0, 5 / step - 1), (Math.max(0, step - 2) / step) * (ring / near - 1))
-      const amp = (gain * Math.sqrt(2 * Math.PI) * near * ring) / (ring - near)
-      const sweep = (x: number): number => amp * (below((x - c) / near) - below((x - c) / ring))
-      const slope = (x: number): number => (amp * (bell((x - c) / near) / near - bell((x - c) / ring) / ring)) / Math.sqrt(2 * Math.PI)
-      // Pointed near an end, what would pass the edge is taken back over a long run, so nothing leaves the card.
-      const edge = 3 * ring
-      const atLeft = sweep(0)
-      const atRight = sweep(wide)
-      const shift = (x: number): number => a * (sweep(x) - atLeft * Math.max(0, 1 - x / edge) - atRight * Math.max(0, 1 - (wide - x) / edge))
-      const roomAt = (x: number): number => step * (1 + a * (slope(x) + (x < edge ? atLeft / edge : 0) - (wide - x < edge ? atRight / edge : 0)))
+      const spread = fan(row, one.on, a)
+      const c = row.x(one.on)
       const hill = Math.max(1, far.current() * REACH) / 2.5
-      const ws = xs.map((x) => Math.max(1, Math.min(Math.floor(1 + 2 * a * bell((x - c) / step / 1.5) + 0.25), Math.floor(roomAt(x)) - 1)))
-      const lefts = xs.map((x, i) => Math.round(x + shift(x)) - Math.floor((ws[i] - 1) / 2))
-      // Whole pixels round some neighbours a pixel too close where the row closes up: from the pointer outward, each
-      // keeps a pixel of gap from the one before it, the slack further out taking it back.
-      const mid = Math.max(0, xs.findIndex((x) => x >= c))
-      for (let i = mid + 1; i < xs.length; i++) lefts[i] = Math.max(lefts[i], lefts[i - 1] + ws[i - 1] + 1)
-      for (let i = mid - 1; i >= 0; i--) lefts[i] = Math.min(lefts[i], lefts[i + 1] - ws[i] - 1)
       const moved = new Map<string, number>()
-      for (let i = 0; i < rects.length; i++) {
-        const rect = rects[i]
-        const x = xs[i]
+      for (let j = 0; j < rects.length; j++) {
+        const rect = rects[j]
+        const x = row.x(first + j)
+        const by = (spread.by[first + j - spread.first] ?? 0) / row.scale
         const lift = a < 0.01 || Math.abs(x - c) > hill * 3 ? 0 : a * bell((x - c) / hill)
-        const w = ws[i]
-        const left = lefts[i]
-        const at = left + Math.floor((w - 1) / 2)
         const marked = rect.hasAttribute('data-stroke-mark')
-        if (marked && at !== x) moved.set(rect.getAttribute('data-stroke-mark') ?? '', at - x)
-        if (left === x && w === 1 && (marked || lift < 0.02)) {
+        if (marked && by) moved.set(rect.getAttribute('data-stroke-mark') ?? '', by)
+        if (!by && (marked || lift < 0.02)) {
           if (one.touched.delete(rect)) plain(rect)
           continue
         }
-        rect.style.x = `${left}px`
-        rect.style.width = `${w}px`
+        if (by) rect.style.x = `${x - shift + by}px`
+        else rect.style.removeProperty('x')
         if (!marked) {
-          const h = Math.max(rect.height.baseVal.value, Math.floor(LOW + SWELL * lift + 0.001))
+          // The pointed-at stroke to the top of the swell, the ones beside it a step under it.
+          const here = first + j === one.on
+          const h = Math.max(rect.height.baseVal.value, Math.floor(LOW + (here ? SWELL * a : (SWELL - CLEAR) * lift) + 0.001))
           rect.style.height = `${h}px`
           rect.style.y = `${tall - h}px`
           const ink = rect.getAttribute('fill') ?? ''
-          // Only the plain inks brighten toward the text colour; today keeps its accent.
-          if (ink.startsWith('color-mix') && lift >= 0.02) rect.style.fill = `color-mix(in oklab, ${ink} ${100 - Math.round(60 * lift)}%, var(--foreground))`
+          // Only the plain inks brighten toward the text colour, the pointed-at one all the way; today keeps its accent.
+          if (ink.startsWith('color-mix') && lift >= 0.02) rect.style.fill = `color-mix(in oklab, ${ink} ${100 - Math.round((here ? 100 : 60) * lift)}%, var(--foreground))`
           else rect.style.removeProperty('fill')
         }
         one.touched.add(rect)
@@ -300,19 +273,19 @@ export function useSwell(box: RefObject<HTMLElement | null>, reach: () => number
       const svg = (event.target as Element | null)?.closest<SVGSVGElement>('svg[data-strokes]') ?? null
       for (const [other, one] of states) if (other !== svg) one.to = 0
       if (svg && !still()) {
-        const one = states.get(svg) ?? { a: 0, speed: 0, x: 0, px: 0, to: 1, touched: new Set() }
-        // Centred on the stroke pointed at (the day the tip names, by where it stands with nothing spread), so that
-        // one stays put under the pointer and is the one a click opens.
-        const px = event.clientX - svg.getBoundingClientRect().left + GAP / 2
-        const { x, on } = under(svg, px)
-        one.px = px
-        // Felt as the lens passes each day, as a dial's notches are: a light tick a day, a firmer one on a marked day.
-        if (one.x !== x && states.has(svg)) (on?.hasAttribute('data-stroke-mark') ? edge() : detent())
-        one.x = x
-        one.to = 1
-        states.set(svg, one)
-        // Where the pointer is now, drawn now: the swell never trails it.
-        draw(svg, one)
+        const one = states.get(svg) ?? { a: 0, speed: 0, on: -1, px: 0, to: 1, touched: new Set() }
+        const was = one.on
+        one.px = event.clientX - svg.getBoundingClientRect().left
+        // Centred on the stroke pointed at (the day the tip names), so that one stays put under the pointer and is the
+        // one a click opens. Past the row's ends there is none: the swell goes down.
+        if (aim(svg, one)) {
+          // Felt as the lens passes each day, as a dial's notches are: a light tick a day, a firmer one on a marked day.
+          if (was !== one.on && states.has(svg)) (svg.querySelectorAll('rect[data-stroke]')[one.on - (drawn.get(svg)?.first ?? 0)]?.hasAttribute('data-stroke-mark') ? edge() : detent())
+          one.to = 1
+          states.set(svg, one)
+          // Where the pointer is now, drawn now: the swell never trails it.
+          draw(svg, one)
+        } else one.to = 0
       }
       frames.again()
     }
@@ -329,10 +302,10 @@ export function useSwell(box: RefObject<HTMLElement | null>, reach: () => number
     const redraw = new MutationObserver(() => {
       for (const [svg, one] of states) {
         if (!svg.isConnected) (one.touched.forEach(plain), states.delete(svg))
-        else (one.x = under(svg, one.px).x, draw(svg, one))
+        else (aim(svg, one) || (one.to = 0), draw(svg, one))
       }
     })
-    redraw.observe(el, { subtree: true, childList: true, attributeFilter: ['x', 'width'] })
+    redraw.observe(el, { subtree: true, childList: true, attributeFilter: ['x'] })
     return () => {
       redraw.disconnect()
       el.removeEventListener('pointermove', move)
