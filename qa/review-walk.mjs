@@ -191,7 +191,7 @@ try {
           side: face.getAttribute('data-card-face'), said, left: Math.round(edge.left), top: Math.round(edge.top), wide: Math.round(edge.width), tall: Math.round(edge.height),
           whereCut: where ? where.scrollWidth > where.clientWidth + 1 : null, where: where?.textContent ?? '',
           from: from?.textContent ?? '', fromCut: !!from && (from.scrollWidth > from.clientWidth + 1 || from.getBoundingClientRect().bottom > edge.bottom + 1),
-          picture: Math.round(face.querySelector('[data-poster-picture]')?.getBoundingClientRect().height ?? 0),
+          picture: face.querySelector('[data-poster-picture]')?.offsetHeight ?? 0,
           filler: face.querySelectorAll('[data-group-cover], [data-figure]').length,
           note: !!face.querySelector('[data-poster-note]')
         })
@@ -220,18 +220,18 @@ try {
       JSON.stringify({ cut: wideFaces.cards.filter((one) => one.whereCut).map((one) => one.where), named: wideFaces.cards.filter((one) => one.where).length }))
     check('All cards as cards: no card wears a shape drawn only to fill it, and every picture is one height', wideFaces.cards.every((one) => !one.filler) && pictures.length <= 1, JSON.stringify({ filler: wideFaces.cards.filter((one) => one.filler).length, pictures }))
     check('All cards as cards: the rows stand as far apart as the columns, every row alike', across !== null && down.length >= 1 && down.every((gap) => Math.abs(gap - across) <= 1), JSON.stringify({ across, down, tops, notes: wideFaces.cards.filter((one) => one.note).length }))
-    // Each is an index card on cream paper in a light look and a dark one, a rule just under every line of its words (the
-    // owner, 16 Dec, of flat dark tinted tiles: "cards look tacky as hell").
+    // Each is cream card stock in a light look and a dark one, every question at one size and nothing ruled under it (the
+    // owner, 16 Dec: "cards look tacky as hell", then "concistent font size please" and "maybe we get rid of the lines").
     const paper = await h.evaluate(() => {
       const c = document.createElement('canvas').getContext('2d')
       const lum = (of) => { c.fillStyle = of; c.fillRect(0, 0, 1, 1); const [r, g, b] = [...c.getImageData(0, 0, 1, 1).data].map((v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
       return [...document.querySelectorAll('[data-card-grid] [data-card-face="front"]')].slice(0, 12).map((face) => {
         const words = face.querySelector('[data-poster-question]'), room = words.closest('[data-fit-room]')
         const stock = lum(getComputedStyle(face).backgroundColor), ink = lum(getComputedStyle(words).color), quiet = lum(getComputedStyle(face.querySelector('[data-poster-head]')).color)
-        return { stock: Math.round(stock * 100) / 100, least: Math.round(((stock + 0.05) / (Math.max(ink, quiet) + 0.05)) * 10) / 10, ruled: getComputedStyle(room).backgroundSize.endsWith(getComputedStyle(words).lineHeight) }
+        return { stock: Math.round(stock * 100) / 100, least: Math.round(((stock + 0.05) / (Math.max(ink, quiet) + 0.05)) * 10) / 10, size: getComputedStyle(words).fontSize, ruled: getComputedStyle(room).backgroundImage !== 'none', grain: getComputedStyle(face).backgroundImage.includes('feTurbulence') }
       })
     })
-    check('All cards as cards: each is cream paper, its words in ink at 4.5:1 or more, a rule under every line', paper.length > 0 && paper.every((one) => one.stock > 0.6 && one.least >= 4.5 && one.ruled), JSON.stringify(paper.slice(0, 4)))
+    check('All cards as cards: each is cream paper, its words in ink at 4.5:1 or more and all one size, on a visible grain with no lines', paper.length > 0 && paper.every((one) => one.stock > 0.6 && one.least >= 4.5 && !one.ruled && one.grain && one.size === paper[0].size), JSON.stringify(paper.slice(0, 4)))
     await shot('review-cards-grid')
     // Turned over, a card is the same card: the same size, in the same place, its whole answer to read under the word “Answer”.
     const turnedCard = h.locator('[data-card-grid] [data-pick]').first()
@@ -266,6 +266,15 @@ try {
     check('All cards as cards: a card made from a book says the book whole on its back', !!cited && !cited.cut && cited.said.length > 8, JSON.stringify(cited))
     await viewAs('List')
     await size(1300, 860); await wait(500)
+    // Opening the Sort menu is one sound, not two a moment apart (the owner, 16 Dec: "why is there a double sound when
+    // opening this?"): the panel speaks, whoever opened it does not.
+    await v('settings:set', { sounds: true }); await wait(400)
+    await h.evaluate(() => void (window.haligtreeHeard.length = 0))
+    await h.keyboard.press('f'); await wait(900)
+    const opens = await h.evaluate(() => window.haligtreeHeard.filter((one) => one === 'cue:open').length)
+    await h.keyboard.press('Escape'); await wait(400)
+    await v('settings:set', { sounds: false })
+    check('The Sort menu opens with one sound', opens === 1, opens)
     // An Anki user types a list to make many cards at once and checks them before adding: each small card under the box
     // says all of its front and back, however long. They were cut to two lines each, so a long one could not be checked.
     const many = h.locator('[data-paste-open]').first()

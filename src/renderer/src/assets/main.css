@@ -158,17 +158,13 @@
 [data-folder-step] {
   --list-step: 1.25rem;
 }
-/* Folders in the sidebar's List: the top level is drawn as Writing's page draws it; what is inside a folder is a small row,
-   its tile three fifths the size, its name alone on one line, each level stepping in by its folder's own tile. At the
-   page's sizes a name three folders down had no room at all, only a cut date (16 Dec). Each trunk drops from the
-   middle of its folder's tile (branches.tsx draws it 4.5px left of the level's box). */
-[data-side-list] [data-folder-page-in] { --list-ink: calc(var(--list-edge) + 0.125rem); }
-[data-side-list] [data-folder-step] { --list-step: 1rem; }
-[data-side-list] [data-folder-page-in] > [data-branches] { margin-left: calc(0.5rem + 1.125rem + 4.5px); }
-[data-side-list] [data-folder-page-in] [data-folder-page-in] > [data-branches] { margin-left: calc(0.125rem + 1rem + 0.675rem + 4.5px); }
-[data-side-list] [data-folder-page-in] :is([data-folder-open], [data-row]) { min-height: 0; padding-block: 0.25rem; column-gap: 0.4375rem; align-items: center; }
-[data-side-list] [data-folder-page-in] [data-row-mark] { zoom: 0.6; align-self: center; }
-[data-side-list] [data-folder-page-in] :is([data-folder-held], [data-row-under]) { display: none; }
+/* Folders in the sidebar's List: every row, however deep, is the very row Writing's page draws, its tile and its second
+   line too; only the step is the sidebar's own. Each level hangs from the middle of its folder's tile, where the page's hangs from
+   past it, and a fold takes half the page's room, so a name three folders down has room with nothing made smaller. Shrunk to three fifths with no age
+   under them, they read as another list (the owner, 16 Dec: "why are you failing to literally copy?"). */
+[data-side-list] [data-folder-page-in] > [data-branches] { margin-left: calc(0.5rem + 1.125rem - 1px); }
+[data-side-list] [data-folder-step] { --list-step: 0.625rem; }
+[data-side-list] [data-folder-page-in] [data-folder-page-in] > [data-branches] { margin-left: calc(0.5rem + 0.625rem + 1.125rem - 1px); }
 /* Words on the ink edge with no box of their own. */
 @utility list-words {
   margin-inline: var(--list-ink);
@@ -4504,42 +4500,42 @@ html[data-overhang] body > [data-leftover-row] [data-leftover]:hover {
 .mf-index-lift:hover .mf-index-card { box-shadow: 0 8px 18px -6px rgb(0 0 0 / 0.18); }
 @media (prefers-reduced-motion: reduce) { .mf-index-lift, .mf-index-lift:hover { transition: none; transform: none; } }
 :root[data-motion='off'] .mf-index-lift:hover { transform: none; }
-/* Ruled paper to write lines of cards on (paste-cards.tsx): a faint blue line under each line of words, scrolling with them. */
-.mf-index-lines {
-  background-image: linear-gradient(to bottom, transparent calc(1.75rem - 1px), color-mix(in oklab, #3b82f6 16%, transparent) calc(1.75rem - 1px));
-  background-size: 100% 1.75rem;
-  background-attachment: local;
+/* All cards as things to pick up (card-shelves.tsx): cream card stock in every look, a dark one's a little dimmed, its
+   words in ink. Its tooth is a relief lit from the upper left, mid grey being the stock's own colour (hard-light), under a
+   fine brown grain; --cut is which part of the sheet this card came from. The edges are toned where hands have been,
+   the board has a thickness, and it lies on the page under the same light. */
+:root {
+  --mf-tooth: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='t' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.6' numOctaves='3' seed='8' stitchTiles='stitch'/%3E%3CfeDiffuseLighting lighting-color='%23fff' surfaceScale='0.16' diffuseConstant='0.6'%3E%3CfeDistantLight azimuth='225' elevation='56'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='320' height='320' filter='url%28%23t%29'/%3E%3C/svg%3E");
+  --mf-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.30 0 0 0 0 0.21 0 0 0 0 0.12 1.6 0 0 0 -0.66'/%3E%3C/filter%3E%3Crect width='320' height='320' filter='url%28%23f%29'/%3E%3C/svg%3E");
 }
-/* All cards as things to pick up (card-shelves.tsx): index cards. Cream stock with its grain, warmed a little by the
-   deck's colour, in every look: in a dark one the same paper a little dimmed, its words still in ink. It has a cut
-   edge, the thickness of its board and a shadow on the page. */
 .mf-poster {
-  --mf-stock: #fbf5e6;
+  --mf-stock: #f8efdb;
   --foreground: #2b2622;
-  --muted-foreground: #655c51;
-  --mf-muted: #655c51;
-  --mf-muted-strong: #574e44;
-  --mf-deck-ink: color-mix(in oklab, var(--tint, #b4533a) 62%, #4a2a1c);
+  --muted-foreground: #5f564b;
+  --mf-muted: #5f564b;
+  --mf-muted-strong: #50473d;
+  --mf-deck-ink: color-mix(in oklab, var(--tint, #b4533a) 42%, #35231a);
   color: var(--foreground);
-  background: var(--mf-wrap-fiber) 0 0 / 160px 160px, linear-gradient(160deg, rgb(255 255 255 / 0.28), transparent 45%, rgb(90 60 20 / 0.03)), color-mix(in oklab, var(--tint, var(--mf-stock)) 7%, var(--mf-stock));
-  box-shadow: 0 0 0 0.5px rgb(60 45 30 / 0.3), inset 0 1px 0 rgb(255 255 255 / 0.65), 0 1.5px 0 #d9ceb6, 0 2px 0 0.5px rgb(60 45 30 / 0.22), 0 3px 5px rgb(40 30 20 / 0.14), 0 12px 20px -12px rgb(40 30 20 / 0.38);
+  background-color: color-mix(in oklab, var(--tint, var(--mf-stock)) 7%, var(--mf-stock));
+  background-image: radial-gradient(130% 130% at 45% 35%, transparent 60%, rgb(120 82 34 / 0.16)), var(--mf-grain), var(--mf-tooth);
+  background-size: auto, 160px 160px, 160px 160px;
+  background-position: 0 0, var(--cut, 0 0), var(--cut, 0 0);
+  background-blend-mode: multiply, multiply, hard-light;
+  box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.55), inset -1px -1px 0 rgb(110 80 40 / 0.22), 0 1px 0 #cfc1a3, 0 2px 0 #b9aa8b, 0 3px 3px rgb(40 30 20 / 0.22), 0 14px 20px -10px rgb(40 30 20 / 0.42);
 }
 :root:not(.light, .paper, [data-light]) .mf-poster {
-  --mf-stock: #e6dbc3;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 1.5px 0 #b3a88f, 0 3px 6px rgb(0 0 0 / 0.4), 0 14px 22px -12px rgb(0 0 0 / 0.75);
+  --mf-stock: #efe5d0;
+  box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.34), inset -1px -1px 0 rgb(80 55 25 / 0.3), 0 1px 0 #ab9d80, 0 2px 0 #8e8168, 0 4px 5px rgb(0 0 0 / 0.5), 0 18px 24px -10px rgb(0 0 0 / 0.85);
 }
-/* The head line's rule, printed in the deck's colour from edge to edge, as an index card's red one is. */
-.mf-poster-head { border-bottom: 1.5px solid color-mix(in oklab, var(--mf-deck-ink) 70%, transparent); }
 .mf-poster-dot { background: color-mix(in oklab, var(--dot) 72%, #2b2622); }
-/* Pale blue rules, one just under each line of the words at whatever size they were set (--line, fit-words.tsx), and on
-   down the card; they scroll with words too long for it. */
-.mf-poster-lines {
-  background-image: linear-gradient(to bottom, rgb(58 98 140 / 0.26) 1px, transparent 1px);
-  background-size: 100% var(--line, 1.5rem);
-  background-position: 0 calc(0.125rem + var(--line, 1.5rem) * 0.87);
-  background-attachment: local;
+/* A photograph, its white border and all, stuck on a little crooked: its lower edge stands off the card. */
+.mf-poster-print { border: 4px solid #fbf8f0; border-radius: 1px; background: #fbf8f0; transform: rotate(var(--stuck, 0deg)); box-shadow: 0 0 0 0.5px rgb(60 45 30 / 0.28), 0 1px 1px rgb(40 30 20 / 0.3), 0 5px 7px -3px rgb(40 30 20 / 0.5); }
+/* What needs work on it, as a rubber stamp: red ink in a frame, struck a little askew, thin where the paper's tooth kept the ink off. */
+.mf-poster-stamp {
+  display: inline-block; padding: 0.1875rem 0.5rem; border: 1.5px solid currentColor; border-radius: 3px; color: #9c2a1c;
+  font-size: 0.7059rem; line-height: 1rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap;
+  transform: rotate(-2deg); transform-origin: left bottom; mix-blend-mode: multiply; filter: url(#mf-stamp-ink);
 }
-.mf-poster-print { box-shadow: 0 0 0 0.5px rgb(60 45 30 / 0.35), 0 1px 3px rgb(40 30 20 / 0.3); }
 /* It leans toward the pointer and is lit where the pointer is; a known card's sheen slides with it. */
 .mf-lean { --rx: 0deg; --ry: 0deg; --mx: 50%; --my: 50%; --lit: 0; transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)); transition: transform 380ms cubic-bezier(0.42, 0, 0.58, 1); }
 .mf-lean:hover { transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(-3px); }
@@ -4674,19 +4670,6 @@ textarea[data-talking]::selection {
 }
 .mf-pile:focus-visible > .mf-pile-top { outline: 2px solid var(--ring); outline-offset: 2px; }
 .mf-pile-top { z-index: 20; transition: transform 160ms var(--mf-ease), border-color 160ms var(--mf-ease); }
-/* A deck's top card ruled as an index card (deck-shelf.tsx DeckTile): a red head rule, then faint blue lines the
-   question sits on, ink a little worn. Lines in the page's own blue and red, held down so they never outshout the words;
-   on a dark page the card is a dark card, its rules lighter and fainter. The words' line height is the rule's pitch. */
-.mf-deck-face {
-  --rule: color-mix(in oklab, var(--tt-color-text-blue) 22%, transparent);
-  --head: color-mix(in oklab, var(--tt-color-text-red) 45%, transparent);
-  padding-top: 0.35rem;
-  background:
-    linear-gradient(var(--head), var(--head)) top / 100% 1px no-repeat,
-    repeating-linear-gradient(to bottom, transparent 0 calc(1.6rem - 1px), var(--rule) calc(1.6rem - 1px) 1.6rem) 0 0.35rem / 100% calc(100% - 0.35rem) no-repeat;
-  -webkit-box-decoration-break: clone;
-}
-:root.dark .mf-deck-face { --rule: color-mix(in oklab, var(--tt-color-text-blue) 16%, transparent); --head: color-mix(in oklab, var(--tt-color-text-red) 32%, transparent); }
 .mf-pile-card {
   pointer-events: none;
   background: var(--mf-metal-bg);
@@ -5409,6 +5392,26 @@ html[data-dragging] [data-task-row] button[data-add-subtask] { opacity: 0; visib
 
 /* Favorites' heading while a note is carried: the well laid over it says the name (home.tsx `mf-pin-head`), so the words
    under it fade, never showing through its tint, and "Favorites" is said once. */
+/* Favorites in the List sidebar: a group's panel (kept-groups.tsx PanelParts), faint at rest, deeper under a carried row,
+   with the one room open in it. Only while the hand is on it, or the row let go is on its way, is a room open. */
+[data-pin-panel] {
+  background-color: color-mix(in srgb, var(--foreground) 3.5%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 9%, transparent);
+  transition: background-color 200ms var(--mf-ease), box-shadow 200ms var(--mf-ease);
+}
+[data-queue-hot] > [data-pin-panel], [data-queue-hot] [data-pin-coming] [data-pin-panel] {
+  background-color: color-mix(in srgb, var(--foreground) 8%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 14%, transparent);
+}
+[data-pin-room], [data-pin-coming] { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 220ms cubic-bezier(0.42, 0, 0.58, 1); }
+[data-queue-hot] [data-pin-room][data-here], [data-pin-room][data-here][data-held], html[data-split-pin] [data-pin-coming] { grid-template-rows: 1fr; }
+/* Its row stands in its place from the frame it arrives: the room goes in that frame, so nothing under it moves. */
+[data-pin-room][data-landed] { transition: none; }
+/* Nothing in it yet: not there to a key or a reader until something is carried. */
+[data-pin-coming] { visibility: hidden; }
+html[data-split-pin] [data-pin-coming] { visibility: visible; }
+@media (prefers-reduced-motion: reduce) { [data-pin-room], [data-pin-coming], [data-pin-panel] { transition: none; } }
+[data-motion='off'] :is([data-pin-room], [data-pin-coming], [data-pin-panel]) { transition: none; }
 .mf-pin-head [data-side-heading] { transition: opacity 150ms ease-out; }
 html[data-split-pin] .mf-pin-head [data-side-heading] { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .mf-pin-head [data-side-heading] { transition: none; } }

@@ -15,8 +15,8 @@ import type { BrowsedCard } from './card-browser'
  * All cards drawn as cards: a grid of single card faces, and "Flip through"
  * (a cover flow of the cards on show). Never a stack: a stack is a deck, on
  * the Decks tab. Every card is an index card: cream stock, its
- * deck and when it is next asked on the head line over a rule in the deck's colour, then
- * the question whole and large on the ruled lines, a snip's picture over it when it has one.
+ * deck in the deck's ink and when it is next asked at its head, then
+ * the question whole, a snip's picture over it when it has one.
  */
 
 /** A group's colour: its tag's own, else one picked from its name. */
@@ -69,21 +69,27 @@ export const STAGES: { id: string; label: string; word: string; tint: string }[]
   { id: 'known', label: 'Known (remembered after 15 days)', word: 'Known', tint: 'var(--tt-color-text-purple)' }
 ]
 
-// The sizes a card's words are tried at, largest first (fit-words.tsx): a short question stands large, a long one is
-// smaller and still whole.
-const QUESTION = { md: ['1.375rem', '1.125rem', '0.9375rem', '0.8125rem'], lg: ['1.875rem', '1.5rem', '1.25rem', '1.0625rem'] }
-const ANSWER = { md: ['0.9375rem', '0.8125rem', '0.75rem'], lg: ['1.125rem', '1rem', '0.875rem'] }
+// One size for every card's words, whatever their length: a size each made a grid of them shout (the owner, 16 Dec).
+const QUESTION = { md: 'text-[0.9375rem]', lg: 'text-[1.375rem]' }
+const ANSWER = { md: 'text-[0.9375rem]', lg: 'text-[1.125rem]' }
+
+/** A number from 0 to 1 that is always this card's: where its sheet was cut from, how its print was stuck on. */
+const chance = (id: string, salt: number): number => {
+  let hash = 2166136261 ^ salt
+  for (const letter of id) hash = Math.imul(hash ^ letter.charCodeAt(0), 16777619)
+  return ((hash ^ (hash >>> 13)) >>> 0) / 4294967296
+}
 
 /**
  * One card as a poster. A click (or Space with the focus on it) turns it over
  * to its answer; ⌘- and ⇧-click pick it. Only a known card (remembered after
  * 15 days) carries a sheen: its reward, and nothing else shines.
  *
- * A real index card (the owner, 16 Dec, of flat tinted tiles: "cards look tacky as hell"): cream paper in every look, a
- * light one or a dark, and ruled, so a short question stands on a card and not over an empty slab. The words are the card:
- * one with a picture wears it as a print under the head line, the same height on every card, the question under it. Nothing is drawn
- * to fill a card that has no picture: the shape that stood there took the room the question needed, and the question
- * was cut after three lines (the owner, 16 Dec: "whats even the point if i cant even read the content").
+ * A real card (the owner, 16 Dec, of flat tinted tiles: "cards look tacky as hell"; then "lean more into it. more
+ * realism"): thick cream stock with a tooth you can see, lit from the upper left, toned at its worn edges, and cut from
+ * its own part of the sheet so no two are alike. Nothing is ruled on it ("rather dont have em"). A picture is a print
+ * with a white border, stuck on a little crooked; "Forgotten 2 times" is a rubber stamp. Nothing is drawn to fill a card
+ * that has no picture, and the question is always whole ("whats even the point if i cant even read the content").
  */
 export function Poster({ card, over, onTurn, picked, onPick, question, answer, note, size = 'md' }: {
   card: BrowsedCard
@@ -110,30 +116,30 @@ export function Poster({ card, over, onTurn, picked, onPick, question, answer, n
   const known = when === 'not studied' ? stage.label : `${stage.word} · ${when}`
   const [lost, setLost] = useState(false)
   const pad = size === 'lg' ? 'p-6' : 'p-4'
-  // The ruled lines run from edge to edge of the card, under its words.
-  const lines = `mf-poster-lines pt-0.5 ${size === 'lg' ? '-mx-6 px-6' : '-mx-4 px-4'}`
   // Its picture, a print under the head line: the same on both sides, so the card turned over is the same card.
   const picture = (shown: boolean): React.ReactNode => {
-    const band = 'mf-poster-print relative mt-3 mb-1 h-[42%] shrink-0 overflow-hidden rounded-[2px]'
+    const band = 'mf-poster-print relative h-full w-[42%] shrink-0 self-start overflow-hidden @max-[40rem]/page:h-[48%] @max-[40rem]/page:w-full'
     if (card.occlusion) return <div data-poster-picture className={`${band} grid place-items-center bg-foreground/[0.05]`}><CoveredPicture occlusion={card.occlusion} shown={shown} all={card.occlusion.hide === 'all'} fit="max-h-full" /></div>
     if (card.picture && !lost) return <div data-poster-picture className={band}><Decoded src={small(card.picture, 640)} onError={() => setLost(true)} className="absolute inset-0 h-full w-full object-cover" /></div>
     return null
   }
-  const pictured = !!card.occlusion || (!!card.picture && !lost)
   const face = (side: 'front' | 'back', children: React.ReactNode): React.JSX.Element => (
-    <div data-card-face={side} className={`mf-poster @container relative flex aspect-[4/5] w-full min-w-0 flex-col overflow-hidden rounded-[5px] ${pad} ${picked ? 'ring-2 ring-[var(--tt-brand-color-400)]' : ''}`} style={{ '--tint': tint } as React.CSSProperties}>
-      <div data-poster-head className={`mf-poster-head flex shrink-0 items-end justify-between gap-3 pb-2 text-xs leading-4 text-(--mf-muted-strong) ${size === 'lg' ? '-mx-6 -mt-2 px-6' : '-mx-4 -mt-1.5 px-4'}`}>
+    <div data-card-face={side} className={`mf-poster @container relative flex aspect-[4/3] w-full @max-[40rem]/page:aspect-square min-w-0 flex-col overflow-hidden rounded-[4px] ${pad} ${picked ? 'ring-2 ring-[var(--tt-brand-color-400)]' : ''}`} style={{ '--tint': tint, '--cut': `${Math.round(chance(card.id, 1) * 320)}px ${Math.round(chance(card.id, 2) * 320)}px`, '--stuck': `${(chance(card.id, 3) * 2.2 - 1.1).toFixed(2)}deg` } as React.CSSProperties}>
+      <div data-poster-head className="flex shrink-0 items-start justify-between gap-3 pb-2.5 text-xs leading-4 text-(--mf-muted-strong)">
         {side === 'back'
           ? <span data-poster-side className="font-medium">Answer</span>
-          : <span data-poster-where className="min-w-0 text-balance [overflow-wrap:anywhere]">{where}</span>}
+          : <span data-poster-where className="min-w-0 font-medium text-(--mf-deck-ink) text-balance [overflow-wrap:anywhere]">{where}</span>}
         <Tip label={known}>
           <span data-card-stage={stage.id} className="flex shrink-0 items-center gap-1.5">
             <span aria-hidden className="mf-poster-dot size-1.5 shrink-0 rounded-full" style={{ '--dot': stage.tint } as React.CSSProperties} />{when}
           </span>
         </Tip>
       </div>
-      {picture(side === 'back')}
-      {children}
+      {/* The print beside the words, as on a card you would make; over them where the cards are narrow. */}
+      <div className="flex min-h-0 flex-1 gap-3.5 @max-[40rem]/page:flex-col-reverse">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
+        {picture(side === 'back')}
+      </div>
       {note && <div data-poster-note className="flex shrink-0 pt-2">{note}</div>}
       {/* The lamp: a soft light where the pointer is. */}
       <span aria-hidden className="mf-poster-lamp pointer-events-none absolute inset-0" />
@@ -143,16 +149,14 @@ export function Poster({ card, over, onTurn, picked, onPick, question, answer, n
   const asked = card.prompt.replace(/!\[[^\]]*\]\([^)]*\)/g, '')
   return (
     <div ref={lean.ref} {...lean.handlers} data-pick={`nugget:${card.id}`} tabIndex={0} role="button" aria-selected={picked} aria-label={`${card.prompt}. ${known}`} data-turned={over || undefined} data-set-aside={card.paused ? '' : undefined}
-      className="mf-lean min-w-0 rounded-[5px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="mf-lean min-w-0 rounded-[4px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
       onPointerUpCapture={(event) => (event.metaKey || event.shiftKey) && !event.altKey && (event.stopPropagation(), onPick(event))}>
       <Flip over={over} onTurn={(to) => (chime('tap'), onTurn(to))}
         front={face('front',
-          // Under a picture the question takes all the room that is left; alone on the card it keeps air under it.
-          <FitWords sizes={QUESTION[size]} ease={pictured ? 1 : 0.72} of={asked} room={lines} data-poster-question
-            className="font-heading font-semibold leading-[1.25] tracking-[-0.01em] text-balance text-foreground [overflow-wrap:break-word]">{question}</FitWords>
+          <FitWords of={asked} data-poster-question className={`font-heading font-medium leading-[1.35] text-pretty text-foreground [overflow-wrap:break-word] ${QUESTION[size]}`}>{question}</FitWords>
         )}
         back={face('back', <>
-          <FitWords sizes={ANSWER[size]} ease={1} of={answer} room={lines} data-poster-answer className="leading-[1.45] text-pretty text-foreground [overflow-wrap:break-word]">{answer || 'No answer yet'}</FitWords>
+          <FitWords of={answer} data-poster-answer className={`leading-[1.45] text-pretty text-foreground [overflow-wrap:break-word] ${ANSWER[size]}`}>{answer || 'No answer yet'}</FitWords>
           {from && <span data-poster-from className="shrink-0 pt-2 text-xs leading-4 text-pretty text-(--mf-muted-strong) [overflow-wrap:anywhere]">{from}</span>}
         </>)} />
     </div>

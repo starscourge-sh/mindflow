@@ -91,8 +91,8 @@ function marginFits(id: string): boolean {
 /** Every look's own label, for the ⋯ menu to place them under “Look” (note-extras.tsx). */
 export const PAGE_LOOK_LABELS = /^(Margin|Dictionary entry|Pictures’ palette)$/
 
-/** The two shared filters (the stamp's uneven ink, the two-ink pictures), drawn once in the window. */
-function useFilters(): void {
+/** The two shared filters (the stamp's uneven ink, the two-ink pictures), drawn once in the window; Review's cards stamp with the same ink. */
+export function useFilters(): void {
   useEffect(() => {
     if (document.getElementById('mf-page-filters')) return
     const holder = document.createElement('div')

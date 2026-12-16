@@ -25,6 +25,7 @@ import { PasteCards } from './paste-cards'
 import { NewCard } from './new-card'
 import { SplitForm } from './study'
 import { AnotherWay } from './another-way'
+import { useFilters } from './page-looks'
 import { FlipThrough, Poster, STAGES, Windowed, groupTint } from './card-shelves'
 import { deckTitle, madeDeck, useMadeDecks } from './decks'
 import { NameInMenu } from './name-in-place'
@@ -333,6 +334,7 @@ const nameCards = (cards: readonly BrowsedCard[]): void => {
  */
 export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDone, open, onOpenCard }: { /** The card open for editing, when Review keeps it as a step of Back and Forward. */ open?: string | null; onOpenCard?: (id: string | null) => void; /** Its form closed: the toolbar's button is no longer pressed. */ onAimDone?: () => void; onOpen: (type: string, id: string) => void; /** Open with "Add many at once" out (⌘K), aimed at a deck, or for one card in it. */ aim?: { deck: string | null; one: boolean } | null
   /** Just these cards (the ones an import or "Add many at once" made), with a way back to all. */ only?: string[] | null; /** Just the newest this many cards (an import's), with the same way back. */ newest?: number | null; onAll?: () => void; /** Show just the cards just made. */ onShow?: (ids: string[]) => void }): React.JSX.Element {
+  useFilters()
   const [pasting, setPasting] = useState(!!aim)
   const [aimed, setAimed] = useState(aim ?? null)
   // Marked for the probes and the Performance panel: how long the cards take to come, and to be drawn (card-shelves.tsx).
@@ -590,10 +592,10 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
   const said = (card: BrowsedCard): string => [card.lapses >= 2 && `Forgotten ${num(card.lapses)} times${card.leech ? ', a leech' : ''}`, card.things > 4 && `${num(card.things)} answers to recall at once: more than 4 is hard to keep`, (card.seconds ?? 0) >= 40 && `takes ${num(card.seconds!)} seconds each time`].filter(Boolean).join('; ')
   // Grouped or filtered by it, the fixes line says it in words instead.
   const short = (card: BrowsedCard): string => [card.lapses >= 2 && `Forgotten ${num(card.lapses)} times`, card.things > 4 && `${num(card.things)} answers to recall at once`, (card.seconds ?? 0) >= 40 && `Slow: ${num(card.seconds!)}s`].filter(Boolean)[0] as string
-  const mark = (card: BrowsedCard): React.JSX.Element | null => !needs(card).length || working ? null : (
+  const mark = (card: BrowsedCard, stamped = false): React.JSX.Element | null => !needs(card).length || working ? null : (
     <span data-card-needs={needs(card).join(' ')} data-card-big={needs(card).some((one) => one === 'big' || one === 'slow') || undefined} aria-label={said(card)}
-      className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[4px] bg-foreground/[0.06] px-1.5 text-xs leading-4 font-medium text-foreground">
-      <TriangleAlert aria-hidden className="size-3 text-muted-foreground" />{short(card)}
+      className={stamped ? 'mf-poster-stamp' : 'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[4px] bg-foreground/[0.06] px-1.5 text-xs leading-4 font-medium text-foreground'}>
+      {!stamped && <TriangleAlert aria-hidden className="size-3 text-muted-foreground" />}{short(card)}
     </span>
   )
   const link = 'rounded px-1 font-medium text-foreground underline decoration-foreground/25 underline-offset-2 hover:decoration-foreground/60'
@@ -642,7 +644,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
   // under the card it made that card's row of the grid taller than the rows beside it.
   const poster = (card: BrowsedCard, size: 'md' | 'lg' = 'md'): React.JSX.Element => (
     <Poster card={card} size={size} over={over.has(card.id)} onTurn={(to) => turn(card.id, to)} picked={several.picked(pick(card))}
-      onPick={(event) => several.click(event, pick(card))} question={question(card)} answer={answerShown(card)} note={mark(card)} />
+      onPick={(event) => several.click(event, pick(card))} question={question(card)} answer={answerShown(card)} note={mark(card, true)} />
   )
 
   const cell = (card: BrowsedCard): React.JSX.Element => (
@@ -660,7 +662,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
   )
   // The grid of cards is drawn where you are looking (and a screen either side), however many thousand it holds.
   const body = (list: BrowsedCard[]): React.JSX.Element => density === 'grid'
-    ? <div data-card-grid><Windowed items={list} render={cell} className="grid grid-cols-[repeat(auto-fill,minmax(min(12rem,calc(50%-0.5rem)),1fr))] items-start gap-4 p-1 @max-[40rem]/page:gap-3" /></div>
+    ? <div data-card-grid><Windowed items={list} render={cell} className="grid grid-cols-[repeat(auto-fill,minmax(min(14rem,calc(50%-0.5rem)),1fr))] items-start gap-5 p-1 @max-[40rem]/page:gap-3" /></div>
     : <><div className="flex flex-col">{list.slice(0, limit).map(cell)}</div>{more(list)}</>
   // Table names its columns, in the rows' own boxes.
   const head = density === 'compact' && (
