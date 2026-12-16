@@ -20,7 +20,7 @@ import './page-looks.css'
  * travels with the note.
  */
 export type Palette = 'sepia' | 'duotone' | 'mono'
-export type PageLooks = { margin: boolean; palette: Palette | null; entry: boolean; width: PageWidth | null }
+export type PageLooks = { reading?: boolean; margin: boolean; palette: Palette | null; entry: boolean; width: PageWidth | null }
 const FIELD = LOOK_FIELD
 const PALETTES: { id: Palette; label: string; hint: string }[] = [
   { id: 'sepia', label: 'Sepia', hint: 'Warm browns, as old prints fade' },
@@ -29,9 +29,12 @@ const PALETTES: { id: Palette; label: string; hint: string }[] = [
 ]
 
 export const usePageLooks = (table: NoteTable | undefined, id: string): PageLooks => {
-  const fields = useLive<Record<string, unknown>>(() => (table ? notes.fields(table, id) : Promise.resolve({})), {}, [table, id], undefined, `pagelooks:${table}:${id}`)
+  const read = useLive<{ of: string; values: Record<string, unknown> } | null>(() => (table ? notes.fields(table, id) : Promise.resolve({})).then((values) => ({ of: `${table}:${id}`, values })), null, [table, id], undefined, 'pagelooks')
+  const fields = read?.of === `${table}:${id}` ? read.values : {}
   const palette = fields[FIELD.palette]
   return {
+    // Not yet read for this note: its words wait unseen (PageLooksMark), never drawn first without the note's look.
+    reading: !!table && read?.of !== `${table}:${id}`,
     margin: !!fields[FIELD.margin],
     palette: palette === 'sepia' || palette === 'duotone' || palette === 'mono' ? palette : null,
     entry: !!fields[FIELD.entry],
@@ -111,6 +114,7 @@ function useFilters(): void {
 /** The pane's marks for the looks on, read by page-looks.css; a hidden span, nothing drawn of its own. */
 export function PageLooksMark({ looks }: { looks: PageLooks }): React.JSX.Element {
   const mark = useRef<HTMLSpanElement>(null)
+  const waited = useRef(false)
   useFilters()
   // The note's own page width, over the one in Settings, on the note's own place in its pane (page-swap.tsx): the
   // columns a pane's own width draws (split.css). A split pane that was given a width of its own keeps that one (the
@@ -125,6 +129,24 @@ export function PageLooksMark({ looks }: { looks: PageLooks }): React.JSX.Elemen
     holder.dataset.width = looks.width === 'narrow' ? 'page' : looks.width
     return () => holder.removeAttribute('data-width')
   }, [looks.width])
+  // The words wait unseen while the note's looks are read, then come in already wearing them, at their width at once:
+  // a note with the “Margin” look first drew without its column, then glided wider and moved its words over (the
+  // owner, 16 Dec: "why do i keep watching pages expand after opening them"). Its page's own wait (reads-in.tsx) is
+  // not round a note opened beside its list, so it is held here.
+  useLayoutEffect(() => {
+    const pane = mark.current?.closest<HTMLElement>('[data-open]')
+    if (!pane) return
+    if (looks.reading) {
+      waited.current = true
+      pane.setAttribute('data-looks-reading', '')
+      return () => pane.removeAttribute('data-looks-reading')
+    }
+    if (!waited.current) return
+    waited.current = false
+    pane.setAttribute('data-looks-settling', '')
+    const frame = requestAnimationFrame(() => requestAnimationFrame(() => pane.removeAttribute('data-looks-settling')))
+    return () => (cancelAnimationFrame(frame), pane.removeAttribute('data-looks-settling'))
+  }, [looks.reading])
   useLayoutEffect(() => {
     const pane = mark.current?.closest<HTMLElement>('[data-open]')
     if (!pane) return

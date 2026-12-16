@@ -938,6 +938,28 @@ try {
     const onPage = kid ? await h.locator(`[data-page] [data-folder-name="${kid.name}"]`).evaluateAll((all) => all.filter((one) => !one.closest('aside') && one.getClientRects().length).length) : 0
     check('a folder\'s page lists the folders inside it, beside the sidebar\'s tree too', onPage > 0, JSON.stringify({ holder: holder?.name, kid: kid?.name, onPage }))
   }
+  // A note opened from its folder's page comes in at its own width: one with the "Margin" look drew without its column
+  // first, then glided wider and moved its words over (the owner, 16 Dec: "why do i keep watching pages expand after
+  // opening them"). Every frame from the first it is seen: one width, one left edge for its words.
+  {
+    const row = h.locator('[data-page] [data-id]').filter({ hasText: /^The Rosetta Stone/ }).first()
+    if (await row.count()) {
+      await h.evaluate(() => {
+        const seen = (window.__opened = []); const t0 = performance.now()
+        const tick = () => {
+          const pm = [...document.querySelectorAll('.ProseMirror')].find((one) => one.textContent.includes('three scripts'))
+          let shown = !!pm
+          for (let at = pm; at && shown; at = at.parentElement) { const c = getComputedStyle(at); if (c.visibility === 'hidden' || Number(c.opacity) < 0.05) shown = false }
+          if (shown) { const r = pm.getBoundingClientRect(), p = pm.querySelector('p').getBoundingClientRect(); seen.push(`${Math.round(r.width)}@${Math.round(p.left)}`) }
+          if (performance.now() - t0 < 1800) requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
+      })
+      await row.click(); await wait(2000)
+      const frames = await h.evaluate(() => window.__opened)
+      check('a note opened from its folder comes in at its own width, never widening or moving its words once seen', frames.length > 3 && new Set(frames).size === 1, JSON.stringify([...new Set(frames)]))
+    } else check('a note opened from its folder comes in at its own width, never widening or moving its words once seen', false, 'no Rosetta row on the folder page')
+  }
   check('no page errors', !errors.length, errors.slice(0, 3).join(' | '))
 } finally {
   await c.close()
