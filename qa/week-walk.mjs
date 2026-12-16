@@ -92,6 +92,17 @@ const openDigest = async () => {
   await h.waitForSelector('[data-wrap-card]', { timeout: 15000 }); await pastArrival(h); await wait(600)
 }
 const mondayOf = (weeks = 0) => h.evaluate((n) => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + 7 * n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }, weeks)
+// A page's round ↓ "More below" (ui.tsx MoreBelow, in every page's SmoothScroll), as the window shows it: where it stands
+// against the Day/Week/Month/Year switch and "New", and how much of the page is still under the fold.
+const pageCue = () => h.evaluate(() => {
+  const page = document.querySelector('[data-page]')
+  const box = page?.querySelector('[data-page-scroll]')
+  const button = page?.querySelector('[data-more-below] button[aria-label="More below"]')
+  const rect = (el) => { const b = el?.getBoundingClientRect(); return b && b.width ? { left: Math.round(b.left), top: Math.round(b.top), right: Math.round(b.right), bottom: Math.round(b.bottom) } : null }
+  const hit = (a, b) => !!a && !!b && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+  const at = rect(button), pill = rect(document.querySelector('[data-float-switch]')), add = rect(document.querySelector('[data-new]'))
+  return { shown: !!at && Number(getComputedStyle(button).opacity) > 0.5 && at.bottom <= innerHeight, at, pill, add, onPill: hit(at, pill), onNew: hit(at, add), top: box ? Math.round(box.scrollTop) : -1, left: box ? Math.round(box.scrollHeight - box.scrollTop - box.clientHeight) : -1 }
+})
 const chapter = async (name, run) => {
   try { await run() } catch (error) { check(`${name}: ran`, false, error.stack?.split('\n').slice(0, 3).join(' < ')) }
   await h.keyboard.press('Escape').catch(() => {}); await wait(300)
@@ -642,6 +653,10 @@ try {
   await chapter('Month and Year', async () => {
     await cmdk("Month's page", "Month's page")
     check("Journal › Month: from ⌘K, this month's page", (await pageId()) === 'monthpage' && /This month/.test(await pageText()), await pageId())
+    // Its fields and earlier months under the window's foot: the sidebar's round ↓ says so, standing over the switch (the
+    // owner, 16 Dec: "like the sidebar these pages need the little arrow button that indicates you can scroll down").
+    const monthCue = await pageCue()
+    check('Journal › Month: more under the fold, the round ↓ shows, over the Day/Week/Month/Year switch and clear of “New”', monthCue.left > 8 && monthCue.shown && !!monthCue.pill && !monthCue.onPill && !monthCue.onNew && monthCue.at.bottom <= monthCue.pill.top, JSON.stringify(monthCue))
     // A day's weather sits on the date's row beside its count of cards due, never laid over it (the owner, 16 Dec: "ui bug",
     // the sun on "5 cards").
     const skies = await h.evaluate(() => [...document.querySelectorAll('[data-page] [data-grid-day] [data-day-weather]')].map((sky) => {
@@ -669,6 +684,14 @@ try {
     })
     check("Journal › Year: each month once, as the strokes' own words, this month's carrying its name; no list of months under the year",
       once.now === 1 && once.inStrokes && once.months === 12 && once.list === 0 && once.named.includes('The month of the move'), JSON.stringify(once))
+    // The forty questions under the fold: the round ↓ shows, clear of the switch; pressed, the page goes down a screenful
+    // at a time, and at the foot it goes.
+    const yearCue = await pageCue()
+    check('Journal › Year: more under the fold, the round ↓ shows, over the Day/Week/Month/Year switch and clear of “New”', yearCue.left > 8 && yearCue.shown && !!yearCue.pill && !yearCue.onPill && !yearCue.onNew && yearCue.at.bottom <= yearCue.pill.top, JSON.stringify(yearCue))
+    const steps = []
+    for (let i = 0; i < 30 && (await pageCue()).shown; i++) { await h.locator('[data-page] [data-more-below] button').click(); await wait(900); steps.push((await pageCue()).top) }
+    const yearEnd = await pageCue()
+    check('Journal › Year: pressed, the ↓ takes the page down a screenful at a time, and at its foot the ↓ is gone', steps.length > 1 && steps.every((top, at) => top > (steps[at - 1] ?? yearCue.top)) && yearEnd.left <= 8 && !yearEnd.shown, JSON.stringify({ steps, yearEnd }))
     await h.locator('[data-year-marks] button[aria-current="date"]').click(); await wait(1300)
     check("Journal › Year: this month's word under the strokes opens its page", (await pageId()) === 'monthpage' && (await pageText()).includes(month), await pageId())
   })

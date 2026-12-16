@@ -2396,6 +2396,9 @@ export function SmoothScroll({ children, wide = false, fit = false, beside }: { 
           {children}
         </div>
       </div>
+      {/* More of the page under the window's foot: the sidebar's round ↓, over the Day/Week/Month/Year switch where it
+          floats (the owner, 16 Dec: "like the sidebar these pages need the little arrow button that indicates you can scroll down"). */}
+      <MoreBelow target={box} overSwitch />
       <BackToTop target={box} />
     </div>
   )
@@ -2744,39 +2747,61 @@ const FLOAT_PILL = 'pointer-events-auto flex cursor-pointer items-center gap-1.5
  * focus), the panel goes down a screenful; at the end it goes. Put beside the
  * scrolling box, inside the same positioned panel, its foot at the panel's.
  */
-export function MoreBelow({ target: given, foot = 12 }: { /** The box, or a ref to it set by the time the pill mounts beside it. */ target: HTMLElement | null | React.RefObject<HTMLElement | null>; /** Its gap above the box's foot. */ foot?: number }): React.JSX.Element {
+export function MoreBelow({ target: given, foot = 12, overSwitch = false }: { /** The box, or a ref to it set by the time the pill mounts beside it. */ target: HTMLElement | null | React.RefObject<HTMLElement | null>; /** Its gap above the box's foot. */ foot?: number
+  /** A page's own scroller: where a switch floats on its foot (Day Week Month Year, tab-chips.tsx FloatingSwitch), the ↓
+   * stands over it, centred above it, never on it. */
+  overSwitch?: boolean }): React.JSX.Element {
   // A ref is read once mounted, when it is set.
   const boxOf = (): HTMLElement | null => (given && 'current' in given ? given.current : given)
   const [below, setBelow] = useState(false)
   // Over the box's own foot and centred on it, wherever it sits in the panel (a footer under it, a column beside it).
   const [place, setPlace] = useState<React.CSSProperties>({ left: 0, right: 0, bottom: foot })
+  const placeNow = useRef<() => void>(() => undefined)
   useEffect(() => {
     const box = boxOf()
     setBelow(false)
     if (!box) return
     // Read in the scroll event and when the box or what is in it changes size (a section read in late, a fold opened),
-    // never on a timer; a few pixels short of the end counts as the end.
-    const check = (): void => setBelow(box.scrollHeight - box.scrollTop - box.clientHeight > 8)
-    const sized = new ResizeObserver(() => {
+    // never on a timer; a few pixels short of the end counts as the end. A page whose words fit is held still
+    // (useScrollOnlyWhenNeeded: overflow hidden), its padding still past the fold: nothing more is below it then.
+    const check = (): void => setBelow(box.style.overflowY !== 'hidden' && box.scrollHeight - box.scrollTop - box.clientHeight > 8)
+    const place = (): void => {
       const frame = box.offsetParent as HTMLElement | null
-      if (frame) setPlace({ left: box.offsetLeft, width: box.offsetWidth, bottom: frame.clientHeight - box.offsetTop - box.offsetHeight + foot })
-      check()
-    })
+      if (!frame) return
+      const under = frame.clientHeight - box.offsetTop - box.offsetHeight
+      let lift = foot
+      // Over a switch floating on the box's foot: the ↓ goes just above its top, so the two stand one over the other.
+      if (overSwitch) {
+        const at = box.getBoundingClientRect()
+        for (const one of document.querySelectorAll<HTMLElement>('[data-float-switch]')) {
+          const pill = one.getBoundingClientRect()
+          if (pill.height && pill.left < at.right && pill.right > at.left && pill.top < at.bottom && pill.bottom > at.top) lift = Math.max(lift, at.bottom - pill.top + 8)
+        }
+      }
+      setPlace({ left: box.offsetLeft, width: box.offsetWidth, bottom: under + lift })
+      // The box's own empty strip (main.css [data-more-room]) reaches up to the ↓ where it now stands.
+      box.style.setProperty('--mf-pill-foot', `${lift}px`)
+    }
+    placeNow.current = place
+    const sized = new ResizeObserver(() => (place(), check()))
     sized.observe(box)
     for (const one of box.children) sized.observe(one)
-    // A part put in later (a list read in) is watched too.
-    const added = new MutationObserver(() => { for (const one of box.children) sized.observe(one) })
-    added.observe(box, { childList: true })
+    // A part put in later (a list read in) is watched too; and the box held still or let scroll again.
+    const added = new MutationObserver(() => { for (const one of box.children) sized.observe(one); check() })
+    added.observe(box, { childList: true, attributes: true, attributeFilter: ['style'] })
     box.addEventListener('scroll', check, { passive: true })
+    // A switch comes, goes or moves to the page's top (tab-chips.tsx keepRoom says so).
+    if (overSwitch) window.addEventListener('mf-float-switch', place)
     // Its own lane: the box empties the strip the round ↓ stands in (main.css [data-more-room]), so it is never on a
     // row's words or a field ("Emmy ↓ether", an event's end "03:2↓"), wherever it floats. Each box had its own fade,
     // or none, and the ↓ sat on whatever that fade left half inked (13 Dec frames).
     box.setAttribute('data-more-room', '')
     box.style.setProperty('--mf-pill-foot', `${foot}px`)
-    return () => (box.removeEventListener('scroll', check), sized.disconnect(), added.disconnect(), box.removeAttribute('data-more-room'), box.removeAttribute('data-more-below-on'))
-  }, [given, foot]) // eslint-disable-line react-hooks/exhaustive-deps
+    return () => (box.removeEventListener('scroll', check), window.removeEventListener('mf-float-switch', place), sized.disconnect(), added.disconnect(), box.removeAttribute('data-more-room'), box.removeAttribute('data-more-below-on'))
+  }, [given, foot, overSwitch]) // eslint-disable-line react-hooks/exhaustive-deps
   // Said on the box while the ↓ shows, so its strip is emptied only then: at the end of the box its last row is whole.
-  useEffect(() => void boxOf()?.toggleAttribute('data-more-below-on', below), [below, given]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Placed again as it comes, by then over a switch drawn after the box was first measured.
+  useEffect(() => void (below && placeNow.current(), boxOf()?.toggleAttribute('data-more-below-on', below)), [below, given]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     // data-floating: it floats over the rows it scrolls to, by design, as "New" does (a probe leaves such pairs be).
     <div data-more-below={below || undefined} data-floating="" style={place} className="pointer-events-none absolute z-20 flex justify-center">
