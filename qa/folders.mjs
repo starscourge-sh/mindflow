@@ -988,6 +988,53 @@ try {
     const grew = first >= 0 && frames.slice(first, first + 3).some((one) => one.w > frames[Math.max(0, first - 1)].w)
     check('a tab picked grows into its room as it turns open, never a beat after', grew, JSON.stringify(frames.slice(Math.max(0, first - 1), first + 6)))
   }
+  // A folder's own page shows the folders inside it, even with the sidebar's tree beside it (the owner, 16 Dec: "if a
+  // folder has folders, i should see them in their page").
+  {
+    // As the owner has it: the sidebar's Notes look, Writing as its List, picked from the book menu and the List's own
+    // right-click as a person picks them; there a folder's row opens its page.
+    if (!(await h.locator('aside [data-folder-open]').count())) {
+      await h.locator('aside button:has([data-sidebar-book-name])').first().click(); await wait(400)
+      await h.locator('[data-look-pick="notes"]').click().catch(() => {}); await wait(900)
+      if (await h.locator('[role="menu"]').count()) { await h.keyboard.press('Escape'); await wait(300) }
+      const panel = h.locator('aside [data-side-tab-tree]').first()
+      await panel.evaluate((el) => el.scrollIntoView({ block: 'end' })).catch(() => {}); await wait(400)
+      const pbox = await panel.boundingBox().catch(() => null)
+      if (pbox) await h.mouse.click(pbox.x + pbox.width / 2, pbox.y + pbox.height - 8, { button: 'right' })
+      await wait(400)
+      await h.locator('[data-menu-pair="Writing as"] [data-pair-pick="List"]').click().catch(() => {}); await wait(1000)
+      if (await h.locator('[data-slot="context-menu-content"]').count()) { await h.keyboard.press('Escape'); await wait(300) }
+    }
+    const every = await c.v('folders')
+    const holder = every.find((one) => !one.archived && every.some((kid) => kid.parent === one.id && !kid.archived))
+    const kid = holder && every.find((one) => one.parent === holder.id && !one.archived)
+    const row = holder && h.locator(`aside [data-folder-open="${holder.id}"], aside [data-side-folder="${holder.id}"]`).first()
+    if (row && (await row.count())) { await row.scrollIntoViewIfNeeded().catch(() => {}); await row.click(); await wait(1200) }
+    const onPage = kid ? await h.locator(`[data-page] [data-folder-name="${kid.name}"]`).evaluateAll((all) => all.filter((one) => !one.closest('aside') && one.getClientRects().length).length) : 0
+    check('a folder\'s page lists the folders inside it, beside the sidebar\'s tree too', onPage > 0, JSON.stringify({ holder: holder?.name, kid: kid?.name, onPage }))
+  }
+  // A note opened from its folder's page comes in at its own width: one with the "Margin" look drew without its column
+  // first, then glided wider and moved its words over (the owner, 16 Dec: "why do i keep watching pages expand after
+  // opening them"). Every frame from the first it is seen: one width, one left edge for its words.
+  {
+    const row = h.locator('[data-page] [data-id]').filter({ hasText: /^The Rosetta Stone/ }).first()
+    if (await row.count()) {
+      await h.evaluate(() => {
+        const seen = (window.__opened = []); const t0 = performance.now()
+        const tick = () => {
+          const pm = [...document.querySelectorAll('.ProseMirror')].find((one) => one.textContent.includes('three scripts'))
+          let shown = !!pm
+          for (let at = pm; at && shown; at = at.parentElement) { const c = getComputedStyle(at); if (c.visibility === 'hidden' || Number(c.opacity) < 0.05) shown = false }
+          if (shown) { const r = pm.getBoundingClientRect(), p = pm.querySelector('p').getBoundingClientRect(); seen.push(`${Math.round(r.width)}@${Math.round(p.left)}`) }
+          if (performance.now() - t0 < 1800) requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
+      })
+      await row.click(); await wait(2000)
+      const frames = await h.evaluate(() => window.__opened)
+      check('a note opened from its folder comes in at its own width, never widening or moving its words once seen', frames.length > 3 && new Set(frames).size === 1, JSON.stringify([...new Set(frames)]))
+    } else check('a note opened from its folder comes in at its own width, never widening or moving its words once seen', false, 'no Rosetta row on the folder page')
+  }
   check('no page errors', !errors.length, errors.slice(0, 3).join(' | '))
 } finally {
   await c.close()

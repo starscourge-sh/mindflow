@@ -38,11 +38,13 @@ import { dayjs, num } from '../../../../main/dates'
 export function FoldersView({ focus, note, tab, onTab, onOpen, onPlace, group, onGroup, sideTree }: { focus?: string; /** The page open beside the folder's list (the step's focus, as Writing keeps it). */ note?: string; tab?: string; onTab: (tab: string) => void; /** With `folder`: opened in that folder's page (a subfolder's own row unfolded here). */ onOpen: (type: string, id: string, folder?: string) => void; onPlace: (id: string | null) => void
   /** At the top level: one of Writing's groups opened from the sidebar (⌘G's groups, not folders), and the way back out. */
   group?: string; onGroup?: (id: string | null, reveal?: boolean) => void
-  /** The sidebar beside the page shows Writing's folders as a tree: no page draws a folder row then. Writing's top level lists every page and gem, newest-edited first, each naming its folder; a folder's page lists only its own notes. */
+  /** The sidebar beside the page shows Writing's folders as a tree: Writing's top level draws no folder rows then. A
+   *  folder's own page always shows the folders inside it (the owner, 16 Dec: "if a folder has folders, i should see
+   *  them in their page"; they were left to the sidebar's tree alone). Writing's top level lists every page and gem, newest-edited first, each naming its folder; a folder's page lists only its own notes. */
   sideTree?: boolean }): React.JSX.Element {
   const all = useFolders()
   const top = !focus || focus === 'all' || focus === 'unfiled'
-  return <OneFolder key={top ? TOP : focus} id={top ? TOP : focus} note={note} all={all} tab={tab} onTab={onTab} onOpen={onOpen} onPlace={onPlace} group={top ? group : undefined} onGroup={top ? onGroup : undefined} onlyLoose={sideTree} />
+  return <OneFolder key={top ? TOP : focus} id={top ? TOP : focus} note={note} all={all} tab={tab} onTab={onTab} onOpen={onOpen} onPlace={onPlace} group={top ? group : undefined} onGroup={top ? onGroup : undefined} onlyLoose={sideTree && top} />
 }
 
 /** Writing's top level: what is in no folder (folders.ts `folderItems`), never a folder of its own. */

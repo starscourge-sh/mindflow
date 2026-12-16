@@ -268,3 +268,13 @@ html[data-motion='off'] [data-look-palette] .tiptap.ProseMirror img { transition
 [data-dictionary-entry] [data-entry-meaning] { margin: 0.5rem 0 0; font-family: 'Fraunces Variable', Georgia, serif; font-size: 0.9375rem; line-height: 1.5; }
 [data-dictionary-entry] [data-entry-none] { color: var(--mf-muted, var(--muted-foreground)); font-style: italic; }
 
+
+/* A note's words wait unseen while its looks are read (page-looks.tsx `PageLooksMark`), and come in at their width at
+   once: nothing glides from the width it had without them. */
+[data-open][data-looks-reading] .haligtree-editor-wrapper {
+  visibility: hidden;
+}
+[data-open][data-looks-settling],
+[data-open][data-looks-settling] * {
+  transition: none !important;
+}
