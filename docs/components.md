@@ -860,9 +860,8 @@ Two open caveats, both worth knowing before you build panels around this:
    `dark`, `gruvbox`, `kanagawa` and `tokyonight`. Every one of them carries
    `dark` as well, since they are all dark themes in different paint, and the
    choice is kept in `localStorage` under `theme`. Each one past `dark` also
-   sets four accent tokens, `--mf-heading`, `--mf-accent-ink`, `--mf-code-ink`
-   which colour headings, list markers, inline code and
-   the quote bar. Prose carries no syntax to highlight, so without them a
+   sets three accent tokens, `--mf-heading`, `--mf-accent-ink` and
+   `--mf-code-ink`, which colour headings, list markers and inline code. Prose carries no syntax to highlight, so without them a
    document reads as one flat hue. `dark` sets none of them and every use site
    falls back to the colour it already had.
 
