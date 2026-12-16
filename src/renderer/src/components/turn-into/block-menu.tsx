@@ -23,6 +23,7 @@ import {
 import { slashItems } from "@/components/slash/slash-items"
 import { dockRoom } from "@/lib/dock-room"
 import { lookAtSelected } from "@/components/image/image-look"
+import { lookUpPicture } from "@/lib/picture-look-up"
 import { monoAt, paintAt } from "@/components/image/image-menu"
 import { startCaption } from "@/extensions/caption"
 import { marginTarget, startMarginNote, takesMarginNotes } from "@/extensions/margin-notes"
@@ -974,6 +975,15 @@ export function BlockMenu({
                 <MenuGlyph label="Cut out the subject" />
                 <span className="tiptap-slash-menu-title">Cut out the subject</span>
                 <span className="tiptap-slash-menu-hint">{thing?.attrs.cutoutOn ? "On" : "Off"}</span>
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+          {/* Apple's own Look Up on the picture (Mac only, lib/picture-look-up.ts): its panel opened at once, as its badge does. */}
+          {imageSrc?.startsWith("haligtree://assets/") && navigator.platform.startsWith("Mac") && matches("Look Up") ? (
+            <DropdownMenuItem asChild>
+              <button type="button" data-look-up-line onClick={() => at(() => { const pos = resolve()?.pos; if (pos != null) void lookUpPicture(editor, pos, true) })}>
+                <MenuGlyph label="Look Up" />
+                <span className="tiptap-slash-menu-title">Look Up</span>
               </button>
             </DropdownMenuItem>
           ) : null}

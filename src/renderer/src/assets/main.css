@@ -1911,7 +1911,7 @@ html:is([data-width='page'], [data-width='wide']) .page-sheet {
     padding-inline: 5.5rem;
   }
 }
-/* A day's page, a task's or gem's title and checklist: a narrower column,
+/* A task's or gem's title and checklist: a narrower column,
    and the same switch lets them run edge to edge. */
 html:is([data-width='page'], [data-width='wide']) .page-narrow {
   max-width: var(--mf-col-narrow);
@@ -4337,6 +4337,16 @@ html[data-pill-open] #root { position: fixed; top: var(--pill-top, 0px); height:
   background-attachment: local;
 }
 .mf-paper[data-paper-sample='grid'] { --mf-paper-ink: color-mix(in oklab, var(--foreground) 9%, transparent); }
+/* On dotted or squared paper, the note's own panels are solid: code, callouts, cards and every part on the note's surface
+   showed the dots through their see-through tint (the owner, 16 Dec: "dont like how the background is seen on
+   components"). The same tints, mixed into the page's colour instead of over it. */
+:root:is([data-paper='dots'], [data-paper='grid']) .haligtree-editor-content {
+  --mf-surface: color-mix(in oklab, var(--foreground) 6%, var(--background));
+  --tt-codeblock-bg: var(--mf-surface);
+}
+:root:is([data-paper='dots'], [data-paper='grid']) .haligtree-editor-content .tiptap.ProseMirror.haligtree-editor .tiptap-callout {
+  background-color: color-mix(in srgb, var(--callout-accent) 5%, var(--background));
+}
 :root[data-paper='grid'] .tiptap.ProseMirror.haligtree-editor :is(.tableWrapper, pre, [data-callout]) {
   background-color: var(--background);
 }

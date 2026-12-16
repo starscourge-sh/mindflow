@@ -466,7 +466,7 @@ try {
   const drag = async (from, to, watch) => {
     // Writing's row at the sidebar's top first: with Journal's Week, Month and Year and the rest above it, the page
     // under Thesis sat under the sidebar's foot, and the press opened the book's menu instead of carrying it.
-    await writingRow().evaluate((el) => el.scrollIntoView({ block: 'start' }))
+    if (!watch?.stay) await writingRow().evaluate((el) => el.scrollIntoView({ block: 'start' }))
     await wait(300)
     const a = await from.boundingBox()
     const b = await to.boundingBox()
@@ -483,13 +483,16 @@ try {
     if (shots) await h.screenshot({ path: `${shots}/tree-drag-${to === unfiledRow ? 'out' : 'across'}.png` })
     // Every frame from here, read where the page's row stands (under which folder) and whether the notice is up: at most
     // 240 frames, then the watch stops itself.
-    if (watch) await h.evaluate(({ id, from: was, to: into }) => {
+    // `there` and `here` (CSS): where it goes and where it was, when the two are not folders of the tree.
+    if (watch) await h.evaluate(({ id, from: was, to: into, there, here }) => {
       const frames = (window.__landing = [])
       let dropped = false
       window.addEventListener('pointerup', () => void (dropped = true), { capture: true, once: true })
       const look = () => {
         const under = [...document.querySelectorAll(`aside [data-side-thing="${id}"]`)].map((one) => one.closest('[data-folder-group]')?.getAttribute('data-folder-group') ?? 'loose')
-        frames.push({ dropped, into: under.includes(into), was: under.includes(was), toast: [...document.querySelectorAll('[role="status"]')].some((one) => /Moved/.test(one.textContent ?? '')) })
+        const toast = [...document.querySelectorAll('[role="status"]')].some((one) => /Moved|Favorites/.test(one.textContent ?? ''))
+        if (there) frames.push({ dropped, into: !!document.querySelector(there), was: !!here && !!document.querySelector(here), toast })
+        else frames.push({ dropped, into: under.includes(into), was: under.includes(was), toast })
         if (frames.length < 240) requestAnimationFrame(look)
       }
       requestAnimationFrame(look)
@@ -526,6 +529,45 @@ try {
   check('carried onto Writing\'s row, it leaves every folder', await until(async () => (await folderOfPage()) === null), JSON.stringify(await folderOfPage()))
   await h.keyboard.press('Meta+z')
   check('⌘Z puts it back in its folder', await until(async () => (await folderOfPage()) === reading.id), JSON.stringify(await folderOfPage()))
+
+  // The owner, 16 Dec, of every drop ("it first disappears, then i see the toast ... and then i see it pop in"): an Inbox
+  // note carried onto a folder in the sidebar, and a note carried onto Favorites, are at their new place in the first
+  // frame after the drop, and never missing from both places in between. Read every frame from the drop, as above.
+  const landed = (frames, where, from) => {
+    const after = frames.filter((one) => one.dropped)
+    const at = (one) => (one ? `${one.into ? `in ${where}` : `not in ${where}`}${from ? `, ${one.was ? `still in ${from}` : `out of ${from}`}` : ''}${one.toast ? ', notice up' : ''}` : 'no frame after the drop')
+    const lost = after.findIndex((one) => !one.into && !one.was)
+    return { first: at(after[0]), firstOk: !!after[0]?.into && !after[0].was, lost: lost < 0 ? null : `frame ${lost + 1} of ${after.length}: ${at(after[lost])}`, count: after.length }
+  }
+  {
+    await c.go('inbox')
+    await wait(600)
+    const inboxRow = h.locator('[data-page="inbox"] button[data-row][data-type="capture"]').first()
+    const note = await inboxRow.getAttribute('data-id')
+    const inFolder = async () => (await c.v('folders:of', 'captures'))[note] ?? null
+    await drag(h.locator(`[data-page="inbox"] button[data-row][data-id="${note}"]`), h.locator(`[data-side-folder="${reading.id}"]`), { id: note, there: `aside [data-folder-group="${reading.id}"] [data-side-thing="${note}"]`, here: `[data-page="inbox"] [data-id="${note}"]` })
+    check('an Inbox note carried onto a folder in the sidebar goes into it', await until(async () => (await inFolder()) === reading.id), JSON.stringify(await inFolder()))
+    const got = landed(await h.evaluate(() => window.__landing ?? []), 'Reading list', 'the Inbox')
+    check('the frame after the drop shows the note under Reading list in the sidebar, out of the Inbox', got.firstOk, got.first)
+    check('in no frame after the drop is the note in neither place, before or after the notice', got.count > 0 && !got.lost, got.lost ?? `${got.count} frames`)
+    await h.keyboard.press('Meta+z')
+    check('⌘Z takes it out of the folder, back to the Inbox', await until(async () => (await inFolder()) === null && (await h.locator(`[data-page="inbox"] [data-id="${note}"]`).count()) > 0))
+    // Favorites drawn with a row in it first, another note kept there from its menu as a person would, then the note carried on.
+    const other = await h.locator(`[data-page="inbox"] button[data-row][data-type="capture"]:not([data-id="${note}"])`).first().getAttribute('data-id')
+    await menu(h.locator(`[data-page="inbox"] button[data-row][data-id="${other}"]`), 'Add to Favorites')
+    const favorites = h.locator('aside [data-side-drop="pinned"]').first()
+    check('a note kept in Favorites from its menu draws Favorites', await until(async () => (await favorites.count()) > 0 && !!(await favorites.boundingBox())?.height))
+    await favorites.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    const pinned = async () => (await c.v('pins')).some((one) => one.id === note)
+    await drag(h.locator(`[data-page="inbox"] button[data-row][data-id="${note}"]`), favorites, { id: note, there: `aside [data-side-drop="pinned"] [data-drag-open="capture:${note}"]`, stay: true })
+    check('the note carried onto Favorites is kept there', await until(pinned))
+    const fav = landed(await h.evaluate(() => window.__landing ?? []), 'Favorites')
+    check('the frame after the drop shows the note in Favorites', fav.firstOk, fav.first)
+    check('and it stays there in every frame after, before or after the notice', fav.count > 0 && !fav.lost, fav.lost ?? `${fav.count} frames`)
+    // Both out of Favorites again, by their menus, for the rest of the walk.
+    for (const id of [note, other]) await menu(h.locator(`[data-page="inbox"] button[data-row][data-id="${id}"]`), 'Remove from Favorites')
+    check('both taken out of Favorites again', await until(async () => !(await c.v('pins')).some((one) => one.id === note || one.id === other)))
+  }
 
   // Carried from under its folder in the sidebar onto "Open on the right", it opens there in its folder's page, as a click
   // on it does: it opened in Everything, with the Inbox's tidy and tasks beside it (the owner, 14 Dec: "why does it seem
@@ -632,10 +674,18 @@ try {
   check('⌘Z puts the look back', await until(async () => (await lookNow()) === lookBefore), await lookNow())
   await bookButton.click(); await wait(400)
   await h.locator('[data-look-pick="notes"]').click().catch(() => h.keyboard.press('Escape')); await wait(900)
-  // Writing's list is where Notes first starts; the file tree is the calmer choice (the owner, 16 Dec: "if i want something
-  // more zen i can go to the obsidian like version. but this is not to remove the ribbon").
+  check('Notes first is on, its sidebar Writing\'s tree to start', await until(async () => (await lookNow()) === 'notes' && (await h.locator('aside [data-side-tab-tree][data-side-view="tree"]').count()) === 1))
+  // Writing as its list, from the sidebar's own right-click: the menu's "Writing as" pair.
+  // The panel runs past the window's foot with a long tree: scrolled to its end, as a person scrolls, and right-clicked
+  // in the empty room under its last row (a click below the window opened nothing, the 16 Dec run).
+  const panel = h.locator('aside [data-side-tab-tree]').first()
+  await panel.evaluate((el) => el.scrollIntoView({ block: 'end' })); await wait(400)
+  const pbox = await panel.boundingBox()
+  if (pbox) await h.mouse.click(pbox.x + pbox.width / 2, pbox.y + pbox.height - 8, { button: 'right' })
+  await wait(400)
+  await h.locator('[data-menu-pair="Writing as"] [data-pair-pick="List"]').click().catch(() => h.keyboard.press('Escape')); await wait(1000)
   const listRows = h.locator('aside [data-side-list] button[data-row][data-id]')
-  check('Notes first is on, its sidebar Writing\'s list to start, the ribbon beside it', await until(async () => (await lookNow()) === 'notes' && (await h.locator('aside [data-side-tab-tree][data-side-view="list"]').count()) === 1 && (await listRows.count()) > 2) && await h.locator('[data-ribbon] [data-ribbon-place]').first().isVisible().catch(() => false), String(await listRows.count()))
+  check('"List" turns the sidebar\'s Writing into its list', await until(async () => (await h.locator('aside [data-side-tab-tree][data-side-view="list"]').count()) === 1 && (await listRows.count()) > 2), String(await listRows.count()))
   const firstRow = await listRows.first().evaluate((el) => ({ tile: !!el.querySelector('[data-row-mark]'), text: el.innerText })).catch(() => null)
   check('its rows are Writing\'s: a picture or sign in a tile, and an age', !!firstRow && firstRow.tile && /(\d+\s?(m|h|d|w|mo|y)\b|now|today|yesterday)/i.test(firstRow.text), JSON.stringify(firstRow))
   check('a page kept in a folder names it on its row', (await h.locator('aside [data-side-list] [data-row-folder]').count()) > 0)
@@ -657,23 +707,14 @@ try {
   check('its search narrows the list', await until(async () => (await listRows.count()) > 0 && (await listRows.count()) < all), `${all} → ${await listRows.count()}`)
   await h.keyboard.press('Escape'); await wait(300)
   await shot('sidebar-writing-list')
-  // The file tree, from the sidebar's own right-click: the menu's "Writing as" pair, on the list's short line, left of its
-  // search and ⋯ (the sidebar's own room).
-  const panel = h.locator('aside [data-side-tab-tree]').first()
-  const rightClickPanel = async (atEnd) => {
-    // A long tree runs past the window's foot: scrolled to its end, as a person scrolls, and right-clicked in the empty room
-    // under its last row (a click below the window opened nothing, the 16 Dec run).
-    await panel.evaluate((el, end) => el.scrollIntoView({ block: end ? 'end' : 'start' }), atEnd); await wait(400)
-    const box = await panel.boundingBox()
-    if (box) await h.mouse.click(atEnd ? box.x + box.width / 2 : box.x + 8, atEnd ? box.y + box.height - 8 : box.y + 12, { button: 'right' })
-    await wait(400)
-  }
-  await rightClickPanel(false)
+  // Back to the tree, and to the look this walk started in.
+  await panel.evaluate((el) => el.scrollIntoView({ block: 'start' })); await wait(400)
+  const pbox2 = await panel.boundingBox()
+  // On the list's short line, left of its search and ⋯: the sidebar's own room.
+  if (pbox2) await h.mouse.click(pbox2.x + 8, pbox2.y + 12, { button: 'right' })
+  await wait(400)
   await h.locator('[data-menu-pair="Writing as"] [data-pair-pick="Tree"]').click().catch(() => h.keyboard.press('Escape')); await wait(800)
-  check('"Tree" (“Writing as a file tree”) turns the sidebar\'s Writing into its file tree', await until(async () => (await h.locator('aside [data-side-tab-tree][data-side-view="tree"]').count()) === 1))
-  await rightClickPanel(true)
-  await h.locator('[data-menu-pair="Writing as"] [data-pair-pick="List"]').click().catch(() => h.keyboard.press('Escape')); await wait(1000)
-  check('"List" brings Writing\'s list back', await until(async () => (await h.locator('aside [data-side-tab-tree][data-side-view="list"]').count()) === 1 && (await listRows.count()) > 2), String(await listRows.count()))
+  check('"Tree" brings Writing\'s file tree back', await until(async () => (await h.locator('aside [data-side-tab-tree][data-side-view="tree"]').count()) === 1))
   if (lookBefore !== 'notes') { await bookButton.click(); await wait(400); await h.locator(`[data-look-pick="${lookBefore}"]`).click().catch(() => h.keyboard.press('Escape')); await wait(800) }
 
   // Frames of the other surfaces this changed: Gems' bar (no "New folder"), Settings > Backups.

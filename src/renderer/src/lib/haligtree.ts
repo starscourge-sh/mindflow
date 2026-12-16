@@ -919,6 +919,24 @@ export async function landing<T>(lands: Landing[], write: () => Promise<T>, kept
     throw error
   }
 }
+/**
+ * A list read outside `useLive` (the Inbox's captures, capture-list.tsx) takes part in moves the same way: its read is
+ * numbered as it is asked (`landRead`), what it shows is drawn with every move over it made (`useLanded`), and once
+ * it reads an answer asked after a move's write it lets go of that move (`landHeard`). `landSaid` keeps its answer
+ * where a move can read it (`liveAll`).
+ */
+/** The name moves give the captures' lists (capture-list.tsx `useCaptures`), kept and with the archived alike. */
+export const CAPTURES = 'captures'
+export function landRead<T>(read: Promise<T>): Promise<T> {
+  sentOf.set(read, ++sentCount)
+  return read
+}
+export const landHeard = (by: string, read: Promise<unknown>): void => caughtUp(by, sentOf.get(read) ?? 0)
+export const landSaid = (by: string, key: string, value: unknown, json: string): void => void (said.get(by) ?? said.set(by, new Map()).get(by)!).set(key, { value, json })
+export function useLanded<T>(by: string, value: T): T {
+  const landed = useSyncExternalStore(useCallback((tell: () => void) => watchLanding(by, tell), [by]), () => landStamp.get(by) ?? 0)
+  return useMemo(() => withLanded(by, value), [by, value, landed]) // eslint-disable-line react-hooks/exhaustive-deps
+}
 /** What a list named `by` last said, for each thing it was asked (its deps): for a move to work out how it lands there. */
 export const liveAll = <T,>(by: string): T[] => [...(said.get(by)?.values() ?? [])].map((one) => one.value as T)
 /** What a list named `by` asked of nothing else (no deps, or its one id in its name) last said. */

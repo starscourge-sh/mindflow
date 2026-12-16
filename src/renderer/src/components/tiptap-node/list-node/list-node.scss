@@ -20,26 +20,13 @@
      LISTS
      ===================== */
 .tiptap.ProseMirror {
-  // Common list styles
+  // Common list styles. No room round a list: its lines step as plain lines do (the owner, 13 Dec: "No gap"). Said
+  // here, once, never undone by an equal rule elsewhere whose win hangs on the bundle's order.
   ol,
   ul {
-    margin-top: 1.5em;
-    margin-bottom: 1.5em;
+    margin-top: 0;
+    margin-bottom: 0;
     padding-left: 1.5em;
-
-    &:first-child {
-      margin-top: 0;
-    }
-
-    &:last-child {
-      margin-bottom: 0;
-    }
-
-    ol,
-    ul {
-      margin-top: 0;
-      margin-bottom: 0;
-    }
   }
 
   li {
@@ -125,7 +112,7 @@
 
   // Task lists
   ul[data-type="taskList"] {
-    padding-left: 0.25em;
+    padding-left: 0;
 
     li {
       display: flex;

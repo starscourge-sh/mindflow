@@ -17,6 +17,7 @@ import MagnifierIcon from "@/components/ui/magnifier-icon"
 import { lookAtSelected } from "@/components/image/image-look"
 import { paintPicture, type Tear } from "@/lib/painted"
 import { cutoutAt } from "@/components/image/picture-looks"
+import { lookUpPicture } from "@/lib/picture-look-up"
 
 import { Toolbar, ToolbarGroup, ToolbarSeparator } from "@/components/tiptap-ui-primitive/toolbar"
 import { Button } from "@/components/tiptap-ui-primitive/button"
@@ -163,10 +164,14 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
       shift: () => ({ padding: 12, boundary: paneOf(editor) }),
       offset: 14,
       onHide: () => void (held = null),
+      // Apple's Look Up badge on the picture while it is picked (Mac only, lib/picture-look-up.ts): asked as the bar shows
+      // and as it moves to another picture; it goes with the picture's pick, not with the bar (which hides on a blur).
+      onShow: () => void (editor && !editor.isDestroyed && lookUpPicture(editor, editor.state.selection.from)),
       onUpdate: () => {
         const el = bar.current
         if (!el || !editor || editor.isDestroyed) return
         const pos = editor.state.selection.from
+        void lookUpPicture(editor, pos)
         const dom = editor.view.nodeDOM(pos)
         if (!(dom instanceof HTMLElement)) return
         // Where the picture stands in the box the bar is laid in (which scrolls with it).

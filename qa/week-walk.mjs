@@ -652,10 +652,18 @@ try {
     check('Calendar › Week, narrow: three days, no one week’s line over them, the days said whole', narrow.first && !narrow.line && /3 days/.test(narrow.said), JSON.stringify(narrow))
     if (shots) for (const look of ['light', 'dark']) (await s.look(look), await h.screenshot({ path: `${shots}/calendar-week-narrow-${look}.png` }))
     await s.look('light')
-    await s.size(1300, 900); await wait(700)
-    // Last, as it moves the calendar to that week: a week's number pressed opens it.
-    await tab('Month'); await wait(1200)
-    if (read) {
+    // Back to the walk's width before going on: at 820 the bar is narrow and its tabs are said by their letters (M, W, D,
+    // each name in its tip), so "Month" is not there until the window is wide again.
+    await s.size(1300, 900)
+    for (let i = 0; i < 20 && (await h.evaluate(() => innerWidth)) !== 1300; i++) await wait(150)
+    await wait(500)
+    // Last, as it moves the calendar to that week: a week's number pressed opens it. The switch on show is pressed.
+    const monthTab = h.getByRole('tab', { name: 'Month', exact: true }).locator('visible=true').first()
+    const wide = !!(await monthTab.count())
+    if (!wide) check('Calendar: wide again after the narrow window, the level switch names "Month" whole', false, JSON.stringify(await h.evaluate(() => ({ window: innerWidth, tabs: [...document.querySelectorAll('[role="tab"]')].filter((one) => one.checkVisibility()).map((one) => one.textContent.trim()) }))))
+    else await monthTab.click()
+    await wait(1200)
+    if (read && wide) {
       await h.locator(`[data-cal-level] [data-week-number="${read.monday}"]`).first().click(); await wait(1500)
       const opened = await h.evaluate(() => document.querySelector('[data-cal-subtitle] [data-week-said]')?.getAttribute('data-week-said') ?? '')
       check('Calendar › Month: a week’s number pressed opens that week, Hal AI’s read on the line under its title', opened === read.monday, JSON.stringify({ opened, read }))
@@ -798,6 +806,21 @@ try {
     await tab('Day'); await wait(800)
     const day = await boxLook()
     const looks = { day }
+    // A day a week ago, stepped to with ←, keeps today's column: the past day's page took a narrower one, so the page
+    // shrank as you stepped from today (the owner, 16 Dec: "why does the page width shrink?").
+    const column = () => h.evaluate(() => {
+      const box = document.querySelector('[data-page] [data-day-write]')?.getBoundingClientRect()
+      return box ? [Math.round(box.left), Math.round(box.width)] : null
+    })
+    const todayColumn = await column()
+    for (let i = 0; i < 7; i++) { await h.locator('[data-period-step="before"]').first().click(); await wait(500) }
+    let weekAgoColumn = null
+    for (let i = 0; i < 20 && !weekAgoColumn; i++) { await wait(200); weekAgoColumn = await column() }
+    const away = await h.evaluate(() => !document.querySelector('[data-period-now][data-at-now]'))
+    check("Journal › Day: a day a week ago writes in today's column, its writing box at the same left edge and width",
+      away && !!todayColumn && !!weekAgoColumn && Math.abs(todayColumn[0] - weekAgoColumn[0]) <= 2 && Math.abs(todayColumn[1] - weekAgoColumn[1]) <= 2,
+      JSON.stringify({ away, todayColumn, weekAgoColumn }))
+    await h.locator('[data-period-now]').first().click(); await wait(800)
     await cmdk("Week's page", "Week's page"); looks.week = await boxLook()
     await cmdk("Month's page", "Month's page"); looks.month = await boxLook()
     // The Month's figures (its month in numbers) on the column its fields stand on: no narrower box under them.

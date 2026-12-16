@@ -107,6 +107,7 @@ import { registerTranscribe } from './transcribe'
 import { meetingNow, meetingState, registerMeeting, startMeeting, stopMeeting, type Live } from './meeting'
 import { Stopped, begin, end as endJob, registerJobs } from './jobs'
 import { registerLabels } from './labels'
+import { registerLookUp } from './look-up'
 import { registerDefaultApp } from './default-app'
 import { readCopy, registerPdfText } from './pdf-text'
 import { registerStudyAi, registerUnderstand } from './understand'
@@ -6029,6 +6030,7 @@ app.whenReady().then(() => {
   })
   registerJobs()
   registerLabels()
+  registerLookUp()
   registerDefaultApp()
   registerPdfText()
   registerUnderstand()

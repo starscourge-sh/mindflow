@@ -1,6 +1,6 @@
 import { chime } from '@/lib/sound'
-import { landing, liveAll, useLive, haligtree, type Item, type Pin, type Task } from '@/lib/haligtree'
-import { captureMenu, useCaptures } from '../capture-list'
+import { CAPTURES, landing, liveAll, useLive, haligtree, type Item, type Landing, type Pin, type Task } from '@/lib/haligtree'
+import { captureMenu, useCaptures, type CaptureMeta } from '../capture-list'
 import { gemMenu } from './items-view'
 import { taskMenu, type TaskNow } from './tasks-view'
 import { copyLinkItem, type RowItem } from './row-menu'
@@ -106,9 +106,15 @@ export function onRemoveKey(event: React.KeyboardEvent, items: RowItem[], label:
 export async function pinFromSide(type: string, id: string): Promise<boolean> {
   // In Favorites from the frame it is let go, newest first as main lists them, when Writing's or Gems' list has said
   // what it is (haligtree.ts `landing`); the book catches up behind it.
+  // A note from the captures' list (capture-list.tsx `useCaptures`), which shows its pin too.
+  const at = new Date().toISOString()
+  const note = type === 'capture' ? liveAll<CaptureMeta[]>(CAPTURES).flat().find((one) => one?.id === id) : undefined
   const known = type === 'capture' ? undefined : liveAll<Item[]>('items').flat().find((one) => one?.id === id)
-  const pin: Pin | null = known ? { id, type: known.tier as Pin['type'], kind: known.kind, title: known.title, pinnedAt: new Date().toISOString(), private: known.private } : null
-  await landing(pin ? [[haligtree.pins, (list: Pin[]) => (list.some((one) => one.id === id) ? list : [pin, ...list])]] : [], () => haligtree.pin(tableOf(type), id, true))
+  const pin: Pin | null = note ? { id, type: 'capture', kind: note.kind, title: note.label, pinnedAt: at, private: note.private }
+    : known ? { id, type: known.tier as Pin['type'], kind: known.kind, title: known.title, pinnedAt: at, private: known.private } : null
+  const lands: Landing[] = pin ? [[haligtree.pins, (list: Pin[]) => (list.some((one) => one.id === id) ? list : [pin, ...list])]] : []
+  if (note && !note.pinnedAt) lands.push([CAPTURES, (list: CaptureMeta[]) => list.map((one) => (one.id === id && !one.pinnedAt ? { ...one, pinnedAt: at } : one))])
+  await landing(lands, () => haligtree.pin(tableOf(type), id, true))
   chime('pin')
   return true
 }

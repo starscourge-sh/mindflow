@@ -516,6 +516,26 @@ try {
   check('…“Size” opens S, M and L under it; S makes the picture smaller and closes them', three === 3 && small < wide && (await h.locator('[data-image-choices]').count()) === 0, JSON.stringify({ three, wide, small }))
   await h.keyboard.press('Escape'); await wait(200)
 
+  // Apple's Look Up badge on a picked picture (main/look-up.ts, Mac only). Apple's badge and panel are a native view
+  // over the page, which no probe can see (page.screenshot draws the page alone) and which Apple fills from its own
+  // servers, which a test run never reaches: under test the bridge keeps each ask instead (globalThis.lookUpAsked).
+  // An everyday user clicks the second picture: the bridge is asked with that picture's own file and the place it is
+  // drawn; a click back in the words takes the badge away.
+  const lookUps = () => c.electron.evaluate(() => globalThis.lookUpAsked?.slice() ?? null)
+  const lookBefore = (await lookUps())?.length ?? 0
+  const lookPic = await h.locator(`${sel} .mf-column img`).nth(1)
+  await lookPic.click(); await wait(600)
+  const want = await lookPic.evaluate((img) => { const r = img.getBoundingClientRect(); return { name: img.getAttribute('src').split('?')[0].split('/').pop(), x: r.x, y: r.y, width: r.width } })
+  const zoom = await c.electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().includes('view=home'))?.webContents.getZoomFactor() ?? 1)
+  const lookedUp = ((await lookUps()) ?? []).slice(lookBefore).find((one) => one.file)
+  const nearBy = (a, b) => Math.abs(a - b) < 2
+  check('Look Up: a picked picture asks for Apple\'s badge with its own file and where it is drawn (zoom included)', process.platform !== 'darwin' ? !lookedUp
+    : !!lookedUp && lookedUp.file.endsWith(want.name) && !lookedUp.open && nearBy(lookedUp.picture.x, want.x * zoom) && nearBy(lookedUp.picture.y, want.y * zoom) && nearBy(lookedUp.picture.width, want.width * zoom),
+    JSON.stringify({ lookedUp, want, zoom }))
+  await h.locator(`${sel} p`, { hasText: 'Two pictures side by side.' }).first().click(); await wait(400)
+  const lookAfter = ((await lookUps()) ?? []).slice(lookBefore)
+  check('Look Up: a click back in the words takes the badge away', process.platform !== 'darwin' || lookAfter.at(-1)?.hide === true, JSON.stringify(lookAfter.slice(-2)))
+
   // A programmer reading a long source file kept as a note (the owner, 12 Dec: "crazy that i feel im seeing 3
   // different scrollers when scrolling long files"): a few headings round a 700-line code block with long lines,
   // Relative line numbers on, scrolled with the wheel. The right edge shows ONE thing that says where you are: the
@@ -526,6 +546,12 @@ try {
   const head = (level, text) => ({ type: 'heading', attrs: { level }, content: [{ type: 'text', text }] })
   await h.evaluate(([sel, content]) => document.querySelector(sel).editor.commands.setContent({ type: 'doc', content }), [sel, [head(1, 'Notes on the server'), p('Reading the handlers.'), head(2, 'main.go'), { type: 'codeBlock', attrs: { language: 'go' }, content: [{ type: 'text', text: code }] }, head(2, 'Questions'), p('Why encode twice?'), head(2, 'Next'), p('Rewrite them.')]])
   await wait(800)
+  // On dotted paper, a code block is solid: the dots never show through it (the owner, 16 Dec: "dont like how the
+  // background is seen on components").
+  await v('settings:set', { paper: 'dots' }); await wait(500)
+  const solid = await h.evaluate((sel) => { const block = document.querySelector(`${sel} pre, ${sel} .tiptap-code-block`); const bg = block ? getComputedStyle(block).backgroundColor : ''; const alpha = (bg.match(/[\d.]+/g) ?? []).map(Number)[3]; return { bg, alpha: alpha ?? (bg ? 1 : null) } }, sel)
+  check('on dotted paper a code block is solid, the dots never through it', solid.alpha === 1, JSON.stringify(solid))
+  await v('settings:set', { paper: 'plain' }); await wait(300)
   const note = await h.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return { x: r.left + r.width / 2, y: Math.min(window.innerHeight - 120, r.top + 300) } }, sel)
   await h.mouse.move(note.x, note.y)
   for (let i = 0; i < 6; i++) { await h.mouse.wheel(0, 500); await wait(60) }

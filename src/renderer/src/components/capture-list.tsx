@@ -8,7 +8,7 @@ import { chime } from '@/lib/sound'
 
 import { CAPTURE_TYPES } from './capture-kinds/capture-kind-picker'
 import { EXITS, exit, exitMany, statusSaid, toWriting } from '@/lib/capture-links'
-import { splitTags, together, unread, haligtree, whenLetGo } from '@/lib/haligtree'
+import { CAPTURES, landHeard, landRead, landSaid, splitTags, together, unread, haligtree, useLanded, whenLetGo } from '@/lib/haligtree'
 import { backSaid, makeTask, makeTasks, oneTask, snoozeItems } from '@/lib/tasks'
 import { Tip, ask, refuse, toast, quietly } from './haligtree/ui'
 import { copy, copyLinkItem, type RowItem } from './haligtree/row-menu'
@@ -76,7 +76,9 @@ export function useCaptures(archived = false): CaptureMeta[] {
     let last: string | undefined = startedOn.current === which ? lastList[which]?.json : undefined
     startedOn.current = which
     let held: CaptureMeta[] | undefined
-    const take = (all: CaptureMeta[]): void => {
+    const take = (all: CaptureMeta[], read: Promise<unknown>): void => {
+      // A move in flight written before this read was asked is in it now: the list lets go of it (haligtree.ts `landing`).
+      landHeard(CAPTURES, read)
       // The very list held already: the main process said nothing changed.
       if (all === held) return
       held = all
@@ -85,15 +87,21 @@ export function useCaptures(archived = false): CaptureMeta[] {
       last = now
       const list = archived ? [...all] : all.filter((one) => !one.archivedAt)
       lastList[which] = { json: now, list }
+      landSaid(CAPTURES, which, list, now)
       setCaptures(list)
     }
-    void window.api.captures.list().then(take)
+    const first = landRead(window.api.captures.list())
+    void first.then((all) => take(all, first))
     // Captures only: a gem or an article saved leaves this list as it is.
     // Read again with every other read the same change starts, and shown with them (`together`); while a row is carried,
     // once it is let go (a capture saved from quick capture mid-carry grew the list under the hand).
-    return window.api.captures.onChange(() => together(window.api.captures.list(), (all) => whenLetGo(() => take(all))), ['capture'])
+    return window.api.captures.onChange(() => {
+      const read = landRead(window.api.captures.list())
+      together(read, (all) => whenLetGo(() => take(all, read)))
+    }, ['capture'])
   }, [archived])
-  return captures
+  // With every move in flight made: a note dropped in a folder leaves the Inbox in the frame it is let go.
+  return useLanded(CAPTURES, captures)
 }
 
 /**

@@ -1164,7 +1164,7 @@ export function SidebarLookChoice({ settings, quiet = false }: { settings: Setti
 export function WritingViewChoice({ settings, set }: { settings: Settings; set: (patch: Partial<Settings>) => void }): React.JSX.Element {
   return (
     <Choices label="Writing in the sidebar" min="8rem" options={([['tree', 'Tree', 'Folders and pages as a file tree'], ['list', 'List', 'Each page with its picture, age and folder; groups and filters']] as const).map(([id, label, said]) => ({ id, label, said, show: <Win right={settings.sidebarSide === 'right'} sideCard={settings.sidebarOnWindow === false} ribbon list={id === 'list'} tabs><Words width="80%" /></Win> }))}
-      on={(id) => id === (settings.sidebarWritingView ?? 'list')} pick={(id) => set({ sidebarWritingView: id as Settings['sidebarWritingView'] })} />
+      on={(id) => id === (settings.sidebarWritingView ?? 'tree')} pick={(id) => set({ sidebarWritingView: id as Settings['sidebarWritingView'] })} />
   )
 }
 

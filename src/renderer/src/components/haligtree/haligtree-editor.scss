@@ -232,10 +232,6 @@
     padding-left: 1em;
 }
 
-.tiptap.ProseMirror ul[data-type=taskList] {
-    padding-left: 0;
-}
-
 // A heading opens a section, so it wants more above it than below. Flat rather
 // than the node's own per-level scale, which at 2.5em for an h2 left a page of
 // short sections looking half empty.
@@ -3485,14 +3481,6 @@ html[data-motion="off"] .tiptap.ProseMirror.haligtree-editor .mf-caption {
   font-size: 0.8125rem;
 }
 
-.tiptap.ProseMirror ol, .tiptap.ProseMirror ul {
-    margin-top: 0;
-    margin-bottom: 0;
-}
-.tiptap.ProseMirror p:not(:first-child):not(td p):not(th p) {
-    margin-top: 0;
-}
-
 // A list item holding a toggle shows the triangle instead of its bullet: two
 // markers on one line reads as a mistake, and the triangle is the one that
 // does something. The triangle then sits in the space the bullet gave up, so
@@ -4529,10 +4517,6 @@ $media-brand: var(--tt-brand-color-500, currentColor);
 .tiptap-excalidraw-frame:hover .tiptap-excalidraw-hint,
 .tiptap-excalidraw-frame:focus-within .tiptap-excalidraw-hint {
   opacity: 1;
-}
-
-.tiptap.ProseMirror > img:not([data-type=emoji] img) {
-    margin: 1rem 0;
 }
 
 // Hidden rather than unmounted: the handle is placed by a positioner that
