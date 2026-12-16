@@ -250,7 +250,12 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
       for (let next = dom.nextElementSibling; next; next = next.nextElementSibling) if (next.childElementCount) end = Math.max(end, next.getBoundingClientRect().bottom)
       // Its place in the middle under the column, wherever it stands now.
       const column = (place ?? dom).getBoundingClientRect()
-      const middle = column.left + column.width / 2 - at.width / 2
+      // Under the words, not under their box: a margin kept on one side only (the Margin look's column of notes) put it
+      // off to the left of them.
+      const pads = getComputedStyle(dom)
+      const shift = Math.round((parseFloat(pads.paddingLeft || "0") - parseFloat(pads.paddingRight || "0")) / 2)
+      el.style.setProperty("--mf-words-shift", `${shift}px`)
+      const middle = column.left + column.width / 2 + shift - at.width / 2
       // The cheap test first, from where the words end: still below the pill (all through a long note), words are
       // under it. Past the last line, whatever sits under its two ends and middle must be bare page (Related cards
       // under a note). Only then is the page asked what is under a point.
@@ -280,12 +285,6 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
         el.style.setProperty("--mf-aside-past", `${Math.round(column.left - edge)}px`)
         return (side("left"), tell(true))
       }
-      // Else inside the column, just past the longest line in sight, top to bottom (never the end of its own row, which
-      // grows as you write: "capa Insert f the slice"): numbered lines in a wide window leave that room bare, and a
-      // line typed out to it moves it on or sends it aside.
-      const inner = column.right - parseFloat(getComputedStyle(dom).paddingRight || "0") - at.width
-      const reach = Math.max(0, ...letters(view.top, view.bottom).map((r) => r.right)) + 32
-      if (reach <= inner && bareAt(reach, at.top, at.width, at.height) && !onPicture(reach, at.top, at.width, at.height)) return (el.style.setProperty("--mf-aside-x", `${Math.round(reach - column.left)}px`), side("inner"), tell(true))
       // Only a picture under its own place and no margin free (a narrow window): it stays there, in sight, as the mode is
       // what the keys will do. With words there too, it steps aside and the caret's shape says the mode.
       return (side(null), tell(own))
@@ -339,7 +338,7 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
       // Tinted from the ink, so it shows on a page the colour of the background too (Paper). Its words in the ink at 80%
       // and a hairline round it: in muted grey on a 7% tint, "Normal" all but vanished in the dark look (R2, 13 Dec).
       // In the box, plain words with no pill: nothing there that looks like a button (Brutal outlines pills).
-      className={`tiptap-word-count pointer-events-none absolute ${holder ? 'top-1.5' : 'bottom-2'} z-[6] left-1/2 -translate-x-1/2 data-[aside=right]:left-[calc(100%+1rem)] data-[aside=right]:translate-x-0 data-[aside=left]:left-auto data-[aside=left]:right-[calc(100%+1rem+var(--mf-aside-past,0px))] data-[aside=left]:translate-x-0 data-[aside=inner]:left-(--mf-aside-x) data-[aside=inner]:translate-x-0 px-2 py-0.5 text-xs whitespace-nowrap tabular-nums opacity-0 transition-opacity duration-200 data-clear:opacity-100 ${BOX ? 'text-muted-foreground' : 'rounded-full bg-[color-mix(in_oklab,var(--foreground)_10%,var(--background))] text-[color-mix(in_oklab,var(--foreground)_80%,var(--background))] shadow-[0_0_0_1px_color-mix(in_oklab,var(--foreground)_8%,transparent)]'}`}>
+      className={`tiptap-word-count pointer-events-none absolute ${holder ? 'top-1.5' : 'bottom-2'} z-[6] left-[calc(50%+var(--mf-words-shift,0px))] -translate-x-1/2 data-[aside=right]:left-[calc(100%+1rem)] data-[aside=right]:translate-x-0 data-[aside=left]:left-auto data-[aside=left]:right-[calc(100%+1rem+var(--mf-aside-past,0px))] data-[aside=left]:translate-x-0 data-[aside=inner]:left-(--mf-aside-x) data-[aside=inner]:translate-x-0 px-2 py-0.5 text-xs whitespace-nowrap tabular-nums opacity-0 transition-opacity duration-200 data-clear:opacity-100 ${BOX ? 'text-muted-foreground' : 'rounded-full bg-[color-mix(in_oklab,var(--foreground)_10%,var(--background))] text-[color-mix(in_oklab,var(--foreground)_80%,var(--background))] shadow-[0_0_0_1px_color-mix(in_oklab,var(--foreground)_8%,transparent)]'}`}>
       {mode && <span data-vim-status role="status">{mode}</span>}
       {mode && counted && " · "}
       {counted && <>{num(words)} {words === 1 ? "word" : "words"} · {num(characters)} {characters === 1 ? "character" : "characters"}</>}

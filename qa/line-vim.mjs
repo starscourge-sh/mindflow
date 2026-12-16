@@ -65,6 +65,24 @@ try {
   if (process.env.QA_SHOTS) await h.screenshot({ path: `${process.env.QA_SHOTS}/vim-pill.png` })
   check('Vim\'s mode pill is in sight just under the note\'s words, above any footer', !!pill && /Insert/.test(pill.text) && pill.shown === '1' && pill.top >= pill.words - 4 && pill.top <= pill.words + 24 && pill.top < pill.scroller && (pill.foot === null || pill.top < pill.foot), JSON.stringify(pill))
 
+  // In the Margin look (its ⋯, “Look” ›) the notes' column stands left of the words: the pill stays under the words'
+  // middle, where it had stood off to their left, under the middle of both.
+  {
+    await c.size(1500, 900); await h.waitForTimeout(600)
+    await h.locator('[data-note-head] button[aria-label="More"]').first().click(); await h.waitForTimeout(400)
+    await h.locator('[data-menu-line="Look"]').last().hover(); await h.waitForTimeout(500)
+    await h.locator('[data-menu-line="Margin"]').last().click(); await h.waitForTimeout(600)
+    for (let n = 0; n < 2 && await h.locator('[role="menu"]').count(); n++) { await h.keyboard.press('Escape'); await h.waitForTimeout(250) }
+    const at = await last.boundingBox(); await h.mouse.click(at.x + 10, at.y + 8); await h.keyboard.press('i'); await h.waitForTimeout(700)
+    const margin = await h.evaluate((sel) => {
+      const ed = document.querySelector(sel), pads = getComputedStyle(ed), box = ed.getBoundingClientRect(), pill = ed.closest('[data-document]').querySelector('.tiptap-word-count')?.getBoundingClientRect()
+      return { look: !!ed.closest('[data-look-margin]'), words: Math.round((box.left + parseFloat(pads.paddingLeft) + box.right - parseFloat(pads.paddingRight)) / 2), pill: pill && Math.round(pill.left + pill.width / 2) }
+    }, ED)
+    if (process.env.QA_SHOTS) await h.screenshot({ path: `${process.env.QA_SHOTS}/vim-pill-margin.png` })
+    check('In the Margin look the mode pill stands under the middle of the words', margin.look && !!margin.pill && Math.abs(margin.pill - margin.words) <= 2, JSON.stringify(margin))
+    await c.size(1300, 860)
+  }
+
   // An everyday user with line numbers on Relative and Vim on, through a note with another note shown in it, the Day
   // page and the Week page: each editor shows the parts of its kind (lib/editor-kinds.ts), and only those. The note is
   // numbered and keeps room for Vim's pill; the note shown inside it, the Day page and the Week page have no numbers,
