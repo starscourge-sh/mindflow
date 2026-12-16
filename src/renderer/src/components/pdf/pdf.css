@@ -2155,9 +2155,11 @@
 }
 
 /* The cover itself, flat, with the app's quiet shadow, Continue reading's too (the owner, 16 Dec: "just show the plainer look"). */
-.pdf-book-cover > img,
-.pdf-book-cover > .pdf-book-blank {
+.pdf-book-cover > img {
   display: block;
+}
+.pdf-book-cover > img,
+.pdf-book-cover > .pdf-book-made {
   width: 100%;
   background-color: #fff;
   box-shadow: 0 0 0 1px var(--tt-border-color), 0 4px 12px rgb(0 0 0 / 0.1);
@@ -2183,13 +2185,46 @@
   object-position: bottom;
 }
 
-.pdf-book-blank {
+/* A book with no cover picture, made one (reading/book-card.tsx): its cloth, the title at the head, the author at the
+   foot, sized to the cover's own width so a small card and the details panel's large one read the same. */
+.pdf-book-made {
+  container-type: inline-size;
   display: flex;
   aspect-ratio: 2 / 3;
-  align-items: center;
-  justify-content: center;
-  color: var(--mf-muted);
-  background-color: var(--mf-surface);
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.5rem;
+  /* Against the cover's width (cqw here would be measured on the cover's own parent). */
+  padding: 14% 11% 12%;
+  overflow: hidden;
+}
+.pdf-book-made-title {
+  font-family: var(--mf-display);
+  font-size: clamp(0.75rem, 12.5cqw, 2rem);
+  font-weight: 500;
+  line-height: 1.12;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+.pdf-book-made-author {
+  font-family: var(--mf-display);
+  font-size: clamp(0.625rem, 9cqw, 1.5rem);
+  line-height: 1.15;
+  opacity: 0.75;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+/* Its cover on its way: the room held, nothing drawn in it. */
+.pdf-book-waiting {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
 }
 
 /* The few facts about the file, last: hairlines between even rows, labels quiet, values to the right. */

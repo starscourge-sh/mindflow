@@ -2,8 +2,9 @@ import { useContext, useLayoutEffect, useRef, useState } from 'react'
 import { heroOpen } from '@/lib/hero'
 import { goingElsewhere } from '@/lib/split'
 import { RowMenu } from '../row-menu'
-import { BookOpen } from 'lucide-react'
 import { usePdfCover } from '@/components/pdf/pdf-cover'
+import { clothOf, inked } from '../book-box'
+import { PALE_HUES, plainHue } from './spine'
 import { BookMenuContext, openBook, type Shelved } from './use-reading'
 
 /** The word after a card's author: what is new about the book. How far you are is not shown (the owner, 14 Dec: "dont need reading progress"). */
@@ -15,12 +16,29 @@ function Tail({ one }: { one: Shelved }): React.JSX.Element | null {
   return null
 }
 
-/** A book's cover as Files drew it: its first page or its own picture, plain and flat, or an open book where it has none. */
+/**
+ * A book's cover as Files drew it: its first page or its own picture, plain and flat. A book with none (an EPUB with no
+ * cover picture, a PDF whose first page cannot be drawn) is made one, flat as the others: the cloth its title picks, the
+ * title set large at the head and the author at the foot, as Home's Continue reading draws it. It was a white card with
+ * a small book drawn on it (16 Dec, the sandbox's Meditations). While its cover is still on its way the room is held,
+ * empty.
+ */
 export function PlainCover({ one }: { one: Shelved }): React.JSX.Element {
   const cover = usePdfCover(one.book.src, one.book.name)
+  const hue = plainHue(one.title)
+  const pale = PALE_HUES.has(hue)
   return (
-    <span className="pdf-book-cover" data-reading-cover={one.book.src}>
-      {cover?.image ? <img src={cover.image} alt="" draggable={false} /> : <span className="pdf-book-blank"><BookOpen className="size-6" /></span>}
+    <span className="pdf-book-cover" data-reading-cover={one.book.src} data-cover={cover?.image ? 'image' : cover === null ? 'made' : 'waiting'}>
+      {cover?.image ? (
+        <img src={cover.image} alt="" draggable={false} />
+      ) : cover === null ? (
+        <span className="pdf-book-made" style={{ background: clothOf(hue), color: inked(hue, pale ? 0.25 : 0.94, pale ? 0.05 : 0.03) }}>
+          <span dir="auto" className="pdf-book-made-title">{one.title}</span>
+          {one.book.author ? <span dir="auto" className="pdf-book-made-author">{one.book.author}</span> : null}
+        </span>
+      ) : (
+        <span className="pdf-book-waiting" />
+      )}
     </span>
   )
 }
