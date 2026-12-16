@@ -637,7 +637,15 @@ try {
     check('Calendar › Week: the week’s summary on the line under its title', head === summary, head)
     // Narrow, the Week shows three days, which can cross into the next week: no one week's line, the days said whole.
     await s.size(820, 900); await wait(900)
-    const narrow = await h.evaluate(() => { const first = document.querySelector('[data-cal-subtitle] [data-unfaded]'); return { first: first ? first.scrollWidth <= first.clientWidth + 1 : false, line: !!document.querySelector('[data-cal-subtitle] [data-week-said]'), said: first?.textContent ?? '' } })
+    // Read on the Calendar on show: a copy kept behind another tab is a second one, hidden (sandbox-lib's go(), 15 Dec),
+    // and the first in the page may be that one. Its line names how many there are, the window's width and the days'.
+    const narrow = await h.evaluate(() => {
+      const all = [...document.querySelectorAll('[data-cal-subtitle]')]
+      const line = all.find((one) => one.checkVisibility({ visibilityProperty: true }))
+      const first = line?.querySelector('[data-unfaded]')
+      const shown = first && [...first.children].find((one) => one.checkVisibility())
+      return { first: shown ? shown.scrollWidth <= shown.clientWidth + 1 && first.scrollWidth <= first.clientWidth + 1 : false, line: !!line?.querySelector('[data-week-said]'), said: shown?.textContent ?? '', copies: all.length, window: innerWidth, days: line?.closest('[data-page]')?.querySelector('[data-cal-level]')?.parentElement?.clientWidth ?? null }
+    })
     check('Calendar › Week, narrow: three days, no one week’s line over them, the days said whole', narrow.first && !narrow.line && /3 days/.test(narrow.said), JSON.stringify(narrow))
     if (shots) for (const look of ['light', 'dark']) (await s.look(look), await h.screenshot({ path: `${shots}/calendar-week-narrow-${look}.png` }))
     await s.look('light')

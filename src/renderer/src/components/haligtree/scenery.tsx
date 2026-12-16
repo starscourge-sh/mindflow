@@ -138,7 +138,12 @@ function useScenery(): { settings: Settings | null; scenes: Scene[]; loading: bo
   const found = useLive(
     () => (folders ? haligtree.scenery(folders) : Promise.resolve({ scenes: [] as Scene[], scanning: false })).then((one) => ({ ...one, key })),
     NOT_YET,
-    [key]
+    [key],
+    undefined,
+    // Kept by name: a page opened again starts on the last answer for these folders, read afresh after it is drawn.
+    // Asked anew by each banner, the Week's page from the day stood unseen for the trip to the main process, behind
+    // the Day page's own reads (the week walk, 16 Dec).
+    'scenery'
   )
   // `loading`: not answered for these folders yet, which a page waits for. `scanning`: still looking
   // through them with nothing found yet, which is not "no pictures": the scene's room is kept, unwaited.
