@@ -54,6 +54,7 @@ import { ShowInListContext, useShowInList } from '@/lib/show-in-list'
 import { readAgain, useSameWords } from '@/lib/same-words'
 import { canMoveTier, moveTier } from './gem-or-card'
 import { openLine } from './study'
+import { Orb } from './orb'
 import { AskKey, Empty, FitActions, NoMatch, news, focusField, Grows, Island, POP_ISLANDS, Page, Prop, Props, Remembered, refuse, quietly, sayNow, toast, useListKeys, useReadKey, typing, pin, Stepper, startAt, Typed, showTopTitle, askClearWho, Rolling, namedByApp } from './ui'
 import { Term } from './term'
 import { AGES, COLUMNS_OR_LIST, Chips, Display, columnsOrList, everySort, FilterChips, arrange, inAge, period, useView, type Choice, type Density, type Facet, type View } from './display'
@@ -128,7 +129,8 @@ function SideShell({ search, tools, waiting, children }: React.ComponentProps<ty
         {search}
         {tools !== undefined && <FitActions always>{tools}</FitActions>}
       </div>
-      {waiting ? null : children}
+      {/* While its pages, groups and order are read: the one loader, never a blank or grey bars (test/no-grey-bars.test.ts). */}
+      {waiting ? <div className="mf-after-a-beat px-2 py-1.5"><Orb label="Reading your pages" /></div> : children}
     </div>
   )
 }

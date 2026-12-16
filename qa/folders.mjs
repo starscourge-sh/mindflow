@@ -585,7 +585,10 @@ try {
   await h.locator('[data-look-pick="notes"]').click().catch(() => h.keyboard.press('Escape')); await wait(900)
   check('Notes first is on, its sidebar Writing\'s tree to start', await until(async () => (await lookNow()) === 'notes' && (await h.locator('aside [data-side-tab-tree][data-side-view="tree"]').count()) === 1))
   // Writing as its list, from the sidebar's own right-click: the menu's "Writing as" pair.
+  // The panel runs past the window's foot with a long tree: scrolled to its end, as a person scrolls, and right-clicked
+  // in the empty room under its last row (a click below the window opened nothing, the 16 Dec run).
   const panel = h.locator('aside [data-side-tab-tree]').first()
+  await panel.evaluate((el) => el.scrollIntoView({ block: 'end' })); await wait(400)
   const pbox = await panel.boundingBox()
   if (pbox) await h.mouse.click(pbox.x + pbox.width / 2, pbox.y + pbox.height - 8, { button: 'right' })
   await wait(400)
@@ -614,8 +617,10 @@ try {
   await h.keyboard.press('Escape'); await wait(300)
   await shot('sidebar-writing-list')
   // Back to the tree, and to the look this walk started in.
+  await panel.evaluate((el) => el.scrollIntoView({ block: 'start' })); await wait(400)
   const pbox2 = await panel.boundingBox()
-  if (pbox2) await h.mouse.click(pbox2.x + pbox2.width - 12, pbox2.y + 12, { button: 'right' })
+  // On the list's short line, left of its search and ⋯: the sidebar's own room.
+  if (pbox2) await h.mouse.click(pbox2.x + 8, pbox2.y + 12, { button: 'right' })
   await wait(400)
   await h.locator('[data-menu-pair="Writing as"] [data-pair-pick="Tree"]').click().catch(() => h.keyboard.press('Escape')); await wait(800)
   check('"Tree" brings Writing\'s file tree back', await until(async () => (await h.locator('aside [data-side-tab-tree][data-side-view="tree"]').count()) === 1))
