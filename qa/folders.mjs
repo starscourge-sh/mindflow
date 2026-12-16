@@ -875,6 +875,24 @@ try {
   await h.keyboard.press('Escape')
   await wait(250)
   }
+  // Switching tabs, the room passes from one to the other as the open shape moves, never a beat after it: the picked tab's
+  // width starts to grow within two frames of it turning open (the owner, 16 Dec: "the morph from that to [Settings] is
+  // glitchy": it grew 150 ms late).
+  {
+    await h.keyboard.press('Meta+t'); await wait(800); await c.go('settings'); await wait(1200)
+    const other = h.locator('[data-tab]:not([data-tab-on]) button[role="tab"]').last()
+    const key = await h.locator('[data-tab]:not([data-tab-on])').last().getAttribute('data-tab')
+    await h.evaluate((key) => {
+      window.__tw = []; const t0 = performance.now()
+      const tick = () => { const one = document.querySelector(`[data-tab="${CSS.escape(key)}"]`); if (one) window.__tw.push({ t: Math.round(performance.now() - t0), on: one.hasAttribute('data-tab-on'), w: Math.round(one.getBoundingClientRect().width) }); if (performance.now() - t0 < 900) requestAnimationFrame(tick) }
+      requestAnimationFrame(tick)
+    }, key)
+    await other.click(); await wait(1000)
+    const frames = await h.evaluate(() => window.__tw)
+    const first = frames.findIndex((one) => one.on)
+    const grew = first >= 0 && frames.slice(first, first + 3).some((one) => one.w > frames[Math.max(0, first - 1)].w)
+    check('a tab picked grows into its room as it turns open, never a beat after', grew, JSON.stringify(frames.slice(Math.max(0, first - 1), first + 6)))
+  }
   check('no page errors', !errors.length, errors.slice(0, 3).join(' | '))
 } finally {
   await c.close()

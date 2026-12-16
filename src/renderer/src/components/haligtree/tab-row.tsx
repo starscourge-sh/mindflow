@@ -156,7 +156,11 @@ function OneTab({ tab, group, actions, lifted, shift, width }: { tab: TabShown; 
   // ten letters (twenty open). Guessed in px from the name's letters, it was too narrow at a larger app size, where the
   // words and the ✕ grow and the guess did not: "Hon", "Tas", "Inb" under the ✕ at 150% (work list 111).
   const words = useRef<HTMLSpanElement>(null)
-  const [least, setLeast] = useState<number | null>(null)
+  // Kept unclamped, with the size of a letter, and capped as it is drawn: capped when measured, a tab picked kept the
+  // narrow cap it had as a pill, and the one left kept the open one's, until the next measure a frame or more later,
+  // so the open shape moved first and the widths followed (the owner, 16 Dec: "the morph ... is glitchy").
+  const [need, setNeed] = useState<{ px: number; rem: number } | null>(null)
+  const least = need ? Math.ceil(Math.min(need.px, (on ? 11.25 : 7.25) * need.rem)) : null
   useLayoutEffect(() => {
     const inner = words.current
     const name = inner?.parentElement
@@ -167,7 +171,7 @@ function OneTab({ tab, group, actions, lifted, shift, width }: { tab: TabShown; 
       // Its own words, plus what the button holds besides them (padding, icon, gap, the ✕'s room), plus the fade at the
       // name's end, so the last letter reads whole before it.
       const need = inner.offsetWidth + (button.offsetWidth - name.offsetWidth) + 0.85 * rem
-      setLeast(Math.ceil(Math.min(need, (on ? 11.25 : 7.25) * rem)))
+      setNeed((was) => (was && Math.abs(was.px - need) < 0.5 && was.rem === rem ? was : { px: need, rem }))
     }
     measure()
     // A new name, a new app size (its words and the ✕ grow) or the ✕'s room coming or going: measured again.
