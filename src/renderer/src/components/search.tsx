@@ -312,7 +312,10 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
   // when they end in a question mark.
   const typed = query.trim()
   const said = clip(typed, 40)
-  const keeping = !!onKeep && !scoped && !pre && !!typed && !typed.startsWith('kind:') && searched === query && !slow && !results.length
+  // Answered by the last words searched, as the results are, not only once the box's words catch up: waiting for them
+  // took the Keep rows away at every letter and put them back a moment later, so the list, the pane beside it and
+  // Enter's word under it ("keep", "ask") flickered the whole time you typed (the owner, 16 Dec: "not a big fan of this").
+  const keeping = !!onKeep && !scoped && !pre && !!typed && !typed.startsWith('kind:') && !!searched?.trim() && !slow && !results.length
     ? (typed.endsWith('?') ? [...keeps.filter((one) => one === 'question'), ...keeps.filter((one) => one !== 'question')] : keeps)
       .map((as): Action => ({ label: `Keep ${quoted(said, 80)} ${KEPT_AS[as]}`, hint: 'Nothing is called that yet: Enter keeps it', keep: as, cue: null, run: () => onKeep?.(as, typed) }))
     : []
