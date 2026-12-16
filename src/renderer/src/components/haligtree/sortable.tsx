@@ -133,8 +133,12 @@ const carriedOf = (id: string, event: Event): Lift | null => {
   // row's own placing: never its fold's chevron, nor a black square from a drawing whose colours lived on the row.
   // The look Settings › Folders shows (the others are there, hidden), so the card carries what the row showed.
   const look = [...node.querySelectorAll<Element>('[data-folder-look]')].find((one) => getComputedStyle(one).display !== 'none')
-  const mark = (look?.tagName === 'SPAN' ? look.querySelector('img') : look)?.cloneNode(true) as SVGSVGElement | undefined
-  mark?.removeAttribute('class')
+  // The Mac's folder is a picture coloured by what lies under it inside its mark (kept-groups.tsx `FolderMark`), so the
+  // whole mark goes, at its own small size: the picture alone was drawn at its full 256px, grey, over the rows below
+  // (the owner, 16 Dec: "what the fuck").
+  const whole = look?.tagName === 'SPAN' ? look.closest<HTMLElement>('[data-folder-mark]') : null
+  const mark = (whole ?? look)?.cloneNode(true) as SVGSVGElement | undefined
+  if (!whole) mark?.removeAttribute('class')
   // A project's own icon (an emoji or a picture, not a drawing) is its card's mark too (side-folder-section.tsx `ProjectMark`).
   const own = node.querySelector<HTMLElement>('[data-project-own]')?.firstElementChild ?? undefined
   const icon = node.querySelector('[data-task-row], [data-subtask-row]') ? undefined : mark ?? own ?? [...node.querySelectorAll('svg')].find((one) => !one.closest('[data-grip], [data-folder-fold]'))
@@ -611,6 +615,18 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, folds, onNe
     }
     slideHeads(null, 0)
     targets.dim()
+    // A row that would take the carried one in (a folder) never flees the hand: the half of it the hand comes in by lands
+    // the carried one beside it on that side, so it stays put and its middle, which takes it in, is still under the
+    // pointer. The row under the pointer made way at once, so a folder moved off as it was reached and there was no
+    // way to put a folder into it (the owner, 16 Dec: "if i try to activate a folder into folder drop, it moves away
+    // immediately").
+    if (!moveSays && onNest && (nests ? nests(id, target) === true : true) && (from < to ? at < 0.5 : at >= 0.5)) {
+      const lands = from < to ? to - 1 : to
+      const beside = from < to ? lands : lands + 1
+      if (beside === from) return point(null, true)
+      const then = keys[lands + 1]
+      return point({ target: keys[beside], how: from < to ? 'after' : 'before', into: null, label: 'Move here', gap: lands, around: [], snug: then === undefined || (!!parts && parts.of(then) !== parts.of(id)) })
+    }
     // Beside a row of another level of a tree: its words say where it goes, or why it cannot, and then nothing opens.
     // How far right of where it was picked up the hand has gone (a tree reads its level from it, as an outline does): the
     // pointer's place on the row was only where the row happened to be grabbed.

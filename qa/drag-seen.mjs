@@ -424,6 +424,14 @@ export async function carryWalk(h, go, check) {
         return group ? `folder “${group.dataset.folderName}” with its rows` : one.dataset.sideTabTree ? 'all of Writing' : one.dataset.folderName ? `row “${one.dataset.folderName}”` : one.tagName
       }))
       const say = await h.evaluate(() => [...document.querySelectorAll('[data-drag-label]')].at(-1)?.textContent ?? '')
+      // The card in the hand is a row's size, its folder drawn small and in its colour: the Mac's folder picture alone was
+      // carried at its full size, grey, over the rows (the owner, 16 Dec: "what the fuck").
+      const card = await h.evaluate(() => {
+        const one = [...document.querySelectorAll('[data-carried-card]')].filter((it) => it.getBoundingClientRect().width > 0).at(-1)
+        const pic = one?.querySelector('img, svg')?.getBoundingClientRect()
+        return one ? { h: Math.round(one.getBoundingClientRect().height), pic: pic ? Math.round(Math.max(pic.width, pic.height)) : 0 } : null
+      })
+      check('Everyday user: a folder carried is a row-sized card, its folder drawn small (at most 34px)', !!card && card.h <= 64 && card.pic > 0 && card.pic <= 34, JSON.stringify(card))
       await h.mouse.up(); await h.waitForTimeout(900)
       const landed = await h.locator(`[data-side-tab-tree] [data-folder-group][data-folder-name="${into}"] [data-side-folder][data-folder-name="${mover}"]`).count()
       check(`Everyday user: a folder (“${mover}”), carried over a page inside another open folder, lights only that folder and its rows, says “Move into “${into}””, and let go there lands inside it`,
