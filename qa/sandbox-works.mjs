@@ -152,6 +152,48 @@ try {
   if (!memory.open) Object.assign(memory, { rows: memoryRows, memorySearch })
   check('“Mnemosyne’s problem”: copied lines with their source and year in the margin column beside them', memory.open && memory.sourced?.some((one) => one.shown && one.beside && /\b(1[0-9]{3}|[0-9]+ BC)\b/.test(one.said)), JSON.stringify(memory))
   check('“Mnemosyne’s problem”: at least two stickers stuck on, a paragraph in the keeper’s hand, and no picture wider than the words', memory.stickers >= 2 && memory.hand >= 1 && (memory.pictures ?? [1e9]).every((width) => width <= memory.column + 1), JSON.stringify(memory))
+  // Someone who scrapbooks wants that painting among their stickers (the owner, 16 Dec: "maybe even add option to add
+  // image to 'stickers'"): its own menu has “Add to sticker shelf”, a notice says where it went and how to use it, the
+  // shelf opened by “/sticker” has it first, and asked again it says it is there already, never a second copy.
+  if (memory.open) {
+    const painting = h.locator('.tiptap.ProseMirror.haligtree-editor img[alt^="Mnemosyne"]').first()
+    const said = async (want) => {
+      for (let i = 0; i < 80; i++) {
+        const text = await h.evaluate(() => [...document.querySelectorAll('[data-toast]')].map((one) => one.innerText.replace(/\s+/g, ' ')).join(' | '))
+        if (want.test(text)) return text
+        await wait(250)
+      }
+      return h.evaluate(() => [...document.querySelectorAll('[data-toast]')].map((one) => one.innerText.replace(/\s+/g, ' ')).join(' | '))
+    }
+    const shelve = async () => {
+      await painting.scrollIntoViewIfNeeded(); await painting.click({ button: 'right' })
+      const row = h.locator('[data-shelve-picture]').first()
+      const there = await row.waitFor({ timeout: 4000 }).then(() => true, () => false)
+      const icon = there ? await row.evaluate((one) => !!one.querySelector('svg')) : false
+      if (there) await row.click(); else await h.keyboard.press('Escape')
+      return { there, icon }
+    }
+    const first = await shelve()
+    const kept = await said(/sticker shelf/)
+    check('a picture’s menu has “Add to sticker shelf”, with its own icon', first.there && first.icon, JSON.stringify(first))
+    check('…chosen, a notice says it is kept on the sticker shelf, with Undo', /Kept on your sticker shelf/.test(kept) && /Undo/.test(kept), kept)
+    // The shelf, as a person reaches it: “/sticker” on a line of the note.
+    await h.locator('.tiptap.ProseMirror.haligtree-editor p', { hasText: 'What I keep comes back' }).first().click(); await h.keyboard.press('End'); await h.keyboard.press('Enter')
+    await h.keyboard.type('/sticker', { delay: 20 }); await wait(700); await h.keyboard.press('Enter')
+    const shelfOpen = await h.locator('[data-sticker-shelf]').first().waitFor({ timeout: 4000 }).then(() => true, () => false)
+    const onShelf = shelfOpen ? await h.evaluate(() => {
+      const one = document.querySelector('[data-sticker-shelf] [data-shelf-sticker="0"] img')
+      return { src: one?.getAttribute('src')?.slice(0, 24) ?? '', drawn: (one?.naturalWidth ?? 0) > 0, count: document.querySelectorAll('[data-sticker-shelf] [data-shelf-sticker]').length }
+    }) : null
+    check('…and “/sticker” opens the shelf with it there, drawn', !!onShelf && onShelf.count >= 1 && onShelf.drawn && onShelf.src.startsWith('haligtree://assets/'), JSON.stringify({ shelfOpen, onShelf }))
+    if (shots) await h.screenshot({ path: `${shots}/sticker-shelf-picture.png` })
+    await h.keyboard.press('Escape'); await wait(400)
+    // Let the first notice go, so the next one read is the answer to asking again.
+    for (let i = 0; i < 40 && (await h.locator('[data-toast]').count()); i++) await wait(250)
+    await shelve()
+    const again = await said(/sticker shelf/)
+    check('…asked again, it says it is already there, never a second copy', /Already on your sticker shelf/.test(again), again)
+  }
   // The Journal's empty page: one question a visit, held still once typed in (it typed a new one every few seconds);
   // a caption that says what the box is for; "Today" in the bar saying where they are, not a greyed button; and a box
   // sized to a few lines to write, not a third of the window.
