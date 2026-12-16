@@ -1,5 +1,6 @@
 import { BrowserWindow, ipcMain, screen } from 'electron'
 import { join } from 'node:path'
+import { inOutCubic, tween } from './sticky-place'
 
 /**
  * A sticky's menus, drawn by Haligtree rather than the Mac. The Mac's own menus
@@ -51,6 +52,35 @@ export const menuOpenFor = (owner: BrowserWindow): boolean => open?.owner === ow
 export const onMenuShut = (listen: (owner: BrowserWindow) => void): void => void shut.add(listen)
 /** For the probes: the last menu shown, where, and how it ended. */
 const qa = (globalThis as { qaPopupMenu?: Record<string, unknown> })
+
+/**
+ * A menu fades in and out, gently at both ends (the owner, 16 Dec: "right click is pop in and out"). It is the window
+ * that fades: its page is taken down the moment a menu is put away, so nothing drawn inside it could be seen leaving.
+ * With Motion off, or opened by a key, it is there and gone at once.
+ */
+const FADE = { in: 140, out: 110 }
+let still: () => boolean = () => false
+let fading: (() => void) | null = null
+// How far in the menu is, kept here: the window's own figure read 0 as a menu was put away, so it never faded out.
+let level = 0
+function fade(menu: BrowserWindow, to: 0 | 1, done?: () => void): void {
+  fading?.()
+  fading = null
+  const from = level
+  let frames = 0
+  if (still() || from === to) return void ((level = to), menu.setOpacity(to), done?.())
+  fading = tween(to ? FADE.in : FADE.out, (t) => {
+    if (menu.isDestroyed()) return false
+    frames += 1
+    level = from + (to - from) * inOutCubic(t)
+    menu.setOpacity(level)
+    return true
+  }, () => {
+    fading = null
+    qa.qaPopupMenu = { ...qa.qaPopupMenu, [to ? 'fadedIn' : 'fadedOut']: frames }
+    done?.()
+  })
+}
 
 function made(load: (win: BrowserWindow, query: string) => void): BrowserWindow {
   if (win && !win.isDestroyed()) return win
@@ -105,9 +135,15 @@ function finish(path: number[] | null, back: boolean): void {
   const { owner, done } = open
   open = null
   if (win && !win.isDestroyed()) {
-    win.webContents.send('menu:hide')
-    win.hide()
-    win.setFocusable(false)
+    const menu = win
+    // Out of the way at once (it covers the screen): no clicks, no focus. Then it fades, and only then is put away.
+    menu.setIgnoreMouseEvents(true)
+    menu.setFocusable(false)
+    fade(menu, 0, () => {
+      if (menu.isDestroyed() || open) return
+      menu.webContents.send('menu:hide')
+      menu.hide()
+    })
   }
   qa.qaPopupMenu = { ...qa.qaPopupMenu, open: false, picked: path, focusBack: back && !owner.isDestroyed() }
   if (back && !owner.isDestroyed()) owner.focus()
@@ -128,10 +164,18 @@ export async function popupMenu(owner: BrowserWindow, at: { x: number; y: number
   const area = screen.getDisplayNearestPoint(at).workArea
   return new Promise((resolve) => {
     open = { id, owner, done: resolve }
+    // One still fading out is taken down first, so the new menu never shows the old one's lines.
+    fading?.()
+    fading = null
+    menu.webContents.send('menu:hide')
+    level = 0
+    menu.setOpacity(0)
+    menu.setIgnoreMouseEvents(false)
     menu.setBounds(area)
     menu.setFocusable(true)
     menu.show()
     menu.focus()
+    fade(menu, 1)
     // The menu is drawn inside this one screen's area: a point asked for past its edge (a window lying partly off the
     // screen, as a parked or half-dragged one does) is brought to the edge, or the menu opens where it cannot be
     // reached. A desk pill's menu stood 70 past the right edge and none of its rows could be pressed.
@@ -142,7 +186,8 @@ export async function popupMenu(owner: BrowserWindow, at: { x: number; y: number
 }
 
 /** The page's answer: a line chosen (its place) or the menu put away (Esc, a click off it). */
-export function registerPopupMenu(): void {
+export function registerPopupMenu(isStill: () => boolean = () => false): void {
+  still = isStill
   ipcMain.on('menu:done', (event, id: unknown, path: unknown) => {
     if (!open || open.id !== id || !win || event.sender !== win.webContents) return
     finish(Array.isArray(path) && path.every((n) => typeof n === 'number') ? (path as number[]) : null, true)

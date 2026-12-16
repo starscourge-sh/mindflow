@@ -6765,7 +6765,7 @@ app.whenReady().then(() => {
     if (alt) takeDownSticky(win, String(title ?? ''))
   })
   ipcMain.on('stickies:tidy', (event) => void tidyStickies(event.sender))
-  registerPopupMenu()
+  registerPopupMenu(stillness)
   ipcMain.handle('stickies:out', () => stickiesOut())
   ipcMain.on('stickies:untidy', () => untidyStickies())
   ipcMain.on('sticky', (_event, type: unknown, id: unknown, on: unknown) => {

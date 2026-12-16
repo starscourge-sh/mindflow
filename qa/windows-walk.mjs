@@ -258,6 +258,11 @@ try {
     if (menu && items.some((one) => /Mark it done/.test(one))) await menu.getByRole('menuitem', { name: /Mark it done/ }).first().click()
     else await menu?.keyboard.press('Escape').catch(() => {})
     const viaMenu = await until(async () => (await status()) === 'done', 4000)
+    // The menu's window fades in and fades out, never there or gone in one frame (the owner, 16 Dec: "right click is pop
+    // in and out"): main counts the frames each fade took.
+    await wait(400)
+    const faded = await electron.evaluate(() => { const one = globalThis.qaPopupMenu ?? {}; return { in: one.fadedIn ?? 0, out: one.fadedOut ?? 0 } })
+    check('…the menu faded in and faded out over several frames, never in one', faded.in >= 3 && faded.out >= 3 && (await visible({ view: 'menu' })) === 0, JSON.stringify(faded))
     check('…its "Mark it done" does so', viaMenu, await status())
     // Put back as it was, after the check (a put-back, never setup): its tick again, else the book's own door.
     if (viaMenu) await sticky.locator(`[data-sticky-row="${id}"] [data-task-tick]`).first().click({ force: true, timeout: 3000 }).catch(() => {})
