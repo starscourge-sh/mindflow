@@ -622,6 +622,146 @@ try {
   check('margin: ↵ after a noted line makes a bare line, the note kept once, beside its own line', split.first === 'tabbed' && split.next === null && split.notes === 1, JSON.stringify(split))
   await h.keyboard.press('Meta+z'); await wait(300)
   await h.keyboard.press('Meta+z'); await wait(300)
+
+  // The margin as each of its people uses it (the owner, 16 Dec: "YOU KNOW WHO WE ARE BUILDING THE APP FOR, surely you
+  // can guess things they will naturally expect here"): the everyday writer on ⌘Z and the arrows, the person who writes
+  // beside a quote or the third item of a list, the one who joins two noted lines, the one in quick capture's box, and
+  // the Vim user. Ways into a note walked here: a click in the room beside a line, a quote and a list item; a click on
+  // a kept note's words; ⌥⌘M in a note's page and in quick capture's box. Looks: the room beside a wide page (1830),
+  // the card where there is none (the box); Vim off and on. A note or a caption being written is the app's one editor
+  // (extensions/words-field.ts); it was a bare field the page's keys never reached.
+  const setDoc = async (content) => { await h.evaluate(([sel, content]) => document.querySelector(sel).editor.commands.setContent({ type: 'doc', content }), [sel, content]); await wait(400) }
+  const noteState = (page = h, at = sel) => page.evaluate((sel) => {
+    const ed = document.querySelector(sel)
+    const active = document.activeElement
+    const field = active?.closest?.('[data-words-field]') ?? null
+    const inner = field?.querySelector('.tiptap.ProseMirror') ?? null
+    const notes = []
+    let caption = null
+    ed.editor.state.doc.descendants((node) => { if (node.attrs.margin) notes.push(node.attrs.margin); if (node.attrs.caption) caption = node.attrs.caption })
+    const pill = [...document.querySelectorAll('[data-vim-status]')].find((one) => one.getBoundingClientRect().width > 0)
+    return {
+      inNote: !!field?.closest('[data-margin-note]'),
+      inCaption: !!field?.closest('.mf-caption'),
+      inPage: active === ed,
+      typed: inner?.editor ? inner.editor.state.doc.textBetween(0, inner.editor.state.doc.content.size, '\n') : null,
+      mode: inner?.getAttribute('data-vim-mode') ?? null,
+      pageMode: ed.getAttribute('data-vim-mode'),
+      pill: pill?.textContent.trim() ?? null,
+      notes,
+      caption,
+      caret: ed.editor.state.selection.$from.parent.textContent,
+      on: ed.editor.state.selection.node?.type.name ?? null,
+    }
+  }, at)
+  const lines3 = [p('Margin walk'), p('The line with a note.'), p('After it.')]
+
+  // The everyday writer: a note written in four bursts, ⌘Z three times takes back three of them one at a time and stays
+  // in the note; then ↓ on its last line steps into its line, the words left kept. (A burst is the page's own Undo
+  // step: words typed without a half-second pause. ↓ and → stopped dead at the note's edge before.)
+  await setDoc(lines3)
+  const wline = await lineOf('The line with a note.')
+  await h.mouse.click(wline.left - 140, wline.top + wline.height / 2); await wait(500)
+  for (const burst of ['see', ' also', ' page', ' forty']) { await type(burst); await wait(750) }
+  const mWritten = await noteState()
+  await shot('margin-writer-1-written')
+  const undoSteps = []
+  for (let i = 0; i < 3; i++) { await h.keyboard.press('Meta+z'); await wait(250); undoSteps.push((await noteState()).typed) }
+  const mUndone = await noteState()
+  await shot('margin-writer-2-undone')
+  await h.keyboard.press('ArrowDown'); await wait(400)
+  const mStepped = await noteState()
+  await shot('margin-writer-3-in-the-line')
+  check('margin, the everyday writer: ⌘Z three times in a note takes back its last three bursts of words, one each, still in the note; then ↓ lands in its line with the words left kept',
+    mWritten.inNote && mWritten.typed === 'see also page forty' && undoSteps.join('|') === 'see also page|see also|see' && mUndone.inNote && mStepped.inPage && mStepped.caret === 'The line with a note.' && mStepped.notes.join('|') === 'see',
+    JSON.stringify({ written: mWritten.typed, steps: undoSteps, stillIn: mUndone.inNote, stepped: mStepped }))
+
+  // The owner, 16 Dec, a quote as line 2 of “Time, given”: "notice how clicking on it seem to push content down". The
+  // note's widget was the quote's first child, so the quote's first line took the 20px every later paragraph takes.
+  // Every line's top is read before the click beside the block, with the note open, and with it kept: none moves.
+  await setDoc([p('Margin walk'), { type: 'blockquote', content: [p('You have power over your mind, not outside events.'), p('Realize this, and you will find strength.')] }, p('A line after the quote.'), { type: 'bulletList', content: ['First item', 'Second item', 'Third item'].map((words) => ({ type: 'listItem', content: [p(words)] })) }, p('The last line.')])
+  const lineTops = () => h.evaluate((sel) => [...document.querySelectorAll(`${sel} p`)].filter((one) => !one.closest('[data-margin-note]')).map((one) => [one.textContent.slice(0, 18), Math.round(one.getBoundingClientRect().top * 10) / 10]), sel)
+  const movedBy = (from, to) => from.map((one, i) => ({ line: one[0], by: Math.round(((to[i]?.[1] ?? NaN) - one[1]) * 10) / 10 })).filter((one) => !(Math.abs(one.by) <= 1))
+  for (const [name, tag] of [['quote', 'blockquote'], ['list', 'ul']]) {
+    const box = await h.evaluate(([sel, tag]) => { const r = document.querySelector(`${sel} > ${tag}`).getBoundingClientRect(); return { left: r.left, top: r.top } }, [sel, tag])
+    const was = await lineTops()
+    await h.mouse.click(box.left - 140, box.top + 14); await wait(500)
+    const open = await lineTops()
+    const inIt = (await noteState()).inNote
+    await shot(`margin-still-${name}-1-open`)
+    await type('beside it'); await h.keyboard.press('Enter'); await wait(500)
+    const after = await lineTops()
+    const keptAs = (await noteState()).notes
+    await shot(`margin-still-${name}-2-kept`)
+    check(`margin: a note opened beside a ${name}, written and kept: no line of the page moves by more than 1px`,
+      inIt && keptAs.includes('beside it') && was.length === open.length && was.length === after.length && !movedBy(was, open).length && !movedBy(was, after).length,
+      JSON.stringify({ inNote: inIt, kept: keptAs, movedOpen: movedBy(was, open), movedKept: movedBy(was, after), lines: was.length }))
+  }
+
+  // MARGIN-MORE-STEPS
+
+  // The Vim user (the owner, 16 Dec: "also dont know why vim does not work there", a note reading "hey jdueajjk": every
+  // key after "hey" was typed as a letter). “Vim keys” turned on in Settings, as a person does.
+  const vimKeys = async (on) => {
+    await c.go('settings')
+    await h.locator('input[placeholder="Search…"]').fill('Vim keys'); await wait(400)
+    const row = h.locator('[data-setting-title="Vim keys"]').first()
+    await row.scrollIntoViewIfNeeded()
+    const one = row.locator('[role="switch"]').first()
+    if ((await one.getAttribute('aria-checked')) !== String(on)) await one.click()
+    await wait(400)
+    await h.locator('[data-side-row]').filter({ hasText: 'Editor walk' }).first().click(); await wait(1500)
+  }
+  await vimKeys(true)
+  await setDoc(lines3)
+  const vline = await lineOf('The line with a note.')
+  await h.mouse.click(vline.left - 140, vline.top + vline.height / 2); await wait(500)
+  const vOpen = await noteState()
+  await shot('margin-vim-1-open')
+  await type('hey'); await wait(200)
+  const vTyped = await noteState()
+  await shot('margin-vim-2-typed')
+  await h.keyboard.press('Escape')
+  // The second after Esc, a frame every 50 ms round the note and its line, to be read by eye: the block caret comes
+  // on the note's last letter, nothing jumps, the pill turns to Normal.
+  const vRound = { x: Math.max(0, vline.left - 320), y: Math.max(0, vline.top - 80), width: 900, height: 240 }
+  for (let i = 0; shots && i < 20; i++) { await h.screenshot({ path: `${shots}/walk-margin-vim-esc-${String(i).padStart(2, '0')}.png`, clip: vRound }); await wait(50) }
+  await wait(300)
+  const vNormal = await noteState()
+  await shot('margin-vim-3-normal')
+  await h.keyboard.press('0'); await h.keyboard.press('x'); await wait(200)
+  const vCut = await noteState()
+  // The keys of the owner's picture that move: in normal mode none of them is typed into the note.
+  for (const key of ['l', 'h', 'k', 'e', 'b']) await h.keyboard.press(key)
+  await wait(200)
+  const vMoved = await noteState()
+  await shot('margin-vim-4-cut')
+  await h.keyboard.press('Escape'); await wait(500)
+  const vOut = await noteState()
+  await shot('margin-vim-5-left')
+  check('margin, Vim on: a click beside a line opens its note in insert mode; “hey”, Esc is normal mode inside the note (the pill says Normal), 0 then x take the “h”, l h k e b move and type nothing; Esc again leaves with “ey” kept, the caret back in its line, the page in normal mode',
+    vOpen.inNote && vOpen.mode === 'insert' && vTyped.typed === 'hey' && vNormal.inNote && vNormal.mode === 'normal' && vNormal.pill === 'Normal' && vCut.typed === 'ey' && vMoved.typed === 'ey' && vMoved.inNote && vOut.inPage && vOut.notes.join('|') === 'ey' && vOut.caret === 'The line with a note.' && vOut.pageMode === 'normal',
+    JSON.stringify({ open: vOpen, typed: vTyped.typed, normal: vNormal, cut: vCut.typed, moved: vMoved.typed, out: vOut }))
+  // The same for a picture's caption, which is the same small editor: a click on its words, End, “ hey”, Esc, 0, x,
+  // Esc: the first letter is gone, the rest kept, the picture picked, the page in normal mode.
+  await setDoc([p('Caption walk'), { type: 'image', attrs: { src: 'https://example.com/forum.jpg', caption: 'The Forum' } }, p('After the picture.')])
+  await h.locator(`${sel} .mf-caption-text`).first().click(); await wait(500)
+  const cOpen = await noteState()
+  await h.keyboard.press('End'); await type(' hey'); await wait(200)
+  await shot('caption-vim-1-typed')
+  await h.keyboard.press('Escape'); await wait(300)
+  const cNormal = await noteState()
+  await h.keyboard.press('0'); await h.keyboard.press('x'); await wait(200)
+  const cCut = await noteState()
+  await shot('caption-vim-2-cut')
+  await h.keyboard.press('Escape'); await wait(500)
+  const cOut = await noteState()
+  await shot('caption-vim-3-left')
+  check('a caption, Vim on: clicked, it opens in insert mode; “ hey”, Esc is normal mode inside it, 0 then x take its first letter; Esc again leaves it kept, the picture picked, the page in normal mode',
+    cOpen.inCaption && cOpen.mode === 'insert' && cNormal.inCaption && cNormal.mode === 'normal' && cCut.typed === 'he Forum hey' && cOut.inPage && cOut.caption === 'he Forum hey' && cOut.on === 'image' && cOut.pageMode === 'normal',
+    JSON.stringify({ open: cOpen, normal: cNormal.mode, cut: cCut.typed, out: cOut }))
+  await vimKeys(false)
+
   await c.size(1280, 900); await wait(400)
   check('no page errors', !c.errors.some((one) => /PAGEERROR/.test(one)), c.errors.join(' / ').slice(0, 400))
 } finally {

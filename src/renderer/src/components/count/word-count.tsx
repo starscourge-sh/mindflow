@@ -9,6 +9,7 @@ import { num } from '../../../../main/dates'
 import { useFormatBarShown } from '@/components/selection/selection-menu'
 import { shown, sizeOf, sizeShown, wordsIn, type Size } from '@/lib/note-size'
 import { vimPluginKey } from '@/extensions/vim-mode'
+import { fieldIn, onFieldChange } from '@/extensions/words-field'
 import { clearOfFoot } from '@/components/haligtree/blur-edge'
 
 /**
@@ -428,9 +429,14 @@ function useVimWord(editor: Editor | null): { word: string | null; on: boolean }
     if (!editor) return
     const read = (): void => {
       const vim = vimPluginKey.getState(editor.state)
+      // A margin note or a caption being written in this note (extensions/words-field.ts) is where the caret is: the
+      // mode said is that small editor's, so Esc inside a note is seen to have gone to normal mode there.
+      const field = fieldIn(editor)
+      const held = field?.isFocused ? field : editor
+      const mode = held === editor ? vim?.mode : vimPluginKey.getState(held.state)?.mode
       // Only while this note holds the caret: a mode said under a page's writing that nobody is in read as the page
       // having put the caret there on its own (the Week's page, 27 Nov: "Insert" under "This week in notes").
-      const next = !vim?.enabled || !editor.isFocused ? null : vim.mode === "insert" ? "Insert" : vim.mode === "visual" || vim.mode === "visualLine" ? "Visual" : "Normal"
+      const next = !vim?.enabled || !held.isFocused || !mode ? null : mode === "insert" ? "Insert" : mode === "visual" || mode === "visualLine" ? "Visual" : "Normal"
       setWord((was) => (was === next ? was : next))
       setOn(!!vim?.enabled)
     }
@@ -438,7 +444,8 @@ function useVimWord(editor: Editor | null): { word: string | null; on: boolean }
     editor.on("transaction", read)
     editor.on("focus", read)
     editor.on("blur", read)
-    return () => void (editor.off("transaction", read), editor.off("focus", read), editor.off("blur", read))
+    const unfield = onFieldChange(read)
+    return () => void (editor.off("transaction", read), editor.off("focus", read), editor.off("blur", read), unfield())
   }, [editor])
   return { word, on: !!editor && on }
 }
