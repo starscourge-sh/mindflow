@@ -1,4 +1,5 @@
-// Books, as an everyday reader meets it, all through the screen: in by ⌘K, finds a book by typing part of its name, picks
+// Books, as an everyday reader meets it, all through the screen: in by ⌘K, sees every book's cover (one made for a book
+// with no picture), finds a book by typing part of its name, picks
 // it, opens it where they left off, comes back, points along its strip of chapters and opens one, makes a collection, puts
 // the book in it from its right-click menu and finds it there; presses the author's name for their page and Esc's back;
 // reads the Finished year's spread; force-clicks a PDF's cover to open it over the page, reads its panel (a full-width
@@ -67,6 +68,36 @@ try {
   // No reading progress on a cover or under it (the owner, 14 Dec: "dont need reading progress"): no bar, no percent.
   const progress = await h.evaluate(() => ({ bars: document.querySelectorAll('[data-reading-cover] [role="progressbar"], .reading-cover-progress').length, percents: [...document.querySelectorAll('[data-reading-book]')].filter((one) => /\d+%/.test(one.textContent ?? '')).length }))
   check('no cover shows how far it is read, by a bar or a percent', progress.bars === 0 && progress.percents === 0, JSON.stringify(progress))
+  // Every book has a cover once they are in: its picture, or one made for a book with none (the sandbox's Meditations, an
+  // EPUB with no cover picture), its title and author set on a coloured cloth. It was a white card with a small book
+  // drawn on it (16 Dec, this probe's frames).
+  // The shelf draws only the lines in view, so it is read down its whole length, as a person scrolls it, and back up.
+  const seenFaces = new Map()
+  for (let i = 0; i < 12; i++) {
+    await waitFor(() => h.evaluate(() => !document.querySelector('[data-reading-cover][data-cover="waiting"]')), 4000)
+    const here = await h.evaluate(() => [...document.querySelectorAll('[data-reading-book]')].map((book) => {
+      const cover = book.querySelector('[data-reading-cover]')
+      const made = cover?.querySelector('.pdf-book-made')
+      const paint = made ? getComputedStyle(made).backgroundColor : ''
+      return { title: book.querySelector('.pdf-book-title')?.textContent ?? '', cover: cover?.getAttribute('data-cover') ?? 'none', words: made?.textContent ?? '', by: book.querySelector('.pdf-book-meta')?.firstChild?.textContent ?? '', white: /^rgba?\(255, 255, 255/.test(paint) || /^rgba?\(0, 0, 0, 0\)/.test(paint), tall: Math.round(made?.getBoundingClientRect().height ?? 0) }
+    }))
+    for (const one of here) seenFaces.set(one.title, one)
+    const more = await h.evaluate(() => {
+      let box = document.querySelector('[data-reading-book]')?.parentElement
+      while (box && !(box.scrollHeight > box.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement
+      if (!box || box.scrollTop + box.clientHeight >= box.scrollHeight - 2) return false
+      box.scrollTop += box.clientHeight * 0.8
+      return true
+    })
+    if (!more) break
+    await wait(400)
+  }
+  await h.evaluate(() => { let box = document.querySelector('[data-reading-book]')?.parentElement; while (box && !(box.scrollTop > 0)) box = box.parentElement; if (box) box.scrollTop = 0 })
+  await wait(400)
+  const faces = [...seenFaces.values()]
+  const meditations = faces.find((one) => one.title === 'Meditations')
+  const blank = faces.filter((one) => one.cover !== 'image' && (one.cover !== 'made' || one.white || !one.words.includes(one.title) || one.tall < 40))
+  check('every cover on the shelf is drawn: its picture, or for a book with none (Meditations) its title and author on a coloured cloth, never a white card', faces.length > 3 && meditations?.cover === 'made' && meditations.words.includes(meditations.by) && /Aurelius/.test(meditations.by) && blank.length === 0, JSON.stringify({ meditations, blank }))
   await wait(800)
 
   // 2. Finds a book by typing part of its name in the page's search: the page goes to All, and only it is left.

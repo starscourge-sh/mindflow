@@ -396,7 +396,9 @@ export function RoomAt({ at, how, indent = 0, place, now = false }: { at: Spot; 
 /** Where a card at the pointer goes: just past it, level with it, never past the window's edges. */
 const cardPlace = (x: number, y: number): { left: number; top: number; translate: string } => {
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
-  const wide = Math.min(20 * rem, window.innerWidth - 9 * rem)
+  // CarriedCard's widest, its words in (w-[min(26rem,calc(100vw-18rem))]): measured against 20rem, a card with its words
+  // fitted only on paper and ran 96px past the window's right edge ("Move here, 3 side by side", 16 Dec).
+  const wide = Math.min(26 * rem, window.innerWidth - 18 * rem)
   // Level with the pointer, its middle kept a card's half height in from the window's top and foot.
   const top = Math.min(Math.max(y, 28), window.innerHeight - 28)
   // Room on neither side of the pointer (the smallest window): as far right as it fits whole, never past either edge.

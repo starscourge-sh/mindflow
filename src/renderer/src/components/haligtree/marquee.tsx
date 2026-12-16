@@ -18,13 +18,17 @@ export function Marquee({ children, className = '', title, tip }: { children: Re
     if (line.current) watch.observe(line.current)
     return () => watch.disconnect()
   }, [children])
+  // A tip with Motion off cannot glide, and is never hovered to read the rest: its words wrap inside its width instead
+  // of stopping at "…" (a Settings row's "?" read "Off to start: quick capture is the box alone. ⌘\ in quic…", 16 Dec).
+  // Whatever its length, so a wrapped line, measured as fitting, never turns back into a cut one.
+  const wraps = !!tip && still()
   const moves = over > 4 && !still()
   // About 28px a second each way, with a rest of two seconds at each end, so it reads at an easy pace.
   const travel = over / (tip ? 70 : 28)
   const cycle = 2 * travel + 4
   return (
-    <span ref={box} title={title ?? (typeof children === 'string' ? children : undefined)} data-marquee={moves ? 'moves' : over > 4 ? 'cut' : undefined}
-      className={`group/marquee block min-w-0 overflow-hidden whitespace-nowrap ${over > 4 && !moves ? 'text-ellipsis' : ''} ${className}`}
+    <span ref={box} title={title ?? (typeof children === 'string' ? children : undefined)} data-marquee={wraps ? 'wraps' : moves ? 'moves' : over > 4 ? 'cut' : undefined}
+      className={`group/marquee block min-w-0 ${wraps ? 'whitespace-normal' : `overflow-hidden whitespace-nowrap ${over > 4 && !moves ? 'text-ellipsis' : ''}`} ${className}`}
       style={moves ? { maskImage: 'linear-gradient(90deg, transparent, #000 0.75rem, #000 calc(100% - 0.75rem), transparent)', WebkitMaskImage: 'linear-gradient(90deg, transparent, #000 0.75rem, #000 calc(100% - 0.75rem), transparent)' } : undefined}>
       <span ref={line} className={`inline-block ${moves ? `mf-marquee ${tip ? '' : 'group-hover/marquee:[animation-play-state:paused]'}` : ''}`}
         style={moves ? ({ '--mf-marquee-x': `-${over}px`, animationDuration: `${cycle.toFixed(1)}s`, ...(tip ? { animationDelay: `-${(0.12 * cycle - 0.35).toFixed(2)}s` } : {}), '--mf-marquee-rest': `${((2 / cycle) * 100).toFixed(1)}%`, paddingInline: '0.75rem' } as React.CSSProperties) : undefined}>
