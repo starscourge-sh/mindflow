@@ -118,13 +118,13 @@ export function Poster({ card, over, onTurn, picked, onPick, question, answer, n
   const pad = size === 'lg' ? 'p-6' : 'p-4'
   // Its picture, a print under the head line: the same on both sides, so the card turned over is the same card.
   const picture = (shown: boolean): React.ReactNode => {
-    const band = 'mf-poster-print relative h-full w-[42%] shrink-0 self-start overflow-hidden @max-[40rem]/page:h-[48%] @max-[40rem]/page:w-full'
+    const band = 'mf-poster-print relative h-full w-[42%] shrink-0 self-start overflow-hidden'
     if (card.occlusion) return <div data-poster-picture className={`${band} grid place-items-center bg-foreground/[0.05]`}><CoveredPicture occlusion={card.occlusion} shown={shown} all={card.occlusion.hide === 'all'} fit="max-h-full" /></div>
     if (card.picture && !lost) return <div data-poster-picture className={band}><Decoded src={small(card.picture, 640)} onError={() => setLost(true)} className="absolute inset-0 h-full w-full object-cover" /></div>
     return null
   }
   const face = (side: 'front' | 'back', children: React.ReactNode): React.JSX.Element => (
-    <div data-card-face={side} className={`mf-poster @container relative flex aspect-[3/2] w-full @max-[40rem]/page:aspect-square min-w-0 flex-col overflow-hidden rounded-[4px] ${pad} ${picked ? 'ring-2 ring-[var(--tt-brand-color-400)]' : ''}`} style={{ '--tint': tint, '--cut': `${Math.round(chance(card.id, 1) * 320)}px ${Math.round(chance(card.id, 2) * 320)}px`, '--stuck': `${(chance(card.id, 3) * 2.2 - 1.1).toFixed(2)}deg` } as React.CSSProperties}>
+    <div data-card-face={side} className={`mf-poster @container relative flex aspect-[3/2] w-full @max-[40rem]/page:aspect-[4/3] min-w-0 flex-col overflow-hidden rounded-[4px] ${pad} ${picked ? 'ring-2 ring-[var(--tt-brand-color-400)]' : ''}`} style={{ '--tint': tint, '--cut': `${Math.round(chance(card.id, 1) * 320)}px ${Math.round(chance(card.id, 2) * 320)}px`, '--stuck': `${(chance(card.id, 3) * 2.2 - 1.1).toFixed(2)}deg` } as React.CSSProperties}>
       <div data-poster-head className="flex shrink-0 items-start justify-between gap-3 pb-2.5 text-xs leading-4 text-(--mf-muted-strong)">
         {side === 'back'
           ? <span data-poster-side className="font-medium">Answer</span>
@@ -135,8 +135,8 @@ export function Poster({ card, over, onTurn, picked, onPick, question, answer, n
           </span>
         </Tip>
       </div>
-      {/* The print beside the words, as on a card you would make; over them where the cards are narrow. */}
-      <div className="flex min-h-0 flex-1 gap-3.5 @max-[40rem]/page:flex-col-reverse">
+      {/* The print beside the words, as on a card you would make. */}
+      <div className="flex min-h-0 flex-1 gap-3.5">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}{note && <div data-poster-note className="flex shrink-0 pt-2">{note}</div>}</div>
         {picture(side === 'back')}
       </div>

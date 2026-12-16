@@ -201,6 +201,8 @@ try {
     const faces = await readFaces()
     check(`All cards as cards, narrow: every card says its whole question, none cut with an ellipsis, and no word breaks while the type can still step down (${faces.cards.length} read)`,
       faces.cards.length >= 4 && !faces.cut.length && !faces.broken.length && !faces.clipped.length, JSON.stringify({ ...faces, cards: faces.cards.length }))
+    // A card keeps a card's shape: it went square here, mostly bare stock.
+    check('All cards as cards, narrow: each is still wider than it is tall', faces.cards.length > 0 && faces.cards.every((one) => one.wide > one.tall * 1.2), JSON.stringify(faces.cards.slice(0, 2).map((one) => [one.wide, one.tall])))
     await shot('review-cards-narrow')
     // At the window's usual width: the same, and the things round the words hold too. The deck's name is said in full
     // ("Astr…" beside room to spare); no card wears a shape drawn only to fill it; every picture is one height; and the

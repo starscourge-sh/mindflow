@@ -718,7 +718,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
           <Button variant="ghost" size="sm" data-cards-untag onClick={() => retag(picked.map((one) => one.id), false)}>Take out of deck</Button>
         </span>
       ))}
-      {compact && gridActions && <div data-card-actions className="-ml-3 flex items-center gap-1">{gridActions}</div>}
+      {compact && gridActions && <div data-card-actions className="-ml-2 flex items-center gap-1">{gridActions}</div>}
       {/* The four stages the rows wear, each counted in its row colour and word, then what is due, in plain ink (due is
           when, not a stage): one word and one colour for each thing, here and on every row. */}
       <p data-card-counts className="flex flex-wrap gap-x-4 text-sm">
