@@ -54,77 +54,79 @@
 
 /* Split view: a pane can keep its own page width (Narrow, Wide or Full) over
    the one in Settings. The same columns as main.css draws for the whole
-   window, read from the pane instead; Read still sets its own column. */
-[data-pane][data-width='page'] {
+   window, read from the pane instead; Read still sets its own column.
+   A note with a width of its own says it on its own place in the pane
+   (page-swap.tsx, data-page-place), so the page gone to next never wears it. */
+:is([data-pane], [data-page-place])[data-width='page'] {
   --mf-col-editor: 54rem;
   --mf-col-note: 36em;
   --mf-col-page: 56rem;
   --mf-col-sheet: 56rem;
   --mf-col-narrow: 44rem;
 }
-[data-pane][data-width='wide'] {
+:is([data-pane], [data-page-place])[data-width='wide'] {
   --mf-col-editor: 72rem;
   --mf-col-note: 52em;
   --mf-col-page: 76rem;
   --mf-col-sheet: 76rem;
   --mf-col-narrow: 60rem;
 }
-[data-pane]:is([data-width='page'], [data-width='wide']) .haligtree-editor-wrapper:not(.is-line, .mf-read *) .tiptap.ProseMirror.haligtree-editor {
+:is([data-pane], [data-page-place]):is([data-width='page'], [data-width='wide']) .haligtree-editor-wrapper:not(.is-line, .mf-read *) .tiptap.ProseMirror.haligtree-editor {
   width: 100%;
   max-width: var(--mf-col-editor);
   margin-inline: auto;
 }
-[data-pane]:is([data-width='page'], [data-width='wide']) .note-pane .haligtree-editor-wrapper:not(.is-line, .mf-read *) .tiptap.ProseMirror.haligtree-editor {
+:is([data-pane], [data-page-place]):is([data-width='page'], [data-width='wide']) .note-pane .haligtree-editor-wrapper:not(.is-line, .mf-read *) .tiptap.ProseMirror.haligtree-editor {
   max-width: calc(var(--mf-col-note) + 9.5rem);
 }
 /* What stands over a note's words (a title of its own) keeps the words' column when the pane or the note has a width
    of its own (a note's menu, Page width): read from the window's width alone, it kept the window's column while the
    words took the note's. */
-[data-pane]:is([data-width='page'], [data-width='wide']) .note-pane .note-column {
+:is([data-pane], [data-page-place]):is([data-width='page'], [data-width='wide']) .note-pane .note-column {
   max-width: calc(var(--mf-col-note) + 9.5rem);
 }
-[data-pane][data-width='full'] .note-pane .note-column {
+:is([data-pane], [data-page-place])[data-width='full'] .note-pane .note-column {
   max-width: 100%;
 }
-[data-pane]:is([data-width='page'], [data-width='wide']) .page-column {
+:is([data-pane], [data-page-place]):is([data-width='page'], [data-width='wide']) .page-column {
   width: 100%;
   max-width: var(--mf-col-page);
   margin-inline: auto;
 }
-[data-pane]:is([data-width='page'], [data-width='wide']) header.page-column {
+:is([data-pane], [data-page-place]):is([data-width='page'], [data-width='wide']) header.page-column {
   max-width: none;
   padding-inline: max(1.25rem, calc((100% - var(--mf-col-page)) / 2 + 1.25rem));
 }
-[data-pane]:is([data-width='page'], [data-width='wide']) .page-sheet {
+:is([data-pane], [data-page-place]):is([data-width='page'], [data-width='wide']) .page-sheet {
   max-width: var(--mf-col-sheet);
 }
-[data-pane]:is([data-width='page'], [data-width='wide']) .page-narrow {
+:is([data-pane], [data-page-place]):is([data-width='page'], [data-width='wide']) .page-narrow {
   max-width: var(--mf-col-narrow);
 }
 /* Full in one pane: its words run edge to edge, whatever Settings says. */
-[data-pane][data-width='full'] .haligtree-editor-wrapper:not(.is-line, .mf-read *) .tiptap.ProseMirror.haligtree-editor,
-[data-pane][data-width='full'] .page-column,
-[data-pane][data-width='full'] .page-sheet,
-[data-pane][data-width='full'] .page-narrow {
+:is([data-pane], [data-page-place])[data-width='full'] .haligtree-editor-wrapper:not(.is-line, .mf-read *) .tiptap.ProseMirror.haligtree-editor,
+:is([data-pane], [data-page-place])[data-width='full'] .page-column,
+:is([data-pane], [data-page-place])[data-width='full'] .page-sheet,
+:is([data-pane], [data-page-place])[data-width='full'] .page-narrow {
   /* 100%, not none: a length glides from Narrow or Wide to it, "none" cannot (the width row in a note's menu). */
   max-width: 100%;
 }
-[data-pane][data-width='full'] header.page-column {
+:is([data-pane], [data-page-place])[data-width='full'] header.page-column {
   padding-inline: 1.25rem;
 }
-[data-pane][data-width='full'] .note-pane {
+:is([data-pane], [data-page-place])[data-width='full'] .note-pane {
   --mf-padding: 1rem 1.5rem 1rem 3.25rem;
   --mf-foot-left: 2.75rem;
   --mf-foot-right: 1rem;
 }
 /* What sits under a note's words keeps the words' column in a pane too (main.css, .note-pane .page-narrow). */
-[data-pane][data-width='page'] .note-pane .page-narrow[data-chrome] {
+:is([data-pane], [data-page-place])[data-width='page'] .note-pane .page-narrow[data-chrome] {
   max-width: calc(36rem * var(--mf-text-scale, 1) + 9.5rem);
 }
-[data-pane][data-width='wide'] .note-pane .page-narrow[data-chrome] {
+:is([data-pane], [data-page-place])[data-width='wide'] .note-pane .page-narrow[data-chrome] {
   max-width: calc(52rem * var(--mf-text-scale, 1) + 9.5rem);
 }
-[data-pane][data-width='full'] .note-pane .page-narrow[data-chrome] {
+:is([data-pane], [data-page-place])[data-width='full'] .note-pane .page-narrow[data-chrome] {
   max-width: none;
 }
 

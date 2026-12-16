@@ -112,11 +112,16 @@ function useFilters(): void {
 export function PageLooksMark({ looks }: { looks: PageLooks }): React.JSX.Element {
   const mark = useRef<HTMLSpanElement>(null)
   useFilters()
-  // The note's own page width, over the one in Settings, on the pane that holds it: the columns the pane's own width
-  // draws (split.css). A split pane that was given a width of its own keeps that one (the pane's own attribute).
+  // The note's own page width, over the one in Settings, on the note's own place in its pane (page-swap.tsx): the
+  // columns a pane's own width draws (split.css). A split pane that was given a width of its own keeps that one (the
+  // pane's own attribute). Never on the pane itself: the pane is shared with the page gone to next, which is made
+  // while this note is still up, so it was laid out at this note's width and then glided to its own once the note was
+  // taken down (the owner, 16 Dec, going from a Wide note to Goals: "i can see the goals page contract back to a
+  // narrow screen").
   useLayoutEffect(() => {
-    const holder = mark.current?.closest<HTMLElement>('[data-pane]')
-    if (!holder || !looks.width || holder.hasAttribute('data-width')) return
+    const pane = mark.current?.closest<HTMLElement>('[data-pane]')
+    const holder = mark.current?.closest<HTMLElement>('[data-page-place]') ?? pane
+    if (!holder || !looks.width || pane?.hasAttribute('data-width')) return
     holder.dataset.width = looks.width === 'narrow' ? 'page' : looks.width
     return () => holder.removeAttribute('data-width')
   }, [looks.width])

@@ -254,15 +254,26 @@ export async function seedSandbox(read: Read): Promise<SeedCounts> {
     })
     return stick({ ...body, content })
   }
-  /** A note written as a commonplace page, its margin column drawn (page-looks.tsx, “Margin”) when it has notes there. */
+  /**
+   * A page set as a page of a commonplace book: its margin column drawn (page-looks.tsx, “Margin”), and Wide as its
+   * own width. The margin takes its column out of the words' room, and with pictures and columns beside it the page
+   * read cramped at the book's usual width. Only these pages: every other page keeps the book's width, Narrow unless
+   * changed (the owner, 16 Dec: Wide "suited those pages because content felt cramped on some pages given the
+   * element and the fact that you enabled the margin. only do wide on those pages").
+   */
+  const asCommonplace = async (table: 'captures' | 'nuggets', id: string): Promise<void> => {
+    await call('notes:fields:set', table, id, '_margin', true)
+    await call('notes:fields:set', table, id, '_width', 'wide')
+  }
+  /** A note written as a commonplace page when it has notes in its margin. */
   const writePage = async (id: string, markdown: string, look: Laid): Promise<void> => {
     await window.api.captures.save(id, { body: laid(doc(markdown), look), fetched: true })
-    if (look.margins?.length) await field(id, '_margin', true)
+    if (look.margins?.length) await asCommonplace('captures', id)
   }
   /** A page of writing (a Writing note), laid out the same way. */
   const pageOf = async (id: string, title: string, markdown: string, look: Laid): Promise<void> => {
     await call('item:save', id, { title, body: laid(doc(markdown), look) })
-    if (look.margins?.length) await call('notes:fields:set', 'nuggets', id, '_margin', true)
+    if (look.margins?.length) await asCommonplace('nuggets', id)
   }
 
   // Practice tasks never send a notification, and nothing celebrates while
@@ -812,7 +823,7 @@ clay plaque, about 450 BC. Odysseus coming home at last, twenty years late. Made
   // The book is said in where it is from, so its place there is only the lines: said once, not "Book 1 … Book 1".
   await field(odyssey, 'location', 'the opening lines')
   // Set as a page of a commonplace book (page-looks.tsx): the margin column holds where the lines are from, in a hand.
-  await field(odyssey, '_margin', true)
+  await asCommonplace('captures', odyssey)
 
   // Laid out as a page of a commonplace book is (the owner's Hermes and Cleopatra pages in ui references, 14 Dec: "a note
   // and a picture right under it, I could do that in Obsidian"): pictures down one side with the words beside them, the

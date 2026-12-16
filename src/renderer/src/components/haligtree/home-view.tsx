@@ -1001,9 +1001,9 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
   return provide(
     // Its round ↓ beside it while more of Home is under the window's foot, as every page has (ui.tsx SmoothScroll).
     <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-    {/* A page's own scroller (data-page-scroll): it ends above the floating "New", as every page does (main.css), so no
-        line stands under it at rest either: at 820 by 600 the goals' "11 days left" sat under it (13 Dec). */}
-    <div ref={root} data-page-scroll="" data-new-room="no" style={readsStyle} className={`mf-more mf-sections relative flex min-w-0 flex-1 flex-col overflow-y-auto ${PICKED_CARD} ${fresh ? 'mf-opened' : ''}`}>
+    {/* A page's own scroller (data-page-scroll): it runs to the window's foot under the blur and keeps New's room after its
+        last row from its first frame (data-new-room, main.css), so the last row always scrolls clear. */}
+    <div ref={root} data-page-scroll="" data-new-room="" style={readsStyle} className={`mf-more mf-sections relative flex min-w-0 flex-1 flex-col overflow-y-auto ${PICKED_CARD} ${fresh ? 'mf-opened' : ''}`}>
       {/* What is picked, and what can be done with it all: held at the top while you scroll. Opaque, never over the cards see-through. */}
       {several.bar && (
         <div data-pick-bar className="sticky top-0 z-30 w-full border-b bg-background">

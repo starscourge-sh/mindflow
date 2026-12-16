@@ -458,6 +458,28 @@ try {
   const cols = await h.evaluate((sel) => [...document.querySelectorAll(`${sel} .mf-column`)].map((col) => { const img = col.querySelector('img')?.getBoundingClientRect(); const box = col.getBoundingClientRect(); return { img: img && Math.round(img.width), col: Math.round(box.width), inside: img ? img.right <= box.right + 1 : null } }), sel)
   check('columns with pictures: each picture fits its column', cols.length === 2 && cols.every((one) => one.img > 0 && one.inside), JSON.stringify(cols))
   await shot('columns-pictures')
+  // A column's own handle stands over the column's top. An everyday user reaches for it from a line of the column, in a
+  // straight line: it stays the whole way and is under the pointer at the end. It used to go as the pointer crossed
+  // the few px between the column and it (the owner, 16 Dec: "weird that moving from that line to the handle. the
+  // handle disappears").
+  const reach = await h.evaluate((sel) => { const col = document.querySelector(`${sel} .mf-column`); const line = col?.firstElementChild?.getBoundingClientRect(); const box = col?.getBoundingClientRect(); return line && box ? { from: { x: Math.round(box.left + 30), y: Math.round(line.top + Math.min(20, line.height / 2)) }, top: Math.round(box.top) } : null }, sel)
+  let gripKept = []
+  let landed = false
+  if (reach) {
+    await h.mouse.move(reach.from.x, reach.from.y); await wait(250)
+    const grip = await h.evaluate(() => { const one = document.querySelector('.mf-column-grip:not([hidden])'); const r = one?.getBoundingClientRect(); return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null })
+    if (grip) {
+      for (let i = 1; i <= 12; i++) {
+        await h.mouse.move(reach.from.x + ((grip.x - reach.from.x) * i) / 12, reach.from.y + ((grip.y - reach.from.y) * i) / 12); await wait(30)
+        gripKept.push(await h.evaluate(() => !!document.querySelector('.mf-column-grip:not([hidden])')))
+      }
+      landed = await h.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.mf-column-grip'), [grip.x, grip.y])
+    }
+  }
+  check('a column’s handle, reached for in a straight line from a line of the column, stays the whole way and is under the pointer at the end', gripKept.length === 12 && gripKept.every(Boolean) && landed, JSON.stringify({ reach, gripKept, landed }))
+  // And it still goes once the pointer is well clear of the column.
+  await h.mouse.move(reach ? reach.from.x : 400, reach ? reach.top - 60 : 100); await wait(200)
+  check('the column’s handle goes once the pointer is clear of the column and of the strip over it', await h.evaluate(() => !document.querySelector('.mf-column-grip:not([hidden])')))
 
   // A programmer reading a long source file kept as a note (the owner, 12 Dec: "crazy that i feel im seeing 3
   // different scrollers when scrolling long files"): a few headings round a 700-line code block with long lines,

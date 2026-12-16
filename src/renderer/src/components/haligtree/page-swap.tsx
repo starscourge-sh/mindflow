@@ -18,6 +18,10 @@ import { Covered, useReadsIn, useSeen } from '@/lib/reads-in'
  * one being left stays as it is in its own; the frame the next is ready, the place being left is taken out of
  * the page in one step (`display: none`, 4 ms). Only a page that must wait for the next one's reads is held as a
  * picture, by a cover that is always there coming on over it and by its giving up the keys.
+ *
+ * Each place is named (`data-page-place`): what one page alone asks of the layout (a note's own page width,
+ * page-looks.tsx) is said on its own place, never on the pane the two share. Said on the pane, the next page was made
+ * under the last one's width and glided to its own as the last was taken down.
  */
 export function PageSwap({ id, children }: { id: string; children: ReactNode }): React.JSX.Element {
   const [seen, setSeen] = useState<string | null>(null)
@@ -78,7 +82,7 @@ export function PageSwap({ id, children }: { id: string; children: ReactNode }):
         // On the page: the place of the page to come, and of the one being left until the next is seen. Marked
         // unless it is the page to come's, so nothing counts the other as a page (panes.tsx, lib/hero.ts).
         return (
-          <div key={place} ref={keep[place]} className="absolute inset-0 flex min-w-0" style={next || (last && !!old) ? undefined : { display: 'none' }} data-page-held={next ? undefined : ''}>
+          <div key={place} ref={keep[place]} data-page-place="" className="absolute inset-0 flex min-w-0" style={next || (last && !!old) ? undefined : { display: 'none' }} data-page-held={next ? undefined : ''}>
             {[last && going && <Held key={going.id} next={false} shown={!!old}>{going.node}</Held>, next && <Covered.Provider key={id} value={!!old}><Held next onSeen={() => (setSeen(id), setWaits(null))} onWaits={() => setWaits(id)}>{children}</Held></Covered.Provider>].filter(Boolean)}
           </div>
         )

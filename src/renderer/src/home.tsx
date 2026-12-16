@@ -210,12 +210,14 @@ const FLOATING = '[data-radix-popper-content-wrapper], [role="menu"], [role="lis
 const markRoom = (box: HTMLElement): void => {
   if (box.closest(FLOATING)) return void box.setAttribute('data-new-room', 'no')
   const style = getComputedStyle(box)
-  // A page's own scroller already ends above "New" (main.css, [data-page-scroll]): a spacer too would be its room twice.
-  if (parseFloat(style.marginBottom) > 0 && box.matches('[data-page-scroll]')) return void box.setAttribute('data-new-room', 'no')
-  const column = style.display === 'block' || (style.display === 'flex' && style.flexDirection === 'column')
+  // A page's own scroller whose column already keeps that room under its last line (ui.tsx SmoothScroll's 4rem, Books'
+  // covers' 6rem): a spacer too would be its room twice.
+  const column = box.matches('[data-page-scroll]') ? box.firstElementChild : null
+  if (column && parseFloat(getComputedStyle(column).paddingBottom) >= 56) return void box.setAttribute('data-new-room', 'no')
+  const stacked = style.display === 'block' || (style.display === 'flex' && style.flexDirection === 'column')
   // One with a foot of its own drawn by ::after keeps it.
   const free = getComputedStyle(box, '::after').content === 'none'
-  box.setAttribute('data-new-room', column && free && /auto|scroll/.test(style.overflowY) ? '' : 'no')
+  box.setAttribute('data-new-room', stacked && free && /auto|scroll/.test(style.overflowY) ? '' : 'no')
 }
 const roomForNew = (event: React.UIEvent): void => {
   const box = event.target as HTMLElement

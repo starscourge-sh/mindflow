@@ -132,8 +132,8 @@ export function PowersView({ onView, focus }: { onView: (id: string, focus?: str
       />
       <SectionSearch query={query} setQuery={setQuery} className="col-start-2 row-start-1 mx-5 mt-4 mb-2 @[44rem]/page:col-start-1 @[44rem]/page:mx-2" />
       <div className="relative col-start-2 row-start-2 flex min-h-0 min-w-0 flex-col @[44rem]/page:row-span-2 @[44rem]/page:row-start-1">
-        {/* A page's own scroller: it ends above the floating "New", as every page does (main.css, data-page-scroll). */}
-        <div ref={setScroller} data-page-scroll="" data-new-room="no" className="mf-more min-h-0 flex-1 overflow-y-auto">
+        {/* A page's own scroller: it runs to the window's foot under the blur and keeps New's room after its last row (data-new-room, main.css). */}
+        <div ref={setScroller} data-page-scroll="" data-new-room="" className="mf-more min-h-0 flex-1 overflow-y-auto">
           <div data-powers-tab={searching ? '' : tab} className="@container/powers w-full max-w-[52rem] px-6 pt-4 pb-16">
             <header className="px-1">
               {/* The one section head (ui.tsx SectionHead), its name alone: a lone head has no number, and the tabs beside it already say where it sits. */}

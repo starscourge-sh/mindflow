@@ -32,16 +32,16 @@
    window's edge with the left one at the column's. A book's panel slides into the room at the right, and the covers keep
    their place while it fits there; the room it takes past that is given up as it opens, gliding with it. */
 html:is([data-width='page'], [data-width='wide']) .reading-column,
-[data-pane]:is([data-width='page'], [data-width='wide']) .reading-column {
+:is([data-pane], [data-page-place]):is([data-width='page'], [data-width='wide']) .reading-column {
   padding-left: calc(max(0px, (100cqw - var(--mf-col-page)) / 2) + 1.25rem);
   padding-right: calc(max(0px, (100cqw - var(--mf-col-page)) / 2) + 1.25rem);
   transition: padding-right 220ms var(--mf-ease);
 }
 html:is([data-width='page'], [data-width='wide']) .reading-room:has(.reading-panel-slot) .reading-column,
-[data-pane]:is([data-width='page'], [data-width='wide']) .reading-room:has(.reading-panel-slot) .reading-column {
+:is([data-pane], [data-page-place]):is([data-width='page'], [data-width='wide']) .reading-room:has(.reading-panel-slot) .reading-column {
   padding-right: max(1.25rem, calc(max(0px, (100cqw - var(--mf-col-page)) / 2) + 1.25rem - 20rem));
 }
-[data-pane][data-width='full'] .reading-column {
+:is([data-pane], [data-page-place])[data-width='full'] .reading-column {
   padding-left: 1.25rem;
   padding-right: 1.25rem;
 }

@@ -48,10 +48,11 @@ try {
   const foot = await h.evaluate(() => { const scroll = document.querySelector('[data-reading-page] [data-page-scroll]'); return scroll ? { mask: getComputedStyle(scroll).maskImage, room: !!scroll.closest('[data-float-room]') } : null })
   check('Books, with the Journal in a tab behind, keeps its whole foot: no fade or room for a switch it does not have', !!foot && foot.mask === 'none' && !foot.room, JSON.stringify(foot))
   check('Books opens on its covers, with no Home or Shelf tab', await waitFor(() => count('[data-reading-book]').then((n) => n > 0)) && (await count('[data-chips="reading"]')) === 0 && (await count('[data-reading-hero], [data-shelf-spine]')) === 0)
-  // The covers scroll to the page's own foot: New's room is kept once, by the page, not again by the covers' box inside
-  // it, which stopped the covers on a straight line over an empty band (the owner, 15 Dec: "why the cuttoof at the bottom").
-  const band = await h.evaluate(() => { const side = document.querySelector('.reading-side'); const page = side?.parentElement?.closest('[data-page-scroll]'); return side && page ? Math.round(page.getBoundingClientRect().bottom - side.getBoundingClientRect().bottom) : null })
-  check('the covers run down to the page’s foot, with no empty band under them', band !== null && band <= 1, String(band))
+  // The covers scroll to the window's foot, under its blur: nothing stops them on a straight line over an empty band
+  // holding only "New" (the owner, 15 Dec: "why the cuttoof at the bottom"; 16 Dec: "the pages being abruply cut like
+  // this is getting annoying"). Their room for "New" is their own, after the last row.
+  const band = await h.evaluate(() => { const side = document.querySelector('.reading-side'); const card = side?.closest('[data-pane-card]'); return side && card ? Math.round(card.getBoundingClientRect().bottom - side.getBoundingClientRect().bottom) : null })
+  check('the covers run down to the window’s foot, with no empty band under them', band !== null && band <= 2, String(band))
   // A cover shows its whole picture, the author and the publisher's town at its foot too (the owner, 15 Dec: "most of
   // these seem cutoff at the bottom ... maybe they should be taller?"): a book's cover loses at most a sliver to its box.
   for (let i = 0; i < 20 && (await h.evaluate(() => [...document.querySelectorAll('[data-reading-cover] img')].filter((img) => img.complete && img.naturalWidth).length)) < 3; i++) await wait(250)
@@ -114,6 +115,23 @@ try {
   // 3. Picks it: its details open beside the covers, the one button says where it will open.
   await h.locator(`[data-reading-book="${moby}"]`).click()
   check('pressing the cover opens its details', await waitFor(() => count(`[data-reading-panel="${moby}"]`).then((n) => n === 1)))
+  // The book's panel runs to the window's foot too: its last lines ("Pages", "Added") were sliced on a line above an
+  // empty band that held only "New" (the owner's picture, 16 Dec). Scrolled to its end, its last line stands above "New".
+  await h.waitForTimeout(500)
+  const panelFoot = await h.evaluate(async () => {
+    const panel = document.querySelector('[data-reading-panel]'); const card = panel?.closest('[data-pane-card]'); const scroll = panel?.querySelector('.reading-panel-scroll')
+    if (!panel || !card || !scroll) return null
+    scroll.scrollTop = scroll.scrollHeight
+    await new Promise((done) => setTimeout(done, 200))
+    const fab = document.querySelector('div[data-new-float]:not(:root)'); const at = fab?.firstElementChild?.getBoundingClientRect() ?? fab?.getBoundingClientRect()
+    let last = 0
+    const walk = document.createTreeWalker(scroll, NodeFilter.SHOW_TEXT)
+    for (let node = walk.nextNode(); node; node = walk.nextNode()) { if (!node.textContent.trim()) continue; const range = document.createRange(); range.selectNodeContents(node); for (const box of range.getClientRects()) last = Math.max(last, box.bottom) }
+    const out = { gap: Math.round(card.getBoundingClientRect().bottom - panel.getBoundingClientRect().bottom), last: Math.round(last), newTop: at ? Math.round(at.top) : null }
+    scroll.scrollTop = 0
+    return out
+  })
+  check('the book’s panel runs to the window’s foot, and scrolled to its end its last line stands above “New”', !!panelFoot && panelFoot.gap <= 2 && (panelFoot.newTop === null || panelFoot.last <= panelFoot.newTop + 1), JSON.stringify(panelFoot))
   const read = h.locator('[data-reading-read]')
   check('the details offer to continue, or to start a book with no place yet', /Continue at p\.|Start reading/.test((await read.textContent()) ?? ''), (await read.textContent()) ?? '')
   await wait(400)

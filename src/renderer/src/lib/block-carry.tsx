@@ -843,21 +843,29 @@ function press(event: PointerEvent): void {
 
 /** One grip, over the top of the column the pointer is in, as the block grip stands by the block it is beside. */
 let columnGrip: HTMLElement | null = null
-let gripColumn: { view: EditorView; pos: number } | null = null
+let gripColumn: { view: EditorView; pos: number; box: DOMRect } | null = null
+/** The grip's height and how far it stands over the column's top (haligtree-editor.scss .mf-column-grip). */
+const GRIP_TALL = 12
 function overColumn(event: PointerEvent): void {
   if (held || down || event.buttons) return
   const target = event.target as HTMLElement | null
   if (target?.closest?.('.mf-column-grip')) return
   const column = target?.closest?.<HTMLElement>('.mf-column')
+  // The strip the grip stands in, over the column's top and as wide as the column, is the column's too: the grip
+  // stands above the column, so a pointer going straight from a line to it left the column a few px short of it, and
+  // the grip went as it was reached for (the owner, 16 Dec: "weird that moving from that line to the handle. the
+  // handle disappears"). The page scrolling takes the grip away, so the box read as it came still holds.
+  const kept = gripColumn?.box
+  if (!column && kept && event.clientX >= kept.left && event.clientX <= kept.right && event.clientY >= kept.top - GRIP_TALL && event.clientY <= kept.top) return
   const root = column?.closest<HTMLElement & { editor?: { view: EditorView } }>('.ProseMirror')
   const view = root?.editor?.view
   const pos = view && column ? view.posAtDOM(column, 0) - 1 : -1
   if (!view || !column || !view.editable || view.state.doc.nodeAt(pos)?.type.name !== 'column') return hideColumnGrip()
-  gripColumn = { view, pos }
   const box = column.getBoundingClientRect()
+  gripColumn = { view, pos, box }
   columnGrip ??= Object.assign(document.createElement('div'), { className: 'mf-column-grip', ariaLabel: 'Carry the column' })
   if (!columnGrip.firstChild) columnGrip.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="9" r="1"/><circle cx="12" cy="9" r="1"/><circle cx="19" cy="9" r="1"/><circle cx="5" cy="15" r="1"/><circle cx="12" cy="15" r="1"/><circle cx="19" cy="15" r="1"/></svg>'
-  columnGrip.style.translate = `${Math.round(box.left + box.width / 2 - 10)}px ${Math.round(box.top - 11)}px`
+  columnGrip.style.translate = `${Math.round(box.left + box.width / 2 - 10)}px ${Math.round(box.top - GRIP_TALL + 1)}px`
   if (!columnGrip.isConnected) document.body.append(columnGrip)
   columnGrip.hidden = false
 }

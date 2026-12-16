@@ -6,12 +6,16 @@
 //
 //   npx electron-vite build --outDir out-x
 //   QA_DATA=$(mktemp -d) QA_ARGS=--sandbox QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/search-kinds.mjs [shots]
+import { mkdirSync } from 'node:fs'
 import { PDFDocument, StandardFonts } from 'pdf-lib'
 import { sandbox } from './sandbox-lib.mjs'
 import { checks } from './harness.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
-const shots = process.argv[2]
+// Its pictures go where the run says (qa/run-one.sh gives QA_SHOTS): read only from the command line, they were never
+// taken in a run of the standing set.
+const shots = process.env.QA_SHOTS ?? process.argv[2]
+if (shots) mkdirSync(shots, { recursive: true })
 const { check, done } = checks()
 const c = await sandbox({ width: 1200, height: 800 })
 const { h, v, go } = c
@@ -154,21 +158,27 @@ try {
   await h.keyboard.type('Quillonmarginside'); await h.keyboard.press('Enter'); await h.waitForTimeout(1500)
   await viaPalette('note, by a word written in its margin', 'Quillonmarginside', `${noted.type}:${noted.id}`, noted.name)
   check('on Home, the floating "New" stands in its own place, lifted by no page left behind', lifted.length === 0, lifted.join(' | '))
-  // A person on a narrow window (820 wide): on every page "New" floats over, it sits on no words at rest, and scrolled
-  // to its end the page's last line ends above it ("New must never sit on words at any width", the owner via the digest
-  // helper, 13 Dec). Every page's own scroller ends above New's room (main.css [data-page-scroll]): before, only Home
-  // and Settings did, and the other pages made room only once scrolled, so a full page's last rows sat under it at rest.
+  // A person on a narrow window (820 wide), on every page "New" floats over. The page runs to the window's foot under
+  // the foot's blur: nothing stops on a straight line over an empty band holding only "New" (the owner, 14 and 15 Dec:
+  // "why the cutoff at the bottom", then 16 Dec: "the pages being abruply cut like this is getting annoying. couldnt
+  // you have added more padding on the page itself so that we could have a blur. but the padding means if we scroll
+  // far down enough the content at the bottom is not covered by the blur"). Scrolled to its end, the page's last line
+  // stands above "New" and above the blur. From 13 to 16 Dec every page's scroller ended above New's room instead.
   // Not the Calendar or the PDF reader: "New" never floats there.
-  const under = () => h.evaluate(() => {
+  // The words of the page under "New", or under the foot's blur (`foot`): only words that scroll with the page, never
+  // what floats at its foot by design (a page's pill of tabs, "Top").
+  const under = (foot = false) => h.evaluate((foot) => {
     const fab = document.querySelector('div[data-new-float]:not(:root)')
-    const at = fab?.firstElementChild?.getBoundingClientRect() ?? fab?.getBoundingClientRect()
-    if (!at || !at.width) return ['no New']
+    const blur = [...document.querySelectorAll('[data-pane-card] > [data-pane-foot]')].find((one) => one.getBoundingClientRect().height > 0)
+    const at = foot ? blur?.getBoundingClientRect() : fab?.firstElementChild?.getBoundingClientRect() ?? fab?.getBoundingClientRect()
+    if (!at || !at.width) return foot ? [] : ['no New']
+    const scrolls = (host) => { for (let box = host; box; box = box.parentElement) { if (box.matches('[data-float-switch], [data-floating]')) return false; if (box.scrollHeight > box.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(box).overflowY)) return true } return false }
     const words = new Set()
     const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
     for (let node = walk.nextNode(); node; node = walk.nextNode()) {
       const text = node.textContent.trim()
       const host = node.parentElement
-      if (!text || !host || fab.contains(host) || !host.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
+      if (!text || !host || fab?.contains(host) || !host.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || (foot && !scrolls(host))) continue
       const range = document.createRange(); range.selectNodeContents(node)
       for (const box of range.getClientRects()) {
         if (box.right <= at.left + 1 || box.left >= at.right - 1 || box.bottom <= at.top + 1 || box.top >= at.bottom - 1) continue
@@ -178,6 +188,23 @@ try {
       }
     }
     return [...words]
+  }, foot)
+  // A page cut short: a scroller with more below it that stops above the window's foot, with nothing of the page's own
+  // (a bar) in the band under it. Its gap to the foot, in px; 0 when the page runs to the foot.
+  const cutAbove = () => h.evaluate(() => {
+    const card = [...document.querySelectorAll('[data-pane-card]')].at(-1)
+    const place = [...(card?.querySelectorAll('[data-page-place]') ?? [])].find((one) => one.getBoundingClientRect().height > 0)
+    if (!card || !place) return 0
+    const foot = card.getBoundingClientRect().bottom
+    const long = [...place.querySelectorAll('*')].filter((box) => box.scrollHeight > box.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(box).overflowY) && box.getBoundingClientRect().width > card.getBoundingClientRect().width / 2)
+    if (!long.length) return 0
+    const lowest = long.reduce((a, b) => (a.getBoundingClientRect().bottom >= b.getBoundingClientRect().bottom ? a : b))
+    const gap = Math.round(foot - lowest.getBoundingClientRect().bottom)
+    if (gap <= 1) return 0
+    // A bar of the page's own in the band (Tasks' line for a new task): the page ends on it, not on nothing.
+    const r = lowest.getBoundingClientRect()
+    const inBand = document.elementsFromPoint(r.left + r.width / 2, foot - gap / 2).find((one) => place.contains(one) && one !== place)
+    return inBand && !inBand.contains(lowest) ? 0 : gap
   })
   const NEW_PAGES = [['home', 'Home'], ['articles', 'Writing'], ['nuggets', 'Gems'], ['inbox', 'Inbox'], ['questions', 'Questions'],
     ['today', 'Tasks › Today'], ['upcoming', 'Tasks › Upcoming'], ['alltasks', 'Tasks › All'], ['projects', 'Projects'], ['sources', 'Sources'],
@@ -186,28 +213,67 @@ try {
     ['powers', 'Powers'], ['settings', 'Settings']]
   for (const tall of [800, 600]) {
     await c.size(820, tall)
-    const restOn = []
+    const cut = []
     const endOn = []
+    const endBlurred = []
     // At 800 tall Home alone, as before; at 600 every page.
     for (const [id, name] of tall === 600 ? NEW_PAGES : NEW_PAGES.slice(0, 1)) {
       await go(id)
       await h.waitForTimeout(300)
-      const atRest = await under()
-      if (atRest.length) restOn.push(`${name}: ${atRest.join(', ')}`)
+      const gap = await cutAbove()
+      if (gap) cut.push(`${name}: ${gap}px`)
+      if (shots && tall === 600) await h.screenshot({ path: `${shots}/new-820-rest-${id}.png` })
       await h.evaluate(() => { for (const one of document.querySelectorAll('[data-page-scroll], [data-new-room=""], main *')) if (one.scrollHeight > one.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(one).overflowY)) one.scrollTop = one.scrollHeight })
       await h.mouse.move(400, tall - 120); await h.mouse.wheel(0, 2000); await h.waitForTimeout(500)
       await h.evaluate(() => { for (const one of document.querySelectorAll('main *')) if (one.scrollHeight > one.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(one).overflowY)) one.scrollTop = one.scrollHeight })
       await h.waitForTimeout(500)
       const atEnd = await under()
       if (atEnd.length) endOn.push(`${name}: ${atEnd.join(', ')}`)
+      const blurred = await under(true)
+      if (blurred.length) endBlurred.push(`${name}: ${blurred.join(', ')}`)
       if (shots && tall === 600) await h.screenshot({ path: `${shots}/new-820-end-${id}.png` })
       await h.evaluate(() => { for (const one of document.querySelectorAll('main *')) if (one.scrollTop) one.scrollTop = 0 })
     }
     const which = tall === 600 ? `every page with "New" (${NEW_PAGES.length})` : 'Home'
-    check(`at 820 by ${tall}, on ${which}, the floating "New" sits on no words at rest`, restOn.length === 0, restOn.join(' | '))
+    check(`at 820 by ${tall}, on ${which}, the page runs to the window's foot: none stops on a line above "New" with nothing under it`, cut.length === 0, cut.join(' | '))
     check(`at 820 by ${tall}, on ${which}, scrolled to the end, the last line ends above "New"`, endOn.length === 0, endOn.join(' | '))
+    check(`at 820 by ${tall}, on ${which}, scrolled to the end, no line of the page is left under the foot's blur`, endBlurred.length === 0, endBlurred.join(' | '))
   }
   await c.size(1200, 800)
+  // An everyday user leaves a Wide note for a page of another kind. The sample book's commonplace pages keep Wide as
+  // their own width (their margin on, they read cramped at the book's Narrow: the owner, 16 Dec, "only do wide on
+  // those pages"); every other page keeps the book's. Goals, come to from such a note, is at its own width from its
+  // first frame: before, a note's own width was said on the pane the next page shares, so Goals was made Wide and
+  // glided narrow once the note was taken down (the owner, 16 Dec: "i can see the goals page contract back to a
+  // narrow screen").
+  const columnNow = () => h.evaluate(() => { const place = [...document.querySelectorAll('[data-page-place]')].find((one) => !one.hasAttribute('data-page-held') && one.getBoundingClientRect().width > 0); const column = place?.querySelector('.page-column:not(header)'); return { page: place?.querySelector('[data-page]')?.getAttribute('data-page') ?? null, wide: place?.getAttribute('data-width') ?? null, column: column ? Math.round(column.getBoundingClientRect().width) : null, card: Math.round(place?.getBoundingClientRect().width ?? 0) } })
+  await go('home'); await h.waitForTimeout(300)
+  await go('goals'); await h.waitForTimeout(700)
+  const goalsOwn = await columnNow()
+  await go('home'); await h.waitForTimeout(300)
+  await h.keyboard.press('Meta+k'); await h.waitForTimeout(500)
+  await h.keyboard.type('Sistine ceiling: a reading note'); await h.waitForTimeout(900)
+  await h.keyboard.press('Enter'); await h.waitForTimeout(1200)
+  const onNote = await columnNow()
+  check('a sample commonplace page (its margin on) keeps Wide as its own width, on its own place in the pane, while the book stays Narrow',
+    onNote.wide === 'wide' && (await h.evaluate(() => document.documentElement.dataset.width)) === 'page' && (await h.evaluate(() => !document.querySelector('[data-pane][data-width]'))), JSON.stringify(onNote))
+  // Every frame from the press: the page on show and its column's width.
+  await h.evaluate(() => {
+    const seen = (window.__widths = [])
+    const until = performance.now() + 900
+    const tick = () => {
+      const place = [...document.querySelectorAll('[data-page-place]')].find((one) => !one.hasAttribute('data-page-held') && one.getBoundingClientRect().width > 0)
+      const column = place?.querySelector('.page-column:not(header)')
+      seen.push([place?.querySelector('[data-page]')?.getAttribute('data-page') ?? null, column ? Math.round(column.getBoundingClientRect().width) : null])
+      if (performance.now() < until) requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  })
+  await go('goals'); await h.waitForTimeout(1100)
+  const frames = (await h.evaluate(() => window.__widths)).filter(([page, wide]) => page === 'goals' && wide !== null).map(([, wide]) => wide)
+  check('Goals, come to from a Wide note, is at its own width on every frame from its first: it never arrives Wide and glides narrow',
+    goalsOwn.column !== null && goalsOwn.card - goalsOwn.column >= 8 && frames.length >= 5 && frames.every((wide) => Math.abs(wide - goalsOwn.column) <= 1),
+    JSON.stringify({ own: goalsOwn, frames: [...new Set(frames)], count: frames.length }))
   // An everyday reader: a PDF added, a sentence highlighted in it, then looked for by its words in ⌘K.
   const pdf = await PDFDocument.create()
   pdf.setTitle('Quiet Sentences')

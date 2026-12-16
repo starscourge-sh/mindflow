@@ -107,7 +107,7 @@ try {
   check('Wide glides (more than two different widths on the way)', new Set(frames).size > 2, frames.join(' '))
   check('and ends wider than it began', after > before, `${before} to ${after}`)
   const own = await h.evaluate((id) => window.api.haligtree('note:fields', 'captures', id).catch(() => null), id).catch(() => null)
-  check('this note keeps it as its own', await h.evaluate(() => !!document.querySelector('[data-pane][data-width="wide"]')))
+  check('this note keeps it as its own', await h.evaluate(() => !!document.querySelector('[data-page-place][data-width="wide"]')))
   await h.keyboard.press('Escape'); await wait(300)
 
   // The owner (12 Dec: "i turned off margin and now this"): line numbers on, the margin put away from the note's

@@ -733,9 +733,9 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
       <SectionSearch query={query} setQuery={setQuery} className="col-start-2 row-start-1 mx-5 mt-4 mb-2 @[44rem]/page:col-start-1 @[44rem]/page:mx-2" />
       <div className={`relative col-start-2 row-start-2 flex min-h-0 min-w-0 flex-col @[44rem]/page:row-span-2 @[44rem]/page:row-start-1`}>
       <PageContents page={column} scroller={scroller} label="Settings on this page" />
-      {/* A page's own scroller (data-page-scroll): it ends above the floating "New", as every page does (main.css), so no
-          row stands under it, scrolled or not: at 110% text "New" sat on "+ New book" (13 Dec, the long run). */}
-      <div ref={setScroller} data-page-scroll="" data-new-room="no" className="mf-more min-h-0 flex-1 overflow-y-auto">
+      {/* A page's own scroller (data-page-scroll): it runs to the window's foot under the blur and keeps New's room after its
+          last row from its first frame (data-new-room, main.css), so the last row always scrolls clear. */}
+      <div ref={setScroller} data-page-scroll="" data-new-room="" className="mf-more min-h-0 flex-1 overflow-y-auto">
       <Query.Provider value={{ query: found, all: false }}>
       <Shown.Provider value={section}><DarkFrame.Provider value={settings.darkFrame !== false}>
       <div ref={holdColumn} data-settings-column data-listing={listing || undefined} className="w-full max-w-2xl px-6 pt-4 pb-16 [&:has([data-setting])>[data-none]]:hidden">
