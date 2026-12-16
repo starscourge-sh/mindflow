@@ -89,27 +89,6 @@ export function DropCap({ letter }: { letter: string }): React.JSX.Element {
 /** The page's own inks where Wrapped sets them (its paper follows the app's light or dark), the cream page's elsewhere. */
 const RED = `var(--wp-red, ${PAPER.red})`
 
-/**
- * A flourish, where a page truly needs a mark between its parts: one short, uneven stroke of the same pen the page's
- * drawing is made with (its own roughening), thicker in its middle as a nib presses, never a rule with a lozenge.
- * Most breaks are only space.
- */
-export function Flourish({ className = '' }: { className?: string }): React.JSX.Element {
-  const id = useId().replace(/:/g, '')
-  return (
-    <svg aria-hidden data-wrap-flourish viewBox="0 0 60 10" className={`block h-[0.7em] w-[4.2em] overflow-visible ${className}`}>
-      <filter id={`fl${id}`} x="-5%" y="-40%" width="110%" height="180%">
-        <feTurbulence type="fractalNoise" baseFrequency="0.08" numOctaves="2" seed="5" />
-        <feDisplacementMap in="SourceGraphic" scale="1.4" />
-      </filter>
-      <g filter={`url(#fl${id})`} fill="none" style={{ stroke: `var(--wp-quiet, ${PAPER.quiet})` }} strokeLinecap="round">
-        <path d="M3 6.4 C 12 3.2, 20 3.6, 28 5.6 S 44 7.6, 50 4.4" strokeWidth="1.1" />
-        <path d="M50 4.4 c 2.4 -1.3, 4.6 -0.6, 5.6 0.9" strokeWidth="0.7" />
-      </g>
-    </svg>
-  )
-}
-
 /** What each drawing is of. */
 export type DrawingKind = 'horizon' | 'quill' | 'lamp' | 'books' | 'sprig' | 'hourglass'
 
@@ -200,7 +179,7 @@ const ease = (n: number): number => (n = clamp(n), n * n * (3 - 2 * n))
  * ends with the page. `tick` is told the time it has run, how far in it has come (0 to 1) and the frame's step; told
  * 0 as it stops, it puts everything back as drawn.
  */
-function useLiving(settle: number, tick: (t: number, come: number, dt: number) => void): void {
+export function useLiving(settle: number, tick: (t: number, come: number, dt: number) => void): void {
   const calm = useStill()
   const latest = useRef(tick)
   useEffect(() => void (latest.current = tick))

@@ -5,7 +5,7 @@ import { still } from '@/lib/motion'
 import { haligtree } from '@/lib/haligtree'
 import { dayjs, dayKey } from '../../../../main/dates'
 import type { FutureNote } from '../../../../main/future-notes'
-import { PlaneRun, PostcardFace, H as CARD_H, W as CARD_W, type Run } from './postcard'
+import { CARD_SHADOW, PlaneRun, PostcardFace, H as CARD_H, W as CARD_W, type Run } from './postcard'
 import { SectionHead, toast } from './ui'
 
 /**
@@ -64,15 +64,15 @@ export function HomeLetter(): React.JSX.Element | null {
     void haligtree.putAwayFutureNote(one.id).then(() => window.dispatchEvent(new Event('haligtree:letters')))
     toast('Put away: it will not come up again', () => void haligtree.putAwayFutureNote(one.id, false).then(() => window.dispatchEvent(new Event('haligtree:letters'))))
   }
-  const face = <PostcardFace day={one.writtenAt}><p data-letter-text className="m-0 text-pretty break-words whitespace-pre-wrap">{one.body}</p></PostcardFace>
+  const face = <PostcardFace day={one.writtenAt} lands={one.arrivesOn} issue={one.stamp ?? { period: 'week', from: dayKey(written.startOf('week')) }}><p data-letter-text className="m-0 text-pretty break-words whitespace-pre-wrap">{one.body}</p></PostcardFace>
   return (
     <section data-home-letter={one.id} aria-label="A note from you" className="page-column relative w-full px-3 pt-3">
-      <div ref={box} className="relative grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-8 rounded-xl bg-foreground/[0.04] px-5 py-5">
+      <div ref={box} className="relative flex flex-wrap items-center gap-x-8 gap-y-4 rounded-xl bg-foreground/[0.04] px-5 py-5">
         {/* Its card is 12px to the em: the words on it are as readable as a printed postcard's. */}
         <div ref={slot} data-letter-card className="relative shrink-0" style={{ fontSize: 12, width: `${CARD_W}em`, height: `${CARD_H}em`, visibility: run ? 'hidden' : 'visible' }}>
-          <div className="absolute inset-0" style={{ boxShadow: '0 1px 2px rgb(0 0 0 / 0.14), 0 14px 30px -12px rgb(0 0 0 / 0.38)' }}>{face}</div>
+          <div className="absolute inset-0" style={CARD_SHADOW}>{face}</div>
         </div>
-        <div className="min-w-0 self-center">
+        <div className="min-w-[13rem] flex-1 self-center">
           <SectionHead chip="Postcard" title="A note from you" />
           <p className="m-0 mt-1 text-control leading-relaxed text-pretty text-muted-foreground">You wrote it on {written.format('dddd D MMMM')}, {when}.</p>
           <button type="button" data-letter-put-away onClick={putAway} className="mt-3 cursor-pointer text-control font-medium text-foreground underline decoration-foreground/30 underline-offset-4 transition-colors hover:decoration-foreground/70">Put it away</button>

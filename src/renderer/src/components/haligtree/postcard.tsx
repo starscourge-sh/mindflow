@@ -1,16 +1,17 @@
-import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { animate, motion, useMotionValue, useTransform, type MotionValue } from 'motion/react'
 
 import { useSurface } from '@/lib/use-alive'
 import { dayjs } from '../../../../main/dates'
 import { Postmark } from './memory-postcard'
-import { CARD } from './wrap-look'
+import { cutTo, FIBRE, IssueStamp, STAIN, stampEdge, TOOTH, TYPED, type Issue } from './digest-prints'
+import { CARD, TYPE } from './wrap-look'
 
 /**
  * A postcard to future you (work list 71), drawn in our own code after the owner's reference (Aceternity's "Paper Plane
- * Globe", seen frame by frame in Studio/research/paper-plane-8dec): a card on cream paper with a dashed edge, the day it
- * was written, a perforated stamp with a paper plane on it, a round postmark with its wavy cancel lines and the words
- * set as typed. Sent, its two top corners fold to the middle into a roof, it creases down the centre, the two halves fold
+ * Globe", seen frame by frame in Studio/research/paper-plane-8dec): a card, wider than it
+ * is tall as a postcard is (the owner's reference of 16 Dec), with the issue's stamp and a postmark on it and the words
+ * typed. Sent, its two top corners fold to the middle into a roof, it creases down the centre, the two halves fold
  * back into a dart, which tips away, turns and flies off. It flies as thrown paper does: fast from the hand and
  * slowing, sinking and lifting in a slow wave, banking into its turn, each wing shaded by the light and its shadow
  * sliding away over the page under it. Landing on Home is the same thing run backwards: the dart comes in, opens its
@@ -20,8 +21,8 @@ import { CARD } from './wrap-look'
  */
 
 /** The card's size in em. */
-export const W = 15
-export const H = 20
+export const W = 33
+export const H = 23
 const HALF = W / 2
 /** The corner fold's depth, as a share of the card's height: half the width, so the folded corners meet in the middle. */
 const CORNER = (HALF / H) * 100
@@ -30,51 +31,46 @@ const ease = (x: number): number => x * x * (3 - 2 * x)
 /** How far through a stretch of 0 to 1 `v` is (eased), clamped to its ends. */
 const seg = (v: number, from: number, to: number): number => ease(Math.min(1, Math.max(0, (v - from) / (to - from))))
 
-/** The face a stamp: perforated edge, a paper plane and AIR MAIL. Blue, as the reference's; its edge is cut out of it, never outlined. */
-function Stamp({ color }: { color: string }): React.JSX.Element {
-  const id = useId().replace(/[^a-z0-9]/gi, '')
-  const across = Array.from({ length: 10 }, (_, n) => 1.5 + n * 3)
-  const down = Array.from({ length: 12 }, (_, n) => 1.5 + n * 3)
-  return (
-    <svg aria-hidden viewBox="0 0 30 36" className="absolute" style={{ right: '1.5em', top: '1.3em', width: '3.4em', height: '4.08em', transform: 'rotate(2.5deg)', filter: 'drop-shadow(0 0.5px 0.8px rgb(0 0 0 / 0.28))' }}>
-      <defs>
-        <mask id={`perf${id}`}>
-          <rect width="30" height="36" fill="white" />
-          {across.map((x) => <g key={x}><circle cx={x} cy={0} r={1} fill="black" /><circle cx={x} cy={36} r={1} fill="black" /></g>)}
-          {down.map((y) => <g key={y}><circle cx={0} cy={y} r={1} fill="black" /><circle cx={30} cy={y} r={1} fill="black" /></g>)}
-        </mask>
-      </defs>
-      <g mask={`url(#perf${id})`}>
-        <rect width="30" height="36" fill="#f6f1e4" />
-        <rect x="2.2" y="2.2" width="25.6" height="31.6" fill={color} />
-        <rect x="3.6" y="3.6" width="22.8" height="28.8" fill="none" stroke="white" strokeWidth="0.35" opacity="0.8" />
-        {/* A paper plane, outlined, as the reference's stamp has. */}
-        <g transform="translate(8.1 6.6) scale(0.6)" fill="none" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M22 2 11 13" />
-          <path d="M22 2 15 22 11 13 2 9 22 2z" />
-        </g>
-        <text x="15" y="28.6" textAnchor="middle" fontSize="2.8" fontWeight="700" letterSpacing="0.3" fill="white" style={{ fontFamily: 'var(--mf-mono)' }}>AIR MAIL</text>
-      </g>
-    </svg>
-  )
-}
+/** Whose hands it comes to, as it is addressed. */
+const WHOSE = { week: 'Next week’s you', month: 'Next month’s you', year: 'Next year’s you' } as const
+/** Its edge, cut as a stamp's is: half-round bites all the way round. */
+const CUT = cutTo(stampEdge(W, H, W / 42), W, H)
+/** The shadow it throws lying on a page, its light upper left: on the holder, so it follows the cut edge. */
+export const CARD_SHADOW: CSSProperties = { filter: 'drop-shadow(0.4px 0.8px 0.6px rgb(20 12 4 / 0.4)) drop-shadow(2px 6px 8px rgb(20 12 4 / 0.28))' }
 
 /**
- * The postcard's face, flat: the day it was written, the stamp and its postmark, and `children` (the words) set as typed.
- * Drawn the same on the page you write it on, in the fold and on Home, so the card you sent is the card that arrives.
+ * The postcard's face, flat (the owner's reference of 16 Dec): cream card with a stamp's edge, its printed side aged to
+ * buff, POSTCARD over the words, which are typed; a rule down the middle; and on the right the issue's own stamp,
+ * cancelled, over the lines it is addressed on. Drawn the same on the page you write it on, in the fold and on Home,
+ * so the card you sent is the card that arrives.
  */
-export function PostcardFace({ day, children }: { day: string; children: ReactNode }): React.JSX.Element {
-  const c = CARD[useSurface()]
+export function PostcardFace({ day, lands, issue, children }: { day: string; /** The day it comes to Home. */ lands: string; issue: Issue; children: ReactNode }): React.JSX.Element {
+  const dark = useSurface() === 'dark'
+  const c = CARD[dark ? 'dark' : 'light']
+  const small: CSSProperties = { fontFamily: TYPED, fontSize: 'max(0.74em, var(--wp-floor, 0px))', color: c.ink }
+  const rule = `color-mix(in srgb, ${c.ink} 42%, transparent)`
   return (
-    <div data-postcard-face className="absolute inset-0 overflow-hidden" style={{ background: c.paper, color: c.ink, fontFamily: 'var(--mf-mono)' }}>
-      {/* The dashed edge and the fine frame inside it, as printed postcards have. */}
-      <div aria-hidden className="pointer-events-none absolute" style={{ inset: '0.5em', border: `1px dashed ${c.edge}`, borderRadius: '0.25em' }} />
-      <div aria-hidden className="pointer-events-none absolute" style={{ inset: '0.95em', border: `1px solid color-mix(in srgb, ${c.edge} 55%, transparent)` }} />
-      <p className="absolute m-0 uppercase" style={{ left: '1.75em', top: '1.7em', fontSize: 'max(0.6em, calc(var(--wp-floor, 0px) * 1.1))', letterSpacing: '0.14em', color: c.quiet }}>{dayjs(day).format('MMM D, YYYY')}</p>
-      <Stamp color={c.stamp} />
-      {/* Set high, between the date and the words: lower, its cancel lines ran over "Dear …" (the 13 Dec walk). */}
-      <div aria-hidden className="absolute" style={{ left: '3.9em', top: '1.8em', width: '8.4em' }}><Postmark at={day} color={c.ink} /></div>
-      <div className="absolute" style={{ left: '1.75em', right: '1.75em', top: '7em', bottom: '1.75em', fontSize: '0.82em', lineHeight: 1.62 }}>{children}</div>
+    <div data-postcard-face className="absolute inset-0 overflow-hidden" style={{ background: dark ? '#5b5040' : '#f6ecd2', color: c.ink, fontFamily: TYPED, ...CUT }}>
+      <div aria-hidden className="pointer-events-none absolute inset-0" style={{ backgroundImage: TOOTH, backgroundSize: '160px', opacity: 0.3 }} />
+      {/* The printed side: aged to buff inside a clean margin, foxed and fibrous, darker toward its foot. */}
+      <div aria-hidden className="pointer-events-none absolute overflow-hidden" style={{ inset: '1.35em', background: dark ? '#3a3228' : '#e2d9c6' }}>
+        <span className="absolute inset-0" style={{ backgroundImage: `${STAIN}, ${FIBRE}, ${TOOTH}`, backgroundSize: '760px, 320px, 150px', opacity: dark ? 0.2 : 0.42 }} />
+        <span className="absolute inset-0" style={{ background: 'linear-gradient(155deg, rgb(255 250 236 / 0.16), transparent 45%, rgb(70 44 18 / 0.14))' }} />
+      </div>
+      <div className="absolute flex flex-col" style={{ left: '2.3em', width: '13.2em', top: '2.1em', bottom: '2.2em' }}>
+        <p className="m-0 uppercase" style={{ ...small, fontSize: '0.98em', letterSpacing: '0.22em', fontWeight: 700 }}>Postcard</p>
+        <div className="mt-[0.9em] min-h-0 flex-1" style={{ fontSize: '0.82em', lineHeight: 1.36 }}>{children}</div>
+        <p className="m-0 mt-[0.4em] border-b pb-[0.2em] whitespace-nowrap" style={{ ...small, borderColor: rule }}>From: you, {dayjs(day).format('D MMM YYYY')}</p>
+      </div>
+      <span aria-hidden className="absolute w-px" style={{ left: '50%', top: '2.3em', bottom: '2.2em', background: rule }} />
+      {/* The stamp in its box, and the postmark struck across its corner. */}
+      <div aria-hidden className="absolute" style={{ right: '2.1em', top: '2.1em', width: '9em', transform: 'rotate(1.2deg)' }}><IssueStamp {...issue} /></div>
+      <div aria-hidden className="absolute" style={{ right: '7.6em', top: '4.4em', width: '8.6em', transform: 'rotate(-6deg)' }}><Postmark at={day} color={c.ink} /></div>
+      <div className="absolute" style={{ left: '18em', right: '2.4em', bottom: '2.2em' }}>
+        {[WHOSE[issue.period], 'Top of Home', dayjs(lands).format('dddd D MMMM')].map((one) => (
+          <p key={one} className="m-0 border-b whitespace-nowrap" style={{ borderColor: rule, fontFamily: TYPE.hand, fontSize: '1.42em', lineHeight: 1.22, paddingLeft: '0.2em', color: dark ? '#b9cdf6' : '#26365f' }}>{one}</p>
+        ))}
+      </div>
     </div>
   )
 }
@@ -209,7 +205,7 @@ export function PlaneRun({ run, face, accent, onDone }: { run: Run; face: ReactN
       x: x0 + Math.cos(way) * bob, y: y0 + Math.sin(way) * bob,
       nose: (heading(p0, c1, c2, p1, f) + Math.cos(phase) * 5 * up) * turn,
       bank: Math.max(-34, Math.min(34, bend * 1.6)) * up,
-      scale: out ? 1 - 0.42 * seg(f, 0, 0.3) - 0.22 * seg(f, 0.3, 0.95) : 0.36 + 0.64 * seg(f, 0.35, 1)
+      scale: out ? 1 - 0.62 * seg(f, 0, 0.3) - 0.18 * seg(f, 0.3, 0.95) : 0.2 + 0.8 * seg(f, 0.35, 1)
     }
   }
   const place = useTransform(fly, (f) => {

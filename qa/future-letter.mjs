@@ -146,6 +146,7 @@ check('the day it was meant for, the postcard is at the top of Home', landing)
 if (landing) {
   await wait(100)
   check('only the one that has come is shown (the others are still on their way)', (await h.locator('[data-home-letter]').count()) === 1)
+  check('and it is the card that was sent: its issue’s stamp on it', (await h.locator('[data-home-letter] [data-issue-stamp]').count()) > 0)
   check('it shows the words you wrote and the day you wrote them', await h.evaluate(() => { const t = document.querySelector('[data-home-letter]')?.textContent ?? ''; return /keep the garden going/.test(t) && /You wrote it on/.test(t) }))
   if (SHOTS) { await look('dark'); await wait(1500); await h.screenshot({ path: join(SHOTS, 'home-dark.png') }); await look('light'); await wait(1500); await h.screenshot({ path: join(SHOTS, 'home-light.png') }) }
   const rows = await letters()

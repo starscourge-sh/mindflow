@@ -16,8 +16,7 @@ import markLeaves from '@/assets/mark-gold-leaves.png'
 import { usePicturesFrom } from './recap-view'
 import { DateStamp, DropCap, Gull, Hand, Roll, RollText, WrapRest } from './wrap-art'
 import { CHAPTER, WrapBackdrop } from './wrap-backdrop'
-import { Float } from './memory-postcard'
-import { framePictures, useFaceFocus, useFramed } from '@/lib/face-focus'
+import { framePictures } from '@/lib/face-focus'
 import { ReaderCard } from './reader-card'
 import { Orb } from './orb'
 import { finale, WrapMusic } from './wrap-music'
@@ -40,13 +39,15 @@ import { pictureOfElement } from '@/lib/offscreen-picture'
 import { pictureName } from '@/lib/picture-name'
 import { useCornerDock } from '@/lib/layer-watch'
 import { WrapStamp, WrapTicket } from './wrap-stamp'
-import { H as CARD_H, PlaneRun, PostcardFace, W as CARD_W, type Run } from './postcard'
+import { CARD_SHADOW, H as CARD_H, PlaneRun, PostcardFace, W as CARD_W, type Run } from './postcard'
 import { Postmark } from './memory-postcard'
 import { MOOD_INK, MOOD_WORD, type Mood } from './mood'
 import { SKY_WORD, SkyMark } from './sky'
 import type { DaySky } from '../../../../main/sky'
 import { PRESS, PressInk } from './ink'
-import { DAY_SMALL, DayGrid, DayMark, FilmStrip, freshPaintings, Struck, HabitDots, Held, HourDots, MonoCard, Painting, paintingFor, Receipt, WordBars, MonthSheet, SeriesCassette, SeriesStamp, Shelf, StampSheet, ThemeCountdown, Timeline, TornCalendar } from './wrap-series'
+import { DaysOnFilm, ThoughtOverDrawing, WeekReel, WhoYouMet, WrapHeld } from './digest-reel'
+import { Cover, COVER_SHARE, PrintPile, type Issue } from './digest-prints'
+import { DAY_SMALL, DayGrid, DayMark, freshPaintings, Struck, HabitDots, Held, HourDots, MonoCard, Painting, paintingFor, Receipt, WordBars, MonthSheet, SeriesStamp, Shelf, StampSheet, ThemeCountdown } from './wrap-series'
 
 /**
  * A week, a month or a year, wrapped: a short run of cream pages, one thing each, turning like a trailer. The lines
@@ -405,7 +406,7 @@ function picturesOf(pictures: Picture[]): Promise<Picture[]> {
     const asked = pictures.filter((one) => one.stored && one.type !== 'gem' && one.kind !== 'link' && one.kind !== 'web' && !(labels.get(nameIn(one.stored)) ?? []).some((label) => WORDY.has(label))).slice(0, 12)
     // Four at a time (each reading is a program of its own on the Mac), stopping once four fit.
     const found: Picture[] = []
-    // Up to seven: the film strip's frames (FilmStrip).
+    // Up to seven: the prints in the pile (digest-prints.tsx PrintPile).
     for (let at = 0; at < asked.length && found.length < 7; at += 4) {
       const some = asked.slice(at, at + 4)
       const read = await Promise.all(some.map((one) => window.api.imageText(one.stored!).catch(() => null)))
@@ -717,7 +718,7 @@ function FutureLetter({ f }: { f: Facts }): React.JSX.Element {
     if (sending.current || sent) return
     if (!body) return chime('nope')
     sending.current = true
-    const id = await haligtree.writeFutureNote(body, arrives).catch(() => null)
+    const id = await haligtree.writeFutureNote(body, arrives, issue).catch(() => null)
     if (!id) return (sending.current = false, chime('nope'), void toast('The postcard was not saved: try again'))
     const one = { id, body, at: new Date().toISOString() }
     sentFrom.set(key, one)
@@ -735,30 +736,32 @@ function FutureLetter({ f }: { f: Facts }): React.JSX.Element {
   }
   const another = (): void => (chime('tap'), sentFrom.delete(key), (sending.current = false), setText(''), setSent(null), setRun(null), setLanded(false))
   const ticks = Array.from({ length: 15 }, (_, n) => n)
-  const paper = (body: ReactNode): React.JSX.Element => <PostcardFace day={sent ? dayKey(sent.at) : today}>{body}</PostcardFace>
+  const picture = f.pictures[0]
+  const issue: Issue = { period: f.period, from: f.from, picture: picture && { src: picture.stored ?? picture.src, title: picture.title } }
+  const paper = (body: ReactNode): React.JSX.Element => <PostcardFace day={sent ? dayKey(sent.at) : today} lands={arrives} issue={issue}>{body}</PostcardFace>
   const typed = (body: string): React.JSX.Element => <p data-letter-text className="m-0 text-pretty break-words whitespace-pre-wrap">{body}</p>
   return (
     <div ref={box} data-letter={sent ? 'sent' : 'writing'} className="relative flex min-h-0 flex-1 flex-col">
-      <div className="grid min-h-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-[2.6em]">
+      <div className="flex min-h-0 flex-1 flex-col items-start justify-center gap-[1.6em] @2xl:flex-row @2xl:items-center @2xl:gap-[2.4em]">
         <div ref={slot} data-letter-card className="relative shrink-0" style={{ fontSize: '0.92em', width: `${CARD_W}em`, height: `${CARD_H}em` }}>
           {!sent && (
-            <div className="absolute inset-0" style={{ boxShadow: '0 1px 2px rgb(0 0 0 / 0.14), 0 14px 30px -12px rgb(0 0 0 / 0.38)' }}>
+            <div className="absolute inset-0" style={CARD_SHADOW}>
               {paper(
                 <textarea data-letter-field value={text} autoFocus maxLength={CARD_MOST} onChange={(event) => setText(event.target.value)}
                   onKeyDown={(event) => (event.metaKey || event.ctrlKey) && event.key === 'Enter' && (event.preventDefault(), void send())}
                   placeholder={`Dear ${whose},`} aria-label={`A postcard to ${whose}`}
-                  className="block h-full w-full resize-none overflow-hidden border-0 bg-transparent p-0 outline-none placeholder:opacity-60" style={{ font: 'inherit', lineHeight: 'inherit', color: 'inherit' }} />
+                  className="block h-full w-full resize-none overflow-hidden border-0 bg-transparent p-0 outline-none placeholder:opacity-75" style={{ font: 'inherit', lineHeight: 'inherit', color: 'inherit' }} />
               )}
             </div>
           )}
           {/* On its way, the card is the plane; landed, its postmark is struck where it lay: it was posted. */}
           {sent && landed && (
             <div aria-hidden data-letter-posted className="absolute inset-0 grid animate-in place-items-center duration-500 fade-in" style={{ transform: 'rotate(-7deg)' }}>
-              <Postmark at={dayKey(sent.at)} color="var(--wp-red)" className="w-full" />
+              <Postmark at={dayKey(sent.at)} color="var(--wp-red)" className="w-[55%]" />
             </div>
           )}
         </div>
-        <div className="min-w-0">
+        <div className="min-w-0 @2xl:flex-1">
           {sent ? (
             <>
               <Heading title="On its way" note={<>It lands at the top of Home on {lands}, with the day you wrote it, {dayjs(sent.at).format('D MMMM')}.</>} />
@@ -1038,11 +1041,12 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   // Held while the pointer is pressed on the page or rests on the foot's
   // controls, or by P; ← → and the side arrows still step and start the clock again. Reduce motion: no turning by itself.
   const auto = !still()
-  const [held, setHeld] = useState({ press: false, foot: false, key: false })
-  const holding = held.press || held.foot || held.key
+  const [held, setHeld] = useState({ press: false, foot: false, key: false, pile: false })
+  const holding = held.press || held.foot || held.key || held.pile
   const [clock, setClock] = useState<{ at: number; total: number } | null>(null)
   useEffect(() => {
     setClock(null)
+    setHeld((was) => (was.pile ? { ...was, pile: false } : was))
     // Never before the arrival has ended and the page is up (`arrived`): the first page's clock starts at its rest.
     if (!auto || !arrived || !kinds.length || at === last || kinds[at] === 'next' || stage === 'room') return
     // Measured once the page has come to rest, so its own words are on it.
@@ -1089,6 +1093,8 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
       // pressing shift enter but instead creating description box, it iss paginating through the wrapped").
       const field = event.target as HTMLElement | null
       if (field?.closest?.('input, textarea, [contenteditable="true"], [contenteditable=""]') && event.key !== 'Escape') return
+      // The pile of photographs, once it has been clicked, goes through its prints before the arrows turn the page.
+      if (field?.closest?.(`[data-wrap-own-keys~="${event.key}"]`)) return
       if ((event.key === 'Enter' || event.key === ' ') && (event.target as HTMLElement | null)?.closest?.('button')) return
       if (event.key === 'Escape') close()
       else if (['ArrowRight', ' ', 'Enter', 'l', 'j', 'PageDown'].includes(event.key)) go(at + 1)
@@ -1298,11 +1304,13 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
         style={{ background: ink.page, color: ink.ink, boxShadow: STAGE.shadow, perspective: '1400px', fontFamily: TYPE.serif, ...vars(ink), ...(grain ? {} : { '--wp-grain': 'none' }) } as CSSProperties}>
         {/* A click on the page does nothing: its drawings take their own clicks. Pages turn by ‹ › and the arrow keys. */}
         <div data-wrap-page-area className="relative z-[2] min-h-0 flex-1 overflow-hidden" style={{ background: ink.page }}
+          // Gone through by hand, the pile of photographs holds its page open.
+          onFocus={(event) => event.target.closest('[data-wrap-own-keys]') && setHeld((was) => ({ ...was, pile: true }))} onBlur={() => setHeld((was) => (was.pile ? { ...was, pile: false } : was))}
           // Pressed and held, the page holds still (as a story does under a thumb); let go, it goes on.
           onPointerDown={() => setHeld((was) => ({ ...was, press: true }))} onPointerUp={() => setHeld((was) => ({ ...was, press: false }))} onPointerLeave={() => setHeld((was) => (was.press ? { ...was, press: false } : was))}>
           {/* A turn is a hand-off (TURN): the old page's words go, then the new page comes whole, each drifting 5 px the
               way you are going; the paper under them stays. With Reduce motion a page simply replaces the last. */}
-          <WrapRest.Provider value={restAt}>
+          <WrapRest.Provider value={restAt}><WrapHeld.Provider value={holding}>
           {facts && kind && rise && !play && (
             <div key={`at${at}`} className="absolute inset-0" style={{ background: ink.page }}>
               <PageOf kind={kind} contents={kinds} f={facts} lead={lead} bookName={shelf?.name ?? APP_NAME} seed={settings?.readerSeed} />
@@ -1318,7 +1326,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
               </motion.div>
             )}
           </AnimatePresence>}
-          </WrapRest.Provider>
+          </WrapHeld.Provider></WrapRest.Provider>
         </div>
         {/* The music, and its one switch: a round button at the page's top right, the piece's name running beside it when
             pointed at (wrap-song.tsx). Mounted with the pages, so the music lives exactly as long as they are open; on the
@@ -1522,7 +1530,7 @@ type SheetProps = {
  * holds runs past the foot of its paper or its right edge (a shelf of spines) (a long week on a short window: the journal's "This time last year" was cut
  * off under the card's edge, 13 Dec), the paper's size steps down until it all stands inside, never below 68%. Laid
  * out before the page is painted, so nothing is seen at the larger size first; measured again when the card changes
- * size or a picture on it loads. Drawings (aria-hidden) may bleed as they are drawn to.
+ * size or a picture on it loads. Drawings (aria-hidden) and the cover may bleed as they are drawn to.
  */
 function useFitted(paper: React.RefObject<HTMLDivElement | null>, stage: React.RefObject<HTMLDivElement | null>): void {
   useLayoutEffect(() => {
@@ -1534,11 +1542,11 @@ function useFitted(paper: React.RefObject<HTMLDivElement | null>, stage: React.R
       const box = room.getBoundingClientRect()
       let bottom = box.top
       let right = box.left
-      // What a box clips (the film strip's frames wound past its window) is never seen, so only the box itself counts:
+      // What a box clips (a frame of film wound past its window) is never seen, so only the box itself counts:
       // counted, the Seen page shrank to its smallest for frames no one sees (the 13 Dec walk).
       const walk = (from: Element): void => {
         for (const one of from.children) {
-          if (one.matches('[aria-hidden="true"], [aria-hidden=""], [data-wrap-tab]')) continue
+          if (one.matches('[aria-hidden="true"], [aria-hidden=""], [data-wrap-tab], [data-print-cover]')) continue
           const r = one.getBoundingClientRect()
           if (r.height && r.width) (bottom = Math.max(bottom, r.bottom), right = Math.max(right, r.right))
           if (getComputedStyle(one).overflow === 'visible') walk(one)
@@ -1778,54 +1786,18 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       // A week across two months names both ("30 November to 6 December", never "30 to 6 December").
       const small = f.period === 'year' ? `1 January to ${dayjs(f.days >= 365 ? f.to : dayKey()).format('D MMMM')}` : f.period === 'month' ? `1 to ${dayjs(f.days < dayjs(f.to).date() ? dayKey() : f.to).format('D MMMM YYYY')}` : `${dayjs(f.from).format(dayjs(f.from).month() === dayjs(f.to).month() ? 'D' : 'D MMMM')} to ${dayjs(f.to).format('D MMMM YYYY')}`
       const picture = f.pictures[0]
-      const brief = f.period !== 'year' && !!picture
-      // The object's own picture: another one when the banner already shows the first.
-      const inObject = brief ? f.pictures[1] : picture
-      // The span's own printed thing, large, laid on the page (Kokuro 1995, LUCK N-198, the Stone Temple Pilots tape).
-      const object = f.period === 'week'
-        ? <SeriesStamp period="week" from={f.from} words={small} at={accent} picture={inObject ? { src: inObject.stored ?? inObject.src, title: inObject.title } : undefined} className="w-full" />
-        : f.period === 'month'
-          // No ticket: it added nothing (the owner, 3 Dec: "the ticket is adding nothing"); a painting instead.
-          ? <Painting seed={f.from} className="w-full" />
-          : <SeriesCassette from={f.from} at={accent} className="w-full" />
       // The year's twelve month tickets, each with its days written (nothing in a month: no figure on its ticket).
       const months = Array.from({ length: 12 }, (_, i) => b.wroteOn.filter((day) => dayjs(day).month() === i).length)
       return sheet({
-        // The object is the page's hero: the left column takes the larger share (the lead, 2 Dec: "much larger, filling the left half").
-        ratio: f.period === 'year' ? '1.35fr 1fr' : '1.6fr 1fr',
-        a: <>
-          <Label>{bookName}, a digest · {f.period === 'year' ? `${f.name} in full` : `No. ${issueOf(f.period, f.from)}`}</Label>
-          {/* The object is held up off the page as the welcome's postcard is, on its own slow clock (work list 148). With a
-              picture of yours, the week and the month open as an issue of a brief, after the owner's Dia references
-              (2026-11-25T1057-57, -58, -60: "The Monday Brief"): your picture as a banner with the title set in it in
-              two sizes and one warm ink, a caption and its credit under it; the stamp or the
-              ticket laid over the banner's corner as the issue's seal, smaller, no longer the whole page (the owner,
-              2 Dec, of both: "tacky"). The year keeps its cassette as the hero (it was "good"). */}
-          {brief && picture ? (
-            <div data-wrap-brief className="mt-[1.2em]">
-              <BriefBanner src={picture.stored ?? picture.src} title={picture.title}
-                lead={f.period === 'week' ? `Week ${issueOf('week', f.from)}` : dayjs(f.from).format('MMMM')} at={accent} />
-              {/* Under the banner, side by side and never over each other or over a word (the lead, 2 Dec: the ticket
-                  sat over the caption): the caption and its credit on the left, the issue's seal on the right. */}
-              <div className="mt-[0.7em] flex items-start gap-[1.2em]">
-                <div className="min-w-0 flex-1 pt-[0.2em]">
-                  <p className="m-0 text-pretty italic" style={ROLE.small}>{cut(picture.title.replace(/\.[a-z0-9]+$/i, ''), 90)}</p>
-                  <p className="m-0 mt-[0.3em]" style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 'max(0.7em, var(--wp-floor, 0px))', color: 'var(--wp-quiet)' }}>YOUR PICTURE · {dayjs(picture.at ?? f.from).format('D MMM').toUpperCase()}</p>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div data-wrap-object className="flex min-h-0 flex-1 items-center py-[1em]"><div className="w-full"><Float hold={false} clock={{ period: 7.4, phase: 2.2 }}>
-              {/* The stamp's own width on the held box, so its light and shadow lie on the stamp alone: on the box's full
-                  width the light drew a grey slab beside it (the owner, 13 Dec: "wtf"). */}
-              {/* It no longer tips toward the pointer: a whole painting leaning after the hand read as a gimmick (the owner,
-                  15 Dec: "remove the cursor animation on this"). It still floats on its own slow clock. */}
-              <div data-series-held className={f.period === 'week' ? 'w-[min(64%,21em)]' : ''}>{object}</div></Float></div></div>
-          )}
-          <h1 data-wrap-dateline className="m-0" style={{ ...ROLE.label, fontSize: '0.8em', color: 'var(--wp-ink)' }}>{f.period === 'week' ? `The week of ${small}` : f.period === 'month' ? small : `${f.name}, ${small}`}</h1>
-        </>,
+        ratio: `${COVER_SHARE[f.period]}fr 1fr`,
+        // The issue as the thing it is printed as: a stamp, three tickets, a length of film (digest-prints.tsx).
+        a: <Cover period={f.period} from={f.from} to={dayKey() < f.to ? dayKey() : f.to} running={dayKey() < f.to} kept={bookName} words={small} at={accent}
+          pictures={f.pictures.map((one) => ({ src: one.stored ?? one.src, title: one.title }))}
+          caption={picture && { name: cut(picture.title.replace(/\.[a-z0-9]+$/i, ''), 90), said: `your picture of ${dayjs(picture.at ?? f.from).format('D MMMM')}` }} />,
         // From the page's own top line (the label's), as the left column is: the sheet's one-em lift is taken back.
         b: <div className="-mt-[1em]">
+          <Label>{bookName}, a digest · {f.period === 'year' ? `${f.name} in full` : `No. ${issueOf(f.period, f.from)}`}</Label>
+          <h1 data-wrap-dateline className="m-0 mt-[0.35em] mb-[1.1em] text-balance" style={{ ...ROLE.lead, color: 'var(--wp-ink)' }}>{f.period === 'week' ? `The week of ${small}` : f.period === 'month' ? small : `${f.name}, ${small}`}</h1>
           {f.period === 'year' && <div className="mb-[1.4em]"><Label className="mb-[0.6em]">The twelve months, by days you wrote on</Label><MonthSheet from={f.from} days={months} /></div>}
           {/* What is in this issue, as a book's contents page: each page's name and its number, and no figure yet (item
               132's roast: the title page spent every figure the last page then said again, so nothing was left to turn
@@ -1910,43 +1882,9 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
     }
     case 'thought': {
       const t = b.thought!
-      // Two real pieces of paper, held (the owner, 2 Dec, on the margins page: "like the idea, but execution still
-      // tacky, realism can help (e.g the 3d interactive book)"): the passage as a leaf torn from its book, set in the
-      // book's type with its running head, and your note on a ruled index card laid over its corner in your hand, each
-      // tipping in the hand as the 3D book does (Held). A detail of one of your pictures beside them, cropped round its
-      // faces; with none, the lamp drawn in ink.
-      // The two papers alone, larger: a picture beside them was never the passage's own (the 3 Dec critique: "an
-      // unrelated detail ... cropped with the faces cut away").
-      // Set as a printed page with a note in its margin, no papers (the owner, 3 Dec, of the torn leaf and the index
-      // card: "tacky looking paper"): the passage large in the book's type on the left, your note beside it in your
-      // hand, level with it, the way you wrote it in the margin.
-      const heading = <Heading title="A passage, and what you made of it" wash={WASH.ochre} />
-      return sheet({
-        ratio: '1.35fr 1fr',
-        a: <>
-          {heading}
-          {/* The room above it shares the page's spare height with the room below, but never more than a sixth of the
-              column: on a narrow window the column stood tall, and the passage floated a quarter of the page under its
-              heading (620 wide, dark, 15 Dec). */}
-          <span aria-hidden className="block max-h-[16%] min-h-[0.8em] flex-1" />
-          <figure data-wrap-margin-papers className="m-0">
-            <p className="m-0 mb-[0.7em]" style={ROLE.label}>{t.from ? cut(t.from, 48) : t.who ?? 'The passage'}</p>
-            {/* A short passage is set larger, so it fills the page instead of floating in a wide empty band above and
-                below it (item 19: "the pages' wide empty bands (Margins)"); the useFitted step down still guards a long one. */}
-            <blockquote data-wrap-passage className="m-0 text-pretty" style={{ ...ROLE.lead, fontSize: t.passage.length <= 140 ? '2.5em' : t.passage.length <= 200 ? '2.15em' : '1.9em', lineHeight: 1.3 }}>{quoted(t.passage, 260)}</blockquote>
-            {t.who && !sameName(t.who, t.from) && <figcaption className="mt-[0.6em]" style={{ ...ROLE.small, fontStyle: 'italic' }}>{t.who}</figcaption>}
-          </figure>
-          <span aria-hidden className="block flex-1" />
-          {b.margins > 1 && <Note>One of {plural(b.margins, 'note')} you wrote beside a passage {spanWord(f)}.</Note>}
-        </>,
-        b: <>
-          <div aria-hidden className="invisible">{heading}</div>
-          <div data-wrap-card-note className="my-auto">
-            <p className="m-0 mb-[0.5em]" style={{ ...ROLE.label, color: 'var(--wp-red)' }}>Your note, {dayFull(t.at)}</p>
-            <Hand text={t.text} className={`${t.text.length > 160 ? 'text-[1.6em]' : 'text-[2em]'} leading-[1.45em] text-pretty`} />
-          </div>
-        </>
-      })
+      // Your line in your hand, large over a pen drawing, and the passage it answers whole beside it (digest-reel.tsx;
+      // the owner's picture of 16 Dec, “Expect nothing appreciate everything.”).
+      return sheet({ ratio: '1fr', a: <ThoughtOverDrawing thought={t} when={dayFull(t.at)} note={b.margins > 1 ? `One of ${plural(b.margins, 'note')} you wrote beside a passage ${spanWord(f)}.` : null} /> })
     }
     case 'reading': {
       const { total, finished, left } = f.reads
@@ -2044,32 +1982,8 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
         // As a graph (131, first point): the word you reach for most as the hero, the rest as bars under it.
         b: <div data-wrap-words className="my-auto"><WordBars words={b.used} at={accent} /></div>
       })
-    case 'pictures': {
-      const n = f.pictures.length
-      // What each is, by its own name, never a line of a note (the 3 Dec run: "Includes i dont think you should add…").
-      const named = f.pictures.slice(0, 5).map((one) => ({ ...one, name: one.title.replace(/\.[a-z0-9]+$/i, '').trim() })).filter((one) => one.name.length > 1 && one.name.length <= 60)
-      return sheet({
-        ratio: '0.9fr 1.1fr',
-        a: <>
-          {/* The running head names the section ("What you saw"); the heading says what this span holds, so the page
-              never says its name twice (the 14 Dec run). */}
-          <Heading lead title={`${n === 1 ? 'One picture' : `${num(n)} pictures`} of your own`} note={`Photographs and paintings you kept ${spanWord(f)}, never a screenshot or a website's picture.${n > 3 ? ' Click the film to wind it on.' : ''}`} wash={WASH.rose} />
-          {named.length > 0 && <ol data-wrap-print-names className="m-0 mt-[1.6em] list-none border-t p-0" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 25%, transparent)' }}>
-            {named.map((one) => (
-              <li key={one.id} className="flex items-baseline gap-[0.8em] border-b py-[0.45em]" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 12%, transparent)' }}>
-                <span className="w-[4.8em] shrink-0 tabular-nums whitespace-nowrap" style={{ ...ROLE.label, color: 'var(--wp-red)' }}>{one.at ? dayjs(one.at).format('D MMM') : ''}</span>
-                <span className="min-w-0 flex-1 truncate italic" style={ROLE.body}>{one.name}</span>
-              </li>
-            ))}
-            {/* The rest said, so the list adds up to the count above it ("6 of the pictures" over 5 names, the 13 Dec walk). */}
-            {n > named.length && <li data-wrap-print-more className="py-[0.45em]" style={{ ...ROLE.small, color: 'var(--wp-quiet)' }}>and {num(n - named.length)} more on the film</li>}
-          </ol>}
-        </>,
-        // Under the list, a painting at the column's foot, and the film larger, so the page is used top to bottom (the 13 Dec walk).
-        drawing: ink(`seen:${f.from}`, 'w-[78%]'),
-        b: <div data-wrap-prints className="my-auto text-[1.5em]"><FilmStrip pictures={f.pictures.map((one) => ({ src: one.stored ?? one.src, title: one.title, id: one.id }))} mark={dayjs(f.from).format('MMM YYYY').toUpperCase()} at={accent} /></div>
-      })
-    }
+    case 'pictures':
+      return <Pictures f={f} sheet={sheet} at={accent} />
     case 'journal': {
       const j = b.journal
       const read = j.insight
@@ -2187,13 +2101,15 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       // same fact twice on one page (the roast, item 132).
       const every = b.wroteOn.length >= f.days
       const ofSpan = f.period === 'year' ? 'of the year so far' : f.days < dayjs(f.to).diff(dayjs(f.from), 'day') + 1 ? 'so far' : `${f.period === 'week' ? 'in the week' : `in ${f.name}`}`
-      return sheet({
+      const heading = every ? 'You wrote every day' : b.wroteOn.length * 2 > f.days ? 'You wrote on most days' : 'You wrote now and then'
+      // The year is twelve small months of squares, read at a glance; 365 frames of film could not be.
+      if (f.period === 'year') return sheet({
         ratio: '0.9fr 1.1fr',
         // A painting under the figure, so the left column is not bare below it while the calendar hangs level beside
         // the figure (the owner, 13 Dec: "You wrote every day" crowded low right and left half the page empty).
         drawing: ink(`days:${f.from}`, 'w-[78%]'),
         a: <>
-          <Heading title={every ? 'You wrote every day' : b.wroteOn.length * 2 > f.days ? 'You wrote on most days' : 'You wrote now and then'} wash={WASH.sienna} />
+          <Heading title={heading} wash={WASH.sienna} />
           <div>
             <p className="m-0"><span className="block tabular-nums" style={ROLE.big}><Roll n={b.wroteOn.length} play={accent !== undefined} at={accent ?? 0} takes={ACCENT} /></span>
             <span className="mt-[0.4em] block text-pretty" style={ROLE.small}>{every
@@ -2206,10 +2122,25 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
             <Note className="mt-[0.2em]">Not a streak to keep: just how it went.</Note>
           </div>}
         </>,
-        // A wall calendar with the days you wrote torn open, a line of yours under each it has (the torn calendar).
-        b: f.period === 'year' ? <Almanac f={f} wash={WASH.sienna} /> : <TornCalendar from={f.from} to={f.to} period={f.period} written={new Set(b.wroteOn)} lines={journalLines(f)} perDay={b.perDay} at={accent}
-          pictures={new Map(f.pictures.filter((one) => one.at).map((one) => [dayKey(one.at), one.src] as [string, string]).reverse())} />
+        b: <Almanac f={f} wash={WASH.sienna} />
       })
+      const pictures = new Map(f.pictures.filter((one) => one.at).map((one) => [dayKey(one.at), { src: one.stored ?? one.src, title: one.title }] as [string, { src: string; title: string }]).reverse())
+      // The week as a picture reel, the month as strips of film (digest-reel.tsx; the owner's videos 1 and 2 and picture 3
+      // of 16 Dec).
+      if (f.period === 'week') return sheet({ ratio: '1fr', a: <WeekReel from={f.from} to={f.to} book={b} pictures={pictures} issue={issueOf('week', f.from)} heading={heading} accent={accent}
+        note={every ? `${plural(f.days, 'day')} of ${num(f.days)} ${ofSpan}, without a gap.` : `${plural(b.wroteOn.length, 'day')} of ${num(f.days)} ${ofSpan}, with a note, a gem, a page or the journal.`} /> })
+      const said = [...journalLines(f)].slice(0, 2)
+      return sheet({ ratio: '1fr', a: <DaysOnFilm from={f.from} to={f.to} book={b} pictures={pictures} heading={heading} accent={accent} words={<>
+        <p className="m-0 mt-[0.5em]"><span className="block tabular-nums" style={ROLE.big}><Roll n={b.wroteOn.length} play={accent !== undefined} at={accent ?? 0} takes={ACCENT} /></span>
+          <span className="mt-[0.4em] block text-pretty" style={ROLE.small}>{every ? `days of ${num(f.days)} ${ofSpan}, without a gap.` : `days you wrote something on, of the ${plural(f.days, 'day')} ${ofSpan}.`}</span></p>
+        {b.streak.n >= 2 && !every && <div className="mt-[1.2em]">
+          <Label>Your longest run</Label>
+          <p className="m-0 mt-[0.3em]" style={ROLE.lead}>{num(b.streak.n)} days in a row, {dayFull(b.streak.from)} to {dayFull(b.streak.to)}.</p>
+        </div>}
+        {said.length > 0 && <div className="mt-[1.4em] space-y-[0.8em]">{said.map(([day, line]) => (
+          <div key={day}><Label>{dayFull(day)}</Label><p className="m-0 mt-[0.2em] text-pretty italic" style={ROLE.body}>{cut(line, 90)}</p></div>
+        ))}</div>}
+      </>} /> })
     }
     case 'moods': {
       // How the days felt (the owner, 5 Dec: "start to notice patterns over time"): each sentence counted from the kept
@@ -2420,12 +2351,13 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       const people = { ...f.counts.people, fresh: f.counts.people.fresh.filter(person), returning: f.counts.people.returning.filter(person), most: f.counts.people.most.filter(person) }
       const { sources } = f.counts
       const names = (list: { name: string; n: number }[]): string => {
-        const shown = list.slice(0, 6).map((one) => cut(one.name, 40))
-        return list.length > 6 ? `${shown.join(', ')} and ${num(list.length - 6)} more` : shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}` : shown[0] ?? ''
+        const shown = list.slice(0, 3).map((one) => cut(one.name, 40))
+        return list.length > 3 ? `${shown.join(', ')} and ${num(list.length - 3)} more` : shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}` : shown[0] ?? ''
       }
       const rows = ([
-        [people.fresh.length, 'New to your book', names(people.fresh)],
-        [people.returning.length, 'Came back', names(people.returning)],
+        // Named here only where they are not standing round the word beside it.
+        [people.fresh.length, 'New to your book', ''],
+        [people.returning.length, 'Came back', ''],
         [sources.fresh.length, sources.fresh.length === 1 ? 'New source' : 'New sources', names(sources.fresh)],
         [sources.returning.length, sources.returning.length === 1 ? 'Source you went back to' : 'Sources you went back to', names(sources.returning)]
       ] as [number, string, string][]).filter(([n]) => n > 0)
@@ -2433,40 +2365,32 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       // The person quoted most, by their own best line of the span, so the left half carries words, not a gap.
       const said = top ? b.lines.find((one) => one.who?.toLowerCase() === top.name.toLowerCase()) : undefined
       const line = said ? wholeSentence(said.text, 180) : null
-      // Who came, in the order they first came (the 22.07 portraits, Jeanne's journey): people with their faces; with
-      // fewer than two people, the sources join them. The counts say how many, and "and 3 more" past six.
+      // Who came, in the order they first came: people with their faces; with fewer than two people, the sources join
+      // them. The counts say how many, and "and 3 more" past eight.
+      const how = (said: string, one: { first?: string; n: number }): string => `${said}${one.first ? ` on ${dayFull(one.first)}` : ''}, on ${plural(one.n, 'thing')} you caught`
       const came = [
-        ...people.fresh.map((one) => ({ name: one.name, first: one.first, note: `New to your book, on ${plural(one.n, 'thing')} you caught`, face: true })),
-        ...people.returning.map((one) => ({ name: one.name, first: one.first, note: `Came back, on ${plural(one.n, 'thing')} you caught`, face: true })),
-        ...(people.all < 2 ? [...sources.fresh, ...sources.returning].map((one) => ({ name: one.name, first: one.first, note: `A source, of ${plural(one.n, 'thing')} you caught`, face: false })) : [])
+        ...people.fresh.map((one) => ({ name: one.name, first: one.first, how: how('New to your book', one), face: true })),
+        ...people.returning.map((one) => ({ name: one.name, first: one.first, how: how('Came back', one), face: true })),
+        ...(people.all < 2 ? [...sources.fresh, ...sources.returning].map((one) => ({ name: one.name, first: one.first, how: how('A source', one), face: false })) : [])
       ].sort((x, y) => (x.first ?? '').localeCompare(y.first ?? ''))
-      const shown = came.slice(0, 6)
-      const list = (
-        <ul data-wrap-met className="m-0 list-none space-y-[0.7em] p-0">
+      const shown = came.slice(0, 8)
+      // Faces round the span's word, before an old painting (digest-reel.tsx; the owner's video 3 of 16 Dec).
+      return sheet({ ratio: '1fr', a: <WhoYouMet word={f.period === 'week' ? 'Your week' : f.name} people={shown} more={came.length - shown.length} seed={`met:${f.from}`} words={<>
+        <Heading title="Who you met" note={`Named on what you caught ${spanWord(f)}.`} />
+        {top && <div data-wrap-met-top>
+          <Label>Named most, on {plural(top.n, 'thing')}</Label>
+          <p className="m-0 mt-[0.3em] text-balance" style={ROLE.head}>{cut(top.name, 40)}</p>
+          {line && <p data-wrap-met-line className="m-0 mt-[0.6em] text-pretty italic" style={ROLE.body}>“{line}”{said?.from ? <span className="not-italic" style={{ ...ROLE.small, display: 'block', marginTop: '0.3em' }}>{cut(said.from, 60)}</span> : null}</p>}
+        </div>}
+        <ul data-wrap-met className="m-0 mt-[1.4em] list-none space-y-[0.6em] p-0">
           {rows.map(([n, label, who]) => (
             <li key={label}>
               <p className="m-0 flex items-baseline gap-[0.45em]"><span className="tabular-nums" style={ROLE.figure}>{num(n)}</span><span style={ROLE.label}>{label}</span></p>
-              <p className="m-0 mt-[0.2em] text-pretty" style={ROLE.small}>{who}</p>
+              {who && <p className="m-0 mt-[0.2em] text-pretty" style={ROLE.small}>{who}</p>}
             </li>
           ))}
         </ul>
-      )
-      return sheet({
-        a: <>
-          <Heading title="Who you met" note={`The people and works named on what you caught ${spanWord(f)}, notes as well as lines.`} />
-          {top && <div data-wrap-met-top>
-            <Label>Named most, on {plural(top.n, 'thing')}</Label>
-            <p className="m-0 mt-[0.3em] text-balance" style={ROLE.head}>{cut(top.name, 40)}</p>
-            {line && <p data-wrap-met-line className="m-0 mt-[0.6em] text-pretty italic" style={ROLE.body}>“{line}”{said?.from ? <span className="not-italic" style={{ ...ROLE.small, display: 'block', marginTop: '0.3em' }}>{cut(said.from, 60)}</span> : null}</p>}
-          </div>}
-          <div className="mt-[1.2em]">{list}</div>
-        </>,
-        b: <div className="my-auto">
-          <Timeline rows={shown} at={accent} />
-          {/* Under the names, on their edge: the avatar column (0.2em + 3.4em) and its gap (0.9em). */}
-          {came.length > shown.length && <div className="mt-[0.8em] pl-[4.5em]"><Note className="m-0">and {num(came.length - shown.length)} more</Note></div>}
-        </div>
-      })
+      </>} /> })
     }
     case 'tag': {
       // The tag as a stamp (the owner, 3 Dec, pointing it at R038 and R118: the luggage tag "looks slapped on"), its
@@ -2681,26 +2605,38 @@ function SpanBook({ period, seed }: { period: Period; seed: number | undefined }
 }
 
 /**
- * The issue's banner (the owner's Dia "Monday Brief" references, 2026-11-25T1057-57, -58, -60): your picture across
- * the column, cropped round its faces, darkened toward its foot; the title set in it in two sizes of one warm ink, a
- * small italic "The" over the large roman name and "Digest". The span's dates are said once, in the page's dateline,
- * never up the picture's edges too. The title rises in as the page's one accent.
+ * What you saw: the pile of prints and the list of what is in it, which is also its index: the print on top is the one
+ * lit, and a name pressed brings its print up (digest-prints.tsx).
  */
-function BriefBanner({ src, title, lead, at }: { src: string; title: string; lead: string; at?: number }): React.JSX.Element {
-  const focus = useFaceFocus(src, 1.6)
-  const framed = useFramed(src)
-  const warm = '#f3d27a'
-  return (
-    <figure data-wrap-banner className="relative m-0 aspect-[16/9] w-full overflow-hidden [container-type:inline-size] rounded-[6px] shadow-[0_14px_30px_-16px_rgb(0_0_0/0.6)]">
-      <img src={src} alt={title} draggable={false} decoding="async" className="absolute inset-0 size-full object-cover transition-opacity duration-300" style={{ objectPosition: focus, opacity: framed ? 1 : 0 }} />
-      <span aria-hidden className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgb(10 8 6 / 0.12) 0%, rgb(10 8 6 / 0.05) 40%, rgb(10 8 6 / 0.72) 100%)' }} />
-      <motion.figcaption className="absolute right-[8%] bottom-[7%] left-[8%] [text-shadow:0_2px_14px_rgb(0_0_0/0.45)]" style={{ color: warm }}
-        initial={at === undefined || still() ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: ENTER, delay: at ?? 0 }}>
-        <span className="mb-[0.15em] block italic" style={{ fontFamily: TYPE.serif, fontSize: '1.3em', lineHeight: 1 }}>The</span>
-        <span className="block" style={{ fontFamily: TYPE.display, fontSize: 'min(3.4em, 10.5cqw)', lineHeight: 0.9, letterSpacing: '-0.01em' }}>{lead} Digest</span>
-      </motion.figcaption>
-    </figure>
-  )
+function Pictures({ f, sheet, at }: { f: Facts; sheet: (props: Omit<SheetProps, 'head' | 'date' | 'tab'>) => React.JSX.Element; at?: number }): React.JSX.Element {
+  const n = f.pictures.length
+  // By the day each was kept, the pile and the list alike: going through the pile walks down the list, which never moves.
+  const pictures = useMemo(() => [...f.pictures].sort((a, b) => (a.at ?? '9').localeCompare(b.at ?? '9')), [f.pictures])
+  const [order, setOrder] = useState(() => f.pictures.map((_, i) => i))
+  // What each is, by its own name, never a line of a note (the 3 Dec run: "Includes i dont think you should add…").
+  const named = pictures.map((one, place) => ({ ...one, place, name: one.title.replace(/\.[a-z0-9]+$/i, '').trim() })).slice(0, 7).filter((one) => one.name.length > 1 && one.name.length <= 60)
+  return sheet({
+    ratio: '0.9fr 1.35fr',
+    a: <>
+      {/* The running head names the section ("What you saw"); the heading says what this span holds, so the page never
+          says its name twice (the 14 Dec run). */}
+      <Heading lead title={`${n === 1 ? 'One picture' : `${num(n)} pictures`} of your own`} note={`Photographs and paintings you kept ${spanWord(f)}, never a screenshot or a website's picture.${n > 1 ? ' Click the pile to lift the top one off.' : ''}`} wash={WASH.rose} />
+      {named.length > 0 && <ol data-wrap-print-names className="m-0 mt-[1.6em] list-none border-t p-0" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 25%, transparent)' }}>
+        {named.map((one) => (
+          <li key={one.id} data-day={one.at} className="border-b" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 12%, transparent)' }}>
+            <button type="button" data-wrap-print-name={one.id} aria-current={order[0] === one.place} disabled={n === 1} onClick={() => order[0] !== one.place && setOrder([...order.slice(order.indexOf(one.place)), ...order.slice(0, order.indexOf(one.place))])}
+              className="flex w-full cursor-pointer items-baseline gap-[0.8em] py-[0.45em] text-left transition-opacity duration-200 outline-none hover:opacity-100 focus-visible:underline disabled:cursor-default" style={{ opacity: order[0] === one.place ? 1 : 0.72 }}>
+              <span className="w-[4.8em] shrink-0 tabular-nums whitespace-nowrap" style={{ ...ROLE.label, color: 'var(--wp-red)' }}>{one.at ? dayjs(one.at).format('D MMM') : ''}</span>
+              <span className="line-clamp-2 min-w-0 flex-1 italic" style={{ ...ROLE.body, fontWeight: order[0] === one.place ? 600 : 400 }}>{one.name}</span>
+            </button>
+          </li>
+        ))}
+        {/* The rest said, so the list adds up to the count above it ("6 of the pictures" over 5 names, the 13 Dec walk). */}
+        {n > named.length && <li data-wrap-print-more className="py-[0.45em]" style={{ ...ROLE.small, color: 'var(--wp-quiet)' }}>and {num(n - named.length)} more in the pile</li>}
+      </ol>}
+    </>,
+    b: <div data-wrap-prints className="my-auto mx-auto w-full max-w-[34em]"><PrintPile pictures={pictures.map((one) => ({ src: one.stored ?? one.src, title: one.title, id: one.id }))} order={order} onOrder={setOrder} at={at} /></div>
+  })
 }
 
 /** The journal's first and last lines by their days, for the torn calendar's lines under its days. */

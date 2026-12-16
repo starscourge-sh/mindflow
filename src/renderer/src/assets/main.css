@@ -5238,14 +5238,14 @@ aside[data-side-on='window'][data-book-tint] {
   100% { background-position: 0 0; }
 }
 .wrap-card :is([data-wrap-drawing], [data-series-stamp], [data-series-spine], [data-series-turned], [data-series-figure],
-  [data-wrap-card-note], [data-wrap-passage], [data-wrap-lines-art], [data-wrap-brief], [data-series-film], [data-series-cassette],
+  [data-wrap-card-note], [data-wrap-passage], [data-wrap-lines-art],
   [data-series-receipt], [data-series-face], [data-wrap-tag-tile], [data-series-postmark], [data-series-calendar], [data-wrap-line]) {
   animation: paper-boil 0.72s steps(1, end) infinite;
 }
 /* Each kind on its own beat (never by place in a list: test/note-place.test.ts keeps place rules out of the page). */
 .wrap-card :is([data-series-stamp], [data-series-face]) { animation-duration: 0.84s; animation-delay: -0.31s; }
 .wrap-card :is([data-series-spine], [data-wrap-line]) { animation-duration: 0.66s; animation-delay: -0.47s; }
-.wrap-card :is([data-wrap-drawing], [data-wrap-lines-art], [data-wrap-brief]) { animation-duration: 0.9s; animation-delay: -0.2s; }
+.wrap-card :is([data-wrap-drawing], [data-wrap-lines-art]) { animation-duration: 0.9s; animation-delay: -0.2s; }
 .wrap-card [data-wrap-grain-layer] { animation: grain-boil 0.5s steps(1, end) infinite; }
 /* A painting on a digest page steps down with the page's words when they are made to fit its paper (wrap-story.tsx
    useFitted): its picture is sized by its column's width, not by the words, so alone it stayed full size and ran past
@@ -5253,12 +5253,12 @@ aside[data-side-on='window'][data-book-tint] {
 .wrap-card [data-wrap-stage] [data-wrap-drawing='painting'] > span { width: calc(100% * var(--wrap-fit, 1)); }
 @media (prefers-reduced-motion: reduce) {
   .wrap-card :is([data-wrap-drawing], [data-series-stamp], [data-series-spine], [data-series-turned], [data-series-figure],
-    [data-wrap-card-note], [data-wrap-passage], [data-wrap-lines-art], [data-wrap-brief], [data-series-film], [data-series-cassette],
+    [data-wrap-card-note], [data-wrap-passage], [data-wrap-lines-art],
     [data-series-receipt], [data-series-face], [data-wrap-tag-tile], [data-series-postmark], [data-series-calendar], [data-wrap-line]),
   .wrap-card [data-wrap-grain-layer] { animation: none; }
 }
 :root[data-motion='off'] .wrap-card :is([data-wrap-drawing], [data-series-stamp], [data-series-spine], [data-series-turned], [data-series-figure],
-  [data-wrap-card-note], [data-wrap-passage], [data-wrap-lines-art], [data-wrap-brief], [data-series-film], [data-series-cassette],
+  [data-wrap-card-note], [data-wrap-passage], [data-wrap-lines-art],
   [data-series-receipt], [data-series-face], [data-wrap-tag-tile], [data-series-postmark], [data-series-calendar], [data-wrap-line]),
 :root[data-motion='off'] .wrap-card [data-wrap-grain-layer] { animation: none; }
 

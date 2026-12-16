@@ -39,3 +39,18 @@ paper (grain.tsx, BUSY), so they sit as quietly on a card as the others.
   52910.webp   from 52910drsdl.jpg   soldiers in a smoky hall, dark wash
   65488.webp   from 65488drsdl.jpg   a feast in a colonnade, grey wash
   83402.webp   from 83402drsdl.jpg   the siege of a walled town, brown wash
+
+bewick/: four wood engravings by Thomas Bewick (1753 to 1828), printed under a
+thought of yours in a digest (components/haligtree/digest-reel.tsx). Cut by him
+for his own books and printed in "A Memoir of Thomas Bewick, written by
+himself" (Newcastle and London, 1862). In the public domain everywhere: the
+artist died in 1828 and the book came out in 1862. Taken from the plain scans in
+Project Gutenberg's copy, https://www.gutenberg.org/ebooks/60075 (public domain
+in the USA; Gutenberg claims no rights in the pictures, and neither its name
+nor its text is used). Each was made 1200px wide, its paper dropped out so only
+the ink is left, saved as webp; "-body" is the same shape filled in.
+
+  mill-and-punt.webp     images/i-vii.jpg   a man poling a punt past a watermill
+  goats-on-a-crag.webp   images/i236.jpg    two goats on a crag over a lake
+  rowing-home.webp       images/i286.jpg    two men in a rowing boat under a hill
+  marsden-rock.webp      images/i323.jpg    a man on the shore by Marsden Rock

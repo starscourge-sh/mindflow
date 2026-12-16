@@ -10,7 +10,8 @@ import { database } from './captures'
  * One row a postcard: its words, the day it was written, the day it arrives and the day you put it away. Never written
  * by Hal AI, never counted into a stat.
  */
-export interface FutureNote { id: string; body: string; writtenAt: string; arrivesOn: string; openedAt: string | null }
+export interface FutureNote { id: string; body: string; writtenAt: string; arrivesOn: string; openedAt: string | null; /** The issue it was written in, whose stamp it wears; none on a card from before 16 Dec. */ stamp: FutureStamp | null }
+export interface FutureStamp { period: 'week' | 'month' | 'year'; from: string; picture?: { src: string; title: string } }
 
 /** One side of a postcard holds this much; the card on the page is no bigger. */
 export const MOST_WORDS = 280
@@ -18,16 +19,17 @@ export const MOST_WORDS = 280
 export function registerFutureNotes(): void {
   const db = database()
   db.exec('create table if not exists future_notes (id text primary key, body text not null, written_at text not null, arrives_on text not null, opened_at text)')
-  const row = (one: { id: string; body: string; written_at: string; arrives_on: string; opened_at: string | null }): FutureNote =>
-    ({ id: one.id, body: one.body, writtenAt: one.written_at, arrivesOn: one.arrives_on, openedAt: one.opened_at })
+  try { db.exec('alter table future_notes add column stamp text') } catch { /* there already */ }
+  const row = (one: { id: string; body: string; written_at: string; arrives_on: string; opened_at: string | null; stamp: string | null }): FutureNote =>
+    ({ id: one.id, body: one.body, writtenAt: one.written_at, arrivesOn: one.arrives_on, openedAt: one.opened_at, stamp: one.stamp ? (JSON.parse(one.stamp) as FutureStamp) : null })
   // Every postcard, newest first: Home shows the ones that have arrived and are not put away.
   ipcMain.handle('haligtree:future:list', () =>
-    (db.prepare('select id, body, written_at, arrives_on, opened_at from future_notes order by written_at desc').all() as Parameters<typeof row>[0][]).map(row))
-  ipcMain.handle('haligtree:future:write', (_event, body: string, arrivesOn: string): string | null => {
+    (db.prepare('select id, body, written_at, arrives_on, opened_at, stamp from future_notes order by written_at desc').all() as Parameters<typeof row>[0][]).map(row))
+  ipcMain.handle('haligtree:future:write', (_event, body: string, arrivesOn: string, stamp?: FutureStamp): string | null => {
     const words = String(body ?? '').trim().slice(0, MOST_WORDS)
     if (!words || !/^\d{4}-\d{2}-\d{2}$/.test(String(arrivesOn))) return null
     const id = randomUUID()
-    db.prepare('insert into future_notes (id, body, written_at, arrives_on) values (?, ?, ?, ?)').run(id, words, new Date().toISOString(), arrivesOn)
+    db.prepare('insert into future_notes (id, body, written_at, arrives_on, stamp) values (?, ?, ?, ?, ?)').run(id, words, new Date().toISOString(), arrivesOn, stamp ? JSON.stringify(stamp) : null)
     return id
   })
   // Put away (and brought back, for Undo): the postcard stays in the book, only Home stops showing it.

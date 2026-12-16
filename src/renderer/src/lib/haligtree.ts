@@ -16,7 +16,7 @@ import type { GiphyMedia } from '../../../main/giphy'
 import type { Mood, Scene } from '../../../main/scenery'
 import type { LogEntry } from '../../../main/session-log'
 import type { Pin as GiphyPin, Settings } from '../../../main/haligtree'
-import type { FutureNote } from '../../../main/future-notes'
+import type { FutureNote, FutureStamp } from '../../../main/future-notes'
 import { wearBarHidden } from './bar-hidden'
 export type { GiphyMedia, GiphyPin, LogEntry, MomentKind, Mood, Scene, Settings }
 
@@ -453,7 +453,7 @@ export const haligtree = {
   goalSteps: (id: string) => call<{ id: string; title: string; status: 'open' | 'done'; dueAt: string | null; spanEnd: string | null }[]>('goal:steps', id),
   /** A message to future you (main/future-notes.ts): written at the end of a digest, laid at the top of Home the day it arrives. */
   futureNotes: () => call<FutureNote[]>('future:list'),
-  writeFutureNote: (body: string, arrivesOn: string) => call<string | null>('future:write', body, arrivesOn),
+  writeFutureNote: (body: string, arrivesOn: string, stamp: FutureStamp) => call<string | null>('future:write', body, arrivesOn, stamp),
   putAwayFutureNote: (id: string, away = true) => call('future:put-away', id, away),
   recallFutureNote: (id: string) => call('future:recall', id),
   newGoal: (title: string, target: string | null, from?: string | null, why?: string | null) => call<string | null>('goal:new', title, target, from, why),
