@@ -14,17 +14,21 @@
   --cs-floor: color-mix(in oklab, var(--cs-shell) 20%, black);
   --cs-hole: color-mix(in oklab, var(--background) 72%, black);
   /* Paper and ink: the label's ground, its type, the drawing's ink and the band behind the window. */
-  --cs-paper: oklch(from var(--cs-accent) 0.94 0.03 h);
-  --cs-ink: oklch(from var(--cs-accent) 0.24 0.04 h);
+  --cs-paper: var(--cs-cream);
+  --cs-ink: oklch(from var(--cs-accent) 0.22 0.03 h);
   --cs-label: var(--cs-paper);
   --cs-type: var(--cs-ink);
   --cs-print: var(--cs-ink);
   --cs-band: oklch(from var(--cs-accent) 0.78 min(c, 0.14) h);
   /* What is inside: the pale hubs, the pad's felt, the wound tape. */
-  --cs-hub: oklch(from var(--cs-accent) 0.9 0.015 h);
-  --cs-felt: oklch(from var(--cs-accent) 0.86 0.02 h);
-  --cs-tape: oklch(from var(--cs-accent) 0.23 0.035 h);
-  /* Metal keeps its own colour in any book: the screws' steel, and the pad's spring, which is copper. */
+  --cs-hub: color-mix(in oklab, var(--cs-cream) 90%, black);
+  --cs-felt: color-mix(in oklab, var(--cs-cream) 84%, black);
+  --cs-tape: var(--cs-oxide);
+  /* Some things keep their own colour in any book, as the things themselves do: label paper is cream, never a tint
+     of the accent (a blue accent made the whole tape cold beside a warm page); wound tape is the brown-black of its
+     oxide; the screws are steel, the pad's spring copper. */
+  --cs-cream: oklch(0.935 0.028 88);
+  --cs-oxide: oklch(0.2 0.025 55);
   --cs-steel: color-mix(in oklab, white 66%, black);
   --cs-copper: oklch(0.68 0.11 58);
   position: relative;
@@ -39,6 +43,8 @@
 .files-tape[data-tone='1'] {
   --cs-label: oklch(from var(--cs-accent) 0.82 min(c, 0.12) h);
   --cs-band: var(--cs-paper);
+  /* On the cream band the drawing prints in the accent's own dark ink: black ink on cream turned a dense drawing to grey mud. */
+  --cs-print: oklch(from var(--cs-accent) 0.42 min(c, 0.1) h);
 }
 .files-tape[data-tone='2'] {
   --cs-label: oklch(from var(--cs-accent) 0.36 min(c, 0.09) h);
@@ -98,6 +104,12 @@
 /* Smaller, its parts leave in a planned order, never turning to mush: under 300px across the small print and the
    scale's figures; under 120px the typed row, the scale's ticks, the pad and the moulded mark; under 90px the screws'
    slots, the grain and the print. */
+/* The grain, the scuffs, the dust and the paper's fibre are for a tape seen close: under 200px they would only be noise. */
+@container (max-width: 199px) {
+  .cs-grain {
+    display: none;
+  }
+}
 @container (max-width: 299px) {
   .cs-fine {
     display: none;
@@ -114,15 +126,16 @@
   }
 }
 
-/* The tapes on "All": lying one on another, each further back higher by a strip of its own label, each turned a hair
-   its own way, as tapes in a pile never lie quite straight (files-shelves.tsx, Pile). Pointed at, the top one alone
+/* The tapes on "All": lying one on another, each further back a little smaller and higher by the strip of its label
+   that holds its name, whole (never half a name), each turned a hair its own way and throwing its own shadow on the
+   one below (files-shelves.tsx, Pile). Pointed at, the top one alone
    is picked up (above); the ones under it stay where their weight keeps them. */
 .files-crate-sleeve {
   position: absolute;
   left: 50%;
   width: 78%;
   transform-origin: 50% 100%;
-  transform: translate(calc(-50% + var(--crate-x)), var(--crate-y)) rotate(var(--crate-r));
+  transform: translate(calc(-50% + var(--crate-x)), var(--crate-y)) rotate(var(--crate-r)) scale(var(--crate-s, 1));
 }
 /* A recording's face elsewhere (a table, a frost): the tape alone, centred in its frame. */
 .files-tape-face {

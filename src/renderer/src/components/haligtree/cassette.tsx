@@ -38,11 +38,21 @@ const FOOT = 'M56 154.5H264L279 203H41Z'
 const LEFT = 90
 const RIGHT = 230
 const HUBS = 91
-/** A spool with no tape on it, and one holding an hour, in the drawing's units (a real hub is 22mm across, a full spool about 50mm, the shell 100mm). */
-const BARE = 35
-const FULL = 79
-/** A tape runs at 4.76cm a second: in the drawing's units, where the shell is 320 across. */
-const SPEED = 152
+/**
+ * A spool with no tape on it, and one holding an hour, in the drawing's units. Drawn at a little over half their true
+ * size against the shell (a real hub is 22mm across in a 100mm shell), so the wound tape shows round the hub inside
+ * the window as it does through a clear shell; the tape's speed is scaled with them, so the hubs turn as fast as
+ * real ones do.
+ */
+const BARE = 20
+const FULL = 46
+/** A tape runs at 4.76cm a second: in the spools' own scale. */
+const SPEED = 84
+/** The clear pane over the reels. */
+const PANE = { x: 69, y: 68, width: 182, height: 46, rx: 6.5 }
+/** A ring, for a wheel with a hole through it. */
+const ring = (cx: number, cy: number, out: number, inn: number): string =>
+  `M${cx - out} ${cy}a${out} ${out} 0 1 0 ${out * 2} 0a${out} ${out} 0 1 0 ${-out * 2} 0ZM${cx - inn} ${cy}a${inn} ${inn} 0 1 0 ${inn * 2} 0a${inn} ${inn} 0 1 0 ${-inn * 2} 0Z`
 /** How long the reels take to follow the tape, in seconds: they have weight, so they come up to speed and coast. */
 const LAG = 0.28
 const DEG = 180 / Math.PI
@@ -76,17 +86,22 @@ const setName = (name: string): { size: number; lines: string[]; rows: number[] 
   return { size: 11, lines, rows: [21.5, 32.5, 43.5] }
 }
 
+/** The drawings a label is printed with: all but one, a sheet of small studies that prints as scratches at a label's size (read on the 24-tape sheet, 16 Dec). */
+const PRINTS = DRAWINGS.filter((one) => one.id !== 'drawing:44549.webp')
+
 /** The reels kept running, frame by frame, only while there is something to move. */
 function Running({ step }: { step: (seconds: number) => void }): null {
   useAnimationFrame((_, delta) => step(Math.min(delta, 64) / 1000))
   return null
 }
 
-export function Cassette({ title, side = 'A', day, length, notes = [], seed, fill = 0.5, seconds, turning = false, played, words = true, label, className = '', style }: {
+export function Cassette({ title, side = 'A', stamp, day, length, notes = [], seed, fill = 0.5, seconds, turning = false, played, words = true, label, className = '', style }: {
   /** Printed on the label, whole. */
   title: string
-  /** Its side: on the label's tab, and moulded into the shell as its number. */
+  /** Its side, the tape's own mark: on the label's tab, and moulded into the shell as its number. */
   side?: 'A' | 'B'
+  /** Typed at the left of the row under its name: a true word about when it was made (its weekday). Left out, the row holds the day alone. */
+  stamp?: string
   /** The day it was recorded, typed under its name. */
   day?: string
   /** How long it runs, printed large at the label's foot as a tape's length is. */
@@ -111,7 +126,7 @@ export function Cassette({ title, side = 'A', day, length, notes = [], seed, fil
   style?: CSSProperties
 }): React.JSX.Element {
   const id = useId().replace(/:/g, '')
-  const art = seed ? DRAWINGS[spreadPick('tape', seed, DRAWINGS.length)] : null
+  const art = seed ? PRINTS[spreadPick('tape', seed, PRINTS.length)] : null
   // Decoded before it is drawn, as every paper drawing is (grain.tsx, PaperFill).
   useDecoded(art?.url)
   const held = Math.min(1, Math.max(0, fill))
@@ -161,41 +176,45 @@ export function Cassette({ title, side = 'A', day, length, notes = [], seed, fil
   const key = art?.busy ? [2.5, 1.72] : [2.9, 2.4]
   const row = `${(-0.2126 * key[0]).toFixed(3)} ${(-0.7152 * key[0]).toFixed(3)} ${(-0.0722 * key[0]).toFixed(3)} 0 ${key[1]}`
 
-  /** A hub in its well: a pale moulded ring, a groove round it, six lugs pointing into the hole the drive goes in. */
+  /**
+   * A hub, as the photographs show one: a pale moulded wheel with thickness (its lower right edge in its own shade,
+   * its upper left catching the light), a hole you look into, six teeth standing in from its wall, and the shadow it
+   * throws on the tape wound round it. Only the wheel and its teeth turn; the light stays where it is.
+   */
   const hub = (cx: number, turn: MotionValue<number>, which: string): React.JSX.Element => (
     <g>
-      <circle cx={cx} cy={HUBS} r="20.4" style={paint('deep')} />
-      <motion.g data-cs-hub={which} style={{ rotate: turn, originX: `${cx}px`, originY: `${HUBS}px`, transformBox: 'view-box' }}>
-        <circle cx={cx} cy={HUBS} r="19.4" style={paint('hub')} />
-        <circle cx={cx} cy={HUBS} r="19.4" fill={`url(#${id}-dome)`} />
-        {/* Its moulded ridges, each a fine dark line with the light caught under it. */}
-        {[18.2, 16.8, 15.4].map((r) => (
-          <g key={r} className="cs-detail">
-            <circle cx={cx} cy={HUBS} r={r} fill="none" stroke="black" strokeOpacity="0.2" strokeWidth="0.5" />
-            <circle cx={cx} cy={HUBS} r={r - 0.55} fill="none" stroke="white" strokeOpacity="0.55" strokeWidth="0.4" />
-          </g>
-        ))}
-        <circle cx={cx} cy={HUBS} r="13.4" fill="black" opacity="0.3" />
-        <circle cx={cx} cy={HUBS} r="12.2" style={paint('hole')} />
-        <circle cx={cx} cy={HUBS} r="12.2" fill={`url(#${id}-well)`} />
-        {[0, 60, 120, 180, 240, 300].map((a) => (
-          <g key={a} transform={`rotate(${a} ${cx} ${HUBS})`}>
-            <path d={`M${cx - 1.7} ${HUBS - 12.9}h3.4l-.4 3.9h-2.6Z`} style={paint('hub')} />
-            <path className="cs-detail" d={`M${cx - 1.7} ${HUBS - 12.9}h3.4l-.4 3.9h-2.6Z`} fill="black" opacity="0.14" />
-          </g>
-        ))}
-      </motion.g>
-      {/* The well's wall: in shade along the top left, where the one light cannot reach. */}
-      <circle cx={cx} cy={HUBS} r="20" fill="none" stroke={`url(#${id}-sunk)`} strokeWidth="1.4" />
+      <circle cx={cx + 1.3} cy={HUBS + 2} r="21" fill={`url(#${id}-cast)`} />
+      <circle cx={cx} cy={HUBS} r="11.4" style={paint('hole')} />
+      <circle cx={cx} cy={HUBS} r="11.4" fill={`url(#${id}-well)`} />
+      <g filter={`url(#${id}-thick)`}>
+        <motion.g data-cs-hub={which} style={{ rotate: turn, originX: `${cx}px`, originY: `${HUBS}px`, transformBox: 'view-box' }}>
+          <path fillRule="evenodd" d={ring(cx, HUBS, 17.6, 10.8)} style={paint('hub')} />
+          {[0, 60, 120, 180, 240, 300].map((a) => (
+            <path key={a} transform={`rotate(${a} ${cx} ${HUBS})`} d={`M${cx - 1.9} ${HUBS - 11.2}h3.8l-.5 4h-2.8Z`} style={paint('hub')} />
+          ))}
+        </motion.g>
+      </g>
+      {/* The light on the wheel's face, its two moulded ridges, the wall of its hole and its outer edge. */}
+      <path fillRule="evenodd" d={ring(cx, HUBS, 17.6, 10.8)} fill={`url(#${id}-dome)`} />
+      {[15.6, 13.4].map((r) => (
+        <g key={r} className="cs-detail">
+          <circle cx={cx} cy={HUBS} r={r} fill="none" stroke="black" strokeOpacity="0.22" strokeWidth="0.5" />
+          <circle cx={cx} cy={HUBS} r={r - 0.55} fill="none" stroke="white" strokeOpacity="0.6" strokeWidth="0.4" />
+        </g>
+      ))}
+      <circle cx={cx} cy={HUBS} r="11.3" fill="none" stroke={`url(#${id}-sunk)`} strokeWidth="1.3" />
+      <circle cx={cx} cy={HUBS} r="17.4" fill="none" stroke={`url(#${id}-raised)`} strokeWidth="0.7" />
     </g>
   )
-  /** A cross-head screw down in its well, each turned its own way, as screws driven home never line up. */
-  const screw = (x: number, y: number, turned: number): React.JSX.Element => (
+  /** A cross-head screw down in its boss, each turned its own way, as screws driven home never line up; one of them sits square to the light and catches it. */
+  const screw = (x: number, y: number, turned: number, lit = false): React.JSX.Element => (
     <g key={`${x} ${y}`}>
+      <circle className="cs-detail" cx={x} cy={y} r="6.5" fill="none" stroke="white" strokeOpacity="0.1" strokeWidth="0.5" />
       <circle cx={x} cy={y} r="5.1" style={paint('deep')} />
       <circle cx={x} cy={y} r="5.1" fill="none" stroke={`url(#${id}-sunk)`} strokeWidth="1" />
       <circle cx={x} cy={y} r="3.9" style={paint('steel')} />
       <circle cx={x} cy={y} r="3.9" fill={`url(#${id}-dome)`} />
+      {lit ? <circle cx={x} cy={y} r="3.9" fill="white" opacity="0.5" /> : <circle cx={x} cy={y} r="3.9" fill="black" opacity="0.22" />}
       <g className="cs-detail" transform={`rotate(${turned} ${x} ${y})`}>
         <path d={`M${x - 2.6} ${y}H${x + 2.6}M${x} ${y - 2.6}V${y + 2.6}`} stroke="black" strokeOpacity="0.72" strokeWidth="1.05" strokeLinecap="round" />
         <path d={`M${x - 2.4} ${y + 0.55}H${x + 2.4}`} stroke="white" strokeOpacity="0.35" strokeWidth="0.3" />
@@ -216,7 +235,7 @@ export function Cassette({ title, side = 'A', day, length, notes = [], seed, fil
       <defs>
         <clipPath id={`${id}-body`}><path d={BODY} /></clipPath>
         <clipPath id={`${id}-label`}><path d={LABEL} /></clipPath>
-        <clipPath id={`${id}-pane`}><rect x="113" y="70.5" width="94" height="34" rx="2.2" /></clipPath>
+        <clipPath id={`${id}-pane`}><rect {...PANE} /></clipPath>
         {/* The one light, from the top left: what it does to a face, an edge standing up, an edge sunk, and a dome. */}
         <linearGradient id={`${id}-light`} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="white" stopOpacity="0.13" />
@@ -268,9 +287,31 @@ export function Cassette({ title, side = 'A', day, length, notes = [], seed, fil
           <stop offset="0.6" stopColor="white" stopOpacity="0" />
           <stop offset="1" stopColor="black" stopOpacity="0.25" />
         </linearGradient>
-        <pattern id={`${id}-grain`} width="80" height="80" patternUnits="userSpaceOnUse">
-          <image href={NOISE.slice(5, -2)} width="80" height="80" />
+        <pattern id={`${id}-grain`} width="56" height="56" patternUnits="userSpaceOnUse">
+          <image href={NOISE.slice(5, -2)} width="56" height="56" />
         </pattern>
+        {/* Ink never lies evenly on paper: the paper shows through it in specks. */}
+        <mask id={`${id}-thin`} maskUnits="userSpaceOnUse" x="13" y="11.5" width="294" height="137">
+          <rect x="13" y="11.5" width="294" height="137" fill={`url(#${id}-grain)`} />
+        </mask>
+        {/* What the hub throws on the tape wound round it. */}
+        <radialGradient id={`${id}-cast`}>
+          <stop offset="0.7" stopColor="black" stopOpacity="0.6" />
+          <stop offset="1" stopColor="black" stopOpacity="0" />
+        </radialGradient>
+        {/* A wheel's thickness under the one light: its lower right edge in its own shade, its upper left edge lit. The light stays put as the wheel turns. */}
+        <filter id={`${id}-thick`} x="-20%" y="-20%" width="140%" height="140%">
+          <feOffset in="SourceAlpha" dx="0.8" dy="1.2" result="low" />
+          <feComponentTransfer in="low" result="shade"><feFuncA type="linear" slope="0.62" /></feComponentTransfer>
+          <feOffset in="SourceAlpha" dx="-0.35" dy="-0.5" result="high" />
+          <feColorMatrix in="high" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.75 0" result="lit" />
+          <feMerge><feMergeNode in="shade" /><feMergeNode in="lit" /><feMergeNode in="SourceGraphic" /></feMerge>
+        </filter>
+        {/* The plate's lip standing over the pane: its shade falls on what lies under the top edge. */}
+        <linearGradient id={`${id}-lip`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="black" stopOpacity="0.6" />
+          <stop offset="0.2" stopColor="black" stopOpacity="0" />
+        </linearGradient>
         {art && (
           <>
             {/* The drawing as a printing plate: its lines kept, its paper dropped, so the label's ink prints only the lines. */}
@@ -290,7 +331,7 @@ export function Cassette({ title, side = 'A', day, length, notes = [], seed, fil
       {/* The shell: moulded charcoal, its grain, the one light across it. */}
       <path d={BODY} style={paint('shell')} />
       <g clipPath={`url(#${id}-body)`}>
-        <rect className="cs-detail" width="320" height="206" fill={`url(#${id}-grain)`} opacity="0.3" />
+        <rect className="cs-grain" width="320" height="206" fill={`url(#${id}-grain)`} opacity="0.55" />
         <rect width="320" height="206" fill={`url(#${id}-light)`} />
         <rect width="320" height="206" fill={`url(#${id}-sheen)`} />
         {/* The top edge's step, and the two tabs a recording is locked by. */}
@@ -303,7 +344,9 @@ export function Cassette({ title, side = 'A', day, length, notes = [], seed, fil
             <path d={`M${x} 5.3H${x + 15}`} stroke="white" strokeOpacity="0.22" strokeWidth="0.45" />
           </g>
         ))}
-        {/* The moulded step inside its edge. */}
+        {/* Its outer wall, seen as two lines close together, and the moulded step inside it. */}
+        <rect className="cs-detail" x="2.9" y="2.3" width="314.2" height="199.4" rx="6.6" fill="none" stroke="black" strokeOpacity="0.38" strokeWidth="0.5" />
+        <rect className="cs-detail" x="3.5" y="2.9" width="313" height="198.2" rx="6.2" fill="none" stroke={`url(#${id}-raised)`} strokeOpacity="0.4" strokeWidth="0.45" />
         <rect x="6.6" y="4.4" width="306.8" height="195" rx="5.4" fill="none" stroke="black" strokeOpacity="0.4" strokeWidth="0.8" />
         <rect x="7.4" y="5.2" width="305.2" height="193.4" rx="4.8" fill="none" stroke={`url(#${id}-raised)`} strokeOpacity="0.5" strokeWidth="0.6" />
         {/* The foot the heads reach in under: raised, its top edge lit, its right slope in shade. */}
@@ -331,7 +374,15 @@ export function Cassette({ title, side = 'A', day, length, notes = [], seed, fil
           </g>
         )}
         {/* A few fine scratches, where it has been slid in and out of a deck. */}
-        <path className="cs-detail" d="M22 160l31 9M262 158l24-5M30 176l14 2M270 186l19 4" stroke="white" strokeOpacity="0.055" strokeWidth="0.35" />
+        <g className="cs-grain" fill="none" stroke="white" strokeLinecap="round">
+          <path d="M22 160l31 9M262 158l24-5M30 176l14 2M270 186l19 4M70 163l42 3M196 170l33-7M92 196l25-3M286 20l14 26M8 60l3 38M311 96l-2 44" strokeOpacity="0.07" strokeWidth="0.35" />
+          <path d="M60 172q40 9 92 4M176 160q34 12 70 6M14 150q6 22 20 40M250 196l40-9" strokeOpacity="0.045" strokeWidth="0.3" />
+          <path d="M128 158l9 1M214 176l6-2M48 190l5 1M300 150l4 6" strokeOpacity="0.16" strokeWidth="0.3" />
+        </g>
+        {/* Dust, as lies on anything left on a desk. */}
+        <g className="cs-grain" fill="white" fillOpacity="0.22">
+          {[[36, 166, 0.45], [64, 181, 0.3], [97, 160, 0.35], [131, 176, 0.3], [172, 190, 0.4], [189, 158, 0.3], [226, 171, 0.45], [251, 163, 0.3], [283, 191, 0.35], [303, 141, 0.3], [9, 118, 0.35], [15, 72, 0.3], [312, 62, 0.4], [150, 5, 0.3], [222, 6, 0.3], [58, 199, 0.35]].map(([x, y, r]) => <circle key={`${x} ${y}`} cx={x} cy={y} r={r} />)}
+        </g>
       </g>
 
       {/* The label's recess, its near walls in shade. */}
@@ -343,11 +394,10 @@ export function Cassette({ title, side = 'A', day, length, notes = [], seed, fil
         {art && (
           <g className="cs-detail" mask={`url(#${id}-print)`}>
             <rect x="13" y="12" width="294" height="50" style={paint('print')} opacity="0.22" />
-            <rect x="13" y="62" width="294" height="64" style={paint('print')} opacity="0.86" />
+            <rect x="13" y="62" width="294" height="64" style={paint('print')} opacity="0.8" />
             <rect x="13" y="126" width="294" height="22" style={paint('print')} opacity="0.22" />
           </g>
         )}
-        <rect className="cs-detail" x="13" y="12" width="294" height="136" fill={`url(#${id}-grain)`} opacity="0.2" />
         {/* The band's printed edges, and the printed line round the label. */}
         <path d="M13 62H307M13 126H307" style={line('type')} strokeOpacity="0.55" strokeWidth="0.5" />
         <path className="cs-mid" d={KEYLINE} fill="none" style={line('type')} strokeOpacity="0.6" strokeWidth="0.45" />
@@ -363,7 +413,7 @@ export function Cassette({ title, side = 'A', day, length, notes = [], seed, fil
               ))}
             </text>
             <g className="cs-mid" fontSize="9.4" letterSpacing="0.9" style={{ ...paint('type'), fontFamily: 'var(--mf-mono)' }}>
-              <text data-cs-side="" x="21" y="57.6">{`SIDE ${side}`}</text>
+              {stamp && <text data-cs-stamp="" x="21" y="57.6">{stamp.toUpperCase()}</text>}
               {day && <text data-cs-day="" x="299" y="57.6" textAnchor="end">{day.toUpperCase()}</text>}
             </g>
             {length && <text data-cs-length="" x="21" y="142.6" fontSize="17.5" fontWeight="700" letterSpacing="0.6" style={{ ...paint('type'), fontFamily: 'var(--mf-mono)' }}>{length}</text>}
@@ -376,54 +426,70 @@ export function Cassette({ title, side = 'A', day, length, notes = [], seed, fil
         ) : (
           <path d="M46 29H299M21 46.5H299" style={line('type')} strokeOpacity="0.5" strokeWidth="0.6" />
         )}
+        {/* The paper through the ink, in specks, over the band and the type alike; then its fibre, a few short hairs of it. */}
+        <rect className="cs-detail" x="13" y="12" width="294" height="136" style={paint('label')} opacity="0.2" mask={`url(#${id}-thin)`} />
+        <rect className="cs-grain" x="13" y="12" width="294" height="136" fill={`url(#${id}-grain)`} opacity="0.3" />
+        <path className="cs-grain" d="M52 20q3 1 5-.5M118 51q2 1.5 4.5 .5M204 17q2-1 4 .4M262 40q1.5 2 4 1.500M36 133q2 1 4-.6M148 137q2.5-.8 4 .9M236 131q2 1.3 4.5 .2M284 54q1 2 3 2.200M88 34q2-1.2 4-.2M172 128q1.5 1.5 3.5 1" fill="none" style={line('print')} strokeOpacity="0.16" strokeWidth="0.25" />
         {/* The same light on the paper as on the shell. */}
         <rect x="13" y="12" width="294" height="136" fill={`url(#${id}-light)`} opacity="0.6" />
         <rect className="cs-detail" x="13" y="12" width="294" height="136" fill={`url(#${id}-sheen)`} />
         {/* The recess's shade on the paper along its top and left, where the label lies below the shell's face. */}
-        <path d={LABEL} fill="none" stroke={`url(#${id}-sunk)`} strokeWidth="1.6" strokeOpacity="0.5" />
+        <path d={LABEL} fill="none" stroke={`url(#${id}-sunk)`} strokeWidth="1.4" strokeOpacity="0.3" />
+        {/* The paper's cut edge, lit where it faces the light. */}
+        <path className="cs-detail" d="M13.9 148V22.700L24.2 12.400H296" fill="none" stroke="white" strokeOpacity="0.5" strokeWidth="0.4" />
       </g>
+      {/* The label stands a paper's thickness off the recess: a hairline of its own shade along its lower and right edges. */}
+      <path d="M14.5 148.500H306.900V23.4" fill="none" stroke="black" strokeOpacity="0.62" strokeWidth="0.9" />
       <path d={RECESS} fill="none" stroke={`url(#${id}-sunk)`} strokeWidth="0.9" />
 
-      {/* The window: a dark plate let into the label, its shadow on the paper, two wells for the hubs, a clear pane between. */}
-      <rect x="68.4" y="69.6" width="186" height="47" rx="6" fill="black" opacity="0.32" />
-      <rect x="67" y="67.5" width="186" height="47" rx="6" style={paint('plate')} />
-      <rect x="67" y="67.5" width="186" height="47" rx="6" fill={`url(#${id}-light)`} />
-      <rect x="67.4" y="67.9" width="185.2" height="46.2" rx="5.6" fill="none" stroke={`url(#${id}-raised)`} strokeWidth="0.9" />
-      {hub(LEFT, leftTurn, 'supply')}
-      {hub(RIGHT, rightTurn, 'takeup')}
-      <rect x="113" y="70.5" width="94" height="34" rx="2.2" style={paint('floor')} />
+      {/* The window: a dark plate let into the label, its shadow on the paper, and in it one clear pane over both reels. */}
+      <rect x="64.6" y="66" width="194" height="55" rx="9" fill="black" opacity="0.34" />
+      <rect x="63" y="63.5" width="194" height="55" rx="9" style={paint('plate')} />
+      <rect x="63" y="63.5" width="194" height="55" rx="9" fill={`url(#${id}-light)`} />
+      <rect x="63.4" y="63.9" width="193.2" height="54.2" rx="8.6" fill="none" stroke={`url(#${id}-raised)`} strokeWidth="0.9" />
+      <rect {...PANE} style={paint('floor')} />
       <g clipPath={`url(#${id}-pane)`}>
+        {/* The slip sheet the reels ride on, seen between them. */}
+        <rect x="118" y="68" width="84" height="46" fill="white" opacity="0.035" />
         {([[LEFT, leftSpool, 'l', 'supply'], [RIGHT, rightSpool, 'r', 'takeup']] as const).map(([cx, spool, at, which]) => (
           <g key={at}>
+            {/* The wound tape: a dark disc, the shade its edge throws on the sheet, its turns as a fine sheen, and the thin line of light its edge catches. */}
+            <motion.circle cx={cx + 1.4} cy={HUBS + 2} r={spool} fill="black" opacity="0.5" />
             <motion.circle data-cs-spool={which} cx={cx} cy={HUBS} r={spool} style={paint('tape')} />
             <motion.circle cx={cx} cy={HUBS} r={spool} fill={`url(#${id}-wound-${at})`} />
             <motion.circle cx={cx} cy={HUBS} r={spool} fill={`url(#${id}-gloss)`} />
-            <motion.circle cx={cx} cy={HUBS} r={spool} fill="none" stroke="white" strokeOpacity="0.28" strokeWidth="0.5" />
+            <motion.circle cx={cx} cy={HUBS} r={spool} fill="none" stroke={`url(#${id}-raised)`} strokeWidth="0.8" />
           </g>
         ))}
+        {hub(LEFT, leftTurn, 'supply')}
+        {hub(RIGHT, rightTurn, 'takeup')}
         {/* The scale printed on the pane: how much tape is left, as its figures say on a real one. */}
         <g className="cs-mid">
           {Array.from({ length: 21 }, (_, at) => (
-            <path key={at} d={`M${120 + at * 4} 80.2v${at % 5 ? 1.7 : 3}`} stroke="white" strokeOpacity="0.8" strokeWidth="0.5" />
+            <path key={at} d={`M${120 + at * 4} 71v${at % 5 ? 1.7 : 3}`} stroke="white" strokeOpacity="0.8" strokeWidth="0.5" />
           ))}
         </g>
         {words && (
-          <g className="cs-fine" fontSize="4.6" fill="white" fillOpacity="0.85" textAnchor="middle" style={{ fontFamily: 'var(--mf-mono)' }}>
-            <text x="122.5" y="78">100</text>
-            <text x="160" y="78">50</text>
-            <text x="199" y="78">0</text>
+          <g className="cs-fine" fontSize="4.4" fill="white" fillOpacity="0.85" textAnchor="middle" style={{ fontFamily: 'var(--mf-mono)' }}>
+            <text x="122.5" y="79">100</text>
+            <text x="160" y="79">50</text>
+            <text x="199" y="79">0</text>
           </g>
         )}
-        <rect x="113" y="70.5" width="94" height="34" fill={`url(#${id}-glass)`} />
-        <path className="cs-detail" d="M128 70.5h17l-11 34h-17Z" fill="white" opacity="0.07" />
+        {/* The clear plastic over it all: the lip's shade under its top edge, and two straight reflections lying across it. */}
+        <rect {...PANE} fill={`url(#${id}-lip)`} />
+        <rect {...PANE} fill={`url(#${id}-glass)`} />
+        <path d="M104 68h30l-15 46h-30Z" fill="white" opacity="0.1" />
+        <path className="cs-detail" d="M140 68h7l-15 46h-7ZM218 68h3l-15 46h-3Z" fill="white" opacity="0.07" />
+        <path className="cs-detail" d="M76 69.300H244" stroke="white" strokeOpacity="0.3" strokeWidth="0.4" />
       </g>
-      <rect x="113" y="70.5" width="94" height="34" rx="2.2" fill="none" stroke={`url(#${id}-sunk)`} strokeWidth="1" />
+      <rect {...PANE} fill="none" stroke={`url(#${id}-sunk)`} strokeWidth="1.3" />
 
       {/* Its rim: the moulded edge lit along the top and left, in shade under its foot, worn pale in places. */}
       <path d={BODY} fill="none" stroke="black" strokeOpacity="0.5" strokeWidth="0.7" />
       <path d={BODY} fill="none" stroke={`url(#${id}-raised)`} strokeWidth="1.3" clipPath={`url(#${id}-body)`} />
       <path className="cs-detail" d={BODY} fill="none" stroke="white" strokeOpacity="0.3" strokeWidth="0.6" strokeDasharray="1.6 9 3.4 17 0.9 6 2.2 23" clipPath={`url(#${id}-body)`} />
-      {[screw(9.6, 9.8, 14), screw(310.4, 9.8, -31), screw(9.6, 193.4, 52), screw(310.4, 193.4, -9), screw(160, 165, 27)]}
+      {[screw(9.6, 9.8, 14), screw(310.4, 9.8, 0, true), screw(9.6, 193.4, 52), screw(310.4, 193.4, -9), screw(160, 165, 27)]}
     </svg>
   )
 }

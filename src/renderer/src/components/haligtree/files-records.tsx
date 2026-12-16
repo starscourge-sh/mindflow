@@ -25,6 +25,7 @@ const hashOf = (text: string): number => {
 const fullness = (seconds?: number | null): number => (seconds ? Math.min(1, Math.log1p(seconds / 60) / Math.log1p(60)) : 0.3)
 
 const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+const WEEKDAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long' })
 
 /** What a recording is called on its tape: its own name, else its meeting's (the note it is in). */
 const tapeName = (one: Media): string => {
@@ -58,7 +59,7 @@ export function Tape({ one, playing = false, played, front = false, size = 'larg
   const notes = [[one.size ? bytes(one.size) : '', kind].filter(Boolean).join(' · '), kept && kept !== name ? `Kept in “${kept}”` : ''].filter(Boolean)
   return (
     <span data-tape="" data-tone={hashOf(one.src) % 3} data-playing={playing || undefined} data-front={front || undefined} data-size={size} className={`files-tape ${className}`} style={style}>
-      <Cassette title={name} day={day} length={length} notes={notes} seed={one.src} words={size === 'large'} fill={fullness(one.seconds)} seconds={one.seconds} turning={playing} played={played}
+      <Cassette title={name} stamp={one.at ? WEEKDAY.format(new Date(one.at)) : undefined} day={day} length={length} notes={notes} seed={one.src} words={size === 'large'} fill={fullness(one.seconds)} seconds={one.seconds} turning={playing} played={played}
         label={[`${name}, a recording`, day, length].filter(Boolean).join(', ')} className={one.private ? 'private-text' : ''} />
     </span>
   )

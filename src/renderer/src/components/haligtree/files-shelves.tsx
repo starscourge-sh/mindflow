@@ -148,6 +148,12 @@ const stackOf = (shelf: Shelf, files: Media[]): Media[] => {
 }
 
 /**
+ * How the tapes in the Audio pile lie, front first: each one further back is a little smaller and higher by just the
+ * strip of its label that holds its name (under a quarter of its own height, down to the rule under the name), so a name shows whole or not at all.
+ */
+const BACK = [{ y: 0, s: 1 }, { y: 27, s: 0.95 }, { y: 52.8, s: 0.9 }, { y: 77.4, s: 0.85 }]
+
+/**
  * One kind as the thing it is, standing in a frosted glass pocket: pictures as a loose pile of mounted prints (a film as a frame of film among them); recordings as clear cassettes
  * lying one on another; documents as a small sheaf. Their feet go down into the pocket, a pane of clear glass with a
  * soft frost, the things seen through it blurred (a filter on a copy of them, never a backdrop blur) and sharp above
@@ -161,7 +167,7 @@ export function Pile({ shelf, files, onOpen }: { shelf: (typeof SHELVES)[number]
   const things = shelf.id === 'audio' ? (
     top.map((one, at) => (
       <Tape key={one.src} one={one} className="files-crate-sleeve" front={at === top.length - 1}
-        style={{ '--crate-y': `${-(top.length - 1 - at) * 19}%`, '--crate-x': `${[0, -3, 4, -2][(top.length - 1 - at) % 4]}%`, '--crate-r': `${[0, -1.5, 2, -2.5][(top.length - 1 - at) % 4]}deg`, bottom: '3%', zIndex: at } as React.CSSProperties} />
+        style={{ '--crate-y': `${-BACK[(top.length - 1 - at) % BACK.length].y}%`, '--crate-s': BACK[(top.length - 1 - at) % BACK.length].s, '--crate-x': `${[0, -1.5, 1.8, -1][(top.length - 1 - at) % 4]}%`, '--crate-r': `${[0, -0.5, 0.6, -0.4][(top.length - 1 - at) % 4]}deg`, bottom: '3%', zIndex: at } as React.CSSProperties} />
     ))
   ) : shelf.id === 'picture' ? (
     top.map((one, at) => {
