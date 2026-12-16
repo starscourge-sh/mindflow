@@ -55,6 +55,8 @@ export function FitWords({ sizes, ease = 0.72, of, className, style, room, child
         const last = at === all.length - 1
         if (last || (text.offsetHeight <= tall * ease && whole())) break
       }
+      // The line the words ended up on, for a room that rules its paper under them (main.css, .mf-poster-lines).
+      box.style.setProperty('--line', getComputedStyle(text).lineHeight)
       setOver(text.offsetHeight > tall + 0.5)
     }
     fit()

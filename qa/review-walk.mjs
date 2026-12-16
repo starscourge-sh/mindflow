@@ -162,14 +162,14 @@ try {
         if (!edge.width || edge.bottom < 0 || edge.top > innerHeight) continue
         const words = face.querySelector('[data-poster-question], [data-poster-answer]')
         const room = words?.closest('[data-fit-room]')
-        const foot = face.querySelector('[data-poster-foot]')?.getBoundingClientRect()
+        const head = face.querySelector('[data-poster-head]').getBoundingClientRect()
         const said = (words?.textContent ?? '').trim()
         if (words && room) {
           // All its words are there to read: they fit their room, or the room scrolls (and says so by fading its foot).
           const over = words.getBoundingClientRect().height > room.clientHeight + 1
           if (over && !room.hasAttribute('data-fit-over')) cut.push({ words: said.slice(0, 40), tall: Math.round(words.getBoundingClientRect().height), room: room.clientHeight })
           if (over) scrolling++
-          if (foot && room.getBoundingClientRect().bottom > foot.top + 1) cut.push({ words: said.slice(0, 40), under: 'its foot' })
+          if (room.getBoundingClientRect().top < head.bottom - 1) cut.push({ words: said.slice(0, 40), under: 'its head line' })
           // A word over two lines, while its type is still above the smallest step.
           if (words.matches('[data-poster-question]') && parseFloat(getComputedStyle(words).fontSize) > 0.8125 * root + 0.5) {
             const walk = document.createTreeWalker(words, NodeFilter.SHOW_TEXT)
@@ -190,7 +190,7 @@ try {
         cards.push({
           side: face.getAttribute('data-card-face'), said, left: Math.round(edge.left), top: Math.round(edge.top), wide: Math.round(edge.width), tall: Math.round(edge.height),
           whereCut: where ? where.scrollWidth > where.clientWidth + 1 : null, where: where?.textContent ?? '',
-          from: from?.textContent ?? '', fromCut: !!from && (from.scrollWidth > from.clientWidth + 1 || from.getBoundingClientRect().bottom > (foot?.top ?? 1e9) + 1),
+          from: from?.textContent ?? '', fromCut: !!from && (from.scrollWidth > from.clientWidth + 1 || from.getBoundingClientRect().bottom > edge.bottom + 1),
           picture: Math.round(face.querySelector('[data-poster-picture]')?.getBoundingClientRect().height ?? 0),
           filler: face.querySelectorAll('[data-group-cover], [data-figure]').length,
           note: !!face.querySelector('[data-poster-note]')
@@ -216,10 +216,22 @@ try {
     const down = tops.slice(1).map((top, at) => top - tops[at] - firstCard.tall)
     const pictures = [...new Set(wideFaces.cards.map((one) => one.picture).filter(Boolean))]
     check(`All cards as cards: every card says its whole question (${wideFaces.cards.length} read, ${wideFaces.scrolling} scroll)`, wideFaces.cards.length >= 8 && !wideFaces.cut.length && !wideFaces.broken.length && !wideFaces.clipped.length && wideFaces.scrolling <= 1, JSON.stringify({ cut: wideFaces.cut, broken: wideFaces.broken, clipped: wideFaces.clipped, scrolling: wideFaces.scrolling }))
-    check('All cards as cards: the deck’s name is said in full at every card’s foot', wideFaces.cards.every((one) => one.whereCut === false) && wideFaces.cards.filter((one) => one.where).length >= 6,
+    check('All cards as cards: the deck’s name is said in full on every card’s head line', wideFaces.cards.every((one) => one.whereCut === false) && wideFaces.cards.filter((one) => one.where).length >= 6,
       JSON.stringify({ cut: wideFaces.cards.filter((one) => one.whereCut).map((one) => one.where), named: wideFaces.cards.filter((one) => one.where).length }))
     check('All cards as cards: no card wears a shape drawn only to fill it, and every picture is one height', wideFaces.cards.every((one) => !one.filler) && pictures.length <= 1, JSON.stringify({ filler: wideFaces.cards.filter((one) => one.filler).length, pictures }))
     check('All cards as cards: the rows stand as far apart as the columns, every row alike', across !== null && down.length >= 1 && down.every((gap) => Math.abs(gap - across) <= 1), JSON.stringify({ across, down, tops, notes: wideFaces.cards.filter((one) => one.note).length }))
+    // Each is an index card on cream paper in a light look and a dark one, a rule just under every line of its words (the
+    // owner, 16 Dec, of flat dark tinted tiles: "cards look tacky as hell").
+    const paper = await h.evaluate(() => {
+      const c = document.createElement('canvas').getContext('2d')
+      const lum = (of) => { c.fillStyle = of; c.fillRect(0, 0, 1, 1); const [r, g, b] = [...c.getImageData(0, 0, 1, 1).data].map((v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
+      return [...document.querySelectorAll('[data-card-grid] [data-card-face="front"]')].slice(0, 12).map((face) => {
+        const words = face.querySelector('[data-poster-question]'), room = words.closest('[data-fit-room]')
+        const stock = lum(getComputedStyle(face).backgroundColor), ink = lum(getComputedStyle(words).color), quiet = lum(getComputedStyle(face.querySelector('[data-poster-head]')).color)
+        return { stock: Math.round(stock * 100) / 100, least: Math.round(((stock + 0.05) / (Math.max(ink, quiet) + 0.05)) * 10) / 10, ruled: getComputedStyle(room).backgroundSize.endsWith(getComputedStyle(words).lineHeight) }
+      })
+    })
+    check('All cards as cards: each is cream paper, its words in ink at 4.5:1 or more, a rule under every line', paper.length > 0 && paper.every((one) => one.stock > 0.6 && one.least >= 4.5 && one.ruled), JSON.stringify(paper.slice(0, 4)))
     await shot('review-cards-grid')
     // Turned over, a card is the same card: the same size, in the same place, its whole answer to read under the word “Answer”.
     const turnedCard = h.locator('[data-card-grid] [data-pick]').first()
@@ -245,8 +257,8 @@ try {
         const from = document.querySelector('[data-card-grid] [data-card-face="back"] [data-poster-from]')
         const face = from?.closest('[data-card-face]')
         if (!from || !face) return null
-        const floor = (face.querySelector('[data-poster-foot]') ?? face).getBoundingClientRect()
-        return { said: from.textContent, cut: from.scrollWidth > from.clientWidth + 1 || from.getBoundingClientRect().bottom > (face.querySelector('[data-poster-foot]') ? floor.top : floor.bottom) + 1 }
+        const floor = face.getBoundingClientRect()
+        return { said: from.textContent, cut: from.scrollWidth > from.clientWidth + 1 || from.getBoundingClientRect().bottom > floor.bottom + 1 }
       })
       if (cited) await shot('review-cards-cited')
       await one.click(); await wait(600)

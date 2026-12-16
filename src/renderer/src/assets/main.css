@@ -4507,13 +4507,36 @@ html[data-overhang] body > [data-leftover-row] [data-leftover]:hover {
   background-size: 100% 1.75rem;
   background-attachment: local;
 }
-/* All cards as things to pick up (card-shelves.tsx). A poster: card stock tinted with its tag's colour. */
+/* All cards as things to pick up (card-shelves.tsx): index cards. Cream stock with its grain, warmed a little by the
+   deck's colour, in every look: in a dark one the same paper a little dimmed, its words still in ink. It has a cut
+   edge, the thickness of its board and a shadow on the page. */
 .mf-poster {
-  background: color-mix(in oklab, var(--tint, var(--foreground)) 16%, var(--mf-index-paper));
-  border: 1px solid color-mix(in oklab, var(--tint, var(--foreground)) 22%, transparent);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+  --mf-stock: #fbf5e6;
+  --foreground: #2b2622;
+  --muted-foreground: #655c51;
+  --mf-muted: #655c51;
+  --mf-muted-strong: #574e44;
+  --mf-deck-ink: color-mix(in oklab, var(--tint, #b4533a) 62%, #4a2a1c);
+  color: var(--foreground);
+  background: var(--mf-wrap-fiber) 0 0 / 160px 160px, linear-gradient(160deg, rgb(255 255 255 / 0.28), transparent 45%, rgb(90 60 20 / 0.07)), color-mix(in oklab, var(--tint, var(--mf-stock)) 7%, var(--mf-stock));
+  box-shadow: 0 0 0 0.5px rgb(60 45 30 / 0.3), inset 0 1px 0 rgb(255 255 255 / 0.65), 0 1.5px 0 #d9ceb6, 0 2px 0 0.5px rgb(60 45 30 / 0.22), 0 3px 5px rgb(40 30 20 / 0.14), 0 12px 20px -12px rgb(40 30 20 / 0.38);
 }
-:root:not(.light, .paper, [data-light]) .mf-poster { background: color-mix(in oklab, var(--tint, var(--foreground)) 22%, var(--background)); }
+:root:not(.light, .paper, [data-light]) .mf-poster {
+  --mf-stock: #e6dbc3;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 1.5px 0 #b3a88f, 0 3px 6px rgb(0 0 0 / 0.4), 0 14px 22px -12px rgb(0 0 0 / 0.75);
+}
+/* The head line's rule, printed in the deck's colour from edge to edge, as an index card's red one is. */
+.mf-poster-head { border-bottom: 1.5px solid color-mix(in oklab, var(--mf-deck-ink) 70%, transparent); }
+.mf-poster-dot { background: color-mix(in oklab, var(--dot) 72%, #2b2622); }
+/* Pale blue rules, one just under each line of the words at whatever size they were set (--line, fit-words.tsx), and on
+   down the card; they scroll with words too long for it. */
+.mf-poster-lines {
+  background-image: linear-gradient(to bottom, rgb(58 98 140 / 0.26) 1px, transparent 1px);
+  background-size: 100% var(--line, 1.5rem);
+  background-position: 0 calc(0.25rem + var(--line, 1.5rem) * 0.87);
+  background-attachment: local;
+}
+.mf-poster-print { box-shadow: 0 0 0 0.5px rgb(60 45 30 / 0.35), 0 1px 3px rgb(40 30 20 / 0.3); }
 /* It leans toward the pointer and is lit where the pointer is; a known card's sheen slides with it. */
 .mf-lean { --rx: 0deg; --ry: 0deg; --mx: 50%; --my: 50%; --lit: 0; transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)); transition: transform 380ms cubic-bezier(0.42, 0, 0.58, 1); }
 .mf-lean:hover { transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(-3px); }
