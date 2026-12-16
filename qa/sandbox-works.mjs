@@ -176,6 +176,22 @@ try {
   check('the Journal\'s empty page: the question typed in is still the one there 9 s later', asked.length > 6 && day.asked === asked, JSON.stringify({ asked, later: day.asked }))
   check('the Journal says plainly what its box is for and where you are: a caption that says to write, "Today" not a greyed button', /\bwrite\b/i.test(day.caption) && !day.nowButton, JSON.stringify(day))
   check('the Journal\'s box keeps a few lines of room to write, not a third of the window', day.lines !== null && day.lines <= 6, JSON.stringify(day))
+  // Written in, line after line, each line sits on its own rule, as on a diary page: the rules were set for a larger
+  // size than the words, and every Return left a gap, so lines crossed the rules (the owner, 16 Dec: "i guess its all
+  // journal inputs that look like dogshit").
+  await today.click(); await h.keyboard.type('Morning: three coffees.'); await h.keyboard.press('Enter'); await h.keyboard.type('this is a test'); await h.keyboard.press('Enter'); await h.keyboard.type('and a third'); await wait(400)
+  const ruled = await h.evaluate(() => {
+    const content = document.querySelector('[data-day-write] .haligtree-editor-content')
+    const words = content.querySelector('.tiptap.ProseMirror')
+    const cs = getComputedStyle(content)
+    const pitch = parseFloat(cs.backgroundSize.split(' ')[1]); const from = parseFloat(cs.backgroundPositionY)
+    const top = content.getBoundingClientRect().top
+    // Each line's foot against the nearest rule under it (a rule is the last pixel of each pitch, from the offset).
+    return [...words.querySelectorAll(':scope > p')].map((p) => { const foot = p.getBoundingClientRect().bottom - top - from; const off = ((foot % pitch) + pitch) % pitch; return Math.round(Math.min(off, pitch - off)) }).concat([Math.round(pitch), Math.round(parseFloat(getComputedStyle(words).lineHeight))])
+  })
+  const [pitchSeen, lineSeen] = ruled.slice(-2); const offs = ruled.slice(0, -2)
+  check('the Journal\'s box: three lines written each sit on a rule, the rules one line apart', offs.length === 3 && offs.every((one) => one <= 2) && Math.abs(pitchSeen - lineSeen) <= 1, JSON.stringify({ offs, pitchSeen, lineSeen }))
+  await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace'); await wait(400)
   // A note archived from ⌘K in a narrow window: its notice keeps clear of the floating "New" over the thought bar, never
   // pressed against it ("The margin is put away · Undo" beside "New", 13 Dec frames). Then Undo, as they would.
   await h.locator('aside [data-side-row]', { hasText: 'Why the Pale Blue' }).first().click()
