@@ -433,7 +433,7 @@
   --mf-mint-rule-dark: oklch(0.44 0.06 170);
   --mf-mint-accent-dark: oklch(0.38 0.06 170);
   --mf-mint-brand-dark: oklch(0.82 0.15 158);
-  /* A sticky's butter paper: the theme's ochre yellow pales to beige, so it is brightened toward this first. */
+  /* A sticky's four stocks, as a pad of them is sold: each colour's dot in the menu is the paper the note gets. */
   --mf-sticky-butter: oklch(0.9 0.14 95);
   --mf-sticky-rose: oklch(0.86 0.09 2);
   --mf-sticky-sage: oklch(0.88 0.1 145);
@@ -4290,12 +4290,12 @@ html[data-sticky-window][data-tint] { --mf-pill-dot: oklch(from var(--mf-tint-hu
    words come most of the way to the ink, as on quick capture's glass. Pressed, its card starts as that tint and is whole
    paper before it has left the disc (desk-pill.tsx `--grow-paper`). Reduce Transparency: no data-glass, whole paper. */
 html[data-glass] [data-desk-pill].mf-glance:not([data-handover]) {
-  background-color: color-mix(in oklab, var(--mf-float, var(--popover)) 78%, transparent);
+  background-color: color-mix(in oklab, var(--mf-float, var(--popover)) 84%, transparent);
 }
 /* A coloured number (a goal's) keeps its hue, deepened toward the ink: over a dark desktop the glass is darker than paper. */
-html[data-glass] [data-desk-pill] [data-pill-number] { color: color-mix(in oklab, var(--number-ink, var(--foreground)) 30%, var(--foreground)) !important; }
-html[data-glass] [data-desk-pill] [data-pill-said] { color: color-mix(in oklab, var(--muted-foreground) 35%, var(--foreground)); }
-html[data-glass] [data-desk-pill] .text-muted-foreground { color: color-mix(in oklab, var(--muted-foreground) 40%, var(--foreground)); }
+html[data-glass] [data-desk-pill] [data-pill-number] { color: color-mix(in oklab, var(--number-ink, var(--foreground)) 18%, var(--foreground)) !important; }
+html[data-glass] [data-desk-pill] [data-pill-said] { color: color-mix(in oklab, var(--muted-foreground) 18%, var(--foreground)); }
+html[data-glass] [data-desk-pill] .text-muted-foreground { color: color-mix(in oklab, var(--muted-foreground) 18%, var(--foreground)); }
 html[data-glass] #root[data-growing] :is([data-goal-card], [data-goals-sticky]).mf-glance { background-color: color-mix(in oklab, var(--mf-float, var(--popover)) var(--grow-paper, 100%), transparent); }
 /* Paper prints everything flat: no shadow, its hairline only (data-flat is set by the worn look). */
 .mf-glance[data-flat] { box-shadow: var(--glance-edge); }

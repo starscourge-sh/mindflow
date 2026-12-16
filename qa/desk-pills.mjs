@@ -195,7 +195,7 @@ try {
       const words = [...pill.querySelectorAll('[data-pill-number], [data-pill-name], [data-pill-said]')].map((one) => getComputedStyle(one).color)
       const least = Math.min(...['#000', '#fff'].flatMap((ground) => words.map((ink) => { const [a, b] = [lum(over(ground, fill)), lum(over(ground, fill, ink))].sort((x, y) => y - x); return (a + 0.05) / (b + 0.05) })))
       const r = pill.getBoundingClientRect()
-      return { box: [r.left, r.top, r.width, r.height].map(Math.round), fill, through: over('#000', fill).join() !== over('#fff', fill).join(), least: Math.round(least * 10) / 10 }
+      return { box: [r.left, r.top, r.width, r.height].map(Math.round), fill, through: over('#000', fill).join() !== over('#fff', fill).join(), least: Math.round(least * 10) / 10, words }
     })
     const same = (shapes, at) => shapes?.length >= 1 && shapes[0].slice(0, 4).every((n, k) => Math.abs(n - at.box[k]) <= 1)
     await near(false); await wait(700)
@@ -203,7 +203,7 @@ try {
     await near(true, duneWin); await wait(800)
     const pill = { glass: await glass(), ...(await look()) }
     check('a disc is frosted glass, the blur exactly under it, and under the whole pill it grows into', disc.through && same(disc.glass, disc) && same(pill.glass, pill) && pill.box[2] > 100, JSON.stringify({ disc, pill }))
-    check('every word on the glass keeps 4.5:1 over a black and a white desktop', disc.least >= 4.5 && pill.least >= 4.5, JSON.stringify([disc.least, pill.least]))
+    check('every word on the glass keeps 4.5:1 over a black and a white desktop', disc.least >= 4.5 && pill.least >= 4.5, JSON.stringify([disc.least, pill.least, pill.fill, pill.words]))
     await duneWin.click('[data-desk-pill]:not([data-desk-pill="plus"])', { timeout: 5000 }); await wait(1000)
     const card = { glass: await glass(), fill: await duneWin.evaluate(() => getComputedStyle(document.querySelector('[data-goal-card]')).backgroundColor) }
     check('its card is whole paper, with no blur left under it', card.glass?.length === 0 && !/\/\s*0?\.\d|rgba/.test(card.fill), JSON.stringify(card))
@@ -367,6 +367,8 @@ try {
     // owner, 16 Dec: "clicking the fold option of the sticky is moving things to different locations or glitching the
     // goal open and shut"): both are discs, the goal's card never moves while it is out, and neither opens again.
     if (duneWin) {
+      // Its card may still be out from “Log progress”.
+      for (let n = 0; n < 2 && (await isOpen()); n++) { await duneWin.keyboard.press('Escape'); await wait(1200) }
       await duneWin.click('[data-desk-pill]:not([data-desk-pill="plus"])', { timeout: 5000 }); await wait(1200)
       const out = await isOpen()
       await duneWin.evaluate(() => {
