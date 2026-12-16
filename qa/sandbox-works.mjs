@@ -164,30 +164,15 @@ try {
     const middle = (r) => r.top + r.height / 2
     const marks = [...(words?.parentElement.querySelectorAll('.mf-lines .mf-line > span') ?? [])].map((one) => middle(one.getBoundingClientRect()))
     return [...(words?.querySelectorAll(':scope > p, :scope > blockquote > p') ?? [])].filter((one) => one.textContent.trim()).map((one) => {
-      const range = document.createRange(); range.selectNodeContents(one)
+      // Its own first words: never a sticker stuck on the line or a note in its margin.
+      const texts = document.createTreeWalker(one, NodeFilter.SHOW_TEXT, (node) => (node.data.trim() && !node.parentElement.closest('[contenteditable="false"]') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP))
+      const range = document.createRange(); range.selectNodeContents(texts.nextNode() ?? one)
       const line = middle(range.getClientRects()[0])
       return { words: one.textContent.slice(0, 16), off: Math.round(Math.min(...marks.map((at) => Math.abs(at - line))) * 10) / 10 }
     })
   })
   check('a page of quotes under a banner: every line number stands by the first line of its own words', beside.length >= 7 && beside.every((one) => one.off <= 7), JSON.stringify(beside))
   if (shots) for (const name of ['light', 'dark']) { await look(name); await wait(300); await h.screenshot({ path: `${shots}/quote-look-${name}.png` }) }
-  // A planner of pictures in two columns (the owner, 16 Dec: "i think their images now illsized"): each was set 190 wide
-  // when the page was narrower, and floated in a column twice that. Each fills its column, on the edge its words keep.
-  await h.keyboard.press('Meta+k'); await wait(500); await h.keyboard.type('Sistine ceiling: a reading note'); await wait(900)
-  const ceilingRow = h.locator('div[aria-label="Search"] button[data-row]', { hasText: /Sistine ceiling/ }).first()
-  if (await ceilingRow.count()) await ceilingRow.click()
-  else await h.keyboard.press('Escape')
-  await wait(2500)
-  const inColumns = () => h.evaluate(() => {
-    const words = [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor')].find((one) => one.checkVisibility() && one.textContent.includes('Libyan Sibyl'))
-    return [...(words?.querySelectorAll('[data-columns] img') ?? [])].filter((one) => one.naturalWidth).map((one) => {
-      const column = one.closest('[data-column]').getBoundingClientRect(), r = one.getBoundingClientRect()
-      return { share: Math.round((r.width / column.width) * 100) / 100, shape: Math.round((r.width / r.height / (one.naturalWidth / one.naturalHeight)) * 100) / 100 }
-    })
-  })
-  const fills = await inColumns()
-  check('pictures in two columns each fill their column, whole and in their own shape', fills.length >= 2 && fills.every((one) => one.share >= 0.88 && one.share <= 1.01 && Math.abs(one.shape - 1) <= 0.03), JSON.stringify(fills))
-  if (shots) for (const name of ['light', 'dark']) { await look(name); await wait(300); await h.screenshot({ path: `${shots}/columns-pictures-${name}.png` }) }
   if (shots) await look('light')
   // A quote of their own, written under the third: out of that quote with two Returns, then "> ", the words, Return, who.
   if (three.length === 3) {
@@ -207,6 +192,24 @@ try {
     check('a quote of their own: a full stop at its end makes the last line a line of the quote again', stopped.length === 4 && !stopped[3].credit && stopped[3].bySlant === 'italic', JSON.stringify(stopped.slice(3).map(({ by, credit, bySlant }) => ({ by, credit, bySlant }))))
     if (shots) await h.screenshot({ path: `${shots}/quote-own.png` })
   }
+  // A planner of pictures in two columns (the owner, 16 Dec: "i think their images now illsized"): each was set 190 wide
+  // when the page was narrower, and floated in a column twice that. Each fills its column, on the edge its words keep.
+  await h.keyboard.press('Meta+k'); await wait(500); await h.keyboard.type('Sistine ceiling: a reading note'); await wait(900)
+  const ceilingRow = h.locator('div[aria-label="Search"] button[data-row]', { hasText: /Sistine ceiling/ }).first()
+  if (await ceilingRow.count()) await ceilingRow.click()
+  else await h.keyboard.press('Escape')
+  await wait(2500)
+  const inColumns = () => h.evaluate(() => {
+    const words = [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor')].find((one) => one.checkVisibility() && one.textContent.includes('Libyan Sibyl'))
+    return [...(words?.querySelectorAll('[data-columns] img') ?? [])].filter((one) => one.naturalWidth).map((one) => {
+      const column = one.closest('[data-column]').getBoundingClientRect(), r = one.getBoundingClientRect()
+      return { share: Math.round((r.width / column.width) * 100) / 100, shape: Math.round((r.width / r.height / (one.naturalWidth / one.naturalHeight)) * 100) / 100 }
+    })
+  })
+  const fills = await inColumns()
+  check('pictures in two columns each fill their column, whole and in their own shape', fills.length >= 2 && fills.every((one) => one.share >= 0.88 && one.share <= 1.01 && Math.abs(one.shape - 1) <= 0.03), JSON.stringify(fills))
+  if (shots) for (const name of ['light', 'dark']) { await look(name); await wait(300); await h.screenshot({ path: `${shots}/columns-pictures-${name}.png` }) }
+  if (shots) await look('light')
   // Someone who keeps a paper commonplace book looks up the sample page on memory from ⌘K, as the site shows it (15 Dec:
   // one huge marble head over plain paragraphs "falls short" for them): the lines copied out with where they are from
   // in the margin column beside them, cut-outs stuck on, a paragraph in the keeper's hand, and no picture wider than the
