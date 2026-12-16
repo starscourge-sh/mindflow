@@ -744,6 +744,24 @@ try {
     await one.click().catch(() => {}); await wait(400)
   }
   check('a folder of pages hangs them on short twigs: at most 16px from the trunk to a page\'s tile', twigRun !== null && twigRun <= 16, String(twigRun))
+  // The sidebar's right edge widens it under the hand and keeps that width; a double-click gives back its own (the owner,
+  // 16 Dec: "why cant i adjust the width of the sidebar even a little?").
+  const widthSide = h.locator('aside:has([data-side-width])').first()
+  const edge = widthSide.locator('[data-side-width]').first()
+  const wideBefore = await widthSide.evaluate((el) => el.getBoundingClientRect().width).catch(() => 0)
+  const grip = await edge.boundingBox().catch(() => null)
+  if (grip) {
+    const y = grip.y + grip.height / 2
+    await h.mouse.move(grip.x + grip.width / 2, y); await h.mouse.down()
+    for (let i = 1; i <= 6; i++) { await h.mouse.move(grip.x + grip.width / 2 + i * 10, y); await wait(30) }
+    await h.mouse.up(); await wait(500)
+  }
+  const wideAfter = await widthSide.evaluate((el) => el.getBoundingClientRect().width).catch(() => 0)
+  const keptWide = (await c.v('settings')).sidebarWidth
+  check('dragging the sidebar\'s edge 60px widens it by as much, and the width is kept', !!grip && Math.abs(wideAfter - wideBefore - 60) <= 3 && Math.abs(keptWide - wideAfter) <= 2, `${Math.round(wideBefore)} → ${Math.round(wideAfter)}, kept ${keptWide}`)
+  await edge.dblclick().catch(() => {}); await wait(600)
+  const wideBack = await widthSide.evaluate((el) => el.getBoundingClientRect().width).catch(() => 0)
+  check('a double-click on its edge gives the sidebar back its own width', Math.abs(wideBack - wideBefore) <= 2 && !(await c.v('settings')).sidebarWidth, `${Math.round(wideBack)} against ${Math.round(wideBefore)}`)
   // One right-click on the panel's empty room holds what the bar and the head offered, and the way back to the tree.
   await panel.evaluate((el) => el.scrollIntoView({ block: 'end' })); await wait(400)
   const room = await panel.boundingBox()

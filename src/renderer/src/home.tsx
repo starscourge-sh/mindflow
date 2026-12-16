@@ -686,6 +686,41 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
 /** Top tabs that open their own page instead of showing rows in the sidebar: Files, Recent and Tags. */
 const PAGE_TABS = ['media', 'recent', 'tags']
 
+/**
+ * The sidebar's right edge: dragged, the sidebar widens or narrows under the hand and keeps that width; a double-click
+ * gives it back its look's own (the owner, 16 Dec: "why cant i adjust the width of the sidebar even a little?").
+ */
+function SideWidth({ onWidth }: { onWidth: (px: number) => void }): React.JSX.Element {
+  const drag = (event: React.PointerEvent<HTMLDivElement>): void => {
+    const handle = event.currentTarget
+    const side = handle.closest('aside')
+    if (event.button !== 0 || !side) return
+    event.preventDefault()
+    const left = side.getBoundingClientRect().left
+    let last = side.getBoundingClientRect().width
+    const fit = (x: number): number => Math.round(Math.min(Math.max(x - left, 224), Math.max(224, Math.min(480, window.innerWidth * 0.4))))
+    handle.setPointerCapture(event.pointerId)
+    document.documentElement.setAttribute('data-resizing', '')
+    const move = (moved: PointerEvent): void => void (side.style.width = `${(last = fit(moved.clientX))}px`)
+    const up = (): void => {
+      handle.removeEventListener('pointermove', move)
+      handle.removeEventListener('pointerup', up)
+      handle.removeEventListener('pointercancel', up)
+      document.documentElement.removeAttribute('data-resizing')
+      onWidth(last)
+    }
+    handle.addEventListener('pointermove', move)
+    handle.addEventListener('pointerup', up)
+    handle.addEventListener('pointercancel', up)
+  }
+  return (
+    <Tip label="Drag to widen or narrow the sidebar · Double-click for its own width" side="right">
+      <div data-side-width="" role="separator" aria-orientation="vertical" aria-label="Sidebar width" onPointerDown={drag} onDoubleClick={() => onWidth(0)}
+        className="absolute inset-y-4 right-0 z-30 w-2 cursor-col-resize after:absolute after:inset-y-0 after:right-0 after:w-0.5 after:rounded-full after:bg-transparent after:transition-colors after:duration-150 hover:after:bg-border [:root[data-resizing]_&]:after:bg-primary/60" />
+    </Tip>
+  )
+}
+
 export function Home(): React.JSX.Element {
   // Escape in a note lets go of the note, and never goes back: ⌘[ does.
   useEscapeLeavesEditor()
@@ -1793,6 +1828,8 @@ export function Home(): React.JSX.Element {
   // How many pages and gems are in no folder, the Folders section's last count: read here so the sidebar waits for it
   // too, or its "0" was drawn and became the real number a beat later.
   const { style: sideStyle } = useReadsIn(!settings || unloaded(away) || !countsIn || unloaded(pinsUsual) || unloaded(tags) || unloaded(recents))
+  // Its width dragged by its edge (SideWidth), never on the narrow rail.
+  const sideWide = !narrow && settings?.sidebarWidth ? settings.sidebarWidth : 0
   // Come into from the welcome's "Open my book": the sidebar comes up with Home's parts, a little apart, never simply there.
   const [opened, setOpened] = useState(false)
   useEffect(() => {
@@ -2902,7 +2939,8 @@ export function Home(): React.JSX.Element {
       <Popover open={customizing} onOpenChange={setCustomizing}>
       <PopoverAnchor asChild>
       {/* Anything the sidebar opens, its menus too, was found by the sidebar (lib/usage.ts). */}
-      <aside data-chrome data-book-tint data-hero-still data-side-on={sidebar && settings?.sidebarOnWindow !== false ? 'window' : 'card'} data-on-frame={sidebar && settings?.sidebarOnWindow !== false ? '' : undefined} style={sideStyle} onClickCapture={() => via('sidebar')} className={`group/side relative flex shrink-0 flex-col overflow-hidden rounded-xl border bg-accent/20 transition-[width] duration-200 ease-(--mf-ease) motion-reduce:transition-none ${narrow ? 'mt-9 w-12 [:root[data-fullscreen]_&]:mt-0' : ribbonOpen || topOpen ? 'w-[17.5rem]' : 'w-56'} ${opened ? 'mf-opened-side' : ''}`}>
+      <aside data-chrome data-book-tint data-hero-still data-side-on={sidebar && settings?.sidebarOnWindow !== false ? 'window' : 'card'} data-on-frame={sidebar && settings?.sidebarOnWindow !== false ? '' : undefined} style={sideWide ? { ...sideStyle, width: sideWide } : sideStyle} onClickCapture={() => via('sidebar')} className={`group/side relative flex shrink-0 flex-col overflow-hidden rounded-xl border bg-accent/20 transition-[width] duration-200 ease-(--mf-ease) motion-reduce:transition-none ${narrow ? 'mt-9 w-12 [:root[data-fullscreen]_&]:mt-0' : sideWide ? '' : ribbonOpen || topOpen ? 'w-[17.5rem]' : 'w-56'} [:root[data-resizing]_&]:transition-none ${opened ? 'mf-opened-side' : ''}`}>
+        {!narrow && <SideWidth onWidth={(px) => void haligtree.setSettings({ sidebarWidth: px })} />}
         {/* Room for the traffic lights, and somewhere to hold the window by.
             It stays put: only the list under the search scrolls, so nothing
             ever slides under the window's buttons. */}

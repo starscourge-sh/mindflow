@@ -700,6 +700,8 @@ const DEFAULTS = {
   // Notes first's Writing in the sidebar: 'tree', its folders and pages as a file tree, or 'list', Writing's own list
   // (pictures, ages, folders named, groups, Display, sort and filters), as Haligtree drew it before the tree (16 Dec).
   sidebarWritingView: 'tree' as 'tree' | 'list',
+  // The sidebar's width dragged by its right edge, in px; 0 is its look's own (the owner, 16 Dec).
+  sidebarWidth: 0,
   // A place moved by hand to the ribbon, the sidebar or the top, by its id; the rest follow the look. Picking a look clears it.
   placeHomes: {} as Record<string, 'ribbon' | 'sidebar' | 'top'>,
   // The ribbon's icons and the top's tabs in your own order, dragged; empty is the usual order.
