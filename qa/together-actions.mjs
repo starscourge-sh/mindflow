@@ -237,7 +237,7 @@ export async function togetherActions(c, { check, shots = process.env.QA_SHOTS ?
   // Rows that open the note somewhere else (a list, a sheet over the page, a side pane, a tab, the quiet room) leave
   // this page: each is its own journey, walked by its own probe.
   const ELSEWHERE = /^(Show in list|Open over the page|Open to the side|Open in a new tab|Quiet room)$/
-  const OUTSIDE = /^(Copy|Copy link|Copy link to block|Copy as synced|Copy image|From your iPhone…|Save a copy|Download|Open in the default app|Open in the browser|Read it to me|Stick on the desktop|Open in a new window|Save as .*|Transcribe|Play.*|Make cards from this note|Proofread|Cut out the subject|Copy title|Move to a new book…|Move to book|Move to the Bin)$/
+  const OUTSIDE = /^(Copy|Copy link|Copy link to block|Copy as synced|Copy image|From your iPhone…|Save a copy|Download|Open in the default app|Open in the browser|Read it to me|Stick on the desktop|Open in a new window|Save as .*|Transcribe|Play.*|Make cards from this note|Proofread|Cut out the subject|Look Up|Copy title|Move to a new book…|Move to book|Move to the Bin)$/
 
   // Rows that show something of their own (a sheet, a way of reading, a field) and are left as a person leaves them: it
   // must have shown, then its own way out, and the note is back to write in.
