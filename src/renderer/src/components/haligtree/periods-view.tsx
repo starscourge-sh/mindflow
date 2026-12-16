@@ -2,7 +2,7 @@ import { FloatingSwitch, TabChips } from './tab-chips'
 import { SpanFigures } from './stats-view'
 import { WeekAtlas, readAtlas, saveAtlas, type Atlas } from './week-atlas'
 import { AnimatePresence, motion } from 'motion/react'
-import { EASE, useStill } from '@/lib/motion'
+import { EASE, still, useStill } from '@/lib/motion'
 import { useHas } from '@/lib/needs'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
@@ -28,7 +28,7 @@ import { useKept } from '@/lib/nav'
 import { DayBanner } from './scenery'
 import { WRAP_ROW, openWrap } from './wrap-story'
 import { EarlierPages, SERIF, weekSpan } from './issue'
-import { FoldItem, Grows, MenuRows, Island, Page, PanelAction, PanelRow, POP_ISLANDS, Rolling, Tip, Typed, typing, WRITE_BOX, WRITE_LABEL } from './ui'
+import { FoldItem, Grows, MenuRows, Island, Page, PanelAction, PanelRow, POP_ISLANDS, Rolling, SectionHead, Tip, Typed, typing, WRITE_BOX, WRITE_LABEL } from './ui'
 import { dayjs, noon, num, plural } from '../../../../main/dates'
 import { useHere } from '@/lib/split'
 import { useSameWords } from '@/lib/same-words'
@@ -214,6 +214,13 @@ function Field({ label, hint, value, placeholder, long = false, onSave }: {
 /** A page's fields, each its own writing box, a step apart on the page's box edge. */
 const FIELDS = 'list-out flex flex-col gap-3'
 
+
+/**
+ * The month asked to be named from the Year's page (“Name it” under this month): its page opens with “The month's
+ * story” in sight and the caret in it, never a page left to search (the owner, 16 Dec: "leaves me confused after
+ * clicking it, why not then scroll down and focus on the input?"). Used once, by the page it was meant for.
+ */
+let nameAsked: string | null = null
 
 /** A period's page as stored, read again whenever anything is written; tagged with its key. */
 // A week's, month's or year's page, and the goals, kept by name (lib/haligtree.ts useLive): a page opened again, or
@@ -429,7 +436,8 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
         </span>
       }
     >
-      <div className="page-sheet mx-auto w-full px-5 pt-5 @min-[66rem]/page:pt-8 pb-16 [--mf-padding:0.5rem_0]">
+      {/* Its parts number themselves down the page (mf-sections, ui.tsx SectionHead): a part turned off leaves no gap. */}
+      <div className="page-sheet mf-sections mx-auto w-full px-5 pt-5 @min-[66rem]/page:pt-8 pb-16 [--mf-padding:0.5rem_0]">
         {/* The Day's hero: the week's name over its painting, its dates under the name (scenery.tsx DayBanner). */}
         <DayBanner day={monday} seed={`week:${monday}`} className="list-out"
           title={weekHead ?? weekName(monday)} named={!!weekHead}
@@ -505,7 +513,7 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
             </div>
             {/* The weekly review: what failed, what was learned, what to do differently. What went well is the Summary
                 above, and next week's plan is next week's Theme. */}
-            <h2 className="mt-10 mb-3 text-body font-semibold text-foreground">The week's review</h2>
+            <SectionHead chip="Looking back" title="The week's review" className="mt-10 mb-3" />
             {/* A goal that passed halfway or was made this week: said first, the review's starting point. */}
             {milestones.length > 0 && (
               <ul data-week-goal-lines className="mb-2 flex flex-col gap-0.5">
@@ -543,7 +551,7 @@ function AboutYou({ from, to, scale }: { from: string; to: string; scale: 'week'
   return (
     <div data-about-you className="list-out mt-10">
       {/* Its heading on the ink edge, where its neighbours’ (“Planned vs did”, “Keep or drop”) start: px-2 left it 8px short. */}
-      <h2 className="mb-3 list-ink text-body font-semibold text-foreground">About you, this {scale}</h2>
+      <SectionHead chip="Patterns" title={`About you, this ${scale}`} className="mb-3 list-ink" />
       <Island>
         {lines.map((one) => (
           <p key={one.id} data-about-line={one.id} className="flex flex-col gap-0.5 px-4 py-2.5">
@@ -571,6 +579,25 @@ export function MonthPage({ onScale, start, onDay }: { onScale?: (scale: Scale) 
   const key = `month:${month}`
   const page = usePeriod(key)
   const current = month === thisMonth
+  // Come from the Year's “Name it”: once its fields are drawn, glide to the story and put the caret in it.
+  const named = !!page?.fields.season
+  useEffect(() => {
+    if (nameAsked !== month || !page) return
+    if (named) return void (nameAsked = null)
+    // Its writing box is an editor laid down a frame or two after the page: looked for each frame, at most a second.
+    let frames = 0
+    let next = 0
+    const find = (): void => {
+      const field = document.querySelector<HTMLElement>(`[data-month-fields] [data-field="The month's story"]`)
+      const editable = field?.querySelector<HTMLElement>('[contenteditable="true"]')
+      if (!field || !editable) { if (++frames < 60) next = requestAnimationFrame(find); else nameAsked = null; return }
+      nameAsked = null
+      field.scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'center' })
+      editable.focus({ preventScroll: true })
+    }
+    next = requestAnimationFrame(find)
+    return () => cancelAnimationFrame(next)
+  }, [month, page, named])
   // Its numbers, told back by the month's one recap, its digest (work list 303): kept off the page, which asks for none.
   const readBack = (): void => openWrap(key)
   const go = (by: -1 | 1 | 0): void => {
@@ -597,7 +624,7 @@ export function MonthPage({ onScale, start, onDay }: { onScale?: (scale: Scale) 
         </span>
       }
     >
-      <div className="page-sheet mx-auto w-full px-5 pt-5 @min-[66rem]/page:pt-8 pb-16">
+      <div className="page-sheet mf-sections mx-auto w-full px-5 pt-5 @min-[66rem]/page:pt-8 pb-16">
         <DayBanner day={`${month}-01`} seed={`month:${month}`} className="list-out"
           title={headline(fields.season) ?? monthName(month)} named={!!headline(fields.season)}
           line={[!!headline(fields.season) && dayjs(`${month}-01`).format('MMMM YYYY'), current && 'This month'].filter(Boolean).join(' · ')}
@@ -683,7 +710,7 @@ export function YearPage({ start, onScale, onMonth, onDay }: { start?: string; o
             month is the way into its page, with the name you gave it; a list of twelve rows under it said every month
             again (the owner, 13 Dec: "mostly unjustified duplication"). */}
         {/* Its boxes on the page's box edge, pulled out of the sheet's word edge (list-out): they sat 8px further in than every other page's boxes. */}
-        <div className="mt-6 list-out"><YearMarks key={year} year={year} onOpenDay={onDay} months={{ said, onOpen: (month) => (chime('season'), onMonth(month)) }} /></div>
+        <div className="mt-6 list-out"><YearMarks key={year} year={year} onOpenDay={onDay} months={{ said, onOpen: (month) => (chime('season'), month === monthOf() && !said[month]?.season && (nameAsked = month), onMonth(month)) }} /></div>
         {/* This year in figures, once Stats' "Your year" (cut list #68): only for the year you are in, as they count it. */}
         {current && <SpanFigures span="year" />}
         {/* The yearly look back: forty questions, ten at a time, answered on the year's own page. */}
@@ -711,17 +738,16 @@ function YearQuestions({ year }: { year: string }): React.JSX.Element | null {
   const shown = YEAR_QUESTIONS.findIndex((one) => one.part === part)
   return (
     <section data-year-questions className="mt-10">
-      <h2 className="mb-1 flex items-baseline gap-2 text-body font-semibold text-foreground">
-        The year in forty questions
-        <span data-year-answered className="text-meta font-normal text-muted-foreground tabular-nums">{answered ? `${num(answered)} of 40 answered` : 'none answered yet'}</span>
-      </h2>
+      {/* The Year's one part with a head: the chip's word alone, no number (ui.tsx SectionHead). */}
+      <SectionHead chip="Look back" numbered={false} title="The year in forty questions" className="mb-3"
+        extra={<span data-year-answered className="shrink-0 text-meta text-muted-foreground tabular-nums">{answered ? `${num(answered)} of 40 answered` : 'none answered yet'}</span>} />
       <div className="mb-3 flex">
         <TabChips name="Part of the year's questions" tabs={YEAR_QUESTIONS.map((one) => ({ value: one.part, label: one.label }))} value={part} onChange={setPart} />
       </div>
       <div key={part} className={FIELDS}>
         {YEAR_QUESTIONS[shown].asks.map((ask, index) => {
           const field = `q${shown * 10 + index + 1}`
-          return <Field key={field} label={`${shown * 10 + index + 1}. ${ask}`} value={fields[field] ?? ''} placeholder="A line or two" onSave={(text) => saveField(key, field, text)} />
+          return <Field key={field} long label={`${shown * 10 + index + 1}. ${ask}`} value={fields[field] ?? ''} placeholder="A line or two" onSave={(text) => saveField(key, field, text)} />
         })}
       </div>
     </section>

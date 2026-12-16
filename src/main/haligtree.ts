@@ -695,8 +695,11 @@ const DEFAULTS = {
   // The sidebar on the window's left, as in Finder, or its right.
   sidebarSide: 'left' as 'left' | 'right',
   // The sidebar's look (the welcome sets it too, place-homes.tsx LOOK_KEYS): 'haligtree', every place a row in the
-  // sidebar, or 'notes', every place an icon in the ribbon and the sidebar given to Writing's tree under Favorites.
+  // sidebar, or 'notes', every place an icon in the ribbon and the sidebar given to Writing (its list, or its tree) under Favorites.
   sidebarLook: 'haligtree' as 'haligtree' | 'notes',
+  // Notes first's Writing in the sidebar: 'tree', its folders and pages as a file tree, or 'list', Writing's own list
+  // (pictures, ages, folders named, groups, Display, sort and filters), as Haligtree drew it before the tree (16 Dec).
+  sidebarWritingView: 'list' as 'tree' | 'list',
   // A place moved by hand to the ribbon, the sidebar or the top, by its id; the rest follow the look. Picking a look clears it.
   placeHomes: {} as Record<string, 'ribbon' | 'sidebar' | 'top'>,
   // The ribbon's icons and the top's tabs in your own order, dragged; empty is the usual order.
@@ -1771,6 +1774,29 @@ export function registerHaligtree(): void {
 
   // --- settings and privacy
   handle('settings', () => settings())
+  /**
+   * How long each theme has been worn in this book, in seconds, by theme id (the owner, 16 Dec: "im curious to see what
+   * themes i rarely use"). Kept with the book's settings, added to by the main window when a stretch ends (the theme
+   * changed, the window left the front, the window closed), never on a timer. Counted from 16 Dec 2026, no backfill.
+   */
+  const themesWorn = (): Record<string, number> => {
+    const row = db.prepare("select value from settings where key = 'themeWorn'").get() as { value: string } | undefined
+    try {
+      const kept = row ? (JSON.parse(row.value) as Record<string, number>) : {}
+      return kept && typeof kept === 'object' ? kept : {}
+    } catch {
+      return {}
+    }
+  }
+  handle('themes:worn', () => themesWorn())
+  handle('themes:wore', (theme: string, seconds: number) => {
+    if (typeof theme !== 'string' || !(seconds > 0)) return themesWorn()
+    const all = themesWorn()
+    all[theme] = (all[theme] ?? 0) + Math.round(seconds)
+    // A count is in no list and no search: kept without moving the book's stamp or telling the windows (captures.ts).
+    quietly(() => db.prepare("insert or replace into settings (key, value) values ('themeWorn', ?)").run(JSON.stringify(all)))
+    return all
+  })
   /** Which apps and pages notes came from. Empty until the switch is on. A private window never has a page stored. */
   handle('captures:from-stat', () => {
     if (!settings().captureApps) return { apps: [], pages: [] }

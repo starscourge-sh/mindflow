@@ -121,11 +121,51 @@ try {
   check('beside the sidebar\'s tree, Writing\'s page lists no folder rows', await until(async () => (await h.locator('[data-page="articles"] [data-folder-rows] [data-folder-open]').count()) === 0))
   await h.keyboard.press('Meta+b')
   check('with the sidebar hidden, its folders are the page\'s rows', await until(async () => (await thesisRow.count()) === 1))
+  // A folder inside a folder wears its fold where its parent does: just left of its drawing, on show without pointing,
+  // never at the right beside "···" (the owner, 16 Dec: Renaissance's chevron on the right, every other folder's on the left).
+  {
+    const at = async (name) => {
+      const row = h.locator(`[data-page="articles"] [data-folder-rows] [data-folder-open][data-folder-name="${name}"]`).first()
+      const id = await row.getAttribute('data-folder-open', { timeout: 4000 }).catch(() => null)
+      return id && { id, row }
+    }
+    const fold = (id) => h.locator(`[data-page="articles"] [data-folder-page-fold="${id}"]`)
+    const place = (one) => h.evaluate((id) => {
+      const row = document.querySelector(`[data-page="articles"] [data-folder-open="${id}"]`)
+      const tile = row?.querySelector('[data-row-mark]')?.getBoundingClientRect()
+      const chev = document.querySelector(`[data-page="articles"] [data-folder-page-fold="${id}"]`)
+      const box = chev?.getBoundingClientRect()
+      return tile && box ? { gap: Math.round(tile.left - box.right), shown: Number(getComputedStyle(chev.parentElement).opacity) > 0.9 && Number(getComputedStyle(chev).opacity) > 0.9 } : null
+    }, one.id)
+    const history = await at('History')
+    if (history) await fold(history.id).click()
+    await wait(600)
+    const renaissance = await at('Renaissance')
+    const outer = history && (await place(history))
+    const inner = renaissance && (await place(renaissance))
+    if (shots) await h.screenshot({ path: `${shots}/folders-nested-fold.png` })
+    check('a folder inside a folder (Renaissance in History) has its fold left of its drawing, on show, as History does',
+      !!outer && !!inner && inner.gap >= 0 && inner.gap <= 2 && Math.abs(inner.gap - outer.gap) <= 1 && inner.shown, JSON.stringify({ outer, inner }))
+    if (history) await fold(history.id).click()
+    await wait(400)
+  }
   await h.keyboard.press('Meta+b')
   check('the sidebar back, the page lets go of them again', await until(async () => (await thesisRow.count()) === 0))
-  // A page in no folder yet: Pages lists every page now, newest first, and the newest may already be kept somewhere (its row names the folder).
-  // Beside the tree Writing's page is Edited alone (no Pages tab: the tree is every page and its folder).
-  check('beside the tree, Writing has no Pages tab, only Edited', await until(async () => (await h.locator('[data-folder-kinds] [role="tab"]').allTextContents()).every((one) => !/^Pages/.test(one))))
+  // The owner, 16 Dec ("this is an obvious bug"): with Writing's row unfolded in the sidebar the page's tabs read "Edited
+  // Gems", Pages gone and the rest moved under the pointer; folded, "Pages Gems Edited". The tabs are the folder's own,
+  // whatever the sidebar shows: an everyday user folds and unfolds Writing's row and the tab row stays word for word,
+  // with Pages first, and Edited never wears Pages' head ("Writing", "New folder").
+  const tabWords = async () => (await h.locator('[data-folder-kinds] [role="tab"]').allTextContents()).map((one) => one.trim()).join(' | ')
+  const writingFold = h.locator('aside [data-folders-fold="article"]').first()
+  if ((await writingFold.getAttribute('aria-expanded').catch(() => null)) !== 'true') { await writingFold.click().catch(() => {}); await wait(600) }
+  const tabsUnfolded = await tabWords()
+  await writingFold.click().catch(() => {}); await wait(700)
+  const tabsFolded = await tabWords()
+  check('Writing\'s tab row is the same with its sidebar row folded and unfolded, Pages first', !!tabsFolded && tabsFolded === tabsUnfolded && /^Pages/.test(tabsUnfolded), JSON.stringify({ tabsUnfolded, tabsFolded }))
+  await writingFold.click().catch(() => {}); await wait(600)
+  await h.locator('[data-folder-kinds] [role="tab"]', { hasText: /^Edited/ }).first().click().catch(() => {}); await wait(600)
+  check('Edited has no folder head over it ("Writing", "New folder")', (await h.locator('[data-page="articles"] [data-folders-title], [data-page="articles"] [data-folders-new-page]').count()) === 0)
+  await h.locator('[data-folder-kinds] [role="tab"]', { hasText: /^Pages/ }).first().click().catch(() => {}); await wait(600)
   const filedNow = await c.v('folders:of', 'nuggets')
   const page = (await c.v('items', 'article')).find((one) => !filedNow[one.id])?.id
   const row = await reveal(`[data-page="articles"] button[data-row][data-id="${page}"]`)
@@ -149,9 +189,8 @@ try {
   await wait(700)
   check('↵ keeps it there, said with its notice', await until(async () => /Moved the page into “Thesis”/.test(await said())), await said())
   check('it is in Thesis', await until(async () => (await c.v('folders:of', 'nuggets'))[page] === thesis.id), JSON.stringify((await c.v('folders:of', 'nuggets'))[page] ?? null))
-  // Beside the sidebar's tree, Writing's Pages is every page, newest-edited first, each naming its folder quietly (the tree
-  // already is the file system, so the page lists notes, not a second copy of the folders): it stays, now saying Thesis.
-  check('beside the tree, it stays in Writing\'s Edited, naming Thesis on its row', await until(async () => ((await h.locator(`[data-page="articles"] button[data-row][data-id="${page}"] [data-row-folder]`).first().textContent({ timeout: 500 }).catch(() => '')) ?? '').includes('Thesis')))
+  // Beside the sidebar's tree, Writing's Pages holds what is in no folder: kept in Thesis, it leaves Pages for Thesis's fold.
+  check('kept in Thesis, it leaves Writing\'s Pages', await until(async () => (await h.locator(`[data-page="articles"] button[data-row][data-id="${page}"]`).count()) === 0))
   // ⌘Z puts it back.
   await h.keyboard.press('Meta+z')
   await wait(700)
@@ -424,7 +463,7 @@ try {
   // The tree's own drag: a page under Thesis carried onto Reading list goes into it; onto Writing's row, out of every
   // folder; ⌘Z puts it back. The app's one carry (split-drop.tsx), as a pin's.
   let seen = []
-  const drag = async (from, to) => {
+  const drag = async (from, to, watch) => {
     // Writing's row at the sidebar's top first: with Journal's Week, Month and Year and the rest above it, the page
     // under Thesis sat under the sidebar's foot, and the press opened the book's menu instead of carrying it.
     await writingRow().evaluate((el) => el.scrollIntoView({ block: 'start' }))
@@ -442,6 +481,19 @@ try {
     }
     await wait(250)
     if (shots) await h.screenshot({ path: `${shots}/tree-drag-${to === unfiledRow ? 'out' : 'across'}.png` })
+    // Every frame from here, read where the page's row stands (under which folder) and whether the notice is up: at most
+    // 240 frames, then the watch stops itself.
+    if (watch) await h.evaluate(({ id, from: was, to: into }) => {
+      const frames = (window.__landing = [])
+      let dropped = false
+      window.addEventListener('pointerup', () => void (dropped = true), { capture: true, once: true })
+      const look = () => {
+        const under = [...document.querySelectorAll(`aside [data-side-thing="${id}"]`)].map((one) => one.closest('[data-folder-group]')?.getAttribute('data-folder-group') ?? 'loose')
+        frames.push({ dropped, into: under.includes(into), was: under.includes(was), toast: [...document.querySelectorAll('[role="status"]')].some((one) => /Moved/.test(one.textContent ?? '')) })
+        if (frames.length < 240) requestAnimationFrame(look)
+      }
+      requestAnimationFrame(look)
+    }, watch)
     await h.mouse.up()
     await wait(700)
   }
@@ -452,16 +504,29 @@ try {
   await fRow.hover()
   await h.locator(`aside [data-folder-fold="${thesis.id}"]`).click()
   await wait(700)
-  await drag(h.locator(`aside [data-side-folders-section] [data-side-thing="${page}"]`), h.locator(`[data-side-folder="${reading.id}"]`))
+  // Reading list open too (it holds the gem kept above), so the page is seen arriving in its rows.
+  await h.locator(`[data-side-folder="${reading.id}"]`).hover()
+  if ((await h.locator(`aside [data-folder-fold="${reading.id}"]`).getAttribute('aria-expanded')) !== 'true') await h.locator(`aside [data-folder-fold="${reading.id}"]`).click()
+  await wait(700)
+  await drag(h.locator(`aside [data-side-folders-section] [data-side-thing="${page}"]`), h.locator(`[data-side-folder="${reading.id}"]`), { id: page, from: thesis.id, to: reading.id })
   check('a page carried in the tree onto another folder goes into it', await until(async () => (await folderOfPage()) === reading.id), JSON.stringify(await folderOfPage()))
   check('its card was in the hand from the first moves to the folder, never coming and going on the rows between', seen.length === 14 && seen.slice(3).every((n) => n === 1), JSON.stringify(seen))
-  await h.locator(`[data-side-folder="${reading.id}"]`).hover()
-  await h.locator(`aside [data-folder-fold="${reading.id}"]`).click()
-  await wait(700)
+  // The owner, 16 Dec: "when you drop something. it first disappears, then i see the toast and beam indicating success and
+  // then i see it pop in where i dropped it". Let go, the row is in the folder from the very next frame, out of the one it
+  // left, and in no frame is it in neither, before the notice or after.
+  {
+    const frames = await h.evaluate(() => window.__landing ?? [])
+    const after = frames.filter((one) => one.dropped)
+    const at = (one) => (one ? `${one.into ? 'in Reading list' : 'not in Reading list'}, ${one.was ? 'still in Thesis' : 'out of Thesis'}${one.toast ? ', notice up' : ''}` : 'no frame after the drop')
+    check('the frame after the drop shows the page in Reading list\'s open rows, out of Thesis', !!after[0]?.into && !after[0].was, at(after[0]))
+    const lost = after.findIndex((one) => !one.into && !one.was)
+    check('in no frame after the drop is the page in neither folder, before or after the notice', after.length > 0 && lost < 0, lost < 0 ? `${after.length} frames` : `frame ${lost + 1} of ${after.length}: ${at(after[lost])}; the notice first up at frame ${after.findIndex((one) => one.toast) + 1}`)
+  }
   await drag(h.locator(`aside [data-side-folders-section] [data-side-thing="${page}"]`), unfiledRow)
   check('carried onto Writing\'s row, it leaves every folder', await until(async () => (await folderOfPage()) === null), JSON.stringify(await folderOfPage()))
   await h.keyboard.press('Meta+z')
   check('⌘Z puts it back in its folder', await until(async () => (await folderOfPage()) === reading.id), JSON.stringify(await folderOfPage()))
+
   // Carried from under its folder in the sidebar onto "Open on the right", it opens there in its folder's page, as a click
   // on it does: it opened in Everything, with the Inbox's tidy and tasks beside it (the owner, 14 Dec: "why does it seem
   // like it was opened through the inbox route").
@@ -550,6 +615,66 @@ try {
   await h.keyboard.press('Escape'); await wait(500)
   check('Esc closes the search back to its magnifier', Math.round((await magnifier.boundingBox())?.width ?? 0) <= 30, String((await magnifier.boundingBox())?.width))
   await c.size(1180, 800)
+
+  // The owner, 16 Dec: "add a quick switch here to move between notes first and halig" (the book menu), and in Notes first
+  // "some kind of option to view the tree in this default obsidian tree look OR, the more native haligtree list from
+  // before that came with grouping, filtering, views etc". An everyday user flips the look from the book menu and back
+  // with ⌘Z, then in Notes first turns Writing's tree into its list and finds pictures, ages, folders, a group, a search.
+  const lookNow = async () => (await c.v('settings')).sidebarLook ?? 'haligtree'
+  const lookBefore = await lookNow()
+  const bookButton = h.locator('aside button:has([data-sidebar-book-name])').first()
+  await bookButton.click(); await wait(400)
+  check('the book menu has a "Sidebar look" switch of two beside "Sidebar style"', (await h.locator('[data-look-pair] [data-look-pick]').count()) === 2 && (await h.locator('[data-style-pair]').count()) === 1)
+  const other = lookBefore === 'notes' ? 'haligtree' : 'notes'
+  await h.locator(`[data-look-pick="${other}"]`).click(); await wait(800)
+  check('picking the other look there switches the sidebar to it', await until(async () => (await lookNow()) === other), await lookNow())
+  await h.keyboard.press('Meta+z'); await wait(800)
+  check('⌘Z puts the look back', await until(async () => (await lookNow()) === lookBefore), await lookNow())
+  await bookButton.click(); await wait(400)
+  await h.locator('[data-look-pick="notes"]').click().catch(() => h.keyboard.press('Escape')); await wait(900)
+  // Writing's list is where Notes first starts; the file tree is the calmer choice (the owner, 16 Dec: "if i want something
+  // more zen i can go to the obsidian like version. but this is not to remove the ribbon").
+  const listRows = h.locator('aside [data-side-list] button[data-row][data-id]')
+  check('Notes first is on, its sidebar Writing\'s list to start, the ribbon beside it', await until(async () => (await lookNow()) === 'notes' && (await h.locator('aside [data-side-tab-tree][data-side-view="list"]').count()) === 1 && (await listRows.count()) > 2) && await h.locator('[data-ribbon] [data-ribbon-place]').first().isVisible().catch(() => false), String(await listRows.count()))
+  const firstRow = await listRows.first().evaluate((el) => ({ tile: !!el.querySelector('[data-row-mark]'), text: el.innerText })).catch(() => null)
+  check('its rows are Writing\'s: a picture or sign in a tile, and an age', !!firstRow && firstRow.tile && /(\d+\s?(m|h|d|w|mo|y)\b|now|today|yesterday)/i.test(firstRow.text), JSON.stringify(firstRow))
+  check('a page kept in a folder names it on its row', (await h.locator('aside [data-side-list] [data-row-folder]').count()) > 0)
+  // A group made on Writing's page (⌘-click two rows, ⌘G) stands in the sidebar's list by its name.
+  await c.go('articles'); await wait(800)
+  const pageRows = h.locator('[data-page="articles"] button[data-row][data-id]')
+  if ((await pageRows.count()) >= 2) {
+    await pageRows.nth(0).click({ modifiers: ['Meta'] }).catch(() => {}); await pageRows.nth(1).click({ modifiers: ['Meta'] }).catch(() => {}); await wait(300)
+    await h.keyboard.press('Meta+g'); await wait(800); await h.keyboard.press('Enter'); await wait(600)
+  }
+  const made = (await c.v('groups', 'article')).filter((g) => !g.folder).at(-1)
+  check('a group made on Writing\'s page is in the sidebar\'s list, by its name', !!made && await until(async () => ((await h.locator('aside [data-side-list]').innerText().catch(() => '')) ?? '').includes(made.name)), made?.name ?? 'no group made')
+  // Its search narrows it as you type.
+  const firstId = await listRows.first().getAttribute('data-id')
+  const name = (await c.v('items', 'article')).find((one) => one.id === firstId)?.title ?? ''
+  const all = await listRows.count()
+  await h.locator('aside [data-side-list] label[data-list-search]').first().click().catch(() => {})
+  await h.keyboard.type((name.split(/\s+/)[0] || 'a').slice(0, 12)); await wait(600)
+  check('its search narrows the list', await until(async () => (await listRows.count()) > 0 && (await listRows.count()) < all), `${all} → ${await listRows.count()}`)
+  await h.keyboard.press('Escape'); await wait(300)
+  await shot('sidebar-writing-list')
+  // The file tree, from the sidebar's own right-click: the menu's "Writing as" pair, on the list's short line, left of its
+  // search and ⋯ (the sidebar's own room).
+  const panel = h.locator('aside [data-side-tab-tree]').first()
+  const rightClickPanel = async (atEnd) => {
+    // A long tree runs past the window's foot: scrolled to its end, as a person scrolls, and right-clicked in the empty room
+    // under its last row (a click below the window opened nothing, the 16 Dec run).
+    await panel.evaluate((el, end) => el.scrollIntoView({ block: end ? 'end' : 'start' }), atEnd); await wait(400)
+    const box = await panel.boundingBox()
+    if (box) await h.mouse.click(atEnd ? box.x + box.width / 2 : box.x + 8, atEnd ? box.y + box.height - 8 : box.y + 12, { button: 'right' })
+    await wait(400)
+  }
+  await rightClickPanel(false)
+  await h.locator('[data-menu-pair="Writing as"] [data-pair-pick="Tree"]').click().catch(() => h.keyboard.press('Escape')); await wait(800)
+  check('"Tree" (“Writing as a file tree”) turns the sidebar\'s Writing into its file tree', await until(async () => (await h.locator('aside [data-side-tab-tree][data-side-view="tree"]').count()) === 1))
+  await rightClickPanel(true)
+  await h.locator('[data-menu-pair="Writing as"] [data-pair-pick="List"]').click().catch(() => h.keyboard.press('Escape')); await wait(1000)
+  check('"List" brings Writing\'s list back', await until(async () => (await h.locator('aside [data-side-tab-tree][data-side-view="list"]').count()) === 1 && (await listRows.count()) > 2), String(await listRows.count()))
+  if (lookBefore !== 'notes') { await bookButton.click(); await wait(400); await h.locator(`[data-look-pick="${lookBefore}"]`).click().catch(() => h.keyboard.press('Escape')); await wait(800) }
 
   // Frames of the other surfaces this changed: Gems' bar (no "New folder"), Settings > Backups.
   await c.go('nuggets')

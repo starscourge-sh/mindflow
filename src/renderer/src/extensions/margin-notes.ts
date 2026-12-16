@@ -171,8 +171,8 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
     const col = view.editable ? column(view) : null
     const state = key.getState(view.state)
     let at = hovered
-    // Resting beside the first line only in the look's column while it is empty, and no source stands at its top.
-    if (at == null && col && !col.free && !state?.count && !host.querySelector("[data-margin-source]")) {
+    // Resting beside the first line only in the look's column while it is empty.
+    if (at == null && col && !col.free && !state?.count) {
       view.state.doc.forEach((node, pos) => void (at == null && MARGINABLE.includes(node.type.name) && node.textContent.trim() && !overMargin(view, pos) && (at = pos)))
     }
     const node = at == null ? null : view.state.doc.nodeAt(at)

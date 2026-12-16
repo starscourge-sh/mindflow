@@ -1,5 +1,5 @@
 import { chime } from '@/lib/sound'
-import { useLive, haligtree, type Item, type Task } from '@/lib/haligtree'
+import { landing, liveAll, useLive, haligtree, type Item, type Pin, type Task } from '@/lib/haligtree'
 import { captureMenu, useCaptures } from '../capture-list'
 import { gemMenu } from './items-view'
 import { taskMenu, type TaskNow } from './tasks-view'
@@ -104,7 +104,11 @@ export function onRemoveKey(event: React.KeyboardEvent, items: RowItem[], label:
 
 /** Pin a note from the sidebar. */
 export async function pinFromSide(type: string, id: string): Promise<boolean> {
-  await haligtree.pin(tableOf(type), id, true)
+  // In Favorites from the frame it is let go, newest first as main lists them, when Writing's or Gems' list has said
+  // what it is (haligtree.ts `landing`); the book catches up behind it.
+  const known = type === 'capture' ? undefined : liveAll<Item[]>('items').flat().find((one) => one?.id === id)
+  const pin: Pin | null = known ? { id, type: known.tier as Pin['type'], kind: known.kind, title: known.title, pinnedAt: new Date().toISOString(), private: known.private } : null
+  await landing(pin ? [[haligtree.pins, (list: Pin[]) => (list.some((one) => one.id === id) ? list : [pin, ...list])]] : [], () => haligtree.pin(tableOf(type), id, true))
   chime('pin')
   return true
 }

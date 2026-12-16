@@ -113,6 +113,10 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^study (it|[0-9,]+) as cards?$/i, GraduationCap],
   [/^a project…$/i, FolderInput],
   [/^a section$/i, ListStart],
+  // Each change its own drawing before the broad "change …" pencil, which "Rename…" beside them already wears: a folder's
+  // "Rename…" and "Change icon…" both drew it (the owner, 16 Dec).
+  [/^change (its |the )?icon/i, Smile],
+  [/^change the work/i, BookOpen],
   [/^change .+…$/i, Pencil],
   [/^get [A-Z]/, Download],
   [/^mark [0-9,]+ done$/i, CircleCheck],
@@ -151,7 +155,6 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^keep what you wrote as a note$/i, NotebookText],
   // A person made a character of a work, or a character a real person again (avatar.tsx).
   [/^make a character of a work/i, BookOpen],
-  [/^change the work/i, BookOpen],
   [/^make a real person$/i, User],
   [/^add as a character$/i, BookOpen],
   // A person marked as you, wearing your photo, or not you any more (avatar.tsx's markMe).
@@ -161,7 +164,7 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^put .*in a note/i, FilePlus],
   [/^used in$/i, Link],
   [/^show in media$/i, Image],
-  [/^look at it$|^preview it$/i, Eye],
+  [/^look at it$|^preview it$|^look over$/i, Eye],
   [/^play it$/i, Play],
   [/^a book with no file yet/i, BookOpen],
   // The PDF reader's Pages menu: how pages are laid out, and how they look.
@@ -300,7 +303,7 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/back into (a )?notes?$/i, Undo2],
   [/^show the session/i, Timer],
   // Pins and splits first: "Unpin" must not read as "Pin", nor "Open to the side" as "Open".
-  [/^unpin|^pin off|^stop showing in quick capture/i, PinOff],
+  [/^unpin|^pin off|^stop showing in quick capture|^hide from quick capture/i, PinOff],
   [/in quick capture/i, Pin],
   [/^pin\b|^keep .*on screen/i, Pin],
   // The ways to open a thing, each its own drawing (11 Nov: "Open" and "Open in…" shared the arrow, a new tab and the
@@ -344,7 +347,9 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^take off want to read$/i, BookmarkMinus],
   [/^open at page|^open in the reader|^continue at p\./i, BookOpen],
   [/^open .*sandbox|sandbox/i, Shapes],
-  [/^open|^go to|^show .*note|^read from here|^read the inbox|^write in it/i, ExternalLink],
+  // Reading on from a line is played, never opened: beside “Open” it wore the same arrow out (16 Dec).
+  [/^read from here/i, Play],
+  [/^open|^go to|^show .*note|^read the inbox|^write in it/i, ExternalLink],
   // Groups.
   // A group made a folder (the one place its notes live) wears the folder; a folder made a group, the group's stack.
   [/^make it a folder$/i, Folder],
@@ -369,11 +374,11 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^keep (it|[\d,]+) to see again/i, Lightbulb],
   [/^keep wondering/i, MessageCircleQuestion],
   [/^move to group|^move .*to (group|list)|^move to list/i, FolderInput],
-  [/^move to top/i, ArrowUp],
+  [/^move to (the )?top/i, ArrowUp],
   [/^move to bottom/i, ArrowDown],
   // A step in your own order: the way it goes.
-  [/^move up$/i, ArrowUp],
-  [/^move down$/i, ArrowDown],
+  [/^move (section )?up$/i, ArrowUp],
+  [/^move (section )?down$/i, ArrowDown],
   [/^move left$/i, ArrowLeft],
   [/^move right$/i, ArrowRight],
   [/^move|^send/i, MoveRight],
@@ -508,6 +513,8 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^tidy|^sweep/i, WandSparkles],
   [/^two at random|random|shuffle/i, Dice5],
   [/sort|order/i, ArrowUpDown],
+  // Every line at once, apart from the one line picked beside it.
+  [/^select all\b/i, ListChecks],
   [/^select|^unselect|^pick/i, CheckCheck],
   [/stat|recap/i, ChartBar],
   [/^map/i, MapIcon],

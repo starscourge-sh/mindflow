@@ -133,6 +133,12 @@
   --list-edge: 0px;
   --list-ink: 0.5rem;
 }
+/* Writing's list as Notes first's sidebar (items-view.tsx `sidebar`): its rows fill the sidebar, as the tree's do, and
+   their words start where the tree's do. */
+[data-side-list] {
+  --list-edge: 0px;
+  --list-ink: 0.5rem;
+}
 /* A box or line on the box edge. */
 @utility list-edge {
   margin-inline: var(--list-edge);
@@ -140,6 +146,13 @@
 /* Words in a block on the box edge, starting on the ink edge. */
 @utility list-ink {
   padding-inline: calc(var(--list-ink) - var(--list-edge));
+  padding-inline-start: calc(var(--list-ink) - var(--list-edge) + var(--list-step, 0px));
+}
+/* A level hung under a folder on Writing's page or in Archive: its tiles stand a fold's width (20px) further in, so a
+   folder there wears its fold left of its drawing, between the trunk and the tile, as at the top (side-folder-section.tsx
+   FolderRow). */
+[data-folder-step] {
+  --list-step: 1.25rem;
 }
 /* Words on the ink edge with no box of their own. */
 @utility list-words {
@@ -1898,7 +1911,7 @@ html:is([data-width='page'], [data-width='wide']) .page-sheet {
     padding-inline: 5.5rem;
   }
 }
-/* A day's page, a task's or gem's title and checklist: a narrower column,
+/* A task's or gem's title and checklist: a narrower column,
    and the same switch lets them run edge to edge. */
 html:is([data-width='page'], [data-width='wide']) .page-narrow {
   max-width: var(--mf-col-narrow);
@@ -3987,6 +4000,9 @@ html:not([data-light]) {
    sizes (15 Dec week-walk). Doubled to outrank both. */
 [data-write-box][data-write-box] .haligtree-editor-wrapper .tiptap.ProseMirror.haligtree-editor { font-size: calc(1.0625rem * var(--mf-text-scale, 1)); line-height: 1.7; }
 [data-write-box] .tiptap.ProseMirror .is-empty[data-placeholder]::before { font-style: normal; }
+/* Its lines close as a diary's, a small step apart, never the page's paragraph gap: every Return in a Journal field left a
+   blank line's room under it (the owner, 16 Dec: "this looks ridiculous ... whats up with this spacing"). */
+[data-write-box][data-write-box] .tiptap.ProseMirror p:not(:first-child):not(td p):not(th p) { margin-top: 0.35em; }
 /* Today written out: each line's words at the size and leading its row asks for, the Tasks list's, never the page editor's. */
 [data-day-list] .haligtree-editor-wrapper.is-line .tiptap.ProseMirror.haligtree-editor { font-size: inherit; line-height: inherit; }
 [data-write-box] .tiptap.ProseMirror { caret-color: var(--tt-cursor-color); }

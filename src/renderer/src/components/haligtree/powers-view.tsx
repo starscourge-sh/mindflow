@@ -136,8 +136,9 @@ export function PowersView({ onView, focus }: { onView: (id: string, focus?: str
         <div ref={setScroller} data-page-scroll="" data-new-room="no" className="mf-more min-h-0 flex-1 overflow-y-auto">
           <div data-powers-tab={searching ? '' : tab} className="@container/powers w-full max-w-[52rem] px-6 pt-4 pb-16">
             <header className="px-1">
-              {/* The one section head (ui.tsx SectionHead), its name alone: a lone head has no number, and the tabs beside it already say where it sits. */}
-              {!searching && <SectionHead title={tab} size="lg" />}
+              {/* The one section head (ui.tsx SectionHead): its chip numbered by its tab's place down the tabs beside it, and
+                  naming what the tab holds, things it can do or the pages it has (the owner, 16 Dec, liked the chip). */}
+              {!searching && <SectionHead chip={tab === EVERY_PAGE ? 'Places' : 'Powers'} n={TABS.findIndex((one) => one.title === tab) + 1} title={tab} size="lg" />}
               {searching ? (
                 <p className="text-body text-muted-foreground">{shown.length ? `${plural(shown.length, 'card holds', 'cards hold')} “${query.trim()}”.` : `Nothing here matches “${query.trim()}”. Try fewer letters, or what it does.`}</p>
               ) : (

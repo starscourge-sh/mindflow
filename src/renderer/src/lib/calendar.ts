@@ -1,7 +1,7 @@
-import { guarded, toast } from '@/components/haligtree/ui'
+import { guarded, refuse, toast } from '@/components/haligtree/ui'
 import { chime } from './sound'
 import { atOn, makeTask, repeatAlone, timeAlone, kidsSaid } from './tasks'
-import { useLive, haligtree, whenInLine, type Task } from './haligtree'
+import { landing, useLive, haligtree, whenInLine, type Task } from './haligtree'
 import { dayjs, dayKey } from '../../../main/dates'
 
 /** A task or note hidden until a later day, and that day. */
@@ -90,10 +90,12 @@ export type Placed = { due: string | null; allDay: number; estimate: number | nu
 export function placeTask(task: Pick<Task, 'id' | 'dueAt' | 'allDay' | 'estimate' | 'planFor'>, to: Placed, said: string): void {
   const was = { due: task.dueAt, allDay: task.allDay, estimate: task.estimate, plan: task.planFor }
   if (was.due === to.due && was.allDay === to.allDay && was.estimate === to.estimate) return chime('stay')
-  void haligtree.saveTask(task.id, to).then((before) => {
+  // Drawn at its new time in the frame it is set down, in every list of tasks; the book catches up behind it (haligtree.ts `landing`).
+  const moved = (list: Task[] | null): Task[] | null => list && list.map((one) => (one.id === task.id ? { ...one, dueAt: to.due, allDay: to.allDay, estimate: to.estimate } : one))
+  void landing([[haligtree.tasks, moved], [haligtree.tasksWithHidden, moved], ['tasks-held', moved], ['everything-tasks', moved]], () => haligtree.saveTask(task.id, to)).then((before) => {
     chime('tap')
     toast(kidsSaid(said, before), guarded([{ type: 'task', id: task.id }], () => void haligtree.saveTask(task.id, { ...was, ...(before === true ? {} : before) }).then(() => chime('undo'))))
-  })
+  }, (error: unknown) => refuse(`Not moved: ${error instanceof Error ? error.message : String(error)}`))
 }
 
 // --- the day marks: days you opened Haligtree, and how much you captured (with the gaps)

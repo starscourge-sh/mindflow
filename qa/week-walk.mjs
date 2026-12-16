@@ -386,7 +386,14 @@ try {
     // Off in Settings: the digest has only the person's own words.
     await openSettings()
     const search = h.locator('input[placeholder="Search…"]').first()
-    await search.click(); await h.keyboard.type('in the digest', { delay: 25 }); await wait(900)
+    // One word lights where a word starts, as a person reads a find: never the "the" inside "other" or "whether".
+    await search.click(); await h.keyboard.type('the', { delay: 25 }); await wait(900)
+    const inside = await h.evaluate(() => [...document.querySelectorAll('mark')].filter((one) => one.checkVisibility()).flatMap((one) => {
+      const before = one.previousSibling?.textContent?.slice(-1) ?? ''
+      return /[\p{L}\p{N}]/u.test(before) ? [`${before}[${one.textContent}]`] : []
+    }))
+    check('Settings search: “the” lights only where a word starts, never inside “other”', inside.length === 0, JSON.stringify(inside.slice(0, 8)))
+    await h.keyboard.press('Meta+a'); await h.keyboard.type('in the digest', { delay: 25 }); await wait(900)
     // What is lit is the phrase, never every lone "in" and "the" on the page (14 Dec, this walk's frames).
     const lit = await h.evaluate(() => [...document.querySelectorAll('mark')].filter((one) => one.checkVisibility()).map((one) => one.textContent.toLowerCase()))
     check('Settings search: “in the digest” lights the phrase, never a lone “in” or “the”', lit.includes('in the digest') && !lit.some((one) => one === 'in' || one === 'the'), JSON.stringify(lit.slice(0, 12)))
@@ -732,8 +739,39 @@ try {
     for (let i = 0; i < 30 && (await pageCue()).shown; i++) { await h.locator('[data-page] [data-more-below] button').click(); await wait(900); steps.push((await pageCue()).top) }
     const yearEnd = await pageCue()
     check('Journal › Year: pressed, the ↓ takes the page down a screenful at a time, and at its foot the ↓ is gone', steps.length > 1 && steps.every((top, at) => top > (steps[at - 1] ?? yearCue.top)) && yearEnd.left <= 8 && !yearEnd.shown, JSON.stringify({ steps, yearEnd }))
+    // A year's question asks for "A line or two": Return starts the second line, never leaves the box (the owner, 16 Dec:
+    // "a line or two, yet 'enter' leaves the input").
+    const ask = h.locator('[data-page] [data-field^="1. "] [contenteditable="true"]').first()
+    await ask.scrollIntoViewIfNeeded(); await ask.click(); await h.keyboard.type('First line'); await h.keyboard.press('Enter'); await h.keyboard.type('second line'); await wait(300)
+    const asked2 = await h.evaluate(() => { const box = document.querySelector('[data-page] [data-field^="1. "]'); return { lines: box?.querySelectorAll('.ProseMirror > p').length ?? 0, still: !!box?.contains(document.activeElement) } })
+    check('Journal › Year: a question\'s box takes a second line on Return and keeps the caret', asked2.lines === 2 && asked2.still, JSON.stringify(asked2))
+    await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace'); await h.mouse.click(4, 300); await wait(600)
     await h.locator('[data-year-marks] button[aria-current="date"]').click(); await wait(1300)
     check("Journal › Year: this month's word under the strokes opens its page", (await pageId()) === 'monthpage' && (await pageText()).includes(month), await pageId())
+    // Unnamed, this month says “Name it” on the Year's page; pressed, its page opens with “The month's story” in sight
+    // and the caret in it (the owner, 16 Dec: "leaves me confused after clicking it, why not then scroll down and focus
+    // on the input?"). Its name is taken away first, as a person clears it, then asked for again from the Year.
+    const story = h.locator(`[data-month-fields] [data-field="The month's story"] [contenteditable="true"]`).first()
+    await story.click(); await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace'); await h.mouse.click(4, 300); await wait(600)
+    await h.keyboard.press('Escape'); await wait(300)
+    await cmdk("year's page", "year's page"); await wait(1300)
+    await h.locator('[data-year-marks] button[aria-current="date"]').click(); await wait(1600)
+    const asked = await h.evaluate(() => {
+      const field = document.querySelector(`[data-month-fields] [data-field="The month's story"]`)
+      const box = field?.getBoundingClientRect()
+      return { page: !!document.querySelector('[data-month-fields]'), inView: !!box && box.top >= 0 && box.bottom <= innerHeight, caret: !!field && field.contains(document.activeElement) }
+    })
+    check("Journal › Year: “Name it” opens the month with “The month's story” in view and the caret in it", (await pageId()) === 'monthpage' && asked.inView && asked.caret, JSON.stringify(asked))
+    // Written in, its lines stand a small step apart as a diary's, never a blank line's room apart (the owner, 16 Dec:
+    // "whats up with this spacing", of four lines in the month's story; every Journal field is the same box).
+    await h.keyboard.type('The month of the move'); await h.keyboard.press('Enter'); await h.keyboard.type('Boxes everywhere'); await wait(300)
+    const lines = await h.evaluate(() => {
+      const ps = [...document.querySelectorAll(`[data-month-fields] [data-field="The month's story"] .ProseMirror > p`)]
+      const [a, b] = ps.map((one) => one.getBoundingClientRect())
+      return { count: ps.length, step: a && b ? Math.round(b.top - a.top) : 0, line: Math.round(parseFloat(getComputedStyle(ps[0]).lineHeight)) }
+    })
+    check('Journal › Month: two lines in a field stand a small step apart, not a blank line', lines.count === 2 && lines.step > 0 && lines.step <= lines.line * 1.45, JSON.stringify(lines))
+    await h.mouse.click(4, 300); await wait(600)
   })
 
   // ---- The Journal's four pages, one column and one place to write (the owner, 15 Dec: "does our ui standards allow
@@ -760,6 +798,21 @@ try {
     await tab('Day'); await wait(800)
     const day = await boxLook()
     const looks = { day }
+    // A day a week ago, stepped to with ←, keeps today's column: the past day's page took a narrower one, so the page
+    // shrank as you stepped from today (the owner, 16 Dec: "why does the page width shrink?").
+    const column = () => h.evaluate(() => {
+      const box = document.querySelector('[data-page] [data-day-write]')?.getBoundingClientRect()
+      return box ? [Math.round(box.left), Math.round(box.width)] : null
+    })
+    const todayColumn = await column()
+    for (let i = 0; i < 7; i++) { await h.locator('[data-period-step="before"]').first().click(); await wait(500) }
+    let weekAgoColumn = null
+    for (let i = 0; i < 20 && !weekAgoColumn; i++) { await wait(200); weekAgoColumn = await column() }
+    const away = await h.evaluate(() => !document.querySelector('[data-period-now][data-at-now]'))
+    check("Journal › Day: a day a week ago writes in today's column, its writing box at the same left edge and width",
+      away && !!todayColumn && !!weekAgoColumn && Math.abs(todayColumn[0] - weekAgoColumn[0]) <= 2 && Math.abs(todayColumn[1] - weekAgoColumn[1]) <= 2,
+      JSON.stringify({ away, todayColumn, weekAgoColumn }))
+    await h.locator('[data-period-now]').first().click(); await wait(800)
     await cmdk("Week's page", "Week's page"); looks.week = await boxLook()
     await cmdk("Month's page", "Month's page"); looks.month = await boxLook()
     // The Month's figures (its month in numbers) on the column its fields stand on: no narrower box under them.
@@ -893,11 +946,21 @@ try {
     }
     await electron.evaluate(() => void (process.env.HALIGTREE_QA_AI_DELAY = '0'))
     // The newest long ones are named first: the lower-case note is among them, named in lower case, "was" its long line.
+    // ⌘N makes a page in Writing, not a capture: the list read only captures and tasks, so it was never in it (16 Dec).
     const lowRow = h.locator('[data-long-name]', { has: h.locator('[data-long-was]', { hasText: 'for images on notes' }) }).first()
+    // Looked for down the list as a person scrolls it: only the rows in sight are drawn.
+    let moved = 0
+    for (let i = 0; i < 40 && !(await lowRow.count()); i++, moved++) {
+      if (!(await h.evaluate(() => { const box = document.querySelector('[data-rename-list]'); if (!box || box.scrollTop + box.clientHeight >= box.scrollHeight - 1) return false; box.scrollBy(0, 240); return true }))) break
+      await wait(150)
+    }
+    // The note just written is the one in mind: named first, so it is in the list's first rows (main/long-names.ts longOnes).
+    const lowAt = await h.evaluate(() => [...document.querySelectorAll('[data-long-name] [data-long-was]')].findIndex((one) => one.textContent.includes('for images on notes')))
+    check('Rename the long ones: the note just written is among the first named', !moved && lowAt >= 0 && lowAt < 3, JSON.stringify({ lowAt, moved }))
     const lowTo = await lowRow.locator('input').inputValue().catch(() => '')
     const lowWas = await lowRow.locator('[data-long-was]').innerText().catch(() => '')
     check('Rename the long ones: a lower-case long name gets a lower-case short one', !!lowTo && lowTo === lowTo.toLowerCase(), lowTo)
-    check('…and the grey line says what it was: “Note · was …”, never “now”', /^Note · was “for images on notes/.test(lowWas) && !/\bnow\b/.test(lowWas), lowWas)
+    check('…and the grey line says what it was: “Page · was …” (⌘N makes a page), never “now”', /^Page · was “for images on notes/.test(lowWas) && !/\bnow\b/.test(lowWas), lowWas)
     // Ticks, not switches (a list to pick from, not settings), all ticked, and “Rename all N” up front renames every one.
     const ticks = await h.locator('[data-long-name] [role="checkbox"][aria-checked="true"]').count()
     const switches = await h.locator('[data-rename-list] [role="switch"]').count()
@@ -906,7 +969,9 @@ try {
     const applyWords = (await apply.innerText()).trim()
     check('…each row is a tick, all ticked, and “Rename all N” comes before the list', ticks === shownRows.length && ticks > 0 && !switches && /^Rename all [\d,]+$/.test(applyWords), JSON.stringify({ ticks, rows: shownRows.length, switches, applyWords }))
     await apply.click(); await wait(1500)
-    const labels = async () => Object.fromEntries((await h.evaluate(() => window.api.captures.list())).map((one) => [one.id, (one.label ?? '').trim()]))
+    // Notes and pages both: the note typed with ⌘N is a page.
+    const labels = async () => Object.fromEntries(await h.evaluate(async () => [...(await window.api.captures.list()).map((one) => [one.id, (one.label ?? '').trim()]),
+      ...(await window.api.haligtree('items', 'article')).map((one) => [one.id, (one.title ?? '').trim()])]))
     const renamed = await labels()
     const lowNote = shownRows.find((one) => one.was.startsWith('for images on notes'))
     check('“Rename all”: the lower-case note now goes by its lower-case short name', !!lowNote && renamed[lowNote.id] === lowTo, JSON.stringify({ now: lowNote && renamed[lowNote.id], lowTo }))

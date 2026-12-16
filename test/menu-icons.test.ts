@@ -100,3 +100,33 @@ test('every <MenuGlyph label="…" /> has a drawing', () => {
 test('⌘K actions named from what they act on have a drawing', () => {
   for (const label of ['Go again: Chip at the wall for ten minutes, 10 min', 'What’s new', 'Define ephemeral', 'I have 30 minutes', 'What can Haligtree do?', 'What Haligtree means by a gem', 'Keep “sonder” as a note', 'Mark 3 done', 'Take 2 out of the queue']) assert.ok(menuRule(label), label)
 })
+
+// A right-click menu on a row (a folder, a project, a note, a question, a book, a deck, a person, a sidebar section):
+// no two of its lines wear one drawing, so each reads apart at a glance (the owner, 16 Dec: a folder's “Rename…” and
+// “Change icon…” both wore the pencil). Lines read as one menu when they sit within a few lines of each other in the
+// source; the words one line chooses between (a ? 'Pin' : 'Unpin') are one line, and so are lines never shown together,
+// listed below with why.
+const ROW_MENUS = ['side-folder-section.tsx', 'side-folders.tsx', 'side-projects.tsx', 'projects-view.tsx', 'questions-view.tsx', 'source-page.tsx',
+  'books.tsx', 'book-box.tsx', 'decks.tsx', 'deck-shelf.tsx', 'tag-read.tsx'].map((name) => join('src/renderer/src/components/haligtree', name)).concat('src/renderer/src/lib/side-sections.ts')
+// One or the other, never both: a person is either made a character of a work or has one to change (source-page.tsx).
+const APART = [['Change the work…', 'Make a character of a work…']]
+test('no right-click menu on a row has two lines wearing one drawing', () => {
+  const twins: string[] = []
+  for (const file of ROW_MENUS) {
+    const text = readFileSync(file, 'utf8')
+    const lines = [...text.matchAll(/\{\s*(?:id:\s*['"][^'"]+['"],\s*)?label:\s*([^,]+?),[^{}]*\brun:/g)].filter((m) => !m[0].includes('icon:'))
+      .map((m) => ({ at: text.slice(0, m.index).split('\n').length, words: [...m[1].matchAll(/'([^'`$]+)'|"([^"`$]+)"/g)].map((s) => s[1] ?? s[2]).filter((one) => /^[A-Z]/.test(one)) }))
+    let menu: typeof lines = []
+    const read = (): void => {
+      for (let a = 0; a < menu.length; a++) for (let b = a + 1; b < menu.length; b++) for (const one of menu[a].words) for (const other of menu[b].words) {
+        if (one === other || APART.some((pair) => pair.includes(one) && pair.includes(other))) continue
+        const drawing = menuRule(one)
+        if (drawing && drawing === menuRule(other)) twins.push(`${one} / ${other}  (${file}:${menu[a].at})`)
+      }
+      menu = []
+    }
+    for (const line of lines) { if (menu.length && line.at - menu[menu.length - 1].at > 4) read(); menu.push(line) }
+    read()
+  }
+  assert.deepEqual(twins, [], `give one line of each pair its own drawing in menu-icon-rules.ts:\n${twins.join('\n')}`)
+})

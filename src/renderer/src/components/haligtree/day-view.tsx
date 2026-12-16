@@ -260,7 +260,9 @@ export function DayView({ onOpen, start, onScale, onView }: {
           <div className="mt-4"><DayMoments onOpen={onOpen} onView={onView} /></div>
         </div>
       ) : (
-        <div className="page-narrow mx-auto w-full px-5 pt-6 pb-16">
+        // The same column as today's sheet: a narrower one here made the page shrink as you stepped from today to
+        // another day (the owner, 16 Dec: "why does the page width shrink?").
+        <div className="page-sheet mx-auto w-full px-5 pt-6 pb-16">
           <DayBanner day={day} className="list-out" />
           <h1 className="text-title font-semibold"><Rolling text={named(day)} by="word" /></h1>
           {/* The day's weather as the name's subtext, as it stands under Today's name in its banner. */}

@@ -508,7 +508,7 @@ try {
   // A project opened from the Projects tab says how many are to go once: its line said "4 to go" and the head under
   // its name "4 open" (13 Dec frames). Then its Board: the same words for the same count.
   await h.getByRole('tab', { name: 'Projects' }).first().click(); await h.waitForTimeout(900)
-  await h.locator('[data-projects-page]').getByText('The Hab', { exact: true }).first().click(); await h.waitForTimeout(1200)
+  await h.locator('[data-projects-page]').getByText('Mars base', { exact: true }).first().click(); await h.waitForTimeout(1200)
   const counted = async () => h.evaluate(() => ({ line: document.querySelector('[data-list-count]')?.textContent?.trim() ?? '', head: document.querySelector('[data-project-said]')?.textContent?.replace(/\s+/g, ' ').trim() ?? '' }))
   const listSaid = await counted()
   await h.getByRole('tab', { name: 'Board', exact: true }).first().click().catch(() => {}); await h.waitForTimeout(1000)

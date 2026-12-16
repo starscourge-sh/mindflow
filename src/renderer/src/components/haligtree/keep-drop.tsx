@@ -1,7 +1,7 @@
 import { chime, binSound } from '@/lib/sound'
 import { useLive, haligtree, type Item, type PeriodPage, type Task } from '@/lib/haligtree'
 import { taskName } from '@/lib/tasks'
-import { Island, toast } from './ui'
+import { Island, SectionHead, toast } from './ui'
 import { openOnes } from './goals-view'
 import { isDaily, overCap } from '../../../../main/cadence'
 import { num } from '../../../../main/dates'
@@ -51,7 +51,7 @@ export function KeepOrDrop({ scale, period, page }: { scale: 'week' | 'month'; p
   }
   return (
     <section data-keep-drop={scale} className="mt-8">
-      <h2 className="mb-1 text-body font-semibold text-foreground">Keep or drop</h2>
+      <SectionHead chip="Habits" title="Keep or drop" className="mb-2" />
       <p className="mb-2 text-body text-foreground/85">
         {scale === 'week' ? 'Your daily habits, once a week: still worth it?' : 'Your weekly and monthly habits, and your goals: still worth it?'}
         {scale === 'month' && daily.length > 0 && ` The ${num(daily.length)} daily ${daily.length === 1 ? 'one is' : 'ones are'} asked in the week's review instead.`}
