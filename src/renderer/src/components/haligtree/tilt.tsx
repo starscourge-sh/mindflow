@@ -1,4 +1,4 @@
-import { AnimatePresence, motion, useMotionTemplate, useMotionValue, useFollowValue, type MotionValue } from 'motion/react'
+import { AnimatePresence, motion, useMotionTemplate, useMotionValue, useFollowValue, type FollowValueOptions, type MotionValue } from 'motion/react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { still } from '@/lib/motion'
@@ -28,12 +28,14 @@ type Pointing = { clientX: number; clientY: number; pointerType: string; buttons
  * a touch, mid-drag, Motion off, the page scrolling, too small to be a thing).
  * `flat` lays it down and is also called when the wheel turns.
  */
-export function useTilt(by: number, lift = 1.03): {
+export function useTilt(by: number, lift = 1.03, move?: FollowValueOptions): {
   x: MotionValue<number>; y: MotionValue<number>; grow: MotionValue<number>; glow: MotionValue<number>; sheen: MotionValue<string>
   lean: (event: Pointing, area: Element | DOMRect) => boolean; flat: () => void; onFlat: (then: () => void) => void
 } {
-  const x = useFollowValue(0, { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const })
-  const y = useFollowValue(0, { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const })
+  // `move`: how the lean follows the pointer; the book in Settings follows on a spring, which keeps its speed when the
+  // pointer moves on (a tween starts again from standing at every move, and reads stiff).
+  const x = useFollowValue(0, move ?? { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const })
+  const y = useFollowValue(0, move ?? { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const })
   const glow = useFollowValue(0, { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const })
   // A touch larger while it tips, so a picture set flush in a card shows no
   // sliver of the card at its far edge.

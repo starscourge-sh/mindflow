@@ -85,6 +85,61 @@ try {
   // showed pages a week, a month and a year back (13 Dec, read in a test's frames).
   const journalStamp = ((await h.locator('[data-stamp="Thirty days of Journal"]').first().textContent({ timeout: 3000 }).catch(() => '')) ?? '').replace(/\s+/g, ' ')
   check('"Thirty days of Journal" counts the example book\'s written days, not "0 of 30"', !!journalStamp && !/(^|\D)0 of 30/.test(journalStamp), journalStamp)
+
+  // ── Your book: the 3D book under the pointer. It went flat to face you the moment the pointer came onto it, and after
+  // a spin it landed flat if the pointer stayed on it (the owner, 16 Dec: "why is the book stiff. when i hover it just
+  // snaps straight?"). Pointed at, it now eases over several frames into a pose that keeps its depth and leans after
+  // the pointer; spun and let go over it, it settles into that same pose with no step between frames. ──
+  const hold = h.locator('[data-reader-hold]').first()
+  await hold.scrollIntoViewIfNeeded().catch(() => {})
+  await wait(400)
+  // Every frame's turn and tilt of the book's case, as motion writes them, for `frames` frames (capped), the turn kept
+  // between -180 and 180 so a whole turn spun round reads as the same book.
+  const bookFrames = (frames) => h.evaluate((most) => new Promise((done) => {
+    const book = document.querySelector('[data-reader-hold] .mf-book-case')
+    const seen = []
+    const read = () => {
+      const said = book?.style.transform ?? ''
+      const deg = (name) => { const one = new RegExp(`${name}\\((-?[\\d.]+)deg\\)`).exec(said); return one ? Number(one[1]) : 0 }
+      const turn = ((deg('rotateY') % 360) + 540) % 360 - 180
+      seen.push({ turn: Math.round(turn * 10) / 10, tip: Math.round(deg('rotateX') * 10) / 10 })
+      if (seen.length >= most) return done(seen)
+      requestAnimationFrame(read)
+    }
+    requestAnimationFrame(read)
+  }), frames)
+  const steps = (seen) => seen.slice(1).map((one, i) => Math.hypot(one.turn - seen[i].turn, one.tip - seen[i].tip))
+  const bookBox = await hold.boundingBox()
+  if (bookBox) {
+    await h.mouse.move(bookBox.x - 200, bookBox.y + bookBox.height / 2); await wait(900)
+    const resting = (await bookFrames(2))[1]
+    const onto = bookFrames(70)
+    await h.mouse.move(bookBox.x + bookBox.width * 0.7, bookBox.y + bookBox.height * 0.45)
+    const hovered = await onto
+    const moved = steps(hovered)
+    const whole = Math.hypot(hovered.at(-1).turn - resting.turn, hovered.at(-1).tip - resting.tip)
+    const settledOn = hovered.at(-1)
+    check('Your book: pointed at, the book eases over several frames into a pose that keeps its depth, never a jump flat to face you',
+      whole > 3 && moved.filter((one) => one > 0.05).length >= 6 && Math.max(...moved) <= whole * 0.35 && Math.abs(settledOn.turn) >= 8,
+      JSON.stringify({ resting, settledOn, whole: Math.round(whole * 10) / 10, biggest: Math.round(Math.max(...moved) * 10) / 10, frames: moved.filter((one) => one > 0.05).length }))
+    // Grabbed, spun a good way round and let go with the pointer still on it.
+    const from = { x: bookBox.x + bookBox.width * 0.25, y: bookBox.y + bookBox.height * 0.45 }
+    await h.mouse.move(from.x, from.y); await wait(500)
+    await h.mouse.down()
+    await h.mouse.move(from.x + bookBox.width * 0.5, from.y, { steps: 8 })
+    const after = bookFrames(110)
+    await h.mouse.up()
+    const spun = await after
+    const spinSteps = steps(spun)
+    const landed = spun.at(-1)
+    // Smooth: no frame's step stands out from those beside it (a jump is one step many times its neighbours), and the
+    // last frames are still; landed in the pointer's pose, its depth kept, not flat.
+    const jumps = spinSteps.filter((one, i) => i > 0 && i < spinSteps.length - 1 && one > 4 && one > 3 * Math.max(spinSteps[i - 1], spinSteps[i + 1]))
+    check('…spun and let go with the pointer kept on it, it settles smoothly into the pointer\'s pose, never snapping flat when done',
+      jumps.length === 0 && Math.max(...spinSteps.slice(-10)) < 0.5 && Math.abs(landed.turn) >= 8,
+      JSON.stringify({ landed, jumps: jumps.map((one) => Math.round(one * 10) / 10), biggest: Math.round(Math.max(...spinSteps) * 10) / 10, last: spinSteps.slice(-10).map((one) => Math.round(one * 100) / 100) }))
+    await h.mouse.move(bookBox.x - 200, bookBox.y + bookBox.height / 2); await wait(600)
+  } else check('Your book: the 3D book is on the page to point at', false, 'no [data-reader-hold]')
   const search = h.locator('[data-sections] ~ * input[placeholder="Search…"], input[placeholder="Search…"]').first()
   await search.click()
   await h.keyboard.type('line num', { delay: 40 }); await wait(900)
@@ -452,6 +507,79 @@ try {
   check('Unused files: "Find them" opens its sheet, which says what it found', unused && unusedSaid.length > 10, unusedSaid.slice(0, 160))
   await h.keyboard.press('Escape'); await wait(700)
   check('…Esc puts it away', !(await shown('[role="dialog"][aria-label="Unused pictures and files"]')))
+
+  // ── Every picker of picture tiles in Settings (themes, looks, cards, the sidebar, quick capture, Review…), in every
+  // section: each picture stands in the middle of its tile (what it draws, measured by what paints, within 2 px), and
+  // no row of tiles ends with one alone at any width from narrow to wide (the owner, 16 Dec, of “Dim all but…”: “its
+  // not weird to you that this is not centered etc?”, its sample pinned top left and “Paragraph” alone on a second
+  // row). ──
+  await openSettings()
+  const sectionNames = await h.evaluate(() => [...new Set([...document.querySelectorAll('[data-section]')].map((one) => one.getAttribute('data-section')))])
+  const offCentre = []
+  const lone = []
+  let pickers = 0
+  const pageWidths = []
+  for (const name of sectionNames) {
+    await section(name)
+    const found = await h.evaluate(async () => {
+      const frame = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 40))))
+      const grids = [...document.querySelectorAll('[data-choices], [data-theme-tiles]')].filter((one) => one.getBoundingClientRect().height > 0)
+      const off = []
+      const alone = []
+      // What a picture draws: its painted boxes, pictures and words, inside the tile.
+      const ink = (tile) => {
+        const box = tile.getBoundingClientRect()
+        let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity
+        const add = (one) => {
+          const L = Math.max(one.left, box.left + 1), T = Math.max(one.top, box.top + 1), R = Math.min(one.right, box.right - 1), B = Math.min(one.bottom, box.bottom - 1)
+          if (R - L < 0.5 || B - T < 0.5) return
+          l = Math.min(l, L); t = Math.min(t, T); r = Math.max(r, R); b = Math.max(b, B)
+        }
+        for (const el of tile.querySelectorAll('*')) {
+          const look = getComputedStyle(el)
+          if (look.display === 'none' || look.visibility === 'hidden') continue
+          const inSvg = el.closest('svg') && el.tagName.toLowerCase() !== 'svg'
+          const paints = /^(svg|img|canvas|video)$/i.test(el.tagName) || look.backgroundImage !== 'none' || !/rgba\(.*,\s*0\)$|transparent/.test(look.backgroundColor) || parseFloat(look.borderTopWidth) > 0 || parseFloat(look.borderLeftWidth) > 0
+          if (paints && !inSvg) add(el.getBoundingClientRect())
+          for (const node of el.childNodes) if (node.nodeType === 3 && node.textContent.trim()) { const range = document.createRange(); range.selectNodeContents(node); for (const one of range.getClientRects()) add(one) }
+        }
+        return l === Infinity ? null : { dx: Math.round(((l + r) / 2 - (box.left + box.right) / 2) * 10) / 10, dy: Math.round(((t + b) / 2 - (box.top + box.bottom) / 2) * 10) / 10 }
+      }
+      for (const grid of grids) {
+        const label = grid.getAttribute('data-choices') ?? 'Theme'
+        for (const tile of grid.querySelectorAll(':scope > * [data-preview]')) {
+          const at = ink(tile)
+          if (at && (Math.abs(at.dx) > 2 || Math.abs(at.dy) > 2)) off.push(`${label} › ${tile.parentElement?.textContent?.trim().slice(0, 30)}: ${at.dx},${at.dy}`)
+        }
+        // From narrow to wide: the tiles in a row, read once the grid has been laid out at that width.
+        const count = grid.children.length
+        const was = grid.style.width
+        for (const width of [220, 260, 300, 340, 380, 420, 480, 540, 600, 680]) {
+          grid.style.width = `${width}px`
+          await frame()
+          const across = getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length
+          if (across > 1 && count > across && count % across === 1) alone.push(`${label} at ${width}px: ${count} in rows of ${across}`)
+        }
+        grid.style.width = was
+        await frame()
+      }
+      // Page width: each picture's words as wide as that width really is in the owner's window, so each is clearly
+      // wider than the one before (the owner, 16 Dec: "look very similar, maybe make narrow narrower").
+      const widths = [...document.querySelectorAll('[data-choices="Page width"] [data-preview]')].map((tile) => {
+        const words = tile.querySelector('[data-words-column]')
+        return words ? Math.round((words.getBoundingClientRect().width / words.parentElement.getBoundingClientRect().width) * 1000) / 10 : null
+      })
+      return { pickers: grids.length, off, alone, widths }
+    })
+    pickers += found.pickers
+    offCentre.push(...found.off.map((one) => `${name}: ${one}`))
+    lone.push(...found.alone.map((one) => `${name}: ${one}`))
+    if (found.widths.length) pageWidths.push(...found.widths)
+  }
+  check('…Page width\'s pictures: Narrow, Wide and Full each clearly wider than the one before (by 18% of the little page or more; by eye they were 56, 78, 94)',
+    pageWidths.length === 3 && pageWidths.every((one) => one !== null) && pageWidths[1] - pageWidths[0] >= 18 && pageWidths[2] - pageWidths[1] >= 18, JSON.stringify(pageWidths))
+  check('Settings: every tile picker\'s picture stands in the middle of its tile, within 2 px', pickers > 10 && offCentre.length === 0, `${pickers} pickers; ${offCentre.slice(0, 8).join(' | ')}`)
+  check('…and no row of tiles ends with one alone, at any width', pickers > 10 && lone.length === 0, lone.slice(0, 8).join(' | '))
 
   check('no page errors along the way', c.errors.filter((one) => one.includes('PAGEERROR')).length === 0, c.errors.join(' | ').slice(0, 300))
 } catch (error) {

@@ -4,7 +4,7 @@ import { FolderMark } from './kept-groups'
 import { Orb } from './orb'
 import { useRowEnter } from './capture-previews'
 import { PlaceIcon, SECTIONS } from './places'
-import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { motion } from 'motion/react'
 import { BorderBeam } from 'border-beam'
 import { allThemes, applyTheme, currentTheme, themeName, type Theme } from '@/lib/theme'
@@ -42,9 +42,53 @@ const PICTURE = drawingFor('settings-sample').url
 const OTHER_PICTURE = drawingFor('a link card').url
 
 /**
+ * How many tiles across a row of `count` takes in `width` px, each at least `least` px with `gap` between: as many as
+ * fit, then evened out over the rows they need, so no last row holds one tile alone (four where three fit go two and
+ * two; five go three and two). Where that still leaves one alone (three where two fit), the tiles may narrow to four
+ * fifths of `least` to stand in one row. The one rule for every picker of picture tiles in Settings (the owner, 16 Dec,
+ * of “Dim all but…”: three in a row and “Paragraph” alone under them).
+ */
+const evenColumns = (count: number, width: number, least: number, gap = 8): number => {
+  const lone = (across: number): boolean => across > 1 && count > across && count % across === 1
+  const at = (size: number): number => {
+    const most = Math.max(1, Math.min(count, Math.floor((width + gap) / (size + gap))))
+    const even = Math.ceil(count / Math.ceil(count / most))
+    // Evened out it can still leave one alone (seven where three fit: three, three, one): one fewer across, if that clears it.
+    return lone(even) && even > 2 && !lone(even - 1) ? even - 1 : even
+  }
+  const across = at(least)
+  const narrower = at(least * 0.8)
+  return lone(across) && !lone(narrower) ? narrower : across
+}
+
+/** The columns a grid of `count` tiles at least `least` wide (a CSS length) takes at its width now, read before it is drawn. */
+function useEvenColumns(grid: RefObject<HTMLElement | null>, count: number, least: string, gap = 8): number {
+  const [columns, setColumns] = useState(count)
+  useLayoutEffect(() => {
+    const el = grid.current
+    if (!el) return undefined
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+    const px = least.endsWith('rem') ? parseFloat(least) * rem : parseFloat(least)
+    const read = (): void => setColumns(evenColumns(count, el.clientWidth, px, gap))
+    read()
+    const watch = new ResizeObserver(read)
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [grid, count, least, gap])
+  return columns
+}
+
+/**
+ * A tile's picture: whatever it shows stands in its middle, with even room round it, never pinned to its top left
+ * corner (a sample of fixed size, as “Dim all but…” drew, sat top left and ran off the right edge).
+ */
+const TILE_PICTURE = 'relative flex items-center justify-center overflow-hidden rounded-lg border transition-[box-shadow,border-color] duration-150'
+
+/**
  * Choices as tiles: each a small picture of what it gives, its name under
  * it, the chosen one ringed in the accent. One click picks; arrow keys move
- * between them as between radio buttons.
+ * between them as between radio buttons. As many in a row as fit, evened out
+ * (evenColumns); each picture centred in its tile, each name centred under it.
  */
 export function Choices({ options, on, pick, label, min = '7.5rem', tall = false }: {
   /** `said`: one line under the name, saying what the choice does. */
@@ -56,8 +100,10 @@ export function Choices({ options, on, pick, label, min = '7.5rem', tall = false
   min?: string
   tall?: boolean
 }): React.JSX.Element {
+  const grid = useRef<HTMLDivElement>(null)
+  const columns = useEvenColumns(grid, options.length, min)
   return (
-    <div role="radiogroup" aria-label={label} data-choices={label} className="mt-3 grid gap-2" style={{ gridTemplateColumns: `repeat(auto-fit, minmax(min(${min}, 100%), 1fr))`, maxWidth: options.length * 13 + 'rem' }}
+    <div ref={grid} role="radiogroup" aria-label={label} data-choices={label} className="mt-3 grid gap-2" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, maxWidth: options.length * 13 + 'rem' }}
       onKeyDown={(event) => {
         const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key]
         if (!by) return
@@ -78,11 +124,11 @@ export function Choices({ options, on, pick, label, min = '7.5rem', tall = false
           <button key={option.id} type="button" role="radio" aria-checked={chosen} tabIndex={chosen ? 0 : -1} data-choice={option.id}
             onClick={() => !chosen && (chime('tap'), pick(option.id))}
             className="group flex min-w-0 flex-col gap-1.5 rounded-xl p-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
-            <span aria-hidden data-preview className={`relative block ${tall ? 'h-20' : 'h-16'} overflow-hidden rounded-lg border bg-background transition-[box-shadow,border-color] duration-150 ${chosen ? 'border-transparent ring-2 ring-[var(--tt-brand-color-400)]' : 'group-hover:border-foreground/30'}`}>
+            <span aria-hidden data-preview className={`${TILE_PICTURE} ${tall ? 'h-20' : 'h-16'} bg-background ${chosen ? 'border-transparent ring-2 ring-[var(--tt-brand-color-400)]' : 'group-hover:border-foreground/30'}`}>
               {option.show}
             </span>
-            <span className={`px-0.5 text-control ${chosen ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground'}`}><Weighted on={chosen}>{option.label}</Weighted></span>
-            {option.said && <span data-choice-said className="px-0.5 text-meta text-muted-foreground text-pretty">{option.said}</span>}
+            <span className={`px-0.5 text-center text-control ${chosen ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground'}`}><Weighted on={chosen}>{option.label}</Weighted></span>
+            {option.said && <span data-choice-said className="px-0.5 text-center text-meta text-muted-foreground text-pretty">{option.said}</span>}
           </button>
         )
       })}
@@ -175,9 +221,11 @@ export function ThemeTiles({ preview }: { preview: boolean }): React.JSX.Element
       restore()
     }
   }, [preview])
+  const themes = allThemes()
+  const columns = useEvenColumns(grid, themes.length, '6.25rem')
   return (
-    <div ref={grid} data-theme-tiles className="mt-3 grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(6.25rem, 1fr))' }}>
-      {allThemes().map((theme) => {
+    <div ref={grid} data-theme-tiles className="mt-3 grid gap-2" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+      {themes.map((theme) => {
         const chosen = theme === kept
         return (
           <button key={theme} type="button" aria-pressed={chosen} data-theme-tile={theme}
@@ -200,7 +248,7 @@ export function ThemeTiles({ preview }: { preview: boolean }): React.JSX.Element
                 <span className="block h-[3px] w-[55%] rounded-full" style={{ background: 'var(--sw-quote)' }} />
               </span>
             </span>
-            <span className={`truncate px-0.5 text-control ${chosen ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground'}`}><Weighted on={chosen}>{themeName(theme)}</Weighted></span>
+            <span className={`truncate px-0.5 text-center text-control ${chosen ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground'}`}><Weighted on={chosen}>{themeName(theme)}</Weighted></span>
           </button>
         )
       })}
@@ -477,7 +525,7 @@ export const folderChoices = [
 ].map((one) => ({
   ...one,
   show: (
-    <span data-folders-sample={one.id} className="absolute inset-0 flex flex-col items-start justify-center gap-2 px-3 text-[0.7059rem] leading-none text-foreground">
+    <span data-folders-sample={one.id} className="absolute inset-0 m-auto flex size-fit flex-col items-start gap-2 text-[0.7059rem] leading-none text-foreground">
       <span className="flex items-center gap-2"><span className="flex w-4 justify-center"><FolderMark icon={null} color={null} className="h-[0.6875rem] w-3.5" /></span>Reading</span>
       <span className="flex items-center gap-2"><span className="flex w-4 justify-center"><FolderMark icon={null} color={null} open className="h-[0.6875rem] w-3.5" /></span>Writing</span>
     </span>
@@ -505,7 +553,7 @@ function RailSample(): React.JSX.Element {
 export const tocChoices = [
   { id: 'rail', label: 'Rail', said: 'One line, lit to where you read', show: <RailSample /> },
   { id: 'lines', label: 'Lines', said: 'A short rule a heading', show: (
-    <span className="absolute inset-0 flex flex-col items-end justify-center gap-2 pr-6">
+    <span className="absolute inset-0 m-auto flex size-fit flex-col items-end gap-2">
       {[20, 12, 12, 20].map((width, n) => <span key={n} className={`h-0.5 rounded-full bg-current ${n === 1 ? 'text-foreground' : 'text-foreground/40'}`} style={{ width }} />)}
     </span>
   ) }
@@ -515,7 +563,7 @@ export const menuIconChoices = (): { id: string; label: string; show: ReactNode 
   [{ id: 'lines', label: 'Lines' }, { id: 'emoji', label: 'Emoji' }].map((one) => ({
     ...one,
     show: (
-      <span data-menu-icons-sample={one.id} className="absolute inset-0 flex flex-col items-start justify-center gap-1.5 px-3 text-[0.7059rem] leading-none text-foreground">
+      <span data-menu-icons-sample={one.id} className="absolute inset-0 m-auto flex size-fit flex-col items-start gap-1.5 text-[0.7059rem] leading-none text-foreground">
         {SECTIONS.filter((place) => ['inbox', 'day', 'nuggets'].includes(place.id)).map((place) => (
           <span key={place.id} className="flex items-center gap-2">
             {one.id === 'emoji' ? <span className="mf-emoji-icon flex size-3.5 items-center justify-center text-[0.8125rem]">{place.emoji}</span> : <place.icon className="size-3.5 text-muted-foreground" />}
@@ -546,7 +594,7 @@ export const highlightChoices = (dark: boolean): { id: string; label: string; sh
     return {
       ...one,
       show: (
-        <span data-hl-sample={one.id} className="absolute inset-0 flex flex-col items-start justify-center gap-1.5 px-3 text-[0.7647rem] leading-none text-foreground">
+        <span data-hl-sample={one.id} className="absolute inset-0 m-auto flex size-fit flex-col items-start gap-1.5 text-[0.7647rem] leading-none text-foreground">
           <span><Marked hue="yellow" weight={weight}>kept</Marked> and <Marked hue="green" weight={weight}>found</Marked></span>
           <span><Marked hue="blue" weight={weight}>read</Marked> <Marked hue="pink" weight={weight}>again</Marked></span>
         </span>
@@ -898,7 +946,7 @@ export type DimPart = 'off' | 'line' | 'sentence' | 'paragraph'
 const DIM_PAGE: { para: number; pieces: { from: number; to: number; sentence: number }[] }[] = [
   { para: 0, pieces: [{ from: 0, to: 46, sentence: 0 }, { from: 50, to: 88, sentence: 1 }] },
   { para: 0, pieces: [{ from: 0, to: 60, sentence: 1 }] },
-  { para: 1, pieces: [{ from: 0, to: 40, sentence: 2 }, { from: 44, to: 92, sentence: 3 }] },
+  { para: 1, pieces: [{ from: 0, to: 40, sentence: 2 }, { from: 44, to: 100, sentence: 3 }] },
   { para: 1, pieces: [{ from: 0, to: 38, sentence: 3 }, { from: 42, to: 86, sentence: 4 }] },
   { para: 1, pieces: [{ from: 0, to: 52, sentence: 4 }] }
 ]
@@ -1100,7 +1148,7 @@ export function Win({ children, side = true, right = false, tabs = false, sideCa
 /** A page's words in small: a real heading word in the heading font, then soft lines, in a column `width` wide, centred. */
 export const Words = ({ width = '80%', title = 'Notes', lines = [100, 92, 97, 70], top = 5 }: { width?: string; title?: string; lines?: number[]; top?: number }): React.JSX.Element => (
   <span className="absolute inset-x-0 flex justify-center transition-[top] duration-200" style={{ top }}>
-    <span className="flex flex-col gap-[0.1765rem] transition-[width] duration-200" style={{ width }}>
+    <span data-words-column className="flex flex-col gap-[0.1765rem] transition-[width] duration-200" style={{ width }}>
       <span className="block truncate text-[0.4118rem] leading-[0.4706rem] font-semibold" style={{ fontFamily: 'var(--mf-heading-font, var(--mf-font))' }}>{title}</span>
       {lines.map((w, i) => <span key={i} className="block h-[2px] rounded-full bg-foreground/30" style={{ width: `${w}%` }} />)}
     </span>
@@ -1229,7 +1277,15 @@ export const propsPlaceChoices = [
   { id: 'beside', label: 'Beside the page', show: <PropsPage beside /> }
 ]
 /** How much of the page each Page width takes in the small windows (also the reader's “As wide as notes”). */
-export const COLUMN_OF: Record<string, string> = { narrow: '56%', wide: '78%', full: '94%' }
+/**
+ * Each page width's words as a share of the note's pane, worked out from the real column (main.css: 54rem Narrow,
+ * 72rem Wide, the whole pane Full, each less the editor's 4.75rem padding either side) in the owner's window, 1830
+ * wide less its sidebar, about 1530. Narrow 46.5%, Wide 65.4%, Full 90.1%. Set by eye at 56, 78 and 94 they looked
+ * alike (the owner, 16 Dec: "look very similar, maybe make narrow narrower").
+ */
+const PANE = 1530
+const WORDS_OF = (column: number): string => `${(((column - 2 * 4.75 * 16) / PANE) * 100).toFixed(1)}%`
+export const COLUMN_OF: Record<string, string> = { narrow: WORDS_OF(54 * 16), wide: WORDS_OF(72 * 16), full: WORDS_OF(PANE) }
 export const widthChoices = [
   { id: 'narrow', label: 'Narrow', show: <Column width={COLUMN_OF.narrow} /> },
   { id: 'wide', label: 'Wide', show: <Column width={COLUMN_OF.wide} /> },
