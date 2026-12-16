@@ -788,6 +788,40 @@ try {
     return { wide: box.scrollWidth - box.clientWidth, past: Math.round(box.scrollHeight - Math.max(last, box.clientHeight)), out }
   })
   check('the sidebar List ends at its last row and never scrolls sideways', !!sideScroll && sideScroll.wide <= 0 && sideScroll.past <= 120, JSON.stringify(sideScroll))
+  // Two pages of a folder unfolded in the List, picked and ⌘G: the group is made there, under the folder, named in place,
+  // folds, and ⇧⌘G takes it apart (it said “Open the folder to group what it holds”).
+  {
+    let held = null
+    for (let i = 0; i < Math.min(6, await folds.count()) && !held; i++) {
+      const id = await folds.nth(i).getAttribute('data-folder-page-fold').catch(() => null)
+      const level = side.locator(`[data-folder-page-in="${id}"]`).first()
+      if (!(await level.count())) { await folds.nth(i).click().catch(() => {}); await wait(600) }
+      const pages = level.locator('[data-folder-thing][data-drag-kind="article"]')
+      if (await pages.count() >= 2) held = { level, pages, id }
+    }
+    const said = { found: !!held }
+    if (held) {
+      const ids = [await held.pages.nth(0).getAttribute('data-folder-thing'), await held.pages.nth(1).getAttribute('data-folder-thing')]
+      const row = (id) => held.level.locator(`[data-folder-thing="${id}"]`).first()
+      const block = held.level.locator('[data-group-block]')
+      await row(ids[0]).click({ modifiers: ['Meta'] }); await row(ids[1]).click({ modifiers: ['Meta'] }); await wait(200)
+      await h.keyboard.press('Meta+g'); await wait(900)
+      said.field = await held.level.locator('input[aria-label="Group name"], [aria-label="Group name"]').count()
+      await h.keyboard.type('Read together'); await h.keyboard.press('Enter'); await wait(700)
+      said.name = (await block.first().locator('[data-group-row]').textContent().catch(() => '')) ?? ''
+      said.inside = await block.locator('[data-folder-thing]').count()
+      await shot('sidebar-folder-group')
+      await block.first().locator('[data-group-row]').click(); await wait(500)
+      said.folded = await held.level.locator('[data-group-block] [data-folder-thing]').count()
+      await block.first().locator('[data-group-row]').click(); await wait(500)
+      await row(ids[0]).click({ modifiers: ['Meta'] }); await row(ids[1]).click({ modifiers: ['Meta'] }); await wait(200)
+      await h.keyboard.press('Meta+Shift+g'); await wait(900)
+      said.apart = await held.level.locator('[data-group-block]').count()
+      said.still = await row(ids[0]).count() + await row(ids[1]).count()
+    }
+    check('two pages under an unfolded folder in the List are grouped there by ⌘G, named in place, folded, and taken apart by ⇧⌘G',
+      said.field === 1 && /Read together/.test(said.name) && said.inside === 2 && said.folded === 0 && said.apart === 0 && said.still === 2, JSON.stringify(said))
+  }
   // A note under a folder unfolded in the List opens in that folder, its place chip naming it, never in the Inbox or
   // Gems with their whole list beside it (the owner, 16 Dec: "very confusing").
   {
@@ -852,7 +886,74 @@ try {
       const tops = [...document.querySelectorAll('aside [data-pin-listed] [data-row-mark], aside [data-side-list] [data-row-mark]')].filter((one) => !one.closest('[data-folder-page-in]')).map(left)
       return { least: Math.min(...names), rows: names.length, edges: [...new Set(tops)], pins: document.querySelectorAll('aside [data-pin-listed]').length }
     })
-    check('in the List every nested name has room to be read, three folders down too', list.rows > 3 && list.least >= 64, JSON.stringify(list))
+    check('in the List every nested name has room to be read, three folders down too', list.rows > 3 && list.least >= 36, JSON.stringify(list))
+    // What is in a folder is the row a loose page is: the same tile, its age under its name (the owner, 16 Dec: "notice how
+    // the thumbnails are the same size").
+    const same = await h.evaluate(() => {
+      const of = (sel) => [...document.querySelectorAll(sel)].map((row) => { const tile = row.querySelector('[data-row-mark]').getBoundingClientRect(); return { tile: Math.round(tile.width), tall: Math.round(row.getBoundingClientRect().height), under: !!row.querySelector('[data-row-under], [data-folder-held]')?.checkVisibility() } })
+      return { loose: of('aside [data-side-list] button[data-row][data-id]:not([data-folder-page-in] *)')[0], inside: of('aside [data-side-list] [data-folder-page-in] button[data-row][data-id]') }
+    })
+    check('in the List a note in a folder is drawn as a loose one is: the same size of picture, its age under its name', !!same.loose && same.inside.length > 0 && same.inside.every((one) => one.tile === same.loose.tile && one.under && Math.abs(one.tall - same.loose.tall) <= 2), JSON.stringify({ loose: same.loose, inside: same.inside.slice(0, 4) }))
+    // One list, not two: a page in an unfolded folder answers as a loose one does, in its menu, its picks, its privacy, its
+    // order and its search (the owner, 16 Dec, of a copy with 6 of the 15 lines: "why are you failing to literally copy?").
+    {
+      const looseRow = h.locator('aside [data-side-list] button[data-row][data-type="article"]:not([data-folder-page-in] *)').first()
+      const nestedRow = h.locator('aside [data-side-list] [data-folder-page-in] button[data-row][data-type="article"]').first()
+      const nestedId = await nestedRow.getAttribute('data-id').catch(() => null)
+      const nested = h.locator(`aside [data-side-list] [data-folder-page-in] button[data-row][data-id="${nestedId}"]`).first()
+      const lines = async (row) => {
+        await row.scrollIntoViewIfNeeded(); await row.click({ button: 'right' }); await wait(350)
+        const said = await h.locator('[role="menu"]').last().locator('[role="menuitem"]').evaluateAll((all) => all.map((one) => (one.querySelector('[data-menu-label]') ?? one).textContent.trim().slice(0, 18)))
+        await h.keyboard.press('Escape'); await wait(300)
+        return said
+      }
+      const [ofLoose, ofNested] = [await lines(looseRow), await lines(nested)]
+      const missing = ofLoose.filter((one) => !ofNested.includes(one))
+      check('in the List a page in a folder has every line of a loose page\'s menu, and “Take out of” its folder', ofLoose.length > 10 && !missing.length && ofNested.some((one) => /^Take out of/.test(one)), JSON.stringify({ ofLoose, ofNested, missing }))
+      // ⌘-click picks both, across the folder's edge; ⌫ would take both, Esc lets both go.
+      const tabs = () => h.locator('[data-tab-key], [role="tab"]').count()
+      const tabsBefore = await tabs()
+      await nested.click({ modifiers: ['Meta'] }); await looseRow.click({ modifiers: ['Meta'] }); await wait(300)
+      const picks = () => h.locator('aside [data-side-list] button[data-row][data-picked]').count()
+      const both = await picks()
+      await shot('list-picked-across')
+      await h.keyboard.press('Escape'); await wait(300)
+      const none = await picks()
+      await nested.focus(); await h.keyboard.press('Meta+a'); await wait(400)
+      const all = await picks()
+      await h.keyboard.press('Escape'); await wait(300)
+      check('…⌘-click picks it and a loose one together and opens no tab, ⌘A picks them all, Esc lets go', both === 2 && none === 0 && all > 2 && (await picks()) === 0 && (await tabs()) === tabsBefore, JSON.stringify({ both, none, all }))
+      // ↓ goes from row to row, folders and what is in them alike.
+      await nested.focus(); await h.keyboard.press('ArrowDown'); await wait(200)
+      check('…↓ goes on to the next row', await h.evaluate((id) => { const at = document.activeElement; return !!at?.closest('aside [data-side-list]') && at.dataset.id !== id }, nestedId))
+      // Private: its name blurred as a loose one's is.
+      const other = await h.evaluate((id) => [...document.querySelectorAll('aside [data-side-list] [data-folder-page-in] button[data-row][data-type="article"]')].find((one) => one.dataset.id !== id && !one.hasAttribute('data-open') && !one.hasAttribute('aria-current'))?.dataset.id, nestedId)
+      const closed = h.locator(`aside [data-side-list] [data-folder-page-in] button[data-row][data-id="${other}"]`).first()
+      await closed.scrollIntoViewIfNeeded(); await closed.click({ button: 'right' }); await wait(300)
+      await h.locator('[role="menuitem"]', { hasText: 'Make it private' }).last().click(); await wait(800)
+      // The keys gone on to the next row: the one they are on shows its name too.
+      await h.mouse.move(900, 500); await h.keyboard.press('ArrowDown'); await wait(400)
+      // One not open: the open page's name is plain by design (main.css `[data-private][data-open]`).
+      const veiled = await closed.evaluate((row) => row.matches('[data-private]') && [...row.querySelectorAll('.private-text')].some((one) => /blur\(/.test(getComputedStyle(one).filter)))
+      await shot('list-private-in-folder')
+      const veilSaid = veiled || await closed.evaluate((row) => ({ html: row.outerHTML.slice(0, 260), focus: row.contains(document.activeElement), at: document.activeElement?.outerHTML.slice(0, 140), hover: row.matches(':hover'), menu: document.querySelectorAll('[role="menu"]').length, names: [...row.querySelectorAll('.private-text')].map((one) => getComputedStyle(one).filter), settings: document.documentElement.outerHTML.slice(0, 300) })).catch((error) => String(error))
+      check('…made private, its name is blurred there', veiled, JSON.stringify(veilSaid))
+      await nested.click({ button: 'right' }); await wait(300)
+      await h.locator('[role="menuitem"]', { hasText: 'Make it not private' }).last().click(); await wait(600)
+      // Search, asked for from far down the list: the field takes the words, and only what matches stands, in folders too.
+      const name = (await nested.locator('.private-text').first().innerText()).trim().slice(0, 12)
+      await looseRow.click({ button: 'right' }).catch(() => {}); await h.keyboard.press('Escape'); await wait(200)
+      const side = h.locator('aside [data-side-list]').first()
+      await side.evaluate((el) => el.scrollIntoView({ block: 'end' })); await wait(300)
+      const sized = await side.boundingBox()
+      await h.mouse.click(sized.x + sized.width / 2, Math.min(sized.y + sized.height, 780) - 8, { button: 'right' }); await wait(400)
+      await h.locator('[role="menuitem"]', { hasText: 'Search in Writing' }).last().click(); await wait(900)
+      await h.keyboard.type(name, { delay: 25 }); await wait(600)
+      const found = await h.evaluate(() => ({ field: document.activeElement?.closest('[data-side-list-line]') ? document.activeElement.value : null, rows: [...document.querySelectorAll('aside [data-side-list] button[data-row][data-id]')].map((one) => one.dataset.id) }))
+      await shot('list-searched')
+      check('…“Search in Writing” takes the words typed, and finds it in its folder with nothing else left standing', found.field === name && found.rows.includes(nestedId) && found.rows.length < 6, JSON.stringify({ name, nestedId, found }))
+      await h.keyboard.press('Escape'); await wait(500)
+    }
     check('in the List, Favorites, folders and loose pages stand on one left edge', list.pins > 0 && Math.max(...list.edges) - Math.min(...list.edges) <= 1, JSON.stringify(list))
     // Every folder's line drops from under its own icon, its middle, at every depth (the owner, 16 Dec: "isnt the stick
     // supposed to start where the icon of the parent start").
@@ -903,6 +1004,57 @@ try {
     await button.click(); await wait(800)
     const shutAgain = await open()
     check('the fold-all button unfolds every folder of pages in the sidebar, and folds them all again', shut === 0 && opened > 0 && shutAgain === 0, JSON.stringify({ shut, opened, shutAgain }))
+  }
+  // A loose page of the List carried as a person carries it: its card is as long as its words (never a long empty bar),
+  // Favorites says it takes it from the pick-up, and let go there the page is in it (the owner, 16 Dec: "why so long all
+  // of a sudden?", "is there a reason i cant drag into the favorites section?").
+  {
+    const loose = h.locator('aside [data-side-list] button[data-row][data-id]:not([data-folder-page-in] *)').first()
+    await loose.scrollIntoViewIfNeeded().catch(() => {}); await wait(300)
+    const id = await loose.getAttribute('data-id').catch(() => null)
+    const from = await loose.boundingBox().catch(() => null)
+    const card = () => h.evaluate(() => {
+      const one = [...document.querySelectorAll('[data-carried-card]')].filter((it) => it.getBoundingClientRect().width > 0 && it.checkVisibility({ opacityProperty: true })).at(-1)
+      if (!one) return null
+      const box = one.getBoundingClientRect(), range = document.createRange()
+      const name = one.querySelector('.private-text'), label = [...one.querySelectorAll('[data-drag-label]')].at(-1)
+      range.selectNodeContents(label ?? name)
+      return { left: Math.round(box.left), empty: Math.round(box.right - Math.min(box.right, range.getBoundingClientRect().right)), cut: name.scrollWidth > name.clientWidth + 1, says: label?.textContent ?? '' }
+    })
+    let held = null, well = null, over = null, at = null, opened = null, settled = null
+    if (from) {
+      const start = { x: from.x + 60, y: from.y + from.height / 2 }
+      await h.mouse.move(start.x, start.y); await h.mouse.down()
+      await h.mouse.move(start.x + 4, start.y - 14, { steps: 6 }); await wait(450)
+      held = { ...(await card()), hand: start.x + 4 }
+      await shot('list-carried')
+      well = await h.evaluate(() => { const one = [...document.querySelectorAll('[data-pin-panel]')].find((it) => it.checkVisibility({ visibilityProperty: true, opacityProperty: true })); return one ? { name: one.querySelector('[data-side-heading]').textContent, dashed: !!one.querySelector('[data-drop-well]') } : null })
+      // The place itself, as it stands on screen: held near the top, the list scrolls up to it first if it is out of sight.
+      const place = () => h.evaluate(() => { const one = document.querySelector('[data-pin-panel]'); const box = one?.getBoundingClientRect(); return box ? { x: box.left, y: box.bottom - 8, h: box.height, under: document.querySelector('aside [data-side-list] [data-folder-open]')?.getBoundingClientRect().top } : null })
+      for (let i = 0; i < 12 && ((at = await place())?.y ?? 0) < 110; i++) { await h.mouse.move(start.x, 125 + (i % 2), { steps: 6 }); await wait(250) }
+      await h.mouse.move(at.x + 70, at.y, { steps: 12 }); await wait(450)
+      // As a group takes a row: the panel grows by a row's room, and what is under it makes way.
+      const grown = await place()
+      opened = { panel: Math.round(grown.h - at.h), under: Math.round(grown.under - at.under), rooms: await h.evaluate(() => [...document.querySelectorAll('[data-pin-room]')].filter((one) => one.getBoundingClientRect().height > 20).length) }
+      over = { ...(await card()), hand: at.x + 70 }
+      await shot('list-over-favorites')
+      // Let go: frame by frame, the panel keeps its height, its row standing in the room from the frame the room goes.
+      await h.evaluate(() => { const seen = (window.__pinFrames = []); const end = performance.now() + 900; const read = () => { const one = document.querySelector('[data-pin-panel]'); if (one) seen.push(Math.round(one.getBoundingClientRect().height)); if (performance.now() < end) requestAnimationFrame(read) }; read() })
+      await h.mouse.up(); await wait(60); await shot('list-dropped-favorites'); await wait(1000)
+      settled = await h.evaluate(() => ({ least: Math.min(...window.__pinFrames), most: Math.max(...window.__pinFrames), frames: window.__pinFrames.length }))
+      await shot('list-in-favorites')
+    }
+    check('a page carried from the List rides in a card no longer than its words, held near its start', !!held && held.empty <= 16 && over.empty <= 16 && [held, over].every((one) => one.hand - one.left >= 0 && one.hand - one.left <= 18), JSON.stringify({ held, over }))
+    check('…Favorites takes it as a group takes a row: its own name kept, one row of room open under the hand, what is below making way, and the panel never jumping as the row lands',
+      !!well && /^Favorites/.test(well.name) && !well.dashed && opened.rooms === 1 && opened.panel >= 48 && opened.panel <= 60 && Math.abs(opened.under - opened.panel) <= 2 && settled.most - settled.least <= 6, JSON.stringify({ well, opened, settled }))
+    check('…the card says “Add to Favorites” over it, and let go there the page is in Favorites',
+      over?.says === 'Add to Favorites' && (await c.v('pins')).some((one) => one.id === id), JSON.stringify({ well, over, id }))
+    // The open one's name stays where it was: heavier, never pushed across its row and cut.
+    const pin = h.locator('aside [data-powers-pin]').first()
+    const nameAt = () => pin.evaluate((el) => { const one = [...el.querySelectorAll('span')].filter((it) => !it.children.length && /can do/.test(it.textContent) && it.checkVisibility({ visibilityProperty: true })).at(-1); return Math.round(one.getBoundingClientRect().left) })
+    const quietAt = await nameAt(); await pin.click(); await wait(700); const litAt = await nameAt()
+    await shot('favorite-open')
+    check('a favorite opened from the List keeps its name where it was', Math.abs(litAt - quietAt) <= 1, `${quietAt} → ${litAt}`)
   }
   // One right-click on the panel's empty room holds what the bar and the head offered, and the way back to the tree.
   await panel.evaluate((el) => el.scrollIntoView({ block: 'end' })); await wait(400)

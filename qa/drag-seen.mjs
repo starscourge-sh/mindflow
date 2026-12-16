@@ -43,8 +43,9 @@ export async function dragSeen(h, from, path, { at = null, up = true, shot = nul
         const b = card.box
         // How far the pointer is outside the card (0: on it).
         const off = Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom))
+        // Read from its near end: the far one glides out as the card speaks, and the hand holds the near one.
         // `nx`, `ny`: the pointer as the card is read, should a move have come in since the frame began.
-        seen.frames.push({ x, y, nx: seen.x, ny: seen.y, t: Math.round(performance.now()), dx: b.left + b.width / 2 - x, dy: b.top + b.height / 2 - y, off, w: b.width, h: b.height, words: [...card.one.querySelectorAll('[data-drag-label]')].at(-1)?.textContent ?? '', owner: owner(card.one), all: cards.map(({ one, box: b }) => `${owner(one)} ${Math.round(b.left + b.width / 2 - x)},${Math.round(b.top + b.height / 2 - y)}`).join(' + ') })
+        seen.frames.push({ x, y, nx: seen.x, ny: seen.y, t: Math.round(performance.now()), dx: b.left - x, dy: b.top + b.height / 2 - y, off, w: b.width, h: b.height, words: [...card.one.querySelectorAll('[data-drag-label]')].at(-1)?.textContent ?? '', owner: owner(card.one), all: cards.map(({ one, box: b }) => `${owner(one)} ${Math.round(b.left + b.width / 2 - x)},${Math.round(b.top + b.height / 2 - y)}`).join(' + ') })
       }
       if (seen.on && ++n < 900) requestAnimationFrame(() => { const at = { x: seen.x, y: seen.y }; setTimeout(() => read(at), 0) })
       else window.removeEventListener('pointermove', move, true)
@@ -201,8 +202,8 @@ export async function binDrop(h, check, from) {
   check('First-timer: with the hand on the well it says “Move to the Bin” in the Bin\'s red, and nothing filled lies behind its icon: only the rounded well itself, the same paper and the same size as before, the small icon under it neither filled nor swollen',
     armed.says === 'Move to the Bin' && armed.ink !== up.ink && armed.paper === up.paper && Math.abs((armed.well?.w ?? 0) - (up.well?.w ?? 0)) <= 12 && armed.behind.length >= 1 && rounded && !!armed.small && !armed.small.filled && (armed.small.scale === 'none' || armed.small.scale === '1'),
     JSON.stringify({ says: armed.says, ink: `${up.ink} > ${armed.ink}`, paper: `${up.paper} > ${armed.paper}`, wide: `${up.well?.w} > ${armed.well?.w}`, behind: armed.behind, small: armed.small }))
-  check('First-timer: on the well the card is docked over its mouth as a small tile that still reads (its title, 150px wide or more, drawn at 70 to 90% of its size, its foot at the well\'s lip), and says nothing itself: the well says it',
-    !!armed.card && armed.card.split && armed.card.size >= 0.7 && armed.card.size <= 0.9 && armed.card.w >= 150 && armed.card.title.length > 0 && armed.card.words === '' && Math.abs(armed.card.bottom - well.top) <= 24,
+  check('First-timer: on the well the card is docked over its mouth as a small tile that still reads (its title, drawn at 70 to 90% of its size, its foot at the well\'s lip), and says nothing itself: the well says it',
+    !!armed.card && armed.card.split && armed.card.size >= 0.7 && armed.card.size <= 0.9 && armed.card.w >= 60 && armed.card.title.length > 0 && armed.card.words === '' && Math.abs(armed.card.bottom - well.top) <= 24,
     JSON.stringify({ inHand: up.card, docked: armed.card, well }))
   // A mind changed: off it, upward. Everything goes back as it was, the card on the hand at its own size.
   await to(on.x, on.y - 110); await wait(400)

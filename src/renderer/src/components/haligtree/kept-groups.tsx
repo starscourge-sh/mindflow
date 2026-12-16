@@ -765,7 +765,7 @@ export const convert = (group: { id: string; name: string; folder: number | bool
   })
 }
 
-function GroupBlock({ group, entries, parts, start, cursor, estimate, row, carried, renaming, suggested, born, onRenaming, onFold, onNewNote, onOpenFolder, onSort, onSorted, sub, noun = 'note', inner = false }: {
+export function GroupBlock({ group, entries, parts, start, cursor, estimate, row, carried, renaming, suggested, born, onRenaming, onFold, onNewNote, onOpenFolder, onSort, onSorted, sub, noun = 'note', inner = false }: {
   onOpenFolder?: (id: string) => void
   /** What this list holds, for its count: "17 pages", "17 gems", "17 questions". */
   noun?: string

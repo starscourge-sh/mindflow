@@ -18,11 +18,10 @@ import { TabChips } from './tab-chips'
 import { FolderIcon } from './kept-groups'
 import { RowMenu, openFromGrip, type RowItem } from './row-menu'
 import { cn } from '@/lib/cn'
-import { openItems } from '@/lib/open-ways'
+import { useFullMenu } from './side-menu'
 import { chime } from '@/lib/sound'
 import { haligtree, unloaded, useLive, type Item } from '@/lib/haligtree'
-import { moveOneToBookItem } from '@/lib/books'
-import { askFolder, folders, gatherItem, writeFrom, pathOf, useFolderOf, useFolders, type Folder, type FolderItem, type FolderKind } from '@/lib/folders'
+import { folders, gatherItem, writeFrom, pathOf, useFolderOf, useFolders, type Folder, type FolderItem, type FolderKind } from '@/lib/folders'
 import { FolderRows, TOP_DROP, folderDrop, newFolderHere } from './side-folder-section'
 import { calendarInk, events, useCalendars } from '@/lib/events'
 import { clock } from '@/lib/clock'
@@ -258,6 +257,9 @@ function RecentList({ lead, onOpen }: { lead?: React.ReactNode; onOpen: (type: s
   const folderOf = useFolderOf()
   const byId = useMemo(() => new Map(all.map((one) => [one.id, one])), [all])
   const [cursor, setCursor] = useState(-1)
+  const fullMenu = useFullMenu()
+  const menuNow = useRef(fullMenu)
+  menuNow.current = fullMenu
   const loading = unloaded(pages) || unloaded(gems)
   const recent = useMemo(() => (loading ? [] : [...pages, ...gems].filter((one) => !one.archivedAt).sort((a, b) => (touched(a) < touched(b) ? 1 : -1)).slice(0, 500)), [pages, gems, loading])
   const groups = useMemo(() => {
@@ -265,7 +267,7 @@ function RecentList({ lead, onOpen }: { lead?: React.ReactNode; onOpen: (type: s
     for (const one of recent) {
       const part = recentPart(touched(one))
       const home = byId.get(folderOf[one.id] ?? '')
-      const row = itemEntry(one, () => [{ label: 'Open', run: () => onOpen(one.tier, one.id, home?.id) }, ...openItems(one.tier, one.id), 'separator', { label: 'Keep in folder…', run: () => askFolder([{ type: one.tier as FolderKind, id: one.id }]) }, moveOneToBookItem(one.tier, one.id)])
+      const row = itemEntry(one, () => menuNow.current(one.tier, one.id, () => onOpen(one.tier, one.id, home?.id)) ?? [])
       // Where it is kept, first on its meta line, before the line Pages and Gems give it.
       const entry: Entry = home ? { ...row, menu: row.menu, sub: <><FolderCue home={home} />{row.sub ? <> · {row.sub}</> : null}</> } : row
       if (out.at(-1)?.[0] !== part) out.push([part, []])

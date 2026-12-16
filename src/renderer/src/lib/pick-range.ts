@@ -17,16 +17,18 @@ export type Picking = {
  * this one, on top of what ⌘ picked before, and a second ⇧-click redraws that
  * run rather than adding another. ⇧↑ and ⇧↓ grow or shrink the run the same
  * way. A plain click picks just that row: the others let go, and it opens.
- * `order` is the rows as shown, top to bottom.
+ * `order` is the rows as shown, top to bottom, or how to read them as they stand.
  */
-export function usePicking(order: string[], chosen: string[], setChosen: (ids: string[]) => void, { can = () => true }: { can?: (id: string) => boolean } = {}): Picking {
-  const now = useRef({ order, chosen, setChosen, can })
-  now.current = { order, chosen, setChosen, can }
+export function usePicking(order: string[] | (() => string[]), chosen: string[], setChosen: (ids: string[]) => void, { can = () => true }: { can?: (id: string) => boolean } = {}): Picking {
+  const read = typeof order === 'function' ? order : () => order
+  const now = useRef({ read, chosen, setChosen, can })
+  now.current = { read, chosen, setChosen, can }
   // Where a run starts, and what was picked before the run, which it never takes away.
   const anchor = useRef<string | null>(null)
   const base = useRef<string[]>([])
   const span = (a: string, b: string): string[] => {
-    const { order, can } = now.current
+    const { read, can } = now.current
+    const order = read()
     const i = order.indexOf(a)
     const j = order.indexOf(b)
     if (i < 0 || j < 0) return can(b) ? [b] : []
@@ -42,7 +44,8 @@ export function usePicking(order: string[], chosen: string[], setChosen: (ids: s
     setChosen(next)
   }
   const run = (from: string | undefined, to: string): void => {
-    const { order, chosen, setChosen } = now.current
+    const { read, chosen, setChosen } = now.current
+    const order = read()
     if (!anchor.current || !order.includes(anchor.current)) {
       anchor.current = from && order.includes(from) ? from : to
       base.current = chosen

@@ -68,7 +68,7 @@ import { GHOST } from './ghost'
 import { Avatar, PersonMenu } from './avatar'
 import { pasteAvatar, pickAvatar, setAvatar } from '@/lib/people'
 import { near } from '../../../../main/near'
-import { asideItem, canSplit, openAside, useHere, usePane } from '@/lib/split'
+import { asideItem, canSplit, openAside, useHere, useListHere, usePane } from '@/lib/split'
 import { RowMenu, copyLinkItem, type RowItem } from './row-menu'
 import { openApart, openSmall, smallHolds } from '@/lib/apart'
 import { windowRow } from '@/lib/window-row'
@@ -1106,7 +1106,7 @@ export function useListKeys(count: number, { onOpen, onEscape, enabled = true, o
   }
   // Split, each pane's list has its own cursor, and only the front one's moves.
   const pane = usePane()
-  const here = useHere()
+  const here = useListHere()
   // The row the cursor is on stays in view. Rows mark themselves with
   // data-cursor, since a ref on an animated row is only read once.
   // Only when the cursor goes to another row: the same row at a new place (one above it ticked off or let go) is

@@ -1,7 +1,7 @@
 import { chime } from '@/lib/sound'
 import { CAPTURES, landing, liveAll, useLive, haligtree, type Item, type Landing, type Pin, type Task } from '@/lib/haligtree'
-import { captureMenu, useCaptures, type CaptureMeta } from '../capture-list'
-import { gemMenu } from './items-view'
+import { type CaptureMeta } from '../capture-list'
+import { kindOfKept, noteMenu, placeLines, useKept } from './inside-folders'
 import { taskMenu, type TaskNow } from './tasks-view'
 import { copyLinkItem, type RowItem } from './row-menu'
 import { pin, quietly, renameHere } from './ui'
@@ -17,12 +17,11 @@ import { showBook } from '@/lib/reading-shelf'
 /**
  * A note's own full right-click menu, wherever its row or card shows (a tag
  * page, Home, search, the Recent panel, Pinned): a capture's as the Inbox has
- * it, a gem's or a piece of writing's as its page has it. Null for anything
+ * it, a gem's, a page's or a question's as its own list has it. Null for anything
  * else, which keeps the shorter `sideMenu`. A book's is book-menu.tsx `bookMenu`.
  */
 export function useFullMenu(): (type: string, id: string, open: () => void, shown?: () => void) => RowItem[] | null {
-  const captures = useCaptures(true)
-  const gems = useLive(() => Promise.all([haligtree.items('nugget'), haligtree.items('article')]).then((both) => both.flat()), [] as Item[], [], ['item'], 'items:gems-and-writing')
+  const { byId, homes, folders, inView } = useKept()
   const library = useLive(readLibrary, [] as Book[])
   const bookMenu = useBookMenu()
   return (type, id, open, shown) => {
@@ -30,10 +29,8 @@ export function useFullMenu(): (type: string, id: string, open: () => void, show
     const book = type === 'pdf' ? library.find((one) => one.src === id.split('|')[0]) : undefined
     // "Book details" goes to the Books page; `shown` lets a caller that floats over the page (search) put itself away.
     if (book) return bookMenu(book, shown ? { details: () => (chime('open'), shown(), showBook(book.src)) } : undefined)
-    const capture = type === 'capture' ? captures.find((one) => one.id === id) : undefined
-    if (capture) return captureMenu(capture, { onPick: open })
-    const gem = type === 'nugget' || type === 'article' ? gems.find((one) => one.id === id) : undefined
-    return gem ? gemMenu(gem, open) : null
+    const note = ['capture', 'nugget', 'article', 'question'].includes(type) ? byId.get(id) : undefined
+    return note ? noteMenu([note], { open, shown: inView.has(id), keep: placeLines([{ type: kindOfKept(note), id }], homes, folders) }) : null
   }
 }
 

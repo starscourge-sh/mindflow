@@ -1,6 +1,6 @@
 import { PlainField } from './presets'
 import { QuestionTabs, QuestionsSaid, type Asked } from './questions-view'
-import { askFolder, keepIn, useFolderOf, useFolders, type Folder, type FolderKind } from '@/lib/folders'
+import { askFolder, keepIn, pathOf, useFolderOf, useFolders, type Folder, type FolderKind } from '@/lib/folders'
 import { newFolderHere } from './side-folder-section'
 import { BlankPanel, cardPerNumber } from './blank-panel'
 import { BLANK, addBlank, clozeNumbers, listItemCount, typedAsGaps } from '@/lib/blanks'
@@ -42,7 +42,7 @@ import { follow, noteLinkText, recallOffered } from '@/lib/capture-links'
 import { splitTags, unloaded, unread, useLastAsked, useLive, haligtree, whenInLine, type Item, type ItemFull, type Settings } from '@/lib/haligtree'
 import { exampleIdeas, exampleQuestions, exampleWriting } from '@/lib/examples'
 import { Example } from './example'
-import { makeTask, makeTasks } from '@/lib/tasks'
+import { makeTask, makeTasks, type TaskNote } from '@/lib/tasks'
 import { escapeLetsGo, useSelectAll } from '@/lib/select-all'
 import { usePicking } from '@/lib/pick-range'
 import { binItem, moveToBin, useCameBack } from '@/lib/to-bin'
@@ -51,7 +51,7 @@ import { readAgain, useSameWords } from '@/lib/same-words'
 import { canMoveTier, moveTier } from './gem-or-card'
 import { openLine } from './study'
 import { Orb } from './orb'
-import { AskKey, Empty, NoMatch, news, focusField, Grows, Island, POP_ISLANDS, Page, Prop, Props, Remembered, refuse, quietly, sayNow, toast, useListKeys, useReadKey, typing, pin, Stepper, startAt, Typed, showTopTitle, askClearWho, Rolling, namedByApp } from './ui'
+import { AskKey, Empty, NoMatch, news, focusField, Grows, listEnd, showRow, Island, POP_ISLANDS, Page, Prop, Props, Remembered, refuse, quietly, sayNow, toast, useListKeys, useReadKey, typing, pin, Stepper, startAt, Typed, showTopTitle, askClearWho, Rolling, namedByApp } from './ui'
 import { Term } from './term'
 import { AGES, COLUMNS_OR_LIST, Chips, Display, columnsOrList, everySort, FilterChips, arrange, inAge, period, useView, type Choice, type Density, type Facet, type View } from './display'
 import { RowMenu, copy, copyLinkItem, type MenuItem, type RowItem } from './row-menu'
@@ -84,7 +84,7 @@ import { moveToBookItem } from '@/lib/books'
 import { useOpened } from '@/lib/nav'
 import { readAhead, readFresh, readNow, useAfterFirstPaint } from '@/lib/early-read'
 import { NoteComing, NoteWaiting } from './note-coming'
-import { QuestionDetail, questionEntry, questionRowMenu, startQuestion } from './questions-view'
+import { QuestionDetail, questionEntry, startQuestion } from './questions-view'
 import { GlossTimeline, PageThoughts, useRowGloss } from './gloss-line'
 import { ThoughtDock } from './thought-bar'
 import { dayjs, num, plural } from '../../../../main/dates'
@@ -97,7 +97,8 @@ import { DEPTH, dropMany, flatten, gather, groupId, groupOf, isGroup, KEY, layou
 import type { Cue } from '@/lib/sound'
 import { SECTIONS } from './places'
 import { FolderIcon, GroupIcon, SectionHeads, type Bundle, type Folds, type GroupView, type Part as KeptPart } from './kept-groups'
-import { useHere } from '@/lib/split'
+import { useListHere } from '@/lib/split'
+import { RoundRowsContext, idsIn, kindOfKept, keptEntry, noteMenu, placeLines, useKept, type Grouped, type Kept, type RoundRows } from './inside-folders'
 import { openItems } from '@/lib/open-ways'
 import { queueMenu } from '@/lib/reading-queue'
 import { Apart } from '@/lib/apart'
@@ -118,11 +119,29 @@ const ROWS = new WeakMap<Item, { minute: number; at: string; entry: Entry }>()
  * ribbon beside it being the way about. What the bar and the "Writing ⋯" head offered is one right-click on the whole panel
  * (`menu`, the list's own), its search shown only once asked for there (the owner, 16 Dec: "with context menu consolidated").
  */
-function SideShell({ search, waiting, children, menu }: React.ComponentProps<typeof Page> & { menu: RowItem[] }): React.JSX.Element {
+function SideShell({ search, waiting, children, menu, onExtend, onLeaveSearch }: React.ComponentProps<typeof Page> & { menu: RowItem[]; /** ⇧↑ ⇧↓: the row left and the row reached. */ onExtend?: (from: string | undefined, to: string) => void; /** The search field left, empty: put away. */ onLeaveSearch?: () => void }): React.JSX.Element {
+  const box = useRef<HTMLDivElement>(null)
+  // Asked for, the search has the caret at once, and the list glides up to it: asked for from far down, it opened out of sight and the words typed went nowhere.
+  useEffect(() => void (search && focusField(() => box.current?.querySelector('[data-list-search] input'))), [!!search]) // eslint-disable-line react-hooks/exhaustive-deps
+  // ↑ ↓ (j k, G, g g) walk every row as it stands, folders, what is open under them and the loose pages alike; ↵ is the row's own press.
+  const walk = (event: React.KeyboardEvent): void => {
+    if (event.metaKey || event.ctrlKey || event.altKey || typing()) return
+    const end = listEnd(event)
+    const by = event.key === 'ArrowDown' || event.key === 'j' ? 1 : event.key === 'ArrowUp' || event.key === 'k' ? -1 : 0
+    if (!by && !end) return
+    const rows = [...event.currentTarget.querySelectorAll<HTMLElement>('button[data-folder-open], button[data-row][data-id]')]
+    const from = rows.indexOf(document.activeElement as HTMLElement)
+    const next = end ? rows.at(end === 'last' ? -1 : 0) : rows[Math.max(0, Math.min(rows.length - 1, from + by))]
+    if (!next) return
+    event.preventDefault()
+    next.focus({ preventScroll: true })
+    showRow(next, true)
+    if (event.shiftKey && by && next.dataset.id) onExtend?.(rows[from]?.dataset.id, next.dataset.id)
+  }
   return (
     <RowMenu list items={menu}>
-      <div data-side-list="" className="flex min-h-full min-w-0 flex-1 flex-col">
-        {search && <div data-side-list-line="" className="flex h-8 min-w-0 items-center px-1 [&>[data-list-search]]:min-w-0 [&>[data-list-search]]:flex-1">{search}</div>}
+      <div ref={box} data-side-list="" onKeyDown={walk} className="flex min-h-full min-w-0 flex-1 flex-col">
+        {search && <div data-side-list-line="" data-takes-keys="" onBlur={(event) => !(event.target as HTMLInputElement).value && onLeaveSearch?.()} className="flex h-8 min-w-0 items-center px-1 [&>[data-list-search]]:min-w-0 [&>[data-list-search]]:flex-1">{search}</div>}
         {/* While its pages, groups and order are read: the one loader, never a blank or grey bars (test/no-grey-bars.test.ts). */}
         {waiting ? <div className="mf-after-a-beat px-2 py-1.5"><Orb label="Reading your pages" /></div> : children}
       </div>
@@ -365,7 +384,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
     const held = new Set(shelf.filter((one) => under.has(one.id)).flatMap((one) => one.members))
     return all.filter((one) => held.has(one.id))
   }, [all, shelf, opened, inFolder, folderOfItem])
-  const { groups: arranged, display, sorts, chips, density, view, setView, move, moveBy, ownOrder, order, mine, heads: sourceHeads, sourceSaid, dateOf, groupings } = useItemDisplay(questionsOnly ? 'question' : tier, listed, !questionsOnly, !inFolder, !!inFolder && inFolder.id !== 'unfiled')
+  const { groups: arranged, sortAs, display, sorts, chips, density, view, setView, move, moveBy, ownOrder, order, mine, heads: sourceHeads, sourceSaid, dateOf, groupings } = useItemDisplay(questionsOnly ? 'question' : tier, listed, !questionsOnly, !inFolder, !!inFolder && inFolder.id !== 'unfiled')
   // The list's width: beside the note, over the whole page, or a rail of pictures.
   const pane = view.pane ?? 'list'
   const [query, setQuery] = useState('')
@@ -500,7 +519,9 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
     onExtend: (from, to) => picking.extend(items[from]?.id, items[to].id),
     // Escape empties the search, and that is all: it never puts the note away,
     // changes the layout or leaves a group's folder. ⌘[ or the back button is the way back.
-    onEscape: () => void (query && setQuery(''))
+    onEscape: () => void (query && setQuery('')),
+    // The sidebar's List is walked row by row, its folders among them (SideShell).
+    enabled: !sidebar
   })
   // A search cleared: the keyboard back on the one looked at, and it in view, wherever it is in the whole list.
   useEffect(() => void (!query && spread && peek && setCursor(items.findIndex((one) => one.id === peek))), [query]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -559,7 +580,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
   })
   // ⌥↑ and ⌥↓ (or ⌥K and ⌥J) move the row under the cursor in your own order.
   // Split, only the pane in front answers keys.
-  const here = useHere()
+  const here = useListHere()
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (!here()) return
@@ -599,7 +620,10 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
   // The Luhmann move: two unrelated gems side by side, for the connection
   // nobody would have gone looking for.
   // ⌘-click, ⇧-click, ⇧↑ and ⇧↓ pick as Finder does; a folder is not a note to pick.
-  const picking = usePicking(items.map((one) => one.id), chosen, setChosen, { can: (id) => !isGroup(id) })
+  // What hangs in the folders over the list is the list's too (inside-folders.tsx): one set of picks, one order, one menu.
+  const kept = useKept(!!under)
+  const drawn = useRef<string[]>([])
+  const picking = usePicking(() => [...drawn.current, ...items.map((one) => one.id)], chosen, setChosen, { can: (id) => !isGroup(id) })
   const toggle = picking.toggle
   const at = useRef(cursor)
   at.current = cursor
@@ -608,16 +632,23 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
   const pickable = folder ? flat.filter((one) => folder.members.includes(one.id)) : flat
   // ⌫ on what is picked (or the row under the cursor): to the Bin at once, with Undo.
   // Each one by its id at once: a find through every item for each of 10,000 picked took most of a second.
-  const byId = useMemo(() => new Map(all.map((one) => [one.id, one])), [all])
+  const byId = useMemo(() => new Map<string, Kept>([...kept.byId.values(), ...all].map((one) => [one.id, one])), [all, kept.byId])
   typeOfRef.current = (id) => byId.get(id)?.tier ?? (questionsOnly ? 'question' : tier)
-  const binRefs = (ids: string[]): { type: string; id: string }[] => ids.filter((id) => !isGroup(id)).map((id) => ({ type: byId.get(id)?.tier ?? tier, id }))
+  const binRefs = (ids: string[]): { type: string; id: string; status?: string }[] => ids.filter((id) => !isGroup(id)).map((id) => ({ type: byId.get(id)?.tier ?? tier, id, status: byId.get(id)?.capture?.status }))
+  // The row with the keys: the one with the focus in the sidebar or under a folder, a folder's own row being none, else the cursor's.
+  const keyed = (): string | undefined => {
+    const focused = document.activeElement?.closest<HTMLElement>('[data-side-list] button, [data-folder-rows] button')
+    return focused ? (focused.matches('[data-row][data-id]') ? focused.dataset.id : undefined) : items[at.current]?.id
+  }
+  const thing = (id: string): { type: FolderKind; id: string } => ({ type: kindOfKept(byId.get(id) ?? ({ tier: typeOf(id) } as Kept)), id })
+  const acted = (): string[] => (chosen.length ? chosen : [keyed()].filter((id): id is string => !!id))
   const toBin = (ids: string[]): void => void moveToBin(binRefs(ids)).then((n) => n && setChosen([]))
-  const selectAll = useSelectAll(() => pickable.map((one) => one.id), chosen, setChosen, { here, onDelete: toBin, current: () => items[at.current]?.id, titleOf: (id) => byId.get(id)?.title })
+  const selectAll = useSelectAll(() => [...new Set([...drawn.current, ...pickable.map((one) => one.id)])], chosen, setChosen, { here, onDelete: toBin, current: () => keyed(), titleOf: (id) => byId.get(id)?.title })
   // A Set, read once a row: with thousands picked, a list's includes on every row froze the window for minutes.
   const chosenSet = new Set(chosen)
-  const allPicked = pickable.length > 0 && pickable.every((one) => chosenSet.has(one.id))
+  const allPicked = pickable.length + drawn.current.length > 0 && pickable.every((one) => chosenSet.has(one.id)) && drawn.current.every((id) => chosenSet.has(id))
   // The picked ones into a folder, asked by the button that was pressed (or in the middle, from the folded menu).
-  const keepInFolder = (at: Element | null): void => askFolder(chosen.map((id) => ({ type: items.find((one) => one.id === id)?.tier === 'question' ? 'question' as const : tier === 'article' ? 'article' as const : 'nugget' as const, id })), at)
+  const keepInFolder = (at: Element | null): void => askFolder(chosen.map(thing), at)
   const startPage = (ids = chosen): void => void haligtree.article(ids).then((id) => {
     // The same words and the same landing as the prompt's: the article opens.
     chime('promote')
@@ -630,16 +661,20 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
   const makeEach = (): void => {
     const notes = chosen.flatMap((id) => {
       const item = byId.get(id)
-      return item ? [{ id, title: item.title, private: !!item.private }] : []
+      return item ? [{ id, title: item.title, private: !!item.private, ...(item.capture ? { capture: true as const, open: item.capture.status === 'open' } : {}) } as TaskNote] : []
     })
     void makeTasks(notes).then((made) => made && setChosen([]))
   }
   // ⌘K's "Group the picked notes" and "Ungroup": the same as ⌘G and ⇧⌘G.
+  // Under an unfolded folder too, where the group is drawn (side-folder-section.tsx): a group is of this list's own
+  // kind, and of one place.
+  const group = (these: string[], ungroup = false): void =>
+    these.some((id) => drawn.current.includes(id) && byId.get(id)?.tier !== tier) ? refuse(`Only ${tier === 'nugget' ? 'gems' : 'pages'} can be grouped here`)
+      : !ungroup && new Set(these.map((id) => kept.homes[id] ?? '')).size > 1 ? refuse('Pick notes in one folder to group them')
+        : ungroup ? folding.ungroup(these) : folding.groupNew(these)
   const groupKeys = useRef<(ungroup: boolean) => void>(() => undefined)
   groupKeys.current = (ungroup) => {
-    const these = chosen.length ? chosen : items[at.current] ? [items[at.current].id] : []
-    if (ungroup) folding.ungroup(these)
-    else folding.groupNew(these)
+    group(acted(), ungroup)
   }
   useEffect(() => {
     const onGroup = (event: Event): void => void (here() && groupKeys.current(!!(event as CustomEvent<boolean>).detail))
@@ -652,34 +687,33 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
       if (typing()) return
       // ⇧⌘M: "Keep in folder…" for the rows picked, or the one under the cursor.
       if (event.shiftKey && event.metaKey && !event.ctrlKey && !event.altKey && event.code === 'KeyM') {
-        const these = chosen.length ? chosen : items[at.current] ? [items[at.current].id] : []
+        const these = acted()
         if (!these.length) return
         event.preventDefault()
         event.stopPropagation()
-        return folding.gatherNew(these)
+        return these.some((id) => drawn.current.includes(id)) ? askFolder(these.map(thing), document.querySelector(`[data-row][data-id="${CSS.escape(these[0])}"]`)) : folding.gatherNew(these)
       }
       // ⌃⌘N: a new folder for the rows picked, or the one under the cursor.
       if (event.ctrlKey && event.metaKey && event.code === 'KeyN') {
-        const these = chosen.length ? chosen : items[at.current] ? [items[at.current].id] : []
+        const these = acted()
         // No row here: an empty folder, as anywhere else (side-folder-section.tsx).
         if (!these.length) return
         event.preventDefault()
         event.stopPropagation()
-        return folding.gatherNew(these)
+        return these.some((id) => drawn.current.includes(id)) ? askFolder(these.map(thing), document.querySelector(`[data-row][data-id="${CSS.escape(these[0])}"]`)) : folding.gatherNew(these)
       }
       // ⌘G groups the picked rows where they are, as Figma does (⌘K's "Group the picked notes" too); ⇧⌘G takes apart the group they (or the row under the cursor) are in.
       if (event.metaKey && !event.ctrlKey && !event.altKey && event.code === 'KeyG' && folding.rows) {
         event.preventDefault()
         event.stopPropagation()
-        const these = chosen.length ? chosen : items[at.current] ? [items[at.current].id] : []
-        return event.shiftKey ? folding.ungroup(these) : folding.groupNew(these)
+        return group(acted(), event.shiftKey)
       }
       // Escape lets the selection go, and only that: taken first, so the
       // list does not also close what is open.
       if (escapeLetsGo(event, chosen.length, () => (chime('off'), setChosen([])))) return
       if (event.key !== 'x' || event.metaKey || event.ctrlKey || event.altKey) return
-      const item = items[at.current]
-      if (item) toggle(item.id)
+      const id = keyed()
+      if (id) toggle(id)
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
@@ -745,25 +779,42 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
   ]
   // A row's right-click menu, the same on a row and on a card: one builder for one and for several picked (gemMenu,
   // questionRowMenu), handed every picked row when the one right-clicked is among two or more picked (lib/one-or-many.ts).
-  const menuFor = (item: Item): RowItem[] => {
+  const menuFor = (item: Kept, open = (): void => pick(item.id)): RowItem[] => {
     const on = actsOn(item.id, chosen)
     const acted = on.flatMap((id) => byId.get(id) ?? [])
     const these = acted.length ? acted : [item]
     const selecting: Selecting = { picked: chosenSet.has(item.id), all: allPicked, toggle: () => toggle(item.id), selectAll, clear: () => (chime('off'), setChosen([])) }
     const after = (): void => setChosen([])
     const unsorted = these.filter((one) => one.unsorted).map((one) => one.id)
-    return these.every((one) => one.tier === 'question') ? questionRowMenu(these, inView.has(item.id), {
-      open: () => pick(item.id),
+    const nested = on.some((id) => drawn.current.includes(id))
+    return noteMenu(these, {
+      open,
+      shown: inView.has(item.id) || kept.inView.has(item.id),
       onOpen: (type, id) => ((questionsOnly ? type === 'question' : type === tier) ? pick(id) : onOpen?.(type, id)),
-      keep: folding.menu(on),
-      pick: selecting,
-      after
-    }) : gemMenu(these, () => pick(item.id), {
-      keep: [unsorted.length > 0 && { label: unsorted.length === 1 ? 'Mark as sorted' : `Mark ${num(unsorted.length)} as sorted`, hint: 'Kept where it is', run: () => (markSorted(unsorted, true), these.length > 1 && after()) }, ...folding.menu(on)],
+      keep: [unsorted.length > 0 && { label: unsorted.length === 1 ? 'Mark as sorted' : `Mark ${num(unsorted.length)} as sorted`, hint: 'Kept where it is', run: () => (markSorted(unsorted, true), these.length > 1 && after()) }, ...(nested && !these.every((one) => one.tier === tier) ? placeLines(on.map(thing), kept.homes, kept.folders, after) : folding.menu(on))],
       pick: selecting,
       after,
       page: () => startPage(these.map((one) => one.id))
     })
+  }
+  // What each folder holds, read once for all of them, in this list's order and through its filters and its search.
+  const inside = useMemo(() => {
+    const by = new Map<string, Kept[]>()
+    for (const one of kept.byId.values()) {
+      const home = kept.homes[one.id]
+      if (home && !one.archivedAt && one.capture?.status !== 'discarded') by.set(home, [...(by.get(home) ?? []), one])
+    }
+    return by
+  }, [kept.byId, kept.homes])
+  const round: RoundRows = {
+    things: (id) => sortAs(inside.get(id) ?? []).filter((one) => !query.trim() || matches(one.title, query, one.fields)),
+    entry: (one, open) => keptEntry(one, () => menuFor(one, open), kept.inView.has(one.id), dateOf(one as Item)),
+    picked: (one) => chosenSet.has(one.id),
+    click: (event, one) => picking.click(event, one.id),
+    query: query.trim(),
+    drawn,
+    grouped: folding.grouped,
+    folds: folding.marks
   }
 
   // Where the open page lives, said over it: its folder in Folders, or the list's own name, with the lines its row's
@@ -785,13 +836,15 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
         ]} />
     )
   }
+  const thingOfPick = useRef(thing)
+  thingOfPick.current = thing
   // A picked row carried onto a folder of Folders: every picked row goes with it, one notice and one Undo (split-drop.tsx).
   useEffect(() => {
     const onKeep = (event: Event): void => {
       const { folder, thing } = (event as CustomEvent<{ folder: { id: string; name: string }; thing: { type: FolderKind; id: string } }>).detail
       if (chosen.length < 2 || !chosen.includes(thing.id)) return
       event.preventDefault()
-      void keepIn(chosen.map((id) => ({ type: thing.type, id })), folder).then(() => setChosen([]))
+      void keepIn(chosen.map(thingOfPick.current), folder).then(() => setChosen([]))
     }
     window.addEventListener('haligtree:keep-drop', onKeep)
     return () => window.removeEventListener('haligtree:keep-drop', onKeep)
@@ -846,7 +899,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
       {inFolder?.beside && (open || coming) ? null : open && (boarded ? !listOut : pane === 'rail') ? (
         <NoteRail entries={entries.flatMap(([, list]) => list)} cursor={cursor} selected={open.id} onPick={pickRow} onShow={() => (boarded ? setListOut(true) : setPane('list'))} />
       ) : (
-      <Shell menu={listMenu} aside={!!open || !!coming}
+      <Shell menu={listMenu} {...(sidebar && { onExtend: picking.extend, onLeaveSearch: () => setSearching(false) })} aside={!!open || !!coming}
         // The count, Display's sort and the list come with the notes and your groups, together.
         waiting={listUnread || !listShown}
         // Sent here for one note: the note is on show at once, and the list comes in whole beside it once read.
@@ -895,12 +948,12 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
                 <Button variant="ghost" size="default" onClick={(event) => void enqueue(chosen, event.altKey)}>Add to queue</Button>
               </Tip>
               <MenuRows><FoldItem icon={ListPlus} label="Add to the queue" onSelect={() => void enqueue(chosen, false)} /><FoldItem icon={ListStart} label="Read them next" onSelect={() => void enqueue(chosen, true)} /></MenuRows>
-              <Act icon={Group} label="Group" tip="Group them here" keys="⌘G" onSelect={() => folding.groupNew(chosen)}>Group</Act>
+              <Act icon={Group} label="Group" tip="Group them here" keys="⌘G" onSelect={() => group(chosen)}>Group</Act>
               <Tip label="Keep them in a folder you pick or make  ⇧⌘M">
                 <Button variant="ghost" size="default" onClick={(event) => keepInFolder(event.currentTarget)}>Keep in folder…</Button>
               </Tip>
               <MenuRows><FoldItem icon={FolderInput} label="Keep in folder…" keys="⇧⌘M" onSelect={() => keepInFolder(null)} /></MenuRows>
-              {tier === 'nugget' && <Act variant="secondary" icon={FilePlus} label="Start a page" onSelect={() => startPage()}>Start a page</Act>}
+              {tier === 'nugget' && chosen.every((id) => typeOf(id) === 'nugget') && <Act variant="secondary" icon={FilePlus} label="Start a page" onSelect={() => startPage()}>Start a page</Act>}
               <Act icon={Trash2} label="Move to the Bin" tip={`Into the Bin, where ${chosen.length === 1 ? 'it' : 'they'} can come back`} keys="⌫" onSelect={() => toBin(chosen)}>Move to the Bin</Act>
               {!allPicked && <Act group="select" icon={ListChecks} label="Select all" tip="Every note on show" keys="⌘A" onSelect={selectAll}>Select all</Act>}
               <Act group="select" icon={X} words={false} label="Clear the selection" keys="Esc" onSelect={() => (chime('off'), setChosen([]))} />
@@ -961,7 +1014,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
           )}
           <div className="list-out empty:hidden">{chips}</div>
           {/* A folder's own folders, under its filter, on the list's own edge as they were under its name. */}
-          {under}
+          {under && <RoundRowsContext.Provider value={round}>{under}</RoundRowsContext.Provider>}
         </div>
         {/* A folded group shows as its heading even when nothing loose is left, so the list is not empty then.
             Until your groups are read too, nothing: the notes alone would flash as a plain list first. */}
@@ -981,7 +1034,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
           {/* In the sidebar the room left under the list, never a sidebar's height more under its last row: that let the
               List scroll far past its end, the ↓ saying more was below (the owner, 16 Dec: "why can i scroll that far?"). */}
           <div data-list-space="" className={sidebar ? 'flex-1 pb-6' : 'min-h-full pb-24'}>
-          <NoteList groups={entries} density={density} table="nuggets" selected={sidebar ? sidebar.lit : spread ? peek ?? undefined : coming ?? open?.id} cursor={cursor} onCursor={setCursor} chosen={chosen}
+          <NoteList groups={entries} density={density} table="nuggets" selected={sidebar ? sidebar.lit : spread ? peek ?? undefined : coming ?? open?.id} cursor={cursor} onCursor={sidebar ? undefined : setCursor} chosen={chosen}
             onPick={pickRow}
             picking={picking} onMove={view.sort === 'manual' ? onMove : undefined} after={glossAfter} columns={questionsOnly && density === 'compact'} className={spread ? 'list-edge my-3' : 'list-edge my-2'}
             folds={folding.rows ? { ...folding.folds(menuFor, entryOf), onNewNote: pick, onSort: setSorting, onSorted: markSorted, onOpenFolder: onFolder ?? undefined, parts: underHeads,
@@ -996,7 +1049,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
             <NoteList groups={[['', exampleQuestions().filter((one) => (ask === 'answered' ? !!one.closedAt : !one.closedAt)).map((one) => questionEntry(one, false, undefined, true, density === 'compact'))]]} density={density} table="nuggets" cursor={-1} onPick={() => undefined} columns={density === 'compact'} className="list-edge my-2" />
           </Example>
         ) : all.length && query.trim() ? (
-          <NoMatch typed={query} what="No title here" />
+          (sidebar || inFolder?.folders) && [...inside.entries()].some(([id, list]) => (inFolder?.id === 'unfiled' || (id !== inFolder?.id && pathOf(kept.folders, id).some((one) => one.id === inFolder?.id))) && list.some((one) => matches(one.title, query, one.fields))) ? null : <NoMatch typed={query} what="No title here" />
         ) : inFolder?.aside && !unloaded(all) ? (
           // A folder holding only folders, which the sidebar beside the page already shows: words only, no made-up pages.
           <Empty found title="Only folders in here">Its folders are in the sidebar, under {inFolder.name}.</Empty>
@@ -1889,6 +1942,8 @@ export function useItemDisplay(name: string, every: Item[], withGroups = false, 
   move: (ids: string[], id: string, target: string, after: boolean) => void
   /** One step up or down in your own order, from the keyboard; false at an end. */
   moveBy: (shown: string[], id: string, by: number) => boolean
+  /** Things that stand under a folder in this list, filtered and sorted as it is. */
+  sortAs: (list: Kept[]) => Kept[]
   /** Your own order, as a sort: what groups are laid out by. */
   ownOrder: (a: Item, b: Item) => number
   /** Every row and group placed in your own order: where an empty group stands. */
@@ -1981,7 +2036,7 @@ export function useItemDisplay(name: string, every: Item[], withGroups = false, 
     const source = from && tally.get(from.key)
     return !source ? NO_SOURCE : source.count > 1 ? source.name : ONE_EACH
   }
-  const arranged = arrange(all, view, facets, {
+  const orders: Record<string, (a: Item, b: Item) => number> = {
     ...byProp.compare,
     newest: (a, b) => b.createdAt.localeCompare(a.createdAt),
     // Newest turned round ('first': a kept 'oldest' is read as Longest unchanged, display.tsx useView).
@@ -1993,7 +2048,9 @@ export function useItemDisplay(name: string, every: Item[], withGroups = false, 
     due: (a, b) => (a.dueAt ?? '9').localeCompare(b.dueAt ?? '9'),
     rating: (a, b) => (propOf(b).rating ?? 0) - (propOf(a).rating ?? 0) || b.createdAt.localeCompare(a.createdAt),
     manual: ownOrder
-  }, {
+  }
+  const sortAs = (list: Kept[]): Kept[] => arrange(list as Item[], { ...view, group: 'none' }, facets, orders)[0][1] as Kept[]
+  const arranged = arrange(all, view, facets, orders, {
     kind: (one) => CAPTURE_TYPES.find((type) => type.id === one.kind)?.many ?? 'Notes',
     // A list ordered by when it was last touched is headed by that day, or its headings would not run in order.
     date: (one) => period(dateOf(one)),
@@ -2067,7 +2124,7 @@ export function useItemDisplay(name: string, every: Item[], withGroups = false, 
     />
   )
   const chips = <FilterChips view={view} onChange={setView} facets={facets} />
-  return { groups, display, sorts, chips, density, view, setView, move, moveBy, ownOrder, order: own.order, mine, heads, sourceSaid, dateOf, groupings }
+  return { groups, sortAs, display, sorts, chips, density, view, setView, move, moveBy, ownOrder, order: own.order, mine, heads, sourceSaid, dateOf, groupings }
 }
 
 /** Where a gem came from, as Sources files it (main/sources.ts): its book or site, else its person; `key` as Sources keys a page, whatever the case. */
@@ -2123,6 +2180,9 @@ export function useFolding(tier: string, every: Item[], ownOrder: (a: Item, b: I
   moveInto: (group: string, ids: string[]) => boolean
   /** A new, empty folder in the one open (or the list itself), its name open for typing. */
   newFolder: () => void
+  /** These rows of an unfolded folder in the groups they are in, each group where the first of its rows here stands. */
+  grouped: (ids: string[]) => Grouped[]
+  marks: Pick<Folds, 'renaming' | 'suggested' | 'onRenaming' | 'born' | 'onFold' | 'noun'>
   /** The folder a note lives in (through any group it is in there), or null for one loose in the list. */
   home: (id: string) => NoteGroup | null
   /** The picked notes (or one) gathered into a new group in place, Figma's ⌘G. */
@@ -2420,15 +2480,14 @@ export function useFolding(tier: string, every: Item[], ownOrder: (a: Item, b: I
   const menu = (ids: string[]): RowItem[] => {
     const these = inOrder(ids)
     const n = these.length
-    // The folders they are kept in (Folders, folders.ts), for "Take out of …".
-    const kept = [...new Set(these.map((id) => folderOf[id]).filter(Boolean))]
-    const keptName = everyFolder.find((one) => one.id === kept[0])?.name ?? 'its folder'
     const inGroups = these.some((one) => { const at = groupOf(layout, one); return !!at && !folders.has(at) })
     // All in one pass, at the group's end: one at a time went over the whole list for each, and 2,500 took seconds.
     const picked = new Set(these)
     // Groups on show where these notes are (the list, or the open folder), not the one they are all in already.
     const here = groupOf(layout, these[0]) ?? null
-    const groupsHere = list.filter((one) => !isFolder(one) && layout.groups[one.id] && inside(layout, KEY + one.id) && !these.every((id) => groupOf(layout, id) === one.id) && (groupOf(layout, KEY + one.id) ?? null) === (here && !folders.has(here) ? groupOf(layout, KEY + here) ?? null : here))
+    // Only those kept where these notes are: a group in a folder is no place for a note outside it.
+    const homeOf = (id?: string): string => (id && folderOf[id]) || ''
+    const groupsHere = list.filter((one) => !isFolder(one) && layout.groups[one.id] && (!one.members.length || homeOf(one.members[0]) === homeOf(these[0])) && inside(layout, KEY + one.id) && !these.every((id) => groupOf(layout, id) === one.id) && (groupOf(layout, KEY + one.id) ?? null) === (here && !folders.has(here) ? groupOf(layout, KEY + here) ?? null : here))
     const groupLines: RowItem[] = [
       n > 1 && { label: `Group ${notes(n)}`, keys: '⌘G', run: () => groupNew(these) },
       // The groups in this list (or folder) to put them in, as the old "Move to group" did.
@@ -2455,21 +2514,7 @@ export function useFolding(tier: string, every: Item[], ownOrder: (a: Item, b: I
       ...groupLines,
       // The row's menu (gemMenu) has “Keep in folder…”, “Archive” and “Move to book”, for one or for several, said with
       // the count: not again here (13 Dec, four picked pages offered each of them twice).
-      kept.length > 0 && {
-        label: kept.length === 1 ? `Take out of ${keptName}` : 'Take out of their folders',
-        hint: tier === 'article' ? 'Stays in Writing' : 'Stays in Gems',
-        run: () => void keepIn(these.filter((id) => folderOf[id]).map((id) => ({ type: thingOf(id), id })), null)
-      },
-      'separator',
-      {
-        label: n > 1 ? `Duplicate ${num(n)} notes` : 'Duplicate',
-        run: () => void noteGroupsApi.clone(tier, these).then((made) => (chime('copy'), done(), toast(n > 1 ? `Duplicated ${num(n)} notes` : 'Duplicated', () => void noteGroupsApi.unclone(made))))
-      },
-      // For one as for several (the owner, 12 Dec: "why the inconsistency"): one note's menu had no way to its web links.
-      {
-        label: n > 1 ? `Copy web links from ${num(n)}` : 'Copy its web links',
-        run: () => void noteGroupsApi.links(these).then((links) => (links.length ? copy(links.join('\n'), `Copied ${links.length === 1 ? 'one link' : `${num(links.length)} links`}`) : refuse(n > 1 ? 'No web links in these notes' : 'No web link in this note')))
-      },
+      ...placeLines(these.map((id) => ({ type: thingOf(id), id })), folderOf, everyFolder, done)
     ]
   }
   // Between rows, a list with parts (or of another kind) takes one move only: a row among the rows of its own part.
@@ -2487,19 +2532,42 @@ export function useFolding(tier: string, every: Item[], ownOrder: (a: Item, b: I
   // switches the list to “Custom order”, so what the drop shows is drawn that way (a list of another kind, Goals, keeps
   // its own sort and is drawn so). Joining or leaving a group keeps the sort.
   const reorders = (next: Layout, ids: string[]): boolean => !next.make && groupOf(base, ids[0]) === groupOf(next, ids[0])
+  const viewOf = (id: string, members: string[]): GroupView => {
+    const group = info.get(id)
+    const folder = group ? isFolder(group) : !!layout.make?.folder
+    return { id, name: group?.name ?? layout.make?.name ?? (folder ? 'Folder' : 'Group'), folder, icon: group?.icon ?? null, color: group?.color ?? null, open: isOpen(id), members, parting: parting.includes(id), unsorted: members.filter((one) => { const item = byId.get(one); return item?.unsorted && !item.archivedAt }) }
+  }
+  // What a group's heading answers to, wherever it is drawn: the list, or under an unfolded folder.
+  const marks: Pick<Folds, 'renaming' | 'suggested' | 'onRenaming' | 'born' | 'onFold' | 'noun'> = {
+    onFold: (group, open) => {
+      if (group.folder) return
+      setOpened((was) => ({ ...was, [group.id]: open }))
+      void noteGroupsApi.set(group.id, { folded: !open })
+    },
+    renaming,
+    suggested,
+    // "Rename…" or F2 on a group still called "Group 3" asks for a better name
+    // as a new group does, so one made before, or named while Apple
+    // Intelligence was slow, can still get one.
+    onRenaming: (id) => {
+      // Renamed by you: never named for its notes again.
+      if (id) triedNaming(id)
+      setRenaming(id)
+      setSuggested(null)
+      const group = id ? info.get(id) : undefined
+      if (id && group) offerName({ id, name: group.name }, layout.groups[id] ?? [])
+    },
+    born,
+    noun: kind ? kind.noun[0] : tier === 'nugget' ? 'gem' : 'page',
+  }
   const folds = (menuFor: (item: Item) => RowItem[], entryOf: (item: Item) => Entry = (item) => itemEntry(item, () => menuFor(item))): Omit<Folds, 'onNewNote'> => ({
     bundles: now.map((one, at): Bundle => {
-      const view = (id: string, items: Item[]): GroupView => {
-        const group = info.get(id)
-        const folder = group ? isFolder(group) : !!layout.make?.folder
-        return { id, name: group?.name ?? layout.make?.name ?? (folder ? 'Folder' : 'Group'), folder, icon: group?.icon ?? null, color: group?.color ?? null, open: isOpen(id), members: items.map((item) => item.id), parting: parting.includes(id), unsorted: items.filter((item) => item.unsorted && !item.archivedAt).map((item) => item.id) }
-      }
       return {
         head: headOf(one, at),
-        group: one.group ? view(one.group, one.items) : undefined,
+        group: one.group ? viewOf(one.group, one.items.map((item) => item.id)) : undefined,
         entries: one.items.map((item) => entryOf(item)),
         parts: one.parts?.map(function shape(part: Part): KeptPart {
-          return 'item' in part ? { entry: entryOf(part.item) } : { group: view(part.sub, part.items), entries: part.items.map((item) => entryOf(item)), parts: part.parts.map(shape) }
+          return 'item' in part ? { entry: entryOf(part.item) } : { group: viewOf(part.sub, part.items.map((item) => item.id)), entries: part.items.map((item) => entryOf(item)), parts: part.parts.map(shape) }
         })
       }
     }),
@@ -2535,26 +2603,7 @@ export function useFolding(tier: string, every: Item[], ownOrder: (a: Item, b: I
     own: !!kind,
     // Sorted some other way, a row still carries: what that does is said once over the list, so the grip promises nothing else.
     hint: ordered || kind ? undefined : { name: 'sorted-drag', said: 'Drag a row to move it: that puts this list in “Custom order”. Hold it on another row to make a group.' },
-    onFold: (group, open) => {
-      if (group.folder) return
-      setOpened((was) => ({ ...was, [group.id]: open }))
-      void noteGroupsApi.set(group.id, { folded: !open })
-    },
-    renaming,
-    suggested,
-    // "Rename…" or F2 on a group still called "Group 3" asks for a better name
-    // as a new group does, so one made before, or named while Apple
-    // Intelligence was slow, can still get one.
-    onRenaming: (id) => {
-      // Renamed by you: never named for its notes again.
-      if (id) triedNaming(id)
-      setRenaming(id)
-      setSuggested(null)
-      const group = id ? info.get(id) : undefined
-      if (id && group) offerName({ id, name: group.name }, layout.groups[id] ?? [])
-    },
-    born,
-    noun: kind ? kind.noun[0] : tier === 'nugget' ? 'gem' : 'page',
+    ...marks,
     list: tier,
   })
   const tiles = (list: Item[]): ({ group: NoteGroup; items: Item[] } | { item: Item })[] =>
@@ -2596,6 +2645,24 @@ export function useFolding(tier: string, every: Item[], ownOrder: (a: Item, b: I
     for (let at = groupOf(layout, id), up = 0; at && up < 8; at = groupOf(layout, KEY + at), up++) if (folders.has(at)) return info.get(at) ?? null
     return null
   }
-  return { rows: shown ? rowsOf(layout) : null, tiles, step, menu, gatherNew, groupNew, ungroup, folds, reveal, moveInto, newFolder, home }
+  const grouped = (ids: string[]): Grouped[] => {
+    const here = new Set(ids)
+    const within = (group: string): Grouped[] => (layout.groups[group] ?? []).flatMap((key): Grouped[] => {
+      if (!isGroup(key)) return here.has(key) ? [key] : []
+      const parts = within(groupId(key))
+      return parts.length ? [{ group: viewOf(groupId(key), parts.flatMap(idsIn)), parts }] : []
+    })
+    const drawn = new Set<string>()
+    return ids.flatMap((id): Grouped[] => {
+      let outer: string | undefined
+      for (let at = groupOf(layout, id); at && !folders.has(at); at = groupOf(layout, KEY + at)) outer = at
+      if (!outer) return [id]
+      if (drawn.has(outer)) return []
+      drawn.add(outer)
+      const parts = within(outer)
+      return [{ group: viewOf(outer, parts.flatMap(idsIn)), parts }]
+    })
+  }
+  return { rows: shown ? rowsOf(layout) : null, grouped, marks, tiles, step, menu, gatherNew, groupNew, ungroup, folds, reveal, moveInto, newFolder, home }
 }
 

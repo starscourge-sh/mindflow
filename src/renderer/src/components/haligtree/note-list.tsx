@@ -29,7 +29,7 @@ import type { Density, Pane } from './display'
 import { GrainFill, onPaper, PAPER_INK, useNoteCover } from './grain'
 import { SiteIcon } from './site-block-field'
 import { Tilt } from './tilt'
-import { canSplit, openNewTab, useHere, usePaneMark } from '@/lib/split'
+import { canSplit, openNewTab, useListHere, usePaneMark } from '@/lib/split'
 import { knowRow } from './row-card'
 import type { Headword } from '@/lib/headword'
 import { loud, type Loud } from '@/lib/loud'
@@ -650,17 +650,18 @@ export function NoteList({
  * quiet line with its dot and age), for a page shown somewhere that is not a list of its own (a folder's pages, unfolded
  * under it on Writing's page). A click opens it; ⌘ and ⌥⌘ open it apart, as on every list.
  */
-export function EntryRow({ entry, open = false, onPick, attrs }: { entry: Entry; open?: boolean; onPick: (id: string) => void; attrs?: Record<`data-${string}`, string> }): React.JSX.Element {
+export function EntryRow({ entry, open = false, picked = false, onPress, onPick, attrs }: { entry: Entry; open?: boolean; /** Picked with others, and what a press with ⌘ or ⇧ does: true when it picked rather than opened. */ picked?: boolean; onPress?: (event: React.MouseEvent) => boolean; onPick: (id: string) => void; attrs?: Record<`data-${string}`, string> }): React.JSX.Element {
   knowRow(entry)
   const row = (
-    <button type="button" {...attrs} data-row data-id={entry.id} data-type={entry.type} data-open={open ? '' : undefined} data-voice={entry.voice} data-set-aside={entry.dim ? '' : undefined}
+    <button type="button" {...attrs} data-row data-id={entry.id} data-type={entry.type} data-open={open ? '' : undefined} data-picked={picked ? '' : undefined} data-voice={entry.voice} data-set-aside={entry.dim ? '' : undefined}
       onClick={(event) => {
+        if (onPress?.(event)) return
         if (event.metaKey && event.altKey) return openApart(entry.type, entry.id)
         if (event.metaKey) return canSplit() ? openNewTab(entry.type, entry.id) : openApart(entry.type, entry.id)
         onPick(entry.id)
       }}
       // Pointed at, the fill its folder's row takes beside it (no list's gliding light here).
-      className={cn(rowClass(false, open, false), 'cursor-pointer hover:bg-accent/60')}>
+      className={cn(rowClass(false, open, picked), 'cursor-pointer', !picked && 'hover:bg-accent/60')}>
       <ListRow entry={entry} lit={open} />
     </button>
   )
@@ -994,7 +995,7 @@ function GridKeys({
   const latest = useRef({ lines, cursor })
   latest.current = { lines, cursor }
   // Split, only the pane in front answers keys.
-  const here = useHere()
+  const here = useListHere()
   useEffect(() => {
     if (!on || !onCursor) return
     const onKey = (event: KeyboardEvent): void => {

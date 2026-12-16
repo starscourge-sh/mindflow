@@ -7,7 +7,7 @@ import { manyTaskItems } from './late-tasks'
 import { binItem, moveToBin } from '@/lib/to-bin'
 import { makeTasks, type TaskNote } from '@/lib/tasks'
 import { enqueue, queueMenu } from '@/lib/reading-queue'
-import { folderLine, pickLines, taskLines } from '@/lib/one-or-many'
+import { folderLine, pickLines, taskLines, type Selecting } from '@/lib/one-or-many'
 import { askFolder, type FolderKind } from '@/lib/folders'
 import { num } from '../../../../main/dates'
 import { Button } from '@/components/ui/button'
@@ -40,6 +40,30 @@ export const leftOut = (list: Pickable[], reached: (one: Pickable) => boolean): 
 }
 const noteOf = (one: Pickable): TaskNote =>
   one.type === 'capture' ? { id: one.id, title: one.title, private: !!one.private, capture: true, open: (one.status ?? 'open') === 'open' } : { id: one.id, title: one.title, private: !!one.private }
+
+/** The right-click menu of several picked of mixed kinds, on every list that mixes them. `keys` false: the list leaves its keys to a search box. */
+export function manyMenu(list: Pickable[], { pick, after, keys = true }: { pick?: Selecting; after: () => void; keys?: boolean }): RowItem[] {
+  const tasks = list.filter(taskable)
+  const reads = list.filter((one) => one.type !== 'task')
+  const filed = list.filter((one) => FILED.includes(one.type))
+  const bins = list.filter((one) => BINNABLE.includes(one.type)).map((one) => ({ type: one.type, id: one.id, status: one.status }))
+  const notTasks = leftOut(list, taskable)
+  const notFiled = leftOut(list, (each) => FILED.includes(each.type))
+  const makeEach = (): void => void makeTasks(tasks.map(noteOf)).then((made) => made && after())
+  const keepAll = (): void => askFolder(list.filter((one) => FILED.includes(one.type) || one.type === 'task').map((one) => ({ type: one.type as FolderKind, id: one.id })))
+  return [
+    ...(tasks.length > 0 ? taskLines(tasks.length, makeEach).map((line) => (line.id === 'task' && notTasks ? { ...line, hint: notTasks } : line)) : []),
+    reads.length > 0 && queueMenu(reads.map((each) => each.id)),
+    filed.length > 0 && { ...folderLine(filed.length, keepAll), keys: keys ? '⇧⌘M' : undefined, ...(notFiled && { hint: `${notFiled}: they stay where they are` }) },
+    'separator',
+    // The tasks among them: their day, priority and tags, as one task's menu has them.
+    ...manyTaskItems(list.filter((each) => each.type === 'task').map((each) => each.id), { mixed: list.some((each) => each.type !== 'task'), after }),
+    list.some((each) => each.type === 'task') && 'separator',
+    ...(pick ? pickLines(list.length, pick).map((line) => (line.id === 'select-all' && !keys ? { ...line, keys: undefined } : line)) : []),
+    bins.length > 0 && 'separator',
+    bins.length > 0 && binItem(bins, after)
+  ]
+}
 
 /**
  * Picking several on a page of mixed things, the way every list picks: ⇧-click
@@ -148,18 +172,8 @@ export function usePickMixed(shown: Pickable[], { here = () => true, keys = true
   // Among several picked of mixed kinds, the lines every list shares, in the same words and order as one row's menu
   // says them, with the count (lib/one-or-many.ts): what they can become, where they go, the tasks' own day and
   // priority, picking, the Bin last.
-  const menu = (one: Pick<Pickable, 'type' | 'id'>): RowItem[] | null => live.includes(keyOf(one)) && live.length > 1 ? [
-    ...(tasks.length > 0 ? taskLines(tasks.length, makeEach).map((line) => (line.id === 'task' && notTasks ? { ...line, hint: notTasks } : line)) : []),
-    reads.length > 0 && queueMenu(reads.map((each) => each.id)),
-    filed.length > 0 && { ...folderLine(filed.length, () => keepAll()), keys: keys ? '⇧⌘M' : undefined, ...(notFiled && { hint: `${notFiled}: they stay where they are` }) },
-    'separator',
-    // The tasks among them: their day, priority and tags, as one task's menu has them.
-    ...manyTaskItems(list.filter((each) => each.type === 'task').map((each) => each.id), { mixed: list.some((each) => each.type !== 'task'), after: () => setChosen([]) }),
-    list.some((each) => each.type === 'task') && 'separator',
-    ...pickLines(live.length, { picked: true, all: allPicked, toggle: () => toggle(one), selectAll, clear }).map((line) => (line.id === 'select-all' && !keys ? { ...line, keys: undefined } : line)),
-    refsOf(live).length > 0 && 'separator',
-    refsOf(live).length > 0 && binItem(refsOf(live), () => setChosen([]))
-  ] : null
+  const menu = (one: Pick<Pickable, 'type' | 'id'>): RowItem[] | null => live.includes(keyOf(one)) && live.length > 1
+    ? manyMenu(list, { pick: { picked: true, all: allPicked, toggle: () => toggle(one), selectAll, clear }, after: () => setChosen([]), keys }) : null
   // What a single row's menu adds: picking it, the same lines as above for one.
   const rowItems = (one: Pick<Pickable, 'type' | 'id'>): MenuItem[] => ['separator', ...pickLines(1, { picked: live.includes(keyOf(one)), all: allPicked, toggle: () => toggle(one), selectAll, clear }).map((line) => (line.id === 'select' ? { ...line, keys: '⌘-click' } : line.id === 'select-all' && !keys ? { ...line, keys: undefined } : line))]
   return { picked: (one) => live.includes(keyOf(one)), toggle, click: (event, one) => picking.click(event, keyOf(one)), extend: (from, to) => picking.extend(from && keyOf(from), keyOf(to)), count: live.length, selectAll, clear, bar, barWith, menu, rowItems }

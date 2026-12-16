@@ -1,5 +1,7 @@
 import { archiveFolders } from '@/lib/archive'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { RoundRowsContext, idsIn, onShowIn, useOwnRows, type Grouped, type Kept, type RoundRows } from './inside-folders'
+import { useFullMenu } from './side-menu'
 import { folderProjectItem, projects } from '@/lib/projects'
 import { CalendarDays, Check, ChevronRight, CircleCheck, HelpCircle, MoreHorizontal, Plus } from 'lucide-react'
 import type { Places } from './carry'
@@ -8,7 +10,8 @@ import { openItems } from '@/lib/open-ways'
 import { Branches } from './branches'
 import { glideInto } from '@/lib/fold-glide'
 import { NameInPlace } from './name-in-place'
-import { FolderMark, GroupIcon, GroupTile, IconChoice } from './kept-groups'
+import { FolderMark, GroupBlock, GroupIcon, GroupTile, IconChoice } from './kept-groups'
+import type { Part } from './kept-groups'
 import { ROW_PAD, ROW_SHAPE, ROW_TILE, tileTint } from './row-shape'
 import { cn } from '@/lib/cn'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
@@ -20,14 +23,11 @@ import { GROUP_COLORS, tintOf } from '@/lib/groups'
 import { SortableList, SortableRow, type NestCheck } from './sortable'
 import { age, num, plural } from '../../../../main/dates'
 import { actsOn } from '@/lib/one-or-many'
-import { haligtree, landing, splitTags, useLive } from '@/lib/haligtree'
+import { haligtree, landing, useLive } from '@/lib/haligtree'
 import { EntryRow, type Entry } from './note-list'
-import { kindOf, signOf } from '../capture-kinds/capture-kind-picker'
-import { voiceOf, type Voice } from '@/lib/sources'
+import { signOf } from '../capture-kinds/capture-kind-picker'
 import { chime } from '@/lib/sound'
-import { moveOneToBookItem } from '@/lib/books'
-import { binItem } from '@/lib/to-bin'
-import { FOLDER_DEPTH, askFolder, askFolderFor, folders, gatherItem, writeFrom, keepIn, pathOf, useFolders, type Folder, type FolderItem, type FolderKind } from '@/lib/folders'
+import { FOLDER_DEPTH, askFolderFor, folders, gatherItem, writeFrom, pathOf, useFolders, type Folder, type FolderItem, type FolderKind } from '@/lib/folders'
 import { calendarInk, calendarsNow, events, type Calendar } from '@/lib/events'
 
 /** Folders shown under Writing in the sidebar before the rest fold behind "Show all". */
@@ -584,6 +584,21 @@ export function FolderRows({ parent, onPlace, onOpenItem, listOf, lit, noteIn }:
     if (way.some((id) => !PAGE_FOLDS.open.has(id))) PAGE_FOLDS.set(new Set([...PAGE_FOLDS.open, ...way]))
   }, [lit, noteIn, all.length > 0]) // eslint-disable-line react-hooks/exhaustive-deps
   const moves = useFolderMoves()
+  // Searched, only folders with something that matches (or whose own name does) stand, open on it.
+  const about = useContext(RoundRowsContext)
+  const hits = (one: Folder, round: RoundRows): boolean => round.things(one.id).length > 0 || one.name.toLowerCase().includes(round.query.toLowerCase()) || live.some((sub) => sub.parent === one.id && hits(sub, round))
+  const isOpen = (one: Folder, round: Pick<RoundRows, 'query'>): boolean => !!round.query || unfolded.has(one.id)
+  const under = (id: string | null, round: Pick<RoundRows, 'query' | 'things'>): Folder[] => live.filter((one) => (one.parent ?? null) === id && (!round.query || hits(one, round as RoundRows)))
+  // The rows hanging open now, top to bottom, as they are drawn: folders first, then what each holds.
+  const walk = (round: Pick<RoundRows, 'query' | 'things'>, id = parent): Kept[] => under(id, round).flatMap((one) => (isOpen(one, round) ? [...walk(round, one.id), ...round.things(one.id)] : []))
+  const own = useOwnRows(!about, (things) => walk({ query: '', things }))
+  const round = about ?? own
+  // In the list's own groups (⌘G), each where the first of its pages stands; searched, plain rows as the list's are.
+  const inGroups = (ids: string[]): Grouped[] => (round.query ? ids : round.grouped?.(ids) ?? ids)
+  const order = inGroups(walk(round).map((one) => one.id)).flatMap(onShowIn)
+  useEffect(() => void (round.drawn.current = order))
+  useEffect(() => () => void (round.drawn.current = []), []) // eslint-disable-line react-hooks/exhaustive-deps
+  useLitShown(lit, order)
   // Folders picked together (⌘-click, ⇧-click, ⌘A), as a list's rows are: ⌫ deletes them, keeping what they hold, with one Undo.
   const [picked, setPicked] = useState<string[]>([])
   const last = useRef<string | null>(null)
@@ -610,8 +625,8 @@ export function FolderRows({ parent, onPlace, onOpenItem, listOf, lit, noteIn }:
     // Nothing in it and no folder under it: nothing to fold open (the user, 22 Nov: "then don't be collapsible"), its
     // icon stays put and no "Nothing in it yet" hangs under it.
     const holds = n > 0 || live.some((sub) => sub.parent === one.id)
-    const open = holds && unfolded.has(one.id)
-    const kids = live.filter((kid) => kid.parent === one.id)
+    const open = holds && isOpen(one, round)
+    const kids = under(one.id, round)
     return [
       // Every level at the page's row size, as Finder's list view draws a folder's folders under it.
       <FolderRow key={one.id} page folder={one} all={live} here={false} n={n || null} naming={naming === one.id} onNamed={() => setNaming(null)} onRename={() => setNaming(one.id)}
@@ -626,13 +641,32 @@ export function FolderRows({ parent, onPlace, onOpenItem, listOf, lit, noteIn }:
       // room for a fold: every twig is short and the titles have the room (the owner, 16 Dec: "those horizontal strokes
       // are maybe too long", "still too long"). A folder's twig ends at its fold, as short as a page's.
       ...(open ? [<div key={`${one.id}:in`} data-no-twig="" data-own-press="" data-folder-page-in={one.id} {...(kids.length ? { 'data-folder-step': '' } : { style: { '--list-step': '0px' } as React.CSSProperties })}>
-        {/* In the sidebar each level steps in far less (main.css, "Folders in the sidebar's List"): a name three folders down had no room. */}
-        <Branches rows="[data-folder-open], [data-row]" reach trunkAt={listOf ? 5.5 : 0} className={cn('flex flex-col gap-px', listOf && 'ml-[calc(3.125rem_-_5.5px)]')}>
+        {/* In the sidebar each level steps in less (main.css, "Folders in the sidebar's List"): a name three folders down had no room. */}
+        <Branches rows="[data-folder-open], [data-group-row], [data-row]:not([data-group-block] *)" reach trunkAt={5.5} className={cn('flex flex-col gap-px', listOf && 'ml-[calc(3.125rem_-_5.5px)]')}>
           {kids.length > 0 && level(kids, false)}
           {/* With no list beside it (the sidebar), opened in its own folder, so its note takes the page there as any of the
               folder's does: a saved note (a capture) opened with no folder went to the Inbox, its 57 notes beside it (the
               owner, 16 Dec: "very confusing"). */}
-          <PageThings key={`${one.id}:things`} folder={one} lit={lit} onOpen={(type, id) => onOpenItem(type, id, listOf ?? one.id)} />
+          {/* Each the very row, menu and picks the list round it gives (inside-folders.tsx). */}
+          {(() => {
+          const held = new Map(round.things(one.id).map((each) => [each.id, each]))
+          const openOf = (each: Kept) => (): void => (chime('page'), onOpenItem(each.tier, each.id, listOf ?? one.id))
+          const row = (id: string): React.JSX.Element => {
+            const each = held.get(id)!
+            const open = openOf(each)
+            return <EntryRow key={each.id} entry={round.entry(each, open)} open={lit === each.id} picked={round.picked(each)} onPress={(event) => round.click(event, each)} onPick={open}
+              attrs={{ 'data-folder-thing': each.id, 'data-drag-open': `${each.tier}:${each.id}`, 'data-drag-kind': each.tier, 'data-drag-folder': one.id }} />
+          }
+          // A group in the folder: the very panel the list draws, its pages inside it.
+          const entriesOf = (ids: string[]): Entry[] => ids.map((id) => round.entry(held.get(id)!, openOf(held.get(id)!)))
+          const partOf = (part: Grouped): Part => (typeof part === 'string' ? { entry: entriesOf([part])[0] } : { group: part.group, entries: entriesOf(idsIn(part)), parts: part.parts.map(partOf) })
+          const block = ({ group, entries, parts }: Extract<Part, { group: unknown }>, inner = false): React.JSX.Element => (
+            <GroupBlock key={group.id} group={group} entries={entries} parts={parts} inner={inner} start={0} cursor={-1} estimate={40} carried={false} row={(entry) => row(entry.id)}
+              sub={(sub) => block(sub, true)} renaming={round.folds?.renaming === group.id} born={round.folds?.born === group.id} suggested={round.folds?.suggested?.id === group.id ? round.folds.suggested.name : null}
+              onRenaming={(on) => round.folds?.onRenaming(on ? group.id : null)} onFold={(open) => round.folds?.onFold(group, open)} onNewNote={(id) => onOpenItem('article', id, listOf ?? one.id)} noun={round.folds?.noun} />
+          )
+          return inGroups([...held.keys()]).map((part) => (typeof part === 'string' ? row(part) : block(partOf(part) as Extract<Part, { group: unknown }>)))
+          })()}
         </Branches>
       </div>] : [])
     ]
@@ -644,7 +678,7 @@ export function FolderRows({ parent, onPlace, onOpenItem, listOf, lit, noteIn }:
       <SortableRow key={one.id} id={one.id} glide={`page-folder-${one.id}`}><div className="flex flex-col">{rows(one, top)}</div></SortableRow>
     ))}</SortableList>
   )
-  const here = live.filter((one) => (one.parent ?? null) === parent)
+  const here = under(parent, round)
   const pick = (id: string, event: React.MouseEvent): boolean => {
     if (!event.metaKey && !event.shiftKey) return (setPicked([]), false)
     chime('tick')
@@ -715,8 +749,8 @@ const signFor = (one: { type: FolderKind; kind?: string }): React.ComponentType<
  * The open note's row brought into view where it hangs under its folder: once for each note, the moment the row is there
  * (a folder just unfolded has its things a moment later). A row in view already never moves.
  */
-function useLitShown(lit: string | undefined, things: FolderItem[] | null): void {
-  const there = !!lit && !!things?.some((one) => one.id === lit)
+function useLitShown(lit: string | undefined, things: string[]): void {
+  const there = !!lit && things.includes(lit)
   useEffect(() => {
     if (there) showRow(document.querySelector(`aside :is([data-folder-thing], [data-side-thing])[data-drag-open$=":${CSS.escape(lit!)}"]`), true)
   }, [lit, there])
@@ -724,7 +758,8 @@ function useLitShown(lit: string | undefined, things: FolderItem[] | null): void
 
 function FolderThings({ folder, lit, onOpen }: { folder: Folder; lit?: string; onOpen: (type: string, id: string) => void }): React.JSX.Element | null {
   const things = useLive(() => folders.items(folder.id), null as FolderItem[] | null, [folder.id], undefined, `folders:items:${folder.id}`)
-  useLitShown(lit, things)
+  useLitShown(lit, (things ?? []).map((one) => one.id))
+  const menu = useFullMenu()
   if (!things) return null
   // Writing's kinds: a task kept in a folder stays in Tasks, not here.
   // Archived and put away ones out of sight until brought back; a folder with nothing on show shows nothing under it: a
@@ -733,95 +768,19 @@ function FolderThings({ folder, lit, onOpen }: { folder: Folder; lit?: string; o
   if (!shown.length) return null
   return (
     <>
-      {shown.map((one) => <ThingRow key={one.id} thing={one} lit={lit === one.id} onOpen={onOpen} from={folder.name} inFolder={folder.id} />)}
+      {shown.map((one) => <ThingRow key={one.id} thing={one} lit={lit === one.id} onOpen={onOpen} menu={menu} inFolder={folder.id} />)}
     </>
   )
 }
-
-/**
- * What an unfolded folder holds on Writing's page, under its folders: every one, in the page's order, each drawn as the
- * very row a loose page is drawn with (its picture or icon in the tile, its title, its dot and age under it). A cramped
- * sidebar line here read as a different kind of thing (the owner, 26 Nov); no "See all" cap (the owner, 8 Dec).
- */
-function PageThings({ folder, lit, onOpen }: { folder: Folder; lit?: string; onOpen: (type: string, id: string) => void }): React.JSX.Element | null {
-  const things = useLive(() => folders.items(folder.id), null as FolderItem[] | null, [folder.id], undefined, `folders:items:${folder.id}`)
-  useLitShown(lit, things)
-  if (!things) return null
-  const shown = inListOrder(things.filter((one) => !one.archived && one.type !== 'task'))
-  if (!shown.length) return null
-  return (
-    <>
-      {shown.map((one) => (
-        <EntryRow key={one.id} entry={thingEntry(one, folder.name, onOpen)} open={lit === one.id} onPick={() => (chime('page'), onOpen(one.type, one.id))}
-          attrs={{ 'data-folder-thing': one.id, 'data-drag-open': `${one.type}:${one.id}`, 'data-drag-kind': one.type, 'data-drag-folder': folder.id }} />
-      ))}
-    </>
-  )
-}
-
-/**
- * A folder's things in the order its own page lists them (Writing's sort, as Display keeps it): unfolded under its row
- * or opened as its page, the same pages in the same order. Your own order, or a sort these few facts cannot follow,
- * keeps the page's starting order, newest first.
- */
-const inListOrder = (list: FolderItem[]): FolderItem[] => {
-  let sort = 'changed'
-  try {
-    sort = (JSON.parse(localStorage.getItem('view:article') ?? '{}') as { sort?: string }).sort ?? 'newest'
-  } catch {
-    // Unread: the starting order.
-  }
-  const made = (one: FolderItem): string => one.made ?? one.at
-  const by: Record<string, (a: FolderItem, b: FolderItem) => number> = {
-    first: (a, b) => made(a).localeCompare(made(b)),
-    changed: (a, b) => b.at.localeCompare(a.at),
-    untouched: (a, b) => a.at.localeCompare(b.at),
-    name: (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' })
-  }
-  return [...list].sort(by[sort] ?? ((a, b) => made(b).localeCompare(made(a))))
-}
-
-/** A thing in a folder as a list's row reads it: the same title, tags, sign, dot and age as its row in Writing or Gems. */
-const thingEntry = (one: FolderItem, from: string, onOpen: (type: string, id: string) => void): Entry => {
-  const { text, tags } = splitTags(one.title)
-  const gem = one.type === 'nugget'
-  return {
-    id: one.id,
-    type: one.type,
-    title: text,
-    tags,
-    icon: signFor(one),
-    // A gem with no source is a note of yours, drawn as one (items-view.tsx `rowOf`).
-    tint: gem ? kindOf(!one.attribution?.trim() && !one.medium?.trim() && one.kind !== 'quote' ? 'note' : one.kind ?? 'note').tint : undefined,
-    age: age(one.made ?? one.at),
-    voice: one.kind === 'word' ? undefined : voiced(one),
-    menu: thingMenu(one, from, onOpen)
-  }
-}
-const voiced = (one: FolderItem): Voice => voiceOf({ type: one.type, kind: one.kind ?? 'note', attribution: one.attribution, medium: one.medium, label: one.title })
-
-/** A thing's menu under its folder, in the sidebar or on the page: open it, keep it elsewhere, take it out, or move it
- * to the Bin (the owner, 27 Nov: "i cant delete from here??"). */
-const thingMenu = (one: { type: FolderKind; id: string }, from: string | undefined, onOpen: (type: string, id: string) => void): RowItem[] => [
-  { label: 'Open', run: () => onOpen(one.type, one.id) },
-  ...openItems(one.type, one.id),
-  'separator',
-  { label: 'Keep in folder…', run: () => askFolder([{ type: one.type, id: one.id }]) },
-  !!from && { label: `Take out of ${from}`, hint: one.type === 'capture' ? 'Back to the Inbox' : one.type === 'task' ? 'Stays in Tasks' : 'Back to the top of Writing', run: () => void keepIn([{ type: one.type, id: one.id }], null) },
-  moveOneToBookItem(one.type, one.id),
-  'separator',
-  binItem([{ type: one.type, id: one.id }])
-]
 
 /**
  * One thing under a fold in the sidebar, with its own sign: a folder's page, note, gem or task, or one of Writing's
- * pages (side-writing.tsx). Lit while it is the one open; its right click opens it, keeps it in a folder, or (`from`,
- * the folder it is in) takes it out.
+ * pages (side-writing.tsx). Lit while it is the one open.
  */
-export function ThingRow({ thing: one, lit: here, onOpen, from, inFolder }: { /** The folder's id it sits under, carried with it (split-drop.tsx) so it opens there. */ inFolder?: string; thing: { type: FolderKind; id: string; title: string; kind?: string; private?: number | boolean }; lit: boolean; onOpen: (type: string, id: string) => void; from?: string }): React.JSX.Element {
+export function ThingRow({ thing: one, lit: here, onOpen, menu, inFolder }: { /** Its own full menu, the same as in its list (side-menu.tsx). */ menu: ReturnType<typeof useFullMenu>; /** The folder's id it sits under, carried with it (split-drop.tsx) so it opens there. */ inFolder?: string; thing: { type: FolderKind; id: string; title: string; kind?: string; private?: number | boolean }; lit: boolean; onOpen: (type: string, id: string) => void }): React.JSX.Element {
   const Icon = signFor(one)
   return (
-    <RowMenu items={() => thingMenu(one, from, onOpen)}>
+    <RowMenu items={() => menu(one.type, one.id, () => onOpen(one.type, one.id)) ?? []}>
       {/* Carried as a pin is (split-drop.tsx `data-drag-open`): onto another folder, into the page beside, the one card. */}
       <button type="button" data-side-row data-side-thing={one.id} data-type={one.type} data-drag-open={`${one.type}:${one.id}`} data-drag-kind={one.type} data-drag-folder={inFolder} data-private={one.private ? '' : undefined} aria-current={here ? 'page' : undefined} title={one.private ? undefined : one.title}
         onClick={() => (chime('page'), onOpen(one.type, one.id))}

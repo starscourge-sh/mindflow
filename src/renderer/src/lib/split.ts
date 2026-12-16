@@ -43,7 +43,16 @@ export const keysHere = (pane: string | null): boolean => !pane || !focused || f
  */
 export function useHere(): () => boolean {
   const pane = usePane()
-  return () => keysHere(pane)
+  return () => (pane === SIDE ? sideHasKeys() : keysHere(pane))
+}
+/** The sidebar's List (home.tsx), a pane beside the panes: it has the keys while one of its rows has the focus, never for a pointer resting on it. */
+export const SIDE = 'sidebar'
+export const sideHasKeys = (): boolean => typeof document !== 'undefined' && !!document.activeElement?.closest('[data-side-list]')
+/** `useHere` for a list's own keys (↑ ↓, ⌘A, ⌫, x): the page's list stands down while the sidebar's has them. */
+export function useListHere(): () => boolean {
+  const pane = usePane()
+  const here = useHere()
+  return () => here() && (pane === SIDE || !sideHasKeys())
 }
 
 // --- each pane's note name, for the top bar to show the front one's

@@ -293,7 +293,7 @@ export const roomWait = (): string | undefined => (still() || scrolled ? undefin
 /** The room's quiet band, wherever one is drawn. */
 const ROOM = 'pointer-events-none absolute inset-x-1 rounded-md bg-[color-mix(in_srgb,var(--tt-brand-color-400)_6%,transparent)]'
 /** A carried thing's own place, while nothing else is open for it: the same quiet band, never a faded copy of it. */
-export const OwnRoom = (): React.JSX.Element => <span aria-hidden data-own-room="" className={cn(ROOM, 'inset-y-0')} />
+export const OwnRoom = ({ className }: { className?: string }): React.JSX.Element => <span aria-hidden data-own-room="" className={cn(ROOM, 'inset-y-0', className)} />
 /**
  * A place that only shows while something is carried (Favorites with nothing in it yet): a row-sized well in the room's
  * tint with a dashed edge and what letting go there does inside it, so it reads as somewhere to drop, never as a label.
@@ -346,15 +346,16 @@ export const HELD = 'relative [&>*:not([data-own-room])]:opacity-0'
 /**
  * The room where a carried thing's own box is the room (a board's card, which the cards round it make way for): the
  * quiet band, the one line through its middle once it would land somewhere new; over its own place, the band alone.
- * Its holder hides everything else in it (`HELD`, or the same for its own children).
+ * Its holder hides everything else in it (`HELD`, or the same for its own children). As wide as the thing itself: set in
+ * 4px a side, as between a list's rows, it stood narrower than the cards over and under it (the owner's board, 16 Dec).
  */
 export const RoomIn = ({ moves, how }: { moves: boolean; how: string }): React.JSX.Element =>
   moves ? (
     <Fragment key={how}>
-      <span aria-hidden data-drop-room="1" className={cn(ROOM, 'inset-y-0')} style={{ animation: roomWait() }} />
+      <span aria-hidden data-drop-room="1" className={cn(ROOM, 'inset-0')} style={{ animation: roomWait() }} />
       <DropLine how={how} style={{ left: 12, top: '50%', animation: roomWait() }} />
     </Fragment>
-  ) : <OwnRoom />
+  ) : <OwnRoom className="inset-x-0" />
 
 /**
  * The room in a row that runs across (a pane's tabs): the same quiet band, with the one line standing upright through
@@ -396,15 +397,12 @@ export function RoomAt({ at, how, indent = 0, place, now = false }: { at: Spot; 
 /** Where a card at the pointer goes: just past it, level with it, never past the window's edges. */
 const cardPlace = (x: number, y: number): { left: number; top: number; translate: string } => {
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
-  // CarriedCard's widest, its words in (w-[min(26rem,calc(100vw-18rem))]): measured against 20rem, a card with its words
-  // fitted only on paper and ran 96px past the window's right edge ("Move here, 3 side by side", 16 Dec).
-  const wide = Math.min(26 * rem, window.innerWidth - 18 * rem)
+  // CarriedCard's widest (CARD_MAX): the side is picked once by that, so a card that grows as it speaks never changes sides.
+  const wide = Math.min(CARD_REM * rem, window.innerWidth - 18 * rem)
   // Level with the pointer, its middle kept a card's half height in from the window's top and foot.
   const top = Math.min(Math.max(y, 28), window.innerHeight - 28)
-  // Room on neither side of the pointer (the smallest window): as far right as it fits whole, never past either edge.
-  return x + 18 + wide + 8 <= window.innerWidth ? { left: x + 18, top, translate: '0 -50%' }
-    : x - 18 - wide >= 8 ? { left: x - 18, top, translate: '-100% -50%' }
-      : { left: Math.max(8, window.innerWidth - wide - 8), top, translate: '0 -50%' }
+  // On its left, never past the window's left edge by its own width (the smallest window has full room on neither side).
+  return x + 18 + wide + 8 <= window.innerWidth ? { left: x + 18, top, translate: '0 -50%' } : { left: x - 18, top, translate: `max(-100%, ${26 - x}px) -50%` }
 }
 
 /**
@@ -1061,29 +1059,48 @@ export function useCarriedLeft(from: number | null, on: boolean, again: () => vo
 }
 
 /** How far into a list's carried card the pointer holds it, from the card's left (Hand). */
-const GRIP_IN = 16
+export const GRIP_IN = 16
+/** The longest a carried card gets, in rem: past it, its title is cut. */
+const CARD_REM = 22
+const CARD_MAX = 'max-w-[min(22rem,calc(100vw-18rem))]'
 
 /** The carried card's own look, for what is drawn behind it too. */
 export const CARD = 'rounded-lg bg-popover px-3 py-2 text-control text-foreground shadow-(--mf-shadow-lift) ring-1 ring-foreground/10'
 
 /**
  * The one thing carried, whatever it is and wherever it goes: a small card
- * with room round its words, in the float material. `words` (a list that says
- * what letting go would do) give it a fixed width, so it never resizes as they
- * change, and cross-fade in place.
+ * with room round its words, in the float material, as long as what it says and
+ * no longer. `words` (what letting go would do) cross-fade, and its far end
+ * glides to make room for them: the end in the hand never moves. It was one
+ * fixed width, 416px, so a short name lay in a long empty bar (the owner,
+ * 16 Dec: "why so long all of a sudden?").
  */
 export function CarriedCard({ icon, title, marks, strong = false, words, tint, refused = false, attrs, className, settled = false }: { icon?: ReactNode; title: string; /** The row's own small marks after its title, as the row shows them folded (a task's "0/7"). */ marks?: ReactNode; strong?: boolean; words?: string | null; tint?: string; refused?: boolean; attrs?: Record<string, string>; className?: string; /** Already in the hand (the card landing after a drop, sortable.tsx): drawn as it was, never eased in again. */ settled?: boolean }): React.JSX.Element {
+  // The room its words take opens and shuts in a glide (nothing said, none at all, its gap too), so the name beside it
+  // never moves nor is cut on the way.
+  const room = useRef<HTMLSpanElement>(null)
+  const was = useRef<number | null>(null)
+  const grow = useRef<Animation | null>(null)
+  useLayoutEffect(() => {
+    const el = room.current
+    if (!el) return
+    // From as wide as it is drawn now, caught part way too.
+    const from = grow.current?.playState === 'running' ? el.offsetWidth : was.current
+    grow.current?.cancel()
+    const to = (was.current = el.offsetWidth)
+    const gap = (wide: number): string => (wide > 0 ? '0px' : '-0.5rem')
+    if (from !== null && Math.abs(from - to) > 1 && !refused && !still()) grow.current = el.animate([{ width: `${from}px`, marginLeft: gap(from) }, { width: `${to}px`, marginLeft: gap(to) }], { duration: 180, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' })
+  }, [words, refused])
   return (
-    <motion.div {...attrs} data-carried-card="" className={cn('relative flex max-w-[min(26rem,calc(100vw-18rem))] cursor-grabbing items-center gap-2', refused && 'flex-wrap', words !== undefined ? 'w-[min(26rem,calc(100vw-18rem))]' : 'w-fit', CARD, className)}
+    <motion.div {...attrs} data-carried-card="" className={cn('relative flex w-max cursor-grabbing items-center gap-2', CARD_MAX, refused && 'flex-wrap', CARD, className)}
       initial={settled ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={still() ? { duration: 0 } : springs.moderate}>
       {icon}
       <span className={cn('private-text min-w-0 flex-1 truncate', strong && 'font-semibold')}>{title}</span>
       {marks}
-      {words !== undefined && (
-        // At most three fifths of the card, ending in an ellipsis: a long group's name ran on past the card's edge (the
-        // card's width is fixed) and left the title no room at all.
-        <span className={cn('grid min-w-0 justify-items-end text-xs text-muted-foreground', refused ? 'basis-full justify-items-start' : 'max-w-[60%] shrink-0')}>
-          <AnimatePresence initial={false}>
+      {/* At most three fifths of the longest card, ending in an ellipsis: a long group's name ran on past the card's edge
+          and left the title no room at all. */}
+      <span ref={room} className={cn('grid min-w-0 overflow-x-clip text-xs text-muted-foreground', refused ? 'basis-full justify-items-start' : 'max-w-[13rem] shrink-0 justify-items-start', !words && '-ml-2')}>
+          <AnimatePresence initial={false} mode="popLayout">
             {words && (
               <motion.span key={words} data-drag-label="" data-refused={refused ? '' : undefined} // A refusal says why and what would do it instead: a sentence, which takes a second line inside the card before it runs out of it.
                 className={cn('col-start-1 row-start-1 flex max-w-full min-w-0 gap-1.5', refused ? 'items-start text-foreground' : 'items-center whitespace-nowrap')}
@@ -1093,8 +1110,7 @@ export function CarriedCard({ icon, title, marks, strong = false, words, tint, r
               </motion.span>
             )}
           </AnimatePresence>
-        </span>
-      )}
+      </span>
     </motion.div>
   )
 }
@@ -1141,8 +1157,8 @@ export function Hand({ grab, from, at, children }: { grab: number; from: number 
     <div className="relative h-full w-full">
       {/* Never past the window's right edge: in a narrow window a row taken hold of far along it carried its card partly out of
           sight. Where the row starts is the pointer at the lift less how far along the row that was: nothing is read off the page. */}
-      <div className="absolute" style={{ top: at ?? '50%', left: from === null ? `${Math.max(0, grab - GRIP_IN)}px` : `max(0px, min(${Math.max(0, grab - GRIP_IN)}px, calc(100vw - ${Math.round(from - grab)}px - min(20rem, calc(100vw - 9rem)) - 8px)))`, translate: '0 -50%' }}>
-        <motion.div data-hand="" className="relative w-fit" style={{ x }}>{children}</motion.div>
+      <div className="absolute w-max" style={{ top: at ?? '50%', left: Math.max(0, grab - GRIP_IN), translate: from === null ? '0 -50%' : `min(0px, 100vw - ${Math.round(from - grab + Math.max(0, grab - GRIP_IN) + 8)}px - 100%) -50%` }}>
+        <motion.div data-hand="" className="relative w-max" style={{ x }}>{children}</motion.div>
       </div>
     </div>
   )

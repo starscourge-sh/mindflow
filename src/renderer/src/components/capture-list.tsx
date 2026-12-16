@@ -63,7 +63,7 @@ const lastList: Record<'all' | 'kept', { json: string; list: CaptureMeta[] } | u
  * Every capture, newest first, reloaded whenever any window writes. Archived
  * ones are out of sight unless asked for: `archived` gives every capture.
  */
-export function useCaptures(archived = false): CaptureMeta[] {
+export function useCaptures(archived = false, on = true): CaptureMeta[] {
   const which = archived ? 'all' : 'kept'
   const [captures, setCaptures] = useState<CaptureMeta[]>(() => lastList[which]?.list ?? unread([]))
   // The list the state was started on: once `archived` changes, what is shown is the other list.
@@ -73,6 +73,7 @@ export function useCaptures(archived = false): CaptureMeta[] {
     // old one, so the lists holding it do not redraw on every pause. Compared
     // only with the list shown: after `archived` changed, an answer equal to
     // the new list's last was dropped, and the other list stayed.
+    if (!on) return
     let last: string | undefined = startedOn.current === which ? lastList[which]?.json : undefined
     startedOn.current = which
     let held: CaptureMeta[] | undefined
@@ -99,7 +100,7 @@ export function useCaptures(archived = false): CaptureMeta[] {
       const read = landRead(window.api.captures.list())
       together(read, (all) => whenLetGo(() => take(all, read)))
     }, ['capture'])
-  }, [archived])
+  }, [archived, on])
   // With every move in flight made: a note dropped in a folder leaves the Inbox in the frame it is let go.
   return useLanded(CAPTURES, captures)
 }
@@ -267,11 +268,13 @@ export const selectionWays = (ids: string[], after?: () => void): Way[] =>
  * own picking lines, last before the Bin. `also`: other things picked with them (tasks, in the Inbox showing
  * everything): their own lines at the head, and the Bin takes them too.
  */
-export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after = () => undefined, pick, also }: {
+export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after = () => undefined, pick, also, keep = [] }: {
   onPick?: (id: string) => void
   after?: () => void
   pick?: Selecting
   also?: { rows: RowItem[]; refs: BinRef[] }
+  /** Where it is kept (inside-folders.tsx `placeLines`), under its Keep lines as a gem's are. */
+  keep?: RowItem[]
 } = {}): RowItem[] => {
   const all = Array.isArray(picked) ? picked : [picked]
   const capture = all[0]
@@ -343,13 +346,13 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after
     !one && kinds.length > 1 && { heading: kinds.join(', ') },
     one && { label: 'Open', run: () => onPick?.(capture.id), keys: '↵' },
     { island: inbox.length ? 'Deal with it' : 'Where it went', rows: deal },
-    { island: 'Keep', rows: keepLines(n, {
+    { island: 'Keep', rows: [...keepLines(n, {
       pin: { on: every((each) => !!each.pinnedAt), run: then(() => pinMany('captures', ids, !every((each) => !!each.pinnedAt))) },
       tag: then(() => tagCaptures(ids)),
       kind: () => void changeKind('captures', capture.id, capture.kind),
       private: { on: every((each) => !!each.private), run: then(() => privateMany('captures', ids, !every((each) => !!each.private))) },
       archive: { on: every((each) => !!each.archivedAt), run: then(() => archive('captures', ids, !every((each) => !!each.archivedAt))) }
-    }) },
+    }), ...keep] },
     // Where else it goes, as Tasks' menu names it: under an "Open" row of its own an "Open" heading said the word twice (13 Dec frames).
     { island: 'Elsewhere', rows: one ? [
       // A Word is one word and its meaning: nothing to read through or queue up.

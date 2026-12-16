@@ -16,7 +16,7 @@ import { refuse } from './ui'
 import { moveToBin } from '@/lib/to-bin'
 import { goneAtOnce } from '@/lib/fly-home'
 import { toWriting } from '@/lib/capture-links'
-import { CarriedCard, swallowClick, swallowRelease, titleOf } from './carry'
+import { CarriedCard, GRIP_IN, swallowClick, swallowRelease, titleOf } from './carry'
 import { PlaceIcon, SECTIONS } from './places'
 import { TAB_AIR, gapIn, setCarry } from './tab-row'
 import '@/lib/carry-cursor'
@@ -106,8 +106,13 @@ function sourceOf(target: EventTarget | null): { node: HTMLElement; carried: Car
     const solo = !!row && !!own.closest('[data-own-press]') && row.contains(own.closest('[data-own-press]'))
     return { node: own, carried: { open: own.dataset.dragOpen, title: titleOf(own), kind: own.dataset.dragKind, folder: own.dataset.dragFolder }, column: !!row, ...(solo ? { solo } : {}) }
   }
-  const listed = target.closest<HTMLElement>('[data-pane] [data-row][data-id]')
+  const listed = target.closest<HTMLElement>('[data-row][data-id]')
   const pane = listed?.closest('[data-pane]')?.getAttribute('data-pane')
+  // A row of the sidebar's own List look is carried by what it opens, as a row of its tree is: read as no one's, it could
+  // be put in order and nothing else, so Favorites, the Bin, the Queue and the page never took it (the owner, 16 Dec:
+  // "is there a reason i cant drag into the favorites section?").
+  if (listed && !pane && listed.dataset.type && listed.closest('aside') && !listed.closest('[data-group-row]'))
+    return { node: listed, carried: { open: `${listed.dataset.type}:${listed.dataset.id}`, title: titleOf(listed), kind: listed.dataset.type }, column: !!listed.closest('[data-sortable-id]') }
   if (!listed || !pane || listed.closest('[data-group-row]')) return null
   // A row that drags into your own order waits until it leaves its column.
   // Any other list row (a task in Today, Upcoming, Later) waits too, until the
@@ -164,6 +169,8 @@ const inkOf = (node: HTMLElement | null): { node: HTMLElement; left: number; rig
 
 /** How long the carried card takes to glide back to where it was taken from (let go nowhere, or Esc). */
 const GLIDE_MS = 240
+/** A room in the List's Favorites, as tall as its rows (side-favorites.tsx, h-13), in pixels at the usual text size. */
+const ROOM_TALL = 52
 /**
  * The spring the card rides to a place it rests at (the Bin's mouth), and back onto the hand as it leaves: a hair under
  * critically damped, settled in about a quarter of a second. Its speed is kept when its aim changes mid-way, so a hand
@@ -202,15 +209,22 @@ const binRefOf = (carried: Carried, node: HTMLElement | undefined): { type: stri
   return BINNABLE.includes(type) ? { type, id: carried.open!.slice(at + 1) } : null
 }
 
+/** What carried things can go in Favorites, as their menus' “Add to Favorites” has it: a page, note, gem or question, from any list or by what it opens. */
+const PINNABLE = ['capture', 'nugget', 'article', 'question']
+const pinRefOf = (carried: Carried, node: HTMLElement | undefined): { type: string; id: string } | null => {
+  const ref = binRefOf({ ...carried, tab: undefined }, node)
+  return ref && PINNABLE.includes(ref.type) ? ref : null
+}
+
 const takes = (place: HTMLElement, carried: Carried, node: HTMLElement | undefined): boolean => {
   if (place.dataset.binDrop !== undefined) return !!binRefOf(carried, node)
   const task = carried.open?.startsWith('task:') || !!node?.closest('[data-task-row]')
   // Favorites takes a note; the Tags section takes nothing (letting go there did nothing, though it lit).
-  if (place.dataset.sideDrop) return place.dataset.sideDrop === 'pinned' && !!carried.open && !task
+  if (place.dataset.sideDrop) return place.dataset.sideDrop === 'pinned' && !!pinRefOf(carried, node)
   // A page in the sidebar's tree goes nowhere by being let go in the folder it is already in, or, loose, on Writing's
   // own top: those stay unlit and say nothing, never "Move to the top of Writing" for a page already there (13 Dec).
   const folder = node?.closest<HTMLElement>('[data-side-tab-tree] [data-folder-group]')?.dataset.folderGroup ?? (node?.closest('[data-side-tab-tree]') ? 'none' : null)
-  if (folder && node?.dataset.sideThing !== undefined && place.dataset.keepDrop === folder) return false
+  if (folder && (node?.dataset.sideThing ?? node?.dataset.row) !== undefined && place.dataset.keepDrop === folder) return false
   if (place.dataset.queueDrop !== undefined) return !task
   // The sidebar's Tasks row: a task carried onto it leaves its project (home.tsx, `data-project-drop="none"`).
   if (place.dataset.projectDrop === 'none') return task
@@ -313,6 +327,11 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
   const cardScale = useFollowValue(shrink, SPRUNG)
   const tilt = useMotionValue(0)
   const cardTilt = useFollowValue(tilt, SPRUNG)
+  // Where on the card its place is read from: its near end on the hand (0), so it lengthens away from the hand as it
+  // speaks, and the list's own card it takes over from lies just so; its middle (1) docked over the Bin's well.
+  const anchor = useMotionValue(0)
+  const cardAnchor = useFollowValue(anchor, SPRUNG)
+  const cardFrom = useTransform(cardAnchor, (t) => `${t * -50}%`)
   // Let go into the Bin, it fades in the last of its fall; put away, it fades as it always did (the card's `exit`).
   const cardFade = useMotionValue(1)
   // Each place's lean toward the pointer and its growth, sprung.
@@ -343,6 +362,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
     // gap closes while the card keeps moving with the hand, so it never trails and never jumps, and a hand that turns
     // round half way takes the card with it at the speed it had.
     let aim = { x: 0, y: 0 }
+    /** Its near end for a pointer at `px`: where it was taken hold of, pulled in as far as keeps its far end in the window. */
+    const handX = (px: number): number => Math.max(8, Math.min(px - grab.x, window.innerWidth - 8 - (document.querySelector<HTMLElement>('[data-split-card]')?.offsetWidth ?? 0)))
     let rel = { x: 0, y: 0 }
     let ride: { x: number; y: number; vx: number; vy: number; at: number } | null = null
     let frame = 0
@@ -395,6 +416,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       document.documentElement.dataset.binOpen = ''
     }
     const closeWell = (): void => {
+      delete document.documentElement.dataset.splitPin
       if (!welled) return
       welled = null
       setWell(null)
@@ -409,8 +431,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
     // The card gliding back to where it was taken from (let go where nothing takes it, or Esc), before it goes.
     let backing: { stop: () => void } | null = null
     /** Put back: the card glides onto the thing's own place and only then goes, so it is seen going home, never simply gone. */
-    const putBack = (): void => {
-      const at = down?.home
+    const putBack = (at = down?.home): void => {
       const box = document.querySelector('[data-split-card]')?.getBoundingClientRect()
       if (!at || !at.width || !box || quiet) return reset()
       if (frame) (cancelAnimationFrame(frame), (frame = 0))
@@ -431,7 +452,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       delete document.documentElement.dataset.binHot
       closeWell()
       const how = { duration: GLIDE_MS / 1000, ease: [0.22, 1, 0.36, 1] as const }
-      const run = [animate(card.x, at.left + Math.min(box.width, at.width) / 2, how), animate(card.y, at.top + at.height / 2, how)]
+      anchor.set(0)
+      const run = [animate(card.x, at.left, how), animate(card.y, at.top + at.height / 2, how)]
       backing = { stop: () => run.forEach((one) => one.stop()) }
       void run[1].then(() => {
         if (!backing) return
@@ -580,7 +602,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       const at = [...row.querySelectorAll<HTMLElement>('[data-tab]')].indexOf(place)
       // Where the copy is now: on its row, or where the card is over the page.
       const now = liftShown ? new DOMMatrix(getComputedStyle(lift.node).transform) : null
-      const from = now ? { x: now.m41, y: now.m42 } : { x: card.x.get() - lift.rect.width / 2, y: card.y.get() - lift.rect.height / 2 }
+      const from = now ? { x: now.m41, y: now.m42 } : { x: card.x.get(), y: card.y.get() - lift.rect.height / 2 }
       active = false
       over = null
       gapped = null
@@ -612,7 +634,6 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       unlift()
       delete document.documentElement.dataset.splitDrag
       delete document.documentElement.dataset.splitRoom
-      delete document.documentElement.dataset.splitPin
       setCarried(null)
       setSaid(undefined)
       setHot(null)
@@ -622,6 +643,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       delete document.documentElement.dataset.binHot
       shrink.set(1)
       tilt.set(0)
+      anchor.set(0)
       binWins = false
       delete document.documentElement.dataset.binOwns
       delete document.documentElement.dataset.sideOwns
@@ -684,11 +706,11 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       if (tab && liftShown !== false) {
         // Off the row, down over the page: the card takes over from the tab, where the pointer is.
         showLift(false)
-        aimCard(px - grab.x, py - grab.y, px, py, true)
+        aimCard(handX(px), py - grab.y, px, py, true)
       }
       let target: Zone | null = null
       const binHas = binWins
-      let toX = px - grab.x
+      let toX = handX(px)
       let toY = py - grab.y
       // Over the sidebar (left of the pages, while it shows): its places have it, and the split's cards neither take it nor
       // pull the card toward them, so a row filed into a folder or the Bin never passes an "Open on the left" (the owner,
@@ -718,7 +740,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       // Only inside a card's own box does the card win.
       if (target && !tab && distance(target, px, py) > 0) {
         const under = queueAt(px, py)
-        if (under && !under.dataset.tabRow && down && takes(under, down.source.carried, down.source.node)) (target = null), (toX = px - grab.x), (toY = py - grab.y)
+        if (under && !under.dataset.tabRow && down && takes(under, down.source.carried, down.source.node)) (target = null), (toX = handX(px)), (toY = py - grab.y)
       }
       const found = target ? null : queueAt(px, py)
       // A place that would not take it stays unlit: lit, it promises what letting go there would not do.
@@ -764,6 +786,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         else if (down?.source.node.dataset.type === 'capture') setSaid(toWritingSaid(queue, down.source.node))
         else setSaid(undefined)
       }
+      // In the List's Favorites, the room opens where the hand is (side-favorites.tsx).
+      if (queue?.dataset.sideDrop) window.dispatchEvent(new CustomEvent('haligtree:side-over', { detail: { y: py } }))
       // Over a place in the sidebar (Writing, a folder, the Queue, Favorites) the card stays on the hand: the place lights
       // and the card's words name it. It used to rest just under the place's box, which for Writing's whole tree was the
       // sidebar's very foot, some 500px from the pointer, and which, carried across a column of folders, left the card
@@ -800,6 +824,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       // Only the Bin takes it in smaller: over any other place it keeps its size, so where it was taken hold of stays under the pointer.
       shrink.set(dock ? TILE : 1)
       tilt.set(dock ? TILT : 0)
+      anchor.set(dock ? 1 : 0)
       docked = !!dock
       const was = (over as Zone | null)?.key ?? null
       over = target
@@ -909,18 +934,19 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       // The places float over the page, as Home has them, never squeezing it (the owner, 29 Nov: "why are the panes
       // taking space and squeezing everything when they should have been floating?"): nothing steps back for them.
       // Pinned's "Drop here to pin" comes up only for what it takes (home.tsx).
-      if (down.source.carried.open && !down.source.carried.open.startsWith('task:')) document.documentElement.dataset.splitPin = ''
+      if (pinRefOf(down.source.carried, down.source.node)) document.documentElement.dataset.splitPin = ''
       document.getSelection()?.removeAllRanges()
       // A list row in your own order already sounded its lift; anything else lifts now.
       if ((!down.source.column || down.source.edgeOnly || down.source.solo) && !tabbed) chime('lift')
       // The card starts where the thing was, held by the spot taken hold of, not flying in from the corner.
       const from = down.source.node.getBoundingClientRect()
-      // Sideways, the same share of the way along the card as the pointer was along the thing: a row taken near its start is
-      // held near the card's start, so the card lies over the row it came from and never past the window's left edge.
-      const wide = (document.querySelector<HTMLElement>('[data-split-card]')?.offsetWidth || 14 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16))
-      const along = from.width ? Math.max(0, Math.min(1, (down.x - from.left) / from.width)) : 0.5
-      grab = { x: (along - 0.5) * wide, y: Math.max(-14, Math.min(14, down.y - (from.top + from.height / 2))) }
-      aimCard(px - grab.x, py - grab.y, px, py, true)
+      // Sideways, a little way into its near end, where a list's own card is held (carry.tsx Hand): one takes over from the
+      // other with nothing moving. Taken from the thing's first few pixels, that much nearer its edge.
+      grab = { x: Math.max(0, Math.min(GRIP_IN, down.x - from.left)), y: Math.max(-14, Math.min(14, down.y - (from.top + from.height / 2))) }
+      // At its near end from the first frame: the last carry's spring, come off the Bin, slid the next card in from 74px off the hand.
+      anchor.jump(0)
+      cardAnchor.jump(0)
+      aimCard(handX(px), py - grab.y, px, py, true)
       cardScale.jump(1)
       cardTilt.jump(0)
       cardFade.jump(1)
@@ -953,7 +979,12 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       // Picked up: if the Bin takes it, the Bin is a place from this move on, and its lid answers the hand on every move,
       // whoever has the carry (a list's own drag too: a page carried down the sidebar's own tree is the tree's until it
       // is on a place, and the Bin gave no sign it was near).
-      if (!down.travelled) openWell()
+      if (!down.travelled) {
+        openWell()
+        // Favorites says it takes it from the pick-up too, where its heading is there to say it: with no Favorites yet its
+        // place opens a row of its own, which would move a sidebar's rows from under the hand, so that waits (`begin`).
+        if (pinRefOf(down.source.carried, down.source.node) && !down.source.node.closest('[data-side-drop="pinned"]') && (!down.source.node.closest('aside') || document.querySelector('.mf-pin-head'))) document.documentElement.dataset.splitPin = ''
+      }
       down.travelled = true
       if (welled) pullToBin(event.clientX, event.clientY)
       // Every move places the card, whoever has the carry. Handed back to the list (`hide`, below), the card fades out over
@@ -966,7 +997,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       const onHand = (): void => {
         const riding = docked || !!ride
         docked = false
-        aimCard(event.clientX - grab.x, event.clientY - grab.y, event.clientX, event.clientY, !riding)
+        aimCard(handX(event.clientX), event.clientY - grab.y, event.clientX, event.clientY, !riding)
       }
       if (!active) onHand()
       if (down.source.column) {
@@ -1086,10 +1117,16 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         const keep = queued.dataset.keepDrop
         if (keep && keep !== 'none') void gatherTag(what.open.slice('tag:'.length), { id: keep, name: queued.dataset.folderName ?? 'the folder' })
         else refuse('Drop a tag on a folder to gather what carries it there')
-      } else if (!side && queued?.dataset.sideDrop && what.open) {
+      } else if (!side && queued?.dataset.sideDrop) {
+        // Into Favorites, every picked row with the one in hand.
+        const ref = pinRefOf(what, down.source.node)
+        const picked = pickedWith(what).map((row) => ({ type: row.dataset.type ?? '', id: row.dataset.id! })).filter((one) => PINNABLE.includes(one.type))
+        // Where a room stands open for it (the List's Favorites), the card glides into it, as a row let go in a group does.
+        const room = document.querySelector('[data-pin-room][data-here]')?.getBoundingClientRect()
         dropListDrag()
         event.preventDefault()
-        window.dispatchEvent(new CustomEvent('haligtree:side-drop', { detail: { to: queued.dataset.sideDrop, open: what.open } }))
+        if (ref) window.dispatchEvent(new CustomEvent('haligtree:side-drop', { detail: { refs: picked.length ? picked : [ref] } }))
+        if (ref && room?.width) return (swallowClick(), putBack(new DOMRect(room.left, room.top, room.width, ROOM_TALL)))
       } else if (!side && what.row && toWritingSaid(queued, down.source.node)) {
         // A capture onto Writing or one of its folders: a page there, with every picked capture if it is one (captures-view.tsx).
         dropListDrag()
@@ -1147,7 +1184,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         const thing = { type: (['article', 'nugget', 'question', 'capture', 'task'].includes(type ?? '') ? type : down.source.node?.closest('[data-task-row]') ? 'task' : 'nugget') as FolderKind, id: opened ? opened[1] : what.row!.id }
         const folder = queued.dataset.keepDrop === 'none' ? null : { id: queued.dataset.keepDrop, name: queued.dataset.folderName ?? 'the folder' }
         // Every picked row with it, from any list (the Inbox's captures too), one notice and one Undo.
-        const many = pickedWith(what).map((row) => ({ type: thing.type, id: row.dataset.id! }))
+        const many = pickedWith(what).map((row) => ({ type: (row.dataset.type ?? thing.type) as FolderKind, id: row.dataset.id! }))
         if (window.dispatchEvent(new CustomEvent('haligtree:keep-drop', { cancelable: true, detail: { folder, thing } }))) void keepIn(many.length ? many : [thing], folder, { titles: { [thing.id]: what.title } })
       } else if (!side && queued?.dataset.folderNo !== undefined && what.row) {
         dropListDrag()
@@ -1259,11 +1296,9 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
             <ZoneBox key={zone.key} zone={zone} hot={hot === zone.key} lean={zone.side === 'between' ? undefined : leanS[zone.side]} grow={zone.side === 'between' ? undefined : growS[zone.side]} />
           ))}
           {/* Put away while the tab itself is in the hand, over its row (liftUp). */}
-          <motion.div className="absolute top-0 left-0" style={{ x: card.x, y: card.y, scale: cardScale, rotate: cardTilt, translateX: '-50%', translateY: '-50%', maxWidth: strip ? strip.width - 16 : '14rem', opacity: inRow ? 0 : cardFade }}
+          <motion.div className="absolute top-0 left-0" style={{ x: card.x, y: card.y, scale: cardScale, rotate: cardTilt, translateX: cardFrom, translateY: '-50%', maxWidth: strip ? strip.width - 16 : undefined, opacity: inRow ? 0 : cardFade }}
             exit={{ opacity: 0, transition: { duration: 0.1, ease: [0.42, 0, 0.58, 1] as const } }}>
-            {/* One width from the first frame, words or none: it grew from its title's width to a card with words the moment a
-                place spoke, and widening about its middle threw its left edge 60px out from under the hand. */}
-            <CarriedCard attrs={{ 'data-split-card': '' }} words={said ?? null} tint="var(--tt-color-text-brown)" className={strip ? 'w-full max-w-full' : 'w-[14rem] max-w-[14rem]'} title={carried.title} icon={kind ? <kind.icon className="size-3.5 shrink-0" style={{ color: kind.tint }} /> : <Columns2 className="size-3.5 shrink-0 opacity-70" />} />
+            <CarriedCard attrs={{ 'data-split-card': '' }} words={said ?? null} tint="var(--tt-color-text-brown)" className={strip ? 'w-full max-w-full' : undefined} title={carried.title} icon={kind ? <kind.icon className="size-3.5 shrink-0" style={{ color: kind.tint }} /> : <Columns2 className="size-3.5 shrink-0 opacity-70" />} />
           </motion.div>
         </motion.div>
       )}

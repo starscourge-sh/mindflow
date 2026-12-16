@@ -205,6 +205,28 @@ screen in the app, use its parts, and add the new part here in the same change.
   makes it a line of the quote again.
 - Don't: put a quote in a box or a tinted panel, or set it in the note's own face slanted.
 
+### A study card in a grid (`components/haligtree/card-shelves.tsx`, `.mf-poster` in `main.css`)
+
+Real card stock, the same in light and dark: cream with 7% of the deck's colour in it, one fine grain, a paper edge and
+a shadow. Three parts, always in the same place: the deck's name in its own ink and when it is due along the top; the
+question; a picture, if it has one, beside the words (over them where the page is narrow).
+
+- **One size of words** on every card: the question 0.9375rem, its answer the same, whatever their length. A long one
+  scrolls inside the card, faded at its foot. The words never shrink to fit.
+- **No ruled lines.** Words with paragraphs never sit on them.
+- A picture is a print: a white border, a small tilt of its own, a shadow. “Forgotten 2 times” is a rubber stamp.
+- 4 by 3; square where the page is under 40rem wide. The corner is 4px.
+
+### A face in the Feed (`box-extras.css`, `components/haligtree/feed-view.tsx`)
+
+Every face there wears one sepia, so portraits of any kind read as one set with a little warmth; pointed at, a face
+shows its own colours. What the app asks you (a question, a poll, a stretch) wears the drawing of clasped hands, in the
+same sepia, never a “?” in a circle.
+
+### The sound of something opening (`lib/sound.ts`)
+
+The panel, menu or sheet that opens plays it, once. What opened it stays silent: both playing was heard as a double.
+
 ## What to check before a new screen is called done
 
 1. A part of this file exists for each thing you drew, and you used it, not a copy.

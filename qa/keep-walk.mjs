@@ -366,6 +366,12 @@ try {
     // measured from the paint itself, behind the words (hidden for the picture), against its lightest tenth, on every
     // card in sight clear of the floating New (13 Dec: weight and shadow alone left the lightest at 4.0 to 1).
     const cardWords = '[data-page="nuggets"] span.text-white.whitespace-pre-line'
+    // Down to the first card that says more than its name: the newest gems say no more, and fill the first screen.
+    for (let i = 0; i < 20; i++) {
+      const there = await h.evaluate((sel) => { const one = [...document.querySelectorAll(sel)].find((it) => it.textContent.trim()); one?.scrollIntoView({ block: 'center' }); return !!one }, cardWords)
+      if (there) break
+      await h.mouse.move(800, 500); await h.mouse.wheel(0, 500); await wait(250)
+    }
     const reads = {}
     for (const look of ['light', 'dark']) {
       await c.look(look); await wait(700)

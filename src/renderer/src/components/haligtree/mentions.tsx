@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useReading } from '@/lib/reads-in'
-import { enqueue } from '@/lib/reading-queue'
 import { AliveIcon } from '@/components/ui/alive-icon'
 import LinkIcon from '@/components/ui/link-icon'
 import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
@@ -11,6 +10,7 @@ import { useThumb } from '@/lib/notes'
 import { openApart } from '@/lib/apart'
 import { canSplit } from '@/lib/split'
 import { openItems } from '@/lib/open-ways'
+import { useFullMenu } from './side-menu'
 import { RowMenu, copyLinkItem, openFromGrip, type RowItem } from './row-menu'
 import { unloaded, unread, haligtree } from '@/lib/haligtree'
 import { Thumb } from './note-extras'
@@ -63,6 +63,7 @@ export function Mentions({ id, onOpen, compact = false, editor }: {
       // Folded again next time; it still opens now.
     }
   }
+  const fullMenu = useFullMenu()
   useEffect(() => {
     const load = (): void => {
       void haligtree.mentions(id).then((now) => (setFound(now), setLinkedNow([])))
@@ -108,6 +109,7 @@ export function Mentions({ id, onOpen, compact = false, editor }: {
   const more = (found as { more?: { unlinked: boolean; named: boolean } } | null)?.more
   if (!found || !(found.linked.length || found.unlinked.length || found.out.length || named.length || related.length)) return null
 
+  const noteMenuOf = shortOrFull(fullMenu)
   // `link` makes the plain mention a link: in the other note, or in this one.
   const row = (one: Found['linked'][number], link?: () => Promise<{ was: string; linked: string } | false>, here?: () => void): React.JSX.Element => {
     const linkIt = here ?? ((): void => void link?.().then((done) => {
@@ -117,12 +119,10 @@ export function Mentions({ id, onOpen, compact = false, editor }: {
       quietly(() => void haligtree.unlinkMention(one.type, one.id, done.was, done.linked))
     }))
     // Right-click, as on every row: open it where you like, link it, copy a link to it.
-    const items: RowItem[] = [
-      { label: 'Open', run: () => onOpen?.(one.type, one.id) },
-      ...openItems(one.type, one.id),
-      'separator',
+    const items = (): RowItem[] => [
       (!!link || !!here) && { label: here ? 'Link it' : 'Link this mention', run: linkIt },
-      copyLinkItem(one.type === 'capture' ? one.id : `${one.type}:${one.id}`, one.title)
+      (!!link || !!here) && 'separator',
+      ...noteMenuOf(one, onOpen)
     ]
     return (
     <RowMenu key={one.id} items={items}>
@@ -218,7 +218,7 @@ export function Mentions({ id, onOpen, compact = false, editor }: {
           {namedOpen && <Rows list={named} row={(one) => row(one, undefined, linkable.includes(one) ? () => linkHere([one]) : undefined)} />}
         </>
       )}
-      {related.length > 0 && <RelatedRow cards={related} onOpen={onOpen} />}
+      {related.length > 0 && <RelatedRow menuOf={noteMenuOf} cards={related} onOpen={onOpen} />}
     </section>
   )
 }
@@ -233,7 +233,7 @@ function Rows({ list, row }: { list: Found['linked']; row: (one: Found['linked']
  * picture or a few of its words, its name, and the tags they share. The row
  * scrolls sideways; the round arrows page it when it runs past the edge.
  */
-function RelatedRow({ cards, onOpen }: { cards: Related; onOpen?: (type: string, id: string) => void }): React.JSX.Element {
+function RelatedRow({ cards, menuOf, onOpen }: { cards: Related; menuOf: ReturnType<typeof shortOrFull>; onOpen?: (type: string, id: string) => void }): React.JSX.Element {
   const strip = useRef<HTMLDivElement>(null)
   const [ends, setEnds] = useState({ start: true, end: true })
   useLayoutEffect(() => {
@@ -283,7 +283,7 @@ function RelatedRow({ cards, onOpen }: { cards: Related; onOpen?: (type: string,
           className="flex snap-x snap-proximity scroll-px-2 gap-3 overflow-x-auto px-2 pt-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           style={{ maskImage: fade }}
         >
-          {cards.map((card) => <RelatedCard key={card.id} card={card} onOpen={onOpen} />)}
+          {cards.map((card) => <RelatedCard key={card.id} card={card} menuOf={menuOf} onOpen={onOpen} />)}
         </div>
         {arrow(1, ends.end)}
       </div>
@@ -291,20 +291,17 @@ function RelatedRow({ cards, onOpen }: { cards: Related; onOpen?: (type: string,
   )
 }
 
-function RelatedCard({ card, onOpen }: { card: Related[number]; onOpen?: (type: string, id: string) => void }): React.JSX.Element {
+/** A note's own full menu (side-menu.tsx); a task or a goal, which no such menu speaks for, keeps where to open it and its link. */
+type Opens = ((type: string, id: string) => void) | undefined
+const shortOrFull = (full: ReturnType<typeof useFullMenu>) => (one: { type: string; id: string; title: string }, onOpen: Opens): RowItem[] =>
+  full(one.type, one.id, () => onOpen?.(one.type, one.id)) ?? [{ label: 'Open', run: () => onOpen?.(one.type, one.id) }, ...openItems(one.type, one.id), 'separator', copyLinkItem(`${one.type}:${one.id}`, one.title)]
+
+function RelatedCard({ card, menuOf, onOpen }: { card: Related[number]; menuOf: ReturnType<typeof shortOrFull>; onOpen?: (type: string, id: string) => void }): React.JSX.Element {
   const picture = useThumb(card.id)
   // A picture tips toward the pointer; a card of words stays put.
   const Frame = picture ? Tilt : 'span'
   // One menu, from its ⋯ and from a right click, as every row's: where to open it, the queue, a link to it.
-  const items: RowItem[] = [
-    { label: 'Open', run: () => onOpen?.(card.type, card.id) },
-    ...openItems(card.type, card.id),
-    'separator',
-    { label: 'Add to queue', run: () => void enqueue([card.id]) },
-    { label: 'Read next', run: () => void enqueue([card.id], true) },
-    'separator',
-    copyLinkItem(card.type === 'capture' ? card.id : `${card.type}:${card.id}`, card.title)
-  ]
+  const items = (): RowItem[] => menuOf(card, onOpen)
   return (
     <RowMenu items={items}>
     <div data-related-card data-private={card.private ? '' : undefined} className="group/card mf-over-host relative w-40 shrink-0 snap-start transition-transform duration-200 ease-in-out motion-safe:hover:-translate-y-0.5 motion-safe:focus-within:-translate-y-0.5">

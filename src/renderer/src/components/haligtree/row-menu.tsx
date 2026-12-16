@@ -1,3 +1,4 @@
+import { glideWay } from '@/lib/motion'
 import { MENU_HINT, MENU_LINE } from '@/lib/float'
 import { Children, useRef, useState, type ReactElement, type ReactNode } from 'react'
 
@@ -338,7 +339,9 @@ export function RowMenu({ items, writes, list = false, onOpenChange, children }:
           if (!picker) return
           event.preventDefault()
           // A popover to write in gives the keys to its line, not to the first button over it.
-          ;((picker.matches('[data-takes-keys]') ? picker.querySelector<HTMLElement>('input, textarea') : null) ?? picker.querySelector<HTMLElement>('input, textarea, button'))?.focus()
+          const field = (picker.matches('[data-takes-keys]') ? picker.querySelector<HTMLElement>('input, textarea') : null) ?? picker.querySelector<HTMLElement>('input, textarea, button')
+          field?.scrollIntoView({ block: 'nearest', behavior: glideWay() })
+          field?.focus({ preventScroll: true })
         }}
         // The key a row shows works here too, on the row that was
         // right-clicked: press R with the menu open and that row resolves.
