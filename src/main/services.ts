@@ -22,10 +22,10 @@ export const whenFilesSent = (take: typeof takeFiles): void => void (takeFiles =
  * native menu ("Take Photo", "Scan Documents", "Add Sketch") that asks it to. `askPhone` is false where there is none.
  */
 let phoned: (paths: string[]) => void = () => undefined
-let phoneMenu: (() => void) | null = null
+let phoneMenu: (() => boolean) | null = null
 export const whenPhoned = (take: typeof phoned): void => void (phoned = take)
-// A test run never pops the menu on the person's screen: it answers that it would have.
-export const askPhone = (): boolean => (process.env.HALIGTREE_QA_AWAY ? null : phoneMenu?.(), !!phoneMenu)
+// False with no window in front to pop it in. A test run never pops the menu on the person's screen: it answers that it would have.
+export const askPhone = (): boolean => (process.env.HALIGTREE_QA_AWAY ? !!phoneMenu : !!phoneMenu?.())
 
 export function registerServices(): void {
   if (process.platform !== 'darwin') return
@@ -48,7 +48,7 @@ export function registerServices(): void {
       new Notification({ title: 'In your Inbox', body: `${words.length > 90 ? `${words.slice(0, 89)}…` : words}${sent.app ? `\nFrom ${sent.app}` : ''}`, silent: !sounds }).show()
     })
     send = module.exports.send ?? null
-    const phone = module.exports as { iphone?: (told: (sent: { files?: string }) => void) => void; iphoneMenu?: () => void }
+    const phone = module.exports as { iphone?: (told: (sent: { files?: string }) => void) => void; iphoneMenu?: () => boolean }
     if (phone.iphone && phone.iphoneMenu) {
       phone.iphone((sent) => sent.files && phoned(sent.files.split('\n').filter(Boolean)))
       phoneMenu = phone.iphoneMenu
