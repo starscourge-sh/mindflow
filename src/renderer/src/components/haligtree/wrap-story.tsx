@@ -121,6 +121,11 @@ const SHORT = { hand: null, mark: [0.55, 1.2], name: [0.75, 1.5], titleOut: [2.7
  * then the promise of what waits at the end, held, and only then the first page. Seconds from `tease`.
  */
 const TEASE = { step: 0.95, promise: 0.35, rise: 0.7 } as const
+/** The counts' band: its inset from the card's sides (the cover's own, so its left edge is the name's), and half the room between two figures, where their hairline stands. */
+const TEASE_EDGE = '5.5%'
+const TEASE_GUTTER = 'clamp(14px, 2.2vw, 30px)'
+/** The numerals' size by how many figures share the band: one alone, two, three. */
+const TEASE_SIZE = ['clamp(84px, 14vw, 176px)', 'clamp(72px, 11.5vw, 144px)', 'clamp(56px, 9.5vw, 120px)'] as const
 /**
  * Plays itself (work list 147), as Spotify Wrapped does: each page held long enough to read it at 200 words a minute
  * plus a beat, never under `least` or over `most`. The music plays on under the turns. The last page waits for “Finish”.
@@ -1238,21 +1243,39 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
             { n: facts.counts.tasksDone, one: 'task done', many: 'tasks done' }
           ]).slice(0, 3)
           const promiseAt = gap + tl.tease + figures.length * TEASE.step + TEASE.promise
+          // The numerals are one size, the largest the longest of them fits its cell at (a digit of the display face is
+          // under half an em wide), and never larger than the cover's name was: one figure alone stands as one large figure.
+          const longest = Math.max(2, ...figures.map((one) => num(one.n).length))
+          const size = `min(${TEASE_SIZE[figures.length - 1] ?? TEASE_SIZE[2]}, ${Math.floor(100 / (0.5 * longest))}cqw)`
+          const rule = 'rgb(255 255 255 / 0.3)'
+          const drawn = { initial: { scaleX: 0 }, animate: { scaleX: 1 }, transition: { duration: 0.9, ease: MOVE, delay: gap + tl.tease } } as const
           return (
-            <motion.div aria-hidden data-wrap-tease className="pointer-events-none absolute inset-0 grid place-items-center text-center text-white [text-shadow:0_2px_18px_rgb(0_0_0/0.45)]"
+            // Set as figures, not as sentences (the owner, 16 Dec, of three lines each centred by itself, the numeral and
+            // its words on one baseline in two faces: "justifification looks cheap", with a film whose figures each stand
+            // over their name on one left edge, in cells that meet on hairlines): one band as wide as the cover's own
+            // column, where its name stood a moment ago, between two hairlines; in it a cell a figure, the numeral in the
+            // display face with its name under it in the label face, both on the cell's left edge; the promise written
+            // under the band on the first cell's edge. Nothing is centred by itself: every line starts on a cell's edge.
+            <motion.div aria-hidden data-wrap-tease className="pointer-events-none absolute inset-0 flex items-center text-left text-white [text-shadow:0_2px_18px_rgb(0_0_0/0.45)]" style={{ padding: `0 ${TEASE_EDGE}` }}
               initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: tl.teaseOut[1] - tl.teaseOut[0], ease: MOVE, delay: gap + tl.teaseOut[0] }}>
-              <div>
-                {figures.map((one, i) => (
-                  // One figure a beat: the number first, out of a soft blur, its words settling under it.
-                  <motion.p key={one.one} className="m-0 mb-[0.35em] flex items-baseline justify-center gap-[0.35em]" style={{ fontFamily: TYPE.serif, fontSize: 'clamp(20px, 2.4vw, 30px)', color: 'rgb(255 255 255 / 0.9)' }}
-                    initial={{ opacity: 0, y: 14, filter: 'blur(8px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-                    transition={{ duration: TEASE.rise, ease: ENTER, delay: gap + tl.tease + i * TEASE.step }}>
-                    <span style={{ fontFamily: TYPE.display, fontSize: '1.9em', lineHeight: 1 }}>{num(one.n)}</span>
-                    <span>{one.n === 1 ? one.one : one.many}</span>
-                  </motion.p>
-                ))}
+              <div className="w-full">
+                {figures.length > 0 && <motion.div className="h-px origin-left" style={{ background: rule }} {...drawn} />}
+                <div data-wrap-tease-figures className={figures.length ? 'grid py-[clamp(18px,2.6vw,34px)]' : 'hidden'} style={{ gridTemplateColumns: `repeat(${Math.max(1, figures.length)}, minmax(0, 1fr))`, columnGap: `calc(2 * ${TEASE_GUTTER})` }}>
+                  {figures.map((one, i) => (
+                    // One figure a beat: its cell's line first, then the number out of a soft blur with its name under it.
+                    <motion.div key={one.one} data-wrap-tease-figure className="@container relative min-w-0"
+                      initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: TEASE.rise, ease: ENTER, delay: gap + tl.tease + i * TEASE.step }}>
+                      {i > 0 && <span className="absolute inset-y-0 w-px" style={{ left: `calc(-1 * ${TEASE_GUTTER})`, background: rule }} />}
+                      <motion.div initial={{ y: 14, filter: 'blur(8px)' }} animate={{ y: 0, filter: 'blur(0px)' }} transition={{ duration: TEASE.rise, ease: ENTER, delay: gap + tl.tease + i * TEASE.step }}>
+                        <p className="m-0 tabular-nums" style={{ fontFamily: TYPE.display, fontWeight: 400, fontSize: size, lineHeight: 0.9, letterSpacing: '-0.02em' }}>{num(one.n)}</p>
+                        <p className="m-0 mt-[1em]" style={{ ...ROLE.label, color: 'rgb(255 255 255 / 0.85)', fontSize: 'clamp(12px, 1.1vw, 14px)', letterSpacing: '0.18em' }}>{one.n === 1 ? one.one : one.many}</p>
+                      </motion.div>
+                    </motion.div>
+                  ))}
+                </div>
+                {figures.length > 0 && <motion.div className="h-px origin-left" style={{ background: rule }} {...drawn} />}
                 {/* The promise, as Wrapped's "But one rose above them all": what waits at the end, so the pages are a way there. */}
-                <motion.p className="m-0 mt-[1.1em]" style={{ fontFamily: TYPE.hand, fontSize: 'clamp(22px, 2.6vw, 34px)', color: 'rgb(255 255 255 / 0.92)', ...WRITE.style }}
+                <motion.p data-wrap-tease-promise className="m-0 mt-[0.7em] w-fit max-w-full" style={{ fontFamily: TYPE.hand, fontSize: 'clamp(22px, 2.6vw, 34px)', color: 'rgb(255 255 255 / 0.92)', ...WRITE.style }}
                   initial={WRITE.from} animate={WRITE.to}
                   transition={{ delay: promiseAt, duration: 1.1, ease: [0.42, 0, 0.58, 1] as const }}>
                   {facts.book.lines.length ? 'But one line rose above the rest. It waits at the end.' : `Here is what ${facts.name} kept.`}
@@ -1818,8 +1841,11 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
               </ol>
             </div>
           ) : held[0] && (
-            <p data-wrap-held-lead className="m-0 flex items-baseline gap-[0.45em]">
-              <span className="tabular-nums" style={ROLE.headLead}><Roll n={held[0][0]} play={accent !== undefined} at={accent ?? 0} takes={ACCENT * 1.4} /></span><span style={ROLE.lead}>{held[0][1]}</span>
+            // A figure, set as the days page sets its own: the numeral, then its name under it on the same left edge (it
+            // shared one baseline with its words, in two faces at two sizes: the 16 Dec sweep of the film's counts).
+            <p data-wrap-held-lead className="m-0">
+              <span className="block tabular-nums" style={ROLE.big}><Roll n={held[0][0]} play={accent !== undefined} at={accent ?? 0} takes={ACCENT * 1.4} /></span>
+              <span className="mt-[0.4em] block" style={ROLE.label}>{held[0][1]}</span>
             </p>
           )}
           {/* Fades in where it stands when it comes after the page (the model's answer); nothing above it moves. */}
@@ -2521,9 +2547,11 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
           {/* The running head already says "Your kind of curious"; a label under it said it a second time (13 Dec frames). */}
           <h2 data-wrap-curious-name className="m-0 text-balance" style={{ ...ROLE.headLead, fontSize: '3.1em' }}>{yours.name}</h2>
           <p className="m-0 mt-[0.6em] max-w-[28em] text-pretty" style={ROLE.lead}>{yours.means}</p>
-          <ul data-wrap-curious-figures className="m-0 mt-[1.3em] list-none space-y-[0.55em] p-0">
+          {/* One grid for the list: the numerals on one edge, their words on another ("3" and "12" set each row's words
+              off at a different place: the 16 Dec sweep of the film's counts). */}
+          <ul data-wrap-curious-figures className="m-0 mt-[1.3em] grid list-none grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-[0.6em] gap-y-[0.55em] p-0">
             {yours.figures.map((one) => (
-              <li key={one.of} className="flex items-baseline gap-[0.5em]"><span className="tabular-nums" style={ROLE.figure}>{num(one.n)}</span><span style={{ ...ROLE.body, color: 'var(--wp-quiet)' }}>{one.of}</span></li>
+              <li key={one.of} className="contents"><span className="tabular-nums" style={ROLE.figure}>{num(one.n)}</span><span style={{ ...ROLE.body, color: 'var(--wp-quiet)' }}>{one.of}</span></li>
             ))}
           </ul>
           {also.length > 0 && <Note className="mt-[1.1em]">Also in you: {also.map((one) => one.name.replace(/^The /, 'the ')).join(' and ')}.</Note>}

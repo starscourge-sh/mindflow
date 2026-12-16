@@ -313,6 +313,43 @@ const watchTurns = () => h.evaluate(() => {
   requestAnimationFrame(tick)
 })
 const turnsSeen = () => h.evaluate(() => window.__wrapTurns ?? null)
+// The film's counts as they stand over the light before the first page (the owner, 16 Dec, of three lines each centred
+// by itself, the numeral and its words on one baseline: "justifification looks cheap"): every line of words in them,
+// by where its ink starts. Read off the words themselves, whatever they are set in.
+const countsRead = () => h.evaluate(() => {
+  const root = document.querySelector('[data-wrap-tease]')
+  if (!root) return null
+  const lines = []
+  for (const el of root.querySelectorAll('*')) {
+    const said = el.textContent.trim()
+    if (el.children.length || !said) continue
+    const range = document.createRange(); range.selectNodeContents(el)
+    const rects = [...range.getClientRects()].filter((r) => r.width > 0)
+    if (!rects.length) continue
+    // Where each of its lines starts: a name that wraps starts every line on the one edge.
+    const starts = {}
+    for (const r of rects) starts[Math.round(r.top)] = Math.min(starts[Math.round(r.top)] ?? Infinity, r.left)
+    lines.push({ said: said.slice(0, 28), numeral: /^[\d,.\s]+$/.test(said), left: Math.min(...rects.map((r) => r.left)), top: Math.min(...rects.map((r) => r.top)), bottom: Math.max(...rects.map((r) => r.bottom)), starts: Object.values(starts).map((x) => Math.round(x)), centred: getComputedStyle(el).textAlign === 'center' })
+  }
+  return lines
+})
+const countsCheck = (said, lines) => {
+  const numerals = (lines ?? []).filter((one) => one.numeral)
+  const names = numerals.map((one) => lines[lines.indexOf(one) + 1])
+  const round = (one) => one && { said: one.said, left: Math.round(one.left), top: Math.round(one.top) }
+  const apart = numerals.filter((one, i) => !names[i] || names[i].numeral || names[i].top < (one.top + one.bottom) / 2 || Math.abs(names[i].left - one.left) > 3)
+  check(`${said}: each of the film's counts is a numeral with its name under it, on the numeral's left edge`, numerals.length > 0 && !apart.length, JSON.stringify(apart.map((one) => [round(one), round(lines[lines.indexOf(one) + 1])])))
+  // Side by side they stand on columns the same distance apart; one under another, on one edge. (Side by side: their
+  // tops within the 14 px a figure rises by as it comes in, so one still rising is not read as a line of its own.)
+  const lefts = numerals.map((one) => one.left)
+  const row = numerals.every((one) => Math.abs(one.top - numerals[0].top) <= 16)
+  const steps = lefts.slice(1).map((x, i) => x - lefts[i])
+  const shared = row ? steps.every((step) => step > 20 && Math.abs(step - steps[0]) <= 2) : lefts.every((x) => Math.abs(x - lefts[0]) <= 2)
+  check(`${said}: the counts' numerals stand on shared edges: one edge, or columns evenly apart`, numerals.length > 0 && shared, JSON.stringify(numerals.map(round)))
+  const loose = (lines ?? []).filter((one) => one.centred || one.starts.some((x) => !lefts.some((edge) => Math.abs(edge - x) <= 3)))
+  check(`${said}: no line over the light is centred by itself: every line starts on a numeral's edge`, numerals.length > 0 && !loose.length, `edges ${JSON.stringify(lefts.map(Math.round))}, off them: ${JSON.stringify(loose.map((one) => ({ said: one.said, starts: one.starts, centred: one.centred })))}`)
+}
+
 // The hours chart as a newcomer reads it (the owner, 13 Dec: "unless i read the text above, ive never quite understand
 // this graph"): one small-caps line over it, not two saying the same; every bar with things in it carries its count
 // inside its own bar's width; the axis names stand apart and inside the chart.
@@ -402,6 +439,20 @@ try {
           check(`${period}: the opening cover's words all stand inside the window (${WIDTH} wide)`, cover.length >= 3 && cover.every((one) => one.inside), JSON.stringify(cover))
         }
       }
+      // The counts at rest: their last line (the promise) written out to its end, before they go back into the light.
+      // Waited for by what is on the page (the line's writing mask run to its end), at most 22 looks 100 ms apart; then
+      // read where they stand, and their picture kept.
+      for (let i = 0; i < 22; i++) {
+        const written = await h.evaluate(() => {
+          const last = [...document.querySelectorAll('[data-wrap-tease] p')].at(-1)
+          return !last || parseFloat(getComputedStyle(last).maskPosition) <= 0.5
+        })
+        if (written) break
+        await wait(100)
+      }
+      const counts = await countsRead()
+      if (SHOTS) await h.screenshot({ path: join(SHOTS, `${period}-counts-${LOOK}-${WIDTH}.png`), timeout: 10000 }).catch((error) => console.log(`counts picture not taken: ${error.message.split('\n')[0]}`))
+      countsCheck(`${period} (${WIDTH} wide)`, counts)
       // The page comes up at 17 s: framed every 50 ms through it.
       const upJumps = paintedFrames(h, 120, '[data-wrap-story]')
       void frames(`${period}-pageup`, 2500)
