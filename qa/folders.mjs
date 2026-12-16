@@ -90,21 +90,6 @@ try {
     check('a right-click on the sidebar\'s empty space gives the sidebar\'s own menu', /New page/.test(offered ?? '') && /Customize the sidebar/.test(offered ?? ''), offered?.slice(0, 120))
     await h.keyboard.press('Escape')
     await wait(250)
-    // Quick changes in a row: each two-way pick (Writing as, Sidebar look, Sidebar style) keeps the menu open, and
-    // picked back the sidebar is as it was (the owner, 16 Dec: "why does it close after making quick edits").
-    await h.mouse.click(space.x, space.y, { button: 'right' }); await wait(300)
-    const stays = []
-    for (const row of await h.locator('[data-slot="context-menu-content"] [data-menu-pair]').evaluateAll((all) => all.map((one) => one.getAttribute('data-menu-pair')))) {
-      for (const round of [0, 1]) {
-        const pick = h.locator(`[data-slot="context-menu-content"] [data-menu-pair="${row}"] [data-pair-pick][aria-checked="false"]`).first()
-        if (!(await pick.count())) { stays.push(`${row}: no menu`); break }
-        await pick.click(); await wait(700)
-        stays.push(`${row} ${round}: ${await h.locator('[data-slot="context-menu-content"]').count() ? 'open' : 'closed'}`)
-      }
-    }
-    check('the sidebar\'s menu stays open through quick changes: each two-way pick, picked and picked back', stays.length >= 4 && stays.every((one) => one.endsWith('open')), stays.join(', '))
-    await h.keyboard.press('Escape')
-    await wait(250)
   }
   // Back to the sidebar's top, by the wheel, for Writing's rows below.
   if (sideBox) {
@@ -857,6 +842,39 @@ try {
   await wait(500)
   await shot('settings-backups')
   const errors = c.errors.filter((one) => !/ERR_FILE_NOT_FOUND|status of 404/.test(one))
+  // Last, as they change how the sidebar is drawn: quick changes in the sidebar's menu (the owner, 16 Dec).
+  await c.go('articles'); await wait(800)
+  const menuAt = await h.evaluate(() => {
+    const list = document.querySelector('aside [data-menu-room][data-row-drop="sidebar"]')
+    if (!list) return { why: 'no sidebar list' }
+    const box = list.getBoundingClientRect()
+    const rows = [...list.querySelectorAll('[data-side-row], [data-side-section]')].map((one) => one.getBoundingClientRect()).filter((one) => one.height > 0)
+    const below = Math.max(box.top, ...rows.map((one) => one.bottom))
+    // At least a row's gap of room: the list's own foot under its last row (12px, more at a larger app size).
+    if (box.bottom - below < 8) return { why: `no empty space under the rows (${Math.round(box.bottom - below)} px)` }
+    const x = box.left + box.width / 2
+    const y = below + (box.bottom - below) / 2
+    const hit = document.elementFromPoint(x, y)
+    return !hit || !list.contains(hit) ? { why: `the foot is covered by ${hit?.tagName ?? 'nothing'}` } : hit.closest('[data-side-row], [data-side-section]') ? { why: 'the empty space is under a row' } : { x, y }
+  })
+  if (menuAt.x === undefined) check('the sidebar\'s menu stays open through quick changes: each two-way pick, picked and picked back', false, menuAt.why)
+  else {
+  // Quick changes in a row: each two-way pick (Writing as, Sidebar look, Sidebar style) keeps the menu open, and
+  // picked back the sidebar is as it was (the owner, 16 Dec: "why does it close after making quick edits").
+  await h.mouse.click(menuAt.x, menuAt.y, { button: 'right' }); await wait(300)
+  const stays = []
+  for (const row of await h.locator('[data-slot="context-menu-content"] [data-menu-pair]').evaluateAll((all) => all.map((one) => one.getAttribute('data-menu-pair')))) {
+    for (const round of [0, 1]) {
+      const pick = h.locator(`[data-slot="context-menu-content"] [data-menu-pair="${row}"] [data-pair-pick][aria-checked="false"]`).first()
+      if (!(await pick.count())) { stays.push(`${row}: no menu`); break }
+      await pick.click(); await wait(700)
+      stays.push(`${row} ${round}: ${await h.locator('[data-slot="context-menu-content"]').count() ? 'open' : 'closed'}`)
+    }
+  }
+  check('the sidebar\'s menu stays open through quick changes: each two-way pick, picked and picked back', stays.length >= 4 && stays.every((one) => one.endsWith('open')), stays.join(', '))
+  await h.keyboard.press('Escape')
+  await wait(250)
+  }
   check('no page errors', !errors.length, errors.slice(0, 3).join(' | '))
 } finally {
   await c.close()
