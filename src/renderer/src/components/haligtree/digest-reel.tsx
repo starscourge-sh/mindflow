@@ -288,10 +288,11 @@ export function DaysOnFilm({ from, to, book, pictures, heading, words, accent }:
   const start = dayjs(from).startOf('month')
   const lead = (start.day() + 6) % 7
   const strips = Array.from({ length: Math.ceil((lead + start.daysInMonth()) / 7) }, (_, w) => Array.from({ length: 7 }, (_, d) => { const n = w * 7 + d - lead; return n < 0 || n >= start.daysInMonth() ? null : dayKey(start.add(n, 'day')) }))
-  const frame = frameOf(strips.length)
+  const weeks = strips.length
+  const frame = frameOf(weeks)
   // Never taller than its share of the page: the film goes by the column's width, so on a low page only the words could
   // give, and every one of them was set at two thirds its size over empty paper (16 Dec). 4.8em: the days' names and the key.
-  const tall: CSSProperties = { aspectRatio: frame, maxHeight: `calc((100cqh - 4.8em) / ${strips.length} - 2.14em)` }
+  const tall: CSSProperties = { aspectRatio: frame, maxHeight: `calc((100cqh - 4.8em) / ${weeks} - 2.14em)` }
   const all = strips.flat().filter((day): day is string => !!day)
   const written = all.filter((day) => day >= from && day <= to && book.wroteOn.includes(day))
   const shown = useDayPictures(written, pictures, frame)

@@ -1551,12 +1551,17 @@ function useFitted(paper: React.RefObject<HTMLDivElement | null>, stage: React.R
       let right = box.left
       // What a box clips (a frame of film wound past its window) is never seen, so only the box itself counts:
       // counted, the Seen page shrank to its smallest for frames no one sees (the 13 Dec walk).
-      const walk = (from: Element): void => {
+      // A piece still sliding in is counted where it comes to rest: the month's film waits 18px to the right, so the page
+      // was "too wide" however small its words were set, and each picture that loaded set them smaller (16 Dec). Motion
+      // writes its slides in px; a piece placed by hand is placed in % or em, and stays counted where it is.
+      const slide = (one: Element, axis: 'X' | 'Y'): number => Number(new RegExp(`translate${axis}\\((-?[\\d.]+)px\\)`).exec((one as HTMLElement).style?.transform ?? '')?.[1] ?? 0)
+      const walk = (from: Element, dx = 0, dy = 0): void => {
         for (const one of from.children) {
           if (one.matches('[aria-hidden="true"], [aria-hidden=""], [data-wrap-tab], [data-print-cover]')) continue
           const r = one.getBoundingClientRect()
-          if (r.height && r.width) (bottom = Math.max(bottom, r.bottom), right = Math.max(right, r.right))
-          if (getComputedStyle(one).overflow === 'visible') walk(one)
+          const [x, y] = [dx + slide(one, 'X'), dy + slide(one, 'Y')]
+          if (r.height && r.width) (bottom = Math.max(bottom, r.bottom - y), right = Math.max(right, r.right - x))
+          if (getComputedStyle(one).overflow === 'visible') walk(one, x, y)
         }
       }
       walk(room)
