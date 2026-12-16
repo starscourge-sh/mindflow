@@ -1,4 +1,26 @@
 import { Mark, mergeAttributes } from "@tiptap/core"
+import type { Node as PMNode } from "@tiptap/pm/model"
+import { Plugin, PluginKey } from "@tiptap/pm/state"
+import { Decoration, DecorationSet } from "@tiptap/pm/view"
+
+/**
+ * The lines written wholly in a hand, marked so they can stand a little apart from print above and below them (the
+ * owner, 16 Dec: "not sure how little space there is between lines of differeing fonts in these situations: any chance
+ * we could have a little bit more differentiation as a default?"). A style sheet cannot tell a line that is all hand
+ * from one with a few such words, so the editor says which: a class on the line, never a change to what is saved.
+ */
+const handLines = (doc: PMNode): DecorationSet => {
+  const marks: Decoration[] = []
+  doc.descendants((node, pos) => {
+    if (!node.isTextblock) return true
+    let whole = node.childCount > 0
+    node.forEach((child) => void (whole &&= child.isText && child.marks.some((mark) => mark.type.name === "hand")))
+    if (whole) marks.push(Decoration.node(pos, pos + node.nodeSize, { class: "mf-hand-line" }))
+    return false
+  })
+  return DecorationSet.create(doc, marks)
+}
+const handLinesKey = new PluginKey<DecorationSet>("handLines")
 
 /**
  * Hands: picked words written in another hand within a note, so a line can be in script as a commonplace book's is
@@ -54,6 +76,16 @@ export const HandMark = Mark.create({
 
   renderHTML({ HTMLAttributes }) {
     return ["span", mergeAttributes({ class: "mf-hand" }, HTMLAttributes), 0]
+  },
+
+  addProseMirrorPlugins() {
+    return [
+      new Plugin<DecorationSet>({
+        key: handLinesKey,
+        state: { init: (_, state) => handLines(state.doc), apply: (tr, old) => (tr.docChanged ? handLines(tr.doc) : old) },
+        props: { decorations: (state) => handLinesKey.getState(state) },
+      }),
+    ]
   },
 
   addCommands() {

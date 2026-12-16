@@ -322,6 +322,11 @@
 .mf-hand[data-hand="patrick"] { font-family: 'Patrick Hand', 'Caveat', cursive; font-size: 1.1em; }
 .mf-hand[data-hand="nanum"] { font-family: 'Nanum Pen Script', 'Caveat', cursive; font-size: 1.3em; }
 .mf-hand[data-hand="aurore"] { font-family: 'Haligtree Signature', 'Caveat', cursive; font-size: 1.1em; }
+// A line written wholly in a hand (extensions/hand.ts marks it) stands a little apart from the print above and below
+// it: two faces one line apart read as one crowded block. Hand lines that follow each other stay together as one passage.
+.tiptap.ProseMirror.haligtree-editor .mf-hand-line { margin-block: 0.5em; }
+.tiptap.ProseMirror.haligtree-editor .mf-hand-line + .mf-hand-line { margin-top: 0; }
+.tiptap.ProseMirror.haligtree-editor .mf-hand-line:first-child { margin-top: 0; }
 :root[data-reading-font] .mf-hand[data-hand] { font-family: inherit; font-size: inherit; line-height: inherit; letter-spacing: inherit; }
 
 // A picture set to black and white (its toolbar's and its right-click menu's “Black and white”): drawn so, its file
