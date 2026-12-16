@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { animate, motion, useMotionValue } from 'motion/react'
 import { EASE, still } from '@/lib/motion'
 import { chime } from '@/lib/sound'
@@ -9,16 +9,23 @@ import ruinsOnAHill from '@/assets/drawings/38892.webp'
 import ruinsByABridge from '@/assets/drawings/63538.webp'
 import mountainLake from '@/assets/drawings/62998.webp'
 import treesByAFence from '@/assets/drawings/48967.webp'
+import ginevra from '@/assets/sandbox/ginevra-de-benci.webp'
+import simonetta from '@/assets/sandbox/botticelli-simonetta.webp'
+import babel from '@/assets/sandbox/tower-of-babel.webp'
+import pompeii from '@/assets/sandbox/last-day-of-pompeii.webp'
+import medusa from '@/assets/sandbox/raft-of-the-medusa.webp'
+import { Avatar } from './avatar'
 import { PRESS } from './ink'
 import { TYPE, WASH } from './wrap-look'
-import { Hand } from './wrap-art'
+import { Hand, useLiving } from './wrap-art'
 import { hashOf, paintingFor } from './wrap-series'
 import './digest-reel.css'
 
 /**
- * Two of the digest's pages as the objects in the owner's pictures of 16 Dec (Studio/research/digest-refs-29nov,
+ * Three of the digest's pages as the objects in the owner's pictures of 16 Dec (Studio/research/digest-refs-29nov,
  * 16dec-*): the days of a week as a picture reel (videos 1 and 2), the days of a month or a year as strips of film
- * (picture 3), and a thought of yours in your hand over a pen drawing (picture 4). Each is made of its own material under one light from the upper left, its wear seeded
+ * (picture 3), a thought of yours in your hand over a pen drawing (picture 4), and who you met as faces round a word
+ * over old paintings (video 3). Each is made of its own material under one light from the upper left, its wear seeded
  * by the span so an issue always looks the same; the dark look is a second printing on dark stock, never an inversion.
  */
 
@@ -403,4 +410,100 @@ export function ThoughtOverDrawing({ thought, when, note }: { thought: { text: s
       <span aria-hidden className="dr-fibre" style={{ backgroundImage: FIBRE }} />
     </Page>
   )
+}
+
+/* ------------------------------------------------------------------ Faces round a word */
+
+/** Old paintings with people in them, for people to stand before: the sandbox's own, credited as its SOURCES.txt does. */
+const PEOPLED = [
+  { src: babel, title: 'The Tower of Babel, Pieter Bruegel the Elder, 1563' },
+  { src: ginevra, title: 'Ginevra de’ Benci, Leonardo da Vinci, c. 1474' },
+  { src: medusa, title: 'The Raft of the Medusa, Théodore Géricault, 1819' },
+  { src: simonetta, title: 'Portrait of a Lady, Sandro Botticelli, c. 1480' },
+  { src: pompeii, title: 'The Last Day of Pompeii, Karl Bryullov, 1833' }
+]
+export type Met = { name: string; how: string; /** A person, with a face; a work has its first letter. */ face: boolean }
+/** Seconds a painting stays before the next comes through it, and seconds for the faces to go once round. */
+const RINGED = { painting: 15, round: 170 } as const
+
+/**
+ * Who you met, standing round the span's word before an old painting: round portraits, the nearest at the top and
+ * largest, going slowly round and swelling a little as they pass it; the painting behind gives way to the next. Point
+ * at a face, or reach it by key, and everything stands still while the word says who it is and how they came.
+ */
+export function FacesRound({ word, people, more, seed }: { word: string; people: Met[]; more: number; seed: string }): React.JSX.Element {
+  const plate = useRef<HTMLDivElement>(null)
+  const nodes = useRef<(HTMLButtonElement | null)[]>([])
+  const [room, setRoom] = useState({ w: 0, h: 0, em: 15 })
+  const [lit, setLit] = useState<number | null>(null)
+  const [hung, setHung] = useState(0)
+  const over = useRef(false)
+  const held = useContext(WrapHeld)
+  const go = useRef({ angle: 0, pace: 1 })
+  const set = PEOPLED.map((_, i) => PEOPLED[(hashOf(seed) + i) % PEOPLED.length]).slice(0, 3)
+  useLayoutEffect(() => {
+    const box = plate.current!
+    const read = (): void => setRoom({ w: box.clientWidth, h: box.clientHeight, em: parseFloat(getComputedStyle(box).fontSize) })
+    read()
+    const watch = new ResizeObserver(read)
+    watch.observe(box)
+    return () => watch.disconnect()
+  }, [])
+  const n = people.length
+  const most = Math.min(room.w, room.h)
+  const size = Math.round(Math.max(40, Math.min(132, most * (n <= 2 ? 0.34 : n <= 4 ? 0.28 : n <= 6 ? 0.235 : 0.2))))
+  const name = room.em * 0.8 * 2.4
+  const [rx, ry] = [Math.max(0, Math.min(room.w / 2 - Math.max(size / 2, room.em * 3.9) - 6, room.h * 0.62)), Math.max(0, room.h / 2 - size / 2 - name - 4)]
+  const place = (): void => {
+    for (const [i, node] of nodes.current.entries()) {
+      if (!node) continue
+      const a = go.current.angle + (i / n) * Math.PI * 2
+      const near = (1 + Math.cos(a)) / 2
+      const scale = 0.66 + 0.34 * near
+      node.style.transform = `translate(${(Math.sin(a) * rx).toFixed(2)}px, ${(-Math.cos(a) * ry - name / 2).toFixed(2)}px)`
+      node.style.zIndex = String(Math.round(near * 10))
+      ;(node.firstElementChild as HTMLElement).style.transform = `scale(${scale.toFixed(4)})`
+      ;(node.lastElementChild as HTMLElement).style.transform = `translateY(${((size * scale) / 2 + 5).toFixed(2)}px)`
+    }
+  }
+  useLayoutEffect(place)
+  // Few faces sway a little to and fro; five or more go round. All of it slows to a stop when pointed at or held.
+  useLiving(1.2, (t, come, dt) => {
+    const at = go.current
+    at.pace += ((over.current || held ? 0 : 1) - at.pace) * Math.min(1, dt * 4)
+    if (!come || at.pace < 0.004) return
+    at.angle += dt * come * at.pace * (n >= 5 ? (Math.PI * 2) / RINGED.round : 0.03 * Math.cos(t / 5))
+    place()
+    const next = Math.floor(t / RINGED.painting) % set.length
+    if (next !== hung) setHung(next)
+  })
+  const who = lit === null ? null : people[lit]
+  const hush = (i: number | null): void => ((over.current = i !== null), setLit(i))
+  return (
+    <div ref={plate} className="dr-plate dr-ring" data-wrap-faces={n} style={{ minHeight: '20em' }}>
+      {set.map((one, i) => <img key={one.src} src={one.src} alt="" draggable={false} decoding="async" style={{ objectPosition: '50% 25%', filter: 'brightness(0.66) saturate(0.85)', opacity: i === hung ? 1 : 0, transition: 'opacity 2.6s cubic-bezier(0.42, 0, 0.58, 1)' }} />)}
+      <span aria-hidden className="absolute inset-0" style={{ background: 'radial-gradient(ellipse 75% 75% at 50% 46%, transparent 40%, rgb(14 9 5 / 0.5))' }} />
+      {room.w > 0 && people.map((one, i) => (
+        <button key={one.name} type="button" ref={(node) => void (nodes.current[i] = node)} data-series-met={one.name} data-up={lit === i ? '' : undefined} aria-label={`${one.name}: ${one.how}`} style={{ width: size, height: size, margin: -size / 2 }}
+          onPointerEnter={() => hush(i)} onPointerLeave={() => hush(null)} onFocus={() => hush(i)} onBlur={() => hush(null)} onClick={() => hush(i)}>
+          <span className="dr-face">
+            {one.face ? <Avatar name={one.name} size={Math.round(size * 0.9)} /> : (
+              <span className="dr-face" style={{ position: 'static', width: '90%', height: '90%', background: '#efe6d2', color: '#2b2622', fontFamily: TYPE.display, fontSize: size * 0.5, boxShadow: 'none' }}>{[...one.name.replace(/^(the|a|an)\s+/i, '')][0]?.toUpperCase()}</span>
+            )}
+          </span>
+          <span className="dr-name" style={{ fontFamily: TYPE.label }}>{clip(one.name, 34)}</span>
+        </button>
+      ))}
+      <div data-wrap-faces-word className="dr-pill" style={{ maxWidth: Math.max(130, 2 * (rx - size / 2) - 10), fontFamily: TYPE.label }}>
+        {who ? <span className="block text-balance"><b className="block text-[1em] leading-[1.25] font-semibold">{who.name}</b><span className="mt-[0.15em] block text-[0.82em] leading-[1.35]">{who.how}</span></span>
+          : <span className="text-[1.25em] leading-[1.2] font-medium">{word}</span>}
+      </div>
+      <p data-wrap-credit className="dr-credit">{set[hung].title}</p>
+      {more > 0 && <p className="dr-credit" style={{ left: 'auto', right: '0.9em', fontStyle: 'normal', fontFamily: TYPE.label }}>and {num(more)} more</p>}
+    </div>
+  )
+}
+/** The page it stands on: the faces, and the span's counts of who and what came, beside them. */
+export function WhoYouMet({ words, ...ring }: Parameters<typeof FacesRound>[0] & { words: ReactNode }): React.JSX.Element {
+  return <Page object="faces" a="0.62fr" b="1.38fr" words={words}><FacesRound {...ring} /></Page>
 }

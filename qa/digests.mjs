@@ -437,10 +437,11 @@ const yearDays = () => h.evaluate(() => {
   return out
 })
 
-// Pages that are the objects in the owner's pictures of 16 Dec ("barely anything is noticeabley different"), used as an
+// Three pages are the objects in the owner's pictures of 16 Dec ("barely anything is noticeabley different"), used as an
 // everyday reader uses them. A week's days: a reel with a window for each day written, and no other, which a day pointed
 // at in the list turns to its top. A month's or a year's: a frame of film a day, as many exposed as the page says in
-// figures. A thought: your line larger than the passage it answers, over a drawing it never runs into.
+// figures. A thought: your line larger than the passage it answers, over a drawing it never runs into. Who you met: faces
+// standing clear of each other round the word, which says who one is when pointed at, and the span again when left.
 const objects = async (kind, said) => {
   if (kind === 'days' && await h.locator('[data-wrap-room] [data-series-reel]').count()) {
     const rows = h.locator('[data-reel-day] button')
@@ -471,6 +472,22 @@ const objects = async (kind, said) => {
       return { line: parseFloat(getComputedStyle(line).fontSize), passage: parseFloat(getComputedStyle(passage).fontSize), clear: drawing.getBoundingClientRect().top - line.getBoundingClientRect().bottom, tall: drawing.getBoundingClientRect().height }
     })
     check(`${said}: your own line is the page's largest, over a drawing it never runs into`, !!page && page.line > page.passage && page.clear >= -1 && page.tall > 80, JSON.stringify(page))
+  }
+  if (kind === 'met') {
+    const word = () => h.locator('[data-wrap-faces-word]').innerText().catch(() => '')
+    const before = await word()
+    const face = h.locator('[data-series-met]').first()
+    const [name, crowd] = await h.evaluate(() => {
+      const all = [...document.querySelectorAll('[data-series-met]')].map((one) => ({ name: one.getAttribute('data-series-met'), r: one.querySelector('.dr-face').getBoundingClientRect() }))
+      const over = all.flatMap((a, i) => all.slice(i + 1).filter((b) => Math.hypot(a.r.left + a.r.width / 2 - b.r.left - b.r.width / 2, a.r.top + a.r.height / 2 - b.r.top - b.r.height / 2) < (a.r.width + b.r.width) / 2).map((b) => `${a.name} / ${b.name}`))
+      return [all[0]?.name, over]
+    })
+    if (name) await face.hover()
+    await wait(300)
+    const pointed = await word()
+    await h.mouse.move(2, 2)
+    await wait(300)
+    check(`${said}: faces stand clear of each other round the word, which says who one is and how they came when pointed at, and the span again after`, !!name && !crowd.length && pointed.includes(name) && pointed.length > name.length + 8 && await word() === before, JSON.stringify({ name, crowd, before, pointed }))
   }
 }
 

@@ -45,8 +45,8 @@ import { MOOD_INK, MOOD_WORD, type Mood } from './mood'
 import { SKY_WORD, SkyMark } from './sky'
 import type { DaySky } from '../../../../main/sky'
 import { PRESS, PressInk } from './ink'
-import { DaysOnFilm, ThoughtOverDrawing, WeekReel, WrapHeld } from './digest-reel'
-import { DAY_SMALL, DayGrid, DayMark, FilmStrip, freshPaintings, Struck, HabitDots, Held, HourDots, MonoCard, Painting, paintingFor, Receipt, WordBars, MonthSheet, SeriesCassette, SeriesStamp, Shelf, StampSheet, ThemeCountdown, Timeline } from './wrap-series'
+import { DaysOnFilm, ThoughtOverDrawing, WeekReel, WhoYouMet, WrapHeld } from './digest-reel'
+import { DAY_SMALL, DayGrid, DayMark, FilmStrip, freshPaintings, Struck, HabitDots, Held, HourDots, MonoCard, Painting, paintingFor, Receipt, WordBars, MonthSheet, SeriesCassette, SeriesStamp, Shelf, StampSheet, ThemeCountdown } from './wrap-series'
 
 /**
  * A week, a month or a year, wrapped: a short run of cream pages, one thing each, turning like a trailer. The lines
@@ -2379,12 +2379,13 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       const people = { ...f.counts.people, fresh: f.counts.people.fresh.filter(person), returning: f.counts.people.returning.filter(person), most: f.counts.people.most.filter(person) }
       const { sources } = f.counts
       const names = (list: { name: string; n: number }[]): string => {
-        const shown = list.slice(0, 6).map((one) => cut(one.name, 40))
-        return list.length > 6 ? `${shown.join(', ')} and ${num(list.length - 6)} more` : shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}` : shown[0] ?? ''
+        const shown = list.slice(0, 3).map((one) => cut(one.name, 40))
+        return list.length > 3 ? `${shown.join(', ')} and ${num(list.length - 3)} more` : shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}` : shown[0] ?? ''
       }
       const rows = ([
-        [people.fresh.length, 'New to your book', names(people.fresh)],
-        [people.returning.length, 'Came back', names(people.returning)],
+        // Named here only where they are not standing round the word beside it.
+        [people.fresh.length, 'New to your book', ''],
+        [people.returning.length, 'Came back', ''],
         [sources.fresh.length, sources.fresh.length === 1 ? 'New source' : 'New sources', names(sources.fresh)],
         [sources.returning.length, sources.returning.length === 1 ? 'Source you went back to' : 'Sources you went back to', names(sources.returning)]
       ] as [number, string, string][]).filter(([n]) => n > 0)
@@ -2392,40 +2393,32 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       // The person quoted most, by their own best line of the span, so the left half carries words, not a gap.
       const said = top ? b.lines.find((one) => one.who?.toLowerCase() === top.name.toLowerCase()) : undefined
       const line = said ? wholeSentence(said.text, 180) : null
-      // Who came, in the order they first came (the 22.07 portraits, Jeanne's journey): people with their faces; with
-      // fewer than two people, the sources join them. The counts say how many, and "and 3 more" past six.
+      // Who came, in the order they first came: people with their faces; with fewer than two people, the sources join
+      // them. The counts say how many, and "and 3 more" past eight.
+      const how = (said: string, one: { first?: string; n: number }): string => `${said}${one.first ? ` on ${dayFull(one.first)}` : ''}, on ${plural(one.n, 'thing')} you caught`
       const came = [
-        ...people.fresh.map((one) => ({ name: one.name, first: one.first, note: `New to your book, on ${plural(one.n, 'thing')} you caught`, face: true })),
-        ...people.returning.map((one) => ({ name: one.name, first: one.first, note: `Came back, on ${plural(one.n, 'thing')} you caught`, face: true })),
-        ...(people.all < 2 ? [...sources.fresh, ...sources.returning].map((one) => ({ name: one.name, first: one.first, note: `A source, of ${plural(one.n, 'thing')} you caught`, face: false })) : [])
+        ...people.fresh.map((one) => ({ name: one.name, first: one.first, how: how('New to your book', one), face: true })),
+        ...people.returning.map((one) => ({ name: one.name, first: one.first, how: how('Came back', one), face: true })),
+        ...(people.all < 2 ? [...sources.fresh, ...sources.returning].map((one) => ({ name: one.name, first: one.first, how: how('A source', one), face: false })) : [])
       ].sort((x, y) => (x.first ?? '').localeCompare(y.first ?? ''))
-      const shown = came.slice(0, 6)
-      const list = (
-        <ul data-wrap-met className="m-0 list-none space-y-[0.7em] p-0">
+      const shown = came.slice(0, 8)
+      // Faces round the span's word, before an old painting (digest-reel.tsx; the owner's video 3 of 16 Dec).
+      return sheet({ ratio: '1fr', a: <WhoYouMet word={f.period === 'week' ? 'Your week' : f.name} people={shown} more={came.length - shown.length} seed={`met:${f.from}`} words={<>
+        <Heading title="Who you met" note={`Named on what you caught ${spanWord(f)}.`} />
+        {top && <div data-wrap-met-top>
+          <Label>Named most, on {plural(top.n, 'thing')}</Label>
+          <p className="m-0 mt-[0.3em] text-balance" style={ROLE.head}>{cut(top.name, 40)}</p>
+          {line && <p data-wrap-met-line className="m-0 mt-[0.6em] text-pretty italic" style={ROLE.body}>“{line}”{said?.from ? <span className="not-italic" style={{ ...ROLE.small, display: 'block', marginTop: '0.3em' }}>{cut(said.from, 60)}</span> : null}</p>}
+        </div>}
+        <ul data-wrap-met className="m-0 mt-[1.4em] list-none space-y-[0.6em] p-0">
           {rows.map(([n, label, who]) => (
             <li key={label}>
               <p className="m-0 flex items-baseline gap-[0.45em]"><span className="tabular-nums" style={ROLE.figure}>{num(n)}</span><span style={ROLE.label}>{label}</span></p>
-              <p className="m-0 mt-[0.2em] text-pretty" style={ROLE.small}>{who}</p>
+              {who && <p className="m-0 mt-[0.2em] text-pretty" style={ROLE.small}>{who}</p>}
             </li>
           ))}
         </ul>
-      )
-      return sheet({
-        a: <>
-          <Heading title="Who you met" note={`The people and works named on what you caught ${spanWord(f)}, notes as well as lines.`} />
-          {top && <div data-wrap-met-top>
-            <Label>Named most, on {plural(top.n, 'thing')}</Label>
-            <p className="m-0 mt-[0.3em] text-balance" style={ROLE.head}>{cut(top.name, 40)}</p>
-            {line && <p data-wrap-met-line className="m-0 mt-[0.6em] text-pretty italic" style={ROLE.body}>“{line}”{said?.from ? <span className="not-italic" style={{ ...ROLE.small, display: 'block', marginTop: '0.3em' }}>{cut(said.from, 60)}</span> : null}</p>}
-          </div>}
-          <div className="mt-[1.2em]">{list}</div>
-        </>,
-        b: <div className="my-auto">
-          <Timeline rows={shown} at={accent} />
-          {/* Under the names, on their edge: the avatar column (0.2em + 3.4em) and its gap (0.9em). */}
-          {came.length > shown.length && <div className="mt-[0.8em] pl-[4.5em]"><Note className="m-0">and {num(came.length - shown.length)} more</Note></div>}
-        </div>
-      })
+      </>} /> })
     }
     case 'tag': {
       // The tag as a stamp (the owner, 3 Dec, pointing it at R038 and R118: the luggage tag "looks slapped on"), its

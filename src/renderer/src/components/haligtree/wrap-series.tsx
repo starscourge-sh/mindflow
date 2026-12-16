@@ -6,7 +6,6 @@ import { barsOf, issueOf, SPAN_INK } from '@/lib/share-card'
 import { dayjs, num, plural } from '../../../../main/dates'
 import { barCount, hourName, hourTicks, tickAlign } from '@/lib/hour-chart'
 import { TYPE } from './wrap-look'
-import { Avatar } from './avatar'
 import { RollText } from './wrap-art'
 import { CancelMark, PRESS } from './ink'
 import { paintingCredit } from './scenery'
@@ -651,32 +650,6 @@ export function Shelf({ books, at }: { books: { title: string; by?: string | nul
       <div className="flex items-end justify-center gap-[1.15em] [perspective:1200px]">
         {[...row.slice(0, place), <div key=":turned" data-series-turned className="shrink-0 px-[2.2em]">{book}</div>, ...row.slice(place)]}
       </div>
-    </div>
-  )
-}
-
-/** A timeline down the page (the 22.07 portraits, Jeanne's journey): the line draws down, each face fading in as it is reached. */
-export function Timeline({ rows, at }: { rows: { name: string; first?: string; note: string; face: boolean }[]; at?: number }): React.JSX.Element {
-  const draw = 0.4
-  return (
-    <div data-series-timeline className="relative my-auto pl-[0.2em]">
-      <motion.span aria-hidden className="absolute top-[1.7em] bottom-[1.7em] left-[calc(1.9em-0.5px)] w-px origin-top" style={{ background: 'var(--wp-ink)', opacity: 0.45 }}
-        initial={at === undefined ? false : { scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ duration: draw, ease: 'easeInOut', delay: at ?? 0 }} />
-      <ol className="relative m-0 list-none space-y-[0.95em] p-0">
-        {rows.map((one, i) => (
-          <motion.li key={one.name} data-series-met={one.name} className="flex items-center gap-[0.9em]"
-            initial={at === undefined ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2, delay: (at ?? 0) + draw * (rows.length > 1 ? i / (rows.length - 1) : 0), ease: [0.42, 0, 0.58, 1] as const }}>
-            <span className="grid size-[3.4em] shrink-0 place-items-center overflow-hidden rounded-full" style={{ background: 'var(--wp-page)' }}>
-              {one.face ? <Avatar name={one.name} size={52} /> : <span aria-hidden className="size-[0.7em] rounded-full" style={{ background: 'var(--wp-ink)' }} />}
-            </span>
-            <span className="min-w-0">
-              {one.first && <span className="block tabular-nums" style={caps('0.62em', { color: 'var(--wp-quiet)' })}>{dayjs(one.first).format('D MMM')}</span>}
-              <span className="block truncate text-[1.1em] leading-[1.2]" style={{ fontFamily: TYPE.display }}>{one.name.length > 40 ? `${one.name.slice(0, 39)}…` : one.name}</span>
-              <span className="block text-[0.82em]" style={{ color: 'var(--wp-quiet)' }}>{one.note}</span>
-            </span>
-          </motion.li>
-        ))}
-      </ol>
     </div>
   )
 }

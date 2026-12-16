@@ -200,7 +200,7 @@ const ease = (n: number): number => (n = clamp(n), n * n * (3 - 2 * n))
  * ends with the page. `tick` is told the time it has run, how far in it has come (0 to 1) and the frame's step; told
  * 0 as it stops, it puts everything back as drawn.
  */
-function useLiving(settle: number, tick: (t: number, come: number, dt: number) => void): void {
+export function useLiving(settle: number, tick: (t: number, come: number, dt: number) => void): void {
   const calm = useStill()
   const latest = useRef(tick)
   useEffect(() => void (latest.current = tick))
