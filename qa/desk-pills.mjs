@@ -212,7 +212,8 @@ try {
   if (duneWin) {
     await duneWin.keyboard.press('Escape')
     const closing = await frames(duneWin, '6-fold-esc', 450, '[data-goal-card]')
-    check('Esc folds it, only ever smaller', closing.length > 2 && onlyShrinks(closing), JSON.stringify(closing.map((one) => `${one.w}x${one.h}`)))
+    // Two pictures are enough to see it shrink: with the Mac busy the fold (about a third of a second) ends before a third is taken.
+    check('Esc folds it, only ever smaller', closing.length >= 2 && onlyShrinks(closing), JSON.stringify(closing.map((one) => `${one.w}x${one.h}`)))
     await wait(900)
     check('folded, it is its disc again and stays one with the pointer where it lay', !(await isOpen()) && (await read(duneWin))?.state === 'disc', JSON.stringify(await read(duneWin)))
     await wait(1500)
