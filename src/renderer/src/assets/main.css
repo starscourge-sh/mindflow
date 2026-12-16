@@ -4253,6 +4253,9 @@ html[data-sticky-window][data-tint] { --mf-pill-dot: oklch(0.7 0.13 var(--mf-tin
   --glance-depth: 0 6px 16px -6px color-mix(in oklab, var(--mf-shadow-ink) 32%, transparent);
   background-color: var(--mf-float, var(--popover));
   box-shadow: var(--glance-light), var(--glance-edge), var(--glance-depth);
+  /* A disc and a pill's ends are true circles, as the ring drawn inside them is: under the app's continuous corners a
+     40px disc came out a rounded square, its round ring nearer the sides than the corners. */
+  corner-shape: round;
 }
 :root.dark .mf-glance { --glance-light: inset 0 0.5px 0 rgb(255 255 255 / 0.14); --glance-depth: 0 6px 16px -6px rgb(0 0 0 / 0.55); }
 /* Paper prints everything flat: no shadow, its hairline only (data-flat is set by the worn look). */

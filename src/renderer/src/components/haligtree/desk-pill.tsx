@@ -621,9 +621,11 @@ function Mark({ words }: { words: PillWords }): React.JSX.Element {
   const ink = warm ?? ring.ink
   // By its length: two digits at 15 points, three at 13, a word ("Today") at 9.5; with a unit under it, a step smaller.
   const size = shown.length <= 2 ? (unit ? 13 : 15) : shown.length === 3 ? (unit ? 11.5 : 13) : 9.5
+  // The disc's own 40 points, never the interface's size (rem): at a larger one the ring came out 44 across in a disc
+  // of 40 and was cut at its top and outer side.
   return (
-    <span data-pill-mark className="relative grid size-10 place-items-center">
-      <svg aria-hidden data-pill-ring viewBox="0 0 40 40" className="absolute inset-0 size-10 -rotate-90">
+    <span data-pill-mark className="relative grid place-items-center" style={{ width: DISC, height: DISC }}>
+      <svg aria-hidden data-pill-ring viewBox="0 0 40 40" className="absolute inset-0 -rotate-90" style={{ width: DISC, height: DISC }}>
         <circle cx="20" cy="20" r={R} fill="none" stroke="currentColor" strokeOpacity={0.14} strokeWidth={2.5} />
         <circle cx="20" cy="20" r={R} fill="none" stroke={ink} strokeWidth={2.5} strokeLinecap="round"
           strokeDasharray={`${ROUND * (fresh ? Math.max(0, gone - 0.04) : gone)} ${ROUND}`}

@@ -98,6 +98,21 @@ try {
   const duneWin = dune && goalWin(dune.id)
   check('the Dune disc and its card on the Goals page say one number', !!page && (await read(duneWin))?.number === page, `page ${page}`)
   await h.screenshot({ path: join(shots, '1-goals-page.png') })
+  // The disc is a true circle and its ring whole inside it, at a larger interface size too (the owner, 16 Dec: "does this
+  // look right and even to you": a rounded square, its ring 44 across in a disc of 40 and cut at the top and outer side).
+  if (duneWin) {
+    const ring = await duneWin.evaluate(async () => {
+      const root = document.documentElement, was = root.style.fontSize
+      root.style.fontSize = '110%'
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      const disc = document.querySelector('[data-desk-pill]'), ring = disc?.querySelector('[data-pill-ring]')
+      const d = disc?.getBoundingClientRect(), r = ring?.getBoundingClientRect()
+      const out = { corner: disc ? getComputedStyle(disc).cornerShape ?? 'not read' : null, disc: d && [d.left, d.top, d.right, d.bottom].map(Math.round), ring: r && [r.left, r.top, r.right, r.bottom].map(Math.round) }
+      root.style.fontSize = was
+      return out
+    })
+    check('the disc is a true circle, its ring whole inside it at a larger interface size', ['round', 'superellipse(1)'].includes(ring.corner) && !!ring.disc && !!ring.ring && ring.ring[0] >= ring.disc[0] && ring.ring[1] >= ring.disc[1] && ring.ring[2] <= ring.disc[2] && ring.ring[3] <= ring.disc[3], JSON.stringify(ring))
+  }
 
   // 2. Three goals of their own; with five, the rest fold into one disc that says how many.
   const more = [await make('Run ten kilometres', day(60)), await make('Finish the pottery course', day(90))]
