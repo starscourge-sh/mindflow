@@ -473,6 +473,12 @@ try {
   const head = (level, text) => ({ type: 'heading', attrs: { level }, content: [{ type: 'text', text }] })
   await h.evaluate(([sel, content]) => document.querySelector(sel).editor.commands.setContent({ type: 'doc', content }), [sel, [head(1, 'Notes on the server'), p('Reading the handlers.'), head(2, 'main.go'), { type: 'codeBlock', attrs: { language: 'go' }, content: [{ type: 'text', text: code }] }, head(2, 'Questions'), p('Why encode twice?'), head(2, 'Next'), p('Rewrite them.')]])
   await wait(800)
+  // On dotted paper, a code block is solid: the dots never show through it (the owner, 16 Dec: "dont like how the
+  // background is seen on components").
+  await v('settings:set', { paper: 'dots' }); await wait(500)
+  const solid = await h.evaluate((sel) => { const block = document.querySelector(`${sel} pre, ${sel} .tiptap-code-block`); const bg = block ? getComputedStyle(block).backgroundColor : ''; const alpha = (bg.match(/[\d.]+/g) ?? []).map(Number)[3]; return { bg, alpha: alpha ?? (bg ? 1 : null) } }, sel)
+  check('on dotted paper a code block is solid, the dots never through it', solid.alpha === 1, JSON.stringify(solid))
+  await v('settings:set', { paper: 'plain' }); await wait(300)
   const note = await h.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return { x: r.left + r.width / 2, y: Math.min(window.innerHeight - 120, r.top + 300) } }, sel)
   await h.mouse.move(note.x, note.y)
   for (let i = 0; i < 6; i++) { await h.mouse.wheel(0, 500); await wait(60) }
