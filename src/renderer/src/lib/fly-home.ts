@@ -261,6 +261,32 @@ export const binFlight = (id: string): (() => void) | undefined => binFlightFrom
 const rowOf = (id: string): HTMLElement | null => [...document.querySelectorAll<HTMLElement>(`[data-id="${CSS.escape(id)}"]`)].find((one) => seen(one)) ?? null
 /** A row that leaves with no paper of its own (the fifth of a pick and on): its room closes in the same move as the rest (lib/room.ts). */
 export const leaveRoom = (id: string): void => void keepRoom(rowOf(id))?.close()
+/** The same for a row in hand that has no name of its own to be found by (a page in the sidebar's tree). */
+export const leaveRoomOf = (row: HTMLElement): void => void keepRoom(row)?.close()
+
+/** How long a row carried to the Bin is kept out of sight at the most, and how long after its move is made (a row its page keeps, struck through, shows again then). */
+const GONE_MS = 2500
+const GONE_AFTER_MS = 900
+/** Rows carried to the Bin by hand: `landed` once the move is made, `back` when it was not; `shut`: the Bin's lid has shut on them (split-drop.tsx `dropIn`). */
+export type Gone = { rows: HTMLElement[]; landed: () => void; back: () => void; shut: Promise<void> }
+/**
+ * Carried to the Bin by hand and let go there (split-drop.tsx): the thing was seen going in, so no paper crumples where
+ * it came from. Its rows are out of sight in the frame it is let go, never still standing in their list while the notice
+ * says they went; each one's room then closes in a glide as its list lets go of it (`leaveRoomOf`, lib/room.ts). Nothing
+ * of the list's is written: the hold is an animation of its own that ends by itself, so a row can never stay hidden.
+ */
+export function goneAtOnce(ids: string[], own: HTMLElement | null, shut: Promise<void>): Gone {
+  // Each one's row where it shows, and the very row that was in hand when it has no name to be found by (the sidebar's tree).
+  const held = [...new Set([...ids.slice(0, 60).map(rowOf), own].filter((one): one is HTMLElement => !!one?.isConnected))]
+  const hidden = held.map((row) => row.animate({ visibility: ['hidden', 'hidden'] }, { duration: GONE_MS, easing: 'linear' }))
+  return {
+    rows: held,
+    shut,
+    // The lists draw again a moment after the write lands: held until then, so a row never shows again on its way out.
+    landed: () => { for (const one of hidden) if (one.playState === 'running') one.currentTime = Math.max(Number(one.currentTime ?? 0), GONE_MS - GONE_AFTER_MS) },
+    back: () => { for (const one of hidden) one.cancel() }
+  }
+}
 
 /** How long the paper crumples before it flies, and the flight: slow enough to see a sheet balled up and tossed. */
 const CRUMPLE_MS = 650

@@ -4,7 +4,7 @@ import { chime, binSound } from './sound'
 import { haligtree } from './haligtree'
 import { refuse, toast, whyFailed } from '@/components/haligtree/ui'
 import { num, plural } from '../../../main/dates'
-import { binFlight, leaveRoom } from './fly-home'
+import { binFlight, leaveRoom, leaveRoomOf, type Gone } from './fly-home'
 import { expectBack, stays } from './room'
 
 /**
@@ -40,19 +40,25 @@ export const seeTheBin = { label: 'Open the Bin', key: 'B', run: () => window.ap
 
 const saidOf = (n: number): string => (n === 1 ? 'Moved to the Bin' : `Moved ${num(n)} to the Bin`)
 
-/** Move each one to the Bin, at once, with one notice and one undo for the lot. Gives back how many went. */
-export async function moveToBin(refs: BinRef[], onUndo?: () => void, said?: string): Promise<number> {
+/**
+ * Move each one to the Bin, at once, with one notice and one undo for the lot. Gives back how many went.
+ * `dropped`: carried there by hand and let go on it (split-drop.tsx), its rows out of sight already (fly-home.ts `goneAtOnce`).
+ */
+export async function moveToBin(refs: BinRef[], onUndo?: () => void, said?: string, dropped?: Gone): Promise<number> {
   // A capture already in the Bin, or a task already closed without doing, is there already.
   const going = refs.filter((one) => !(one.type === 'capture' && one.status === 'discarded') && !(one.type === 'task' && one.status === 'dropped'))
   if (!going.length) {
+    dropped?.back()
     refuse(refs.length === 1 ? 'It is in the Bin already' : 'They are in the Bin already')
     return 0
   }
   // Each row still on screen (the first four) crumples and flies to the Bin once it is there, wherever it was binned from
   // (a list, a menu, the box's tabs): its picture is taken now, while it is still there. By a key it simply goes.
-  const flights = going.slice(0, 4).map((one) => binFlight(one.id))
+  // Carried there by hand, it was seen going in: nothing crumples where it came from, and every row's room closes in a glide.
+  const flights = dropped ? [] : going.slice(0, 4).map((one) => binFlight(one.id))
+  for (const row of dropped?.rows ?? []) leaveRoomOf(row)
   // The rest of what was picked and is on show leaves with them: every gap closes in the one move, as the paper lifts off.
-  for (const one of going.slice(4, 60)) leaveRoom(one.id)
+  for (const one of dropped ? [] : going.slice(4, 60)) leaveRoom(one.id)
   // Captures, and gems, pages and the rest, each kind in one write with one change told, and back the same way:
   // one call a row made 95 rows take two seconds of every list reloading, going and coming back.
   const captures = going.filter((one) => one.type === 'capture')
@@ -85,11 +91,18 @@ export async function moveToBin(refs: BinRef[], onUndo?: () => void, said?: stri
   }
   last = { ids: going.map((one) => one.id), undo, at: Date.now(), page: pageInFront(), visit }
   // Said as the writes go out, before the first lands: the rows never leave ahead of the notice and its Undo.
-  toast(said ?? `${saidOf(going.length)}${extra ? `: ${extra}` : ''}`, undo, 'success', said ? undefined : seeTheBin, { type: 'view', id: 'discarded', at: going.map((one) => one.id).join(',') })
+  // Carried there by hand, it is seen going in first and said once the Bin's lid has shut on it (`dropped.shut`, a third
+  // of a second): the notice came up over a thing still in the air, then it landed (the owner, 16 Dec). ⌘Z takes it back
+  // from the first moment all the same (`last`, above). A failure is said as it is known, and nothing after it.
+  const say = (): void => toast(said ?? `${saidOf(going.length)}${extra ? `: ${extra}` : ''}`, undo, 'success', said ? undefined : seeTheBin, { type: 'view', id: 'discarded', at: going.map((one) => one.id).join(',') })
+  let failedSaid = false
+  if (dropped) void dropped.shut.then(() => void (failedSaid || say()))
+  else say()
   const all = await settled
   let count = going.length
   const failed = all.flatMap((one, at) => (one.status === 'rejected' ? [{ count: parts[at].count, why: one.reason }] : []))
   if (failed.length) {
+    failedSaid = true
     // Some did not go: the notice says so, with what did, and Undo still takes back what went.
     const stayed = failed.reduce((sum, one) => sum + one.count, 0)
     const moved = going.length - stayed
@@ -97,14 +110,16 @@ export async function moveToBin(refs: BinRef[], onUndo?: () => void, said?: stri
     toast(moved
       ? `${saidOf(moved)}; ${num(stayed)} could not be moved: ${whyFailed(failed[0].why)}.`
       : `Not moved to the Bin: ${whyFailed(failed[0].why)}.`, moved ? undo : undefined, 'error')
-    // None went: each row is itself again under the pointer (lib/room.ts).
-    if (!moved) return (stays(going.map((one) => one.id)), 0)
+    // None went: each row is itself again under the pointer (lib/room.ts), and in sight again if it was carried here.
+    if (!moved) return (stays(going.map((one) => one.id)), dropped?.back(), 0)
     count = moved
   }
   for (const land of flights) land?.()
+  dropped?.landed()
   // Heard by each page with one open beside its list (lib/nav.ts useOpened): off it, onto the next.
   binned(going.map((one) => one.id))
-  // The Bin's one sound, from every list and every kind.
+  // The Bin's one sound, from every list and every kind: as its lid shuts, when the thing was carried there.
+  if (dropped) await dropped.shut
   binSound()
   return count
 }

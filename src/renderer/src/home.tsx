@@ -3548,7 +3548,7 @@ export function Home(): React.JSX.Element {
         {/* One row at the foot, the way Notion keeps its workspace menu: Settings,
             Safe mode, “Blur private notes” and the keys wait behind Haligtree's name.
             Safe mode on still shows, since a quiet box should say why. */}
-        <div className={`mx-2 mb-2 flex shrink-0 items-center gap-1 border-t pt-2 ${narrow ? 'flex-col' : ''}`}>
+        <div data-foot="" className={`mx-2 mb-2 flex shrink-0 items-center gap-1 border-t pt-2 ${narrow ? 'flex-col' : ''}`}>
           {/* A book's own menu (its colour, its name, its place in Settings), opened where it was right-clicked: on
               its row in the menu below, which shuts as this opens, or on the book's name here. Held by a point of
               its own, so the menu below can go without taking it along. */}
@@ -3572,7 +3572,7 @@ export function Home(): React.JSX.Element {
           </RowMenu>
           <DropdownMenu modal={false} open={footMenu} onOpenChange={(open) => (open && setFootCut(false), !open && setNamingBook(false), setFootMenu(open))}>
             <DropdownMenuTrigger asChild>
-              <button type="button" aria-label={`${APP_NAME} menu`} onContextMenu={(event) => openBookMenu(event, openBook)}
+              <button type="button" data-foot-book="" aria-label={`${APP_NAME} menu`} onContextMenu={(event) => openBookMenu(event, openBook)}
                 className={`flex min-w-0 items-center gap-2 text-(--mf-muted-strong) transition-colors hover:bg-accent/60 data-[state=open]:bg-accent/60 ${narrow ? NARROW_ICON : 'flex-1 rounded-md px-2 py-1.5'}`}>
                 <AliveIcon icon={GearIcon} size={16} />
                 {!narrow && <span data-sidebar-book-name className="flex-1 truncate text-left">{SANDBOX ? 'Sandbox' : <BookName />}</span>}
