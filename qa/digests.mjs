@@ -152,7 +152,8 @@ const read = () => h.evaluate(() => {
   const unevenInk = Object.entries(inks).filter(([, set]) => set.size > 1).map(([n]) => n)
   const nothing = [...text.matchAll(/(?<![\d.,])0 (?:days?|words?|things?|notes?) (?:a|an|in|written)\b/g)].map((m) => m[0])
   // Paintings on the page (the app's own, not the person's pictures), to find one printed twice in a digest.
-  const paintings = [...(stage?.querySelectorAll('img') ?? [])].map((one) => one.getAttribute('src') ?? '').filter((src) => /scenery|\.webp/.test(src) && !/^(haligtree|file|blob|data):/.test(src))
+  // The issue's stamp is one stamp, on the cover and again on the postcard it sends.
+  const paintings = [...(stage?.querySelectorAll('img') ?? [])].filter((one) => !one.closest('[data-postcard-face]')).map((one) => one.getAttribute('src') ?? '').filter((src) => /scenery|\.webp/.test(src) && !/^(haligtree|file|blob|data):/.test(src))
   // Words set smaller than the page's labels allow: under 0.6 of the paper's size (labels are 0.66), as the Days
   // calendar's "10 kept" at 6 px was (reading-sheets kind 19).
   const paper = parseFloat(getComputedStyle(document.querySelector('[data-wrap-room] [data-wrap-paper]') ?? document.body).fontSize)
@@ -160,7 +161,7 @@ const read = () => h.evaluate(() => {
   if (stage) for (const walker = document.createTreeWalker(stage, NodeFilter.SHOW_TEXT); walker.nextNode();) {
     const el = walker.currentNode.parentElement
     const said = walker.currentNode.textContent.trim()
-    // Print on a drawn object (the year's cassette, the book) is part of one picture named by its label, not words to read.
+    // Print on a drawn object (the year's film, the book) is part of one picture named by its label, not words to read.
     if (!said || !el || el.closest('[aria-hidden="true"], [role="img"]')) continue
     // As seen: a thing drawn scaled (the book on the figures page) shows its print at its scale, not its set size.
     const box = el.getBoundingClientRect()
@@ -174,18 +175,8 @@ const read = () => h.evaluate(() => {
   const aiCounts = [...ai.matchAll(/\b(\d+) (?:notes?|things?)\b/gi)].map((m) => m[1]).filter((n) => !new RegExp(`\\b${n}\\b`).test(before))
   // The Seen page's list adds up to its count: "6 pictures of your own" over 5 names and "and 1 more".
   const seenN = Number(/(\d+) pictures of your own/.exec(text)?.[1] ?? 0)
-  const seenListed = document.querySelectorAll('[data-wrap-print-names] li:not([data-wrap-print-more])').length + Number(/and (\d+) more on the film/.exec(text)?.[1] ?? 0)
+  const seenListed = document.querySelectorAll('[data-wrap-print-names] li:not([data-wrap-print-more])').length + Number(/and (\d+) more in the pile/.exec(text)?.[1] ?? 0)
   const seenShort = seenN && document.querySelector('[data-wrap-print-names]') && seenListed !== seenN ? `${seenN} said, ${seenListed} listed` : null
-  // A film label never splits a word over two lines ("ANNUNCIATIO / N", 13 Dec): each word sits on one line box.
-  const split = []
-  for (const label of document.querySelectorAll('[data-series-label] > span:last-child')) {
-    const node = label.firstChild; if (!node || node.nodeType !== 3) continue
-    for (const m of node.data.matchAll(/\S+/g)) {
-      const r = document.createRange(); r.setStart(node, m.index); r.setEnd(node, m.index + m[0].length)
-      const tops = new Set([...r.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top)))
-      if (tops.size > 1) split.push(m[0])
-    }
-  }
   const fit = Number(document.querySelector('[data-wrap-room] [data-wrap-paper]')?.style.getPropertyValue('--wrap-fit') || 1)
   // The 14 Dec walk of the frames (G5). The background's name sits in the band above the page, never on its corner.
   const room = document.querySelector('[data-wrap-room]')?.getBoundingClientRect()
@@ -225,7 +216,7 @@ const read = () => h.evaluate(() => {
       if (sheet && sheet[3] >= 0.95 && !/transparent|rgba?\([^)]*,\s*0(\.\d+)?\)|\/ 0(\.\d+)?\)/.test(st.backgroundImage)) { own = sheet; break }
     }
     const ink = rgba(getComputedStyle(el).color)
-    // Words set over a painting carry a shadow to lift them off it (the intro's banner title): not on the paper.
+    // Words set over a painting carry a shadow to lift them off it (the year's title on its film): not on the paper.
     if (!onPaper || !ink || alpha < 0.95 || getComputedStyle(el).textShadow !== 'none') continue
     // What lies under the words as seen, read at their middle: a fill drawn beside them rather than round them (the
     // figures page's stamps are a perforated shape drawn under the words, "4,345" in paper ink on the week's cloth) is
@@ -265,8 +256,64 @@ const read = () => h.evaluate(() => {
   // A ruled line's words, once written in, are clipped past their own box, never at it: at it, a hand's last letter lost its
   // stem ("found" read "founa", the owner, 15 Dec).
   const clipped = [...document.querySelectorAll('[data-wrap-ruled] li > span.inline-block')].map((one) => getComputedStyle(one).clipPath).filter((one) => /^inset\(0(px|%)? 0(px|%)? 0(px|%)? 0(px|%)?\)$/.test(one)).length
-  return { tagOver, backdrop, clipped, again, creditCut, faint, band, paintings, tiny, aiCounts, seenShort, split, fit, reach, twice, cut, sums, unevenInk, nothing, lastYear: /This time last year/i.test(text), text: text.slice(0, 4000) }
+  return { tagOver, backdrop, clipped, again, creditCut, faint, band, paintings, tiny, aiCounts, seenShort, fit, reach, twice, cut, sums, unevenInk, nothing, lastYear: /This time last year/i.test(text), text: text.slice(0, 4000) }
 })
+
+// The three pages made of real things (the owner, 16 Dec: "im looking at your digest and barely anything is noticeabley
+// different"), each read as a person meets it. What is wrong is said; nothing is an empty list.
+// The cover: a stamp, three tickets or a film, as tall as half the page or more, on a sheet that runs to its head and foot.
+let coverStamp = null
+const coverAsDrawn = async (period) => {
+  const seen = await h.evaluate((period) => {
+    const page = document.querySelector('[data-wrap-room] [data-wrap-paper]')?.getBoundingClientRect()
+    const cover = document.querySelector(`[data-print-cover="${period}"]`)
+    const sheet = cover?.getBoundingClientRect()
+    const thing = cover?.querySelector({ week: '[data-issue-stamp]', month: '[data-arch-tickets]', year: '[data-year-film]' }[period])
+    const r = thing?.getBoundingClientRect()
+    const beside = sheet && page && sheet.width < page.width * 0.8
+    return !page || !r ? null : { name: thing.getAttribute('aria-label'), tall: r.height / page.height, whole: period === 'year' || (r.left >= sheet.left && r.right <= sheet.right && r.top >= sheet.top && r.bottom <= sheet.bottom), bleeds: !beside || (sheet.top <= page.top + 1 && sheet.bottom >= page.bottom - 1), contents: !!document.querySelector('[data-wrap-contents], [data-wrap-held-lead]') }
+  }, period)
+  if (!seen) return ['cover: no printed thing on it']
+  coverStamp = period === 'week' ? seen.name : null
+  // On a narrow page the thing is as wide as its sheet lets it be.
+  return [seen.tall < (WIDTH < 900 ? 0.2 : 0.5) && `cover: only ${Math.round(seen.tall * 100)}% of the page tall`, !seen.whole && 'cover: cut off by its sheet', !seen.bleeds && 'cover: its sheet stops short of the page', !seen.contents && 'cover: no contents beside it'].filter(Boolean)
+}
+// The pile: a click lifts the top print off; then → goes through the rest with the page held, and only past the last
+// turns it; ← brings one back; a name pressed brings its own up.
+const pileAsDrawn = async () => {
+  const pile = h.locator('[data-wrap-page-area] [data-print-pile]').last()
+  if (!(await pile.count())) return ['pile: none']
+  const top = () => pile.getAttribute('data-print-top')
+  const names = () => h.evaluate(() => [...document.querySelectorAll('[data-wrap-print-name]')].filter((one) => one.getAttribute('aria-current') === 'true').map((one) => one.getAttribute('data-wrap-print-name')))
+  const n = Number(await pile.getAttribute('data-print-pile'))
+  if (n < 2) return []
+  const wrong = [], page = await atNow(), first = await top()
+  await pile.click(); await wait(700)
+  const second = await top()
+  if (second === first) wrong.push('pile: a click did not lift the top print off')
+  const lit = await names()
+  if (lit.length && lit[0] !== second) wrong.push(`pile: ${second} is on top, the list marks ${lit}`)
+  const met = new Set([first, second])
+  for (let i = 2; i < n; i++) { await h.keyboard.press('ArrowRight'); await wait(600); met.add(await top()) }
+  if (met.size !== n) wrong.push(`pile: → showed ${met.size} of ${n} prints`)
+  if ((await atNow()) !== page) wrong.push('pile: → turned the page before the pile was gone through')
+  await h.keyboard.press('ArrowLeft'); await wait(600)
+  if (n > 2 && ((await atNow()) !== page || (await top()) === [...met].at(-1))) wrong.push('pile: ← did not bring the last print back')
+  const name = h.locator(`[data-wrap-print-name="${first}"]`)
+  if (await name.count()) { await name.click(); await wait(700); if ((await top()) !== first) wrong.push('pile: pressing a name did not bring its print up') }
+  await h.evaluate(() => document.activeElement?.blur())
+  return wrong
+}
+// The postcard: wider than it is tall, with the same stamp as the cover's in its corner.
+const cardAsDrawn = async () => {
+  const seen = await h.evaluate(() => {
+    const face = document.querySelector('[data-letter-card] [data-postcard-face]')
+    const r = face?.getBoundingClientRect(), s = face?.querySelector('[data-issue-stamp]')
+    return r ? { shape: r.width / r.height, stamp: s?.getAttribute('aria-label') ?? null, top: s ? (s.getBoundingClientRect().top - r.top) / r.height : 1, right: s ? (r.right - s.getBoundingClientRect().right) / r.width : 1 } : null
+  })
+  if (!seen) return ['postcard: none']
+  return [seen.shape < 1.3 && `postcard: ${seen.shape.toFixed(2)} wide for its height`, !(seen.stamp && seen.top < 0.2 && seen.right < 0.2) && 'postcard: no issue stamp in its top right corner', coverStamp && seen.stamp !== coverStamp && `postcard: its stamp is "${seen.stamp}", the cover's "${coverStamp}"`].filter(Boolean)
+}
 
 // Every turn of the walk, watched on every painted frame (the 13 Dec audit): the text layers on the page (each page
 // turning, and a lead-in page of a section's name, where one is drawn) with how visible each is (its opacity times its
@@ -563,7 +610,7 @@ try {
     await watchTurns()
     const seen = []
     const tagOn = [], cutLights = [], clippedWords = [], saidAgain = [], creditCut = [], faint = [], bands = []
-    const issues = [], empty = [], twice = [], cut = [], sums = [], uneven = [], nothing = [], lastYear = [], small = [], tiny = [], counted = [], seenShort = [], split = []
+    const issues = [], empty = [], twice = [], cut = [], sums = [], uneven = [], nothing = [], lastYear = [], small = [], tiny = [], counted = [], seenShort = [], objects = []
     const painted = {}
     let letter = ''
     let hours = null, days = null
@@ -604,7 +651,9 @@ try {
       tiny.push(...page.tiny.slice(0, 3).map((one) => `${kind}: ${one}`))
       counted.push(...page.aiCounts.map((n) => `${kind}: Hal AI says ${n}`))
       if (page.seenShort) seenShort.push(page.seenShort)
-      split.push(...page.split.map((w) => `${kind}: ${w}`))
+      if (kind === 'intro') objects.push(...await coverAsDrawn(period))
+      if (kind === 'pictures') objects.push(...await pileAsDrawn())
+      if (kind === 'letter') objects.push(...await cardAsDrawn())
       if (page.fit < 0.7) small.push(`${kind} ${page.fit.toFixed(2)}`)
       if (page.tagOver > 0.5) tagOn.push(`${kind} ${page.tagOver.toFixed(1)}px`)
       // The backgrounds the owner cut are drawn on no page (15 Dec: "irridascence and ferrofluid backgrounds can be deleted").
@@ -655,7 +704,7 @@ try {
     check(`${period}: no words smaller than the page's labels (reading-sheets kind 19)`, !tiny.length, JSON.stringify(tiny.slice(0, 8)))
     check(`${period}: Hal AI's read gives no count the page does not`, !counted.length, JSON.stringify(counted))
     check(`${period}: the Seen page lists as many pictures as it says`, !seenShort.length, JSON.stringify(seenShort))
-    check(`${period}: no film label splits a word over two lines`, !split.length, JSON.stringify(split.slice(0, 6)))
+    check(`${period} (${LOOK}, ${WIDTH}px): the cover is the issue's printed thing, what you saw a pile gone through by hand, the note a postcard with the issue's stamp`, seen.includes('intro') && !objects.length, JSON.stringify(objects))
     check(`${period}: no page's type set down to its smallest to make room`, !small.length, JSON.stringify(small))
     check(`${period}: nobody is named twice as their own work ("Jane Eyre, Jane Eyre")`, !twice.length, JSON.stringify(twice.slice(0, 4)))
     check(`${period}: the contents and your own ruled lines are whole, none cut with "…"`, !cut.length, JSON.stringify(cut))

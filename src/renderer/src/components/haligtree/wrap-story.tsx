@@ -44,8 +44,8 @@ import { MOOD_INK, MOOD_WORD, type Mood } from './mood'
 import { SKY_WORD, SkyMark } from './sky'
 import type { DaySky } from '../../../../main/sky'
 import { PRESS, PressInk } from './ink'
-import { Cover, COVER_SHARE, type Issue } from './digest-prints'
-import { DAY_SMALL, DayGrid, DayMark, FilmStrip, freshPaintings, Struck, HabitDots, Held, HourDots, MonoCard, Painting, paintingFor, Receipt, WordBars, MonthSheet, SeriesStamp, Shelf, StampSheet, ThemeCountdown, Timeline, TornCalendar } from './wrap-series'
+import { Cover, COVER_SHARE, PrintPile, type Issue } from './digest-prints'
+import { DAY_SMALL, DayGrid, DayMark, freshPaintings, Struck, HabitDots, Held, HourDots, MonoCard, Painting, paintingFor, Receipt, WordBars, MonthSheet, SeriesStamp, Shelf, StampSheet, ThemeCountdown, Timeline, TornCalendar } from './wrap-series'
 
 /**
  * A week, a month or a year, wrapped: a short run of cream pages, one thing each, turning like a trailer. The lines
@@ -404,7 +404,7 @@ function picturesOf(pictures: Picture[]): Promise<Picture[]> {
     const asked = pictures.filter((one) => one.stored && one.type !== 'gem' && one.kind !== 'link' && one.kind !== 'web' && !(labels.get(nameIn(one.stored)) ?? []).some((label) => WORDY.has(label))).slice(0, 12)
     // Four at a time (each reading is a program of its own on the Mac), stopping once four fit.
     const found: Picture[] = []
-    // Up to seven: the film strip's frames (FilmStrip).
+    // Up to seven: the prints in the pile (digest-prints.tsx PrintPile).
     for (let at = 0; at < asked.length && found.length < 7; at += 4) {
       const some = asked.slice(at, at + 4)
       const read = await Promise.all(some.map((one) => window.api.imageText(one.stored!).catch(() => null)))
@@ -1037,11 +1037,12 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   // Held while the pointer is pressed on the page or rests on the foot's
   // controls, or by P; ← → and the side arrows still step and start the clock again. Reduce motion: no turning by itself.
   const auto = !still()
-  const [held, setHeld] = useState({ press: false, foot: false, key: false })
-  const holding = held.press || held.foot || held.key
+  const [held, setHeld] = useState({ press: false, foot: false, key: false, pile: false })
+  const holding = held.press || held.foot || held.key || held.pile
   const [clock, setClock] = useState<{ at: number; total: number } | null>(null)
   useEffect(() => {
     setClock(null)
+    setHeld((was) => (was.pile ? { ...was, pile: false } : was))
     // Never before the arrival has ended and the page is up (`arrived`): the first page's clock starts at its rest.
     if (!auto || !arrived || !kinds.length || at === last || kinds[at] === 'next' || stage === 'room') return
     // Measured once the page has come to rest, so its own words are on it.
@@ -1088,6 +1089,8 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
       // pressing shift enter but instead creating description box, it iss paginating through the wrapped").
       const field = event.target as HTMLElement | null
       if (field?.closest?.('input, textarea, [contenteditable="true"], [contenteditable=""]') && event.key !== 'Escape') return
+      // The pile of photographs, once it has been clicked, goes through its prints before the arrows turn the page.
+      if (field?.closest?.(`[data-wrap-own-keys~="${event.key}"]`)) return
       if ((event.key === 'Enter' || event.key === ' ') && (event.target as HTMLElement | null)?.closest?.('button')) return
       if (event.key === 'Escape') close()
       else if (['ArrowRight', ' ', 'Enter', 'l', 'j', 'PageDown'].includes(event.key)) go(at + 1)
@@ -1297,6 +1300,8 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
         style={{ background: ink.page, color: ink.ink, boxShadow: STAGE.shadow, perspective: '1400px', fontFamily: TYPE.serif, ...vars(ink), ...(grain ? {} : { '--wp-grain': 'none' }) } as CSSProperties}>
         {/* A click on the page does nothing: its drawings take their own clicks. Pages turn by ‹ › and the arrow keys. */}
         <div data-wrap-page-area className="relative z-[2] min-h-0 flex-1 overflow-hidden" style={{ background: ink.page }}
+          // Gone through by hand, the pile of photographs holds its page open.
+          onFocus={(event) => event.target.closest('[data-wrap-own-keys]') && setHeld((was) => ({ ...was, pile: true }))} onBlur={() => setHeld((was) => (was.pile ? { ...was, pile: false } : was))}
           // Pressed and held, the page holds still (as a story does under a thumb); let go, it goes on.
           onPointerDown={() => setHeld((was) => ({ ...was, press: true }))} onPointerUp={() => setHeld((was) => ({ ...was, press: false }))} onPointerLeave={() => setHeld((was) => (was.press ? { ...was, press: false } : was))}>
           {/* A turn is a hand-off (TURN): the old page's words go, then the new page comes whole, each drifting 5 px the
@@ -2007,32 +2012,8 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
         // As a graph (131, first point): the word you reach for most as the hero, the rest as bars under it.
         b: <div data-wrap-words className="my-auto"><WordBars words={b.used} at={accent} /></div>
       })
-    case 'pictures': {
-      const n = f.pictures.length
-      // What each is, by its own name, never a line of a note (the 3 Dec run: "Includes i dont think you should add…").
-      const named = f.pictures.slice(0, 5).map((one) => ({ ...one, name: one.title.replace(/\.[a-z0-9]+$/i, '').trim() })).filter((one) => one.name.length > 1 && one.name.length <= 60)
-      return sheet({
-        ratio: '0.9fr 1.1fr',
-        a: <>
-          {/* The running head names the section ("What you saw"); the heading says what this span holds, so the page
-              never says its name twice (the 14 Dec run). */}
-          <Heading lead title={`${n === 1 ? 'One picture' : `${num(n)} pictures`} of your own`} note={`Photographs and paintings you kept ${spanWord(f)}, never a screenshot or a website's picture.${n > 3 ? ' Click the film to wind it on.' : ''}`} wash={WASH.rose} />
-          {named.length > 0 && <ol data-wrap-print-names className="m-0 mt-[1.6em] list-none border-t p-0" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 25%, transparent)' }}>
-            {named.map((one) => (
-              <li key={one.id} className="flex items-baseline gap-[0.8em] border-b py-[0.45em]" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 12%, transparent)' }}>
-                <span className="w-[4.8em] shrink-0 tabular-nums whitespace-nowrap" style={{ ...ROLE.label, color: 'var(--wp-red)' }}>{one.at ? dayjs(one.at).format('D MMM') : ''}</span>
-                <span className="min-w-0 flex-1 truncate italic" style={ROLE.body}>{one.name}</span>
-              </li>
-            ))}
-            {/* The rest said, so the list adds up to the count above it ("6 of the pictures" over 5 names, the 13 Dec walk). */}
-            {n > named.length && <li data-wrap-print-more className="py-[0.45em]" style={{ ...ROLE.small, color: 'var(--wp-quiet)' }}>and {num(n - named.length)} more on the film</li>}
-          </ol>}
-        </>,
-        // Under the list, a painting at the column's foot, and the film larger, so the page is used top to bottom (the 13 Dec walk).
-        drawing: ink(`seen:${f.from}`, 'w-[78%]'),
-        b: <div data-wrap-prints className="my-auto text-[1.5em]"><FilmStrip pictures={f.pictures.map((one) => ({ src: one.stored ?? one.src, title: one.title, id: one.id }))} mark={dayjs(f.from).format('MMM YYYY').toUpperCase()} at={accent} /></div>
-      })
-    }
+    case 'pictures':
+      return <Pictures f={f} sheet={sheet} at={accent} />
     case 'journal': {
       const j = b.journal
       const read = j.insight
@@ -2640,6 +2621,39 @@ function SpanBook({ period, seed }: { period: Period; seed: number | undefined }
       </div>
     </div>
   )
+}
+
+/**
+ * What you saw: the pile of prints and the list of what is in it, which is also its index: the print on top is the one
+ * lit, and a name pressed brings its print up (digest-prints.tsx).
+ */
+function Pictures({ f, sheet, at }: { f: Facts; sheet: (props: Omit<SheetProps, 'head' | 'date' | 'tab'>) => React.JSX.Element; at?: number }): React.JSX.Element {
+  const n = f.pictures.length
+  const [order, setOrder] = useState(() => f.pictures.map((_, i) => i))
+  // What each is, by its own name, never a line of a note (the 3 Dec run: "Includes i dont think you should add…").
+  const named = f.pictures.map((one, place) => ({ ...one, place, name: one.title.replace(/\.[a-z0-9]+$/i, '').trim() })).slice(0, 7).filter((one) => one.name.length > 1 && one.name.length <= 60)
+  return sheet({
+    ratio: '0.9fr 1.35fr',
+    a: <>
+      {/* The running head names the section ("What you saw"); the heading says what this span holds, so the page never
+          says its name twice (the 14 Dec run). */}
+      <Heading lead title={`${n === 1 ? 'One picture' : `${num(n)} pictures`} of your own`} note={`Photographs and paintings you kept ${spanWord(f)}, never a screenshot or a website's picture.${n > 1 ? ' Click the pile to lift the top one off.' : ''}`} wash={WASH.rose} />
+      {named.length > 0 && <ol data-wrap-print-names className="m-0 mt-[1.6em] list-none border-t p-0" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 25%, transparent)' }}>
+        {named.map((one) => (
+          <li key={one.id} className="border-b" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 12%, transparent)' }}>
+            <button type="button" data-wrap-print-name={one.id} aria-current={order[0] === one.place} disabled={n === 1} onClick={() => order[0] !== one.place && setOrder([...order.slice(order.indexOf(one.place)), ...order.slice(0, order.indexOf(one.place))])}
+              className="flex w-full cursor-pointer items-baseline gap-[0.8em] py-[0.45em] text-left transition-opacity duration-200 outline-none hover:opacity-100 focus-visible:underline disabled:cursor-default" style={{ opacity: order[0] === one.place ? 1 : 0.72 }}>
+              <span className="w-[4.8em] shrink-0 tabular-nums whitespace-nowrap" style={{ ...ROLE.label, color: 'var(--wp-red)' }}>{one.at ? dayjs(one.at).format('D MMM') : ''}</span>
+              <span className="line-clamp-2 min-w-0 flex-1 italic" style={{ ...ROLE.body, fontWeight: order[0] === one.place ? 600 : 400 }}>{one.name}</span>
+            </button>
+          </li>
+        ))}
+        {/* The rest said, so the list adds up to the count above it ("6 of the pictures" over 5 names, the 13 Dec walk). */}
+        {n > named.length && <li data-wrap-print-more className="py-[0.45em]" style={{ ...ROLE.small, color: 'var(--wp-quiet)' }}>and {num(n - named.length)} more in the pile</li>}
+      </ol>}
+    </>,
+    b: <div data-wrap-prints className="my-auto mx-auto w-full max-w-[34em]"><PrintPile pictures={f.pictures.map((one) => ({ src: one.stored ?? one.src, title: one.title, id: one.id }))} order={order} onOrder={setOrder} at={at} /></div>
+  })
 }
 
 /** The journal's first and last lines by their days, for the torn calendar's lines under its days. */
