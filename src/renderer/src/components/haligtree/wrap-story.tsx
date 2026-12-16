@@ -39,12 +39,13 @@ import { pictureOfElement } from '@/lib/offscreen-picture'
 import { pictureName } from '@/lib/picture-name'
 import { useCornerDock } from '@/lib/layer-watch'
 import { WrapStamp, WrapTicket } from './wrap-stamp'
-import { H as CARD_H, PlaneRun, PostcardFace, W as CARD_W, type Run } from './postcard'
+import { CARD_SHADOW, H as CARD_H, PlaneRun, PostcardFace, W as CARD_W, type Run } from './postcard'
 import { Postmark } from './memory-postcard'
 import { MOOD_INK, MOOD_WORD, type Mood } from './mood'
 import { SKY_WORD, SkyMark } from './sky'
 import type { DaySky } from '../../../../main/sky'
 import { PRESS, PressInk } from './ink'
+import type { Issue } from './digest-prints'
 import { DAY_SMALL, DayGrid, DayMark, FilmStrip, freshPaintings, Struck, HabitDots, Held, HourDots, MonoCard, Painting, paintingFor, Receipt, WordBars, MonthSheet, SeriesCassette, SeriesStamp, Shelf, StampSheet, ThemeCountdown, Timeline, TornCalendar } from './wrap-series'
 
 /**
@@ -716,7 +717,7 @@ function FutureLetter({ f }: { f: Facts }): React.JSX.Element {
     if (sending.current || sent) return
     if (!body) return chime('nope')
     sending.current = true
-    const id = await haligtree.writeFutureNote(body, arrives).catch(() => null)
+    const id = await haligtree.writeFutureNote(body, arrives, issue).catch(() => null)
     if (!id) return (sending.current = false, chime('nope'), void toast('The postcard was not saved: try again'))
     const one = { id, body, at: new Date().toISOString() }
     sentFrom.set(key, one)
@@ -734,30 +735,32 @@ function FutureLetter({ f }: { f: Facts }): React.JSX.Element {
   }
   const another = (): void => (chime('tap'), sentFrom.delete(key), (sending.current = false), setText(''), setSent(null), setRun(null), setLanded(false))
   const ticks = Array.from({ length: 15 }, (_, n) => n)
-  const paper = (body: ReactNode): React.JSX.Element => <PostcardFace day={sent ? dayKey(sent.at) : today}>{body}</PostcardFace>
+  const picture = f.pictures[0]
+  const issue: Issue = { period: f.period, from: f.from, picture: picture && { src: picture.stored ?? picture.src, title: picture.title } }
+  const paper = (body: ReactNode): React.JSX.Element => <PostcardFace day={sent ? dayKey(sent.at) : today} lands={arrives} issue={issue}>{body}</PostcardFace>
   const typed = (body: string): React.JSX.Element => <p data-letter-text className="m-0 text-pretty break-words whitespace-pre-wrap">{body}</p>
   return (
     <div ref={box} data-letter={sent ? 'sent' : 'writing'} className="relative flex min-h-0 flex-1 flex-col">
-      <div className="grid min-h-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-[2.6em]">
+      <div className="flex min-h-0 flex-1 flex-col items-start justify-center gap-[1.6em] @2xl:flex-row @2xl:items-center @2xl:gap-[2.4em]">
         <div ref={slot} data-letter-card className="relative shrink-0" style={{ fontSize: '0.92em', width: `${CARD_W}em`, height: `${CARD_H}em` }}>
           {!sent && (
-            <div className="absolute inset-0" style={{ boxShadow: '0 1px 2px rgb(0 0 0 / 0.14), 0 14px 30px -12px rgb(0 0 0 / 0.38)' }}>
+            <div className="absolute inset-0" style={CARD_SHADOW}>
               {paper(
                 <textarea data-letter-field value={text} autoFocus maxLength={CARD_MOST} onChange={(event) => setText(event.target.value)}
                   onKeyDown={(event) => (event.metaKey || event.ctrlKey) && event.key === 'Enter' && (event.preventDefault(), void send())}
                   placeholder={`Dear ${whose},`} aria-label={`A postcard to ${whose}`}
-                  className="block h-full w-full resize-none overflow-hidden border-0 bg-transparent p-0 outline-none placeholder:opacity-60" style={{ font: 'inherit', lineHeight: 'inherit', color: 'inherit' }} />
+                  className="block h-full w-full resize-none overflow-hidden border-0 bg-transparent p-0 outline-none placeholder:opacity-75" style={{ font: 'inherit', lineHeight: 'inherit', color: 'inherit' }} />
               )}
             </div>
           )}
           {/* On its way, the card is the plane; landed, its postmark is struck where it lay: it was posted. */}
           {sent && landed && (
             <div aria-hidden data-letter-posted className="absolute inset-0 grid animate-in place-items-center duration-500 fade-in" style={{ transform: 'rotate(-7deg)' }}>
-              <Postmark at={dayKey(sent.at)} color="var(--wp-red)" className="w-full" />
+              <Postmark at={dayKey(sent.at)} color="var(--wp-red)" className="w-[55%]" />
             </div>
           )}
         </div>
-        <div className="min-w-0">
+        <div className="min-w-0 @2xl:flex-1">
           {sent ? (
             <>
               <Heading title="On its way" note={<>It lands at the top of Home on {lands}, with the day you wrote it, {dayjs(sent.at).format('D MMMM')}.</>} />
