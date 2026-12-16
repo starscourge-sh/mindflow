@@ -3,7 +3,7 @@ import { labelFor, pageAndCount } from "./pdf-labels"
 import { call } from "@/lib/haligtree"
 import type { PdfCover } from "./pdf-cover"
 import { Grows } from "@/components/haligtree/ui"
-import { plural } from '../../../../main/dates'
+import { lengthOf } from "@/lib/book-length"
 
 /** What the library knows of a book: the reader's Details and the shelf's panel both show it. */
 export type Book = { src: string; name: string; title: string; author: string; pages: number | null; page: number | null; /** The page its ribbon lies on, laid by hand: where it opens. */ ribbon?: number | null; readAt: string | null; addedAt: string; highlights: number; gems: number; bytes: number | null; /** At your pace, the day you finish it (main/pace.ts); null until two days of reading say. */ finishBy?: string | null; /** How many notes and gems hold it (main/find-files.ts). */ held?: number }
@@ -28,8 +28,8 @@ const day = (iso: string | null): string => (iso ? new Date(iso).toLocaleDateStr
  * it moves as it draws; a book with no cover gets a plain one in the theme's
  * own tone, its title on it, never a broken picture.
  */
-export function BookHead({ cover, title, author, pages, bytes, src }: { cover: PdfCover | null | undefined; title: string; author?: string; pages?: number | null; bytes?: number | null; /** Its file, to say what kind of book it is. */ src?: string }): React.JSX.Element {
-  const what = [src && /\.epub$/i.test(src) ? "EPUB" : "PDF", pages ? plural(pages, "page") : null, bytes ? sizeOf(bytes) : null].filter(Boolean).join(" · ")
+export function BookHead({ cover, title, author, pages, chapters, bytes, src }: { cover: PdfCover | null | undefined; title: string; author?: string; pages?: number | null; /** An EPUB's chapters, its one steady length. */ chapters?: number | null; bytes?: number | null; /** Its file, to say what kind of book it is. */ src?: string }): React.JSX.Element {
+  const what = [src && /\.epub$/i.test(src) ? "EPUB" : "PDF", lengthOf(!!src && /\.epub$/i.test(src), pages, chapters), bytes ? sizeOf(bytes) : null].filter(Boolean).join(" · ")
   return (
     <div className="book-head" data-book-head>
       <span className="book-head-cover" style={{ aspectRatio: cover?.aspect ?? 3 / 4 }} data-cover={cover?.image ? "image" : cover === null ? "drawn" : "waiting"}>
@@ -47,18 +47,20 @@ export function BookHead({ cover, title, author, pages, bytes, src }: { cover: P
  * "Information", as Finder's pane has it: when it came, when it was last
  * opened and where, what you kept from it; "Show more" for the rest.
  */
-export function BookInfo({ one, linked }: { one: Book; linked: number }): React.JSX.Element {
+export function BookInfo({ one, linked, chapters }: { one: Book; linked: number; /** An EPUB's chapters. */ chapters?: number | null }): React.JSX.Element {
   const [more, setMore] = useState(false)
+  const epub = /\.epub$/i.test(one.src)
   const rows: [string, string][] = [
     ["Added", day(one.addedAt)],
     ["Last opened", day(one.readAt)],
-    ["Last page read", one.page ? (one.pages ? pageAndCount(one.src, one.page, one.pages) : `p. ${labelFor(one.src, one.page)}`) : "Not yet"],
+    // An EPUB's pages are screens, so its place is how far through the book it is.
+    epub ? ["Read so far", one.page && one.pages ? `${Math.round((one.page / one.pages) * 100)}%` : "Not yet"] : ["Last page read", one.page ? (one.pages ? pageAndCount(one.src, one.page, one.pages) : `p. ${labelFor(one.src, one.page)}`) : "Not yet"],
     ...(one.finishBy ? [["Your pace", paceLine(one).replace(/^done/, "Done")] as [string, string]] : []),
     ["Highlights", one.highlights ? one.highlights.toLocaleString() : "None"],
     ["Gems from it", one.gems ? one.gems.toLocaleString() : "None"],
   ]
   const rest: [string, string][] = [
-    ["Pages", one.pages ? one.pages.toLocaleString() : "Not counted yet"],
+    epub ? ["Chapters", chapters ? chapters.toLocaleString() : "Not counted yet"] : ["Pages", one.pages ? one.pages.toLocaleString() : "Not counted yet"],
     ["In your notes", linked ? linked.toLocaleString() : "None"],
     ["Size", one.bytes ? sizeOf(one.bytes) : "Not found"],
   ]

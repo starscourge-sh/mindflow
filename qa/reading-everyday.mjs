@@ -97,6 +97,11 @@ try {
   const faces = [...seenFaces.values()]
   const meditations = faces.find((one) => one.title === 'Meditations')
   const blank = faces.filter((one) => one.cover !== 'image' && (one.cover !== 'made' || one.white || !one.words.includes(one.title) || one.tall < 40))
+  // The three books added for their pictures (16 Dec) each show their edition's real cover, a picture, not a made one.
+  const added = ['Peter and Wendy', 'Snowdrop and Other Tales', 'Stories from the Arabian Nights'].map((title) => faces.find((one) => one.title === title))
+  // Little Nemo, a scanned comic the site shows open in the reader, stands there too, its first Sunday page as its cover.
+  added.push(faces.find((one) => one.title === 'Little Nemo in Slumberland, 1905'))
+  check('Peter and Wendy, Snowdrop and Other Tales, the Arabian Nights and Little Nemo stand on the shelf with their real cover pictures', added.every((one) => one?.cover === 'image'), JSON.stringify(added.map((one) => one && { title: one.title, cover: one.cover })))
   check('every cover on the shelf is drawn: its picture, or for a book with none (Meditations) its title and author on a coloured cloth, never a white card', faces.length > 3 && meditations?.cover === 'made' && meditations.words.includes(meditations.by) && /Aurelius/.test(meditations.by) && blank.length === 0, JSON.stringify({ meditations, blank }))
   await wait(800)
 
@@ -224,6 +229,103 @@ try {
   const field = h.getByLabel('Find by title or author')
   if (((await field.inputValue().catch(() => '')) ?? '') !== '') { await field.click(); await h.keyboard.press('Escape') }
   check('with the search gone every book is back', await waitFor(() => count('[data-reading-book]').then((n) => n > 1)))
+
+  // 5c. The sandbox's books are whole books (the owner, 16 Dec, of Gatsby at "p. 1 of 2", "chapter 1 of 1": "are these
+  // books really just one page???"). Gatsby, picked among the covers: its panel's strip has a mark for each of its nine
+  // chapters and its head says so, never the reader's screens as pages; the reader lays out more than 100 pages. Then two
+  // fingers back, as the trackpad sends them: from a later page to the first, and at the first back to Books with the
+  // app's own glide; and the same again after coming back in (the owner: "it work once then stopped").
+  {
+    const gatsby = h.locator('[data-reading-book]', { hasText: 'The Great Gatsby' }).first()
+    const gatsbySrc = await gatsby.getAttribute('data-reading-book')
+    await gatsby.click()
+    const stripSays = () => h.evaluate((src) => document.querySelector(`[data-reading-panel="${src}"] [data-page-bar] [role=img]`)?.getAttribute('aria-label') ?? '', gatsbySrc)
+    check('Gatsby\'s panel strip has a mark for each of its nine chapters', await waitFor(() => stripSays().then((said) => /^(Chapter \d+ of 9|9 chapters)$/.test(said)), 15000), await stripSays())
+    await shot('gatsby-panel')
+    const natural = await h.evaluate(() => window.api.naturalScrolling())
+    // Fingers to the right, back: with natural scrolling (the Mac's default) the wheel's deltas run against them.
+    const BACK = natural ? -12 : 12
+    const ofPages = () => h.evaluate(() => /p\. ([\d,]+)(?:\D[\d,]+)? of ([\d,]+)/.exec(document.querySelector('.pdf-reader-bar .pdf-reader-of')?.textContent ?? '')?.slice(1).map((one) => Number(one.replace(/,/g, ''))) ?? [0, 0])
+    const swipe = async (dx) => {
+      const box = await h.locator('[data-epub-pages]').boundingBox()
+      await h.evaluate(() => window.dispatchEvent(new CustomEvent('haligtree:swipe-phase', { detail: 'began' })))
+      for (let n = 0; n < 16; n++) {
+        await h.evaluate(([x, y, dx]) => document.elementFromPoint(x, y)?.closest('[data-epub-pages]')?.dispatchEvent(new WheelEvent('wheel', { deltaX: dx, bubbles: true })), [box.x + box.width / 2, box.y + box.height / 2, dx])
+        await wait(16)
+      }
+      await h.evaluate(() => window.dispatchEvent(new CustomEvent('haligtree:swipe-phase', { detail: 'ended' })))
+      await wait(700)
+    }
+    // Back at Books after a swipe back; if the swipe did nothing, the person leaves by ⌘[ (Back), so the walk goes on.
+    const swipedBack = async (what) => {
+      const back = await waitFor(() => onPage().then(async (on) => on && (await count('[data-epub-reader]')) === 0), 5000)
+      check(what, back)
+      if (!back) (await h.keyboard.press('Meta+['), await waitFor(onPage, 5000))
+    }
+    const layout = async (button) => {
+      await h.locator('[data-reading-settings]').click()
+      await h.locator(button).click()
+      // Closed by its own button again, as a person does: Esc in the reader is the reader's.
+      await h.locator('[data-reading-settings]').click()
+      await wait(800)
+    }
+    // The reader starts scrolled (the owner reads it so): a sideways swipe has no page to turn there, so it is the
+    // app's, back to Books. It was dropped, and a swipe back did nothing at all (16 Dec). Twice, as the owner found it
+    // worked once and then stopped.
+    for (const round of [1, 2]) {
+      await h.locator('[data-reading-read]').click()
+      const laid = await waitFor(() => ofPages().then(([, of]) => of > 0), 20000)
+      const [first, of] = await ofPages()
+      if (round === 1) check('Gatsby opens in the reader as a whole book: more than 100 pages', laid && of > 100, `p. ${first} of ${of}`)
+      if (round === 2) {
+        // Turned a page at a time instead, two swipes on turn two pages and two back return to the first, and one more
+        // back, with no page before it, goes back to Books.
+        await layout('[data-reading-pages="1"]')
+        await swipe(-BACK)
+        await swipe(-BACK)
+        const later = await waitFor(() => ofPages().then(([p]) => p > first), 4000)
+        await shot('gatsby-reader-pages')
+        await swipe(BACK)
+        await swipe(BACK)
+        const backAt = (await ofPages())[0]
+        check('a page at a time: two swipes on, then two back, land on the first page', later && backAt === first, `p. ${backAt}, first ${first}`)
+        await swipe(BACK)
+        await swipedBack('a page at a time: a swipe back on the first page goes back to Books')
+        // Scrolled again, as the reader starts, for the rest of the walk.
+        await h.locator('[data-reading-read]').click()
+        await waitFor(() => ofPages().then(([, of]) => of > 0), 20000)
+        await layout('[data-reading-scroll]')
+      }
+      await swipe(BACK)
+      await swipedBack(`round ${round}: scrolled, a swipe back goes back to Books`)
+      await shot(`gatsby-back-${round}`)
+    }
+
+    // 5d. Books with pictures (the owner, 16 Dec: "i want books with good looking covers and preferably images in the
+    // notes. thats why i like that alice book too"). Alice opens on its first chapter with Tenniel's pictures in it, each
+    // drawn (loaded, not a broken box), and a swipe back on its first page returns to Books.
+    // Found as a person finds one book among many: typed into the page's search (the shelf draws only the covers in view).
+    await h.locator('[data-reading-page]').locator('xpath=ancestor::section[1]').locator('[data-list-search]').first().click()
+    await h.keyboard.type('alice', { delay: 50 })
+    const alice = h.locator('[data-reading-book]', { hasText: 'Alice' }).first()
+    await waitFor(() => alice.count().then((n) => n === 1))
+    await alice.click()
+    await h.locator('[data-reading-read]').click()
+    await waitFor(() => ofPages().then(([, of]) => of > 0), 20000)
+    const pictures = async () => {
+      for (const frame of h.frames()) {
+        const seen = await frame.evaluate(() => ({ head: document.querySelector('h1')?.textContent ?? '', drawn: [...document.querySelectorAll('figure img')].filter((img) => img.complete && img.naturalWidth > 0).length, all: document.querySelectorAll('figure img').length })).catch(() => null)
+        if (seen && /^Chapter I\. /.test(seen.head)) return seen
+      }
+      return null
+    }
+    check('Alice opens on chapter 1 with at least one of its pictures drawn in it', await waitFor(() => pictures().then((seen) => !!seen && seen.drawn > 0), 15000), JSON.stringify(await pictures()))
+    await shot('alice-pictures')
+    await swipe(BACK)
+    await swipedBack('a swipe back on Alice\'s first page goes back to Books')
+    const search = h.getByLabel('Find by title or author')
+    if (((await search.inputValue().catch(() => '')) ?? '') !== '') { await search.click(); await h.keyboard.press('Escape') }
+  }
 
   // 6. Makes a collection where the collections are: the "+" beside My Collections in the list, a name, Enter.
   await h.locator('[data-reading-filters] [data-reading-new-collection]').click()

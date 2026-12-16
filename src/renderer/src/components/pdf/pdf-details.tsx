@@ -88,7 +88,7 @@ export function ReadDetails({ src, name, cover, title, author, pages, page, ribb
     <div ref={frame} className="read-details-frame">
     <aside className="read-details book-panel" aria-label="Details">
       <div className="book-panel-head">
-        <BookHead src={src} cover={cover} title={title} author={author} pages={pages} bytes={book?.bytes ?? pdfBytes(src)} />
+        <BookHead src={src} cover={cover} title={title} author={author} pages={pages} chapters={epubParts?.length} bytes={book?.bytes ?? pdfBytes(src)} />
         {/* An EPUB's pages are its reader's own count, with no picture to show: its strip is a stroke a chapter, as the Books page draws it. */}
         {epub ? (epubParts?.length ? <PageBar src={src} name={name} pages={epubParts.length} page={chapterOf(epubParts, at)} cited={[]} marks={marks.flatMap((mark) => (mark.cfi ? [{ page: chapterOf(epubParts, mark.cfi), color: mark.color }] : []))} chapters={epubParts} /> : null)
           : pages ? <PageBar src={src} name={name} pages={pages} page={page} ribbon={ribbon} cited={cited} marks={marks} onPage={onPage} /> : null}
@@ -179,7 +179,7 @@ export function ReadDetails({ src, name, cover, title, author, pages, page, ribb
       </section>
       {/* Open now, so opened now: "Last opened: Not yet" beside the book's own pages was untrue. */}
       {/* The page you are on now, as the head says: the library's own row is read once and holds the page the book opened on. */}
-      {book && <BookInfo one={{ ...book, readAt: openedAt, page: page ?? book.page, pages: pages ?? book.pages }} linked={inNotes(cited).length} />}
+      {book && <BookInfo one={{ ...book, readAt: openedAt, page: page ?? book.page, pages: pages ?? book.pages }} linked={inNotes(cited).length} chapters={epubParts?.length} />}
       </div>
     </aside>
     <BackToTop target={box} />
