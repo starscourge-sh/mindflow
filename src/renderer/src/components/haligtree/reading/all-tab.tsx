@@ -137,8 +137,8 @@ function Filters({ books, collections, filter, onFilter }: { books: Shelved[]; c
                     className="h-7 w-full min-w-0 rounded-md bg-accent/60 px-2 text-control text-foreground outline-none" />
                 </div>
               ) : !collections.length ? (
-                <button type="button" onClick={start} className="flex h-7 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-control text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground">
-                  <Plus className="size-3.5 shrink-0" />Make the first
+                <button type="button" onClick={start} data-reading-first-collection className="flex h-7 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-control text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground">
+                  <Plus className="size-3.5 shrink-0" />New collection
                 </button>
               ) : null}
             </Branches>

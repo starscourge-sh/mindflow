@@ -632,7 +632,31 @@ try {
   // half of a split: "why are the books briefly blown out of size").
   await h.keyboard.press('Escape')
   await h.evaluate(() => document.activeElement?.blur?.())
+  // The half Books was in, from the press on: once at its new width its covers are drawn at their size in that frame and
+  // every one after, never laid out three across, then two, then grown back as its room glided (the owner, 16 Dec:
+  // "books still get blown out of proportion briefly, when splitting").
+  await h.evaluate(() => {
+    window.__stayFrames = []
+    let left = 120
+    // Read just after each frame is painted (a task queued from the frame's own callback), so a state laid out inside a
+    // frame and put right before its paint, never seen, is not counted.
+    const step = () => setTimeout(() => {
+      const pane = document.querySelector('[data-split-area] [data-pane]')
+      const side = pane?.querySelector('[data-reading-page] .reading-side')
+      const cover = pane?.querySelector('[data-reading-cover]')
+      if (side && cover) window.__stayFrames.push({ side: side.clientWidth, cover: Math.round(cover.getBoundingClientRect().width) })
+      if (--left > 0) requestAnimationFrame(step)
+    }, 0)
+    requestAnimationFrame(step)
+  })
+  await wait(150)
   await h.keyboard.press('Alt+Meta+Backslash')
+  await wait(2200)
+  const stay = await h.evaluate(() => window.__stayFrames)
+  const last = stay.at(-1)
+  const halved = stay.filter((one) => last && one.side === last.side)
+  const swings = halved.filter((one) => Math.abs(one.cover - last.cover) > 2)
+  check('Splitting beside Books: its half lays its covers out at their new size at once, the same in every frame', !!last && stay[0]?.side > last.side && halved.length > 5 && swings.length === 0, JSON.stringify({ frames: stay.length, at: halved.length, last, swings: swings.slice(0, 6) }))
   const panes = () => h.evaluate(() => document.querySelectorAll('[data-split-area] [data-pane]').length)
   const split = await waitFor(() => panes().then((n) => n === 2), 5000)
   // The new half, in front, is the last: only it is read, as the other half's Books stays as it was.
