@@ -180,6 +180,17 @@ screen in the app, use its parts, and add the new part here in the same change.
 - Every real wait (an import, an export, a search, a preview) is the dotted 20px orb with shimmering words beside it, and a
   "Stop" after them where the job can be given up. A wait of a blink gets nothing. Never grey bars
   (`test/no-grey-bars.test.ts`).
+- Every orb also turns the window's edge light (below), so a wait shows even when the orb is out of sight.
+
+### The window's edge light (`beam`, `components/haligtree/beam.tsx`)
+- The app's one wordless signal: a light that travels round the window's edge. A wait (`working(promise)`,
+  `useWorking(busy)`, `startWorking()`, main's own work over `work:busy`) turns it slowly and faint for as long as the
+  work lasts, after 250 ms so quick work never flickers it. An answer (`beam(tone)`) sends it once round in the toast's
+  colour: green done, blue news, amber careful, red not done, warm orange a timer.
+- Done by a key, or while paper crumples on screen, a plain done or news sends no sweep (the sound and toast say it); a
+  failure always does. A voice note recording makes the whole edge breathe soft red. Nothing at rest, and nothing with
+  Motion off or Reduce motion on (`beam.css`).
+- Use it with a notice, never instead of one: the edge says "something happened", the toast says what.
 
 ### Lists and rows
 - Long lists use `VirtualList` (`ui.tsx:2942`: `estimate` 48px, rows `pb-0.5`); rows you can reorder use `SortableList`
