@@ -1,9 +1,10 @@
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { animate, motion, useMotionValue } from 'motion/react'
+import { AnimatePresence, animate, motion, useMotionValue } from 'motion/react'
 import { EASE, still } from '@/lib/motion'
 import { chime } from '@/lib/sound'
 import { useSurface } from '@/lib/use-alive'
 import { useFaceFocus } from '@/lib/face-focus'
+import { useAvatar } from '@/lib/people'
 import { small as smallCopy } from '@/lib/small-picture'
 import { dayjs, dayKey, num, plural } from '../../../../main/dates'
 import mill from '@/assets/drawings/bewick/mill-and-punt.webp'
@@ -27,7 +28,7 @@ import './digest-reel.css'
 
 /**
  * Three of the digest's pages as the objects in the owner's pictures of 16 Dec (Studio/research/digest-refs-29nov,
- * 16dec-*): the days of a week as a picture reel (videos 1 and 2), the days of a month as strips of film
+ * 16dec-*): the days of a week as a picture reel (videos 1 and 2), a month's pictures as strips of film
  * (picture 3), a thought of yours in your hand over a wood engraving (picture 4), and who you met as faces round a word
  * over old paintings (video 3). Each is made of its own material under one light from the upper left, its wear seeded
  * by the span so an issue always looks the same; the dark look is a second printing on dark stock, never an inversion.
@@ -274,63 +275,72 @@ function Film({ seed, children }: { seed: string; children: ReactNode }): React.
   )
 }
 
-/** A day's date and count on its frame, over whatever the frame shows. */
-const onFrame: CSSProperties = { color: '#fff6e2', textShadow: '0 1px 2px rgb(20 6 0 / 0.95), 0 0 5px rgb(20 6 0 / 0.8)' }
-/** A frame's shape, flatter the more weeks the month has: five or six at four weeks' shape shrank every word on the page to fit. */
-const frameOf = (weeks: number): number => (weeks <= 4 ? 1.55 : weeks === 5 ? 1.85 : 2.3)
+/** A frame's shape, width over height: the wide frame of the owner's film pictures. */
+const FRAME = 1.36
+/** The fewest frames on a strip, so it always runs off both edges of the page; past the pictures it is dark stock. */
+const RUN = 6
+/** Seconds between two frames going through, and seconds one takes to. */
+const WIND = { every: 2.6, takes: 0.7 } as const
 
 /**
- * The days of a month as film, a strip a week: every day written on is a frame exposed, with a whole small picture of its
- * own (useDayPictures); one with nothing is a frame left dark; one to come, bare stock.
+ * A month's pictures as film: one or two strips of large frames running off the page's edges, wound on a frame at a time,
+ * one strip and then the other, the one that moves lit. Never a calendar: 31 small frames in rows of seven were the
+ * journal's page said again (the owner, 16 Dec: "no, this is not for a calendar"). Days with a picture of yours; only
+ * where there are fewer than four, the others written too, with an old painting.
  */
-export function DaysOnFilm({ from, to, book, pictures, heading, words, accent }: { from: string; to: string; book: { wroteOn: string[]; perDay: Record<string, number> }; pictures: Map<string, Picture>; heading: string; /** The figure, the run and the lines under the heading. */ words: ReactNode; accent?: number }): React.JSX.Element {
-  const today = dayKey()
-  const start = dayjs(from).startOf('month')
-  const lead = (start.day() + 6) % 7
-  const strips = Array.from({ length: Math.ceil((lead + start.daysInMonth()) / 7) }, (_, w) => Array.from({ length: 7 }, (_, d) => { const n = w * 7 + d - lead; return n < 0 || n >= start.daysInMonth() ? null : dayKey(start.add(n, 'day')) }))
-  const weeks = strips.length
-  const frame = frameOf(weeks)
-  // Never taller than its share of the page: the film goes by the column's width, so on a low page only the words could
-  // give, and every one of them was set at two thirds its size over empty paper (16 Dec). 4.8em: the days' names and the key.
-  const tall: CSSProperties = { aspectRatio: frame, maxHeight: `calc((100cqh - 4.8em) / ${weeks} - 2.14em)` }
-  const all = strips.flat().filter((day): day is string => !!day)
-  const written = all.filter((day) => day >= from && day <= to && book.wroteOn.includes(day))
-  const shown = useDayPictures(written, pictures, frame)
-  const bare = all.some((day) => day < today && !shown.has(day))
-  const ahead = all.some((day) => day > today)
-  const key = (kind: string, swatch: ReactNode, said: string): React.JSX.Element => <span data-day-key={kind} className="inline-flex items-center gap-[0.5em] whitespace-nowrap">{swatch}{said}</span>
-  const gate = (attrs: Record<string, string>, style: CSSProperties = {}): React.JSX.Element => <span aria-hidden className="dr-gate" style={{ width: '1.5em', height: '1.1em', ...style }} {...attrs} />
+export function MonthOnFilm({ written, pictures, heading, words, accent }: { written: string[]; pictures: Map<string, Picture>; heading: string; /** The figure and the lines beside the heading. */ words: ReactNode; accent?: number }): React.JSX.Element {
+  const yours = written.filter((day) => pictures.has(day))
+  const days = yours.length >= 4 ? yours : written
+  const shown = useDayPictures(days, pictures, FRAME)
+  const half = days.length > 6 ? Math.ceil(days.length / 2) : days.length
+  const strips = [days.slice(0, half), days.slice(half)].filter((one) => one.length).map((one) => [...one, ...Array.from({ length: Math.max(0, RUN - one.length) }, () => null)])
+  const tracks = useRef<(HTMLDivElement | null)[]>([])
+  const held = useContext(WrapHeld)
+  const wound = useRef(0)
+  const [lit, setLit] = useState(0)
+  useLiving(1.6, (_, come, dt) => {
+    if (come && !held) wound.current += dt
+    const turn = Math.floor(wound.current / WIND.every)
+    const part = Math.min(1, (wound.current - turn * WIND.every) / WIND.takes)
+    const gone = part * part * (3 - 2 * part)
+    for (const [i, track] of tracks.current.entries()) {
+      if (!track) continue
+      // The strips take turns: how many frames this one has wound on, this one's going through now.
+      const mine = Math.floor((turn + strips.length - 1 - i) / strips.length)
+      const at = mine - (come && turn > 0 && (turn - 1) % strips.length === i ? 1 - gone : 0)
+      const share = (((i % 2 ? -at : at) % strips[i].length) + strips[i].length) % strips[i].length
+      track.style.transform = `translateX(${((-share / strips[i].length) * 50).toFixed(4)}%)`
+    }
+    const now = turn > 0 ? (turn - 1) % strips.length : 0
+    if (now !== lit) setLit(now)
+  })
+  const own = days.some((day) => shown.get(day) === pictures.get(day))
   return (
-    <Page object="film" a="0.6fr" b="1.4fr" words={<><h2 className="m-0 text-balance" style={display('2.2em')}>{heading}</h2>{words}</>}>
-      <motion.div data-wrap-film-days className="dr-film-days"
-        initial={accent === undefined || still() ? false : { opacity: 0, x: 18 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.4, ease: EASE, delay: accent ?? 0 }}>
-        <div className="mb-[0.4em] grid grid-cols-7 gap-[0.3em] px-[0.5em]">{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((one) => <span key={one} className="pl-[0.3em]" style={label('0.68em', { color: 'var(--wp-quiet)', letterSpacing: '0.08em' })}>{one}</span>)}</div>
-        <div className="grid gap-y-[0.42em]">
-          {strips.map((days, row) => (
-            <Film key={row} seed={`${from}:${row}`}>
-              {days.map((day, col) => {
-                if (!day) return <span key={col} aria-hidden style={tall} />
-                const when = day > today ? 'ahead' : day === today ? 'today' : undefined
-                const picture = shown.get(day)
-                const n = book.perDay[day] ?? 0
-                return (
-                  <span key={day} data-film-day={day} data-when={when} data-written={picture ? '' : undefined} className="dr-gate" title={`${dayjs(day).format('D MMMM')}: ${picture ? `${num(n)} kept. ${picture.title}` : when === 'ahead' ? 'still to come' : 'nothing written'}`} style={tall}>
-                    {picture && <DayPicture {...picture} aspect={frame} />}
-                    <span className="absolute top-[0.16em] left-[0.36em] z-[1] tabular-nums" style={{ fontFamily: TYPE.display, fontSize: '1.05em', lineHeight: 1, ...(when === 'ahead' ? { color: '#2a0f02' } : { ...onFrame, opacity: picture ? 1 : 0.72 }), ...(when === 'today' ? { background: '#b3231d', textShadow: 'none', padding: '0.12em 0.3em 0.08em', margin: '-0.16em 0 0 -0.36em', borderBottomRightRadius: '0.35em' } : {}) }}>{dayjs(day).date()}</span>
-                    {picture && n > 0 && <span data-day-kept className="absolute right-[0.5em] bottom-[0.34em] z-[1] whitespace-nowrap tabular-nums" style={{ ...label('0.68em', { letterSpacing: '0.02em', fontWeight: 700, textTransform: 'none' }), ...onFrame }}>{num(n)} kept</span>}
-                  </span>
-                )
-              })}
-            </Film>
-          ))}
-        </div>
-        <div data-film-key className="mt-[0.7em] flex flex-wrap items-center gap-x-[1.3em] gap-y-[0.3em] text-[0.8em] leading-[1.35]" style={{ color: 'var(--wp-quiet)' }}>
-          {all.includes(today) && key('today', <span aria-hidden className="size-[0.95em]" style={{ background: '#b3231d', borderBottomRightRadius: '0.35em' }} />, 'today')}
-          {bare && key('bare', gate({}), 'nothing written')}
-          {ahead && key('ahead', gate({ 'data-when': 'ahead' }, { backgroundColor: '#c08050' }), 'still to come')}
-          {written.length > 0 && <span className="italic">{written.some((day) => shown.get(day) === pictures.get(day)) ? 'Your picture from the day, or an old painting where there was none' : 'An old painting for each day you wrote'}</span>}
-        </div>
+    <Page object="film" words={<><h2 className="m-0 text-balance" style={display('2.6em')}>{heading}</h2><div className="dr-film-said">{words}</div></>}>
+      <motion.div data-wrap-film-days={days.length} role="img" aria-label={`Pictures from ${days.map((day) => dayjs(day).format('D MMMM')).join(', ')}`} data-strips={strips.length} className="dr-film-days"
+        initial={accent === undefined || still() ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5, ease: EASE, delay: accent ?? 0 }}>
+        {strips.map((strip, i) => (
+          <div key={i} aria-hidden className="dr-film-run" data-lit={i === lit || strips.length === 1 ? '' : undefined}>
+            <div ref={(node) => void (tracks.current[i] = node)} className="dr-film-track">
+              {/* Twice over, so it winds on without an end. */}
+              {[0, 1].map((again) => (
+                <Film key={again} seed={`${days[0]}:${i}`}>
+                  {strip.map((day, n) => {
+                    const picture = day && shown.get(day)
+                    return (
+                      <span key={n} data-film-day={again ? undefined : day ?? undefined} data-written={picture ? '' : undefined} className="dr-gate" title={picture ? `${dayjs(day).format('D MMMM')}: ${picture.title}` : undefined}>
+                        {picture && <DayPicture {...picture} aspect={FRAME} />}
+                        {picture && <span className="dr-film-date">{dayjs(day).format('D MMM')}</span>}
+                      </span>
+                    )
+                  })}
+                </Film>
+              ))}
+            </div>
+          </div>
+        ))}
       </motion.div>
+      <p className="dr-film-note">{own ? (days === yours ? 'Your own pictures, by the day you kept them' : 'Your picture from the day, or an old painting where there was none') : 'An old painting for each day you wrote'}</p>
     </Page>
   )
 }
@@ -419,95 +429,116 @@ export function ThoughtOverDrawing({ thought, when, note }: { thought: { text: s
 
 /* ------------------------------------------------------------------ Faces round a word */
 
-/** Old paintings of people at peace, for the people someone met to stand before: chosen by hand, never a death, a battle or distress, and never one large face, which the word would cross. The sandbox's own, credited as its SOURCES.txt does. */
+/** Old paintings of people at peace, for the people someone met to stand before: chosen by hand, never a death, a battle or distress. The sandbox's own, credited as its SOURCES.txt does. */
 const PEOPLED = [
   { src: homer, title: 'The Apotheosis of Homer, Jean-Auguste-Dominique Ingres, 1827' },
   { src: tribute, title: 'The Tribute Money, Masaccio, c. 1425' },
   { src: primavera, title: 'Primavera, Sandro Botticelli, c. 1480' },
   { src: annunciation, title: 'Annunciation, Leonardo da Vinci, c. 1472' }
 ]
-export type Met = { name: string; how: string; /** A person, with a face; a work has its first letter. */ face: boolean }
-/** Seconds a painting stays before the next comes through it, and seconds for the faces to go once round. */
-const RINGED = { painting: 15, round: 170 } as const
+export type Met = { name: string; how: string; /** A person, with a face; a work has its first letter. */ face: boolean; /** A picture kept in the span that is theirs, by its name. */ picture?: Picture | null }
+/** The ring's clock: seconds from one face at the top to the next, and seconds the step itself takes. */
+const TICK = { every: 2.6, takes: 0.62 } as const
+/** A step as a clock's hand takes it: quick off, a hair past, and back to rest. */
+const tick = (t: number): number => (t >= 1 ? 1 : 1 - Math.exp(-6.2 * t) * Math.cos(5.4 * t) * (1 - t * t))
+
+/** What stands behind a person while they are at the top: a picture kept of theirs, a painting of their own, their portrait large, or an old painting. */
+function Behind({ one, lit, fall, onTitle }: { one: Met; lit: boolean; fall: Picture; onTitle: (title: string | null) => void }): React.JSX.Element {
+  const face = useAvatar(one.face ? one.name : null)
+  const painted = PEOPLED.find((each) => each.title.toLowerCase().includes(`, ${one.name.toLowerCase()}`))
+  const found = one.picture ?? painted
+  const src = found?.src ?? (face ? smallCopy(face, 1280) : fall.src)
+  const title = found?.title ?? (face ? null : fall.title)
+  const focus = useFaceFocus(src, 1.1)
+  useEffect(() => { if (lit) onTitle(title) }, [lit, title]) // eslint-disable-line react-hooks/exhaustive-deps
+  return <img data-behind={one.name} data-lit={lit ? '' : undefined} src={src} alt="" draggable={false} decoding="async" style={{ objectPosition: focus ?? '50% 25%' }} />
+}
 
 /**
- * Who you met, standing round the span's word before an old painting: round portraits, the nearest at the top and
- * largest, going slowly round and swelling a little as they pass it; the painting behind gives way to the next. Point
- * at a face, or reach it by key, and everything stands still while the word says who it is and how they came.
+ * Who you met, standing round one name before a picture of their own: round portraits, the one at the top three times the
+ * one at the foot. The ring goes round as a clock does, a step and a rest; whoever comes to the top is named in the
+ * middle, and the picture behind turns to theirs (the owner, 16 Dec, of the "Visionaries" video: "snapping through each
+ * like a clock"; it had drifted without a stop, over paintings that were nobody's there). Point at a face and it waits
+ * and says who they are; press one and it comes to the top.
  */
-export function FacesRound({ word, people, more, seed }: { word: string; people: Met[]; more: number; seed: string }): React.JSX.Element {
+export function FacesRound({ people, more, seed }: { people: Met[]; more: number; seed: string }): React.JSX.Element {
   const plate = useRef<HTMLDivElement>(null)
   const nodes = useRef<(HTMLButtonElement | null)[]>([])
-  const [room, setRoom] = useState({ w: 0, h: 0, em: 15 })
+  const [room, setRoom] = useState({ w: 0, h: 0 })
   const [lit, setLit] = useState<number | null>(null)
-  const [hung, setHung] = useState(0)
-  const over = useRef(false)
+  const [top, setTop] = useState(0)
+  const [credit, setCredit] = useState<string | null>(null)
   const held = useContext(WrapHeld)
-  const go = useRef({ angle: 0, pace: 1 })
-  const set = PEOPLED.map((_, i) => PEOPLED[(hashOf(seed) + i) % PEOPLED.length]).slice(0, 3)
+  const n = people.length
+  /** Steps taken, where the ring stood as this one began, how far in it is, and how long it has rested. */
+  const go = useRef({ to: 0, from: 0, part: 1, rest: 0 })
   useLayoutEffect(() => {
     const box = plate.current!
-    const read = (): void => setRoom({ w: box.clientWidth, h: box.clientHeight, em: parseFloat(getComputedStyle(box).fontSize) })
+    const read = (): void => setRoom({ w: box.clientWidth, h: box.clientHeight })
     read()
     const watch = new ResizeObserver(read)
     watch.observe(box)
     return () => watch.disconnect()
   }, [])
-  const n = people.length
   const most = Math.min(room.w, room.h)
-  const size = Math.round(Math.max(40, Math.min(132, most * (n <= 2 ? 0.34 : n <= 4 ? 0.28 : n <= 6 ? 0.235 : 0.2))))
-  const name = room.em * 0.8 * 2.4
-  const [rx, ry] = [Math.max(0, Math.min(room.w / 2 - Math.max(size / 2, room.em * 3.9) - 6, room.h * 0.62)), Math.max(0, room.h / 2 - size / 2 - name - 4)]
+  const size = Math.round(Math.max(56, Math.min(150, most * 0.225)))
+  const round = Math.max(0, Math.min(most / 2 - size / 2 - 14, most * 0.37))
   const place = (): void => {
+    const at = go.current
+    const stood = at.from + (at.to - at.from) * tick(at.part)
     for (const [i, node] of nodes.current.entries()) {
       if (!node) continue
-      const a = go.current.angle + (i / n) * Math.PI * 2
+      const a = ((stood - i) / n) * Math.PI * 2
       const near = (1 + Math.cos(a)) / 2
-      const scale = 0.66 + 0.34 * near
-      node.style.transform = `translate(${(Math.sin(a) * rx).toFixed(2)}px, ${(-Math.cos(a) * ry - name / 2).toFixed(2)}px)`
+      node.style.transform = `translate(${(Math.sin(a) * round * 1.06).toFixed(2)}px, ${(-Math.cos(a) * round).toFixed(2)}px) scale(${(0.4 + 0.6 * near ** 1.15).toFixed(4)})`
       node.style.zIndex = String(Math.round(near * 10))
-      ;(node.firstElementChild as HTMLElement).style.transform = `scale(${scale.toFixed(4)})`
-      ;(node.lastElementChild as HTMLElement).style.transform = `translateY(${((size * scale) / 2 + 5).toFixed(2)}px)`
     }
   }
   useLayoutEffect(place)
-  // Few faces sway a little to and fro; five or more go round. All of it slows to a stop when pointed at or held.
-  useLiving(1.2, (t, come, dt) => {
+  const bring = (by: number): void => {
     const at = go.current
-    at.pace += ((over.current || held ? 0 : 1) - at.pace) * Math.min(1, dt * 4)
-    if (!come || at.pace < 0.004) return
-    at.angle += dt * come * at.pace * (n >= 5 ? (Math.PI * 2) / RINGED.round : 0.03 * Math.cos(t / 5))
+    at.from += (at.to - at.from) * tick(at.part)
+    Object.assign(at, { to: at.to + by, part: still() ? 1 : 0, rest: 0 })
+    setTop(((at.to % n) + n) % n)
+  }
+  useLiving(1, (_, come, dt) => {
+    const at = go.current
+    if (at.part < 1) at.part = come ? Math.min(1, at.part + dt / TICK.takes) : 1
+    else if (come >= 1 && n > 1 && lit === null && !held && (at.rest += dt) > TICK.every - TICK.takes) return bring(1)
     place()
-    const next = Math.floor(t / RINGED.painting) % set.length
-    if (next !== hung) setHung(next)
   })
-  const who = lit === null ? null : people[lit]
-  const hush = (i: number | null): void => ((over.current = i !== null), setLit(i))
+  const who = people[lit ?? top]
+  const falls = PEOPLED.map((_, i) => PEOPLED[(hashOf(seed) + i) % PEOPLED.length])
   return (
-    <div ref={plate} className="dr-plate dr-ring" data-wrap-faces={n} style={{ minHeight: '20em' }}>
-      {set.map((one, i) => <img key={one.src} src={one.src} alt="" draggable={false} decoding="async" style={{ objectPosition: '50% 25%', filter: 'brightness(0.66) saturate(0.85)', opacity: i === hung ? 1 : 0, transition: 'opacity 2.6s cubic-bezier(0.42, 0, 0.58, 1)' }} />)}
-      <span aria-hidden className="absolute inset-0" style={{ background: 'radial-gradient(ellipse 46% 40% at 50% 50%, rgb(14 9 5 / 0.62), rgb(14 9 5 / 0.4) 45%, transparent), radial-gradient(ellipse 75% 75% at 50% 46%, transparent 50%, rgb(14 9 5 / 0.45))' }} />
+    <div ref={plate} className="dr-plate dr-ring" data-wrap-faces={n} data-top={people[top]?.name} style={{ minHeight: '20em' }}>
+      {people.map((one, i) => <Behind key={one.name} one={one} lit={i === top} fall={falls[i % falls.length]} onTitle={setCredit} />)}
+      <span aria-hidden className="dr-dusk" />
       {room.w > 0 && people.map((one, i) => (
         <button key={one.name} type="button" ref={(node) => void (nodes.current[i] = node)} data-series-met={one.name} data-up={lit === i ? '' : undefined} aria-label={`${one.name}: ${one.how}`} style={{ width: size, height: size, margin: -size / 2 }}
-          onPointerEnter={() => hush(i)} onPointerLeave={() => hush(null)} onFocus={() => hush(i)} onBlur={() => hush(null)} onClick={() => hush(i)}>
+          onPointerEnter={() => setLit(i)} onPointerLeave={() => setLit(null)} onFocus={(event) => event.currentTarget.matches(':focus-visible') && setLit(i)} onBlur={() => setLit(null)}
+          onClick={() => { const by = (((i - go.current.to) % n) + n) % n; if (by) bring(by > n / 2 ? by - n : by) }}>
           <span className="dr-face">
-            {one.face ? <Avatar name={one.name} size={Math.round(size * 0.9)} /> : (
-              <span className="dr-face" style={{ position: 'static', width: '90%', height: '90%', background: '#efe6d2', color: '#2b2622', fontFamily: TYPE.display, fontSize: size * 0.5, boxShadow: 'none' }}>{[...one.name.replace(/^(the|a|an)\s+/i, '')][0]?.toUpperCase()}</span>
+            {one.face ? <Avatar name={one.name} size={Math.round(size * 0.86)} /> : (
+              <span className="dr-face" style={{ position: 'static', width: '86%', height: '86%', background: '#efe6d2', color: '#2b2622', fontFamily: TYPE.display, fontSize: size * 0.5, boxShadow: 'none' }}>{[...one.name.replace(/^(the|a|an)\s+/i, '')][0]?.toUpperCase()}</span>
             )}
           </span>
-          <span className="dr-name" style={{ fontFamily: TYPE.label }}>{clip(one.name, 34)}</span>
         </button>
       ))}
-      <div data-wrap-faces-word className="dr-word" style={{ width: Math.max(130, 2 * (rx - size / 2) - 10) }}>
-        {who ? <><span className="block text-balance" style={{ fontFamily: TYPE.display, fontSize: '1.9em', lineHeight: 1.05 }}>{who.name}</span><span className="mt-[0.35em] block text-balance text-[0.95em] leading-[1.35]">{who.how}</span></>
-          : <span className="block text-balance" style={{ fontFamily: TYPE.display, fontSize: word.length > 12 ? '2.6em' : '3.4em', lineHeight: 1 }}>{word}</span>}
-      </div>
-      <p data-wrap-credit className="dr-credit">{set[hung].title}</p>
+      {who && <div data-wrap-faces-word className="dr-word" style={{ width: Math.max(150, 2 * (round - size * 0.36)) }}>
+        {/* Named in the middle as they come to the top: one gives way to the next where it stands. */}
+        <AnimatePresence initial={false} mode="popLayout">
+          <motion.div key={who.name} className="dr-word-in" initial={still() ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: still() ? 0 : 0.26, ease: EASE }}>
+            <span className="dr-pill" style={{ fontFamily: TYPE.label }}>{clip(who.name, 34)}</span>
+            <span className="dr-how" style={{ fontFamily: TYPE.label }}>{who.how}</span>
+          </motion.div>
+        </AnimatePresence>
+      </div>}
+      {credit && <p data-wrap-credit className="dr-credit">{credit}</p>}
       {more > 0 && <p className="dr-credit" style={{ left: 'auto', right: '0.9em', fontStyle: 'normal', fontFamily: TYPE.label }}>and {num(more)} more</p>}
     </div>
   )
 }
 /** The page it stands on: the faces, and the span's counts of who and what came, beside them. */
 export function WhoYouMet({ words, ...ring }: Parameters<typeof FacesRound>[0] & { words: ReactNode }): React.JSX.Element {
-  return <Page object="faces" a="0.62fr" b="1.38fr" words={words}><FacesRound {...ring} /></Page>
+  return <Page object="faces" a="0.52fr" b="1.48fr" words={words}><FacesRound {...ring} /></Page>
 }

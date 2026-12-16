@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from 're
 import { animate, motion, useMotionTemplate, useMotionValue, useTransform, type TargetAndTransition, type Transition } from 'motion/react'
 import { EASE, still } from '@/lib/motion'
 import { pageTurn, paper as paperSound, stamp as stampSound } from '@/lib/sound'
-import { barsOf, SPAN_INK } from '@/lib/share-card'
+import { barsOf } from '@/lib/share-card'
 import { dayjs, num } from '../../../../main/dates'
 import { barCount, hourName, hourTicks, tickAlign } from '@/lib/hour-chart'
 import { TYPE } from './wrap-look'
@@ -28,10 +28,6 @@ import { sameName } from '@/lib/clean-title'
 type Period = 'week' | 'month' | 'year'
 /** The paper a printed thing is on, and the ink it is printed in: the same in light and dark, as a real one is. */
 const PRINT = { paper: '#f7f1e3', ink: '#221d1a', quiet: '#6f655a' } as const
-const clothInk = (period: Period): string => SPAN_INK[period]
-
-/** "'26" */
-const yearMark = (from: string): string => `’${dayjs(from).format('YY')}`
 
 /** A once-only sound at a moment of the page's motion (the thump of a postmark, a tag's strip tapped down). */
 function useCue(at: number | undefined, play: () => void): void {
@@ -151,8 +147,6 @@ export function Receipt({ title, when, rows, total, totalSaid, foot, at }: { tit
 
 /** The heavy face of a stamp's title band (GOJIRA's condensed black capitals): Archivo Black, shipped for the Brutal style. */
 const HEAVY = "'Archivo Black', 'Helvetica Neue', sans-serif"
-/** The CC0 cut-paper shapes the ticket on Home prints (assets/stamp-art, its README says where each came from). */
-const TAG_ART = Object.values(import.meta.glob('../../assets/stamp-art/*.svg', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>)
 export const hashOf = (text: string): number => [...text].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261) >>> 0
 /**
  * The public-domain paintings the app ships (assets/scenery, credited in scenery.tsx), for a printed thing with no
@@ -624,58 +618,6 @@ export function ThemeCountdown({ themes, at }: { themes: { name: string; n: numb
         </motion.li>
       ))}
     </ol>
-  )
-}
-
-/**
- * The closing sheet of stamps, after the Japan 100 trio on the owner's board: each a wide stamp, the left half pure
- * type (the figure as the hero, what it counts in small capitals, what it is set against under it), the right half an
- * engraved panel of fine lines with a crest in a ring, so no stamp is a number over an empty middle (the owner, 3 Dec:
- * "cards that are mostly empty are also tacky"). The figure is sized by its length so it never runs off its stamp
- * ("1 h 35 min"). The first breaks the set in solid cloth. No postmark over them (the owner, 3 Dec: "tacky stamp").
- *
- * They arrive one at a time, never all at once: each fades up a few pixels into its place, quietly (no thud: nothing
- * is pressed down), and what it counts types in under its figure; then the next. Nothing moves once laid, so the
- * sheet comes to rest whole. Motion off: all there.
- */
-export const STAMP_STEP = 0.55
-export function StampSheet({ figures, period, at, from }: { figures: { label: string; value: ReactNode; note?: string; long: number }[]; period: Period; at?: number; from: string }): React.JSX.Element {
-  const cloth = clothInk(period)
-  const when = (i: number): number | undefined => (at === undefined ? undefined : at + i * STAMP_STEP)
-  return (
-    <div data-series-figures className="grid grid-cols-2 gap-[0.8em]">
-      {figures.flatMap((one, i) => {
-        const solid = i === 0
-        const ink = solid ? PRINT.paper : PRINT.ink
-        const line = solid ? 'rgb(247 241 227 / 0.4)' : `color-mix(in srgb, ${cloth} 55%, transparent)`
-        const t = when(i)
-        return [
-          <motion.div key={one.label + ':stamp'} data-series-figure={one.label} className="relative aspect-[2/1] [container-type:inline-size]" style={LIFT}
-            initial={t === undefined || still() ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, ease: EASE, delay: t ?? 0 }}>
-            <svg aria-hidden viewBox="0 0 200 100" preserveAspectRatio="none" className="absolute inset-0 size-full">
-              <path d={perforated(200, 100, 20)} fill={solid ? cloth : PRINT.paper} />
-            </svg>
-            <span aria-hidden className="absolute inset-0 opacity-50 mix-blend-multiply" style={{ backgroundImage: 'var(--wp-grain)', backgroundSize: '110px', clipPath: 'inset(4%)' }} />
-            <div className="absolute inset-[7%_5%_9%_6%] flex">
-              {/* The words take most of the stamp and wrap whole, never cut ("in your ow…" at 820 wide, the 13 Dec walk). */}
-              <div className="flex min-w-0 flex-[1.7] flex-col pr-[3cqw]" style={{ color: ink }}>
-                <span className="tabular-nums whitespace-nowrap" style={{ fontFamily: TYPE.display, fontSize: `${Math.min(17, 84 / Math.max(2.5, one.long))}cqw`, lineHeight: 0.9, color: solid ? PRINT.paper : cloth }}>{one.value}</span>
-                <span className="mt-auto" style={caps('max(4.2cqw, var(--wp-floor, 0px))', { letterSpacing: '0.08em' })}>{one.label}</span>
-                {one.note && <span className="mt-[1cqw] leading-[1.1]" style={caps('max(3.2cqw, var(--wp-floor, 0px))', { fontWeight: 600, letterSpacing: '0.04em', opacity: 0.72 })}>{one.note}</span>}
-              </div>
-              {/* The engraved panel: hairlines across, a crest in a ring over them, the series code in its corner. */}
-              <div className="relative flex-1 overflow-hidden" style={{ backgroundImage: `repeating-linear-gradient(180deg, ${line} 0 0.7px, transparent 0.7px 2.6px)` }}>
-                <span aria-hidden className="absolute top-1/2 left-1/2 grid size-[62%] -translate-1/2 place-items-center rounded-full [&_svg]:size-[78%]"
-                  style={{ background: solid ? cloth : PRINT.paper, boxShadow: `0 0 0 0.8cqw ${solid ? cloth : PRINT.paper}, 0 0 0 1.1cqw ${line}`, color: solid ? PRINT.paper : cloth }}
-                  dangerouslySetInnerHTML={{ __html: TAG_ART[hashOf(one.label) % TAG_ART.length] }} />
-                <span aria-hidden className="absolute right-[3%] bottom-[2%]" style={caps('2.6cqw', { color: ink, opacity: 0.7, letterSpacing: '0.06em' })}>No.{i + 1} {yearMark(from)}</span>
-              </div>
-            </div>
-          </motion.div>
-        ]
-      })}
-    </div>
   )
 }
 

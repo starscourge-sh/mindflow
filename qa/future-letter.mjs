@@ -92,7 +92,7 @@ const cast = async (name, act, done) => {
   await session.send('Page.startScreencast', { format: 'jpeg', quality: 85, maxWidth: 1280, maxHeight: 800, everyNthFrame: 1 })
   await act()
   const began = Date.now()
-  while (Date.now() - began < 7000 && !(await done())) await wait(100)
+  while (Date.now() - began < 9000 && !(await done())) await wait(100)
   await wait(300)
   await session.send('Page.stopScreencast').catch(() => undefined)
   await session.detach().catch(() => undefined)
@@ -105,10 +105,10 @@ const cast = async (name, act, done) => {
   return { frames: got.length, took: Date.now() - began }
 }
 // Pressed twice at once: one card, one row.
-const light = await cast('fly-light', () => h.locator('[data-letter-send]').dblclick(), async () => (await h.locator('[data-letter-pin]').count()) > 0)
+const light = await cast('fly-light', () => h.locator('[data-letter-send]').dblclick(), async () => (await h.locator('[data-letter-posted]').count()) > 0)
 const sent = await letters()
 check(`a double press on Send made one postcard (${sent.length})`, sent.length === 1 && /garden/.test(sent[0].body) && sent[0].arrivesOn === arrives && !sent[0].openedAt)
-check(`the plane flew and landed: the pin is up (${light.frames} frames in ${light.took} ms)`, (await h.locator('[data-letter-pin]').count()) === 1 && light.took > 2500 && light.took < 12000)
+check(`the plane flew and landed on its day, postmarked (${light.frames} frames in ${light.took} ms)`, (await h.locator('[data-letter-posted]').count()) === 1 && light.took > 2500 && light.took < 12000)
 check('after landing the page says it is on its way, with the day', /On its way/.test(await h.locator('[data-letter]').textContent()))
 if (SHOTS) await h.screenshot({ path: join(SHOTS, 'landed-light.png'), clip: { x: stage.x, y: stage.y, width: stage.width, height: stage.height } })
 
@@ -117,7 +117,7 @@ await h.keyboard.press('ArrowLeft')
 await wait(900)
 await h.keyboard.press('ArrowRight')
 await wait(900)
-check('turning back to the page shows it still sent, never a blank card', (await h.locator('[data-letter="sent"]').count()) === 1 && (await h.locator('[data-letter-pin]').count()) === 1)
+check('turning back to the page shows it still sent, never a blank card', (await h.locator('[data-letter="sent"]').count()) === 1 && (await h.locator('[data-letter-posted]').count()) === 1)
 
 // Another, in the dark, by the keys (⌘ Return).
 await h.locator('[data-letter-again]').click()
@@ -127,8 +127,8 @@ await look('dark')
 await wait(1800)
 await h.locator('[data-letter-field]').click()
 await h.keyboard.type('A second card, in the dark: do not forget to rest.')
-await cast('fly-dark', () => h.keyboard.press('Meta+Enter'), async () => (await h.locator('[data-letter-pin]').count()) > 0)
-check('⌘ Return sent it, and the plane landed in the dark too', (await letters()).length === 2 && (await h.locator('[data-letter-pin]').count()) === 1)
+await cast('fly-dark', () => h.keyboard.press('Meta+Enter'), async () => (await h.locator('[data-letter-posted]').count()) > 0)
+check('⌘ Return sent it, and the plane landed in the dark too', (await letters()).length === 2 && (await h.locator('[data-letter-posted]').count()) === 1)
 if (SHOTS) await h.screenshot({ path: join(SHOTS, 'landed-dark.png'), clip: { x: stage.x, y: stage.y, width: stage.width, height: stage.height } })
 await look('light')
 await wait(1800)

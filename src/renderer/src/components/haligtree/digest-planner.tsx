@@ -2,6 +2,7 @@ import { type CSSProperties, type ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { EASE, still } from '@/lib/motion'
 import { useFaceFocus } from '@/lib/face-focus'
+import { useSurface } from '@/lib/use-alive'
 import { small as smallCopy } from '@/lib/small-picture'
 import { dayjs, dayKey } from '../../../../main/dates'
 import { TOOTH } from './digest-prints'
@@ -45,14 +46,15 @@ const Lean = ({ lean, at }: { lean: keyof typeof LEANS; at?: number }): React.JS
   {lean !== 'lifts' && <span className="absolute inset-0"><Stroke d={RING} ink={CRAYON.ring} at={at === undefined ? undefined : at + 0.2} /></span>}
 </>
 
-/** A picture printed across a square in one ink, its lights the paper and its grain the press's, paler under the date so that reads. */
+/** A picture printed across a square in one ink, as the church calendar's are: its darks the ink, its lights a pale tint of that ink, never bare white. */
 function Printed({ src, title, ink, aspect }: { src: string; title: string; ink: string; aspect: number }): React.JSX.Element {
   const focus = useFaceFocus(src, aspect)
   return (
     <span data-planner-picture className="mf-planner-print" style={{ '--ink': ink } as CSSProperties}>
       <img src={smallCopy(src)} alt={title} title={title} draggable={false} decoding="async" style={{ objectPosition: focus }} />
       <span aria-hidden style={{ background: 'var(--ink)', mixBlendMode: 'screen' }} />
-      <span aria-hidden style={{ backgroundImage: TOOTH, backgroundSize: '120px', opacity: 0.8 }} />
+      <span aria-hidden style={{ background: 'var(--tint)', mixBlendMode: 'multiply' }} />
+      <span aria-hidden style={{ backgroundImage: TOOTH, backgroundSize: '120px', opacity: 0.5 }} />
       <span aria-hidden className="mf-planner-clear" />
     </span>
   )
@@ -81,13 +83,25 @@ export function Planner({ period, from, days: read, at, note, beside }: {
   const empty = (one: PlannerDay): boolean => one.day < today && !one.written && !one.picture
   const inkOf = new Map(read.filter((one) => one.picture).map((one, i) => [one.day, INKS[i % INKS.length]]))
   const leans = (Object.keys(LEANS) as (keyof typeof LEANS)[]).filter((lean) => read.some((one) => one.lean === lean))
-  const skies = (Object.keys(SKY_WORD) as Sky[]).filter((sky) => read.some((one) => one.sky === sky))
   const col = note && week ? dayjs(note.day).diff(dayjs(from), 'day') : -1
   const foot = footOf(col)
+  const dark = useSurface() === 'dark'
+  // A month's handwriting: at most two notes a week, each whole and large, written on across the square beside it, as a
+  // person writes on a planner; the other days keep their date and their mark. A line cut to "about the…" in every
+  // square told nobody anything (the owner, 16 Dec: "60% happy ... the rest just does not FEEL right").
+  const noted = new Set<number>()
+  if (!week) for (let row = 0; row < cells.length; row += 7) {
+    const fits = [0, 1, 2, 3, 4, 5].map((c) => row + c).filter((i) => {
+      const [one, next] = [cells[i], cells[i + 1]]
+      return !!one?.line && one.written && !one.picture && one.day !== note?.day && !next?.picture
+    }).sort((x, y) => Number(!!cells[y]!.lean && cells[y]!.lean !== 'neither') - Number(!!cells[x]!.lean && cells[x]!.lean !== 'neither') || x - y)
+    let put = 0
+    for (const i of fits) if (put < 2 && ![i - 1, i, i + 1].some((near) => noted.has(near))) (noted.add(i), put++)
+  }
   const later = (by: number): number | undefined => (at === undefined ? undefined : at + by)
   const key = (kind: string, mark: ReactNode, words: string): React.JSX.Element => <span key={kind} data-day-key={kind} className="inline-flex items-center gap-[0.45em] whitespace-nowrap"><span aria-hidden className="relative grid size-[1.25em] shrink-0 place-items-center">{mark}</span>{words}</span>
   return (
-    <div data-wrap-moods data-planner={period} className="mf-planner">
+    <div data-wrap-moods data-planner={period} data-dark={dark ? '' : undefined} className="mf-planner">
       <svg aria-hidden width="0" height="0" className="absolute">
         {/* Wax on paper: the stroke wanders a little and skips where the paper's tooth dips. */}
         <filter id="wp-crayon" x="-20%" y="-20%" width="140%" height="140%">
@@ -108,15 +122,15 @@ export function Planner({ period, from, days: read, at, note, beside }: {
           const when = day > today ? 'ahead' : day === today ? 'today' : undefined
           const step = later(0.1 + (week ? (i % 7) * 0.09 : i * 0.02))
           // The line under the page is said there, with its arrow up to here, so its square does not say it again.
-          const line = !picture && one.written && note?.day !== day ? one.line : null
+          const line = week ? (!picture && one.written && note?.day !== day ? one.line : null) : noted.has(i) ? one.line : null
           return (
-            <span key={day} data-day={day} data-mood-day={day} data-mood-lean={lean && lean !== 'neither' ? lean : undefined} data-held={one.written || picture ? '' : undefined} data-day-when={when}>
+            <span key={day} data-day={day} data-mood-day={day} data-mood-lean={lean && lean !== 'neither' ? lean : undefined} data-held={one.written || picture ? '' : undefined} data-printed={picture ? '' : undefined} data-day-when={when}>
               {picture && <motion.span className="absolute inset-0" initial={step === undefined || still() ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.45, ease: EASE, delay: step ?? 0 }}><Printed {...picture} ink={inkOf.get(day)!} aspect={week ? 0.62 : 1.6} /></motion.span>}
               {empty(one) && <span aria-hidden className="absolute inset-[14%]"><svg viewBox="0 0 100 100" preserveAspectRatio="none" className="size-full overflow-visible"><path d="M2 97C30 70 64 34 98 4" fill="none" stroke="var(--wp-ink)" strokeOpacity="0.42" strokeWidth="1.6" strokeLinecap="round" vectorEffect="non-scaling-stroke" /></svg></span>}
               <span data-day-date className="mf-planner-date tabular-nums" style={{ fontFamily: HEAVY }}>{dayjs(day).date()}</span>
               {lean && lean !== 'neither' && <span aria-hidden title={LEANS[lean]} className="mf-planner-lean"><Lean lean={lean} at={step === undefined ? undefined : step + 0.4} /></span>}
-              {sky && <span data-wrap-sky={sky} title={SKY_WORD[sky]} className="mf-planner-sky"><SkyMark sky={sky} ink="var(--wp-ink)" className="size-[1.1em]" /></span>}
-              {line && <span data-planner-line className="mf-planner-line" style={{ fontFamily: TYPE.hand }}>{clip(line, week ? 72 : 26)}</span>}
+              {sky && <span data-wrap-sky={sky} title={SKY_WORD[sky]} className="mf-planner-sky"><SkyMark sky={sky} ink="currentColor" className="size-[1.05em]" /></span>}
+              {line && <span data-planner-line className="mf-planner-line" style={{ fontFamily: TYPE.hand }}>{clip(line, week ? 72 : 46)}</span>}
             </span>
           )
         })}
@@ -132,10 +146,7 @@ export function Planner({ period, from, days: read, at, note, beside }: {
           {beside}
           <div data-series-days-key className="mf-planner-key">
             {leans.map((lean) => key(lean, <span className="relative block size-full"><Lean lean={lean} /></span>, LEANS[lean]))}
-            {skies.map((sky) => key(sky, <SkyMark sky={sky} ink="var(--wp-ink)" className="size-[1.15em]" />, SKY_WORD[sky]))}
             {read.some(empty) && key('bare', <svg viewBox="0 0 20 20" className="size-full"><path d="M3 17L17 3" stroke="var(--wp-ink)" strokeOpacity="0.5" strokeWidth="1.6" strokeLinecap="round" /></svg>, 'not written')}
-            {read.some((one) => one.day === today) && key('today', <span className="block size-[0.95em] rounded-[2px] bg-(--wp-red)" />, 'today')}
-            {read.some((one) => one.day > today) && key('ahead', <span className="text-[0.9em] text-(--wp-quiet)" style={{ fontFamily: HEAVY }}>{dayjs(read.at(-1)!.day).date()}</span>, 'still to come')}
           </div>
         </div>
       </div>

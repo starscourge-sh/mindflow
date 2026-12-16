@@ -1,4 +1,4 @@
-import { Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { createPortal } from 'react-dom'
 import { chime } from '@/lib/sound'
@@ -8,7 +8,8 @@ import { useSurface } from '@/lib/use-alive'
 import { call, useLive, haligtree, type Counts, type GoalAttention, type Item, type Recap, type Settings, type SpanSession, type Task } from '@/lib/haligtree'
 import { spanBefore } from '@/lib/span-before'
 import { meets, readCaps, useHas } from '@/lib/needs'
-import { useShelf, type Hue } from '@/lib/books'
+import { useShelf } from '@/lib/books'
+import { pictureIn } from './collection-header'
 import { pulpFor, type Voice, type WrapPage } from '../../../../main/wrap-lines'
 import type { WrapBook } from '../../../../main/wrap-book'
 import { taskName } from '@/lib/tasks'
@@ -17,7 +18,6 @@ import { usePicturesFrom } from './recap-view'
 import { DateStamp, DropCap, Gull, Hand, Roll, RollText, WrapRest } from './wrap-art'
 import { CHAPTER, WrapBackdrop } from './wrap-backdrop'
 import { framePictures } from '@/lib/face-focus'
-import { ReaderCard } from './reader-card'
 import { Orb } from './orb'
 import { finale, WrapMusic } from './wrap-music'
 import { curiousOf } from './wrap-curious'
@@ -39,15 +39,17 @@ import { pictureOfElement } from '@/lib/offscreen-picture'
 import { pictureName } from '@/lib/picture-name'
 import { useCornerDock } from '@/lib/layer-watch'
 import { WrapStamp, WrapTicket } from './wrap-stamp'
-import { CARD_SHADOW, H as CARD_H, PlaneRun, PostcardFace, W as CARD_W, type Run } from './postcard'
+import { CARD_SHADOW, H as CARD_H, PlaneRun, PostcardFace, RUN_SECONDS, W as CARD_W, type Run } from './postcard'
+import { DayLeaf, Press, Slip } from './digest-form'
 import { Postmark } from './memory-postcard'
 import { MOOD_INK, MOOD_WORD, type Mood } from './mood'
 import type { DaySky } from '../../../../main/sky'
 import { PRESS, PressInk } from './ink'
-import { DaysOnFilm, ThoughtOverDrawing, WeekReel, WhoYouMet, WrapHeld } from './digest-reel'
-import { Cover, COVER_SHARE, IssueStamp, PrintPile, type Issue } from './digest-prints'
+import { MonthOnFilm, ThoughtOverDrawing, WeekReel, WhoYouMet, WrapHeld } from './digest-reel'
+import { Cover, COVER_SHARE, IssueStamp, Piled, PileLine, PrintPile, usePrint, type Issue, type TallPrint } from './digest-prints'
+import { Tickets, type TicketFigure } from './digest-tickets'
 import { Planner, type PlannerDay } from './digest-planner'
-import { DAY_SMALL, DayMark, freshPaintings, Struck, HabitDots, Held, HourDots, MonoCard, Painting, paintingFor, Receipt, WordBars, CoilStamp, Shelf, StampSheet, ThemeCountdown } from './wrap-series'
+import { DAY_SMALL, DayMark, freshPaintings, Struck, HabitDots, Held, HourDots, MonoCard, Painting, paintingFor, Receipt, WordBars, CoilStamp, Shelf, ThemeCountdown } from './wrap-series'
 
 /**
  * A week, a month or a year, wrapped: a short run of cream pages, one thing each, turning like a trailer. The lines
@@ -183,7 +185,7 @@ const FIGURES_IN = 0.3
  * object set down and postmarked, stubs slid in, spines risen, the timeline drawn, tags hung, the film slid a frame,
  * the torn days lifted, the closing stamps laid; a count rolling up. The rest have none.
  */
-const ACCENT_OF: Partial<Record<Kind, 'stamp' | 'roll' | 'set'>> = { tag: 'set', well: 'set', intro: 'stamp', lines: 'set', reading: 'set', met: 'set', themes: 'set', pictures: 'set', journal: 'set', learned: 'set', habits: 'roll', days: 'roll', figures: 'roll', words: 'set', hours: 'roll', focus: 'roll', sites: 'roll', plan: 'roll' }
+const ACCENT_OF: Partial<Record<Kind, 'stamp' | 'roll' | 'set'>> = { tag: 'set', goals: 'set', moods: 'set', about: 'set', well: 'set', intro: 'stamp', lines: 'set', reading: 'set', met: 'set', themes: 'set', pictures: 'set', journal: 'set', learned: 'set', habits: 'roll', days: 'roll', figures: 'roll', words: 'set', hours: 'roll', focus: 'roll', sites: 'roll', plan: 'roll' }
 
 /**
  * The type system. Four roles, each one face (wrap-look.ts TYPE), each stepped by rank in size and never in a second
@@ -268,6 +270,8 @@ type Facts = {
   skies?: DaySky[]
   /** Every goal under way in the span and what it got there, its own logs and its steps' work (main's goals:attention). */
   goals: GoalAttention[]
+  /** The first picture in each goal's own notes, by its id. */
+  goalPictures: Map<string, string>
 }
 type MoodPatterns = { days: number; lines: string[]; words: { word: string; n: number }[] }
 type Draft = { monday: string; text: string }
@@ -325,6 +329,7 @@ async function factsOf({ period, from, to }: Span, { drafts: withDrafts = false 
     call<DaySky[]>('sky:span', from, to),
     haligtree.goalsAttention(since, until)
   ])
+  const goalPictures = new Map((await Promise.all(goals.map(async (one) => [one.id, pictureIn((await haligtree.item(one.id).catch(() => null))?.body)] as const))).filter((one): one is [string, string] => !!one[1]))
   const minutes = new Map<string, number>()
   let total = 0
   for (const one of sessions) {
@@ -361,7 +366,8 @@ async function factsOf({ period, from, to }: Span, { drafts: withDrafts = false 
     days: Math.max(1, dayjs(end).diff(dayjs(from), 'day') + 1),
     moods: { days: moodDays, patterns: moodPatterns },
     skies,
-    goals
+    goals,
+    goalPictures
   }
 }
 
@@ -526,26 +532,53 @@ const untouchedSaid = (one: GoalAttention): string => {
  * Your goals over the span, the left half: the ones that got your time and what each got, from its own logs and its
  * steps' tasks (main's goals:attention). The right half has the ones that got nothing.
  */
-function GoalsTouched({ f }: { f: Facts }): React.JSX.Element {
+function GoalsTouched({ f, accent }: { f: Facts; accent?: number }): React.JSX.Element {
   // Most worked on first: steps done, then time, then everything else.
   const got = f.goals.filter(touchedIn).sort((a, b) => b.done - a.done || b.ms - a.ms || b.sessions + b.added + b.logs - (a.sessions + a.added + a.logs))
-  return (
+  const shown = got.slice(0, 5)
+  // Beside the goals that got nothing there is no room for the pile, and the words keep the page.
+  const piled = got.length > 0 && f.goals.every(touchedIn)
+  const words = (
     <>
-      <Heading lead title={got.length ? <>{num(got.length)} of your {plural(f.goals.length, 'goal')} got your time {spanWord(f)}</> : <>None of your {plural(f.goals.length, 'goal')} got your time {spanWord(f)}</>}
-        note="Steps done and added, focus sessions and logs, from each goal and the tasks that are its steps." />
+      <Heading lead title={got.length ? <>{num(got.length)} of your {plural(f.goals.length, 'goal')} got your time {spanWord(f)}</> : <>None of your {plural(f.goals.length, 'goal')} got your time {spanWord(f)}</>} />
       {got.length ? (
-        <ol data-wrap-goals-touched className="m-0 my-auto list-none space-y-[0.9em] p-0">
-          {got.slice(0, 5).map((one) => (
-            <li key={one.id} data-wrap-goal={one.id}>
-              <p className="m-0 text-balance" style={ROLE.lead}>{cut(one.title, 70)}</p>
+        <ol data-wrap-goals-touched className="m-0 my-auto list-none p-0">
+          {shown.map((one) => (
+            <PileLine as="li" key={one.id} id={one.id} data-wrap-goal={one.id}>
+              <p className="m-0 text-balance" style={{ ...ROLE.lead, lineHeight: 1.25 }}>{cut(one.title, 70)}</p>
               <p className="m-0 mt-[0.15em] tabular-nums" style={ROLE.small}>{gotSaid(one)}</p>
-            </li>
+            </PileLine>
           ))}
-          {got.length > 5 && <li><Note>And {plural(got.length - 5, 'more goal')}.</Note></li>}
+          {got.length > 5 && <li className="dp-line"><Note>And {plural(got.length - 5, 'more goal')}.</Note></li>}
         </ol>
       ) : <div className="my-auto"><Note>Not a step, a session or a log on any of them.</Note></div>}
     </>
   )
+  if (!piled) return words
+  return <Piled at={accent} prints={shown.map((one) => {
+    const own = f.goalPictures.get(one.id)
+    return own ? { id: one.id, src: own, title: one.title } : painted(one.id, `goal:${f.from}:${one.id}`)
+  })}>{words}</Piled>
+}
+
+/** An old painting as a print, its painter said on it, so it never passes for a picture of yours. */
+const painted = (id: string, seed: string): TallPrint => {
+  const { src, title, credit } = paintingFor(seed)
+  return { id, src, title, credit: credit ?? title }
+}
+/** The picture you kept on a day, by its day. */
+const keptOn = (f: Facts): Map<string, { src: string; title: string }> =>
+  new Map(f.pictures.filter((one) => one.at).map((one) => [dayKey(one.at), { src: one.stored ?? one.src, title: one.title }] as [string, { src: string; title: string }]).reverse())
+/** The print for a day: the picture you kept on it with its date in your hand, else a painting. */
+const printOf = (kept: Map<string, { src: string; title: string }>, id: string, day: string, seed: string, said = dayFull(day)): TallPrint => {
+  const own = kept.get(day)
+  return own ? { id, ...own, said } : painted(id, seed)
+}
+
+/** A day of the span by its mood, which lights the print of that day when it has one. */
+function MoodDot({ day, mood }: Mood): React.JSX.Element {
+  const { lit, ...on } = usePrint(day)
+  return <span {...on} title={`${dayjs(day).format('D MMM')}: ${MOOD_WORD[mood - 1]}`} className="block size-[0.78em] rounded-full transition-transform duration-200" style={{ background: MOOD_INK[mood - 1], transform: lit ? 'scale(1.5)' : undefined }} />
 }
 
 /**
@@ -558,7 +591,6 @@ function GoalsUntouched({ f }: { f: Facts }): React.JSX.Element {
   // How each stands now, read live: given up here (or undone from its notice) shows as it is.
   const live = useLive(() => haligtree.items('goal'), [] as Item[], [], ['item'], 'wrap-goals')
   const [kept, setKept] = useState<string[]>([])
-  const button = 'h-[2em] shrink-0 cursor-pointer rounded-full px-[0.95em] text-[0.8em] font-medium whitespace-nowrap transition-opacity hover:opacity-80 active:scale-[0.97]'
   if (!none.length) return <div className="my-auto"><Note>Every goal under way got something {spanWord(f)}.</Note></div>
   return (
     <div data-wrap-goals-untouched className="my-auto border-t-[1.5px] pt-[0.9em]" style={{ borderColor: 'var(--wp-rule)' }}>
@@ -571,12 +603,10 @@ function GoalsUntouched({ f }: { f: Facts }): React.JSX.Element {
             <li key={one.id} data-wrap-goal-untouched={one.id}>
               <p className="m-0 text-balance" style={{ ...ROLE.body, ...(gaveUp ? { color: 'var(--wp-quiet)', textDecoration: 'line-through' } : {}) }}>{cut(one.title, 70)}</p>
               <p className="m-0 mt-[0.1em]" style={ROLE.small}>{untouchedSaid(one)}</p>
-              <div className="mt-[0.45em] flex items-center gap-[0.5em]">
+              <div className="mt-[0.7em] flex items-center gap-[0.6em]">
                 {gaveUp ? <Note>Given up: kept under “Ended” in Goals.</Note> : kept.includes(one.id) ? <Note>Kept: still under way.</Note> : <>
-                  <button type="button" data-wrap-goal-keep className={button} style={{ background: 'var(--wp-red)', color: 'white' }}
-                    onClick={() => (chime('tap'), setKept((was) => [...was, one.id]))}>Keep it</button>
-                  <button type="button" data-wrap-goal-give-up className={`${button} border-[1.5px]`} style={{ borderColor: 'var(--wp-rule)' }}
-                    onClick={() => settle(one, 'let go')}>Give it up</button>
+                  <Press data-wrap-goal-keep onClick={() => (chime('tap'), setKept((was) => [...was, one.id]))}>Keep it</Press>
+                  <Press quiet data-wrap-goal-give-up onClick={() => settle(one, 'let go')}>Give it up</Press>
                 </>}
               </div>
             </li>
@@ -612,6 +642,7 @@ function NextGoal({ f }: { f: Facts }): React.JSX.Element {
   const partOf = open.find((one) => one.id === part) ?? null
   const example = f.period === 'week' ? 'Finish chapter three' : f.period === 'month' ? 'Read two books, start to end' : 'Learn to draw a face'
   const span = daysSaid(next.start, next.end)
+  const field = useRef<HTMLInputElement>(null)
   // A week's answer is a task, so the page never calls it a goal (the coordinator, 6 Dec).
   const ask = week ? 'thing' : 'goal'
   const keepTask = async (name: string): Promise<void> => {
@@ -640,24 +671,20 @@ function NextGoal({ f }: { f: Facts }): React.JSX.Element {
   return (
     <>
       {/* No "Next" label over it: the margin's tab says it beside it (the 13 Dec walk: the word three times on one page). */}
-      <div className="my-auto max-w-[30em]">
-        <p className="m-0 mb-[0.5em] text-balance" style={{ ...ROLE.hero, fontSize: '2.9em' }}>Your one {ask} for {next.name}?</p>
-        {kept ? (
-          <div data-wrap-next-kept>
-            <Hand text={kept.name} className={`${handSize(kept.name)} leading-[1.2] text-pretty`} />
-            <div className="mt-[0.8em]"><Note>{week ? <>Kept in Tasks, across next week, {span}.{kept.part && <> A step on {quoted(kept.part, 60)}.</>}</> : <>Kept in Goals, due {due}. Log a step whenever you take one.</>}</Note></div>
-          </div>
-        ) : (
-          <form data-wrap-next onSubmit={(event) => (event.preventDefault(), void keep())} className="flex items-end gap-[0.8em]">
-            <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder={example} aria-label={`Your one ${ask} for ${next.name}`}
-              className="min-w-0 flex-1 border-0 border-b-[1.5px] border-current/30 bg-transparent pb-[0.2em] outline-none placeholder:opacity-55 focus:border-current/70"
-              style={{ ...ROLE.lead, fontSize: '1.5em', transition: 'border-color 200ms var(--mf-ease)' }} />
-            <button type="submit" disabled={!title.trim()} className="h-[2.2em] shrink-0 cursor-pointer rounded-full px-[1.1em] text-[0.85em] font-medium whitespace-nowrap text-white transition-opacity hover:opacity-85 active:scale-[0.97] disabled:cursor-default disabled:opacity-55"
-              style={{ background: 'var(--wp-red)' }}>Keep it</button>
-          </form>
-        )}
-        {!kept && open.length > 0 && <PartOf goals={open} part={partOf} onPick={setPart} />}
-        {!kept && <div className="mt-[1em]"><Note>{week ? `It goes to Tasks, across next week, ${span}.` : `It goes to Goals, due ${due}.`}</Note></div>}
+      <div className="my-auto max-w-[33em]">
+        <p className="m-0 text-balance" style={{ ...ROLE.hero, fontSize: '2.9em' }}>Your one {ask} for {next.name}?</p>
+        {/* One card from the first letter to the stamp: kept, the words stay where they were written. */}
+        <form className="mt-[1.5em]" onSubmit={(event) => (event.preventDefault(), void keep())}>
+          <Slip data-wrap-next={kept ? undefined : ''} data-wrap-next-kept={kept ? '' : undefined} head={`One ${ask}`} side={week ? span : `${next.name} ${dayjs(next.start).isSame(dayjs(next.end), 'month') ? dayjs(next.end).format('YYYY') : ''}`.trim()}
+            line={kept ? <p data-wrap-hand className="text-pretty">{kept.name}</p>
+              : <input ref={field} value={title} onChange={(event) => setTitle(event.target.value)} placeholder={example} aria-label={`Your one ${ask} for ${next.name}`} style={{ fontFamily: 'inherit' }} />}
+            foot={[
+              ['Goes to', week ? 'Tasks' : 'Goals'], [week ? 'Across' : 'Due', week ? 'next week' : due],
+              ...(kept?.part ? [['A step on', cut(kept.part, 40)] as [string, ReactNode]] : !kept && open.length > 0 ? [['Part of', <PartOf key="part" goals={open} part={partOf} onPick={setPart} />] as [string, ReactNode]] : [])
+            ]}
+            end={kept ? <motion.span className="wf-stamp" style={{ fontFamily: TYPE.label }} initial={still() ? false : { opacity: 0, scale: 1.5 }} animate={{ opacity: 0.86, scale: 1 }} transition={{ duration: 0.22, ease: EASE }}>Kept</motion.span>
+              : <Press type="submit" idle={!title.trim()} keys="↵" onClick={(event) => !title.trim() && (event.preventDefault(), field.current?.focus())}>Keep it</Press>} />
+        </form>
       </div>
     </>
   )
@@ -677,14 +704,19 @@ export const arrivesOn = (f: Pick<Facts, 'period' | 'to'>): string => {
 
 /** What was sent from each digest this session, so turning back to its page shows the card sent, never a blank one. */
 const sentFrom = new Map<string, { id: string; body: string; at: string }>()
+/** Landed before this page was opened: the plane as it came to rest, the way it had come in. */
+const LANDED = (card: HTMLElement | null): Run => {
+  const em = card ? parseFloat(getComputedStyle(card).fontSize) : 14
+  return { mode: 'out', from: [-em * 12, -em * 5], via: [], to: [0, 0], em, landed: true }
+}
 /** One side of a postcard holds this much; the card on the page is no bigger (main/future-notes.ts MOST_WORDS). */
 const CARD_MOST = 280
 
 /**
  * The last page (work list 71, the owner, 8 Dec: "a message to future you, by paper plane"): a postcard to write to the
- * next digest's you. Sent, it folds where it lies, flies off over the days ahead on a glowing trail and lands on the day
- * it will arrive, a pin popping up; on that day it is at the top of Home (home-letter.tsx). Never written by Hal AI,
- * never counted, and only you read it. Reduce motion: it is simply sent, with the pin already there.
+ * next digest's you. Sent, it folds where it lies, flies once round the page and lands on the calendar's leaf for the day
+ * it will arrive, where it stays; on that day it is at the top of Home (home-letter.tsx). Never written by Hal AI,
+ * never counted, and only you read it. Reduce motion: it is simply sent, the plane already landed.
  */
 function FutureLetter({ f }: { f: Facts }): React.JSX.Element {
   const key = `${f.period}:${f.from}`
@@ -700,16 +732,18 @@ function FutureLetter({ f }: { f: Facts }): React.JSX.Element {
   const [landed, setLanded] = useState(() => sentFrom.has(key))
   const box = useRef<HTMLDivElement>(null)
   const slot = useRef<HTMLDivElement>(null)
-  const mark = useRef<HTMLSpanElement>(null)
+  const rest = useRef<HTMLDivElement>(null)
+  const field = useRef<HTMLTextAreaElement>(null)
   const fly = (): void => {
     const root = box.current
     const card = slot.current
-    const end = mark.current
+    const end = rest.current
     if (still() || !root || !card || !end) return setLanded(true)
-    const r = root.getBoundingClientRect()
-    const c = card.getBoundingClientRect()
-    const e = end.getBoundingClientRect()
-    setRun({ mode: 'out', from: [c.left - r.left + c.width / 2, c.top - r.top + c.height / 2], to: [e.left - r.left + e.width / 2, e.top - r.top + e.height / 2], em: parseFloat(getComputedStyle(card).fontSize) })
+    const [r, c, e] = [root, card, end].map((one) => one.getBoundingClientRect())
+    // Once round the page, from where the card lies over the words, down the far side, back under them and in from the
+    // left to the day's leaf: every point from where it comes to rest.
+    const on = (x: number, y: number): [number, number] => [r.left + r.width * x - e.left, r.top + r.height * y - e.top]
+    setRun({ mode: 'out', from: [c.left + c.width / 2 - e.left, c.top + c.height / 2 - e.top], via: [on(0.56, 0.13), on(0.86, 0.17), on(0.98, 0.52), on(0.78, 0.9), on(0.36, 0.99), on(0.03, 0.86), on(-0.05, 0.6), on(0.05, 0.42)], to: [0, 0], em: parseFloat(getComputedStyle(card).fontSize) })
   }
   // One send at a time: a second press (or ⌘ Return held down) while the first is being written is the same postcard.
   const sending = useRef(false)
@@ -735,7 +769,6 @@ function FutureLetter({ f }: { f: Facts }): React.JSX.Element {
     })
   }
   const another = (): void => (chime('tap'), sentFrom.delete(key), (sending.current = false), setText(''), setSent(null), setRun(null), setLanded(false))
-  const ticks = Array.from({ length: 15 }, (_, n) => n)
   const picture = f.pictures[0]
   const issue: Issue = { period: f.period, from: f.from, picture: picture && { src: picture.stored ?? picture.src, title: picture.title } }
   const paper = (body: ReactNode): React.JSX.Element => <PostcardFace day={sent ? dayKey(sent.at) : today} lands={arrives} issue={issue}>{body}</PostcardFace>
@@ -743,71 +776,53 @@ function FutureLetter({ f }: { f: Facts }): React.JSX.Element {
   return (
     <div ref={box} data-letter={sent ? 'sent' : 'writing'} className="relative flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1 flex-col items-start justify-center gap-[1.6em] @2xl:flex-row @2xl:items-center @2xl:gap-[2.4em]">
-        <div ref={slot} data-letter-card className="relative shrink-0" style={{ fontSize: '0.92em', width: `${CARD_W}em`, height: `${CARD_H}em` }}>
+        <div ref={slot} data-letter-card className="relative z-10 shrink-0" style={{ fontSize: '0.92em', width: `${CARD_W}em`, height: `${CARD_H}em` }}>
           {!sent && (
             <div className="absolute inset-0" style={CARD_SHADOW}>
               {paper(
-                <textarea data-letter-field value={text} autoFocus maxLength={CARD_MOST} onChange={(event) => setText(event.target.value)}
+                <textarea ref={field} data-letter-field value={text} autoFocus maxLength={CARD_MOST} onChange={(event) => setText(event.target.value)}
                   onKeyDown={(event) => (event.metaKey || event.ctrlKey) && event.key === 'Enter' && (event.preventDefault(), void send())}
                   placeholder={`Dear ${whose},`} aria-label={`A postcard to ${whose}`}
-                  className="block h-full w-full resize-none overflow-hidden border-0 bg-transparent p-0 outline-none placeholder:opacity-75" style={{ font: 'inherit', lineHeight: 'inherit', color: 'inherit' }} />
+                  className="block h-full w-full resize-none overflow-hidden border-0 bg-transparent p-0 outline-none" style={{ font: 'inherit', lineHeight: 'inherit', color: 'inherit' }} />
               )}
             </div>
           )}
-          {/* On its way, the card is the plane; landed, its postmark is struck where it lay: it was posted. */}
-          {sent && landed && (
-            <div aria-hidden data-letter-posted className="absolute inset-0 grid animate-in place-items-center duration-500 fade-in" style={{ transform: 'rotate(-7deg)' }}>
-              <Postmark at={dayKey(sent.at)} color="var(--wp-red)" className="w-[55%]" />
-            </div>
+          {/* On its way: the leaf of the day it comes lies where the card was, the plane comes down on it and stays,
+              and its postmark is struck. */}
+          {sent && (
+            <motion.div className="absolute inset-0" initial={landed || still() ? false : { opacity: 0, y: 26, rotate: 1.5 }} animate={{ opacity: 1, y: 0, rotate: -2 }} transition={{ duration: 0.7, ease: EASE, delay: RUN_SECONDS.out * 0.5 }}>
+              <DayLeaf day={arrives} />
+              {landed && <motion.div aria-hidden data-letter-posted className="absolute" style={{ left: '50%', top: '50%', width: '9em', marginLeft: '-9.2em', marginTop: '2.6em' }} initial={run ? { opacity: 0, scale: 1.35 } : false} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.24, ease: EASE, delay: 0.15 }}><Postmark at={dayKey(sent.at)} color="#8d3023" /></motion.div>}
+            </motion.div>
           )}
+          <div ref={rest} className="absolute size-0" style={{ left: '76%', top: '80%' }}>
+            {sent && (run || landed) && <PlaneRun key={sent.id} run={run ?? LANDED(slot.current)} issue={issue} face={paper(typed(sent.body))} onDone={() => (chime('stay'), setLanded(true))} />}
+          </div>
         </div>
         <div className="min-w-0 @2xl:flex-1">
           {sent ? (
             <>
               <Heading title="On its way" note={<>It lands at the top of Home on {lands}, with the day you wrote it, {dayjs(sent.at).format('D MMMM')}.</>} />
-              <button type="button" data-letter-again onClick={another} className="mt-[0.4em] h-[2.2em] cursor-pointer rounded-full border px-[1.1em] text-[0.85em] font-medium whitespace-nowrap transition-colors hover:bg-black/5 active:scale-[0.97]"
-                style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 30%, transparent)', color: 'var(--wp-ink)' }}>Write another</button>
+              <Press quiet data-letter-again className="mt-[0.4em]" onClick={another}>Write another</Press>
             </>
           ) : (
             <>
               <Heading title={`Write to ${whose}`} note={<>It comes to the top of Home on {lands}, with the day you wrote it. Only you will ever read it.</>} />
-              <Tip label="Send it (⌘ Return)">
-                <button type="button" data-letter-send disabled={!text.trim()} onClick={() => void send()}
-                  className="mt-[0.4em] h-[2.2em] cursor-pointer rounded-full px-[1.1em] text-[0.85em] font-medium whitespace-nowrap text-white transition-opacity hover:opacity-85 active:scale-[0.97] disabled:cursor-default disabled:opacity-55" style={{ background: 'var(--wp-red)' }}>Send it</button>
-              </Tip>
+              <Press data-letter-send className="mt-[0.4em]" idle={!text.trim()} keys="⌘↵" onClick={() => (text.trim() ? void send() : field.current?.focus())}>Send it</Press>
             </>
           )}
         </div>
       </div>
-      {/* The days ahead, from today to the day it lands: the plane crosses them. */}
-      <div data-letter-days className="relative mt-[1.2em] h-[3.6em] shrink-0">
-        <div aria-hidden className="absolute inset-x-0 top-[1.5em] h-px" style={{ background: 'color-mix(in srgb, var(--wp-ink) 26%, transparent)' }} />
-        {ticks.map((n) => (
-          <span key={n} aria-hidden className="absolute w-px" style={{ left: `${(n / 14) * 100}%`, top: n === 14 ? '1.05em' : '1.25em', height: n === 14 ? '0.95em' : '0.5em', background: n === 14 ? 'var(--wp-red)' : 'color-mix(in srgb, var(--wp-ink) 34%, transparent)' }} />
-        ))}
-        <span ref={mark} aria-hidden data-letter-mark className="absolute size-[0.6em] -translate-x-1/2 -translate-y-1/2" style={{ left: '100%', top: '1.5em' }} />
-        <Label className="absolute left-0 top-[3.5em]">Today</Label>
-        <Label className="absolute right-0 top-[3.5em] whitespace-nowrap">{lands}</Label>
-        {landed && (
-          <motion.svg aria-hidden data-letter-pin viewBox="0 0 24 32" className="absolute w-[1.5em] -translate-x-1/2" style={{ left: '100%', top: '-1.1em', transformOrigin: '50% 100%', color: 'var(--wp-red)' }}
-            initial={still() ? false : { scale: 0, y: 6 }} animate={{ scale: 1, y: 0 }} transition={{ type: 'spring', stiffness: 380, damping: 18 }}>
-            <path d="M12 31C12 31 2 19.5 2 12.2 2 6.3 6.5 2 12 2s10 4.3 10 10.2C22 19.5 12 31 12 31z" fill="currentColor" />
-            <circle cx="12" cy="12" r="4" fill="var(--wp-page)" />
-          </motion.svg>
-        )}
-      </div>
-      {run && sent && <PlaneRun run={run} accent="var(--wp-red)" face={paper(typed(sent.body))} onDone={() => (setRun(null), setLanded(true))} />}
     </div>
   )
 }
 
-/** "Part of:" under the week's answer: one of your goals under way, picked in the goals' island menu, or none (the default). */
+/** "Part of" on the week's card: one of your goals under way, picked in the goals' island menu, or none (the default). */
 function PartOf({ goals, part, onPick }: { goals: Item[]; part: Item | null; onPick: (id: string | null) => void }): React.JSX.Element {
   return (
-    <div data-wrap-part className="mt-[0.9em] flex min-w-0 items-center gap-[0.3em]" style={ROLE.small}>
-      <span className="shrink-0">Part of:</span>
+    <div data-wrap-part className="flex max-w-[12em] min-w-0 items-center">
       <GoalMenu goals={goals} value={part?.id ?? null} onPick={(goal) => (chime('tap'), onPick(goal?.id ?? null))} tag="wrap-part-menu">
-        <button type="button" data-wrap-part-pick className="inline-flex min-w-0 cursor-pointer items-center gap-[0.25em] rounded-[0.3em] px-[0.3em] py-[0.1em] underline decoration-current/30 underline-offset-[0.2em] transition-colors hover:bg-current/[0.07] hover:decoration-current/60 data-[state=open]:bg-current/[0.07]"
+        <button type="button" data-wrap-part-pick className="-mx-[0.3em] inline-flex min-w-0 cursor-pointer items-center gap-[0.25em] rounded-[0.3em] px-[0.3em] underline decoration-current/30 underline-offset-[0.2em] transition-colors hover:bg-current/[0.07] hover:decoration-current/60 data-[state=open]:bg-current/[0.07]"
           style={{ font: 'inherit', color: 'inherit' }}>
           <span className="truncate">{part ? part.title : 'No goal'}</span>
           <ChevronDown className="size-[0.9em] shrink-0 opacity-60" />
@@ -1318,7 +1333,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
           <WrapRest.Provider value={restAt}><WrapHeld.Provider value={holding}>
           {facts && kind && rise && !play && (
             <div key={`at${at}`} className="absolute inset-0" style={{ background: ink.page }}>
-              <PageOf kind={kind} contents={kinds} f={facts} lead={lead} bookName={shelf?.name ?? APP_NAME} seed={settings?.readerSeed} />
+              <PageOf kind={kind} contents={kinds} f={facts} lead={lead} bookName={shelf?.name ?? APP_NAME} />
             </div>
           )}
           {play && <AnimatePresence key={turn.run} initial={false} custom={turn.dir} onExitComplete={() => void (fading.current = false)}>
@@ -1327,7 +1342,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
                 initial={{ opacity: 0, x: turn.dir * TURN.drift }} animate={{ opacity: 1, x: 0 }} custom={turn.dir}
                 variants={{ gone: (dir: number) => ({ opacity: 0, x: -dir * TURN.drift, transition: { duration: TURN.out, ease: [0.2, 0, 0, 1] as const } }) }} exit="gone"
                 transition={{ duration: TURN.in, ease: EASE, delay: TURN.after }}>
-                <PageOf kind={kind} contents={kinds} f={facts} lead={lead} bookName={shelf?.name ?? APP_NAME} seed={settings?.readerSeed} accent={accentKind ? accentAt : undefined} />
+                <PageOf kind={kind} contents={kinds} f={facts} lead={lead} bookName={shelf?.name ?? APP_NAME} accent={accentKind ? accentAt : undefined} />
               </motion.div>
             )}
           </AnimatePresence>}
@@ -1753,7 +1768,7 @@ const focusRows = (f: Facts): { name: string; said: string }[] => {
   return rows
 }
 /** One page of the story. */
-function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind: Kind; /** Every page of this digest, in order: the title page lists what is coming. */ contents?: Kind[]; f: Facts; lead: string | null; bookName: string; /** The reader card's drawing (Settings › Your book), for the book on the last page. */ seed: number | undefined; /** When this page's one accent plays (ACCENT_OF), in seconds after it shows; none, and it is simply there. */ accent?: number }): React.JSX.Element {
+function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind; /** Every page of this digest, in order: the title page lists what is coming. */ contents?: Kind[]; f: Facts; lead: string | null; bookName: string; /** When this page's one accent plays (ACCENT_OF), in seconds after it shows; none, and it is simply there. */ accent?: number }): React.JSX.Element {
   const b = f.book
   // The title page says the span in its own words below; a running head over it would only say it again.
   const span = f.period === 'week' ? `Week of ${dayjs(f.from).format('D MMMM')}` : f.period === 'year' ? f.name : dayjs(f.from).format('MMMM YYYY')
@@ -2132,22 +2147,16 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
         </>,
         b: <Almanac f={f} wash={WASH.sienna} />
       })
-      const pictures = new Map(f.pictures.filter((one) => one.at).map((one) => [dayKey(one.at), { src: one.stored ?? one.src, title: one.title }] as [string, { src: string; title: string }]).reverse())
+      const pictures = keptOn(f)
       // The week as a picture reel, the month as strips of film (digest-reel.tsx; the owner's videos 1 and 2 and picture 3
       // of 16 Dec).
       if (f.period === 'week') return sheet({ ratio: '1fr', a: <WeekReel from={f.from} to={f.to} book={b} pictures={pictures} issue={issueOf('week', f.from)} heading={heading} accent={accent}
         note={every ? `${plural(f.days, 'day')} of ${num(f.days)} ${ofSpan}, without a gap.` : `${plural(b.wroteOn.length, 'day')} of ${num(f.days)} ${ofSpan}, with a note, a gem, a page or the journal.`} /> })
-      const said = [...journalLines(f)].slice(0, 2)
-      return sheet({ ratio: '1fr', a: <DaysOnFilm from={f.from} to={f.to} book={b} pictures={pictures} heading={heading} accent={accent} words={<>
-        <p className="m-0 mt-[0.5em]"><span className="block tabular-nums" style={ROLE.big}><Roll n={b.wroteOn.length} play={accent !== undefined} at={accent ?? 0} takes={ACCENT} /></span>
-          <span className="mt-[0.4em] block text-pretty" style={ROLE.small}>{every ? `days of ${num(f.days)} ${ofSpan}, without a gap.` : `days you wrote something on, of the ${plural(f.days, 'day')} ${ofSpan}.`}</span></p>
-        {b.streak.n >= 2 && !every && <div className="mt-[1.2em]">
-          <Label>Your longest run</Label>
-          <p className="m-0 mt-[0.3em]" style={ROLE.lead}>{num(b.streak.n)} days in a row, {dayFull(b.streak.from)} to {dayFull(b.streak.to)}.</p>
-        </div>}
-        {said.length > 0 && <div className="mt-[1.4em] space-y-[0.8em]">{said.map(([day, line]) => (
-          <div key={day}><Label>{dayFull(day)}</Label><p className="m-0 mt-[0.2em] text-pretty italic" style={ROLE.body}>{cut(line, 90)}</p></div>
-        ))}</div>}
+      // The month's pictures as film; which days they were is the journal's own page (digest-planner.tsx).
+      return sheet({ ratio: '1fr', a: <MonthOnFilm written={b.wroteOn} pictures={pictures} heading={heading} accent={accent} words={<>
+        <p className="m-0 flex items-baseline gap-[0.5em]"><span className="tabular-nums" style={ROLE.head}><Roll n={b.wroteOn.length} play={accent !== undefined} at={accent ?? 0} takes={ACCENT} /></span>
+          <span className="text-pretty" style={ROLE.small}>{every ? `days of ${num(f.days)} ${ofSpan}, without a gap.` : `days of the ${plural(f.days, 'day')} ${ofSpan}.`}</span></p>
+        {b.streak.n >= 2 && !every && <p className="m-0" style={ROLE.small}>Longest run: {num(b.streak.n)} days, {dayFull(b.streak.from)} to {dayFull(b.streak.to)}.</p>}
       </>} /> })
     }
     case 'moods': {
@@ -2161,57 +2170,60 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       // painting has the other column, so two thirds of the page no longer stand empty (the 13 Dec walk).
       const spanName = f.period === 'year' ? 'The year' : f.period === 'month' ? f.name : 'The week'
       const felt = m.days.length ? MOOD_WORD[Math.round(average) - 1] : null
+      // Its brightest day, an even one and its lowest, each as that day's picture where one was kept.
+      const kept = keptOn(f)
+      const by = (want: number): Mood | undefined => [...m.days].sort((x, y) => Math.abs(x.mood - want) - Math.abs(y.mood - want) || Number(kept.has(y.day)) - Number(kept.has(x.day)) || y.day.localeCompare(x.day))[0]
+      const days = [...new Map([by(5), by(3), by(1)].filter((one) => one !== undefined).map((one) => [one.day, one])).values()]
+      const prints = days.length ? days.map((one) => printOf(kept, one.day, one.day, `mood:${one.day}`, `${dayFull(one.day)}, ${MOOD_WORD[one.mood - 1]}`)) : [painted('moods', `moods:${f.from}`)]
       return sheet({
-        drawing: ink(`moods:${f.from}`, 'w-full'),
-        a: <>
+        ratio: '1fr',
+        a: <Piled prints={prints} at={accent}>
           {/* The running head names the section ("How the days felt"); the heading says how they felt (the 14 Dec run). */}
           <Heading title={felt ? `${spanName} felt ${felt}` : 'Your moods, as they came'} wash={WASH.sienna} />
-          <div data-wrap-mood-lines className="max-w-[34em] space-y-[0.8em]">
-            {p.lines.length ? p.lines.map((line) => <p key={line} className="m-0 text-pretty" style={ROLE.body}>{line}</p>)
-              : <p className="m-0 text-pretty" style={ROLE.body}>No day of the week or month stands apart yet: the days read about the same.</p>}
-            {p.words.length > 0 && <p className="m-0 text-pretty" style={ROLE.small}>The words that came back most: {p.words.map((one) => `${one.word} (${one.n} days)`).join(', ')}.</p>}
-          </div>
-          {m.days.length > 0 && <div data-wrap-moods className="mt-[1.6em] max-w-[34em]">
-          <Label>{spanName}, a dot a day</Label>
-          <div className="mt-[0.6em] flex flex-wrap gap-[0.1765rem]">
-            {m.days.map((one) => <span key={one.day} title={`${dayjs(one.day).format('D MMM')}: ${MOOD_WORD[one.mood - 1]}`} className="block size-[0.7em] rounded-full" style={{ background: MOOD_INK[one.mood - 1] }} />)}
-          </div>
-          <p className="m-0 mt-[0.6em]" style={ROLE.small}>{plural(m.days.length, 'day')}, on average {average.toFixed(1)} out of 5.</p>
-          <div className="mt-[0.4em] flex items-center gap-[0.4em]" style={ROLE.small}>
-            <span>low</span>{MOOD_INK.map((ink) => <span key={ink} className="block size-[0.55em] rounded-full" style={{ background: ink }} />)}<span>bright</span>
-          </div>
+          {m.days.length > 0 && <div data-wrap-moods>
+            <div className="flex flex-wrap gap-[0.22em]">{m.days.map((one) => <MoodDot key={one.day} {...one} />)}</div>
+            <p className="m-0 mt-[0.5em]" style={ROLE.small}>{plural(m.days.length, 'day')}, a dot a day from low (blue) to bright (gold): {average.toFixed(1)} out of 5 on average.</p>
           </div>}
-          <Note className="mt-[1.2em]">Counted from {plural(p.days, 'day')} with a mood, read on this Mac or set by you.</Note>
-        </>
+          <div data-wrap-mood-lines className="my-auto">
+            {p.lines.map((line) => {
+              // What it found, then the figures it rests on.
+              const [claim, figures] = line.split(/: (.+)/)
+              return <div key={line} className="dp-line"><p className="m-0 text-pretty" style={{ ...ROLE.lead, lineHeight: 1.25 }}>{claim}</p>{figures && <p className="m-0 mt-[0.2em] text-pretty" style={ROLE.small}>{figures[0].toUpperCase() + figures.slice(1)}</p>}</div>
+            })}
+            {!p.lines.length && <p className="m-0 text-pretty" style={ROLE.body}>No day of the week or month stands apart yet: the days read about the same.</p>}
+            {p.words.length > 0 && <p className="dp-line m-0 text-pretty" style={ROLE.small}>The words that came back most: {p.words.map((one) => `${one.word} (${one.n} days)`).join(', ')}.</p>}
+          </div>
+          <Note>Counted from {plural(p.days, 'day')} with a mood, read on this Mac or set by you.</Note>
+        </Piled>
       })
     }
     case 'about': {
       // What you keep returning to, what you wrote about against what you did, and this time last year (work list 9):
       // each sentence counted from your own journal and tasks, each with the line it rests on, never a label or a guess.
       const a = f.book.about!
+      const kept = keptOn(f)
+      const prints = [...new Map([...a.returning, ...a.doing].slice(0, 4).map((one) => [one.word, printOf(kept, one.word, one.day, `about:${f.from}:${one.word}`)])).values()]
       return sheet({
-        // A painting in the second column, as the pages either side have: one column alone left two thirds of the page
-        // empty (the 13 Dec walk).
-        drawing: ink(`about:${f.from}`, 'w-full'),
-        a: <>
+        ratio: '1fr',
+        a: <Piled prints={prints.length ? prints : [painted('about', `about:${f.from}`)]} at={accent}>
           {/* The running head names the section ("What you keep returning to"); the heading says what came back (the 14 Dec
               run). With no word come back, the page is what you wrote and did, said once in the heading. */}
           <Heading title={a.returning.length === 1 ? 'One word keeps coming back' : a.returning.length ? `${num(a.returning.length)} words keep coming back` : 'What you wrote about, and what you did'} wash={WASH.sienna} />
-          <div data-wrap-about className="max-w-[36em] space-y-[1.3em]">
+          <div data-wrap-about className="my-auto space-y-[0.9em]">
             {a.returning.map((one) => (
-              <div key={one.word} data-wrap-returning={one.word}>
+              <PileLine key={one.word} id={one.word} data-wrap-returning={one.word}>
                 <Label>“{one.word}”, in {num(one.weeks)} different weeks</Label>
                 <Hand text={cut(one.line, 120)} className="mt-[0.3em] text-[1.45em] leading-[1.22] text-pretty" />
                 <p className="m-0 mt-[0.15em]" style={ROLE.small}>{dayFull(one.day)}, and {plural(one.days, 'day')} in all</p>
-              </div>
+              </PileLine>
             ))}
             {a.doing.length > 0 && <div data-wrap-doing>
-              {a.returning.length > 0 && <Label>What you wrote about, and what you did</Label>}
+              {a.returning.length > 0 && <Label className="mb-[0.6em]">What you wrote about, and what you did</Label>}
               {a.doing.map((one) => (
-                <div key={one.word} className="mt-[0.7em]">
+                <PileLine key={one.word} id={one.word}>
                   <p className="m-0 text-pretty" style={ROLE.body}>You wrote about “{one.word}” on {plural(one.wrote, 'day')}{one.closed ? ` and closed ${plural(one.closed, 'task')} with it` : one.open ? `; “${cut(one.open, 60)}” is still open` : ''}.</p>
                   <p className="m-0 mt-[0.15em] text-pretty" style={ROLE.small}>“{cut(one.line, 110)}”, {dayFull(one.day)}</p>
-                </div>
+                </PileLine>
               ))}
             </div>}
             {a.lastYear && <div data-wrap-last-year>
@@ -2223,8 +2235,8 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
               <p className="m-0 mt-[0.15em] text-pretty" style={ROLE.small}>“{cut(a.lastYear.line, 110)}”, {dayFull(a.lastYear.day)} last year</p>
             </div>}
           </div>
-          <Note className="mt-[1.2em]">Counted on this Mac from your own journal and tasks. No model wrote it, and nothing leaves the Mac. Settings › In the Journal turns it off.</Note>
-        </>
+          <Note className="mt-[0.8em]">Counted on this Mac from your own journal and tasks. No model wrote it, and nothing leaves the Mac. Settings › In the Journal turns it off.</Note>
+        </Piled>
       })
     }
     case 'hours': {
@@ -2330,9 +2342,9 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       })
     }
     case 'goals':
-      // Every goal got something: that is said under the list, and a painting has the other column. Said alone there,
-      // the line floated mid-right in empty paper (the 13 Dec walk).
-      if (f.goals.every(touchedIn)) return sheet({ a: <><GoalsTouched f={f} /><Note className="mt-[1em]">Every goal under way got something {spanWord(f)}.</Note></>, drawing: ink(`goals:${f.from}`, 'w-full') })
+      // Every goal got something, as the heading's two figures say: a print for each beside them. Else the ones that got
+      // nothing have the other column.
+      if (f.goals.every(touchedIn)) return sheet({ ratio: '1fr', a: <GoalsTouched f={f} accent={accent} /> })
       return sheet({ a: <GoalsTouched f={f} />, b: <GoalsUntouched f={f} /> })
     case 'next':
       return sheet({ a: <NextGoal f={f} />, drawing: ink(`next:${f.from}`, 'w-full') })
@@ -2382,8 +2394,13 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
         ...(people.all < 2 ? [...sources.fresh, ...sources.returning].map((one) => ({ name: one.name, first: one.first, how: how('A source', one), face: false })) : [])
       ].sort((x, y) => (x.first ?? '').localeCompare(y.first ?? ''))
       const shown = came.slice(0, 8)
-      // Faces round the span's word, before an old painting (digest-reel.tsx; the owner's video 3 of 16 Dec).
-      return sheet({ ratio: '1fr', a: <WhoYouMet word={f.period === 'week' ? 'Your week' : f.name} people={shown} more={came.length - shown.length} seed={`met:${f.from}`} words={<>
+      // A picture kept in the span that names them ("Mona Lisa, Leonardo da Vinci"), to stand behind them.
+      const ofTheirs = (name: string): { src: string; title: string } | null => {
+        const one = f.pictures.find((each) => each.title.toLowerCase().includes(name.toLowerCase()))
+        return one ? { src: one.stored ?? one.src, title: one.title } : null
+      }
+      // Faces round the name of the one at the top, before a picture of theirs (digest-reel.tsx; the owner's video 3 of 16 Dec).
+      return sheet({ ratio: '1fr', a: <WhoYouMet people={shown.map((one) => ({ ...one, picture: one.face ? ofTheirs(one.name) : null }))} more={came.length - shown.length} seed={`met:${f.from}`} words={<>
         <Heading title="Who you met" note={`Named on what you caught ${spanWord(f)}.`} />
         {top && <div data-wrap-met-top>
           <Label>{top.n > (people.most[1]?.n ?? 0) ? 'Named most, on' : 'Named on'} {plural(top.n, 'thing')}</Label>
@@ -2518,98 +2535,46 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       // Each figure appears once in the whole digest (the 3 Dec critique: "most figures repeat earlier pages"): a figure
       // a page already showed is left off this sheet. What is left is said plainly, never "QUOTES LEFT OUT".
       const shown = new Set(contents)
-      const rows: [string, ReactNode, string | undefined, string][] = []
-      const add = (label: string, value: ReactNode, said: string, note?: string): void => void rows.push([label, value, note, said])
-      if (b.words) add('Words you wrote', <Roll key="w" n={b.words} play={accent !== undefined} at={(accent ?? 0) + FIGURES_IN + 0.4} takes={ACCENT * 1.4} />, num(b.words), 'in your own notes')
-      if (b.wroteOn.length && !shown.has('days')) add('Days you wrote on', num(b.wroteOn.length), num(b.wroteOn.length), b.wroteOn.length >= f.days ? 'every day, no gap' : `of ${plural(f.days, 'day')}`)
-      if (b.streak.n >= 2 && b.streak.n < b.wroteOn.length && !shown.has('days')) add('Longest run', `${num(b.streak.n)} days`, `${num(b.streak.n)} days`, `${dayjs(b.streak.from).format('D MMM')} to ${dayjs(b.streak.to).format('D MMM')}`)
-      if (b.hour && !shown.has('hours')) add('Busiest hour', hourSaid(b.hour.hour), hourSaid(b.hour.hour), `${num(b.hour.n)} notes and gems`)
-      const prior = spanBefore(f.period, f.from, f.to, dayKey())
-      if (f.captures) add('Things caught', num(f.captures), num(f.captures), f.before > 0 ? `${num(f.before)} ${!prior.whole ? `by ${dayjs(prior.till).format(f.period === 'week' ? '[last] dddd' : f.period === 'month' ? 'D MMMM' : 'D MMM YYYY')}` : f.period === 'month' ? `in ${dayjs(f.from).subtract(1, 'month').format('MMMM')}` : f.period === 'year' ? `in ${dayjs(f.from).year() - 1}` : 'the week before'}` : undefined)
-      if (f.gems) add('Gems kept', num(f.gems), num(f.gems))
-      if (f.counts.reviews) add('Cards reviewed', num(f.counts.reviews), num(f.counts.reviews), `on ${plural(f.counts.reviewDays, 'day')}`)
-      if (f.counts.tasksDone) add('Tasks done', num(f.counts.tasksDone), num(f.counts.tasksDone))
-      if (b.quotes && !shown.has('lines')) add('Lines kept', num(b.quotes), num(b.quotes), b.hands > 1 ? `in ${num(b.hands)} voices` : undefined)
-      if (b.pages) add('Pages begun', num(b.pages), num(b.pages))
-      if (f.minutes >= 1 && !shown.has('focus')) add('Focus', howLong(f.minutes), howLong(f.minutes), `over ${plural(f.sessions, 'session')}`)
+      const rows: TicketFigure[] = []
+      const add = (kind: TicketFigure['kind'], label: string, value: ReactNode, note?: string): void => void rows.push({ kind, label, value, note })
+      if (b.words) add('Wrote', 'Words you wrote', <Roll key="w" n={b.words} play={accent !== undefined} at={(accent ?? 0) + FIGURES_IN + 0.4} takes={ACCENT * 1.4} />)
+      if (f.captures) add('Kept', 'Things caught', num(f.captures))
+      if (f.counts.reviews) add('Did', 'Cards reviewed', num(f.counts.reviews))
+      if (f.gems) add('Kept', 'Gems kept', num(f.gems))
+      if (f.counts.tasksDone) add('Did', 'Tasks done', num(f.counts.tasksDone))
+      if (b.hour && !shown.has('hours')) add('Wrote', 'Busiest hour', hourSaid(b.hour.hour))
+      if (b.wroteOn.length && !shown.has('days')) add('Wrote', 'Days you wrote on', num(b.wroteOn.length))
+      if (b.streak.n >= 2 && b.streak.n < b.wroteOn.length && !shown.has('days')) add('Wrote', 'Longest run', `${num(b.streak.n)} days`)
+      if (b.quotes && !shown.has('lines')) add('Kept', 'Lines kept', num(b.quotes))
+      if (b.pages) add('Wrote', 'Pages begun', num(b.pages))
+      if (f.minutes >= 1 && !shown.has('focus')) add('Did', 'Focus', howLong(f.minutes))
       // A whole sentence or nothing, never one cut mid-word (work list 303).
       // Never a line from a website (the 3 Dec run closed the month on a joke from youtube.com), nor the Lines page's own first.
       const site = /\b[a-z0-9-]+\.(?:com|org|net|io|co|dev|app|tv|me|ai)\b|^[\w.-]+\.[a-z]{2,}$/i
       const first = b.lines.find((one, i) => !one.site && !(one.from && site.test(one.from)) && !(one.who && site.test(one.who)) && !(i === 0 && shown.has('lines'))) ?? (b.journal.last ? { text: b.journal.last.line, who: null, from: `your journal, ${dayFull(b.journal.last.day)}` } : null)
       const whole = first ? wholeSentence(first.text, 150) : null
       const line = first && whole ? { ...first, text: whole } : null
+      const own = f.pictures.map((one) => ({ src: one.stored ?? one.src, title: one.title }))
+      const art = Array.from({ length: f.period === 'week' ? 3 : 1 }, (_, i) => own[i] ?? paintingFor(`ticket:${f.from}:${i}`))
       return sheet({
         grid: 'quad',
-        // The stamps take the wider half: at 820 wide their small print ("in your own notes") was cut to "in your ow…".
-        ratio: '1.3fr 1fr',
+        ratio: '1fr',
         a: <>
-          <Heading title={`The ${f.period} in figures`} wash={WASH.sienna} />
-          {/* A sheet of stamps, one a figure (GK.DSN's nine), each fading up into its place after the one before: no
-              envelope round them and no postmark over them (the owner, 3 Dec: "tacky envelope", "tacky stamp"). */}
-          <StampSheet period={f.period} from={f.from} at={accent === undefined ? undefined : accent + FIGURES_IN} figures={rows.slice(0, 6).map(([label, value, note, said]) => ({ label, value, note, long: said.length }))} />
-          {/* The span's last word closes the stamps' side at its foot, where the sheet left an empty corner under six stamps
-              (work list, digest pages: "the Figures page's empty lower left"); the book's side keeps its room. */}
-          <p data-wrap-signoff className="m-0 mt-auto shrink-0 pt-[0.7em] text-balance" style={{ ...ROLE.head, fontSize: '1.5em', color: 'var(--wp-quiet)' }}>That was {f.period === 'week' ? `the week of ${dayjs(f.from).format('D MMMM')}` : f.name}, kept as you wrote it.</p>
-        </>,
-        // The right half closes the span on your book, Settings' own (reader-card.tsx), bound in the span's cloth, with
-        // the line of the span and the last word under it.
-        b: <div data-wrap-close className="flex min-h-0 flex-1 flex-col items-center text-center">
-          <SpanBook period={f.period} seed={seed} />
-          {line && <div className="shrink-0">
-            <div><Label>The line of the {f.period}</Label></div>
-            <Hand text={line.text} className="mt-[0.5em] text-[1.18em] leading-[1.25] text-balance" style={{ color: 'var(--wp-quiet)' }} />
-            <div><Said who={line.who} from={line.from} /></div>
-          </div>}
-        </div>
+          <div className="grid items-start gap-x-[2.4em] gap-y-[0.4em] @xl:grid-cols-[auto_minmax(0,1fr)]">
+            <div>
+              <h2 className="m-0 text-balance" style={ROLE.headLead}>The {f.period} in figures</h2>
+              <p data-wrap-signoff className="m-0 mt-[0.3em] text-balance" style={ROLE.small}>That was {f.period === 'week' ? `the week of ${dayjs(f.from).format('D MMMM')}` : f.name}, kept as you wrote it.</p>
+            </div>
+            {line && <div data-wrap-close className="max-w-[26em] justify-self-end text-right">
+              <Hand text={line.text} className="text-[1.25em] leading-[1.15] text-balance" style={{ color: 'var(--wp-quiet)' }} />
+              <Said who={line.who} from={line.from} />
+            </div>}
+          </div>
+          <Tickets period={f.period} from={f.from} days={f.days} book={bookName} figures={rows} art={art} at={accent} />
+        </>
       })
     }
   }
-}
-
-/**
- * The cloth each span's book is bound in, fixed per span so a week, a month and a year never look alike and never
- * change between openings: the theme's own blue, red and purple, deep enough for the spine's gold (book-box.tsx CLOTH).
- */
-export const CLOTH_OF: Record<Period, Hue> = { week: 'blue', month: 'red', year: 'purple' }
-/** The book's own size in Settings (reader-card.tsx BOOK), with its shadow and its turned corner: what the slot fits. */
-const BOOK_ROOM = { wide: 320, high: 430 } as const
-
-/**
- * Your book as Settings shows it, the same one (ReaderCard), fitted to the room the page has for it: it tips toward
- * the pointer and turns in the hand. It comes up into its pose once the page is at rest, after the figure has
- * counted, so only one thing moves at a time; with Reduce motion it simply stands there.
- */
-function SpanBook({ period, seed }: { period: Period; seed: number | undefined }): React.JSX.Element {
-  const slot = useRef<HTMLDivElement>(null)
-  const [fit, setFit] = useState(0)
-  // Measured by its own box (clientWidth, unmoved by the card's arriving scale), before it is first painted.
-  useLayoutEffect(() => {
-    const el = slot.current
-    if (!el) return
-    const measure = (): void => setFit(Math.min(0.78, el.clientWidth / BOOK_ROOM.wide, el.clientHeight / BOOK_ROOM.high))
-    measure()
-    const watch = new ResizeObserver(measure)
-    watch.observe(el)
-    return () => watch.disconnect()
-  }, [])
-  const rest = useContext(WrapRest)
-  const [arrive, setArrive] = useState<'wait' | 'go'>('wait')
-  useEffect(() => {
-    // Just as the page settles, not a beat after it: the wait read as the book being stuck.
-    const up = setTimeout(() => setArrive('go'), Math.max(0, rest - 0.35) * 1000)
-    return () => clearTimeout(up)
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  return (
-    // A picture of your book, as the stamps are pictures: its fine print (milestone badges, "Kept since") is the cover's
-    // print, read whole in Settings, so here the book is one image named for what it shows (the 13 Dec walk).
-    <div ref={slot} data-wrap-book={period} data-cloth={CLOTH_OF[period]} role="img" aria-label="Your book" className="relative min-h-[8em] w-full flex-1">
-      {/* Unseen while it waits, lying back (it read as stuck for a second, then swinging in: the owner, 27 Nov); it fades in
-          as it rises, so its coming up is the first thing seen of it. */}
-      <div className="absolute top-1/2 left-1/2 transition-opacity duration-300 ease-in-out motion-reduce:transition-none" style={{ transform: `translate(-50%, -50%) scale(${fit})`, opacity: arrive === 'go' || still() ? 1 : 0 }}>
-        <div aria-hidden><ReaderCard seed={seed} bare cloth={CLOTH_OF[period]} arrive={arrive} /></div>
-      </div>
-    </div>
-  )
 }
 
 /**
@@ -2646,9 +2611,6 @@ function Pictures({ f, sheet, at }: { f: Facts; sheet: (props: Omit<SheetProps, 
     b: <div data-wrap-prints className="my-auto mx-auto w-full max-w-[34em]"><PrintPile pictures={pictures.map((one) => ({ src: one.stored ?? one.src, title: one.title, id: one.id }))} order={order} onOrder={setOrder} at={at} /></div>
   })
 }
-
-/** The journal's first and last lines by their days, for the torn calendar's lines under its days. */
-const journalLines = (f: Facts): Map<string, string> => new Map([f.book.journal.first, f.book.journal.last].filter((one): one is { day: string; line: string } => !!one).map((one) => [one.day, one.line]))
 
 /**
  * The days written, as an almanac prints a month: a grid of the span's days, each day written on ringed in the wash,
@@ -2804,9 +2766,7 @@ function DraftWeeks({ f }: { f: Facts }): React.JSX.Element {
               ? <Hand text={cut(one.text, week ? 520 : 200)} className={`mt-[0.4em] ${week ? 'text-[1.35em]' : 'text-[1.1em]'} leading-[1.3] text-pretty`} />
               : <p className="m-0 mt-[0.4em] text-pretty italic" style={{ ...(week ? ROLE.lead : ROLE.body), color: 'var(--wp-quiet)' }}>{cut(one.text, week ? 520 : 200)}</p>}
             {!mine && (
-              <button type="button" data-wrap-draft-keep onClick={() => keep(one)}
-                className="mt-[0.7em] h-[2em] cursor-pointer rounded-full border-[1.5px] px-[0.95em] text-[0.8em] font-medium whitespace-nowrap transition-colors hover:bg-black/5 active:scale-[0.97]"
-                style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 30%, transparent)', color: 'var(--wp-ink)' }}>Keep it as the summary</button>
+              <Press quiet data-wrap-draft-keep className="mt-[0.8em]" onClick={() => keep(one)}>Keep it as the summary</Press>
             )}
           </li>
         )

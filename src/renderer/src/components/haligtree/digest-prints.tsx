@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { EASE, still } from '@/lib/motion'
 import { paper as paperSound, stamp as stampSound } from '@/lib/sound'
@@ -9,6 +9,7 @@ import { dayjs } from '../../../../main/dates'
 import type { FutureStamp } from '../../../../main/future-notes'
 import { TYPE } from './wrap-look'
 import { paintingFor } from './wrap-series'
+import './digest-tickets.css'
 
 /**
  * The digest's cover, its pile of photographs and the stamp on its closing postcard, drawn after the pictures the owner
@@ -398,10 +399,14 @@ const formatFor = (src: string): { w: number; h: number; inner: { w: number; h: 
   return { w: Math.max(26, inner.w + RIM * 2), h: Math.max(26, inner.h + RIM * 2), inner }
 }
 
+/** The white left under a picture for what is written there. */
+const FOOT = 5.4
 /** One old photograph: deckled cream paper gone tan at its edges, the picture printed on it in warm, faded ink. */
-function Photograph({ one, seed, lifted }: { one: Shown; seed: string; lifted: boolean }): React.JSX.Element {
+function Photograph({ one, seed, lifted, foot, vivid = false }: { one: Shown; seed: string; lifted: boolean; /** Written on the white under the picture. */ foot?: ReactNode; /** In its own colours, the fade gone. */ vivid?: boolean }): React.JSX.Element {
   const id = useId().replace(/[^a-z0-9]/gi, '')
-  const { w, h, inner } = formatFor(one.src)
+  const { w, h: bare, inner } = formatFor(one.src)
+  const h = bare + (foot ? FOOT : 0)
+  const top = (bare - inner.h) / 2
   const [d] = useState(() => deckled(w, h, seeded(seed)))
   return (
     <span className="relative block" style={{ width: `${w}cqw`, height: `${h}cqw` }}>
@@ -420,12 +425,13 @@ function Photograph({ one, seed, lifted }: { one: Shown; seed: string; lifted: b
       <span className="absolute inset-0" style={cutTo(d, w, h)}>
         <span className="absolute inset-0" style={{ backgroundImage: `${STAIN}, ${TOOTH}`, backgroundSize: '420px, 170px', opacity: 0.5 }} />
       </span>
-      <span className="absolute overflow-hidden" style={{ left: `${(w - inner.w) / 2}cqw`, top: `${(h - inner.h) / 2}cqw`, width: `${inner.w}cqw`, height: `${inner.h}cqw`, background: '#b79f80' }}>
-        <img data-series-print src={one.src} alt={one.title} draggable={false} decoding="async" className="block size-full" style={{ filter: 'sepia(0.92) hue-rotate(-9deg) saturate(0.66) contrast(1.04) brightness(1.04)' }} />
+      <span className="absolute overflow-hidden" style={{ left: `${(w - inner.w) / 2}cqw`, top: `${top}cqw`, width: `${inner.w}cqw`, height: `${inner.h}cqw`, background: '#b79f80' }}>
+        <img data-series-print src={one.src} alt={one.title} draggable={false} decoding="async" className="block size-full transition-[filter] duration-300" style={{ filter: vivid ? 'sepia(0) hue-rotate(0deg) saturate(1) contrast(1) brightness(1)' : 'sepia(0.92) hue-rotate(-9deg) saturate(0.66) contrast(1.04) brightness(1.04)' }} />
         {/* Faded as prints fade: the darks gone warm and thin, the paper's surface over the whole. */}
-        <span className="absolute inset-0" style={{ background: 'linear-gradient(135deg, rgb(255 236 204 / 0.2), rgb(120 70 30 / 0.12))' }} />
+        <span className="absolute inset-0 transition-opacity duration-300" style={{ background: 'linear-gradient(135deg, rgb(255 236 204 / 0.2), rgb(120 70 30 / 0.12))', opacity: vivid ? 0 : 1 }} />
         <span className="absolute inset-0" style={{ backgroundImage: TOOTH, backgroundSize: '150px', opacity: 0.35 }} />
       </span>
+      {foot && <span className="absolute inset-x-[4cqw] bottom-[1.1cqw] flex h-[5.6cqw] items-center justify-center truncate" style={{ color: '#3d2d1f' }}>{foot}</span>}
     </span>
   )
 }
@@ -518,5 +524,60 @@ export function PrintPile({ pictures, order, onOrder, at }: { pictures: (Shown &
       {/* Half on the pile and half off it, over every print, whatever is drawn out from under it. */}
       {ready && <Paperclip className="w-[25cqw]" style={{ left: '4%', top: '62%', rotate: '17deg', zIndex: pictures.length + 1 }} />}
     </motion.button>
+  )
+}
+
+/** Which of a page's lines, or its prints, is pointed at: each lights the other. */
+const Pointed = createContext<{ lit: string | null; point: (id: string | null) => void; /** The lines with a print of their own: only these answer to the pointer. */ has: (id: string) => boolean }>({ lit: null, point: () => undefined, has: () => false })
+/** One of a page's lines, with a print of its own in the pile beside it. */
+export function PileLine({ id, children, as: As = 'div', ...rest }: { id: string; children: ReactNode; as?: 'div' | 'li'; [data: `data-${string}`]: string | undefined }): React.JSX.Element {
+  const { lit, point, has } = useContext(Pointed)
+  return <As {...rest} data-dp-lit={lit === id ? '' : undefined} data-dp-print={has(id) ? '' : undefined} className="dp-line" onPointerEnter={() => has(id) && point(id)} onPointerLeave={() => point(null)}>{children}</As>
+}
+/** A dot, or any small mark, that answers for a print in the same way. */
+export const usePrint = (id: string): { lit: boolean; onPointerEnter: () => void; onPointerLeave: () => void } => {
+  const { lit, point } = useContext(Pointed)
+  return { lit: lit === id, onPointerEnter: () => point(id), onPointerLeave: () => point(null) }
+}
+export type TallPrint = Shown & { id: string; /** Written in the hand on one of yours. */ said?: string; /** Not yours: its painter in small print, never in the hand. */ credit?: string }
+
+/**
+ * A page's lines and, beside them, a tall pile of old photographs under one clip, a print for each line (the owner, 16
+ * Dec, of a single painting beside the words: "maybe rather use this [the pile] but a vertical interpretation"). It
+ * hangs from under the date down to the page's foot, the last print whole. A line pointed at brings its print out, straight and in its
+ * own colours; a print pointed at lights its line.
+ */
+export function Piled({ prints, children, at }: { prints: TallPrint[]; children: ReactNode; at?: number }): React.JSX.Element {
+  const [lit, point] = useState<string | null>(null)
+  const ready = useShapes(prints.map((one) => one.src))
+  const calm = at === undefined || still()
+  const step = prints.length > 1 ? Math.min(34, 82 / prints.length) : 0
+  return (
+    <Pointed.Provider value={{ lit, point, has: (id) => prints.some((one) => one.id === id) }}>
+      <div className="dp-piled">
+        <div className="flex min-h-0 min-w-0 flex-col">{children}</div>
+        <div data-tall-pile={prints.length} className="dp-tall relative min-h-0 [container-type:inline-size]">
+          {ready && prints.map((one, i) => {
+            const { w, h } = formatFor(one.src)
+            const next = seeded(one.id)
+            const way = i % 2 ? 1 : -1
+            const turn = way * (1.6 + next() * 2.6)
+            const left = (100 - w) / 2 + way * Math.min(7, (100 - w) / 3) * (0.5 + next() * 0.5)
+            const up = lit === one.id
+            return (
+              <motion.span key={one.id} aria-hidden data-tall-print={one.id} data-lit={up ? '' : undefined} className="absolute block" style={{ left: `${left}%`, top: prints.length > 1 ? `min(${4 + i * step}%, calc((100% - ${h + 9}cqw) * ${i / (prints.length - 1)}))` : '16%', zIndex: up ? 20 : prints.length - i }}
+                onPointerEnter={() => point(one.id)} onPointerLeave={() => point(null)}
+                initial={calm ? false : { opacity: 0, y: -46, rotate: turn * 2.4 }} animate={{ opacity: 1, y: 0, x: up ? '-3cqw' : '0cqw', rotate: up ? turn * 0.2 : turn, scale: up ? 1.05 : 1 }}
+                transition={still() ? { duration: 0 } : { duration: 0.34, ease: [0.22, 1, 0.36, 1], ...(lit === null && !calm ? { opacity: { duration: 0.2, delay: at! + (prints.length - 1 - i) * 0.13 }, y: { duration: 0.5, ease: [0.22, 1, 0.36, 1], delay: at! + (prints.length - 1 - i) * 0.13 } } : {}) }}>
+                <Photograph one={one} seed={one.id} lifted={up} vivid={up}
+                  foot={one.said ? <span style={{ fontFamily: TYPE.hand, fontSize: '5.6cqw' }}>{one.said}</span> : one.credit ? <span className="truncate italic" style={{ fontFamily: TYPE.serif, fontSize: '2.9cqw' }}>{one.credit}</span> : undefined} />
+              </motion.span>
+            )
+          })}
+          {ready && <motion.span aria-hidden className="pointer-events-none absolute block w-[27cqw]" style={{ left: '-3%', top: prints.length > 1 ? `${step + 6}%` : '30%', zIndex: 21 }}
+            initial={calm ? false : { opacity: 0, x: -30 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.3, ease: EASE, delay: calm ? 0 : at! + prints.length * 0.13 + 0.25 }}><Paperclip className="inset-0 w-full" style={{ rotate: '13deg' }} /></motion.span>}
+        </div>
+      </div>
+    </Pointed.Provider>
   )
 }

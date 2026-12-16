@@ -1,21 +1,23 @@
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
-import { animate, motion, useMotionValue, useTransform, type MotionValue } from 'motion/react'
+import { useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react'
+import { animate, useMotionValue, useMotionValueEvent, type MotionValue } from 'motion/react'
 
 import { useSurface } from '@/lib/use-alive'
+import { small as smallCopy } from '@/lib/small-picture'
 import { dayjs } from '../../../../main/dates'
 import { Postmark } from './memory-postcard'
 import { cutTo, FIBRE, IssueStamp, STAIN, stampEdge, TOOTH, TYPED, type Issue } from './digest-prints'
 import { CARD, TYPE } from './wrap-look'
+import { paintingFor } from './wrap-series'
 
 /**
  * A postcard to future you (work list 71), drawn in our own code after the owner's reference (Aceternity's "Paper Plane
  * Globe", seen frame by frame in Studio/research/paper-plane-8dec): a card, wider than it
  * is tall as a postcard is (the owner's reference of 16 Dec), with the issue's stamp and a postmark on it and the words
- * typed. Sent, its two top corners fold to the middle into a roof, it creases down the centre, the two halves fold
- * back into a dart, which tips away, turns and flies off. It flies as thrown paper does: fast from the hand and
- * slowing, sinking and lifting in a slow wave, banking into its turn, each wing shaded by the light and its shadow
- * sliding away over the page under it. Landing on Home is the same thing run backwards: the dart comes in, opens its
- * wings, unfolds and lies down flat.
+ * typed, the issue's picture on its back. Sent, it is folded into a real dart along its length, piece by piece, so the
+ * picture ends up on the wings; thrown, it goes once round the page and comes down on the day it will arrive, where it
+ * stays. Landing on Home is the same thing run backwards: the plane comes in, unfolds and lies down flat. (The first
+ * fold had two creases on a wide card: a blank stub that shrank along a curve and went out under a map pin. The owner,
+ * 16 Dec: "its the fold, flying, and where it lands and how it lands that does not feel premium or delightful".)
  *
  * Everything is in `em`, so one font-size on the parent sizes the whole card, and the card is W by H of them.
  */
@@ -23,9 +25,6 @@ import { CARD, TYPE } from './wrap-look'
 /** The card's size in em. */
 export const W = 33
 export const H = 23
-const HALF = W / 2
-/** The corner fold's depth, as a share of the card's height: half the width, so the folded corners meet in the middle. */
-const CORNER = (HALF / H) * 100
 
 const ease = (x: number): number => x * x * (3 - 2 * x)
 /** How far through a stretch of 0 to 1 `v` is (eased), clamped to its ends. */
@@ -75,172 +74,196 @@ export function PostcardFace({ day, lands, issue, children }: { day: string; /**
   )
 }
 
-/** One half of the card, by its own box: the face laid so that the half shows. */
-const half = (side: -1 | 1, face: ReactNode): ReactNode => (
-  <div className="absolute top-0" style={{ left: side < 0 ? 0 : '-100%', width: '200%', height: '100%' }}>{face}</div>
-)
-
-/**
- * The folding card. `fold` runs 0 (flat card) to 1 (a dart): the corners fold over, then the two halves hinge back about
- * the centre crease while the whole tips away. A real 3D fold, each piece drawn on both sides (its back is plain paper),
- * so what you see in between is what a sheet of paper does. Played backwards it unfolds.
- */
-export function PaperPlane({ fold, glide, face, em }: { fold: MotionValue<number>; /** 0 to 1: the wings, folded flat together, spread into a glide (a flying plane is seen from above, its wings out). */ glide?: MotionValue<number>; face: ReactNode; em: number }): React.JSX.Element {
-  const c = CARD[useSurface()]
-  const still0 = useMotionValue(0)
-  const spread = glide ?? still0
-  const left = useTransform(fold, (v) => 180 * seg(v, 0.1, 0.4))
-  const right = useTransform(fold, (v) => 180 * seg(v, 0.18, 0.48))
-  const leftFlap = useTransform(left, (a) => `translateZ(1px) rotate3d(-1, 1, 0, ${a}deg)`)
-  const rightFlap = useTransform(right, (a) => `translateZ(1px) rotate3d(-1, -1, 0, ${a}deg)`)
-  const wings = useTransform([fold, spread], ([v, g]: number[]) => 80 * seg(v, 0.5, 0.92) - 58 * g)
-  const leftWing = useTransform(wings, (a) => `rotateY(${-a}deg)`)
-  const rightWing = useTransform(wings, (a) => `rotateY(${a}deg)`)
-  const tip = useTransform([fold, spread], ([v, g]: number[]) => `translateY(${-0.7 * seg(v, 0, 0.12)}em) rotateX(${44 * seg(v, 0.46, 0.92) - 16 * g}deg)`)
-  // Its shadow on the page under it: there while it lies flat, gone as it leaves the page.
-  const shadow = useTransform(fold, (v) => 1 - seg(v, 0.06, 0.4))
-  // Light from the upper left, as on the rest of the page: a wing shades as it turns away from it, the far wing more
-  // than the near one, and the fold down the middle catches a line of light. A folded sheet with every face one flat
-  // white read as a cut-out shape, not paper (the owner, 16 Dec: "increase the fidelity of the paper plan and its
-  // motion. still looks cheap").
-  const turned = useTransform([wings, spread], ([a, g]: number[]) => Math.max(Math.min(1, Math.abs(a) / 80), 0.7 * g))
-  const nearShade = useTransform(turned, (k) => 0.3 * k)
-  const farShade = useTransform(turned, (k) => 0.85 * k)
-  const crease = useTransform(fold, (v) => seg(v, 0.46, 0.7))
-  const back = { background: `linear-gradient(170deg, ${c.back}, color-mix(in srgb, ${c.back} 88%, rgb(60 40 20)))` }
-  const D3: CSSProperties = { transformStyle: 'preserve-3d' }
-  // One side's pieces: its body (the face less the corner), the body's back, and the corner flap with its own two faces.
-  const side = (s: -1 | 1): ReactNode => {
-    const body = s < 0 ? `polygon(calc(100% + 0.5px) 0, 0 ${CORNER}%, 0 100%, calc(100% + 0.5px) 100%)` : `polygon(-0.5px 0, 100% ${CORNER}%, 100% 100%, -0.5px 100%)`
-    const bodyBack = s < 0 ? `polygon(0 0, 100% ${CORNER}%, 100% 100%, 0 100%)` : `polygon(100% 0, 0 ${CORNER}%, 0 100%, 100% 100%)`
-    const corner = s < 0 ? 'polygon(0 0, 100% 0, 0 100%)' : 'polygon(0 0, 100% 0, 100% 100%)'
-    const cornerBack = s < 0 ? 'polygon(100% 0, 0 100%, 100% 100%)' : 'polygon(0 0, 0 100%, 100% 100%)'
-    const axis = s < 0 ? '-1, 1, 0' : '-1, -1, 0'
-    return (
-      <motion.div className="absolute top-0 h-full" style={{ ...D3, left: s < 0 ? 0 : '50%', width: s < 0 ? 'calc(50% + 0.4px)' : '50%', transformOrigin: s < 0 ? '100% 50%' : '0% 50%', transform: s < 0 ? leftWing : rightWing }}>
-        <div className="absolute inset-0" style={{ clipPath: body, backfaceVisibility: 'hidden' }}>{half(s, face)}</div>
-        <div className="absolute inset-0" style={{ clipPath: bodyBack, backfaceVisibility: 'hidden', transform: 'rotateY(180deg)', ...back }} />
-        {/* The wing's shade, on the paper itself and so on both its sides: deepest at the keel, where the two wings close on each other. */}
-        <motion.div className="absolute inset-0" style={{ clipPath: body, transform: 'translateZ(0.4px)', opacity: s < 0 ? farShade : nearShade, background: `linear-gradient(to ${s < 0 ? 'left' : 'right'}, rgb(46 30 14 / 0.34), rgb(46 30 14 / 0.1) 55%, rgb(46 30 14 / 0.02))` }} />
-        {s > 0 && <motion.div className="absolute inset-0" style={{ clipPath: body, transform: 'translateZ(0.5px)', opacity: turned, background: 'linear-gradient(to right, rgb(255 255 255 / 0.02), rgb(255 255 255 / 0.16))' }} />}
-        <motion.div className="absolute top-0" style={{ ...D3, left: 0, width: `${HALF}em`, height: `${HALF}em`, transformOrigin: s < 0 ? '100% 0' : '0 0', transform: s < 0 ? leftFlap : rightFlap }}>
-          <div className="absolute inset-0 overflow-hidden" style={{ clipPath: corner, backfaceVisibility: 'hidden' }}>
-            <div className="absolute top-0" style={{ left: s < 0 ? 0 : `-${HALF}em`, width: `${W}em`, height: `${H}em` }}>{face}</div>
-          </div>
-          <div className="absolute inset-0" style={{ clipPath: cornerBack, backfaceVisibility: 'hidden', transform: `rotate3d(${axis}, 180deg)`, transformOrigin: s < 0 ? '100% 0' : '0 0', ...back }} />
-        </motion.div>
-      </motion.div>
-    )
-  }
+/** The card's other side, as a postcard's is: the issue's picture, whole, inside a thin border. Folded, it is the plane's wings. */
+function PostcardBack({ issue }: { issue: Issue }): React.JSX.Element {
+  const art = issue.picture ?? paintingFor(`issue:${issue.period}:${issue.from}`)
   return (
-    <div data-paper-plane className="relative" style={{ width: `${W}em`, height: `${H}em`, fontSize: em, perspective: `${em * 70}px` }}>
-      <motion.div aria-hidden className="absolute inset-0" style={{ opacity: shadow, boxShadow: '0 1px 2px rgb(0 0 0 / 0.14), 0 14px 30px -12px rgb(0 0 0 / 0.38)' }} />
-      <motion.div className="absolute inset-0" style={{ ...D3, transform: tip }}>
-        {side(-1)}
-        {side(1)}
-        {/* The centre crease: a hair of light on the fold's ridge with its own thin shade beside it. */}
-        <motion.div aria-hidden className="absolute top-0 h-full" style={{ left: 'calc(50% - 0.75px)', width: 1.5, opacity: crease, transform: 'translateZ(1.2px)', background: 'linear-gradient(to right, rgb(255 255 255 / 0.7) 0 50%, rgb(46 30 14 / 0.28) 50% 100%)' }} />
-      </motion.div>
+    <div className="absolute inset-0 overflow-hidden" style={{ background: '#f3ead4', ...CUT }}>
+      <img src={smallCopy(art.src, 1280)} alt="" draggable={false} className="absolute object-cover" style={{ inset: '0.95em', width: 'calc(100% - 1.9em)', height: 'calc(100% - 1.9em)' }} />
+      <div className="absolute inset-0" style={{ backgroundImage: TOOTH, backgroundSize: '160px', opacity: 0.28 }} />
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ The plane */
+
+const RAD = Math.PI / 180
+/** Where the wing folds down from the body, in degrees from the middle crease at the nose. */
+const WING = 7
+/**
+ * The dart everyone folds, its nose at the card's right edge: the corners in to the middle, the new edges in to the middle
+ * again, the whole shut in half, the wings down. Every crease runs out of the nose, so each half of the card is eight
+ * wedges of paper that only ever turn about those creases: which folds move each, and how high in the stack it lies.
+ */
+const WEDGES = [0, WING, 22.5, 45 - WING, 45, 45 + WING, 67.5, 90 - WING].map((from, i, all) => ({
+  from, to: all[i + 1] ?? 90, corner: i >= 4, edge: i >= 2 && i <= 5, wing: i === 1 || i === 2 || i === 5 || i === 6
+}))
+/** Where a line out of the nose at `deg` leaves the card, in em. */
+const leaves = (deg: number, s: number): [number, number] => {
+  const a = deg * RAD
+  const far = Math.min(W / Math.max(1e-6, Math.cos(a)), H / 2 / Math.max(1e-6, Math.sin(a)))
+  return [W - Math.cos(a) * far, H / 2 + s * Math.sin(a) * far]
+}
+const PIECES = ([1, -1] as const).flatMap((s) => WEDGES.map((wedge) => {
+  const tail = Math.atan2(H / 2, W) / RAD
+  // A hair over its creases, so no line of the page shows between two pieces lying flat.
+  const [a, b] = [Math.max(0, wedge.from - 0.12), Math.min(90, wedge.to + 0.12)]
+  return { ...wedge, s, shape: [[W, H / 2], leaves(a, s), ...(a < tail && b > tail ? [[0, H / 2 + (s * H) / 2]] : []), leaves(b, s)] as [number, number][] }
+}))
+
+/** One moment of the plane: how folded (0 a flat card, 1 a plane), where, how high over the page, how large, and how it is turned (degrees). */
+type Pose = { fold: number; x: number; y: number; high: number; size: number; yaw: number; pitch: number; roll: number; ink: number }
+/** The light, upper left and toward the reader, as on the rest of the page. */
+const LIGHT = [-0.42, -0.62, 0.66] as const
+
+/** The sheet itself. `pose` says how it lies at each moment of `clock`; every piece is turned, lit and casts its shadow from that. */
+function Sheet({ clock, pose, face, back, em }: { clock: MotionValue<number>; pose: (v: number) => Pose; face: ReactNode; back: ReactNode; em: number }): React.JSX.Element {
+  const body = useRef<HTMLDivElement>(null)
+  const pieces = useRef<(HTMLDivElement | null)[]>([])
+  const shade = useRef<SVGPathElement>(null)
+  const ground = useRef<SVGSVGElement>(null)
+  const latest = useRef(pose)
+  latest.current = pose
+  const draw = (v: number): void => {
+    const p = latest.current(v)
+    const nose = [W * em, (H / 2) * em] as const
+    // The folds, one after another, the far side a moment behind the near: each begins as the last is pressed flat.
+    const turn = (from: number, to: number): number => seg(p.fold, from, to)
+    const whole = new DOMMatrix().translateSelf(p.x, p.y, 0).scaleSelf(p.size).rotateAxisAngleSelf(0, 0, 1, p.yaw).rotateAxisAngleSelf(0, 1, 0, p.pitch).rotateAxisAngleSelf(1, 0, 0, p.roll).translateSelf((-W / 2) * em, (-H / 2) * em, 0)
+    body.current!.style.transform = whole.toString()
+    const cast: string[] = []
+    for (const [i, one] of PIECES.entries()) {
+      const late = one.s > 0 ? 0 : 0.05
+      const [corner, edge, shut, wing] = [180 * turn(0.03 + late, 0.21 + late), 180 * turn(0.28 + late, 0.46 + late), 85 * turn(0.53, 0.73), 78 * turn(0.74, 0.96)]
+      const m = new DOMMatrix()
+      const about = (line: number, by: number): void => {
+        if (by) m.translateSelf(nose[0], nose[1], 0).rotateAxisAngleSelf(Math.cos(line * RAD), -one.s * Math.sin(line * RAD), 0, one.s * by).translateSelf(-nose[0], -nose[1], 0)
+      }
+      about(0, shut)
+      if (one.wing) about(WING, -wing)
+      m.translateSelf(0, 0, 0.5 * ((one.corner ? corner / 180 : 0) + (one.edge ? (one.corner ? 1 : 3) * (edge / 180) : 0)))
+      if (one.edge) about(22.5, edge)
+      if (one.corner) about(45, corner)
+      const el = pieces.current[i]!
+      el.style.transform = m.toString()
+      const set = whole.multiply(m)
+      const long = Math.hypot(set.m31, set.m32, set.m33) || 1
+      const up = set.m33 >= 0 ? 1 : -1
+      const lit = (up * (set.m31 * LIGHT[0] + set.m32 * LIGHT[1] + set.m33 * LIGHT[2])) / long - LIGHT[2]
+      const [front, rear, dark, bright] = el.children as unknown as HTMLElement[]
+      front.style.visibility = up > 0 ? 'visible' : 'hidden'
+      rear.style.visibility = up > 0 ? 'hidden' : 'visible'
+      dark.style.opacity = Math.min(0.6, Math.max(0, -lit * 0.62)).toFixed(3)
+      bright.style.opacity = Math.min(0.34, Math.max(0, lit * 0.9)).toFixed(3)
+      // Its shadow: the piece's own outline laid on the page, away from the light by how high it stands.
+      const at = one.shape.map(([x, y]) => {
+        const q = set.transformPoint(new DOMPoint(x * em, y * em, 0))
+        const high = Math.max(0, q.z) + p.high + 1.5
+        return [q.x + high * 0.34, q.y + high * 0.6]
+      })
+      const area = at.reduce((sum, [x, y], n) => { const [x2, y2] = at[(n + 1) % at.length]; return sum + x * y2 - x2 * y }, 0)
+      cast.push(`M${(area < 0 ? at.reverse() : at).map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')}Z`)
+    }
+    shade.current!.setAttribute('d', cast.join(''))
+    ground.current!.style.filter = `blur(${(em * 0.14 + p.high * 0.085).toFixed(2)}px)`
+    ground.current!.style.opacity = (p.ink * (0.42 / (1 + p.high / (em * 5)))).toFixed(3)
+    body.current!.style.opacity = String(p.ink)
+  }
+  useLayoutEffect(() => draw(clock.get()))
+  useMotionValueEvent(clock, 'change', draw)
+  return (
+    <div aria-hidden className="pointer-events-none absolute" style={{ left: 0, top: 0, width: 0, height: 0, perspective: `${em * 95}px` }}>
+      <svg ref={ground} width="1" height="1" className="absolute top-0 left-0 overflow-visible"><path ref={shade} fill="rgb(28 16 6)" /></svg>
+      <div ref={body} data-paper-plane className="absolute top-0 left-0" style={{ width: `${W * em}px`, height: `${H * em}px`, fontSize: em, transformStyle: 'preserve-3d', transformOrigin: '0 0', willChange: 'transform' }}>
+        {PIECES.map((one, i) => (
+          <div key={i} ref={(node) => void (pieces.current[i] = node)} className="absolute inset-0" style={{ transformOrigin: '0 0', clipPath: `polygon(${one.shape.map(([x, y]) => `${((x / W) * 100).toFixed(3)}% ${((y / H) * 100).toFixed(3)}%`).join(', ')})` }}>
+            <div className="absolute inset-0">{face}</div>
+            <div className="absolute inset-0" style={{ transform: 'scaleY(-1)' }}>{back}</div>
+            <div className="absolute inset-0 opacity-0" style={{ background: 'rgb(34 19 8)', ...CUT }} />
+            <div className="absolute inset-0 opacity-0" style={{ background: 'rgb(255 248 232)', ...CUT }} />
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
 
 type Point = [number, number]
-const along = (p0: Point, c1: Point, c2: Point, p1: Point, t: number): Point => {
-  const k = 1 - t
-  return [k * k * k * p0[0] + 3 * k * k * t * c1[0] + 3 * k * t * t * c2[0] + t * t * t * p1[0], k * k * k * p0[1] + 3 * k * k * t * c1[1] + 3 * k * t * t * c2[1] + t * t * t * p1[1]]
-}
-/** Which way the path runs at `t`, as degrees from straight up (a plane's nose points up when it stands unturned). */
-const heading = (p0: Point, c1: Point, c2: Point, p1: Point, t: number): number => {
-  const a = along(p0, c1, c2, p1, Math.max(0, t - 0.01))
-  const b = along(p0, c1, c2, p1, Math.min(1, t + 0.01))
-  return (Math.atan2(b[0] - a[0], -(b[1] - a[1])) * 180) / Math.PI
+/** A smooth line through points, measured along its length: where it is at a share of the way, which way it runs (never jumping from 180 to -180), how it bends. */
+const lineThrough = (points: Point[]): ((f: number) => { x: number; y: number; yaw: number; bend: number }) => {
+  const at = (i: number): Point => points[Math.min(points.length - 1, Math.max(0, i))]
+  const path: { x: number; y: number; far: number; yaw: number }[] = []
+  for (let i = 0; i < points.length - 1; i++) for (let k = i ? 1 : 0; k <= 48; k++) {
+    const t = k / 48
+    const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]
+    const on = (n: 0 | 1): number => 0.5 * (2 * b[n] + (c[n] - a[n]) * t + (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * t * t + (3 * b[n] - a[n] - 3 * c[n] + d[n]) * t * t * t)
+    const [x, y, was] = [on(0), on(1), path.at(-1)]
+    path.push({ x, y, far: was ? was.far + Math.hypot(x - was.x, y - was.y) : 0, yaw: 0 })
+  }
+  for (let i = 1; i < path.length; i++) {
+    const raw = Math.atan2(path[i].y - path[i - 1].y, path[i].x - path[i - 1].x) / RAD
+    path[i].yaw = i > 1 ? path[i - 1].yaw + ((((raw - path[i - 1].yaw) % 360) + 540) % 360) - 180 : raw
+  }
+  path[0].yaw = path[1].yaw
+  const whole = path.at(-1)!.far
+  const read = (f: number): { x: number; y: number; yaw: number } => {
+    const far = Math.min(1, Math.max(0, f)) * whole
+    const n = Math.max(1, path.findIndex((one) => one.far >= far))
+    const [a, b] = [path[n - 1], path[n]]
+    const k = b.far > a.far ? (far - a.far) / (b.far - a.far) : 1
+    return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, yaw: a.yaw + (b.yaw - a.yaw) * k }
+  }
+  return (f) => {
+    // Its heading read over a short stretch each side, so it leans into a turn before it and out of it after.
+    const near = [-0.035, -0.018, 0, 0.018, 0.035].map((by) => read(f + by).yaw)
+    return { ...read(f), yaw: near.reduce((sum, one) => sum + one, 0) / near.length, bend: near[4] - near[0] }
+  }
 }
 
-/** A run of the plane over a page: out (the card folds where it lies, then flies to `to`) or in (it comes from `from`, lands on `to` and unfolds). Points are in the box it fills. */
-export type Run = { mode: 'out' | 'in'; from: Point; to: Point; em: number }
-/** The seconds each takes: reading the fold and the flight at their own pace (the reference's fold is two seconds). */
-export const RUN_SECONDS = { out: 5, in: 3.4 } as const
+/** A run of the plane: out (the card folds where it lies, goes once round the page and lands at `to`, where it stays) or in (it comes in, lands and unfolds to the card). Points are from the element it is put in. */
+export type Run = { mode: 'out' | 'in'; from: Point; via: Point[]; to: Point; em: number; /** Landed before: simply there. */ landed?: boolean }
+export const RUN_SECONDS = { out: 6, in: 3.8 } as const
+/** How large the plane is beside its card in the air and at rest, and how it lies there. */
+const FLOWN = 0.4
+const lerp = (a: number, b: number, k: number): number => a + (b - a) * k
 
 /**
- * The flight, drawn over the page it crosses. One clock (`t`, 0 to 1) drives the fold, the path, the turn, the size and
- * the trail, so they cannot drift apart. It covers its parent and never takes a click. Reduce motion: the caller never mounts it.
+ * The fold, the flight and the landing on one clock (0 to 1), so they cannot drift apart. It leaves the hand fast after a
+ * small pull back, leans into its turns, rises and sinks a little, lifts its nose as it comes down, touches and slides to
+ * a stop. It never takes a click. Reduce motion: the caller never runs it, and shows it landed.
  */
-export function PlaneRun({ run, face, accent, onDone }: { run: Run; face: ReactNode; accent: string; onDone?: () => void }): React.JSX.Element {
-  const t = useMotionValue(0)
+export function PlaneRun({ run, face, issue, onDone }: { run: Run; face: ReactNode; issue: Issue; onDone?: () => void }): React.JSX.Element {
+  const t = useMotionValue(run.landed ? 1 : 0)
   const done = useRef(onDone)
   done.current = onDone
   useEffect(() => {
+    if (run.landed) return
     const clock = animate(t, 1, { duration: RUN_SECONDS[run.mode], ease: 'linear', onComplete: () => done.current?.() })
     return () => clock.stop()
   }, [run]) // eslint-disable-line react-hooks/exhaustive-deps
   const out = run.mode === 'out'
-  const { from: p0, to: p1 } = run
-  const rise = Math.max(110, Math.abs(p1[0] - p0[0]) * 0.32)
-  const c1: Point = [p0[0] + (p1[0] - p0[0]) * 0.12, p0[1] - rise]
-  const c2: Point = [p0[0] + (p1[0] - p0[0]) * 1.14, Math.min(p0[1], p1[1]) - rise * 1.15]
-  // Where the flight is, 0 to 1 along the path, and how folded the card is.
-  // Thrown, a paper plane is fastest as it leaves the hand and slows all the way: never the even ease of a slide.
-  const thrown = (x: number): number => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 2.1)
-  const fly = useTransform(t, (v) => (out ? thrown((v - 0.32) / 0.62) : thrown(v / 0.64)))
-  const fold = useTransform(t, (v) => (out ? seg(v, 0, 0.4) : 1 - seg(v, 0.52, 1)))
-  // The wings spread as it takes off, and close again just before it lands and unfolds.
-  const glide = useTransform(t, (v) => (out ? seg(v, 0.3, 0.46) : 1 - seg(v, 0.42, 0.56)))
-  // In the air, between leaving and landing: 0 on the page, 1 in full glide.
-  const aloft = (f: number): number => (out ? seg(f, 0.04, 0.22) : seg(f, 0, 0.08)) * (out ? 1 : 1 - seg(f, 0.8, 0.98))
-  // A glider never holds a dead straight line: it sinks, picks up speed, lifts and slows, over and over (about two
-  // and a half times here), its nose dipping and rising with it; and it banks into a turn, the inner wing dropping.
-  const WAVES = 2.5
-  const where = (f: number): { x: number; y: number; nose: number; bank: number; scale: number } => {
-    const [x0, y0] = along(p0, c1, c2, p1, f)
-    const up = aloft(f)
-    const phase = f * Math.PI * 2 * WAVES
-    const way = (heading(p0, c1, c2, p1, f) * Math.PI) / 180
-    // The bob, across the path: a few pixels, more for a larger plane.
-    const bob = Math.sin(phase) * run.em * 0.55 * up
-    // The turn onto the path as it takes off, and out of it as it lands (in), so it never snaps round.
-    const turn = out ? seg(f, 0, 0.1) : 1 - seg(f, 0.86, 1)
-    const bend = heading(p0, c1, c2, p1, Math.min(1, f + 0.04)) - heading(p0, c1, c2, p1, Math.max(0, f - 0.04))
+  const line = useMemo(() => lineThrough([run.from, ...run.via, run.to]), [run])
+  const pose = (v: number): Pose => {
+    const THROWN = 0.42
+    const fold = out ? Math.min(1, v / 0.4) : 1 - Math.min(1, Math.max(0, (v - 0.5) / 0.5))
+    const q = Math.min(1, Math.max(0, out ? (v - THROWN) / (1 - THROWN) : v / 0.5))
+    const f = 1 - Math.pow(1 - q, 1.9)
+    const at = line(f)
+    const air = (out ? seg(f, 0, 0.16) : 1) * (1 - seg(f, 0.74, 0.97))
+    const wave = Math.sin(f * Math.PI * 5)
+    // Held up on its side as it is shut and its wings come down, then laid over to be thrown.
+    const held = seg(fold, 0.48, 0.7) * (1 - seg(fold, 0.8, 1))
+    const size = out ? lerp(lerp(1, 0.7, seg(fold, 0.5, 1)), FLOWN, seg(f, 0, 0.3)) : lerp(1, FLOWN, seg(fold, 0, 0.9))
+    const pull = out ? run.em * 2.2 * seg(v, 0.365, THROWN) * (1 - seg(f, 0, 0.06)) : 0
+    const straight = out ? seg(f, 0, 0.08) : seg(fold, 0.3, 1)
+    const flare = seg(f, 0.8, 0.9) * (1 - seg(f, 0.93, 1))
     return {
-      x: x0 + Math.cos(way) * bob, y: y0 + Math.sin(way) * bob,
-      nose: (heading(p0, c1, c2, p1, f) + Math.cos(phase) * 5 * up) * turn,
-      bank: Math.max(-34, Math.min(34, bend * 1.6)) * up,
-      scale: out ? 1 - 0.62 * seg(f, 0, 0.3) - 0.18 * seg(f, 0.3, 0.95) : 0.2 + 0.8 * seg(f, 0.35, 1)
+      fold, x: at.x - pull, y: at.y + pull * 0.2, size: size * (1 + 0.16 * air + 0.03 * wave * air), ink: out ? 1 : seg(v, 0, 0.06),
+      high: run.em * ((air * 9 + wave * air * 1.2) + 2.4 * held + 0.5 * seg(fold, 0, 0.1) * (1 - seg(fold, 0.9, 1))),
+      yaw: at.yaw * straight, pitch: -(5 * wave * air + 13 * flare),
+      roll: 52 * held + 12 * seg(fold, 0.85, 1) - Math.max(-40, Math.min(40, at.bend * 1.15)) * air
     }
   }
-  const place = useTransform(fly, (f) => {
-    const { x, y, nose, bank, scale } = where(f)
-    return `translate(${x}px, ${y}px) rotate(${nose}deg) rotateY(${bank}deg) scale(${scale})`
-  })
-  // Its shadow on the page, a thing of its own: under it while it lies there, sliding away down and to the right and
-  // going soft as it climbs (the light is upper left), and coming back under it as it lands.
-  const ground = useTransform(fly, (f) => {
-    const { x, y, nose, scale } = where(f)
-    const high = aloft(f) * run.em * 4.5
-    return `translate(${x + high * 0.45}px, ${y + high}px) rotate(${nose}deg) scale(${scale * (1 + aloft(f) * 0.12)})`
-  })
-  const groundBlur = useTransform(fly, (f) => `blur(${run.em * (0.35 + aloft(f) * 1.3)}px)`)
-  const groundInk = useTransform([fly, t], ([f, v]: number[]) => (0.26 - 0.15 * aloft(f)) * (out ? seg(v, 0.3, 0.4) * (1 - seg(v, 0.9, 1)) : seg(v, 0, 0.06) * (1 - seg(v, 0.5, 0.62))))
-  const fade = useTransform(t, (v) => (out ? 1 - seg(v, 0.95, 1) : seg(v, 0, 0.04)))
-  // Where it has just been: a hairline of the page's ink behind it, short and faint, as a pencil would mark a flight
-  // on paper. Paper leaves no light behind it: the wide glowing line read as a laser, and ran over the page's words.
-  const TAIL = 0.16
-  const dash = useTransform(fly, (f) => TAIL - f + 0.035)
-  const glow = useTransform(t, (v) => (out ? 0.42 * seg(v, 0.38, 0.5) * (1 - seg(v, 0.86, 0.98)) : 0))
-  const d = `M ${p0[0]} ${p0[1]} C ${c1[0]} ${c1[1]}, ${c2[0]} ${c2[1]}, ${p1[0]} ${p1[1]}`
-  return (
-    <div aria-hidden data-plane-run={run.mode} className="pointer-events-none absolute inset-0 z-10 overflow-visible">
-      <motion.svg className="absolute inset-0 h-full w-full overflow-visible" style={{ opacity: glow }}>
-        <motion.path d={d} pathLength={1} fill="none" stroke={accent} strokeWidth={1} strokeLinecap="round" strokeDasharray={`${TAIL} 3`} style={{ strokeDashoffset: dash }} />
-      </motion.svg>
-      {/* The dart's shadow: a long narrow shape, as a folded plane throws, never the flat card's rectangle. */}
-      {/* The blur is on the holder and the shape inside it: a filter on the clipped shape itself is cut back to a hard edge. */}
-      <motion.div className="absolute" style={{ left: -(W * run.em) / 4, top: -(H * run.em) / 2, width: (W * run.em) / 2, height: H * run.em, transform: ground, opacity: groundInk, filter: groundBlur }}>
-        <div className="absolute inset-0" style={{ background: 'rgb(50 35 15)', clipPath: 'polygon(50% 4%, 92% 100%, 50% 88%, 8% 100%)' }} />
-      </motion.div>
-      <motion.div className="absolute" style={{ left: -(W * run.em) / 2, top: -(H * run.em) / 2, width: W * run.em, height: H * run.em, transform: place, opacity: fade }}>
-        <PaperPlane fold={fold} glide={glide} face={face} em={run.em} />
-      </motion.div>
-    </div>
-  )
+  const back = useMemo(() => <PostcardBack issue={issue} />, [issue.period, issue.from, issue.picture?.src]) // eslint-disable-line react-hooks/exhaustive-deps
+  return <div data-plane-run={run.mode} data-landed={run.landed ? '' : undefined} className="pointer-events-none absolute inset-0"><Sheet clock={t} pose={pose} face={face} back={back} em={run.em} /></div>
 }

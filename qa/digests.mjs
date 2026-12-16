@@ -438,14 +438,13 @@ const dayByDay = () => h.evaluate(() => {
     const when = day > today ? 'ahead' : day === today ? 'today' : 'past'
     const lean = cell.getAttribute('data-mood-lean')
     if (lean) shown.add(lean)
-    if (sky) shown.add(sky.getAttribute('data-wrap-sky'))
-    if (when !== 'past') shown.add(when)
-    else if (!cell.hasAttribute('data-held')) shown.add('bare')
+    // The weather is a picture of itself, today a tab and the days to come pale, as on any calendar: only the crayon's own marks need words.
+    if (when === 'past' && !cell.hasAttribute('data-held')) shown.add('bare')
     // How the square looks apart from its number and its weather: its own ground, its fill, its date's ink and tab.
     looks.push({ day, when, look: [fillOf(cell), getComputedStyle(cell).opacity, fill ? fillOf(fill) : '', dateEl === cell ? getComputedStyle(cell).color : `${getComputedStyle(dateEl).color} ${fillOf(dateEl)}`].join(' | ') })
   }
   const key = root.innerText.replace(/\s+/g, ' ')
-  const WORDS = { lifts: /like “glad”/, weighs: /like “tired”/, both: /\bboth\b/, bare: /not written/, today: /\btoday\b/, ahead: /to come/, sun: /sunny/, cloud: /cloudy/, rain: /rainy/, storm: /stormy/, snow: /snowy/ }
+  const WORDS = { lifts: /like “glad”/, weighs: /like “tired”/, both: /\bboth\b/, bare: /not written/ }
   const unnamed = [...shown].filter((kind) => !WORDS[kind]?.test(key))
   const extra = [...root.querySelectorAll('[data-day-key]')].map((one) => one.getAttribute('data-day-key')).filter((kind) => !shown.has(kind))
   // Today, and each day still to come, never drawn as a day gone by is: a day to come as a day with nothing written, today as any other.
@@ -463,7 +462,7 @@ const dayByDayCheck = (said, one) => {
   check(`${said}: “Day by day” gives every day's date room of its own: no weather mark or fill touches it`, !!one && one.n >= 7 && !one.hit.length, one ? `${one.n} squares, each ${one.wide}px wide: ${JSON.stringify(one.hit.slice(0, 6))}` : 'no day squares on the journal page')
   check(`${said}: “Day by day” draws its last week whole, as its first: no bare slab after the month's last day`, one?.short === 0, `${one?.short} squares over a whole week`)
   check(`${said}: “Day by day” sets every date in the same corner of its square`, !!one?.corner && one.corner.inCorner && one.corner.x[1] - one.corner.x[0] <= 1 && one.corner.y[1] - one.corner.y[0] <= 1, JSON.stringify(one?.corner ?? null))
-  check(`${said}: “Day by day” names every mark it shows in words, and only those; today and the days to come never look like a day gone by`, !!one && !one.unnamed.length && !one.extra.length && !one.alike.length, one ? `on show: ${one.shown.join(', ')}; not named: ${JSON.stringify(one.unnamed)}; named, not on show: ${JSON.stringify(one.extra)}; drawn as a day gone by: ${JSON.stringify(one.alike.slice(0, 6))}` : '')
+  check(`${said}: “Day by day” names the crayon's marks in words, and only those; today and the days to come never look like a day gone by`, !!one && !one.unnamed.length && !one.extra.length && !one.alike.length, one ? `on show: ${one.shown.join(', ')}; not named: ${JSON.stringify(one.unnamed)}; named, not on show: ${JSON.stringify(one.extra)}; drawn as a day gone by: ${JSON.stringify(one.alike.slice(0, 6))}` : '')
 }
 
 // The year's small day squares (the journal's strip of months, the days page's twelve small months), too small to
@@ -497,11 +496,10 @@ const yearDays = () => h.evaluate(() => {
 
 // Three pages are the objects in the owner's pictures of 16 Dec ("barely anything is noticeabley different"), used as an
 // everyday reader uses them. A week's days: a reel with a window for each day written, and no other, which a day pointed
-// at in the list turns to its top. A month's: a frame of film a day, as many exposed as the page says in
-// figures, each with a whole picture (the small paintings can run out, so twelve must differ, not all); a year's: its
-// twelve small months (yearDays). A thought: your line larger than the passage it answers, over a drawing it never runs
-// into. Who you met: faces
-// standing clear of each other round the word, which says who one is when pointed at, and the span again when left.
+// at in the list turns to its top. A month's: a few large frames of film running off the page, one for each
+// day's picture (the owner, 16 Dec: "this is not for a calendar"); a year's: its twelve small months (yearDays). A
+// thought: your line larger than the passage it answers, over a drawing it never runs into. Who you met: a ring that
+// steps round as a clock does, whoever is at its top named in the middle with a picture of theirs behind.
 const objectPages = async (kind, said) => {
   // The shelf (the owner, 16 Dec: "why only the opened book, looks realistic"): every spine is bound as the turned book
   // is, in cloth with foil, its whole title inside it; and a work named for its speaker says the name once.
@@ -528,8 +526,8 @@ const objectPages = async (kind, said) => {
       const root = document.querySelector('[data-wrap-room] [data-planner]')
       const wide = root.getBoundingClientRect().width / document.querySelector('[data-wrap-room] [data-wrap-stage]').getBoundingClientRect().width
       const held = [...root.querySelectorAll('[data-held]')]
-      const bare = held.filter((one) => !one.querySelector('[data-planner-picture], [data-planner-line], .mf-planner-lean') && !one.matches('[data-day-when="today"]')).map((one) => one.getAttribute('data-day'))
-      const cut = [...root.querySelectorAll('[data-planner-line]')].filter((one) => one.offsetParent && one.scrollHeight > one.clientHeight + 3).map((one) => one.textContent)
+      const bare = root.matches('[data-planner="week"]') ? held.filter((one) => !one.querySelector('[data-planner-picture], [data-planner-line], .mf-planner-lean') && !one.matches('[data-day-when="today"]')).map((one) => one.getAttribute('data-day')) : []
+      const cut = [...root.querySelectorAll('[data-planner-line]')].filter((one) => one.offsetParent && (one.scrollHeight > one.clientHeight + 3 || /\b(the|a|of|to|on|about|and)…$/.test(one.textContent))).map((one) => one.textContent)
       // A heart or a ring goes round the date, never over the handwriting under it.
       const over = [...root.querySelectorAll('[data-day]')].filter((one) => { const [mark, line] = ['.mf-planner-lean', '[data-planner-line]'].map((sel) => one.querySelector(sel)); return mark && line?.offsetParent && mark.getBoundingClientRect().bottom > line.getBoundingClientRect().top + 3 }).map((one) => one.getAttribute('data-day'))
       const arrow = root.querySelector('[data-planner-arrow]')?.getBoundingClientRect()
@@ -555,13 +553,48 @@ const objectPages = async (kind, said) => {
     })
     check(`${said}: the week is a reel with a window for each day written, and a day pointed at comes to its top`, windows[0] > 0 && windows[0] === windows[1] && turned.top !== false && !!turned.day && (n < 2 || turned.day === await rows.nth(1).evaluate((one) => one.parentElement.getAttribute('data-reel-day'))), JSON.stringify({ windows, turned }))
   } else if (kind === 'days' && !await h.locator('[data-wrap-room] [data-wrap-almanac]').count()) {
-    const film = await h.evaluate(() => {
+    const film = () => h.evaluate(() => {
       const box = document.querySelector('[data-wrap-room] [data-wrap-film-days]')
-      const figure = box?.closest('[data-digest-object]').querySelector('.dr-words')?.innerText.match(/\n\s*(\d+)\b/)?.[1]
-const shown = box && [...box.querySelectorAll('[data-film-day][data-written] [data-day-picture]')].filter((one) => one.naturalWidth > 0)
-      return box && { frames: box.querySelectorAll('[data-film-day]').length, exposed: box.querySelectorAll('[data-film-day][data-written]').length, pictures: shown.length, different: new Set(shown.map((one) => one.currentSrc)).size, figure: Number(figure) }
+      if (!box) return null
+      const sheet = document.querySelector('[data-wrap-room] [data-wrap-paper]').getBoundingClientRect()
+      const runs = [...box.querySelectorAll('.dr-film-run')].map((one) => one.getBoundingClientRect())
+      const frames = [...box.querySelectorAll('[data-film-day][data-written]')]
+      const shown = frames.map((one) => one.querySelector('[data-day-picture]')).filter((one) => one?.naturalWidth > 0)
+      return { of: Number(box.getAttribute('data-wrap-film-days')), frames: frames.length, pictures: shown.length, different: new Set(shown.map((one) => one.currentSrc)).size, offEdge: runs.every((one) => one.right >= sheet.right - 1), wide: Math.round(frames[0].getBoundingClientRect().width / sheet.width * 100), at: [...box.querySelectorAll('.dr-film-track')].map((one) => new DOMMatrix(getComputedStyle(one).transform).m41) }
     })
-    check(`${said}: the days are frames of film, one a day, as many exposed as the page's figure says, each with a whole picture, not one repeated`, !!film && film.frames >= 28 && film.exposed === film.figure && film.pictures === film.exposed && film.different >= Math.min(film.exposed, 12), JSON.stringify(film))
+    const was = await film()
+    if (SHOTS) await h.screenshot({ path: join(SHOTS, `${said.replace(/\W+/g, '-')}-film.png`) })
+    check(`${said}: the month is a few large frames of film running off the page, one for each day's picture, never a calendar of small ones`, !!was && was.of > 0 && was.frames === was.of && was.pictures === was.frames && was.different >= Math.min(was.frames, 8) && was.offEdge && was.wide >= 12, JSON.stringify(was))
+  }
+  // The tall pile (the owner's vertical photo pile, 16 Dec): a print for each line beside it, and a line pointed at
+  // brings out its own print, lit and the only one lit.
+  if (['goals', 'moods', 'about'].includes(kind) && await h.locator('[data-wrap-room] [data-tall-pile] [data-tall-print]').count()) {
+    const pile = h.locator('[data-wrap-room] [data-tall-print]')
+    const line = h.locator('[data-wrap-room] .dp-line').first()
+    let lit = null
+    if (await line.count()) {
+      await line.hover(); await wait(700)
+      lit = await h.evaluate(() => [...document.querySelectorAll('[data-wrap-room] [data-tall-print][data-lit]')].length)
+      // A line with no print of its own (a weekday's mood) brings none out, and dims nothing.
+      if (!await line.evaluate((one) => one.hasAttribute('data-dp-print'))) lit = lit || await h.locator('[data-wrap-room] [data-dp-lit]').count() ? -1 : null
+      if (SHOTS) await h.screenshot({ path: join(SHOTS, `${said.replace(/\W+/g, '-')}-pile.png`) })
+      await h.mouse.move(4, 4); await wait(400)
+    }
+    const past = await h.evaluate(() => {
+      const sheet = document.querySelector('[data-wrap-room] [data-wrap-paper]').getBoundingClientRect()
+      return [...document.querySelectorAll('[data-wrap-room] [data-tall-print]')].filter((one) => { const r = one.getBoundingClientRect(); return r.right > sheet.right + 1 || r.bottom > sheet.bottom + 1 }).length
+    })
+    check(`${said}: the tall pile stands on the page, and a line pointed at brings out its own print alone`, past === 0 && (lit === null || lit === 1), JSON.stringify({ prints: await pile.count(), lit, past }))
+  }
+  // The last figures as admission tickets (the owner's tickets, 16 Dec): one for a month or a year, three for a week, every figure whole.
+  if (kind === 'figures') {
+    const tickets = await h.evaluate(() => {
+      const root = document.querySelector('[data-wrap-room] [data-wrap-tickets]')
+      if (!root) return null
+      const box = root.getBoundingClientRect()
+      return { figures: root.querySelectorAll('[data-ticket-figure]').length, cut: [...root.querySelectorAll('[data-ticket-figure]')].filter((one) => one.scrollWidth > one.clientWidth + 2 || one.scrollHeight > one.clientHeight + 4).map((one) => one.textContent), wide: Math.round(box.width) }
+    })
+    check(`${said}: its figures are on tickets, each whole`, !!tickets && tickets.figures >= 2 && !tickets.cut.length, JSON.stringify(tickets))
   }
   if (kind === 'thought') {
     const page = await h.evaluate(() => {
@@ -573,20 +606,24 @@ const shown = box && [...box.querySelectorAll('[data-film-day][data-written] [da
     check(`${said}: your own line is the page's largest, over a drawing it never runs into`, !!page && page.line > page.passage && page.clear >= -1 && page.tall > 80, JSON.stringify(page))
   }
   if (kind === 'met') {
-    const word = () => h.locator('[data-wrap-faces-word]').innerText().catch(() => '')
-    const before = await word()
-    const face = h.locator('[data-series-met]').first()
-    const [name, crowd] = await h.evaluate(() => {
+    const ring = () => h.evaluate(() => {
+      const box = document.querySelector('[data-wrap-faces]')
       const all = [...document.querySelectorAll('[data-series-met]')].map((one) => ({ name: one.getAttribute('data-series-met'), r: one.querySelector('.dr-face').getBoundingClientRect() }))
-      const over = all.flatMap((a, i) => all.slice(i + 1).filter((b) => Math.hypot(a.r.left + a.r.width / 2 - b.r.left - b.r.width / 2, a.r.top + a.r.height / 2 - b.r.top - b.r.height / 2) < (a.r.width + b.r.width) / 2).map((b) => `${a.name} / ${b.name}`))
-      return [all[0]?.name, over]
+      const over = all.flatMap((a, i) => all.slice(i + 1).filter((b) => Math.hypot(a.r.left + a.r.width / 2 - b.r.left - b.r.width / 2, a.r.top + a.r.height / 2 - b.r.top - b.r.height / 2) < (a.r.width + b.r.width) / 2 - 1).map((b) => `${a.name} / ${b.name}`))
+      const highest = all.reduce((a, b) => (b.r.top + b.r.height / 2 < a.r.top + a.r.height / 2 ? b : a), all[0])
+      return { n: all.length, crowd: over, top: box?.getAttribute('data-top'), highest: highest?.name, biggest: all.reduce((a, b) => (b.r.width > a.r.width ? b : a), all[0])?.name, behind: document.querySelector('[data-behind][data-lit]')?.getAttribute('data-behind'), word: document.querySelector('[data-wrap-faces-word]')?.innerText ?? '' }
     })
-    if (name) await face.hover()
-    await wait(300)
-    const pointed = await word()
-    await h.mouse.move(2, 2)
-    await wait(300)
-    check(`${said}: faces stand clear of each other round the word, which says who one is and how they came when pointed at, and the span again after`, !!name && !crowd.length && pointed.includes(name) && pointed.length > name.length + 8 && await word() === before, JSON.stringify({ name, crowd, before, pointed }))
+    const rest = await ring()
+    if (SHOTS) await h.screenshot({ path: join(SHOTS, `${said.replace(/\W+/g, '-')}-met.png`) })
+    const last = h.locator('[data-series-met]').last()
+    const name = await last.getAttribute('data-series-met')
+    await last.hover(); await wait(500)
+    const pointed = await ring()
+    await last.click(); await h.mouse.move(2, 2); await wait(900)
+    const brought = await ring()
+    if (SHOTS) await h.screenshot({ path: join(SHOTS, `${said.replace(/\W+/g, '-')}-met-next.png`) })
+    const whole = (one) => !one.crowd.length && (one.n < 2 || (one.highest === one.top && one.biggest === one.top)) && one.behind === one.top && one.word.includes(one.top)
+    check(`${said}: the one at the top of the ring is the largest, named in the middle, with a picture of theirs behind; one pointed at says who they are, one pressed comes to the top`, whole(rest) && pointed.word.includes(name) && pointed.top === rest.top && whole(brought) && brought.top === name, JSON.stringify({ rest, name, pointed: pointed.word, brought }))
   }
 }
 
