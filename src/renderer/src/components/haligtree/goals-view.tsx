@@ -39,7 +39,7 @@ import { archive, privateMany, useOwnOrder } from '@/lib/notes'
 import { actsOn, privateLine } from '@/lib/one-or-many'
 import { reword } from './questions-view'
 import { Term } from './term'
-import { CollectionHeader, MenuButton, useTint } from './collection-header'
+import { CollectionHeader, MenuButton } from './collection-header'
 import { DatePicker } from './date-picker'
 import { ago, dayjs, dayKey, dayMonth, dayName, noon, num, plural } from '../../../../main/dates'
 import { taskName } from '@/lib/tasks'
@@ -928,8 +928,6 @@ export function GoalDetail({ item, top }: { item: ItemFull; top?: React.ReactNod
   const trail = useLive(() => haligtree.goalTrail(item.id), [] as GoalTrail[], [item.id])
   const lit = useMemo(() => (trail.length ? { ...item, glosses: [...item.glosses, ...trail.map(trailGloss)].sort((a, b) => a.createdAt.localeCompare(b.createdAt)) } : item), [item, trail])
   const why = useRef<PlainHandle>(null)
-  const ink = onIce(item) ? ICE : item.closedAt ? 'var(--muted-foreground)' : dateless ? goalInk(item) : warmth(Math.max(left, 0))
-  const tint = useTint(null, ink)
   const beacon: Beacon = item.beacon ?? settings?.goalBeacon ?? 'sometimes'
   const setBeacon = (mode: Beacon): void => {
     if (mode === beacon) return
@@ -969,7 +967,6 @@ export function GoalDetail({ item, top }: { item: ItemFull; top?: React.ReactNod
           <span className="ml-auto"><MenuButton small items={pageMenu(item)} /></span>
         </div>
         <CollectionHeader
-          tint={tint}
           // No cover and no second number: the title, its date line, then the road's own card says the days once.
           cover={null}
           label={label}
