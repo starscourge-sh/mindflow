@@ -236,6 +236,21 @@ try {
     await turnedCard.click(); await wait(900)
     await viewAs('List')
     await size(1300, 860); await wait(500)
+    // An Anki user types a list to make many cards at once and checks them before adding: each small card under the box
+    // says all of its front and back, however long. They were cut to two lines each, so a long one could not be checked.
+    const many = h.locator('[data-paste-open]').first()
+    if (await many.count()) {
+      await many.click(); await wait(600)
+      await h.locator('[data-paste-text]').first().click()
+      await h.keyboard.type('hola | hello\nWhat does Vasari say the painted vault of Masaccio does to the wall of Santa Maria Novella, and why did it matter to the painters who came after him? | It appears to be pierced: a flat wall painted to look like a room you could walk into. That is the trick the whole century learnt, and every chapel painted after it had to answer it.', { delay: 0 }); await wait(700)
+      const tiles = await h.evaluate(() => [...document.querySelectorAll('[data-paste-preview] [data-paste-card]')].map((tile) => {
+        const parts = [...tile.querySelectorAll('span')]
+        return { said: parts.map((one) => one.textContent.length), cut: parts.some((one) => getComputedStyle(one).webkitLineClamp !== 'none' || one.scrollHeight > one.clientHeight + 1 || one.scrollWidth > one.clientWidth + 1) || tile.scrollHeight > tile.clientHeight + 1 }
+      }))
+      check('“Add many at once”: each card it will make says all of its front and back, the long one too', tiles.length === 2 && tiles.every((one) => !one.cut) && tiles[1].said[0] > 100 && tiles[1].said[1] > 150, JSON.stringify(tiles))
+      await shot('review-paste-preview')
+      await h.keyboard.press('Escape'); await wait(500)
+    } else check('“Add many at once” is on Review’s bar at this width', false)
     // How remembering goes is on the Stats page, every chart of it: Review has no "Stats" tab of its own (cut list #71).
     check('Review has no "Stats" tab', (await h.locator('[data-chips="review"] button', { hasText: 'Stats' }).count()) === 0)
     await go('stats'); await wait(1500)

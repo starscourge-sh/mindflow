@@ -80,12 +80,15 @@ export function PasteCards({ onClose, deck: aimed, onShow }: { onClose: () => vo
       </div>
       {cards.length > 0 && (
         // The cards it will make, as small cards: front over the dashed rule, back under it, as on the form itself.
+        // Each says all of its front and back, however long: they are here to be checked before they are made, and one
+        // cut to two lines could not be (the owner, 16 Dec, of Review's cards: "whats even the point if i canteven
+        // read the content"). A row is as tall as its longest card; the list scrolls.
         <div data-paste-preview className="grid max-h-72 grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-2.5 overflow-auto p-0.5">
           {cards.slice(0, 50).map((card, at) => (
-            <div key={at} className="flex aspect-[5/3] min-h-0 flex-col gap-1 overflow-hidden rounded-[4px] border border-foreground/12 bg-background/40 px-3 pt-2 pb-1.5 text-control">
-              <span className="line-clamp-2 font-semibold leading-snug">{card.term}</span>
+            <div key={at} data-paste-card className="flex min-h-[6.5rem] min-w-0 flex-col gap-1 rounded-[4px] border border-foreground/12 bg-background/40 px-3 pt-2 pb-1.5 text-control [overflow-wrap:anywhere]">
+              <span className="font-semibold leading-snug">{card.term}</span>
               <div aria-hidden className="border-t border-dashed border-foreground/15" />
-              <span className="line-clamp-2 text-muted-foreground">{card.meaning.replace(/\n+/g, ' · ')}</span>
+              <span className="text-muted-foreground">{card.meaning.replace(/\n+/g, ' · ')}</span>
             </div>
           ))}
         </div>
