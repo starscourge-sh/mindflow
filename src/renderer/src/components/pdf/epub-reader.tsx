@@ -753,9 +753,18 @@ export function EpubReader({ src, name, at, page: pageAsked, onPlace }: { src: s
    */
   const swipe = useRef({ sum: 0, last: -1e9, turned: false, peak: 0, low: Infinity, sign: 0, out: false })
   const swipeNow = useRef<(event: WheelEvent) => void>(() => undefined)
+  /** A sideways swipe that is not the reader's goes to the app's own swipe (swipe-back.tsx), which goes back to where the book was opened from, as on every other page. A chapter's page is a frame whose wheel never reaches the window, so it is handed on as the same wheel from the reader's desk; over the margins the wheel itself would reach the window too, after its copy, so the app hears it once. */
+  const handOn = (event: WheelEvent): void => {
+    const { deltaX, deltaY, deltaMode, clientX, clientY } = event
+    event.stopPropagation()
+    main.current?.dispatchEvent(new WheelEvent("wheel", { deltaX, deltaY, deltaMode, clientX, clientY, bubbles: true }))
+  }
   swipeNow.current = (event: WheelEvent): void => {
-    // Scrolled, a swipe scrolls the long page as any page scrolls, momentum and all.
-    if (readingNowRef.current.scroll || Math.abs(event.deltaX) < Math.abs(event.deltaY)) return
+    if (Math.abs(event.deltaX) < Math.abs(event.deltaY)) return
+    // Scrolled (the reader's own start, and the owner's), a swipe up or down scrolls the long page; there is no page
+    // sideways, so a sideways swipe is the app's. It was dropped here, so in the scrolled reader a swipe back on the
+    // first page did nothing at all (reading-everyday, 16 Dec).
+    if (readingNowRef.current.scroll) return handOn(event)
     const one = swipe.current
     const now = performance.now()
     const size = Math.abs(event.deltaX)
@@ -764,20 +773,12 @@ export function EpubReader({ src, name, at, page: pageAsked, onPlace }: { src: s
     if (again) Object.assign(one, { sum: 0, turned: false, peak: 0, low: Infinity, out: false })
     one.last = now
     if (sign) one.sign = sign
-    // Back on the first page, or on past the last, there is no page to turn to: the swipe is the app's, which goes back
-    // to where the book was opened from (swipe-back.tsx), as on every other page. The reader's pages are its own to
-    // swipe (data-swipe-own), and a chapter's page is a frame whose wheel never reaches the window, so the swipe is
-    // handed on as the same wheel from the reader's desk. Kept, it did nothing at the first page: in a book of two
-    // screens the first swipe back turned a page and every one after was lost (the owner, 16 Dec: "it work once then stopped").
+    // Back on the first page, or on past the last, there is no page to turn to: the swipe is the app's. Kept, it did
+    // nothing at the first page: in a book of two screens the first swipe back turned a page and every one after was
+    // lost (the owner, 16 Dec: "it work once then stopped").
     const r = view.current?.renderer as { atStart?: boolean; atEnd?: boolean } | undefined
     if (!one.out && !one.turned && sign && (sign < 0 ? r?.atStart : r?.atEnd)) one.out = true
-    if (one.out) {
-      const { deltaX, deltaY, deltaMode, clientX, clientY } = event
-      // Over the reader's margins the wheel itself would reach the window too, after its copy: the app hears it once.
-      event.stopPropagation()
-      main.current?.dispatchEvent(new WheelEvent("wheel", { deltaX, deltaY, deltaMode, clientX, clientY, bubbles: true }))
-      return
-    }
+    if (one.out) return handOn(event)
     // The deltas' highest point, then their lowest since: momentum only falls, a new swipe rises out of it.
     if (size >= one.peak && one.low === Infinity) one.peak = size
     else one.low = Math.min(one.low, size)

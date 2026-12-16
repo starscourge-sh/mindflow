@@ -240,22 +240,48 @@ try {
       await h.evaluate(() => window.dispatchEvent(new CustomEvent('haligtree:swipe-phase', { detail: 'ended' })))
       await wait(700)
     }
+    // Back at Books after a swipe back; if the swipe did nothing, the person leaves by ⌘[ (Back), so the walk goes on.
+    const swipedBack = async (what) => {
+      const back = await waitFor(() => onPage().then(async (on) => on && (await count('[data-epub-reader]')) === 0), 5000)
+      check(what, back)
+      if (!back) (await h.keyboard.press('Meta+['), await waitFor(onPage, 5000))
+    }
+    const layout = async (button) => {
+      await h.locator('[data-reading-settings]').click()
+      await h.locator(button).click()
+      // Closed by its own button again, as a person does: Esc in the reader is the reader's.
+      await h.locator('[data-reading-settings]').click()
+      await wait(800)
+    }
+    // The reader starts scrolled (the owner reads it so): a sideways swipe has no page to turn there, so it is the
+    // app's, back to Books. It was dropped, and a swipe back did nothing at all (16 Dec). Twice, as the owner found it
+    // worked once and then stopped.
     for (const round of [1, 2]) {
       await h.locator('[data-reading-read]').click()
       const laid = await waitFor(() => ofPages().then(([, of]) => of > 0), 20000)
       const [first, of] = await ofPages()
       if (round === 1) check('Gatsby opens in the reader as a whole book: more than 100 pages', laid && of > 100, `p. ${first} of ${of}`)
-      // Two swipes on, as a reader turns pages.
-      await swipe(-BACK)
-      await swipe(-BACK)
-      const later = await waitFor(() => ofPages().then(([p]) => p > first), 4000)
-      await shot(`gatsby-reader-${round}`)
+      if (round === 2) {
+        // Turned a page at a time instead, two swipes on turn two pages and two back return to the first, and one more
+        // back, with no page before it, goes back to Books.
+        await layout('[data-reading-pages="1"]')
+        await swipe(-BACK)
+        await swipe(-BACK)
+        const later = await waitFor(() => ofPages().then(([p]) => p > first), 4000)
+        await shot('gatsby-reader-pages')
+        await swipe(BACK)
+        await swipe(BACK)
+        const backAt = (await ofPages())[0]
+        check('a page at a time: two swipes on, then two back, land on the first page', later && backAt === first, `p. ${backAt}, first ${first}`)
+        await swipe(BACK)
+        await swipedBack('a page at a time: a swipe back on the first page goes back to Books')
+        // Scrolled again, as the reader starts, for the rest of the walk.
+        await h.locator('[data-reading-read]').click()
+        await waitFor(() => ofPages().then(([, of]) => of > 0), 20000)
+        await layout('[data-reading-scroll]')
+      }
       await swipe(BACK)
-      await swipe(BACK)
-      const backAt = (await ofPages())[0]
-      check(`round ${round}: two swipes on, then two back, land on the first page`, later && backAt === first, `p. ${backAt}, first ${first}`)
-      await swipe(BACK)
-      check(`round ${round}: a swipe back on the first page goes back to Books`, await waitFor(() => onPage().then(async (on) => on && (await count('[data-epub-reader]')) === 0), 5000))
+      await swipedBack(`round ${round}: scrolled, a swipe back goes back to Books`)
       await shot(`gatsby-back-${round}`)
     }
 
@@ -280,7 +306,7 @@ try {
     check('Alice opens on chapter 1 with at least one of its pictures drawn in it', await waitFor(() => pictures().then((seen) => !!seen && seen.drawn > 0), 15000), JSON.stringify(await pictures()))
     await shot('alice-pictures')
     await swipe(BACK)
-    check('a swipe back on Alice\'s first page goes back to Books', await waitFor(() => onPage().then(async (on) => on && (await count('[data-epub-reader]')) === 0), 5000))
+    await swipedBack('a swipe back on Alice\'s first page goes back to Books')
     const search = h.getByLabel('Find by title or author')
     if (((await search.inputValue().catch(() => '')) ?? '') !== '') { await search.click(); await h.keyboard.press('Escape') }
   }
