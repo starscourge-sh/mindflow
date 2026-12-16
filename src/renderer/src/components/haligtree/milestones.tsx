@@ -706,7 +706,10 @@ function MonthWays({ year, first, count, xOf, endOf, width, pan, months }: {
         while (next < first + count && !lineTaken(next)) next++
         const onward = (next < first + count ? xOf(next) - 8 : width) - left
         const back = onward < 110 && m > first && !lineTaken(m - 1)
-        const nameRoom: React.CSSProperties = back ? { right: 0, maxWidth: endOf(m) - xOf(m - 1), textAlign: 'right' } : { left: 0, maxWidth: Math.max(room, onward) }
+        // Back as far as the months before it have no name of their own: one month back was 2px short of "The month of the move".
+        let free = m - 1
+        while (back && free > first && !lineTaken(free - 1)) free--
+        const nameRoom: React.CSSProperties = back ? { right: 0, maxWidth: endOf(m) - xOf(free), textAlign: 'right' } : { left: 0, maxWidth: Math.max(room, onward) }
         if (month > thisMonth) {
           return <span key={month} data-year-month={month} data-year-month-ahead className="absolute top-0 text-[0.6471rem] leading-4 text-muted-foreground" style={{ left }}>{short}</span>
         }
