@@ -434,7 +434,10 @@
   --mf-mint-accent-dark: oklch(0.38 0.06 170);
   --mf-mint-brand-dark: oklch(0.82 0.15 158);
   /* A sticky's butter paper: the theme's ochre yellow pales to beige, so it is brightened toward this first. */
-  --mf-sticky-butter: oklch(0.885 0.17 92);
+  --mf-sticky-butter: oklch(0.9 0.14 95);
+  --mf-sticky-rose: oklch(0.86 0.09 2);
+  --mf-sticky-sage: oklch(0.88 0.1 145);
+  --mf-sticky-sky: oklch(0.87 0.075 235);
   --mf-mint-on-brand-dark: oklch(0.22 0.05 170);
   --mf-mint-fill-paper-light: oklch(0.95 0.04 160);
   --mf-mint-fill-paper-dark: oklch(0.3 0.05 168);
@@ -4265,7 +4268,7 @@ html:not([data-light]) {
 html[data-pill-open] [style*="--tilt"] { --tilt: 0deg !important; }
 /* A note's pill says its paper by a dot: the paper itself, or, coloured, its colour full enough to be told apart. */
 html[data-sticky-window] { --mf-pill-dot: var(--mf-paper, var(--popover)); }
-html[data-sticky-window][data-tint] { --mf-pill-dot: oklch(0.7 0.13 var(--mf-tint-hue)); }
+html[data-sticky-window][data-tint] { --mf-pill-dot: oklch(from var(--mf-tint-hue) 0.7 0.13 h); }
 /* A goal on the desktop is one material in all three of its sizes, the disc, the pill and the card (desk-pill.tsx,
    goal-beacon.tsx), and every disc in the desk's stack wears it, so the stack is one kind of object: the float colour,
    whole on a card, a tint over the Mac's blur on a disc and its pill (below: without the blur nothing behind it ever

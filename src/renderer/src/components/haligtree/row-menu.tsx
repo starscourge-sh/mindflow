@@ -157,7 +157,8 @@ export const flat = (items: RowItem[]): MenuItem[] => {
 /** One colour to pick, as every row of them draws it (a menu's swatches, a book's nine in Settings): a small round of it, ticked and ringed when it is the one in use (the owner, 27 Nov: round across the app). */
 export const Swatch = ({ color, on }: { color: string; on: boolean }): React.JSX.Element => (
   <span aria-hidden data-swatch={on ? 'on' : ''} className={`flex size-4 shrink-0 items-center justify-center rounded-full ${on ? 'outline-2 outline-offset-1 outline-foreground/60' : ''}`} style={{ background: color }}>
-    {on && <svg viewBox="0 0 12 12" className="size-3 text-background"><path d="M2.5 6.2 5 8.5l4.5-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+    {/* Its tick in whichever of dark and light reads on it: the page's own colour was lost on a pale yellow. */}
+    {on && <svg viewBox="0 0 12 12" className="size-3" style={{ color: `oklch(from ${color} clamp(0.25, (0.72 - l) * 1000, 0.98) 0 h)` }}><path d="M2.5 6.2 5 8.5l4.5-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>}
   </span>
 )
 

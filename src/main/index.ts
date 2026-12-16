@@ -1620,7 +1620,7 @@ const ours = (win: BrowserWindow): boolean => {
 }
 const stickyFile = (): string => join(app.getPath('userData'), 'stickies.json')
 // Hidden: put away on its own ("Hide this one") until the stickies are next shown.
-// Tint: its paper's colour from its right-click menu (STICKY_TINTS); plain when none.
+// Tint: its paper's colour from its right-click menu (STICKY_TINTS); yellow when none (STICKY_TINT).
 // Bounds: the card's own frame, not its window's (paper keeps room round it).
 // Asked: a goal's own card stuck by a page's ask (window.api.stick), not put up by the goal's “Goal on screen”: yours,
 // so it stays until you take it down, as any sticky does, whatever the goal's setting says (beacons).
@@ -1630,10 +1630,13 @@ type Stuck = { type: string; id: string; bounds?: Electron.Rectangle; hidden?: b
 let stuck: Stuck[] = []
 const keepStuck = (): void => void writeWhole(stickyFile(), JSON.stringify(stuck)).catch(() => undefined)
 const stuckAs = (key: string): Stuck | undefined => stuck.find((one) => `${one.type}:${one.id}` === key)
-/** The paper colours a sticky can have, in the order Tidy keeps them: plain first. */
-const STICKY_TINTS = [['plain', 'Plain'], ['butter', 'Butter'], ['rose', 'Rose'], ['sage', 'Sage'], ['sky', 'Sky']] as const
-/** Each paper colour as a swatch in a sticky's menu, so the names are never guessed at (the paper follows the theme; these are its light-theme look). */
-const TINT_DOTS: Record<string, [number, number, number]> = { plain: [240, 233, 219], butter: [255, 214, 102], rose: [229, 143, 180], sage: [143, 191, 143], sky: [143, 182, 224] }
+/** The paper colours a sticky can have, in the order Tidy keeps them: yellow first, the one a note starts with (the owner, 16 Dec: "please make the yellow the default"). */
+const STICKY_TINT = 'butter'
+const STICKY_TINTS = [['butter', 'Yellow'], ['plain', 'Plain'], ['rose', 'Rose'], ['sage', 'Sage'], ['sky', 'Sky']] as const
+/** Each paper colour as a swatch in a sticky's menu: the very stock it gives (main.css), so the dot is never brighter than the note. */
+const tintDot = (tint: string): string => (tint === 'plain' ? 'rgb(240, 233, 219)' : `var(--mf-sticky-${tint})`)
+/** A sticky's paper colour now; null for a goal's card and the goals together, which keep their own look. */
+const tintOf = (key: string): string | null => (/^goals?:/.test(key) ? null : stuckAs(key)?.tint ?? STICKY_TINT)
 /** The sticky a window's address says it is ("today:today"), whether or not it is listed. */
 function keyInAddress(win: BrowserWindow): string | null {
   const url = win.webContents.getURL()
@@ -2351,10 +2354,10 @@ function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangl
       ] : [])
     ]
     // Its paper's colour, kept with it; a goal's card and the goals together keep their own.
-    const now = stuckAs(key)?.tint ?? 'plain'
+    const now = tintOf(key)
     const colours: PopupLine[] = fixed ? [] : [
       { heading: 'Paper colour' },
-      { swatches: STICKY_TINTS.map(([tint, label]) => ({ color: `rgb(${(TINT_DOTS[tint] ?? TINT_DOTS.plain).join(', ')})`, label, on: now === tint, run: () => tintSticky(key, tint) })) }
+      { swatches: STICKY_TINTS.map(([tint, label]) => ({ color: tintDot(tint), label, on: now === tint, run: () => tintSticky(key, tint) })) }
     ]
     const all: PopupLine[] = [
       { label: 'Tidy stickies down the right edge', run: () => void tidyStickies(page) },
@@ -2388,15 +2391,14 @@ function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangl
   guard(win)
   // Its place in line, so neighbours lean opposite ways.
   const nth = stuck.findIndex((one) => `${one.type}:${one.id}` === key)
-  const tint = stuckAs(key)?.tint
+  const tint = tintOf(key)
   load(win, `?view=sticky&type=${encodeURIComponent(type)}&id=${encodeURIComponent(id)}&nth=${nth}${tint && tint !== 'plain' ? `&tint=${tint}` : ''}`)
 }
 /** A sticky's paper in another colour: kept, and the card told so it can change before your eyes. */
 function tintSticky(key: string, tint: string): void {
   const one = stuckAs(key)
   if (!one) return
-  if (tint === 'plain') delete one.tint
-  else one.tint = tint
+  one.tint = tint
   keepStuck()
   const win = stickies.get(key)
   if (win && !win.isDestroyed()) win.webContents.send('sticky:tint', tint)
@@ -3928,8 +3930,8 @@ function tidyStickies(asker?: Electron.WebContents): number {
   const moves: [string, BrowserWindow, { x: number; y: number }][] = []
   const back: [string, BrowserWindow, { x: number; y: number }][] = []
   for (const { area, wins } of screens.values()) {
-    // Each colour together (plain first), and top to bottom as they were within it, so the order you had them in is kept.
-    const shade = (key: string): number => STICKY_TINTS.findIndex(([tint]) => tint === (stuckAs(key)?.tint ?? 'plain'))
+    // Each colour together (yellow first), and top to bottom as they were within it, so the order you had them in is kept.
+    const shade = (key: string): number => STICKY_TINTS.findIndex(([tint]) => tint === tintOf(key))
     wins.sort(([one, a], [two, b]) => shade(one) - shade(two) || a.getBounds().y - b.getBounds().y || a.getBounds().x - b.getBounds().x)
     // Measured by the cards, not their windows: a paper card's clear room round it may overlap its neighbour's and hang past the edge.
     const sizes = wins.map(([key, win]) => cardOf(win.getBounds(), insetOf(key)))
@@ -6767,7 +6769,7 @@ app.whenReady().then(() => {
   ipcMain.on('sticky:takedown', (event, title: unknown) => takeDownSticky(BrowserWindow.fromWebContents(event.sender), String(title ?? '')))
   ipcMain.on('sticky:putback', () => putStickyBack())
   // A sticky's page asks its paper's colour as it starts (a reload keeps it too).
-  ipcMain.handle('sticky:tint', (event) => stuckAs(keyOfSticky(BrowserWindow.fromWebContents(event.sender)) ?? '')?.tint ?? null)
+  ipcMain.handle('sticky:tint', (event) => tintOf(keyOfSticky(BrowserWindow.fromWebContents(event.sender)) ?? 'goal:'))
   // A swatch on the note's own foot (sticky-note.tsx StickyFoot): the same colour its right-click menu gives.
   ipcMain.on('sticky:tint:set', (event, tint: unknown) => {
     const key = keyOfSticky(BrowserWindow.fromWebContents(event.sender))
@@ -6792,7 +6794,7 @@ app.whenReady().then(() => {
     if (!win || !key || typeof tier !== 'string' || typeof id !== 'string') return
     const card = cardOf(win.getBounds(), insetOf(key))
     sendHome(tier, id, undefined, 'window')
-    growFrom(home, card, { title: String(title ?? ''), tint: stuckAs(key)?.tint, round: 8 })
+    growFrom(home, card, { title: String(title ?? ''), tint: tintOf(key) ?? undefined, round: 8 })
     if (alt) takeDownSticky(win, String(title ?? ''))
   })
   ipcMain.on('stickies:tidy', (event) => void tidyStickies(event.sender))

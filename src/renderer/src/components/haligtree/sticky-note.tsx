@@ -266,16 +266,15 @@ export const STICKY_BUTTON = 'flex h-6 min-w-6 items-center justify-center round
 
 /**
  * The paper colours a sticky can have (its right-click menu; STICKY_TINTS in
- * main): the theme's own colour, made into a pastel and laid over its paper on
- * a light theme, washed thinly into it on a dark one (sticky-note.scss), so
- * each reads as tinted paper, never a printed swatch. Plain is the paper alone.
+ * main): a pad's own coloured stock (main.css --mf-sticky-…), whole on a light theme, deepened into the paper on a
+ * dark one (sticky-note.scss). It was the theme's colour let down with white, which came out beige (the owner, 16 Dec:
+ * "something a little too pastel/faded about this"). Plain is the paper alone.
  */
 export const TINT_HUE: Record<string, string> = {
-  // The theme's yellow is an ochre, which pales to beige: brightened toward butter first.
-  butter: 'color-mix(in oklab, var(--tt-color-text-yellow) 40%, var(--mf-sticky-butter))',
-  rose: 'var(--tt-color-text-pink)',
-  sage: 'var(--tt-color-text-green)',
-  sky: 'var(--tt-color-text-blue)'
+  butter: 'var(--mf-sticky-butter)',
+  rose: 'var(--mf-sticky-rose)',
+  sage: 'var(--mf-sticky-sage)',
+  sky: 'var(--mf-sticky-sky)'
 }
 /** The colour laid over the paper, on the page's root, where the frost reads it too. */
 const paintTint = (tint: string | null): void => {
@@ -377,8 +376,8 @@ export function CardControls({ openLabel, onOpen, onDown }: { openLabel: string;
   )
 }
 
-/** Each paper colour's swatch on a note's foot: the paper itself for plain, the pastel laid over it for the rest. */
-const FOOT_TINTS: [string, string, string][] = [['plain', 'Plain', 'var(--mf-paper)'], ...Object.entries(TINT_HUE).map(([tint, hue]): [string, string, string] => [tint, tint[0].toUpperCase() + tint.slice(1), `color-mix(in oklab, ${hue} 55%, var(--mf-paper))`])]
+/** Each paper colour's swatch on a note's foot: the very paper it gives. */
+const FOOT_TINTS: [string, string, string][] = [['butter', 'Yellow', TINT_HUE.butter], ['plain', 'Plain', 'var(--mf-paper)'], ...(['rose', 'sage', 'sky'] as const).map((tint): [string, string, string] => [tint, tint[0].toUpperCase() + tint.slice(1), TINT_HUE[tint]])]
 
 /**
  * A note's foot, as the reference's stickies have it (work-waiting 81): its paper colours on the left, the chosen one
@@ -387,9 +386,9 @@ const FOOT_TINTS: [string, string, string][] = [['plain', 'Plain', 'var(--mf-pap
  * alone. The right-click menu keeps all three.
  */
 function StickyFoot({ onComplete, onBin }: { onComplete: () => void; onBin: () => void }): React.JSX.Element {
-  const [tint, setTint] = useState('plain')
+  const [tint, setTint] = useState('butter')
   useEffect(() => {
-    void window.api.stickyTint().then((now) => setTint(now ?? 'plain'))
+    void window.api.stickyTint().then((now) => setTint(now ?? 'butter'))
     return window.api.onStickyMotion((what, value) => void (what === 'tint' && setTint(String(value))))
   }, [])
   const word = 'cursor-pointer rounded-md px-1.5 py-0.5 text-xs font-medium transition-colors hover:bg-foreground/8'

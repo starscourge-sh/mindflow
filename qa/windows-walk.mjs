@@ -283,6 +283,20 @@ try {
     // Its key is on its line (the owner, 16 Dec: "why isnt there a shortcut button to fold"), and the main process has taken it.
     const foldKey = await electron.evaluate(({ globalShortcut }) => globalShortcut.isRegistered('Control+Alt+Command+F'))
     check('…that line shows its key, ⌃⌥⌘F, and the key is taken from anywhere', cardItems.some((one) => /Fold every card.*⌃⌥⌘F/.test(one)) && foldKey, JSON.stringify({ line: cardItems.find((one) => /Fold every card/.test(one)), foldKey }))
+    // Its paper: yellow to begin with, and a colour picked is on the note at once, the menu still open with its tick on
+    // it (the owner, 16 Dec: "why do i have to click away for the note to change color. also please make the yellow the default").
+    const paperNow = () => sticky.evaluate(() => { const root = getComputedStyle(document.documentElement); return { hue: root.getPropertyValue('--mf-tint-hue').trim(), tint: root.getPropertyValue('--mf-paper-tint').trim() } })
+    const tickOn = () => menu?.evaluate(() => document.querySelector('[role="menuitemradio"][aria-checked="true"]')?.getAttribute('aria-label') ?? null)
+    const first = { ...(await paperNow()), tick: await tickOn() }
+    await shot(sticky, 'sticky-yellow')
+    await menu?.getByRole('menuitemradio', { name: 'Rose' }).click(); await wait(700)
+    const rose = { ...(await paperNow()), tick: await tickOn() }
+    const stillOpen = (await visible({ view: 'menu' })) > 0
+    await shot(sticky, 'sticky-rose'); if (menu) await shot(menu, 'sticky-menu-rose')
+    await menu?.getByRole('menuitemradio', { name: 'Yellow' }).click(); await wait(700)
+    const again = { ...(await paperNow()), tick: await tickOn() }
+    check("…its paper starts yellow; a colour picked is on the note at once, the menu still open and its tick moved, and yellow again the same",
+      first.tick === 'Yellow' && !!first.hue && rose.tick === 'Rose' && rose.tint !== first.tint && stillOpen && again.tick === 'Yellow' && again.tint === first.tint, JSON.stringify({ first, rose, stillOpen, again }))
     if (menu && cardItems.some((one) => /Fold every card/.test(one))) await menu.getByRole('menuitem', { name: /Fold every card/ }).first().click()
     await wait(1800)
     // Folded, Today is a disc at the screen's edge: its open tasks counted in its ring, and said whole in its name

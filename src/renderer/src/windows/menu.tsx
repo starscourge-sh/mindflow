@@ -16,14 +16,20 @@ type Wire =
   | { label: string; keys?: string; danger?: boolean; submenu?: Wire[] }
 type Asked = { id: number; x: number; y: number; lines: Wire[] }
 
-/** Main's lines as a row menu's, each choosing its own place in the menu. */
-const items = (list: Wire[], path: number[], pick: (path: number[]) => void): RowItem[] =>
+/** Main's lines as a row menu's, each choosing its own place in the menu; a colour is `tried`, the menu staying open. */
+const items = (list: Wire[], path: number[], pick: (path: number[]) => void, tried: (path: number[]) => void): RowItem[] =>
   list.map((one, n): RowItem =>
     'separator' in one ? 'separator'
       : 'heading' in one ? { heading: one.heading }
-      : 'swatches' in one ? { swatches: one.swatches.map((swatch, at) => ({ ...swatch, run: () => pick([...path, n, at]) })) }
-      : one.submenu ? { label: one.label, items: items(one.submenu, [...path, n], pick) }
+      : 'swatches' in one ? { swatches: one.swatches.map((swatch, at) => ({ ...swatch, run: () => tried([...path, n, at]) })) }
+      : one.submenu ? { label: one.label, items: items(one.submenu, [...path, n], pick, tried) }
       : { label: one.label, keys: one.keys, danger: one.danger, run: () => pick([...path, n]) })
+
+/** The same lines with the tick on the colour at `path`. */
+const ticked = (list: Wire[], [n, ...rest]: number[]): Wire[] =>
+  list.map((one, row) => (row !== n ? one
+    : 'swatches' in one ? { swatches: one.swatches.map((swatch, at) => ({ ...swatch, on: at === rest[0] })) }
+    : 'label' in one && one.submenu ? { ...one, submenu: ticked(one.submenu, rest) } : one))
 
 // Only the menu is drawn: the rest of the window is clear.
 document.documentElement.style.background = 'transparent'
@@ -39,13 +45,17 @@ function PopupMenu(): React.JSX.Element | null {
   const picked = useRef<number[] | null>(null)
   const trigger = useRef<HTMLDivElement>(null)
   useEffect(() => window.api.onPopupMenu((menu) => ((picked.current = null), setAsked(menu as Asked | null))), [])
-  // Opened as a right click opens a row's menu, at the point main gave.
+  // Opened as a right click opens a row's menu, at the point main gave: once for each menu, not again as its tick moves.
   useEffect(() => {
     if (!asked || !trigger.current) return
     trigger.current.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: asked.x, clientY: asked.y, button: 2 }))
-  }, [asked])
+  }, [asked?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!asked) return null
-  const shown = items(asked.lines, [], (path) => void (picked.current = path)).filter(Boolean) as Shown[]
+  const tried = (path: number[]): void => {
+    window.api.popupMenuPick(asked.id, path)
+    setAsked({ ...asked, lines: ticked(asked.lines, path) })
+  }
+  const shown = items(asked.lines, [], (path) => void (picked.current = path), tried).filter(Boolean) as Shown[]
   const done = (): void => window.api.popupMenuDone(asked.id, picked.current)
   return (
     <ContextMenu key={asked.id} onOpenChange={(open) => !open && done()}>

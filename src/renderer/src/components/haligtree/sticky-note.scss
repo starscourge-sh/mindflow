@@ -148,16 +148,19 @@ html:root[data-sticky-window] {
   --muted-foreground: color-mix(in oklab, var(--foreground) 80%, var(--mf-paper));
 }
 
-// A colour given from the right-click menu (TINT_HUE, sticky-note.tsx): on a
-// dark theme the hue washed thinly into the paper; on a light one a pastel of
-// it (the hue lightened toward white) laid over the paper, so it stays clean
-// rather than muddying the warm paper toward grey.
+// A coloured note (TINT_HUE, sticky-note.tsx): on a light theme the pad's own stock, whole; on a dark one the same
+// colour deepened, half into the paper, so the theme's light ink still reads on it.
 :root[data-tint] {
-  --mf-paper-tint: color-mix(in oklab, var(--mf-tint-hue) 26%, transparent);
+  --mf-paper-tint: color-mix(in oklab, oklch(from var(--mf-tint-hue) calc(l * 0.62) calc(c * 0.9) h) 50%, transparent);
 }
 
 :root[data-light][data-tint] {
-  --mf-paper-tint: color-mix(in oklab, color-mix(in oklab, var(--mf-tint-hue) 46%, white) 85%, transparent);
+  --mf-paper-tint: var(--mf-tint-hue);
+}
+
+// Coloured stock is deeper than the paper: its quiet words are inked a step darker for it.
+html:root[data-sticky-window][data-tint] {
+  --muted-foreground: color-mix(in oklab, var(--foreground) 88%, var(--mf-paper));
 }
 
 // A single to-do ticked: its "Done" comes up into place with a little lift,

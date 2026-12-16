@@ -42,7 +42,7 @@ export function lineAt(lines: PopupLine[], path: number[]): (() => void) | undef
 
 let win: BrowserWindow | null = null
 let ready: Promise<void> = Promise.resolve()
-let open: { id: number; owner: BrowserWindow; done: (path: number[] | null) => void } | null = null
+let open: { id: number; owner: BrowserWindow; lines: PopupLine[]; done: (path: number[] | null) => void } | null = null
 let count = 0
 /** Told as each menu is put away, with the window it belonged to. */
 const shut = new Set<(owner: BrowserWindow) => void>()
@@ -163,7 +163,7 @@ export async function popupMenu(owner: BrowserWindow, at: { x: number; y: number
   const id = ++count
   const area = screen.getDisplayNearestPoint(at).workArea
   return new Promise((resolve) => {
-    open = { id, owner, done: resolve }
+    open = { id, owner, lines, done: resolve }
     // One still fading out is taken down first, so the new menu never shows the old one's lines.
     fading?.()
     fading = null
@@ -185,9 +185,15 @@ export async function popupMenu(owner: BrowserWindow, at: { x: number; y: number
   })
 }
 
-/** The page's answer: a line chosen (its place) or the menu put away (Esc, a click off it). */
+/** The page's answer: a line chosen (its place) or the menu put away (Esc, a click off it); or a colour tried, which leaves it open. */
 export function registerPopupMenu(isStill: () => boolean = () => false): void {
   still = isStill
+  // A colour shows on the note as it is picked, the menu still open for the next one: told only as the menu closed, the
+  // note kept its old colour until you clicked away (the owner, 16 Dec: "why do i have to click away for the note to change color").
+  ipcMain.on('menu:pick', (event, id: unknown, path: unknown) => {
+    if (!open || open.id !== id || !win || event.sender !== win.webContents || !Array.isArray(path)) return
+    lineAt(open.lines, path as number[])?.()
+  })
   ipcMain.on('menu:done', (event, id: unknown, path: unknown) => {
     if (!open || open.id !== id || !win || event.sender !== win.webContents) return
     finish(Array.isArray(path) && path.every((n) => typeof n === 'number') ? (path as number[]) : null, true)

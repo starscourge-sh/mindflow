@@ -68,8 +68,8 @@ function run(host: HTMLDivElement, grow: { from: Rect; title: string; tint?: str
   const card = document.createElement('div')
   const hue = grow.tint && TINT_HUE[grow.tint]
   const light = document.documentElement.hasAttribute('data-light')
-  // As sticky-note.scss lays a colour over the paper: a pastel on a light theme, a thin wash on a dark one.
-  const tint = hue && (light ? `color-mix(in oklab, color-mix(in oklab, ${hue} 30%, white) 80%, transparent)` : `color-mix(in oklab, ${hue} 16%, transparent)`)
+  // As sticky-note.scss lays a colour over the paper: whole on a light theme, deepened into it on a dark one.
+  const tint = hue && (light ? hue : `color-mix(in oklab, oklch(from ${hue} calc(l * 0.62) calc(c * 0.9) h) 50%, transparent)`)
   // The sticky's own paper (sticky-note.scss): the popover's colour, the page's own on a light theme, and its tint over it. Solid.
   const paper = light ? 'var(--background)' : 'var(--popover)'
   Object.assign(card.style, {

@@ -507,6 +507,8 @@ const api = {
     ipcRenderer.send('menu:listening')
     return () => void (heard.off('menu:show', show), heard.off('menu:hide', hide))
   },
+  /** A colour picked in the menu, which stays open: done at once. */
+  popupMenuPick: (id: number, path: number[]): void => ipcRenderer.send('menu:pick', id, path),
   /** The menu window's answer: the place of the line chosen, or null when it was put away. */
   popupMenuDone: (id: number, path: number[] | null): void => ipcRenderer.send('menu:done', id, path),
   /** A sticky's page: told as its window comes in, peels off, is picked up or let go (`held`), or changes colour. */
