@@ -1,5 +1,10 @@
 import { AnimatePresence, motion } from 'motion/react'
+import Ferrofluid from '@/components/ui/ferrofluid-rb'
+import Grainient from '@/components/ui/grainient-rb'
+import Iridescence from '@/components/ui/iridescence-rb'
+import LineWaves from '@/components/ui/line-waves-rb'
 import Silk from '@/components/ui/silk'
+import { lookOf } from '@/lib/digest-track'
 import { useStill } from '@/lib/motion'
 import { useSurface } from '@/lib/use-alive'
 import { PAGES, WASH } from './wrap-look'
@@ -37,7 +42,14 @@ export const CHAPTER: Record<string, Chapter> = {
 /** Each chapter's colour of silk, from the page's own washes; the title page and the last page wear the page's red. */
 const CHAPTER_TINT: Record<Chapter, string> = { Kept: WASH.madder, Read: WASH.indigo, Days: WASH.sap, Time: WASH.ochre }
 
-export function WrapBackdrop({ first, kind, last }: { period?: string; /** The title page: the page's own red. */ first: boolean; /** The page at rest, for its chapter's colour. */ kind?: string; /** The last page: the page's red comes back. */ last?: boolean }): React.JSX.Element {
+/**
+ * Each digest wears one moving background on every page, and the next issue the next one, as each issue opens on the
+ * next piece of music (lib/digest-track.ts): two digests in a row never look alike (the owner, 16 Dec: "does the
+ * digest music and digest animated background alternate like i originally asked?", then "yes" to each issue its own).
+ * Every one is drawn in the page's own colours.
+ */
+
+export function WrapBackdrop({ first, kind, last, span }: { period?: string; /** The digest's span ("month:2026-12"): which background it wears. */ span?: string; /** The title page: the page's own red. */ first: boolean; /** The page at rest, for its chapter's colour. */ kind?: string; /** The last page: the page's red comes back. */ last?: boolean }): React.JSX.Element {
   const calm = useStill()
   const surface = useSurface()
   // With Reduce motion or Motion off, one colour held still under still pages.
@@ -50,17 +62,29 @@ export function WrapBackdrop({ first, kind, last }: { period?: string; /** The t
   const paper = PAGES[surface]
   const cloth = mix(mix(rgbOf(paper.rule), BROWN, surface === 'light' ? 0.35 : 0.55), rgbOf(tint), 0.14)
   const sheen = rgbOf(surface === 'light' ? paper.page : paper.quiet)
+  const look = lookOf(span)
+  const deep = mix(cloth, BROWN, 0.6)
+  const mid = mix(cloth, sheen, 0.45)
+  const drawn = look === 'Grainient'
+    ? <Grainient colors={[hexOf(mix(deep, [0, 0, 0], 0.5)), hexOf(deep), hexOf(cloth), hexOf(mid), hexOf(sheen)]} speed={calm ? 0 : 1} clickSwirl={false} intro={false} />
+    : look === 'Line Waves'
+      ? <LineWaves color1={hexOf(sheen)} color2={hexOf(cloth)} color3={hexOf(mid)} speed={calm ? 0 : 0.18} lineCount={56} glow={0.45} brightness={0.8} enableMouseInteraction={false} clickRipple={false} intro={false} maxDevicePixelRatio={1} />
+      : look === 'Iridescence'
+        ? <Iridescence color={hexOf(cloth)} saturation={0.4} speed={calm ? 0 : 1} mouseReact={false} clickSwirl={false} paused={calm} resolution={0.5} />
+        : look === 'Ferrofluid'
+          ? <Ferrofluid colors={[hexOf(cloth), hexOf(sheen), hexOf(mid)]} speed={calm ? 0 : 0.3} clickPulse={false} intro={false} dpr={1} />
+          : <Silk color={hexOf(cloth)} sheenColor={hexOf(sheen)} speed={calm ? 0 : 3} noiseIntensity={1.4} sheen={0.4} glow={0.25} clickRipple={false} intro={false} paused={calm} dpr={1} />
   return (
-    <div aria-hidden data-wrap-backdrop="silk" data-wrap-backdrop-tint={chapter ?? 'span'} data-wrap-backdrop-cloth={hexOf(cloth)} className="pointer-events-none absolute inset-0">
+    <div aria-hidden data-wrap-backdrop={look} data-wrap-backdrop-tint={chapter ?? 'span'} data-wrap-backdrop-cloth={hexOf(cloth)} className="pointer-events-none absolute inset-0">
       <AnimatePresence initial={false}>
         {/* Edge to edge and whole, as React Bits draws it; a new colour fades in over the last. */}
         <motion.div key={tint} className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.6, ease: 'easeInOut' }}>
-          <Silk color={hexOf(cloth)} sheenColor={hexOf(sheen)} speed={calm ? 0 : 3} noiseIntensity={1.4} sheen={0.4} glow={0.25} clickRipple={false} intro={false} paused={calm} dpr={1} />
+          {drawn}
         </motion.div>
       </AnimatePresence>
       {/* Its name, so the owner can tell which it is (13 Dec: "show a label from now on, so i can tell you"). It sits in the
           band above the page, never on the page's corner. */}
-      <span data-wrap-backdrop-name className="absolute top-[7px] left-4 rounded-full bg-neutral-900 px-2 font-mono text-[11px] leading-[14px] text-neutral-200">Background: Silk</span>
+      <span data-wrap-backdrop-name className="absolute top-[7px] left-4 rounded-full bg-neutral-900 px-2 font-mono text-[11px] leading-[14px] text-neutral-200">Background: {look}</span>
     </div>
   )
 }

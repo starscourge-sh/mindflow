@@ -563,7 +563,7 @@ try {
     check(`${period}: paused by P, the foot says "Paused" with its key, never "Held"`, !/\bHeld\b/.test(footSays) && /Paused/.test(footSays), JSON.stringify(footSays.replace(/\s+/g, ' ').slice(0, 120)))
     await watchTurns()
     const seen = []
-    const tagOn = [], cutLights = [], clippedWords = [], saidAgain = [], creditCut = [], faint = [], bands = []
+    const worn = new Set(), tagOn = [], cutLights = [], clippedWords = [], saidAgain = [], creditCut = [], faint = [], bands = []
     const issues = [], empty = [], twice = [], cut = [], sums = [], uneven = [], nothing = [], lastYear = [], small = [], tiny = [], counted = [], seenShort = [], split = []
     const painted = {}
     let letter = ''
@@ -611,7 +611,8 @@ try {
       // The backgrounds the owner cut are drawn on no page (15 Dec: "irridascence and ferrofluid backgrounds can be deleted").
       // One animated background for every digest, Silk, its colour changing by chapter (the owner, 15 Dec).
       if (page.clipped) clippedWords.push(`${kind}: ${page.clipped}`)
-      if (page.backdrop && !/Silk$/.test(page.backdrop.trim())) cutLights.push(`${kind}: ${page.backdrop}`)
+      // One background on every page of a digest, whichever this issue wears (the next issue wears the next).
+      if (page.backdrop) { worn.add(page.backdrop.trim()); if (worn.size > 1) cutLights.push(`${kind}: ${[...worn].join(' then ')}`) }
       // The silk is the page's own paper in shadow, a warm brown, never grey or a cold wash (the owner, 16 Dec: "what if
       // we try a background system where they take the color of the page").
       { const [r, g, b] = [1, 3, 5].map((at) => parseInt(page.cloth.slice(at, at + 2), 16)); if (!(r >= g && g >= b && r - b >= 8)) cutLights.push(`${kind}: silk ${page.cloth} is not the page's warm paper`) }
@@ -673,7 +674,7 @@ try {
     const said = `${period} (${LOOK}, ${WIDTH}px)`
     check(`${said}: the background's name sits above the page, never on its corner`, !tagOn.length, JSON.stringify(tagOn.slice(0, 4)))
     check(`${said}: no handwritten word is clipped at its own box (a last letter's stem cut off)`, !clippedWords.length, JSON.stringify(clippedWords.slice(0, 4)))
-    check(`${said}: every page is lit by the one background, Silk (the owner, 15 Dec: "a single animated background for digests")`, !cutLights.length, JSON.stringify(cutLights.slice(0, 4)))
+    check(`${said}: every page is lit by this issue's one background, in the page's warm paper (the owner, 16 Dec: each issue its own, "take the color of the page")`, !cutLights.length, JSON.stringify(cutLights.slice(0, 4)))
     check(`${said}: no page names its section twice, in its running head and again under it`, !saidAgain.length, JSON.stringify(saidAgain.slice(0, 4)))
     check(`${said}: every painting's credit shows whole, painter and year`, !creditCut.length, JSON.stringify(creditCut.slice(0, 4)))
     check(`${said}: no words on the paper fainter than 3 to 1 in this look`, !faint.length, JSON.stringify(faint.slice(0, 8)))
