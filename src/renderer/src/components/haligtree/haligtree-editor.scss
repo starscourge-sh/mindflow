@@ -573,6 +573,20 @@
   background-color: var(--mf-caret-vim);
 }
 
+// On a letter the block is drawn behind it and the letter shows on top in the page's colour (a terminal's Vim): the
+// browser's block caret covered it whole. Its own caret stands down there; at a line's end it is the caret again.
+.tiptap.ProseMirror.haligtree-editor[data-vim-mode="normal"][data-vim-letter] {
+  caret-color: transparent;
+}
+.tiptap.ProseMirror.haligtree-editor[data-vim-mode="normal"]:focus .vim-block-letter {
+  color: var(--background);
+  -webkit-text-fill-color: var(--background);
+}
+// The editor without the keys shows no caret, so no block either.
+.tiptap.ProseMirror.haligtree-editor:not(:focus) .vim-block-letter {
+  background-color: transparent;
+}
+
 // Everything below is light/dark through these, so each rule is written once.
 // The vendored variables already establish the :root / .dark convention. The
 // quiet ink, --mf-muted and --mf-muted-strong, is Faded Ink (main.css).
