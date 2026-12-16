@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from "react"
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useEditorDom } from '@/lib/editor-dom'
 import { useBeforePaint } from '@/lib/before-paint'
 import type { Editor } from "@tiptap/react"
@@ -200,6 +200,21 @@ export function TableOfContents({ editor, shown = true, documentId }: { editor: 
     const next = railRoom(nav, dom, rail, stays)
     setWide((was) => (was?.left === next?.left && was?.width === next?.width ? was : next))
   }, [drawn, dom, headings.length, rail, stays])
+  // Standing open beside the words, it is see-through; should it ever stand over them (a note whose words widen later than
+  // any measure saw), it wears the hover card's solid paper and edge, so the two never print over each other (the
+  // owner, 16 Dec: "should we give the toc a frosted bg in these cases", a solid one, as blur fails in the window).
+  useLayoutEffect(() => {
+    const nav = navRef.current
+    if (!nav || !dom) return
+    const check = (): void => {
+      const words = dom.getBoundingClientRect().right - parseFloat(getComputedStyle(dom).paddingRight)
+      nav.toggleAttribute("data-over", !!wide && nav.getBoundingClientRect().left < words - 1)
+    }
+    check()
+    const watch = new ResizeObserver(check)
+    watch.observe(dom)
+    return () => watch.disconnect()
+  }, [wide, dom])
   useEffect(() => {
     const page = dom
     if (!drawn || !navRef.current || !page) return

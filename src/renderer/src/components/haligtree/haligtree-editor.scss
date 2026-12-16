@@ -1203,6 +1203,12 @@
     background-color: transparent;
     box-shadow: none;
   }
+  // Over the words after all (table-of-contents.tsx `data-over`): the hover card's solid paper and edge.
+  &[data-over], &[data-over]:hover, &[data-over][data-open] {
+    background-color: var(--popover);
+    color: var(--popover-foreground);
+    box-shadow: var(--mf-panel-shadow), 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent);
+  }
 }
 
 // Settings' picture of the rail: in its tile, small, its words shown, never a panel of its own.
