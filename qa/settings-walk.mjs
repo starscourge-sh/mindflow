@@ -3,7 +3,8 @@
 //   Search: "line num" finds the Line numbers row out of Writing; letters nothing has say so; Esc empties it.
 //   Writing: Line numbers off from the search, and a note has none; on again from Writing, and it has them, with its
 //   “Relative” hanging off it on a tree line.
-//   Appearance: another theme tile, and the note wears it; the first tile again, and it is back. The "Dino run" sample
+//   Appearance: another theme tile, and the note wears it; the first tile again, and it is back, and the tile worn
+//   says how long it was worn while one never put on says "never worn". The "Dino run" sample
 //   sits by its flag only once it has arrived and landed. With “Preview on hover”, pointing at a tile wears it steadily
 //   and leaving puts yours back. With Motion off a long tip wraps, whole. "Colours from a file": the starter file saved and loaded back, a CSS theme loaded,
 //   each worn with its tile lit; a file with no accent refused, saying so. The quick capture pictures play each time the pointer comes onto their row.
@@ -217,6 +218,11 @@ try {
   await openSettings()
   await section('Appearance')
   await h.locator(`[data-theme-tile="${first}"]`).first().click(); await wait(900)
+  // Each tile says how long it has been worn in this book (the owner, 16 Dec: "im curious to see what themes i rarely
+  // use"): the one just worn now reads a time, and one never put on reads "never worn".
+  const wornLines = await h.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-theme-tile]')].map((one) => [one.getAttribute('data-theme-tile'), one.querySelector('[data-theme-worn]')?.textContent ?? ''])))
+  const unworn = Object.keys(wornLines).find((one) => one !== first && one !== other)
+  check(`…the "${other}" tile now says how long it was worn, and "${unworn}", never put on, says "never worn"`, /^worn (under 1 min|\d+ (min|h|d))$/.test(worn[other]) && worn[unworn] === 'never worn', JSON.stringify({ [other]: worn[other], [unworn]: worn[unworn] }))
   await openNote()
   const back = await ink()
   check(`…the "${first}" tile again, and the note is as it was`, back.bg === before.bg && back.text === before.text, JSON.stringify({ before, back }))
