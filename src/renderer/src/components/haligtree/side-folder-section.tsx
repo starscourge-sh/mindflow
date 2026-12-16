@@ -416,11 +416,9 @@ export type TreeKind = {
 /** How long a carried thing rests on a folded row before it springs open, as Finder's folders do. */
 const SPRING_MS = 600
 
-export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen, onNamed, onRename, onOpen, onFold, onAdd, foldsOnClick = false, page = false, inner = false, picked = false, onPick, acts, after, kind }: { folder: Folder; all: Folder[]; here: boolean; n: number | null; naming: boolean; open: boolean; /** Something shows under it, unfolded or not: its drawing is the open folder. */ looksOpen?: boolean; /** It holds something, said apart from `n`, which is blank when the sidebar hides its numbers. */ holds?: boolean; onNamed: () => void; onRename: () => void; onOpen: () => void; /** ⌥ with it, a tree may fold or open every row (side-projects.tsx). */ onFold?: (event?: React.MouseEvent) => void; onAdd: () => void; /** On a folder's page, at the list's row size, as its list's first rows (FolderRows). */ page?: boolean
+export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen, onNamed, onRename, onOpen, onFold, onAdd, foldsOnClick = false, page = false, picked = false, onPick, acts, after, kind }: { folder: Folder; all: Folder[]; here: boolean; n: number | null; naming: boolean; open: boolean; /** Something shows under it, unfolded or not: its drawing is the open folder. */ looksOpen?: boolean; /** It holds something, said apart from `n`, which is blank when the sidebar hides its numbers. */ holds?: boolean; onNamed: () => void; onRename: () => void; onOpen: () => void; /** ⌥ with it, a tree may fold or open every row (side-projects.tsx). */ onFold?: (event?: React.MouseEvent) => void; onAdd: () => void; /** On a folder's page, at the list's row size, as its list's first rows (FolderRows). */ page?: boolean
   /** In the sidebar's notes tree, a press on the row folds it open or shut, as a file tree's does, and opens nothing in the window; ⌘-click, or "Show as a list" in its menu, opens the folder's own page. */
   foldsOnClick?: boolean
-  /** On a page, a folder unfolded under another: its fold sits with its "…" and "+", clear of the tree's lines. */
-  inner?: boolean
   /** Picked with others (⌘-click, ⇧-click, ⌘A), and what a press with ⌘ or ⇧ does: true when it picked rather than opened. */
   picked?: boolean; onPick?: (event: React.MouseEvent) => boolean
   /** What its menu acts on: it, or every folder picked with it (lib/one-or-many.ts `actsOn`); `after` lets the picks go. */
@@ -460,7 +458,7 @@ export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen
   const adds = kind ? !!kind.add : true
   // The room the buttons at the right take while they show (each 20px, 2px apart, off the row's edge, and 4px clear):
   // the name ends short of them then, never under them ("Words worth know…" under its chevron, "…" and "+", 25 Nov).
-  const tools = (onFold && (!page || inner) ? 1 : 0) + 1 + (adds ? 1 : 0)
+  const tools = (onFold && !page ? 1 : 0) + 1 + (adds ? 1 : 0)
   const toolsRoom = `${tools * 20 + (tools - 1) * 2 + (page ? 8 : 6) + 4}px`
   const roomy = 'group-hover/fold:pr-(--tools) group-focus-within/fold:pr-(--tools) [:root[data-dragging]_&]:!pr-2'
   // A button at the row's right wears the app's hover fill when reached by keys too, never a ring drawn round it.
@@ -508,14 +506,18 @@ export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen
         </button>
         {/* On a page, Finder's disclosure: always there on a folder that holds something, opening what it holds in place
             under it on the tree's lines. A press on the row itself still opens the folder's page. */}
-        {onFold && page && !inner && <button type="button" data-folder-page-fold={folder.id} aria-label={open ? `Fold ${folder.name} away` : `Show what ${folder.name} holds`} aria-expanded={open} onClick={onFold}
-          // In the row's own margin left of the drawing (the list's 12px edge and the row's 8px in), never past the
-          // column's edge, where it was cut to a tick ("✓ Renaissance", 25 Nov).
-          className="absolute top-1/2 -left-3 flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors duration-80 hover:bg-accent hover:text-foreground focus-visible:!outline-none focus-visible:bg-accent focus-visible:text-foreground">
+        {onFold && page && <button type="button" data-folder-page-fold={folder.id} data-twig-stop="" aria-label={open ? `Fold ${folder.name} away` : `Show what ${folder.name} holds`} aria-expanded={open} onClick={onFold}
+          // Every level alike, as Finder's list: just left of the drawing, its right edge on the tile's left (the row's ink
+          // edge less its own 20px). At the top that is the row's margin, never past the column's edge, where it was cut
+          // to a tick ("✓ Renaissance", 25 Nov); a level hung under a folder keeps that room between its trunk and its
+          // tiles (--list-step), so the twig ends at the fold (data-twig-stop). A folder inside a folder wore it on the
+          // right beside "···" (the owner, 16 Dec).
+          style={{ left: 'calc(var(--list-ink) - var(--list-edge) + var(--list-step, 0px) - 1.25rem)' }}
+          className="absolute top-1/2 flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors duration-80 hover:bg-accent hover:text-foreground focus-visible:!outline-none focus-visible:bg-accent focus-visible:text-foreground">
           <ChevronRight className={cn('size-3.5 transition-transform duration-150 ease-in-out motion-reduce:transition-none', open && 'rotate-90')} />
         </button>}
         <span className={`absolute ${page ? 'top-1/2 right-2 -translate-y-1/2' : 'top-[0.1875rem] right-1.5'} flex items-center gap-0.5 opacity-0 transition-opacity duration-80 group-hover/fold:opacity-100 focus-within:opacity-100 [:root[data-dragging]_&]:!opacity-0`}>
-          {onFold && (!page || inner) && <button type="button" {...(page ? { 'data-folder-page-fold': folder.id } : { 'data-folder-fold': folder.id })} aria-label={open ? `Fold ${folder.name} away` : `Show what ${folder.name} holds`} aria-expanded={open} onClick={onFold}
+          {onFold && !page && <button type="button" data-folder-fold={folder.id} aria-label={open ? `Fold ${folder.name} away` : `Show what ${folder.name} holds`} aria-expanded={open} onClick={onFold}
             className={tool}>
             <ChevronRight className={`size-3.5 transition-transform duration-80 ${open ? 'rotate-90' : ''}`} />
           </button>}
@@ -595,13 +597,13 @@ export function FolderRows({ parent, onPlace, onOpenItem, listOf, lit }: { paren
       <FolderRow key={one.id} page folder={one} all={live} here={false} n={n || null} naming={naming === one.id} onNamed={() => setNaming(null)} onRename={() => setNaming(one.id)}
         // Unfolded, what it holds glides from under it into its own page (fold-glide.ts); folded, it simply opens.
         onOpen={() => (open ? glideInto(one.id, () => onPlace(one.id)) : onPlace(one.id))} open={open} onFold={holds ? () => fold(one.id) : undefined} onAdd={() => void addPageIn(one, onOpenItem)}
-        inner={!top} picked={top && picked.includes(one.id)} onPick={top ? (event) => pick(one.id, event) : undefined} acts={top ? actsOn(one.id, picked).flatMap((id) => live.find((each) => each.id === id) ?? []) : undefined} after={() => setPicked([])} />,
+        picked={top && picked.includes(one.id)} onPick={top ? (event) => pick(one.id, event) : undefined} acts={top ? actsOn(one.id, picked).flatMap((id) => live.find((each) => each.id === id) ?? []) : undefined} after={() => setPicked([])} />,
       // Unfolded, what it holds hangs under it on the tree's lines: its folders (carried as these are), then its pages
       // and notes, each the very row a loose page has (note-list.tsx EntryRow), one step in. The trunk drops from under
       // the folder's tile and each twig runs on to its row's tile, meeting its middle. Its own presses (lib/own-press.ts):
       // a folder carried from in here is that one, never the one above.
-      ...(open ? [<div key={`${one.id}:in`} data-no-twig="" data-own-press="" data-folder-page-in={one.id}>
-        <Branches rows="[data-folder-open], [data-row]" reach className="ml-[1.875rem] flex flex-col gap-px">
+      ...(open ? [<div key={`${one.id}:in`} data-no-twig="" data-own-press="" data-folder-page-in={one.id} data-folder-step="">
+        <Branches rows="[data-folder-open], [data-row]" reach className="ml-[calc(1.875rem+var(--list-step,0px))] flex flex-col gap-px">
           {kids.length > 0 && level(kids, false)}
           <PageThings key={`${one.id}:things`} folder={one} lit={lit} onOpen={(type, id) => onOpenItem(type, id, listOf)} />
         </Branches>

@@ -140,6 +140,13 @@
 /* Words in a block on the box edge, starting on the ink edge. */
 @utility list-ink {
   padding-inline: calc(var(--list-ink) - var(--list-edge));
+  padding-inline-start: calc(var(--list-ink) - var(--list-edge) + var(--list-step, 0px));
+}
+/* A level hung under a folder on Writing's page or in Archive: its tiles stand a fold's width (20px) further in, so a
+   folder there wears its fold left of its drawing, between the trunk and the tile, as at the top (side-folder-section.tsx
+   FolderRow). */
+[data-folder-step] {
+  --list-step: 1.25rem;
 }
 /* Words on the ink edge with no box of their own. */
 @utility list-words {
