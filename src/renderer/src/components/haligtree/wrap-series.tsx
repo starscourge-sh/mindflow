@@ -871,6 +871,9 @@ export function DayGrid({ from, to, period, at, ink = 'var(--wp-ink)', day: read
   const cells: (string | null)[] = period === 'week' ? [] : Array.from({ length: (start.day() + 6) % 7 }, () => null)
   const end = period === 'week' ? dayjs(to) : start.endOf('month')
   for (let d = start; !d.isAfter(end, 'day'); d = d.add(1, 'day')) cells.push(d.format('YYYY-MM-DD'))
+  // The last week is drawn whole, as the first is: left short, the grid's own line colour showed through where its
+  // squares were missing, a grey slab after the month's last day (the month's walk, 16 Dec: three squares after the 31st).
+  while (cells.length % 7) cells.push(null)
   const today = dayjs().format('YYYY-MM-DD')
   const date: CSSProperties = { fontFamily: TYPE.display, fontSize: '0.95em', lineHeight: 1.1 }
   const tab: CSSProperties = { borderBottomRightRadius: '0.45em' }

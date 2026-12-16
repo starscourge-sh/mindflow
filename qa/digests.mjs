@@ -402,10 +402,14 @@ const dayByDay = () => h.evaluate(() => {
   const wide = Math.min(...corners.map((one) => one.w))
   const xs = corners.map((one) => one.x), ys = corners.map((one) => one.y)
   const corner = corners.length ? { x: [Math.min(...xs), Math.max(...xs)].map((n) => Math.round(n * 10) / 10), y: [Math.min(...ys), Math.max(...ys)].map((n) => Math.round(n * 10) / 10), inCorner: corners.every((one) => one.x <= one.w * 0.3 && one.y <= one.h * 0.3) } : null
-  return { n: cells.length, hit, corner, wide: Math.round(wide), shown: [...shown], unnamed, extra, alike }
+  // The grid's last week whole: every place in it a square of the page, never the grid's line colour left bare.
+  const grid = cells[0].closest('[data-series-days]')
+  const short = grid ? grid.children.length % 7 : -1
+  return { n: cells.length, hit, corner, wide: Math.round(wide), shown: [...shown], unnamed, extra, alike, short }
 })
 const dayByDayCheck = (said, one) => {
   check(`${said}: “Day by day” gives every day's date room of its own: no weather mark or fill touches it`, !!one && one.n >= 7 && !one.hit.length, one ? `${one.n} squares, each ${one.wide}px wide: ${JSON.stringify(one.hit.slice(0, 6))}` : 'no day squares on the journal page')
+  check(`${said}: “Day by day” draws its last week whole, as its first: no bare slab after the month's last day`, one?.short === 0, `${one?.short} squares over a whole week`)
   check(`${said}: “Day by day” sets every date in the same corner of its square`, !!one?.corner && one.corner.inCorner && one.corner.x[1] - one.corner.x[0] <= 1 && one.corner.y[1] - one.corner.y[0] <= 1, JSON.stringify(one?.corner ?? null))
   check(`${said}: “Day by day” names every mark it shows in words, and only those; today and the days to come never look like a day gone by`, !!one && !one.unnamed.length && !one.extra.length && !one.alike.length, one ? `on show: ${one.shown.join(', ')}; not named: ${JSON.stringify(one.unnamed)}; named, not on show: ${JSON.stringify(one.extra)}; drawn as a day gone by: ${JSON.stringify(one.alike.slice(0, 6))}` : '')
 }
