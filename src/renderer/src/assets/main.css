@@ -4058,6 +4058,12 @@ html:not([data-light]) {
   transition: opacity 900ms ease-in-out, visibility 900ms ease-in-out, translate 200ms var(--mf-ease) !important;
 }
 :root[data-day-writing] [data-new-float]:not(:root) * { pointer-events: none !important; }
+/* Map settings runs down the map's right side to its foot, in New's corner, with rows to the bottom: New steps away
+   while it is open, as it does over a book's panel (home.tsx), never standing on a control. */
+:root:has(aside[data-map-panel]) div[data-new-float] {
+  opacity: 0 !important; visibility: hidden;
+  transition: opacity 150ms var(--mf-ease), visibility 150ms var(--mf-ease) !important;
+}
 /* With the sidebar gone the words slide calmly to the window's middle, and
    their line with them (--mf-day-shift, day-writing.tsx): the whole pane, as
    its card clips what passes its edge. A translate, so

@@ -612,11 +612,11 @@ export function FolderRows({ parent, onPlace, onOpenItem, listOf, lit }: { paren
       // and notes, each the very row a loose page has (note-list.tsx EntryRow), one step in. The trunk drops from under
       // the folder's tile and each twig runs on to its row's tile, meeting its middle. Its own presses (lib/own-press.ts):
       // a folder carried from in here is that one, never the one above.
-      // A level with no folder in it keeps no room for a fold: its pages stand 30px further in from the trunk's side, the
-      // trunk where it was, so each twig is short and the titles have the room (the owner, 16 Dec: "those horizontal
-      // strokes are maybe too long", "still too long").
+      // Each level's box starts 10px nearer its trunk, the trunk where it was, and a level with no folder in it keeps no
+      // room for a fold: every twig is short and the titles have the room (the owner, 16 Dec: "those horizontal strokes
+      // are maybe too long", "still too long"). A folder's twig ends at its fold, as short as a page's.
       ...(open ? [<div key={`${one.id}:in`} data-no-twig="" data-own-press="" data-folder-page-in={one.id} {...(kids.length ? { 'data-folder-step': '' } : { style: { '--list-step': '0px' } as React.CSSProperties })}>
-        <Branches rows="[data-folder-open], [data-row]" reach trunkAt={kids.length ? 0 : 10} className={`${kids.length ? 'ml-[calc(1.875rem+var(--list-step,0px))]' : 'ml-[calc(3.125rem_-_10px)]'} flex flex-col gap-px`}>
+        <Branches rows="[data-folder-open], [data-row]" reach trunkAt={10} className="ml-[calc(3.125rem_-_10px)] flex flex-col gap-px">
           {kids.length > 0 && level(kids, false)}
           <PageThings key={`${one.id}:things`} folder={one} lit={lit} onOpen={(type, id) => onOpenItem(type, id, listOf)} />
         </Branches>
