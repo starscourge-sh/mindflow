@@ -617,8 +617,6 @@ const DEFAULTS = {
   transcribeAsYouRecord: false,
   // The Journal's "Speak" keeps its recording after the words, as one quiet line (spoken-entry.tsx). Off to start: the words are what is kept.
   keepSpokenRecording: false,
-  // A transcript's ums, uhs and doubled words taken out by rules (lib/fillers.ts); the words as said stay one Undo away. On to start.
-  tidyTranscripts: true,
   // Talk to type: hold a key in any text field and what you say is typed at the caret (main/dictation.ts).
   talkToType: true,
   // The key held (or tapped, with talkTaps) to talk: ⌥Space, or the right-hand ⌥ alone.

@@ -185,10 +185,10 @@ export async function transcribe(editor: Editor, src: string): Promise<void> {
     const had = wordsAfter(editor, src)
     if (!had) return
     if (!result.segments.length) return refuse("No words were heard in this recording", "info")
-    // Ums, uhs and doubled words out, by rules (Settings, "Tidy transcripts"); the words as said kept for Undo.
-    const tidy = (await haligtree.settings()).tidyTranscripts !== false
+    // Ums, uhs and doubled words always out, by rules; the words as said kept for Undo (the owner, 16 Dec: "this should be default,
+    // does not need setting").
     const said = paragraphsOf(result.segments)
-    const spoken = tidy ? paragraphsOf(result.segments, tidySpeech) : said
+    const spoken = paragraphsOf(result.segments, tidySpeech)
     const tidied = spoken.map((one) => one.text).join("\n") !== said.map((one) => one.text).join("\n")
     const was = { spoken: spokenOf(had.node), lines: had.lines }
     writeWords(editor, src, spoken)
