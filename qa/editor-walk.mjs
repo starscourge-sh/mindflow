@@ -440,6 +440,71 @@ try {
     return { sideways: pre.scrollWidth > pre.clientWidth + 1, tall: Math.round(pre.querySelector('code').getBoundingClientRect().height) }
   }, sel)
   check('a long code line offers "Wrap lines" in the block\'s header, and one click breaks it inside the box with nothing left to scroll sideways', offered && !wrapped.sideways, JSON.stringify({ offered, ...wrapped }))
+  // A margin note, at the owner's window (1830 wide, the page's column centred with room beside it). The owner, 16 Dec:
+  // "did not know the margin feature and clicking on margin note was so ugly": the page jumped 200px right, a rule ran
+  // down it, the note lay on the line's grip and above its line; left empty it stayed as "Click to write a note" over
+  // the title; and "i couldnt even cdm+z (undo) after it". Now the note stands in the room beside the column, level
+  // with its line, the page never moves, an empty one goes, and ⌘Z takes it back.
+  await c.size(1830, 1175); await wait(600)
+  await h.evaluate(([sel, content]) => document.querySelector(sel).editor.commands.setContent({ type: 'doc', content }), [sel, [p('Margin walk'), p('The line with a note.'), p('After it.')]])
+  await wait(400)
+  const lineOf = (words) => h.evaluate(([sel, words]) => { const one = [...document.querySelector(sel).children].find((el) => el.textContent === words); const r = one.getBoundingClientRect(); return { left: Math.round(r.left), top: Math.round(r.top), height: Math.round(r.height), right: Math.round(r.right) } }, [sel, words])
+  const marginRead = () => h.evaluate((sel) => {
+    const note = document.querySelector(`${sel} [data-margin-note]`)
+    const text = note?.querySelector('.mf-margin-text')
+    const cue = document.querySelector('[data-open] .mf-margin-cue:not([hidden])')
+    const box = (el) => { const r = el.getBoundingClientRect(); return { left: Math.round(r.left), top: Math.round(r.top), right: Math.round(r.right), bottom: Math.round(r.bottom) } }
+    const grips = [...document.querySelectorAll('[data-open] .tiptap-drag-handle, [data-open] .tiptap-drag-handle-grip')].filter((el) => el.getBoundingClientRect().width && getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).opacity !== '0').map(box)
+    return { note: !!note, card: !!note?.hasAttribute('data-open'), text: text?.offsetParent ? box(text) : null, cue: cue ? { ...box(cue), words: cue.textContent } : null, grips, look: !!document.querySelector('[data-open][data-look-margin]'), attr: document.querySelector(sel).editor.state.doc.child(1).attrs.margin ?? null }
+  }, sel)
+  const meets = (a, b) => !!a && !!b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+  const before = await lineOf('The line with a note.')
+  const title = await lineOf('Margin walk')
+  // A first-timer's pointer on its way to the line's grip passes the room beside it: the room says it can be written in.
+  await h.mouse.move(before.left - 140, before.top + before.height / 2); await wait(300)
+  const hinted = await marginRead()
+  check('margin: the room beside a line says "Click to write a note" while the pointer is in it, level with that line', hinted.cue?.words === 'Click to write a note' && Math.abs(hinted.cue.top - before.top) <= 6, JSON.stringify({ cue: hinted.cue, line: before }))
+  // Clicked there, left empty, Esc: nothing stays, nothing over the title, the page where it was.
+  await h.mouse.click(before.left - 140, before.top + before.height / 2); await wait(400)
+  const clicked = await marginRead()
+  await h.keyboard.press('Escape'); await wait(400)
+  const left = await marginRead()
+  const back = await lineOf('The line with a note.')
+  check('margin: a note opened by a click beside the line and left empty with Esc goes, no words left over the title, no look turned on, the page where it was', clicked.note && !left.note && !meets(left.cue, title) && !left.look && back.left === before.left, JSON.stringify({ clicked: clicked.note, left, back: back.left, before: before.left }))
+  // ⌥⌘M on the line: every frame of the line's left edge is read; it never moves (or glides, never a step over 40px).
+  await h.evaluate((sel) => document.querySelector(sel).editor.chain().focus().setTextSelection(14).run(), sel)
+  await h.evaluate(([sel, words]) => {
+    const one = [...document.querySelector(sel).children].find((el) => el.textContent === words)
+    const xs = (window.__marginXs = [])
+    let n = 0
+    const tick = () => { xs.push(one.getBoundingClientRect().left); if (++n < 90) requestAnimationFrame(tick) }
+    requestAnimationFrame(tick)
+  }, [sel, 'The line with a note.'])
+  await h.keyboard.press('Meta+Alt+m'); await wait(1600)
+  const xs = await h.evaluate(() => window.__marginXs)
+  const step = Math.max(0, ...xs.slice(1).map((x, i) => Math.abs(x - xs[i])))
+  await h.mouse.move(before.left + 30, before.top + before.height / 2); await wait(500)
+  const open = await marginRead()
+  const line = await lineOf('The line with a note.')
+  check('margin: ⌥⌘M opens the note beside its line in the room by the column: level with the line (within 4px), over no grip, the page moving by 0 or gliding',
+    open.note && !open.card && !!open.text && Math.abs(open.text.top - line.top) <= 4 && open.text.right <= line.left && !open.grips.some((g) => meets(g, open.text)) && step <= 40 && Math.abs(line.left - before.left) <= 1 && !open.look,
+    JSON.stringify({ text: open.text, line, grips: open.grips, step, moved: line.left - before.left, look: open.look, card: open.card }))
+  // Written, then ⌘Z twice from inside it: the words go, then the note.
+  await h.locator(`${sel} [data-margin-note] .mf-margin-text`).click(); await wait(150)
+  await type('pencil'); await wait(200)
+  await h.keyboard.press('Meta+z'); await wait(200)
+  await h.keyboard.press('Meta+z'); await wait(400)
+  const undone = await marginRead()
+  check('margin: a note made and written in, ⌘Z twice: gone, nothing kept on the line', !undone.note && undone.attr === null, JSON.stringify(undone))
+  // Written and left with ↵, then ⌘Z in the note: the note comes off, one step, as any edit does.
+  await h.evaluate((sel) => document.querySelector(sel).editor.chain().focus().setTextSelection(14).run(), sel)
+  await h.keyboard.press('Meta+Alt+m'); await wait(500)
+  await type('kept'); await h.keyboard.press('Enter'); await wait(400)
+  const kept = (await marginRead()).attr
+  await h.keyboard.press('Meta+z'); await wait(400)
+  const offAgain = await marginRead()
+  check('margin: a written note left with ↵ is kept, and one ⌘Z in the note takes it off', kept === 'kept' && offAgain.attr === null && !offAgain.note, JSON.stringify({ kept, after: offAgain }))
+  await c.size(1280, 900); await wait(400)
   check('no page errors', !c.errors.some((one) => /PAGEERROR/.test(one)), c.errors.join(' / ').slice(0, 400))
 } finally {
   await c.close()

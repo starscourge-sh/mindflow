@@ -6,7 +6,6 @@ import { notes, type NoteTable } from '@/lib/notes'
 import { LOOK_FIELD } from '@/lib/page-look-keys'
 import { chime } from '@/lib/sound'
 import type { PageWidth } from '@/lib/reading'
-import { MARGIN_ASKED } from '@/extensions/margin-notes'
 import { PAGE_LOOK } from '@/extensions/line-numbers'
 import { toast } from './ui'
 import './page-looks.css'
@@ -111,18 +110,9 @@ function useFilters(): void {
 }
 
 /** The pane's marks for the looks on, read by page-looks.css; a hidden span, nothing drawn of its own. */
-export function PageLooksMark({ looks, own }: { looks: PageLooks; own?: { table: NoteTable; id: string } }): React.JSX.Element {
+export function PageLooksMark({ looks }: { looks: PageLooks }): React.JSX.Element {
   const mark = useRef<HTMLSpanElement>(null)
   useFilters()
-  // A note asked for in this page's margin (extensions/margin-notes.ts): the margin has to be drawn for it to stand in.
-  useEffect(() => {
-    if (!own || looks.margin) return
-    const asked = (event: Event): void => {
-      if (mark.current?.closest('[data-open]')?.contains((event as CustomEvent<Node>).detail)) void notes.setField(own.table, own.id, FIELD.margin, true)
-    }
-    window.addEventListener(MARGIN_ASKED, asked)
-    return () => window.removeEventListener(MARGIN_ASKED, asked)
-  }, [own?.table, own?.id, looks.margin]) // eslint-disable-line react-hooks/exhaustive-deps
   // The note's own page width, over the one in Settings, on the pane that holds it: the columns the pane's own width
   // draws (split.css). A split pane that was given a width of its own keeps that one (the pane's own attribute).
   useLayoutEffect(() => {
