@@ -523,7 +523,7 @@ export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen
           // tiles (--list-step), so the twig ends at the fold (data-twig-stop). A folder inside a folder wore it on the
           // right beside "···" (the owner, 16 Dec).
           style={{ left: 'calc(var(--list-ink) - var(--list-edge) + var(--list-step, 0px) - 1.25rem)' }}
-          className="absolute top-1/2 flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors duration-80 hover:bg-accent hover:text-foreground focus-visible:!outline-none focus-visible:bg-accent focus-visible:text-foreground">
+          className="absolute top-1/2 flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors duration-80 hover:text-foreground focus-visible:!outline-none focus-visible:text-foreground">
           <ChevronRight className={cn('size-3.5 transition-transform duration-150 ease-in-out motion-reduce:transition-none', open && 'rotate-90')} />
         </button>}
         <span className={`absolute ${page ? 'top-1/2 right-2 -translate-y-1/2' : 'top-[0.1875rem] right-1.5'} flex items-center gap-0.5 opacity-0 transition-opacity duration-80 group-hover/fold:opacity-100 focus-within:opacity-100 [:root[data-dragging]_&]:!opacity-0`}>
