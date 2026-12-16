@@ -15,19 +15,20 @@ export function Marked({ text, query }: { text: string; query: string }): ReactN
   // Each word searched for, the longest first, so "cell biology" marks both words wherever they are.
   let words = [...new Set(phrase.split(' ').filter(Boolean))].sort((a, b) => b.length - a.length)
   if (!words.length) return text
-  // Several words: the phrase itself where it stands whole, and the words apart only where every one of them is in
-  // this line. "in the digest" lit every lone "in" and "the" in Settings (14 Dec, read in a test's frames).
-  const lower = text.toLowerCase()
+  // Only where a word starts, as a find is read: "the" lit inside "other" and "whether", and "s" every s ("Va[s]ari",
+  // "Au[s]ten"), when the search itself finds by the starts of words (13 and 16 Dec, read in a test's frames).
+  const at = (word: string): string => `(?<![\\p{L}\\p{N}])${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`
+  const starts = (word: string): boolean => new RegExp(at(word), 'iu').test(text)
+  // Several words: the phrase itself where it stands whole, and the words apart only where every one of them starts a
+  // word in this line. "in the digest" lit every lone "in" and "the" in Settings (14 Dec, read in a test's frames).
   if (words.length > 1) {
-    if (lower.includes(phrase.toLowerCase())) words = [phrase]
-    else if (!words.every((word) => lower.includes(word.toLowerCase()))) return text
+    if (starts(phrase)) words = [phrase]
+    else if (!words.every(starts)) return text
     // Apart, only the words that say something: a lone "in" or "the" lit is noise (15 Dec, the week walk).
     else words = words.filter((word) => word.length > 3)
     if (!words.length) return text
   }
-  // A word of one or two letters is marked only where a word starts: "s" marked every s ("Va[s]ari", "Au[s]ten"), as
-  // the preview beside them did (13 Dec, read in a test's frames).
-  const parts = text.split(new RegExp(`(${words.map((word) => (word.length < 3 ? '(?<![\\p{L}\\p{N}])' : '') + word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'iu'))
+  const parts = text.split(new RegExp(`(${words.map(at).join('|')})`, 'iu'))
   return parts.map((part, n) => (n % 2 ? <mark key={n} className="rounded-xs bg-[var(--tt-color-highlight-yellow)] text-inherit">{part}</mark> : part))
 }
 

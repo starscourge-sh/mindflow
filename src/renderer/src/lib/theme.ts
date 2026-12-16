@@ -225,8 +225,13 @@ export function applyTheme(theme: Theme, remember = true, crossfade = true): voi
   // A preview is worn, not kept, so the other window does not follow it.
   if (remember) {
     localStorage.setItem("theme", theme)
+    keptHere?.()
   }
 }
+
+/** Told each time a theme is kept in this window, after it is stored (theme-worn.ts ends the stretch the last one was worn). */
+let keptHere: (() => void) | null = null
+export const whenKept = (run: () => void): void => void (keptHere = run)
 
 /**
  * Themes imported from a file. Kept as the variables they set, so wearing one

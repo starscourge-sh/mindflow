@@ -8,6 +8,7 @@ import { copyLinkItem, type RowItem } from './row-menu'
 import { ask, refuse, sayNow, toast, typing } from './ui'
 import { SortableList, SortableRow } from './sortable'
 import { cn } from '@/lib/cn'
+import { landing as landAtOnce } from '@/lib/haligtree'
 import { chime } from '@/lib/sound'
 import { openItems } from '@/lib/open-ways'
 import { GROUP_COLORS, tintOf } from '@/lib/groups'
@@ -36,12 +37,9 @@ export function ProjectsTree({ here, onOpen, page = false, archived = false, und
   page?: boolean
   /** The archived ones only (the "Projects" tab's fold of them). */
   archived?: boolean }): React.JSX.Element | null {
-  const saved = useProjects()
-  // A move let go, drawn where it lands from the frame it is let go in, until the saved order is read back: the row
-  // never stands a frame at its old depth (sortable.tsx holds the order, not the level).
-  const [pending, setPending] = useState<Project[] | null>(null)
-  useEffect(() => setPending(null), [saved])
-  const all = pending ?? saved
+  // A move let go is drawn where it lands from the frame it is let go in, until the saved order is read back: the row
+  // never stands a frame at its old depth (sortable.tsx holds the order, not the level; haligtree.ts `landing` the level).
+  const all = useProjects()
   const [naming, setNaming] = useState<string | null>(null)
   // Projects picked together (⌘-click, ⇧-click, ⌘A), as Writing's folders are: right-clicked, one menu for them all.
   const [picked, setPicked] = useState<string[]>([])
@@ -67,7 +65,7 @@ export function ProjectsTree({ here, onOpen, page = false, archived = false, und
   }, [])
   const shown = all.filter((one) => !!one.archived === archived)
   const byId = new Map(shown.map((one) => [one.id, one]))
-  const moves = useFolderMoves({ all: shown, api: projects, word: 'project', top: 'the top of Projects' })
+  const moves = useFolderMoves({ all: shown, list: 'projects', api: projects, word: 'project', top: 'the top of Projects' })
   const path = here ? projectPath(shown, here).map((one) => one.id) : []
   const starredAbove = (one: Project): boolean => projectPath(shown, one.parent).some((up) => up.starred)
   // The sidebar: starred ones, and the way down to the one you are in. The page: every top-level one.
@@ -131,11 +129,13 @@ export function ProjectsTree({ here, onOpen, page = false, archived = false, und
     const to = landing(id, target, after)
     const from = me.parent ?? null
     // Drawn where it lands at once: the same order main writes (main/projects.ts `projects:place`).
-    const order = saved.filter((one) => one.id !== id)
-    order.splice(order.findIndex((one) => one.id === to.target) + (to.after ? 1 : 0), 0, { ...me, parent: to.parent })
-    setPending(order)
-    void projects.place(id, to.target, to.after).then((was) => {
-      if (!was || typeof was === 'string') return (setPending(null), refuse(typeof was === 'string' ? was : 'A project can’t go inside itself or a project inside it'))
+    const moved = (rows: Project[]): Project[] => {
+      const order = rows.filter((one) => one.id !== id)
+      order.splice(order.findIndex((one) => one.id === to.target) + (to.after ? 1 : 0), 0, { ...(rows.find((one) => one.id === id) ?? me), parent: to.parent })
+      return order
+    }
+    void landAtOnce([['projects', moved]], () => projects.place(id, to.target, to.after), (was) => !!was && typeof was !== 'string').then((was) => {
+      if (!was || typeof was === 'string') return refuse(typeof was === 'string' ? was : 'A project can’t go inside itself or a project inside it')
       chime('gather')
       const said = to.parent === from ? `Moved ${named(id)} ${to.after ? 'after' : 'before'} ${named(to.target)}` : to.parent ? `Moved ${named(id)} into ${named(to.parent)}` : `Moved ${named(id)} out of ${named(from)}`
       toast(said, () => void projects.arrange(id, was).then(() => chime('undo')))
@@ -146,7 +146,7 @@ export function ProjectsTree({ here, onOpen, page = false, archived = false, und
     drop: (id, spot) => {
       const from = byId.get(id)?.parent
       if (spot !== PROJECTS_TOP || !from) return
-      void projects.nest(id, null).then((done) => done === true ? (chime('gather'), toast(`Moved ${named(id)} out of ${named(from)}`, () => void projects.nest(id, from).then(() => chime('undo')))) : refuse(done))
+      void landAtOnce([['projects', (rows: Project[]) => rows.map((one) => (one.id === id ? { ...one, parent: null } : one))]], () => projects.nest(id, null), (done) => done === true).then((done) => done === true ? (chime('gather'), toast(`Moved ${named(id)} out of ${named(from)}`, () => void projects.nest(id, from).then(() => chime('undo')))) : refuse(done))
     },
     said: (spot, id) => (spot === PROJECTS_TOP && byId.get(id)?.parent ? `Move out of ${named(byId.get(id)!.parent)}` : null)
   }

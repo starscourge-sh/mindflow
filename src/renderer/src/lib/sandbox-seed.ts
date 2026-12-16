@@ -492,7 +492,7 @@ He wrote “examination time” in 1885 and I proved him right again last June: 
   gems += 4
 
   // --- goals ---------------------------------------------------------------------------
-  const mars = await call<string>('goal:new', 'Get to Mars before the dust storm', day(68), day(-30), "The Hab won't hold forever.")
+  const mars = await call<string>('goal:new', 'Get to Mars before the dust storm', day(68), day(-30), "The base won't hold forever.")
   const marsLogs = [
     ['Ran the numbers on the oxygenator. It holds, if nothing else breaks.', -28],
     ['Water: made 40 litres, burnt one eyebrow.', -21],
@@ -599,7 +599,7 @@ The tortoise question first. Watch the eyes, not the answers, and keep the tea w
     await call('projects:set', id, { icon, color })
     return id
   }
-  const habProject = await project('The Hab', '🥔', 'orange')
+  const habProject = await project('Mars base', '🚀', 'orange')
   const readingProject = await project('Reading', '📚', 'blue')
   const clubProject = await project('Book club', '☕', 'purple', readingProject)
   // Subtasks as full rows under their task: each a task of its own, with its own day and tick.

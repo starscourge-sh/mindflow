@@ -50,7 +50,8 @@ import { ShowInListContext, useShowInList } from '@/lib/show-in-list'
 import { readAgain, useSameWords } from '@/lib/same-words'
 import { canMoveTier, moveTier } from './gem-or-card'
 import { openLine } from './study'
-import { AskKey, Empty, NoMatch, news, focusField, Grows, Island, POP_ISLANDS, Page, Prop, Props, Remembered, refuse, quietly, sayNow, toast, useListKeys, useReadKey, typing, pin, Stepper, startAt, Typed, showTopTitle, askClearWho, Rolling, namedByApp } from './ui'
+import { Orb } from './orb'
+import { AskKey, Empty, FitActions, NoMatch, news, focusField, Grows, Island, POP_ISLANDS, Page, Prop, Props, Remembered, refuse, quietly, sayNow, toast, useListKeys, useReadKey, typing, pin, Stepper, startAt, Typed, showTopTitle, askClearWho, Rolling, namedByApp } from './ui'
 import { Term } from './term'
 import { AGES, COLUMNS_OR_LIST, Chips, Display, columnsOrList, everySort, FilterChips, arrange, inAge, period, useView, type Choice, type Density, type Facet, type View } from './display'
 import { RowMenu, copy, copyLinkItem, type MenuItem, type RowItem } from './row-menu'
@@ -112,6 +113,23 @@ import { ArchiveRestore, BookOpen, Brain, Download, Eye, EyeOff, Gem, History, L
 // Each item's row, worked out once a minute (its age is said to the minute): picking
 // all 10,000 gems otherwise worked out every row again for each key.
 const ROWS = new WeakMap<Item, { minute: number; entry: Entry }>()
+/**
+ * Writing's list as the sidebar (ItemsView's `sidebar`): its search and its one ⋯ (Display, sort, filters, Read through)
+ * on a short line over the rows, no title, count or page round it: the sidebar is the page's neighbour, not a page.
+ */
+function SideShell({ search, tools, waiting, children }: React.ComponentProps<typeof Page>): React.JSX.Element {
+  return (
+    <div data-side-list="" className="flex min-w-0 flex-col">
+      <div data-side-list-line="" className="flex h-8 min-w-0 items-center justify-end gap-1 pr-1 text-muted-foreground [&>[data-list-search]]:min-w-0 [&>[data-list-search]]:shrink">
+        {search}
+        {tools !== undefined && <FitActions always>{tools}</FitActions>}
+      </div>
+      {/* While its pages, groups and order are read: the one loader, never a blank or grey bars (test/no-grey-bars.test.ts). */}
+      {waiting ? <div className="mf-after-a-beat px-2 py-1.5"><Orb label="Reading your pages" /></div> : children}
+    </div>
+  )
+}
+
 export const itemEntry = (item: Item, menu?: RowItem[] | (() => RowItem[])): Entry => {
   const minute = Math.floor(Date.now() / 60_000)
   let kept = ROWS.get(item)
@@ -280,7 +298,13 @@ const triedNaming = (id: string): void => {
   try { localStorage.setItem(AUTO_TRIED, JSON.stringify([...autoTried].slice(-2000))) } catch { /* kept for this run only */ }
 }
 
-export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, only , ask = 'open', onAsk, inFolder, lead: givenLead, said, under, menu }: {
+export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, only , ask = 'open', onAsk, inFolder, lead: givenLead, said, under, menu, sidebar }: {
+  /**
+   * Drawn as the sidebar (Notes first's "List" view, home.tsx): the same list, rows, groups, Display, sort and filters,
+   * with its search and ⋯ on one short line and no page round it; a row pressed opens its note in the page, never beside
+   * the list. Mounted in a pane of its own (`PaneContext` "sidebar"), so the page's list keeps the keys.
+   */
+  sidebar?: { onOpen: (type: string, id: string) => void; lit?: string }
   /** A folder's own rows in the page's ⋯, after Read through (folder-view.tsx). */
   menu?: React.ReactNode
   tier: 'nugget' | 'article'
@@ -288,7 +312,6 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
    *  keeps (folder-view.tsx). A folder's page is Writing's (or Gems', or Questions') list, never a list of its own. */
   inFolder?: { id: string; name: string; /** The folders shown over its list, said with the count ("2 pages, 1 folder"). */ folders?: number
     /** Folders there are, drawn as the sidebar's tree instead of over the list (folder-view.tsx): an empty list says where they are. */ aside?: number
-    /** Writing's top level beside the sidebar's tree: every one of its kind, whatever folder it is in, each row naming its folder; the tree already is the file system. */ every?: boolean
     /** The sidebar's tree is beside the page: a note opened here takes the whole page, with no list column of the same notes beside it. */ beside?: boolean }
   /** At the line's left, before the count: a folder's kinds. */
   lead?: React.ReactNode
@@ -332,7 +355,6 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
   const shelf = useGroups(tier)
   const opened = sideFolder ? shelf.find((one) => one.id === sideFolder) : undefined
   const listed = useMemo(() => {
-    if (inFolder?.every) return all
     if (inFolder) return all.filter((one) => (inFolder.id === 'unfiled' ? !folderOfItem[one.id] : folderOfItem[one.id] === inFolder.id))
     if (!opened) return all
     const under = new Set([opened.id])
@@ -343,7 +365,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
     const held = new Set(shelf.filter((one) => under.has(one.id)).flatMap((one) => one.members))
     return all.filter((one) => held.has(one.id))
   }, [all, shelf, opened, inFolder, folderOfItem])
-  const { groups: arranged, display, sorts, chips, density, view, setView, move, moveBy, ownOrder, order, mine, heads: sourceHeads, sourceSaid } = useItemDisplay(questionsOnly ? 'question' : tier, listed, !questionsOnly, !inFolder || !!inFolder.every, !!inFolder && inFolder.id !== 'unfiled')
+  const { groups: arranged, display, sorts, chips, density, view, setView, move, moveBy, ownOrder, order, mine, heads: sourceHeads, sourceSaid } = useItemDisplay(questionsOnly ? 'question' : tier, listed, !questionsOnly, !inFolder, !!inFolder && inFolder.id !== 'unfiled')
   // The list's width: beside the note, over the whole page, or a rail of pictures.
   const pane = view.pane ?? 'list'
   const [query, setQuery] = useState('')
@@ -442,7 +464,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
   const listShown = listFirst || listLater
   // A row pressed: the page turns on the press, not once the note has been
   // read, so the row's own click never sounds first (two sounds for one open).
-  const pickRow = (id: string): void => (isGroup(id) ? undefined : pageTurn(false, id), pick(id))
+  const pickRow = (id: string): void => (sidebar && !isGroup(id) ? (chime('page'), sidebar.onOpen(typeOf(id), id)) : (isGroup(id) ? undefined : pageTurn(false, id), pick(id)))
   const pick = (id: string): void => {
     // A folder card opens the folder, as a row's click does (only its contents, under the path bar); in place where there is no path.
     if (isGroup(id)) return onFolder ? (chime('untuck'), onFolder(groupId(id)), setCursor(0)) : (chime('untuck'), setInGroup(groupId(id)), setCursor(0))
@@ -741,10 +763,10 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
     return (
       // The chip names the list ↓ ↑ step through: the folder on its own page, else Writing or Gems; where it is kept is said
       // in its menu (one chip naming a folder while stepping through all of Writing read as a contradiction, 20 Nov).
-      <PlaceChip label={inFolder && !inFolder.every && folder ? folder.name : section.label} tip={folder ? `In ${folder.name}` : 'Keep in folder'}
-        icon={inFolder && !inFolder.every && folder ? <FolderIcon folder={folder} /> : <section.icon aria-hidden className="size-3.5 shrink-0" style={{ color: `var(--mf-icon-tint, var(--tt-color-text-${section.tint}))` }} />}
+      <PlaceChip label={inFolder && folder ? folder.name : section.label} tip={folder ? `In ${folder.name}` : 'Keep in folder'}
+        icon={inFolder && folder ? <FolderIcon folder={folder} /> : <section.icon aria-hidden className="size-3.5 shrink-0" style={{ color: `var(--mf-icon-tint, var(--tt-color-text-${section.tint}))` }} />}
         items={[
-          folder && (!inFolder || inFolder.every) && { heading: `Kept in ${folder.name}` },
+          folder && !inFolder && { heading: `Kept in ${folder.name}` },
           { label: folder ? 'Move to another folder…' : 'Keep in folder…', run: () => askFolder([thing]) },
           folder && { label: `Take out of ${folder.name}`, hint: tier === 'article' ? 'Stays in Writing' : 'Stays in Gems', run: () => void keepIn([thing], null) }
         ]} />
@@ -779,7 +801,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
   // unless Display's "Show folder" is off for this list.
   const placed = (entry: Entry, one: Item): Entry => {
     // On the folder's own page every row is in it: saying so on each row only repeats the page's name.
-    const home = (inFolder && !inFolder.every) || view.folders === false ? undefined : folderById.get(folderOfItem[one.id] ?? '')
+    const home = inFolder || view.folders === false ? undefined : folderById.get(folderOfItem[one.id] ?? '')
     return home ? { ...entry, end: <FolderCue home={home} /> } : entry
   }
   const sourced = (entry: Entry, one: Item): Entry => {
@@ -802,6 +824,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
     : groups.map(([name, list]) => [name, list.map(entryOf)] as [string, Entry[]])
   // Until the notes, your groups and your own order are read, the list and where a note sits in it are not known.
   const listUnread = unloaded(all) || unloaded(noteGroups) || unloaded(order) || (writing && unloaded(pinnedQuestions))
+  const Shell = sidebar ? SideShell : Page
   return (
     // The list and the note open beside it come in together, once both are read (lib/reads-in.tsx); sent here for a note, the note never waits for the list.
     <ReadsIn className="contents">
@@ -809,7 +832,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
       {inFolder?.beside && (open || coming) ? null : open && (boarded ? !listOut : pane === 'rail') ? (
         <NoteRail entries={entries.flatMap(([, list]) => list)} cursor={cursor} selected={open.id} onPick={pickRow} onShow={() => (boarded ? setListOut(true) : setPane('list'))} />
       ) : (
-      <Page aside={!!open || !!coming}
+      <Shell aside={!!open || !!coming}
         // The count, Display's sort and the list come with the notes and your groups, together.
         waiting={listUnread || !listShown}
         // Sent here for one note: the note is on show at once, and the list comes in whole beside it once read.
@@ -942,7 +965,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
               click on the empty space found nothing to open on. */}
           <RowMenu list items={listMenu}>
           <div data-list-space="" className="min-h-full pb-24">
-          <NoteList groups={entries} density={density} table="nuggets" selected={spread ? peek ?? undefined : coming ?? open?.id} cursor={cursor} onCursor={setCursor} chosen={chosen}
+          <NoteList groups={entries} density={density} table="nuggets" selected={sidebar ? sidebar.lit : spread ? peek ?? undefined : coming ?? open?.id} cursor={cursor} onCursor={setCursor} chosen={chosen}
             onPick={pickRow}
             picking={picking} onMove={view.sort === 'manual' ? onMove : undefined} after={glossAfter} columns={questionsOnly && density === 'compact'} className={spread ? 'list-edge my-3' : 'list-edge my-2'}
             folds={folding.rows ? { ...folding.folds(menuFor, entryOf), onNewNote: pick, onSort: setSorting, onSorted: markSorted, onOpenFolder: onFolder ?? undefined, parts: underHeads,
@@ -971,7 +994,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
             <NoteList groups={[['', (tier === 'nugget' ? exampleIdeas() : exampleWriting()).map((one) => itemEntry(one))]]} density={density} table="nuggets" cursor={-1} onPick={() => undefined} className="list-edge my-2" />
           </Example>
         )}
-      </Page>
+      </Shell>
       )}
       {sorting && (
         <ReadThrough items={sorting.map((id) => ({ type: typeOf(id), id }))} sorting onClose={() => setSorting(null)} />

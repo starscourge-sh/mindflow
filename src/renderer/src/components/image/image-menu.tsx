@@ -2,14 +2,15 @@ import { BubbleMenu, type BubbleMenuProps } from "@tiptap/react/menus"
 import { NodeSelection } from "@tiptap/pm/state"
 import { EditorContext, useEditorState, type Editor } from "@tiptap/react"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { AlignCenter, AlignLeft, AlignRight, Brush, Captions, Contrast, Scissors } from "lucide-react"
+import { AlignCenter, AlignLeft, AlignRight, Brush, Captions, ChevronDown, Contrast, Scissors } from "lucide-react"
+import { AnimatePresence, motion } from "motion/react"
+import { EASE, still } from "@/lib/motion"
 import { AliveIcon } from "@/components/ui/alive-icon"
 import TrashIcon from "@/components/ui/trash-icon"
 import { crumpleAway } from "@/lib/fly-home"
 import { chime } from "@/lib/sound"
 import { toast } from "@/components/haligtree/ui"
 import { isKept, leftNoteSaid, refreshKept, seeUnlinked } from "@/lib/media-files"
-import DownloadIcon from "@/components/ui/download-icon"
 import { startCaption } from "@/extensions/caption"
 import { host } from "@/lib/host"
 import MagnifierIcon from "@/components/ui/magnifier-icon"
@@ -65,6 +66,34 @@ function paneOf(editor: Editor | null): "clippingAncestors" | Element[] {
 }
 
 /**
+ * A choice's three, in a small bar of their own just under the button that opened them: inside the picture's bar, never
+ * a menu in a layer of its own, which would take the focus from the note and close the bar (showForImage).
+ * Esc closes it; the button pressed again does too.
+ */
+function Choices({ on, children }: { on: boolean; children: React.ReactNode }): React.JSX.Element {
+  return (
+    <AnimatePresence>
+      {on ? (
+        <motion.div
+          data-image-choices
+          initial={{ opacity: 0, y: -4, scale: 0.97 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: -4, scale: 0.97 }}
+          transition={{ duration: still() ? 0 : 0.16, ease: EASE }}
+          className="absolute top-full left-1/2 z-10 mt-2"
+          style={{ x: "-50%" }}
+          onKeyDown={(event) => event.key === "Escape" && (event.currentTarget.parentElement?.querySelector("button")?.click())}
+        >
+          <Toolbar variant="floating">
+            <ToolbarGroup>{children}</ToolbarGroup>
+          </Toolbar>
+        </motion.div>
+      ) : null}
+    </AnimatePresence>
+  )
+}
+
+/**
  * What you can do to the picture you just clicked.
  *
  * It only shows for a whole-node selection of an image, which is what clicking
@@ -107,6 +136,12 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
 
   const [painting, setPainting] = useState(false)
   const [cutting, setCutting] = useState(false)
+  // Which of the bar's two choices is open under it: size or alignment, each one button showing what is set now
+  // (the owner, 16 Dec: "surely size and justification can be grouped into submenus ... tool bar is being made long for
+  // weak reasons"). Closed when another picture is picked.
+  const [open, setOpen] = useState<"size" | "align" | null>(null)
+  const pickedAt = editor?.state.selection.from
+  useEffect(() => setOpen(null), [pickedAt])
   const bar = useRef<HTMLDivElement>(null)
   // Placed once when a picture is picked, then held where it is beside the picture while its options are chosen: placed
   // afresh after each change, the bar jumped (69px up at S) as the picture under it changed shape, though the picture and
@@ -193,35 +228,62 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
       <EditorContext.Provider value={{ editor }}>
         <Toolbar variant="floating">
           <ToolbarGroup>
-            {SIZES.map(({ label, width }) => (
+            {/* Size: the size it is now, its three under it. */}
+            <span className="relative" data-image-choice="size">
               <Button
-                key={label}
                 data-style="ghost"
-                data-active-state={attrs.width === width || following === width ? "on" : "off"}
-                data-following={following === width ? "" : undefined}
-                aria-label={`${label} width`}
-                tooltip={following === width ? `${label}, from Settings: “Pictures in notes”` : undefined}
-                onClick={() => set({ width })}
+                tooltip={open === "size" ? undefined : "Size"}
+                aria-label="Size"
+                aria-expanded={open === "size"}
+                data-active-state={open === "size" ? "on" : "off"}
+                onClick={() => setOpen(open === "size" ? null : "size")}
               >
-                <span className="tiptap-button-text">{label}</span>
+                <span className="tiptap-button-text">{SIZES.find(({ width }) => attrs.width === width || following === width)?.label ?? "Size"}</span>
+                <ChevronDown className="size-3 opacity-60" />
               </Button>
-            ))}
-          </ToolbarGroup>
-
-          <ToolbarSeparator />
-
-          <ToolbarGroup>
-            {ALIGNS.map(({ value, icon }) => (
+              <Choices on={open === "size"}>
+                {SIZES.map(({ label, width }) => (
+                  <Button
+                    key={label}
+                    data-style="ghost"
+                    data-active-state={attrs.width === width || following === width ? "on" : "off"}
+                    data-following={following === width ? "" : undefined}
+                    aria-label={`${label} width`}
+                    tooltip={following === width ? `${label}, from Settings: “Pictures in notes”` : undefined}
+                    onClick={() => (set({ width }), setOpen(null))}
+                  >
+                    <span className="tiptap-button-text">{label}</span>
+                  </Button>
+                ))}
+              </Choices>
+            </span>
+            {/* Alignment: the one set now, its three under it. */}
+            <span className="relative" data-image-choice="align">
               <Button
-                key={value}
                 data-style="ghost"
-                data-active-state={(attrs.align ?? "left") === value ? "on" : "off"}
-                aria-label={`Align ${value}`}
-                onClick={() => set({ align: value })}
+                tooltip={open === "align" ? undefined : "Align"}
+                aria-label="Align"
+                aria-expanded={open === "align"}
+                data-active-state={open === "align" ? "on" : "off"}
+                onClick={() => setOpen(open === "align" ? null : "align")}
               >
-                {icon}
+                {(ALIGNS.find(({ value }) => (attrs.align ?? "left") === value) ?? ALIGNS[0]).icon}
+                <ChevronDown className="size-3 opacity-60" />
               </Button>
-            ))}
+              <Choices on={open === "align"}>
+                {ALIGNS.map(({ value, icon }) => (
+                  <Button
+                    key={value}
+                    data-style="ghost"
+                    data-active-state={(attrs.align ?? "left") === value ? "on" : "off"}
+                    aria-label={`Align ${value}`}
+                    onClick={() => (set({ align: value }), setOpen(null))}
+                  >
+                    {icon}
+                  </Button>
+                ))}
+              </Choices>
+            </span>
           </ToolbarGroup>
 
           <ToolbarSeparator />
@@ -237,17 +299,6 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
             >
               <Captions className="tiptap-button-icon" />
             </Button>
-            {/* Only a picture kept in the note's own store has a file to copy. */}
-            {attrs.src.startsWith("haligtree://assets/") && host().saveFileAs && (
-              <Button
-                data-style="ghost"
-                tooltip="Save a copy"
-                aria-label="Save a copy"
-                onClick={() => void host().saveFileAs?.(attrs.src, attrs.alt ? `${attrs.alt}.${attrs.src.split(".").pop()}` : attrs.src.split("/").pop() ?? "Picture")}
-              >
-                <AliveIcon icon={DownloadIcon} size={16} className="tiptap-button-icon" />
-              </Button>
-            )}
             {/* Painted: the picture as an old oil painting, made once and kept as a copy; the original is never changed. */}
             {attrs.src.startsWith("haligtree://assets/") && host().saveImage && (
               <Button

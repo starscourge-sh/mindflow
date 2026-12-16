@@ -91,9 +91,11 @@ export function Branches({ current = -1, bare, join, kids, rows: deep, reach, cl
         if (marked.length) own.push(...marked)
         else walk(rows)
       }
-      // Reaching, a twig ends a pixel short of the row's own tile, never of a row nested further in.
+      // Reaching, a twig ends a pixel short of the row's own tile, never of a row nested further in; or of a folder's
+      // fold standing just before it, the row's next sibling (data-twig-stop).
       const stop = (row: HTMLElement): number => {
-        const tile = reach ? [...row.querySelectorAll<HTMLElement>('[data-row-mark]')].find((one) => one.closest('[data-branches]') === rows) : undefined
+        const fold = row.nextElementSibling instanceof HTMLElement && row.nextElementSibling.matches('[data-twig-stop]') ? row.nextElementSibling : undefined
+        const tile = reach ? fold ?? [...row.querySelectorAll<HTMLElement>('[data-row-mark]')].find((one) => one.closest('[data-branches]') === rows) : undefined
         return tile ? Math.round(tile.getBoundingClientRect().left - frame.left) + TIP : TIP
       }
       const next: Level[] = own.length ? [{ x: TRUNK, top: -2, twigs: own.map((row) => ({ y: mid(row), end: stop(row) })) }] : []

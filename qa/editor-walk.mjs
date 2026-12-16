@@ -480,6 +480,24 @@ try {
   // And it still goes once the pointer is well clear of the column.
   await h.mouse.move(reach ? reach.from.x : 400, reach ? reach.top - 60 : 100); await wait(200)
   check('the column’s handle goes once the pointer is clear of the column and of the strip over it', await h.evaluate(() => !document.querySelector('.mf-column-grip:not([hidden])')))
+  // The picture's bar, kept short (the owner, 16 Dec: "surely size and justification can be grouped into submenus and
+  // surely the 'save copy' can be only seen in the context menu"): a picture clicked shows one "Size" and one "Align",
+  // each opening its three under the bar, and no "Save a copy" (it is in the right-click menu).
+  await h.locator(`${sel} .mf-column img`).first().click(); await wait(500)
+  const barNow = () => h.evaluate(() => {
+    const bar = [...document.querySelectorAll('.tiptap-toolbar')].find((one) => one.querySelector('[aria-label="Size"]') && one.checkVisibility())
+    return bar ? { size: !!bar.querySelector('[aria-label="Size"]'), align: !!bar.querySelector('[aria-label="Align"]'), save: !!bar.querySelector('[aria-label="Save a copy"]'), loose: bar.querySelectorAll(':scope > [role="group"] > button, :scope > [role="group"] > span > button').length } : null
+  })
+  const was = await barNow()
+  check('a picture\'s bar has one “Size” and one “Align”, no “Save a copy”, and at most 8 buttons', !!was && was.size && was.align && !was.save && was.loose <= 8, JSON.stringify(was))
+  const imgWidth = () => h.evaluate((sel) => Math.round(document.querySelector(`${sel} .mf-column img`).getBoundingClientRect().width), sel)
+  const wide = await imgWidth()
+  await h.locator('[aria-label="Size"]').first().click(); await wait(300)
+  const three = await h.locator('[data-image-choices] [aria-label$=" width"]').count()
+  await h.locator('[data-image-choices] [aria-label="S width"]').click(); await wait(500)
+  const small = await imgWidth()
+  check('…“Size” opens S, M and L under it; S makes the picture smaller and closes them', three === 3 && small < wide && (await h.locator('[data-image-choices]').count()) === 0, JSON.stringify({ three, wide, small }))
+  await h.keyboard.press('Escape'); await wait(200)
 
   // A programmer reading a long source file kept as a note (the owner, 12 Dec: "crazy that i feel im seeing 3
   // different scrollers when scrolling long files"): a few headings round a 700-line code block with long lines,

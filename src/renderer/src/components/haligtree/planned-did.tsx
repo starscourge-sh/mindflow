@@ -1,5 +1,6 @@
 import { useLive, haligtree, type SpanSession, type Task } from '@/lib/haligtree'
 import { taskName } from '@/lib/tasks'
+import { SectionHead } from './ui'
 import { dayjs, dayKey, num } from '../../../../main/dates'
 
 /**
@@ -72,7 +73,7 @@ export function PlannedTotal({ tasks, from, to, span, lead = false }: { tasks: T
  * The week's review: planned against did, the biggest gaps first. With no
  * length on any task, a line on how to get one.
  */
-export function PlannedVsDid({ monday, heading = 'text-body font-semibold text-foreground' }: { monday: string; heading?: string }): React.JSX.Element | null {
+export function PlannedVsDid({ monday, heading }: { monday: string; /** Its heading's look where it sits inside another (the week's close); else one of the Week page's parts (ui.tsx SectionHead). */ heading?: string }): React.JSX.Element | null {
   const tasks = useLive(haligtree.tasks, [] as Task[])
   const sunday = dayKey(dayjs(monday).add(6, 'day'))
   const focus = useFocusOn(monday, sunday)
@@ -80,7 +81,7 @@ export function PlannedVsDid({ monday, heading = 'text-body font-semibold text-f
   const gaps = rows.filter((row) => row.did !== row.planned).sort((a, b) => Math.abs(b.did - b.planned) - Math.abs(a.did - a.planned)).slice(0, 5)
   return (
     <section data-planned-vs-did>
-      <h3 className={heading}>Planned vs did</h3>
+      {heading ? <h3 className={heading}>Planned vs did</h3> : <SectionHead chip="Time" title="Planned vs did" className="mb-2" />}
       {!rows.length ? (
         <p className="mt-1 text-body text-foreground/85">No task this week had a length. Give one a length (type ~1h) and focus on it to see how the plan held.</p>
       ) : (

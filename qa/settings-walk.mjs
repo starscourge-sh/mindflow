@@ -3,7 +3,8 @@
 //   Search: "line num" finds the Line numbers row out of Writing; letters nothing has say so; Esc empties it.
 //   Writing: Line numbers off from the search, and a note has none; on again from Writing, and it has them, with its
 //   “Relative” hanging off it on a tree line.
-//   Appearance: another theme tile, and the note wears it; the first tile again, and it is back. The "Dino run" sample
+//   Appearance: another theme tile, and the note wears it; the first tile again, and it is back, and the tile worn
+//   says how long it was worn while one never put on says "never worn". The "Dino run" sample
 //   sits by its flag only once it has arrived and landed. With “Preview on hover”, pointing at a tile wears it steadily
 //   and leaving puts yours back. With Motion off a long tip wraps, whole. "Colours from a file": the starter file saved and loaded back, a CSS theme loaded,
 //   each worn with its tile lit; a file with no accent refused, saying so. The quick capture pictures play each time the pointer comes onto their row.
@@ -218,6 +219,11 @@ try {
   await openSettings()
   await section('Appearance')
   await h.locator(`[data-theme-tile="${first}"]`).first().click(); await wait(900)
+  // Each tile says how long it has been worn in this book (the owner, 16 Dec: "im curious to see what themes i rarely
+  // use"): the one just worn now reads a time, and one never put on reads "never worn".
+  const wornLines = await h.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-theme-tile]')].map((one) => [one.getAttribute('data-theme-tile'), one.querySelector('[data-theme-worn]')?.textContent ?? ''])))
+  const unworn = Object.keys(wornLines).find((one) => one !== first && one !== other)
+  check(`…the "${other}" tile now says how long it was worn, and "${unworn}", never put on, says "never worn"`, /^worn (under 1 min|\d+ (min|h|d))$/.test(wornLines[other]) && wornLines[unworn] === 'never worn', JSON.stringify({ [other]: wornLines[other], [unworn]: wornLines[unworn] }))
   await openNote()
   const back = await ink()
   check(`…the "${first}" tile again, and the note is as it was`, back.bg === before.bg && back.text === before.text, JSON.stringify({ before, back }))
@@ -241,12 +247,24 @@ try {
     // Small moves inside the tile, each 30 ms apart, through the turn-over and after it.
     for (let i = 0; i < 20; i++) { await h.mouse.move(box.x + box.width / 2 + (i % 2 ? 3 : -3), box.y + box.height / 2 + (i % 3)); await wait(30); worn.push((await wearing()).join(',')) }
   }
-  const settled = worn.slice(4)
+  // The tile is tried on once the pointer has rested on it a moment (220 ms), so the first reads may still be yours.
+  const settled = worn.slice(12)
   check(`…pointing at the "${tried}" tile wears it and keeps wearing it while the pointer moves on it`, !!box && settled.length > 0 && settled.every((one) => one === tried), JSON.stringify({ kept, tried, worn }))
+  // Swept across the row on the way somewhere else, 60 ms a tile, no tile is tried on: the window keeps what it wore
+  // (the owner, 16 Dec: "have a short grace period before switching on hover").
+  await h.locator('[data-section="Appearance"]').first().hover(); await wait(500)
+  const sweep = await h.evaluate(() => [...document.querySelectorAll('[data-theme-tile]')].slice(0, 4).map((one) => { const r = one.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }))
+  const passed = []
+  for (const at of sweep) { await h.mouse.move(at.x, at.y, { steps: 3 }); await wait(60); passed.push(await h.evaluate(() => document.documentElement.className)) }
+  check('…swept across the tiles on the way elsewhere, the window tries none of them on', passed.every((one) => one === passed[0]), JSON.stringify({ classes: [...new Set(passed)].length }))
   await h.locator('[data-section="Appearance"]').first().hover(); await wait(500)
   const left = (await wearing()).join(',')
   check(`…leaving the tiles puts "${kept}" back`, left === kept, JSON.stringify({ kept, left }))
   if (!previewWas) (await switchOf('Theme').click(), await wait(400))
+  // The tabs' shape is set with the tabs, under “Sidebar and tabs”, never among the colours (the owner, 16 Dec: “where is
+  // the option to change the shape of the tabs?”, looking under Sidebar and tabs).
+  const tabsHome = await h.evaluate(() => document.querySelector('[data-setting-title="Tabs fade into the bar"]')?.closest('[data-group]')?.getAttribute('data-group') ?? null)
+  check('“Tabs fade into the bar” sits under Appearance › Sidebar and tabs', tabsHome === 'Sidebar and tabs', JSON.stringify({ tabsHome }))
 
   // ── Appearance: "Colours from a file" (the owner, 16 Dec: "has this ever been tested"). The starter file is saved,
   // read as JSON with bg, ink and accent, and loaded back; a CSS theme is loaded; a file with no accent is refused,
@@ -596,7 +614,7 @@ try {
   await pickSidebarLook('notes')
   await h.keyboard.press('Escape'); await wait(600)
   const notesTree = await h.evaluate(() => [...document.querySelectorAll('[data-side-tab-tree="articles"] button')].filter((one) => one.getBoundingClientRect().height > 0).length)
-  check('…"Notes first" picked in Settings: Writing\'s folders and pages are the sidebar', notesTree > 0, `${notesTree} rows in Writing's tree`)
+  check('…"Notes first" picked in Settings: Writing\'s pages, in its list, are the sidebar', notesTree > 0 && (await h.locator('[data-side-tab-tree="articles"][data-side-view="list"]').count()) === 1, `${notesTree} rows in Writing's list`)
   await pickSidebarLook('haligtree')
   await h.keyboard.press('Escape')
   const writingBack = await until(() => writingRow().isVisible(), 4000)

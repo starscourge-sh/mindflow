@@ -174,7 +174,31 @@ Total, 131 items not marked done below: 89 fixed (67.9%), 15 partly (11.5%), 9 o
 - [ ] "its refusing to let me scroll to the bottom" (Settings in a split): reproduced on cuts with small pushes, the scroll snaps back 69 px; cause being found.
 - [ ] "the more native haligtree list … grouping, filtering, views": in Notes first, a Tree or List view choice, and a look switch in the book menu (helper side-list). The Writing page's “Pages” tab vanishing when the sidebar tree is open (same helper).
 - [ ] Week page speed (0.9 to 4 s against 0.8 s) and Calendar's narrow Week line (helper week-speed).
-- [ ] Found in frames: Meditations' blank cover, a clipped tip in Settings, the column drag label off the window's edge (helper loose-ends).
+- [x] Found in frames: Meditations' blank cover (made cover now), the cut tip (wraps with Motion off), the column drag label (kept inside) (16 Dec, loose-ends).
+- [x] "have a short grace period before switching on hover": a theme is tried on after 220 ms at rest (16 Dec, dbe793034).
+- [x] "maybe too large" (Dock icon): the leaves sit smaller on their tile (16 Dec, 264b87b8b).
+- [x] "not sure what this is doing under 'review'": the genre switch moved to Writing › Books (16 Dec, caa8c32dd).
+- [x] "where is the option to change the shape of the tabs?": “Tabs fade into the bar” moved to Sidebar and tabs (16 Dec, 9b036e0bd); back on cuts with How dark and Grain (11a618c44).
+- [x] "i want giphy back, and … make the key default": Giphy back on cuts, every build carries the built-in key (16 Dec, 6f20a703a, d7063a479).
+- [x] "'rename' what?": the book menu says “Rename the book…” (16 Dec, 484d0d4f0).
+- [x] "whats happening here" (Gems count under “···”): the count fades on every row with a menu (16 Dec, b83e22ad3).
+- [x] "no clue what the heck the hab is": the sandbox project is “Mars base” (16 Dec, 36c083223).
+- [x] "i do" (track theme use): each theme tile says how long it was worn, or “never worn” (16 Dec, 5c02025f7).
+- [x] "you dont use this but i very much like it": numbered chips on Home, What Haligtree can do, Week, Month, Year (16 Dec, 036924938); being tested.
+- [x] "are these books really just one page???" / "i want the books please": the 12 sandbox books whole, swipe back at a book's first page, one-chapter books draw no strip (16 Dec, 7d94136f0); being tested.
+- [ ] Drops land at once (16 Dec, 42cbfba83, being tested); still lagging: an Inbox note into a folder, a note onto Favorites, the leaving row's fade.
+- [ ] Margin: the cue snapping, Tab to the footer, Vim in a margin note, clicking the cue pushes the page down (other pane: margin-glide, margin-field).
+- [ ] Margin notes found by ⌘K and Spotlight, kept in every export, skipped by read-aloud (other pane: margin-found 9a1520c9f, probe not run).
+- [ ] "the pages being abruply cut like this is getting annoying ... more padding on the page itself so that we could have a blur": pages run to the foot under the blur, room after the last row (other pane: page-foot).
+- [ ] "i take back my request to make all wide ... only do wide on those pages": the sample book's commonplace pages with the margin keep Wide; the default stays Narrow (other pane: page-foot).
+- [ ] "weird that moving from that line to the handle. the handle disappears" (a column's handle) (other pane: page-foot, to be tested).
+- [ ] "i can see the goals page contract back to a narrow screen": a note's own width was written on the pane the next page shares (other pane: page-foot, to be tested).
+- [ ] The goal on screen: "look premiumm, feel premium, not be invasive ... look like it was designed by apple themselves, allow me to see what i need to see at a glance"; the open card "jolts when i hover" (other pane: goal-glance; brief in Studio/research/goal-on-screen-16dec).
+- [ ] "does not look nor feel premium AT ALL" (drag to the Bin): other pane, bin-drop.
+- [ ] Little Nemo is on the site (haligtree-site/app/v1) but in no book in the app: the site shows a screen the app does not have.
+- [ ] Seen in the owner's List pictures (16 Dec, "there is a bit of charm that exists with the haligtree filetree"): a folder inside a folder (Renaissance) has its fold chevron on the right beside "···", every other folder on the left.
+- [ ] The folder's right-click menu: “Rename…” and “Change icon…” wear the same pencil.
+- [ ] The margin source beside a quote repeats its “said by” line, unlabelled (the owner: "ive never really understood how this appears here"); explained, nothing changed.
 
 ## 14 Dec, evening (the owner's words, and what the frames showed)
 - [x] Sandbox notice's “Got it” drawn as an empty box on the sidebar (screenshot #5810): a word in the notice's ink now (14 Dec).
@@ -196,7 +220,7 @@ Total, 131 items not marked done below: 89 fixed (67.9%), 15 partly (11.5%), 9 o
 - [x] On cuts only, for the owner's review: the quick sound toggle is back; the Journal's four writing boxes share one box and one size; sticky tape clear of the title.
 - [ ] The Week page opens in 835 ms against its 800 ms limit (15 Dec gate).
 - [ ] Switching from Day to Week takes 590 to 660 ms, timed from the press (15 Dec; the 780 to 940 counted the test's own trip to the window). Traced: the book's reads take 1 ms each; about 300 ms is the window building the Week page (its writing box's editor alone about 70 ms), then its parts ask for more and wait again. The test's line is 800 ms, guarding the 13 Dec 1,954 ms with the orb. To do: build the page in less, and ask for every part's reads at once.
-- [ ] Settings search for "in the digest" lights every lone "in" and "the" on the page, not the phrase (seen in week-walk's frames, 14 Dec).
+- [x] (16 Dec, ui-small) Settings search for "in the digest" lights every lone "in" and "the" on the page, not the phrase (seen in week-walk's frames, 14 Dec). The phrase was fixed 15 Dec (9b86bc070); now every search lights only where a word starts, never the "the" inside "other" (week-walk step).
 - [ ] Day page showed an ended session as running and missed the new one: not reproduced by a second session started from a task's page (focus-overrun step passes); how the owner started it is still unknown.
 
 ## 13 Dec (the owner's words)

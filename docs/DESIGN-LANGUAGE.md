@@ -139,7 +139,15 @@ screen in the app, use its parts, and add the new part here in the same change.
   or italic examples beside it. Fields stand a step apart (`gap-3`) on the page's box edge, never inside an island.
 - Every popover and panel groups its rows in islands; a bare run of rows reads dry. A gap or a divider between groups needs a
   one-line reason; no reason, no gap.
-- `SectionHead` (`ui.tsx:3519`) heads a section on a page that holds several kinds of thing.
+- `SectionHead` (`ui.tsx:3792`) heads a section on a page that holds several kinds of thing: a small letterspaced chip,
+  the part's number in an ink dot, over the heading in the italic serif (`--mf-display`). The chip's word names the kind of
+  part and never repeats the heading (“Tasks” over “Next up”). The number comes from the page's counter: put `mf-sections`
+  on the page's scroller or sheet (`main.css`), and a part hidden or empty leaves no gap. `n` sets a number outright (What
+  Haligtree can do, its tab's place); `numbered={false}` is for a part alone on its page (Review's end, the Year's forty
+  questions). Used on: Home (every part, the two lists side by side included, their chips level), the Feed, Review's end,
+  What Haligtree can do, and the Journal's Week and Month pages (every part) and Year page. Not for list group heads
+  (`note-list.tsx`, `kept-groups.tsx`, Goals' “Needs you now”) or the Stats islands, which fold by their heads; the
+  digests keep their own type.
 
 ### Tooltip (`Tip`, `ui.tsx:2796`, built on `components/ui/tooltip.tsx`)
 - `rounded-tip` (5.4px), `px-2.5 py-1.5`, `text-xs`, the `FLOAT` material, no wider than 20rem. Opens after 600ms of rest (at once if another tip closed in the last 400ms; `main.tsx:194`), 8px from the window's edge. It fades and grows in over 150ms and out over 100ms (`mf-pop`, `main.css:3826 to 3828`). Text is the action and its keys, two spaces apart: `"Close  Esc"`.
