@@ -407,10 +407,11 @@ try {
   const rightScroller = '[data-split-area] [data-pane]:last-of-type [data-page-scroll]:has([data-settings-column])'
   const sbox = await h.locator(rightScroller).first().boundingBox()
   await h.mouse.move(sbox.x + sbox.width / 2, sbox.y + sbox.height / 2)
-  // Pushes of 60px until the page stops moving, at most 300.
+  // Pushes of 8px, as a trackpad sends them (a wheel's steps of 100 never showed it), until the page stops moving,
+  // at most 900.
   let resting = 0
-  for (let pushes = 0, last = -1; pushes < 300 && resting < 8; pushes++) {
-    await h.mouse.wheel(0, 60); await wait(30)
+  for (let pushes = 0, last = -1; pushes < 900 && resting < 24; pushes++) {
+    await h.mouse.wheel(0, 8); await wait(12)
     const now = await h.evaluate((s) => document.querySelector(s)?.scrollTop ?? 0, rightScroller)
     resting = now === last ? resting + 1 : 0
     last = now

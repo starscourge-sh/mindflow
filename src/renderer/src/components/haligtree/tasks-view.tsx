@@ -1751,7 +1751,10 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
         const scroller = box
         const kept = content.offsetHeight
         content.style.minHeight = `${kept}px`
-        const real = (): number => { content.style.minHeight = ''; const h = content.offsetHeight; content.style.minHeight = `${kept}px`; return h }
+        // Its own length read from its last row, never by taking the held length off to measure: taken off, the list was
+        // laid out short for that moment and the box pulled up to its shorter end on every scroll (as Settings' contents
+        // did, page-contents.tsx).
+        const real = (): number => { const last = content.lastElementChild?.getBoundingClientRect(); return last ? last.bottom - content.getBoundingClientRect().top + parseFloat(getComputedStyle(content).paddingBottom) : 0 }
         const free = (): void => {
           content.style.minHeight = ''
           scroller.removeEventListener('scroll', let_go)

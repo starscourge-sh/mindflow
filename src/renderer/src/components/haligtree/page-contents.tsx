@@ -74,6 +74,8 @@ export function PageContents({ page, scroller, label }: { page: HTMLElement | nu
   useLayoutEffect(() => {
     if (!page || !scroller) return
     let frame = 0
+    // How much this has added to the column's right padding (scan, below).
+    let own = 0
     const where = (): void => {
       if (chosen.current !== null) return setActive(chosen.current)
       const all = targets.current
@@ -104,18 +106,22 @@ export function PageContents({ page, scroller, label }: { page: HTMLElement | nu
       targets.current = found.targets
       setEntries((now) => (same(now, found.entries) ? now : found.entries))
       const pane = scroller.parentElement!.getBoundingClientRect()
-      // Measured at rest, then, as the editor makes room for its outline, the
-      // column's right edge comes in just enough for the folded lines,
-      // wherever the column is wide enough to give that up.
-      page.style.paddingRight = ''
+      // As the editor makes room for its outline, the column's right edge comes in just enough for the folded lines,
+      // wherever the column is wide enough to give that up. The column's own padding is worked out from what this added
+      // (`own`), never measured by taking it off: taken off and read, the page was laid out wider for that moment, its
+      // rows wrapped shorter and its end came up, and a page scrolled to its foot was pulled up to that shorter end on
+      // every change inside it (a sample typing its word every 180 ms), so its last rows could not be reached (the
+      // owner, 7 and 16 Dec, Settings › Writing: "its refusing to let me scroll to the bottom").
       const column = page.getBoundingClientRect()
-      const pad = parseFloat(getComputedStyle(page).paddingRight)
+      const pad = parseFloat(getComputedStyle(page).paddingRight) - own
       let end = column.right - pad - pane.left
       const short = FOLDED - (pane.width - end)
-      if (short > 0 && column.width - pad - short >= SMALLEST && found.entries.length >= 2) {
-        page.style.paddingRight = `${pad + short}px`
-        end -= short
+      const want = short > 0 && column.width - pad - short >= SMALLEST && found.entries.length >= 2 ? short : 0
+      if (Math.abs(want - own) > 0.5) {
+        page.style.paddingRight = want ? `${pad + want}px` : ''
+        own = want
       }
+      end -= own
       setRoom((now) => (Math.abs(now.left - end) < 1 && Math.abs(now.width - (pane.width - end)) < 1 ? now : { left: end, width: pane.width - end }))
       where()
     }
