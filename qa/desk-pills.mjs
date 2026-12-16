@@ -14,8 +14,10 @@
 // NOT YET AS A PERSON: the extra goals are made with the calls the Goals page itself makes (goal:new, goal:beacon:set),
 // not through its “New goal” asker; and the pointer's nearness for the frame steps is stood in by
 // globalThis.haligtreeStackNear, since every test window is parked off screen (the slow and the flung pointer are
-// real pointer moves in the disc's own window, steps 3). A click away is the card's window losing the keys, emitted
-// here because test runs switch focus off. Written, not seen working: this helper may not run probes.
+// real pointer moves in the disc's own window, steps 3). A click away is heard by the app as the card's own window
+// losing the keys (main's openCard). No test window ever holds the Mac's keys, so the walk says “you lost the keys” to
+// that one window, found by its goal's id, as box-parity does for the capture box. What that cannot show: that the
+// Mac really takes the keys from the card on a click elsewhere.
 //   qa/run-one.sh out-gate desk-pills            (QA_SHOTS=<folder> keeps the pictures; default qa/local.noindex/shots/desk-pills)
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -143,6 +145,8 @@ try {
   check('the pills share one right edge, 8 in', outs.every((one) => one?.right === 8), JSON.stringify(outs.map((one) => one?.right)))
   check('one-line pills are one height (40); the two-line one 44', outs[0]?.h === 40 && outs[1]?.h === 40 && outs[2]?.h === 44, JSON.stringify(outs.map((one) => one?.h)))
   check('no window changed size as the pills came out', !!before && before.win.w === outs[0]?.win.w && before.win.h === outs[0]?.win.h, JSON.stringify([before?.win, outs[0]?.win]))
+  // Never narrower than its card (300): a short name's pill rests at the card's width, so a click never widens it.
+  check('every goal’s pill is as wide as its card at least (300)', outs.every((one) => one && one.w >= 299.5), JSON.stringify(outs.map((one) => one?.w)))
   check('the pill says the disc’s number in words', !!outs[0] && outs[0].said.startsWith(`${outs[0].number} day`), `${outs[0]?.number} / ${outs[0]?.said}`)
 
   // 5. A click: the pill grows into its card, frames every 50 ms; only ever larger; the number drawn once throughout.
@@ -152,11 +156,27 @@ try {
     opened = await frames(duneWin, '5-open', 600, '[data-goal-card]')
   }
   check('clicked, the surface only ever grows until it rests', opened.length > 6 && onlyGrows(opened) && opened.at(-1).w >= 298, JSON.stringify(opened.map((one) => `${one.w}x${one.h}`)))
+  // "don't like expansion includes width" (the owner, 21 Nov): from the pill, the card opens downward only.
+  check('clicked, the pill opens straight down: its width is the pill’s own in every frame', opened.length > 6 && opened.every((one) => Math.abs(one.w - outs[0].w) <= 1) && opened.at(-1).h > 200, `pill ${outs[0]?.w}; frames ${JSON.stringify(opened.map((one) => one.w))}`)
   check('the number is drawn once in every frame of the opening', opened.every((one) => one.numbers === 1), JSON.stringify(opened.map((one) => one.numbers)))
   const cardSays = duneWin && await duneWin.evaluate(() => ({ days: document.querySelector('[data-need-days]')?.textContent?.trim(), gone: document.querySelector('[data-need-logs]')?.textContent ?? '', next: document.querySelector('[data-goal-next]')?.textContent ?? '', grid: !!document.querySelector('[data-goal-grid] *'), tape: !!document.querySelector('[data-tape], .mf-tape'), log: !!document.querySelector('[data-need-log]') }))
   check('disc, pill and card say one number', !!cardSays && cardSays.days === outs[0]?.number, JSON.stringify(cardSays))
   check('the card keeps every fact: the share of time gone, the linked day, the grid of days, “Log progress”; and no tape', !!cardSays && /of the time gone/.test(cardSays.gone) && /Dune film night/.test(cardSays.next) && cardSays.grid && cardSays.log && !cardSays.tape, JSON.stringify(cardSays))
   await (duneWin && shot(duneWin, '5-card'))
+  // The card's foot: the share of time gone and the logs on a line of their own, on the card's left edge, in the
+  // size of the day's line, above “Log progress”, clear of the card's right edge, and no “·” ending or starting a line.
+  const foot = duneWin && await duneWin.evaluate(() => {
+    const box = (sel) => document.querySelector(`[data-goal-card] ${sel}`)?.getBoundingClientRect()
+    const card = document.querySelector('[data-goal-card]').getBoundingClientRect()
+    const logs = document.querySelector('[data-goal-card] [data-need-logs]')
+    const [words, day, log] = [box('[data-need-logs]'), box('[data-goal-day]'), box('[data-need-log]')]
+    // Each phrase's dot, where it is drawn inside the line's own box (one cut away at a line's start is not drawn).
+    const phrases = [...logs.querySelectorAll(':scope > span > span')].map((one) => one.getBoundingClientRect())
+    const hung = phrases.filter((one, at) => (at === 0 || one.top > phrases[at - 1].top + 2) && one.left >= words.left - 1).length
+    return { left: Math.round(words.left - day.left), aboveButton: words.bottom <= log.top + 0.5, buttonLeft: Math.round(log.left - day.left), fromRight: Math.round(card.right - Math.max(...phrases.map((one) => one.right))), size: [getComputedStyle(logs).fontSize, getComputedStyle(document.querySelector('[data-goal-card] [data-goal-day]')).fontSize], hung, text: logs.textContent }
+  })
+  check('the card’s foot: “… of the time gone · … logs” has a line of its own on the card’s left edge, sized as the day’s line, above “Log progress”, 16 or more from the right edge, no dot hanging',
+    !!foot && foot.left === 0 && foot.buttonLeft === 0 && foot.aboveButton && foot.fromRight >= 16 && foot.size[0] === foot.size[1] && foot.hung === 0, JSON.stringify(foot))
 
   // 5b. Pointed at, nothing in the card moves: every part's box and the window, before, on it, and after.
   if (duneWin) {
@@ -186,17 +206,33 @@ try {
     check('a click on the disc right after opens it again', await isOpen())
     await duneWin.click('[data-sticky-close]'); await wait(1200)
     check('its − folds it', !(await isOpen()))
-    await duneWin.click('[data-desk-pill]:not([data-desk-pill="plus"])'); await wait(900)
-    await h.mouse.click(400, 400)
-    await electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('type=goal&') && w.getBounds().width > 280)?.emit('blur'))
+    await duneWin.click('[data-desk-pill]:not([data-desk-pill="plus"])', { timeout: 5000 }); await wait(900)
+    check('open again, for the click away', await isOpen())
+    // The Dune card's own window, by its goal's id. (Every goal's row is one width, so the old pick, "the goal window
+    // wider than 280", took whichever goal came first and told that one instead: 16 Dec, the card stayed open.)
+    const told = await electron.evaluate(({ BrowserWindow }, id) => { const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('type=goal&') && w.webContents.getURL().includes(`id=${id}`)); win?.emit('blur'); return !!win }, dune.id)
     await wait(1200)
-    check('a click away folds it', !(await isOpen()))
+    check('a click away folds it', told && !(await isOpen()), `its window was told: ${told}`)
+    // Opened three times and folded three ways: the app listens for a click away once, not once per opening.
+    const heard = await electron.evaluate(({ BrowserWindow }, id) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes(`id=${id}`))?.listenerCount('blur') ?? -1, dune.id)
+    await duneWin.click('[data-desk-pill]:not([data-desk-pill="plus"])', { timeout: 5000 }); await wait(900)
+    const heardOpen = await electron.evaluate(({ BrowserWindow }, id) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes(`id=${id}`))?.listenerCount('blur') ?? -1, dune.id)
+    check('open, its window listens for a click away once; folded, not at all', heardOpen === heard + 1, `folded ${heard}, open ${heardOpen}`)
+    await duneWin.keyboard.press('Escape'); await wait(1200)
+  }
+
+  // Step 7 starts from the disc, whatever happened above: a card still out is folded as a person would (Esc), and
+  // waited for (capped), so a fault in one way of folding is one red line and never a timeout on the next click.
+  if (duneWin) {
+    for (let n = 0; n < 2 && (await isOpen()); n++) { await duneWin.keyboard.press('Escape'); await wait(1200) }
+    const at = await read(duneWin)
+    check('before logging, the goal is its disc or pill again, its card away', !(await isOpen()) && !!at && at.kind === 'folded', JSON.stringify(at))
   }
 
   // 7. “Log progress” from the card does what the Goals page's does: the goal's page, its log field taking the keys.
   if (duneWin) {
-    await duneWin.click('[data-desk-pill]:not([data-desk-pill="plus"])'); await wait(900)
-    await duneWin.click('[data-need-log]'); await wait(1800)
+    await duneWin.click('[data-desk-pill]:not([data-desk-pill="plus"])', { timeout: 5000 }); await wait(900)
+    await duneWin.click('[data-need-log]', { timeout: 5000 }); await wait(1800)
     const field = await h.evaluate(() => ({ box: !!document.querySelector('[data-log-box]'), typing: !!document.activeElement?.closest('[data-log-box]') }))
     await h.keyboard.type('Read to chapter nine'); await h.keyboard.press('Enter'); await wait(1200)
     const logged = await h.evaluate(() => document.body.textContent?.includes('Read to chapter nine'))

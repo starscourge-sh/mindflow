@@ -2928,8 +2928,12 @@ function stickySize(width: number, height: number, at: Electron.Rectangle): { wi
  * legend, is one more sticky, 'goals:all', put up by hand like a note, or by
  * itself when there are too many goals for cards of their own.
  */
-/** A goal's card: 300 points wide, a small widget, with the 20 points of room round it that every card's window keeps for its shadow. */
-const GOAL_SIZE = { width: 340, height: 412 }
+/**
+ * A goal's card: 300 points wide (wider only where its pill is: desk-pill.tsx lays it at the pill's width), a small
+ * widget, with the 20 points of room round it that every card's window keeps for its shadow. Tall enough for the line
+ * of its share of time gone and its logs to stand by itself above “Log progress” without taking the grid's room.
+ */
+const GOAL_SIZE = { width: 340, height: 436 }
 const GOALS_SIZE = { width: 340, height: 400 }
 /** A sticky's window as it is made, by its kind (stick). */
 const madeSize = (type: string): { width: number; height: number } =>
@@ -3112,7 +3116,7 @@ const peekingOut = new Map<string, number>()
  * Its window keeps clear room on its inner side and above and below for the shadow, which lets clicks through
  * to the app behind (lib/clear-room.ts); only a slowed pointer by the discs counts as near (card-pointer.ts).
  */
-const TAB_W = 400
+const TAB_W = 430
 const TAB_H = 40
 const TAB_GAP = 8
 const TAB_ROOM = { side: 18, top: 8, bottom: 16 }
@@ -3650,6 +3654,10 @@ function foldBack(key: string, win: BrowserWindow): void {
   stopPeek(key)
   beaconHeld.delete(key)
   openedByHand.delete(key)
+  // Folded by Esc or its own control: no longer listening for a click away (openCard). Left on, each opening added
+  // one more, and the next click away asked for the fold once for every time the card had been opened.
+  const away = awayHeard.get(win)
+  if (away) (win.off('blur', away), awayHeard.delete(win))
   shapeCard(key, win)
 }
 /**
@@ -3658,6 +3666,8 @@ function foldBack(key: string, win: BrowserWindow): void {
  * then says so (beacon:folded). Nothing but a click puts a card here: pointing at a disc opens nothing.
  */
 const openedByHand = new Set<string>()
+/** The one listener for a click away that an open goal's card has on its window (openCard), taken off as it folds. */
+const awayHeard = new WeakMap<BrowserWindow, () => void>()
 function openCard(key: string, win: BrowserWindow): void {
   if (win.isDestroyed() || !peeking.has(key)) return
   openedByHand.add(key)
@@ -3672,11 +3682,15 @@ function openCard(key: string, win: BrowserWindow): void {
   // The click that opened it gave its window the keys (it is never given them unasked), so Esc folds it; and a click
   // in any other window folds it too: heard here as the window losing the keys, never while a menu of its own took them.
   const away = (): void => {
-    if (win.isDestroyed() || !openedByHand.has(key)) return void win.off('blur', away)
+    if (win.isDestroyed() || !openedByHand.has(key)) return void (win.off('blur', away), awayHeard.delete(win))
     if (menuOpenFor(win)) return
     win.off('blur', away)
+    awayHeard.delete(win)
     win.webContents.send('beacon:fold', true)
   }
+  const before = awayHeard.get(win)
+  if (before) win.off('blur', before)
+  awayHeard.set(win, away)
   win.on('blur', away)
 }
 /**
