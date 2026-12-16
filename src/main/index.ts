@@ -7188,6 +7188,9 @@ app.whenReady().then(() => {
       pre code{background:none;padding:0;font-size:inherit}
       table{border-collapse:collapse;width:100%;margin:1em 0;font-size:.92em;break-inside:avoid}
       td,th{border-bottom:1px solid #e2ddd3;padding:.4em .6em;text-align:left;vertical-align:top}th{font-weight:650;border-bottom-color:#b9b2a5}
+      [data-margin]{position:relative}
+      [data-margin]::before{content:attr(data-margin);position:absolute;right:calc(100% + 1.2em);top:.2em;width:8em;font:italic 8.5pt/1.35 "New York","Iowan Old Style",Charter,Georgia,serif;
+        color:#6b665d;text-align:right;white-space:pre-wrap;overflow-wrap:anywhere;font-variant-numeric:normal}
       .tiptap-note-link-icon,[data-drag-handle],button{display:none}`
     const escaped = (text: string): string => text.replace(/[&<>"]/g, (one) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[one]!)
     const foot = `<div style="width:100%;font:8pt -apple-system,system-ui,sans-serif;color:#8d877c"><div style="width:352pt;margin:0 auto;display:flex;justify-content:space-between"><span>${escaped(title)}</span><span class="pageNumber"></span></div></div>`

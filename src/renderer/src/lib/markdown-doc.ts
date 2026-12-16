@@ -4,6 +4,7 @@ import { readCardLink } from "@/extensions/card-link"
 import { absorbCaptions } from "@/extensions/caption"
 import { placeFootnotes, pullFootnotes } from "@/extensions/footnotes"
 import { liftBlocks } from "@/lib/lift-blocks"
+import { placeMargins, pullMargins } from "../../../main/blocks"
 
 /**
  * Long Markdown, cut where a new block has to start anyway: at a heading, or
@@ -232,13 +233,20 @@ export function markdownToDocument(editor: Editor, markdown: string): JSONConten
   const manager = editor.markdown
   // Footnotes' `[^1]: words` lines first: a piece read alone would part a mark from its note.
   const footed = !!editor.schema.nodes.footnoteReference
-  const { rest, notes } = footed ? pullFootnotes(untab(markdown)) : { rest: untab(markdown), notes: new Map<string, string>() }
+  // Margin notes first (main/blocks.ts): written as inline footnotes of a marked kind, they are held out of the
+  // words while the rest is read, and put back beside their blocks at the end.
+  const margins = pullMargins(untab(markdown))
+  const { rest, notes } = footed ? pullFootnotes(margins.rest) : { rest: margins.rest, notes: new Map<string, string>() }
   const content = manager ? markdownPieces(rest).flatMap((piece) => manager.parse(piece).content ?? []) : []
   const doc = tidyDocument({ type: "doc", content: content.length ? content : [{ type: "paragraph" }] })
   // The reader leaves a picture written on its own line (`![[cat.png]]` under a line of words) inside that line's
   // paragraph: it becomes a block of its own (lib/lift-blocks.ts), or the first edit beside it throws.
-  return liftBlocks(manager && footed ? placeFootnotes(doc, notes, (words) => manager.parse(words).content ?? []) : doc, editor.schema)
+  return withMargins(editor, liftBlocks(manager && footed ? placeFootnotes(doc, notes, (words) => manager.parse(words).content ?? []) : doc, editor.schema), margins.notes)
 }
+
+/** The held margin notes back on their blocks: the kinds that carry one are the editor's own (its schema says). */
+const withMargins = (editor: Editor, doc: JSONContent, notes: string[]): JSONContent =>
+  placeMargins(doc, notes, (type) => !!(editor.schema.nodes[type]?.spec.attrs as Record<string, unknown> | undefined)?.margin) as JSONContent
 
 /** Lets the window draw and take a key before going on. */
 export const breath = (): Promise<void> => new Promise((done) => {
@@ -259,7 +267,8 @@ export async function markdownToDocumentGently(editor: Editor, markdown: string)
   const footed = !!editor.schema.nodes.footnoteReference
   // Each pass over the whole of it is a step of its own, with a breath before the next.
   await breath()
-  const tabbed = untab(markdown)
+  const margins = pullMargins(untab(markdown))
+  const tabbed = margins.rest
   await breath()
   const { rest, notes } = footed ? pullFootnotes(tabbed) : { rest: tabbed, notes: new Map<string, string>() }
   await breath()
@@ -279,5 +288,5 @@ export async function markdownToDocumentGently(editor: Editor, markdown: string)
   }
   const doc: JSONContent = { type: "doc", content: content.length ? content : [{ type: "paragraph" }] }
   await breath()
-  return liftBlocks(manager && footed ? placeFootnotes(doc, notes, (words) => manager.parse(words).content ?? []) : doc, editor.schema)
+  return withMargins(editor, liftBlocks(manager && footed ? placeFootnotes(doc, notes, (words) => manager.parse(words).content ?? []) : doc, editor.schema), margins.notes)
 }

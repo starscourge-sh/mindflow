@@ -77,7 +77,9 @@ export function stopReading(): void {
 
 /** The words of `within`, a text node at a time, so a word said can be lit where it is. */
 export function textOf(within: HTMLElement): { text: string; at: { node: Text; from: number }[] } {
-  const walker = document.createTreeWalker(within, NodeFilter.SHOW_TEXT, { acceptNode: (node) => (node.parentElement?.closest('[contenteditable="false"], .tiptap-token-hint') && !node.parentElement.closest('p, h1, h2, h3, li') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) })
+  // A margin note is an aside beside its line (extensions/margin-notes.ts), drawn inside the line's own element: left
+  // in, it was read out before the line it stands beside, mid-page (16 Dec). The page's words are read; asides are not.
+  const walker = document.createTreeWalker(within, NodeFilter.SHOW_TEXT, { acceptNode: (node) => (node.parentElement?.closest('[data-margin-note], .mf-margin-cue') ? NodeFilter.FILTER_REJECT : node.parentElement?.closest('[contenteditable="false"], .tiptap-token-hint') && !node.parentElement.closest('p, h1, h2, h3, li') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) })
   const at: { node: Text; from: number }[] = []
   let text = ''
   for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {

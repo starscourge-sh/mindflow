@@ -1,4 +1,5 @@
 import { nameIfLong } from './long-names'
+import { withMarginNotes } from './blocks'
 import { withoutStickers } from './first-pictures'
 import { gradesInOrder } from './grade-days'
 import { NameBook, everyday, nameFrom, unlinkable } from './name-match'
@@ -221,7 +222,8 @@ export function markdown(value: unknown, nameOf: (id: string) => string | undefi
       default: return kids.length ? kids.map((child) => block(child, indent)).join('\n\n') : inline([node])
     }
   }
-  return loose(block(value as Doc).trim()) + '\n'
+  // A margin note goes out on the line it stands beside (blocks.ts): none of these copies carried it (16 Dec).
+  return loose(block(withMarginNotes(value as Doc) as Doc).trim()) + '\n'
 }
 
 

@@ -1,7 +1,7 @@
 import { host } from "@/lib/host"
 import type { Editor, JSONContent } from "@tiptap/core"
 import { cut } from "../../../main/clip"
-import { withBlockMarks } from "../../../main/blocks"
+import { marginMark, withBlockMarks, withMarginNotes } from "../../../main/blocks"
 import { currentTheme, isLight } from "@/lib/theme"
 import { blocksOf } from "@/extensions/long-document"
 import { haligtree } from "@/lib/haligtree"
@@ -11,9 +11,14 @@ import { noteToDocx } from "@/lib/docx"
 /** A document as Markdown, written by an editor's own serializer: its own document, or any other of the same kind
  * (a note whose editor is not open). Through the manager: `getMarkdown` is a command on the editor, but the
  * serializer is what turns a document into text. */
-export const markdownOf = (editor: Editor, doc: JSONContent): string =>
+export const markdownOf = (editor: Editor, doc: JSONContent): string => {
+  // A margin note goes out on the line it stands beside (main/blocks.ts). Its place is held in the words while the
+  // serializer runs, which would write its brackets as plain letters, and the note is written in after.
+  const notes: string[] = []
+  const held = withMarginNotes(doc, (note) => `\uE000${notes.push(note) - 1}\uE001`)
   // A line a link lands on ends in its `^id`, as Obsidian writes one.
-  editor.storage.markdown.manager.serialize(withBlockMarks(doc))
+  return (editor.storage.markdown.manager.serialize(withBlockMarks(held)) as string).replace(/\uE000(\d+)\uE001/g, (_, n: string) => marginMark(notes[Number(n)] ?? ''))
+}
 
 /** The editor's document as Markdown. */
 export const toMarkdown = (editor: Editor): string => markdownOf(editor, editor.getJSON())

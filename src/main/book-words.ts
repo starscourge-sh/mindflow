@@ -101,7 +101,8 @@ export function bookFunctions(db: DatabaseSync, pictureWords: (src: unknown) => 
   // links and cards hold; never the editor's own JSON ("paragraph", "type",
   // "content"), which every note has. Remembered per note until it changes.
   const read = new Map<string, { body: string; words: string }>()
-  const SAID = ['href', 'url', 'title', 'description', 'label', 'latex', 'alt', 'caption', 'language']
+  // `margin`: what was written beside a line (extensions/margin-notes.ts) is the person's own words, found as a caption is.
+  const SAID = ['href', 'url', 'title', 'description', 'label', 'latex', 'alt', 'caption', 'margin', 'language']
   type Part = { type?: string; text?: string; attrs?: Record<string, unknown>; marks?: Part[]; content?: Part[] }
   const wordsIn = (node: Part): string => node.type === 'meeting'
     // A meeting's lines are its own data: found by what was said, a line each, never its stored JSON.

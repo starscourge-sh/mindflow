@@ -1,7 +1,7 @@
 // Run with: node --test test/blocks.test.ts
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { blockIn, linesIn, nameLineIn, withBlockMarks, wordsOf } from '../src/main/blocks.ts'
+import { blockIn, linesIn, marginMark, nameLineIn, placeMargins, pullMargins, withBlockMarks, withMarginNotes, wordsOf } from '../src/main/blocks.ts'
 
 const line = (text: string, attrs?: Record<string, unknown>) => ({ type: 'paragraph', ...(attrs ? { attrs } : {}), content: text ? [{ type: 'text', text }] : [] })
 const doc = (...content: unknown[]) => ({ type: 'doc', content })
@@ -49,4 +49,35 @@ test('a gem kept as plain words can have a line named: it becomes the editor\'s 
   assert.equal(blockIn(named.body, named.id)?.content?.[0]?.text, 'A second thought')
   assert.equal(nameLineIn('**Marked** up words', 0, 'Marked'), null)
   assert.equal(linesIn('One\nTwo').length, 2)
+})
+
+// The person who writes beside their lines, then takes the book elsewhere: an export, a book kept as a folder, lines
+// moved to another note. Every one dropped what was in the margin (16 Dec).
+test('a margin note leaves in Markdown on the line it stands beside, and comes back as a margin note, not a footnote', () => {
+  const text = (node: { content?: { text?: string }[] }) => (node.content ?? []).map((one) => one.text ?? '').join('')
+  const body = doc(
+    line('The quote itself', { margin: 'book, 2016\nfrom The Revenge of Analog', blockId: 'abc123' }),
+    line('A plain line'),
+    { type: 'bulletList', attrs: { margin: 'check [this] again' }, content: [{ type: 'listItem', content: [line('First item')] }, { type: 'listItem', content: [line('Second item')] }] }
+  )
+  // Out: after the line's words and before its `^id`, which must stay last for a link to find it.
+  const out = withBlockMarks(withMarginNotes(body))
+  assert.equal(text(out.content![0]), 'The quote itself^[book, 2016<br>from The Revenge of Analog]<!--margin--> ^abc123')
+  assert.equal(text(out.content![1]), 'A plain line')
+  assert.equal(text(out.content![2].content![0].content![0]), 'First item^[check \\[this\\] again]<!--margin-->')
+  assert.equal(text(out.content![2].content![1].content![0]), 'Second item')
+  // Back: the note's place is held while the Markdown is read, then it is on its block again, the words clean.
+  const { rest, notes } = pullMargins(`The quote itself${marginMark('book, 2016\nfrom The Revenge of Analog')} ^abc123\n\n- First item${marginMark('check [this] again')}\n- Second item\n\nA footnote of my own^[stays a footnote]`)
+  assert.deepEqual(notes, ['book, 2016\nfrom The Revenge of Analog', 'check [this] again'])
+  assert.match(rest, /A footnote of my own\^\[stays a footnote\]$/)
+  const held = (n: number) => `${n}`
+  const read = doc(line(`The quote itself${held(0)} ^abc123`), { type: 'bulletList', content: [{ type: 'listItem', content: [line(`First item${held(1)}`)] }, { type: 'listItem', content: [line('Second item')] }] })
+  const back = placeMargins(read, notes, (type) => type === 'paragraph' || type === 'bulletList')
+  assert.equal(back.content![0].attrs?.margin, 'book, 2016\nfrom The Revenge of Analog')
+  assert.equal(text(back.content![0]), 'The quote itself ^abc123')
+  // The item's own line takes it where lines carry notes; a kind that carries none passes it up to one that does.
+  assert.equal(back.content![1].content![0].content![0].attrs?.margin, 'check [this] again')
+  const up = placeMargins(read, notes, (type) => type === 'bulletList')
+  assert.equal(up.content![1].attrs?.margin, 'check [this] again')
+  assert.equal(text(up.content![1].content![0].content![0]), 'First item')
 })

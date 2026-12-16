@@ -109,3 +109,83 @@ export function nameLineIn(stored: unknown, index: number, text: string): { body
     node === target ? { ...node, attrs: { ...node.attrs, blockId: id } } : node.content ? { ...node, content: node.content.map(copy) } : node
   return { body: copy(body as JSONContent), id }
 }
+
+// --- Margin notes in Markdown -------------------------------------------------
+
+/** What ends a margin note in Markdown, so it is read back as one and never as a footnote of the writer's own. */
+const MARGIN_END = '<!--margin-->'
+const TEXT_BLOCKS = ['paragraph', 'heading']
+
+/**
+ * A margin note as Markdown: a note on the line it stands beside, written as an inline footnote, which Obsidian and
+ * Pandoc both read (and many set in the margin), then a comment neither shows, by which Haligtree knows its own.
+ * One line: the note's own line breaks are `<br>`.
+ */
+export const marginMark = (note: string): string =>
+  `^[${note.trim().replace(/[\\[\]]/g, '\\$&').replace(/\s*\n\s*/g, '<br>')}]${MARGIN_END}`
+
+/**
+ * The body with each margin note written at the end of the first line of the block it stands beside (`mark` says
+ * how: Markdown by default). What Markdown is made from, in main and in the editor, so an export, a book kept as a
+ * folder, or lines moved to another note never drop what was written in the margin (16 Dec: every one did).
+ */
+export function withMarginNotes(doc: JSONContent, mark: (note: string) => string = marginMark): JSONContent {
+  if (!doc || typeof doc !== 'object') return doc
+  // The first line of words inside a block: itself, or a list's first item's, or a quote's first paragraph.
+  const intoFirstLine = (node: JSONContent, text: string): JSONContent | null => {
+    if (node.type && TEXT_BLOCKS.includes(node.type)) return { ...node, content: [...(node.content ?? []), { type: 'text', text }] }
+    const kids = node.content ?? []
+    for (const [at, kid] of kids.entries()) {
+      const done = intoFirstLine(kid, text)
+      if (done) return { ...node, content: [...kids.slice(0, at), done, ...kids.slice(at + 1)] }
+    }
+    return null
+  }
+  const walk = (node: JSONContent): JSONContent => {
+    const walked = node.content ? { ...node, content: node.content.map(walk) } : node
+    const note = typeof node.attrs?.margin === 'string' ? node.attrs.margin.trim() : ''
+    return note ? intoFirstLine(walked, mark(note)) ?? walked : walked
+  }
+  return walk(doc)
+}
+
+/** A margin note's place, held in the words while Markdown is read: a number between two letters no one types. */
+const HELD = /(\d+)/
+
+/**
+ * Markdown with its margin notes taken out and their places held, before it is read: read as written, each would
+ * come in as a footnote. `placeMargins` puts them back beside their blocks once the document is made.
+ */
+export function pullMargins(markdown: string): { rest: string; notes: string[] } {
+  const notes: string[] = []
+  if (!markdown.includes(MARGIN_END)) return { rest: markdown, notes }
+  const rest = markdown.replace(/\^\[((?:\\.|[^\]\\\n])*)\]<!--margin-->/g, (_, words: string) =>
+    `${notes.push(words.replace(/<br>/g, '\n').replace(/\\([\\[\]])/g, '$1')) - 1}`)
+  return { rest, notes }
+}
+
+/**
+ * The document with each held margin note back on the block it stood beside: the nearest block around its place
+ * that carries notes (`takes` says which kinds do, from the editor's own schema), its place taken out of the words.
+ */
+export function placeMargins(doc: JSONContent, notes: string[], takes: (type: string) => boolean): JSONContent {
+  if (!notes.length) return doc
+  // Returns the node without the held places, and the notes found in it that no block inside it took.
+  const walk = (node: JSONContent): { node: JSONContent; loose: string[] } => {
+    if (typeof node.text === 'string') {
+      const found: string[] = []
+      const text = node.text.replace(new RegExp(HELD, 'g'), (_, n: string) => (found.push(notes[Number(n)] ?? ''), ''))
+      return { node: found.length ? { ...node, text } : node, loose: found.filter(Boolean) }
+    }
+    if (!node.content) return { node, loose: [] }
+    const kids = node.content.map(walk)
+    const loose = kids.flatMap((kid) => kid.loose)
+    // A line of words left empty by its note's place being taken out keeps no empty text.
+    const content = kids.map((kid) => kid.node).filter((kid) => kid.text !== '')
+    const next = kids.some((kid, at) => kid.node !== node.content![at]) ? { ...node, content } : node
+    if (!loose.length || !node.type || !takes(node.type)) return { node: next, loose }
+    const had = typeof node.attrs?.margin === 'string' && node.attrs.margin ? [node.attrs.margin] : []
+    return { node: { ...next, attrs: { ...next.attrs, margin: [...had, ...loose].join('\n') } }, loose: [] }
+  }
+  return walk(doc).node
+}

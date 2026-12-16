@@ -1190,7 +1190,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <OffersSample on={settings.noteOffers !== false} />
             <Switch checked={settings.noteOffers !== false} onCheckedChange={(noteOffers) => set({ noteOffers })} />
           </Setting>
-          <Setting title="A thought for later" note="A bar at the foot of each note, to jot a thought that comes back to you with it." more="Off, a note is the page alone. A question's page keeps its bar for clues." keywords="thought for later bar foot composer gloss margin note minimal plain page clean">
+          <Setting title="A thought for later" note="A bar at the foot of each note, to jot a thought that comes back to you with it." more="Off, a note is the page alone. A question's page keeps its bar for clues." keywords="thought for later bar foot composer gloss minimal plain page clean">
             <ThoughtBarSample on={settings.thoughtBar !== false} />
             <Switch aria-label="A thought for later" checked={settings.thoughtBar !== false} onCheckedChange={(thoughtBar) => set({ thoughtBar })} />
           </Setting>

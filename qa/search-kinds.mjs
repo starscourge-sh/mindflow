@@ -142,6 +142,17 @@ try {
   // A gem's page shows its words, not a name.
   for (const one of made) await viaPalette(one.what, one.body, `${one.type}:${one.id}`, one.type === 'nugget' ? one.body : one.name)
   await viaPalette('journal day', 'Quillonjournalbody', `day:${day}`, 'Quillondaybody', 'What went well today?')
+  // The writer who notes beside a line: what they wrote in the margin is found as their other words are. Written
+  // through the screen (⌥⌘M beside the line), then looked for by a word only the margin holds (16 Dec: ⌘K read a
+  // picture's caption and never the margin).
+  const noted = made.find((one) => one.what === 'capture (note)')
+  await h.keyboard.press('Meta+k'); await h.waitForTimeout(500)
+  await h.keyboard.type(noted.name); await h.waitForTimeout(900)
+  await h.keyboard.press('Enter'); await h.waitForTimeout(1500)
+  await h.locator('[data-open] .tiptap:not(.is-line):not(.is-plain)').getByText(noted.body).first().click(); await h.waitForTimeout(300)
+  await h.keyboard.press('Meta+Alt+m'); await h.waitForTimeout(600)
+  await h.keyboard.type('Quillonmarginside'); await h.keyboard.press('Enter'); await h.waitForTimeout(1500)
+  await viaPalette('note, by a word written in its margin', 'Quillonmarginside', `${noted.type}:${noted.id}`, noted.name)
   check('on Home, the floating "New" stands in its own place, lifted by no page left behind', lifted.length === 0, lifted.join(' | '))
   // A person on a narrow window (820 wide): on every page "New" floats over, it sits on no words at rest, and scrolled
   // to its end the page's last line ends above it ("New must never sit on words at any width", the owner via the digest

@@ -3,6 +3,7 @@ import { strToU8, zipSync } from "fflate"
 
 import { entry, inText, note, STYLES, type Cited, type CiteMode, type CiteStyle, type Run } from "../../../main/cite-style"
 import { personKey } from "../../../main/names"
+import { withMarginNotes } from "../../../main/blocks"
 
 /**
  * A note as a Word document (.docx), written here from its words: headings as Word's own Heading styles, lists,
@@ -34,9 +35,18 @@ export function noteToDocx(doc: JSONContent, title: string, style: CiteStyle, mo
     node.content?.forEach(gather)
   }
   gather(doc)
+  // Margin notes: each held at the end of the line it stands beside (main/blocks.ts), to go in as Word's own
+  // footnote on that line. Word has no margin to write in, and left out, the notes were simply gone (16 Dec).
+  const margins: string[] = []
+  const noted = withMarginNotes(doc as Parameters<typeof withMarginNotes>[0], (text) => `\uE000${margins.push(text) - 1}\uE001`) as JSONContent
 
   const inline = (nodes: JSONContent[] | undefined): string => (nodes ?? []).map((node) => {
     if (node.type === "text") {
+      const held = /^\uE000(\d+)\uE001$/.exec(node.text ?? "")
+      if (held) {
+        footnotes.push(para(`${refMark("footnote", footnotes.length + 1, true)}${runXml(" ")}${runXml((margins[Number(held[1])] ?? "").replace(/\s*\n\s*/g, " "))}`, "FootnoteText"))
+        return refMark("footnote", footnotes.length, false)
+      }
       const marks: Marks = {}
       for (const mark of node.marks ?? []) {
         if (mark.type === "bold") marks.bold = true
@@ -89,7 +99,7 @@ export function noteToDocx(doc: JSONContent, title: string, style: CiteStyle, mo
     }
   }).join("")
 
-  const body = para(runXml(title), "Title") + blocks(doc.content)
+  const body = para(runXml(title), "Title") + blocks(noted.content)
   const named = STYLES.find((one) => one.id === style) ?? STYLES[0]
   const works = [...cited.values()].sort((a, b) => entry(a, style).map((run) => run.text).join("").localeCompare(entry(b, style).map((run) => run.text).join("")))
   const list = works.length ? para(runXml(named.list), "Heading1") + works.map((one) => para(runsXml(entry(one, style)), "Bibliography")).join("") : ""
