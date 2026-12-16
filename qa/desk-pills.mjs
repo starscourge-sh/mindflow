@@ -163,6 +163,20 @@ try {
   check('disc, pill and card say one number', !!cardSays && cardSays.days === outs[0]?.number, JSON.stringify(cardSays))
   check('the card keeps every fact: the share of time gone, the linked day, the grid of days, “Log progress”; and no tape', !!cardSays && /of the time gone/.test(cardSays.gone) && /Dune film night/.test(cardSays.next) && cardSays.grid && cardSays.log && !cardSays.tape, JSON.stringify(cardSays))
   await (duneWin && shot(duneWin, '5-card'))
+  // The card's foot: the share of time gone and the logs on a line of their own, on the card's left edge, in the
+  // size of the day's line, above “Log progress”, clear of the card's right edge, and no “·” ending or starting a line.
+  const foot = duneWin && await duneWin.evaluate(() => {
+    const box = (sel) => document.querySelector(`[data-goal-card] ${sel}`)?.getBoundingClientRect()
+    const card = document.querySelector('[data-goal-card]').getBoundingClientRect()
+    const logs = document.querySelector('[data-goal-card] [data-need-logs]')
+    const [words, day, log] = [box('[data-need-logs]'), box('[data-goal-day]'), box('[data-need-log]')]
+    // Each phrase's dot, where it is drawn inside the line's own box (one cut away at a line's start is not drawn).
+    const phrases = [...logs.querySelectorAll(':scope > span > span')].map((one) => one.getBoundingClientRect())
+    const hung = phrases.filter((one, at) => (at === 0 || one.top > phrases[at - 1].top + 2) && one.left >= words.left - 1).length
+    return { left: Math.round(words.left - day.left), aboveButton: words.bottom <= log.top + 0.5, buttonLeft: Math.round(log.left - day.left), fromRight: Math.round(card.right - Math.max(...phrases.map((one) => one.right))), size: [getComputedStyle(logs).fontSize, getComputedStyle(document.querySelector('[data-goal-card] [data-goal-day]')).fontSize], hung, text: logs.textContent }
+  })
+  check('the card’s foot: “… of the time gone · … logs” has a line of its own on the card’s left edge, sized as the day’s line, above “Log progress”, 16 or more from the right edge, no dot hanging',
+    !!foot && foot.left === 0 && foot.buttonLeft === 0 && foot.aboveButton && foot.fromRight >= 16 && foot.size[0] === foot.size[1] && foot.hung === 0, JSON.stringify(foot))
 
   // 5b. Pointed at, nothing in the card moves: every part's box and the window, before, on it, and after.
   if (duneWin) {

@@ -535,6 +535,12 @@ export function NeedBody({ item, today, quiet, onLog, onAnswer, corner, extra }:
   const quietFor = item.lastLog ? daysBetween(dayKey(item.lastLog), today) : null
   // Why this one is here, the real reason: its day (passed, or the nearest), or how long it has gone without a log.
   const why = left < 0 ? 'Its day has passed' : !quiet ? 'Nearest day' : quietFor === null ? 'Not logged yet' : quietFor === 0 ? 'Logged today' : `No log for ${plural(quietFor, 'day')}`
+  // The same control on the Goals page's card and the desktop's.
+  const log = (
+    <Button variant="outline" size="sm" data-need-log className="h-7 cursor-pointer px-3" {...HELD} onClick={(event) => (event.stopPropagation(), chime('open'), onLog(item.id))}>
+      <Plus className="size-3.5" />Log progress
+    </Button>
+  )
   return (
     <>
         <span data-grow-fade className="flex min-w-0 items-start gap-2">
@@ -572,17 +578,27 @@ export function NeedBody({ item, today, quiet, onLog, onAnswer, corner, extra }:
           </span>
         </span>
         {extra}
-        {left >= 0 && (
+        {left >= 0 && (corner !== undefined ? (
+          // The desktop card's foot: the share of time gone and the logs on a line of their own, on the card's one left
+          // edge and at the size of the day's line above, then the button. Beside the button in a card 268 points wide
+          // inside, the words broke after a hanging “·” and ran to the card's edge (16 Dec). Each phrase is kept whole;
+          // where the two do not fit one line the second starts the next, and no dot is drawn at a line's start or end
+          // (main.css .mf-phrases).
+          <span data-grow-fade className="mt-auto flex min-w-0 flex-col items-start gap-2 pt-1">
+            <span data-need-logs className="mf-phrases w-full text-xs text-muted-foreground tabular-nums">
+              <span><span>{percent(way)} of the time gone</span>{item.clues ? <> <span>{plural(item.clues, 'log')} in {plural(span, 'day')}</span></> : null}</span>
+            </span>
+            {log}
+          </span>
+        ) : (
           // Pinned to the card's foot, so two cards side by side end on one line whatever their names.
           <span data-grow-fade className="mt-auto flex min-w-0 items-center gap-2 pt-1">
-            <Button variant="outline" size="sm" data-need-log className="h-7 cursor-pointer px-3" {...HELD} onClick={(event) => (event.stopPropagation(), chime('open'), onLog(item.id))}>
-              <Plus className="size-3.5" />Log progress
-            </Button>
+            {log}
             {/* Each phrase kept whole: on a narrow card the line breaks between them, never inside "of the time gone" (goals at
                 900 wide, 13 Dec). The dot stays at the end of the first line. */}
             <span data-need-logs className="ml-auto min-w-0 text-right text-xs text-pretty text-muted-foreground tabular-nums"><span className="whitespace-nowrap">{percent(way)} of the time gone{item.clues ? '\u00a0·' : ''}</span>{item.clues ? <> <span className="whitespace-nowrap">{plural(item.clues, 'log')} in {plural(span, 'day')}</span></> : null}</span>
           </span>
-        )}
+        ))}
     </>
   )
 }

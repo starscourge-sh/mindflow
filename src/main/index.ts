@@ -2928,8 +2928,12 @@ function stickySize(width: number, height: number, at: Electron.Rectangle): { wi
  * legend, is one more sticky, 'goals:all', put up by hand like a note, or by
  * itself when there are too many goals for cards of their own.
  */
-/** A goal's card: 300 points wide, a small widget, with the 20 points of room round it that every card's window keeps for its shadow. */
-const GOAL_SIZE = { width: 340, height: 412 }
+/**
+ * A goal's card: 300 points wide (wider only where its pill is: desk-pill.tsx lays it at the pill's width), a small
+ * widget, with the 20 points of room round it that every card's window keeps for its shadow. Tall enough for the line
+ * of its share of time gone and its logs to stand by itself above “Log progress” without taking the grid's room.
+ */
+const GOAL_SIZE = { width: 340, height: 436 }
 const GOALS_SIZE = { width: 340, height: 400 }
 /** A sticky's window as it is made, by its kind (stick). */
 const madeSize = (type: string): { width: number; height: number } =>

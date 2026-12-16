@@ -4277,6 +4277,14 @@ html[data-pill-grows] #root > [data-clear] { height: 100%; }
 /* Grown out of its disc it is the disc's own, standing where the disc does: it is not carried off (a card standing
    whole at a place of its own is, as every card). */
 html[data-pill-grows] :is([data-goal-card], [data-goals-sticky]) { --mf-drag: 0 !important; }
+/* Phrases on one line with a “·” between them (a goal's card on the desktop: “61% of the time gone · 3 logs in 19
+   days”): each phrase whole, and where they do not fit one line the next phrase starts a new one with no dot left
+   hanging at either line's end. Every phrase carries its dot in room of its own on its left; the row is drawn that
+   much to the left and cut at its own left edge, so a phrase that starts a line has its dot cut away. */
+.mf-phrases { display: block; overflow: hidden; }
+.mf-phrases > span { display: flex; flex-wrap: wrap; margin-left: -1em; }
+.mf-phrases > span > span { position: relative; padding-left: 1em; white-space: nowrap; }
+.mf-phrases > span > span::before { content: '·'; position: absolute; left: 0; width: 1em; text-align: center; opacity: 0.6; }
 /* In its last week or past its day a goal's card wears a warm hairline, still. */
 [data-goal-card][data-pressing].mf-glance { --glance-edge: 0 0 0 1px color-mix(in oklab, var(--tt-color-text-red) 40%, transparent); }
 /* While a goal's card grows out of its pill (and folds back), what it says comes in once the shape has room for it;
