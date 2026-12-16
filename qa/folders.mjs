@@ -563,6 +563,60 @@ try {
   check('Esc closes the search back to its magnifier', Math.round((await magnifier.boundingBox())?.width ?? 0) <= 30, String((await magnifier.boundingBox())?.width))
   await c.size(1180, 800)
 
+  // The owner, 16 Dec: "add a quick switch here to move between notes first and halig" (the book menu), and in Notes first
+  // "some kind of option to view the tree in this default obsidian tree look OR, the more native haligtree list from
+  // before that came with grouping, filtering, views etc". An everyday user flips the look from the book menu and back
+  // with ⌘Z, then in Notes first turns Writing's tree into its list and finds pictures, ages, folders, a group, a search.
+  const lookNow = async () => (await c.v('settings')).sidebarLook ?? 'haligtree'
+  const lookBefore = await lookNow()
+  const bookButton = h.locator('aside button:has([data-sidebar-book-name])').first()
+  await bookButton.click(); await wait(400)
+  check('the book menu has a "Sidebar look" switch of two beside "Sidebar style"', (await h.locator('[data-look-pair] [data-look-pick]').count()) === 2 && (await h.locator('[data-style-pair]').count()) === 1)
+  const other = lookBefore === 'notes' ? 'haligtree' : 'notes'
+  await h.locator(`[data-look-pick="${other}"]`).click(); await wait(800)
+  check('picking the other look there switches the sidebar to it', await until(async () => (await lookNow()) === other), await lookNow())
+  await h.keyboard.press('Meta+z'); await wait(800)
+  check('⌘Z puts the look back', await until(async () => (await lookNow()) === lookBefore), await lookNow())
+  await bookButton.click(); await wait(400)
+  await h.locator('[data-look-pick="notes"]').click().catch(() => h.keyboard.press('Escape')); await wait(900)
+  check('Notes first is on, its sidebar Writing\'s tree to start', await until(async () => (await lookNow()) === 'notes' && (await h.locator('aside [data-side-tab-tree][data-side-view="tree"]').count()) === 1))
+  // Writing as its list, from the sidebar's own right-click: the menu's "Writing as" pair.
+  const panel = h.locator('aside [data-side-tab-tree]').first()
+  const pbox = await panel.boundingBox()
+  if (pbox) await h.mouse.click(pbox.x + pbox.width / 2, pbox.y + pbox.height - 8, { button: 'right' })
+  await wait(400)
+  await h.locator('[data-menu-pair="Writing as"] [data-pair-pick="List"]').click().catch(() => h.keyboard.press('Escape')); await wait(1000)
+  const listRows = h.locator('aside [data-side-list] button[data-row][data-id]')
+  check('"List" turns the sidebar\'s Writing into its list', await until(async () => (await h.locator('aside [data-side-tab-tree][data-side-view="list"]').count()) === 1 && (await listRows.count()) > 2), String(await listRows.count()))
+  const firstRow = await listRows.first().evaluate((el) => ({ tile: !!el.querySelector('[data-row-mark]'), text: el.innerText })).catch(() => null)
+  check('its rows are Writing\'s: a picture or sign in a tile, and an age', !!firstRow && firstRow.tile && /(\d+\s?(m|h|d|w|mo|y)\b|now|today|yesterday)/i.test(firstRow.text), JSON.stringify(firstRow))
+  check('a page kept in a folder names it on its row', (await h.locator('aside [data-side-list] [data-row-folder]').count()) > 0)
+  // A group made on Writing's page (⌘-click two rows, ⌘G) stands in the sidebar's list by its name.
+  await c.go('articles'); await wait(800)
+  const pageRows = h.locator('[data-page="articles"] button[data-row][data-id]')
+  if ((await pageRows.count()) >= 2) {
+    await pageRows.nth(0).click({ modifiers: ['Meta'] }).catch(() => {}); await pageRows.nth(1).click({ modifiers: ['Meta'] }).catch(() => {}); await wait(300)
+    await h.keyboard.press('Meta+g'); await wait(800); await h.keyboard.press('Enter'); await wait(600)
+  }
+  const made = (await c.v('groups', 'article')).filter((g) => !g.folder).at(-1)
+  check('a group made on Writing\'s page is in the sidebar\'s list, by its name', !!made && await until(async () => ((await h.locator('aside [data-side-list]').innerText().catch(() => '')) ?? '').includes(made.name)), made?.name ?? 'no group made')
+  // Its search narrows it as you type.
+  const firstId = await listRows.first().getAttribute('data-id')
+  const name = (await c.v('items', 'article')).find((one) => one.id === firstId)?.title ?? ''
+  const all = await listRows.count()
+  await h.locator('aside [data-side-list] label[data-list-search]').first().click().catch(() => {})
+  await h.keyboard.type((name.split(/\s+/)[0] || 'a').slice(0, 12)); await wait(600)
+  check('its search narrows the list', await until(async () => (await listRows.count()) > 0 && (await listRows.count()) < all), `${all} → ${await listRows.count()}`)
+  await h.keyboard.press('Escape'); await wait(300)
+  await shot('sidebar-writing-list')
+  // Back to the tree, and to the look this walk started in.
+  const pbox2 = await panel.boundingBox()
+  if (pbox2) await h.mouse.click(pbox2.x + pbox2.width - 12, pbox2.y + 12, { button: 'right' })
+  await wait(400)
+  await h.locator('[data-menu-pair="Writing as"] [data-pair-pick="Tree"]').click().catch(() => h.keyboard.press('Escape')); await wait(800)
+  check('"Tree" brings Writing\'s file tree back', await until(async () => (await h.locator('aside [data-side-tab-tree][data-side-view="tree"]').count()) === 1))
+  if (lookBefore !== 'notes') { await bookButton.click(); await wait(400); await h.locator(`[data-look-pick="${lookBefore}"]`).click().catch(() => h.keyboard.press('Escape')); await wait(800) }
+
   // Frames of the other surfaces this changed: Gems' bar (no "New folder"), Settings > Backups' line for the move.
   await c.go('nuggets')
   await shot('gems')
