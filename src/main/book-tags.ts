@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { KEPT_IN, LABEL } from './book-words'
 import { plain } from './card-words'
+import { ownWords } from './kinds'
 import { tagsBeside } from './property-tags'
 import { tagsIn } from './tag-words'
 
@@ -12,10 +13,11 @@ import { tagsIn } from './tag-words'
  */
 export function noteTags(title: unknown, body: unknown, fields?: unknown): string[] {
   let words = ''
+  const own = ownWords(String(body ?? 'null'))
   try {
-    words = plain(JSON.parse(String(body ?? 'null')))
+    words = plain(JSON.parse(own))
   } catch {
-    words = String(body ?? '')
+    words = own
   }
   return tagsBeside(tagsIn(`${title ?? ''} ${words}`), fields)
 }

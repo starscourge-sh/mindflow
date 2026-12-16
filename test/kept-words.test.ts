@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { keptTagged, linesIn, linesOf, readKept, startOf, stillBase, textOf, wordsOf } from '../src/main/kept-words.ts'
-import { tagged } from '../src/main/kinds.ts'
+import { ownWords, tagged } from '../src/main/kinds.ts'
 
 const doc = (...lines: string[]): unknown => ({ type: 'doc', content: lines.map((text) => ({ type: 'paragraph', content: [{ type: 'text', text }] })) })
 /** Words as an editor hands them over: the document written out, as UTF-8 bytes. */
@@ -96,4 +96,14 @@ test('the lines that are cards, and the tags that go on them, read out of stored
   assert.deepEqual(linesOf(JSON.stringify('Capital of France :: Paris\n\n#geo')), { lines: [{ question: 'Capital of France', answer: 'Paris' }], tags: '#geo' })
   assert.deepEqual(linesOf(null), { lines: [], tags: '' })
   assert.deepEqual(linesOf(JSON.stringify(doc('Just words #tag'))), { lines: [], tags: '' })
+})
+
+test('a note that only links to one tagged #bit does not carry the tag; its own #bit still counts', () => {
+  const note = (...content: unknown[]): string => JSON.stringify({ type: 'doc', content: [{ type: 'paragraph', content }] })
+  const link = { type: 'noteLink', attrs: { id: 'a', label: 'A "note" tagged #bit', key: '' } }
+  assert.equal(tagged(note(link, { type: 'text', text: ' starts private' }), 'bit'), false)
+  assert.equal(tagged('See [[@a|A note tagged #bit]]', 'bit'), false)
+  assert.equal(tagged(note(link, { type: 'text', text: ' and a joke #bit' }), 'bit'), true)
+  // The Tags page reads the same words, and they are still a document.
+  assert.equal(JSON.parse(ownWords(note(link))).content[0].content[0].attrs.label, '')
 })

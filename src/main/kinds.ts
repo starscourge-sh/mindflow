@@ -16,12 +16,22 @@ export const RETIRED: Record<string, { kind: string; tag?: string }> = {
   book: { kind: 'note', tag: 'book' }
 }
 
+/** Another note's name inside a link to it: a link in a document, or one written out in plain words. */
+const LINK_NAME = /"label":"(?:[^"\\]|\\.)*"|\[\[[^\]\n]*\]\]/g
+/** Stored words without the names of the notes they link to: a link's name is the other note's words, never this one's. */
+export const ownWords = (stored: string): string => (stored.includes('#') ? stored.replace(LINK_NAME, (name) => (name[0] === '"' ? '"label":""' : '')) : stored)
+
 /**
  * Whether stored words (a body as saved, JSON or plain) carry `#tag`. Read
  * the way tags are read everywhere: after a space or at the start of a line.
+ * Never in a link's name: a note that linked to “A note tagged #bit” was made
+ * private itself (the owner, 16 Dec: "why is 'start here' private").
  */
-export const tagged = (stored: string | null | undefined, tag: string): boolean =>
-  new RegExp(`(?:^|\\s|"|\\\\n)#${tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?!${TAG_PART_HERE})`, 'iu').test(stored ?? '')
+export const tagged = (stored: string | null | undefined, tag: string): boolean => {
+  const mark = new RegExp(`(?:^|\\s|"|\\\\n)#${tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?!${TAG_PART_HERE})`, 'iu')
+  // The names are taken out only of words that hold the tag somewhere: most hold none.
+  return mark.test(stored ?? '') && mark.test(ownWords(stored ?? ''))
+}
 
 type Block = { type?: string; content?: unknown[] }
 
