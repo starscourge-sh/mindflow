@@ -118,6 +118,65 @@ try {
     check(`${label}: the hand over everything a click does something to`, miss.length === 0, miss.join(' | '))
   }
 
+  // ── A recording's cassette (cassette.tsx): the pile, a card, a small row and one playing, each a named picture, dark and light ──
+  // Ways in covered: Files › All (the pile, Recent's cards), Files › Audio (rows, playing). One of the sidebar looks; Motion on, then off.
+  if (by.audio) {
+    const tapes = (scope) => h.$$eval(`${scope} [data-tape] svg`, (all) => all.map((svg) => {
+      const said = (name) => [...svg.querySelectorAll(`[data-cs-${name}]`)].map((one) => one.textContent.replace(/\s+/g, ' ').trim()).join(' ')
+      const rgb = (el) => { const c = document.createElement('canvas').getContext('2d'); c.fillStyle = getComputedStyle(el).fill; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3) }
+      const lum = ([r, g, b]) => [r, g, b].map((v) => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((sum, v, at) => sum + v * [0.2126, 0.7152, 0.0722][at], 0)
+      const name = svg.querySelector('[data-cs-name]'), ground = svg.querySelector('[data-cs-ground]')
+      const [a, b] = name && ground ? [lum(rgb(name)), lum(rgb(ground))] : [1, 0]
+      const cut = name ? [...name.querySelectorAll('tspan')].some((one) => one.getBBox().x < 13 || one.getBBox().x + one.getBBox().width > 307) : false
+      return { label: svg.getAttribute('aria-label') ?? '', name: said('name'), day: said('day'), length: said('length'), art: svg.dataset.csArt ?? '', spool: Number(svg.querySelector('[data-cs-spool="supply"]')?.getAttribute('r') ?? 0), contrast: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05), cut, wide: Math.round(svg.getBoundingClientRect().width) }
+    }))
+    await chip('All'); await wait(900)
+    await h.locator('[data-pile="audio"]').scrollIntoViewIfNeeded()
+    if (SHOTS) await shot('cassette-pile')
+    const pile = await tapes('[data-pile="audio"] [data-stack] >')
+    const cards = await tapes('[data-recent-file="audio"]')
+    if (cards.length) { await h.locator('[data-recent-file="audio"]').first().scrollIntoViewIfNeeded(); if (SHOTS) await shot('cassette-card') }
+    const worded = [...pile, ...cards].filter((one) => one.name)
+    console.log(`  cassettes: ${JSON.stringify(worded.slice(0, 4))}`)
+    check(`a recording's label says its whole name, its day and its length, nothing cut (${worded.length} tapes)`, worded.length > 0 && worded.every((one) => one.label.startsWith(`${one.name},`) && !one.name.includes('…') && !one.cut && (!one.day || one.label.toUpperCase().includes(one.day)) && (!one.length || one.label.includes(one.length))), JSON.stringify(worded.find((one) => !one.label.startsWith(`${one.name},`) || one.cut || one.name.includes('…')) ?? worded[0] ?? 'no tape with words found'))
+    for (const look of ['dark', 'paper']) {
+      await h.evaluate((look) => { localStorage.setItem('theme', look); dispatchEvent(new StorageEvent('storage', { key: 'theme', newValue: look })) }, look); await wait(500)
+      const low = (await tapes('[data-pile="audio"] [data-stack] >')).filter((one) => one.name && one.contrast < 4.5)
+      check(`${look}: the label's words reach 4.5:1 against the label`, low.length === 0, low.map((one) => `${one.name} ${one.contrast.toFixed(2)}`).join(' | '))
+    }
+    const worn = new Set(pile.map((one) => one.art))
+    check(`recordings in the pile wear different drawings (${pile.length} tapes, ${worn.size} drawings)`, pile.length < 2 || worn.size > 1, [...worn].join(' | '))
+    await chip('Audio'); await wait(900)
+    if (SHOTS) await shot('cassette-row')
+    const rows = await h.$$eval('[data-media="audio"]', (all) => all.map((row) => ({ src: row.dataset.src, spool: Number(row.querySelector('[data-cs-spool="supply"]')?.getAttribute('r') ?? 0), seconds: Number(row.querySelector('[data-wave]')?.getAttribute('aria-valuemax') ?? 0), art: row.querySelector('[data-tape] svg')?.dataset.csArt ?? '' })))
+    const byLength = rows.filter((one) => one.seconds > 0).sort((a, b) => a.seconds - b.seconds)
+    if (byLength.length > 1 && byLength.at(-1).seconds > byLength[0].seconds * 1.5) check('a longer recording shows more tape than a short one', byLength.at(-1).spool > byLength[0].spool, JSON.stringify([byLength[0], byLength.at(-1)]))
+    else console.log(`  more tape for a longer recording: not checked, the book's recordings do not differ enough in length (${JSON.stringify(byLength.map((one) => one.seconds))})`)
+    await chip('All'); await wait(700); await chip('Audio'); await wait(900)
+    const again = await h.$$eval('[data-media="audio"]', (all) => all.map((row) => [row.dataset.src, row.querySelector('[data-tape] svg')?.dataset.csArt ?? '']))
+    check('a recording wears the same drawing after the page is left and come back to', rows.length > 0 && rows.every((one) => again.find(([src]) => src === one.src)?.[1] === one.art), JSON.stringify(again.slice(0, 3)))
+    // Playing (the walk is muted by HALIGTREE_QA_AWAY; nothing is heard): the hubs turn; with Motion off they do not. Stopped at the end of each, so nothing plays on.
+    const row = h.locator('[data-media="audio"]').first()
+    const turn = () => row.locator('[data-cs-hub="supply"]').evaluate((el) => getComputedStyle(el).transform)
+    const play = row.locator('[data-sound-play]')
+    if (await play.count()) {
+      const rest = await turn()
+      await play.click(); await wait(900)
+      const moved = await turn()
+      if (SHOTS) await shot('cassette-playing')
+      const still = await row.locator('[data-tape]').getAttribute('data-playing')
+      await play.click(); await wait(900)
+      check('playing, the hubs turn', still !== null && moved !== rest, `${rest} -> ${moved}, data-playing ${still}`)
+      await h.evaluate(() => (document.documentElement.dataset.motion = 'off'))
+      const before = await turn()
+      await play.click(); await wait(700)
+      const after = await turn()
+      await play.click(); await wait(300)
+      await h.evaluate(() => delete document.documentElement.dataset.motion)
+      check('with Motion off the hubs stay still while it plays', before === after, `${before} -> ${after}`)
+    } else check('a recording row has its play button', false, 'no [data-sound-play] in the first audio row')
+  }
+
   // ── Home's Continue reading: where you are, and the book's menu, the one the Books page has ──
   // The book in the middle of "Continue reading": its page, then the day it is to be done by, as two parts.
   await go('home'); await wait(1500)

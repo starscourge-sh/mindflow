@@ -1,79 +1,148 @@
-/* A recording as a cassette tape (files-records.tsx, drawn by cassette.tsx): landscape, its shell's own corners and a
-   hard, short shadow under it, as a tape lies on a desk in a hard light (R162, R164). Its colours are the book's: the
-   shell a clear smoked shade of the accent, lighter, plain or deeper by the tape (data-tone), the label the page's warm
-   paper with the accent's faint warmth, the type the book's ink. In a dark room the label stays paper, a little dimmed.
-   Transform and opacity alone move. */
+/* A recording as a cassette tape (files-records.tsx, drawn by cassette.tsx): a real one, lying under one light from
+   the top left. Every colour is the book's own, so each theme follows and none is written out (docs/DESIGN-LANGUAGE.md:
+   "never a hex"): the label's paper, its band and its ink are shades of the accent (the owner, 3 Dec: "just work with
+   variations of the accent color/theme"), the plastic a charcoal in the page's own hue, a little lighter over a dark
+   page so its edge still stands off it. The shell is solid: nothing shows through it but the pane. */
 .files-tape {
-  --cs-tint: var(--tt-brand-color-400);
-  --cs-shell: color-mix(in oklab, var(--cs-tint) 26%, transparent);
-  --cs-front: color-mix(in oklab, var(--cs-tint) 14%, transparent);
-  --cs-edge: color-mix(in oklab, var(--cs-tint) 50%, #120e0b);
-  --cs-rim: color-mix(in oklab, var(--cs-tint) 55%, #000);
-  --cs-tape: color-mix(in oklab, var(--cs-tint) 16%, #1d1611);
-  --cs-hub: color-mix(in oklab, var(--cs-tint) 8%, #f4f1eb);
-  --cs-label: color-mix(in oklab, var(--tt-brand-color-400) 5%, #f8f3e7);
-  --cs-band: color-mix(in oklab, var(--cs-tint) 75%, var(--cs-label));
-  --cs-ink: #221d1a;
-  --cs-quiet: color-mix(in oklab, var(--cs-tint) 25%, #6f655a);
+  --cs-accent: var(--tt-brand-color-400);
+  /* Plastic: the shell, the window's plate, what lies in shade (recesses, the foot's edge), and the holes, through
+     which the page is seen in the tape's own shadow. */
+  --cs-shell: oklch(from var(--background) clamp(0.26, calc(0.47 - l * 0.4), 0.36) calc(c * 0.4 + 0.004) h);
+  --cs-plate: color-mix(in oklab, var(--cs-shell) 58%, black);
+  --cs-deep: color-mix(in oklab, var(--cs-shell) 32%, black);
+  --cs-edge: color-mix(in oklab, var(--cs-shell) 50%, black);
+  --cs-floor: color-mix(in oklab, var(--cs-shell) 20%, black);
+  --cs-hole: color-mix(in oklab, var(--background) 72%, black);
+  /* Paper and ink: the label's ground, its type, the drawing's ink and the band behind the window. */
+  --cs-paper: oklch(from var(--cs-accent) 0.94 0.03 h);
+  --cs-ink: oklch(from var(--cs-accent) 0.24 0.04 h);
+  --cs-label: var(--cs-paper);
+  --cs-type: var(--cs-ink);
+  --cs-print: var(--cs-ink);
+  --cs-band: oklch(from var(--cs-accent) 0.78 min(c, 0.14) h);
+  /* What is inside: the pale hubs, the pad's felt, the wound tape. */
+  --cs-hub: oklch(from var(--cs-accent) 0.9 0.015 h);
+  --cs-felt: oklch(from var(--cs-accent) 0.86 0.02 h);
+  --cs-tape: oklch(from var(--cs-accent) 0.23 0.035 h);
+  /* Metal keeps its own colour in any book: the screws' steel, and the pad's spring, which is copper. */
+  --cs-steel: color-mix(in oklab, white 66%, black);
+  --cs-copper: oklch(0.68 0.11 58);
   position: relative;
   display: block;
   aspect-ratio: 160 / 103;
-  filter: drop-shadow(0 1px 1px rgb(40 30 20 / 0.22)) drop-shadow(0 5px 7px rgb(40 30 20 / 0.16));
+  /* Its parts leave by its own width, wherever it is drawn (below). */
+  container-type: inline-size;
+  isolation: isolate;
 }
-.files-tape[data-tone='0'] {
-  --cs-tint: color-mix(in oklab, var(--tt-brand-color-400) 55%, #fff);
-  --cs-shell: color-mix(in oklab, var(--cs-tint) 55%, transparent);
-  --cs-front: color-mix(in oklab, var(--cs-tint) 30%, transparent);
+/* Three printings of the one label, by the recording (data-tone): paper with a band of the accent; the accent with a
+   band of paper; a deep shade of the accent with its type in paper. */
+.files-tape[data-tone='1'] {
+  --cs-label: oklch(from var(--cs-accent) 0.82 min(c, 0.12) h);
+  --cs-band: var(--cs-paper);
 }
 .files-tape[data-tone='2'] {
-  --cs-tint: color-mix(in oklab, var(--tt-brand-color-400) 55%, #000);
-}
-.dark .files-tape {
-  --cs-label: color-mix(in oklab, var(--tt-brand-color-400) 6%, #e9e2d3);
-  --cs-shell: color-mix(in oklab, var(--cs-tint) 42%, transparent);
-  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.45)) drop-shadow(0 5px 8px rgb(0 0 0 / 0.35));
-}
-/* A row's small tape (48px, Files › Audio's list, a table's face): at that size the clear shell read pale and washed out
-   on the paper (the owner, 3 Dec: "darken"). Deeper shades of the accent, a shell that holds more of its colour and a
-   firmer rim and ink, so it reads clearly in light and dark; the three tones stay three steps of the one accent. */
-.files-tape[data-size='small'] {
-  --cs-tint: color-mix(in oklab, var(--tt-brand-color-500) 82%, #000);
-  --cs-shell: color-mix(in oklab, var(--cs-tint) 70%, transparent);
-  --cs-front: color-mix(in oklab, var(--cs-tint) 34%, transparent);
-  --cs-rim: color-mix(in oklab, var(--cs-tint) 40%, #000);
-  --cs-quiet: color-mix(in oklab, var(--cs-tint) 45%, #3a322b);
-}
-.files-tape[data-size='small'][data-tone='0'] {
-  --cs-tint: var(--tt-brand-color-500);
-}
-.files-tape[data-size='small'][data-tone='2'] {
-  --cs-tint: color-mix(in oklab, var(--tt-brand-color-500) 58%, #000);
+  --cs-label: oklch(from var(--cs-accent) 0.36 min(c, 0.09) h);
+  --cs-type: var(--cs-paper);
 }
 
-/* The tapes on "All": lying one on another, each further back a little higher, each turned a hair its own way, as
-   tapes in a pile never lie quite straight (files-shelves.tsx, Pile). The front one lifts when the pile is pointed at. */
+/* Its shadow, cast away from the light: close and dark while it lies flat (before), and a wider, softer one further
+   off (after) that takes over as it is lifted. Only transform and opacity move. */
+.files-tape::before,
+.files-tape::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 3% 1% 0;
+  border-radius: 4% / 6%;
+  background: black;
+  pointer-events: none;
+  transition: transform 260ms var(--mf-ease), opacity 260ms var(--mf-ease);
+}
+.files-tape::before {
+  filter: blur(1.5px);
+  opacity: 0.55;
+  transform: translate(0.6%, 1.8%);
+}
+.files-tape::after {
+  filter: blur(8px);
+  opacity: 0.24;
+  transform: translate(1.2%, 4.5%);
+}
+.files-tape > svg {
+  transition: transform 260ms var(--mf-ease);
+}
+/* Picked up a hair (a card pointed at, the pile's top tape): it rises toward the light, its close shadow thins and
+   the far one slides away and spreads. Put down, the same way back, once. */
+@media (hover: hover) and (pointer: fine) {
+  :is(.files-recent:hover .files-tape, .files-pile:hover .files-tape[data-front]) > svg {
+    transform: translate(-0.3%, -2%);
+  }
+  :is(.files-recent:hover .files-tape, .files-pile:hover .files-tape[data-front])::before {
+    opacity: 0.2;
+    transform: translate(1.6%, 5%) scale(1.01);
+  }
+  :is(.files-recent:hover .files-tape, .files-pile:hover .files-tape[data-front])::after {
+    opacity: 0.36;
+    transform: translate(2.4%, 8.5%) scale(1.03);
+  }
+}
+/* A row's small tape lies flat on its row: the close shadow alone, finer. */
+.files-tape[data-size='small']::before {
+  filter: blur(0.8px);
+  opacity: 0.4;
+}
+.files-tape[data-size='small']::after {
+  display: none;
+}
+
+/* Smaller, its parts leave in a planned order, never turning to mush: under 300px across the small print and the
+   scale's figures; under 120px the typed row, the scale's ticks, the pad and the moulded mark; under 90px the screws'
+   slots, the grain and the print. */
+@container (max-width: 299px) {
+  .cs-fine {
+    display: none;
+  }
+}
+@container (max-width: 119px) {
+  .cs-mid {
+    display: none;
+  }
+}
+@container (max-width: 89px) {
+  .cs-detail {
+    display: none;
+  }
+}
+
+/* The tapes on "All": lying one on another, each further back higher by a strip of its own label, each turned a hair
+   its own way, as tapes in a pile never lie quite straight (files-shelves.tsx, Pile). Pointed at, the top one alone
+   is picked up (above); the ones under it stay where their weight keeps them. */
 .files-crate-sleeve {
   position: absolute;
   left: 50%;
   width: 78%;
   transform-origin: 50% 100%;
   transform: translate(calc(-50% + var(--crate-x)), var(--crate-y)) rotate(var(--crate-r));
-  transition: transform 260ms var(--mf-ease);
-}
-@media (hover: hover) and (pointer: fine) {
-  .files-pile:hover .files-crate-sleeve {
-    transform: translate(calc(-50% + var(--crate-x)), calc(var(--crate-y) - 5%)) rotate(calc(var(--crate-r) * 1.4));
-  }
 }
 /* A recording's face elsewhere (a table, a frost): the tape alone, centred in its frame. */
 .files-tape-face {
   width: 100%;
   margin-block: auto;
-  filter: none;
+}
+.files-tape-face::before,
+.files-tape-face::after {
+  display: none;
 }
 
+:root[data-motion='off'] .files-tape > svg,
+:root[data-motion='off'] .files-tape::before,
+:root[data-motion='off'] .files-tape::after {
+  transition: none;
+}
 @media (prefers-reduced-motion: reduce) {
-  .files-crate-sleeve {
+  .files-tape > svg,
+  .files-tape::before,
+  .files-tape::after {
     transition: none;
   }
 }

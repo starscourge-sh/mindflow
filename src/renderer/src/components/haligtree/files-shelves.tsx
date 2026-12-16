@@ -9,6 +9,7 @@ import { scrollerOf } from '@/lib/note-place'
 import { VirtualList } from './ui'
 import { RowMenu, type RowItem } from './row-menu'
 import { SoundPlayer, soundTitle } from './sound-player'
+import { useMotionValue } from 'motion/react'
 import { Tape, TapeFace } from './files-records'
 import { Play } from 'lucide-react'
 import { call } from '@/lib/haligtree'
@@ -160,7 +161,7 @@ export function Pile({ shelf, files, onOpen }: { shelf: (typeof SHELVES)[number]
   const things = shelf.id === 'audio' ? (
     top.map((one, at) => (
       <Tape key={one.src} one={one} className="files-crate-sleeve" front={at === top.length - 1}
-        style={{ '--crate-y': `${-(top.length - 1 - at) * 7}%`, '--crate-x': `${[0, -3, 4, -2][(top.length - 1 - at) % 4]}%`, '--crate-r': `${[0, -1.5, 2, -2.5][(top.length - 1 - at) % 4]}deg`, bottom: '3%', zIndex: at } as React.CSSProperties} />
+        style={{ '--crate-y': `${-(top.length - 1 - at) * 19}%`, '--crate-x': `${[0, -3, 4, -2][(top.length - 1 - at) % 4]}%`, '--crate-r': `${[0, -1.5, 2, -2.5][(top.length - 1 - at) % 4]}deg`, bottom: '3%', zIndex: at } as React.CSSProperties} />
     ))
   ) : shelf.id === 'picture' ? (
     top.map((one, at) => {
@@ -586,13 +587,15 @@ const AudioPiece = memo(function AudioPiece({ one, here, picked, island, ways }:
   const onUse = (use: MediaUse): void => ways.current.onUse?.(use, one.src)
   // Its record turns while it plays here.
   const [playing, setPlaying] = useState(false)
+  // Where its player is, for the tape's spools: a value the tape reads as it moves, never a redraw of the row.
+  const played = useMotionValue(0)
   return (
     <div data-audio-island={island} className={`files-audio-piece ${ISLAND_SURFACE} ${island === 'one' || island === 'top' ? 'rounded-t-xl border-t' : ''} ${island === 'one' || island === 'end' ? 'rounded-b-xl border-b' : ''}`}>
     <RowMenu items={() => ways.current.menuFor(one)}>
       <div data-media="audio" data-src={one.src} data-id={one.src} data-cursor={here || undefined} data-picked={picked || undefined} role="button" tabIndex={-1}
         onClick={onClick}
         className={`files-audio-row grid min-h-[60px] cursor-pointer items-center gap-x-4 rounded-md px-3 py-3 transition-[background-color] duration-150 ${picked ? 'bg-[color-mix(in_srgb,var(--tt-brand-color-400)_14%,transparent)]' : here ? 'bg-accent/50' : 'hover:bg-accent/50'}`}>
-        <Tape one={one} playing={playing} size="small" className="files-audio-record" />
+        <Tape one={one} playing={playing} played={played} size="small" className="files-audio-record" />
         <span className="flex min-w-0 flex-col">
           <span dir="auto" data-media-name className={`truncate text-body font-medium text-foreground ${one.private ? 'private-text' : ''}`}>{nameOf(one)}</span>
           {one.uses.length ? (
@@ -600,7 +603,7 @@ const AudioPiece = memo(function AudioPiece({ one, here, picked, island, ways }:
           ) : <span data-media-where className="text-xs text-muted-foreground">{whereOf(one)}</span>}
         </span>
         {/* Played where it sits: a press on the player is the player's, never the row's (which opens the note). */}
-        <span className="files-audio-player min-w-0" onClick={(event) => event.stopPropagation()}><SoundPlayer src={one.src} className="w-full" inline onPlaying={setPlaying} /></span>
+        <span className="files-audio-player min-w-0" onClick={(event) => event.stopPropagation()}><SoundPlayer src={one.src} className="w-full" inline onPlaying={setPlaying} onPlace={(share) => played.set(share)} /></span>
         <span className="files-audio-time text-right text-xs text-muted-foreground tabular-nums">{one.at ? TIME.format(new Date(one.at)) : ''}</span>
       </div>
     </RowMenu>
