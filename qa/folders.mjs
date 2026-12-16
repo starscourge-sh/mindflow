@@ -913,6 +913,31 @@ try {
     const openAgain = await h.locator('aside [data-folder-page-in]').count()
     check('the fold-all button folds every folder of pages in the sidebar, and unfolds them all again', openBefore > 0 && openAfter === 0 && openAgain > 0, JSON.stringify({ openBefore, openAfter, openAgain }))
   }
+  // A folder's own page shows the folders inside it, even with the sidebar's tree beside it (the owner, 16 Dec: "if a
+  // folder has folders, i should see them in their page").
+  {
+    // As the owner has it: the sidebar's Notes look, Writing as its List, picked from the book menu and the List's own
+    // right-click as a person picks them; there a folder's row opens its page.
+    if (!(await h.locator('aside [data-folder-open]').count())) {
+      await h.locator('aside button:has([data-sidebar-book-name])').first().click(); await wait(400)
+      await h.locator('[data-look-pick="notes"]').click().catch(() => {}); await wait(900)
+      if (await h.locator('[role="menu"]').count()) { await h.keyboard.press('Escape'); await wait(300) }
+      const panel = h.locator('aside [data-side-tab-tree]').first()
+      await panel.evaluate((el) => el.scrollIntoView({ block: 'end' })).catch(() => {}); await wait(400)
+      const pbox = await panel.boundingBox().catch(() => null)
+      if (pbox) await h.mouse.click(pbox.x + pbox.width / 2, pbox.y + pbox.height - 8, { button: 'right' })
+      await wait(400)
+      await h.locator('[data-menu-pair="Writing as"] [data-pair-pick="List"]').click().catch(() => {}); await wait(1000)
+      if (await h.locator('[data-slot="context-menu-content"]').count()) { await h.keyboard.press('Escape'); await wait(300) }
+    }
+    const every = await c.v('folders')
+    const holder = every.find((one) => !one.archived && every.some((kid) => kid.parent === one.id && !kid.archived))
+    const kid = holder && every.find((one) => one.parent === holder.id && !one.archived)
+    const row = holder && h.locator(`aside [data-folder-open="${holder.id}"], aside [data-side-folder="${holder.id}"]`).first()
+    if (row && (await row.count())) { await row.scrollIntoViewIfNeeded().catch(() => {}); await row.click(); await wait(1200) }
+    const onPage = kid ? await h.locator(`[data-page] [data-folder-name="${kid.name}"]`).evaluateAll((all) => all.filter((one) => !one.closest('aside') && one.getClientRects().length).length) : 0
+    check('a folder\'s page lists the folders inside it, beside the sidebar\'s tree too', onPage > 0, JSON.stringify({ holder: holder?.name, kid: kid?.name, onPage }))
+  }
   check('no page errors', !errors.length, errors.slice(0, 3).join(' | '))
 } finally {
   await c.close()
