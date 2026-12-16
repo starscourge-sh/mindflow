@@ -3307,7 +3307,8 @@ function SessionSounds({ chosen, pick }: { chosen: TickSound; pick: (sound: Tick
 /** "Page tabs" shown as itself: three small tabs in each look, the first chosen. */
 function TabLookSample({ look }: { look: 'plain' | 'boxed' }): React.JSX.Element {
   return (
-    <span aria-hidden className={cn('flex items-center gap-0.5 text-[0.625rem]', look === 'boxed' && 'rounded-md border border-foreground/10 bg-accent/40 p-0.5')}>
+    <span aria-hidden className={cn('flex items-center gap-0.5 text-[0.625rem]', look === 'boxed' ? 'rounded-md border border-foreground/10 bg-accent/40 p-0.5' : 'pl-1.5')}>
+      {/* Plain: the last word's own room is empty, so the same room before the lit first one keeps the drawing centred. */}
       {['Day', 'Week', 'Month'].map((word, n) => (
         <span key={word} className={cn('px-1.5 py-0.5', look === 'boxed' ? 'rounded' : 'rounded-full', n === 0 ? (look === 'boxed' ? 'border border-foreground/15 bg-background text-foreground shadow-sm' : 'bg-accent text-foreground') : 'text-muted-foreground')}>{word}</span>
       ))}
