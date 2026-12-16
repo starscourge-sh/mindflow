@@ -231,9 +231,11 @@ export async function binDrop(h, check, from) {
     while (j < frames.length - 1 && frames[j].t - frames[i].t < 50) j++
     const a = frames[i], b = frames[j]
     if (b.t - a.t < 50 || b.t - a.t > 120) continue
-    if (a.well && b.well) { const step = Math.max(...a.well.map((edge, k) => Math.abs(b.well[k] - edge))); if (step > wellStep) (wellStep = step), (wellAt = `${Math.round(a.t - frames[0].t)}ms`) }
+    // A pair of pictures can stand up to 120 ms apart under load: the step is said per 50 ms, so a slow pair is not read as a jump.
+    const per = 50 / (b.t - a.t)
+    if (a.well && b.well) { const step = Math.max(...a.well.map((edge, k) => Math.abs(b.well[k] - edge))) * per; if (step > wellStep) (wellStep = step), (wellAt = `${Math.round(a.t - frames[0].t)}ms`) }
     // The card's own move past what the hand moved in that time: docked and still while the hand moves on is no jump.
-    if (a.card && b.card && a.split === b.split) { const step = Math.hypot(b.card[0] - a.card[0], b.card[1] - a.card[1]) - Math.hypot(b.x - a.x, b.y - a.y); if (step > cardStep) (cardStep = step), (cardAt = `${Math.round(a.t - frames[0].t)}ms`) }
+    if (a.card && b.card && a.split === b.split) { const step = (Math.hypot(b.card[0] - a.card[0], b.card[1] - a.card[1]) - Math.hypot(b.x - a.x, b.y - a.y)) * per; if (step > cardStep) (cardStep = step), (cardAt = `${Math.round(a.t - frames[0].t)}ms`) }
   }
   const welled = frames.filter((one) => one.well).length
   check('First-timer: from the pick-up to after the drop nothing jumps: between any two pictures 50 ms apart the well\'s box moves 45px at the most and the card 45px more than the hand itself moved',
