@@ -4,27 +4,31 @@ import { EASE, still } from '@/lib/motion'
 import { chime } from '@/lib/sound'
 import { useSurface } from '@/lib/use-alive'
 import { useFaceFocus } from '@/lib/face-focus'
+import { small as smallCopy } from '@/lib/small-picture'
 import { dayjs, dayKey, num, plural } from '../../../../main/dates'
-import ruinsOnAHill from '@/assets/drawings/38892.webp'
-import ruinsByABridge from '@/assets/drawings/63538.webp'
-import mountainLake from '@/assets/drawings/62998.webp'
-import treesByAFence from '@/assets/drawings/48967.webp'
-import ginevra from '@/assets/sandbox/ginevra-de-benci.webp'
-import simonetta from '@/assets/sandbox/botticelli-simonetta.webp'
-import babel from '@/assets/sandbox/tower-of-babel.webp'
-import pompeii from '@/assets/sandbox/last-day-of-pompeii.webp'
-import medusa from '@/assets/sandbox/raft-of-the-medusa.webp'
+import mill from '@/assets/drawings/bewick/mill-and-punt.webp'
+import millBody from '@/assets/drawings/bewick/mill-and-punt-body.webp'
+import goats from '@/assets/drawings/bewick/goats-on-a-crag.webp'
+import goatsBody from '@/assets/drawings/bewick/goats-on-a-crag-body.webp'
+import rowing from '@/assets/drawings/bewick/rowing-home.webp'
+import rowingBody from '@/assets/drawings/bewick/rowing-home-body.webp'
+import rock from '@/assets/drawings/bewick/marsden-rock.webp'
+import rockBody from '@/assets/drawings/bewick/marsden-rock-body.webp'
+import homer from '@/assets/sandbox/apotheosis-of-homer.webp'
+import tribute from '@/assets/sandbox/tribute-money.webp'
+import primavera from '@/assets/sandbox/primavera.webp'
+import annunciation from '@/assets/sandbox/annunciation.webp'
 import { Avatar } from './avatar'
 import { PRESS } from './ink'
 import { TYPE, WASH } from './wrap-look'
 import { Hand, useLiving } from './wrap-art'
-import { hashOf, paintingFor } from './wrap-series'
+import { hashOf, paintingFor, sceneFor } from './wrap-series'
 import './digest-reel.css'
 
 /**
  * Three of the digest's pages as the objects in the owner's pictures of 16 Dec (Studio/research/digest-refs-29nov,
- * 16dec-*): the days of a week as a picture reel (videos 1 and 2), the days of a month or a year as strips of film
- * (picture 3), a thought of yours in your hand over a pen drawing (picture 4), and who you met as faces round a word
+ * 16dec-*): the days of a week as a picture reel (videos 1 and 2), the days of a month as strips of film
+ * (picture 3), a thought of yours in your hand over a wood engraving (picture 4), and who you met as faces round a word
  * over old paintings (video 3). Each is made of its own material under one light from the upper left, its wear seeded
  * by the span so an issue always looks the same; the dark look is a second printing on dark stock, never an inversion.
  */
@@ -49,6 +53,50 @@ function Page({ object, a, b, words, children }: { object: string; a?: string; b
       </div>
     </div>
   )
+}
+
+/* ------------------------------------------------------------------ The picture a day wears, on the reel and on the film */
+
+/** Whether a picture cut to a small frame has anything to see in it: its tones spread, and neither near black nor near white. */
+const seen = new Map<string, Promise<boolean>>()
+const hasLight = (src: string, aspect: number): Promise<boolean> => {
+  const key = `${aspect.toFixed(2)} ${src}`
+  // Read as bytes, not through an <img>: a picture in the book's store is another origin, and its canvas could not be read back.
+  if (!seen.has(key)) seen.set(key, fetch(smallCopy(src)).then((one) => one.blob()).then((blob) => createImageBitmap(blob)).then((image) => {
+    const [w, h] = [32, Math.round(32 / aspect)]
+    const draw = new OffscreenCanvas(w, h).getContext('2d')!
+    const wide = Math.min(image.width, image.height * aspect)
+    draw.drawImage(image, (image.width - wide) / 2, (image.height - wide / aspect) / 2, wide, wide / aspect, 0, 0, w, h)
+    const { data } = draw.getImageData(0, 0, w, h)
+    const tones = Array.from({ length: w * h }, (_, i) => (data[i * 4] * 0.3 + data[i * 4 + 1] * 0.59 + data[i * 4 + 2] * 0.11) / 255)
+    const middle = tones.reduce((sum, one) => sum + one, 0) / tones.length
+    return middle > 0.12 && middle < 0.9 && Math.sqrt(tones.reduce((sum, one) => sum + (one - middle) ** 2, 0) / tones.length) > 0.08
+  }).catch(() => true))
+  return seen.get(key)!
+}
+type Picture = { src: string; title: string }
+/**
+ * What each day written shows in a small frame, the week's reel and the month's film alike: a picture of yours from that
+ * day, whole to the frame's edges, else a painting of strong light and dark (sceneFor). One of yours too plain to see
+ * that small, near black or near blank, gives way to a painting; its day still says what it was.
+ */
+function useDayPictures(written: string[], own: Map<string, Picture>, aspect: number): Map<string, Picture> {
+  const [plain, setPlain] = useState<ReadonlySet<string>>(new Set())
+  const asked = written.map((day) => own.get(day)?.src ?? '').join(' ')
+  useEffect(() => {
+    let live = true
+    for (const src of asked.split(' ').filter(Boolean)) void hasLight(src, aspect).then((lit) => live && !lit && setPlain((was) => new Set([...was, src])))
+    return () => void (live = false)
+  }, [asked, aspect])
+  return new Map(written.map((day) => {
+    const mine = own.get(day)
+    return [day, mine && !plain.has(mine.src) ? mine : sceneFor(day)]
+  }))
+}
+/** It, cut to its frame round the faces in it. */
+function DayPicture({ src, title, aspect }: Picture & { aspect: number }): React.JSX.Element {
+  const focus = useFaceFocus(src, aspect)
+  return <img data-day-picture src={smallCopy(src)} alt={title} draggable={false} decoding="async" style={{ objectPosition: focus }} />
 }
 
 /* ------------------------------------------------------------------ The week's reel */
@@ -100,12 +148,6 @@ function ReelPrint({ days, issue, kept }: { days: ReelDay[]; issue: number; kept
   )
 }
 
-/** A chip in its window: the day's own picture, cropped round its faces, or a painting from the app's own set. */
-function Chip({ src, title }: { src: string; title: string }): React.JSX.Element {
-  const focus = useFaceFocus(src, RING.w / RING.h)
-  return <img src={src} alt={title} draggable={false} decoding="async" style={{ objectPosition: focus }} />
-}
-
 /** How long the reel rests at a day as it goes round by itself, and how long a notch takes. */
 const REEL = { rest: 0.7, notch: 0.38 } as const
 
@@ -122,6 +164,7 @@ export function WeekReel({ from, to, book, pictures, issue, heading, note, accen
     return { day, n: book.perDay[day] ?? 0, line: book.dayLines?.[day] ?? null, picture: written ? pictures.get(day) ?? null : null, written, ahead: day > today }
   })
   const under = paintingFor(`days:${from}`)
+  const shown = useDayPictures(days.filter((one) => one.written).map((one) => one.day), pictures, RING.w / RING.h)
   const turn = useMotionValue(0)
   const stop = useRef(0)
   const [up, setUp] = useState(0)
@@ -183,11 +226,11 @@ export function WeekReel({ from, to, book, pictures, issue, heading, note, accen
           <motion.div className="dr-turns" style={{ rotate: turn }}>
             {days.map((one, i) => {
               if (!one.written) return null
-              const scene = one.picture ?? paintingFor(`reel:${one.day}`)
+              const scene = shown.get(one.day)!
               return (
                 <button key={one.day} type="button" data-reel-window={one.day} data-up={i === up ? '' : undefined} className="dr-chip" tabIndex={-1} aria-label={`${dayjs(one.day).format('dddd D MMMM')}: ${plural(one.n, 'thing')} kept`}
                   style={{ transform: `rotate(${i * STEP}deg) translateY(${(-RING.r / 188) * 100}%)` }} onClick={() => hand(i, true)}>
-                  <Chip src={scene.src} title={scene.title} />
+                  <DayPicture {...scene} aspect={RING.w / RING.h} />
                 </button>
               )
             })}
@@ -202,7 +245,7 @@ export function WeekReel({ from, to, book, pictures, issue, heading, note, accen
   )
 }
 
-/* ------------------------------------------------------------------ The month's and the year's film */
+/* ------------------------------------------------------------------ The month's film */
 
 /** A run of sprocket holes: rounded squares, no two quite alike (one nicked, one leaning), as old stock's are. `glow`: the light bloomed round them instead. */
 const holes = (glow: boolean): string => {
@@ -220,127 +263,86 @@ const BLOOM = holes(true)
 /** The stock's stains: slow brown and amber blots, and a scatter of specks. */
 const STAIN = svgUrl(`<svg xmlns='http://www.w3.org/2000/svg' width='520' height='130'><filter id='s' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='.018 .022' numOctaves='5' seed='21' stitchTiles='stitch'/><feColorMatrix values='1.9 0 0 0 -.42  1.6 0 0 0 -.4  1.3 0 0 0 -.4  0 0 0 0 1'/></filter><rect width='520' height='130' filter='url(#s)'/></svg>`)
 const LIT = 'linear-gradient(180deg, rgb(255 196 120 / 0.2), transparent 22%, transparent 74%, rgb(20 6 0 / 0.36))'
-/** The line the film's maker drew between the holes and the frames. */
-const RULES = 'linear-gradient(180deg, transparent, transparent)'
 
 /** One strip of film with its frames laid in it. `seed` sets where its holes and stains fall. */
-function Film({ seed, cols, children }: { seed: string; cols: number; children: ReactNode }): React.JSX.Element {
+function Film({ seed, children }: { seed: string; children: ReactNode }): React.JSX.Element {
   return (
     <div className="dr-film" data-film-strip style={{ '--dr-phase': `${-((hashOf(seed) % 1000) / 1000) * 12}em` } as CSSProperties}>
-      <i aria-hidden style={{ backgroundImage: [BLOOM, BLOOM, LIT, STAIN, RULES].join(', '), maskImage: `${HOLES}, ${HOLES}, linear-gradient(#000, #000)` }} />
-      <div className="dr-gates" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>{children}</div>
+      <i aria-hidden style={{ backgroundImage: [BLOOM, BLOOM, LIT, STAIN].join(', '), maskImage: `${HOLES}, ${HOLES}, linear-gradient(#000, #000)` }} />
+      <div className="dr-gates">{children}</div>
     </div>
   )
 }
 
-/** The part of one painting seen through the frame at (`col`, `row`) of a `cols` by `rows` field, the painting covering the whole field and never stretched. */
-const through = (src: string, wide: number, col: number, row: number, cols: number, rows: number, frame: number): CSSProperties => {
-  const field = (cols * frame) / rows
-  const [w, h] = field >= wide ? [cols, (cols * frame) / wide] : [(rows * wide) / frame, rows]
-  const place = (i: number, n: number, size: number): number => (size <= 1.001 ? 50 : ((i + (size - n) / 2) / (size - 1)) * 100)
-  return { backgroundImage: `url("${src}")`, backgroundSize: `${w * 100}% ${h * 100}%`, backgroundPosition: `${place(col, cols, w).toFixed(2)}% ${place(row, rows, h).toFixed(2)}%` }
-}
-/** A picture's width over its height, once it is known. */
-function useShape(src: string): number | null {
-  const [shape, setShape] = useState<number | null>(null)
-  useEffect(() => {
-    const image = new Image()
-    image.onload = () => setShape(image.naturalWidth / image.naturalHeight)
-    image.onerror = () => setShape(1.5)
-    image.src = src
-    return () => void (image.onload = null)
-  }, [src])
-  return shape
-}
-
-type FilmBook = { wroteOn: string[]; perDay: Record<string, number>; streak: { n: number; from: string; to: string } }
-/** A day's count on its frame, over whatever the frame shows. */
+/** A day's date and count on its frame, over whatever the frame shows. */
 const onFrame: CSSProperties = { color: '#fff6e2', textShadow: '0 1px 2px rgb(20 6 0 / 0.95), 0 0 5px rgb(20 6 0 / 0.8)' }
+const FRAME = 1.55
 
 /**
- * The days of a month (a strip a week) or of a year (a strip a month) as film: every day written on is a frame exposed,
- * and through them all, one painting is seen, so the more days were written, the more of it has come out. A day with
- * a picture of the person's own shows that instead; one with nothing is a frame left dark; one to come, bare stock.
+ * The days of a month as film, a strip a week: every day written on is a frame exposed, with a whole small picture of its
+ * own (useDayPictures); one with nothing is a frame left dark; one to come, bare stock.
  */
-export function DaysOnFilm({ period, from, to, book, pictures, heading, words, accent }: { period: 'month' | 'year'; from: string; to: string; book: FilmBook; pictures: Map<string, { src: string; title: string }>; heading: string; /** The figure, the run and the lines under the heading. */ words: ReactNode; accent?: number }): React.JSX.Element {
-  const year = period === 'year'
+export function DaysOnFilm({ from, to, book, pictures, heading, words, accent }: { from: string; to: string; book: { wroteOn: string[]; perDay: Record<string, number> }; pictures: Map<string, Picture>; heading: string; /** The figure, the run and the lines under the heading. */ words: ReactNode; accent?: number }): React.JSX.Element {
   const today = dayKey()
-  const wrote = new Set(book.wroteOn)
-  const painting = paintingFor(`days:${from}`)
-  const shape = useShape(painting.src)
   const start = dayjs(from).startOf('month')
-  const lead = year ? 0 : (start.day() + 6) % 7
-  const strips: (string | null)[][] = year
-    ? Array.from({ length: 12 }, (_, m) => Array.from({ length: start.add(m, 'month').daysInMonth() }, (_, d) => dayKey(start.add(m, 'month').date(d + 1))))
-    : Array.from({ length: Math.ceil((lead + start.daysInMonth()) / 7) }, (_, w) => Array.from({ length: 7 }, (_, d) => { const n = w * 7 + d - lead; return n < 0 || n >= start.daysInMonth() ? null : dayKey(start.add(n, 'day')) }))
-  const cols = year ? 31 : 7
-  const frame = year ? 0.8 : 1.55
+  const lead = (start.day() + 6) % 7
+  const strips = Array.from({ length: Math.ceil((lead + start.daysInMonth()) / 7) }, (_, w) => Array.from({ length: 7 }, (_, d) => { const n = w * 7 + d - lead; return n < 0 || n >= start.daysInMonth() ? null : dayKey(start.add(n, 'day')) }))
   const all = strips.flat().filter((day): day is string => !!day)
-  const on = (day: string): boolean => wrote.has(day) && day >= from && day <= to
-  const inRun = (day: string): boolean => year && book.streak.n >= 2 && day >= book.streak.from && day <= book.streak.to
-  const has = { bare: all.some((day) => day < today && !on(day)), today: all.includes(today), ahead: all.some((day) => day > today) }
-  const name: CSSProperties = label('0.68em', { color: 'var(--wp-quiet)', letterSpacing: '0.08em' })
-  const key = (kind: string, swatch: ReactNode, said: string): React.JSX.Element => <span key={kind} data-day-key={kind} className="inline-flex items-center gap-[0.5em] whitespace-nowrap">{swatch}{said}</span>
-  const gate = (attrs: Record<string, string>, style: CSSProperties = {}): React.JSX.Element => <span aria-hidden className={year ? 'dr-year' : ''}><span className="dr-gate" style={{ width: '1.5em', height: '1.1em', ...style }} {...attrs} /></span>
+  const written = all.filter((day) => day >= from && day <= to && book.wroteOn.includes(day))
+  const shown = useDayPictures(written, pictures, FRAME)
+  const bare = all.some((day) => day < today && !shown.has(day))
+  const ahead = all.some((day) => day > today)
+  const key = (kind: string, swatch: ReactNode, said: string): React.JSX.Element => <span data-day-key={kind} className="inline-flex items-center gap-[0.5em] whitespace-nowrap">{swatch}{said}</span>
+  const gate = (attrs: Record<string, string>, style: CSSProperties = {}): React.JSX.Element => <span aria-hidden className="dr-gate" style={{ width: '1.5em', height: '1.1em', ...style }} {...attrs} />
   return (
     <Page object="film" a="0.6fr" b="1.4fr" words={<><h2 className="m-0 text-balance" style={display('2.2em')}>{heading}</h2>{words}</>}>
-      <motion.div data-wrap-film-days={period} className={`dr-film-days ${year ? 'dr-year' : ''}`} style={{ '--dr-left': year ? '2.6em' : '0em' } as CSSProperties}
+      <motion.div data-wrap-film-days className="dr-film-days"
         initial={accent === undefined || still() ? false : { opacity: 0, x: 18 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.4, ease: EASE, delay: accent ?? 0 }}>
-        {!year && <div className="mb-[0.4em] grid grid-cols-7 gap-[0.3em] px-[0.5em]">{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((one) => <span key={one} className="pl-[0.3em]" style={name}>{one}</span>)}</div>}
-        <div className={`grid items-center ${year ? 'gap-y-[0.22em]' : 'gap-y-[0.42em]'}`} style={{ gridTemplateColumns: year ? '2.6em minmax(0, 1fr)' : 'minmax(0, 1fr)' }}>
-          {strips.map((days, row) => [
-            year && <span key={`m${row}`} style={{ ...name, color: 'var(--wp-ink)' }}>{start.add(row, 'month').format('MMM')}</span>,
-            <Film key={row} seed={`${from}:${row}`} cols={cols}>
+        <div className="mb-[0.4em] grid grid-cols-7 gap-[0.3em] px-[0.5em]">{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((one) => <span key={one} className="pl-[0.3em]" style={label('0.68em', { color: 'var(--wp-quiet)', letterSpacing: '0.08em' })}>{one}</span>)}</div>
+        <div className="grid gap-y-[0.42em]">
+          {strips.map((days, row) => (
+            <Film key={row} seed={`${from}:${row}`}>
               {days.map((day, col) => {
-                if (!day) return <span key={col} aria-hidden style={{ aspectRatio: frame }} />
+                if (!day) return <span key={col} aria-hidden style={{ aspectRatio: FRAME }} />
                 const when = day > today ? 'ahead' : day === today ? 'today' : undefined
-                const lit = on(day)
-                const own = !year && lit ? pictures.get(day) : undefined
+                const picture = shown.get(day)
                 const n = book.perDay[day] ?? 0
                 return (
-                  <span key={day} data-film-day={day} data-when={when} data-written={lit ? '' : undefined} data-run={lit && inRun(day) ? '' : undefined} className="dr-gate" title={`${dayjs(day).format('D MMMM')}: ${lit ? `${num(n)} kept` : when === 'ahead' ? 'still to come' : 'nothing written'}`}
-                    style={{ aspectRatio: frame, ...(lit && !own && shape ? through(painting.src, shape, col, row, cols, strips.length, frame) : {}) }}>
-                    {own && <OwnFrame src={own.src} title={own.title} />}
-                    {!year && <span className="absolute top-[0.16em] left-[0.36em] z-[1] tabular-nums" style={{ fontFamily: TYPE.display, fontSize: '1.05em', lineHeight: 1, ...(when === 'ahead' ? { color: '#2a0f02' } : { ...onFrame, opacity: lit ? 1 : 0.72 }), ...(when === 'today' ? { background: '#b3231d', textShadow: 'none', padding: '0.12em 0.3em 0.08em', margin: '-0.16em 0 0 -0.36em', borderBottomRightRadius: '0.35em' } : {}) }}>{dayjs(day).date()}</span>}
-                    {!year && lit && n > 0 && <span data-day-kept className="absolute right-[0.5em] bottom-[0.34em] z-[1] whitespace-nowrap tabular-nums" style={{ ...label('0.68em', { letterSpacing: '0.02em', fontWeight: 700, textTransform: 'none' }), ...onFrame }}>{num(n)} kept</span>}
+                  <span key={day} data-film-day={day} data-when={when} data-written={picture ? '' : undefined} className="dr-gate" title={`${dayjs(day).format('D MMMM')}: ${picture ? `${num(n)} kept. ${picture.title}` : when === 'ahead' ? 'still to come' : 'nothing written'}`} style={{ aspectRatio: FRAME }}>
+                    {picture && <DayPicture {...picture} aspect={FRAME} />}
+                    <span className="absolute top-[0.16em] left-[0.36em] z-[1] tabular-nums" style={{ fontFamily: TYPE.display, fontSize: '1.05em', lineHeight: 1, ...(when === 'ahead' ? { color: '#2a0f02' } : { ...onFrame, opacity: picture ? 1 : 0.72 }), ...(when === 'today' ? { background: '#b3231d', textShadow: 'none', padding: '0.12em 0.3em 0.08em', margin: '-0.16em 0 0 -0.36em', borderBottomRightRadius: '0.35em' } : {}) }}>{dayjs(day).date()}</span>
+                    {picture && n > 0 && <span data-day-kept className="absolute right-[0.5em] bottom-[0.34em] z-[1] whitespace-nowrap tabular-nums" style={{ ...label('0.68em', { letterSpacing: '0.02em', fontWeight: 700, textTransform: 'none' }), ...onFrame }}>{num(n)} kept</span>}
                   </span>
                 )
               })}
             </Film>
-          ])}
+          ))}
         </div>
-        <div data-film-key className="mt-[0.7em] flex flex-wrap items-center gap-x-[1.3em] gap-y-[0.3em] text-[0.8em] leading-[1.35]" style={{ color: 'var(--wp-quiet)', paddingLeft: 'var(--dr-left)' }}>
-          {key('on', gate({ 'data-written': '' }, shape ? through(painting.src, shape, 1, 1, 3, 3, 1.4) : {}), 'a day you wrote on')}
-          {year && book.streak.n >= 2 && key('run', gate({ 'data-written': '', 'data-run': '' }, { backgroundColor: '#c77a35' }), `your longest run, ${num(book.streak.n)} days`)}
-          {has.bare && key('bare', gate({}), 'nothing written')}
-          {year && has.today && key('today', gate({ 'data-when': 'today' }, { boxShadow: '0 0 0 1.5px #fff3dc, 0 0 0 2.5px #7d3a12' }), 'today')}
-          {!year && has.today && key('today', <span aria-hidden className="size-[0.95em]" style={{ background: '#b3231d', borderBottomRightRadius: '0.35em' }} />, 'today')}
-          {has.ahead && key('ahead', gate({ 'data-when': 'ahead' }, { backgroundColor: '#c08050' }), 'still to come')}
+        <div data-film-key className="mt-[0.7em] flex flex-wrap items-center gap-x-[1.3em] gap-y-[0.3em] text-[0.8em] leading-[1.35]" style={{ color: 'var(--wp-quiet)' }}>
+          {all.includes(today) && key('today', <span aria-hidden className="size-[0.95em]" style={{ background: '#b3231d', borderBottomRightRadius: '0.35em' }} />, 'today')}
+          {bare && key('bare', gate({}), 'nothing written')}
+          {ahead && key('ahead', gate({ 'data-when': 'ahead' }, { backgroundColor: '#c08050' }), 'still to come')}
+          {written.length > 0 && <span className="italic">{written.some((day) => shown.get(day) === pictures.get(day)) ? 'Your picture from the day, or an old painting where there was none' : 'An old painting for each day you wrote'}</span>}
         </div>
-        <p data-wrap-credit className="m-0 mt-[0.45em] text-[0.8em] leading-[1.35] italic" style={{ color: 'var(--wp-quiet)', paddingLeft: 'var(--dr-left)' }}>Showing through the days you wrote: {painting.title}</p>
       </motion.div>
     </Page>
   )
-}
-function OwnFrame({ src, title }: { src: string; title: string }): React.JSX.Element {
-  const focus = useFaceFocus(src, 1.55)
-  return <img src={src} alt={title} draggable={false} decoding="async" className="absolute inset-0 size-full object-cover" style={{ objectPosition: focus }} />
 }
 
 /* ------------------------------------------------------------------ A thought in the hand, over a drawing */
 
 /**
- * The app's own pen drawings that have a sky to set a sun in (assets/drawings). `ink`: how dark a mark must be to print,
- * and how fast it fills in, over each sheet's own paper tone. `night`: the same in light ink on dark stock, where a wash
- * drawing reads as a photograph's negative, so it has none and is not printed there. `sun`: where it stands and how big;
- * `view`: the part shown, both in hundredths of the drawing's own width.
+ * Thomas Bewick's wood engravings (assets/drawings/bewick), cut to ink on nothing. `body`: the whole of what is drawn,
+ * filled, so the sun is hidden by the land it goes down behind, and the dark look can print the land light first and its
+ * lines dark over it, its lights and shades as Bewick cut them. `sun`: where it stands and how big, in the print's own
+ * pixels; `sea`: the line it goes down behind where the sky is cut too, so the body cannot hide it.
  */
-const DRAWINGS = [
-  { src: ruinsOnAHill, box: [100, 58], view: [4, 8, 92, 48], ink: [0.76, 3.2], night: null, sun: [25, 27, 8] },
-  { src: ruinsByABridge, box: [100, 68], view: [3, 16, 94, 49], ink: [0.56, 3.4], night: [0.56, 3.4], sun: [47, 37, 7.5] },
-  { src: mountainLake, box: [100, 58], view: [3, 8, 94, 48], ink: [0.82, 5], night: [0.75, 4.4], sun: [58, 21, 6.5] },
-  { src: treesByAFence, box: [100, 143], view: [3, 84, 94, 56], ink: [0.86, 4.2], night: [0.86, 4.2], sun: [82, 102, 9] }
-] as const
+const PRINTS: { src: string; body: string; box: [number, number]; sun: [number, number, number]; sea?: number; /** Its figures stand on a bare sky: on dark stock they would be lost in it, so it is not printed there. */ sky?: true }[] = [
+  { src: mill, body: millBody, box: [600, 390], sun: [462, 138, 52] },
+  { src: goats, body: goatsBody, box: [600, 468], sun: [452, 218, 56], sky: true },
+  { src: rowing, body: rowingBody, box: [600, 384], sun: [452, 52, 46] },
+  { src: rock, body: rockBody, box: [600, 352], sun: [410, 195, 46], sea: 195 }
+]
 /** Long fibres lying in the sheet (the owner's picture 4), drawn once and kept. */
 const FIBRE = ((): string => {
   let seed = 11
@@ -352,34 +354,31 @@ const FIBRE = ((): string => {
   return svgUrl(`<svg xmlns='http://www.w3.org/2000/svg' width='620' height='620'><g fill='none' stroke='#9a7d52'>${strands}</g></svg>`)
 })()
 
-/** A museum drawing printed in the page's one ink: its paper dropped out, its lines kept, fading at its edges, and its sun laid in flat under them. */
-function PenDrawing({ seed }: { seed: string }): React.JSX.Element {
+/** One of them printed on the page in its one ink, the sun laid flat behind the land. */
+function Vignette({ seed }: { seed: string }): React.JSX.Element {
   const id = useId().replace(/:/g, '')
-  const night = useSurface() === 'dark'
-  const set = DRAWINGS.filter((each) => !night || each.night)
+  const dark = useSurface() === 'dark'
+  const set = PRINTS.filter((each) => !dark || !each.sky)
   const one = set[hashOf(seed) % set.length]
-  const [dark, gain] = (night && one.night) || one.ink
   const [w, h] = one.box
-  const [vx, vy, vw, vh] = one.view
   const [x, y, r] = one.sun
+  // A picture's shape filled with one ink: on dark stock the land is printed light, then its lines in the stock's own dark.
+  const inked = (name: string, color: string): React.JSX.Element => <filter id={`${name}${id}`} x="0" y="0" width="100%" height="100%"><feFlood style={{ floodColor: color }} /><feComposite in2="SourceAlpha" operator="in" /></filter>
+  const sun = <circle data-thought-colour cx={x} cy={y} r={r} fill={WASH.ochre} fillOpacity={one.sea ? 0.85 : 0.95} mask={one.sea ? undefined : `url(#sky${id})`} clipPath={one.sea ? `url(#sea${id})` : undefined} />
   return (
     <div className="dr-drawing" data-thought-drawing aria-hidden>
-      <svg viewBox={one.view.join(' ')} preserveAspectRatio="xMidYMax meet" className="absolute inset-0 size-full">
+      <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="xMidYMax meet" className="absolute inset-0 size-full" style={{ overflow: 'visible' }}>
         <defs>
-          {/* Ink where the sheet is darker than its own paper, none where it is not. */}
-          <filter id={`ink${id}`} colorInterpolationFilters="sRGB" x="0" y="0" width="100%" height="100%">
-            <feColorMatrix type="matrix" values={`0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  ${-0.3 * gain} ${-0.59 * gain} ${-0.11 * gain} 0 ${dark * gain}`} result="line" />
-            <feFlood style={{ floodColor: 'var(--wp-ink)' }} />
-            <feComposite in2="line" operator="in" />
-          </filter>
-          <filter id={`flat${id}`} x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.5" numOctaves="3" seed="8" /><feDisplacementMap in="SourceGraphic" scale="0.7" /></filter>
-          <radialGradient id={`edge${id}`}><stop offset="0.78" stopColor="#fff" /><stop offset="1" stopColor="#000" /></radialGradient>
-          <mask id={`fade${id}`}><rect x={vx} y={vy} width={vw} height={vh} fill={`url(#edge${id})`} /></mask>
+          {inked('land', '#e9dfc8')}
+          {inked('line', dark ? '#211c18' : 'var(--wp-ink)')}
+          {inked('cut', '#000')}
+          <mask id={`sky${id}`} maskUnits="userSpaceOnUse" x={-r} y={-r} width={w + 2 * r} height={h + r}><rect x={-r} y={-r} width={w + 2 * r} height={h + r} fill="#fff" /><image href={one.body} width={w} height={h} filter={`url(#cut${id})`} /></mask>
+          {one.sea && <clipPath id={`sea${id}`}><rect width={w} height={one.sea} /></clipPath>}
         </defs>
-        <circle data-thought-colour cx={x} cy={y} r={r} fill={WASH.ochre} fillOpacity="0.78" filter={`url(#flat${id})`} />
-        <g mask={`url(#fade${id})`}>
-          <image href={one.src} width={w} height={h} preserveAspectRatio="xMidYMid slice" filter={`url(#ink${id})`} />
-        </g>
+        {!one.sea && sun}
+        {dark && <image href={one.body} width={w} height={h} filter={`url(#land${id})`} />}
+        {one.sea && sun}
+        <image href={one.src} width={w} height={h} filter={`url(#line${id})`} />
       </svg>
     </div>
   )
@@ -396,8 +395,8 @@ export function ThoughtOverDrawing({ thought, when, note }: { thought: { text: s
   return (
     <Page object="thought" a="1.6fr" b="1fr" words={<div className="dr-thought h-full">
       <div data-wrap-card-note className="pt-[0.5em] text-center" style={{ fontSize: `calc(${handSize(text.length)} * var(--dr-big, 1))`, lineHeight: 1.16 }}><Hand text={clip(text, 420)} /></div>
-      <PenDrawing seed={passage} />
-      {source && <div data-thought-source className="-mt-[0.6em] self-end pr-[6%]" style={{ fontSize: '1.45em', lineHeight: 1.2 }}><Hand text={clip(source, 40)} /></div>}
+      <Vignette seed={passage} />
+      {source && <div data-thought-source className="mt-[0.15em] self-end pr-[6%]" style={{ fontSize: '1.45em', lineHeight: 1.2 }}><Hand text={clip(source, 40)} /></div>}
     </div>}>
       <div className="relative flex flex-col justify-center">
         <figure data-wrap-margin-papers className="m-0">
@@ -414,13 +413,12 @@ export function ThoughtOverDrawing({ thought, when, note }: { thought: { text: s
 
 /* ------------------------------------------------------------------ Faces round a word */
 
-/** Old paintings with people in them, for people to stand before: the sandbox's own, credited as its SOURCES.txt does. */
+/** Old paintings of people at peace, for the people someone met to stand before: chosen by hand, never a death, a battle or distress, and never one large face, which the word would cross. The sandbox's own, credited as its SOURCES.txt does. */
 const PEOPLED = [
-  { src: babel, title: 'The Tower of Babel, Pieter Bruegel the Elder, 1563' },
-  { src: ginevra, title: 'Ginevra de’ Benci, Leonardo da Vinci, c. 1474' },
-  { src: medusa, title: 'The Raft of the Medusa, Théodore Géricault, 1819' },
-  { src: simonetta, title: 'Portrait of a Lady, Sandro Botticelli, c. 1480' },
-  { src: pompeii, title: 'The Last Day of Pompeii, Karl Bryullov, 1833' }
+  { src: homer, title: 'The Apotheosis of Homer, Jean-Auguste-Dominique Ingres, 1827' },
+  { src: tribute, title: 'The Tribute Money, Masaccio, c. 1425' },
+  { src: primavera, title: 'Primavera, Sandro Botticelli, c. 1480' },
+  { src: annunciation, title: 'Annunciation, Leonardo da Vinci, c. 1472' }
 ]
 export type Met = { name: string; how: string; /** A person, with a face; a work has its first letter. */ face: boolean }
 /** Seconds a painting stays before the next comes through it, and seconds for the faces to go once round. */
@@ -482,7 +480,7 @@ export function FacesRound({ word, people, more, seed }: { word: string; people:
   return (
     <div ref={plate} className="dr-plate dr-ring" data-wrap-faces={n} style={{ minHeight: '20em' }}>
       {set.map((one, i) => <img key={one.src} src={one.src} alt="" draggable={false} decoding="async" style={{ objectPosition: '50% 25%', filter: 'brightness(0.66) saturate(0.85)', opacity: i === hung ? 1 : 0, transition: 'opacity 2.6s cubic-bezier(0.42, 0, 0.58, 1)' }} />)}
-      <span aria-hidden className="absolute inset-0" style={{ background: 'radial-gradient(ellipse 75% 75% at 50% 46%, transparent 40%, rgb(14 9 5 / 0.5))' }} />
+      <span aria-hidden className="absolute inset-0" style={{ background: 'radial-gradient(ellipse 46% 40% at 50% 50%, rgb(14 9 5 / 0.62), rgb(14 9 5 / 0.4) 45%, transparent), radial-gradient(ellipse 75% 75% at 50% 46%, transparent 50%, rgb(14 9 5 / 0.45))' }} />
       {room.w > 0 && people.map((one, i) => (
         <button key={one.name} type="button" ref={(node) => void (nodes.current[i] = node)} data-series-met={one.name} data-up={lit === i ? '' : undefined} aria-label={`${one.name}: ${one.how}`} style={{ width: size, height: size, margin: -size / 2 }}
           onPointerEnter={() => hush(i)} onPointerLeave={() => hush(null)} onFocus={() => hush(i)} onBlur={() => hush(null)} onClick={() => hush(i)}>
@@ -494,9 +492,9 @@ export function FacesRound({ word, people, more, seed }: { word: string; people:
           <span className="dr-name" style={{ fontFamily: TYPE.label }}>{clip(one.name, 34)}</span>
         </button>
       ))}
-      <div data-wrap-faces-word className="dr-pill" style={{ maxWidth: Math.max(130, 2 * (rx - size / 2) - 10), fontFamily: TYPE.label }}>
-        {who ? <span className="block text-balance"><b className="block text-[1em] leading-[1.25] font-semibold">{who.name}</b><span className="mt-[0.15em] block text-[0.82em] leading-[1.35]">{who.how}</span></span>
-          : <span className="text-[1.25em] leading-[1.2] font-medium">{word}</span>}
+      <div data-wrap-faces-word className="dr-word" style={{ width: Math.max(130, 2 * (rx - size / 2) - 10) }}>
+        {who ? <><span className="block text-balance" style={{ fontFamily: TYPE.display, fontSize: '1.9em', lineHeight: 1.05 }}>{who.name}</span><span className="mt-[0.35em] block text-balance text-[0.95em] leading-[1.35]">{who.how}</span></>
+          : <span className="block text-balance" style={{ fontFamily: TYPE.display, fontSize: word.length > 12 ? '2.6em' : '3.4em', lineHeight: 1 }}>{word}</span>}
       </div>
       <p data-wrap-credit className="dr-credit">{set[hung].title}</p>
       {more > 0 && <p className="dr-credit" style={{ left: 'auto', right: '0.9em', fontStyle: 'normal', fontFamily: TYPE.label }}>and {num(more)} more</p>}

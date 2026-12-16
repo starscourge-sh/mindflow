@@ -26,9 +26,9 @@
 .dr-sheen { inset: 1%; pointer-events: none; background: radial-gradient(circle at 24% 16%, rgb(255 252 240 / 0.5), transparent 46%), radial-gradient(circle at 82% 90%, rgb(50 32 10 / 0.3), transparent 52%); mix-blend-mode: soft-light; }
 /* A chip of film under its window: a button, a hair larger than the hole it is seen through. */
 .dr-chip { position: absolute; left: 50%; top: 50%; width: 21%; height: 18.8%; margin: -9.4% 0 0 -10.5%; padding: 0; border: 0; overflow: hidden; background: none; cursor: pointer; outline: none; }
-.dr-chip img { display: block; width: 100%; height: 100%; object-fit: cover; filter: saturate(0.86) contrast(1.04) brightness(0.9); transition: filter 260ms cubic-bezier(0.42, 0, 0.58, 1); }
-.dr-chip:is([data-up], :hover, :focus-visible) img { filter: saturate(1.06) contrast(1.04) brightness(1.06); }
-.dr-chip::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 78% 78% at 50% 50%, transparent 58%, rgb(12 6 0 / 0.5)); }
+.dr-chip img { display: block; width: 100%; height: 100%; object-fit: cover; filter: saturate(0.92) brightness(1.06); transition: filter 260ms cubic-bezier(0.42, 0, 0.58, 1); }
+.dr-chip:is([data-up], :hover, :focus-visible) img { filter: saturate(1.06) brightness(1.16); }
+.dr-chip::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 78% 78% at 50% 50%, transparent 66%, rgb(12 6 0 / 0.38)); }
 
 /* The days beside it: one line each, the one at the top of the reel standing out. */
 .dr-days { list-style: none; margin: 1em 0 0; padding: 0; display: flex; flex-direction: column; }
@@ -40,23 +40,16 @@ button.dr-day { cursor: pointer; }
 /* ---- Film: burnt orange stock with its holes punched through it, stained, a lighter bloom round some of the holes. */
 .dr-film-days { display: flex; flex-direction: column; justify-content: center; }
 .dr-film { position: relative; padding: 0.86em 0.5em; filter: drop-shadow(1px 1px 1px rgb(30 16 4 / 0.4)) drop-shadow(2px 5px 6px rgb(30 16 4 / 0.28)); }
-.dr-film > i { position: absolute; inset: 0; background-color: #74350f; background-repeat: repeat-x, repeat-x, no-repeat, repeat, no-repeat; background-size: 12em 0.86em, 12em 0.86em, 100% 100%, 520px 130px, 100% 100%; background-position: var(--dr-phase) top, var(--dr-phase) bottom, 0 0, var(--dr-phase) 0, 0 0; background-blend-mode: screen, screen, normal, soft-light, normal; -webkit-mask-repeat: repeat-x, repeat-x, no-repeat; mask-repeat: repeat-x, repeat-x, no-repeat; mask-size: 12em 0.86em, 12em 0.86em, 100% calc(100% - 1.68em); mask-position: var(--dr-phase) top, var(--dr-phase) bottom, 0 50%; }
-.dr-gates { position: relative; display: grid; gap: 0.3em; }
+.dr-film > i { position: absolute; inset: 0; background-color: #74350f; background-repeat: repeat-x, repeat-x, no-repeat, repeat; background-size: 12em 0.86em, 12em 0.86em, 100% 100%, 520px 130px; background-position: var(--dr-phase) top, var(--dr-phase) bottom, 0 0, var(--dr-phase) 0; background-blend-mode: screen, screen, normal, soft-light; -webkit-mask-repeat: repeat-x, repeat-x, no-repeat; mask-repeat: repeat-x, repeat-x, no-repeat; mask-size: 12em 0.86em, 12em 0.86em, 100% calc(100% - 1.68em); mask-position: var(--dr-phase) top, var(--dr-phase) bottom, 0 50%; }
+.dr-gates { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.3em; }
+.dr-gate > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .dr-gate { position: relative; display: block; overflow: hidden; border-radius: 0.34em; corner-shape: round; background-color: #1d0f07; }
 .dr-gate[data-written]::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0.5em rgb(60 22 0 / 0.75), inset 0 0 0 1px rgb(255 190 110 / 0.28); background: linear-gradient(rgb(200 110 30 / 0.12), rgb(120 50 5 / 0.16)); pointer-events: none; }
 /* Still to come: stock not run through the camera yet, struck through, with no picture and no dark gate. */
 .dr-gate[data-when='ahead'] { background-color: rgb(236 160 88 / 0.34); background-image: repeating-linear-gradient(135deg, rgb(40 16 2 / 0.4) 0 1px, transparent 1px 5px); }
 .dr-gate[data-when='today'] { box-shadow: 0 0 0 1.5px #fff3dc; }
-.dr-year .dr-film { padding: 0.6em 0.4em; }
-.dr-year .dr-film > i { background-size: 9em 0.6em, 9em 0.6em, 100% 100%, 520px 130px, 100% 100%; mask-size: 9em 0.6em, 9em 0.6em, 100% calc(100% - 1.16em); }
-.dr-year .dr-gates { gap: 2px; }
-.dr-year .dr-gate { border-radius: 2px; }
-.dr-year .dr-gate[data-written]::after { box-shadow: inset 0 0 3px rgb(60 22 0 / 0.6); background: rgb(255 178 96 / 0.2); }
-/* Frames this small are seen lit from behind, so a dark painting's days never pass for dark frames. */
-.dr-year .dr-gate[data-written] { filter: brightness(1.5) saturate(1.15); }
-.dr-year .dr-gate[data-run]::before { content: ''; position: absolute; z-index: 1; inset: auto 0 0; height: 3px; background: #fff0cf; }
 
-/* ---- A thought in the hand, over a pen drawing. */
+/* ---- A thought in the hand, over a wood engraving. */
 .dr-fibre { position: absolute; inset: -12% -8% -10% -6%; pointer-events: none; background-size: 620px; opacity: 0.7; mix-blend-mode: multiply; }
 [data-dark] .dr-fibre { mix-blend-mode: screen; opacity: 0.16; }
 .dr-thought { display: flex; flex-direction: column; align-items: center; }
@@ -69,7 +62,7 @@ button.dr-day { cursor: pointer; }
 .dr-face { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; corner-shape: round; background: rgb(22 17 13 / 0.62); box-shadow: 2px 5px 10px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 245 225 / 0.1); transition: background-color 260ms cubic-bezier(0.42, 0, 0.58, 1); }
 .dr-ring button:is(:hover, :focus-visible, [data-up]) .dr-face { background: rgb(250 240 220 / 0.92); }
 .dr-name { position: absolute; left: 50%; top: 50%; width: 9.5em; margin-left: -4.75em; text-align: center; font-size: 0.8em; font-weight: 600; line-height: 1.12; text-wrap: balance; color: #fdf8ec; text-shadow: 0 1px 2px rgb(0 0 0 / 0.95), 0 0 6px rgb(0 0 0 / 0.85); }
-.dr-pill { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; place-items: center; min-height: 2.9em; padding: 0.55em 1.5em; border-radius: 1.5em; background: rgb(38 31 25 / 0.86); color: #fdf8ec; text-align: center; pointer-events: none; }
+.dr-word { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #fdf8ec; text-align: center; text-shadow: 0 1px 2px rgb(0 0 0 / 0.75), 0 0 14px rgb(0 0 0 / 0.6); pointer-events: none; }
 
 /* A tall page (the narrow window): the object over its words, as wide as the page. */
 @container (max-aspect-ratio: 1 / 1) {

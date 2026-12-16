@@ -409,9 +409,9 @@ const dayByDayCheck = (said, one) => {
   check(`${said}: “Day by day” names every mark it shows in words, and only those; today and the days to come never look like a day gone by`, !!one && !one.unnamed.length && !one.extra.length && !one.alike.length, one ? `on show: ${one.shown.join(', ')}; not named: ${JSON.stringify(one.unnamed)}; named, not on show: ${JSON.stringify(one.extra)}; drawn as a day gone by: ${JSON.stringify(one.alike.slice(0, 6))}` : '')
 }
 
-// The year's small day squares (the journal's strip of months, the days page's twelve strips of film), too small to
+// The year's small day squares (the journal's strip of months, the days page's twelve small months), too small to
 // carry a date: today, and a day still to come, are never drawn as a day gone by is, and the words under the squares
-// name both. A square's day is read from the square (its own mark, else its hover title).
+// name both. A square's day is read from the square (its own mark, else its hover title, else its place in its month).
 const yearDays = () => h.evaluate(() => {
   const pad = (n) => String(n).padStart(2, '0')
   const now = new Date()
@@ -432,15 +432,18 @@ const yearDays = () => h.evaluate(() => {
     const said = /^(\d+) (\w+)/.exec(el.title) ?? []
     return [el.getAttribute('data-year-day') ?? `${now.getFullYear()}-${pad(MONTHS.indexOf(said[2]) + 1)}-${pad(Number(said[1]))}`, el]
   }))
-  const film = document.querySelector('[data-wrap-room] [data-wrap-film-days="year"]')
-  if (film) read('the days page’s twelve strips', film, [...film.querySelectorAll('[data-film-day]')].map((el) => [el.getAttribute('data-film-day'), el]))
+  const almanac = document.querySelector('[data-wrap-room] [data-wrap-almanac]')
+  const months = almanac ? [...almanac.querySelectorAll('.grid-cols-7')] : []
+  if (months.length === 12) read('the days page’s twelve months', almanac, months.flatMap((month, m) => [...month.querySelectorAll('.aspect-square')].map((el, d) => [el.getAttribute('data-year-day') ?? `${now.getFullYear()}-${pad(m + 1)}-${pad(d + 1)}`, el])))
   return out
 })
 
 // Three pages are the objects in the owner's pictures of 16 Dec ("barely anything is noticeabley different"), used as an
 // everyday reader uses them. A week's days: a reel with a window for each day written, and no other, which a day pointed
-// at in the list turns to its top. A month's or a year's: a frame of film a day, as many exposed as the page says in
-// figures. A thought: your line larger than the passage it answers, over a drawing it never runs into. Who you met: faces
+// at in the list turns to its top. A month's: a frame of film a day, as many exposed as the page says in
+// figures, each with a whole picture (the small paintings can run out, so twelve must differ, not all); a year's: its
+// twelve small months (yearDays). A thought: your line larger than the passage it answers, over a drawing it never runs
+// into. Who you met: faces
 // standing clear of each other round the word, which says who one is when pointed at, and the span again when left.
 const objects = async (kind, said) => {
   if (kind === 'days' && await h.locator('[data-wrap-room] [data-series-reel]').count()) {
@@ -456,13 +459,14 @@ const objects = async (kind, said) => {
       return { day, top: chip ? Math.abs(middle(chip).x - disc.x) < 6 && middle(chip).y < disc.y : null }
     })
     check(`${said}: the week is a reel with a window for each day written, and a day pointed at comes to its top`, windows[0] > 0 && windows[0] === windows[1] && turned.top !== false && !!turned.day && (n < 2 || turned.day === await rows.nth(1).evaluate((one) => one.parentElement.getAttribute('data-reel-day'))), JSON.stringify({ windows, turned }))
-  } else if (kind === 'days') {
+  } else if (kind === 'days' && !await h.locator('[data-wrap-room] [data-wrap-almanac]').count()) {
     const film = await h.evaluate(() => {
       const box = document.querySelector('[data-wrap-room] [data-wrap-film-days]')
       const figure = box?.closest('[data-digest-object]').querySelector('.dr-words')?.innerText.match(/\n\s*(\d+)\b/)?.[1]
-      return box && { frames: box.querySelectorAll('[data-film-day]').length, exposed: box.querySelectorAll('[data-film-day][data-written]').length, figure: Number(figure) }
+const shown = box && [...box.querySelectorAll('[data-film-day][data-written] [data-day-picture]')].filter((one) => one.naturalWidth > 0)
+      return box && { frames: box.querySelectorAll('[data-film-day]').length, exposed: box.querySelectorAll('[data-film-day][data-written]').length, pictures: shown.length, different: new Set(shown.map((one) => one.currentSrc)).size, figure: Number(figure) }
     })
-    check(`${said}: the days are frames of film, one a day, as many exposed as the page's figure says`, !!film && film.frames >= 28 && film.exposed === film.figure, JSON.stringify(film))
+    check(`${said}: the days are frames of film, one a day, as many exposed as the page's figure says, each with a whole picture, not one repeated`, !!film && film.frames >= 28 && film.exposed === film.figure && film.pictures === film.exposed && film.different >= Math.min(film.exposed, 12), JSON.stringify(film))
   }
   if (kind === 'thought') {
     const page = await h.evaluate(() => {

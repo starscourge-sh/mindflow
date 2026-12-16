@@ -181,6 +181,28 @@ export const paintingFor = (seed: string, painter?: string | null): { src: strin
   const credit = paintingCredit(one.name)
   return { src: one.src, title: credit ?? one.name, credit }
 }
+/**
+ * The same paintings small (assets/scenery-small), for a window or a frame a thumb wide: only those whose middle, cut to
+ * such a frame, holds strong light and dark (its tones spread 0.17 or more, its middle tone between 0.29 and 0.72), so
+ * none reads as an empty frame. One painting a day while they last, none used elsewhere in the digest.
+ */
+const SMALL = Object.entries(import.meta.glob('../../assets/scenery-small/*.webp', { eager: true, import: 'default' }) as Record<string, string>)
+  .map(([path, src]) => ({ src, name: path.replace(/^.*\//, '').replace(/\.webp$/, '') }))
+export const sceneFor = (day: string): { src: string; title: string } => {
+  const key = `day:${day}`
+  let one = given.get(key)
+  if (!one) {
+    const elsewhere = new Set([...given].filter(([seed]) => !seed.startsWith('day:')).map(([, each]) => each.name))
+    const days = [...given].filter(([seed]) => seed.startsWith('day:')).map(([, each]) => each.name)
+    const start = hashOf(day.slice(0, 7)) % SMALL.length
+    const free = SMALL.map((_, i) => SMALL[(start + i) % SMALL.length]).filter((each) => !elsewhere.has(each.name))
+    // Every one hung already: the one seen least, and longest ago.
+    const times = (name: string): number => days.filter((each) => each === name).length
+    one = [...(free.length ? free : SMALL)].sort((a, b) => times(a.name) - times(b.name) || days.lastIndexOf(a.name) - days.lastIndexOf(b.name))[0]
+    given.set(key, one)
+  }
+  return { src: one.src, title: paintingCredit(one.name) ?? one.name }
+}
 /** A long tag set on two lines, broken at the hyphen or space nearest its middle (the hyphen kept on the first). */
 const splitName = (name: string): string[] => {
   const cuts = [...name.matchAll(/[-\s_/]/g)].map((one) => one.index!)
