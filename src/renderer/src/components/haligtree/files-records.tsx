@@ -3,6 +3,7 @@ import type { Media } from '../../../../main/media'
 import { bytes } from './unused-files'
 import { clock, soundTitle } from './sound-player'
 import { Cassette } from './cassette'
+import { placeOf } from '@/lib/media-opened'
 import './files-records.css'
 
 /**
@@ -53,13 +54,16 @@ export function Tape({ one, playing = false, played, front = false, size = 'larg
 }): React.JSX.Element {
   const name = tapeName(one)
   const day = one.at ? DAY.format(new Date(one.at)) : ''
-  const length = one.seconds ? clock(one.seconds) : ''
+  // Its length as the list has it, else as this Mac learnt it when its sound was first read (media-opened.ts): a new
+  // recording's length is not in the list yet, and every such tape was drawn equally full, a 3 s one as a 6 s one.
+  const seconds = placeOf(one)?.seconds ?? one.seconds
+  const length = seconds ? clock(seconds) : ''
   const kind = /\.([a-z0-9]{2,5})$/i.exec(one.src)?.[1].toUpperCase()
   const kept = one.uses[0]?.title
   const notes = [[one.size ? bytes(one.size) : '', kind].filter(Boolean).join(' · '), kept && kept !== name ? `Kept in “${kept}”` : ''].filter(Boolean)
   return (
     <span data-tape="" data-tone={hashOf(one.src) % 3} data-playing={playing || undefined} data-front={front || undefined} data-size={size} className={`files-tape ${className}`} style={style}>
-      <Cassette title={name} stamp={one.at ? WEEKDAY.format(new Date(one.at)) : undefined} day={day} length={length} notes={notes} seed={one.src} words={size === 'large'} fill={fullness(one.seconds)} seconds={one.seconds} turning={playing} played={played}
+      <Cassette title={name} stamp={one.at ? WEEKDAY.format(new Date(one.at)) : undefined} day={day} length={length} notes={notes} seed={one.src} words={size === 'large'} fill={fullness(seconds)} seconds={seconds} turning={playing} played={played}
         label={[`${name}, a recording`, day, length].filter(Boolean).join(', ')} className={one.private ? 'private-text' : ''} />
     </span>
   )
