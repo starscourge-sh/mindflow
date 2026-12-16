@@ -13,7 +13,7 @@ import iconGold from '@/assets/app-icon/gold.png'
 import { WorkdaySample } from './week-fit'
 import { lengthSaid } from '../../../../main/day-load'
 import { Children, createContext, isValidElement, useContext, useDeferredValue, useEffect, useRef, useState, type ReactNode } from 'react'
-import { useStepped } from '@/lib/nav'
+import { useNav, useStepped } from '@/lib/nav'
 import { PACKS, SCAPES, TICKS, scapeSample, type Scape, chime, click, setVolume, soundOn, step, tickSample, type PackName, type TickSound } from '@/lib/sound'
 import { NOTE_FONTS } from '@/lib/editor-setup'
 import { CalendarDays, Check, ChevronDown, FlaskConical, FolderPlus, Image as ImageIcon, Keyboard, Pin, Play, Plus, RotateCcw, Shuffle, Star, type LucideIcon } from 'lucide-react'
@@ -598,6 +598,9 @@ function FoldersFollowSample({ on }: { on: boolean }): React.JSX.Element {
   )
 }
 
+/** Where a thing asked for by name is in Settings: its section, and its row there ('' for the section's top). */
+export const settingsPlace = (asked?: string): [section: string, row: string] | null => (asked === 'reader-card' || asked?.startsWith('book') ? ['Your book', ''] : asked === 'goals-home' ? ['What comes back to you', 'Goals on Home'] : asked === 'come-back' ? ['What comes back to you', 'Gems'] : asked === 'start-fresh' ? ['Your book', 'Archive almost everything'] : asked === 'selection-bar' ? ['Appearance', 'Buttons'] : asked === 'long-names' ? ['Writing', 'Name long notes for me'] : asked === 'recording-names' ? ['Review', 'Hal AI'] : null)
+
 export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from ⌘K's “Your reader card”: its section, and the card brought into view. 'book:<id>' and 'book-rename:<id>', from a book's own menu: “Your book”, with that book's row in view and, to rename it, its name ready to type. */ focus?: string; nonce?: number } = {}): React.JSX.Element {
   const settings = useLive(haligtree.settings, null as Settings | null)
   // What “Step away in meetings” sees this moment, said under its row as it changes.
@@ -614,7 +617,12 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
     setColumn(element)
   }).current
   // One section at a time. Its section outlives a reload, but Settings left and opened again starts on "Your book".
+  // Asked for at one of its rows, it opens on that row's section at once: opened on "Your book" and moved there after,
+  // ⌘[ came back to a "Your book" never visited (the owner, 16 Dec). The step says which (home's `landing`).
+  const onStep = useNav()?.here
+  const stepOn = onStep?.id === 'settings' ? onStep.tab : undefined
   const [section, setSectionState] = useState(() => {
+    if (SECTIONS.some((one) => one.title === stepOn)) return stepOn!
     try {
       const kept = localStorage.getItem('settings:section')
       return SECTIONS.some((one) => one.title === kept) ? kept! : SECTIONS[0].title
@@ -693,8 +701,9 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
   // Asked for the reader card or a book, or for what Home shows of your goals: its section, with no search hiding
   // it, and for the goals the row brought into view.
   useEffect(() => {
-    const row = asked === 'reader-card' || asked?.startsWith('book') ? ['Your book', ''] : asked === 'goals-home' ? ['What comes back to you', 'Goals on Home'] : asked === 'come-back' ? ['What comes back to you', 'Gems'] : asked === 'start-fresh' ? ['Your book', 'Archive almost everything'] : asked === 'selection-bar' ? ['Appearance', 'Buttons'] : asked === 'long-names' ? ['Writing', 'Name long notes for me'] : asked === 'recording-names' ? ['Review', 'Hal AI'] : null
-    if (!row) return
+    const row = settingsPlace(asked)
+    // Come back to after another section was picked: that one, as the step says, not the row first asked for.
+    if (!row || (stepOn && stepOn !== row[0])) return
     setQuery('')
     setSection(row[0])
     if (!row[1]) return

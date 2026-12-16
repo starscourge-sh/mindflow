@@ -6,6 +6,7 @@ import { detailsShown, showDetails } from '@/lib/reading'
 import { deskAwayAction, useDeskAway } from '@/lib/desk-away'
 import { heroBack, heroing } from '@/lib/hero'
 import { CardAt, CarriedCard, DropWell, RoomAt } from '@/components/haligtree/carry'
+import { FavoritesPanel, keepPinOrder, PinPlace, usePinRoom } from '@/components/haligtree/side-favorites'
 import { useRemindersInStep } from '@/lib/reminders'
 import { useBackLine } from '@/lib/back-line'
 import { toolTakes } from '@/lib/tool-keys'
@@ -56,7 +57,7 @@ import { QueueReader, QueueView } from './components/haligtree/queue-view'
 import { useQueue } from './lib/reading-queue'
 import { ReviewArea, reviewPlaceName } from './components/haligtree/review-area'
 import { SHELVES } from './components/haligtree/files-shelves'
-import { ExportPreview, SettingsView } from './components/haligtree/settings-view'
+import { ExportPreview, SettingsView, settingsPlace } from './components/haligtree/settings-view'
 import { WordNetSheet } from './components/haligtree/word-net'
 import { StatsView } from './components/haligtree/stats-view'
 import { PracticesView } from './components/haligtree/practices-view'
@@ -350,7 +351,10 @@ function landing(view: View): View {
   if (view.id === 'whatsnew') return { ...view, id: 'powers', tab: WHATS_NEW }
   // The Matrix's own page is Tasks' All tab as the matrix (G Q, ⌘K and an old tab land there).
   if (view.id === 'matrix') return (matrixOnAll(), { ...view, id: 'alltasks' })
-  return view
+  // Asked for at a place inside it, a page's step says that place from the start: found by the page once open, it was a
+  // second step, and Back stopped at a place never visited (the owner, 16 Dec, from the Feed's “What comes back…”).
+  const inside = view.tab || !view.focus ? undefined : view.id === 'settings' ? settingsPlace(view.focus)?.[0] : view.id === 'feed' && view.focus === ':liked' ? 'liked' : view.id === 'review' ? /^:(decks|cards|today)$/.exec(view.focus)?.[1] : undefined
+  return inside ? { ...view, tab: inside } : view
 }
 /** Pages that hold one note open beside their list, its id as the step's focus. */
 /** Words selected in the note being written in: ⌘B is Bold for them, and the sidebar's anywhere else (a selection left in a note you have clicked away from counts for nothing). */
@@ -1538,6 +1542,18 @@ export function Home(): React.JSX.Element {
   const pinSaved = useOrder('pinOrder')
   const pinsUsual = useLive(haligtree.pins, [] as Pin[])
   const pins = useInOrder(pinsUsual, 'pinOrder', (pin) => `${pin.type}:${pin.id}`)
+  // Let go on Favorites: in the List, where the room opened (side-favorites.tsx); in the tree, at its top as ever.
+  const { room: pinRoom, hold: holdRoom } = usePinRoom()
+  const pinHere = useRef<(refs: { type: string; id: string }[]) => void>(() => undefined)
+  pinHere.current = (refs) => {
+    const ids = refs.map(({ type, id }) => `${type === 'capture' || type === 'question' || type === 'article' ? type : 'nugget'}:${id}`)
+    const rest = pins.map((pin) => `${pin.type}:${pin.id}`)
+    const at = document.querySelector('[data-pin-rooms]') ? pinRoom?.at ?? 0 : 0
+    holdRoom(refs.map((one) => one.id))
+    const order = [...rest.slice(0, at).filter((id) => !ids.includes(id)), ...ids, ...rest.slice(at).filter((id) => !ids.includes(id))]
+    if (at > 0 || pinSaved.length || rest.some((id) => ids.includes(id))) void keepPinOrder(order)
+    for (const { type, id } of refs) void pinFromSide(type, id)
+  }
   const fullMenu = useFullMenu()
   const everyFolder = useFolders()
   const everyProject = useProjects()
@@ -1651,13 +1667,11 @@ export function Home(): React.JSX.Element {
   // A note carried onto Pinned in the sidebar (split-drop.tsx).
   useEffect(() => {
     const onDrop = (event: Event): void => {
-      const { to, open: carried } = (event as CustomEvent<{ to: string; open: string }>).detail
-      const at = carried.indexOf(':')
-      const [type, id] = [carried.slice(0, at), carried.slice(at + 1)]
-      if (type === 'task' || !id) return void chime('nope')
+      const { refs } = (event as CustomEvent<{ refs: { type: string; id: string }[] }>).detail
       // Folded, Favorites opens to show it there: let go on a folded Favorites, the page went in out of sight and nothing
       // seemed to happen (the owner's book, 14 Dec), as opening a favourite unfolds it too.
-      if (to === 'pinned') (setPinsOpen(true), void pinFromSide(type, id))
+      setPinsOpen(true)
+      pinHere.current(refs)
     }
     window.addEventListener('haligtree:side-drop', onDrop)
     return () => window.removeEventListener('haligtree:side-drop', onDrop)
@@ -3334,9 +3348,7 @@ export function Home(): React.JSX.Element {
               const was = await showGroup(group.id, false)
               toast(showWords(group, true).said, () => void haligtree.setSettings({ sidebarGroupsOff: was }).then(() => chime('on')))
             }
-            const heading = (group: Place, open: boolean, fold: (open: boolean) => void, near?: string): React.JSX.Element =>
-              narrow ? <div key={group.id} className="mt-3" /> : (
-                <RowMenu key={group.id} items={() => [
+            const headMenu = (group: Place): RowItem[] => [
                   // Library is not one to switch off: its rows are, each, in Customize.
                   ...sectionMoves(group.id, sideOrder(settings?.sideSections)),
                   ...moveItems(settings, group),
@@ -3344,7 +3356,10 @@ export function Home(): React.JSX.Element {
                   // Recent is the top of everything you opened: the rest of it, its page, a line away.
                   ...(group.id === SIDE_GROUPS[1].id ? [{ label: 'Open the Recent page', hint: 'Everything you opened, newest first', run: () => setView({ id: 'recent' }) }] : []),
                   { label: 'Customize the sidebar…', hint: 'Choose and order the pages it shows', run: () => void setTimeout(() => setCustomizing(true), 120) }
-                ]}>
+            ]
+            const heading = (group: Place, open: boolean, fold: (open: boolean) => void, near?: string): React.JSX.Element =>
+              narrow ? <div key={group.id} className="mt-3" /> : (
+                <RowMenu key={group.id} items={() => headMenu(group)}>
                 <div data-side-heading={group.id} className="group/head relative mt-2.5 mb-0.5 flex min-h-6 items-center">
                   {(() => {
                     const button = (
@@ -3400,21 +3415,27 @@ export function Home(): React.JSX.Element {
                   <div className="min-h-0 overflow-hidden px-0.5"><DropWell icon={<Bookmark />} words="Add to Favorites" /></div>
                 </div>
               )
+              // In the List, a place to land before each row and after the last, the one under the hand open (side-favorites.tsx).
+              const pinPlace = (at: number): React.ReactNode => pinsListed && <PinPlace here={pinRoom?.at === at} held={!!pinRoom?.held.length} landed={!!pinRoom?.held.some((id) => pins.some((pin) => pin.id === id))} />
+              const pinsPanel = (body: React.JSX.Element): React.ReactNode => !pinsListed ? body : (
+                <FavoritesPanel open={pinsOpen || !favoritesDrawn} empty={!favoritesDrawn && !pinRoom?.held.length} count={pins.length + layouts.length + (powersPin ? 1 : 0)} onFold={() => (chime(pinsOpen ? 'tuck' : 'untuck'), setPinsOpen(!pinsOpen))}
+                  menu={(head) => <RowMenu items={() => headMenu(pinsGroup)}>{head}</RowMenu>}>{body}</FavoritesPanel>
+              )
               return (<>
               {/* Favorites, as Notion's: only there while something is, or while a note is carried to it: then a row-sized well
                   that says what letting go there does (pinWell), opening and closing as a glide. Its words were bare grey
                   text, "Favorites" twice over with the list's own heading under it (the owner, 13 Dec). Carried over, the whole of
                   Favorites, its heading and rows, lights as one place, as a folder and its rows do: only the well lit, it read as a
                   label (the owner, 13 Dec: "the drag to favoristes, just looks like... a label now a place"). */}
-              {pinsDrawn && !narrow && !favoritesDrawn && pins.length === 0 && layouts.length === 0 && (
+              {pinsDrawn && !narrow && !pinsListed && !favoritesDrawn && pins.length === 0 && layouts.length === 0 && (
                 <div data-side-drop="pinned" data-side-section="pinned" style={sectionAt('pinned')} className="rounded-md transition-[background-color,box-shadow] duration-80 data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_10%,transparent)] data-[queue-hot]:ring-1 data-[queue-hot]:ring-[color-mix(in_oklab,var(--tt-color-text-blue)_45%,transparent)]">{pinWell}</div>
               )}
-              {favoritesDrawn && (<div data-side-drop="pinned" data-side-section="pinned" style={sectionAt('pinned')} className="rounded-md transition-[background-color,box-shadow] duration-80 data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_10%,transparent)] data-[queue-hot]:ring-1 data-[queue-hot]:ring-[color-mix(in_oklab,var(--tt-color-text-blue)_45%,transparent)]">
+              {(favoritesDrawn || (pinsListed && pinsDrawn)) && (<div data-side-drop="pinned" data-side-section="pinned" data-pin-listed-side={pinsListed || undefined} style={sectionAt('pinned')} className={pinsListed ? 'pb-2' : "rounded-md transition-[background-color,box-shadow] duration-80 data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_10%,transparent)] data-[queue-hot]:ring-1 data-[queue-hot]:ring-[color-mix(in_oklab,var(--tt-color-text-blue)_45%,transparent)]"}>
                 {/* While a note is carried, the heading itself becomes the place, a well where its row was: nothing under the
                     pointer moves and the name is said once (a well added under the list pushed the sidebar down a row as the
                     carry began, and the rows aimed at moved away). */}
-                {!tab && (
-                  <div className={`mf-pin-head relative ${pinsListed ? 'mx-(--list-edge)' : ''}`}>
+                {!tab && !pinsListed && (
+                  <div className="mf-pin-head relative">
                     {heading(pinsGroup, pinsOpen, setPinsOpen)}
                     {!narrow && <div className="pointer-events-none invisible absolute inset-x-0 -top-0.5 bottom-0 opacity-0 transition-[opacity,visibility] duration-150 motion-reduce:transition-none [html[data-split-pin]_&]:visible [html[data-split-pin]_&]:opacity-100"><DropWell icon={<Bookmark />} words="Add to Favorites" className="my-0 h-full" /></div>}
                   </div>
@@ -3422,7 +3443,7 @@ export function Home(): React.JSX.Element {
                 {/* In the List look, Favorites is one of the List's groups: its heading over rows drawn as the List draws its pages, a
                     tile, the name and what it is, never a tree of small rows above a list of large ones (the owner, 16 Dec:
                     "maybe favorites should have its variant for this be a group"). */}
-                <Unfold open={pinsOpen || narrow}><Branches bare={narrow || !!tab || pinsListed} className={`flex flex-col gap-px ${narrow || tab ? '' : pinsListed ? 'mx-(--list-edge)' : 'ml-5'}`}>{[
+                {pinsPanel(<Unfold open={pinsOpen || narrow || (pinsListed && !favoritesDrawn)}><Branches bare={narrow || !!tab || pinsListed} className={`flex flex-col gap-px ${narrow || tab || pinsListed ? '' : 'ml-5'}`}>{[
                   // "What Haligtree can do", in Favorites for a newcomer until they take it out (Settings' powersPinned).
                   ...(powersPin ? [(
                     <RowMenu key="powers-pin" items={[
@@ -3438,7 +3459,7 @@ export function Home(): React.JSX.Element {
                             {/* The same icon as every place: its emoji under "Icons: Emoji", one colour with "Coloured icons" off. */}
                             {pinsListed ? <span data-row-mark="" className={ROW_TILE} style={tileTint()}><PlaceIcon place={PLACES.find((one) => one.id === 'powers')!} full /></span> : <PlaceIcon place={PLACES.find((one) => one.id === 'powers')!} full />}
                             {!narrow && (pinsListed
-                              ? <span className="min-w-0 flex-1 text-left"><Weighted on={light === 'place:powers'} className="block truncate text-foreground">What {APP_NAME} can do</Weighted><span className="block truncate text-meta text-muted-foreground">A tour of the app</span></span>
+                              ? <span className="min-w-0 flex-1 text-left"><Weighted on={light === 'place:powers'} className="grid text-foreground">What {APP_NAME} can do</Weighted><span className="block truncate text-meta text-muted-foreground">A tour of the app</span></span>
                               : <Weighted on={light === 'place:powers'} className="min-w-0 flex-1 truncate text-left">What {APP_NAME} can do</Weighted>)}
                           </button>
                         </Tip>
@@ -3450,7 +3471,7 @@ export function Home(): React.JSX.Element {
                       onUnpin={() => dropLayout(one.id, `Removed the split of ${one.views.map((view) => `${quoted(short(shownName(paneName(view).title)), 80)}`).join(' and ')} from Favorites`)} />
                   )),
                   // Pins drag into your own order too; carried off the sidebar, one still opens to the side.
-                  <SortableList key="pins" items={pins} keyOf={(pin) => `${pin.type}:${pin.id}`} onMove={narrow ? undefined : dropOrder('pinOrder', pinsUsual.map((pin) => `${pin.type}:${pin.id}`), (id) => pinsUsual.find((pin) => `${pin.type}:${pin.id}` === id)?.title || 'New note')}>{(items) => items.map((pin) => {
+                  <div key="pins" data-pin-rooms={pinsListed ? '' : undefined} className="flex flex-col gap-px"><SortableList items={pins} keyOf={(pin) => `${pin.type}:${pin.id}`} onMove={narrow ? undefined : dropOrder('pinOrder', pinsUsual.map((pin) => `${pin.type}:${pin.id}`), (id) => pinsUsual.find((pin) => `${pin.type}:${pin.id}` === id)?.title || 'New note')}>{(items) => items.map((pin, index) => {
                   const kind = CAPTURE_TYPES.find((type) => type.id === pin.kind) ?? CAPTURE_TYPES[0]
                   // Made as the menu opens (RowMenu), not with every row each time the window draws.
                   const menu = (): RowItem[] => {
@@ -3460,8 +3481,9 @@ export function Home(): React.JSX.Element {
                   }
                   return (
                     <SortableRow key={pin.id} id={`${pin.type}:${pin.id}`} grip={false} glide={`pin-${pin.id}`}>
+                    {pinPlace(index)}
                     <RowMenu items={menu}>
-                      <span className="flex min-w-0">
+                      <span data-pin-row="" className="flex min-w-0">
                       <Tip label={narrow ? pin.title || 'New note' : ''}>
                       <button
                         type="button"
@@ -3483,7 +3505,7 @@ export function Home(): React.JSX.Element {
                           ? <span data-row-mark="" className={ROW_TILE} style={tileTint(kind.tint)}><kind.icon className="size-4 shrink-0" style={{ color: kind.tint }} /></span>
                           : <span className="flex h-[1lh] shrink-0 items-center"><kind.icon className="size-4 shrink-0" style={{ color: kind.tint }} /></span>}
                         {!narrow && (pinsListed
-                          ? <span className="min-w-0 flex-1 text-left"><Weighted on={light === `pin:${pin.id}`} className="private-text block truncate text-foreground">{taskName(pin.title).text || 'New note'}</Weighted><span className="block truncate text-meta text-muted-foreground">{pin.type === 'article' ? 'Page' : kind.label}</span></span>
+                          ? <span className="min-w-0 flex-1 text-left"><Weighted on={light === `pin:${pin.id}`} className="private-text grid text-foreground">{taskName(pin.title).text || 'New note'}</Weighted><span className="block truncate text-meta text-muted-foreground">{pin.type === 'article' ? 'Page' : kind.label}</span></span>
                           : <Weighted on={light === `pin:${pin.id}`} className="private-text min-w-0 flex-1 text-left truncate">{taskName(pin.title).text || 'New note'}</Weighted>)}
                       </button>
                       </Tip>
@@ -3491,7 +3513,7 @@ export function Home(): React.JSX.Element {
                     </RowMenu>
                     </SortableRow>
                   )
-                })}</SortableList>]}</Branches></Unfold>
+                })}</SortableList>{pinPlace(pins.length)}</div>]}</Branches></Unfold>)}
               </div>)}
               {(() => {
                 // Not one already pinned above it, four at most. The note open now is first if it is new here, and
