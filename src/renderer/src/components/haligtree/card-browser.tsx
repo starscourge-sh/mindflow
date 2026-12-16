@@ -25,7 +25,7 @@ import { PasteCards } from './paste-cards'
 import { NewCard } from './new-card'
 import { SplitForm } from './study'
 import { AnotherWay } from './another-way'
-import { FlipThrough, Poster, Windowed, groupTint } from './card-shelves'
+import { FlipThrough, Poster, STAGES, Windowed, groupTint } from './card-shelves'
 import { deckTitle, madeDeck, useMadeDecks } from './decks'
 import { NameInMenu } from './name-in-place'
 import { Empty, Tip, guarded, toast, typing } from './ui'
@@ -45,12 +45,6 @@ const today = (): number => new Date().setHours(0, 0, 0, 0)
 
 // The words Anki users know, each in the colour the counts above use.
 /** Each stage: its full name for the Stage filter and grouping, where it is explained once, and one short word for a row's cell. */
-const STAGES: { id: string; label: string; word: string; tint: string }[] = [
-  { id: 'new', label: 'Not studied yet', word: 'Not studied', tint: 'var(--tt-color-text-blue)' },
-  { id: 'learning', label: 'Learning', word: 'Learning', tint: 'var(--tt-color-text-orange)' },
-  { id: 'learnt', label: 'Learnt (gaps under 15 days)', word: 'Learnt', tint: 'var(--tt-color-text-green)' },
-  { id: 'known', label: 'Known (remembered after 15 days)', word: 'Known', tint: 'var(--tt-color-text-purple)' }
-]
 const stageOf = (card: BrowsedCard): string => (card.known ? 'known' : card.stage)
 const tintOf = (card: BrowsedCard): string => STAGES.find((one) => one.id === stageOf(card))!.tint
 
@@ -644,16 +638,18 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
     )
   }
 
-  const poster = (card: BrowsedCard, size: 'sm' | 'md' | 'lg' = 'md'): React.JSX.Element => (
+  // A card too big, slow or often forgotten says so on its own face, over its foot, as a row of the list does: hung
+  // under the card it made that card's row of the grid taller than the rows beside it.
+  const poster = (card: BrowsedCard, size: 'md' | 'lg' = 'md'): React.JSX.Element => (
     <Poster card={card} size={size} over={over.has(card.id)} onTurn={(to) => turn(card.id, to)} picked={several.picked(pick(card))}
-      onPick={(event) => several.click(event, pick(card))} question={question(card)} answer={answerShown(card)} />
+      onPick={(event) => several.click(event, pick(card))} question={question(card)} answer={answerShown(card)} note={mark(card)} />
   )
 
   const cell = (card: BrowsedCard): React.JSX.Element => (
     <div key={card.id} data-card-row={card.id} className="contents">
       {editing === card.id
         ? <div className={density === 'grid' ? 'col-span-full' : ''}><EditCard card={card} tint={tintOf(card)} onDone={(next) => { if (next) return void (swallowRelease(), chime('tap'), setEditing(next)); setEditing(null); requestAnimationFrame(() => list.current?.querySelector<HTMLElement>(`[data-pick="nugget:${card.id}"]`)?.focus()) }} /></div>
-        : <RowMenu items={() => menu(card)}>{density === 'grid' ? <div className="relative min-w-0">{poster(card)}{/* A card too big, slow or often forgotten is marked on its poster too, as in a list. */}{mark(card) && <span className="flex pt-1.5">{mark(card)}</span>}</div> : row(card)}</RowMenu>}
+        : <RowMenu items={() => menu(card)}>{density === 'grid' ? <div className="relative min-w-0">{poster(card)}</div> : row(card)}</RowMenu>}
       {fixer(card)}
     </div>
   )
@@ -664,7 +660,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
   )
   // The grid of cards is drawn where you are looking (and a screen either side), however many thousand it holds.
   const body = (list: BrowsedCard[]): React.JSX.Element => density === 'grid'
-    ? <div data-card-grid><Windowed items={list} render={cell} className="grid grid-cols-[repeat(auto-fill,minmax(min(10rem,calc(50%-0.5rem)),1fr))] items-start gap-4 p-1 @max-[40rem]/page:gap-3" /></div>
+    ? <div data-card-grid><Windowed items={list} render={cell} className="grid grid-cols-[repeat(auto-fill,minmax(min(12rem,calc(50%-0.5rem)),1fr))] items-start gap-4 p-1 @max-[40rem]/page:gap-3" /></div>
     : <><div className="flex flex-col">{list.slice(0, limit).map(cell)}</div>{more(list)}</>
   // Table names its columns, in the rows' own boxes.
   const head = density === 'compact' && (

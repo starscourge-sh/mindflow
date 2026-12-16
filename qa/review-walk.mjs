@@ -134,10 +134,11 @@ try {
     await shot('review-cards')
     miss = await noHand('[data-review-page]')
     check('All cards: the hand over everything a click does something to', miss.length === 0, miss.join(' | '))
-    // The cards as cards (F, then 2: “Cards”) in a narrow window, where each card is at its smallest: every card's words
-    // end on a whole line (with an ellipsis when they go on), never a line cut through by the picture or the card's foot,
-    // and a word breaks only once the type is a step smaller and it still does not fit (the owner, 15 Dec: a question
-    // cut mid line, and “skeuomorphis / m”").
+    // The cards as cards (F, then “Cards”). A card is its words, so every card on show says its whole question: none cut
+    // with an ellipsis, none running under its foot, no word broken in two while the type can still step down. First in
+    // a narrow window, where each card is at its smallest (the owner, 15 Dec: a question cut mid line, and
+    // “skeuomorphis / m”; 16 Dec, of the same cards cut neatly after three lines: "whats even the point if i cant even
+    // read the content").
     await size(700, 860); await wait(500)
     // Display's “View as” buttons are a picture over their name (display.tsx): pressed by that name, then put away.
     const viewAs = async (name) => {
@@ -146,42 +147,87 @@ try {
       await wait(300); await h.keyboard.press('Escape'); await wait(1000)
     }
     await viewAs('Cards')
-    const faces = await h.evaluate(() => {
+    // Each card face on show, read: its words against the room they have, its foot, its picture, and where it stands.
+    const readFaces = () => h.evaluate(() => {
       const root = parseFloat(getComputedStyle(document.documentElement).fontSize)
       const cut = []
       const broken = []
-      let measured = 0
+      const clipped = []
+      const cards = []
+      let scrolling = 0
       for (const face of document.querySelectorAll('[data-card-browser][data-density="grid"] [data-card-face]')) {
         const edge = face.getBoundingClientRect()
         if (!edge.width || edge.bottom < 0 || edge.top > innerHeight) continue
-        for (const text of face.querySelectorAll('*')) {
-          const style = getComputedStyle(text)
-          if (style.webkitLineClamp === 'none' || !text.textContent.trim()) continue
-          measured++
-          const box = text.getBoundingClientRect()
-          const line = parseFloat(style.lineHeight)
-          const lines = box.height / line
-          // What comes after the words on the face (the picture, the foot) starts below their last line.
-          const next = text.closest('[data-card-face] > *')?.nextElementSibling?.getBoundingClientRect()
-          if (Math.abs(lines - Math.round(lines)) > 0.1 || (next && box.bottom > next.top + 1) || box.bottom > edge.bottom) cut.push({ words: text.textContent.slice(0, 40), lines: +lines.toFixed(2), wide: Math.round(edge.width) })
-          // A word over two lines, while its type is still above a step down from the card's title size.
-          if (text.closest('[data-poster-question]') && parseFloat(style.fontSize) > 0.875 * root + 0.5) {
-            const walk = document.createTreeWalker(text, NodeFilter.SHOW_TEXT)
+        const words = face.querySelector('[data-poster-question], [data-poster-answer]')
+        const room = words?.closest('[data-fit-room]')
+        const foot = face.querySelector('[data-poster-foot]')?.getBoundingClientRect()
+        const said = (words?.textContent ?? '').trim()
+        if (words && room) {
+          // All its words are there to read: they fit their room, or the room scrolls (and says so by fading its foot).
+          const over = words.getBoundingClientRect().height > room.clientHeight + 1
+          if (over && !room.hasAttribute('data-fit-over')) cut.push({ words: said.slice(0, 40), tall: Math.round(words.getBoundingClientRect().height), room: room.clientHeight })
+          if (over) scrolling++
+          if (foot && room.getBoundingClientRect().bottom > foot.top + 1) cut.push({ words: said.slice(0, 40), under: 'its foot' })
+          // A word over two lines, while its type is still above the smallest step.
+          if (words.matches('[data-poster-question]') && parseFloat(getComputedStyle(words).fontSize) > 0.8125 * root + 0.5) {
+            const walk = document.createTreeWalker(words, NodeFilter.SHOW_TEXT)
             for (let node = walk.nextNode(); node; node = walk.nextNode()) {
               for (const word of node.textContent.matchAll(/\S+/g)) {
                 const range = document.createRange()
                 range.setStart(node, word.index); range.setEnd(node, word.index + word[0].length)
-                const tops = new Set([...range.getClientRects()].filter((one) => one.width && one.bottom <= box.bottom).map((one) => Math.round(one.top)))
+                const tops = new Set([...range.getClientRects()].filter((one) => one.width).map((one) => Math.round(one.top)))
                 if (tops.size > 1) broken.push(word[0])
               }
             }
           }
         }
+        // Nothing on a face is cut to a number of lines with an ellipsis.
+        for (const part of face.querySelectorAll('*')) if (getComputedStyle(part).webkitLineClamp !== 'none' && part.textContent.trim()) clipped.push(part.textContent.slice(0, 30))
+        const where = face.querySelector('[data-poster-where]')
+        cards.push({
+          side: face.getAttribute('data-card-face'), said, left: Math.round(edge.left), top: Math.round(edge.top), wide: Math.round(edge.width), tall: Math.round(edge.height),
+          whereCut: where ? where.scrollWidth > where.clientWidth + 1 : null, where: where?.textContent ?? '',
+          picture: Math.round(face.querySelector('[data-poster-picture]')?.getBoundingClientRect().height ?? 0),
+          filler: face.querySelectorAll('[data-group-cover], [data-figure]').length,
+          note: !!face.querySelector('[data-poster-note]')
+        })
       }
-      return { density: document.querySelector('[data-card-browser]')?.getAttribute('data-density') ?? null, measured, cut: cut.slice(0, 4), broken: broken.slice(0, 4) }
+      return { density: document.querySelector('[data-card-browser]')?.getAttribute('data-density') ?? null, cards, cut: cut.slice(0, 4), broken: broken.slice(0, 4), clipped: clipped.slice(0, 4), scrolling }
     })
-    check(`All cards as cards, narrow: every card's words end on a whole line, and no word breaks while the type can still step down (${faces.measured} measured)`, faces.measured >= 4 && !faces.cut.length && !faces.broken.length, JSON.stringify(faces))
+    const faces = await readFaces()
+    check(`All cards as cards, narrow: every card says its whole question, none cut with an ellipsis, and no word breaks while the type can still step down (${faces.cards.length} read)`,
+      faces.cards.length >= 4 && !faces.cut.length && !faces.broken.length && !faces.clipped.length, JSON.stringify({ ...faces, cards: faces.cards.length }))
     await shot('review-cards-narrow')
+    // At the window's usual width: the same, and the things round the words hold too. The deck's name is said in full
+    // ("Astr…" beside room to spare); no card wears a shape drawn only to fill it; every picture is one height; and the
+    // rows stand as far apart as the columns do (a “Forgotten 2 times” hung under one card pushed its whole row down).
+    await size(1300, 860); await wait(700)
+    const wideFaces = await readFaces()
+    const lefts = [...new Set(wideFaces.cards.map((one) => one.left))].sort((a, b) => a - b)
+    const tops = [...new Set(wideFaces.cards.map((one) => one.top))].sort((a, b) => a - b)
+    const firstCard = wideFaces.cards[0]
+    const across = lefts.length > 1 ? lefts[1] - lefts[0] - firstCard.wide : null
+    const down = tops.slice(1).map((top, at) => top - tops[at] - firstCard.tall)
+    const pictures = [...new Set(wideFaces.cards.map((one) => one.picture).filter(Boolean))]
+    check(`All cards as cards: every card says its whole question (${wideFaces.cards.length} read, ${wideFaces.scrolling} scroll)`, wideFaces.cards.length >= 8 && !wideFaces.cut.length && !wideFaces.broken.length && !wideFaces.clipped.length && wideFaces.scrolling <= 1, JSON.stringify({ cut: wideFaces.cut, broken: wideFaces.broken, clipped: wideFaces.clipped, scrolling: wideFaces.scrolling }))
+    check('All cards as cards: the deck’s name is said in full at every card’s foot', wideFaces.cards.every((one) => one.whereCut === false && one.where), JSON.stringify(wideFaces.cards.filter((one) => one.whereCut !== false).map((one) => one.where).slice(0, 4)))
+    check('All cards as cards: no card wears a shape drawn only to fill it, and every picture is one height', wideFaces.cards.every((one) => !one.filler) && pictures.length <= 1, JSON.stringify({ filler: wideFaces.cards.filter((one) => one.filler).length, pictures }))
+    check('All cards as cards: the rows stand as far apart as the columns, every row alike', across !== null && down.length >= 1 && down.every((gap) => Math.abs(gap - across) <= 1), JSON.stringify({ across, down, notes: wideFaces.cards.filter((one) => one.note).length }))
+    await shot('review-cards-grid')
+    // Turned over, a card is the same card: the same size, in the same place, its whole answer to read under the word “Answer”.
+    const turnedCard = h.locator('[data-card-grid] [data-pick]').first()
+    await turnedCard.click(); await wait(1100)
+    const backFace = (await readFaces()).cards.find((one) => one.side === 'back')
+    const backCut = await h.evaluate(() => {
+      const face = document.querySelector('[data-card-grid] [data-card-face="back"]')
+      const words = face?.querySelector('[data-poster-answer]')
+      const room = words?.closest('[data-fit-room]')
+      return { side: face?.querySelector('[data-poster-side]')?.textContent ?? '', whole: !!words && !!room && (words.getBoundingClientRect().height <= room.clientHeight + 1 || room.hasAttribute('data-fit-over')), answer: (words?.textContent ?? '').slice(0, 60) }
+    })
+    check('All cards as cards: a card turned over is the same size in the same place, and says its whole answer under “Answer”',
+      !!backFace && Math.abs(backFace.wide - firstCard.wide) <= 1 && Math.abs(backFace.tall - firstCard.tall) <= 1 && Math.abs(backFace.left - firstCard.left) <= 4 && backCut.side === 'Answer' && backCut.whole && backCut.answer.length > 0, JSON.stringify({ backFace, firstCard: { left: firstCard.left, top: firstCard.top, wide: firstCard.wide, tall: firstCard.tall }, backCut }))
+    await shot('review-cards-turned')
+    await turnedCard.click(); await wait(900)
     await viewAs('List')
     await size(1300, 860); await wait(500)
     // How remembering goes is on the Stats page, every chart of it: Review has no "Stats" tab of its own (cut list #71).
