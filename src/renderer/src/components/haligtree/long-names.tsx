@@ -115,11 +115,11 @@ export function LongNamesSetting({ on, set, suggest, setSuggest }: { on: boolean
   return (
     <div data-mac-needs="ai">
       {/* Asked, one note at a time, under a long note (note-offers.tsx); its banner's “Stop suggesting names” turns this off. */}
-      <Setting title="Suggest names for long notes" note="Open a note with a long first line and Hal AI offers a short name under it; you choose."
+      <Setting title="Suggest names for long notes" note="Open a note whose name runs past seven words or 56 letters, and Hal AI offers a short one under it; you choose."
         keywords="suggest name rename shorter long title offer stop suggesting">
         <Switch aria-label="Suggest names for long notes" checked={suggest} onCheckedChange={setSuggest} />
       </Setting>
-      <Setting title="Name long notes for me" note="A note or task made with a long name gets a short one from Hal AI; the long one stays."
+      <Setting title="Name long notes for me" note="A note or task made with a name past seven words or 56 letters gets a short one from Hal AI; the long one stays."
         more="A note keeps its long first line under the short name, and is found by either. A task's long words move to its description. On this Mac, with nothing sent anywhere."
         keywords="rename long name title short apple intelligence alias backfill task description auto name"
         below={(

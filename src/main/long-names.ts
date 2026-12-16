@@ -20,11 +20,8 @@ import { transcriptLines, type MeetingLine } from './meeting-doc'
  * already kept, after a preview. Under HALIGTREE_QA_CAPS=ai the stand-in in write.ts answers.
  */
 
-/** Long: more than seven words, or past 56 characters, its #tags left out ("send shaun loom on a.i assisted jackhammer experience"). */
-export const isLong = (name: string): boolean => {
-  const words = name.replace(/(?<=^|\s)#[\p{L}\p{N}_/-]+/gu, ' ').replace(/\s+/g, ' ').trim()
-  return words.split(' ').length > 7 || words.length > 56
-}
+import { isLong } from './long-rule'
+export { isLong }
 
 export type Long = { kind: 'capture' | 'task'; id: string; name: string }
 export type Renamed = Long & { to: string }
