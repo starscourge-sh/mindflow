@@ -825,7 +825,7 @@ try {
       else await h.locator('[data-year-marks] [data-year-zoom]').screenshot({ path: `${shots}/year-strokes-${state}.png` })
     }
     const atRest = async (state, bandsWanted) => {
-      await h.mouse.move(5, 5); await wait(700)
+      await h.mouse.move(5, 5); await wait(1200)
       const read = await h.evaluate(readYear)
       const faults = read.bands.map((band) => uneven(band, true)).filter(Boolean)
       check(`Journal › Year strokes, ${state}: every stroke as wide as the next, one gap inside the months (the same in every band), one space between a band's months, on the screen's own pixels, the card filled, each month's word at its first stroke`,
@@ -873,7 +873,8 @@ try {
         !faults.length && named, JSON.stringify({ faults, day: row[c]?.day, tip: read.tip, spreadBy: Math.max(0, ...by.map(Math.abs).filter(Number.isFinite)), movedStrokes: by.filter((one) => one !== 0).length }))
       await yearShot(state, { x: Math.max(0, x - 80), y: (wide.bands[0]?.top ?? 0) - 6, width: 160, height: (wide.bands[0]?.bottom ?? 0) - (wide.bands[0]?.top ?? 0) + 12 })
     }
-    await h.mouse.move(5, 5); await wait(700)
+    // The pointer away, and the swell given the time it takes to go down before the strip is read again.
+    await h.mouse.move(5, 5); await wait(1200)
     // Pinched, as a trackpad sends it (wheel events with ctrlKey at the pointer), one event at a time with the strip read
     // after each: no step of a pinch shows two gaps inside a month or two month spaces, and each rests the same way.
     const mid = { x: ((wide.bands[0]?.left ?? 0) + (wide.bands[0]?.right ?? 0)) / 2 / wide.scale, y: (wide.bands[0]?.bottom ?? 0) - 5 }
