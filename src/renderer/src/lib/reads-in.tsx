@@ -46,6 +46,9 @@ export function useReadsIn(reading = false, apart = false, { label = '', pages =
   const where = useRef('')
   if (TEST && !where.current) where.current = label || madeAt()
   const readingNow = useRef(reading)
+  // A test run names the page's own reads too when they come in, as its parts' are: the Week's page waited on its own
+  // (its week, last week, its month and the goals) and the walk named only the parts that were in long before.
+  if (TEST && readingNow.current && !reading) (letGo.push({ part: `part ${where.current} (its own reads)`, at: Math.round(performance.now()) }), letGo.length > 200 && letGo.shift())
   readingNow.current = reading
   // Kept where a part's say is seen at once: a part that comes in (a section
   // mounted a frame later) says it is reading in its layout effect, which runs

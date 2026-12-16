@@ -40,7 +40,7 @@ import { DayAhead } from './day-ahead'
 import { DayMoments } from './day-moments'
 import { useSeen } from '@/lib/reads-in'
 import { Versions } from './note-extras'
-import { PeriodSteps, type Scale } from './periods-view'
+import { PeriodSteps, warmWeek, type Scale } from './periods-view'
 import { dayKey, dayName, noon } from '../../../../main/dates'
 import { useHere } from '@/lib/split'
 import { CheckCircle2 } from '@/components/ui/icons'
@@ -118,6 +118,12 @@ export function DayView({ onOpen, start, onScale, onView }: {
     chime('page')
     setDay(to)
   }
+  // The next step from a day is often its week: what its page waits on is read in the page's spare time, so pressed
+  // “Week” it is drawn at once, never unseen for its reads or behind the orb (the owner, 13 Dec).
+  useEffect(() => {
+    const id = window.requestIdleCallback(() => warmWeek(day), { timeout: 3000 })
+    return () => window.cancelIdleCallback(id)
+  }, [day])
   // Split, only the pane in front answers keys.
   const here = useHere()
   useEffect(() => {

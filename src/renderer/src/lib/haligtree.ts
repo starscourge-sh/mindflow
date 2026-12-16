@@ -884,11 +884,12 @@ export function afterPaint(run: () => void): () => void {
 /**
  * A read made ahead of the view that shows it (quick capture's side panel, before ⌘\ opens it), so the view starts on
  * its answer, drawn whole as it first shows, as when opened again (useLive). Only a read that is the same function each
- * time can be kept.
+ * time can be kept, or one named by `keep` as its view names it.
  */
-export function warmLive<T>(read: () => Promise<T>, deps: unknown[] = []): void {
+export function warmLive<T>(read: () => Promise<T>, deps: unknown[] = [], keep?: string): void {
   const key = keyOf(deps)
-  if (key !== null) void readOnce(read, key, read).then(({ next, json }) => void (said.get(read) ?? said.set(read, new Map()).get(read)!).set(key, { value: next, json }), () => undefined)
+  const by = keep ?? read
+  if (key !== null) void readOnce(by, key, read).then(({ next, json }) => void (said.get(by) ?? said.set(by, new Map()).get(by)!).set(key, { value: next, json }), () => undefined)
 }
 
 /**
