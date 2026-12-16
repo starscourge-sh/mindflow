@@ -1800,7 +1800,9 @@ const HELD = {
   onClick: (event: React.SyntheticEvent): void => event.stopPropagation(),
   onPointerDown: (event: React.SyntheticEvent): void => event.stopPropagation(),
   onDoubleClick: (event: React.SyntheticEvent): void => event.stopPropagation(),
-  onKeyDown: (event: React.SyntheticEvent): void => event.stopPropagation()
+  // Esc goes on: it is never the row's, and stopped here a goal's card on the desktop no longer folded once “Log
+  // progress” on it had been pressed (16 Dec).
+  onKeyDown: (event: React.KeyboardEvent): void => void (event.key !== 'Escape' && event.stopPropagation())
 }
 /**
  * The days chip on a goal's row: quiet words at rest, a faint tint under the pointer, a field only while typed in,
