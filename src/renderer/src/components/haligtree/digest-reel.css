@@ -12,7 +12,6 @@
 
 /* ---- The reel: a disc of pressed card. The light comes from the upper left and never turns with it. */
 .dr-reel { --dr-stock: #eeeadb; --dr-edge: #aaa083; --dr-print: #24201b; --dr-red: #b3231d; --dr-faint: rgb(60 45 25 / 0.2); --dr-lit: rgb(255 255 255 / 0.85); position: absolute; top: 50%; left: 50%; width: min(96cqw, 96cqh); aspect-ratio: 1; transform: translate(-50%, -50%); }
-.dr-reel-room { position: absolute; inset: 0; container-type: size; }
 [data-dark] .dr-reel { --dr-stock: #37302a; --dr-edge: #14110e; --dr-print: #efe5d0; --dr-red: #ef8a6c; --dr-faint: rgb(0 0 0 / 0.42); --dr-lit: rgb(255 240 215 / 0.16); }
 .dr-round { position: absolute; border-radius: 50%; corner-shape: round; }
 /* The card's shadow on the painting, then its own cut edge: a hair of its thickness seen on the side away from the light. */
