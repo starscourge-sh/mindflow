@@ -522,6 +522,24 @@ try {
   // And it still goes once the pointer is well clear of the column.
   await h.mouse.move(reach ? reach.from.x : 400, reach ? reach.top - 60 : 100); await wait(200)
   check('the column’s handle goes once the pointer is clear of the column and of the strip over it', await h.evaluate(() => !document.querySelector('.mf-column-grip:not([hidden])')))
+  // Pressed, the handle picks its column: the tint stands clear of the words on every side, short of the next column,
+  // and nothing moves (the owner, 16 Dec: "could do with a little padding").
+  if (reach) {
+    const edges = () => h.evaluate((sel) => [...document.querySelectorAll(`${sel} .mf-column > *`)].map((one) => { const r = one.getBoundingClientRect(); return `${Math.round(r.left)},${Math.round(r.top)}` }).join(' '), sel)
+    await h.mouse.move(reach.from.x, reach.from.y); await wait(250)
+    const before = await edges()
+    const at = await h.locator('.mf-column-grip').boundingBox()
+    if (at) { await h.mouse.move(at.x + at.width / 2, at.y + at.height / 2, { steps: 8 }); await h.mouse.down(); await h.mouse.up(); await wait(400) }
+    const tint = await h.evaluate((sel) => {
+      const col = document.querySelector(`${sel} .mf-column:is(.mf-picked, .ProseMirror-selectednode)`)
+      if (!col) return null
+      const room = Number(/0px 0px 0px ([\d.]+)px/.exec(getComputedStyle(col).boxShadow)?.[1] ?? 0)
+      return { room, gap: col.nextElementSibling ? col.nextElementSibling.getBoundingClientRect().left - col.getBoundingClientRect().right : null }
+    }, sel)
+    await shot('column-picked')
+    check('a column picked by its handle wears its tint with room round the words, short of the next column, and nothing moves', !!tint && tint.room >= 8 && (tint.gap === null || tint.room < tint.gap / 2) && (await edges()) === before, JSON.stringify(tint))
+    await h.keyboard.press('Escape'); await wait(200)
+  }
   // The picture's bar, kept short (the owner, 16 Dec: "surely size and justification can be grouped into submenus and
   // surely the 'save copy' can be only seen in the context menu"): a picture clicked shows one "Size" and one "Align",
   // each opening its three under the bar, and no "Save a copy" (it is in the right-click menu).

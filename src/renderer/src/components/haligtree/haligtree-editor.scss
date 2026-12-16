@@ -5724,7 +5724,21 @@ html[data-block-carry] .tiptap-toolbar[data-variant="floating"] {
   // A list's item takes in its bullet or number, which sits outside its own box, so every picked box starts at the
   // words' one left edge, as a task's (its tick inside it) and a line's do.
   :is(ul:not([data-type="taskList"]), ol) > li.mf-picked {
-    box-shadow: -1em 0 0 -1px var(--tt-selection-color);
+    --pick-left: calc(-1em - 0.5rem);
+  }
+
+  // A little room between the words and the box's two sides (the owner, 16 Dec: "could do with a little padding"),
+  // drawn outside the block, so nothing on the page moves as it is picked.
+  :is(p, h1, h2, h3, h4, h5, h6, li, blockquote).mf-picked {
+    box-shadow:
+      var(--pick-left, -0.5rem) 0 0 -1px var(--tt-selection-color),
+      0.5rem 0 0 -1px var(--tt-selection-color);
+  }
+
+  // A column picked by its grip, the same: room on all four sides, short of the rule in the gap beside it. One shown
+  // as a card has its own.
+  .mf-columns:not([data-look="cards"]) > .mf-columns-row > .mf-column:is(.mf-picked, .ProseMirror-selectednode) {
+    box-shadow: 0 0 0 0.625rem var(--tt-selection-color);
   }
 
   // A callout is drawn by its own view, whose holder takes the mark.
