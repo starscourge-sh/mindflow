@@ -107,7 +107,10 @@ function captionView(view: EditorView, getPos: () => number | undefined, caption
   field.addEventListener("keydown", (event) => {
     if (event.isComposing) return
     const meta = event.metaKey || event.ctrlKey
-    const then = event.key === "Enter" && !event.shiftKey ? "below" : event.key === "Escape" || (event.key === "Backspace" && !field.textContent) ? "media" : null
+    // Tab is done too, back on the picture: left to the browser it went to the next thing that takes the keyboard, the
+    // links under the page, as it did from a margin note (the owner, 16 Dec: "why does tabbing jump me to the footer?").
+    const tab = event.key === "Tab" && !meta && !event.altKey
+    const then = event.key === "Enter" && !event.shiftKey ? "below" : event.key === "Escape" || tab || (event.key === "Backspace" && !field.textContent) ? "media" : null
     // The browser's own select all reaches for the whole note around it.
     if (!then && !(meta && event.key === "a")) return
     event.preventDefault()

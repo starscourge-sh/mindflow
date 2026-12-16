@@ -221,6 +221,16 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
       return { shown: true, text: one.textContent, right: Math.round(box.right), words: Math.round(words) }
     }, ED)
     check('margin on and empty: its cue says “Click to write a note”, in the margin, short of the words', cue.shown && cue.text === 'Click to write a note' && cue.right <= cue.words, JSON.stringify(cue))
+    // One edge: with the margin on, the first line stays with the words and nothing hangs out over the column. It
+    // was pulled out as "the title", a plain sentence 9.5rem left of everything else (the owner, 16 Dec: "what is
+    // the title? and why do things look like this?").
+    const edge = await h.evaluate((ED) => {
+      const ed = document.querySelector(ED)
+      const words = ed.getBoundingClientRect().left + parseFloat(getComputedStyle(ed).paddingLeft)
+      const lines = [...ed.children].filter((one) => one.matches('p, h1, h2, h3') && one.getClientRects().length)
+      return { lefts: [...new Set(lines.map((one) => Math.round(one.getBoundingClientRect().left - words)))], lines: lines.length, first: lines[0]?.tagName }
+    }, ED)
+    check('margin on: the first line and every other line of words start at one edge, none pulled out over the margin', edge.lines > 1 && edge.lefts.length === 1 && Math.abs(edge.lefts[0]) <= 1, JSON.stringify(edge))
     await lookMenu('Pictures’ palette', 'Sepia'); await look('pictures in sepia')
     // The picture turned black and white from its own toolbar, with the palette in sepia: it reads grey, the palette's
     // filter kept with it. A look that brings its own filter (the palette, a painted copy's torn shadow) wiped the grey

@@ -84,7 +84,10 @@ function noteView(view: EditorView, getPos: () => number | undefined, text: stri
   field.addEventListener("keydown", (event) => {
     if (event.isComposing) return
     const meta = event.metaKey || event.ctrlKey
-    const out = (event.key === "Enter" && !event.shiftKey) || event.key === "Escape"
+    // Tab is done too, back to the line it stands beside: left to the browser it went to the next thing that takes the
+    // keyboard, the links under the page, and scrolled the note away (the owner, 16 Dec: "why does tabbing jump me to
+    // the footer?").
+    const out = (event.key === "Enter" && !event.shiftKey) || event.key === "Escape" || (event.key === "Tab" && !meta && !event.altKey)
     // The browser's own select all reaches for the whole note around it.
     if (!out && !(meta && event.key === "a")) return
     event.preventDefault()
@@ -162,7 +165,17 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
   cue.textContent = "Click to write a note"
   cue.hidden = true
   let hovered: number | null = null
+  // The line it last stood beside for the pointer. In the look's empty column it rests there once the pointer has gone
+  // on, not back beside the first line: the pointer drifting off the column and on again sent it up the page and down
+  // again (the owner, 16 Dec: "why is it snapping in and out as i move my cursor down or up").
+  let last: number | null = null
   let bound: HTMLElement | null = null
+  /** A line a note can still be asked for beside. */
+  const takes = (pos: number): boolean => {
+    if (pos < 0 || pos >= view.state.doc.content.size) return false
+    const node = view.state.doc.nodeAt(pos)
+    return !!node && MARGINABLE.includes(node.type.name) && !node.attrs.margin && !!node.textContent.trim() && !overMargin(view, pos)
+  }
   const place = (): void => {
     const host = view.dom.parentElement
     if (!host) return
@@ -173,7 +186,8 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
     let at = hovered
     // Resting beside the first line only in the look's column while it is empty, and no source stands at its top.
     if (at == null && col && !col.free && !state?.count && !host.querySelector("[data-margin-source]")) {
-      view.state.doc.forEach((node, pos) => void (at == null && MARGINABLE.includes(node.type.name) && node.textContent.trim() && !overMargin(view, pos) && (at = pos)))
+      if (last != null && takes(last)) at = last
+      else view.state.doc.forEach((node, pos) => void (at == null && MARGINABLE.includes(node.type.name) && node.textContent.trim() && !overMargin(view, pos) && (at = pos)))
     }
     const node = at == null ? null : view.state.doc.nodeAt(at)
     const dom = at == null ? null : (view.nodeDOM(at) as HTMLElement | null)
@@ -184,9 +198,17 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
     const em = parseFloat(getComputedStyle(view.dom).fontSize) || 16
     const hostBox = host.getBoundingClientRect()
     cue.style.left = `${col.left - hostBox.left}px`
-    cue.style.top = `${dom.getBoundingClientRect().top - hostBox.top + 0.2 * em}px`
     cue.style.width = `${col.width}px`
     cue.style.textAlign = col.free ? "right" : ""
+    // Its level is a glide (page-looks.css): from line to line it moves with the pointer, never jumps. Shown afresh it
+    // fades in where it stands, set there first with no glide from wherever it last was.
+    const level = `0 ${Math.round(dom.getBoundingClientRect().top - hostBox.top + 0.2 * em)}px`
+    if (cue.hidden) {
+      cue.style.transition = "none"
+      cue.style.translate = level
+      void cue.offsetHeight
+      cue.style.transition = ""
+    } else cue.style.translate = level
     cue.hidden = false
   }
   const move = (event: MouseEvent): void => {
@@ -194,6 +216,7 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
     const to = found ? found.pos : null
     if (to === hovered) return
     hovered = to
+    if (to != null) last = to
     place()
   }
   const leave = (): void => void (hovered !== null && ((hovered = null), place()))
@@ -274,6 +297,9 @@ export const MarginNotes = Extension.create({
           // On the copied HTML as `data-margin`, so a block pasted into another note keeps its note.
           margin: {
             default: null,
+            // A line split in two keeps its note on the first half only: Enter at a noted line's end made a new line
+            // wearing a copy of the same note (16 Dec).
+            keepOnSplit: false,
             parseHTML: (element: HTMLElement) => element.getAttribute("data-margin") || null,
             renderHTML: ({ margin }: { margin?: string | null }) => (margin ? { "data-margin": margin } : {}),
           },

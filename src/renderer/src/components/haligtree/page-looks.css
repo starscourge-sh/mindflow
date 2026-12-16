@@ -46,11 +46,15 @@
   line-height: 1.2;
   color: var(--mf-muted, var(--muted-foreground));
   pointer-events: none;
-  animation: mf-margin-cue-in 240ms ease-out;
+  /* Its level is its `translate` (set by marginCue): it glides from line to line with the pointer, and comes and goes
+     by fading, never by jumping (the owner, 16 Dec: "why is it snapping in and out"). `hidden` is its state, faded. */
+  top: 0;
+  transition: translate 180ms var(--mf-ease), opacity 160ms var(--mf-ease);
 }
-.mf-margin-cue[hidden] { display: none; }
+.mf-margin-cue[hidden] { display: block; opacity: 0; }
+/* A note just asked for fades in. */
 @keyframes mf-margin-cue-in { from { opacity: 0; } }
-html[data-motion='off'] .mf-margin-cue { animation: none; }
+html[data-motion='off'] .mf-margin-cue { transition: none; }
 .mf-margin-text:empty::before { content: attr(data-placeholder); color: var(--mf-muted, var(--muted-foreground)); pointer-events: none; }
 .mf-margin-note[data-open] .mf-margin-text {
   display: block;
@@ -124,24 +128,20 @@ html[data-motion='off'] .mf-margin-note { animation: none; }
     --mf-margin-start: 3.5rem;
     --mf-margin-gap: 1.5rem;
     padding-left: calc(var(--mf-margin-start) + var(--mf-margin-col) + var(--mf-margin-gap));
-    /* The margin rule: one fine printed line down the page, the column's edge, from under the title. */
+    /* The margin rule: one fine printed line down the page, the column's edge, from the first line of the words. */
     background-image: linear-gradient(color-mix(in oklab, var(--foreground) 16%, transparent), color-mix(in oklab, var(--foreground) 16%, transparent));
     background-size: 1px calc(100% - var(--mf-rule-top, 0px));
     background-repeat: no-repeat;
     background-position: calc(var(--mf-margin-start) + var(--mf-margin-col)) var(--mf-rule-top, 0px);
   }
-  /* The title spans the page above the margin, as a form's head does. In Writing the Properties stand before the first
-     line (property-lines.ts, `top`): the line after them is still the title (12 Dec, together-looks: it stayed in the
-     words' column). */
-  /* Only while the first line is the title: a page given a title of its own (“Give it a title”, its field over the
-     words) keeps its first line in the words' column, not 9.5rem out in the margin. */
-  [data-look-margin]:not(:has([data-page-title])) .haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain) > :is(:first-child, .mf-property-holder:first-child + *):is(p, h1, h2, h3) {
-    margin-left: calc(-1 * (var(--mf-margin-col) + var(--mf-margin-gap)));
-  }
-  /* What stands over the words in the note's column (a title of its own) starts where the
-     title does, at the margin column's edge: the line numbers' room is the margin's now. */
+  /* One edge for the whole page: the first line, the Properties and what stands over the words (a title of its own,
+     an article's head: main.css .note-column) all keep the words' edge, and the margin is a column beside them from
+     the first line down. The first line used to be pulled out over the margin as "the title", while the Properties
+     stayed in the words' column: on a note whose first line is a plain sentence it read as a line knocked out of
+     place (the owner, 16 Dec: "what is the title? and why do things look like this?"). */
   [data-look-margin] .note-column {
-    padding-left: var(--mf-margin-start, 3.5rem);
+    /* The editor's own left padding above: the handle's room, the column, the gap. */
+    padding-left: calc(3.5rem + 8rem + 1.5rem);
     border-left-width: 0;
   }
   /* A margin note: its words in the column, level with the top of its block. */

@@ -197,8 +197,8 @@ export function Gutters(): React.JSX.Element {
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
       box.style.setProperty('--mf-bleed-width', `${Math.max(0, words.clientWidth - 2 * rem)}px`)
       box.style.setProperty('--mf-bleed-left', `${Math.min(0, rem - parseFloat(style.paddingLeft))}px`)
-      // Where the margin rule starts: under the title, past the Properties strip (page-looks.css).
-      box.style.setProperty('--mf-rule-top', `${underTitle(words)}px`)
+      // Where the margin rule starts: at the first line of the words, past the Properties strip (page-looks.css).
+      box.style.setProperty('--mf-rule-top', `${wordsTop(words)}px`)
     }
     const watch = new ResizeObserver(measure)
     watch.observe(words)
@@ -214,24 +214,21 @@ export function bodyStart(words: HTMLElement): HTMLElement | undefined {
   // In Writing the Properties stand before the first line (property-lines.ts, `top`): the title is the line after them.
   const from = blocks[0]?.matches('.mf-property-holder') ? 1 : 0
   const titled = /^(P|H1|H2|H3)$/.test(blocks[from]?.tagName ?? '')
-  return blocks.slice(from + (titled ? 1 : 0)).find((one) => !one.matches('.ProseMirror-widget, [contenteditable="false"], .mf-property-holder'))
+  return blocks.slice(from + (titled ? 1 : 0)).find((one) => !one.matches(NOT_WORDS))
+}
+
+/** What the editor lays among the words that is not the person's writing: the Properties strip, a widget. */
+const NOT_WORDS = '.ProseMirror-widget, [contenteditable="false"], .mf-property-holder'
+
+/** Where the words begin: their first line, past the Properties strip. The margin and its rule start there. */
+function wordsTop(words: HTMLElement): number {
+  return ([...words.children] as HTMLElement[]).find((one) => !one.matches(NOT_WORDS))?.offsetTop ?? 0
 }
 
 /**
- * How far down the words the body starts: its first line after the title, or, for a quote that is only its words (no
- * line after a title that spans the page over the margin), the title's foot. The source and the margin rule start
- * there, never over the words (the source lay across Walden's line, 6 Dec).
- */
-function underTitle(words: HTMLElement): number {
-  const first = bodyStart(words)
-  if (first) return first.offsetTop
-  const title = words.firstElementChild as HTMLElement | null
-  return title ? title.offsetTop + title.offsetHeight : 0
-}
-
-/**
- * The margin's rule starts under the title, never through it. The source no longer stands in the margin (cut list #4):
- * it showed twice, beside the words and as "said by" under them; the margin is for the person's own notes.
+ * The margin's rule runs beside every line of the words, from the first: no line is pulled out over the column as "the
+ * title" any more (the owner, 16 Dec: "what is the title?"). The source no longer stands in the margin (cut list #4): it
+ * showed twice, beside the words and as "said by" under them; the margin is for the person's own notes.
  */
 export function MarginRule({ on }: { on: boolean }): React.JSX.Element {
   const mark = useRef<HTMLSpanElement>(null)
@@ -239,7 +236,8 @@ export function MarginRule({ on }: { on: boolean }): React.JSX.Element {
   useEffect(() => {
     const words = held?.words, box = held?.box
     if (!words || !box) return
-    const measure = (): void => void box.style.setProperty('--mf-rule-top', `${underTitle(words)}px`)
+    // The margin rule runs beside every line of the words, the first included.
+    const measure = (): void => void box.style.setProperty('--mf-rule-top', `${wordsTop(words)}px`)
     const watch = new ResizeObserver(measure)
     watch.observe(words)
     return () => watch.disconnect()

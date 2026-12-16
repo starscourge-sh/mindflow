@@ -420,6 +420,20 @@ try {
     check(`pasted ${name}: words kept, no Word or web styling, no page menu or button words, no freeze`, words.length > 30 && junk === 0 && !/Subscribe|paragraph:Home|·/.test(words) && took < 2000, JSON.stringify({ made, junk, took }))
     await shot(`paste-${name}`)
     if (name === 'word') check('a Word list pastes as a list', made.some((one) => one.startsWith('bulletList:Gibbon, chapter 1')), JSON.stringify(made))
+    if (name === 'web') {
+      // The pasted figure's caption, added to and left with Tab: its words are kept and the keyboard is still in the
+      // page, on the picture, never down among the links under the note (the same fault as a margin note's Tab).
+      const caption = h.locator(`${sel} .mf-caption-text`).first()
+      const there = await caption.count() === 1
+      if (there) { await caption.click(); await wait(200); await h.keyboard.press('End'); await type(' now'); await h.keyboard.press('Tab'); await wait(400) }
+      const after = await h.evaluate((sel) => {
+        const ed = document.querySelector(sel), at = document.activeElement
+        let kept = null
+        ed.editor.state.doc.descendants((node) => void (node.type.name === 'image' && (kept = node.attrs.caption ?? null)))
+        return { inPage: at === ed, at: `${at?.tagName ?? ''}.${String(at?.className ?? '').slice(0, 40)}`, kept, on: ed.editor.state.selection.node?.type.name ?? null }
+      }, sel)
+      check('a caption left with Tab keeps its words and leaves the keyboard in the page, on its picture', there && after.inPage && after.kept === 'The Forum today now' && after.on === 'image', JSON.stringify({ there, ...after }))
+    }
   }
   check('a spreadsheet range pastes as a table', (await outline()).some((one) => one.startsWith('table:SourceYearPages')), JSON.stringify(await outline()))
 
@@ -529,6 +543,25 @@ try {
   await h.mouse.move(before.left - 140, before.top + before.height / 2); await wait(300)
   const hinted = await marginRead()
   check('margin: the room beside a line says "Click to write a note" while the pointer is in it, level with that line', hinted.cue?.words === 'Click to write a note' && Math.abs(hinted.cue.top - before.top) <= 6, JSON.stringify({ cue: hinted.cue, line: before }))
+  // The pointer goes down the room to the next line: the words go with it in a glide, on show the whole way, at some
+  // level between the two lines on the way; they never blink out and in beside the new line (the owner, 16 Dec: "why
+  // is it snapping in and out as i move my cursor down or up").
+  const after = await lineOf('After it.')
+  await h.evaluate(() => {
+    const cue = document.querySelector('[data-open] .mf-margin-cue')
+    const seen = (window.__cueSeen = [])
+    let n = 0
+    const tick = () => { seen.push({ top: Math.round(cue.getBoundingClientRect().top), hidden: cue.hidden, faint: Number(getComputedStyle(cue).opacity) < 0.9 }); if (++n < 40) requestAnimationFrame(tick) }
+    requestAnimationFrame(tick)
+  })
+  await h.mouse.move(after.left - 140, after.top + after.height / 2); await wait(1000)
+  const cueSeen = await h.evaluate(() => window.__cueSeen)
+  const cueEnd = (await marginRead()).cue
+  const onTheWay = cueSeen.filter((one) => one.top > before.top + 4 && one.top < after.top - 4).length
+  check('margin: the pointer moved down to the next line, "Click to write a note" glides there, never hidden or faded on the way',
+    !!cueEnd && Math.abs(cueEnd.top - after.top) <= 6 && onTheWay >= 1 && cueSeen.every((one) => !one.hidden && !one.faint),
+    JSON.stringify({ from: before.top, to: after.top, end: cueEnd?.top ?? null, onTheWay, hidden: cueSeen.filter((one) => one.hidden).length, faint: cueSeen.filter((one) => one.faint).length, tops: [...new Set(cueSeen.map((one) => one.top))].slice(0, 12) }))
+  await h.mouse.move(before.left - 140, before.top + before.height / 2); await wait(500)
   // Clicked there, left empty, Esc: nothing stays, nothing over the title, the page where it was.
   await h.mouse.click(before.left - 140, before.top + before.height / 2); await wait(400)
   const clicked = await marginRead()
@@ -569,6 +602,23 @@ try {
   await h.keyboard.press('Meta+z'); await wait(400)
   const offAgain = await marginRead()
   check('margin: a written note left with ↵ is kept, and one ⌘Z in the note takes it off', kept === 'kept' && offAgain.attr === null && !offAgain.note, JSON.stringify({ kept, after: offAgain }))
+  // Tab in a note: done, the caret back in the line it stands beside. Left to the browser, Tab went to the next thing
+  // that takes the keyboard, the links under the page (the owner, 16 Dec: "why does tabbing jump me to the footer?").
+  await h.evaluate((sel) => document.querySelector(sel).editor.chain().focus().setTextSelection(14).run(), sel)
+  await h.keyboard.press('Meta+Alt+m'); await wait(500)
+  await type('tabbed'); await h.keyboard.press('Tab'); await wait(400)
+  const tabbed = await h.evaluate((sel) => {
+    const ed = document.querySelector(sel), at = document.activeElement
+    return { inPage: at === ed, at: `${at?.tagName ?? ''}.${String(at?.className ?? '').slice(0, 40)}`, kept: ed.editor.state.doc.child(1).attrs.margin ?? null, caret: ed.editor.state.selection.$from.parent.textContent }
+  }, sel)
+  check('margin: Tab in a note keeps its words and puts the caret back in its line, the keyboard still in the page', tabbed.inPage && tabbed.kept === 'tabbed' && tabbed.caret === 'The line with a note.', JSON.stringify(tabbed))
+  // ↵ at the end of a noted line: the new line is bare, the note stays beside the line it was written for (the new
+  // line wore a copy of the same note, 16 Dec).
+  await h.keyboard.press('End'); await h.keyboard.press('Enter'); await wait(300)
+  const split = await h.evaluate((sel) => { const doc = document.querySelector(sel).editor.state.doc; return { first: doc.child(1).attrs.margin ?? null, next: doc.child(2).attrs.margin ?? null, notes: document.querySelectorAll(`${sel} [data-margin-note]`).length } }, sel)
+  check('margin: ↵ after a noted line makes a bare line, the note kept once, beside its own line', split.first === 'tabbed' && split.next === null && split.notes === 1, JSON.stringify(split))
+  await h.keyboard.press('Meta+z'); await wait(300)
+  await h.keyboard.press('Meta+z'); await wait(300)
   await c.size(1280, 900); await wait(400)
   check('no page errors', !c.errors.some((one) => /PAGEERROR/.test(one)), c.errors.join(' / ').slice(0, 400))
 } finally {
