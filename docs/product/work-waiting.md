@@ -188,6 +188,12 @@ Total, 131 items not marked done below: 89 fixed (67.9%), 15 partly (11.5%), 9 o
 - [x] "are these books really just one page???" / "i want the books please": the 12 sandbox books whole, swipe back at a book's first page, one-chapter books draw no strip (16 Dec, 7d94136f0); being tested.
 - [ ] Drops land at once (16 Dec, 42cbfba83, being tested); still lagging: an Inbox note into a folder, a note onto Favorites, the leaving row's fade.
 - [ ] Margin: the cue snapping, Tab to the footer, Vim in a margin note, clicking the cue pushes the page down (other pane: margin-glide, margin-field).
+- [ ] Margin notes found by ⌘K and Spotlight, kept in every export, skipped by read-aloud (other pane: margin-found 9a1520c9f, probe not run).
+- [ ] "the pages being abruply cut like this is getting annoying ... more padding on the page itself so that we could have a blur": pages run to the foot under the blur, room after the last row (other pane: page-foot).
+- [ ] "i take back my request to make all wide ... only do wide on those pages": the sample book's commonplace pages with the margin keep Wide; the default stays Narrow (other pane: page-foot).
+- [ ] "weird that moving from that line to the handle. the handle disappears" (a column's handle) (other pane: page-foot, to be tested).
+- [ ] "i can see the goals page contract back to a narrow screen": a note's own width was written on the pane the next page shares (other pane: page-foot, to be tested).
+- [ ] The goal on screen: "look premiumm, feel premium, not be invasive ... look like it was designed by apple themselves, allow me to see what i need to see at a glance"; the open card "jolts when i hover" (other pane: goal-glance; brief in Studio/research/goal-on-screen-16dec).
 - [ ] "does not look nor feel premium AT ALL" (drag to the Bin): other pane, bin-drop.
 - [ ] Little Nemo is on the site (haligtree-site/app/v1) but in no book in the app: the site shows a screen the app does not have.
 - [ ] The margin source beside a quote repeats its “said by” line, unlabelled (the owner: "ive never really understood how this appears here"); explained, nothing changed.
