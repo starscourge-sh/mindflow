@@ -654,6 +654,13 @@ try {
     check('G X opens the Map', (await page()) === 'map', await said())
     const drawn = await waitFor(() => h.evaluate(() => !!document.querySelector('[data-page="map"] canvas, [data-page="map"] svg circle')), 8000)
     check('the Map draws your notes', drawn, await said())
+    // A note with no tag wears its folder's colour, and the key names the folder (the owner, 16 Dec, a book kept in
+    // folders and never tagged: "why is there no color here?").
+    await h.locator('[data-map-key-button]').first().click(); await wait(500)
+    const key = await h.evaluate(() => [...document.querySelectorAll('[data-map-key-group^="Colour"] .grid > span')].map((one) => ({ name: one.textContent.trim(), dot: getComputedStyle(one.querySelector('span')).backgroundColor })))
+    console.log('map key:', JSON.stringify(key))
+    check('the Map\'s key colours notes by folder when they have no tag', key.some((one) => !one.name.startsWith('#') && one.name !== 'No tag or folder'), JSON.stringify(key.map((one) => one.name)))
+    await h.keyboard.press('Escape'); await wait(300)
     const find = h.locator('input[data-map-find]').first()
     check('the Map has "Find a note"', (await find.count()) === 1, await said())
     await find.click(); await wait(300)
