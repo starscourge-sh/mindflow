@@ -10,7 +10,7 @@ import { ImportSheet, sourceFrom } from './welcome-import'
 import { haligtree } from '@/lib/haligtree'
 import { MenuButton } from './collection-header'
 import { LearnOffer } from './study'
-import { Kbd, Rolling, toast } from './ui'
+import { Kbd, Rolling, SectionHead, toast } from './ui'
 import { ProgressBar } from './progress-bar'
 import { APP_NAME } from '../../../../main/name'
 
@@ -110,16 +110,18 @@ export function GettingStarted({ onOpen, onView }: { onOpen: (type: string, id: 
 
   return (
     <section data-tour="started" aria-label="Getting started" className="relative flex flex-col gap-3 rounded-2xl border bg-[color-mix(in_oklab,var(--foreground)_2.5%,transparent)] px-4 pt-3.5 pb-3">
-      <header className="flex items-center gap-3">
-        <h2 className="font-heading text-heading font-semibold tracking-[-0.01em] text-foreground">{all ? 'Done.' : 'Getting started'}</h2>
-        <span className="text-control text-muted-foreground tabular-nums"><Rolling text={count} /> of {STEPS.length}</span>
-        {/* The bar: a thin line of the accent, filling as the steps tick. */}
-        <ProgressBar value={count / STEPS.length} label="Getting started" className="min-w-12 flex-1" thick={3} duration={500}
-          fill="var(--primary)" track="color-mix(in oklab, var(--foreground) 8%, transparent)" />
-        {all
-          ? <button type="button" onClick={hide} className="rounded-full px-2.5 py-1 text-control font-medium text-foreground transition-colors hover:bg-foreground/[0.07]">Hide this</button>
-          : <MenuButton small items={[{ label: 'Hide Getting started', run: hide }]} />}
-      </header>
+      {/* One of Home's parts, headed as they are (ui.tsx SectionHead): its number from Home's count. */}
+      <SectionHead chip="Guide" title={all ? 'Done.' : 'Getting started'} extra={
+        <span className="flex w-[min(16rem,45%)] shrink-0 items-center gap-3 self-center">
+          <span className="text-control whitespace-nowrap text-muted-foreground tabular-nums"><Rolling text={count} /> of {STEPS.length}</span>
+          {/* The bar: a thin line of the accent, filling as the steps tick. */}
+          <ProgressBar value={count / STEPS.length} label="Getting started" className="min-w-12 flex-1" thick={3} duration={500}
+            fill="var(--primary)" track="color-mix(in oklab, var(--foreground) 8%, transparent)" />
+          {all
+            ? <button type="button" onClick={hide} className="rounded-full px-2.5 py-1 text-control font-medium text-foreground transition-colors hover:bg-foreground/[0.07]">Hide this</button>
+            : <MenuButton small items={[{ label: 'Hide Getting started', run: hide }]} />}
+        </span>
+      } />
       {all ? (
         <p className="text-control text-muted-foreground">Every first is behind you. Press <span className="inline-flex translate-y-[-1px] gap-0.5 align-middle">{(keyFor('⌘.') || '⌘.').match(/[⌃⌥⇧⌘]|[^⌃⌥⇧⌘]+/g)?.map((key, i) => <Kbd key={i}>{key}</Kbd>)}</span> whenever something crosses your mind.</p>
       ) : (

@@ -28,7 +28,7 @@ import { useKept } from '@/lib/nav'
 import { DayBanner } from './scenery'
 import { WRAP_ROW, openWrap } from './wrap-story'
 import { EarlierPages, SERIF, weekSpan } from './issue'
-import { FoldItem, Grows, MenuRows, Island, Page, PanelAction, PanelRow, POP_ISLANDS, Rolling, Tip, Typed, typing } from './ui'
+import { FoldItem, Grows, MenuRows, Island, Page, PanelAction, PanelRow, POP_ISLANDS, Rolling, SectionHead, Tip, Typed, typing } from './ui'
 import { dayjs, noon, num, plural } from '../../../../main/dates'
 import { useHere } from '@/lib/split'
 import { useSameWords } from '@/lib/same-words'
@@ -427,7 +427,8 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
         </span>
       }
     >
-      <div className="page-sheet mx-auto w-full px-5 pt-5 @min-[66rem]/page:pt-8 pb-16 [--mf-padding:0.5rem_0]">
+      {/* Its parts number themselves down the page (mf-sections, ui.tsx SectionHead): a part turned off leaves no gap. */}
+      <div className="page-sheet mf-sections mx-auto w-full px-5 pt-5 @min-[66rem]/page:pt-8 pb-16 [--mf-padding:0.5rem_0]">
         {/* The Day's hero: the week's name over its painting, its dates under the name (scenery.tsx DayBanner). */}
         <DayBanner day={monday} seed={`week:${monday}`} className="list-out"
           title={weekHead ?? weekName(monday)} named={!!weekHead}
@@ -453,10 +454,8 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
         </div></Grows>
         {/* The week's writing on top, then the week's tasks: the Day page's shape, a week wide. */}
         {page && <div key={`write-${key}`}>
-            <h2 className="mt-8 mb-3 flex items-baseline gap-2 text-body font-semibold">
-              This week in notes
-              <span className="text-xs font-normal text-muted-foreground">{"write freely about the week as a whole"}</span>
-            </h2>
+            <SectionHead chip="Writing" title="This week in notes" className="mt-8 mb-3"
+              extra={<span className="shrink-0 text-meta text-muted-foreground">write freely about the week as a whole</span>} />
             {/* Open paper on the page's own dots, as the Day page writes: no box around it. */}
             <div data-week-write className="min-h-28 cursor-text [--mf-padding:0.25rem_0]">
             <HaligtreeEditor
@@ -501,7 +500,7 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
               <Field label="Projects" value={fields.projects ?? ''} placeholder="What you worked on" onSave={(text) => saveField(key, 'projects', text)} />
             </Island>
             {/* The weekly review: wins, what was learned, and what you mean to do next. */}
-            <h2 className="mt-10 mb-3 text-body font-semibold text-foreground">The week's review</h2>
+            <SectionHead chip="Looking back" title="The week's review" className="mt-10 mb-3" />
             {/* A goal that passed halfway or was made this week: said first, the review's starting point. */}
             {milestones.length > 0 && (
               <ul data-week-goal-lines className="mb-2 flex flex-col gap-0.5">
@@ -541,7 +540,7 @@ function AboutYou({ from, to, scale }: { from: string; to: string; scale: 'week'
   return (
     <div data-about-you className="list-out mt-10">
       {/* Its heading on the ink edge, where its neighbours’ (“Planned vs did”, “Keep or drop”) start: px-2 left it 8px short. */}
-      <h2 className="mb-3 list-ink text-body font-semibold text-foreground">About you, this {scale}</h2>
+      <SectionHead chip="Patterns" title={`About you, this ${scale}`} className="mb-3 list-ink" />
       <Island>
         {lines.map((one) => (
           <p key={one.id} data-about-line={one.id} className="flex flex-col gap-0.5 px-4 py-2.5">
@@ -595,7 +594,7 @@ export function MonthPage({ onScale, start, onDay }: { onScale?: (scale: Scale) 
         </span>
       }
     >
-      <div className="page-sheet mx-auto w-full px-5 pt-5 @min-[66rem]/page:pt-8 pb-16">
+      <div className="page-sheet mf-sections mx-auto w-full px-5 pt-5 @min-[66rem]/page:pt-8 pb-16">
         <DayBanner day={`${month}-01`} seed={`month:${month}`} className="list-out"
           title={headline(fields.season) ?? monthName(month)} named={!!headline(fields.season)}
           line={[!!headline(fields.season) && dayjs(`${month}-01`).format('MMMM YYYY'), current && 'This month'].filter(Boolean).join(' · ')}
@@ -708,10 +707,9 @@ function YearQuestions({ year }: { year: string }): React.JSX.Element | null {
   const shown = YEAR_QUESTIONS.findIndex((one) => one.part === part)
   return (
     <section data-year-questions className="mt-10">
-      <h2 className="mb-1 flex items-baseline gap-2 text-body font-semibold text-foreground">
-        The year in forty questions
-        <span data-year-answered className="text-meta font-normal text-muted-foreground tabular-nums">{answered ? `${num(answered)} of 40 answered` : 'none answered yet'}</span>
-      </h2>
+      {/* The Year's one part with a head: the chip's word alone, no number (ui.tsx SectionHead). */}
+      <SectionHead chip="Look back" numbered={false} title="The year in forty questions" className="mb-3"
+        extra={<span data-year-answered className="shrink-0 text-meta text-muted-foreground tabular-nums">{answered ? `${num(answered)} of 40 answered` : 'none answered yet'}</span>} />
       <div className="mb-3 flex">
         <TabChips name="Part of the year's questions" tabs={YEAR_QUESTIONS.map((one) => ({ value: one.part, label: one.label }))} value={part} onChange={setPart} />
       </div>
