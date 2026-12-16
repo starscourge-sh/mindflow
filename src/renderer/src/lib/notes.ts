@@ -33,6 +33,8 @@ export type MapNode = {
   type: string; id: string; title: string; kind: string; links: number
   /** Its main tag, and that tag's colour on the map: the Tags page's, else one no other tag there has. */
   tag?: string; tint?: string
+  /** With no tag, the top folder it is kept in, whose colour it wears then (main/book-map.ts). */
+  folder?: string
   /** The first picture in it, and every one (for "Pictures as dots"). */
   picture?: string
   pictures?: string[]

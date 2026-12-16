@@ -149,7 +149,9 @@ function LinkMap({ onOpen, modes }: { onOpen: (type: string, id: string) => void
       // A person's or a source's dot wears its own mark and no tag: not a kind of note, nor a note with no tag.
       if (node.type === 'source') continue
       seen.add(kindOf(node.kind)?.id ?? 'note')
-      if (node.tag) tagged.set(node.tag, { count: (tagged.get(node.tag)?.count ?? 0) + 1, tint: tintOf(node) })
+      // A tag by its #, a folder (the colour of a note with no tag) by its name.
+      const by = node.tag ? `#${node.tag}` : node.folder
+      if (by) tagged.set(by, { count: (tagged.get(by)?.count ?? 0) + 1, tint: tintOf(node) })
       else untagged = true
     }
     return { kinds: CAPTURE_TYPES.filter((type) => seen.has(type.id)), tags: [...tagged].sort((a, b) => b[1].count - a[1].count).slice(0, 6), untagged }
@@ -168,8 +170,8 @@ function LinkMap({ onOpen, modes }: { onOpen: (type: string, id: string) => void
       </div>
     )
     const tagItems = now.groups ? now.groups.filter((one) => one.query.trim()).slice(0, 6).map((one, n) => <span key={n} className="flex min-w-0 items-center gap-1.5"><span className="size-2 shrink-0 rounded-full" style={{ background: hueTint(one.colour) }} /><span className="truncate">{one.query}</span></span>) : [
-      ...tags.map(([tag, { tint }]) => <span key={tag} className="flex min-w-0 items-center gap-1.5"><span className="size-2 shrink-0 rounded-full" style={{ background: tint }} /><span className="truncate">#{tag}</span></span>),
-      ...(untagged ? [<span key=" none" className="flex items-center gap-1.5"><span className="size-2 shrink-0 rounded-full" style={{ background: NOTE_TINT }} />No tag</span>] : [])
+      ...tags.map(([tag, { tint }]) => <span key={tag} className="flex min-w-0 items-center gap-1.5"><span className="size-2 shrink-0 rounded-full" style={{ background: tint }} /><span className="truncate">{tag}</span></span>),
+      ...(untagged ? [<span key=" none" className="flex items-center gap-1.5"><span className="size-2 shrink-0 rounded-full" style={{ background: NOTE_TINT }} />No tag or folder</span>] : [])
     ]
     const kindItems = kinds.map((type) => {
       const Icon = type.icon
@@ -177,7 +179,7 @@ function LinkMap({ onOpen, modes }: { onOpen: (type: string, id: string) => void
     })
     return (
       <>
-        {group(now.groups ? 'Colour: group' : 'Colour: tag', tagItems)}
+        {group(now.groups ? 'Colour: group' : 'Colour: tag or folder', tagItems)}
         <span aria-hidden className="h-px bg-border" />
         {group('Icon: kind', kindItems)}
       </>

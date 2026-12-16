@@ -93,6 +93,32 @@ export function bookMap(db: DatabaseSync) {
     let next = 0
     for (const [tag] of [...counted].sort((a, b) => b[1] - a[1]))
       if (!hue.has(tag)) hue.set(tag, free.length ? free[next++ % free.length] : HUES[next++ % HUES.length])
+    // A note with no tag wears its folder's colour, the top one it is in: a book kept in folders and never tagged was a
+    // map of grey dots (the owner, 16 Dec: "why is there no color here?"). A colour picked for the folder is kept; the
+    // rest take the hues the tags left, the fullest folder first.
+    const folderOf = new Map((db.prepare("select id, folder_id from captures where folder_id is not null union all select id, folder_id from nuggets where folder_id is not null").all() as { id: string; folder_id: string }[]).map((row) => [row.id, row.folder_id]))
+    const groups = new Map((db.prepare('select id, name, color, parent_id as parent from note_groups').all() as { id: string; name: string; color: string | null; parent: string | null }[]).map((one) => [one.id, one]))
+    const topOf = (id: string | undefined): { id: string; name: string; color: string | null } | undefined => {
+      let one = id ? groups.get(id) : undefined
+      for (let step = 0; one?.parent && groups.has(one.parent) && step < 8; step++) one = groups.get(one.parent)
+      return one
+    }
+    const shelf = new Map<string, { id: string; name: string; color: string | null }>()
+    const filled = new Map<string, number>()
+    for (const row of rows) {
+      if (mains.get(row.id)) continue
+      const top = topOf(folderOf.get(row.id))
+      if (!top) continue
+      shelf.set(row.id, top)
+      if (links.has(row.id)) filled.set(top.id, (filled.get(top.id) ?? 0) + 1)
+      else if (!filled.has(top.id)) filled.set(top.id, 0)
+    }
+    const folderHue = new Map<string, string>()
+    const left = HUES.filter((one) => ![...hue.values()].includes(one))
+    for (const [id] of [...filled].sort((a, b) => b[1] - a[1])) {
+      const own = [...shelf.values()].find((one) => one.id === id)?.color
+      folderHue.set(id, own && HUES.includes(own) ? own : left.length ? left[next++ % left.length] : HUES[next++ % HUES.length])
+    }
     const PICTURES = new RegExp(PICTURE.source, 'g')
     const dotOf = ({ type, id, title, kind, body, at, attribution, medium }: (typeof rows)[number]) => {
       const tag = mains.get(id), tags = tagsOf.get(id)!
@@ -101,7 +127,8 @@ export function bookMap(db: DatabaseSync) {
       // Who it is from and the people it names, and the work it is from: the Sources page's people and sources, as dots.
       const people = [...new Set([attribution?.trim() ?? '', ...(named.get(id) ?? [])].filter(Boolean))]
       const work = medium?.trim()
-      return { type, id, title, kind, links: links.get(id) ?? 0, at, ...(tag ? { tag, tint: hue.get(tag)! } : {}), ...(tags.length ? { tags } : {}), ...(pictures.length ? { picture: pictures[0], pictures } : {}),
+      const folder = shelf.get(id)
+      return { type, id, title, kind, links: links.get(id) ?? 0, at, ...(tag ? { tag, tint: hue.get(tag)! } : folder ? { folder: folder.name, tint: folderHue.get(folder.id)! } : {}), ...(tags.length ? { tags } : {}), ...(pictures.length ? { picture: pictures[0], pictures } : {}),
         ...(people.length ? { people } : {}), ...(work ? { works: [work] } : {}) }
     }
     return {

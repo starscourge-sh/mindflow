@@ -53,8 +53,8 @@ export const NOTE_TINT = 'color-mix(in oklab, var(--muted-foreground) 62%, var(-
  * page's quiet ink so a map of hundreds stays calm (on Paper, warm and muted;
  * never a loud violet). The kind is told by its icon, close up or pointed at.
  */
-export const tintOf = (node: Pick<MapNode, 'tag' | 'tint'>): string =>
-  node.tag ? hueTint(node.tint ?? spread(node.tag)) : NOTE_TINT
+export const tintOf = (node: Pick<MapNode, 'tag' | 'tint'> & { folder?: string }): string =>
+  node.tag || node.folder ? hueTint(node.tint ?? spread((node.tag ?? node.folder)!)) : NOTE_TINT
 
 // Each kind's icon as lines on a 24-square, for drawing inside a dot.
 const ICONS: Record<string, string> = {
