@@ -751,7 +751,7 @@ export function EpubReader({ src, name, at, page: pageAsked, onPlace }: { src: s
    * that rise starts a new swipe, as a pause or a swipe the other way does. Timed by the reader's own clock: each
    * chapter's page is a frame with a clock of its own. The same for a swipe over the book's frame and over its margins.
    */
-  const swipe = useRef({ sum: 0, last: -1e9, turned: false, peak: 0, low: Infinity, sign: 0 })
+  const swipe = useRef({ sum: 0, last: -1e9, turned: false, peak: 0, low: Infinity, sign: 0, out: false })
   const swipeNow = useRef<(event: WheelEvent) => void>(() => undefined)
   swipeNow.current = (event: WheelEvent): void => {
     // Scrolled, a swipe scrolls the long page as any page scrolls, momentum and all.
@@ -761,9 +761,23 @@ export function EpubReader({ src, name, at, page: pageAsked, onPlace }: { src: s
     const size = Math.abs(event.deltaX)
     const sign = Math.sign(event.deltaX)
     const again = now - one.last > 220 || (sign && one.sign && sign !== one.sign && size > 4) || (one.turned && one.low <= one.peak / 2 && size >= one.low * 2 + 4)
-    if (again) Object.assign(one, { sum: 0, turned: false, peak: 0, low: Infinity })
+    if (again) Object.assign(one, { sum: 0, turned: false, peak: 0, low: Infinity, out: false })
     one.last = now
     if (sign) one.sign = sign
+    // Back on the first page, or on past the last, there is no page to turn to: the swipe is the app's, which goes back
+    // to where the book was opened from (swipe-back.tsx), as on every other page. The reader's pages are its own to
+    // swipe (data-swipe-own), and a chapter's page is a frame whose wheel never reaches the window, so the swipe is
+    // handed on as the same wheel from the reader's desk. Kept, it did nothing at the first page: in a book of two
+    // screens the first swipe back turned a page and every one after was lost (the owner, 16 Dec: "it work once then stopped").
+    const r = view.current?.renderer as { atStart?: boolean; atEnd?: boolean } | undefined
+    if (!one.out && !one.turned && sign && (sign < 0 ? r?.atStart : r?.atEnd)) one.out = true
+    if (one.out) {
+      const { deltaX, deltaY, deltaMode, clientX, clientY } = event
+      // Over the reader's margins the wheel itself would reach the window too, after its copy: the app hears it once.
+      event.stopPropagation()
+      main.current?.dispatchEvent(new WheelEvent("wheel", { deltaX, deltaY, deltaMode, clientX, clientY, bubbles: true }))
+      return
+    }
     // The deltas' highest point, then their lowest since: momentum only falls, a new swipe rises out of it.
     if (size >= one.peak && one.low === Infinity) one.peak = size
     else one.low = Math.min(one.low, size)
@@ -1098,7 +1112,7 @@ export function EpubReader({ src, name, at, page: pageAsked, onPlace }: { src: s
           )}
           <ContextMenu onOpenChange={(open) => !open && setHit(null)}>
             <ContextMenuTrigger asChild>
-              <div ref={host} className="epub-reader-pages" data-epub-pages="" data-picked={picked ? "" : undefined} />
+              <div ref={host} className="epub-reader-pages" data-epub-pages="" data-swipe-own="" data-picked={picked ? "" : undefined} />
             </ContextMenuTrigger>
             <ContextMenuContent>
               {hit && (

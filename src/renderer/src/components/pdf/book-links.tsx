@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { stripDrawn } from "@/lib/book-length"
 import { labelFor, pageAndCount, pageParts } from "./pdf-labels"
 import { ChevronRight } from "lucide-react"
 import { chime } from "@/lib/sound"
@@ -199,7 +200,15 @@ const STRIP_ROOM = Math.max(LOW + SWELL + 2, TALL + 6)
 /** The ribbon as the details show it: its page, its colour, and going there (pdf-reader.tsx goRibbon). */
 export type RibbonMark = { page: number; hue: Hue | null; go: () => void }
 
-export function PageBar({ src, name, pages, page, ribbon, cited, marks, onPage, chapters }: { src: string; name: string; pages: number; page?: number | null; /** In the reader, where the ribbon lies. */ ribbon?: RibbonMark | null; cited: Cited[]; marks: Mark[]; /** In the reader: go to the page there. */ onPage?: (page: number) => void; /** An EPUB's: a stroke a chapter, where `pages` counts them and `page` and `marks` name them (from 1); empty while they are read. */ chapters?: Chapter[] }): React.JSX.Element {
+/**
+ * A book with one chapter has no strip to draw: one lone mark between "ch. 1" and "ch. 1", "chapter 1 of 1" and the
+ * strip's instructions said nothing (16 Dec). Any book, the sandbox's or the person's own.
+ */
+export function PageBar(props: { src: string; name: string; pages: number; page?: number | null; /** In the reader, where the ribbon lies. */ ribbon?: RibbonMark | null; cited: Cited[]; marks: Mark[]; /** In the reader: go to the page there. */ onPage?: (page: number) => void; /** An EPUB's: a stroke a chapter, where `pages` counts them and `page` and `marks` name them (from 1); empty while they are read. */ chapters?: Chapter[] }): React.JSX.Element | null {
+  return stripDrawn(props.chapters) ? <PageStrip {...props} /> : null
+}
+
+function PageStrip({ src, name, pages, page, ribbon, cited, marks, onPage, chapters }: { src: string; name: string; pages: number; page?: number | null; /** In the reader, where the ribbon lies. */ ribbon?: RibbonMark | null; cited: Cited[]; marks: Mark[]; /** In the reader: go to the page there. */ onPage?: (page: number) => void; /** An EPUB's: a stroke a chapter, where `pages` counts them and `page` and `marks` name them (from 1); empty while they are read. */ chapters?: Chapter[] }): React.JSX.Element {
   // A place named as the strip names it: a chapter's number, or a page as printed.
   const said = (n: number): string => (chapters ? `ch. ${num(n)}` : `p. ${labelFor(src, n)}`)
   const strip = useRef<HTMLDivElement>(null)

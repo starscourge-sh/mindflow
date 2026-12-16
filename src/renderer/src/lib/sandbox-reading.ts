@@ -1,18 +1,18 @@
-import { zipSync } from 'fflate'
+import { gunzipSync, strFromU8, zlibSync, zipSync } from 'fflate'
 import { call } from '@/lib/haligtree'
 import type { SandboxLay } from '../../../main/reading-store'
-import { CHAPTERS, EXCERPTS } from './sandbox-reading-text'
 
 /**
- * The sandbox's reading shelf: twelve public-domain books, each a small real file from Project Gutenberg's text (an
- * EPUB holding the opening of its first chapters, each under its real title; a PDF holding the opening pages), with its
- * real public-domain cover from Wikimedia Commons (assets/sandbox/books, named in assets/sandbox/SOURCES.txt). They are spread over every status, several genres and
- * two collections, so the Books page shows a lived-in library. One book has no cover on purpose, to show the plain one.
+ * The sandbox's reading shelf: twelve public-domain books, each the whole book, every chapter in order under its real
+ * title, made from Project Gutenberg's plain text with its own name and licence cut (scripts/sandbox-books.mjs; the
+ * texts are assets/sandbox/books/text/<slug>.json.gz, files fetched only here, while the sandbox is laid down, never
+ * part of the window's code), with its real public-domain cover from Wikimedia Commons (assets/sandbox/books, named
+ * in assets/sandbox/SOURCES.txt). They are spread over every status, several genres and two collections, so the Books
+ * page shows a lived-in library. One book has no cover on purpose, to show the plain one.
  *
- * The file holds only part of the book, and its details say what the file has: a PDF its own page count from
- * the start, at the same share of the way through; an EPUB, whose pages the reader counts as it lays the book out, "Not
- * counted yet" and no place until it is first opened. "Pages 635" before opening and "Pages 2" after said two counts
- * for one book (13 Dec). `pages` and `page` below only give that share and whether it is begun or finished.
+ * Each file's details say what the file has: a PDF its own page count from the start, at the same share of the way
+ * through as `page` of `pages` below; an EPUB, whose pages the reader counts as it lays the book out, no place until
+ * it is first opened. "Pages 2" for Gatsby once said the file was a stub (16 Dec): now it is the book.
  */
 type Book = {
   slug: string
@@ -56,6 +56,17 @@ const COLLECTIONS: [name: string, slugs: string[]][] = [
   ['Ideas worth arguing with', ['frankenstein', 'zarathustra', 'meditations', 'communist-manifesto']]
 ]
 
+/** A chapter as scripts/sandbox-books.mjs wrote it: a paragraph's line breaks are the poet's; a part heads the chapters under it. */
+type Chapter = { title: string; paragraphs: string[]; part?: boolean }
+const TEXTS = import.meta.glob('../assets/sandbox/books/text/*.json.gz', { eager: true, query: '?url', import: 'default' }) as Record<string, string>
+const textOf = async (slug: string): Promise<Chapter[]> => {
+  const url = Object.entries(TEXTS).find(([path]) => path.endsWith(`/${slug}.json.gz`))?.[1]
+  if (!url) return []
+  const bytes = new Uint8Array(await (await fetch(url)).arrayBuffer())
+  // A server that sent it already unpacked (a gzip header names its own encoding to some) gives the words as they are.
+  return JSON.parse(strFromU8(bytes[0] === 0x1f && bytes[1] === 0x8b ? gunzipSync(bytes) : bytes)) as Chapter[]
+}
+
 const COVERS = import.meta.glob('../assets/sandbox/books/*.jpg', { eager: true, import: 'default' }) as Record<string, string>
 const coverOf = async (slug: string): Promise<Uint8Array | null> => {
   const url = Object.entries(COVERS).find(([path]) => path.endsWith(`/${slug}.jpg`))?.[1]
@@ -95,7 +106,7 @@ ${files.map((one) => `<item id="${one}" href="${one}.xhtml" media-type="applicat
 <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`),
       'OEBPS/content.opf': bytesOf(opf),
       'OEBPS/nav.xhtml': bytesOf(page(`<nav epub:type="toc"><ol>${chapters.map(({ title }, at) => `<li><a href="${files[at]}.xhtml">${escapeXml(title)}</a></li>`).join('')}</ol></nav>`)),
-      ...Object.fromEntries(chapters.map(({ title, paragraphs }, at) => [`OEBPS/${files[at]}.xhtml`, bytesOf(page(`<h1>${escapeXml(title)}</h1>${paragraphs.map((one) => `<p>${escapeXml(clean(one))}</p>`).join('')}`))])),
+      ...Object.fromEntries(chapters.map(({ title, paragraphs }, at) => [`OEBPS/${files[at]}.xhtml`, bytesOf(page(`<h1>${escapeXml(title)}</h1>${paragraphs.map((one) => `<p>${escapeXml(clean(one)).replace(/\n/g, '<br/>')}</p>`).join('')}`))])),
       ...(cover ? { 'OEBPS/cover.jpg': cover } : {})
     },
     { mtime: new Date(2026, 11, 1) }
@@ -111,48 +122,98 @@ const pdfText = (text: string): string =>
     return byte === '(' || byte === ')' || byte === '\\' ? `\\${byte}` : byte
   }).join('')
 
-/** A PDF of the opening pages, Times at 11 points, a title and author on the first page: valid, small, and read by the reader as any PDF. */
-export function pdfOf(book: Pick<Book, 'title' | 'author'>, paragraphs: string[]): { bytes: Uint8Array; pages: number } {
+/** An outline entry's title in UTF-16, as PDF's text strings take any character. */
+const pdfName = (text: string): string => `<FEFF${[...text].map((one) => one.charCodeAt(0).toString(16).padStart(4, '0')).join('')}>`
+
+/**
+ * A PDF of the whole book, Times at 11 points, a title and author on the first page, each chapter under its title in
+ * bold, and the chapters as the file's outline (a part holds its chapters), so the reader's contents and the panel's
+ * strip read them as any PDF's. A chapter starts a page, as in a printed book; a book of hundreds of short ones (a
+ * book of poems) starts a page only at each part. The pages' words are packed (Flate), as PDFs keep them.
+ */
+export function pdfOf(book: Pick<Book, 'title' | 'author'>, chapters: Chapter[]): { bytes: Uint8Array; pages: number } {
   const LINE = 88
   const wrap = (text: string): string[] => {
     const out: string[] = []
-    let line = ''
-    for (const word of clean(text).split(' ')) {
-      if (line && line.length + word.length + 1 > LINE) (out.push(line), (line = word))
-      else line = line ? `${line} ${word}` : word
+    // A line of verse too long for the page runs on below it, set in, as printed poems do.
+    const runOn = text.includes('\n') ? '    ' : ''
+    for (const verse of clean(text).split('\n')) {
+      let line = ''
+      for (const word of verse.split(' ')) {
+        if (line && line.length + word.length + 1 > LINE) (out.push(line), (line = `${runOn}${word}`))
+        else line = line ? `${line} ${word}` : word
+      }
+      if (line) out.push(line)
     }
-    return line ? [...out, line] : out
+    return out
   }
-  const lines = paragraphs.flatMap((one) => [...wrap(one), ''])
-  const FIRST = 36
-  const REST = 44
-  const pages: string[][] = [lines.slice(0, FIRST)]
-  for (let at = FIRST; at < lines.length; at += REST) pages.push(lines.slice(at, at + REST))
-  const stream = (page: string[], first: boolean): string => {
-    let y = 720
+  type Line = { text: string; size: number; bold?: boolean; y: number }
+  const TOP = 720
+  const BOTTOM = 72
+  const pages: Line[][] = [[]]
+  let y = 652
+  const marks: { title: string; page: number; y: number; part: boolean }[] = []
+  const breakEvery = chapters.filter((one) => !one.part).length <= 100
+  const place = (line: Omit<Line, 'y'>, gap: number): void => {
+    if (y - gap < BOTTOM) (pages.push([]), (y = TOP))
+    y -= gap
+    pages[pages.length - 1].push({ ...line, y })
+  }
+  for (const chapter of chapters) {
+    const fresh = chapter.part || breakEvery
+    if (fresh && pages[pages.length - 1].length) (pages.push([]), (y = TOP + 18))
+    else if (pages[pages.length - 1].length) y -= 18
+    place({ text: chapter.title, size: chapter.part ? 18 : 14, bold: true }, chapter.part ? 22 : 18)
+    marks.push({ title: chapter.title, page: pages.length, y: y + 20, part: !!chapter.part })
+    y -= 8
+    for (const paragraph of chapter.paragraphs) {
+      for (const line of wrap(paragraph)) place({ text: line, size: 11 }, 15)
+      y -= 6
+    }
+  }
+  const stream = (page: Line[], first: boolean): string => {
     const ops: string[] = []
-    if (first) {
-      ops.push(`BT /F1 20 Tf 72 720 Td (${pdfText(book.title)}) Tj ET`, `BT /F1 12 Tf 72 696 Td (${pdfText(book.author)}) Tj ET`)
-      y = 652
-    }
-    for (const line of page) {
-      if (line) ops.push(`BT /F1 11 Tf 72 ${y} Td (${pdfText(line)}) Tj ET`)
-      y -= 15
-    }
+    if (first) ops.push(`BT /F2 20 Tf 72 720 Td (${pdfText(book.title)}) Tj ET`, `BT /F1 12 Tf 72 696 Td (${pdfText(book.author)}) Tj ET`)
+    for (const line of page) ops.push(`BT /${line.bold ? 'F2' : 'F1'} ${line.size} Tf 72 ${line.y} Td (${pdfText(line.text)}) Tj ET`)
     return ops.join('\n')
   }
-  // Objects: 1 catalog, 2 page tree, 3 font, 4 info, then a page and its stream for each page.
+  // Objects: 1 catalog, 2 page tree, 3 font, 4 bold font, 5 info, 6 outline root, then a page and its stream for each
+  // page, then one object per outline entry.
   const parts: string[] = []
-  const kids = pages.map((_, at) => `${5 + at * 2} 0 R`).join(' ')
-  parts.push('<< /Type /Catalog /Pages 2 0 R >>')
+  const PAGE = (at: number): number => 7 + at * 2
+  const kids = pages.map((_, at) => `${PAGE(at)} 0 R`).join(' ')
+  parts.push('<< /Type /Catalog /Pages 2 0 R /Outlines 6 0 R /PageMode /UseOutlines >>')
   parts.push(`<< /Type /Pages /Kids [${kids}] /Count ${pages.length} >>`)
   parts.push('<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>')
+  parts.push('<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>')
   parts.push(`<< /Title (${pdfText(book.title)}) /Author (${pdfText(book.author)}) >>`)
-  pages.forEach((page, at) => {
-    const body = stream(page, at === 0)
-    parts.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents ${6 + at * 2} 0 R >>`)
-    parts.push(`<< /Length ${body.length} >>\nstream\n${body}\nendstream`)
+  // The outline: a part is a parent of the chapters after it; a chapter before any part sits at the top.
+  const first = PAGE(pages.length)
+  const tops: number[] = []
+  const kidsOf = new Map<number, number[]>()
+  let parent = -1
+  marks.forEach((mark, at) => {
+    if (mark.part) ((parent = at), tops.push(at), kidsOf.set(at, []))
+    else if (parent >= 0) kidsOf.get(parent)!.push(at)
+    else tops.push(at)
   })
+  const ref = (at: number): number => first + at
+  const chain = (list: number[], up: number): string[] =>
+    list.map((at, index) => {
+      const kids = kidsOf.get(at) ?? []
+      const mark = marks[at]
+      return `<< /Title ${pdfName(mark.title)} /Parent ${up} 0 R${index ? ` /Prev ${ref(list[index - 1])} 0 R` : ''}${index < list.length - 1 ? ` /Next ${ref(list[index + 1])} 0 R` : ''}${kids.length ? ` /First ${ref(kids[0])} 0 R /Last ${ref(kids[kids.length - 1])} 0 R /Count -${kids.length}` : ''} /Dest [${PAGE(mark.page - 1)} 0 R /XYZ 0 ${Math.min(792, mark.y)} null] >>`
+    })
+  parts.push(`<< /Type /Outlines${tops.length ? ` /First ${ref(tops[0])} 0 R /Last ${ref(tops[tops.length - 1])} 0 R` : ''} /Count ${tops.length} >>`)
+  pages.forEach((page, at) => {
+    const body = String.fromCharCode(...zlibSync(Uint8Array.from(stream(page, at === 0), (one) => one.charCodeAt(0)), { level: 9 }))
+    parts.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${PAGE(at) + 1} 0 R >>`)
+    parts.push(`<< /Length ${body.length} /Filter /FlateDecode >>\nstream\n${body}\nendstream`)
+  })
+  const outline = new Array<string>(marks.length)
+  chain(tops, 6).forEach((one, index) => (outline[tops[index]] = one))
+  for (const [up, kids] of kidsOf) chain(kids, ref(up)).forEach((one, index) => (outline[kids[index]] = one))
+  parts.push(...outline)
   let out = '%PDF-1.4\n'
   const at: number[] = []
   parts.forEach((part, index) => {
@@ -161,8 +222,8 @@ export function pdfOf(book: Pick<Book, 'title' | 'author'>, paragraphs: string[]
   })
   const xref = out.length
   out += `xref\n0 ${parts.length + 1}\n0000000000 65535 f \n${at.map((one) => `${String(one).padStart(10, '0')} 00000 n \n`).join('')}`
-  out += `trailer\n<< /Size ${parts.length + 1} /Root 1 0 R /Info 4 0 R >>\nstartxref\n${xref}\n%%EOF\n`
-  // Every character is one byte (pdfText), so a string's length is its bytes' and the offsets above are true.
+  out += `trailer\n<< /Size ${parts.length + 1} /Root 1 0 R /Info 5 0 R >>\nstartxref\n${xref}\n%%EOF\n`
+  // Every character is one byte (pdfText, and the packed streams one char per byte), so a string's length is its bytes' and the offsets above are true.
   return { bytes: Uint8Array.from(out, (one) => one.charCodeAt(0)), pages: pages.length }
 }
 
@@ -170,7 +231,8 @@ export function pdfOf(book: Pick<Book, 'title' | 'author'>, paragraphs: string[]
 export async function layReadingShelf(): Promise<void> {
   const files = await Promise.all(BOOKS.map(async (book) => {
     const cover = book.hasCover === false ? null : await coverOf(book.slug)
-    return { book, cover, ...(book.format === 'epub' ? { bytes: epubOf(book, CHAPTERS[book.slug] ?? [], cover), pages: null } : pdfOf(book, EXCERPTS[book.slug] ?? [])) }
+    const chapters = await textOf(book.slug)
+    return { book, cover, ...(book.format === 'epub' ? { bytes: epubOf(book, chapters, cover), pages: null } : pdfOf(book, chapters)) }
   }))
   const made = await call<{ added: { src: string; name: string }[]; met: { src: string; name: string }[] }>('media:add', files.map(({ book, bytes }) => ({ name: `${book.title}.${book.format}`, bytes })))
   const lay: SandboxLay[] = []

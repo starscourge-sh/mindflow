@@ -361,3 +361,21 @@ Wikimedia Commons, public domain (PD-Art / PD-old, or as marked):
 From the books already listed above (public domain):
   title-page-pride.webp, title-page-frankenstein.webp
                              The Pride and Prejudice (1813) and Frankenstein (1818) title pages, from books/*.jpg, as webp.
+
+The sandbox's twelve books, whole (books/text/<slug>.json.gz, made by scripts/sandbox-books.mjs): the public-domain
+text of each from Project Gutenberg's plain-text files (gutenberg.org/cache/epub/<id>/pg<id>.txt, read 2026-12-16),
+every chapter in order under its title. Project Gutenberg's header, footer, licence and every mention of its name and
+trademark are removed, as its terms ask of a commercial use of the public-domain text; so are the printed editions'
+publisher pages, contents lists and illustration notes, and later editors' prefaces, introductions and notes.
+  dracula                345    Bram Stoker, Dracula, 1897
+  frankenstein           84     Mary Shelley, Frankenstein; or, The Modern Prometheus (made as a PDF)
+  moby-dick              2701   Herman Melville, Moby-Dick; or, The Whale, 1851
+  leaves-of-grass        1322   Walt Whitman, Leaves of Grass, the 1891-92 edition (made as a PDF)
+  wizard-of-oz           55     L. Frank Baum, The Wonderful Wizard of Oz, 1900
+  alice                  11     Lewis Carroll, Alice's Adventures in Wonderland, 1865
+  zarathustra            1998   Friedrich Nietzsche, Thus Spake Zarathustra, Thomas Common's translation, 1909 (made as a PDF)
+  meditations            15877  Marcus Aurelius, the Thoughts (Meditations), George Long's translation, 1862: its twelve books
+  pride-and-prejudice    1342   Jane Austen, Pride and Prejudice, 1813
+  study-in-scarlet       244    Arthur Conan Doyle, A Study in Scarlet, 1887 (made as a PDF)
+  great-gatsby           64317  F. Scott Fitzgerald, The Great Gatsby, 1925
+  communist-manifesto    61     Marx and Engels, The Communist Manifesto, Samuel Moore's translation, 1888 (made as a PDF)

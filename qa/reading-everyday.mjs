@@ -209,6 +209,52 @@ try {
   if (((await field.inputValue().catch(() => '')) ?? '') !== '') { await field.click(); await h.keyboard.press('Escape') }
   check('with the search gone every book is back', await waitFor(() => count('[data-reading-book]').then((n) => n > 1)))
 
+  // 5c. The sandbox's books are whole books (the owner, 16 Dec, of Gatsby at "p. 1 of 2", "chapter 1 of 1": "are these
+  // books really just one page???"). Gatsby, picked among the covers: its panel's strip has a mark for each of its nine
+  // chapters and its head says so, never the reader's screens as pages; the reader lays out more than 100 pages. Then two
+  // fingers back, as the trackpad sends them: from a later page to the first, and at the first back to Books with the
+  // app's own glide; and the same again after coming back in (the owner: "it work once then stopped").
+  {
+    const gatsby = h.locator('[data-reading-book]', { hasText: 'The Great Gatsby' }).first()
+    const gatsbySrc = await gatsby.getAttribute('data-reading-book')
+    await gatsby.click()
+    const stripSays = () => h.evaluate((src) => document.querySelector(`[data-reading-panel="${src}"] [data-page-bar] [role=img]`)?.getAttribute('aria-label') ?? '', gatsbySrc)
+    check('Gatsby\'s panel strip has a mark for each of its nine chapters', await waitFor(() => stripSays().then((said) => /^(Chapter \d+ of 9|9 chapters)$/.test(said)), 15000), await stripSays())
+    await shot('gatsby-panel')
+    const natural = await h.evaluate(() => window.api.naturalScrolling())
+    // Fingers to the right, back: with natural scrolling (the Mac's default) the wheel's deltas run against them.
+    const BACK = natural ? -12 : 12
+    const ofPages = () => h.evaluate(() => /p\. ([\d,]+)(?:\D[\d,]+)? of ([\d,]+)/.exec(document.querySelector('.pdf-reader-bar .pdf-reader-of')?.textContent ?? '')?.slice(1).map((one) => Number(one.replace(/,/g, ''))) ?? [0, 0])
+    const swipe = async (dx) => {
+      const box = await h.locator('[data-epub-pages]').boundingBox()
+      await h.evaluate(() => window.dispatchEvent(new CustomEvent('haligtree:swipe-phase', { detail: 'began' })))
+      for (let n = 0; n < 16; n++) {
+        await h.evaluate(([x, y, dx]) => document.elementFromPoint(x, y)?.closest('[data-epub-pages]')?.dispatchEvent(new WheelEvent('wheel', { deltaX: dx, bubbles: true })), [box.x + box.width / 2, box.y + box.height / 2, dx])
+        await wait(16)
+      }
+      await h.evaluate(() => window.dispatchEvent(new CustomEvent('haligtree:swipe-phase', { detail: 'ended' })))
+      await wait(700)
+    }
+    for (const round of [1, 2]) {
+      await h.locator('[data-reading-read]').click()
+      const laid = await waitFor(() => ofPages().then(([, of]) => of > 0), 20000)
+      const [first, of] = await ofPages()
+      if (round === 1) check('Gatsby opens in the reader as a whole book: more than 100 pages', laid && of > 100, `p. ${first} of ${of}`)
+      // Two swipes on, as a reader turns pages.
+      await swipe(-BACK)
+      await swipe(-BACK)
+      const later = await waitFor(() => ofPages().then(([p]) => p > first), 4000)
+      await shot(`gatsby-reader-${round}`)
+      await swipe(BACK)
+      await swipe(BACK)
+      const backAt = (await ofPages())[0]
+      check(`round ${round}: two swipes on, then two back, land on the first page`, later && backAt === first, `p. ${backAt}, first ${first}`)
+      await swipe(BACK)
+      check(`round ${round}: a swipe back on the first page goes back to Books`, await waitFor(() => onPage().then(async (on) => on && (await count('[data-epub-reader]')) === 0), 5000))
+      await shot(`gatsby-back-${round}`)
+    }
+  }
+
   // 6. Makes a collection where the collections are: the "+" beside My Collections in the list, a name, Enter.
   await h.locator('[data-reading-filters] [data-reading-new-collection]').click()
   check('the "+" opens a field for the name, under My Collections', await waitFor(() => count('[data-reading-naming] input').then((n) => n === 1)))
