@@ -849,7 +849,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   return (
     <>
     <CameBy id={String(versions.id)} />
-    <PageLooksMark looks={looks} own={ownTable ? { table: ownTable, id: String(versions.id) } : undefined} />
+    <PageLooksMark looks={looks} />
     <Gutters />
     <MarginRule on={looks.margin} />
     <div ref={head} data-note-head className={`@container/head flex min-h-7 items-center justify-between gap-2 px-3 @[40rem]/page:px-[clamp(0.75rem,10%,4.25rem)] ${className}`}>

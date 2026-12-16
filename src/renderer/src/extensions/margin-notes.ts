@@ -9,8 +9,10 @@ import { PAGE_LOOK } from "./line-numbers"
  * Notes of your own in the page's margin, as written beside a commonplace book's lines (item 109). A note is an
  * attribute of its block, so it goes where the block goes: dragged, copied, folded or pushed down by what is written
  * above it. Only top-level blocks that are one box of words carry one (a quote, a list, a heading, a line).
- * The margin is the one page-looks.css draws for “Margin” look; on a page too narrow for it, a note is a
- * small mark by its block, opened on a click.
+ * A note stands in the room already beside the page's column where the window has it (page-looks.css), level with
+ * its block's first line; with the “Margin” look on, in the column that look draws; on a page with neither, it is a
+ * small mark by its block, opened on a click. Asking for a note never turns a look on: the page stays where it is
+ * (the owner, 16 Dec: the page jumped 200px right and a rule ran down it, "clicking on margin note was so ugly").
  */
 const MARGINABLE = ["paragraph", "heading", "blockquote", "bulletList", "orderedList", "taskList"]
 
@@ -20,12 +22,7 @@ const key = new PluginKey<State>("marginNotes")
 /** Write a margin note for the block at `pos`, or go back into the one it has. */
 export function startMarginNote(editor: Editor, pos: number): void {
   editor.view.dispatch(editor.state.tr.setMeta(key, pos))
-  // The page draws its margin only with the margin look on (page-looks.tsx turns it on for this note).
-  window.dispatchEvent(new CustomEvent(MARGIN_ASKED, { detail: editor.view.dom }))
 }
-
-/** Said when a note in the margin is asked for: the note's page turns its margin look on (page-looks.tsx). */
-export const MARGIN_ASKED = "haligtree:margin-asked"
 
 /** The top-level block at or around `pos` that can carry a margin note, with its place. */
 export function marginTarget(state: EditorState, pos: number): { pos: number; text: string | null } | null {
@@ -94,36 +91,69 @@ function noteView(view: EditorView, getPos: () => number | undefined, text: stri
     if (out) finish(true)
     else getSelection()?.selectAllChildren(field)
   })
+  let opened = text
+  // ⌘Z with nothing typed on this visit (the field's own undo has taken back what was): the note is left as it was,
+  // so a note just asked for and still empty goes, one step, as any edit's ⌘Z does (the owner, 16 Dec: "i couldnt
+  // even cdm+z (undo) after it"). The words written in one are an edit of the note's own (`leave`), in its history.
+  field.addEventListener("keydown", (event) => {
+    if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.key.toLowerCase() !== "z") return
+    if ((field.textContent ?? "") !== opened) return
+    event.preventDefault()
+    finish(true)
+  })
   // The same note is kept when nothing about it changed, so each visit starts afresh.
-  field.addEventListener("focus", () => (done = false))
+  field.addEventListener("focus", () => ((done = false), (opened = field.textContent ?? "")))
   // Not when the whole window goes to the back: you come back to the same note.
   field.addEventListener("blur", () => document.hasFocus() && finish(false))
   return wrap
 }
 
-/**
- * The block beside the pointer when it is in the margin's column (past the + and the grip, short of the words), with
- * the margin drawn; else null.
- */
-function inMargin(view: EditorView, event: MouseEvent): { pos: number; text: string | null } | null {
-  if (event.target !== view.dom || !view.dom.closest("[data-look-margin]")) return null
-  const style = getComputedStyle(view.dom)
-  // Only while the column is drawn: on a page too narrow for it (page-looks.css) there is no margin to write in.
-  if (!style.getPropertyValue("--mf-margin-col").trim()) return null
-  const box = view.dom.getBoundingClientRect()
-  const em = parseFloat(style.fontSize) || 16
-  const start = box.left + (parseFloat(style.getPropertyValue("--mf-margin-start")) || 3.5) * em
-  const words = box.left + parseFloat(style.paddingLeft)
-  if (event.clientX < start || event.clientX >= words) return null
-  const at = view.posAtCoords({ left: words + 2, top: event.clientY })
-  return at ? marginTarget(view.state, at.pos) : null
+/** A block drawn out over the margin (the page's title, page-looks.css): no note stands beside it, it would sit on it. */
+function overMargin(view: EditorView, pos: number): boolean {
+  const dom = view.nodeDOM(pos) as HTMLElement | null
+  return !!dom?.getBoundingClientRect && dom.getBoundingClientRect().left < view.dom.getBoundingClientRect().left + parseFloat(getComputedStyle(view.dom).paddingLeft) - 1
 }
 
 /**
- * The empty margin says what it is for, in the margin's own hand: beside the first line while no note is written,
- * and beside the line the pointer is over. Turned on with nothing in it, the margin was a blank strip and a fine
- * rule, and read as a switch that did nothing (the owner, 14 Dec: "to a normal person, it will look like turning on
- * margin does not work"). It takes no clicks: a click there is the margin's own, and writes beside that line.
+ * Where a note can be written beside the words, in the window's x: the “Margin” look's column (past the + and the
+ * grip, short of the words), or the room beside a wide page's column (page-looks.css, `--mf-note-room`), outside the
+ * words' box and so clear of the grip and the line numbers. Null where neither is drawn (a narrow page: marks only).
+ */
+function column(view: EditorView): { left: number; right: number; width: number; free: boolean } | null {
+  const style = getComputedStyle(view.dom)
+  const box = view.dom.getBoundingClientRect()
+  const em = parseFloat(style.fontSize) || 16
+  const words = box.left + parseFloat(style.paddingLeft)
+  if (view.dom.closest("[data-look-margin]") && style.getPropertyValue("--mf-margin-col").trim()) {
+    const left = box.left + (parseFloat(style.getPropertyValue("--mf-margin-start")) || 3.5) * em
+    return { left, right: words, width: (parseFloat(style.getPropertyValue("--mf-margin-col")) || 8) * em - 0.75 * em, free: false }
+  }
+  const room = parseFloat(style.getPropertyValue("--mf-note-room"))
+  if (!room) return null
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+  return { left: box.left - (0.75 + room) * rem, right: box.left, width: (room - 0.6) * rem, free: true }
+}
+
+/** The block beside the pointer when it is in that column; else null. */
+function inMargin(view: EditorView, event: MouseEvent): { pos: number; text: string | null } | null {
+  if (event.target !== view.dom && event.target !== view.dom.parentElement) return null
+  const at = column(view)
+  if (!at || event.clientX < at.left || event.clientX >= at.right) return null
+  const style = getComputedStyle(view.dom)
+  const words = view.dom.getBoundingClientRect().left + parseFloat(style.paddingLeft)
+  const found = view.posAtCoords({ left: words + 2, top: event.clientY })
+  const target = found ? marginTarget(view.state, found.pos) : null
+  return target && !overMargin(view, target.pos) ? target : null
+}
+
+/**
+ * The empty margin says what it is for, in the margin's own hand: beside the line the pointer is over, and, with the
+ * “Margin” look on and nothing in it yet, beside the first line. Turned on with nothing in it, the margin was a blank
+ * strip and a fine rule, and read as a switch that did nothing (the owner, 14 Dec: "to a normal person, it will look
+ * like turning on margin does not work"). Beside a wide page with no look on, it is how a person meets the feature:
+ * the pointer on its way to a line's grip passes through the room, and the room says it can be written in (the
+ * owner, 16 Dec: "did not know the margin feature"); it never rests there unasked. It takes no clicks: a click there
+ * is the margin's own, and writes beside that line.
  */
 function marginCue(view: EditorView): { place: () => void; destroy: () => void } {
   const cue = document.createElement("div")
@@ -132,44 +162,64 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
   cue.textContent = "Click to write a note"
   cue.hidden = true
   let hovered: number | null = null
+  let bound: HTMLElement | null = null
   const place = (): void => {
     const host = view.dom.parentElement
     if (!host) return
+    if (bound !== host) bind(host)
     if (cue.parentElement !== host) host.append(cue)
-    const style = getComputedStyle(view.dom)
-    const shown = !!view.dom.closest("[data-look-margin]") && view.editable && !!style.getPropertyValue("--mf-margin-col").trim()
+    const col = view.editable ? column(view) : null
     const state = key.getState(view.state)
     let at = hovered
-    // Resting beside the first line only while the margin is empty.
-    if (at == null && !state?.count) {
-      view.state.doc.forEach((node, pos) => void (at == null && MARGINABLE.includes(node.type.name) && node.textContent.trim() && (at = pos)))
+    // Resting beside the first line only in the look's column while it is empty, and no source stands at its top.
+    if (at == null && col && !col.free && !state?.count && !host.querySelector("[data-margin-source]")) {
+      view.state.doc.forEach((node, pos) => void (at == null && MARGINABLE.includes(node.type.name) && node.textContent.trim() && !overMargin(view, pos) && (at = pos)))
     }
     const node = at == null ? null : view.state.doc.nodeAt(at)
     const dom = at == null ? null : (view.nodeDOM(at) as HTMLElement | null)
-    if (!shown || state?.editing != null || !node || node.attrs.margin || !dom?.getBoundingClientRect) {
+    if (!col || state?.editing != null || !node || node.attrs.margin || !dom?.getBoundingClientRect) {
       cue.hidden = true
       return
     }
-    const em = parseFloat(style.fontSize) || 16
+    const em = parseFloat(getComputedStyle(view.dom).fontSize) || 16
     const hostBox = host.getBoundingClientRect()
-    const box = view.dom.getBoundingClientRect()
-    cue.style.left = `${box.left - hostBox.left + (parseFloat(style.getPropertyValue("--mf-margin-start")) || 3.5) * em}px`
+    cue.style.left = `${col.left - hostBox.left}px`
     cue.style.top = `${dom.getBoundingClientRect().top - hostBox.top + 0.2 * em}px`
-    cue.style.width = `${(parseFloat(style.getPropertyValue("--mf-margin-col")) || 8) * em - 0.75 * em}px`
+    cue.style.width = `${col.width}px`
+    cue.style.textAlign = col.free ? "right" : ""
     cue.hidden = false
   }
   const move = (event: MouseEvent): void => {
     const found = inMargin(view, event)
     const to = found ? found.pos : null
-    if (to !== hovered) (hovered = to, place())
+    if (to === hovered) return
+    hovered = to
+    place()
   }
   const leave = (): void => void (hovered !== null && ((hovered = null), place()))
-  view.dom.addEventListener("mousemove", move)
-  view.dom.addEventListener("mouseleave", leave)
-  return {
-    place,
-    destroy: () => (view.dom.removeEventListener("mousemove", move), view.dom.removeEventListener("mouseleave", leave), cue.remove()),
+  // Beside a wide page the room is the editor's box's, not the words': its click writes there too.
+  const press = (event: MouseEvent): void => {
+    if (event.button !== 0 || event.target !== bound) return
+    const found = inMargin(view, event)
+    if (!found) return
+    event.preventDefault()
+    view.dispatch(view.state.tr.setMeta(key, found.pos))
   }
+  // The box around the words: the editor joins it after it is made, so it is taken when the cue is first placed.
+  const bind = (host: HTMLElement): void => {
+    unbind()
+    bound = host
+    host.addEventListener("mousemove", move)
+    host.addEventListener("mouseleave", leave)
+    host.addEventListener("mousedown", press)
+  }
+  const unbind = (): void => {
+    bound?.removeEventListener("mousemove", move)
+    bound?.removeEventListener("mouseleave", leave)
+    bound?.removeEventListener("mousedown", press)
+    bound = null
+  }
+  return { place, destroy: () => (unbind(), cue.remove()) }
 }
 
 /** Every margin note, and the empty one being written, as a widget inside its block. */
@@ -179,6 +229,8 @@ function decorate(state: EditorState, editing: number | null): { set: Decoration
     const text = String(node.attrs.margin ?? "")
     if (!MARGINABLE.includes(node.type.name) || !(text || pos === editing)) return
     found.push(
+      // The block the note is laid from: its note stands level with its first line, whether or not it has words yet.
+      Decoration.node(pos, pos + node.nodeSize, { "data-margin-host": "" }),
       Decoration.widget(pos + 1, (view, getPos) => noteView(view, getPos, text, pos === editing), {
         side: -1,
         key: `margin:${pos}:${text}:${pos === editing}`,
@@ -187,7 +239,7 @@ function decorate(state: EditorState, editing: number | null): { set: Decoration
       }),
     )
   })
-  return { set: DecorationSet.create(state.doc, found), count: found.length }
+  return { set: DecorationSet.create(state.doc, found), count: found.length / 2 }
 }
 
 /**

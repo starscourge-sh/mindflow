@@ -3,7 +3,7 @@
 
 /* --- The margin (items 249 and 109): one column on the page's left, for notes of your own beside a block. Only on a page wide enough for it; narrower, a note folds to a small mark. */
 /* A block with a margin note is the place its note is laid from. */
-.tiptap.ProseMirror.haligtree-editor [data-margin] { position: relative; }
+.tiptap.ProseMirror.haligtree-editor :is([data-margin], [data-margin-host]) { position: relative; }
 
 /* A margin note, narrow: its mark, hung in the gutter beside the block, a small tab as the ribbon is; the words open
    under the block's first line on a click and fold away when you leave them. */
@@ -65,6 +65,47 @@ html[data-motion='off'] .mf-margin-cue { animation: none; }
   animation: mf-margin-in 140ms ease-out;
 }
 @keyframes mf-margin-in { from { opacity: 0; translate: 0 -0.25rem; } }
+
+/* A margin note in the room already beside the page's column, on a window wide enough to have it (the owner, 16 Dec,
+   at 1830px: asking for one pushed the whole page 200px right, ran a rule down it, and laid the note on the line's
+   grip). The page does not move: the note stands outside the words' box, past the + and the grip and any line numbers
+   (all inside the box's left padding, 4.75rem and the numbers' extra room), level with its line's first line, its
+   words set towards the line with one short rule at its edge: the tie, a pencil's bracket beside the line. The room
+   it needs either side of the column: its 9rem, 0.75rem from the box; Narrow's column is 36em plus 9.5rem of
+   padding, Wide's 52em. With the “Margin” look on, the look's own column (below) is used instead. */
+@container note (min-width: 66rem) {
+  html[data-width='page'] .note-pane:not([data-look-margin]) .mf-margin-note {
+    top: 0.2rem;
+    left: calc(-1 * (4.75rem + var(--mf-lines-extra, 0px) + 0.75rem + 9rem));
+    width: 9rem;
+    padding-right: 0.6rem;
+    text-align: right;
+    border-right: 1px solid color-mix(in oklab, var(--foreground) 22%, transparent);
+  }
+  html[data-width='page'] .note-pane:not([data-look-margin]) .mf-margin-mark { display: none; }
+  /* Read by margin-notes.ts (`column`): the room's width, for the cue and a click beside a line. */
+  html[data-width='page'] .note-pane:not([data-look-margin]) .haligtree-editor-content { position: relative; }
+  html[data-width='page'] .note-pane:not([data-look-margin]) .haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain) { --mf-note-room: 9; }
+  html[data-width='page'] .note-pane:not([data-look-margin]) .mf-margin-text { display: block; }
+}
+@container note (min-width: 82rem) {
+  html[data-width='wide'] .note-pane:not([data-look-margin]) .mf-margin-note {
+    top: 0.2rem;
+    left: calc(-1 * (4.75rem + var(--mf-lines-extra, 0px) + 0.75rem + 9rem));
+    width: 9rem;
+    padding-right: 0.6rem;
+    text-align: right;
+    border-right: 1px solid color-mix(in oklab, var(--foreground) 22%, transparent);
+  }
+  html[data-width='wide'] .note-pane:not([data-look-margin]) .mf-margin-mark { display: none; }
+  /* Read by margin-notes.ts (`column`): the room's width, for the cue and a click beside a line. */
+  html[data-width='wide'] .note-pane:not([data-look-margin]) .haligtree-editor-content { position: relative; }
+  html[data-width='wide'] .note-pane:not([data-look-margin]) .haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain) { --mf-note-room: 9; }
+  html[data-width='wide'] .note-pane:not([data-look-margin]) .mf-margin-text { display: block; }
+}
+/* A note just asked for comes in, once; a page opened with notes shows them still. */
+.mf-margin-note[data-fresh] { animation: mf-margin-cue-in 180ms ease-out; }
+html[data-motion='off'] .mf-margin-note { animation: none; }
 
 /* The page from its left edge: the handle's room (the "+ ⋮⋮" stands at the margin's outer edge), the margin column
    (a note, in a hand), the rule, a small gap, then the words. Line numbers are not drawn: the margin
