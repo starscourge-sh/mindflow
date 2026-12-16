@@ -44,23 +44,33 @@ export function Strokes({ row, ink, tall, attrs, height = TALL, shift = 0, view,
   // Only the strokes in sight: a year spread to thousands of px is never drawn whole.
   const first = row.near(shift - 2)
   const last = row.count ? row.near(shift + width + 2) + 1 : 0
-  // The drawing's own left edge is wherever its card puts it, often between two screen pixels: the strokes take up
-  // that fraction, so their edges land on the pixels themselves, measured each time the row is drawn or the window sized.
   const svg = useRef<SVGSVGElement>(null)
-  const sit = useRef(() => {})
-  sit.current = () => {
+  useLayoutEffect(() => void (svg.current && drawn.set(svg.current, { row, shift, first })))
+  // The drawing's own left edge is wherever its card puts it, often between two screen pixels: the strokes take up
+  // that fraction, so their edges land on the pixels themselves. Measured when the drawing or its page changes size,
+  // the window does, or something it stands in has finished gliding into place; never on every draw.
+  const scale = row.scale
+  useLayoutEffect(() => {
     const el = svg.current
     if (!el) return
-    drawn.set(el, { row, shift, first })
-    const left = el.getBoundingClientRect().left * row.scale
-    el.firstElementChild?.setAttribute('transform', `translate(${(Math.round(left) - left) / row.scale} 0)`)
-  }
-  useLayoutEffect(() => sit.current())
-  useLayoutEffect(() => {
-    const again = (): void => sit.current()
-    window.addEventListener('resize', again)
-    return () => window.removeEventListener('resize', again)
-  }, [])
+    const sit = (): void => {
+      const left = el.getBoundingClientRect().left * scale
+      el.firstElementChild?.setAttribute('transform', `translate(${(Math.round(left) - left) / scale} 0)`)
+    }
+    const landed = (event: Event): void => void (event.target instanceof Node && event.target.contains(el) && sit())
+    const watch = new ResizeObserver(sit)
+    watch.observe(el)
+    watch.observe(el.closest('[data-page]') ?? document.body)
+    window.addEventListener('resize', sit)
+    document.addEventListener('transitionend', landed)
+    document.addEventListener('animationend', landed)
+    return () => {
+      watch.disconnect()
+      window.removeEventListener('resize', sit)
+      document.removeEventListener('transitionend', landed)
+      document.removeEventListener('animationend', landed)
+    }
+  }, [scale])
   return (
     <svg ref={svg} data-strokes width={width} height={height} className={`block shrink-0 overflow-visible ${className}`} {...rest}>
       <g>
