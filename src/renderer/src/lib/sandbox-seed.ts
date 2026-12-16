@@ -448,7 +448,7 @@ Memory first, then every art: the Muses are her daughters. And the first thing H
 
 <!-- columns -->
 
-![Mnemosyne, by Dante Gabriel Rossetti|200](${rossetti})
+![Mnemosyne, by Dante Gabriel Rossetti](${rossetti})
 
 painting, 1881. Rossetti's Mnemosyne, the lamp of memory in her hand. Delaware Art Museum.
 
@@ -926,7 +926,7 @@ T H E   P R E S T I G E
 
 <!-- columns -->
 
-![Kellar's levitation poster, Strobridge Lithographing, 1894|230](${kellar})
+![Kellar's levitation poster, Strobridge Lithographing, 1894](${kellar})
 
 poster, 1894. Harry Kellar floating a woman over the stage. Library of Congress.
 
@@ -1017,7 +1017,7 @@ She has no eyebrows. Not a hair. Either five hundred years of cleaning took them
 
 <!-- columns -->
 
-![Mona Lisa, by Leonardo da Vinci|230](${mona})
+![Mona Lisa, by Leonardo da Vinci](${mona})
 
 painting, begun 1503. The Louvre, behind glass, with a crowd six deep in front of her.
 
@@ -1057,7 +1057,7 @@ The Creation of Adam #renaissance
 
 <!-- columns -->
 
-![The Creation of Adam, by Michelangelo|300](${adam})
+![The Creation of Adam, by Michelangelo](${adam})
 
 fresco, about 1512. The Sistine Chapel ceiling, high enough that you need the binoculars.
 
@@ -1744,7 +1744,7 @@ French soldiers found the stone in 1799 near Rashid, which Europeans called Rose
 
 <!-- columns -->
 
-![Jean-François Champollion, painted by Léon Cogniet in 1831|220](${await picture(champollionUrl)})
+![Jean-François Champollion, painted by Léon Cogniet in 1831](${await picture(champollionUrl)})
 
 painting, 1831. Champollion by Léon Cogniet, a year before he died. The Louvre.
 
@@ -2060,7 +2060,7 @@ Vasari, a century later, says he found the method ${link(vasariBrunelleschi, 'by
 
 <!-- columns -->
 
-![The Holy Trinity, by Masaccio|240](${trinityPic})
+![The Holy Trinity, by Masaccio](${trinityPic})
 
 fresco, about 1426 to 1428. Masaccio's Trinity, Santa Maria Novella, Florence.
 
@@ -2124,7 +2124,7 @@ He apologises to a reader he was not sure he would ever have. I like him most fo
 
 <!-- column -->
 
-![A page of the Codex Atlanticus, by Leonardo da Vinci|260](${atlanticusPic})
+![A page of the Codex Atlanticus, by Leonardo da Vinci](${atlanticusPic})
 
 folio 26 verso, about 1480. Machines for lifting water, the notes in mirror writing. Biblioteca Ambrosiana, Milan.
 
@@ -2147,7 +2147,7 @@ He told every painter to carry one:
 
 <!-- columns -->
 
-![Vitruvian Man, by Leonardo da Vinci|220](${vitruvianPic})
+![Vitruvian Man, by Leonardo da Vinci](${vitruvianPic})
 
 pen and ink, about 1490. Gallerie dell'Accademia, Venice, and hardly ever shown: light fades it.
 
@@ -2172,7 +2172,7 @@ One figure from the ceiling a day, the week before the drawings room at the muse
 
 ### Monday · Jeremiah
 
-![The prophet Jeremiah, by Michelangelo|190](${jeremiahPic})
+![The prophet Jeremiah, by Michelangelo](${jeremiahPic})
 
 Legs crossed, chin in his hand, head down. Vasari says it shows "the melancholy, cogitation, anxious thought and bitterness of soul that his people cause him". It looks like me on a Monday.
 
@@ -2180,7 +2180,7 @@ Legs crossed, chin in his hand, head down. Vasari says it shows "the melancholy,
 
 ### Tuesday · the Libyan Sibyl
 
-![Studies for the Libyan Sibyl, by Michelangelo|190](${sibylStudyPic})
+![Studies for the Libyan Sibyl, by Michelangelo](${sibylStudyPic})
 
 The drawing, not the fresco: red chalk, a young man for his model, the big toe tried more than once in the corner. Vasari: "she makes as if to rise and to close the book". The sheet is in New York, and ${link(metLink, "the Met's page for it")} lets anyone download it.
 
@@ -2190,7 +2190,7 @@ The drawing, not the fresco: red chalk, a young man for his model, the big toe t
 
 ### Wednesday · the Delphic Sibyl
 
-![The Delphic Sibyl, by Michelangelo|190](${delphicPic})
+![The Delphic Sibyl, by Michelangelo](${delphicPic})
 
 Young, eyes wide, turned as if someone has just said her name. A scroll in one hand. Of all of them she is the one I would have a coffee with.
 
@@ -2198,7 +2198,7 @@ Young, eyes wide, turned as if someone has just said her name. A scroll in one h
 
 ### Thursday · an ignudo
 
-![One of the ignudi, by Michelangelo|190](${ignudoPic})
+![One of the ignudi, by Michelangelo](${ignudoPic})
 
 Twenty nude young men sit between the scenes holding up garlands and bronze medallions, and no two sit alike: ${link(contrapposto, 'contrapposto', 'nugget')} pushed as far as it goes.
 

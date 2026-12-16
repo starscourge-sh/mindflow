@@ -171,6 +171,23 @@ try {
   })
   check('a page of quotes under a banner: every line number stands by the first line of its own words', beside.length >= 7 && beside.every((one) => one.off <= 7), JSON.stringify(beside))
   if (shots) for (const name of ['light', 'dark']) { await look(name); await wait(300); await h.screenshot({ path: `${shots}/quote-look-${name}.png` }) }
+  // A planner of pictures in two columns (the owner, 16 Dec: "i think their images now illsized"): each was set 190 wide
+  // when the page was narrower, and floated in a column twice that. Each fills its column, on the edge its words keep.
+  await h.keyboard.press('Meta+k'); await wait(500); await h.keyboard.type('Sistine ceiling: a reading note'); await wait(900)
+  const ceilingRow = h.locator('div[aria-label="Search"] button[data-row]', { hasText: /Sistine ceiling/ }).first()
+  if (await ceilingRow.count()) await ceilingRow.click()
+  else await h.keyboard.press('Escape')
+  await wait(2500)
+  const inColumns = () => h.evaluate(() => {
+    const words = [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor')].find((one) => one.checkVisibility() && one.textContent.includes('Libyan Sibyl'))
+    return [...(words?.querySelectorAll('[data-columns] img') ?? [])].filter((one) => one.naturalWidth).map((one) => {
+      const column = one.closest('[data-column]').getBoundingClientRect(), r = one.getBoundingClientRect()
+      return { share: Math.round((r.width / column.width) * 100) / 100, shape: Math.round((r.width / r.height / (one.naturalWidth / one.naturalHeight)) * 100) / 100 }
+    })
+  })
+  const fills = await inColumns()
+  check('pictures in two columns each fill their column, whole and in their own shape', fills.length >= 2 && fills.every((one) => one.share >= 0.88 && one.share <= 1.01 && Math.abs(one.shape - 1) <= 0.03), JSON.stringify(fills))
+  if (shots) for (const name of ['light', 'dark']) { await look(name); await wait(300); await h.screenshot({ path: `${shots}/columns-pictures-${name}.png` }) }
   if (shots) await look('light')
   // A quote of their own, written under the third: out of that quote with two Returns, then "> ", the words, Return, who.
   if (three.length === 3) {
