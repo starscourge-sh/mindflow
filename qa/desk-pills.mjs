@@ -87,6 +87,10 @@ try {
     check(`at rest, “${name}” is a disc 40 by 40, 8 in from the edge`, !!at && at.state === 'disc' && Math.abs(at.w - 40) <= 0.5 && Math.abs(at.h - 40) <= 0.5 && at.right === 8, JSON.stringify(at))
     if (want) check(`“${name}” reads ${want}, the days its page says`, at?.number === want, at?.number)
   }
+  // Inside the screen: each row's window ends at the screen's right edge (so its disc is 8 points inside it), and
+  // its disc is between the menu bar and the Dock. Read as the app placed them (HALIGTREE_QA_VIRTUAL).
+  const places = await electron.evaluate(({ BrowserWindow, screen }) => ({ area: screen.getPrimaryDisplay().workArea, rows: BrowserWindow.getAllWindows().filter((w) => w.webContents.getURL().includes('type=goal&')).map((w) => w.getBounds()) }))
+  check('every disc stands inside the screen', places.rows.length === 3 && places.rows.every((b) => b.x + b.width === places.area.x + places.area.width && b.y + 8 >= places.area.y && b.y + 48 <= places.area.y + places.area.height), JSON.stringify(places))
   await c.go('goals'); await wait(600)
   const page = dune && await h.evaluate((id) => document.querySelector(`[data-need-card="${id}"] [data-need-days]`)?.textContent?.trim() ?? null, dune.id)
   const duneWin = dune && goalWin(dune.id)
@@ -212,6 +216,11 @@ try {
     const still = w && await w.evaluate(() => document.getAnimations().filter((one) => one.playState === 'running' && (one.effect?.getTiming().iterations ?? 1) === Infinity && one.effect?.target?.closest?.('[data-desk-pill]')).length)
     check(`“${name}” has nothing that loops`, still === 0, String(still))
   }
+
+  // A goal with no day has no countdown to keep in sight (its page offers no “On screen”): no disc is made for it.
+  const someday = await v('goal:new', 'Learn to sail one day', null)
+  await v('goal:beacon:set', someday, 'always'); await wait(2500)
+  check('a goal with no day has no disc', !goalWin(someday))
 
   // 9. The “+”: a disc of the same size with no number; with the pills out it says “New note”; pressed, a note to type in.
   const last = (await Promise.all(stickies().map(async (w) => ((await w.evaluate(() => !!document.querySelector('[data-desk-pill="plus"]'))) ? w : null)))).find(Boolean)
