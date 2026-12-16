@@ -283,6 +283,17 @@ try {
     await near(true); await wait(700)
     check('with the pills out it says “New note”', (await last.evaluate(() => document.querySelector('[data-desk-pill="plus"] [data-pill-line]')?.textContent)) === 'New note')
     await shot(last, '9-plus-pill')
+    // The hand over every part of a pill and of the “+” (the owner, 16 Dec: "why is it not cursor pointer?"): read at the
+    // point itself, so anything laid over the pill that brings the arrow back is caught.
+    const hands = await last.evaluate(() => [...document.querySelectorAll('[data-desk-pill]')].flatMap((pill) => {
+      const r = pill.getBoundingClientRect()
+      return [0.1, 0.5, 0.9].map((share) => {
+        const x = r.left + r.width * share, y = r.top + r.height / 2
+        const under = document.elementFromPoint(x, y)
+        return { pill: pill.getAttribute('data-desk-pill'), share, cursor: under ? getComputedStyle(under).cursor : 'nothing there', under: under ? `${under.tagName.toLowerCase()}${[...under.attributes].filter((one) => one.name.startsWith('data-')).map((one) => `[${one.name}]`).join('')}` : null, inPill: !!under && pill.contains(under) }
+      })
+    }))
+    check('the hand shows over every part of each pill and of the “+”', hands.length >= 6 && hands.every((one) => one.cursor === 'pointer' && one.inPill), JSON.stringify(hands.filter((one) => one.cursor !== 'pointer' || !one.inPill).slice(0, 3)))
     await last.click('[data-desk-pill="plus"]'); await wait(2500)
     const note = stickies().find((w) => w.url().includes('type=capture') && !w.url().includes('pill'))
     check('the “+” makes a new note on the desktop', stickies().length === count + 1)
