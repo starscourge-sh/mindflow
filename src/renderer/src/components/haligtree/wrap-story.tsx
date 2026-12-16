@@ -1361,15 +1361,16 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
         )}
       </motion.div>
       {/* Large arrows either side of the card (131, ninth point), round frosted buttons on the dim as Dia's are: back
-          on the left, on to the right; on the last page the right one finishes. They come with the page, and only where
-          the window leaves room beside the card. */}
+          on the left, on to the right; none to the right on the last page, where there is nothing next (the owner, 16 Dec:
+          "why is there a next button on the last page") and “Finish” stands at the foot. They come with the page, and
+          only where the window leaves room beside the card. */}
       {facts && !facts.thin && rise && kinds.length > 1 && ([-1, 1] as const).map((dir) => {
-        const off = dir < 0 ? at === 0 : finishing
+        const off = dir < 0 ? at === 0 : at === last || finishing
         // The big arrows are for the pointer; the foot's ‹ › ("Previous page", "Next page") and "Finish" stay the named
         // controls for keys and screen readers, so each control is said once, never twice.
         return (
-          <motion.button key={dir} type="button" data-wrap-side={dir < 0 ? 'back' : at === last ? 'finish' : 'next'} aria-hidden tabIndex={-1}
-            disabled={off} onClick={() => (dir < 0 ? go(at - 1) : at === last ? finish() : go(at + 1))}
+          <motion.button key={dir} type="button" data-wrap-side={dir < 0 ? 'back' : 'next'} aria-hidden tabIndex={-1}
+            disabled={off} onClick={() => go(at + dir)}
             className="absolute top-1/2 z-[2] grid size-12 shrink-0 -translate-y-1/2 cursor-pointer place-items-center rounded-full bg-[rgb(52_50_48)] text-white transition-[background-color,opacity] duration-200 hover:bg-[rgb(74_72_70)] active:scale-[0.96] disabled:cursor-default disabled:opacity-0 max-[1150px]:hidden"
             style={{ [dir < 0 ? 'left' : 'right']: 'calc(50vw - min(520px, 46vw) - 66px)', boxShadow: '0 6px 24px -8px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.18)' }}
             // They go first when the digest closes, never left hanging over the window as it clears (the owner, 3 Dec).

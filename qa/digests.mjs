@@ -675,6 +675,11 @@ try {
     check(`${said}: no words on the paper fainter than 3 to 1 in this look`, !faint.length, JSON.stringify(faint.slice(0, 8)))
     check(`${said}: the Margins passage sits near its heading, no wide empty band between them`, !bands.length, JSON.stringify(bands))
     if (period === 'year' && letter) check('year: the note to next year says the year it arrives', new RegExp(`${new Date().getFullYear() + 1}`).test(letter), letter.slice(0, 300))
+    // Nothing is next on the last page, so no arrow stands to its right (the owner, 16 Dec: "why is there a next button on
+    // the last page"); “Finish” at the foot is the way on, and the arrow back stays.
+    await wait(400)
+    const arrows = await h.evaluate(() => [...document.querySelectorAll('[data-wrap-side]')].map((one) => `${one.getAttribute('data-wrap-side')}:${Number(getComputedStyle(one).opacity) > 0.05 && !one.disabled ? 'shown' : 'gone'}`))
+    check(`${said}: the last page has no arrow to a next page, and “Finish” at its foot`, arrows.includes('next:gone') && arrows.includes('back:shown') && await h.evaluate(() => !!document.querySelector('[data-wrap-finish]')), arrows.join(' '))
     // On the last page the gull is at the end of its line: inside the line, clear of the copy button beside it, and
     // the way come so far drawn in ink up to it (item 19: the gull alone on a faint line read as a stray mark).
     const gull = await h.evaluate(() => {
