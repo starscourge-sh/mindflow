@@ -1,3 +1,4 @@
+// batch: own launch, it lays the example book down afresh on its own Sunday (sandbox({ weekday }))
 // An everyday user's week on one book, through the screen (the owner, 13 Dec: "there are a lot of pages on haligtree, so
 // id hate to find out you are barely testing much of them"). Sunday evening, as the week's planning, doing and closing
 // all meet: they start a project and plan it as a list and a board, set a someday goal and move it to On ice and
@@ -57,6 +58,10 @@ const cmdk = async (words, row) => {
 const tab = async (name) => { await h.getByRole('tab', typeof name === 'string' ? { name, exact: true } : { name }).first().click(); await wait(900) }
 const side = async (name) => { await h.locator('aside [data-side-row]', { hasText: new RegExp(`^${name}`) }).first().click(); await wait(1300) }
 const today = await h.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })
+// The example book was laid down on this walk's Sunday: on the real day's seed a Wednesday's run read notes from three days
+// on, and Close the week found nothing of its week (16 Dec).
+const laid = (await s.v('sandbox:state'))?.seededOn
+check('The example book is laid down on the walk\'s own day', laid === today && (await h.evaluate(() => new Date().getDay())) === 0, JSON.stringify({ laid, today }))
 // Each chapter on its own: one that breaks is a FAIL, and the week goes on.
 // Settings, as its menu line opens it (⌘, never reaches the Mac's menu bar from a probe: the one seam, settings-walk's too).
 const openSettings = async () => {

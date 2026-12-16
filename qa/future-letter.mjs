@@ -1,3 +1,4 @@
+// batch: own launch, it lays the example book down afresh on its own Sunday (sandbox({ weekday }))
 // A message to future you, by paper plane (work list 71), and "What I'm into" as a picture (work list 56). Three people on a
 // Sunday night (the clock set to 21:00): a first-timer who presses Send on an empty card, then on spaces, then twice at once;
 // an everyday user who writes a postcard on the digest's last page, watches it fold, fly and land on the day it will come, and

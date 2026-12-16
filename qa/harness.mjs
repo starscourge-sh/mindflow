@@ -13,6 +13,7 @@ import { execFile } from 'child_process'
 import { homedir, tmpdir } from 'os'
 import { join, resolve } from 'path'
 import { createRequire } from 'module'
+import { fileURLToPath } from 'url'
 import { isRealFolder } from '../src/main/real-folder.ts'
 import { _electron as electron } from 'playwright'
 import { paste as pasteEvent } from './pasteboard.mjs'
@@ -118,7 +119,11 @@ export async function launch({ timing = false } = {}) {
   const packaged = process.env.QA_APP
   if (packaged ? !existsSync(packaged) : !existsSync(entry)) throw new Error(`No build at ${packaged ?? entry}: build first (npx electron-vite build --outDir out-x)`)
   if (!packaged) launchable(entry)
-  const how = packaged ? { executablePath: packaged, args: extra } : timing ? { executablePath: createRequire(import.meta.url)('electron'), args: [entry, ...extra] } : { args: [entry, ...extra] }
+  // A moved clock (HALIGTREE_QA_SHIFT, set by sandbox({ at })) is loaded ahead of the app's code, qa/clock.cjs; a
+  // packaged app takes no such file, so it is refused rather than run by the real clock.
+  if (packaged && process.env.HALIGTREE_QA_SHIFT) throw new Error('A moved clock (sandbox({ at })) needs a build (QA_ENTRY), not a packaged app (QA_APP)')
+  const clock = process.env.HALIGTREE_QA_SHIFT ? ['-r', fileURLToPath(new URL('./clock.cjs', import.meta.url))] : []
+  const how = packaged ? { executablePath: packaged, args: extra } : timing ? { executablePath: createRequire(import.meta.url)('electron'), args: [...clock, entry, ...extra] } : { args: [...clock, entry, ...extra] }
   const app = await electron.launch({ ...how, env: { HALIGTREE_QA_AWAY: '1', ...process.env, HALIGTREE_USER_DATA: data } })
   // Never left running: the app keeps its windows when asked to close (a
   // window put away, not quit), so a plain kill can leave it stuck exiting.

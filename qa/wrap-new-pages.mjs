@@ -1,3 +1,4 @@
+// batch: own launch, it lays the example book down afresh on its own Sunday (sandbox({ weekday }))
 // Wrapped's new pages and its one music button, an everyday reader on a Sunday night (the clock set to 21:00 so it runs
 // the same any day): they open this month's digest and turn through it by the keys. Four new pages come in with real
 // things to say (the idea you kept having, the note that came back most, a card you still know, your kind of curious),

@@ -1,3 +1,4 @@
+// batch: own launch, it lays the example book down afresh on its own Sunday (sandbox({ weekday }))
 // Every digest, page by page, as an everyday reader meets them on a Sunday evening (the owner, 13 Dec: "the digest is
 // also good because it is rife with visual bugs", "remember that there are different digests"): the week's opened from
 // its ticket on Home, the month's and the year's from ⌘K. Each is turned through by the keys, held on every page (P),
