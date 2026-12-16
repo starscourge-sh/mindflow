@@ -246,6 +246,9 @@ try {
   // first frame: before, a note's own width was said on the pane the next page shares, so Goals was made Wide and
   // glided narrow once the note was taken down (the owner, 16 Dec: "i can see the goals page contract back to a
   // narrow screen").
+  // A window wide enough that the two widths differ: at 1200 the page's card is narrower than Narrow itself, and a
+  // page made Wide would stand exactly where a Narrow one does.
+  await c.size(1500, 800); await h.waitForTimeout(500)
   const columnNow = () => h.evaluate(() => { const place = [...document.querySelectorAll('[data-page-place]')].find((one) => !one.hasAttribute('data-page-held') && one.getBoundingClientRect().width > 0); const column = place?.querySelector('.page-column:not(header)'); return { page: place?.querySelector('[data-page]')?.getAttribute('data-page') ?? null, wide: place?.getAttribute('data-width') ?? null, column: column ? Math.round(column.getBoundingClientRect().width) : null, card: Math.round(place?.getBoundingClientRect().width ?? 0) } })
   await go('home'); await h.waitForTimeout(300)
   await go('goals'); await h.waitForTimeout(700)
@@ -274,6 +277,7 @@ try {
   check('Goals, come to from a Wide note, is at its own width on every frame from its first: it never arrives Wide and glides narrow',
     goalsOwn.column !== null && goalsOwn.card - goalsOwn.column >= 8 && frames.length >= 5 && frames.every((wide) => Math.abs(wide - goalsOwn.column) <= 1),
     JSON.stringify({ own: goalsOwn, frames: [...new Set(frames)], count: frames.length }))
+  await c.size(1200, 800); await h.waitForTimeout(400)
   // An everyday reader: a PDF added, a sentence highlighted in it, then looked for by its words in ⌘K.
   const pdf = await PDFDocument.create()
   pdf.setTitle('Quiet Sentences')

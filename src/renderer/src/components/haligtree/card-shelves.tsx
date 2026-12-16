@@ -99,7 +99,10 @@ export function Poster({ card, over, onTurn, picked, onPick, question, answer, n
   const tint = cardTint(card)
   const lean = useLean()
   const stage = STAGES.find((one) => one.id === (card.known ? 'known' : card.stage)) ?? STAGES[0]
-  const where = [card.source, card.at].filter(Boolean).join(', ') || (card.tags[0] ? deckTitle(card.tags[0]) : '')
+  // Its foot says its deck: a name short enough to say whole. The book and page it came from can run to a full
+  // citation, which a foot would cut ("Lives of the Pai…"), so that is said on the back, under the answer it vouches for.
+  const where = card.made === 'deck' ? card.source : card.tags[0] ? deckTitle(card.tags[0]) : ''
+  const from = (card.made === 'deck' ? [card.at] : [card.source, card.at]).filter(Boolean).join(', ')
   // One phrase at the foot: set aside, not studied yet, or when it is next asked. How well it is known is the dot's
   // colour, the colour of its count over the cards, and said in words to a pointer resting on it.
   const when = card.paused ? 'paused' : card.dueAt ? dueShort(card) : 'not studied'
@@ -119,8 +122,8 @@ export function Poster({ card, over, onTurn, picked, onPick, question, answer, n
       {picture(side === 'back')}
       {children}
       {note && <div data-poster-note className="flex shrink-0 pt-2">{note}</div>}
-      <div data-poster-foot className="flex shrink-0 items-center justify-between gap-3 pt-3 text-xs leading-4 text-(--mf-muted-strong)">
-        <span data-poster-where className="min-w-0 truncate">{where}</span>
+      <div data-poster-foot className="flex shrink-0 items-end justify-between gap-3 pt-3 text-xs leading-4 text-(--mf-muted-strong)">
+        <span data-poster-where className="min-w-0 text-balance [overflow-wrap:anywhere]">{where}</span>
         <Tip label={known}>
           <span data-card-stage={stage.id} className="flex shrink-0 items-center gap-1.5">
             <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ background: stage.tint }} />{when}
@@ -146,6 +149,7 @@ export function Poster({ card, over, onTurn, picked, onPick, question, answer, n
         back={face('back', <>
           <span data-poster-side className="shrink-0 pb-1.5 text-xs leading-4 font-medium text-(--mf-muted-strong)">Answer</span>
           <FitWords sizes={ANSWER[size]} ease={1} of={answer} data-poster-answer className="leading-[1.45] text-pretty text-foreground [overflow-wrap:break-word]">{answer || 'No answer yet'}</FitWords>
+          {from && <span data-poster-from className="shrink-0 pt-2 text-xs leading-4 text-pretty text-(--mf-muted-strong) [overflow-wrap:anywhere]">{from}</span>}
         </>)} />
     </div>
   )

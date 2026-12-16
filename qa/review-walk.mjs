@@ -5,6 +5,8 @@
 // way there with its key said, by press and by R.
 //   QA_DATA=<a copy of a book> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/review-walk.mjs [shots]
 //   QA_WALK=lines QA_DATA=$(mktemp -d) QA_ENTRY=... HALIGTREE_QA_AWAY=1 node qa/review-walk.mjs [shots]
+// Pictures, light and dark, only when asked for (a folder as the first word, or QA_WALK_SHOTS=<folder> through
+// qa/run-one.sh): the gate's run takes none.
 import { join } from 'node:path'
 import { mkdirSync } from 'node:fs'
 import { checks } from './harness.mjs'
@@ -16,7 +18,7 @@ const LINES = process.env.QA_WALK === 'lines'
 const SWAP = process.env.QA_WALK === 'swap'
 if (LINES || SWAP) process.env.QA_ARGS = ''
 const { check, done } = checks()
-const SHOTS = process.argv[2]
+const SHOTS = process.argv[2] || process.env.QA_WALK_SHOTS
 if (SHOTS) mkdirSync(SHOTS, { recursive: true })
 const c = await sandbox({ width: 1300, height: 860, seeded: !LINES && !SWAP })
 const { h, go, v, both, size } = c
@@ -184,9 +186,11 @@ try {
         // Nothing on a face is cut to a number of lines with an ellipsis.
         for (const part of face.querySelectorAll('*')) if (getComputedStyle(part).webkitLineClamp !== 'none' && part.textContent.trim()) clipped.push(part.textContent.slice(0, 30))
         const where = face.querySelector('[data-poster-where]')
+        const from = face.querySelector('[data-poster-from]')
         cards.push({
           side: face.getAttribute('data-card-face'), said, left: Math.round(edge.left), top: Math.round(edge.top), wide: Math.round(edge.width), tall: Math.round(edge.height),
           whereCut: where ? where.scrollWidth > where.clientWidth + 1 : null, where: where?.textContent ?? '',
+          from: from?.textContent ?? '', fromCut: !!from && (from.scrollWidth > from.clientWidth + 1 || from.getBoundingClientRect().bottom > (foot?.top ?? 1e9) + 1),
           picture: Math.round(face.querySelector('[data-poster-picture]')?.getBoundingClientRect().height ?? 0),
           filler: face.querySelectorAll('[data-group-cover], [data-figure]').length,
           note: !!face.querySelector('[data-poster-note]')
@@ -202,6 +206,8 @@ try {
     // ("Astr…" beside room to spare); no card wears a shape drawn only to fill it; every picture is one height; and the
     // rows stand as far apart as the columns do (a “Forgotten 2 times” hung under one card pushed its whole row down).
     await size(1300, 860); await wait(700)
+    // Read with the pointer off the cards: the one under it leans and lifts, which is not where its row stands.
+    await h.mouse.move(700, 20); await wait(500)
     const wideFaces = await readFaces()
     const lefts = [...new Set(wideFaces.cards.map((one) => one.left))].sort((a, b) => a - b)
     const tops = [...new Set(wideFaces.cards.map((one) => one.top))].sort((a, b) => a - b)
@@ -210,9 +216,9 @@ try {
     const down = tops.slice(1).map((top, at) => top - tops[at] - firstCard.tall)
     const pictures = [...new Set(wideFaces.cards.map((one) => one.picture).filter(Boolean))]
     check(`All cards as cards: every card says its whole question (${wideFaces.cards.length} read, ${wideFaces.scrolling} scroll)`, wideFaces.cards.length >= 8 && !wideFaces.cut.length && !wideFaces.broken.length && !wideFaces.clipped.length && wideFaces.scrolling <= 1, JSON.stringify({ cut: wideFaces.cut, broken: wideFaces.broken, clipped: wideFaces.clipped, scrolling: wideFaces.scrolling }))
-    check('All cards as cards: the deck’s name is said in full at every card’s foot', wideFaces.cards.every((one) => one.whereCut === false && one.where), JSON.stringify(wideFaces.cards.filter((one) => one.whereCut !== false).map((one) => one.where).slice(0, 4)))
+    check('All cards as cards: the deck’s name is said in full at every card’s foot, and a book’s citation whole on the back', wideFaces.cards.every((one) => one.whereCut === false) && wideFaces.cards.filter((one) => one.where).length >= 6 && wideFaces.cards.some((one) => one.from) && wideFaces.cards.every((one) => !one.fromCut), JSON.stringify({ cut: wideFaces.cards.filter((one) => one.whereCut !== false || one.fromCut).map((one) => one.where || one.from).slice(0, 4), named: wideFaces.cards.filter((one) => one.where).length, cited: wideFaces.cards.filter((one) => one.from).length }))
     check('All cards as cards: no card wears a shape drawn only to fill it, and every picture is one height', wideFaces.cards.every((one) => !one.filler) && pictures.length <= 1, JSON.stringify({ filler: wideFaces.cards.filter((one) => one.filler).length, pictures }))
-    check('All cards as cards: the rows stand as far apart as the columns, every row alike', across !== null && down.length >= 1 && down.every((gap) => Math.abs(gap - across) <= 1), JSON.stringify({ across, down, notes: wideFaces.cards.filter((one) => one.note).length }))
+    check('All cards as cards: the rows stand as far apart as the columns, every row alike', across !== null && down.length >= 1 && down.every((gap) => Math.abs(gap - across) <= 1), JSON.stringify({ across, down, tops, notes: wideFaces.cards.filter((one) => one.note).length }))
     await shot('review-cards-grid')
     // Turned over, a card is the same card: the same size, in the same place, its whole answer to read under the word “Answer”.
     const turnedCard = h.locator('[data-card-grid] [data-pick]').first()
