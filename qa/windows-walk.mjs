@@ -329,7 +329,16 @@ try {
     }
     await sticky.locator('[data-desk-pill]').first().click({ button: 'right' }).catch(() => {}); await wait(1200)
     const pillItems = menu ? await menu.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim())) : []
-    if (menu && pillItems.some((one) => /Open the cards it folded/.test(one))) await menu.getByRole('menuitem', { name: /Open the cards it folded/ }).first().click()
+    if (menu && pillItems.some((one) => /Open the cards it folded/.test(one))) {
+      // A menu row a person can press: on show, inside its window, nothing over it. Said in full when it is not.
+      const pressed = await menu.getByRole('menuitem', { name: /Open the cards it folded/ }).first().click({ timeout: 5000 }).then(() => true, () => false)
+      const row = pressed ? null : await menu.evaluate(() => {
+        const one = [...document.querySelectorAll('[role="menuitem"]')].find((each) => /Open the cards it folded/.test(each.textContent))
+        const box = one.getBoundingClientRect(); const over = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+        return { box: [box.left, box.top, box.width, box.height].map(Math.round), window: [innerWidth, innerHeight], over: over ? `${over.tagName}.${String(over.className).slice(0, 60)}` : null, onRow: !!over && one.contains(over), disabled: one.getAttribute('aria-disabled'), shown: getComputedStyle(one).visibility, events: getComputedStyle(one).pointerEvents, moving: document.getAnimations().filter((a) => a.playState === 'running').length }
+      })
+      check('…the pill\'s menu row “Open the cards it folded” can be pressed', pressed, JSON.stringify(row))
+    }
     await wait(1800)
     check('…the pill\'s menu "Open the cards it folded": the card again, its rows in it', pillItems.some((one) => /Open the cards it folded/.test(one)) && (await shown(sticky, '[data-sticky-row]')), pillItems.slice(0, 8).join(' | '))
   }

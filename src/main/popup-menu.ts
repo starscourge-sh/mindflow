@@ -132,7 +132,10 @@ export async function popupMenu(owner: BrowserWindow, at: { x: number; y: number
     menu.setFocusable(true)
     menu.show()
     menu.focus()
-    const point = { x: Math.round(at.x - area.x), y: Math.round(at.y - area.y) }
+    // The menu is drawn inside this one screen's area: a point asked for past its edge (a window lying partly off the
+    // screen, as a parked or half-dragged one does) is brought to the edge, or the menu opens where it cannot be
+    // reached. A desk pill's menu stood 70 past the right edge and none of its rows could be pressed.
+    const point = { x: Math.min(Math.max(0, Math.round(at.x - area.x)), area.width), y: Math.min(Math.max(0, Math.round(at.y - area.y)), area.height) }
     qa.qaPopupMenu = { ...qa.qaPopupMenu, open: true, id, at, area, point, picked: undefined, focusBack: undefined }
     menu.webContents.send('menu:show', { id, x: point.x, y: point.y, lines: wire(lines) })
   })
