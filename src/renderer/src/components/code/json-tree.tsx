@@ -317,7 +317,7 @@ export const JsonTree = memo(function JsonTree({ value, onLeave, wake, onLaid }:
         </div>
       )}
       <div ref={box} role="tree" aria-label="JSON" className="mf-json-rows relative isolate" {...hover.handlers}>
-        <Highlight chosen={lit} travel={spring.fast} className="rounded-md bg-accent" />
+        <Highlight chosen={lit} travel={spring.fast} className="rounded-sm bg-accent" />
         <Highlight light={hover.light} />
         {level("")}
       </div>

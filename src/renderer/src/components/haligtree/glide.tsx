@@ -485,7 +485,7 @@ export function useChosen(box: RefObject<HTMLElement | null>, selector: string, 
   return mark
 }
 
-const LIGHT = 'pointer-events-none absolute top-0 left-0 -z-10 origin-top-left rounded-md bg-accent/60'
+const LIGHT = 'pointer-events-none absolute top-0 left-0 -z-10 origin-top-left rounded-sm bg-accent/60'
 
 /**
  * The light itself, drawn behind the rows: the list holding it is `relative

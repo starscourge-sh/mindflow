@@ -4,10 +4,10 @@ import type { CSSProperties } from 'react'
  * One shape for every row in a list of notes: a page, a page in a group, a
  * group's heading and a folded group. Its box sits on the list's box edge
  * (the list's own list-edge margin), its tile and words start on the ink edge,
- * and the box is what lights on hover, what the focus ring outlines and, for
+ * and the box (a menu line's small corners: the owner, 16 Dec, "reduce the highlight border radius") is what lights on hover, what the focus ring outlines and, for
  * a group, what its panel is drawn round.
  */
-export const ROW_SHAPE = 'group/row relative flex w-full items-center gap-2.5 rounded-md list-ink text-left'
+export const ROW_SHAPE = 'group/row relative flex w-full items-center gap-2.5 rounded-sm list-ink text-left'
 /**
  * A row's padding and its least height: a page's title line (1.25rem), the
  * gap and the quiet line under it (1rem), so a one-line row is as tall as a

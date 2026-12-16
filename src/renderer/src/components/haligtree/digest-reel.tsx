@@ -289,6 +289,9 @@ export function DaysOnFilm({ from, to, book, pictures, heading, words, accent }:
   const lead = (start.day() + 6) % 7
   const strips = Array.from({ length: Math.ceil((lead + start.daysInMonth()) / 7) }, (_, w) => Array.from({ length: 7 }, (_, d) => { const n = w * 7 + d - lead; return n < 0 || n >= start.daysInMonth() ? null : dayKey(start.add(n, 'day')) }))
   const frame = frameOf(strips.length)
+  // Never taller than its share of the page: the film goes by the column's width, so on a low page only the words could
+  // give, and every one of them was set at two thirds its size over empty paper (16 Dec). 4.8em: the days' names and the key.
+  const tall: CSSProperties = { aspectRatio: frame, maxHeight: `calc((100cqh - 4.8em) / ${strips.length} - 2.14em)` }
   const all = strips.flat().filter((day): day is string => !!day)
   const written = all.filter((day) => day >= from && day <= to && book.wroteOn.includes(day))
   const shown = useDayPictures(written, pictures, frame)
@@ -305,12 +308,12 @@ export function DaysOnFilm({ from, to, book, pictures, heading, words, accent }:
           {strips.map((days, row) => (
             <Film key={row} seed={`${from}:${row}`}>
               {days.map((day, col) => {
-                if (!day) return <span key={col} aria-hidden style={{ aspectRatio: frame }} />
+                if (!day) return <span key={col} aria-hidden style={tall} />
                 const when = day > today ? 'ahead' : day === today ? 'today' : undefined
                 const picture = shown.get(day)
                 const n = book.perDay[day] ?? 0
                 return (
-                  <span key={day} data-film-day={day} data-when={when} data-written={picture ? '' : undefined} className="dr-gate" title={`${dayjs(day).format('D MMMM')}: ${picture ? `${num(n)} kept. ${picture.title}` : when === 'ahead' ? 'still to come' : 'nothing written'}`} style={{ aspectRatio: frame }}>
+                  <span key={day} data-film-day={day} data-when={when} data-written={picture ? '' : undefined} className="dr-gate" title={`${dayjs(day).format('D MMMM')}: ${picture ? `${num(n)} kept. ${picture.title}` : when === 'ahead' ? 'still to come' : 'nothing written'}`} style={tall}>
                     {picture && <DayPicture {...picture} aspect={frame} />}
                     <span className="absolute top-[0.16em] left-[0.36em] z-[1] tabular-nums" style={{ fontFamily: TYPE.display, fontSize: '1.05em', lineHeight: 1, ...(when === 'ahead' ? { color: '#2a0f02' } : { ...onFrame, opacity: picture ? 1 : 0.72 }), ...(when === 'today' ? { background: '#b3231d', textShadow: 'none', padding: '0.12em 0.3em 0.08em', margin: '-0.16em 0 0 -0.36em', borderBottomRightRadius: '0.35em' } : {}) }}>{dayjs(day).date()}</span>
                     {picture && n > 0 && <span data-day-kept className="absolute right-[0.5em] bottom-[0.34em] z-[1] whitespace-nowrap tabular-nums" style={{ ...label('0.68em', { letterSpacing: '0.02em', fontWeight: 700, textTransform: 'none' }), ...onFrame }}>{num(n)} kept</span>}

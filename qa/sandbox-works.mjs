@@ -209,6 +209,17 @@ try {
   const fills = await inColumns()
   check('pictures in two columns each fill their column, whole and in their own shape', fills.length >= 2 && fills.every((one) => one.share >= 0.88 && one.share <= 1.01 && Math.abs(one.shape - 1) <= 0.03), JSON.stringify(fills))
   if (shots) for (const name of ['light', 'dark']) { await look(name); await wait(300); await h.screenshot({ path: `${shots}/columns-pictures-${name}.png` }) }
+  // The same page's handwritten line under a bullet, with a note linked in it (the owner, 16 Dec: "ddnt i ask for more
+  // breathing room when cursive"): the link made it a mixed line, which got no room of its own.
+  const handLine = () => h.evaluate(() => {
+    const line = [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor p')].find((one) => one.checkVisibility() && one.textContent.startsWith('High praise from a friend'))
+    if (!line) return null
+    line.scrollIntoView({ block: 'center' })
+    return Math.round(line.getBoundingClientRect().top - line.previousElementSibling.getBoundingClientRect().bottom)
+  })
+  const above = await handLine(); await wait(400)
+  check('a handwritten line with a link in it stands a little apart from the bullet above it (10 to 18px)', above !== null && above >= 10 && above <= 18, String(above))
+  if (shots) await h.screenshot({ path: `${shots}/hand-line.png` })
   if (shots) await look('light')
   // Someone who keeps a paper commonplace book looks up the sample page on memory from ⌘K, as the site shows it (15 Dec:
   // one huge marble head over plain paragraphs "falls short" for them): the lines copied out with where they are from

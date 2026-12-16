@@ -108,6 +108,10 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
   const attrs = useEditorState({
     editor,
     selector: ({ editor: instance }) => ({
+      // Which picture is picked, watched with the rest. Read outside, a picture clicked after its column was picked said
+      // nothing had changed (a picked column answers with the picture in it), and the first press on “Size” was taken as
+      // the moment another picture was picked: its choices closed as they opened (16 Dec).
+      at: instance?.state.selection.from,
       width: instance?.getAttributes("image").width ?? null,
       align: instance?.getAttributes("image").align ?? null,
       caption: Boolean(instance?.getAttributes("image").caption),
@@ -151,8 +155,7 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
     if (open) leaveLookUp()
     else void lookUpPicture(editor, editor.state.selection.from)
   }, [open, editor])
-  const pickedAt = editor?.state.selection.from
-  useEffect(() => setOpen(null), [pickedAt])
+  useEffect(() => setOpen(null), [attrs?.at])
   const bar = useRef<HTMLDivElement>(null)
   // Placed once when a picture is picked, then held where it is beside the picture while its options are chosen: placed
   // afresh after each change, the bar jumped (69px up at S) as the picture under it changed shape, though the picture and

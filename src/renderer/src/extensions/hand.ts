@@ -13,9 +13,16 @@ const handLines = (doc: PMNode): DecorationSet => {
   const marks: Decoration[] = []
   doc.descendants((node, pos) => {
     if (!node.isTextblock) return true
-    let whole = node.childCount > 0
-    node.forEach((child) => void (whole &&= child.isText && child.marks.some((mark) => mark.type.name === "hand")))
-    if (whole) marks.push(Decoration.node(pos, pos + node.nodeSize, { class: "mf-hand-line" }))
+    // An @ link or a picture among the words, or a full stop left in print, does not make it a mixed line (the owner,
+    // 16 Dec, of a handwritten line with a note linked in it: "ddnt i ask for more breathing room when cursive").
+    let hand = false
+    let print = false
+    node.forEach((child) => {
+      if (!child.isText) return
+      if (child.marks.some((mark) => mark.type.name === "hand")) hand = true
+      else if (/[\p{L}\p{N}]/u.test(child.text ?? "")) print = true
+    })
+    if (hand && !print) marks.push(Decoration.node(pos, pos + node.nodeSize, { class: "mf-hand-line" }))
     return false
   })
   return DecorationSet.create(doc, marks)
