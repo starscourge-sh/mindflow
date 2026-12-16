@@ -409,7 +409,8 @@ html:root[data-style='brutal']:not([data-light]) {
   box-shadow: 0 0 0 1px var(--mf-line);
 }
 :root[data-style='brutal'] .pb-core::before,
-:root[data-style='brutal'] .pb-core::after {
+:root[data-style='brutal'] .pb-core::after,
+:root[data-style='brutal'] :is(.pb-bloom, .pb-flash, .pb-spill) {
   display: none;
 }
 
