@@ -63,7 +63,7 @@ import { tryCelebration } from './celebrate'
 import { drawingFor, GrainFill, PAINTED } from './grain'
 import { PageContents } from './page-contents'
 import { SectionSearch, SectionTabs } from './section-tabs'
-import { ReaderCard, ShelfCover, StampLedger, sinceSaid, type Facts } from './reader-card'
+import { ReaderCard, StampLedger, sinceSaid, type Facts } from './reader-card'
 import { DeckFace } from './deck-shelf'
 import { StartFresh } from './start-fresh'
 import { BarCustomize } from './bar-choice'
@@ -90,7 +90,7 @@ import { RECORDING_KINDS } from '@/lib/recordings'
 import { SANDBOX, enterSandbox, leaveSandbox, startSandboxOver } from '@/lib/sandbox'
 import { HoldButton } from './hold-button'
 import { SiteBlockField, openAutomation, useBlockRefused } from './site-block-field'
-import { HUES, askBook, askCards, bookCardNow, bookCardOf, deleteBook, moveBook, newBook, renameBook, switchBook, useShelf, type Book } from '@/lib/books'
+import { HUES, askBook, askCards, bookCardNow, bookCardOf, deleteBook, markInk, moveBook, newBook, renameBook, switchBook, useShelf, type Book } from '@/lib/books'
 import { SortableList, SortableRow } from './sortable'
 import { BookMark, bookMenu } from './books'
 import { RowMenu, openFromGrip } from './row-menu'
@@ -1698,8 +1698,6 @@ function HomeGoalRows({ settings }: { settings: Settings }): React.JSX.Element {
 }
 
 /** A book's row, as System Settings lists users: its mark, its name over one quiet fact, and at the right only “Open” and its “…”. */
-/** The open book's cover above the list: the card scaled to a label 44px tall (labelOf takes 4px each side). */
-const THUMB = { wide: 42, high: 52, thick: 4, board: 1, overhang: 0 }
 const BOOK_ROW = 'flex min-h-11 flex-wrap items-center gap-x-3 gap-y-2 py-1.5 pr-3 pl-4'
 const BOOK_KEYS = 'book books rename delete open switch colour color accent tint hue space arc vault workspace'
 
@@ -1809,9 +1807,13 @@ function BookRows({ asked, nonce = 0 }: { /** 'book:<id>', 'book-rename:<id>' or
         <RowMenu items={bookMenu(open, { rename: () => (setAsking(null), setNaming(open.id)), remove: () => (chime('open'), setAsking(open.id)), only: shelf.books.length < 2 })}>
           <div data-setting data-setting-title={open.name} data-setting-anchor={`book:${open.id}`} data-book-row={open.id} data-book-lead aria-current="true"
             className="mb-3 flex min-h-16 items-center gap-3 px-1">
-            {/* A small cover of its card, never a second full book: "Your card" above already stands it in 3D. */}
-            <span aria-hidden data-book-thumb className="relative h-11 w-[30px] shrink-0 overflow-hidden rounded-[3px] bg-[#fffbea] shadow-[0_0_0_0.5px_rgb(50_30_10/0.42),0_1px_3px_rgb(0_0_0/0.25)]">
-              <ShelfCover name={open.name} size={THUMB} />
+            {/* A small cover drawn as a cover, not the card shrunk: the card's words at 44px were a blur nobody could read (the
+                owner, 16 Dec: "either remove or improve the look of this"). Its cloth in the book's colour, a darker spine
+                down the left, and its mark, the one every other book's row wears. "Your card" above stands it in 3D. */}
+            <span aria-hidden data-book-thumb className="relative flex h-11 w-8 shrink-0 items-center justify-center overflow-hidden rounded-r-[4px] rounded-l-[2px] shadow-[0_0_0_0.5px_rgb(0_0_0/0.28),0_1px_3px_rgb(0_0_0/0.22)]"
+              style={{ background: `color-mix(in oklab, ${markInk(open.color)} 22%, var(--background))` }}>
+              <span className="absolute inset-y-0 left-0 w-[5px]" style={{ background: `color-mix(in oklab, ${markInk(open.color)} 55%, var(--background))` }} />
+              <BookMark hue={open.color} className="ml-[5px] size-4" />
             </span>
             <span className="min-w-0 flex-1">
               {naming === open.id ? nameField(open) : <span title={open.name} className="block text-title font-semibold text-foreground"><Marked text={open.name} query={shown} /></span>}

@@ -98,6 +98,20 @@ const ARRIVE_TURN = -55
 const ARRIVE_LEAN = 68
 /** How far past its pose it comes as it arrives, as a share of the way it came up: negative is forward. */
 const ARRIVE_PAST = -0.2
+/**
+ * Pointed at, it turns a little toward you and keeps its depth, never flat to the page: the pointer then leans it.
+ * It went face-on at once (turn and lean to 0), which read as a snap and a stiff card (the owner, 16 Dec: "why is the
+ * book stiff. when i hover it just snaps straight?").
+ */
+const HOVER_TURN = -18
+const HOVER_LEAN = 5
+/**
+ * How the pose and the lean follow: a spring with no bounce, which eases in and out from standing and keeps its speed
+ * when the target moves on, so a pointer moving across it is followed smoothly, never started again from a stop.
+ */
+const POSE = { type: 'spring', bounce: 0, visualDuration: 0.45 } as const
+/** A throw let go settles home on a soft spring that carries the throw's speed into it, a touch past and back. */
+const THROWN = { type: 'spring', bounce: 0.12, visualDuration: 0.7 } as const
 /** How far from the book, in pixels, the pointer turns it fully; beyond, it keeps following at half that, across the whole page. */
 const NEAR_BOOK = 160
 
@@ -384,10 +398,10 @@ export function ReaderCard({ seed: saved, point, named, bare = false, arrive, wa
   // The whole book and its shadow: what its picture is taken of.
   const book = useRef<HTMLDivElement>(null)
   // The card tips toward the pointer as a picture in full screen does (tilt.tsx), a little less far: it is held, not studied.
-  const tilt = useTilt(7, 1.02)
-  // A real book, as Stripe Press's: at rest it stands turned a little, its spine to you; pointed at, it turns to face
-  // you and leans toward the pointer. Motion off, it faces you and stays.
-  const turn = useFollowValue(still() ? 0 : REST_TURN, { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const })
+  const tilt = useTilt(9, 1.02, POSE)
+  // A real book, as Stripe Press's: at rest it stands turned a little, its spine to you; pointed at, it turns part way
+  // toward you (HOVER_TURN) and leans after the pointer on a spring. Motion off, it faces you and stays.
+  const turn = useFollowValue(still() ? 0 : REST_TURN, POSE)
   // Arriving: 1 while it waits lying back, eased to 0 on a slow soft spring of its own as it stands up (the pointer's springs stay quick).
   const rise = useMotionValue(arrive && !still() ? 1 : 0)
   // Grabbed and dragged, it turns in the hand, any way round (its back, its spine, its pages); let go, it carries on
@@ -398,7 +412,7 @@ export function ReaderCard({ seed: saved, point, named, bare = false, arrive, wa
   const grab = useRef<{ x: number; y: number; ry: number; rx: number } | null>(null)
   const turned = useTransform(() => turn.get() + tilt.y.get() + spinY.get() + rise.get() * (ARRIVE_TURN - REST_TURN))
   // And at rest it leans back a little too, as a book stood on a shelf is seen from just above (Stripe Press's pose).
-  const lean = useFollowValue(still() ? 0 : REST_LEAN, { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const })
+  const lean = useFollowValue(still() ? 0 : REST_LEAN, POSE)
   // Arriving, it starts from lying back and turned away, comes up and a little further forward than its pose (about
   // 12°), then settles back into it on a spring with no bounce, once. A held book tipped toward you, then set right.
   useEffect(() => {
@@ -414,8 +428,8 @@ export function ReaderCard({ seed: saved, point, named, bare = false, arrive, wa
   const over = useRef(false)
   // While its picture is taken: the pointer over it leaves it be.
   const shooting = useRef(false)
-  // Turned to face you: at once with motion off, on the pose's springs otherwise.
-  const face = (): void => void (still() ? (turn.jump(0), lean.jump(0)) : (turn.set(0), lean.set(0)))
+  // Pointed at or held: turned a little toward you on the pose's spring, its depth kept. Motion off it already faces you.
+  const heed = (): void => void (still() || (turn.set(HOVER_TURN), lean.set(HOVER_LEAN)))
   useEffect(() => {
     if (!watching || still()) return
     const follow = (event: PointerEvent): void => {
@@ -454,10 +468,12 @@ export function ReaderCard({ seed: saved, point, named, bare = false, arrive, wa
     const y = spinY.get()
     const throwY = spinY.getVelocity()
     const home = 360 * Math.round((y + throwY * 0.35) / 360)
-    void animate(spinY, home, { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const }).then(() => {
+    // On springs that take the throw's speed, home to the pointer's pose (the hover tilt, if it is still over it), so it
+    // settles there, never a tween to a stop and then a jump flat (the owner, 16 Dec: "it snaps straight when done").
+    void animate(spinY, home, THROWN).then(() => {
       if (!grab.current) spinY.jump(spinY.get() - home)
     })
-    void animate(spinX, 0, { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const })
+    void animate(spinX, 0, THROWN)
   }
   // Its picture is the book as it stands here at rest: pointed at, grabbed or thrown, it is let come home on its own
   // springs first (a few frames at most), and the pointer leaves it be until the picture is taken.
@@ -492,7 +508,7 @@ export function ReaderCard({ seed: saved, point, named, bare = false, arrive, wa
       {/* The pointer is read on a wrapper that never tips, as Tilt does: read on the card, a corner tips out from under it and flickers. */}
       {/* A press nudges the book where it is pressed, a little further back and a touch smaller, and on letting go it
           springs back to lean toward the pointer again. */}
-      <div ref={book} data-reader-hold className="relative mb-[2rem]" onPointerEnter={() => ((over.current = true), shooting.current || face())} onPointerMove={(event) => {
+      <div ref={book} data-reader-hold className="relative mb-[2rem]" onPointerEnter={() => ((over.current = true), shooting.current || heed())} onPointerMove={(event) => {
           const held = grab.current
           if (shooting.current) return
           if (held) return void (spinY.set(held.ry + (event.clientX - held.x) * 0.6), spinX.set(Math.max(-70, Math.min(70, held.rx - (event.clientY - held.y) * 0.4))))
@@ -507,7 +523,7 @@ export function ReaderCard({ seed: saved, point, named, bare = false, arrive, wa
           spinX.stop()
           grab.current = { x: event.clientX, y: event.clientY, ry: spinY.get(), rx: spinX.get() }
           tilt.flat()
-          face()
+          heed()
           chime('tap')
         }}
         onPointerUp={(event) => (letGo(), tilt.lean({ ...event, buttons: 0 }, event.currentTarget))} onPointerCancel={letGo} onLostPointerCapture={letGo}
