@@ -232,6 +232,24 @@ function overMargin(view: EditorView, pos: number): boolean {
 }
 
 /**
+ * Whether another line's note already stands in the margin beside this line: a long note runs on down past its own
+ * line, and the cue drawn there wrote “Click to write a note” over its words (the owner, 16 Dec, the commonplace book
+ * page: Seneca's note under the cue).
+ */
+function covered(view: EditorView, pos: number): boolean {
+  const dom = view.nodeDOM(pos) as HTMLElement | null
+  if (!dom?.getBoundingClientRect) return false
+  const top = dom.getBoundingClientRect().top
+  const line = parseFloat(getComputedStyle(dom).lineHeight) || (parseFloat(getComputedStyle(view.dom).fontSize) || 16) * 1.5
+  for (const note of view.dom.querySelectorAll<HTMLElement>("[data-margin-note]")) {
+    if (dom.contains(note)) continue
+    const box = note.getBoundingClientRect()
+    if (box.height && box.bottom > top + 2 && box.top < top + line - 2) return true
+  }
+  return false
+}
+
+/**
  * Where a note can be written beside the words, in the window's x: the “Margin” look's column (past the + and the
  * grip, short of the words), or the room beside a wide page's column (page-looks.css, `--mf-note-room`), outside the
  * words' box and so clear of the grip and the line numbers. Null where neither is drawn (a narrow page: marks only).
@@ -268,7 +286,7 @@ function inMargin(view: EditorView, event: MouseEvent): { pos: number; text: str
     const item = far ? marginTarget(view.state, far.pos) : null
     if (item && item.pos > target.pos && item.pos < target.pos + list.nodeSize) target = item
   }
-  return target && !overMargin(view, target.pos) ? target : null
+  return target && !overMargin(view, target.pos) && !covered(view, target.pos) ? target : null
 }
 
 /**
@@ -296,7 +314,7 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
   const takes = (pos: number): boolean => {
     if (pos < 0 || pos >= view.state.doc.content.size) return false
     const node = view.state.doc.nodeAt(pos)
-    return !!node && NOTED.has(node.type.name) && !node.attrs.margin && !!node.textContent.trim() && !overMargin(view, pos)
+    return !!node && NOTED.has(node.type.name) && !node.attrs.margin && !!node.textContent.trim() && !overMargin(view, pos) && !covered(view, pos)
   }
   const place = (): void => {
     const host = view.dom.parentElement
@@ -315,7 +333,7 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
     }
     const node = at == null ? null : view.state.doc.nodeAt(at)
     const dom = at == null ? null : (view.nodeDOM(at) as HTMLElement | null)
-    if (!col || state?.editing != null || !node || node.attrs.margin || !dom?.getBoundingClientRect) {
+    if (!col || state?.editing != null || !node || node.attrs.margin || !dom?.getBoundingClientRect || (at != null && covered(view, at))) {
       cue.hidden = true
       return
     }

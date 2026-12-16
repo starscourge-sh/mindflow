@@ -648,6 +648,23 @@ try {
   // the title; and "i couldnt even cdm+z (undo) after it". Now the note stands in the room beside the column, level
   // with its line, the page never moves, an empty one goes, and ⌘Z takes it back.
   await c.size(1830, 1175); await wait(600)
+  // A long note runs on down past its line: beside the next lines, where its words stand, the room offers no
+  // "Click to write a note" over them (the owner, 16 Dec, Seneca's note under the cue).
+  {
+    const long = 'letter, about 65 AD, from Seneca’s Letter 84, On gathering ideas, translated by Richard M. Gummere, kept here'
+    await h.evaluate(([sel, content]) => document.querySelector(sel).editor.commands.setContent({ type: 'doc', content }), [sel, [{ type: 'paragraph', attrs: { margin: long }, content: [{ type: 'text', text: 'A short line.' }] }, p('The next.'), p('And the one after.'), p('A last line well below it all, a long way down.')]])
+    await wait(700)
+    const under = await h.evaluate((sel) => { const one = [...document.querySelector(sel).children].find((el) => el.textContent === 'The next.'); const r = one.getBoundingClientRect(); return { left: r.left, mid: r.top + r.height / 2 } }, sel)
+    await h.mouse.move(under.left - 140, under.mid); await wait(350)
+    const over = await h.evaluate((sel) => {
+      const cue = document.querySelector('[data-open] .mf-margin-cue:not([hidden])')
+      const note = document.querySelector(`${sel} [data-margin-note]`)
+      if (!cue || !note || getComputedStyle(cue).opacity === '0') return { cue: false }
+      const a = cue.getBoundingClientRect(), b = note.getBoundingClientRect()
+      return { cue: true, meets: a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom }
+    }, sel)
+    check('margin: beside a line where another line\'s long note stands, no "Click to write a note" is drawn over its words', !over.cue || !over.meets, JSON.stringify(over))
+  }
   await h.evaluate(([sel, content]) => document.querySelector(sel).editor.commands.setContent({ type: 'doc', content }), [sel, [p('Margin walk'), p('The line with a note.'), p('After it.')]])
   await wait(400)
   const lineOf = (words) => h.evaluate(([sel, words]) => { const one = [...document.querySelector(sel).children].find((el) => el.textContent === words); const r = one.getBoundingClientRect(); return { left: Math.round(r.left), top: Math.round(r.top), height: Math.round(r.height), right: Math.round(r.right) } }, [sel, words])
