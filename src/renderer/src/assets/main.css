@@ -4501,12 +4501,11 @@ html[data-overhang] body > [data-leftover-row] [data-leftover]:hover {
 @media (prefers-reduced-motion: reduce) { .mf-index-lift, .mf-index-lift:hover { transition: none; transform: none; } }
 :root[data-motion='off'] .mf-index-lift:hover { transform: none; }
 /* All cards as things to pick up (card-shelves.tsx): cream card stock in every look, a dark one's a little dimmed, its
-   words in ink. Its tooth is a relief lit from the upper left, mid grey being the stock's own colour (hard-light), under a
-   fine brown grain; --cut is which part of the sheet this card came from. The edges are toned where hands have been,
+   words in ink. Its grain is fine, brown and faint (stronger, or lit as a relief, it read as plaster); --cut is which
+   part of the sheet this card came from. The edges are toned where hands have been,
    the board has a thickness, and it lies on the page under the same light. */
 :root {
-  --mf-tooth: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='t' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.6' numOctaves='3' seed='8' stitchTiles='stitch'/%3E%3CfeDiffuseLighting lighting-color='%23fff' surfaceScale='0.16' diffuseConstant='0.6'%3E%3CfeDistantLight azimuth='225' elevation='56'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='320' height='320' filter='url%28%23t%29'/%3E%3C/svg%3E");
-  --mf-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.30 0 0 0 0 0.21 0 0 0 0 0.12 1.6 0 0 0 -0.66'/%3E%3C/filter%3E%3Crect width='320' height='320' filter='url%28%23f%29'/%3E%3C/svg%3E");
+  --mf-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.30 0 0 0 0 0.21 0 0 0 0 0.12 1.6 0 0 0 -0.66'/%3E%3C/filter%3E%3Crect width='320' height='320' filter='url%28%23f%29' opacity='0.32'/%3E%3C/svg%3E");
 }
 .mf-poster {
   --mf-stock: #f8efdb;
@@ -4517,10 +4516,10 @@ html[data-overhang] body > [data-leftover-row] [data-leftover]:hover {
   --mf-deck-ink: color-mix(in oklab, var(--tint, #b4533a) 42%, #35231a);
   color: var(--foreground);
   background-color: color-mix(in oklab, var(--tint, var(--mf-stock)) 7%, var(--mf-stock));
-  background-image: radial-gradient(130% 130% at 45% 35%, transparent 60%, rgb(120 82 34 / 0.16)), var(--mf-grain), var(--mf-tooth);
-  background-size: auto, 160px 160px, 160px 160px;
-  background-position: 0 0, var(--cut, 0 0), var(--cut, 0 0);
-  background-blend-mode: multiply, multiply, hard-light;
+  background-image: radial-gradient(130% 130% at 45% 35%, transparent 60%, rgb(120 82 34 / 0.16)), var(--mf-grain);
+  background-size: auto, 160px 160px;
+  background-position: 0 0, var(--cut, 0 0);
+  background-blend-mode: multiply;
   box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.55), inset -1px -1px 0 rgb(110 80 40 / 0.22), 0 1px 0 #cfc1a3, 0 2px 0 #b9aa8b, 0 3px 3px rgb(40 30 20 / 0.22), 0 14px 20px -10px rgb(40 30 20 / 0.42);
 }
 :root:not(.light, .paper, [data-light]) .mf-poster {

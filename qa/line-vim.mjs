@@ -105,7 +105,8 @@ try {
   await h.locator('[data-day-write] .ProseMirror').first().click(); await h.waitForTimeout(500)
   const day = (await parts('[data-day-write] .ProseMirror'))[0]
   await go('weekpage'); await h.waitForTimeout(1400)
-  await h.locator('[data-week-write] .ProseMirror').first().click(); await h.waitForTimeout(500)
+  // At the first line's start: its middle may be a link to a goal, which a click opens.
+  await h.locator('[data-week-write] .ProseMirror').first().click({ position: { x: 12, y: 12 } }); await h.waitForTimeout(500)
   const week = (await parts('[data-week-write] .ProseMirror'))[0]
   const bare = (one) => !!one && one.numbers === 0 && one.pill === 0 && one.room === 0
   check('Line numbers on Relative and Vim on: a note is numbered with room for the pill; the note shown in it, the Day page and the Week page show none of those',

@@ -86,7 +86,7 @@ const chance = (id: string, salt: number): number => {
  * 15 days) carries a sheen: its reward, and nothing else shines.
  *
  * A real card (the owner, 16 Dec, of flat tinted tiles: "cards look tacky as hell"; then "lean more into it. more
- * realism"): thick cream stock with a tooth you can see, lit from the upper left, toned at its worn edges, and cut from
+ * realism"): thick cream stock with a fine grain, toned at its worn edges, and cut from
  * its own part of the sheet so no two are alike. Nothing is ruled on it ("rather dont have em"). A picture is a print
  * with a white border, stuck on a little crooked; "Forgotten 2 times" is a rubber stamp. Nothing is drawn to fill a card
  * that has no picture, and the question is always whole ("whats even the point if i cant even read the content").
@@ -124,7 +124,7 @@ export function Poster({ card, over, onTurn, picked, onPick, question, answer, n
     return null
   }
   const face = (side: 'front' | 'back', children: React.ReactNode): React.JSX.Element => (
-    <div data-card-face={side} className={`mf-poster @container relative flex aspect-[4/3] w-full @max-[40rem]/page:aspect-square min-w-0 flex-col overflow-hidden rounded-[4px] ${pad} ${picked ? 'ring-2 ring-[var(--tt-brand-color-400)]' : ''}`} style={{ '--tint': tint, '--cut': `${Math.round(chance(card.id, 1) * 320)}px ${Math.round(chance(card.id, 2) * 320)}px`, '--stuck': `${(chance(card.id, 3) * 2.2 - 1.1).toFixed(2)}deg` } as React.CSSProperties}>
+    <div data-card-face={side} className={`mf-poster @container relative flex aspect-[3/2] w-full @max-[40rem]/page:aspect-square min-w-0 flex-col overflow-hidden rounded-[4px] ${pad} ${picked ? 'ring-2 ring-[var(--tt-brand-color-400)]' : ''}`} style={{ '--tint': tint, '--cut': `${Math.round(chance(card.id, 1) * 320)}px ${Math.round(chance(card.id, 2) * 320)}px`, '--stuck': `${(chance(card.id, 3) * 2.2 - 1.1).toFixed(2)}deg` } as React.CSSProperties}>
       <div data-poster-head className="flex shrink-0 items-start justify-between gap-3 pb-2.5 text-xs leading-4 text-(--mf-muted-strong)">
         {side === 'back'
           ? <span data-poster-side className="font-medium">Answer</span>
@@ -137,10 +137,9 @@ export function Poster({ card, over, onTurn, picked, onPick, question, answer, n
       </div>
       {/* The print beside the words, as on a card you would make; over them where the cards are narrow. */}
       <div className="flex min-h-0 flex-1 gap-3.5 @max-[40rem]/page:flex-col-reverse">
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}{note && <div data-poster-note className="flex shrink-0 pt-2">{note}</div>}</div>
         {picture(side === 'back')}
       </div>
-      {note && <div data-poster-note className="flex shrink-0 pt-2">{note}</div>}
       {/* The lamp: a soft light where the pointer is. */}
       <span aria-hidden className="mf-poster-lamp pointer-events-none absolute inset-0" />
       {card.known && <span aria-hidden data-card-sheen className="mf-poster-sheen pointer-events-none absolute inset-0" />}

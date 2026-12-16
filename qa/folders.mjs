@@ -810,6 +810,7 @@ try {
       await h.keyboard.type('Read together'); await h.keyboard.press('Enter'); await wait(700)
       said.name = (await block.first().locator('[data-group-row]').textContent().catch(() => '')) ?? ''
       said.inside = await block.locator('[data-folder-thing]').count()
+      said.cut = await block.first().locator('[data-group-row] .truncate').first().evaluate((one) => one.scrollWidth > one.clientWidth + 1)
       await shot('sidebar-folder-group')
       await block.first().locator('[data-group-row]').click(); await wait(500)
       said.folded = await held.level.locator('[data-group-block] [data-folder-thing]').count()
@@ -820,7 +821,7 @@ try {
       said.still = await row(ids[0]).count() + await row(ids[1]).count()
     }
     check('two pages under an unfolded folder in the List are grouped there by ⌘G, named in place, folded, and taken apart by ⇧⌘G',
-      said.field === 1 && /Read together/.test(said.name) && said.inside === 2 && said.folded === 0 && said.apart === 0 && said.still === 2, JSON.stringify(said))
+      said.field === 1 && /Read together/.test(said.name) && !said.cut && said.inside === 2 && said.folded === 0 && said.apart === 0 && said.still === 2, JSON.stringify(said))
   }
   // A note under a folder unfolded in the List opens in that folder, its place chip naming it, never in the Inbox or
   // Gems with their whole list beside it (the owner, 16 Dec: "very confusing").

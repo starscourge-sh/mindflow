@@ -653,7 +653,7 @@ export function NoteList({
 export function EntryRow({ entry, open = false, picked = false, onPress, onPick, attrs }: { entry: Entry; open?: boolean; /** Picked with others, and what a press with ⌘ or ⇧ does: true when it picked rather than opened. */ picked?: boolean; onPress?: (event: React.MouseEvent) => boolean; onPick: (id: string) => void; attrs?: Record<`data-${string}`, string> }): React.JSX.Element {
   knowRow(entry)
   const row = (
-    <button type="button" {...attrs} data-row data-id={entry.id} data-type={entry.type} data-open={open ? '' : undefined} data-picked={picked ? '' : undefined} data-voice={entry.voice} data-set-aside={entry.dim ? '' : undefined}
+    <button type="button" {...attrs} data-row data-id={entry.id} data-type={entry.type} data-open={open ? '' : undefined} data-picked={picked ? '' : undefined} data-private={entry.private ? '' : undefined} data-voice={entry.voice} data-set-aside={entry.dim ? '' : undefined}
       onClick={(event) => {
         if (onPress?.(event)) return
         if (event.metaKey && event.altKey) return openApart(entry.type, entry.id)
