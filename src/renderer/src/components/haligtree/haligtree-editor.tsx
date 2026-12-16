@@ -1606,7 +1606,7 @@ function Surface({
             width: {
               default: null,
               parseHTML: (element) => element.style.width || null,
-              renderHTML: ({ width }) => (width ? { style: `width: ${width}` } : {}),
+              renderHTML: ({ width }) => (width ? { style: `width: ${width}; --mf-picture-width: ${width}` } : {}),
             },
             align: {
               default: null,

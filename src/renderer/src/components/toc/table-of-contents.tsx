@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from "react"
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useEditorDom } from '@/lib/editor-dom'
 import { useBeforePaint } from '@/lib/before-paint'
 import type { Editor } from "@tiptap/react"
@@ -192,14 +192,30 @@ export function TableOfContents({ editor, shown = true, documentId }: { editor: 
   // Measured first by the observer itself, once the frame is laid out, and drawn before it is painted (useBeforePaint):
   // measured here, in the middle of drawing a note, it laid the whole window out an extra time; drawn in React's own
   // time, the rail stood a frame where it had been and then stepped.
-  // The pane the rail is placed in is watched too: with a list folded away beside it the words only slide, no wider or
-  // narrower, and the rail stayed where they had been, drawn over them (16 Dec).
-  useBeforePaint(() => (drawn && navRef.current && dom ? [dom.parentElement ?? dom, navRef.current.offsetParent] : []), () => {
+  // The words' own box too, not only the box round them: a note whose words widen a moment after it lands (its column
+  // set by the page's look) kept the rail where the words had ended, and it stood open over them (the owner, 16 Dec).
+  // And the pane the rail is placed in: with a list folded away beside it the words only slide, no wider or narrower.
+  useBeforePaint(() => (drawn && navRef.current && dom ? [dom.parentElement ?? dom, dom, navRef.current.offsetParent] : []), () => {
     const nav = navRef.current
     if (!nav || !dom || (nav.matches(":hover, [data-open]") && !nav.hasAttribute("data-wide"))) return
     const next = railRoom(nav, dom, rail, stays)
     setWide((was) => (was?.left === next?.left && was?.width === next?.width ? was : next))
   }, [drawn, dom, headings.length, rail, stays])
+  // Standing open beside the words, it is see-through; should it ever stand over them (a note whose words widen later than
+  // any measure saw), it wears the hover card's solid paper and edge, so the two never print over each other (the
+  // owner, 16 Dec: "should we give the toc a frosted bg in these cases", a solid one, as blur fails in the window).
+  useLayoutEffect(() => {
+    const nav = navRef.current
+    if (!nav || !dom) return
+    const check = (): void => {
+      const words = dom.getBoundingClientRect().right - parseFloat(getComputedStyle(dom).paddingRight)
+      nav.toggleAttribute("data-over", !!wide && nav.getBoundingClientRect().left < words - 1)
+    }
+    check()
+    const watch = new ResizeObserver(check)
+    watch.observe(dom)
+    return () => watch.disconnect()
+  }, [wide, dom])
   useEffect(() => {
     const page = dom
     if (!drawn || !navRef.current || !page) return

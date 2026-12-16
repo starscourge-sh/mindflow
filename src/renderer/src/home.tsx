@@ -66,7 +66,7 @@ import { FeedView, showLiked } from './components/haligtree/feed-view'
 import { PowersView, WHATS_NEW } from './components/haligtree/powers-view'
 import { TagsView } from './components/haligtree/tags-view'
 import { RailFolders, SideFolders } from './components/haligtree/side-folders'
-import { FolderRows, ProjectMark, TOP_DROP, projectIcon, WritingFolders, newFolderHere } from './components/haligtree/side-folder-section'
+import { FolderRows, ProjectMark, TOP_DROP, projectIcon, WritingFolders, newFolderHere, usePageFolds } from './components/haligtree/side-folder-section'
 import { PROJECTS_TOP, ProjectsTree } from './components/haligtree/side-projects'
 import { ProjectView, ProjectsView } from './components/haligtree/projects-view'
 import { askProject, newProjectHere, projects, useProjects } from '@/lib/projects'
@@ -1546,10 +1546,12 @@ export function Home(): React.JSX.Element {
   // Tasks' projects hang under it as a tree too (side-projects.tsx), each one holding others with a fold of its own,
   // kept with the project (`folded`). The button reached every fold but these: one stayed open after "fold everything".
   const projectFolds = everyProject.filter((one) => !one.archived && everyProject.some((kid) => kid.parent === one.id && !kid.archived))
+  const pageFolds = usePageFolds()
   const everyFold = {
-    anyOpen: folds.anyOpen || projectFolds.some((one) => !one.folded),
+    anyOpen: folds.anyOpen || pageFolds.anyOpen || projectFolds.some((one) => !one.folded),
     set: (open: boolean): void => {
       folds.set(open)
+      pageFolds.set(open, everyFolder.filter((one) => !one.archived).map((one) => one.id))
       for (const one of projectFolds) if (!one.folded !== open) void projects.set(one.id, { folded: !open })
     }
   }
@@ -2524,7 +2526,7 @@ export function Home(): React.JSX.Element {
     toast(next === 'list' ? 'Writing shows as its list in the sidebar' : 'Writing shows as a file tree in the sidebar', () => void haligtree.setSettings({ sidebarWritingView: writingView }).then(() => chime('shift')))
   }
   // "Writing as" Tree or List: in the sidebar's right-click, and in the List's own empty room, the way back to the tree.
-  const writingAs = (): RowItem => ({ swatches: (['tree', 'list'] as const).map((one) => ({ color: 'transparent', label: one === 'tree' ? 'Writing as a file tree' : 'Writing as its list, with pictures and groups', word: one === 'tree' ? 'Tree' : 'List', closes: true, on: one === writingView,
+  const writingAs = (): RowItem => ({ swatches: (['tree', 'list'] as const).map((one) => ({ color: 'transparent', label: one === 'tree' ? 'Writing as a file tree' : 'Writing as its list, with pictures and groups', word: one === 'tree' ? 'Tree' : 'List', on: one === writingView,
     icon: one === 'tree' ? <ListTree className="size-3.5" /> : <LayoutList className="size-3.5" />, run: () => setWritingView(one) })), name: 'Writing as', row: 'Writing as' })
   const spaceMenu = (): RowItem[] => [
     { label: 'New page', run: () => addPage() },
@@ -2540,11 +2542,13 @@ export function Home(): React.JSX.Element {
     { label: 'Customize the sidebar…', run: () => setCustomizing(true) },
     // Notes first's Writing: the file tree, or Writing's own list with its pictures, groups and filters (16 Dec).
     ...(sideLook === 'notes' ? [writingAs()] : []),
-    // The two looks, switched in place with Undo, as Settings' "Sidebar look" does (place-homes.tsx pickLook).
-    { swatches: LOOKS.map((one) => ({ color: 'transparent', label: one.said, word: one.label, closes: true, on: one.id === sideLook,
+    // The two looks, switched in place with Undo, as Settings' "Sidebar look" does (place-homes.tsx pickLook). Like
+    // every pick in this menu it keeps the menu open, so the next can be tried at once (the owner, 16 Dec: "why does it
+    // close after making quick edits").
+    { swatches: LOOKS.map((one) => ({ color: 'transparent', label: one.said, word: one.label, on: one.id === sideLook,
       icon: one.id === 'haligtree' ? <PanelLeft className="size-3.5" /> : <NotebookPen className="size-3.5" />, run: () => { if (one.id !== sideLook) void pickLook(one.id) } })), name: 'Sidebar look', row: 'Sidebar look' },
     // Inset or Island beside the side (the owner, 9 Dec, Settings' "Sidebar style" sent with this menu: "add").
-    { swatches: (['inset', 'island'] as const).map((style) => ({ color: 'transparent', label: style === 'inset' ? 'Sidebar flush on the window' : 'Sidebar as a floating panel', word: style === 'inset' ? 'Inset' : 'Island', closes: true, on: (style === 'inset') === inset,
+    { swatches: (['inset', 'island'] as const).map((style) => ({ color: 'transparent', label: style === 'inset' ? 'Sidebar flush on the window' : 'Sidebar as a floating panel', word: style === 'inset' ? 'Inset' : 'Island', on: (style === 'inset') === inset,
       icon: style === 'inset' ? <Columns2 className="size-3.5" /> : <LayoutPanelLeft className="size-3.5" />, run: () => { if ((style === 'inset') !== inset) (chime('slide'), void haligtree.setSettings({ sidebarOnWindow: style === 'inset' })) } })), name: 'Sidebar style', row: 'Sidebar style' },
     { label: 'Import', items: [
       { label: 'From Apple Notes…', run: () => void window.api.importFrom('apple-notes') },

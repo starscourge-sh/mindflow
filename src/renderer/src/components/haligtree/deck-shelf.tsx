@@ -385,7 +385,7 @@ function Fold({ id, kids, open, name, flip }: { /** The deck's tag or a shared t
   if (!kids) return <span aria-hidden data-fold-none="" className="size-5 shrink-0" />
   return (
     <button type="button" data-deck-fold-kids={id} aria-expanded={open} aria-label={`${open ? 'Fold' : 'Unfold'} the decks inside ${name}`} onClick={(event) => (event.stopPropagation(), flip())}
-      className="grid size-5 shrink-0 cursor-pointer place-items-center rounded-[4px] text-muted-foreground hover:bg-accent hover:text-foreground">
+      className="grid size-5 shrink-0 cursor-pointer place-items-center rounded-[4px] text-muted-foreground transition-colors duration-80 hover:text-foreground">
       <ChevronRight className={`size-3.5 transition-transform duration-150 motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} />
     </button>
   )

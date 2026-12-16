@@ -557,6 +557,18 @@ try {
   check('Look Up: a picked picture asks for Apple\'s badge with its own file and where it is drawn (zoom included)', process.platform !== 'darwin' ? !lookedUp
     : !!lookedUp && lookedUp.file.endsWith(want.name) && !lookedUp.open && nearBy(lookedUp.picture.x, want.x * zoom) && nearBy(lookedUp.picture.y, want.y * zoom) && nearBy(lookedUp.picture.width, want.width * zoom),
     JSON.stringify({ lookedUp, want, zoom }))
+  // The picture's “Size” opened: its choices hang over the picture's top, so Look Up steps aside until one is picked,
+  // and comes back after (the owner, 16 Dec, the bar's Size and Align: "none of these are working").
+  if (process.platform === 'darwin') {
+    const at = ((await lookUps()) ?? []).length
+    await h.locator('button[aria-label="Size"]').first().click(); await wait(700)
+    const whileOpen = ((await lookUps()) ?? []).slice(at)
+    await h.locator('[data-image-choices] button').first().click(); await wait(700)
+    const afterPick = ((await lookUps()) ?? []).slice(at + whileOpen.length)
+    check('Look Up: the picture\'s “Size” choices open with Apple\'s view put away, never asked back while they are open, and it returns once a size is picked',
+      whileOpen.at(-1)?.hide === true && !whileOpen.some((one, i) => one.file && i > whileOpen.findIndex((x) => x.hide)) && afterPick.some((one) => one.file),
+      JSON.stringify({ whileOpen: whileOpen.map((one) => one.hide ? 'hide' : 'show'), afterPick: afterPick.map((one) => one.hide ? 'hide' : 'show') }))
+  }
   await h.locator(`${sel} p`, { hasText: 'Two pictures side by side.' }).first().click(); await wait(400)
   const lookAfter = ((await lookUps()) ?? []).slice(lookBefore)
   check('Look Up: a click back in the words takes the badge away', process.platform !== 'darwin' || lookAfter.at(-1)?.hide === true, JSON.stringify(lookAfter.slice(-2)))
@@ -889,6 +901,8 @@ try {
     JSON.stringify({ inNote: dayOpen.inNote, card: dayCard, kept: { inPage: dayKept.inPage, notes: dayKept.notes, caret: dayKept.caret } }))
   // The day is left as it was found: the note and the line taken back.
   for (let i = 0; i < 3; i++) { await h.keyboard.press('Meta+z'); await wait(200) }
+  // Back by Writing, as a person goes: the Day page's own list stands where Writing's rows are.
+  await c.go('articles')
   await h.locator('[data-side-row]').filter({ hasText: 'Editor walk' }).first().click(); await wait(1500)
 
 
@@ -931,8 +945,8 @@ try {
   await h.keyboard.press('Escape'); await wait(500)
   const vOut = await noteState()
   await shot('margin-vim-5-left')
-  check('margin, Vim on: a click beside a line opens its note in insert mode; “hey”, Esc is normal mode inside the note (the pill says Normal), 0 then x take the “h”, l h k e b move and type nothing; Esc again leaves with “ey” kept, the caret back in its line, the page in normal mode',
-    vOpen.inNote && vOpen.mode === 'insert' && vTyped.typed === 'hey' && vNormal.inNote && vNormal.mode === 'normal' && /^normal/i.test(vNormal.pill ?? '') && vCut.typed === 'ey' && vMoved.typed === 'ey' && vMoved.inNote && vOut.inPage && vOut.notes.join('|') === 'ey' && vOut.caret === 'The line with a note.' && vOut.pageMode === 'normal',
+  check('margin, Vim on: a click beside a line opens its note in insert mode; “hey”, Esc is normal mode inside the note (no mode word, Normal being the one you rest in), 0 then x take the “h”, l h k e b move and type nothing; Esc again leaves with “ey” kept, the caret back in its line, the page in normal mode',
+    vOpen.inNote && vOpen.mode === 'insert' && vTyped.typed === 'hey' && vNormal.inNote && vNormal.mode === 'normal' && !vNormal.pill && vCut.typed === 'ey' && vMoved.typed === 'ey' && vMoved.inNote && vOut.inPage && vOut.notes.join('|') === 'ey' && vOut.caret === 'The line with a note.' && vOut.pageMode === 'normal',
     JSON.stringify({ open: vOpen, typed: vTyped.typed, normal: vNormal, cut: vCut.typed, moved: vMoved.typed, out: vOut }))
   // The same for a picture's caption, which is the same small editor: a click on its words, ⌘→, “ hey”, Esc, 0, x,
   // Esc: the first letter is gone, the rest kept, the picture picked, the page in normal mode.

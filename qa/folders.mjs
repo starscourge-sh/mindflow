@@ -698,6 +698,7 @@ try {
   check('⌘Z puts the look back', await until(async () => (await lookNow()) === lookBefore), await lookNow())
   await bookButton.click(); await wait(400)
   await h.locator('[data-look-pick="notes"]').click().catch(() => h.keyboard.press('Escape')); await wait(900)
+  if (await h.locator('[role="menu"]').count()) { await h.keyboard.press('Escape'); await wait(300) }
   check('Notes first is on, its sidebar Writing\'s tree to start', await until(async () => (await lookNow()) === 'notes' && (await h.locator('aside [data-side-tab-tree][data-side-view="tree"]').count()) === 1))
   // Writing as its list, from the sidebar's own right-click: the menu's "Writing as" pair.
   // The panel runs past the window's foot with a long tree: scrolled to its end, as a person scrolls, and right-clicked
@@ -707,7 +708,9 @@ try {
   const pbox = await panel.boundingBox()
   if (pbox) await h.mouse.click(pbox.x + pbox.width / 2, pbox.y + pbox.height - 8, { button: 'right' })
   await wait(400)
-  await h.locator('[data-menu-pair="Writing as"] [data-pair-pick="List"]').click().catch(() => h.keyboard.press('Escape')); await wait(1000)
+  await h.locator('[data-menu-pair="Writing as"] [data-pair-pick="List"]').click().catch(() => {}); await wait(1000)
+  // The menu stays open for the next change (the owner, 16 Dec); Esc puts it away.
+  if (await h.locator('[data-slot="context-menu-content"]').count()) { await h.keyboard.press('Escape'); await wait(300) }
   const listRows = h.locator('aside [data-side-list] button[data-row][data-id]')
   const listed = h.locator('aside [data-side-list] [data-folder-open], aside [data-side-list] button[data-row][data-id]')
   check('"List" turns the sidebar\'s Writing into its list', await until(async () => (await h.locator('aside [data-side-tab-tree][data-side-view="list"]').count()) === 1 && (await listed.count()) > 2), String(await listed.count()))
@@ -745,8 +748,12 @@ try {
   // A folder unfolds in place: its pages hang inside it, under the tree's lines.
   const fold = side.locator('[data-folder-page-fold]').first()
   const foldOf = await fold.getAttribute('data-folder-page-fold').catch(() => null)
-  await fold.click().catch(() => {}); await wait(700)
   const inside = side.locator(`[data-folder-page-in="${foldOf}"]`)
+  const wasOpen = (await inside.count()) > 0
+  await fold.click().catch(() => {}); await wait(700)
+  // Open already (as the folder of the page in view is), the press folded it: once more opens it.
+  if (wasOpen) { await fold.click().catch(() => {}); await wait(700) }
+  console.log('first folder open before the press:', wasOpen)
   check('unfolding a folder shows what it holds inside it, on a tree line', !!foldOf && await until(async () => (await inside.locator('[data-folder-thing], [data-folder-open]').count()) > 0) && (await inside.locator('svg path').count()) > 0, `${foldOf}: ${await inside.locator('[data-folder-thing], [data-folder-open]').count()} inside`)
   await shot('sidebar-writing-list-open')
   await fold.click().catch(() => {}); await wait(500)
@@ -878,7 +885,8 @@ try {
   const menuText = (await h.locator('[role="menu"]').last().innerText().catch(() => '')) ?? ''
   check('the List\'s right-click holds New page, New folder, Sort and "Writing as"', ['New page', 'New folder', 'Sort', 'Search in Writing'].every((word) => menuText.includes(word)) && (await h.locator('[data-menu-pair="Writing as"] [data-pair-pick="Tree"]').count()) === 1, menuText.replace(/\s+/g, ' ').slice(0, 160) + ` under: ${underClick}`)
   await shot('sidebar-writing-list')
-  await h.locator('[data-menu-pair="Writing as"] [data-pair-pick="Tree"]').click().catch(() => h.keyboard.press('Escape')); await wait(800)
+  await h.locator('[data-menu-pair="Writing as"] [data-pair-pick="Tree"]').click().catch(() => {}); await wait(800)
+  if (await h.locator('[data-slot="context-menu-content"]').count()) { await h.keyboard.press('Escape'); await wait(300) }
   check('"Tree" there brings Writing\'s file tree back', await until(async () => (await h.locator('aside [data-side-tab-tree][data-side-view="tree"]').count()) === 1))
   if (lookBefore !== 'notes') { await bookButton.click(); await wait(400); await h.locator(`[data-look-pick="${lookBefore}"]`).click().catch(() => h.keyboard.press('Escape')); await wait(800) }
 
@@ -899,6 +907,69 @@ try {
   await wait(500)
   await shot('settings-backups')
   const errors = c.errors.filter((one) => !/ERR_FILE_NOT_FOUND|status of 404/.test(one))
+  // Last, as they change how the sidebar is drawn: quick changes in the sidebar's menu (the owner, 16 Dec).
+  await c.go('articles'); await wait(800)
+  const menuAt = await h.evaluate(() => {
+    const list = document.querySelector('aside [data-menu-room][data-row-drop="sidebar"]')
+    if (!list) return { why: 'no sidebar list' }
+    const box = list.getBoundingClientRect()
+    const rows = [...list.querySelectorAll('[data-side-row], [data-side-section]')].map((one) => one.getBoundingClientRect()).filter((one) => one.height > 0)
+    const below = Math.max(box.top, ...rows.map((one) => one.bottom))
+    // At least a row's gap of room: the list's own foot under its last row (12px, more at a larger app size).
+    if (box.bottom - below < 8) return { why: `no empty space under the rows (${Math.round(box.bottom - below)} px)` }
+    const x = box.left + box.width / 2
+    const y = below + (box.bottom - below) / 2
+    const hit = document.elementFromPoint(x, y)
+    return !hit || !list.contains(hit) ? { why: `the foot is covered by ${hit?.tagName ?? 'nothing'}` } : hit.closest('[data-side-row], [data-side-section]') ? { why: 'the empty space is under a row' } : { x, y }
+  })
+  if (menuAt.x === undefined) check('the sidebar\'s menu stays open through quick changes: each two-way pick, picked and picked back', false, menuAt.why)
+  else {
+  // Quick changes in a row: each two-way pick (Writing as, Sidebar look, Sidebar style) keeps the menu open, and
+  // picked back the sidebar is as it was (the owner, 16 Dec: "why does it close after making quick edits").
+  await h.mouse.click(menuAt.x, menuAt.y, { button: 'right' }); await wait(300)
+  const stays = []
+  for (const row of await h.locator('[data-slot="context-menu-content"] [data-menu-pair]').evaluateAll((all) => all.map((one) => one.getAttribute('data-menu-pair')))) {
+    for (const round of [0, 1]) {
+      const pick = h.locator(`[data-slot="context-menu-content"] [data-menu-pair="${row}"] [data-pair-pick][aria-checked="false"]`).first()
+      if (!(await pick.count())) { stays.push(`${row}: no menu`); break }
+      await pick.click(); await wait(700)
+      stays.push(`${row} ${round}: ${await h.locator('[data-slot="context-menu-content"]').count() ? 'open' : 'closed'}`)
+    }
+  }
+  check('the sidebar\'s menu stays open through quick changes: each two-way pick, picked and picked back', stays.length >= 4 && stays.every((one) => one.endsWith('open')), stays.join(', '))
+  await h.keyboard.press('Escape')
+  await wait(250)
+  }
+  // Switching tabs, the room passes from one to the other as the open shape moves, never a beat after it: the picked tab's
+  // width starts to grow within two frames of it turning open (the owner, 16 Dec: "the morph from that to [Settings] is
+  // glitchy": it grew 150 ms late).
+  {
+    await h.keyboard.press('Meta+t'); await wait(800); await c.go('settings'); await wait(1200)
+    const other = h.locator('[data-tab]:not([data-tab-on]) button[role="tab"]').last()
+    const key = await h.locator('[data-tab]:not([data-tab-on])').last().getAttribute('data-tab')
+    await h.evaluate((key) => {
+      window.__tw = []; const t0 = performance.now()
+      const tick = () => { const one = document.querySelector(`[data-tab="${CSS.escape(key)}"]`); if (one) window.__tw.push({ t: Math.round(performance.now() - t0), on: one.hasAttribute('data-tab-on'), w: Math.round(one.getBoundingClientRect().width) }); if (performance.now() - t0 < 900) requestAnimationFrame(tick) }
+      requestAnimationFrame(tick)
+    }, key)
+    await other.click(); await wait(1000)
+    const frames = await h.evaluate(() => window.__tw)
+    const first = frames.findIndex((one) => one.on)
+    const grew = first >= 0 && frames.slice(first, first + 3).some((one) => one.w > frames[Math.max(0, first - 1)].w)
+    check('a tab picked grows into its room as it turns open, never a beat after', grew, JSON.stringify(frames.slice(Math.max(0, first - 1), first + 6)))
+  }
+  // The fold-all button beside the search reaches Writing's folders of pages too: all shut, then all open (the owner,
+  // 16 Dec: "does not work", "Films and books" and "History" stayed open).
+  {
+    const button = h.locator('[data-side-fold-all]').first()
+    if ((await button.getAttribute('data-side-fold-all')) === 'unfold') { await button.click(); await wait(700) }
+    const openBefore = await h.locator('aside [data-folder-page-in]').count()
+    await button.click(); await wait(800)
+    const openAfter = await h.locator('aside [data-folder-page-in]').count()
+    await button.click(); await wait(800)
+    const openAgain = await h.locator('aside [data-folder-page-in]').count()
+    check('the fold-all button folds every folder of pages in the sidebar, and unfolds them all again', openBefore > 0 && openAfter === 0 && openAgain > 0, JSON.stringify({ openBefore, openAfter, openAgain }))
+  }
   check('no page errors', !errors.length, errors.slice(0, 3).join(' | '))
 } finally {
   await c.close()

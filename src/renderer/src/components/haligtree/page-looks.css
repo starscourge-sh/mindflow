@@ -227,6 +227,12 @@ html[data-motion='off'] [data-look-palette] .tiptap.ProseMirror img { transition
   filter: drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff) drop-shadow(0 -1.5px 0 #fff) drop-shadow(2px 4px 4px rgb(0 0 0 / 0.22)) var(--mf-grey,);
   rotate: -2deg;
 }
+/* A picture cut out keeps its own size, set by its “Size”: cut, the subject shrank to a sticker's few lines while the
+   picture's bar still said its size (the owner, 16 Dec: "explain the shrink"). Its die-cut edge and shadow stay. */
+.tiptap.ProseMirror.haligtree-editor img[data-sticker][data-cutout-on] {
+  width: var(--mf-picture-width, auto) !important;
+  max-width: 100% !important;
+}
 .tiptap.ProseMirror.haligtree-editor img[data-sticker][data-align='left'] { float: left; margin: 0.25rem 1.25rem 0.5rem 0; }
 .tiptap.ProseMirror.haligtree-editor img[data-sticker][data-align='center'] { float: none; display: block; margin-inline: auto; }
 .tiptap.ProseMirror.haligtree-editor img[data-sticker][data-lean] { rotate: 1.5deg; }

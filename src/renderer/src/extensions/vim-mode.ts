@@ -2422,7 +2422,17 @@ export const VimMode = Extension.create<VimModeOptions>({
             // Not text: a text node is a leaf too, so it answers to isAtom,
             // and the whole run would be covered rather than one character.
             const node = empty && vim.mode === "normal" ? $head.nodeAfter : null
-            if (node && !node.isText && node.isAtom && node.isInline) {
+            // A letter: the block is drawn behind it and the letter in the page's colour on top, as a terminal's Vim
+            // has it. The browser's own block caret is painted over the letter and hid it whole (the owner, 16 Dec:
+            // "dont like that the letter under the cursor completely disappears").
+            if (node?.isText && node.text) {
+              const letter = String.fromCodePoint(node.text.codePointAt(0) ?? 32)
+              decorations.push(
+                Decoration.inline($head.pos, $head.pos + letter.length, {
+                  class: "vim-block-cursor vim-block-letter",
+                })
+              )
+            } else if (node && !node.isText && node.isAtom && node.isInline) {
               decorations.push(
                 Decoration.inline($head.pos, $head.pos + node.nodeSize, {
                   class: "vim-block-cursor",
@@ -2436,7 +2446,11 @@ export const VimMode = Extension.create<VimModeOptions>({
           // Lets CSS show which mode you are in, e.g. a different caret colour.
           attributes: (state): Record<string, string> => {
             const vim = vimPluginKey.getState(state)
-            return vim?.enabled ? { "data-vim-mode": vim.mode } : {}
+            if (!vim?.enabled) return {}
+            // On a letter the block is drawn (decorations above), so the browser's own caret stands down.
+            const { empty, $head } = state.selection
+            const letter = empty && vim.mode === "normal" && !!$head.nodeAfter?.isText
+            return letter ? { "data-vim-mode": vim.mode, "data-vim-letter": "" } : { "data-vim-mode": vim.mode }
           },
 
           // A click abandons a half typed command. The count is invisible

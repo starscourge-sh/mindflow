@@ -85,3 +85,11 @@ export const SONGS: Record<Track, { title: string; by: string }> = {
   darkness: { title: 'A Singular Perversion', by: 'Kevin MacLeod' },
   'cinematic-journey': { title: 'Cinematic Journey', by: 'Sutton' }
 }
+
+/**
+ * The moving background a digest wears on every page (wrap-backdrop.tsx): one per issue, the next issue the next, as
+ * the music moves on a piece (the owner, 16 Dec: each issue its own background, "yes").
+ */
+export const LOOKS = ['Silk', 'Grainient', 'Line Waves', 'Iridescence', 'Ferrofluid'] as const
+export type Look = (typeof LOOKS)[number]
+export const lookOf = (span: string | undefined): Look => LOOKS[span ? mod(ordinalOf(span), LOOKS.length) : 0]

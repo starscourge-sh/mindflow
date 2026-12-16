@@ -523,7 +523,7 @@ export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen
           // tiles (--list-step), so the twig ends at the fold (data-twig-stop). A folder inside a folder wore it on the
           // right beside "···" (the owner, 16 Dec).
           style={{ left: 'calc(var(--list-ink) - var(--list-edge) + var(--list-step, 0px) - 1.25rem)' }}
-          className="absolute top-1/2 flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors duration-80 hover:bg-accent hover:text-foreground focus-visible:!outline-none focus-visible:bg-accent focus-visible:text-foreground">
+          className="absolute top-1/2 flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors duration-80 hover:text-foreground focus-visible:!outline-none focus-visible:text-foreground">
           <ChevronRight className={cn('size-3.5 transition-transform duration-150 ease-in-out motion-reduce:transition-none', open && 'rotate-90')} />
         </button>}
         <span className={`absolute ${page ? 'top-1/2 right-2 -translate-y-1/2' : 'top-[0.1875rem] right-1.5'} flex items-center gap-0.5 opacity-0 transition-opacity duration-80 group-hover/fold:opacity-100 focus-within:opacity-100 [:root[data-dragging]_&]:!opacity-0`}>
@@ -686,6 +686,13 @@ const PAGE_FOLDS = (() => {
   }
   return store
 })()
+
+/** Writing's folders of pages, folded or unfolded at once by the sidebar's fold-all button (home.tsx everyFold): it
+ *  reached every fold but these, so “Films and books” and “History” stayed open (the owner, 16 Dec: "does not work"). */
+export function usePageFolds(): { anyOpen: boolean; set: (open: boolean, ids: string[]) => void } {
+  const open = useSyncExternalStore(PAGE_FOLDS.hear, () => PAGE_FOLDS.open)
+  return { anyOpen: open.size > 0, set: (to, ids) => PAGE_FOLDS.set(to ? new Set(ids) : new Set()) }
+}
 
 /** A new page in Writing, kept in this folder, opened: the folder's "+" (Notion's "Add a page inside"). */
 async function addPageIn(folder: Folder, open: (type: string, id: string, folder?: string) => void): Promise<void> {

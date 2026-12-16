@@ -130,6 +130,10 @@ try {
   // In Normal, the mode you rest in, no word is shown (the owner, 16 Dec: "hide the normal pill unless not in normal").
   const resting = await chipAt()
   check('Vim on, in Normal: no mode word is shown at the note\'s foot', !resting || !resting.shown || !/Normal/.test(resting.text), JSON.stringify(resting))
+  // The letter under Normal's block still reads: the block behind it, the letter on top in the page's colour (the owner,
+  // 16 Dec: "dont like that the letter under the cursor completely disappears").
+  const block = await h.evaluate(() => { const one = document.querySelector('.ProseMirror:focus .vim-block-letter'); if (!one) return null; const look = getComputedStyle(one); return { letter: one.textContent, ink: look.webkitTextFillColor || look.color, behind: look.backgroundColor, caret: getComputedStyle(one.closest('.ProseMirror')).caretColor } })
+  check('Vim on, in Normal: the letter under the block still shows, in another colour than the block, the browser\'s caret hidden', !!block && block.letter.length >= 1 && block.ink !== block.behind && !/rgba\(0, 0, 0, 0\)|transparent/.test(block.behind) && /rgba\(0, 0, 0, 0\)|transparent/.test(block.caret), JSON.stringify(block))
   await h.keyboard.press('i'); await h.waitForTimeout(300)
   for (const [w, hgt, name] of [[1300, 860, 'wide'], [760, 700, 'narrow']]) {
     await c.size(w, hgt)

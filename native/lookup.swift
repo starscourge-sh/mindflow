@@ -43,7 +43,12 @@ final class Through: NSView {
   override init() {
     super.init()
     overlay.delegate = self
-    overlay.preferredInteractionTypes = .visualLookUp
+    // Apple's own button in the picture's corner, as Photos and Preview have it, instead of its mark on the subject's
+    // middle (the owner, 16 Dec: "can you place it somewhere more subtle"): with .automatic the subject's mark shows only
+    // once that button is pressed. Kept a little in from the corner, inside the picture's rounded frame.
+    overlay.preferredInteractionTypes = .automatic
+    overlay.isSupplementaryInterfaceHidden = false
+    overlay.supplementaryInterfaceContentInsets = NSEdgeInsets(top: 0, left: 0, bottom: 6, right: 6)
     holder.overlay = overlay
     holder.clipsToBounds = true
     holder.addSubview(overlay)

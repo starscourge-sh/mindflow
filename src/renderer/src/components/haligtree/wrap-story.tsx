@@ -1194,7 +1194,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
           // Its light done unskipped is past the cover's end (ARRIVAL.light ends after ARRIVAL.cover): the window is all card.
           onAnimationComplete={() => void (full && !skipped && stage !== 'room' && tell())}
           transition={skipped ? { duration: 0.3, ease: [0.42, 0, 0.58, 1] as const } : { delay: ARRIVAL.light[0], duration: ARRIVAL.light[1] - ARRIVAL.light[0], ease: 'easeInOut' }}>
-          <WrapBackdrop period={spanOf(id).period} first={litKind === 'intro'} kind={litKind} last={kinds.length > 1 && kinds[last] === litKind} />
+          <WrapBackdrop span={id} period={spanOf(id).period} first={litKind === 'intro'} kind={litKind} last={kinds.length > 1 && kinds[last] === litKind} />
         </motion.div>
         {/* A soft dusk along the light's foot, edge to edge under the card, so the foot's cream row reads on the brightest part of any light; never a box. */}
         {facts && !facts.thin && rise && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[120px]" style={{ background: 'linear-gradient(to top, rgb(0 0 0 / 0.3), transparent)' }} />}
