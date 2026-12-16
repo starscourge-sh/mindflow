@@ -756,6 +756,34 @@ try {
     !!listCue && Math.abs(listCue.top - third.top) <= 6 && listed.items.map((one) => one ?? '').join('|') === '||the good kind||' && listed.list === null && !!listed.note && Math.abs(listed.note.top - listed.tops[2]) <= 6 && Math.abs(listed.note.right - listCue.right) <= 12 && listed.caret === 'Cheese',
     JSON.stringify({ cue: listCue, third, listed }))
 
+  // Outside a note's page: the Day page's writing draws notes too, so ⌥⌘M starts one there. It has no room beside its
+  // words, so the note opens as its card; ↵ keeps the words and puts the caret back in the line. (The key, the grip's
+  // “Margin note” and the “/” item worked only in a note's page; a kept note showed here and none could be started.)
+  await c.go('day')
+  const daySel = '[data-day-write] .tiptap.ProseMirror:not(.is-line):not(.is-plain)'
+  await h.locator(daySel).first().click(); await wait(400)
+  await h.keyboard.press('Meta+ArrowDown'); await h.keyboard.press('Enter'); await wait(200)
+  await type('Walked to the river.'); await wait(200)
+  await h.keyboard.press('Meta+Alt+m'); await wait(600)
+  const dayOpen = await noteState(h, daySel)
+  const dayCard = await h.evaluate((sel) => {
+    const note = document.querySelector(`${sel} [data-margin-note][data-writing]`)
+    const r = note?.querySelector('.mf-margin-text')?.getBoundingClientRect()
+    return { card: !!note?.hasAttribute('data-open'), box: r ? { left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) } : null, seen: !!r && r.width > 40 && r.height > 10 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight }
+  }, daySel)
+  await type('for tomorrow'); await wait(150)
+  await shot('margin-day-1-writing')
+  await h.keyboard.press('Enter'); await wait(500)
+  const dayKept = await noteState(h, daySel)
+  await shot('margin-day-2-kept')
+  check('margin, outside a note’s page: ⌥⌘M on a line of the Day page opens its note where it can be seen and written in, and ↵ keeps the words with the caret back in the line',
+    dayOpen.inNote && dayCard.seen && dayKept.inPage && dayKept.notes.includes('for tomorrow') && dayKept.caret === 'Walked to the river.',
+    JSON.stringify({ inNote: dayOpen.inNote, card: dayCard, kept: { inPage: dayKept.inPage, notes: dayKept.notes, caret: dayKept.caret } }))
+  // The day is left as it was found: the note and the line taken back.
+  for (let i = 0; i < 3; i++) { await h.keyboard.press('Meta+z'); await wait(200) }
+  await h.locator('[data-side-row]').filter({ hasText: 'Editor walk' }).first().click(); await wait(1500)
+
+
   // The Vim user (the owner, 16 Dec: "also dont know why vim does not work there", a note reading "hey jdueajjk": every
   // key after "hey" was typed as a letter). “Vim keys” turned on in Settings, as a person does.
   const vimKeys = async (on) => {

@@ -106,6 +106,9 @@ export function marginTarget(state: EditorState, pos: number): { pos: number; te
   return { pos: $pos.before(1), text: ($pos.node(1).attrs.margin as string | null) ?? null }
 }
 
+/** Can a margin note be asked for in this editor (⌥⌘M, the grip's menu, the “/” menu)? Wherever notes are drawn and can be written: every editor but a locked one, a one-line one and a plain field. */
+export const takesMarginNotes = (editor: Editor): boolean => writable(editor.view)
+
 /** A note's words as they are kept: no spaces left at a line's end, none round the whole; an empty note is no note. */
 const kept = (text: string): string | null => text.replace(/[ \t]+\n/g, "\n").trim() || null
 
@@ -599,12 +602,14 @@ export const MarginNotes = Extension.create({
     ]
   },
 
-  // ⌥⌘M beside a picture's caption key: on a line of words it writes in the margin.
+  // ⌥⌘M beside a picture's caption key: on a line of words it writes in the margin. In every editor that draws notes,
+  // not only a note's page (quick capture, a sticky, the Day page): where there is no room beside the words, the note
+  // opens as its card, as a kept one does there. It showed kept notes there and could start none.
   addKeyboardShortcuts() {
     return {
       "Mod-Alt-m": ({ editor }) => {
         const found = marginTarget(editor.state, editor.state.selection.from)
-        if (!found || !editor.view.dom.closest(".note-pane")) return false
+        if (!found || !takesMarginNotes(editor)) return false
         startMarginNote(editor, found.pos)
         return true
       },
