@@ -555,12 +555,14 @@ const api = {
   /** That pill clicked: the cards it stands for, listed in the app's own menu at the point clicked. */
   pillMore: (x: number, y: number): void => ipcRenderer.send('sticky:more', x, y),
   /** The pointer near the desk's stack, or gone from it: every tab slides out of its strip, or back (main's stackNear). */
-  onStackNear: (listen: (near: boolean) => void): (() => void) => {
-    const relay = (_event: unknown, near: boolean): void => listen(near === true)
+  onStackNear: (listen: (near: boolean, nth?: number) => void): (() => void) => {
+    const relay = (_event: unknown, near: boolean, nth?: number): void => listen(near === true, typeof nth === 'number' ? nth : undefined)
     heard.on('stack:near', relay)
     void (ipcRenderer.invoke('stack:near:now') as Promise<boolean>).then((near) => listen(near === true))
     return () => void heard.off('stack:near', relay)
   },
+  /** How many goals on screen have no disc of their own, past the third: what the goals' one disc says ("+2"). */
+  goalsPast: (): Promise<number> => ipcRenderer.invoke('goals:past') as Promise<number>,
   /** Whether this tab is the stack's last, carrying the “+” under it, and which edge the stack stands on. */
   onPillPlus: (listen: (plus: boolean, side: 'left' | 'right') => void): (() => void) => {
     const relay = (_event: unknown, plus: boolean, side: 'left' | 'right'): void => listen(plus === true, side === 'left' ? 'left' : 'right')

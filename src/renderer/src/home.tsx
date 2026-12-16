@@ -50,7 +50,7 @@ import { PracticeAsked } from './components/haligtree/practice-now'
 import { LAST_PLACE } from './components/haligtree/resume-cards'
 import { ItemsView } from './components/haligtree/items-view'
 import { ASKED, WordsView, startQuestion, type Asked } from './components/haligtree/questions-view'
-import { GoalsView, startGoal } from './components/haligtree/goals-view'
+import { GoalsView, startGoal, wantGoalLog } from './components/haligtree/goals-view'
 import { QueueReader, QueueView } from './components/haligtree/queue-view'
 import { useQueue } from './lib/reading-queue'
 import { ReviewArea, reviewPlaceName } from './components/haligtree/review-area'
@@ -1320,7 +1320,8 @@ export function Home(): React.JSX.Element {
   fillRef.current = fill
   useEffect(() => window.api.onFilled(setFillState), [])
   // Said once, quietly, as too many goals for cards of their own gather on one sticky.
-  useEffect(() => window.api.onGoalsGathered((count) => toast(`Your ${num(count)} goals share one card on the desktop. “Always” on a goal gives it a card of its own.`, undefined, 'info')), [])
+  // Past three goals on screen, the rest share one disc (main's beacons): said once, with what puts a goal among the three.
+  useEffect(() => window.api.onGoalsGathered((count) => toast(`Your nearest three goals each stand at the screen's edge; ${count === 1 ? 'one more waits' : `${num(count)} more wait`} together under them. “Always” on a goal puts it among the three.`, undefined, 'info')), [])
   // ⌃⇧F, the same chord that makes the prompt bigger. Held, it fires once.
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
@@ -2081,6 +2082,8 @@ export function Home(): React.JSX.Element {
       if (reading) void reading.then(go)
       else go()
     }
+    // “Log progress” on a goal's card on the desktop: the goal's page, its log field taking the keys, as its row's button does.
+    else if (type === 'goal-log') (wantGoalLog(id), open('goal', id))
     // "Pick a date…" from another window: the task, its calendar open.
     else if (type === 'task-date') (askDate(id), setView({ id: 'today', focus: id }))
     // "Add a subtask" from another window: the task, the caret in its subtasks' new row.

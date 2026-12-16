@@ -1,0 +1,249 @@
+// An everyday person with goals on the desktop, walked from the screen's edge inward: the discs at rest, the pills
+// the pointer brings out, the card a click grows, logging from it, and every way of folding it back.
+//
+// Every way in (each way a goal gets on screen), and where this walk covers it:
+//   1. its page's “Goal on screen” (Always)          : set here for every goal the walk makes (the same call the switch makes)
+//   2. ⌘K “Goal on screen…”                           : the same setting by another door; walked by cmdk-every-hint
+//   3. the welcome's goal question                     : welcome-steps (its card is this card: GoalCardPreview)
+//   4. a card stuck by hand (the goal's menu)          : sandbox-works
+//   5. the desk's “+” (a note, not a goal)             : step 9 here
+// Each way it leaves: its card's − (back into its disc), Esc, a click away (steps 6), its right-click “Take it down”
+// and its goal ending (sandbox-works), its page's “Keep this goal on screen: Off”.
+// Every look it is drawn in: light and dark (QA_LOOK=dark), the stack on the right edge (the left by a carry: not walked).
+//
+// NOT YET AS A PERSON: the extra goals are made with the calls the Goals page itself makes (goal:new, goal:beacon:set),
+// not through its “New goal” asker; and the pointer's nearness for the frame steps is stood in by
+// globalThis.haligtreeStackNear, since every test window is parked off screen (the slow and the flung pointer are
+// real pointer moves in the disc's own window, steps 3). A click away is the card's window losing the keys, emitted
+// here because test runs switch focus off. Written, not seen working: this helper may not run probes.
+//   qa/run-one.sh out-gate desk-pills            (QA_SHOTS=<folder> keeps the pictures; default qa/local.noindex/shots/desk-pills)
+import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { checks } from './harness.mjs'
+import { sandbox } from './sandbox-lib.mjs'
+process.env.QA_ARGS ??= '--sandbox'
+process.env.HALIGTREE_QA_VIRTUAL ??= '1'
+const { check, done } = checks()
+const shots = process.env.QA_SHOTS ?? join(import.meta.dirname, 'local.noindex', 'shots', 'desk-pills')
+mkdirSync(shots, { recursive: true })
+const c = await sandbox({ width: 1200, height: 860 })
+const { h, v, electron } = c
+const wait = (ms) => h.waitForTimeout(ms)
+const stickies = () => electron.windows().filter((w) => w.url().includes('view=sticky'))
+const goalWin = (id) => stickies().find((w) => w.url().includes('type=goal&') && w.url().includes(`id=${id}`))
+const near = (on) => electron.evaluate((_e, on) => globalThis.haligtreeStackNear(on), on)
+const shot = (w, name) => w.screenshot({ path: join(shots, `${name}.png`), omitBackground: true }).catch(() => undefined)
+const day = (n) => { const d = new Date(Date.now() + Number(process.env.HALIGTREE_QA_SHIFT ?? 0)); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+// What a disc's window shows: its surface's box, its number, its words, whether any line is cut.
+const read = (w) => w.evaluate(() => {
+  const one = document.querySelector('[data-desk-pill]:not([data-desk-pill="plus"])')
+  if (!one) return null
+  const r = one.getBoundingClientRect()
+  const lines = [...one.querySelectorAll('[data-pill-line]')].map((line) => line.textContent ?? '')
+  const name = one.querySelector('[data-pill-name]')
+  const numbers = [...document.querySelectorAll('[data-pill-number], [data-need-days]')].filter((el) => { const b = el.getBoundingClientRect(); const s = getComputedStyle(el); return b.width > 0 && s.visibility !== 'hidden' && el.closest('[style*="visibility: hidden"]') === null })
+  return { state: one.getAttribute('data-stack-near'), kind: one.getAttribute('data-desk-pill'), w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, right: Math.round(innerWidth - r.right), number: (() => { const n = one.querySelector('[data-pill-number]'); const roll = n?.querySelector('[data-roll]'); return roll ? `${roll.getAttribute('aria-label') ?? ''}${n.querySelector('[data-pill-unit]')?.textContent ?? ''}` : n?.textContent?.trim() ?? '' })(), said: one.querySelector('[data-pill-said]')?.textContent ?? '', lines, cut: !!name && name.scrollWidth > name.clientWidth + 1, drawn: numbers.length, win: { w: innerWidth, h: innerHeight } }
+})
+// Frames every 50 ms from now until `ms` have passed: the surface's size in each, and a picture of each.
+const frames = async (w, name, ms, pick = '[data-desk-pill]:not([data-desk-pill="plus"])') => {
+  const out = []
+  for (let n = 0; n * 50 <= ms && n < 40; n++) {
+    out.push(await w.evaluate((sel) => {
+      const el = [...document.querySelectorAll(sel)].find((one) => getComputedStyle(one).visibility !== 'hidden' && one.getBoundingClientRect().width > 0)
+      if (!el) return null
+      const r = el.getBoundingClientRect()
+      const clip = getComputedStyle(el).clipPath
+      const cut = /inset\(([\d.]+)px ([\d.]+)px ([\d.]+)px ([\d.]+)px/.exec(clip)
+      const w = cut ? r.width - Number(cut[2]) - Number(cut[4]) : r.width
+      const h = cut ? r.height - Number(cut[1]) - Number(cut[3]) : r.height
+      const days = [...document.querySelectorAll('[data-pill-number], [data-need-days]')].filter((one) => { const b = one.getBoundingClientRect(); let at = one; while (at) { if (getComputedStyle(at).visibility === 'hidden') return false; at = at.parentElement } return b.width > 0 })
+      return { w: Math.round(w), h: Math.round(h), numbers: days.length }
+    }, pick))
+    await shot(w, `${name}-${String(n * 50).padStart(4, '0')}ms`)
+    await wait(50)
+  }
+  return out.filter(Boolean)
+}
+const onlyGrows = (list) => list.every((one, at) => at === 0 || (one.w >= list[at - 1].w - 1 && one.h >= list[at - 1].h - 1))
+const onlyShrinks = (list) => list.every((one, at) => at === 0 || (one.w <= list[at - 1].w + 1 && one.h <= list[at - 1].h + 1))
+
+try {
+  await v('settings:set', { sounds: false, hintRate: 0 })
+  // The goals of the walk: the book's own Dune goal, a three-digit one, one due today, one past its day, and long names.
+  const make = async (title, target) => { const id = await v('goal:new', title, target, day(-20)); await v('goal:beacon:set', id, 'always'); return id }
+  const odyssey = await make('Read the whole Odyssey: 24 books', day(215))
+  const long = await make('Write the first full draft of the long essay on memory and attention before the spring term', day(40))
+  await wait(3500)
+  const all = await v('items', 'goal')
+  const dune = all.find((one) => /Dune/.test(one.title))
+  check('the book has its Dune goal to walk with', !!dune, all.map((one) => one.title).join(' | '))
+
+  // 1. At rest: each goal's disc is 40 by 40, inside the screen, and reads the days its Goals page says.
+  await near(false); await wait(700)
+  for (const [name, id, want] of [['dune', dune?.id, null], ['odyssey-215', odyssey, '215'], ['long-name', long, '40']]) {
+    const w = goalWin(id)
+    const at = w && await read(w)
+    await (w && shot(w, `1-rest-${name}`))
+    check(`at rest, “${name}” is a disc 40 by 40, 8 in from the edge`, !!at && at.state === 'disc' && Math.abs(at.w - 40) <= 0.5 && Math.abs(at.h - 40) <= 0.5 && at.right === 8, JSON.stringify(at))
+    if (want) check(`“${name}” reads ${want}, the days its page says`, at?.number === want, at?.number)
+  }
+  // Inside the screen: each row's window ends at the screen's right edge (so its disc is 8 points inside it), and
+  // its disc is between the menu bar and the Dock. Read as the app placed them (HALIGTREE_QA_VIRTUAL).
+  const places = await electron.evaluate(({ BrowserWindow, screen }) => ({ area: screen.getPrimaryDisplay().workArea, rows: BrowserWindow.getAllWindows().filter((w) => w.webContents.getURL().includes('type=goal&')).map((w) => w.getBounds()) }))
+  check('every disc stands inside the screen', places.rows.length === 3 && places.rows.every((b) => b.x + b.width === places.area.x + places.area.width && b.y + 8 >= places.area.y && b.y + 48 <= places.area.y + places.area.height), JSON.stringify(places))
+  await c.go('goals'); await wait(600)
+  const page = dune && await h.evaluate((id) => document.querySelector(`[data-need-card="${id}"] [data-need-days]`)?.textContent?.trim() ?? null, dune.id)
+  const duneWin = dune && goalWin(dune.id)
+  check('the Dune disc and its card on the Goals page say one number', !!page && (await read(duneWin))?.number === page, `page ${page}`)
+  await h.screenshot({ path: join(shots, '1-goals-page.png') })
+
+  // 2. Three goals of their own; with five, the rest fold into one disc that says how many.
+  const more = [await make('Run ten kilometres', day(60)), await make('Finish the pottery course', day(90))]
+  await wait(3500)
+  const goalsWin = stickies().find((w) => w.url().includes('type=goals'))
+  const discs = stickies().filter((w) => w.url().includes('type=goal&'))
+  check('five goals: three discs of their own', discs.length === 3, `${discs.length} goal windows`)
+  const plusN = goalsWin && await read(goalsWin)
+  await (goalsWin && shot(goalsWin, '2-plus-two'))
+  check('and one disc that says “+2”', plusN?.number === '+2', JSON.stringify(plusN))
+  for (const id of more) await v('goal:drop', id)
+  await wait(2500)
+
+  // 3. The pointer. Flung to the edge (one move, fast): nothing comes out. Coming slowly onto the disc: the pills do.
+  if (duneWin) {
+    const size = await duneWin.evaluate(() => ({ w: innerWidth, h: innerHeight }))
+    await duneWin.mouse.move(size.w - 200, 28); await duneWin.mouse.move(size.w - 1, 28); await wait(500)
+    check('a pointer flung to the edge brings no pill out', (await read(duneWin))?.state === 'disc', JSON.stringify(await read(duneWin)))
+    await duneWin.mouse.move(size.w - 300, 300); await wait(400)
+    for (let x = size.w - 110; x <= size.w - 28; x += 5) { await duneWin.mouse.move(x, 28); await wait(25) }
+    await wait(700)
+    check('a pointer that slows onto the disc brings the pills out', (await read(duneWin))?.state === 'out', JSON.stringify(await read(duneWin)))
+    await duneWin.mouse.move(size.w - 300, 300); await wait(900)
+    check('and they go when it leaves', (await read(duneWin))?.state === 'disc')
+  }
+
+  // 4. The approach, frame by frame: each pill only grows; then no word cut, one right edge, the disc's number kept.
+  await near(false); await wait(600)
+  const before = duneWin && await read(duneWin)
+  await near(true)
+  const coming = duneWin ? await frames(duneWin, '4-approach', 600) : []
+  check('from the approach until it rests, the pill only grows', coming.length > 6 && onlyGrows(coming) && coming.at(-1).w > 100, JSON.stringify(coming.map((one) => one.w)))
+  check('the number is drawn once in every frame of the approach', coming.every((one) => one.numbers === 1), JSON.stringify(coming.map((one) => one.numbers)))
+  const outs = []
+  for (const [name, id] of [['dune', dune?.id], ['odyssey', odyssey], ['long', long]]) {
+    const w = goalWin(id)
+    const at = w && await read(w)
+    outs.push(at)
+    await (w && shot(w, `4-pill-${name}`))
+    check(`“${name}”: its pill cuts no word`, !!at && !at.cut && at.lines.every((line) => !/\S…\S/.test(line)) && at.lines.length <= 2, JSON.stringify(at?.lines))
+  }
+  check('“Finish Dune before film night” is whole on one line', outs[0]?.lines.length === 1 && /film night$/.test(outs[0].lines[0]), JSON.stringify(outs[0]?.lines))
+  check('“Read the whole Odyssey: 24 books” is whole', outs[1]?.lines.join(' ') === 'Read the whole Odyssey: 24 books', JSON.stringify(outs[1]?.lines))
+  check('a 91-letter name is two lines, ending after a whole word with an ellipsis', outs[2]?.lines.length === 2 && /\w…$/.test(outs[2].lines[1]) && 'Write the first full draft of the long essay on memory and attention before the spring term'.startsWith(`${outs[2].lines[0]} ${outs[2].lines[1].slice(0, -1)} `), JSON.stringify(outs[2]?.lines))
+  check('the pills share one right edge, 8 in', outs.every((one) => one?.right === 8), JSON.stringify(outs.map((one) => one?.right)))
+  check('one-line pills are one height (40); the two-line one 44', outs[0]?.h === 40 && outs[1]?.h === 40 && outs[2]?.h === 44, JSON.stringify(outs.map((one) => one?.h)))
+  check('no window changed size as the pills came out', !!before && before.win.w === outs[0]?.win.w && before.win.h === outs[0]?.win.h, JSON.stringify([before?.win, outs[0]?.win]))
+  check('the pill says the disc’s number in words', !!outs[0] && outs[0].said.startsWith(`${outs[0].number} day`), `${outs[0]?.number} / ${outs[0]?.said}`)
+
+  // 5. A click: the pill grows into its card, frames every 50 ms; only ever larger; the number drawn once throughout.
+  let opened = []
+  if (duneWin) {
+    await duneWin.click('[data-desk-pill]:not([data-desk-pill="plus"])')
+    opened = await frames(duneWin, '5-open', 600, '[data-goal-card]')
+  }
+  check('clicked, the surface only ever grows until it rests', opened.length > 6 && onlyGrows(opened) && opened.at(-1).w >= 298, JSON.stringify(opened.map((one) => `${one.w}x${one.h}`)))
+  check('the number is drawn once in every frame of the opening', opened.every((one) => one.numbers === 1), JSON.stringify(opened.map((one) => one.numbers)))
+  const cardSays = duneWin && await duneWin.evaluate(() => ({ days: document.querySelector('[data-need-days]')?.textContent?.trim(), gone: document.querySelector('[data-need-logs]')?.textContent ?? '', next: document.querySelector('[data-goal-next]')?.textContent ?? '', grid: !!document.querySelector('[data-goal-grid] *'), tape: !!document.querySelector('[data-tape], .mf-tape'), log: !!document.querySelector('[data-need-log]') }))
+  check('disc, pill and card say one number', !!cardSays && cardSays.days === outs[0]?.number, JSON.stringify(cardSays))
+  check('the card keeps every fact: the share of time gone, the linked day, the grid of days, “Log progress”; and no tape', !!cardSays && /of the time gone/.test(cardSays.gone) && /Dune film night/.test(cardSays.next) && cardSays.grid && cardSays.log && !cardSays.tape, JSON.stringify(cardSays))
+  await (duneWin && shot(duneWin, '5-card'))
+
+  // 5b. Pointed at, nothing in the card moves: every part's box and the window, before, on it, and after.
+  if (duneWin) {
+    const boxes = () => duneWin.evaluate(() => [...document.querySelectorAll('[data-goal-card], [data-goal-card] [data-card-title], [data-goal-card] [data-need-days], [data-goal-card] [data-card-controls], [data-goal-card] [data-goal-next], [data-goal-card] [data-goal-grid], [data-goal-card] [data-need-log]')].map((el) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((n) => Math.round(n * 10) / 10) }).concat([[innerWidth, innerHeight, 0, 0]]))
+    const place = () => electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.webContents.getURL().includes('type=goal&')).map((w) => w.getBounds()))
+    const a = [await boxes(), await place()]
+    await duneWin.hover('[data-goal-card] [data-card-title]'); await wait(600)
+    const b = [await boxes(), await place()]
+    await shot(duneWin, '5b-card-pointed-at')
+    await duneWin.mouse.move(2, 2); await wait(600)
+    const d = [await boxes(), await place()]
+    const moved = (one, two) => JSON.stringify(one) !== JSON.stringify(two) && one[0].some((box, at) => box.some((n, i) => Math.abs(n - (two[0][at]?.[i] ?? 1e9)) > 1))
+    check('pointed at, no part of the card and no window moves by more than 1px', !moved(a, b) && !moved(b, d) && JSON.stringify(a[1]) === JSON.stringify(b[1]) && JSON.stringify(b[1]) === JSON.stringify(d[1]), JSON.stringify({ a: a[0], b: b[0] }).slice(0, 380))
+  }
+
+  // 6. Each way back folds it, only ever smaller; a click on the disc right after opens it again, and never by itself.
+  const isOpen = () => duneWin.evaluate(() => document.documentElement.hasAttribute('data-pill-open'))
+  if (duneWin) {
+    await duneWin.keyboard.press('Escape')
+    const closing = await frames(duneWin, '6-fold-esc', 450, '[data-goal-card]')
+    check('Esc folds it, only ever smaller', closing.length > 2 && onlyShrinks(closing), JSON.stringify(closing.map((one) => `${one.w}x${one.h}`)))
+    await wait(900)
+    check('folded, it is its disc again and stays one with the pointer where it lay', !(await isOpen()) && (await read(duneWin))?.state === 'disc', JSON.stringify(await read(duneWin)))
+    await wait(1500)
+    check('and it does not open by itself', !(await isOpen()))
+    await duneWin.click('[data-desk-pill]:not([data-desk-pill="plus"])'); await wait(900)
+    check('a click on the disc right after opens it again', await isOpen())
+    await duneWin.click('[data-sticky-close]'); await wait(1200)
+    check('its − folds it', !(await isOpen()))
+    await duneWin.click('[data-desk-pill]:not([data-desk-pill="plus"])'); await wait(900)
+    await h.mouse.click(400, 400)
+    await electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('type=goal&') && w.getBounds().width > 280)?.emit('blur'))
+    await wait(1200)
+    check('a click away folds it', !(await isOpen()))
+  }
+
+  // 7. “Log progress” from the card does what the Goals page's does: the goal's page, its log field taking the keys.
+  if (duneWin) {
+    await duneWin.click('[data-desk-pill]:not([data-desk-pill="plus"])'); await wait(900)
+    await duneWin.click('[data-need-log]'); await wait(1800)
+    const field = await h.evaluate(() => ({ box: !!document.querySelector('[data-log-box]'), typing: !!document.activeElement?.closest('[data-log-box]') }))
+    await h.keyboard.type('Read to chapter nine'); await h.keyboard.press('Enter'); await wait(1200)
+    const logged = await h.evaluate(() => document.body.textContent?.includes('Read to chapter nine'))
+    check('“Log progress” on the card opens the goal with its log field taking the keys, and the log is kept', field.typing && logged, JSON.stringify(field))
+    await h.screenshot({ path: join(shots, '7-logged.png') })
+  }
+
+  // 8. Due today and past its day: the disc's own words for each, warm, and nothing blinking.
+  const due = await make('Hand in the essay', day(0))
+  const late = await make('Renew the passport', day(-3))
+  await wait(3500); await near(false); await wait(600)
+  for (const [name, id, want] of [['due-today', due, 'Today'], ['past', late, '3past']]) {
+    const w = goalWin(id) ?? stickies().find((one) => one.url().includes(id))
+    const at = w && await read(w)
+    await (w && shot(w, `8-${name}`))
+    check(`“${name}” reads ${want}`, at?.number.replace(/\s/g, '') === want, JSON.stringify(at))
+    const still = w && await w.evaluate(() => document.getAnimations().filter((one) => one.playState === 'running' && (one.effect?.getTiming().iterations ?? 1) === Infinity && one.effect?.target?.closest?.('[data-desk-pill]')).length)
+    check(`“${name}” has nothing that loops`, still === 0, String(still))
+  }
+
+  // A goal with no day has no countdown to keep in sight (its page offers no “On screen”): no disc is made for it.
+  const someday = await v('goal:new', 'Learn to sail one day', null)
+  await v('goal:beacon:set', someday, 'always'); await wait(2500)
+  check('a goal with no day has no disc', !goalWin(someday))
+
+  // 9. The “+”: a disc of the same size with no number; with the pills out it says “New note”; pressed, a note to type in.
+  const last = (await Promise.all(stickies().map(async (w) => ((await w.evaluate(() => !!document.querySelector('[data-desk-pill="plus"]'))) ? w : null)))).find(Boolean)
+  const count = stickies().length
+  if (last) {
+    const plus = await last.evaluate(() => { const one = document.querySelector('[data-desk-pill="plus"]'); const r = one.getBoundingClientRect(); return { w: r.width, h: r.height, number: one.querySelector('[data-pill-number]')?.textContent ?? '' } })
+    check('the “+” is a disc of the same size, with no number', Math.abs(plus.w - 40) <= 0.5 && Math.abs(plus.h - 40) <= 0.5 && plus.number === '', JSON.stringify(plus))
+    await near(true); await wait(700)
+    check('with the pills out it says “New note”', (await last.evaluate(() => document.querySelector('[data-desk-pill="plus"] [data-pill-line]')?.textContent)) === 'New note')
+    await shot(last, '9-plus-pill')
+    await last.click('[data-desk-pill="plus"]'); await wait(2500)
+    const note = stickies().find((w) => w.url().includes('type=capture') && !w.url().includes('pill'))
+    check('the “+” makes a new note on the desktop', stickies().length === count + 1)
+    const fresh = stickies().at(-1)
+    await fresh.keyboard.type('milk'); await wait(500)
+    check('that can be typed in at once', await fresh.evaluate(() => document.body.textContent?.includes('milk')), String(!!note))
+    await fresh.evaluate(() => window.api.pinSticky(false)); await wait(1500)
+    check('folded, the new note is a disc in the column', (await read(fresh))?.state !== undefined && Math.abs(((await read(fresh))?.w ?? 0) - 40) <= 0.5 || (await read(fresh))?.state === 'out', JSON.stringify(await read(fresh)))
+  } else check('the stack has its “+”', false)
+} catch (error) {
+  check(`the walk ran to its end (${String(error?.message ?? error).slice(0, 300)})`, false)
+} finally {
+  // Nothing this run started outlives it: the app it opened is closed here, and the harness kills it outright besides.
+  await electron.close().catch(() => undefined)
+}
+done()

@@ -1,39 +1,32 @@
-import { CardControls, DRAG, STILL, StickyHead } from './sticky-note'
-import { usePillWords } from './desk-pill'
-import { Tape } from './tape'
-import { Grabber } from './grabber'
+import { DRAG, STICKY_BUTTON, STILL } from './sticky-note'
+import { FOLD_CARD, usePillWords } from './desk-pill'
 import { useEffect, useRef, useState } from 'react'
-import { Flag } from 'lucide-react'
+import { Flag, Minus } from 'lucide-react'
 import { motion } from 'motion/react'
 import { sayNow } from './ui'
 
 import { EASE, shift, still } from '@/lib/motion'
 import { chime } from '@/lib/sound'
+import { wornStyle } from '@/lib/theme'
 import { useStickyDo } from '@/lib/sticky-do'
 import { useAppearance, useLive, haligtree, type ItemFull } from '@/lib/haligtree'
 import { useMilestones, type Milestone } from '@/lib/milestones'
-import { DotMatrix } from './dot-matrix'
-import { Answers, Journey, goalInk, markOf, openOnes, useToday, warmth } from './goals-view'
-import { dayKey, dayMonth, num } from '../../../../main/dates'
+import { Journey, NeedBody, goalInk, markOf, openOnes, useToday, warmth } from './goals-view'
+import { dayKey, num } from '../../../../main/dates'
 import { YEAR, daysBetween, daysLeft, farOff, leftSaid, percent, wayThrough } from '../../../../main/goal-days'
+import { glanceOf, moreSaid } from '../../../../main/goal-glance'
 import { SandboxStamp } from '@/components/haligtree/sandbox'
-import { Frost } from './frost'
+import { SANDBOX } from '@/lib/sandbox'
 import { quoted } from '../../../../main/clip'
+import { AliveIcon } from '@/components/ui/alive-icon'
+import ExternalLinkIcon from '@/components/ui/external-link-icon'
 
-
-
-/** Made as real glass (the setting): the card fills its window. */
-/** A goal in its last week, due today or past its day: drawn warm. */
-const pressing = (goalAt: string | null | undefined, today: string): boolean => Boolean(goalAt) && daysLeft(goalAt!, today) <= 7
-
-/** The card's foot: on glass in the sandbox, room for the stamp. */
-const FOOT = 'pb-4'
-
-/** A card's paper, lit from the top: solid theme paper, frosted over the desktop picture. */
-const PAPER = 'linear-gradient(rgb(255 255 255 / 0.05), transparent 40%), linear-gradient(var(--mf-float, var(--popover)), var(--mf-float, var(--popover))), linear-gradient(var(--background), var(--background))'
-// The stickies' own lift, in the theme's shadow ink: the panel shadow's spread would be cut off by the window's 20px of room.
-const SHADOW = '0 1px 2px color-mix(in oklab, var(--mf-shadow-ink) 14%, transparent), 0 4px 10px -2px color-mix(in oklab, var(--mf-shadow-ink) 16%, transparent)'
-const CARD = `relative isolate flex h-full flex-col gap-2.5 rounded-xl border border-(--mf-float-ring) px-4 pt-3 ${FOOT} text-control text-foreground`
+/**
+ * A goal's card on the desktop: one material in all three of its sizes (main.css .mf-glance: the float colour, whole,
+ * a hairline of light inside its top edge, one soft shadow). A small widget: continuous corners, 16 points of
+ * padding, one left edge. No tape, no lean, no paper grain: those are a note's.
+ */
+const CARD = 'mf-glance relative isolate flex h-full flex-col gap-3 rounded-[22px] p-4 text-control text-foreground'
 
 type Goal = ItemFull
 
@@ -50,39 +43,33 @@ function useArrival(): number {
   return shown
 }
 
-/** The window round a card: it comes in, keeps the card taped down, and on glass rises a little when pointed at. */
+/**
+ * The window round a card: it comes in once, and from then on nothing of it moves when pointed at (the owner, 16 Dec:
+ * "it jolts when i hover"): no rise, no tape coming and going, no grabber taking the tape's place. The card is carried
+ * by a press anywhere on it that is not a control (DRAG).
+ */
 function Desk({ shown, children, onEnter, onLeave }: { shown: number; children: React.ReactNode; onEnter?: () => void; onLeave?: () => void }): React.JSX.Element {
   return (
     <motion.div
       key={shown}
-      // A card that is its pill, or grown out of it, has the pill's own motion: never a second fade of its own,
-      // which showed it see-through over the windows behind as it came.
+      // A card that is its disc, or grown out of it, has the disc's own motion: never a second fade of its own.
       initial={still() || document.querySelector('[data-desk-pill]') ? false : { opacity: 0, transform: shift('translateY(8px) scale(0.98)') }}
       animate={{ opacity: 1, transform: shift('translateY(0px) scale(1)') }}
       transition={{ duration: 0.24, ease: EASE }}
-      // Paper keeps room round the card for its shadow (main's insetOf); glass is the card.
+      // Every card's window keeps room round the card for its shadow (main's insetOf).
       data-clear
-      className="group h-screen p-[1.1765rem]"
-      onPointerEnter={() => onEnter?.()}
+      className="h-screen p-[1.1765rem]"
+      onPointerEnter={onEnter}
       onPointerLeave={onLeave}
     >
-      <div className="relative h-full">
-        {children}
-        <div data-pill-later aria-hidden className="pointer-events-none absolute inset-0 z-30"><SandboxStamp /></div>
-        {/* The tape holding it to the desk. */}
-        <div data-pill-later aria-hidden className="pointer-events-none absolute inset-0 z-30"><Tape /></div>
-        {/* The pointer on the card: the grabber that moves it, in the tape's place, as on every floating card. */}
-        <Grabber label="Move this card" style={DRAG} />
-      </div>
+      {children}
     </motion.div>
   )
 }
 
 /**
- * One goal's card on the desktop, in a window of its own (see `beacons` in
- * main): that goal alone, its days left, its road with its logs, and the
- * days marked for it. Nothing of any other goal's. Pointed at, it stays
- * out; its X tucks it away till its next moment.
+ * One goal's card on the desktop, in a window of its own (see `beacons` in main): that goal alone. It is the Goals
+ * page's own card (goals-view.tsx NeedBody), with the next day marked for it and its grid of days under the bar.
  */
 export function GoalSticky({ id }: { id: string }): React.JSX.Element {
   useAppearance()
@@ -101,9 +88,37 @@ export function GoalSticky({ id }: { id: string }): React.JSX.Element {
 }
 
 /**
- * One goal's card: frosted, the days left as the hero, in the focus timer's
- * dot figures and warming as the day nears, its next marked day, then the
- * road. Its flag wears the goal's colour, as on the goals' sticky.
+ * The card's two controls, at the name's right, in room that is theirs from the first frame: nothing appears, takes
+ * room or rewraps the name when the card is pointed at. ↗ opens the goal's page. − closes the card, as it does on
+ * every card (sticky-note.tsx CardControls; 25 Nov: "they will be closing it"): one grown out of its disc goes back
+ * into it, and the goal stays on screen as its page says; one standing by itself at a place of its own (stuck by
+ * hand) leaves the desktop, said where it is seen with “Put it back”. Off the screen for good is its right-click
+ * menu's “Take it down” and its page's “Off”.
+ */
+function Controls({ onOpen, onDown }: { onOpen: () => void; onDown: () => void }): React.JSX.Element {
+  const close = (): void => {
+    if (document.documentElement.hasAttribute('data-pill-grows')) return void (chime('fold'), window.dispatchEvent(new Event(FOLD_CARD)))
+    chime('unstick')
+    onDown()
+  }
+  return (
+    <span data-card-controls style={STILL} className="-mt-0.5 -mr-1.5 flex shrink-0 items-center">
+      <button type="button" data-card-open aria-label="Open it" onClick={() => (chime('open'), onOpen())} className={`${STICKY_BUTTON} cursor-pointer`}>
+        <AliveIcon icon={ExternalLinkIcon} size={14} />
+      </button>
+      {/* Its target runs 8 points further up and right, into the card's corner, where a pointer heading for it lands. */}
+      <button type="button" data-sticky-close aria-label="Close this card" onClick={close}
+        className={`${STICKY_BUTTON} relative cursor-pointer after:absolute after:-top-2 after:-right-2 after:bottom-0 after:left-0`}>
+        <Minus className="size-3.5" strokeWidth={2.25} />
+      </button>
+    </span>
+  )
+}
+
+/**
+ * One goal's card: the Goals page's card for a goal that needs you (NeedBody: its flag and name, the days left as the
+ * one large number, the fine bar of its time, its day and last log, “Log progress” and the share of time gone), and
+ * under the bar what only this card adds: the next day marked for it and its grid of days, a mark on each day logged.
  */
 function Card({ id, today, preview }: { id: string; today: string; /** A goal not saved yet, shown as its card will look (the welcome): nothing on it acts, and it is not a window to drag. */ preview?: Goal }): React.JSX.Element | null {
   const live = useLive(() => (preview ? Promise.resolve(undefined) : haligtree.item(id)), undefined as Goal | undefined, [id, !!preview])
@@ -125,12 +140,20 @@ function Card({ id, today, preview }: { id: string; today: string; /** A goal no
     chime('goal')
     if (!still()) glow.current?.animate([{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 0.85, offset: 0.6 }, { opacity: 0 }], { duration: 2200, easing: 'ease-in-out' })
   }, [full, id]) // eslint-disable-line react-hooks/exhaustive-deps
-  // Its pill in the desk's stack says what the card does: the goal, its ring of time gone and its days, warm in its last week.
-  usePillWords(preview || !goal?.goalAt ? null : {
+  // Its disc and pill at the screen's edge say what the card does, from the one rule (goal-glance.ts): the number in
+  // the ring is the card's large number, the ring the card's bar, warm in its last week, a dot when a week has no log.
+  const glance = goal ? glanceOf(goal, today) : null
+  usePillWords(preview || !goal || !glance ? null : {
     words: goal.title || 'A goal',
-    number: leftSaid(left).replace(/ left$/, ''),
-    ring: { gone: wayThrough(goal.goalFrom ?? dayKey(goal.createdAt), goal.goalAt), ink: goalInk(goal) },
-    ...(left <= 7 ? { warm: warmth(Math.max(left, 0)) } : {})
+    number: glance.number,
+    unit: glance.unit,
+    said: glance.said,
+    ring: { gone: glance.gone, ink: goalInk(goal) },
+    ...(glance.pressing ? { warm: warmth(Math.max(left, 0)) } : {}),
+    // The card's large number warms within a month (goals-view.tsx NeedBody): the disc's is that same number.
+    ...(left > 0 && left <= 30 ? { numberInk: `color-mix(in oklab, ${warmth(left)} 80%, var(--foreground))` } : {}),
+    needs: glance.needsYou,
+    seenAs: id
   })
   // Past its day, the answer is given here: said back for a moment, with a way back, then the goal is settled.
   const [said, setSaid] = useState<'made it' | 'missed' | 'let go' | null>(null)
@@ -143,74 +166,43 @@ function Card({ id, today, preview }: { id: string; today: string; /** A goal no
   if (!goal?.goalAt) return null
   const from = goal.goalFrom ?? dayKey(goal.createdAt)
   const warm = warmth(Math.max(left, 0))
-  const urgent = pressing(goal.goalAt, today)
   const next = marks.find((one) => one.day >= today)
   return (
-    <div
-      data-private={goal.private ? '' : undefined}
-      data-goal-card={id}
-      style={{
-        ...(!preview ? DRAG : {}),
-        backgroundImage: PAPER,
-        backgroundColor: 'Canvas',
-        // In its last week, a warm rim as well.
-        boxShadow: `${urgent ? `inset 0 0 0 1px color-mix(in oklab, ${warm} 45%, transparent), 0 0 0 3px color-mix(in oklab, ${warm} 12%, transparent), ` : ''}${SHADOW}`
-      }}
-      className={`${CARD} ${urgent ? 'border-transparent' : ''}`}
-    >
-      {!preview && <Frost />}
+    <div data-private={goal.private ? '' : undefined} data-goal-card={id} data-pressing={left <= 7 ? '' : undefined} data-flat={wornStyle() === 'paper' ? '' : undefined} style={!preview ? DRAG : undefined} className={CARD}>
       {/* The once-only light of a full road: the goal's warmth all round the card, coming and going. */}
       <span ref={glow} aria-hidden className="pointer-events-none absolute -inset-px rounded-[inherit] opacity-0"
         style={{ boxShadow: `0 0 0 2px color-mix(in oklab, ${warm} 70%, transparent), 0 0 24px 2px color-mix(in oklab, ${warm} 45%, transparent), inset 0 0 18px color-mix(in oklab, ${warm} 22%, transparent)` }} />
-      {/* The head every card has (sticky-note.tsx): its name, and pointed at, ↗ to open it and − to take it off the desktop. */}
-      <div data-card-head>
-        {/* Set where Today's head sits on its card (12 points in, 8 down), so the two read as one design. */}
-        <StickyHead pad="-mx-1 -mt-1" titleClass="private-text"
-          // The whole goal, over two lines if it needs them: a goal cut short is not the goal (its pill has one line).
-          title={<span className="flex min-w-0 items-start gap-1.5 whitespace-normal">
-            <Flag data-goal-flag className="mt-[0.2em] size-3.5 shrink-0" style={{ color: goalInk(goal) }} />
-            <span data-card-title className="line-clamp-2 min-w-0 leading-snug text-balance">{goal.title}</span>
-          </span>}
-          controls={preview ? null : <CardControls openLabel="Open it" onOpen={() => window.api.openInHome('goal', id)} onDown={() => window.api.takeDownSticky(goal.title || 'A goal')} />} />
-      </div>
       {said ? (
         <div data-beacon-said className="flex flex-col gap-1">
           <p className="font-heading text-2xl font-bold tracking-tight">{said === 'made it' ? 'Made it.' : said === 'missed' ? 'Missed.' : 'Gave it up.'}</p>
           <span className="flex items-center gap-2 text-control text-muted-foreground">
             {said === 'made it' ? 'Well done.' : 'Kept under “Ended”.'}
-            <button type="button" style={STILL} onClick={() => (chime('undo'), setSaid(null))} className="rounded-full px-2 py-0.5 font-semibold text-foreground hover:bg-accent">Undo</button>
+            <button type="button" style={STILL} onClick={() => (chime('undo'), setSaid(null))} className="cursor-pointer rounded-full px-2 py-0.5 font-semibold text-foreground hover:bg-accent">Undo</button>
           </span>
-        </div>
-      ) : left < 0 ? (
-        // The question comes to you: answered here, not only on the Goals page.
-        <div className="flex flex-col gap-2">
-          <p className="font-heading text-2xl font-bold tracking-tight">Did you make it?</p>
-          <span style={STILL} className="self-start">
-            <Answers item={goal} small onPick={(how) => (chime(how === 'made it' ? 'answered' : how === 'missed' ? 'called' : 'release'), setSaid(how))} />
-          </span>
-          <span className="text-control text-muted-foreground">{dayMonth(`${goal.goalAt}T12:00`)} has passed.</span>
         </div>
       ) : (
-        // The big number with one plain line under it, never squeezed into a column beside it.
-        <div data-goal-left className="flex min-w-0 flex-col gap-1.5" style={{ color: left > 30 ? 'var(--foreground)' : warmth(left) }}>
-          {left === 0
-            ? <span className="font-heading text-4xl leading-none font-bold tracking-tight">Today</span>
-            : <DotMatrix text={String(farOff(goal.goalAt, today) ? Math.ceil(left / 7) : left)} className="h-12 self-start" />}
-          <span data-goal-left-said title={`Until ${dayMonth(`${goal.goalAt}T12:00`)}`} className="text-control font-medium text-pretty text-foreground">
-            {/* In the dots' own unit: a road of weeks counts weeks. */}
-            {left === 0 ? 'is the day' : `${farOff(goal.goalAt, today) ? (Math.ceil(left / 7) === 1 ? 'week' : 'weeks') : left === 1 ? 'day' : 'days'} left · ${percent(wayThrough(from, goal.goalAt))} of the time gone`}
-          </span>
-        </div>
+        <NeedBody item={goal} today={today} quiet={false}
+          // The Goals page's own “Log progress”: the goal's page, its log field taking the keys, with the same sound.
+          onLog={() => (preview ? undefined : window.api.openInHome('goal-log', id))}
+          onAnswer={(how) => (chime(how === 'made it' ? 'answered' : how === 'missed' ? 'called' : 'release'), setSaid(how))}
+          corner={preview ? null : <Controls onOpen={() => window.api.openInHome('goal', id)} onDown={() => window.api.takeDownSticky(goal.title || 'A goal')} />}
+          extra={left >= 0 && (
+            <>
+              {/* The next day marked for this goal, if there is one before its day. */}
+              {next && (
+                <p data-grow-fade data-goal-next={next.id} className="flex min-w-0 items-center gap-1.5 text-control leading-snug">
+                  <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: next.color ? `var(--tt-color-text-${next.color})` : goalInk(goal) }} />
+                  <span title={next.title} className="private-text min-w-0 truncate">{next.icon ? `${next.icon} ` : ''}{next.title}</span>
+                  <span className="shrink-0 text-muted-foreground tabular-nums">{inDays(next.day, today)}</span>
+                </p>
+              )}
+              {/* Its grid of days, a mark on each day logged: the room left between the bar and the foot. */}
+              <div data-grow-fade data-goal-grid className="min-h-0 flex-1 text-foreground"><Journey compact goal={id} from={from} target={goal.goalAt} today={today} logs={goal.glosses} /></div>
+            </>
+          )} />
       )}
-      {/* The next day marked for this goal, if there is one before its day. */}
-      {next && !said && left >= 0 && (
-        <p data-goal-next={next.id} className="flex min-w-0 items-center gap-1.5 text-control leading-snug">
-          <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: next.color ? `var(--tt-color-text-${next.color})` : goalInk(goal) }} />
-          <span title={next.title} className="private-text min-w-0 truncate">{next.icon ? `${next.icon} ` : ''}{next.title}</span>
-          <span className="shrink-0 text-muted-foreground tabular-nums">{inDays(next.day, today)}</span>
-        </p>
-      )}
-      <div className="min-h-0 flex-1 text-foreground"><Journey compact goal={id} from={from} target={goal.goalAt} today={today} logs={goal.glosses} /></div>
+      {/* The practice book's stamp: one fixed place in the card's own layout, never laid over its edge. */}
+      {SANDBOX && !preview && <span data-grow-fade className="-mt-1 flex self-start"><SandboxStamp inline /></span>}
     </div>
   )
 }
@@ -223,16 +215,15 @@ const inDays = (day: string, today: string): string => {
 
 /**
  * A goal's card as it will sit on the desktop, before it is saved: the real
- * card, filled with the words and day given, taped down, nothing on it to
- * press. The welcome shows it as a goal is typed.
+ * card, filled with the words and day given, nothing on it to press. The
+ * welcome shows it as a goal is typed.
  */
 export function GoalCardPreview({ title, goalAt }: { title: string; goalAt: string }): React.JSX.Element {
   const today = useToday()
-  const goal = { id: 'preview', title, goalAt, goalFrom: today, private: 0, createdAt: new Date().toISOString(), glosses: [] } as unknown as Goal
+  const goal = { id: 'preview', title, goalAt, goalFrom: today, private: 0, createdAt: new Date().toISOString(), glosses: [], lastLog: null, clues: 0 } as unknown as Goal
   return (
-    <div data-goal-preview className="relative h-[328px] w-[268px]">
+    <div data-goal-preview inert className="relative h-[372px] w-[300px]">
       <Card id="preview" today={today} preview={goal} />
-      <div className="pointer-events-none absolute inset-0"><Tape /></div>
     </div>
   )
 }
@@ -259,10 +250,12 @@ export function GoalsSticky(): React.JSX.Element {
   const goals = useLive(async () => Promise.all(openOnes(await haligtree.items('goal')).map((one) => haligtree.item(one.id))).then((all) => all.filter((one): one is Goal => !!one?.goalAt)),
     [] as Goal[], [], undefined, 'goals-sticky')
   const marks = useMilestones(null, null)
-  // Its pill: the goals together, and how many days to the nearest one's day.
+  // Its disc: the goals past the third, counted; put up by hand, all of them, and how many days to the nearest one's day.
   const nearest = goals.reduce<Goal | null>((best, one) => (!best || one.goalAt! < best.goalAt! ? one : best), null)
   const soonest = nearest ? daysLeft(nearest.goalAt!, today) : null
-  usePillWords({ words: 'Goals', number: soonest === null ? undefined : leftSaid(soonest).replace(/ left$/, ''), ring: nearest ? { gone: wayThrough(nearest.goalFrom ?? dayKey(nearest.createdAt), nearest.goalAt!), ink: goalInk(nearest) } : undefined, ...(soonest !== null && soonest <= 7 ? { warm: warmth(Math.max(soonest, 0)) } : {}) })
+  // How many goals on screen have no disc of their own (main's beacons): "+2". With none past the third, how many there are.
+  const past = useLive(() => window.api.goalsPast(), 0, [goals.length])
+  usePillWords(past > 0 ? { words: 'More goals', number: moreSaid(past) } : { words: 'Goals', number: String(goals.length), said: soonest === null ? undefined : `nearest: ${leftSaid(soonest).toLowerCase()}` })
   const [focus, setFocus] = useState<string | null>(null)
   // The goal focused has ended or gone: all of them again.
   const focused = goals.find((one) => one.id === focus) ?? null
@@ -311,17 +304,13 @@ export function GoalsSticky(): React.JSX.Element {
     .slice(0, 3)
   return (
     <Desk shown={shown}>
-      <div data-goals-sticky style={{ ...DRAG, backgroundImage: PAPER, backgroundColor: 'Canvas', boxShadow: SHADOW }} className={CARD}>
-        <Frost />
-        {/* The head every card has (sticky-note.tsx): its name and count, and pointed at, ↗ and −. */}
-        <div data-card-head>
-          <StickyHead pad="-mx-1 -mt-1"
-            title={<span className="flex min-w-0 items-center gap-1.5">
-              <Flag className="size-3.5 shrink-0 text-muted-foreground" />
-              <span data-card-title className="truncate">Goals</span>
-            </span>}
-            count={<span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">{goals.length === 1 ? '1 goal' : `${num(goals.length)} goals`}</span>}
-            controls={<CardControls openLabel="Open Goals" onOpen={() => window.api.openInHome(focused ? 'goal' : 'view', focused ? focused.id : 'goals')} onDown={takeDown} />} />
+      <div data-goals-sticky data-flat={wornStyle() === 'paper' ? '' : undefined} style={DRAG} className={CARD}>
+        {/* Its name and count, and its ↗ and −, in room that is theirs from the first frame: nothing appears on pointing. */}
+        <div data-card-head className="flex min-w-0 items-center gap-2">
+          <Flag aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+          <span data-card-title className="min-w-0 truncate font-medium">Goals</span>
+          <span className="flex-1 text-xs whitespace-nowrap text-muted-foreground tabular-nums">{goals.length === 1 ? '1 goal' : `${num(goals.length)} goals`}</span>
+          <Controls onOpen={() => window.api.openInHome(focused ? 'goal' : 'view', focused ? focused.id : 'goals')} onDown={takeDown} />
         </div>
         {!goals.length ? (
           <p className="text-control text-foreground">No open goals. Set one in Goals and it shows here.</p>

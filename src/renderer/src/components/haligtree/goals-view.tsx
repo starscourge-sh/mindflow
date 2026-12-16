@@ -508,6 +508,26 @@ const needingYou = (open: Item[], today: string): Item[] => {
  * and one thing to do, “Log progress”. Past its day, it asks how it went instead. Pressed, the goal opens.
  */
 function NeedCard({ item, today, quiet, open, onPick, onLog, menu }: { item: Item; today: string; /** Here for its silence (the longest without a log), not its day. */ quiet: boolean; open: boolean; onPick: (id: string) => void; onLog: (id: string) => void; menu: MenuItem[] }): React.JSX.Element {
+  return (
+    <RowMenu items={menu}>
+      <div role="button" tabIndex={0} data-need-card={item.id} data-open={open ? '' : undefined}
+        onClick={() => (chime('open'), onPick(item.id))}
+        onKeyDown={(event) => event.target === event.currentTarget && event.key === 'Enter' && (event.preventDefault(), onPick(item.id))}
+        className="group/need flex h-full min-w-0 cursor-pointer flex-col gap-3 rounded-xl border border-foreground/[0.08] bg-[color-mix(in_oklab,var(--foreground)_3%,transparent)] p-4 text-left outline-none transition-colors hover:border-foreground/15 focus-visible:border-ring data-[open]:border-foreground/25">
+        <NeedBody item={item} today={today} quiet={quiet} onLog={onLog} />
+      </div>
+    </RowMenu>
+  )
+}
+
+/**
+ * What a goal's card says, one set of parts for the Goals page's “Needs you now” and the goal's card on the desktop
+ * (goal-beacon.tsx), so the two are one object with one look: its flag and name, the days left large, the fine bar of
+ * its time with its day and last log, and “Log progress” beside the share of time gone. `corner`: what stands at the
+ * name's right in place of why it is here (the desktop card's open and close). `extra`: more under the bar (the
+ * desktop card's linked day and its grid of days).
+ */
+export function NeedBody({ item, today, quiet, onLog, onAnswer, corner, extra }: { item: Item; today: string; quiet: boolean; onLog: (id: string) => void; onAnswer?: (how: 'made it' | 'missed' | 'let go') => void; corner?: React.ReactNode; extra?: React.ReactNode }): React.JSX.Element {
   const left = daysLeft(item.goalAt!, today)
   const from = item.goalFrom ?? dayKey(item.createdAt)
   const way = wayThrough(from, item.goalAt!)
@@ -516,21 +536,17 @@ function NeedCard({ item, today, quiet, open, onPick, onLog, menu }: { item: Ite
   // Why this one is here, the real reason: its day (passed, or the nearest), or how long it has gone without a log.
   const why = left < 0 ? 'Its day has passed' : !quiet ? 'Nearest day' : quietFor === null ? 'Not logged yet' : quietFor === 0 ? 'Logged today' : `No log for ${plural(quietFor, 'day')}`
   return (
-    <RowMenu items={menu}>
-      <div role="button" tabIndex={0} data-need-card={item.id} data-open={open ? '' : undefined}
-        onClick={() => (chime('open'), onPick(item.id))}
-        onKeyDown={(event) => event.target === event.currentTarget && event.key === 'Enter' && (event.preventDefault(), onPick(item.id))}
-        className="group/need flex h-full min-w-0 cursor-pointer flex-col gap-3 rounded-xl border border-foreground/[0.08] bg-[color-mix(in_oklab,var(--foreground)_3%,transparent)] p-4 text-left outline-none transition-colors hover:border-foreground/15 focus-visible:border-ring data-[open]:border-foreground/25">
-        <span className="flex min-w-0 items-start gap-2">
-          <Flag aria-hidden className="mt-[0.2rem] size-4 shrink-0" style={{ color: goalInk(item) }} />
-          <span className="private-text min-w-0 flex-1 text-body font-medium text-foreground [overflow-wrap:break-word]">{item.title}</span>
-          <span className="shrink-0 pt-0.5 text-xs text-muted-foreground">{why}</span>
+    <>
+        <span data-grow-fade className="flex min-w-0 items-start gap-2">
+          <Flag aria-hidden data-goal-flag className="mt-[0.2rem] size-4 shrink-0" style={{ color: goalInk(item) }} />
+          <span data-card-title className={`private-text min-w-0 flex-1 text-body font-medium text-foreground [overflow-wrap:break-word] ${corner !== undefined ? 'line-clamp-2' : ''}`}>{item.title}</span>
+          {corner !== undefined ? corner : <span className="shrink-0 pt-0.5 text-xs text-muted-foreground">{why}</span>}
         </span>
         {left < 0 ? (
           <span className="flex flex-wrap items-center gap-2">
             <span {...loud('late', 'text-lead font-semibold')}>{leftSaid(left)}</span>
             <span className="text-control font-medium text-foreground">Did you make it?</span>
-            <span {...HELD}><Answers item={item} small /></span>
+            <span {...HELD}><Answers item={item} small onPick={onAnswer} /></span>
           </span>
         ) : (
           <span className="flex items-baseline gap-2">
@@ -538,10 +554,10 @@ function NeedCard({ item, today, quiet, open, onPick, onLog, menu }: { item: Ite
               // A month or less to go: the count glints, a band of light passing over it as the app's own waits shimmer,
               // so a goal coming due reads as alive (the owner, 4 Dec); still with Motion off or Reduce motion.
               className={`font-heading text-[2.25rem] leading-none font-semibold tabular-nums ${left <= 30 ? 'mf-glint' : ''}`} style={{ color: left > 30 ? 'var(--foreground)' : `color-mix(in oklab, ${warmth(left)} 80%, var(--foreground))` }}>{left === 0 ? 'Today' : num(left)}</span>
-            {left > 0 && <span className="text-control text-muted-foreground">{left === 1 ? 'day left' : 'days left'}</span>}
+            {left > 0 && <span data-grow-fade className="text-control text-muted-foreground">{left === 1 ? 'day left' : 'days left'}</span>}
           </span>
         )}
-        <span className="flex flex-col gap-1.5">
+        <span data-grow-fade className="flex flex-col gap-1.5">
           <GoalBar left={left} way={way} />
           {/* The row's line, in the row's words and order (its day, then its last log): the cards and the list under them
               said the same goal two ways (3 Dec). What only the card adds sits by its button at the foot. */}
@@ -555,9 +571,10 @@ function NeedCard({ item, today, quiet, open, onPick, onLog, menu }: { item: Ite
             </>}
           </span>
         </span>
+        {extra}
         {left >= 0 && (
           // Pinned to the card's foot, so two cards side by side end on one line whatever their names.
-          <span className="mt-auto flex min-w-0 items-center gap-2 pt-1">
+          <span data-grow-fade className="mt-auto flex min-w-0 items-center gap-2 pt-1">
             <Button variant="outline" size="sm" data-need-log className="h-7 cursor-pointer px-3" {...HELD} onClick={(event) => (event.stopPropagation(), chime('open'), onLog(item.id))}>
               <Plus className="size-3.5" />Log progress
             </Button>
@@ -566,9 +583,17 @@ function NeedCard({ item, today, quiet, open, onPick, onLog, menu }: { item: Ite
             <span data-need-logs className="ml-auto min-w-0 text-right text-xs text-pretty text-muted-foreground tabular-nums"><span className="whitespace-nowrap">{percent(way)} of the time gone{item.clues ? '\u00a0·' : ''}</span>{item.clues ? <> <span className="whitespace-nowrap">{plural(item.clues, 'log')} in {plural(span, 'day')}</span></> : null}</span>
           </span>
         )}
-      </div>
-    </RowMenu>
+    </>
   )
+}
+
+/**
+ * “Log progress” asked for from outside the Goals page (a goal's card on the desktop): the goal's page opens with its
+ * log field taking the keys, exactly as its row's button does here (logOn).
+ */
+export function wantGoalLog(id: string): void {
+  logWanted = id
+  window.dispatchEvent(new CustomEvent(LOG_WANTED, { detail: id }))
 }
 
 /**
@@ -770,9 +795,8 @@ export function GoalsView({ focus, onOpen }: { focus?: string; onOpen?: (type: s
   }
   // “log progress” on a row: the goal opens with its log field taking the keys (Logs listens for it).
   const logOn = (id: string): void => {
-    logWanted = id
     pick(id)
-    window.dispatchEvent(new CustomEvent(LOG_WANTED, { detail: id }))
+    wantGoalLog(id)
   }
   const entryOf = (one: Item): Entry => goalEntry(one, today, menuFor(one), logOn)
   const entries = !listShown ? [] : islanded([{ entries: listed.map(entryOf) }])[0].entries
