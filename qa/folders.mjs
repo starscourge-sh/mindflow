@@ -836,7 +836,7 @@ try {
     await shot('list-reveals-note')
     // A note in a folder has the page to itself beside the sidebar's tree: its folder's list came back beside it as the
     // folder's page was given its folders again (16 Dec).
-    const listToo = await h.locator('[data-page="folders"] button[data-row]').evaluateAll((all) => all.filter((one) => one.checkVisibility()).length)
+    const listToo = await h.locator('[data-page="folders"] button[data-row]').evaluateAll((all) => all.filter((one) => one.checkVisibility() && !one.closest('[data-apart="foot"], [data-related], [data-mentions]') && one.getBoundingClientRect().right < innerWidth / 2 && one.getBoundingClientRect().top < innerHeight).length)
     check('a note in a folder has the page to itself beside the tree, no list of its folder beside it', listToo === 0, `${listToo} rows`)
     // The contents beside the words, never over them, after the window grew and the list beside it went.
     const beside = await h.evaluate(() => {

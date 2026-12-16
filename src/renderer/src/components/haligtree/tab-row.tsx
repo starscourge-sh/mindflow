@@ -180,9 +180,22 @@ function OneTab({ tab, group, actions, lifted, shift, width }: { tab: TabShown; 
     watch.observe(button)
     return () => watch.disconnect()
   }, [on, pinned, tab.label])
+  // Its width starts to move in the frame it is picked or left. The browser holds a page's new movements back until the
+  // frame they began in is drawn, and a tab that opens a heavy page draws that frame late: its open shape stood there
+  // a tenth of a second and more before it widened (the owner, 16 Dec: "the morph ... is glitchy").
+  const place = useRef<HTMLDivElement>(null)
+  const was = useRef(on)
+  useLayoutEffect(() => {
+    if (was.current === on) return
+    was.current = on
+    const frame = requestAnimationFrame(() => {
+      for (const one of place.current?.getAnimations() ?? []) if (one.pending) one.startTime = document.timeline.currentTime
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [on])
   return (
     <RowMenu items={() => actions.menu(group.pane, tab.key)}>
-      <div data-tab={tab.key} data-tab-on={on ? '' : undefined} data-tab-pinned={pinned ? '' : undefined} data-drag-title={tab.label} data-tab-open={tab.open}
+      <div ref={place} data-tab={tab.key} data-tab-on={on ? '' : undefined} data-tab-pinned={pinned ? '' : undefined} data-drag-title={tab.label} data-tab-open={tab.open}
         onAuxClick={(event) => event.button === 1 && (event.preventDefault(), actions.close(group.pane, tab.key))}
         onMouseDown={(event) => event.button === 1 && event.preventDefault()}
         // Never narrower than its name, up to about ten letters' room (or its icon alone, open, beside it): a short
