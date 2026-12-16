@@ -174,19 +174,20 @@ export function SplitPanes({ panes, front, sizes, onSizes, onFront, onWidth, api
   useLayoutEffect(() => {
     const fewer = panes.length < count.current
     count.current = panes.length
-    if (!fewer || byKeys() || still()) return
+    // By keys too (⌘W): Dia's split fills its room however it was closed (the owner, 16 Dec: "nope, i dont feel it").
+    if (!fewer || still()) return
     for (const pane of box.current?.querySelectorAll<HTMLElement>(':scope > [data-pane]') ?? []) {
       const was = places.current.get(pane.dataset.pane ?? '')
       const now = pane.getBoundingClientRect()
       if (!was || (was.left - now.left < 1 && now.right - was.right < 1)) continue
       const from = `inset(0px ${Math.max(0, now.right - was.right)}px 0px ${Math.max(0, was.left - now.left)}px round 0.75rem)`
-      pane.animate([{ clipPath: from }, { clipPath: 'inset(0px 0px 0px 0px round 0.75rem)' }], { duration: 220, easing: EASING })
+      pane.animate([{ clipPath: from }, { clipPath: 'inset(0px 0px 0px 0px round 0.75rem)' }], { duration: 320, easing: EASING })
       // What it holds glides with it, as Dia's split fills the room a closed one left (the owner, 16 Dec): laid out at
       // its new width at once, the tabs would wait unseen under the sweep at the far edge and the words leap to the new
       // middle. Instead the tab row rides its edge, and the page's words slide from the old middle to the new.
       const edge = was.left - now.left
       const middle = (was.left + was.right) / 2 - (now.left + now.right) / 2
-      const ride = (el: Element, by: number): void => void (Math.abs(by) >= 1 && el.animate([{ transform: `translateX(${by}px)` }, { transform: 'translateX(0px)' }], { duration: 220, easing: EASING }))
+      const ride = (el: Element, by: number): void => void (Math.abs(by) >= 1 && el.animate([{ transform: `translateX(${by}px)` }, { transform: 'translateX(0px)' }], { duration: 320, easing: EASING }))
       for (const part of pane.children) {
         if (!part.hasAttribute('data-pane-card')) ride(part, edge)
         else for (const inner of part.children) ride(inner, middle)
