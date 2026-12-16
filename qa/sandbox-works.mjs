@@ -547,6 +547,20 @@ try {
   await wait(2500)
   const own = asks.slice(ownBefore)
   check('a source of your own: its page asks once, on its first opening', own.length === 1 && own[0].startsWith('/wiki/A_Book_of_My_Own') && mine?.line === 'looking up', `${own.join(' | ')} ; first frame ${JSON.stringify(mine)}`)
+  // The Sandbox pill opens under the pointer and, left, waits before it folds: a pointer slipping off on its way to
+  // "Back to my notes" finds it still open (the owner, 16 Dec: "add a grace period before just closing it").
+  {
+    const pill = h.locator('.group\\/sb').first()
+    const width = () => pill.evaluate((one) => Math.round(one.getBoundingClientRect().width))
+    const rest = await width()
+    await pill.hover(); await wait(500)
+    const opened = await width()
+    await h.mouse.move(5, 600); await wait(350)
+    const slipped = await width()
+    await wait(1200)
+    const folded = await width()
+    check('the Sandbox pill opens under the pointer, stays open a moment after the pointer slips off, then folds', opened > rest + 40 && slipped >= opened - 2 && folded <= rest + 2, JSON.stringify({ rest, opened, slipped, folded }))
+  }
   check('no page errors', errors.length === 0, errors.join(' | ').slice(0, 300))
 } finally {
   await c.close()

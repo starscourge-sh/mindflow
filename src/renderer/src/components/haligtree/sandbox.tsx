@@ -81,9 +81,11 @@ export function SandboxPill(): React.JSX.Element | null {
   // The words swap in place, the old ones blurring out as the new ones arrive,
   // so the pill reads as one thing changing its mind rather than two swapping.
   const swap = { initial: { opacity: 0, filter: 'blur(3px)' }, animate: { opacity: 1, filter: 'blur(0px)' }, exit: { opacity: 0, filter: 'blur(3px)', transition: { duration: 0.1, ease: [0.42, 0, 0.58, 1] as const } }, transition: { duration: 0.18, ease: EASE } }
-  // At rest only the flask: the rest opens out while pointed at or focused, and stays open while Reset asks.
+  // At rest only the flask: the rest opens out while pointed at or focused, and stays open while Reset asks. Left, it
+  // waits most of a second before it folds, so a pointer that slips off on its way to "Back to my notes" or "Reset"
+  // finds it still there (the owner, 16 Dec: "add a grace period before just closing it").
   const open = (inner: React.ReactNode): React.JSX.Element => (
-    <span className={`grid transition-[grid-template-columns] duration-200 ease-(--mf-ease) delay-150 group-hover/sb:delay-0 group-focus-within/sb:delay-0 motion-reduce:transition-none ${asking ? 'grid-cols-[1fr]' : 'grid-cols-[0fr] group-hover/sb:grid-cols-[1fr] group-focus-within/sb:grid-cols-[1fr]'}`}>
+    <span className={`grid transition-[grid-template-columns] duration-200 ease-(--mf-ease) delay-700 group-hover/sb:delay-0 group-focus-within/sb:delay-0 motion-reduce:transition-none ${asking ? 'grid-cols-[1fr]' : 'grid-cols-[0fr] group-hover/sb:grid-cols-[1fr] group-focus-within/sb:grid-cols-[1fr]'}`}>
       <span className="flex h-full min-w-0 items-center overflow-hidden whitespace-nowrap">{inner}</span>
     </span>
   )
