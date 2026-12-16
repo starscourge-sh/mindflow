@@ -63,6 +63,10 @@ try {
   }))
   const cropped = covers.filter((one) => one.lost > 8)
   check('every book’s cover shows whole, its foot not cut off by its box', covers.length >= 3 && cropped.length === 0, JSON.stringify({ measured: covers.length, cropped }))
+  // Each cover is a bound book's face: the crease of its hinge down the left and a shadow it stands in (the owner, 16 Dec:
+  // "make the books look like this").
+  const face = await h.evaluate(() => { const one = document.querySelector('[data-reading-cover] .pdf-book-face'); return one ? { hinge: getComputedStyle(one, '::after').backgroundImage.includes('linear-gradient'), shadow: getComputedStyle(one).boxShadow !== 'none' } : null })
+  check('every cover is drawn as a bound book: a hinge down its left and a shadow under it', !!face?.hinge && !!face?.shadow, JSON.stringify(face))
   // Covers of different shapes stand on one floor: the titles along a row of the grid start on one line.
   const rowTitles = await h.evaluate(() => { const titles = [...document.querySelectorAll('[data-reading-book] .pdf-book-title')].map((one) => one.getBoundingClientRect()); const first = titles[0]; return first ? titles.filter((one) => Math.abs(one.top - first.top) < first.height * 3 && one.top > 0).map((one) => Math.round(one.top - first.top)) : [] })
   check('the titles along a row of covers line up, whatever each cover’s shape', rowTitles.length >= 3 && rowTitles.every((gap) => gap === 0), JSON.stringify(rowTitles))

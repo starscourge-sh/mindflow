@@ -29,12 +29,16 @@ export function PlainCover({ one }: { one: Shelved }): React.JSX.Element {
   const pale = PALE_HUES.has(hue)
   return (
     <span className="pdf-book-cover" data-reading-cover={one.book.src} data-cover={cover?.image ? 'image' : cover === null ? 'made' : 'waiting'}>
+      {/* A bound book's face: the picture under a hinge's crease down its left edge and a little light on its board
+          (pdf.css `.pdf-book-face`), as a shelf of real books shows (the owner, 16 Dec: "make the books look like this"). */}
       {cover?.image ? (
-        <img src={cover.image} alt="" draggable={false} />
+        <span className="pdf-book-face"><img src={cover.image} alt="" draggable={false} /></span>
       ) : cover === null ? (
-        <span className="pdf-book-made" style={{ background: clothOf(hue), color: inked(hue, pale ? 0.25 : 0.94, pale ? 0.05 : 0.03) }}>
-          <span dir="auto" className="pdf-book-made-title">{one.title}</span>
-          {one.book.author ? <span dir="auto" className="pdf-book-made-author">{one.book.author}</span> : null}
+        <span className="pdf-book-face">
+          <span className="pdf-book-made" style={{ background: clothOf(hue), color: inked(hue, pale ? 0.25 : 0.94, pale ? 0.05 : 0.03) }}>
+            <span dir="auto" className="pdf-book-made-title">{one.title}</span>
+            {one.book.author ? <span dir="auto" className="pdf-book-made-author">{one.book.author}</span> : null}
+          </span>
         </span>
       ) : (
         <span className="pdf-book-waiting" />
