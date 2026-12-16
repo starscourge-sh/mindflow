@@ -3654,6 +3654,10 @@ function foldBack(key: string, win: BrowserWindow): void {
   stopPeek(key)
   beaconHeld.delete(key)
   openedByHand.delete(key)
+  // Folded by Esc or its own control: no longer listening for a click away (openCard). Left on, each opening added
+  // one more, and the next click away asked for the fold once for every time the card had been opened.
+  const away = awayHeard.get(win)
+  if (away) (win.off('blur', away), awayHeard.delete(win))
   shapeCard(key, win)
 }
 /**
@@ -3662,6 +3666,8 @@ function foldBack(key: string, win: BrowserWindow): void {
  * then says so (beacon:folded). Nothing but a click puts a card here: pointing at a disc opens nothing.
  */
 const openedByHand = new Set<string>()
+/** The one listener for a click away that an open goal's card has on its window (openCard), taken off as it folds. */
+const awayHeard = new WeakMap<BrowserWindow, () => void>()
 function openCard(key: string, win: BrowserWindow): void {
   if (win.isDestroyed() || !peeking.has(key)) return
   openedByHand.add(key)
@@ -3676,11 +3682,15 @@ function openCard(key: string, win: BrowserWindow): void {
   // The click that opened it gave its window the keys (it is never given them unasked), so Esc folds it; and a click
   // in any other window folds it too: heard here as the window losing the keys, never while a menu of its own took them.
   const away = (): void => {
-    if (win.isDestroyed() || !openedByHand.has(key)) return void win.off('blur', away)
+    if (win.isDestroyed() || !openedByHand.has(key)) return void (win.off('blur', away), awayHeard.delete(win))
     if (menuOpenFor(win)) return
     win.off('blur', away)
+    awayHeard.delete(win)
     win.webContents.send('beacon:fold', true)
   }
+  const before = awayHeard.get(win)
+  if (before) win.off('blur', before)
+  awayHeard.set(win, away)
   win.on('blur', away)
 }
 /**

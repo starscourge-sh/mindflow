@@ -206,17 +206,33 @@ try {
     check('a click on the disc right after opens it again', await isOpen())
     await duneWin.click('[data-sticky-close]'); await wait(1200)
     check('its − folds it', !(await isOpen()))
-    await duneWin.click('[data-desk-pill]:not([data-desk-pill="plus"])'); await wait(900)
-    await h.mouse.click(400, 400)
-    await electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('type=goal&') && w.getBounds().width > 280)?.emit('blur'))
+    await duneWin.click('[data-desk-pill]:not([data-desk-pill="plus"])', { timeout: 5000 }); await wait(900)
+    check('open again, for the click away', await isOpen())
+    // The Dune card's own window, by its goal's id. (Every goal's row is one width, so the old pick, "the goal window
+    // wider than 280", took whichever goal came first and told that one instead: 16 Dec, the card stayed open.)
+    const told = await electron.evaluate(({ BrowserWindow }, id) => { const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('type=goal&') && w.webContents.getURL().includes(`id=${id}`)); win?.emit('blur'); return !!win }, dune.id)
     await wait(1200)
-    check('a click away folds it', !(await isOpen()))
+    check('a click away folds it', told && !(await isOpen()), `its window was told: ${told}`)
+    // Opened three times and folded three ways: the app listens for a click away once, not once per opening.
+    const heard = await electron.evaluate(({ BrowserWindow }, id) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes(`id=${id}`))?.listenerCount('blur') ?? -1, dune.id)
+    await duneWin.click('[data-desk-pill]:not([data-desk-pill="plus"])', { timeout: 5000 }); await wait(900)
+    const heardOpen = await electron.evaluate(({ BrowserWindow }, id) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes(`id=${id}`))?.listenerCount('blur') ?? -1, dune.id)
+    check('open, its window listens for a click away once; folded, not at all', heardOpen === heard + 1, `folded ${heard}, open ${heardOpen}`)
+    await duneWin.keyboard.press('Escape'); await wait(1200)
+  }
+
+  // Step 7 starts from the disc, whatever happened above: a card still out is folded as a person would (Esc), and
+  // waited for (capped), so a fault in one way of folding is one red line and never a timeout on the next click.
+  if (duneWin) {
+    for (let n = 0; n < 2 && (await isOpen()); n++) { await duneWin.keyboard.press('Escape'); await wait(1200) }
+    const at = await read(duneWin)
+    check('before logging, the goal is its disc or pill again, its card away', !(await isOpen()) && !!at && at.kind === 'folded', JSON.stringify(at))
   }
 
   // 7. “Log progress” from the card does what the Goals page's does: the goal's page, its log field taking the keys.
   if (duneWin) {
-    await duneWin.click('[data-desk-pill]:not([data-desk-pill="plus"])'); await wait(900)
-    await duneWin.click('[data-need-log]'); await wait(1800)
+    await duneWin.click('[data-desk-pill]:not([data-desk-pill="plus"])', { timeout: 5000 }); await wait(900)
+    await duneWin.click('[data-need-log]', { timeout: 5000 }); await wait(1800)
     const field = await h.evaluate(() => ({ box: !!document.querySelector('[data-log-box]'), typing: !!document.activeElement?.closest('[data-log-box]') }))
     await h.keyboard.type('Read to chapter nine'); await h.keyboard.press('Enter'); await wait(1200)
     const logged = await h.evaluate(() => document.body.textContent?.includes('Read to chapter nine'))
