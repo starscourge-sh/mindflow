@@ -210,6 +210,28 @@ try {
   if (!memory.open) Object.assign(memory, { rows: memoryRows, memorySearch })
   check('“Mnemosyne’s problem”: copied lines with their source and year in the margin column beside them', memory.open && memory.sourced?.some((one) => one.shown && one.beside && /\b(1[0-9]{3}|[0-9]+ BC)\b/.test(one.said)), JSON.stringify(memory))
   check('“Mnemosyne’s problem”: at least two stickers stuck on, a paragraph in the keeper’s hand, and no picture wider than the words', memory.stickers >= 2 && memory.hand >= 1 && (memory.pictures ?? [1e9]).every((width) => width <= memory.column + 1), JSON.stringify(memory))
+  // The owner, 16 Dec: "a subtle scroll animation on stickies where they kind of glide at a different pace as you
+  // scroll". Scrolled, a sticker trails the page by a few pixels and no more; the scrolling over, it is exactly where
+  // it was stuck, to the page, and nothing is left written on it.
+  const stuck = () => h.evaluate(() => {
+    const one = document.querySelector('.hg-sticker'); const page = one?.closest('.tiptap')
+    return one && page ? Math.round((one.getBoundingClientRect().top - page.getBoundingClientRect().top) * 10) / 10 : null
+  })
+  const atRest = await stuck()
+  const words = await h.locator('.hg-sticker').first().boundingBox()
+  if (words) await h.mouse.move(words.x + 300, words.y + 120)
+  await h.evaluate(() => {
+    window.__drift = []
+    const read = () => { const body = document.querySelector('.hg-sticker > .hg-sticker-body'); if (!body || window.__drift.length > 90) return; window.__drift.push(new DOMMatrixReadOnly(getComputedStyle(body).transform).m42); requestAnimationFrame(read) }
+    requestAnimationFrame(read)
+  })
+  for (let n = 0; n < 6; n++) { await h.mouse.wheel(0, 60); await wait(30) }
+  await wait(1500)
+  const trail = await h.evaluate(() => ({ most: Math.max(...window.__drift.map(Math.abs)), last: window.__drift.at(-1), frames: window.__drift.length, left: document.querySelector('.hg-sticker > .hg-sticker-body')?.style.transform ?? null }))
+  const back = await stuck()
+  check('scrolled, a sticker trails the page by 1 to 10px, and comes to rest exactly where it was stuck, nothing left written on it',
+    trail.frames > 20 && trail.most >= 1 && trail.most <= 10 && trail.last === 0 && trail.left === '' && atRest != null && Math.abs(back - atRest) <= 0.5, JSON.stringify({ trail, atRest, back }))
+  await h.mouse.wheel(0, -360); await wait(900)
   // Someone who scrapbooks wants that painting among their stickers (the owner, 16 Dec: "maybe even add option to add
   // image to 'stickers'"): its own menu has “Add to sticker shelf”, a notice says where it went and how to use it, the
   // shelf opened by “/sticker” has it first, and asked again it says it is there already, never a second copy.

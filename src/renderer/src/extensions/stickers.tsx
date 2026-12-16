@@ -825,6 +825,55 @@ function ghosts(view: EditorView): void {
   }
 }
 
+/**
+ * A sticker is a cut-out lying on the page, a hair above it: while the page is scrolled it comes along a moment late,
+ * and settles where it was stuck as the scrolling stops (the owner, 16 Dec: "a subtle scroll animation on stickies
+ * where they kind of glide at a different pace as you scroll"). It trails by a few pixels at most, a larger sticker a
+ * little more than a small one (it reads as nearer), and at rest it is exactly where the person put it: it was placed
+ * beside or over particular words and must not end up over others. Still while one is carried, and with motion off.
+ * Written on each sticker's body, never on the page: nothing else is laid out or drawn again as it moves.
+ */
+const DRIFT = { perPixel: 0.1, most: 7, ease: 0.86 }
+function drift(view: EditorView): () => void {
+  let behind = 0
+  let frame = 0
+  let last: number | null = null
+  let box: Element | null = null
+  const bodies = (): HTMLElement[] => [...view.dom.querySelectorAll<HTMLElement>(".hg-sticker:not([data-held]) > .hg-sticker-body")]
+  const still = (): boolean => document.documentElement.dataset.motion === "off" || matchMedia("(prefers-reduced-motion: reduce)").matches
+  const paint = (): void => {
+    for (const body of bodies()) {
+      const depth = Math.max(0.6, Math.min(1.4, body.offsetWidth / 110))
+      const by = Math.round(behind * depth * 10) / 10
+      body.style.transform = by ? `translateY(${by}px)` : ""
+    }
+  }
+  const tick = (): void => {
+    behind *= DRIFT.ease
+    if (Math.abs(behind) < 0.15) behind = 0
+    paint()
+    frame = behind ? requestAnimationFrame(tick) : 0
+  }
+  const scrolled = (event: Event): void => {
+    const target = event.target instanceof Document ? event.target.scrollingElement : (event.target as Element | null)
+    if (!target || !target.contains(view.dom)) return
+    const top = target.scrollTop
+    const moved = box === target && last != null ? top - last : 0
+    box = target
+    last = top
+    if (!moved || still() || !liveOf(view)?.stickers.size) return
+    // The page went up by `moved`: the sticker stays that much lower for a moment, up to its most.
+    behind = Math.max(-DRIFT.most, Math.min(DRIFT.most, behind + moved * DRIFT.perPixel))
+    if (!frame) frame = requestAnimationFrame(tick)
+  }
+  document.addEventListener("scroll", scrolled, { capture: true, passive: true })
+  return () => {
+    document.removeEventListener("scroll", scrolled, true)
+    cancelAnimationFrame(frame)
+    for (const body of bodies()) body.style.transform = ""
+  }
+}
+
 export const Stickers = Extension.create({
   name: "stickers",
 
@@ -882,12 +931,14 @@ export const Stickers = Extension.create({
         view: (view) => {
           const live: Live = { stickers: new Map(), doc: null, listeners: new Set(), view, editor }
           lives.set(view, live)
+          const stopDrift = drift(view)
           return {
             update: (now, was) => {
               if (now.state.doc !== was.doc) refresh(live)
               if (now.state.selection !== was.selection || now.state.doc !== was.doc) ghosts(now)
             },
             destroy: () => {
+              stopDrift()
               lives.delete(view)
               if (picked?.view === view) setPicked(null)
             }
