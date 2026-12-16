@@ -848,6 +848,35 @@ try {
     const stop = h.locator('[data-note-offer="name"] [data-offer-stop-names]')
     const quiet = await stop.evaluate((one) => one.tagName === 'BUTTON' && !one.closest('[data-offer-ticks]') && getComputedStyle(one).fontWeight < 600).catch(() => false)
     check('Names: a note with a long first line is offered a short name, with a quiet "Stop suggesting names" after its reason', offered && quiet, JSON.stringify({ offered, quiet }))
+    // The offer's shape, in a pane of middling width and in a narrow one (the owner, 16 Dec, of “Tag it #study?” with
+    // “Add the tag” alone at the far end of a second row: "no real seperate between the prompt and its button secction.
+    // it looks taller that it needs to be"). Its button stands beside the words while they keep a column to read in
+    // (12rem); with less it goes under them, on the words' own left edge, never alone at the far end of a row.
+    const offerShape = () => h.evaluate(() => {
+      const card = document.querySelector('[data-note-offer="name"]')
+      const words = card?.querySelector('.mf-note-offer-words')?.getBoundingClientRect()
+      const button = card?.querySelector('[data-offer-action]')?.getBoundingClientRect()
+      if (!card || !words || !button) return null
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+      const taken = [...card.querySelectorAll(':scope > :not(.mf-note-offer-words, [data-offer-ticks])')].reduce((sum, one) => sum + one.offsetWidth + 0.75 * rem, 1.25 * rem)
+      const room = Math.round(card.clientWidth - taken)
+      const under = button.top >= words.bottom - 1
+      return { wide: Math.round(card.clientWidth), tall: Math.round(card.getBoundingClientRect().height), room, needs: 12 * rem, under, edge: Math.round(button.left - words.left), wordsTall: Math.round(words.height) }
+    })
+    const sizedTo = (w, hh) => electron.evaluate(({ BrowserWindow }, [w, hh]) => BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().includes('view=home'))?.setBounds({ x: 40, y: 40, width: w, height: hh }), [w, hh])
+    const shapes = []
+    for (const wide of [860, 700]) {
+      await sizedTo(wide, 800); await wait(900)
+      const shape = await offerShape()
+      shapes.push({ window: wide, ...shape })
+      if (shots) await h.screenshot({ path: `${shots}/offer-shape-${wide}.png` })
+    }
+    await sizedTo(1300, 900); await wait(900)
+    const shaped = shapes.filter((one) => one.wide)
+    check('Names: an offer\'s button stands beside its words while they keep a column to read in, and the offer is no taller than its words ask',
+      shaped.length === 2 && shaped.every((one) => one.room < one.needs || (!one.under && one.tall <= Math.max(44, one.wordsTall + 10))), JSON.stringify(shapes))
+    check('…with less room it goes under the words on their own left edge, never alone at the far end of a row of its own',
+      shaped.length === 2 && shaped.every((one) => !one.under || Math.abs(one.edge) <= 1), JSON.stringify(shapes))
     await stop.click().catch(() => {}); await wait(800)
     const gone = !(await h.locator('[data-note-offer="name"]').count())
     await h.keyboard.press('Meta+n'); await wait(1400)

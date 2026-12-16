@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom'
 import { isLong } from '../../../../main/long-rule'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { Editor } from '@tiptap/core'
 import { Copy, FolderInput, Hash, Link2, Sparkles, UserRound, UserRoundPlus, UsersRound, VenetianMask, X } from 'lucide-react'
 
@@ -239,6 +239,33 @@ let views = 0
 type Shared = { views: number; name?: Promise<string | null>; tags?: Promise<Fit[] | null>; clear: Set<() => void> }
 const shared = new Map<string, Shared>()
 
+/**
+ * Whether an offer's button goes under its words. Beside the button the words need a column to read in (12rem); with
+ * less, the button goes under them, on their own left edge. The offer measures itself, since buttons differ in width
+ * and so do the places a note is shown in: by one fixed width for all, a short offer in a middling pane stood two rows
+ * tall, its button alone at the far end of the second (the owner, 16 Dec: "no real seperate between the prompt and
+ * its button secction. it looks taller that it needs to be"). `of` is what the offer shows, or null while it shows none.
+ */
+function useStacked(card: React.RefObject<HTMLElement | null>, of: unknown): boolean {
+  const [stacked, setStacked] = useState(false)
+  useLayoutEffect(() => {
+    const el = card.current
+    if (!el) return
+    const fit = (): void => {
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+      // All the row but the words: the offer's own padding, then each other part with the gap beside it. None of
+      // these change with the answer, so it never flips back.
+      const taken = [...el.querySelectorAll<HTMLElement>(':scope > :not(.mf-note-offer-words, [data-offer-ticks])')].reduce((sum, one) => sum + one.offsetWidth + 0.75 * rem, 1.25 * rem)
+      setStacked(el.clientWidth - taken < 12 * rem)
+    }
+    fit()
+    const watch = new ResizeObserver(fit)
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [card, of])
+  return stacked
+}
+
 export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 'nuggets'; id: string; editor: Editor | null; onOpen: (type: string, id: string) => void }): React.JSX.Element | null {
   const [offer, setOffer] = useState<Offer | null>(null)
   // The place under the note's properties (note-powers.tsx), found from this editor: the nearest one around it.
@@ -377,6 +404,8 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
     return () => lightWords(editor, [])
   }, [editor, offer, off, near, celebrating])
   if (joining) return <div data-note-offer="joining" contentEditable={false} className="mf-note-offer not-prose"><Orb label="Joining the two notes…" /></div>
+  const cardEl = useRef<HTMLDivElement>(null)
+  const stacked = useStacked(cardEl, editor && !celebrating ? offer : null)
   if (!offer || !editor || celebrating) return null
   const putAway = (ids: string[]): void => {
     const gone = dismissed()
@@ -600,8 +629,8 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
     // An offer of several says what it found on a line of its own, the whole width of the offer, and under it the
     // ticks to choose from with its button after them (a question on its own line, the choices under it): beside the
     // button, in a narrow pane, its words stood in a column a word or two wide.
-    <div data-note-offer={offer.kind} data-mac-needs={offer.kind === 'name' ? 'ai' : 'every'} contentEditable={false} className="mf-note-offer not-prose"
-      style={ticks.length ? { flexWrap: 'wrap', rowGap: '0.375rem' } : undefined}
+    <div ref={cardEl} data-note-offer={offer.kind} data-mac-needs={offer.kind === 'name' ? 'ai' : 'every'} contentEditable={false} className="mf-note-offer not-prose"
+      data-stacked={!ticks.length && stacked ? '' : undefined} style={ticks.length ? { flexWrap: 'wrap', rowGap: '0.375rem' } : undefined}
       onPointerEnter={() => setNear((was) => ({ ...was, over: true }))} onPointerLeave={() => setNear((was) => ({ ...was, over: false }))}
       // Only keys bring the light with focus: a press leaves the focus on what was pressed, and the light would stay after the pointer left.
       onFocus={(event) => (event.target as Element).matches(':focus-visible') && setNear((was) => ({ ...was, keys: true }))}
