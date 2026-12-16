@@ -1,6 +1,6 @@
 import type { ComponentType, CSSProperties } from 'react'
 import { chime } from './sound'
-import { call, useLive } from './haligtree'
+import { CAPTURES, call, landing, liveAll, useLive, type Item } from './haligtree'
 import { toast, refuse } from '@/components/haligtree/ui'
 import type { MenuItem } from '@/components/haligtree/row-menu'
 import { num } from '../../../main/dates'
@@ -41,11 +41,35 @@ export function useQueue(): Queue {
 /** Add to queue (the end) or Read next (the front), said in a toast with an Undo. */
 export async function enqueue(ids: string[], next = false): Promise<void> {
   if (!ids.length) return
-  const { added, before } = await readingQueue.add(ids, next)
+  // In the queue (and its count in the sidebar) in the frame it is let go, for each one a list has said what it is
+  // (haligtree.ts `landing`); the book catches up behind it.
+  const { added, before } = await landing(queueLands(ids, next), () => readingQueue.add(ids, next), (one) => one.added > 0)
   if (!added) return refuse('Only notes, gems and writing can wait in the queue')
   chime(next ? 'stick' : 'tuck')
   const what = added === 1 ? 'It' : `${added} notes`
   toast(next ? `${what} ${added === 1 ? 'plays' : 'play'} next in your queue` : `${what} ${added === 1 ? 'is' : 'are'} in your queue`, () => void readingQueue.put(before).then(() => chime('undo')))
+}
+
+/** How adding these shows on the queue: each known one at the end (or the front), moved there if it waits already. */
+function queueLands(ids: string[], next: boolean): [typeof readingQueue.list, (queue: Queue) => Queue][] {
+  const at = new Date().toISOString()
+  const notes = liveAll<{ id: string; label: string; kind: string; private: number }[]>(CAPTURES).flat()
+  const items = liveAll<Item[]>('items').flat()
+  const rows: QueueRow[] = []
+  for (const id of new Set(ids)) {
+    const note = notes.find((one) => one?.id === id)
+    const item = note ? undefined : items.find((one) => one?.id === id)
+    if (note) rows.push({ id: `landing:${id}`, type: 'capture', itemId: id, title: note.label || 'Untitled', kind: note.kind, private: !!note.private, addedAt: at, doneAt: null, url: null, bare: false })
+    else if (item && ['nugget', 'article', 'question'].includes(item.tier)) rows.push({ id: `landing:${id}`, type: item.tier as QueueRow['type'], itemId: id, title: item.title || 'Untitled', kind: item.kind, private: !!item.private, addedAt: at, doneAt: null, url: null, bare: false })
+  }
+  if (!rows.length) return []
+  const moved = new Set(rows.map((one) => one.itemId))
+  return [[readingQueue.list, (now: Queue) => {
+    const kept = now.queue.filter((one) => moved.has(one.itemId))
+    const going = rows.map((one) => kept.find((was) => was.itemId === one.itemId) ?? one)
+    const rest = now.queue.filter((one) => !moved.has(one.itemId))
+    return { ...now, queue: next ? [...going, ...rest] : [...rest, ...going] }
+  }]]
 }
 
 /**

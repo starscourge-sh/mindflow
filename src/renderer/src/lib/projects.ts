@@ -1,3 +1,4 @@
+import { leaveFading } from '@/lib/room'
 import { call, haligtree, landing, liveNow, useLive, type Landing, type Task } from '@/lib/haligtree'
 import { useKept } from '@/lib/groups'
 import { chime } from '@/lib/sound'
@@ -96,6 +97,8 @@ const tasksLand = (ids: string[], project: string | null): Landing[] => {
 
 export async function moveToProject(ids: string[], project: { id: string; name: string } | null, { away = false }: { /** From quick capture as it goes: said in the main window too. */ away?: boolean } = {}): Promise<void> {
   if (!ids.length) return
+  // Where it leaves (a project's page), its row fades as the rows after it close up (room.ts `leaveFading`).
+  leaveFading(ids)
   const was = await landing(tasksLand(ids, project?.id ?? null), () => projects.file(ids, project?.id ?? null), (was) => was.some((one) => one.project !== (project?.id ?? null))).catch((error: unknown) => {
     refuse(`Not moved: ${error instanceof Error ? error.message : String(error)}`)
     return null
@@ -120,6 +123,7 @@ export async function moveToNewProject(ids: string[], name: string, parent: stri
     toast(`Made the project ${name}`, () => void projects.remove(id))
     return id
   }
+  leaveFading(ids)
   const was = await landing(tasksLand(ids, id), () => projects.file(ids, id))
   toast(`Moved ${said(ids.length)} to the new project ${name}`, () => void projects.unfile(was).then(() => projects.remove(id)))
   return id

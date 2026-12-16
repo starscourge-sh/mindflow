@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
-import { call, haligtree, landing, liveAll, liveNow, useLive, type Item, type Landing } from '@/lib/haligtree'
+import { CAPTURES, call, haligtree, landing, liveAll, liveNow, useLive, type Item, type Landing } from '@/lib/haligtree'
+import { leaveFading } from '@/lib/room'
 import { useKept } from '@/lib/groups'
 import { chime } from '@/lib/sound'
 import { num, plural } from '../../../main/dates'
@@ -139,7 +140,10 @@ export async function keepIn(things: Thing[], folder: { id: string; name: string
   // Tasks live in projects, never in folders (main/folders.ts `fileThings` refuses them): said, not silently dropped.
   if (folder && things.every((one) => one.type === 'task')) return refuse('Tasks live in projects: use “Move to project…”')
   // Drawn where it goes in this very frame, every list at once; the book catches up behind it (haligtree.ts `landing`).
-  const was = await landing(landsFor(things, folder?.id ?? null, titles), () => folders.file(things, folder?.id ?? null), (was) => was.some((one) => one.folder !== (folder?.id ?? null))).catch((error: unknown) => {
+  // Where it leaves, its row fades as the rows after it close up (room.ts `leaveFading`).
+  const lands = landsFor(things, folder?.id ?? null, titles)
+  if (lands.length) leaveFading(things.map((one) => one.id))
+  const was = await landing(lands, () => folders.file(things, folder?.id ?? null), (was) => was.some((one) => one.folder !== (folder?.id ?? null))).catch((error: unknown) => {
     refuse(`Not moved: ${error instanceof Error ? error.message : String(error)}`)
     return null
   })
@@ -165,6 +169,7 @@ export async function keepInNew(things: Thing[], name: string, parent: string | 
   // place for a folder not drawn yet.
   const made: Folder = { id, name: name.trim() || 'New folder', icon: null, color: null, parent, starred: 1, archived: 0, pages: 0, gems: 0, notes: 0, tasks: 0, hidden: 0, used: 0, edited: null, cover: null, front: null }
   const lands = landsFor(things, id).map(([by, apply]): Landing => (by === 'folders' ? [by, (list: Folder[]) => (apply as (list: Folder[]) => Folder[])(list.some((one) => one.id === id) ? list : [...list, made])] : [by, apply]))
+  if (lands.length) leaveFading(things.map((one) => one.id))
   const was = await landing(lands, () => folders.file(things, id))
   toast(`Moved ${said(was)} into the new folder “${name}”${tasksStay(things)}`, () => void folders.unfile(was).then(() => folders.remove(id)))
   return id
@@ -188,6 +193,10 @@ export function landsFor(things: Thing[], to: string | null, titles: Record<stri
   if (!rows.length) return []
   const ids = new Set(rows.map((one) => one.id))
   const lands: Landing[] = []
+  // A note kept in a folder leaves the Inbox (main sets it 'filed'); taken out of every folder, it is back there.
+  const notes = new Set(rows.filter((one) => one.type === 'capture').map((one) => one.id))
+  const [was, now] = to ? ['open', 'filed'] : ['filed', 'open']
+  if (notes.size) lands.push([CAPTURES, (list: { id: string; status: string }[]) => list.map((one) => (notes.has(one.id) && one.status === was ? { ...one, status: now } : one))])
   for (const [name, mine] of [['folders:of:captures', rows.filter((one) => one.type === 'capture')], ['folders:of:nuggets', rows.filter((one) => one.type !== 'capture')]] as const) {
     if (mine.length) lands.push([name, (map: Record<string, string> | undefined) => {
       if (!map) return map
@@ -216,6 +225,9 @@ export function landsFor(things: Thing[], to: string | null, titles: Record<stri
   return lands
 }
 
+/** What the captures' list says of a note that a folder's row needs. */
+type CaptureRow = { id: string; label: string; kind: string; capturedAt: string; editedAt: string | null; archivedAt: string | null; private: number; status: string; pinnedAt: string | null; attribution: string | null }
+
 /** A thing as a folder's list shows it, from what any list last said of it (a folder's, Writing's, the Inbox's) or the drop's own name for it. */
 function rowOf(one: Thing, title?: string): FolderItem | null {
   const lists = [...(liveNow<Folder[]>('folders') ?? []).map((folder) => liveNow<FolderItem[] | null>(`folders:items:${folder.id}`)), liveNow<FolderItem[] | null>('folders:items:unfiled')]
@@ -223,6 +235,9 @@ function rowOf(one: Thing, title?: string): FolderItem | null {
     const found = list?.find((row) => row.id === one.id)
     if (found) return { ...found, type: one.type }
   }
+  // A note, from the captures' list (capture-list.tsx `useCaptures`), as main's folder list names it.
+  const note = one.type === 'capture' ? liveAll<CaptureRow[]>(CAPTURES).flat().find((row) => row?.id === one.id) : undefined
+  if (note) return { type: 'capture', id: one.id, title: note.label, at: note.editedAt ?? note.capturedAt, made: note.capturedAt, kind: note.kind, archived: note.archivedAt ? 1 : 0, private: note.private }
   const item = liveAll<Item[]>('items').flat().find((row) => row?.id === one.id)
   if (item) return { type: one.type, id: one.id, title: item.title, at: item.updatedAt ?? item.createdAt, made: item.createdAt, kind: item.kind, attribution: item.attribution, medium: item.medium, archived: item.archivedAt ? 1 : 0, private: item.private }
   return title === undefined ? null : { type: one.type, id: one.id, title, at: new Date().toISOString(), archived: 0 }
