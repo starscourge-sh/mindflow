@@ -5325,35 +5325,30 @@ aside[data-side-on='window'][data-book-tint] {
   box-shadow: none !important;
 }
 
-/* The Bin at the sidebar's foot, something carried toward it (split-drop.tsx `pullToBin`): the nearer the hand, the more it
-   swells and warms toward red and the wider its lid lifts (--bin-t, 0 far to 1 on it); on it, open and red. */
-[data-bin-drop][data-bin-near] {
-  scale: calc(1 + var(--bin-t, 0) * 0.4);
-  color: color-mix(in oklab, var(--tt-color-text-red) calc(var(--bin-t, 0) * 100%), var(--muted-foreground));
-  background-color: color-mix(in oklab, var(--tt-color-text-red) calc(var(--bin-t, 0) * 16%), transparent);
-}
-[data-bin-drop][data-bin-near] :is(.trash-lid-upper, .trash-lid-lower) {
+/* The Bin at the sidebar's foot while something it takes is carried (split-drop.tsx BinWell): the Bin makes itself a
+   place, a well with its name that grows out of the icon and stands over the foot. The icon under it and the two beside
+   it fade out of its way and the book's name steps back, so nothing else at the foot asks to be looked at; all come back
+   as the well goes. The small icon swelled over a red square before, which read as an alarm on a target too small to
+   hit (the owner, 16 Dec: "does not look nor feel premium AT ALL"). No fill is ever laid behind the icon. */
+[data-side-foot], [data-foot-book] { transition: opacity 140ms var(--mf-ease), color 100ms var(--mf-ease), background-color 100ms var(--mf-ease), scale 100ms var(--mf-ease); }
+:root[data-bin-open] [data-side-foot] { opacity: 0; }
+:root[data-bin-open] [data-foot-book] { opacity: 0.35; }
+/* The well's lid lifts with the hand's nearness (--bin-t, sprung in split-drop.tsx: 0 far off, 1 on it, a little under 0
+   as it claps shut on what was let go). */
+[data-bin-well] :is(.trash-lid-upper, .trash-lid-lower) {
   transform-box: fill-box;
   transform-origin: 0% 100%;
   transform: translateY(calc(var(--bin-t, 0) * -2.5px)) rotate(calc(var(--bin-t, 0) * -32deg)) !important;
 }
-[data-bin-drop][data-queue-hot] {
-  background-color: color-mix(in oklab, var(--tt-color-text-red) 20%, transparent) !important;
-  color: var(--tt-color-text-red) !important;
-  scale: 1.6;
-}
-[data-bin-drop] { transition: scale 140ms var(--mf-ease), background-color 140ms var(--mf-ease), color 140ms var(--mf-ease); }
+/* Its drawing takes the well's ink: quiet, and red only once the hand is on it (the place's icon sets a colour of its own). */
+[data-bin-well] [data-bin-mouth] * { color: inherit !important; }
 /* While something is carried, no tooltip shows (the Bin's "Bin  G D" sat over the place it was carried to); and while the
    Bin has the hand, the split's cards step back. */
-:root[data-split-drag] [data-slot='tooltip-content'] { display: none; }
+:root:is([data-split-drag], [data-bin-open]) [data-slot='tooltip-content'] { display: none; }
 :root[data-bin-owns] [data-split-zone] { opacity: 0.25 !important; scale: 0.97; transition: opacity 160ms var(--mf-ease), scale 160ms var(--mf-ease); }
 /* Over a place in the sidebar (a folder, Writing, the Queue), or anywhere over the sidebar: the place has it, and the
    split's cards fade away, so filing a row never shows "Open on the left" (item 176). */
 :root[data-side-owns] [data-split-zone] { opacity: 0 !important; scale: 0.97; pointer-events: none; transition: opacity 160ms var(--mf-ease), scale 160ms var(--mf-ease); }
-/* Its drawing takes the Bin's warming colour (the place's icon sets a colour of its own). */
-[data-bin-drop]:is([data-bin-near], [data-queue-hot]) * { color: inherit !important; }
-/* The card over the Bin: a red glow round it, the card itself, never a box drawn round it. */
-[data-split-card][data-bin-aim] { box-shadow: 0 0 0 1px color-mix(in oklab, var(--tt-color-text-red) 55%, transparent), 0 8px 28px -6px color-mix(in oklab, var(--tt-color-text-red) 55%, transparent); }
 
 
 /* The split's places while something is carried (split-drop.tsx ZoneBox): the app's frost over the page (.mf-frost,
