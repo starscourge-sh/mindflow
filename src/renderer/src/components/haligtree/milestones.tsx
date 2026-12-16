@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import { LOW, STROKE_INK, StrokeAxis, StrokeRule, StrokeTip, Strokes, TALL, placeNames, textWidth, useScreenScale } from './time-strokes'
 import { SWELL, shown, useSwell, useYearZoom } from './year-zoom'
-import { bands as bandsOf, fit, zoomed } from '@/lib/stroke-places'
+import { bands as bandsOf, zoomed, type Places } from '@/lib/stroke-places'
 import { useStill } from '@/lib/motion'
 import { useReading } from '@/lib/reads-in'
 import { FlagTriangleRight } from 'lucide-react'
@@ -535,11 +535,12 @@ export function YearMarks({ year, onOpenDay, months }: { year: string; onOpenDay
   const monthStart = (m: number): number => starts[Math.min(12, m)]
   const monthOf = (d: number): number => said[d]?.month ?? 11
   // The whole year in one band when it fits, else two, three or four bands of whole months. Where each day of a band
-  // stands is its `rest` row (lib/stroke-places.ts): whole screen pixels, one pitch, the card's remainder between the months.
+  // stands is its `rest` row (lib/stroke-places.ts): whole screen pixels, one pitch for every band, the card's remainder
+  // between the months.
   const scale = useScreenScale()
-  const bands = bandsOf(Array.from({ length: 12 }, (_, m) => monthStart(m + 1) - monthStart(m)), w, scale).reduce<{ from: number; to: number; firstMonth: number; months: number; rest: ReturnType<typeof fit> }[]>((sofar, groups) => {
+  const bands = bandsOf(Array.from({ length: 12 }, (_, m) => monthStart(m + 1) - monthStart(m)), w, scale).reduce<{ from: number; to: number; firstMonth: number; months: number; rest: Places }[]>((sofar, rest) => {
     const firstMonth = sofar.reduce((sum, one) => sum + one.months, 0)
-    return [...sofar, { from: monthStart(firstMonth), to: monthStart(firstMonth + groups.length), firstMonth, months: groups.length, rest: fit(groups, w, scale) }]
+    return [...sofar, { from: monthStart(firstMonth), to: monthStart(firstMonth + rest.groups.length), firstMonth, months: rest.groups.length, rest }]
   }, [])
   type Band = (typeof bands)[number]
   const sorted = [...all].sort((a, b) => a.day.localeCompare(b.day))

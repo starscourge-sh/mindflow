@@ -69,10 +69,16 @@ export function places(groups: readonly number[], pitch: number, space: number, 
 /** The narrowest a row of these groups can be, in CSS px: every stroke at the least pitch, one empty place between two groups. */
 export const least = (groups: readonly number[], scale: number): number => fit(groups, 0, scale).width
 
-/** A row too long for `room` even so is cut into two, three or four bands of whole groups (the year, in bands of months). */
-export function bands(groups: readonly number[], room: number, scale: number): number[][] {
+/**
+ * The groups as rows filling `room`: one row when they fit, else cut into two, three or four bands of whole groups (the
+ * year, in bands of months). Every band stands at the one pitch, the longest band's, so no band is drawn denser than
+ * the next; each then fills the room with its own groups' spaces.
+ */
+export function bands(groups: readonly number[], room: number, scale: number): Places[] {
   const cut = (n: number): number[][] => Array.from({ length: n }, (_, b) => groups.slice((b * groups.length) / n, ((b + 1) * groups.length) / n))
-  return cut([1, 2, 3, 4].find((n) => !room || cut(n).every((band) => least(band, scale) <= room)) ?? 4)
+  const parts = cut([1, 2, 3, 4].find((n) => !room || cut(n).every((band) => least(band, scale) <= room)) ?? 4)
+  const pitch = Math.min(...parts.map((band) => fit(band, room, scale).pitch))
+  return parts.map((band) => fit(band, room, scale, pitch))
 }
 
 /**
@@ -83,12 +89,12 @@ export function bands(groups: readonly number[], room: number, scale: number): n
  * strokes there are to a space in screen pixels (34 for the year's twelve months), and then the pitch steps up and they
  * close again.
  */
-export function fit(groups: readonly number[], room: number, scale: number): Places {
+export function fit(groups: readonly number[], room: number, scale: number, /** A pitch not to pass, in screen pixels: the one its fellow bands stand at. */ atMost = Infinity): Places {
   const stroke = strokeOn(scale)
   const count = groups.reduce((sum, one) => sum + one, 0)
   const spaces = Math.max(0, groups.length - 1)
   const steps = Math.max(1, count - 1 + spaces)
-  const pitch = Math.max(leastPitch(scale), Math.floor((Math.floor(room * scale) - stroke) / steps))
+  const pitch = Math.max(leastPitch(scale), Math.min(atMost, Math.floor((Math.floor(room * scale) - stroke) / steps)))
   const spare = Math.max(0, Math.floor(room * scale) - stroke - steps * pitch)
   return places(groups, pitch, spaces ? pitch + Math.floor(spare / spaces) : 0, scale)
 }

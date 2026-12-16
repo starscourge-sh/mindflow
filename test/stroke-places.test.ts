@@ -37,22 +37,24 @@ const wrong = (row: Places, room: number | null): string | null => {
 
 test('the year at rest: one gap inside the months, one space between them, the card filled and never passed, at every width on every screen', () => {
   for (const scale of [1, 2, 3]) for (const days of [365, 366]) for (let room = 300; room <= 1600; room++) {
-    for (const groups of bands(year(days), room, scale)) {
-      const row = fit(groups, room, scale)
+    const rows = bands(year(days), room, scale)
+    // In bands of months (a narrow window), no band is drawn denser than the next.
+    assert.equal(new Set(rows.map((row) => row.pitch)).size, 1, `${days} days, ${room} px wide, screen ×${scale}: bands at pitches of ${rows.map((row) => row.pitch).join(' and ')}`)
+    for (const row of rows) {
       const said = wrong(row, room)
       assert.equal(said, null, `${days} days, ${room} px wide, screen ×${scale}, pitch ${row.pitch}: ${said}`)
       // The year still spans its card: what could not be shared between the months is under a pixel a space.
-      assert.ok(Math.floor(room * scale) - row.span < groups.length - 1, `${room} px ×${scale}: the row ends ${Math.floor(room * scale) - row.span} px short of its card`)
-      // And the months never stand further apart than the arithmetic needs: an empty place, and the strokes there are to a space.
-      assert.ok(row.space - row.pitch <= Math.ceil(row.count / (groups.length - 1)) + 1, `${room} px ×${scale}: months ${row.space} px apart at a pitch of ${row.pitch}`)
+      assert.ok(Math.floor(room * scale) - row.span < row.groups.length - 1, `${room} px ×${scale}: the row ends ${Math.floor(room * scale) - row.span} px short of its card`)
+      // And the months never stand further apart than the arithmetic needs: an empty place, the strokes there are to a
+      // space, and in bands the few days a shorter band lacks.
+      assert.ok(row.space - row.pitch <= Math.ceil(row.count / (row.groups.length - 1)) + 1 + (rows.length > 1 ? row.pitch : 0), `${room} px ×${scale}: months ${row.space} px apart at a pitch of ${row.pitch}`)
     }
   }
 })
 
 test('the year pinched: the same at every pitch a pinch rests at or passes through', () => {
   for (const scale of [1, 2, 3]) for (const days of [365, 366]) for (const room of [300, 419, 612, 733, 944, 980, 1211, 1600]) {
-    for (const groups of bands(year(days), room, scale)) {
-      const rest = fit(groups, room, scale)
+    for (const rest of bands(year(days), room, scale)) {
       let pitch = 0
       // The pinch in steps finer than a pixel of pitch, past the deepest, and a little under the whole year (its give).
       for (let z = 0.8; rest.step * z <= DEEP + 2; z += 0.4 / rest.pitch) {
@@ -83,7 +85,7 @@ test('a book\'s page strip: one gap all along, at most a stroke a page, ending l
 
 test('under the pointer: the row spreads from the pointed-at stroke, what a gap gains only ever falls going outward, and far strokes stay', () => {
   let spread = 0
-  for (const scale of [1, 2, 3]) for (const room of [612, 733, 944, 980, 1211, 1600]) for (const rest of bands(year(365), room, scale).map((groups) => fit(groups, room, scale))) {
+  for (const scale of [1, 2, 3]) for (const room of [612, 733, 944, 980, 1211, 1600]) for (const rest of bands(year(365), room, scale)) {
     // At rest and a few pitches into a pinch, as the swell comes in (a from 0 to 1) and at full.
     for (const row of [rest, zoomed(rest, 1.3), zoomed(rest, 2)]) for (const a of [0, 0.2, 0.55, 1]) for (let c = 0; c < row.count; c += 10) {
       const { first, by } = fan(row, c, a)
