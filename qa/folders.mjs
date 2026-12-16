@@ -604,18 +604,10 @@ try {
   check('⌘Z puts the look back', await until(async () => (await lookNow()) === lookBefore), await lookNow())
   await bookButton.click(); await wait(400)
   await h.locator('[data-look-pick="notes"]').click().catch(() => h.keyboard.press('Escape')); await wait(900)
-  check('Notes first is on, its sidebar Writing\'s tree to start', await until(async () => (await lookNow()) === 'notes' && (await h.locator('aside [data-side-tab-tree][data-side-view="tree"]').count()) === 1))
-  // Writing as its list, from the sidebar's own right-click: the menu's "Writing as" pair.
-  // The panel runs past the window's foot with a long tree: scrolled to its end, as a person scrolls, and right-clicked
-  // in the empty room under its last row (a click below the window opened nothing, the 16 Dec run).
-  const panel = h.locator('aside [data-side-tab-tree]').first()
-  await panel.evaluate((el) => el.scrollIntoView({ block: 'end' })); await wait(400)
-  const pbox = await panel.boundingBox()
-  if (pbox) await h.mouse.click(pbox.x + pbox.width / 2, pbox.y + pbox.height - 8, { button: 'right' })
-  await wait(400)
-  await h.locator('[data-menu-pair="Writing as"] [data-pair-pick="List"]').click().catch(() => h.keyboard.press('Escape')); await wait(1000)
+  // Writing's list is where Notes first starts; the file tree is the calmer choice (the owner, 16 Dec: "if i want something
+  // more zen i can go to the obsidian like version. but this is not to remove the ribbon").
   const listRows = h.locator('aside [data-side-list] button[data-row][data-id]')
-  check('"List" turns the sidebar\'s Writing into its list', await until(async () => (await h.locator('aside [data-side-tab-tree][data-side-view="list"]').count()) === 1 && (await listRows.count()) > 2), String(await listRows.count()))
+  check('Notes first is on, its sidebar Writing\'s list to start, the ribbon beside it', await until(async () => (await lookNow()) === 'notes' && (await h.locator('aside [data-side-tab-tree][data-side-view="list"]').count()) === 1 && (await listRows.count()) > 2) && await h.locator('[data-ribbon] [data-ribbon-place]').first().isVisible().catch(() => false), String(await listRows.count()))
   const firstRow = await listRows.first().evaluate((el) => ({ tile: !!el.querySelector('[data-row-mark]'), text: el.innerText })).catch(() => null)
   check('its rows are Writing\'s: a picture or sign in a tile, and an age', !!firstRow && firstRow.tile && /(\d+\s?(m|h|d|w|mo|y)\b|now|today|yesterday)/i.test(firstRow.text), JSON.stringify(firstRow))
   check('a page kept in a folder names it on its row', (await h.locator('aside [data-side-list] [data-row-folder]').count()) > 0)
@@ -637,14 +629,23 @@ try {
   check('its search narrows the list', await until(async () => (await listRows.count()) > 0 && (await listRows.count()) < all), `${all} → ${await listRows.count()}`)
   await h.keyboard.press('Escape'); await wait(300)
   await shot('sidebar-writing-list')
-  // Back to the tree, and to the look this walk started in.
-  await panel.evaluate((el) => el.scrollIntoView({ block: 'start' })); await wait(400)
-  const pbox2 = await panel.boundingBox()
-  // On the list's short line, left of its search and ⋯: the sidebar's own room.
-  if (pbox2) await h.mouse.click(pbox2.x + 8, pbox2.y + 12, { button: 'right' })
-  await wait(400)
+  // The file tree, from the sidebar's own right-click: the menu's "Writing as" pair, on the list's short line, left of its
+  // search and ⋯ (the sidebar's own room).
+  const panel = h.locator('aside [data-side-tab-tree]').first()
+  const rightClickPanel = async (atEnd) => {
+    // A long tree runs past the window's foot: scrolled to its end, as a person scrolls, and right-clicked in the empty room
+    // under its last row (a click below the window opened nothing, the 16 Dec run).
+    await panel.evaluate((el, end) => el.scrollIntoView({ block: end ? 'end' : 'start' }), atEnd); await wait(400)
+    const box = await panel.boundingBox()
+    if (box) await h.mouse.click(atEnd ? box.x + box.width / 2 : box.x + 8, atEnd ? box.y + box.height - 8 : box.y + 12, { button: 'right' })
+    await wait(400)
+  }
+  await rightClickPanel(false)
   await h.locator('[data-menu-pair="Writing as"] [data-pair-pick="Tree"]').click().catch(() => h.keyboard.press('Escape')); await wait(800)
-  check('"Tree" brings Writing\'s file tree back', await until(async () => (await h.locator('aside [data-side-tab-tree][data-side-view="tree"]').count()) === 1))
+  check('"Tree" (“Writing as a file tree”) turns the sidebar\'s Writing into its file tree', await until(async () => (await h.locator('aside [data-side-tab-tree][data-side-view="tree"]').count()) === 1))
+  await rightClickPanel(true)
+  await h.locator('[data-menu-pair="Writing as"] [data-pair-pick="List"]').click().catch(() => h.keyboard.press('Escape')); await wait(1000)
+  check('"List" brings Writing\'s list back', await until(async () => (await h.locator('aside [data-side-tab-tree][data-side-view="list"]').count()) === 1 && (await listRows.count()) > 2), String(await listRows.count()))
   if (lookBefore !== 'notes') { await bookButton.click(); await wait(400); await h.locator(`[data-look-pick="${lookBefore}"]`).click().catch(() => h.keyboard.press('Escape')); await wait(800) }
 
   // Frames of the other surfaces this changed: Gems' bar (no "New folder"), Settings > Backups.
