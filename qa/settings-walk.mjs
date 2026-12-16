@@ -5,7 +5,7 @@
 //   “Relative” hanging off it on a tree line.
 //   Appearance: another theme tile, and the note wears it; the first tile again, and it is back. The "Dino run" sample
 //   sits by its flag only once it has arrived and landed. With “Preview on hover”, pointing at a tile wears it steadily
-//   and leaving puts yours back. "Colours from a file": the starter file saved and loaded back, a CSS theme loaded,
+//   and leaving puts yours back. With Motion off a long tip wraps, whole. "Colours from a file": the starter file saved and loaded back, a CSS theme loaded,
 //   each worn with its tile lit; a file with no accent refused, saying so. The quick capture pictures play each time the pointer comes onto their row.
 //   What comes back to you: Goals on Home "Nearest", and Home shows the goals strip; "Off", and it goes.
 //   Review: Grades "2", and a turned card offers two grades; "4" again.
@@ -321,6 +321,25 @@ try {
   await row('Side panel in quick capture').scrollIntoViewIfNeeded()
   const plays = [await playsOnRow(), await playsOnRow()]
   check('…the “Side panel in quick capture” picture plays each time the pointer comes onto its row\'s words', plays.every((one) => one > 40), JSON.stringify(plays))
+
+  // ── Appearance: a long tip with Motion off. Its words cannot glide, so they wrap inside the tip, every one of them
+  // shown; they stopped at "…" (16 Dec frames: "Off to start: quick capture is the box alone. ⌘\ in quic…"). ──
+  const motionWas = await on('Motion')
+  if (motionWas) (await switchOf('Motion').click(), await wait(500))
+  await row('Side panel in quick capture').scrollIntoViewIfNeeded()
+  await row('Side panel in quick capture').locator('[data-setting-more]').hover()
+  await until(() => shown('[data-slot="tooltip-content"]'), 3000)
+  await wait(300)
+  const stillTip = await h.evaluate(() => {
+    const tip = [...document.querySelectorAll('[data-slot="tooltip-content"]')].find((one) => one.getBoundingClientRect().height > 0)
+    if (!tip) return null
+    const box = tip.getBoundingClientRect()
+    const cut = [tip, ...tip.querySelectorAll('*')].filter((one) => one.scrollWidth > one.clientWidth + 1).length
+    return { text: tip.textContent.replace(/\s+/g, ' ').trim(), cut, inside: box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight }
+  })
+  check('…with Motion off, the “Side panel in quick capture” row\'s “?” tip shows its whole sentence, wrapped, inside the window', !!stillTip && stillTip.cut === 0 && stillTip.inside && /hides it too\.$/.test(stillTip.text), JSON.stringify(stillTip))
+  await h.locator('[data-section="Appearance"]').first().hover(); await wait(400)
+  if (motionWas) (await switchOf('Motion').click(), await wait(500))
 
   // ── Appearance: the "Dino run" sample reaching its flag (item 10): it arrives, lands, and only then sits by the flag;
   // it never sits in the air, never steps back. Read every 50 ms as its loop fills, the pointer resting on it (awake).
