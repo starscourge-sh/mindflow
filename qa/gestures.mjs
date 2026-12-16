@@ -195,7 +195,7 @@ try {
     const box = row.getBoundingClientRect(); return { list: more.getAttribute('data-side-more'), x: box.left + box.width / 3, y: box.top + box.height / 2 }
   }).filter(Boolean))
   for (const one of rows) {
-    await h.mouse.move(one.x, one.y); await wait(300)
+    await h.mouse.move(one.x, one.y); await h.waitForTimeout(300)
     overlaps.push(await h.evaluate((list) => { const more = document.querySelector(`[data-side-more="${list}"]`); const row = more.closest('[class*="group/fold"]'); return { list, count: Number(getComputedStyle(row.querySelector('[data-side-count]')).opacity) } }, one.list))
   }
   check('a sidebar row pointed at shows its "···" in the count’s place, the count faded, never both', overlaps.length > 0 && overlaps.every((one) => one.count < 0.1), JSON.stringify(overlaps))
@@ -205,9 +205,9 @@ try {
   const bookButton = h.locator('aside button:has([data-sidebar-book-name])').first()
   let renameWords = null
   if (await bookButton.count()) {
-    await bookButton.click(); await wait(500)
+    await bookButton.click(); await h.waitForTimeout(500)
     renameWords = await h.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].map((one) => one.textContent?.trim() ?? '').filter((one) => one.startsWith('Rename')))
-    await h.keyboard.press('Escape'); await wait(300)
+    await h.keyboard.press('Escape'); await h.waitForTimeout(300)
   }
   const onSandbox = await h.evaluate(() => new URLSearchParams(location.search).has('sandbox'))
   check('the book menu never says a bare “Rename…”: on a real book it says “Rename the book…”', renameWords !== null && !renameWords.includes('Rename…') && (onSandbox || renameWords.includes('Rename the book…')), JSON.stringify({ renameWords, onSandbox }))
