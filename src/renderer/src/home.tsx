@@ -3142,7 +3142,7 @@ export function Home(): React.JSX.Element {
                             as a tree, then only the pages in no folder, by date. A page in a folder lives in it, never in the list
                             with its folder named (the owner, 16 Dec: "where are the folders?"). */}
                         <ItemsView tier="article" inFolder={{ id: 'unfiled', name: 'Writing' }} sidebar={{ onOpen: (type, id) => open(type, id), lit: noteNow?.id, room: ['separator', ...spaceMenu().slice(2)] }}
-                          under={<FolderRows parent={null} onPlace={(id) => setView({ id: 'folders', folder: id })} onOpenItem={(type, id, folder) => open(type, id, undefined, folder)} lit={noteNow?.id} />}
+                          under={<FolderRows parent={null} onPlace={(id) => setView({ id: 'folders', folder: id })} onOpenItem={(type, id, folder) => open(type, id, undefined, folder)} lit={noteNow?.id} noteIn={keptFolder} />}
                           menu={<Act group="go" icon={ListTree} label="View as a tree" tip="Writing's folders and pages as a file tree" onSelect={() => setWritingView('tree')} />} />
                       </PaneContext.Provider>
                     ) : tree}
@@ -3410,7 +3410,7 @@ export function Home(): React.JSX.Element {
                     pointer moves and the name is said once (a well added under the list pushed the sidebar down a row as the
                     carry began, and the rows aimed at moved away). */}
                 {!tab && (
-                  <div className="mf-pin-head relative">
+                  <div className={`mf-pin-head relative ${pinsListed ? 'mx-(--list-edge)' : ''}`}>
                     {heading(pinsGroup, pinsOpen, setPinsOpen)}
                     {!narrow && <div className="pointer-events-none invisible absolute inset-x-0 -top-0.5 bottom-0 opacity-0 transition-[opacity,visibility] duration-150 motion-reduce:transition-none [html[data-split-pin]_&]:visible [html[data-split-pin]_&]:opacity-100"><DropWell icon={<Bookmark />} words="Add to Favorites" className="my-0 h-full" /></div>}
                   </div>
@@ -3418,7 +3418,7 @@ export function Home(): React.JSX.Element {
                 {/* In the List look, Favorites is one of the List's groups: its heading over rows drawn as the List draws its pages, a
                     tile, the name and what it is, never a tree of small rows above a list of large ones (the owner, 16 Dec:
                     "maybe favorites should have its variant for this be a group"). */}
-                <Unfold open={pinsOpen || narrow}><Branches bare={narrow || !!tab || pinsListed} className={`flex flex-col gap-px ${narrow || tab ? '' : pinsListed ? '-mx-2' : 'ml-5'}`}>{[
+                <Unfold open={pinsOpen || narrow}><Branches bare={narrow || !!tab || pinsListed} className={`flex flex-col gap-px ${narrow || tab ? '' : pinsListed ? 'mx-(--list-edge)' : 'ml-5'}`}>{[
                   // "What Haligtree can do", in Favorites for a newcomer until they take it out (Settings' powersPinned).
                   ...(powersPin ? [(
                     <RowMenu key="powers-pin" items={[
@@ -3430,7 +3430,7 @@ export function Home(): React.JSX.Element {
                         <Tip label={narrow ? `What ${APP_NAME} can do` : ''}>
                           <button type="button" data-side-row data-powers-pin aria-current={light === 'place:powers' ? 'page' : undefined} onClick={() => (chime('page'), setView({ id: 'powers' }))}
                             data-pin-listed={pinsListed || undefined}
-                            className={`flex min-w-0 ${pinsListed ? 'items-start gap-3 py-2 hover:bg-accent/60' : 'items-center gap-2.5 py-1.5'} ${light === 'place:powers' ? 'text-foreground' : 'text-(--mf-muted-strong)'} ${narrow ? NARROW_ICON : 'flex-1 rounded-md px-2'}`}>
+                            className={`flex min-w-0 ${pinsListed ? 'items-start gap-2.5 py-2 hover:bg-accent/60' : 'items-center gap-2.5 py-1.5'} ${light === 'place:powers' ? 'text-foreground' : 'text-(--mf-muted-strong)'} ${narrow ? NARROW_ICON : 'flex-1 rounded-md px-2'}`}>
                             {/* The same icon as every place: its emoji under "Icons: Emoji", one colour with "Coloured icons" off. */}
                             {pinsListed ? <span data-row-mark="" className={ROW_TILE} style={tileTint()}><PlaceIcon place={PLACES.find((one) => one.id === 'powers')!} full /></span> : <PlaceIcon place={PLACES.find((one) => one.id === 'powers')!} full />}
                             {!narrow && (pinsListed
@@ -3473,7 +3473,7 @@ export function Home(): React.JSX.Element {
                         // ⌫ takes it out of Favorites, as the menu's line does.
                         onKeyDown={(event) => onRemoveKey(event, menu(), 'Remove from Favorites')}
                         data-pin-listed={pinsListed || undefined}
-                        className={`flex min-w-0 items-start ${pinsListed ? 'gap-3' : 'gap-2.5'} ${light === `pin:${pin.id}` ? 'text-foreground' : 'text-(--mf-muted-strong)'} ${narrow ? `${NARROW_ICON} items-center` : `flex-1 rounded-md px-2 ${pinsListed ? 'py-2 hover:bg-accent/60' : 'py-1.5'}`}`}
+                        className={`flex min-w-0 items-start gap-2.5 ${light === `pin:${pin.id}` ? 'text-foreground' : 'text-(--mf-muted-strong)'} ${narrow ? `${NARROW_ICON} items-center` : `flex-1 rounded-md px-2 ${pinsListed ? 'py-2 hover:bg-accent/60' : 'py-1.5'}`}`}
                       >
                         {narrow ? <RailPin title={pin.title} kind={kind} /> : pinsListed
                           ? <span data-row-mark="" className={ROW_TILE} style={tileTint(kind.tint)}><kind.icon className="size-4 shrink-0" style={{ color: kind.tint }} /></span>

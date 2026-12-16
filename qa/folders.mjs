@@ -793,6 +793,63 @@ try {
     const where = await h.evaluate(() => ({ page: document.querySelector('[data-pane-front] [data-page], [data-split-area] [data-page]')?.getAttribute('data-page'), chip: document.querySelector('[data-pane-front] [data-place-chip], [data-split-area] [data-place-chip]')?.textContent?.trim() ?? '', tidy: /Today.s tidy/.test(document.querySelector('[data-split-area]')?.textContent ?? '') }))
     check('a note under a folder in the List opens in that folder, never in the Inbox or Gems with their list beside it', !!folderId && where.page === 'folders' && !where.tidy, JSON.stringify({ folderName, ...where }))
   }
+  // A note opened from anywhere else shows where it is: its row on screen in the sidebar's List, the folders holding it
+  // unfolded, and, in no folder, on screen in the Inbox's list beside it, however far down (the owner, 16 Dec: "how many
+  // times do i have to complain abt notes opening but now revealing themselves in the sidebar"). Opened by name with ⌘K.
+  {
+    const all = await c.v('folders')
+    const deep = all.filter((one) => one.parent && !one.archived && one.pages > 0).map((one) => ({ ...one, up: all.find((up) => up.id === one.parent) })).sort((a, b) => (b.up?.parent ? 1 : 0) - (a.up?.parent ? 1 : 0))[0]
+    const inDeep = deep && (await c.v('folders:items', deep.id)).find((one) => one.type === 'article' && !one.archived)
+    // At the owner's window, where the Inbox's list stands beside the open note.
+    await c.size(1830, 1100); await wait(700)
+    // Every folder folded and the sidebar at its top, as someone who has just come in has it.
+    for (let i = 0; i < 20; i++) {
+      const open = h.locator('aside [data-folder-page-in]').last()
+      if (!(await open.count())) break
+      const id = await open.getAttribute('data-folder-page-in')
+      await h.locator(`aside [data-folder-page-fold="${id}"]`).first().click(); await wait(350)
+    }
+    const openNamed = async (name) => {
+      await h.keyboard.press('Meta+k'); await wait(500)
+      await h.keyboard.type(name.replace(/ #\S+/g, '').slice(0, 40)); await wait(1200)
+      await h.keyboard.press('Enter'); await wait(1800)
+    }
+    // Where a row is in what scrolls it: on screen, whole.
+    const seen = (sel) => h.evaluate((sel) => {
+      const row = document.querySelector(sel)
+      let box = row?.parentElement
+      while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement
+      if (!row || !box) return { drawn: !!row }
+      const r = row.getBoundingClientRect(), b = box.getBoundingClientRect()
+      return { drawn: true, on: r.top >= b.top - 1 && r.bottom <= b.bottom + 1, top: Math.round(r.top - b.top), room: Math.round(b.height) }
+    }, sel)
+    if (inDeep) await openNamed(inDeep.title)
+    const sideSeen = inDeep ? await seen(`aside [data-folder-thing="${inDeep.id}"]`) : null
+    check('a note two folders down, opened with ⌘K, shows its row in the sidebar, its folders unfolded', !!sideSeen?.on, JSON.stringify({ note: inDeep?.title, folder: deep?.name, in: deep?.up?.name, ...sideSeen }))
+    await shot('list-reveals-note')
+    // The contents beside the words, never over them, after the window grew and the list beside it went.
+    const beside = await h.evaluate(() => {
+      const nav = [...document.querySelectorAll('.mf-rail[data-wide]')].find((one) => one.getClientRects().length)
+      const words = nav && [...document.querySelectorAll('.ProseMirror')].find((one) => one.getClientRects().length && nav.offsetParent.contains(one))
+      return words ? { nav: Math.round(nav.getBoundingClientRect().left), words: Math.round(words.getBoundingClientRect().right - parseFloat(getComputedStyle(words).paddingRight)) } : null
+    })
+    check('“On this page” stands clear of the words once the page beside it has moved', !!beside && beside.nav >= beside.words, JSON.stringify(beside))
+    // Every name in the List keeps room to be read, however deep, and the top level stands on one left edge.
+    const list = await h.evaluate(() => {
+      const left = (one) => Math.round(one.getBoundingClientRect().left)
+      const names = [...document.querySelectorAll('aside [data-side-list] [data-folder-page-in] :is([data-folder-open], [data-row])')].map((row) => Math.round((row.querySelector('[data-folder-row-name]') ?? row.querySelector('.private-text:not([data-row-mark])')).getBoundingClientRect().width))
+      const tops = [...document.querySelectorAll('aside [data-pin-listed] [data-row-mark], aside [data-side-list] [data-row-mark]')].filter((one) => !one.closest('[data-folder-page-in]')).map(left)
+      return { least: Math.min(...names), rows: names.length, edges: [...new Set(tops)], pins: document.querySelectorAll('aside [data-pin-listed]').length }
+    })
+    check('in the List every nested name has room to be read, three folders down too', list.rows > 3 && list.least >= 64, JSON.stringify(list))
+    check('in the List, Favorites, folders and loose pages stand on one left edge', list.pins > 0 && Math.max(...list.edges) - Math.min(...list.edges) <= 1, JSON.stringify(list))
+    await openNamed('Mona Lisa')
+    const openId = await h.evaluate(() => [...document.querySelectorAll('[data-page] [data-row][data-id]')].find((one) => /^Mona Lisa/.test(one.textContent?.trim() ?? ''))?.getAttribute('data-id') ?? null)
+    const inboxSeen = openId ? await seen(`[data-page] [data-row][data-id="${openId}"]`) : { drawn: false }
+    check('an old note in the Inbox, opened with ⌘K, shows its row in the list beside it', !!inboxSeen.on, JSON.stringify(inboxSeen))
+    await shot('inbox-reveals-note')
+    await c.size(1180, 800); await wait(700)
+  }
   // The sidebar's right edge widens it under the hand and keeps that width; a double-click gives back its own (the owner,
   // 16 Dec: "why cant i adjust the width of the sidebar even a little?").
   const widthSide = h.locator('aside:has([data-side-width])').first()

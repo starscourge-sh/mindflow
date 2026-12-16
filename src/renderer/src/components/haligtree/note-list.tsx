@@ -388,21 +388,14 @@ export function NoteList({
   const box = useRef<HTMLDivElement>(null)
   // The one open is brought into view the first time its row is drawn: when
   // it is opened, when the list is drawn the frame after its note, when the
-  // island holding it unfolds. Once for each, so scrolling away stays put. A
-  // long list's rows not drawn yet are found by the keyboard's row (VirtualList).
+  // island holding it unfolds. Once for each, so scrolling away stays put.
   const placed = useRef<string | undefined>(undefined)
-  const asked = useRef<string | undefined>(undefined)
+  const wasShown = (id: string): void => void (placed.current = id)
   useEffect(() => {
     if (!selected || placed.current === selected) return
     const row = box.current?.querySelector(`[data-id="${CSS.escape(selected)}"]`)
+    // Not drawn yet, far down a long list: the list itself goes to it (VirtualList `show`).
     if (row) return void ((placed.current = selected), showRow(row))
-    // Not drawn yet, far down a long list: the list is asked to draw it (VirtualList hears haligtree:show-row), and the
-    // next draw finds it. A note opened from elsewhere (a picture in Files) left its row out of sight (the owner, 16 Dec:
-    // "why on earth is the image in the list not revealed too?").
-    if (asked.current !== selected && box.current && groups.some(([, list]) => list.some((one) => one.id === selected))) {
-      asked.current = selected
-      box.current.dispatchEvent(new CustomEvent('haligtree:show-row', { detail: selected, bubbles: true }))
-    }
   })
   // One light over the rows, gliding to the nearest, so the gap between two never goes dark (glide.tsx). Tiles keep their ring.
   // About half the open row's light, so the one open never looks like a second row pointed at.
@@ -458,7 +451,7 @@ export function NoteList({
             const start = index
             index += here.length
             const rows = (
-              <VirtualList items={here} keyOf={(one) => one.id} cursor={cursor >= start && cursor < start + here.length ? cursor - start : undefined}
+              <VirtualList items={here} keyOf={(one) => one.id} cursor={cursor >= start && cursor < start + here.length ? cursor - start : undefined} show={selected} onShown={wasShown}
                 estimate={density === 'compact' ? 30 : 50}>
                 {(entry, at) => (
                   <SortableRow key={entry.id} id={entry.id}>
@@ -506,6 +499,8 @@ export function NoteList({
           keyOf={(one) => one.key}
           holds={(one, id) => one.entries.some((entry) => entry.id === id)}
           cursor={line >= 0 ? line : undefined}
+          show={selected}
+          onShown={wasShown}
           estimate={
             density === 'compact'
               ? 30
@@ -894,7 +889,7 @@ function WordCard({ entry, head, large }: { entry: Entry; head: NonNullable<Entr
 /** The quiet line under a title: when, where it came from or who said it, then its tags. */
 function Under({ entry }: { entry: Entry }): React.JSX.Element {
   return (
-    <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+    <span data-row-under="" className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
       <Voice entry={entry} />
       {entry.alert && <span {...loud(entry.alert.kind, 'shrink-0')}>{entry.alert.text}</span>}
       {entry.alert && entry.age && <Dot />}

@@ -145,7 +145,7 @@ if (window.api.room.left) {
   // card put away take the glass away: every surface opaque. Menus, lists and tips are opaque here (main.css, Frost):
   // the card's words showed sharp through a frosted one.
   // None while ⌘\ moves the card's shape (lib/box-morph.ts): drawn a frame or two behind the page, it showed beside it.
-  followGlass(() => [document.querySelector('.app-container'), ...buttons(), document.querySelector('[data-hint-room] [data-hint-surface]')], () => root.hasAttribute('data-card-gone') || root.hasAttribute('data-frost-off'))
+  followGlass(() => [document.querySelector('.app-container'), ...buttons(), document.querySelector('[data-hint-room] [data-hint-surface]')], () => 'solid' in root.dataset || root.hasAttribute('data-card-gone') || root.hasAttribute('data-frost-off'))
   // The round controls, the grabber, the hint and the offer belong to the card: drawn only while the card itself is
   // drawn in the window at a real size. A card squeezed to a line, or out of the window, takes them with it, so they
   // never float alone over whatever is behind (main.css, data-card-gone; qa/box-never-bare.mjs).

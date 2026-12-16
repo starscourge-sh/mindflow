@@ -47,14 +47,9 @@ window.addEventListener('keydown', (event) => {
   else window.api.openInHome('search', key === 'k' ? 'all' : 'notes')
 })
 
-// Made as glass (the setting): the Mac's blur under the card, and nowhere else in the window (lib/glass.ts). Folded,
-// the blur is under its pill alone, which is opaque over it (main.css, [data-desk-pill]). A card grown out of its
-// pill stays solid until it is pinned, with no blur anywhere (the pill is hidden while its card is out, so it is not
-// told): the card grows by a clip, and the Mac's blur follows a shape's whole box, so it would show beyond the clip.
-if (params.has('glass')) followGlass(() => {
-  const pill = document.querySelector('[data-desk-pill]')
-  return pill ? [pill] : [...document.querySelectorAll('.mf-card, [data-goal-card], [data-goals-sticky]')]
-})
+// The stack at the screen's edge is frosted glass, its discs, its “+” and a name come out beside one (the owner, 16 Dec):
+// the Mac's blur under each of them and nowhere else in the window (lib/glass.ts). A card is paper, opaque, always.
+followGlass(() => [...document.querySelectorAll('[data-desk-pill]')])
 
 // The room round a paper card lets clicks through to the app behind; the card, and anything hanging past it, takes them.
 clearRoom()

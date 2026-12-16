@@ -448,6 +448,12 @@ const inFieldOf = (editor: Editor, target: EventTarget | null): boolean => {
   const field = (target as HTMLElement | null)?.closest?.("[data-words-field]")
   return !!field && editor.view.dom.contains(field)
 }
+/** On something in the note with a right-click menu of its own (a sticker: row-menu.tsx `RowMenu`): that menu alone opens.
+ *  The block's under it opened too, one menu over the other (the owner, 16 Dec: "wat the heck?"). */
+const ownMenu = (editor: Editor, target: EventTarget | null): boolean => {
+  const own = (target as Element | null)?.closest?.("[data-row-menu]")
+  return !!own && own !== editor.view.dom && editor.view.dom.contains(own)
+}
 
 /**
  * A ref holding the newest value, for callbacks that outlive the render that
@@ -2191,7 +2197,7 @@ function Surface({
     const onContext = (event: MouseEvent): void => {
       // In a margin note or a caption being written (extensions/words-field.ts): the small editor's own menu, never
       // this block's. The block's menu opened there aimed at the page, its spelling fix at the page's word.
-      if (inFieldOf(editor, event.target)) return
+      if (inFieldOf(editor, event.target) || ownMenu(editor, event.target)) return
       // Locked: no block lines, but a link or picked words still get theirs.
       if (!editor.isEditable) return void openClicked(event)
       // A drawing's canvas, and the words in a paused film's frame (video-text.tsx), keep menus of their own.
@@ -2275,7 +2281,7 @@ function Surface({
     if (!editor || handles) return
     const onContext = (event: MouseEvent): void => {
       // One these words already looked at and passed on (below): left alone. A paused film's words have their own.
-      if (passedOn(event) || (event.target as HTMLElement).closest?.(".mf-video-text") || inFieldOf(editor, event.target)) return
+      if (passedOn(event) || (event.target as HTMLElement).closest?.(".mf-video-text") || inFieldOf(editor, event.target) || ownMenu(editor, event.target)) return
       // Picked words keep their own one-line "Look up" menu below; a link, a PDF, a tag or a time get theirs.
       if (clickedAt(editor, event)?.kind !== "words" && openClicked(event)) return
       const { clientX: x, clientY: y } = event

@@ -1000,12 +1000,12 @@ function rowPlace(top: number, bottom: number, view: { top: number; bottom: numb
  * reports then), never at once: reading where it is in the middle of opening
  * a note made the browser lay out the whole new page early, 30 to 60ms.
  */
-export function showRow(row: Element | null | undefined): void {
+export function showRow(row: Element | null | undefined, /** A list that was on screen already (the sidebar): even a far row is glided to, never jumped to. */ glide = false): void {
   if (!row) return
-  const watch = new IntersectionObserver(() => (watch.disconnect(), row.isConnected && placeRow(row)))
+  const watch = new IntersectionObserver(() => (watch.disconnect(), row.isConnected && placeRow(row, glide)))
   watch.observe(row)
 }
-function placeRow(row: Element): void {
+function placeRow(row: Element, glide: boolean): void {
   // A page being put back where it was (Back, another tab: panes.tsx) is already where you left it, open row and all.
   if (row.closest('[data-placing]')) return
   let box = row.parentElement
@@ -1019,6 +1019,7 @@ function placeRow(row: Element): void {
   // A step to the row just past the view's edge glides there (followTo): the list jumped a row's height at each J past
   // its foot. A jump to a row far off is there at once, centred, its first frame its last.
   if (place === 'edge') followTo(box, box.scrollTop + (at.top < view.top + pad ? at.top - view.top - pad : at.bottom - view.bottom))
+  else if (place === 'centre' && glide) followTo(box, box.scrollTop + (at.top + at.bottom) / 2 - (view.top + view.bottom) / 2)
   else if (place === 'centre') row.scrollIntoView({ block: 'center' })
 }
 
@@ -3138,7 +3139,7 @@ function aboveScreen(item: VirtualItem, delta: number, list: Virtualizer<HTMLEle
  */
 export type KeepRow = { id: string; top: number; within: HTMLElement; then: () => void; taken: boolean }
 
-export function VirtualList<T>({ items, keyOf, holds, held, cursor, estimate = 48, sizeOf, className = '', rowClass = 'pb-0.5', children }: {
+export function VirtualList<T>({ items, keyOf, holds, held, cursor, show, onShown, estimate = 48, sizeOf, className = '', rowClass = 'pb-0.5', children }: {
   items: T[]
   /** Whether a row holds this id, where a row is more than one (a line of tiles): its key is asked otherwise. */
   holds?: (item: T, id: string) => boolean
@@ -3154,6 +3155,9 @@ export function VirtualList<T>({ items, keyOf, holds, held, cursor, estimate = 4
   rowClass?: string
   /** The row the keyboard is on, scrolled into view when it moves. */
   cursor?: number
+  /** The open one: its row brought into view once for each, however far down, then said. */
+  show?: string
+  onShown?: (id: string) => void
   estimate?: number
   className?: string
   children: (item: T, index: number) => ReactNode
@@ -3316,6 +3320,27 @@ export function VirtualList<T>({ items, keyOf, holds, held, cursor, estimate = 4
     })
     return () => (cancelAnimationFrame(frame), cancelAnimationFrame(following))
   }, [cursor, scroller, again]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The open one's row (`show`), far down and not drawn yet: centred once, as soon as the list has its scroller, its rows
+  // and its true start in it. Asked by an event as the list was first drawn, before it had a scroller, the ask was lost and
+  // never made again: "Mona Lisa" opened at 64 of 100 with the list at its top (the owner, 16 Dec: "how many times do i
+  // have to complain"). A row drawn already is nudged in (showRow).
+  const showing = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (!scroller || show === undefined || showing.current === show) return
+    const at = items.findIndex((one) => keyOf(one) === show || !!holds?.(one, show))
+    if (at < 0) return
+    const frame = requestAnimationFrame(() => {
+      if (!scroller.isConnected || !box.current) return
+      const start = Math.round(box.current.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop)
+      if (Math.abs(start - margin) > 1) return setMargin(start)
+      showing.current = show
+      onShown?.(show)
+      if (scroller.closest('[data-placing]')) return
+      if (rows.getVirtualItems().some((one) => one.index === at)) showRow(box.current.querySelector(`:scope > div > [data-index="${at}"]`))
+      else rows.scrollToIndex(at, { align: 'center' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [show, scroller, items, margin]) // eslint-disable-line react-hooks/exhaustive-deps
   // “Show in list” (lib/show-in-list.ts): the row asked for scrolled to its place, drawn or not yet.
   const now = useRef({ items, keyOf, holds })
   now.current = { items, keyOf, holds }
@@ -3323,9 +3348,6 @@ export function VirtualList<T>({ items, keyOf, holds, held, cursor, estimate = 4
     if (!scroller) return
     const show = (event: Event): void => {
       const id = (event as CustomEvent<string>).detail
-      // Asked by one list (note-list.tsx, its open row not drawn yet): only that list moves, never the sidebar's beside it.
-      const from = event.target
-      if (from instanceof Node && box.current && !from.contains(box.current) && !box.current.contains(from)) return
       const { items, keyOf, holds } = now.current
       const at = items.findIndex((one) => keyOf(one) === id || !!holds?.(one, id))
       if (at >= 0 && box.current?.isConnected) rows.scrollToIndex(at, { align: 'center' })

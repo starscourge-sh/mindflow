@@ -192,7 +192,9 @@ export function TableOfContents({ editor, shown = true, documentId }: { editor: 
   // Measured first by the observer itself, once the frame is laid out, and drawn before it is painted (useBeforePaint):
   // measured here, in the middle of drawing a note, it laid the whole window out an extra time; drawn in React's own
   // time, the rail stood a frame where it had been and then stepped.
-  useBeforePaint(() => (drawn && navRef.current && dom ? [dom.parentElement ?? dom] : []), () => {
+  // The pane the rail is placed in is watched too: with a list folded away beside it the words only slide, no wider or
+  // narrower, and the rail stayed where they had been, drawn over them (16 Dec).
+  useBeforePaint(() => (drawn && navRef.current && dom ? [dom.parentElement ?? dom, navRef.current.offsetParent] : []), () => {
     const nav = navRef.current
     if (!nav || !dom || (nav.matches(":hover, [data-open]") && !nav.hasAttribute("data-wide"))) return
     const next = railRoom(nav, dom, rail, stays)

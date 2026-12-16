@@ -40,6 +40,13 @@ export function storedHeadings(doc: JSONContent): StoredHeading[] {
   return out
 }
 
+/** An element's left edge in the box it is laid in, whatever slides or zooms it on its way there. */
+const laidAt = (el: HTMLElement, box: HTMLElement): number => {
+  let left = 0
+  for (let at: HTMLElement | null = el; at && at !== box; at = at.offsetParent as HTMLElement | null) left += at.offsetLeft
+  return left
+}
+
 /**
  * Where the rail goes beside the note at `page`: open at the right of the words when there is room for its words, else
  * the note's own right room grows to clear the rail's line (null: the rail peeks, the line alone until pointed at).
@@ -50,12 +57,15 @@ export function railRoom(nav: HTMLElement, page: HTMLElement, rail: boolean, sta
   const words = page.getBoundingClientRect().right - parseFloat(getComputedStyle(page).paddingRight)
   // The rail, with room right of the words, stands open there, as uiarc's does: no fold to open, nothing moving.
   if (rail && stays) {
-    const holder = (nav.offsetParent as HTMLElement | null)?.getBoundingClientRect()
+    // Where the note is laid, not where it is drawn this frame: read while the page was still sliding in, the rail was
+    // placed by where the words had been and stood over them from then on (16 Dec).
+    const holder = nav.offsetParent as HTMLElement | null
+    const end = holder ? laidAt(page, holder) + page.offsetWidth - parseFloat(getComputedStyle(page).paddingRight) : 0
     // Only with room for its words (13 rem, so at every app size); short of it, it peeks: the line alone
     // until pointed at (the owner, 9 Dec: "if there isn't enough space rather default to peeking").
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 17
-    const room = holder ? holder.right - words - 2 * rem : 0
-    if (holder && room >= 13 * rem) return { left: Math.round(words - holder.left + 1.5 * rem), width: Math.round(Math.min(17 * rem, room)) }
+    const room = holder ? holder.clientWidth - end - 2 * rem : 0
+    if (holder && room >= 13 * rem) return { left: Math.round(end + 1.5 * rem), width: Math.round(Math.min(17 * rem, room)) }
   }
   const over = words + 12 - nav.getBoundingClientRect().left
   if (over > 0) page.style.paddingRight = `${parseFloat(getComputedStyle(page).paddingRight) + over}px`

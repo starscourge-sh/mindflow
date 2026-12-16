@@ -15,7 +15,7 @@ import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { Unfold, Weighted } from './glide'
 import { useTreeFolds } from '@/lib/side-folds'
 import { RowMenu, copyLinkItem, openFromGrip, type RowItem } from './row-menu'
-import { Count, Tip, quietly, refuse, toast, typing } from './ui'
+import { Count, Tip, quietly, refuse, showRow, toast, typing } from './ui'
 import { GROUP_COLORS, tintOf } from '@/lib/groups'
 import { SortableList, SortableRow, type NestCheck } from './sortable'
 import { age, num, plural } from '../../../../main/dates'
@@ -563,17 +563,26 @@ export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen
  * size; unfolded, what each holds hangs under it on a trunk, as in the sidebar. Carried by the app's one drag, as in
  * the sidebar (useFolderMoves). Never a card of their own (the user, 20 Nov: "Renaissance ... 3" in one wide island).
  */
-export function FolderRows({ parent, onPlace, onOpenItem, listOf, lit }: { parent: string | null; onPlace: (id: string) => void; onOpenItem: (type: string, id: string, folder?: string) => void
+export function FolderRows({ parent, onPlace, onOpenItem, listOf, lit, noteIn }: { parent: string | null; onPlace: (id: string) => void; onOpenItem: (type: string, id: string, folder?: string) => void
   /** The list these rows head (a folder's id, or Writing's top, 'unfiled'): a page opened from under an unfolded folder
    *  opens beside this list, which stays as it is (the owner, 26 Nov: "less jarring if it opens in place"). Left out in
    *  the sidebar, where no list stands beside: each note opens in its own folder. */
   listOf?: string
   /** The page open beside the list: its row lit where it hangs. */
-  lit?: string }): React.JSX.Element | null {
+  lit?: string
+  /** The folder the open note lives in (the sidebar): unfolded, and those holding it, as the note comes to the front. */
+  noteIn?: string }): React.JSX.Element | null {
   const all = useFolders()
   const live = all.filter((one) => !one.archived)
   const [naming, setNaming] = useState<string | null>(null)
   const unfolded = useSyncExternalStore(PAGE_FOLDS.hear, () => PAGE_FOLDS.open)
+  // A note come to the front opens its folder, and those holding it, so its own row shows, as the sidebar's tree does
+  // (WritingFolders). Only the tree did: in the List a note opened from anywhere else showed nowhere (the owner, 16 Dec).
+  useEffect(() => {
+    if (!lit || !noteIn) return
+    const way = pathOf(live, noteIn).map((one) => one.id)
+    if (way.some((id) => !PAGE_FOLDS.open.has(id))) PAGE_FOLDS.set(new Set([...PAGE_FOLDS.open, ...way]))
+  }, [lit, noteIn, all.length > 0]) // eslint-disable-line react-hooks/exhaustive-deps
   const moves = useFolderMoves()
   // Folders picked together (⌘-click, ⇧-click, ⌘A), as a list's rows are: ⌫ deletes them, keeping what they hold, with one Undo.
   const [picked, setPicked] = useState<string[]>([])
@@ -617,7 +626,8 @@ export function FolderRows({ parent, onPlace, onOpenItem, listOf, lit }: { paren
       // room for a fold: every twig is short and the titles have the room (the owner, 16 Dec: "those horizontal strokes
       // are maybe too long", "still too long"). A folder's twig ends at its fold, as short as a page's.
       ...(open ? [<div key={`${one.id}:in`} data-no-twig="" data-own-press="" data-folder-page-in={one.id} {...(kids.length ? { 'data-folder-step': '' } : { style: { '--list-step': '0px' } as React.CSSProperties })}>
-        <Branches rows="[data-folder-open], [data-row]" reach trunkAt={5.5} className="ml-[calc(3.125rem_-_5.5px)] flex flex-col gap-px">
+        {/* In the sidebar each level steps in far less (main.css, "Folders in the sidebar's List"): a name three folders down had no room. */}
+        <Branches rows="[data-folder-open], [data-row]" reach trunkAt={listOf ? 5.5 : 0} className={cn('flex flex-col gap-px', listOf && 'ml-[calc(3.125rem_-_5.5px)]')}>
           {kids.length > 0 && level(kids, false)}
           {/* With no list beside it (the sidebar), opened in its own folder, so its note takes the page there as any of the
               folder's does: a saved note (a capture) opened with no folder went to the Inbox, its 57 notes beside it (the
@@ -694,8 +704,20 @@ const signFor = (one: { type: FolderKind; kind?: string }): React.ComponentType<
  * What an unfolded folder holds, under its folders on the same trunk: its pages, notes, gems and tasks, each with its
  * own sign, newest first, every one: the sidebar scrolls, and a "See all" after four hid the rest (the owner, 6 Dec: "remove this limit").
  */
+/**
+ * The open note's row brought into view where it hangs under its folder: once for each note, the moment the row is there
+ * (a folder just unfolded has its things a moment later). A row in view already never moves.
+ */
+function useLitShown(lit: string | undefined, things: FolderItem[] | null): void {
+  const there = !!lit && !!things?.some((one) => one.id === lit)
+  useEffect(() => {
+    if (there) showRow(document.querySelector(`aside :is([data-folder-thing], [data-side-thing])[data-drag-open$=":${CSS.escape(lit!)}"]`), true)
+  }, [lit, there])
+}
+
 function FolderThings({ folder, lit, onOpen }: { folder: Folder; lit?: string; onOpen: (type: string, id: string) => void }): React.JSX.Element | null {
   const things = useLive(() => folders.items(folder.id), null as FolderItem[] | null, [folder.id], undefined, `folders:items:${folder.id}`)
+  useLitShown(lit, things)
   if (!things) return null
   // Writing's kinds: a task kept in a folder stays in Tasks, not here.
   // Archived and put away ones out of sight until brought back; a folder with nothing on show shows nothing under it: a
@@ -716,6 +738,7 @@ function FolderThings({ folder, lit, onOpen }: { folder: Folder; lit?: string; o
  */
 function PageThings({ folder, lit, onOpen }: { folder: Folder; lit?: string; onOpen: (type: string, id: string) => void }): React.JSX.Element | null {
   const things = useLive(() => folders.items(folder.id), null as FolderItem[] | null, [folder.id], undefined, `folders:items:${folder.id}`)
+  useLitShown(lit, things)
   if (!things) return null
   const shown = inListOrder(things.filter((one) => !one.archived && one.type !== 'task'))
   if (!shown.length) return null

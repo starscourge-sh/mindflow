@@ -232,6 +232,18 @@ try {
   check('scrolled, a sticker trails the page by 1 to 10px, and comes to rest exactly where it was stuck, nothing left written on it',
     trail.frames > 20 && trail.most >= 1 && trail.most <= 10 && trail.last === 0 && trail.left === '' && atRest != null && Math.abs(back - atRest) <= 0.5, JSON.stringify({ trail, atRest, back }))
   await h.mouse.wheel(0, -360); await wait(900)
+  // Right-clicked, a sticker's own menu opens and no other: the text block's under it opened too, one over the other
+  // (the owner, 16 Dec: "wat the heck? is it because its a gif").
+  {
+    const box = await h.locator('.hg-sticker').first().boundingBox()
+    if (box) await h.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: 'right' })
+    await wait(900)
+    const menus = await h.evaluate(() => [...document.querySelectorAll('[role="menu"], .tiptap-slash-menu, [data-block-menu]')].filter((one) => one.getBoundingClientRect().height > 40 && !one.parentElement?.closest('[role="menu"], .tiptap-slash-menu, [data-block-menu]')).map((one) => one.textContent?.trim().slice(0, 60)))
+    const blocks = await h.getByText('Out of this note; Undo puts it back').count()
+    if (shots) await h.screenshot({ path: `${shots}/sticker-menu.png` })
+    check('a right-click on a sticker opens its own menu alone, never the text block’s with it', menus.some((one) => /Bring forward/.test(one)) && blocks === 0, JSON.stringify({ menus, blocks }))
+    await h.keyboard.press('Escape'); await wait(300); await h.keyboard.press('Escape'); await wait(300)
+  }
   // Someone who scrapbooks wants that painting among their stickers (the owner, 16 Dec: "maybe even add option to add
   // image to 'stickers'"): its own menu has “Add to sticker shelf”, a notice says where it went and how to use it, the
   // shelf opened by “/sticker” has it first, and asked again it says it is there already, never a second copy.

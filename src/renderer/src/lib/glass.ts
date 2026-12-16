@@ -33,7 +33,7 @@ export function followGlass(parts: () => (Element | null)[], off: () => boolean 
     return true
   }
   const shapesNow = (): number[][] => {
-    if (off() || matchMedia('(prefers-reduced-transparency: reduce)').matches || 'solid' in root.dataset) return []
+    if (off() || matchMedia('(prefers-reduced-transparency: reduce)').matches) return []
     return parts().filter(shown).map((el) => {
       const r = el.getBoundingClientRect()
       return [r.left, r.top, r.width, r.height, Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, r.height / 2)].map((n) => Math.round(n * 10) / 10)

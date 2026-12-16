@@ -178,6 +178,38 @@ try {
   // other two are discs again.
   const others = await Promise.all([dune?.id, odyssey].map(async (id) => { const w = goalWin(id); return w ? (await read(w))?.state : null }))
   check('one pill is out at a time: with the last one out, the others are discs', outs.at(-1)?.state === 'out' && others.every((one) => one === 'disc'), JSON.stringify({ last: outs.at(-1)?.state, others }))
+  // Frosted glass (the owner, 16 Dec): the Mac's blur lies exactly under the disc, follows it out to its pill, and goes
+  // from under a card, which is paper. Its tint keeps every word readable over a black and over a white desktop.
+  // (Behind the window, so no picture here shows it: what is told to the Mac is read instead.)
+  if (duneWin) {
+    const glass = () => electron.evaluate(({ BrowserWindow }, id) => {
+      const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes(`id=${id}`))
+      return globalThis.haligtreeGlass().find(([one]) => one === win?.id)?.[1].shapes.map((one) => one.map(Math.round)) ?? null
+    }, dune.id)
+    const look = () => duneWin.evaluate(() => {
+      const pill = document.querySelector('[data-desk-pill]')
+      const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+      const over = (ground, ...colours) => { pen.fillStyle = ground; pen.fillRect(0, 0, 1, 1); for (const one of colours) { pen.fillStyle = one; pen.fillRect(0, 0, 1, 1) } return [...pen.getImageData(0, 0, 1, 1).data].slice(0, 3) }
+      const lum = (rgb) => rgb.map((n) => n / 255).map((n) => (n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4)).reduce((sum, n, k) => sum + n * [0.2126, 0.7152, 0.0722][k], 0)
+      const fill = getComputedStyle(pill).backgroundColor
+      const words = [...pill.querySelectorAll('[data-pill-number], [data-pill-name], [data-pill-said]')].map((one) => getComputedStyle(one).color)
+      const least = Math.min(...['#000', '#fff'].flatMap((ground) => words.map((ink) => { const [a, b] = [lum(over(ground, fill)), lum(over(ground, fill, ink))].sort((x, y) => y - x); return (a + 0.05) / (b + 0.05) })))
+      const r = pill.getBoundingClientRect()
+      return { box: [r.left, r.top, r.width, r.height].map(Math.round), fill, through: over('#000', fill).join() !== over('#fff', fill).join(), least: Math.round(least * 10) / 10 }
+    })
+    const same = (shapes, at) => shapes?.length >= 1 && shapes[0].slice(0, 4).every((n, k) => Math.abs(n - at.box[k]) <= 1)
+    await near(false); await wait(700)
+    const disc = { glass: await glass(), ...(await look()) }
+    await near(true, duneWin); await wait(800)
+    const pill = { glass: await glass(), ...(await look()) }
+    check('a disc is frosted glass, the blur exactly under it, and under the whole pill it grows into', disc.through && same(disc.glass, disc) && same(pill.glass, pill) && pill.box[2] > 100, JSON.stringify({ disc, pill }))
+    check('every word on the glass keeps 4.5:1 over a black and a white desktop', disc.least >= 4.5 && pill.least >= 4.5, JSON.stringify([disc.least, pill.least]))
+    await duneWin.click('[data-desk-pill]:not([data-desk-pill="plus"])', { timeout: 5000 }); await wait(1000)
+    const card = { glass: await glass(), fill: await duneWin.evaluate(() => getComputedStyle(document.querySelector('[data-goal-card]')).backgroundColor) }
+    check('its card is whole paper, with no blur left under it', card.glass?.length === 0 && !/\/\s*0?\.\d|rgba/.test(card.fill), JSON.stringify(card))
+    await duneWin.keyboard.press('Escape'); await wait(1200)
+    await near(true, duneWin); await wait(700)
+  }
   await near(true, duneWin); await wait(700)
   check('“Finish Dune before film night” is whole on one line', outs[0]?.lines.length === 1 && /film night$/.test(outs[0].lines[0]), JSON.stringify(outs[0]?.lines))
   check('“Read the whole Odyssey: 24 books” is whole', outs[1]?.lines.join(' ') === 'Read the whole Odyssey: 24 books', JSON.stringify(outs[1]?.lines))

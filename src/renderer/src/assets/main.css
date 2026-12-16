@@ -158,6 +158,17 @@
 [data-folder-step] {
   --list-step: 1.25rem;
 }
+/* Folders in the sidebar's List: the top level is drawn as Writing's page draws it; what is inside a folder is a small row,
+   its tile three fifths the size, its name alone on one line, each level stepping in by its folder's own tile. At the
+   page's sizes a name three folders down had no room at all, only a cut date (16 Dec). Each trunk drops from the
+   middle of its folder's tile (branches.tsx draws it 4.5px left of the level's box). */
+[data-side-list] [data-folder-page-in] { --list-ink: calc(var(--list-edge) + 0.125rem); }
+[data-side-list] [data-folder-step] { --list-step: 1rem; }
+[data-side-list] [data-folder-page-in] > [data-branches] { margin-left: calc(0.5rem + 1.125rem + 4.5px); }
+[data-side-list] [data-folder-page-in] [data-folder-page-in] > [data-branches] { margin-left: calc(0.125rem + 1rem + 0.675rem + 4.5px); }
+[data-side-list] [data-folder-page-in] :is([data-folder-open], [data-row]) { min-height: 0; padding-block: 0.25rem; column-gap: 0.4375rem; align-items: center; }
+[data-side-list] [data-folder-page-in] [data-row-mark] { zoom: 0.6; align-self: center; }
+[data-side-list] [data-folder-page-in] :is([data-folder-held], [data-row-under]) { display: none; }
 /* Words on the ink edge with no box of their own. */
 @utility list-words {
   margin-inline: var(--list-ink);
@@ -4257,7 +4268,8 @@ html[data-sticky-window] { --mf-pill-dot: var(--mf-paper, var(--popover)); }
 html[data-sticky-window][data-tint] { --mf-pill-dot: oklch(0.7 0.13 var(--mf-tint-hue)); }
 /* A goal on the desktop is one material in all three of its sizes, the disc, the pill and the card (desk-pill.tsx,
    goal-beacon.tsx), and every disc in the desk's stack wears it, so the stack is one kind of object: the float colour,
-   whole (nothing behind it ever reads through: a see-through pill let another app's words show, 21 Nov), a hairline
+   whole on a card, a tint over the Mac's blur on a disc and its pill (below: without the blur nothing behind it ever
+   reads through, since a see-through pill let another app's words show, 21 Nov), a hairline
    in the ink, a hairline of light inside its top edge, and one soft shadow. No tape, lean or grain: those are a note's. */
 .mf-glance {
   --glance-edge: 0 0 0 0.5px color-mix(in oklab, var(--foreground) 16%, transparent);
@@ -4270,6 +4282,15 @@ html[data-sticky-window][data-tint] { --mf-pill-dot: oklch(0.7 0.13 var(--mf-tin
   corner-shape: round;
 }
 :root.dark .mf-glance { --glance-light: inset 0 0.5px 0 rgb(255 255 255 / 0.14); --glance-depth: 0 6px 16px -6px rgb(0 0 0 / 0.55); }
+/* The discs, the “+” and a name come out beside one are frosted glass (windows/sticky.tsx says where, the Mac blurs): the
+   paper's colour is a tint over it, as much as keeps the number at 4.5:1 over a black or a white desktop, and the quiet
+   words come most of the way to the ink, as on quick capture's glass. Pressed, its card starts as that tint and is whole
+   paper before it has left the disc (desk-pill.tsx `--grow-paper`). Reduce Transparency: no data-glass, whole paper. */
+html[data-glass] [data-desk-pill].mf-glance:not([data-handover]) {
+  background-color: color-mix(in oklab, var(--mf-float, var(--popover)) 72%, transparent);
+}
+html[data-glass] [data-desk-pill] .text-muted-foreground { color: color-mix(in oklab, var(--muted-foreground) 40%, var(--foreground)); }
+html[data-glass] #root[data-growing] :is([data-goal-card], [data-goals-sticky]).mf-glance { background-color: color-mix(in oklab, var(--mf-float, var(--popover)) var(--grow-paper, 100%), transparent); }
 /* Paper prints everything flat: no shadow, its hairline only (data-flat is set by the worn look). */
 .mf-glance[data-flat] { box-shadow: var(--glance-edge); }
 /* Grown out of its disc, the card's one shadow is drawn by the room round it, so it follows the growing shape (the
