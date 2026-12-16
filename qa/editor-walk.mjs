@@ -149,6 +149,25 @@ try {
   made = await outline()
   log('writer', 'two columns', made)
   check('writer: two columns, typing lands in the first', made.some((one) => one.startsWith('columns:Left: the city.')), JSON.stringify(made))
+  // At rest, with the pointer away and the second column still empty, the row shows it is columns: a hairline down the
+  // middle of the gap, the row's full height, seen in the light look and the dark (the owner, 16 Dec: "can you even
+  // tell that i used /column on this line. i hate that there is no visual cue for it").
+  await h.mouse.move(2, 2); await wait(200)
+  const wasTheme = await h.evaluate(() => localStorage.getItem('theme'))
+  for (const name of ['light', 'dark']) {
+    await c.look(name)
+    const cue = await h.evaluate((sel) => {
+      const row = document.querySelector(`${sel} .mf-columns-row`)
+      const [first, second] = row?.children ?? []
+      if (!second) return { error: 'no second column' }
+      const rule = getComputedStyle(second, '::before')
+      const at = second.getBoundingClientRect().left + parseFloat(rule.left) + parseFloat(rule.width) / 2
+      const alpha = (rule.backgroundColor.match(/[\d.]+/g) ?? []).map(Number)[3] ?? (rule.backgroundColor === 'transparent' ? 0 : 1)
+      return { content: rule.content, width: rule.width, height: Math.round(parseFloat(rule.height)), row: Math.round(row.getBoundingClientRect().height), alpha, at: Math.round(at), gapMiddle: Math.round((first.getBoundingClientRect().right + second.getBoundingClientRect().left) / 2), empty: !second.textContent }
+    }, sel)
+    check(`writer: two columns show a rule down their gap at rest, the empty one too (${name})`, cue.content !== 'none' && cue.width === '1px' && cue.alpha > 0.05 && cue.height === cue.row && Math.abs(cue.at - cue.gapMiddle) <= 1 && cue.empty, JSON.stringify(cue))
+  }
+  await h.evaluate((theme) => { theme === null ? localStorage.removeItem('theme') : localStorage.setItem('theme', theme); window.dispatchEvent(new StorageEvent('storage', { key: 'theme' })) }, wasTheme); await wait(400)
   await h.evaluate((sel) => document.querySelector(sel).editor.commands.focus('end'), sel)
   await slash('toggle'); await type('Notes to self'); await h.keyboard.press('Enter'); await type('Cut the second scene.')
   made = await outline()
