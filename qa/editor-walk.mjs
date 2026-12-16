@@ -945,8 +945,8 @@ try {
   await h.keyboard.press('Escape'); await wait(500)
   const vOut = await noteState()
   await shot('margin-vim-5-left')
-  check('margin, Vim on: a click beside a line opens its note in insert mode; “hey”, Esc is normal mode inside the note (the pill says Normal), 0 then x take the “h”, l h k e b move and type nothing; Esc again leaves with “ey” kept, the caret back in its line, the page in normal mode',
-    vOpen.inNote && vOpen.mode === 'insert' && vTyped.typed === 'hey' && vNormal.inNote && vNormal.mode === 'normal' && /^normal/i.test(vNormal.pill ?? '') && vCut.typed === 'ey' && vMoved.typed === 'ey' && vMoved.inNote && vOut.inPage && vOut.notes.join('|') === 'ey' && vOut.caret === 'The line with a note.' && vOut.pageMode === 'normal',
+  check('margin, Vim on: a click beside a line opens its note in insert mode; “hey”, Esc is normal mode inside the note (no mode word, Normal being the one you rest in), 0 then x take the “h”, l h k e b move and type nothing; Esc again leaves with “ey” kept, the caret back in its line, the page in normal mode',
+    vOpen.inNote && vOpen.mode === 'insert' && vTyped.typed === 'hey' && vNormal.inNote && vNormal.mode === 'normal' && !vNormal.pill && vCut.typed === 'ey' && vMoved.typed === 'ey' && vMoved.inNote && vOut.inPage && vOut.notes.join('|') === 'ey' && vOut.caret === 'The line with a note.' && vOut.pageMode === 'normal',
     JSON.stringify({ open: vOpen, typed: vTyped.typed, normal: vNormal, cut: vCut.typed, moved: vMoved.typed, out: vOut }))
   // The same for a picture's caption, which is the same small editor: a click on its words, ⌘→, “ hey”, Esc, 0, x,
   // Esc: the first letter is gone, the rest kept, the picture picked, the page in normal mode.
