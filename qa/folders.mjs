@@ -758,6 +758,7 @@ try {
   }
   const wideAfter = await widthSide.evaluate((el) => el.getBoundingClientRect().width).catch(() => 0)
   const keptWide = (await c.v('settings')).sidebarWidth
+  check('letting go of the sidebar\'s edge ends the drag: no resize cursor or lit edge left behind', !(await h.evaluate(() => document.documentElement.hasAttribute('data-resizing'))))
   check('dragging the sidebar\'s edge 60px widens it by as much, and the width is kept', !!grip && Math.abs(wideAfter - wideBefore - 60) <= 3 && Math.abs(keptWide - wideAfter) <= 2, `${Math.round(wideBefore)} → ${Math.round(wideAfter)}, kept ${keptWide}`)
   await edge.dblclick().catch(() => {}); await wait(600)
   const wideBack = await widthSide.evaluate((el) => el.getBoundingClientRect().width).catch(() => 0)

@@ -691,27 +691,36 @@ const PAGE_TABS = ['media', 'recent', 'tags']
  * gives it back its look's own (the owner, 16 Dec: "why cant i adjust the width of the sidebar even a little?").
  */
 function SideWidth({ onWidth }: { onWidth: (px: number) => void }): React.JSX.Element {
+  // A drag left on by a release the window never saw (before ends were heard on the window) is ended as it comes back.
+  useEffect(() => document.documentElement.removeAttribute('data-resizing'), [])
   const drag = (event: React.PointerEvent<HTMLDivElement>): void => {
-    const handle = event.currentTarget
-    const side = handle.closest('aside')
+    const side = event.currentTarget.closest('aside')
     if (event.button !== 0 || !side) return
     event.preventDefault()
     const left = side.getBoundingClientRect().left
     let last = side.getBoundingClientRect().width
     const fit = (x: number): number => Math.round(Math.min(Math.max(x - left, 224), Math.max(224, Math.min(480, window.innerWidth * 0.4))))
-    handle.setPointerCapture(event.pointerId)
-    document.documentElement.setAttribute('data-resizing', '')
-    const move = (moved: PointerEvent): void => void (side.style.width = `${(last = fit(moved.clientX))}px`)
-    const up = (): void => {
-      handle.removeEventListener('pointermove', move)
-      handle.removeEventListener('pointerup', up)
-      handle.removeEventListener('pointercancel', up)
-      document.documentElement.removeAttribute('data-resizing')
+    const root = document.documentElement
+    root.setAttribute('data-resizing', '')
+    // Heard on the window, so the hand let go anywhere, or a move with no button held (a release the window never
+    // saw), or the window losing the focus, always ends it: held on the handle alone, a release it missed left the
+    // drag on, its line lit and the arrows for a cursor everywhere (the owner, 16 Dec: "it stuck and stayed enabled").
+    let over = false
+    const end = (): void => {
+      if (over) return
+      over = true
+      window.removeEventListener('pointermove', move, true)
+      window.removeEventListener('pointerup', end, true)
+      window.removeEventListener('pointercancel', end, true)
+      window.removeEventListener('blur', end)
+      root.removeAttribute('data-resizing')
       onWidth(last)
     }
-    handle.addEventListener('pointermove', move)
-    handle.addEventListener('pointerup', up)
-    handle.addEventListener('pointercancel', up)
+    const move = (moved: PointerEvent): void => (moved.buttons === 0 ? end() : void (side.style.width = `${(last = fit(moved.clientX))}px`))
+    window.addEventListener('pointermove', move, true)
+    window.addEventListener('pointerup', end, true)
+    window.addEventListener('pointercancel', end, true)
+    window.addEventListener('blur', end)
   }
   return (
     <Tip label="Drag to widen or narrow the sidebar · Double-click for its own width" side="right">
