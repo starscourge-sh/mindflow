@@ -4518,7 +4518,7 @@ html[data-overhang] body > [data-leftover-row] [data-leftover]:hover {
   --mf-muted-strong: #574e44;
   --mf-deck-ink: color-mix(in oklab, var(--tint, #b4533a) 62%, #4a2a1c);
   color: var(--foreground);
-  background: var(--mf-wrap-fiber) 0 0 / 160px 160px, linear-gradient(160deg, rgb(255 255 255 / 0.28), transparent 45%, rgb(90 60 20 / 0.07)), color-mix(in oklab, var(--tint, var(--mf-stock)) 7%, var(--mf-stock));
+  background: var(--mf-wrap-fiber) 0 0 / 160px 160px, linear-gradient(160deg, rgb(255 255 255 / 0.28), transparent 45%, rgb(90 60 20 / 0.03)), color-mix(in oklab, var(--tint, var(--mf-stock)) 7%, var(--mf-stock));
   box-shadow: 0 0 0 0.5px rgb(60 45 30 / 0.3), inset 0 1px 0 rgb(255 255 255 / 0.65), 0 1.5px 0 #d9ceb6, 0 2px 0 0.5px rgb(60 45 30 / 0.22), 0 3px 5px rgb(40 30 20 / 0.14), 0 12px 20px -12px rgb(40 30 20 / 0.38);
 }
 :root:not(.light, .paper, [data-light]) .mf-poster {
@@ -4533,7 +4533,7 @@ html[data-overhang] body > [data-leftover-row] [data-leftover]:hover {
 .mf-poster-lines {
   background-image: linear-gradient(to bottom, rgb(58 98 140 / 0.26) 1px, transparent 1px);
   background-size: 100% var(--line, 1.5rem);
-  background-position: 0 calc(0.25rem + var(--line, 1.5rem) * 0.87);
+  background-position: 0 calc(0.125rem + var(--line, 1.5rem) * 0.87);
   background-attachment: local;
 }
 .mf-poster-print { box-shadow: 0 0 0 0.5px rgb(60 45 30 / 0.35), 0 1px 3px rgb(40 30 20 / 0.3); }

@@ -111,7 +111,7 @@ export function Poster({ card, over, onTurn, picked, onPick, question, answer, n
   const [lost, setLost] = useState(false)
   const pad = size === 'lg' ? 'p-6' : 'p-4'
   // The ruled lines run from edge to edge of the card, under its words.
-  const lines = `mf-poster-lines pt-1 ${size === 'lg' ? '-mx-6 px-6' : '-mx-4 px-4'}`
+  const lines = `mf-poster-lines pt-0.5 ${size === 'lg' ? '-mx-6 px-6' : '-mx-4 px-4'}`
   // Its picture, a print under the head line: the same on both sides, so the card turned over is the same card.
   const picture = (shown: boolean): React.ReactNode => {
     const band = 'mf-poster-print relative mt-3 mb-1 h-[42%] shrink-0 overflow-hidden rounded-[2px]'

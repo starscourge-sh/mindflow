@@ -164,17 +164,17 @@ export function Pile({ shelf, files, onOpen }: { shelf: (typeof SHELVES)[number]
       onPointerMove={(event) => { if (!heard.current && realMove(event)) (heard.current = true), chime('fan') }}
       onPointerLeave={() => (heard.current = false)}
       className="files-pile group/pile flex w-[82%] max-w-[280px] min-w-0 cursor-pointer flex-col gap-2.5 text-left outline-none">
-      <span data-stack={shelf.id} className="files-pile-box relative block aspect-[41/34] w-full">
+      <span data-stack={shelf.id} className="files-pile-box relative block aspect-[41/36] w-full">
         {top.map((one, at) => {
           const fan = FANS[top.length][at]
           return (
-            <span key={one.src} data-pile-thing="" className={`files-pile-thing ${shelf.id === 'audio' ? 'bottom-[36%] w-[50%]' : 'bottom-[24%] w-[38%] overflow-hidden rounded-[4px] shadow-[0_1px_2px_rgb(0_0_0/0.12),0_6px_16px_-6px_rgb(0_0_0/0.25)] ring-1 ring-foreground/10'}`}
+            <span key={one.src} data-pile-thing="" className={`files-pile-thing ${shelf.id === 'audio' ? 'bottom-[38%] w-[50%]' : 'bottom-[32%] w-[38%] overflow-hidden rounded-[4px] shadow-[0_1px_2px_rgb(0_0_0/0.12),0_6px_16px_-6px_rgb(0_0_0/0.25)] ring-1 ring-foreground/10'}`}
               style={{ '--x': `${fan.x}%`, '--r': `${fan.r}deg`, '--y': `${fan.y}%` } as React.CSSProperties}>
               {shelf.id === 'audio' ? <Tape one={one} size="small" /> : <Cover one={one} className={face} tiny={one.kind === 'video'} />}
             </span>
           )
         })}
-        <span data-pile-pocket="" className="files-pile-front absolute inset-x-0 bottom-0 block h-[46%] overflow-hidden rounded-[8px]">
+        <span data-pile-pocket="" className="files-pile-front absolute inset-x-0 bottom-0 block h-[42%] overflow-hidden rounded-[8px]">
           {/* The frost: the things' own colours, blurred and washed out under the pocket's paint. */}
           <span aria-hidden inert className="files-pile-frost absolute inset-0 flex items-start justify-center gap-1">
             {top.map((one) => <Cover key={one.src} one={one} className="h-full w-[30%]" />)}
