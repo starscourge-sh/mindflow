@@ -29,7 +29,7 @@ const HEART = 'M21 12C17 4 7 3 5 11C3 20 13 30 21 38C28 29 38 19 35 10C32 3 24 5
 const RING = 'M35 11C26 3 8 8 4 18C1 29 14 35 26 31C38 27 41 14 31 8C25 5 17 7 12 11'
 const LEANS = { lifts: 'words like “glad”', weighs: 'words like “tired”', both: 'some of both' } as const
 /** Its words, cut at a word. */
-const clip = (text: string, most: number): string => (text.length <= most ? text : `${text.slice(0, most).replace(/\s+\S*$/, '')}…`)
+const clip = (text: string, most: number): string => (text.length <= most ? text : `${text.slice(0, most).replace(/[\s.,;:]+\S*$/, '').replace(/[.,;:]+$/, '')}…`)
 
 /** One crayon stroke, drawn along its line once the page is down. */
 function Stroke({ d, ink, at, wide = 2.6, box = '0 0 40 40' }: { d: string; ink: string; at?: number; wide?: number; box?: string }): React.JSX.Element {

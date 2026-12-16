@@ -276,7 +276,8 @@ function Film({ seed, children }: { seed: string; children: ReactNode }): React.
 
 /** A day's date and count on its frame, over whatever the frame shows. */
 const onFrame: CSSProperties = { color: '#fff6e2', textShadow: '0 1px 2px rgb(20 6 0 / 0.95), 0 0 5px rgb(20 6 0 / 0.8)' }
-const FRAME = 1.55
+/** A frame's shape, flatter the more weeks the month has: five or six at four weeks' shape shrank every word on the page to fit. */
+const frameOf = (weeks: number): number => (weeks <= 4 ? 1.55 : weeks === 5 ? 1.85 : 2.3)
 
 /**
  * The days of a month as film, a strip a week: every day written on is a frame exposed, with a whole small picture of its
@@ -287,9 +288,10 @@ export function DaysOnFilm({ from, to, book, pictures, heading, words, accent }:
   const start = dayjs(from).startOf('month')
   const lead = (start.day() + 6) % 7
   const strips = Array.from({ length: Math.ceil((lead + start.daysInMonth()) / 7) }, (_, w) => Array.from({ length: 7 }, (_, d) => { const n = w * 7 + d - lead; return n < 0 || n >= start.daysInMonth() ? null : dayKey(start.add(n, 'day')) }))
+  const frame = frameOf(strips.length)
   const all = strips.flat().filter((day): day is string => !!day)
   const written = all.filter((day) => day >= from && day <= to && book.wroteOn.includes(day))
-  const shown = useDayPictures(written, pictures, FRAME)
+  const shown = useDayPictures(written, pictures, frame)
   const bare = all.some((day) => day < today && !shown.has(day))
   const ahead = all.some((day) => day > today)
   const key = (kind: string, swatch: ReactNode, said: string): React.JSX.Element => <span data-day-key={kind} className="inline-flex items-center gap-[0.5em] whitespace-nowrap">{swatch}{said}</span>
@@ -303,13 +305,13 @@ export function DaysOnFilm({ from, to, book, pictures, heading, words, accent }:
           {strips.map((days, row) => (
             <Film key={row} seed={`${from}:${row}`}>
               {days.map((day, col) => {
-                if (!day) return <span key={col} aria-hidden style={{ aspectRatio: FRAME }} />
+                if (!day) return <span key={col} aria-hidden style={{ aspectRatio: frame }} />
                 const when = day > today ? 'ahead' : day === today ? 'today' : undefined
                 const picture = shown.get(day)
                 const n = book.perDay[day] ?? 0
                 return (
-                  <span key={day} data-film-day={day} data-when={when} data-written={picture ? '' : undefined} className="dr-gate" title={`${dayjs(day).format('D MMMM')}: ${picture ? `${num(n)} kept. ${picture.title}` : when === 'ahead' ? 'still to come' : 'nothing written'}`} style={{ aspectRatio: FRAME }}>
-                    {picture && <DayPicture {...picture} aspect={FRAME} />}
+                  <span key={day} data-film-day={day} data-when={when} data-written={picture ? '' : undefined} className="dr-gate" title={`${dayjs(day).format('D MMMM')}: ${picture ? `${num(n)} kept. ${picture.title}` : when === 'ahead' ? 'still to come' : 'nothing written'}`} style={{ aspectRatio: frame }}>
+                    {picture && <DayPicture {...picture} aspect={frame} />}
                     <span className="absolute top-[0.16em] left-[0.36em] z-[1] tabular-nums" style={{ fontFamily: TYPE.display, fontSize: '1.05em', lineHeight: 1, ...(when === 'ahead' ? { color: '#2a0f02' } : { ...onFrame, opacity: picture ? 1 : 0.72 }), ...(when === 'today' ? { background: '#b3231d', textShadow: 'none', padding: '0.12em 0.3em 0.08em', margin: '-0.16em 0 0 -0.36em', borderBottomRightRadius: '0.35em' } : {}) }}>{dayjs(day).date()}</span>
                     {picture && n > 0 && <span data-day-kept className="absolute right-[0.5em] bottom-[0.34em] z-[1] whitespace-nowrap tabular-nums" style={{ ...label('0.68em', { letterSpacing: '0.02em', fontWeight: 700, textTransform: 'none' }), ...onFrame }}>{num(n)} kept</span>}
                   </span>

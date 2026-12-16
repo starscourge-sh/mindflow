@@ -529,14 +529,16 @@ const objectPages = async (kind, said) => {
       const held = [...root.querySelectorAll('[data-held]')]
       const bare = held.filter((one) => !one.querySelector('[data-planner-picture], [data-planner-line], .mf-planner-lean') && !one.matches('[data-day-when="today"]')).map((one) => one.getAttribute('data-day'))
       const cut = [...root.querySelectorAll('[data-planner-line]')].filter((one) => one.offsetParent && one.scrollHeight > one.clientHeight + 3).map((one) => one.textContent)
+      // A heart or a ring goes round the date, never over the handwriting under it.
+      const over = [...root.querySelectorAll('[data-day]')].filter((one) => { const [mark, line] = ['.mf-planner-lean', '[data-planner-line]'].map((sel) => one.querySelector(sel)); return mark && line?.offsetParent && mark.getBoundingClientRect().bottom > line.getBoundingClientRect().top + 3 }).map((one) => one.getAttribute('data-day'))
       const arrow = root.querySelector('[data-planner-arrow]')?.getBoundingClientRect()
       const grid = root.querySelector('[data-series-days]').getBoundingClientRect()
       const noted = root.querySelector('[data-planner-arrow]') && [...root.querySelectorAll('[data-day]')].find((one) => one.getAttribute('data-day').endsWith(`-${String(parseInt(root.querySelector('[data-wrap-journal-insight] p:last-child').textContent)).padStart(2, '0')}`))?.getBoundingClientRect()
       const flip = !!root.querySelector('[data-flip]')
       const tip = arrow && arrow.left + arrow.width * (flip ? 0.75 : 0.25)
-      return { wide, held: held.length, bare, cut, pictures: root.querySelectorAll('[data-planner-picture]').length, arrow: arrow?.width ? { into: arrow.top < grid.bottom && !!noted && tip > noted.left && tip < noted.right, tip: Math.round(tip), day: noted && [Math.round(noted.left), Math.round(noted.right)] } : null }
+      return { wide, held: held.length, bare, cut, over, pictures: root.querySelectorAll('[data-planner-picture]').length, arrow: arrow?.width ? { into: arrow.top < grid.bottom && !!noted && tip > noted.left && tip < noted.right, tip: Math.round(tip), day: noted && [Math.round(noted.left), Math.round(noted.right)] } : null }
     })
-    check(`${said}: the journal is a planner page as wide as the page, with a picture or a line in its days and none cut`, page.wide > 0.97 && page.held > 0 && page.bare.length <= 1 && !page.cut.length && (!page.arrow || page.arrow.into), JSON.stringify(page))
+    check(`${said}: the journal is a planner page as wide as the page, with a picture or a line in its days and none cut`, page.wide > 0.97 && page.held > 0 && page.bare.length <= 1 && !page.cut.length && !page.over.length && (!page.arrow || page.arrow.into), JSON.stringify(page))
   }
   if (kind === 'days' && await h.locator('[data-wrap-room] [data-series-reel]').count()) {
     const rows = h.locator('[data-reel-day] button')
@@ -799,7 +801,7 @@ try {
     // the walk's own P first, or P would be what holds it.
     if (period === 'week' && LOOK === 'light') {
       const paused = await h.evaluate(() => /Paused/.test(document.querySelector('[data-wrap-controls]')?.textContent ?? '') || !!document.querySelector('[data-wrap-held]'))
-      const prev = h.locator('button[aria-label="Previous page"]:visible').last()
+      const prev = h.locator('[data-wrap-side="back"]')
       for (let i = 0; i < 4; i++) { await prev.click(); await wait(900) }
       if (await h.locator('[data-wrap-held]').count()) await h.keyboard.press('p')
       await h.mouse.move(5, 5)
