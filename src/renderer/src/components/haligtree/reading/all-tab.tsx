@@ -27,8 +27,51 @@ export const FILTERS = [
   { id: 'pdfs', label: 'PDFs', icon: FileText }
 ] as const
 
+/** A genre's filter: `g:` and the genre as the shelf keeps it ("g:Gothic"). */
+export const GENRE = 'g:'
+
 export const matches = (one: Shelved, filter: string): boolean =>
-  filter === 'all' ? true : filter === 'want' ? one.status === 'want' : filter === 'finished' ? one.status === 'finished' : filter === 'books' ? one.format === 'EPUB' : filter === 'pdfs' ? one.format === 'PDF' : filter.startsWith(AUTHOR) ? wroteIt(one, filter.slice(AUTHOR.length)) : one.collections.includes(filter.slice(2))
+  filter === 'all' ? true : filter === 'want' ? one.status === 'want' : filter === 'finished' ? one.status === 'finished' : filter === 'books' ? one.format === 'EPUB' : filter === 'pdfs' ? one.format === 'PDF' : filter.startsWith(AUTHOR) ? wroteIt(one, filter.slice(AUTHOR.length)) : filter.startsWith(GENRE) ? one.entry.genre === filter.slice(GENRE.length) : one.collections.includes(filter.slice(2))
+
+/** The genres on the shelf, each with how many books have it, most first: one pass over the books, however many. */
+function genresOf(books: Shelved[]): { name: string; count: number }[] {
+  const tally = new Map<string, number>()
+  for (const one of books) if (one.entry.genre) tally.set(one.entry.genre, (tally.get(one.entry.genre) ?? 0) + 1)
+  return [...tally].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+}
+
+/**
+ * Genres, under the collections: only those some book has, each with its count, hung off a trunk and folding as My
+ * Collections does (the owner, 16 Dec: "on the books page we can now show filters/tabs/page for genre"). Typed by the
+ * person or set by Hal AI alike: a genre is a genre. Nothing is drawn while no book has one.
+ */
+function Genres({ books, filter, onFilter }: { books: Shelved[]; filter: string; onFilter: (id: string) => void }): React.JSX.Element | null {
+  const [open, setOpen] = useState(true)
+  const genres = useMemo(() => genresOf(books), [books])
+  if (!genres.length) return null
+  return (
+    <>
+      <div className="mt-3 flex h-7 items-center gap-1 pr-0.5 pl-1" data-reading-genres-head>
+        <button type="button" aria-expanded={open} data-reading-fold onClick={() => (chime(open ? 'fold' : 'open'), setOpen(!open))}
+          className="flex h-7 min-w-0 flex-1 cursor-pointer items-center gap-1 rounded-md px-1 text-control font-semibold text-foreground transition-colors hover:bg-accent/50">
+          <ChevronRight className={`size-3.5 shrink-0 text-muted-foreground transition-transform duration-200 ${open ? 'rotate-90' : ''}`} />
+          <span className="truncate">Genres</span>
+        </button>
+      </div>
+      <AnimatePresence initial={false}>
+        {open ? (
+          <motion.div key="genres" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: still() ? 0 : 0.2, ease: EASE }} className="overflow-hidden" data-reading-genres>
+            <Branches className="reading-collections-list ml-5 flex flex-col gap-px pt-0.5">
+              {genres.map((each) => (
+                <Row key={each.name} on={filter === `${GENRE}${each.name}`} label={each.name} count={each.count} onPick={() => (chime('tap'), onFilter(`${GENRE}${each.name}`))} data-reading-filter={`${GENRE}${each.name}`} />
+              ))}
+            </Branches>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+    </>
+  )
+}
 
 /** One row of the filter list: its mark, its name, how many; the one chosen is lit, as the sidebar lights its row. */
 function Row({ on, icon: Icon, label, count, onPick, tip, ...rest }: { on: boolean; icon?: React.ComponentType<{ className?: string }>; label: string; count: number; onPick: () => void; tip?: string } & Omit<React.HTMLAttributes<HTMLButtonElement>, 'onClick'>): React.JSX.Element {
@@ -103,6 +146,7 @@ function Filters({ books, collections, filter, onFilter }: { books: Shelved[]; c
           </motion.div>
         ) : null}
       </AnimatePresence>
+      <Genres books={books} filter={filter} onFilter={onFilter} />
     </nav>
   )
 }
@@ -145,7 +189,7 @@ export function AllTab({ books, collections, offers, filter, onFilter, query, pi
   const shown = useMemo(() => books.filter((one) => matches(one, filter) && words.every((word) => `${one.title} ${one.book.author} ${one.book.name}`.toLowerCase().includes(word))), [books, filter, words.join(' ')]) // eslint-disable-line react-hooks/exhaustive-deps
   const collection = collections.find((one) => `c:${one.id}` === filter)
   const author = filter.startsWith(AUTHOR) ? filter.slice(AUTHOR.length) : null
-  const name = FILTERS.find((one) => one.id === filter)?.label ?? collection?.name ?? author ?? 'All'
+  const name = FILTERS.find((one) => one.id === filter)?.label ?? collection?.name ?? author ?? (filter.startsWith(GENRE) ? filter.slice(GENRE.length) : null) ?? 'All'
   // How many covers stand across, counted from an empty grid of the same tracks before the first paint.
   const [probe, across] = useAcross()
   const rows = useMemo(() => lines(shown, across), [shown, across])

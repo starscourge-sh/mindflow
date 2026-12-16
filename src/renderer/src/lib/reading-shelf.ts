@@ -31,6 +31,8 @@ export const readingActions = {
   takeGenre: (src: string) => call<string | null>('reading:genre:take', src),
   /** A guess put back (Undo), or put aside with null: the book is never asked about again either way. */
   suggestGenre: (src: string, genre: string | null) => call<boolean>('reading:genre:suggest', src, genre),
+  /** Undo of taking away the genre Hal AI set: written back as set by Hal AI. Answers the genre kept, or null. */
+  genreByApp: (src: string, genre: string) => call<string | null>('reading:genre:by-app', src, genre),
   /** An offered collection taken or put aside: never offered again. */
   offerDone: (key: string) => call<void>('reading:offer:done', key),
   /** Undo of putting an offer aside. */

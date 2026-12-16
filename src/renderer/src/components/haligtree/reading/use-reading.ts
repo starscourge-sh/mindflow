@@ -94,13 +94,27 @@ export function setWant(one: Shelved, on: boolean): void {
   })
 }
 
+/** Undo's way back to a genre: Hal AI's comes back marked as its own, the person's as theirs. */
+const genreBack = (one: Shelved, was: string | null): Promise<unknown> =>
+  was && one.entry.genreByApp ? readingActions.setGenre(one.book.src, null).then(() => readingActions.genreByApp(one.book.src, was)) : readingActions.setGenre(one.book.src, was)
+
 /** The book's own genre, as typed in its details: empty takes it away; Undo puts back what it was. */
 export function setGenre(one: Shelved, typed: string): void {
   const was = one.entry.genre
   void readingActions.setGenre(one.book.src, typed.trim() || null).then((now) => {
     if (now === false || (now ?? null) === was) return
     chime('tap')
-    toast(now ? `${quoted(one.title, 41)} is shelved as ${quoted(now, 30)}` : `${quoted(one.title, 41)} has no genre now`, () => void readingActions.setGenre(one.book.src, was).then(() => chime('undo')))
+    toast(now ? `${quoted(one.title, 41)} is shelved as ${quoted(now, 30)}` : `${quoted(one.title, 41)} has no genre now`, () => void genreBack(one, was).then(() => chime('undo')))
+  })
+}
+
+/** The genre Hal AI set (Settings' “Set the genre for me”) taken away: the book has none, and is never asked about again. Undo puts it back. */
+export function unsetGenreByApp(one: Shelved): void {
+  const was = one.entry.genre
+  if (!was || !one.entry.genreByApp) return
+  void readingActions.setGenre(one.book.src, null).then(() => {
+    chime('off')
+    toast(`Hal AI’s genre for ${quoted(one.title, 41)} taken away`, () => void readingActions.genreByApp(one.book.src, was).then(() => chime('undo')))
   })
 }
 

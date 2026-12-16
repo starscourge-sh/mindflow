@@ -36,8 +36,10 @@ export type ReadingEntry = LibraryRow & {
   progress: number | null
   /** When it was marked finished, or last read when it was read to its last page; null while it is not finished. */
   finishedAt: string | null
-  /** Typed by the person. */
+  /** Typed by the person, or written by Hal AI with Settings' “Set the genre for me” on (`genreByApp`). */
   genre: string | null
+  /** The genre was written by Hal AI, not the person: the Books page marks it so until they give their own. */
+  genreByApp: boolean
   /**
    * Hal AI's guess at its genre, for a book with none of its own (reading-genres.ts, Settings' “Suggest a genre for books”):
    * kept in its own place and drawn as app-made, never written over `genre`; taken, it becomes `genre`. Null with the switch off.

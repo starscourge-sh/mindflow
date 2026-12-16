@@ -1435,7 +1435,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Grades" note="How you answer once a card is turned over." more="Four out of the box, as Anki shows them. Two is what many people end up using: Forgot when you hesitated at all, Got it when it came. With two, the keys 2 and 4 still give Hard and Easy, as in Anki." keywords="grade buttons again hard good easy forgot got it two four anki"
             below={<Choices label="Grades" options={gradeChoices} on={(id) => id === String(settings.grades ?? 4)} pick={(id) => set({ grades: Number(id) as 2 | 4 })} />} />
           <StudyAiSetting on={settings.aiStudy !== false} set={(aiStudy) => set({ aiStudy })} />
-          <GenreSetting on={settings.suggestGenres === true} set={(suggestGenres) => set({ suggestGenres })} />
+          <GenreSetting on={settings.suggestGenres !== false} set={(suggestGenres) => set({ suggestGenres })} forMe={settings.genresForMe === true} setForMe={(genresForMe) => set({ genresForMe })} />
           <Setting title="Review reminder" note="A reminder at the time you pick, when cards are due." more="A small card in the corner, like “12 cards, about 6 minutes” (a Mac notification when the screen is locked). Clicking it opens Review. Once a day, never in quiet hours or safe mode. Miss a day and nothing is owed: the cards wait." keywords="review reminder notification study time daily">
             {settings.reviewReminder && (
               <TimeField label="Reminder time" value={settings.reviewReminder} onChange={(reviewReminder) => set({ reviewReminder })} />
@@ -3225,16 +3225,17 @@ function StudyAiSetting({ on, set }: { on: boolean; set: (on: boolean) => void }
 
 /**
  * “Suggest a genre for books” (main/reading-genres.ts), beside Hal AI's own switch: Hal AI guesses a genre for each book
- * with none, shown on the Books page as its guess, never as the person's. Off to start. Mac only, and only where Hal AI
- * is on this Mac: anywhere else nothing of it is drawn (as “Name long notes for me”). Its sample is a book's details row,
- * the guess in the quiet panel app-made words wear.
+ * with none, shown on the Books page as its guess, never as the person's. On to start (the owner, 16 Dec). Paired, as
+ * “Suggest names for long notes” is with “Name long notes for me”, with “Set the genre for me” (off to start): the guess
+ * written as the book's genre itself, marked as set by Hal AI, never over one the person gave. Mac only, and only where
+ * Hal AI is on this Mac: anywhere else nothing of it is drawn. Each sample is a book's details row as it would show.
  */
-function GenreSetting({ on, set }: { on: boolean; set: (on: boolean) => void }): React.JSX.Element | null {
+function GenreSetting({ on, set, forMe, setForMe }: { on: boolean; set: (on: boolean) => void; forMe: boolean; setForMe: (on: boolean) => void }): React.JSX.Element | null {
   if (!meets(useCaps(), 'ai') || !isMac()) return null
   return (
     <div data-mac-needs="ai">
       <Setting title="Suggest a genre for books" note="A book with no genre of its own gets Hal AI’s guess in its details on the Books page, for you to use or put aside."
-        more="Read on this Mac from the book’s title, author and first pages; nothing is sent anywhere. Each book is asked about once. A guess is never your genre until you press “Use it”. When three or more books share a guess, the Books page offers to make them a collection, once."
+        more="Read on this Mac from the book’s title, author and first pages; nothing is sent anywhere. Each book is asked about once. Unless “Set the genre for me” is on, a guess is never your genre until you press “Use it”. When three or more books share a guess, the Books page offers to make them a collection, once."
         keywords="genre books suggest guess hal ai apple intelligence collection shelf reading library">
         <span aria-hidden data-preview="genre-guess" className="flex h-9 w-40 items-center gap-1.5 rounded-md border bg-background px-2">
           <span className="text-[0.5294rem] text-muted-foreground">Genre</span>
@@ -3243,6 +3244,17 @@ function GenreSetting({ on, set }: { on: boolean; set: (on: boolean) => void }):
           </span>
         </span>
         <Switch aria-label="Suggest a genre for books" checked={on} onCheckedChange={set} />
+      </Setting>
+      <Setting title="Set the genre for me" note="A book or document with no genre gets Hal AI’s genre as its own, marked as set by Hal AI. One you gave is never changed."
+        more="Guesses already waiting are taken too. On the Books page each genre is a filter. To take one back, press “Not this” in the book’s details; that book is not asked about again."
+        keywords="genre books set auto automatic hal ai apple intelligence filter shelf reading library document pdf">
+        <span aria-hidden data-preview="genre-set" className="flex h-9 w-40 items-center gap-1.5 rounded-md border bg-background px-2">
+          <span className="text-[0.5294rem] text-muted-foreground">Genre</span>
+          <span className={`flex min-w-0 items-baseline gap-1 rounded-[4px] px-1 py-0.5 text-[0.5294rem] leading-[0.7647rem] transition-colors duration-200 ${forMe ? 'bg-foreground/[0.05]' : ''}`}>
+            {forMe ? <><b className="shrink-0 font-medium text-muted-foreground">Set by Hal AI</b><span className="truncate italic text-(--mf-muted-strong)">Gothic novel</span></> : <span className="text-muted-foreground">Add a genre</span>}
+          </span>
+        </span>
+        <Switch aria-label="Set the genre for me" checked={forMe} onCheckedChange={setForMe} />
       </Setting>
     </div>
   )
