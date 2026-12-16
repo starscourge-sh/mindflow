@@ -195,7 +195,8 @@ if (process.argv[2] === 'nemo') {
   mkdirSync(out, { recursive: true })
   const tmp = join(tmpdir(), `sandbox-nemo-${process.pid}.png`)
   let bytes = 0
-  for (const name of readdirSync(dir).filter((one) => /^\d{4}-\d\d-\d\d\.jpe?g$/.test(one)).sort()) {
+  // Ten pages, as the site's picture shows (p. 3 of 10): 3 December (Commons has it only at 700 px) and 31 December are left out.
+  for (const name of readdirSync(dir).filter((one) => /^\d{4}-\d\d-\d\d\.jpe?g$/.test(one) && !/^1905-12-(03|31)\./.test(one)).sort()) {
     const [, w, h] = /pixelWidth: (\d+)[^]*pixelHeight: (\d+)/.exec(execFileSync('sips', ['-g', 'pixelWidth', '-g', 'pixelHeight', join(dir, name)], { encoding: 'utf8' })).map(Number)
     execFileSync('sips', [...(Math.max(w, h) > 1600 ? ['-Z', '1600'] : []), '-s', 'format', 'png', join(dir, name), '--out', tmp], { stdio: 'ignore' })
     execFileSync('cwebp', ['-quiet', '-q', '74', '-m', '6', tmp, '-o', join(out, name.replace(/\.jpe?g$/, '.webp'))])

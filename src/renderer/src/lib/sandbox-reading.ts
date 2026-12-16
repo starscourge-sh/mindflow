@@ -40,7 +40,7 @@ const BOOKS: Book[] = [
   { slug: 'frankenstein', title: 'Frankenstein', author: 'Mary Shelley', format: 'pdf', pages: 280, page: 61, ago: 3, genre: 'Gothic', year: 1818, original: 'Frankenstein; or, The Modern Prometheus' },
   { slug: 'moby-dick', title: 'Moby-Dick', author: 'Herman Melville', format: 'epub', pages: 635, page: 388, ago: 2, genre: 'Adventure', year: 1851, original: 'Moby-Dick; or, The Whale' },
   // A scanned comic, its Sunday pages as photos, so the reader offers to read the words on them (the site shows it, 16 Dec).
-  { slug: 'little-nemo', title: 'Little Nemo in Slumberland, 1905', author: 'Winsor McCay', format: 'pdf', pages: 12, page: 3, ago: 4, genre: 'Comics', year: 1905, scan: true },
+  { slug: 'little-nemo', title: 'Little Nemo in Slumberland, 1905', author: 'Winsor McCay', format: 'pdf', pages: 10, page: 3, ago: 4, genre: 'Comics', year: 1905, scan: true },
   { slug: 'leaves-of-grass', title: 'Leaves of Grass', author: 'Walt Whitman', format: 'pdf', pages: 145, page: 12, ago: 6, genre: 'Poetry', year: 1855 },
   // Want to read, one of them with no cover.
   { slug: 'wizard-of-oz', title: 'The Wonderful Wizard of Oz', author: 'L. Frank Baum', format: 'epub', pages: 154, status: 'want', genre: 'Fantasy', year: 1900 },
