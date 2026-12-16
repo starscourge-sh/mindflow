@@ -189,7 +189,7 @@ export function TodaySticky(): React.JSX.Element {
               <Rolling text={todaySaid(todos.length - finished, finished)} by="word" />
             </span>
           )}
-          controls={<CardControls openLabel="Open Today" onOpen={(event) => window.api.openSticky('view', 'today', 'Today', event.altKey)} onDown={takeDown} />} />
+          controls={<CardControls openLabel="Open Today" onOpen={(event) => window.api.openSticky('view', 'today', 'Today', event.altKey)} />} />
         <div style={STILL} onScroll={(event) => event.currentTarget.toggleAttribute('data-scrolled', event.currentTarget.scrollTop > 0)}
           className="sticky-text min-h-0 flex-1 overflow-y-auto px-3 pt-1 pb-6 [mask-image:linear-gradient(to_bottom,#000_calc(100%-1.75rem),transparent)]">
           {loaded && !todos.length && <p className="my-1 text-muted-foreground">Nothing due today. A task you give today's date shows up here.</p>}

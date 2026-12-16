@@ -363,7 +363,33 @@ try {
     await fresh.keyboard.type('milk'); await wait(500)
     check('that can be typed in at once', await fresh.evaluate(() => document.body.textContent?.includes('milk')),
       JSON.stringify(await fresh.evaluate(() => ({ url: location.search.slice(0, 70), focus: document.hasFocus(), on: document.activeElement ? `${document.activeElement.tagName}.${String(document.activeElement.className).slice(0, 40)}` : null, editors: document.querySelectorAll('.tiptap').length, editable: document.querySelector('.tiptap')?.getAttribute('contenteditable') ?? null, words: document.body.innerText.slice(0, 60) }))))
-    await fresh.evaluate(() => window.api.pinSticky(false)); await wait(1500)
+    // The new note open, a goal grown out of its disc, and “Fold every card into its pill” from the goal's own menu (the
+    // owner, 16 Dec: "clicking the fold option of the sticky is moving things to different locations or glitching the
+    // goal open and shut"): both are discs, the goal's card never moves while it is out, and neither opens again.
+    if (duneWin) {
+      await duneWin.click('[data-desk-pill]:not([data-desk-pill="plus"])', { timeout: 5000 }); await wait(1200)
+      const out = await isOpen()
+      await duneWin.evaluate(() => {
+        const seen = (window.__foldSeen = [])
+        const end = performance.now() + 5000
+        const look = () => {
+          const card = document.querySelector('[data-goal-card]')?.getBoundingClientRect()
+          seen.push({ open: document.documentElement.hasAttribute('data-pill-open'), x: Math.round(screenX + (card?.right ?? 0)), y: Math.round(screenY + (card?.top ?? 0)) })
+          if (performance.now() < end) setTimeout(look, 30)
+        }
+        look()
+      })
+      await duneWin.locator('[data-goal-card]').click({ button: 'right', position: { x: 60, y: 120 } }); await wait(1000)
+      const menu = electron.windows().find((w) => w.url().includes('view=menu'))
+      await menu?.getByRole('menuitem', { name: /Fold every card/ }).first().click({ timeout: 4000 }).catch(() => {}); await wait(4500)
+      const seen = await duneWin.evaluate(() => window.__foldSeen)
+      const turns = seen.filter((one, at) => at && one.open !== seen[at - 1].open).length
+      const places = [...new Set(seen.filter((one) => one.open).map((one) => `${one.x},${one.y}`))]
+      const noteIs = await read(fresh)
+      check('“Fold every card” with a goal out of its disc and a note open: both fold, the goal never moving while it is out, and nothing opens again',
+        out && !(await isOpen()) && turns === 1 && places.length === 1 && noteIs?.kind === 'folded', JSON.stringify({ out, turns, places, note: noteIs }))
+    } else check('a goal to fold with the note', false)
+    if ((await read(fresh))?.kind !== 'folded') await fresh.evaluate(() => window.api.pinSticky(false)); await wait(1500)
     check('folded, the new note is a disc in the column', (await read(fresh))?.state !== undefined && Math.abs(((await read(fresh))?.w ?? 0) - 40) <= 0.5 || (await read(fresh))?.state === 'out', JSON.stringify(await read(fresh)))
   } else check('the stack has its “+”', false, JSON.stringify(await Promise.all(stickies().map(async (w) => ({ w: (/type=(\w+)/.exec(w.url())?.[1] ?? '?') + ':' + (/id=([\w]{4})/.exec(w.url())?.[1] ?? '') + ':' + (/nth=(\d+)/.exec(w.url())?.[1] ?? ''), ...(await w.evaluate(() => ({ p: [...document.querySelectorAll('[data-desk-pill]')].map((one) => one.getAttribute('data-desk-pill')).join('+'), v: document.visibilityState[0] })).catch((e) => ({ err: String(e).slice(0, 60) }))) })))))
 } catch (error) {

@@ -1,7 +1,7 @@
-import { DRAG, STICKY_BUTTON, STILL } from './sticky-note'
-import { FOLD_CARD, usePillWords } from './desk-pill'
+import { CardControls, DRAG, STILL } from './sticky-note'
+import { usePillWords } from './desk-pill'
 import { useEffect, useRef, useState } from 'react'
-import { Flag, Minus } from 'lucide-react'
+import { Flag } from 'lucide-react'
 import { motion } from 'motion/react'
 import { sayNow } from './ui'
 
@@ -19,7 +19,6 @@ import { SandboxStamp } from '@/components/haligtree/sandbox'
 import { SANDBOX } from '@/lib/sandbox'
 import { quoted } from '../../../../main/clip'
 import { AliveIcon } from '@/components/ui/alive-icon'
-import ExternalLinkIcon from '@/components/ui/external-link-icon'
 
 /**
  * A goal's card on the desktop: one material in all three of its sizes (main.css .mf-glance: the float colour, whole,
@@ -88,32 +87,12 @@ export function GoalSticky({ id }: { id: string }): React.JSX.Element {
 }
 
 /**
- * The card's two controls, at the name's right, in room that is theirs from the first frame: nothing appears, takes
- * room or rewraps the name when the card is pointed at. ↗ opens the goal's page. − closes the card, as it does on
- * every card (sticky-note.tsx CardControls; 25 Nov: "they will be closing it"): one grown out of its disc goes back
- * into it, and the goal stays on screen as its page says; one standing by itself at a place of its own (stuck by
- * hand) leaves the desktop, said where it is seen with “Put it back”. Off the screen for good is its right-click
- * menu's “Take it down” and its page's “Off”.
+ * The card's two controls (sticky-note.tsx CardControls), at the name's right, in room that is theirs from the first
+ * frame: nothing appears, takes room or rewraps the name when the card is pointed at.
  */
-function Controls({ onOpen, onDown }: { onOpen: () => void; onDown: () => void }): React.JSX.Element {
-  const close = (): void => {
-    if (document.documentElement.hasAttribute('data-pill-grows')) return void (chime('fold'), window.dispatchEvent(new Event(FOLD_CARD)))
-    chime('unstick')
-    onDown()
-  }
-  return (
-    <span data-card-controls style={STILL} className="-mt-0.5 -mr-1.5 flex shrink-0 items-center">
-      <button type="button" data-card-open aria-label="Open it" onClick={() => (chime('open'), onOpen())} className={`${STICKY_BUTTON} cursor-pointer`}>
-        <AliveIcon icon={ExternalLinkIcon} size={14} />
-      </button>
-      {/* Its target runs 8 points further up and right, into the card's corner, where a pointer heading for it lands. */}
-      <button type="button" data-sticky-close aria-label="Close this card" onClick={close}
-        className={`${STICKY_BUTTON} relative cursor-pointer after:absolute after:-top-2 after:-right-2 after:bottom-0 after:left-0`}>
-        <Minus className="size-3.5" strokeWidth={2.25} />
-      </button>
-    </span>
-  )
-}
+const Controls = ({ onOpen }: { onOpen: () => void }): React.JSX.Element => (
+  <span data-card-controls style={STILL} className="-mt-0.5 -mr-1.5 flex shrink-0 items-center"><CardControls openLabel="Open it" onOpen={onOpen} /></span>
+)
 
 /**
  * One goal's card: the Goals page's card for a goal that needs you (NeedBody: its flag and name, the days left as the
@@ -185,7 +164,7 @@ function Card({ id, today, preview }: { id: string; today: string; /** A goal no
           // The Goals page's own “Log progress”: the goal's page, its log field taking the keys, with the same sound.
           onLog={() => (preview ? undefined : window.api.openInHome('goal-log', id))}
           onAnswer={(how) => (chime(how === 'made it' ? 'answered' : how === 'missed' ? 'called' : 'release'), setSaid(how))}
-          corner={preview ? null : <Controls onOpen={() => window.api.openInHome('goal', id)} onDown={() => window.api.takeDownSticky(goal.title || 'A goal')} />}
+          corner={preview ? null : <Controls onOpen={() => window.api.openInHome('goal', id)} />}
           extra={left >= 0 && (
             <>
               {/* The next day marked for this goal, if there is one before its day. */}
@@ -310,7 +289,7 @@ export function GoalsSticky(): React.JSX.Element {
           <Flag aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
           <span data-card-title className="min-w-0 truncate font-medium">Goals</span>
           <span className="flex-1 text-xs whitespace-nowrap text-muted-foreground tabular-nums">{goals.length === 1 ? '1 goal' : `${num(goals.length)} goals`}</span>
-          <Controls onOpen={() => window.api.openInHome(focused ? 'goal' : 'view', focused ? focused.id : 'goals')} onDown={takeDown} />
+          <Controls onOpen={() => window.api.openInHome(focused ? 'goal' : 'view', focused ? focused.id : 'goals')} />
         </div>
         {!goals.length ? (
           <p className="text-control text-foreground">No open goals. Set one in Goals and it shows here.</p>

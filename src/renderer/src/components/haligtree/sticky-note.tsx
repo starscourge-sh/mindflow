@@ -36,7 +36,7 @@ import { menuShowing } from '@/lib/menu-showing'
 import { ofTheWriting } from '@/lib/writing-floats'
 import { APP_NAME } from '../../../../main/name'
 import { num } from '../../../../main/dates'
-import { usePillWords } from './desk-pill'
+import { foldThis, usePillWords } from './desk-pill'
 import { signOf } from '@/components/capture-kinds/capture-kind-picker'
 import { stickyKindWord } from '../../../../main/sticky-kind'
 
@@ -356,19 +356,19 @@ export function StickyHead({ title, count, controls, open = false, slot = '', ti
 }
 
 /**
- * Every card's controls on its head, one set for a note, Today and a goal: ↗ opens it where it lives, and − takes it
- * off the desktop at once, said where it is seen with “Put it back” (main's takeDownSticky), as ⌘W and its menu's
- * “Take it down” do. Folding into its pill is the menu bar's, never this button's (25 Nov: "like stickies,
- * they will be closing it. in what world does that icon mean fold?").
+ * Every card's controls on its head, one set for a note, Today and a goal: ↗ opens it where it lives, and − puts it back
+ * into its circle at the screen's edge, however it was opened (the owner, 16 Dec: "most people will think, after opening
+ * it, that this icon will push it back into its circle"; it took a note off the desktop, and a goal only sometimes).
+ * Off the desktop is ⌘W and the right-click menu's “Take it down”, said where it is seen with “Put it back”.
  */
-export function CardControls({ openLabel, onOpen, onDown }: { openLabel: string; onOpen: (event: React.MouseEvent) => void; onDown: () => void }): React.JSX.Element {
+export function CardControls({ openLabel, onOpen }: { openLabel: string; onOpen: (event: React.MouseEvent) => void }): React.JSX.Element {
   return (
     <>
       <button type="button" aria-label={openLabel} onClick={(event) => (chime('open'), onOpen(event))} className={STICKY_BUTTON}>
         <AliveIcon icon={ExternalLinkIcon} size={14} />
       </button>
       {/* Its target runs 8 points further up and right, into the card's corner, where a pointer heading for it lands. */}
-      <button type="button" aria-label="Take it off the desktop" data-sticky-close onClick={() => (chime('unstick'), onDown())}
+      <button type="button" aria-label="Back into its circle" data-sticky-close onClick={foldThis}
         className={`${STICKY_BUTTON} relative after:absolute after:-top-2 after:-right-2 after:bottom-0 after:left-0`}>
         <Minus className="size-3.5" strokeWidth={2.25} />
       </button>
@@ -730,7 +730,7 @@ export function StickyNote({ type, id }: { type: string; id: string }): React.JS
               <span className="@min-[3.25rem]:hidden">✓</span>
             </span>
           ))}
-          controls={<CardControls openLabel="Open it" onOpen={(event) => window.api.openSticky(note?.tier ?? type, id, title, event.altKey)} onDown={takeDown} />} />
+          controls={<CardControls openLabel="Open it" onOpen={(event) => window.api.openSticky(note?.tier ?? type, id, title, event.altKey)} />} />
         {/* A long note scrolls, and fades out at the bottom as the box does, instead of stopping hard at the edge. */}
         <div ref={area} data-hide-first={(editing && hideFirst) || undefined}
           // Scrolled down, the top fades as the bottom does (see sticky-note.scss), so nothing is cut flat.

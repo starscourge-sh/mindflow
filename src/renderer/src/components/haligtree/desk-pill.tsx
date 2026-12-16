@@ -53,6 +53,12 @@ export function usePillWords(words: PillWords | null): void {
 
 /** The card's own − (goal-beacon.tsx Controls) asks the disc to take its card back: one fold, drawn here. */
 export const FOLD_CARD = 'haligtree:fold-card'
+/** A card's “–”: back into its circle, whichever way it came to be open. */
+export const foldThis = (): void => {
+  chime('fold')
+  if (document.documentElement.hasAttribute('data-pill-grows')) window.dispatchEvent(new Event(FOLD_CARD))
+  else window.api.pinSticky(false)
+}
 
 /**
  * The house motion (focus-pill.tsx SPRING: every move eases in and out on the one curve, 0.35 s): a disc growing into

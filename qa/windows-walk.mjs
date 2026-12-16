@@ -366,9 +366,20 @@ try {
     await wait(1800)
     check('…the pill\'s menu "Open the cards it folded": the card again, its rows in it', pillItems.some((one) => /Open the cards it folded/.test(one)) && (await shown(sticky, '[data-sticky-row]')), pillItems.slice(0, 8).join(' | '))
   }
+  // Its − puts it back into its circle, still on the desk (the owner, 16 Dec: "most people will think, after opening it,
+  // that this icon will push it back into its circle"); off the desk is its right-click menu's “Take it down”.
+  const foldsThenGoes = async (win, where, said) => {
+    const disc = () => win.evaluate(() => { const r = document.querySelector('[data-desk-pill]')?.getBoundingClientRect(); return !!r && r.width > 0 })
+    const wasCard = !(await disc())
+    await win.locator('[data-sticky-close]').first().click({ force: true }); await wait(1800)
+    check(`…${said}'s − puts it back into its circle, still on the desk`, wasCard && (await disc()) && (await visible(where)) === 1, JSON.stringify({ wasCard, disc: await disc(), out: await visible(where) }))
+    await win.locator('[data-desk-pill]').first().click({ button: 'right' }).catch(() => {}); await wait(1200)
+    const its = await windowOf((url) => url.searchParams.get('view') === 'menu')
+    await its?.getByRole('menuitem', { name: /Take it down/ }).first().click({ timeout: 5000 }).catch(() => {}); await wait(1800)
+    check(`…“Take it down” in its menu takes ${said} off the desk`, (await visible(where)) === 0)
+  }
   if (noteSticky) {
-    await noteSticky.locator('[data-sticky-close]').first().click({ force: true }); await wait(1500)
-    check('…the note sticky\'s X takes it off the desk', (await visible({ view: 'sticky', id: made?.id })) === 0)
+    await foldsThenGoes(noteSticky, { view: 'sticky', id: made?.id }, 'the note sticky')
   }
 
   // ── The goals together on one sticky ──
@@ -389,8 +400,7 @@ try {
   }) : null
   check('…its line about the nearest goal names it whole', !!told && told.cut === false && told.text.length > 12, JSON.stringify(told))
   if (goalsSticky) {
-    await goalsSticky.locator('[data-sticky-close]').first().click({ force: true }).catch(() => {}); await wait(1500)
-    check('…its X takes it down', (await visible({ view: 'sticky', type: 'goals' })) === 0)
+    await foldsThenGoes(goalsSticky, { view: 'sticky', type: 'goals' }, 'the goals sticky')
   }
 
   // ── A drawing, in a window of its own ──

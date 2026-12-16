@@ -1991,7 +1991,7 @@ const stickiesSeen = (): boolean => [...stickies.values()].some((win) => !win.is
 /** "Show sticky notes" ticked: one is on the screen, or they are meant to be and nothing (safe mode) keeps them in. */
 const stickiesTicked = (): boolean => stickiesSeen() || (stickyPrefs().shown && !gate().blackout)
 /** The menus' fold: every open card folded into its pill, or the ones it folded opened again; nothing when there is neither. */
-const foldWay = (): 'fold' | 'open' | null => (openCards().length ? 'fold' : foldedByKey.some((key) => stuckAs(key)?.pill) ? 'open' : null)
+const foldWay = (): 'fold' | 'open' | null => (openCards().length || grownOut().length ? 'fold' : foldedByKey.some((key) => stuckAs(key)?.pill) ? 'open' : null)
 const tuckItems = (): Electron.MenuItemConstructorOptions[] => tuckLines().map(({ label, run }) => ({ label, accelerator: chordFor(FOLD_KEY), registerAccelerator: false, click: run }))
 /** The fold's key, from anywhere (the owner, 16 Dec: "why isnt there a shortcut button to fold"): shown on its line in both menus. */
 const FOLD_KEY = '⌃⌥⌘F'
@@ -3224,10 +3224,38 @@ ipcMain.handle('beacon:peek:now', (event) => {
 const pillWanted = (key: string): boolean => stuckAs(key)?.pill === true || ruled.get(key) === 'peek'
 /** The open cards on the desk: what the menu bar's fold folds. */
 const openCards = (): string[] => [...stickies].filter(([key, win]) => !win.isDestroyed() && stickyUp(key) && !pillWanted(key)).map(([key]) => key)
+/**
+ * Goals grown out of their circles by a click (openCard). Each is still its circle's own, kept as folded, so the fold
+ * passed it over: Today's circle took the top of the stack, every other moved down a place with the goal's card still
+ * open over its old one, and the next press opened Today again (the owner, 16 Dec: "clicking the fold option of the
+ * sticky is moving things to different locations or glitching the goal open and shut").
+ */
+const grownOut = (): string[] => [...openedByHand].filter((key) => stickies.get(key)?.isDestroyed() === false && stickyUp(key))
+/** What waits for those goals to be back in their circles: the stack never moves under one still folding. */
+let onceFolded: (() => void)[] = []
+const goalFolded = (): void => {
+  if (grownOut().length) return
+  const next = onceFolded
+  onceFolded = []
+  for (const run of next) run()
+}
+/** Every goal grown out folded back, drawn by its page, then `run`; at once where none is out. */
+function afterGoalsFold(run: () => void): void {
+  onceFolded.push(run)
+  for (const key of grownOut()) {
+    const win = stickies.get(key)!
+    win.webContents.send('beacon:fold', true)
+    // A page that never says (hung, or reloading) still folds, a second and a half later.
+    clearTimeout(peekWait.get(key))
+    peekWait.set(key, setTimeout(() => (win.isDestroyed() ? goalFolded() : foldBack(key, win)), 1500))
+  }
+  goalFolded()
+}
 /** What the fold last folded, opened again by the next. */
 let foldedByKey: string[] = []
 /** The menu bar's fold: every open card folded into its pill; pressed again with none open, the ones it folded open again. */
 function foldDesk(): void {
+  if (grownOut().length) return afterGoalsFold(() => openCards().length && foldDesk())
   const open = openCards()
   const back = open.length ? [] : foldedByKey
   for (const key of open) {
@@ -3634,6 +3662,8 @@ function pinCard(key: string, win: BrowserWindow): void {
   if (!one || win.isDestroyed()) return
   delete one.pill
   one.touched = Date.now()
+  // A goal's card chosen to “Keep open”: a card of its own now, so the fold folds it as any other.
+  letGo(key, win)
   // Clicked as a pill: it grows out of the pill beside the stack (drawn by its page), and its page pins it once grown
   // (desk-pill.tsx), so it never jumps from pill to card. No watch on the pointer: it stays open wherever the pointer goes.
   if (peeking.has(key)) {
@@ -3664,6 +3694,7 @@ function pinCard(key: string, win: BrowserWindow): void {
 function foldCard(key: string, win: BrowserWindow): void {
   const one = stuckAs(key)
   if (!one || win.isDestroyed()) return
+  if (grownOut().length) return afterGoalsFold(() => peeking.has(key) || foldCard(key, win))
   one.pill = true
   one.touched = Date.now()
   keepStuck()
@@ -3690,12 +3721,19 @@ ipcMain.on('beacon:folded', (event) => {
 function foldBack(key: string, win: BrowserWindow): void {
   stopPeek(key)
   beaconHeld.delete(key)
+  letGo(key, win)
+  shapeCard(key, win)
+  goalFolded()
+}
+/**
+ * A goal's card no longer its circle's, opened by hand: folded by Esc or its own control, or kept open (pinCard). It
+ * listens for a click away (openCard) no more: left on, each opening added one more, and the next click away asked for
+ * the fold once for every time the card had been opened.
+ */
+function letGo(key: string, win: BrowserWindow): void {
   openedByHand.delete(key)
-  // Folded by Esc or its own control: no longer listening for a click away (openCard). Left on, each opening added
-  // one more, and the next click away asked for the fold once for every time the card had been opened.
   const away = awayHeard.get(win)
   if (away) (win.off('blur', away), awayHeard.delete(win))
-  shapeCard(key, win)
 }
 /**
  * A goal's cards grown out of their discs by a click: each stays its disc's own (never pinned, its place in the stack
