@@ -108,7 +108,7 @@ try {
     }
     requestAnimationFrame(read)
   }), frames)
-  const steps = (seen) => seen.slice(1).map((one, i) => Math.hypot(one.turn - seen[i].turn, one.tip - seen[i].tip))
+  const moves = (seen) => seen.slice(1).map((one, i) => Math.hypot(one.turn - seen[i].turn, one.tip - seen[i].tip))
   const bookBox = await hold.boundingBox()
   if (bookBox) {
     await h.mouse.move(bookBox.x - 200, bookBox.y + bookBox.height / 2); await wait(900)
@@ -116,7 +116,7 @@ try {
     const onto = bookFrames(70)
     await h.mouse.move(bookBox.x + bookBox.width * 0.7, bookBox.y + bookBox.height * 0.45)
     const hovered = await onto
-    const moved = steps(hovered)
+    const moved = moves(hovered)
     const whole = Math.hypot(hovered.at(-1).turn - resting.turn, hovered.at(-1).tip - resting.tip)
     const settledOn = hovered.at(-1)
     check('Your book: pointed at, the book eases over several frames into a pose that keeps its depth, never a jump flat to face you',
@@ -130,7 +130,7 @@ try {
     const after = bookFrames(110)
     await h.mouse.up()
     const spun = await after
-    const spinSteps = steps(spun)
+    const spinSteps = moves(spun)
     const landed = spun.at(-1)
     // Smooth: no frame's step stands out from those beside it (a jump is one step many times its neighbours), and the
     // last frames are still; landed in the pointer's pose, its depth kept, not flat.
