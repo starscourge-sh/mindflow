@@ -66,7 +66,7 @@ import { FeedView, showLiked } from './components/haligtree/feed-view'
 import { PowersView, WHATS_NEW } from './components/haligtree/powers-view'
 import { TagsView } from './components/haligtree/tags-view'
 import { RailFolders, SideFolders } from './components/haligtree/side-folders'
-import { FolderRows, ProjectMark, TOP_DROP, projectIcon, WritingFolders, newFolderHere } from './components/haligtree/side-folder-section'
+import { FolderRows, ProjectMark, TOP_DROP, projectIcon, WritingFolders, newFolderHere, usePageFolds } from './components/haligtree/side-folder-section'
 import { PROJECTS_TOP, ProjectsTree } from './components/haligtree/side-projects'
 import { ProjectView, ProjectsView } from './components/haligtree/projects-view'
 import { askProject, newProjectHere, projects, useProjects } from '@/lib/projects'
@@ -1546,10 +1546,12 @@ export function Home(): React.JSX.Element {
   // Tasks' projects hang under it as a tree too (side-projects.tsx), each one holding others with a fold of its own,
   // kept with the project (`folded`). The button reached every fold but these: one stayed open after "fold everything".
   const projectFolds = everyProject.filter((one) => !one.archived && everyProject.some((kid) => kid.parent === one.id && !kid.archived))
+  const pageFolds = usePageFolds()
   const everyFold = {
-    anyOpen: folds.anyOpen || projectFolds.some((one) => !one.folded),
+    anyOpen: folds.anyOpen || pageFolds.anyOpen || projectFolds.some((one) => !one.folded),
     set: (open: boolean): void => {
       folds.set(open)
+      pageFolds.set(open, everyFolder.filter((one) => !one.archived).map((one) => one.id))
       for (const one of projectFolds) if (!one.folded !== open) void projects.set(one.id, { folded: !open })
     }
   }

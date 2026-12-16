@@ -745,8 +745,12 @@ try {
   // A folder unfolds in place: its pages hang inside it, under the tree's lines.
   const fold = side.locator('[data-folder-page-fold]').first()
   const foldOf = await fold.getAttribute('data-folder-page-fold').catch(() => null)
-  await fold.click().catch(() => {}); await wait(700)
   const inside = side.locator(`[data-folder-page-in="${foldOf}"]`)
+  const wasOpen = (await inside.count()) > 0
+  await fold.click().catch(() => {}); await wait(700)
+  // Open already (as the folder of the page in view is), the press folded it: once more opens it.
+  if (wasOpen) { await fold.click().catch(() => {}); await wait(700) }
+  console.log('first folder open before the press:', wasOpen)
   check('unfolding a folder shows what it holds inside it, on a tree line', !!foldOf && await until(async () => (await inside.locator('[data-folder-thing], [data-folder-open]').count()) > 0) && (await inside.locator('svg path').count()) > 0, `${foldOf}: ${await inside.locator('[data-folder-thing], [data-folder-open]').count()} inside`)
   await shot('sidebar-writing-list-open')
   await fold.click().catch(() => {}); await wait(500)
@@ -892,6 +896,18 @@ try {
     const first = frames.findIndex((one) => one.on)
     const grew = first >= 0 && frames.slice(first, first + 3).some((one) => one.w > frames[Math.max(0, first - 1)].w)
     check('a tab picked grows into its room as it turns open, never a beat after', grew, JSON.stringify(frames.slice(Math.max(0, first - 1), first + 6)))
+  }
+  // The fold-all button beside the search reaches Writing's folders of pages too: all shut, then all open (the owner,
+  // 16 Dec: "does not work", "Films and books" and "History" stayed open).
+  {
+    const button = h.locator('[data-side-fold-all]').first()
+    if ((await button.getAttribute('data-side-fold-all')) === 'unfold') { await button.click(); await wait(700) }
+    const openBefore = await h.locator('aside [data-folder-page-in]').count()
+    await button.click(); await wait(800)
+    const openAfter = await h.locator('aside [data-folder-page-in]').count()
+    await button.click(); await wait(800)
+    const openAgain = await h.locator('aside [data-folder-page-in]').count()
+    check('the fold-all button folds every folder of pages in the sidebar, and unfolds them all again', openBefore > 0 && openAfter === 0 && openAgain > 0, JSON.stringify({ openBefore, openAfter, openAgain }))
   }
   check('no page errors', !errors.length, errors.slice(0, 3).join(' | '))
 } finally {

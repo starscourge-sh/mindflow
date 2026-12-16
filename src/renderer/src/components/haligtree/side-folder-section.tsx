@@ -677,6 +677,13 @@ const PAGE_FOLDS = (() => {
   return store
 })()
 
+/** Writing's folders of pages, folded or unfolded at once by the sidebar's fold-all button (home.tsx everyFold): it
+ *  reached every fold but these, so “Films and books” and “History” stayed open (the owner, 16 Dec: "does not work"). */
+export function usePageFolds(): { anyOpen: boolean; set: (open: boolean, ids: string[]) => void } {
+  const open = useSyncExternalStore(PAGE_FOLDS.hear, () => PAGE_FOLDS.open)
+  return { anyOpen: open.size > 0, set: (to, ids) => PAGE_FOLDS.set(to ? new Set(ids) : new Set()) }
+}
+
 /** A new page in Writing, kept in this folder, opened: the folder's "+" (Notion's "Add a page inside"). */
 async function addPageIn(folder: Folder, open: (type: string, id: string, folder?: string) => void): Promise<void> {
   const id = await haligtree.newArticle()
