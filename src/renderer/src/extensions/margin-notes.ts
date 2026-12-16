@@ -304,6 +304,9 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
     if (bound !== host) bind(host)
     const col = writable(view) ? column(view) : null
     const state = key.getState(view.state)
+    // The page can change under a pointer at rest (another page opened, lines deleted): a line it no longer has is
+    // forgotten, never asked of the page, which throws for a place past its end.
+    if (hovered != null && hovered >= view.state.doc.content.size) hovered = null
     let at = hovered
     // Resting where the pointer last was, else beside the first line: only in the look's column while it is empty.
     if (at == null && col && !col.free && !state?.count) {
