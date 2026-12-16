@@ -273,13 +273,15 @@ try {
   })
   // Its own full pace begins once the scroll passes the point that puts it mid-view, so over these steps it is less than 40%.
   check('scrolled, a sticker goes by at its own pace, faster than the words, and stays where that leaves it', !!pace && pace.faster >= 0.1 && pace.faster <= 0.42 && pace.stays, JSON.stringify(pace))
+  // Part way down, the sticker in view and off its place: picked up and put down there.
+  await h.evaluate(() => { for (const one of document.querySelectorAll('*')) if (one.scrollTop > 120 && one.querySelector('.hg-sticker')) one.scrollTop = 120 }); await wait(400)
   const held = h.locator('.hg-sticker').first()
   const heldAt = await held.boundingBox()
   if (heldAt) {
     const at = { x: heldAt.x + heldAt.width / 2, y: heldAt.y + heldAt.height / 2 }
     await h.mouse.move(at.x, at.y); await h.mouse.down(); await h.mouse.move(at.x + 20, at.y + 30, { steps: 6 }); await wait(80); await h.mouse.up(); await wait(900)
     const landed = await h.locator('.hg-sticker').evaluateAll((all, want) => Math.min(...all.map((one) => { const r = one.getBoundingClientRect(); return Math.hypot(r.x - want.x, r.y - want.y) })), { x: heldAt.x + 20, y: heldAt.y + 30 })
-    check('carried part way down a note, a sticker stays where it is let go', landed <= 3, `${landed.toFixed(1)}px off`)
+    check('carried part way down a note, a sticker stays where it is let go', heldAt.y > 100 && landed <= 3, `${landed.toFixed(1)}px off, lifted at ${Math.round(heldAt.y)}`)
     await h.keyboard.press('Meta+z'); await wait(500)
   } else check('carried part way down a note, a sticker stays where it is let go', false, 'no sticker in view')
   await h.evaluate(() => { for (const one of document.querySelectorAll('*')) if (one.scrollTop > 0 && one.querySelector('.tiptap')) one.scrollTop = 0 }); await wait(500)

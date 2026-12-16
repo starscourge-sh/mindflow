@@ -859,7 +859,7 @@ export function GoalsView({ focus, onOpen }: { focus?: string; onOpen?: (type: s
               {/* In the ink and the body's size, as Stats' heads are: in small grey it read as a caption to the two goals the
                   page is for (3 Dec). The list under the cards takes the same head. */}
               <h3 className={GOALS_HEAD}>Needs you now</h3>
-              <div className="grid gap-3 @[34rem]/needs:grid-cols-2">
+              <div className={`grid gap-3 ${needs.length > 1 ? '@[34rem]/needs:grid-cols-2' : ''}`}>
                 {needs.map((one, at) => <NeedCard key={one.id} item={one} today={today} quiet={at > 0} open={(coming ?? open?.id) === one.id} onPick={pick} onLog={logOn} menu={menuFor(one)} />)}
               </div>
             </section>
