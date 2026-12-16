@@ -132,7 +132,7 @@ import { CARRIED, LEAVE, SNAP, cameOnto, guideLines, lineUp, type Held, type Lin
 import { throwSpot } from './throw-spot'
 import { CORNERS, REST_MS, beside, besidePill, clearPlace, cornerPlace, overlaps, topPlaces, type Corner } from './step-aside'
 import { stickyKindWord } from './sticky-kind'
-import { cardInView, cardOf, onFrames, outCubic, outQuart, paceBy, rubber, settle as overshoot, tween, type Inset } from './sticky-place'
+import { cardInView, cardOf, inOutCubic, onFrames, outCubic, outQuart, paceBy, rubber, settle as overshoot, tween, type Inset } from './sticky-place'
 import { registerDefine } from './define'
 import { registerPrivateLock } from './private-lock'
 import { findVaultNotes, isVault, registerObsidian, vaultChoices, vaultRoots } from './obsidian'
@@ -1867,7 +1867,8 @@ function arriveSticky(win: BrowserWindow): void {
       win.setOpacity(outCubic(Math.min(1, t * 1.4)))
       // Taken by your hand on the way: it stays where you have it.
       if (!ours(win)) return true
-      const at = from ? { x: Math.round(start.x + (rest.x - start.x) * outCubic(t)), y: Math.round(start.y + (rest.y - start.y) * outCubic(t)) } : { x: rest.x, y: Math.round(rest.y - drop + drop * overshoot(t)) }
+      // Out from the “+” it eases in and out (the owner, 16 Dec: "ease in out"): on an ease-out alone it left at full speed.
+      const at = from ? { x: Math.round(start.x + (rest.x - start.x) * inOutCubic(t)), y: Math.round(start.y + (rest.y - start.y) * inOutCubic(t)) } : { x: rest.x, y: Math.round(rest.y - drop + drop * overshoot(t)) }
       placed.set(win, at)
       win.setPosition(at.x, at.y)
       return true

@@ -13,6 +13,8 @@ export type Inset = { left: number; top: number; right: number; bottom: number }
 /** Quick off the mark, then settling: most of the way at once. */
 export const outQuart = (t: number): number => 1 - (1 - t) ** 4
 export const outCubic = (t: number): number => 1 - (1 - t) ** 3
+/** Away gently, quickest midway, gently home: a thing that travels a real distance (a new note out from the stack's “+”). */
+export const inOutCubic = (t: number): number => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2)
 /** Out on a quint: fast, then settling. */
 export const outQuint = (t: number): number => 1 - (1 - t) ** 5
 /** Past the mark by a hair, then back: a thing set down settles rather than stopping dead. */

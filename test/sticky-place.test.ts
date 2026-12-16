@@ -32,3 +32,13 @@ test('a tween is told 1 exactly once, at the end', async () => {
   // How many frames land before the end depends on how busy the machine is: a loaded one may give only the last.
   assert.ok(seen.every((t, i) => i === 0 || t >= seen[i - 1]))
 })
+
+test('a new note out from the “+” eases in and out: slow away, quickest midway, slow home', async () => {
+  const { inOutCubic } = await import('../src/main/sticky-place.ts')
+  assert.equal(inOutCubic(0), 0)
+  assert.equal(inOutCubic(1), 1)
+  assert.equal(inOutCubic(0.5), 0.5)
+  // The first and last tenth of the time cover less than a twentieth of the way each; the middle tenth far more.
+  assert.ok(inOutCubic(0.1) < 0.05 && 1 - inOutCubic(0.9) < 0.05)
+  assert.ok(inOutCubic(0.55) - inOutCubic(0.45) > 0.25)
+})
