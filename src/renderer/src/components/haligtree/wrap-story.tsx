@@ -1137,7 +1137,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
 
   const downOnDim = useRef(false)
   const settings = useLive(haligtree.settings, null as Settings | null)
-  const grain = settings?.darkFrame !== false
+  const grain = settings?.frameGrain !== false
   // A page that has just come into view sets its pieces down one at a time; with Reduce motion it is simply there.
   const play = !still()
   const button = 'grid size-7 shrink-0 cursor-pointer place-items-center rounded-full transition-opacity hover:opacity-70 active:scale-[0.97] disabled:cursor-default disabled:opacity-25'

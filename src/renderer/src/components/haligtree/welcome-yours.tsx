@@ -35,11 +35,12 @@ const GAP = 'flex w-[min(32rem,100%)] flex-col gap-[clamp(1rem,3vh,1.75rem)]'
 
 // --- the steps' choices ------------------------------------------------------------
 
-/** Accent: the colour this book wears. */
+/** Accent and grain: the colour this book wears, and whether its frame has a fine grain. */
 export function ColourChoices(): React.JSX.Element | null {
   const settings = useSettings()
   const book = useShelf()?.books.find((one) => one.current)
   if (!settings) return null
+  const grain = settings.frameGrain !== false
   return (
     <div className={GAP}>
       {book && (
@@ -47,6 +48,13 @@ export function ColourChoices(): React.JSX.Element | null {
           <AccentSwatches book={book} className="mt-2 -ml-1.5" />
         </Group>
       )}
+      <Group name="Grain" line="A fine grain on the dark frame, like a notebook's cover. The pages stay clean.">
+        <Choices label="Grain" min="9rem" on={(id) => (id === 'grain') === grain} pick={(id) => set({ frameGrain: id === 'grain', ...(id === 'grain' ? { darkFrame: true } : {}) })}
+          options={[
+            { id: 'grain', label: 'Grain', show: <span className="absolute inset-0 flex"><span data-frame="dark" data-frame-grain="" className="flex-1" /></span> },
+            { id: 'clean', label: 'Clean', show: <span className="absolute inset-0 flex"><span data-frame="dark" className="flex-1" /></span> }
+          ]} />
+      </Group>
     </div>
   )
 }
@@ -125,7 +133,7 @@ export function BookMini({ big = false }: { /** The last page's: larger, the boo
   const book = useShelf()?.books.find((one) => one.current)
   if (!settings) return null
   const covers = COVERS[settings.coverStyle === 'paper' ? 'paper' : settings.coverStyle === 'gradients' ? 'gradients' : 'painted']
-  const grain = settings.darkFrame !== false
+  const grain = settings.darkFrame !== false && settings.frameGrain !== false
   const island = settings.sidebarOnWindow === false
   const right = settings.sidebarSide === 'right'
   const notes = settings.sidebarLook === 'notes'
@@ -134,6 +142,7 @@ export function BookMini({ big = false }: { /** The last page's: larger, the boo
   return (
     <div data-book-mini="" data-mini-side={right ? 'right' : 'left'} data-mini-style={island ? 'island' : 'inset'} data-mini-look={notes ? 'notes' : 'haligtree'} data-mini-grain={grain ? 'on' : 'off'}
       data-frame={settings.darkFrame === false ? undefined : 'dark'} data-frame-grain={grain ? '' : undefined}
+      style={{ '--mf-frame-depth': settings.frameDepth ?? 75 } as React.CSSProperties}
       className={`relative isolate aspect-[16/10] w-full overflow-hidden [container-type:inline-size] rounded-[14px] border border-foreground/10 bg-accent shadow-(--mf-panel-shadow) ${big ? 'max-w-[52rem]' : 'max-w-[40rem]'}`}>
       <div className={`absolute inset-0 flex gap-[clamp(4px,1%,8px)] p-[clamp(4px,1%,8px)] text-[clamp(0.5625rem,1.15cqi,0.75rem)] ${right ? 'flex-row-reverse' : ''}`}>
         {/* A Mac window keeps its buttons top-left whichever side the sidebar is on: over the page when it is on the right. */}

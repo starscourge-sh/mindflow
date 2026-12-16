@@ -616,6 +616,14 @@ const DEFAULTS = {
   // The sidebar's rows straight on the window's ground, the page the one raised sheet (the owner, 29 Nov); off, the
   // sidebar is a card of its own beside the page's.
   sidebarOnWindow: true,
+  // The tabs not on show drawn as the open one's shape, their fill fading down into the bar (the owner, 1 Dec: pills
+  // against the page looked amateur up close); off, each is a pill on the bar's middle line.
+  tabsFade: true,
+  // How dark that frame is, 0 to 100: a deep shade of the theme to all but black.
+  frameDepth: 75,
+  /** A fine grain on the dark frame, as a notebook's cover: on by default. */
+  frameGrain: true,
+  // How much of the day, week, month and year has gone, on Home: off until turned on in Settings.
   /** Each Journal day's mood, read by Hal AI on this Mac or set by you (main/day-moods.ts): on until turned off. */
   dayMood: true,
   /** The town each Journal entry was written in, asked of this Mac's own location (main/day-sky.ts): off until turned on. */
