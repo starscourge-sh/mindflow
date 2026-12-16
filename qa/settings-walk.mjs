@@ -14,6 +14,8 @@
 //   Sound: Sounds off, Volume says it needs Sounds and a click plays nothing; "Turn on" from that row, and a click plays.
 //   Keys: Go to Inbox moved from G I to G X: G X goes there, the shortcut sheet (?) says G X, G I no longer does; Reset.
 //   Help: "Show me around" walks the tour by →, Esc ends it. Unused files: "Find them" opens its sheet, Esc closes it.
+//   Sidebar look: Writing hidden from its row, then "Notes first" (Writing's tree is the sidebar) and "Haligtree" again
+//   from Settings: Writing's row is back, and opens Writing.
 // Everything is set up through the screen (tests-set-up-like-a-person); the one seam is named where it is used.
 //   qa/run-one.sh out-x settings-walk
 import { checks } from './harness.mjs'
@@ -545,6 +547,43 @@ try {
   check('…Reset, and G I goes to the Inbox again', (await pageId()) === 'inbox', await pageId())
 
   // ── Help: the tour; Import and backups: unused files ──
+  // ── Appearance: the sidebar's look, both ways, with Writing hidden first (the owner, 16 Dec: "ive switched to the
+  // haligtree sidebar. where did my notes and writing go?"). Writing hidden from its row's right-click in the Haligtree
+  // look; "Notes first" draws Writing's tree as the sidebar all the same; "Haligtree" again must bring Writing's row back
+  // (picking a look switches Writing on), and its row opens Writing. Notes first drew it whatever its switch said, so the
+  // switch stayed off unseen and Haligtree took Writing away.
+  const writingRow = () => h.locator('aside nav button[data-side-row][aria-label="Writing"]').first()
+  const lookNow = async () => (await h.evaluate(() => window.api.haligtree('settings'))).sidebarLook ?? 'haligtree'
+  const pickSidebarLook = async (look) => {
+    await openSettings()
+    await section('Appearance')
+    const choice = h.locator(`[data-choices="Sidebar look"] [data-choice="${look}"]`).first()
+    await choice.scrollIntoViewIfNeeded()
+    await choice.click()
+    await until(async () => (await lookNow()) === look)
+    await wait(1200)
+  }
+  if ((await lookNow()) !== 'haligtree') await pickSidebarLook('haligtree')
+  await h.keyboard.press('Escape')
+  await writingRow().click({ button: 'right' })
+  await h.getByRole('menuitem', { name: 'Hide from the sidebar' }).first().click()
+  await until(async () => !(await writingRow().isVisible().catch(() => false)))
+  check('Sidebar look: Writing hidden from its row\'s right-click is gone from the Haligtree sidebar', !(await writingRow().isVisible().catch(() => false)))
+  await pickSidebarLook('notes')
+  await h.keyboard.press('Escape'); await wait(600)
+  const notesTree = await h.evaluate(() => [...document.querySelectorAll('[data-side-tab-tree="articles"] button')].filter((one) => one.getBoundingClientRect().height > 0).length)
+  check('…"Notes first" picked in Settings: Writing\'s folders and pages are the sidebar', notesTree > 0, `${notesTree} rows in Writing's tree`)
+  await pickSidebarLook('haligtree')
+  await h.keyboard.press('Escape')
+  const writingBack = await until(() => writingRow().isVisible(), 4000)
+  check('…"Haligtree" picked again: Writing\'s row is back in the sidebar', writingBack, JSON.stringify(await h.evaluate(() => [...document.querySelectorAll('aside nav button[data-side-row]')].map((one) => one.getAttribute('aria-label')).filter(Boolean).slice(0, 12))))
+  if (writingBack) {
+    await writingRow().click()
+    await until(async () => (await pageId()) === 'articles')
+    check('…and pressing it opens Writing, its pages listed', (await pageId()) === 'articles' && (await h.locator('[data-page] [data-row]').count()) > 0, await pageId())
+  }
+
+  // ── Import and backups: unused files ──
   await openSettings()
   await section('Help')
   await row('Tour').locator('button', { hasText: 'Show me around' }).first().click(); await wait(900)

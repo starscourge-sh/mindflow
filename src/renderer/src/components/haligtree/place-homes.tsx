@@ -145,8 +145,12 @@ export async function pickLook(look: Look, quiet = false): Promise<void> {
   // “Notes first” is the page alone: no bar for a thought at a note's foot, no offers under it. Either can be turned on again by hand.
   // Its own icons (Files, Recent, Tags) are switched on with it, so the ribbon shows them and their switches in
   // "Customize sidebar…" say so; a switch turned off later hides one from the ribbon as from anywhere (the owner, 8 Dec).
-  const icons = look === 'notes' ? { sidebarShown: [...new Set([...shown, ...NOTES_PAGES])], sidebarGroupsOff: was.sidebarGroupsOff.filter((id) => !NOTES_ICONS.includes(id)) } : {}
-  await haligtree.setSettings({ sidebarLook: look, placeHomes: {}, ribbonOrder: [], topOrder: [], thoughtBar: look !== 'notes', noteOffers: look !== 'notes', ...icons })
+  // Writing is switched on with either look: it is Notes first's whole sidebar, and the first run of Haligtree's. Notes
+  // first drew it whatever its switch said (places.tsx sidebarItself), so a switch turned off long before stayed off
+  // unseen, and picking Haligtree took Writing and every note's row away (the owner, 16 Dec: "ive switched to the
+  // haligtree sidebar. where did my notes and writing go?").
+  const icons = look === 'notes' ? { sidebarGroupsOff: was.sidebarGroupsOff.filter((id) => !NOTES_ICONS.includes(id)) } : {}
+  await haligtree.setSettings({ sidebarLook: look, placeHomes: {}, ribbonOrder: [], topOrder: [], thoughtBar: look !== 'notes', noteOffers: look !== 'notes', sidebarShown: [...new Set([...shown, 'articles', ...(look === 'notes' ? NOTES_PAGES : [])])], ...icons })
   if (!quiet) toast(`The sidebar looks like ${quoted(LOOKS.find((one) => one.id === look)!.label, 80)} now`, () => void haligtree.setSettings(was).then(() => chime('shift')))
 }
 
