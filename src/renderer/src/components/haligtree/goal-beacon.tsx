@@ -18,7 +18,6 @@ import { glanceOf, moreSaid } from '../../../../main/goal-glance'
 import { SandboxStamp } from '@/components/haligtree/sandbox'
 import { SANDBOX } from '@/lib/sandbox'
 import { quoted } from '../../../../main/clip'
-import { AliveIcon } from '@/components/ui/alive-icon'
 
 /**
  * A goal's card on the desktop: one material in all three of its sizes (main.css .mf-glance: the float colour, whole,
