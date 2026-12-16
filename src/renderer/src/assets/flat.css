@@ -81,7 +81,8 @@ html:root[data-style='paper'] {
   box-shadow: none;
 }
 :root[data-style='paper'] .pb-core::before,
-:root[data-style='paper'] .pb-core::after {
+:root[data-style='paper'] .pb-core::after,
+:root[data-style='paper'] :is(.pb-bloom, .pb-flash, .pb-spill) {
   display: none;
 }
 

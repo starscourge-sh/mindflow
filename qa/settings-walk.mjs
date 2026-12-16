@@ -236,6 +236,61 @@ try {
   const bars = [...new Set(frames.map((one) => one.bar))]
   check('…and the page around it holds still while it runs: the bar keeps its place and width', bars.length === 1, JSON.stringify(bars))
 
+  // ── The "Dino run" and "Lightsaber" samples, drawn with care (the owner, 16 Dec: "increase the fidelity and premium
+  // feeling of the dino and lightsaber animations. make them feel less cheap"). Read every frame the window draws,
+  // capped in time. The dinosaur runs a real cycle (four poses on the ground and the tucked one in the air: five places
+  // on its strip), kicks up dust, and its ground's uneven scatter slides by; every step of the run is by whole grid
+  // pixels. The blade, at each step of the sample, eases out of the hilt over three frames or more, fast then slow,
+  // its bloom flickering and its light on the hilt.
+  await until(async () => !(await frame()).flag, 7000)
+  const run = await dino.evaluate((el) => new Promise((done) => {
+    const at = (sel, prop) => { const one = el.querySelector(sel); return one ? getComputedStyle(one)[prop] : null }
+    const pu = parseFloat(getComputedStyle(el).getPropertyValue('--pu'))
+    const out = []
+    const ends = performance.now() + 1800
+    const stop = setTimeout(() => done(out), 2800)
+    const tick = () => {
+      out.push({ strip: at('.pb-run', 'transform'), dust: at('.pb-dust', 'opacity'), ground: at('.pb-ground', 'transform'), pu })
+      if (performance.now() < ends) requestAnimationFrame(tick)
+      else (clearTimeout(stop), done(out))
+    }
+    requestAnimationFrame(tick)
+  }))
+  const strips = [...new Set(run.map((one) => one.strip).filter(Boolean))]
+  const whole = strips.every((one) => { const x = new DOMMatrix(one).m41; return Math.abs(x / run[0].pu - Math.round(x / run[0].pu)) < 0.01 })
+  const dusts = new Set(run.map((one) => one.dust).filter((one) => one !== null))
+  const grounds = new Set(run.map((one) => one.ground).filter(Boolean))
+  check('Appearance: the "Dino run" sample runs a real cycle by whole pixels, kicks up dust, and its ground slides by',
+    run.length > 20 && strips.length >= 5 && whole && dusts.size >= 3 && grounds.size >= 10, JSON.stringify({ frames: run.length, strips, whole, dust: [...dusts], ground: grounds.size }))
+
+  const saber = h.locator('[data-loop-bar="saber"]').first()
+  await saber.hover()
+  const blade = await saber.evaluate((el) => new Promise((done) => {
+    const out = []
+    const ends = performance.now() + 1600
+    const stop = setTimeout(() => done(out), 2600)
+    const tick = () => {
+      const fill = el.querySelector('[data-bar-fill]')
+      const bloom = el.querySelector('.pb-bloom')
+      out.push({ x: fill ? new DOMMatrix(getComputedStyle(fill).transform).m41 : null, bloom: !!bloom && bloom.getAnimations().some((one) => one.playState === 'running'), spill: Number(el.querySelector('.pb-spill')?.style.opacity ?? 0) })
+      if (performance.now() < ends) requestAnimationFrame(tick)
+      else (clearTimeout(stop), done(out))
+    }
+    requestAnimationFrame(tick)
+  }))
+  // Each step out of the hilt: a run of frames that each moved the blade on, read from its first move to its last.
+  const steps = []
+  let now = []
+  for (let i = 1; i < blade.length; i++) {
+    const moved = blade[i].x !== null && blade[i - 1].x !== null ? blade[i].x - blade[i - 1].x : 0
+    if (moved > 0.01) now.push(moved)
+    else if (now.length) (steps.push(now), (now = []))
+  }
+  if (now.length) steps.push(now)
+  const eased = steps.filter((one) => one.length >= 3 && one[0] > one[one.length - 1] * 2)
+  check('Appearance: the "Lightsaber" sample\'s blade eases out of the hilt over three frames or more, fast then slow, flickering and lighting its hilt',
+    eased.length > 0 && blade.some((one) => one.bloom) && blade.some((one) => one.spill === 1), JSON.stringify({ frames: blade.length, steps: steps.map((one) => one.map((d) => Math.round(d * 100) / 100)), bloom: blade.some((one) => one.bloom), spill: blade.some((one) => one.spill === 1) }))
+
   // ── What comes back to you: goals on Home ──
   await openSettings()
   await section('What comes back to you')
