@@ -13,7 +13,7 @@ import { NameInPlace } from '../name-in-place'
 import { num } from '../../../../../main/dates'
 import { PlainCover } from './book-card'
 import { AuthorLinks } from './author-view'
-import { BookMenuContext, dismissGenre, markFinished, markUnfinished, newCollectionWith, openBook, placeOf, setGenre, setWant, takeGenre, toggleInCollection, type Collection, type Shelved } from './use-reading'
+import { BookMenuContext, dismissGenre, markFinished, markUnfinished, newCollectionWith, openBook, placeOf, setGenre, setWant, takeGenre, toggleInCollection, unsetGenreByApp, type Collection, type Shelved } from './use-reading'
 
 const when = (iso: string | null): string => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'Not yet')
 
@@ -33,7 +33,8 @@ const openWords = (one: Shelved): string => {
 }
 
 /**
- * The book's genre: the person's own, pressed to change it in place; else Hal AI's guess (Settings' “Suggest a genre for
+ * The book's genre: the person's own, pressed to change it in place; one Hal AI set (Settings' “Set the genre for me”)
+ * the same, but in the quiet panel app-made words wear, labelled “Set by Hal AI”, with one press to take it away; else Hal AI's guess (Settings' “Suggest a genre for
  * books”), set apart as app-made words are (a quiet panel, labelled “Suggested”, the genre in muted italic), with one
  * press to take it as the book's own or put it aside; else a way to give one.
  */
@@ -41,7 +42,7 @@ function GenreRow({ one }: { one: Shelved }): React.JSX.Element {
   const [typing, setTyping] = useState(false)
   // Another book picked while typing: the field closes, never kept for the next one.
   useEffect(() => setTyping(false), [one.book.src])
-  const { genre, suggestedGenre } = one.entry
+  const { genre, genreByApp, suggestedGenre } = one.entry
   const start = (): void => (chime('open'), setTyping(true))
   return (
     <PanelRow label="Genre" data-reading-genre-row>
@@ -49,6 +50,18 @@ function GenreRow({ one }: { one: Shelved }): React.JSX.Element {
         <div className="flex min-h-7 items-center">
           <NameInPlace label="Genre" placeholder="Novel, Poetry, History" initial={genre ?? ''} onDone={(words) => (setTyping(false), words !== null && setGenre(one, words))}
             className="h-7 w-full min-w-0 rounded-md bg-accent/60 px-2 text-control text-foreground outline-none" />
+        </div>
+      ) : genre && genreByApp ? (
+        <div data-reading-genre-by-app={genre} className="reading-suggested">
+          <p className="flex min-w-0 items-baseline gap-1.5">
+            <span className="shrink-0 text-meta font-medium text-muted-foreground">Set by Hal AI</span>
+            <Tip label="Change its genre: what you type is yours">
+              <button type="button" data-reading-genre={genre} onClick={start} className="min-w-0 cursor-pointer truncate rounded-sm text-left italic text-(--mf-muted-strong) transition-colors hover:text-foreground">{genre}</button>
+            </Tip>
+          </p>
+          <div className="mt-1.5 flex items-center gap-1">
+            <button type="button" data-reading-unset-genre className="mf-note-offer-button !bg-transparent !px-2.5 !py-1 !font-normal text-muted-foreground hover:!bg-foreground/[0.07]" onClick={() => unsetGenreByApp(one)}>Not this</button>
+          </div>
         </div>
       ) : genre ? (
         <Tip label="Change its genre">

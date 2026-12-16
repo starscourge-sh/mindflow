@@ -54,6 +54,8 @@ export function registerReadingShelf(): void {
   // Hal AI's genre (reading-genres.ts): taken as the book's own, put aside (never asked again), or put back by Undo.
   write('genre:take', (src: string) => reading().takeSuggestion(src))
   write('genre:suggest', (src: string, genre: string | null) => reading().suggest(src, genre))
+  // Undo of taking away a genre Hal AI set (Settings' “Set the genre for me”): written back, marked as its again.
+  write('genre:by-app', (src: string, genre: string) => reading().setByApp(src, genre))
   // A collection Hal AI's genres offered: taken or put aside, never offered again; Undo offers it again.
   write('offer:done', (key: string) => reading().offerDone(key))
   write('offer:again', (key: string) => reading().offerAgain(key))

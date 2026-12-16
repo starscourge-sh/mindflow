@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { app } from 'electron'
 import { changed, database } from './captures'
+import { genresForMeOn, suggestGenresOn } from './haligtree'
 import { epubOpening } from './doc-imports'
 import { libraryRows } from './pdf-highlights'
 import { assetsDir } from './pictures'
@@ -17,7 +18,9 @@ import type { LibraryRow } from './reading-words'
  * "perhaps with a.i generated metadata and genre so we can sort filter and group into collections"). With Settings'
  * “Suggest a genre for books” on, Hal AI reads a book's title, author and first pages on this Mac and names its genre,
  * once per book, in the background, a few books at a time. The guess is kept apart (`suggested_genre`), never over the
- * person's own; the Books page draws it as app-made, and one press takes it. Nothing is sent anywhere.
+ * person's own; the Books page draws it as app-made, and one press takes it. With “Set the genre for me” on, the guess is
+ * written as the book's own genre instead (marked as set by Hal AI, never over one the person gave; the owner, 16 Dec:
+ * "does it itself if book / doc has no genre"), and guesses already waiting are taken too. Nothing is sent anywhere.
  *
  * Under test nothing is asked, unless the run stands Hal AI in (HALIGTREE_QA_CAPS=ai): then every book is answered with
  * HALIGTREE_QA_GENRE, so a probe never waits on a model.
@@ -35,12 +38,12 @@ const BATCH = 3
 /** The opening words read: enough to tell a novel from a treatise, little enough to be quick. */
 const OPENING = 3000
 
-const on = (): boolean => {
-  const row = database().prepare("select value from settings where key = 'suggestGenres'").get() as { value: string } | undefined
-  try { return process.platform === 'darwin' && !!row && JSON.parse(row.value) === true } catch { return false }
-}
-/** Settings' switch, for the shelf: off, no guess is shown and no collection offered. */
-export const suggestingGenres = on
+/** Settings' “Set the genre for me”: a guess is written as the book's genre, not offered. */
+const forMe = (): boolean => process.platform === 'darwin' && genresForMeOn()
+/** Settings' “Suggest a genre for books”, for the shelf: off, no guess is shown and no collection offered. */
+export const suggestingGenres = (): boolean => process.platform === 'darwin' && suggestGenresOn()
+/** Either switch on: books with no genre are asked about. */
+const on = (): boolean => suggestingGenres() || forMe()
 
 /** A probe's stand-in for Hal AI: only when the run says so, never the person's. */
 const standIn = (): boolean => process.env.HALIGTREE_QA_CAPS === 'ai'
@@ -96,6 +99,8 @@ async function suggestAll(): Promise<void> {
   if (running || !on() || (process.env.HALIGTREE_QA_AWAY && !standIn())) return
   running = true
   try {
+    // Guesses already waiting become the books' genres the moment “Set the genre for me” is on.
+    if (forMe() && store().adoptGuesses()) changed()
     if (!standIn() && !meets(await caps(), 'ai')) return
     const list = store().unasked(await libraryRows())
     for (let at = 0; at < list.length && on(); at += BATCH) {
@@ -106,7 +111,8 @@ async function suggestAll(): Promise<void> {
         // No answer at all: the rest wait for a later run rather than each failing in turn. A change is said only when
         // a book was answered, so the shelf read it starts never begins a failing run again with nothing gained.
         if (said === undefined) return void (done && changed())
-        store().suggest(row.src, said)
+        if (forMe()) store().setByApp(row.src, said)
+        else store().suggest(row.src, said)
         done++
       }
       changed()
