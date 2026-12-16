@@ -1206,6 +1206,7 @@ export function useAppearance(): void {
     // Away from its default only when turned off: before the settings are read the rail already says its time left.
     document.documentElement.dataset.tocMinutes = settings.tocMinutes === false ? 'off' : 'on'
     document.documentElement.dataset.paper = settings.paper ?? 'plain'
+    document.documentElement.dataset.folderTint = settings.folderTint === 'neutral' ? 'neutral' : 'theme'
     document.documentElement.dataset.hand = settings.handFont ?? 'caveat'
     document.documentElement.dataset.pictureSize = settings.pictureSize ?? 'full'
     document.documentElement.dataset.propsPlace = settings.propsPlace ?? 'above'

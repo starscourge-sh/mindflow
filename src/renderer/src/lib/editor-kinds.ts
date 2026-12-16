@@ -37,7 +37,15 @@ export type EditorParts = {
   cursorLine: boolean
   /** Read only, with no toolbar, no `/` menu and no caret put in on opening: an old version, a preview. */
   preview?: boolean
+  /** The `/` menu's own short list, by title, where a page's whole set is too much (a journal's). */
+  slashOnly?: readonly string[]
 }
+
+/**
+ * A journal's `/` menu: what a day's writing takes, a list, a picture, a voice, a link to a note. Headings, columns, tables,
+ * code and layout are a page's tools (the owner, 16 Dec: "why do i need all of this for journaling").
+ */
+export const JOURNAL_SLASH = ["Bulleted list", "Numbered list", "Checklist", "Quote", "Divider", "Image", "Sticker", "Drawing", "Voice note", "Dictate", "Link to a note"] as const
 
 export type EditorKind = keyof typeof EDITOR_KINDS
 
@@ -45,7 +53,7 @@ export type EditorKind = keyof typeof EDITOR_KINDS
  * A journal's page: writing, not code. No line numbers (the owner, 6 Dec and 12 Dec), no rail, nothing at the foot, and
  * no Vim band behind the caret's line: the words sit on the page itself.
  */
-const JOURNAL = { lineNumbers: false, handles: true, outline: false, search: true, foot: "none", cursorLine: false } as const
+const JOURNAL = { lineNumbers: false, handles: true, outline: false, search: true, foot: "none", cursorLine: false, slashOnly: JOURNAL_SLASH } as const
 
 /** A box inside something else (a form, a list row, a card): none of a page's furniture. */
 const BOX = { lineNumbers: false, handles: false, outline: false, search: false, typewriter: false, cursorLine: true } as const

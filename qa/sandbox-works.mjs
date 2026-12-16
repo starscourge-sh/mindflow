@@ -313,13 +313,15 @@ try {
     const pitch = parseFloat(cs.backgroundSize.split(' ')[1]); const from = parseFloat(cs.backgroundPositionY)
     const top = content.getBoundingClientRect().top
     // Each line's foot against the nearest rule under it (a rule is the last pixel of each pitch, from the offset).
-    return [...words.querySelectorAll(':scope > p')].map((p) => { const foot = p.getBoundingClientRect().bottom - top - from; const off = ((foot % pitch) + pitch) % pitch; return Math.round(Math.min(off, pitch - off)) }).concat([Math.round(pitch), Math.round(parseFloat(getComputedStyle(words).lineHeight))])
+    return [...words.querySelectorAll(':scope > p')].map((p) => { const foot = p.getBoundingClientRect().bottom - top - from; const off = ((foot % pitch) + pitch) % pitch; return Math.round(Math.min(off, pitch - off)) }).concat([Math.round(pitch), Math.round(parseFloat(getComputedStyle(words.querySelector(':scope > p') ?? words).lineHeight))])
   })
   const [pitchSeen, lineSeen] = ruled.slice(-2); const offs = ruled.slice(0, -2)
   check('the Journal\'s box: three lines written each sit on a rule, the rules one line apart', offs.length === 3 && offs.every((one) => one <= 2) && Math.abs(pitchSeen - lineSeen) <= 1, JSON.stringify({ offs, pitchSeen, lineSeen }))
   await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace'); await wait(400)
   // A note archived from ⌘K in a narrow window: its notice keeps clear of the floating "New" over the thought bar, never
   // pressed against it ("The margin is put away · Undo" beside "New", 13 Dec frames). Then Undo, as they would.
+  // Writing in the Journal holds the page until Esc, as its foot says ("Esc to leave"): left as a person leaves it.
+  await h.keyboard.press('Escape'); await wait(800)
   await h.locator('aside [data-side-row]', { hasText: 'Why the Pale Blue' }).first().click()
   await wait(1200)
   await size(620, 900)

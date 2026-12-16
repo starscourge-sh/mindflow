@@ -124,6 +124,7 @@ const whiteUnderWords = async () => {
 const pageUnderWords = async () => {
   const box = await h.evaluate(() => {
     const span = [...document.querySelectorAll('.tiptap-attachment.is-pdf .pdf-page[data-page="1"] .textLayer span')].find((one) => /probe book/.test(one.textContent))
+    span?.scrollIntoView({ block: 'center' })
     const r = span?.getBoundingClientRect()
     const page = span?.closest('.pdf-page')?.getBoundingClientRect()
     return r && page ? { x: r.left, y: r.top, width: r.width, height: r.height, bare: { x: page.left + 8, y: page.top + 8, width: 2, height: 2 } } : null
@@ -348,6 +349,14 @@ try {
   check('dark pages: the thumbnails go dark, and back', thumbLight > 200 && thumbDark < 60 && (await corner()) > 200, `${thumbLight} ${thumbDark}`)
   await h.click('.pdf-thumb[aria-label="Page 3"]'); await wait(800)
   check('a page in the sidebar goes to it', await h.evaluate(() => document.querySelector('.pdf-reader-page-field').value) === '3', '')
+  // Left with ⌘[ and come back with ⌘], the book opens at page 3 from its first frame: drawn anew, it opened at page 1
+  // and then leapt to the place (the owner, 16 Dec: "the pdf page refreshes itself or reopens itself").
+  await h.keyboard.press('Meta+BracketLeft')
+  for (let i = 0; i < 40 && (await h.evaluate(() => !!document.querySelector('.pdf-reader-page-field'))); i++) await wait(150)
+  await h.evaluate(() => { const seen = (window.__pdfBack = []); let n = 0; const look = () => { const field = document.querySelector('.pdf-reader-page-field'); if (field && document.querySelector('.pdf-reader .pdf-page')) seen.push(field.value); if (++n < 240) requestAnimationFrame(look) }; requestAnimationFrame(look) })
+  await h.keyboard.press('Meta+BracketRight'); await wait(2500)
+  const backPages = await h.evaluate(() => window.__pdfBack)
+  check('back at the book with ⌘], it is at page 3 from its first frame, never page 1 first', backPages.length > 0 && backPages.every((one) => one === '3'), [...new Set(backPages)].join(' → '))
   // Its edge dragged makes it wider, kept for the next PDF.
   const edge = await h.evaluate(() => { const r = document.querySelector('.pdf-rail-edge').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 200, w: Math.round(document.querySelector('.pdf-rail').getBoundingClientRect().width) } })
   await h.mouse.move(edge.x, edge.y); await h.mouse.down(); await h.mouse.move(edge.x + 60, edge.y, { steps: 6 }); await h.mouse.up(); await wait(300)

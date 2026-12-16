@@ -81,3 +81,11 @@ test('a name the typing starts comes first, the closest first: tab is Table, not
   assert.equal(findItems(menu, 'toc')[0].title, 'Table of contents')
   assert.equal(findItems(menu, 'table of')[0].title, 'Table of contents')
 })
+
+test('an old name still finds its item, its words across the name and keywords: embed a note is Sync a note here', () => {
+  const menu = [
+    { title: 'Callout', group: 'Basic blocks', keywords: ['note', 'aside'] },
+    { title: 'Sync a note here', group: 'Links', keywords: ['embed', 'transclude'] }
+  ]
+  assert.equal(findItems(menu, 'embed a note')[0]?.title, 'Sync a note here')
+})

@@ -54,11 +54,12 @@ export function useDarkPages(): [boolean, (on: boolean) => void] {
 const STRIP_SEEKS = "haligtree:pdf-strip-seeks"
 
 /**
- * The page strip in a book's Details seeks, on unless turned off (the owner, 8 Dec: "add a toggle for those that want to
- * disable the pdf seeking func"): pointed at, a stroke shows its page; pressed, it opens there. Off, the strip only shows
- * where you are and where highlights gather. One setting for every book.
+ * A book's cover looked through as the pointer moves across it (pdf-peek.tsx), on unless turned off (the owner, 8 Dec:
+ * "add a toggle for those that want to disable the pdf seeking func"; 16 Dec: it "was for seeking through the thumbnails
+ * themselves", not the page strip, which always shows a stroke's page). Settings › Appearance; one for every book.
  */
-export function usePageStripSeeks(): [boolean, (on: boolean) => void] {
+export const coverPagesOn = (): boolean => localStorage.getItem("pdf-strip-seeks") !== "0"
+export function useCoverPages(): [boolean, (on: boolean) => void] {
   const [on, setOn] = useState(() => localStorage.getItem("pdf-strip-seeks") !== "0")
   useEffect(() => {
     const read = (): void => setOn(localStorage.getItem("pdf-strip-seeks") !== "0")

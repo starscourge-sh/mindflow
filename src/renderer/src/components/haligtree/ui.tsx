@@ -2724,6 +2724,24 @@ const FLOAT_PILL = 'pointer-events-auto flex cursor-pointer items-center gap-1.5
  * focus), the panel goes down a screenful; at the end it goes. Put beside the
  * scrolling box, inside the same positioned panel, its foot at the panel's.
  */
+/**
+ * Where a scroller's words stand across it: down through the wrappers as wide as it to the first narrower column, or the
+ * span of several side by side. Overlays (absolute or fixed) and empty boxes count for nothing.
+ */
+function columnOf(box: HTMLElement): { left: number; width: number } {
+  const whole = box.getBoundingClientRect()
+  let at: Element = box
+  for (let depth = 0; depth < 6; depth++) {
+    const kids = [...at.children].filter((one) => { const r = one.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !/absolute|fixed/.test(getComputedStyle(one).position) })
+    if (!kids.length) break
+    const left = Math.min(...kids.map((one) => one.getBoundingClientRect().left))
+    const right = Math.max(...kids.map((one) => one.getBoundingClientRect().right))
+    if (right - left < whole.width - 2 || kids.length > 1) return { left, width: right - left }
+    at = kids[0]
+  }
+  return { left: whole.left, width: whole.width }
+}
+
 export function MoreBelow({ target: given, foot = 12, overSwitch = false }: { /** The box, or a ref to it set by the time the pill mounts beside it. */ target: HTMLElement | null | React.RefObject<HTMLElement | null>; /** Its gap above the box's foot. */ foot?: number
   /** A page's own scroller: where a switch floats on its foot (Day Week Month Year, tab-chips.tsx FloatingSwitch), the ↓
    * stands over it, centred above it, never on it. */
@@ -2755,7 +2773,11 @@ export function MoreBelow({ target: given, foot = 12, overSwitch = false }: { /*
           if (pill.height && pill.left < at.right && pill.right > at.left && pill.top < at.bottom && pill.bottom > at.top) lift = Math.max(lift, at.bottom - pill.top + 8)
         }
       }
-      setPlace({ left: box.offsetLeft, width: box.offsetWidth, bottom: under + lift })
+      // Centred on the words, not the box: a column narrower than its scroller (Settings' beside its "Settings on this
+      // page") put the ↓ under the list of sections (the owner, 16 Dec: "not centered in the content").
+      const own = box.getBoundingClientRect()
+      const words = columnOf(box)
+      setPlace({ left: box.offsetLeft + (words.left - own.left), width: words.width, bottom: under + lift })
       // The box's own empty strip (main.css [data-more-room]) reaches up to the ↓ where it now stands.
       box.style.setProperty('--mf-pill-foot', `${lift}px`)
     }
@@ -3301,6 +3323,9 @@ export function VirtualList<T>({ items, keyOf, holds, held, cursor, estimate = 4
     if (!scroller) return
     const show = (event: Event): void => {
       const id = (event as CustomEvent<string>).detail
+      // Asked by one list (note-list.tsx, its open row not drawn yet): only that list moves, never the sidebar's beside it.
+      const from = event.target
+      if (from instanceof Node && box.current && !from.contains(box.current) && !box.current.contains(from)) return
       const { items, keyOf, holds } = now.current
       const at = items.findIndex((one) => keyOf(one) === id || !!holds?.(one, id))
       if (at >= 0 && box.current?.isConnected) rows.scrollToIndex(at, { align: 'center' })

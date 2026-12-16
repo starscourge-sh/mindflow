@@ -1891,7 +1891,7 @@ function Surface({
       Placeholder.configure({ placeholder: ({ editor: one, pos }) => (bodyHintRef.current && hintLineAt(one.state.doc, pos) ? bodyHintRef.current : one.isEmpty ? placeholder : "") }),
       BodyHint.configure({ hint: () => bodyHintRef.current ?? null }),
       // Pasting a YouTube link embeds it; `/` is the deliberate way in.
-      ...(slash ? [SlashCommand.configure({ render: slashRenderer, items: slashItems, more: slashMedia })] : []),
+      ...(slash ? [SlashCommand.configure({ render: slashRenderer, items: ((only) => (only ? slashItems.filter((item) => only.includes(item.title)) : slashItems))(kind ? partsOf(kind).slashOnly : undefined), more: slashMedia })] : []),
       EmojiSuggestion,
       // Formulas that copy as their text, and money that stays money.
       InlineFormula,

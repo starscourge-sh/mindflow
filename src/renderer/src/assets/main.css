@@ -112,6 +112,16 @@
 [data-task-row]:hover [data-length-ghost], [data-subtask-row]:hover [data-length-ghost], [data-length-pick][data-state='open'] [data-length-ghost], [data-length-pick]:focus-visible [data-length-ghost] { opacity: 1; }
 [data-folder-look] { display: none; }
 [data-folder-look='mac'] { display: block; }
+/* A folder with no colour of its own wears the theme's colour (kept-groups.tsx FolderMark): its picture's light and shade
+   over the tint. Settings' "Neutral" keeps the Mac's blue as drawn (:root's data-folder-tint, lib/haligtree.ts). */
+[data-folder-theme-ink] { display: none; }
+:root:not([data-folder-tint='neutral']) [data-folder-theme-ink] { display: block; }
+:root:not([data-folder-tint='neutral']) img[data-folder-tinted] { mix-blend-mode: luminosity; }
+/* Settings' two tiles each show their own, whatever is chosen. */
+:root [data-folder-tint-sample='theme'] [data-folder-theme-ink] { display: block; }
+:root [data-folder-tint-sample='theme'] img[data-folder-tinted] { mix-blend-mode: luminosity; }
+:root:root [data-folder-tint-sample='neutral'] [data-folder-theme-ink] { display: none; }
+:root:root [data-folder-tint-sample='neutral'] img[data-folder-tinted] { mix-blend-mode: normal; }
 /* Settings' samples show their own look whatever is chosen. */
 :root:root [data-folders-sample] [data-folder-look] { display: none; }
 :root:root [data-folders-sample='mac'] [data-folder-look='mac'],
@@ -4225,7 +4235,9 @@ html:not([data-light]) {
    while the rail is drawn) draws no bar of its own beside it. With both, a long note's right edge read as three
    scrollers: the rail's line, the bar's track and its thumb (the owner, 12 Dec). Under :root so it outweighs the
    editor's own thin bars on everything in it (haligtree-editor.scss), which come later in the sheet. */
-:root [data-place-shown] { scrollbar-width: none; }
+/* The note's pane too, when it is what scrolls the words (a narrow window): its bar stood beside the rail (together-looks,
+   step 22). */
+:root [data-place-shown], :root .note-pane:has([data-place-shown]) { scrollbar-width: none; }
 
 /* The hand over everything that is pressed: a row of any list (Writing, Gems, the Inbox, the Bin, tasks), a
    button, a link, a tab, a chip, a switch; over the words inside it too, where the text cursor showed. Weightless
@@ -4343,6 +4355,7 @@ html[data-pill-open] #root { position: fixed; top: var(--pill-top, 0px); height:
   --mf-surface: color-mix(in oklab, var(--foreground) 6%, var(--background));
   --tt-codeblock-bg: var(--mf-surface);
 }
+:root:is([data-paper='dots'], [data-paper='grid']) .haligtree-editor-content .tiptap.ProseMirror.haligtree-editor pre { background-color: var(--mf-surface); }
 :root:is([data-paper='dots'], [data-paper='grid']) .haligtree-editor-content .tiptap.ProseMirror.haligtree-editor .tiptap-callout {
   background-color: color-mix(in srgb, var(--callout-accent) 5%, var(--background));
 }

@@ -101,6 +101,12 @@ try {
     await wait(400)
   }
 
+  // Under Notes first (the owner's own look) Writing has no row of its own: the Haligtree look, picked from the book
+  // menu as a person picks it; the List part below goes back to Notes first the same way.
+  if ((await c.v('settings')).sidebarLook === 'notes') {
+    await h.locator('aside button:has([data-sidebar-book-name])').first().click(); await wait(400)
+    await h.locator('[data-look-pick="haligtree"]').click(); await wait(900)
+  }
   // Make one from Writing's right-click, named in place under Writing.
   await menu(writingRow(), 'New folder')
   await wait(500)
@@ -587,7 +593,25 @@ try {
     // In its folder: the note's place names the folder, and no list of everything stands beside it (with the folders in
     // the sidebar, a folder's page draws no list of its own; Everything listed every note and the Inbox's tidy).
     check('a page carried from under its folder in the sidebar to "Open on the right" opens in its folder, never in Everything', !!right && opened.panes === 2 && /To read/.test(opened.chip ?? '') && opened.rows <= 2 && !opened.tidy, JSON.stringify({ zone: !!right, ...opened }))
-    // Back to one pane, for the rest of the walk.
+    // Back to one pane: the left one closed, the right one fills its room as Dia's does, its tab riding the edge in from
+    // where it stood, never waiting unseen at the far side while the edge sweeps (the owner, 16 Dec).
+    const firstTabs = await h.locator('[data-split-area] [data-pane]').first().locator('[data-tab-close]').count()
+    await h.evaluate(() => {
+      const panes = [...document.querySelectorAll('[data-split-area] [data-pane]')]
+      const keptKey = panes[panes.length - 1]?.getAttribute('data-pane')
+      const tabLeft = () => document.querySelector(`[data-split-area] [data-pane="${keptKey}"] [data-tab-close]`)?.closest('[data-tab]')?.getBoundingClientRect().left ?? document.querySelector(`[data-split-area] [data-pane="${keptKey}"] [data-tab-close]`)?.getBoundingClientRect().left ?? NaN
+      const seen = (window.__fill = { before: Math.round(tabLeft()), seen: [] })
+      let n = 0; const look = () => { seen.seen.push(Math.round(tabLeft())); if (++n < 90) requestAnimationFrame(look) }; requestAnimationFrame(look)
+    })
+    for (let i = 0; i < firstTabs; i++) await h.locator('[data-split-area] [data-pane]').first().locator('[data-tab-close]').first().click({ force: true }).catch(() => {})
+    await wait(1500)
+    const raw = await h.evaluate(() => window.__fill)
+    // Only the frames from the close on: the left pane gone, the right one's tab starts moving.
+    const from = raw.seen.findIndex((x) => x !== raw.before)
+    const fill = { before: raw.before, seen: from < 0 ? [] : raw.seen.slice(from), after: raw.seen[raw.seen.length - 1] }
+    const early = fill.seen.slice(0, 3)
+    check('closing the left split, the right one fills its room with its tab riding in from where it stood (Dia)', fill.after < fill.before - 100 && early.length > 0 && early.every((x) => x > fill.after + 60) && fill.seen.every((x, i) => i === 0 || x <= fill.seen[i - 1] + 1), JSON.stringify({ before: fill.before, early, after: fill.after }))
+    await wait(500)
     // Its one tab's ✕ closes the pane (a capped loop: at most three tabs to close).
     for (let i = 0; i < 3 && (await h.locator('[data-split-area] [data-pane]').count()) > 1; i++) {
       await h.locator('[data-split-area] [data-pane]').last().locator('[data-tab-close]').first().click({ force: true }).catch(() => {}); await wait(700)
@@ -743,7 +767,20 @@ try {
     }).catch(() => null)
     await one.click().catch(() => {}); await wait(400)
   }
-  check('a folder of pages hangs them on short twigs: at most 16px from the trunk to a page\'s tile', twigRun !== null && twigRun <= 16, String(twigRun))
+  check('a folder of pages hangs them on short twigs you can see: 6 to 14px from the trunk to a page\'s tile', twigRun !== null && twigRun >= 6 && twigRun <= 14, String(twigRun))
+  // The List ends at its last row and never scrolls sideways (the owner, 16 Dec: "why can i scroll that far?", then "its
+  // even horizontally scrolling?").
+  const sideScroll = await side.first().evaluate((list) => {
+    let box = list.parentElement
+    while (box && box.tagName !== 'ASIDE' && !/auto|scroll|hidden/.test(getComputedStyle(box).overflowY)) box = box.parentElement
+    if (!box) return null
+    const top = box.getBoundingClientRect().top - box.scrollTop; const right = box.getBoundingClientRect().right
+    const rows = [...box.querySelectorAll('button[data-row], [data-folder-open]')].filter((one) => one.getBoundingClientRect().height)
+    const last = Math.max(...rows.map((one) => one.getBoundingClientRect().bottom - top))
+    const out = [...box.querySelectorAll('*')].filter((one) => one.getBoundingClientRect().right > right + 1).slice(0, 4).map((one) => `${one.tagName.toLowerCase()}.${String(one.className).slice(0, 50)}`)
+    return { wide: box.scrollWidth - box.clientWidth, past: Math.round(box.scrollHeight - Math.max(last, box.clientHeight)), out }
+  })
+  check('the sidebar List ends at its last row and never scrolls sideways', !!sideScroll && sideScroll.wide <= 0 && sideScroll.past <= 120, JSON.stringify(sideScroll))
   // The sidebar's right edge widens it under the hand and keeps that width; a double-click gives back its own (the owner,
   // 16 Dec: "why cant i adjust the width of the sidebar even a little?").
   const widthSide = h.locator('aside:has([data-side-width])').first()
@@ -766,10 +803,11 @@ try {
   // One right-click on the panel's empty room holds what the bar and the head offered, and the way back to the tree.
   await panel.evaluate((el) => el.scrollIntoView({ block: 'end' })); await wait(400)
   const room = await panel.boundingBox()
+  const underClick = room ? await h.evaluate(([x, y]) => { const el = document.elementFromPoint(x, y); return el ? `${el.tagName} ${[...el.attributes].map((one) => one.name).filter((n) => n.startsWith('data-')).join(' ')}` : 'none' }, [room.x + room.width / 2, room.y + room.height - 8]) : 'no panel'
   if (room) await h.mouse.click(room.x + room.width / 2, room.y + room.height - 8, { button: 'right' })
   await wait(400)
   const menuText = (await h.locator('[role="menu"]').last().innerText().catch(() => '')) ?? ''
-  check('the List\'s right-click holds New page, New folder, Sort and "Writing as"', ['New page', 'New folder', 'Sort', 'Search in Writing'].every((word) => menuText.includes(word)) && (await h.locator('[data-menu-pair="Writing as"] [data-pair-pick="Tree"]').count()) === 1, menuText.replace(/\s+/g, ' ').slice(0, 160))
+  check('the List\'s right-click holds New page, New folder, Sort and "Writing as"', ['New page', 'New folder', 'Sort', 'Search in Writing'].every((word) => menuText.includes(word)) && (await h.locator('[data-menu-pair="Writing as"] [data-pair-pick="Tree"]').count()) === 1, menuText.replace(/\s+/g, ' ').slice(0, 160) + ` under: ${underClick}`)
   await shot('sidebar-writing-list')
   await h.locator('[data-menu-pair="Writing as"] [data-pair-pick="Tree"]').click().catch(() => h.keyboard.press('Escape')); await wait(800)
   check('"Tree" there brings Writing\'s file tree back', await until(async () => (await h.locator('aside [data-side-tab-tree][data-side-view="tree"]').count()) === 1))
@@ -778,6 +816,15 @@ try {
   // Frames of the other surfaces this changed: Gems' bar (no "New folder"), Settings > Backups.
   await c.go('nuggets')
   await shot('gems')
+  // Cards in your own words are in Review, not Gems; a gem that asks a question shows it over its words (the owner, 16 Dec:
+  // "how is this a gem?", the red pill's answer alone in Gems).
+  await wait(800)
+  const gemNames = await h.locator('[data-page="nuggets"] button[data-row]').allInnerTexts()
+  check('Gems holds no study card of your own words (the red pill is in Review only)', gemNames.length > 0 && !gemNames.some((one) => /Red pill or blue pill|Newton's third law/.test(one)), String(gemNames.length))
+  const asking = h.locator('[data-page="nuggets"] button[data-row]', { hasText: 'Petrichor' }).first()
+  await asking.click().catch(() => undefined); await wait(900)
+  const asked = await h.locator('[data-card-question]').first().innerText().catch(() => '')
+  check('a gem that asks a question shows it over its words', /Petrichor/.test(asked) && /Asks/.test(asked), asked)
   await c.go('settings')
   await h.getByRole('button', { name: 'Import and backups' }).first().click().catch(() => h.getByText('Import and backups').first().click())
   await wait(500)

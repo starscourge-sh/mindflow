@@ -1,4 +1,5 @@
 import { labelFor, pageParts } from "./pdf-labels"
+import { coverPagesOn } from "./paper"
 import * as React from "react"
 import { createPortal } from "react-dom"
 import { stepTap } from "@/lib/haptics"
@@ -250,7 +251,7 @@ export function PdfPeek(): React.JSX.Element | null {
       // every frame (an eighth of the time a far wheel through a 7,017-block note took).
       if (menuShowing()) return
       const box = scrubBoxOf(found.target)
-      if (box) return arm(found.target, box, found)
+      if (box) return coverPagesOn() ? arm(found.target, box, found) : undefined
       // A small cover: the card, after the same rest, so a sweep past never brings one up.
       if (isThumb(found.target)) {
         clearTimeout(rest.current)
@@ -355,7 +356,7 @@ export function PdfPeek(): React.JSX.Element | null {
           <span data-pdf-scrub-page className="pdf-scrub-page">
             {/* Named as the reader names it: the book's own number first, then its place in the file ("203 · 227 / 535").
                 The file's place alone said 227 and the reader opened on "203", the same page (the owner, 1 Dec). */}
-            {((p) => <><strong className="pdf-scrub-lead">{p.lead.replace(/^p\. /, '')}</strong> <span className="pdf-scrub-rest">{p.rest.replace(' of ', ' / ')}</span></>)(pageParts(scrub.src, scrub.page, scrub.count))}
+            {((p) => <><strong className="pdf-scrub-lead">{p.lead}</strong> <span className="pdf-scrub-rest">{p.rest.replace(' through', '')}</span></>)(pageParts(scrub.src, scrub.page, scrub.count))}
           </span>
         </span>,
         scrub.box,

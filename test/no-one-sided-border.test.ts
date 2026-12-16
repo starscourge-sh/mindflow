@@ -138,6 +138,8 @@ test('no rounded element with a one-sided border in component classes', () => {
   const all = /^(?:[\w-]+:)*border(?:-\d+|-\[[\d.]+px\])?$/
   for (const file of sources(renderer, /\.tsx?$/)) {
     readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
+      // A tree's elbow (data-tree-line) is a corner drawn by its two sides, as the sidebar's branches are.
+      if (line.includes('data-tree-line')) return
       for (const [, cls] of line.matchAll(/class(?:Name)?=\{?[`"']([^`"']*)/g)) {
         const toks = cls.split(/\s+/)
         const one = toks.filter((t) => side.test(t) && !colourOnly.test(t))

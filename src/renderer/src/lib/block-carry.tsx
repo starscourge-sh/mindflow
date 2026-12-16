@@ -1,3 +1,4 @@
+import { num } from '../../../main/dates.ts'
 import { createRoot, type Root } from 'react-dom/client'
 import type { EditorView } from '@tiptap/pm/view'
 import { NodeSelection } from '@tiptap/pm/state'
@@ -277,7 +278,7 @@ function alongRow(one: Held, piece: Piece): Aim | null | undefined {
   const side = x < box.left + box.width / 2 ? 'left' : 'right'
   // Where it already stands: its own column, or the side of a neighbour that touches it.
   if (at === mine || (side === 'left' && at === mine + 1) || (side === 'right' && at === mine - 1)) return null
-  return { kind: 'beside', beside: { kind: 'column', pos, side }, box: { top: box.top, left: box.left, height: box.height, width: box.width }, lean: el, words: `Move here, ${boxes.length} side by side`, refused: false, key: `beside:${pos}:${side}`, holds: `beside:${pos}` }
+  return { kind: 'beside', beside: { kind: 'column', pos, side }, box: { top: box.top, left: box.left, height: box.height, width: box.width }, lean: el, words: `Move here, ${num(boxes.length)} side by side`, refused: false, key: `beside:${pos}:${side}`, holds: `beside:${pos}` }
 }
 
 /** What letting go here would do, read off the blocks as they lay at the lift: so the room never chases itself. */

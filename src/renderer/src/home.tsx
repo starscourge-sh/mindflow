@@ -1,3 +1,4 @@
+import { ROW_TILE, tileTint } from './components/haligtree/row-shape'
 import { ArchiveView } from './components/haligtree/archive-view'
 import { usePaintingsAhead } from './components/haligtree/scenery'
 import { movedOn } from '@/lib/to-bin'
@@ -701,7 +702,10 @@ function SideWidth({ onWidth }: { onWidth: (px: number) => void }): React.JSX.El
     event.preventDefault()
     const left = side.getBoundingClientRect().left
     let last = side.getBoundingClientRect().width
-    const fit = (x: number): number => Math.round(Math.min(Math.max(x - left, 224), Math.max(224, Math.min(480, window.innerWidth * 0.4))))
+    // Where on the grip it was taken, kept: the edge moves with the pointer, never snapping to it as the drag starts
+    // (taken 6px inside the grip, the sidebar jumped 6px narrower at the first move).
+    const held = event.clientX - (left + last)
+    const fit = (x: number): number => Math.round(Math.min(Math.max(x - held - left, 224), Math.max(224, Math.min(480, window.innerWidth * 0.4))))
     const root = document.documentElement
     root.setAttribute('data-resizing', '')
     // Heard on the window, so the hand let go anywhere, or a move with no button held (a release the window never
@@ -3129,7 +3133,7 @@ export function Home(): React.JSX.Element {
               if (headless) return (
                 <RowMenu key={section.id} list items={spaceMenu}>
                   <div data-side-tab-tree={section.id} data-side-view={writingAsList ? 'list' : 'tree'} data-menu-room data-writing-drop="" data-keep-drop="none" data-row-drop={TOP_DROP} aria-label={`${section.label}: its folders and pages`}
-                    className="flex min-h-24 flex-1 flex-col rounded-md pb-6 transition-colors duration-80 data-[drop-hot]:bg-accent/40 data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_10%,transparent)]">
+                    className={`flex min-h-24 flex-1 flex-col rounded-md ${writingAsList ? '' : 'pb-6'} transition-colors duration-80 data-[drop-hot]:bg-accent/40 data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_10%,transparent)]`}>
                     {/* Notes first's "List": Writing's own list in the sidebar's place, its rows, groups, Display and filters
                         (items-view.tsx `sidebar`), in a pane of its own so the page's list keeps the keys. */}
                     {writingAsList ? (
@@ -3382,6 +3386,7 @@ export function Home(): React.JSX.Element {
               const pinsOpen = !!tab || pinsFold
               const recentOpen = !!tab || recentFold
               const favoritesDrawn = pinsDrawn && !quiet && (pins.length > 0 || layouts.length > 0 || powersPin)
+              const pinsListed = writingAsList && !narrow && !tab
               // Favorites' place while a note is carried and Favorites shows nothing yet (split-drop.tsx sets data-split-pin for
               // what it takes): a row's room opening, the well in it. Closed, it takes no room. Shown, Favorites' heading is the well.
               // Not carrying, both wells are hidden outright, not only faded: a faded well still sat over the heading as a tinted
@@ -3410,7 +3415,10 @@ export function Home(): React.JSX.Element {
                     {!narrow && <div className="pointer-events-none invisible absolute inset-x-0 -top-0.5 bottom-0 opacity-0 transition-[opacity,visibility] duration-150 motion-reduce:transition-none [html[data-split-pin]_&]:visible [html[data-split-pin]_&]:opacity-100"><DropWell icon={<Bookmark />} words="Add to Favorites" className="my-0 h-full" /></div>}
                   </div>
                 )}
-                <Unfold open={pinsOpen || narrow}><Branches bare={narrow || !!tab} className={`flex flex-col gap-px ${narrow || tab ? '' : 'ml-5'}`}>{[
+                {/* In the List look, Favorites is one of the List's groups: its heading over rows drawn as the List draws its pages, a
+                    tile, the name and what it is, never a tree of small rows above a list of large ones (the owner, 16 Dec:
+                    "maybe favorites should have its variant for this be a group"). */}
+                <Unfold open={pinsOpen || narrow}><Branches bare={narrow || !!tab || pinsListed} className={`flex flex-col gap-px ${narrow || tab ? '' : pinsListed ? '-mx-2' : 'ml-5'}`}>{[
                   // "What Haligtree can do", in Favorites for a newcomer until they take it out (Settings' powersPinned).
                   ...(powersPin ? [(
                     <RowMenu key="powers-pin" items={[
@@ -3421,10 +3429,13 @@ export function Home(): React.JSX.Element {
                       <span className="flex min-w-0">
                         <Tip label={narrow ? `What ${APP_NAME} can do` : ''}>
                           <button type="button" data-side-row data-powers-pin aria-current={light === 'place:powers' ? 'page' : undefined} onClick={() => (chime('page'), setView({ id: 'powers' }))}
-                            className={`flex min-w-0 items-center gap-2.5 ${light === 'place:powers' ? 'text-foreground' : 'text-(--mf-muted-strong)'} ${narrow ? NARROW_ICON : 'flex-1 rounded-md px-2 py-1.5'}`}>
+                            data-pin-listed={pinsListed || undefined}
+                            className={`flex min-w-0 ${pinsListed ? 'items-start gap-3 py-2 hover:bg-accent/60' : 'items-center gap-2.5 py-1.5'} ${light === 'place:powers' ? 'text-foreground' : 'text-(--mf-muted-strong)'} ${narrow ? NARROW_ICON : 'flex-1 rounded-md px-2'}`}>
                             {/* The same icon as every place: its emoji under "Icons: Emoji", one colour with "Coloured icons" off. */}
-                            <PlaceIcon place={PLACES.find((one) => one.id === 'powers')!} full />
-                            {!narrow && <Weighted on={light === 'place:powers'} className="min-w-0 flex-1 truncate text-left">What {APP_NAME} can do</Weighted>}
+                            {pinsListed ? <span data-row-mark="" className={ROW_TILE} style={tileTint()}><PlaceIcon place={PLACES.find((one) => one.id === 'powers')!} full /></span> : <PlaceIcon place={PLACES.find((one) => one.id === 'powers')!} full />}
+                            {!narrow && (pinsListed
+                              ? <span className="min-w-0 flex-1 text-left"><Weighted on={light === 'place:powers'} className="block truncate text-foreground">What {APP_NAME} can do</Weighted><span className="block truncate text-meta text-muted-foreground">A tour of the app</span></span>
+                              : <Weighted on={light === 'place:powers'} className="min-w-0 flex-1 truncate text-left">What {APP_NAME} can do</Weighted>)}
                           </button>
                         </Tip>
                       </span>
@@ -3461,10 +3472,15 @@ export function Home(): React.JSX.Element {
                         onClick={() => (open(pin.type, pin.id), (openedFrom.current = { id: pin.id, where: 'pin' }))}
                         // ⌫ takes it out of Favorites, as the menu's line does.
                         onKeyDown={(event) => onRemoveKey(event, menu(), 'Remove from Favorites')}
-                        className={`flex min-w-0 items-start gap-2.5 ${light === `pin:${pin.id}` ? 'text-foreground' : 'text-(--mf-muted-strong)'} ${narrow ? `${NARROW_ICON} items-center` : 'flex-1 rounded-md px-2 py-1.5'}`}
+                        data-pin-listed={pinsListed || undefined}
+                        className={`flex min-w-0 items-start ${pinsListed ? 'gap-3' : 'gap-2.5'} ${light === `pin:${pin.id}` ? 'text-foreground' : 'text-(--mf-muted-strong)'} ${narrow ? `${NARROW_ICON} items-center` : `flex-1 rounded-md px-2 ${pinsListed ? 'py-2 hover:bg-accent/60' : 'py-1.5'}`}`}
                       >
-                        {narrow ? <RailPin title={pin.title} kind={kind} /> : <span className="flex h-[1lh] shrink-0 items-center"><kind.icon className="size-4 shrink-0" style={{ color: kind.tint }} /></span>}
-                        {!narrow && <Weighted on={light === `pin:${pin.id}`} className="private-text min-w-0 flex-1 text-left truncate">{taskName(pin.title).text || 'New note'}</Weighted>}
+                        {narrow ? <RailPin title={pin.title} kind={kind} /> : pinsListed
+                          ? <span data-row-mark="" className={ROW_TILE} style={tileTint(kind.tint)}><kind.icon className="size-4 shrink-0" style={{ color: kind.tint }} /></span>
+                          : <span className="flex h-[1lh] shrink-0 items-center"><kind.icon className="size-4 shrink-0" style={{ color: kind.tint }} /></span>}
+                        {!narrow && (pinsListed
+                          ? <span className="min-w-0 flex-1 text-left"><Weighted on={light === `pin:${pin.id}`} className="private-text block truncate text-foreground">{taskName(pin.title).text || 'New note'}</Weighted><span className="block truncate text-meta text-muted-foreground">{pin.type === 'article' ? 'Page' : kind.label}</span></span>
+                          : <Weighted on={light === `pin:${pin.id}`} className="private-text min-w-0 flex-1 text-left truncate">{taskName(pin.title).text || 'New note'}</Weighted>)}
                       </button>
                       </Tip>
                       </span>

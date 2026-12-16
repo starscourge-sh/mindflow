@@ -1,3 +1,4 @@
+import { PaneContext } from '@/lib/split'
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { askFolder } from '@/lib/folders'
 import { small } from '@/lib/small-picture'
@@ -163,6 +164,7 @@ export function GroupedList({ bundles, ordered, preview, onDrop, picked, onLetGo
   estimate: number
   className?: string
 }): React.JSX.Element {
+  const inSidebar = useContext(PaneContext) === 'sidebar'
   const sensors = useSensors(useSensor(RowSensor, { activationConstraint: { distance: 5 } }))
   const [carried, setCarried] = useState<string | null>(null)
   // A group carried is folded while it is in the hand: one card, its row, and what it holds goes with it, so the room
@@ -572,7 +574,8 @@ export function GroupedList({ bundles, ordered, preview, onDrop, picked, onLetGo
       </Overlay>
       {/* What carrying a row does here, said once at the list's foot in the app's quiet line (as Goals says it), never a
           row of its own between a folder and the dated rows (the owner, 26 Nov). A tip about moving rows needs rows to move. */}
-      {(hint || ordered) && <div className="list-edge"><OnceHint {...(hint ?? OWN_ORDER)} when={keys.length > 1} plain seenOnShow /></div>}
+      {/* Never in the sidebar's List: a page's hint there was a tall blank card, its words in the page's ink on the sidebar's paper (the owner, 16 Dec). */}
+      {(hint || ordered) && !inSidebar && <div className="list-edge"><OnceHint {...(hint ?? OWN_ORDER)} when={keys.length > 1} plain seenOnShow /></div>}
     </DndContext>
   )
 }
@@ -687,9 +690,11 @@ export function FolderMark({ icon, color, className, empty = false, open = false
       {/* Down a touch: the tab makes the picture top-heavy, so centred by its box it read high in a tile (the owner, 8 Dec). */}
       <span data-folder-look="mac" className="absolute -inset-[14%] isolate translate-y-[2.5%]">
         <img alt="" draggable={false} src={open ? (empty ? openEmpty : openFull) : empty ? closedEmpty : closedFull}
-          className="size-full object-contain" style={color ? { mixBlendMode: 'luminosity' } : undefined} />
+          data-folder-tinted={color ? undefined : ''} className="size-full object-contain" style={color ? { mixBlendMode: 'luminosity' } : undefined} />
         {/* A folder with a colour of its own: the picture's light and shade over its colour, in the folder's shape. */}
         {color && <span aria-hidden className="absolute inset-0 -z-10" style={{ background: ink, maskImage: `url(${open ? (empty ? openEmpty : openFull) : empty ? closedEmpty : closedFull})`, maskSize: 'contain', maskRepeat: 'no-repeat', maskPosition: 'center' }} />}
+        {/* No colour of its own: the theme's, toned down, unless Settings › Appearance › Folders says the Mac's blue. */}
+        {!color && <span aria-hidden data-folder-theme-ink="" className="absolute inset-0 -z-10" style={{ background: 'color-mix(in oklab, var(--primary) 72%, var(--muted-foreground))', maskImage: `url(${open ? (empty ? openEmpty : openFull) : empty ? closedEmpty : closedFull})`, maskSize: 'contain', maskRepeat: 'no-repeat', maskPosition: 'center' }} />}
       </span>
       {(open ? <FolderOpenLine data-folder-look="outline" strokeWidth={1.6} className="absolute top-1/2 left-1/2 size-[130%] -translate-x-1/2 -translate-y-1/2" style={{ color: color ? ink : 'var(--muted-foreground)' }} /> : <FolderLine data-folder-look="outline" strokeWidth={1.6} className="absolute top-1/2 left-1/2 size-[130%] -translate-x-1/2 -translate-y-1/2" style={{ color: color ? ink : 'var(--muted-foreground)' }} />)}
       <svg data-folder-mark="" data-folder-look="drawn" viewBox="0 0 28 22" className="absolute inset-0 size-full overflow-visible" style={own}>

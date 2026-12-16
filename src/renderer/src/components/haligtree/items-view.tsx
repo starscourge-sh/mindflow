@@ -978,7 +978,9 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
           {/* The menu's trigger is the list's own space: round the context's provider, which draws nothing, a right
               click on the empty space found nothing to open on. */}
           <RowMenu list items={listMenu}>
-          <div data-list-space="" className="min-h-full pb-24">
+          {/* In the sidebar the room left under the list, never a sidebar's height more under its last row: that let the
+              List scroll far past its end, the ↓ saying more was below (the owner, 16 Dec: "why can i scroll that far?"). */}
+          <div data-list-space="" className={sidebar ? 'flex-1 pb-6' : 'min-h-full pb-24'}>
           <NoteList groups={entries} density={density} table="nuggets" selected={sidebar ? sidebar.lit : spread ? peek ?? undefined : coming ?? open?.id} cursor={cursor} onCursor={setCursor} chosen={chosen}
             onPick={pickRow}
             picking={picking} onMove={view.sort === 'manual' ? onMove : undefined} after={glossAfter} columns={questionsOnly && density === 'compact'} className={spread ? 'list-edge my-3' : 'list-edge my-2'}
@@ -1346,6 +1348,14 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
             {[...(item.prompt ?? '').matchAll(/!\[[^\]]*\]\(([^)\s]+)\)/g)].map((one) => (
               <img key={one[1]} src={one[1]} alt="" className="max-h-[55vh] w-auto max-w-full rounded-lg" />
             ))}
+          </div>
+        )}
+        {/* Any other card: its question over its answer, as Review asks it. The answer alone read as a stray line of yours
+            (the owner, 16 Dec: "how is this a gem?"). The app's words, set apart: Review's sign and a quiet label. */}
+        {item.prompt && !(item.tier === 'deck' && /!\[[^\]]*\]\([^)]+\)/.test(item.prompt)) && !item.lineOf && (
+          <div data-card-question data-app-meta className="note-column mb-3 flex shrink-0 items-baseline gap-2">
+            <span className="inline-flex shrink-0 items-center gap-1 text-meta text-muted-foreground"><Brain className="size-3.5 translate-y-0.5" />Asks</span>
+            <p className="text-body font-medium text-foreground">{item.prompt.replace(/\s+/g, ' ').trim()}</p>
           </div>
         )}
         {past ? (

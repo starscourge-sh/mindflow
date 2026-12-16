@@ -46,6 +46,9 @@ export function rank(item: Findable, query: string): number | null {
   if (item.keywords?.some((word) => startsWords(typed, word))) return 4
   if (item.hint && (plain(item.hint).startsWith(term) || startsWords(typed, item.hint))) return 5
   if (startsWords(typed, item.group)) return 6
+  // The words found across the name and its keywords together: `embed a note` is "Sync a note here" (its old name), its
+  // keyword embed and the name's a note.
+  if (startsWords(typed, [item.title, ...(item.keywords ?? [])].join(' '))) return 6.5
   // A slip of the keys still finds it, after everything spelt right.
   if ([item.title, ...(item.keywords ?? [])].some((text) => nearWords(typed, text))) return 7
   return null

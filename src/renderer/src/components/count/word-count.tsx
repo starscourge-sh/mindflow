@@ -435,8 +435,10 @@ function useVimWord(editor: Editor | null): { word: string | null; on: boolean }
       const held = field?.isFocused ? field : editor
       const mode = held === editor ? vim?.mode : vimPluginKey.getState(held.state)?.mode
       // Only while this note holds the caret: a mode said under a page's writing that nobody is in read as the page
-      // having put the caret there on its own (the Week's page, 27 Nov: "Insert" under "This week in notes").
-      const next = !vim?.enabled || !held.isFocused || !mode ? null : mode === "insert" ? "Insert" : mode === "visual" || mode === "visualLine" ? "Visual" : "Normal"
+      // having put the caret there on its own (the Week's page, 27 Nov: "Insert" under "This week in notes"). Normal, the
+      // mode you rest in, says nothing: only Insert and Visual are told (the owner, 16 Dec: "hide the normal pill unless
+      // not in normal"); the caret's block says Normal.
+      const next = !vim?.enabled || !held.isFocused || !mode ? null : mode === "insert" ? "Insert" : mode === "visual" || mode === "visualLine" ? "Visual" : null
       setWord((was) => (was === next ? was : next))
       setOn(!!vim?.enabled)
     }

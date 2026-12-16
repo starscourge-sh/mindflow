@@ -212,6 +212,18 @@ Total, 131 items not marked done below: 89 fixed (67.9%), 15 partly (11.5%), 9 o
 - [ ] The folder's right-click menu: “Rename…” and “Change icon…” wear the same pencil.
 - [ ] The margin source beside a quote repeats its “said by” line, unlabelled (the owner: "ive never really understood how this appears here"); explained, nothing changed.
 
+## 16 Dec, afternoon (the owner's words)
+- [ ] "why can i scroll that far?" / "notice something" (the sidebar's ↓ with nothing below): the List's empty room was a sidebar tall under its last row.
+- [ ] "its even horizontally scrolling?": the sidebar List scrolls sideways.
+- [ ] "is there a reason [↓] is not centered in the content. is this a widespread issue": the ↓ centred on the scroller, not its column (Settings beside "Settings on this page").
+- [ ] "a brief moment where the bottom content snaps in and out" (Settings › Import and backups): “Measuring…” grew into its figure and wrapped the next button.
+- [ ] "most people will not understand which is the page im looking for here" (Continue reading, "42 62 / 423"): the book's page, then a share, never two page numbers.
+- [ ] "maybe favorites should have its variant for this be a group": Favorites in the List look drawn as one of its groups.
+- [ ] Twigs: a page's twig was 3.5px (all curve, no stroke) after "still too long"; set to about 8px.
+- [x] "wtf is this garbage" (Settings › Your book's little cover): its mark instead (16 Dec, 43849cabc).
+- [ ] "would be supper cool if i could drag an drop stickers like i can normal images, moving or even opt+move, from one split to another": a sticker carried to the other split's note moves there; with ⌥ it is copied.
+- [ ] "none of these are working" (the picture's bar: Size, Align and the rest, on the Matrix engraving): being traced.
+
 ## 14 Dec, evening (the owner's words, and what the frames showed)
 - [x] Sandbox notice's “Got it” drawn as an empty box on the sidebar (screenshot #5810): a word in the notice's ink now (14 Dec).
 - [x] "subject : / date :" head: "this is ugly, remove it" (#5812): the Subject and date look removed (14 Dec).

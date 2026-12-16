@@ -20,7 +20,7 @@ import { GAP, strip as stripOf } from "@/lib/stroke-places"
 import { useStill } from "@/lib/motion"
 import { pdfCover } from "./pdf-cover"
 import { drawnPage, pageImage } from "./pdf-peek"
-import { useDarkPages, usePageStripSeeks, usePaperPages } from "./paper"
+import { useDarkPages, usePaperPages } from "./paper"
 import { ribbonInk } from "./ribbon"
 import type { Hue } from "@/lib/books"
 
@@ -236,7 +236,8 @@ function PageStrip({ src, name, pages, page, ribbon, cited, marks, onPage, chapt
   const count = row.count
   // Turned off (here, or in the reader's View menu): the strip then only shows, it does not seek (paper.ts), and its
   // strokes no longer stand up under the pointer, a cue that would promise a page it will not open.
-  const [seeks, setSeeks] = usePageStripSeeks()
+  // Pointed at, a stroke always shows its page: the switch the owner asked for is the cover's (paper.ts useCoverPages).
+  const seeks = true
   const still = useRef<HTMLDivElement>(null)
   useSwell(seeks ? strip : still, () => row.step / z)
   const calm = useStill()
@@ -318,14 +319,9 @@ function PageStrip({ src, name, pages, page, ribbon, cited, marks, onPage, chapt
           <button type="button" className="book-bar-ribbon-go" data-book-ribbon-go title="Go to the ribbon  ⇧⌘D" onClick={() => (chime("open"), ribbon.go())}>Go to it</button>
         </p>
       )}
-      {/* The switch sits where the strip is (the owner, 8 Dec: "a toggle for those that want to disable the pdf seeking"); the reader's View menu keeps the same one. */}
       <StrokeRule>
         {/* An EPUB's notes link to its pages, which a strip of chapters does not place: only its highlights stand taller. */}
         {chapters ? "Taller strokes hold highlights" : "Taller strokes hold highlights and notes"}{seeks ? "; pinch to look closer" : ""}
-        {" · "}
-        <button type="button" data-strip-seeks-switch aria-pressed={seeks} onClick={() => (chime("tap"), setSeeks(!seeks))} className="cursor-pointer text-foreground underline decoration-foreground/30 underline-offset-2 hover:decoration-foreground">
-          {seeks ? "Turn off pointing to see a page" : "Turn on pointing to see a page"}
-        </button>
       </StrokeRule>
       <div ref={strip} className="book-bar-strip relative" data-swipe-own data-zoom-band={0} data-book-zoom={Math.round(z * 100) / 100} onDoubleClick={whole}>
         {width > 0 && pages > 0 && (

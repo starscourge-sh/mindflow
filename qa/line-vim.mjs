@@ -127,16 +127,21 @@ try {
     const gutter = [...document.querySelectorAll('.mf-line')].some((one) => { const b = one.getBoundingClientRect(); return b.width && b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top })
     return { text: chip.textContent, shown, on, gutter, at: [Math.round(r.left), Math.round(r.top)], side: chip.getAttribute('data-aside') }
   }, LONG)
+  // In Normal, the mode you rest in, no word is shown (the owner, 16 Dec: "hide the normal pill unless not in normal").
+  const resting = await chipAt()
+  check('Vim on, in Normal: no mode word is shown at the note\'s foot', !resting || !resting.shown || !/Normal/.test(resting.text), JSON.stringify(resting))
+  await h.keyboard.press('i'); await h.waitForTimeout(300)
   for (const [w, hgt, name] of [[1300, 860, 'wide'], [760, 700, 'narrow']]) {
     await c.size(w, hgt)
     for (const tone of ['light', 'dark']) {
       await c.look(tone); await h.waitForTimeout(500)
       const chip = await chipAt()
       const roomy = name === 'wide'
-      check(`Vim on, ${name} and ${tone}: in a long note's middle, "Normal" stays ${roomy ? 'in sight beside the words' : 'off the words'}, never on a letter`,
-        !!chip && /Normal/.test(chip.text) && (!chip.shown || (!chip.on && !chip.gutter)) && (!roomy || chip.shown), JSON.stringify(chip))
+      check(`Vim on, ${name} and ${tone}: in a long note's middle, "Insert" stays ${roomy ? 'in sight beside the words' : 'off the words'}, never on a letter`,
+        !!chip && /Insert/.test(chip.text) && (!chip.shown || (!chip.on && !chip.gutter)) && (!roomy || chip.shown), JSON.stringify(chip))
     }
   }
+  await h.keyboard.press('Escape')
   await c.look('light'); await c.size(1300, 860)
 
   // A word typed with a pause in it (a thought, or a busy Mac: "zeb" was left behind, 13 Dec gate): one u takes the

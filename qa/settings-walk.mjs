@@ -614,7 +614,7 @@ try {
   await pickSidebarLook('notes')
   await h.keyboard.press('Escape'); await wait(600)
   const notesTree = await h.evaluate(() => [...document.querySelectorAll('[data-side-tab-tree="articles"] button')].filter((one) => one.getBoundingClientRect().height > 0).length)
-  check('…"Notes first" picked in Settings: Writing\'s pages, in its list, are the sidebar', notesTree > 0 && (await h.locator('[data-side-tab-tree="articles"][data-side-view="list"]').count()) === 1, `${notesTree} rows in Writing's list`)
+  check('…"Notes first" picked in Settings: Writing\'s folders and pages, as its tree, are the sidebar', notesTree > 0 && (await h.locator('[data-side-tab-tree="articles"][data-side-view="tree"]').count()) === 1, `${notesTree} rows in Writing's tree`)
   await pickSidebarLook('haligtree')
   await h.keyboard.press('Escape')
   const writingBack = await until(() => writingRow().isVisible(), 4000)
@@ -627,7 +627,15 @@ try {
 
   // ── Import and backups: unused files ──
   await openSettings()
-  await section('Import and backups')
+  await h.locator('[data-section="Import and backups"]').first().click(); await wait(80)
+  // Its figures read in late move nothing: “Measuring…” widened into “saves about 252 MB” and put the next button on a
+  // new line, the rows under it jumping down (the owner, 16 Dec).
+  const freeAt = async () => h.evaluate(() => document.querySelector('[data-free-space]')?.getBoundingClientRect().height ?? -1)
+  const freeFirst = await freeAt(); await wait(2500); const freeLater = await freeAt()
+  check('Import and backups: the Free up space buttons keep their height as their figures come in', freeFirst > 0 && Math.abs(freeFirst - freeLater) < 1, `${freeFirst} → ${freeLater}`)
+  // The ↓ stands under the settings' column, not the column and the list of sections beside it (the owner, 16 Dec).
+  const downAt = await h.evaluate(() => { const col = document.querySelector('[data-settings-column]'); const down = col?.closest('section')?.querySelector('[data-more-below] > *'); if (!down || !col) return null; const d = down.getBoundingClientRect(); const c = col.getBoundingClientRect(); return Math.round((d.left + d.width / 2) - (c.left + c.width / 2)) })
+  check('…its ↓ is centred on the settings, not on the page beside them', downAt === null || Math.abs(downAt) <= 2, String(downAt))
   await row('Free up space').locator('button', { hasText: 'Find unused files' }).first().click()
   const unused = await until(() => shown('[role="dialog"][aria-label="Unused pictures and files"]'))
   await wait(1500)
@@ -766,6 +774,14 @@ try {
   check('…Page width\'s pictures: Narrow, Wide and Full each clearly wider than the one before (by 18% of the little page or more; by eye they were 56, 78, 94)',
     pageWidths.length === 3 && pageWidths.every((one) => one !== null) && pageWidths[1] - pageWidths[0] >= 18 && pageWidths[2] - pageWidths[1] >= 18, JSON.stringify(pageWidths))
   check('Settings: every tile picker\'s picture stands in the middle of its tile, within 2 px', pickers > 10 && offCentre.length === 0, `${pickers} pickers; ${offCentre.length} off: ${offCentre.join(' | ')}`)
+  // The switch for looking through a book by pointing at its cover is in Settings, and turns that off (the owner, 16 Dec:
+  // it "was for seeking through the thumbnails themselves", not the strip in a book's panel).
+  await section('Appearance')
+  const coverSwitch = h.locator('[data-cover-pages-switch]').first()
+  await coverSwitch.scrollIntoViewIfNeeded(); await coverSwitch.click(); await wait(300)
+  const coverOff = await h.evaluate(() => localStorage.getItem('pdf-strip-seeks'))
+  await coverSwitch.click(); await wait(300)
+  check('Appearance: “Pages under a book\'s cover” turns looking through a cover off and on', coverOff === '0' && (await h.evaluate(() => localStorage.getItem('pdf-strip-seeks'))) === '1', String(coverOff))
   check('…and no row of tiles ends with one alone, at any width', pickers > 10 && lone.length === 0, `${lone.length}: ${lone.join(' | ')}`)
 
   check('no page errors along the way', c.errors.filter((one) => one.includes('PAGEERROR')).length === 0, c.errors.join(' | ').slice(0, 300))

@@ -115,13 +115,17 @@ export function ScanLine({ src, doc, onRead }: { src: string; doc: PDFDocumentPr
 export function ScanDetail({ src, doc, onRead }: { src: string; doc: PDFDocumentProxy | null; onRead: () => void }): React.JSX.Element | null {
   const state = useReadState(src)
   const [scanned, setScanned] = useState(false)
+  // Pressed: the orb at once, before the first page's news comes from the reader (it said nothing until it was done, the
+  // owner, 16 Dec: "clicked but no feedack? untill all of a sudden?").
+  const [asked, setAsked] = useState(false)
   useEffect(() => {
     let live = true
     if (doc) void isScanned(doc).then((yes) => live && setScanned(yes)).catch(() => {})
     return () => void (live = false)
   }, [doc])
   if (!state) return null
-  if ("reading" in state) return <p data-pdf-scan-detail className="mt-3 text-meta"><Orb label={`Reading page ${num(state.reading.page)} of ${num(state.reading.of)}…`} /></p>
+  if ("reading" in state) return <p data-pdf-scan-detail className="mt-3 text-meta"><Orb label={state.reading.page ? `Reading page ${num(state.reading.page)} of ${num(state.reading.of)}…` : "Reading the pages…"} /></p>
+  if (asked && !state.read) return <p data-pdf-scan-detail className="mt-3 text-meta"><Orb label="Reading the pages…" /></p>
   if (state.read)
     return (
       <p data-pdf-scan-detail className="mt-3 grid grid-cols-[auto_1fr] items-start gap-x-2 gap-y-1 text-meta text-muted-foreground">
@@ -136,7 +140,7 @@ export function ScanDetail({ src, doc, onRead }: { src: string; doc: PDFDocument
     <p data-pdf-scan-detail className="mt-3 grid grid-cols-[auto_1fr] items-start gap-x-2 gap-y-1 text-meta text-muted-foreground">
       <ScanText className="mt-0.5 size-3.5 shrink-0" aria-hidden />
       <span>A scan: its pages are photos.</span>
-      <button type="button" className="col-start-2 justify-self-start cursor-pointer rounded-sm font-medium text-(--mf-muted-strong) hover:text-foreground hover:underline active:scale-[0.97]" onClick={() => void readPages(src)}>Read the text on these pages</button>
+      <button type="button" className="col-start-2 justify-self-start cursor-pointer rounded-sm font-medium text-(--mf-muted-strong) hover:text-foreground hover:underline active:scale-[0.97]" onClick={() => (chime("tap"), setAsked(true), void readPages(src).then((ok) => ok || setAsked(false), () => setAsked(false)))}>Read the text on these pages</button>
     </p>
   )
 }

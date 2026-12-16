@@ -161,7 +161,7 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     const barName = await h.evaluate(() => document.querySelector('[data-top-title]')?.textContent?.trim() ?? null)
     if (barName) check(`Settings in front (“${title}”): the bar over it names no note`, false, barName)
     else if (!settingsBarSeen) { settingsBarSeen = true; check('Settings in front: the bar over it names no note', true) }
-    const row = h.locator(`[data-setting-title="${title}"]`).first()
+    const row = h.locator(`[data-setting-title^="${title}"]`).first()
     await row.scrollIntoViewIfNeeded()
     await act(row)
     await wait(400)

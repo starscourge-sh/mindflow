@@ -374,17 +374,20 @@ export async function seedSandbox(read: Read): Promise<SeedCounts> {
   // A card with a history: reviewed three times over three weeks, due again today.
   const schwarzschild = await call<string>('gem:from', 'How small a mass must be squeezed to become a black hole. For Earth, about 9 mm: a marble. #astrophysics', {})
   await call('item:save', schwarzschild, { title: 'What is a Schwarzschild radius?', prompt: 'What is a Schwarzschild radius?' })
+  await call('item:tier', schwarzschild, 'card')
   for (const grade of [3, 3, 4]) await call('review:grade', schwarzschild, grade, 6000)
   gems++
 
-  // A film card, new this week, waiting in Review today.
+  // A film card, new this week, waiting in Review today: a study card, in Review only (cards in your own words are not gems).
   const redPill = await call<string>('gem:from', 'The red. He wakes up in a pod, and the comfortable lie is gone for good. Cypher later wants it back: ignorance is bliss. #film', {})
   await call('item:save', redPill, { title: 'Red pill or blue pill?', prompt: 'Red pill or blue pill: which one does Neo take, and what does it cost him?' })
+  await call('item:tier', redPill, 'card')
   gems++
 
   // Missed four times: Review offered to rewrite it, split it or pause it, and it waits on the Struggling shelf.
   const lagrange = await call<string>('gem:from', 'Five points where a small body can sit still between two large ones, held there by both pulls and its orbit. The Webb telescope sits at L2, a million miles beyond the Earth. #astrophysics', {})
   await call('item:save', lagrange, { title: 'Lagrange points', prompt: 'What are the Lagrange points, how many are there, and which one does Webb use?' })
+  await call('item:tier', lagrange, 'card')
   for (const grade of [3, 1, 1, 1, 1, 2]) await call('review:grade', lagrange, grade, 9000)
   gems++
 
@@ -2510,6 +2513,9 @@ By the way, I wanted to find out who painted it, and nobody knows. It was given 
     const id = await call<string>('gem:from', `${answer}\n\n#${tag}`, {})
     cardId[prompt] = id
     await call('item:save', id, { title: prompt.includes('_____') ? answer : prompt, prompt })
+    // A study card in your own words lives in Review, never Gems: a lone answer there read as a stray line (the owner,
+    // 16 Dec: "how is this a gem?").
+    await call('item:tier', id, 'card')
     gems++
     laterAges.push({ createdAt: at(-made, '21:00'), gemId: id })
     const gaps = reviewed ? DECK_GAPS.filter((gap) => gap < made) : []

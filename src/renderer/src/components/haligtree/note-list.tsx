@@ -391,10 +391,18 @@ export function NoteList({
   // island holding it unfolds. Once for each, so scrolling away stays put. A
   // long list's rows not drawn yet are found by the keyboard's row (VirtualList).
   const placed = useRef<string | undefined>(undefined)
+  const asked = useRef<string | undefined>(undefined)
   useEffect(() => {
     if (!selected || placed.current === selected) return
     const row = box.current?.querySelector(`[data-id="${CSS.escape(selected)}"]`)
-    if (row) (placed.current = selected, showRow(row))
+    if (row) return void ((placed.current = selected), showRow(row))
+    // Not drawn yet, far down a long list: the list is asked to draw it (VirtualList hears haligtree:show-row), and the
+    // next draw finds it. A note opened from elsewhere (a picture in Files) left its row out of sight (the owner, 16 Dec:
+    // "why on earth is the image in the list not revealed too?").
+    if (asked.current !== selected && box.current && groups.some(([, list]) => list.some((one) => one.id === selected))) {
+      asked.current = selected
+      box.current.dispatchEvent(new CustomEvent('haligtree:show-row', { detail: selected, bubbles: true }))
+    }
   })
   // One light over the rows, gliding to the nearest, so the gap between two never goes dark (glide.tsx). Tiles keep their ring.
   // About half the open row's light, so the one open never looks like a second row pointed at.

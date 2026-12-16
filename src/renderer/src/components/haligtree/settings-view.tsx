@@ -85,6 +85,8 @@ import { RECORDING_KINDS, recordAll } from '@/lib/recordings'
 import { SANDBOX, enterSandbox, leaveSandbox, startSandboxOver } from '@/lib/sandbox'
 import { HoldButton } from './hold-button'
 import { SiteBlockField, openAutomation, useBlockRefused } from './site-block-field'
+import { useCoverPages } from '@/components/pdf/paper'
+import { FolderMark } from './kept-groups'
 import { HUES, askBook, askCards, bookCardNow, bookCardOf, deleteBook, moveBook, newBook, renameBook, switchBook, useShelf, type Book } from '@/lib/books'
 import { SortableList, SortableRow } from './sortable'
 import { BookMark, bookMenu } from './books'
@@ -833,6 +835,17 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <Switch checked={settings.thumbnails !== false} onCheckedChange={(thumbnails) => set({ thumbnails })} />
           </Setting>
           <Setting title="Covers" note="What a note with no picture of its own wears on its card and tile. A row shows its kind, its site or its source instead." more="Each is tinted to the note's colour." keywords="covers cover drawings paper sketch gradients tiles thumbnails grid cards placeholder folder grain" below={<CoverChoice settings={settings} set={set} />} />
+          {/* Folders with no colour of their own: the theme's colour or the Mac's blue (the owner, 16 Dec). Each tile shows its own
+              (data-folder-tint on the sample overrides the page's). */}
+          <Setting title="Folders" note="The colour of a folder you have not coloured yourself." keywords="folder folders colour color tint theme blue neutral mac finder icon"
+            below={<Choices label="Folders" options={[
+              { id: 'theme', label: 'Theme colour', show: <span data-folder-tint-sample="theme" className="flex items-center gap-2"><FolderMark icon={null} color={null} className="h-9 w-11" /><FolderMark icon={null} color={null} empty className="h-9 w-11" /></span>, said: 'Follows the theme' },
+              { id: 'neutral', label: 'Neutral', show: <span data-folder-tint-sample="neutral" className="flex items-center gap-2"><FolderMark icon={null} color={null} className="h-9 w-11" /><FolderMark icon={null} color={null} empty className="h-9 w-11" /></span>, said: 'The Mac’s blue' },
+            ]} on={(id) => id === (settings.folderTint === 'neutral' ? 'neutral' : 'theme')} pick={(folderTint) => set({ folderTint: folderTint as 'theme' | 'neutral' })} />} />
+          {/* The seeking the owner asked a switch for (8 Dec): a book's cover looked through as the pointer moves over it. */}
+          <Setting title="Pages under a book's cover" note="Move the pointer across a book's cover to look through its pages." keywords="pdf book cover thumbnail seek scrub pages pointing hover look through preview">
+            <CoverPagesSwitch />
+          </Setting>
           <Setting title="Torn edges" note="Every cover's tile torn round its edge, as if pulled from an old book." more="For whichever covers you choose. Off, the tiles are square." keywords="torn tear edges ragged covers tiles paper rough cut">
             <span data-torn-sample className="relative h-12 w-16"><GrainFill cover={PAINTED[3]} shade="none" deep={3} /></span>
             <Switch aria-label="Torn edges" checked={settings.coverTorn !== false} onCheckedChange={(coverTorn) => set({ coverTorn })} />
@@ -1453,7 +1466,9 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Free up space" note="Room your book takes that you can win back. Nothing is deleted outright: each goes to the Bin or can be put back."
             more="Saved pages' pictures: each leaves a quiet line in its place, and the page brings its pictures back the next time you read it online; a picture a note also uses stays. Make pictures smaller: pictures pasted before are kept as PNG, new ones as WebP, about a fifth the size; a backup is made first, and Undo puts the old ones back. Unused files: pictures and files no note points at any more and not added to Files, nor any old version or page; you see them first and keep any you like."
             keywords="free up space clear clean disk size saved pages pictures images reader web offline smaller webp png compress shrink unused files attachments trash bin"
-            below={<div data-free-space className="flex flex-wrap items-center gap-2 pt-1">
+            below={/* One way to a line: a figure read in late (“Measuring…” then “saves about 252 MB”) widened its button and put
+              the next on a new line, the rows under it jumping down (the owner, 16 Dec). */
+              <div data-free-space className="flex flex-col items-start gap-2 pt-1">
               <SavedPagePictures />
               <SmallerPictures />
               <Button variant="outline" size="sm" onClick={() => window.dispatchEvent(new CustomEvent('haligtree:unused'))}>Find unused files…</Button>
@@ -3064,7 +3079,8 @@ function SessionSounds({ chosen, pick }: { chosen: TickSound; pick: (sound: Tick
  * online. Pictures a note also uses stay; the rest go to the Bin.
  */
 function SavedPagePictures(): React.JSX.Element {
-  const [room, setRoom] = useState<{ pages: number; pictures: number; bytes: number } | null>(null)
+  // Unknown until read (undefined): “Measuring…”, never “No saved pages’ pictures” before it is known.
+  const [room, setRoom] = useState<{ pages: number; pictures: number; bytes: number } | null | undefined>(undefined)
   const [clearing, setClearing] = useState(false)
   const read = (): void => void call<{ pages: number; pictures: number; bytes: number }>('web:pictures').then(setRoom, () => setRoom(null))
   useEffect(read, [])
@@ -3080,7 +3096,7 @@ function SavedPagePictures(): React.JSX.Element {
   }
   return (
     <Button variant="outline" size="sm" disabled={!room?.pictures || clearing} onClick={() => void clear()}>
-      {clearing ? 'Clearing…' : room?.pictures ? `Clear saved pages’ pictures, ${mb(room.bytes)}` : 'No saved pages’ pictures'}
+      {clearing ? 'Clearing…' : room === undefined ? 'Measuring…' : room?.pictures ? `Clear saved pages’ pictures, ${mb(room.bytes)}` : 'No saved pages’ pictures'}
     </Button>
   )
 }
@@ -3090,6 +3106,12 @@ function SavedPagePictures(): React.JSX.Element {
  * turned now, only when asked. The row says first how many and about how much it saves; a backup is made before
  * anything changes, and the notice's Undo (or the row's “Put them back”) brings the PNGs back from it.
  */
+/** “Pages under a book's cover” (pdf/paper.ts): one switch for every book, kept on this Mac. */
+function CoverPagesSwitch(): React.JSX.Element {
+  const [on, setOn] = useCoverPages()
+  return <Switch aria-label="Pages under a book's cover" data-cover-pages-switch checked={on} onCheckedChange={(to) => (chime('tap'), setOn(to))} />
+}
+
 function SmallerPictures(): React.JSX.Element {
   const [room, setRoom] = useState<{ count: number; bytes: number; saves: number; undo: boolean } | null>(null)
   const [working, setWorking] = useState<'measuring' | 'turning' | 'undoing' | null>('measuring')

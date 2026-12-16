@@ -475,6 +475,9 @@ const DEFAULTS = {
   coverStyle: 'painted' as 'painted' | 'paper' | 'gradients',
   // Every cover's tile torn round its edge, in turns, whichever covers are chosen; off, square tiles.
   coverTorn: true,
+  // Folders with no colour of their own: the theme's colour, or the Mac's neutral blue (the owner, 16 Dec: "we should be
+  // able to tint the folders (default folders) to the theme", "lets keep the neutral look as an option").
+  folderTint: 'theme' as 'theme' | 'neutral',
   // Review's finish: satin metal, or paper (the card stock of "Add many at once") on every deck, panel and card.
   // Celebrations: a card on the rare milestones, playing something from this
   // folder (a GIF, a picture, a short clip). Empty is none: a grainy cover.

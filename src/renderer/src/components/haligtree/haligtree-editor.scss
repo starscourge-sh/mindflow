@@ -6256,6 +6256,8 @@ html[data-block-carry] .tiptap-toolbar[data-variant="floating"] {
 [data-day-write][data-day-write] .haligtree-editor-wrapper .tiptap.ProseMirror.haligtree-editor {
   line-height: var(--day-line);
   p:not(:first-child):not(td p):not(th p) { margin-top: 0; }
+  // Each paragraph's own line, too: a note's paragraph sets 1.6 of its size, under the 1.7 the rules are spaced at.
+  p:not(td p):not(th p) { line-height: var(--day-line); }
 }
 [data-day-write] .haligtree-editor-content {
   background: linear-gradient(to bottom, transparent calc(100% - 1px), color-mix(in oklab, var(--foreground) 8%, transparent) 0) 0 0.25rem / 100% var(--day-line) repeat-y;

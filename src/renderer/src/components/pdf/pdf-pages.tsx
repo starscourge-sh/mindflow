@@ -654,6 +654,11 @@ const GAP = 12
  * put it back whenever they change size (a pane gliding open, the rail coming in), so the place you read never drifts.
  */
 const places = new WeakMap<Element, { page: number; f: number }>()
+/**
+ * The same, kept by book: a book left (Home, ⌘[) and come back to is drawn anew in a new view, which knew no place, so it
+ * opened at page 1 and then leapt to where you were (the owner, 16 Dec: "the pdf page refreshes itself or reopens itself").
+ */
+const placesOfBook = new Map<string, { page: number; f: number }>()
 
 /**
  * The pages in `view` scrolled so `page` is at the top, and kept there as they change size. Kept the moment it is
@@ -845,19 +850,20 @@ export function PdfPages({
       if (sheet) {
         const r = sheet.getBoundingClientRect()
         places.set(view, { page: Number(sheet.dataset.page), f: (top - r.top) / r.height })
+        placesOfBook.set(src, { page: Number(sheet.dataset.page), f: (top - r.top) / r.height })
       }
     }
     view.addEventListener("scroll", note, { passive: true })
     return () => view.removeEventListener("scroll", note)
-  }, [scroller, laidOut])
+  }, [scroller, laidOut, src])
   useLayoutEffect(() => {
     const view = scroller?.current ?? box.current?.parentElement
-    const kept = view && places.get(view)
+    const kept = view && (places.get(view) ?? placesOfBook.get(src))
     const sheet = kept && box.current?.querySelector<HTMLElement>(`.pdf-page[data-page="${kept.page}"]`)
     if (!view || !kept || !sheet) return
     const r = sheet.getBoundingClientRect()
     view.scrollTop += r.top + kept.f * r.height - view.getBoundingClientRect().top
-  }, [scale, scroller])
+  }, [scale, scroller, src])
   // The room changed (a side panel opened or shut, the window sized): the pages are laid out at once at their new
   // size, then drawn from their old one and glide to it, round the top of the view, so they never jump. A zoom has
   // its own glide round the pointer (pdf-reader.tsx); the first fit has nothing to glide from.

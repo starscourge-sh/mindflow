@@ -22,6 +22,10 @@ function files(dir: string): string[] {
 
 /** A file and a piece of the line, and why its count is left as it is. */
 const ALLOWED: [file: string, bit: string, why: string][] = [
+  ['src/renderer/src/lib/sandbox-reading.ts', '/Count ${tops.length}', 'a PDF outline\'s count, written into the file'],
+  ['src/renderer/src/lib/sandbox-reading.ts', '/Length ${draw.length}', 'a PDF stream\'s byte length, written into the file'],
+  ['src/renderer/src/lib/sandbox-reading.ts', '/Width ${width}', 'a PDF image\'s size in pixels, written into the file'],
+  ['src/renderer/src/lib/sandbox-reading.ts', 'Tf 72 ${line.y} Td', 'a PDF text line\'s place and size, written into the file'],
   ['src/renderer/src/lib/sandbox-reading.ts', '/Count ${pages.length}', 'a PDF file\'s own page count, written into the file'],
   ['src/renderer/src/lib/sandbox-reading.ts', '/Length ${body.length}', 'a PDF stream\'s byte length, written into the file'],
   ['src/renderer/src/components/note-link/note-embed-view.tsx', 'embed-${link}-${around.length}', 'an id'],
@@ -62,7 +66,6 @@ const ALLOWED: [file: string, bit: string, why: string][] = [
   ['src/renderer/src/components/haligtree/span-strip.tsx', 'repeat(${days.length}', 'a CSS grid column count'],
   ['src/renderer/src/components/haligtree/wrap-series.tsx', '${total}', "a drawing's viewBox"],
   ['src/renderer/src/components/haligtree/wrap-stamp.tsx', '${sun.size}%', 'a CSS size'],
-  ['src/renderer/src/components/slash/slash-items.tsx', '${count} columns', 'a search word in a keywords list'],
   ['src/renderer/src/lib/docx.ts', 'rLink${links.length}', 'an id inside an exported Word file'],
 ]
 

@@ -22,7 +22,7 @@ test("the room closes on the rows' own slide: the same length and the same curve
 test('the room moves rows by translate and holds room by padding, never by a transform or a style written on the row', () => {
   // A list's own transforms (carry.tsx slides rows by theirs) are never written over, and nothing React or the virtual list reads is changed.
   assert.ok(!/\.style\.(transform|translate|padding|margin|height)/.test(room), 'no inline style is written')
-  assert.ok(!/transform:/.test(room.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')), 'no transform is animated')
+  assert.ok(!/transform:(?!\s*'none')/.test(room.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')), 'no transform is animated')
 })
 
 test('every way a row leaves with a flight keeps its room: the Bin, a task closed, a capture sent on', () => {

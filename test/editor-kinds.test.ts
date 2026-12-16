@@ -70,3 +70,12 @@ test('no page switches an editor part by hand, and every note page draws the one
   }
   assert.deepEqual(found, [], `pick a kind (lib/editor-kinds.ts) or use <NoteFoot>: ${found.join(', ')}`)
 })
+
+test("a journal's / menu is a journal's: lists, a quote, a picture, a voice, a link; no headings, columns or tables", async () => {
+  const { partsOf, JOURNAL_SLASH } = await import('../src/renderer/src/lib/editor-kinds.ts')
+  const items = readFileSync('src/renderer/src/components/slash/slash-items.tsx', 'utf8')
+  for (const kind of ['day', 'period'] as const) assert.deepEqual(partsOf(kind).slashOnly, JOURNAL_SLASH)
+  assert.equal(partsOf('note').slashOnly, undefined)
+  for (const title of JOURNAL_SLASH) assert.ok(items.includes(`title: '${title}'`), `${title} is a / menu item`)
+  for (const page of ['Heading 1', 'Columns', 'Table', 'Code', 'Newsletter columns']) assert.ok(!(JOURNAL_SLASH as readonly string[]).includes(page))
+})

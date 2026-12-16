@@ -56,7 +56,9 @@ const readsAsNumber = (label: string): boolean => /\d/.test(label) || /^[ivx]+$/
  */
 export const pageParts = (src: string, n: number, pages: number): { lead: string; rest: string } => {
   const printedAs = labelFor(src, n)
-  return printedAs === String(n) || !readsAsNumber(printedAs) ? { lead: `p. ${num(n)}`, rest: `of ${num(pages)}` } : { lead: `p. ${printedAs}`, rest: `${num(n)} of ${num(pages)}` }
+  // The book's own number is the page; how far in is a share, never a second page number: "p. 42 · 62 / 423" left
+  // most people unsure which was the page (the owner, 16 Dec: "most people will not understand which is the page").
+  return printedAs === String(n) || !readsAsNumber(printedAs) ? { lead: `p. ${num(n)}`, rest: `of ${num(pages)}` } : { lead: `p. ${printedAs}`, rest: `${Math.round((n / Math.max(1, pages)) * 100)}% through` }
 }
 
 export const pageAndCount = (src: string, n: number, pages: number): string => {

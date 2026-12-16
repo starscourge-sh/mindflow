@@ -55,14 +55,13 @@ export function TabChips<T extends string>({ name, tabs, value, onChange, classN
       if (!quiet) chime('tap')
       onChange(to.value)
       event.currentTarget.querySelector<HTMLElement>(`[data-chip="${to.value}"]`)?.focus()
-    }} data-tab-look={float ? 'float' : 'plain'} className={cn('flex w-fit shrink-0 items-center text-control', float ? 'relative isolate h-7 gap-0.5' : 'h-8 gap-0.5', className)}>
+    }} data-tab-look={float ? 'float' : 'plain'} className={cn('flex w-fit shrink-0 items-center text-control', float ? 'relative isolate h-7 gap-0.5' : 'relative isolate h-8 gap-0.5', className)}>
       {tabs.map((one) => (
         <Tip key={one.value} label={one.tip ?? ''}>
           <button type="button" role="tab" data-chip={one.value} {...(data ? { [`data-${data}`]: one.value } : {})} aria-selected={value === one.value}
             aria-label={!one.count ? one.label : `${one.label} ${num(one.count)}`} data-row-drop={drops?.[one.value]}
             onClick={() => void (quiet ? onChange(one.value) : value !== one.value && (chime('tap'), onChange(one.value)))}
             className={cn('relative cursor-pointer whitespace-nowrap', 'h-7 px-3', 'rounded-full', ' transition-[color,transform,scale] duration-[120ms] ease-in-out active:scale-[0.97]', drops?.[one.value] && DROP_LIT, value === one.value ? 'text-foreground' : cn('text-muted-foreground hover:text-foreground', float && 'transition-colors hover:bg-foreground/[0.07]'))}>
-            {!float && value === one.value && <motion.span layoutId={`${name}-tab`} className="absolute inset-0 -z-10 rounded-full bg-accent" transition={{ duration: 0.35, ease: [0.42, 0, 0.58, 1] as const }} />}
             {one.label}
             {/* On the floating bar's dark chosen pill the count takes the pill's own ink (an alpha on it would fade the words): in the grey it had, "Goals 6"
                 read "Goals" with the 6 lost in the pill (UI pass, 3 Dec). */}
@@ -75,6 +74,13 @@ export function TabChips<T extends string>({ name, tabs, value, onChange, classN
           where it is and turns light exactly under the pill. With the pill gliding under and the words turning at once,
           the switch showed its old tab dark with grey words and its new tab's words paper on paper until the pill
           arrived (13 Dec, Questions: "Answered" to "Looked up"). */}
+      {/* Plain, the chosen tab's soft pill slides along the row by its own measure (left and width in the row), as the
+          floating one does. A shared-layout glide measured it on the page, so a page that scrolled or moved as the part
+          changed sent it in from below the row (the owner, 16 Dec, the year's questions: "is my laptop just slow"). */}
+      {!float && ink.at && (
+        <motion.span aria-hidden data-chip-ink className="pointer-events-none absolute top-0.5 bottom-0.5 -z-10 rounded-full bg-accent"
+          initial={false} animate={{ left: ink.at.left, width: ink.at.width }} transition={INK_GLIDE} />
+      )}
       {float && ink.at && (
         <motion.span aria-hidden data-chip-ink className="pointer-events-none absolute top-0 bottom-0 overflow-hidden rounded-full bg-foreground shadow-sm"
           initial={false} animate={{ left: ink.at.left, width: ink.at.width }} transition={INK_GLIDE}>
@@ -103,10 +109,10 @@ type InkAt = { left: number; width: number; row: number }
 const lastInk = new Map<string, InkAt>()
 function useInkPlace(name: string, float: boolean, value: string | null, tabs: readonly TabChip<string>[]): { ref: React.RefObject<HTMLSpanElement | null>; at: InkAt | null } {
   const ref = useRef<HTMLSpanElement>(null)
-  const [at, setAt] = useState<InkAt | null>(() => (float ? lastInk.get(name) ?? null : null))
+  const [at, setAt] = useState<InkAt | null>(() => lastInk.get(name) ?? null)
   const words = tabs.map((one) => `${one.value}:${one.label}:${one.count ?? ''}`).join('|')
   // Measured before the frame is painted (the first time too), so the pill is never drawn at its old place and then moved.
-  useBeforePaint(() => (float ? [ref.current] : []), () => {
+  useBeforePaint(() => [ref.current], () => {
     const row = ref.current
     if (!row) return
     const on = row.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')

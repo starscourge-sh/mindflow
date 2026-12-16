@@ -725,7 +725,8 @@ export function DimLinesSample({ on }: { on: boolean }): React.JSX.Element {
     const timer = setInterval(() => setAt((was) => (was + 1) % 4), 1100)
     return () => clearInterval(timer)
   }, [quiet])
-  const widths = [78, 62, 84, 54]
+  // The first line runs the whole width, as a paragraph's first does, so the picture stands in the middle of its tile.
+  const widths = [100, 62, 84, 54]
   return (
     <span data-preview="dim-lines" className="flex h-9 w-28 flex-col justify-center gap-[0.2941rem] rounded-md border bg-background px-2">
       {widths.map((width, i) => (
