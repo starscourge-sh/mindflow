@@ -46,6 +46,8 @@ type Shared = {
   /** Told the true length once the sound is read, for a place that keeps it. */
   onLength?: (seconds: number) => void
   onPlaying?: (playing: boolean) => void
+  /** Told where it is, 0 to 1, each time that moves (every frame while it plays): for a place that draws it, never kept as state. */
+  onPlace?: (share: number) => void
   className?: string
 }
 
@@ -91,7 +93,7 @@ export function VideoPlayer(props: Shared & {
   return <Player {...props} video />
 }
 
-function Player({ src, name, length, onLength, onPlaying, status, className, inline, video = false, poster, from, autoPlay, windowKeys, onShape, onOpenOwn, pictureStyle }: Shared & {
+function Player({ src, name, length, onLength, onPlaying, onPlace, status, className, inline, video = false, poster, from, autoPlay, windowKeys, onShape, onOpenOwn, pictureStyle }: Shared & {
   inline?: boolean
   name?: string
   status?: React.ReactNode
@@ -126,8 +128,8 @@ function Player({ src, name, length, onLength, onPlaying, status, className, inl
   const letGo = useRef<(() => boolean) | null>(null)
   // Where the playhead was held, against the pointer, while it is dragged.
   const grip = useRef(0)
-  const told = useRef({ onLength, onPlaying, onShape })
-  told.current = { onLength, onPlaying, onShape }
+  const told = useRef({ onLength, onPlaying, onPlace, onShape })
+  told.current = { onLength, onPlaying, onPlace, onShape }
 
   // A sound whose waveform cannot be read still plays: its length then is the one the file itself gives, if any.
   const [own, setOwn] = useState(0)
@@ -166,6 +168,7 @@ function Player({ src, name, length, onLength, onPlaying, status, className, inl
     if (head.current) head.current.style.transform = `translateX(${across}px)`
     if (ink.current) ink.current.style.clipPath = `inset(0 calc(100% - ${across}px) 0 0)`
     wave.current?.setAttribute('data-at', share.current.toFixed(4))
+    told.current.onPlace?.(share.current)
   }
   // A wider or narrower player keeps its place.
   useLayoutEffect(() => place(share.current), [width]) // eslint-disable-line react-hooks/exhaustive-deps
