@@ -238,8 +238,13 @@ export async function binDrop(h, check, from) {
     if (a.card && b.card && a.split === b.split) { const step = (Math.hypot(b.card[0] - a.card[0], b.card[1] - a.card[1]) - Math.hypot(b.x - a.x, b.y - a.y)) * per; if (step > cardStep) (cardStep = step), (cardAt = `${Math.round(a.t - frames[0].t)}ms`) }
   }
   const welled = frames.filter((one) => one.well).length
-  check('First-timer: from the pick-up to after the drop nothing jumps: between any two pictures 50 ms apart the well\'s box moves 45px at the most and the card 45px more than the hand itself moved',
-    welled >= 30 && wellStep <= 45 && cardStep <= 45, `${frames.length} frames read, the well up in ${welled}; the well's worst step ${Math.round(wellStep)}px at ${wellAt}, the card's ${Math.round(cardStep)}px at ${cardAt}${dir ? `; the strip: ${strip.n} pictures in ${dir}` : ''}`)
+  // How far the well's edges travel in all, growing out of the icon and back (two fifths of its width, so it follows the
+  // sidebar's): a glide's fastest 50 ms covers about half of that, a jump all of it. The limit is three fifths of the way.
+  const wells = frames.filter((one) => one.well).map((one) => one.well)
+  const wellWay = wells.length ? Math.max(...[0, 1, 2, 3].map((k) => Math.max(...wells.map((box) => box[k])) - Math.min(...wells.map((box) => box[k])))) : 0
+  const wellMost = wellWay * 0.6
+  check('First-timer: from the pick-up to after the drop nothing jumps: between any two pictures 50 ms apart the well\'s box moves three fifths of its whole way at the most and the card 45px more than the hand itself moved',
+    welled >= 30 && wellWay > 0 && wellStep <= wellMost && cardStep <= 45, `${frames.length} frames read, the well up in ${welled}; the well's worst step ${Math.round(wellStep)}px of ${Math.round(wellWay)}px in all (${Math.round(wellMost)}px allowed) at ${wellAt}, the card's ${Math.round(cardStep)}px at ${cardAt}${dir ? `; the strip: ${strip.n} pictures in ${dir}` : ''}`)
   const after = await look()
   check('First-timer: once it has gone in, the well is put away and the Bin is its plain icon again beside the others', !after.well && after.beside.length > 0 && after.beside.every((one) => one > 0.9) && !after.card, JSON.stringify({ well: after.well, beside: after.beside, card: after.card }))
   // “Undo” on the notice: the page is back where it was, between the same neighbours.

@@ -227,7 +227,7 @@ try {
   })
   for (let n = 0; n < 6; n++) { await h.mouse.wheel(0, 60); await wait(30) }
   await wait(1500)
-  const trail = await h.evaluate(() => ({ most: Math.max(...window.__drift.map(Math.abs)), last: window.__drift.at(-1), frames: window.__drift.length, left: document.querySelector('.hg-sticker > .hg-sticker-body')?.style.transform ?? null }))
+  const trail = await h.evaluate(() => ({ most: Math.max(...window.__drift.map(Math.abs)), last: window.__drift.at(-1), frames: window.__drift.length, seen: window.__drift.filter((_, at) => at % 4 === 0).map((one) => Math.round(one * 10) / 10).join(' '), left: document.querySelector('.hg-sticker > .hg-sticker-body')?.style.transform ?? null }))
   const back = await stuck()
   check('scrolled, a sticker trails the page by 1 to 10px, and comes to rest exactly where it was stuck, nothing left written on it',
     trail.frames > 20 && trail.most >= 1 && trail.most <= 10 && trail.last === 0 && trail.left === '' && atRest != null && Math.abs(back - atRest) <= 0.5, JSON.stringify({ trail, atRest, back }))

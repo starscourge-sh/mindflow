@@ -272,7 +272,8 @@ try {
     check('the “+” makes a new note on the desktop', stickies().length === count + 1)
     const fresh = stickies().at(-1)
     await fresh.keyboard.type('milk'); await wait(500)
-    check('that can be typed in at once', await fresh.evaluate(() => document.body.textContent?.includes('milk')), String(!!note))
+    check('that can be typed in at once', await fresh.evaluate(() => document.body.textContent?.includes('milk')),
+      JSON.stringify(await fresh.evaluate(() => ({ url: location.search.slice(0, 70), focus: document.hasFocus(), on: document.activeElement ? `${document.activeElement.tagName}.${String(document.activeElement.className).slice(0, 40)}` : null, editors: document.querySelectorAll('.tiptap').length, editable: document.querySelector('.tiptap')?.getAttribute('contenteditable') ?? null, words: document.body.innerText.slice(0, 60) }))))
     await fresh.evaluate(() => window.api.pinSticky(false)); await wait(1500)
     check('folded, the new note is a disc in the column', (await read(fresh))?.state !== undefined && Math.abs(((await read(fresh))?.w ?? 0) - 40) <= 0.5 || (await read(fresh))?.state === 'out', JSON.stringify(await read(fresh)))
   } else check('the stack has its “+”', false, JSON.stringify(await Promise.all(stickies().map(async (w) => ({ w: (/type=(\w+)/.exec(w.url())?.[1] ?? '?') + ':' + (/id=([\w]{4})/.exec(w.url())?.[1] ?? '') + ':' + (/nth=(\d+)/.exec(w.url())?.[1] ?? ''), ...(await w.evaluate(() => ({ p: [...document.querySelectorAll('[data-desk-pill]')].map((one) => one.getAttribute('data-desk-pill')).join('+'), v: document.visibilityState[0] })).catch((e) => ({ err: String(e).slice(0, 60) }))) })))))
