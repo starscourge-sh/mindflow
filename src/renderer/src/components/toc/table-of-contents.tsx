@@ -192,7 +192,9 @@ export function TableOfContents({ editor, shown = true, documentId }: { editor: 
   // Measured first by the observer itself, once the frame is laid out, and drawn before it is painted (useBeforePaint):
   // measured here, in the middle of drawing a note, it laid the whole window out an extra time; drawn in React's own
   // time, the rail stood a frame where it had been and then stepped.
-  useBeforePaint(() => (drawn && navRef.current && dom ? [dom.parentElement ?? dom] : []), () => {
+  // The words' own box too, not only the box round them: a note whose words widen a moment after it lands (its column
+  // set by the page's look) kept the rail where the words had ended, and it stood open over them (the owner, 16 Dec).
+  useBeforePaint(() => (drawn && navRef.current && dom ? [dom.parentElement ?? dom, dom] : []), () => {
     const nav = navRef.current
     if (!nav || !dom || (nav.matches(":hover, [data-open]") && !nav.hasAttribute("data-wide"))) return
     const next = railRoom(nav, dom, rail, stays)
