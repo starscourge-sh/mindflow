@@ -133,12 +133,6 @@
   --list-edge: 0px;
   --list-ink: 0.5rem;
 }
-/* Writing's list as Notes first's sidebar (items-view.tsx `sidebar`): its rows fill the sidebar, as the tree's do, and
-   their words start where the tree's do. */
-[data-side-list] {
-  --list-edge: 0px;
-  --list-ink: 0.5rem;
-}
 /* A box or line on the box edge. */
 @utility list-edge {
   margin-inline: var(--list-edge);
@@ -2198,7 +2192,7 @@ html[data-card-focus] [data-cursor] {
 :root[data-day-writing] :is([data-float-room], [data-day-path]) [data-page-scroll] { mask-image: none; animation: none; }
 /* The page's round ↓ fades with the switch as you write (it is beside the words' way: data-day-aside), and its button,
    which asks for the pointer itself, passes every click while it is faded. */
-:root[data-day-writing] [data-day-path] [data-page-scroll] ~ [data-more-below] * { pointer-events: none !important; }
+:root[data-day-writing] [data-day-path] [data-page-scroll] ~ [data-more-below] button { pointer-events: none !important; }
 
 /* Typed: each word of a hint sentence arrives in turn, from a soft blur. */
 .mf-typed {
@@ -4050,6 +4044,12 @@ html:not([data-light]) {
   transition: opacity 900ms ease-in-out, visibility 900ms ease-in-out, translate 200ms var(--mf-ease) !important;
 }
 :root[data-day-writing] [data-new-float]:not(:root) * { pointer-events: none !important; }
+/* Map settings runs down the map's right side to its foot, in New's corner, with rows to the bottom: New steps away
+   while it is open, as it does over a book's panel (home.tsx), never standing on a control. */
+:root:has(aside[data-map-panel]) div[data-new-float] {
+  opacity: 0 !important; visibility: hidden;
+  transition: opacity 150ms var(--mf-ease), visibility 150ms var(--mf-ease) !important;
+}
 /* With the sidebar gone the words slide calmly to the window's middle, and
    their line with them (--mf-day-shift, day-writing.tsx): the whole pane, as
    its card clips what passes its edge. A translate, so

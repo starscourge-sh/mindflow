@@ -51,7 +51,7 @@ import { readAgain, useSameWords } from '@/lib/same-words'
 import { canMoveTier, moveTier } from './gem-or-card'
 import { openLine } from './study'
 import { Orb } from './orb'
-import { AskKey, Empty, FitActions, NoMatch, news, focusField, Grows, Island, POP_ISLANDS, Page, Prop, Props, Remembered, refuse, quietly, sayNow, toast, useListKeys, useReadKey, typing, pin, Stepper, startAt, Typed, showTopTitle, askClearWho, Rolling, namedByApp } from './ui'
+import { AskKey, Empty, NoMatch, news, focusField, Grows, Island, POP_ISLANDS, Page, Prop, Props, Remembered, refuse, quietly, sayNow, toast, useListKeys, useReadKey, typing, pin, Stepper, startAt, Typed, showTopTitle, askClearWho, Rolling, namedByApp } from './ui'
 import { Term } from './term'
 import { AGES, COLUMNS_OR_LIST, Chips, Display, columnsOrList, everySort, FilterChips, arrange, inAge, period, useView, type Choice, type Density, type Facet, type View } from './display'
 import { RowMenu, copy, copyLinkItem, type MenuItem, type RowItem } from './row-menu'
@@ -112,28 +112,28 @@ import { ArchiveRestore, BookOpen, Brain, Download, Eye, EyeOff, Gem, History, L
  */
 // Each item's row, worked out once a minute (its age is said to the minute): picking
 // all 10,000 gems otherwise worked out every row again for each key.
-const ROWS = new WeakMap<Item, { minute: number; entry: Entry }>()
+const ROWS = new WeakMap<Item, { minute: number; at: string; entry: Entry }>()
 /**
- * Writing's list as the sidebar (ItemsView's `sidebar`): its search and its one ⋯ (Display, sort, filters, Read through)
- * on a short line over the rows, no title, count or page round it: the sidebar is the page's neighbour, not a page.
+ * Writing's page as Notes first's sidebar (ItemsView's `sidebar`): the same folders and pages with no bar over them, the
+ * ribbon beside it being the way about. What the bar and the "Writing ⋯" head offered is one right-click on the whole panel
+ * (`menu`, the list's own), its search shown only once asked for there (the owner, 16 Dec: "with context menu consolidated").
  */
-function SideShell({ search, tools, waiting, children }: React.ComponentProps<typeof Page>): React.JSX.Element {
+function SideShell({ search, waiting, children, menu }: React.ComponentProps<typeof Page> & { menu: RowItem[] }): React.JSX.Element {
   return (
-    <div data-side-list="" className="flex min-w-0 flex-col">
-      <div data-side-list-line="" className="flex h-8 min-w-0 items-center justify-end gap-1 pr-1 text-muted-foreground [&>[data-list-search]]:min-w-0 [&>[data-list-search]]:shrink">
-        {search}
-        {tools !== undefined && <FitActions always>{tools}</FitActions>}
+    <RowMenu list items={menu}>
+      <div data-side-list="" className="flex min-h-full min-w-0 flex-1 flex-col">
+        {search && <div data-side-list-line="" className="flex h-8 min-w-0 items-center px-1 [&>[data-list-search]]:min-w-0 [&>[data-list-search]]:flex-1">{search}</div>}
+        {/* While its pages, groups and order are read: the one loader, never a blank or grey bars (test/no-grey-bars.test.ts). */}
+        {waiting ? <div className="mf-after-a-beat px-2 py-1.5"><Orb label="Reading your pages" /></div> : children}
       </div>
-      {/* While its pages, groups and order are read: the one loader, never a blank or grey bars (test/no-grey-bars.test.ts). */}
-      {waiting ? <div className="mf-after-a-beat px-2 py-1.5"><Orb label="Reading your pages" /></div> : children}
-    </div>
+    </RowMenu>
   )
 }
 
-export const itemEntry = (item: Item, menu?: RowItem[] | (() => RowItem[])): Entry => {
+export const itemEntry = (item: Item, menu?: RowItem[] | (() => RowItem[]), at: string = item.createdAt): Entry => {
   const minute = Math.floor(Date.now() / 60_000)
   let kept = ROWS.get(item)
-  if (!kept || kept.minute !== minute) ROWS.set(item, (kept = { minute, entry: rowOf(item) }))
+  if (!kept || kept.minute !== minute || kept.at !== at) ROWS.set(item, (kept = { minute, at, entry: { ...rowOf(item), age: age(at) } }))
   if (typeof menu !== 'function') return menu ? { ...kept.entry, menu } : kept.entry
   // Made the first time it is read, by a row drawn: 2,500 rows each building a menu on every draw took 50 ms.
   let made: RowItem[] | undefined
@@ -304,7 +304,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
    * with its search and ⋯ on one short line and no page round it; a row pressed opens its note in the page, never beside
    * the list. Mounted in a pane of its own (`PaneContext` "sidebar"), so the page's list keeps the keys.
    */
-  sidebar?: { onOpen: (type: string, id: string) => void; lit?: string }
+  sidebar?: { onOpen: (type: string, id: string) => void; lit?: string; /** Rows of the sidebar's own at the foot of the empty room's right-click ("Writing as", the way back to the tree). */ room?: RowItem[] }
   /** A folder's own rows in the page's ⋯, after Read through (folder-view.tsx). */
   menu?: React.ReactNode
   tier: 'nugget' | 'article'
@@ -365,10 +365,12 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
     const held = new Set(shelf.filter((one) => under.has(one.id)).flatMap((one) => one.members))
     return all.filter((one) => held.has(one.id))
   }, [all, shelf, opened, inFolder, folderOfItem])
-  const { groups: arranged, display, sorts, chips, density, view, setView, move, moveBy, ownOrder, order, mine, heads: sourceHeads, sourceSaid } = useItemDisplay(questionsOnly ? 'question' : tier, listed, !questionsOnly, !inFolder, !!inFolder && inFolder.id !== 'unfiled')
+  const { groups: arranged, display, sorts, chips, density, view, setView, move, moveBy, ownOrder, order, mine, heads: sourceHeads, sourceSaid, dateOf, groupings } = useItemDisplay(questionsOnly ? 'question' : tier, listed, !questionsOnly, !inFolder, !!inFolder && inFolder.id !== 'unfiled')
   // The list's width: beside the note, over the whole page, or a rail of pictures.
   const pane = view.pane ?? 'list'
   const [query, setQuery] = useState('')
+  // As the sidebar: its search, shown once asked for in its right-click (or ⌘F), gone again when emptied and left.
+  const [searching, setSearching] = useState(false)
   // Opened from elsewhere with its words already read: on them from the first frame.
   const [open, setOpen] = useState<ItemFull | null>(() => (focus ? readNow<ItemFull>(only === 'questions' ? 'question' : tier, focus) ?? readNow<ItemFull>(tier, focus) ?? null : null))
   const spread = pane === 'wide' && !open
@@ -724,11 +726,22 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
   const newWriting = (): void => (questionsOnly ? void startQuestion((type, id) => (type === 'question' ? pick(id) : onOpen?.(type, id))) : newPage())
   // The list's own menu, on its empty space (a row's own menu answers on a row): a page or a folder made here, and the
   // list's order, the same orders as its "Sort".
-  const listMenu: RowItem[] = [
+  const sortItem: RowItem | false = sorts.length > 1 && { label: 'Sort', items: everySort(sorts).map((one) => ({ label: one.label, trail: view.sort === one.id ? <Check className="size-3.5" /> : undefined, run: () => (chime('tap'), setView({ ...view, sort: one.id })) })) }
+  const listMenu: RowItem[] = sidebar ? [
+    // As the sidebar, the bar's and the head's actions in one menu, in islands: making, then the list's own ways.
+    { island: 'New', rows: [{ label: 'New page', run: newPage }, { label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(null) }] },
+    { island: 'This list', rows: [
+      ...(sortItem ? [sortItem] : []),
+      { label: 'Group', items: groupings.map((one) => ({ label: one.label, trail: (view.group ?? 'none') === one.id ? <Check className="size-3.5" /> : undefined, run: () => (chime('tap'), setView({ ...view, group: one.id })) })) },
+      { label: 'Search in Writing', run: () => (chime('tap'), setSearching(true)) },
+      { label: 'Read through', run: () => setReadFrom(startAt(items, open?.id, cursor)) }
+    ] },
+    ...(sidebar.room ?? [])
+  ] : [
     writing && !questionsOnly && { label: 'New page', run: newPage },
     // A folder made here too, in the folder this list is (Writing's own place), named as it is made: Finder's right-click.
     writing && !questionsOnly && { label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(folder?.id ?? null) },
-    sorts.length > 1 && { label: 'Sort', items: everySort(sorts).map((one) => ({ label: one.label, trail: view.sort === one.id ? <Check className="size-3.5" /> : undefined, run: () => (chime('tap'), setView({ ...view, sort: one.id })) })) },
+    sortItem
   ]
   // A row's right-click menu, the same on a row and on a card: one builder for one and for several picked (gemMenu,
   // questionRowMenu), handed every picked row when the one right-clicked is among two or more picked (lib/one-or-many.ts).
@@ -808,7 +821,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
     const from = sourceSaid(one)
     return from ? { ...entry, sub: <span className="flex min-w-0 items-center gap-1.5"><span data-row-source className="min-w-0 max-w-[50%] shrink truncate">{from}</span>{entry.sub ? <><span aria-hidden>·</span><span className="min-w-0 truncate">{entry.sub}</span></> : null}</span> } : entry
   }
-  const entryOf = (one: Item): Entry => placed(one.tier === 'question' ? questionEntry(one, inView.has(one.id), menuFor(one) as MenuItem[], backOn, questionsOnly && density === 'compact') : sourced(itemEntry(one, () => menuFor(one)), one), one)
+  const entryOf = (one: Item): Entry => placed(one.tier === 'question' ? questionEntry(one, inView.has(one.id), menuFor(one) as MenuItem[], backOn, questionsOnly && density === 'compact') : sourced(itemEntry(one, () => menuFor(one), dateOf(one)), one), one)
   const entries: [string, Entry[]][] = !listShown && !(open && (pane === 'rail' || boarded)) ? [] : tiles || folder
     ? items.reduce<[string, Entry[]][]>((sections, one) => {
         const card = folders.get(one.id)
@@ -824,7 +837,8 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
     : groups.map(([name, list]) => [name, list.map(entryOf)] as [string, Entry[]])
   // Until the notes, your groups and your own order are read, the list and where a note sits in it are not known.
   const listUnread = unloaded(all) || unloaded(noteGroups) || unloaded(order) || (writing && unloaded(pinnedQuestions))
-  const Shell = sidebar ? SideShell : Page
+  // Page reads only its own props: `menu` is the side shell's (its one right-click).
+  const Shell = (sidebar ? SideShell : Page) as typeof SideShell
   return (
     // The list and the note open beside it come in together, once both are read (lib/reads-in.tsx); sent here for a note, the note never waits for the list.
     <ReadsIn className="contents">
@@ -832,7 +846,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
       {inFolder?.beside && (open || coming) ? null : open && (boarded ? !listOut : pane === 'rail') ? (
         <NoteRail entries={entries.flatMap(([, list]) => list)} cursor={cursor} selected={open.id} onPick={pickRow} onShow={() => (boarded ? setListOut(true) : setPane('list'))} />
       ) : (
-      <Shell aside={!!open || !!coming}
+      <Shell menu={listMenu} aside={!!open || !!coming}
         // The count, Display's sort and the list come with the notes and your groups, together.
         waiting={listUnread || !listShown}
         // Sent here for one note: the note is on show at once, and the list comes in whole beside it once read.
@@ -845,7 +859,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
         lead={givenLead}
         // Every note on show, a folded group's too.
         count={chosen.length || groups.reduce((sum, [, list]) => sum + list.length, 0)}
-        search={!chosen.length && <ListSearch fold="always" value={query} onChange={(words) => (setQuery(words), setCursor(-1))} onDone={() => setCursor(0)} placeholder={`Search in ${inFolder?.name ?? (tier === 'nugget' ? 'Gems' : questionsOnly ? 'Questions' : 'Writing')}`} />}
+        search={!chosen.length && (!sidebar || searching || !!query) && <ListSearch fold={sidebar ? false : 'always'} className={sidebar ? 'w-full' : undefined} value={query} onChange={(words) => (setQuery(words), setCursor(-1))} onDone={() => setCursor(0)} placeholder={`Search in ${inFolder?.name ?? (tier === 'nugget' ? 'Gems' : questionsOnly ? 'Questions' : 'Writing')}`} />}
         // One toolbar in every state (qa/list-toolbar-steady.mjs): the page's main action on the line, and its tools
         // (Sort, View as, Read through, Display) always behind the one ⋯, never moved onto the line or off it.
         main={writing && !chosen.length ? (
@@ -1875,6 +1889,9 @@ export function useItemDisplay(name: string, every: Item[], withGroups = false, 
   heads: ((name: string, count: number, first: boolean) => React.ReactNode) | null
   /** Grouped by source, a row in "One gem each" names its book or site quietly. */
   sourceSaid: (one: Item) => string | undefined
+  /** The date a row stands for: its heading's and its age's. */
+  dateOf: (one: Item) => string
+  groupings: Choice[]
 } {
   // Newest first under date headings to start, as Notebook Navigator's list (Today, Previous 7 days, Previous 30 days,
   // then each year): a sort or grouping the person chose is kept as theirs (useView).
@@ -1884,6 +1901,8 @@ export function useItemDisplay(name: string, every: Item[], withGroups = false, 
   // Dates head the top of Writing and Gems, where loose recency matters. The kind's one view is shared with the top, so
   // a change made here never writes "None" over the top's dates.
   const view: View = nested && kept.group === 'date' ? { ...kept, group: 'none' } : kept
+  // The one date a row stands for, its heading's and its age's alike: its last change where the list goes by change, else its making.
+  const dateOf = (one: Item): string => (view.sort === 'changed' || view.sort === 'untouched' ? one.updatedAt ?? one.createdAt : one.createdAt)
   const setView = (next: View): void => keep(nested && kept.group === 'date' && next.group === 'none' ? { ...next, group: 'date' } : next)
   // Archived ones are out of sight until Display's Marked asks for them.
   // Archived ones (and what Start fresh put away) are out of sight everywhere until brought back, or until Display's
@@ -1967,7 +1986,7 @@ export function useItemDisplay(name: string, every: Item[], withGroups = false, 
   }, {
     kind: (one) => CAPTURE_TYPES.find((type) => type.id === one.kind)?.many ?? 'Notes',
     // A list ordered by when it was last touched is headed by that day, or its headings would not run in order.
-    date: (one) => period(view.sort === 'changed' || view.sort === 'untouched' ? one.updatedAt ?? one.createdAt : one.createdAt),
+    date: (one) => period(dateOf(one)),
     letter: (one) => letterOf(word(one)),
     ...(sourced ? { source: sectionOf } : {})
   })
@@ -2018,6 +2037,7 @@ export function useItemDisplay(name: string, every: Item[], withGroups = false, 
   // Named once: Display's "Sort" and the list's own right-click "Sort" offer the same orders.
   // Recently changed turns round to Longest unchanged on its own row's arrow; Custom order says, while chosen, where folders go.
   const sorts: Choice[] = [{ id: 'newest', label: 'Newest', reverse: { id: 'first', label: 'Oldest' } }, { id: 'changed', label: 'Recently changed', reverse: { id: 'untouched', label: 'Longest unchanged' } }, { id: 'name', label: 'A to Z' }, ...(kinds ? [{ id: 'kind', label: 'Kind' }] : []), ...(all.some((one) => one.dueAt) ? [{ id: 'due', label: 'Next review' }] : []), ...(rated ? [{ id: 'rating', label: 'Highest rated' }] : []), ...byProp.choices, { id: 'manual', label: 'Custom order', hint: withGroups ? 'Folders on top, in your order; then the loose pages, where you put them' : undefined }]
+  const groupings: Choice[] = [...(kinds ? [{ id: 'kind', label: 'Kind' }] : []), { id: 'none', label: 'None' }, { id: 'date', label: 'Date' }, ...(sourced ? [{ id: 'source', label: 'Source' }] : []), ...(all.length && all.every((one) => one.kind === 'word') ? [{ id: 'letter', label: 'First letter' }] : [])]
   const display = (
     <Display
       view={view}
@@ -2028,7 +2048,7 @@ export function useItemDisplay(name: string, every: Item[], withGroups = false, 
       count={all.length}
       sorts={sorts}
       // Grouping cuts the loose notes into sections (by kind or date) under the folders: a group is never a folder (qa/list-grouping.mjs).
-      groups={[...(kinds ? [{ id: 'kind', label: 'Kind' }] : []), { id: 'none', label: 'None' }, { id: 'date', label: 'Date' }, ...(sourced ? [{ id: 'source', label: 'Source' }] : []), ...(all.length && all.every((one) => one.kind === 'word') ? [{ id: 'letter', label: 'First letter' }] : [])]}
+      groups={groupings}
       density={density}
       onDensity={(next) => setView({ ...view, density: next })}
       {...(columned ? COLUMNS_OR_LIST : {})}
@@ -2037,7 +2057,7 @@ export function useItemDisplay(name: string, every: Item[], withGroups = false, 
     />
   )
   const chips = <FilterChips view={view} onChange={setView} facets={facets} />
-  return { groups, display, sorts, chips, density, view, setView, move, moveBy, ownOrder, order: own.order, mine, heads, sourceSaid }
+  return { groups, display, sorts, chips, density, view, setView, move, moveBy, ownOrder, order: own.order, mine, heads, sourceSaid, dateOf, groupings }
 }
 
 /** Where a gem came from, as Sources files it (main/sources.ts): its book or site, else its person; `key` as Sources keys a page, whatever the case. */

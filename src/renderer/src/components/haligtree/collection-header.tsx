@@ -120,8 +120,7 @@ export function useTint(src: string | null | undefined, colour: string | null | 
  * `length`, the title's characters: a long one is set smaller, as a music app
  * sets a long album name, so a sentence never towers over the page.
  */
-export function CollectionHeader({ tint, cover, label, title, length = 0, big, meta, actions }: {
-  tint: string | null
+export function CollectionHeader({ cover, label, title, length = 0, big, meta, actions }: {
   cover: ReactNode
   /** What kind of page it is, small over the name: words, or words with the kind's own mark. */
   label: ReactNode
@@ -136,9 +135,7 @@ export function CollectionHeader({ tint, cover, label, title, length = 0, big, m
     <header
       data-collection-header
       className="@container/band relative"
-      // The colour runs down behind the actions and fades into the page, as the band does in a music app.
-      // It rises out of the page too, so no hard edge sits under the page's header line like a stray band.
-      style={{ background: tint ? `linear-gradient(180deg, var(--background) 0%, ${tint} 30%, ${tint} 50%, var(--background) 100%)` : undefined }}
+      // No coloured band behind it: a goal's wore its ink as a glow (the owner, 16 Dec: "remove that tacky looking glow").
     >
       <div className="page-column relative flex items-end gap-4 px-5 pt-6 pb-4 @[44rem]/band:gap-6 @[44rem]/band:px-8 @[44rem]/band:pt-10 @[44rem]/band:pb-5">
         {cover}

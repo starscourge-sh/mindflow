@@ -65,7 +65,7 @@ import { FeedView, showLiked } from './components/haligtree/feed-view'
 import { PowersView, WHATS_NEW } from './components/haligtree/powers-view'
 import { TagsView } from './components/haligtree/tags-view'
 import { RailFolders, SideFolders } from './components/haligtree/side-folders'
-import { ProjectMark, TOP_DROP, projectIcon, WritingFolders, newFolderHere } from './components/haligtree/side-folder-section'
+import { FolderRows, ProjectMark, TOP_DROP, projectIcon, WritingFolders, newFolderHere } from './components/haligtree/side-folder-section'
 import { PROJECTS_TOP, ProjectsTree } from './components/haligtree/side-projects'
 import { ProjectView, ProjectsView } from './components/haligtree/projects-view'
 import { askProject, newProjectHere, projects, useProjects } from '@/lib/projects'
@@ -687,6 +687,41 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
 
 /** Top tabs that open their own page instead of showing rows in the sidebar: Files, Recent and Tags. */
 const PAGE_TABS = ['media', 'recent', 'tags']
+
+/**
+ * The sidebar's right edge: dragged, the sidebar widens or narrows under the hand and keeps that width; a double-click
+ * gives it back its look's own (the owner, 16 Dec: "why cant i adjust the width of the sidebar even a little?").
+ */
+function SideWidth({ onWidth }: { onWidth: (px: number) => void }): React.JSX.Element {
+  const drag = (event: React.PointerEvent<HTMLDivElement>): void => {
+    const handle = event.currentTarget
+    const side = handle.closest('aside')
+    if (event.button !== 0 || !side) return
+    event.preventDefault()
+    const left = side.getBoundingClientRect().left
+    let last = side.getBoundingClientRect().width
+    const fit = (x: number): number => Math.round(Math.min(Math.max(x - left, 224), Math.max(224, Math.min(480, window.innerWidth * 0.4))))
+    handle.setPointerCapture(event.pointerId)
+    document.documentElement.setAttribute('data-resizing', '')
+    const move = (moved: PointerEvent): void => void (side.style.width = `${(last = fit(moved.clientX))}px`)
+    const up = (): void => {
+      handle.removeEventListener('pointermove', move)
+      handle.removeEventListener('pointerup', up)
+      handle.removeEventListener('pointercancel', up)
+      document.documentElement.removeAttribute('data-resizing')
+      onWidth(last)
+    }
+    handle.addEventListener('pointermove', move)
+    handle.addEventListener('pointerup', up)
+    handle.addEventListener('pointercancel', up)
+  }
+  return (
+    <Tip label="Drag to widen or narrow the sidebar · Double-click for its own width" side="right">
+      <div data-side-width="" role="separator" aria-orientation="vertical" aria-label="Sidebar width" onPointerDown={drag} onDoubleClick={() => onWidth(0)}
+        className="absolute inset-y-4 right-0 z-30 w-2 cursor-col-resize after:absolute after:inset-y-0 after:right-0 after:w-0.5 after:rounded-full after:bg-transparent after:transition-colors after:duration-150 hover:after:bg-border [:root[data-resizing]_&]:after:bg-primary/60" />
+    </Tip>
+  )
+}
 
 export function Home(): React.JSX.Element {
   // Escape in a note lets go of the note, and never goes back: ⌘[ does.
@@ -1796,6 +1831,8 @@ export function Home(): React.JSX.Element {
   // How many pages and gems are in no folder, the Folders section's last count: read here so the sidebar waits for it
   // too, or its "0" was drawn and became the real number a beat later.
   const { style: sideStyle } = useReadsIn(!settings || unloaded(away) || !countsIn || unloaded(pinsUsual) || unloaded(tags) || unloaded(recents))
+  // Its width dragged by its edge (SideWidth), never on the narrow rail.
+  const sideWide = !narrow && settings?.sidebarWidth ? settings.sidebarWidth : 0
   // Come into from the welcome's "Open my book": the sidebar comes up with Home's parts, a little apart, never simply there.
   const [opened, setOpened] = useState(false)
   useEffect(() => {
@@ -2469,6 +2506,9 @@ export function Home(): React.JSX.Element {
     void haligtree.setSettings({ sidebarWritingView: next })
     toast(next === 'list' ? 'Writing shows as its list in the sidebar' : 'Writing shows as a file tree in the sidebar', () => void haligtree.setSettings({ sidebarWritingView: writingView }).then(() => chime('shift')))
   }
+  // "Writing as" Tree or List: in the sidebar's right-click, and in the List's own empty room, the way back to the tree.
+  const writingAs = (): RowItem => ({ swatches: (['tree', 'list'] as const).map((one) => ({ color: 'transparent', label: one === 'tree' ? 'Writing as a file tree' : 'Writing as its list, with pictures and groups', word: one === 'tree' ? 'Tree' : 'List', closes: true, on: one === writingView,
+    icon: one === 'tree' ? <ListTree className="size-3.5" /> : <LayoutList className="size-3.5" />, run: () => setWritingView(one) })), name: 'Writing as', row: 'Writing as' })
   const spaceMenu = (): RowItem[] => [
     { label: 'New page', run: () => addPage() },
     { label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(null) },
@@ -2482,8 +2522,7 @@ export function Home(): React.JSX.Element {
     ] : []),
     { label: 'Customize the sidebar…', run: () => setCustomizing(true) },
     // Notes first's Writing: the file tree, or Writing's own list with its pictures, groups and filters (16 Dec).
-    ...(sideLook === 'notes' ? [{ swatches: (['tree', 'list'] as const).map((one) => ({ color: 'transparent', label: one === 'tree' ? 'Writing as a file tree' : 'Writing as its list, with pictures and groups', word: one === 'tree' ? 'Tree' : 'List', closes: true, on: one === writingView,
-      icon: one === 'tree' ? <ListTree className="size-3.5" /> : <LayoutList className="size-3.5" />, run: () => setWritingView(one) })), name: 'Writing as', row: 'Writing as' }] : []),
+    ...(sideLook === 'notes' ? [writingAs()] : []),
     // The two looks, switched in place with Undo, as Settings' "Sidebar look" does (place-homes.tsx pickLook).
     { swatches: LOOKS.map((one) => ({ color: 'transparent', label: one.said, word: one.label, closes: true, on: one.id === sideLook,
       icon: one.id === 'haligtree' ? <PanelLeft className="size-3.5" /> : <NotebookPen className="size-3.5" />, run: () => { if (one.id !== sideLook) void pickLook(one.id) } })), name: 'Sidebar look', row: 'Sidebar look' },
@@ -2905,7 +2944,8 @@ export function Home(): React.JSX.Element {
       <Popover open={customizing} onOpenChange={setCustomizing}>
       <PopoverAnchor asChild>
       {/* Anything the sidebar opens, its menus too, was found by the sidebar (lib/usage.ts). */}
-      <aside data-chrome data-book-tint data-hero-still data-side-on={sidebar && settings?.sidebarOnWindow !== false ? 'window' : 'card'} data-on-frame={sidebar && settings?.sidebarOnWindow !== false ? '' : undefined} style={sideStyle} onClickCapture={() => via('sidebar')} className={`group/side relative flex shrink-0 flex-col overflow-hidden rounded-xl border bg-accent/20 transition-[width] duration-200 ease-(--mf-ease) motion-reduce:transition-none ${narrow ? 'mt-9 w-12 [:root[data-fullscreen]_&]:mt-0' : ribbonOpen || topOpen ? 'w-[17.5rem]' : 'w-56'} ${opened ? 'mf-opened-side' : ''}`}>
+      <aside data-chrome data-book-tint data-hero-still data-side-on={sidebar && settings?.sidebarOnWindow !== false ? 'window' : 'card'} data-on-frame={sidebar && settings?.sidebarOnWindow !== false ? '' : undefined} style={sideWide ? { ...sideStyle, width: sideWide } : sideStyle} onClickCapture={() => via('sidebar')} className={`group/side relative flex shrink-0 flex-col overflow-hidden rounded-xl border bg-accent/20 transition-[width] duration-200 ease-(--mf-ease) motion-reduce:transition-none ${narrow ? 'mt-9 w-12 [:root[data-fullscreen]_&]:mt-0' : sideWide ? '' : ribbonOpen || topOpen ? 'w-[17.5rem]' : 'w-56'} [:root[data-resizing]_&]:transition-none ${opened ? 'mf-opened-side' : ''}`}>
+        {!narrow && <SideWidth onWidth={(px) => void haligtree.setSettings({ sidebarWidth: px })} />}
         {/* Room for the traffic lights, and somewhere to hold the window by.
             It stays put: only the list under the search scrolls, so nothing
             ever slides under the window's buttons. */}
@@ -3081,7 +3121,11 @@ export function Home(): React.JSX.Element {
                         (items-view.tsx `sidebar`), in a pane of its own so the page's list keeps the keys. */}
                     {writingAsList ? (
                       <PaneContext.Provider value="sidebar">
-                        <ItemsView tier="article" sidebar={{ onOpen: (type, id) => open(type, id), lit: noteNow?.id }}
+                        {/* Writing's page's own top level (folder-view.tsx OneFolder): its folders first, each folding open in place
+                            as a tree, then only the pages in no folder, by date. A page in a folder lives in it, never in the list
+                            with its folder named (the owner, 16 Dec: "where are the folders?"). */}
+                        <ItemsView tier="article" inFolder={{ id: 'unfiled', name: 'Writing' }} sidebar={{ onOpen: (type, id) => open(type, id), lit: noteNow?.id, room: ['separator', ...spaceMenu().slice(2)] }}
+                          under={<FolderRows parent={null} onPlace={(id) => setView({ id: 'folders', folder: id })} onOpenItem={(type, id) => open(type, id)} listOf="unfiled" lit={noteNow?.id} />}
                           menu={<Act group="go" icon={ListTree} label="View as a tree" tip="Writing's folders and pages as a file tree" onSelect={() => setWritingView('tree')} />} />
                       </PaneContext.Provider>
                     ) : tree}

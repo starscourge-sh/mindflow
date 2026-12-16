@@ -293,6 +293,9 @@ try {
       await h.locator(`${page('goals')} [data-row][data-id], ${page('goals')} [data-pick]`).first().click({ position: { x: 30, y: 10 }, timeout: 3000 }).catch(() => {})
       await h.waitForTimeout(600)
       const goalOpen = await h.evaluate(() => !!document.querySelector('[data-page="goals"]'))
+      // A goal's page has no coloured glow behind its name (the owner, 16 Dec: "remove that tacky looking glow").
+      const band = await h.evaluate(() => { const head = document.querySelector('[data-page="goals"] [data-collection-header]'); return head ? getComputedStyle(head).backgroundImage : null })
+      check('a goal\'s page has no glow behind its name', band === 'none', String(band))
       // Tasks where this look keeps it: a row of the sidebar, or an icon on its outer edge (the ribbon). The owner's look
       // has it on the ribbon, where a click on a sidebar row named Tasks found nothing to press and waited out, silently,
       // so the goal stayed and the app was blamed (round 4, 14 Dec: frames 37 to 39 hold the goal for 6 s).

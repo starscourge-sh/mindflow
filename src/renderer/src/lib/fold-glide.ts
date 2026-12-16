@@ -20,7 +20,10 @@ export function glideInto(folder: string, run: () => void): void {
   const rows = [...document.querySelectorAll<HTMLElement>(`[data-folder-page-in="${CSS.escape(folder)}"] [data-folder-open], [data-folder-page-in="${CSS.escape(folder)}"] button[data-row]`)]
     // Only its own rows, never those of a folder unfolded inside it (they hang deeper, and the new page keeps them so).
     .filter((el) => el.closest('[data-folder-page-in]')?.getAttribute('data-folder-page-in') === folder)
-  if (!rows.length || still() || byKeys() || typeof document.startViewTransition !== 'function') return run()
+  // Only from Writing's page, where the folder's page opens in the same column: from the sidebar's narrow rows the window
+  // stretched each one to the page's width, words a hand high flying over the page (the owner, 16 Dec: "what the fuck is
+  // this weird glitch when i click on a opened folder"). There the page simply opens.
+  if (!rows.length || rows.some((el) => el.closest('aside')) || still() || byKeys() || typeof document.startViewTransition !== 'function') return run()
   const keys = rows.map(keyOf)
   const named: HTMLElement[] = []
   const name = (el: HTMLElement | null, at: number): void => void (el && ((el.style.viewTransitionName = `mf-fold-${at}`), named.push(el)))
