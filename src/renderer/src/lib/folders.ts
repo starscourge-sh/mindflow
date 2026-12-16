@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { call, haligtree, useLive } from '@/lib/haligtree'
+import { call, haligtree, landing, liveAll, liveNow, useLive, type Item, type Landing } from '@/lib/haligtree'
 import { useKept } from '@/lib/groups'
 import { chime } from '@/lib/sound'
 import { num, plural } from '../../../main/dates'
@@ -134,11 +134,16 @@ const said = (things: Thing[]): string => {
  * These things kept in a folder (null: in none), with the notice, sound and Undo every move has. A note from the Inbox
  * leaves it ("out of the Inbox"); taken out of every folder, it goes back there.
  */
-export async function keepIn(things: Thing[], folder: { id: string; name: string } | null, { away = false }: { /** Kept from quick capture as it goes: said in the main window too, where it can be read, with the same Undo. */ away?: boolean } = {}): Promise<void> {
+export async function keepIn(things: Thing[], folder: { id: string; name: string } | null, { away = false, titles }: { /** Kept from quick capture as it goes: said in the main window too, where it can be read, with the same Undo. */ away?: boolean; /** What each is called, by id, as the drop that moves it shows it: its row is drawn in the folder at once. */ titles?: Record<string, string> } = {}): Promise<void> {
   if (!things.length) return
   // Tasks live in projects, never in folders (main/folders.ts `fileThings` refuses them): said, not silently dropped.
   if (folder && things.every((one) => one.type === 'task')) return refuse('Tasks live in projects: use “Move to project…”')
-  const was = await folders.file(things, folder?.id ?? null)
+  // Drawn where it goes in this very frame, every list at once; the book catches up behind it (haligtree.ts `landing`).
+  const was = await landing(landsFor(things, folder?.id ?? null, titles), () => folders.file(things, folder?.id ?? null), (was) => was.some((one) => one.folder !== (folder?.id ?? null))).catch((error: unknown) => {
+    refuse(`Not moved: ${error instanceof Error ? error.message : String(error)}`)
+    return null
+  })
+  if (!was) return
   const moved = was.filter((one) => one.folder !== (folder?.id ?? null))
   if (!moved.length) return refuse(folder ? `Already in “${folder.name}”` : 'Already in no folder')
   const fromInbox = folder && was.some((one) => one.type === 'capture' && one.status === 'open')
@@ -156,9 +161,71 @@ export async function keepInNew(things: Thing[], name: string, parent: string | 
     toast(`Made the folder ${name}`, () => void folders.remove(id))
     return id
   }
-  const was = await folders.file(things, id)
+  // The new folder is drawn with what went into it, at the end of what holds it as main makes it, so nothing leaves its
+  // place for a folder not drawn yet.
+  const made: Folder = { id, name: name.trim() || 'New folder', icon: null, color: null, parent, starred: 1, archived: 0, pages: 0, gems: 0, notes: 0, tasks: 0, hidden: 0, used: 0, edited: null, cover: null, front: null }
+  const lands = landsFor(things, id).map(([by, apply]): Landing => (by === 'folders' ? [by, (list: Folder[]) => (apply as (list: Folder[]) => Folder[])(list.some((one) => one.id === id) ? list : [...list, made])] : [by, apply]))
+  const was = await landing(lands, () => folders.file(things, id))
   toast(`Moved ${said(was)} into the new folder “${name}”${tasksStay(things)}`, () => void folders.unfile(was).then(() => folders.remove(id)))
   return id
+}
+
+/**
+ * How a move of these things into folder `to` (null: out of every folder) shows on each list that holds them, for
+ * `landing`: where each lives (Writing's and the Inbox's loose rows leave), the folder it leaves, the folder it goes
+ * into (its row drawn there, newest first, as main lists them), and both folders' counts. A thing whose name no list
+ * has said yet waits for the book, as before, rather than show unnamed.
+ */
+export function landsFor(things: Thing[], to: string | null, titles: Record<string, string> = {}): Landing[] {
+  const where = { capture: liveNow<Record<string, string>>('folders:of:captures'), notes: liveNow<Record<string, string>>('folders:of:nuggets') }
+  const from = (one: Thing): string | null => (one.type === 'capture' ? where.capture : where.notes)?.[one.id] ?? null
+  const rows: FolderItem[] = []
+  for (const one of things) {
+    if (one.type === 'task' || from(one) === to) continue
+    const row = rowOf(one, titles[one.id])
+    if (row) rows.push(row)
+  }
+  if (!rows.length) return []
+  const ids = new Set(rows.map((one) => one.id))
+  const lands: Landing[] = []
+  for (const [name, mine] of [['folders:of:captures', rows.filter((one) => one.type === 'capture')], ['folders:of:nuggets', rows.filter((one) => one.type !== 'capture')]] as const) {
+    if (mine.length) lands.push([name, (map: Record<string, string> | undefined) => {
+      if (!map) return map
+      const next = { ...map }
+      for (const one of mine) void (to ? (next[one.id] = to) : delete next[one.id])
+      return next
+    }])
+  }
+  // Writing's top level (a folder page's "unfiled") holds the loose pages and gems, as main lists it.
+  const loose = (one: FolderItem): boolean => one.type === 'article' || one.type === 'nugget'
+  const left = new Set(rows.map((one) => from(one) ?? 'unfiled'))
+  for (const old of left) lands.push([`folders:items:${old}`, (list: FolderItem[] | null) => list && list.filter((one) => !ids.has(one.id))])
+  const into = to ?? 'unfiled'
+  const coming = to ? rows : rows.filter(loose)
+  if (coming.length) lands.push([`folders:items:${into}`, (list: FolderItem[] | null) => list && [...coming.filter((one) => !list.some((there) => there.id === one.id)), ...list].sort((a, b) => (a.at < b.at ? 1 : -1))])
+  // Each folder's count, out of one and into the other.
+  const field = (one: FolderItem): 'pages' | 'gems' | 'notes' => (one.type === 'article' ? 'pages' : one.type === 'capture' ? 'notes' : 'gems')
+  lands.push(['folders', (list: Folder[]) => list.map((folder) => {
+    let next = folder
+    for (const one of rows) {
+      const by = (folder.id === to ? 1 : 0) - (folder.id === from(one) ? 1 : 0)
+      if (by) next = { ...next, [field(one)]: Math.max(0, next[field(one)] + by) }
+    }
+    return next
+  })])
+  return lands
+}
+
+/** A thing as a folder's list shows it, from what any list last said of it (a folder's, Writing's, the Inbox's) or the drop's own name for it. */
+function rowOf(one: Thing, title?: string): FolderItem | null {
+  const lists = [...(liveNow<Folder[]>('folders') ?? []).map((folder) => liveNow<FolderItem[] | null>(`folders:items:${folder.id}`)), liveNow<FolderItem[] | null>('folders:items:unfiled')]
+  for (const list of lists) {
+    const found = list?.find((row) => row.id === one.id)
+    if (found) return { ...found, type: one.type }
+  }
+  const item = liveAll<Item[]>('items').flat().find((row) => row?.id === one.id)
+  if (item) return { type: one.type, id: one.id, title: item.title, at: item.updatedAt ?? item.createdAt, made: item.createdAt, kind: item.kind, attribution: item.attribution, medium: item.medium, archived: item.archivedAt ? 1 : 0, private: item.private }
+  return title === undefined ? null : { type: one.type, id: one.id, title, at: new Date().toISOString(), archived: 0 }
 }
 
 /** Tasks among things put in a folder stay where they are, in Tasks (main skips them): said after the move, so none seems lost. */

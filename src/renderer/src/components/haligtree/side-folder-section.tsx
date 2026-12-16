@@ -20,7 +20,7 @@ import { GROUP_COLORS, tintOf } from '@/lib/groups'
 import { SortableList, SortableRow, type NestCheck } from './sortable'
 import { age, num, plural } from '../../../../main/dates'
 import { actsOn } from '@/lib/one-or-many'
-import { haligtree, splitTags, useLive } from '@/lib/haligtree'
+import { haligtree, landing, splitTags, useLive } from '@/lib/haligtree'
 import { EntryRow, type Entry } from './note-list'
 import { kindOf, signOf } from '../capture-kinds/capture-kind-picker'
 import { voiceOf, type Voice } from '@/lib/sources'
@@ -81,7 +81,7 @@ export const folderDrop = (id: string): string => `folder:${id}`
  * or the path over the page) goes to the top, on a folder in the path goes in there. Never into itself or a folder
  * inside it: refused in words with the nope sound. Each move said with Undo.
  */
-export function useFolderMoves(of?: { /** Another tree moved the same way: projects (side-projects.tsx). */ all: { id: string; name: string; parent: string | null }[]; api: { place: (id: string, target: string, after: boolean) => Promise<Awaited<ReturnType<typeof folders.place>> | string>; arrange: typeof folders.arrange; nest: typeof folders.nest }; word: string; top: string }):
+export function useFolderMoves(of?: { /** Another tree moved the same way: projects (side-projects.tsx). */ all: { id: string; name: string; parent: string | null }[]; /** Its list's name as it is read (`useKept`), where a move lands at once. */ list: string; api: { place: (id: string, target: string, after: boolean) => Promise<Awaited<ReturnType<typeof folders.place>> | string>; arrange: typeof folders.arrange; nest: typeof folders.nest }; word: string; top: string }):
   { epoch: number; place: (id: string, target: string, after: boolean) => void; nest: (id: string, target: string | null) => void; nests: NestCheck; places: Places; nestSays: (title: string) => string } {
   const folderAll = useFolders()
   const all = (of?.all ?? folderAll) as Folder[]
@@ -93,8 +93,18 @@ export function useFolderMoves(of?: { /** Another tree moved the same way: proje
   const [epoch, setEpoch] = useState(0)
   const afresh = (): void => setEpoch((n) => n + 1)
   const named = (id: string | null): string => (id ? `“${all.find((one) => one.id === id)?.name ?? `the ${word}`}”` : of?.top ?? 'the top of Writing')
+  // A move lands in the tree in the frame it is let go, and the book catches up behind it (haligtree.ts `landing`).
+  const list = of?.list ?? 'folders'
   const place = (id: string, target: string, after: boolean): void => {
-    void api.place(id, target, after).then((was) => {
+    const moved = (rows: { id: string; parent: string | null }[]): { id: string; parent: string | null }[] => {
+      const me = rows.find((one) => one.id === id)
+      const by = rows.find((one) => one.id === target)
+      if (!me || !by) return rows
+      const rest = rows.filter((one) => one.id !== id)
+      rest.splice(rest.indexOf(by) + (after ? 1 : 0), 0, { ...me, parent: by.parent })
+      return rest
+    }
+    void landing([[list, moved]], () => api.place(id, target, after), (was) => !!was && typeof was !== 'string').then((was) => {
       if (!was) return (afresh(), refuse(inItself))
       // Refused with its own reason (a project too deep, main/projects.ts).
       if (typeof was === 'string') return (afresh(), refuse(was))
@@ -107,7 +117,7 @@ export function useFolderMoves(of?: { /** Another tree moved the same way: proje
     if (!was) return
     if ((was.parent ?? null) === target) return (afresh(), refuse(target ? `Already in ${named(target)}` : `Already at ${named(null)}`))
     if (target && within(all, target, id)) return (afresh(), refuse(inItself))
-    void api.nest(id, target).then((done) => {
+    void landing([[list, (rows: { id: string; parent: string | null }[]) => rows.map((one) => (one.id === id ? { ...one, parent: target } : one))]], () => api.nest(id, target), (done) => done === true).then((done) => {
       if (done !== true) return (afresh(), refuse(done))
       chime('gather')
       toast(`Moved ${named(id)} ${target ? 'into' : 'to'} ${named(target)}`, () => void api.nest(id, was.parent ?? null).then(() => chime('undo')))

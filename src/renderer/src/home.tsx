@@ -1555,8 +1555,10 @@ export function Home(): React.JSX.Element {
   const tasks = useLive(haligtree.tasks, [] as Task[])
   // What ⌘K offers for the Calendar, read once as it opens: the task picked on it, the day it shows.
   const palette = useMemo(() => (searching ? calendarPalette((day) => setView({ id: 'calendar', focus: day })) : null), [searching]) // eslint-disable-line react-hooks/exhaustive-deps
-  const gems = useLive(() => haligtree.items('nugget'), [] as Item[], [], ['item'])
-  const articles = useLive(() => haligtree.items('article'), [] as Item[], [], ['item'])
+  // Named as Writing's and Gems' own lists name them (items-view.tsx): one read shared, and a drop finds what it carries
+  // by name to draw it where it lands at once (lib/folders.ts `landsFor`).
+  const gems = useLive(() => haligtree.items('nugget'), [] as Item[], ['nugget'], ['item'], 'items')
+  const articles = useLive(() => haligtree.items('article'), [] as Item[], ['article'], ['item'], 'items')
   const questions = useLive(() => haligtree.items('question'), [] as Item[], [], ['item'])
   // A folder in the sidebar counts what its list shows: notes not archived, and in Writing the open questions too.
   // A folder counts what its page lists: pages (or gems) on show, never a question, which lives in Questions.
