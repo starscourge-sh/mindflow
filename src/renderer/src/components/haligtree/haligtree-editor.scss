@@ -212,6 +212,12 @@
   border-image: none;
 }
 
+// In a column, the band keeps to its own column: set out past the line's sides it ran across the next column too and
+// greyed the callout standing there (the owner, 16 Dec: "wtf"). A column's line is lit edge to edge of its column.
+.tiptap.ProseMirror.haligtree-editor .mf-column .vim-cursor-line {
+  border-image-outset: 0 !important;
+}
+
 .tiptap.ProseMirror.haligtree-editor ol,
 .tiptap.ProseMirror.haligtree-editor ul:not([data-type="taskList"]) {
     margin: 0;
