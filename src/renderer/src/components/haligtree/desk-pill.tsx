@@ -128,6 +128,9 @@ export function DeskPill(): React.JSX.Element | null {
   useEffect(() => window.api.onStackNear((on, place) => ((nearNow.current = on), setNear(on), setNth(place ?? 0))), [])
   // The stack's last row carries the “+” under it.
   const [plus, setPlus] = useState(false)
+  // Which of this window's two discs the pointer is by, its row's or the “+” under it: only that one grows.
+  const [over, setOver] = useState<'row' | 'plus'>('row')
+  const overNow = useRef<'row' | 'plus'>('row')
   useEffect(() => window.api.onPillPlus((on) => setPlus(on)), [])
   // Asked to fold by the card's own control, Esc or a click away (below): the same fold main asks for.
   const fold = useRef<() => void>(() => undefined)
@@ -385,6 +388,8 @@ export function DeskPill(): React.JSX.Element | null {
       const right = side === 'right'
       const fromEdge = right ? innerWidth - event.clientX : event.clientX
       const onPill = event.target instanceof Element && !!event.target.closest('[data-desk-pill]')
+      const by = event.clientY >= TAB_TOP + TAB_H + PLUS_GAP / 2 ? 'plus' : 'row'
+      if (by !== overNow.current) (overNow.current = by), setOver(by)
       const inRoom = onPill || fromEdge <= EDGE + DISC + NEAR
       if (!inRoom) {
         trail.length = 0
@@ -443,7 +448,7 @@ export function DeskPill(): React.JSX.Element | null {
       {/* The row: clear room, its disc against the screen's edge. While its card is out the disc is the card (it grew
           out of it), so the row is hidden; folded back, it shows again in the same task as main makes it a row. */}
       <div data-clear className="absolute" style={{ [edge]: 0, top, width: TAB_W, height: TAB_H, visibility: peek.opened ? 'hidden' : 'visible' }}>
-        <Surface ref={pill} kind={more ? 'more' : peek.opened ? 'open' : 'folded'} right={right} out={out} nth={nth} instant={instant || still()} flat={flat} nudge={peek.nudge}
+        <Surface ref={pill} kind={more ? 'more' : peek.opened ? 'open' : 'folded'} right={right} out={out && !(plus && over === 'plus')} nth={nth} instant={instant || still()} flat={flat} nudge={peek.nudge}
           // A goal's pill rests at its card's width at least (main's pillWide is cardWide), so a click never makes it wider.
           least={GROWS && !more ? peek.width : 0}
           label={more ? `${more} more on the desk` : `${words.words}${gist ? `, ${gist}` : ''}. Click to open`} name={name} gist={gist} hands={hands}>
@@ -454,7 +459,7 @@ export function DeskPill(): React.JSX.Element | null {
           make with a plus and no number; with the pills out, a pill that says what it makes. */}
       {plus && !peek.opened && (
         <div data-clear className="absolute" style={{ [edge]: 0, top: top + TAB_H + PLUS_GAP, width: TAB_W, height: TAB_H }}>
-          <Surface kind="plus" right={right} out={out} nth={nth + 1} instant={instant || still()} flat={flat} label="New sticky note" name="New note"
+          <Surface kind="plus" right={right} out={out && over === 'plus'} nth={nth} instant={instant || still()} flat={flat} label="New sticky note" name="New note"
             hands={{ onClick: () => (chime('pin'), window.api.newStickyNote()) }}>
             <Plus aria-hidden className="size-4 text-muted-foreground" strokeWidth={2} />
           </Surface>

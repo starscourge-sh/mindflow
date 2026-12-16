@@ -60,7 +60,25 @@ static napi_value SinceClick(napi_env env, napi_callback_info info) {
   return result;
 }
 
+// Mac only: the cursor set by hand. A window that lets clicks through its clear room has no cursor of its own while it
+// does, and the Mac sets a window's cursor only as the pointer moves in: a pill that grows out under a resting pointer
+// kept the arrow. Main calls this as such a window takes the pointer back, with what its page last asked for
+// (0 the arrow, 1 the hand, 2 the I-beam). Says the kind it set, or -1 for one it does not know.
+static napi_value SetCursor(napi_env env, napi_callback_info info) {
+  size_t argc = 1;
+  napi_value argv[1];
+  int32_t kind = -1;
+  if (napi_get_cb_info(env, info, &argc, argv, NULL, NULL) == napi_ok && argc > 0) napi_get_value_int32(env, argv[0], &kind);
+  NSCursor *cursor = kind == 0 ? [NSCursor arrowCursor] : kind == 1 ? [NSCursor pointingHandCursor] : kind == 2 ? [NSCursor IBeamCursor] : nil;
+  if (cursor) [cursor set];
+  napi_value result;
+  napi_create_int32(env, cursor ? kind : -1, &result);
+  return result;
+}
+
 NAPI_MODULE_INIT() {
+  napi_value set;
+  if (napi_create_function(env, "setCursor", NAPI_AUTO_LENGTH, SetCursor, NULL, &set) == napi_ok) napi_set_named_property(env, exports, "setCursor", set);
   napi_value click;
   if (napi_create_function(env, "sinceClick", NAPI_AUTO_LENGTH, SinceClick, NULL, &click) == napi_ok) napi_set_named_property(env, exports, "sinceClick", click);
   napi_value button;

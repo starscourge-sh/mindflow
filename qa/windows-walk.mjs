@@ -280,6 +280,9 @@ try {
     await head.click({ button: 'right' }).catch(() => {}); await wait(1200)
     const cardItems = menu ? await menu.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim())) : []
     check('…a right-click on the card offers "Fold every card into its pill"', cardItems.some((one) => /Fold every card/.test(one)), cardItems.slice(0, 8).join(' | '))
+    // Its key is on its line (the owner, 16 Dec: "why isnt there a shortcut button to fold"), and the main process has taken it.
+    const foldKey = await electron.evaluate(({ globalShortcut }) => globalShortcut.isRegistered('Control+Alt+Command+F'))
+    check('…that line shows its key, ⌃⌥⌘F, and the key is taken from anywhere', cardItems.some((one) => /Fold every card.*⌃⌥⌘F/.test(one)) && foldKey, JSON.stringify({ line: cardItems.find((one) => /Fold every card/.test(one)), foldKey }))
     if (menu && cardItems.some((one) => /Fold every card/.test(one))) await menu.getByRole('menuitem', { name: /Fold every card/ }).first().click()
     await wait(1800)
     // Folded, Today is a disc at the screen's edge: its open tasks counted in its ring, and said whole in its name

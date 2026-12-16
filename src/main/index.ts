@@ -70,7 +70,7 @@ import { registerLongNames } from './long-names'
 import { nameLongOn, aiStudyOn, activeSession, extendRunning, whenNudge, atLogin, badge, beaconDefault, tuckRules, tempusDots, boxAutoHide, boxOneLine, boxPlacement, gate, motionOn, openGoals, registerHome, registerHaligtree, showStickies, stickyPrefs, wasTucked, toggleSafeMode, whenKeys, whenRecordings, whenIcon, appIcon, dockBadgeIs, recordingPrefs, type Recordings, type OpenGoal, whenSafeMode, whenStepAway, meetingSeen, quietSeen, whenGoals, setGoalBeacon, whenStickies, focusBubbleShown, focusToolsOn, whenFocusShows, sleepChoice, startLook, sunPlace } from './haligtree'
 import { daysLeft, percent, tempus, wayThrough } from './goal-days'
 import { PEEK_OUT_MS, cardComesDown, peeksOut, restNow, type Rest } from './goal-tuck'
-import { cursorInBackground, cursorShown, sinceClick, tap, tapKinds, taps } from './haptic'
+import { cursorAgain, cursorInBackground, cursorShown, sinceClick, tap, tapKinds, taps } from './haptic'
 import { fetchOutside, setOutsideAgent, isOutside } from './outside'
 import { registerNotes } from './notes'
 import { fitSmall, isSmall, registerSmallWindows } from './small-window'
@@ -1749,10 +1749,29 @@ ipcMain.on('window:dragging', (event, on: unknown) => {
   const win = BrowserWindow.fromWebContents(event.sender)
   if (win) on ? carrying.add(win) : carrying.delete(win)
 })
+/** The cursor each such window's page last asked for: the hand over a button, the I-beam over writing. */
+const cursorAsked = new WeakMap<BrowserWindow, string>()
+const cursorGiven = (globalThis as { haligtreeCursorGiven?: Record<string, number> })
 const passThrough = (win: BrowserWindow, on: boolean): void => {
+  const was = through.get(win)
   through.set(win, on)
+  // Asked for while the window already has the pointer, it is set again by hand too: the page's ask and the window's
+  // taking the pointer back cross on the way here, and one that left before the window took it was lost.
+  if (!watched.has(win)) win.webContents.on('cursor-changed', (_event, type) => {
+    cursorAsked.set(win, type)
+    if (through.get(win) === false && !process.env.HALIGTREE_QA_AWAY) cursorAgain(type)
+  })
   watched.add(win)
   win.setIgnoreMouseEvents(on || !!process.env.HALIGTREE_QA_AWAY, { forward: true })
+  // Taking the pointer back: the Mac sets a window's cursor only as the pointer moves in, and a pill that grows out
+  // under a resting pointer never sees it come, so it kept the arrow (the owner, 16 Dec: "why is it not cursor
+  // pointer?"). The page's own last ask is set by hand. Mac only (haptic.ts).
+  if (was && !on) {
+    const type = cursorAsked.get(win)
+    // A test run never touches the real pointer: it only counts what would have been set.
+    const set = process.env.HALIGTREE_QA_AWAY ? ['default', 'pointer', 'text'].includes(type ?? '') : cursorAgain(type)
+    if (set && type) cursorGiven.haligtreeCursorGiven = { ...cursorGiven.haligtreeCursorGiven, [type]: (cursorGiven.haligtreeCursorGiven?.[type] ?? 0) + 1 }
+  }
 }
 ipcMain.on('window:solid', (event, solid: unknown) => {
   const win = BrowserWindow.fromWebContents(event.sender)
@@ -1970,11 +1989,13 @@ const stickiesSeen = (): boolean => [...stickies.values()].some((win) => !win.is
 const stickiesTicked = (): boolean => stickiesSeen() || (stickyPrefs().shown && !gate().blackout)
 /** The menus' fold: every open card folded into its pill, or the ones it folded opened again; nothing when there is neither. */
 const foldWay = (): 'fold' | 'open' | null => (openCards().length ? 'fold' : foldedByKey.some((key) => stuckAs(key)?.pill) ? 'open' : null)
-const tuckItems = (): Electron.MenuItemConstructorOptions[] => tuckLines().map(({ label, run }) => ({ label, click: run }))
+const tuckItems = (): Electron.MenuItemConstructorOptions[] => tuckLines().map(({ label, run }) => ({ label, accelerator: chordFor(FOLD_KEY), registerAccelerator: false, click: run }))
+/** The fold's key, from anywhere (the owner, 16 Dec: "why isnt there a shortcut button to fold"): shown on its line in both menus. */
+const FOLD_KEY = '⌃⌥⌘F'
 /** The same line for a sticky's own menu (popup-menu.ts), with the keys it answers to. */
 const tuckLines = (): (PopupLine & { label: string; run: () => void })[] => {
   const way = foldWay()
-  return way === 'fold' ? [{ label: 'Fold every card into its pill', run: foldDesk }] : way === 'open' ? [{ label: 'Open the cards it folded', run: foldDesk }] : []
+  return way === 'fold' ? [{ label: 'Fold every card into its pill', keys: FOLD_KEY, run: foldDesk }] : way === 'open' ? [{ label: 'Open the cards it folded', keys: FOLD_KEY, run: foldDesk }] : []
 }
 /** Each window told when that count changes, and the menu bar rebuilt to match. */
 function tellStickiesOut(): void {
@@ -3304,25 +3325,34 @@ const plusSaid = new WeakMap<BrowserWindow, string>()
  * together. Gone from them all, they go back a moment later (STACK_LEAVE), so a pointer crossing the gap between two
  * rows keeps them out.
  */
-let stackNear = false
+/**
+ * The one pill that is out: the disc the pointer came to, and no other (the owner, 16 Dec: "why do they all open";
+ * all of them came out together, three pills over the work for the one reached for). As the pointer goes down the
+ * stack each disc grows as it arrives and the one it left folds.
+ */
+let stackNearKey: string | null = null
 let stackLeave: ReturnType<typeof setTimeout> | undefined
 const STACK_LEAVE = 200
-function tellStackNear(near: boolean): void {
-  if (stackNear === near) return
-  stackNear = near
-  // Each with its place in the stack: the pills come out one a beat after the other, from the top (desk-pill.tsx).
-  const order = stackKeys()
-  for (const [key, win] of stickies) if (!win.isDestroyed() && peeking.has(key)) win.webContents.send('stack:near', near, Math.max(0, order.indexOf(key)))
+/** When each window last said the pointer came onto it: of two that say so at once (their rooms overlap), the later. */
+const pointerCame = new WeakMap<BrowserWindow, number>()
+let pointerComes = 0
+function tellStackNear(near: string | null): void {
+  if (stackNearKey === near) return
+  stackNearKey = near
+  for (const [key, win] of stickies) if (!win.isDestroyed() && peeking.has(key)) win.webContents.send('stack:near', key === near, 0)
 }
 function stackPointer(): void {
-  const on = [...stickies].some(([key, win]) => !win.isDestroyed() && peeking.has(key) && pointerOn.get(win) === true)
+  const on = [...stickies].filter(([key, win]) => !win.isDestroyed() && peeking.has(key) && pointerOn.get(win) === true)
   clearTimeout(stackLeave)
-  if (on) return tellStackNear(true)
-  stackLeave = setTimeout(() => tellStackNear(false), STACK_LEAVE)
+  if (on.length) return tellStackNear(on.reduce((a, b) => ((pointerCame.get(b[1]) ?? 0) > (pointerCame.get(a[1]) ?? 0) ? b : a))[0])
+  stackLeave = setTimeout(() => tellStackNear(null), STACK_LEAVE)
 }
-ipcMain.handle('stack:near:now', () => stackNear)
-/** A probe's pointer near the stack: its windows are parked off screen, where no real pointer can reach them. */
-;(globalThis as { haligtreeStackNear?: (near: boolean) => void }).haligtreeStackNear = (near) => (clearTimeout(stackLeave), tellStackNear(near))
+ipcMain.handle('stack:near:now', (event) => {
+  const win = BrowserWindow.fromWebContents(event.sender)
+  return !!win && stackNearKey !== null && keyOfSticky(win) === stackNearKey
+})
+/** A probe's pointer on one pill of the stack (by its key), or off them all: its windows are parked off screen, where no real pointer can reach them. */
+;(globalThis as { haligtreeStackNear?: (near: boolean, key?: string) => void }).haligtreeStackNear = (near, key) => (clearTimeout(stackLeave), tellStackNear(near && key ? key : null))
 /**
  * The stack's “+”: a new empty note, stuck on the desktop open and ready to write in, as a note stuck by hand is. It
  * comes out of the “+” and glides toward the screen's middle, level with the “+”, to a place clear of the stack.
@@ -3457,6 +3487,7 @@ const hearPointer = (win: BrowserWindow, listen: () => void): (() => void) => {
   return () => void all.delete(listen)
 }
 const pointerSaid = (win: BrowserWindow, on: boolean): void => {
+  if (on && pointerOn.get(win) !== true) pointerCame.set(win, ++pointerComes)
   pointerOn.set(win, on)
   const key = keyOfSticky(win)
   if (key && peeking.has(key)) stackPointer()
@@ -3494,7 +3525,7 @@ function shapeCard(key: string, win: BrowserWindow, lay = true): void {
       peekSaid.set(key, peek)
       win.webContents.send('beacon:peek', peek, byKey)
       // A pill again: told whether the stack's pills are out now, as the others were while it was a card.
-      win.webContents.send('stack:near', stackNear, Math.max(0, stackKeys().indexOf(key)))
+      win.webContents.send('stack:near', stackNearKey === key, 0)
       // A pill has its own lift, drawn in its page; the clear room round it lets clicks through.
       win.setMinimumSize(1, 1)
       // As wide as its card, plus its clear room.
@@ -7798,6 +7829,8 @@ app.whenReady().then(() => {
     take('⇧⌘.', () => void areaIntoBox())
     // Safe mode's ⌥⌘S is the menu bar's (app-menu.ts), not the whole Mac's: taken here, it was VS Code's and Xcode's “Save All” too.
     take('⌃⌥⌘N', keyed(() => showStickies()))
+    // Every open card folded into its pill, and pressed again, the ones it folded opened: the menus' line, from anywhere.
+    take(FOLD_KEY, () => foldDesk())
     // Only while the timer is on (Settings, Focus): off, these two keys stay every other app's.
     if (focusToolsOn()) {
       // Ten more minutes on the session or break running, from anywhere; the pill rolls its time up and says so.

@@ -33,7 +33,9 @@ const { h, v, electron } = c
 const wait = (ms) => h.waitForTimeout(ms)
 const stickies = () => electron.windows().filter((w) => w.url().includes('view=sticky'))
 const goalWin = (id) => stickies().find((w) => w.url().includes('type=goal&') && w.url().includes(`id=${id}`))
-const near = (on) => electron.evaluate((_e, on) => globalThis.haligtreeStackNear(on), on)
+// The pointer on one pill's disc (its window), or off them all: one pill is out at a time.
+const keyOf = (w) => { const q = new URL(w.url()).searchParams; return `${q.get('type')}:${q.get('id')}` }
+const near = (on, w) => electron.evaluate((_e, [on, key]) => globalThis.haligtreeStackNear(on, key), [on, w ? keyOf(w) : undefined])
 const shot = (w, name) => w.screenshot({ path: join(shots, `${name}.png`), omitBackground: true }).catch(() => undefined)
 const day = (n) => { const d = new Date(Date.now() + Number(process.env.HALIGTREE_QA_SHIFT ?? 0)); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 // What a disc's window shows: its surface's box, its number, its words, whether any line is cut.
@@ -142,18 +144,41 @@ try {
   // 4. The approach, frame by frame: each pill only grows; then no word cut, one right edge, the disc's number kept.
   await near(false); await wait(600)
   const before = duneWin && await read(duneWin)
-  await near(true)
+  await near(true, duneWin)
   const coming = duneWin ? await frames(duneWin, '4-approach', 600) : []
   check('from the approach until it rests, the pill only grows', coming.length > 6 && onlyGrows(coming) && coming.at(-1).w > 100, JSON.stringify(coming.map((one) => one.w)))
+  // A real pointer, as a hand brings it: from the clear room of the row's window slowly onto the disc. The window takes
+  // the pointer back from the clear room and is given the hand its page asks for (the owner, 16 Dec: "why is it not
+  // cursor pointer?"; a test run only counts it), and the disc it came to grows into its pill.
+  {
+    await near(false); await wait(500)
+    const disc = await duneWin.evaluate(() => { const r = document.querySelector('[data-desk-pill]')?.getBoundingClientRect(); return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null })
+    const before = await electron.evaluate(() => globalThis.haligtreeCursorGiven?.pointer ?? 0)
+    await duneWin.mouse.move(5, 5); await wait(300)
+    if (disc) for (let x = disc.x - 60; x <= disc.x; x += 5) { await duneWin.mouse.move(x, disc.y); await wait(30) }
+    await wait(700)
+    const after = await electron.evaluate(() => globalThis.haligtreeCursorGiven?.pointer ?? 0)
+    const grown = (await read(duneWin))?.state
+    check('a pointer brought slowly onto a disc: its window is given the hand as it takes the pointer back, and that disc grows', !!disc && after > before && grown === 'out', JSON.stringify({ disc, before, after, grown }))
+    await duneWin.mouse.move(5, 5); await wait(500)
+    await near(true, duneWin); await wait(700)
+  }
   check('the number is drawn once in every frame of the approach', coming.every((one) => one.numbers === 1), JSON.stringify(coming.map((one) => one.numbers)))
   const outs = []
   for (const [name, id] of [['dune', dune?.id], ['odyssey', odyssey], ['long', long]]) {
     const w = goalWin(id)
+    // Each in its turn: the pointer on this one's disc brings this one out, and the one before it folds.
+    await near(true, w); await wait(700)
     const at = w && await read(w)
     outs.push(at)
     await (w && shot(w, `4-pill-${name}`))
     check(`“${name}”: its pill cuts no word`, !!at && !at.cut && at.lines.every((line) => !/\S…\S/.test(line)) && at.lines.length <= 2, JSON.stringify(at?.lines))
   }
+  // Only the disc the pointer came to grows (the owner, 16 Dec: "why do they all open"): with the last one out, the
+  // other two are discs again.
+  const others = await Promise.all([dune?.id, odyssey].map(async (id) => { const w = goalWin(id); return w ? (await read(w))?.state : null }))
+  check('one pill is out at a time: with the last one out, the others are discs', outs.at(-1)?.state === 'out' && others.every((one) => one === 'disc'), JSON.stringify({ last: outs.at(-1)?.state, others }))
+  await near(true, duneWin); await wait(700)
   check('“Finish Dune before film night” is whole on one line', outs[0]?.lines.length === 1 && /film night$/.test(outs[0].lines[0]), JSON.stringify(outs[0]?.lines))
   check('“Read the whole Odyssey: 24 books” is whole', outs[1]?.lines.join(' ') === 'Read the whole Odyssey: 24 books', JSON.stringify(outs[1]?.lines))
   check('a 91-letter name is two lines, ending after a whole word with an ellipsis', outs[2]?.lines.length === 2 && /\w…$/.test(outs[2].lines[1]) && 'Write the first full draft of the long essay on memory and attention before the spring term'.startsWith(`${outs[2].lines[0]} ${outs[2].lines[1].slice(0, -1)} `), JSON.stringify(outs[2]?.lines))
@@ -280,7 +305,12 @@ try {
   if (last) {
     const plus = await last.evaluate(() => { const one = document.querySelector('[data-desk-pill="plus"]'); const r = one.getBoundingClientRect(); return { w: r.width, h: r.height, number: one.querySelector('[data-pill-number]')?.textContent ?? '' } })
     check('the “+” is a disc of the same size, with no number', Math.abs(plus.w - 40) <= 0.5 && Math.abs(plus.h - 40) <= 0.5 && plus.number === '', JSON.stringify(plus))
-    await near(true); await wait(700)
+    // The pointer by the “+” itself brings the “+” out, and not the pill above it in the same window.
+    await near(true, last)
+    const plusAt = await last.evaluate(() => { const r = document.querySelector('[data-desk-pill="plus"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })
+    await last.mouse.move(plusAt.x - 4, plusAt.y); await last.mouse.move(plusAt.x, plusAt.y); await wait(700)
+    const pair = await last.evaluate(() => [...document.querySelectorAll('[data-desk-pill]')].map((one) => `${one.getAttribute('data-desk-pill')}:${one.getAttribute('data-stack-near')}`))
+    check('the pointer by the “+”: the “+” is out and the pill above it is a disc', pair.includes('plus:out') && pair.filter((one) => one.endsWith(':out')).length === 1, pair.join(' '))
     check('with the pills out it says “New note”', (await last.evaluate(() => document.querySelector('[data-desk-pill="plus"] [data-pill-line]')?.textContent)) === 'New note')
     await shot(last, '9-plus-pill')
     // The hand over every part of a pill and of the “+” (the owner, 16 Dec: "why is it not cursor pointer?"): read at the

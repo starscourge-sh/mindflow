@@ -46,6 +46,26 @@ export function tap(kind: 'align' | 'level' = 'align'): void {
  * Says whether it took; false off a Mac or should the module not load.
  */
 export let cursorShown = false
+/**
+ * Mac only: the cursor a page last asked for, set by hand as its window takes the pointer back from the clear room
+ * (native/haptic.mm, setCursor). Chromium's own names: 'default', 'pointer', 'text'; any other is left as it is.
+ * Says whether it was set.
+ */
+const KINDS: Record<string, number> = { default: 0, pointer: 1, text: 2 }
+let setter: ((kind: number) => number) | null | undefined
+export function cursorAgain(type: string | undefined): boolean {
+  if (process.platform !== 'darwin' || type === undefined || !(type in KINDS)) return false
+  if (setter === undefined) {
+    try {
+      const module = { exports: {} as { setCursor?: (kind: number) => number } }
+      process.dlopen(module, hapticFile)
+      setter = module.exports.setCursor ?? null
+    } catch {
+      setter = null
+    }
+  }
+  return setter ? setter(KINDS[type]) === KINDS[type] : false
+}
 export function cursorInBackground(): boolean {
   if (process.platform !== 'darwin') return false
   try {
