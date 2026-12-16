@@ -379,3 +379,29 @@ publisher pages, contents lists and illustration notes, and later editors' prefa
   study-in-scarlet       244    Arthur Conan Doyle, A Study in Scarlet, 1887 (made as a PDF)
   great-gatsby           64317  F. Scott Fitzgerald, The Great Gatsby, 1925
   communist-manifesto    61     Marx and Engels, The Communist Manifesto, Samuel Moore's translation, 1888 (made as a PDF)
+
+Pictures inside the books, and three books added for their pictures (16 Dec 2026; scripts/sandbox-books.mjs, `art`).
+Each picture is set where its edition set it, with that edition's caption (Peter and Wendy's, set in capitals there,
+in ordinary case), saved as WEBP at most 1200 px on its long side in books/pictures/<slug>/. The pictures come from
+Project Gutenberg's illustrated HTML editions (gutenberg.org/cache/epub/<n>/pg<n>-h.zip, read 2026-12-16); Project
+Gutenberg's name and licence are not part of what is kept. Every artist died more than 70 years ago and every edition
+was published before 1930.
+  alice                  114    John Tenniel (1820 to 1914), his 42 pictures for Alice's Adventures in Wonderland, 1865.
+                                No captions in the first edition: each has the edition's description of it as its words.
+                                Placed after the paragraph each shows (the phrases in the script's ALICE list).
+  wizard-of-oz           43936  W. W. Denslow (1856 to 1915), The Wonderful Wizard of Oz, 1900: its 22 captioned plates
+                                (one more, "The Head shot forward", found no place and is left out).
+  pride-and-prejudice    1342   Hugh Thomson (1860 to 1920), Pride and Prejudice, George Allen, 1894: its 22 full-page plates.
+  peter-and-wendy        26654  J. M. Barrie, Peter and Wendy, Scribner, 1911, with F. D. Bedford's (1864 to 1954) 11 plates;
+                                the words are this edition's too.
+  grimm-fairy-tales      37381  The Brothers Grimm, Snowdrop and Other Tales, Dutton, 1920 (first in Grimm's Fairy Tales,
+                                1909), with Arthur Rackham's (1867 to 1939) 20 colour plates and 3 drawings. One tale of
+                                the edition, The Jew among the Thorns, is left out of the example book.
+  arabian-nights         51432  Laurence Housman, Stories from the Arabian Nights, Hodder and Stoughton, 1907, with 16 of
+                                Edmund Dulac's (1882 to 1953) 50 colour plates.
+  Covers (books/<slug>.jpg, 420 px wide, JPEG), each a scan of the edition named above, from the same Gutenberg files:
+  peter-and-wendy.jpg    the 1911 Scribner binding, gilt on green cloth (images/icover.jpg).
+  grimm-fairy-tales.jpg  the 1920 Dutton binding, Rackham's gilt drawing on blue cloth (images/cover.jpg).
+  arabian-nights.jpg     the 1907 title page, Dulac's drawing in red (images/cover.jpg).
+  Sizes: pictures 12.7 MB in all (Alice 2.7, Oz 1.9, Pride and Prejudice 3.3, Peter and Wendy 1.0, Snowdrop 1.2,
+  Arabian Nights 2.5), the three covers and three texts about 0.5 MB.

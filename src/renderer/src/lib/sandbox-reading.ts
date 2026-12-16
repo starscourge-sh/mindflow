@@ -3,7 +3,7 @@ import { call } from '@/lib/haligtree'
 import type { SandboxLay } from '../../../main/reading-store'
 
 /**
- * The sandbox's reading shelf: twelve public-domain books, each the whole book, every chapter in order under its real
+ * The sandbox's reading shelf: fifteen public-domain books, each the whole book, every chapter in order under its real
  * title, made from Project Gutenberg's plain text with its own name and licence cut (scripts/sandbox-books.mjs; the
  * texts are assets/sandbox/books/text/<slug>.json.gz, files fetched only here, while the sandbox is laid down, never
  * part of the window's code), with its real public-domain cover from Wikimedia Commons (assets/sandbox/books, named
@@ -42,10 +42,14 @@ const BOOKS: Book[] = [
   { slug: 'wizard-of-oz', title: 'The Wonderful Wizard of Oz', author: 'L. Frank Baum', format: 'epub', pages: 154, status: 'want', genre: 'Fantasy', year: 1900 },
   { slug: 'alice', title: 'Alice\'s Adventures in Wonderland', author: 'Lewis Carroll', format: 'epub', pages: 96, status: 'want', genre: 'Fantasy', year: 1865 },
   { slug: 'zarathustra', title: 'Thus Spoke Zarathustra', author: 'Friedrich Nietzsche', format: 'pdf', pages: 352, status: 'want', genre: 'Philosophy', year: 1883, original: 'Also sprach Zarathustra' },
+  // Three added for their pictures (16 Dec): each with its edition's own pictures inside, and that edition's cover.
+  { slug: 'peter-and-wendy', title: 'Peter and Wendy', author: 'J. M. Barrie', format: 'epub', pages: 267, status: 'want', genre: 'Fantasy', year: 1911 },
+  { slug: 'grimm-fairy-tales', title: 'Snowdrop and Other Tales', author: 'The Brothers Grimm', format: 'epub', pages: 160, status: 'want', genre: 'Fairy tales', year: 1920 },
   { slug: 'meditations', title: 'Meditations', author: 'Marcus Aurelius', format: 'epub', pages: 190, status: 'want', genre: 'Philosophy', year: 180, original: 'Τὰ εἰς ἑαυτόν', hasCover: false },
   // Finished, read to the last page.
   { slug: 'pride-and-prejudice', title: 'Pride and Prejudice', author: 'Jane Austen', format: 'epub', pages: 279, page: 279, ago: 20, genre: 'Romance', year: 1813 },
   { slug: 'study-in-scarlet', title: 'A Study in Scarlet', author: 'Arthur Conan Doyle', format: 'pdf', pages: 156, page: 156, ago: 45, genre: 'Mystery', year: 1887 },
+  { slug: 'arabian-nights', title: 'Stories from the Arabian Nights', author: 'Laurence Housman', format: 'epub', pages: 160, page: 160, ago: 30, genre: 'Fairy tales', year: 1907 },
   { slug: 'great-gatsby', title: 'The Great Gatsby', author: 'F. Scott Fitzgerald', format: 'epub', pages: 180, page: 180, ago: 9, genre: 'Classic fiction', year: 1925 },
   // Never opened: the page shows it as new. No genre given yet: with “Suggest a genre for books” on, Hal AI guesses one.
   { slug: 'communist-manifesto', title: 'The Communist Manifesto', author: 'Karl Marx and Friedrich Engels', format: 'pdf', pages: 68, year: 1848, original: 'Manifest der Kommunistischen Partei' }
@@ -53,11 +57,18 @@ const BOOKS: Book[] = [
 
 const COLLECTIONS: [name: string, slugs: string[]][] = [
   ['Gothic and uncanny', ['dracula', 'frankenstein']],
+  ['Picture books', ['alice', 'wizard-of-oz', 'peter-and-wendy', 'grimm-fairy-tales', 'arabian-nights']],
   ['Ideas worth arguing with', ['frankenstein', 'zarathustra', 'meditations', 'communist-manifesto']]
 ]
 
-/** A chapter as scripts/sandbox-books.mjs wrote it: a paragraph's line breaks are the poet's; a part heads the chapters under it. */
-type Chapter = { title: string; paragraphs: string[]; part?: boolean }
+/**
+ * A chapter as scripts/sandbox-books.mjs wrote it: a paragraph's line breaks are the poet's; a part heads the chapters
+ * under it; a picture of an illustrated edition stands where that edition set it, its file in
+ * assets/sandbox/books/pictures/<slug>/ (sources in assets/sandbox/SOURCES.txt), its caption under it.
+ */
+type Picture = { picture: string; caption: string }
+type Chapter = { title: string; paragraphs: (string | Picture)[]; part?: boolean }
+const words = (paragraphs: Chapter['paragraphs']): string[] => paragraphs.filter((one): one is string => typeof one === 'string')
 const TEXTS = import.meta.glob('../assets/sandbox/books/text/*.json.gz', { eager: true, query: '?url', import: 'default' }) as Record<string, string>
 const textOf = async (slug: string): Promise<Chapter[]> => {
   const url = Object.entries(TEXTS).find(([path]) => path.endsWith(`/${slug}.json.gz`))?.[1]
@@ -68,6 +79,11 @@ const textOf = async (slug: string): Promise<Chapter[]> => {
 }
 
 const COVERS = import.meta.glob('../assets/sandbox/books/*.jpg', { eager: true, import: 'default' }) as Record<string, string>
+// Only their addresses are in the window's code; the pictures themselves are fetched here, while the sandbox is laid down.
+const PICTURES = import.meta.glob('../assets/sandbox/books/pictures/*/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>
+const picturesOf = async (slug: string): Promise<Record<string, Uint8Array>> =>
+  Object.fromEntries(await Promise.all(Object.entries(PICTURES).filter(([path]) => path.includes(`/pictures/${slug}/`)).map(async ([path, url]) => [path.split('/').pop()!, new Uint8Array(await (await fetch(url)).arrayBuffer())] as const)))
+
 const coverOf = async (slug: string): Promise<Uint8Array | null> => {
   const url = Object.entries(COVERS).find(([path]) => path.endsWith(`/${slug}.jpg`))?.[1]
   return url ? new Uint8Array(await (await fetch(url)).arrayBuffer()) : null
@@ -78,9 +94,11 @@ const clean = (text: string): string => text.replace(/_--/g, '\u2014').replace(/
 const escapeXml = (text: string): string => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const bytesOf = (text: string): Uint8Array => new TextEncoder().encode(text)
 
-/** An EPUB with a cover and its chapters, made as a real one is: its mimetype first and stored, then the package, the contents and one page per chapter. */
-export function epubOf(book: Pick<Book, 'slug' | 'title' | 'author'>, chapters: { title: string; paragraphs: string[] }[], cover: Uint8Array | null): Uint8Array {
+/** An EPUB with a cover and its chapters, made as a real one is: its mimetype first and stored, then the package, the contents, one page per chapter and its pictures. */
+export function epubOf(book: Pick<Book, 'slug' | 'title' | 'author'>, chapters: Chapter[], cover: Uint8Array | null, pictures: Record<string, Uint8Array> = {}): Uint8Array {
   const files = chapters.map((_, at) => `chapter-${at + 1}`)
+  const paragraph = (one: string | Picture): string =>
+    typeof one === 'string' ? `<p>${escapeXml(clean(one)).replace(/\n/g, '<br/>')}</p>` : pictures[one.picture] ? `<figure><img src="pictures/${one.picture}" alt="${escapeXml(one.caption)}"/>${one.caption ? `<figcaption>${escapeXml(clean(one.caption))}</figcaption>` : ''}</figure>` : ''
   const opf = `<?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id">
 <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
@@ -92,7 +110,7 @@ export function epubOf(book: Pick<Book, 'slug' | 'title' | 'author'>, chapters: 
 </metadata>
 <manifest>
 <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
-${files.map((one) => `<item id="${one}" href="${one}.xhtml" media-type="application/xhtml+xml"/>`).join('\n')}${cover ? '\n<item id="cover-image" href="cover.jpg" media-type="image/jpeg" properties="cover-image"/>' : ''}
+${files.map((one) => `<item id="${one}" href="${one}.xhtml" media-type="application/xhtml+xml"/>`).join('\n')}${Object.keys(pictures).map((name) => `\n<item id="picture-${name.replace(/\W/g, '-')}" href="pictures/${name}" media-type="image/webp"/>`).join('')}${cover ? '\n<item id="cover-image" href="cover.jpg" media-type="image/jpeg" properties="cover-image"/>' : ''}
 </manifest>
 <spine>${files.map((one) => `<itemref idref="${one}"/>`).join('')}</spine>
 </package>`
@@ -106,8 +124,10 @@ ${files.map((one) => `<item id="${one}" href="${one}.xhtml" media-type="applicat
 <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`),
       'OEBPS/content.opf': bytesOf(opf),
       'OEBPS/nav.xhtml': bytesOf(page(`<nav epub:type="toc"><ol>${chapters.map(({ title }, at) => `<li><a href="${files[at]}.xhtml">${escapeXml(title)}</a></li>`).join('')}</ol></nav>`)),
-      ...Object.fromEntries(chapters.map(({ title, paragraphs }, at) => [`OEBPS/${files[at]}.xhtml`, bytesOf(page(`<h1>${escapeXml(title)}</h1>${paragraphs.map((one) => `<p>${escapeXml(clean(one)).replace(/\n/g, '<br/>')}</p>`).join('')}`))])),
-      ...(cover ? { 'OEBPS/cover.jpg': cover } : {})
+      ...Object.fromEntries(chapters.map(({ title, paragraphs }, at) => [`OEBPS/${files[at]}.xhtml`, bytesOf(page(`<h1>${escapeXml(title)}</h1>${paragraphs.map(paragraph).join('')}`))])),
+      ...(cover ? { 'OEBPS/cover.jpg': cover } : {}),
+      // Already packed (WEBP), so stored as they are.
+      ...Object.fromEntries(Object.entries(pictures).map(([name, bytes]) => [`OEBPS/pictures/${name}`, [bytes, { level: 0 }] as [Uint8Array, { level: 0 }]]))
     },
     { mtime: new Date(2026, 11, 1) }
   )
@@ -166,7 +186,7 @@ export function pdfOf(book: Pick<Book, 'title' | 'author'>, chapters: Chapter[])
     place({ text: chapter.title, size: chapter.part ? 18 : 14, bold: true }, chapter.part ? 22 : 18)
     marks.push({ title: chapter.title, page: pages.length, y: y + 20, part: !!chapter.part })
     y -= 8
-    for (const paragraph of chapter.paragraphs) {
+    for (const paragraph of words(chapter.paragraphs)) {
       for (const line of wrap(paragraph)) place({ text: line, size: 11 }, 15)
       y -= 6
     }
@@ -227,12 +247,12 @@ export function pdfOf(book: Pick<Book, 'title' | 'author'>, chapters: Chapter[])
   return { bytes: Uint8Array.from(out, (one) => one.charCodeAt(0)), pages: pages.length }
 }
 
-/** Lays the twelve books into the sandbox: the files into the book's store, then what the person keeps about each. */
+/** Lays the fifteen books into the sandbox: the files into the book's store, then what the person keeps about each. */
 export async function layReadingShelf(): Promise<void> {
   const files = await Promise.all(BOOKS.map(async (book) => {
     const cover = book.hasCover === false ? null : await coverOf(book.slug)
     const chapters = await textOf(book.slug)
-    return { book, cover, ...(book.format === 'epub' ? { bytes: epubOf(book, chapters, cover), pages: null } : pdfOf(book, chapters)) }
+    return { book, cover, ...(book.format === 'epub' ? { bytes: epubOf(book, chapters, cover, await picturesOf(book.slug)), pages: null } : pdfOf(book, chapters)) }
   }))
   const made = await call<{ added: { src: string; name: string }[]; met: { src: string; name: string }[] }>('media:add', files.map(({ book, bytes }) => ({ name: `${book.title}.${book.format}`, bytes })))
   const lay: SandboxLay[] = []

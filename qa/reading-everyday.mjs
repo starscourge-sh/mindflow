@@ -97,6 +97,9 @@ try {
   const faces = [...seenFaces.values()]
   const meditations = faces.find((one) => one.title === 'Meditations')
   const blank = faces.filter((one) => one.cover !== 'image' && (one.cover !== 'made' || one.white || !one.words.includes(one.title) || one.tall < 40))
+  // The three books added for their pictures (16 Dec) each show their edition's real cover, a picture, not a made one.
+  const added = ['Peter and Wendy', 'Snowdrop and Other Tales', 'Stories from the Arabian Nights'].map((title) => faces.find((one) => one.title === title))
+  check('Peter and Wendy, Snowdrop and Other Tales and the Arabian Nights stand on the shelf with their real cover pictures', added.every((one) => one?.cover === 'image'), JSON.stringify(added.map((one) => one && { title: one.title, cover: one.cover })))
   check('every cover on the shelf is drawn: its picture, or for a book with none (Meditations) its title and author on a coloured cloth, never a white card', faces.length > 3 && meditations?.cover === 'made' && meditations.words.includes(meditations.by) && /Aurelius/.test(meditations.by) && blank.length === 0, JSON.stringify({ meditations, blank }))
   await wait(800)
 
@@ -253,6 +256,31 @@ try {
       check(`round ${round}: a swipe back on the first page goes back to Books`, await waitFor(() => onPage().then(async (on) => on && (await count('[data-epub-reader]')) === 0), 5000))
       await shot(`gatsby-back-${round}`)
     }
+
+    // 5d. Books with pictures (the owner, 16 Dec: "i want books with good looking covers and preferably images in the
+    // notes. thats why i like that alice book too"). Alice opens on its first chapter with Tenniel's pictures in it, each
+    // drawn (loaded, not a broken box), and a swipe back on its first page returns to Books.
+    // Found as a person finds one book among many: typed into the page's search (the shelf draws only the covers in view).
+    await h.locator('[data-reading-page]').locator('xpath=ancestor::section[1]').locator('[data-list-search]').first().click()
+    await h.keyboard.type('alice', { delay: 50 })
+    const alice = h.locator('[data-reading-book]', { hasText: 'Alice' }).first()
+    await waitFor(() => alice.count().then((n) => n === 1))
+    await alice.click()
+    await h.locator('[data-reading-read]').click()
+    await waitFor(() => ofPages().then(([, of]) => of > 0), 20000)
+    const pictures = async () => {
+      for (const frame of h.frames()) {
+        const seen = await frame.evaluate(() => ({ head: document.querySelector('h1')?.textContent ?? '', drawn: [...document.querySelectorAll('figure img')].filter((img) => img.complete && img.naturalWidth > 0).length, all: document.querySelectorAll('figure img').length })).catch(() => null)
+        if (seen && /^Chapter I\. /.test(seen.head)) return seen
+      }
+      return null
+    }
+    check('Alice opens on chapter 1 with at least one of its pictures drawn in it', await waitFor(() => pictures().then((seen) => !!seen && seen.drawn > 0), 15000), JSON.stringify(await pictures()))
+    await shot('alice-pictures')
+    await swipe(BACK)
+    check('a swipe back on Alice\'s first page goes back to Books', await waitFor(() => onPage().then(async (on) => on && (await count('[data-epub-reader]')) === 0), 5000))
+    const search = h.getByLabel('Find by title or author')
+    if (((await search.inputValue().catch(() => '')) ?? '') !== '') { await search.click(); await h.keyboard.press('Escape') }
   }
 
   // 6. Makes a collection where the collections are: the "+" beside My Collections in the list, a name, Enter.

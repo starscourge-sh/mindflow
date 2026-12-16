@@ -1,14 +1,21 @@
-// Makes the sandbox's twelve books (src/renderer/src/assets/sandbox/books/text/<slug>.json.gz) from Project Gutenberg's
+// Makes the sandbox's fifteen books (src/renderer/src/assets/sandbox/books/text/<slug>.json.gz) from Project Gutenberg's
 // plain text, every chapter in order under its real title. Run once by hand, not in the build:
 //   node scripts/sandbox-books.mjs <folder holding pg<id>.txt>   (fetched from gutenberg.org/cache/epub/<id>/pg<id>.txt)
 // Only the book's own words are kept: Project Gutenberg's header, footer, licence and every mention of its name or
 // trademark are cut (their terms allow any use of the public-domain text once that is done), and so are the printed
 // editions' publisher pages, contents lists, illustration notes and later editors' prefaces.
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+// A book with `art` keeps the pictures of its illustrated edition where they stood, with their captions: the folder
+// also holds pg<n>-h/ (gutenberg.org/cache/epub/<n>/pg<n>-h.zip unpacked), and each picture is saved, at most 1200 px
+// on its long side, as books/pictures/<slug>/<nn>.webp (sips and cwebp, on the Mac that runs this).
+import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync, statSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
-import { join } from 'node:path'
+import { join, dirname } from 'node:path'
+import { execFileSync } from 'node:child_process'
+import { tmpdir } from 'node:os'
+import { parseHTML } from 'linkedom'
 
 const OUT = new URL('../src/renderer/src/assets/sandbox/books/text/', import.meta.url).pathname
+const PICTURES = new URL('../src/renderer/src/assets/sandbox/books/pictures/', import.meta.url).pathname
 const ROMAN = '[IVXLC]+'
 const caps = (text) => (/[a-z]/.test(text) ? text : text.toLowerCase().replace(/(^|[\s(“"'‘-])([a-z])/g, (_, a, b) => a + b.toUpperCase()).replace(/\b(Of|The|And|In|On|To|A|An|With|For|By|At)\b/g, (word, _, at) => (at === 0 ? word : word.toLowerCase())).replace(/\b(Ii|Iii|Iv|Vi|Vii|Viii|Ix|Xi|Xii)\b/g, (one) => one.toUpperCase()).replace(/\bM\.d\b\.?/, 'M.D.'))
 const bare = (text) => text.trim().replace(/\.$/, '')
@@ -18,6 +25,21 @@ const bare = (text) => text.trim().replace(/\.$/, '')
  * heading looks like, and the title it is shown under. `sub` takes the block after a heading as its name. `part`
  * marks a heading above the chapters (a book's parts), drawn as the parent of the chapters under it.
  */
+/** Where each of Tenniel's 42 pictures for Alice goes: after the paragraph holding these words (his frontispiece, the King and Queen at the trial, at the trial). */
+const ALICE = [
+  'The King and Queen of Hearts were seated on their throne', 'took a watch out of its waistcoat-pocket', 'a low curtain she had not noticed before',
+  'beautifully printed on it in large letters', 'Curiouser and curiouser', 'dropped the white kid gloves and the fan', 'a large pool all round her',
+  'Où est ma chatte', 'We beg your acceptance of this elegant thimble', 'Mine is a long and a sad tale', 'one arm out of the window, and one foot up the chimney',
+  'spread out her hand, and made a snatch in the air', 'There goes Bill', 'An enormous puppy was looking down at her', 'smoking a long hookah',
+  'incessantly stand on your head', 'turned a back-somersault in at the door', 'finished the goose, with the bones and the beak', 'balanced an eel on the end of your nose',
+  'producing from under his arm a great letter', 'The only things in the kitchen that did not sneeze', 'neither more nor less than a pig',
+  'sitting on a bough of a tree a few yards off', 'ending with the grin', 'a table set out under a tree in front of the house', 'Why is a raven like a writing-desk',
+  'trying to put the Dormouse into the teapot', 'busily painting them red', 'Off with her head! Off', 'managing her flamingo', 'The executioner’s argument was',
+  'tucked her arm affectionately into Alice’s', 'lying fast asleep in the sun', 'sitting sad and lonely on a little ledge of rock', 'solemnly dancing round and round Alice',
+  'As a duck with its eyelids, so he with his nose', 'blew three blasts on the trumpet', 'for bringing these in', 'the Hatter hurriedly left the court',
+  'upsetting all the jurymen on to the heads of the crowd', 'said the King triumphantly', 'nothing but a pack of cards'
+]
+
 const BOOKS = {
   // Dracula's chapters are named in its contents; the line under each heading in the text is the chapter's first words.
   dracula: { id: 345, from: [/^CHAPTER I$/, 1], to: /^THE END$/, names: /^CHAPTER [IVXL]+\. (.+)$/gm, heading: new RegExp(`^CHAPTER (${ROMAN})$`), title: (m, s, name) => `Chapter ${m[1]}. ${name}` },
@@ -31,13 +53,18 @@ const BOOKS = {
     heading: /^(?:§([^\n]*)(?:\n\[[^]*)?|(?![ \d§])(?!.*\s(?!(?:from|with|over|into|upon|unto|than|that|thee|thou|them|this|were|when|where|what|have)\s)[a-z]{4,})(?!.*[.,;:]$)(\S.*))$/,
     title: (m) => caps(m[1] ?? m[2]), rest: true
   },
-  'wizard-of-oz': { id: 55, from: [/^Introduction$/, 1], heading: new RegExp(`^(Introduction|Chapter (${ROMAN})\\n(.*))$`), title: (m) => (m[2] ? `Chapter ${m[2]}. ${m[3]}` : 'Introduction') },
-  alice: { id: 11, from: [/^CHAPTER I\.\n/, 1], to: /^THE END$/, heading: new RegExp(`^CHAPTER (${ROMAN})\\.\\n(.*)$`), title: (m) => `Chapter ${m[1]}. ${m[2]}` },
+  'wizard-of-oz': { id: 55, art: { id: 43936, keep: (one) => one.bytes > 95000 && /[.!?]$/.test(one.caption) }, from: [/^Introduction$/, 1], heading: new RegExp(`^(Introduction|Chapter (${ROMAN})\\n(.*))$`), title: (m) => (m[2] ? `Chapter ${m[2]}. ${m[3]}` : 'Introduction') },
+  alice: { id: 11, art: { id: 114, at: ALICE }, from: [/^CHAPTER I\.\n/, 1], to: /^THE END$/, heading: new RegExp(`^CHAPTER (${ROMAN})\\.\\n(.*)$`), title: (m) => `Chapter ${m[1]}. ${m[2]}` },
   zarathustra: { id: 1998, from: [/^FIRST PART\. ZARATHUSTRA’S DISCOURSES\.$/, 1], to: /^APPENDIX\.$/, verse: 'indented', part: /^(?:THUS SPAKE ZARATHUSTRA\. )?(FIRST PART|SECOND PART|THIRD PART|FOURTH AND LAST PART)\.?(?: ZARATHUSTRA’S DISCOURSES\.)?$/, heading: new RegExp(`^(ZARATHUSTRA’S PROLOGUE\\.|(${ROMAN})\\. (.*))$`), partTitle: (m) => caps(m[1]), title: (m) => (m[2] ? `${m[2]}. ${caps(bare(m[3]))}` : 'Zarathustra’s Prologue') },
   meditations: { id: 15877, from: [/^I\.$/, 1], to: /^INDEXES\.$/, heading: new RegExp(`^(${ROMAN})\\.$`), title: (m) => `Book ${m[1]}`, notes: true },
-  'pride-and-prejudice': { id: 1342, fix: (text) => text.replace(/\[Illustration: ·PRIDE AND PREJUDICE·\s+Chapter I\.\]/, 'CHAPTER I.'), from: [/^CHAPTER I\.$/, 1], to: /^THE END$|^Transcriber/, heading: new RegExp(`^CHAPTER (${ROMAN})\\.$`), title: (m) => `Chapter ${m[1]}` },
+  'pride-and-prejudice': { id: 1342, art: { id: 1342, keep: (one) => /Copyright 1894/.test(one.raw) }, fix: (text) => text.replace(/\[Illustration: ·PRIDE AND PREJUDICE·\s+Chapter I\.\]/, 'CHAPTER I.'), from: [/^CHAPTER I\.$/, 1], to: /^THE END$|^Transcriber/, heading: new RegExp(`^CHAPTER (${ROMAN})\\.$`), title: (m) => `Chapter ${m[1]}` },
   'study-in-scarlet': { id: 244, from: [/^PART I\.$/, 1], part: /^PART (I|II)\.(?:\n(.*))?$/, heading: new RegExp(`^CHAPTER (${ROMAN})\\.\\n(.*)$`), partTitle: (m) => `Part ${m[1]}${m[2] ? `. ${bare(m[2].replace(/_/g, ''))}` : ''}`, title: (m) => `Chapter ${m[1]}. ${caps(bare(m[2]))}` },
   'great-gatsby': { id: 64317, from: [/^I$/, 1], heading: /^(I|II|III|IV|V|VI|VII|VIII|IX)$/, title: (m) => `Chapter ${m[1]}` },
+  // Four added for their pictures (16 Dec), each from the illustrated edition, the words and pictures together.
+  'peter-and-wendy': { id: 26654, art: { id: 26654, keep: (one) => one.caption && !/BARRIE/.test(one.caption) }, from: [/^CHAPTER I$/, 1], to: /^THE END$/, heading: new RegExp(`^CHAPTER (${ROMAN})$`), sub: true, title: (m, sub) => `Chapter ${m[1]}. ${caps(sub).replace(/'S\b/, "'s")}` },
+  // One tale of the edition is left out: The Jew among the Thorns, a story built on a slur, is no page for an example book.
+  'grimm-fairy-tales': { id: 37381, art: { id: 37381, keep: (one) => one.bytes > 40000 }, verse: 'indented', from: [/^Snowdrop$/, 1], omit: /^The Jew among the Thorns$/, heading: /^(Snowdrop|The Pink|Briar Rose|The Jew among the Thorns|Ashenputtel|The White Snake|The Wolf and the Seven Kids|The Queen Bee|The Elves and the Shoemaker|The Wolf and the Man|The Turnip|Clever Hans|The Three Languages|The Fox and the Cat|The Four Clever Brothers|The Lady and the Lion|The Fox and the Horse|The Blue Light|The Goosegirl|The Golden Goose|The Water of Life|Clever Grethel|The King of the Golden Mountain|Doctor Know-all|The Seven Ravens|The Marriage of Mrs\\. Reynard|The Salad|The Youth who could not Shudder|King Thrushbeard|Iron Hans)$/i, title: (m) => m[1] },
+  'arabian-nights': { id: 51432, art: { id: 51432, keep: (one) => /lg_pl(02|04|06|10|13|17|20|23|24|28|30|36|38|41|42|47)\./.test(one.file) }, from: [/^THE FISHERMAN AND THE GENIE$/, 1], heading: /^(THE FISHERMAN AND THE GENIE|THE STORY OF THE KING OF THE EBONY ISLES|ALI BABA AND THE FORTY THIEVES|THE STORY OF THE MAGIC HORSE|THE STORY OF THE WICKED HALF-BROTHERS|THE STORY OF THE PRINCESS OF DERYABAR)$/, title: (m) => caps(m[1]) },
   'communist-manifesto': { id: 61, from: [/^A spectre is haunting Europe/, 1], heading: /^(I|II|III|IV)\.\n([^]*)$/, lead: 'Preamble', title: (m) => `${m[1]}. ${caps(m[2].replace(/\n/g, ' '))}` }
 }
 
@@ -95,16 +122,80 @@ function parse(slug, raw) {
   return out.filter((one) => one.part || one.paragraphs.length)
 }
 
+/** Letters only, so one edition's words find another's whatever their quotes, dashes, accents or drop capitals. */
+const key = (text) => text.normalize('NFKD').toLowerCase().replace(/[^a-z]/g, '')
+const tidy = (text) => text.replace(/\s+/g, ' ').replace(/^[\s{[]*(?:Illustration:?\s*)?|[\s}\]]*$/g, '').replace(/^["“](.*)["”]$/, '$1').trim()
+
+/**
+ * The pictures of an illustrated edition, in its order: the file (the large one where the page links to it), its
+ * caption (the edition's own, else the picture's description), and the words it stood before. With `at`, a phrase for
+ * each picture (an edition of pictures alone, as Tenniel's for Alice), it goes after the paragraph holding that phrase.
+ */
+function picturesOf(dir, slug, art) {
+  const folder = join(dir, `pg${art.id}-h`)
+  const page = readFileSync(join(folder, `pg${art.id}-images.html`), 'utf8')
+  const { document } = parseHTML(page)
+  const order = new Map([...document.querySelectorAll('*')].map((one, at) => [one, at]))
+  const paragraphs = [...document.querySelectorAll('p, div.unindent')].filter((one) => !/caption/.test(one.className) && key(one.textContent).length >= 30)
+  return [...document.querySelectorAll('img')].map((img, index) => {
+    // An old page's attributes in capitals (SRC, ALT) keep them.
+    const attr = (one, name) => one?.getAttribute(name) ?? one?.getAttribute(name.toUpperCase()) ?? null
+    const link = attr(img.closest('a'), 'href')
+    const src = decodeURIComponent(link && /\.(jpe?g|png|gif)$/i.test(link) ? link : attr(img, 'src'))
+    const box = img.closest('figure, div[class*="fig"], div[class*="illus"], div.center, table') ?? img.parentElement
+    const after = box.nextElementSibling
+    const own = box.querySelector('figcaption, [class^="caption"]')?.textContent ?? (after?.matches('[class^="caption"]') ? after.textContent : null)
+    const caption = tidy(own || attr(img, 'alt') || '')
+    const next = paragraphs.find((one) => order.get(one) > order.get(box) && !box.contains(one))
+    const file = join(folder, src)
+    return { index, file, bytes: existsSync(file) ? statSync(file).size : 0, raw: caption, caption: /^\{?\d+\}?$|^illustration$|^Chapter [IVXL]+$/i.test(caption) ? '' : tidy(caption.replace(/\s*\[?Copyright 1894 by George Allen\.?\]?|\{\d+\}|\s*H\.T Feb 94/g, '')), before: art.at ? null : next ? key(next.textContent).slice(0, 48) : null, after: art.at ? key(art.at[index] ?? '') : null }
+  }).filter((one, index) => one.bytes && (art.at ? art.at[index] : art.keep(one)))
+}
+
+/** Sets each picture in the chapters, before the paragraph its edition set it before (or after the one its phrase is in). */
+function place(slug, chapters, pictures) {
+  const flat = chapters.flatMap((chapter, at) => chapter.paragraphs.map((words, n) => [at, n, key(words)]))
+  const set = []
+  let from = 0
+  for (const one of pictures) {
+    const probe = one.after ?? one.before.slice(3, 36)
+    const at = probe.length < 12 ? -1 : flat.findIndex((row, n) => (one.after || n >= from) && row[2].includes(probe))
+    if (at < 0) { console.warn(`${slug}: no place for ${one.file.split('/').pop()} (${one.caption})`); continue }
+    if (!one.after) from = at
+    set.push({ ...one, chapter: flat[at][0], at: flat[at][1] + (one.after ? 1 : 0) })
+  }
+  if (process.env.DUMP) { for (const one of set) console.log(`  ${one.chapter}:${one.at} ${one.bytes} ${one.file.split('/').pop()} | ${one.caption}`); return }
+  // From the last place back, so each place is still where it was found.
+  set.sort((a, b) => b.chapter - a.chapter || b.at - a.at || b.index - a.index)
+  const out = join(PICTURES, slug)
+  rmSync(out, { recursive: true, force: true })
+  mkdirSync(out, { recursive: true })
+  const tmp = join(tmpdir(), `sandbox-picture-${process.pid}.png`)
+  let bytes = 0
+  set.forEach((one, n) => {
+    const name = `${String(set.length - n).padStart(2, '0')}.webp`
+    const [, w, h] = /pixelWidth: (\d+)[^]*pixelHeight: (\d+)/.exec(execFileSync('sips', ['-g', 'pixelWidth', '-g', 'pixelHeight', one.file], { encoding: 'utf8' })).map(Number)
+    execFileSync('sips', [...(Math.max(w, h) > 1200 ? ['-Z', '1200'] : []), '-s', 'format', 'png', one.file, '--out', tmp], { stdio: 'ignore' })
+    execFileSync('cwebp', ['-quiet', '-q', '72', '-m', '6', tmp, '-o', join(out, name)])
+    bytes += statSync(join(out, name)).size
+    chapters[one.chapter].paragraphs.splice(one.at, 0, { picture: name, caption: caps(one.caption) })
+  })
+  rmSync(tmp, { force: true })
+  console.log(`${slug}: ${set.length} of ${pictures.length} pictures placed, ${bytes} bytes`)
+}
+
 mkdirSync(OUT, { recursive: true })
 const only = process.argv[3]
 for (const [slug, { id }] of Object.entries(BOOKS)) {
   if (only && only !== slug) continue
   const chapters = parse(slug, readFileSync(join(process.argv[2], `pg${id}.txt`), 'utf8'))
+  if (BOOKS[slug].omit) chapters.splice(0, chapters.length, ...chapters.filter((one) => !BOOKS[slug].omit.test(one.title)))
+  if (BOOKS[slug].art) place(slug, chapters, picturesOf(process.argv[2], slug, BOOKS[slug].art))
   const json = JSON.stringify(chapters)
   if (/gutenberg/i.test(json)) throw new Error(`${slug}: still names Gutenberg`)
   const gz = gzipSync(json, { level: 9 })
   writeFileSync(join(OUT, `${slug}.json.gz`), gz)
-  const words = chapters.reduce((sum, one) => sum + one.paragraphs.join(' ').split(/\s+/).length, 0)
+  const words = chapters.reduce((sum, one) => sum + one.paragraphs.filter((words) => typeof words === 'string').join(' ').split(/\s+/).length, 0)
   console.log(`${slug}: ${chapters.filter((one) => !one.part).length} chapters, ${words} words, ${gz.length} bytes`)
   if (only) console.log(chapters.map((one) => `${one.part ? '#' : ' '} ${one.title} (${one.paragraphs.length})`).join('\n'))
 }
