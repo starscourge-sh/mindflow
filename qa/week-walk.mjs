@@ -748,6 +748,16 @@ try {
       return { page: !!document.querySelector('[data-month-fields]'), inView: !!box && box.top >= 0 && box.bottom <= innerHeight, caret: !!field && field.contains(document.activeElement) }
     })
     check("Journal › Year: “Name it” opens the month with “The month's story” in view and the caret in it", (await pageId()) === 'monthpage' && asked.inView && asked.caret, JSON.stringify(asked))
+    // Written in, its lines stand a small step apart as a diary's, never a blank line's room apart (the owner, 16 Dec:
+    // "whats up with this spacing", of four lines in the month's story; every Journal field is the same box).
+    await h.keyboard.type('The month of the move'); await h.keyboard.press('Enter'); await h.keyboard.type('Boxes everywhere'); await wait(300)
+    const lines = await h.evaluate(() => {
+      const ps = [...document.querySelectorAll(`[data-month-fields] [data-field="The month's story"] .ProseMirror > p`)]
+      const [a, b] = ps.map((one) => one.getBoundingClientRect())
+      return { count: ps.length, step: a && b ? Math.round(b.top - a.top) : 0, line: Math.round(parseFloat(getComputedStyle(ps[0]).lineHeight)) }
+    })
+    check('Journal › Month: two lines in a field stand a small step apart, not a blank line', lines.count === 2 && lines.step > 0 && lines.step <= lines.line * 1.45, JSON.stringify(lines))
+    await h.mouse.click(4, 300); await wait(600)
   })
 
   // ---- The Journal's four pages, one column and one place to write (the owner, 15 Dec: "does our ui standards allow
