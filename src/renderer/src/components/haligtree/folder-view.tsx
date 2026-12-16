@@ -84,34 +84,26 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup,
   const inside = all.filter((one) => (one.parent ?? null) === (top ? null : id) && !one.archived)
   const name = top ? 'Writing' : folder?.name ?? 'Folder'
   const shown = (items ?? []).filter((one) => !one.archived && one.type !== 'task')
-  // Writing's top level beside the sidebar's tree has one list of pages, not two: the tree already is every page and its
-  // folder, so a "Pages" tab and a "Recent" tab over the same notes drew the file system twice (the owner, 11 Dec: "why file
-  // system is still duplicated", then "so you dont realise what ive been complaining about"). The one list stays the real
-  // one (picking, sorting, "to sort"), every page newest edited first with its folder as a label, and is called Recent.
-  // Gems keep their tab, counted whole. A group opened from the sidebar still shows its pages.
-  const everyOne = !!onlyLoose && top && !group
-  const whole = useLive(() => (everyOne ? haligtree.items('nugget') : Promise.resolve(null)), null as Item[] | null, [everyOne], ['item'], 'folder:every')
-  const counted = KIND_TABS.map((kind) => ({ ...kind, n: whole && kind.id === 'gems' ? whole.filter((one) => !one.archivedAt).length : shown.filter((one) => kind.types.includes(one.type)).length }))
+  const counted = KIND_TABS.map((kind) => ({ ...kind, n: shown.filter((one) => kind.types.includes(one.type)).length }))
   // Only the kinds it holds are tabs ("Pages 0" offered nothing); holding nothing, its list is Pages', where "New page"
-  // is. Writing's top level always has Recent last: every page and gem, wherever it is kept.
+  // is. Writing's top level always has Edited last: every page and gem, wherever it is kept.
   // The kind on show stays a tab while you are on it, emptied or not (the owner, 6 Dec: the last page in Writing put in
   // the Bin, and the page under "Writing" turned into its Gems, the Pages tab gone): it goes once you leave it.
+  // The tabs are read from what this folder holds alone, never from whether the sidebar's tree is beside the page: with
+  // Writing unfolded in the sidebar the row read "Edited Gems", Pages gone and the rest moved under the pointer (the
+  // owner, 16 Dec: "this is an obvious bug"). Beside the tree only the folder rows go (`rows`, below); the tabs stay put.
   const [showing, setShowing] = useState<{ id: string; on: string } | null>(null)
   // Only what was on show in this visit: the tab kept from an earlier one (`tab`) brought back an empty "Notes" with
   // "Nothing here yet" under Writing's folders (the owner, 6 Dec: "why do you keep doing half jobs").
   const stay = showing?.id === id ? showing.on : null
-  const islands = counted.filter((one) => (one.n || one.id === stay) && !(everyOne && one.id === 'pages'))
+  const islands = counted.filter((one) => one.n || one.id === stay)
   // "Edited": newest edited first. "Recent" is the Recent page's word for what was opened lately and "Newest" quick
   // capture's for what was made lately, one meaning a word (13 Dec).
   const recentTab = { id: 'recent' as const, label: 'Edited', types: [] as FolderKind[], n: undefined }
-  const pagesAsRecent = { ...counted.find((one) => one.id === 'pages')!, label: 'Edited' }
-  const tabs = everyOne ? [pagesAsRecent, ...islands] : [...(islands.length ? islands : counted.filter((one) => one.id === 'pages')), ...(top ? [recentTab] : [])]
+  const tabs = [...(islands.length ? islands : counted.filter((one) => one.id === 'pages')), ...(top ? [recentTab] : [])]
   // The note open beside it says which kind is on show, when no tab was asked for: a gem opened here is among the gems.
   const noteKind = tabOfKind(shown.find((one) => one.id === note)?.type ?? '')
-  // Beside the tree a note opened at Writing's top is read in its own list's page (a gem in Gems', else Pages'), never
-  // behind Recent, which has no note beside it.
-  const noteTab = everyOne && note ? (whole?.some((one) => one.id === note) ? 'gems' : 'pages') : null
-  const on = noteTab ?? (tabs.find((one) => one.id === tab) ?? tabs.find((one) => one.id === noteKind) ?? tabs[0]).id
+  const on = (tabs.find((one) => one.id === tab) ?? tabs.find((one) => one.id === noteKind) ?? tabs[0]).id
   // Only once its list has come in: while it loads every kind counts 0, so the tab on show is the empty Pages, and
   // keeping that held an empty "Pages" open over a folder of notes, hit or miss with how fast the list came (6 Dec).
   if (items !== null && (showing?.id !== id || showing.on !== on)) setShowing({ id, on })
@@ -121,7 +113,7 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup,
           "Gems 122" counts them all: "Gems 115" beside it read as a wrong number (3 Dec). So the tab carries no count:
           it is the plain "Pages" or "Gems" (the owner, 3 Dec, of "Unfiled pages": "wtf is this?"), the count is the
           line's ("11 pages, 7 folders"), and its tip says it holds what is in no folder. */}
-      <TabChips name="folder-kinds" tabs={tabs.map((one) => ({ value: one.id, label: one.label, count: top ? undefined : one.n, ...(top && !everyOne && one.n !== undefined ? { tip: `${num(one.n)} in no folder; the sidebar counts those inside folders too` } : {}) }))} value={on} onChange={(next) => onTab(next)} />
+      <TabChips name="folder-kinds" tabs={tabs.map((one) => ({ value: one.id, label: one.label, count: top ? undefined : one.n, ...(top && one.n !== undefined ? { tip: `${num(one.n)} in no folder; the sidebar counts those inside folders too` } : {}) }))} value={on} onChange={(next) => onTab(next)} />
     </div>
   ) : undefined
   // Asked for, never offered as chips: quiet icons in the head's actions, seen while the head is pointed at (the user,
@@ -220,7 +212,7 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup,
       )}
     </AnimatePresence>
   )
-  const box = { id, name, folders: onlyLoose ? 0 : inside.length, aside: onlyLoose && !top ? inside.length : 0, every: onlyLoose && top, beside: onlyLoose }
+  const box = { id, name, folders: onlyLoose ? 0 : inside.length, aside: onlyLoose ? inside.length : 0, beside: onlyLoose }
   // A folder's two bigger moves, in the page's ⋯ rather than a second line of buttons over its list (the owner, 5 Dec:
   // "too busy"); the path's line keeps the gem offer and "New folder".
   const project = folder ? folderProjectItem(folder, projects, (one) => onOpen('project', one)) : null
@@ -233,7 +225,9 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup,
   </>
   // Keyed by folder and kind: each its own list, its cursor and its open note, as switching Writing to Gems is.
   const said = <>{head}{rows}</>
-  if (on === 'recent') return <RecentList key="recent" lead={kinds} said={said} onOpen={onOpen} />
+  // Edited is every page and gem by date, wherever kept: no folder's head ("Writing", "New folder") over it, which
+  // belongs to Pages' folders (the owner, 16 Dec).
+  if (on === 'recent') return <RecentList key="recent" lead={kinds} onOpen={onOpen} />
   if (on === 'notes') return <CapturesView key={`${id}:notes`} title={name} keep={(one) => ofCaptures[one.id] === id && one.status !== 'discarded'} focus={note} lead={kinds} said={said} onOpen={onOpen} nested={!top} menu={menu} beside={!!onlyLoose} />
   return <ItemsView key={`${id}:${on}`} tier={on === 'gems' ? 'nugget' : 'article'} only={on === 'questions' ? 'questions' : undefined} inFolder={box} focus={note} lead={kinds} said={head} under={rows} onOpen={onOpen} menu={menu}
     folder={top && on === 'pages' ? group : undefined} onFolder={top && on === 'pages' ? onGroup : undefined} />
@@ -255,7 +249,7 @@ const touched = (one: Item): string => one.updatedAt ?? one.createdAt
  * Earlier. Drawn by the list Pages and Gems are drawn by (note-list.tsx `NoteList`, items-view.tsx `itemEntry`): the
  * same thumbnail, height and meta line, its folder first on that line. ↑↓ (j/k) step, ↵ opens.
  */
-function RecentList({ lead, said, onOpen }: { lead?: React.ReactNode; said: React.ReactNode; onOpen: (type: string, id: string, folder?: string) => void }): React.JSX.Element {
+function RecentList({ lead, onOpen }: { lead?: React.ReactNode; onOpen: (type: string, id: string, folder?: string) => void }): React.JSX.Element {
   const pages = useLive(() => haligtree.items('article'), [] as Item[], [], ['item'], 'recent:article')
   const gems = useLive(() => haligtree.items('nugget'), [] as Item[], [], ['item'], 'recent:nugget')
   const all = useFolders()
@@ -283,7 +277,6 @@ function RecentList({ lead, said, onOpen }: { lead?: React.ReactNode; said: Reac
   }
   return (
     <Page title="Writing" lead={lead} count={loading ? undefined : recent.length} unit={['page or gem', 'pages and gems']} waiting={loading}>
-      <div data-kind-chips className="list-words pt-4 pb-2">{said}</div>
       {!loading && !recent.length ? (
         <Empty title="Nothing written yet" art={<FileText className="size-8 text-muted-foreground" />}>A page you write or a gem you keep shows here first.</Empty>
       ) : (

@@ -1091,7 +1091,9 @@ export const DarkFrame = createContext(true)
  * you are on lit), a tab strip where a setting touches it, and the page as one raised sheet in the theme's own paper
  * and ink. The page holds the sample's own words (`children`); `Words` draws a heading and lines for it.
  */
-export function Win({ children, side = true, right = false, tabs = false, sideCard = false, ribbon = false, className = 'absolute inset-1.5' }: {
+export function Win({ children, side = true, right = false, tabs = false, sideCard = false, ribbon = false, list = false, className = 'absolute inset-1.5' }: {
+  /** With `ribbon`: Writing drawn as its list (a picture and a line a row) instead of its tree. */
+  list?: boolean
   children?: ReactNode
   /** The sidebar shown; `right` puts it on the right. */
   side?: boolean
@@ -1123,7 +1125,9 @@ export function Win({ children, side = true, right = false, tabs = false, sideCa
               <span className="flex min-w-0 flex-1 flex-col gap-[0.1765rem]">
                 <span className={`-mx-[2px] block rounded-[2px] px-[2px] py-[1.5px] ${sideCard ? 'bg-foreground/10' : dark ? 'bg-white/15' : 'bg-foreground/10'}`}><span className={`block h-[2px] w-[80%] rounded-full ${sideCard ? 'bg-foreground/60' : dark ? 'bg-white/75' : 'bg-foreground/60'}`} /></span>
                 {/* Notes first: the sidebar is your notes' tree, a folder open with its pages hung off a line under it. */}
-                {ribbon ? (<>
+                {ribbon && list ? [70, 55, 80, 65].map((w) => (
+                  <span key={w} data-win-list-row className="flex items-center gap-[2px]"><i className={`block size-[0.35rem] shrink-0 rounded-[1px] ${sideCard ? 'bg-foreground/40' : dark ? 'bg-white/55' : 'bg-foreground/40'}`} /><span className={`block h-[2px] rounded-full ${sideCard ? 'bg-foreground/25' : ink}`} style={{ width: `${w}%` }} /></span>
+                )) : ribbon ? (<>
                   <span className={`block h-[2px] w-[75%] rounded-full ${sideCard ? 'bg-foreground/25' : ink}`} />
                   <span data-win-tree className={`ml-[2px] flex flex-col gap-[0.1765rem] border-l-[0.5px] pl-[0.1765rem] ${sideCard ? 'border-foreground/25' : dark ? 'border-white/40' : 'border-foreground/25'}`}>
                     {[70, 55].map((w) => <span key={w} className={`block h-[2px] rounded-full ${sideCard ? 'bg-foreground/25' : ink}`} style={{ width: `${w}%` }} />)}
@@ -1475,6 +1479,14 @@ export function SidebarLookChoice({ settings, quiet = false }: { settings: Setti
   return (
     <Choices label="Sidebar look" min="8rem" options={LOOKS.map((look) => ({ id: look.id, label: look.label, said: look.said, show: <Win right={settings.sidebarSide === 'right'} sideCard={settings.sidebarOnWindow === false} ribbon={look.id === 'notes'} tabs><Words width="80%" /></Win> }))}
       on={(id) => id === (settings.sidebarLook ?? 'haligtree') && !Object.keys(settings.placeHomes ?? {}).length} pick={(look) => void pickLook(look as Look, quiet)} />
+  )
+}
+
+/** Notes first's Writing in the sidebar: its file tree, or its own list (pictures, groups, filters), each shown as it looks. */
+export function WritingViewChoice({ settings, set }: { settings: Settings; set: (patch: Partial<Settings>) => void }): React.JSX.Element {
+  return (
+    <Choices label="Writing in the sidebar" min="8rem" options={([['tree', 'Tree', 'Folders and pages as a file tree'], ['list', 'List', 'Each page with its picture, age and folder; groups and filters']] as const).map(([id, label, said]) => ({ id, label, said, show: <Win right={settings.sidebarSide === 'right'} sideCard={settings.sidebarOnWindow === false} ribbon list={id === 'list'} tabs><Words width="80%" /></Win> }))}
+      on={(id) => id === (settings.sidebarWritingView ?? 'tree')} pick={(id) => set({ sidebarWritingView: id as Settings['sidebarWritingView'] })} />
   )
 }
 
