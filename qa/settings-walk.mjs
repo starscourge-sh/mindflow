@@ -254,6 +254,10 @@ try {
   const left = (await wearing()).join(',')
   check(`…leaving the tiles puts "${kept}" back`, left === kept, JSON.stringify({ kept, left }))
   if (!previewWas) (await switchOf('Theme').click(), await wait(400))
+  // The tabs' shape is set with the tabs, under “Sidebar and tabs”, never among the colours (the owner, 16 Dec: “where is
+  // the option to change the shape of the tabs?”, looking under Sidebar and tabs).
+  const tabsHome = await h.evaluate(() => document.querySelector('[data-setting-title="Tabs fade into the bar"]')?.closest('[data-group]')?.getAttribute('data-group') ?? null)
+  check('“Tabs fade into the bar” sits under Appearance › Sidebar and tabs', tabsHome === 'Sidebar and tabs', JSON.stringify({ tabsHome }))
 
   // ── Appearance: "Colours from a file" (the owner, 16 Dec: "has this ever been tested"). The starter file is saved,
   // read as JSON with bg, ink and accent, and loaded back; a CSS theme is loaded; a file with no accent is refused,
