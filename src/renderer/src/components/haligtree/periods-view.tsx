@@ -590,10 +590,15 @@ export function MonthPage({ onScale, start, onDay }: { onScale?: (scale: Scale) 
     const find = (): void => {
       const field = document.querySelector<HTMLElement>(`[data-month-fields] [data-field="The month's story"]`)
       const editable = field?.querySelector<HTMLElement>('[contenteditable="true"]')
-      if (!field || !editable) { if (++frames < 60) next = requestAnimationFrame(find); else nameAsked = null; return }
+      const again = (): void => { if (++frames < 60) next = requestAnimationFrame(find); else nameAsked = null }
+      if (!field || !editable) return again()
+      // A page not yet on show takes no focus (lib/reads-in.tsx: it is hidden until its reads are in), so the caret is
+      // asked for until it is there: on a busy Mac the page was still unseen at the first ask, the ask came to nothing
+      // and the month opened with no caret (week-walk, 16 Dec: {"inView":true,"caret":false}).
+      editable.focus({ preventScroll: true })
+      if (!field.contains(document.activeElement)) return again()
       nameAsked = null
       field.scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'center' })
-      editable.focus({ preventScroll: true })
     }
     next = requestAnimationFrame(find)
     return () => cancelAnimationFrame(next)
