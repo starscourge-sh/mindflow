@@ -272,6 +272,8 @@ let throwaway
     return /waiting to come in/.test(text) && text
   }, second, { timeout: 5000 }).then((got) => got.jsonValue()).catch(async () => c.h.evaluate((id) => document.querySelector(`[data-book-row="${id}"]`)?.textContent ?? 'no row', second))
   check('the book copied into says what waits to come in, not "Nothing in it yet"', /waiting to come in/.test(rowSays) && !/Nothing in it yet/.test(rowSays), rowSays)
+  // The open book leads with its mark, never a drawn little cover (the owner, 16 Dec: "wtf is this garbage").
+  check('the open book in Settings leads with its mark, no little drawn cover', await c.h.evaluate(() => !!document.querySelector('[data-book-lead] svg') && !document.querySelector('[data-book-thumb]')))
   // Import into a throwaway book, named in the picker: made, switched to, and the import asked for there.
   await c.go('settings')
   await c.h.locator('button', { hasText: 'Import and backups' }).first().click()
