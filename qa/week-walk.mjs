@@ -386,7 +386,14 @@ try {
     // Off in Settings: the digest has only the person's own words.
     await openSettings()
     const search = h.locator('input[placeholder="Search…"]').first()
-    await search.click(); await h.keyboard.type('in the digest', { delay: 25 }); await wait(900)
+    // One word lights where a word starts, as a person reads a find: never the "the" inside "other" or "whether".
+    await search.click(); await h.keyboard.type('the', { delay: 25 }); await wait(900)
+    const inside = await h.evaluate(() => [...document.querySelectorAll('mark')].filter((one) => one.checkVisibility()).flatMap((one) => {
+      const before = one.previousSibling?.textContent?.slice(-1) ?? ''
+      return /[\p{L}\p{N}]/u.test(before) ? [`${before}[${one.textContent}]`] : []
+    }))
+    check('Settings search: “the” lights only where a word starts, never inside “other”', inside.length === 0, JSON.stringify(inside.slice(0, 8)))
+    await h.keyboard.press('Meta+a'); await h.keyboard.type('in the digest', { delay: 25 }); await wait(900)
     // What is lit is the phrase, never every lone "in" and "the" on the page (14 Dec, this walk's frames).
     const lit = await h.evaluate(() => [...document.querySelectorAll('mark')].filter((one) => one.checkVisibility()).map((one) => one.textContent.toLowerCase()))
     check('Settings search: “in the digest” lights the phrase, never a lone “in” or “the”', lit.includes('in the digest') && !lit.some((one) => one === 'in' || one === 'the'), JSON.stringify(lit.slice(0, 12)))
