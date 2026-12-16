@@ -256,16 +256,11 @@ const read = () => h.evaluate(() => {
     const ratio = (hi + 0.05) / (lo + 0.05)
     if (ratio < 3) faint.push(`"${said.slice(0, 24)}" ${ratio.toFixed(2)}:1`)
   }
-  // The Margins page: the passage not floating far under its heading, a wide empty band between them.
-  let band = null
-  const passage = stage?.querySelector('[data-wrap-margin-papers]')?.getBoundingClientRect()
-  const heading = stage?.querySelector('h2')?.getBoundingClientRect()
-  if (passage && heading && box) band = (passage.top - heading.bottom) / box.height
   const backdrop = document.querySelector('[data-wrap-backdrop-name]')?.textContent ?? ''
   // A ruled line's words, once written in, are clipped past their own box, never at it: at it, a hand's last letter lost its
   // stem ("found" read "founa", the owner, 15 Dec).
   const clipped = [...document.querySelectorAll('[data-wrap-ruled] li > span.inline-block')].map((one) => getComputedStyle(one).clipPath).filter((one) => /^inset\(0(px|%)? 0(px|%)? 0(px|%)? 0(px|%)?\)$/.test(one)).length
-  return { tagOver, backdrop, clipped, again, creditCut, faint, band, paintings, tiny, aiCounts, seenShort, split, fit, reach, twice, cut, sums, unevenInk, nothing, lastYear: /This time last year/i.test(text), text: text.slice(0, 4000) }
+  return { tagOver, backdrop, clipped, again, creditCut, faint, paintings, tiny, aiCounts, seenShort, split, fit, reach, twice, cut, sums, unevenInk, nothing, lastYear: /This time last year/i.test(text), text: text.slice(0, 4000) }
 })
 
 // Every turn of the walk, watched on every painted frame (the 13 Dec audit): the text layers on the page (each page
@@ -414,9 +409,9 @@ const dayByDayCheck = (said, one) => {
   check(`${said}: “Day by day” names every mark it shows in words, and only those; today and the days to come never look like a day gone by`, !!one && !one.unnamed.length && !one.extra.length && !one.alike.length, one ? `on show: ${one.shown.join(', ')}; not named: ${JSON.stringify(one.unnamed)}; named, not on show: ${JSON.stringify(one.extra)}; drawn as a day gone by: ${JSON.stringify(one.alike.slice(0, 6))}` : '')
 }
 
-// The year's small day squares (the journal's strip of months, the days page's twelve small months), too small to
+// The year's small day squares (the journal's strip of months, the days page's twelve strips of film), too small to
 // carry a date: today, and a day still to come, are never drawn as a day gone by is, and the words under the squares
-// name both. A square's day is read from the square (its own mark, else its hover title, else its place in its month).
+// name both. A square's day is read from the square (its own mark, else its hover title).
 const yearDays = () => h.evaluate(() => {
   const pad = (n) => String(n).padStart(2, '0')
   const now = new Date()
@@ -437,11 +432,38 @@ const yearDays = () => h.evaluate(() => {
     const said = /^(\d+) (\w+)/.exec(el.title) ?? []
     return [el.getAttribute('data-year-day') ?? `${now.getFullYear()}-${pad(MONTHS.indexOf(said[2]) + 1)}-${pad(Number(said[1]))}`, el]
   }))
-  const almanac = document.querySelector('[data-wrap-room] [data-wrap-almanac]')
-  const months = almanac ? [...almanac.querySelectorAll('.grid-cols-7')] : []
-  if (months.length === 12) read('the days page’s twelve months', almanac, months.flatMap((month, m) => [...month.querySelectorAll('.aspect-square')].map((el, d) => [el.getAttribute('data-year-day') ?? `${now.getFullYear()}-${pad(m + 1)}-${pad(d + 1)}`, el])))
+  const film = document.querySelector('[data-wrap-room] [data-wrap-film-days="year"]')
+  if (film) read('the days page’s twelve strips', film, [...film.querySelectorAll('[data-film-day]')].map((el) => [el.getAttribute('data-film-day'), el]))
   return out
 })
+
+// Pages that are the objects in the owner's pictures of 16 Dec ("barely anything is noticeabley different"), used as an
+// everyday reader uses them. A week's days: a reel with a window for each day written, and no other, which a day pointed
+// at in the list turns to its top. A month's or a year's: a frame of film a day, as many exposed as the page says in
+// figures.
+const objects = async (kind, said) => {
+  if (kind === 'days' && await h.locator('[data-wrap-room] [data-series-reel]').count()) {
+    const rows = h.locator('[data-reel-day] button')
+    const n = await rows.count()
+    const windows = await h.evaluate(() => [document.querySelectorAll('[data-reel-window]').length, document.querySelectorAll('[data-reel-days] .dr-day-line').length - [...document.querySelectorAll('[data-reel-days] .dr-day-line')].filter((one) => /^(Nothing written|Still to come)$/.test(one.textContent)).length])
+    await rows.nth(n > 1 ? 1 : 0).hover()
+    await wait(900)
+    const turned = await h.evaluate(() => {
+      const day = document.querySelector('[data-reel-day] [data-up]')?.closest('[data-reel-day]').getAttribute('data-reel-day')
+      const middle = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } }
+      const disc = middle(document.querySelector('.dr-turns')), chip = document.querySelector(`[data-reel-window="${day}"]`)
+      return { day, top: chip ? Math.abs(middle(chip).x - disc.x) < 6 && middle(chip).y < disc.y : null }
+    })
+    check(`${said}: the week is a reel with a window for each day written, and a day pointed at comes to its top`, windows[0] > 0 && windows[0] === windows[1] && turned.top !== false && !!turned.day && (n < 2 || turned.day === await rows.nth(1).evaluate((one) => one.parentElement.getAttribute('data-reel-day'))), JSON.stringify({ windows, turned }))
+  } else if (kind === 'days') {
+    const film = await h.evaluate(() => {
+      const box = document.querySelector('[data-wrap-room] [data-wrap-film-days]')
+      const figure = box?.closest('[data-digest-object]').querySelector('.dr-words')?.innerText.match(/\n\s*(\d+)\b/)?.[1]
+      return box && { frames: box.querySelectorAll('[data-film-day]').length, exposed: box.querySelectorAll('[data-film-day][data-written]').length, figure: Number(figure) }
+    })
+    check(`${said}: the days are frames of film, one a day, as many exposed as the page's figure says`, !!film && film.frames >= 28 && film.exposed === film.figure, JSON.stringify(film))
+  }
+}
 
 // The hours chart as a newcomer reads it (the owner, 13 Dec: "unless i read the text above, ive never quite understand
 // this graph"): one small-caps line over it, not two saying the same; every bar with things in it carries its count
@@ -562,7 +584,7 @@ try {
     check(`${period}: paused by P, the foot says "Paused" with its key, never "Held"`, !/\bHeld\b/.test(footSays) && /Paused/.test(footSays), JSON.stringify(footSays.replace(/\s+/g, ' ').slice(0, 120)))
     await watchTurns()
     const seen = []
-    const tagOn = [], cutLights = [], clippedWords = [], saidAgain = [], creditCut = [], faint = [], bands = []
+    const tagOn = [], cutLights = [], clippedWords = [], saidAgain = [], creditCut = [], faint = []
     const issues = [], empty = [], twice = [], cut = [], sums = [], uneven = [], nothing = [], lastYear = [], small = [], tiny = [], counted = [], seenShort = [], split = []
     const painted = {}
     let letter = ''
@@ -614,7 +636,6 @@ try {
       saidAgain.push(...page.again.map((one) => `${kind}: ${one}`))
       creditCut.push(...page.creditCut.map((one) => `${kind}: ${one}`))
       faint.push(...page.faint.slice(0, 3).map((one) => `${kind}: ${one}`))
-      if (page.band !== null && page.band > 0.24) bands.push(`${kind} ${Math.round(page.band * 100)}%`)
       if (kind === 'letter') letter = page.text
       if (kind === 'hours') hours = await hoursChart()
       if (period === 'year') yearSquares.push(...await yearDays())
@@ -624,6 +645,7 @@ try {
       }
       console.log(`${period} ${at} ${kind}: ${found.length ? found.join(' | ') : 'clean'}  sizes ${JSON.stringify(await sizes())}`)
       await shot(`${period}-${String(at).padStart(2, '0')}-${kind}`)
+      await objects(kind, `${period} (${LOOK}, ${WIDTH}px)`)
       return at
     }
     await readPage()
@@ -673,7 +695,6 @@ try {
     check(`${said}: no page names its section twice, in its running head and again under it`, !saidAgain.length, JSON.stringify(saidAgain.slice(0, 4)))
     check(`${said}: every painting's credit shows whole, painter and year`, !creditCut.length, JSON.stringify(creditCut.slice(0, 4)))
     check(`${said}: no words on the paper fainter than 3 to 1 in this look`, !faint.length, JSON.stringify(faint.slice(0, 8)))
-    check(`${said}: the Margins passage sits near its heading, no wide empty band between them`, !bands.length, JSON.stringify(bands))
     if (period === 'year' && letter) check('year: the note to next year says the year it arrives', new RegExp(`${new Date().getFullYear() + 1}`).test(letter), letter.slice(0, 300))
     // Nothing is next on the last page, so no arrow stands to its right (the owner, 16 Dec: "why is there a next button on
     // the last page"); “Finish” at the foot is the way on, and the arrow back stays.

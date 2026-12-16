@@ -39,6 +39,8 @@ export type WrapBook = {
   wroteOn: string[]
   /** How many things were written on each of those days, so each day on the calendar is drawn as full as it was. */
   perDay: Record<string, number>
+  /** A line of your own from each day written: the journal's first line that day, else a thought, a page or a note of yours from it. Private ones are never read. */
+  dayLines: Record<string, string>
   /** The hour things were written most (0 to 23) and how many came in it; null with fewer than eight. */
   hour: { hour: number; n: number } | null
   /** Writing pages begun in it, and books set to Finished in it. */
@@ -404,6 +406,13 @@ export async function wrapBook(from: string, to: string): Promise<WrapBook> {
   const words = own.reduce((sum, one) => sum + wordsIn(one.text).length, 0)
   const long = own.filter((one) => one.open).map((one) => ({ title: one.title || firstLine(one.text).slice(0, 80), words: wordsIn(one.text).length })).sort((a, b) => b.words - a.words)[0]
   const wroteOn = [...new Set(written.map((one) => dayKey(one.at)))].filter((day) => day >= from && day <= to).sort()
+  // `own` runs notes, gems, thoughts, then the journal, so read from its end the journal's line is the day's, where it has one.
+  const dayLines: Record<string, string> = {}
+  for (const one of own.filter((each) => each.open).reverse()) {
+    const day = dayKey(one.at)
+    const line = withoutTags(firstLine(one.text) || one.title).replace(/\s+/g, ' ').trim()
+    if (day >= from && day <= to && line) dayLines[day] ??= line.slice(0, 200)
+  }
   const hours = Array<number>(24).fill(0)
   for (const one of [...notes, ...gems]) hours[new Date(one.at).getHours()] += 1
   const order = hours.map((n, hour) => ({ hour, n })).sort((a, b) => b.n - a.n)
@@ -545,6 +554,7 @@ export async function wrapBook(from: string, to: string): Promise<WrapBook> {
     streak: runOf(wroteOn),
     wroteOn,
     perDay: written.reduce<Record<string, number>>((all, one) => { const day = dayKey(one.at); if (day >= from && day <= to) all[day] = (all[day] ?? 0) + 1; return all }, {}),
+    dayLines,
     hour: total >= 8 && order[0].n > order[1].n ? order[0] : null,
     pages: gems.filter((one) => one.tier === 'article').length,
     finished: finished.slice(0, 6),

@@ -152,7 +152,7 @@ export function Receipt({ title, when, rows, total, totalSaid, foot, at }: { tit
 const HEAVY = "'Archivo Black', 'Helvetica Neue', sans-serif"
 /** The CC0 cut-paper shapes the ticket on Home prints (assets/stamp-art, its README says where each came from). */
 const TAG_ART = Object.values(import.meta.glob('../../assets/stamp-art/*.svg', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>)
-const hashOf = (text: string): number => [...text].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261) >>> 0
+export const hashOf = (text: string): number => [...text].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261) >>> 0
 /**
  * The public-domain paintings the app ships (assets/scenery, credited in scenery.tsx), for a printed thing with no
  * picture of the person's own to carry. The moonlit ones are left out: printed small they read as a black square.
@@ -929,50 +929,6 @@ export function DayGrid({ from, to, period, at, ink = 'var(--wp-ink)', day: read
 /** One entry of a day grid's key: the mark as it is drawn in a square, then its words. `kind` names what it is the key of. */
 export function DayMark({ kind, words, children }: { kind: string; words: string; children: ReactNode }): React.JSX.Element {
   return <span data-day-key={kind} className="inline-flex items-center gap-[0.45em] whitespace-nowrap"><span aria-hidden className="grid shrink-0">{children}</span>{words}</span>
-}
-
-/**
- * The days you wrote on, as a wall calendar (DayGrid): a day you wrote on has its date in the span's cloth and how
- * many things you wrote set small in its corner, a day with a picture of yours shows it under its date, and a line of
- * yours is set under the grid where there is one. Nothing tilted, lifted or tallied.
- */
-export function TornCalendar({ from, to, period, written, lines, at, perDay = {}, pictures = new Map() }: { from: string; to: string; period: Period; written: Set<string>; lines?: Map<string, string>; at?: number; /** Things written each day. */ perDay?: Record<string, number>; /** A picture you kept on a day, by its day. */ pictures?: Map<string, string> }): React.JSX.Element {
-  // The book's cloth drawn toward the page's ink, so it reads on a dark page as on a light one: the week's navy was
-  // near black on the dark paper, its dates and day numbers lost (the 13 Dec walk).
-  const cloth = `color-mix(in srgb, ${clothInk(period)} 60%, var(--wp-ink))`
-  const said = [...(lines ?? [])].filter(([day]) => written.has(day)).slice(0, 2)
-  return (
-    // Hung from the top of its column, level with the page's figure beside it, not floated to the middle: centred, a
-    // week's one row sat low on the right with the page's top half bare (the owner, 13 Dec).
-    // Its own width decides how a day's count is said: "10 kept" in the square while seven squares have room for it,
-    // the figure alone with one key line under the grid once they do not ("10 kept" ran out of its square, cut, at
-    // 620 wide: the 14 Dec run).
-    <div data-series-calendar className="@container">
-      <DayGrid from={from} to={to} period={period} at={at} ink={cloth} day={(day) => {
-        const on = written.has(day)
-        const n = perDay[day] ?? 0
-        const picture = on ? pictures.get(day) : undefined
-        return {
-          on, 'data-written': on ? '' : undefined, 'data-day-n': n || undefined,
-          held: <>
-            {picture && <img src={picture} alt="" draggable={false} decoding="async" className="absolute inset-[0.3em] top-[1.55em] block h-auto w-auto object-cover" style={{ width: 'calc(100% - 0.6em)', height: n > 0 ? 'calc(100% - 2.85em)' : 'calc(100% - 1.85em)' }} />}
-            {/* What the figure counts, said in it (the owner, 4 Dec, of a bare "4" in a corner: "not really clear"): the
-                things kept that day, on every day written, a picture's day too. */}
-            {on && n > 0 && <span data-day-kept className="absolute right-[0.45em] bottom-[0.3em] whitespace-nowrap tabular-nums" style={{ ...caps('0.66em', { color: 'var(--wp-quiet)', letterSpacing: '0.02em' }) }} title={`${num(n)} kept`}>{barCount(n)}<span className="@max-[28em]:hidden"> kept</span></span>}
-          </>
-        }
-      }} />
-      {Object.entries(perDay).some(([day, n]) => n > 0 && written.has(day)) && <p data-series-calendar-key className="m-0 mt-[0.6em] hidden @max-[28em]:block" style={caps('0.66em', { color: 'var(--wp-quiet)', letterSpacing: '0.02em' })}>The small figure in a day: things kept that day</p>}
-      {said.length > 0 && <div className="mt-[1em] space-y-[0.5em]">
-        {said.map(([day, line]) => (
-          <p key={day} className="m-0 flex items-baseline gap-[0.6em]">
-            <span className="shrink-0 tabular-nums" style={caps('0.62em', { color: cloth })}>{dayjs(day).format('D MMM')}</span>
-            <span className="min-w-0 text-[1.05em] leading-[1.25] italic" style={{ fontFamily: TYPE.serif }}>{line.length > 90 ? `${line.slice(0, 89).replace(/\s+\S*$/, '')}…` : line}</span>
-          </p>
-        ))}
-      </div>}
-    </div>
-  )
 }
 
 /**
