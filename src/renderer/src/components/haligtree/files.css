@@ -1,207 +1,68 @@
 /* Files: the stacks on "All", the Recent line, Pictures' squares and Audio's lines. */
 
-/*
- * The stacks (files-shelves.tsx, Pile): each kind as the thing it is, in the book's own paper look (Wrapped's pages, the
- * owner's still1): cream card with the paper's grain, a hairline edge and a soft shadow, a single muted wash at most,
- * standing in a clear frosted glass pocket. The same paper in a dark room, a little dimmed.
- */
-.files-pile {
-  --stack-paper: #fbf3e2;
-  --stack-ink: #2b2622;
-  --stack-edge: rgb(60 45 30 / 0.28);
-  --stack-shadow: 0 1px 2px rgb(40 30 20 / 0.12), 0 8px 18px -10px rgb(40 30 20 / 0.4);
-}
+/* The piles (files-shelves.tsx, Pile): each kind's newest few fanned out of a frosted pocket with four studs. */
 .files-pile-box {
   transition: transform 220ms var(--mf-ease);
 }
-.files-pile:focus-visible .files-pile-box {
-  outline: 2px solid var(--ring);
-  outline-offset: 4px;
-  border-radius: 8px;
-}
-/* A book's cover is never dimmed: it is always the book's real cover (the owner, 6 Dec). */
-.dark :is(.files-print, .files-sheaf) {
-  filter: brightness(0.9) saturate(0.92);
-}
-/* The tray's shade on the page under it. */
-.files-stack-floor {
-  /* Drawn under nothing inside the pocket, it read as the things floating over their own shadow (the owner, 4 Dec). */
-  display: none;
+/* A thing stands in the pocket, leans out from its foot, and leans a little further when the pile is pointed at. */
+.files-pile-thing {
   position: absolute;
-  left: 10%;
-  right: 10%;
-  bottom: 5%;
-  height: 10%;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgb(40 30 20 / 0.16), transparent);
+  left: calc(50% + var(--x));
+  display: block;
+  transform-origin: 50% 100%;
+  transform: translateX(-50%) translateY(var(--y)) rotate(var(--r));
+  transition: transform 260ms var(--mf-ease);
 }
-.dark .files-stack-floor {
-  background: radial-gradient(closest-side, rgb(0 0 0 / 0.5), transparent);
-}
-/* Pointed at with a mouse or trackpad (never a touch that would stick), the stack lifts a hair. */
+/* Pointed at with a mouse or trackpad (never a touch that would stick), the pile lifts and its things lean further out. */
 @media (hover: hover) and (pointer: fine) {
-  .files-pile:hover .files-pile-box {
-    transform: translateY(-3px);
-  }
+  .files-pile:hover .files-pile-box { transform: translateY(-3px); }
+  .files-pile:hover .files-pile-thing { transform: translateX(-50%) translateY(calc(var(--y) - 7%)) rotate(calc(var(--r) * 1.35)); }
 }
 /* Pressed: 0.97, quicker than the lift, after the hover so it wins while the pointer is on it. */
 .files-pile:active .files-pile-box {
   transform: scale(0.97);
   transition-duration: 120ms;
 }
-
 /*
- * The glass pocket (R142, "PHOTOSTYLE 2026"): clear glass with a soft frost across the stack's foot, the things standing
- * down into it. Never a backdrop blur (it breaks inside the page's fades): the part of the things behind the glass is
- * drawn again inside it and blurred (.files-glass-behind), so they show through soft and stay sharp above its edge.
- * Over that, a milk that thickens toward its foot, a fine sand-blasted grain (the owner, earlier: "missing texture?"),
- * the shade its rim casts on what stands in it, a bright top edge with a faint inner highlight, a hairline of light
- * round it and a soft shadow under it. No plate, no screws (the owner, 3 Dec: "tacky").
+ * The pocket: painted frost, opaque. Its own paint, over a blurred copy of the things' colours (a filter on its own
+ * pictures, never a backdrop blur), a light catching its top edge, a hairline round it and a soft shadow under it.
  */
-.files-glass {
-  --glass-milk: var(--card);
-  position: absolute;
-  inset: auto 0 0;
-  z-index: 10;
-  display: block;
-  /* Things stand on the pocket's floor, their feet behind the glass (the owner, 4 Dec: "why are the contents seemingly
-     floating"): a lower pane, so more of each shows above it. */
-  height: 32%;
-  overflow: hidden;
-  border-radius: 7px 7px 11px 11px;
+.files-pile-front {
+  background: color-mix(in oklab, var(--card) 95%, var(--foreground) 5%);
   box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, white 55%, transparent),
-    inset 0 2px 3px -1px color-mix(in srgb, white 45%, transparent),
-    inset 0 0 0 1px color-mix(in srgb, white 45%, transparent),
-    0 0 0 0.5px color-mix(in srgb, var(--foreground) 10%, transparent),
-    0 12px 22px -12px rgb(40 30 20 / 0.42);
+    inset 0 1px 0 color-mix(in srgb, white 45%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--foreground) 10%, transparent),
+    0 -1px 4px rgb(0 0 0 / 0.18),
+    0 10px 24px -14px rgb(0 0 0 / 0.45);
 }
-.dark .files-glass {
+.dark .files-pile-front {
   box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, white 22%, transparent),
-    inset 0 2px 3px -1px color-mix(in srgb, white 10%, transparent),
-    inset 0 0 0 1px color-mix(in srgb, white 12%, transparent),
-    0 0 0 0.5px color-mix(in srgb, black 40%, transparent),
-    0 12px 22px -12px rgb(0 0 0 / 0.75);
+    inset 0 1px 0 color-mix(in srgb, white 14%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent),
+    0 -1px 5px rgb(0 0 0 / 0.4),
+    0 10px 24px -14px rgb(0 0 0 / 0.7);
 }
-/* The things behind the glass, seen through it: the stack's whole box laid again from the glass's foot, so each thing
-   sits where it stands, blurred as frost blurs, and moving with it when the pile is pointed at. */
-.files-glass-behind {
-  position: absolute;
-  inset: auto 0 0;
-  display: block;
-  height: calc(100% * 100 / 32);
-  filter: blur(5px) saturate(0.95);
-  pointer-events: none;
+/* Its focus shows on the pocket itself. */
+.files-pile:focus-visible .files-pile-front { box-shadow: inset 0 0 0 2px var(--ring), 0 10px 24px -14px rgb(0 0 0 / 0.45); }
+.files-pile-frost {
+  filter: blur(14px) saturate(1.6);
+  transform: translateY(-38%) scale(1.25);
 }
-.files-glass-frost {
-  position: absolute;
-  inset: 0;
-  background:
-    /* The shade of the rim on what goes in under it. */
-    linear-gradient(to bottom, color-mix(in srgb, black 16%, transparent), transparent 22%),
-    /* Fine grain: sand-blasted glass, felt more than seen. */
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.2' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .18 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 140px,
-    /* The milk: thin at the top, the things clear through it; thick at the foot, as R142's glass pales downward. */
-    linear-gradient(to bottom, color-mix(in srgb, var(--glass-milk) 22%, transparent), color-mix(in srgb, var(--glass-milk) 58%, transparent) 55%, color-mix(in srgb, var(--glass-milk) 90%, transparent));
-}
-.dark .files-glass-frost {
-  background:
-    linear-gradient(to bottom, color-mix(in srgb, black 30%, transparent), transparent 24%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.2' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .14 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 140px,
-    linear-gradient(to bottom, color-mix(in srgb, var(--glass-milk) 14%, transparent), color-mix(in srgb, var(--glass-milk) 40%, transparent) 55%, color-mix(in srgb, var(--glass-milk) 66%, transparent));
-}
-/* A sheen across the pane: light catching it from the upper left. */
-.files-glass::after {
+.files-pile-front::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(115deg, color-mix(in srgb, white 16%, transparent) 0%, transparent 38%);
-  pointer-events: none;
+  background: linear-gradient(170deg, color-mix(in srgb, var(--card) 18%, transparent) 0%, color-mix(in srgb, var(--card) 40%, transparent) 60%, color-mix(in srgb, var(--card) 55%, transparent) 100%);
 }
-
-/* Pictures: a loose pile of mounted prints, each in a margin of paper, lying its own way; pointed at, they spread. */
-.files-print {
-  position: absolute;
-  bottom: 3%;
-  left: calc(50% + var(--x));
-  display: block;
-  padding: 2.4%;
-  border-radius: 2px;
-  background: var(--mf-wrap-fiber) 0 0 / 160px 160px, var(--stack-paper);
-  box-shadow: 0 0 0 0.5px var(--stack-edge), var(--stack-shadow);
-  transform-origin: 50% 100%;
-  transform: translateX(-50%) translateY(calc(var(--y) * -1)) rotate(var(--r));
-  transition: transform 260ms var(--mf-ease);
-}
-.files-print [data-cover] {
-  border-radius: 1px;
-}
-/* A film among the prints: its frame in a strip of matte soft black, its holes punched through to the paper. */
-.files-print.files-print-film {
-  padding: 9% 3.5%;
-  background: #2a2622;
-}
-.files-print-film::before,
-.files-print-film::after {
-  content: '';
-  position: absolute;
-  left: 4%;
-  right: 4%;
-  height: 4%;
-  min-height: 3px;
-  border-radius: 1px;
-  background: repeating-linear-gradient(to right, #e9dfcb 0 4px, transparent 4px 9px);
-  opacity: 0.85;
-}
-.files-print-film::before { top: 2.5%; }
-.files-print-film::after { bottom: 2.5%; }
-.files-print-film [data-cover] {
-  filter: sepia(0.2) saturate(0.85);
-}
-@media (hover: hover) and (pointer: fine) {
-  .files-pile:hover .files-print {
-    transform: translateX(-50%) translateY(calc(var(--y) * -1 - 4%)) rotate(calc(var(--r) * 1.4));
-  }
-}
-
-/* Documents: a small sheaf of paper filed in the glass tray, the newest page on top (no clip: the owner, 27 Nov,
-   "why are documents shown clipped AND filed in the glass file"). */
-.files-sheaf {
-  position: absolute;
-  left: 50%;
-  bottom: 3%;
-  width: 42%;
-  aspect-ratio: 3 / 4;
-  transform: translateX(-50%);
-}
-.files-sheet {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  border-radius: 1px;
-  background: var(--mf-wrap-fiber) 0 0 / 160px 160px, var(--stack-paper);
-  box-shadow: 0 0 0 0.5px var(--stack-edge), var(--stack-shadow);
-  transform: translateX(var(--x)) rotate(var(--r));
-  transition: transform 260ms var(--mf-ease);
-}
-.files-sheet-front {
-  padding: 10% 9% 8%;
-}
-.files-sheet-front [data-cover] {
-  background: transparent;
-}
-.files-sheet-front [data-cover] img {
-  background: transparent !important;
-  mix-blend-mode: multiply;
-}
-@media (hover: hover) and (pointer: fine) {
-  .files-pile:hover .files-sheet:not(.files-sheet-front) {
-    transform: translateX(calc(var(--x) * 1.6)) rotate(calc(var(--r) * 1.6));
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .files-print, .files-sheet { transition: none; }
+/* A small domed stud, lit from the upper left, with the shade it throws on the pane. */
+.files-pile-stud {
+  z-index: 1;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  corner-shape: round;
+  background: radial-gradient(circle at 35% 28%, #f4f1ec 0%, #aaa59d 38%, #5d5851 92%);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.45), 0 0 0 0.5px rgb(0 0 0 / 0.35);
 }
 .files-square:active {
   transform: scale(0.97);
@@ -255,11 +116,15 @@
 
 @media (prefers-reduced-motion: reduce) {
   .files-pile-box,
+  .files-pile-thing,
   .files-square {
     transition: none;
   }
   .files-pile:hover .files-pile-box {
     transform: none;
+  }
+  .files-pile:hover .files-pile-thing {
+    transform: translateX(-50%) translateY(var(--y)) rotate(var(--r));
   }
 }
 

@@ -77,17 +77,17 @@
 .files-tape > svg {
   transition: transform 260ms var(--mf-ease);
 }
-/* Picked up a hair (a card pointed at, the pile's top tape): it rises toward the light, its close shadow thins and
+/* Picked up a hair (a card pointed at): it rises toward the light, its close shadow thins and
    the far one slides away and spreads. Put down, the same way back, once. */
 @media (hover: hover) and (pointer: fine) {
-  :is(.files-recent:hover .files-tape, .files-pile:hover .files-tape[data-front]) > svg {
+  .files-recent:hover .files-tape > svg {
     transform: translate(-0.3%, -2%);
   }
-  :is(.files-recent:hover .files-tape, .files-pile:hover .files-tape[data-front])::before {
+  .files-recent:hover .files-tape::before {
     opacity: 0.2;
     transform: translate(1.6%, 5%) scale(1.01);
   }
-  :is(.files-recent:hover .files-tape, .files-pile:hover .files-tape[data-front])::after {
+  .files-recent:hover .files-tape::after {
     opacity: 0.36;
     transform: translate(2.4%, 8.5%) scale(1.03);
   }
@@ -126,17 +126,6 @@
   }
 }
 
-/* The tapes on "All": lying one on another, each further back a little smaller and higher by the strip of its label
-   that holds its name, whole (never half a name), each turned a hair its own way and throwing its own shadow on the
-   one below (files-shelves.tsx, Pile). Pointed at, the top one alone
-   is picked up (above); the ones under it stay where their weight keeps them. */
-.files-crate-sleeve {
-  position: absolute;
-  left: 50%;
-  width: 78%;
-  transform-origin: 50% 100%;
-  transform: translate(calc(-50% + var(--crate-x)), var(--crate-y)) rotate(var(--crate-r)) scale(var(--crate-s, 1));
-}
 /* A recording's face elsewhere (a table, a frost): the tape alone, centred in its frame. */
 .files-tape-face {
   width: 100%;

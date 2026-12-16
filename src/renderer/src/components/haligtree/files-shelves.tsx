@@ -131,12 +131,13 @@ export function Cover({ one, className = '', tiny = false }: { one: Media; class
   )
 }
 
-/** How the loose prints lie, back to front: each its own way, a little apart, as photographs dropped on a table. */
-const PRINTS: { x: number; y: number; r: number; tall: boolean }[] = [
-  { x: -18, y: 4, r: -9, tall: false },
-  { x: 16, y: 6, r: 7, tall: true },
-  { x: -6, y: 0, r: -3, tall: true },
-  { x: 6, y: 2, r: 4, tall: false }
+/** Where the fanned things stand, back to front, and how far they lean, by how many there are: one stands in the middle. */
+const FANS: { x: number; r: number; y: number }[][] = [
+  [],
+  [{ x: 0, r: -2, y: 0 }],
+  [{ x: -11, r: -5, y: 4 }, { x: 11, r: 4, y: 0 }],
+  [{ x: -20, r: -8, y: 8 }, { x: 0, r: -1, y: 0 }, { x: 20, r: 7, y: 6 }],
+  [{ x: -24, r: -8, y: 10 }, { x: -8, r: -3, y: 2 }, { x: 8, r: 3, y: 4 }, { x: 24, r: 8, y: 11 }]
 ]
 /** The four newest a stack shows, back to front; Pictures keeps its newest film among them when it holds one. */
 const stackOf = (shelf: Shelf, files: Media[]): Media[] => {
@@ -148,66 +149,42 @@ const stackOf = (shelf: Shelf, files: Media[]): Media[] => {
 }
 
 /**
- * How the tapes in the Audio pile lie, front first: each one further back is a little smaller and higher by just the
- * strip of its label that holds its name (under a quarter of its own height, down to the rule under the name), so a name shows whole or not at all.
- */
-const BACK = [{ y: 0, s: 1 }, { y: 27, s: 0.95 }, { y: 52.8, s: 0.9 }, { y: 77.4, s: 0.85 }]
-
-/**
- * One kind as the thing it is, standing in a frosted glass pocket: pictures as a loose pile of mounted prints (a film as a frame of film among them); recordings as clear cassettes
- * lying one on another; documents as a small sheaf. Their feet go down into the pocket, a pane of clear glass with a
- * soft frost, the things seen through it blurred (a filter on a copy of them, never a backdrop blur) and sharp above
- * its edge (R142). Under it, the kind and its count. A kind with nothing in it is
- * never drawn (media-view.tsx keeps only the kinds that hold something).
+ * One kind as a pile: its newest few fanned out of a frosted pocket with a stud at each corner, the kind and its count
+ * under it, on the column's left edge (as it was on 10 Nov; the owner, 16 Dec: "these shelves looked better"). The frost
+ * is painted and opaque: the things' own colours, blurred, under the pocket's paint. See-through glass let the sharp
+ * thing behind it show as a ghost through its own blur (the same day: "what the fuck?").
+ * A tape shows its label's drawing with no words: four names cut short in a row said nothing.
  */
 export function Pile({ shelf, files, onOpen }: { shelf: (typeof SHELVES)[number]; files: Media[]; onOpen: () => void }): React.JSX.Element {
   const top = stackOf(shelf.id, files)
   const heard = useRef(false)
-  // The things in the pocket, drawn twice: standing behind the glass, and again inside it, blurred, as the glass shows them.
-  const things = shelf.id === 'audio' ? (
-    top.map((one, at) => (
-      <Tape key={one.src} one={one} className="files-crate-sleeve" front={at === top.length - 1}
-        style={{ '--crate-y': `${-BACK[(top.length - 1 - at) % BACK.length].y}%`, '--crate-s': BACK[(top.length - 1 - at) % BACK.length].s, '--crate-x': `${[0, -1.5, 1.8, -1][(top.length - 1 - at) % 4]}%`, '--crate-r': `${[0, -0.5, 0.6, -0.4][(top.length - 1 - at) % 4]}deg`, bottom: '3%', zIndex: at } as React.CSSProperties} />
-    ))
-  ) : shelf.id === 'picture' ? (
-    top.map((one, at) => {
-      const lie = PRINTS[(top.length - 1 - at) % PRINTS.length]
-      const film = one.kind === 'video'
-      return (
-        <span key={one.src} data-print={film ? 'film' : 'still'} className={`files-print ${film ? 'files-print-film w-[52%]' : lie.tall ? 'w-[38%]' : 'w-[50%]'}`} style={{ '--x': `${lie.x}%`, '--y': `${lie.y}%`, '--r': `${lie.r}deg`, zIndex: at } as React.CSSProperties}>
-          <Cover one={one} className={film ? 'aspect-[16/10]' : lie.tall ? 'aspect-[4/5]' : 'aspect-[4/3]'} tiny={film} />
-        </span>
-      )
-    })
-  ) : (
-    <span className="files-sheaf">
-      <span className="files-sheet" style={{ '--r': '-5deg', '--x': '-6%' } as React.CSSProperties} />
-      <span className="files-sheet" style={{ '--r': '3deg', '--x': '5%' } as React.CSSProperties} />
-      <span className="files-sheet files-sheet-front" style={{ '--r': '-1deg', '--x': '0%' } as React.CSSProperties}>
-        {files[0] && <Cover one={files[0]} className="size-full" />}
-      </span>
-    </span>
-  )
+  const face = shelf.id === 'document' ? 'aspect-[3/4]' : 'aspect-square'
   return (
     <button type="button" data-pile={shelf.id} data-count={files.length} onClick={(event) => (chime('open'), heroOpen(event, onOpen))}
       onPointerMove={(event) => { if (!heard.current && realMove(event)) (heard.current = true), chime('fan') }}
       onPointerLeave={() => (heard.current = false)}
-      className="files-pile group/pile flex w-[82%] max-w-[280px] min-w-0 cursor-pointer flex-col gap-2.5 justify-self-center text-center outline-none">
-      <span data-stack={shelf.id} className="files-pile-box relative block aspect-[41/38] w-full">
-        <span aria-hidden className="files-stack-floor" />
-        {things}
-        {/* The glass pocket in front (R142): clear glass with a soft frost. The things show through it, the part of them
-            behind it drawn again inside it, blurred (a filter on that copy, never a backdrop blur, which breaks inside
-            the page's fades); a milk that thickens toward its foot, a fine grain, the shade of its rim falling on what
-            stands in it, a light along its top edge and a soft shadow under it. No screws, no plate. */}
-        <span aria-hidden data-files-glass className="files-glass">
-          <span inert className="files-glass-behind">{things}</span>
-          <span className="files-glass-frost" />
+      className="files-pile group/pile flex w-[82%] max-w-[280px] min-w-0 cursor-pointer flex-col gap-2.5 text-left outline-none">
+      <span data-stack={shelf.id} className="files-pile-box relative block aspect-[41/34] w-full">
+        {top.map((one, at) => {
+          const fan = FANS[top.length][at]
+          return (
+            <span key={one.src} data-pile-thing="" className={`files-pile-thing ${shelf.id === 'audio' ? 'bottom-[36%] w-[50%]' : 'bottom-[24%] w-[38%] overflow-hidden rounded-[4px] shadow-[0_1px_2px_rgb(0_0_0/0.12),0_6px_16px_-6px_rgb(0_0_0/0.25)] ring-1 ring-foreground/10'}`}
+              style={{ '--x': `${fan.x}%`, '--r': `${fan.r}deg`, '--y': `${fan.y}%` } as React.CSSProperties}>
+              {shelf.id === 'audio' ? <Tape one={one} size="small" /> : <Cover one={one} className={face} tiny={one.kind === 'video'} />}
+            </span>
+          )
+        })}
+        <span data-pile-pocket="" className="files-pile-front absolute inset-x-0 bottom-0 block h-[46%] overflow-hidden rounded-[8px]">
+          {/* The frost: the things' own colours, blurred and washed out under the pocket's paint. */}
+          <span aria-hidden inert className="files-pile-frost absolute inset-0 flex items-start justify-center gap-1">
+            {top.map((one) => <Cover key={one.src} one={one} className="h-full w-[30%]" />)}
+          </span>
+          {['top-2 left-2', 'top-2 right-2', 'bottom-2 left-2', 'bottom-2 right-2'].map((at) => <span key={at} aria-hidden className={`files-pile-stud absolute ${at}`} />)}
         </span>
       </span>
-      <span className="flex min-w-0 items-baseline justify-center gap-1.5 px-0.5 text-body">
+      <span className="flex min-w-0 items-baseline gap-1.5 px-0.5 text-body">
         <span className="files-pile-name font-medium text-foreground">{shelf.label}</span>{' '}
-        <span className="text-muted-foreground tabular-nums">· {countWords(shelf, files)}</span>
+        <span role="img" aria-label={countWords(shelf, files)} className="text-muted-foreground tabular-nums">· {num(files.length)}</span>
       </span>
     </button>
   )

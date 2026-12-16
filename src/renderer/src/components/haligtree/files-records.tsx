@@ -38,15 +38,13 @@ export function TapeFace({ one, className = '' }: { one: Media; className?: stri
   return <Tape one={one} size="small" className={`files-tape-face ${className}`} />
 }
 
-export function Tape({ one, playing = false, played, front = false, size = 'large', className = '', style }: {
+export function Tape({ one, playing = false, played, size = 'large', className = '', style }: {
   one: Media
-  /** The front tape of a stack: it lifts when the stack is pointed at. */
-  front?: boolean
   /** Set while it plays: its reels turn. */
   playing?: boolean
   /** Where its player is, 0 to 1: the tape moves from one spool to the other with it. */
   played?: MotionValue<number>
-  /** Large: a stack's or a Recent tile's tape, its name printed on it; small: a row's, its label without type. */
+  /** Large: a Recent tile's tape, its name printed on it; small: a row's or a pile's, its label without type. */
   size?: 'large' | 'small'
   className?: string
   style?: React.CSSProperties
@@ -61,7 +59,7 @@ export function Tape({ one, playing = false, played, front = false, size = 'larg
   const kept = one.uses[0]?.title
   const notes = [[one.size ? bytes(one.size) : '', kind].filter(Boolean).join(' · '), kept && kept !== name ? `Kept in “${kept}”` : ''].filter(Boolean)
   return (
-    <span data-tape="" data-tone={hashOf(one.src) % 3} data-playing={playing || undefined} data-front={front || undefined} data-size={size} className={`files-tape ${className}`} style={style}>
+    <span data-tape="" data-tone={hashOf(one.src) % 3} data-playing={playing || undefined} data-size={size} className={`files-tape ${className}`} style={style}>
       <Cassette title={name} stamp={one.at ? WEEKDAY.format(new Date(one.at)) : undefined} day={day} length={length} notes={notes} seed={one.src} words={size === 'large'} fill={fullness(seconds)} seconds={seconds} turning={playing} played={played}
         label={[`${name}, a recording`, day, length].filter(Boolean).join(', ')} className={one.private ? 'private-text' : ''} />
     </span>

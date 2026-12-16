@@ -103,6 +103,15 @@ try {
   for (const [shelf, n, said] of pileCounts) check(`the ${shelf} pile counts what the book holds (${by[shelf]})`, n === by[shelf], said)
   const hands = await noHand('[data-media-grid]')
   check('All: the hand over everything a click does something to', hands.length === 0, hands.join(' | '))
+  // Each pile's newest few stand out of a pocket you cannot see through (the owner, 16 Dec: a tape's sharp edges showed
+  // as a ghost through the glass, "what the fuck?"), its four studs on it, the kind's name on the pocket's left edge.
+  const pockets = await h.$$eval('[data-pile]', (all) => all.map((pile) => {
+    const front = pile.querySelector('[data-pile-pocket]'), box = front?.getBoundingClientRect()
+    const c = document.createElement('canvas').getContext('2d'); if (front) { c.fillStyle = getComputedStyle(front).backgroundColor; c.fillRect(0, 0, 1, 1) }
+    const tops = [...pile.querySelectorAll('[data-pile-thing]')].map((one) => Math.round(box.top - one.getBoundingClientRect().top))
+    return { kind: pile.dataset.pile, solid: c.getImageData(0, 0, 1, 1).data[3] === 255 && getComputedStyle(front).opacity === '1', studs: pile.querySelectorAll('.files-pile-stud').length, above: Math.min(...tops), name: Math.round(pile.querySelector('.files-pile-name').getBoundingClientRect().left - box.left) }
+  }))
+  check('every pile stands out of a solid frosted pocket with four studs, its name on the pocket\'s left edge', pockets.length > 0 && pockets.every((one) => one.solid && one.studs === 4 && one.above >= 24 && one.name >= 0 && one.name <= 6), JSON.stringify(pockets))
   // The first-timer who looks for their PDFs here finds no door to them: no tab, no pile, no tile, no word for one.
   const doors = await chips()
   check(`Files has no Books, Reading or PDFs tab, nor any pile or tile of a book (the shelf holds ${books.length})`, books.length > 0 && !doors.some((one) => /^(Books?|Reading|PDFs?)\b/.test(one)) && !(await h.$('[data-pile="pdf"], [data-media="pdf"]')), JSON.stringify(doors))
@@ -133,7 +142,7 @@ try {
     await chip('All'); await wait(900)
     await h.locator('[data-pile="audio"]').scrollIntoViewIfNeeded()
     if (SHOTS) await shot('cassette-pile')
-    const pile = await tapes('[data-pile="audio"] [data-stack] >')
+    const pile = await tapes('[data-pile="audio"] [data-pile-thing]')
     const cards = await tapes('[data-recent-file="audio"]')
     if (cards.length) { await h.locator('[data-recent-file="audio"]').first().scrollIntoViewIfNeeded(); if (SHOTS) await shot('cassette-card') }
     const worded = [...pile, ...cards].filter((one) => one.name)
@@ -141,7 +150,7 @@ try {
     check(`a recording's label says its whole name, its day and its length, nothing cut (${worded.length} tapes)`, worded.length > 0 && worded.every((one) => one.label.startsWith(`${one.name},`) && !one.name.includes('…') && !one.cut && (!one.day || one.label.toUpperCase().includes(one.day)) && (!one.length || one.label.includes(one.length))), JSON.stringify(worded.find((one) => !one.label.startsWith(`${one.name},`) || one.cut || one.name.includes('…')) ?? worded[0] ?? 'no tape with words found'))
     for (const look of ['dark', 'paper']) {
       await h.evaluate((look) => { localStorage.setItem('theme', look); dispatchEvent(new StorageEvent('storage', { key: 'theme', newValue: look })) }, look); await wait(500)
-      const low = (await tapes('[data-pile="audio"] [data-stack] >')).filter((one) => one.name && one.contrast < 4.5)
+      const low = (await tapes('[data-recent-file="audio"]')).filter((one) => one.name && one.contrast < 4.5)
       check(`${look}: the label's words reach 4.5:1 against the label`, low.length === 0, low.map((one) => `${one.name} ${one.contrast.toFixed(2)}`).join(' | '))
     }
     const worn = new Set(pile.map((one) => one.art))
