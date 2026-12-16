@@ -125,6 +125,10 @@ try {
   console.log(`  under "Continue reading": ${JSON.stringify(under)}`)
   const line = under.find((one) => /\bp\. /.test(one)) ?? ''
   check('Books: under "Continue reading", the page and the day to finish by never run together', !!line && !/\d Done by/.test(line) && (!/Done by/.test(line) || / · Done by/.test(line)), line)
+  // Its covers are plain, flat prints with the app's quiet shadow, no bound book's spine or block of pages (the owner, 16 Dec:
+  // "just show the plainer look").
+  const bound = await h.evaluate(() => [...document.querySelectorAll('[data-continue-reading] [data-hero]')].filter((one) => one.hasAttribute('data-book-face') || getComputedStyle(one, '::after').backgroundImage.includes('gradient')).length)
+  check('Books: "Continue reading" shows plain covers, never a bound book', bound === 0, bound)
   // An everyday reader right-clicks a book on Home and finds the same full menu as on the Books page (book-menu.tsx
   // bookMenu): in islands, ending “Copy link” then “Move to the Bin”, never the two bare lines it once had.
   const lines = async () => (await menuRows()).map((row) => row.replace(/\s*(↵|⌫|[⇧⌥⌘]+-click).*$/, '').replace(/(Paste it|Its panel|Off Continue).*$/, '').trim())
