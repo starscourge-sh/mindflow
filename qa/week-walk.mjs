@@ -15,6 +15,8 @@
 // Year (that name read back, the month opened from it), Stats › At a glance, Your month, Your year (switched, the
 // day's ticks counted), Recent (opened from) and the history panel (⌥⌘Y, opened from, closed); the Week's page (Hal AI's
 // draft kept once, @ in People finding a person, the banner fitting a long summary, the caught cards named).
+// Names: a long note's offered name in its own case; Settings › Writing › “Rename the long ones I have…” left mid-run
+// and found going on, a lower-case note named in lower case, “was” under it, “Rename all N” and one Undo for the lot.
 // The week's digest too (the owner, 13 Dec: "i do want the ai drafts in digest ... digests should trigger a macos
 // notification so i know its ready"): out on Home on Sunday, and said in a notification (under test only asked for:
 // wrap:told); opened from Home, it has Hal AI's read of the week, set apart as Hal AI's; Settings' "Hal AI's read, in
@@ -762,6 +764,10 @@ try {
     await h.keyboard.press('Escape'); await h.keyboard.press('Meta+n'); await wait(1400)
     await h.keyboard.type(LONG, { delay: 4 }); await h.keyboard.press('Enter'); await h.keyboard.type('Why the sneaky ones get through.', { delay: 4 })
     const offered = await offerOn()
+    const offerName = async () => ((await h.locator('[data-note-offer="name"]').first().innerText().catch(() => '')).match(/“([^”]+)”/)?.[1] ?? '')
+    // In the case its line is written in (long-rule.ts inTheirCase; the stand-in answers in Title Case, as the model does).
+    const sentence = await offerName()
+    check('Names: the name offered for a sentence-case line is in sentence case, not Title Case', /^Honest answer/.test(sentence), sentence)
     const stop = h.locator('[data-note-offer="name"] [data-offer-stop-names]')
     const quiet = await stop.evaluate((one) => one.tagName === 'BUTTON' && !one.closest('[data-offer-ticks]') && getComputedStyle(one).fontWeight < 600).catch(() => false)
     check('Names: a note with a long first line is offered a short name, with a quiet "Stop suggesting names" after its reason', offered && quiet, JSON.stringify({ offered, quiet }))
@@ -771,6 +777,68 @@ try {
     await h.keyboard.type(LONG.replace('Honest', 'Plain'), { delay: 4 }); await h.keyboard.press('Enter'); await h.keyboard.type('Another long one.', { delay: 4 })
     const again = await offerOn()
     check('…pressed, it goes, and the next long note is offered no name', gone && !again, JSON.stringify({ gone, again }))
+
+    // The owner writes in lower case ("app ideas"): a long first line in lower case is named in lower case, and the
+    // grey line under the new name says what the note “was” (the owner, 16 Dec: "Image Handle Tilt" over
+    // "Note, now “for images on notes…”" read backwards and not like them).
+    const LOWER = 'for images on notes, ability to grab a handle figma-style and tilt them a little'
+    await h.keyboard.press('Escape'); await h.keyboard.press('Meta+n'); await wait(1400)
+    await h.keyboard.type(LOWER, { delay: 4 }); await h.keyboard.press('Enter'); await h.keyboard.type('like a picture on a desk.', { delay: 4 }); await wait(2600)
+    // Settings › Writing › “Rename the long ones I have…”, started, then left at once for Home and come back to: the
+    // naming went on while away and the list is there (it lived in the row, and leaving Settings threw it away). The
+    // stand-in takes 300 ms a name here, as a real model takes its time (the one seam: main reads it per answer).
+    await electron.evaluate(() => void (process.env.HALIGTREE_QA_AI_DELAY = '300'))
+    const run = () => h.evaluate(() => document.querySelector('[data-long-names] [data-rename-preview]')?.getAttribute('data-rename-run') ?? 'none')
+    const doneSoFar = () => h.evaluate(() => Number((document.querySelector('[data-long-names] [role="status"]')?.textContent ?? '').match(/Naming ([\d,]+)/)?.[1]?.replace(/,/g, '') ?? NaN))
+    await openSettings()
+    await h.locator('[data-section="Writing"]').first().click(); await wait(700)
+    const look = h.locator('[data-long-names] [data-rename-look]')
+    await look.scrollIntoViewIfNeeded(); await look.click()
+    for (let i = 0; i < 20 && (await run()) !== 'naming'; i++) await wait(100)
+    const before = await doneSoFar()
+    await side('Home'); await wait(2500)
+    // Read while away, where a notice of its end shows.
+    const said = await toastText()
+    await openSettings()
+    await h.locator('[data-section="Writing"]').first().click(); await wait(700)
+    await h.locator('[data-long-names]').first().scrollIntoViewIfNeeded()
+    const back = await run()
+    const after = await doneSoFar()
+    check('Rename the long ones: left for Home mid-run and back, the naming went on and its list is still there',
+      (back === 'naming' && after > before) || (back === 'ready' && (await h.locator('[data-long-name]').count()) > 0), JSON.stringify({ before, back, after }))
+    // Finished while away, a quiet notice said how many there are to look over.
+    if (back === 'ready') check('…finished out of sight, a notice says how many new names there are to look over', /new names? to look over/.test(said), said)
+    // Stop still stops it.
+    if (back === 'naming') {
+      await h.locator('[data-long-names] [data-job-stop]').first().click()
+      for (let i = 0; i < 30 && (await run()) !== 'ready'; i++) await wait(200)
+      check('…“Stop” stops the naming and leaves the names found so far to look over', (await run()) === 'ready')
+    }
+    await electron.evaluate(() => void (process.env.HALIGTREE_QA_AI_DELAY = '0'))
+    // The newest long ones are named first: the lower-case note is among them, named in lower case, "was" its long line.
+    const lowRow = h.locator('[data-long-name]', { has: h.locator('[data-long-was]', { hasText: 'for images on notes' }) }).first()
+    const lowTo = await lowRow.locator('input').inputValue().catch(() => '')
+    const lowWas = await lowRow.locator('[data-long-was]').innerText().catch(() => '')
+    check('Rename the long ones: a lower-case long name gets a lower-case short one', !!lowTo && lowTo === lowTo.toLowerCase(), lowTo)
+    check('…and the grey line says what it was: “Note · was …”, never “now”', /^Note · was “for images on notes/.test(lowWas) && !/\bnow\b/.test(lowWas), lowWas)
+    // Ticks, not switches (a list to pick from, not settings), all ticked, and “Rename all N” up front renames every one.
+    const ticks = await h.locator('[data-long-name] [role="checkbox"][aria-checked="true"]').count()
+    const switches = await h.locator('[data-rename-list] [role="switch"]').count()
+    const shownRows = await h.evaluate(() => [...document.querySelectorAll('[data-long-name]')].map((one) => ({ id: one.getAttribute('data-long-name'), was: one.querySelector('[data-long-was]')?.getAttribute('title') ?? '' })))
+    const apply = h.locator('[data-long-names] [data-rename-apply]')
+    const applyWords = (await apply.innerText()).trim()
+    check('…each row is a tick, all ticked, and “Rename all N” comes before the list', ticks === shownRows.length && ticks > 0 && !switches && /^Rename all [\d,]+$/.test(applyWords), JSON.stringify({ ticks, rows: shownRows.length, switches, applyWords }))
+    await apply.click(); await wait(1500)
+    const labels = async () => Object.fromEntries((await h.evaluate(() => window.api.captures.list())).map((one) => [one.id, (one.label ?? '').trim()]))
+    const renamed = await labels()
+    const lowNote = shownRows.find((one) => one.was.startsWith('for images on notes'))
+    check('“Rename all”: the lower-case note now goes by its lower-case short name', !!lowNote && renamed[lowNote.id] === lowTo, JSON.stringify({ now: lowNote && renamed[lowNote.id], lowTo }))
+    // One Undo, on its notice, brings every one back.
+    await h.locator('[data-toast]', { hasText: 'Renamed' }).getByRole('button', { name: /Undo/ }).first().click(); await wait(1500)
+    const undone = await labels()
+    const notes = shownRows.filter((one) => one.id in undone)
+    const stuck = notes.filter((one) => undone[one.id] !== one.was.trim())
+    check('…and one Undo puts every name back', notes.length > 0 && !stuck.length, JSON.stringify({ notes: notes.length, stuck: stuck.slice(0, 3).map((one) => ({ was: one.was.slice(0, 40), now: undone[one.id]?.slice(0, 40) })) }))
   })
 } catch (error) { check('ran', false, error.stack) } finally { await close() }
 done()

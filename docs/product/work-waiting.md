@@ -146,6 +146,36 @@ Read-only check of docs/product/work-waiting.md items not marked done. Verdicts:
 
 Total, 131 items not marked done below: 89 fixed (67.9%), 15 partly (11.5%), 9 open (6.9%), 18 wait on the owner (13.7%). Where this table and an entry below differ, this table wins.
 
+## 16 Dec (the owner's words; fixes on cand-night, seen in the owner's cuts app once merged there)
+
+- [x] Long-name suggestion on by default, with a quiet “Stop suggesting names” in its banner; “Name long notes for me” stays off for everyone (16 Dec, 62285fc1e).
+- [x] "why does it not say what 'long' means?": both settings say past seven words or 56 letters, one rule for both (16 Dec, c2908cc3e).
+- [x] "can you even tell that i used /column … no visual cue": a hairline between columns, fading under the grips on hover ("collision") (16 Dec, 711e76c60).
+- [x] Column drag "fighting with me": the row holds still, spots outside it wait for a rest (16 Dec, 27b82911d).
+- [x] PDF in a note: “Pages” and “Contents” lit each other (16 Dec, 5455203b2).
+- [ ] "import from iphone does not work and has never worked": menu now opened as a context menu (99ea98bfa); waiting on the owner's phone test.
+- [x] Margin note: no page jump, level with its line, discoverable on hover, ⌘Z undoes it (16 Dec, 0abfb125c).
+- [x] "ui bug": the Month page's weather sat on “5 cards” (16 Dec, e6bf17229).
+- [x] "these pages need the little arrow button that indicates you can scroll down": the round ↓ on every long page (16 Dec, f0828a9b9).
+- [x] "either remove or improve the look of this": Settings' book thumbnail redrawn (16 Dec, 0e73b9e72).
+- [x] "why is the book stiff": the 3D book follows the pointer on a spring and settles after a spin (16 Dec, 0e73b9e72). Open: should the other tilting pictures follow the same way? (asked)
+- [x] "Dim all but…" and every tile picker centred, no lone last tile (16 Dec, 0e73b9e72, ac0ba511f, 3a6e0e73a). On cuts it still needs DimPartSample wired.
+- [x] "look very similar, maybe make narrow narrower": page width pictures follow the real widths (16 Dec).
+- [x] "turn it on by default … does it itself … filters for genre": genre suggestion on, “Set the genre for me”, Books genre filter (16 Dec, 49a654d79).
+- [x] "remove functionality. its distracting": typing sounds gone (16 Dec, 2f62045e4).
+- [x] "this should be default, does not need setting": transcripts always tidied (16 Dec, edb746297).
+- [x] "just show the plainer look": Continue reading's flat covers (16 Dec, 6c9750109).
+- [x] "increase the fidelity … dino and lightsaber": run cycle, dust, ground; eased blade, glow, flicker (16 Dec, fb5c3df22).
+- [x] "where did my notes and writing go?": picking a sidebar look switches Writing on (16 Dec, 68202c026).
+- [x] Long-name list: keeps running when you leave, names in your own case, "was", Rename all with ticks (16 Dec, 345668d55).
+- [ ] "has this ever been tested" (Colours from a file): a journey being written (helper loose-ends).
+- [ ] "im curious to see what themes i rarely use": nothing records theme use today. Not built; waiting on the owner.
+- [ ] "cmd+p?": asked what they expected ⌘P to open.
+- [ ] "its refusing to let me scroll to the bottom" (Settings in a split): reproduced on cuts with small pushes, the scroll snaps back 69 px; cause being found.
+- [ ] "the more native haligtree list … grouping, filtering, views": in Notes first, a Tree or List view choice, and a look switch in the book menu (helper side-list). The Writing page's “Pages” tab vanishing when the sidebar tree is open (same helper).
+- [ ] Week page speed (0.9 to 4 s against 0.8 s) and Calendar's narrow Week line (helper week-speed).
+- [ ] Found in frames: Meditations' blank cover, a clipped tip in Settings, the column drag label off the window's edge (helper loose-ends).
+
 ## 14 Dec, evening (the owner's words, and what the frames showed)
 - [x] Sandbox notice's “Got it” drawn as an empty box on the sidebar (screenshot #5810): a word in the notice's ink now (14 Dec).
 - [x] "subject : / date :" head: "this is ugly, remove it" (#5812): the Subject and date look removed (14 Dec).
