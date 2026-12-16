@@ -5,7 +5,6 @@ import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
-import { chime } from '@/lib/sound'
 import { askSure, CloseBeside, Empty, Island, IslandRow, Kbd, Page, PanelAction, PanelRow, POP_ISLANDS, PropInput, SectionHead, Tip, toast, Typed, VirtualList } from './ui'
 import { Chips } from './display'
 import { Choices } from './settings-show'
@@ -249,7 +248,7 @@ export function DesignLanguage(): React.JSX.Element {
 
         <Part name="Popover" file="components/ui/popover.tsx">
           <Row label="A popover of islands" note="Its rows grouped in islands, PanelRow and PanelAction inside">
-            <Popover onOpenChange={(open) => open && chime('open')}>
+            <Popover>
               <PopoverTrigger asChild><Button variant="outline" size="sm">Open</Button></PopoverTrigger>
               <PopoverContent align="end" className={`w-72 gap-0 p-2 text-control ${POP_ISLANDS}`}>
                 <div className="mf-panel-names">

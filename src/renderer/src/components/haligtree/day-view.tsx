@@ -294,7 +294,7 @@ function DayMore({ day, reviewed, ahead, onTick }: { day: string; reviewed: bool
   const name = (): void => void markDay(day)
   return (
     <>
-      <Popover open={open} onOpenChange={(next) => (next && chime('open'), setOpen(next))}>
+      <Popover open={open} onOpenChange={setOpen}>
         <Tip label="More for this day">
           <PopoverTrigger asChild>
             <Button variant="ghost" size="icon-sm" data-day-more aria-label="More for this day" className={open ? 'bg-accent text-foreground' : ''}><AliveIcon icon={DotsHorizontalIcon} size={16} /></Button>

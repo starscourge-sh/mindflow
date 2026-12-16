@@ -301,6 +301,7 @@ export function chime(cue: Cue): void {
   if (performance.now() < hushedUntil) return
   if (OFTEN.has(cue) && !often()) return
   chimedAt = performance.now()
+  if (cue === 'open') openedAt = chimedAt
   if (!OFTEN.has(cue)) spokeAt = chimedAt
   play(CUES[cue] as Note[])
   // Heard by name too, for the QA runs, only when it could play.
@@ -313,11 +314,15 @@ export function chime(cue: Cue): void {
  * on open). Closing is silent, like putting a thing down. `openCue` also marks
  * a panel opened from the keys, so it shows at once (lib/motion.ts); the
  * editor's own menus take `openChime`, the sound alone.
+ * Whoever opens a panel says nothing: the panel does. Where a press had already said "open" as it asked (a button that
+ * opens several things), the panel is quiet: one opening, one sound (the owner, 16 Dec: "why is there a double sound").
  */
 // Once per panel: React's development checks attach a ref twice to the same node, and the open sound played twice.
 const cued = new WeakSet<HTMLElement>()
-export const openChime = (node: HTMLElement | null): void => void (node && !cued.has(node) && (cued.add(node), chime('open')))
-export const openCue = (node: HTMLElement | null): void => void (node && !cued.has(node) && (cued.add(node), chime('open'), markKeyed(node)))
+let openedAt = -Infinity
+const openedWithin = (): boolean => performance.now() - openedAt < 150
+export const openChime = (node: HTMLElement | null): void => void (node && !cued.has(node) && (cued.add(node), openedWithin() || chime('open')))
+export const openCue = (node: HTMLElement | null): void => void (node && !cued.has(node) && (cued.add(node), openedWithin() || chime('open'), markKeyed(node)))
 
 let chimedAt = -Infinity
 /** When a row's press last ticked: the move it makes says nothing on top. */

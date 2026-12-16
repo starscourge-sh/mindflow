@@ -1428,7 +1428,7 @@ export function SecondZoneSetting({ value, set }: { value: string | null; set: (
         </span>
       )}
       {value && (
-        <Popover open={open} onOpenChange={(next) => (next && chime('open'), setOpen(next), setFind(''))}>
+        <Popover open={open} onOpenChange={(next) => (setOpen(next), setFind(''))}>
           <PopoverTrigger asChild>
             <Button variant="outline" size="sm" data-zone-pick>{city(value)} <span className="font-normal text-(--mf-muted-strong)">{zoneShort(value, now)}</span></Button>
           </PopoverTrigger>

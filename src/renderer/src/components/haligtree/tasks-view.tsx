@@ -255,7 +255,7 @@ function FrogChip(): React.JSX.Element {
  */
 function ChipChoices({ tip, choices, children, className = '' }: { tip: string; choices: { label: string; keys?: string; on?: boolean; run: () => void }[]; children: React.ReactNode; className?: string }): React.JSX.Element {
   return (
-    <DropdownMenu modal={false} onOpenChange={(open) => open && chime('open')}>
+    <DropdownMenu modal={false}>
       <Tip label={tip}>
         <DropdownMenuTrigger asChild>
           <span role="button" tabIndex={0} aria-label={tip} data-chip-choices
@@ -354,7 +354,7 @@ export function LengthPicker({ task, children, tip }: { task: Pick<Task, 'id' | 
   // A length none of the segments say (50 min): shown, lit, in the minutes field at the end.
   const own = !!task.estimate && !PICK_LENGTHS.includes(task.estimate)
   return (
-    <Popover open={open} onOpenChange={(next) => (next && (chime('open'), (trackSeen.current = false), (passed.current = -1)), setOpen(next))}>
+    <Popover open={open} onOpenChange={(next) => (next && ((trackSeen.current = false), (passed.current = -1)), setOpen(next))}>
       <Tip label={open ? '' : tip}>
         <PopoverTrigger asChild>
           {/* A span, not a button: it sits inside the row's button. Held to itself, so the row never opens or drags under it. */}
@@ -4265,7 +4265,7 @@ function ThreeSlot({ n, choices, onPick, onWrite, ghost }: { n: number; choices:
             : <span className="truncate">Drop a task here, or click to write one</span>}</span>
           <span className={`flex w-full items-center gap-x-3 text-control ${ghost ? 'invisible' : ''}`}>
             {choices.length > 0 ? (
-              <DropdownMenu modal={false} onOpenChange={(open) => open && chime('open')}>
+              <DropdownMenu modal={false}>
                 <DropdownMenuTrigger asChild>
                   <button type="button" data-three-pick className="cursor-pointer rounded font-medium transition-colors hover:text-foreground">Pick from Today</button>
                 </DropdownMenuTrigger>

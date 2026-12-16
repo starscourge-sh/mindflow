@@ -216,7 +216,7 @@ export function TodayPanel({ onOpen, open }: { onOpen: (id: string) => void; ope
         sideways
         className="min-w-0 shrink"
       />
-      <DropdownMenu modal={false} onOpenChange={(open) => open && chime('open')}>
+      <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
           <button type="button" data-later-lists aria-pressed={LATER.includes(scope)}
             className={`flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-xs whitespace-nowrap transition-colors ${LATER.includes(scope) ? 'bg-accent text-foreground' : 'text-muted-foreground hover:text-foreground'}`}>

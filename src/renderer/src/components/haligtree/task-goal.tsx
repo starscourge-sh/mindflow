@@ -76,7 +76,7 @@ export function goalMenuItem(task: Pick<Task, 'id' | 'goal' | 'status'>): RowIte
  */
 export function GoalMenu({ goals, value, onPick, children, className, align = 'start', tag }: { goals: Item[]; value: string | null; onPick: (goal: Item | null) => void; children: React.ReactElement; className?: string; align?: 'start' | 'end'; /** Its `data-` name, for the keys that must leave it be (the digest's). */ tag?: string }): React.JSX.Element {
   return (
-    <DropdownMenu modal={false} onOpenChange={(on) => on && chime('open')}>
+    <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
       <DropdownMenuContent data-goal-menu {...(tag ? { [`data-${tag}`]: '' } : {})} align={align} className={cn('w-72', className)}>
         <DropdownMenuRadioGroup value={value ?? ''} onValueChange={(id) => onPick(goals.find((one) => one.id === id) ?? null)}>

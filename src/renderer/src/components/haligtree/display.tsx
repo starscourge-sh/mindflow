@@ -672,14 +672,6 @@ export function Display<T>({ view, onChange, facets, sorts: given, groups: offer
     window.addEventListener(DISPLAY_ASKED, onAsk)
     return () => (window.removeEventListener('keydown', onKey), window.removeEventListener(DISPLAY_ASKED, onAsk))
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  // Opening is heard, by F or a click, as every other panel is; a sheet
-  // slides in with its own sound instead. Checked a frame later, once the
-  // panel has measured itself and chosen which it is.
-  useEffect(() => {
-    if (!open) return
-    const frame = requestAnimationFrame(() => void (!sheetNow.current && chime('open')))
-    return () => cancelAnimationFrame(frame)
-  }, [open])
   // The room above or below the button, whichever is more, less the gaps Radix keeps.
   const fit = (panel: HTMLElement | null): void => {
     const at = button.current?.getBoundingClientRect()

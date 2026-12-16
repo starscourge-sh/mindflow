@@ -328,7 +328,7 @@ function WeekShow({ monday, settings, atlas, onMono }: { monday: string; setting
   const digest = (): void => (setOpen(false), openWrap(`week:${monday}`))
   return (
     <>
-      <Popover open={open} onOpenChange={(next) => (next && chime('open'), setOpen(next))}>
+      <Popover open={open} onOpenChange={setOpen}>
         <Tip label="More for this week">
           <PopoverTrigger asChild>
             <Button variant="ghost" size="icon-sm" data-week-show aria-label="More for this week" className={open ? 'bg-accent text-foreground' : ''}><AliveIcon icon={DotsHorizontalIcon} size={16} /></Button>

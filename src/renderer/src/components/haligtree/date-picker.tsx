@@ -139,7 +139,7 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
     { word: 'No date', icon: <CalendarX2 className="size-4 text-muted-foreground" />, on: false, off: !value, run: () => onChange(null) }
   ]
   return (
-    <Popover open={open} onOpenChange={(next) => (chip && next && chime('open'), setAnchor(null), setOver(null), next ? setOpen(true) : close())}>
+    <Popover open={open} onOpenChange={(next) => (setAnchor(null), setOver(null), next ? setOpen(true) : close())}>
       {placed ? <PopoverAnchor virtualRef={placed} /> : chip ? (
         <Tip label={open ? '' : tip ?? ''}>
           <PopoverTrigger asChild>

@@ -165,7 +165,7 @@ function Range({ id, label, value, min, max, step, percent, ends, set }: {
 function Colour({ hue, pick }: { hue: string; pick: (hue: string) => void }): React.JSX.Element {
   const [open, setOpen] = useState(false)
   return (
-    <Popover open={open} onOpenChange={(next) => (next && chime('open'), setOpen(next))}>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button type="button" aria-label="Its colour" data-map-group-colour={hue} className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md transition-colors hover:bg-accent">
           <span className="size-3.5 rounded-full shrink-0" style={{ background: hueTint(hue) }} />

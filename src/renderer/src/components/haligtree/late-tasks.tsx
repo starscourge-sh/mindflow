@@ -95,7 +95,7 @@ export function LateMenu({ tasks, className = '', pill = false, onTask }: { task
   )
   return (
     <span data-late className={`relative inline-flex items-center ${className}`}>
-      <DropdownMenu modal={false} onOpenChange={(open) => open && chime('open')}>
+      <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
           {pill ? (
             // Not a second button beside the title: quiet words with a small dot, a fill only when pointed at or open.

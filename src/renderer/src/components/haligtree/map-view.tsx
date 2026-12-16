@@ -217,7 +217,7 @@ function LinkMap({ onOpen, modes }: { onOpen: (type: string, id: string) => void
           <BlurEdge data-map-foot-blur />
           <div data-map-foot className="@container/foot pointer-events-none absolute inset-x-4 bottom-3 grid grid-cols-[1fr_minmax(0,30rem)_1fr] items-end gap-3" style={panel && !example ? { right: 'calc(18rem + 1.5rem)' } : undefined}>
             <div className="flex items-end gap-2">
-              <Popover onOpenChange={(open) => open && chime('open')}>
+              <Popover>
                 <PopoverTrigger asChild>
                   <Button data-map-key-button variant="outline" size="sm" className="pointer-events-auto justify-self-start gap-1.5 bg-background text-muted-foreground hover:text-foreground dark:bg-background">
                     <Palette className="size-3.5" />Key
@@ -525,7 +525,7 @@ function FindOnMap({ nodes, onPick }: { nodes: NoteMap['nodes']; onPick: (id: st
  */
 function Lonely({ count, notes: list, onOpen }: { count: number; notes: NonNullable<NoteMap['lonely']>; onOpen: (type: string, id: string) => void }): React.JSX.Element {
   return (
-    <Popover onOpenChange={(open) => open && chime('open')}>
+    <Popover>
       <PopoverTrigger asChild>
         
         <Button data-map-lonely variant="outline" size="sm" className="pointer-events-auto min-w-0 shrink-0 gap-1.5 bg-background text-muted-foreground hover:text-foreground dark:bg-background">

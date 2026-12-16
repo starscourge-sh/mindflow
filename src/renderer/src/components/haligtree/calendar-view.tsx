@@ -903,7 +903,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
         <div className="@container/title mr-auto flex min-w-0 flex-1 basis-0 flex-col">
           <div className="flex min-w-0 items-center gap-2">
           {/* The month, as a picker: a click (or .) opens the small month, to go to any date. */}
-          <Popover open={jump} onOpenChange={(open) => (open && chime('open'), setJump(open))}>
+          <Popover open={jump} onOpenChange={setJump}>
             <PopoverTrigger asChild>
               <button type="button" data-cal-jump aria-label={`${title}: go to a date (.)`} className="-ml-1.5 flex min-h-7 min-w-0 items-center gap-1 self-start rounded-md px-1.5 text-left outline-none transition-colors duration-150 hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none">
                 <h1 data-cal-title data-unfaded className="truncate font-heading text-heading font-semibold tracking-[-0.01em] text-foreground"><span className="@[48rem]/head:hidden">{passing((month) => month.format('MMM YYYY'), short)}</span><span className="hidden @[48rem]/head:inline">{passing((month) => month.format('MMMM YYYY'), title)}</span></h1>

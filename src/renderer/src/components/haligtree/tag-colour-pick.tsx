@@ -23,7 +23,7 @@ export function TagColourPick({ tag, color, className }: { tag: string; color?: 
     void haligtree.setTag(tag, { color: next }).then(() => (chime('settled'), quietly(() => void haligtree.setTag(tag, { color: was }))))
   }
   return (
-    <Popover open={open} onOpenChange={(next) => (next && chime('open'), setOpen(next))}>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <span role="button" tabIndex={-1} data-tag-colour={tag} aria-label={`Change the colour of #${tag}`} title="Change colour"
           className="mf-hit relative -m-0.5 grid shrink-0 place-items-center rounded-md p-0.5 transition-colors hover:bg-foreground/10"

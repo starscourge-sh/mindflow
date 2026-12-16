@@ -415,7 +415,7 @@ export default function ExcalidrawCanvas({ scene, onChange, start, end, header =
           </button>
         </Tip>
 
-        <DropdownMenu modal={false} onOpenChange={(open) => open && chime('open')}>
+        <DropdownMenu modal={false}>
           <Tip label="More">
             <DropdownMenuTrigger asChild>
               <button type="button" aria-label="More" tabIndex={-1} style={NO_DRAG} onMouseDown={(event) => event.preventDefault()}

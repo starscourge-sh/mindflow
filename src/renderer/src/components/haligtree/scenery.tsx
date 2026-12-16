@@ -878,7 +878,7 @@ export function CoverMenu({ page, kept }: { page: string; kept?: { cover: string
     setMoving({ page, y: own?.y ?? 42 })
   }
   return (
-    <Popover open={open} onOpenChange={(next) => (next && chime('open'), setOpen(next))}>
+    <Popover open={open} onOpenChange={setOpen}>
       <Tip label="Change cover">
         <PopoverTrigger asChild>
           <button type="button" data-cover-menu aria-label="Change cover"
