@@ -196,6 +196,16 @@ Total, 131 items not marked done below: 89 fixed (67.9%), 15 partly (11.5%), 9 o
 - [ ] The goal on screen: "look premiumm, feel premium, not be invasive ... look like it was designed by apple themselves, allow me to see what i need to see at a glance"; the open card "jolts when i hover" (other pane: goal-glance; brief in Studio/research/goal-on-screen-16dec).
 - [ ] "does not look nor feel premium AT ALL" (drag to the Bin): other pane, bin-drop.
 - [ ] Little Nemo is on the site (haligtree-site/app/v1) but in no book in the app: the site shows a screen the app does not have.
+- [ ] A picture's right-click: "maybe even add option to add image to 'stickers'? but please keep our premium feeling and look standards": “Add to sticker shelf” (other pane: offer-shelf 60afb9364, in test).
+- [ ] The “Tag it #study?” offer: "no real seperate between the prompt and its button secction. it looks taller that it needs to be" (other pane: offer-shelf 16f053f3a, in test).
+- [ ] Dragging a picture inside a note: "you've got some work to do here": text over text, the drop line through words, the see-through picture, another app's drop shelf (other pane: pic-drag; Studio/research/picture-drag-16dec).
+- [ ] The Year's day strokes: "why do weird gaps appear sometimes , + inconsistent width and cert zooms. fix" (other pane: year-strokes; Studio/research/year-strokes-16dec).
+- [ ] The Journal's Day page: "why does the page width shrink?": a past day's column is narrower than today's (helper day-width).
+- [ ] The Look Up badge on pictures: "add the look up badge to pictures" (helper look-up).
+- [x] "a line or two, yet 'enter' leaves the input" (the Year's questions): Return starts a line (16 Dec, cebfbc3b3, in the owner's app).
+- [x] "this looks ridiculous ... whats up with this spacing" / "its all journal inputs": lines a small step apart, the Day's lines on its rules (16 Dec, f011807e1, 9f2db0d4a, in the owner's app).
+- [x] "leaves me confused after clicking it" (“Name it”): the month's story in view with the caret (16 Dec, 6a1b924b8, in the owner's app).
+- [x] "surely size and justification can be grouped into submenus": “Size” and “Align”, no “Save a copy” on the bar (16 Dec, 972f68dfa, in the owner's app).
 - [ ] Seen in the owner's List pictures (16 Dec, "there is a bit of charm that exists with the haligtree filetree"): a folder inside a folder (Renaissance) has its fold chevron on the right beside "···", every other folder on the left.
 - [ ] The folder's right-click menu: “Rename…” and “Change icon…” wear the same pencil.
 - [ ] The margin source beside a quote repeats its “said by” line, unlabelled (the owner: "ive never really understood how this appears here"); explained, nothing changed.
