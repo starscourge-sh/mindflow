@@ -19,7 +19,6 @@ const rgbOf = (hex: string): Rgb => {
 const hexOf = (c: Rgb): string => `#${c.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('')}`
 const mix = (a: Rgb, b: Rgb, k: number): Rgb => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]
 const BROWN: Rgb = [58, 40, 28]
-const CREAM: Rgb = [247, 236, 214]
 
 /**
  * One animated background for every digest, Silk, its colour changing with the chapter so the light still turns where
@@ -43,15 +42,20 @@ export function WrapBackdrop({ first, kind, last }: { period?: string; /** The t
   const surface = useSurface()
   // With Reduce motion or Motion off, one colour held still under still pages.
   const chapter = calm || first || last || !kind ? null : CHAPTER[kind] ?? null
-  // In the page's own colours: its red, or the chapter's wash, over its brown ink, lit with its cream (14 Dec).
+  // The page's own colour (the owner, 16 Dec: "what if we try a background system where they take the color of the
+  // page"): the silk is the page's paper in shadow, its folds its brown and its sheen the page itself, with only a
+  // breath of the chapter's wash (or the page's red), so the light still turns with the story. Wash over brown, it
+  // read as grey and black steel round a cream page.
   const tint: string = chapter ? CHAPTER_TINT[chapter] : PAGES[surface].red
-  const w = rgbOf(tint)
+  const paper = PAGES[surface]
+  const cloth = mix(mix(rgbOf(paper.rule), BROWN, surface === 'light' ? 0.35 : 0.55), rgbOf(tint), 0.14)
+  const sheen = rgbOf(surface === 'light' ? paper.page : paper.quiet)
   return (
-    <div aria-hidden data-wrap-backdrop="silk" data-wrap-backdrop-tint={chapter ?? 'span'} className="pointer-events-none absolute inset-0">
+    <div aria-hidden data-wrap-backdrop="silk" data-wrap-backdrop-tint={chapter ?? 'span'} data-wrap-backdrop-cloth={hexOf(cloth)} className="pointer-events-none absolute inset-0">
       <AnimatePresence initial={false}>
         {/* Edge to edge and whole, as React Bits draws it; a new colour fades in over the last. */}
         <motion.div key={tint} className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.6, ease: 'easeInOut' }}>
-          <Silk color={hexOf(mix(BROWN, w, 0.55))} sheenColor={hexOf(CREAM)} speed={calm ? 0 : 3} noiseIntensity={1.4} sheen={0.4} glow={0.25} clickRipple={false} intro={false} paused={calm} dpr={1} />
+          <Silk color={hexOf(cloth)} sheenColor={hexOf(sheen)} speed={calm ? 0 : 3} noiseIntensity={1.4} sheen={0.4} glow={0.25} clickRipple={false} intro={false} paused={calm} dpr={1} />
         </motion.div>
       </AnimatePresence>
       {/* Its name, so the owner can tell which it is (13 Dec: "show a label from now on, so i can tell you"). It sits in the
