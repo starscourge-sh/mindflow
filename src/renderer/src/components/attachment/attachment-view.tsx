@@ -405,8 +405,10 @@ function PdfBlock(props: NodeViewProps): React.JSX.Element {
       </div>
       {/* The reader's own view choices, in its own buttons: how the pages sit, their colour, and the rail beside them. */}
       <div className="tiptap-pdf-bar" contentEditable={false} data-pdf-bar="" onMouseDown={(event) => event.stopPropagation()}>
-        {tool("Sidebar", !!rail, () => railTo(rail ? null : "pages"), <PanelLeft className="tiptap-button-icon" />, "Pages and outline")}
-        {outline.length > 0 && tool("Show this page in contents", rail === "outline", () => railTo("outline"), <ListTree className="tiptap-button-icon" />)}
+        {/* Each lit for its own side only, and each closes its own: the sidebar lit for the contents too, so one press
+            on contents lit both (the owner, 16 Dec: "these 2 icons basically enable each other when opened"). */}
+        {tool("Pages", rail === "pages", () => railTo(rail === "pages" ? null : "pages"), <PanelLeft className="tiptap-button-icon" />, "Pages")}
+        {outline.length > 0 && tool("Contents", rail === "outline", () => railTo(rail === "outline" ? null : "outline"), <ListTree className="tiptap-button-icon" />, "Contents, at this page")}
         <span className="tiptap-pdf-bar-gap" />
         {/* How the pages lie and look: one "View" menu, named in words, as the reader's bar has it, not five bare icons. */}
         <DropdownMenu modal={false}>
