@@ -4077,19 +4077,6 @@ $media-brand: var(--tt-brand-color-500, currentColor);
     color: var(--mf-code-ink, var(--tt-inline-code-text-color));
   }
 
-  blockquote::before {
-    background-color: var(--mf-quote-ink, var(--blockquote-bg-color));
-  }
-
-  // Where a collected copy came from (main/collect.ts): the quote's caption, app-made, set apart from the copied
-  // words: upright, smaller and muted, never in the quote's own ink.
-  blockquote p[data-said-from] {
-    margin-top: 0.4em;
-    font-style: normal;
-    font-size: 0.8125em;
-    color: var(--muted-foreground);
-  }
-
   // The same caption standing on its own line (a meaning put under a line by Look up, a Lookup's "Met again", a
   // Wikipedia credit): the app's words in muted ink, a size down, never read as the person's own (item 193).
   > p[data-said-from],

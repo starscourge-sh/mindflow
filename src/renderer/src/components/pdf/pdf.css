@@ -1058,20 +1058,12 @@
   }
 }
 
-/* A quote's attribution ("— Albus Dumbledore…", article-clean.ts): its own line in the quote, upright and quiet,
-   and the quote clear of what follows. */
+/* A quote clear of what follows. Its attribution ("— Albus Dumbledore…", article-clean.ts, a <cite>) is set as every
+   quote's credit is (blockquote-node.scss). */
 .pdf-reader.web-reader .web-reader-body.tiptap.ProseMirror.haligtree-editor > blockquote {
   margin-bottom: 1.6em;
 }
 
-.web-reader-body blockquote > cite {
-  display: block;
-  margin-top: 0.5em;
-  color: var(--muted-foreground);
-  font-size: 0.875em;
-  font-style: normal;
-  line-height: 1.5;
-}
 
 /* A picture the site would not send (article-clean.ts): a line the app wrote, not the site, so it looks the app's:
    a quiet panel in muted ink where the picture stood, its caption once under it. In a line of words, muted words. */

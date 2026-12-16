@@ -77,6 +77,7 @@ import { FullLineHighlight } from "@/extensions/full-line-highlight"
 import { LineCards, cardSource } from "@/extensions/line-cards"
 import { PropertyLines } from "@/extensions/property-lines"
 import { BlockRoom } from "@/extensions/block-room"
+import { QuoteCredit } from "@/extensions/quote-credit"
 import { LinkedTasks } from "@/extensions/linked-tasks"
 import { DateWords } from "@/extensions/date-words"
 import { OfferSlot } from "@/extensions/offer-slot"
@@ -1564,6 +1565,8 @@ function Surface({
       PropertyLines.configure({ strip: () => hasStrip.current, top: () => stripTop.current, onProperty: (name, value) => propertyLineRef.current?.(name, value) ?? false }),
       // The room over a paragraph, set by the block before it, as a class on it (extensions/block-room.ts says why).
       BlockRoom,
+      // The line of a quote that says who said it, marked so it is drawn as a credit (extensions/quote-credit.ts).
+      QuoteCredit,
       // A to-do that is a task too, kept ticked as one; a pasted list offered as tasks.
       LinkedTasks.configure({ origin: () => (/^(?:capture|item)-(.+)$/.exec(String(documentId ?? ""))?.[1] ?? null), box: () => new URLSearchParams(location.search).get("view") === null && !documentId }),
       TaskMarks,

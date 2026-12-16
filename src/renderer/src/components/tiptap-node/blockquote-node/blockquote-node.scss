@@ -1,37 +1,127 @@
-.tiptap.ProseMirror {
-  --blockquote-bg-color: var(--tt-gray-light-900);
+// A quote, in every editor (the owner, 16 Dec, of a page of quotes under a plain green bar, each with its source in
+// the quote's own slanted sans: "quotes look dry - remember i want premium delightful design").
+//
+// - The words are someone else's, so they are in another voice: the page's display face (`--mf-display`, the italic
+//   serif of every section head), a step up from the writing round them, in full ink.
+// - An opening mark in the quote's ink stands at the page's left edge, with a hair of the same ink down from it to
+//   the quote's foot: the bar it replaces said "indented" and nothing else. A quote of one line has the mark alone.
+// - The line that says who said it (extensions/quote-credit.ts marks it, from its words) is the credit: back in the
+//   note's own upright face, small and quiet, after a short drawn rule. The app's own caption of where a copy came
+//   from (`data-said-from`, main/collect.ts) and a web page's <cite> are set the same way, a step quieter.
+//
+// The face goes on the quote's lines, not on the quote, so the credit keeps the note's own face without naming it.
+.tiptap.ProseMirror.haligtree-editor blockquote {
+  --quote-ink: var(--mf-quote-ink, var(--mf-accent-ink, currentColor));
+  position: relative;
+  margin-block: 1.4em;
+  padding: 0.05em 0 0.15em 2.1em;
+  font-size: 1.15em;
 
-  .dark & {
-    --blockquote-bg-color: var(--tt-gray-dark-900);
+  > :not(.mf-quote-credit, [data-said-from], cite) {
+    font-family: var(--mf-display);
+    font-style: italic;
+    font-weight: 380;
+    font-variation-settings: "SOFT" 50, "WONK" 0;
+    line-height: 1.45;
+    letter-spacing: -0.006em;
+    text-wrap: pretty;
   }
-}
 
-/* =====================
-     BLOCKQUOTE
-     ===================== */
-.tiptap.ProseMirror {
+  > p {
+    margin-top: 0;
+  }
+
+  // Two paragraphs of one quote stand a small step apart, whatever the note's own line gap is.
+  > p:not(:first-child) {
+    margin-top: 0.65em;
+  }
+
+  // The opening mark.
+  &::after {
+    position: absolute;
+    top: -0.08em;
+    left: -0.1em;
+    font: italic 500 3.1em/1 var(--mf-display);
+    font-variation-settings: "SOFT" 100, "WONK" 1;
+    color: var(--quote-ink);
+    content: "\201C";
+    pointer-events: none;
+  }
+
+  // Its stem. `.is-empty` too: an empty quote's hint is on its line, and this must not become a second one.
+  &::before,
+  &.is-empty::before {
+    position: absolute;
+    top: 1.75em;
+    bottom: 0.35em;
+    left: 0.56em;
+    float: none;
+    width: 1px;
+    height: auto;
+    border-radius: 0;
+    background-color: color-mix(in oklab, var(--quote-ink) 45%, transparent);
+    content: "";
+    pointer-events: none;
+  }
+
+  // Who said it.
+  > .mf-quote-credit,
+  > cite,
+  p[data-said-from] {
+    display: block;
+    margin-top: 0.85em;
+    font-size: 0.7em;
+    font-style: normal;
+    font-weight: 500;
+    line-height: 1.5;
+    letter-spacing: 0.012em;
+    color: var(--mf-muted-strong);
+  }
+
+  // The app's words, not the person's: the quieter of the two faded inks.
+  > cite,
+  p[data-said-from] {
+    color: var(--muted-foreground);
+  }
+
+  // The rule before the credit, drawn, unless the line opens with a dash of its own.
+  > .mf-quote-credit:not([data-dashed])::before,
+  > cite::before,
+  p[data-said-from]::before {
+    display: inline-block;
+    width: 1.5em;
+    height: 1px;
+    margin-right: 0.6em;
+    vertical-align: 0.32em;
+    background-color: var(--quote-ink);
+    content: "";
+  }
+
+  // A line that has just become the credit (the caret left it) fades into its new look.
+  > .mf-quote-credit[data-settling] {
+    animation: mf-quote-credit-set 0.22s var(--mf-ease);
+  }
+
+  // A quote inside a quote: the same voice at the same size, under a stem of its own and no second mark.
   blockquote {
-    position: relative;
-    padding-left: 1em;
-    padding-top: 0.375em;
-    padding-bottom: 0.375em;
-    margin: 1.5rem 0;
+    margin-block: 0.7em;
+    padding-left: 1.2em;
+    font-size: 1em;
 
-    p {
-      margin-top: 0;
+    &::after {
+      content: none;
     }
 
     &::before,
     &.is-empty::before {
-      position: absolute;
-      bottom: 0;
+      top: 0.3em;
       left: 0;
-      top: 0;
-      height: 100%;
-      width: 0.25em;
-      background-color: var(--blockquote-bg-color);
-      content: "";
-      border-radius: 0;
     }
+  }
+}
+
+@keyframes mf-quote-credit-set {
+  from {
+    opacity: 0.35;
   }
 }

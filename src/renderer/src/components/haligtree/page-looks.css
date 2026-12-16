@@ -152,19 +152,6 @@ html[data-motion='off'] .mf-margin-note { animation: none; }
   }
   [data-look-margin] .mf-margin-mark { display: none; }
   [data-look-margin] .mf-margin-text { display: block; }
-  /* A quote's opening mark hung out past the words' edge, as a printer hangs it. */
-  [data-look-margin] .tiptap.ProseMirror.haligtree-editor blockquote { position: relative; }
-  [data-look-margin] .tiptap.ProseMirror.haligtree-editor blockquote > p:first-child::after {
-    content: '\201C';
-    position: absolute;
-    left: -1.05em;
-    top: -0.2em;
-    font-family: 'Instrument Serif', Georgia, serif;
-    font-size: 2em;
-    line-height: 1;
-    color: var(--mf-muted, var(--muted-foreground));
-    pointer-events: none;
-  }
 }
 
 /* --- Pictures' palette (item 257): every picture in the note drawn toward one palette; the files are untouched. */

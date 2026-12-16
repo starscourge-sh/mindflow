@@ -120,6 +120,63 @@ try {
     return document.querySelector('[data-wrap-corner]') ? { said: said?.innerText.replace(/\s+/g, ' ') ?? '', size: said ? parseFloat(getComputedStyle(said).fontSize) : 0 } : null
   })
   if (corner) check('the digest in the sidebar corner says what it is, readable', /digest is out/.test(corner.said) && corner.size >= 12, JSON.stringify(corner))
+  // A reader who keeps quotes opens the sample page of them: each quote is in another voice than their own writing (the
+  // display italic, a step larger, under an opening mark in the quote's ink), and the line that says who said it is its
+  // credit: upright, smaller, on the quote's own left edge. They were one slanted sans under a plain bar, the source in
+  // the same voice as the quote (the owner, 16 Dec: "quotes look dry - remember i want premium delightful design").
+  // Then they add a quote of their own under the last one, as they would on any page.
+  await h.keyboard.press('Meta+k'); await wait(500); await h.keyboard.type('time given us'); await wait(900)
+  const timeRow = h.locator('div[aria-label="Search"] button[data-row]', { hasText: /the time given us/ }).first()
+  if (await timeRow.count()) await timeRow.click()
+  else await h.keyboard.press('Escape')
+  await h.waitForFunction(() => [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor')].some((one) => one.checkVisibility() && one.textContent.includes('a-fishing')), null, { timeout: 12000 }).catch(() => {})
+  await wait(1200)
+  const readQuotes = () => h.evaluate(() => {
+    const words = [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor')].find((one) => one.checkVisibility() && one.textContent.includes('a-fishing'))
+    if (!words) return null
+    const own = getComputedStyle(words)
+    return {
+      own: { size: parseFloat(own.fontSize), face: own.fontFamily.split(',')[0] },
+      quotes: [...words.querySelectorAll('blockquote')].map((quote) => {
+        const lines = [...quote.children].filter((one) => one.tagName === 'P')
+        const first = lines[0]; const last = lines.at(-1)
+        const said = first && getComputedStyle(first); const by = last && getComputedStyle(last)
+        const mark = getComputedStyle(quote, '::after')
+        return {
+          said: first?.textContent.slice(0, 24) ?? '', face: said?.fontFamily.split(',')[0].replace(/["']/g, '') ?? '', slant: said?.fontStyle, size: said ? parseFloat(said.fontSize) : 0, ink: said?.color,
+          mark: mark.content.replace(/["']/g, ''), markInk: mark.color,
+          lines: lines.length, credit: lines.length > 1 && last.classList.contains('mf-quote-credit'), by: last?.textContent ?? '', bySlant: by?.fontStyle, bySize: by ? parseFloat(by.fontSize) : 0,
+          byFace: by?.fontFamily.split(',')[0] ?? '', edge: first && last ? Math.round(last.getBoundingClientRect().left - first.getBoundingClientRect().left) : null
+        }
+      })
+    }
+  })
+  const quoted = await readQuotes()
+  const three = quoted?.quotes.slice(0, 3) ?? []
+  check('a page of quotes: each quote is in the display italic, larger than the writing round it, under an opening mark in an ink of its own',
+    three.length === 3 && three.every((one) => /Fraunces/.test(one.face) && one.slant === 'italic' && one.size > quoted.own.size + 1 && one.mark === '“' && one.markInk !== one.ink), JSON.stringify({ own: quoted?.own, three: three.map(({ said, face, slant, size, mark, markInk, ink }) => ({ said, face, slant, size, mark, markInk, ink })) }))
+  check('a page of quotes: the line that says who said it is the credit: upright, smaller than the writing, in the note’s own face, on the quote’s left edge',
+    three.length === 3 && three.every((one) => one.credit && one.bySlant === 'normal' && one.bySize < quoted.own.size && one.byFace === quoted.own.face && one.edge === 0) && /Marcus Aurelius/.test(three[0].by) && /Thoreau/.test(three[1].by) && /Ecclesiastes/.test(three[2].by),
+    JSON.stringify(three.map(({ by, credit, bySlant, bySize, byFace, edge }) => ({ by, credit, bySlant, bySize, byFace, edge }))))
+  if (shots) for (const name of ['light', 'dark']) { await look(name); await wait(300); await h.screenshot({ path: `${shots}/quote-look-${name}.png` }) }
+  if (shots) await look('light')
+  // A quote of their own, written under the third: out of that quote with two Returns, then "> ", the words, Return, who.
+  if (three.length === 3) {
+    const third = h.locator('.tiptap.ProseMirror.haligtree-editor blockquote >> nth=2').locator('p').last()
+    await third.click(); await h.keyboard.press('End'); await h.keyboard.press('Enter'); await h.keyboard.press('Enter'); await wait(300)
+    await h.keyboard.type('> We suffer more often in imagination than in reality.'); await h.keyboard.press('Enter'); await h.keyboard.type('Seneca, Letters'); await wait(500)
+    const writing = (await readQuotes())?.quotes ?? []
+    await h.keyboard.press('ArrowUp'); await wait(700)
+    const left = (await readQuotes())?.quotes ?? []
+    check('a quote of their own: who said it is still in the quote’s voice while it is being written, and is set as the credit once the caret leaves the line, the quote above keeping its own',
+      writing.length === 4 && writing[3].lines === 2 && !writing[3].credit && writing[3].bySlant === 'italic' && left.length === 4 && left[3].credit && left[3].bySlant === 'normal' && left[3].by === 'Seneca, Letters' && left[2].credit && writing[2].credit,
+      JSON.stringify({ writing: writing.slice(2).map(({ by, credit, bySlant, lines }) => ({ by, credit, bySlant, lines })), left: left.slice(2).map(({ by, credit, bySlant }) => ({ by, credit, bySlant })) }))
+    // A full stop makes it a sentence of the quote again: the way out when the app is wrong about a line.
+    await h.keyboard.press('ArrowDown'); await h.keyboard.press('End'); await h.keyboard.type('.'); await wait(400)
+    const stopped = (await readQuotes())?.quotes ?? []
+    check('a quote of their own: a full stop at its end makes the last line a line of the quote again', stopped.length === 4 && !stopped[3].credit && stopped[3].bySlant === 'italic', JSON.stringify(stopped.slice(3).map(({ by, credit, bySlant }) => ({ by, credit, bySlant }))))
+    if (shots) await h.screenshot({ path: `${shots}/quote-own.png` })
+  }
   // Someone who keeps a paper commonplace book looks up the sample page on memory from ⌘K, as the site shows it (15 Dec:
   // one huge marble head over plain paragraphs "falls short" for them): the lines copied out with where they are from
   // in the margin column beside them, cut-outs stuck on, a paragraph in the keeper's hand, and no picture wider than the
