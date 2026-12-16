@@ -2514,7 +2514,7 @@ export function Home(): React.JSX.Element {
     ...(!SANDBOX && openBook ? [
       { heading: colourHeading(openBook) },
       { swatches: colourSwatches(openBook), name: 'Its colour' },
-      { label: 'Rename…', run: () => setView({ id: 'settings', focus: `book-rename:${openBook.id}`, nonce: Date.now() }) },
+      { label: 'Rename the book…', run: () => setView({ id: 'settings', focus: `book-rename:${openBook.id}`, nonce: Date.now() }) },
       'separator' as const
     ] : []),
     { label: 'Customize the sidebar…', run: () => setCustomizing(true) },
@@ -3686,7 +3686,7 @@ export function Home(): React.JSX.Element {
                     ))}
                   </div>
                   {/* Its name beside its colour: the open book's own two, worded as its right-click menu words them. */}
-                  <DropdownMenuItem data-book-rename onSelect={() => setView({ id: 'settings', focus: `book-rename:${openBook.id}`, nonce: Date.now() })}>Rename…</DropdownMenuItem>
+                  <DropdownMenuItem data-book-rename onSelect={() => setView({ id: 'settings', focus: `book-rename:${openBook.id}`, nonce: Date.now() })}>Rename the book…</DropdownMenuItem>
                 </>
               )}
               <DropdownMenuSeparator />
