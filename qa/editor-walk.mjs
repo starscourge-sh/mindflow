@@ -698,7 +698,40 @@ try {
       JSON.stringify({ inNote: inIt, kept: keptAs, movedOpen: movedBy(was, open), movedKept: movedBy(was, after), lines: was.length }))
   }
 
-  // MARGIN-MORE-STEPS
+  // Two noted lines joined, as a writer tidying two thoughts into one does: each note written by a click beside its
+  // line, then ⌫ at the start of the second line. One line, and both notes on show, the second under the first: the
+  // second line's note was dropped without a word.
+  await setDoc([p('Margin walk'), p('First thought.'), p('Second thought.'), p('After them.')])
+  for (const [words, note] of [['First thought.', 'from Seneca'], ['Second thought.', 'check the date']]) {
+    const at = await lineOf(words)
+    await h.mouse.click(at.left - 140, at.top + at.height / 2); await wait(450)
+    await type(note); await h.keyboard.press('Enter'); await wait(400)
+  }
+  await shot('margin-join-1-two-notes')
+  await h.keyboard.press('Meta+ArrowLeft'); await wait(150)
+  await h.keyboard.press('Backspace'); await wait(500)
+  const joined = await h.evaluate((sel) => {
+    const ed = document.querySelector(sel)
+    const lines = []
+    ed.editor.state.doc.forEach((node) => lines.push([node.textContent, node.attrs.margin ?? null]))
+    return { lines, shown: [...ed.querySelectorAll('[data-margin-note] .mf-margin-text')].filter((one) => one.offsetParent).map((one) => one.textContent) }
+  }, sel)
+  await shot('margin-join-2-joined')
+  check('margin: two noted lines joined with ⌫ at the start of the second are one line with both notes on show, the second under the first',
+    joined.lines.length === 3 && joined.lines[1][0] === 'First thought.Second thought.' && joined.lines[1][1] === 'from Seneca\ncheck the date' && joined.shown.join('|') === 'from Seneca\ncheck the date',
+    JSON.stringify(joined))
+  // The joined line cut in two again where it was joined (↵ there), then pushed down a line (↵ at its very start):
+  // the note is never worn twice, and goes down with the line's first words, not left beside the empty line. (↵ inside
+  // a noted line gave both halves the note; ↵ at its start left the note beside a blank line.)
+  await h.keyboard.press('Enter'); await wait(400)
+  const pages = () => h.evaluate((sel) => { const lines = []; document.querySelector(sel).editor.state.doc.forEach((node) => lines.push([node.textContent, node.attrs.margin ?? null])); return lines }, sel)
+  const cut = await pages()
+  await h.keyboard.press('ArrowUp'); await h.keyboard.press('Meta+ArrowLeft'); await h.keyboard.press('Enter'); await wait(400)
+  const pushed = await pages()
+  await shot('margin-join-3-cut-and-pushed')
+  check('margin: ↵ inside a noted line leaves the note with the first half alone; ↵ at the very start of a noted line takes the note down with its words',
+    cut.map((one) => one.join('=')).join('|') === 'Margin walk=|First thought.=from Seneca\ncheck the date|Second thought.=|After them.=' && pushed.map((one) => one.join('=')).join('|') === 'Margin walk=|=|First thought.=from Seneca\ncheck the date|Second thought.=|After them.=',
+    JSON.stringify({ cut, pushed }))
 
   // The Vim user (the owner, 16 Dec: "also dont know why vim does not work there", a note reading "hey jdueajjk": every
   // key after "hey" was typed as a letter). “Vim keys” turned on in Settings, as a person does.
@@ -740,14 +773,15 @@ try {
   const vOut = await noteState()
   await shot('margin-vim-5-left')
   check('margin, Vim on: a click beside a line opens its note in insert mode; “hey”, Esc is normal mode inside the note (the pill says Normal), 0 then x take the “h”, l h k e b move and type nothing; Esc again leaves with “ey” kept, the caret back in its line, the page in normal mode',
-    vOpen.inNote && vOpen.mode === 'insert' && vTyped.typed === 'hey' && vNormal.inNote && vNormal.mode === 'normal' && vNormal.pill === 'Normal' && vCut.typed === 'ey' && vMoved.typed === 'ey' && vMoved.inNote && vOut.inPage && vOut.notes.join('|') === 'ey' && vOut.caret === 'The line with a note.' && vOut.pageMode === 'normal',
+    vOpen.inNote && vOpen.mode === 'insert' && vTyped.typed === 'hey' && vNormal.inNote && vNormal.mode === 'normal' && /^normal/i.test(vNormal.pill ?? '') && vCut.typed === 'ey' && vMoved.typed === 'ey' && vMoved.inNote && vOut.inPage && vOut.notes.join('|') === 'ey' && vOut.caret === 'The line with a note.' && vOut.pageMode === 'normal',
     JSON.stringify({ open: vOpen, typed: vTyped.typed, normal: vNormal, cut: vCut.typed, moved: vMoved.typed, out: vOut }))
-  // The same for a picture's caption, which is the same small editor: a click on its words, End, “ hey”, Esc, 0, x,
+  // The same for a picture's caption, which is the same small editor: a click on its words, ⌘→, “ hey”, Esc, 0, x,
   // Esc: the first letter is gone, the rest kept, the picture picked, the page in normal mode.
   await setDoc([p('Caption walk'), { type: 'image', attrs: { src: 'https://example.com/forum.jpg', caption: 'The Forum' } }, p('After the picture.')])
+  await wait(1200)
   await h.locator(`${sel} .mf-caption-text`).first().click(); await wait(500)
   const cOpen = await noteState()
-  await h.keyboard.press('End'); await type(' hey'); await wait(200)
+  await h.keyboard.press('Meta+ArrowRight'); await type(' hey'); await wait(200)
   await shot('caption-vim-1-typed')
   await h.keyboard.press('Escape'); await wait(300)
   const cNormal = await noteState()

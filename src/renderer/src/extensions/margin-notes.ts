@@ -1,9 +1,10 @@
 import { Extension, type Editor } from "@tiptap/core"
 import type { Node as PMNode } from "@tiptap/pm/model"
-import { Plugin, PluginKey, TextSelection, type EditorState } from "@tiptap/pm/state"
+import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state"
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view"
 
 import { onlyWordsChanged } from "@/lib/tiptap-utils"
+import { attributesOnly, restoring } from "@/lib/undo-exact"
 import { PAGE_LOOK } from "./line-numbers"
 import { vimPluginKey } from "./vim-mode"
 import { openWordsField, type WordsField } from "./words-field"
@@ -12,7 +13,8 @@ import { openWordsField, type WordsField } from "./words-field"
  * Notes of your own in the page's margin, as written beside a commonplace book's lines (item 109). A note is an
  * attribute of its block, so it goes where the block goes: dragged, copied, folded or pushed down by what is written
  * above it. A note is asked for beside a top-level block that is one box of words (a quote, a list, a heading, a
- * line); wherever a block carrying one ends up (a noted line turned into a list, a quote, a callout), it is still drawn.
+ * line); wherever a block carrying one ends up (a noted line turned into a list, a quote, a callout), it is still drawn,
+ * and `rescued` keeps it with its words through joins and splits.
  * A note stands in the room already beside the page's column where the window has it (page-looks.css), level with
  * its block's first line; with the “Margin” look on, in the column that look draws; on a page with neither, it is a
  * small mark by its block, opened on a click. Asking for a note never turns a look on: the page stays where it is
@@ -20,6 +22,8 @@ import { openWordsField, type WordsField } from "./words-field"
  * At rest a note is plain words; entered, it is written in the app's one editor (words-field.ts), Vim and all.
  */
 const MARGINABLE = ["paragraph", "heading", "blockquote", "bulletList", "orderedList", "taskList"]
+/** Every kind that can hold a note. Wherever a block holding one ends up, its note is drawn. */
+const NOTED = new Set(MARGINABLE)
 
 /** `visit` counts the times a note was entered, so the view knows a new one from the same one still open. */
 type State = { editing: number | null; visit: number; set: DecorationSet; count: number }
@@ -75,13 +79,24 @@ export function startMarginNote(editor: Editor, pos: number): void {
   enter(editor.view, pos)
 }
 
-/** The top-level block at or around `pos` that can carry a margin note, with its place. */
+/**
+ * What a note asked for at `pos` is written beside. A note already standing beside that line is the one gone into: the
+ * line's own, or that of a block the line opens (a noted list's first item; a noted line since put in a list, a quote
+ * or a callout), so two notes are never asked for at one level. Else the top-level block, where that is one box of
+ * words. Null beside anything else (a picture, a table, code, a callout, columns): nothing is offered there, by the
+ * hint, a click or a key.
+ */
 export function marginTarget(state: EditorState, pos: number): { pos: number; text: string | null } | null {
   const $pos = state.doc.resolve(Math.min(Math.max(pos, 0), state.doc.content.size))
   if ($pos.depth < 1) return null
-  const at = $pos.before(1)
-  const node = state.doc.nodeAt(at)
-  return node && MARGINABLE.includes(node.type.name) ? { pos: at, text: (node.attrs.margin as string | null) ?? null } : null
+  let opens = $pos.parent.isTextblock
+  for (let depth = $pos.depth; opens && depth >= 1; depth -= 1) {
+    const node = $pos.node(depth)
+    if (NOTED.has(node.type.name) && node.attrs.margin) return { pos: $pos.before(depth), text: node.attrs.margin as string }
+    opens = $pos.index(depth - 1) === 0
+  }
+  if (!MARGINABLE.includes($pos.node(1).type.name)) return null
+  return { pos: $pos.before(1), text: ($pos.node(1).attrs.margin as string | null) ?? null }
 }
 
 /** A note's words as they are kept: no spaces left at a line's end, none round the whole; an empty note is no note. */
@@ -263,7 +278,7 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
   const takes = (pos: number): boolean => {
     if (pos < 0 || pos >= view.state.doc.content.size) return false
     const node = view.state.doc.nodeAt(pos)
-    return !!node && MARGINABLE.includes(node.type.name) && !node.attrs.margin && !!node.textContent.trim() && !overMargin(view, pos)
+    return !!node && NOTED.has(node.type.name) && !node.attrs.margin && !!node.textContent.trim() && !overMargin(view, pos)
   }
   const place = (): void => {
     const host = view.dom.parentElement
@@ -343,15 +358,21 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
  */
 function decorate(editor: Editor, state: EditorState, editing: number | null): { set: DecorationSet; count: number } {
   const found: Decoration[] = []
-  state.doc.forEach((node, pos) => {
+  // Every block that holds a note, wherever it is: a list's item, and a noted line since turned into a list, a quote
+  // or a callout, which keeps its note inside its new wrapping (only top-level blocks were looked at, so such a note
+  // was kept but no longer drawn). Words are not gone into.
+  state.doc.descendants((node, pos) => {
+    if (node.isTextblock && !NOTED.has(node.type.name)) return false
     const text = String(node.attrs.margin ?? "")
     const write = pos === editing
-    if (!MARGINABLE.includes(node.type.name) || !(text || write)) return
+    if (!NOTED.has(node.type.name) || !(text || write)) return !node.isTextblock
     const line = firstLine(node, pos)
     found.push(
       // The block the note is laid from: its note stands level with its top, whether or not it has words yet. The
       // block, not the line inside it: a quote's own marks are placed from the quote (its opening mark, page-looks.css).
-      Decoration.node(pos, pos + node.nodeSize, { "data-margin-host": "" }),
+      // `note` and `words` (how far in its first line's words start) are read when a change takes the block away or
+      // empties it (`rescued`).
+      Decoration.node(pos, pos + node.nodeSize, { "data-margin-host": "" }, { note: text, words: line.pos + 1 - pos }),
       Decoration.widget(line.pos + 1, (view, getPos) => noteView(editor, view, getPos, text, write, line.drop), {
         side: -1,
         key: write ? `margin:writing:${line.drop}` : `margin:${line.drop}:${text}`,
@@ -365,8 +386,85 @@ function decorate(editor: Editor, state: EditorState, editing: number | null): {
         },
       }),
     )
+    return !node.isTextblock
   })
   return { set: DecorationSet.create(state.doc, found), count: found.length / 2 }
+}
+
+/**
+ * A note is never lost or doubled by ordinary editing, and stays with its words.
+ * - A change that takes a noted block away but keeps its words (two lines joined with ⌫ or Delete, or by deleting
+ *   across them; an item lifted out of its list; a quote turned back into lines) hands the note to the block its words
+ *   are in now, under any note that block has. Joining two noted lines kept the first line's note and dropped the
+ *   second's without a word.
+ * - A noted block split in two (↵ inside a noted line; a noted list cut in two by an item lifted out of its middle)
+ *   leaves both halves wearing the note, as a split copies what the block holds: it stays with the half that holds
+ *   the block's first words. ↵ at the very start of a noted line so takes the note down with the words, not left
+ *   beside the empty line above. (`keepOnSplit` below only reaches ↵ at a line's end.)
+ * A block deleted whole takes its note with it, as it should; a block moved or copied whole carries its own; Undo and
+ * Redo put back exactly what was there.
+ */
+function rescued(trs: readonly Transaction[], before: EditorState, after: EditorState): Transaction | null {
+  const held = key.getState(before)
+  if (!held?.count || !trs.some((tr) => tr.docChanged) || restoring(trs) || attributesOnly(trs) || trs.every((tr) => !tr.docChanged || onlyWordsChanged(tr))) return null
+  const size = after.doc.content.size
+  /** The block of the note's own kind holding this place now (an item's note goes to an item), else the line there. */
+  const blockAt = (pos: number, type: PMNode["type"]): number | null => {
+    const $in = after.doc.resolve(Math.min(Math.max(pos, 0), size))
+    let to: number | null = $in.depth === 0 && $in.nodeAfter && NOTED.has($in.nodeAfter.type.name) ? $in.pos : null
+    for (let depth = $in.depth; depth > 0; depth -= 1) {
+      const node = $in.node(depth)
+      if (!NOTED.has(node.type.name)) continue
+      if (node.type === type) return $in.before(depth)
+      if (to === null) to = $in.before(depth)
+    }
+    return to
+  }
+  /** Notes handed to a block, and blocks whose note goes (gone down with its words, or a split's copy). */
+  const give = new Map<number, string[]>()
+  const take = new Set<number>()
+  for (const deco of held.set.find(undefined, undefined, (spec) => typeof spec.note === "string" && !!spec.note)) {
+    const text = deco.spec.note as string
+    const was = before.doc.nodeAt(deco.from)
+    if (!was) continue
+    // Where the block, the start of its words and its end are after every change, and whether each was deleted.
+    let at = deco.from
+    let first = deco.from + ((deco.spec.words as number | undefined) ?? 1)
+    let last = deco.to - 1
+    let firstGone = false
+    let lastGone = false
+    for (const tr of trs) {
+      at = tr.mapping.map(at, 1)
+      const one = tr.mapping.mapResult(first, 1)
+      const two = tr.mapping.mapResult(last, -1)
+      firstGone ||= one.deleted
+      lastGone ||= two.deleted
+      first = one.pos
+      last = two.pos
+    }
+    // Gone, words and all.
+    if (firstGone && lastGone) continue
+    const now = at <= size ? after.doc.nodeAt(at) : null
+    const still = !firstGone && !!now && NOTED.has(now.type.name) && now.attrs.margin === text
+    const head = blockAt(firstGone ? last : first, was.type)
+    if (still) {
+      const tail = lastGone ? null : blockAt(last, was.type)
+      if (tail !== null && tail !== head && tail !== at && after.doc.nodeAt(tail)?.attrs.margin === text) take.add(tail)
+      if (head === null || head === at) continue
+      take.add(at)
+    }
+    if (head !== null) give.set(head, [...(give.get(head) ?? []), text])
+  }
+  if (!give.size && !take.size) return null
+  const tr = after.tr
+  for (const to of new Set([...give.keys(), ...take])) {
+    const node = after.doc.nodeAt(to)
+    if (!node || !NOTED.has(node.type.name)) continue
+    const has = take.has(to) ? "" : String(node.attrs.margin ?? "")
+    const value = [has, ...(give.get(to) ?? []).filter((one) => one !== has)].filter(Boolean).join("\n") || null
+    if (value !== ((node.attrs.margin as string | null) ?? null)) tr.setNodeAttribute(to, "margin", value)
+  }
+  return tr.docChanged ? tr : null
 }
 
 /**
@@ -403,13 +501,14 @@ export const MarginNotes = Extension.create({
   addGlobalAttributes() {
     return [
       {
-        types: MARGINABLE,
+        types: [...NOTED],
         attributes: {
           // On the copied HTML as `data-margin`, so a block pasted into another note keeps its note.
           margin: {
             default: null,
             // A line split in two keeps its note on the first half only: Enter at a noted line's end made a new line
-            // wearing a copy of the same note (16 Dec).
+            // wearing a copy of the same note (16 Dec). This reaches ↵ at a line's end alone; ↵ inside a line copies
+            // everything the line holds, and `rescued` takes the copy off.
             keepOnSplit: false,
             parseHTML: (element: HTMLElement) => element.getAttribute("data-margin") || null,
             renderHTML: ({ margin }: { margin?: string | null }) => (margin ? { "data-margin": margin } : {}),
@@ -435,6 +534,7 @@ export const MarginNotes = Extension.create({
             return { editing, visit: old.visit + (meta != null ? 1 : 0), ...decorate(editor, state, editing) }
           },
         },
+        appendTransaction: rescued,
         props: {
           decorations: (state) => key.getState(state)?.set,
           // A click in the empty margin beside a block writes there, as a pencil would (the owner, 13 Dec: "it says the
