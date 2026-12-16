@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { Fragment, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { animate, motion, useMotionTemplate, useMotionValue, useTransform, type TargetAndTransition, type Transition } from 'motion/react'
 import { EASE, still } from '@/lib/motion'
 import { pageTurn, paper as paperSound, stamp as stampSound } from '@/lib/sound'
@@ -829,26 +829,113 @@ export function Painting({ seed, className = '' }: { seed: string; className?: s
   )
 }
 
+/** A day still to come: its square struck through with fine lines, as a printed calendar hatches the days it does not cover, never left bare as a day with nothing written is. */
+const AHEAD = 'repeating-linear-gradient(135deg, color-mix(in srgb, var(--wp-ink) 13%, transparent) 0 1px, transparent 1px 6px)'
+/** The grid's hairline, and the square of an empty lead-in cell. */
+const DAY_RULE = 'color-mix(in srgb, var(--wp-ink) 18%, transparent)'
 /**
- * A month as a wall calendar with the days written torn open (the torn calendar, the collaged "03", "Baptism night"):
- * each day you wrote on a piece of paper lifted off the page, a line of yours under it where there is one. A week shows
- * its own seven days. The pieces lift slightly as the page shows.
+ * A day drawn too small to carry its date (a year's twelve months of squares): the calendar's two marks at that size,
+ * so a day is one look in a week, a month and a year. Today is ringed in the red its tab has in a month, clear of its
+ * square by a line of the paper so it shows round any fill; a day still to come is one stroke of the month's hatch
+ * with no square under it, never the square of a day with nothing written.
+ */
+export const DAY_SMALL = {
+  today: { boxShadow: '0 0 0 1px var(--wp-page), 0 0 0 2px var(--wp-red)' },
+  ahead: { backgroundImage: 'linear-gradient(135deg, transparent 42%, color-mix(in srgb, var(--wp-ink) 32%, transparent) 42% 58%, transparent 58%)' }
+} as const satisfies Record<string, CSSProperties>
+
+/**
+ * A span's days as a paper wall calendar prints them, the one way the digest draws a day that has a date (the board's
+ * R023, R082, R130; the owner, 3 Dec, of the days page: "that calendar is tacky, you have ui references", and 16 Dec,
+ * of the journal's small squares with the weather drawn over their dates: "could look better"): one hairline grid as
+ * wide as its column, the squares meeting on its lines; each day's date small in its top left corner, always there
+ * and never under anything; what the day held drawn by its page in the rest of the square (`held`). A day that held
+ * something has its date in `ink`, one with nothing in the quiet ink; today's is reversed out of a red tab, and a day
+ * still to come is hatched with its date on a clear tab of the paper, so neither reads as a day with nothing written.
+ * No date is dimmed: every one is read at full ink. Under the grid, one key in words, a short named row for each kind
+ * of mark: the page's own (`marks`), then the days' (a day gone by with nothing, today, the days to come), each only
+ * where the span has one. A month hangs from its Monday; a week is its own seven days.
+ */
+export function DayGrid({ from, to, period, at, ink = 'var(--wp-ink)', day: read, marks = [], bare }: {
+  from: string; to: string; period: Period; at?: number
+  /** The ink of the date of a day that held something. */
+  ink?: string
+  /** What a day held: `on` when it held anything, and what is drawn in its square, clear of its date. Anything else is set on the square. */
+  day: (day: string) => { on: boolean; held?: ReactNode; [attr: `data-${string}`]: string | number | undefined }
+  /** The page's own marks for the key: a named row of them each ("Weather", then every weather mark with its word). */
+  marks?: [name: string, marks: ReactNode][]
+  /** What the key calls a day gone by that held nothing ("not written"), on a page whose key should name it. */
+  bare?: string
+}): React.JSX.Element {
+  const start = period === 'week' ? dayjs(from) : dayjs(from).startOf('month')
+  const cells: (string | null)[] = period === 'week' ? [] : Array.from({ length: (start.day() + 6) % 7 }, () => null)
+  const end = period === 'week' ? dayjs(to) : start.endOf('month')
+  for (let d = start; !d.isAfter(end, 'day'); d = d.add(1, 'day')) cells.push(d.format('YYYY-MM-DD'))
+  const today = dayjs().format('YYYY-MM-DD')
+  const date: CSSProperties = { fontFamily: TYPE.display, fontSize: '0.95em', lineHeight: 1.1 }
+  const tab: CSSProperties = { borderBottomRightRadius: '0.45em' }
+  const now: CSSProperties = { ...tab, background: 'var(--wp-red)', color: 'var(--wp-page)' }
+  const later: CSSProperties = { ...tab, background: 'var(--wp-page)', color: 'var(--wp-quiet)' }
+  const days = cells.map((day) => (day ? { day, ...read(day) } : null))
+  const has = { today: cells.includes(today), ahead: cells.some((day) => !!day && day > today), bare: !!bare && days.some((one) => !!one && one.day < today && !one.on) }
+  // The days' own row of the key, in the order they come: gone by, today, still to come.
+  const rows: [string, ReactNode][] = [...marks, ...(has.bare || has.today || has.ahead ? [['Days', <>
+    {has.bare && <DayMark kind="bare" words={bare ?? ''}><span className="block size-[1.05em]" style={{ boxShadow: `inset 0 0 0 1px ${DAY_RULE}` }} /></DayMark>}
+    {has.today && <DayMark kind="today" words="today"><span className="px-[0.42em] pt-[0.1em] pb-[0.06em] tabular-nums" style={{ ...date, ...now }}>{dayjs(today).date()}</span></DayMark>}
+    {has.ahead && <DayMark kind="ahead" words="still to come"><span className="block size-[1.05em]" style={{ backgroundImage: AHEAD, boxShadow: `inset 0 0 0 1px ${DAY_RULE}` }} /></DayMark>}
+  </>] as [string, ReactNode]] : [])]
+  return (
+    <>
+      <div className="grid grid-cols-7">
+        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((one) => <span key={one} className="pb-[0.5em] pl-[0.4em]" style={caps('0.66em', { color: 'var(--wp-quiet)' })}>{one}</span>)}
+      </div>
+      <div data-series-days className="grid grid-cols-7" style={{ border: `1px solid ${DAY_RULE}`, gap: '1px', background: DAY_RULE }}>
+        {days.map((one, i) => {
+          if (!one) return <span key={i} style={{ background: 'var(--wp-page)' }} />
+          const { day, on, held, ...attrs } = one
+          const ahead = day > today
+          return (
+            <motion.span key={day} data-day={day} data-day-when={ahead ? 'ahead' : day === today ? 'today' : undefined} {...attrs} className="relative block aspect-[1/0.86] overflow-hidden" style={{ backgroundColor: 'var(--wp-page)', backgroundImage: ahead ? AHEAD : undefined }}
+              initial={at === undefined || still() || !on ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4, ease: EASE, delay: (at ?? 0) + (i % 7) * 0.03 }}>
+              {/* The date keeps one box in every square: its corner, its size and its inset never change with what the day held. */}
+              <span data-day-date className="absolute top-0 left-0 px-[0.42em] pt-[0.26em] pb-[0.16em] tabular-nums" style={{ ...date, ...(day === today ? now : ahead ? later : { color: on ? ink : 'var(--wp-quiet)' }) }}>{dayjs(day).date()}</span>
+              {held}
+            </motion.span>
+          )
+        })}
+      </div>
+      {/* Each kind of mark on its own short line, its name leading it in the page's ink once there is more than one kind
+          (eleven marks run together wrapped into three lines with no order to them). The names are plain words, not
+          small capitals: the grid's own label over it is the one heading here. */}
+      {rows.length > 0 && (
+        <div data-series-days-key className="mt-[0.7em] grid items-start gap-x-[0.9em] gap-y-[0.35em] text-[0.74em] leading-[1.3]" style={{ gridTemplateColumns: rows.length > 1 ? 'auto minmax(0, 1fr)' : 'minmax(0, 1fr)', color: 'var(--wp-quiet)' }}>
+          {rows.map(([name, of]) => (
+            <Fragment key={name}>
+              {rows.length > 1 && <span style={{ color: 'var(--wp-ink)' }}>{name}</span>}
+              <span className="flex flex-wrap items-center gap-x-[1.2em] gap-y-[0.3em]">{of}</span>
+            </Fragment>
+          ))}
+        </div>
+      )}
+    </>
+  )
+}
+
+/** One entry of a day grid's key: the mark as it is drawn in a square, then its words. `kind` names what it is the key of. */
+export function DayMark({ kind, words, children }: { kind: string; words: string; children: ReactNode }): React.JSX.Element {
+  return <span data-day-key={kind} className="inline-flex items-center gap-[0.45em] whitespace-nowrap"><span aria-hidden className="grid shrink-0">{children}</span>{words}</span>
+}
+
+/**
+ * The days you wrote on, as a wall calendar (DayGrid): a day you wrote on has its date in the span's cloth and how
+ * many things you wrote set small in its corner, a day with a picture of yours shows it under its date, and a line of
+ * yours is set under the grid where there is one. Nothing tilted, lifted or tallied.
  */
 export function TornCalendar({ from, to, period, written, lines, at, perDay = {}, pictures = new Map() }: { from: string; to: string; period: Period; written: Set<string>; lines?: Map<string, string>; at?: number; /** Things written each day. */ perDay?: Record<string, number>; /** A picture you kept on a day, by its day. */ pictures?: Map<string, string> }): React.JSX.Element {
   // The book's cloth drawn toward the page's ink, so it reads on a dark page as on a light one: the week's navy was
   // near black on the dark paper, its dates and day numbers lost (the 13 Dec walk).
   const cloth = `color-mix(in srgb, ${clothInk(period)} 60%, var(--wp-ink))`
-  const start = period === 'week' ? dayjs(from) : dayjs(from).startOf('month')
-  const cells: (string | null)[] = period === 'week' ? [] : Array.from({ length: (start.day() + 6) % 7 }, () => null)
-  const end = period === 'week' ? dayjs(to) : start.endOf('month')
-  for (let d = start; !d.isAfter(end, 'day'); d = d.add(1, 'day')) cells.push(d.format('YYYY-MM-DD'))
   const said = [...(lines ?? [])].filter(([day]) => written.has(day)).slice(0, 2)
-  const today = dayjs().format('YYYY-MM-DD')
-  // Redrawn after the paper wall calendars on the board (R023, R082, R130; the owner, 3 Dec: "that calendar is tacky,
-  // you have ui references"): one hairline grid, the date set in the corner of each square in the display face, a
-  // day you wrote on marked by its date in the accent and how many things you wrote set small in italic, a day with
-  // a picture of yours showing it under its date. Nothing tilted, lifted or tallied; days to come faint.
-  const rule = 'color-mix(in srgb, var(--wp-ink) 18%, transparent)'
   return (
     // Hung from the top of its column, level with the page's figure beside it, not floated to the middle: centred, a
     // week's one row sat low on the right with the page's top half bare (the owner, 13 Dec).
@@ -856,29 +943,21 @@ export function TornCalendar({ from, to, period, written, lines, at, perDay = {}
     // the figure alone with one key line under the grid once they do not ("10 kept" ran out of its square, cut, at
     // 620 wide: the 14 Dec run).
     <div data-series-calendar className="@container">
-      <div className="grid grid-cols-7">
-        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((one) => <span key={one} className="pb-[0.5em] pl-[0.4em]" style={caps('0.66em', { color: 'var(--wp-quiet)' })}>{one}</span>)}
-      </div>
-      <div className="grid grid-cols-7" style={{ border: `1px solid ${rule}`, gap: '1px', background: rule }}>
-        {cells.map((day, i) => {
-          const edge: CSSProperties = { background: 'var(--wp-page)' }
-          if (!day) return <span key={i} style={edge} />
-          const on = written.has(day)
-          const n = perDay[day] ?? 0
-          const picture = on ? pictures.get(day) : undefined
-          return (
-            <motion.span key={day} data-day={day} data-written={on ? '' : undefined} data-day-n={n || undefined} className="relative block aspect-[1/0.86] overflow-hidden" style={{ ...edge, opacity: day > today ? 0.4 : 1 }}
-              initial={at === undefined || still() || !on ? false : { opacity: 0 }} animate={{ opacity: day > today ? 0.4 : 1 }} transition={{ duration: 0.4, ease: EASE, delay: (at ?? 0) + (i % 7) * 0.03 }}>
-              {picture && <img src={picture} alt="" draggable={false} decoding="async" className="absolute inset-[0.3em] top-[1.55em] block h-auto w-auto object-cover" style={{ width: 'calc(100% - 0.6em)', height: n > 0 ? 'calc(100% - 2.85em)' : 'calc(100% - 1.85em)' }} />}
-              <span className="absolute top-[0.25em] left-[0.4em] tabular-nums" style={{ fontFamily: TYPE.display, fontSize: '0.95em', lineHeight: 1.1, color: on ? cloth : 'var(--wp-quiet)', opacity: on ? 1 : 0.6 }}>{dayjs(day).date()}</span>
-              {/* What the figure counts, said in it (the owner, 4 Dec, of a bare "4" in a corner: "not really clear"): the
-                  things kept that day, on every day written, a picture's day too. */}
-              {on && n > 0 && <span data-day-kept className="absolute right-[0.45em] bottom-[0.3em] whitespace-nowrap tabular-nums" style={{ ...caps('0.66em', { color: 'var(--wp-quiet)', letterSpacing: '0.02em' }) }} title={`${num(n)} kept`}>{barCount(n)}<span className="@max-[28em]:hidden"> kept</span></span>}
-            </motion.span>
-          )
-        })}
-      </div>
-      {cells.some((day) => day && written.has(day) && (perDay[day] ?? 0) > 0) && <p data-series-calendar-key className="m-0 mt-[0.6em] hidden @max-[28em]:block" style={caps('0.66em', { color: 'var(--wp-quiet)', letterSpacing: '0.02em' })}>The small figure in a day: things kept that day</p>}
+      <DayGrid from={from} to={to} period={period} at={at} ink={cloth} day={(day) => {
+        const on = written.has(day)
+        const n = perDay[day] ?? 0
+        const picture = on ? pictures.get(day) : undefined
+        return {
+          on, 'data-written': on ? '' : undefined, 'data-day-n': n || undefined,
+          held: <>
+            {picture && <img src={picture} alt="" draggable={false} decoding="async" className="absolute inset-[0.3em] top-[1.55em] block h-auto w-auto object-cover" style={{ width: 'calc(100% - 0.6em)', height: n > 0 ? 'calc(100% - 2.85em)' : 'calc(100% - 1.85em)' }} />}
+            {/* What the figure counts, said in it (the owner, 4 Dec, of a bare "4" in a corner: "not really clear"): the
+                things kept that day, on every day written, a picture's day too. */}
+            {on && n > 0 && <span data-day-kept className="absolute right-[0.45em] bottom-[0.3em] whitespace-nowrap tabular-nums" style={{ ...caps('0.66em', { color: 'var(--wp-quiet)', letterSpacing: '0.02em' }) }} title={`${num(n)} kept`}>{barCount(n)}<span className="@max-[28em]:hidden"> kept</span></span>}
+          </>
+        }
+      }} />
+      {Object.entries(perDay).some(([day, n]) => n > 0 && written.has(day)) && <p data-series-calendar-key className="m-0 mt-[0.6em] hidden @max-[28em]:block" style={caps('0.66em', { color: 'var(--wp-quiet)', letterSpacing: '0.02em' })}>The small figure in a day: things kept that day</p>}
       {said.length > 0 && <div className="mt-[1em] space-y-[0.5em]">
         {said.map(([day, line]) => (
           <p key={day} className="m-0 flex items-baseline gap-[0.6em]">

@@ -34,11 +34,12 @@ const s = await sandbox({ width: WIDTH, height: 860, at: '19:30', weekday: 0, se
 const { h, v } = s
 h.setDefaultTimeout(8000)
 const wait = (ms) => h.waitForTimeout(ms)
-const shot = async (name) => {
+// `of`: one part of the page alone (a locator), for a picture of that part; the whole window without it.
+const shot = async (name, of = h) => {
   if (!SHOTS) return
   for (const look of LOOKS) {
     if (LOOKS.length > 1 || look !== LOOK) (await s.look(look), await wait(1500))
-    await h.screenshot({ path: join(SHOTS, `${name}-${look}.png`), timeout: 10000 }).catch((error) => console.log(`shot ${name} not taken: ${error.message.split('\n')[0]}`))
+    await of.screenshot({ path: join(SHOTS, `${name}-${look}.png`), timeout: 10000 }).catch((error) => console.log(`shot ${name} not taken: ${error.message.split('\n')[0]}`))
   }
   if (LOOKS.at(-1) !== LOOK) (await s.look(LOOK), await wait(1200))
 }
@@ -350,6 +351,94 @@ const countsCheck = (said, lines) => {
   check(`${said}: no line over the light is centred by itself: every line starts on a numeral's edge`, numerals.length > 0 && !loose.length, `edges ${JSON.stringify(lefts.map(Math.round))}, off them: ${JSON.stringify(loose.map((one) => ({ said: one.said, starts: one.starts, centred: one.centred })))}`)
 }
 
+// The journal's "Day by day" as a month read at a glance (the owner, 16 Dec, of small squares with the weather drawn
+// over the date: "could look better"): in every square the date is clear of what the day held and in one corner; today
+// and the days still to come look unlike a day with nothing written; the key names in words every mark on show.
+const dayByDay = () => h.evaluate(() => {
+  const cells = [...document.querySelectorAll('[data-wrap-room] [data-mood-day]')]
+  const root = cells[0]?.closest('[data-wrap-moods]')
+  if (!root) return null
+  const pad = (n) => String(n).padStart(2, '0')
+  const now = new Date()
+  const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+  const over = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5
+  const fillOf = (el) => { const st = getComputedStyle(el); return [st.backgroundImage, st.backgroundColor, st.boxShadow].join(' ') }
+  const hit = [], corners = [], shown = new Set(), looks = []
+  for (const cell of cells) {
+    const day = cell.getAttribute('data-mood-day')
+    const box = cell.getBoundingClientRect()
+    // The date: the day's own number, wherever in the square it is written, with the tab it stands on if it has one.
+    let date = null, dateEl = null
+    for (const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT); walker.nextNode();) {
+      if (walker.currentNode.textContent.trim() !== String(Number(day.slice(8)))) continue
+      dateEl = walker.currentNode.parentElement
+      const range = document.createRange(); range.selectNodeContents(walker.currentNode)
+      date = dateEl === cell ? range.getBoundingClientRect() : dateEl.getBoundingClientRect()
+      break
+    }
+    if (!date) { hit.push(`${day}: no date`); continue }
+    const sky = cell.querySelector('[data-wrap-sky]')
+    const fill = cell.querySelector('[data-mood-fill]')
+    if (sky && over(date, sky.getBoundingClientRect())) hit.push(`${day}: the weather is over the date`)
+    if (fill && over(date, fill.getBoundingClientRect())) hit.push(`${day}: the fill is over the date`)
+    if (sky && fill && over(sky.getBoundingClientRect(), fill.getBoundingClientRect())) hit.push(`${day}: the weather is over the fill`)
+    corners.push({ day, x: date.left - box.left, y: date.top - box.top, w: box.width, h: box.height })
+    const when = day > today ? 'ahead' : day === today ? 'today' : 'past'
+    const lean = cell.getAttribute('data-mood-lean')
+    if (lean) shown.add(lean)
+    if (sky) shown.add(sky.getAttribute('data-wrap-sky'))
+    if (when !== 'past') shown.add(when)
+    else if (!lean && cell.hasAttribute('data-day')) shown.add('bare')
+    // How the square looks apart from its number and its weather: its own ground, its fill, its date's ink and tab.
+    looks.push({ day, when, look: [fillOf(cell), getComputedStyle(cell).opacity, fill ? fillOf(fill) : '', dateEl === cell ? getComputedStyle(cell).color : `${getComputedStyle(dateEl).color} ${fillOf(dateEl)}`].join(' | ') })
+  }
+  const key = root.innerText.replace(/\s+/g, ' ')
+  const WORDS = { lifts: /like “glad”/, weighs: /like “tired”/, both: /\bboth\b/, neither: /\bneither\b/, bare: /not written/, today: /\btoday\b/, ahead: /to come/, sun: /sunny/, cloud: /cloudy/, rain: /rainy/, storm: /stormy/, snow: /snowy/ }
+  const unnamed = [...shown].filter((kind) => !WORDS[kind]?.test(key))
+  const extra = [...root.querySelectorAll('[data-day-key]')].map((one) => one.getAttribute('data-day-key')).filter((kind) => !shown.has(kind))
+  // Today, and each day still to come, never drawn as a day gone by is: a day to come as a day with nothing written, today as any other.
+  const past = new Set(looks.filter((one) => one.when === 'past').map((one) => one.look))
+  const alike = looks.filter((one) => one.when !== 'past' && past.has(one.look)).map((one) => `${one.day} (${one.when})`)
+  const wide = Math.min(...corners.map((one) => one.w))
+  const xs = corners.map((one) => one.x), ys = corners.map((one) => one.y)
+  const corner = corners.length ? { x: [Math.min(...xs), Math.max(...xs)].map((n) => Math.round(n * 10) / 10), y: [Math.min(...ys), Math.max(...ys)].map((n) => Math.round(n * 10) / 10), inCorner: corners.every((one) => one.x <= one.w * 0.3 && one.y <= one.h * 0.3) } : null
+  return { n: cells.length, hit, corner, wide: Math.round(wide), shown: [...shown], unnamed, extra, alike }
+})
+const dayByDayCheck = (said, one) => {
+  check(`${said}: “Day by day” gives every day's date room of its own: no weather mark or fill touches it`, !!one && one.n >= 7 && !one.hit.length, one ? `${one.n} squares, each ${one.wide}px wide: ${JSON.stringify(one.hit.slice(0, 6))}` : 'no day squares on the journal page')
+  check(`${said}: “Day by day” sets every date in the same corner of its square`, !!one?.corner && one.corner.inCorner && one.corner.x[1] - one.corner.x[0] <= 1 && one.corner.y[1] - one.corner.y[0] <= 1, JSON.stringify(one?.corner ?? null))
+  check(`${said}: “Day by day” names every mark it shows in words, and only those; today and the days to come never look like a day gone by`, !!one && !one.unnamed.length && !one.extra.length && !one.alike.length, one ? `on show: ${one.shown.join(', ')}; not named: ${JSON.stringify(one.unnamed)}; named, not on show: ${JSON.stringify(one.extra)}; drawn as a day gone by: ${JSON.stringify(one.alike.slice(0, 6))}` : '')
+}
+
+// The year's small day squares (the journal's strip of months, the days page's twelve small months), too small to
+// carry a date: today, and a day still to come, are never drawn as a day gone by is, and the words under the squares
+// name both. A square's day is read from the square (its own mark, else its hover title, else its place in its month).
+const yearDays = () => h.evaluate(() => {
+  const pad = (n) => String(n).padStart(2, '0')
+  const now = new Date()
+  const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+  const lookOf = (el) => { const st = getComputedStyle(el); return [st.backgroundImage, st.backgroundColor, st.boxShadow].join(' ') }
+  const out = []
+  const read = (name, box, squares) => {
+    const looks = squares.map(([day, el]) => ({ day, when: day > today ? 'ahead' : day === today ? 'today' : 'past', look: lookOf(el) }))
+    const past = new Set(looks.filter((one) => one.when === 'past').map((one) => one.look))
+    const alike = looks.filter((one) => one.when !== 'past' && past.has(one.look)).map((one) => `${one.day} (${one.when})`)
+    const key = box.innerText.replace(/\s+/g, ' ')
+    const unnamed = [looks.some((one) => one.when === 'ahead') && !/to come/.test(key) && 'still to come', looks.some((one) => one.when === 'today') && !/\btoday\b/.test(key) && 'today'].filter(Boolean)
+    out.push({ name, squares: squares.length, drawnAsGoneBy: alike.length, first: alike.slice(0, 3), unnamed })
+  }
+  const strip = document.querySelector('[data-wrap-room] [data-wrap-journal-days]')
+  if (strip) read('the journal’s days', strip.parentElement, [...strip.querySelectorAll('span[title]')].map((el) => {
+    const said = /^(\d+) (\w+)/.exec(el.title) ?? []
+    return [el.getAttribute('data-year-day') ?? `${now.getFullYear()}-${pad(MONTHS.indexOf(said[2]) + 1)}-${pad(Number(said[1]))}`, el]
+  }))
+  const almanac = document.querySelector('[data-wrap-room] [data-wrap-almanac]')
+  const months = almanac ? [...almanac.querySelectorAll('.grid-cols-7')] : []
+  if (months.length === 12) read('the days page’s twelve months', almanac, months.flatMap((month, m) => [...month.querySelectorAll('.aspect-square')].map((el, d) => [el.getAttribute('data-year-day') ?? `${now.getFullYear()}-${pad(m + 1)}-${pad(d + 1)}`, el])))
+  return out
+})
+
 // The hours chart as a newcomer reads it (the owner, 13 Dec: "unless i read the text above, ive never quite understand
 // this graph"): one small-caps line over it, not two saying the same; every bar with things in it carries its count
 // inside its own bar's width; the axis names stand apart and inside the chart.
@@ -473,7 +562,8 @@ try {
     const issues = [], empty = [], twice = [], cut = [], sums = [], uneven = [], nothing = [], lastYear = [], small = [], tiny = [], counted = [], seenShort = [], split = []
     const painted = {}
     let letter = ''
-    let hours = null
+    let hours = null, days = null
+    const yearSquares = []
     // Each page read as it stands, then a picture of it.
     // A page is read once it has set down: its words still for 400 ms (a receipt still printing, or a count still
     // rolling, read as rows over each other and sums that did not add up on the owner's book). At most 8 s.
@@ -523,6 +613,11 @@ try {
       if (page.band !== null && page.band > 0.24) bands.push(`${kind} ${Math.round(page.band * 100)}%`)
       if (kind === 'letter') letter = page.text
       if (kind === 'hours') hours = await hoursChart()
+      if (period === 'year') yearSquares.push(...await yearDays())
+      if (kind === 'journal' && period !== 'year') {
+        days = await dayByDay()
+        await shot(`${period}-day-by-day-${WIDTH}`, h.locator('[data-wrap-room] [data-wrap-moods]').first())
+      }
       console.log(`${period} ${at} ${kind}: ${found.length ? found.join(' | ') : 'clean'}  sizes ${JSON.stringify(await sizes())}`)
       await shot(`${period}-${String(at).padStart(2, '0')}-${kind}`)
       return at
@@ -565,6 +660,8 @@ try {
     check(`${period}: no figure of nothing ("0 days a week")`, !nothing.length, JSON.stringify(nothing))
     check(`${period}: "This time last year" is said on one page, not two`, lastYear.length <= 1, JSON.stringify(lastYear))
     if (hours) hoursRead(period, hours)
+    if (seen.includes('journal') && period !== 'year') dayByDayCheck(`${period} (${LOOK}, ${WIDTH} wide)`, days)
+    if (period === 'year') check(`year (${LOOK}, ${WIDTH} wide): the small day squares never draw today or a day still to come as a day gone by, and the words under them name both`, yearSquares.length > 0 && yearSquares.every((one) => !one.drawnAsGoneBy && !one.unnamed.length), yearSquares.length ? JSON.stringify(yearSquares) : 'no small day squares on any of the year’s pages')
     const said = `${period} (${LOOK}, ${WIDTH}px)`
     check(`${said}: the background's name sits above the page, never on its corner`, !tagOn.length, JSON.stringify(tagOn.slice(0, 4)))
     check(`${said}: no handwritten word is clipped at its own box (a last letter's stem cut off)`, !clippedWords.length, JSON.stringify(clippedWords.slice(0, 4)))

@@ -45,7 +45,7 @@ import { MOOD_INK, MOOD_WORD, type Mood } from './mood'
 import { SKY_WORD, SkyMark } from './sky'
 import type { DaySky } from '../../../../main/sky'
 import { PRESS, PressInk } from './ink'
-import { FilmStrip, freshPaintings, Struck, HabitDots, Held, HourDots, MonoCard, Painting, paintingFor, Receipt, WordBars, MonthSheet, SeriesCassette, SeriesStamp, Shelf, StampSheet, ThemeCountdown, Timeline, TornCalendar } from './wrap-series'
+import { DAY_SMALL, DayGrid, DayMark, FilmStrip, freshPaintings, Struck, HabitDots, Held, HourDots, MonoCard, Painting, paintingFor, Receipt, WordBars, MonthSheet, SeriesCassette, SeriesStamp, Shelf, StampSheet, ThemeCountdown, Timeline, TornCalendar } from './wrap-series'
 
 /**
  * A week, a month or a year, wrapped: a short run of cream pages, one thing each, turning like a trailer. The lines
@@ -2092,7 +2092,11 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
           {f.period === 'year' ? <JournalDays f={f} wash={WASH.ochre} /> : <MoodDays f={f} wash={WASH.ochre} at={accent} />}
           {/* The horizon over the insights: its water flows and its sun glows (the owner, 26 Nov: "the water is not flowing
               neither is the sun glowing"). It sits under the day grid, so the left half is not bare under it (the 13 Dec walk). */}
-          {insights && <div data-wrap-journal-horizon className="mt-auto w-[82%] pt-[1.4em]">{ink(`journal:${f.from}`, 'w-full')}</div>}
+          {/* A month's calendar takes the column to its foot, so the horizon is the week's alone: under a month of
+              squares a person can read, the two cannot share the column (the owner, 16 Dec, of the squares: "could look better").
+              On the week it is a wider strip (2 to 1, not 4 to 3): the taller squares and their key take about 60 px
+              more of the column, and a page that runs past its foot shrinks all its words to fit (useFitted). */}
+          {insights && f.period === 'week' && <div data-wrap-journal-horizon className="mt-auto w-[82%] pt-[1.4em] [&_img]:aspect-[2/1]">{ink(`journal:${f.from}`, 'w-full')}</div>}
         </>,
         drawing: f.period === 'year' ? ink(`journal:${f.from}`, 'w-[80%]') : undefined,
         b: insights && read ? <div data-wrap-journal-insight className="my-auto space-y-[1.3em]">
@@ -2708,6 +2712,12 @@ function Almanac({ f, wash }: { f: Facts; wash: string }): React.JSX.Element {
   const inSpan = (day: string): boolean => day >= f.from && day <= f.to
   const year = f.period === 'year'
   const months = year ? Array.from({ length: 12 }, (_, i) => dayjs(f.from).add(i, 'month')) : [dayjs(f.from).startOf('month')]
+  const today = dayKey()
+  const bare = 'color-mix(in srgb, var(--wp-rule) 40%, transparent)'
+  // What the year's squares show, for their key: named only where the year has one.
+  const all = year ? months.flatMap((month) => Array.from({ length: month.daysInMonth() }, (_, d) => dayKey(month.date(d + 1)))) : []
+  const has = { bare: all.some((day) => day < today && !(wrote.has(day) && inSpan(day))), today: all.includes(today), ahead: all.some((day) => day > today) }
+  const square = 'block size-[0.8em] rounded-[1.5px]'
   const grid = (month: ReturnType<typeof dayjs>): React.JSX.Element => {
     const first = month.startOf('month')
     const cells: (string | null)[] = Array.from({ length: (first.day() + 6) % 7 }, () => null)
@@ -2720,7 +2730,8 @@ function Almanac({ f, wash }: { f: Facts; wash: string }): React.JSX.Element {
           {cells.map((day, i) => {
             if (!day) return <span key={i} />
             const on = wrote.has(day) && inSpan(day)
-            if (year) return <span key={day} className="aspect-square rounded-[1.5px]" style={{ background: on ? (inRun(day) ? 'var(--wp-red)' : wash) : 'color-mix(in srgb, var(--wp-rule) 40%, transparent)' }} />
+            // A day still to come is struck, never drawn as a day with nothing written; today is ringed (the 16 Dec sweep of the day squares).
+            if (year) return <span key={day} data-year-day={day} className="aspect-square rounded-[1.5px]" style={{ ...(day > today ? DAY_SMALL.ahead : { background: on ? (inRun(day) ? 'var(--wp-red)' : wash) : bare }), ...(day === today ? DAY_SMALL.today : null) }} />
             return (
               <span key={day} data-day={day} className="relative grid aspect-square place-items-center text-[0.8em] tabular-nums" style={{ color: inSpan(day) ? 'var(--wp-ink)' : 'var(--wp-rule)' }}>
                 {on && <span aria-hidden className="absolute inset-[8%] rounded-[45%_55%_50%_50%/55%_45%_55%_45%]" style={{ background: `color-mix(in srgb, ${wash} 30%, transparent)`, boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${wash} 80%, transparent)` }} />}
@@ -2736,10 +2747,18 @@ function Almanac({ f, wash }: { f: Facts; wash: string }): React.JSX.Element {
   return (
     <div data-wrap-almanac className="my-auto">
       {year ? <div className="grid grid-cols-4 gap-x-[1em] gap-y-[0.8em]">{months.map((month) => grid(month))}</div> : grid(months[0])}
-      <div className="mt-[1em] space-y-[0.15em] text-[0.8em] leading-[1.45]" style={{ color: 'var(--wp-quiet)' }}>
+      {/* The year's key shows its marks as the squares they are, each with its words, on one line that wraps: a ringed
+          dot and an underline are the month's marks, and no square of the year looked like either. */}
+      {year ? <p data-series-days-key className="m-0 mt-[1em] flex flex-wrap items-center gap-x-[1.2em] gap-y-[0.3em] text-[0.8em] leading-[1.45]" style={{ color: 'var(--wp-quiet)' }}>
+        <DayMark kind="on" words="a day you wrote on"><span className={square} style={{ background: wash }} /></DayMark>
+        {b.streak.n >= 2 && <DayMark kind="run" words={`your longest run, ${num(b.streak.n)} days`}><span className={square} style={{ background: 'var(--wp-red)' }} /></DayMark>}
+        {has.bare && <DayMark kind="bare" words="nothing written"><span className={square} style={{ background: bare }} /></DayMark>}
+        {has.today && <DayMark kind="today" words="today"><span className="grid size-[0.8em] place-items-center"><span className="block size-[0.5em] rounded-[1px]" style={DAY_SMALL.today} /></span></DayMark>}
+        {has.ahead && <DayMark kind="ahead" words="still to come"><span className={square} style={DAY_SMALL.ahead} /></DayMark>}
+      </p> : <div className="mt-[1em] space-y-[0.15em] text-[0.8em] leading-[1.45]" style={{ color: 'var(--wp-quiet)' }}>
         <p className="m-0"><span aria-hidden className="mr-[0.5em] inline-block size-[0.8em] rounded-full align-[-0.1em]" style={{ background: `color-mix(in srgb, ${wash} 45%, transparent)`, boxShadow: `inset 0 0 0 1px ${wash}` }} />A day you wrote something on.</p>
         {b.streak.n >= 2 && <p className="m-0"><span aria-hidden className="mr-[0.5em] inline-block h-[1.5px] w-[0.8em] align-middle" style={{ background: 'var(--wp-red)' }} />Your longest run, {num(b.streak.n)} days.</p>}
-      </div>
+      </div>}
     </div>
   )
 }
@@ -2848,55 +2867,57 @@ function DraftWeeks({ f }: { f: Facts }): React.JSX.Element {
 }
 
 /**
- * The journal's weather, day by day (moods over time): each day of the span one small dot, every dot the same size
- * (8 px, 3 px apart: compact dot charts; the owner, 3 Dec: "large circles are tacky"), its meaning in fill and colour
- * only: filled in the wash on a day whose words lifted ("glad", "calm"), in the quiet ink on one whose words weighed
- * ("tired", "anxious"), split on a day that held both, ringed on a day written with neither, and faint on a day not
- * written. Plain words found in the entries, counted; nothing guessed. A key under it says each mark.
+ * The journal's days as the digest's own wall calendar (wrap-series DayGrid, the days page's): how each day's words
+ * leaned, and the weather it kept (the owner, 20 Nov, moods over time; 8 Dec, the weather). The owner, 16 Dec, of
+ * small squares with the date in the middle, the weather drawn over it and the fill under it: "could look better".
+ * So each thing has its own place in the square and none touches another: the date in the top left corner, the
+ * weather in the top right, and the lean as a chip along the foot. A day not written has its date and nothing else.
+ * The key under the grid names, in words, every chip and every mark this span shows, and only those: a row for the
+ * words, a row for the weather, a row for the days.
  */
 function MoodDays({ f, wash, at }: { f: Facts; wash: string; at?: number }): React.JSX.Element {
   const moods = new Map(f.book.journal.insight.moods.map((one) => [one.day, one]))
-  // The weather the day kept, drawn small in the corner of its square (the owner, 8 Dec), where it kept one.
   const skies = new Map((f.skies ?? []).map((one) => [one.day, one.sky]))
-  const first = dayjs(f.from)
-  const days = Array.from({ length: dayjs(f.to).diff(first, 'day') + 1 }, (_, i) => dayKey(first.add(i, 'day')))
-  const lead = (first.day() + 6) % 7
   const heavy = 'color-mix(in srgb, var(--wp-ink) 62%, transparent)'
-  const markOf = (day: string): CSSProperties => {
+  // How a day's words leaned, as the chip in its square: in the key's order. `words` follow the key's "Words"; `said` stands alone.
+  const LEAN = {
+    lifts: { words: 'like “glad”', said: 'words like “glad”', fill: { background: wash } },
+    weighs: { words: 'like “tired”', said: 'words like “tired”', fill: { background: heavy } },
+    both: { words: 'both', said: 'words like “glad” and words like “tired”', fill: { background: `linear-gradient(135deg, ${wash} 50%, ${heavy} 50%)` } },
+    neither: { words: 'neither', said: 'written, with neither kind of word', fill: { boxShadow: `inset 0 0 0 1.5px ${wash}` } }
+  } as const satisfies Record<string, { words: string; said: string; fill: CSSProperties }>
+  type Lean = keyof typeof LEAN
+  const leanOf = (day: string): Lean | null => {
     const one = moods.get(day)
-    // A day not written: the same dot, faint.
-    if (!one) return { background: 'color-mix(in srgb, var(--wp-rule) 55%, transparent)' }
-    if (one.lifts && one.weighs) return { background: `linear-gradient(135deg, ${wash} 50%, ${heavy} 50%)` }
-    if (one.lifts) return { background: wash }
-    if (one.weighs) return { background: heavy }
-    return { boxShadow: `inset 0 0 0 1.5px ${wash}` }
+    return !one ? null : one.lifts && one.weighs ? 'both' : one.lifts ? 'lifts' : one.weighs ? 'weighs' : 'neither'
   }
-  const has = { lifts: [...moods.values()].some((one) => one.lifts), weighs: [...moods.values()].some((one) => one.weighs) }
+  // The key is read off the squares the grid draws (a month's whole month, a week's seven days), so it never names a mark that is not there.
+  const first = f.period === 'week' ? dayjs(f.from) : dayjs(f.from).startOf('month')
+  const days = Array.from({ length: (f.period === 'week' ? dayjs(f.to) : first.endOf('month')).diff(first, 'day') + 1 }, (_, i) => dayKey(first.add(i, 'day')))
+  const today = dayKey()
+  const leans = (Object.keys(LEAN) as Lean[]).filter((lean) => days.some((day) => leanOf(day) === lean))
+  // The weather a day kept, never a forecast: a day still to come shows none.
+  const skyOf = (day: string): DaySky['sky'] | undefined => (day > today ? undefined : skies.get(day))
+  const weather = (Object.keys(SKY_WORD) as DaySky['sky'][]).filter((sky) => days.some((day) => skyOf(day) === sky))
+  const chip = 'block h-[0.8em] w-[1.3em] rounded-[2px]'
+  const marks: [string, ReactNode][] = [
+    ...(leans.length ? [['Words', leans.map((lean) => <DayMark key={lean} kind={lean} words={LEAN[lean].words}><span className={chip} style={LEAN[lean].fill} /></DayMark>)] as [string, ReactNode]] : []),
+    ...(weather.length ? [['Weather', weather.map((sky) => <DayMark key={sky} kind={sky} words={SKY_WORD[sky]}><SkyMark sky={sky} ink="var(--wp-ink)" className="size-[1.2em]" /></DayMark>)] as [string, ReactNode]] : [])
+  ]
   return (
-    <div data-wrap-moods className="mt-[1.2em]">
-      <Label className="mb-[0.6em]">Day by day</Label>
-      {/* The month as a calendar across the column, each day its own square with its date (the owner, 3 Dec, of a grid of
-          small dots in an empty column: "waste of space"); what the day held shows in its fill, never in its size. */}
-      <div className="grid w-full max-w-[15em] grid-cols-7 gap-[0.25em]">
-        {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((one, i) => <span key={i} className="pb-[0.2em] text-center leading-none" style={{ color: 'var(--wp-quiet)', fontFamily: TYPE.label, fontWeight: 600, fontSize: 'max(0.62em, var(--wp-floor, 0px))' }}>{one}</span>)}
-        {Array.from({ length: lead }, (_, i) => <span key={`e${i}`} />)}
-        {days.map((day, i) => (
-          <motion.span key={day} title={dayFull(day)} data-mood-day={day} className="grid aspect-square place-items-center rounded-[3px] text-[0.66em] tabular-nums" style={{ ...markOf(day), position: 'relative', fontFamily: TYPE.label, color: moods.has(day) ? 'var(--wp-ink)' : 'var(--wp-quiet)' }}
-            initial={at === undefined || still() ? false : { opacity: 0 }} animate={{ opacity: 1 }}
-            transition={{ duration: 0.3, ease: EASE, delay: (at ?? 0) + 0.02 * i }}>
-            {dayjs(day).date()}
-            {skies.has(day) && <span data-wrap-sky={skies.get(day)} className="absolute top-[0.1em] right-[0.1em] grid" title={SKY_WORD[skies.get(day)!]}><SkyMark sky={skies.get(day)!} size={11} ink="var(--wp-ink)" /></span>}
-          </motion.span>
-        ))}
-      </div>
-      <div className="mt-[0.8em] flex flex-wrap gap-x-[1.1em] gap-y-[0.2em] text-[0.74em]" style={{ color: 'var(--wp-quiet)' }}>
-        {has.lifts && <span><span aria-hidden className="mr-[0.45em] inline-block size-[0.4706rem] rounded-full align-[0.02em]" style={{ background: wash }} />words like “glad”</span>}
-        {has.weighs && <span><span aria-hidden className="mr-[0.45em] inline-block size-[0.4706rem] rounded-full align-[0.02em]" style={{ background: heavy }} />words like “tired”</span>}
-        <span><span aria-hidden className="mr-[0.45em] inline-block size-[0.4706rem] rounded-full align-[0.02em]" style={{ boxShadow: `inset 0 0 0 1.5px ${wash}` }} />written, neither</span>
-        {/* Every mark on the grid is in the key: the small dots too. */}
-        {days.some((day) => !moods.has(day)) && <span><span aria-hidden className="mr-[0.45em] inline-block size-[0.4706rem] rounded-full align-[0.02em]" style={{ background: 'color-mix(in srgb, var(--wp-rule) 55%, transparent)' }} />not written</span>}
-        {skies.size > 0 && <span className="inline-flex items-center gap-[0.35em]"><SkyMark sky="sun" size={11} ink="var(--wp-ink)" />the day’s weather</span>}
-      </div>
+    <div data-wrap-moods className="mt-[1.2em] max-w-[26em]">
+      <Label className="mb-[0.7em]">Day by day</Label>
+      <DayGrid from={f.from} to={f.to} period={f.period} at={at} bare="not written" marks={marks} day={(day) => {
+        const lean = leanOf(day)
+        const sky = skyOf(day)
+        return {
+          on: !!lean, 'data-mood-day': day, 'data-mood-lean': lean ?? undefined,
+          held: <>
+            {sky && <span data-wrap-sky={sky} className="absolute top-[0.3em] right-[0.35em] grid" title={SKY_WORD[sky]}><SkyMark sky={sky} ink="var(--wp-ink)" className="size-[0.95em]" /></span>}
+            {lean && <span data-mood-fill className="absolute inset-x-[0.35em] top-[1.7em] bottom-[0.35em] rounded-[2px]" style={LEAN[lean].fill} title={`${dayFull(day)}: ${LEAN[lean].said}`} />}
+          </>
+        }
+      }} />
     </div>
   )
 }
@@ -2906,23 +2927,36 @@ function JournalDays({ f, wash }: { f: Facts; wash: string }): React.JSX.Element
   const wrote = new Set(f.book.journal.written)
   const year = f.period === 'year'
   const months = year ? Array.from({ length: 12 }, (_, i) => dayjs(f.from).add(i, 'month')) : [dayjs(f.from)]
+  const today = dayKey()
+  const daysOf = (month: ReturnType<typeof dayjs>): string[] => Array.from({ length: f.period === 'week' ? 7 : month.daysInMonth() }, (_, d) => dayKey(f.period === 'week' ? dayjs(f.from).add(d, 'day') : month.date(d + 1)))
+  const all = months.flatMap(daysOf)
+  const outline: CSSProperties = { boxShadow: 'inset 0 0 0 1px color-mix(in srgb, var(--wp-rule) 80%, transparent)' }
+  const square = 'block size-[0.8em] rounded-[1.5px]'
   return (
     <div className="mt-[1.4em]">
       <Label className="mb-[0.6em]">The days you wrote in it</Label>
       <div data-wrap-journal-days className="grid gap-[0.28em]" style={{ gridTemplateColumns: year ? 'auto 1fr' : '1fr' }}>
         {months.map((month) => {
-          const days = Array.from({ length: f.period === 'week' ? 7 : month.daysInMonth() }, (_, d) => dayKey(f.period === 'week' ? dayjs(f.from).add(d, 'day') : month.date(d + 1)))
+          const days = daysOf(month)
           return (
             <div key={month.format('YYYY-MM')} className="contents">
               {year && <span className="pr-[0.4em] leading-[0.8em]" style={{ color: 'var(--wp-quiet)', fontSize: 'max(0.66em, var(--wp-floor, 0px))' }}>{month.format('MMM')}</span>}
               <span className="flex flex-wrap gap-[0.16em]">
-                {days.map((day) => <span key={day} title={dayFull(day)} className="size-[0.62em] shrink-0 rounded-[1.5px]" style={wrote.has(day) ? { background: wash } : { boxShadow: 'inset 0 0 0 1px color-mix(in srgb, var(--wp-rule) 80%, transparent)' }} />)}
+                {/* A day still to come is struck, never the outline of a day not written; today is ringed (the 16 Dec sweep of the day squares). */}
+                {days.map((day) => <span key={day} title={dayFull(day)} data-year-day={day} className="size-[0.62em] shrink-0 rounded-[1.5px]" style={{ ...(day > today ? DAY_SMALL.ahead : wrote.has(day) ? { background: wash } : outline), ...(day === today ? DAY_SMALL.today : null) }} />)}
               </span>
             </div>
           )
         })}
       </div>
       {!year && <p className="m-0 mt-[0.4em] flex justify-between" style={{ color: 'var(--wp-quiet)', fontSize: 'max(0.66em, var(--wp-floor, 0px))' }}><span>{dayjs(f.from).format('D MMM')}</span><span>{dayjs(f.to).format('D MMM')}</span></p>}
+      {/* Every square on show, said in words: only the ones this span has. */}
+      <p data-series-days-key className="m-0 mt-[0.7em] flex flex-wrap items-center gap-x-[1.2em] gap-y-[0.3em] text-[0.74em] leading-[1.3]" style={{ color: 'var(--wp-quiet)' }}>
+        {all.some((day) => wrote.has(day) && day <= today) && <DayMark kind="on" words="written"><span className={square} style={{ background: wash }} /></DayMark>}
+        {all.some((day) => day < today && !wrote.has(day)) && <DayMark kind="bare" words="not written"><span className={square} style={outline} /></DayMark>}
+        {all.includes(today) && <DayMark kind="today" words="today"><span className="grid size-[0.8em] place-items-center"><span className="block size-[0.5em] rounded-[1px]" style={DAY_SMALL.today} /></span></DayMark>}
+        {all.some((day) => day > today) && <DayMark kind="ahead" words="still to come"><span className={square} style={DAY_SMALL.ahead} /></DayMark>}
+      </p>
     </div>
   )
 }
