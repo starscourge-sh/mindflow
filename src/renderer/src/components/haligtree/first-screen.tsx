@@ -4,6 +4,7 @@ import type { EditorView } from "@tiptap/pm/view"
 import { PLACED, placeToOpen } from "@/lib/note-place"
 import { headingPending } from "@/extensions/note-link"
 import { markRoom } from "@/extensions/block-room"
+import { markCredits } from "@/extensions/quote-credit"
 import { countsFrom, labelMarks, lineNumbersShown, linesRoomOf, newMark, rowsOfElement, setMarks } from "@/extensions/line-numbers"
 import { TocRail, useRailOn, useRailStays } from "@/components/toc/toc-rail"
 import { WORDS_A_MINUTE, leaveStanding, railFoot, railRoom, storedHeadings, type Stood } from "@/components/toc/rail-first"
@@ -425,6 +426,8 @@ export function FirstScreen({ doc, documentId, wrapperClass, contentClass, style
     }
     if (!kept) {
       markRoom(holder)
+      // Each quote's credit, as quote-credit.ts marks it: a line's height hangs on it, so before the rows are read.
+      markCredits(holder)
       // The block under the strip, as block-room.ts `under` marks it.
       holder.querySelector(":scope > .mf-property-holder + *")?.classList.add("mf-under-widget")
       if (lines) makeRoom(layer, wrapper.current, holder)

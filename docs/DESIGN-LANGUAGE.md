@@ -189,6 +189,22 @@ screen in the app, use its parts, and add the new part here in the same change.
   show a kind icon, the title, at most two tags then "+N", and the kind word at the right. Rows of one kind are one height.
 - Left edge: every block on a page starts on the one left edge, hover or not, and matches every other page within 2px.
 
+### A quote in a note (`components/tiptap-node/blockquote-node/blockquote-node.scss`, `extensions/quote-credit.ts`)
+- Someone else's words are in another voice than the person's own: the display face (`--mf-display`) in italic, weight
+  380, at 1.15em of the writing round it, line height 1.45, in full ink. Never the note's own face slanted, never muted.
+- An opening mark (“, the display face at 3.1em) in the quote's ink (`--mf-quote-ink`, the theme's green) stands on the
+  page's left edge; a 1px stem of the same ink at 45% runs from under it to the quote's foot. The words stand 2.1em in.
+  A quote of one line has the mark alone. A quote inside a quote has a stem and no second mark. Never a plain bar.
+- The line that says who said it is the credit: back in the note's own upright face at 0.7em of the quote (about
+  `text-control`), weight 500, `--mf-muted-strong`, 0.85em under the words, after a drawn rule 1.5em long in the quote's
+  ink (no rule when the line opens with a dash of its own). The app's own caption of where a copy came from
+  (`data-said-from`) and a web page's `<cite>` are set the same, in `--muted-foreground`.
+- Which line is the credit is told from its words (`lib/quote-credit.ts`, `test/quote-credit.test.ts`): the last line of
+  two or more, a name or a title and not a sentence, or any line that opens with a dash. A line being written is not
+  turned into a credit under the caret: it is set as the caret leaves it, with a 0.22s fade. A full stop at its end
+  makes it a line of the quote again.
+- Don't: put a quote in a box or a tinted panel, or set it in the note's own face slanted.
+
 ## What to check before a new screen is called done
 
 1. A part of this file exists for each thing you drew, and you used it, not a copy.
