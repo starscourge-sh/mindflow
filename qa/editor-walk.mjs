@@ -689,12 +689,12 @@ try {
     const open = await lineTops()
     const inIt = (await noteState()).inNote
     await shot(`margin-still-${name}-1-open`)
-    await type('beside it'); await h.keyboard.press('Enter'); await wait(500)
+    await type(`beside the ${name}`); await h.keyboard.press('Enter'); await wait(500)
     const after = await lineTops()
     const keptAs = (await noteState()).notes
     await shot(`margin-still-${name}-2-kept`)
     check(`margin: a note opened beside a ${name}, written and kept: no line of the page moves by more than 1px`,
-      inIt && keptAs.includes('beside it') && was.length === open.length && was.length === after.length && !movedBy(was, open).length && !movedBy(was, after).length,
+      inIt && keptAs.includes(`beside the ${name}`) && was.length === open.length && was.length === after.length && !movedBy(was, open).length && !movedBy(was, after).length,
       JSON.stringify({ inNote: inIt, kept: keptAs, movedOpen: movedBy(was, open), movedKept: movedBy(was, after), lines: was.length }))
   }
 
@@ -732,6 +732,29 @@ try {
   check('margin: ↵ inside a noted line leaves the note with the first half alone; ↵ at the very start of a noted line takes the note down with its words',
     cut.map((one) => one.join('=')).join('|') === 'Margin walk=|First thought.=from Seneca\ncheck the date|Second thought.=|After them.=' && pushed.map((one) => one.join('=')).join('|') === 'Margin walk=|=|First thought.=from Seneca\ncheck the date|Second thought.=|After them.=',
     JSON.stringify({ cut, pushed }))
+
+  // A list: the pointer beside its third item says a note can be written there, and a click writes it for that item,
+  // level with it in the margin's one column. A list took one note, drawn beside its first item wherever it was clicked.
+  await setDoc([p('Margin walk'), { type: 'bulletList', content: ['Bread', 'Olives', 'Cheese', 'Figs', 'Wine'].map((words) => ({ type: 'listItem', content: [p(words)] })) }, p('After the list.')])
+  const third = await h.evaluate((sel) => { const list = document.querySelector(`${sel} > ul`); const r = list.children[2].getBoundingClientRect(); return { left: list.getBoundingClientRect().left, top: r.top, height: r.height } }, sel)
+  await h.mouse.move(third.left - 140, third.top + third.height / 2); await wait(400)
+  const listCue = (await marginRead()).cue
+  await shot('margin-list-1-hint')
+  await h.mouse.click(third.left - 140, third.top + third.height / 2); await wait(500)
+  await type('the good kind'); await wait(150)
+  await shot('margin-list-2-writing')
+  await h.keyboard.press('Enter'); await wait(500)
+  const listed = await h.evaluate((sel) => {
+    const ed = document.querySelector(sel)
+    const items = []
+    ed.editor.state.doc.child(1).forEach((item) => items.push(item.attrs.margin ?? null))
+    const r = ed.querySelector('[data-margin-note] .mf-margin-text')?.getBoundingClientRect()
+    return { items, list: ed.editor.state.doc.child(1).attrs.margin ?? null, note: r ? { top: Math.round(r.top), right: Math.round(r.right) } : null, tops: [...ed.querySelectorAll(':scope > ul > li')].map((one) => Math.round(one.getBoundingClientRect().top)), caret: ed.editor.state.selection.$from.parent.textContent }
+  }, sel)
+  await shot('margin-list-3-kept')
+  check('margin: the pointer beside a list’s third item offers a note there, and a click writes it for that item: level with the third item (within 6px), in the hint’s own column and not set in by the list (within 12px), the caret back in that item',
+    !!listCue && Math.abs(listCue.top - third.top) <= 6 && listed.items.map((one) => one ?? '').join('|') === '||the good kind||' && listed.list === null && !!listed.note && Math.abs(listed.note.top - listed.tops[2]) <= 6 && Math.abs(listed.note.right - listCue.right) <= 12 && listed.caret === 'Cheese',
+    JSON.stringify({ cue: listCue, third, listed }))
 
   // The Vim user (the owner, 16 Dec: "also dont know why vim does not work there", a note reading "hey jdueajjk": every
   // key after "hey" was typed as a letter). “Vim keys” turned on in Settings, as a person does.

@@ -12,9 +12,9 @@ import { openWordsField, type WordsField } from "./words-field"
 /**
  * Notes of your own in the page's margin, as written beside a commonplace book's lines (item 109). A note is an
  * attribute of its block, so it goes where the block goes: dragged, copied, folded or pushed down by what is written
- * above it. A note is asked for beside a top-level block that is one box of words (a quote, a list, a heading, a
- * line); wherever a block carrying one ends up (a noted line turned into a list, a quote, a callout), it is still drawn,
- * and `rescued` keeps it with its words through joins and splits.
+ * above it. A note is asked for beside a top-level block that is one box of words (a quote, a heading, a line) or
+ * beside one item of a list, at any depth; wherever a block carrying one ends up (a noted line turned into a list, a
+ * quote, a callout), it is still drawn, and `rescued` keeps it with its words through joins and splits.
  * A note stands in the room already beside the page's column where the window has it (page-looks.css), level with
  * its block's first line; with the “Margin” look on, in the column that look draws; on a page with neither, it is a
  * small mark by its block, opened on a click. Asking for a note never turns a look on: the page stays where it is
@@ -22,8 +22,11 @@ import { openWordsField, type WordsField } from "./words-field"
  * At rest a note is plain words; entered, it is written in the app's one editor (words-field.ts), Vim and all.
  */
 const MARGINABLE = ["paragraph", "heading", "blockquote", "bulletList", "orderedList", "taskList"]
+const LISTS = ["bulletList", "orderedList", "taskList"]
+/** A list's items carry notes of their own, at any depth: a note stands beside the item you clicked beside, not the list's first. */
+const ITEMS = ["listItem", "taskItem"]
 /** Every kind that can hold a note. Wherever a block holding one ends up, its note is drawn. */
-const NOTED = new Set(MARGINABLE)
+const NOTED = new Set([...MARGINABLE, ...ITEMS])
 
 /** `visit` counts the times a note was entered, so the view knows a new one from the same one still open. */
 type State = { editing: number | null; visit: number; set: DecorationSet; count: number }
@@ -82,9 +85,9 @@ export function startMarginNote(editor: Editor, pos: number): void {
 /**
  * What a note asked for at `pos` is written beside. A note already standing beside that line is the one gone into: the
  * line's own, or that of a block the line opens (a noted list's first item; a noted line since put in a list, a quote
- * or a callout), so two notes are never asked for at one level. Else the top-level block, where that is one box of
- * words. Null beside anything else (a picture, a table, code, a callout, columns): nothing is offered there, by the
- * hint, a click or a key.
+ * or a callout), so two notes are never asked for at one level. Else the list item there (the innermost, at any
+ * depth), else the top-level block, where that is one box of words. Null beside anything else (a picture, a table,
+ * code, a callout, columns): nothing is offered there, by the hint, a click or a key.
  */
 export function marginTarget(state: EditorState, pos: number): { pos: number; text: string | null } | null {
   const $pos = state.doc.resolve(Math.min(Math.max(pos, 0), state.doc.content.size))
@@ -96,6 +99,10 @@ export function marginTarget(state: EditorState, pos: number): { pos: number; te
     opens = $pos.index(depth - 1) === 0
   }
   if (!MARGINABLE.includes($pos.node(1).type.name)) return null
+  for (let depth = $pos.depth; depth > 1; depth -= 1) {
+    const node = $pos.node(depth)
+    if (ITEMS.includes(node.type.name)) return { pos: $pos.before(depth), text: (node.attrs.margin as string | null) ?? null }
+  }
   return { pos: $pos.before(1), text: ($pos.node(1).attrs.margin as string | null) ?? null }
 }
 
@@ -249,7 +256,15 @@ function inMargin(view: EditorView, event: MouseEvent): { pos: number; text: str
   const style = getComputedStyle(view.dom)
   const words = view.dom.getBoundingClientRect().left + parseFloat(style.paddingLeft)
   const found = view.posAtCoords({ left: words + 2, top: event.clientY })
-  const target = found ? marginTarget(view.state, found.pos) : null
+  let target = found ? marginTarget(view.state, found.pos) : null
+  const list = target ? view.state.doc.nodeAt(target.pos) : null
+  // Between two items, or on a bullet, the list itself is found: the item level with the pointer is read at the
+  // words' far edge, which every item's line reaches.
+  if (target && list && LISTS.includes(list.type.name)) {
+    const far = view.posAtCoords({ left: view.dom.getBoundingClientRect().right - parseFloat(style.paddingRight) - 2, top: event.clientY })
+    const item = far ? marginTarget(view.state, far.pos) : null
+    if (item && item.pos > target.pos && item.pos < target.pos + list.nodeSize) target = item
+  }
   return target && !overMargin(view, target.pos) ? target : null
 }
 
