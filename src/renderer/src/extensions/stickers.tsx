@@ -2,7 +2,7 @@ import { Extension, type Editor } from "@tiptap/core"
 import type { Node as PMNode } from "@tiptap/pm/model"
 import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/pm/state"
 import { AttrStep } from "@tiptap/pm/transform"
-import { closeHistory } from "@tiptap/pm/history"
+import { closeHistory, redoDepth, redoNoScroll, undoDepth, undoNoScroll } from "@tiptap/pm/history"
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view"
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { flushSync } from "react-dom"
@@ -18,7 +18,8 @@ import { chime } from "@/lib/sound"
 import { host } from "@/lib/host"
 import { pickFiles } from "@/lib/pick-files"
 import { haligtree } from "@/lib/haligtree"
-import { SETTLE, motionOff } from "@/lib/motion"
+import { SETTLE, motionOff, still } from "@/lib/motion"
+import "@/lib/carry-cursor"
 import "@/components/haligtree/stickers.css"
 
 /**
@@ -200,6 +201,70 @@ function remove(view: EditorView, id: string): void {
 const undoIn = (view: EditorView): void => {
   const editor = liveOf(view)?.editor
   if (editor) (editor.commands.undo(), chime("undo"))
+}
+
+// --- Carried to the note in another pane ---------------------------------------------------------------------------
+
+/** Every note open now that can hold stickers: one in another pane can take one carried over to it. */
+const notes = new Set<EditorView>()
+
+/**
+ * The note in another pane under the pointer, as a picture carried between splits lands in the note it is let go over
+ * (the owner, 16 Dec: "drag an drop stickers like i can normal images, moving or even opt+move, from one split to
+ * another"). Over its own pane, none: it is carried in its own note as ever.
+ */
+function noteInOtherPane(from: EditorView, x: number, y: number): EditorView | null {
+  const home = from.dom.closest("[data-pane]")
+  const under = document.elementsFromPoint(x, y).find((one) => !one.closest(".hg-sticker, [data-sticker-flight]"))
+  const pane = under?.closest("[data-pane]")
+  if (!under || !pane || pane === home) return null
+  const open = [...notes].filter((view) => view !== from && !view.isDestroyed && view.editable && pane.contains(view.dom) && view.dom.getBoundingClientRect().width > 0)
+  // The note right under it, else the pane's page (the margin beside its words is still its page).
+  const words = under.closest(".ProseMirror")
+  const area = (view: EditorView): number => ((box) => box.width * box.height)(view.dom.getBoundingClientRect())
+  return open.find((view) => view.dom === words) ?? open.sort((a, b) => area(b) - area(a))[0] ?? null
+}
+
+/**
+ * A sticker moved from one note to another is two steps, one in each note's own history. ⌘Z in either takes the whole
+ * move back: the other note undoes its half too, while that half is still its newest step; if more was done there
+ * since, the sticker is put right there as a step of its own. ⌘⇧Z the same way. Never a sticker in both notes, or in
+ * neither. An ⌥-drag changes only the note it lands in, so it needs none of this.
+ */
+type Crossing = { ends: [{ view: EditorView; id: string; pos: number; sticker: Sticker }, { view: EditorView; id: string; pos: number; sticker: Sticker }]; depths: Map<EditorView, number> }
+const crossings = new Set<Crossing>()
+
+function echo(view: EditorView, redo: boolean): void {
+  for (const one of [...crossings]) {
+    const mine = one.ends.findIndex((end) => end.view === view)
+    if (mine < 0) continue
+    const other = one.ends[1 - mine]
+    if (other.view.isDestroyed || view.isDestroyed) {
+      crossings.delete(one)
+      continue
+    }
+    const has = one.ends.map((end) => !!liveOf(end.view)?.stickers.has(end.id))
+    // Still in exactly one of the two: whole.
+    if (has[0] !== has[1]) continue
+    const depth = one.depths.get(other.view) ?? -1
+    const { state } = other.view
+    const dispatch = other.view.dispatch.bind(other.view)
+    if (!redo && undoDepth(state) === depth) undoNoScroll(state, dispatch)
+    else if (redo && undoDepth(state) === depth - 1 && redoDepth(state) > 0) redoNoScroll(state, dispatch)
+    else {
+      // More was done in the other note since: put it right there, as a step of its own, and forget the pair.
+      crossings.delete(one)
+      if (has[0]) remove(other.view, other.id)
+      else {
+        const to = hostNear(state.doc, Math.min(other.pos, state.doc.content.size))
+        if (to == null) continue
+        const tr = closeHistory(state.tr)
+        setOn(tr, to, [...listOf(state.doc.nodeAt(to)), other.sticker])
+        arriving.set(other.sticker.id, "dropped")
+        other.view.dispatch(tr.setMeta(KEY, "edit"))
+      }
+    }
+  }
 }
 
 /** Peeled off: it lifts from a corner and is gone, with Undo. */
@@ -605,7 +670,12 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
 
   const editable = view.editable
 
-  /** Carried by the pointer: lifts on the first few pixels, leans with the drag's speed, settles where it is let go. */
+  /**
+   * Carried by the pointer: lifts on the first few pixels, leans with the drag's speed, settles where it is let go.
+   * Carried out of its own pane it flies over the window, the same lifted cut-out (`flight`), never clipped by its
+   * pane's edge; over the note in another pane it is where it will land there, and let go it is stuck on that note
+   * (⌥ held: a copy, the first staying). Esc, or let go over no note, it glides back home and settles.
+   */
   const grab = (event: React.PointerEvent): void => {
     if (event.button !== 0 || !editable) return
     event.preventDefault()
@@ -622,12 +692,38 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
     let copying = false
     let stand: HTMLElement | null = null
     const stopCopyLook = copyLook(element, event.altKey)
+    // Out of its own pane: the cut-out flying over the window, from where it was lifted; `over`, the other note under it.
+    let base: DOMRect | null = null
+    let flight: HTMLElement | null = null
+    let over: EditorView | null = null
+    const home = view.dom.closest("[data-pane]")
+    const fly = (on: boolean): void => {
+      if (on === !!flight) return
+      if (on && base) {
+        flight = element.cloneNode(true) as HTMLElement
+        flight.querySelectorAll(".hg-sticker-size, .hg-sticker-turn").forEach((one) => one.remove())
+        flight.removeAttribute("data-sticker")
+        flight.dataset.stickerFlight = ""
+        flight.setAttribute("aria-hidden", "true")
+        Object.assign(flight.style, { position: "fixed", left: `${base.left}px`, top: `${base.top}px`, zIndex: "70", pointerEvents: "none", margin: "0" })
+        document.body.append(flight)
+        // Swapped in the same frame: the one in its pane hides as the one over the window shows, never two, never none.
+        element.style.visibility = "hidden"
+        document.documentElement.dataset.dragging = ""
+      } else if (!on && flight) {
+        flight.remove()
+        flight = null
+        element.style.visibility = ""
+        delete document.documentElement.dataset.dragging
+      }
+    }
     const move = (now: PointerEvent): void => {
       const dx = now.clientX - start.x
       const dy = now.clientY - start.y
       if (!moved && Math.hypot(dx, dy) < 3) return
       if (!moved) {
         moved = true
+        base = element.getBoundingClientRect()
         copying = now.altKey
         if (copying) {
           stand = element.cloneNode(true) as HTMLElement
@@ -644,8 +740,16 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
       const speed = (now.clientX - last.x) / Math.max(8, t - last.t)
       last = { x: now.clientX, t }
       lean += (Math.max(-9, Math.min(9, speed * 7)) - lean) * 0.25
+      over = noteInOtherPane(view, now.clientX, now.clientY)
+      const pane = home?.getBoundingClientRect()
+      const outside = !!pane && (now.clientX < pane.left || now.clientX > pane.right || now.clientY < pane.top || now.clientY > pane.bottom)
+      fly(!!over || outside)
       element.style.translate = `${dx}px ${dy}px`
       inner.style.setProperty("--lean", `${lean.toFixed(2)}deg`)
+      if (flight) {
+        flight.style.translate = `${dx}px ${dy}px`
+        flight.querySelector<HTMLElement>(".hg-sticker-body")?.style.setProperty("--lean", `${lean.toFixed(2)}deg`)
+      }
     }
     const stop = (): void => {
       window.removeEventListener("pointermove", move)
@@ -654,20 +758,74 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
       window.removeEventListener("keydown", keydown, true)
       stopCopyLook()
     }
-    // Esc mid-drag puts it back and keeps nothing: no copy, no move, no step to undo.
+    /** Put back, keeping nothing (no copy, no move, no step to undo): it glides home from where it is, then settles. */
+    const goHome = (): void => {
+      inner.style.setProperty("--lean", "0deg")
+      const seen = flight ?? element
+      const from = seen.style.translate
+      const settle = (): void => {
+        fly(false)
+        element.style.translate = ""
+        delete element.dataset.held
+        stand?.remove()
+      }
+      if (still() || !from) return settle()
+      flight?.querySelector<HTMLElement>(".hg-sticker-body")?.style.setProperty("--lean", "0deg")
+      seen.style.translate = ""
+      if (flight) element.style.translate = ""
+      void seen.animate([{ translate: from }, { translate: "0px 0px" }], { duration: SETTLE.duration, easing: SETTLE.easing }).finished.catch(() => undefined).then(settle)
+    }
     const keydown = (key: KeyboardEvent): void => {
       if (key.key !== "Escape" || !moved) return
       key.preventDefault()
       key.stopPropagation()
       stop()
-      inner.style.setProperty("--lean", "0deg")
+      goHome()
+    }
+    /** Let go over the note in another pane: stuck on it where it was let go, one step there (and one here, for a move). */
+    const landIn = (target: EditorView): void => {
+      const here = liveOf(view)?.stickers.get(id)
+      const seen = flight
+      if (!here || !seen) return goHome()
+      const box = seen.getBoundingClientRect()
+      const centre = { left: box.left + box.width / 2, top: box.top + box.height / 2 }
+      const page = target.dom.getBoundingClientRect()
+      const found = target.posAtCoords(centre) ?? target.posAtCoords({ left: Math.min(Math.max(centre.left, page.left + 8), page.right - 8), top: Math.min(Math.max(centre.top, page.top + 4), page.bottom - 4) })
+      const to = hostNear(target.state.doc, found?.pos ?? (centre.top < page.top ? 0 : target.state.doc.content.size))
+      const line = to == null ? null : (target.nodeDOM(to) as HTMLElement | null)
+      if (to == null || !line) return goHome()
+      const lineBox = line.getBoundingClientRect()
+      const x = Math.round(Math.max(page.left - lineBox.left - box.width * 0.4, Math.min(box.left - lineBox.left, page.right - lineBox.left - box.width * 0.6)))
+      const y = Math.round(box.top - lineBox.top)
+      const top = Math.max(0, ...[...(liveOf(target)?.stickers.values() ?? [])].map((one) => one.sticker.z))
+      const landed: Sticker = { ...here.sticker, id: newId(), x, y, z: top + 1 }
+      const tr = closeHistory(target.state.tr)
+      setOn(tr, to, [...listOf(target.state.doc.nodeAt(to)), landed])
+      // Drawn there at once, lifted, as it was in the hand; it settles there with the spring.
+      arriving.set(landed.id, "dropped")
+      target.dispatch(tr.setMeta(KEY, "edit"))
+      // Its first place, in the same frame: a move takes it off; a copy leaves it standing, as the stand-in showed.
+      fly(false)
       element.style.translate = ""
+      inner.style.setProperty("--lean", "0deg")
       delete element.dataset.held
       stand?.remove()
+      if (!copying) remove(view, id)
+      // Kept inside the note's page, it glides from where it was let go to there.
+      const drawn = target.dom.querySelector<HTMLElement>(`[data-sticker="${landed.id}"]`)
+      const now = drawn?.getBoundingClientRect()
+      if (drawn && now && !still() && Math.hypot(box.left - now.left, box.top - now.top) > 0.5)
+        drawn.animate([{ translate: `${box.left - now.left}px ${box.top - now.top}px` }, { translate: "0px 0px" }], { duration: SETTLE.duration, easing: SETTLE.easing })
+      if (!copying) crossings.add({ ends: [{ view, id, pos: here.pos, sticker: here.sticker }, { view: target, id: landed.id, pos: to, sticker: landed }], depths: new Map([[view, undoDepth(view.state)], [target, undoDepth(target.state)]]) })
+      setPicked({ view: target, id: landed.id })
+      chime(copying ? "stick" : "settled")
     }
     const up = (now: PointerEvent): void => {
       stop()
       if (!moved) return
+      if (over) return landIn(over)
+      // Out of its pane over no note: nowhere to stick it, so home.
+      if (flight) return goHome()
       inner.style.setProperty("--lean", "0deg")
       const box = element.getBoundingClientRect()
       const centre = { left: box.left + box.width / 2, top: box.top + box.height / 2 }
@@ -679,7 +837,7 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
       const live = liveOf(view)
       const to = hostNear(view.state.doc, found?.pos ?? live?.stickers.get(id)?.pos ?? 0)
       const line = to == null ? null : (view.nodeDOM(to) as HTMLElement | null)
-      if (to == null || !line) return void (element.style.translate = "", delete element.dataset.held, stand?.remove())
+      if (to == null || !line) return goHome()
       const lineBox = line.getBoundingClientRect()
       const x = Math.round(Math.max(page.left - lineBox.left - box.width * 0.4, Math.min(box.left - lineBox.left, page.right - lineBox.left - box.width * 0.6)))
       const y = Math.round(box.top - lineBox.top)
@@ -913,6 +1071,10 @@ export const Stickers = Extension.create({
         props: { decorations: (state) => KEY.getState(state) },
         // A line taken away (deleted, cut, joined into the one above) hands its stickers to the nearest line left: never lost.
         appendTransaction: (trs: readonly Transaction[], before: EditorState, after: EditorState) => {
+          // ⌘Z or ⌘⇧Z here, with a sticker moved to or from another note: that note follows once this one has (echo).
+          const told = crossings.size ? (trs.find((tr) => tr.getMeta("history$"))?.getMeta("history$") as { redo?: boolean } | undefined) : undefined
+          const here = told && viewOf(editor)
+          if (told && here) queueMicrotask(() => echo(here, !!told.redo))
           if (!trs.some((tr) => tr.docChanged) || trs.some((tr) => tr.getMeta(KEY) || tr.steps.some((step) => step instanceof AttrStep && (step as unknown as { attr: string }).attr === "stickers"))) return null
           const had = viewOf(editor) && liveOf(viewOf(editor)!)?.stickers
           if (!had?.size) return null
@@ -931,6 +1093,7 @@ export const Stickers = Extension.create({
         view: (view) => {
           const live: Live = { stickers: new Map(), doc: null, listeners: new Set(), view, editor }
           lives.set(view, live)
+          notes.add(view)
           const stopDrift = drift(view)
           return {
             update: (now, was) => {
@@ -940,6 +1103,8 @@ export const Stickers = Extension.create({
             destroy: () => {
               stopDrift()
               lives.delete(view)
+              notes.delete(view)
+              for (const one of crossings) if (one.ends.some((end) => end.view === view)) crossings.delete(one)
               if (picked?.view === view) setPicked(null)
             }
           }

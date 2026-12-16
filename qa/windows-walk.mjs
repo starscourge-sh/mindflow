@@ -15,6 +15,8 @@
 //   ⌘K "Gallery wall": the book's pictures in frames; Esc. ⌘K "define serendipity": the WordNet sheet's senses; Esc.
 //   ⌘\ splits the main window; the right side's only tab dragged onto the left side's tabs: the split closes at once and
 //   the side left glides out to the whole page, no room left standing empty (the owner, 13 Dec).
+//   A sticker carried from the note on one side to the note on the other lands there and leaves the first; ⌘Z takes
+//   the whole move back; with ⌥ held it is copied, the first staying (the owner, 16 Dec).
 // Everything set up through the screen (tests-set-up-like-a-person); each seam is named where it is used. Each window
 // that is not the main one is pictured into QA_SHOTS (the 2-second frames show only the main window).
 //   qa/run-one.sh out-x windows-walk
@@ -491,6 +493,75 @@ try {
       check('a tab flicked down onto the page shows the edges\' cards, no outlined half, and let go on "Open on the right" opens there',
         seen.cards.includes('Open on the left') && seen.cards.includes('Open on the right') && seen.outlined === 0 && after.length === 2 && after[1].tabs.length === 1, JSON.stringify({ seen, after }))
     }
+  }
+
+  // ── A sticker carried from one side of the split to the other ──
+  // The owner (16 Dec), with "Mnemosyne's problem" on the left and "What The Matrix gets right about choosing" on the
+  // right: "would be supper cool if i could drag an drop stickers like i can normal images, moving or even opt+move,
+  // from one split to another". Each note opened as a person does, its side's tab clicked and the note found by ⌘K.
+  // The marble head carried over to the right note's words and let go: it is stuck there where it was let go, and gone
+  // from the left. ⌘Z puts it back on the left and takes it off the right, the whole move at once. Carried again with
+  // ⌥ held: a copy lands on the right and the one on the left stays.
+  {
+    await mainUp()
+    await h.keyboard.press('Escape')
+    if ((await panes()).length < 2) (await h.keyboard.press('Meta+Backslash'), await until(async () => (await panes()).length === 2))
+    const openIn = async (side, words, title, text) => {
+      await h.locator('[data-split-area] [data-pane]').nth(side).locator('[data-tab]').first().click().catch(() => {})
+      await wait(400)
+      await h.keyboard.press('Meta+k'); await wait(500); await h.keyboard.type(words, { delay: 20 }); await wait(900)
+      const row = h.locator('div[aria-label="Search"] button[data-row]', { hasText: title }).first()
+      if (await row.count()) await row.click(); else await h.keyboard.press('Escape')
+      return until(() => h.evaluate(({ side, text }) => [...(document.querySelectorAll('[data-split-area] [data-pane]')[side]?.querySelectorAll('.tiptap.ProseMirror.haligtree-editor') ?? [])].some((one) => one.checkVisibility() && one.textContent.includes(text)), { side, text }), 12000)
+    }
+    const leftOpen = await openIn(0, 'Mnemosyne', /Mnemosyne.s problem/, 'Pieria')
+    const rightOpen = await openIn(1, 'Matrix gets right', /What The Matrix gets right/, 'Morpheus')
+    await wait(1200)
+    // Each side's own note, and the stickers stuck on it.
+    const sides = () => h.evaluate(() => {
+      const all = [...document.querySelectorAll('[data-split-area] [data-pane]')]
+      const note = (pane, text) => [...(pane?.querySelectorAll('.tiptap.ProseMirror.haligtree-editor') ?? [])].find((one) => one.checkVisibility() && one.textContent.includes(text))
+      const of = (one) => [...(one?.querySelectorAll('.hg-sticker[data-sticker]') ?? [])].map((s) => { const b = s.getBoundingClientRect(); return { src: s.querySelector('img')?.getAttribute('src') ?? '', x: Math.round(b.left + b.width / 2), y: Math.round(b.top + b.height / 2) } })
+      return { left: of(note(all[0], 'Pieria')), right: of(note(all[1], 'Morpheus')) }
+    })
+    const before = await sides()
+    check('the split holds “Mnemosyne’s problem” on the left, with its stickers, and “What The Matrix gets right about choosing” on the right',
+      leftOpen && rightOpen && before.left.length >= 1, JSON.stringify({ leftOpen, rightOpen, before }))
+    /** The left note's first sticker carried by the mouse to the right note's words and let go there; ⌥ held, `copy`. */
+    const carry = async (copy) => {
+      const sticker = h.locator('[data-split-area] [data-pane]').nth(0).locator('.tiptap.ProseMirror.haligtree-editor .hg-sticker[data-sticker]').first()
+      await sticker.scrollIntoViewIfNeeded().catch(() => {})
+      const from = await sticker.boundingBox()
+      const onto = await h.locator('[data-split-area] [data-pane]').nth(1).locator('.tiptap.ProseMirror.haligtree-editor p', { hasText: 'Morpheus holds out' }).first().boundingBox()
+      if (!from || !onto) return { from, onto }
+      const start = { x: from.x + from.width / 2, y: from.y + from.height / 2 }
+      const to = { x: onto.x + onto.width / 2, y: onto.y + onto.height / 2 }
+      if (copy) await h.keyboard.down('Alt')
+      await h.mouse.move(start.x, start.y); await h.mouse.down()
+      for (let i = 1; i <= 16; i++) (await h.mouse.move(start.x + ((to.x - start.x) * i) / 16, start.y + ((to.y - start.y) * i) / 16), await wait(30))
+      await wait(200)
+      // Over the other side, mid-carry: the cut-out flies over the window under the pointer, not clipped inside its own side.
+      const midway = await h.evaluate(() => { const one = document.querySelector('[data-sticker-flight]')?.getBoundingClientRect(); return one ? { x: Math.round(one.left + one.width / 2), y: Math.round(one.top + one.height / 2) } : null })
+      if (shots && !copy) await h.screenshot({ path: `${shots}/sticker-between-sides.png` })
+      await h.mouse.up()
+      if (copy) await h.keyboard.up('Alt')
+      await wait(900)
+      return { to, midway, src: before.left[0]?.src ?? '' }
+    }
+    const near = (list, at, src) => list.some((one) => one.src === src && Math.abs(one.x - at.x) <= 40 && Math.abs(one.y - at.y) <= 40)
+    const moved = await carry(false)
+    const afterMove = await sides()
+    check('a sticker carried from the left note to the right one and let go: stuck on the right where it was let go, gone from the left',
+      !!moved.to && afterMove.left.length === before.left.length - 1 && afterMove.right.length === before.right.length + 1 && near(afterMove.right, moved.to, moved.src) && !!moved.midway,
+      JSON.stringify({ before, afterMove, moved }))
+    await h.keyboard.press('Meta+z'); await wait(900)
+    const undone = await sides()
+    check('…⌘Z takes the whole move back: on the left again, off the right', undone.left.length === before.left.length && undone.right.length === before.right.length && undone.left.some((one) => one.src === moved.src), JSON.stringify(undone))
+    const copied = await carry(true)
+    const afterCopy = await sides()
+    check('…carried with ⌥ held: a copy lands on the right, and the one on the left stays',
+      !!copied.to && afterCopy.left.length === before.left.length && afterCopy.right.length === before.right.length + 1 && near(afterCopy.right, copied.to, copied.src),
+      JSON.stringify({ afterCopy, copied }))
   }
 
   check('no page errors along the way', c.errors.filter((one) => one.includes('PAGEERROR')).length === 0, c.errors.join(' | ').slice(0, 300))
