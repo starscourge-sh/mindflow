@@ -3194,13 +3194,15 @@ export function Home(): React.JSX.Element {
                 {!narrow && countsIn && countOf(section.id) ? (
                   // Each count says what it counts, pointed at: the orange one is what is due today.
                   <Tip label={countSaid(section.id, counts[section.id])}>
-                    <span data-side-count={section.id} className={folds && list ? 'transition-opacity duration-80 group-hover/fold:opacity-0 [:root[data-dragging]_&]:!opacity-100' : undefined}>
+                    <span data-side-count={section.id} className={list && (list === 'article' || settings?.sidebarFolders?.[list] !== false) ? 'transition-opacity duration-80 group-hover/fold:opacity-0 [:root[data-dragging]_&]:!opacity-100' : undefined}>
                       <Count tip={!countSaid(section.id, counts[section.id])} n={counts[section.id]} className={`text-xs ${section.id === 'today' ? 'text-[var(--tt-color-text-orange)]' : 'text-muted-foreground'}`} />
                     </span>
                   </Tip>
                 ) : null}
               </button>
               </SidePeek>
+              {/* The count fades whenever these show, folding row or not: on Gems, under Library, the "···" sat over a "100"
+                  still drawn (the owner, 16 Dec: "whats happening here"). */}
               {/* In the count's place, until pointed at (Notion's way): its menu ("···", the right click's own), and a +: a page
                   in Writing, a folder in Gems (gems come from notes, never blank). */}
               {list && !narrow && (list === 'article' || settings?.sidebarFolders?.[list] !== false) && (
