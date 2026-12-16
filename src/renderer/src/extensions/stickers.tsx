@@ -991,13 +991,14 @@ function ghosts(view: EditorView): void {
 
 /**
  * A sticker is a cut-out lying above the page, so it goes by at its own pace as the page is scrolled, faster than the
- * words for as long as you scroll: a small one by 15%, a large one, which reads as nearer, by up to 40% (the owner, 16 Dec: "they kind of glide at a different pace as you scroll",
+ * words for as long as you scroll: a small one by 10%, a large one, which reads as nearer, by up to 25% (15% to 40% was "a little too high"; the owner, 16 Dec: "they kind of glide at a different pace as you scroll",
  * and of a first try that only trailed 7px and caught up: "i barely see any glide"). In the middle of the view it is
- * exactly where it was stuck, and one too near the note's start or end to reach the middle is so at that end: opened at
- * the top, every sticker in sight stands in its place. Nothing is laid out again: it is the sticker's own `transform`
+ * exactly where it was stuck; one in sight with the note at its top is so there, wherever in the window it is, so the first
+ * scroll moves it from its place and never to it first (the owner, 16 Dec: it "seems to snap into a slightly different
+ * position first"); and one too near the note's end to reach the middle is so at the end. Nothing is laid out again: it is the sticker's own `transform`
  * (its carry is `translate`, its turn is on its body). Still with motion off or Reduce motion.
  */
-const paceOf = (wide: number): number => 0.15 + Math.max(0, Math.min(1, (wide - 60) / 240)) * 0.25
+const paceOf = (wide: number): number => 0.1 + Math.max(0, Math.min(1, (wide - 60) / 240)) * 0.15
 const scrollerOf = (view: EditorView): HTMLElement | null => {
   for (let at = view.dom.parentElement; at; at = at.parentElement) if (at.scrollHeight > at.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(at).overflowY)) return at
   return null
@@ -1006,8 +1007,10 @@ const scrollerOf = (view: EditorView): HTMLElement | null => {
 const slipAt = (box: HTMLElement | null, top: number, wide: number): number => {
   if (!box || still()) return 0
   const inPage = top - box.getBoundingClientRect().top + box.scrollTop
-  const centred = Math.max(0, Math.min(box.scrollHeight - box.clientHeight, inPage - box.clientHeight / 2))
-  return (centred - box.scrollTop) * paceOf(wide)
+  const view = box.clientHeight
+  // In the first view, 0; from there to half a view further down, smoothly into the scroll that puts it in the middle.
+  const placed = Math.min(box.scrollHeight - view, Math.max(0, Math.min((inPage - view) * 2, inPage - view / 2)))
+  return (placed - box.scrollTop) * paceOf(wide)
 }
 /** The same asked from where it is seen: how far off its place a sticker seen with its top at `seen` is. */
 const slipSeen = (view: EditorView, seen: number, wide: number): number => {
@@ -1016,24 +1019,77 @@ const slipSeen = (view: EditorView, seen: number, wide: number): number => {
   for (let n = 0; n < 12; n++) slip = slipAt(box, seen - slip, wide)
   return slip
 }
+/**
+ * How a sticker gets there: with weight (the owner, 16 Dec: "a little too stiff, i want stickers to feel like they have
+ * momentum"). It is slow to set off, carries on past its place when the scroll stops, and rocks on its middle until both
+ * die down; a large one is heavier, so slower and longer about it. `x` and `v` are how far off its place it is drawn and
+ * how fast that changes, `a` and `w` its swing in degrees and how fast that does.
+ */
+type Ride = { x: number; v: number; a: number; w: number; to: number; heavy: number; way: number }
+const rides = new Map<HTMLElement, Ride>()
 const slips = new WeakMap<HTMLElement, number>()
-function glide(view: EditorView, box = scrollerOf(view)): void {
+let riding = 0
+const stand = (one: HTMLElement, x: number, swing: number): void => {
+  slips.set(one, x)
+  one.style.transform = x ? `translateY(${x.toFixed(1)}px)` : ""
+  const body = one.querySelector<HTMLElement>(".hg-sticker-body")
+  // Its own `transform`: its turn and lean are `rotate`, which eases, and would trail every frame of this.
+  if (body) body.style.transform = swing ? `rotate(${swing.toFixed(2)}deg)` : ""
+}
+const ride = (was: number) => (now: number): void => {
+  const steps = Math.max(1, Math.round(Math.min(50, now - was) / 4))
+  for (const [one, r] of rides) {
+    // Picked up, or gone from the page: the hand has it now.
+    if (!one.isConnected || one.dataset.held !== undefined) {
+      rides.delete(one)
+      continue
+    }
+    const pull = 12 - r.heavy * 4
+    const rock = 10 - r.heavy * 3.5
+    for (let n = 0; n < steps; n++) {
+      r.v += (pull * pull * (r.to - r.x) - pull * 0.9 * r.v) * 0.004
+      r.x += r.v * 0.004
+      const lean = Math.max(-8, Math.min(8, r.v * 0.035)) * r.way
+      r.w += (rock * rock * (lean - r.a) - rock * 0.5 * r.w) * 0.004
+      r.a += r.w * 0.004
+    }
+    const done = Math.abs(r.to - r.x) < 0.1 && Math.abs(r.v) < 2 && Math.abs(r.a) < 0.06 && Math.abs(r.w) < 1
+    stand(one, done ? r.to : r.x, done ? 0 : r.a)
+    if (done) rides.delete(one)
+  }
+  riding = rides.size ? requestAnimationFrame(ride(now)) : 0
+}
+/** Every sticker to its place for where the page is: at once, or (`carried`, by a scroll) with its weight. */
+function glide(view: EditorView, box = scrollerOf(view), carried = false): void {
   const all = [...view.dom.querySelectorAll<HTMLElement>(".hg-sticker:not([data-held])")]
   // Every one read before any is moved, so the page is worked out once.
-  const to = all.map((one) => Math.round(slipAt(box, one.getBoundingClientRect().top - (slips.get(one) ?? 0), one.offsetWidth) * 10) / 10)
-  all.forEach((one, n) => {
-    if (to[n] === (slips.get(one) ?? 0)) return
-    slips.set(one, to[n])
-    one.style.transform = to[n] ? `translateY(${to[n]}px)` : ""
-  })
+  const read = all.map((one) => ({ one, wide: one.offsetWidth, to: Math.round(slipAt(box, one.getBoundingClientRect().top - (slips.get(one) ?? 0), one.offsetWidth) * 10) / 10 }))
+  for (const { one, wide, to } of read) {
+    const at = slips.get(one) ?? 0
+    const r = rides.get(one)
+    // One on its way keeps its way, to the new place.
+    if (r) r.to = to
+    else if (to === at) continue
+    else if (!carried || still()) stand(one, to, 0)
+    else rides.set(one, { x: at, v: 0, a: 0, w: 0, to, heavy: Math.max(0, Math.min(1, (wide - 60) / 240)), way: one.dataset.sticker!.charCodeAt(0) % 2 ? 1 : -1 })
+  }
+  if (rides.size && !riding) riding = requestAnimationFrame(ride(performance.now()))
 }
 function glides(view: EditorView): () => void {
   const scrolled = (event: Event): void => {
     const box = event.target
-    if (box instanceof HTMLElement && box.contains(view.dom) && liveOf(view)?.stickers.size) glide(view, box)
+    if (box instanceof HTMLElement && box.contains(view.dom) && liveOf(view)?.stickers.size) glide(view, box, true)
   }
   document.addEventListener("scroll", scrolled, { capture: true, passive: true })
-  return () => document.removeEventListener("scroll", scrolled, true)
+  // The note opened, a picture over one read, or the window another size: put right before it is seen, not at the next scroll.
+  const sized = new ResizeObserver(() => {
+    if (!liveOf(view)?.stickers.size) return
+    const box = scrollerOf(view)
+    if (box) sized.observe(box)
+    glide(view, box)
+  })
+  sized.observe(view.dom)
+  return () => (sized.disconnect(), document.removeEventListener("scroll", scrolled, true))
 }
 
 export const Stickers = Extension.create({

@@ -231,6 +231,10 @@ export function PlainField({ value, placeholder, label, line = false, className 
         }}
         onReady={(one) => {
           editor.current = one
+          // Words that came while the editor was being made (a page's own, read a moment after it opened) are laid in now:
+          // there was no editor to lay them in when they came, and a person's line from Wikipedia stood there as an empty
+          // field, its words kept but never shown (the owner, 16 Dec: "what happend to the wikipedia auto details fetch").
+          if (plainOf(one) !== kept.current) one.commands.setContent(plainDoc(kept.current, line), { emitUpdate: false })
           made.current?.(one)
           one.on("update", () => changed.current?.(plainOf(one)))
           // Come back to empty (a thought kept, or put away with Escape), it is ready to type again, as it opened: in
