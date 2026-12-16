@@ -279,6 +279,7 @@ export function DesignLanguage(): React.JSX.Element {
 
         <Part name="Section head" file="components/haligtree/ui.tsx">
           <div className="px-4 py-3"><SectionHead chip="Part" n={1} title="Heads a section on a page of several kinds" /></div>
+          <Row label="Where" note="Every part of Home, the Feed, Review’s end, What Haligtree can do, and the Journal’s Week, Month and Year pages. The chip names the kind of part; the number is the page’s own count, so a hidden part leaves no gap." />
         </Part>
 
         <Part name="Tooltip" file="components/haligtree/ui.tsx (Tip)">

@@ -893,6 +893,7 @@ try {
     }
     await electron.evaluate(() => void (process.env.HALIGTREE_QA_AI_DELAY = '0'))
     // The newest long ones are named first: the lower-case note is among them, named in lower case, "was" its long line.
+    // ⌘N makes a page in Writing, not a capture: the list read only captures and tasks, so it was never in it (16 Dec).
     const lowRow = h.locator('[data-long-name]', { has: h.locator('[data-long-was]', { hasText: 'for images on notes' }) }).first()
     // Looked for down the list as a person scrolls it: only the rows in sight are drawn.
     let moved = 0
@@ -906,7 +907,7 @@ try {
     const lowTo = await lowRow.locator('input').inputValue().catch(() => '')
     const lowWas = await lowRow.locator('[data-long-was]').innerText().catch(() => '')
     check('Rename the long ones: a lower-case long name gets a lower-case short one', !!lowTo && lowTo === lowTo.toLowerCase(), lowTo)
-    check('…and the grey line says what it was: “Note · was …”, never “now”', /^Note · was “for images on notes/.test(lowWas) && !/\bnow\b/.test(lowWas), lowWas)
+    check('…and the grey line says what it was: “Page · was …” (⌘N makes a page), never “now”', /^Page · was “for images on notes/.test(lowWas) && !/\bnow\b/.test(lowWas), lowWas)
     // Ticks, not switches (a list to pick from, not settings), all ticked, and “Rename all N” up front renames every one.
     const ticks = await h.locator('[data-long-name] [role="checkbox"][aria-checked="true"]').count()
     const switches = await h.locator('[data-rename-list] [role="switch"]').count()
@@ -915,7 +916,9 @@ try {
     const applyWords = (await apply.innerText()).trim()
     check('…each row is a tick, all ticked, and “Rename all N” comes before the list', ticks === shownRows.length && ticks > 0 && !switches && /^Rename all [\d,]+$/.test(applyWords), JSON.stringify({ ticks, rows: shownRows.length, switches, applyWords }))
     await apply.click(); await wait(1500)
-    const labels = async () => Object.fromEntries((await h.evaluate(() => window.api.captures.list())).map((one) => [one.id, (one.label ?? '').trim()]))
+    // Notes and pages both: the note typed with ⌘N is a page.
+    const labels = async () => Object.fromEntries(await h.evaluate(async () => [...(await window.api.captures.list()).map((one) => [one.id, (one.label ?? '').trim()]),
+      ...(await window.api.haligtree('items', 'article')).map((one) => [one.id, (one.title ?? '').trim()])]))
     const renamed = await labels()
     const lowNote = shownRows.find((one) => one.was.startsWith('for images on notes'))
     check('“Rename all”: the lower-case note now goes by its lower-case short name', !!lowNote && renamed[lowNote.id] === lowTo, JSON.stringify({ now: lowNote && renamed[lowNote.id], lowTo }))
