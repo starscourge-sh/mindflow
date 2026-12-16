@@ -578,6 +578,9 @@ const DEFAULTS = {
   suggestGenres: false,
   // Long names made short by Apple Intelligence as each note or task is made, the long one kept (long-names.ts). Off until asked.
   nameLong: false,
+  // A shorter name offered under a long note, from Hal AI (note-offers.tsx), on its own switch: “Notes first” turns the
+  // other offers off, and the name went with them (the owner, 16 Dec: "what happend to the long name renamer suggestion").
+  nameOffers: true,
   // Dates and times lit in notes as they are written, each saying the day it means (extensions/date-words.ts).
   datesLit: true,
   // Back after four hours or more locked or asleep: one line saying what came due (away.ts, back-line.ts).

@@ -154,6 +154,17 @@ Total, 131 items not marked done below: 89 fixed (67.9%), 15 partly (11.5%), 9 o
 - [x] Drawing window made small: "Drawing" ran under the tools (#5813): left out when there is no room (15 Dec).
 - [x] "so i cant create a new page from here?" (#5814, a folder's right-click menu): “New page inside” added, the folder's own “+” (15 Dec).
 - [x] “New” stood on a note's “Keep thought” in a narrow window (frames): it rises above the bar after the window narrows (15 Dec).
+- [x] "the theme hover to preview is very buggy": the preview follows the pointer in the theme tiles and the options menu (15 Dec, ffa56b2ed).
+- [x] Settings examples played only sometimes: each plays as the pointer comes onto its row's words; "Pictures in notes" copy rewritten; Vim's sub-setting drawn as a tree; "Dim all but…" has its example on cuts (15 Dec).
+- [x] Books covers blown up when switching to Books in a narrow pane; study card words cut off (15 Dec, 242b28e20).
+- [x] The calendar went blank in a split; the subtask “+” adds under its own task (15 Dec, 3ed886a08, 4126c9b55).
+- [x] "why is dropping onto page hit or miss": a tab flicked down onto the page drops there too (15 Dec, ca7e70e61).
+- [x] Digest: one animated background (Silk) tinted by chapter; no tilt on the cover picture; handwriting no longer clipped (15 Dec, 9fb607c6d, 4b00feb16).
+- [x] "why … clicking some notes, shows another side bar but others dont": a folder's notes take the whole page (15 Dec, 7eb21ea62).
+- [x] Change kind kept which row it was opened for: it opens under that row, the row lit (15 Dec, 460adce6b).
+- [x] "im clicking the home page but it seems its just reopening the sidebar": Home stays when pressed from Books with a book open (16 Dec, d027d608b).
+- [x] On cuts only, for the owner's review: the quick sound toggle is back; the Journal's four writing boxes share one box and one size; sticky tape clear of the title.
+- [ ] The Week page opens in 835 ms against its 800 ms limit (15 Dec gate).
 - [ ] Switching from Day to Week takes 590 to 660 ms, timed from the press (15 Dec; the 780 to 940 counted the test's own trip to the window). Traced: the book's reads take 1 ms each; about 300 ms is the window building the Week page (its writing box's editor alone about 70 ms), then its parts ask for more and wait again. The test's line is 800 ms, guarding the 13 Dec 1,954 ms with the orb. To do: build the page in less, and ask for every part's reads at once.
 - [ ] Settings search for "in the digest" lights every lone "in" and "the" on the page, not the phrase (seen in week-walk's frames, 14 Dec).
 - [ ] Day page showed an ended session as running and missed the new one: not reproduced by a second session started from a task's page (focus-overrun step passes); how the owner started it is still unknown.

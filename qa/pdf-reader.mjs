@@ -195,6 +195,21 @@ try {
     }
   })
   check('the dropped PDF becomes a PDF block in the note', !!seen, 'no .is-pdf block')
+  // Its two side buttons each light for their own side only: the sidebar lit for the contents too, so opening one lit
+  // both (the owner, 16 Dec: "these 2 icons basically enable each other when opened").
+  {
+    const bar = (label) => h.locator(`.tiptap-attachment.is-pdf [data-pdf-bar] button[aria-label="${label}"]`).first()
+    const lit = () => h.evaluate(() => Object.fromEntries([...document.querySelectorAll('.tiptap-attachment.is-pdf [data-pdf-bar] button[data-active-state]')].map((one) => [one.getAttribute('aria-label'), one.dataset.activeState])))
+    await bar('Pages').click({ timeout: 3000 }).catch(() => {}); await wait(500)
+    const pages = await lit()
+    const contents = (await bar('Contents').count()) > 0
+    if (contents) { await bar('Contents').click(); await wait(500) }
+    const outline = contents ? await lit() : null
+    await bar(contents ? 'Contents' : 'Pages').click().catch(() => {}); await wait(400)
+    const shut = await lit()
+    check('the note\'s PDF: “Pages” and “Contents” each light only for their own side, and a second press shuts it',
+      pages.Pages === 'on' && pages.Contents !== 'on' && (!outline || (outline.Contents === 'on' && outline.Pages === 'off')) && shut.Pages === 'off' && shut.Contents !== 'on', JSON.stringify({ pages, outline, shut }))
+  }
   const pdfSrc = await h.evaluate((sel) => {
     let src = ''
     document.querySelector(sel).editor.state.doc.descendants((node) => void (node.type.name === 'attachment' && (src = node.attrs.src)))

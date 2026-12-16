@@ -786,5 +786,24 @@ try {
     const listed = await h.locator('[data-recent-page] button[data-row]').count()
     check('⌥⌘Y opens the Recent page, with rows', (await h.locator('[data-history-panel]').count()) === 0 && listed > 0, String(listed))
   })
+  // ---- A long note's name: Hal AI (a stand-in here) offers a short one, and its quiet "Stop suggesting names" stops it for
+  // every note after, on its own switch: "Notes first" turned all offers off and the name went with them (the owner, 16 Dec:
+  // "what happend to the long name renamber suggestion", then "there should be a subtle stop suggesting option").
+  await chapter('Names', async () => {
+    const LONG = 'Honest answer: they keep getting through because the tests check the path I pictured, and the hands take others'
+    const offerOn = () => h.waitForSelector('[data-note-offer="name"]', { timeout: 9000 }).then(() => true, () => false)
+    await h.keyboard.press('Escape'); await h.keyboard.press('Meta+n'); await wait(1400)
+    await h.keyboard.type(LONG, { delay: 4 }); await h.keyboard.press('Enter'); await h.keyboard.type('Why the sneaky ones get through.', { delay: 4 })
+    const offered = await offerOn()
+    const stop = h.locator('[data-note-offer="name"] [data-offer-stop-names]')
+    const quiet = await stop.evaluate((one) => one.tagName === 'BUTTON' && !one.closest('[data-offer-ticks]') && getComputedStyle(one).fontWeight < 600).catch(() => false)
+    check('Names: a note with a long first line is offered a short name, with a quiet "Stop suggesting names" after its reason', offered && quiet, JSON.stringify({ offered, quiet }))
+    await stop.click().catch(() => {}); await wait(800)
+    const gone = !(await h.locator('[data-note-offer="name"]').count())
+    await h.keyboard.press('Meta+n'); await wait(1400)
+    await h.keyboard.type(LONG.replace('Honest', 'Plain'), { delay: 4 }); await h.keyboard.press('Enter'); await h.keyboard.type('Another long one.', { delay: 4 })
+    const again = await offerOn()
+    check('…pressed, it goes, and the next long note is offered no name', gone && !again, JSON.stringify({ gone, again }))
+  })
 } catch (error) { check('ran', false, error.stack) } finally { await close() }
 done()

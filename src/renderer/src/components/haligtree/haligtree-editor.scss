@@ -2598,6 +2598,37 @@ html[data-motion="off"] .tiptap.ProseMirror.haligtree-editor .mf-caption {
   }
 }
 
+// At rest a row says it is columns: a hairline down the middle of each gap, the rule print and the text-columns
+// section above draw, as quiet as a table's lines, so the row still reads as the person's writing (the owner, 16 Dec:
+// "can you even tell that i used /column on this line"). It runs the row's full height, so an empty column is still
+// seen. A lone column (only a hand-edited file makes one: the app folds a row of one back into lines) keeps a gap's
+// room on its right with the rule in it. Stacked on a narrow page, the rule lies flat between the columns. "Cards in
+// a row" draws each card's own box instead.
+.mf-columns:not([data-look="cards"]) > .mf-columns-row {
+  > .mf-column + .mf-column::before,
+  > .mf-column:only-child::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: var(--tt-border-color);
+    pointer-events: none;
+  }
+
+  > .mf-column + .mf-column::before {
+    left: calc(-0.875rem - 0.5px);
+  }
+
+  > .mf-column:only-child {
+    padding-right: 1.75rem;
+
+    &::after {
+      right: calc(0.875rem - 0.5px);
+    }
+  }
+}
+
 // The gap between two columns is a handle: a strip of its own laid over it (extensions/columns.ts, outside the note,
 // as a column's grip is), wearing the arrows and a quiet line down its middle, the line firmer while dragged. While
 // dragging, the editor wears `mf-resizing` so the arrows hold wherever the pointer runs.
@@ -2635,6 +2666,15 @@ html[data-motion="off"] .tiptap.ProseMirror.haligtree-editor .mf-caption {
   .tiptap.ProseMirror.haligtree-editor .mf-columns-row {
     flex-direction: column;
     gap: 1rem;
+
+    > .mf-column + .mf-column::before {
+      top: calc(-0.5rem - 0.5px);
+      bottom: auto;
+      left: 0;
+      right: 0;
+      width: auto;
+      height: 1px;
+    }
   }
 }
 
@@ -2642,6 +2682,15 @@ html[data-motion="off"] .tiptap.ProseMirror.haligtree-editor .mf-caption {
   .tiptap.ProseMirror.haligtree-editor .mf-columns-row:has(> :nth-child(3)) {
     flex-direction: column;
     gap: 1rem;
+
+    > .mf-column + .mf-column::before {
+      top: calc(-0.5rem - 0.5px);
+      bottom: auto;
+      left: 0;
+      right: 0;
+      width: auto;
+      height: 1px;
+    }
   }
 }
 
@@ -2649,6 +2698,15 @@ html[data-motion="off"] .tiptap.ProseMirror.haligtree-editor .mf-caption {
   .tiptap.ProseMirror.haligtree-editor .mf-columns-row:has(> :nth-child(4)) {
     flex-direction: column;
     gap: 1rem;
+
+    > .mf-column + .mf-column::before {
+      top: calc(-0.5rem - 0.5px);
+      bottom: auto;
+      left: 0;
+      right: 0;
+      width: auto;
+      height: 1px;
+    }
   }
 }
 
@@ -4836,10 +4894,6 @@ body > div[dir] > .tableWrapper {
     box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 8%, transparent);
   }
 
-  // The gap's line, in the middle of the narrower gap.
-  > .mf-column + .mf-column::before {
-    left: calc(-0.375rem - 1px);
-  }
 }
 
 // Placed and sized by a transform from the corner (extensions/columns.ts):

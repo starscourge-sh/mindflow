@@ -115,6 +115,8 @@ const unnamed = (editor: Editor): boolean => {
   const line = first?.isTextblock ? first.textContent.trim() : ''
   return !line || line.length > 80
 }
+/** No offers from the book: names alone are asked for, with “Offers from your notes” off. */
+const NONE: Offers = { links: [], same: null, folder: null, people: [], characters: [], tags: [] }
 const SEEN = 'note-offers:dismissed'
 /** Every offer put away with its ×, as "note|kind:target": kept on this Mac for good. The Mentions lists leave the same pairs out. */
 export const dismissed = (): Set<string> => {
@@ -246,6 +248,8 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
     setNameSlot(at?.querySelector<HTMLElement>('[data-name-offer-slot]') ?? null)
   }, [editor])
   const [on, setOn] = useState(true)
+  // Names have a switch of their own ("Stop suggesting names" on the banner), on whatever the other offers say.
+  const [naming, setNaming] = useState(true)
   /** "Join them" pressed: the two are being joined (lib/join-notes.ts). */
   const [joining, setJoining] = useState(false)
   const key = table === 'captures' ? id : null
@@ -255,9 +259,9 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
   const named = useRef<string | null>(null)
   // Hal AI's tags, asked once a note, as its name is: the model is not run again at every pause in the typing.
   const picks = useRef<Fit[] | null>(null)
-  useEffect(() => void haligtree.settings().then((settings) => setOn(settings.noteOffers !== false)), [])
+  useEffect(() => void haligtree.settings().then((settings) => (setOn(settings.noteOffers !== false), setNaming(settings.nameOffers !== false))), [])
   useEffect(() => {
-    if (!editor || !on) return
+    if (!editor || (!on && !naming)) return
     let timer = 0
     let live = true
     const note = `${table}:${id}`
@@ -283,19 +287,19 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
       if (!live || editor.isDestroyed) return
       const text = editor.getText({ blockSeparator: '\n' })
       if (text.trim().length < 12) return setOffer(null)
-      const found = await call<Offers | null>('offers:note', own, text, linksIn(editor), asker).catch(() => null)
+      const found = on ? await call<Offers | null>('offers:note', own, text, linksIn(editor), asker).catch(() => null) : NONE
       if (!live || turn !== asked.current || !found) return
       const gone = dismissed()
       const linked = linksIn(editor)
       // Every person it names that is not linked or put away, and every tag: two or more come as one offer that lists
       // them all (the user, 14 Nov: "what happens when there are more than 1 name to suggest"), never one at a time.
       const people = found.people.filter((one) => !linked.includes(`person:${one.name}`) && !gone.has(`${own}|person:${one.name}`))
-      const deck = await call<{ tag: string; language: string } | null>('offers:language', text).catch(() => null)
+      const deck = on ? await call<{ tag: string; language: string } | null>('offers:language', text).catch(() => null) : null
       if (!live || turn !== asked.current) return
       // Hal AI, where the Mac has it, picks from your own tags by what the note is about, so a note on the same subject in
       // other words is offered them too (main/write.ts `ai:tags`); without it, or when it picks none, the tags the notes
       // most like it carry, by shared words, as before.
-      const picked = canName.current ? (picks.current ??= await (mine.tags ??= tagsByAi(text, [...tagsKept((item as { fields?: unknown } | null)?.fields), ...tagsKept((row as { fields?: unknown } | null | undefined)?.fields)]))) : null
+      const picked = on && canName.current ? (picks.current ??= await (mine.tags ??= tagsByAi(text, [...tagsKept((item as { fields?: unknown } | null)?.fields), ...tagsKept((row as { fields?: unknown } | null | undefined)?.fields)]))) : null
       if (!live || turn !== asked.current) return
       // Hal AI's picks stand only where the words (or the source line) hold the tag or the notes nearest to it carry it:
       // else the tags those notes carry are offered, and none at all when that is all there is (item 102).
@@ -323,11 +327,11 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
       // A title too long to be a name, whatever its shape ("Confirmation bias: The tendency to search for…", the user,
       // 22 Nov): Apple Intelligence offers a short one, and the whole title is kept as the note's first line.
       const long = item?.title?.trim() ?? ''
-      if (canName.current && titled && long.length > 60 && !gone.has(`${own}|name`)) {
+      if (naming && canName.current && titled && long.length > 60 && !gone.has(`${own}|name`)) {
         named.current ??= await (mine.name ??= nameFor(`${long}\n${text}`))
         if (named.current && named.current.length < long.length && live && turn === asked.current) all.unshift({ kind: 'name', name: named.current, shorter: { id, meaning: long, first: (item?.tier ?? 'nugget') === 'nugget' } })
       }
-      if (canName.current && !titled && unnamed(editor) && !gone.has(`${own}|name`)) {
+      if (naming && canName.current && !titled && unnamed(editor) && !gone.has(`${own}|name`)) {
         named.current ??= await (mine.name ??= nameFor(text))
         if (named.current && live && turn === asked.current) all.unshift({ kind: 'name', name: named.current })
       }
@@ -349,7 +353,7 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
       if (--mine.views <= 0 && shared.get(note) === mine) shared.delete(note)
       void call('offers:left', asker).catch(() => undefined)
     }
-  }, [editor, on, id, key, table])
+  }, [editor, on, naming, id, key, table])
   const ownKey = useRef('')
   // An offer of several (people, tags): those unticked, by what × puts away (all ticked to start); "and N more" opened.
   const [off, setOff] = useState<Set<string>>(() => new Set())
@@ -496,6 +500,15 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
       lead = `A shorter name: ${quoted(offer.name, 80)}?`
       rest = offer.shorter.first ? 'Written on this Mac by Hal AI. The whole line stays, under it.' : 'Written on this Mac by Hal AI. The whole title stays, as the first line.'
     }
+    // A quiet way out of names altogether, after the reason, never a button beside “Use this name” (the owner, 16 Dec:
+    // "there should be a subtle stop suggesting option"). Settings › “Suggest names for long notes” turns it back on.
+    const stop = (): void => {
+      void haligtree.setSettings({ nameOffers: false })
+      chime('fold')
+      toast('No more names suggested', () => void haligtree.setSettings({ nameOffers: true }))
+      done()
+    }
+    rest = <>{rest} <button type="button" data-offer-stop-names onClick={stop} className="cursor-pointer text-muted-foreground/80 underline decoration-foreground/20 underline-offset-2 transition-colors hover:text-foreground hover:decoration-foreground/50">Stop suggesting names</button></>
     actions = [{ label: 'Use this name', data: 'name', run: () => {
       // A gem is named by its first line (items-view.tsx saves its title from it): the name goes in as a new first line,
       // the old one kept whole under it, and ⌘Z takes it out again. Saving the title beside it and writing the old line in

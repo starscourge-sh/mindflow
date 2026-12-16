@@ -109,11 +109,16 @@ function RenamePreview({ offer, list, ask, done, what, after }: {
  * short by Apple Intelligence on this Mac, its long name kept. "Rename the long ones…" does those already kept:
  * a list to look over first, each name changeable or left out, then one notice with Undo.
  */
-export function LongNamesSetting({ on, set }: { on: boolean; set: (on: boolean) => void }): React.JSX.Element | null {
+export function LongNamesSetting({ on, set, suggest, setSuggest }: { on: boolean; set: (on: boolean) => void; suggest: boolean; setSuggest: (on: boolean) => void }): React.JSX.Element | null {
   // Not drawn at all on a Mac without Apple Intelligence: Settings' "Apple Intelligence" line says what it would add.
   if (!useHas('ai')) return null
   return (
     <div data-mac-needs="ai">
+      {/* Asked, one note at a time, under a long note (note-offers.tsx); its banner's “Stop suggesting names” turns this off. */}
+      <Setting title="Suggest names for long notes" note="Open a note with a long first line and Hal AI offers a short name under it; you choose."
+        keywords="suggest name rename shorter long title offer stop suggesting">
+        <Switch aria-label="Suggest names for long notes" checked={suggest} onCheckedChange={setSuggest} />
+      </Setting>
       <Setting title="Name long notes for me" note="A note or task made with a long name gets a short one from Hal AI; the long one stays."
         more="A note keeps its long first line under the short name, and is found by either. A task's long words move to its description. On this Mac, with nothing sent anywhere."
         keywords="rename long name title short apple intelligence alias backfill task description auto name"
