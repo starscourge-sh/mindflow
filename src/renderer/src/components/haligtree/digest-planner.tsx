@@ -58,6 +58,14 @@ function Printed({ src, title, ink, aspect }: { src: string; title: string; ink:
   )
 }
 
+/**
+ * Where the line and the rest lie under a week, in days from Monday: the line begins under its own day, its arrow going
+ * up into it, and the rest takes the wider side; late in the week it stands left of its day, the arrow at its right.
+ */
+const footOf = (col: number): { note: [number, number]; beside: [number, number]; flip?: boolean } =>
+  col < 0 ? { note: [0, 3.8], beside: [4.1, 7] } : col <= 2 ? { note: [col, col + 3], beside: [col + 3.2, 7] } : col <= 4 ? { note: [col, 7], beside: [0, col - 0.2] } : { note: [col - 2.8, col + 1], beside: [0, col - 3], flip: true }
+const span = ([from, to]: [number, number]): CSSProperties => ({ '--span': `${Math.round(from * 10) + 1} / ${Math.round(to * 10) + 1}` }) as CSSProperties
+
 export function Planner({ period, from, days: read, at, note, beside }: {
   period: 'week' | 'month'; from: string; days: PlannerDay[]; at?: number
   /** The line set under the page in the person's hand, the day it is from and what it is ("“glad”, once"). */
@@ -75,6 +83,7 @@ export function Planner({ period, from, days: read, at, note, beside }: {
   const leans = (Object.keys(LEANS) as (keyof typeof LEANS)[]).filter((lean) => read.some((one) => one.lean === lean))
   const skies = (Object.keys(SKY_WORD) as Sky[]).filter((sky) => read.some((one) => one.sky === sky))
   const col = note && week ? dayjs(note.day).diff(dayjs(from), 'day') : -1
+  const foot = footOf(col)
   const later = (by: number): number | undefined => (at === undefined ? undefined : at + by)
   const key = (kind: string, mark: ReactNode, words: string): React.JSX.Element => <span key={kind} data-day-key={kind} className="inline-flex items-center gap-[0.45em] whitespace-nowrap"><span aria-hidden className="relative grid size-[1.25em] shrink-0 place-items-center">{mark}</span>{words}</span>
   return (
@@ -107,19 +116,19 @@ export function Planner({ period, from, days: read, at, note, beside }: {
               <span data-day-date className="mf-planner-date tabular-nums" style={{ fontFamily: HEAVY }}>{dayjs(day).date()}</span>
               {lean && lean !== 'neither' && <span aria-hidden title={LEANS[lean]} className="mf-planner-lean"><Lean lean={lean} at={step === undefined ? undefined : step + 0.4} /></span>}
               {sky && <span data-wrap-sky={sky} title={SKY_WORD[sky]} className="mf-planner-sky"><SkyMark sky={sky} ink="var(--wp-ink)" className="size-[1.1em]" /></span>}
-              {line && <span data-planner-line className="mf-planner-line" style={{ fontFamily: TYPE.hand }}>{clip(line, week ? 64 : 26)}</span>}
+              {line && <span data-planner-line className="mf-planner-line" style={{ fontFamily: TYPE.hand }}>{clip(line, week ? 72 : 26)}</span>}
             </span>
           )
         })}
       </div>
       <div className="mf-planner-foot">
-        {note && <div data-wrap-journal-insight className="relative min-w-0" style={col >= 0 ? { paddingLeft: '4.6em' } : undefined}>
+        {note && <div data-wrap-journal-insight data-flip={foot.flip ? '' : undefined} data-arrowed={col >= 0 ? '' : undefined} className="relative min-w-0" style={span(foot.note)}>
           {/* The arrow out of the line and up into the square of the day it was written. */}
-          {col >= 0 && <span aria-hidden data-planner-arrow className="mf-planner-arrow" style={{ '--col': col } as CSSProperties}><Stroke at={later(0.9)} ink="var(--wp-ink)" wide={2} box="0 0 60 60" d="M56 44C38 54 12 46 15 8M6 18L15 6L25 16" /></span>}
+          {col >= 0 && <span aria-hidden data-planner-arrow className="mf-planner-arrow"><Stroke at={later(0.9)} ink="var(--wp-ink)" wide={2} box="0 0 60 60" d="M56 44C38 54 12 46 15 8M6 18L15 6L25 16" /></span>}
           <p data-wrap-hand className="m-0 text-balance" style={{ fontFamily: TYPE.hand, fontSize: '1.7em', lineHeight: 1.12, color: 'var(--wp-ink)' }}>{note.text}</p>
-          <p className="m-0 mt-[0.25em]" style={{ fontFamily: TYPE.serif, fontSize: '0.82em', color: 'var(--wp-quiet)' }}>{note.said}, {dayjs(note.day).format('D MMMM')}</p>
+          <p className="m-0 mt-[0.25em]" style={{ fontFamily: TYPE.serif, fontSize: '0.82em', color: 'var(--wp-quiet)' }}>{dayjs(note.day).format('D MMMM')} · {note.said}</p>
         </div>}
-        <div className="min-w-0">
+        <div className="min-w-0" style={span(note ? foot.beside : [0, 7])}>
           {beside}
           <div data-series-days-key className="mf-planner-key">
             {leans.map((lean) => key(lean, <span className="relative block size-full"><Lean lean={lean} /></span>, LEANS[lean]))}

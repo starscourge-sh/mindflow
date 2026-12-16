@@ -513,9 +513,12 @@ const objectPages = async (kind, said) => {
       })
       const cover = document.querySelector('[data-wrap-room] [data-series-cover]')
       const name = cover.querySelector('.mf-book-spine-title')?.textContent.trim().toLowerCase()
-      return { spines, twice: cover.querySelector('[data-series-cover-by]')?.textContent.trim().toLowerCase() === name }
+      const said = document.querySelector('[data-wrap-shelf-said]')?.textContent ?? ''
+      // One line kept from each is nobody's most.
+      const falseMost = spines.length > 0 && /1 line kept/i.test(cover.textContent) && /most from/.test(said)
+      return { spines, falseMost, twice: cover.querySelector('[data-series-cover-by]')?.textContent.trim().toLowerCase() === name }
     })
-    check(`${said}: every book on the shelf is bound in cloth and foil, its title whole, and the turned one names itself once`, shelf.spines.every((one) => one.bound && one.whole) && !shelf.twice, JSON.stringify(shelf))
+    check(`${said}: every book on the shelf is bound in cloth and foil, its title whole, the turned one names itself once, and no work is said to be the most on a tie`, shelf.spines.every((one) => one.bound && one.whole) && !shelf.twice && !shelf.falseMost, JSON.stringify(shelf))
   }
   // The journal as a planner (the owner's three planner pictures, 16 Dec): each day's own picture or line is in its
   // square, nothing hangs past it, and under a week the arrow's tip is in the square of the day the line is from.
@@ -528,7 +531,10 @@ const objectPages = async (kind, said) => {
       const cut = [...root.querySelectorAll('[data-planner-line]')].filter((one) => one.offsetParent && one.scrollHeight > one.clientHeight + 3).map((one) => one.textContent)
       const arrow = root.querySelector('[data-planner-arrow]')?.getBoundingClientRect()
       const grid = root.querySelector('[data-series-days]').getBoundingClientRect()
-      return { wide, held: held.length, bare, cut, pictures: root.querySelectorAll('[data-planner-picture]').length, arrow: arrow ? { into: arrow.top < grid.bottom, x: arrow.left + arrow.width * 0.25 } : null }
+      const noted = root.querySelector('[data-planner-arrow]') && [...root.querySelectorAll('[data-day]')].find((one) => one.getAttribute('data-day').endsWith(`-${String(parseInt(root.querySelector('[data-wrap-journal-insight] p:last-child').textContent)).padStart(2, '0')}`))?.getBoundingClientRect()
+      const flip = !!root.querySelector('[data-flip]')
+      const tip = arrow && arrow.left + arrow.width * (flip ? 0.75 : 0.25)
+      return { wide, held: held.length, bare, cut, pictures: root.querySelectorAll('[data-planner-picture]').length, arrow: arrow?.width ? { into: arrow.top < grid.bottom && !!noted && tip > noted.left && tip < noted.right, tip: Math.round(tip), day: noted && [Math.round(noted.left), Math.round(noted.right)] } : null }
     })
     check(`${said}: the journal is a planner page as wide as the page, with a picture or a line in its days and none cut`, page.wide > 0.97 && page.held > 0 && page.bare.length <= 1 && !page.cut.length && (!page.arrow || page.arrow.into), JSON.stringify(page))
   }
@@ -779,20 +785,6 @@ try {
     // Then on through every page with →, each read once its pieces have set down.
     // (Never back with ←: the last page holds the note to write, where ← moves the caret.)
     await wait(3400)
-    // Back a page, it stays there: longer than any page's least time (4 s) and its settling, and it has not gone on by
-    // itself (the owner, 16 Dec: "why is clicking back buggy, it runs 2 seconds then returns").
-    if (period === 'week' && LOOK === 'light') {
-      // The walk is paused by P: let go for this, or P would be what holds it.
-      const from = await atNow()
-      const paused = await h.locator('[data-wrap-held]').count()
-      if (paused) await h.keyboard.press('p')
-      await h.keyboard.press('ArrowLeft'); await wait(800)
-      const back = await atNow()
-      await wait(10500)
-      check('a page gone back to stays till you go on', back === from - 1 && await atNow() === back, JSON.stringify({ from, back, after: await atNow() }))
-      if (paused) await h.keyboard.press('p')
-      await h.keyboard.press('ArrowRight'); await wait(3400)
-    }
     for (let i = 0; i < 24; i++) {
       const at = await readPage()
       await h.keyboard.press('ArrowRight'); await wait(3400)
@@ -802,6 +794,20 @@ try {
     // Every turn of the walk, read from its painted frames (watchTurns).
     const turns = await turnsSeen()
     console.log(`${period} pages as seen:`, JSON.stringify(turns?.states))
+    // Back by its button, as the owner did, a page stays: longer than any page's least time (4 s) and its settling, it has
+    // not gone on by itself (the owner, 16 Dec: "why is clicking back buggy, it runs 2 seconds then returns"). Let go of
+    // the walk's own P first, or P would be what holds it.
+    if (period === 'week' && LOOK === 'light') {
+      const paused = await h.evaluate(() => /Paused/.test(document.querySelector('[data-wrap-controls]')?.textContent ?? '') || !!document.querySelector('[data-wrap-held]'))
+      const prev = h.locator('button[aria-label="Previous page"]:visible').last()
+      for (let i = 0; i < 4; i++) { await prev.click(); await wait(900) }
+      if (await h.locator('[data-wrap-held]').count()) await h.keyboard.press('p')
+      await h.mouse.move(5, 5)
+      const back = await atNow()
+      await wait(10500)
+      check('a page gone back to stays till you go on', back === seen.length - 5 && await atNow() === back, JSON.stringify({ paused, pages: seen.length, back, after: await atNow() }))
+      await h.keyboard.press('p'); await h.keyboard.press('End'); await wait(3400)
+    }
     check(`${period}: a turn never shows two pages' words at once (the old page's words gone before the new ones show)`, !!turns && !turns.overlap.length, JSON.stringify(turns?.overlap.slice(0, 4)))
     check(`${period}: no turn holds an empty page between two pages (over 150 ms with no words)`, !!turns && !turns.blank.length, `blank runs in ms: ${JSON.stringify(turns?.blank)}`)
     check(`${period}: no page of a section's name alone: the pages seen, cover to the last, are the digest's own pages, one each`, !!turns && turns.states.length === seen.length && !turns.states.some((one) => one.startsWith('lead-in')), `${turns?.states.length} seen for ${seen.length} pages: ${JSON.stringify(turns?.states.slice(0, 8))}`)
@@ -835,7 +841,7 @@ try {
     // Nothing is next on the last page, so no arrow stands to its right (the owner, 16 Dec: "why is there a next button on
     // the last page"); “Finish” at the foot is the way on, and the arrow back stays.
     await wait(400)
-    const arrows = await h.evaluate(() => [...document.querySelectorAll('[data-wrap-side]')].map((one) => `${one.getAttribute('data-wrap-side')}:${Number(getComputedStyle(one).opacity) > 0.05 && !one.disabled ? 'shown' : 'gone'}`))
+    const arrows = await h.evaluate(() => [...document.querySelectorAll('[data-wrap-side]')].map((one) => `${one.getAttribute('data-wrap-side')}:${Number(getComputedStyle(one).opacity) > 0.05 ? 'shown' : 'gone'}`))
     check(`${said}: the last page has no arrow to a next page, and “Finish” at its foot`, arrows.includes('next:gone') && arrows.includes('back:shown') && await h.evaluate(() => !!document.querySelector('[data-wrap-finish]')), arrows.join(' '))
     // On the last page the gull is at the end of its line: inside the line, clear of the copy button beside it, and
     // the way come so far drawn in ink up to it (item 19: the gull alone on a faint line read as a stray mark).

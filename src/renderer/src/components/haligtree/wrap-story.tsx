@@ -1387,10 +1387,12 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
         return (
           <motion.button key={dir} type="button" data-wrap-side={dir < 0 ? 'back' : 'next'} aria-hidden tabIndex={-1}
             disabled={off} onClick={() => go(at + dir)}
-            className="absolute top-1/2 z-[2] grid size-12 shrink-0 -translate-y-1/2 cursor-pointer place-items-center rounded-full bg-[rgb(52_50_48)] text-white transition-[background-color,opacity] duration-200 hover:bg-[rgb(74_72_70)] active:scale-[0.96] disabled:cursor-default disabled:opacity-0 max-[1150px]:hidden"
+            className="absolute top-1/2 z-[2] grid size-12 shrink-0 -translate-y-1/2 cursor-pointer place-items-center rounded-full bg-[rgb(52_50_48)] text-white transition-[background-color,opacity] duration-200 hover:bg-[rgb(74_72_70)] active:scale-[0.96] disabled:cursor-default disabled:opacity-0! max-[1150px]:hidden"
             style={{ [dir < 0 ? 'left' : 'right']: 'calc(50vw - min(520px, 46vw) - 66px)', boxShadow: '0 6px 24px -8px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.18)' }}
+            // Whether there is a page that way is the class's alone, at once: told to the arrival, each change waited out the
+            // opening's whole delay again, and the next arrow still stood lit on the last page (16 Dec).
             // They go first when the digest closes, never left hanging over the window as it clears (the owner, 3 Dec).
-            initial={{ opacity: 0 }} animate={up ? { opacity: off ? 0 : 1 + hair } : undefined} exit={{ opacity: 0, transition: { duration: 0.15, ease: [0.42, 0, 0.58, 1] as const } }} transition={pageIn}>
+            initial={{ opacity: 0 }} animate={up ? { opacity: 1 + hair } : undefined} exit={{ opacity: 0, transition: { duration: 0.15, ease: [0.42, 0, 0.58, 1] as const } }} transition={pageIn}>
             {dir < 0 ? <ChevronLeft className="size-5" strokeWidth={2} /> : <ChevronRight className="size-5" strokeWidth={2} />}
           </motion.button>
         )
@@ -1930,7 +1932,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
             const line = b.lines.find((one) => one.from && one.from.toLowerCase().startsWith(top.title.toLowerCase()))
             return (
               <div data-wrap-shelf-said className="mt-[1.6em]">
-                <p className="m-0 text-pretty" style={ROLE.lead}>You kept lines from {plural(b.sources.length, 'work')} {spanWord(f)}; most from <i>{cut(top.title, 48)}</i>{top.by && !sameName(top.by, top.title) ? `, ${cut(top.by, 30)}` : ''}.</p>
+                <p className="m-0 text-pretty" style={ROLE.lead}>You kept lines from {plural(b.sources.length, 'work')} {spanWord(f)}{b.sources.length > 1 ? (top.n > b.sources[1].n ? '; most from ' : ', among them ') : ': '}<i>{cut(top.title, 48)}</i>{top.by && !sameName(top.by, top.title) ? `, ${cut(top.by, 30)}` : ''}.</p>
                 {line && <Hand text={cut(line.text, 160)} className="mt-[0.8em] text-[1.45em] leading-[1.25] text-pretty" />}
                 {/* Where they came from right under it, one block in the middle of the column: set at the column's foot it
                     left a band of bare paper between (the 13 Dec walk). */}
@@ -2382,7 +2384,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       return sheet({ ratio: '1fr', a: <WhoYouMet word={f.period === 'week' ? 'Your week' : f.name} people={shown} more={came.length - shown.length} seed={`met:${f.from}`} words={<>
         <Heading title="Who you met" note={`Named on what you caught ${spanWord(f)}.`} />
         {top && <div data-wrap-met-top>
-          <Label>Named most, on {plural(top.n, 'thing')}</Label>
+          <Label>{top.n > (people.most[1]?.n ?? 0) ? 'Named most, on' : 'Named on'} {plural(top.n, 'thing')}</Label>
           <p className="m-0 mt-[0.3em] text-balance" style={ROLE.head}>{cut(top.name, 40)}</p>
           {line && <p data-wrap-met-line className="m-0 mt-[0.6em] text-pretty italic" style={ROLE.body}>“{line}”{said?.from ? <span className="not-italic" style={{ ...ROLE.small, display: 'block', marginTop: '0.3em' }}>{cut(said.from, 60)}</span> : null}</p>}
         </div>}

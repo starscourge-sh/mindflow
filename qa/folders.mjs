@@ -850,6 +850,16 @@ try {
     })
     check('in the List every nested name has room to be read, three folders down too', list.rows > 3 && list.least >= 64, JSON.stringify(list))
     check('in the List, Favorites, folders and loose pages stand on one left edge', list.pins > 0 && Math.max(...list.edges) - Math.min(...list.edges) <= 1, JSON.stringify(list))
+    // Every folder's line drops from under its own icon, its middle, at every depth (the owner, 16 Dec: "isnt the stick
+    // supposed to start where the icon of the parent start").
+    const trunks = await h.evaluate(() => [...document.querySelectorAll('aside [data-side-list] [data-folder-page-in]')].map((level) => {
+      const id = level.getAttribute('data-folder-page-in')
+      const icon = document.querySelector(`aside [data-side-list] [data-folder-open="${id}"] [data-row-mark]`)?.getBoundingClientRect()
+      const box = level.querySelector('[data-branches]')
+      const x = Number(box?.querySelector('[data-branch-level]')?.getAttribute('d')?.match(/^M\s*(-?[\d.]+)/)?.[1])
+      return icon && Number.isFinite(x) ? { id, icon: [Math.round(icon.left), Math.round(icon.right)], off: Math.round((box.getBoundingClientRect().left + x - (icon.left + icon.width / 2)) * 10) / 10 } : null
+    }).filter(Boolean))
+    check('in the List, every folder\'s line drops from the middle of its own icon, at every depth', trunks.length > 0 && trunks.every((one) => Math.abs(one.off) <= 2), JSON.stringify(trunks))
     await openNamed('Mona Lisa')
     const openId = await h.evaluate(() => [...document.querySelectorAll('[data-page] [data-row][data-id]')].find((one) => /^Mona Lisa/.test(one.textContent?.trim() ?? ''))?.getAttribute('data-id') ?? null)
     const inboxSeen = openId ? await seen(`[data-page] [data-row][data-id="${openId}"]`) : { drawn: false }

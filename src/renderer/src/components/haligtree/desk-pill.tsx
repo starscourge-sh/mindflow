@@ -159,7 +159,7 @@ export function DeskPill(): React.JSX.Element | null {
         // What the card says comes in once the shape has room for it; the number is never faded, it travels.
         root.style.setProperty('--grow-body', String(clamp((p - 0.35) / 0.5)))
         // The disc is glass and the card is paper: its tint fills to whole paper as it starts to grow (main.css).
-        root.style.setProperty('--grow-paper', `${72 + 28 * clamp(p / 0.15)}%`)
+        root.style.setProperty('--grow-paper', `${78 + 22 * clamp(p / 0.15)}%`)
         const fly = grow.fly
         if (fly) fly.el.style.transform = `translate(${fly.dx * back}px, ${fly.dy * back}px) scale(${1 + (fly.scale - 1) * back})`
         // The disc's ring stays where it stood and fades as the card's bar comes in: the ring hands over to the bar.
