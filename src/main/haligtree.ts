@@ -1867,6 +1867,29 @@ export function registerHaligtree(): void {
 
   // --- settings and privacy
   handle('settings', () => settings())
+  /**
+   * How long each theme has been worn in this book, in seconds, by theme id (the owner, 16 Dec: "im curious to see what
+   * themes i rarely use"). Kept with the book's settings, added to by the main window when a stretch ends (the theme
+   * changed, the window left the front, the window closed), never on a timer. Counted from 16 Dec 2026, no backfill.
+   */
+  const themesWorn = (): Record<string, number> => {
+    const row = db.prepare("select value from settings where key = 'themeWorn'").get() as { value: string } | undefined
+    try {
+      const kept = row ? (JSON.parse(row.value) as Record<string, number>) : {}
+      return kept && typeof kept === 'object' ? kept : {}
+    } catch {
+      return {}
+    }
+  }
+  handle('themes:worn', () => themesWorn())
+  handle('themes:wore', (theme: string, seconds: number) => {
+    if (typeof theme !== 'string' || !(seconds > 0)) return themesWorn()
+    const all = themesWorn()
+    all[theme] = (all[theme] ?? 0) + Math.round(seconds)
+    // A count is in no list and no search: kept without moving the book's stamp or telling the windows (captures.ts).
+    quietly(() => db.prepare("insert or replace into settings (key, value) values ('themeWorn', ?)").run(JSON.stringify(all)))
+    return all
+  })
   /** Which apps and pages notes came from. Empty until the switch is on. A private window never has a page stored. */
   handle('captures:from-stat', () => {
     if (!settings().captureApps) return { apps: [], pages: [] }

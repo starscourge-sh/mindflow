@@ -8,6 +8,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import { motion } from 'motion/react'
 import { BorderBeam } from 'border-beam'
 import { allThemes, applyTheme, currentTheme, themeName, type Theme } from '@/lib/theme'
+import { useThemesWorn, wornFor } from '@/lib/theme-worn'
 import { chime, step } from '@/lib/sound'
 import { EASING, still } from '@/lib/motion'
 import { useAlive, useSurface } from '@/lib/use-alive'
@@ -245,6 +246,7 @@ export function ThemeTiles({ preview }: { preview: boolean }): React.JSX.Element
   }, [preview])
   const themes = allThemes()
   const columns = useEvenColumns(grid, themes.length, '6.25rem')
+  const wornTimes = useThemesWorn()
   return (
     <div ref={grid} data-theme-tiles className="mt-3 grid gap-2" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
       {themes.map((theme) => {
@@ -271,6 +273,9 @@ export function ThemeTiles({ preview }: { preview: boolean }): React.JSX.Element
               </span>
             </span>
             <span className={`truncate px-0.5 text-center text-control ${chosen ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground'}`}><Weighted on={chosen}>{themeName(theme)}</Weighted></span>
+            {/* How long it has been worn in this book: the rarely worn are what is looked for, so “never worn” is
+                in the page's ink and the rest quieter (the owner, 16 Dec). */}
+            <span data-theme-worn className={`truncate px-0.5 text-center text-meta ${wornTimes[theme] ? 'text-muted-foreground' : 'text-foreground'}`}>{wornFor(wornTimes[theme])}</span>
           </button>
         )
       })}
