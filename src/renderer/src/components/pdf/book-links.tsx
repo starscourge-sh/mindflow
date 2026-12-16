@@ -205,7 +205,7 @@ export type RibbonMark = { page: number; hue: Hue | null; go: () => void }
  * strip's instructions said nothing (16 Dec). Any book, the sandbox's or the person's own.
  */
 export function PageBar(props: { src: string; name: string; pages: number; page?: number | null; /** In the reader, where the ribbon lies. */ ribbon?: RibbonMark | null; cited: Cited[]; marks: Mark[]; /** In the reader: go to the page there. */ onPage?: (page: number) => void; /** An EPUB's: a stroke a chapter, where `pages` counts them and `page` and `marks` name them (from 1); empty while they are read. */ chapters?: Chapter[] }): React.JSX.Element | null {
-  return stripDrawn(props.chapters) ? <PageStrip {...props} /> : null
+  return stripDrawn(props.chapters, props.pages, props.marks.length > 0 || props.cited.some((one) => one.pages.length > 0)) ? <PageStrip {...props} /> : null
 }
 
 function PageStrip({ src, name, pages, page, ribbon, cited, marks, onPage, chapters }: { src: string; name: string; pages: number; page?: number | null; /** In the reader, where the ribbon lies. */ ribbon?: RibbonMark | null; cited: Cited[]; marks: Mark[]; /** In the reader: go to the page there. */ onPage?: (page: number) => void; /** An EPUB's: a stroke a chapter, where `pages` counts them and `page` and `marks` name them (from 1); empty while they are read. */ chapters?: Chapter[] }): React.JSX.Element {
