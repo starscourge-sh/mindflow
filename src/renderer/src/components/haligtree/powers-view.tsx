@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStepped } from '@/lib/nav'
 import { step } from '@/lib/sound'
-import { BookOpen, Brain, Inbox, Laptop, LayoutGrid, ListTodo, Pencil, Sparkles, Sun } from '@/components/ui/icons'
+import { BookOpen, Brain, Inbox, Laptop, LayoutGrid, ListTodo, Quill, Sparkles, Sun } from '@/components/ui/icons'
 import { SectionSearch, SectionTabs, type SectionTab } from './section-tabs'
 import { useReading } from '@/lib/reads-in'
 import { useStill } from '@/lib/motion'
@@ -37,7 +37,7 @@ const EVERY_PAGE = 'Every page'
 /** What changed lately, release by release: its own page once, a tab here now (cut list #122). */
 export const WHATS_NEW = "What's new"
 const TAB_LOOKS: Record<string, Omit<SectionTab, 'title'>> = {
-  Writing: { icon: Pencil, tint: 'orange' },
+  Writing: { icon: Quill, tint: 'orange' },
   Catching: { icon: Inbox, tint: 'blue' },
   'Reading and questions': { icon: BookOpen, tint: 'brown' },
   Remembering: { icon: Brain, tint: 'pink' },

@@ -27,7 +27,7 @@ import { queueMenu } from '@/lib/reading-queue'
 import { moveToBookItem } from '@/lib/books'
 import { addToQuestion, keepAsking } from './haligtree/questions-view'
 import { age, dayjs, dayKey, daysSince, num, plural, whenInLine } from '../../../main/dates'
-import { EyeOff, FileText, Bookmark as Pin } from '@/components/ui/icons'
+import { EyeOff, Quill, Bookmark as Pin } from '@/components/ui/icons'
 import type { IslandState } from './haligtree/islands'
 import { cardItem } from '@/lib/share-card'
 import { headword } from '@/lib/headword'
@@ -222,7 +222,7 @@ export const captureWays = (capture: Pick<CaptureMeta, 'id' | 'kind' | 'status'>
     places.length ? {
       ...writing,
       items: [
-        { label: 'Writing', hint: 'In no folder', keys: writing.keys, icon: <FileText aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />, run: writing.run },
+        { label: 'Writing', hint: 'In no folder', keys: writing.keys, icon: <Quill aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />, run: writing.run },
         'separator',
         ...places.map((one) => ({ id: `folder-${one.id}`, label: pathOf(one), icon: <GroupIcon icon={one.icon} color={one.color} className="size-3.5" />, run: () => void toWriting([capture.id], one.id, back) }))
       ]

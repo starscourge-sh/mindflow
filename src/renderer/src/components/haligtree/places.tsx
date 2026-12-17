@@ -11,7 +11,7 @@ import { LayoutGroup } from 'motion/react'
 import { inOrder, isUsual, moved, stepped } from '@/lib/place-order'
 import type { AnimatedIconHandle, AnimatedIconProps } from '@/components/ui/types'
 import HomeIcon from '@/components/ui/home-icon'
-import FileDescriptionIcon from '@/components/ui/file-description-icon'
+import QuillIcon from '@/components/ui/quill-icon'
 import HashtagIcon from '@/components/ui/hashtag-icon'
 import ChartBarIcon from '@/components/ui/chart-bar-icon'
 import TrashIcon from '@/components/ui/trash-icon'
@@ -19,7 +19,7 @@ import RefreshIcon from '@/components/ui/refresh-icon'
 import EyeIcon from '@/components/ui/eye-icon'
 import HistoryCircleIcon from '@/components/ui/history-circle-icon'
 import GraphIcon from '@/components/ui/graph-icon'
-import { BarChart3, Brain, FileText, Gem, History, House, Inbox, ListTodo as ListChecks, Orbit, Sun, Tag, Trash2 } from '@/components/ui/icons'
+import { BarChart3, Brain, Gem, Quill, History, House, Inbox, ListTodo as ListChecks, Orbit, Sun, Tag, Trash2 } from '@/components/ui/icons'
 import { APP_NAME } from '../../../../main/name'
 import { SIDEBAR_SHAPE } from '../../../../main/sidebar-shape'
 import { num } from '../../../../main/dates'
@@ -54,7 +54,7 @@ export const SECTIONS: (Place & { key: string })[] = [
   // Journal, the Day page: the day's writing on top, today's tasks under it. The window opens here.
   // Its Week, Month and Year keep this row lit (litRow), unless that page is a row of its own.
   { id: 'day', label: 'Journal', icon: Sun, key: 'p', tint: 'orange', group: 'Write' },
-  { id: 'articles', label: 'Writing', icon: FileText, alive: FileDescriptionIcon, key: 'a', tint: 'brown', group: 'Write' },
+  { id: 'articles', label: 'Writing', icon: Quill, alive: QuillIcon, key: 'a', tint: 'brown', group: 'Write' },
   // What you keep wondering about, each collecting clues: a row of its own under Writing, never one of Writing's folders,
   // so it is not mistaken for a folder of the same name. Its Looked up tab lights it too (litRow).
   { id: 'questions', label: 'Questions', icon: Orbit, key: 'h', tint: 'blue', group: 'Library' },

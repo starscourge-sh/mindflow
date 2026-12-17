@@ -49,6 +49,7 @@ import MessageCircleIconDrawing from '@/components/ui/message-circle-icon'
 import NoteIconDrawing from '@/components/ui/note-icon'
 import PaintIconDrawing from '@/components/ui/paint-icon'
 import PenIconDrawing from '@/components/ui/pen-icon'
+import QuillIconDrawing from '@/components/ui/quill-icon'
 import PlayerIconDrawing from '@/components/ui/player-icon'
 import QuestionMarkDrawing from '@/components/ui/question-mark'
 import RefreshIconDrawing from '@/components/ui/refresh-icon'
@@ -73,6 +74,8 @@ export const ArrowRight = /* @__PURE__ */ alive(ArrowNarrowRightIconDrawing)
 export const ArrowUp = /* @__PURE__ */ alive(ArrowNarrowUpIconDrawing)
 export const ArrowUpRight = /* @__PURE__ */ alive(ExternalLinkIconDrawing)
 export const FileText = /* @__PURE__ */ alive(FileDescriptionIconDrawing)
+/** Writing's own mark: a quill (the owner, 18 Dec). A page in Writing keeps FileText. */
+export const Quill = /* @__PURE__ */ alive(QuillIconDrawing)
 export const BarChart3 = /* @__PURE__ */ alive(ChartBarIconDrawing)
 export const Bell = /* @__PURE__ */ alive(FilledBellIconDrawing)
 export const Bookmark = /* @__PURE__ */ alive(BookmarkIconDrawing)

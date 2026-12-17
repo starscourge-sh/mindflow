@@ -101,7 +101,7 @@ import { LongNamesSetting, RecordingNames } from './long-names'
 import { MOOD_INK } from './mood'
 import { AccentSwatches, barChoices, BlurSample, boxPlaceChoices, boxScreenChoices, Choices, citeModeChoices, citeStyleChoices, Column, COLUMN_OF, CountSample, DarkFrame, DatesSample, DayHintsSample, DimLinesSample, dockChoices, FoldSample, handChoices, LineJumpSample, LineNumbersSample, ListPictureSample, LockSample, meaningChoices, MotionSample, OffersSample, paperChoices, pictureSizeChoices, propsPlaceChoices, saveStarterTheme, SidebarLookChoice, SidebarSideChoice, SidebarStyleChoice, TalkSample, ThemeFileGuide, ThemeTiles, ThoughtBarSample, timerShowsChoices, TimeGoneSample, TempusSample, TitleTopSample, TranscribeSample, TypePauseSample, TypewriterSample, widthChoices, Win, Words, WritingViewChoice } from './settings-show'
 import { useDeskAway } from '@/lib/desk-away'
-import { BookOpen as BookHeart, Brain, HardDrive, CircleHelp as LifeBuoy, ListTodo as ListChecks, Camera as Mountain, Brush as Palette, Pencil as PenLine, Sparkles, Volume2, X } from '@/components/ui/icons'
+import { BookOpen as BookHeart, Brain, HardDrive, CircleHelp as LifeBuoy, ListTodo as ListChecks, Camera as Mountain, Brush as Palette, Quill, Sparkles, Volume2, X } from '@/components/ui/icons'
 import { APP_NAME, OLDER_CAPTURES } from '../../../../main/name'
 import { forgives } from '@/lib/slash-rank'
 import { quoted } from '../../../../main/clip'
@@ -309,7 +309,7 @@ export function Setting({ title, aka, children, note, more, below, beside, keywo
 const SECTIONS: { title: string; icon: LucideIcon; tint: string }[] = [
   { title: 'Your book', icon: BookHeart, tint: 'orange' },
   { title: 'Appearance', icon: Palette, tint: 'purple' },
-  { title: 'Writing', icon: PenLine, tint: 'orange' },
+  { title: 'Writing', icon: Quill, tint: 'orange' },
   { title: 'What comes back to you', icon: Sparkles, tint: 'yellow' },
   { title: 'Review', icon: Brain, tint: 'pink' },
   { title: 'Tasks', icon: ListChecks, tint: 'green' },

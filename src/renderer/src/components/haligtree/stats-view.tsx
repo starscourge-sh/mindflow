@@ -14,7 +14,7 @@ import { ForgottenSection, GoalStepsSection, TaskTimingSection, UnsortedSection,
 import { Count, FoldItem, MenuRows, ISLAND, Page, Rolling } from './ui'
 import { Button } from '@/components/ui/button'
 import { useFold } from './islands'
-import { Activity, BookCheck, BookOpen, Brain, CalendarCheck, CalendarDays, CalendarRange, ChevronRight, Clock, FileText, Flag, Hash, Hourglass, ListChecks, PenLine, Repeat, Search, Shapes, ShieldBan, Split, Sprout, Sun, Target, Timer, Users, type LucideIcon } from 'lucide-react'
+import { Activity, BookCheck, BookOpen, Brain, CalendarCheck, CalendarDays, CalendarRange, ChevronRight, Clock, FileText, Flag, Hash, Hourglass, ListChecks, Quill, Repeat, Search, Shapes, ShieldBan, Split, Sprout, Sun, Target, Timer, Users, type LucideIcon } from 'lucide-react'
 import { Tip } from '@/components/haligtree/ui'
 import { WRAP_ROW, openWrap } from './wrap-story'
 import { FocusSections, GoalSection, HabitSections, TagSection, hourSaid, timeSaid } from './focus-stats'
@@ -45,7 +45,7 @@ export function N({ children }: { children: ReactNode }): React.JSX.Element {
  * from here. A title not listed has none.
  */
 const SECTION_ICONS: [RegExp, LucideIcon][] = [
-  [/^Writing$/, PenLine], [/^Remembering/, Brain], [/^This week$|^The month, in the work$/, CalendarRange], [/^Days you opened it$/, CalendarCheck],
+  [/^Writing$/, Quill], [/^Remembering/, Brain], [/^This week$|^The month, in the work$/, CalendarRange], [/^Days you opened it$/, CalendarCheck],
   [/^Pages you open most$/, FileText], [/^How you find things$/, Search], [/^Today$/, Sun], [/^Focus$/, Timer], [/^How sessions end$/, Flag],
   [/^When you focus$|^When you capture$/, Clock], [/^Sites it kept you off$/, ShieldBan], [/^Where your focus went$/, Hash], [/^How long each task took$/, Hourglass], [/^Kept up$/, Repeat],
   [/^Habits$/, Repeat], [/^Goals$/, Target], [/^The doing, this week$/, ListChecks], [/^Is it working$/, Activity], [/so far$/, CalendarDays],
