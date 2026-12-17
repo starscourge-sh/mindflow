@@ -1135,7 +1135,8 @@ function useCardClicks(editor: Editor, pos: number): (event: React.MouseEvent) =
     event.stopPropagation()
     const drawn = editor.view.nodeDOM(pos) as HTMLElement | null
     const shown = [...(event.currentTarget as HTMLElement).querySelectorAll('input[type="checkbox"]')]
-    const real = drawn?.querySelectorAll('li[data-checked] input[type="checkbox"]')[shown.indexOf(target)]
+    // The card's own tick is its circle, not drawn among its lines: counted in, every line's tick ticked the line above it.
+    const real = [...(drawn?.querySelectorAll('li[data-checked] input[type="checkbox"]') ?? [])].filter((one) => one.closest('li') !== drawn)[shown.indexOf(target)]
     const item = real?.closest('li[data-checked]')
     if (!item) return true
     const $at = editor.state.doc.resolve(editor.view.posAtDOM(item, 0))
