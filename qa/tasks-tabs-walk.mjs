@@ -336,7 +336,9 @@ try {
   // fade and keeps New's room after its last row, so at rest New may stand over its foot; the end is where it must not.
   const side = h.locator('[data-open] > aside').first()
   const sideBox = await side.boundingBox()
-  if (sideBox) { await h.mouse.move(sideBox.x + sideBox.width / 2, sideBox.y + sideBox.height / 2); await h.mouse.wheel(0, 3000); await h.waitForTimeout(700) }
+  if (sideBox) { const under = await h.evaluate(({ x, y }) => { const el = document.elementFromPoint(x, y); return el ? `${el.tagName.toLowerCase()}${el.closest('[data-open] > aside') ? '' : ' outside'}` : 'none' }, { x: sideBox.x + 24, y: sideBox.y + 48 })
+    // Over its first rows, by their labels: a wheel over a picker in its middle turns the picker, not the column.
+    await h.mouse.move(sideBox.x + 24, sideBox.y + 48); await h.mouse.wheel(0, 3000); console.log(`wheeled over ${under}`); await h.waitForTimeout(700) }
   const underNew = await h.evaluate(() => {
     const fab = document.querySelector('div[data-new-float] button')?.getBoundingClientRect()
     if (!fab) return ['no New']

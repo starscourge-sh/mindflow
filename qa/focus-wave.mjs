@@ -360,6 +360,8 @@ try {
   // A notch stood in from here on, so the notch's ways and the rounded glow can be seen on any Mac: the bubble sits
   // under a notch wherever there is one (its one place since cut list #54), and the steps above are walked without.
   await electron.evaluate(() => { process.env.HALIGTREE_QA_NOTCH = '1' })
+  // As a Mac tells the app when its screens change: the pill, open since the start, measures the notch again.
+  await electron.evaluate(({ screen }) => void screen.emit('display-metrics-changed'))
   // --- 3, 49: the glow is never a full-screen window, and on a Mac's own screen it follows the corners.
   await h.evaluate(() => window.api.glow('done'))
   const glow = await windowOf('view=glow')
