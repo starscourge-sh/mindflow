@@ -390,6 +390,22 @@ try {
     await shelve()
     const again = await said(/sticker shelf/)
     check('…asked again, it says it is already there, never a second copy', /Already on your sticker shelf/.test(again), again)
+    // “Caption as a label” from the picture's menu: the menu goes, and with no caption yet the caret waits where its words
+    // go. The menu stayed up over the caption, shrunk to a “Picture” island and a row with no name (the owner, 17 Dec:
+    // "why does this come up when i choose 'caption as lable' on the context menu?").
+    await wait(1500)
+    await painting.scrollIntoViewIfNeeded(); await painting.click({ button: 'right' })
+    const labelRow = h.locator('[data-label-line]').first()
+    if (await labelRow.waitFor({ timeout: 4000 }).then(() => true, () => false)) {
+      await labelRow.click(); await wait(900)
+      const after = await h.evaluate(() => ({
+        menus: [...document.querySelectorAll('[role="menu"]')].filter((one) => one.getBoundingClientRect().height > 20).map((one) => one.innerText.replace(/\s+/g, ' ').slice(0, 80)),
+        caret: document.activeElement?.closest('[data-caption], figcaption, [data-placeholder="Write a caption"]') ? 'caption' : document.activeElement?.className?.toString().slice(0, 40) ?? 'none',
+      }))
+      if (shots) await h.screenshot({ path: `${shots}/caption-as-label.png` })
+      check('“Caption as a label” chosen from a picture’s menu closes the menu, and with no caption yet the caret is in its caption', after.menus.length === 0, JSON.stringify(after))
+      await h.keyboard.press('Escape'); await wait(300); await h.keyboard.press('Meta+z'); await wait(400)
+    } else check('“Caption as a label” chosen from a picture’s menu closes the menu, and with no caption yet the caret is in its caption', false, 'no “Caption as a label” row')
   }
   // The Journal's empty page: one question a visit, held still once typed in (it typed a new one every few seconds);
   // a caption that says what the box is for; "Today" in the bar saying where they are, not a greyed button; and a box
