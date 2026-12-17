@@ -562,6 +562,41 @@ try {
       JSON.stringify({ afterCopy, copied }))
   }
 
+  // An everyday user opens a linked study card to the side, then ⌘W: the side it opened closes, never leaving the
+  // card's list behind, a page never asked for; and the tab names the card, not its list (the owner, 17 Dec: a card
+  // dropped to the right said "Space" and ⌘W showed the Space folder: "why do we keep having these silly navigation
+  // issues?").
+  {
+    const tabs = () => h.evaluate(() => [...document.querySelectorAll('[data-pane] [role="tab"]')].map((one) => one.textContent.trim()))
+    const fileClose = () => c.electron.evaluate(({ Menu, BrowserWindow }) => {
+      const find = (items) => { for (const item of items) { if (item.label === 'Close' && item.accelerator) return item; const inner = item.submenu && find(item.submenu.items); if (inner) return inner } return null }
+      const win = BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().includes('view=home'))
+      find(Menu.getApplicationMenu().items)?.click(undefined, win, win.webContents)
+    })
+    await h.keyboard.press('Escape')
+    await h.keyboard.press('Meta+k'); await h.waitForTimeout(500); await h.keyboard.type('Mnemosyne', { delay: 25 }); await h.waitForTimeout(1200)
+    await h.locator('div[aria-label="Search"] button[data-row]', { hasText: 'Mnemosyne' }).first().click(); await h.waitForTimeout(2500)
+    const before = await tabs()
+    const link = h.locator('[data-pane-front] .ProseMirror span', { hasText: 'Schwarzschild' }).last()
+    await link.scrollIntoViewIfNeeded(); await link.click({ button: 'right' }); await h.waitForTimeout(600)
+    await h.locator('[role="menuitem"]', { hasText: 'Open in' }).first().hover(); await h.waitForTimeout(700)
+    await h.locator('[role="menuitem"]', { hasText: 'Open to the side' }).first().click(); await h.waitForTimeout(2500)
+    const opened = await tabs()
+    await fileClose(); await h.waitForTimeout(1500)
+    const after = await tabs()
+    check('a study card opened to the side is named in its tab, and ⌘W closes that tab, leaving no list behind',
+      opened.length === before.length + 1 && opened.some((one) => /Schwarzschild/.test(one)) && after.length === before.length && after.join() === before.join(),
+      JSON.stringify({ before, opened, after }))
+    // Opened from its list, ⌘W still puts away only the note, and the tab is the list again.
+    await c.go('nuggets'); await h.waitForTimeout(1500)
+    await h.locator('[data-pane-front] [data-page] button[data-row][data-id]').first().click(); await h.waitForTimeout(1500)
+    const listed = await tabs()
+    const open = () => h.evaluate(() => !!document.querySelector('[data-pane-front] [data-open]'))
+    const hadNote = await open()
+    await fileClose(); await h.waitForTimeout(1200)
+    check('…and opened from its list, ⌘W puts away the note and the tab is the list again', hadNote && !(await open()) && (await tabs()).length === listed.length && (await tabs()).at(-1) === 'Gems', JSON.stringify({ hadNote, listed, now: await tabs() }))
+  }
+
   check('no page errors along the way', c.errors.filter((one) => one.includes('PAGEERROR')).length === 0, c.errors.join(' | ').slice(0, 300))
 } catch (error) {
   check('the walk ran to the end', false, String(error?.stack ?? error).slice(0, 500))

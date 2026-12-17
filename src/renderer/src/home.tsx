@@ -1124,7 +1124,13 @@ export function Home(): React.JSX.Element {
       const key = frontRef.current
       const pane = splitRef.current.panes.find((one) => one.key === key)
       const here = pane && onShow(pane)
-      if (here?.focus && holdsNotes(here.id)) {
+      // Only while its list is on show beside it: a note opened alone (dropped or sent to a side, a narrow pane) has no
+      // list in sight, and closing just the note showed its folder's page, a place never opened (the owner, 17 Dec: a
+      // card dropped to the right, ⌘W, and the "Space" folder appeared: "why do we keep having these silly navigation
+      // issues?"). There ⌘W closes the tab, as for any page. Opened from its list in this tab, the list is where it goes back to.
+      const trail = pane ? activeTab(pane).trail : null
+      const cameFrom = trail && trail.at > 0 ? trail.views[trail.at - 1] : null
+      if (here?.focus && holdsNotes(here.id) && (listBeside(key) || cameFrom?.id === here.id)) {
         event.preventDefault()
         chime('fold')
         return setTrail(key, (trail) => ({ ...trail, views: trail.views.map((one, index) => (index === trail.at ? { ...one, focus: undefined } : one)) }))
@@ -1134,6 +1140,11 @@ export function Home(): React.JSX.Element {
     window.addEventListener('haligtree:close-front', onClose)
     return () => window.removeEventListener('haligtree:close-front', onClose)
   })
+  /** A list's rows on show in this pane, beside the note it has open (never the sidebar's). */
+  const listBeside = (key: string): boolean => {
+    const pane = document.querySelector(`[data-pane="${CSS.escape(key)}"]`) ?? document
+    return [...pane.querySelectorAll<HTMLElement>('[data-page] button[data-row][data-id]')].some((row) => !row.closest('aside') && row.getClientRects().length > 0 && row.getBoundingClientRect().width > 0)
+  }
   /** The window's only tab, already on the landing page: nothing left to close but the window. */
   const lastLanding = (key: string): boolean => {
     const now = splitRef.current
@@ -2230,7 +2241,8 @@ export function Home(): React.JSX.Element {
     // A capture made a moment ago (by a link), or a page brought in from the vault, is not in the list yet: its copy
     // read before it opened names it from the first frame, so the tab never says "Inbox" or "Writing" over it while
     // the list catches up.
-    const item = found.item ?? (!found.capture && !task ? peekRead<NonNullable<typeof found.item>>('article', view.focus) : undefined)
+    // A gem kept as a study card only (in Review only) is in no list here: read as the page read it, by its own tier.
+    const item = found.item ?? (!found.capture && !task ? (['article', 'nugget', 'question'] as const).map((tier) => peekRead<NonNullable<typeof found.item>>(tier, view.focus!)).find(Boolean) : undefined)
     const capture = found.capture ?? (!item && !task ? peekRead<CaptureMeta>('capture', view.focus) : undefined)
     // A list of captures (the Inbox) shows only a capture, and the Inbox a task: never
     // named by a gem or a page that has the same id (an older link's step did that: the tab named the gem over an empty Inbox).
