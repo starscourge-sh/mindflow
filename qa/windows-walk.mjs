@@ -673,6 +673,19 @@ try {
         check(`…its "…" in ${small ? 'the small window' : 'the new window'} is the goal's own: a link to copy and the Bin, none of a note's rows (Stick on the desktop, Archive, Read, Up next, Save as, Publish)`,
           rows.some((one) => /Copy link/.test(one)) && !rows.some((one) => /Stick on the desktop|^Archive|^Read$|Up next|Save as|Publish/.test(one)), JSON.stringify(rows))
       }
+      // A power user on keys: ⌘K in the small window holding the goal offers nothing that acts on a note hidden behind it
+      // (it offered "Copy as Markdown", "Lock this note" and "Make it private", which acted on the box's own draft).
+      if (win && small) {
+        await win.keyboard.press('Meta+k'); await win.waitForTimeout(800)
+        const listed = []
+        for (const words of ['', 'this note', 'private']) {
+          if (words) { await win.keyboard.press('Meta+a'); await win.keyboard.type(words, { delay: 25 }); await win.waitForTimeout(700) }
+          listed.push(await win.evaluate(() => document.querySelector('[role="dialog"]')?.innerText?.replace(/\s+/g, ' ') ?? ''))
+        }
+        await win.keyboard.press('Escape'); await win.waitForTimeout(400)
+        const wrong = listed.join(' ').match(/Copy as Markdown|Lock this note|Unlock this note|Make it private|Make it not private/g) ?? []
+        check('…⌘K in the small window holding the goal offers no row that acts on a hidden note (Copy as Markdown, Lock, Private)', listed[0].length > 0 && !wrong.length, JSON.stringify({ wrong, first: listed[0].slice(0, 300) }))
+      }
       // Open in a window of its own, the goal steps aside where else the main window draws it, as a note does: over the
       // page it says it is open in its own window, never a second page to write in (the review, 17 Dec, row 17).
       if (!small) {

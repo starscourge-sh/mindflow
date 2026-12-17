@@ -1715,7 +1715,8 @@ export default function App(): React.JSX.Element {
   }, [editing?.id, editingMeta?.status]) // eslint-disable-line react-hooks/exhaustive-deps
   // The draft set aside while a kept capture is open, read once a render.
   const waiting = editing ? readDraft() : undefined
-  useOpenNote(editingMeta ? { table: 'captures', type: 'capture', id: editingMeta.id, kind: editingMeta.kind, archived: !!editingMeta.archivedAt, status: editingMeta.status } : null)
+  // While a task, goal or gem is read in its place, the note behind is not the open one: ⌘K's ways out act on what shows.
+  useOpenNote(editingMeta && !reading ? { table: 'captures', type: 'capture', id: editingMeta.id, kind: editingMeta.kind, archived: !!editingMeta.archivedAt, status: editingMeta.status } : null)
   useEffect(() => {
     // Opened in a window of its own, from here or another window: put down
     // here, so only one editor saves it.
@@ -2398,11 +2399,13 @@ export default function App(): React.JSX.Element {
             { label: 'Tidy this week’s captures', hint: 'Each capture from the last seven days not tidied yet; the Inbox’s “Today’s tidy” is a few older ones', words: 'tidy captures', run: () => openPass('tidy') },
             { label: 'Decide what to keep', hint: 'Once a week, look over what waited', run: () => openPass('decide') },
             { label: 'Read the Inbox', hint: 'From the top, one at a time', run: () => setReadList({ items: captures.filter((one) => one.status === 'open' && !one.archivedAt).map((one) => ({ type: 'capture', id: one.id })), start: 0 }) },
-            { label: 'Copy as Markdown', hint: 'This note', first: true, keys: '⇧⌘C', run: copyMarkdown },
+            // What acts on the box's own note is offered only while that note is on screen: with a task, goal or gem open
+            // here in its place, Copy, Lock, Private, the outline and the count acted on the draft hidden behind it.
+            ...(reading ? [] : [{ label: 'Copy as Markdown', hint: 'This note', first: true, keys: '⇧⌘C', run: copyMarkdown }]),
             ...(reading ? [] : [{ label: 'Attach a screenshot', hint: 'The screen as you see it, without quick capture', first: true, keys: '⇧⌘2', cue: null, run: () => setTimeout(() => void attachScreenshot(), 200) }]),
             ...(editing ? [{ label: 'Stick on the desktop', hint: 'This note', cue: null, run: () => stickOnDesktop('capture', editing.id) }] : []),
-            { label: locked ? 'Unlock this note' : 'Lock this note', hint: locked ? 'You can write in it again' : 'Read only until you unlock it', cue: locked ? 'off' : 'on', run: () => (setLocked(!locked), toast(locked ? 'Note unlocked' : 'Note locked: read only', () => setLocked(locked))) },
-            { label: secret ? 'Make it not private' : 'Make it private', hint: 'This note', cue: secret ? 'off' : 'on', run: () => {
+            ...(reading ? [] : [{ label: locked ? 'Unlock this note' : 'Lock this note', hint: locked ? 'You can write in it again' : 'Read only until you unlock it', cue: locked ? 'off' as const : 'on' as const, run: () => (setLocked(!locked), toast(locked ? 'Note unlocked' : 'Note locked: read only', () => setLocked(locked))) },
+            { label: secret ? 'Make it not private' : 'Make it private', hint: 'This note', cue: secret ? 'off' as const : 'on' as const, run: () => {
               const set = (on: boolean): void => {
                 setSecret(on)
                 if (editing) void haligtree.setPrivate('captures', editing.id, on)
@@ -2411,12 +2414,12 @@ export default function App(): React.JSX.Element {
               // The footer's “Private” lights or goes out in front of you: ⌘Z still takes it back.
               quietly(() => set(secret))
             } },
-            { label: outline ? 'Hide the outline' : 'Show the outline', hint: 'The note’s headings, to jump between them', cue: outline ? 'off' : 'on', run: () => (setOutline(!outline), quietly(() => setOutline(outline))) },
+            { label: outline ? 'Hide the outline' : 'Show the outline', hint: 'The note’s headings, to jump between them', cue: outline ? 'off' as const : 'on' as const, run: () => (setOutline(!outline), quietly(() => setOutline(outline))) }]),
             { label: 'Fold every heading', hint: 'In the note in front: only its headings show', cue: null, run: () => void (foldEverything(true) || chime('nope')) },
             { label: 'Unfold every heading', hint: 'In the note in front: everything under its headings shows again', cue: null, run: () => void (foldEverything(false) || chime('nope')) },
             { label: vim ? 'Turn vim keys off' : 'Turn vim keys on', hint: vim ? 'Keys type as they usually do' : 'Move and edit with Vim’s keys: Esc, then h, j, k, l', cue: vim ? 'off' : 'on', run: () => (setVim(!vim), toast(vim ? 'Vim keys off' : 'Vim keys on', () => setVim(vim))) },
             { label: hideButtons ? 'Show the buttons again' : 'Hide the buttons', hint: hideButtons ? 'Every button shows all the time' : 'Until you point at them', keys: '⌥⌘,', cue: hideButtons ? 'off' : 'on', run: () => setHideButtons(!hideButtons) },
-            { label: counting ? 'Hide the word count' : 'Show the word count', hint: 'Under the note', cue: counting ? 'off' : 'on', run: () => (setCounting(!counting), quietly(() => setCounting(counting))) },
+            ...(reading ? [] : [{ label: counting ? 'Hide the word count' : 'Show the word count', hint: 'Under the note', cue: counting ? 'off' as const : 'on' as const, run: () => (setCounting(!counting), quietly(() => setCounting(counting))) }]),
             { label: appSettings?.sounds ? 'Turn sounds off' : 'Turn sounds on', hint: appSettings?.sounds ? 'Every action happens quietly' : 'A small sound answers each action', cue: null, run: () => {
               soundOn(!appSettings?.sounds)
               chime(appSettings?.sounds ? 'off' : 'on')
