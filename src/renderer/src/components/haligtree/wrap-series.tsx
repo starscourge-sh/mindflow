@@ -12,6 +12,7 @@ import { BOOK_CORNERS, grooveOn, jointOn, LABEL_EDGE, TURNED_OVER } from './book
 import { paintingCredit } from './scenery'
 import { useTilt } from './tilt'
 import { useFaceDetail } from '@/lib/face-focus'
+import { useDecoded } from '@/lib/decoded'
 import { sameName } from '@/lib/clean-title'
 
 /**
@@ -273,7 +274,7 @@ export function CoilStamp({ name, count, unit, picture, at, className, postDay }
           <div data-series-stamp-picture className="relative min-h-0 flex-1 overflow-hidden" style={{ background: '#2d3a4f' }}>
             {picture
               ? <Detail src={picture.src} title={picture.title} zoom={1.1} className="size-full [&_img]:[filter:saturate(1.1)_contrast(1.08)]" />
-              : <img src={painting!.src} alt={painting!.title} draggable={false} decoding="async" className="block size-full object-cover" style={{ filter: 'saturate(1.12) contrast(1.06)' }} />}
+              : <Art src={painting!.src} alt={painting!.title} className="block size-full object-cover" style={{ filter: 'saturate(1.12) contrast(1.06)' }} />}
             {/* Printed, not shown on a screen: a fine screen of dots, the paper's grain through the ink, the light falling off. */}
             <span aria-hidden className="absolute inset-0 opacity-[0.16] mix-blend-multiply" style={{ backgroundImage: 'radial-gradient(circle, #000 0.22cqw, transparent 0.3cqw)', backgroundSize: '0.9cqw 0.9cqw' }} />
             <span aria-hidden className="absolute inset-0 opacity-45 mix-blend-multiply" style={{ backgroundImage: 'var(--wp-grain)', backgroundSize: '100px' }} />
@@ -385,7 +386,7 @@ export function Shelf({ books, at }: { books: { title: string; by?: string | nul
         <span className="mf-book-spine-title text-pretty" style={{ fontFamily: "'Fraunces Variable', Georgia, serif", fontWeight: 700, '--mf-foil-way': '100deg', '--mf-foil-at': 0.35, fontSize: whole(top.title).length > 34 ? '0.8em' : '1.05em', lineHeight: 1.12 } as CSSProperties}>{whole(top.title)}</span>
         {/* Named after itself (a work whose author was never written down), its name is said once. */}
         {top.by && !sameName(top.by, top.title) && <span data-series-cover-by className="relative mt-[0.5em]" style={caps('max(0.68em, var(--wp-floor, 0px))', { opacity: 0.8, letterSpacing: '0.08em' })}>{top.by.length > 32 ? `${top.by.slice(0, 31)}…` : top.by}</span>}
-        <span className="relative my-auto block aspect-[4/3] w-full overflow-hidden rounded-[1.5px]" style={{ boxShadow: LABEL_EDGE }}><img src={paintingFor(top.title, top.by).src} alt="" draggable={false} decoding="async" className="block size-full object-cover" /></span>
+        <span className="relative my-auto block aspect-[4/3] w-full overflow-hidden rounded-[1.5px]" style={{ boxShadow: LABEL_EDGE }}><Art src={paintingFor(top.title, top.by).src} alt="" draggable={false} decoding="async" className="block size-full object-cover" /></span>
         <span data-series-cover-count className="relative flex items-baseline gap-[0.35em]">
           <span className="tabular-nums" style={{ fontFamily: TYPE.label, fontWeight: 600, fontSize: 'max(0.68em, var(--wp-floor, 0px))' }}>{num(top.n)}</span>
           <span style={caps('max(0.68em, var(--wp-floor, 0px))', { opacity: 0.75, letterSpacing: '0.08em' })}>{top.n === 1 ? 'line kept' : 'lines kept'}</span>
@@ -427,12 +428,23 @@ export function Shelf({ books, at }: { books: { title: string; by?: string | nul
  * the quill and the inkwell: "tacky artwork ... just using the art pieces you already have access to"), its credit
  * quiet under it. The same seed shows the same painting.
  */
+/**
+ * A digest's picture, decoded before it is drawn (lib/decoded.ts, as the Feed and Home draw theirs): its page holds its
+ * first paint for it a moment, and one still not ready fades in once it is, never an empty frame with only its credit
+ * under it and the picture popping in later (the owner, 17 Dec, of Sisley's "Flood at Port-Marly" on "What comes next":
+ * "whtas happening here?", "looks like it just took a while? why?").
+ */
+export function Art({ src, className = '', style, ...rest }: React.ImgHTMLAttributes<HTMLImageElement> & { src: string }): React.JSX.Element {
+  const { ready } = useDecoded(src)
+  return <img src={src} draggable={false} decoding="async" {...rest} data-art-ready={ready || undefined} className={`${className} transition-opacity duration-300`} style={{ ...style, opacity: ready ? style?.opacity ?? 1 : 0 }} />
+}
+
 export function Painting({ seed, className = '' }: { seed: string; className?: string }): React.JSX.Element {
   const one = paintingFor(seed)
   return (
     <figure data-wrap-drawing="painting" className={`m-0 block ${className}`}>
       <span className="block overflow-hidden rounded-[4px]" style={{ boxShadow: '0 12px 26px -16px rgb(20 12 4 / 0.6)' }}>
-        <img src={one.src} alt={one.title} draggable={false} decoding="async" className="block aspect-[4/3] w-full object-cover" />
+        <Art src={one.src} alt={one.title} className="block aspect-[4/3] w-full object-cover" />
       </span>
       <figcaption className="mt-[0.5em] line-clamp-2 italic" style={{ fontFamily: TYPE.serif, fontSize: '0.8em', color: 'var(--wp-quiet)' }}>{one.credit ?? one.title}</figcaption>
     </figure>

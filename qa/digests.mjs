@@ -590,6 +590,8 @@ const objectPages = async (kind, said) => {
   }
   // The last figures as one whole ticket (the owner, 17 Dec, of a week's three: "i want one full ticket"), every figure whole.
   if (kind === 'figures') {
+    // The ticket is the last page, where “Finish” is (the owner, 17 Dec: "at no point did i notice the page what has a ticket").
+    check(`${said}: the ticket is the last page, with “Finish”`, (await h.locator('[data-wrap-room] [data-wrap-finish]').count()) === 1)
     const tickets = await h.evaluate(() => {
       const root = document.querySelector('[data-wrap-room] [data-wrap-tickets]')
       if (!root) return null

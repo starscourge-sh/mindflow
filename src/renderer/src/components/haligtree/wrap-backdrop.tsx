@@ -25,6 +25,37 @@ const hexOf = (c: Rgb): string => `#${c.map((v) => Math.round(Math.max(0, Math.m
 const mix = (a: Rgb, b: Rgb, k: number): Rgb => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]
 const BROWN: Rgb = [58, 40, 28]
 
+/** A colour as the page computes it ("rgb(…)", "rgba(…)", "color(srgb …)"), or null for one too faint to see. */
+const parse = (said: string): Rgb | null => {
+  const rgb = /^rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/.exec(said)
+  if (rgb) return Number(rgb[4] ?? 1) < 0.5 ? null : [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])]
+  const srgb = /^color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)(?: \/ ([\d.]+))?/.exec(said)
+  if (srgb) return Number(srgb[4] ?? 1) < 0.5 ? null : [Number(srgb[1]) * 255, Number(srgb[2]) * 255, Number(srgb[3]) * 255]
+  return null
+}
+const saturation = ([r, g, b]: Rgb): number => { const hi = Math.max(r, g, b), lo = Math.min(r, g, b); return hi === 0 ? 0 : (hi - lo) / hi }
+/**
+ * The page's own colour, read off the page on show (the owner, 17 Dec: "is there a reason the background animation still
+ * does not use colors that that match the current page. include the animations backdrop"): of every fill on it, the one
+ * with colour in it that covers the most, so a cover's blue stamp panel gives blue and a chapter's ochre wash ochre.
+ * A table of one wash per chapter, mostly the paper's brown, gave grey lines round a blue page. Null when the page has
+ * no coloured fill, and the chapter's wash stands in.
+ */
+export function pageColour(page: Element | null | undefined): string | null {
+  if (!page) return null
+  const covered = new Map<string, { rgb: Rgb; area: number }>()
+  for (const one of [page, ...page.querySelectorAll('*')]) {
+    const rgb = parse(getComputedStyle(one).backgroundColor)
+    if (!rgb || saturation(rgb) < 0.2) continue
+    const box = one.getBoundingClientRect()
+    const key = rgb.map(Math.round).join(',')
+    const was = covered.get(key)
+    covered.set(key, { rgb, area: (was?.area ?? 0) + box.width * box.height })
+  }
+  const most = [...covered.values()].sort((a, b) => b.area - a.area)[0]
+  return most ? hexOf(most.rgb) : null
+}
+
 /**
  * One animated background for every digest, Silk, its colour changing with the chapter so the light still turns where
  * the story does (the owner, 15 Dec: "lets move to a single animated background for digests, they can still alternative
@@ -49,7 +80,7 @@ const CHAPTER_TINT: Record<Chapter, string> = { Kept: WASH.madder, Read: WASH.in
  * Every one is drawn in the page's own colours.
  */
 
-export function WrapBackdrop({ first, kind, last, span }: { period?: string; /** The digest's span ("month:2026-12"): which background it wears. */ span?: string; /** The title page: the page's own red. */ first: boolean; /** The page at rest, for its chapter's colour. */ kind?: string; /** The last page: the page's red comes back. */ last?: boolean }): React.JSX.Element {
+export function WrapBackdrop({ first, kind, last, span, colour }: { /** The page on show's own colour (`pageColour`), read once it is at rest. */ colour?: string | null; period?: string; /** The digest's span ("month:2026-12"): which background it wears. */ span?: string; /** The title page: the page's own red. */ first: boolean; /** The page at rest, for its chapter's colour. */ kind?: string; /** The last page: the page's red comes back. */ last?: boolean }): React.JSX.Element {
   const calm = useStill()
   const surface = useSurface()
   // With Reduce motion or Motion off, one colour held still under still pages.
@@ -58,9 +89,10 @@ export function WrapBackdrop({ first, kind, last, span }: { period?: string; /**
   // page"): the silk is the page's paper in shadow, its folds its brown and its sheen the page itself, with only a
   // breath of the chapter's wash (or the page's red), so the light still turns with the story. Wash over brown, it
   // read as grey and black steel round a cream page.
-  const tint: string = chapter ? CHAPTER_TINT[chapter] : PAGES[surface].red
+  const tint: string = colour ?? (chapter ? CHAPTER_TINT[chapter] : PAGES[surface].red)
   const paper = PAGES[surface]
-  const cloth = mix(mix(rgbOf(paper.rule), BROWN, surface === 'light' ? 0.35 : 0.55), rgbOf(tint), 0.14)
+  // The page's colour in the shade beside it: its own hue, deepened toward the page's brown, never mostly grey.
+  const cloth = mix(rgbOf(tint), BROWN, surface === 'light' ? 0.25 : 0.45)
   const sheen = rgbOf(surface === 'light' ? paper.page : paper.quiet)
   const look = lookOf(span)
   const deep = mix(cloth, BROWN, 0.6)
@@ -75,10 +107,11 @@ export function WrapBackdrop({ first, kind, last, span }: { period?: string; /**
           ? <Ferrofluid colors={[hexOf(cloth), hexOf(sheen), hexOf(mid)]} speed={calm ? 0 : 0.3} clickPulse={false} intro={false} dpr={1} />
           : <Silk color={hexOf(cloth)} sheenColor={hexOf(sheen)} speed={calm ? 0 : 3} noiseIntensity={1.4} sheen={0.4} glow={0.25} clickRipple={false} intro={false} paused={calm} dpr={1} />
   return (
-    <div aria-hidden data-wrap-backdrop={look} data-wrap-backdrop-tint={chapter ?? 'span'} data-wrap-backdrop-cloth={hexOf(cloth)} className="pointer-events-none absolute inset-0">
+    <div aria-hidden data-wrap-backdrop={look} data-wrap-backdrop-tint={chapter ?? 'span'} data-wrap-backdrop-cloth={hexOf(cloth)} data-wrap-backdrop-colour={colour ?? undefined} className="pointer-events-none absolute inset-0">
       <AnimatePresence initial={false}>
         {/* Edge to edge and whole, as React Bits draws it; a new colour fades in over the last. */}
-        <motion.div key={tint} className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.6, ease: 'easeInOut' }}>
+        {/* Laid on the page's colour in deep shade, so what the drawing leaves open is the page's too, never the dark room. */}
+        <motion.div key={tint} className="absolute inset-0" style={{ background: hexOf(deep) }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.6, ease: 'easeInOut' }}>
           {drawn}
         </motion.div>
       </AnimatePresence>

@@ -16,7 +16,7 @@ import { taskName } from '@/lib/tasks'
 import markLeaves from '@/assets/mark-gold-leaves.png'
 import { usePicturesFrom } from './recap-view'
 import { DateStamp, DropCap, Gull, Hand, Roll, RollText, WrapRest } from './wrap-art'
-import { CHAPTER, WrapBackdrop } from './wrap-backdrop'
+import { CHAPTER, WrapBackdrop, pageColour } from './wrap-backdrop'
 import { framePictures } from '@/lib/face-focus'
 import { Orb } from './orb'
 import { finale, WrapMusic } from './wrap-music'
@@ -49,7 +49,7 @@ import { MonthOnFilm, ThoughtOverDrawing, WeekReel, WhoYouMet, WrapHeld } from '
 import { Cover, COVER_SHARE, IssueStamp, Piled, PileLine, PrintPile, usePrint, type Issue, type TallPrint } from './digest-prints'
 import { Tickets, type TicketFigure } from './digest-tickets'
 import { Planner, type PlannerDay } from './digest-planner'
-import { DAY_SMALL, DayMark, freshPaintings, Struck, HabitDots, Held, HourDots, MonoCard, Painting, paintingFor, Receipt, WordBars, CoilStamp, Shelf, ThemeCountdown } from './wrap-series'
+import { Art, DAY_SMALL, DayMark, freshPaintings, Struck, HabitDots, Held, HourDots, MonoCard, Painting, paintingFor, Receipt, WordBars, CoilStamp, Shelf, ThemeCountdown } from './wrap-series'
 
 /**
  * A week, a month or a year, wrapped: a short run of cream pages, one thing each, turning like a trailer. The lines
@@ -453,7 +453,10 @@ const ORDER: Kind[] = ['intro',
   'reading', 'met',
   'journal', 'well', 'drafts', 'learned', 'known', 'habits', 'days', 'moods', 'about',
   'hours', 'focus', 'sites', 'plan', 'goals',
-  'figures', 'next', 'letter']
+  // The ticket of the whole span ("In figures"), the one to keep and download, is the last page, after the asks for next
+  // time (the owner, 17 Dec: "the ticket takes its last page"; then "at no point did i notice the page what has a ticket
+  // ui summarising the whole week and dowloadable"): before them it sat two pages from the end, behind "Finish".
+  'next', 'letter', 'figures']
 /** Which pages are kept when there are too many: what you kept and wrote first (your own nightly answers among it), focus and plans last. */
 const WORTH: Kind[] = ['goals', 'lines', 'own', 'thought', 'journal', 'well', 'drafts', 'learned', 'habits', 'reading', 'met', 'themes', 'tag', 'idea', 'back', 'known', 'curious', 'days', 'moods', 'about', 'words', 'pictures', 'hours', 'focus', 'sites', 'plan']
 
@@ -1049,9 +1052,15 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   const restAt = openingNow ? OPEN.rest - shift : (accentKind ? TURN.accent + ACCENT : TURN.rest) + turnIn
   // The light behind the card takes the new page's wash once the page has come to rest.
   const [litKind, setLitKind] = useState<Kind>('intro')
+  // …in the page's own colour, read off the page on show as it comes to rest (wrap-backdrop.tsx `pageColour`).
+  const [litColour, setLitColour] = useState<string | null>(null)
   useEffect(() => {
     if (!shownKind) return
-    const lit = setTimeout(() => setLitKind(shownKind), restAt * 1000)
+    const lit = setTimeout(() => {
+      const turned = card.current?.querySelectorAll('[data-wrap-page-area] [data-wrap-turning]')
+      setLitColour(pageColour(turned?.[turned.length - 1] ?? card.current?.querySelector('[data-wrap-page-area]')))
+      setLitKind(shownKind)
+    }, restAt * 1000)
     return () => clearTimeout(lit)
   }, [shownKind]) // eslint-disable-line react-hooks/exhaustive-deps
   const close = onClose
@@ -1214,7 +1223,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
           // Its light done unskipped is past the cover's end (ARRIVAL.light ends after ARRIVAL.cover): the window is all card.
           onAnimationComplete={() => void (full && !skipped && stage !== 'room' && tell())}
           transition={skipped ? { duration: 0.3, ease: [0.42, 0, 0.58, 1] as const } : { delay: ARRIVAL.light[0], duration: ARRIVAL.light[1] - ARRIVAL.light[0], ease: 'easeInOut' }}>
-          <WrapBackdrop span={id} period={spanOf(id).period} first={litKind === 'intro'} kind={litKind} last={kinds.length > 1 && kinds[last] === litKind} />
+          <WrapBackdrop colour={litColour} span={id} period={spanOf(id).period} first={litKind === 'intro'} kind={litKind} last={kinds.length > 1 && kinds[last] === litKind} />
         </motion.div>
         {/* A soft dusk along the light's foot, edge to edge under the card, so the foot's cream row reads on the brightest part of any light; never a box. */}
         {facts && !facts.thin && rise && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[120px]" style={{ background: 'linear-gradient(to top, rgb(0 0 0 / 0.3), transparent)' }} />}
@@ -1885,7 +1894,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
           {heading}
           <figure data-wrap-lines-art className="m-0 mt-[1.2em] flex min-h-0 flex-1 flex-col">
             <span className="relative block min-h-[8em] flex-1 overflow-hidden rounded-[4px]" style={{ boxShadow: '0 12px 26px -16px rgb(20 12 4 / 0.6)' }}>
-              <img src={art.src} alt={art.title} draggable={false} decoding="async" className="absolute inset-0 block size-full object-cover" />
+              <Art src={art.src} alt={art.title} className="absolute inset-0 block size-full object-cover" />
             </span>
             {/* Two lines at most, the painter and year whole ("Thomas Moran, 1..." was cut on the week's Lines page, 13 Dec). */}
             <figcaption data-wrap-credit className="mt-[0.5em] line-clamp-2 text-pretty italic" style={ROLE.small}>{art.credit ?? art.title}</figcaption>
