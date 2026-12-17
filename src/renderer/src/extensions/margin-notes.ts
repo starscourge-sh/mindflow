@@ -529,19 +529,29 @@ function rescued(trs: readonly Transaction[], before: EditorState, after: Editor
  * under the other, in the order of the page, so each is still beside its own block or the first free place under it.
  * Only the notes the margin shows are placed; the rest are marks.
  */
+/** Where the page lays an element out, its slides and turns left out: its offsets summed up to the page. */
+function laidAt(el: HTMLElement): { left: number; top: number } {
+  let left = 0
+  let top = 0
+  for (let at: HTMLElement | null = el; at; at = at.offsetParent as HTMLElement | null) (left += at.offsetLeft), (top += at.offsetTop)
+  return { left, top }
+}
+
 function stack(view: EditorView): void {
   const count = key.getState(view.state)?.count ?? 0
   if (!count) return
   // This editor's own notes: a note shown inside this one (an embed) places its own.
   const notes = [...view.dom.querySelectorAll<HTMLElement>("[data-margin-note]")].filter((one) => one.closest(".ProseMirror") === view.dom)
   for (const one of notes) one.style.translate = ""
-  // Every place read before anything is written.
-  const words = view.dom.getBoundingClientRect().left + parseFloat(getComputedStyle(view.dom).paddingLeft)
+  // Every place read before anything is written, and read where the page lays it, never where a slide shows it: a
+  // block carried by its grip and let go is still sliding home as the note changes, and read from the screen its
+  // note was pushed by the slide and drawn over its own words (editor-stress, 17 Dec).
+  const words = laidAt(view.dom).left + parseFloat(getComputedStyle(view.dom).paddingLeft)
   // A note is placed from its block, and a block inside a list or a quote starts further in than the page's words:
   // each note is drawn back by as much, so every note and mark stands in the one column.
-  const ins = notes.map((one) => (one.offsetParent ? Math.round(one.offsetParent.getBoundingClientRect().left - words) : 0))
+  const ins = notes.map((one) => (one.offsetParent instanceof HTMLElement ? Math.round(laidAt(one.offsetParent).left - words) : 0))
   const shown = notes.map((one) => !!one.querySelector<HTMLElement>(".mf-margin-text")?.offsetParent && !one.hasAttribute("data-open"))
-  const rects = notes.map((one) => one.getBoundingClientRect())
+  const rects = notes.map((one) => { const at = laidAt(one); return { top: at.top, bottom: at.top + one.offsetHeight } })
   let free = -Infinity
   notes.forEach((one, at) => {
     const push = shown[at] ? Math.max(0, free - rects[at].top) : 0

@@ -233,6 +233,13 @@ const HANDLE_NESTING = {
         return 0
       },
     },
+    {
+      // A quote's or a callout's lines are carried with it, as its right-click names it: the grip beside a quote's
+      // words carried that one line out and left an empty quote behind (editor-stress, 17 Dec).
+      id: "quoteLines",
+      evaluate: ({ $pos, depth }: { $pos: ResolvedPos; depth: number }) =>
+        depth > 1 && ["blockquote", "callout"].includes($pos.node(depth - 1).type.name) ? 1000 : 0,
+    },
   ],
   // The default prefers the parent whenever the pointer is within 12px of a
   // child's left edge, which is exactly the way to that child's handle.
