@@ -1098,7 +1098,7 @@ try {
   // funny, the cursor is block"). It is its own plain field, not the margin note's small editor: clicked, it types at
   // once with the thin caret, “ hey” goes in as letters, its words start at the picture's left edge, and Esc leaves it
   // kept with the picture picked.
-  await setDoc([p('Caption walk'), { type: 'image', attrs: { src: 'https://example.com/forum.jpg', caption: 'The Forum', width: '320px', align: 'center' } }, p('After the picture.')])
+  await setDoc([p('Caption walk'), { type: 'image', attrs: { src: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAAD0lEQVR4nGOoiLI5sWUaAAnfAyHNeQadAAAAAElFTkSuQmCC', caption: 'The Forum', width: '320px', align: 'center' } }, p('After the picture.')])
   await wait(1200)
   const captionState = () => h.evaluate((sel) => {
     const ed = document.querySelector(sel)
