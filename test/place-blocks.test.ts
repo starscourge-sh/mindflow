@@ -6,11 +6,12 @@ import assert from 'node:assert/strict'
 import { Editor, Extension } from '@tiptap/core'
 import { StarterKit } from '@tiptap/starter-kit'
 import { TaskItem, TaskList } from '@tiptap/extension-list'
+import { Details, DetailsContent, DetailsSummary } from '@tiptap/extension-details'
 import { Fragment } from '@tiptap/pm/model'
 import { EditorState } from '@tiptap/pm/state'
 import { listAround, placeBlocks } from '../src/renderer/src/lib/place-blocks.ts'
 
-const editor = new Editor({ element: null, extensions: [StarterKit, TaskList, TaskItem, Extension.create({ name: 'margin', addGlobalAttributes: () => [{ types: ['bulletList'], attributes: { margin: { default: null } } }] })], content: { type: 'doc', content: [{ type: 'paragraph' }] } })
+const editor = new Editor({ element: null, extensions: [StarterKit, TaskList, TaskItem, Details, DetailsSummary, DetailsContent, Extension.create({ name: 'margin', addGlobalAttributes: () => [{ types: ['bulletList'], attributes: { margin: { default: null } } }] })], content: { type: 'doc', content: [{ type: 'paragraph' }] } })
 const { schema } = editor
 const p = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] })
 const bullets = { type: 'bulletList', content: [{ type: 'listItem', content: [p('First bullet')] }, { type: 'listItem', content: [p('Second bullet')] }] }
@@ -53,4 +54,17 @@ test('a bullet carried out of a list with a margin note comes in a list of its o
   assert.equal(fresh.type.name, 'bulletList')
   assert.equal(fresh.attrs.margin, null)
   assert.equal(noted.attrs.margin, 'dialogue, about 375 BC', 'the list it left keeps its note')
+})
+
+test('a line let go between a toggle\'s title and its body goes in at the top of its body, the toggle whole', () => {
+  // break-drag, 18 Dec: the toggle was split there, which it cannot be, and the window stopped on "Invalid content for node details".
+  const toggle = schema.nodeFromJSON({ type: 'doc', content: [{ type: 'details', content: [{ type: 'detailsSummary', content: [{ type: 'text', text: 'Toggle words' }] }, { type: 'detailsContent', content: [p('Inside toggle words')] }] }, p('Plain words')] })
+  const tr = EditorState.create({ doc: toggle }).tr
+  const between = 1 + toggle.child(0).child(0).nodeSize
+  placeBlocks(tr, between, Fragment.from(schema.nodeFromJSON(p('Carried line'))), schema.topNodeType.create())
+  tr.doc.check()
+  const details = tr.doc.child(0)
+  assert.equal(details.type.name, 'details')
+  assert.equal(details.child(0).textContent, 'Toggle words', 'its title kept')
+  assert.deepEqual(outline(details.child(1)), ['paragraph:Carried line', 'paragraph:Inside toggle words'])
 })

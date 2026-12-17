@@ -5,7 +5,7 @@ import { NodeSelection } from '@tiptap/pm/state'
 import { Fragment, type Node as Block } from '@tiptap/pm/model'
 import { Bookmark, Code, Columns2, Heading, Image, List, ListOrdered, ListTodo, Minus, Quote, Table, Type } from 'lucide-react'
 import { CardAt, CarriedCard, CarriedCount, CarriedSelf, DropLine, OUT, RoomAt, SELF_LIFT, clearWay, makeWay, rester, restBox, roomWait, sideOf, slidePiece, swallowClick, swallowRelease, type Self, type Spot } from '@/components/haligtree/carry'
-import { LISTS, MOST, columnFor, dropBeside, moveBlocks, placeBlocks, takeOut, type Beside } from '@/extensions/columns'
+import { LISTS, MOST, blocksOf as standAlone, columnFor, dropBeside, moveBlocks, placeBlocks, takeOut, type Beside } from '@/extensions/columns'
 import { ITEMS, pickBetween } from '@/extensions/picked-blocks'
 import { NodeRangeSelection } from '@tiptap/extension-node-range'
 import { chime } from './sound'
@@ -178,6 +178,10 @@ function runOf(view: EditorView, from: number, to: number): Piece[] {
         if (holds) node.forEach((column, at) => void (pos + 1 + at < from && to < pos + 1 + at + column.nodeSize && walk(column, pos + 2 + at, false)))
         if (holds) return
       } else if (!inHand && !ownRow && (holds || (top && LISTS.has(node.type.name)))) return void walk(node, pos + 1, false)
+      // What only stands as a part of what holds it (a toggle's title, a table's row) is no place to land before or
+      // after: offered, a line between a toggle's title and its body let go there split the toggle, which cannot be
+      // split, and the window stopped on “Invalid content for node details” (break-drag, 18 Dec).
+      if (!inHand && !ownRow && !node.type.isInGroup('block') && !ITEMS.has(node.type.name)) return
       const el = view.nodeDOM(pos)
       if (el instanceof HTMLElement && el.getClientRects().length) pieces.push({ el, pos, end, node })
     })
@@ -274,7 +278,11 @@ function lift(view: EditorView, pos: number, x: number, y: number, copy: boolean
     .map((el) => ({ el, top: el.getBoundingClientRect().top - page }))
   // Every other column a row holds, and its lines: what it can go in among. Never a row into a row.
   const cols: Held['cols'] = []
-  if (nodes.every((one) => one.type.name !== 'columns' && one.type.name !== 'column' && view.state.schema.nodes.column.contentMatch.matchType(one.type)))
+  // As they would stand there: a list's items in a list of their own kind (lib/place-blocks.ts). Read as bare items, a
+  // task or a bullet carried over a column was never offered its lines, only the note's gap under the row.
+  const body: Block[] = []
+  standAlone(state.doc, from, to).forEach((one) => void body.push(one))
+  if (body.every((one) => one.type.name !== 'columns' && one.type.name !== 'column' && view.state.schema.nodes.column.contentMatch.matchType(one.type)))
     state.doc.forEach((row, rowAt) => {
       if (row.type.name !== 'columns') return
       row.forEach((col, colAt) => {
@@ -878,7 +886,9 @@ function blocksOf(view: EditorView): [Block, HTMLElement][] {
 function standing(one: Held, dropped: boolean): Standing {
   const page = one.view.dom.getBoundingClientRect()
   // The carried card, where the pointer let it go; carried by the browser's own drag, the pointer itself.
-  const card = one.away || one.self ? null : document.querySelector<HTMLElement>('[data-block-carry-layer] [data-block-card]')?.getBoundingClientRect()
+  // (carry.tsx CardAt puts the card in the page's body, outside this carry's own layer: looked for inside the layer it
+  // was never found, and a block let go glided in from a box centred on the pointer, not from the card in the hand.)
+  const card = one.away || one.self ? null : document.querySelector<HTMLElement>('[data-block-card]')?.getBoundingClientRect()
   const blocks = new Map<Block, Spot2>()
   const byWords = new Map<string, Spot2[]>()
   if (dropped) for (const [node, el] of blocksOf(one.view)) {

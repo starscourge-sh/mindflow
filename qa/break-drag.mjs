@@ -298,7 +298,8 @@ function installer() {
       // What is in hand: the carried card, or a picture taken by its body as itself.
       const opacity = (el) => { let o = 1; for (let e = el; e; e = e.parentElement) o *= Number(getComputedStyle(e).opacity); return o }
       const alpha = (color) => { const slash = color.match(/\/\s*([\d.]+)(%?)\s*\)/); if (slash) return Number(slash[1]) / (slash[2] ? 100 : 1); const rgba = color.match(/rgba\(([^)]+)\)/); if (rgba) return Number(rgba[1].split(',')[3]); return color === 'transparent' ? 0 : 1 }
-      const card = document.querySelector('[data-block-carry-layer] [data-block-card]')
+      // The card is put in the page's body by carry.tsx CardAt (a portal), not inside block-carry's own layer.
+      const card = document.querySelector('[data-block-card]')
       const pic = document.querySelector('[data-carried-picture]')
       const handEl = card ?? pic
       const hand = handEl ? {
@@ -328,12 +329,33 @@ function installer() {
     /** From now for 900 ms, every element inside the note that an animation moved. */
     watchGlide() {
       const got = (window.__glided = [])
+      const from = (window.__glideFrom = new Map())
       const t0 = performance.now()
       const tick = () => {
-        for (const a of document.getAnimations()) { const t = a.effect?.target; if (t instanceof Element && t.closest('[data-open]') && !got.includes(t)) got.push(t) }
+        for (const a of document.getAnimations()) {
+          const t = a.effect?.target
+          if (!(t instanceof Element) || !t.closest('[data-open]') || got.includes(t)) continue
+          got.push(t)
+          const first = a.effect.getKeyframes()[0]?.translate
+          if (first) from.set(t, String(first))
+        }
         if (performance.now() - t0 < 900) requestAnimationFrame(tick)
       }
       tick()
+    },
+    /** Where the landed block set off from, on screen: its box now moved back by its glide's first step. */
+    glideStart(ED, spec) {
+      const at = resolve(ED, spec)
+      const own = at?.view.nodeDOM(at.ownPos)
+      const el = own?.nodeType === 1 ? own : own?.parentElement
+      if (!el) return null
+      for (const [t, step] of window.__glideFrom ?? []) {
+        if (!(t === el || t.contains(el))) continue
+        const [dx, dy = '0'] = step.trim().split(/\s+/).map((one) => parseFloat(one))
+        const r = t.getBoundingClientRect()
+        return { left: r.left + dx, top: r.top + Number(dy) }
+      }
+      return null
     },
     glided(ED, spec) {
       const at = resolve(ED, spec)
@@ -347,12 +369,30 @@ const ensure = () => h.evaluate(installer)
 const locate = (spec, scroll = false) => h.evaluate(([ED, spec, scroll]) => window.__bd.locate(ED, spec, scroll), [ED, spec, scroll])
 const state = () => h.evaluate((ED) => window.__bd.state(ED), ED)
 const adjacent = (a, b) => h.evaluate(([ED, a, b]) => window.__bd.adjacent(ED, a, b), [ED, a, b])
-/** Until nothing inside the note is sliding (a glide, a lean), at most 900 ms: the page as it rests at this point. */
-const settle = async () => {
-  await h.waitForFunction(() => !document.getAnimations().some((a) => a.playState === 'running' && a.effect?.target?.closest?.('[data-open]') && a.effect.getKeyframes().some((k) => k.translate || k.transform)), null, { timeout: 900, polling: 'raf' }).catch(() => {})
-  // The room fading in where it will land, and the card fading into the hand: each once it is all there (at most 400 ms more).
-  await h.waitForFunction(() => [...document.querySelectorAll('[data-drop-room], [data-block-carry-layer] [data-block-card], [data-carried-picture]')].every((el) => { let o = 1; for (let e = el; e; e = e.parentElement) o *= Number(getComputedStyle(e).opacity); return o > 0.97 || o < 0.03 }), null, { timeout: 400, polling: 'raf' }).catch(() => {})
-}
+/**
+ * Until the page rests at this point, at most 1200 ms: nothing inside the note sliding (the blocks making way are moved
+ * by carry.tsx's motion values, which write a transform each frame and show as no animation, so their transforms are
+ * read twice a frame apart), and the room, the line and what is in hand all there. The room and its line wait for the
+ * blocks to make way and then fade in (carry.tsx roomWait: "A room's band and line wait until the pieces have made way,
+ * so the line is never drawn across one still moving"); read in that wait they are see-through, so a read then found
+ * the blocks moved and no room open.
+ */
+const settle = () => h.evaluate(() => new Promise((done) => {
+  const t0 = performance.now()
+  let was = ''
+  const busy = () => document.getAnimations().some((a) => {
+    const t = a.effect?.target
+    // A blinking caret or a loop never ends: only what ends is waited for.
+    return a.playState === 'running' && a.effect.getComputedTiming().endTime !== Infinity && t instanceof Element && (t.closest('[data-open]') || t.matches('[data-drop-room], [data-drop-line], [data-carried-card], [data-carried-picture], [data-drag-label]') || t.closest('[data-carried-card], [data-carried-picture]'))
+  })
+  const tick = () => {
+    const now = [...document.querySelectorAll('[data-carry-piece]')].map((el) => el.style.transform).join('|')
+    if ((now === was && !busy()) || performance.now() - t0 > 1200) return done()
+    was = now
+    requestAnimationFrame(tick)
+  }
+  requestAnimationFrame(tick)
+}))
 const margins = () => h.evaluate((ED) => { const out = []; [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())?.editor.state.doc.descendants((node) => { if (node.attrs?.margin) out.push(`${node.textContent.slice(0, 20)} ⇒ ${node.attrs.margin}`) }); return out.sort() }, ED)
 const motionOff = () => h.evaluate(() => document.documentElement.dataset.motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches)
 const vimMode = () => h.evaluate((ED) => [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())?.getAttribute('data-vim-mode') ?? null, ED)
@@ -394,11 +434,12 @@ const HOSTS = {
  */
 async function aimOf(goal) {
   if (goal.type === 'gap' || goal.type === 'out') {
-    const of = goal.type === 'out' ? { edge: 'first' } : goal.of
+    // The very top is above the first block, the very bottom under the last: those goals name no block of their own.
+    const of = goal.type === 'out' || goal.where === 'top' ? { edge: 'first' } : goal.where === 'bottom' ? { edge: 'last' } : goal.of
     const b = await locate(of)
     if (!b) return null
     const tall = b.own.height
-    const above = goal.where === 'above' || goal.type === 'out'
+    const above = goal.where === 'above' || goal.where === 'top' || goal.type === 'out'
     return { x: b.own.left + Math.min(40, b.own.width / 3), rel: (above ? b.own.top + Math.min(6, tall / 4) : b.own.bottom - Math.min(6, tall / 4)) - b.edTop }
   }
   if (goal.type === 'beside') {
@@ -470,7 +511,7 @@ async function carry(part, kind, goal, { via = null, keep = false, extra = '' } 
       const point = from.words
       await h.mouse.move(point.x + 20, point.y, { steps: 3 })
       const band = { top: from.own.top - 10, bottom: Math.min(from.own.bottom, from.own.top + 60) + 10 }
-      const ready = await h.waitForFunction((band) => { const g = document.querySelector('[data-open] .tiptap-drag-handle-grip')?.getBoundingClientRect(); const y = g && (g.top + g.bottom) / 2; return !!g?.height && y >= band.top - 30 && y <= band.bottom + 30 }, band, { timeout: 3000 }).then(() => true, () => false)
+      const ready = await h.waitForFunction((band) => { const g = document.querySelector('[data-open] .tiptap-drag-handle-grip')?.getBoundingClientRect(); const y = g && (g.top + g.bottom) / 2; return !!g?.height && y >= band.top - 2 && y <= band.bottom + 30 }, band, { timeout: 3000 }).then(() => true, () => false)
       if (!ready) throw new Error('no grip showed beside it')
       const g = await h.locator('[data-open] .tiptap-drag-handle-grip').boundingBox()
       gx = g.x + g.width / 2; gy = g.y + g.height / 2
@@ -481,6 +522,13 @@ async function carry(part, kind, goal, { via = null, keep = false, extra = '' } 
     for (const d of [3, 6, 9]) await h.mouse.move(gx + d, gy + d / 2)
     await wait(120)
     if (!(await h.evaluate(() => document.documentElement.hasAttribute('data-block-carry')))) { await h.mouse.up(); throw new Error('it did not lift: no carry began after the press and 9 px of moving') }
+    // The block meant, not its neighbour: a grip still standing by the line above (a picture under a column's words)
+    // lifted that line, and the carry was judged as the picture's (drag-into, 18 Dec).
+    const card = by === 'grip' ? await h.evaluate(() => { const c = document.querySelector('[data-block-card]'); return c && { title: c.querySelector('.private-text')?.textContent ?? '', img: !!c.querySelector('img') } }) : null
+    if (card && (what.spec.words ? !card.title.includes(what.spec.words.slice(0, 8)) : what.spec.kind === 'image' && !card.img)) {
+      await h.keyboard.press('Escape'); await h.mouse.up(); await wait(400)
+      throw new Error(`the grip lifted another block: the card says “${card.title.slice(0, 40)}”`)
+    }
     at = { x: gx + 9, y: gy + 4.5 }
   } catch (error) {
     await putAway()
@@ -523,6 +571,15 @@ async function carry(part, kind, goal, { via = null, keep = false, extra = '' } 
   }
   let offState = null
   let escaped = false
+  /**
+   * Held a moment where it will land, as a person does before letting go. A column carried out of its row is offered a
+   * place only once the pointer has rested there (block-carry.tsx aimOf: "Out of the row, a place is offered only once
+   * the pointer has rested on it (carry.tsx DWELL, as pages and tasks wait)", DWELL 550 ms), so it is held longer.
+   */
+  const holdThere = async () => {
+    await wait(by === 'column' ? 750 : 300)
+    samples[samples.length - 1] = { ...samples.at(-1), s: await (settle().then(state)) }
+  }
   try {
     if (via === 'margin' || via === 'sidebar' || via === 'sidebar-drop') {
       const s = await state()
@@ -530,7 +587,7 @@ async function carry(part, kind, goal, { via = null, keep = false, extra = '' } 
       await walk(off, 12, 6, 1)
       await wait(300)
       offState = samples.at(-1)
-      if (via !== 'sidebar-drop') await walk({ rel: aim.rel }, 18, 6, 3)
+      if (via !== 'sidebar-drop') { await walk({ rel: aim.rel }, 18, 6, 3); await holdThere() }
       else { await walk({ x: off.x, y: off.y + 40 }, 18, 6, 3) }
     } else if (via === 'esc') {
       // 18 of 30 moves, Esc with the button still down, then the hand goes on a little and lets go.
@@ -541,9 +598,7 @@ async function carry(part, kind, goal, { via = null, keep = false, extra = '' } 
       for (let k = 19; k <= 30; k++) { at = { x: start.x + ((target.x - start.x) * k) / 30, y: start.y + ((target.y - start.y) * k) / 30 }; await h.mouse.move(at.x, at.y); await wait(12); if (k % 6 === 0) await sample(k / 6, 'after Esc') }
     } else {
       await walk({ rel: aim.rel }, 30, 6, 1)
-      // Held a moment where it will land, as a person does before letting go.
-      await wait(300)
-      samples[samples.length - 1] = { ...samples.at(-1), s: await (settle().then(state)) }
+      await holdThere()
     }
   } catch (error) {
     carryError = error.message.split('\n')[0]
@@ -614,12 +669,22 @@ async function carry(part, kind, goal, { via = null, keep = false, extra = '' } 
       const above = goal.type === 'out' || goal.where === 'above' || goal.where === 'top'
       ok = !!ind && !!x && !hold.refused && (above ? ind.bottom <= x.own.top + 8 && ind.bottom >= x.own.top - 48 : ind.top >= x.own.bottom - 8 && ind.top <= x.own.bottom + 48)
       says = `the place ${above ? 'above' : 'below'} the block at ${x ? Math.round(above ? x.own.top : x.own.bottom) : '?'}; showed ${showed(hold)}`
+    } else if (goal.type === 'beside' && goal.holder) {
+      // Over the title of the toggle that holds it, it is home: no column beside its own holder, no line between the
+      // title and the body (block-carry.tsx runOf: a toggle's title is no place to land before or after).
+      ok = !hold.lines.length && !hold.room
+      says = ok ? '' : `offered a place over its own toggle's title: ${showed(hold)}`
     } else if (goal.type === 'beside') {
       ok = hold.lines.some((one) => one.how === `beside:${goal.side}`) && !hold.refused
       says = ok ? '' : `refused: no upright line on the ${goal.side} of it; the app showed ${showed(hold)}`
     } else if (goal.type === 'into') {
       const host = await locate(HOSTS[goal.host].spec)
-      ok = !!ind && !!host && ind.top > host.own.top + 2 && ind.top < host.own.bottom - 2 && !hold.refused
+      // Inside it, across and down. A line under a host's last line is inside it too, though a few px under its box: a
+      // column is as tall as its lines, and its line goes under the last one (block-carry.tsx cellOf: "a thin line
+      // between the two lines it falls between, or under the last one").
+      const line = !hold.room && !!ind
+      ok = !!ind && !!host && !hold.refused && ind.left >= host.own.left - 1 && ind.left + ind.width <= host.own.right + 1
+        && ind.top > host.own.top + 2 && ind.top < host.own.bottom + (line ? 6 : -2)
       says = `inside ${HOSTS[goal.host].name} (${host ? `${Math.round(host.own.top)}-${Math.round(host.own.bottom)}` : '?'}); the app showed ${showed(hold)}`
     }
     if (!ok) fail('drop not offered where expected', samples.at(-1)?.buf)
@@ -630,6 +695,9 @@ async function carry(part, kind, goal, { via = null, keep = false, extra = '' } 
   await ensure()
   await h.evaluate(() => window.__bd.watchGlide())
   const indAt = (() => { const ind = hold.room ?? hold.lines[0] ?? null; return ind ? { top: ind.top - hold.edTop } : null })()
+  // The card in the hand as it is let go: the block sets off from there (block-carry.tsx standing, "The carried card,
+  // where the pointer let it go").
+  const cardAt = await h.evaluate(() => { const r = document.querySelector('[data-block-card]')?.getBoundingClientRect(); return r ? { left: r.left, top: r.top } : null })
   await h.mouse.up()
   await h.waitForFunction(() => !document.documentElement.hasAttribute('data-block-carry') && !document.documentElement.hasAttribute('data-block-landing'), null, { timeout: 2500 }).catch(() => {})
   await settle(); await wait(150)
@@ -649,7 +717,8 @@ async function carry(part, kind, goal, { via = null, keep = false, extra = '' } 
     check(`${L}: put back where it was, the note unchanged, nothing left on the page`, !problems.length, problems.join(' || '))
   } else {
     const landed = await locate(what.spec)
-    if (!changed) problems.push(`nothing moved: the note is as it was (the app showed ${showed(hold)})`)
+    if (goal.holder) { if (changed) problems.push(`let go over its own toggle's title, the note changed: ${diff(before, now)}`) }
+    else if (!changed) problems.push(`nothing moved: the note is as it was (the app showed ${showed(hold)})`)
     else if (!landed) problems.push('it is gone from the note')
     else if (goal.type === 'beside') {
       const target = await locate(goal.of)
@@ -666,6 +735,9 @@ async function carry(part, kind, goal, { via = null, keep = false, extra = '' } 
     // A picture keeps its size wherever it lands outside a column (owner-8: small in a tall empty panel).
     if (changed && landed?.img && sourceAt.img && !landed.chain.includes('column') && !sourceAt.chain.includes('column') && Math.abs(landed.img.wide - sourceAt.img.wide) > 2) problems.push(`the picture landed ${landed.img.wide} px wide, it was ${sourceAt.img.wide} px`)
     if (changed && landed && !(await motionOff()) && !(await h.evaluate(([ED, spec]) => window.__bd.glided(ED, spec), [ED, what.spec]))) problems.push('it did not glide: no animation ran on it as it landed')
+    // It sets off from the card it was in, never from a box of its own round the pointer (What the Pictures Check 39).
+    const setOff = changed && landed && cardAt && !(await motionOff()) ? await h.evaluate(([ED, spec]) => window.__bd.glideStart(ED, spec), [ED, what.spec]) : null
+    if (setOff && (Math.abs(setOff.left - cardAt.left) > 4 || Math.abs(setOff.top - cardAt.top) > 4)) problems.push(`it set off from ${Math.round(setOff.left)},${Math.round(setOff.top)}, not from the card in the hand at ${Math.round(cardAt.left)},${Math.round(cardAt.top)}`)
     if (problems.length) fail('landing', afterBuf)
     check(`${L}, let go: it lands where the line showed, gliding there`, !problems.length, problems.join(' || '))
   }
@@ -737,10 +809,14 @@ function plan(part) {
     const BESIDE = ['line', 'margin', 'picture', 'table', 'rightCol', 'heading', 'quote', 'code', 'callout', 'math', 'bullet', 'task', 'toggle']
     CARRIED.forEach((kind, i) => {
       for (const [side, at] of [['right', i], ['left', i + 5]]) {
-        const key = rot(BESIDE, at, [kind, kind === 'leftCol' || kind === 'rightCol' ? 'rightCol' : ''])
+        // Never beside what holds it (the toggle for its own line): that is the step after the loop.
+        const key = rot(BESIDE, at, [kind, kind === 'leftCol' || kind === 'rightCol' ? 'rightCol' : '', kind === 'inToggle' ? 'toggle' : ''])
         out.push([kind, { type: 'beside', side, of: K[key].spec, ofKey: key, ofName: key === 'rightCol' ? 'the right column (a third column)' : K[key].name }])
       }
     })
+    // The toggle's own line carried up onto its title's right: offered a place between the title and the body, the
+    // drop split the toggle and the window stopped on "Invalid content for node details" (the first run, 18 Dec).
+    out.push(['inToggle', { type: 'beside', side: 'right', holder: true, of: K.toggle.spec, ofKey: 'toggle', ofName: 'the toggle that holds it' }])
   }
   if (part === 'drag-into') for (const host of Object.keys(HOSTS)) for (const kind of ['line', 'margin', 'task', 'picture']) out.push([kind, { type: 'into', host }, 'pair'])
   if (part === 'drag-off') {
