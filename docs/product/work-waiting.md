@@ -146,6 +146,10 @@ Read-only check of docs/product/work-waiting.md items not marked done. Verdicts:
 
 Total, 131 items not marked done below: 89 fixed (67.9%), 15 partly (11.5%), 9 open (6.9%), 18 wait on the owner (13.7%). Where this table and an entry below differ, this table wins.
 
+## 17 Dec, found by the editing stress walk (qa/editor-stress.mjs)
+
+1. A note whose first block is a table or a toggle takes the window's title from all its cells run together ("Table wordsYear"), not from its first line. Not fixed.
+
 ## 17 Dec (the owner's words; pictures in ~/Documents/haligtree/Studio/research/round-17dec)
 
 1. "why dont review cards also look something like this? for the grid view" (6110): **done 17 Dec**, the “All cards” grid lies as deckled prints.
