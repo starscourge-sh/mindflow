@@ -116,7 +116,7 @@ export type PlainHandle = {
 const plainOf = (editor: Editor): string => editor.state.doc.textBetween(0, editor.state.doc.content.size, "\n")
 
 /**
- * A field of plain words (a month's focus, a thought under a note, a goal's log), written in the one editor, so it
+ * A field of plain words (a month's story, a thought under a note, a goal's log), written in the one editor, so it
  * keys as a note does: Vim when Vim is on, the same undo, selection and spelling. It hands back plain text, a line each
  * paragraph: on every change (`onChange`, for a field whose words the caller holds as `value`) and when the caret
  * leaves it (`onSave`). `line` holds one line, and Return leaves it. `onKey` sees a key before the editor does (Return

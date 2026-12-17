@@ -382,7 +382,7 @@ function RailPin({ title, kind }: { title: string; kind: (typeof CAPTURE_TYPES)[
     </span>
   )
 }
-const SETTINGS_PLACE: Place = { id: 'settings', label: 'Settings', icon: SettingsLine, alive: GearIcon, emoji: '⚙️', tint: 'gray' }
+const SETTINGS_PLACE: Place = { id: 'settings', label: 'Settings', icon: SettingsLine, alive: GearIcon, tint: 'gray' }
 const holdsNotes = (id: string): boolean => !['pick', 'home', 'day', 'weekpage', 'monthpage', 'yearpage', 'tags', 'sources', 'source', 'stats', 'map', 'feed', 'reading', 'powers', 'recent', 'design', 'settings', 'review', 'queue', 'calendar', 'practices', 'pdf', 'web'].includes(id)
 /** A step onto a note (not a task, a day or an event): the page that shows it turns, as a book's does. */
 const turnsPage = (view: View): boolean => !!view.focus && holdsNotes(view.id) && !['today', 'tomorrow', 'upcoming', 'routines', 'later', 'alltasks', 'goals', 'week', 'discarded'].includes(view.id)
@@ -2214,14 +2214,14 @@ export function Home(): React.JSX.Element {
     if (view.id === 'web') return { icon: BookOpen, kind: 'Web page' }
     if (view.id === 'settings') return { icon: placeDrawing(SETTINGS_PLACE) }
     // Its own marks, as the sidebar's foot draws "What Haligtree can do": the window icon said nothing (3 Dec pass).
-    if (view.id === 'powers') { const powers = PLACES.find((one) => one.id === 'powers')!; return { icon: placeDrawing(powers), tint: `var(--mf-icon-tint, var(--tt-color-text-${powers.tint}))` } }
+    if (view.id === 'powers') { const powers = PLACES.find((one) => one.id === 'powers')!; return { icon: placeDrawing(powers), tint: `var(--tt-color-text-${powers.tint})` } }
     if (view.id === 'design') return { icon: Shapes }
-    if (view.id === 'recent') { const recent = SIDE_GROUPS[1]; return { icon: placeDrawing(recent), tint: `var(--mf-icon-tint, var(--tt-color-text-${recent.tint}))` } }
+    if (view.id === 'recent') { const recent = SIDE_GROUPS[1]; return { icon: placeDrawing(recent), tint: `var(--tt-color-text-${recent.tint})` } }
     if (view.id === 'folders' && view.folder && view.folder !== 'all' && view.folder !== 'unfiled') return { icon: FolderOpen }
     // A project's tab wears the project's own mark, as the sidebar and its page do (work list 279), not Tasks' tick.
     if (view.id === 'project') return { icon: projectIcon(everyProject.find((one) => one.id === view.folder) ?? { icon: null, color: null }) }
     const place = [...JOURNAL_SCALES, ...SECTIONS].find((one) => one.id === view.id) ?? SECTIONS.find((one) => one.id === litRow(view.id === 'source' ? 'sources' : view.id))
-    return place ? { icon: placeDrawing(place), tint: `var(--mf-icon-tint, var(--tt-color-text-${place.tint}))` } : { icon: PanelsTopLeft }
+    return place ? { icon: placeDrawing(place), tint: `var(--tt-color-text-${place.tint})` } : { icon: PanelsTopLeft }
   }
 
   // --- a split pinned on purpose: its panes as one row in Pinned, each reopening as one tab (split-pairs.tsx)
@@ -2910,7 +2910,7 @@ export function Home(): React.JSX.Element {
             // The wrench on a sidebar heading shows only on pointing: found here too.
             { label: 'Customize the sidebar…', hint: 'Choose and order the pages it shows', cue: null, run: () => setCustomizing(true) },
             { label: recent ? 'Hide Newest' : 'Show Newest', hint: recent ? 'The list of what you made lately goes away' : 'Newest: everything made lately, beside the page', keys: '⇧⌘Y', cue: null, run: toggleRecent },
-            { label: "Open the year's page", hint: 'Your seasons of life, month by month', cue: 'season', run: () => setView({ id: 'yearpage' }) },
+            { label: "Open the year's page", hint: 'Each month’s story, month by month', cue: 'season', run: () => setView({ id: 'yearpage' }) },
             ...noteActions({ day: false }),
             // The recap, Wrapped's way, over Stats.
             { label: WRAP_ROW.month, hint: 'The lines you kept, what you read from, your themes, the days you wrote and the journal, a page at a time', cue: null, run: () => openWrap(wrapNow('month')) },
@@ -3469,7 +3469,6 @@ export function Home(): React.JSX.Element {
                           <button type="button" data-side-row data-powers-pin aria-current={light === 'place:powers' ? 'page' : undefined} onClick={() => (chime('page'), setView({ id: 'powers' }))}
                             data-pin-listed={pinsListed || undefined}
                             className={`flex min-w-0 ${pinsListed ? 'items-start gap-2.5 py-2 hover:bg-accent/60' : 'items-center gap-2.5 py-1.5'} ${light === 'place:powers' ? 'text-foreground' : 'text-(--mf-muted-strong)'} ${narrow ? NARROW_ICON : 'flex-1 rounded-md px-2'}`}>
-                            {/* The same icon as every place: its emoji under "Icons: Emoji", one colour with "Coloured icons" off. */}
                             {pinsListed ? <span data-row-mark="" className={ROW_TILE} style={tileTint()}><PlaceIcon place={PLACES.find((one) => one.id === 'powers')!} full /></span> : <PlaceIcon place={PLACES.find((one) => one.id === 'powers')!} full />}
                             {!narrow && (pinsListed
                               ? <span className="min-w-0 flex-1 text-left"><Weighted on={light === 'place:powers'} className="grid text-foreground">What {APP_NAME} can do</Weighted><span className="block truncate text-meta text-muted-foreground">A tour of the app</span></span>

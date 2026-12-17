@@ -13,7 +13,6 @@ import { still } from '@/lib/motion'
 
 /** The app's own Motion switch is off: everything is instant (Reduce motion alone still fades). */
 const off = (): boolean => document.documentElement.dataset.motion === 'off'
-import { emojiIcons } from '@/lib/icon-style'
 import { wornStyle, type Style } from '@/lib/theme'
 import { hueTint, MAP_LOOK, type MapLook } from '@/lib/map-look'
 import { plural } from '../../../../main/dates'
@@ -69,8 +68,6 @@ const ICONS: Record<string, string> = {
   // A tag on the Inbox's tag graph (lucide's hash).
   tag: 'M4 9h16 M4 15h16 M10 3 8 21 M16 3l-2 18',
 }
-/** Each kind as an emoji, for "Icons: Emoji" (lib/icon-style.ts); the legend under the Map says the same. */
-export const KIND_EMOJI: Record<string, string> = { note: '📄', todo: '✅', quote: '💬', word: '🔖', link: '🔗', person: '👤', source: '📖', tag: '🏷️' }
 let paths: Record<string, Path2D> | null = null
 const iconId = (kind: string): string => (kind === 'person' || kind === 'source' || kind === 'tag' ? kind : kindOf(kind)?.id ?? 'note')
 const iconOf = (kind: string): Path2D => (paths ??= Object.fromEntries(Object.entries(ICONS).map(([id, d]) => [id, new Path2D(d)])))[iconId(kind)] ?? paths.note
@@ -414,8 +411,7 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
       const onScreen = dot.r / px
       // A plain disc, and a hub's picture only close up; the icon is the other layer (iconShare says how much of it).
       const shows = layer === 'icon' ? 'icon' : picture && onScreen >= 24 ? 'picture' : 'plain'
-      const emoji = shows === 'icon' && emojiIcons() ? KIND_EMOJI[iconId(dot.kind)] : undefined
-      const key = `${token}|${dot.r}|${dot.rings}|${shows === 'picture' ? dot.picture : shows === 'icon' ? iconId(dot.kind) + (emoji ? '|emoji' : '') : shows}|${scale}`
+      const key = `${token}|${dot.r}|${dot.rings}|${shows === 'picture' ? dot.picture : shows === 'icon' ? iconId(dot.kind) : shows}|${scale}`
       let made = sprites.get(key)
       if (made) return made
       // Zoomed to a new size, a big map has hundreds of chips to make at once, which held a frame for 50 to 80ms: a
@@ -498,16 +494,7 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
         c.stroke()
         c.globalAlpha = 1
       }
-      if (emoji) {
-        // "Icons: Emoji": the kind's emoji on the disc, a little quiet; greyed with "Coloured icons" off.
-        c.font = `${dot.r * 0.95}px system-ui`
-        c.textAlign = 'center'
-        c.textBaseline = 'middle'
-        c.globalAlpha = 0.9
-        c.fillText(emoji, 0, dot.r * 0.06)
-        c.filter = 'none'
-        c.globalAlpha = 1
-      } else if (shows === 'icon') {
+      if (shows === 'icon') {
         // Small and near the dot's own colour: there to be found, not to be read first.
         const size = dot.r * 0.86
         c.save()

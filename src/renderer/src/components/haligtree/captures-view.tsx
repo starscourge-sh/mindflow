@@ -1067,7 +1067,7 @@ const INBOX = SECTIONS.find((one) => one.id === 'inbox')!
 /**
  * Where an open capture is, and where it can go, on the capture itself: “Inbox” beside its place in the list, which
  * opens the same ways out its details list under “Where it goes” (one list, capture-list.tsx), Writing's folders
- * beside “Move to Writing”. One that has left the Inbox says where it went, with the way back.
+ * beside “Write it out”. One that has left the Inbox says where it went, with the way back.
  */
 export function CapturePlace({ capture, onBack }: { capture: Pick<CaptureMeta, 'id' | 'kind' | 'status' | 'keptIn'>; onBack?: (id: string) => void }): React.JSX.Element {
   const folders = useGroups('article')
@@ -1092,7 +1092,7 @@ export function CapturePlace({ capture, onBack }: { capture: Pick<CaptureMeta, '
       <PlaceChip
         label={keptIn ? keptIn.name : inInbox ? 'Inbox' : statusSaid(capture.status, capture.keptIn)}
         // The Inbox's own mark and colour, as the sidebar draws its row; a folder's, as the sidebar draws it.
-        icon={keptIn ? <FolderIcon folder={keptIn} /> : inInbox ? <INBOX.icon aria-hidden className="size-3.5 shrink-0" style={{ color: `var(--mf-icon-tint, var(--tt-color-text-${INBOX.tint}))` }} /> : <Status aria-hidden className="size-3.5 shrink-0" />}
+        icon={keptIn ? <FolderIcon folder={keptIn} /> : inInbox ? <INBOX.icon aria-hidden className="size-3.5 shrink-0" style={{ color: `var(--tt-color-text-${INBOX.tint})` }} /> : <Status aria-hidden className="size-3.5 shrink-0" />}
         tip={inInbox ? 'Where it goes' : 'Where it went'}
         items={[{ heading: inInbox ? 'Where it goes' : 'Where it went' }, ...(done > 0 ? [...ways.slice(0, done), 'separator' as const, ...ways.slice(done)] : ways)]} />
       {merging && <MergePicker capture={capture} onClose={() => setMerging(false)} />}

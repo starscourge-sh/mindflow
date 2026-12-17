@@ -222,7 +222,7 @@ export function WorkdaySample({ hours }: { hours: number }): React.JSX.Element {
   )
 }
 
-/** Minutes of calendar meetings still to come today before the day ends (Settings, Day ends at): Today's budget takes them off the time left. */
+/** Minutes of calendar meetings still to come today before the day ends (Settings, “A day holds”): Today's budget takes them off the time left. */
 export function useMeetingsLeft(dayEnd = '22:00'): number {
   const from = dayjs().startOf('day')
   const mac = useMacEvents(from.toDate(), from.add(1, 'day').toDate())

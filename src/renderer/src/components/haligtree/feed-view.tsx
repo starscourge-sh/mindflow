@@ -6,7 +6,7 @@ import { useStepped } from '@/lib/nav'
 import { heroAround, heroOpen } from '@/lib/hero'
 import { hoverNote, hoverThought } from './note-preview'
 import claspedHands from '@/assets/drawings/marks/clasped-hands.webp'
-import { ArrowLeft, ArrowUpRight, CalendarCheck, Check, FileText, Flag, SlidersHorizontal, Heart, CornerDownRight, EyeOff, ImageDown, Link2, Lock, MessageCircle, Repeat2, RefreshCcw, Shuffle, Sparkles, SquareStack, Trash2, X } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, CalendarCheck, Check, FileText, Flag, SlidersHorizontal, Heart, CornerDownRight, EyeOff, ImageDown, Link2, Lock, MessageCircle, Repeat2, Shuffle, Sparkles, SquareStack, Trash2, X } from 'lucide-react'
 
 import { call, haligtree, splitTags, unloaded, unread, useLive, type Gloss, type Settings } from '@/lib/haligtree'
 import { thumbsRead, useThumb } from '@/lib/notes'
@@ -198,7 +198,6 @@ function pictureFit(shape: number | null, width: number | null): { hero: boolean
 
 const REACTIONS: { value: Reaction; label: string; tip: string; icon: typeof Heart; cue: Cue; said: string }[] = [
   { value: 'like', label: 'Like', tip: 'Like: more of this, it comes back sooner', icon: Heart, cue: 'promote', said: 'You liked it today' },
-  { value: 'changed', label: 'Changed my mind', tip: 'Changed my mind: write what you think now, under it', icon: RefreshCcw, cue: 'shift', said: 'You changed your mind on it today' },
   { value: 'use', label: 'Use this', tip: "Use this: puts a link to it on today's Journal page", icon: CornerDownRight, cue: 'added', said: "On today's Journal page" },
   { value: 'less', label: 'Less of this', tip: 'Less of this: it comes up less often', icon: EyeOff, cue: 'away', said: 'You will see this less often' }
 ]
@@ -746,12 +745,11 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
       else if (next === 'less') toast('This comes up less often now', undo, 'success')
       else quietly(undo)
     })
-    // After the ⋯ menu has shut and handed focus back, so the field keeps the caret.
-    if (next === 'changed') window.setTimeout(() => openGloss(post.id), 80)
   }
 
   const history = [
-    likedLine ?? (chosen && chosen !== 'less' && REACTIONS.find((one) => one.value === chosen)!.said),
+    // A reaction stored before its row was cut ("Changed my mind", 15 Dec) finds no row and says nothing.
+    likedLine ?? (chosen && chosen !== 'less' && REACTIONS.find((one) => one.value === chosen)?.said),
     // Its likes over time, never anyone else's: today's counts at once.
     Math.max(post.liked, chosen === 'like' ? 1 : 0) >= 2 && `liked ${num(Math.max(post.liked, chosen === 'like' ? 1 : 0))} times`,
     post.seenTimes >= 2 && `came back to you ${timesSaid(post.seenTimes)}`
@@ -897,7 +895,7 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
         <div aria-hidden className="w-9 shrink-0" />
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           {/* Writing a reply opens here, under the latest; closed, it takes no room. */}
-          {!alone && !preview && <GlossLine id={post.id} quiet latest={false} className="mt-0.5" placeholder={chosen === 'changed' ? 'What you think now, in your own words' : 'Your thought, in your own words'} />}
+          {!alone && !preview && <GlossLine id={post.id} quiet latest={false} className="mt-0.5" placeholder="Your thought, in your own words" />}
           {/* Every control keeps its own fixed place: choosing one changes its colour, never the row. */}
           {/* On a narrow window (a phone's width) the three keep their icons and say their words in their tips. */}
           <div data-feed-actions className={cn('@container/actions -ml-2 flex items-center gap-1 whitespace-nowrap text-muted-foreground', preview && 'hidden')}>

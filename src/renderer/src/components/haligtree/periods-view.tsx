@@ -49,7 +49,7 @@ import type { Task } from '@/lib/haligtree'
  * since nobody remembers last month in detail and should not be asked to:
  * a day's page (its own view) has everything, a week's page a few lines and
  * the week in notes, a month's page two fields, and a year is its months'
- * seasons of life in a row.
+ * stories in a row.
  */
 
 export type Scale = 'day' | 'week' | 'month' | 'year'
@@ -567,8 +567,8 @@ function AboutYou({ from, to, scale }: { from: string; to: string; scale: 'week'
 // --- a month's page
 
 /**
- * A month, two fields and no numbers: where to put your energy, looking
- * forward, and the season of life it was, looking back. ← and → step months.
+ * A month, two fields and no numbers: its story, looking back, and the
+ * intentions for next month, looking forward. ← and → step months.
  */
 export function MonthPage({ onScale, start, onDay }: { onScale?: (scale: Scale) => void; start?: string; onDay?: (day: string) => void }): React.JSX.Element {
   const thisMonth = monthOf()
@@ -675,7 +675,7 @@ export function MonthPage({ onScale, start, onDay }: { onScale?: (scale: Scale) 
 // --- a year
 
 /**
- * A year as its months' seasons of life, in order: life in stages, read top
+ * A year as its months' stories, in order: life in stages, read top
  * to bottom. Each month opens its page.
  */
 export function YearPage({ start, onScale, onMonth, onDay }: { start?: string; onScale?: (scale: Scale) => void; onMonth: (month: string) => void; onDay?: (day: string) => void }): React.JSX.Element {

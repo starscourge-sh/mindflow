@@ -9,8 +9,8 @@ import { INPUT_FRAME } from './hash-field'
 
 /**
  * Review's three ways to make cards ("Make a card", "Add many at once", "From
- * a picture") as one form: on a card face that wears Review's finish (Satin's
- * metal or Paper's stock, data-finish-face), a bold name and one quiet line,
+ * a picture") as one form: on a card face that wears Review's finish (its
+ * satin metal, data-finish-face), a bold name and one quiet line,
  * what it is made from, and one foot. ⌘↵ makes, Esc closes.
  */
 export function CardForm({ head, line, keys, children, foot, ...rest }: {

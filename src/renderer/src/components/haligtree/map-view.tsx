@@ -4,8 +4,7 @@ import { CAPTURE_TYPES } from '@/components/capture-kinds/capture-kind-picker'
 import { notes, type MapNode, type NoteMap } from '@/lib/notes'
 import { realMove } from '@/lib/real-move'
 import { useCaptures } from '@/components/capture-list'
-import { GraphCanvas, KIND_EMOJI, NOTE_TINT, REPLAY_FADE, kindOf, replayOrder, tintOf } from './graph-canvas'
-import { useEmojiIcons } from '@/lib/icon-style'
+import { GraphCanvas, NOTE_TINT, REPLAY_FADE, kindOf, replayOrder, tintOf } from './graph-canvas'
 import { haligtree, useLive, type Settings } from '@/lib/haligtree'
 import { autoGroups, groupHue, hueTint, lookOf, shownMap, type MapLook } from '@/lib/map-look'
 import { MapPanel } from './map-panel'
@@ -139,7 +138,6 @@ function LinkMap({ onOpen, modes }: { onOpen: (type: string, id: string) => void
   const replay = useRef<(at: number | null) => void>(() => undefined)
   const [replaying, setReplaying] = useState(false)
 
-  const emoji = useEmojiIcons()
   // The tags that colour the map and the kinds on it, for the key in the corner.
   const { kinds, tags, untagged } = useMemo(() => {
     const seen = new Set<string>()
@@ -175,7 +173,7 @@ function LinkMap({ onOpen, modes }: { onOpen: (type: string, id: string) => void
     ]
     const kindItems = kinds.map((type) => {
       const Icon = type.icon
-      return <span key={type.id} className="flex items-center gap-1.5">{emoji && KIND_EMOJI[type.id] ? <span aria-hidden className="mf-emoji-icon text-[0.75rem] leading-none">{KIND_EMOJI[type.id]}</span> : <Icon className="size-3 shrink-0" />}{type.label}</span>
+      return <span key={type.id} className="flex items-center gap-1.5"><Icon className="size-3 shrink-0" />{type.label}</span>
     })
     return (
       <>

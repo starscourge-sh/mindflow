@@ -5,7 +5,7 @@ import { dayKey, howLong } from '../../../main/dates'
 
 /**
  * The day as a budget: how long today's tasks are planned to take (each one's
- * "~30m"), and how long is left before the day ends (Settings, Day ends at).
+ * "~30m"), and how long is left before the day ends (Settings, “A day holds”).
  * And the frog: tomorrow's first task, picked when the day was closed, which
  * leads Today and the day brief on its day.
  */

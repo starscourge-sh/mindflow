@@ -7,7 +7,7 @@ import { chime } from '@/lib/sound'
  * A quote's signature: "said by" in the app's font, then the name in a pen's
  * hand, like the names that sign Dia's changelog. Only for a quote shown as a
  * quote, and only the name: never body text. The hand and its colour live in
- * main.css (.mf-signature), so Margin marks off gives the plain font back.
+ * main.css (.mf-signature).
  *
  * Its year lives in one place: a quote that names where it is from has its
  * source's year (shown on the source's page and the margin card); a quote

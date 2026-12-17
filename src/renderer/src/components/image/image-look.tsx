@@ -217,19 +217,17 @@ export function ImageLook({ editor }: { editor: Editor | null }): React.JSX.Elem
 const TYPED = 900
 
 /**
- * A note's picture tips a few degrees toward the pointer, and its caption
- * leaves the line under it to ride beside the pointer, as on the tilted cards
- * elsewhere (Tilt), the same springs and the same label. The line under it
+ * A note's picture lies flat (its tilt toward the pointer left with “Tilt
+ * pictures in notes”, cut list #54), and its caption leaves the line under it
+ * to ride beside the pointer, with Tilt's springs and label. The line under it
  * only fades while the label carries its words, so nothing below moves and the
  * words are never shown twice (unless they run past the label's two lines,
  * when it stays so all of them can be read); it is back the moment the pointer leaves the
  * picture, which is the only way to reach it, so a click on it still writes.
  * Never on a picture that is selected (its toolbar is over it), held, dragged,
  * while you type or write its caption, for a touch, or with Motion off: the
- * plain caption only.
- * Two switches in Settings: Tilt pictures in notes (off by default),
- * and Caption follows the pointer (on by default), which works on a flat
- * picture too.
+ * plain caption only. Settings no longer has a row for either; the caption
+ * follows unless an old stored `captionFollows` is false.
  */
 function PictureTilt({ editor }: { editor: Editor }): React.ReactNode {
   const tilt = useTilt(6, 1.015)

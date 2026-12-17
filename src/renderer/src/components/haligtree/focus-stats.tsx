@@ -242,7 +242,7 @@ export function FocusSections(): React.JSX.Element | null {
 
   return (
     <>
-      {/* On "Your month": the four weeks its chart draws, never a week's figure over a month's page. */}
+      {/* At the foot of the Month page: the four weeks its chart draws, never a week's figure over a month's page. */}
       <Section title="Focus" big={{ value: timeSaid(focus.days.reduce((sum, one) => sum + one.minutes, 0)), label: 'of focus in the last four weeks' }}>
         <div data-focus-chart>
           <div className="mb-2 flex items-center justify-between gap-3">
@@ -372,7 +372,7 @@ export function FocusSections(): React.JSX.Element | null {
  * first sends one away; a period with none says so.
  */
 function SitesKeptOff(): React.JSX.Element | null {
-  // Months first: this sits on Stats' "Your month" (it said "this week" there); Weeks is a press away.
+  // Months first: this sits at the foot of the Month page; Weeks is a press away.
   const [span, setSpan] = useState<'weeks' | 'months'>('months')
   // From the earlier of eight weeks and six months back, so the switch reads nothing more.
   const since = dayjs().startOf('month').subtract(5, 'month').startOf('week').subtract(1, 'week')

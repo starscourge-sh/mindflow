@@ -1443,7 +1443,7 @@ if (typeof window !== 'undefined') {
     if (!(event.target instanceof Element && event.target.closest(ASIDE))) pressed = null
   }, true)
 }
-/** Asked from Review: the sheet wears Review's finish (Satin's metal or Paper's stock), as Review's own cards do. */
+/** Asked from Review: the sheet wears Review's finish (its satin metal), as Review's own cards do. */
 const inReview = (at?: Element | null): boolean => !!(at ?? pressed?.el)?.closest('[data-review-page]')
 const PRESSABLE = 'button, [role="button"], [role="row"], [data-row-menu], [data-side-row], [data-pick], li, label'
 /** The box a sheet hangs from: the pressed row or button, or the point pressed when that is a page-sized thing (the writing, a long list). */

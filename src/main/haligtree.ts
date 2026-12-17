@@ -6267,7 +6267,7 @@ export function registerHome(): void {
       db.prepare('insert into note_opens (id, type, at) values (?, ?, ?) on conflict(id) do update set at = excluded.at, type = excluded.type').run(id, type, now())
       db.prepare('insert or ignore into note_open_days (id, day) values (?, ?)').run(id, dayKey())
     }))
-  // The notes opened most lately, newest first, for the "Recent" island under a note's details, the history panel and
+  // The notes opened most lately, newest first, for the sidebar's Recent group and
   // the Recent page (up to 500): looked up one by one, never the whole shelf, and only those still there.
   ipcMain.handle('haligtree:home:recent-opened', (_event, limit: number) => {
     const want = Math.max(1, Math.min(500, Number(limit) || 6))

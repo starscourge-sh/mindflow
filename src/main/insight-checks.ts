@@ -1,5 +1,5 @@
 /**
- * What an insight must pass in code before it is shown, and the Feed's "Check back" post: the app works out the facts,
+ * What an insight must pass in code before it is shown, and the Feed's reminder post ("Reminder:"): the app works out the facts,
  * the model only rewords, and what fails a check is dropped, never shown. No Electron and no database in it, so a unit
  * test runs it as it is (test/insight-checks.test.ts).
  */
@@ -153,7 +153,7 @@ export const BACK_AFTER = 7
 /** A decision's check back, as the Feed shows it: only what the note holds. */
 export type CheckBack = { back: string; call: string | null; ask: string | null; reopen: string | null; done?: 'held' | 'dismissed' }
 /**
- * The Feed's "Check back" post for a decision, or null: shown from two days before its check-back date to a week after,
+ * The Feed's reminder post for a decision ("Reminder:"), or null: shown from two days before its check-back date to a week after,
  * until it is reopened (a status other than Decided), decided again, answered or said to still hold in that time, or
  * dismissed (`dismissedOn`, the day it was dismissed for this date). Needs a call or a question to show. Said to hold
  * or dismissed today, it stays where it was for the rest of the day, saying so (`done`), so nothing under it moves.

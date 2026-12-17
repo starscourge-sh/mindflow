@@ -54,7 +54,7 @@ export type FeedPost = {
   linkCard?: { href: string; title: string; site: string; image: string; icon: string }
   /** A quote's page or PDF, as its link back says: its name, the page (a PDF's), and the link that opens it there. */
   from?: { name: string; page: number | null; href: string }
-  /** "Changed my mind": the note you said it again in, and when. Shown as one quiet line that opens it. */
+  /** "Changed my mind" (a row cut on 15 Dec, kept for notes marked before): the note you said it again in, and when. Shown as one quiet line that opens it. */
   changedTo?: { id: string; at: string } | null
   /** A gem you restacked: the note it quotes. */
   restack: { type: FeedPost['type']; id: string; title: string; text: string; who: string | null; kind: string } | null
@@ -81,7 +81,7 @@ const POLL_AFTER = 21
 const POLL_AGAIN = 28
 /** Quiz cards a day at most. */
 const QUIZZES = 2
-export type Reaction = 'like' | 'changed' | 'use' | 'less'
+export type Reaction = 'like' | 'use' | 'less'
 export type Feed = { day: string; posts: FeedPost[]; safe: boolean }
 /** The Feed's side column: who and what has gone quiet, and the tags you wrote most this week. Never anything about other people. */
 /** A post in Liked: the day you last liked it, and how many times in all. */

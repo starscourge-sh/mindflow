@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 /**
- * The contents as a rail (Settings › Contents style, the default; the owner, 9 Dec, after uiarc's table of contents:
+ * The contents as a rail (the one look; the owner, 9 Dec, after uiarc's table of contents:
  * "i think this TOC is gorgeous"): one thin line down the left of the headings that steps in for a deeper one and
  * back out, lit from the top down to where you are reading, a dot on that heading; the headings above it read, the one
  * you are on in full, the rest quiet. A head says how long is left, a foot what you are reading. Drawn inside the

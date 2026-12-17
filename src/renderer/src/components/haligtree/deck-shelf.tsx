@@ -10,8 +10,6 @@ import { Button } from '@/components/ui/button'
 import { Chip, Chips } from './display'
 import { SCRUB, ScrubField } from '../pdf/scrub-field'
 import { Tree, treeOf } from './branches'
-import { GroupCover } from './group-cover'
-import { groupTint } from './card-shelves'
 import { small } from '@/lib/small-picture'
 import { RowMenu, openFromGrip, type RowItem } from './row-menu'
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, Eye, EyeOff, FolderPlus, GraduationCap, Hourglass, Image, Layers, Link, ListPlus, Pencil, Plus, Share, SlidersHorizontal, Trash2, type LucideIcon } from 'lucide-react'
@@ -408,24 +406,6 @@ function CountLine({ parts }: { parts: { key: string; said: string; className?: 
         </span>
       ))}
     </span>
-  )
-}
-
-
-/**
- * A deck's face: by default a plain index-card box in the theme's one tone,
- * the number due today large in the accent (what an Anki user reads first),
- * or, with none due, those not studied yet in ink. With "Shapes on decks" on in Settings, the
- * Coolshapes cover drawn from its name instead.
- */
-export function DeckFace({ name, due, fresh, shapes, faded = false, small = false }: { name: string; due: number; fresh: number; shapes: boolean; faded?: boolean; /** The size Settings shows it at. */ small?: boolean }): React.JSX.Element {
-  const size = small ? 'size-14 [&_.text-3xl]:text-lg [&_.text-xs]:text-[0.5882rem]' : 'size-24'
-  if (shapes) return <GroupCover name={name} tint={groupTint(name)} label={null} className={`${size} shrink-0 rounded-[5px] shadow-sm ${faded ? 'opacity-60' : ''}`} />
-  return (
-    <div aria-hidden data-deck-face={name} data-set-aside={faded ? '' : undefined} className={`grid ${size} shrink-0 content-center justify-items-center gap-0.5 rounded-[6px] mf-metal`}>
-      <span className={`font-serif text-3xl leading-none tabular-nums ${due ? 'text-primary' : fresh ? 'text-foreground' : 'text-muted-foreground'}`}>{num(due || fresh)}</span>
-      <span className="px-1 text-center text-xs leading-tight text-balance text-muted-foreground">{fresh && !due ? 'not studied yet' : 'due'}</span>
-    </div>
   )
 }
 

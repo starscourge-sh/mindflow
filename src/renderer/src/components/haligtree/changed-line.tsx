@@ -9,7 +9,7 @@ import { dayjs } from '../../../../main/dates'
 const on = (at: string): string => dayjs(at).format(dayjs(at).year() === dayjs().year() ? 'D MMM' : 'D MMM YYYY')
 
 /**
- * A note you changed your mind on ("Changed my mind" in a Feed post's ⋯): one
+ * A note you changed your mind on (the Feed's "Changed my mind", cut on 15 Dec; notes marked before keep it): one
  * quiet line, wherever it shows or opens, that opens what you think now.
  */
 export function ChangedLink({ to, onOpen, className }: { to: { id: string; at: string }; onOpen: (id: string) => void; className?: string }): React.JSX.Element {

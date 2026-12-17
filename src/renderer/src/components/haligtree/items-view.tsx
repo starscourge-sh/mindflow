@@ -828,7 +828,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
       // The chip names the list ↓ ↑ step through: the folder on its own page, else Writing or Gems; where it is kept is said
       // in its menu (one chip naming a folder while stepping through all of Writing read as a contradiction, 20 Nov).
       <PlaceChip label={inFolder && folder ? folder.name : section.label} tip={folder ? `In ${folder.name}` : 'Keep in folder'}
-        icon={inFolder && folder ? <FolderIcon folder={folder} /> : <section.icon aria-hidden className="size-3.5 shrink-0" style={{ color: `var(--mf-icon-tint, var(--tt-color-text-${section.tint}))` }} />}
+        icon={inFolder && folder ? <FolderIcon folder={folder} /> : <section.icon aria-hidden className="size-3.5 shrink-0" style={{ color: `var(--tt-color-text-${section.tint})` }} />}
         items={[
           folder && !inFolder && { heading: `Kept in ${folder.name}` },
           { label: folder ? 'Move to another folder…' : 'Keep in folder…', run: () => askFolder([thing]) },

@@ -835,7 +835,7 @@
 }
 
 /* Pictures as a note sets them: centred, a soft corner, never taller than the pane shows at once.
-   A page's pictures are the page's own, not a note's: Settings' "Postcards" frame and "Pictures in notes" size
+   A page's pictures are the page's own, not a note's: a note's postcard frame and Settings' "Pictures in notes" size
    (main.css, haligtree-editor.scss) are for a note's pictures, so they never reach these. */
 .web-reader-body img {
   display: block;

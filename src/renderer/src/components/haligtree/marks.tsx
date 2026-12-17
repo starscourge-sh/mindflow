@@ -103,8 +103,7 @@ export function Strike({ seed, draw: asked }: { seed: string; draw?: Pen }): Rea
 
 /**
  * The words with a pen line through them, sized to the words themselves
- * (not their row), for a to-do once it is done. Margin marks off, the plain
- * line-through it stands in for comes back.
+ * (not their row), for a to-do once it is done, in place of a plain line-through.
  */
 export function Struck({ seed, draw, children }: { seed: string; draw?: Pen; children: ReactNode }): React.JSX.Element {
   return (

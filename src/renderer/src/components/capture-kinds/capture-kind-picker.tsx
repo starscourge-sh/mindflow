@@ -170,8 +170,8 @@ export function CaptureKindPicker({ value, onChange, suggested = false, flat = f
       {/* In the box, it opens over the box at the size it is, scrolling inside itself when short (lib/fit-box.ts KEEPS). */}
       {/* The list's Sort / View popover's anatomy (display.tsx): the search a field on top, the kinds under a small
           heading in an island (KIND_LIST, shared with "Change kind" in note-extras.tsx). */}
-      {/* Closing, the focus goes back to the chip, unless the kind picked opened a panel of its own (Check back's day):
-          taken back from it, that panel saw the focus leave and shut before it was seen. */}
+      {/* Closing, the focus goes back to the chip, unless the focus is already in another floating panel:
+          taken back from it, that panel would see the focus leave and shut before it was seen. */}
       <PopoverContent data-keeps-size={pill ? undefined : ''} side="bottom" sideOffset={6} className={`w-64 gap-0 p-2 ${POP_ISLANDS}`} style={keyed ? { animation: 'none' } : undefined} align="start"
         onCloseAutoFocus={(event) => { if (document.activeElement?.closest('[data-radix-popper-content-wrapper]')) event.preventDefault() }}>
         <Command

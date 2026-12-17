@@ -4,7 +4,6 @@ import { AliveIcon } from '@/components/ui/alive-icon'
 import { Switch } from '@/components/ui/switch'
 import { chime } from '@/lib/sound'
 import { useLive, haligtree, type Settings } from '@/lib/haligtree'
-import { useEmojiIcons } from '@/lib/icon-style'
 import { Island, Pressed, Tip, toast } from './ui'
 import { RowMenu, type RowItem } from './row-menu'
 import { BlockList, SortableList, SortableRow } from './sortable'
@@ -33,8 +32,6 @@ export type Group = 'Write' | 'Library'
 /** A place the main window's sidebar or the box's tabs can show. */
 export type Place = {
   id: string; label: string; icon: LucideIcon; tint: string; key?: string; group?: Group
-  /** Its emoji, for "Icons: Emoji" (lib/icon-style.ts). */
-  emoji?: string
   /** The same drawing, moving when its row is pointed at, where itshover has one. */
   alive?: ComponentType<AnimatedIconProps & RefAttributes<AnimatedIconHandle>>
 }
@@ -51,61 +48,61 @@ export type Place = {
  */
 export const SECTIONS: (Place & { key: string })[] = [
   // On top, where you start: where things come back to you: shelves of what you opened and kept, and the card for the moment.
-  { id: 'home', emoji: '🏠', label: 'Home', icon: House, alive: HomeIcon, key: 'y', tint: 'orange', group: 'Write' },
+  { id: 'home', label: 'Home', icon: House, alive: HomeIcon, key: 'y', tint: 'orange', group: 'Write' },
   // Where everything you catch lands first, under Home.
-  { id: 'inbox', emoji: '📥', label: 'Inbox', icon: Inbox, key: 'i', tint: 'blue', group: 'Write' },
+  { id: 'inbox', label: 'Inbox', icon: Inbox, key: 'i', tint: 'blue', group: 'Write' },
   // Journal, the Day page: the day's writing on top, today's tasks under it. The window opens here.
   // Its Week, Month and Year keep this row lit (litRow), unless that page is a row of its own.
-  { id: 'day', emoji: '☀️', label: 'Journal', icon: Sun, key: 'p', tint: 'orange', group: 'Write' },
-  { id: 'articles', emoji: '📝', label: 'Writing', icon: FileText, alive: FileDescriptionIcon, key: 'a', tint: 'brown', group: 'Write' },
+  { id: 'day', label: 'Journal', icon: Sun, key: 'p', tint: 'orange', group: 'Write' },
+  { id: 'articles', label: 'Writing', icon: FileText, alive: FileDescriptionIcon, key: 'a', tint: 'brown', group: 'Write' },
   // What you keep wondering about, each collecting clues: a row of its own under Writing, never one of Writing's folders,
   // so it is not mistaken for a folder of the same name. Its Looked up tab lights it too (litRow).
-  { id: 'questions', emoji: '🪐', label: 'Questions', icon: Orbit, key: 'h', tint: 'blue', group: 'Library' },
-  { id: 'nuggets', emoji: '💎', label: 'Gems', icon: Gem, key: 'n', tint: 'pink', group: 'Library' },
-  { id: 'review', emoji: '🧠', label: 'Review', icon: Brain, key: 'r', tint: 'purple', group: 'Write' },
+  { id: 'questions', label: 'Questions', icon: Orbit, key: 'h', tint: 'blue', group: 'Library' },
+  { id: 'nuggets', label: 'Gems', icon: Gem, key: 'n', tint: 'pink', group: 'Library' },
+  { id: 'review', label: 'Review', icon: Brain, key: 'r', tint: 'purple', group: 'Write' },
   // One row for every task list: Today, Upcoming, Later and Routines are its tabs (tasks-view.tsx).
-  { id: 'today', emoji: '✅', label: 'Tasks', icon: ListChecks, key: 't', tint: 'green', group: 'Write' },
+  { id: 'today', label: 'Tasks', icon: ListChecks, key: 't', tint: 'green', group: 'Write' },
   // Day, week and month by the hour, the way a calendar app has them (calendar-view.tsx).
-  { id: 'calendar', emoji: '📅', label: 'Calendar', icon: Calendar, key: 'c', tint: 'red', group: 'Write' },
+  { id: 'calendar', label: 'Calendar', icon: Calendar, key: 'c', tint: 'red', group: 'Write' },
   // Goals: a day you are working toward, and the road there. Looks ahead, so it sits with Tasks and Calendar, not in
   // Library with Stats and the Map (they look at what you did).
-  { id: 'goals', emoji: '🚩', label: 'Goals', icon: Flag, key: 'e', tint: 'orange', group: 'Write' },
+  { id: 'goals', label: 'Goals', icon: Flag, key: 'e', tint: 'orange', group: 'Write' },
   // The rest: off to start, a G and its letter or ⌘K away, each switched on in "Customize sidebar…".
-  { id: 'weekpage', emoji: '🗓️', label: "Week's page", icon: CalendarFold, key: 'k', tint: 'yellow' },
-  { id: 'monthpage', emoji: '🌱', label: "Month's page", icon: Sprout, key: 'm', tint: 'yellow' },
+  { id: 'weekpage', label: "Week's page", icon: CalendarFold, key: 'k', tint: 'yellow' },
+  { id: 'monthpage', label: "Month's page", icon: Sprout, key: 'm', tint: 'yellow' },
   // The day's twenty or so of your own things, as a timeline that ends (feed-view.tsx).
   // W, not G: G G is a list's first row, as in Vim.
-  { id: 'feed', emoji: '📰', label: 'Feed', icon: Newspaper, key: 'w', tint: 'pink', group: 'Library' },
+  { id: 'feed', label: 'Feed', icon: Newspaper, key: 'w', tint: 'pink', group: 'Library' },
   // What you mean to read next, in order, Spotify's way.
-  { id: 'queue', emoji: '🎞️', label: 'Queue', icon: ListVideo, key: 'b', tint: 'blue', group: 'Library' },
+  { id: 'queue', label: 'Queue', icon: ListVideo, key: 'b', tint: 'blue', group: 'Library' },
   // The books and papers you read: what is in hand, what is next, what you finished (reading/reading-page.tsx). Its id is
   // `reading` and its words are “Books”: in this code a "book" is a notebook. G and the semicolon: every letter is taken.
-  { id: 'reading', emoji: '📖', label: 'Books', icon: BookOpen, key: ';', tint: 'orange', group: 'Library' },
-  { id: 'tags', emoji: '🏷️', label: 'Tags', icon: Tag, alive: HashtagIcon, key: '#', tint: 'red' },
+  { id: 'reading', label: 'Books', icon: BookOpen, key: ';', tint: 'orange', group: 'Library' },
+  { id: 'tags', label: 'Tags', icon: Tag, alive: HashtagIcon, key: '#', tint: 'red' },
   // Every person and source your notes are from, a page each (source-page.tsx).
-  { id: 'sources', emoji: '👤', label: 'Sources', icon: BookUser, key: 'j', tint: 'blue', group: 'Library' },
-  { id: 'stats', emoji: '📊', label: 'Stats', icon: BarChart3, alive: ChartBarIcon, key: 's', tint: 'blue', group: 'Library' },
+  { id: 'sources', label: 'Sources', icon: BookUser, key: 'j', tint: 'blue', group: 'Library' },
+  { id: 'stats', label: 'Stats', icon: BarChart3, alive: ChartBarIcon, key: 's', tint: 'blue', group: 'Library' },
   // Every note you have linked, as a map of dots and lines.
-  { id: 'map', emoji: '🗺️', label: 'Map', icon: Waypoints, alive: GraphIcon, key: 'x', tint: 'purple', group: 'Library' },
+  { id: 'map', label: 'Map', icon: Waypoints, alive: GraphIcon, key: 'x', tint: 'purple', group: 'Library' },
   // Every picture, GIF, video, recording and document your notes keep, as a grid (media-view.tsx). G and the comma: every letter is taken.
-  { id: 'media', emoji: '🖼️', label: 'Files', icon: Images, key: ',', tint: 'purple', group: 'Library' },
-  { id: 'discarded', emoji: '🗑️', label: 'Bin', icon: Trash2, alive: TrashIcon, key: 'd', tint: 'gray' },
+  { id: 'media', label: 'Files', icon: Images, key: ',', tint: 'purple', group: 'Library' },
+  { id: 'discarded', label: 'Bin', icon: Trash2, alive: TrashIcon, key: 'd', tint: 'gray' },
   // Out of sight, not let go: apart from the exits.
-  { id: 'archived', emoji: '🗄️', label: 'Archive', icon: Archive, key: 'v', tint: 'gray' },
+  { id: 'archived', label: 'Archive', icon: Archive, key: 'v', tint: 'gray' },
   // Every power Haligtree keeps out of sight, a card each (powers-view.tsx).
-  { id: 'powers', emoji: '🧭', label: `What ${APP_NAME} can do`, icon: Compass, key: 'f', tint: 'green' }
+  { id: 'powers', label: `What ${APP_NAME} can do`, icon: Compass, key: 'f', tint: 'green' }
 ]
 
 /** Library's heading in the sidebar: what you keep and come back to, under one fold. Not a page. */
-export const LIBRARY: Place = { id: 'library', emoji: '📚', label: 'Library', icon: Gem, tint: 'pink' }
+export const LIBRARY: Place = { id: 'library', label: 'Library', icon: Gem, tint: 'pink' }
 /** Kept in the sidebar's foot as small icons beside the book's menu, out of the list: places you go to now and then. */
 export const FOOT = ['discarded', 'archived', 'powers'] as const
 
 /** Journal's Week, Month and Year: their tab icons (home.tsx). Their rows in the sidebar were cut: each page has its own Day, Week, Month, Year switch. */
 export const JOURNAL_SCALES: Place[] = [
-  { id: 'weekpage', emoji: '🗓️', label: 'Week', icon: CalendarFold, tint: 'yellow' },
-  { id: 'monthpage', emoji: '🌱', label: 'Month', icon: Sprout, tint: 'yellow' },
-  { id: 'yearpage', emoji: '🗺️', label: 'Year', icon: CalendarRange, tint: 'yellow' }
+  { id: 'weekpage', label: 'Week', icon: CalendarFold, tint: 'yellow' },
+  { id: 'monthpage', label: 'Month', icon: Sprout, tint: 'yellow' },
+  { id: 'yearpage', label: 'Year', icon: CalendarRange, tint: 'yellow' }
 ]
 
 /**
@@ -117,8 +114,8 @@ export const JOURNAL_SCALES: Place[] = [
  * notes are gone from the sidebar. They sit where the sidebar draws them, so they do not drag.
  */
 export const SIDE_GROUPS: Place[] = [
-  { id: 'pinned', emoji: '🔖', label: 'Favorites', icon: Bookmark, tint: 'yellow' },
-  { id: 'recent', emoji: '🕰️', label: 'Recent', icon: History, alive: HistoryCircleIcon, tint: 'gray' }
+  { id: 'pinned', label: 'Favorites', icon: Bookmark, tint: 'yellow' },
+  { id: 'recent', label: 'Recent', icon: History, alive: HistoryCircleIcon, tint: 'gray' }
 ]
 const isGroup = (id: string): boolean => SIDE_GROUPS.some((one) => one.id === id)
 /** Pinned or Recent switched on or off, read and written whole; answers with what was switched off before, for Undo. */
@@ -172,13 +169,13 @@ export function useSections(): typeof SECTIONS {
 export const risen = new Set<string>()
 /** The box's tabs, in their row's order; ⌃1 to ⌃5 reach each, shown or not. */
 export const BOX_TABS: Place[] = [
-  { id: 'inbox', emoji: '📥', label: 'Inbox', icon: Inbox, tint: 'blue' },
-  { id: 'today', emoji: '✅', label: 'Tasks', icon: ListChecks, tint: 'green' },
-  { id: 'review', emoji: '🧠', label: 'Review', icon: Brain, tint: 'purple' },
+  { id: 'inbox', label: 'Inbox', icon: Inbox, tint: 'blue' },
+  { id: 'today', label: 'Tasks', icon: ListChecks, tint: 'green' },
+  { id: 'review', label: 'Review', icon: Brain, tint: 'purple' },
   { id: 'kept', label: 'Saved', icon: Gem, tint: 'pink' },
   // What was made lately: "Newest", as Files' sort says it. "Recent" is what you opened lately (the Recent page, the
   // sidebar's Recent): one word, one meaning (13 Dec frames).
-  { id: 'recent', emoji: '🕰️', label: 'Newest', icon: History, alive: HistoryCircleIcon, tint: 'gray' }
+  { id: 'recent', label: 'Newest', icon: History, alive: HistoryCircleIcon, tint: 'gray' }
 ]
 
 /** Every page in the sidebar from the start, to hide the ones you never use; the box keeps its few tabs. */
@@ -332,11 +329,8 @@ export function showWords(place: Place, on: boolean): { label: string; said: str
 
 /** A place's icon in its theme colour, softened unless `full`. */
 export function PlaceIcon({ place, full }: { place: Place; full?: boolean }): React.JSX.Element {
-  const emoji = useEmojiIcons()
-  if (emoji && place.emoji) return <span aria-hidden className={`mf-emoji-icon flex size-4 shrink-0 items-center justify-center text-[0.875rem] leading-none`}>{place.emoji}</span>
   const className = `size-4 shrink-0 transition-colors duration-80 ${full ? 'text-[var(--tint)]' : 'text-[color-mix(in_oklab,var(--tint)_55%,var(--muted-foreground))] group-hover:text-[var(--tint)] group-data-[fluid-hover-active]:text-[var(--tint)]'}`
-  // Its own colour, unless "Coloured icons" is off: then the one colour the root gives (main.css).
-  const style = { '--tint': `var(--mf-icon-tint, var(--tt-color-text-${place.tint}))` } as CSSProperties
+  const style = { '--tint': `var(--tt-color-text-${place.tint})` } as CSSProperties
   return place.alive ? <AliveIcon icon={place.alive} size={16} className={className} style={style} /> : <place.icon className={className} style={style} />
 }
 
@@ -344,15 +338,13 @@ type Drawing = ComponentType<{ className?: string; style?: CSSProperties }>
 const drawings = new Map<string, Drawing>()
 /**
  * A place's drawing as a plain icon, sized and coloured by whoever draws it: the
- * one its sidebar row shows (its emoji under "Icons: Emoji", its moving drawing
+ * one its sidebar row shows (its moving drawing
  * where it has one), for a page named among notes (a split's panes). One per place, so it is never drawn anew.
  */
 export const placeDrawing = (place: Place): Drawing => {
   const made = drawings.get(place.id)
   if (made) return made
   const Drawn: Drawing = ({ className, style }) => {
-    const emoji = useEmojiIcons()
-    if (emoji && place.emoji) return <span aria-hidden style={style} className={`mf-emoji-icon flex items-center justify-center text-[0.8125rem] leading-none ${className ?? ''}`}>{place.emoji}</span>
     return place.alive ? <AliveIcon icon={place.alive} size={/\bsize-4\b/.test(className ?? '') ? 16 : 14} className={className} style={style} /> : <place.icon className={className} style={style} />
   }
   drawings.set(place.id, Drawn)

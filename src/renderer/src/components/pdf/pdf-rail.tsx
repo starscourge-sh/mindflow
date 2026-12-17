@@ -35,7 +35,6 @@ export function PdfRail({ tab, tabs, onTab, narrow, onDrag, children }: { tab: R
   const width = Math.max(least, narrow ? NARROW : own)
   const [list, setList] = useState<HTMLDivElement | null>(null)
   useEffect(() => (list ? handOn(list) : undefined), [list])
-  // "Only this page in colour" (the reader's View menu): the other thumbnails greyed by one rule in pdf.css, nothing drawn again.
   const drag = (event: React.PointerEvent<HTMLDivElement>): void => {
     event.preventDefault()
     onDrag?.()

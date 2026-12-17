@@ -185,7 +185,7 @@ async function surface(name, w, root, open, { click = true, rows: only, emptied,
 }
 
 try {
-  await v('settings:set', { sounds: false, hintRate: 0, countIn: false, inboxDays: 0 })
+  await v('settings:set', { sounds: false, hintRate: 0, countIn: false })
   // A sidebar row with a menu: pointed at, its "···" takes the count's place and the count fades, on every such row,
   // folding or not. On Gems, under Library, the "···" sat on top of a "100" still drawn (the owner, 16 Dec).
   // Those rows are the Haligtree sidebar's; the owner keeps Notes first, whose ribbon has none, so the walk turns to it

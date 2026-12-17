@@ -94,7 +94,7 @@ const TAGS_AT_ONCE = 120_000
 /**
  * A note's properties, in a quiet strip under its title: each a name and a
  * value, pressed to change. What its super tags bring (a #book's Status, a
- * Check back's day) shows even while empty, faint, so you see what it asks
+ * reminder's day) shows even while empty, faint, so you see what it asks
  * for; "Add property" (⌥⌘P) is always at the end, in the same place.
  */
 export function PropertyStrip({ table, id, kind, fields, text, body, created, updated, panel = false, sourced = false, cited = false }: {

@@ -214,7 +214,7 @@ export function registerPeriods(): void {
     changed()
     return true
   })
-  // A year as its months: each month's focus and season of life, in order.
+  // A year as its months: each month's story, in order.
   handle('periods:year', (year: string) =>
     (db.prepare("select period, fields from period_pages where period like ? order by period").all(`month:${String(year).slice(0, 4)}-%`) as { period: string; fields: string | null }[])
       .map((row) => ({ month: row.period.slice(6), ...parse<Record<string, string>>(row.fields, {}) })))

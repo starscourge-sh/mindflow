@@ -1,4 +1,3 @@
-import { useEmojiIcons } from '@/lib/icon-style'
 import { Tag } from 'lucide-react'
 import { tagHue } from '@/extensions/tokens'
 
@@ -7,8 +6,7 @@ export const tagTint = (tag: string, color?: string | null): string => `var(--tt
 
 /**
  * A tag as a chip, the one way a tag is drawn as a thing of its own (a task's
- * tags, a note's): its colour's wash behind its colour's words, or with "Tag look:
- * Dot" an outline with its colour's dot before the name (main.css). `children`
+ * tags, a note's): its colour's wash behind its colour's words. `children`
  * follow the name, as a chip's × does.
  */
 export function TagChip({ tag, color, className = '', children }: { tag: string; color?: string | null; className?: string; children?: React.ReactNode }): React.JSX.Element {
@@ -24,11 +22,8 @@ export function TagChip({ tag, color, className = '', children }: { tag: string;
 
 /**
  * A tag in a list: an outlined tag with its hole, in the tag's own colour, or
- * grey when it has none. `tint` is CSS when the colour is already worked out. One colour for all with
- * "Coloured icons" off (main.css).
+ * grey when it has none. `tint` is CSS when the colour is already worked out.
  */
 export function TagIcon({ tag, color, tint, className = 'size-4' }: { tag: string; color?: string | null; tint?: string; className?: string }): React.JSX.Element {
-  // "Icons: Emoji": a label, the same for every tag (its name and chip still carry its colour).
-  if (useEmojiIcons()) return <span aria-hidden className={`mf-emoji-icon flex shrink-0 items-center justify-center text-[0.8125rem] leading-none ${className}`}>🏷️</span>
-  return <Tag aria-hidden className={`shrink-0 ${className}`} style={{ color: `var(--mf-icon-tint, ${tint ?? tagTint(tag, color)})` }} />
+  return <Tag aria-hidden className={`shrink-0 ${className}`} style={{ color: tint ?? tagTint(tag, color) }} />
 }

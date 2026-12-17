@@ -188,7 +188,7 @@ export type Way = { id: string; label: string; hint?: string; keys?: string; tin
  * Where a capture can go: the ONE list its details' island (“Where it goes”), the chip over its open page, ⌘K and
  * its right-click menu draw from, so a way out has one name, one key and one way of happening wherever it is taken.
  * In the Inbox: what it can become first, then the ways to be done with it, the Bin last. Out of the Inbox: the way
- * back, and the Bin. `folders`: Writing's folders, offered beside “Move to Writing” where a menu can open them.
+ * back, and the Bin. `folders`: Writing's folders, offered beside “Write it out” where a menu can open them.
  */
 export const captureWays = (capture: Pick<CaptureMeta, 'id' | 'kind' | 'status'>, { onBack, folders = [], merge }: {
   /** That way out undone: back on it. */ onBack?: (id: string) => void

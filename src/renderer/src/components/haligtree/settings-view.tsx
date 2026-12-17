@@ -535,10 +535,9 @@ function NumberSetting({ value, onSave, label }: { value: number; onSave: (value
   return <ScrubField label={label} min={0} max={9999} value={value} onChange={onSave} className={SCRUB} />
 }
 
-/** Said on a bubble setting while the session timer shows in the note alone: it has no bubble to change until it does. */
 /**
- * What a setting waits on, said quietly with the one click that turns it on in place: “Needs “Blurring”. Turn on
- * Blurring”. Never an error's look: nothing is wrong, one thing is just off.
+ * What a setting waits on, said quietly with the one click that turns it on in place: “Works with
+ * “Sounds”, now off. Turn on Sounds”. Never an error's look: nothing is wrong, one thing is just off.
  */
 function Needs({ what, turnOn }: { what: string; turnOn: () => void }): React.JSX.Element {
   return (
