@@ -31,6 +31,8 @@ const ITEMS = ["listItem", "taskItem"]
  * them: a noted line turned into either lost its note, and turned back it was gone (editor-stress, 17 Dec).
  */
 const NOTED = new Set([...MARGINABLE, ...ITEMS, "codeBlock", "details"])
+/** Blocks laid side by side (/column): a note inside them is kept but neither drawn nor offered. */
+const SIDE_BY_SIDE = new Set(["columns", "column"])
 
 /** `visit` counts the times a note was entered, so the view knows a new one from the same one still open. */
 type State = { editing: number | null; visit: number; set: DecorationSet; count: number }
@@ -96,6 +98,9 @@ export function startMarginNote(editor: Editor, pos: number): void {
 export function marginTarget(state: EditorState, pos: number): { pos: number; text: string | null } | null {
   const $pos = state.doc.resolve(Math.min(Math.max(pos, 0), state.doc.content.size))
   if ($pos.depth < 1) return null
+  // Side by side, no note is offered, even beside a block that brought one in: it is kept, hidden, until the block
+  // stands on its own line again (the owner, 17 Dec). `decorate` leaves columns out.
+  for (let depth = $pos.depth; depth >= 1; depth -= 1) if (SIDE_BY_SIDE.has($pos.node(depth).type.name)) return null
   let opens = $pos.parent.isTextblock
   for (let depth = $pos.depth; opens && depth >= 1; depth -= 1) {
     const node = $pos.node(depth)
@@ -423,6 +428,9 @@ function decorate(editor: Editor, state: EditorState, editing: number | null): {
   // or a callout, which keeps its note inside its new wrapping (only top-level blocks were looked at, so such a note
   // was kept but no longer drawn). Words are not gone into.
   state.doc.descendants((node, pos) => {
+    // A block carried beside another keeps its note, hidden, until it stands on its own line again (the owner, 17 Dec:
+    // "its margin note remains associated with it but hidden until its a standalone line again").
+    if (SIDE_BY_SIDE.has(node.type.name)) return false
     if (node.isTextblock && !NOTED.has(node.type.name)) return false
     const text = String(node.attrs.margin ?? "")
     const write = pos === editing

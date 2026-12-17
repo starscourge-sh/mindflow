@@ -497,7 +497,20 @@ async function move(label, spec, to, landed, { margin = false, then = spec } = {
     const numbers = await h.evaluate(() => [...document.querySelectorAll('[data-open] .mf-lines > .mf-line')].filter((one) => one.checkVisibility() && one.textContent.trim()).map((one) => ({ n: Number(one.textContent.trim()), top: one.getBoundingClientRect().top })))
     const wrong = numbers.filter((one, i) => i > 0 && (one.n !== numbers[i - 1].n + 1 || one.top < numbers[i - 1].top + 8))
     if (wrong.length) problems.push(`line numbers out of order or on each other: ${wrong.slice(0, 3).map((one) => one.n).join(', ')}`)
-    if (margin) { await h.mouse.move(5, 5); await wait(300); const over = await marginOverWords(); if (over.length) problems.push(`a margin note over words: ${over.slice(0, 2).join('; ')}`) }
+    if (margin) {
+      await h.mouse.move(5, 5); await wait(300); const over = await marginOverWords(); if (over.length) problems.push(`a margin note over words: ${over.slice(0, 2).join('; ')}`)
+      // Side by side, the line keeps its note but it is not drawn; on its own line again, it is (the owner, 17 Dec).
+      const seen = await h.evaluate((ED) => {
+        const ed = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())
+        let kept = 0, inColumn = false
+        ed.editor.state.doc.descendants((node, pos) => { if (node.attrs?.margin) { kept++; const $p = ed.editor.state.doc.resolve(pos); for (let d = $p.depth; d >= 0; d--) if ($p.node(d).type.name === 'column') inColumn = true } })
+        const drawn = [...ed.querySelectorAll('.mf-margin-note')].filter((one) => one.checkVisibility()).length
+        return { kept, inColumn, drawn }
+      }, ED)
+      if (!seen.kept) problems.push('the margin note was lost')
+      else if (seen.inColumn && seen.drawn) problems.push('the margin note is drawn beside a block in a column')
+      else if (!seen.inColumn && !seen.drawn) problems.push('the margin note did not come back on its own line')
+    }
   } catch (error) { problems.push(`could not do it: ${error.message.split('\n')[0]}`) }
   await putAway()
   const broke = await stopped()
