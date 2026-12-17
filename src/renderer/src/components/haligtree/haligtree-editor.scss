@@ -1532,6 +1532,12 @@
     }
   }
 
+  // One grip per axis, moved to the row or column the pointer is on: it glides there, as the block's grip does,
+  // never snapping a column away in one frame. A grip first shown is a new element, so it appears in place.
+  .tiptap-table-grip {
+    transition: background-color 120ms var(--mf-ease), top 180ms var(--mf-ease), left 180ms var(--mf-ease), width 180ms var(--mf-ease), height 180ms var(--mf-ease);
+  }
+
 }
 
 // Table controls, shown only with the cursor parked in a cell.
@@ -2288,6 +2294,11 @@ html[data-motion="off"] :is(.prosemirror-dropcursor-block, .prosemirror-dropcurs
   animation: none;
 }
 
+// Motion off: the grips stand at their block, row or column at once.
+html[data-motion="off"] :is(.tiptap-drag-handle.is-shown, .tiptap-table-grip) {
+  transition: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .prosemirror-dropcursor-block,
   .prosemirror-dropcursor-inline {
@@ -2334,6 +2345,13 @@ html[data-motion="off"] :is(.prosemirror-dropcursor-block, .prosemirror-dropcurs
   &.is-shown {
     opacity: 1;
     pointer-events: auto !important;
+  }
+
+  // On show, it glides from block to block with the pointer, as the margin's cue does (page-looks.css), never
+  // snapping a line or a picture away in one frame (the owner: every move glides or fades). Arriving from hidden it
+  // is placed at once and only fades (`data-arriving`, watchHandle in haligtree-editor.tsx).
+  &.is-shown:not([data-arriving]) {
+    transition: opacity 160ms var(--mf-ease), top 180ms var(--mf-ease), left 180ms var(--mf-ease);
   }
 
   // Typing: out of the way until the mouse moves (haligtree-editor.tsx, data-gutter-away).
