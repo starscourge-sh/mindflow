@@ -1,5 +1,6 @@
 import type { Editor } from '@tiptap/core'
 import type { Transaction } from '@tiptap/pm/state'
+import { closeHistory } from '@tiptap/pm/history'
 
 import { plural } from '../../../main/dates'
 import { call } from './haligtree'
@@ -63,7 +64,9 @@ export async function fromIphone(editor: Editor, at?: number): Promise<void> {
     try {
       const sources = await Promise.all(made.payload.map((one, index) => saveImage(new File([one.bytes as BlobPart], `iPhone ${index + 1}.${one.mime === 'image/jpeg' ? 'jpg' : 'png'}`, { type: one.mime }))))
       stop()
-      editor.chain().focus().insertContentAt(Math.min(place, editor.state.doc.content.size), sources.map((src) => ({ type: 'image', attrs: { src } }))).run()
+      // Its own step of ⌘Z, never joined to what was done just before: ⌘Z after changes to it takes back those changes,
+      // one at a time, and only then the picture (picture-looks.ts setLook).
+      editor.chain().focus().command(({ tr }) => (closeHistory(tr), true)).insertContentAt(Math.min(place, editor.state.doc.content.size), sources.map((src) => ({ type: 'image', attrs: { src } }))).run()
       chime('noted')
       toast(sources.length === 1 ? 'Added from your iPhone' : `Added ${plural(sources.length, 'page')} from your iPhone`, () => editor.commands.undo())
     } catch (cause) {

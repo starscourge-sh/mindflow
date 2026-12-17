@@ -652,6 +652,94 @@ try {
   const lookAfter = ((await lookUps()) ?? []).slice(lookBefore)
   check('Look Up: a click back in the words takes the badge away', process.platform !== 'darwin' || lookAfter.at(-1)?.hide === true, JSON.stringify(lookAfter.slice(-2)))
 
+  // An everyday user pastes a photo into a note, right-clicks it, and goes through its looks (the owner, 17 Dec: "these
+  // features have never been stress tested ... moving things around, converting things, opening context menu for
+  // related options and then using them it breaks"). The menu: no “Open in the default app”, one “Caption” row, the
+  // effects under one “Effects” row. “Cut out the subject” shows it is working at once, and the cut-out is still a
+  // picture: the pointer finds it, not the line beside it, and its right-click is the picture's menu. ⌘Z takes back one
+  // change at a time and never the picture itself.
+  {
+    await fresh('A photo of the bust, cut out.')
+    const bust = await h.evaluate(async () => {
+      // A plain light ground and one dark shape on it, as a phone photo of a thing on a table: Vision has a subject to lift.
+      const c = Object.assign(document.createElement('canvas'), { width: 800, height: 600 }); const g = c.getContext('2d')
+      g.fillStyle = '#f2efe8'; g.fillRect(0, 0, 800, 600)
+      g.fillStyle = '#7a2e1f'; g.beginPath(); g.ellipse(400, 330, 170, 220, 0, 0, Math.PI * 2); g.fill()
+      g.fillStyle = '#4a1c12'; g.beginPath(); g.arc(400, 150, 90, 0, Math.PI * 2); g.fill()
+      const blob = await new Promise((done) => c.toBlob(done, 'image/png'))
+      return [...new Uint8Array(await blob.arrayBuffer())]
+    })
+    // A line under it, as a note has: the cut-out stands at the side and the words run beside it. The photo is pasted at
+    // the end of the first line, so it lands between the two.
+    await type('Words that run beside the cut-out, long enough to wrap round it on the page.'); await wait(200)
+    await h.locator(`${sel} p`, { hasText: 'A photo of the bust' }).first().click(); await h.keyboard.press('End'); await wait(150)
+    await pasteAs(h, { files: [{ name: 'Bust.png', type: 'image/png', bytes: bust }] }); await wait(1000)
+    check('the pasted photo lands between the two lines', (await outline()).join(' | ').startsWith('paragraph:A photo of the bust, cut out. | image: | paragraph:Words that run'), JSON.stringify(await outline()))
+    const pic = `${sel} > img`
+    const rightClickPicture = async () => {
+      await h.keyboard.press('Escape'); await wait(200)
+      const box = await h.locator(pic).first().boundingBox()
+      if (!box) return null
+      const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+      await h.mouse.click(at.x, at.y, { button: 'right' })
+      await h.locator('.tiptap-block-menu[data-state="open"]').first().waitFor({ timeout: 4000 }).catch(() => {})
+      await wait(250)
+      return h.evaluate(([x, y]) => {
+        const menu = document.querySelector('.tiptap-block-menu[data-state="open"]')
+        const under = document.elementFromPoint(x, y)
+        return {
+          heading: menu?.querySelector('[data-kind-heading]')?.getAttribute('data-kind-heading') ?? null,
+          rows: [...(menu?.querySelectorAll('[role^="menuitem"] .tiptap-slash-menu-title') ?? [])].map((one) => one.textContent.trim()),
+          // What the pointer is over at the picture's middle, and the pointer shown there.
+          under: under?.tagName ?? null,
+          cursor: under ? getComputedStyle(under).cursor : null,
+        }
+      }, [at.x, at.y])
+  }
+  const first = await rightClickPicture()
+  await shot('picture-menu')
+  check('a pasted picture\'s right-click: the picture\'s menu, no “Open in the default app”, one “Caption” row and no “Caption as a label”, the effects under one “Effects” row',
+    first?.heading === 'Picture' && !first.rows.includes('Open in the default app') && first.rows.filter((one) => /^Caption/.test(one)).length === 1
+      && first.rows.includes('Effects') && !first.rows.some((one) => ['Painted', 'Black and white', 'Cut out the subject'].includes(one)),
+    JSON.stringify(first))
+  const effects = async () => {
+    await h.locator('.tiptap-block-menu[data-state="open"] [data-effects-sub]').first().click(); await wait(350)
+    return h.evaluate(() => [...document.querySelectorAll('.tiptap-block-menu-sub [role="menuitemcheckbox"]')].filter((one) => one.checkVisibility()).map((one) => `${one.querySelector('.tiptap-slash-menu-title')?.textContent.trim()} ${one.querySelector('.tiptap-slash-menu-hint')?.textContent.trim()}`))
+  }
+  const inside = await effects()
+  check('…“Effects” holds “Painted”, “Black and white” and “Cut out the subject”, each saying On or Off', ['Painted Off', 'Black and white Off', 'Cut out the subject Off'].every((one) => inside.includes(one)), JSON.stringify(inside))
+  // “Cut out the subject”: the working sign is on the picture within 300 ms of the click, then the cut-out comes.
+  const clicked = Date.now()
+  await h.locator('.tiptap-block-menu-sub [data-cutout-line]').first().click()
+  const signed = await h.locator('[data-picture-busy] .mf-orb-pill').first().waitFor({ timeout: 300 }).then(() => Date.now() - clicked, () => null)
+  await shot('cutting-out')
+  check('“Cut out the subject” shows the orb and “Cutting out…” over the picture within 300 ms of the click', signed !== null && (await h.locator('[data-picture-busy]').first().innerText().catch(() => '')).includes('Cutting out'), JSON.stringify({ signed }))
+  // Done (or refused with its reason) within the helper's own time: the sign goes either way.
+  await h.locator('[data-picture-busy]').first().waitFor({ state: 'detached', timeout: 60000 }).catch(() => {})
+  await wait(400)
+  const cut = await h.evaluate((pic) => { const img = document.querySelector(pic); return { on: !!img?.hasAttribute('data-cutout-on'), busy: !!document.querySelector('[data-picture-busy]'), said: document.querySelector('[data-sonner-toast], [role="status"]')?.textContent?.trim().slice(0, 120) ?? null } }, pic)
+  check('…the cut-out shows once it is made, and the working sign is gone', cut.on && !cut.busy, JSON.stringify(cut))
+  const second = await rightClickPicture()
+  await shot('cutout-menu')
+  check('the cut-out is still a picture: the pointer finds the picture, not the words beside it, no text cursor over it, and its right-click is the picture\'s menu with the same rows, not “Paragraph”',
+    second?.heading === 'Picture' && second.under === 'IMG' && second.cursor !== 'text' && ['Effects', 'Look', 'Copy image', 'Remove from note'].every((one) => second.rows.includes(one)),
+    JSON.stringify(second))
+  // Two more changes from the menu, then ⌘Z once and once more: each takes back one change, and the picture stays.
+  const picked = async (row) => { await effects(); await h.locator(`.tiptap-block-menu-sub [${row}]`).first().click(); await wait(500) }
+  await picked('data-mono-line')
+  await rightClickPicture(); await picked('data-cutout-line')
+  const looks = () => h.evaluate((pic) => { const img = document.querySelector(pic); return img ? { mono: img.hasAttribute('data-mono'), cut: img.hasAttribute('data-cutout-on') } : 'gone' }, pic)
+  const changed = await looks()
+  await h.locator(`${sel} p`, { hasText: 'Words that run beside' }).first().click(); await wait(200)
+  await h.keyboard.press('Meta+z'); await wait(500)
+  const once = await looks()
+  await h.keyboard.press('Meta+z'); await wait(500)
+  const twice = await looks()
+  await shot('picture-undone')
+  check('⌘Z after changes to a picture takes back the last change, then the one before, and the picture stays', changed.mono && !changed.cut
+    && once !== 'gone' && once.mono && once.cut && twice !== 'gone' && !twice.mono && twice.cut, JSON.stringify({ changed, once, twice }))
+  }
+
   // A programmer reading a long source file kept as a note (the owner, 12 Dec: "crazy that i feel im seeing 3
   // different scrollers when scrolling long files"): a few headings round a 700-line code block with long lines,
   // Relative line numbers on, scrolled with the wheel. The right edge shows ONE thing that says where you are: the

@@ -216,6 +216,11 @@ html[data-motion='off'] [data-look-palette] .tiptap.ProseMirror img { transition
 .tiptap.ProseMirror.haligtree-editor img[data-sticker] {
   /* A few lines tall, on one side, the words running beside it. */
   float: right;
+  /* Above the lines beside it. Every top-level block is position: relative (paragraph-node.scss), so the next line's box,
+     drawn later, lay over the float: the pointer found that line, a text cursor showed over the picture, and its
+     right-click opened the "Paragraph" menu (the owner, 17 Dec: "not even sure why this image stopped acting like an
+     image"). */
+  z-index: 1;
   width: 5.5rem !important;
   max-width: 30% !important;
   margin: 0.25rem 0 0.5rem 1.25rem;
@@ -279,4 +284,25 @@ html[data-motion='off'] [data-look-palette] .tiptap.ProseMirror img { transition
 [data-open][data-looks-settling],
 [data-open][data-looks-settling] * {
   transition: none !important;
+}
+
+/* --- A picture being worked on (image/picture-busy.tsx): dimmed, the one loader over its middle on a small pill of
+   the menus' own surface, so its words read on any picture, light or dark. Gone the moment the work is done. */
+.tiptap.ProseMirror.haligtree-editor img[data-busy] {
+  opacity: 0.55;
+  transition: opacity 200ms ease-out;
+}
+.mf-picture-busy {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.mf-picture-busy .mf-orb-pill {
+  padding: 4px 10px 4px 6px;
+  border-radius: 999px;
+  background: var(--mf-float);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
 }

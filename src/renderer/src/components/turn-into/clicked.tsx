@@ -423,7 +423,9 @@ export function clickedLines(editor: Editor, clicked: Clicked): Line[] {
     const { src } = clicked
     const own = /^(haligtree|mindflow):\/\/assets\//.test(src)
     const lines: Array<Line | false> = [
-      own && !!host().openFile && { label: "Open in the default app", data: "default-app", run: () => void host().openFile?.(src) },
+      // Not on a picture: "Look" shows it whole, and another app opening a copy only led out of the note (the owner,
+      // 17 Dec: "get rid of - open in default app"). A file, a PDF or a film keeps it: there it plays or reads.
+      own && clicked.kind === "video" && !!host().openFile && { label: "Open in the default app", data: "default-app", run: () => void host().openFile?.(src) },
       // Its words' lines together under one, so the picture's menu stays short enough to show whole.
       clicked.kind === "picture" && pictureLines(src, editor.view.dom).length > 0 && { label: "Text in it", hint: "Read by your Mac", data: "image-words", run: () => undefined, sub: pictureLines(src, editor.view.dom) },
       !own && { label: clicked.kind === "video" ? "Open in the browser" : "Open the picture's address", data: "browser", run: () => void window.open(src) },

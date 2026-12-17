@@ -48,6 +48,9 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   // A picture run across the margin column, breaking the page's grid on purpose (page-looks.css).
   [/^across the margin$/i, ArrowLeftRight],
   [/^cut out the subject$/i, Scissors],
+  // The row that holds those three looks of a picture (block-menu.tsx), and its caption read as a museum's label.
+  [/^effects$/i, WandSparkles],
+  [/^as a museum label$/i, Tag],
   [/^header row$/i, PanelTop],
   [/^header column$/i, PanelLeft],
   [/^fit to width$/i, ArrowLeftRight],

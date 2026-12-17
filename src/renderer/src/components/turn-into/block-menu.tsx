@@ -322,6 +322,12 @@ export function BlockMenu({
     one.isTextblock || ["listItem", "taskItem", "blockquote"].includes(one.type.name))
   const imageSrc: string | undefined =
     thing?.type.name === "image" ? thing.attrs.src : undefined
+  // The file the picture shows now: its cut-out or its painted copy while one is on, as the note draws it. "Copy image"
+  // and "Save a copy" on a cut-out gave the whole uncut picture.
+  const shownSrc: string | undefined = !imageSrc ? undefined
+    : thing?.attrs.cutoutOn && thing.attrs.cutout ? String(thing.attrs.cutout)
+    : thing?.attrs.paintedOn && thing.attrs.painted ? String(thing.attrs.painted)
+    : imageSrc
   // A recording has no caption shown: its words, written under it, are what it offers instead.
   const recording = isAudio(thing)
   // A line, heading, quote or list on a note's page can carry a note of its own in the margin (extensions/margin-notes.ts).
@@ -453,8 +459,8 @@ export function BlockMenu({
 
   /** The picture itself on the clipboard, not a link to it. */
   const copyImage = async () => {
-    if (!imageSrc) return
-    const done = !!(await host().copyImage?.(imageSrc))
+    if (!shownSrc) return
+    const done = !!(await host().copyImage?.(shownSrc))
     said(done ? "Picture copied" : "Could not copy the picture", done)
   }
 
@@ -552,6 +558,62 @@ export function BlockMenu({
       takeBack(() => chime("undo"))
     }, "success", { label: "Open", key: "O", run: () => window.api.openInHome(type, id) })
   }
+
+  /**
+   * Rows that belong together under one row: a submenu, or flat while the search narrows the menu (as "Turn into" is)
+   * and where only one is left (never a submenu of one row).
+   */
+  const grouped = (rows: React.ReactNode[], name: string, data: string, hint?: string): React.ReactNode => {
+    const shown = rows.filter(Boolean)
+    if (shown.length === 0) return null
+    if (term || shown.length === 1) return <>{shown}</>
+    return (
+      <DropdownMenuSub>
+        <DropdownMenuSubTrigger {...{ [data]: "" }}>
+          <MenuGlyph label={name} />
+          <span className="tiptap-slash-menu-title">{name}</span>
+          {hint ? <span className="tiptap-slash-menu-hint">{hint}</span> : null}
+          <span className="tiptap-slash-menu-hint">&rsaquo;</span>
+        </DropdownMenuSubTrigger>
+        <DropdownMenuSubContent className="tiptap-block-menu tiptap-block-menu-sub">
+          <div className="tiptap-block-menu-list mf-more">{shown}</div>
+        </DropdownMenuSubContent>
+      </DropdownMenuSub>
+    )
+  }
+  /** A row that is on or off, as every look of a picture is. */
+  const toggleRow = (label: string, data: string, on: boolean, run: () => void): React.ReactNode => matches(label) ? (
+    <DropdownMenuItem key={label} asChild>
+      <button type="button" {...{ [data]: "" }} aria-checked={on} role="menuitemcheckbox" onClick={run}>
+        <MenuGlyph label={label} />
+        <span className="tiptap-slash-menu-title">{label}</span>
+        <span className="tiptap-slash-menu-hint">{on ? "On" : "Off"}</span>
+      </button>
+    </DropdownMenuItem>
+  ) : null
+  const posOf = (): number | undefined => resolve()?.pos
+  const ownPicture = !!imageSrc?.startsWith("haligtree://assets/")
+  const effectRows: React.ReactNode[] = !imageSrc || !editor.isEditable ? [] : [
+    // Painted, as the picture's brush has it: on or off, with a plain edge (lib/painted.ts; no tear choices, cut list #44).
+    ownPicture && toggleRow("Painted", "data-painted-line", !!thing?.attrs.paintedOn, () => { const at = posOf(); if (at != null) void paintAt(editor, at, thing?.attrs.paintedOn ? null : "none") }),
+    toggleRow("Black and white", "data-mono-line", !!thing?.attrs.mono, () => { const at = posOf(); if (at != null) monoAt(editor, at) }),
+    // Lifted from its background by the Mac's Vision, kept as a copy (picture-looks.ts); it says "Cutting out…" while it works.
+    ownPicture && isMac() && toggleRow("Cut out the subject", "data-cutout-line", !!thing?.attrs.cutoutOn, () => { const at = posOf(); if (at != null) void cutoutAt(editor, at) }),
+  ]
+  const captionRows: React.ReactNode[] = !imageSrc || !editor.isEditable ? [] : [
+    matches("Caption") ? (
+      <DropdownMenuItem key="caption" asChild>
+        <button type="button" data-caption-line onClick={() => at(() => { const pos = editor.state.selection.from; later(() => startCaption(editor, pos)) })}>
+          <MenuGlyph label="Caption" />
+          <span className="tiptap-slash-menu-title">{thing?.attrs.caption ? "Edit the caption" : "Write a caption"}</span>
+          <span className="tiptap-slash-menu-hint">⌥⌘M</span>
+        </button>
+      </DropdownMenuItem>
+    ) : null,
+    // Its caption read as a museum's label (item 252): small, under it, its source and date (picture-looks.ts).
+    // With no caption yet, turning it on opens the caption to write the label in, once the menu has closed.
+    toggleRow("As a museum label", "data-label-line", !!thing?.attrs.label, () => { const at = posOf(); if (at == null) return; if (!thing?.attrs.label && !thing?.attrs.caption) later(() => labelAt(editor, at)); else labelAt(editor, at) }),
+  ]
 
   const conversionRows = conversions.map((item) => (
     <DropdownMenuItem key={item.title} asChild>
@@ -759,7 +821,6 @@ export function BlockMenu({
               </button>
             </DropdownMenuItem>
           ) : null}
-          {/* Open in the default app (a copy), among the picture's own lines. */}
           {/* Opened from the grip, the same lines as from a right-click on the picture. */}
           {itself && clicked ? <ClickedRows within editor={editor} clicked={clicked} matches={matches} onDone={() => onOpenChange(false)} />
             : !clicked && imageSrc ? <ClickedRows within editor={editor} clicked={{ kind: "picture", src: imageSrc }} matches={matches} onDone={() => onOpenChange(false)} /> : null}
@@ -956,23 +1017,7 @@ export function BlockMenu({
               </button>
             </DropdownMenuItem>
           ) : null}
-          {/* Its caption as a museum's label, and the one picture that runs across the margin (components/image/picture-looks.ts). */}
-          {imageSrc && editor.isEditable && matches("Caption as a label") ? (
-            <DropdownMenuItem asChild>
-              <button type="button" data-label-line aria-checked={!!thing?.attrs.label} role="menuitemcheckbox"
-                onClick={() => {
-                  const pos = resolve()?.pos
-                  if (pos == null) return
-                  // With no caption yet, turning it on opens the caption to write the label in.
-                  if (!thing?.attrs.label && !thing?.attrs.caption) later(() => labelAt(editor, pos))
-                  else labelAt(editor, pos)
-                }}>
-                <MenuGlyph label="Caption as a label" />
-                <span className="tiptap-slash-menu-title">Caption as a label</span>
-                <span className="tiptap-slash-menu-hint">{thing?.attrs.label ? "On" : "Off"}</span>
-              </button>
-            </DropdownMenuItem>
-          ) : null}
+          {/* The one picture that runs across the margin (components/image/picture-looks.ts). */}
           {imageSrc && editor.isEditable && !thing?.attrs.sticker && matches("Across the margin") ? (
             <DropdownMenuItem asChild>
               <button type="button" data-bleed-line aria-checked={!!thing?.attrs.bleed} role="menuitemcheckbox"
@@ -983,43 +1028,15 @@ export function BlockMenu({
               </button>
             </DropdownMenuItem>
           ) : null}
-          {imageSrc?.startsWith("haligtree://assets/") && editor.isEditable && navigator.platform.startsWith("Mac") && matches("Cut out the subject") ? (
-            <DropdownMenuItem asChild>
-              <button type="button" data-cutout-line aria-checked={!!thing?.attrs.cutoutOn} role="menuitemcheckbox"
-                onClick={() => { const pos = resolve()?.pos; if (pos != null) void cutoutAt(editor, pos) }}>
-                <MenuGlyph label="Cut out the subject" />
-                <span className="tiptap-slash-menu-title">Cut out the subject</span>
-                <span className="tiptap-slash-menu-hint">{thing?.attrs.cutoutOn ? "On" : "Off"}</span>
-              </button>
-            </DropdownMenuItem>
-          ) : null}
+          {/* Painted, black and white and cut out: three looks of the same picture, under one row (the owner, 17 Dec:
+              "painted, black and white, and cutout could probably be grouped into a submenu"). */}
+          {grouped(effectRows, "Effects", "data-effects-sub")}
           {/* Apple's own Look Up on the picture (Mac only, lib/picture-look-up.ts): its panel opened at once, as its badge does. */}
           {imageSrc?.startsWith("haligtree://assets/") && navigator.platform.startsWith("Mac") && matches("Look Up") ? (
             <DropdownMenuItem asChild>
               <button type="button" data-look-up-line onClick={() => at(() => { const pos = resolve()?.pos; if (pos != null) void lookUpPicture(editor, pos, true) })}>
                 <MenuGlyph label="Look Up" />
                 <span className="tiptap-slash-menu-title">Look Up</span>
-              </button>
-            </DropdownMenuItem>
-          ) : null}
-          {/* Painted, as the picture's brush has it: on or off, with a plain edge (lib/painted.ts; no tear choices, cut list #44). */}
-          {imageSrc?.startsWith("haligtree://assets/") && editor.isEditable && matches("Painted") ? (
-            <DropdownMenuItem asChild>
-              <button type="button" data-painted-line aria-checked={!!thing?.attrs.paintedOn} role="menuitemcheckbox"
-                onClick={() => { const pos = resolve()?.pos; if (pos != null) void paintAt(editor, pos, thing?.attrs.paintedOn ? null : "none") }}>
-                <MenuGlyph label="Painted" />
-                <span className="tiptap-slash-menu-title">Painted</span>
-                <span className="tiptap-slash-menu-hint">{thing?.attrs.paintedOn ? "On" : "Off"}</span>
-              </button>
-            </DropdownMenuItem>
-          ) : null}
-          {imageSrc && editor.isEditable && thing?.type.name === "image" && matches("Black and white") ? (
-            <DropdownMenuItem asChild>
-              <button type="button" data-mono-line aria-checked={!!thing.attrs.mono} role="menuitemcheckbox"
-                onClick={() => { const pos = resolve()?.pos; if (pos != null) monoAt(editor, pos) }}>
-                <MenuGlyph label="Black and white" />
-                <span className="tiptap-slash-menu-title">Black and white</span>
-                <span className="tiptap-slash-menu-hint">{thing.attrs.mono ? "On" : "Off"}</span>
               </button>
             </DropdownMenuItem>
           ) : null}
@@ -1034,8 +1051,11 @@ export function BlockMenu({
           ) : null}
         </MenuIsland>
         <MenuIsland title="Add">
-          {/* One word with the picture's bar and Notion's menu, and its key (extensions/caption.ts). */}
-          {captionable && matches("Caption") ? (
+          {/* One word with the picture's bar and Notion's menu, and its key (extensions/caption.ts). A picture's caption can
+              also read as a museum's label: one "Caption" row with both inside, never "Caption" here and "Caption as a
+              label" in another island (the owner, 17 Dec: "why is there 'caption as a lable' and 'caption'?"). */}
+          {imageSrc && editor.isEditable ? grouped(captionRows, "Caption", "data-caption-sub", "⌥⌘M") : null}
+          {!imageSrc && captionable && matches("Caption") ? (
             <DropdownMenuItem asChild>
               <button type="button" data-caption-line onClick={() => at(() => { const pos = editor.state.selection.from; later(() => startCaption(editor, pos)) })}>
                 <MenuGlyph label="Caption" />
@@ -1125,7 +1145,7 @@ export function BlockMenu({
           {imageSrc?.startsWith("haligtree://assets/") && host().saveFileAs && matches("Save a copy") ? (
             <DropdownMenuItem asChild>
               {/* One name with a file's and the picture toolbar's: "Save a copy", never "Download" in one place and that in another. */}
-              <button type="button" data-save-copy onClick={() => void host().saveFileAs?.(imageSrc, thing?.attrs.alt ? `${thing.attrs.alt}.${imageSrc.split(".").pop()}` : imageSrc.split("/").pop() ?? "Picture")}>
+              <button type="button" data-save-copy onClick={() => { const file = shownSrc ?? imageSrc; void host().saveFileAs?.(file, thing?.attrs.alt ? `${thing.attrs.alt}.${file.split(".").pop()}` : file.split("/").pop() ?? "Picture") }}>
                 <MenuGlyph label="Download" />
                 <span className="tiptap-slash-menu-title">Save a copy</span>
               </button>

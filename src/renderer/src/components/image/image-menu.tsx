@@ -16,7 +16,8 @@ import { host } from "@/lib/host"
 import MagnifierIcon from "@/components/ui/magnifier-icon"
 import { lookAtSelected } from "@/components/image/image-look"
 import { paintPicture, type Tear } from "@/lib/painted"
-import { cutoutAt } from "@/components/image/picture-looks"
+import { cutoutAt, followPicture, setLook } from "@/components/image/picture-looks"
+import { busyOver, pictureAt } from "@/components/image/picture-busy"
 import { leaveLookUp, lookUpPicture } from "@/lib/picture-look-up"
 
 import { Toolbar, ToolbarGroup, ToolbarSeparator } from "@/components/tiptap-ui-primitive/toolbar"
@@ -220,8 +221,8 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
   }, [editor])
   if (!editor || !attrs) return null
 
-  const set = (next: Record<string, string>): boolean =>
-    editor.chain().focus(null, { scrollIntoView: false }).updateAttributes("image", next).run()
+  // Its own step of ⌘Z, never the picture taken out and put back (picture-looks.ts setLook).
+  const set = (next: Record<string, string>): boolean => (setLook(editor, editor.state.selection.from, next), true)
   // A picture given no size of its own follows Settings' “Pictures in notes”: the size it shows at is lit, and says so.
   const following = attrs.width || attrs.held ? null : ({ full: "100%", medium: "60%", small: "35%" } as Record<string, string>)[attrs.pictureSize] ?? "100%"
 
@@ -417,7 +418,7 @@ export function monoAt(editor: Editor, at: number): void {
   const node = editor.state.doc.nodeAt(at)
   if (node?.type.name !== "image") return
   const mono = !node.attrs.mono
-  editor.chain().focus(null, { scrollIntoView: false }).setNodeSelection(at).updateAttributes("image", { mono }).run()
+  setLook(editor, at, { mono })
   chime(mono ? "on" : "off")
   toast(mono ? "In black and white" : "Back in colour", () => (editor.chain().focus().undo().run(), chime("undo")))
 }
@@ -431,24 +432,31 @@ export function monoAt(editor: Editor, at: number): void {
 export async function paintAt(editor: Editor, at: number, tear: Tear | null): Promise<void> {
   const node = editor.state.doc.nodeAt(at)
   if (node?.type.name !== "image") return
-  const set = (next: Record<string, unknown>): void => {
-    editor.chain().focus(null, { scrollIntoView: false }).setNodeSelection(at).updateAttributes("image", next).run()
-  }
-  if (tear === null) return void (set({ paintedOn: false }), chime("off"))
+  if (tear === null) return void (setLook(editor, at, { paintedOn: false }), chime("off"))
   const src = String(node.attrs.src ?? "")
+  // Lines typed above it while it is painted move it: it is found where it is now.
+  const place = followPicture(editor, at)
   try {
-    // Read as bytes, not through an <img>: a picture from another address would leave the canvas unreadable.
-    const picture = await createImageBitmap(await (await fetch(src)).blob())
-    const copy = await paintPicture(picture, tear)
-    picture.close()
-    const painted = await host().saveImage?.("image/webp", new Uint8Array(await copy.arrayBuffer()))
+    // Read as bytes, not through an <img>: a picture from another address would leave the canvas unreadable. A large
+    // picture takes a moment: it says it is being painted from the click on (picture-busy.tsx).
+    const painted = await busyOver(editor, pictureAt(editor, at), "Painting…", async () => {
+      const picture = await createImageBitmap(await (await fetch(src)).blob())
+      const copy = await paintPicture(picture, tear)
+      picture.close()
+      return host().saveImage?.("image/webp", new Uint8Array(await copy.arrayBuffer()))
+    })
     if (!painted) throw new Error("The painted copy could not be stored")
-    // Only onto the same picture: it may have been moved or removed while it was being painted.
-    if (editor.isDestroyed || editor.state.doc.nodeAt(at)?.attrs.src !== src) return
-    set({ painted, paintedOn: true, tear: tear === "auto" ? null : tear })
+    // Only onto the same picture: it may have been removed while it was being painted.
+    if (editor.isDestroyed || editor.state.doc.nodeAt(place.now())?.attrs.src !== src) return
+    // Painted and cut out are two looks of the one picture, and the cut-out is drawn over the paint: "Painted" turned on
+    // over a cut-out said On and changed nothing. The paint shows whole, so a cut-out on goes off with it.
+    const cut = editor.state.doc.nodeAt(place.now())?.attrs.cutoutOn ? { cutoutOn: false, sticker: false } : {}
+    setLook(editor, place.now(), { painted, paintedOn: true, ...cut, tear: tear === "auto" ? null : tear })
     chime("reveal")
   } catch (error) {
     console.error("The picture could not be painted", error)
     toast(`Could not paint the picture: ${error instanceof Error ? error.message : String(error)}`, undefined, "error")
+  } finally {
+    place.stop()
   }
 }

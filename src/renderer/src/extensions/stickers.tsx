@@ -13,6 +13,7 @@ import { RowMenu, type RowItem } from "@/components/haligtree/row-menu"
 import { Island, refuse, toast } from "@/components/haligtree/ui"
 import { ImagePlus, RotateCw } from "lucide-react"
 import { tipped } from "@/lib/lazy-root"
+import { busyOver, pictureAt } from "@/components/image/picture-busy"
 import { FLOAT } from "@/lib/float"
 import { chime } from "@/lib/sound"
 import { host } from "@/lib/host"
@@ -336,7 +337,8 @@ export async function shelvePicture(editor: Editor, at: number): Promise<void> {
   const local = await fetch(src).then((one) => one.blob()).then((blob) => URL.createObjectURL(blob)).catch(() => null)
   const look = await seeThrough(local ?? src).catch(() => ({ clear: false, ratio: 1 })).finally(() => local && URL.revokeObjectURL(local))
   if (look.clear || /\.svg$/i.test(src)) return shelve(src)
-  const made = await window.api.haligtree<{ bytes: Uint8Array } | { error: string }>("picture:cutout", src).catch((error: unknown) => ({ error: error instanceof Error ? error.message : String(error) }))
+  // Seconds on this Mac: the picture says it is being cut from the click on (picture-busy.tsx).
+  const made = await busyOver(editor, pictureAt(editor, at), "Cutting out…", () => window.api.haligtree<{ bytes: Uint8Array } | { error: string }>("picture:cutout", src).catch((error: unknown) => ({ error: error instanceof Error ? error.message : String(error) })))
   if ("error" in made) return shelve(src, made.error.replace(/\.$/, ""))
   const kept = await host().saveImage?.("image/png", made.bytes).catch(() => null)
   if (!kept) return shelve(src, "the cut-out could not be kept in your book")
@@ -510,7 +512,11 @@ async function bring(editor: Editor, file: File): Promise<void> {
   const local = URL.createObjectURL(file)
   const look = await seeThrough(local).finally(() => URL.revokeObjectURL(local))
   if (!look.clear && file.type !== "image/svg+xml") {
-    const made = await window.api.haligtree<{ bytes: Uint8Array } | { error: string }>("picture:cutout", kept).catch((error: unknown) => ({ error: error instanceof Error ? error.message : String(error) }))
+    // Seconds on this Mac, with nothing on the page yet: the line it will be stuck on says so from the pick on (the
+    // owner, 17 Dec: "no feedback for multiple seconds and then boom, cutout version appeared").
+    const line = hostNear(editor.state.doc, editor.state.selection.from)
+    const made = await busyOver(editor, line == null ? null : (editor.view.nodeDOM(line) as Element | null), "Cutting out…", () =>
+      window.api.haligtree<{ bytes: Uint8Array } | { error: string }>("picture:cutout", kept).catch((error: unknown) => ({ error: error instanceof Error ? error.message : String(error) })))
     if ("bytes" in made) src = (await host().saveImage?.("image/png", made.bytes).catch(() => null)) ?? kept
     else toast(`Kept whole: ${made.error.replace(/\.$/, "")}`, undefined, "info")
   }
