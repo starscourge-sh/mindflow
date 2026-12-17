@@ -14,9 +14,9 @@
  *
  * `band`: how far inside the edge it starts. Month's weeks give none: a day there is one large target, and weeks
  * creeping under a pointer aimed at the last row moved the drop a week on; they scroll once the pointer is past the edge.
+ * `speed`: pixels a second at the very edge. The sidebar, a long list crossed to reach Favorites, gives more.
  */
-export function edgeScroll(box: HTMLElement, band = 96): { follow: (y: number) => void; stop: () => void } {
-  const SPEED = 100
+export function edgeScroll(box: HTMLElement, band = 96, speed = 100): { follow: (y: number) => void; stop: () => void } {
   let at: number | null = null
   let frame = 0
   let last = 0
@@ -36,7 +36,7 @@ export function edgeScroll(box: HTMLElement, band = 96): { follow: (y: number) =
     const { top, bottom } = box.getBoundingClientRect()
     const above = at - top
     const below = bottom - at
-    const rate = SPEED * seconds
+    const rate = speed * seconds
     // Full speed at the edge and past it, easing to none at the inside of the band.
     const pace = (gap: number): number => (gap >= band ? 0 : band ? 1 - Math.max(0, gap) / band : 1)
     const was = box.scrollTop

@@ -3041,7 +3041,7 @@ export function Home(): React.JSX.Element {
         {/* The sidebar's own menu on all its empty space, in every layout (the owner, 7 Dec: "why the heck cant i right click on the side bar"):
             a row or heading still gives its own, being nearer. `data-menu-room`: the whole list is not shaded while it is open. */}
         <RowMenu list items={spaceMenu}>
-        <div ref={sideList} data-menu-room {...sideHover.handlers} data-row-drop={narrow || quiet ? undefined : 'sidebar'}
+        <div ref={sideList} data-side-scroll="" data-menu-room {...sideHover.handlers} data-row-drop={narrow || quiet ? undefined : 'sidebar'}
           // The fade that ends clear at the foot: the ↓ pill sits 4 to 32px off the foot, on paper the fade has already
           // emptied; over a fade that ran to the edge the row under it stayed half inked, cut in two ("Quest↓s", 3 Dec).
           className={`mf-fade-end mf-fade-clear ${narrow ? 'snap-y snap-mandatory scroll-pt-1 [&_[data-side-row]]:snap-start' : ''} relative isolate flex min-h-0 flex-1 flex-col overflow-y-auto rounded-lg px-2 pt-1 pb-3 transition-colors duration-150 data-[drop-hot]:bg-accent/40`}>

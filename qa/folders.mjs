@@ -945,7 +945,7 @@ try {
       await closed.click({ button: 'right' }); await wait(300)
       await h.locator('[role="menuitem"]', { hasText: 'Make it not private' }).last().click(); await wait(600)
       // Search, asked for from far down the list: the field takes the words, and only what matches stands, in folders too.
-      const name = (await nested.locator('.private-text').first().innerText()).trim().slice(0, 12)
+      const name = (await nested.locator('.private-text:not([data-row-mark]):not([data-row-mark] *)').first().innerText()).trim().slice(0, 12)
       await looseRow.click({ button: 'right' }).catch(() => {}); await h.keyboard.press('Escape'); await wait(200)
       const side = h.locator('aside [data-side-list]').first()
       await side.evaluate((el) => el.scrollIntoView({ block: 'end' })); await wait(300)
@@ -1013,8 +1013,12 @@ try {
   // Favorites says it takes it from the pick-up, and let go there the page is in it (the owner, 16 Dec: "why so long all
   // of a sudden?", "is there a reason i cant drag into the favorites section?").
   {
+    // Folded shut with the rest by the step before: opened again by its own title, as a person would.
+    const title = h.locator('aside [data-side-section-handle="pinned"]').first()
+    if ((await title.getAttribute('aria-expanded').catch(() => null)) === 'false') (await title.click(), await wait(500))
     const loose = h.locator('aside [data-side-list] button[data-row][data-id]:not([data-folder-page-in] *)').first()
-    await loose.scrollIntoViewIfNeeded().catch(() => {}); await wait(300)
+    // From far down the list, Favorites out of sight above: held at the top edge over a folder, the list scrolls up to it.
+    await loose.evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => {}); await wait(300)
     const id = await loose.getAttribute('data-id').catch(() => null)
     const from = await loose.boundingBox().catch(() => null)
     const card = () => h.evaluate(() => {
@@ -1025,6 +1029,7 @@ try {
       range.selectNodeContents(label ?? name)
       return { left: Math.round(box.left), empty: Math.round(box.right - Math.min(box.right, range.getBoundingClientRect().right)), cut: name.scrollWidth > name.clientWidth + 1, says: label?.textContent ?? '' }
     })
+    const ups = [] // where Favorites stands as the list scrolls up to it
     let held = null, well = null, over = null, at = null, opened = null, settled = null
     if (from) {
       const start = { x: from.x + 60, y: from.y + from.height / 2 }
@@ -1035,7 +1040,7 @@ try {
       well = await h.evaluate(() => { const one = [...document.querySelectorAll('[data-pin-panel]')].find((it) => it.checkVisibility({ visibilityProperty: true, opacityProperty: true })); return one ? { name: one.querySelector('[data-side-heading]').textContent, dashed: !!one.querySelector('[data-drop-well]') } : null })
       // The place itself, as it stands on screen: held near the top, the list scrolls up to it first if it is out of sight.
       const place = () => h.evaluate(() => { const one = document.querySelector('[data-pin-panel]'); const box = one?.getBoundingClientRect(); return box ? { x: box.left, y: box.bottom - 8, h: box.height, under: document.querySelector('aside [data-side-list] [data-folder-open]')?.getBoundingClientRect().top } : null })
-      for (let i = 0; i < 12 && ((at = await place())?.y ?? 0) < 110; i++) { await h.mouse.move(start.x, 125 + (i % 2), { steps: 6 }); await wait(250) }
+      for (let i = 0; i < 40 && ((at = await place())?.y ?? 0) < 110; i++) { await h.mouse.move(start.x, 96 + (i % 2), { steps: 6 }); await wait(250); ups.push(Math.round(at?.y ?? 0)) }
       await h.mouse.move(at.x + 70, at.y, { steps: 12 }); await wait(450)
       // As a group takes a row: the panel grows by a row's room, and what is under it makes way.
       const grown = await place()
@@ -1043,14 +1048,14 @@ try {
       over = { ...(await card()), hand: at.x + 70 }
       await shot('list-over-favorites')
       // Let go: frame by frame, the panel keeps its height, its row standing in the room from the frame the room goes.
-      await h.evaluate(() => { const seen = (window.__pinFrames = []); const end = performance.now() + 900; const read = () => { const one = document.querySelector('[data-pin-panel]'); if (one) seen.push(Math.round(one.getBoundingClientRect().height)); if (performance.now() < end) requestAnimationFrame(read) }; read() })
+      await h.evaluate(() => { const seen = (window.__pinFrames = []), trace = (window.__pinTrace = []); const end = performance.now() + 900; const read = () => { const one = document.querySelector('[data-pin-panel]'); if (one) { seen.push(Math.round(one.getBoundingClientRect().height)); const now = `${seen.at(-1)} ${one.querySelectorAll('[data-pin-row]').length} rows, ${[...one.querySelectorAll('[data-pin-room]')].map((room) => ['here', 'held', 'landed'].filter((name) => name in room.dataset).join('+') || '-').join(' ')}`; if (trace.at(-1) !== now) trace.push(now) }; if (performance.now() < end) requestAnimationFrame(read) }; read() })
       await h.mouse.up(); await wait(60); await shot('list-dropped-favorites'); await wait(1000)
-      settled = await h.evaluate(() => ({ least: Math.min(...window.__pinFrames), most: Math.max(...window.__pinFrames), frames: window.__pinFrames.length }))
+      settled = await h.evaluate(() => ({ least: Math.min(...window.__pinFrames), most: Math.max(...window.__pinFrames), frames: window.__pinFrames.length, trace: window.__pinTrace }))
       await shot('list-in-favorites')
     }
     check('a page carried from the List rides in a card no longer than its words, held near its start', !!held && held.empty <= 16 && over.empty <= 16 && [held, over].every((one) => one.hand - one.left >= 0 && one.hand - one.left <= 18), JSON.stringify({ held, over }))
     check('…Favorites takes it as a group takes a row: its own name kept, one row of room open under the hand, what is below making way, and the panel never jumping as the row lands',
-      !!well && /^Favorites/.test(well.name) && !well.dashed && opened.rooms === 1 && opened.panel >= 48 && opened.panel <= 60 && Math.abs(opened.under - opened.panel) <= 2 && settled.most - settled.least <= 6, JSON.stringify({ well, opened, settled }))
+      ups.length > 0 && !!well && /^Favorites/.test(well.name) && !well.dashed && opened.rooms === 1 && opened.panel >= 48 && opened.panel <= 60 && Math.abs(opened.under - opened.panel) <= 2 && settled.most - settled.least <= 6, JSON.stringify({ well, opened, settled, ups }))
     check('…the card says “Add to Favorites” over it, and let go there the page is in Favorites',
       over?.says === 'Add to Favorites' && (await c.v('pins')).some((one) => one.id === id), JSON.stringify({ well, over, id }))
     // The open one's name stays where it was: heavier, never pushed across its row and cut.

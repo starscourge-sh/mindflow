@@ -1038,13 +1038,18 @@ export function useLive<T>(read: () => Promise<T>, initial: T, deps: unknown[] =
     const load = (changed = false): void => {
       const mine = ++asked
       const take = ({ next, json: now }: { next: T; json: string }): void => {
-        // A move in flight written before this read was asked is in this answer: the list lets go of it.
-        caughtUp(by, sentOf.get(asking) ?? 0)
         if (key !== null) (said.get(by) ?? said.set(by, new Map()).get(by)!).set(key, { value: next, json: now })
-        if (gone || mine !== asked || now === last) return
+        // Nobody shows it any more: what it said is kept for the next to open it, the move in it.
+        if (gone && !landWatch.get(by)?.size) caughtUp(by, sentOf.get(asking) ?? 0)
+        if (gone || mine !== asked) return
         // Nothing moves under the hand: a change met while a row is carried (a reminder come due, pinning itself at
         // the top of the sidebar; a capture saved in another window) is drawn once the row is let go.
-        if (changed && carrying()) return void onceLetGo(() => take({ next, json: now }))
+        if (changed && now !== last && carrying()) return void onceLetGo(() => take({ next, json: now }))
+        // A move in flight written before this read was asked is in this answer: the list lets go of it, only as this answer
+        // is drawn. Let go of by an answer a newer read had overtaken, which is never drawn, the dropped row was gone from
+        // its list until that newer one came back (Favorites shut by a row and opened again, 17 Dec).
+        caughtUp(by, sentOf.get(asking) ?? 0)
+        if (now === last) return
         last = now
         setShown({ key, value: next, json: now })
       }

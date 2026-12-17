@@ -11,6 +11,7 @@ import { canSplit } from '@/lib/split'
 import { enqueue } from '@/lib/reading-queue'
 import { CAPTURE_TYPES } from '../capture-kinds/capture-kind-picker'
 import { EASE, still } from '@/lib/motion'
+import { edgeScroll } from '@/lib/edge-scroll'
 import { cn } from '@/lib/cn'
 import { refuse } from './ui'
 import { moveToBin } from '@/lib/to-bin'
@@ -441,6 +442,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       over = null
       shown = []
       active = false
+      letSide()
       letTake()
       setZones([])
       setHot(null)
@@ -481,6 +483,36 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
     let queued: HTMLElement | null = null
     // Rested on a folded folder, it springs open after a moment, as Finder's do, so what is carried can go further in.
     let spring = 0
+    // The sidebar, while something carried rests at its top or bottom edge: it scrolls. The list a row came from stops
+    // scrolling by itself once the split has the carry (carry.tsx offWindow), so Favorites could not be reached from far down.
+    const SIDE_EDGE = 14
+    let side: { box: HTMLElement; edge: ReturnType<typeof edgeScroll>; x: number; y: number; rest: number; on: boolean } | null = null
+    // Its rows move under a hand held still: what is under it is read again.
+    const sideMoved = (): void => void (side && active && follow(side.x, side.y))
+    const letSide = (): void => {
+      side?.box.removeEventListener('scroll', sideMoved)
+      side?.edge.stop()
+      window.clearTimeout(side?.rest)
+      side = null
+    }
+    const scrollSide = (px: number, py: number): void => {
+      const box = document.querySelector<HTMLElement>('[data-side-scroll]')
+      const at = box?.getBoundingClientRect()
+      // Only at its very edge, less than half a row in, or just past its top: a row standing first or last is aimed at, and
+      // stays under the hand. On the Bin under the list it rests.
+      const edged = !!at && px >= at.left && px <= at.right && ((py >= at.top - 48 && py < at.top + SIDE_EDGE) || (py > at.bottom - SIDE_EDGE && py <= at.bottom))
+      if (!box || !edged) return letSide()
+      if (side?.box !== box) {
+        letSide()
+        // Once the hand rests there, as a folded folder springs open: one passing over the edge on its way to the Bin moves nothing.
+        const one = { box, edge: edgeScroll(box, SIDE_EDGE, 700), x: px, y: py, on: false, rest: window.setTimeout(() => ((one.on = true), one.edge.follow(one.y)), 300) }
+        side = one
+        box.addEventListener('scroll', sideMoved, { passive: true })
+      }
+      side!.x = px
+      side!.y = py
+      if (side!.on) side!.edge.follow(py)
+    }
     // Another pane's page, while the carried thing is over it: let go there, it opens there as a new tab.
     let taking: HTMLElement | null = null
     const takeAt = (px: number, py: number): HTMLElement | null => {
@@ -622,6 +654,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
     let quiet = still()
     // The places put away while the drag goes on.
     const hide = (): void => {
+      letSide()
       letTake()
       active = false
       shown = []
@@ -651,6 +684,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
     const reset = (): void => {
       if (frame) (cancelAnimationFrame(frame), (frame = 0), (ride = null))
       if (backing) (backing.stop(), (backing = null))
+      letSide()
       letTake()
       down = null
       active = false
@@ -718,6 +752,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       // A page carried from the sidebar itself (its tree, Favorites) is over the sidebar too: the edges' cards pulled its card
       // off the hand toward "Open on the left" while it moved among the sidebar's own rows.
       const inSidebar = !tab && (!!down?.sideLeft || !down?.source.node.closest('[data-pane]')) && px < (area()?.left ?? 0)
+      if (inSidebar) scrollSide(px, py)
+      else letSide()
       if (inSidebar) for (const side of ['left', 'right'] as const) (lean[side].set(0), grow[side].set(1))
       for (const zone of inSidebar ? [] : shown) {
         const far = distance(zone, px, py)
@@ -1077,6 +1113,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       begin(event.clientX, event.clientY)
     }
     const onUp = (event: PointerEvent): void => {
+      letSide()
       // Anything carried and let go before the places came up (a row short of the edge, a Home card put back where it was)
       // was a drag, not a click: it does not open (the owner, 29 Nov: "why does changing my mind and placing it back down
       // open it?").
