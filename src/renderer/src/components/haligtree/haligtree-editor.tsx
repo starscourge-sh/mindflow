@@ -2252,12 +2252,14 @@ function Surface({
       // The block its grip carries, never a line inside it: the words of a quote, a callout, a toggle or a list item
       // are a paragraph of it, and their right-click was the "Paragraph" menu, its "Turn into" acting on that one line
       // (editor-stress, 17 Dec; the owner: "opening context menu for related options and then using them it breaks").
-      // Up to the item of a list, or to what stands on the page or in a column by itself.
+      // Up to the item of a list, or to what stands on the page, in a column or inside a toggle by itself. A line in a
+      // toggle is a block of its own, as its grip shows: climbed to the whole toggle, its menu had no “Color” and no
+      // “Copy link to block” for the line (editor-stress break-nested, 18 Dec).
       if (pos === found.inside && atom === null) {
         const $in = editor.state.doc.resolve(pos)
         for (let depth = $in.depth; depth > 0; depth -= 1) {
           const holder = $in.node(depth)
-          if (holder.type.name === "column" || /List$/.test(holder.type.name)) break
+          if (holder.type.name === "column" || holder.type.name === "detailsContent" || /List$/.test(holder.type.name)) break
           pos = $in.before(depth)
           if (/^(listItem|taskItem)$/.test(holder.type.name)) break
         }

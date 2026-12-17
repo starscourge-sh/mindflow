@@ -167,8 +167,17 @@ export function codeBlockNodeView(props: NodeViewRendererProps): NodeView {
     if (now !== overflows) (overflows = now, drawn.redraw())
   }
   // First run at the observer's first news, after the controls below exist and before the block is painted.
-  const measure = new ResizeObserver(() => wrapLines())
+  // The name gets the header's room the controls leave, measured: a fixed guess (100% less 13rem) let "Name it" stand
+  // on "Auto detect" in a narrow block (a table cell, a quote, a column; editor-stress break-paste, 18 Dec). Too
+  // little room for a word, it steps out.
+  const roomForName = (): void => {
+    const room = wrapper.clientWidth - controls.offsetWidth - 24
+    name.style.maxWidth = `${Math.max(0, room)}px`
+    name.toggleAttribute("data-no-room", room < 56)
+  }
+  const measure = new ResizeObserver(() => (wrapLines(), roomForName()))
   measure.observe(pre)
+  measure.observe(controls)
 
   // JSON words open as a tree, the top level open and the rest folded, so a long paste takes a few lines; "Code" in
   // the header shows the words to edit, remembered on the block (jsonView). Words that stop being JSON lose the

@@ -2877,10 +2877,14 @@ html[data-motion="off"] .tiptap.ProseMirror.haligtree-editor .mf-caption {
   top: 0.5rem;
   left: 0.5rem;
   z-index: 2;
-  max-width: calc(100% - 13rem);
+  // Its max-width is measured by the node view (code-block-node-view.ts `roomForName`): the room the controls leave.
   display: flex;
   opacity: 0;
   transition: opacity 120ms var(--mf-ease);
+
+  &[data-no-room] {
+    visibility: hidden;
+  }
 
   .tiptap-code-block:hover &,
   .tiptap-code-block[data-named] &,
@@ -3115,10 +3119,6 @@ html[data-motion="off"] .tiptap.ProseMirror.haligtree-editor .mf-caption {
   }
 }
 
-// The header leaves room for the switch beside the language and copy.
-.tiptap-code-block[data-json] .tiptap-code-name {
-  max-width: calc(100% - 20rem);
-}
 
 .tiptap-code-controls .mf-code-view {
   flex-wrap: nowrap;
