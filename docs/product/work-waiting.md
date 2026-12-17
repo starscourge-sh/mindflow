@@ -160,6 +160,15 @@ Total, 131 items not marked done below: 89 fixed (67.9%), 15 partly (11.5%), 9 o
 6. "better, but im not sure the heart icon works" (6124): **done 17 Dec**, two strokes of crayon under the date.
 7. "i want one full ticket, dont know why want me to download 3 ... line items if you need" (6126; 6128 to 6131): **done 17 Dec**, one ticket for a week, a month and a year alike.
 8. "also you did no use much from the raycast video i gave you": the ticket takes its last page: the picture lands first, then the figures print in round it, the three that lead in cells with what they count drawn.
+9. "i dropped a note in the favorites . it first floats back from where it came, and the pops into the favorites group", then "go ahead, fix it app-wide" and "i want cause fixes not patches": **done 17 Dec, on main**. One landing for every drop some place takes, drawn once per window (`sortable.tsx` `Landing`, `LandingHost`): the card settles from where it was let go onto the row it becomes, aiming only at a row that stands still. gestures films the let-go on Favorites and on a folder.
+10. "tends to disappear as i switch workspaces" (the notch, AeroSpace): **done 17 Dec, on main** (restart the dev command). desk-pills parks the notch and checks it is moved to the workspace.
+11. "every time i focus on a note, it reveals itself on the list": **done 17 Dec, on main**. sandbox-works scrolls the Inbox away and clicks into the note.
+12. "im very much not a fan of contents magically getting longer when being dragged": **done 17 Dec, on main**. What letting go does hangs on a tag under the card (`carry.tsx` `CarriedCard`); sandbox-works measures a board card no wider than it was.
+13. "when there is associated icon to text, they should start together from the top": **done 17 Dec, on main**, in 16 places, and written into `docs/DESIGN-LANGUAGE.md` (Lists and rows, and the check before a screen is done).
+14. "what excatly does bring it forward and back do?", then "yes, fix the sticker menu": **done 17 Dec, on main**. “Bring to front” and “Send to back”, the Mac's drawings, only with other stickers in the note; sandbox-works reads the rows.
+15. Board: folded lists keep their name running down the strip, as the owner's Obsidian board has it ("yes, i want to be able to fold lists", 17 Dec; no objection to the upright strip).
+16. The Bin's well jumped to its icon's size in one frame as it went after a drop (gestures+owner): **fixed 17 Dec**, it shrinks as it fades.
+17. "Inbox: ⌘Z brings them back" fails now and then on the owner's setup only, never on the example book, and passed in the last runs. Not reproduced; the step now says where the keys were when it fails.
 
 ## 16 Dec (the owner's words; fixes on cand-night, seen in the owner's cuts app once merged there)
 
