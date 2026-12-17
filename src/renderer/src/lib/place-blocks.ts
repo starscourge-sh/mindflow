@@ -1,5 +1,6 @@
 import { Fragment, type Node as Block } from "@tiptap/pm/model"
 import type { Transaction } from "@tiptap/pm/state"
+import { canSplit } from "@tiptap/pm/transform"
 
 const LISTS = new Set(["bulletList", "orderedList", "taskList"])
 
@@ -26,9 +27,15 @@ export function placeBlocks(tr: Transaction, at: number, content: Fragment, sour
   while ($at.depth > 0 && !$at.parent.canReplace($at.index(), $at.index(), content)) {
     if ($at.pos === $at.start()) $at = tr.doc.resolve($at.before())
     else if ($at.pos === $at.end()) $at = tr.doc.resolve($at.after())
-    else {
+    else if (canSplit(tr.doc, $at.pos)) {
       tr.split($at.pos)
       $at = tr.doc.resolve($at.pos + 1)
+    } else {
+      // What cannot be parted (a toggle, between its title and its body): into the part that follows, at its start, when
+      // that holds it; else just after the whole. Split regardless, the toggle broke and the window stopped on “Invalid
+      // content for node details” (break-drag, 18 Dec).
+      const next = $at.nodeAfter
+      $at = tr.doc.resolve(next && !next.isLeaf && next.canReplace(0, 0, content) ? $at.pos + 1 : $at.after())
     }
   }
   tr.insert($at.pos, content)
