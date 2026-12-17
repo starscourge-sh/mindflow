@@ -263,6 +263,14 @@ try {
       }
     })
     check('All cards as cards: they lie as deckled prints, each turned its own way, some over the next, no words covered, pictures in one sepia', lying.deckled && lying.turns >= lying.read - 2 && lying.over >= 2 && !lying.covered.length && lying.sepia, JSON.stringify(lying))
+    // A card with a picture gives the words the room, never the picture: its print steps aside (40%, 28%, 18% of the card)
+    // until the words fit, so none scrolls inside the card with its first line cut at the top (the owner, 18 Dec: "why do
+    // you keep fucking up the text", the Odysseus card).
+    const printed = await h.evaluate(() => [...document.querySelectorAll('[data-card-grid] [data-card-face="front"]')].filter((face) => face.querySelector('[data-poster-picture]')).map((face) => {
+      const words = face.querySelector('[data-poster-question]'), room = words.closest('[data-fit-room]')
+      return { words: words.textContent.slice(0, 30), fits: words.offsetHeight <= room.clientHeight + 1, print: face.querySelector('[data-poster-picture]').getAttribute('data-gives') ?? '0' }
+    }))
+    check('All cards as cards: a card with a picture shows its whole question, the picture stepping aside, the words never scrolling', printed.length > 0 && printed.every((one) => one.fits || one.print === '2'), JSON.stringify(printed))
     await shot('review-cards-grid')
     // Turned over, a card is the same card: the same size, in the same place, its whole answer to read under the word “Answer”.
     const turnedCard = h.locator('[data-card-grid] [data-pick]').first()

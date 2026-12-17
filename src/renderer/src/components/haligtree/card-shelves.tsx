@@ -72,6 +72,8 @@ export const STAGES: { id: string; label: string; word: string; tint: string }[]
 ]
 
 // One size for every card's words, whatever their length: a size each made a grid of them shout (the owner, 16 Dec).
+/** A card's print beside its words, and the two steps it gives way by when the words need the room. */
+const PRINT_WIDE = ['w-[40%]', 'w-[28%]', 'w-[18%]']
 const QUESTION = { md: 'text-[0.9375rem]', lg: 'text-[1.375rem]' }
 const ANSWER = { md: 'text-[0.9375rem]', lg: 'text-[1.125rem]' }
 
@@ -150,6 +152,12 @@ export function Poster({ card, over, onTurn, picked, onPick, question, answer, n
   const when = card.paused ? 'paused' : card.dueAt ? dueShort(card) : 'not studied'
   const known = when === 'not studied' ? stage.label : `${stage.word} · ${when}`
   const [lost, setLost] = useState(false)
+  // How far its print gives way to its words, each side its own: 40% of the card, then 28%, then 18%. A long question
+  // beside a print at 40% ran past its room and scrolled inside the card, its first line cut off at the top and its
+  // answer faded mid-sentence (the owner, 18 Dec: "why do you keep fucking up the text"). The words keep the one size
+  // every card wears ("concistent font size please"); only the print steps aside, and only as far as the words need.
+  const [gives, setGives] = useState<{ front: number; back: number }>({ front: 0, back: 0 })
+  const giveWay = (side: 'front' | 'back') => (over: boolean): void => setGives((was) => (over && was[side] < 2 ? { ...was, [side]: was[side] + 1 } : was))
   // Wide enough that a neighbour's edge, at its most turned, lies on bare paper.
   const pad = size === 'lg' ? 'p-6' : 'p-5 @max-[40rem]/page:p-4'
   const stock = stockOf(card.id, 150, 100)
@@ -157,12 +165,12 @@ export function Poster({ card, over, onTurn, picked, onPick, question, answer, n
   // How it was put down: its turn, and how far from its place.
   const lies = seeded(card.id)
   // Its picture, a print under the head line: the same on both sides, so the card turned over is the same card.
-  const picture = (shown: boolean): React.ReactNode => {
+  const picture = (shown: boolean, give = 0): React.ReactNode => {
     const image = card.occlusion
       ? <CoveredPicture occlusion={card.occlusion} shown={shown} all={card.occlusion.hide === 'all'} fit="max-h-full" />
       : card.picture && !lost && <Decoded src={small(card.picture, 640)} onError={() => setLost(true)} className="absolute inset-0 h-full w-full object-cover" />
     return image && (
-      <div data-poster-picture className="mf-poster-print relative h-full w-[40%] shrink-0 self-start">
+      <div data-poster-picture data-gives={give || undefined} className={`mf-poster-print relative h-full ${PRINT_WIDE[give]} shrink-0 self-start`}>
         <Under stock={print} />
         <div className="mf-poster-white absolute inset-0 p-[5px]" style={print.cut}><div className="relative grid size-full place-items-center overflow-hidden">{image}</div></div>
       </div>
@@ -187,7 +195,7 @@ export function Poster({ card, over, onTurn, picked, onPick, question, answer, n
         {/* The print beside the words, as on a card you would make. */}
         <div className="flex min-h-0 flex-1 gap-3">
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}{note && <div data-poster-note className="flex shrink-0 pt-2">{note}</div>}</div>
-          {picture(side === 'back')}
+          {picture(side === 'back', gives[side])}
         </div>
         {/* The lamp: a soft light where the pointer is. */}
         <span aria-hidden className="mf-poster-lamp pointer-events-none absolute inset-0" />
@@ -203,10 +211,10 @@ export function Poster({ card, over, onTurn, picked, onPick, question, answer, n
       onPointerUpCapture={(event) => (event.metaKey || event.shiftKey) && !event.altKey && (event.stopPropagation(), onPick(event))}>
       <Flip over={over} onTurn={(to) => (chime('tap'), onTurn(to))}
         front={face('front',
-          <FitWords of={asked} data-poster-question className={`font-heading font-medium leading-[1.35] text-pretty text-foreground [overflow-wrap:break-word] ${QUESTION[size]}`}>{question}</FitWords>
+          <FitWords of={asked} onOver={card.picture || card.occlusion ? giveWay('front') : undefined} data-poster-question className={`font-heading font-medium leading-[1.35] text-pretty text-foreground [overflow-wrap:break-word] ${QUESTION[size]}`}>{question}</FitWords>
         )}
         back={face('back', <>
-          <FitWords of={answer} data-poster-answer className={`leading-[1.45] text-pretty text-foreground [overflow-wrap:break-word] ${ANSWER[size]}`}>{answer || 'No answer yet'}</FitWords>
+          <FitWords of={answer} onOver={card.picture || card.occlusion ? giveWay('back') : undefined} data-poster-answer className={`leading-[1.45] text-pretty text-foreground [overflow-wrap:break-word] ${ANSWER[size]}`}>{answer || 'No answer yet'}</FitWords>
           {from && <span data-poster-from className="shrink-0 pt-2 text-xs leading-4 text-pretty text-(--mf-muted-strong) [overflow-wrap:anywhere]">{from}</span>}
         </>)} />
     </div>
