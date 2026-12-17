@@ -3269,6 +3269,10 @@ function makeNotch(box: Electron.Rectangle): BrowserWindow {
   handDrags.set(win, carryNotch)
   // A click anywhere else closes the goal open in it: heard as the window losing the keys, never while a menu of its own took them.
   win.on('blur', () => menuOpenFor(win) || openInNotch(null))
+  // Hidden by a window manager on a workspace switch (AeroSpace parks it in the screen's corner), it is sent to the
+  // workspace you are on, as an open card is (parkedBy): only the cards listened, so with every goal folded into a ring
+  // the notch stayed gone (the owner, 17 Dec: "tends to disappear as i switch workspaces").
+  win.on('moved', () => notchHold || (process.platform === 'darwin' && parkedBy(win)))
   win.on('closed', () => notch === win && ((notch = null), (notchReady = false), (notchSaid = null)))
   // Shown once its page has drawn it, after the main window if that is on its way.
   const ready = (): void => afterHome(() => notch === win && !notchReady && ((notchReady = true), placeNotch()))

@@ -24,6 +24,9 @@ import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 process.env.HALIGTREE_QA_VIRTUAL ??= '1'
+// AeroSpace stood in for (its calls written down, never run), so a workspace switch can be walked (step at the end).
+process.env.HALIGTREE_QA_FOLLOW ??= '1'
+process.env.HALIGTREE_AEROSPACE ??= '/qa/stand-in/aerospace'
 const { check, done } = checks()
 const shots = process.env.QA_SHOTS ?? join(import.meta.dirname, 'local.noindex', 'shots', 'desk-pills')
 mkdirSync(shots, { recursive: true })
@@ -265,6 +268,30 @@ try {
   await notch.click(`[data-notch-ring="${noteKey}"]`); await wait(1500)
   const card = await electron.evaluate(({ BrowserWindow }, id) => { const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes(`id=${id}`)); return { up: win.isVisible(), box: win.getBounds(), clear: win.qaOpacity ?? win.getOpacity() } }, noteKey.slice(8))
   check('its ring pressed, the note’s card is out beside the notch and clear of it, whole', card.up && card.clear === 1 && card.box.x + card.box.width - 20 <= at.area.x + at.area.width - 54 && !(await read()).rings.some((one) => one.key === noteKey), JSON.stringify(card))
+  // A workspace switched with AeroSpace, every goal folded into a ring: AeroSpace parks the notch in the screen's corner,
+  // and it is sent to the workspace in view, as an open card is (the owner, 17 Dec: "tends to disappear as i switch workspaces").
+  const moved = await electron.evaluate(({ BrowserWindow, screen }) => {
+    const cp = process.getBuiltinModule('child_process')
+    const calls = (globalThis.qaAero = [])
+    const pid = process.pid
+    const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('view=notch'))
+    const media = win.getMediaSourceId().split(':')[1]
+    const exec = cp.execFile
+    cp.execFile = function (file, args, ...rest) {
+      if (!String(file).endsWith('/aerospace')) return exec.call(this, file, args, ...rest)
+      calls.push(args.join(' '))
+      const out = args[0] === 'list-workspaces' ? '2\n' : args[0] === 'list-windows' ? `${media}|${pid}|1\n` : ''
+      setTimeout(() => rest.find((one) => typeof one === 'function')?.(null, out, ''), 5)
+      return { kill() {} }
+    }
+    const { bounds } = screen.getPrimaryDisplay()
+    win.setPosition(bounds.x + bounds.width - 1, bounds.y + bounds.height - 1)
+    win.emit('moved')
+    return media
+  })
+  await wait(1500)
+  const sent = await electron.evaluate(() => globalThis.qaAero)
+  check('every goal a ring and the workspace switched, the notch AeroSpace parked in the corner is sent to the workspace in view', sent.includes(`move-node-to-workspace --window-id ${moved} 2`), sent.join(' | '))
 } catch (error) {
   check(`the walk ran to its end (${String(error?.message ?? error).slice(0, 300)})`, false)
 } finally {
