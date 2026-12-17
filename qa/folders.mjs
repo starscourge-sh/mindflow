@@ -1033,18 +1033,19 @@ try {
     let held = null, well = null, over = null, at = null, opened = null, settled = null
     if (from) {
       const start = { x: from.x + 60, y: from.y + from.height / 2 }
+      // The place itself, as it stands on screen: measured before anything is carried, since its room opens as the list brings it under the hand.
+      const place = () => h.evaluate(() => { const one = document.querySelector('[data-pin-panel]'); const box = one?.getBoundingClientRect(); return box ? { x: box.left, y: box.bottom - 8, h: box.height, under: document.querySelector('aside [data-side-list] [data-folder-open]')?.getBoundingClientRect().top } : null })
+      const closed = await place()
       await h.mouse.move(start.x, start.y); await h.mouse.down()
       await h.mouse.move(start.x + 4, start.y - 14, { steps: 6 }); await wait(450)
       held = { ...(await card()), hand: start.x + 4 }
       await shot('list-carried')
       well = await h.evaluate(() => { const one = [...document.querySelectorAll('[data-pin-panel]')].find((it) => it.checkVisibility({ visibilityProperty: true, opacityProperty: true })); return one ? { name: one.querySelector('[data-side-heading]').textContent, dashed: !!one.querySelector('[data-drop-well]') } : null })
-      // The place itself, as it stands on screen: held near the top, the list scrolls up to it first if it is out of sight.
-      const place = () => h.evaluate(() => { const one = document.querySelector('[data-pin-panel]'); const box = one?.getBoundingClientRect(); return box ? { x: box.left, y: box.bottom - 8, h: box.height, under: document.querySelector('aside [data-side-list] [data-folder-open]')?.getBoundingClientRect().top } : null })
       for (let i = 0; i < 40 && ((at = await place())?.y ?? 0) < 110; i++) { await h.mouse.move(start.x, 96 + (i % 2), { steps: 6 }); await wait(250); ups.push(Math.round(at?.y ?? 0)) }
       await h.mouse.move(at.x + 70, at.y, { steps: 12 }); await wait(450)
       // As a group takes a row: the panel grows by a row's room, and what is under it makes way.
       const grown = await place()
-      opened = { panel: Math.round(grown.h - at.h), under: Math.round(grown.under - at.under), rooms: await h.evaluate(() => [...document.querySelectorAll('[data-pin-room]')].filter((one) => one.getBoundingClientRect().height > 20).length) }
+      opened = { panel: Math.round(grown.h - closed.h), under: Math.round(grown.under - grown.y - closed.under + closed.y + grown.h - closed.h), rooms: await h.evaluate(() => [...document.querySelectorAll('[data-pin-room]')].filter((one) => one.getBoundingClientRect().height > 20).length) }
       over = { ...(await card()), hand: at.x + 70 }
       await shot('list-over-favorites')
       // Let go: frame by frame, the panel keeps its height, its row standing in the room from the frame the room goes.
