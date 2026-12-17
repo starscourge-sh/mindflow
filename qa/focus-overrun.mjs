@@ -83,6 +83,10 @@ const dayLine = () => h.evaluate(() => {
 })
 
 try {
+  // A Mac without a notch: the pill hangs free at the top middle, under the menu bar, where a tiled window's tab row
+  // meets it. Since cut list #54 (22981c137, 15 Dec) the pill sits under the notch wherever there is one, in the menu
+  // bar over no tab, so on the test Mac, which has one, the pill-gap steps below met no pill over the row at all.
+  await electron.evaluate(() => { process.env.HALIGTREE_QA_NOTCH = 'none' })
   // Settings › Focus timer, turned on as a person does it: the app menu's “Settings…”, then its switch.
   await electron.evaluate(({ Menu }) => {
     const find = (items) => { for (const one of items) { if (one.label === 'Settings…') return one; const found = one.submenu && find(one.submenu.items); if (found) return found } return null }
@@ -147,7 +151,7 @@ try {
   for (let i = 0; i < 10 && (await farthest()) <= over.right + 40; i++) (await h.locator('[data-tabs] [data-tab-add]').first().click(), await wait(400))
   await wait(600)
   const crosses = await h.evaluate((o) => { const bar = document.querySelector('[data-tabs]')?.getBoundingClientRect(); return !!bar && o.top < bar.bottom && o.bottom > bar.top && o.left < bar.right && o.right > bar.left }, over)
-  check('tiled to fill the screen, the window’s tab row is under the pill at rest', crosses && hung.height <= 110, JSON.stringify({ over, hung, tiled, pillSeen }))
+  check('tiled to fill the screen, the window’s tab row is under the pill at rest, hung free below the menu bar', crosses && hung.height <= 110 && over.top >= 0, JSON.stringify({ over, hung, tiled, pillSeen }))
   const under = await h.evaluate((o) => [...document.querySelectorAll('[data-tabs] [role="tab"], [data-tabs] button')].filter((one) => { const r = one.getBoundingClientRect(); return r.width > 0 && r.left < o.right && r.right > o.left && r.top < o.bottom && r.bottom > o.top }).map((one) => one.getAttribute('aria-label') || one.textContent.trim()), over)
   const beyond = await h.evaluate((o) => [...document.querySelectorAll('[data-tabs] [data-tab]')].some((one) => one.getBoundingClientRect().left >= o.right), over)
   check('no tab or button of the row is under the pill: a gap is left there and the tabs carry on after it', crosses && under.length === 0 && beyond, `under: ${under.join(' | ') || 'none'}; a tab after the pill: ${beyond}`)

@@ -1061,11 +1061,14 @@ whenWelcoming(() => tellNotch())
 /**
  * The notch, where the screen has one: a Mac's own display whose menu bar is
  * taller than the 24 points a plain one has (37 or so beside the notch).
- * HALIGTREE_QA_NOTCH stands one in, for testing on a Mac without.
+ * HALIGTREE_QA_NOTCH stands one in, for testing on a Mac without; set to "none", it takes the notch away, for walking
+ * the pill where it hangs free on a Mac that has one (the test Mac does).
  */
 function notchOf(display: Electron.Display): { height: number } | null {
   const bar = display.workArea.y - display.bounds.y
-  if (process.env.HALIGTREE_QA_NOTCH) return { height: Math.max(bar, 32) }
+  const stood = process.env.HALIGTREE_QA_NOTCH
+  if (stood === 'none') return null
+  if (stood) return { height: Math.max(bar, 32) }
   return process.platform === 'darwin' && display.internal && bar >= 30 ? { height: bar } : null
 }
 /** The screen with the notch: the pill sits under it wherever the Mac has one (the owner's choice, cut list #54). */
