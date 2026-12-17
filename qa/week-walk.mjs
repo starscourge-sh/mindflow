@@ -348,11 +348,20 @@ try {
     check('Week pages: this week\'s and last week\'s Summary emptied from the page', left.every((one) => !one), JSON.stringify(left))
     await side('Home')
     await h.locator('[data-wrap-open]').first().waitFor({ timeout: 10000 }).catch(() => {})
-    const cover = await h.locator('[data-wrap-open]').count()
+    // Late in December the year's digest is out too, and Home holds one at a time: a person opens it and closes it,
+    // and the week's then comes out and is told.
+    if (await h.locator('[data-wrap-open]:not([aria-label*="week" i])').count()) {
+      await h.locator('[data-wrap-open]').first().click()
+      await h.waitForSelector('[data-wrap-card]', { timeout: 15000 }); await pastArrival(h); await wait(600)
+      await h.keyboard.press('Escape'); await wait(1500)
+      await side('Home')
+      await h.locator('[data-wrap-open][aria-label*="week" i]').first().waitFor({ timeout: 10000 }).catch(() => {})
+    }
+    const cover = await h.locator('[data-wrap-open][aria-label*="week" i]').count()
     const told = await s.v('wrap:told')
     const ours = told.filter((one) => one.id === `week:${monday}`)
     check('Digest: out on Home on Sunday, and said once in a notification that it is ready', cover > 0 && ours.length === 1 && /digest is out/.test(ours[0]?.title ?? ''), JSON.stringify({ cover, told }))
-    await h.locator('[data-wrap-open]').first().click()
+    await h.locator('[data-wrap-open][aria-label*="week" i]').first().click()
     await h.waitForSelector('[data-wrap-card]', { timeout: 15000 }); await pastArrival(h); await wait(600)
     // On the way, each page's gap from its heading to its first block, and its side label: Hal AI's page measured beside them.
     const gaps = {}
