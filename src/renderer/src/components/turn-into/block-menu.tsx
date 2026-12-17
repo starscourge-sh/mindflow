@@ -320,7 +320,7 @@ export function BlockMenu({
    * question is what the block holds: text, or other blocks.
    */
   const convertible = (many ? pickedBlocks(editor.state.selection).map((one) => one.node) : thing ? [thing] : []).some((one) =>
-    one.isTextblock || ["listItem", "taskItem", "blockquote"].includes(one.type.name))
+    one.isTextblock || ["listItem", "taskItem", "blockquote", "details"].includes(one.type.name))
   const imageSrc: string | undefined =
     thing?.type.name === "image" ? thing.attrs.src : undefined
   // The file the picture shows now: its cut-out or its painted copy while one is on, as the note draws it. "Copy image"

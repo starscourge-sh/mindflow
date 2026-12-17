@@ -25,8 +25,11 @@ const MARGINABLE = ["paragraph", "heading", "blockquote", "bulletList", "ordered
 const LISTS = ["bulletList", "orderedList", "taskList"]
 /** A list's items carry notes of their own, at any depth: a note stands beside the item you clicked beside, not the list's first. */
 const ITEMS = ["listItem", "taskItem"]
-/** Every kind that can hold a note. Wherever a block holding one ends up, its note is drawn. */
-const NOTED = new Set([...MARGINABLE, ...ITEMS])
+/**
+ * Every kind that can hold a note. Wherever a block holding one ends up, its note is drawn. Code and a toggle among
+ * them: a noted line turned into either lost its note, and turned back it was gone (editor-stress, 17 Dec).
+ */
+const NOTED = new Set([...MARGINABLE, ...ITEMS, "codeBlock", "details"])
 
 /** `visit` counts the times a note was entered, so the view knows a new one from the same one still open. */
 type State = { editing: number | null; visit: number; set: DecorationSet; count: number }

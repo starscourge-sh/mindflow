@@ -533,10 +533,16 @@ try {
     // ⌘A, ⌘C, ⌫: an empty page; the copy pasted back: every word, the picture and the margin note again.
     await intoNote()
     await clearBoard(electron)
-    await h.keyboard.press('Meta+a'); await h.keyboard.press('Meta+c'); await wait(200)
+    // Each ⌘A picks the next range round the caret (line, block, list, section, the whole note), as Obsidian's does.
+    for (let i = 0; i < 8; i++) {
+      await h.keyboard.press('Meta+a'); await wait(60)
+      const whole = await h.evaluate((ED) => { const ed = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor; const { from, to } = ed.state.selection; return to - from >= ed.state.doc.content.size - 2 }, ED)
+      if (whole) break
+    }
+    await h.keyboard.press('Meta+c'); await wait(200)
     await h.keyboard.press('Backspace'); await wait(200)
     const cleared = await h.evaluate((ED) => [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.state.doc.textContent, ED)
-    check('7. ⌘A then ⌫ empties the page', cleared === '', cleared.slice(0, 120))
+    check('7. ⌘A pressed till the whole note is picked, then ⌫, empties the page', cleared === '', cleared.slice(0, 120))
     await pasteCopied(electron, h); await wait(800)
     const back = await holdings()
     const words = ['Heading words', 'Paragraph words', 'Nested words', 'Numbered words', 'Task words', 'Quote words', 'Callout words', 'code_words', 'Table words', 'Toggle words', 'Left column words', 'Right column words', 'Link words', 'Plain words']
