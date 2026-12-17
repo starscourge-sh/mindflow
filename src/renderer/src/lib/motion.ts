@@ -290,7 +290,7 @@ export const spring = {
 export const WEIGHT = { normal: 400, chosen: 550 } as const
 
 /**
- * A panel that comes and goes in place (Recent, the reword card): reached by
+ * A panel that comes and goes in place (Recent): reached by
  * a key it is simply there and simply goes (rule 5); by a click it moves
  * `from` to `to` on `enter` and leaves to `away`. How it leaves is read as it
  * leaves.
@@ -306,7 +306,7 @@ export function keyedMotion(from: TargetAndTransition, to: TargetAndTransition, 
 
 /**
  * A card drawn by hand with the popovers' own way in and out (`mf-pop`, main.css), as a child of an AnimatePresence
- * (the reword card, Writing help's). It comes in by the clip; taken away, it is kept while the clip draws back to its
+ * (Writing help's card). It comes in by the clip; taken away, it is kept while the clip draws back to its
  * side (`data-state` closed) and let go when that ends. Reached by a key it is simply there; left by a key, or with
  * motion off, it is simply gone, with no clip to wait for. How it leaves is read once, as it leaves.
  */

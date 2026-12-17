@@ -130,7 +130,8 @@ _Avoid_: essay, post, document
 
 **Question**:
 Something you are still working out and are not ready to answer; you hold it open and add clues as they turn up.
-Code: tier `question`.
+“Answered” settles it with one line of what you concluded, its Answer, kept on the question above its clues (never a page of its own).
+Code: tier `question`; its Answer is `answer`, settled by `closed_at` and `closed_how`.
 _Avoid_: open question, problem, inquiry
 
 **Clue**:

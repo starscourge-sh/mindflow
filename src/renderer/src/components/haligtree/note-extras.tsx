@@ -728,7 +728,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   // with it (a capture's ways out of the Inbox, filing and hiding it among them; a question's answer), keeping it in
   // order, opening it, its words, sharing it, the Bin. A line has one home in both: “Make it private” and “Change kind…”
   // are kept in Keep, “Move to a new book…” is taken out under Share.
-  const EXIT = /^(Resolve|Keep in Words|Keep asking|Back to the Inbox|Turn it into|Answered|Stop asking|Open it again)$/
+  const EXIT = /^(Resolve|Keep in Words|Keep asking|Back to the Inbox|Turn it into|Answered…|Stop asking|Open it again)$/
   // Filing it and hiding it till later are ways out too, where it has ways out (a capture); elsewhere they are keeping.
   const FILED = /^(Keep in folder…|Hide until…|Hidden until )/
   const dealt = given.some((item) => EXIT.test(item.label))

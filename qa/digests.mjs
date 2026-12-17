@@ -249,10 +249,11 @@ const read = () => h.evaluate(() => {
   }
   const backdrop = document.querySelector('[data-wrap-backdrop-name]')?.textContent ?? ''
   const cloth = document.querySelector('[data-wrap-backdrop-cloth]')?.getAttribute('data-wrap-backdrop-cloth') ?? ''
+  const colour = document.querySelector('[data-wrap-backdrop-colour]')?.getAttribute('data-wrap-backdrop-colour') ?? ''
   // A ruled line's words, once written in, are clipped past their own box, never at it: at it, a hand's last letter lost its
   // stem ("found" read "founa", the owner, 15 Dec).
   const clipped = [...document.querySelectorAll('[data-wrap-ruled] li > span.inline-block')].map((one) => getComputedStyle(one).clipPath).filter((one) => /^inset\(0(px|%)? 0(px|%)? 0(px|%)? 0(px|%)?\)$/.test(one)).length
-  return { tagOver, backdrop, cloth, clipped, again, creditCut, faint, paintings, tiny, aiCounts, seenShort, fit, reach, twice, cut, sums, unevenInk, nothing, lastYear: /This time last year/i.test(text), text: text.slice(0, 4000) }
+  return { tagOver, backdrop, cloth, colour, clipped, again, creditCut, faint, paintings, tiny, aiCounts, seenShort, fit, reach, twice, cut, sums, unevenInk, nothing, lastYear: /This time last year/i.test(text), text: text.slice(0, 4000) }
 })
 
 // The three pages made of real things (the owner, 16 Dec: "im looking at your digest and barely anything is noticeabley
@@ -591,7 +592,7 @@ const objectPages = async (kind, said) => {
   // The last figures as one whole ticket (the owner, 17 Dec, of a week's three: "i want one full ticket"), every figure whole.
   if (kind === 'figures') {
     // The ticket is the last page, where “Finish” is (the owner, 17 Dec: "at no point did i notice the page what has a ticket").
-    check(`${said}: the ticket is the last page, with “Finish”`, (await h.locator('[data-wrap-room] [data-wrap-finish]').count()) === 1)
+    check(`${said}: the ticket is the last page, with “Finish”`, (await h.locator('[data-wrap-finish]').count()) === 1)
     const tickets = await h.evaluate(() => {
       const root = document.querySelector('[data-wrap-room] [data-wrap-tickets]')
       if (!root) return null
@@ -805,9 +806,14 @@ try {
       if (page.clipped) clippedWords.push(`${kind}: ${page.clipped}`)
       // One background on every page of a digest, whichever this issue wears (the next issue wears the next).
       if (page.backdrop) { worn.add(page.backdrop.trim()); if (worn.size > 1) cutLights.push(`${kind}: ${[...worn].join(' then ')}`) }
-      // The silk is the page's own paper in shadow, a warm brown, never grey or a cold wash (the owner, 16 Dec: "what if
-      // we try a background system where they take the color of the page").
-      { const [r, g, b] = [1, 3, 5].map((at) => parseInt(page.cloth.slice(at, at + 2), 16)); if (!(r >= g && g >= b && r - b >= 8)) cutLights.push(`${kind}: silk ${page.cloth} is not the page's warm paper`) }
+      // The light is the colour that covers most of the page on show, in shade: the cover's blue stamp gives blue light,
+      // never grey lines round a blue page (the owner, 17 Dec: "is there a reason the background animation still does not
+      // use colors that that match the current page"). Its hue is the page's, within 25°.
+      if (page.colour) {
+        const hue = (hex) => { const [r, g, b] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255); const hi = Math.max(r, g, b), d = hi - Math.min(r, g, b); if (!d) return null; const h = hi === r ? ((g - b) / d) % 6 : hi === g ? (b - r) / d + 2 : (r - g) / d + 4; return (h * 60 + 360) % 360 }
+        const [a, b] = [hue(page.colour), hue(page.cloth)]
+        if (a === null || b === null || Math.min(Math.abs(a - b), 360 - Math.abs(a - b)) > 25) cutLights.push(`${kind}: light ${page.cloth} is not the page's ${page.colour}`)
+      }
       saidAgain.push(...page.again.map((one) => `${kind}: ${one}`))
       creditCut.push(...page.creditCut.map((one) => `${kind}: ${one}`))
       faint.push(...page.faint.slice(0, 3).map((one) => `${kind}: ${one}`))
@@ -830,7 +836,7 @@ try {
     void frames(`${period}-turn`, 3600)
     console.log(`${period} turn jumps:`, JSON.stringify(jumpsIn(await turnJumps).slice(0, 8)))
     // Then on through every page with →, each read once its pieces have set down.
-    // (Never back with ←: the last page holds the note to write, where ← moves the caret.)
+    // (→ past the end of the note to future you's empty field goes on, to the ticket: the last page.)
     await wait(3400)
     for (let i = 0; i < 24; i++) {
       const at = await readPage()
@@ -880,7 +886,7 @@ try {
     const said = `${period} (${LOOK}, ${WIDTH}px)`
     check(`${said}: the background's name sits above the page, never on its corner`, !tagOn.length, JSON.stringify(tagOn.slice(0, 4)))
     check(`${said}: no handwritten word is clipped at its own box (a last letter's stem cut off)`, !clippedWords.length, JSON.stringify(clippedWords.slice(0, 4)))
-    check(`${said}: every page is lit by this issue's one background, in the page's warm paper (the owner, 16 Dec: each issue its own, "take the color of the page")`, !cutLights.length, JSON.stringify(cutLights.slice(0, 4)))
+    check(`${said}: every page is lit by this issue's one background, in the colour of the page on show (the owner, 16 Dec: each issue its own; 17 Dec: "colors that that match the current page")`, !cutLights.length, JSON.stringify(cutLights.slice(0, 4)))
     check(`${said}: no page names its section twice, in its running head and again under it`, !saidAgain.length, JSON.stringify(saidAgain.slice(0, 4)))
     check(`${said}: every painting's credit shows whole, painter and year`, !creditCut.length, JSON.stringify(creditCut.slice(0, 4)))
     check(`${said}: no words on the paper fainter than 3 to 1 in this look`, !faint.length, JSON.stringify(faint.slice(0, 8)))
@@ -907,6 +913,35 @@ try {
     // Each name stands clear of the next, a one-page chapter too ("READ DAYS" touching, 15 Dec frames).
     const crowded = await h.evaluate(() => { const boxes = [...document.querySelectorAll('[data-wrap-chapter] > span:last-child')].map((one) => one.getBoundingClientRect()); return boxes.slice(1).map((box, i) => Math.round(box.left - boxes[i].right)).filter((gap) => gap < 8) })
     check(`${said}: the chapters' names on the foot stand clear of each other`, crowded.length === 0, JSON.stringify(crowded))
+    // Someone writes to next week's self and sends it: the postcard plane flies along the days at the page's foot to
+    // next week's digest point, and a pin goes in there (the owner, 17 Dec: "the plane would fly to th epoint of next
+    // weeks digest then a pin would appear"). Read once all is still: the pin's tip on the line at that day's mark, the
+    // day a Sunday to come, and the plane come to rest with its nose just short of it.
+    if (period === 'week') {
+      // Back one page from the ticket to the note, as a person would with ←.
+      await h.keyboard.press('ArrowLeft'); await wait(3400)
+      const field = h.locator('[data-letter-field]')
+      const writing = (await field.count()) === 1
+      if (writing) {
+        await field.click()
+        await h.keyboard.type('See you on Sunday.')
+        await h.keyboard.press('Meta+Enter')
+        for (let i = 0; i < 30 && !(await h.locator('[data-wrap-letter-pin]').count()); i++) await wait(400)
+        await wait(1200)
+      }
+      const pinned = () => h.evaluate(() => {
+        const pin = document.querySelector('[data-wrap-letter-pin]'), mark = document.querySelector('[data-wrap-letter-lands]')
+        const line = document.querySelector('[data-wrap-letter-line]'), plane = document.querySelector('[data-plane-run] [data-paper-plane]')
+        if (!pin || !mark || !line || !plane) return { pin: !!pin, mark: !!mark, line: !!line, plane: !!plane }
+        const [p, m, l, f] = [pin, mark, line, plane].map((one) => one.getBoundingClientRect())
+        const em = parseFloat(getComputedStyle(pin).fontSize)
+        const day = mark.getAttribute('data-day'), [y, mo, d] = day.split('-').map(Number), when = new Date(y, mo - 1, d)
+        return { em, day, sunday: when.getDay() === 0 && when > new Date(), offMark: Math.round(Math.abs(p.left - m.left)), offLine: Math.round(Math.abs(p.top - l.top)), short: Math.round(p.left - f.right), above: Math.round(l.top - (f.top + f.bottom) / 2), plane: [Math.round(f.left), Math.round(f.top)] }
+      })
+      const one = await pinned(), again = (await wait(300), await pinned())
+      await shot(`${period}-letter-pinned`)
+      check(`${said}: sent, the plane flew along the days to next week's point and a pin went in there`, writing && !!one.em && one.sunday && one.offMark <= 2 && one.offLine <= 2 && one.short >= -4 && one.short <= 2.5 * one.em && one.above >= 0 && one.above <= 3 * one.em && JSON.stringify(again.plane) === JSON.stringify(one.plane), JSON.stringify({ writing, ...one, after: again.plane }))
+    }
     // The close: × on the foot, framed.
     const closeJumps = paintedFrames(h, 60, 'body')
     await h.locator('[data-wrap-close]').first().click().catch(() => h.keyboard.press('Escape'))

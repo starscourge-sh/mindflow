@@ -10,7 +10,7 @@ import { makeLineCaptures } from '@/lib/line-captures'
 import { lookUpIn } from '@/components/turn-into/clicked'
 import { PHRASE } from '@/components/pdf/look-up'
 import { haligtree } from '@/lib/haligtree'
-import { host, keepAsIs, once, reword, type Origin } from './reword'
+import { host, keepPicked, once, type Origin } from './keep-as'
 import { markKept } from '@/extensions/kept'
 import { Bookmark, Camera, Gem, Inbox, ListTodo } from '@/components/ui/icons'
 import { Copy, FileOutput, Quote, Sparkles } from 'lucide-react'
@@ -34,8 +34,8 @@ import { toast } from './ui'
  * where it came from (`from`, the note it was lifted out of), and the note's
  * source is inherited, never invented at the point of selection.
  *
- * Capture and Idea open a small card by the words to reword them first
- * (reword.tsx); ⌘-click, or ⌘↵ with the words selected, keeps them as they are.
+ * Capture and Gem keep the words at once, as they are (keep-as.tsx); ⌘↵ with
+ * the words selected keeps them as a capture.
  */
 export function selectionActions(origin: Origin, { reading = false }: { reading?: boolean } = {}) {
   return (editor: Editor): React.JSX.Element => {
@@ -51,8 +51,8 @@ export function selectionActions(origin: Origin, { reading = false }: { reading?
         <ToolbarSeparator />
         <ToolbarGroup>
           {/* One "Keep as…" with the kinds named inside (owner 28 Nov: the bar's lookalike buttons; "how exactly a
-              note becomes a quote or term"): a capture or a gem, reworded first (⌘-click keeps them as they are),
-              or the words exact as a quote, or a word into Lookups. Each points back to this note. */}
+              note becomes a quote or term"): a capture or a gem, kept at once (no card to reword them first: the
+              owner, 17 Dec, "Cut it"), or the words exact as a quote, or a word into Lookups. Each points back to this note. */}
           <KeepAs editor={editor} origin={origin} />
           {/* Locked for reading, words are kept, never changed: no tasks or pages made out of its lines. */}
           {!reading && <>
@@ -99,10 +99,10 @@ function KeepAs({ editor, origin }: { editor: Editor; origin: Origin }): React.J
   )
   return (
     <BarMenu label="Keep as" text="Keep as…" icon={Gem} lit={false} column
-      tip={<>Keep these words as a capture, a gem, a quote or a term<span className="block text-muted-foreground">⌘-click a capture or a gem: keep it as is</span></>}>
+      tip="Keep these words as a capture, a gem, a quote or a term">
       {(close) => <>
-        {line('Capture', 'To the Inbox, edit the words first', Inbox, (event) => (close(), (event.metaKey ? keepAsIs : reword)('capture', editor, origin)), 'capture')}
-        {line('Gem', 'An idea to keep, edit the words first', Gem, (event) => (close(), (event.metaKey ? keepAsIs : reword)('nugget', editor, origin)), 'gem')}
+        {line('Capture', 'To the Inbox, to work on later', Inbox, () => (close(), keepPicked('capture', editor, origin)), 'capture')}
+        {line('Gem', 'An idea to keep, back in the Feed and Home', Gem, () => (close(), keepPicked('nugget', editor, origin)), 'gem')}
         {line('Quote', 'The words exact, with who said them', Quote, () => (close(), void keepQuote(editor, origin, picked())), 'quote')}
         {line('Term', 'A word to learn, with its meaning', Bookmark, () => (close(), void keepTerm(editor, origin, picked())), 'term')}
         {/* Several lines picked: each its own capture, its kind and tags read from its words (lib/line-captures.ts). */}

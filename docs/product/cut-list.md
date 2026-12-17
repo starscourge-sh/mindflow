@@ -1136,7 +1136,7 @@ The first five you asked for by name (docs/product/work-waiting-archive-6dec.md 
 7. Five ways to say "this first" in Tasks (I6). Keep all five? For trimming: priority on 53 of 422 tasks (12.6%), "important" on 47 (11.1%), top-three picks on 18 days (24 Nov to 12 Dec), the matrix 0 visits in the 10 days; 86 commits, 27 read as fixes; matrix-view.tsx 475 lines. For keeping: you had the matrix's cards fixed on 11 Dec. Entry 121 removes only the matrix's second page.
 8. Goals as a seventh Tasks tab (WHOLES). For: your own "friction: goal vs multi-day task? what shall we do here?" (archive line 105); Projects is already a Tasks tab. Against: you wanted goals at the end of every digest ("wraps/digests end with asking if ill have a goal", archive line 392) and on Home; a goal is an aim, not a pile of tasks. Goals: 34 fixes, 2,511 lines.
 9. "Other apps", the read-only MCP server (SV:1609, src/main/mcp-server.ts). Keep? Against: never on, 0 calls logged; 10 commits, 2 read as fixes. For: PRODUCT.md lists it as undecided, and AI is meant to sit outside the app, which this is.
-10. The rewording card before "Keep as… Capture / Gem" (h/reword.tsx; ⌃⌘C, ⌃⌘I). A step before every keep: a chore (Q1) or the point (writing it in your own words)? Use and cost not measured.
+10. The rewording card before "Keep as… Capture / Gem" (h/reword.tsx; ⌃⌘C, ⌃⌘I). A step before every keep: a chore (Q1) or the point (writing it in your own words)? Use and cost not measured. **Cut 17 Dec** (the owner: "Cut it"): “Keep as…” keeps at once; reword later on its own page.
 
 ## Dropped, and why
 

@@ -350,6 +350,59 @@ try {
     check('Esc on a list stays on Questions', (await page()) === 'questions')
   })
 
+  // ---------- 10b. A question held, a clue, then “Answered” ----------
+  // The owner, 17 Dec: "since when are answers notes and since when do we store answers in general?" “Answered” asks
+  // for one line, what you concluded, and keeps it on the question's own page above its clues; no page is made in
+  // Writing. Esc first, as a first-timer who changes their mind: the question stays open.
+  await chapter('A question answered', async () => {
+    const pagesBefore = (await v('items', 'article')).length
+    await cmdk('New question', 'New question')
+    const asked = h.locator('[data-ask] [data-ask-field]').first()
+    check('⌘K “New question” asks for the question', await asked.waitFor({ timeout: 4000 }).then(() => true, () => false), await said())
+    await h.keyboard.type('Why do cats push cups off tables?', { delay: 15 })
+    await h.keyboard.press('Enter'); await wait(1500)
+    const head = h.locator('[data-question-head]').first()
+    check('the new question opens on its own page', await head.waitFor({ timeout: 6000 }).then(() => true, () => false), await said())
+    const id = await h.locator('[data-open]').first().getAttribute('data-open').catch(() => null)
+    // A clue, as a person adds one: the page's “Add a clue”, then the words and Enter in the field at its foot.
+    await h.locator('[data-question-add]').first().click(); await wait(600)
+    await h.keyboard.type('Only ever when someone is watching.', { delay: 15 })
+    await h.keyboard.press('Enter'); await wait(1000)
+    const clues = id ? (await v('glosses', id)).map((one) => one.body) : []
+    check('the clue is kept on the question', clues.some((one) => /someone is watching/.test(one)), JSON.stringify(clues))
+    // “Answered”, then Esc: asked, and left open.
+    await h.locator('[data-question-answered]').first().click(); await wait(600)
+    const line = h.locator('[data-ask] [data-ask-field]').first()
+    const askedLine = await line.waitFor({ timeout: 3000 }).then(() => true, () => false)
+    const askedWords = askedLine ? (await h.locator('[data-ask]').first().innerText().catch(() => '')).replace(/\s+/g, ' ') : ''
+    check('“Answered” asks what you concluded, in a line', askedLine && /conclude/i.test(askedWords), askedWords || await said())
+    await h.keyboard.press('Escape'); await wait(600)
+    const still = id ? await v('item', id) : null
+    check('Esc leaves the question open', !!still && !still.closedAt && (await h.locator('[data-question-answered]').count()) > 0, JSON.stringify({ closedAt: still?.closedAt }))
+    // Answered for real: the line typed, Enter.
+    await h.locator('[data-question-answered]').first().click(); await wait(600)
+    await line.waitFor({ timeout: 3000 }).catch(() => {})
+    await h.keyboard.type('They like to watch things fall, and us come running.', { delay: 15 })
+    await h.keyboard.press('Enter'); await wait(1500)
+    const answer = h.locator('[data-question-answer-box]').first()
+    const shown = (await answer.innerText().catch(() => '')).replace(/\s+/g, ' ')
+    check('the question\'s page shows the answer, named “Answer”', /^Answer\b/.test(shown) && /things fall, and us come running/.test(shown), shown || await said())
+    const order = await h.evaluate(() => {
+      const top = (sel) => document.querySelector(sel)?.getBoundingClientRect().top ?? null
+      return { answer: top('[data-question-answer-box]'), clues: top('[data-question-clues]') }
+    })
+    check('the answer stands above its clues', order.answer !== null && (order.clues === null || order.answer < order.clues), JSON.stringify(order))
+    check('the page stays on the question', (await h.locator('[data-open]').first().getAttribute('data-open').catch(() => null)) === id, await said())
+    const pagesAfter = (await v('items', 'article')).length
+    check('no new page appears in Writing', pagesAfter === pagesBefore, `${pagesBefore} pages before, ${pagesAfter} after`)
+    // Under Questions › Answered, its row says the answer.
+    await keys('g', 'h')
+    await tab('questions', 'answered')
+    const row = id ? (await h.locator(`[data-page] [data-id="${id}"]`).first().innerText().catch(() => '')).replace(/\s+/g, ' ') : ''
+    check('Questions › Answered: its row says the answer', /things fall/.test(row), row || await said())
+    reached.add('question:answered')
+  })
+
   // ---------- 11. Gems as a grid, Sources as a grid ----------
   await chapter('Gems and Sources as grids', async () => {
     await side('Gems')
