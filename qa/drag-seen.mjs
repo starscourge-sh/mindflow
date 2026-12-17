@@ -124,7 +124,7 @@ export async function letGoSeen(h, home, place) {
   const out = (c) => !box ? 0 : home.y > box.bottom ? Math.max(0, c.y - box.bottom) : Math.max(0, box.top - c.y)
   const back = Math.max(0, ...seen.flatMap((one) => one.cards.map(out)))
   const last = seen.at(-1)?.cards.at(-1)
-  return { first: frames[0]?.raw, back: Math.round(back), frames: seen.length, last: last ? Math.round(last.y) : null, place: box && [Math.round(box.top), Math.round(box.bottom)], settled: !!last && !!box && last.y >= box.top - 8 && last.y <= box.bottom + 8 }
+  return { home: Math.round(home.y), ys: seen.map((one) => one.cards.map((c) => Math.round(c.y)).join('/')).join(' '), first: frames[0]?.raw, back: Math.round(back), frames: seen.length, last: last ? Math.round(last.y) : null, place: box && [Math.round(box.top), Math.round(box.bottom)], settled: !!last && !!box && last.y >= box.top - 8 && last.y <= box.bottom + 8 }
 }
 
 /**
