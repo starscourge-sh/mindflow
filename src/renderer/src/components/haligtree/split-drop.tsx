@@ -1361,9 +1361,14 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
           <AnimatePresence>
             {takeBox && <PlaceBox key="take" attrs={{ 'data-pane-take-box': '' }} box={takeBox} label="Open here" icon={<AppWindow />} />}
           </AnimatePresence>
-          {zones.map((zone) => (
-            <ZoneBox key={zone.key} zone={zone} hot={hot === zone.key} lean={zone.side === 'between' ? undefined : leanS[zone.side]} grow={zone.side === 'between' ? undefined : growS[zone.side]} />
-          ))}
+          {/* One place offered at a time: with the hand over a pane's middle, its “Open here” is the place, and the edges'
+              cards step aside until the hand leaves it. Both stood over the pane at once, “Open on the left” over its rows
+              inside “Open here”'s edge (the owner, 17 Dec: "very weird sequence of events"). */}
+          <AnimatePresence>
+            {!takeBox && zones.map((zone) => (
+              <ZoneBox key={zone.key} zone={zone} hot={hot === zone.key} lean={zone.side === 'between' ? undefined : leanS[zone.side]} grow={zone.side === 'between' ? undefined : growS[zone.side]} />
+            ))}
+          </AnimatePresence>
           {/* Put away while the tab itself is in the hand, over its row (liftUp). */}
           <motion.div className="absolute top-0 left-0" style={{ x: card.x, y: card.y, scale: cardScale, rotate: cardTilt, translateX: cardFrom, translateY: '-50%', maxWidth: strip ? strip.width - 16 : undefined, opacity: inRow ? 0 : cardFade }}
             exit={{ opacity: 0, transition: { duration: 0.1, ease: [0.42, 0, 0.58, 1] as const } }}>

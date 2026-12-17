@@ -496,6 +496,31 @@ try {
     }
   }
 
+  // ── One place at a time over a split ──
+  // A page carried from the sidebar over the left side's middle: that side's “Open here” is the one place offered, the
+  // edges' cards stepping aside until the hand leaves it. Both stood over the side at once, “Open on the left” over its
+  // rows inside “Open here”'s edge (the owner, 17 Dec: "very weird sequence of events"). Put back with Esc.
+  {
+    await mainUp()
+    if ((await panes()).length < 2) (await h.keyboard.press('Meta+Backslash'), await until(async () => (await panes()).length === 2))
+    const row = h.locator('aside [data-drag-open^="article:"]').first()
+    await row.scrollIntoViewIfNeeded().catch(() => {})
+    const from = await row.boundingBox().catch(() => null)
+    const side = await h.locator('[data-split-area] [data-pane]').first().boundingBox().catch(() => null)
+    let over = null
+    if (from && side) {
+      const go = { x: from.x + 40, y: from.y + from.height / 2 }
+      await h.mouse.move(go.x, go.y); await wait(120); await h.mouse.down()
+      const to = { x: side.x + side.width * 0.6, y: side.y + side.height * 0.45 }
+      for (let i = 1; i <= 16; i++) (await h.mouse.move(go.x + ((to.x - go.x) * i) / 16, go.y + ((to.y - go.y) * i) / 16), await wait(40))
+      await wait(600)
+      over = await h.evaluate(() => ({ take: !!document.querySelector('[data-pane-take-box]'), cards: [...document.querySelectorAll('[data-split-zone]')].filter((one) => Number(getComputedStyle(one).opacity) > 0.05).map((one) => one.getAttribute('aria-label')) }))
+      await h.keyboard.press('Escape'); await wait(150); await h.mouse.up(); await wait(600)
+    }
+    check('a page carried over one side of a split offers that side\'s “Open here” alone, no “Open on the left” or “Open on the right” card over it',
+      !!over?.take && over.cards.length === 0, JSON.stringify({ from: !!from, side: !!side, over }))
+  }
+
   // ── A sticker carried from one side of the split to the other ──
   // The owner (16 Dec), with "Mnemosyne's problem" on the left and "What The Matrix gets right about choosing" on the
   // right: "would be supper cool if i could drag an drop stickers like i can normal images, moving or even opt+move,
