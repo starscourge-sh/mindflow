@@ -189,21 +189,31 @@ try {
   // A sidebar row with a menu: pointed at, its "···" takes the count's place and the count fades, on every such row,
   // folding or not. On Gems, under Library, the "···" sat on top of a "100" still drawn (the owner, 16 Dec).
   // Those rows are the Haligtree sidebar's; the owner keeps Notes first, whose ribbon has none, so the walk turns to it
-  // for this step and back.
-  const lookBefore = (await v('settings')).sidebarLook ?? 'haligtree'
-  await v('settings:set', { sidebarLook: 'haligtree' }); await h.waitForTimeout(800)
+  // for this step and back, as picking a look does (place-homes.tsx pickLook): its places moved by hand let go of too, or
+  // a page the owner moved to the ribbon would still be no row.
+  const was = await v('settings')
+  const lookBefore = { sidebarLook: was.sidebarLook ?? 'haligtree', placeHomes: was.placeHomes ?? {} }
+  await v('settings:set', { sidebarLook: 'haligtree', placeHomes: {} }); await h.waitForTimeout(800)
+  // Every row with a "···", counted or not: the owner keeps the sidebar's counts off (“Show counts”), so a row with no
+  // count to fade is still pointed at, and its "···" must show. Read as the opacity of the "···" and of anything over
+  // which it shows (17 Dec: only rows with a count were tried, so on the owner's book none was, and the step read []).
   const overlaps = []
   const rows = await h.evaluate(() => [...document.querySelectorAll('[data-side-more]')].map((more) => {
-    const row = more.closest('[class*="group/fold"]'); const count = row?.querySelector('[data-side-count]')
-    if (!row || !count) return null
-    const box = row.getBoundingClientRect(); return { list: more.getAttribute('data-side-more'), x: box.left + box.width / 3, y: box.top + box.height / 2 }
+    const row = more.closest('[class*="group/fold"]')
+    if (!row) return null
+    const box = row.getBoundingClientRect(); return box.height ? { list: more.getAttribute('data-side-more'), x: box.left + box.width / 3, y: box.top + box.height / 2 } : null
   }).filter(Boolean))
   for (const one of rows) {
     await h.mouse.move(one.x, one.y); await h.waitForTimeout(300)
-    overlaps.push(await h.evaluate((list) => { const more = document.querySelector(`[data-side-more="${list}"]`); const row = more.closest('[class*="group/fold"]'); return { list, count: Number(getComputedStyle(row.querySelector('[data-side-count]')).opacity) } }, one.list))
+    overlaps.push(await h.evaluate((list) => {
+      // What is drawn, up the tree: the "···" sits in a span that fades in, so its own opacity alone says 1 while unseen.
+      const seen = (el) => { let o = 1; for (let at = el; at && at !== document.body; at = at.parentElement) o *= Number(getComputedStyle(at).opacity); return Math.round(o * 100) / 100 }
+      const more = document.querySelector(`[data-side-more="${list}"]`); const count = more.closest('[class*="group/fold"]').querySelector('[data-side-count]')
+      return { list, more: seen(more), count: count ? seen(count) : 'none' }
+    }, one.list))
   }
-  check('a sidebar row pointed at shows its "···" in the count’s place, the count faded, never both', overlaps.length > 0 && overlaps.every((one) => one.count < 0.1), JSON.stringify(overlaps))
-  await v('settings:set', { sidebarLook: lookBefore }); await h.waitForTimeout(800)
+  check('a sidebar row pointed at shows its "···" in the count’s place, the count faded, never both', overlaps.length > 0 && overlaps.every((one) => one.more > 0.9 && (one.count === 'none' || one.count < 0.1)), JSON.stringify(overlaps))
+  await v('settings:set', lookBefore); await h.waitForTimeout(800)
   // The book menu's rename says what it renames (the owner, 16 Dec: "'rename' what?"): a bare "Rename…" under the book's
   // colour read as renaming whatever was last pointed at. Only a real book has the row (the sandbox hides it), so it is
   // read here, where gestures runs on the owner's book too; on the sandbox it is not drawn and the step says so.
