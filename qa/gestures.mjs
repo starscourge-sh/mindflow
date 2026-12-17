@@ -174,7 +174,7 @@ async function surface(name, w, root, open, { click = true, rows: only, emptied,
   row.push(`⌘Z:${back ? `back in ${Date.now() - z0}ms` : 'not back'}`)
   if (Date.now() - z0 > 3000) console.log(`  SLOW UNDO ${name}: ${Date.now() - z0} ms`)
   const after = back ? '' : await w.evaluate(() => [...document.querySelectorAll('[data-toast]')].map((one) => one.textContent).join(' | '))
-  check(`${name}: ⌘Z brings them back`, back, back ? '' : JSON.stringify({ ...keysAt, after }))
+  check(`${name}: ⌘Z brings them back`, back, back ? '' : JSON.stringify({ ...keysAt, after, first, rows: s.rows.length, firstIn: s.rows.includes(first), binned: await binned() }))
   // Esc clears (a celebration that came up over the page takes the first one).
   if (await w.evaluate(() => !!document.querySelector('[data-celebration] > *'))) { await w.keyboard.press('Escape'); await w.waitForTimeout(500) }
   await w.keyboard.press('Meta+a'); await w.waitForTimeout(350)
