@@ -1145,8 +1145,9 @@ try {
     await cmdk("Week's page", "Week's page")
     const weekLooks = await boxLooks('[data-week-write], [data-week-carried] [data-write-box], [data-week-fields] [data-write-box], [data-week-review] [data-write-box]')
     // The close sheets' boxes are named by the part's heading beside them, so they carry no caption of their own.
-    const unlike = (one, captioned) => !dayLook || Math.abs(one.radius - dayLook.radius) > 1 || Math.abs(one.padLeft - dayLook.padLeft) > 1 || Math.abs(one.padTop - dayLook.padTop) > 1 || one.edge !== dayLook.edge
-      || (captioned && (one.cap === null || (dayLook.cap !== null && Math.abs(one.cap - dayLook.cap) > 1)))
+    const unlike = (one, captioned) => !dayLook || Math.abs(one.radius - dayLook.radius) > 1 || Math.abs(one.padLeft - dayLook.padLeft) > 1 || Math.abs(one.padTop - dayLook.padTop) > 1
+      // The close sheets are the night's own dark page (close-day.tsx), so their edge is the dark one: edge read on the same paper only.
+      || (captioned && one.edge !== dayLook.edge) || (captioned && (one.cap === null || (dayLook.cap !== null && Math.abs(one.cap - dayLook.cap) > 1)))
     const off = [...[...ahead, ...weekLooks].filter((one) => unlike(one, true)), ...closeLooks.filter((one) => unlike(one, false))]
     check('Journal: the Day\'s box, the box to add a task to a day to come, every Week box and the close sheets\' lines share one corner, padding, caption size and edge',
       !!dayLook && ahead.length === 1 && weekLooks.length >= 8 && closeLooks.length >= 5 && !off.length, JSON.stringify({ dayLook, ahead: ahead.length, week: weekLooks.length, close: closeLooks.length, off }))

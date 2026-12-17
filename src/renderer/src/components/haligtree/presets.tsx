@@ -260,7 +260,9 @@ export function PlainField({ value, placeholder, label, line = false, className 
           made.current?.(one)
           one.on("update", () => {
             typed.current = plainOf(one, line)
-            changed.current?.(typed.current)
+            // Only words that differ from the caller's are a change: a step that leaves the words as they were (the editor
+            // settling as it is made) handed back "" and Close the week's “What went well” lost the week's summary to it.
+            if (typed.current !== kept.current) changed.current?.(typed.current)
           })
           // Come back to empty (a thought kept, or put away with Escape), it is ready to type again, as it opened: in
           // normal mode, the first letters were taken as commands and only the end of the words was written.
