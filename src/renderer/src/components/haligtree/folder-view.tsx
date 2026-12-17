@@ -396,6 +396,7 @@ function FolderFront({ folder, part, onLeave }: { folder: Folder; /** The cover 
           onKeyDown={(event) => event.key === 'Escape' && !event.defaultPrevented && (event.currentTarget.querySelector<HTMLElement>('[contenteditable]')?.getAttribute('data-vim-mode') ?? 'normal') === 'normal' && (event.currentTarget.querySelector<HTMLElement>('[contenteditable]')?.blur())} style={{ '--mf-padding': '0.25rem 0' } as React.CSSProperties}>
           <HaligtreeEditor kind="field" defaultContent={doc ?? ''} toolbar={false} autofocus={doc ? false : 'end'} placeholder="A few words about this folder, and links to keep with it"
             // Asked for by "Add words": the caret in it at once, as a new page's is (once ready, StrictMode's second editor too).
+            onGone={(gone) => void (editor.current === gone && (editor.current = null))}
             onReady={(ready) => void ((editor.current = ready), !doc && ready.commands.focus('end'))}
             onChange={(next) => void (latest.current = next)} />
         </div>

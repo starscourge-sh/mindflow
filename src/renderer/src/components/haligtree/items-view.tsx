@@ -1484,6 +1484,10 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
               </div>
             </NoteFoot>
           </ReadsIn>}
+          onGone={(gone) => {
+            if (editor.current === gone) editor.current = null
+            setReady((now) => (now === gone ? null : now))
+          }}
           onReady={(instance) => {
             editor.current = instance
             setReady(instance)

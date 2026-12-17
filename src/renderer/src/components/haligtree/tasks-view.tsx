@@ -2529,7 +2529,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                     autofocus="end"
                     placeholder="Details, links, steps…"
                     defaultContent={(extra.notes as JSONContent | null) ?? ''}
-                    onReady={(editor) => void (detail.current = editor)}
+                    onReady={(editor) => void (detail.current = editor)} onGone={(gone) => void (detail.current === gone && (detail.current = null))}
                     onChange={(notes) => setExtra((now) => ({ ...now, notes }))}
                   />
                 </div>

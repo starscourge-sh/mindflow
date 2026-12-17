@@ -571,6 +571,7 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: ItemFull; on
             autofocus={false}
             after={<><Clues item={item} onRead={readClues} /><NoteFoot id={item.id} editor={editor} onOpen={onOpen} /></>}
             onReady={(instance) => (words.ready(instance), setEditor(instance))}
+            onGone={(gone) => setEditor((now) => (now === gone ? null : now))}
             onChange={(body, instance) => words.save(body, instance)}
           />
         )}

@@ -307,6 +307,7 @@ export function DayLine({ lineKey, value, register, onKey, onLeave, onPaste, onT
             if (vim?.enabled && vim.mode === 'insert' && event.key === 'Escape') return false
             return keys.current(event, handle.current)
           }}
+          onGone={(gone) => void (editor.current === gone && (editor.current = null))}
           onReady={(one) => {
             editor.current = one
             // ">": the projects offered as "#" offers tags, ahead of the line's own keys so ↵ takes one (lib/place-rows.tsx).

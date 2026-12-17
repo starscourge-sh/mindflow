@@ -229,6 +229,7 @@ export function PlainField({ value, placeholder, label, line = false, className 
           keyed.current?.(event)
           return event.defaultPrevented
         }}
+        onGone={(gone) => void (editor.current === gone && (editor.current = null))}
         onReady={(one) => {
           editor.current = one
           // Words that came while the editor was being made (a page's own, read a moment after it opened) are laid in now:

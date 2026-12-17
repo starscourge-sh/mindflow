@@ -774,6 +774,13 @@ export interface HaligtreeEditorProps {
   onChange?: (doc: JSONContent, editor: Editor) => void
   /** The editor, once built: for a caller that must read it now, not after the pause onChange waits for. */
   onReady?: (editor: Editor) => void
+  /**
+   * That editor is gone: the note closed, or another editor took its place (“Version history” shows an older copy in
+   * an editor of its own). TipTap closes it a moment after the new one is ready, so a caller lets go of it only if it
+   * still holds that one. A caller that kept a closed editor and read its page made TipTap throw, and the window
+   * stopped (the owner, 17 Dec: "The editor view is not available").
+   */
+  onGone?: (editor: Editor) => void
 }
 
 /** Whether a stored document holds any words at all: stops at the first it meets. */
@@ -884,6 +891,7 @@ function Surface({
   onTokenClick,
   onChange,
   onReady,
+  onGone,
 }: HaligtreeEditorProps = {}): React.JSX.Element {
 
   // Before the editor exists, because an input rule or a paste handler can ask
@@ -1153,10 +1161,14 @@ function Surface({
   // yet" while its menu ticked "Board view". Only the drawn one is told of, again when it changes.
   const toldOf = useRef<Editor | null>(null)
   const drawn = useRef<Editor | null>(null)
+  // The caller's latest onGone: an editor goes after the render that gave it, often after this one is gone too.
+  const goneNow = useRef(onGone)
+  goneNow.current = onGone
   const tell = (instance: Editor): void => {
     if (instance.isDestroyed || instance === toldOf.current || (drawn.current && drawn.current !== instance && !drawn.current.isDestroyed)) return
     toldOf.current = instance
     onReady?.(instance)
+    instance.on("destroy", () => goneNow.current?.(instance))
   }
   const editor = useEditor({
     // Drawn with its words in the first frame: created after it, a note opened (a page, a window, a tag's stream) showed empty for a frame, then its words, and pushed what was under it down.

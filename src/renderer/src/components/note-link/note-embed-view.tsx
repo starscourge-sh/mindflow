@@ -229,6 +229,7 @@ function EmbeddedLine({ link, block, label, onUnsync, onRemove }: {
             findNotes={findCaptures}
             findHeadings={findHeadings}
             onOpenNote={(to) => openNote(to)}
+            onGone={(gone) => void (editor.current === gone && (editor.current = null))}
             onReady={(ready) => void ((editor.current = ready), (shown.current = JSON.stringify(note.line?.content ?? [])))}
             onChange={save}
           />

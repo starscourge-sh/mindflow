@@ -1445,7 +1445,7 @@ function CardEditor({ content, onDone }: { content: JSONContent[]; onDone: (cont
   return (
     <div ref={box} className="min-w-0 flex-1 [--mf-padding:0] [&_.haligtree-editor]:!text-[length:calc(0.875rem*var(--mf-text-scale,1))] [&_.tiptap-word-count]:hidden" onPointerDown={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
       <HaligtreeEditor defaultContent={{ type: 'doc', content: content.length ? content : [{ type: 'paragraph' }] }} tokens={TAGS}
-        findNotes={findCaptures} toolbar={{ fixed: false }} kind="box" vimStart="insert" autofocus="end" onReady={(editor) => (ed.current = editor)} />
+        findNotes={findCaptures} toolbar={{ fixed: false }} kind="box" vimStart="insert" autofocus="end" onReady={(editor) => (ed.current = editor)} onGone={(gone) => void (ed.current === gone && (ed.current = null))} />
     </div>
   )
 }
@@ -1473,7 +1473,7 @@ function AddCard({ placeholder, onAdd, onClose }: { placeholder: string; onAdd: 
       <HaligtreeEditor kind="field" shape="line" autofocus="end" slash={false} vimStart="insert" math={false} smoothScroll={false}
         toolbar={false} tokens={TAGS} findNotes={findCaptures} placeholder={placeholder}
         style={{ '--mf-padding': '0' } as React.CSSProperties}
-        onReady={(editor) => (ed.current = editor)}
+        onReady={(editor) => (ed.current = editor)} onGone={(gone) => void (ed.current === gone && (ed.current = null))}
         onSubmit={() => {
           if (empty()) return onClose()
           onAdd(words())

@@ -883,6 +883,10 @@ export function ReadThrough({ items: given, start = 0, onClose, queue: started, 
                     // Kept in state, not read from the click's ref at each render: an editor made again (StrictMode) is made with the same spot.
                     // Sorting writes as it reads, so it starts at the top of each note; E asks for the end.
                     autofocus={writing && openAt === null ? (sorting ? 'start' : 'end') : false}
+                    onGone={(gone) => {
+                      if (reader.current === gone) reader.current = null
+                      setPageEditor((now) => (now?.editor === gone ? null : now))
+                    }}
                     onReady={(editor) => {
                       if (own) words.ready(editor)
                       reader.current = editor

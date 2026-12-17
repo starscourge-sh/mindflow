@@ -473,7 +473,7 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
                     // Only when the page first opens: opened again on a new tag, the tag field keeps the keys.
                     autofocus={tidy && page.rev === 0 ? 'start' : false}
                     defaultContent={page.body ?? ''}
-                    onReady={(one) => (saver.ready(one), void (editor.current = one))}
+                    onReady={(one) => (saver.ready(one), void (editor.current = one))} onGone={(gone) => void (editor.current === gone && (editor.current = null))}
                     // Only once you have marked it: the editor tidying its own copy of old words is not an edit.
                     onChange={(doc, one) => tidy && touched.current && save(doc, one)}
                     kind="box"

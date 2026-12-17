@@ -2630,6 +2630,7 @@ export default function App(): React.JSX.Element {
               autofocus={!quietOpen.current}
               // Named as its tab and lists name it: a vault note by its own title, not a first line that says something else.
               onTitleOut={(line) => setTopTitle(line && (captures.find((one) => one.id === editing?.id)?.label || line))}
+              onGone={(gone) => void (editorRef.current === gone && (editorRef.current = null))}
               onReady={(editor) => {
                 quietOpen.current = false
                 editorRef.current = editor
@@ -3153,6 +3154,7 @@ const CapturePrompt = ({
   outline,
   onChange,
   onReady,
+  onGone,
   onOpenNote,
   from,
   onTag,
@@ -3182,6 +3184,8 @@ const CapturePrompt = ({
   outline: boolean
   onChange: (doc: JSONContent, editor: Editor) => void
   onReady: (editor: Editor) => void
+  /** Its editor gone (haligtree-editor.tsx `onGone`): let go of it if it is still the one held. */
+  onGone: (editor: Editor) => void
   onOpenNote: (id: string, heading?: string) => void
 }): React.JSX.Element => {
   const [editor, setEditor] = useState<Editor | null>(null)
@@ -3234,6 +3238,7 @@ const CapturePrompt = ({
         vimStart="insert"
         autofocus={autofocus ? 'end' : false}
         onReady={(one) => (setEditor(one), onReady(one))}
+        onGone={(gone) => (setEditor((now) => (now === gone ? null : now)), onGone(gone))}
         showSource={false}
         readOnly={locked}
 
