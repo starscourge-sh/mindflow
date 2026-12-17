@@ -685,7 +685,9 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
    * (⌥ held: a copy, the first staying). Esc, or let go over no note, it glides back home and settles.
    */
   const grab = (event: React.PointerEvent): void => {
-    if (event.button !== 0 || !editable) return
+    // Read as it is pressed, not as it was drawn: drawn while its note was still opening (not yet editable), it could
+    // never be picked up after, and the press only moved the caret, the sticker staying put (sandbox-works, 34px off).
+    if (event.button !== 0 || !view.editable) return
     event.preventDefault()
     event.stopPropagation()
     setPicked({ view, id })
