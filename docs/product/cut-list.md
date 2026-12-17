@@ -230,6 +230,7 @@ The ranking rule, in one line: points for never used by you (3; used and kept by
 - Fixes so far: 7 commits, 3 read as fixes.
 - Defence: Q4. Decoration, filed in the wrong section, on by default.
 - Verdict: Cut both.
+- Decided 18 Dec: the switches went earlier (27b084a15). The owner, asked which edge effect stays: "Keep the travelling line". The Gleam (the light that goes once round the bubble) stays; the Smoke (the breathing glow all session) is gone.
 
 #### 18. "Put the old folders back" / "Move the old folders into Writing" (C1)
 - Where: SV:2073-2081 under "Daily backup"; the notice's Undo (h/folder-picker.tsx:79).
