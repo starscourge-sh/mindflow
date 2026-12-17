@@ -644,10 +644,22 @@ try {
     const ask = await h.evaluate(() => document.querySelector('[data-bin-ask]')?.innerText.replace(/\s+/g, ' ') ?? '')
     check('Bin: ⌫ asks “Delete N for good? They cannot come back.” first', /Delete \d[\d,]* for good\? They cannot come back/.test(ask) || /Delete for good\? It cannot come back/.test(ask), ask)
     table.push(['Bin', `⌘A:${s.picked} picked  ⌫:${ask ? `asks “${ask.slice(0, 50)}”` : 'nothing'}`])
-    await h.locator('[data-bin-ask] button', { hasText: /Keep/ }).first().click().catch(() => {})
+    // Counted by the page's own count, never by the rows drawn: the Bin's list draws only the rows in sight, so on a Bin
+    // of 208 the 25 drawn beside the open one became a different number once Esc put it away and the list widened, and
+    // the step failed with every one kept (17 Dec, the owner's book).
+    const binCount = () => h.evaluate((root) => {
+      const el = document.querySelector(`${root} [data-list-count]`)
+      return { n: Number(el?.getAttribute('data-list-count') ?? NaN), said: el?.textContent.replace(/\s+/g, ' ').trim() ?? '', asked: !!document.querySelector('[data-bin-ask]') }
+    }, page('discarded'))
+    const held = await binCount()
+    const kept = await h.locator('[data-bin-ask] button', { hasText: /Keep/ }).first().click({ timeout: 3000 }).then(() => true, () => false)
+    await h.waitForTimeout(300)
+    const answered = await binCount()
     await h.keyboard.press('Escape'); await h.waitForTimeout(300)
     const after = await readAt(h, page('discarded'))
-    check('Bin: “Keep them” keeps every one, Esc clears', after.rows.length === s.rows.length && !after.picked)
+    const left = await binCount()
+    check('Bin: “Keep them” keeps every one, Esc clears', kept && !answered.asked && left.n === held.n && /thing/.test(left.said) && !after.picked,
+      `“Keep them” ${kept ? 'clicked' : 'not there to click'}, question ${answered.asked ? 'still up' : 'gone'}; “${held.said}” > “${left.said}”, ${after.picked} still picked`)
   } else check('Bin: has rows to try', false)
 
   // A power user moves a page to the Bin from Writing, opens another, bolds a word with the toolbar and presses ⌘Z: the
