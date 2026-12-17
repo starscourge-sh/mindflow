@@ -13,7 +13,8 @@ import { unloaded, useLive, haligtree, when, type Settings, type Task } from '@/
 import { placed, taskName } from '@/lib/tasks'
 import { frogOn } from '@/lib/day-plan'
 import { Button } from '@/components/ui/button'
-import { CloseBeside, Kbd, Tags, Tip, listEnd, toast } from './ui'
+import { CloseBeside, Kbd, Tags, Tip, listEnd, toast, WRITE_BOX, writeHere } from './ui'
+import { PlainField } from './presets'
 import { carried, shiftTo } from './tasks-view'
 import { Sticker } from './home-brief'
 import { paintingCredit } from './scenery'
@@ -308,9 +309,12 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
     }
     toast('Today’s page kept changing elsewhere; the lines were not added', undefined, 'warning')
   }
+  // The line handed to today's page already (↵, “Close the day”, Esc or ×), so its going adds it no second time.
+  const handed = useRef(false)
   const keepLine = async (): Promise<void> => {
     const text = line.trim()
-    if (!text) return
+    if (!text || handed.current) return
+    handed.current = true
     await addToPage(text)
     chime('noted')
     setLineKept(true)
@@ -336,7 +340,8 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
     const sent = Object.values(chosen).filter((one) => one === 'tomorrow').length
     const closing = [`Closed at ${dayjs().format('HH:mm')}`, sent ? `${num(sent)} carried` : '', frog ? `one big thing for ${dayjs(tomorrow).format('dddd')}` : ''].filter(Boolean).join(' · ')
     // The day's page keeps the line typed and the closing line, in one write.
-    void addToPage(...[!lineKept && line.trim() ? line.trim() : '', closing].filter(Boolean))
+    void addToPage(...[!lineKept && !handed.current && line.trim() ? line.trim() : '', closing].filter(Boolean))
+    handed.current = true
     if (!lineKept && line.trim()) setLineKept(true)
     write(DONE_KEY, today)
     window.dispatchEvent(new CustomEvent('haligtree:day-closed'))
@@ -353,6 +358,12 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
     fade.finished.then(gone, () => undefined)
     return () => fade.cancel()
   }, [signed]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The line typed and the sheet taken away without its × or Esc (a page key, ⌘[): kept as close() keeps it.
+  const unkept = useRef({ line, lineKept, signed })
+  unkept.current = { line, lineKept, signed }
+  const keepOnRemoval = useRef(() => undefined as void)
+  keepOnRemoval.current = () => void (!handed.current && !unkept.current.lineKept && !unkept.current.signed && unkept.current.line.trim() && addToPage(unkept.current.line.trim()))
+  useEffect(() => () => keepOnRemoval.current(), [])
   // Its × sounds itself (CloseBeside); Esc sounds here.
   const close = (sound = true): void => {
     if (signed) return
@@ -521,11 +532,13 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
             {lineKept ? (
               <p className="text-body text-foreground">{quoted(line.trim(), 80)} <span className="text-muted-foreground">is on today's page.</span></p>
             ) : (
-              <form className="flex items-center gap-2 py-1" onSubmit={(event) => (event.preventDefault(), void keepLine())}>
-                <input value={line} onChange={(event) => setLine(event.target.value)} placeholder="What today was, in a line" aria-label="One line for today's page"
-                  className="mf-ruled min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground" />
+              // The Journal's one place to write (WRITE_BOX), as the Day's page this line goes to: a ruled line was another kind
+              // of input. ↵ keeps it, never the ↵ that picks a word in a Japanese or Chinese input (the editor waits for it).
+              <div data-write-box data-close-field="line" className={`flex items-center gap-2 ${WRITE_BOX}`} onMouseDown={writeHere}>
+                <PlainField line vimStart="insert" value={line} onChange={setLine} placeholder="What today was, in a line" label="One line for today's page" className="min-w-0 flex-1 text-foreground"
+                  onKey={(event) => void (event.key === 'Enter' && !event.shiftKey && (event.preventDefault(), void keepLine()))} />
                 <Kbd>↵</Kbd>
-              </form>
+              </div>
             )}
             {caught.length > 0 && (
               <div data-close-caught className="mt-5">

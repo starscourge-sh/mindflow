@@ -258,21 +258,25 @@ function Masthead({ parts, headline, named }: { parts: React.ReactNode[]; headli
 function CarriedOver({ lines }: { lines: ([string, string] | [string, string, { period: string; field: string }])[] }): React.JSX.Element | null {
   const shown = lines.filter(([, text]) => text.trim())
   if (!shown.length) return null
+  const read = shown.filter(([, , home]) => !home)
   return (
-    <Island className="mt-0">
-      {shown.map(([label, text, home]) => home ? (
-        // Still the month's own words, written here or there: the same field, kept where it lives.
-        <div key={label} data-carried={label} className="flex cursor-text flex-col gap-0.5 px-4 py-2.5 focus-within:bg-accent/40" onMouseDown={writeHere}>
-          <span className="text-control font-medium text-(--mf-muted-strong)">{label}</span>
-          <PlainField key={text} value={text} placeholder="" label={label} className="text-body text-foreground" onSave={(words) => saveField(home.period, home.field, words)} />
-        </div>
-      ) : (
-        <p key={label} data-carried={label} className="flex flex-col gap-0.5 px-4 py-2.5">
-          <span className="text-control font-medium text-(--mf-muted-strong)">{label}</span>
-          <span className="text-body whitespace-pre-line text-foreground">{text}</span>
-        </p>
+    <div className="flex flex-col gap-3">
+      {/* Still the month's own words, written here or there: the same field, kept where it lives, in the Journal's one
+          place to write (WRITE_BOX), never an editable row inside an island beside rows that only read. */}
+      {shown.map(([label, text, home]) => home && (
+        <div key={label} data-carried={label}><Field label={label} long value={text} placeholder="" onSave={(words) => saveField(home.period, home.field, words)} /></div>
       ))}
-    </Island>
+      {read.length > 0 && (
+        <Island className="mt-0">
+          {read.map(([label, text]) => (
+            <p key={label} data-carried={label} className="flex flex-col gap-0.5 px-4 py-2.5">
+              <span className="text-control font-medium text-(--mf-muted-strong)">{label}</span>
+              <span className="text-body whitespace-pre-line text-foreground">{text}</span>
+            </p>
+          ))}
+        </Island>
+      )}
+    </div>
   )
 }
 

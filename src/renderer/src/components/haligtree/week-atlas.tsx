@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { ImagePlus, X } from 'lucide-react'
 
 import { haligtree } from '@/lib/haligtree'
@@ -17,6 +18,21 @@ import './week-atlas.css'
 type Day = { name?: string; picture?: string; words?: string }
 export type Atlas = { subject?: string; mono?: boolean; days: Day[] }
 const WEEKDAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']
+
+/**
+ * Keeps a field's words when it is taken away with the caret still in it (Back with ⌘[, a key that changes the page): it
+ * gets no blur then, so its words are read off the element itself as it goes, as PlainField keeps its own (presets.tsx).
+ */
+function useKeptOnRemoval<T extends HTMLInputElement | HTMLTextAreaElement>(keep: (text: string) => void): React.RefObject<T | null> {
+  const field = useRef<T | null>(null)
+  const kept = useRef(keep)
+  kept.current = keep
+  useEffect(() => {
+    const element = field.current
+    return () => void (element && kept.current(element.value))
+  }, [])
+  return field
+}
 
 /** The week's board as its page keeps it (the `atlas` field), or null when it was never started. */
 export const readAtlas = (raw: string | undefined): Atlas | null => {
@@ -45,12 +61,14 @@ export function WeekAtlas({ monday, atlas, save }: { monday: string; atlas: Atla
     save({ ...atlas, days })
   }
 
+  const keepSubject = (text: string): void => void (text.trim() !== (atlas.subject ?? '') && save({ ...atlas, subject: text.trim() || undefined }))
+  const subject = useKeptOnRemoval<HTMLInputElement>(keepSubject)
   const first = new Date(`${monday}T12:00`)
   return (
     <section data-week-atlas data-mono={atlas.mono ? '' : undefined} aria-label="The week's subject" className="list-out mt-8">
       <div className="mb-3 flex items-center gap-3">
-        <input key={monday} data-atlas-subject aria-label="The week's subject" defaultValue={atlas.subject ?? ''} placeholder="The week's subject"
-          onBlur={(event) => event.target.value.trim() !== (atlas.subject ?? '') && save({ ...atlas, subject: event.target.value.trim() || undefined })}
+        <input ref={subject} key={monday} data-atlas-subject aria-label="The week's subject" defaultValue={atlas.subject ?? ''} placeholder="The week's subject"
+          onBlur={(event) => keepSubject(event.target.value)}
           className="min-w-0 flex-1 bg-transparent font-heading text-heading font-semibold text-foreground outline-none placeholder:text-muted-foreground" />
       </div>
       <div data-atlas-columns>
@@ -72,6 +90,10 @@ function AtlasDay({ number, weekday, day, onChange }: { number: number; weekday:
     chime('noted')
     onChange({ picture: src })
   }
+  const keepName = (text: string): void => void (text.trim() !== (day.name ?? '') && onChange({ name: text.trim() || undefined }))
+  const keepWords = (text: string): void => void (text !== (day.words ?? '') && onChange({ words: text || undefined }))
+  const name = useKeptOnRemoval<HTMLInputElement>(keepName)
+  const words = useKeptOnRemoval<HTMLTextAreaElement>(keepWords)
   return (
     <div data-atlas-day onDragOver={(event) => event.preventDefault()} onDrop={(event) => (event.preventDefault(), void take(event.dataTransfer.files[0]))}>
       <span data-atlas-date><b>{number}</b> {weekday}</span>
@@ -93,10 +115,10 @@ function AtlasDay({ number, weekday, day, onChange }: { number: number; weekday:
           </button>
         )}
       </span>
-      <input data-atlas-name aria-label={`${weekday}'s name`} defaultValue={day.name ?? ''} placeholder="Name"
-        onBlur={(event) => event.target.value.trim() !== (day.name ?? '') && onChange({ name: event.target.value.trim() || undefined })} />
-      <textarea data-atlas-words aria-label={`${weekday}'s lines`} defaultValue={day.words ?? ''} placeholder="What the day found"
-        onBlur={(event) => event.target.value !== (day.words ?? '') && onChange({ words: event.target.value || undefined })} />
+      <input ref={name} data-atlas-name aria-label={`${weekday}'s name`} defaultValue={day.name ?? ''} placeholder="Name"
+        onBlur={(event) => keepName(event.target.value)} />
+      <textarea ref={words} data-atlas-words aria-label={`${weekday}'s lines`} defaultValue={day.words ?? ''} placeholder="What the day found"
+        onBlur={(event) => keepWords(event.target.value)} />
     </div>
   )
 }

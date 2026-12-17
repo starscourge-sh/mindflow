@@ -56,6 +56,18 @@ const cmdk = async (words, row) => {
   }
   await rows.first().click(); await wait(1400)
 }
+// Each writing box under `sel` at rest (no caret in it, no pointer over it, as both darken its edge): its corner, padding,
+// edge colour and its caption's size, to hold every Journal box to the Day's.
+const boxLooks = async (sel) => {
+  await h.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur()); await h.mouse.move(1, 1); await wait(350)
+  return h.evaluate((sel) => [...document.querySelectorAll(sel)].map((box) => {
+    const css = getComputedStyle(box)
+    const cap = box.querySelector(':scope > p, :scope > span')
+    return { radius: parseFloat(css.borderTopLeftRadius), padLeft: parseFloat(css.paddingLeft), padTop: parseFloat(css.paddingTop), edge: css.borderTopColor, cap: cap ? parseFloat(getComputedStyle(cap).fontSize) : null, name: box.getAttribute('data-field') ?? box.getAttribute('data-close-field') ?? [...box.attributes].map((one) => one.name).filter((one) => one.startsWith('data-')).join(' ') }
+  }), sel)
+}
+// The close sheets' boxes, read while each sheet is open, held to the Day's box in the Journal chapter.
+const closeLooks = []
 // A tab by its name; a tab with its count in it ("Someday 1") by a pattern.
 const tab = async (name) => { await h.getByRole('tab', typeof name === 'string' ? { name, exact: true } : { name }).first().click(); await wait(900) }
 const side = async (name) => { await h.locator('aside [data-side-row]', { hasText: new RegExp(`^${name}`) }).first().click(); await wait(1300) }
@@ -315,6 +327,7 @@ try {
     const frogName = await frog.innerText().catch(() => '')
     if (await frog.count()) (await frog.click(), await wait(500))
     check('Close the day: T sends the open task to tomorrow, and it can be tomorrow\'s one big thing', n > 0 && !!frogName && (await frog.getAttribute('aria-checked')) === 'true', JSON.stringify({ n, sent, frogName }))
+    closeLooks.push(...(await boxLooks('[data-close-day] [data-close-field]')).map((one) => ({ ...one, sheet: 'day' })))
     await h.getByLabel("One line for today's page").click(); await h.keyboard.type('Packed half the books')
     await h.keyboard.press('Meta+Enter'); await wait(3500)
     const said = await toastText()
@@ -446,7 +459,8 @@ try {
     const figures = await h.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-close-well] p span.flex')].map((one) => [one.children[1]?.textContent, Number(one.children[0]?.textContent.replace(/\D/g, ''))])))
     weekFigures = figures
     // The summary kept from the digest is what the field holds, until replaced with a line of their own.
-    const held = await h.getByLabel('What went well').inputValue().catch(() => '')
+    closeLooks.push(...(await boxLooks('[data-close-week] [data-close-field]')).map((one) => ({ ...one, sheet: 'week' })))
+    const held = await h.locator('[data-close-week] [data-plain-field="What went well"]').innerText().then((one) => one.trim()).catch(() => '')
     check('Close the week: "What went well" holds the summary kept from the digest', !!drafted && held === drafted, JSON.stringify({ held, drafted }))
     await h.getByLabel('What went well').click(); await h.keyboard.press('Meta+a'); await h.keyboard.type('Started the move')
     const open = h.locator('[data-close-week] [data-close-task]')
@@ -1104,27 +1118,38 @@ try {
     check('Journal › Week: "Projects" typed and left with ⌘[ at once, the caret still in it, is kept',
       fields.projects === 'Abbey Road sessions', JSON.stringify(fields.projects))
 
+    // The week's subject board, turned on in the Week's ⋯: Monday's name typed and left with ⌘[ at once is kept too.
+    const subjectSwitch = async () => {
+      await cmdk("Week's page", "Week's page")
+      await h.locator('[data-week-show]').first().click(); await wait(400)
+      await h.locator('[data-week-show-row="subject"] [role="switch"]').first().click(); await wait(300)
+      await h.keyboard.press('Escape'); await wait(700)
+    }
+    await subjectSwitch()
+    const monName = h.locator('[data-atlas-name]').first()
+    await monName.scrollIntoViewIfNeeded(); await monName.click(); await h.keyboard.press('Meta+a'); await h.keyboard.type('Paul')
+    await h.keyboard.press('Meta+['); await wait(1500)
+    const board = JSON.parse((await s.v('period', `week:${monday}`))?.fields?.atlas ?? 'null')
+    check('Journal › Week: the subject board\'s Monday name typed and left with ⌘[ at once, the caret still in it, is kept',
+      board?.days?.[0]?.name === 'Paul', JSON.stringify(board?.days?.[0] ?? null))
+    await subjectSwitch()
+
     // The look, as a first-timer meets it: every place to write on the Journal's pages is the Day's box (its corner, its
     // padding, its caption's size, its edge), measured against the Day's own box within 1px.
     await side('Journal'); await tab('Day'); await wait(800)
-    const lookOf = (sel) => h.evaluate((sel) => [...document.querySelectorAll(sel)].map((box) => {
-      const css = getComputedStyle(box)
-      const cap = box.querySelector(':scope > p, :scope > span')
-      return { radius: parseFloat(css.borderTopLeftRadius), padLeft: parseFloat(css.paddingLeft), padTop: parseFloat(css.paddingTop), edge: css.borderTopColor, cap: cap ? parseFloat(getComputedStyle(cap).fontSize) : null, name: box.getAttribute('data-field') ?? [...box.attributes].map((one) => one.name).filter((one) => one.startsWith('data-')).join(' ') }
-    }), sel)
-    // At rest: no caret in a box and no pointer over one, as their edge darkens for both.
-    const rest = async () => { await h.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur()); await h.mouse.move(1, 1); await wait(350) }
-    await rest()
-    const [dayLook] = await lookOf('[data-day-write]')
+    const [dayLook] = await boxLooks('[data-day-write]')
     // A day still to come: its box to add a task (ArrowRight steps a day on, with the caret in no box).
-    await h.keyboard.press('ArrowRight'); await wait(900); await rest()
-    const ahead = await lookOf('[data-day-ahead-box]')
+    await h.keyboard.press('ArrowRight'); await wait(900)
+    const ahead = await boxLooks('[data-day-ahead-box]')
     await h.keyboard.press('t'); await wait(600)
-    await cmdk("Week's page", "Week's page"); await rest()
-    const weekLooks = await lookOf('[data-week-write], [data-week-fields] [data-write-box], [data-week-review] [data-write-box]')
-    const off = [...ahead, ...weekLooks].filter((one) => !dayLook || Math.abs(one.radius - dayLook.radius) > 1 || Math.abs(one.padLeft - dayLook.padLeft) > 1 || Math.abs(one.padTop - dayLook.padTop) > 1 || one.edge !== dayLook.edge || one.cap === null || (dayLook.cap !== null && Math.abs(one.cap - dayLook.cap) > 1))
-    check('Journal: the Day\'s box, the box to add a task to a day to come and every Week box share one corner, padding, caption size and edge',
-      !!dayLook && ahead.length === 1 && weekLooks.length >= 8 && !off.length, JSON.stringify({ dayLook, ahead: ahead.length, week: weekLooks.length, off }))
+    await cmdk("Week's page", "Week's page")
+    const weekLooks = await boxLooks('[data-week-write], [data-week-carried] [data-write-box], [data-week-fields] [data-write-box], [data-week-review] [data-write-box]')
+    // The close sheets' boxes are named by the part's heading beside them, so they carry no caption of their own.
+    const unlike = (one, captioned) => !dayLook || Math.abs(one.radius - dayLook.radius) > 1 || Math.abs(one.padLeft - dayLook.padLeft) > 1 || Math.abs(one.padTop - dayLook.padTop) > 1 || one.edge !== dayLook.edge
+      || (captioned && (one.cap === null || (dayLook.cap !== null && Math.abs(one.cap - dayLook.cap) > 1)))
+    const off = [...[...ahead, ...weekLooks].filter((one) => unlike(one, true)), ...closeLooks.filter((one) => unlike(one, false))]
+    check('Journal: the Day\'s box, the box to add a task to a day to come, every Week box and the close sheets\' lines share one corner, padding, caption size and edge',
+      !!dayLook && ahead.length === 1 && weekLooks.length >= 8 && closeLooks.length >= 5 && !off.length, JSON.stringify({ dayLook, ahead: ahead.length, week: weekLooks.length, close: closeLooks.length, off }))
 
     // A power user marks a day with an emoji of their own: a heart, then a thumbs up typed over it, keeps the thumb whole.
     await side('Journal'); await tab('Day'); await wait(600)
