@@ -9,6 +9,7 @@ first-week
 editor-abuse
 windows-walk
 # Everyday user
+desk-pills
 save-keeps
 editor-walk
 paste-shapes

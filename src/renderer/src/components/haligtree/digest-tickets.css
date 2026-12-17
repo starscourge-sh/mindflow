@@ -36,7 +36,7 @@
 .tk-sub { margin-top: calc(7 * var(--u)) !important; }
 .tk-cells { flex: 1 1 auto; max-height: calc(212 * var(--u)); display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); margin-top: calc(13 * var(--u)) !important; border-top: max(1px, calc(1.2 * var(--u))) solid currentColor; border-bottom: max(1px, calc(1.2 * var(--u))) solid currentColor; }
 .tk-cells > div { position: relative; display: flex; flex-direction: column; min-width: 0; padding: calc(11 * var(--u)) calc(9 * var(--u)) calc(10 * var(--u)) calc(13 * var(--u)); }
-.tk-cells > div + div::before { content: ''; position: absolute; left: 0; top: 8%; bottom: 8%; width: max(1px, calc(1.2 * var(--u))); background: currentColor; }
+.tk-cells > div:not(:first-child)::before { content: ''; position: absolute; left: 0; top: 8%; bottom: 8%; width: max(1px, calc(1.2 * var(--u))); background: currentColor; }
 .tk-cells > div:first-child { padding-left: 0; }
 .tk-block { width: calc(74 * var(--u)); height: calc(74 * var(--u)); margin-top: auto; overflow: visible; margin-bottom: calc(9 * var(--u)); }
 .tk dd { font-variant-numeric: tabular-nums; white-space: nowrap; }

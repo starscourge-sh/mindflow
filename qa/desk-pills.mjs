@@ -87,8 +87,14 @@ try {
 
   // 2. Five goals: three rings of their own and one that says “+2”; the notch stretches for it in one glide and shrinks back.
   const more = [await make('Run ten kilometres', day(60)), await make('Finish the pottery course', day(90))]
-  await wait(3500)
-  const five = await read()
+  // Read once the last ring is in and the glass has stopped: a fixed wait read it mid-glide from a slower dev server.
+  let five = await read()
+  for (const end = Date.now() + 12000; Date.now() < end; await wait(200)) {
+    const next = await read()
+    const still = JSON.stringify(next.shape) === JSON.stringify(five.shape)
+    five = next
+    if (still && five.rings.some((one) => one.key.startsWith('goals:'))) break
+  }
   check('five goals: three rings of their own, and one that says “+2”', five.rings.filter((one) => one.key.startsWith('goal:')).length === 3 && five.rings.find((one) => one.key.startsWith('goals:'))?.number === '+2', JSON.stringify(five.rings))
   check('the notch is a ring taller for it, about the same middle', five.shape.h === rest.shape.h + 48 && five.shape.y === rest.shape.y - 24, JSON.stringify([rest.shape, five.shape]))
   await shot(notch, '2-plus-two')
@@ -156,6 +162,9 @@ try {
   await notch.click(ringOf(odyssey))
   const turned = await frames('5-switch', 600)
   const gold = await notch.evaluate(() => { const ink = (el) => getComputedStyle(el.querySelector('[data-ring] circle:last-child')).stroke; const rings = [...document.querySelectorAll('[data-notch-ring]')].filter((el) => el.querySelector('[data-ring]')); const open = rings.find((el) => el.getAttribute('aria-expanded') === 'true'); return { open: open?.dataset.notchRing, alone: rings.filter((el) => ink(el) === ink(open)).length } })
+  // The gold is the glass's own, whatever the app's look: a dark app over a light notch drew the pale one, unread on it.
+  const golden = await notch.evaluate(() => { const glass = document.documentElement.dataset.glass; return { glass, ink: getComputedStyle(document.querySelector('[data-notch-ring][aria-expanded="true"] [data-ring] circle:last-child')).stroke } })
+  check('the open ring is the gold that reads on its glass', !golden.glass || golden.ink === (golden.glass === 'light' ? 'rgb(134, 89, 29)' : 'rgb(226, 179, 108)'), JSON.stringify(golden))
   check('another ring: its card, in glass that never narrows, only its ring gold', turned.at(-1).cards.length === 1 && turned.at(-1).open === `goal:${odyssey}` && turned.every((one) => one.shape.w === 390) && ringsStay(turned) && gold.open === `goal:${odyssey}` && gold.alone === 1, JSON.stringify(gold))
 
   // 6. Each way it folds, only ever smaller, and never open again by itself.

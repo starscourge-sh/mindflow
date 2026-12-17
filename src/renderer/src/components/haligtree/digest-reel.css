@@ -67,9 +67,11 @@ button.dr-day { cursor: pointer; }
 .dr-drawing > div { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; }
 
 /* ---- Who you met: the same reel, its list a name to a line. */
+/* As tall as its window lets it be, whatever the disc's size: set in the page's type it spilled out of a small one. */
+.dr-chip:has(.dr-initial) { container-type: size; }
 .dr-initial { position: relative; display: grid; place-items: center; width: 100%; height: 100%; }
 .dr-chip .dr-initial img { position: absolute; inset: 0; filter: brightness(0.62) saturate(0.7); }
-.dr-initial > b { position: relative; font-size: 3.6em; line-height: 1; font-weight: 400; color: #fffaf0; text-shadow: 0 1px 2px rgb(0 0 0 / 0.6), 0 0 14px rgb(0 0 0 / 0.5); }
+.dr-initial > b { position: relative; font-size: 56cqh; line-height: 1; font-weight: 400; color: #fffaf0; text-shadow: 0 1px 2px rgb(0 0 0 / 0.6), 0 0 14px rgb(0 0 0 / 0.5); }
 [data-object='faces'] .dr-day { grid-template-columns: minmax(0, 1fr) auto; }
 .dr-met-name { min-width: 0; font-size: 1.28em; line-height: 1.12; }
 .dr-met-name > small { display: block; margin-top: 0.15em; font-size: 0.62em; line-height: 1.3; color: var(--wp-quiet); }
@@ -83,6 +85,12 @@ button.dr-day { cursor: pointer; }
   .dr-two { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 1.2em; }
   .dr-two:is([data-object='reel'], [data-object='faces'], [data-object='thought']) { grid-template-rows: minmax(0, 1fr) auto; }
   .dr-two:is([data-object='reel'], [data-object='faces']) > .dr-words { order: 2; }
+  /* Seven names one under another left the disc a thumbnail: they and the sources stand in two columns. */
+  [data-object='faces'] .dr-days { display: block; columns: 2; column-gap: 1.6em; }
+  [data-object='faces'] .dr-days > li { break-inside: avoid; }
+  [data-object='faces'] .dr-day { margin-left: 0; }
+  .dr-two [data-wrap-met] { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6em; }
+  .dr-two [data-wrap-met] > li { margin: 0; }
   .dr-two[data-object='thought'] { --dr-big: 1.35; }
   .dr-two[data-object='film'] { grid-template-rows: auto minmax(0, 1fr) auto; }
   .dr-two[data-object='film'] > .dr-words { grid-template-columns: minmax(0, 1fr); }

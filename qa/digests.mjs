@@ -617,16 +617,17 @@ const objectPages = async (kind, said) => {
       const room = document.querySelector('[data-wrap-room] [data-digest-object="faces"]')
       const windows = [...room.querySelectorAll('[data-reel-window]')].map((one) => ({ name: one.getAttribute('data-reel-window'), r: one.getBoundingClientRect(), seen: !!one.querySelector('img, [data-met-initial]') }))
       const highest = windows.reduce((a, b) => (b.r.top + b.r.height / 2 < a.r.top + a.r.height / 2 ? b : a), windows[0])
-      return { n: windows.length, rows: room.querySelectorAll('[data-reel-day]').length, blank: windows.filter((one) => !one.seen).map((one) => one.name), highest: highest?.name, lit: [...room.querySelectorAll('[data-reel-day]:has([data-up])')].map((one) => one.getAttribute('data-reel-day')) }
+      const disc = room.querySelector('.dr-reel').getBoundingClientRect()
+      return { share: Math.round(disc.width / room.getBoundingClientRect().width * 100) / 100, n: windows.length, rows: room.querySelectorAll('[data-reel-day]').length, blank: windows.filter((one) => !one.seen).map((one) => one.name), highest: highest?.name, lit: [...room.querySelectorAll('[data-reel-day]:has([data-up])')].map((one) => one.getAttribute('data-reel-day')) }
     })
-    const whole = (one) => one.n > 0 && one.n === one.rows && !one.blank.length && one.lit.length === 1 && one.lit[0] === one.highest
+    const whole = (one) => one.share >= 0.4 && one.n > 0 && one.n === one.rows && !one.blank.length && one.lit.length === 1 && one.lit[0] === one.highest
     const last = h.locator('[data-wrap-room] [data-digest-object="faces"] [data-reel-day]').last()
     const name = await last.getAttribute('data-reel-day')
     if (SHOTS) await h.screenshot({ path: join(SHOTS, `${said.replace(/\W+/g, '-')}-met.png`) })
     await last.locator('button').click(); await h.mouse.move(2, 2); await wait(1300)
     const brought = await reel()
     if (SHOTS) await h.screenshot({ path: join(SHOTS, `${said.replace(/\W+/g, '-')}-met-next.png`) })
-    check(`${said}: each person has a window on the reel; a name pressed turns it to the top, and only that name is lit`, whole(brought) && brought.highest === name, JSON.stringify({ name, brought }))
+    check(`${said}: each person has a window on a reel at least two fifths of the page wide; a name pressed turns it to the top, and only that name is lit`, whole(brought) && brought.highest === name, JSON.stringify({ name, brought }))
   }
 }
 
