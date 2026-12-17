@@ -794,6 +794,26 @@ try {
   const line = await h.evaluate(() => { const bio = document.querySelector('[data-source-page] [data-bio-text]'); return bio ? bio.textContent.trim() : null })
   await h.screenshot({ path: `${process.env.QA_SHOTS ?? '/tmp'}/person-line.png` })
   check('Sources: Leonardo\'s kept line is shown on their page', !!line && line.length > 10, JSON.stringify(line))
+  // Everyday user: a note opened from far down the Inbox, the list wheeled back to its top while reading, then a click
+  // into the note's words: the note's row glides back into view in the list beside it (the owner, 17 Dec: "every time i
+  // focus on a note, it reveals itself on the list. so i alwas know where a note is when working on it").
+  await h.locator('button[data-side-row][aria-label="Inbox"]').first().click(); await wait(1500)
+  const listRow = '[data-row][data-id]'
+  const far = h.locator(listRow).nth(14)
+  await far.scrollIntoViewIfNeeded().catch(() => {}); await wait(400)
+  const farId = await far.getAttribute('data-id').catch(() => null)
+  await far.click().catch(() => {}); await wait(1500)
+  const listAt = await h.evaluate((sel) => { const row = document.querySelector(sel); let box = row?.parentElement; while (box && !(box.scrollHeight > box.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement; const b = box?.getBoundingClientRect(); return b ? { x: b.left + b.width / 2, y: b.top + 80 } : null }, listRow)
+  if (listAt) for (let i = 0; i < 8; i++) { await h.mouse.move(listAt.x, listAt.y); await h.mouse.wheel(0, -1500); await wait(250) }
+  await wait(600)
+  const inView = (id) => h.evaluate((id) => { const row = document.querySelector(`[data-row][data-id="${CSS.escape(id)}"]`); if (!row) return false; let box = row.parentElement; while (box && !(box.scrollHeight > box.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement; const r = row.getBoundingClientRect(), b = box?.getBoundingClientRect(); return !!b && r.top >= b.top && r.bottom <= b.bottom }, id)
+  const awayFirst = farId ? await inView(farId) : null
+  const words = h.locator('.tiptap.ProseMirror').last()
+  const wordsBox = await words.boundingBox().catch(() => null)
+  if (wordsBox) await h.mouse.click(wordsBox.x + 40, wordsBox.y + Math.min(60, wordsBox.height / 2))
+  await wait(1200)
+  const backInView = farId ? await inView(farId) : null
+  check('Everyday user: wheeled away from the open note\'s row in the Inbox, a click into the note\'s words glides its row back into view', !!farId && awayFirst === false && backInView === true, JSON.stringify({ farId, list: !!listAt, editor: !!wordsBox, awayFirst, backInView }))
   check('no page errors', errors.length === 0, errors.join(' | ').slice(0, 300))
 } finally {
   await c.close()

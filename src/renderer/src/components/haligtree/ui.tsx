@@ -3348,8 +3348,26 @@ export function VirtualList<T>({ items, keyOf, holds, held, cursor, show, onShow
     return () => cancelAnimationFrame(frame)
   }, [show, scroller, items, margin]) // eslint-disable-line react-hooks/exhaustive-deps
   // “Show in list” (lib/show-in-list.ts): the row asked for scrolled to its place, drawn or not yet.
-  const now = useRef({ items, keyOf, holds })
-  now.current = { items, keyOf, holds }
+  const now = useRef({ items, keyOf, holds, show })
+  now.current = { items, keyOf, holds, show }
+  // Back into the open note's words (a click, or a key that takes you there): its row glides into view in the list beside
+  // it, wherever the list was scrolled, so where the note is never needs looking for (the owner, 17 Dec: "every time i
+  // focus on a note, it reveals itself on the list. so i alwas know where a note is when working on it").
+  useEffect(() => {
+    if (!scroller) return
+    const back = (event: FocusEvent): void => {
+      const into = event.target instanceof HTMLElement ? event.target : null
+      if (!into?.closest('.tiptap') || scroller.contains(into) || into.closest('[data-pane]') !== scroller.closest('[data-pane]')) return
+      const { items, keyOf, holds, show } = now.current
+      const at = show === undefined ? -1 : items.findIndex((one) => keyOf(one) === show || !!holds?.(one, show))
+      const row = at < 0 ? undefined : rows.getVirtualItems().find((one) => one.index === at)
+      if (at < 0 || (row && row.start >= scroller.scrollTop && row.end <= scroller.scrollTop + scroller.clientHeight)) return
+      const centre = rows.getOffsetForIndex(at, 'center')?.[0]
+      if (centre !== undefined) followTo(scroller, centre)
+    }
+    document.addEventListener('focusin', back)
+    return () => document.removeEventListener('focusin', back)
+  }, [scroller]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!scroller) return
     const show = (event: Event): void => {
