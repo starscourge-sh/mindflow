@@ -120,9 +120,10 @@ export const overCounted = (s = ''): string => `(case when ${s}over_state = 'cou
  * How many notes a book holds, the one count its reader card's stamps read (Settings, and the shelf's card of another
  * book): what waits in the Inbox and the rest of the captures, plus every page in Writing, gem and question. A capture
  * kept as one of those is counted once, as what it became. Captures alone said "A hundred notes, 1 of 100" in a book of
- * a thought and three Writing pages (13 Dec long run).
+ * a thought and three Writing pages (13 Dec long run). Archived ones are out of the count on both sides: captures kept
+ * counting them, so after “Start fresh…” archived 172 things the stamp still said "140 of 1,000" (13 Dec sheets).
  */
-export const NOTES_IN_BOOK = `select (select count(*) from captures where status not in ('discarded', 'promoted'))
+export const NOTES_IN_BOOK = `select (select count(*) from captures where status not in ('discarded', 'promoted') and archived_at is null)
   + (select count(*) from nuggets where binned_at is null and archived_at is null and tier in ('nugget', 'article', 'question')) as n`
 
 export function countSpan(db: DatabaseSync, from: string, to: string): Counts {

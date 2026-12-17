@@ -42,6 +42,10 @@ try {
   // Something opened from ⌘K before the fresh start, as anyone would have.
   await v('picks:add', 'view:home', 'ho')
   await c.go('settings'); await h.click('[data-section="Your book"]'); await wait(600)
+  // The reader card's stamps, read as the person sees them beside the book: after the fresh start they count what is
+  // left in sight, never the archived notes too ("140 of 1,000" stayed after 172 things were archived, 13 Dec sheets).
+  const stampSays = async () => ((await h.locator('[data-stamp="A thousand notes"]').first().textContent({ timeout: 3000 }).catch(() => '')) ?? '').replace(/\s+/g, ' ')
+  const stampBefore = await stampSays()
   await h.click('[data-fresh-open]'); await wait(1200)
   const shown = await h.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-fresh-line]')].map((one) => [one.getAttribute('data-fresh-line'), Number(one.getAttribute('data-n'))])))
   await check('the plan says the book’s own counts: folders, pages, gems, open tasks, highlights',
@@ -76,6 +80,12 @@ try {
     const total = n("select count(*) from nuggets where binned_at is null and superseded_by is null and tier in ('nugget', 'question', 'article')")
     const left = (() => { const db = new DatabaseSync(file, { readOnly: true }); try { return db.prepare("select tier, superseded_by is not null as earlier, substr(coalesce(nullif(title, ''), body, ''), 1, 40) as words from nuggets where binned_at is null and archived_at is null and tier in ('nugget', 'question', 'article') limit 8").all() } finally { db.close() } })()
     await check('every gem, question and page put away, none deleted', live === 0 && total === before.gems + before.pages, `still in sight ${live}, there ${total} of ${before.gems + before.pages} before; left: ${JSON.stringify(left)}`)
+  }
+  {
+    const after = await stampSays()
+    const said = Number((/([\d,]+) of 1,000/.exec(after)?.[1] ?? 'NaN').replace(/,/g, ''))
+    const inSight = n("select (select count(*) from captures where status not in ('discarded', 'promoted') and archived_at is null) + (select count(*) from nuggets where binned_at is null and archived_at is null and tier in ('nugget', 'article', 'question'))")
+    await check('the reader card’s stamp counts only the notes still in sight', said === inSight && after !== stampBefore, `before "${stampBefore}", after "${after}", in sight ${inSight}`)
   }
   await check('the Inbox kept as it was', n("select count(*) from captures where status = 'open' and folder_id is null and archived_at is null") === before.inbox)
   await check('Review has no decks and nothing due', (await v('decks:list')).length === 0 && (await v('review:queue')).length === 0)
