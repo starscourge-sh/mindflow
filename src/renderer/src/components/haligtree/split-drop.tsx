@@ -605,8 +605,9 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       for (const one of [copy, ...copy.querySelectorAll<HTMLElement>('*')]) for (const name of ['data-tab', 'data-tab-open', 'data-drag-title', 'data-tab-close', 'data-no-split', 'id']) one.removeAttribute(name)
       Object.assign(copy.style, { width: `${rect.width}px`, height: `${rect.height}px`, margin: '0', transform: 'none', minWidth: '0', maxWidth: 'none', opacity: '1' })
       // A tab not open is a see-through pill on its row: lifted, it is solid, as a thing picked up is.
-      const pill = copy.querySelector<HTMLElement>('[role="tab"]')
-      if (pill && !node.hasAttribute('data-tab-on')) pill.style.backgroundColor = 'var(--popover)'
+      // Its pill is a layer of its own under the words (tab-row.tsx), so a glide widens it without stretching them.
+      const pill = copy.querySelector<HTMLElement>('[data-tab-pill]')
+      if (pill) pill.style.backgroundColor = 'var(--popover)'
       const look = getComputedStyle(node)
       const holder = document.createElement('div')
       holder.dataset.tabLifted = ''

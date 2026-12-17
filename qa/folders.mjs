@@ -1180,24 +1180,55 @@ try {
   await h.keyboard.press('Escape')
   await wait(250)
   }
-  // Switching tabs, the room passes from one to the other as the open shape moves, never a beat after it: the picked tab's
-  // width starts to grow within two frames of it turning open (the owner, 16 Dec: "the morph from that to [Settings] is
-  // glitchy": it grew 150 ms late).
+  // Switching tabs, the tab picked is laid out at its full width at once and its shape glides there by a transform, so
+  // the glide plays on even while the page it opens is being built (the owner, 18 Dec: "when i switch tabs, i watch the
+  // tab pill slowly expanding"; 16 Dec: "the morph ... is glitchy"). A width glided on the page's own thread stood still
+  // while the page was built, then lurched. As a person has it: tabs with names of different lengths, the one picked on
+  // the book's longest note (the heaviest page to build), and every frame for 600 ms after the click.
   {
+    const longest = await h.evaluate(async () => {
+      let best = null
+      for (const one of (await window.api.captures.list()).filter((one) => !one.archivedAt).slice(0, 300)) {
+        const size = (await window.api.captures.getRaw(one.id))?.body?.length ?? 0
+        if (!best || size > best.size) best = { id: one.id, size }
+      }
+      return best
+    })
+    await h.keyboard.press('Meta+t'); await wait(800)
+    if (longest) await c.send('capture', longest.id)
+    await wait(1500)
+    const key = await h.evaluate(() => document.querySelector('[data-tabs] [data-tab-on]')?.getAttribute('data-tab') ?? '')
     await h.keyboard.press('Meta+t'); await wait(800); await c.go('settings'); await wait(1200)
-    // The tab with the longest name: a short one is whole already in a full row, and opened has no room to grow into.
-    const key = await h.locator('[data-tab]:not([data-tab-on])').evaluateAll((all) => [...all].sort((a, b) => b.dataset.dragTitle.length - a.dataset.dragTitle.length)[0].dataset.tab)
-    const other = h.locator(`[data-tab="${key}"] button[role="tab"]`).first()
+    const other = h.locator(`[data-tabs] [data-tab="${key}"] button[role="tab"]`).first()
     await h.evaluate((key) => {
-      window.__tw = []; const t0 = performance.now()
-      const tick = () => { const one = document.querySelector(`[data-tab="${CSS.escape(key)}"]`); if (one) window.__tw.push({ t: Math.round(performance.now() - t0), on: one.hasAttribute('data-tab-on'), w: Math.round(one.getBoundingClientRect().width) }); if (performance.now() - t0 < 900) requestAnimationFrame(tick) }
+      const frames = (window.__tw = { before: 0, frames: [] })
+      const t0 = performance.now()
+      let clicked = 0
+      addEventListener('pointerdown', () => (clicked = performance.now()), { capture: true, once: true })
+      const moving = (one) => one.getAnimations({ subtree: true }).some((run) => run.playState === 'running' && (run.effect?.getKeyframes?.() ?? []).some((frame) => frame.transform && frame.transform !== 'none'))
+      const tick = () => {
+        const one = document.querySelector(`[data-tabs] [data-tab="${CSS.escape(key)}"]`)
+        if (one && !clicked) frames.before = one.getBoundingClientRect().width
+        if (one && clicked) frames.frames.push({
+          t: Math.round(performance.now() - clicked),
+          on: one.hasAttribute('data-tab-on'),
+          w: +one.getBoundingClientRect().width.toFixed(1),
+          moving: moving(one),
+          // Any tab whose width, least or most width is still being glided on the page's thread.
+          sized: [...document.querySelectorAll('[data-tabs] [data-tab]')].flatMap((tab) => tab.getAnimations().filter((run) => run.playState === 'running' && /^(min-|max-)?width$/.test(run.transitionProperty ?? '')).map((run) => `${tab.dataset.dragTitle}: ${run.transitionProperty}`))
+        })
+        if ((!clicked || performance.now() - clicked < 600) && performance.now() - t0 < 5000) requestAnimationFrame(tick)
+      }
       requestAnimationFrame(tick)
     }, key)
-    await other.click(); await wait(1000)
-    const frames = await h.evaluate(() => window.__tw)
+    await other.click(); await wait(1200)
+    const { before, frames } = await h.evaluate(() => window.__tw)
+    const final = await other.evaluate((one) => +one.closest('[data-tab]').getBoundingClientRect().width.toFixed(1))
     const first = frames.findIndex((one) => one.on)
-    const grew = first >= 0 && frames.slice(first, first + 3).some((one) => one.w > frames[Math.max(0, first - 1)].w)
-    check('a tab picked grows into its room as it turns open, never a beat after', grew, JSON.stringify({ from: frames[Math.max(0, first - 1)]?.w, to: frames.at(-1)?.w, frames: frames.slice(Math.max(0, first - 1), first + 6) }))
+    const told = JSON.stringify({ note: longest, before, final, frames: frames.slice(0, 14) })
+    check('switching tabs: the tab picked stands at its full width in the first frame it is open, never widening frame by frame', key && Math.abs(before - final) > 4 && first >= 0 && Math.abs(frames[first].w - final) <= 1, told)
+    check('switching tabs: the picked tab\'s shape glides by a transform in its first 180 ms, while its page is built', first >= 0 && frames.some((one) => one.t <= frames[first].t + 180 && one.moving), told)
+    check('switching tabs: no tab glides its width, least width or most width on the page\'s own thread', frames.length > 0 && frames.every((one) => !one.sized.length), JSON.stringify([...new Set(frames.flatMap((one) => one.sized))]))
   }
   // A folder's own page shows the folders inside it, even with the sidebar's tree beside it (the owner, 16 Dec: "if a
   // folder has folders, i should see them in their page").

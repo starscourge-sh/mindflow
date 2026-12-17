@@ -83,6 +83,34 @@ function usePillOver(): PillOver {
 type Hole = { left: number; right: number } | null
 /** The gap opening or closing under the pill glides, on the tabs' own clock. */
 const GAP_GLIDE = 'width 180ms cubic-bezier(0.42, 0, 0.58, 1)'
+
+/** Where a tab stands in its row, laid out: its left (offsetLeft, so the row's scroll and a running glide move nothing) and its width. */
+type Box = { left: number; width: number }
+const GLIDE = { duration: 180, easing: 'cubic-bezier(0.42, 0, 0.58, 1)', id: 'tab-glide' }
+/**
+ * A tab moved from where it was drawn to where it now stands, in the GPU's own time. Its new width and place are laid out at
+ * once; what moves is a transform: the tab slides, its drawn shape (the open one's, a pill, a faded ghost) widens or narrows
+ * from its left, and its ✕ rides that shape's right edge. Grown, its words are seen through a window that opens with the
+ * shape (the button slides one way and its words the other by as much), so no letter shows past the shape and none is
+ * ever stretched. Width or min-width glided on the page's own thread, and opening a tab builds a heavy page on that same
+ * thread: the glide stood still for half a second and then lurched (the owner, 18 Dec: "i watch the tab pill slowly expanding").
+ */
+function glide(tab: HTMLElement, from: Box, to: Box): Animation {
+  const dw = to.width - from.width
+  const slide = (one: Element, by: number): Animation => one.animate([{ transform: `translateX(${by}px)` }, { transform: 'none' }], GLIDE)
+  if (Math.abs(dw) >= 0.5) {
+    for (const shape of tab.querySelectorAll('[data-tab-shape], [data-tab-ghost], [data-tab-pill]'))
+      shape.animate([{ transform: `scaleX(${from.width / to.width})`, transformOrigin: 'left' }, { transform: 'none', transformOrigin: 'left' }], GLIDE)
+    const close = tab.querySelector('[data-tab-close]')
+    if (close) slide(close, -dw)
+    const button = tab.querySelector('[role="tab"]')
+    if (button && dw > 0) {
+      slide(button, -dw)
+      for (const one of button.children) slide(one, dw)
+    }
+  }
+  return slide(tab, from.left - to.left)
+}
 /**
  * Where the pill splits a pane's tabs: the first `at` tabs before it, each `widths` wide, then `room` left clear for the
  * pill, then the rest. Fitted from each tab's least width, so a tab before the pill is never cut and none runs under it.
@@ -180,45 +208,35 @@ function OneTab({ tab, group, actions, lifted, shift, width }: { tab: TabShown; 
     watch.observe(button)
     return () => watch.disconnect()
   }, [on, pinned, tab.label])
-  // Its width starts to move in the frame it is picked or left. The browser holds a page's new movements back until the
-  // frame they began in is drawn, and a tab that opens a heavy page draws that frame late: its open shape stood there
-  // a tenth of a second and more before it widened (the owner, 16 Dec: "the morph ... is glitchy").
-  const place = useRef<HTMLDivElement>(null)
-  const was = useRef(on)
-  useLayoutEffect(() => {
-    if (was.current === on) return
-    was.current = on
-    const frame = requestAnimationFrame(() => {
-      for (const one of place.current?.getAnimations() ?? []) if (one.pending) one.startTime = document.timeline.currentTime
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [on])
   return (
     <RowMenu items={() => actions.menu(group.pane, tab.key)}>
-      <div ref={place} data-tab={tab.key} data-tab-on={on ? '' : undefined} data-tab-pinned={pinned ? '' : undefined} data-drag-title={tab.label} data-tab-open={tab.open}
+      <div data-tab={tab.key} data-tab-on={on ? '' : undefined} data-tab-pinned={pinned ? '' : undefined} data-drag-title={tab.label} data-tab-open={tab.open}
         onAuxClick={(event) => event.button === 1 && (event.preventDefault(), actions.close(group.pane, tab.key))}
         onMouseDown={(event) => event.button === 1 && event.preventDefault()}
         // Never narrower than its name, up to about ten letters' room (or its icon alone, open, beside it): a short
         // name reads whole and a long one keeps enough to know it; past that the row scrolls (10 Nov). The open one keeps
         // room for about twenty, so in a narrow window what is on show still reads ("AI Engineering Buil", 25 Nov).
-        // Opening another tab, the room passes from one to the other in a glide, never a jump.
+        // Opening another tab, the room passes from one to the other in a glide, never a jump: laid out at once and
+        // moved by a transform (Tabs `glide`), never a width transition the page's building can stall.
         // The open one may also grow past the others' cap, to 18rem, where the row has room: a book's name read
         // "Computer Systems: A Pr" with the bar half empty (1 Dec, item 295).
-        style={{ minWidth: pinned ? undefined : least ?? `${Math.min(3.2 + [...tab.label].length * 0.45, on ? 11.25 : 7.25)}rem`, transform: shift ? `translateX(${shift}px)` : undefined, transition: shift === undefined && !still() ? `min-width 180ms cubic-bezier(0.42, 0, 0.58, 1), max-width 180ms cubic-bezier(0.42, 0, 0.58, 1), ${GAP_GLIDE}` : undefined, ...(width === undefined || pinned ? {} : { flex: '0 0 auto', width }) }}
+        style={{ minWidth: pinned ? undefined : least ?? `${Math.min(3.2 + [...tab.label].length * 0.45, on ? 11.25 : 7.25)}rem`, transform: shift ? `translateX(${shift}px)` : undefined, ...(width === undefined || pinned ? {} : { flex: '0 0 auto', width }) }}
         // The open tab stands on the page, 4px under the bar's top (its shape joins the page); the others are pills the
         // arrows' and "+"'s height, on the bar's middle line with them, never low against the page (20 Nov).
         className={`group/tab relative mx-0.5 flex items-stretch ${pinned ? 'w-10 shrink-0' : `${on ? 'max-w-72' : 'max-w-52'} flex-[1000_1_0]`} ${on ? 'z-10 mt-1 py-[0.1765rem]' : 'h-6 self-center'} ${lifted ? 'opacity-0' : ''} ${
           // Carrying: no hover lights, and the row makes way together (Chrome's and Safari's tabs).
           shift === undefined ? '' : 'pointer-events-none transition-transform duration-[160ms] ease-[cubic-bezier(0.42, 0, 0.58, 1)] motion-reduce:transition-none'}`}>
         {on && <TabShape />}
+        {/* The others' pill, its own layer under the words, so a glide widens it without stretching them (`glide`). */}
+        {!on && <span aria-hidden data-tab-pill className="pointer-events-none absolute inset-0 rounded-lg bg-foreground/[0.035] shadow-[inset_0_0_0_1px_var(--mf-tab-edge)] transition-[background-color,scale] duration-[120ms] group-hover/tab:bg-foreground/[0.07] group-has-[[role=tab]:active]/tab:scale-[0.97] [[data-tab-look=faded]_&]:hidden" />}
         {/* The others, where tabs fade (Settings › Look): the same shape, its fill fading down into the bar (main.css). */}
         {/* Always there, so switching tabs cross-fades it with the open one's shape instead of one popping in for the other. */}
         <span aria-hidden data-tab-ghost data-tab-ghost-on={on ? '' : undefined} className="pointer-events-none absolute inset-0 hidden rounded-t-[9px]" />
         <Tip label={pinned ? tab.label : cut ? tab.label : ''}>
           <button type="button" role="tab" aria-selected={on} aria-label={pinned ? `${tab.label}, pinned` : undefined} onClick={() => actions.select(group.pane, tab.key)}
             onPointerEnter={(event) => { const name = event.currentTarget.querySelector('span'); setCut(!!name && name.scrollWidth > name.clientWidth) }}
-            className={`relative flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-lg text-control transition-[color,background-color,scale] duration-[120ms] outline-none focus-visible:ring-[1.5px] focus-visible:ring-ring/70 active:scale-[0.97] ${pinned ? 'justify-center' : 'pl-2'} ${
-              on ? (strong ? 'font-medium text-foreground' : 'text-muted-foreground') : 'bg-foreground/[0.035] text-muted-foreground shadow-[inset_0_0_0_1px_var(--mf-tab-edge)] hover:bg-foreground/[0.07] hover:text-foreground'}`}>
+            className={`relative flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 overflow-hidden rounded-lg text-control transition-[color,background-color,scale] duration-[120ms] outline-none focus-visible:ring-[1.5px] focus-visible:ring-ring/70 active:scale-[0.97] ${pinned ? 'justify-center' : 'pl-2'} ${
+              on ? (strong ? 'font-medium text-foreground' : 'text-muted-foreground') : 'text-muted-foreground hover:text-foreground'}`}>
             <Icon className="size-3.5 shrink-0" style={{ color: tab.tint }} />
             {/* Its end fades out before the ✕, with clear air; nothing moves when the ✕ shows (split.css). */}
             {!pinned && (
@@ -298,6 +316,54 @@ function Tabs({ group, actions, title, hole }: { group: TabGroup; actions: TabAc
   const gap = now.gap?.pane === group.pane ? now.gap : null
   const carrying = now.from !== null || now.gap !== null
   const own = carrying ? group.tabs.findIndex((one) => one.key === now.from) : -1
+  // Each tab glides from where it was drawn to where it now stands (`glide`): the open one changing, a tab opened or
+  // closed, the pill's split fitted again. Read in the frame after the change, once every tab has measured its own
+  // name, and before that frame is drawn. A carry moves the tabs itself, by `shift`, and its drop lands where they were
+  // drawn: neither glides. Each tab's laid-out box is kept as it changes for any reason (the window resized, a name read
+  // late), so a glide always starts from where the tab really stood.
+  const laid = useRef(new Map<string, Box>())
+  const keys = group.tabs.map((tab) => tab.key).join(' ')
+  const gliding = useRef(new Map<string, { run: Animation; from: Box }>())
+  const hush = useRef(false)
+  const carried = useRef(false)
+  useLayoutEffect(() => {
+    const row = box.current
+    if (!row) return
+    hush.current ||= carrying || carried.current
+    carried.current = carrying
+    const frame = requestAnimationFrame(() => {
+      const quiet = hush.current || still()
+      hush.current = false
+      const was = laid.current
+      laid.current = new Map()
+      for (const tab of row.querySelectorAll<HTMLElement>('[data-tab]')) {
+        const key = tab.dataset.tab ?? ''
+        const to = { left: tab.offsetLeft, width: tab.offsetWidth }
+        laid.current.set(key, to)
+        const last = was.get(key)
+        // Unmoved: left alone, a glide under way included, so a redraw for something else never starts it over.
+        if (quiet || !last || (Math.abs(last.left - to.left) < 0.5 && Math.abs(last.width - to.width) < 0.5)) continue
+        // Caught mid-glide: from where it is drawn now, part way to where it was headed.
+        const going = gliding.current.get(key)
+        const part = going?.run.playState === 'running' ? going.run.effect?.getComputedTiming().progress : null
+        const from = going && part != null ? { left: going.from.left + (last.left - going.from.left) * part, width: going.from.width + (last.width - going.from.width) * part } : last
+        for (const one of tab.getAnimations({ subtree: true })) if (one.id === GLIDE.id) one.cancel()
+        gliding.current.set(key, { run: glide(tab, from, to), from })
+      }
+    })
+    return () => cancelAnimationFrame(frame)
+  })
+  useLayoutEffect(() => {
+    const row = box.current
+    if (!row) return
+    const keep = (): void => {
+      for (const tab of row.querySelectorAll<HTMLElement>('[data-tab]')) laid.current.set(tab.dataset.tab ?? '', { left: tab.offsetLeft, width: tab.offsetWidth })
+    }
+    const watch = new ResizeObserver(keep)
+    watch.observe(row)
+    for (const tab of row.querySelectorAll('[data-tab]')) watch.observe(tab)
+    return () => watch.disconnect()
+  }, [keys])
   // Every tab keeps its place and its size: the one in the hand leaves its gap, those after it close it, and those
   // from the gap it would land in on make room again, each by the carried tab's width.
   const parts = group.tabs.map((tab, index) => {
@@ -305,8 +371,9 @@ function Tabs({ group, actions, title, hole }: { group: TabGroup; actions: TabAc
     const shift = index === own ? 0 : (own >= 0 && index > own ? -now.width : 0) + (gap && counted >= gap.at ? now.width : 0)
     return <OneTab key={tab.key} tab={tab} group={group} actions={actions} lifted={index === own} shift={carrying ? shift : undefined} width={split && index < split.at ? split.widths[index] : undefined} />
   })
-  // The room under the focus pill: always here, nothing wide when there is no pill, so it glides open and shut.
-  parts.splice(split ? split.at : parts.length, 0, <span key="pill-gap" aria-hidden data-pill-gap={split ? '' : undefined} className="shrink-0" style={{ width: split?.room ?? 0, transition: still() ? undefined : GAP_GLIDE }} />)
+  // The room under the focus pill: always here, nothing wide when there is no pill; the tabs after it glide aside as
+  // it opens and shuts (`glide`).
+  parts.splice(split ? split.at : parts.length, 0, <span key="pill-gap" aria-hidden data-pill-gap={split ? '' : undefined} className="shrink-0" style={{ width: split?.room ?? 0 }} />)
   // The gap it would land in: the app's one room and drop line (carry.tsx), in this row or another pane's.
   if (gap?.left !== undefined) parts.push(<span key="gap" data-tab-gap={gap.at} aria-hidden className="pointer-events-none absolute inset-y-1" style={{ left: gap.left + TAB_AIR / 2, width: now.width - TAB_AIR }}><RoomAcross how={`${gap.pane}:${gap.at}`} /></span>)
   return (
