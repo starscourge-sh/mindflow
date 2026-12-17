@@ -163,4 +163,6 @@ html[data-split-drag] [role='dialog'][aria-label='Search'] {
    macOS took the release as the end of a window drag, the app never heard it, and the tab snapped back to the side it
    came from. Only a let-go over a tab itself landed (the owner, 17 Dec: "all of them failed except the last, i had to
    hold it for 2 or 3 seconds for it to drop"). Over the inline style (tab-row.tsx, home.tsx, App.tsx), so important. */
-:root[data-split-drag] :is([data-drag-strip], [data-pill-drag]) { -webkit-app-region: no-drag !important; }
+/* A row or tab reordered in its own list (sortable.tsx sets data-dragging) is let go there too: a sidebar row near its top
+   strip, a tab within its row before a split takes it. */
+:root:is([data-split-drag], [data-dragging]) :is([data-drag-strip], [data-pill-drag]) { -webkit-app-region: no-drag !important; }
