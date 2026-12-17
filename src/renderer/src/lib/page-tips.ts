@@ -41,7 +41,7 @@ export const ALSO: Record<string, string> = {
   questions: 'What you keep wondering about, each one collecting clues',
   weekpage: 'This week on one page: what you wrote, did and kept',
   monthpage: 'This month on one page: what you wrote, did and kept',
-  yearpage: 'Your seasons of life, month by month',
+  yearpage: 'Each month’s story, month by month',
   media: 'Every picture, PDF and recording your notes keep',
   alltasks: 'Every task, with a day or not, in one list',
   powers: `Every power ${APP_NAME} keeps out of sight, with a way to try it`

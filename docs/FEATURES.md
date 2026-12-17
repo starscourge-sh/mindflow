@@ -29,7 +29,7 @@ test without taking over the owner's screen, so this needs the owner or a quiet 
 archived probe set `qa/archive/powers-claims.mjs` (parts a, b and c), which does every card's "Try it" in the sandbox and
 reads back what happened. Its last known results (`docs/product/probe-verdicts-2.md`, `docs/HANDOVER.md`): part a 54 of 55
 (one step clicked the page first and so opened a note), part b failed on setup (the day's new-card allowance was used up),
-part c stopped at the Check back card. None has been run since the 10 Dec test cleanup; the lead can run them once
+part c stopped at the card for the old Check back kind (folded into “Remind me…” with “Ask me then” on 15 Dec). None has been run since the 10 Dec test cleanup; the lead can run them once
 (`PARTS=a,b,c node qa/archive/powers-claims.mjs`, built app, sandbox).
 
 ### Found and fixed in this pass
@@ -55,7 +55,7 @@ Edit `src/renderer/src/lib/powers.ts`, not this part. Run `node scripts/features
 
 <!-- features:start -->
 
-112 features in 7 groups, read from `src/renderer/src/lib/powers.ts` by `node scripts/features-doc.mjs`. 112 pass every code check; 0 are flagged in the last column.
+111 features in 7 groups, read from `src/renderer/src/lib/powers.ts` by `node scripts/features-doc.mjs`. 111 pass every code check; 0 are flagged in the last column.
 
 ### Writing (17)
 
@@ -118,7 +118,7 @@ Books and the questions you are holding open.
 | #book: stars and a takeaway `book` | Tag a note #book to give it a reading status, a rating out of five and what you will keep from it. | Tag a note #book, then give it stars under “Details” at the top right. |  |  | wired |
 | A map of what links to what `map` | Every note you have linked, drawn as dots and lines. | Open the map and click a dot. | G X |  | wired |
 
-### Remembering (27)
+### Remembering (26)
 
 What you keep comes back, so it stays with you.
 
@@ -128,7 +128,7 @@ What you keep comes back, so it stays with you.
 | Lines that could be gems `gempicks` | A folder offers the lines in it worth keeping, and ↵ keeps one as a gem while ⌫ lets it go. | Open a folder in Writing: when lines in it could be gems, its head offers to show them. | ↵ ⌫ |  | wired |
 | Cards written in a note `linecards` | Write a line as question :: answer in any note and it becomes a review card, kept in step as you edit it. | Type a line like Capital of Peru :: Lima in any note. |  |  | wired |
 | Paste a list, get cards `listcards` | Paste lines of “term - meaning” into any note and a notice offers to make each one a card. | Paste a few lines like Ephemeral - lasting a very short time. |  |  | wired |
-| Terms and their meanings `glossary` | Keep a word with what it means, save it as a gem, and Review asks you for it until it sticks. | In quick capture, write a word on the first line and its meaning under it, then “Save as a gem” in its “Details”. |  |  | wired |
+| Terms and their meanings `glossary` | Keep a word with what it means, save it as a gem, and Review asks you for it until it sticks. | In quick capture, write a word on the first line and its meaning under it, then “Keep it to see again” in its “Details”. |  |  | wired |
 | Fill in the blank `cloze` | Blank out a few words in a gem, and Review asks you to fill them back in. | Open a gem, select a word or two, click “Details” at its top right, then “Blank the selected words”. |  |  | wired |
 | Behind the answer `context` | Add the picture and the story behind a gem, and Review shows it after the answer so it still makes sense. | Open a gem, click “Details” at its top right, and open “Behind the answer” to fill it in. |  |  | wired |
 | Learn mode `learnmode` | New cards asked first as a choice of answers, then written out, until each is learnt and joins the schedule. | In Review, choose “Learn” at the top, beside “Extra rounds”; it says how many cards are not studied yet. | 1 2 3 4 |  | wired |
@@ -193,10 +193,10 @@ Days add up to weeks, months and seasons.
 | Your month’s digest `wrapped` | Your week, month or year made into a book you page through: the lines you kept, what you read, your days. | Press ⌘K and choose “Your month’s digest”. | ⌘K |  | wired |
 | The month at a glance `calendar` | Each day on the Month page shows whether it has a page, your reviews, its marked days and the cards to come. | What each mark means. Click a day to open it. | G M |  | wired |
 | Mark a day `milestones` | Give a day a purpose, like Exam or Mum’s birthday, and count down to it from the Journal and the menu bar. | Right-click any day on the year, month or week, or type !milestone Exam on 3 Dec in quick capture. |  |  | wired |
-| Your year in seasons `year` | Name each month’s season of life on its page, and see the year as the story it was. | Name a month’s season on its page, and it shows here. |  |  | wired |
+| Your year, month by month `year` | Write “The month's story” on each month’s page, and see the year as the story it was. | Write “The month's story” on a month’s page, and it shows here. |  |  | wired |
 | Your week, in a paragraph `weekparagraph` | Hal AI writes your week in a few sentences from its notes as you open its page. It goes in the summary only when you say; until then the digest and the Calendar show it, marked as Hal AI’s. | Open the Week page: it is written as the page opens. |  | Apple Intelligence (Apple silicon, macOS 26) | wired |
 | Your Mac’s calendar `maccalendar` | Your calendar’s events in Today and the week, read only, once macOS has asked you. | In Settings, turn on “Your Mac's calendar”. |  |  | wired |
-| Evening at sunset `sun` | Close the day and the scenery’s light follow the sun where you are, from your time zone, never your location. | In Settings, turn on “Evening at sunset”. |  |  | wired |
+| Close the day at sunset `sun` | Close the day and the scenery’s light follow the sun where you are, from your time zone, never your location. | In Settings, set “Close the day” to “At sunset”. |  |  | wired |
 | A weekly digest `digest` | On Sundays, your week’s digest arrives on Home and a notification says it is ready: what you caught, kept, reviewed and finished, and a few pages on the week. | On by default; turn it off here. |  |  | wired |
 
 ### Windows and your Mac (11)

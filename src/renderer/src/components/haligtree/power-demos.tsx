@@ -893,7 +893,7 @@ const scales = (now = dayjs()): { id: string; says: string }[] => [
   { id: 'Day', says: now.format('dddd D MMMM') },
   { id: 'Week', says: `Week ${now.isoWeek()}: the move` },
   { id: 'Month', says: `${now.format('MMMM')}: finding a rhythm` },
-  { id: 'Year', says: `${now.year()}, in seasons` }
+  { id: 'Year', says: `${now.year()}, month by month` }
 ]
 const PagesDemo: Demo = ({ live }) => {
   const at = useSteps([1300, 1300, 1300, 1300], live, 0)

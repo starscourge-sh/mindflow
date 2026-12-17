@@ -2442,7 +2442,7 @@ export default function App(): React.JSX.Element {
             collectLine(collectingNow()),
             { label: "Open the week's page", hint: 'This week on one page: what you wrote, did and kept', cue: 'season', run: () => window.api.openInHome('view', 'weekpage') },
             { label: "Open the month's page", hint: 'This month on one page: what you wrote, did and kept', cue: 'season', run: () => window.api.openInHome('view', 'monthpage') },
-            { label: "Open the year's page", hint: 'Your seasons of life, month by month', cue: 'season', run: () => window.api.openInHome('view', 'yearpage') },
+            { label: "Open the year's page", hint: 'Each month’s story, month by month', cue: 'season', run: () => window.api.openInHome('view', 'yearpage') },
             ...noteActions(),
             ...abandonAction,
             ...practiceActions,

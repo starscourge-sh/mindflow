@@ -237,7 +237,7 @@ const takes = (place: HTMLElement, carried: Carried, node: HTMLElement | undefin
 /** A capture carried over Writing's row or one of its folders: letting go makes it a page there. What the card says, or null. */
 const toWritingSaid = (place: HTMLElement | null, node: HTMLElement | undefined): string | null => {
   if (!place || node?.dataset.type !== 'capture') return null
-  if (place.dataset.writingDrop !== undefined) return 'Move to Writing'
+  if (place.dataset.writingDrop !== undefined) return 'Write it out'
   return place.dataset.folderList === 'article' ? `Move to “${place.dataset.folderName ?? 'this folder'}”` : null
 }
 

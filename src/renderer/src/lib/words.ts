@@ -61,7 +61,7 @@ export const WORDS: Word[] = [
   },
   {
     id: 'promote',
-    forms: ['Save as a gem', 'Saved as a gem'],
+    forms: ['Keep it to see again', 'Saved as a gem'],
     line: 'Save a capture for good, as a gem',
     origin: 'Plain words: it is kept, as one of your gems',
     here: '**Saving a capture for good, as a gem.** It moves out of the Inbox into what you save, and can come back to you later.',
@@ -181,11 +181,11 @@ export const WORDS: Word[] = [
   },
   {
     id: 'season',
-    forms: ['Season', 'Seasons', 'Season of life', 'Seasons of life'],
-    line: 'A name for what a month was really about, given looking back',
+    forms: ['Season', 'Seasons'],
+    line: 'A quarter of the year: three months, looked back on once they are over',
     origin: 'Latin satio, a sowing',
-    here: '**A name you give a month afterwards, when you can see the story you were inside.** Each month’s page has a field for it, and Year’s page lines them up.',
-    try: 'Name last month’s.',
+    here: '**Three months at a time.** Early in each new quarter, Close the week grows one short part, “Close the season too”: how your goals stand now the season is over.',
+    try: 'Close the week in the first weeks of January, April, July or October.',
     history: 'Season comes through Old French seson from Latin satio, a sowing: the season was first the time for planting.',
     see: ['wrapped', 'later', 'review']
   },

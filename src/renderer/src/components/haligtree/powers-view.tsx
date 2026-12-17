@@ -429,7 +429,7 @@ const PAGE_LINES: Record<string, string> = {
   today: 'Today, Upcoming, Later, Routines and your projects, as tabs.',
   calendar: 'Your days by the hour.',
   weekpage: 'The week in a few lines, then its tasks.',
-  monthpage: 'The month, and the season of life it was.',
+  monthpage: 'The month, and the story it was.',
   goals: 'Days you are working toward, and the road there.',
   feed: 'The day’s twenty or so of your own things, as a timeline that ends.',
   queue: 'What you mean to read next.',
