@@ -19,7 +19,6 @@ import { HaligtreeEditor, TAGS } from '../haligtree'
 import { Calendar } from '@/components/ui/calendar'
 import { RowMenu, openFromGrip, type RowItem } from './row-menu'
 import { OnceHint } from './page-hint'
-import type { BlockColor } from '@/extensions/block-color'
 import { tagColors } from '@/extensions/tokens'
 import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
 import { AliveIcon } from '@/components/ui/alive-icon'
@@ -36,7 +35,7 @@ import { useHere } from '@/lib/split'
 import { useReadsIn } from '@/lib/reads-in'
 import { followLink } from '@/components/pdf/pdf-reader'
 import { ofTheWriting } from '@/lib/writing-floats'
-import { Check, ChevronDown, ChevronRight, Search, X } from '@/components/ui/icons'
+import { Check, ChevronDown, ChevronRight, GripVertical, Search, X } from '@/components/ui/icons'
 import { EASING, still } from '@/lib/motion'
 import { markRoom } from '@/extensions/block-room'
 import { followGhost } from '@/extensions/note-link'
@@ -417,7 +416,9 @@ const PILE = 5
 /** A small button that takes a press 32px across, a step past what it draws (the tick's way). */
 const REACH = 'relative after:absolute after:-inset-1 after:content-[""]'
 /** A list's name, typed in place: its heading's own size and weight. */
-const LANE_NAME_FIELD = 'min-w-0 flex-1 rounded-sm bg-transparent text-heading font-semibold outline-none placeholder:text-muted-foreground'
+const LANE_NAME_FIELD = 'min-w-0 flex-1 rounded-sm bg-transparent text-[0.8125rem] font-bold uppercase tracking-[0.04em] outline-none placeholder:normal-case placeholder:text-muted-foreground'
+/** A list's one width, every list the same, folded ones aside. */
+const LANE_W = 'w-[17rem]'
 
 const cardId = (lane: number, at: number): string => `card:${lane}:${at}`
 /** The list done cards are archived to, by any of its usual names ("Archive", "Archived", any case), as Obsidian's board writes it. */
@@ -459,39 +460,6 @@ function useFolds(id: string): [string[], (title: string) => void, (from: string
   return [folds, flip, rename]
 }
 
-/**
- * A list's colour: one picked from its list menu, else the next in a fixed
- * order, so neighbouring lists never share one (a colour worked out from the
- * name gave twins). Brown and grey come last: they read as the page.
- */
-const LANE_HUES: BlockColor[] = ['blue', 'green', 'orange', 'purple', 'red', 'yellow', 'pink', 'brown', 'gray']
-const hueTint = (hue: BlockColor): string => `var(--tt-color-text-${hue})`
-
-/** The colours picked for this note's lists, by name, remembered. */
-function useColours(id: string): [Record<string, BlockColor>, (title: string, hue: BlockColor | null) => void] {
-  const key = `board-colours:${id}`
-  const [colours, setColours] = useState<Record<string, BlockColor>>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, BlockColor>
-    } catch {
-      return {}
-    }
-  })
-  const set = (title: string, hue: BlockColor | null): void =>
-    setColours((was) => {
-      const next = { ...was }
-      if (hue) next[title] = hue
-      else delete next[title]
-      try {
-        localStorage.setItem(key, JSON.stringify(next))
-      } catch {
-        // Kept for this window only.
-      }
-      return next
-    })
-  return [colours, set]
-}
-
 export function Board({ editor, id, tools }: { editor: Editor; id: string; /** Where in the header its tools go. */ tools: HTMLElement | null }): React.JSX.Element {
   // Read again after every change to the note, wherever it came from.
   const [, setVersion] = useState(0)
@@ -505,8 +473,6 @@ export function Board({ editor, id, tools }: { editor: Editor; id: string; /** W
   const { provide, style: held } = useReadsIn()
   const shape = shapeOf(editor.state.doc)
   const [folds, flipFold, renameFold] = useFolds(id)
-  const [colours, setColour] = useColours(id)
-  const hueOf = (at: number): BlockColor => colours[shape.lanes[at]?.title ?? ''] ?? LANE_HUES[at % LANE_HUES.length]
   const [renaming, setRenaming] = useState<number | null>(null)
   // How many cards each long list draws so far (STEP at first).
   const [drawn, setDrawn] = useState<Record<number, number>>({})
@@ -569,7 +535,7 @@ export function Board({ editor, id, tools }: { editor: Editor; id: string; /** W
   }
   const addList = (title: string): void =>
     edit(editor, (model) => void model.lanes.push({ heading: laneHead(shape, title), rest: [], cards: [] }))
-  /** A list named again: its heading's words in the note, and its fold and colour kept with it. */
+  /** A list named again: its heading's words in the note, and its fold kept with it. */
   const renameList = (at: number, title: string): void => {
     const was = shape.lanes[at]?.title ?? ''
     if (!title || title === was) return void chime('fold')
@@ -581,7 +547,6 @@ export function Board({ editor, id, tools }: { editor: Editor; id: string; /** W
       model.lanes[at].heading = shape.outer ? { ...heading, content: [{ type: 'paragraph', content: words }, ...(heading.content?.slice(1) ?? [])] } : { ...heading, content: words }
       return [at]
     })
-    if (colours[was]) (setColour(title, colours[was]), setColour(was, null))
     if (folds.includes(was)) renameFold(was, title)
   }
   /** A list moved one place left or right, cards and all, gliding there. */
@@ -590,10 +555,6 @@ export function Board({ editor, id, tools }: { editor: Editor; id: string; /** W
     if (to < 0 || to >= shape.lanes.length) return void chime('nope')
     chime('shift')
     edge()
-    // Its colour goes with it: a list keeps the colour it had, wherever it stands.
-    const [a, b] = [shape.lanes[at].title, shape.lanes[to].title]
-    if (!colours[a]) setColour(a, hueOf(at))
-    if (!colours[b]) setColour(b, hueOf(to))
     glideLanes(root.current, () => edit(editor, (model) => void (model.lanes = arrayMove(model.lanes, at, to))))
     setCursor((was) => (was && was.lane === at ? { ...was, lane: to } : was))
   }
@@ -950,7 +911,7 @@ export function Board({ editor, id, tools }: { editor: Editor; id: string; /** W
       at < last && { label: 'Move to bottom', run: () => (chime('shift'), edge(), glide(root.current, () => move([lane, at], [lane, last]))) },
       shape.lanes.length > 1 && {
         label: 'Move to list',
-        items: shape.lanes.map((other, to): RowItem => to !== lane && { label: other.title || 'New list', icon: <span aria-hidden className="mx-[0.1765rem] size-2 shrink-0 rounded-full" style={{ background: hueTint(hueOf(to)) }} />, run: () => (chime('move'), edge(), glide(root.current, () => move([lane, at], [to, other.cards.length]))) })
+        items: shape.lanes.map((other, to): RowItem => to !== lane && { label: other.title || 'New list', run: () => (chime('move'), edge(), glide(root.current, () => move([lane, at], [to, other.cards.length]))) })
       },
       { label: 'Delete card', keys: '⌫', danger: true, run: () => remove(lane, at) }
     ]
@@ -964,7 +925,6 @@ export function Board({ editor, id, tools }: { editor: Editor; id: string; /** W
       { label: 'Add a card', keys: 'N', run: () => setAdding(at) },
       { label: 'Rename list', keys: 'R', run: () => (chime('tap'), setRenaming(at)) },
       { label: folded ? 'Unfold' : 'Fold', keys: 'F', run: () => flipFold(lane.title) },
-      { swatches: LANE_HUES.map((hue) => ({ color: hueTint(hue), label: hue[0].toUpperCase() + hue.slice(1), on: hueOf(at) === hue, run: () => (chime('tap'), setColour(lane.title, hue)) })) },
       'separator',
       at > 0 && { label: 'Move left', keys: '⌥⇧←', run: () => moveList(at, -1) },
       at < shape.lanes.length - 1 && { label: 'Move right', keys: '⌥⇧→', run: () => moveList(at, 1) },
@@ -1030,11 +990,33 @@ export function Board({ editor, id, tools }: { editor: Editor; id: string; /** W
               const upTo = Math.max(drawn[at] ?? STEP, cursor?.lane === at ? cursor.card + STEP / 2 : 0, every.findIndex((one) => one.id === editing || one.id === fresh.current) + 1)
               const cards = every.slice(0, upTo)
               return (
-                <LaneBox key={laneId(at)} id={sid(laneId(at))} folded={folded} title={lane.title} tint={hueTint(hueOf(at))} count={lane.cards.length} onFold={() => flipFold(lane.title)}
+                <LaneBox key={laneId(at)} id={sid(laneId(at))} folded={folded} title={lane.title} count={lane.cards.length} onFold={() => flipFold(lane.title)}
                   here={quiet && cursor?.lane === at && cursor.card < 0}
                   renaming={renaming === at} onRename={() => (chime('tap'), setRenaming(at))}
                   onRenamed={(words) => (setRenaming(null), words !== null && renameList(at, words), root.current?.focus({ preventScroll: true }))}
-                  menu={laneItems(at)}>
+                  menu={laneItems(at)}
+                  // Its foot stays in sight under its cards, however far they are scrolled: adding is always one click away.
+                  foot={<>
+                  {adding === at ? (
+                    <AddCard onAdd={(words) => {
+                      chime('noted')
+                      edit(editor, (model) => (model.lanes[at].cards.push(newCard(words)), [at]))
+                    }} onClose={() => (setAdding(null), root.current?.focus({ preventScroll: true }))} placeholder="A card, then ↵" />
+                  ) : (
+                    // The width of the cards, on their own material, its words in the middle.
+                    <button type="button" data-add-card="" onClick={() => (chime('tap'), setAdding(at))}
+                      className={`flex h-7 w-full shrink-0 cursor-pointer items-center justify-center gap-1 rounded-[6px] text-control text-muted-foreground ${CARD_REST} transition-[background-color,color,scale] duration-150 hover:text-foreground active:scale-[0.97]`}>
+                      <Plus className="size-3.5" /> Add a card
+                    </button>
+                  )}
+                  {/* A pile of done cards is offered a way out, quietly, at its foot. */}
+                  {!isArchive(lane.title) && lane.cards.filter((card) => card.node.attrs.checked).length >= PILE && (
+                    <button type="button" data-archive-pile="" onClick={() => archiveDone(at)}
+                      className="flex h-7 w-full shrink-0 cursor-pointer items-center justify-center gap-1 rounded-[6px] text-control text-muted-foreground transition-[background-color,color,scale] duration-150 hover:bg-foreground/[0.06] hover:text-foreground active:scale-[0.97]">
+                      <Archive className="size-3.5" /> Archive {num(lane.cards.filter((card) => card.node.attrs.checked).length)} done
+                    </button>
+                  )}
+                  </>}>
                   <SortableContext items={cards.map((one) => sid(one.id))} strategy={verticalListSortingStrategy}>
                     {cards.map(({ id: key, card, at: index }) => (
                       <CardBox key={key} id={sid(key)} place={key} editor={editor} card={card} disabled={query !== null || editing === key} lane={at}
@@ -1062,35 +1044,15 @@ export function Board({ editor, id, tools }: { editor: Editor; id: string; /** W
                     ))}
                   </SortableContext>
                   {every.length > cards.length && <MoreCards n={every.length - cards.length} onMore={() => setDrawn((was) => ({ ...was, [at]: upTo + STEP }))} />}
-                  {adding === at ? (
-                    <AddCard onAdd={(words) => {
-                      chime('noted')
-                      edit(editor, (model) => (model.lanes[at].cards.push(newCard(words)), [at]))
-                    }} onClose={() => (setAdding(null), root.current?.focus({ preventScroll: true }))} placeholder="A card, then ↵" />
-                  ) : (
-                    // Faint until the list is pointed at, so its room never looks empty; an empty list shows it fully, as it is the only thing to do there.
-                    <button type="button" data-add-card="" onClick={() => (chime('tap'), setAdding(at))}
-                      className={`flex h-8 w-full shrink-0 cursor-pointer items-center gap-1.5 rounded-[6px] px-2 text-control text-muted-foreground transition-[opacity,background-color,color,scale] duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:opacity-100 active:scale-[0.97]`}>
-                      <Plus className="size-3.5" /> Add a card
-                    </button>
-                  )}
-                  {/* A pile of done cards is offered a way out, quietly, at its foot. */}
-                  {!isArchive(lane.title) && lane.cards.filter((card) => card.node.attrs.checked).length >= PILE && (
-                    <button type="button" data-archive-pile="" onClick={() => archiveDone(at)}
-                      className="flex h-8 w-full shrink-0 cursor-pointer items-center gap-1.5 rounded-[6px] px-2 text-control text-muted-foreground transition-[background-color,color,scale] duration-150 hover:bg-foreground/[0.06] hover:text-foreground active:scale-[0.97]">
-                      <Archive className="size-3.5" /> Archive {num(lane.cards.filter((card) => card.node.attrs.checked).length)} done
-                    </button>
-                  )}
                 </LaneBox>
               )
             })}
             {newList ? (
               // Named in place, as a new folder is in Finder: a list already there, its name picked to type over.
-              <section data-new-list="" className="flex w-64 shrink-0 flex-col rounded-[14px] pb-1.5" style={lanePanel(hueTint(LANE_HUES[shape.lanes.length % LANE_HUES.length]))}>
-                {/* Its dot and name where every list's sit, past the room of a chevron. */}
-                <header className="flex h-10 items-center gap-1.5 pr-1.5 pl-1.5">
-                  <span aria-hidden className="size-6 shrink-0" />
-                  <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: 'var(--lane-tint)' }} />
+              <section data-new-list="" className={`flex ${LANE_W} shrink-0 flex-col rounded-[8px] ${LANE_PANEL}`}>
+                {/* Its name where every list's sits, past the room of a grip and a chevron. */}
+                <header className="flex h-10 items-center gap-1 pr-1.5 pl-1">
+                  <span aria-hidden className="w-[2.375rem] shrink-0" />
                   <NameInPlace initial="New list" label="List name" placeholder="Name the list"
                     onDone={(words) => (setNewList(false), words ? (chime('noted'), addList(words)) : chime('fold'), root.current?.focus({ preventScroll: true }))}
                     className={LANE_NAME_FIELD} />
@@ -1198,12 +1160,11 @@ function Head({ editor, at }: { editor: Editor; at: number[] }): React.JSX.Eleme
   )
 }
 
-/** A list's panel, as a group's is (kept-groups.tsx): its colour faint behind it and a hairline of it round it, no box of its own. */
-const lanePanel = (tint: string): React.CSSProperties => ({
-  '--lane-tint': tint,
-  background: 'color-mix(in srgb, var(--lane-tint) 5%, transparent)',
-  boxShadow: 'inset 0 0 0 1px color-mix(in srgb, var(--lane-tint) 13%, transparent)'
-}) as React.CSSProperties
+/**
+ * Every list's one material, from the theme in light and dark: a faint wash of the ink and a hairline of it, the same
+ * for every list (the owner's own board, 17 Dec: plain and solid, nothing on it that is not the work).
+ */
+const LANE_PANEL = 'bg-foreground/[0.035] ring-1 ring-inset ring-foreground/[0.08]'
 
 /** A card's own fill: the page's paper, a step lighter on a dark page (main.css). */
 const CARD_FILL = 'bg-(--board-card)'
@@ -1245,13 +1206,11 @@ function cutEnd(line: Element, cut: number): void {
   }
 }
 
-export function LaneBox({ id, title, tint, count, folded, here, renaming, onFold, onRename, onRenamed, menu, fixed = false, children }: {
+export function LaneBox({ id, title, count, folded, here, renaming, onFold, onRename, onRenamed, menu, fixed = false, foot, children }: {
   /** Stays where it is: never carried to another place (a project board's "No section" and "Done"). */
   fixed?: boolean
   id: string
   title: string
-  /** Its colour, as CSS. */
-  tint: string
   count: number
   folded: boolean
   here: boolean
@@ -1263,6 +1222,8 @@ export function LaneBox({ id, title, tint, count, folded, here, renaming, onFold
   /** The new name (maybe empty), or null when left as it was. */
   onRenamed: (words: string | null) => void
   menu: RowItem[]
+  /** Under its cards and never scrolled with them: "Add a card". */
+  foot?: ReactNode
   children: ReactNode
 }): React.JSX.Element {
   const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({ id, disabled: fixed ? { draggable: true } : false, transition: still() ? null : { duration: 220, easing: EASING } })
@@ -1270,43 +1231,43 @@ export function LaneBox({ id, title, tint, count, folded, here, renaming, onFold
   const { setNodeRef: dropRef } = useDroppable({ id: `${id}:drop`, data: { lane: id } })
   const name = title || 'New list'
   // In the hand, its own place is the quiet band every carried thing leaves (carry.tsx), never a faded copy of the list.
-  const style = { ...(isDragging ? {} : lanePanel(tint)), transform: transform ? `translate3d(${Math.round(transform.x)}px, 0, 0)` : undefined, transition }
-  const dot = <span aria-hidden data-lane-dot="" className="size-2 shrink-0 rounded-full" style={{ background: 'var(--lane-tint)' }} />
+  const panel = isDragging ? HELD : LANE_PANEL
+  const style = { transform: transform ? `translate3d(${Math.round(transform.x)}px, 0, 0)` : undefined, transition }
+  // The list's handle, as a grip: the whole heading carries it, the grip says so.
+  const grip = !fixed && <GripVertical aria-hidden data-lane-grip="" className="size-3.5 shrink-0 cursor-grab text-muted-foreground/60" />
   if (folded)
     return (
-      // A folded list is its heading alone, level and read as one (the owner, 1 Dec, item 314: "No section 12" and
-      // "Done 5" stood on their sides in tall narrow pills): its chevron, its dot, its name, its count beside it, as
-      // tall as the open lists' headings and no wider than its words.
+      // Folded, a list is a narrow upright strip: its name running down it and its count, as the owner's own board
+      // folds one (17 Dec, their "LONG TERM"). A click anywhere on it unfolds it.
       <RowMenu list items={menu}>
         <section ref={setNodeRef} data-sortable-id={id} data-lane="" data-folded="" style={style} data-board-cursor={here || undefined}
-          className={`flex h-10 max-w-56 shrink-0 items-center gap-1.5 self-start rounded-[14px] pr-3 pl-1.5 ${here ? 'ring-2 ring-ring/60' : ''} ${isDragging ? HELD : ''}`}>
+          className={`flex w-9 shrink-0 flex-col items-center self-start rounded-[8px] fade-in-0 animate-in duration-200 ${panel} ${here ? 'ring-2! ring-ring/60!' : ''}`}>
           {isDragging && <RoomIn moves={false} how={id} />}
-          <Tip label={`Unfold ${name}  F`}>
-            <button type="button" onClick={onFold} className={`${TOOL} ${REACH} size-6 cursor-pointer [&_svg]:size-3.5`}><ChevronRight /></button>
+          <Tip label={`Unfold ${name}  F`} side="right">
+            <button type="button" onClick={onFold} {...attributes} {...listeners} tabIndex={-1} aria-label={`Unfold ${name}`}
+              className="flex w-full cursor-pointer touch-none flex-col items-center gap-2 rounded-[8px] pt-2 pb-2.5 text-muted-foreground transition-colors duration-150 hover:bg-foreground/[0.05] hover:text-foreground">
+              <ChevronRight className="size-3.5 shrink-0" />
+              <span data-lane-name="" className="max-h-64 truncate text-[0.8125rem] font-bold tracking-[0.04em] text-foreground uppercase [writing-mode:vertical-rl]">{name}</span>
+              <Count n={count} className="text-meta text-muted-foreground tabular-nums" />
+            </button>
           </Tip>
-          <button type="button" onClick={onFold} {...attributes} {...listeners} tabIndex={-1}
-            className="flex min-w-0 cursor-pointer items-center gap-1.5 text-heading font-semibold">
-            {dot}
-            <span data-lane-name="" className="min-w-0 truncate">{name}</span>
-            <Count n={count} className="text-meta font-normal text-muted-foreground tabular-nums" />
-          </button>
         </section>
       </RowMenu>
     )
   return (
     <section ref={setNodeRef} data-sortable-id={id} data-lane="" style={style}
-      className={`group/lane flex max-h-full w-64 shrink-0 flex-col rounded-[14px] ${here ? 'ring-2 ring-ring/60' : ''} ${isDragging ? HELD : ''}`} data-board-cursor={here || undefined}>
+      className={`group/lane flex max-h-full ${LANE_W} shrink-0 flex-col rounded-[8px] fade-in-0 animate-in duration-200 ${panel} ${here ? 'ring-2! ring-ring/60!' : ''}`} data-board-cursor={here || undefined}>
       {isDragging && <RoomIn moves={false} how={id} />}
       {/* The heading is the list's handle: drag it to move the list; its chevron and ⋯ answer a click, a right click opens its menu where it was clicked. */}
       <RowMenu list items={renaming ? [] : menu}>
         {/* A fixed list ("No section", "Done") cannot be carried, but its heading's chevron and ⋯ still work: the drag's
             aria-disabled left on the heading said every button in it was disabled (2 Dec). */}
-        <header {...(renaming ? {} : { ...attributes, ...listeners })} aria-disabled={undefined} tabIndex={-1} aria-label={`Drag ${name}`} role="group"
-          className="flex h-10 shrink-0 touch-none items-center gap-1.5 pr-1.5 pl-1.5 outline-none">
+        <header {...(renaming ? {} : { ...attributes, ...listeners })} aria-disabled={undefined} tabIndex={-1} aria-label={`Drag ${name}`} role="group" data-lane-head=""
+          className={`flex h-10 shrink-0 touch-none items-center gap-1 pr-1.5 outline-none ${fixed ? 'pl-1.5' : 'pl-1'}`}>
+          {grip}
           <Tip label={`Fold ${name}  F`}>
-            <button type="button" onClick={onFold} className={`${TOOL} ${REACH} size-6 cursor-pointer [&_svg]:size-3.5`}><ChevronDown /></button>
+            <button type="button" aria-label={`Fold ${name}`} onClick={onFold} className={`${TOOL} ${REACH} size-5 cursor-pointer [&_svg]:size-3.5`}><ChevronDown /></button>
           </Tip>
-          {dot}
           {renaming ? (
             <NameInPlace initial={title} label="List name" placeholder="Name the list" onDone={onRenamed} className={LANE_NAME_FIELD} />
           ) : (
@@ -1314,20 +1275,22 @@ export function LaneBox({ id, title, tint, count, folded, here, renaming, onFold
               {/* Its whole name in a tip only when it is cut short. */}
               <Tip label={name}>
                 <h3 data-lane-name="" onDoubleClick={onRename}
-                  className="min-w-0 truncate text-heading font-semibold">{name}</h3>
+                  className="min-w-0 truncate text-[0.8125rem] font-bold tracking-[0.04em] uppercase">{name}</h3>
               </Tip>
-              <Count n={count} className="text-meta text-muted-foreground tabular-nums" />
+              <Count n={count} className="ml-auto pl-1 text-meta text-muted-foreground tabular-nums" />
             </>
           )}
           {!renaming && (
             <Tip label="More">
               <button type="button" aria-label={`${name} menu`} data-lane-more="" onClick={openFromGrip} onPointerDown={(event) => event.stopPropagation()}
-                className={`${TOOL} ${REACH} ml-auto size-6 cursor-pointer opacity-0 group-hover/lane:opacity-100 focus-visible:opacity-100`}><AliveIcon icon={DotsHorizontalIcon} size={16} /></button>
+                className={`${TOOL} ${REACH} size-6 cursor-pointer`}><AliveIcon icon={DotsHorizontalIcon} size={16} /></button>
             </Tip>
           )}
         </header>
       </RowMenu>
-      <div ref={dropRef} className="flex min-h-10 flex-col gap-1.5 overflow-y-auto px-1.5 pt-1 pb-1.5">{children}</div>
+      {/* Its cards scroll inside it when they are more than the window holds; its heading and its foot stay in sight. */}
+      <div ref={dropRef} data-lane-cards="" className="flex min-h-10 flex-1 flex-col gap-1.5 overflow-y-auto overscroll-contain px-1.5 pt-0.5 pb-1.5">{children}</div>
+      {foot && <div data-lane-foot="" className="flex shrink-0 flex-col gap-1 px-1.5 pb-1.5">{foot}</div>}
     </section>
   )
 }
@@ -1406,7 +1369,7 @@ function CardBox({ id, place, lane, editor, card, here, editing, disabled, onPic
         isDragging ? '[&>*:not([data-own-room],[data-drop-room],[data-drop-line])]:invisible' : CARD_REST
       } ${here ? 'ring-2! ring-ring/70!' : ''}`}>
       {cover && !editing && <Decoded src={small(cover, 640)} data-card-cover="" className="h-20 w-full shrink-0 bg-accent/40 object-cover" />}
-      <div className="flex min-w-0 items-start gap-2 px-2.5 py-2">
+      <div className="flex min-w-0 items-start gap-2 py-1.5 pr-1 pl-2">
         {task && (
           <button type="button" role="checkbox" aria-checked={checked} aria-label={checked ? 'Not done' : 'Done'} onClick={(event) => (event.stopPropagation(), onTick())}
             onPointerDown={(event) => event.stopPropagation()}
@@ -1418,13 +1381,21 @@ function CardBox({ id, place, lane, editor, card, here, editing, disabled, onPic
         {editing ? (
           <CardEditor content={card.node.toJSON().content ?? []} onDone={onEdited} />
         ) : (
-          // Its first line, the title, to three lines; what it holds under that fades out past a few more.
-          <div ref={body} style={{ fontSize: 'calc(0.875rem * var(--mf-text-scale, 1))' }}
-            className={`tiptap ProseMirror haligtree-editor max-h-48 min-w-0 flex-1 overflow-hidden pr-4 [--mf-padding:0] [mask-image:linear-gradient(to_bottom,black_9rem,transparent)] [&>p:first-child]:line-clamp-3 ${checked ? '[&>p:first-child]:text-muted-foreground [&>p:first-child]:line-through' : ''}`} />
+          // Its words whole, and the lines nested under them inside it as a small tree, each with its own tick where it
+          // is a task (the owner's own board, 17 Dec). Ticked, it stays readable: the filled tick says done, not a strike.
+          <div ref={body} data-card-body="" style={{ fontSize: 'calc(0.875rem * var(--mf-text-scale, 1))' }}
+            className={`tiptap ProseMirror haligtree-editor min-w-0 flex-1 [--mf-padding:0] ${checked ? '[&>p:first-child]:text-muted-foreground' : ''}`} />
+        )}
+        {/* Its menu, always there at its right, quiet until pointed at. */}
+        {!editing && (
+          <button type="button" aria-label="Card menu" onPointerDown={(event) => event.stopPropagation()} onClick={openFromGrip}
+            data-card-more="" className={`${TOOL} ${REACH} size-5 shrink-0 cursor-pointer text-muted-foreground/70 hover:text-foreground`}>
+            <AliveIcon icon={DotsHorizontalIcon} size={14} />
+          </button>
         )}
       </div>
       {!editing && (foot.tags.length > 0 || foot.date) && (
-        <div data-card-foot="" className="-mt-1 flex flex-wrap items-center gap-1 px-2.5 pb-2 text-xs">
+        <div data-card-foot="" className={`-mt-0.5 flex flex-wrap items-center gap-1 pr-2 pb-1.5 text-xs ${task ? 'pl-8' : 'pl-2'}`}>
           {foot.date && (
             <span data-card-date={foot.date} className="flex items-center gap-1 rounded-full bg-foreground/[0.06] py-0.5 pr-2 pl-1.5 text-muted-foreground tabular-nums">
               <CalendarDays className="size-3" /> {dayMonth(foot.date)}
@@ -1433,13 +1404,6 @@ function CardBox({ id, place, lane, editor, card, here, editing, disabled, onPic
           {/* Grey unless the tag was given a colour: a board of many tags is not a box of paints, and two never look alike by chance. */}
           {foot.tags.map((tag) => <TagChip key={tag} tag={tag} color={tagColors.get(tag.toLowerCase()) ?? 'gray'} className="pr-2" />)}
         </div>
-      )}
-      {!editing && (
-        // Round, on the card's own paper, so over a picture it reads as a button, not a square cut out of it.
-        <button type="button" aria-label="Card menu" onPointerDown={(event) => event.stopPropagation()} onClick={openFromGrip}
-          data-card-more="" className={`${TOOL} ${REACH} absolute! top-1 right-1 size-6 cursor-pointer rounded-full bg-(--board-card) opacity-0 focus-visible:opacity-100`}>
-          <AliveIcon icon={DotsHorizontalIcon} size={14} />
-        </button>
       )}
       {/* In the hand, its place is the room the cards round it make: the band, and the one line once it would land somewhere new. Last, so the card's own parts stay first. */}
       {isDragging && <RoomIn moves={moves} how={place} />}

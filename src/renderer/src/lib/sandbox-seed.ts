@@ -2399,23 +2399,45 @@ By the way, I wanted to find out who painted it, and nobody knows. It was given 
   threadAges.push({ createdAt: yearsBack(2, 6, 18, '16:40'), gemId: urbino })
 
   // A page whose lists are a board: each heading a column, each line a card to carry across.
+  // A checklist, as the owner's own board is: a tick on each card, one card with its own lines under it, #tags at a
+  // card's end, and a list long enough to scroll inside itself.
   const shelf = await essay('Reading this winter', `
 ## To read
 
-- The Epic of Gilgamesh, the Andrew George translation
-- Middlemarch, because everyone says the second half is worth it
-- The Left Hand of Darkness
+- [ ] The Epic of Gilgamesh, the Andrew George translation #epic
+- [ ] The Left Hand of Darkness #scifi
+- [ ] Middlemarch, because everyone says the second half is worth it #classic
+  - [x] Book One: Miss Brooke
+  - [x] Book Two: Old and Young
+  - [ ] Book Three: Waiting for Death
+  - [ ] Books Four to Eight
+    - With the Penguin notes, a chapter a night
+  - [Middlemarch at Project Gutenberg](https://www.gutenberg.org/ebooks/145)
+- [ ] Moby-Dick
+- [ ] The Brothers Karamazov
+- [ ] Don Quixote, the Edith Grossman translation
+- [ ] The Tale of Genji
+- [ ] Bleak House
+- [ ] The Master and Margarita
+- [ ] One Hundred Years of Solitude
+- [ ] Things Fall Apart
+- [ ] The Count of Monte Cristo
+- [ ] Wuthering Heights
+- [ ] The Name of the Rose
+- [ ] Beloved
+- [ ] The Leopard
+- [ ] Anna Karenina
 
 ## Reading
 
-- Dune, Book Three, before film night
-- The Odyssey, Book 10: Circe
+- [ ] Dune, Book Three, before film night #film-night
+- [ ] The Odyssey, Book 10: Circe #epic
 
 ## Finished
 
-- The Picture of Dorian Gray
-- Pride and Prejudice
-- Frankenstein
+- [x] The Picture of Dorian Gray
+- [x] Pride and Prejudice #classic
+- [x] Frankenstein
 `)
   await call('notes:fields:set', 'nuggets', shelf, 'kanban-plugin', 'board')
   // Begun a month ago, so it sits under the newer pages.

@@ -266,6 +266,52 @@ try {
     await h.keyboard.press('Escape'); await h.mouse.up(); await wait(500)
   }
   check('a card carried on a board rides no longer than its words, and the room it would land in is as wide as the cards there', !!board && board.empty <= 16 && board.cards?.length === 1 && Math.abs(board.room - board.cards[0]) <= 2, JSON.stringify(board ?? { card, to }))
+  // The same board, used as the owner uses their own (17 Dec, their Obsidian board sent as the model): an everyday reader
+  // ticks a card from its circle, folds a list to a strip and back, ticks a line inside a card, and scrolls a long list.
+  // The note's own words, as the board's edits leave them: a line's tick, by its words.
+  const ticked = (words) => h.evaluate((words) => {
+    const ed = [...document.querySelectorAll('.tiptap.ProseMirror')].map((el) => el.editor).find((one) => one && one.state.doc.textContent.includes('Dune, Book Three'))
+    let found = null
+    ed?.state.doc.descendants((node) => { if (found === null && node.type.name === 'taskItem' && node.firstChild?.textContent.startsWith(words)) found = !!node.attrs.checked })
+    return found
+  }, words)
+  const dune = h.locator('[data-board-card]', { hasText: 'Dune, Book Three' }).first()
+  await dune.locator('button[role="checkbox"]').click().catch(() => {}); await wait(400)
+  const duneSeen = await dune.evaluate((card) => ({ tick: card.querySelector('button[role="checkbox"]')?.getAttribute('aria-checked'), strike: getComputedStyle(card.querySelector('[data-card-body] > p') ?? card).textDecorationLine })).catch((error) => String(error))
+  if (shots) await h.screenshot({ path: `${shots}/board-ticked.png` })
+  check('a card ticked from its circle ticks its line in the note, and the card shows a filled tick and stays readable, not struck through', (await ticked('Dune, Book Three')) === true && duneSeen?.tick === 'true' && duneSeen?.strike === 'none', JSON.stringify(duneSeen))
+  await dune.locator('button[role="checkbox"]').click().catch(() => {}); await wait(300)
+  // A card with lines of its own shows them inside it, whole, drawn as a small tree, and a tick on one ticks that line.
+  const middle = h.locator('[data-board-card]', { hasText: 'Middlemarch' }).first()
+  const nested = await middle.evaluate((card) => {
+    const body = card.querySelector('[data-card-body]')
+    const tree = body?.querySelector(':scope > ul, :scope > ol')
+    return { ticks: body?.querySelectorAll('input[type="checkbox"]').length ?? 0, link: !!body?.querySelector('a[href*="gutenberg"]'), whole: !!body && body.scrollHeight <= body.clientHeight + 1 && card.scrollHeight <= card.clientHeight + 1 && getComputedStyle(body).maskImage === 'none', line: tree ? parseFloat(getComputedStyle(tree).borderLeftWidth) : 0 }
+  }).catch((error) => String(error))
+  await middle.locator('li', { hasText: 'Book Three' }).locator('label').first().click().catch(() => {}); await wait(400)
+  check('a card with lines under it shows them inside it, whole, as a tree with a line, its link a link, and a tick on one of them ticks that line in the note', nested?.ticks >= 4 && nested.link && nested.whole && nested.line >= 1 && (await ticked('Book Three')) === true, JSON.stringify(nested))
+  await middle.locator('li', { hasText: 'Book Three' }).locator('label').first().click().catch(() => {}); await wait(300)
+  // Folded, a list is a narrow upright strip with its name running down it and its count; a click on it opens it again.
+  await lane('Finished').locator('button[aria-label="Fold Finished"]').click().catch(() => {}); await wait(500)
+  const strip = await h.locator('section[data-lane][data-folded]', { hasText: /finished/i }).first().evaluate((one) => ({ width: Math.round(one.getBoundingClientRect().width), upright: getComputedStyle(one.querySelector('[data-lane-name]')).writingMode, says: one.textContent })).catch((error) => String(error))
+  if (shots) await h.screenshot({ path: `${shots}/board-folded.png` })
+  await h.locator('section[data-lane][data-folded] button[aria-label="Unfold Finished"]').first().click().catch(() => {}); await wait(500)
+  const opened = await h.evaluate(() => [...document.querySelectorAll('section[data-lane]')].map((one) => ({ folded: one.hasAttribute('data-folded'), width: Math.round(one.getBoundingClientRect().width) })))
+  check('a list folded from its chevron becomes a narrow upright strip with its name and count, and a click on it opens it at every list\'s one width', strip?.width <= 44 && /vertical/.test(strip.upright ?? '') && /3/.test(strip.says ?? '') && opened.length >= 3 && opened.every((one) => !one.folded && Math.abs(one.width - opened[0].width) <= 1), JSON.stringify({ strip, opened }))
+  // A long list scrolls inside itself, its heading and its "Add a card" in sight however far it is scrolled.
+  const tall = await lane('To read').evaluate(async (one) => {
+    const cards = one.querySelector('[data-lane-cards]')
+    if (!cards) return 'no scrolling room for the cards'
+    const over = cards.scrollHeight - cards.clientHeight
+    cards.scrollTop = over / 2
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+    const lane = one.getBoundingClientRect(), head = one.querySelector('[data-lane-head]')?.getBoundingClientRect(), add = one.querySelector('[data-add-card]')?.getBoundingClientRect()
+    const seen = (r) => !!r && r.top >= Math.max(0, lane.top) - 1 && r.bottom <= Math.min(innerHeight, lane.bottom) + 1
+    const hit = add && document.elementFromPoint(add.left + add.width / 2, add.top + add.height / 2)?.closest('[data-add-card]')
+    return { over: Math.round(over), scrolled: Math.round(cards.scrollTop), head: seen(head), add: seen(add) && !!hit }
+  }).catch((error) => String(error))
+  if (shots) await h.screenshot({ path: `${shots}/board-tall.png` })
+  check('a list taller than the window scrolls inside itself, with its heading and its “Add a card” in sight while scrolled', tall?.over > 40 && tall.scrolled > 20 && tall.head && tall.add, JSON.stringify(tall))
   await h.keyboard.press('Meta+k'); await wait(500); await h.keyboard.type('Mnemosyne'); await wait(900)
   const memoryRow = h.locator('div[aria-label="Search"] button[data-row]', { hasText: /Mnemosyne.s problem/ }).first()
   const memoryRows = await memoryRow.count()

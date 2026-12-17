@@ -40,7 +40,6 @@ const DONE_CAP = 20
 const laneKey = (key: string): string => `lane:${key}`
 /** What a dragged thing is over, as a column's key: its head, the room under its cards, or a card in it. */
 const keyOfLane = (id: string): string | null => (id.startsWith('lane:') ? id.replace(/^lane:/, '').replace(/:drop$/, '') : null)
-const TINT = 'var(--tt-color-text-gray)'
 /** A note's card or chip, named apart from tasks' (a task's id is never one of these). */
 const NOTE = 'note:'
 /**
@@ -51,7 +50,6 @@ const NOTE = 'note:'
 const LOOSE = 'loose:'
 /** What is carried, by the name its card has in the columns. */
 const cardOf = (id: string): string => (id.startsWith(LOOSE) ? NOTE + id.slice(LOOSE.length) : id)
-const DONE_TINT = 'var(--tt-color-text-green)'
 
 type Lane = { key: string; title: string; section?: TaskSection }
 
@@ -434,7 +432,7 @@ export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: 
 function Column({ lane, sections, folded, onFold, count, here, menu, extra, children }: { lane: Lane; sections: TaskSection[]; folded: boolean; onFold: () => void; count: number; here: boolean; menu?: RowItem[]; extra: RowItem[]; children: React.ReactNode }): React.JSX.Element {
   const [naming, setNaming] = useSectionNaming(lane.section?.id)
   return (
-    <LaneBox id={laneKey(lane.key)} title={lane.title} tint={lane.key === DONE ? DONE_TINT : TINT} count={count} folded={folded} here={here} fixed={!lane.section}
+    <LaneBox id={laneKey(lane.key)} title={lane.title} count={count} folded={folded} here={here} fixed={!lane.section}
       renaming={naming} onFold={onFold} onRename={() => lane.section && setNaming(true)}
       onRenamed={(words) => (setNaming(false), lane.section && renameSection(lane.section, words))}
       menu={lane.section ? sectionMenu(lane.section, sections, () => setNaming(true), [...extra, { label: folded ? 'Unfold' : 'Fold', run: onFold }, 'separator']) : [...extra, ...(menu ?? [])]}>
