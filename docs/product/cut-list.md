@@ -814,6 +814,7 @@ The ranking rule, in one line: points for never used by you (3; used and kept by
 - Fixes so far: 2 commits, 1 read as a fix.
 - Defence: Q3, weak: the 12 Dec rebuild kept both on purpose.
 - Verdict: Fold into "Remove from note" with Undo. Low value.
+- Decided 18 Dec, the owner: "yes: #89 “Remove from note”: when a picture leaves its last note, should its stored file go to the Bin by itself?" Done: one “Remove from note” (and the picture's bin button, and ⌫ on a picked picture); a picture no other note holds goes to the Bin with it, said with one Undo that puts both back. One another note holds, or one kept in Files, stays. A cut is not a removal and bins nothing.
 
 #### 90. Quick capture ⋯ rows that repeat Settings (D3)
 - Where: App.tsx:2701-2715: "Hide buttons", "Vim keys", "Close when you click away", "Show in screen recordings", "Show private titles".
@@ -1040,6 +1041,7 @@ The ranking rule, in one line: points for never used by you (3; used and kept by
 - Fixes so far: 0 commits name it.
 - Defence: Q5. Five formats for one note; "Publish as a website…" makes HTML.
 - Verdict: Cut the two rows.
+- Decided 18 Dec, the owner: "reemove: #117 Export “Save as JSON…” and “Save as HTML…”: HTML repeats “Publish as a website…”. Does anyone need one note as JSON?" Done: the rows went on 15 Dec (d89a9c0dc); the last mention, a comment pointing to "Export as JSON", went on 18 Dec.
 
 #### 118. G U and G + both open Upcoming (D6)
 - Where: lib/shortcuts.ts:80 and :86.

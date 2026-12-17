@@ -401,6 +401,23 @@ export function registerMedia(): void {
     if (binned.length) changed()
     return { binned, stayed }
   })
+  // A picture taken out of a note (lib/media-files.tsx, pictureLeft): out of its last note, its file goes to the Bin by
+  // itself (cut list #89, the owner 18 Dec). `note`: the note it left, whose saved words may hold it until its next save.
+  // Another note holding it, or a file kept in Files on purpose, keeps it where it is.
+  ipcMain.handle('haligtree:media:let-go', (_event, src: unknown, note: unknown) => {
+    const one = String(src ?? '')
+    if (!STORED.test(one)) return { binned: false }
+    const tile = allMedia().find((it) => !it.deck && it.src === one)
+    const others = tile?.uses.filter((use) => use.id !== String(note ?? '')).length ?? 0
+    if (others) return { binned: false, others }
+    const db = database()
+    db.exec(ADDED)
+    db.exec(HOW)
+    if (tile?.how === 'library' || db.prepare("select 1 from media_how where src = ? and how = 'library'").get(one) || db.prepare('select 1 from media_added where src = ? and binned_at is null').get(one)) return { binned: false }
+    toBin(db, tile ?? { src: one, kind: kindByEnd(one), name: '', size: 0 } as Media, new Date().toISOString())
+    changed()
+    return { binned: true }
+  })
   // "Keep in Files", from a note's picture or file and from Files: on, it is a library file and outlives its notes.
   ipcMain.handle('haligtree:media:keep', (_event, src: unknown, on: unknown) => (keepInFiles(String(src), !!on), changed(), true))
   ipcMain.handle('haligtree:media:kept', () => keptFiles())

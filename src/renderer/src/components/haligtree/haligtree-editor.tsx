@@ -378,6 +378,7 @@ import { FirstScreen, longDoc } from "@/components/haligtree/first-screen"
 import { gripOn, installBlockCarry } from '@/lib/block-carry'
 import { markdownOf } from '@/lib/export'
 import { partsOf, type EditorKind } from '@/lib/editor-kinds'
+import { pictureLeft } from "@/lib/media-files"
 
 // A block carried by its grip, in the one look every carry has (lib/block-carry.tsx, components/haligtree/carry.tsx).
 installBlockCarry()
@@ -1682,6 +1683,19 @@ function Surface({
               renderHTML: ({ mono }) => (mono ? { "data-mono": "" } : {}),
             },
           }
+        },
+        // ⌫ on a picture picked takes it out as "Remove from note" does: said, with Undo, and its file to the Bin when no
+        // other note holds it (cut list #89). A cut is in the hand, not let go, and keeps its file where it is.
+        addKeyboardShortcuts() {
+          const away = (): boolean => {
+            const { selection } = this.editor.state
+            const src = selection instanceof NodeSelection && selection.node.type.name === this.name ? String(selection.node.attrs.src ?? "") : ""
+            if (!this.editor.isEditable || !/^(haligtree|mindflow):\/\/assets\//.test(src)) return false
+            if (!this.editor.commands.deleteSelection()) return false
+            void pictureLeft(this.editor, src)
+            return true
+          }
+          return { Backspace: away, Delete: away }
         },
         // A <figcaption> with a picture beside it is that picture's caption
         // (see Caption), so it is not read a second time as a line of text.

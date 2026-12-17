@@ -89,8 +89,8 @@ export const ExcalidrawDiagram = Node.create({
   /**
    * A marker. A canvas has no markdown, and the alternative is the scene's
    * JSON inline, which is megabytes of noise in a file meant to be read.
-   * Export as JSON to keep the drawing itself; this is so a reader can see
-   * that something was here rather than a silent gap.
+   * This is so a reader can see that something was here rather than a
+   * silent gap.
    */
   renderMarkdown: (node) => captioned('*(drawing)*', node),
 
