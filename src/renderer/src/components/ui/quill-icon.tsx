@@ -5,8 +5,10 @@ import { motion } from "motion/react";
 import { useBeat } from "./beat";
 
 /**
- * Writing's quill (the owner, 18 Dec: "icon like that for writing page", a feather pen drawn in one bold outline).
- * The shape is lucide's Feather (ISC); pointed at, the quill dips and writes a short stroke of ink under its nib.
+ * Writing's quill, drawn for the app (the owner, 18 Dec: "icon like that for writing page", then "replicate it, its
+ * just an svg"): a long vane like a leaf, its upper edge sweeping to a point at the top right, one notch cut in its
+ * lower edge, the shaft running through it and out as a short tail at the bottom left. Pointed at, the quill dips
+ * and writes a short stroke of ink under its nib.
  */
 const QuillIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
   ({ size = 24, color = "currentColor", strokeWidth = 2, className = "" }, ref) => {
@@ -42,9 +44,9 @@ const QuillIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
         onHoverEnd={stop}
       >
         <motion.g className="quill" style={{ transformOrigin: "2px 22px" }}>
-          <path d="M14.086 18.412A2 2 0 0112.67 19H5v-7.672a2 2 0 01.586-1.414L11.75 3.75a6 6 0 118.49 8.49z" />
-          <path d="M16 8 2 22" />
-          <path d="M17.488 15H9" />
+          <path d="M4.5 16C4.8 11 7.5 6 11.3 3.6 14.5 2.2 18 2 22 2 21 4.6 20.3 6.3 19.4 7.6L16.5 8.1 17.4 10.4C13.8 13.8 9.5 15.6 4.5 16Z" />
+          <path d="M12.7 8.4Q8.5 10.8 5.6 14.6" />
+          <path d="M4.5 16Q3 18.5 2 22" />
         </motion.g>
         <motion.path className="quill-ink" d="M3 22.5h5" initial={{ pathLength: 0, opacity: 0 }} />
       </motion.svg>

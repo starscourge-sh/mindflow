@@ -74,7 +74,7 @@ export const ArrowRight = /* @__PURE__ */ alive(ArrowNarrowRightIconDrawing)
 export const ArrowUp = /* @__PURE__ */ alive(ArrowNarrowUpIconDrawing)
 export const ArrowUpRight = /* @__PURE__ */ alive(ExternalLinkIconDrawing)
 export const FileText = /* @__PURE__ */ alive(FileDescriptionIconDrawing)
-/** Writing's own mark: a quill (the owner, 18 Dec). A page in Writing keeps FileText. */
+/** Writing's own mark: a quill drawn for the app (quill-icon.tsx; the owner, 18 Dec). A page in Writing keeps FileText. */
 export const Quill = /* @__PURE__ */ alive(QuillIconDrawing)
 export const BarChart3 = /* @__PURE__ */ alive(ChartBarIconDrawing)
 export const Bell = /* @__PURE__ */ alive(FilledBellIconDrawing)
