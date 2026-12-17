@@ -287,6 +287,30 @@ try {
     await h.keyboard.press('Escape'); await h.mouse.up(); await wait(400)
   }
 
+  // The owner, 17 Dec ("the indication comes up but somes times as soon as i let go, nothing happens"): a row of two, a
+  // column carried by its grip to its neighbour's far side, the card saying "Move here, 2 side by side", and let go
+  // there. The two change places, as the card said, every time: three carries back and forth with the real mouse.
+  await fresh('A pair to swap.')
+  await slash('columns'); await type('Left words')
+  await h.locator(`${sel} .mf-columns .mf-column`).nth(1).click(); await wait(200); await type('Right words'); await h.mouse.move(2, 2); await wait(400)
+  const order = () => h.evaluate((sel) => [...document.querySelectorAll(`${sel} .mf-columns .mf-column`)].map((one) => one.textContent.trim()), sel)
+  const swaps = []
+  for (let round = 0; round < 3; round++) {
+    const was = await order()
+    const pair = h.locator(`${sel} .mf-columns .mf-column`)
+    const [one, two] = [await pair.nth(0).boundingBox(), await pair.nth(1).boundingBox()]
+    await h.mouse.move(one.x + one.width / 2, one.y + one.height / 2, { steps: 4 }); await wait(250)
+    const grip = await h.locator('.mf-column-grip:not([hidden])').boundingBox().catch(() => null)
+    if (!grip) { swaps.push({ round, grip: null }); break }
+    await h.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2, { steps: 3 }); await h.mouse.down()
+    await h.mouse.move(two.x + two.width * 0.85, two.y + two.height / 2, { steps: 12 }); await wait(200)
+    const said = await h.evaluate(() => document.querySelector('[data-carried-card]')?.textContent ?? '')
+    const upright = await h.evaluate(() => !!document.querySelector('[data-drop-line^="beside:right"]'))
+    await h.mouse.up(); await wait(500)
+    swaps.push({ round, said, upright, was, now: await order() })
+  }
+  check('a row of two: a column carried by its grip to its neighbour’s far side says “Move here, 2 side by side”, and let go there the two change places, three times running', swaps.length === 3 && swaps.every((one) => one.upright && /Move here, (2|two) side by side/.test(one.said) && one.now?.join('|') === [...one.was].reverse().join('|')), JSON.stringify(swaps))
+
   // Researcher.
   await fresh('Sources.')
   await slash('embed a note'); await type('Why Rome'); await wait(700); await h.keyboard.press('Enter'); await wait(800)
