@@ -306,7 +306,8 @@ const SWATCHES = ['red', 'orange', 'yellow', 'green', 'blue', 'purple', 'gray']
  * calendar it is on, Cut, Copy and Duplicate, then Delete.
  */
 function eventMenu(one: Shown, { open, onOpen, calendars = [] }: { open: () => void; onOpen?: (type: string, id: string) => void; calendars?: { id: string; name: string; color: string }[] }): RowItem[] {
-  if (one.readOnly) return [{ label: 'Open', keys: '↵', run: open }, 'separator', { label: one.calendarId.startsWith('mac:') ? 'Mac calendar, read only' : 'A focus session, read only', icon: <Ban />, run: () => chime('nope') }]
+  // Why there is nothing more, said quietly over its one line: a line that only chimed offered what it then refused.
+  if (one.readOnly) return [{ heading: one.calendarId.startsWith('mac:') ? 'Mac calendar, read only' : 'A focus session, read only' }, { label: 'Open', keys: '↵', run: open }]
   return [
     { swatches: SWATCHES.map((color) => ({ color: inkOf(color), label: color, on: one.ink === color, run: () => void changeOne(one, { ink: one.ink === color ? null : color }, one.ink === color ? 'Back to its calendar’s colour' : `Coloured ${color}`) })) },
     'separator',

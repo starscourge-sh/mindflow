@@ -491,6 +491,42 @@ try {
   check('…and High there makes all three High', levels.length === 3 && levels.every((one) => one === 2), JSON.stringify(after.map((t) => ({ p: t.priority, status: t.status, step: !!t.stepOf, light: t.light, held: !!t.heldAt, title: t.title.slice(0, 20) }))))
   await h.keyboard.press('Escape'); await h.waitForTimeout(300)
   }
+  {
+  // An everyday user ticks a task off by its menu, then right-clicks it, done: no group of one line under a name, and no
+  // line that opens a list of one (the owner, 17 Dec: a done task's "Move to…" held only "Move to project…", its "Do"
+  // only "Not done").
+  await h.evaluate(() => document.activeElement?.blur?.())
+  // The three picked above let go first, as a person presses Esc: the menu is then the one task's.
+  await h.keyboard.press('Escape'); await h.waitForTimeout(300)
+  await h.locator('[role=menu]').first().waitFor({ state: 'detached', timeout: 3000 }).catch(() => {})
+  // One that does not repeat: a repeating one ticked off moves on to its next day instead.
+  const plain = new Set((await s.v('tasks')).filter((t) => t.status === 'open' && !t.recurrence && !t.stepOf).map((t) => t.id))
+  const ticked = (await h.locator('[data-task-row]:not([data-set-aside]):not([data-subtask-of]):not([data-done-today]) button[data-row][data-id]').evaluateAll((all) => all.map((one) => one.dataset.id))).find((id) => plain.has(id)) ?? null
+  const open = h.locator(`[data-task-row] button[data-row][data-id="${ticked}"]`).first()
+  await open.click({ button: 'right', position: { x: 60, y: 10 } }).catch(() => {})
+  await h.getByRole('menuitem', { name: /^Mark it done/ }).first().click().catch(() => {}); await h.waitForTimeout(900)
+  await h.locator(`[data-task-row][data-done-today] button[data-row][data-id="${ticked}"]`).first().click({ button: 'right', position: { x: 60, y: 10 } }).catch(() => {})
+  await h.waitForSelector('[role=menu] [role=menuitem]', { timeout: 5000 }).catch(() => {}); await h.waitForTimeout(200)
+  const shape = await h.evaluate(() => {
+    const menu = document.querySelector('[role=menu]')
+    const rows = (inside) => [...inside.querySelectorAll('[role=menuitem], [role=group][aria-label]:not([data-menu-group])')].filter((one) => one.closest('[role=menu]') === menu).length
+    return {
+      lines: menu ? [...menu.querySelectorAll('[role=menuitem]')].map((one) => (one.querySelector('[data-menu-hint]')?.previousSibling?.textContent ?? one.textContent).trim()) : [],
+      named: menu ? [...menu.querySelectorAll('[data-menu-group]')].filter((one) => one.querySelector(':scope > [data-menu-island-label]')?.getClientRects().length).map((one) => ({ name: one.dataset.menuGroup, rows: rows(one) })) : [],
+      subs: menu ? [...menu.querySelectorAll('[data-slot=context-menu-sub-trigger]')].map((one) => one.textContent.trim()) : []
+    }
+  })
+  // Each line that opens more, pointed at: what it opens holds two lines or more.
+  const lonely = []
+  for (const name of shape.subs.slice(0, 8)) {
+    await h.locator('[role=menu] [data-slot=context-menu-sub-trigger]', { hasText: name }).first().hover().catch(() => {}); await h.waitForTimeout(350)
+    const inside = await h.evaluate(() => { const sub = [...document.querySelectorAll('[data-slot=context-menu-sub-content]')].at(-1); return sub ? sub.querySelectorAll('[role=menuitem], [role=menuitemradio], [data-slot=context-menu-sub-trigger]').length : -1 })
+    if (inside >= 0 && inside < 2) lonely.push(`${name}: ${inside}`)
+  }
+  check('a done task, right-clicked: "Not done" there, no named group of one line, no line opening a list of one',
+    !!ticked && shape.lines.some((one) => /^Not done/.test(one)) && shape.named.every((one) => one.rows > 1) && !lonely.length, JSON.stringify({ ticked, shape, lonely }))
+  await h.keyboard.press('Escape'); await h.waitForTimeout(150); await h.keyboard.press('Escape'); await h.waitForTimeout(300)
+  }
   // The carried-over card: "Pick a date" opens a small calendar in place, the task stays shut; "Tomorrow" in it moves it.
   await h.getByRole('tab', { name: 'Today' }).first().click(); await h.waitForTimeout(900)
   const card = h.locator('[data-task-ask="carried"]').first()

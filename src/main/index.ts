@@ -5670,7 +5670,10 @@ function updateTray(): void {
         { label: `Open ${quoted(gathering.title, 34)}`, click: () => sendHome('capture', gathering.id, undefined, 'window') },
         { label: 'Stop collecting', accelerator: chordFor('⌃⌥⌘C'), click: () => void stopCollect() }
       ] : [{ label: 'Collect what I copy', sublabel: 'Everything you copy goes into a new note, until you stop', accelerator: chordFor('⌃⌥⌘C'), click: () => void startCollect() }]),
-      { label: `Open ${APP_NAME}`, accelerator: chordFor('⌘.'), click: () => toggleWindow() },
+      // The main window, as its name says; ⌘. is quick capture, said by its own name as the Dock's menu says it (it read
+      // “Open Haligtree” and opened quick capture, the owner, 17 Dec).
+      { label: `Open ${APP_NAME}`, click: openHome },
+      { label: 'Quick capture', accelerator: chordFor('⌘.'), click: () => toggleWindow() },
       // A note apart from quick capture, as the File menu, the Dock and ⌥⌘. have it.
       { label: 'New note in a small window', accelerator: chordFor('⌥⌘.'), click: () => smallWindows?.open(null) },
       { label: 'Close the day…', click: () => inHome('haligtree:close-day') },

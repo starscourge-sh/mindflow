@@ -512,7 +512,8 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
       {notes.length > 1 && <DropdownMenuItem onSelect={makeOne}><ListTodo />Make one task</DropdownMenuItem>}
       <DropdownMenuItem onSelect={() => void archive('captures', notes, !archived).then(() => setChosen([]))}><Archive />{archived ? 'Unarchive' : 'Archive'}</DropdownMenuItem>
       <DropdownMenuItem onSelect={tagEach}><Tag />Add a tag…</DropdownMenuItem>
-      <DropdownMenuItem onSelect={() => void highlightsToGems(notes).then(() => setChosen([]))}><Gem />Each quoted passage a gem</DropdownMenuItem>
+      {/* Only where a picked note has a quoted passage: offered on every note, it said no on most of them. */}
+      {notes.some((id) => !!all.find((one) => one.id === id)?.quoted) && <DropdownMenuItem onSelect={() => void highlightsToGems(notes).then(() => setChosen([]))}><Gem />Each quoted passage a gem</DropdownMenuItem>}
       <DropdownMenuItem onSelect={() => void enqueue(notes, false)}><ListPlus />Add to the queue</DropdownMenuItem>
       <DropdownMenuItem onSelect={() => void enqueue(notes, true)}><ListStart />Read them next</DropdownMenuItem>
       <DropdownMenuItem onSelect={() => askBook('copy', { refs: notes.map((id) => ({ table: 'captures' as const, id })) })}><Copy />Copy to book…</DropdownMenuItem>
@@ -689,7 +690,8 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
                   {notes.length === 1 ? 'Make it a task' : `Make ${num(notes.length)} tasks`}
                 </Act>
               )}
-              {notes.length > 0 && <Act icon={CheckCheck} label="Done with it" tip="Done with them, and out of the Inbox" keys="R" onSelect={() => exitPicked('resolved')}>Resolve</Act>}
+              {/* Only with a picked note still in the Inbox: one already out has nothing to resolve. */}
+              {inbox.length > 0 && <Act icon={CheckCheck} label="Done with it" tip="Done with them, and out of the Inbox" keys="R" onSelect={() => exitPicked('resolved')}>Resolve</Act>}
               <Act icon={Trash2} label="Move to the Bin" tip={`Into the Bin, where ${chosen.length === 1 ? 'it' : 'they'} can come back`} keys="⌫" onSelect={() => toBin(chosen)} />
               {/* A note's actions take the notes picked; the tasks among them are left as they are. */}
               {notes.length > 0 && (

@@ -592,11 +592,31 @@ try {
     const counted = { 'Add to Favorites': 'Add 2 to Favorites', 'Remove from Favorites': 'Remove 2 from Favorites', 'Add a tag…': 'Add a tag to 2…', 'Make it private': 'Make 2 private', 'Make it not private': 'Make 2 not private', Archive: 'Archive 2', Unarchive: 'Unarchive 2' }
     const want = alone.keep.filter((one) => !/^Change kind/.test(one)).map((one) => counted[one.replace(/Kept, out of sight|Back in sight/, '').trim()] ?? one)
     const got = both.keep.map((one) => one.replace(/Kept, out of sight|Back in sight/, '').trim())
+    // Elsewhere and Share hold mostly one note's own lines: for two, what is left of each can be one line, which then
+    // stands without its name (lib/menu-fold.ts), so they are left out of the comparison.
+    const named = (list) => list.filter((one) => one !== 'Elsewhere' && one !== 'Share')
     check('Inbox: two notes picked and right-clicked, the same islands and Keep lines as one note\'s, in the same order, with the count',
-      two.length === 2 && alone.keep.length >= 4 && JSON.stringify(both.islands.filter((one) => one !== 'Elsewhere')) === JSON.stringify(alone.islands.filter((one) => one !== 'Elsewhere')) && JSON.stringify(got) === JSON.stringify(want), JSON.stringify({ alone, both, want }))
+      two.length === 2 && alone.keep.length >= 4 && JSON.stringify(named(both.islands)) === JSON.stringify(named(alone.islands)) && JSON.stringify(got) === JSON.stringify(want), JSON.stringify({ alone, both, want }))
     // "Open" said once: its own row on top, never again as the heading over "Open in…" (13 Dec frames).
     check('Inbox: one note\'s menu says "Open" once, its row, with no "Open" heading under it', alone.open && !alone.islands.includes('Open'), JSON.stringify(alone.islands))
     await h.keyboard.press('Escape'); await h.waitForTimeout(300)
+    // A note with no quoted passage, right-clicked: its “Turn it into” has no “Each quoted passage a gem”, which said no
+    // on such a note (the owner, 17 Dec: rows that make no sense).
+    for (const id of two) await at(id).click({ modifiers: ['Meta'], position: { x: 30, y: 10 } })
+    await h.keyboard.press('Escape'); await h.waitForTimeout(300)
+    const listedIds = (await readAt(h, I, '[data-row][data-id]')).rows.slice(0, 12)
+    let bare = null
+    for (const id of listedIds) {
+      const body = await h.evaluate((one) => window.api.captures.get(one).then((each) => JSON.stringify(each?.body ?? null)), id)
+      if (!body.includes('"blockquote"')) { bare = id; break }
+    }
+    await at(bare).click({ button: 'right', position: { x: 30, y: 10 } }).catch(() => {})
+    await h.waitForSelector('[role=menu] [role=menuitem]', { timeout: 5000 }).catch(() => {}); await h.waitForTimeout(200)
+    await h.locator('[role=menu] [data-slot=context-menu-sub-trigger]', { hasText: 'Turn it into' }).first().hover().catch(() => {}); await h.waitForTimeout(400)
+    const offered = await h.evaluate(() => [...document.querySelectorAll('[role=menu] [role=menuitem]')].map((one) => one.textContent.trim()))
+    check('Inbox: a note with no quoted passage, right-clicked, offers no “Each quoted passage a gem”',
+      !!bare && offered.some((one) => /^Make it a task|^Make it a quote|^Study it/.test(one)) && !offered.some((one) => /^Each quoted passage a gem/.test(one)), JSON.stringify({ bare, offered }))
+    await h.keyboard.press('Escape'); await h.waitForTimeout(150); await h.keyboard.press('Escape'); await h.waitForTimeout(300)
   }
   // Grouped by kind, each kind shows a few: one ⌘A still picks the whole Inbox, those behind “Show N more” too.
   const waiting = (await h.evaluate(() => window.api.captures.list())).filter((one) => one.status === 'open' && !one.archivedAt).length

@@ -326,7 +326,8 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after
           // the Inbox, its details then asking who said it or what it means, as a kind's own lines are offered.
           one && capture.kind !== 'quote' && { label: 'Make it a quote', hint: 'Someone’s words, kept exact', run: () => void changeKind('captures', capture.id, capture.kind, 'quote') },
           one && capture.kind !== 'word' && { label: 'Make it a term', hint: 'A word to learn, with its meaning', run: () => void changeKind('captures', capture.id, capture.kind, 'word') },
-          !terms && { label: 'Each quoted passage a gem', hint: 'Linked back to where it came from', run: then(() => highlightsToGems(ids)) }
+          // Only where a picked note has a quoted passage: offered on every note, it said no on most of them.
+          !terms && all.some((each) => !!each.quoted) && { label: 'Each quoted passage a gem', hint: 'Linked back to where it came from', run: then(() => highlightsToGems(ids)) }
         ] },
         // Filing is dealing with it too: out of the Inbox, into a place (Folders' one picker, lib/folders.ts).
         folder,

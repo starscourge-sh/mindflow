@@ -4,6 +4,7 @@ import { Children, useRef, useState, type ReactElement, type ReactNode } from 'r
 
 import { ISLAND, refuse, toast, Tip } from './ui'
 import { cn } from '@/lib/cn'
+import { fold } from '@/lib/menu-fold'
 import { chime } from '@/lib/sound'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuShortcut, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { keyFor } from '@/lib/keys'
@@ -34,7 +35,9 @@ export function MenuIsland({ title, said = true, children }: { title: string; sa
   if (!Children.toArray(children).length) return null
   return (
     // A line that draws nothing (a component with no lines here) leaves its body empty: the island hides itself then.
-    <div role="group" aria-label={title} data-menu-group={title} className="mt-1.5 first:mt-0 has-[[data-island-body]:empty]:hidden">
+    // One line alone in it (whatever menu drew it, the block menu's “Open” too) stands without the name: never a named
+    // group of one line. A row of picks keeps it, the name saying what they are.
+    <div role="group" aria-label={title} data-menu-group={title} className="mt-1.5 first:mt-0 has-[[data-island-body]:empty]:hidden [&:has(>[data-island-body]>:only-child:not([role=group]))>[data-menu-island-label]]:hidden">
       {said && <div data-menu-island-label className="px-2 pt-0.5 pb-1 text-meta font-semibold text-muted-foreground select-none">{title}</div>}
       <div data-island-body className={cn(ISLAND, 'divide-y-0 rounded-sm p-0.5')}>{children}</div>
     </div>
@@ -43,7 +46,7 @@ export function MenuIsland({ title, said = true, children }: { title: string; sa
 
 export type RowItem = MenuItem | { label: string; items: RowItem[]; icon?: ReactNode } | { heading: string }
   /** Lines that belong together in a labelled rounded island, as a page's “…” menu and the list's Sort and View menu group theirs (a task's menu: When, Do, Open, Move, Share). */
-  | { island: string; rows: RowItem[] }
+  | { island: string; rows: RowItem[]; /** False: drawn without its name (a group left with one line, lib/menu-fold.ts). */ said?: boolean }
   /** A line that opens a small tool beside it (a calendar to pick a card's day): it closes the menu itself once used. */
   | { label: string; panel: ReactNode; icon?: ReactNode }
   /** A row of colour swatches, the one in use ticked (an event's colour). Or a row of quick picks, each its icon
@@ -58,15 +61,17 @@ export type Shown = Exclude<RowItem, false | null | undefined>
  * list, and every menu leaves out a line that cannot run where it was opened,
  * so nothing is offered that then says no. Nested lines are held to it too.
  */
-export const fits = (items: RowItem[], list = false): RowItem[] =>
+export const fits = (items: RowItem[], list = false): RowItem[] => fold(keep(items, list))
+/** What fits, before the groups left with one line are folded (lib/menu-fold.ts). */
+const keep = (items: RowItem[], list: boolean): RowItem[] =>
   items.flatMap((item): RowItem[] => {
     if (!item || item === 'separator') return [item]
     if ('island' in item) {
-      const inner = fits(item.rows, list)
+      const inner = keep(item.rows, list)
       return inner.some((one) => one && one !== 'separator') ? [{ ...item, rows: inner }] : []
     }
     if ('items' in item) {
-      const inner = fits(item.items, list)
+      const inner = keep(item.items, list)
       return inner.some((one) => one && one !== 'separator') ? [{ ...item, items: inner }] : []
     }
     if (!('run' in item)) return [item]
@@ -97,7 +102,8 @@ const NESTS: [string, RegExp][] = [
   // new tab" stood in four places down one menu).
   [OPEN_IN, new RegExp(`^(${WAYS_TO_OPEN.join('|')})$`, 'i')],
   ['Queue', /^(add to queue|read next)$/i],
-  ['Copy', /^copy\b/i]
+  // Its copies (Copy link, Copy text), never plain “Copy” itself (⌘C): folded in, it was the first line of a “Copy” that opened beside it (a calendar event's menu).
+  ['Copy', /^copy\s/i]
 ]
 const labelOf = (item: RowItem): string => (item && item !== 'separator' && 'run' in item ? item.label : '')
 export function nest(items: RowItem[]): RowItem[] {
@@ -201,7 +207,7 @@ export const lines =(items: Shown[]): React.ReactNode =>
         ))}
       </div>
     ) : 'island' in item ? (
-      <MenuIsland key={`island-${item.island}`} title={item.island}>{lines(item.rows.filter(Boolean) as Shown[])}</MenuIsland>
+      <MenuIsland key={`island-${item.island}`} title={item.island} said={item.said !== false}>{lines(item.rows.filter(Boolean) as Shown[])}</MenuIsland>
     ) : 'heading' in item ? (
       <ContextMenuLabel key={`heading-${item.heading}`}>{item.heading}</ContextMenuLabel>
     ) : 'panel' in item ? (
@@ -292,8 +298,9 @@ export function RowMenu({ items, writes, list = false, onOpenChange, children }:
       : []
     const mark = (list: RowItem[]): RowItem[] => list.map((item) => (item && item !== 'separator' && 'run' in item ? { ...item, run: () => ((after.current = 'stay'), item.run()) } : item && item !== 'separator' && 'items' in item ? { ...item, items: mark(item.items) } : item))
     const mine = own(writing?.field ?? null)
-    // The edit lines after the nesting: their Copy is the words', never folded in with the row's copies.
-    const shown = [...nest(writes ? mark(mine) : mine), ...edits].filter(Boolean) as Shown[]
+    // The edit lines after the nesting: their Copy is the words', never folded in with the row's copies. Folded again
+    // after it: two copies nested into one “Copy” line can leave their island with that one line.
+    const shown = [...fold(nest(writes ? mark(mine) : mine)), ...edits].filter(Boolean) as Shown[]
     built.current = { shown, drawn: lines(shown) }
   }
   // Nothing to offer: the row's own right click, not an empty menu. Lines handed over as a list are asked without
@@ -409,10 +416,10 @@ export async function stickyMenu(items: RowItem[], point?: { x: number; y: numbe
   const islands = (list: RowItem[]): Shown[] => tidy(list.flatMap((one): Shown[] => {
     if (!one || one === 'separator' || !('island' in one)) return one ? [one] : []
     const rows = shown(one.rows).filter((row) => row !== 'separator')
-    return rows.length ? ['separator', { heading: one.island }, ...rows] : []
+    return rows.length ? ['separator', ...(one.said === false ? [] : [{ heading: one.island }]), ...rows] : []
   }))
   const lines = (list: Shown[]): unknown[] => list.map((one) => (one === 'separator' ? { separator: true } : 'heading' in one ? { heading: one.heading } : 'items' in one ? { label: one.label, submenu: lines(shown(one.items)) } : 'run' in one ? { label: one.label, keys: one.keys, danger: one.danger } : { label: '' }))
-  const top = islands(nest(dangerLast(fits(items, list))))
+  const top = islands(fold(nest(dangerLast(fits(items, list)))))
   const path = await window.api.stickyMenu(lines(top), point)
   if (!path) return
   let at: Shown | undefined = top[path[0]]

@@ -788,10 +788,17 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   }
   const entry = (one: Line | Nest, hinted = false): React.ReactNode => ('items' in one ? nest(one.label, shown(one.items)) : line(one, hinted))
   // An island of lines, named over it when its name helps; nothing drawn when nothing is in it.
-  const island = (name: string, said: boolean, children: React.ReactNode[]): React.ReactNode => {
-    const real = children.filter(Boolean)
-    return real.length > 0 && <MenuIsland key={name} title={name} said={said}>{real}</MenuIsland>
-  }
+  type Group = { name: string; said: boolean; rows: React.ReactNode[] }
+  const island = (name: string, said: boolean, children: React.ReactNode[]): Group => ({ name, said, rows: children.filter(Boolean) })
+  // Never a named group of one line (lib/menu-fold.ts, as every row menu folds them): one line alone loses the name and
+  // joins the nameless group above it, or stands nameless where there is none.
+  const grouped = (groups: Group[]): React.ReactNode[] =>
+    groups.filter((one) => one.rows.length > 0).reduce<Group[]>((out, one) => {
+      const last = out[out.length - 1]
+      if (one.rows.length === 1 && last && !last.said) last.rows = [...last.rows, ...one.rows]
+      else out.push(one.rows.length === 1 ? { ...one, said: false } : one)
+      return out
+    }, []).map((one) => <MenuIsland key={one.name} title={one.name} said={one.said}>{one.rows}</MenuIsland>)
   // “Show with times”: offered only on a note whose recordings have their words under them (lib/transcribe.ts), read as
   // the menu opens; on, each paragraph of those words is led by when it was said. Kept with the note, never an Undo step.
   const [timed, setTimed] = useState<{ on: boolean } | null>(null)
@@ -897,34 +904,37 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
               </Tip>
               <DropdownMenuContent align="end" className="w-64">
                 {ownTable && <WidthRow width={pane?.width ?? looks.width ?? width} pick={(next) => (pane ? pane.set(next) : setNoteWidth(ownTable, String(versions.id), looks.width, next))} />}
-                {island('This note', false, rest.map((one) => entry(one)))}
-                {island(deals.some((one) => /^(Back to the Inbox|Open it again)$/.test(one.label)) ? 'Where it went' : 'Deal with it', true, deals.map((one) => entry(one)))}
-                {island('Open and look', false, [
+                {grouped([
+                island('This note', false, rest.map((one) => entry(one))),
+                island(deals.some((one) => /^(Back to the Inbox|Open it again)$/.test(one.label)) ? 'Where it went' : 'Deal with it', true, deals.map((one) => entry(one))),
+                island('Open and look', false, [
                   ...finds.map((one) => entry(one)),
                   nest('Open in…', opens),
                   // The queue's two rows sit in Read's own list, apart by a line: a list inside a list inside the menu
                   // was gone before the pointer reached it (the owner's call, 13 Dec).
                   nest('Read', [...readLines, ...queue.flatMap((one): (Line | Nest | 'separator')[] => ['separator', ...('items' in one ? shown(one.items) : [one])])]),
                   nest('Look', lookLines, lookExtra)
-                ])}
-                {island('Keep', true, [
+                ]),
+                island('Keep', true, [
                   onPin && line({ label: pinned ? 'Remove from Favorites' : 'Add to Favorites', run: onPin }),
                   ...keeps.map((one) => entry(one))
-                ])}
-                {island('Edit', true, [
+                ]),
+                island('Edit', true, [
                   ...changes.map((one) => entry(one)),
                   line({ label: 'Version history', run: open }),
                   /* Drafted from the note's own words, kept or dropped where its Details open (note-questions.tsx); ⌘K has it too. */
                   type === 'capture' && <DropdownMenuItem key="questions" data-make-questions onSelect={() => makeQuestions(inPane ?? '')}>Make cards from this note</DropdownMenuItem>
-                ])}
-                {/* Taking it elsewhere: its link with the rest of its copies, then another book, rare, last before the Bin. */}
-                {island('Share', true, [
+                ]),
+                // Taking it elsewhere: its link with the rest of its copies, then another book, rare, last before the Bin.
+                island('Share', true, [
                   ...(exported.length
                     ? exported.map((one) => ('items' in one ? nest(one.label, tidy([...(copyLine ? [copyLine] : []), ...shown(one.items), 'separator', ...files])) : entry(one)))
                     : [nest('Export', tidy([...(copyLine ? [copyLine] : []), 'separator', ...files]))]),
                   ...books.map((one) => entry(one))
+                ])
                 ])}
-                {island('Bin', false, binned.map((one) => entry(one)))}
+                {/* The Bin alone at the foot, never folded into a group above. */}
+                {grouped([island('Bin', false, binned.map((one) => entry(one)))])}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>

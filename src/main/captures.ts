@@ -87,6 +87,8 @@ export interface CaptureMeta {
   fields?: string | null
   /** A Word is a lookup: 'asked' until its answer is written, then 'answered'; null for other kinds. */
   lookup?: 'asked' | 'answered' | null
+  /** 1 when its words hold a quoted passage (a saved page's highlights): what “Each quoted passage a gem” needs. */
+  quoted?: number
 }
 
 export interface Capture extends CaptureMeta {
