@@ -224,7 +224,7 @@ const lineThrough = (points: Point[]): ((f: number) => { x: number; y: number; y
 export type Run = { mode: 'out' | 'in'; from: Point; via: Point[]; to: Point; em: number; /** Landed before: simply there. */ landed?: boolean }
 export const RUN_SECONDS = { out: 6, in: 3.8 } as const
 /** How large the plane is beside its card in the air and at rest, and how it lies there. */
-const FLOWN = 0.4
+export const FLOWN = 0.4
 const lerp = (a: number, b: number, k: number): number => a + (b - a) * k
 
 /**

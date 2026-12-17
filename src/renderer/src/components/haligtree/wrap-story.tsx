@@ -1,5 +1,5 @@
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
+import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { AnimatePresence, motion, type Transition } from 'motion/react'
 import { createPortal } from 'react-dom'
 import { chime } from '@/lib/sound'
 import { EASE, still } from '@/lib/motion'
@@ -39,7 +39,7 @@ import { pictureOfElement } from '@/lib/offscreen-picture'
 import { pictureName } from '@/lib/picture-name'
 import { useCornerDock } from '@/lib/layer-watch'
 import { WrapStamp, WrapTicket } from './wrap-stamp'
-import { CARD_SHADOW, H as CARD_H, PlaneRun, PostcardFace, RUN_SECONDS, W as CARD_W, type Run } from './postcard'
+import { CARD_SHADOW, FLOWN, H as CARD_H, PlaneRun, PostcardFace, RUN_SECONDS, W as CARD_W, type Run } from './postcard'
 import { DayLeaf, Press, Slip } from './digest-form'
 import { Postmark } from './memory-postcard'
 import { MOOD_INK, MOOD_WORD, type Mood } from './mood'
@@ -707,19 +707,96 @@ export const arrivesOn = (f: Pick<Facts, 'period' | 'to'>): string => {
 
 /** What was sent from each digest this session, so turning back to its page shows the card sent, never a blank one. */
 const sentFrom = new Map<string, { id: string; body: string; at: string }>()
-/** Landed before this page was opened: the plane as it came to rest, the way it had come in. */
+/**
+ * Where the plane comes to rest from the day's point on the line: on the paper just short of it, its nose half a card's
+ * em from where the pin goes in (`em` is the card's).
+ */
+const RESTS = (em: number): [number, number] => [-((CARD_W / 2) * FLOWN + 0.5) * em, -0.9 * em]
+/** Landed before this page was opened: the plane as it came to rest, the way it had come in, along the line. */
 const LANDED = (card: HTMLElement | null): Run => {
   const em = card ? parseFloat(getComputedStyle(card).fontSize) : 14
-  return { mode: 'out', from: [-em * 12, -em * 5], via: [], to: [0, 0], em, landed: true }
+  const [x, y] = RESTS(em)
+  return { mode: 'out', from: [x - em * 12, y - em * 0.6], via: [], to: [x, y], em, landed: true }
+}
+
+/** One pin's drawing, in its own units: the needle's tip is 0,0, where it goes into the paper; 1 unit is this many em. */
+const PIN_U = 0.06
+/** It leans this far from upright, toward the top right, away from the plane resting short of it. */
+const PIN_LEAN = 24
+/** The head's middle, from the tip, as it stands pushed home; and how far the press takes it down the needle. */
+const PIN_HEAD = [25 * Math.sin((PIN_LEAN * Math.PI) / 180), -25 * Math.cos((PIN_LEAN * Math.PI) / 180)] as const
+const PIN_PRESS = 2.4
+/** Along the needle, toward the tip, `by` units. */
+const toTip = (by: number): [number, number] => [-Math.sin((PIN_LEAN * Math.PI) / 180) * by, Math.cos((PIN_LEAN * Math.PI) / 180) * by]
+
+/**
+ * A map pin in the paper, drawn while looking at one (the owner, 17 Dec: "make sure the pin looks more realistic than the
+ * last one"; the last was a flat red map marker): a glass-bead head lit from the top left as the page is, with its bright
+ * spot, a darker rim and a little warm light thrown back up from the paper; a short steel needle going in at a lean; and
+ * its shadow on the paper, the needle's from the tip out to the head's soft round one, down and to the right as the
+ * plane's falls. It comes down from above, larger and its shadow wide and soft, meets the paper, and is pushed in with a
+ * small press: the head goes down the needle and its shadow draws in under it. `still`: simply in.
+ */
+function LetterPin({ day, at, still: calm }: { day: string; at: string; still: boolean }): React.JSX.Element {
+  const raw = useId().replace(/[^a-zA-Z0-9]/g, '')
+  const id = (name: string): string => `pin-${raw}-${name}`
+  const box = { position: 'absolute', left: `${-14 * PIN_U}em`, top: `${-36 * PIN_U}em`, width: `${48 * PIN_U}em`, height: `${40 * PIN_U}em`, overflow: 'visible' } as const
+  const [hx, hy] = PIN_HEAD
+  const [px, py] = toTip(PIN_PRESS)
+  const [ox, oy] = toTip(PIN_PRESS * 1.3)
+  // Its shadow: the head stands about 22 units over the paper; each unit of height throws it 0.34 right and 0.6 down.
+  const [sx, sy] = [hx + 7.3, hy + 13]
+  const time: Transition = { duration: 0.8, times: [0, 0.55, 0.74, 1], ease: ['easeIn', 'easeOut', 'easeInOut'] }
+  const go = calm ? false : undefined
+  return (
+    <span aria-hidden data-wrap-letter-pin data-day={day} className="pointer-events-none absolute size-0" style={{ left: at, top: 0 }}>
+      <motion.svg viewBox="-14 -36 48 40" style={box} initial={go ?? { opacity: 0, x: '0.6em', y: '0.9em', filter: 'blur(3px)' }} animate={{ opacity: [0, 0.7, 1, 1], x: ['0.6em', '0em', '0em', '0em'], y: ['0.9em', '0em', '0em', '0em'], filter: ['blur(3px)', 'blur(0px)', 'blur(0px)', 'blur(0px)'] }} transition={time}>
+        <defs>
+          <filter id={id('soft')} x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="1" /></filter>
+          <filter id={id('fine')} x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="0.5" /></filter>
+        </defs>
+        <g fill="rgb(28 16 6)">
+          <line x1="0" y1="0" x2={sx + px * 1.6} y2={sy + py * 1.6} stroke="rgb(28 16 6)" strokeOpacity="0.32" strokeWidth="1.1" strokeLinecap="round" filter={`url(#${id('fine')})`} />
+          <motion.ellipse cx={sx} cy={sy} rx="5.8" ry="5" opacity="0.3" filter={`url(#${id('soft')})`} initial={go ?? { x: 0, y: 0 }} animate={{ x: [0, 0, ox * 1.6, px * 1.6], y: [0, 0, oy * 1.6, py * 1.6] }} transition={time} />
+          {/* Where it went in: the paper a touch darker round the needle. */}
+          <motion.ellipse cx="0.3" cy="0.3" rx="1.6" ry="1.1" filter={`url(#${id('fine')})`} initial={go ?? { opacity: 0 }} animate={{ opacity: [0, 0, 0.45, 0.4] }} transition={time} />
+        </g>
+      </motion.svg>
+      <motion.div className="absolute size-0" style={{ left: 0, top: 0, transformOrigin: '0 0' }} initial={go ?? { scale: 1.22, opacity: 0 }} animate={{ scale: [1.22, 1, 1, 1], opacity: [0, 1, 1, 1] }} transition={time}>
+        <svg viewBox="-14 -36 48 40" style={box}>
+          <defs>
+            <radialGradient id={id('lit')} cx="0.34" cy="0.3" r="0.75"><stop offset="0" stopColor="#fff" stopOpacity="0.55" /><stop offset="0.35" stopColor="#fff" stopOpacity="0.08" /><stop offset="0.6" stopColor="#fff" stopOpacity="0" /></radialGradient>
+            <radialGradient id={id('rim')} cx="0.4" cy="0.36" r="0.7"><stop offset="0.55" stopColor="#000" stopOpacity="0" /><stop offset="1" stopColor="#000" stopOpacity="0.45" /></radialGradient>
+            <radialGradient id={id('back')} cx="0.62" cy="0.82" r="0.4"><stop offset="0" style={{ stopColor: 'var(--wp-page)' }} stopOpacity="0.3" /><stop offset="1" style={{ stopColor: 'var(--wp-page)' }} stopOpacity="0" /></radialGradient>
+            {/* Steel has no colour of the page's: bright on the side to the light, dark on the far one. */}
+            <linearGradient id={id('steel')} x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#eef0f2" /><stop offset="0.45" stopColor="#a7adb4" /><stop offset="1" stopColor="#5c6168" /></linearGradient>
+            <filter id={id('glint')} x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="0.5" /></filter>
+          </defs>
+          <path d="M-0.25 0 L0.25 0 L0.8 -19 L-0.8 -19 Z" fill={`url(#${id('steel')})`} transform={`rotate(${PIN_LEAN})`} />
+          <motion.g initial={go ?? { x: 0, y: 0 }} animate={{ x: [0, 0, ox, px], y: [0, 0, oy, py] }} transition={time}>
+            <g transform={`translate(${hx.toFixed(2)} ${hy.toFixed(2)})`}>
+              <circle r="7" style={{ fill: 'var(--wp-red)' }} />
+              <circle r="7" fill={`url(#${id('rim')})`} />
+              <circle r="7" fill={`url(#${id('lit')})`} />
+              <circle r="7" fill={`url(#${id('back')})`} />
+              <ellipse cx="-2.6" cy="-3" rx="1.7" ry="1.2" fill="#fff" opacity="0.85" transform="rotate(-35 -2.6 -3)" filter={`url(#${id('glint')})`} />
+            </g>
+          </motion.g>
+        </svg>
+      </motion.div>
+    </span>
+  )
 }
 /** One side of a postcard holds this much; the card on the page is no bigger (main/future-notes.ts MOST_WORDS). */
 const CARD_MOST = 280
 
 /**
  * The last page (work list 71, the owner, 8 Dec: "a message to future you, by paper plane"): a postcard to write to the
- * next digest's you. Sent, it folds where it lies, flies once round the page and lands on the calendar's leaf for the day
- * it will arrive, where it stays; on that day it is at the top of Home (home-letter.tsx). Never written by Hal AI,
- * never counted, and only you read it. Reduce motion: it is simply sent, the plane already landed.
+ * next digest's you. Sent, it folds where it lies, the leaf of the day it will arrive comes up where it was, and the plane
+ * loops once and flies along the days at the page's foot to that day's point, where a pin goes in (the owner, 17 Dec: "the
+ * plane would fly to the point of next weeks digest then a pin would appear"); on that day it is at the top of Home
+ * (home-letter.tsx). Never written by Hal AI, never counted, and only you read it. Reduce motion or Motion off: it is
+ * simply sent, the plane already at the point and the pin already in.
  */
 function FutureLetter({ f }: { f: Facts }): React.JSX.Element {
   const key = `${f.period}:${f.from}`
@@ -735,18 +812,26 @@ function FutureLetter({ f }: { f: Facts }): React.JSX.Element {
   const [landed, setLanded] = useState(() => sentFrom.has(key))
   const box = useRef<HTMLDivElement>(null)
   const slot = useRef<HTMLDivElement>(null)
-  const rest = useRef<HTMLDivElement>(null)
+  const rest = useRef<HTMLSpanElement>(null)
+  const days = useRef<HTMLDivElement>(null)
   const field = useRef<HTMLTextAreaElement>(null)
   const fly = (): void => {
     const root = box.current
     const card = slot.current
     const end = rest.current
-    if (still() || !root || !card || !end) return setLanded(true)
-    const [r, c, e] = [root, card, end].map((one) => one.getBoundingClientRect())
-    // Once round the page, from where the card lies over the words, down the far side, back under them and in from the
-    // left to the day's leaf: every point from where it comes to rest.
+    const line = days.current
+    if (still() || !root || !card || !end || !line) return setLanded(true)
+    const [r, c, e, l] = [root, card, end, line].map((one) => one.getBoundingClientRect())
+    const em = parseFloat(getComputedStyle(card).fontSize)
+    // Thrown forward off the card, it loops up and back over it, comes down the left side to today on the line at the
+    // page's foot, and flies along the days, sinking as it goes, to the day it lands: every point from that day's point.
     const on = (x: number, y: number): [number, number] => [r.left + r.width * x - e.left, r.top + r.height * y - e.top]
-    setRun({ mode: 'out', from: [c.left + c.width / 2 - e.left, c.top + c.height / 2 - e.top], via: [on(0.56, 0.13), on(0.86, 0.17), on(0.98, 0.52), on(0.78, 0.9), on(0.36, 0.99), on(0.03, 0.86), on(-0.05, 0.6), on(0.05, 0.42)], to: [0, 0], em: parseFloat(getComputedStyle(card).fontSize) })
+    const along = (x: number, up: number): [number, number] => [l.left + l.width * x - e.left, -up * em]
+    const to = RESTS(em)
+    // Level for the last stretch, so it comes in along the line; on a narrow page the line's first third is already that.
+    const level: [number, number] = [to[0] - em * 6, to[1] - em * 0.5]
+    const third = along(0.3, 2)
+    setRun({ mode: 'out', from: [c.left + c.width / 2 - e.left, c.top + c.height / 2 - e.top], via: [on(0.5, 0.1), on(0.24, 0.02), on(-0.03, 0.34), along(0.03, 3.4), ...(third[0] < level[0] - em * 2 ? [third] : []), level], to, em })
   }
   // One send at a time: a second press (or ⌘ Return held down) while the first is being written is the same postcard.
   const sending = useRef(false)
@@ -772,6 +857,12 @@ function FutureLetter({ f }: { f: Facts }): React.JSX.Element {
     })
   }
   const another = (): void => (chime('tap'), sentFrom.delete(key), (sending.current = false), setText(''), setSent(null), setRun(null), setLanded(false))
+  // The line's days: today at its left, the day it lands about four fifths along, and a few days past it, fainter. A day
+  // a mark, or a week a mark when the days are too many to tell apart (a year's).
+  const ahead = Math.max(1, dayjs(arrives).diff(dayjs(today), 'day'))
+  const whole = ahead + Math.max(2, Math.round(ahead / 4))
+  const ticks = Array.from({ length: Math.floor(whole / (whole > 45 ? 7 : 1)) + 1 }, (_, n) => n * (whole > 45 ? 7 : 1)).filter((n) => n !== ahead)
+  const atDay = (n: number): string => `${((n / whole) * 100).toFixed(3)}%`
   const picture = f.pictures[0]
   const issue: Issue = { period: f.period, from: f.from, picture: picture && { src: picture.stored ?? picture.src, title: picture.title } }
   const paper = (body: ReactNode): React.JSX.Element => <PostcardFace day={sent ? dayKey(sent.at) : today} lands={arrives} issue={issue}>{body}</PostcardFace>
@@ -790,17 +881,14 @@ function FutureLetter({ f }: { f: Facts }): React.JSX.Element {
               )}
             </div>
           )}
-          {/* On its way: the leaf of the day it comes lies where the card was, the plane comes down on it and stays,
-              and its postmark is struck. */}
+          {/* On its way: the leaf of the day it comes lies where the card was, and once the plane is down its postmark
+              is struck. */}
           {sent && (
             <motion.div className="absolute inset-0" initial={landed || still() ? false : { opacity: 0, y: 26, rotate: 1.5 }} animate={{ opacity: 1, y: 0, rotate: -2 }} transition={{ duration: 0.7, ease: EASE, delay: RUN_SECONDS.out * 0.5 }}>
               <DayLeaf day={arrives} />
               {landed && <motion.div aria-hidden data-letter-posted className="absolute" style={{ left: '45%', top: '50%', width: '8em', marginLeft: '-7.6em', marginTop: '6em' }} initial={run ? { opacity: 0, scale: 1.35 } : false} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.24, ease: EASE, delay: 0.15 }}><Postmark at={dayKey(sent.at)} color="#8d3023" /></motion.div>}
             </motion.div>
           )}
-          <div ref={rest} className="absolute size-0" style={{ left: '91%', top: '90%' }}>
-            {sent && (run || landed) && <PlaneRun key={sent.id} run={run ?? LANDED(slot.current)} issue={issue} face={paper(typed(sent.body))} onDone={() => (chime('stay'), setLanded(true))} />}
-          </div>
         </div>
         <div className="min-w-0 @2xl:flex-1">
           {sent ? (
@@ -814,6 +902,40 @@ function FutureLetter({ f }: { f: Facts }): React.JSX.Element {
               <Press data-letter-send className="mt-[0.4em]" idle={!text.trim()} keys="⌘↵" onClick={() => (text.trim() ? void send() : field.current?.focus())}>Send it</Press>
             </>
           )}
+        </div>
+      </div>
+      {/* The days ahead along the page's foot, today to a little past the day it lands: the plane flies along them to
+          that day's point, and a pin goes in there. */}
+      {/* Over the card, so the plane in its loop passes above the leaf, never under it. */}
+      <div className="relative z-20 mt-[1.4em] h-[3.2em] shrink-0">
+        <div ref={days} data-wrap-letter-line className="absolute inset-x-0 top-[1.7em] h-0">
+          <div aria-hidden className="absolute left-0 h-px" style={{ width: atDay(ahead), background: 'color-mix(in srgb, var(--wp-ink) 34%, transparent)' }} />
+          <div aria-hidden className="absolute right-0 h-px" style={{ left: atDay(ahead), background: 'color-mix(in srgb, var(--wp-ink) 14%, transparent)' }} />
+          {ticks.map((n) => (
+            <span key={n} aria-hidden className="absolute bottom-0 w-px" style={{ left: atDay(n), height: n === 0 ? '0.75em' : '0.4em', background: `color-mix(in srgb, var(--wp-ink) ${n === 0 ? 50 : n < ahead ? 30 : 14}%, transparent)` }} />
+          ))}
+          <span aria-hidden data-wrap-letter-lands data-day={arrives} className="absolute top-0 w-px" style={{ left: atDay(ahead), height: '0.55em', background: 'var(--wp-red)' }} />
+          {/* "Write another" takes the plane and the pin away with a fade, never in one frame. */}
+          <span ref={rest} className="absolute size-0" style={{ left: atDay(ahead), top: 0 }}>
+            <AnimatePresence>
+              {sent && (run || landed) && (
+                <motion.span key={sent.id} className="absolute size-0" exit={{ opacity: 0 }} transition={{ duration: still() ? 0 : 0.3, ease: EASE }}>
+                  <PlaneRun run={run ?? LANDED(slot.current)} issue={issue} face={paper(typed(sent.body))} onDone={() => (chime('stay'), setLanded(true))} />
+                </motion.span>
+              )}
+            </AnimatePresence>
+          </span>
+          <AnimatePresence>
+            {sent && landed && (
+              <motion.span key={sent.id} exit={{ opacity: 0 }} transition={{ duration: still() ? 0 : 0.3, ease: EASE }}>
+                <LetterPin day={arrives} at={atDay(ahead)} still={!run} />
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </div>
+        <Label className="absolute top-[2.45em] left-0">Today</Label>
+        <div className="absolute top-[2.45em]" style={{ left: atDay(ahead) }}>
+          <Label className="-translate-x-1/2 whitespace-nowrap">{dayjs(arrives).format(dayjs(arrives).isSame(dayjs(), 'year') ? 'ddd D MMM' : 'ddd D MMM YYYY')}</Label>
         </div>
       </div>
     </div>

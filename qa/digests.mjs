@@ -913,6 +913,33 @@ try {
     // Each name stands clear of the next, a one-page chapter too ("READ DAYS" touching, 15 Dec frames).
     const crowded = await h.evaluate(() => { const boxes = [...document.querySelectorAll('[data-wrap-chapter] > span:last-child')].map((one) => one.getBoundingClientRect()); return boxes.slice(1).map((box, i) => Math.round(box.left - boxes[i].right)).filter((gap) => gap < 8) })
     check(`${said}: the chapters' names on the foot stand clear of each other`, crowded.length === 0, JSON.stringify(crowded))
+    // Someone writes to next week's self and sends it: the postcard plane flies along the days at the page's foot to
+    // next week's digest point, and a pin goes in there (the owner, 17 Dec: "the plane would fly to th epoint of next
+    // weeks digest then a pin would appear"). Read once all is still: the pin's tip on the line at that day's mark, the
+    // day a Sunday to come, and the plane come to rest with its nose just short of it.
+    if (period === 'week') {
+      const field = h.locator('[data-letter-field]')
+      const writing = (await field.count()) === 1
+      if (writing) {
+        await field.click()
+        await h.keyboard.type('See you on Sunday.')
+        await h.keyboard.press('Meta+Enter')
+        for (let i = 0; i < 30 && !(await h.locator('[data-wrap-letter-pin]').count()); i++) await wait(400)
+        await wait(1200)
+      }
+      const pinned = () => h.evaluate(() => {
+        const pin = document.querySelector('[data-wrap-letter-pin]'), mark = document.querySelector('[data-wrap-letter-lands]')
+        const line = document.querySelector('[data-wrap-letter-line]'), plane = document.querySelector('[data-plane-run] [data-paper-plane]')
+        if (!pin || !mark || !line || !plane) return { pin: !!pin, mark: !!mark, line: !!line, plane: !!plane }
+        const [p, m, l, f] = [pin, mark, line, plane].map((one) => one.getBoundingClientRect())
+        const em = parseFloat(getComputedStyle(pin).fontSize)
+        const day = mark.getAttribute('data-day'), [y, mo, d] = day.split('-').map(Number), when = new Date(y, mo - 1, d)
+        return { em, day, sunday: when.getDay() === 0 && when > new Date(), offMark: Math.round(Math.abs(p.left - m.left)), offLine: Math.round(Math.abs(p.top - l.top)), short: Math.round(p.left - f.right), above: Math.round(l.top - (f.top + f.bottom) / 2), plane: [Math.round(f.left), Math.round(f.top)] }
+      })
+      const one = await pinned(), again = (await wait(300), await pinned())
+      await shot(`${period}-letter-pinned`)
+      check(`${said}: sent, the plane flew along the days to next week's point and a pin went in there`, writing && !!one.em && one.sunday && one.offMark <= 2 && one.offLine <= 2 && one.short >= -4 && one.short <= 2.5 * one.em && one.above >= 0 && one.above <= 3 * one.em && JSON.stringify(again.plane) === JSON.stringify(one.plane), JSON.stringify({ writing, ...one, after: again.plane }))
+    }
     // The close: × on the foot, framed.
     const closeJumps = paintedFrames(h, 60, 'body')
     await h.locator('[data-wrap-close]').first().click().catch(() => h.keyboard.press('Escape'))
