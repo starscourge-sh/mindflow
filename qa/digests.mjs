@@ -249,10 +249,11 @@ const read = () => h.evaluate(() => {
   }
   const backdrop = document.querySelector('[data-wrap-backdrop-name]')?.textContent ?? ''
   const cloth = document.querySelector('[data-wrap-backdrop-cloth]')?.getAttribute('data-wrap-backdrop-cloth') ?? ''
+  const colour = document.querySelector('[data-wrap-backdrop-colour]')?.getAttribute('data-wrap-backdrop-colour') ?? ''
   // A ruled line's words, once written in, are clipped past their own box, never at it: at it, a hand's last letter lost its
   // stem ("found" read "founa", the owner, 15 Dec).
   const clipped = [...document.querySelectorAll('[data-wrap-ruled] li > span.inline-block')].map((one) => getComputedStyle(one).clipPath).filter((one) => /^inset\(0(px|%)? 0(px|%)? 0(px|%)? 0(px|%)?\)$/.test(one)).length
-  return { tagOver, backdrop, cloth, clipped, again, creditCut, faint, paintings, tiny, aiCounts, seenShort, fit, reach, twice, cut, sums, unevenInk, nothing, lastYear: /This time last year/i.test(text), text: text.slice(0, 4000) }
+  return { tagOver, backdrop, cloth, colour, clipped, again, creditCut, faint, paintings, tiny, aiCounts, seenShort, fit, reach, twice, cut, sums, unevenInk, nothing, lastYear: /This time last year/i.test(text), text: text.slice(0, 4000) }
 })
 
 // The three pages made of real things (the owner, 16 Dec: "im looking at your digest and barely anything is noticeabley
@@ -805,9 +806,14 @@ try {
       if (page.clipped) clippedWords.push(`${kind}: ${page.clipped}`)
       // One background on every page of a digest, whichever this issue wears (the next issue wears the next).
       if (page.backdrop) { worn.add(page.backdrop.trim()); if (worn.size > 1) cutLights.push(`${kind}: ${[...worn].join(' then ')}`) }
-      // The silk is the page's own paper in shadow, a warm brown, never grey or a cold wash (the owner, 16 Dec: "what if
-      // we try a background system where they take the color of the page").
-      { const [r, g, b] = [1, 3, 5].map((at) => parseInt(page.cloth.slice(at, at + 2), 16)); if (!(r >= g && g >= b && r - b >= 8)) cutLights.push(`${kind}: silk ${page.cloth} is not the page's warm paper`) }
+      // The light is the colour that covers most of the page on show, in shade: the cover's blue stamp gives blue light,
+      // never grey lines round a blue page (the owner, 17 Dec: "is there a reason the background animation still does not
+      // use colors that that match the current page"). Its hue is the page's, within 25°.
+      if (page.colour) {
+        const hue = (hex) => { const [r, g, b] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255); const hi = Math.max(r, g, b), d = hi - Math.min(r, g, b); if (!d) return null; const h = hi === r ? ((g - b) / d) % 6 : hi === g ? (b - r) / d + 2 : (r - g) / d + 4; return (h * 60 + 360) % 360 }
+        const [a, b] = [hue(page.colour), hue(page.cloth)]
+        if (a === null || b === null || Math.min(Math.abs(a - b), 360 - Math.abs(a - b)) > 25) cutLights.push(`${kind}: light ${page.cloth} is not the page's ${page.colour}`)
+      }
       saidAgain.push(...page.again.map((one) => `${kind}: ${one}`))
       creditCut.push(...page.creditCut.map((one) => `${kind}: ${one}`))
       faint.push(...page.faint.slice(0, 3).map((one) => `${kind}: ${one}`))
@@ -880,7 +886,7 @@ try {
     const said = `${period} (${LOOK}, ${WIDTH}px)`
     check(`${said}: the background's name sits above the page, never on its corner`, !tagOn.length, JSON.stringify(tagOn.slice(0, 4)))
     check(`${said}: no handwritten word is clipped at its own box (a last letter's stem cut off)`, !clippedWords.length, JSON.stringify(clippedWords.slice(0, 4)))
-    check(`${said}: every page is lit by this issue's one background, in the page's warm paper (the owner, 16 Dec: each issue its own, "take the color of the page")`, !cutLights.length, JSON.stringify(cutLights.slice(0, 4)))
+    check(`${said}: every page is lit by this issue's one background, in the colour of the page on show (the owner, 16 Dec: each issue its own; 17 Dec: "colors that that match the current page")`, !cutLights.length, JSON.stringify(cutLights.slice(0, 4)))
     check(`${said}: no page names its section twice, in its running head and again under it`, !saidAgain.length, JSON.stringify(saidAgain.slice(0, 4)))
     check(`${said}: every painting's credit shows whole, painter and year`, !creditCut.length, JSON.stringify(creditCut.slice(0, 4)))
     check(`${said}: no words on the paper fainter than 3 to 1 in this look`, !faint.length, JSON.stringify(faint.slice(0, 8)))
