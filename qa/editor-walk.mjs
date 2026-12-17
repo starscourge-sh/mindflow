@@ -1253,7 +1253,7 @@ async function slash2Safe() { await wait(200) }
  * The owner, 16 Dec, eight pictures of the sample note “Mnemosyne's problem: how memory fades” while pulling its
  * painting about by the picture itself: "you've got some work to do here"; 17 Dec: "there were more than 1 issue in
  * what i gave you". A first-timer with Vim on (as the owner has it) finds the note with ⌘K, clicks into its last
- * paragraph, takes the painting by itself near its top and moves it in small steps: down over its caption, up between
+ * paragraph and presses i, takes the painting by itself near its top and moves it in small steps: down over its caption, up between
  * the bulleted quotes (two fingers on the trackpad bring them into view, the picture still in hand), on up past the
  * top of the words towards the note's title, down to the foot, lets go between the row and the paragraph under it,
  * takes it back with ⌘Z; takes it again and presses Esc; takes it again and carries it out of the window. At every
@@ -1265,9 +1265,9 @@ async function slash2Safe() { await wait(200) }
  *   - what is in hand is the picture the note shows, at the size it stands at, opaque, and the Mac's own drag has not
  *     begun (faults 5 and 6: main's `drag-out` is a recorder here, as a test never begins the Mac's drag);
  *   - the picture in hand never stands above the top of the note's words, over its title (fault 7);
- *   - Vim's “Normal” has stood down (fault 9);
- * and once let go: the picture is set down from where it was held, at its own size, gliding (fault 8), nothing left on
- * it or the page, “Normal” back and on no words.
+ *   - Vim's pill (“Insert”) has stood down (fault 9);
+ * and once let go: the picture is set down where it was held, its top where its top was in hand, gliding (fault 8),
+ * nothing left on it or the page, Vim's pill back and on no words.
  * Then the same places are read once more for a drag the app does not draw, the Mac's own once the picture has left
  * the window and is brought back in: the `dragover` the page would hear, every 50 ms while the pointer rests, made up
  * here as qa/archive/block-carry.mjs `hear` made them (the Mac's drag cannot run off screen). There the blocks make way
@@ -1285,7 +1285,7 @@ async function pictureCarry() {
     ipcMain.on('drag-out', (_event, src, name) => globalThis.__outs.push({ src: String(src), name: String(name) }))
   })
   const outs = () => c.electron.evaluate(() => globalThis.__outs.slice())
-  // Vim on, through Settings, as the owner has it: its “Normal” stands at the note's foot.
+  // Vim on, through Settings, as the owner has it: its mode's pill stands at the note's foot.
   const vim = async (on) => {
     await c.go('settings')
     await h.locator('input[placeholder="Search…"]').fill('Vim keys'); await wait(400)
@@ -1337,7 +1337,10 @@ async function pictureCarry() {
     const line = document.querySelector('[data-drop-line]')
     const room = document.querySelector('body > [data-drop-room], body > [data-own-room]')
     const hand = document.querySelector('[data-carried-picture]')
-    const pill = ed.querySelector('.tiptap-word-count')
+    // The mode's pill stands under the page, beside the editor (components/count/word-count.tsx), not in it.
+    const pill = ed.closest('[data-document]')?.querySelector('.tiptap-word-count')
+    // The note's picture and what holds it: the landing glides the block that holds the picture.
+    const motion = (el) => { let n = 0; for (let at = el; at && at !== ed; at = at.parentElement) n += at.getAnimations().length; return n }
     const look = img ? getComputedStyle(img) : null
     const outline = []
     ed.editor.state.doc.forEach((node) => {
@@ -1353,10 +1356,10 @@ async function pictureCarry() {
       line: line ? { ...box(line.getBoundingClientRect()), shown: Number(getComputedStyle(line).opacity) } : null,
       room: room ? { ...box(room.getBoundingClientRect()), own: room.hasAttribute('data-own-room'), shown: Number(getComputedStyle(room).opacity) } : null,
       hand: hand ? { ...box(hand.getBoundingClientRect()), wide: hand.offsetWidth, tall: hand.offsetHeight, src: hand.querySelector('img')?.getAttribute('src') ?? '', shown: Number(getComputedStyle(hand).opacity) } : null,
-      picture: img ? { ...box(img.getBoundingClientRect()), wide: img.offsetWidth, tall: img.offsetHeight, hidden: look.visibility === 'hidden', src: img.getAttribute('src') ?? '', on: [look.transform, look.translate, look.scale].filter((one) => one && one !== 'none').join(' '), moving: img.getAnimations().length, inColumn: !!img.closest('.mf-column'), asked: parseFloat(img.style.width) || 0 } : null,
+      picture: img ? { ...box(img.getBoundingClientRect()), wide: img.offsetWidth, tall: img.offsetHeight, hidden: look.visibility === 'hidden', src: img.getAttribute('src') ?? '', on: [look.transform, look.translate, look.scale].filter((one) => one && one !== 'none').join(' '), moving: motion(img), inColumn: !!img.closest('.mf-column'), asked: parseFloat(img.style.width) || 0 } : null,
       column: img?.closest('.mf-column') ? box(img.closest('.mf-column').getBoundingClientRect()) : null,
       pill: pill ? { ...box(pill.getBoundingClientRect()), words: pill.textContent.trim(), shown: Number(getComputedStyle(pill).opacity) } : null,
-      left: { marks: ed.querySelectorAll('[data-carried], [data-carry-piece], [data-carry-held]').length, slid: [...ed.querySelectorAll('[style*="transform"]')].filter((el) => el.style.transform && el.style.transform !== 'none').length, carrying: document.documentElement.hasAttribute('data-block-carry') },
+      left: { marks: ed.querySelectorAll('[data-carried], [data-carry-piece], [data-carry-held]').length, slid: [...ed.querySelectorAll('[style*="transform"]')].filter((el) => el.style.transform && el.style.transform !== 'none' && !el.closest(APART)).length, carrying: document.documentElement.hasAttribute('data-block-carry'), landing: document.documentElement.hasAttribute('data-block-landing') },
       viewer: !!document.querySelector('.mf-look'),
     }
   })
@@ -1382,9 +1385,10 @@ async function pictureCarry() {
   const moving = (a, b) => { const [was, now] = [tops(a), tops(b)]; return Object.keys(now).filter((key) => key in was && Math.abs(now[key] - was[key]) > 0.6).map((key) => `“${key}” ${was[key]} → ${now[key]}`) }
   const NAMED = { quote1: /^.?Left to itself/, quote2: /^.?Facts crammed/, quote3: /^.?People in whom/, caption: /^painting, 1881/, beside: /^The forgetting curve/, keep: /^What I keep/, after: /^He wrote/ }
 
-  // Into the note's last paragraph, so the note has the keys and Vim's word stands at its foot.
+  // Into the note's last paragraph and i, so the note has the keys and Vim's word stands at its foot: Normal, the mode
+  // you rest in, says nothing (the owner, 16 Dec), Insert does.
   await h.locator('.tiptap.ProseMirror.haligtree-editor p', { hasText: /^He wrote/ }).first().click().catch(() => {})
-  await wait(600)
+  await wait(400); await h.keyboard.press('i'); await wait(600)
   const start = await read()
   // Where each block lies at rest, from the note's top. A place is aimed at where its block lies, as nothing moves.
   const home = start ? Object.fromEntries(Object.entries(NAMED).map(([name, starts]) => { const at = block(start, starts); return [name, at && { top: at.top - start.edTop, bottom: at.bottom - start.edTop }] })) : {}
@@ -1393,7 +1397,7 @@ async function pictureCarry() {
   const before = start.outline
   const x = start.column.left + start.column.width / 2
   say('at rest', { outline: before, picture: [start.picture.wide, start.picture.tall], column: Math.round(start.column.width), pill: start.pill })
-  check('picture: at rest the painting stands in the left column of its row, its caption under it, Vim\'s “Normal” at the foot', /columns\(PICTURE,paragraph \| /.test(before) && /Normal/.test(start.pill?.words ?? '') && start.pill.shown > 0.5, JSON.stringify({ before, pill: start.pill }))
+  check('picture: at rest the painting stands in the left column of its row, its caption under it, Vim\'s “Insert” at the foot', /columns\(PICTURE,paragraph \| /.test(before) && /Insert/.test(start.pill?.words ?? '') && start.pill.shown > 0.5, JSON.stringify({ before, pill: start.pill }))
 
   /** Two fingers on the trackpad until the place is well inside the page, away from the edges that scroll it. */
   const bring = async (name, part) => {
@@ -1448,7 +1452,8 @@ async function pictureCarry() {
     check(`picture, ${name}: nothing of the page has moved since the picture was taken, no band drawn at home or where it is aimed`, still(s) && still(later), stillSays(later))
     check(`picture, ${name}: the line is drawn where its top would land, and crosses no line of words`, !!later.line && later.line.shown > 0.5 && !struck(later).length, JSON.stringify({ line: later.line, struck: struck(later) }))
     check(`picture, ${name}: in hand is the painting itself, the size it stands at in the note, opaque; the Mac's drag has not begun`, !!later.hand && Math.abs(later.hand.wide - rest.wide) <= 1 && Math.abs(later.hand.tall - rest.tall) <= 1 && later.hand.src === rest.src && later.hand.shown === 1 && gone.length === 0, JSON.stringify({ hand: later.hand, rest: [rest.wide, rest.tall], outs: gone }))
-    check(`picture, ${name}: Vim's “Normal” has stood down while the picture is carried`, !!later.pill && later.pill.shown < 0.05, JSON.stringify(later.pill))
+    // Taking the picture picks it, which may put Vim back in Normal and the pill away: either way it is not seen.
+    check(`picture, ${name}: Vim's pill has stood down while the picture is carried`, !later.pill || later.pill.shown < 0.05, JSON.stringify(later.pill))
     if (expect) {
       // A block not found there is said, not thrown: the walk goes on to its other stops.
       let holds = false
@@ -1459,10 +1464,10 @@ async function pictureCarry() {
     return later
   }
   /** Nothing of a carry left: no room, no line, nothing in hand, no slide on any block, the picture at its own size with nothing on it. */
-  const clean = (s) => !s.room && !s.line && !s.hand && s.left.marks === start.left.marks && s.left.slid === start.left.slid && !s.left.carrying && !s.picture.hidden && s.picture.on === start.picture.on && !s.picture.moving && Math.abs(s.picture.width / s.picture.wide - start.picture.width / start.picture.wide) < 0.01
+  const clean = (s) => !s.room && !s.line && !s.hand && s.left.marks === start.left.marks && s.left.slid === start.left.slid && !s.left.carrying && !s.left.landing && !s.picture.hidden && s.picture.on === start.picture.on && !s.picture.moving && Math.abs(s.picture.width / s.picture.wide - start.picture.width / start.picture.wide) < 0.01
   const cleanSays = (s) => JSON.stringify({ room: s.room, line: s.line, hand: s.hand, left: s.left, picture: s.picture })
-  /** “Normal” is back once the picture has landed, and on no words. */
-  const pillBack = (s) => !!s.pill && s.pill.shown > 0.95 && !s.blocks.some((one) => one.lines.some((l) => meets(s.pill, l, 1, 1)))
+  /** The landing is over, and Vim's pill, if its mode says anything now, is back and on no words. */
+  const pillBack = (s) => !s.left.landing && (!s.pill || (s.pill.shown > 0.95 && !s.blocks.some((one) => one.lines.some((l) => meets(s.pill, l, 1, 1)))))
 
   // 1. Taken by itself: it is in hand as itself, exactly over where it stood, and its place is left bare.
   await take()
@@ -1533,11 +1538,11 @@ async function pictureCarry() {
   const apart = (a, b) => Math.hypot(middle(a).x - middle(b).x, middle(a).y - middle(b).y)
   const settledFrom = (hand, early, landed) => apart(landed, hand) < 10 || apart(early, hand) < apart(landed, hand)
   check('picture, let go: it is set down from where it was held, gliding, its top landing near where its top was in hand',
-    !!foot?.hand && landing.picture.moving > 0 && settledFrom(foot.hand, landing.picture, s.picture) && Math.abs(s.picture.top - foot.hand.top) <= 80,
+    !!foot?.hand && landing.picture.moving > 0 && settledFrom(foot.hand, landing.picture, s.picture) && Math.abs(s.picture.top - foot.hand.top) <= 24,
     JSON.stringify({ hand: foot?.hand, landing: landing.picture, landed: s.picture }))
   check('picture, let go: it stands at its own size, nothing left on it or on the page (no slide, no scale, no band)', clean(s), cleanSays(s))
   check('picture, let go: no two blocks of words are on top of each other, and its picture viewer did not open', !overlaps(s).filter((one) => !base.has(one)).length && !s.viewer, JSON.stringify({ over: overlaps(s).slice(0, 3), viewer: s.viewer }))
-  check('picture, let go: Vim\'s “Normal” is back once it has landed, on no words', pillBack(s), JSON.stringify(s.pill))
+  check('picture, let go: Vim\'s pill is back once it has landed, on no words', pillBack(s), JSON.stringify(s.pill))
   await h.keyboard.press('Meta+z'); await wait(900)
   s = await read()
   check('picture, ⌘Z: one step puts it back in its column over its caption', s.outline === before && s.picture.inColumn && clean(s), `${s.outline} ${cleanSays(s)}`)
@@ -1551,7 +1556,7 @@ async function pictureCarry() {
   await h.keyboard.press('Escape'); await wait(900)
   await h.mouse.up(); await wait(400)
   s = await read()
-  check('picture, taken again and Esc: it is in hand until Esc, then back in its place at its own size with nothing left on it, the note as it was, no viewer opened, “Normal” back',
+  check('picture, taken again and Esc: it is in hand until Esc, then back in its place at its own size with nothing left on it, the note as it was, no viewer opened, Vim\'s pill back',
     !!held.hand && s.outline === before && clean(s) && Math.abs((s.picture.top - s.edTop) - (was.picture.top - was.edTop)) <= 1.5 && Math.abs(s.picture.left - was.picture.left) <= 1.5 && !s.viewer && pillBack(s), `${cleanSays(s)} was ${JSON.stringify([was.picture.left, was.picture.top - was.edTop])} pill ${JSON.stringify(s.pill)}`)
 
   // 7. A cut-out is carried as its cut-out (the cut-out itself is the seam named above).

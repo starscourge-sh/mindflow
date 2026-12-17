@@ -847,7 +847,7 @@ function end(drop: boolean, heard = true, lands = true): void {
  * there. Read as a FLIP: where each stood, where each now stands, and each drawn back to where it was, then let go.
  */
 type Spot2 = { left: number; top: number }
-type Standing = { /** What stands in the page outside its blocks, and its top from the page's. */ extras: Map<HTMLElement, number>; from: Spot2 | null; at: { x: number; y: number }; blocks: Map<Block, Spot2>; byWords: Map<string, Spot2[]>; /** In hand as itself (a picture taken by its body): its middle and how wide it was drawn, so it lands from exactly there. */ hand: { x: number; y: number; width: number } | null }
+type Standing = { /** What stands in the page outside its blocks, and its top from the page's. */ extras: Map<HTMLElement, number>; from: Spot2 | null; at: { x: number; y: number }; blocks: Map<Block, Spot2>; byWords: Map<string, Spot2[]>; /** In hand as itself (a picture taken by its body): its middle and how wide it was drawn, so it lands from exactly there. */ hand: { x: number; y: number; width: number; top: number; bounds: HTMLElement | null } | null; /** The page's top on screen as it was let go: each block glides from where it was seen, wherever the page now is. */ page: number }
 
 /**
  * What a block holds, as a name to find it by after the move: the same block may come back from the move as a new
@@ -887,10 +887,11 @@ function standing(one: Held, dropped: boolean): Standing {
   }
   const self = one.self
   const at = handAt(one)
-  const hand = self && at ? { x: at.left + self.width / 2, y: at.top + self.height / 2, width: self.width * SELF_LIFT } : null
+  // Drawn risen about its middle, so its top in hand is a little above where it is held from.
+  const hand = self && at ? { x: at.left + self.width / 2, y: at.top + self.height / 2, width: self.width * SELF_LIFT, top: at.top - (self.height * (SELF_LIFT - 1)) / 2, bounds: one.bounds } : null
   const extras = new Map<HTMLElement, number>()
   if (dropped) for (const el of one.view.dom.children) if (el instanceof HTMLElement && el.getAttribute('contenteditable') === 'false' && el.getClientRects().length) extras.set(el, el.getBoundingClientRect().top - page.top)
-  return { extras, from: card ? { left: card.left, top: card.top } : null, at: { x: one.x, y: one.y }, blocks, byWords, hand }
+  return { extras, from: card ? { left: card.left, top: card.top } : null, at: { x: one.x, y: one.y }, blocks, byWords, hand, page: page.top }
 }
 
 function land(view: EditorView, first: Standing, nodes: Block[] | null, range: [number, number] | null, home: HTMLElement[]): void {
@@ -911,9 +912,15 @@ function land(view: EditorView, first: Standing, nodes: Block[] | null, range: [
   }
   const very = !nodes ? home.filter((el) => el.isConnected) : range ? find((node, pos) => pos >= range[0] && pos + node.nodeSize <= range[1]) : find((node) => nodes.includes(node))
   const landed = very.length || range || !nodes ? very : find((node) => nodes.some((one) => one.eq(node)))
+  const moves: Animation[] = []
+  // In hand as itself, it is set down where it was held: the note scrolls under it so its new place's top is where its
+  // top was in hand, and everything is read on screen from there. Out of its column the row it left shrank by its
+  // height, and the picture landed 600px above the hand, the page jumping under it (the lead's run, 17 Dec).
+  // Put back (Esc, nowhere), it glides home and the note stays where it is.
+  const setDown = nodes && first.hand && landed.length === 1 ? first.hand : null
+  if (setDown?.bounds && landed[0].isConnected) setDown.bounds.scrollTop += landed[0].getBoundingClientRect().top - setDown.top
   const page = view.dom.getBoundingClientRect()
   const seen = (top: number, bottom: number): boolean => bottom > 0 && top < window.innerHeight
-  const moves: Animation[] = []
   const glide = (el: HTMLElement, dx: number, dy: number, curve: string, scale = 1): void => {
     if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && scale === 1) return
     // Nothing is left on it once it has landed: no fill, so its own size and place are all it has again.
@@ -940,15 +947,16 @@ function land(view: EditorView, first: Standing, nodes: Block[] | null, range: [
     const was = first.blocks.get(node) ?? first.byWords.get(key)?.[order]
     if (!was) continue
     const box = el.getBoundingClientRect()
+    // Where it was seen as it was let go, on screen: the note scrolled since (above) counts as a move too.
     const dx = was.left - (box.left - page.left)
-    const dy = was.top - (box.top - page.top)
+    const dy = was.top + first.page - box.top
     if (!seen(box.top, box.bottom) && !seen(box.top + dy, box.bottom + dy)) continue
     glide(el, dx, dy, OUT)
   }
   // What stands in the page outside its blocks (the offer under the last line) glides with them, never jumps.
   if (nodes) for (const [el, was] of first.extras) {
     if (!el.isConnected) continue
-    const dy = was - (el.getBoundingClientRect().top - page.top)
+    const dy = was + first.page - el.getBoundingClientRect().top
     if (Math.abs(dy) >= 0.5) glide(el, 0, dy, OUT)
   }
   settled(moves)
@@ -1089,10 +1097,10 @@ function selfOf(one: Held, x: number, y: number): Self | null {
   const src = img?.getAttribute('src') || img?.currentSrc
   const box = img?.getBoundingClientRect()
   if (!img || !src || !box?.width || !box.height || !img.offsetWidth || !img.offsetHeight) return null
-  // Its laid-out size (a lean under the pointer never counted in), drawn down only where it would fill the window and
-  // hide where it lands.
-  const fit = Math.min(1, (window.innerWidth * 0.7) / img.offsetWidth, (window.innerHeight * 0.7) / img.offsetHeight)
-  const [width, height] = [img.offsetWidth * fit, img.offsetHeight * fit]
+  // Its laid-out size (a lean under the pointer never counted in), never drawn down: a tall painting made smaller in
+  // hand shrank under the pointer at the lift and grew back at the drop, the half-size copy over again (the lead's run,
+  // 17 Dec: 345 by 700 in hand for a painting 355 by 720 in the note). Where it will land is the line, drawn over it.
+  const [width, height] = [img.offsetWidth, img.offsetHeight]
   const into = (at: number, from: number, over: number, size: number): number => Math.min(Math.max((at - from) / over, 0), 1) * size
   const look = getComputedStyle(img)
   return {
