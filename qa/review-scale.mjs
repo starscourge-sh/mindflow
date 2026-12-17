@@ -1,0 +1,742 @@
+// Review at the size real Anki users bring it. A medical student on a deck like AnKing's: 30,000 cards (18,000 cloze
+// cards from 7,000 cloze notes, 12,000 basic), 411 decks nested four deep (AnKingMed::Step1::Cardio::Pharmacology), tags
+// nested (AK_Step1_v12::Cardio), 300 cards with a picture, a year of past reviews: about 700 due today, 8,000 never
+// studied, 200 leeches (8 or more lapses), 400 suspended. And a language learner: 1,500 cards in one deck.
+// Both decks are built here (node:sqlite + fflate, one transaction, as anki-apkg.mjs builds its fixture) and come in
+// through the screen: dropped on the window, the app's own sheet answered as the person would. Nothing is written to
+// the book behind the app.
+//
+// Each step is timed and checked for its result. Every timing prints a "TIMES <step> <ms>" line, and the run ends with
+// a table of them. Budgets are what a person feels: cards drawn within a second, no stall over 200 ms while scrolling,
+// a click answered within 300 ms, the next study card within 150 ms, 30,000 cards in under 60 s with the window never
+// stuck for more than a second.
+//
+// Parts (QA_ONLY, one per launch, each re-imports the deck through the screen, each under 5 minutes; default import):
+//   import  the import timed, its notice, the window kept alive during it; Review opened from the sidebar, its numbers
+//   cards   All cards: scrolling, "Show more", the deck chips, a deep deck from the Deck filter, search, every sort,
+//           ⌘A and the right-click menu, the cards as cards: "Turn all over" and "Flip through"
+//   decks   Decks: the tree of 411 decks, a deep one opened, the counts adding up, the year of study
+//   study   "Study now": 60 cards answered on the keys, the due count going down, left and come back to
+//   lang    the language learner: 1,500 cards in one deck, imported, opened, scrolled, 30 cards studied
+//
+//   qa/run-one.sh out-x review-scale QA_ONLY=import QA_SHOTS=/tmp/review-scale
+//   qa/run-one.sh out-x review-scale QA_ONLY=cards  QA_SHOTS=/tmp/review-scale
+//   qa/run-one.sh out-x review-scale QA_ONLY=decks  QA_SHOTS=/tmp/review-scale
+//   qa/run-one.sh out-x review-scale QA_ONLY=study  QA_SHOTS=/tmp/review-scale
+//   qa/run-one.sh out-x review-scale QA_ONLY=lang   QA_SHOTS=/tmp/review-scale
+// Frames stay on (run-one.sh takes them); read the sheets as well as the TIMES.
+import { writeFileSync, readFileSync, mkdtempSync, rmSync, mkdirSync } from 'fs'
+import { join } from 'path'
+import { tmpdir } from 'os'
+import { DatabaseSync } from 'node:sqlite'
+import { zipSync } from 'fflate'
+import { checks } from './harness.mjs'
+import { sandbox } from './sandbox-lib.mjs'
+process.env.QA_ARGS ??= '--sandbox'
+const PART = (process.env.QA_ONLY ?? 'import').split(',')[0].trim()
+if (!['import', 'cards', 'decks', 'study', 'lang'].includes(PART)) throw new Error(`QA_ONLY=${PART}: one of import, cards, decks, study, lang`)
+const { check, done } = checks()
+const SHOTS = process.env.QA_SHOTS
+if (SHOTS) mkdirSync(SHOTS, { recursive: true })
+const started = Date.now()
+
+// ---------------------------------------------------------------------------------------------------------------
+// The fixture. Words are made here from short lists (no deck's own text). Seeded, so every run makes the same deck.
+const DAY = 86400000
+const seeded = (seed) => () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
+const rand = seeded(20261218)
+const pick = (list) => list[Math.floor(rand() * list.length)]
+const between = (a, b) => a + Math.floor(rand() * (b - a + 1))
+/** As the app makes a tag of a deck or an Anki tag (main/deck-fields.ts tagWord). */
+const tagWord = (name) => name.toLowerCase().split('::').map((part) => part.trim().replace(/[^\p{L}\p{M}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '')).filter(Boolean).join('-')
+
+const SUBJECTS = ['Cardio', 'Pulm', 'Renal', 'GI', 'Neuro', 'Endo', 'HemeOnc', 'Repro', 'MSK', 'Derm', 'Psych', 'ID']
+const TOPICS = ['Anatomy', 'Physiology', 'Pathology', 'Pharmacology', 'Microbiology', 'Biochemistry', 'Embryology', 'Histology', 'Immunology', 'Genetics', 'Epidemiology', 'Diagnosis', 'Treatment', 'Complications', 'Labs', 'Imaging']
+const TOP = 'AnKingMed'
+// The words a blank hides (never in a question's frame, so a search for a frame word finds only frames).
+const TERMS = ['metoprolol', 'amiodarone', 'digoxin', 'furosemide', 'spironolactone', 'lisinopril', 'losartan', 'heparin', 'warfarin', 'alteplase',
+  'atrial natriuretic peptide', 'renin', 'aldosterone', 'angiotensin II', 'vasopressin', 'cortisol', 'insulin', 'glucagon', 'thyroxine', 'parathyroid hormone',
+  'sinoatrial node', 'bundle of His', 'Purkinje fibres', 'mitral valve', 'aortic arch', 'left anterior descending artery', 'loop of Henle', 'collecting duct',
+  'glomerulus', 'podocytes', 'type II pneumocytes', 'surfactant', 'alveolar macrophages', 'hepatocytes', 'Kupffer cells', 'parietal cells', 'chief cells',
+  'Staphylococcus aureus', 'Streptococcus pneumoniae', 'Escherichia coli', 'Pseudomonas aeruginosa', 'Mycobacterium tuberculosis', 'Candida albicans',
+  'CD4 T cells', 'plasma cells', 'neutrophils', 'eosinophils', 'mast cells', 'IgE', 'IgA', 'complement C3', 'interleukin 6', 'tumour necrosis factor',
+  'dopamine', 'serotonin', 'acetylcholine', 'GABA', 'glutamate', 'substantia nigra', 'hippocampus', 'basal ganglia', 'cerebellum', 'internal capsule']
+const SIGNS = ['chest pain', 'dyspnoea', 'palpitations', 'syncope', 'oedema of both ankles', 'a productive cough', 'haemoptysis', 'fever and rigors', 'night sweats',
+  'weight loss', 'polyuria', 'polydipsia', 'jaundice', 'pruritus', 'abdominal pain', 'melaena', 'haematuria', 'flank pain', 'a resting tremor', 'ataxia',
+  'diplopia', 'a facial droop', 'a malar rash', 'joint swelling', 'morning stiffness', 'low mood', 'insomnia', 'a new murmur', 'tachycardia', 'hypotension']
+const PEOPLE = ['woman', 'man', 'boy', 'girl', 'marathon runner', 'pregnant woman', 'smoker', 'farmer', 'nursing home resident', 'recent immigrant']
+const PLACES = ['after a long flight', 'two weeks after a sore throat', 'on the second day of a hospital stay', 'after starting a new medicine', 'while on holiday',
+  'during a Valsalva manoeuvre at the gym', 'after a fall at home', 'following a dental procedure', 'a month after a camping trip', 'at a routine check-up']
+const ASKS = ['What is the most likely cause?', 'Which test should be done first?', 'What is the mechanism of the best treatment?', 'Which structure is affected?',
+  'What finding would confirm it?', 'Which complication is most feared?', 'What is the next best step?', 'Which cell type is responsible?']
+const EXTRAS = ['Her blood pressure is 92/60 and her pulse is 118.', 'He takes no regular medicines.', 'An ECG shows a narrow complex rhythm.', 'Bloods show a raised white cell count.',
+  'There is no history of travel.', 'Her mother had the same at forty.', 'He drinks about thirty units a week.', 'A chest film is clear.', 'Urine dipstick is positive for protein.']
+/** A question between 40 and 400 letters. */
+const question = () => {
+  const want = between(40, 400)
+  let out = want < 90 ? `${pick(SIGNS)[0].toUpperCase()}${pick(SIGNS).slice(1)} in a ${pick(PEOPLE)}: ${pick(ASKS).toLowerCase()}` : `A ${between(18, 88)}-year-old ${pick(PEOPLE)} has ${pick(SIGNS)} and ${pick(SIGNS)} ${pick(PLACES)}.`
+  while (out.length < want - 40) out += ` ${pick(EXTRAS)}`
+  if (want >= 90) out += ` ${pick(ASKS)}`
+  return out.length > 400 ? `${out.slice(0, 396).replace(/\s+\S*$/, '')}?` : out
+}
+const cloze = (blanks) => {
+  let out = `In a ${pick(PEOPLE)} with ${pick(SIGNS)}, ${pick(SIGNS)} points to {{c1::${pick(TERMS)}}}`
+  for (let n = 2; n <= blanks; n++) out += `${n === blanks ? ', and' : ','} the {{c${n}::${pick(TERMS)}}} ${pick(['is spared', 'is the target', 'rises', 'falls', 'is blocked', 'is first affected'])}`
+  if (rand() < 0.5) out += `. ${pick(EXTRAS)}`
+  return `${out}.`
+}
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+
+/**
+ * Writes an Anki package (the older collection layout every Anki exports) and says what is in it, as the screen should:
+ * cards, due, new, leeches, suspended, pictures, cards per deck tag and per tag, and how many questions hold `word`.
+ */
+function makeDeck(file, kind) {
+  const dir = mkdtempSync(join(tmpdir(), 'review-scale-'))
+  const sqlite = join(dir, 'collection.anki2')
+  const anki = new DatabaseSync(sqlite)
+  anki.exec(`create table col (id integer primary key, models text, decks text);
+    create table notes (id integer primary key, guid text, mid integer, tags text, flds text);
+    create table cards (id integer primary key, nid integer, did integer, ord integer, queue integer);
+    create table revlog (id integer primary key, cid integer, ease integer, ivl integer, time integer, type integer);
+    create index ix_revlog_cid on revlog (cid);`)
+  const lang = kind === 'lang'
+  // Decks: every level a deck of its own in Anki; the cards sit in the deepest.
+  const decks = {}
+  const leaves = []
+  let did = 100
+  if (lang) leaves.push([(decks[++did] = { name: 'Japanese 1.5k' }, did), 'Japanese 1.5k'])
+  else {
+    decks[++did] = { name: TOP }
+    for (const step of ['Step1', 'Step2']) {
+      decks[++did] = { name: `${TOP}::${step}` }
+      for (const subject of SUBJECTS) {
+        decks[++did] = { name: `${TOP}::${step}::${subject}` }
+        for (const topic of TOPICS) { decks[++did] = { name: `${TOP}::${step}::${subject}::${topic}` }; leaves.push([did, decks[did].name]) }
+      }
+    }
+  }
+  anki.prepare('insert into col values (1, ?, ?)').run(JSON.stringify({ 10: { name: 'Basic', type: 0 }, 12: { name: 'Cloze', type: 1 } }), JSON.stringify(decks))
+  const addNote = anki.prepare('insert into notes values (?, ?, ?, ?, ?)')
+  const addCard = anki.prepare('insert into cards values (?, ?, ?, ?, ?)')
+  const addReview = anki.prepare('insert into revlog values (?, ?, ?, ?, ?, ?)')
+  const now = Date.now()
+  const made = now - 3 * 365 * DAY
+  const said = { cards: 0, due: 0, fresh: 0, leeches: 0, suspended: 0, pictures: 0, reviewed: 0, reviews: 0, byDeck: new Map(), byTag: new Map(), word: 'valsalva', withWord: 0, deckNames: leaves.map(([, name]) => name) }
+  let cid = 1_000_000_000
+  // Anki's review ids are the moment of the review, in ms: one id each.
+  const ids = new Set()
+  const reviewId = (when) => { let id = Math.min(when, now - 1000); while (ids.has(id)) id += 1; ids.add(id); return id }
+  const media = {}
+  const files = {}
+  // What happens to each card, in the shares asked for: new, due, leeches, suspended, the rest known and not due yet.
+  const total = lang ? 1500 : 30000
+  const plan = []
+  const shares = lang ? { fresh: 600, due: 60, leech: 10, suspended: 20 } : { fresh: 8000, due: 600, leech: 200, suspended: 400 }
+  for (const [what, n] of Object.entries(shares)) for (let i = 0; i < n; i++) plan.push(what)
+  while (plan.length < total) plan.push('known')
+  for (let i = plan.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [plan[i], plan[j]] = [plan[j], plan[i]] }
+  // A leech: lapsed 8 to 12 times over the year; half of them due again now (missed two days ago).
+  const history = (what, leechDue) => {
+    const at = (daysAgo) => now - daysAgo * DAY - between(0, 12) * 3600000
+    if (what === 'due') { const first = between(200, 360); return rand() < 0.2 ? [[at(first), 3], [at(first - 20), 3], [at(2), 1]] : [[at(first), 3], [at(first - 4), 3]] }
+    if (what === 'leech') {
+      const out = []
+      let day = between(300, 360)
+      for (let lapse = between(8, 12); lapse > 0; lapse--) (out.push([at(day), 3], [at(day - 3), 1])), (day -= between(15, 25))
+      return leechDue ? [...out, [at(2), 1]] : [...out, [at(Math.max(day, 50)), 3], [at(40), 3], [at(20), 3], [at(between(1, 3)), 3]]
+    }
+    // Known: four good answers spread over the year, the last a few days ago, so it is due later.
+    const last = between(1, 6)
+    const third = last + between(15, 40)
+    const second = third + between(10, 30)
+    return [[at(second + between(5, 20)), 3], [at(second), 3], [at(third), 3], [at(last), 3]]
+  }
+  let leechDue = 0
+  let n = 0
+  let nid = made
+  const put = (deckId, deckName, ords, fields, mid, tags) => {
+    nid += between(1, 60000)
+    addNote.run(nid, `rs${nid}`, mid, ` ${tags.join(' ')} `, fields.join('\x1f'))
+    for (const ord of ords) {
+      if (n >= total) return
+      const what = plan[n++]
+      cid += 1
+      addCard.run(cid, nid, deckId, ord, what === 'suspended' ? -1 : 0)
+      said.cards += 1
+      const deckTag = tagWord(deckName)
+      said.byDeck.set(deckTag, (said.byDeck.get(deckTag) ?? 0) + 1)
+      for (const one of new Set([deckTag, ...tags.map(tagWord)])) said.byTag.set(one, (said.byTag.get(one) ?? 0) + 1)
+      if (fields[0].toLowerCase().includes(said.word)) said.withWord += 1
+      if (what === 'fresh') { said.fresh += 1; continue }
+      const thisLeechDue = what === 'leech' && leechDue < shares.leech / 2 && ++leechDue
+      const reviews = history(what === 'suspended' ? 'known' : what, thisLeechDue)
+      for (const [when, ease] of reviews) addReview.run(reviewId(when), cid, ease, 1, between(3000, 20000), ease === 1 ? 2 : 1)
+      said.reviewed += 1
+      said.reviews += reviews.length
+      if (what === 'leech') said.leeches += 1
+      if (what === 'suspended') said.suspended += 1
+      if (what === 'due' || thisLeechDue) said.due += 1
+    }
+  }
+  anki.exec('begin')
+  if (lang) {
+    const SYL = ['ka', 'ki', 'ku', 'ke', 'ko', 'sa', 'shi', 'su', 'ta', 'chi', 'tsu', 'te', 'to', 'na', 'ni', 'no', 'ha', 'hi', 'fu', 'ma', 'mi', 'mu', 'ya', 'yo', 'ra', 'ri', 'ru', 're', 'wa', 'n']
+    const GLOSS = ['river', 'mountain', 'to eat', 'to read', 'quiet', 'teacher', 'station', 'tomorrow', 'expensive', 'umbrella', 'to wait', 'weather', 'library', 'cheap', 'morning', 'friend', 'to walk', 'window', 'yesterday', 'busy']
+    for (let i = 0; n < total; i++) {
+      const word = Array.from({ length: between(2, 4) }, () => pick(SYL)).join('')
+      put(leaves[0][0], leaves[0][1], [0], [`${word}${i % 7 === 0 ? ` (as in "${word} no ${pick(SYL)}${pick(SYL)}")` : ''}`, `${pick(GLOSS)}${rand() < 0.3 ? `; also ${pick(GLOSS)}` : ''}`], 10, ['Japanese::Vocab'])
+    }
+  } else {
+    // 7,000 cloze notes making 18,000 cards (4,000 with two blanks, 2,000 with three, 1,000 with four), then 12,000 basic.
+    const clozeNotes = [...Array(4000).fill(2), ...Array(2000).fill(3), ...Array(1000).fill(4)]
+    const leafFor = () => leaves[Math.floor(Math.pow(rand(), 1.6) * leaves.length)]
+    const tagsFor = (name) => { const [, step, subject, topic] = name.split('::'); return [`AK_${step}_v12::${subject}::${topic}`, ...(rand() < 0.4 ? [`Bootcamp::${subject}`] : []), ...(rand() < 0.1 ? ['AK_Original_Decks::Zanki'] : [])] }
+    for (const blanks of clozeNotes) { const [id, name] = leafFor(); put(id, name, Array.from({ length: blanks }, (_, k) => k), [cloze(blanks), rand() < 0.5 ? pick(EXTRAS) : ''], 12, tagsFor(name)) }
+    for (let i = 0; n < total; i++) {
+      const [id, name] = leafFor()
+      let front = question()
+      // 300 cards with a small picture (each its own bytes, as each image in a real deck is).
+      if (i % 40 === 0 && said.pictures < 300) {
+        const index = said.pictures++
+        media[index] = `rs-figure-${index}.png`
+        files[index] = Buffer.concat([PNG, Buffer.from(`rs${index}`)])
+        front += `<br><img src="rs-figure-${index}.png">`
+      }
+      put(id, name, [0], [front, `${pick(TERMS)}<br>${pick(EXTRAS)}`], 10, tagsFor(name))
+    }
+  }
+  anki.exec('commit')
+  anki.close()
+  writeFileSync(file, zipSync({ 'collection.anki2': readFileSync(sqlite), media: Buffer.from(JSON.stringify(media)), ...Object.fromEntries(Object.entries(files)) }))
+  rmSync(dir, { recursive: true, force: true })
+  return said
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+const work = mkdtempSync(join(tmpdir(), 'review-scale-apkg-'))
+const LANG = PART === 'lang'
+const deckFile = join(work, LANG ? 'Japanese.apkg' : 'AnKingMed.apkg')
+const t0 = Date.now()
+const deck = makeDeck(deckFile, LANG ? 'lang' : 'med')
+console.log(`NOTE  fixture: ${deck.cards} cards, ${deck.due} due, ${deck.fresh} never studied, ${deck.leeches} leeches, ${deck.suspended} suspended, ${deck.pictures} pictures, ${deck.reviews} past reviews, ${deck.deckNames.length} decks with cards, made in ${Date.now() - t0} ms`)
+
+const times = []
+const TIMES = (step, ms, budget) => { times.push({ step, ms, budget }); console.log(`TIMES ${step} ${ms}`) }
+const num = (text) => Number(String(text ?? '').replace(/[^\d]/g, '') || NaN)
+const fmt = (n) => n.toLocaleString('en-GB')
+
+const c = await sandbox({ width: 1300, height: 860 })
+const { h, go } = c
+const wait = (ms) => h.waitForTimeout(ms)
+const shot = async (name) => { if (SHOTS) await h.screenshot({ path: join(SHOTS, `review-scale-${PART}-${name}.png`) }).catch(() => {}) }
+/** A check that takes a picture when it fails. */
+const verify = async (name, ok, detail = '') => { if (!check(name, ok, detail)) await shot(`fail-${name.replace(/[^a-z0-9]+/gi, '-').slice(0, 60)}`) ; return !!ok }
+
+// --- in the window: a frame meter (the longest gap between painted frames) and a ping to main (the longest a round
+// trip to the main process takes: main busy means clicks, menus and the window itself stop answering).
+await h.evaluate(() => {
+  window.__rs = {
+    frames: null,
+    ping: null,
+    meter() {
+      const m = { on: true, max: 0, n: 0, over: 0, last: performance.now() }
+      const tick = (t) => { if (!m.on || m.n > 200000) return; const gap = t - m.last; m.last = t; m.n += 1; if (gap > m.max) m.max = gap; if (gap > 50) m.over += 1; requestAnimationFrame(tick) }
+      requestAnimationFrame((t) => ((m.last = t), requestAnimationFrame(tick)))
+      this.frames = m
+    },
+    stop() { const m = this.frames; if (!m) return { max: 0, n: 0, over: 0 }; m.on = false; return { max: Math.round(m.max), n: m.n, over: m.over } },
+    pinging() {
+      const p = { on: true, max: 0, n: 0 }
+      const loop = async () => {
+        while (p.on && p.n < 6000) {
+          const t = performance.now()
+          await window.api.haligtree('sandbox:state').catch(() => null)
+          const took = performance.now() - t
+          if (took > p.max) p.max = took
+          p.n += 1
+          await new Promise((done) => setTimeout(done, 50))
+        }
+      }
+      void loop()
+      this.ping = p
+    },
+    unping() { const p = this.ping; if (!p) return { max: 0, n: 0 }; p.on = false; return { max: Math.round(p.max), n: p.n } }
+  }
+})
+const meter = () => h.evaluate(() => window.__rs.meter())
+const meterStop = () => h.evaluate(() => window.__rs.stop())
+/**
+ * Time from now until `cond` (a function run in the window) holds, read on every painted frame: `act` is what the
+ * person does (run after the clock starts). -1 when it never held within `timeout`.
+ */
+const until = async (act, cond, timeout = 15000) => {
+  await h.evaluate(() => { window.__rs.t0 = performance.now() })
+  await act()
+  return h.evaluate(`new Promise((resolve) => { const cond = ${cond.toString()}; const tick = () => { let ok = false; try { ok = cond() } catch {} if (ok) return resolve(Math.round(performance.now() - window.__rs.t0)); if (performance.now() - window.__rs.t0 > ${timeout}) return resolve(-1); requestAnimationFrame(tick) }; tick() })`)
+}
+const inPage = (fn, arg) => h.evaluate(fn, arg)
+const heap = () => h.evaluate(() => Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1048576))
+const nodes = () => h.evaluate(() => document.getElementsByTagName('*').length)
+/** The page's scrolling box around `selector`. */
+const scrollerOf = (selector) => inPage((selector) => {
+  for (let el = document.querySelector(selector); el; el = el.parentElement) {
+    const style = getComputedStyle(el)
+    if (/(auto|scroll)/.test(style.overflowY) && el.scrollHeight > el.clientHeight + 4) { el.setAttribute('data-rs-scroller', ''); return true }
+  }
+  return false
+}, selector)
+/** A fast fling to the bottom of what is loaded, read on every frame: 900 px a frame, at most 600 frames. */
+const fling = (down = true) => inPage((down) => new Promise((resolve) => {
+  const box = document.querySelector('[data-rs-scroller]')
+  if (!box) return resolve({ max: -1 })
+  let last = performance.now(), max = 0, frames = 0
+  const step = (t) => {
+    const gap = t - last; last = t; if (frames > 1 && gap > max) max = gap
+    box.scrollTop += down ? 900 : -900
+    frames += 1
+    const end = down ? box.scrollTop + box.clientHeight >= box.scrollHeight - 2 : box.scrollTop <= 0
+    if (end || frames > 600) return resolve({ max: Math.round(max), frames, top: Math.round(box.scrollTop), height: box.scrollHeight })
+    requestAnimationFrame(step)
+  }
+  requestAnimationFrame((t) => ((last = t), requestAnimationFrame(step)))
+}), down)
+
+// Review's own words, read off the screen.
+const cardCounts = () => inPage(() => {
+  const text = document.querySelector('[data-card-counts]')?.textContent ?? ''
+  const n = (s) => Number(String(s ?? '').replace(/[^\d]/g, '') || NaN)
+  const of = /([\d,]+) of ([\d,]+) cards/.exec(text)
+  return { due: n(/([\d,]+) due now/.exec(text)?.[1]), shown: n(of?.[1]), all: n(of?.[2]), text: text.slice(0, 200) }
+})
+const deckRow = (key) => inPage((key) => {
+  const row = document.querySelector(`[data-deck-row="${CSS.escape(key)}"]`)
+  if (!row) return null
+  const cells = [...row.children].map((one) => one.textContent.trim())
+  const n = (s) => Number(String(s ?? '').replace(/[^\d]/g, '') || NaN)
+  return { name: cells[0], due: n(cells[1]), fresh: n(cells[2]), cards: n(cells[3]), left: Math.round(row.firstElementChild?.firstElementChild?.getBoundingClientRect().left ?? 0) }
+}, key)
+const tab = (words) => inPage((words) => [...document.querySelectorAll('[data-chips="review"] button')].find((one) => one.textContent.trim().startsWith(words))?.click(), words)
+const asked = () => inPage(() => document.querySelector('[data-review-sheet] h2')?.textContent.trim() ?? '')
+
+/** The person opens All cards (Review first, from the sidebar's row or the view). */
+async function allCards() {
+  await go('review')
+  const ms = await until(() => tab('All cards'), () => document.querySelectorAll('[data-card-list] [data-pick]').length > 0 && !!document.querySelector('[data-card-counts]'), 20000)
+  return ms
+}
+
+/** The deck dropped on the window, the sheet answered as its owner answers it, timed to the notice. */
+async function importDeck() {
+  // The person's own export: their past reviews are theirs, and they want every card in play now.
+  const ask = await until(() => h.evaluate((url) => { location.href = url }, `file://${deckFile}`).catch(() => {}),
+    () => !!document.querySelector('[data-apkg-ask] [data-apkg-go]') && getComputedStyle(document.querySelector('[data-apkg-ask] [role="dialog"]')).opacity === '1', 60000)
+  TIMES('import: dropped to the sheet asking', ask)
+  const sheet = await inPage(() => document.querySelector('[data-apkg-ask]')?.textContent ?? '')
+  await shot('import-ask')
+  await inPage(() => document.querySelector('[data-apkg-option="keep"]')?.click())
+  await inPage(() => document.querySelector('[data-apkg-option="all"]')?.click())
+  await wait(300)
+  await meter()
+  await inPage(() => window.__rs.pinging())
+  const ms = await until(() => inPage(() => document.querySelector('[data-apkg-go]')?.click()), () => !!document.querySelector('[data-import-done]'), 180000)
+  const frames = await meterStop()
+  const ping = await inPage(() => window.__rs.unping())
+  TIMES('import: "Bring them in" to the notice', ms, 60000)
+  TIMES('import: longest frame gap in the window', frames.max, 1000)
+  TIMES('import: longest wait on the main process', ping.max, 1000)
+  await wait(700)
+  const notice = await inPage(() => document.querySelector('[data-import-done]')?.textContent ?? '')
+  await shot('import-notice')
+  return { ask, ms, frames, ping, notice, sheet }
+}
+const closeNotice = async () => { await h.keyboard.press('Escape'); for (let i = 0; i < 30 && (await inPage(() => !!document.querySelector('[data-import-done]'))); i++) await wait(100) }
+
+try {
+  // ---- the baseline the sandbox already holds, read off All cards before anything comes in
+  await allCards()
+  const before = await cardCounts()
+  console.log(`NOTE  before the import: ${before.text}`)
+
+  const imported = await importDeck()
+  const who = LANG ? 'a language learner with 1,500 cards' : 'a med student with 30,000 cards'
+  await verify(`${who} imports the deck in under a minute (${fmt(imported.ms)} ms)`, imported.ms > 0 && imported.ms < 60000, imported.ms)
+  await verify(`while ${LANG ? '1,500' : '30,000'} cards come in, the window never stops answering for over a second (frames ${imported.frames.max} ms, main ${imported.ping.max} ms over ${imported.ping.n} pings)`,
+    imported.frames.max < 1000 && imported.ping.max < 1000, JSON.stringify({ frames: imported.frames, ping: imported.ping }))
+  await verify(`the sheet asks about the past reviews of ${fmt(deck.reviewed)} cards`, new RegExp(`past reviews for ${fmt(deck.reviewed)} cards`).test(imported.sheet), imported.sheet.slice(0, 300))
+  await verify(`the notice says ${fmt(deck.cards)} cards came in${deck.pictures ? `, with ${deck.pictures} pictures` : ''}`,
+    new RegExp(`^${fmt(deck.cards)} cards are in`).test(imported.notice) && (!deck.pictures || new RegExp(`${deck.pictures} pictures`).test(imported.notice)), imported.notice.slice(0, 300))
+  await closeNotice()
+
+  if (PART === 'import' || LANG) {
+    // ---- Review from the sidebar: the decks drawn, then the cards
+    await go('home')
+    await meter()
+    const side = h.locator('aside').locator('button, [role="button"], a, [data-row]', { hasText: /^Review/ }).first()
+    const fromSide = await until(async () => { if (await side.count()) await side.click(); else await go('review') },
+      (() => !!document.querySelector('[data-deck-list] [data-deck-row]')), 15000)
+    const opening = await meterStop()
+    TIMES('Review from the sidebar to its decks drawn', fromSide, 1000)
+    TIMES('Review opening: longest frame gap', opening.max, 200)
+    await verify(`${who} opens Review from the sidebar and sees the decks within a second (${fromSide} ms)`, fromSide > 0 && fromSide < 1000, fromSide)
+    await shot('review-decks')
+    const shelf = await deckRow(LANG ? 'Japanese 1.5k' : TOP)
+    await verify(`the deck's row says ${fmt(deck.cards)} cards, about ${deck.due} due (said: ${shelf?.cards} cards, ${shelf?.due} due)`,
+      !!shelf && shelf.cards === deck.cards && shelf.due >= deck.due * 0.7 && shelf.due <= deck.due * 1.6, JSON.stringify(shelf))
+    await meter()
+    const cardsMs = await until(() => tab('All cards'), () => document.querySelectorAll('[data-card-list] [data-pick]').length > 0 && /of [\d,]+ cards/.test(document.querySelector('[data-card-counts]')?.textContent ?? ''), 20000)
+    const cardsFrames = await meterStop()
+    TIMES('All cards: first cards drawn', cardsMs, 1000)
+    TIMES('All cards opening: longest frame gap', cardsFrames.max, 200)
+    await verify(`${who} opens All cards and sees cards within a second (${cardsMs} ms)`, cardsMs > 0 && cardsMs < 1000, cardsMs)
+    const after = await cardCounts()
+    await verify(`All cards counts every card: ${fmt(before.all + deck.cards)} (said ${fmt(after.all)})`, after.all === before.all + deck.cards, after.text)
+    await verify(`All cards says about ${deck.due} more due now (${fmt(after.due - before.due)} more)`, after.due - before.due >= deck.due * 0.7 && after.due - before.due <= deck.due * 1.6, `${before.due} before, ${after.due} after`)
+    await shot('all-cards')
+  }
+
+  if (PART === 'cards' || LANG) {
+    // ---- All cards: a fast scroll, "Show more", the deck chips, a deep deck, search, every sort, ⌘A, right-click, the grid
+    if (!LANG) await allCards()
+    const heapBefore = await heap()
+    const nodesBefore = await nodes()
+    await scrollerOf('[data-card-list]')
+    const firstFling = await fling(true)
+    TIMES('All cards: fast scroll to the end of what is loaded, longest frame gap', firstFling.max, 200)
+    await verify(`scrolling the first ${fmt(await inPage(() => document.querySelectorAll('[data-card-list] [data-pick]').length))} cards fast never stalls over 200 ms (${firstFling.max} ms over ${firstFling.frames} frames)`, firstFling.max >= 0 && firstFling.max < 200, JSON.stringify(firstFling))
+    const presses = []
+    for (let i = 0; i < (LANG ? 3 : 6); i++) {
+      const rows = await inPage(() => document.querySelectorAll('[data-card-list] [data-pick]').length)
+      if (!(await inPage(() => !!document.querySelector('[data-card-more]')))) break
+      const ms = await until(() => inPage(() => document.querySelector('[data-card-more]')?.click()), `() => document.querySelectorAll('[data-card-list] [data-pick]').length > ${rows}`, 10000)
+      presses.push(ms)
+      TIMES(`All cards: "Show more" press ${i + 1} (${rows} rows on show)`, ms, 300)
+      const again = await fling(true)
+      TIMES(`All cards: fast scroll after "Show more" ${i + 1}, longest frame gap`, again.max, 200)
+      if (again.max >= 200) await verify(`scrolling after "Show more" ${i + 1} never stalls over 200 ms`, false, JSON.stringify(again))
+    }
+    await verify(`every "Show more" press answers within 300 ms (${presses.join(', ')} ms)`, presses.length > 0 && presses.every((one) => one > 0 && one < 300), JSON.stringify(presses))
+    const heapAfter = await heap()
+    const nodesAfter = await nodes()
+    TIMES('All cards: JS heap before scrolling (MB)', heapBefore)
+    TIMES('All cards: JS heap after scrolling and "Show more" (MB)', heapAfter)
+    TIMES('All cards: page nodes before', nodesBefore)
+    TIMES('All cards: page nodes after', nodesAfter)
+    await verify(`after scrolling and "Show more", the page holds under 40,000 nodes (${fmt(nodesAfter)}) and its memory stays under 600 MB (${heapAfter} MB)`, nodesAfter < 40000 && heapAfter < 600, `${nodesBefore} to ${nodesAfter} nodes, ${heapBefore} to ${heapAfter} MB`)
+    await shot('all-cards-scrolled')
+    await inPage(() => { const box = document.querySelector('[data-rs-scroller]'); if (box) box.scrollTop = 0 })
+    await wait(400)
+
+    // The deck chips: one row that slides sideways, never a wall that pushes the cards off the screen.
+    const chips = await inPage(() => {
+      const row = document.querySelector('[data-card-browser] button[data-chip=""]')?.parentElement
+      const first = document.querySelector('[data-card-list] [data-pick]')?.getBoundingClientRect()
+      if (!row) return null
+      const box = row.getBoundingClientRect()
+      return { chips: row.querySelectorAll('button[data-chip]').length, tall: Math.round(box.height), wide: row.scrollWidth > row.clientWidth + 1, overflow: getComputedStyle(row).overflowX, firstCard: first ? Math.round(first.top) : null, window: innerHeight }
+    })
+    await verify(`with ${LANG ? 'one deck' : '411 decks'}, the deck chips stay one line and the first card is still in the top half of the window (${JSON.stringify(chips)})`,
+      !!chips && chips.tall <= 44 && chips.firstCard !== null && chips.firstCard < chips.window / 2, JSON.stringify(chips))
+
+    if (!LANG) {
+      // A deep deck, from the Deck filter in Display (F): every deck is there; the one picked shows only its cards.
+      const deep = tagWord(`${TOP}::Step2::Renal::Pharmacology`)
+      const want = deck.byDeck.get(deep) ?? 0
+      await inPage(() => document.activeElement?.blur())
+      const panel = await until(() => h.keyboard.press('f'), () => [...document.querySelectorAll('[data-slot="popover-content"], [data-slot="sheet-content"], [role="dialog"]')].some((one) => /Filter/.test(one.textContent) && /Deck/.test(one.textContent)), 5000)
+      TIMES('Display (F) opened', panel, 300)
+      const deckField = await inPage(() => {
+        const label = [...document.querySelectorAll('[data-slot="popover-content"] *, [data-slot="sheet-content"] *, [role="dialog"] *')].find((one) => one.children.length === 0 && one.textContent.trim() === 'Deck')
+        const row = label?.closest('div:has(button)')
+        const button = row?.querySelector('button')
+        if (button) button.setAttribute('data-rs-deck-field', '')
+        return !!button
+      })
+      let options = 0
+      let menuFits = null
+      if (deckField) {
+        const opened = await until(() => h.locator('[data-rs-deck-field]').click(), () => document.querySelectorAll('[role="menuitemcheckbox"]').length > 50, 8000)
+        TIMES('Display: the Deck filter\'s menu opened', opened, 300)
+        ;({ options, menuFits } = await inPage(() => {
+          const items = [...document.querySelectorAll('[role="menuitemcheckbox"]')]
+          const menu = items[0]?.closest('[role="menu"]')
+          const box = menu?.getBoundingClientRect()
+          return { options: items.length, menuFits: !!box && box.bottom <= innerHeight + 1 && box.top >= -1 && (menu.scrollHeight <= menu.clientHeight + 1 || /(auto|scroll)/.test(getComputedStyle(menu).overflowY)) }
+        }))
+        await shot('deck-filter-menu')
+        await verify(`the Deck filter lists every deck (${options} choices) in a menu that stays inside the window and scrolls`, options >= 384 && menuFits, JSON.stringify({ options, menuFits, opened }))
+        const pickedDeep = await until(() => inPage((key) => {
+          const flat = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
+          const one = [...document.querySelectorAll('[role="menuitemcheckbox"]')].find((item) => flat(item.textContent) === key || flat(item.textContent).endsWith(key))
+          one?.scrollIntoView({ block: 'center' })
+          one?.click()
+        }, deep.replace(/[^a-z0-9]/g, '')), `() => /in the deck/.test(document.querySelector('[data-card-counts]')?.textContent ?? '') || Number(((/([\\d,]+) of ([\\d,]+) cards/.exec(document.querySelector('[data-card-counts]')?.textContent ?? '') ?? [])[1] ?? '0').replace(/,/g, '')) === ${want}`, 8000)
+        TIMES('Display: a deep deck picked to its cards shown', pickedDeep, 300)
+        await h.keyboard.press('Escape'); await wait(200); await h.keyboard.press('Escape'); await wait(400)
+        const only = await cardCounts()
+        const decksShown = await inPage(() => [...document.querySelectorAll('[data-card-list] [data-card-decks]')].slice(0, 40).map((one) => one.textContent.toLowerCase().replace(/[^a-z0-9]/g, '')))
+        await verify(`picking AnKingMed › Step2 › Renal › Pharmacology shows its ${want} cards and only them (said ${only.shown}; rows ${decksShown.length})`,
+          only.shown === want && decksShown.length > 0 && decksShown.every((one) => one.includes('renal') && one.includes('pharmacology')), `${only.text} | ${decksShown.slice(0, 3).join(' | ')}`)
+        await shot('deep-deck')
+        // Reset all, from the same panel.
+        await h.keyboard.press('f'); await wait(400)
+        await inPage(() => [...document.querySelectorAll('button')].find((one) => one.textContent.trim() === 'Reset all')?.click())
+        await h.keyboard.press('Escape'); await wait(500)
+      } else await verify('Display (F) has a Deck filter', false, 'no Deck field found in the panel')
+
+      // Search: a word only question frames hold, typed as a person types it.
+      const field = h.locator('[data-card-browser] input, input[placeholder="Search cards"], input[placeholder="Search"]').first()
+      await field.click()
+      await meter()
+      await h.keyboard.type('Valsalva', { delay: 60 })
+      const found = await until(async () => {}, `() => Number(((/([\\d,]+) of ([\\d,]+) cards/.exec(document.querySelector('[data-card-counts]')?.textContent ?? '') ?? [])[1] ?? '-1').replace(/,/g, '')) === ${deck.withWord}`, 5000)
+      const typing = await meterStop()
+      TIMES('Search: last letter to the results', found, 300)
+      TIMES('Search: longest frame gap while typing', typing.max, 200)
+      const rows = await inPage(() => [...document.querySelectorAll('[data-card-list] [data-pick]')].slice(0, 30).map((one) => one.textContent))
+      await verify(`searching "Valsalva" shows its ${deck.withWord} cards within 300 ms of the last letter (${found} ms), each holding the word, typing never stalling over 200 ms (${typing.max} ms)`,
+        found >= 0 && found < 300 && typing.max < 200 && rows.length > 0 && rows.every((one) => /valsalva/i.test(one)), `${(await cardCounts()).text} | ${rows[0]?.slice(0, 80)}`)
+      await shot('search')
+      await field.click()
+      await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace')
+      const cleared = await until(async () => {}, `() => Number(((/([\\d,]+) of ([\\d,]+) cards/.exec(document.querySelector('[data-card-counts]')?.textContent ?? '') ?? [])[1] ?? '-1').replace(/,/g, '')) === ${before.all + deck.cards}`, 5000)
+      TIMES('Search: cleared back to every card', cleared, 300)
+      await inPage(() => document.activeElement?.blur())
+
+      // Every sort, once: timed, and the first card right for it.
+      await h.keyboard.press('f'); await wait(500)
+      const sorts = await inPage(() => [...document.querySelectorAll('[data-sort-row]')].map((one) => one.getAttribute('data-sort-row')))
+      await h.keyboard.press('Escape'); await wait(300)
+      await verify(`Display (F) offers the orders a big deck needs (${sorts.join(', ')})`, ['due', 'hard', 'forgot', 'az'].every((one) => sorts.includes(one)), JSON.stringify(sorts))
+      for (const sort of sorts) {
+        await h.keyboard.press('f'); await wait(400)
+        const firstBefore = await inPage(() => document.querySelector('[data-card-list] [data-pick]')?.getAttribute('data-pick'))
+        const ms = await until(() => inPage((sort) => document.querySelector(`[data-sort-row="${sort}"] [role="menuitemradio"]`)?.click(), sort),
+          `() => document.querySelector('[data-sort-row="${sort}"] [role="menuitemradio"]')?.getAttribute('aria-checked') === 'true' && document.querySelectorAll('[data-card-list] [data-pick]').length > 0`, 5000)
+        await h.keyboard.press('Escape'); await wait(500)
+        const top = await inPage(() => [...document.querySelectorAll('[data-card-list] [data-pick]')].slice(0, 2).map((one) => ({ text: one.textContent, stage: one.querySelector('[data-card-stage]')?.textContent ?? '', mark: one.querySelector('[data-card-needs]')?.textContent ?? '', question: one.querySelector('[data-table-lead] + *')?.textContent ?? '' })))
+        TIMES(`Sort "${sort}"`, ms, 300)
+        const right = {
+          due: () => !/^new/i.test(top[0]?.stage ?? 'new'),
+          hard: () => !/^new/i.test(top[0]?.stage ?? 'new'),
+          forgot: () => /Forgotten (\d+)/.test(top[0]?.mark ?? '') && Number(/Forgotten (\d+)/.exec(top[0].mark)[1]) >= 8,
+          az: () => top.length < 2 || top[0].question.localeCompare(top[1].question, undefined, { sensitivity: 'base', numeric: true }) <= 0
+        }[sort]
+        await verify(`sorting by "${sort}" answers within 300 ms (${ms} ms)${right ? ' and puts the right card first' : ''}`, ms >= 0 && ms < 300 && (!right || right()), JSON.stringify({ firstBefore, top: top.map((one) => one.text.slice(0, 80)) }))
+      }
+      // Back to the default order for what follows.
+      await h.keyboard.press('f'); await wait(400)
+      await inPage(() => document.querySelector('[data-sort-row="due"] [role="menuitemradio"]')?.click())
+      await h.keyboard.press('Escape'); await wait(500)
+    }
+
+    // ⌘A on the list, then the right-click menu: everything picked, nothing stops.
+    await inPage(() => document.activeElement?.blur())
+    await h.keyboard.press('ArrowDown'); await wait(300)
+    await meter()
+    const pickedAll = await until(() => h.keyboard.press('Meta+a'), () => /[\d,]{4,}/.test(document.querySelector('[data-card-picked]')?.closest('div')?.textContent ?? '') || document.querySelectorAll('[data-card-list] [data-picked]').length > 150, 15000)
+    const pickFrames = await meterStop()
+    TIMES('⌘A on every card', pickedAll, 300)
+    TIMES('⌘A: longest frame gap', pickFrames.max, 200)
+    const bar = await inPage(() => document.querySelector('[data-card-picked]')?.closest('div')?.textContent.replace(/\s+/g, ' ').slice(0, 120) ?? '')
+    await verify(`⌘A picks all ${fmt(before.all + deck.cards)} cards within 300 ms (${pickedAll} ms), the window never stuck over 200 ms (${pickFrames.max} ms)`, pickedAll >= 0 && pickedAll < 300 && pickFrames.max < 200, bar)
+    await shot('picked-all')
+    await meter()
+    const menuMs = await until(() => inPage(() => {
+      const row = document.querySelector('[data-card-list] [data-pick]')
+      const box = row.getBoundingClientRect()
+      row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: box.left + 40, clientY: box.top + box.height / 2, button: 2 }))
+    }), () => document.querySelectorAll('[role="menuitem"]').length > 2, 10000)
+    const menuFrames = await meterStop()
+    const menuText = await inPage(() => [...document.querySelectorAll('[role="menuitem"]')].map((one) => one.textContent.trim()).join(' | '))
+    TIMES('Right-click menu on every card picked', menuMs, 300)
+    await verify(`right-click with every card picked opens its menu within 300 ms (${menuMs} ms), offering to pause all ${fmt(before.all + deck.cards)}`,
+      menuMs >= 0 && menuMs < 300 && menuFrames.max < 300 && new RegExp(`Pause ${fmt(before.all + deck.cards)}`).test(menuText), menuText.slice(0, 300))
+    await shot('picked-menu')
+    await h.keyboard.press('Escape'); await wait(300)
+    const unpick = await until(() => h.keyboard.press('Escape'), () => !document.querySelector('[data-card-list] [data-picked]'), 5000)
+    TIMES('Esc lets every card go', unpick, 300)
+
+    // The cards as cards: View as "Cards" (F), a fast scroll through the grid, "Turn all over", "Flip through".
+    await h.keyboard.press('f'); await wait(500)
+    await h.locator('button[aria-pressed]').filter({ has: h.locator('span', { hasText: /^Cards$/ }) }).first().click({ timeout: 3000 }).catch((error) => console.log(`  ("Cards" not pressed: ${error.message.split('\n')[0]})`))
+    await wait(300); await h.keyboard.press('Escape')
+    const gridMs = await until(async () => {}, () => document.querySelectorAll('[data-card-grid] [data-pick]').length > 0, 8000)
+    TIMES('View as Cards: the grid drawn', gridMs, 1000)
+    await scrollerOf('[data-card-grid]')
+    const gridFling = await fling(true)
+    TIMES('Cards grid: fast scroll through every card, longest frame gap', gridFling.max, 200)
+    await verify(`the grid of ${fmt(before.all + deck.cards)} cards scrolls top to bottom fast with no stall over 200 ms (${gridFling.max} ms over ${gridFling.frames} frames)`, gridFling.max >= 0 && gridFling.max < 200, JSON.stringify(gridFling))
+    TIMES('Cards grid: page nodes at the bottom', await nodes())
+    await shot('grid-bottom')
+    await fling(false)
+    await meter()
+    const turnMs = await until(() => inPage(() => document.querySelector('[data-turn-all]')?.click()), () => document.querySelector('[data-turn-all]')?.getAttribute('aria-pressed') === 'true' && !!document.querySelector('[data-card-grid] [data-card-face="back"]'), 8000)
+    const turnFrames = await meterStop()
+    TIMES('"Turn all over"', turnMs, 300)
+    TIMES('"Turn all over": longest frame gap', turnFrames.max, 200)
+    await verify(`"Turn all over" on ${fmt(before.all + deck.cards)} cards answers within 300 ms (${turnMs} ms), no frame stuck over 200 ms (${turnFrames.max} ms)`, turnMs >= 0 && turnMs < 300 && turnFrames.max < 200, JSON.stringify(turnFrames))
+    await shot('turned-over')
+    await inPage(() => document.querySelector('[data-turn-all]')?.click()); await wait(500)
+    await meter()
+    const flowMs = await until(() => inPage(() => document.querySelector('[data-card-flow]')?.click()), () => !!document.querySelector('[data-card-flowing] [data-pick]'), 8000)
+    TIMES('"Flip through" opened', flowMs, 300)
+    const steps = []
+    for (let i = 0; i < 10; i++) {
+      const was = await inPage(() => document.querySelector('[data-card-flowing]')?.textContent.slice(0, 200))
+      steps.push(await until(() => h.keyboard.press('ArrowRight'), `() => document.querySelector('[data-card-flowing]')?.textContent.slice(0, 200) !== ${JSON.stringify(was)}`, 3000))
+    }
+    const flowFrames = await meterStop()
+    TIMES('"Flip through": slowest → step', Math.max(...steps), 150)
+    TIMES('"Flip through": longest frame gap', flowFrames.max, 200)
+    await verify(`"Flip through" ${fmt(before.all + deck.cards)} cards opens within 300 ms (${flowMs} ms) and each → brings the next within 150 ms (${steps.join(', ')} ms)`,
+      flowMs >= 0 && flowMs < 300 && steps.every((one) => one >= 0 && one < 150) && flowFrames.max < 200, JSON.stringify(flowFrames))
+    await shot('flip-through')
+    await inPage(() => document.querySelector('[data-card-flow]')?.click()); await wait(400)
+    // Back to the list for the next run (the view is kept per browser).
+    await h.keyboard.press('f'); await wait(500)
+    await h.locator('button[aria-pressed]').filter({ has: h.locator('span', { hasText: /^List$/ }) }).first().click({ timeout: 3000 }).catch(() => {})
+    await h.keyboard.press('Escape'); await wait(300)
+  }
+
+  if (PART === 'decks') {
+    // ---- Decks: 411 decks drawn as a tree, a deep one opened, the counts adding up, the year of study
+    await go('review')
+    await tab('All cards'); await wait(800)
+    await meter()
+    const drawn = await until(() => tab('Decks'), `() => document.querySelectorAll('[data-deck-row^="${TOP}::"]').length >= ${deck.deckNames.length}`, 20000)
+    const drawFrames = await meterStop()
+    TIMES('Decks: every deck row drawn', drawn, 1000)
+    TIMES('Decks: longest frame gap while drawing', drawFrames.max, 200)
+    const rows = await inPage((top) => document.querySelectorAll(`[data-deck-row^="${top}::"]`).length, TOP)
+    await verify(`a med student with 411 decks opens Decks and sees every one within a second (${drawn} ms, ${rows} rows)`, drawn >= 0 && drawn < 1000, `${rows} rows`)
+    await shot('decks')
+    // The tree: Step1 and Step1 › Cardio are decks of their own, each counting the cards of every deck inside it.
+    const top = await deckRow(TOP)
+    const step = await deckRow(`${TOP}::Step1`)
+    const subject = await deckRow(`${TOP}::Step1::Cardio`)
+    const leaf = await deckRow(`${TOP}::Step1::Cardio::Pharmacology`)
+    const kids = await Promise.all(TOPICS.map((topic) => deckRow(`${TOP}::Step1::Cardio::${topic}`)))
+    const sum = kids.reduce((n, one) => n + (one?.cards ?? 0), 0)
+    const cardioWant = TOPICS.reduce((n, topic) => n + (deck.byDeck.get(tagWord(`${TOP}::Step1::Cardio::${topic}`)) ?? 0), 0)
+    await verify(`the whole deck's row counts all ${fmt(deck.cards)} cards (said ${top?.cards})`, top?.cards === deck.cards, JSON.stringify(top))
+    await verify('Step1 and Step1 › Cardio each have a row of their own, as in Anki', !!step && !!subject, JSON.stringify({ step, subject }))
+    await verify(`Step1 › Cardio counts the ${fmt(cardioWant)} cards of its 16 topics (said ${subject?.cards}, the topics add to ${sum})`, !!subject && subject.cards === sum && sum === cardioWant, JSON.stringify({ subject, sum, cardioWant }))
+    await verify('a deep deck sits further in than its parent, drawn as a tree', !!leaf && !!subject && leaf.left > subject.left + 4, JSON.stringify({ leaf, subject }))
+    const fold = await inPage((top) => !!document.querySelector(`[data-deck-fold-kids="${CSS.escape(top)}"]`), TOP)
+    await verify('the deck has a fold chevron for the decks inside it', fold)
+    if (fold) {
+      const folded = await until(() => inPage((top) => document.querySelector(`[data-deck-fold-kids="${CSS.escape(top)}"]`)?.click(), TOP), `() => document.querySelectorAll('[data-deck-row^="${TOP}::"]').length === 0`, 5000)
+      TIMES('Decks: fold 411 decks away', folded, 300)
+      const unfolded = await until(() => inPage((top) => document.querySelector(`[data-deck-fold-kids="${CSS.escape(top)}"]`)?.click(), TOP), `() => document.querySelectorAll('[data-deck-row^="${TOP}::"]').length >= ${deck.deckNames.length}`, 5000)
+      TIMES('Decks: unfold them again', unfolded, 300)
+      await verify(`folding and unfolding the 411 decks answers within 300 ms (${folded}, ${unfolded} ms)`, folded >= 0 && folded < 300 && unfolded >= 0 && unfolded < 300)
+    }
+    // A deep deck opened: its first card.
+    const deepKey = `${TOP}::Step2::Renal::Pharmacology`
+    await inPage((key) => document.querySelector(`[data-deck-row="${CSS.escape(key)}"]`)?.scrollIntoView({ block: 'center' }), deepKey)
+    await wait(400)
+    await meter()
+    const opened = await until(() => inPage((key) => document.querySelector(`[data-deck-row-study="${CSS.escape(key)}"]`)?.click(), deepKey), () => (document.querySelector('[data-review-sheet] h2')?.textContent.trim().length ?? 0) > 3, 10000)
+    const openFrames = await meterStop()
+    TIMES('Decks: a deep deck clicked to its first card', opened, 1000)
+    await verify(`clicking AnKingMed › Step2 › Renal › Pharmacology brings its first card within a second (${opened} ms)`, opened >= 0 && opened < 1000 && openFrames.max < 300, `${await asked()} | frames ${openFrames.max}`)
+    await shot('deep-deck-study')
+    await h.keyboard.press('Escape')
+    await until(async () => {}, () => !!document.querySelector('[data-deck-list]'), 8000)
+    // The year of study: a year of reviews drawn as days.
+    await tab('All cards'); await wait(800)
+    const year = await until(() => tab('Decks'), () => document.querySelectorAll('[data-study-year-map] [data-day]').length > 300, 15000)
+    TIMES('Decks: the year of study drawn', year, 1000)
+    const map = await inPage(() => ({ days: document.querySelectorAll('[data-study-year-map] [data-day]').length, studied: [...document.querySelectorAll('[data-study-year-map] [data-day]')].filter((one) => Number(one.getAttribute('data-n')) > 0).length, numbers: [...document.querySelectorAll('[data-study-year-map] [data-year-number]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim()) }))
+    await verify(`the year of study draws within a second with a year of reviews on it (${year} ms, ${map.studied} of ${map.days} days studied)`, year >= 0 && year < 1000 && map.studied > 150, JSON.stringify(map))
+    const struggling = await inPage(() => document.querySelector('[data-struggling]')?.textContent.replace(/\s+/g, ' ').slice(0, 200) ?? null)
+    await verify(`the ${deck.leeches} leeches show among the cards that keep slipping`, !!struggling, struggling ?? 'no [data-struggling]')
+    await inPage(() => document.querySelector('[data-study-year-map]')?.scrollIntoView({ block: 'center' }))
+    await wait(500)
+    await shot('year')
+  }
+
+  if (PART === 'study' || LANG) {
+    // ---- "Study now": answered on the keys as a power user answers, then left and come back to
+    await go('review')
+    await tab('Decks')
+    await until(async () => {}, () => !!document.querySelector('[data-deck-list] [data-deck-row]'), 10000)
+    const shelfKey = LANG ? 'Japanese 1.5k' : TOP
+    const dueBefore = (await deckRow(shelfKey))?.due
+    const n = LANG ? 30 : 60
+    const first = await until(() => inPage(() => document.querySelector('[data-study-now]')?.click()), () => (document.querySelector('[data-review-sheet] h2')?.textContent.trim().length ?? 0) > 3, 10000)
+    TIMES('"Study now" to the first card', first, 1000)
+    await verify(`"Study now" shows the first card within a second (${first} ms)`, first >= 0 && first < 1000, await asked())
+    await shot('study-first')
+    const turns = []
+    const nexts = []
+    const seen = new Set()
+    let answered = 0
+    let missed = 0
+    await meter()
+    for (let i = 0; i < n; i++) {
+      await inPage(() => document.activeElement?.blur())
+      const q = await asked()
+      seen.add(q)
+      const turn = await until(() => h.keyboard.press('Space'), () => !!document.querySelector('[data-grades]'), 4000)
+      if (turn < 0) { console.log(`  (card ${i + 1}: Space showed no grades: "${q.slice(0, 60)}")`); await shot(`study-stuck-${i + 1}`); break }
+      turns.push(turn)
+      const grade = i % 9 === 4 ? '1' : i % 11 === 7 ? '2' : i % 13 === 3 ? '4' : '3'
+      if (grade === '1') missed += 1
+      const nextCard = `() => !document.querySelector('[data-grades]') && (document.querySelector('[data-review-sheet] h2')?.textContent.trim() ?? '') !== ${JSON.stringify(q)} && (document.querySelector('[data-review-sheet] h2')?.textContent.trim().length ?? 0) > 3`
+      const next = await until(() => h.keyboard.press(grade), nextCard, 4000)
+      answered += 1
+      if (next < 0) {
+        // A leech missed again asks what to do with it (split or pause): the person puts that away with Esc and goes on.
+        console.log(`  (card ${i + 1}: grade ${grade} brought no next card at once: ${(await inPage(() => document.querySelector('[data-review-sheet]')?.textContent.replace(/\s+/g, ' ').slice(0, 160) ?? 'no sheet'))})`)
+        await shot(`study-after-grade-${i + 1}`)
+        await h.keyboard.press('Escape')
+        if ((await until(async () => {}, nextCard, 3000)) < 0) break
+        continue
+      }
+      nexts.push(next)
+    }
+    const studyFrames = await meterStop()
+    const slowest = Math.max(...nexts, -1)
+    const median = [...nexts].sort((a, b) => a - b)[Math.floor(nexts.length / 2)] ?? -1
+    TIMES(`Study: Space to the answer, slowest of ${turns.length}`, Math.max(...turns, -1), 150)
+    TIMES(`Study: grade to the next card, median of ${nexts.length}`, median, 150)
+    TIMES(`Study: grade to the next card, slowest of ${nexts.length}`, slowest, 150)
+    TIMES('Study: longest frame gap over the session', studyFrames.max, 200)
+    await verify(`${who} answers ${n} cards on the keys: every answer shows and every next card comes within 150 ms (answer ${Math.max(...turns, -1)} ms, next ${slowest} ms, median ${median} ms)`,
+      answered === n && turns.every((one) => one < 150) && nexts.every((one) => one < 150), JSON.stringify({ answered, turns: turns.slice(0, 10), nexts }))
+    await shot('study-mid')
+    // Left mid-session for Home, then back: Study now goes on with a card not yet answered.
+    await go('home')
+    await go('review')
+    const back = await until(() => inPage(() => document.querySelector('[data-study-now]')?.click()), () => (document.querySelector('[data-review-sheet] h2')?.textContent.trim().length ?? 0) > 3, 10000)
+    TIMES('Study: back from Home to a card', back, 1000)
+    const again = await asked()
+    await verify(`left for Home and back, "Study now" goes on within a second (${back} ms) with a card not answered yet`, back >= 0 && back < 1000 && !seen.has(again), again.slice(0, 80))
+    await shot('study-back')
+    await go('review')
+    await tab('Decks')
+    await until(async () => {}, () => !!document.querySelector('[data-deck-list] [data-deck-row]'), 10000)
+    await wait(800)
+    const dueAfter = (await deckRow(shelfKey))?.due
+    const fell = dueBefore - dueAfter
+    await verify(`the deck's due count goes down by what was answered (${dueBefore} to ${dueAfter}: ${fell} fewer for ${answered} answered, ${missed} missed)`,
+      Number.isFinite(fell) && fell >= Math.floor(answered * 0.8) - missed && fell <= answered, JSON.stringify({ dueBefore, dueAfter, answered, missed }))
+  }
+
+  await verify('no window stopped and no page error was thrown', !c.errors.some((one) => /PAGEERROR/.test(one)), c.errors.filter((one) => /PAGEERROR/.test(one)).slice(0, 3).join(' | '))
+} catch (error) {
+  console.log(String(error.stack ?? error).split('\n').filter((line) => /review-scale.mjs|waiting for|intercepts|not visible/.test(line)).slice(0, 8).join('\n'))
+  await shot('fail-run')
+  check('the run finished', false, error.message.split('\n')[0])
+} finally {
+  // The summary: every step, its time and its budget.
+  const wide = Math.max(...times.map((one) => one.step.length), 10)
+  console.log(`\nSUMMARY  review-scale ${PART} (${LANG ? '1,500-card language deck' : '30,000-card medical deck'}), ${Math.round((Date.now() - started) / 1000)} s`)
+  console.log(`  ${'step'.padEnd(wide)}  ${'ms'.padStart(7)}  ${'budget'.padStart(7)}  over?`)
+  for (const one of times) console.log(`  ${one.step.padEnd(wide)}  ${String(one.ms).padStart(7)}  ${one.budget ? String(one.budget).padStart(7) : '      -'}  ${one.budget && (one.ms < 0 || one.ms >= one.budget) ? 'OVER' : ''}`)
+  await c.close()
+  rmSync(work, { recursive: true, force: true })
+}
+done()
