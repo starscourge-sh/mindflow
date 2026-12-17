@@ -146,6 +146,17 @@ Read-only check of docs/product/work-waiting.md items not marked done. Verdicts:
 
 Total, 131 items not marked done below: 89 fixed (67.9%), 15 partly (11.5%), 9 open (6.9%), 18 wait on the owner (13.7%). Where this table and an entry below differ, this table wins.
 
+## 17 Dec (the owner's words; pictures in ~/Documents/haligtree/Studio/research/round-17dec)
+
+1. "why dont review cards also look something like this? for the grid view" (6110): **done 17 Dec**, the “All cards” grid lies as deckled prints.
+2. "now make the calendar look less tacky" (6111, 6112; 6115 to 6122): **done 17 Dec**, the postcard's day is the block of a tear-off calendar.
+3. "on the board view, maybe something combining [6113] [6114] somehow, i dont like how your pitched version does not quite look like theere are boards [6127]": **drawn again**, `research/board-16dec/pitch-2.png`; **needs your OK** before it is built.
+4. "please increase the fidelity of the new ticket uis": **done 17 Dec** with 7.
+5. 6123 and 6125, no words (the people page's circles lie over a face; the week's reel beside it): **done 17 Dec**, the people stand on the reel.
+6. "better, but im not sure the heart icon works" (6124): **done 17 Dec**, two strokes of crayon under the date.
+7. "i want one full ticket, dont know why want me to download 3 ... line items if you need" (6126; 6128 to 6131): **done 17 Dec**, one ticket for a week, a month and a year alike.
+8. "also you did no use much from the raycast video i gave you": the ticket takes its last page: the picture lands first, then the figures print in round it, the three that lead in cells with what they count drawn.
+
 ## 16 Dec (the owner's words; fixes on cand-night, seen in the owner's cuts app once merged there)
 
 - [x] Long-name suggestion on by default, with a quiet “Stop suggesting names” in its banner; “Name long notes for me” stays off for everyone (16 Dec, 62285fc1e).

@@ -792,10 +792,10 @@ function FutureLetter({ f }: { f: Facts }): React.JSX.Element {
           {sent && (
             <motion.div className="absolute inset-0" initial={landed || still() ? false : { opacity: 0, y: 26, rotate: 1.5 }} animate={{ opacity: 1, y: 0, rotate: -2 }} transition={{ duration: 0.7, ease: EASE, delay: RUN_SECONDS.out * 0.5 }}>
               <DayLeaf day={arrives} />
-              {landed && <motion.div aria-hidden data-letter-posted className="absolute" style={{ left: '50%', top: '50%', width: '9em', marginLeft: '-9.2em', marginTop: '2.6em' }} initial={run ? { opacity: 0, scale: 1.35 } : false} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.24, ease: EASE, delay: 0.15 }}><Postmark at={dayKey(sent.at)} color="#8d3023" /></motion.div>}
+              {landed && <motion.div aria-hidden data-letter-posted className="absolute" style={{ left: '45%', top: '50%', width: '8em', marginLeft: '-7.6em', marginTop: '6em' }} initial={run ? { opacity: 0, scale: 1.35 } : false} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.24, ease: EASE, delay: 0.15 }}><Postmark at={dayKey(sent.at)} color="#8d3023" /></motion.div>}
             </motion.div>
           )}
-          <div ref={rest} className="absolute size-0" style={{ left: '76%', top: '80%' }}>
+          <div ref={rest} className="absolute size-0" style={{ left: '91%', top: '90%' }}>
             {sent && (run || landed) && <PlaneRun key={sent.id} run={run ?? LANDED(slot.current)} issue={issue} face={paper(typed(sent.body))} onDone={() => (chime('stay'), setLanded(true))} />}
           </div>
         </div>
@@ -2375,47 +2375,34 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
         return list.length > 3 ? `${shown.join(', ')} and ${num(list.length - 3)} more` : shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}` : shown[0] ?? ''
       }
       const rows = ([
-        // Named here only where they are not standing round the word beside it.
-        [people.fresh.length, 'New to your book', ''],
-        [people.returning.length, 'Came back', ''],
         [sources.fresh.length, sources.fresh.length === 1 ? 'New source' : 'New sources', names(sources.fresh)],
         [sources.returning.length, sources.returning.length === 1 ? 'Source you went back to' : 'Sources you went back to', names(sources.returning)]
       ] as [number, string, string][]).filter(([n]) => n > 0)
-      const top = people.most[0] ?? null
-      // The person quoted most, by their own best line of the span, so the left half carries words, not a gap.
-      const said = top ? b.lines.find((one) => one.who?.toLowerCase() === top.name.toLowerCase()) : undefined
-      const line = said ? wholeSentence(said.text, 180) : null
-      // Who came, in the order they first came: people with their faces; with fewer than two people, the sources join
-      // them. The counts say how many, and "and 3 more" past eight.
-      const how = (said: string, one: { first?: string; n: number }): string => `${said}${one.first ? ` on ${dayFull(one.first)}` : ''}, on ${plural(one.n, 'thing')} you caught`
+      // Who came, in the order they first came; with fewer than two people, the sources join them. Seven to a disc.
+      const how = (said: string, one: { first?: string }): string => `${said}${one.first ? ` on ${dayFull(one.first)}` : ''}`
       const came = [
-        ...people.fresh.map((one) => ({ name: one.name, first: one.first, how: how('New to your book', one), face: true })),
-        ...people.returning.map((one) => ({ name: one.name, first: one.first, how: how('Came back', one), face: true })),
-        ...(people.all < 2 ? [...sources.fresh, ...sources.returning].map((one) => ({ name: one.name, first: one.first, how: how('A source', one), face: false })) : [])
+        ...people.fresh.map((one) => ({ name: one.name, first: one.first, n: one.n, how: how('New to your book', one), face: true })),
+        ...people.returning.map((one) => ({ name: one.name, first: one.first, n: one.n, how: how('Came back', one), face: true })),
+        ...(people.all < 2 ? [...sources.fresh, ...sources.returning].map((one) => ({ name: one.name, first: one.first, n: one.n, how: how('A source', one), face: false })) : [])
       ].sort((x, y) => (x.first ?? '').localeCompare(y.first ?? ''))
-      const shown = came.slice(0, 8)
-      // A picture kept in the span that names them ("Mona Lisa, Leonardo da Vinci"), to stand behind them.
+      const shown = came.slice(0, 7)
+      // A picture kept in the span that names them ("Mona Lisa, Leonardo da Vinci"), for one with no portrait.
       const ofTheirs = (name: string): { src: string; title: string } | null => {
         const one = f.pictures.find((each) => each.title.toLowerCase().includes(name.toLowerCase()))
         return one ? { src: one.stored ?? one.src, title: one.title } : null
       }
-      // Faces round the name of the one at the top, before a picture of theirs (digest-reel.tsx; the owner's video 3 of 16 Dec).
-      return sheet({ ratio: '1fr', a: <WhoYouMet people={shown.map((one) => ({ ...one, picture: one.face ? ofTheirs(one.name) : null }))} more={came.length - shown.length} seed={`met:${f.from}`} words={<>
-        <Heading title="Who you met" note={`Named on what you caught ${spanWord(f)}.`} />
-        {top && <div data-wrap-met-top>
-          <Label>{top.n > (people.most[1]?.n ?? 0) ? 'Named most, on' : 'Named on'} {plural(top.n, 'thing')}</Label>
-          <p className="m-0 mt-[0.3em] text-balance" style={ROLE.head}>{cut(top.name, 40)}</p>
-          {line && <p data-wrap-met-line className="m-0 mt-[0.6em] text-pretty italic" style={ROLE.body}>“{line}”{said?.from ? <span className="not-italic" style={{ ...ROLE.small, display: 'block', marginTop: '0.3em' }}>{cut(said.from, 60)}</span> : null}</p>}
-        </div>}
-        <ul data-wrap-met className="m-0 mt-[1.4em] list-none space-y-[0.6em] p-0">
-          {rows.map(([n, label, who]) => (
-            <li key={label}>
-              <p className="m-0 flex items-baseline gap-[0.45em]"><span className="tabular-nums" style={ROLE.figure}>{num(n)}</span><span style={ROLE.label}>{label}</span></p>
-              {who && <p className="m-0 mt-[0.2em] text-pretty" style={ROLE.small}>{who}</p>}
-            </li>
-          ))}
-        </ul>
-      </>} /> })
+      const lineOf = (name: string): { text: string; from: string | null } | null => {
+        const said = b.lines.find((one) => one.who?.toLowerCase() === name.toLowerCase())
+        const text = said ? wholeSentence(said.text, 150) : null
+        return text ? { text, from: said!.from } : null
+      }
+      // On the week's own picture reel (digest-reel.tsx; the owner, 17 Dec).
+      return sheet({ ratio: '1fr', a: <WhoYouMet accent={accent} people={shown.map((one) => ({ ...one, picture: one.face ? ofTheirs(one.name) : null, line: one.face ? lineOf(one.name) : null }))} more={came.length - shown.length} seed={`met:${f.from}`}
+        span={f.period === 'year' ? ['Year', f.name] : f.period === 'month' ? [dayjs(f.from).format('MMM'), dayjs(f.from).format('YYYY')] : ['Week', dayjs(f.from).format('YYYY')]} issue={`Disc ${issueOf(f.period, f.from)}`}
+        words={<Heading title="Who you met" note={`Named on what you caught ${spanWord(f)}.`} />}
+        counts={people.all >= 2 && rows.length > 0 && <ul data-wrap-met className="m-0 mt-[1.2em] list-none space-y-[0.5em] p-0">
+          {rows.map(([n, label, who]) => <li key={label}><span className="block tabular-nums" style={ROLE.label}>{num(n)} {label.toLowerCase()}</span><span style={ROLE.small}>{who}</span></li>)}
+        </ul>} /> })
     }
     case 'tag': {
       // The tag as a stamp (the owner, 3 Dec, pointing it at R038 and R118: the luggage tag "looks slapped on"), its
@@ -2536,15 +2523,15 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
       // a page already showed is left off this sheet. What is left is said plainly, never "QUOTES LEFT OUT".
       const shown = new Set(contents)
       const rows: TicketFigure[] = []
-      const add = (kind: TicketFigure['kind'], label: string, value: ReactNode, note?: string): void => void rows.push({ kind, label, value, note })
+      const add = (kind: TicketFigure['kind'], label: string, value: ReactNode, n?: number): void => void rows.push({ kind, label, value, n })
       if (b.words) add('Wrote', 'Words you wrote', <Roll key="w" n={b.words} play={accent !== undefined} at={(accent ?? 0) + FIGURES_IN + 0.4} takes={ACCENT * 1.4} />)
       if (f.captures) add('Kept', 'Things caught', num(f.captures))
       if (f.counts.reviews) add('Did', 'Cards reviewed', num(f.counts.reviews))
       if (f.gems) add('Kept', 'Gems kept', num(f.gems))
       if (f.counts.tasksDone) add('Did', 'Tasks done', num(f.counts.tasksDone))
-      if (b.hour && !shown.has('hours')) add('Wrote', 'Busiest hour', hourSaid(b.hour.hour))
-      if (b.wroteOn.length && !shown.has('days')) add('Wrote', 'Days you wrote on', num(b.wroteOn.length))
-      if (b.streak.n >= 2 && b.streak.n < b.wroteOn.length && !shown.has('days')) add('Wrote', 'Longest run', `${num(b.streak.n)} days`)
+      if (b.hour && !shown.has('hours')) add('Wrote', 'Busiest hour', hourSaid(b.hour.hour), b.hour.hour)
+      if (b.wroteOn.length && !shown.has('days')) add('Wrote', 'Days you wrote on', num(b.wroteOn.length), b.wroteOn.length)
+      if (b.streak.n >= 2 && b.streak.n < b.wroteOn.length && !shown.has('days')) add('Wrote', 'Longest run', `${num(b.streak.n)} days`, b.streak.n)
       if (b.quotes && !shown.has('lines')) add('Kept', 'Lines kept', num(b.quotes))
       if (b.pages) add('Wrote', 'Pages begun', num(b.pages))
       if (f.minutes >= 1 && !shown.has('focus')) add('Did', 'Focus', howLong(f.minutes))
@@ -2554,8 +2541,8 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
       const first = b.lines.find((one, i) => !one.site && !(one.from && site.test(one.from)) && !(one.who && site.test(one.who)) && !(i === 0 && shown.has('lines'))) ?? (b.journal.last ? { text: b.journal.last.line, who: null, from: `your journal, ${dayFull(b.journal.last.day)}` } : null)
       const whole = first ? wholeSentence(first.text, 150) : null
       const line = first && whole ? { ...first, text: whole } : null
-      const own = f.pictures.map((one) => ({ src: one.stored ?? one.src, title: one.title }))
-      const art = Array.from({ length: f.period === 'week' ? 3 : 1 }, (_, i) => own[i] ?? paintingFor(`ticket:${f.from}:${i}`))
+      const own = f.pictures[0]
+      const art = own ? { src: own.stored ?? own.src, title: own.title } : paintingFor(`ticket:${f.from}`)
       return sheet({
         grid: 'quad',
         ratio: '1fr',

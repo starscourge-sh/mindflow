@@ -30,12 +30,23 @@
 /* Kept: struck across the card's corner, as a library stamps a slip. */
 .wf-stamp { padding: 0.36em 0.7em 0.32em; border: 2px solid currentColor; border-radius: 0.3em; color: var(--wp-red); font-size: 0.82em; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; white-space: nowrap; rotate: -5deg; opacity: 0.86; }
 
-/* The day a postcard comes: a leaf of a tear-off block, its band in the page's red, more leaves under it. */
-.wf-leaf { position: absolute; left: 50%; top: 50%; width: 15em; height: 17.5em; margin: -9.4em 0 0 -7.5em; color: #2b2622; }
-.wf-leaf > i { position: absolute; inset: 0; border-radius: 3px; background: #e9dfca; box-shadow: 0 0 0 0.5px rgb(60 40 15 / 0.28); }
-.wf-leaf > i:nth-of-type(1) { transform: translate(3px, 5px) rotate(0.9deg); box-shadow: 0 0 0 0.5px rgb(60 40 15 / 0.28), 4px 16px 26px -8px rgb(20 10 0 / 0.5); }
-.wf-leaf > i:nth-of-type(2) { transform: translate(1.5px, 2.5px) rotate(-0.4deg); background: #f1e8d5; }
-.wf-leaf > div { position: absolute; inset: 0; overflow: hidden; border-radius: 3px; text-align: center; background: linear-gradient(168deg, #fffaf0, #f6eedd 70%, #ece1ca); }
-.wf-leaf-band { display: flex; justify-content: space-between; padding: 1.05em 1.2em 0.62em; font-size: 0.86em; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #fff6e8; background: linear-gradient(#a5402f, #8d3023); box-shadow: inset 0 -1px 1px rgb(0 0 0 / 0.25); }
-.wf-leaf-band::before, .wf-leaf-band::after { content: ''; position: absolute; top: 0.42em; width: 0.52em; height: 0.52em; border-radius: 50%; background: #3a1510; box-shadow: inset 0 1px 1px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 235 210 / 0.22); }
-.wf-leaf-band::before { left: 32%; } .wf-leaf-band::after { right: 32%; }
+/* The day a postcard comes: the block of a tear-off calendar, lit from the upper left. */
+.wf-leaf { position: absolute; left: 45%; top: 50%; width: 16.5em; height: 20.5em; margin: -11.2em 0 0 -8.25em; color: #201c19; }
+.wf-leaf[data-dark] { filter: brightness(0.92); }
+/* The days still to come, a hair out of true with each other. */
+.wf-leaf > i { position: absolute; inset: 1em 0 0; background: #e2d7bf; box-shadow: 0 0 0 0.5px rgb(70 48 20 / 0.34), 0 1px 1px rgb(60 40 15 / 0.2); }
+.wf-leaf > i:nth-of-type(1) { transform: translate(5px, 9px) rotate(0.5deg); background: #cdbf9f; box-shadow: 0 1px 1px rgb(30 18 6 / 0.5), 3px 9px 12px rgb(20 10 0 / 0.34), 8px 26px 34px -6px rgb(20 10 0 / 0.5); }
+.wf-leaf > i:nth-of-type(2) { transform: translate(3.6px, 6.6px) rotate(-0.25deg); }
+.wf-leaf > i:nth-of-type(3) { transform: translate(2.4px, 4.4px) rotate(0.2deg); background: #ece2cc; }
+.wf-leaf > i:nth-of-type(4) { transform: translate(1.2px, 2.2px) rotate(-0.1deg); background: #f2e9d6; }
+.wf-leaf-page { position: absolute; inset: 1em 0 0; overflow: hidden; padding-top: 2.75em; text-align: center; background: linear-gradient(rgb(60 38 12 / 0.2), transparent 4.6em), linear-gradient(164deg, #fffaf0, #f8f1e1 62%, #ebe0c9); }
+.wf-leaf-page > p { position: relative; margin: 0; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 0.78em; font-weight: 600; line-height: 1.2; }
+.wf-leaf-page > :is(.wf-leaf-month, .wf-leaf-day, .wf-leaf-week) { font-family: 'HelveticaNeue-CondensedBlack', 'Archivo Black', 'Helvetica Neue', sans-serif; font-weight: 400; text-transform: uppercase; }
+.wf-leaf-page > .wf-leaf-month { font-size: 1.75em; line-height: 1.05; letter-spacing: 0.02em; }
+.wf-leaf-page > .wf-leaf-day { margin: 0.02em 0 0.04em; font-size: 10.4em; line-height: 0.86; letter-spacing: -0.035em; }
+.wf-leaf-page > .wf-leaf-week { font-size: 1.35em; line-height: 1.25; letter-spacing: 0.03em; }
+.wf-leaf-through { position: absolute; inset: 0.47em 0 auto; scale: -1 1; translate: 5% 1.5%; font-family: 'HelveticaNeue-CondensedBlack', 'Archivo Black', 'Helvetica Neue', sans-serif; font-size: 10.4em; line-height: 0.86; opacity: 0.045; filter: blur(1px); }
+.wf-leaf-stubs { position: absolute; left: -0.6%; top: 0.75em; width: 101.2%; height: 3.5em; overflow: visible; }
+/* The stubs' heads, rolled over the binding: round, so dark at its foot and along its crown. */
+.wf-leaf-roll { position: absolute; left: -1%; top: -0.75em; width: 102%; height: 2.55em; overflow: hidden; border-radius: 0.7em 0.7em 0.2em 0.2em / 1.3em 1.3em 0.2em 0.2em; corner-shape: round; background: linear-gradient(#c9bb9c, #f3ead6 16%, #fffdf6 38%, #f4ecda 64%, #d3c5a6 88%, #a89876); box-shadow: 0 2px 2px rgb(50 30 8 / 0.34), 0 5px 7px -2px rgb(50 30 8 / 0.3); }
+.wf-leaf-roll > span { position: absolute; inset: 0; background-size: 320px; opacity: 0.2; }

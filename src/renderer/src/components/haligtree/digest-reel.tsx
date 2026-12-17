@@ -1,5 +1,5 @@
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { AnimatePresence, animate, motion, useMotionValue } from 'motion/react'
+import { createContext, useContext, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { animate, motion, useMotionValue } from 'motion/react'
 import { EASE, still } from '@/lib/motion'
 import { chime } from '@/lib/sound'
 import { useSurface } from '@/lib/use-alive'
@@ -15,11 +15,6 @@ import rowing from '@/assets/drawings/bewick/rowing-home.webp'
 import rowingBody from '@/assets/drawings/bewick/rowing-home-body.webp'
 import rock from '@/assets/drawings/bewick/marsden-rock.webp'
 import rockBody from '@/assets/drawings/bewick/marsden-rock-body.webp'
-import homer from '@/assets/sandbox/apotheosis-of-homer.webp'
-import tribute from '@/assets/sandbox/tribute-money.webp'
-import primavera from '@/assets/sandbox/primavera.webp'
-import annunciation from '@/assets/sandbox/annunciation.webp'
-import { Avatar } from './avatar'
 import { PRESS } from './ink'
 import { TYPE, WASH } from './wrap-look'
 import { Hand, useLiving } from './wrap-art'
@@ -29,8 +24,8 @@ import './digest-reel.css'
 /**
  * Three of the digest's pages as the objects in the owner's pictures of 16 Dec (Studio/research/digest-refs-29nov,
  * 16dec-*): the days of a week as a picture reel (videos 1 and 2), a month's pictures as strips of film
- * (picture 3), a thought of yours in your hand over a wood engraving (picture 4), and who you met as faces round a word
- * over old paintings (video 3). Each is made of its own material under one light from the upper left, its wear seeded
+ * (picture 3), a thought of yours in your hand over a wood engraving (picture 4), and who you met on the week's reel again, a portrait
+ * to a window. Each is made of its own material under one light from the upper left, its wear seeded
  * by the span so an issue always looks the same; the dark look is a second printing on dark stock, never an inversion.
  */
 
@@ -111,40 +106,35 @@ const RING = { r: 350, w: 198, h: 176 }
 type ReelDay = { day: string; n: number; line: string | null; picture: { src: string; title: string } | null; written: boolean; ahead: boolean }
 
 /** The card as a mask: the disc, a window for each day written (any other day is pressed but not punched), a slot between each two, the hole and the notches at its rim. */
-const cardMask = (days: ReelDay[]): string => {
-  const holes = days.map((one, i) => (!one.written ? '' : `<rect x='${500 - RING.w / 2}' y='${500 - RING.r - RING.h / 2}' width='${RING.w}' height='${RING.h}' rx='30' transform='rotate(${i * STEP} 500 500)'/>`))
-  const slots = days.map((_, i) => `<rect x='489' y='27' width='22' height='42' rx='3' transform='rotate(${(i + 0.5) * STEP} 500 500)'/>`)
+const cardMask = (open: boolean[]): string => {
+  const holes = open.map((one, i) => (!one ? '' : `<rect x='${500 - RING.w / 2}' y='${500 - RING.r - RING.h / 2}' width='${RING.w}' height='${RING.h}' rx='30' transform='rotate(${i * STEP} 500 500)'/>`))
+  const slots = open.map((_, i) => `<rect x='489' y='27' width='22' height='42' rx='3' transform='rotate(${(i + 0.5) * STEP} 500 500)'/>`)
   return svgUrl(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 1000'><mask id='m'><circle cx='500' cy='500' r='490' fill='#fff'/><g fill='#000'>${holes.join('')}${slots.join('')}<circle cx='500' cy='500' r='27'/><path d='M486 4 L500 24 L514 4Z' transform='rotate(9 500 500)'/><path d='M486 4 L500 24 L514 4Z' transform='rotate(-9 500 500)'/></g></mask><rect width='1000' height='1000' mask='url(#m)'/></svg>`)
 }
 
-/** What is printed on the disc, turning with it. It says in print what the page says in words, so it is left out of reading aloud. */
-function ReelPrint({ days, issue, kept }: { days: ReelDay[]; issue: number; kept: number }): React.JSX.Element {
-  const first = dayjs(days[0].day)
-  const wrote = days.filter((one) => one.written).length
-  const pictures = days.filter((one) => one.picture).length
+/** What is printed on the disc, turning with it: a name under each window, and at its middle what the disc is. It says in print what the page says in words, so it is left out of reading aloud. */
+function ReelPrint({ names, script, number, pair, said, foot }: { names: string[]; script: string; number: string; /** Either side of the hole. */ pair: [string, string]; said: string[]; foot: string[] }): React.JSX.Element {
   const sans: CSSProperties = { fontFamily: TYPE.label, fontWeight: 700 }
   return (
     <svg className="dr-print" viewBox="0 0 1000 1000" aria-hidden style={{ fill: 'var(--dr-print)', ...PRESS }} textAnchor="middle">
       {/* The windows' pressed borders: a lit edge and a shaded one, as a die leaves them. */}
-      {days.map((one, i) => (
-        <g key={one.day} transform={`rotate(${i * STEP} 500 500)`}>
+      {names.map((name, i) => (
+        <g key={i} transform={`rotate(${i * STEP} 500 500)`}>
           <g fill="none" strokeWidth="2.5">
             <rect x={500 - RING.w / 2 - 7} y={500 - RING.r - RING.h / 2 - 7} width={RING.w + 14} height={RING.h + 14} rx="36" style={{ stroke: 'var(--dr-faint)' }} />
             <rect x={500 - RING.w / 2 - 9.5} y={500 - RING.r - RING.h / 2 - 9.5} width={RING.w + 19} height={RING.h + 19} rx="38" style={{ stroke: 'var(--dr-lit)' }} />
           </g>
-          <text x="500" y="268" style={{ ...label('25px', { fontWeight: 700 }) }}>{dayjs(one.day).format('ddd D')}</text>
+          <text x="500" y="268" style={{ ...label(name.length > 9 ? '18px' : '25px', { fontWeight: 700, letterSpacing: name.length > 9 ? '0.05em' : '0.12em' }) }}>{name}</text>
         </g>
       ))}
       <g fill="none" strokeWidth="2"><circle cx="500" cy="500" r="212" style={{ stroke: 'var(--dr-faint)' }} /><circle cx="500" cy="500" r="209" style={{ stroke: 'var(--dr-lit)' }} /></g>
       <path d="M500 296 L514 324 H505 V352 H495 V324 H486Z" />
-      <text transform="translate(500 424) rotate(-6)" style={{ fontFamily: "'Dancing Script', cursive", fontWeight: 700, fontSize: 70, fill: 'var(--dr-red)' }}>{first.format('D MMMM')}</text>
-      <text x="500" y="462" style={{ ...sans, fontSize: 23 }}>Disc {issue}</text>
-      <text x="458" y="514" textAnchor="end" style={{ fontFamily: TYPE.display, fontStyle: 'italic', fontSize: 44 }}>Week</text>
-      <text x="542" y="514" textAnchor="start" style={{ fontFamily: TYPE.display, fontStyle: 'italic', fontSize: 44 }}>{first.format('YYYY')}</text>
-      <text x="500" y="578" style={{ ...sans, fontSize: 25 }}>{plural(kept, 'thing')} kept</text>
-      <text x="500" y="609" style={{ ...sans, fontSize: 25 }}>on {plural(wrote, 'day')}</text>
-      {pictures > 0 && <text x="500" y="656" style={{ ...sans, fontSize: 23, fontWeight: 600 }}>Includes {plural(pictures, 'picture')}</text>}
-      {pictures > 0 && <text x="500" y="684" style={{ ...sans, fontSize: 23, fontWeight: 600 }}>of yours</text>}
+      <text transform="translate(500 424) rotate(-6)" style={{ fontFamily: "'Dancing Script', cursive", fontWeight: 700, fontSize: script.length > 10 ? 58 : 70, fill: 'var(--dr-red)' }}>{script}</text>
+      <text x="500" y="462" style={{ ...sans, fontSize: 23 }}>{number}</text>
+      <text x="458" y="514" textAnchor="end" style={{ fontFamily: TYPE.display, fontStyle: 'italic', fontSize: 44 }}>{pair[0]}</text>
+      <text x="542" y="514" textAnchor="start" style={{ fontFamily: TYPE.display, fontStyle: 'italic', fontSize: 44 }}>{pair[1]}</text>
+      {said.map((one, i) => <text key={one} x="500" y={578 + i * 31} style={{ ...sans, fontSize: 25 }}>{one}</text>)}
+      {foot.map((one, i) => <text key={one} x="500" y={656 + i * 28} style={{ ...sans, fontSize: 23, fontWeight: 600 }}>{one}</text>)}
     </svg>
   )
 }
@@ -152,29 +142,25 @@ function ReelPrint({ days, issue, kept }: { days: ReelDay[]; issue: number; kept
 /** How long the reel rests at a day as it goes round by itself, and how long a notch takes. */
 const REEL = { rest: 0.7, notch: 0.38 } as const
 
+/** One stop of the disc: its window, and its line in the list beside it. */
+type Stop = { key: string; /** Printed under the window. */ name: string; aria: string; /** What is seen through it; none, and it is pressed but not punched. */ view: ReactNode; row: (up: boolean) => ReactNode; /** Not come yet: its line is not a button. */ ahead?: boolean }
+
 /**
- * The week as a picture reel lying on a painting: seven windows in pressed card, one a day. By itself it goes round
- * once, a notch a day, and rests upright where it began; a day pointed at in the list, or a window clicked, turns it
- * there. A window's own hover never turns it: the window would leave the pointer and the next one take its place.
+ * A picture reel lying on a painting: seven windows in pressed card. By itself it goes round once, a notch a stop, and
+ * rests upright where it began; a line pointed at in the list, or a window clicked, turns it there. A window's own hover
+ * never turns it: the window would leave the pointer and the next one take its place.
  */
-export function WeekReel({ from, to, book, pictures, issue, heading, note, accent }: { from: string; to: string; book: { wroteOn: string[]; perDay: Record<string, number>; dayLines?: Record<string, string> }; pictures: Map<string, { src: string; title: string }>; issue: number; heading: string; note: string; /** When the page's accent plays; none, and it is simply there. */ accent?: number }): React.JSX.Element {
-  const today = dayKey()
-  const days: ReelDay[] = Array.from({ length: dayjs(to).diff(dayjs(from), 'day') + 1 }, (_, i) => {
-    const day = dayKey(dayjs(from).add(i, 'day'))
-    const written = book.wroteOn.includes(day)
-    return { day, n: book.perDay[day] ?? 0, line: book.dayLines?.[day] ?? null, picture: written ? pictures.get(day) ?? null : null, written, ahead: day > today }
-  })
-  const under = paintingFor(`days:${from}`)
-  const shown = useDayPictures(days.filter((one) => one.written).map((one) => one.day), pictures, RING.w / RING.h)
+function Reel({ object, stops, print, under, accent, words, after }: { object: string; stops: Stop[]; print: Omit<Parameters<typeof ReelPrint>[0], 'names'>; under: Picture; accent?: number; words: ReactNode; /** Under the list, for the one at the top. */ after?: (up: number) => ReactNode }): React.JSX.Element {
   const turn = useMotionValue(0)
   const stop = useRef(0)
   const [up, setUp] = useState(0)
   const [byHand, setByHand] = useState(false)
   const held = useContext(WrapHeld)
-  // Round to a day the short way, or one on when it goes by itself; a hair back first, as the lever takes the notch.
-  const goTo = (day: number, on = false): void => {
+  const n = stops.length
+  // Round to a stop the short way, or one on when it goes by itself; a hair back first, as the lever takes the notch.
+  const goTo = (to: number, on = false): void => {
     const now = ((stop.current % 7) + 7) % 7
-    const by = on ? 1 : ((day - now + 10) % 7) - 3
+    const by = on ? (now + 1 < n ? 1 : 7 - now) : ((to - now + 10) % 7) - 3
     if (!by) return
     stop.current += by
     setUp(((stop.current % 7) + 7) % 7)
@@ -182,15 +168,15 @@ export function WeekReel({ from, to, book, pictures, issue, heading, note, accen
     if (still()) return turn.set(end)
     const start = turn.get()
     const back = Math.sign(start - end)
-    animate(turn, [start, start + back * 1.4, end], { duration: REEL.notch, times: [0, 0.16, 1], ease: EASE })
+    animate(turn, [start, start + back * 1.4, end], { duration: REEL.notch * Math.max(1, Math.abs(by) ** 0.5), times: [0, 0.16, 1], ease: EASE })
   }
-  const hand = (day: number, sound = false): void => {
+  const hand = (to: number, sound = false): void => {
     setByHand(true)
-    if (sound && day !== up) chime('tick')
-    goTo(day)
+    if (sound && to !== up) chime('tick')
+    goTo(to)
   }
-  // Once round by itself, after the page has landed: a stop a day, and home. It waits while the digest is held.
-  const runs = accent !== undefined && !byHand && !held && days.length === 7
+  // Once round by itself, after the page has landed, and home. It waits while the digest is held.
+  const runs = accent !== undefined && !byHand && !held && n > 1
   useEffect(() => {
     if (!runs || still() || stop.current >= 7) return
     const next = window.setTimeout(() => goTo(0, true), ((stop.current ? 0 : accent ?? 0) + REEL.rest + (stop.current ? REEL.notch : 0)) * 1000)
@@ -198,26 +184,19 @@ export function WeekReel({ from, to, book, pictures, issue, heading, note, accen
   }, [runs, up]) // eslint-disable-line react-hooks/exhaustive-deps
   const intent = useRef(0)
   useEffect(() => () => clearTimeout(intent.current), [])
-  const kept = days.reduce((sum, one) => sum + one.n, 0)
+  const seven = Array.from({ length: 7 }, (_, i) => stops[i])
   return (
-    <Page object="reel" a="0.74fr" b="1.26fr" words={<>
-      <h2 className="m-0 text-balance" style={display('2.2em')}>{heading}</h2>
-      <p className="m-0 mt-[0.45em] text-pretty" style={small}>{note}</p>
+    <Page object={object} a="0.74fr" b="1.26fr" words={<>
+      {words}
       <ul className="dr-days" data-reel-days onPointerLeave={() => clearTimeout(intent.current)}>
-        {days.map((one, i) => {
-          const row = <>
-            <span className="tabular-nums whitespace-nowrap" style={label('0.7em', { letterSpacing: '0.06em', color: i === up ? 'var(--wp-red)' : 'var(--wp-quiet)' })}>{dayjs(one.day).format('ddd D')}</span>
-            <span className="dr-day-line" style={one.written ? undefined : { color: 'var(--wp-quiet)', fontStyle: 'normal' }}>{one.line ?? (one.picture ? one.picture.title : one.written ? '' : one.ahead ? 'Still to come' : 'Nothing written')}</span>
-            {one.n > 0 && <span className="whitespace-nowrap tabular-nums" style={{ ...small, fontSize: '0.8em' }}>{num(one.n)} kept</span>}
-          </>
-          return (
-            <li key={one.day} data-reel-day={one.day}>
-              {one.ahead ? <span className="dr-day">{row}</span> : <button type="button" className="dr-day" data-up={i === up ? '' : undefined} aria-pressed={i === up}
-                onPointerEnter={() => (clearTimeout(intent.current), (intent.current = window.setTimeout(() => hand(i), 110)))} onClick={() => (clearTimeout(intent.current), hand(i, true))}>{row}</button>}
-            </li>
-          )
-        })}
+        {stops.map((one, i) => (
+          <li key={one.key} data-reel-day={one.key}>
+            {one.ahead ? <span className="dr-day">{one.row(false)}</span> : <button type="button" className="dr-day" data-up={i === up ? '' : undefined} aria-pressed={i === up}
+              onPointerEnter={() => (clearTimeout(intent.current), (intent.current = window.setTimeout(() => hand(i), 110)))} onClick={() => (clearTimeout(intent.current), hand(i, true))}>{one.row(i === up)}</button>}
+          </li>
+        ))}
       </ul>
+      {after?.(up)}
     </>}>
       <div className="dr-plate" data-series-reel={up} style={{ containerType: 'size' }}>
         <img src={under.src} alt="" draggable={false} decoding="async" style={{ filter: 'brightness(0.82) saturate(0.9)' }} />
@@ -225,24 +204,47 @@ export function WeekReel({ from, to, book, pictures, issue, heading, note, accen
           <span aria-hidden className="dr-round dr-shadow" />
           <span aria-hidden className="dr-round dr-thick" style={{ maskImage: 'radial-gradient(circle, transparent 60%, #000 61%)' }} />
           <motion.div className="dr-turns" style={{ rotate: turn }}>
-            {days.map((one, i) => {
-              if (!one.written) return null
-              const scene = shown.get(one.day)!
-              return (
-                <button key={one.day} type="button" data-reel-window={one.day} data-up={i === up ? '' : undefined} className="dr-chip" tabIndex={-1} aria-label={`${dayjs(one.day).format('dddd D MMMM')}: ${plural(one.n, 'thing')} kept`}
-                  style={{ transform: `rotate(${i * STEP}deg) translateY(${(-RING.r / 188) * 100}%)` }} onClick={() => hand(i, true)}>
-                  <DayPicture {...scene} aspect={RING.w / RING.h} />
-                </button>
-              )
-            })}
-            <span aria-hidden className="dr-card"><i style={{ backgroundImage: TOOTH, maskImage: cardMask(days), maskSize: '100% 100%' }} /></span>
-            <ReelPrint days={days} issue={issue} kept={kept} />
+            {stops.map((one, i) => one.view && (
+              <button key={one.key} type="button" data-reel-window={one.key} data-up={i === up ? '' : undefined} className="dr-chip" tabIndex={-1} aria-label={one.aria}
+                style={{ transform: `rotate(${i * STEP}deg) translateY(${(-RING.r / 188) * 100}%)` }} onClick={() => hand(i, true)}>{one.view}</button>
+            ))}
+            <span aria-hidden className="dr-card"><i style={{ backgroundImage: TOOTH, maskImage: cardMask(seven.map((one) => !!one?.view)), maskSize: '100% 100%' }} /></span>
+            <ReelPrint {...print} names={seven.map((one) => one?.name ?? '')} />
           </motion.div>
           <span aria-hidden className="dr-round dr-sheen" />
         </div>
         <p data-wrap-credit className="dr-credit">{under.title}</p>
       </div>
     </Page>
+  )
+}
+
+/** The week's days, one to a window. */
+export function WeekReel({ from, to, book, pictures, issue, heading, note, accent }: { from: string; to: string; book: { wroteOn: string[]; perDay: Record<string, number>; dayLines?: Record<string, string> }; pictures: Map<string, { src: string; title: string }>; issue: number; heading: string; note: string; accent?: number }): React.JSX.Element {
+  const today = dayKey()
+  const days: ReelDay[] = Array.from({ length: dayjs(to).diff(dayjs(from), 'day') + 1 }, (_, i) => {
+    const day = dayKey(dayjs(from).add(i, 'day'))
+    const written = book.wroteOn.includes(day)
+    return { day, n: book.perDay[day] ?? 0, line: book.dayLines?.[day] ?? null, picture: written ? pictures.get(day) ?? null : null, written, ahead: day > today }
+  })
+  const shown = useDayPictures(days.filter((one) => one.written).map((one) => one.day), pictures, RING.w / RING.h)
+  const yours = days.filter((one) => one.picture).length
+  return (
+    <Reel object="reel" under={paintingFor(`days:${from}`)} accent={accent}
+      print={{ script: dayjs(from).format('D MMMM'), number: `Disc ${issue}`, pair: ['Week', dayjs(from).format('YYYY')], said: [`${plural(days.reduce((sum, one) => sum + one.n, 0), 'thing')} kept`, `on ${plural(days.filter((one) => one.written).length, 'day')}`], foot: yours ? [`Includes ${plural(yours, 'picture')}`, 'of yours'] : [] }}
+      words={<>
+        <h2 className="m-0 text-balance" style={display('2.2em')}>{heading}</h2>
+        <p className="m-0 mt-[0.45em] text-pretty" style={small}>{note}</p>
+      </>}
+      stops={days.map((one) => ({
+        key: one.day, name: dayjs(one.day).format('ddd D'), ahead: one.ahead, aria: `${dayjs(one.day).format('dddd D MMMM')}: ${plural(one.n, 'thing')} kept`,
+        view: one.written && <DayPicture {...shown.get(one.day)!} aspect={RING.w / RING.h} />,
+        row: (up) => <>
+          <span className="tabular-nums whitespace-nowrap" style={label('0.7em', { letterSpacing: '0.06em', color: up ? 'var(--wp-red)' : 'var(--wp-quiet)' })}>{dayjs(one.day).format('ddd D')}</span>
+          <span className="dr-day-line" style={one.written ? undefined : { color: 'var(--wp-quiet)', fontStyle: 'normal' }}>{one.line ?? (one.picture ? one.picture.title : one.written ? '' : one.ahead ? 'Still to come' : 'Nothing written')}</span>
+          {one.n > 0 && <span className="whitespace-nowrap tabular-nums" style={{ ...small, fontSize: '0.8em' }}>{num(one.n)} kept</span>}
+        </>
+      }))} />
   )
 }
 
@@ -427,118 +429,42 @@ export function ThoughtOverDrawing({ thought, when, note }: { thought: { text: s
   )
 }
 
-/* ------------------------------------------------------------------ Faces round a word */
+/* ------------------------------------------------------------------ Who you met */
 
-/** Old paintings of people at peace, for the people someone met to stand before: chosen by hand, never a death, a battle or distress. The sandbox's own, credited as its SOURCES.txt does. */
-const PEOPLED = [
-  { src: homer, title: 'The Apotheosis of Homer, Jean-Auguste-Dominique Ingres, 1827' },
-  { src: tribute, title: 'The Tribute Money, Masaccio, c. 1425' },
-  { src: primavera, title: 'Primavera, Sandro Botticelli, c. 1480' },
-  { src: annunciation, title: 'Annunciation, Leonardo da Vinci, c. 1472' }
-]
-export type Met = { name: string; how: string; /** A person, with a face; a work has its first letter. */ face: boolean; /** A picture kept in the span that is theirs, by its name. */ picture?: Picture | null }
-/** The ring's clock: seconds from one face at the top to the next, and seconds the step itself takes. */
-const TICK = { every: 2.6, takes: 0.62 } as const
-/** A step as a clock's hand takes it: quick off, a hair past, and back to rest. */
-const tick = (t: number): number => (t >= 1 ? 1 : 1 - Math.exp(-6.2 * t) * Math.cos(5.4 * t) * (1 - t * t))
+export type Met = { name: string; /** "New to your book on 3 December", "Came back". */ how: string; n: number; /** A person, with a face; a work has its first letter. */ face: boolean; /** A picture kept in the span that is theirs, by its name. */ picture?: Picture | null; /** Something of theirs you kept. */ line?: { text: string; from: string | null } | null }
 
-/** What stands behind a person while they are at the top: a picture kept of theirs, a painting of their own, their portrait large, or an old painting. */
-function Behind({ one, lit, fall, onTitle }: { one: Met; lit: boolean; fall: Picture; onTitle: (title: string | null) => void }): React.JSX.Element {
+/** What their window shows: their portrait, else a picture of theirs you kept, else their initial over a small painting. */
+function MetView({ one }: { one: Met }): React.JSX.Element {
   const face = useAvatar(one.face ? one.name : null)
-  const painted = PEOPLED.find((each) => each.title.toLowerCase().includes(`, ${one.name.toLowerCase()}`))
-  const found = one.picture ?? painted
-  const src = found?.src ?? (face ? smallCopy(face, 1280) : fall.src)
-  const title = found?.title ?? (face ? null : fall.title)
-  const focus = useFaceFocus(src, 1.1)
-  useEffect(() => { if (lit) onTitle(title) }, [lit, title]) // eslint-disable-line react-hooks/exhaustive-deps
-  return <img data-behind={one.name} data-lit={lit ? '' : undefined} src={src} alt="" draggable={false} decoding="async" style={{ objectPosition: focus ?? '50% 25%' }} />
+  const src = face ?? one.picture?.src
+  if (src) return <DayPicture src={src} title={one.name} aspect={RING.w / RING.h} />
+  return <span data-met-initial className="dr-initial" style={{ fontFamily: TYPE.display }}><DayPicture {...sceneFor(`met:${one.name}`)} aspect={RING.w / RING.h} /><b>{[...one.name.replace(/^(the|a|an)\s+/i, '')][0]?.toUpperCase()}</b></span>
 }
+/** A name as it fits under a window: whole while it is short, else the last of it. */
+const printedName = (name: string): string => (name.length <= 13 ? name : clip(name.split(/\s+/).at(-1)!, 13))
 
 /**
- * Who you met, standing round one name before a picture of their own: round portraits, the one at the top three times the
- * one at the foot. The ring goes round as a clock does, a step and a rest; whoever comes to the top is named in the
- * middle, and the picture behind turns to theirs (the owner, 16 Dec, of the "Visionaries" video: "snapping through each
- * like a clock"; it had drifted without a stop, over paintings that were nobody's there). Point at a face and it waits
- * and says who they are; press one and it comes to the top.
+ * Who you met, on the week's own picture reel: a portrait to a window, their name printed under it (the owner, 17 Dec, with
+ * the ring of circles laid over Oscar Wilde's face beside the reel: "[6123][6125]"). One thing at a time is said beside
+ * it: whoever is at the top is the one lit in the list, with a line of theirs you kept under it.
  */
-export function FacesRound({ people, more, seed }: { people: Met[]; more: number; seed: string }): React.JSX.Element {
-  const plate = useRef<HTMLDivElement>(null)
-  const nodes = useRef<(HTMLButtonElement | null)[]>([])
-  const [room, setRoom] = useState({ w: 0, h: 0 })
-  const [lit, setLit] = useState<number | null>(null)
-  const [top, setTop] = useState(0)
-  const [credit, setCredit] = useState<string | null>(null)
-  const held = useContext(WrapHeld)
-  const n = people.length
-  /** Steps taken, where the ring stood as this one began, how far in it is, and how long it has rested. */
-  const go = useRef({ to: 0, from: 0, part: 1, rest: 0 })
-  useLayoutEffect(() => {
-    const box = plate.current!
-    const read = (): void => setRoom({ w: box.clientWidth, h: box.clientHeight })
-    read()
-    const watch = new ResizeObserver(read)
-    watch.observe(box)
-    return () => watch.disconnect()
-  }, [])
-  const most = Math.min(room.w, room.h)
-  const size = Math.round(Math.max(56, Math.min(150, most * 0.225)))
-  const round = Math.max(0, Math.min(most / 2 - size / 2 - 14, most * 0.37))
-  const place = (): void => {
-    const at = go.current
-    const stood = at.from + (at.to - at.from) * tick(at.part)
-    for (const [i, node] of nodes.current.entries()) {
-      if (!node) continue
-      const a = ((stood - i) / n) * Math.PI * 2
-      const near = (1 + Math.cos(a)) / 2
-      node.style.transform = `translate(${(Math.sin(a) * round * 1.06).toFixed(2)}px, ${(-Math.cos(a) * round).toFixed(2)}px) scale(${(0.4 + 0.6 * near ** 1.15).toFixed(4)})`
-      node.style.zIndex = String(Math.round(near * 10))
-    }
-  }
-  useLayoutEffect(place)
-  const bring = (by: number): void => {
-    const at = go.current
-    at.from += (at.to - at.from) * tick(at.part)
-    Object.assign(at, { to: at.to + by, part: still() ? 1 : 0, rest: 0 })
-    setTop(((at.to % n) + n) % n)
-  }
-  useLiving(1, (_, come, dt) => {
-    const at = go.current
-    if (at.part < 1) at.part = come ? Math.min(1, at.part + dt / TICK.takes) : 1
-    else if (come >= 1 && n > 1 && lit === null && !held && (at.rest += dt) > TICK.every - TICK.takes) return bring(1)
-    place()
-  })
-  const who = people[lit ?? top]
-  const falls = PEOPLED.map((_, i) => PEOPLED[(hashOf(seed) + i) % PEOPLED.length])
+export function WhoYouMet({ people, more, seed, span, issue, words, counts, accent }: { people: Met[]; more: number; seed: string; /** "December", "2026". */ span: [string, string]; issue: string; words: ReactNode; counts: ReactNode; accent?: number }): React.JSX.Element {
   return (
-    <div ref={plate} className="dr-plate dr-ring" data-wrap-faces={n} data-top={people[top]?.name} style={{ minHeight: '20em' }}>
-      {people.map((one, i) => <Behind key={one.name} one={one} lit={i === top} fall={falls[i % falls.length]} onTitle={setCredit} />)}
-      <span aria-hidden className="dr-dusk" />
-      {room.w > 0 && people.map((one, i) => (
-        <button key={one.name} type="button" ref={(node) => void (nodes.current[i] = node)} data-series-met={one.name} data-up={lit === i ? '' : undefined} aria-label={`${one.name}: ${one.how}`} style={{ width: size, height: size, margin: -size / 2 }}
-          onPointerEnter={() => setLit(i)} onPointerLeave={() => setLit(null)} onFocus={(event) => event.currentTarget.matches(':focus-visible') && setLit(i)} onBlur={() => setLit(null)}
-          onClick={() => { const by = (((i - go.current.to) % n) + n) % n; if (by) bring(by > n / 2 ? by - n : by) }}>
-          <span className="dr-face">
-            {one.face ? <Avatar name={one.name} size={Math.round(size * 0.86)} /> : (
-              <span className="dr-face" style={{ position: 'static', width: '86%', height: '86%', background: '#efe6d2', color: '#2b2622', fontFamily: TYPE.display, fontSize: size * 0.5, boxShadow: 'none' }}>{[...one.name.replace(/^(the|a|an)\s+/i, '')][0]?.toUpperCase()}</span>
-            )}
-          </span>
-        </button>
-      ))}
-      {who && <div data-wrap-faces-word className="dr-word" style={{ width: Math.max(150, 2 * (round - size * 0.36)) }}>
-        {/* Named in the middle as they come to the top: one gives way to the next where it stands. */}
-        <AnimatePresence initial={false} mode="popLayout">
-          <motion.div key={who.name} className="dr-word-in" initial={still() ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: still() ? 0 : 0.26, ease: EASE }}>
-            <span className="dr-pill" style={{ fontFamily: TYPE.label }}>{clip(who.name, 34)}</span>
-            <span className="dr-how" style={{ fontFamily: TYPE.label }}>{who.how}</span>
-          </motion.div>
-        </AnimatePresence>
-      </div>}
-      {credit && <p data-wrap-credit className="dr-credit">{credit}</p>}
-      {more > 0 && <p className="dr-credit" style={{ left: 'auto', right: '0.9em', fontStyle: 'normal', fontFamily: TYPE.label }}>and {num(more)} more</p>}
-    </div>
+    <Reel object="faces" under={paintingFor(seed)} accent={accent} words={words}
+      print={{ script: 'Who you met', number: issue, pair: span, said: [plural(people.length + more, 'name'), 'in your book'], foot: more ? [`and ${num(more)} more`, 'not shown'] : [] }}
+      stops={people.map((one) => ({
+        key: one.name, name: printedName(one.name), aria: `${one.name}: ${one.how}`, view: <MetView one={one} />,
+        row: () => <>
+          <span className="dr-met-name" style={{ fontFamily: TYPE.display }}>{clip(one.name, 34)}<small style={{ fontFamily: TYPE.serif }}>{one.how}</small></span>
+          <span className="whitespace-nowrap tabular-nums" style={{ ...small, fontSize: '0.8em' }}>{plural(one.n, 'thing')}</span>
+        </>
+      }))}
+      after={(up) => <>
+        {/* Every line lies in the one place, so the page keeps its height as the reel goes round. */}
+        {people.some((one) => one.line) && <div data-wrap-met-line className="dr-met-said">
+          {people.map((one, i) => one.line && <p key={one.name} data-up={i === up ? '' : undefined} aria-hidden={i !== up} style={{ fontFamily: TYPE.serif }}><i>“{one.line.text}”</i>{one.line.from && <small>{clip(one.line.from, 60)}</small>}</p>)}
+        </div>}
+        {counts}
+      </>} />
   )
-}
-/** The page it stands on: the faces, and the span's counts of who and what came, beside them. */
-export function WhoYouMet({ words, ...ring }: Parameters<typeof FacesRound>[0] & { words: ReactNode }): React.JSX.Element {
-  return <Page object="faces" a="0.52fr" b="1.48fr" words={words}><FacesRound {...ring} /></Page>
 }

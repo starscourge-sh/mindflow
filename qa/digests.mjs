@@ -528,7 +528,7 @@ const objectPages = async (kind, said) => {
       const held = [...root.querySelectorAll('[data-held]')]
       const bare = root.matches('[data-planner="week"]') ? held.filter((one) => !one.querySelector('[data-planner-picture], [data-planner-line], .mf-planner-lean') && !one.matches('[data-day-when="today"]')).map((one) => one.getAttribute('data-day')) : []
       const cut = [...root.querySelectorAll('[data-planner-line]')].filter((one) => one.offsetParent && (one.scrollHeight > one.clientHeight + 3 || one.scrollWidth > one.clientWidth + 3 || /\b(the|a|of|to|on|about|and)…$/.test(one.textContent))).map((one) => one.textContent)
-      // A heart or a ring goes round the date, never over the handwriting under it.
+      // The mark for a day's feeling keeps to the date, never over the handwriting under it.
       const over = [...root.querySelectorAll('[data-day]')].filter((one) => { const [mark, line] = ['.mf-planner-lean', '[data-planner-line]'].map((sel) => one.querySelector(sel)); return mark && line?.offsetParent && mark.getBoundingClientRect().bottom > line.getBoundingClientRect().top + 3 }).map((one) => one.getAttribute('data-day'))
       const arrow = root.querySelector('[data-planner-arrow]')?.getBoundingClientRect()
       const grid = root.querySelector('[data-series-days]').getBoundingClientRect()
@@ -588,17 +588,19 @@ const objectPages = async (kind, said) => {
     })
     check(`${said}: the tall pile stands on the page, and a line pointed at brings out its own print alone`, past === 0 && (lit === null || lit === 1), JSON.stringify({ prints: await pile.count(), lit, past }))
   }
-  // The last figures as admission tickets (the owner's tickets, 16 Dec): one for a month or a year, three for a week, every figure whole.
+  // The last figures as one whole ticket (the owner, 17 Dec, of a week's three: "i want one full ticket"), every figure whole.
   if (kind === 'figures') {
     const tickets = await h.evaluate(() => {
       const root = document.querySelector('[data-wrap-room] [data-wrap-tickets]')
       if (!root) return null
       const box = root.getBoundingClientRect()
-      return { figures: root.querySelectorAll('[data-ticket-figure]').length, cut: [...root.querySelectorAll('[data-ticket-figure]')].filter((one) => one.scrollWidth > one.clientWidth + 2 || one.scrollHeight > one.clientHeight + 4).map((one) => one.textContent), wide: Math.round(box.width),
-        // What lies over a figure, or over the name on a picture, is its own ticket, never the next one.
-        hidden: [...root.querySelectorAll('[data-ticket-figure], .tk-print > b')].filter((one) => { const r = one.getBoundingClientRect(); return [[r.left + 3, r.top + 3], [r.right - 3, r.bottom - 3]].some(([x, y]) => { const tk = one.closest('.tk'); const on = document.elementsFromPoint(x, y).map((it) => it.closest('.tk')).find(Boolean); return on && on !== tk }) }).map((one) => one.textContent) }
+      const tk = [...root.querySelectorAll('.tk')]
+      const paper = tk[0]?.getBoundingClientRect()
+      return { tickets: tk.length, figures: root.querySelectorAll('[data-ticket-figure]').length, drawn: [...root.querySelectorAll('[data-ticket-cell]')].every((one) => one.querySelector('[data-ticket-block]')),
+        cut: [...root.querySelectorAll('[data-ticket-figure], .tk-name, .tk-in p')].filter((one) => one.scrollWidth > one.clientWidth + 2 || (one.matches('[data-ticket-figure]') && one.scrollHeight > one.clientHeight + 4)).map((one) => one.textContent),
+        out: !paper || paper.left < box.left - 2 || paper.right > box.right + 2 || paper.top < box.top - 12 || paper.bottom > box.bottom + 12, share: paper ? +Math.max(paper.width / box.width, paper.height / box.height).toFixed(2) : 0 }
     })
-    check(`${said}: its figures are on tickets, each whole`, !!tickets && tickets.figures >= 2 && !tickets.cut.length && !tickets.hidden.length, JSON.stringify(tickets))
+    check(`${said}: its figures are on one ticket, as large as the page, each whole, the leading ones with what they count drawn`, !!tickets && tickets.tickets === 1 && tickets.figures >= 2 && tickets.drawn && !tickets.cut.length && !tickets.out && tickets.share > 0.85, JSON.stringify(tickets))
   }
   if (kind === 'thought') {
     const page = await h.evaluate(() => {
@@ -609,25 +611,22 @@ const objectPages = async (kind, said) => {
     })
     check(`${said}: your own line is the page's largest, over a drawing it never runs into`, !!page && page.line > page.passage && page.clear >= -1 && page.tall > 80, JSON.stringify(page))
   }
+  // Who you met, on the week's picture reel: whoever is at the top is the one lit in the list and no other; a name pressed comes to the top.
   if (kind === 'met') {
-    const ring = () => h.evaluate(() => {
-      const box = document.querySelector('[data-wrap-faces]')
-      const all = [...document.querySelectorAll('[data-series-met]')].map((one) => ({ name: one.getAttribute('data-series-met'), r: one.querySelector('.dr-face').getBoundingClientRect() }))
-      const over = all.flatMap((a, i) => all.slice(i + 1).filter((b) => Math.hypot(a.r.left + a.r.width / 2 - b.r.left - b.r.width / 2, a.r.top + a.r.height / 2 - b.r.top - b.r.height / 2) < (a.r.width + b.r.width) / 2 - 1).map((b) => `${a.name} / ${b.name}`))
-      const highest = all.reduce((a, b) => (b.r.top + b.r.height / 2 < a.r.top + a.r.height / 2 ? b : a), all[0])
-      return { n: all.length, crowd: over, top: box?.getAttribute('data-top'), highest: highest?.name, biggest: all.reduce((a, b) => (b.r.width > a.r.width ? b : a), all[0])?.name, behind: document.querySelector('[data-behind][data-lit]')?.getAttribute('data-behind'), word: document.querySelector('[data-wrap-faces-word]')?.innerText ?? '' }
+    const reel = () => h.evaluate(() => {
+      const room = document.querySelector('[data-wrap-room] [data-digest-object="faces"]')
+      const windows = [...room.querySelectorAll('[data-reel-window]')].map((one) => ({ name: one.getAttribute('data-reel-window'), r: one.getBoundingClientRect(), seen: !!one.querySelector('img, [data-met-initial]') }))
+      const highest = windows.reduce((a, b) => (b.r.top + b.r.height / 2 < a.r.top + a.r.height / 2 ? b : a), windows[0])
+      return { n: windows.length, rows: room.querySelectorAll('[data-reel-day]').length, blank: windows.filter((one) => !one.seen).map((one) => one.name), highest: highest?.name, lit: [...room.querySelectorAll('[data-reel-day]:has([data-up])')].map((one) => one.getAttribute('data-reel-day')) }
     })
-    const rest = await ring()
+    const whole = (one) => one.n > 0 && one.n === one.rows && !one.blank.length && one.lit.length === 1 && one.lit[0] === one.highest
+    const last = h.locator('[data-wrap-room] [data-digest-object="faces"] [data-reel-day]').last()
+    const name = await last.getAttribute('data-reel-day')
     if (SHOTS) await h.screenshot({ path: join(SHOTS, `${said.replace(/\W+/g, '-')}-met.png`) })
-    const last = h.locator('[data-series-met]').last()
-    const name = await last.getAttribute('data-series-met')
-    await last.hover(); await wait(500)
-    const pointed = await ring()
-    await last.click(); await h.mouse.move(2, 2); await wait(900)
-    const brought = await ring()
+    await last.locator('button').click(); await h.mouse.move(2, 2); await wait(1300)
+    const brought = await reel()
     if (SHOTS) await h.screenshot({ path: join(SHOTS, `${said.replace(/\W+/g, '-')}-met-next.png`) })
-    const whole = (one) => !one.crowd.length && (one.n < 2 || (one.highest === one.top && one.biggest === one.top)) && one.behind === one.top && one.word.includes(one.top)
-    check(`${said}: the one at the top of the ring is the largest, named in the middle, with a picture of theirs behind; one pointed at says who they are, one pressed comes to the top`, whole(rest) && pointed.word.includes(name) && pointed.top === rest.top && whole(brought) && brought.top === name, JSON.stringify({ rest, name, pointed: pointed.word, brought }))
+    check(`${said}: each person has a window on the reel; a name pressed turns it to the top, and only that name is lit`, whole(brought) && brought.highest === name, JSON.stringify({ name, brought }))
   }
 }
 

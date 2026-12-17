@@ -15,7 +15,7 @@ import './digest-planner.css'
  * pages from "ui references/calendars": the church calendar with its printed photographs and crayon rings, the March
  * planner with a poster stuck on every day, the February spread of pictures and handwriting). Black rules as wide as the
  * page, the days' names in a marker, heavy dates; a day with a picture of yours has it printed across its square in one
- * ink, a day without one has your line from it in your hand; a heart in crayon round the date of a day with words like
+ * ink, a day without one has your line from it in your hand; two strokes of crayon under the date of a day with words like
  * "glad", a blue ring round one with words like "tired", a stroke of the pen through a day with nothing. Under a week,
  * the line its feeling came from, with an arrow up to its day.
  */
@@ -24,9 +24,10 @@ export type PlannerDay = { day: string; /** Written in the journal. */ written: 
 
 /** The inks the pictures are printed in, one after another, as the church calendar's are. */
 const INKS = ['#2c5fb3', '#e0592c', '#e09a17', '#2f7d5b']
-const CRAYON = { heart: '#e0568f', ring: '#3f6fc4' } as const
+const CRAYON = { under: '#e2702f', ring: '#3f6fc4' } as const
 const HEAVY = "'Archivo Black', 'Helvetica Neue', sans-serif"
-const HEART = 'M21 12C17 4 7 3 5 11C3 20 13 30 21 38C28 29 38 19 35 10C32 3 24 5 20 14'
+/** Two strokes under the date, the second back the other way, as a hand underlines what it wants to find again. */
+const UNDER = 'M10 33C17 31 27 32 36 30M34 35.5C26 35 18 36 13 38'
 const RING = 'M35 11C26 3 8 8 4 18C1 29 14 35 26 31C38 27 41 14 31 8C25 5 17 7 12 11'
 const LEANS = { lifts: 'words like “glad”', weighs: 'words like “tired”', both: 'some of both' } as const
 /** Its words, cut at a word. */
@@ -44,9 +45,9 @@ function Stroke({ d, ink, at, wide = 2.6, box = '0 0 40 40' }: { d: string; ink:
     </svg>
   )
 }
-const Lean = ({ lean, at }: { lean: keyof typeof LEANS; at?: number }): React.JSX.Element => <>
-  {lean !== 'weighs' && <span className="absolute inset-0"><Stroke d={HEART} ink={CRAYON.heart} at={at} /></span>}
-  {lean !== 'lifts' && <span className="absolute inset-0"><Stroke d={RING} ink={CRAYON.ring} at={at === undefined ? undefined : at + 0.2} /></span>}
+const Lean = ({ lean, at, ink }: { lean: keyof typeof LEANS; at?: number; /** Over a printed picture: dark, since a crayon of the print's own colour is lost on it. */ ink?: string }): React.JSX.Element => <>
+  {lean !== 'weighs' && <span className="absolute inset-0"><Stroke d={UNDER} ink={ink ?? CRAYON.under} wide={3.8} at={at} /></span>}
+  {lean !== 'lifts' && <span className="absolute inset-0"><Stroke d={RING} ink={ink ?? CRAYON.ring} at={at === undefined ? undefined : at + 0.2} /></span>}
 </>
 
 /** A picture printed across a square in one ink, as the church calendar's are: its darks the ink, its lights a pale tint of that ink, never bare white. */
@@ -131,7 +132,7 @@ export function Planner({ period, from, days: read, at, note, beside }: {
               {picture && <motion.span className="absolute inset-0" initial={step === undefined || still() ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.45, ease: EASE, delay: step ?? 0 }}><Printed {...picture} ink={inkOf.get(day)!} aspect={week ? 0.62 : 1.6} /></motion.span>}
               {empty(one) && <span aria-hidden className="absolute inset-[14%]"><svg viewBox="0 0 100 100" preserveAspectRatio="none" className="size-full overflow-visible"><path d="M2 97C30 70 64 34 98 4" fill="none" stroke="var(--wp-ink)" strokeOpacity="0.42" strokeWidth="1.6" strokeLinecap="round" vectorEffect="non-scaling-stroke" /></svg></span>}
               <span data-day-date className="mf-planner-date tabular-nums" style={{ fontFamily: HEAVY }}>{dayjs(day).date()}</span>
-              {lean && lean !== 'neither' && <span aria-hidden title={LEANS[lean]} className="mf-planner-lean"><Lean lean={lean} at={step === undefined ? undefined : step + 0.4} /></span>}
+              {lean && lean !== 'neither' && <span aria-hidden title={LEANS[lean]} className="mf-planner-lean"><Lean lean={lean} ink={picture ? '#1d120a' : undefined} at={step === undefined ? undefined : step + 0.4} /></span>}
               {sky && <span data-wrap-sky={sky} title={SKY_WORD[sky]} className="mf-planner-sky"><SkyMark sky={sky} ink="currentColor" className="size-[1.05em]" /></span>}
               {line && <span data-planner-line className="mf-planner-line" style={{ fontFamily: TYPE.hand }}>{week ? clip(line, 72) : line}</span>}
             </span>

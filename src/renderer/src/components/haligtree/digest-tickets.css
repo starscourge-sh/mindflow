@@ -1,74 +1,86 @@
-/* The tickets a digest ends on (digest-tickets.tsx). Every size is a share of the ticket's own width (cqw), so one
-   prints the same small as large. Printed paper: the same in the dark look, a little dimmed. */
-.tk { container-type: inline-size; position: relative; color: #2a2019; filter: drop-shadow(0 1px 1px rgb(30 18 8 / 0.28)) drop-shadow(0 14px 16px rgb(30 18 8 / 0.26)); }
-.tk[data-dark] { filter: brightness(0.94) drop-shadow(0 2px 2px rgb(0 0 0 / 0.4)) drop-shadow(0 18px 20px rgb(0 0 0 / 0.5)); }
-.tk p, .tk dl, .tk dd { margin: 0; }
-.tk-print { position: relative; overflow: hidden; background: #241a12; }
-.tk-print > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.tk-tooth { position: absolute; inset: 0; border-radius: inherit; corner-shape: inherit; background-size: 170px; opacity: 0.3; pointer-events: none; }
-.tk dt { opacity: 0.66; }
+/* The ticket a digest ends on (digest-tickets.tsx). Every size is a share of the ticket's own width (--u, a thousandth of it
+   cut wide), so it prints the same small as large; no letter is set under 0.68em. Printed paper: the same in the dark look, a
+   little dimmed. */
+.tk-room { flex: 1 1 0; min-height: 0; display: grid; place-items: center; container-type: size; }
+.tk { --tk: #dfcba8; --u: calc(100cqw / 1000); --w: min(98cqw, 96cqh * 1000 / 452, 72em); position: relative; width: var(--w); height: calc(var(--w) * 0.452); color: #1d150e; filter: drop-shadow(0 1px 0.5px rgb(70 48 20 / 0.7)) drop-shadow(0 2px 2px rgb(30 18 8 / 0.3)) drop-shadow(0 16px 18px rgb(30 18 8 / 0.3)); }
+.tk[data-period='month'] { --tk: #ebe3d2; }
+.tk[data-period='year'] { --tk: #e6c88f; }
+.tk[data-dark] { filter: brightness(0.93) drop-shadow(0 1px 0.5px rgb(0 0 0 / 0.7)) drop-shadow(0 18px 20px rgb(0 0 0 / 0.55)); }
+.tk :is(p, dl, dd, figure) { margin: 0; }
+/* The body and the stub are one sheet, each drawn whole and shown as far as the tear. */
+.tk-sheet { position: absolute; inset: 0; container-type: inline-size; clip-path: inset(-20% 16.2% -20% -20%); }
+.tk-stub { clip-path: inset(-20% -20% -20% 83.8%); transform-origin: 84% 100%; transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1); }
+.tk:hover > .tk-stub { transform: translateX(0.5%) rotate(1.6deg); }
+.tk-face { position: absolute; inset: 0; background: var(--tk) linear-gradient(168deg, color-mix(in srgb, var(--tk) 82%, #fff8e8), var(--tk) 46%, color-mix(in srgb, var(--tk) 88%, #6d4a1c)); mask: var(--cut-wide) 0 0 / 100% 100% no-repeat; }
+.tk-stock { position: absolute; inset: 0; background-size: 420px, 320px, 170px; opacity: 0.42; mix-blend-mode: multiply; }
+.tk-rules { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tk-tall { display: none; }
+.tk-in { position: absolute; inset: 0; font-family: 'Helvetica Neue', 'Archivo', Arial, sans-serif; }
+.tk-body > .tk-in { display: grid; grid-template-columns: calc(344 * var(--u)) minmax(0, 1fr); gap: calc(26 * var(--u)); padding: calc(27 * var(--u)) calc(186 * var(--u)) calc(27 * var(--u)) calc(38 * var(--u)); }
+
+/* The picture in its frame: a thick rule, a hair of paper, the print. */
+.tk-picture { display: flex; flex-direction: column; min-height: 0; }
+.tk-print { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; border-radius: calc(13 * var(--u)); corner-shape: round; background: #241a12; box-shadow: 0 0 0 calc(2.5 * var(--u)) var(--tk), 0 0 0 calc(5 * var(--u)) currentColor; }
+.tk-print > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: contrast(1.12) saturate(1.08); }
+.tk-worn { position: absolute; inset: 0; background-size: cover; opacity: 0.62; }
+.tk-over { position: absolute; inset: 0 0 auto; display: flex; justify-content: space-between; gap: 1em; padding: calc(13 * var(--u)) calc(17 * var(--u)) calc(34 * var(--u)); font-size: max(calc(12.5 * var(--u)), 0.68em); font-weight: 700; line-height: 1.2; color: #fffaf0; background: linear-gradient(rgb(16 10 4 / 0.62), transparent); }
+.tk-over > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tk-over > :last-child { flex: none; }
+.tk :is(figcaption, .tk-sub) { display: flex; align-items: center; gap: calc(9 * var(--u)); font-size: max(calc(13.5 * var(--u)), 0.68em); font-weight: 700; line-height: 1.2; white-space: nowrap; }
+.tk figcaption { padding-top: calc(12 * var(--u)); text-transform: uppercase; letter-spacing: 0.03em; }
+.tk :is(figcaption, .tk-sub) > i { flex: 1; height: calc(1.4 * var(--u)); min-height: 1px; background: currentColor; }
+
+/* What it says: the span in poster type, three cells on hairlines, the rest on dotted lines. */
+.tk-said { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.tk-name { font-family: 'HelveticaNeue-CondensedBlack', 'Archivo Black', 'Helvetica Neue', sans-serif; font-size: calc(var(--name) * var(--u)); line-height: 0.92; letter-spacing: -0.015em; text-transform: uppercase; white-space: nowrap; }
+.tk-sub { margin-top: calc(7 * var(--u)) !important; }
+.tk-cells { flex: 1 1 auto; max-height: calc(212 * var(--u)); display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); margin-top: calc(13 * var(--u)) !important; border-top: max(1px, calc(1.2 * var(--u))) solid currentColor; border-bottom: max(1px, calc(1.2 * var(--u))) solid currentColor; }
+.tk-cells > div { position: relative; display: flex; flex-direction: column; min-width: 0; padding: calc(11 * var(--u)) calc(9 * var(--u)) calc(10 * var(--u)) calc(13 * var(--u)); }
+.tk-cells > div + div::before { content: ''; position: absolute; left: 0; top: 8%; bottom: 8%; width: max(1px, calc(1.2 * var(--u))); background: currentColor; }
+.tk-cells > div:first-child { padding-left: 0; }
+.tk-block { width: calc(74 * var(--u)); height: calc(74 * var(--u)); margin-top: auto; overflow: visible; margin-bottom: calc(9 * var(--u)); }
 .tk dd { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.tk-side { writing-mode: vertical-rl; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tk-cells dd { font-family: 'HelveticaNeue-CondensedBlack', 'Archivo Black', 'Helvetica Neue', sans-serif; font-size: calc(45 * var(--u)); line-height: 1; letter-spacing: -0.01em; }
+.tk-cells dt { margin-top: calc(3 * var(--u)); font-size: max(calc(13 * var(--u)), 0.68em); line-height: 1.15; font-weight: 500; }
+.tk-lines { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(9 * var(--u)) calc(26 * var(--u)); margin: auto 0 calc(4 * var(--u)) !important; }
+.tk-lines > div { display: flex; align-items: baseline; gap: calc(6 * var(--u)); min-width: 0; font-size: max(calc(14 * var(--u)), 0.68em); line-height: 1.2; }
+.tk-lines > :only-child { grid-column: 1 / -1; }
+.tk-lines dt { white-space: nowrap; }
+.tk-lines i { flex: 1; min-width: 0.6em; height: 1px; background: radial-gradient(circle, currentColor 0.7px, transparent 1px) 0 0 / 4px 2px repeat-x; align-self: flex-end; height: 2px; margin-bottom: 0.28em; }
+.tk-lines dd { font-weight: 700; }
 
-/* The week's: three, cut with scooped corners, a coloured band, a stub that tears. */
-.tk-fan { position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; flex: 1 1 0; min-height: 0; container-type: size; }
-/* Three high with their tilt, they fit the room there is: sized by the width alone, they ran past a short page and its type was set down for them. */
-.tk-fan > * { flex: none; width: min(54%, 44em, 98cqh); }
-.tk-week { display: flex; aspect-ratio: 3.55; transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1); }
-.tk-week > div { position: relative; background: var(--tk); border-radius: 2.6cqw; corner-shape: scoop; }
-.tk-week > .tk-stub { width: 15.5cqw; transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1); transform-origin: 0 100%; display: grid; grid-template-columns: 1fr auto; align-items: center; padding: 3.4cqw 2.6cqw 3.4cqw 3.4cqw; gap: 1cqw; }
-.tk-stub::before { content: ''; position: absolute; left: 0; top: 3.2cqw; bottom: 3.2cqw; border-left: 1px dashed rgb(42 32 25 / 0.55); }
-/* One row, as tall as the ticket and no taller: a long title up the band stretched the band and the picture past the paper. */
-.tk-week > .tk-body { flex: 1; display: grid; grid-template: minmax(0, 1fr) / 5.4cqw 1fr 37cqw; }
-/* A hairline printed just inside the paper's edge, scooped as it is, over the picture too. */
-.tk-week > .tk-body::after { content: ''; position: absolute; inset: 1cqw; border: 1px solid color-mix(in srgb, var(--band) 45%, rgb(42 32 25 / 0.6)); border-radius: 2.2cqw; corner-shape: scoop; pointer-events: none; }
-.tk-band { margin: 2.9cqw 0 2.9cqw 1.3cqw; padding: 0.9cqw 0; display: grid; grid-template-rows: minmax(0, 1fr); place-items: center; background: var(--band); color: var(--on-band); font-size: max(1.35cqw, 0.68em); font-weight: 600; letter-spacing: 0.04em; }
-.tk-band > span { rotate: 180deg; max-height: 100%; }
-.tk-said { display: flex; flex-direction: column; min-width: 0; padding: 2.5cqw 1.4cqw 2.7cqw 2.6cqw; }
-.tk-week dl { display: flex; gap: 2.6cqw; margin-top: auto; }
-.tk-week dt { font-size: max(1.5cqw, 0.68em); line-height: 1.2; }
-.tk-week dd { font-size: 2.5cqw; line-height: 1.1; }
-.tk-week .tk-print { height: 100%; }
-.tk-week .tk-print > b { position: absolute; right: 1.6cqw; bottom: 0.9cqw; color: #fffaf0; font-weight: 400; font-size: 6.4cqw; line-height: 0.95; text-shadow: 0 0 1.6cqw rgb(10 5 0 / 0.75), 0 1px 2px rgb(10 5 0 / 0.5); }
-.tk-fan > :hover { z-index: 4; }
-.tk-fan > :hover .tk-week { transform: translateY(-0.5em) rotate(-0.8deg); }
-.tk-fan > :hover .tk-stub, .tk-year:hover .tk-stub { transform: translateX(0.5cqw) rotate(2.2deg); }
-
-/* The month's: a long white ticket, the painting a wide band over a quiet row of print. */
-.tk-month { width: 100%; aspect-ratio: 2.5; padding: 1.7cqw; background: linear-gradient(170deg, #fffefb, #f6f3ec); color: #26221e; display: grid; grid-template-rows: 1fr auto; gap: 1.9cqw; }
-.tk-foot { display: grid; grid-template-columns: 15.5cqw 15cqw 1fr 17cqw; gap: 0 2.2cqw; align-items: stretch; }
-.tk-foot > :is(.tk-when, .tk-mid) { border-left: 1px solid rgb(38 34 30 / 0.3); padding-left: 2.2cqw; }
-.tk-small { font-size: max(1.16cqw, 0.68em); line-height: 1.32; }
-.tk-month dl { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 1.1cqw 1.6cqw; margin-top: 1.4cqw; }
-.tk-month dt { font-size: max(1.08cqw, 0.68em); }
-.tk-month dd { font-size: 2.15cqw; line-height: 1.1; font-weight: 500; letter-spacing: -0.02em; }
-
-/* The year's: one large cream ticket, its year the largest thing on it. */
-.tk-year { width: min(100%, 66em); aspect-ratio: 2.62; display: flex; margin: auto; }
-.tk-year > div { position: relative; background: linear-gradient(172deg, #f6ead2, #ecd9b4); }
-.tk-year > .tk-body { flex: 1; display: grid; grid-template-columns: 1fr 36cqw; }
-.tk-year > .tk-stub { width: 11.5cqw; display: flex; align-items: stretch; justify-content: center; gap: 0.9cqw; padding: 2cqw 1.6cqw; transform-origin: 0 100%; transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1); }
-.tk-year .tk-said { padding: 1.6cqw 2cqw 2cqw 2.4cqw; }
-.tk-year dl { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 1.5cqw 1.4cqw; margin-top: auto; }
-.tk-year dt { font-size: max(1.1cqw, 0.68em); }
-.tk-year dd { font-size: 2.2cqw; line-height: 1.12; }
-.tk-year .tk-print { margin: 0.8cqw 0; }
-.tk-year .tk-print > b { position: absolute; right: 1.4cqw; bottom: 1cqw; left: 1.4cqw; color: #fffaf0; font-weight: 400; font-size: 5.6cqw; line-height: 0.9; text-align: right; text-wrap: balance; text-shadow: 0 0 2cqw rgb(10 5 0 / 0.7), 0 1px 2px rgb(10 5 0 / 0.5); }
+/* The half you keep. */
+.tk-stub > .tk-in { left: 83.8%; right: 0; display: grid; grid-template: minmax(0, auto) minmax(0, 1fr) / minmax(0, 1fr) auto; gap: calc(14 * var(--u)) calc(6 * var(--u)); padding: calc(32 * var(--u)) calc(27 * var(--u)) calc(32 * var(--u)) calc(20 * var(--u)); }
+.tk-no { grid-column: 1 / -1; display: flex; flex-direction: column; font-size: max(calc(13.5 * var(--u)), 0.68em); font-weight: 700; line-height: 1.2; }
+.tk-no > b { font-family: 'HelveticaNeue-CondensedBlack', 'Archivo Black', 'Helvetica Neue', sans-serif; font-size: calc(72 * var(--u)); line-height: 0.95; font-weight: 400; }
+.tk-code { display: flex; gap: calc(7 * var(--u)); min-height: 0; }
+.tk-bars { height: 100%; width: calc(54 * var(--u)); }
+.tk-code > span, .tk-keep { writing-mode: vertical-rl; rotate: 180deg; font-size: max(calc(11.5 * var(--u)), 0.68em); line-height: 1; letter-spacing: 0.08em; text-align: center; white-space: nowrap; }
+.tk-keep { font-weight: 700; letter-spacing: 0.01em; }
 
 /* The pile beside a page's lines (digest-prints.tsx TallPile): a line pointed at, the rest go quiet. */
 .dp-piled { display: grid; min-height: 0; flex: 1 1 0; gap: 2.6em; }
 .dp-tall { display: none; }
 .dp-line { border-top: 1px solid color-mix(in srgb, var(--wp-ink) 16%, transparent); padding: 0.72em 0 0.78em; transition: opacity 200ms; }
 .dp-piled:has([data-dp-lit]) .dp-line:not([data-dp-lit]) { opacity: 0.5; }
+@container (max-aspect-ratio: 1.15) {
+  /* A narrow page: the same ticket cut tall, its stub along its foot. */
+  .tk { --u: calc(100cqw / 600); --w: min(96cqw, 98cqh * 0.6); height: calc(var(--w) / 0.6); }
+  .tk-face { mask-image: var(--cut-tall); }
+  .tk .tk-wide { display: none; }
+  .tk .tk-tall { display: block; }
+  .tk-body { clip-path: inset(-20% -20% 12.8% -20%); }
+  .tk-stub { clip-path: inset(87.2% -20% -20% -20%); transform-origin: 0 88%; }
+  .tk-body > .tk-in { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: calc(16 * var(--u)); padding: calc(38 * var(--u)) calc(30 * var(--u)) calc(146 * var(--u)); }
+  .tk-lines { margin: calc(13 * var(--u)) 0 0 !important; }
+  .tk-stub > .tk-in { left: 0; top: 87.2%; display: flex; align-items: center; gap: calc(20 * var(--u)); padding: calc(6 * var(--u)) calc(40 * var(--u)) calc(16 * var(--u)); }
+  .tk-code { flex: 1; flex-direction: column; height: 100%; justify-content: center; gap: calc(5 * var(--u)); }
+  .tk-bars { width: 100%; height: calc(46 * var(--u)); }
+  .tk-code > span, .tk-keep { writing-mode: horizontal-tb; rotate: none; }
+  .tk-no > b { font-size: calc(46 * var(--u)); }
+}
 @container (min-width: 36rem) {
   .dp-piled { grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr); }
   .dp-tall { display: block; }
 }
-@container (max-width: 44rem) { .tk-fan > * { width: min(80%, 98cqh); margin-top: 4cqw; margin-left: 0 !important; } .tk-fan > [data-wrap-ticket-of='Kept'] { margin-left: 17% !important; } }
-@container (max-width: 36rem) {
-  .tk-month { aspect-ratio: auto; grid-template-rows: 9em auto; }
-  .tk-foot { grid-template-columns: 24cqw 1fr; gap: 3cqw 2.2cqw; }
-  .tk-foot > :is(.tk-name, .tk-code) { display: none; }
-  .tk-foot > .tk-when { border: 0; padding: 0; }
-  .tk-month dd, .tk-year dd { font-size: 3.4cqw; }
-}
+@media (prefers-reduced-motion: reduce) { .tk-stub { transition: none; } }
