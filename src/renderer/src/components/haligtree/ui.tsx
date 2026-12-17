@@ -1446,9 +1446,24 @@ if (typeof window !== 'undefined') {
 /** Asked from Review: the sheet wears Review's finish (its satin metal), as Review's own cards do. */
 const inReview = (at?: Element | null): boolean => !!(at ?? pressed?.el)?.closest('[data-review-page]')
 const PRESSABLE = 'button, [role="button"], [role="row"], [data-row-menu], [data-side-row], [data-pick], li, label'
+/**
+ * Asked by keys while writing (a "/" command, a key in a note): the caret's line, so the sheet opens from where the
+ * words are being written. Hung under the window's top instead, "/Math"'s sheet stood over the heading above the line
+ * (editor-walk frames, 18 Dec). Not writing (⌘K, a list): null, under the window's top as before.
+ */
+function writingAt(): DOMRect | null {
+  const writing = document.activeElement
+  const picked = window.getSelection()
+  if (!(writing instanceof HTMLElement) || !writing.isContentEditable || !picked?.rangeCount) return null
+  const box = picked.getRangeAt(0).getBoundingClientRect()
+  if (box.height > 0) return box
+  const line = picked.anchorNode instanceof Element ? picked.anchorNode : picked.anchorNode?.parentElement
+  return line?.getBoundingClientRect() ?? null
+}
+
 /** The box a sheet hangs from: the pressed row or button, or the point pressed when that is a page-sized thing (the writing, a long list). */
 function opener(): DOMRect | null {
-  if (!pressed) return null
+  if (!pressed) return writingAt()
   const { el, x, y } = pressed
   const host = el.closest(PRESSABLE) ?? el
   const box = host.isConnected ? host.getBoundingClientRect() : null

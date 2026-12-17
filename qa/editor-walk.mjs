@@ -91,6 +91,20 @@ try {
   await h.keyboard.press('Enter'); await slash('bulleted'); await type('Causes'); await h.keyboard.press('Enter'); await h.keyboard.press('Tab'); await type('Money troubles'); await h.keyboard.press('Enter'); await type('Too many borders'); await h.keyboard.press('Enter'); await h.keyboard.press('Enter'); await h.keyboard.press('Enter')
   await slash('math'); await wait(400)
   const asked = await h.evaluate(() => !!document.querySelector('[data-ask] input, [data-ask] textarea'))
+  // The sheet opens from the line being written, covering none of the words above it (18 Dec frames: it hung under
+  // the window's top, over the heading "The fall of Rome").
+  const covers = await h.evaluate((sel) => {
+    const sheet = document.querySelector('[data-ask]')?.getBoundingClientRect()
+    if (!sheet) return ['no sheet']
+    const hit = []
+    for (const line of document.querySelector(sel).querySelectorAll('h1, h2, h3, p, li')) {
+      const r = line.getBoundingClientRect()
+      if (!line.textContent.trim() || line.querySelector('p, li')) continue
+      if (r.bottom > sheet.top + 2 && r.top < sheet.bottom - 2 && r.right > sheet.left + 2 && r.left < sheet.right - 2) hit.push(line.textContent.trim().slice(0, 30))
+    }
+    return hit
+  }, sel)
+  check('student: the formula’s sheet opens under the line being written and covers no words', asked && covers.length === 0, JSON.stringify(covers))
   await shot('math-ask')
   await type('P = A(1 + r)^t'); await h.keyboard.press('Enter'); await wait(400)
   const latex = await h.evaluate((sel) => document.querySelector(sel).editor.getJSON().content.find((one) => one.type === 'blockMath')?.attrs.latex, sel)
