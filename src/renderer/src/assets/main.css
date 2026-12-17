@@ -4297,9 +4297,6 @@ html:not([data-light]) {
 /* The goal open in it: the notch's own glass is its paper. */
 [data-notch-card] > .mf-glance { background: none; box-shadow: none; border-radius: 0; padding: 22px 14px 20px 24px; }
 [data-notch='left'] [data-notch-card] > .mf-glance { padding: 22px 24px 20px 14px; }
-/* Out by itself after two days unseen (main's peeksOut): its ring draws round once. Nothing else moves, nothing blinks. */
-@keyframes mf-ring-draw { from { stroke-dashoffset: 107; } to { stroke-dashoffset: 0; } }
-[data-notch-ring][data-nudge] circle:last-child { animation: mf-ring-draw 900ms cubic-bezier(0.42, 0, 0.58, 1) 1 both; }
 :root[data-motion='off'] [data-notch], :root[data-motion='off'] [data-notch] * { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) { [data-notch], [data-notch] * { animation: none !important; transition: none !important; } }
 /* Phrases on one line with a “·” between them (a goal's card on the desktop: “61% of the time gone · 3 logs in 19

@@ -141,7 +141,7 @@ export function Notch(): React.JSX.Element | null {
       </AnimatePresence>
       <AnimatePresence initial={false}>
         {rings.map((ring, nth) => (
-          <Ring key={ring.key} edge={edge} top={first + nth * STEP} ring={ring} open={ring.key === open} nudge={ring.nudge}
+          <Ring key={ring.key} edge={edge} top={first + nth * STEP} ring={ring} open={ring.key === open}
             name={ring.more ? `${ring.more} more` : ring.words.words} said={ring.more ? undefined : ring.words.said}
             label={ring.more ? `${ring.more} more on the desk` : `${ring.words.words}${ring.words.said ? `, ${ring.words.said}` : ''}. Click to ${ring.key === open ? 'fold' : 'open'}`}
             onClick={(event) => {
@@ -168,7 +168,7 @@ function OneGoal({ id }: { id: string }): React.JSX.Element {
 }
 
 /** One ring on the glass, with no disc of its own, and its name beside it: a piece of the same glass, out while it is pointed at (main.css). */
-function Ring({ edge, top, name, said, label, ring, open = false, nudge = false, onClick, onContextMenu, children }: {
+function Ring({ edge, top, name, said, label, ring, open = false, onClick, onContextMenu, children }: {
   edge: 'left' | 'right'
   top: number
   name: string
@@ -176,8 +176,6 @@ function Ring({ edge, top, name, said, label, ring, open = false, nudge = false,
   label: string
   ring?: NotchRing
   open?: boolean
-  /** Out by itself after two days unseen: its ring draws round once, nothing else moves. */
-  nudge?: boolean
   onClick: (event: React.MouseEvent<HTMLButtonElement>) => void
   onContextMenu?: (event: React.MouseEvent) => void
   children: React.ReactNode
@@ -199,7 +197,7 @@ function Ring({ edge, top, name, said, label, ring, open = false, nudge = false,
     return () => document.fonts.removeEventListener('loadingdone', set)
   }, [name])
   return (
-    <motion.button type="button" data-notch-ring={ring?.key ?? 'plus'} data-nudge={nudge ? '' : undefined} aria-label={label} aria-expanded={ring && !ring.more ? open : undefined}
+    <motion.button type="button" data-notch-ring={ring?.key ?? 'plus'} aria-label={label} aria-expanded={ring && !ring.more ? open : undefined}
       onClick={onClick} onContextMenu={onContextMenu}
       initial={{ opacity: 0, y: top }} animate={{ opacity: 1, y: top }} exit={{ opacity: 0, transition: { duration: 0.12 } }} transition={still() ? { duration: 0 } : GLIDE}
       style={{ [edge]: RING_IN, width: NOTCH.ring, height: NOTCH.ring }}

@@ -67,9 +67,9 @@ import { pageFor } from './pages'
 import { lineAt, menuOpenFor, popupMenu, registerPopupMenu, type PopupLine } from './popup-menu'
 import { hintRoom, type HintSide } from './hint-room'
 import { registerLongNames } from './long-names'
-import { nameLongOn, aiStudyOn, activeSession, extendRunning, whenNudge, atLogin, badge, beaconDefault, tuckRules, tempusDots, boxAutoHide, boxOneLine, boxPlacement, gate, motionOn, openGoals, registerHome, registerHaligtree, showStickies, stickyPrefs, wasTucked, toggleSafeMode, whenKeys, whenRecordings, whenIcon, appIcon, dockBadgeIs, recordingPrefs, type Recordings, type OpenGoal, whenSafeMode, whenStepAway, meetingSeen, quietSeen, whenGoals, setGoalBeacon, whenStickies, focusBubbleShown, focusToolsOn, whenFocusShows, sleepChoice, startLook, sunPlace } from './haligtree'
+import { nameLongOn, aiStudyOn, activeSession, extendRunning, whenNudge, atLogin, badge, beaconDefault, tempusDots, boxAutoHide, boxOneLine, boxPlacement, gate, motionOn, openGoals, registerHome, registerHaligtree, showStickies, stickyPrefs, wasTucked, toggleSafeMode, whenKeys, whenRecordings, whenIcon, appIcon, dockBadgeIs, recordingPrefs, type Recordings, type OpenGoal, whenSafeMode, whenStepAway, meetingSeen, quietSeen, whenGoals, setGoalBeacon, whenStickies, focusBubbleShown, focusToolsOn, whenFocusShows, sleepChoice, startLook, sunPlace } from './haligtree'
 import { daysLeft, percent, tempus, wayThrough } from './goal-days'
-import { PEEK_OUT_MS, cardComesDown, peeksOut, restNow, type Rest } from './goal-tuck'
+import { cardComesDown } from './goal-tuck'
 import { cursorAgain, cursorInBackground, cursorShown, sinceClick, tap, tapKinds, taps } from './haptic'
 import { fetchOutside, setOutsideAgent, isOutside } from './outside'
 import { registerNotes } from './notes'
@@ -165,7 +165,7 @@ import { articleNames } from './article-names'
 import { registerFreeSites } from './free-sites'
 import { registerWordLog } from './word-log'
 import { registerSite } from './site'
-import { frostWindow, registerFrost, retellFrost } from './frost'
+import { frostWindow, registerFrost } from './frost'
 import { BOOK, SANDBOX, arrived, barsHere, assetElsewhere, carriesWelcome, handedOff, windingDown, onHandOff, readShelf, realRoot, registerSandbox, relaunch, restartNow, useDataFolder, writeShelf } from './sandbox'
 import { shortPath, untoldMove } from './old-data'
 import { openOutside, showOutside } from './app-folder'
@@ -1200,8 +1200,6 @@ function showFocus(on: boolean): void {
   // A new session (the bubble was down): it starts in its place again, and whatever was put by hand last time is that place.
   if (on && !focusWanted) (pillByHand = false, pillGoesHome(false))
   focusWanted = on
-  // A session begun or over: the goal cards tuck or come back as their rules say, once it is saved.
-  setTimeout(applyRules, 300)
   // With the time in the note only, the pill is still made and kept hidden:
   // it is what rings and glows when the time is up.
   if (!on || !focusBubbleShown()) focusPill?.hide()
@@ -1990,7 +1988,7 @@ const byHand = (key: string): void => void (deskIsAway() && askedFor.add(key))
  */
 const stickyUp = (key: string): boolean => {
   const { blackout, away } = gate()
-  return !blackout && (!deskAway(away, shownAnyway()) || askedFor.has(key)) && stickyPrefs().shown && !stuckAs(key)?.hidden && (tucked.get(key) ?? 0) <= Date.now() && ruled.get(key) !== 'tuck'
+  return !blackout && (!deskAway(away, shownAnyway()) || askedFor.has(key)) && stickyPrefs().shown && !stuckAs(key)?.hidden && (tucked.get(key) ?? 0) <= Date.now()
 }
 /** How many stickies are out on the screen: Tidy stickies is offered only when there is one to tidy. */
 const stickiesOut = (): number => [...stickies].filter(([key, win]) => !win.isDestroyed() && stickyUp(key) && win.isVisible() && !peeking.has(key)).length
@@ -2053,8 +2051,6 @@ function applyStickies(atOnce = false): void {
     if (atOnce) void (win.isVisible() || (win.setOpacity(1), win.showInactive()))
     else arriveSticky(win)
   }
-  // Frosted or plain paper, as the setting says now.
-  retellFrost()
   tellStickiesOut()
 }
 /**
@@ -3095,7 +3091,6 @@ function beacons(): void {
     if (!gather && gathered && gatheredOurs) (stick('goals', 'all', false), (gatheredOurs = false))
     gathered = gather
   }
-  applyRules()
   applyStickies()
 }
 /** Tucked a minute from now, unless the pointer is on it then. */
@@ -3126,18 +3121,8 @@ function beaconMoment(kind: 'wake' | 'open' | 'active'): void {
   applyStickies()
 }
 
-/**
- * Tuck away by the clock (goal-tuck.ts, Settings' "Tuck away"): each goal
- * card that would always be up is shown, peeking or tucked as the hour and a
- * focus session say. Peeking, it is a ring in the notch, as a card folded by hand
- * is. A card out of sight two days peeks out by itself once that day, for ten
- * minutes, its ring drawing round once: seen again, never nagged.
- */
-const ruled = new Map<string, Rest>()
 /** The cards folded into their rings now, each with the place its whole card rests at: its window is away. */
 const peeking = new Map<string, Electron.Rectangle>()
-/** Peeked out by itself, till then. */
-const peekingOut = new Map<string, number>()
 /**
  * The notch: one strip of frosted glass flush with the screen's edge, holding a ring for every card folded away (Today
  * first, then the goals nearest first, then the notes most lately touched) and under them a “+” for a new note. Pointing
@@ -3247,8 +3232,7 @@ function tellNotch(): void {
     return {
       key,
       words: { ...ringWords.get(key)!, ...(tint ? { dot: tintDot(tint) } : {}) },
-      ...(key === notchMore[0] ? { more: notchMore.length } : {}),
-      ...((peekingOut.get(key) ?? 0) > Date.now() ? { nudge: true } : {})
+      ...(key === notchMore[0] ? { more: notchMore.length } : {})
     }
   })
   // Its goal ended, taken down, or past the sixth: the notch closes.
@@ -3372,8 +3356,8 @@ setInterval(() => {
   const fills = process.env.HALIGTREE_QA_AWAY ? fillsForced : fillsEdge(windowsNow(), notchPlace().area, notchSide)
   if (fills !== notchFills) ((notchFills = fills), placeNotch())
 }, 700).unref?.()
-/** Whether a card is its ring now: folded (its “–”, the menu bar's fold, or made as one), or peeking by the clock's “Tuck away”. */
-const pillWanted = (key: string): boolean => stuckAs(key)?.pill === true || ruled.get(key) === 'peek'
+/** Whether a card is its ring now: folded (its “–”, the menu bar's fold, or made as one). */
+const pillWanted = (key: string): boolean => stuckAs(key)?.pill === true
 /** The open cards on the desk: what the menu bar's fold folds. */
 const openCards = (): string[] => [...stickies].filter(([key, win]) => !win.isDestroyed() && stickyUp(key) && !pillWanted(key)).map(([key]) => key)
 /** What the fold last folded, opened again by the next. */
@@ -3424,56 +3408,6 @@ function stackKeys(): string[] {
   const rank = (key: string): number => (key.startsWith('today:') ? 0 : key.startsWith('goal:') ? 1 : key.startsWith('goals:') ? 2 : 3)
   const near = (key: string): number => days.get(key) ?? Infinity
   return keys.sort((a, b) => rank(a) - rank(b) || (rank(a) === 1 ? near(a) - near(b) : (stuckAs(b)?.touched ?? 0) - (stuckAs(a)?.touched ?? 0)) || a.localeCompare(b))
-}
-/** When each card was last seen whole, and the day it last peeked out by itself: kept across restarts. */
-type Seen = { last: Record<string, number>; nudged: Record<string, string> }
-const seenFile = (): string => join(app.getPath('userData'), 'goal-seen.json')
-let seen: Seen | null = null
-let seenKept = 0
-const seenNow = (): Seen => {
-  if (seen) return seen
-  try {
-    const read = JSON.parse(readFileSync(seenFile(), 'utf8')) as Seen
-    seen = { last: read.last ?? {}, nudged: read.nudged ?? {} }
-  } catch {
-    seen = { last: {}, nudged: {} }
-  }
-  return seen
-}
-/** The record, for the tuck-away probe to age. */
-;(globalThis as { haligtreeGoalSeen?: () => Seen }).haligtreeGoalSeen = () => seenNow()
-const keepSeen = (): void => void ((seenKept = Date.now()), writeFile(seenFile(), JSON.stringify(seenNow())).catch(() => undefined))
-/** Each card's place now, and every card moved to it. */
-function applyRules(): void {
-  // Quiet hours start and end by the same clock.
-  applyDesk()
-  const away = deskIsAway()
-  const rules = tuckRules()
-  const clockNow = new Date().toTimeString().slice(0, 5)
-  const base = restNow(rules, clockNow, rules.on && !!activeSession())
-  const now = Date.now()
-  const today = dayKey()
-  const record = seenNow()
-  let moved = false
-  let told = false
-  for (const [key, mode] of beaconModes) {
-    let rest: Rest = mode === 'always' ? base : 'show'
-    record.last[key] ??= now
-    // Away for a meeting or quiet hours, nothing peeks out: its once a day is kept for when it can be seen.
-    if (!away && peeksOut(rest, rules, record.last[key], record.nudged[key], now, today)) {
-      record.nudged[key] = today
-      peekingOut.set(key, now + PEEK_OUT_MS)
-      told = true
-    }
-    if (rest === 'tuck' && (peekingOut.get(key) ?? 0) > now) rest = 'peek'
-    if ((ruled.get(key) ?? 'show') !== rest) (moved = true), rest === 'show' ? ruled.delete(key) : ruled.set(key, rest)
-  }
-  for (const key of [...ruled.keys()]) if (!beaconModes.has(key)) (ruled.delete(key), (moved = true))
-  // Seen whole now: the days out of sight start again.
-  for (const [key, win] of stickies)
-    if (key.startsWith('goal:') && !win.isDestroyed() && stickyUp(key) && (peeking.has(key) ? notchOpen === key : win.isVisible())) record.last[key] = now
-  if (told || now - seenKept > 10 * 60_000) keepSeen()
-  if (moved) applyStickies()
 }
 /** A card folded into the notch: its window fades as it slips toward it, and is put away. */
 function slipAway(key: string, win: BrowserWindow): void {
@@ -6646,8 +6580,8 @@ app.whenReady().then(() => {
   whenFocusShows(() => (focusWanted ? showFocus(true) : placeFocus(), focusPill?.webContents.send('focus:placed')))
   powerMonitor.on('unlock-screen', () => beaconMoment('wake'))
   powerMonitor.on('resume', () => beaconMoment('wake'))
-  // The goal cards' tuck-away rules follow the clock, a focus session and the days out of sight.
-  setInterval(applyRules, 30_000)
+  // Quiet hours start and end by the clock.
+  setInterval(applyDesk, 30_000)
   // Three hours since the last, and you at a pause: still at the Mac (touched in the last two minutes) but not in the
   // middle of something (nothing typed or moved for ten seconds). A card never slides out under a sentence being
   // typed (the desk's second stage, 12 Nov: "only about 60% happy"). The Mac keeps the idle time; reading it is free.

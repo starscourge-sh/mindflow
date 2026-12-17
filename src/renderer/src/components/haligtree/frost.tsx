@@ -65,8 +65,8 @@ function paperOver(patch: RGB[], tint?: string): number {
  * more paper over a bright patch under dark words, or a dark one under light
  * words, worked out from the picture itself as the card moves. It
  * turns against the card's lean (and lift, with `lift`), so it stays lined up
- * with the desktop while the card tilts. Nothing when frosting is off or
- * Reduce transparency is on: the card is its plain paper then.
+ * with the desktop while the card tilts. Nothing when Reduce transparency
+ * is on: the card is its plain paper then.
  *
  * Goes first inside a positioned card that makes its own stacking context
  * (a lean or a transform does); it paints under everything else in it.
