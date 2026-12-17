@@ -60,7 +60,7 @@ const OTHER = 'Why Rome fell'
 
 // --- reading the note, as a person sees it (ids the app makes for itself left out)
 const snap = () => h.evaluate((ED) => {
-  const ed = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility())
+  const ed = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())
   return ed ? JSON.stringify(ed.editor.state.doc.toJSON(), (key, value) => (key === 'blockId' || key === 'cutout' ? undefined : value)) : 'NO EDITOR'
 }, ED)
 const diff = (a, b) => {
@@ -78,7 +78,7 @@ const diff = (a, b) => {
 }
 /** What the note holds, whatever its order: every run of words and every picture, rule and table. A move keeps it. */
 const holdings = () => h.evaluate((ED) => {
-  const ed = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility())
+  const ed = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())
   if (!ed) return 'NO EDITOR'
   const out = []
   ed.editor.state.doc.descendants((node) => {
@@ -90,7 +90,7 @@ const holdings = () => h.evaluate((ED) => {
 }, ED)
 /** The top-level blocks, by kind and first words: "heading:Heading words". */
 const outline = () => h.evaluate((ED) => {
-  const ed = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility())
+  const ed = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())
   return ed ? ed.editor.getJSON().content.map((one) => `${one.type}:${JSON.stringify(one).match(/"text":"([^"]{0,18})/)?.[1] ?? ''}`) : []
 }, ED)
 const stopped = () => h.evaluate(() => document.querySelector('[data-broken]')?.textContent?.slice(0, 200) ?? '').catch(() => 'the window is gone')
@@ -103,7 +103,7 @@ const putAway = async () => { for (let i = 0; i < 4 && (await stillOpen()).lengt
 
 /** Where the block holding `words` (or the first block of `kind`) stands: its box and a place on its words. */
 const find = (spec) => h.evaluate(([ED, spec]) => {
-  const ed = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility())
+  const ed = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())
   if (!ed) return null
   const view = ed.editor.view
   let hit = null
@@ -134,7 +134,7 @@ const find = (spec) => h.evaluate(([ED, spec]) => {
 
 /** Every visible margin note's box against every line of words in the note: none may stand on another. */
 const marginOverWords = () => h.evaluate((ED) => {
-  const ed = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility())
+  const ed = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())
   if (!ed) return ['no editor']
   const notes = [...ed.querySelectorAll('[data-margin-note] .mf-margin-text')].filter((one) => one.checkVisibility({ opacityProperty: true }) && one.getBoundingClientRect().width > 2)
   const hits = []
@@ -158,7 +158,7 @@ const marginOverWords = () => h.evaluate((ED) => {
 /** A place on the note's last line, as a person clicks it; a line after the last block when it is not an empty one. */
 const nextLine = async () => {
   const at = await h.evaluate((ED) => {
-    const view = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.view
+    const view = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility()).editor.view
     const last = view.state.doc.lastChild
     const start = view.state.doc.content.size - last.nodeSize
     view.nodeDOM(start)?.scrollIntoView?.({ block: 'center', behavior: 'instant' })
@@ -174,7 +174,7 @@ const nextLine = async () => {
 const intoNote = async () => {
   await putAway()
   const at = await h.evaluate((ED) => {
-    const view = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility())?.editor.view
+    const view = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())?.editor.view
     if (!view) return null
     const last = view.state.doc.lastChild
     const start = view.state.doc.content.size - last.nodeSize
@@ -198,7 +198,7 @@ const undoTo = async (before, times = 4) => {
 let noteId = null, otherId = null
 const openIt = async (id, words) => {
   await c.send('article', id)
-  await h.waitForFunction(([ED, words]) => [...document.querySelectorAll(ED)].find((one) => one.checkVisibility())?.editor?.state.doc.textContent.includes(words), [ED, words], { timeout: 8000 })
+  await h.waitForFunction(([ED, words]) => [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())?.editor?.state.doc.textContent.includes(words), [ED, words], { timeout: 8000 })
   await frame()
 }
 const writing = async () => { await h.locator('nav, aside').getByText('Writing', { exact: true }).first().click(); await wait(500) }
@@ -230,7 +230,7 @@ async function build() {
   await slash('Columns'); await type('Left column words'); await wait(200)
   await h.locator(`${ED} .mf-columns-row > .mf-column`).nth(1).click(); await wait(150); await type('Right column words'); await nextLine()
   await paste(h, { files: [{ name: 'Screenshot.jpg', type: 'image/jpeg', bytes: [...readFileSync(new URL('./fixtures/long-note-pic.jpg', import.meta.url))] }] })
-  await h.waitForFunction((ED) => { let src = ''; [...document.querySelectorAll(ED)].find((one) => one.checkVisibility())?.editor.state.doc.descendants((node) => { if (node.type.name === 'image') src = String(node.attrs.src ?? '') }); return src.startsWith('haligtree://') }, ED, { timeout: 8000 }).catch(() => {})
+  await h.waitForFunction((ED) => { let src = ''; [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())?.editor.state.doc.descendants((node) => { if (node.type.name === 'image') src = String(node.attrs.src ?? '') }); return src.startsWith('haligtree://') }, ED, { timeout: 8000 }).catch(() => {})
   await nextLine()
   await type('Link words https://example.org/stress '); await wait(150); await nextLine()
   await type(`Mention words @${OTHER.slice(0, 8)}`); await wait(800); await shot('mention-menu'); await h.keyboard.press('Enter'); await wait(300); await nextLine()
@@ -246,7 +246,7 @@ async function build() {
   const made = await outline()
   console.log('MADE', JSON.stringify(made))
   const facts = await h.evaluate((ED) => {
-    const doc = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.state.doc
+    const doc = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility()).editor.state.doc
     const seen = new Set()
     let margin = null, nested = false, link = false, mention = false, columns = 0
     doc.descendants((node, pos) => {
@@ -284,8 +284,8 @@ async function reopened(part) {
 /** Something a person sees: the note changed, a notice, a dialog, a working sign, a field asking for words, a menu, the page. */
 const watchSign = () => h.evaluate((ED) => {
   const sig = () => {
-    const ed = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility())
-    const doc = ed ? JSON.stringify(ed.editor.state.doc.toJSON(), (key, value) => (key === 'blockId' ? undefined : value)) : 'NO EDITOR'
+    const ed = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())
+    const doc = ed?.editor ? JSON.stringify(ed.editor.state.doc.toJSON(), (key, value) => (key === 'blockId' ? undefined : value)) : 'NO EDITOR'
     const shown = (q) => [...document.querySelectorAll(q)].filter((one) => one.checkVisibility({ opacityProperty: true }) && one.getBoundingClientRect().width > 0).length
     const toasts = [...document.querySelectorAll('[data-toast]')].filter((one) => one.getBoundingClientRect().width).map((one) => one.textContent).join('|')
     const a = document.activeElement
@@ -342,10 +342,14 @@ const rightClick = async (spec) => {
   const at = await find(spec)
   if (!at) throw new Error(`no ${spec.words ? `“${spec.words}”` : spec.kind} in the note`)
   await frame()
-  const again = await find(spec)
+  let again = await find(spec)
+  // Off the screen (a heading folded with the whole note under it scrolls the page): brought into sight first, as a
+  // person scrolls to it before right-clicking.
+  const tall = await h.evaluate(() => innerHeight)
+  if (again.y < 90 || again.y > tall - 120) { await h.mouse.move(700, tall / 2); await h.mouse.wheel(0, again.y - tall / 2); await wait(500); again = await find(spec) }
   const point = spec.at ? await spec.at(again) : again
   await h.mouse.click(point.x, point.y, { button: 'right' })
-  await h.locator(MENU).first().waitFor({ timeout: 3000 }).catch(async () => { throw new Error(`no menu came on the right-click; open: ${JSON.stringify(await stillOpen())}`) })
+  await h.locator(MENU).first().waitFor({ timeout: 3000 }).catch(async () => { throw new Error(`no menu came on the right-click; open: ${JSON.stringify(await stillOpen())}; under it: ${await h.evaluate(([x, y]) => { const el = document.elementFromPoint(x, y); return el ? `${el.tagName.toLowerCase()}.${[...el.classList].join('.')} in ${el.parentElement?.tagName.toLowerCase()}.${[...(el.parentElement?.classList ?? [])].join('.')}` : 'nothing' }, [point.x, point.y])}`) })
   await frame()
 }
 const menuTitle = () => h.evaluate((MENU) => {
@@ -396,7 +400,7 @@ async function useRow(kind, spec, row, { sub = null, slow = 4000, keep = false, 
     await wait(250)
     if (row === 'Move to…') {
       await type(OTHER); await wait(600); await h.keyboard.press('Enter'); await wait(600)
-    } else if (await h.evaluate((ED) => { const a = document.activeElement; const ed = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()); return !!a && a !== ed && !a.closest('.tiptap-block-menu') && a.matches('input, textarea, [contenteditable="true"]') }, ED)) {
+    } else if (await h.evaluate((ED) => { const a = document.activeElement; const ed = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility()); return !!a && a !== ed && !a.closest('.tiptap-block-menu') && a.matches('input, textarea, [contenteditable="true"]') }, ED)) {
       // A caption, a margin note, a link's address: answered as a person would.
       await type('a word'); await h.keyboard.press('Enter'); await wait(200)
     }
@@ -504,7 +508,7 @@ async function move(label, spec, to, landed, { margin = false, then = spec } = {
   if (errors.length) problems.push(`errors: ${errors.slice(0, 2).join(' / ').slice(0, 300)}`)
   if (problems.length) await shot(`move-${label}`.replace(/\W+/g, '-').slice(0, 60))
   // The note's outline after each drag, so the first drag that does harm is named in the log.
-  console.log('OUTLINE', label, '|', await h.evaluate((ED) => { const out = []; [...document.querySelectorAll(ED)].find((one) => one.checkVisibility())?.editor.state.doc.forEach((node) => { const kids = []; node.forEach((one) => kids.push(`${one.type.name}:${one.textContent.slice(0, 14)}`)); out.push(`${node.type.name}[${kids.join(',')}]`) }); return out.join(' ') }, ED).catch(() => 'none'))
+  console.log('OUTLINE', label, '|', await h.evaluate((ED) => { const out = []; [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())?.editor.state.doc.forEach((node) => { const kids = []; node.forEach((one) => kids.push(`${one.type.name}:${one.textContent.slice(0, 14)}`)); out.push(`${node.type.name}[${kids.join(',')}]`) }); return out.join(' ') }, ED).catch(() => 'none'))
   check(`3. ${label}: lands where dropped, a drop place showed, nothing doubled or lost`, problems.length === 0, problems.join(' || '))
 }
 
@@ -536,7 +540,7 @@ try {
     const built = await snap()
     await intoNote()
     let presses = 0
-    const empty = () => h.evaluate((ED) => { const doc = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.state.doc; return doc.textContent === '' && doc.childCount <= 1 && !doc.firstChild?.attrs?.margin }, ED)
+    const empty = () => h.evaluate((ED) => { const doc = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility()).editor.state.doc; return doc.textContent === '' && doc.childCount <= 1 && !doc.firstChild?.attrs?.margin }, ED)
     while (presses < 500 && !(await empty())) { for (let i = 0; i < 10; i++) await h.keyboard.press('Meta+z'); presses += 10; await wait(40) }
     const leftOver = (await outline()).join(' | ')
     check('7. ⌘Z goes back through everything to the empty page', await empty(), `after ${presses} presses still: ${leftOver.slice(0, 300)}`)
@@ -549,12 +553,12 @@ try {
     // Each ⌘A picks the next range round the caret (line, block, list, section, the whole note), as Obsidian's does.
     for (let i = 0; i < 8; i++) {
       await h.keyboard.press('Meta+a'); await wait(60)
-      const whole = await h.evaluate((ED) => { const ed = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor; const { from, to } = ed.state.selection; return to - from >= ed.state.doc.content.size - 2 }, ED)
+      const whole = await h.evaluate((ED) => { const ed = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility()).editor; const { from, to } = ed.state.selection; return to - from >= ed.state.doc.content.size - 2 }, ED)
       if (whole) break
     }
     await h.keyboard.press('Meta+c'); await wait(200)
     await h.keyboard.press('Backspace'); await wait(200)
-    const cleared = await h.evaluate((ED) => [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.state.doc.textContent, ED)
+    const cleared = await h.evaluate((ED) => [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility()).editor.state.doc.textContent, ED)
     check('7. ⌘A pressed till the whole note is picked, then ⌫, empties the page', cleared === '', cleared.slice(0, 120))
     await pasteCopied(electron, h); await wait(800)
     const back = await holdings()
@@ -576,7 +580,7 @@ try {
     check('7. Vim keys turned on by its switch in Settings', (await vim.getAttribute('aria-checked')) === 'true')
     await openIt(noteId, 'Plain words')
     await intoNote()
-    const mode = () => h.evaluate((ED) => [...document.querySelectorAll(ED)].find((one) => one.checkVisibility())?.getAttribute('data-vim-mode'), ED)
+    const mode = () => h.evaluate((ED) => [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())?.getAttribute('data-vim-mode'), ED)
     if ((await mode()) === 'insert') { await h.keyboard.press('Escape'); await frame() }
     const beforeVim = await snap()
     await h.keyboard.press('o'); await frame(); await type('vim words here'); await h.keyboard.press('Escape'); await wait(200)
@@ -602,7 +606,7 @@ try {
     const PLAIN = { words: 'Plain words' }
     // Over the note's first block, whatever it is now.
     const overFirst = async () => h.evaluate((ED) => {
-      const view = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.view
+      const view = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility()).editor.view
       const dom = view.nodeDOM(0)
       dom?.scrollIntoView?.({ block: 'center', behavior: 'instant' })
       const r = dom.getBoundingClientRect()
@@ -647,7 +651,7 @@ try {
   for (const part of ['turn-a', 'turn-b']) {
     if (!ONLY.includes(part)) continue
     const kinds = part === 'turn-a' ? ['line', 'heading', 'quote', 'callout'] : ['nested bullet', 'numbered item', 'task', 'toggle']
-    const margins = () => h.evaluate((ED) => { let n = 0; [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.state.doc.descendants((node) => { if (node.attrs?.margin) n++ }); return n }, ED)
+    const margins = () => h.evaluate((ED) => { let n = 0; [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility()).editor.state.doc.descendants((node) => { if (node.attrs?.margin) n++ }); return n }, ED)
     /** Right-click on the words, “Turn into” › `into`. */
     const turn = async (spec, into) => {
       await rightClick(spec)
@@ -667,14 +671,14 @@ try {
         const problems = []
         try {
           await turn(spec, into)
-          const text = await h.evaluate((ED) => [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.state.doc.textContent, ED)
+          const text = await h.evaluate((ED) => [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility()).editor.state.doc.textContent, ED)
           if (!text.includes(spec.words)) problems.push(`its words are gone after “${into}”`)
           if ((await margins()) !== marked) problems.push(`margin notes ${marked} → ${await margins()} after “${into}”`)
           if (text.includes(spec.words) && back && into !== back) {
             // Turned back, its words and notes are all there; the shape may differ (a toggle turned into lines and
             // back holds its first line, the rest under it), and ⌘Z below must still bring back the note exactly.
             await turn(spec, back)
-            const again = await h.evaluate((ED) => [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.state.doc.textContent, ED)
+            const again = await h.evaluate((ED) => [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility()).editor.state.doc.textContent, ED)
             if (!again.includes(spec.words)) problems.push(`its words are gone turned back into “${back}”`)
             if ((await margins()) !== marked) problems.push(`margin notes ${marked} → ${await margins()} turned back into “${back}”`)
           }
@@ -775,7 +779,7 @@ try {
     // Every row but the cut out, each taken back; the cut out last, kept, to look at the picture after it.
     await everyRow('picture', pic, KINDS.picture.title, { skip: /^Cut out the subject$/, step: '6.' })
     await useRow('picture', pic, 'Effects', { sub: 'Cut out the subject', slow: 20000, keep: true, step: '6.' })
-    const cut = await h.evaluate((ED) => { let on = null; [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.state.doc.descendants((node) => { if (node.type.name === 'image') on = !!node.attrs.cutoutOn }); return on }, ED)
+    const cut = await h.evaluate((ED) => { let on = null; [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility()).editor.state.doc.descendants((node) => { if (node.type.name === 'image') on = !!node.attrs.cutoutOn }); return on }, ED)
     if (!cut) console.log('NOTE  the cut out did not come on (this Mac may not cut out); its picture is still checked as a picture')
     let title = null
     console.log('UNDER', await h.evaluate((ED) => { const img = [...document.querySelectorAll(`${ED} img`)].find((one) => one.checkVisibility()); if (!img) return 'no img'; const r = img.getBoundingClientRect(); const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); const cs = getComputedStyle(img); const rules = []; const walk = (list) => { for (const x of list) { if (x.cssRules) walk(x.cssRules); if (x.selectorText && (x.style?.width || x.style?.maxWidth)) { try { if (img.matches(x.selectorText)) rules.push(`${x.selectorText.slice(0, 120)}{${x.style.width}|${x.style.maxWidth}}`) } catch {} } } }; for (const sheet of document.styleSheets) { try { walk(sheet.cssRules) } catch {} } return `${el?.tagName}.${el?.className} float:${cs.float} pos:${cs.position} z:${cs.zIndex} w:${Math.round(r.width)} sticker:${img.hasAttribute('data-sticker')} style:${img.getAttribute('style')} rules:${rules.join(' ;; ')}` }, ED)); try { await rightClick(pic); await shot('cutout-rightclick'); title = (await menuTitle()).kind } catch (error) { title = `no menu: ${error.message.split('\n')[0]}` }
