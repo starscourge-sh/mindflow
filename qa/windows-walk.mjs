@@ -467,8 +467,14 @@ try {
       }
       look(40)
     }, two[0].key)
+    // Over the bar, no part of it is the window's handle: there macOS takes the let-go as a window drag, the app never
+    // hears it, and the tab snaps back (the owner, 17 Dec: "all of them failed except the last").
+    const handles = await h.evaluate(() => [...document.querySelectorAll('[data-drag-strip]')].filter((one) => one.offsetParent && getComputedStyle(one).getPropertyValue('-webkit-app-region') === 'drag').length)
+    check('…carried over the other side\'s tabs, no bar is the window\'s handle, so letting go there reaches the app', handles === 0, `${handles} handles`)
     await h.mouse.up()
     await wait(900)
+    const after = await h.evaluate(() => [...document.querySelectorAll('[data-tabs]')].map((one) => getComputedStyle(one).getPropertyValue('-webkit-app-region')))
+    check('…and once let go, the bars move the window again', after.length > 0 && after.every((one) => one === 'drag'), after.join(' '))
     const frames = await h.evaluate(() => window.__splitFrames)
     check('…the moment it is let go, the side it left is gone, never standing empty beside the tab it gave up', frames.some((one) => one === 'm1') && !frames.includes('m2'), frames.join(' '))
     const area = await h.evaluate(() => { const one = document.querySelector('[data-split-area]').getBoundingClientRect(); return { left: Math.round(one.left), width: Math.round(one.width) } })

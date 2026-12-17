@@ -159,3 +159,8 @@ html[data-split-drag] [role='dialog'][aria-label='Search'] {
   --mf-tab-line-front: color-mix(in oklab, var(--foreground) 20%, transparent);
   --mf-tab-line-back: color-mix(in oklab, var(--foreground) 10%, transparent);
 }
+/* While something is carried, no bar is the window's handle: let go over a tab bar's empty part (or the sidebar's top),
+   macOS took the release as the end of a window drag, the app never heard it, and the tab snapped back to the side it
+   came from. Only a let-go over a tab itself landed (the owner, 17 Dec: "all of them failed except the last, i had to
+   hold it for 2 or 3 seconds for it to drop"). Over the inline style (tab-row.tsx, home.tsx, App.tsx), so important. */
+:root[data-split-drag] :is([data-drag-strip], [data-pill-drag]) { -webkit-app-region: no-drag !important; }
