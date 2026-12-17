@@ -228,7 +228,7 @@ export function KindFields({ table, id, kind, onOpen }: { table: NoteTable; id: 
         if (field.when && values[field.when[0]] !== field.when[1] && !value)
           return (
             <Does key={field.key} does={field.does}>
-              <p className="flex items-center gap-2 px-2 py-1.5 text-control"><AlignLeft className="size-4 shrink-0" /><GhostText>{field.label}: shows once you mark it {field.when[1]}</GhostText></p>
+              <p className="flex items-start gap-2 px-2 py-1.5 text-control"><AlignLeft className="size-4 mt-[calc((1lh-1rem)/2)] shrink-0" /><GhostText>{field.label}: shows once you mark it {field.when[1]}</GhostText></p>
             </Does>
           )
         if (field.type === 'choice')

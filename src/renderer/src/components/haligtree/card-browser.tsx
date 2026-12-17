@@ -601,7 +601,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
   const link = 'rounded px-1 font-medium text-foreground underline decoration-foreground/25 underline-offset-2 hover:decoration-foreground/60'
   const fixes = (card: BrowsedCard): React.JSX.Element | null => !working || !needs(card).length ? null : (
     <span data-card-fixes className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-xs" onPointerUp={(event) => event.stopPropagation()}>
-      <span className="mr-0.5 inline-flex items-center gap-1 text-foreground"><TriangleAlert aria-hidden className="size-3 text-muted-foreground" />{said(card)}</span>
+      <span className="mr-0.5 inline-flex items-start gap-1 text-foreground"><TriangleAlert aria-hidden className="size-3 mt-[calc((1lh-0.75rem)/2)] shrink-0 text-muted-foreground" />{said(card)}</span>
       <button type="button" data-fix="split" onClick={(event) => (event.stopPropagation(), fix(card, 'split'))} className={link}>Split</button>
       <button type="button" data-fix="another" onClick={(event) => (event.stopPropagation(), fix(card, 'another'))} className={link}>Ask another way</button>
       {!card.paused && <button type="button" data-fix="pause" onClick={(event) => (event.stopPropagation(), pause([card.id], true))} className={link}>Pause</button>}

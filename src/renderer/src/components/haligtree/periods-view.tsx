@@ -517,7 +517,7 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
             {/* A goal that passed halfway or was made this week: said first, the review's starting point. */}
             {milestones.length > 0 && (
               <ul data-week-goal-lines className="mb-2 flex flex-col gap-0.5">
-                {milestones.map((line) => <li key={line} className="flex items-center gap-2 text-body text-foreground"><Flag className="size-4 shrink-0 text-muted-foreground" />{line}</li>)}
+                {milestones.map((line) => <li key={line} className="flex items-start gap-2 text-body text-foreground"><Flag className="size-4 mt-[calc((1lh-1rem)/2)] shrink-0 text-muted-foreground" />{line}</li>)}
               </ul>
             )}
             <div data-week-review className={FIELDS}>

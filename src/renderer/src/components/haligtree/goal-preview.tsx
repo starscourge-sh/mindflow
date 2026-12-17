@@ -86,8 +86,8 @@ export function useReady(id: 'feed', met: boolean | null, say = true): { real: b
 /** The one-time line over a page that has just become real. */
 export function ReadyMoment({ said, more, className = '' }: { said: string; more: string; className?: string }): React.JSX.Element {
   return (
-    <section data-ready-moment role="status" className={`mb-6 flex items-center gap-3 rounded-xl border border-foreground/15 bg-background px-4 py-3.5 ${className}`}>
-      <PartyPopper aria-hidden className="size-6 shrink-0 text-(--tt-color-text-pink)" />
+    <section data-ready-moment role="status" className={`mb-6 flex items-start gap-3 rounded-xl border border-foreground/15 bg-background px-4 py-3.5 ${className}`}>
+      <PartyPopper aria-hidden className="size-6 mt-0.5 shrink-0 text-(--tt-color-text-pink)" />
       <div className="flex min-w-0 flex-col">
         <p className="font-heading text-[1.25rem] leading-snug font-semibold tracking-[-0.01em] text-foreground">{said}</p>
         <p className="text-body text-foreground/85">{more}</p>

@@ -243,9 +243,9 @@ export function GlossLine({ id, className, placeholder = 'A thought on it, in yo
             transition={{ duration: 0.12, ease: [0.42, 0, 0.58, 1] as const }}
             onClick={() => (onRead && last ? onRead() : (chime('tap'), setWriting(true)))}
             data-gloss-read={onRead && last ? '' : undefined}
-            className="group/gloss relative flex w-full min-w-0 items-center gap-1.5 rounded-md py-0.5 text-left text-muted-foreground transition-colors [--ways:9rem] hover:text-foreground focus-visible:text-foreground focus-visible:outline-none"
+            className="group/gloss relative flex w-full min-w-0 items-start gap-1.5 rounded-md py-0.5 text-left text-muted-foreground transition-colors [--ways:9rem] hover:text-foreground focus-visible:text-foreground focus-visible:outline-none"
           >
-            <MessageSquareText className="size-3.5 shrink-0" />
+            <MessageSquareText className="size-3.5 mt-[calc((1lh-0.875rem)/2)] shrink-0" />
             {last ? (
               // The last thought keeps the whole line; pointed at, "Add a thought" and its keys come over its right end as
               // its words there fade out (mf-ways-under), never room kept blank beside a cut thought (the owner, 13 Dec).

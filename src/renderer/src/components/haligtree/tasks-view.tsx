@@ -3523,7 +3523,7 @@ function StartFocus({ taskId, title }: { taskId: string; title: string }): React
         <Island compact title={settings.alwaysBlock || settings.blockSites.some((one) => !one.startsWith('-')) ? 'Blocking' : 'Sites to block'} className="mt-0" actions={<ManageBlocking />}>
           <SiteBlockField settings={settings} compact />
           {through.length > 0 && (
-            <p data-start-through className="flex items-center gap-2 px-2 py-1.5 text-control text-foreground"><Globe className="size-3.5 shrink-0 text-muted-foreground" />Let through for this task: {through.map(siteName).join(', ')}</p>
+            <p data-start-through className="flex items-start gap-2 px-2 py-1.5 text-control text-foreground"><Globe className="size-3.5 mt-[calc((1lh-0.875rem)/2)] shrink-0 text-muted-foreground" />Let through for this task: {through.map(siteName).join(', ')}</p>
           )}
         </Island>
       )}

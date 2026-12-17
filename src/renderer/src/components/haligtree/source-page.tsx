@@ -1199,7 +1199,7 @@ export function SourcesView({ onOpen }: { onOpen: (type: string, id: string) => 
           // whose light wraps only its own words, its "Add who" beside them, never a band across the page.
           <section data-missing-source className="mx-3 mt-5">
             <div className="flex items-center gap-2 px-1">
-              <h3 className="flex min-w-0 items-center gap-2 text-heading font-semibold"><Quote className="size-4 shrink-0" style={{ color: VOICE_TINT.theirs }} />{missing.length === 1 ? 'A quote has no source' : `${num(missing.length)} quotes have no source`}</h3>
+              <h3 className="flex min-w-0 items-start gap-2 text-heading font-semibold"><Quote className="size-4 mt-[calc((1lh-1rem)/2)] shrink-0" style={{ color: VOICE_TINT.theirs }} />{missing.length === 1 ? 'A quote has no source' : `${num(missing.length)} quotes have no source`}</h3>
               {missing.length > 5 && (
                 <Button variant="ghost" size="sm" className="-mr-2 ml-auto" data-missing-more onClick={() => (chime(allMissing ? 'fold' : 'slide'), setAllMissing(!allMissing))}>
                   {allMissing ? 'Show fewer' : `Show all ${num(missing.length)}`}

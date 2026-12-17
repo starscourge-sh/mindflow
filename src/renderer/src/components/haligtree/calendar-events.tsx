@@ -1057,8 +1057,8 @@ export function EventDetail({ eventKey, onKey, onClose, onOpen }: { eventKey: st
             </p>
           )}
           {!one.allDay && <p className="pl-6 text-foreground/85">{start.format('ddd D MMM')}{end.isSame(start, 'day') ? '' : ` – ${end.format('ddd D MMM')}`}</p>}
-          {!one.allDay && <p className="flex items-center gap-2 text-body text-(--mf-muted-strong)"><Globe aria-hidden className="size-4 shrink-0 text-foreground/70" />{zoneShort(Intl.DateTimeFormat().resolvedOptions().timeZone, start.toDate())} {cityOf(Intl.DateTimeFormat().resolvedOptions().timeZone)}</p>}
-          {one.repeatSaid && <p className="flex items-center gap-2 text-body text-foreground/85"><RepeatIcon aria-hidden className="size-4 shrink-0 text-foreground/70" />{one.repeatSaid}</p>}
+          {!one.allDay && <p className="flex items-start gap-2 text-body text-(--mf-muted-strong)"><Globe aria-hidden className="size-4 mt-[calc((1lh-1rem)/2)] shrink-0 text-foreground/70" />{zoneShort(Intl.DateTimeFormat().resolvedOptions().timeZone, start.toDate())} {cityOf(Intl.DateTimeFormat().resolvedOptions().timeZone)}</p>}
+          {one.repeatSaid && <p className="flex items-start gap-2 text-body text-foreground/85"><RepeatIcon aria-hidden className="size-4 mt-[calc((1lh-1rem)/2)] shrink-0 text-foreground/70" />{one.repeatSaid}</p>}
         </div>
         {one.video && (
           <div className="page-narrow mx-auto mb-3 w-full px-4 @[40rem]/page:px-12">

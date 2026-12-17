@@ -210,7 +210,7 @@ export function FeedLiked({ tabs, onOpen }: { tabs: React.ReactNode; onOpen: (ty
 /** A Journal day you liked, on its own line: "You liked the day: 25 Oct". */
 function LikedDay({ post, onOpen, onUnlike }: { post: LikedPost; onOpen: () => void; onUnlike: () => void }): React.JSX.Element {
   return (
-    <div data-liked-day-row className="flex items-center gap-3 border-b pb-4">
+    <div data-liked-day-row className="flex items-start gap-3 border-b pb-4">
       <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent/60 text-[var(--tt-color-text-red)]"><Heart className="size-4" fill="currentColor" /></span>
       <p className="min-w-0 flex-1 text-body text-foreground">
         You liked the day:{' '}

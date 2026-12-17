@@ -844,11 +844,14 @@ export function Prop({ icon: Icon, alive, children, onClick, active, tint, secre
       // Named by its own words, so its tip reads as what it does and never takes the name's place.
       aria-label={tip ? (typeof children === 'string' ? children : named) : undefined}
       data-private={secret ? '' : undefined}
-      className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left ${onClick ? 'hover:bg-accent hover:text-foreground' : ''} ${active ? 'text-foreground' : ''}`}
+      className={`flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left ${onClick ? 'hover:bg-accent hover:text-foreground' : ''} ${active ? 'text-foreground' : ''}`}
     >
-      {alive
-        ? <AliveIcon icon={alive} size={16} style={tint ? { color: `var(--tt-color-text-${tint})` } : undefined} />
-        : Icon && <Icon className="size-4 shrink-0" style={tint ? { color: `var(--tt-color-text-${tint})` } : undefined} />}
+      {/* On the first line of its words, which may take two (design language, Lists and rows). */}
+      <span className="flex h-[1lh] shrink-0 items-center">
+        {alive
+          ? <AliveIcon icon={alive} size={16} style={tint ? { color: `var(--tt-color-text-${tint})` } : undefined} />
+          : Icon && <Icon className="size-4 shrink-0" style={tint ? { color: `var(--tt-color-text-${tint})` } : undefined} />}
+      </span>
       {/* A long name takes a second line rather than being cut in the narrow details column. */}
       <span className={`min-w-0 line-clamp-2 hyphens-auto [overflow-wrap:break-word] ${secret ? 'private-text' : ''}`}>{children}</span>
     </Tag>
