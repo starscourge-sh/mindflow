@@ -591,7 +591,7 @@ try {
         open: [...document.querySelectorAll('[role=menu] [role=menuitem]')].some((one) => /^Open(?! in| with)/.test(one.textContent.trim()) && !one.closest('[data-menu-group]')),
         // Groups of one line, and where the Bin stands: the last line of the last group, never alone at the foot.
         lone: [...document.querySelectorAll('[role=menu] [data-menu-group]')].filter((one) => one.querySelectorAll('[role^=menuitem]').length === 1).map((one) => one.dataset.menuGroup),
-        bin: (() => { const rows = [...document.querySelectorAll('[role=menu] [role^=menuitem]')]; const last = rows.at(-1); return { last: last?.textContent.trim() ?? '', inGroup: !!last?.closest('[data-menu-group]'), red: last?.dataset.variant === 'destructive' } })()
+        bin: (() => { const rows = [...document.querySelectorAll('[role=menu] [role^=menuitem]')]; const last = rows.at(-1); const before = last?.previousElementSibling; return { last: last?.textContent.trim() ?? '', inGroup: !!last?.closest('[data-menu-group]') || (!!before && before.getAttribute('role') !== 'separator' && /menuitem/.test(before.getAttribute('role') ?? '')), red: last?.dataset.variant === 'destructive' } })()
       }))
       await h.keyboard.press('Escape'); await h.waitForSelector('[role=menu]', { state: 'detached', timeout: 3000 }).catch(() => {})
       return seen
@@ -610,7 +610,8 @@ try {
     check('Inbox: two notes picked and right-clicked, the same islands and Keep lines as one note\'s, in the same order, with the count',
       two.length === 2 && alone.keep.length >= 4 && JSON.stringify(named(both.islands)) === JSON.stringify(named(alone.islands)) && JSON.stringify(got) === JSON.stringify(want), JSON.stringify({ alone, both, want }))
     // The owner, 17 Dec: "One-row groups: … several picked notes' “Elsewhere” and “Share” … and the Bin alone at the foot
-    // of every “⋯”". Neither menu has a group of one line, and each ends on the Bin as the last line of its last group, in red.
+    // of every “⋯”". Neither menu has a group of one line, and each ends on the Bin as the last line of its last group, in red; under picking's plain lines (two picked), the
+    // Bin stays last, joined to them with no rule between.
     check('Inbox: one note\'s and two notes\' menus have no group of one line, and the Bin is the last line of the last group, in red',
       !alone.lone.length && !both.lone.length && [alone, both].every((one) => /to the Bin/.test(one.bin.last) && one.bin.inGroup && one.bin.red), JSON.stringify({ alone: [alone.lone, alone.bin], both: [both.lone, both.bin] }))
     // "Open" said once: its own row on top, never again as the heading over "Open in…" (13 Dec frames).

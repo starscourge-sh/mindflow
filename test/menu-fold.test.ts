@@ -38,3 +38,19 @@ test('a done task\'s menu has no group or submenu of one line, and the Bin ends 
   assert.deepEqual(groups(alone), [])
   assert.equal(alone.filter((one) => one !== 'separator').length, 1)
 })
+
+// Two Inbox notes picked and right-clicked: picking's plain lines come after the last group. The Bin stays the last
+// line, joined under them, never moved up into "Share" with "Clear the selection" left trailing under it.
+test('under picking\'s plain lines the Bin stays the last line, with no rule above it', () => {
+  const menu = fold<unknown>([
+    { island: 'Keep', rows: [{ label: 'Add a tag to 2…', run }, { label: 'Archive 2', run }] },
+    { island: 'Share', rows: [{ label: 'Move to another book…', run }, { label: 'Copy links', run }] },
+    'separator',
+    { label: 'Select all', run },
+    { label: 'Clear the selection', run },
+    'separator',
+    { label: 'Move to the Bin', run, danger: true }
+  ])
+  const labels = menu.map((one) => (one && typeof one === 'object' && 'label' in one ? (one as { label: string }).label : one && typeof one === 'object' ? 'group' : one))
+  assert.deepEqual(labels, ['group', 'group', 'separator', 'Select all', 'Clear the selection', 'Move to the Bin'])
+})

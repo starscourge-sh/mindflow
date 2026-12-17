@@ -45,8 +45,16 @@ export function fold<T>(items: T[]): T[] {
     out.splice(at, 1, ...(above >= 0 || below >= 0 ? [] : ['separator', ...rows, 'separator']))
     at--
   }
-  // The Bin as the last line of the last group.
+  // Plain lines after the last group (picking in the list: “Select all”, “Clear the selection”): the Bin stays the
+  // menu's last line, under them with no rule between, never above them in a group they would then trail.
   const last = out.map(joinable).lastIndexOf(true)
+  if (out.slice(last + 1).some((one) => real(one) && !danger(one) && !isIsland(one))) {
+    const away = out.filter(danger)
+    const rest = out.filter((one) => !danger(one))
+    while (rest.length && (rest.at(-1) === 'separator' || !rest.at(-1))) rest.pop()
+    return [...rest, ...away] as T[]
+  }
+  // The Bin as the last line of the last group.
   if (last >= 0) {
     const away = out.filter(danger)
     if (away.length) {
