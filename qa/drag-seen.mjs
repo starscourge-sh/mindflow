@@ -91,6 +91,39 @@ export async function dragSeen(h, from, path, { at = null, up = true, shot = nul
 }
 
 /**
+ * Let go, filmed every frame for a second: where each card in sight stands (the split's, a list's lifted picture). Taken
+ * by a place, it settles onto that place and goes in; it never heads back to `home`, where it was picked up, first (the
+ * owner, 17 Dec: "it first floats back from where it came, and then pops into the favorites group ... thinsg dont just
+ * settle where you leave them"). Says how far it went back toward home, and where the last card stood against `place`.
+ */
+export async function letGoSeen(h, home, place) {
+  await h.evaluate(() => {
+    const seen = (window.__letGo = { frames: [], on: true })
+    let n = 0
+    const read = () => {
+      const cards = [...document.querySelectorAll('[data-split-card], .mf-drag-picture')].map((one) => {
+        let shown = 1
+        for (let at = one; at && at !== document.body && shown > 0.05; at = at.parentElement) shown *= Number(getComputedStyle(at).opacity)
+        const b = one.getBoundingClientRect()
+        return b.width > 0 && shown > 0.05 ? { x: b.left + b.width / 2, y: b.top + b.height / 2 } : null
+      }).filter(Boolean)
+      seen.frames.push({ t: performance.now(), cards })
+      if (seen.on && ++n < 120) requestAnimationFrame(read)
+    }
+    requestAnimationFrame(read)
+  })
+  await h.mouse.up(); await h.waitForTimeout(1000)
+  const frames = await h.evaluate(() => ((window.__letGo.on = false), window.__letGo.frames))
+  const box = await h.evaluate((sel) => { const b = document.querySelector(sel)?.getBoundingClientRect(); return b ? { top: b.top, bottom: b.bottom } : null }, place)
+  const seen = frames.filter((one) => one.cards.length)
+  const from = (one) => Math.min(...one.cards.map((c) => Math.hypot(c.x - home.x, c.y - home.y)))
+  const start = seen.length ? from(seen[0]) : 0
+  const back = Math.max(0, ...seen.map((one) => start - from(one)))
+  const last = seen.at(-1)?.cards.at(-1)
+  return { back: Math.round(back), frames: seen.length, last: last ? Math.round(last.y) : null, place: box && [Math.round(box.top), Math.round(box.bottom)], settled: !!last && !!box && last.y >= box.top - 8 && last.y <= box.bottom + 8 }
+}
+
+/**
  * A first-timer clears a page out by hand: its row in the sidebar's tree taken down to the Bin at the sidebar's foot in
  * small moves, rested on it, taken off it again (a mind changed), brought back and let go; then “Undo” on the notice.
  * The Bin makes itself a place the moment the page is picked up (a well with its name, 44px tall or more), says what
@@ -381,8 +414,10 @@ export async function carryWalk(h, go, check) {
     check('Everyday user: carrying a page, Favorites shows a row-sized place with "Add to Favorites" in it, named once; over it, Favorites alone lights (never the sidebar round it), grows, and the card says "Add to Favorites" on the hand',
       fav.well === 'Add to Favorites' && fav.names <= 1 && !fav.bare && over.words === 'Add to Favorites' && over.hot.length === 1 && over.hot[0] === 'pinned' && over.grown > 1 && onHand(r5),
       `${JSON.stringify(fav)}; over it: ${JSON.stringify(over)}; ${said(r5)}`)
-    // Let go there: the page is in Favorites' list (the owner, 13 Dec: "the drag to favoristes, just looks like... a label now a place").
-    await h.mouse.up(); await h.waitForTimeout(1200)
+    // Let go there: the page is in Favorites' list (the owner, 13 Dec: "the drag to favoristes, just looks like... a label now a place"),
+    // the card settling onto Favorites, never floating back to its row first.
+    const favLand = await letGoSeen(h, { x: 100, y: near.y + 12 }, '[data-side-drop="pinned"]'); await h.waitForTimeout(200)
+    check('Everyday user: a page let go on Favorites settles onto Favorites and goes in, never heading back to where it was picked up first', favLand.back <= 12 && favLand.settled, JSON.stringify(favLand))
     const pinnedNow = await h.evaluate((open) => [...document.querySelectorAll('[data-side-drop="pinned"] [data-drag-open], [data-side-drop="pinned"] [data-side-thing]')].some((one) => (one.dataset.dragOpen ?? one.closest('[data-drag-open]')?.dataset.dragOpen) === open), near?.open)
     check('Everyday user: a page let go on Favorites lands in Favorites\' list', pinnedNow, `carried ${near?.open}; in Favorites: ${pinnedNow}`)
     // A folder inside another (Renaissance, in History) carried with the mouse over a page inside another open folder
@@ -437,7 +472,8 @@ export async function carryWalk(h, go, check) {
         return one ? { h: Math.round(one.getBoundingClientRect().height), pic: pic ? Math.round(Math.max(pic.width, pic.height)) : 0 } : null
       })
       check('Everyday user: a folder carried is a row-sized card, its folder drawn small (at most 34px)', !!card && card.h <= 64 && card.pic > 0 && card.pic <= 34, JSON.stringify(card))
-      await h.mouse.up(); await h.waitForTimeout(900)
+      const intoLand = await letGoSeen(h, { x: 100, y: spots.ren + 12 }, `[data-side-tab-tree] [data-folder-group][data-folder-name="${into}"]`)
+      check(`Everyday user: a folder let go on “${into}” settles onto it and goes in, never heading back to where it was picked up first`, intoLand.back <= 12 && intoLand.settled, JSON.stringify(intoLand))
       const landed = await h.locator(`[data-side-tab-tree] [data-folder-group][data-folder-name="${into}"] [data-side-folder][data-folder-name="${mover}"]`).count()
       check(`Everyday user: a folder (“${mover}”), carried over a page inside another open folder, lights only that folder and its rows, says “Move into “${into}””, and let go there lands inside it`,
         hot.length === 1 && hot[0] === `folder “${into}” with its rows` && say === `Move into “${into}”` && landed > 0,

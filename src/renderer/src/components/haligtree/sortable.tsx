@@ -71,19 +71,25 @@ export const OWN_SCROLL: AutoScrollOptions = {
   },
 }
 
+/** Let go on a place outside the list (split-drop.tsx): the carry ends there, so the list's picture never settles back home. */
+let taken = false
+export const takenElsewhere = (): void => void (taken = true)
+
 export function Overlay(props: ComponentProps<typeof DragOverlay>): React.JSX.Element {
   // The closed hand for as long as something is carried, wherever the pointer is.
   // Esc while carrying puts it back and does nothing else: the page under it
   // never sees the key (it went back a page, or shut the view). dnd-kit lets go
   // on a resize of the window, so that is how it is told.
   const hand = (on: boolean) => (): void => {
+    if (on) taken = false
     if (on) (document.documentElement.dataset.dragging = ''), window.addEventListener('keydown', putBack, true)
     else delete document.documentElement.dataset.dragging, window.removeEventListener('keydown', putBack, true)
   }
   useDndMonitor({ onDragStart: hand(true), onDragEnd: hand(false), onDragCancel: hand(false) })
   useEffect(() => hand(false), []) // eslint-disable-line react-hooks/exhaustive-deps
   // Marked, so a check can count the lifted pictures on screen: one, never two.
-  return createPortal(<DragOverlay {...props} className={`mf-drag-picture ${props.className ?? ''}`} />, document.body)
+  // Its settle back home is the sign of a drop refused (as on macOS): a drop some place took ends where it was let go.
+  return createPortal(<DragOverlay {...props} dropAnimation={taken ? null : props.dropAnimation} className={`mf-drag-picture ${props.className ?? ''}`} />, document.body)
 }
 
 /**

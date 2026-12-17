@@ -20,6 +20,7 @@ import { toWriting } from '@/lib/capture-links'
 import { CarriedCard, GRIP_IN, swallowClick, swallowRelease, titleOf } from './carry'
 import { PlaceIcon, SECTIONS } from './places'
 import { TAB_AIR, gapIn, setCarry } from './tab-row'
+import { takenElsewhere } from './sortable'
 import '@/lib/carry-cursor'
 
 /**
@@ -285,8 +286,8 @@ const distance = (zone: Zone, x: number, y: number): number => {
   return Math.hypot(dx, dy)
 }
 
-/** Cancel a list's own drag (dnd-kit), as leaving the window would. */
-const dropListDrag = (): void => void window.dispatchEvent(new Event('visibilitychange'))
+/** Cancel a list's own drag (dnd-kit), as leaving the window would: the carry ends here, so its picture never settles home. */
+const dropListDrag = (): void => (takenElsewhere(), void window.dispatchEvent(new Event('visibilitychange')))
 /** A task's row is what is carried: it goes into projects, never folders. */
 const carriesTask = (source: { node: HTMLElement; carried: Carried } | null | undefined): boolean =>
   source?.carried.kind === 'task' || !!source?.node.closest('[data-task-row]') || source?.node.dataset.type === 'task' || source?.node.dataset.dragKind === 'task'
@@ -1126,6 +1127,11 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       const own = down.home
       const back = !!own && event.clientX >= own.left && event.clientX <= own.right && event.clientY >= own.top && event.clientY <= own.bottom
       const side = back ? null : (over as Zone | null)
+      // The place it is let go on, read before the drop clears it: taken there, the card settles onto it and goes in, as on
+      // macOS; only a drop nothing takes, or a refusal, goes back home (the owner, 17 Dec: "it first floats back from
+      // where it came, and then pops into the favorites group").
+      const into = queued?.getBoundingClientRect()
+      const turnDown = (words: string): void => (refuse(words), putBack())
       const what = down.source.carried
       const id = what.open ? what.open.slice(what.open.indexOf(':') + 1) : what.row?.id
       if (back) {
@@ -1153,7 +1159,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         event.preventDefault()
         const keep = queued.dataset.keepDrop
         if (keep && keep !== 'none') void gatherTag(what.open.slice('tag:'.length), { id: keep, name: queued.dataset.folderName ?? 'the folder' })
-        else refuse('Drop a tag on a folder to gather what carries it there')
+        else return turnDown('Drop a tag on a folder to gather what carries it there')
       } else if (!side && queued?.dataset.sideDrop) {
         // Into Favorites, every picked row with the one in hand.
         const ref = pinRefOf(what, down.source.node)
@@ -1202,7 +1208,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         // Onto a project under Tasks: a task moves into it, with every picked task if it is one (tasks-view.tsx).
         dropListDrag()
         event.preventDefault()
-        if (!carriesTask(down.source)) return refuse('Projects hold tasks: make it a task first')
+        if (!carriesTask(down.source)) return turnDown('Projects hold tasks: make it a task first')
         const picked = [...document.querySelectorAll<HTMLElement>('[data-task-row] [data-row][data-picked]')].map((row) => row.dataset.id!).filter(Boolean)
         // Onto Tasks itself ("none"): out of its project, staying in Tasks.
         void moveToProject(picked.includes(what.row.id) ? picked : [what.row.id], queued.dataset.projectDrop === 'none' ? null : { id: queued.dataset.projectDrop, name: queued.dataset.folderName ?? 'the project' })
@@ -1210,7 +1216,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         // Tasks live in projects, never in folders.
         dropListDrag()
         event.preventDefault()
-        refuse('Folders keep notes: drop a task on a project under Tasks')
+        return turnDown('Folders keep notes: drop a task on a project under Tasks')
       } else if (!side && queued?.dataset.keepDrop && (what.row || what.open)) {
         // Onto a folder of Folders: kept there, any kind; a list with picked rows answers for all of them (items-view.tsx).
         // A page or note carried from under another folder in the sidebar comes by what it opens (`data-drag-open`).
@@ -1227,7 +1233,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         dropListDrag()
         event.preventDefault()
         const gems = queued.dataset.folderList === 'nugget'
-        refuse(gems ? 'Gems folders hold gems: make it a gem first' : 'Writing folders hold writing: make it a page first')
+        return turnDown(gems ? 'Gems folders hold gems: make it a gem first' : 'Writing folders hold writing: make it a page first')
       } else if (!side && queued?.dataset.folderDrop && what.row) {
         // Onto a folder in the sidebar: into that group, with every picked row if it is one (items-view.tsx).
         dropListDrag()
@@ -1267,6 +1273,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         return putBack()
       }
       if (back) return putBack()
+      if (into?.width) return putBack(into)
       reset()
     }
     const onKey = (event: KeyboardEvent): void => {
