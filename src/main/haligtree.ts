@@ -1892,7 +1892,9 @@ export function registerHaligtree(): void {
     const result = db.prepare(`update ${table === 'nuggets' ? 'nuggets' : 'captures'} set private = ? where id = ?`).run(on ? 1 : 0, id)
     // Made private, its plain-text backup copy goes at once.
     if (table !== 'nuggets') checkMarkdown(id)
-    return write(result)
+    // Told which note it was, so the windows read that one row again rather than the whole book: made private, the
+    // note showed so only after every list was laid out anew, a third of a second after the click (editor-stress).
+    return write(result, { kind: table === 'nuggets' ? 'item' : 'capture', id })
   })
   // Where the backups go, for Settings to say plainly.
   handle('backups:where', () => backupDir().replace(homedir(), '~'))
@@ -5414,7 +5416,8 @@ export function registerHaligtree(): void {
   }, 60_000)
   // No cap: the sidebar lists every pin, and quick capture keeps to the top three.
   handle('pin', (table: 'captures' | 'nuggets', id: string, on: boolean) => {
-    write(db.prepare(`update ${table === 'nuggets' ? 'nuggets' : 'captures'} set pinned_at = ? where id = ?`).run(on ? now() : null, id))
+    // Which note it was (as 'private' above): one row read again, not the whole book.
+    write(db.prepare(`update ${table === 'nuggets' ? 'nuggets' : 'captures'} set pinned_at = ? where id = ?`).run(on ? now() : null, id), { kind: table === 'nuggets' ? 'item' : 'capture', id })
     return true
   })
 
