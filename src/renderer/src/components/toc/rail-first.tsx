@@ -80,5 +80,8 @@ export function standing(id: string | number | null | undefined): Stood | null {
   return found && Date.now() - found.when < 5000 ? found : null
 }
 
-/** The rail's foot, as the editor's rail words it (its head, with the minutes rolling, is rail-head.tsx). */
-export const railFoot = (text: string | undefined): React.ReactNode => (text === undefined ? undefined : <>Reading <b>{text}</b></>)
+/**
+ * The rail's foot, as the editor's rail words it (its head, with the minutes rolling, is rail-head.tsx). Before the
+ * first heading it is null: its room kept, empty, so the list centred beside the note never moves when it comes.
+ */
+export const railFoot = (text: string | undefined): React.ReactNode => (text === undefined ? null : <>Reading <b>{text}</b></>)

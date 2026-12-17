@@ -1181,6 +1181,11 @@
   text-overflow: ellipsis;
   & > b { margin-left: 0.25em; font-weight: 500; color: var(--foreground); }
 }
+// Scrolled above the first heading it fades, its room kept: it came and went whole, and the list,
+// centred beside the note, jumped up and down with it (the owner, 17 Dec: "dont like how it jolts between these forms").
+.mf-rail-foot { transition: opacity 200ms var(--mf-ease); }
+.mf-rail-foot[data-empty] { opacity: 0; }
+:root[data-motion='off'] .mf-rail-foot { transition: none; }
 // `inherit`, never `visible`: a note still reading in is hidden whole (page-swap.tsx), and `visible` broke through it,
 // so the next note's "On this page · 176 min left" stood over the Journal's banner while the note was opening.
 .tiptap-toc.mf-rail:is(:hover, [data-open], [data-wide]) {

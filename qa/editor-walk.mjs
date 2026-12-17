@@ -633,6 +633,27 @@ try {
   check('a long code block, scrolled: one thing on the right edge says where you are (the rail or the scroll bar, never both), and the code block does not scroll up and down on its own', edge.scrolled > 0 && edge.bars.length + edge.rails === 1 && edge.preOwnScroll === false, JSON.stringify(edge))
   await shot('long-code')
 
+  // Scrolled from the note's opening words, above its first heading, to past it: the contents beside the note stay where
+  // they are. Its "Reading ..." foot came only at the first heading, and the list, centred on the page, jumped up by half
+  // its height (the owner, 17 Dec: "dont like how it jolts between these forms depending on scroll").
+  await h.evaluate(([sel, content]) => document.querySelector(sel).editor.commands.setContent({ type: 'doc', content }), [sel, [
+    ...Array.from({ length: 14 }, (_, i) => p(`Opening words, line ${i + 1}, before any heading at all, long enough to fill the page's width as a paragraph does.`)),
+    ...['The red pill', 'Cypher', 'The small version'].flatMap((name) => [head(2, name), ...Array.from({ length: 14 }, (_, i) => p(`${name}, line ${i + 1}, read slowly.`))]),
+  ]])
+  await wait(800)
+  const railAt = () => h.evaluate((sel) => {
+    const content = document.querySelector(sel).closest('.haligtree-editor-content')
+    const rows = [...document.querySelectorAll('.tiptap-toc.mf-rail .mf-rail-rows')].find((one) => one.checkVisibility())
+    return { scrolled: Math.round(content?.scrollTop ?? 0), top: rows ? Math.round(rows.getBoundingClientRect().top * 10) / 10 : null, lit: !!document.querySelector('.tiptap-toc.mf-rail [data-active="true"]') }
+  }, sel)
+  await h.evaluate((sel) => { document.querySelector(sel).closest('.haligtree-editor-content').scrollTop = 0 }, sel); await wait(500)
+  const above = await railAt()
+  await h.mouse.move(note.x, note.y)
+  for (let i = 0; i < 4; i++) { await h.mouse.wheel(0, 250); await wait(80) }
+  await wait(600)
+  const past = await railAt()
+  check('scrolled from above the first heading to past it, the contents beside the note stay where they are', above.top !== null && !above.lit && past.lit && past.scrolled > 0 && Math.abs(past.top - above.top) <= 1, JSON.stringify({ above, past }))
+
   // The owner, 13 Dec: "when a line overflows horizontally, the code snippet loses padding", and "what if i want line
   // breaking ? ... make it one of the tool bar tolable options when it applies". Typed as a person would: "/" Code, a
   // long comment, the caret to its end and back.

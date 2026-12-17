@@ -36,6 +36,7 @@ export function TocRail({ entries, active, keyed, activeRef, onGo, rowId, head, 
   onGo?: (index: number) => void
   rowId: (index: number) => string
   head?: React.ReactNode
+  /** Null: a foot with nothing to say yet, its room kept and its words faded out. */
   foot?: React.ReactNode
   /** Whether the rail stands open or folded to its line: the line is drawn again at once when it changes, never a frame after. */
   spread?: boolean
@@ -111,6 +112,9 @@ export function TocRail({ entries, active, keyed, activeRef, onGo, rowId, head, 
     return () => watch.disconnect()
   }, [entries, lit, spread])
 
+  // The foot's last words, kept as it fades out above the first heading; never shown, a line of its height before any.
+  const said = useRef<React.ReactNode>(<>Reading <b>{'\u00a0'}</b></>)
+  if (foot) said.current = foot
   return (
     <div className="mf-rail-body">
       {head && <div className="mf-rail-head">{head}</div>}
@@ -135,7 +139,7 @@ export function TocRail({ entries, active, keyed, activeRef, onGo, rowId, head, 
           </Row>
         ))}
       </div>
-      {foot && <div className="mf-rail-foot">{foot}</div>}
+      {foot !== undefined && <div className="mf-rail-foot" data-empty={foot === null || undefined}>{foot ?? said.current}</div>}
     </div>
   )
 }
