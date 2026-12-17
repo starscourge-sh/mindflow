@@ -57,6 +57,9 @@ const sized = async (w, hh) => {
 }
 
 try {
+  // Walked without a notch until one is stood in (below): the test Mac has a real one, under which the pill sat from
+  // the first step since cut list #54, so these steps never saw the pill hang free.
+  await electron.evaluate(() => { process.env.HALIGTREE_QA_NOTCH = 'none' })
   // --- 2: the ticking is on to start, in a book that never touched it.
   const fresh = await v('settings')
   check('2: ticking is on to start', fresh.sessionTick === true, String(fresh.sessionTick))
