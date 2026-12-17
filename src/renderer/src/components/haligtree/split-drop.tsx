@@ -1130,7 +1130,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       // The place it is let go on, read before the drop clears it: taken there, the card settles onto it and goes in, as on
       // macOS; only a drop nothing takes, or a refusal, goes back home (the owner, 17 Dec: "it first floats back from
       // where it came, and then pops into the favorites group").
-      const into = queued?.getBoundingClientRect()
+      // Onto the place's own spot, never the middle of all it holds: Favorites' well, a folder's own row.
+      const into = (queued?.querySelector('[data-drop-well]') ?? queued?.querySelector('[data-side-folder]') ?? queued)?.getBoundingClientRect()
       const turnDown = (words: string): void => (refuse(words), putBack())
       const what = down.source.carried
       const id = what.open ? what.open.slice(what.open.indexOf(':') + 1) : what.row?.id
