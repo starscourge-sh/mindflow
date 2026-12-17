@@ -783,6 +783,33 @@ try {
   await shot('picture-undone')
   check('⌘Z after changes to a picture takes back the last change, then the one before, and the picture stays', changed.mono && !changed.cut
     && once !== 'gone' && once.mono && once.cut && twice !== 'gone' && !twice.mono && twice.cut, JSON.stringify({ changed, once, twice }))
+
+  // The same person takes the photo out with “Remove from note” (the owner, 18 Dec, cut list #89: when a picture leaves
+  // its last note, its stored file goes to the Bin by itself). In this note only: it lands in the Bin, said so, and the
+  // notice's Undo puts it back in the note and out of the Bin. Then pasted into a second note too: taken out of this
+  // one, it stays out of the Bin, as the other note still has it.
+  const srcOf = () => h.evaluate((sel) => { let src = null; document.querySelector(sel).editor.state.doc.descendants((node) => void (node.type.name === 'image' && (src ??= node.attrs.src))); return src }, sel)
+  const inBin = async (src) => ((await v('bin:list')) ?? []).some((one) => one.type === 'media' && one.id === src)
+  const said = () => h.evaluate(() => [...document.querySelectorAll('[data-sonner-toast]')].map((one) => one.textContent.trim()).join(' | '))
+  const removeIt = async () => { await rightClickPicture(); await h.locator('.tiptap-block-menu[data-state="open"] [data-remove-from-note]').first().click(); await wait(1200) }
+  const bustSrc = await srcOf()
+  await removeIt()
+  const alone = { said: await said(), left: (await srcOf()) === null, binned: await inBin(bustSrc) }
+  await shot('picture-to-bin')
+  await h.locator('[data-sonner-toast] button, [data-toast] button', { hasText: /^Undo/ }).first().click().catch(() => {}); await wait(1200)
+  const undone = { back: (await srcOf()) === bustSrc, binned: await inBin(bustSrc) }
+  check('everyday: “Remove from note” on a picture no other note has puts its file in the Bin and says so; the notice\'s Undo puts the picture back and its file out of the Bin',
+    !!bustSrc && alone.left && alone.binned && /moved to the Bin/.test(alone.said) && undone.back && !undone.binned, JSON.stringify({ bustSrc, alone, undone }))
+  // The same photo pasted into “Why Rome fell”, opened from the sidebar, then back here to take it out of this note.
+  await h.locator('[data-side-row]').filter({ hasText: 'Why Rome fell' }).first().click(); await wait(1500)
+  await h.locator(`${sel} p`, { hasText: 'Decline came from within.' }).first().click(); await h.keyboard.press('End'); await wait(150)
+  await pasteAs(h, { files: [{ name: 'Bust.png', type: 'image/png', bytes: bust }] }); await wait(1000)
+  const there = await srcOf()
+  await h.locator('[data-side-row]').filter({ hasText: 'Editor walk' }).first().click(); await wait(1500)
+  await removeIt()
+  const shared = { there, said: await said(), left: (await srcOf()) === null, binned: await inBin(bustSrc) }
+  check('everyday: the same picture in a second note, removed from this one, stays out of the Bin and the notice says the other note still has it',
+    there === bustSrc && shared.left && !shared.binned && /Another note still has it/.test(shared.said), JSON.stringify(shared))
   }
 
   // A programmer reading a long source file kept as a note (the owner, 12 Dec: "crazy that i feel im seeing 3

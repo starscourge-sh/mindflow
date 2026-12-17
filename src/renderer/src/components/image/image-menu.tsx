@@ -10,7 +10,7 @@ import TrashIcon from "@/components/ui/trash-icon"
 import { crumpleAway } from "@/lib/fly-home"
 import { chime } from "@/lib/sound"
 import { toast } from "@/components/haligtree/ui"
-import { isKept, leftNoteSaid, refreshKept, seeUnlinked } from "@/lib/media-files"
+import { pictureLeft } from "@/lib/media-files"
 import { startCaption } from "@/extensions/caption"
 import { host } from "@/lib/host"
 import MagnifierIcon from "@/components/ui/magnifier-icon"
@@ -403,8 +403,6 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
                 requestAnimationFrame(() => requestAnimationFrame(() => {
                   const at = editor.state.selection.from
                   const node = editor.state.doc.nodeAt(at)
-                  // Asked afresh while the paper falls, so the notice says how this picture came.
-                  const known = refreshKept()
                   const dom = editor.view.nodeDOM(at) as HTMLElement | null
                   // Gone as far as the hand is concerned while its paper crumples: no right-click, click or drag on it
                   // (a fast right-click opened its menu on a picture already on its way out).
@@ -425,10 +423,10 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
                       toast("Could not remove the picture", undefined, "error")
                       return
                     }
-                    // Said true for how it came: an attachment waits under Files' Unlinked, a library file stays in Files.
+                    // Out of its last note, its file goes to the Bin by itself; one still held stays (cut list #89).
                     const src = String(node!.attrs.src ?? "")
-                    const stored = /^(haligtree|mindflow):\/\/assets\//.test(src)
-                    void known.then(() => toast(stored ? leftNoteSaid(src, "Picture") : "Picture removed", () => (editor.chain().focus().undo().run(), chime("undo")), "success", stored && !isKept(src) ? seeUnlinked : undefined))
+                    if (/^(haligtree|mindflow):\/\/assets\//.test(src)) void pictureLeft(editor, src)
+                    else toast("Picture removed", () => (editor.chain().focus().undo().run(), chime("undo")), "success")
                   }
                   if (bar) bar.style.visibility = ""
                   editor.commands.blur()

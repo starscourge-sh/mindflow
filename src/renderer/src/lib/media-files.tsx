@@ -1,4 +1,4 @@
-import type { JSONContent } from '@tiptap/core'
+import type { Editor, JSONContent } from '@tiptap/core'
 import { AudioLines } from 'lucide-react'
 import { FileText } from '@/components/ui/icons'
 import { readBytes } from '@/extensions/image-drop'
@@ -230,6 +230,33 @@ export const leftNoteSaid = (src: string, what: 'Picture' | 'File'): string =>
 export function letGoSaid(src: string, what: 'Picture' | 'File', undoNote: () => void): void {
   chime('off')
   toast(leftNoteSaid(src, what), () => (undoNote(), chime('undo')), 'success', isKept(src) ? undefined : seeUnlinked)
+}
+
+/**
+ * A picture taken out of a note ("Remove from note", its toolbar's bin, ⌫ on it picked), once it is out: when no note
+ * holds it any more, its file goes to the Bin by itself, with one Undo that puts the picture back and the file out of
+ * the Bin (cut list #89, the owner 18 Dec). A copy still in this note, one another note holds, or one kept in Files on
+ * purpose stays, and is said to. Decided by the removal itself: a cut is in the hand, not let go, and never comes here.
+ */
+export async function pictureLeft(editor: Editor, src: string, undoNote = (): void => void editor.chain().focus().undo().run()): Promise<void> {
+  let here = false
+  editor.state.doc.descendants((node) => !(here ||= node.type.name === 'image' && node.attrs.src === src))
+  // The note saved first, without it, so the Bin never reads it as still held there and hands it back (main, mediaInBin);
+  // and the note named, should its saved words still hold it.
+  if (!here) window.dispatchEvent(new Event('haligtree:flush'))
+  const note = /^(?:capture|item|day)-(.+)$/.exec(editor.view.dom.closest('[data-document]')?.getAttribute('data-document') ?? '')?.[1] ?? ''
+  type Left = { binned: boolean; others?: number; failed?: boolean }
+  const { binned, others, failed }: Left = here ? { binned: false } : await call<Left>('media:let-go', src, note).catch((): Left => ({ binned: false, failed: true }))
+  if (!binned) {
+    chime('off')
+    const said = here ? 'Picture removed. Another copy of it stays in this note'
+      : failed ? 'Picture removed from the note. Its file could not be moved to the Bin'
+      : others ? `Picture removed from the note. ${others === 1 ? 'Another note still has it' : `${num(others)} other notes still have it`}`
+      : 'Picture removed from the note. It stays in Files'
+    return void toast(said, () => (undoNote(), chime('undo')), 'success')
+  }
+  binSound()
+  toast('Picture removed and moved to the Bin', () => (undoNote(), void call('media:unbin', [src]).then(() => chime('undo'))), 'success', seeTheBin)
 }
 
 /** "Move all to the Bin" on Unlinked: every attachment no note holds, one notice and one Undo for them all. */
