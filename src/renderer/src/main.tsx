@@ -63,6 +63,7 @@ import { markFloats } from './lib/menu-showing'
 import { installTextUndo } from './lib/text-undo'
 import { APP_NAME } from '../../main/name'
 import { toasters, whyFailed } from './components/haligtree/ui'
+import { LandingHost } from './components/haligtree/sortable'
 import { chime } from './lib/sound'
 import { wearSavedFonts } from './lib/editor-setup'
 import { setHost } from './lib/host'
@@ -256,6 +257,8 @@ export function start(page: ReactNode): void {
           {/* Every window can show a tip: one with none of its own (a sticky, the pill) took a priority mark's tip down with it. */}
           <TooltipProvider delayDuration={600} skipDelayDuration={400}>
             {page}
+            {/* Every drop some place takes settles here, in whichever window (sortable.tsx Landing). */}
+            <LandingHost />
             {/* Every element's title as the app's own tip, never the system's grey box. */}
             <TitleTips />
             {/* A PDF named anywhere previews its pages on hover, scrubbed with the pointer. */}

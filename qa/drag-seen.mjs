@@ -421,7 +421,7 @@ export async function carryWalk(h, go, check) {
     // Let go there: the page is in Favorites' list (the owner, 13 Dec: "the drag to favoristes, just looks like... a label now a place"),
     // the card settling onto Favorites, never floating back to its row first.
     const favLand = await letGoSeen(h, { x: 100, y: near.y + 12 }, '[data-side-drop="pinned"]'); await h.waitForTimeout(200)
-    check('Everyday user: a page let go on Favorites settles onto Favorites and goes in, never heading back to where it was picked up first', favLand.back <= 12 && favLand.settled, JSON.stringify(favLand))
+    check('Everyday user: a page let go on Favorites settles onto Favorites over a few frames and goes in, never heading back to where it was picked up first', favLand.back <= 12 && favLand.frames >= 4 && favLand.settled, JSON.stringify(favLand))
     const pinnedNow = await h.evaluate((open) => [...document.querySelectorAll('[data-side-drop="pinned"] [data-drag-open], [data-side-drop="pinned"] [data-side-thing]')].some((one) => (one.dataset.dragOpen ?? one.closest('[data-drag-open]')?.dataset.dragOpen) === open), near?.open)
     check('Everyday user: a page let go on Favorites lands in Favorites\' list', pinnedNow, `carried ${near?.open}; in Favorites: ${pinnedNow}`)
     // A folder inside another (Renaissance, in History) carried with the mouse over a page inside another open folder
@@ -477,7 +477,7 @@ export async function carryWalk(h, go, check) {
       })
       check('Everyday user: a folder carried is a row-sized card, its folder drawn small (at most 34px)', !!card && card.h <= 64 && card.pic > 0 && card.pic <= 34, JSON.stringify(card))
       const intoLand = await letGoSeen(h, { x: 100, y: spots.ren + 12 }, `[data-side-tab-tree] [data-folder-group][data-folder-name="${into}"]`)
-      check(`Everyday user: a folder let go on “${into}” settles onto it and goes in, never heading back to where it was picked up first`, intoLand.back <= 12 && intoLand.settled, JSON.stringify(intoLand))
+      check(`Everyday user: a folder let go on “${into}” settles onto it over a few frames and goes in, never heading back to where it was picked up first`, intoLand.back <= 12 && intoLand.frames >= 4 && intoLand.settled, JSON.stringify(intoLand))
       const landed = await h.locator(`[data-side-tab-tree] [data-folder-group][data-folder-name="${into}"] [data-side-folder][data-folder-name="${mover}"]`).count()
       check(`Everyday user: a folder (“${mover}”), carried over a page inside another open folder, lights only that folder and its rows, says “Move into “${into}””, and let go there lands inside it`,
         hot.length === 1 && hot[0] === `folder “${into}” with its rows` && say === `Move into “${into}”` && landed > 0,

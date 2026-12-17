@@ -298,6 +298,27 @@ const intoPlace = (aim: Aim): Pick<Land, 'into' | 'only'> => {
 /** How long a landing waits for its row to be drawn (the save coming back) before it fades into the place it went. */
 const LAND_WAIT = 700
 
+/** The one landing on show: a new drop's takes the place of the last one's. */
+let showLand: ((land: Land | null) => void) | null = null
+/**
+ * Lands a drop some place took (Landing), or with null puts away the one on show. Drawn by the window's one LandingHost,
+ * never by the list it was let go in: a list a drop moves things out of may be drawn again from scratch (a folder put
+ * into another, its tree laid out anew), and its landing went with it after one frame.
+ */
+export const setLand = (land: Land | null): void => {
+  if (land) takenElsewhere()
+  showLand?.(land)
+}
+/** Where every landing is drawn: once in every window (main.tsx). */
+export function LandingHost(): React.JSX.Element | null {
+  const [land, set] = useState<Land | null>(null)
+  useEffect(() => {
+    showLand = set
+    return () => void (showLand === set && (showLand = null))
+  }, [])
+  return land && <Landing key={land.shot.id + land.box.top} land={land} done={() => set(null)} />
+}
+
 /**
  * Every drop some place took ends here, whichever drag carried it (a list's, the sidebar's and the edges' in
  * split-drop.tsx): the card, drawn where it was let go, settles until its words lie on the row it became, then that row
@@ -518,7 +539,6 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, folds, onNe
   const [snap, setSnap] = useState(false)
   const [quiet, setQuiet] = useState(false)
   // Let go with a move: the card gliding into the row's new place.
-  const [land, setLand] = useState<Land | null>(null)
   // What letting go would do, with the tick and tap of each new place.
   const { aim, aimed, start, point: pointNow } = useAim()
   // A grace while the hand travels: the rows stay still, and room opens only where it slows (still for REST_MS) or is
@@ -842,7 +862,6 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, folds, onNe
       <Overlay dropAnimation={still() || quiet || itself ? null : SETTLE}>
         {shot && !itself && <Lifted shot={shot} words={aim?.label ?? null} refused={!!aim?.refused} at={folded > 0.5 ? shot.top : undefined} />}
       </Overlay>
-      {land && <Landing key={land.shot.id + land.box.top} land={land} done={() => setLand(null)} />}
     </DndContext>
   )
 }
@@ -916,7 +935,6 @@ function TabRow<T>({ items, keyOf, onMove, places, icons = false, axis: along, c
     }
     away.current = next
   }
-  const [land, setLand] = useState<Land | null>(null)
   // Icons: the row's own box, read at the lift. Among them the one carried keeps to their line, following the pointer
   // along it alone; carried out across it, it eases off the line over a short way and then follows the hand anywhere,
   // never a jump. Out of the band nothing among them is aimed at: let go there, it glides back to its place.
@@ -971,13 +989,12 @@ function TabRow<T>({ items, keyOf, onMove, places, icons = false, axis: along, c
       <SortableContext items={keys} strategy={axis === 'y' ? verticalListSortingStrategy : horizontalListSortingStrategy}>
         <Icons.Provider value={icons}><Axis.Provider value={icons ? axis : 'x'}><Sorting.Provider value={sorting}><On.Provider value><Order.Provider value={keys.join('\n')}>{children(shown)}</Order.Provider></On.Provider></Sorting.Provider></Axis.Provider></Icons.Provider>
       </SortableContext>
-      <Overlay dropAnimation={still() || land ? null : icons ? ICON_SETTLE : SETTLE}>
+      <Overlay dropAnimation={still() ? null : icons ? ICON_SETTLE : SETTLE}>
         {shot && (icons
           // An icon among its own says nothing: the gap they open is where it goes. Over another home, that home's name.
           ? <Lifted shot={shot} own wide={wide} shape={spot ? places?.shape?.(spot.target) ?? 'row' : 'icon'} words={spot ? spot.label : null} refused={!!spot?.refused} />
           : <Lifted shot={shot} axis="x" words={spot ? spot.label : onto ? 'Move here' : null} refused={!!spot?.refused} />)}
       </Overlay>
-      {land && <Landing key={land.shot.id + land.box.top} land={land} done={() => setLand(null)} />}
     </DndContext>
   )
 }
@@ -1077,7 +1094,6 @@ export function BlockList<T>({ blocks, keyOf, onMove, refuse, places, row, aroun
   const [room, setRoom] = useState<Spot | null>(null)
   const landing = useRef(false)
   // Let go with a move: the card gliding into the row's new place (Landing).
-  const [land, setLand] = useState<Land | null>(null)
   const hid = useRef<HTMLElement | null>(null)
   // Over a place off the list: what letting go there does.
   const read = useRef((): void => undefined)
@@ -1239,10 +1255,9 @@ export function BlockList<T>({ blocks, keyOf, onMove, refuse, places, row, aroun
       </SortableContext>
       {/* Where it will land: the rows make way and the room opens there, the line every list draws through it, in whichever block that is. */}
       {slot && moves && room && <RoomAt at={room} how={`${slot.block}:${slot.before ?? ''}`} />}
-      <Overlay dropAnimation={still() || refused || land ? null : SETTLE}>
+      <Overlay dropAnimation={still() || refused ? null : SETTLE}>
         {shot && <Lifted shot={shot} shape={spot ? places?.shape?.(spot.target) ?? 'row' : 'row'} words={spot ? spot.label : refused && refuse ? refuse.said : moves ? 'Move here' : null} refused={refused || !!spot?.refused} />}
       </Overlay>
-      {land && <Landing key={land.shot.id + land.box.top} land={land} done={() => setLand(null)} />}
     </DndContext>
   )
 }

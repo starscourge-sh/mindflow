@@ -20,7 +20,7 @@ import { toWriting } from '@/lib/capture-links'
 import { CarriedCard, GRIP_IN, swallowClick, swallowRelease, titleOf } from './carry'
 import { PlaceIcon, SECTIONS } from './places'
 import { TAB_AIR, gapIn, setCarry } from './tab-row'
-import { Landing, cardBox, takenElsewhere, type Land } from './sortable'
+import { cardBox, setLand, takenElsewhere } from './sortable'
 import '@/lib/carry-cursor'
 
 /**
@@ -292,8 +292,6 @@ const carriesTask = (source: { node: HTMLElement; carried: Carried } | null | un
 
 export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: number) => void; onRow: (carried: Carried, pane: string, at: number) => void }): React.JSX.Element | null {
   const [carried, setCarried] = useState<Carried | null>(null)
-  // A drop some place took, settling there (sortable.tsx Landing, the one landing for every drop).
-  const [settle, setSettle] = useState<Land | null>(null)
   // What letting go here will do, said under the pointer: only where a capture is over Writing or a folder of it.
   const [said, setSaid] = useState<string | null | undefined>(undefined)
   // Carried by a list's own drag, which draws its own lifted picture: no second one here.
@@ -1139,7 +1137,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         const icon = document.querySelector('[data-split-card] svg')?.outerHTML
         // Its row there is found by what it opens, or a folder by its own id; with neither, it settles onto the place.
         const id = what.open ?? down?.source.node?.closest<HTMLElement>('[data-side-folder]')?.dataset.sideFolder ?? ''
-        if (box && place) setSettle({ shot: { id, title: what.title, icon, folded: box.height, within: null }, words: null, box, into, only: place })
+        if (box && place) setLand({ shot: { id, title: what.title, icon, folded: box.height, within: null }, words: null, box, into, only: place })
         reset()
       }
       const turnDown = (words: string): void => (refuse(words), putBack())
@@ -1332,7 +1330,6 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
   const kind = carried?.kind ? CAPTURE_TYPES.find((one) => one.id === carried.kind) : undefined
   return createPortal(
     <>
-    {settle && <Landing key={`${settle.shot.id}:${settle.box.top}`} land={settle} done={() => setSettle(null)} />}
     <AnimatePresence>
       {well && <BinWell key="bin-well" at={well} armed={armed} lift={binLift} clap={clap} dip={dip} />}
     </AnimatePresence>
