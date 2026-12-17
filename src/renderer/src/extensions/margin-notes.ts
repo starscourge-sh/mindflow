@@ -279,6 +279,13 @@ function column(view: EditorView): { left: number; right: number; width: number;
   return { left: box.left - (0.75 + room) * rem, right: box.left, width: (room - 0.6) * rem, free: true }
 }
 
+/** The pointer in the margin's column, level with the page's lines (top to bottom of the words). */
+function stillInMargin(view: EditorView, event: MouseEvent): boolean {
+  const at = column(view)
+  const box = view.dom.getBoundingClientRect()
+  return !!at && event.clientX >= at.left && event.clientX < at.right && event.clientY >= box.top && event.clientY <= box.bottom
+}
+
 /** The block beside the pointer when it is in that column; else null. */
 function inMargin(view: EditorView, event: MouseEvent): { pos: number; text: string | null } | null {
   if (!writable(view) || (event.target !== view.dom && event.target !== view.dom.parentElement)) return null
@@ -368,6 +375,10 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
   }
   const move = (event: MouseEvent): void => {
     const found = inMargin(view, event)
+    // Still in the margin, between two lines or beside a block that takes no note (a table, a formula): it stays by the
+    // last line, and goes only when the pointer leaves the margin. It went out in every gap and came back at the next
+    // line, so the pointer moving down the margin made it blink (the owner, 17 Dec: "the heck is happening here?").
+    if (!found && hovered != null && stillInMargin(view, event)) return
     const to = found ? found.pos : null
     if (to === hovered) return
     hovered = to

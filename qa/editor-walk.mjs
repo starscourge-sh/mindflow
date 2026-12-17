@@ -897,7 +897,9 @@ try {
     const tick = () => { seen.push({ top: Math.round(cue.getBoundingClientRect().top), hidden: cue.hidden, faint: Number(getComputedStyle(cue).opacity) < 0.9 }); if (++n < 40) requestAnimationFrame(tick) }
     requestAnimationFrame(tick)
   })
-  await h.mouse.move(after.left - 140, after.top + after.height / 2); await wait(1000)
+  // In a dozen steps, as a hand moves, so the pointer crosses the gap between the two lines too: the words stayed
+  // there only while level with a line, and went out in every gap (the owner, 17 Dec: "the heck is happening here?").
+  await h.mouse.move(after.left - 140, after.top + after.height / 2, { steps: 12 }); await wait(1000)
   const cueSeen = await h.evaluate(() => window.__cueSeen)
   const cueEnd = (await marginRead()).cue
   const onTheWay = cueSeen.filter((one) => one.top > before.top + 4 && one.top < after.top - 4).length
