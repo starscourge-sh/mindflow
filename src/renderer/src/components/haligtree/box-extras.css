@@ -77,7 +77,7 @@
    switch, the user, 25 Nov: "disobeys our rule about abrupt changes"); it settles back a little quicker. With Reduce
    Motion a short fade, never a jump. One round frame for every photo. */
 .mf-avatar .mf-avatar-print { filter: url(#mf-duotone); }
-/* The Feed's faces and its clasped hands, in one sepia: some colour down the page, and still one set (the owner, 16 Dec:
+/* The Feed's faces and its praying hands, in one sepia: some colour down the page, and still one set (the owner, 16 Dec:
    "feeling too black and white", "if i let the images use their own colors, then we will loose cohesion"). Grey first, so
    a colour photo and an engraving come out the same brown. Pointed at, a face still shows its own colours. */
 [data-page='feed'] :is(.mf-avatar .mf-avatar-print, [data-feed-own-mark='picture']) { filter: grayscale(1) brightness(0.84) sepia(0.8) hue-rotate(-10deg) saturate(1.25); }

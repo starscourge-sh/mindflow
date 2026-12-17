@@ -5,7 +5,7 @@ import { startTransition, useEffect, useLayoutEffect, useRef, useState, type Com
 import { useStepped } from '@/lib/nav'
 import { heroAround, heroOpen } from '@/lib/hero'
 import { hoverNote, hoverThought } from './note-preview'
-import claspedHands from '@/assets/drawings/marks/clasped-hands.webp'
+import prayingHands from '@/assets/drawings/marks/praying-hands.webp'
 import { ArrowLeft, ArrowUpRight, CalendarCheck, Check, FileText, Flag, SlidersHorizontal, Heart, CornerDownRight, EyeOff, ImageDown, Link2, Lock, MessageCircle, Repeat2, Shuffle, Sparkles, SquareStack, Trash2, X } from 'lucide-react'
 
 import { call, haligtree, splitTags, unloaded, unread, useLive, type Gloss, type Settings } from '@/lib/haligtree'
@@ -122,8 +122,12 @@ export function OwnMark(mark: Face): React.JSX.Element {
     </span>
   )
 }
-/** A question's mark, a poll's and a stretch's: hands clasped in thought, in chalk and wash (the owner, 16 Dec, in place of a “?”). */
-const ASKING = { picture: claspedHands }
+/**
+ * A question's mark, a poll's and a stretch's: Dürer's Praying Hands (1508, public domain), toned to the Feed's sepia
+ * (the owner, 16 Dec, in place of a “?”). Its two upright hands keep their outline at 36 px, where a drawing of fingers
+ * laced together read as a smudge (the owner, 17 Dec: "the hands picture does not read as hands from this size").
+ */
+const ASKING = { picture: prayingHands }
 /** A post's own kind, as its mark: the capture's kind, else what the post is. */
 const markOf = (post: FeedPost): Face => {
   const kind = CAPTURE_TYPES.find((one) => one.id === post.kind)
