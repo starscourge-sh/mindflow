@@ -319,8 +319,10 @@ export function dropBeside(view: EditorView, moved: boolean, beside: Beside | nu
     tr.insert(beside.side === "left" ? beside.pos : beside.pos + target.nodeSize, fresh)
   }
   takeOut(tr, dragged)
-  // The handle forgets the block it was on, as after any move.
-  view.dispatch(tr.setMeta(besideKey, null).setMeta("hideDragHandle", true).scrollIntoView())
+  // The handle forgets the block it was on, as after any move. The page stays where it is: it lands under the pointer,
+  // in sight, and scrolling to the caret took the page up to wherever it was typing before (the owner, 17 Dec: "why
+  // was i scrolled up after dropping").
+  view.dispatch(tr.setMeta(besideKey, null).setMeta("hideDragHandle", true))
   return true
 }
 

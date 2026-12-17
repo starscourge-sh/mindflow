@@ -311,6 +311,24 @@ try {
     await h.mouse.up(); await wait(500)
     swaps.push({ round, said, upright, was, now: await order() })
   }
+  // Typing far up the page, then a pair further down carried and let go: the page stays where it was. It scrolled up to
+  // the caret after the drop (the owner, 17 Dec: "why was i scrolled up after dropping").
+  {
+    const pairAt = await h.evaluate((sel) => { const content = document.querySelector(sel).closest('.haligtree-editor-content'); return content ? Math.round(content.scrollTop) : null }, sel)
+    await h.evaluate((sel) => { const editor = document.querySelector(sel).editor; editor.chain().insertContentAt(0, Array.from({ length: 40 }, (_, i) => ({ type: 'paragraph', content: [{ type: 'text', text: `Far up the page, line ${i + 1}.` }] }))).setTextSelection(3).run() }, sel)
+    await h.evaluate((sel) => document.querySelector(`${sel} .mf-columns`)?.scrollIntoView({ block: 'center' }), sel); await wait(400)
+    const pair = h.locator(`${sel} .mf-columns .mf-column`)
+    const [one, two] = [await pair.nth(0).boundingBox(), await pair.nth(1).boundingBox()]
+    const before = await h.evaluate((sel) => Math.round(document.querySelector(sel).closest('.haligtree-editor-content').scrollTop), sel)
+    await h.mouse.move(one.x + one.width / 2, one.y + one.height / 2, { steps: 4 }); await wait(250)
+    const grip = await h.locator('.mf-column-grip:not([hidden])').boundingBox().catch(() => null)
+    if (grip) {
+      await h.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2, { steps: 3 }); await h.mouse.down()
+      await h.mouse.move(two.x + two.width * 0.85, two.y + two.height / 2, { steps: 12 }); await wait(200); await h.mouse.up(); await wait(600)
+    }
+    const after = await h.evaluate((sel) => Math.round(document.querySelector(sel).closest('.haligtree-editor-content').scrollTop), sel)
+    check('the caret far up the page, a column carried beside its neighbour and let go: the page stays where it was', !!grip && pairAt !== null && before > 200 && Math.abs(after - before) <= 2, JSON.stringify({ grip: !!grip, before, after }))
+  }
   check('a row of two: a column carried by its grip to its neighbour’s far side says “Move here, 2 side by side”, and let go there the two change places, three times running', swaps.length === 3 && swaps.every((one) => one.upright && /Move here, (2|two) side by side/.test(one.said) && one.now?.join('|') === [...one.was].reverse().join('|')), JSON.stringify(swaps))
 
   // Researcher.

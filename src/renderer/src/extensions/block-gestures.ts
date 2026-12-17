@@ -71,7 +71,8 @@ function dropInto(view: EditorView, event: DragEvent, slice: Slice, moved: boole
   const details = tr.mapping.map(target.pos)
   const node = tr.doc.nodeAt(details)
   if (node?.type.name === "details" && "open" in node.attrs && !node.attrs.open) tr.setNodeMarkup(details, undefined, { ...node.attrs, open: true })
-  view.dispatch(tr.setMeta("uiEvent", "drop").scrollIntoView())
+  // Never scrolled to the caret: it lands under the pointer, and the caret may be far up the page (columns.ts dropBeside).
+  view.dispatch(tr.setMeta("uiEvent", "drop"))
   view.focus()
   return true
 }
