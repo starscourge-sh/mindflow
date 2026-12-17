@@ -240,6 +240,11 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
     }
     const look = (): void => {
       frame = 0
+      // While a block is carried and until it has landed, the pill stands down where it was (haligtree-editor.scss):
+      // read while the blocks made way and glided, “Normal” went from the foot to the note's middle and back (the
+      // owner's pictures, 16 Dec). It looks again once the landing is over (`haligtree:carry-landed`, below).
+      const root = document.documentElement
+      if (root.hasAttribute("data-block-carry") || root.hasAttribute("data-block-landing")) return
       const el = pill.current
       const at = el?.getBoundingClientRect()
       if (!el || !at) return tell(false)
@@ -299,7 +304,9 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
     grows.observe(dom)
     document.addEventListener("scroll", scrolled, { capture: true, passive: true })
     window.addEventListener("resize", check)
+    document.addEventListener("haligtree:carry-landed", check)
     return () => {
+      document.removeEventListener("haligtree:carry-landed", check)
       again.current = () => {}
       cancelAnimationFrame(frame)
       clearOfFoot(told.current, false)
