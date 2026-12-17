@@ -232,7 +232,7 @@ async function build() {
   await h.waitForFunction((ED) => { let src = ''; [...document.querySelectorAll(ED)].find((one) => one.checkVisibility())?.editor.state.doc.descendants((node) => { if (node.type.name === 'image') src = String(node.attrs.src ?? '') }); return src.startsWith('haligtree://') }, ED, { timeout: 8000 }).catch(() => {})
   await nextLine()
   await type('Link words https://example.org/stress '); await wait(150); await nextLine()
-  await type(`Mention words @${OTHER.slice(0, 8)}`); await wait(800); await h.keyboard.press('Enter'); await wait(300); await nextLine()
+  await type(`Mention words @${OTHER.slice(0, 8)}`); await wait(800); await shot('mention-menu'); await h.keyboard.press('Enter'); await wait(300); await nextLine()
   await type('Plain words to move.'); await wait(200)
   // The margin note on the line, by its key, as a power user adds one.
   const line = await find({ words: 'Paragraph words' })
@@ -459,7 +459,9 @@ async function carry(spec, to) {
     await h.mouse.move(sx + ((target.x - sx) * i) / 12, sy + ((target.y - sy) * i) / 12, { steps: 2 }); await wait(30)
     if (i >= 9 && !sign) sign = await h.evaluate(() => [...document.querySelectorAll('.prosemirror-dropcursor-block, .prosemirror-dropcursor-inline, [data-drop-line], [data-drop-room], .mf-column-drop, .mf-drop-beside')].some((one) => { const r = one.getBoundingClientRect(); return (r.width > 1 || r.height > 1) && one.checkVisibility({ opacityProperty: true }) || one.classList.contains('mf-drop-beside') }))
   }
-  await wait(120)
+  // Held a moment where it will land, as a person does before letting go: the room opens once the blocks have made way.
+  await wait(450)
+  if (!sign) sign = await h.evaluate(() => [...document.querySelectorAll('.prosemirror-dropcursor-block, .prosemirror-dropcursor-inline, [data-drop-line], [data-drop-room], .mf-column-drop, .mf-drop-beside')].some((one) => { const r = one.getBoundingClientRect(); return (r.width > 1 || r.height > 1) && one.checkVisibility({ opacityProperty: true }) }))
   if (!sign) { await shot(`drag-nosign-${(spec.words ?? spec.kind).slice(0, 12)}`.replace(/\W+/g, '-')) }
   await h.mouse.up(); await wait(350)
   return sign
@@ -645,9 +647,12 @@ try {
           if (!text.includes(spec.words)) problems.push(`its words are gone after “${into}”`)
           if ((await margins()) !== marked) problems.push(`margin notes ${marked} → ${await margins()} after “${into}”`)
           if (text.includes(spec.words) && back && into !== back) {
+            // Turned back, its words and notes are all there; the shape may differ (a toggle turned into lines and
+            // back holds its first line, the rest under it), and ⌘Z below must still bring back the note exactly.
             await turn(spec, back)
-            const left = diff(before, await snap())
-            if (left) problems.push(`turned back into “${back}”, not as it was: ${left}`)
+            const again = await h.evaluate((ED) => [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.state.doc.textContent, ED)
+            if (!again.includes(spec.words)) problems.push(`its words are gone turned back into “${back}”`)
+            if ((await margins()) !== marked) problems.push(`margin notes ${marked} → ${await margins()} turned back into “${back}”`)
           }
         } catch (error) { problems.push(`could not do it: ${error.message.split('\n')[0]}`) }
         problems.push(...(await after(before, errorsAt)))

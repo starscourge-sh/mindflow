@@ -15,6 +15,12 @@
     border-radius: var(--tt-radius-xs, 0.25rem);
   }
 
+  // A picture is pressed (picked, its bar and its menu), so it shows the hand, as everything pressable does; an
+  // arrow said it was nothing to press (editor-stress, 17 Dec).
+  img:not([data-type="emoji"] img) {
+    cursor: pointer;
+  }
+
   img:not([data-type="emoji"] img).ProseMirror-selectednode {
     outline-color: var(--tt-brand-color-500);
   }

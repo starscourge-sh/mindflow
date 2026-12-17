@@ -1,3 +1,4 @@
+import { closeHistory } from "@tiptap/pm/history"
 import { copyRange } from "@/lib/copy-blocks"
 import { MenuGlyph } from "@/components/ui/menu-icon"
 import { bleedAt, cutoutAt, labelAt } from "@/components/image/picture-looks"
@@ -303,6 +304,14 @@ export function BlockMenu({
     }
     run()
   }
+
+  // Whatever a row of this menu does is its own step for ⌘Z: the menu opening and closing each end the step before.
+  // A row pressed soon after another change was joined to it, so ⌘Z after a picture's “Duplicate” took the copy and
+  // the change before it (editor-stress, 17 Dec), as ⌘Z after a picture's effects took the whole picture (the owner,
+  // 17 Dec: "it didnt undo the change, it disappeard the whole image").
+  useEffect(() => {
+    if (!editor.isDestroyed) editor.view.dispatch(closeHistory(editor.state.tr))
+  }, [open, editor])
 
   const thing = many ? undefined : resolve()?.node
   // A picture or a file kept in the book's own store: it can stay in Files without a note, or go to the Bin with it.
