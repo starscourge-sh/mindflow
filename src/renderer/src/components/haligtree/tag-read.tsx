@@ -449,7 +449,7 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
         meta={<>
           <span data-tag-held className="font-semibold text-foreground">{`${plural(counted.length, unit[0], unit[1])} with #${tag}`}</span>
           {later > 0 && <><Dot /><button type="button" data-later onClick={() => (chime(laterShown ? 'fold' : 'open'), setLaterShown(!laterShown))} className="cursor-pointer whitespace-nowrap text-foreground underline decoration-foreground/25 underline-offset-4 transition-colors hover:decoration-foreground/60">
-            {laterShown ? `hide the ${num(later)} resolved or done` : `and ${num(later)} resolved or done`}
+            {laterShown ? `hide the ${num(later)} done` : `and ${num(later)} done`}
           </button></>}
           <Dot /><span className="whitespace-nowrap">last added {ago(last)}</span>
           <Dot /><span className="whitespace-nowrap">first in {dayjs(first).format('MMMM YYYY')}</span>
@@ -492,7 +492,7 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
         </div>
       )}
       {!all.length ? (
-        <Empty title={`Everything with #${tag} is resolved or done`} action={<button type="button" data-later onClick={() => (chime('open'), setLaterShown(true))} className="cursor-pointer text-control font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60">Show {later === 1 ? 'it' : `the ${num(later)}`}</button>}>
+        <Empty title={`Everything with #${tag} is done`} action={<button type="button" data-later onClick={() => (chime('open'), setLaterShown(true))} className="cursor-pointer text-control font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60">Show {later === 1 ? 'it' : `the ${num(later)}`}</button>}>
           Nothing with it is waiting on you.
         </Empty>
       ) : !shown.length ? (

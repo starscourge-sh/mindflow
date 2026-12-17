@@ -44,3 +44,18 @@ test('no words the app shows say "Todo" or "to-do"', () => {
   }
   assert.deepEqual(found, [], `Say "task" (or "checklist" for boxes in a note):\n${found.join('\n')}`)
 })
+
+// Names renamed on 15 Dec that kept turning up on screen afterwards (the owner, 17 Dec: "What Haligtree can do still
+// says choose “Save as a gem”", "“Your year in seasons” still says “season of life”"). Search words may keep them.
+const RETIRED = /\bsave (it |one )?as a gem\b|\bseasons? of life\b|\byear in seasons\b|\bevening at sunset\b/i
+
+test('no words the app shows use a name it has retired', () => {
+  const found: string[] = []
+  for (const path of [...files(join(root, 'src/renderer/src')), ...files(join(root, 'src/main'))].filter((one) => !/sandbox-reading-text\.ts$/.test(one))) {
+    readFileSync(path, 'utf8').split('\n').forEach((line, i) => {
+      if (/keywords/.test(line)) return
+      for (const text of strings(line)) if (RETIRED.test(text) || /^Resolved?$/.test(text.trim())) found.push(`${relative(root, path)}:${i + 1}  ${text.trim().slice(0, 80)}`)
+    })
+  }
+  assert.deepEqual(found, [], `Say “Keep it to see again”, “The month's story”, “Close the day at sunset” or “Done with it”:\n${found.join('\n')}`)
+})

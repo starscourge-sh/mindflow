@@ -1,5 +1,7 @@
 # Everything Haligtree can do, read from the code (15 Dec)
 
+On 17 Dec the lines the 15 Dec cuts and renames had left stale were read again from the code: the Inbox's ways out, the capture kinds, the Month page's fields, Close the day at sunset, Hide from recordings, the Matrix (no longer a page), Close the season, and the rows that were cut (Page tabs, Postcards, the playbook, Check back). Counts below are as of 15 Dec.
+
 ## Review (15 Dec, second agent, working from the code outward)
 
 The list grew from 2,314 to **2,492 items**: 178 added (up 7.7%) and 23 corrected. Every added line ends “(added in review)” and every changed line “(corrected in review)”, so `grep -c` finds them. A copy from before the review is beside this file: `everything-it-does.before-review.md`.
@@ -599,10 +601,10 @@ The ⋯ menu (note-extras.tsx:906-941; items from the host: captures-view.tsx:88
 - “This note” island: “See the original” (as first written; “Make these the note's words again”). (captures-view.tsx:884, 896)
 - “Give it a title” (page). (items-view.tsx:1295-1300)
 - “Show in list” / “Show in Files”. (note-extras.tsx:696, 735)
-- “Deal with it” / “Where it went” island (capture in or out of the Inbox): “Resolve” (R). (lib/capture-links.tsx EXITS)
-- “Save as a gem” (P). (lib/capture-links.tsx EXITS)
-- “Move to Writing” (W) and its folders. (capture-list.tsx:184-262)
-- “Start an open question from this” (H). (lib/capture-links.tsx EXITS)
+- “Deal with it” / “Where it went” island (capture in or out of the Inbox): “Done with it” (R). (lib/capture-links.tsx EXITS)
+- “Keep it to see again” (P). (lib/capture-links.tsx EXITS)
+- “Write it out” (W) and its folders. (capture-list.tsx:219-228)
+- “Keep wondering about it” (H). (lib/capture-links.tsx EXITS)
 - “Keep in Words” (terms). (capture-list.tsx:299)
 - “Keep asking”. (capture-list.tsx:184-262)
 - “Fill in its meaning” (terms, several). (capture-list.tsx:300)
@@ -635,7 +637,7 @@ The ⋯ menu (note-extras.tsx:906-941; items from the host: captures-view.tsx:88
 - “Keep” island: “Add to Favorites” / “Remove from Favorites”. (note-extras.tsx:920)
 - “Add a tag…”. (lib/one-or-many.ts tagLine)
 - “Date it…” (when it is about: 1831, 1818 to 1831, a day). (note-extras.tsx:703)
-- “Change kind…” (Note, Task, Quote, Term, Link, Check back). (lib/one-or-many.ts, components/capture-kinds/capture-kind-picker.tsx:41-47, note-extras.tsx:105-124)
+- “Change kind…” (Note, Task, Quote, Term, Link). (lib/one-or-many.ts, components/capture-kinds/capture-kind-picker.tsx:43-47, note-extras.tsx)
 - “Make it private” / “Make it not private”. (lib/one-or-many.ts privateLine)
 - “Archive” / “Unarchive”. (lib/one-or-many.ts archiveLine)
 - “Edit” island: “Proofread” (spelling, grammar, style one at a time). (captures-view.tsx:885)
@@ -669,7 +671,6 @@ Details panel of a capture (components/haligtree/captures-view.tsx:1120-1240):
 - Kind fields: Quote: “Page or place”, “Year”. (components/capture-kinds/kind-fields.ts:44-45)
 - Term: “Meaning or answer”, “Example”, “Language”. (kind-fields.ts:49-51)
 - Link: “Title”, “Site”, “Status” (To read, Reading now, Done), “Rating”. (kind-fields.ts:55-58)
-- Check back: “Check back on” (date), “Then ask”, “What you found”. (kind-fields.ts:65-67)
 - #book tag: “Author”, “Status” (Want to read, Reading, Finished, Dropped), “Finished” date, “Rating”, “Takeaway”. (kind-fields.ts:79-83)
 - “Also called” (aliases: “Another name…”, “Forget this name”). (note-extras.tsx:416-435)
 - “Hide until” with “Pick a day…”, “Show now”. (components/haligtree/tasks-view.tsx:178)
@@ -718,7 +719,7 @@ Beside and under the page:
 - Gem Details: “Grow it”: “Start a page” (from this gem; after 200 words of thoughts it says “that is a page already”), “Study this…” (a task with this linked). (h/items-view.tsx:1532-1545, 1781-1800) (added in review)
 - Gem Details: “Wrong?”: “This turned out wrong…”, then “What is actually true? Enter to save” makes a corrected gem and takes this one out of Review (“Replaced”). (h/items-view.tsx:1551-1557, 1805-1812) (added in review)
 - Gem Details: “Surfacing” with “Remind me”, Favorites, private, archive; then lineage, local graph, same book, similar notes, recent. (h/items-view.tsx:1510-1550) (added in review)
-- After “Save as a gem” (P) on a capture, the notice offers “Add a question” (Q) for Review, with Undo. (lib/capture-links.tsx:84, 116-117) (added in review)
+- After “Keep it to see again” (P) on a capture, the notice offers “Add a question” (Q) for Review, with Undo. (lib/capture-links.tsx) (added in review)
 - “Remind me…” typed time (“Try: 4 pm, 2 days, in 5 weeks…”, ↵), and “Clear the reminder”. (h/items-view.tsx:1745-1773) (added in review)
 
 
@@ -770,8 +771,6 @@ Read from the code on 15 Dec. SV = src/renderer/src/components/haligtree/setting
 - “Contents style”: “Rail” or “Lines” for a long note's heading list. (SV:843)
 - “Coloured icons”: sidebar icons in colour or one colour. (SV:845)
 - “New” button: the floating “New” at the bottom right, on or off. (SV:849)
-- “Postcards”: border and shadow on pictures and Journal memories. (SV:853)
-- “Postcard border”: border colour, “Auto” follows theme. (SV:857)
 - “Tilt pictures in notes”: a picture leans to the pointer. (SV:859)
 - “Link pictures”: “Fill” or “Whole” on link cards. (SV:863)
 - “Margin marks”: hand-drawn marks, like a line through a finished task. (SV:865)
@@ -807,7 +806,6 @@ Read from the code on 15 Dec. SV = src/renderer/src/components/haligtree/setting
 
 ### Settings: Appearance > Sidebar and tabs (13)
 - “Open Haligtree to”: the start page. (SV:943)
-- “Page tabs”: “Plain” or “Boxed”. (SV:945)
 - “Sidebar look”: all rows, or notes with places in a ribbon of icons. (SV:950, settings-show.tsx:1367)
 - “Sidebar side”: left or right. (SV:952)
 - “Sidebar style”: “Inset” or “Island”. (SV:954)
@@ -911,7 +909,7 @@ Read from the code on 15 Dec. SV = src/renderer/src/components/haligtree/setting
 - “Close the day”: time each evening, on or off. (SV:1273)
 - “Habits this season”: habit list ticked on Close the day. (SV:1277, habits.tsx:49)
 - “For tomorrow, at night”. (SV:1279)
-- “Evening at sunset” and “Sunset in”. (sun-setting.tsx:19)
+- “Close the day”: “At a time” or “At sunset”, and with sunset “Sunset in” (the city whose sun is read). (SV:1184, sun-setting.tsx:39) (corrected 17 Dec)
 - “Welcome back”: a line about what came due while away. (SV:1284)
 - “Your Mac's calendar”: events on Today and the week, read only. (SV:2932, main/mac-calendar.ts)
 - “Offers from your notes”. (SV:1288)
@@ -937,7 +935,7 @@ Read from the code on 15 Dec. SV = src/renderer/src/components/haligtree/setting
 - “Step away in meetings”. (SV:1368)
 - “Open at login”. (SV:1372)
 - “Sticky note material”: paper or glass. (SV:1375)
-- “Hide from recordings”, then per window: “The main window”, “Quick capture”, “Sticky notes and goal cards”, “The session bubble”; ⌘K turns all. (SV:1379, SV:1384)
+- “Hide from recordings”: one switch for every window; ⌘K turns it on or off too. (SV:1248) (corrected 17 Dec)
 - “Each day's mood”: day pages placed low to bright on this Mac. It sits in Settings > Calendar > In the Journal, not under Keeping it quiet. (SV:3152, placed SV:1482) (corrected in review)
 
 ### Settings: Review (13)
@@ -1228,7 +1226,6 @@ Source home.tsx 2600-2860. Also lists places, notes, tags and days by typing; a 
 - “Recent”, “Everything rated”, “Open a random note”. (:2715-2717)
 - “Close the day”, “Sort out the Inbox”, “Brain dump to tasks”, “Close the week”. (:2718-2721)
 - “I have 15 minutes…” and “I have N minutes”. (:2724)
-- “Open my playbook”. (:2727)
 - “Show the welcome again”, “Show the welcome in the sandbox”, “Try a celebration”. (:2728-2731)
 - “What can Haligtree do?”, “What's new”. (:2713-2714)
 - “Hide/Show the sidebar”, “Hide/Show every sidebar”, “Fill the screen” / “Back to compact”. (:2733-2735)
@@ -1266,7 +1263,7 @@ Source App.tsx.
 - ⋯ “Window”: “Open in a small window” ⌥⌘O, “Keyboard shortcuts”, “Settings”. (App.tsx:2719-2726)
 - Quick capture ⌘K: “New note”, “New capture”, “Record a voice note”, “Record a call or lecture”, “Transcribe the voice notes”, “New question”, “Go to …” each tab, “Make one task”, “Stick Today on the desktop”, “Stick all goals”, “Tidy this week’s captures”, “Decide what to keep”, “Read the Inbox”, “Copy as Markdown”, “Attach a screenshot”, “Stick on the desktop”, “Fold every heading”, “Unfold every heading”, “Bring sticky notes here”, “Tidy stickies”, “Open in a small window”, “Open the week's/month's/year's page”, “Keyboard shortcuts”, three import lines, “Settings”, “Your month’s digest”, “Your year’s digest”. (App.tsx:2545-2627)
 - Mic button: “Record: a voice note, kept in the note”, “Dictate: talk, and the words are typed”. (App.tsx:136-137)
-- Capture kinds: “Note”, “Task”, “Quote”, “Term”, “Link”, “Check back”, each with its own fields (Quote: page, year; Term: meaning, example, language; Link: title, site, status, rating; Check back: check back on, then ask, what you found; Book: author, status, finished, rating, takeaway). (capture-kind-picker.tsx:41-47, kind-fields.ts:44-83)
+- Capture kinds: “Note”, “Task”, “Quote”, “Term”, “Link”, each with its own fields (Quote: page, year; Term: meaning, example, language; Link: title, site, status, rating; Book: author, status, finished, rating, takeaway). A note asks back with “Remind me…” and “Ask me then” (the Check back, Decision and Experiment kinds became notes like this on 15 Dec). (capture-kind-picker.tsx:43-47, kind-fields.ts)
 - Quick capture ⌘K lines the list leaves out: “Show/Hide the side panel”, “Lock/Unlock this note”, “Make it private” / “Make it not private”, “Show/Hide the outline”, “Show/Hide the source”, “Turn vim keys on/off”, “Hide the buttons” / “Show the buttons again”, “Turn “Create more” on/off”, “Show/Hide the word count”, sounds, safe mode, recordings, show/hide sticky notes and the away lines, “Show private titles”, “Open in main window” / “Open the main window”, “Turn blurring on/off”, the theme lines, the open note's lines, focus session and practice lines. (App.tsx:2543-2627) (added in review)
 
 ### Keyboard shortcuts: the shortcut sheet (? key) and Settings > Keys > “Every key” (313)
@@ -1328,7 +1325,7 @@ Every row can be changed or cleared in Settings > Keys (shortcut-sheet.tsx, lib/
 - G U: Go to Tasks, Upcoming: tomorrow and this week first (Main window) (shortcuts.ts:80)
 - G Z: Go to Tasks, Later: this month, this year (Main window) (shortcuts.ts:81)
 - G O: Go to Tasks, Routines (Main window) (shortcuts.ts:82)
-- G Q: Go to Eisenhower matrix: every task in four boxes (Main window) (shortcuts.ts:83)
+- G Q: Go to Eisenhower matrix: All tasks in four boxes (Main window) (shortcuts.ts:81)
 - G W: Go to Feed: the day's own things, a short list that ends (Main window) (shortcuts.ts:84)
 - G ,: Go to Files: every picture, recording and document your notes keep (Main window) (shortcuts.ts:85)
 - G +: Go to Tasks, Upcoming: tomorrow is at the top (Main window) (shortcuts.ts:86)
@@ -1453,8 +1450,8 @@ Every row can be changed or cleared in Settings > Keys (shortcut-sheet.tsx, lib/
 - F: Display: filter, sort and group (shortcuts.ts:203)
 - 1: With Display open: how the list looks, the first to the fourth (1 to 4) (shortcuts.ts:204)
 - ⇧⌘R: Read through the list, one at a time (shortcuts.ts:205)
-- P: Save it as a gem (shortcuts.ts:206)
-- R: Resolve: done with it (shortcuts.ts:207)
+- P: Keep it to see again: a gem that comes back to you (shortcuts.ts)
+- R: Done with it: out of the Inbox, still kept (shortcuts.ts)
 - ⌫: Move it to the Bin (D on a capture too) (shortcuts.ts:208)
 - H: On a capture: make it a new question, its words the first clue (shortcuts.ts:209)
 - ;: Add a dated thought on the row, card or page in front of you; on a task it is kept with its logs (shortcuts.ts:210)
@@ -1464,7 +1461,7 @@ Every row can be changed or cleared in Settings > Keys (shortcut-sheet.tsx, lib/
 - S: Add a subtask under the task (on a subtask, one more beside it), as the + beside its row does (Tasks) (shortcuts.ts:214)
 - T: Move the task to today (shortcuts.ts:215)
 - M: Move the task to tomorrow (shortcuts.ts:216)
-- W: On a capture: move it to Writing, as a page. On a task: move it to a week from today (shortcuts.ts:217)
+- W: On a capture: write it out, as a page in Writing. On a task: move it to a week from today (shortcuts.ts)
 - A: Add a task, in any task list (shortcuts.ts:218)
 - ⌥J: Move the task down, in your own order (or ⌥↓) (shortcuts.ts:219)
 - ⌥K: Move the task up, in your own order (or ⌥↑) (shortcuts.ts:220)
@@ -1554,9 +1551,9 @@ Every row can be changed or cleared in Settings > Keys (shortcut-sheet.tsx, lib/
 - E: Write in it (shortcuts.ts:299)
 - ⌘L: Unlock to edit in place, or lock it back to reading (the lock at the top right) (shortcuts.ts:300)
 - T: On a capture: make it a task (shortcuts.ts:301)
-- P: On a capture: save it as a gem (shortcuts.ts:302)
-- W: On a capture: move it to Writing, as a page (shortcuts.ts:303)
-- R: On a capture: resolve, done with it (shortcuts.ts:304)
+- P: On a capture: keep it to see again (shortcuts.ts)
+- W: On a capture: write it out, as a page in Writing (shortcuts.ts)
+- R: On a capture: done with it (shortcuts.ts)
 - ⌫: On a capture: move it to the Bin (D too) (shortcuts.ts:305)
 - H: On a capture: hold as a question (shortcuts.ts:306)
 - ;: Add a thought on the page (shortcuts.ts:307)
@@ -1583,11 +1580,11 @@ Every row can be changed or cleared in Settings > Keys (shortcut-sheet.tsx, lib/
 - Esc: Stop for now (shortcuts.ts:327)
 
 #### Deciding (12)
-- P: Save it as a gem (shortcuts.ts:328)
-- W: Move it to Writing, as a page (shortcuts.ts:329)
-- R: Resolve: done with it (shortcuts.ts:330)
+- P: Keep it to see again: a gem that comes back to you (shortcuts.ts:311)
+- W: Write it out: a page in Writing (shortcuts.ts:312)
+- R: Done with it: out of the Inbox, still kept (shortcuts.ts)
 - ⌫: Move it to the Bin (D too) (shortcuts.ts:331)
-- H: Start an open question from this (shortcuts.ts:332)
+- H: Keep wondering about it: an open question (shortcuts.ts:315)
 - T: Make it a task (shortcuts.ts:333)
 - A: Archive: kept, out of sight, found again in Archived (shortcuts.ts:334)
 - O: Leave it open: findable is enough (shortcuts.ts:335)
@@ -1787,7 +1784,7 @@ Also: the sidebar looks “Haligtree” and “Notes first” (`h/place-homes.ts
 ### 7. Note list rows: right-click menus (6 menus)
 
 **7a. A capture (Inbox note)** (`captureMenu`, `components/capture-list.tsx:262-370`). Used in the Inbox rows, cards, Home, search, Recent, tabs, and for several picked:
-“Open” (↵); “Deal with it” island: “Save as a gem” (P), “Move to Writing ▸” (W, with each Writing folder; `capture-list.tsx:216`), “Make it a task”, “Start an open question from this” (H), “Keep asking” (a term), “Add as a clue to a question…”, “Resolve” (R), “Keep in Words” (a term), “Fill in N meanings”, “Merge into another note…”, “Turn it into ▸” (“Study it as a card”, “Make it a goal…”, “Make it a quote”, “Make it a term”, “Each quoted passage a gem”), “Keep in folder…”, “Hide until…”; “Where it went” island once dealt with: “Back to the Inbox”; Keep island: Favorites, tag, “Change kind…”, private, archive; Elsewhere island: “Read”, the “Open in…” set, “Stick on the desktop”, “Reading queue”; Share island: “Copy link”, “Export ▸” (“Copy text”, “Share as picture…” `lib/share-card.tsx:876`, “Save attachments…”, “Publish as a website…”), “Move to book”; then the select lines and “Move to the Bin”. Exit names and keys: `lib/capture-links.tsx:76-86`. Several picked: “Save N as gems”, “Move N to Writing”, “Start N open questions”, “Resolve N” `capture-list.tsx:238`. **22 own lines**
+“Open” (↵); “Deal with it” island: “Keep it to see again” (P), “Write it out ▸” (W, with each Writing folder; `capture-list.tsx:219`), “Make it a task”, “Keep wondering about it” (H), “Keep asking” (a term), “Add as a clue to a question…”, “Done with it” (R), “Keep in Words” (a term), “Fill in N meanings”, “Merge into another note…”, “Turn it into ▸” (“Study it as a card”, “Make it a goal…”, “Make it a quote”, “Make it a term”, “Each quoted passage a gem”), “Keep in folder…”, “Hide until…”; “Where it went” island once dealt with: “Back to the Inbox”; Keep island: Favorites, tag, “Change kind…”, private, archive; Elsewhere island: “Read”, the “Open in…” set, “Stick on the desktop”, “Reading queue”; Share island: “Copy link”, “Export ▸” (“Copy text”, “Share as picture…” `lib/share-card.tsx:876`, “Save attachments…”, “Publish as a website…”), “Move to book”; then the select lines and “Move to the Bin”. Exit names and keys: `lib/capture-links.tsx:76-86`. Several picked: “Keep N to see again”, “Write out N”, “Keep wondering about N”, “Done with N” `capture-list.tsx:243-248`. **22 own lines**
 
 **7b. A gem or a Writing page** (`gemMenu`, `h/items-view.tsx:1065-1108`):
 “Open” (↵); Keep: Favorites, folder, “Change kind…”, private, archive, “Mark as sorted” / “Mark N as sorted” (imported notes not yet sorted), group lines (7d); Turn it into: “Make it a task”, “Start a page” (from this gem, or from all of them); Elsewhere: “Read”, the “Open in…” set, “Stick on the desktop”, “Reading queue”; Share: “Copy link”, “Export ▸” (“Copy title”, “Share as picture…”, “Save attachments…”, “Publish as a website…”), “Move to book”; select lines; Bin. `h/items-view.tsx:1021-1052`. **8 own lines**
@@ -1828,7 +1825,7 @@ Also: the sidebar looks “Haligtree” and “Notes first” (`h/place-homes.ts
 24. List and note side by side: “Show the note”, “Fold the list to pictures”, “Show the list wide”, “Open in the left/right pane” `h/note-list.tsx:704, 1297-1302`
 25. Row badges: “A new card”, “Replaced by a corrected gem”, “Forgotten N times”, “In Favorites”, “Private” `h/items-view.tsx:183-198`
 - Inbox selection bar “More…”: “Make one task” (from all picked), “Archive” / “Unarchive”, “Add a tag…”, “Each quoted passage a gem”, “Add to the queue”, “Read them next”, “Copy to book…” (a copy of the picked notes into another of your books); and “Date” › “Today” / “Yesterday” beside the “Date…” picker. (h/captures-view.tsx:510-521, 701-720) (added in review)
-- Inbox filter values: Status (Open, Saved, Resolved, Binned as they apply), Meaning (“No meaning yet” / “Written”, words only), “Captured” (age), Tag, Came from (“Typed here” / “Imported”), Who said it (“My words” / “Someone else”), Progress, Rating (stars), Marked (“Favorites” / “Private”); filter chips under the bar; Looked up shows as “Columns” or “List”. (h/captures-view.tsx:1323-1372) (added in review)
+- Inbox filter values: Status (“Open”, “Saved as a gem”, “Done with”, “In the Bin” as they apply), Meaning (“No meaning yet” / “Written”, words only), “Captured” (age), Tag, Came from (“Typed here” / “Imported”), Who said it (“My words” / “Someone else”), Progress, Rating (stars), Marked (“Favorites” / “Private”); filter chips under the bar; Looked up shows as “Columns” or “List”. (h/captures-view.tsx:1323-1372) (added in review)
 - Sources “View as”: “List” / “Grid”. (h/source-page.tsx:1138) (added in review)
 
 ### 9. Drag and drop (carrying rows) (17)
@@ -1846,7 +1843,7 @@ One drag system. `h/carry.tsx`, `h/sortable.tsx`, `h/split-drop.tsx`
 - Drag a row onto the Bin icon at the sidebar's foot: “Move to the Bin” (it flies in). (h/split-drop.tsx:932, home.tsx:3771) (added in review)
 - Drag a note onto the Favorites block in the sidebar: “Add to Favorites” (a page is refused: “A page can't go in Favorites or Tags”). (h/split-drop.tsx:654, 917; home.tsx:3393, 3528) (added in review)
 - Drag a task onto a project in the sidebar or Projects: “Move to “PROJECT””; onto the sidebar's Tasks row: “Take out of its project”. (h/split-drop.tsx:655-656, 946-953) (added in review)
-- Drag an Inbox capture onto the sidebar's Writing row or a Writing folder: “Move to Writing” (into that folder). (h/split-drop.tsx:199, 657, 925-926) (added in review)
+- Drag an Inbox capture onto the sidebar's Writing row or a Writing folder: “Write it out” (into that folder). (h/split-drop.tsx) (added in review; corrected 17 Dec)
 - Drag a gem onto a Gems group in the sidebar or a group in the list: it joins that group. (h/split-drop.tsx:976-980, h/side-folders.tsx:424, h/items-view.tsx:781) (added in review)
 - Drag a task onto another task and hold: “Make it a subtask of “TASK””. (h/carry.tsx:550, h/tasks-view.tsx:2595, 691) (added in review)
 - Drag a row and hold it on another row (Gems, Writing, Goals, in your own order): the two become a group. (h/items-view.tsx:974, h/goals-view.tsx:699) (added in review)
@@ -1876,12 +1873,12 @@ One drag system. `h/carry.tsx`, `h/sortable.tsx`, `h/split-drop.tsx`
 4. “Go through…” menu: “Tidy recent captures”, “Decide what to keep” (shows deciding day), “Read through” `:1036-1062`
 5. Selection: “Mark it done” / “Mark N done” `:687`
 6. “Make it a task” / “Make N tasks” `:692`
-7. “Resolve” (R) `:696`
+7. “Done with it” (R) `:694`
 8. “Move to the Bin” (⌫) `:697`
 9. Date field on the bar (“Date…”) `:710`
 10. “Select all”, “Clear the selection” `:723-724`
 11. “Mark the task done” / “Mark N tasks done” (E) for tasks shown in the Inbox `:778`
-12. Inbox keys for exits: P Save as a gem, W Move to Writing, H Start an open question, R Resolve, D Move to the Bin `lib/capture-links.tsx:76-86`
+12. Inbox keys for exits: P Keep it to see again, W Write it out, H Keep wondering about it, R Done with it, D Move to the Bin `lib/capture-links.tsx:76-86`
 13. Open note's ⋯: “See the original”, “Proofread”, “Hide/Show the list”, “Hide/Show properties” `:882-887`
 - “Restore this version” (its tip: make these the note's words again, with Undo) / “Back to how it reads now”, while seeing the original. (h/captures-view.tsx:897-910) (corrected in review)
 15. Word capture: “An open question, with what you looked up as its first clue” `:925`
@@ -1893,7 +1890,6 @@ One drag system. `h/carry.tsx`, `h/sortable.tsx`, `h/split-drop.tsx`
 21. Inbox lines: “Not today” on a waiting line `h/inbox-lines.tsx:110`
 22. “Put away” notice: old captures put away today, with See them and Undo `h/put-away.tsx:85`
 23. Sort out / Brain dump: paste or speak a running page and sort each line as “Task”, “Link”, “Term”, “Saying”, “Note”, “Leave”; Esc / ⌘↵ `h/sort-out.tsx:33-114`
-24. Sort out the Inbox: each capture as “Task”, “Gem”, “Resolve”, “Bin”, “Later” `h/sort-out.tsx:335-339, 433`
 25. Kept panel (Gems / Writing / Questions picked): “Add a thought”, “Study this”, “Read through” (⇧⌘R), “New question”, study tasks, Bin, select all `h/kept-panel.tsx:28-145`
 26. “Why I kept this” line `h/kept-why.tsx:34`
 - Inbox zero after the last capture was dealt with: “Undo” (⌘Z) for that last step and “Open the Bin”. (h/inbox-zero.tsx:68-75) (added in review)
@@ -2038,6 +2034,8 @@ One drag system. `h/carry.tsx`, `h/sortable.tsx`, `h/split-drop.tsx`
 
 ### 18. Eisenhower matrix (7)
 
+Not a page of its own since 15 Dec (cut list #121): Today or All tasks drawn as four boxes, from Display’s “Eisenhower matrix”; G Q, ⌘K and an old Matrix tab open All tasks this way (`home.tsx:353`).
+
 `h/matrix-view.tsx`
 1. to 4. Boxes: “Do now”, “Plan”, “Hand off or batch”, “Drop or later” `:37-40` (drag tasks between them)
 5. Carried-over count badge `:439`
@@ -2144,7 +2142,7 @@ One drag system. `h/carry.tsx`, `h/sortable.tsx`, `h/split-drop.tsx`
 20. Related tags (“#OTHER: N in both”) `:532`
 21. “More for this tag” ⋯ and colour `:812-827`
 22. Change a tag's colour `tag-colour-pick:28-39`
-- A tag's page empty states: “Everything with #TAG is resolved or done” with “Show it” / “Show the N”; “#TAG could not be read” with “Try again”. (h/tag-read.tsx:365, 495) (added in review)
+- A tag's page empty states: “Everything with #TAG is done” with “Show it” / “Show the N”; “#TAG could not be read” with “Try again”. (h/tag-read.tsx:365, 495) (added in review)
 
 ### 23. Sources (22)
 
@@ -2235,7 +2233,7 @@ One drag system. `h/carry.tsx`, `h/sortable.tsx`, `h/split-drop.tsx`
 7. Week fields: “Summary”, “People”, “Theme”, “Projects” `:485-488`
 8. “Wins”, “What failed”, “What I learned”, “Next time”, “Intentions for next week” `:499-503`
 9. Month: “MONTH, day by day” `:607`
-10. Month: “Focus”, “Season of life”, “Intentions for next month” `:610-615`
+10. Month: “The month's story”, “Intentions for next month” `h/periods-view.tsx:657-659` (corrected 17 Dec: “Focus” is gone, “Season of life” was renamed)
 11. Year: “Looking back”, “What you thought”, “How the days went”, “What comes next”, numbered asks `:682-708`
 12. Habits: “Add a habit”, take one off this season `h/habits.tsx:41-56, 125`
 13. Practise it: “Just the time”, “A tag”, “A book or source”, “Reading queue”, “A problem list” `h/practise-it.tsx:13-17`
@@ -2327,7 +2325,7 @@ Paths are under `src/renderer/src/components/` (`haligtree/…` or `pdf/…`). "
 - “Edit this card beside” (editor opens beside Review). :915
 - “Split it beside”. :1566
 - “Learn the next 8 cards” / “Learn N not studied yet” button (starts Learn mode). :1080
-- “Practise” button (opens practise rounds). :1085
+- “Extra rounds” button (unfolds the rounds: starred, practise, and the like). :1084 (corrected 17 Dec)
 - “Back to today’s cards”, “Back to Today”, “Back to the review” buttons after a round or side trip. :670, :1279, :1493
 - Done screen next steps “Next: N captures in your Inbox”, “Next: learn N”. :1228
 - Toast after an instant Easy: “Set it aside” (A). :361
@@ -2639,7 +2637,7 @@ Paths are under `src/renderer/src/components/` (`haligtree/…` or `pdf/…`). "
 - Day page sections “What happened”, “Journal”, “This day”, “Looked back”. haligtree/day-view.tsx:210, :219, :298, :303
 - “More for this day” ⋯. :291
 - “Quiet room”, “Speak” (spoken journal). :356
-- Day log rows “Captured”, “Resolved”, “Studied”, “Planned”, “Show all N”, “The day, hour by hour”. haligtree/day-log.tsx:24
+- Day log rows “Captured”, “Done with”, “Studied”, “Planned”, “Show all N”, “The day, hour by hour”. haligtree/day-log.tsx:24
 - “Today by the hour” timeline. haligtree/day-timeline.tsx:49
 - “On this day”, “It is evening. Close the day”, “Time gone”. haligtree/day-moments.tsx:24
 - Time gone strip “Today”, “This week”, “This month”, “This year”. haligtree/time-gone.tsx:8
@@ -2679,7 +2677,7 @@ Paths are under `src/renderer/src/components/` (`haligtree/…` or `pdf/…`). "
 - Lists “Today”, “Upcoming”, “Later”, “Routines”, “All”, “Projects”. haligtree/tasks-view.tsx:1118
 - Sort “Your order”, “Priority”, “Name”, “Scheduled”, “Due by”, “Date added”. :1117
 - Group by date (“By date” on Today and Upcoming, “By list” on Later, “Together” on Routines), “1-3-5” (Today only), “By tag”, “By note”, “None”; none in the Matrix. :2340 (corrected in review)
-- Views and tools: “Eisenhower matrix”, “Top tasks”, “I have 15 min”, “Stick Today on the desktop”, “Fresh start: every open task into Maybe”. :2364
+- Views and tools: “Eisenhower matrix” (on Today and All tasks it draws the tab as four boxes; elsewhere it opens All tasks that way), “Top tasks”, “I have 15 min”, “Stick Today on the desktop”, “Fresh start: every open task into Maybe”. h/tasks-view.tsx:2378 (corrected 17 Dec)
 - Filters “Marked”, “Urgent or High”, “Has a deadline”, “Blocked”, “Estimated”, “Priority”, “Tag”, “Came from” (A note, Typed here). :4134
 - “One big thing” / “Picked to do first today”. :244
 - New task field (dates in the words), “Write a new task at the end of Today”, “Task name”. :2858, :2908, today-panel.tsx:271
@@ -2719,7 +2717,7 @@ Paths are under `src/renderer/src/components/` (`haligtree/…` or `pdf/…`). "
 - Today panel (sidebar): lists “Today”, “Upcoming”, “No date”, “Routines”, “Waiting”, “New”; sort “Newest”/“Oldest”/“Your order”; keys a, ;, e. haligtree/today-panel.tsx:60, :175, :243
 - Today sticky on the desktop “Today”. haligtree/today-sticky.tsx:189
 - Task input chips (estimate, “Hidden until”, “Get ready”, #tag), “Open”, “Not a name”. haligtree/task-input.tsx:132, :394
-- Will-do read of a capture (Hal AI): “Sort this out now”, “Start an open question from this”, “Keep as plain text”. haligtree/will-do.tsx:179
+- Will-do read of a capture (Hal AI): “Sort this out now”, “Keep as plain text”. haligtree/will-do.tsx:179
 - “Planned · done” and planned-did strip. haligtree/planned-did.tsx
 - Time field (“All day”, arrows). haligtree/time-field.tsx:74
 - “I have N minutes” sheet (Tasks ⋯ “I have 15 min”, or typing “i have 20” / “20 min” in ⌘K): “N tasks fit” in Matrix order; a row's right-click: “Start a focus session, LENGTH”, “Give it a length” / “Change its length” (~5 min to ~1 h, keys 1 to 5); several picked: “Mark N done”, “Copy N” (⌘C), “Clear the selection”, “Move N to the Bin”. (h/fits.tsx:21-212) (added in review)
@@ -2765,11 +2763,10 @@ Paths are under `src/renderer/src/components/` (`haligtree/…` or `pdf/…`). "
 - “A note” type. :53
 - A day's menu on the calendar: “Name this day…” / “Add another name…”, “Change NAME…” for each, an exam's “NAME: open the tag”, “Open the note for NAME”, “Open the day's page”. A milestone's own menu: “Open the tag” (exam) / “Open the note” / “Change NAME…”, “Unmark” with Undo, “Open the day's page”. (h/milestones.tsx:185, :218) (added in review)
 
-### Habits and seasons (habits.tsx, season.tsx) [4]
+### Habits and seasons (habits.tsx, season.tsx) [3]
 - “Habits”, “Add a habit” (Esc). haligtree/habits.tsx:41, :196
 - “Add a habit for this season”. :125
-- Season close: “What mattered most this season”, “Done with the season”, “Skip this season”. haligtree/season.tsx:129, :158
-- Playbook: “Start from an outline”, “Open my playbook”. :122, :172
+- Close the season (once a quarter, inside Close the week): how your goals stand, “Done with the season”, “Skip this season”. haligtree/season.tsx:77-106 (corrected 17 Dec: the playbook and its questions were cut on 15 Dec)
 
 ### Digest / Wrapped (wrap-story.tsx, wrap-*.ts, cassette.tsx, postcard.tsx, memory-postcard.tsx) [20]
 - Weekly digest (“A weekly digest”), on Home “Your digest, on Home”; month “Digest” on the month page; week digest from closing the week. haligtree/wrap-story.tsx:3096, lib/powers.ts:281

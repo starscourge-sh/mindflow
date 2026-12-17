@@ -75,7 +75,7 @@ export const typeSaid = (type: string): string =>
 /** The ways out of a capture, each one key where a card has the focus. */
 export const EXITS = [
   // Their colours mean the same everywhere: kept, done, let go.
-  { key: 'p', status: 'promoted', label: 'Keep it to see again', done: 'Saved as a gem', tint: 'purple', what: 'Save it as a gem: it can come back to you, and be tested' },
+  { key: 'p', status: 'promoted', label: 'Keep it to see again', done: 'Saved as a gem', tint: 'purple', what: 'Kept as a gem: it can come back to you, and be tested' },
   // Not a status of its own either: the capture is kept behind a page in Writing with its words.
   { key: 'w', status: 'writing', label: 'Write it out', done: 'Moved to Writing', tint: 'brown', what: 'It has grown past a note: it becomes a page in Writing, to be written out. Links to it open the page' },
   { key: 'r', status: 'resolved', label: 'Done with it', done: 'Done with', tint: 'green', what: 'Done with it: out of the Inbox, still there with “Show dealt with too”' },

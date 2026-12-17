@@ -11,7 +11,7 @@ create table captures (
   id          text primary key,
   number      integer,                    -- counts up from 1, shown as V-30 (an old MF-30 still finds it)
   title       text not null default '',   -- the first line with words in it
-  kind        text not null,              -- note, todo (shown as Task), quote, word, link, decision, experiment
+  kind        text not null,              -- note, todo (shown as Task), quote, word (shown as Term), link; an old decision, experiment or checkback is a note now (kind_was keeps it)
   status      text not null default 'open',
   body        text,                       -- the TipTap document, as JSON
   captured_at text not null               -- ISO time

@@ -208,7 +208,7 @@ export function HintCard({ onOpen }: { onOpen: (type: string, id: string) => voi
                 { icon: ArrowUpRight, tip: 'Open it', run: open },
                 { icon: Pencil, tip: 'Fix its words', run: fix },
                 // Said for what the hint is: a capture is kept, a gem gets a question.
-                { icon: ThumbsUp, tip: hint.id === hint.captureId ? 'Worth keeping: save it as a gem' : 'Worth knowing: test me on it in review', keys: '⌃⇧↑', run: () => react('up') },
+                { icon: ThumbsUp, tip: hint.id === hint.captureId ? 'Worth keeping: see it again, as a gem' : 'Worth knowing: test me on it in review', keys: '⌃⇧↑', run: () => react('up') },
                 { icon: ThumbsDown, tip: 'Not this one: show it less often', keys: '⌃⇧↓', run: () => react('down') },
                 { icon: X, tip: 'Not now', run: () => (chime('fold'), setHint(null)) },
                 // Out of the way, but never destroyed: a capture goes to the
