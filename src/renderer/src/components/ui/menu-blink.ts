@@ -22,7 +22,7 @@ const blinking = new WeakSet<HTMLElement>()
  * and again on the blink's real click, twice for one choice ("Save a copy" asked where twice; the helper of 17 Dec).
  * The press is held here, before the button sees it, and the row blinks; only the real click runs it, once.
  */
-export function holdForBlink(onClickCapture?: (event: React.MouseEvent<HTMLElement>) => void): (event: React.MouseEvent<HTMLElement>) => void {
+export function holdForBlink<T extends HTMLElement>(onClickCapture?: (event: React.MouseEvent<T>) => void): (event: React.MouseEvent<T>) => void {
   return (event) => {
     onClickCapture?.(event)
     const item = event.currentTarget
