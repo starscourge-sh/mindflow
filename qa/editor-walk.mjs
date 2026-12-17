@@ -765,8 +765,8 @@ try {
     const item = (text) => ({ type: 'listItem', content: [p(text)] })
     await h.evaluate(([sel, content]) => document.querySelector(sel).editor.commands.setContent({ type: 'doc', content }), [sel, [p('Before the list.'), { type: 'bulletList', attrs: { margin: long }, content: [item('The first quote.'), item('The second quote.')] }, p('After it.')]])
     await wait(700)
-    const first = await h.evaluate((sel) => { const one = [...document.querySelectorAll(`${sel} li`)].find((el) => el.textContent.startsWith('The first quote')); const r = one.getBoundingClientRect(); return { left: document.querySelector(sel).getBoundingClientRect().left, mid: r.top + 10 } }, sel)
-    await h.mouse.move(first.left - 140, first.mid); await wait(350)
+    const first = await h.evaluate((sel) => { const one = [...document.querySelectorAll(`${sel} li p`)].find((el) => el.textContent.includes('The first quote')); if (!one) return null; const r = one.getBoundingClientRect(); return { left: document.querySelector(sel).getBoundingClientRect().left, mid: r.top + 10 } }, sel)
+    if (first) await h.mouse.move(first.left - 140, first.mid); await wait(350)
     const listed = await h.evaluate((sel) => {
       const cue = document.querySelector('[data-open] .mf-margin-cue:not([hidden])')
       const note = document.querySelector(`${sel} [data-margin-note]`)
@@ -775,7 +775,7 @@ try {
       const a = cue.getBoundingClientRect(), b = note.getBoundingClientRect()
       return { note: true, cue: true, meets: a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom }
     }, sel)
-    check('margin: beside the first item of a list with a note, no "Click to write a note" is drawn over the list\'s note', listed.note && (!listed.cue || !listed.meets), JSON.stringify(listed))
+    check('margin: beside the first item of a list with a note, no "Click to write a note" is drawn over the list\'s note', !!first && listed.note && (!listed.cue || !listed.meets), JSON.stringify(listed))
   }
   await h.evaluate(([sel, content]) => document.querySelector(sel).editor.commands.setContent({ type: 'doc', content }), [sel, [p('Margin walk'), p('The line with a note.'), p('After it.')]])
   await wait(400)
