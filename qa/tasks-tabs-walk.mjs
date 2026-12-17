@@ -338,7 +338,9 @@ try {
   const sideBox = await side.boundingBox()
   if (sideBox) { const under = await h.evaluate(({ x, y }) => { const el = document.elementFromPoint(x, y); return el ? `${el.tagName.toLowerCase()}${el.closest('[data-open] > aside') ? '' : ' outside'}` : 'none' }, { x: sideBox.x + 24, y: sideBox.y + 48 })
     // Over its first rows, by their labels: a wheel over a picker in its middle turns the picker, not the column.
-    await h.mouse.move(sideBox.x + 24, sideBox.y + 48); await h.mouse.wheel(0, 3000); console.log(`wheeled over ${under}`); await h.waitForTimeout(700) }
+    await h.mouse.move(sideBox.x + 24, sideBox.y + 48); console.log(`wheeled over ${under}`)
+    // Wheeled as a person does, a few turns until it stops: one long turn glides only part of the way in the time given.
+    for (let turn = 0; turn < 4 && await side.evaluate((one) => one.scrollTop + one.clientHeight < one.scrollHeight - 2); turn++) { await h.mouse.wheel(0, 1500); await h.waitForTimeout(500) }; await h.waitForTimeout(700) }
   const underNew = await h.evaluate(() => {
     const fab = document.querySelector('div[data-new-float] button')?.getBoundingClientRect()
     if (!fab) return ['no New']
