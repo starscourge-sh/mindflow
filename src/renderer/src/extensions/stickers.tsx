@@ -1020,21 +1020,19 @@ const slipSeen = (view: EditorView, seen: number, wide: number): number => {
   return slip
 }
 /**
- * How a sticker gets there: with weight (the owner, 16 Dec: "a little too stiff, i want stickers to feel like they have
- * momentum"). It is slow to set off, carries on past its place when the scroll stops, and rocks on its middle until both
- * die down; a large one is heavier, so slower and longer about it. `x` and `v` are how far off its place it is drawn and
- * how fast that changes, `a` and `w` its swing in degrees and how fast that does.
+ * How a sticker gets there: carried on by the scroll's speed, and eased to a stop after it, never stopped dead the moment
+ * the scroll does (the owner, 16 Dec: "a little too stiff, i want stickers to feel like they have momentum"). It never
+ * goes past its place and never rocks: a spring loose enough to overshoot, and a swing on its middle, read as a jiggle
+ * (the owner, 17 Dec: "i dont like that the stickers jiggle, i just asked for some scroll velocity"). A large one is
+ * heavier, so a little slower about it. `x` and `v` are how far off its place it is drawn and how fast that changes.
  */
-type Ride = { x: number; v: number; a: number; w: number; to: number; heavy: number; way: number }
+type Ride = { x: number; v: number; to: number; heavy: number }
 const rides = new Map<HTMLElement, Ride>()
 const slips = new WeakMap<HTMLElement, number>()
 let riding = 0
-const stand = (one: HTMLElement, x: number, swing: number): void => {
+const stand = (one: HTMLElement, x: number): void => {
   slips.set(one, x)
   one.style.transform = x ? `translateY(${x.toFixed(1)}px)` : ""
-  const body = one.querySelector<HTMLElement>(".hg-sticker-body")
-  // Its own `transform`: its turn and lean are `rotate`, which eases, and would trail every frame of this.
-  if (body) body.style.transform = swing ? `rotate(${swing.toFixed(2)}deg)` : ""
 }
 const ride = (was: number) => (now: number): void => {
   const steps = Math.max(1, Math.round(Math.min(50, now - was) / 4))
@@ -1044,17 +1042,14 @@ const ride = (was: number) => (now: number): void => {
       rides.delete(one)
       continue
     }
-    const pull = 12 - r.heavy * 4
-    const rock = 10 - r.heavy * 3.5
+    // Damped just enough never to pass its place: about a fifth of a second to come most of the way, a large one a little more.
+    const pull = 11 - r.heavy * 3
     for (let n = 0; n < steps; n++) {
-      r.v += (pull * pull * (r.to - r.x) - pull * 0.9 * r.v) * 0.004
+      r.v += (pull * pull * (r.to - r.x) - 2 * pull * r.v) * 0.004
       r.x += r.v * 0.004
-      const lean = Math.max(-8, Math.min(8, r.v * 0.035)) * r.way
-      r.w += (rock * rock * (lean - r.a) - rock * 0.5 * r.w) * 0.004
-      r.a += r.w * 0.004
     }
-    const done = Math.abs(r.to - r.x) < 0.1 && Math.abs(r.v) < 2 && Math.abs(r.a) < 0.06 && Math.abs(r.w) < 1
-    stand(one, done ? r.to : r.x, done ? 0 : r.a)
+    const done = Math.abs(r.to - r.x) < 0.1 && Math.abs(r.v) < 2
+    stand(one, done ? r.to : r.x)
     if (done) rides.delete(one)
   }
   riding = rides.size ? requestAnimationFrame(ride(now)) : 0
@@ -1070,8 +1065,8 @@ function glide(view: EditorView, box = scrollerOf(view), carried = false): void 
     // One on its way keeps its way, to the new place.
     if (r) r.to = to
     else if (to === at) continue
-    else if (!carried || still()) stand(one, to, 0)
-    else rides.set(one, { x: at, v: 0, a: 0, w: 0, to, heavy: Math.max(0, Math.min(1, (wide - 60) / 240)), way: one.dataset.sticker!.charCodeAt(0) % 2 ? 1 : -1 })
+    else if (!carried || still()) stand(one, to)
+    else rides.set(one, { x: at, v: 0, to, heavy: Math.max(0, Math.min(1, (wide - 60) / 240)) })
   }
   if (rides.size && !riding) riding = requestAnimationFrame(ride(performance.now()))
 }

@@ -307,21 +307,23 @@ try {
     box.scrollTop = 0; await settle()
     const top = off(), seen = []
     for (let y = 0; y <= 400; y += 100) { box.scrollTop = y; await settle(); seen.push([Math.round(box.scrollTop), off()]) }
-    // Its weight (the owner, 16 Dec: "i want stickers to feel like they have momentum"): the scroll stopped, it goes on
-    // past its place, rocking, and comes to rest there by itself.
+    // Its weight (the owner, 16 Dec: "i want stickers to feel like they have momentum"): the scroll stopped, it is still
+    // on its way and eases into its place by itself, never past it and never turning (17 Dec: "i dont like that the
+    // stickers jiggle, i just asked for some scroll velocity").
     const turn = () => Math.abs(parseFloat(/rotate\((.+)deg/.exec(one.querySelector('.hg-sticker-body').style.transform)?.[1]) || 0)
     const after = []
     for (const began = performance.now(); performance.now() - began < 2600;) { await settle(); after.push([off(), turn()]) }
     const rest = after.at(-1)[0]
-    const past = Math.round((rest - Math.min(...after.map(([y]) => y))) * 10) / 10, rocked = Math.max(...after.map(([, by]) => by))
+    const way = Math.sign(after[0][0] - rest), late = Math.round(Math.abs(after[0][0] - rest) * 10) / 10
+    const past = Math.round(Math.max(0, ...after.map(([y]) => (rest - y) * way)) * 10) / 10, rocked = Math.max(...after.map(([, by]) => by))
     seen[seen.length - 1][1] = rest
     await new Promise((done) => setTimeout(done, 300))
     const stays = off() === rest && turn() === 0
     const from = seen.at(0), to = seen.at(-1)
-    return { top, seen, stays, past, rocked, faster: Math.round(((from[1] - to[1]) / (to[0] - from[0])) * 100) / 100, box: one.getBoundingClientRect().toJSON() }
+    return { top, seen, stays, late, past, rocked, faster: Math.round(((from[1] - to[1]) / (to[0] - from[0])) * 100) / 100, box: one.getBoundingClientRect().toJSON() }
   })
   // Its own full pace begins once the scroll passes the point that puts it mid-view, so over these steps it is less than 40%.
-  check('scrolled, a sticker goes by at its own pace, faster than the words, goes on a little past its place when the scroll stops, rocking, and comes to rest', !!pace && pace.past >= 1 && pace.rocked >= 0.5 && pace.faster >= 0.07 && pace.faster <= 0.27 && pace.stays, JSON.stringify(pace))
+  check('scrolled, a sticker goes by at its own pace, faster than the words, is still easing in when the scroll stops, and comes to rest with no jiggle: never past its place, never turning', !!pace && pace.late >= 1 && pace.past <= 0.3 && pace.rocked === 0 && pace.faster >= 0.07 && pace.faster <= 0.27 && pace.stays, JSON.stringify(pace))
   // Part way down, the sticker in view and off its place: picked up and put down there.
   await h.evaluate(() => { for (const one of document.querySelectorAll('*')) if (one.scrollTop > 120 && one.querySelector('.hg-sticker')) one.scrollTop = 120 }); await wait(400)
   const held = h.locator('.hg-sticker').first()
