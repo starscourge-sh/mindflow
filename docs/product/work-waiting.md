@@ -150,7 +150,7 @@ Total, 131 items not marked done below: 89 fixed (67.9%), 15 partly (11.5%), 9 o
 
 1. "why dont review cards also look something like this? for the grid view" (6110): **done 17 Dec**, the “All cards” grid lies as deckled prints.
 2. "now make the calendar look less tacky" (6111, 6112; 6115 to 6122): **done 17 Dec**, the postcard's day is the block of a tear-off calendar.
-3. "on the board view, maybe something combining [6113] [6114] somehow, i dont like how your pitched version does not quite look like theere are boards [6127]": **drawn again**, `research/board-16dec/pitch-2.png`; **needs your OK** before it is built.
+3. "on the board view, maybe something combining [6113] [6114] somehow, i dont like how your pitched version does not quite look like theere are boards [6127]": **drawn a third time 17 Dec, waiting for a yes**: `research/board-16dec/pitch-3.png` and `pitch-3-dark.png` (every column a cork board in a frame, every card one cream print with one pin; the second drawing's brown slips read as stickies, the owner, 17 Dec: "tell me why it seems there are stickies here").
 4. "please increase the fidelity of the new ticket uis": **done 17 Dec** with 7.
 5. 6123 and 6125, no words (the people page's circles lie over a face; the week's reel beside it): **done 17 Dec**, the people stand on the reel.
 6. "better, but im not sure the heart icon works" (6124): **done 17 Dec**, two strokes of crayon under the date.
@@ -256,8 +256,8 @@ Total, 131 items not marked done below: 89 fixed (67.9%), 15 partly (11.5%), 9 o
 - [ ] The Week page opens in 835 ms against its 800 ms limit (15 Dec gate).
 - [ ] Switching from Day to Week takes 590 to 660 ms, timed from the press (15 Dec; the 780 to 940 counted the test's own trip to the window). Traced: the book's reads take 1 ms each; about 300 ms is the window building the Week page (its writing box's editor alone about 70 ms), then its parts ask for more and wait again. The test's line is 800 ms, guarding the 13 Dec 1,954 ms with the orb. To do: build the page in less, and ask for every part's reads at once.
 - [x] (16 Dec, ui-small) Settings search for "in the digest" lights every lone "in" and "the" on the page, not the phrase (seen in week-walk's frames, 14 Dec). The phrase was fixed 15 Dec (9b86bc070); now every search lights only where a word starts, never the "the" inside "other" (week-walk step).
-- [ ] On Tasks with a task's details open beside it, the floating “New” stands on the Reminder's “Pull” and “Alert” (tasks-tabs-walk, 17 Dec; on main before that day's merge too).
-- [ ] In the year's last weeks the year's digest and the week's come out the same Sunday, and only the year's is said in a notification; week-walk then opens the year's and five of its steps fail (17 Dec, on main too). Decide whether the week's is still said, then set the walk by it.
+- [x] (17 Dec: the walk was behind the app; corrected) On Tasks with a task's details open beside it, the floating “New” stands on the Reminder's “Pull” and “Alert” (tasks-tabs-walk, 17 Dec; on main before that day's merge too).
+- [x] (17 Dec: the walk was behind the app; corrected) In the year's last weeks the year's digest and the week's come out the same Sunday, and only the year's is said in a notification; week-walk then opens the year's and five of its steps fail (17 Dec, on main too). Decide whether the week's is still said, then set the walk by it.
 - [ ] Day page showed an ended session as running and missed the new one: not reproduced by a second session started from a task's page (focus-overrun step passes); how the owner started it is still unknown.
 
 ## 13 Dec (the owner's words)
