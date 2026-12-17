@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
-import { cleanTitle } from './clean-title'
-import { AUDIO_ENDS, PICTURE_ENDS, VIDEO_ENDS, type MediaKind } from './media-words'
+import { cleanTitle } from './clean-title.ts'
+import { AUDIO_ENDS, PICTURE_ENDS, VIDEO_ENDS, type MediaKind } from './media-words.ts'
 
 /**
  * What search finds besides notes: the PDFs kept in them, articles kept from
