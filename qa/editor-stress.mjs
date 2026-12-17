@@ -474,14 +474,15 @@ const beside = (spec, side) => async () => {
   return { x: b.left + 40, y: side === 'above' ? top + Math.min(6, tall / 4) : bottom - Math.min(6, tall / 4) }
 }
 /** A drag and its checks: the block landed as `landed(place)` says, nothing doubled or lost, a drop place showed. */
-async function move(label, spec, to, landed, { margin = false } = {}) {
+async function move(label, spec, to, landed, { margin = false, then = spec } = {}) {
   const errorsAt = c.errors.length
   const had = await holdings()
   const problems = []
   try {
     const sign = await carry(spec, to)
     if (!sign) problems.push('no drop line or area showed while carrying')
-    const now = await find(spec)
+    // Found again by `then`: what it is once it lands (a column out of its row is its words, the row gone).
+    const now = await find(then)
     if (!now) problems.push('the block is gone')
     else if (!(await landed(now))) problems.push(`not where it was dropped: it stands in ${now.chain.join(' › ')} at block ${now.index}`)
     const has = await holdings()
@@ -600,7 +601,9 @@ try {
       return { x: r.left + 40, y: r.top + Math.min(6, r.height / 4) }
     }, ED)
     // Each kind to the end (right under the last line of words) and back to the top (over the first block).
-    const order = ['heading', 'line', 'bullet', 'numbered item', 'task', 'quote', 'callout', 'code', 'table', 'divider', 'toggle', 'columns', 'picture']
+    // Columns are carried one column at a time, by a column's own grip (the last step below), never as a row: so they
+    // stay a row for the steps into a column.
+    const order = ['heading', 'line', 'bullet', 'numbered item', 'task', 'quote', 'callout', 'code', 'table', 'divider', 'toggle', 'picture']
     for (const kind of order) {
       const { spec } = KINDS[kind]
       await move(`${kind} dragged under the last line`, spec, beside(PLAIN, 'below'), async (b) => { const plain = await find(PLAIN); return !!plain && b.index === plain.index + 1 }, { margin: kind === 'line' })
@@ -618,6 +621,12 @@ try {
     await move('the line dragged out of the list, over the first block', { words: 'Plain words' }, beside({ words: 'Paragraph words' }, 'above'), out)
     await move('a line dragged into the quote', { words: 'Plain words' }, beside({ words: 'Quote words' }, 'below'), (b) => b.chain.includes('blockquote'))
     await move('the line dragged out of the quote, over the first block', { words: 'Plain words' }, beside({ words: 'Paragraph words' }, 'above'), out)
+    // A column's grip carries that column out of its row, under the last line: its words stand there, the other
+    // column's words stay where the row was, and nothing is lost.
+    await move('the left column carried out of its row by its grip, under the last line', KINDS.columns.spec, beside({ words: 'Plain words' }, 'below'), async () => {
+      const left = await find({ words: 'Left column words' }), right = await find({ words: 'Right column words' }), plain = await find({ words: 'Plain words' })
+      return !!left && !!right && !!plain && left.index > plain.index
+    }, { then: { words: 'Left column words' } })
     await shot('moved')
     await reopened('move')
   }
@@ -748,7 +757,7 @@ try {
 
   if (ONLY.includes('pictures')) {
     const pic = KINDS.picture.spec
-    const cursorOver = async () => { const b = await find(pic); await h.mouse.move((b.left + b.right) / 2, (b.top + b.bottom) / 2, { steps: 2 }); await wait(150); return h.evaluate(([x, y]) => { const el = document.elementFromPoint(x, y); return `${getComputedStyle(el).cursor} on ${el.tagName.toLowerCase()}.${[...el.classList].join('.')}` }, [(b.left + b.right) / 2, (b.top + b.bottom) / 2]) }
+    const cursorOver = async () => { const b = await find(pic); await h.mouse.move((b.left + b.right) / 2, (b.top + b.bottom) / 2, { steps: 2 }); await wait(150); return h.evaluate(([x, y]) => { const el = document.elementFromPoint(x, y); const rules = []; const walk = (list) => { for (const r of list) { if (r.cssRules) walk(r.cssRules); if (r.selectorText && r.style?.cursor) { try { if (el.matches(r.selectorText)) rules.push(`${r.selectorText.slice(0, 80)}{${r.style.cursor}}`) } catch {} } } }; for (const sheet of document.styleSheets) { try { walk(sheet.cssRules) } catch {} } return `${getComputedStyle(el).cursor} on ${el.tagName.toLowerCase()}.${[...el.classList].join('.')} inline:${el.style.cursor} rules:${rules.join(' ; ')}` }, [(b.left + b.right) / 2, (b.top + b.bottom) / 2]) }
     const plain = await cursorOver()
     // Every row but the cut out, each taken back; the cut out last, kept, to look at the picture after it.
     await everyRow('picture', pic, KINDS.picture.title, { skip: /^Cut out the subject$/, step: '6.' })
@@ -756,7 +765,7 @@ try {
     const cut = await h.evaluate((ED) => { let on = null; [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.state.doc.descendants((node) => { if (node.type.name === 'image') on = !!node.attrs.cutoutOn }); return on }, ED)
     if (!cut) console.log('NOTE  the cut out did not come on (this Mac may not cut out); its picture is still checked as a picture')
     let title = null
-    try { await rightClick(pic); title = (await menuTitle()).kind } catch (error) { title = `no menu: ${error.message.split('\n')[0]}` }
+    try { await rightClick(pic); await shot('cutout-rightclick'); title = (await menuTitle()).kind } catch (error) { title = `no menu: ${error.message.split('\n')[0]}` }
     await putAway()
     const cursor = await cursorOver()
     check('6. after “Cut out the subject”, the picture is still a picture: its right-click is the "Picture" menu, a hand cursor over it', title === 'Picture' && /pointer|grab|zoom-in/.test(cursor) && cursor !== 'text', JSON.stringify({ cutoutOn: cut, title, cursor, before: plain }))
