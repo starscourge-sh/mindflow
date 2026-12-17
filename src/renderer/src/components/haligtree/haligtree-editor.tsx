@@ -1143,8 +1143,16 @@ function Surface({
     let timer: ReturnType<typeof setTimeout>
     const sync = (): void => {
       clearTimeout(timer)
-      if (handle.style.visibility !== "hidden") handle.classList.add("is-shown")
-      else {
+      if (handle.style.visibility !== "hidden") {
+        // Coming back from hidden it is placed where it is wanted at once and fades in there; only once on show does
+        // it glide from block to block (haligtree-editor.scss, `data-arriving`). The plugin places it a few promises
+        // after it shows it, all before the next frame, so two frames covers that placing.
+        if (!handle.classList.contains("is-shown")) {
+          handle.setAttribute("data-arriving", "")
+          requestAnimationFrame(() => requestAnimationFrame(() => handle.removeAttribute("data-arriving")))
+        }
+        handle.classList.add("is-shown")
+      } else {
         timer = setTimeout(
           () => handle.classList.remove("is-shown"),
           HANDLE_GRACE_MS

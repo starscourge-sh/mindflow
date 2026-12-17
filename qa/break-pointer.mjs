@@ -19,8 +19,10 @@
 //   level      what is offered for the line under the pointer stands level with it: the cue's middle inside the line
 //              the pointer is on (never the first line of a tall block, never a line away); the grip and "+" beside
 //              the block the pointer is on
-//   jump       nothing jumps: between two stops 8 px apart nothing moves over 40 px while it stays with one block,
-//              and when it moves to another block it glides (a running transition, or caught between its two places)
+//   jump       nothing jumps: between two stops 8 px apart nothing moves over 40 px while it stays by one block,
+//              and when it moves to another block, row or column it glides (a running change of its place, or caught
+//              between its two places); the block a thing stands by is the one level with it to its right, or under
+//              it in its column (a column's grip). A grip that went away comes back in place (pointer-gutter)
 //   over       nothing it draws stands on the words (and, at each sweep's end, no words on words, no margin note on words)
 //   flicker    nothing hides and shows again (or shows and hides) within three stops on one line
 //   hand       every clickable floating thing shows the hand (a grip may show the open hand, "grab")
@@ -319,6 +321,19 @@ const record = ([ED, px, py, THINGS]) => new Promise((resolve) => {
     })
     return best
   }
+  /**
+   * The block a floating thing stands by: the leaf level with it and to its right (a grip, a cue, a row's grip), else
+   * the leaf under it in its column (a column's grip, above its first cell), else the nearest. The nearest alone named
+   * the code block over a table for every column's grip, and one leaf for the grip beside either of two columns.
+   */
+  const besideOf = (x, y) => {
+    let best = -1, bestD = Infinity
+    leafRects.forEach((r, i) => {
+      const d = y >= r.top - 2 && y <= r.bottom + 2 && r.left >= x - 2 ? r.left - x : x >= r.left - 2 && x <= r.right + 2 && r.top >= y - 2 ? r.top - y : Infinity
+      if (d < bestD) { best = i; bestD = d }
+    })
+    return best >= 0 ? best : nearest(x, y)
+  }
   const topOf = (el) => { let e = el; while (e.parentElement && e.parentElement !== ed) e = e.parentElement; return e }
   const linesOf = (el) => {
     const rs = []
@@ -349,10 +364,18 @@ const record = ([ED, px, py, THINGS]) => new Promise((resolve) => {
     const li = lines.findIndex((l) => py >= l.top && py <= l.bottom)
     const block = (el.closest('li') ?? topOf(el)).getBoundingClientRect()
     const host = el.closest('li') ?? topOf(el)
+    // What a failure needs to say why: what the pointer is over, and the place the editor reads there (the drag handle
+    // asks the editor at the first block's left edge, 5 px in, as @tiptap/extension-drag-handle clamps it).
+    const over = document.elementFromPoint(px, py)
+    const first = ed.firstElementChild?.getBoundingClientRect()
+    const read = first ? ed.editor.view.posAtCoords({ left: first.left + 5, top: py }) : null
+    let path = 'nothing'
+    if (read) { const $p = ed.editor.state.doc.resolve(read.pos); path = Array.from({ length: $p.depth + 1 }, (_, d) => $p.node(d).type.name).join(' > ') + (read.inside >= 0 ? ` (inside ${ed.editor.state.doc.nodeAt(read.inside)?.type.name})` : ' (between blocks)') }
     const takesNote = !!el.textContent.trim() && !el.closest('table, pre, .mf-columns, [data-type="columns"]') && !host.querySelector('[data-margin-note]') && !/^(HR|IMG)$/.test(el.tagName)
     ptr = {
       gap: false, leaf: i, words: el.textContent.trim().slice(0, 28), line: li >= 0 ? lines[li] : null, lineNo: li, lines: lines.length,
-      block: { top: block.top, bottom: block.bottom }, takesNote, key: li >= 0 ? `line@${Math.round(lines[li].top)}` : `leaf${i}`,
+      block: { top: block.top, bottom: block.bottom }, takesNote,
+      why: `the pointer is over ${over ? `${over.tagName.toLowerCase()}${over.classList.length ? '.' + [...over.classList].slice(0, 2).join('.') : ''}` : 'nothing'}; the editor reads that height as ${path}`, key: li >= 0 ? `line@${Math.round(lines[li].top)}` : `leaf${i}`,
     }
   }
   const grab = () => {
@@ -361,9 +384,11 @@ const record = ([ED, px, py, THINGS]) => new Promise((resolve) => {
       const el = [...document.querySelectorAll(t.q)].find((one) => shownOf(one))
       if (!el) { out[name] = null; continue }
       const r = el.getBoundingClientRect()
-      const anim = el.getAnimations({ subtree: true }).some((a) => a.playState === 'running')
+      // Moving: a running change of its place or size, not a hover's colour or a fade on one of its buttons.
+      const anim = el.getAnimations({ subtree: true }).some((a) => a.playState === 'running' && (!a.transitionProperty || /^(top|left|right|bottom|width|height|transform|translate)$/.test(a.transitionProperty)))
       const x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2
-      out[name] = { x, y, l: r.left, t: r.top, r: r.right, b: r.bottom, anim, owner: nearest(x, y) }
+      const owner = besideOf(x, y)
+      out[name] = { x, y, l: r.left, t: r.top, r: r.right, b: r.bottom, anim, owner, by: owner >= 0 ? leaves[owner].textContent.trim().slice(0, 20) : '' }
     }
     return out
   }
@@ -452,19 +477,21 @@ function judge(S, p, r, prev, recent) {
   }
   const grip = late['grip and +']
   if (grip && !ptr.gap && ptr.block) {
-    if (grip.y < ptr.block.top - 2 || grip.y > ptr.block.bottom + 2) add('level', `the grip and + stand ${Math.round(grip.y < ptr.block.top ? ptr.block.top - grip.y : grip.y - ptr.block.bottom)}px ${grip.y < ptr.block.top ? 'above' : 'below'} the block the pointer is on (“${ptr.words}”)`)
+    if (grip.y < ptr.block.top - 2 || grip.y > ptr.block.bottom + 2) add('level', `the grip and + stand ${Math.round(grip.y < ptr.block.top ? ptr.block.top - grip.y : grip.y - ptr.block.bottom)}px ${grip.y < ptr.block.top ? 'above' : 'below'} the block the pointer is on (“${ptr.words}”), beside “${grip.by}”; ${ptr.why}`)
   }
-  // Nothing jumps; a move to another block glides.
+  // Nothing jumps: a move to another block (or row, or column) glides, and so does any move over 40 px by one block
+  // (from a whole block to a line in it, as a column's words from their row of columns). A glide is a running change
+  // of its place, or a place caught between the two: a snap and a hover's colour fading at once is still a snap.
   if (prev) for (const [name, b] of Object.entries(late)) {
     const a = prev.late[name]
     if (!a || !b) continue
     const d = near(a, b)
-    if (a.owner === b.owner && d > 40) add('jump', `the ${name} jumped ${Math.round(d)}px while staying with one block`)
-    else if (a.owner !== b.owner && d > 4) {
-      const e = early[name]
-      const glided = !!e && (e.anim || (near(e, a) > 1 && near(e, b) > 1))
-      if (!glided) add('jump', `the ${name} went ${Math.round(d)}px to the next block in one frame, no glide (${Math.round(a.y)} to ${Math.round(b.y)})`)
-    }
+    const e = early[name]
+    const glided = !!e && (e.anim || (near(e, a) > 1 && near(e, b) > 1))
+    if (glided || d <= (a.owner === b.owner ? 40 : 4)) continue
+    add('jump', a.owner === b.owner
+      ? `the ${name} jumped ${Math.round(d)}px in one frame by “${b.by}”`
+      : `the ${name} went ${Math.round(d)}px from “${a.by}” to “${b.by}” in one frame, no glide (${Math.round(a.x)},${Math.round(a.y)} to ${Math.round(b.x)},${Math.round(b.y)})`)
   }
   // Over words.
   for (const said of r.over) add('over', said)
@@ -682,6 +709,19 @@ try {
     await reach('the grip beside a bullet', { x: b.x + 20, y: b.y }, '[data-open] .tiptap-drag-handle-grip', true)
     const t = await find({ words: 'Task words' })
     await reach('the “+” beside a task', { x: t.x + 20, y: t.y }, '[data-open] .tiptap-drag-handle button[aria-label="Insert a block below"]')
+    // Gliding is for a grip on show. One that went away (the pointer off the page past its second of grace) comes back
+    // beside the block the pointer comes to, from its first frame, never sliding in from the block it last stood by.
+    const hd = await find({ words: 'Heading words' })
+    await h.mouse.move(hd.x + 20, hd.y, { steps: 4 }); await wait(300)
+    await h.mouse.move(5, 5, { steps: 3 }); await wait(1500)
+    const tk = await find({ words: 'Task words' }); await frame()
+    await h.mouse.move(tk.x + 20, tk.y, { steps: 2 })
+    const back = await h.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => {
+      const g = document.querySelector('[data-open] .tiptap-drag-handle')?.getBoundingClientRect()
+      resolve(g ? (g.top + g.bottom) / 2 : null)
+    }))))
+    const bar = await find({ words: 'Task words' })
+    check('the grip, gone and brought back to another block, shows beside that block from its first frames, not sliding in from the last one', back != null && back >= bar.top - 2 && back <= bar.bottom + 2, `its middle at ${back == null ? 'nothing' : Math.round(back)}, the task's line ${bar.top} to ${bar.bottom}`)
   }
 
   if (ONLY.includes('pointer-words')) {
