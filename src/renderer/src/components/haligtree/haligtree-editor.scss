@@ -4990,9 +4990,14 @@ html[data-motion="off"] .mf-column-drop {
 }
 
 // A picture, a video or a file card is an object, not text: no I-beam over
-// it. Its caption is text, and keeps the caret's cursor.
-.tiptap.ProseMirror.haligtree-editor :is(img, video, iframe, [data-type="image"], [data-type="youtube"], [data-type="attachment"]) {
+// it. Its caption is text, and keeps the caret's cursor. A picture is pressed
+// (picked, its bar, its menu), so it shows the hand, as everything pressable
+// does; the arrow said it was nothing to press (editor-stress, 17 Dec).
+.tiptap.ProseMirror.haligtree-editor :is(video, iframe, [data-type="youtube"], [data-type="attachment"]) {
   cursor: default;
+}
+.tiptap.ProseMirror.haligtree-editor :is(img:not([data-type="emoji"] img), [data-type="image"]) {
+  cursor: pointer;
 }
 // A link card is pressed to open its link: the hand over all of it, its
 // picture too (the rule above gave the picture and the card the arrow).
