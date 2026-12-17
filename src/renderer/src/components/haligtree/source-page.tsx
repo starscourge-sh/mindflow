@@ -878,8 +878,10 @@ export function SourcePageView({ focus, onOpen, onSources }: { focus?: string; o
           </nav>
         )}
         {field === 'attribution' ? <PersonHead page={page} name={name} close={!!onSources} /> : (
-        <div className={`flex items-center gap-3 px-5 ${onSources ? 'pt-4' : 'pt-8'}`}>
-          <Icon className="size-8 text-muted-foreground" />
+        // Its icon starts where its words start, at the top, as a person's photo does (PersonHead): centred, it stood
+        // beside the middle of a long title's lines (the owner, 17 Dec: "they should start together from the top").
+        <div className={`flex items-start gap-3 px-5 ${onSources ? 'pt-4' : 'pt-8'}`}>
+          <Icon className="size-8 shrink-0 text-muted-foreground" />
           {/* The rest of the row, as a person's head has it: sized to its words, a short title was cut ("Pride and Prejudice, chapter…") with room to spare. */}
           <div className="min-w-0 flex-1">
             <p className="text-control text-muted-foreground">{FIELD_SAID[field].one}</p>

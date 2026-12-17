@@ -199,6 +199,10 @@ screen in the app, use its parts, and add the new part here in the same change.
 - A row is one shape: icon or thumbnail, a title on one line cut with …, one quiet line under it at most. Search rows
   show a kind icon, the title, at most two tags then "+N", and the kind word at the right. Rows of one kind are one height.
 - Left edge: every block on a page starts on the one left edge, hover or not, and matches every other page within 2px.
+- An icon beside words that can wrap starts with them at the top: `items-start`, the icon lined up with the first line,
+  never centred on the block (`items-center`, `self-center`), where it stands beside the middle of a long title. Centring
+  is only for a line that cannot wrap: a button, a menu row, a chip, a title cut with … (the owner, 17 Dec, a source's
+  three-line title: "they should start together from the top").
 
 ### A quote in a note (`components/tiptap-node/blockquote-node/blockquote-node.scss`, `extensions/quote-credit.ts`)
 - Someone else's words are in another voice than the person's own: the display face (`--mf-display`) in italic, weight
@@ -279,6 +283,7 @@ The panel, menu or sheet that opens plays it, once. What opened it stays silent:
 4. Hand cursor on everything clickable; every move glides or fades, none jumps; nothing moves under the pointer; no outline
    round a shaped thing.
 5. Words: plain English, no em dashes, every named button in curly quotes, every number formatted.
+6. Every icon beside words that wrap starts on their first line, with the longest words you can give it (Lists and rows).
 
 ## Where this file and `DESIGN.md` disagree
 
