@@ -276,6 +276,11 @@ const Marks = ({ shot }: { shot: Pick<Lift, 'marks'> }): React.JSX.Element | nul
 export type Land = { shot: Pick<Lift, 'id' | 'title' | 'icon' | 'marks' | 'folded' | 'within'>; words: string | null; box: DOMRect; into?: string | HTMLElement | null; only?: HTMLElement }
 /** The card as it is in the hand, read just before letting go: where the landing starts. */
 const cardBox = (): DOMRect | undefined => document.querySelector<HTMLElement>('.mf-drag-picture [data-lifted]')?.getBoundingClientRect()
+/** Where a drop on a place lands (a folder in the sidebar, a part): the place it went into, its row looked for there alone. */
+const intoPlace = (aim: Aim): Pick<Land, 'into' | 'only'> => {
+  const place = aim.act === 'place' ? document.querySelector<HTMLElement>(`[data-row-drop="${CSS.escape(aim.target)}"]`) : null
+  return place ? { into: place, only: place } : {}
+}
 
 /** How long a landing waits for its row to be drawn (the save coming back) before it fades into the place it went. */
 const LAND_WAIT = 700
@@ -779,7 +784,7 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, folds, onNe
     // (Today into Today's three) kept its slide and eased it away on the new layout, so for a frame every row stood a
     // room's height off, on a heading or under it (item 32's frames).
     if (!now.refused) setSnap(true)
-    if (lift && box && !still() && !now.refused && ((now.gap !== null && (now.act === 'part' || !now.act)) || now.act === 'place')) setLand({ shot: lift, words: now.label, box })
+    if (lift && box && !still() && !now.refused && ((now.gap !== null && (now.act === 'part' || !now.act)) || now.act === 'place')) setLand({ shot: lift, words: now.label, box, ...intoPlace(now) })
     const done = targets.drop(id, now)
     // Gone to a place that takes it out of this list: held out from now, so it never stands in its old place first.
     if (now.act === 'place' && !now.refused && places?.leaves) setHeld(every.filter((one) => one !== id))
@@ -927,7 +932,7 @@ function TabRow<T>({ items, keyOf, onMove, places, icons = false, axis: along, c
     finish()
     if (aim) {
       if (aim.refused) return void refuse(aim.label ?? '')
-      if (shot && box && !still()) setLand({ shot, words: aim.label, box })
+      if (shot && box && !still()) setLand({ shot, words: aim.label, box, ...intoPlace(aim) })
       if (places?.leaves) setHeld(keys.filter((one) => one !== id))
       return void targets.drop(id, aim)
     }
@@ -1181,7 +1186,7 @@ export function BlockList<T>({ blocks, keyOf, onMove, refuse, places, row, aroun
       leave()
       mark(null, false)
       clearWay(false)
-      if (shot && box && !still() && !aim.refused) setLand({ shot, words: aim.label, box })
+      if (shot && box && !still() && !aim.refused) setLand({ shot, words: aim.label, box, ...intoPlace(aim) })
       setShot(null)
       done()
       if (aim.refused) return void sayNo(aim.label ?? '')
