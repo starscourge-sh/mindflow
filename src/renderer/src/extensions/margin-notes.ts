@@ -318,7 +318,7 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
   const cue = document.createElement("div")
   cue.className = "mf-margin-cue"
   cue.setAttribute("aria-hidden", "true")
-  cue.textContent = "Click to write a note"
+  cue.textContent = "Add a note in the margin"
   cue.hidden = true
   let hovered: number | null = null
   // The line it last stood beside for the pointer. In the look's empty column it rests there once the pointer has gone
