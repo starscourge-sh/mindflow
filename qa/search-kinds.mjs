@@ -210,7 +210,10 @@ try {
     ['today', 'Tasks › Today'], ['upcoming', 'Tasks › Upcoming'], ['alltasks', 'Tasks › All'], ['projects', 'Projects'], ['sources', 'Sources'],
     ['day', 'Journal'], ['weekpage', 'Journal › Week'], ['monthpage', 'Journal › Month'], ['feed', 'Feed'], ['tags', 'Tags'],
     ['goals', 'Goals'], ['media', 'Media'], ['recent', 'Recent'], ['archived', 'Archived'], ['discarded', 'Bin'],
-    ['powers', 'Powers'], ['settings', 'Settings']]
+    ['powers', 'Powers'], ['settings', 'Settings'],
+    // A goal open on Goals, its details (Goal, How it went, Surfacing) stacked under it in a narrow window: their last
+    // row, "Make it private", ended at the window's foot under the blur and "New" (17 Dec, the owner's book at 820).
+    ['goal-open', 'Goals, a goal open']]
   for (const tall of [800, 600]) {
     await c.size(820, tall)
     const cut = []
@@ -218,7 +221,12 @@ try {
     const endBlurred = []
     // At 800 tall Home alone, as before; at 600 every page.
     for (const [id, name] of tall === 600 ? NEW_PAGES : NEW_PAGES.slice(0, 1)) {
-      await go(id)
+      if (id === 'goal-open') {
+        await go('home'); await h.waitForTimeout(300)
+        await h.keyboard.press('Meta+k'); await h.waitForTimeout(500)
+        await h.keyboard.type('Zephyrgoalname'); await h.waitForTimeout(900)
+        await h.locator(`div[aria-label="Search"] button[data-drag-open="goal:${goalId}"]`).first().click(); await h.waitForTimeout(1200)
+      } else await go(id)
       await h.waitForTimeout(300)
       const gap = await cutAbove()
       if (gap) cut.push(`${name}: ${gap}px`)

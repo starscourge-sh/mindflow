@@ -212,9 +212,10 @@ const FLOATING = '[data-radix-popper-content-wrapper], [role="menu"], [role="lis
 const markRoom = (box: HTMLElement): void => {
   if (box.closest(FLOATING)) return void box.setAttribute('data-new-room', 'no')
   const style = getComputedStyle(box)
-  // A page's own scroller whose column already keeps that room under its last line (ui.tsx SmoothScroll's 4rem, Books'
-  // covers' 6rem): a spacer too would be its room twice.
-  const column = box.matches('[data-page-scroll]') ? box.firstElementChild : null
+  // A scroller whose last part already keeps that room under its last line (a page's column: ui.tsx SmoothScroll's
+  // 4rem, Books' covers' 6rem; an open item's details stacked under it at a narrow width, main.css aside[data-props]):
+  // a spacer too would be its room twice.
+  const column = box.matches('[data-page-scroll]') ? box.firstElementChild : box.lastElementChild
   if (column && parseFloat(getComputedStyle(column).paddingBottom) >= 56) return void box.setAttribute('data-new-room', 'no')
   const stacked = style.display === 'block' || (style.display === 'flex' && style.flexDirection === 'column')
   // One with a foot of its own drawn by ::after keeps it.

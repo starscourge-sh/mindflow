@@ -5160,11 +5160,11 @@ aside[data-side-on='window'][data-book-tint] {
 /* The details column beside an open thing (ui.tsx Props: a task's Priority and Reminder, an event's, a goal's) stands
    in the window's right-hand corner, where the floating "New" is: it runs to the window's foot as every page does,
    and keeps New's room after its last row, so that row scrolls clear of the button (16 Dec: before, the column ended
-   on a line above New, the same cut the pages had). Under the page, at a narrow width, it is not beside, and keeps
-   its length. */
-@container page (min-width: 40rem) {
-  :root[data-new-float] aside[data-props] { padding-bottom: calc(var(--mf-new-room) + 0.5rem); }
-}
+   on a line above New, the same cut the pages had). Under the page, at a narrow width, it is the open item's last
+   part, at the window's foot all the same, and keeps the room there too, from its first frame: left to a spacer met on
+   the item's first scroll (home.tsx roomForNew), a goal's last row, "Make it private", stayed under the foot's blur
+   and "New" (17 Dec, the owner's book at 820 wide). */
+:root[data-new-float] aside[data-props] { padding-bottom: calc(var(--mf-new-room) + 0.5rem); }
 
 /* A panel's names in one column across its islands (Display, display.tsx): the panel is a grid of two columns (the
    widest name, never under 4.75rem, then what each sets), and each island, its body and each PanelRow borrow those
