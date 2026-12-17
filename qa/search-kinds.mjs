@@ -256,35 +256,39 @@ try {
   // narrow screen").
   // A window wide enough that the two widths differ: at 1200 the page's card is narrower than Narrow itself, and a
   // page made Wide would stand exactly where a Narrow one does.
-  await c.size(1500, 800); await h.waitForTimeout(500)
-  const columnNow = () => h.evaluate(() => { const place = [...document.querySelectorAll('[data-page-place]')].find((one) => !one.hasAttribute('data-page-held') && one.getBoundingClientRect().width > 0); const column = place?.querySelector('.page-column:not(header)'); return { page: place?.querySelector('[data-page]')?.getAttribute('data-page') ?? null, wide: place?.getAttribute('data-width') ?? null, column: column ? Math.round(column.getBoundingClientRect().width) : null, card: Math.round(place?.getBoundingClientRect().width ?? 0) } })
-  await go('home'); await h.waitForTimeout(300)
-  await go('goals'); await h.waitForTimeout(700)
-  const goalsOwn = await columnNow()
-  await go('home'); await h.waitForTimeout(300)
-  await h.keyboard.press('Meta+k'); await h.waitForTimeout(500)
-  await h.keyboard.type('Sistine ceiling: a reading note'); await h.waitForTimeout(900)
-  await h.keyboard.press('Enter'); await h.waitForTimeout(1200)
-  const onNote = await columnNow()
-  check('a sample commonplace page (its margin on) keeps Wide as its own width, on its own place in the pane, while the book stays Narrow',
-    onNote.wide === 'wide' && (await h.evaluate(() => document.documentElement.dataset.width)) === 'page' && (await h.evaluate(() => !document.querySelector('[data-pane][data-width]'))), JSON.stringify(onNote))
-  // Every frame from the press: the page on show and its column's width.
-  await h.evaluate(() => {
-    const seen = (window.__widths = [])
-    const until = performance.now() + 900
-    const tick = () => {
-      const place = [...document.querySelectorAll('[data-page-place]')].find((one) => !one.hasAttribute('data-page-held') && one.getBoundingClientRect().width > 0)
-      const column = place?.querySelector('.page-column:not(header)')
-      seen.push([place?.querySelector('[data-page]')?.getAttribute('data-page') ?? null, column ? Math.round(column.getBoundingClientRect().width) : null])
-      if (performance.now() < until) requestAnimationFrame(tick)
-    }
-    requestAnimationFrame(tick)
-  })
-  await go('goals'); await h.waitForTimeout(1100)
-  const frames = (await h.evaluate(() => window.__widths)).filter(([page, wide]) => page === 'goals' && wide !== null).map(([, wide]) => wide)
-  check('Goals, come to from a Wide note, is at its own width on every frame from its first: it never arrives Wide and glides narrow',
-    goalsOwn.column !== null && goalsOwn.card - goalsOwn.column >= 8 && frames.length >= 5 && frames.every((wide) => Math.abs(wide - goalsOwn.column) <= 1),
-    JSON.stringify({ own: goalsOwn, frames: [...new Set(frames)], count: frames.length }))
+  // The sample book's own pages: the owner's book (+owner) has none of them, and there ⌘K's Enter on the missing
+  // title kept it as a new note in the Inbox and read that (17 Dec: {"page":"inbox","wide":null}).
+  if (!process.env.OWNER_SETUP) {
+    await c.size(1500, 800); await h.waitForTimeout(500)
+    const columnNow = () => h.evaluate(() => { const place = [...document.querySelectorAll('[data-page-place]')].find((one) => !one.hasAttribute('data-page-held') && one.getBoundingClientRect().width > 0); const column = place?.querySelector('.page-column:not(header)'); return { page: place?.querySelector('[data-page]')?.getAttribute('data-page') ?? null, wide: place?.getAttribute('data-width') ?? null, column: column ? Math.round(column.getBoundingClientRect().width) : null, card: Math.round(place?.getBoundingClientRect().width ?? 0) } })
+    await go('home'); await h.waitForTimeout(300)
+    await go('goals'); await h.waitForTimeout(700)
+    const goalsOwn = await columnNow()
+    await go('home'); await h.waitForTimeout(300)
+    await h.keyboard.press('Meta+k'); await h.waitForTimeout(500)
+    await h.keyboard.type('Sistine ceiling: a reading note'); await h.waitForTimeout(900)
+    await h.keyboard.press('Enter'); await h.waitForTimeout(1200)
+    const onNote = await columnNow()
+    check('a sample commonplace page (its margin on) keeps Wide as its own width, on its own place in the pane, while the book stays Narrow',
+      onNote.wide === 'wide' && (await h.evaluate(() => document.documentElement.dataset.width)) === 'page' && (await h.evaluate(() => !document.querySelector('[data-pane][data-width]'))), JSON.stringify(onNote))
+    // Every frame from the press: the page on show and its column's width.
+    await h.evaluate(() => {
+      const seen = (window.__widths = [])
+      const until = performance.now() + 900
+      const tick = () => {
+        const place = [...document.querySelectorAll('[data-page-place]')].find((one) => !one.hasAttribute('data-page-held') && one.getBoundingClientRect().width > 0)
+        const column = place?.querySelector('.page-column:not(header)')
+        seen.push([place?.querySelector('[data-page]')?.getAttribute('data-page') ?? null, column ? Math.round(column.getBoundingClientRect().width) : null])
+        if (performance.now() < until) requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    })
+    await go('goals'); await h.waitForTimeout(1100)
+    const frames = (await h.evaluate(() => window.__widths)).filter(([page, wide]) => page === 'goals' && wide !== null).map(([, wide]) => wide)
+    check('Goals, come to from a Wide note, is at its own width on every frame from its first: it never arrives Wide and glides narrow',
+      goalsOwn.column !== null && goalsOwn.card - goalsOwn.column >= 8 && frames.length >= 5 && frames.every((wide) => Math.abs(wide - goalsOwn.column) <= 1),
+      JSON.stringify({ own: goalsOwn, frames: [...new Set(frames)], count: frames.length }))
+  } else console.log('(owner setup: the sample commonplace page and Goals after it are the sandbox\'s, not walked)')
   await c.size(1200, 800); await h.waitForTimeout(400)
   // An everyday reader: a PDF added, a sentence highlighted in it, then looked for by its words in ⌘K.
   const pdf = await PDFDocument.create()
