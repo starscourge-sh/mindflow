@@ -7,6 +7,8 @@ import { HaligtreeEditor } from '../haligtree'
 import { useCaptures } from '../capture-list'
 import { CapturePlace, CaptureProps, captureDots } from './captures-view'
 import { ItemDetail } from './items-view'
+import { GoalDetail } from './goals-view'
+import { TaskDetail } from './tasks-view'
 import { NotePreview } from './note-preview'
 import { NoteFoot } from './note-foot'
 import { SessionFooter } from './session-footer'
@@ -34,7 +36,7 @@ import { EXITS, exit } from '@/lib/capture-links'
 import { menuOpen } from '@/lib/menu-keys'
 import { noteLinkText, follow, headingIn } from '@/lib/capture-links'
 import { readAgain, useSameWords } from '@/lib/same-words'
-import { useAppearance, haligtree, shownName, type ItemFull } from '@/lib/haligtree'
+import { useAppearance, useLive, haligtree, shownName, type ItemFull, type TaskFull } from '@/lib/haligtree'
 import { Apart, openInHaligtree, useCarriedHere } from '@/lib/apart'
 import { AppWindowMacIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -144,7 +146,8 @@ export function NoteWindow({ link }: { link: string }): React.JSX.Element {
             The header's controls are kept pressable over it. */}
         <div data-drag-strip="" aria-hidden className="absolute inset-x-0 top-0 h-10" style={{ WebkitAppRegion: 'drag' } as CSSProperties} />
         <div className="@container/page relative flex min-h-0 flex-1 overflow-hidden pt-2 [&_[data-note-head]_:is(button,a,input,[role=button])]:[-webkit-app-region:no-drag]">
-          {type === 'capture' ? <CaptureWindow id={id} /> : <ItemWindow id={id} />}
+          {/* Each kind drawn by its own page, as in the main window: a task's is never read as a gem (it said "deleted"). */}
+          {type === 'capture' ? <CaptureWindow id={id} /> : type === 'task' ? <TaskWindow id={id} /> : <ItemWindow id={id} />}
           {/* What is read from the note, over it (the note stays as it was, caret and all, for Back). */}
           <AnimatePresence initial={false}>
             {reading && (
@@ -196,6 +199,11 @@ function useGone(type: string, id: string): 'bin' | 'deleted' | null {
       if (type === 'capture') {
         const capture = await window.api.captures.get(id)
         return setGone(!capture ? 'deleted' : capture.status === 'discarded' ? 'bin' : null)
+      }
+      // A task is in its own table, and in the Bin once dropped.
+      if (type === 'task') {
+        const task = await haligtree.task(id)
+        return setGone(!task ? 'deleted' : task.status === 'dropped' ? 'bin' : null)
       }
       const item = (await haligtree.item(id)) as (ItemFull & { binnedAt?: string | null }) | null
       setGone(!item ? 'deleted' : item.binnedAt ? 'bin' : null)
@@ -305,7 +313,18 @@ export function CaptureWindow({ id, pane }: { id: string; pane?: InPane }): Reac
   )
 }
 
-/** A gem, page, question or card by itself: its window's page, or (`pane`) beside a list that does not hold it (CaptureWindow). */
+/** A task by itself in its window: the page Tasks opens it in. Its ✕ closes the window; the task stays kept. */
+function TaskWindow({ id }: { id: string }): React.JSX.Element | null {
+  const task = useLive(() => haligtree.task(id), null as TaskFull | null, [id])
+  useEffect(() => void (document.title = (task?.title && shownName(task.title)) || 'Task'), [task?.title])
+  return task?.id === id ? <TaskDetail key={id} task={task} onClose={() => window.close()} onOpen={elsewhere} /> : null
+}
+
+/** A goal is drawn by the page Goals opens it in, its countdown and road; anything else here by its own (ItemDetail). */
+const itemPage = (item: ItemFull, onOpen: (type: string, id: string) => void, place: { top?: React.ReactNode; back?: React.ReactNode }): React.JSX.Element =>
+  item.tier === 'goal' ? <GoalDetail key={item.id} item={item} top={place.top} /> : <ItemDetail key={item.id} item={item} onOpen={onOpen} {...place} />
+
+/** A gem, page, question, goal or card by itself: its window's page, or (`pane`) beside a list that does not hold it (CaptureWindow). */
 export function ItemWindow({ id, pane }: { id: string; pane?: InPane }): React.JSX.Element | null {
   const [item, setItem] = useState<ItemFull | null>(null)
   // Read again on any change, so a gloss or a question added shows here too.
@@ -317,8 +336,8 @@ export function ItemWindow({ id, pane }: { id: string; pane?: InPane }): React.J
   useEffect(() => void (!pane && (document.title = (!item?.private && item?.title && shownName(item.title)) || 'Note')), [item?.title, item?.private]) // eslint-disable-line react-hooks/exhaustive-deps
   if (pane) return item?.id === id ? (
     <Apart type={item.tier} id={id} title={item.title} hidden={!!item.private} onBack={() => haligtree.item(id).then((fresh) => fresh && setItem(fresh))}>
-      <ItemDetail key={id} item={item} onOpen={pane.onOpen} top={pane.top} />
+      {itemPage(item, pane.onOpen, { top: pane.top })}
     </Apart>
   ) : <NoteWaiting />
-  return item ? <ItemDetail key={id} item={item} onOpen={elsewhere} back={<OpenHere />} /> : null
+  return item ? itemPage(item, elsewhere, { back: <OpenHere /> }) : null
 }

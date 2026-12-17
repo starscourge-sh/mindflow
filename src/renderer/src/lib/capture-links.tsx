@@ -13,7 +13,7 @@ import { binFlight, leaveRoom, lift, liftNow, type Flight, type Home } from '@/l
 import { expectBack } from '@/lib/room'
 import { readTags, setLinkKinds, showHeading, type LinkKind, type NoteSuggestion } from '@/extensions/note-link'
 import { CAPTURE_TYPES, signOf } from '@/components/capture-kinds/capture-kind-picker'
-import { openApart } from '@/lib/apart'
+import { openApart, smallHolds } from '@/lib/apart'
 import { canSplit, openAside, openNewTab, takeClick } from '@/lib/split'
 import { headingsIn } from '@/components/toc/headings'
 import { linesIn } from '../../../main/blocks'
@@ -340,7 +340,8 @@ setLinkKinds({
   aside: (link) => {
     if (canSplit()) return false
     const [type, id] = link.includes(':') ? [link.slice(0, link.indexOf(':')), link.slice(link.indexOf(':') + 1)] : ['capture', link]
-    if (['task', 'person', 'character', 'work', 'tag', 'event', 'day', 'pdf', 'web'].includes(type)) return false
+    // Only what a window of its own can hold (lib/apart.tsx): a task, a File, a Source and the rest open in a new tab.
+    if (type === 'task' || !smallHolds(type)) return false
     // A bare id opens what a click on it opens (keptAs): a gem's own id, the gem.
     if (type === 'capture') void keptAs(id).then((to) => openApart(to.type, to.id))
     else openApart(type, id)

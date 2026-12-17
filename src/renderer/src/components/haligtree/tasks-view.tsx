@@ -30,6 +30,7 @@ import { addressesIn } from '../../../../main/task-links'
 import { orderNumbers } from '../../../../main/task-order'
 import { realNotes } from '../../../../main/task-notes'
 import { typeSaid } from '@/lib/capture-links'
+import { Apart } from '@/lib/apart'
 import { call, focusToolsShown, useFocusTools, splitTags, unloaded, useLastAsked, useLive, haligtree, when, whenInLine, type Focus, type Made, type Session, type Settings, type Subtask, type Task, type TaskFull } from '@/lib/haligtree'
 import { useOpened } from '@/lib/nav'
 import { binItem, moveToBin, useCameBack } from '@/lib/to-bin'
@@ -2874,7 +2875,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
         )}
         {mode === 'today' && !example && <TomorrowBox className="list-edge mt-6 mb-10" />}
       </Page>
-      {coming && coming !== open?.id && !matrixed ? <NoteComing id={coming} title={tasks.find((one) => one.id === coming)?.title} /> : open && <ShowInListContext.Provider value={showOpen}><TaskDetail top={<ReadsIn apart reading={reading && !example} className="contents" data-apart="stepper"><Stepper at={shown.findIndex((one) => one.id === open.id)} total={shown.length} onStep={(to) => pick(shown[to].id)} /></ReadsIn>} key={open.id} task={open} onClose={() => setOpen(null)} onOpen={onOpen} /></ShowInListContext.Provider>}
+      {coming && coming !== open?.id && !matrixed ? <NoteComing id={coming} title={tasks.find((one) => one.id === coming)?.title} /> : open && <ShowInListContext.Provider value={showOpen}><Apart type="task" id={open.id} title={open.title} onBack={() => haligtree.task(open.id).then((fresh) => fresh && setOpen(fresh))}><TaskDetail top={<ReadsIn apart reading={reading && !example} className="contents" data-apart="stepper"><Stepper at={shown.findIndex((one) => one.id === open.id)} total={shown.length} onStep={(to) => pick(shown[to].id)} /></ReadsIn>} key={open.id} task={open} onClose={() => setOpen(null)} onOpen={onOpen} /></Apart></ShowInListContext.Provider>}
     </ReadsIn>
   )
 }
@@ -3195,7 +3196,8 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
       <div data-grow className="flex min-h-0 min-w-0 flex-1 flex-col pt-6 @[40rem]/page:overflow-y-auto">
         {/* Where it sits in the list, and on the right the ✕ that puts it away, as a split pane has. */}
         {/* Its “…”: the very menu its row's right-click opens (taskMenu, in islands), beside the ✕ as a project's head has it. */}
-        <div className="-mt-3 mb-1 flex items-center px-3 @[40rem]/page:px-[4.25rem]">{top}
+        {/* data-note-head: in a window of its own its "…" and ✕ stay pressable under the strip that holds the window (note-window.tsx). */}
+        <div data-note-head className="-mt-3 mb-1 flex items-center px-3 @[40rem]/page:px-[4.25rem]">{top}
           <RowMenu items={() => taskMenu(task, { now, closed: onClose })}>
             <span className="ml-auto flex">
               <Tip label="More">

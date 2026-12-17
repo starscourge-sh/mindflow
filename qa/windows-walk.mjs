@@ -17,6 +17,8 @@
 //   the side left glides out to the whole page, no room left standing empty (the owner, 13 Dec).
 //   A sticker carried from the note on one side to the note on the other lands there and leaves the first; ⌘Z takes
 //   the whole move back; with ⌥ held it is copied, the first staying (the owner, 16 Dec).
+//   A goal opened "in a new window" and in a small one from its card's right-click, and a task in a new window from its
+//   row's: each window shows its own page (the owner, 17 Dec).
 // Everything set up through the screen (tests-set-up-like-a-person); each seam is named where it is used. Each window
 // that is not the main one is pictured into QA_SHOTS (the 2-second frames show only the main window).
 //   qa/run-one.sh out-x windows-walk
@@ -595,6 +597,52 @@ try {
     const hadNote = await open()
     await fileClose(); await h.waitForTimeout(1200)
     check('…and opened from its list, ⌘W puts away the note and the tab is the list again', hadNote && !(await open()) && (await tabs()).length === listed.length && (await tabs()).at(-1) === 'Gems', JSON.stringify({ hadNote, listed, now: await tabs() }))
+  }
+
+  // An everyday user opens a goal and a task in windows of their own, from their own row's right-click: each window
+  // shows its own page, the goal its days and road and the task its name, never a blank note with the goal's log as
+  // "My thoughts", never "This note was deleted" (the owner, 17 Dec: "not sure why i can open a goal in a small window
+  // and have it just be notes...?").
+  {
+    const openIn = async (row, small) => {
+      await mainUp(); await h.keyboard.press('Escape')
+      await row.scrollIntoViewIfNeeded(); await row.click({ button: 'right' }); await wait(600)
+      await h.locator('[role="menuitem"]', { hasText: 'Open in' }).first().hover(); await wait(700)
+      const item = h.locator('[role="menuitem"]', { hasText: 'Open in a new window' }).first()
+      await (small ? item.locator('[data-open-small]') : item).click(); await wait(1500)
+    }
+    const pageOf = (win) => win.evaluate(() => ({
+      goal: !!document.querySelector('[data-goal-body]') && !!document.querySelector('[data-goal-name]'),
+      gone: !!document.querySelector('[data-note-gone]'),
+      // Its name may sit in a field, whose words innerText leaves out.
+      text: [document.body.innerText, ...[...document.querySelectorAll('input, textarea')].map((one) => one.value)].join(' ').replace(/\s+/g, ' ')
+    }))
+    await c.go('goals'); await wait(1200)
+    const card = h.locator('[data-pane-front] [data-need-card]').first()
+    const goalId = await card.getAttribute('data-need-card').catch(() => null)
+    const goalName = (await v('item', goalId).catch(() => null))?.title ?? ''
+    for (const small of [false, true]) {
+      await openIn(card, small)
+      const win = await windowOf((url) => url.searchParams.get(small ? 'small' : 'note') === `goal:${goalId}`)
+      await win?.waitForSelector('[data-goal-body]', { timeout: 8000 }).catch(() => {})
+      const got = win ? await pageOf(win) : null
+      check(`a goal opened in ${small ? 'a small window (the “Small” chip)' : 'a new window'} from its card's right-click shows its own page: its name, its day, its road`,
+        !!got && got.goal && !got.gone && !!goalName && got.text.includes(goalName.slice(0, 20)) && /day|For |Started/.test(got.text), JSON.stringify({ goalId, goalName, got: got && { ...got, text: got.text.slice(0, 300) } }))
+      await shot(win ?? h, small ? 'goal-small-window' : 'goal-window')
+      await win?.close().catch(() => {}); await wait(800)
+    }
+    await c.go('today'); await wait(1200)
+    const taskRow = h.locator('[data-pane-front] [data-task-row][data-id]').first()
+    const taskId = await taskRow.getAttribute('data-id').catch(() => null)
+    const taskName = ((await today()).find((one) => one.id === taskId)?.title ?? '').replace(/\s#\S+/g, '').trim()
+    await openIn(taskRow, false)
+    const taskWin = await windowOf((url) => url.searchParams.get('note') === `task:${taskId}`)
+    await taskWin?.waitForSelector('[data-task-page-more]', { timeout: 8000 }).catch(() => {})
+    const task = taskWin ? await pageOf(taskWin) : null
+    check('a task opened in a new window from its row\'s right-click shows the task, never "This note was deleted"',
+      !!task && !task.gone && !task.text.includes('This note was deleted') && !!taskName && task.text.includes(taskName.slice(0, 20)), JSON.stringify({ taskId, taskName, task: task && { ...task, text: task.text.slice(0, 300) } }))
+    await shot(taskWin ?? h, 'task-window')
+    await taskWin?.close().catch(() => {}); await wait(800)
   }
 
   check('no page errors along the way', c.errors.filter((one) => one.includes('PAGEERROR')).length === 0, c.errors.join(' | ').slice(0, 300))

@@ -116,6 +116,9 @@ const holderOf = (id: string): HTMLElement | null => {
  * takes the place.
  */
 export function openApart(type: string, id: string): void {
+  // A window of its own holds only what quick capture's page can (SMALL_KINDS): a File, a Source, a person, a tag, a
+  // day or an event read as an empty or "deleted" note there, so it opens in the main window, as a PDF or a web page does.
+  if (!smallHolds(type)) return void (chime('open'), window.api.openInHome(type, id))
   const page = holderOf(id)
   const row = pressed && Date.now() - pressed.at < 2000 && pressed.el.isConnected ? pressed.el : null
   const from = (page ?? row)?.getBoundingClientRect()

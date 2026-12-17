@@ -3,10 +3,12 @@ import { readNow } from '@/lib/early-read'
 import { useLive, haligtree, type ItemFull, type TaskFull } from '@/lib/haligtree'
 import { TaskDetail } from './tasks-view'
 import { ItemDetail } from './items-view'
+import { GoalDetail } from './goals-view'
 
 /**
- * A task, gem or article, open in the prompt itself: the same page the main
- * window shows, so reading or changing one never means switching apps.
+ * A task, goal, gem, article or question, open in the prompt or a small window: the same page the main window
+ * shows for its kind (a goal its countdown and road, never a plain note), so reading or changing one never means
+ * switching apps.
  */
 export function Reader({ type, id, onOpen, onClose }: {
   type: string
@@ -30,5 +32,6 @@ export function Reader({ type, id, onOpen, onClose }: {
   // the next loads, and showing it under the new key opened the wrong note,
   // with its edits going to the wrong place.
   if (type === 'task') return task?.id === id ? <TaskDetail key={id} task={task} onClose={onClose} onOpen={onOpen} /> : null
-  return item?.id === id ? <ItemDetail key={id} item={item} onOpen={onOpen} /> : null
+  if (item?.id !== id) return null
+  return item.tier === 'goal' ? <GoalDetail key={id} item={item} /> : <ItemDetail key={id} item={item} onOpen={onOpen} />
 }

@@ -4011,8 +4011,9 @@ export function Home(): React.JSX.Element {
             className={`flex min-h-0 overflow-hidden rounded-xl border bg-background ${cramped ? 'absolute inset-y-0 right-0 z-20 w-72 shadow-(--mf-panel-shadow)' : 'w-72 shrink-0'}`}
           >
             <RecentPanel className="flex-1" until={recent.until ?? undefined} onClose={() => setRecentState(null)}
-              // Beside a week's page, a note opens in its own window so the page stays.
-              onOpen={(type, id) => (view.id === 'weekpage' && type !== 'task' ? openApart(type, id) : open(type, id))} />
+              // Beside a week's page, a note opens in its own window so the page stays. A task or a goal opens on its
+              // own page here, where its list is, as a click on it anywhere does.
+              onOpen={(type, id) => (view.id === 'weekpage' && type !== 'task' && type !== 'goal' ? openApart(type, id) : open(type, id))} />
           </motion.div>
         )}
       </AnimatePresence>

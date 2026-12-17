@@ -15,6 +15,7 @@ import { menuIcon } from '@/components/ui/menu-icon'
 
 import { EASE, still } from '@/lib/motion'
 import { chime, stamp } from '@/lib/sound'
+import { Apart } from '@/lib/apart'
 import { unloaded, useLastAsked, useLive, haligtree, type Gloss, type GoalTrail, type Item, type ItemFull, type Settings } from '@/lib/haligtree'
 import { exampleGoals } from '@/lib/examples'
 import { Example } from './example'
@@ -898,8 +899,9 @@ export function GoalsView({ focus, onOpen }: { focus?: string; onOpen?: (type: s
           </Empty>
         )}
       </Page>
-      {coming && coming !== open?.id ? <NoteComing id={coming} title={all.find((one) => one.id === coming)?.title} /> : open && <GoalDetail key={open.id} item={open}
-        top={<ReadsIn apart reading={unloaded(all)} className="contents" data-apart="stepper"><Stepper at={stepped.findIndex((one) => one.id === open.id)} total={stepped.length} onStep={(to) => pick(stepped[to].id)} /></ReadsIn>} />}
+      {/* In a window of its own, its place here says so (Apart), never a second copy to write in under that window. */}
+      {coming && coming !== open?.id ? <NoteComing id={coming} title={all.find((one) => one.id === coming)?.title} /> : open && <Apart type="goal" id={open.id} title={open.title} hidden={!!open.private} onBack={() => haligtree.item(open.id).then((fresh) => fresh && setOpen(fresh))}><GoalDetail key={open.id} item={open}
+        top={<ReadsIn apart reading={unloaded(all)} className="contents" data-apart="stepper"><Stepper at={stepped.findIndex((one) => one.id === open.id)} total={stepped.length} onStep={(to) => pick(stepped[to].id)} /></ReadsIn>} /></Apart>}
     </ReadsIn>
   )
 }
@@ -997,7 +999,8 @@ export function GoalDetail({ item, top }: { item: ItemFull; top?: React.ReactNod
           (main.css), so the progress log's last words scroll clear of it (R1, 13 Dec: the switch sat on "Starter fed…"). */}
       <div data-grow className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto pt-3">
         {/* Where it sits in the list, and on the right its "…", as a task's page has its ✕ there. */}
-        <div className="page-column flex min-h-7 w-full items-center gap-2 px-5 @[44rem]/note:px-8">
+        {/* data-note-head: in a window of its own its "…" stays pressable under the strip that holds the window (note-window.tsx). */}
+        <div data-note-head className="page-column flex min-h-7 w-full items-center gap-2 px-5 @[44rem]/note:px-8">
           {top ?? <span />}
           <span className="ml-auto"><MenuButton small items={pageMenu(item)} /></span>
         </div>

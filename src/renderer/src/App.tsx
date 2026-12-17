@@ -158,7 +158,7 @@ import { ArrowUpDown, Layers2 } from 'lucide-react'
 import { CollectChip } from '@/components/haligtree/collect-pill'
 import { collectingNow, collectLine } from '@/lib/collect'
 import { clearRoom } from '@/lib/clear-room'
-import { Apart } from '@/lib/apart'
+import { Apart, smallHolds } from '@/lib/apart'
 
 /**
  * A small window (main/small-window.ts): this same page in a window of its own that holds one note, saved as it is
@@ -1144,10 +1144,10 @@ export default function App(): React.JSX.Element {
     if (type === 'capture') return openCapture(id, travelling)
     // A day's page lives in the main window.
     if (type === 'day') return void (chime('day'), window.api.openInHome('day', id))
-    // An event lives on the Calendar, in the main window.
-    if (type === 'event') return void (chime('open'), window.api.openInHome('event', id))
-    // A PDF opens in the reader, in the main window, and a highlight found in it at its page (item 114).
-    if (type === 'pdf' || type === 'web' || type === 'highlight') return void (chime('open'), window.api.openInHome(type, id))
+    // The Reader here holds a task, a goal, a gem, a page or a question (lib/apart.tsx SMALL_KINDS). The rest lives in
+    // the main window: an event on the Calendar, a PDF in the reader and a highlight at its page (item 114), a File, a
+    // Source, a person, a tag. Read here they were an empty note.
+    if (!smallHolds(type)) return void (chime('open'), window.api.openInHome(type, id))
     if (!travelling) cameBy.current = 0
     if (!latestEditing.current && editorRef.current) putDraft(editorRef.current.getJSON())
     // A gem, article or task is a step in the box's history too: ⌘[ comes back.

@@ -1091,7 +1091,8 @@ const itemOpens = (item: Item): (MenuItem | { label: string; items: MenuItem[] }
   // A Word kept as a gem is one word and its meaning, as in the Inbox: nothing to read through or queue up.
   item.kind !== 'word' && { label: 'Read', hint: 'Read it through, its links open in place', run: () => openRead(`${item.tier}:${item.id}`) },
   ...openItems(item.tier, item.id, true),
-  { label: 'Stick on the desktop', run: () => stickOnDesktop('nugget', item.id) },
+  // A goal sticks as its own card, with its countdown, not as a gem's.
+  { label: 'Stick on the desktop', run: () => stickOnDesktop(item.tier === 'goal' ? 'goal' : 'nugget', item.id) },
   item.kind !== 'word' && queueMenu(item.id)
 ]
 
