@@ -369,7 +369,19 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
     // fades in where it stands, set there first with no glide from wherever it last was.
     const inside = at != null && at === hovered && under != null && under > at && under < at + node.nodeSize
     const top = inside ? view.coordsAtPos(under!).top : dom.getBoundingClientRect().top
-    const level = `0 ${Math.round(top - hostBox.top + 0.2 * em)}px`
+    // Never over a note's words already in the margin: a long note runs on down beside the lines under its own, and a
+    // note in the look's column is wider than its line (pic-bar's pointer walk, 18 Dec: the cue drawn on "Margin words").
+    const from = top + 0.2 * em
+    const to = from + (cue.offsetHeight || 1.4 * em)
+    const onNote = [...view.dom.querySelectorAll<HTMLElement>(".mf-margin-note .mf-margin-text")].some((one) => {
+      const r = one.getBoundingClientRect()
+      return r.height > 0 && r.top < to && r.bottom > from && r.left < col.left + col.width && r.right > col.left
+    })
+    if (onNote) {
+      cue.hidden = true
+      return
+    }
+    const level = `0 ${Math.round(from - hostBox.top)}px`
     if (cue.hidden) {
       cue.style.transition = "none"
       cue.style.translate = level
@@ -378,7 +390,16 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
     } else cue.style.translate = level
     cue.hidden = false
   }
+  // Where the pointer last stood: a page scrolled under a pointer at rest moves the lines past it with no move of the
+  // pointer, and the cue stood on at the old line, 1,200px from the one now under it (pic-bar's pointer walk, 18 Dec).
+  let pointer: { x: number; y: number } | null = null
+  const scrolled = (): void => {
+    if (!pointer || hovered == null) return
+    const at = document.elementFromPoint(pointer.x, pointer.y)
+    move({ clientX: pointer.x, clientY: pointer.y, target: at, button: 0 } as unknown as MouseEvent)
+  }
   const move = (event: MouseEvent): void => {
+    pointer = { x: event.clientX, y: event.clientY }
     const found = inMargin(view, event)
     // Still in the margin, between two lines or beside a block that takes no note (a table, a formula): it stays by the
     // last line, and goes only when the pointer leaves the margin. It went out in every gap and came back at the next
@@ -411,11 +432,13 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
     host.addEventListener("mousemove", move)
     host.addEventListener("mouseleave", leave)
     host.addEventListener("mousedown", press)
+    window.addEventListener("scroll", scrolled, { capture: true, passive: true })
   }
   const unbind = (): void => {
     bound?.removeEventListener("mousemove", move)
     bound?.removeEventListener("mouseleave", leave)
     bound?.removeEventListener("mousedown", press)
+    window.removeEventListener("scroll", scrolled, true)
     bound = null
   }
   return { place, destroy: () => (unbind(), cue.remove()) }

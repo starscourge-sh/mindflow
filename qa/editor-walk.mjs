@@ -744,7 +744,7 @@ try {
   // one, it stays out of the Bin, as the other note still has it.
   const srcOf = () => h.evaluate((sel) => { let src = null; document.querySelector(sel).editor.state.doc.descendants((node) => void (node.type.name === 'image' && (src ??= node.attrs.src))); return src }, sel)
   const inBin = async (src) => ((await v('bin:list')) ?? []).some((one) => one.type === 'media' && one.id === src)
-  const said = () => h.evaluate(() => [...document.querySelectorAll('[data-sonner-toast]')].map((one) => one.textContent.trim()).join(' | '))
+  const said = () => h.evaluate(() => [...document.querySelectorAll('[data-toast]')].map((one) => one.textContent.trim()).join(' | '))
   const removeIt = async () => { await rightClickPicture(); await h.locator('.tiptap-block-menu[data-state="open"] [data-remove-from-note]').first().click(); await wait(1200) }
   const bustSrc = await srcOf()
   await removeIt()
@@ -969,6 +969,15 @@ try {
   check('margin: ⌥⌘M opens the note beside its line in the room by the column: level with the line (within 4px), over no grip, the page moving by 0 or gliding',
     open.note && !open.card && !!open.text && Math.abs(open.text.top - line.top) <= 4 && open.text.right <= line.left && !open.grips.some((g) => meets(g, open.text)) && step <= 40 && Math.abs(line.left - before.left) <= 1 && !open.look,
     JSON.stringify({ text: open.text, line, grips: open.grips, step, moved: line.left - before.left, look: open.look, card: open.card }))
+  // Its words keep clear of the line's + and grip: they were drawn touching the note's last word, “A note in the
+  // margin[+ ⠿] 2”, squeezed between the note and the line number (17 Dec frames).
+  const gripRoom = await h.evaluate((sel) => {
+    const ed = document.querySelector(sel); const content = ed.parentElement
+    const r = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.right)] }
+    return { content: r(content), words: Math.round(ed.getBoundingClientRect().left + parseFloat(getComputedStyle(ed).paddingLeft)), lines: r(content.closest('.haligtree-editor-wrapper')?.querySelector('.mf-lines')), handle: r([...document.querySelectorAll('.tiptap-drag-handle')].find((one) => one.getBoundingClientRect().width)), note: r(ed.querySelector('[data-margin-note] .mf-margin-text')), extra: getComputedStyle(ed).getPropertyValue('--mf-lines-extra') }
+  }, sel)
+  const clear = open.grips.length ? Math.min(...open.grips.map((g) => g.left)) - (open.text?.right ?? 0) : null
+  check('margin: a note open beside its line keeps 8px or more clear of the line\'s + and grip', clear !== null && clear >= 8, JSON.stringify({ clear, room: gripRoom }))
   // Written, then ⌘Z twice from inside it: the words go, then the note.
   await h.locator(`${sel} [data-margin-note] .mf-margin-text`).click(); await wait(150)
   await type('pencil'); await wait(200)
@@ -1122,12 +1131,12 @@ try {
   // read the line from before it.
   const caretLine = () => h.evaluate((sel) => { const ed = document.querySelector(sel).editor; return ed.state.selection.$from.parent.textContent }, sel)
   const startedOn = await caretLine()
-  await h.keyboard.press('ArrowUp'); await wait(80); const upOn = await caretLine(); await h.keyboard.press('Meta+ArrowLeft'); await wait(80); await h.keyboard.press('Enter'); await wait(400)
+  await h.keyboard.press('ArrowUp'); await wait(80); const upOn = await caretLine(); await h.keyboard.press('Meta+ArrowLeft'); await wait(80); const homeAt = await h.evaluate((sel) => { const s = document.querySelector(sel).editor.state.selection; return [s.$from.parent.textContent, s.$from.parentOffset, s.from] }, sel); await h.keyboard.press('Enter'); await wait(400)
   const pushed = await pages()
   await shot('margin-join-3-cut-and-pushed')
   check('margin: ↵ inside a noted line leaves the note with the first half alone; ↵ at the very start of a noted line takes the note down with its words',
     cut.map((one) => one.join('=')).join('|') === 'Margin walk=|First thought.=from Seneca\ncheck the date|Second thought.=|After them.=' && pushed.map((one) => one.join('=')).join('|') === 'Margin walk=|=|First thought.=from Seneca\ncheck the date|Second thought.=|After them.=',
-    JSON.stringify({ startedOn, upOn, cut, pushed }))
+    JSON.stringify({ startedOn, upOn, homeAt, cut, pushed }))
 
   // A list: the pointer beside its third item says a note can be written there, and a click writes it for that item,
   // level with it in the margin's one column. A list took one note, drawn beside its first item wherever it was clicked.

@@ -872,6 +872,7 @@ try {
     return { title: title?.value ?? null, readOnly: title?.readOnly ?? null, icon: words?.querySelector('.tiptap-callout-icon')?.textContent ?? null, canvas: !!words?.querySelector('.tiptap-excalidraw-canvas'), drawing: !!words?.querySelector('.tiptap-excalidraw') }
   })
   const lockBefore = await lockBlocks()
+  const lockPage = await h.evaluate(() => { const eds = [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor')].filter((one) => one.checkVisibility()); const ed = eds.at(-1); return { editors: eds.length, focus: document.activeElement?.className?.toString().slice(0, 60), tail: ed ? [...ed.children].slice(-4).map((one) => `${one.tagName}.${one.className.toString().slice(0, 30)}:${one.textContent.slice(0, 40)}`) : null } })
   const command = async (name) => {
     await h.keyboard.press('Meta+k'); await wait(500); await h.keyboard.type(name); await wait(900)
     const row = h.locator('div[aria-label="Search"] button', { hasText: name }).first()
@@ -891,7 +892,7 @@ try {
   const unlocked = await lockBlocks()
   check('Everyday user: a note locked from ⌘K keeps its callout title, icon and drawing as they are (no typing, no icon picker, no canvas); unlocked, the title types again',
     lockBefore.title === 'Heads up' && lockBefore.drawing && locked.title === 'Heads up' && locked.readOnly === true && !pickerOpen && !locked.canvas && unlocked.title === 'Heads up again' && unlocked.readOnly === false,
-    JSON.stringify({ lockBefore, locked, pickerOpen, unlocked }))
+    JSON.stringify({ lockPage, lockBefore, locked, pickerOpen, unlocked }))
   check('no page errors', errors.length === 0, errors.join(' | ').slice(0, 300))
 } finally {
   await c.close()
