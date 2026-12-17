@@ -325,6 +325,10 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
   // on, not back beside the first line: the pointer drifting off the column and on again sent it up the page and down
   // again (the owner, 16 Dec: "why is it snapping in and out as i move my cursor down or up").
   let last: number | null = null
+  // The place in the words level with the pointer: the cue stands beside that line of the block, not the block's
+  // first line. Beside a three-line quote it stood at the quote's top, 40 to 60px over the pointer, then hopped to the
+  // next block's top, so it ran away from the pointer (the owner, 18 Dec, rec.mov).
+  let under: number | null = null
   let bound: HTMLElement | null = null
   /** A line a note can still be asked for beside. */
   const takes = (pos: number): boolean => {
@@ -363,7 +367,9 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
     cue.style.textAlign = col.free ? "right" : ""
     // Its level is a glide (page-looks.css): from line to line it moves with the pointer, never jumps. Shown afresh it
     // fades in where it stands, set there first with no glide from wherever it last was.
-    const level = `0 ${Math.round(dom.getBoundingClientRect().top - hostBox.top + 0.2 * em)}px`
+    const inside = at != null && at === hovered && under != null && under > at && under < at + node.nodeSize
+    const top = inside ? view.coordsAtPos(under!).top : dom.getBoundingClientRect().top
+    const level = `0 ${Math.round(top - hostBox.top + 0.2 * em)}px`
     if (cue.hidden) {
       cue.style.transition = "none"
       cue.style.translate = level
@@ -379,8 +385,13 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
     // line, so the pointer moving down the margin made it blink (the owner, 17 Dec: "the heck is happening here?").
     if (!found && hovered != null && stillInMargin(view, event)) return
     const to = found ? found.pos : null
-    if (to === hovered) return
+    const style = getComputedStyle(view.dom)
+    const words = view.dom.getBoundingClientRect().left + parseFloat(style.paddingLeft)
+    const line = to == null ? null : (view.posAtCoords({ left: words + 2, top: event.clientY })?.pos ?? null)
+    const lineTop = line == null ? null : Math.round(view.coordsAtPos(line).top)
+    if (to === hovered && (line == null || lineTop === (under == null ? null : Math.round(view.coordsAtPos(under).top)))) return
     hovered = to
+    under = line
     if (to != null) last = to
     place()
   }

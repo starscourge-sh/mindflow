@@ -865,7 +865,7 @@ try {
     }, sel)
     check('margin: beside the first item of a list with a note, no "Click to write a note" is drawn over the list\'s note', !!first && listed.note && (!listed.cue || !listed.meets), JSON.stringify(listed))
   }
-  await h.evaluate(([sel, content]) => document.querySelector(sel).editor.commands.setContent({ type: 'doc', content }), [sel, [p('Margin walk'), p('The line with a note.'), p('After it.')]])
+  await h.evaluate(([sel, content]) => document.querySelector(sel).editor.commands.setContent({ type: 'doc', content }), [sel, [p('Margin walk'), p('The line with a note.'), p('After it.'), p('A long thought that runs on. '.repeat(14).trim())]])
   await wait(400)
   const lineOf = (words) => h.evaluate(([sel, words]) => { const one = [...document.querySelector(sel).children].find((el) => el.textContent === words); const r = one.getBoundingClientRect(); return { left: Math.round(r.left), top: Math.round(r.top), height: Math.round(r.height), right: Math.round(r.right) } }, [sel, words])
   const marginRead = () => h.evaluate((sel) => {
@@ -903,10 +903,20 @@ try {
   const cueSeen = await h.evaluate(() => window.__cueSeen)
   const cueEnd = (await marginRead()).cue
   const onTheWay = cueSeen.filter((one) => one.top > before.top + 4 && one.top < after.top - 4).length
-  check('margin: the pointer moved down to the next line, "Click to write a note" glides there, never hidden or faded on the way',
+  check('margin: the pointer moved down to the next line, the cue glides there, never hidden or faded on the way',
     !!cueEnd && Math.abs(cueEnd.top - after.top) <= 6 && cueSeen.length >= 20 && onTheWay >= 1 && cueSeen.every((one) => !one.hidden && !one.faint),
     JSON.stringify({ from: before.top, to: after.top, end: cueEnd?.top ?? null, onTheWay, hidden: cueSeen.filter((one) => one.hidden).length, faint: cueSeen.filter((one) => one.faint).length, tops: [...new Set(cueSeen.map((one) => one.top))].slice(0, 12) }))
-  await h.mouse.move(before.left - 140, before.top + before.height / 2); await wait(500)
+  // Beside the third line of a long block the words stand by that line, level with the pointer, not at the block's
+  // top: there they stood 40 to 60px over the pointer and hopped block to block, running away (the owner, 18 Dec).
+  const long = await lineOf('A long thought that runs on. '.repeat(14).trim())
+  const thirdY = long.top + Math.min(long.height - 10, 70)
+  await h.mouse.move(long.left - 140, after.top + after.height / 2); await wait(200)
+  await h.mouse.move(long.left - 140, thirdY, { steps: 6 }); await wait(700)
+  const byLine = (await marginRead()).cue
+  check('margin: beside the third line of a long block the cue stands level with the pointer, not at the block\'s top',
+    long.height > 60 && !!byLine && Math.abs((byLine.top + byLine.bottom) / 2 - thirdY) <= 22 && byLine.top > long.top + 20,
+    JSON.stringify({ long, thirdY, cue: byLine }))
+  await h.mouse.move(before.left - 140, before.top + before.height / 2, { steps: 6 }); await wait(500)
   // Clicked there, left empty, Esc: nothing stays, nothing over the title, the page where it was.
   await h.mouse.click(before.left - 140, before.top + before.height / 2); await wait(400)
   const clicked = await marginRead()
@@ -1083,12 +1093,14 @@ try {
   const cut = await pages()
   // At a person's pace: ↑ is the browser's own move, read back a moment later; ⌘← pressed in the same millisecond
   // read the line from before it.
-  await h.keyboard.press('ArrowUp'); await wait(80); await h.keyboard.press('Meta+ArrowLeft'); await wait(80); await h.keyboard.press('Enter'); await wait(400)
+  const caretLine = () => h.evaluate((sel) => { const ed = document.querySelector(sel).editor; return ed.state.selection.$from.parent.textContent }, sel)
+  const startedOn = await caretLine()
+  await h.keyboard.press('ArrowUp'); await wait(80); const upOn = await caretLine(); await h.keyboard.press('Meta+ArrowLeft'); await wait(80); await h.keyboard.press('Enter'); await wait(400)
   const pushed = await pages()
   await shot('margin-join-3-cut-and-pushed')
   check('margin: ↵ inside a noted line leaves the note with the first half alone; ↵ at the very start of a noted line takes the note down with its words',
     cut.map((one) => one.join('=')).join('|') === 'Margin walk=|First thought.=from Seneca\ncheck the date|Second thought.=|After them.=' && pushed.map((one) => one.join('=')).join('|') === 'Margin walk=|=|First thought.=from Seneca\ncheck the date|Second thought.=|After them.=',
-    JSON.stringify({ cut, pushed }))
+    JSON.stringify({ startedOn, upOn, cut, pushed }))
 
   // A list: the pointer beside its third item says a note can be written there, and a click writes it for that item,
   // level with it in the margin's one column. A list took one note, drawn beside its first item wherever it was clicked.
