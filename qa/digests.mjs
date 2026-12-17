@@ -836,7 +836,7 @@ try {
     void frames(`${period}-turn`, 3600)
     console.log(`${period} turn jumps:`, JSON.stringify(jumpsIn(await turnJumps).slice(0, 8)))
     // Then on through every page with →, each read once its pieces have set down.
-    // (Never back with ←: the last page holds the note to write, where ← moves the caret.)
+    // (→ past the end of the note to future you's empty field goes on, to the ticket: the last page.)
     await wait(3400)
     for (let i = 0; i < 24; i++) {
       const at = await readPage()
@@ -918,6 +918,8 @@ try {
     // weeks digest then a pin would appear"). Read once all is still: the pin's tip on the line at that day's mark, the
     // day a Sunday to come, and the plane come to rest with its nose just short of it.
     if (period === 'week') {
+      // Back one page from the ticket to the note, as a person would with ←.
+      await h.keyboard.press('ArrowLeft'); await wait(3400)
       const field = h.locator('[data-letter-field]')
       const writing = (await field.count()) === 1
       if (writing) {

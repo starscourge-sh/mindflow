@@ -248,7 +248,7 @@ try {
   const quotes = await until(async () => (await c.v('folders')).find((one) => one.name === 'Quotes to keep'))
   check('one step makes a Gems folder and keeps the gem in it', await until(async () => quotes?.side === 'gems' && (await c.v('folders:of', 'nuggets'))[gem] === quotes.id), JSON.stringify(quotes ?? null))
   check('kept there, the gem leaves Gems\' loose list', await until(async () => (await h.locator(`[data-page="nuggets"] button[data-row][data-id="${gem}"]`).count()) === 0))
-  check('and its folder stands on Gems (its rows, or the sidebar\'s tree of Gems)', await until(async () => (await h.locator(`[data-page="nuggets"] [data-folder-open="${quotes?.id}"], aside [data-side-folder="${quotes?.id}"]`).count()) > 0))
+  check('and its folder stands on Gems (its rows, or the sidebar\'s tree of Gems)', await until(async () => (await h.locator(`[data-page="nuggets"] [data-folder-open="${quotes?.id}"], aside [data-side-folder="${quotes?.id}"], aside [data-folder-open="${quotes?.id}"]`).count()) > 0))
   // A gem kept in a Writing folder from before the two kept theirs apart stays on Gems among the loose ones, naming
   // that folder at the row's right (laid down as an old book has it: no way in makes one now).
   const old = h.locator('[data-page="nuggets"] button[data-row]').first()
@@ -761,7 +761,7 @@ try {
   const side = h.locator('aside [data-side-list]')
   const sideOrder = await side.evaluate((root) => [...root.querySelectorAll('[data-folder-open], button[data-row][data-id]')]
     .filter((el) => !el.closest('[data-folder-page-in]')).map((el) => (el.hasAttribute('data-folder-open') ? 'folder' : 'page'))).catch(() => [])
-  const folderCount = (await c.v('folders')).filter((one) => !one.parent && !one.archived).length
+  const folderCount = (await c.v('folders')).filter((one) => !one.parent && !one.archived && one.side !== 'gems').length
   check('the List leads with Writing\'s folders, every one before any page', folderCount > 0 && sideOrder.slice(0, folderCount).every((one) => one === 'folder') && sideOrder.filter((one) => one === 'folder').length === folderCount, `${folderCount} folders; ${sideOrder.slice(0, folderCount + 2).join(' ')}`)
   check('no row names a folder: a page in one lives inside it', (await side.locator('[data-row-folder]').count()) === 0, String(await side.locator('[data-row-folder]').count()))
   check('no bar over it: no tabs, no search, no ⋯ (the ribbon is the way about)', (await side.locator('[data-list-tabs], [data-side-list-line], [data-list-search]').count()) === 0)
@@ -1130,7 +1130,7 @@ try {
   check('Gems holds no study card of your own words (the red pill is in Review only)', gemNames.length > 0 && !gemNames.some((one) => /Red pill or blue pill|Newton's third law/.test(one)), String(gemNames.length))
   // Petrichor lives in Gems' "Words worth knowing": opened through its folder, as a person finds it there.
   const words = (await c.v('folders')).find((one) => one.name === 'Words worth knowing')
-  await h.locator(`[data-page="nuggets"] [data-folder-open="${words?.id}"], aside [data-side-folder="${words?.id}"]`).first().click().catch(() => undefined); await wait(1000)
+  await h.locator(`[data-page="nuggets"] [data-folder-open="${words?.id}"], aside [data-side-folder="${words?.id}"], aside [data-folder-open="${words?.id}"]`).first().click().catch(() => undefined); await wait(1000)
   const asking = h.locator('[data-page="folders"] button[data-row]', { hasText: 'Petrichor' }).first()
   await asking.click().catch(() => undefined); await wait(900)
   const asked = await h.locator('[data-card-question]').first().innerText().catch(() => '')
@@ -1276,7 +1276,7 @@ try {
     const held = Object.entries(await c.v('folders:of', 'nuggets')).filter(([, folder]) => folder === lines?.id).map(([id]) => id)
     await c.go('nuggets'); await wait(1200)
     // Shown as a row at the page's top when the sidebar's tree is not beside it; beside it, in the sidebar's tree.
-    const linesRow = h.locator(`[data-page="nuggets"] [data-folder-open="${lines?.id}"], aside [data-side-folder="${lines?.id}"]`)
+    const linesRow = h.locator(`[data-page="nuggets"] [data-folder-open="${lines?.id}"], aside [data-side-folder="${lines?.id}"], aside [data-folder-open="${lines?.id}"]`)
     check('Gems shows "Lines from books" as a folder', await until(async () => (await linesRow.count()) > 0))
     const loose = await h.$$eval('[data-page="nuggets"] button[data-row][data-id]', (all) => all.map((one) => one.getAttribute('data-id')))
     check('its six gems are not in Gems\' loose list', held.length === 6 && !held.some((id) => loose.includes(id)), JSON.stringify({ held: held.length, shown: held.filter((id) => loose.includes(id)).length }))

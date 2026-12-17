@@ -1243,7 +1243,12 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
       // Keys typed into a field (a description box, a search) are the field's, never a page turn (the owner, 22 Nov: "i am
       // pressing shift enter but instead creating description box, it iss paginating through the wrapped").
       const field = event.target as HTMLElement | null
-      if (field?.closest?.('input, textarea, [contenteditable="true"], [contenteditable=""]') && event.key !== 'Escape') return
+      // Only → past a field's last letter, or ← before its first, goes on to the page that way: the note to future you is
+      // no longer the last page (the ticket is), and its field, open as the page comes, held → so the keys never got past it.
+      const box = field as HTMLInputElement | HTMLTextAreaElement | null
+      const edge = !!box && typeof box.selectionStart === 'number' && box.selectionStart === box.selectionEnd
+        && ((event.key === 'ArrowRight' && box.selectionEnd === box.value.length) || (event.key === 'ArrowLeft' && box.selectionStart === 0))
+      if (field?.closest?.('input, textarea, [contenteditable="true"], [contenteditable=""]') && event.key !== 'Escape' && !edge) return
       // The pile of photographs, once it has been clicked, goes through its prints before the arrows turn the page.
       if (field?.closest?.(`[data-wrap-own-keys~="${event.key}"]`)) return
       if ((event.key === 'Enter' || event.key === ' ') && (event.target as HTMLElement | null)?.closest?.('button')) return

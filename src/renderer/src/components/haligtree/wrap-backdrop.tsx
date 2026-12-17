@@ -23,7 +23,6 @@ const rgbOf = (hex: string): Rgb => {
 }
 const hexOf = (c: Rgb): string => `#${c.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('')}`
 const mix = (a: Rgb, b: Rgb, k: number): Rgb => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]
-const BROWN: Rgb = [58, 40, 28]
 
 /** A colour as the page computes it ("rgb(…)", "rgba(…)", "color(srgb …)"), or null for one too faint to see. */
 const parse = (said: string): Rgb | null => {
@@ -91,11 +90,12 @@ export function WrapBackdrop({ first, kind, last, span, colour }: { /** The page
   // read as grey and black steel round a cream page.
   const tint: string = colour ?? (chapter ? CHAPTER_TINT[chapter] : PAGES[surface].red)
   const paper = PAGES[surface]
-  // The page's colour in the shade beside it: its own hue, deepened toward the page's brown, never mostly grey.
-  const cloth = mix(rgbOf(tint), BROWN, surface === 'light' ? 0.25 : 0.45)
+  // The page's colour in the shade beside it: its own hue, only darker (mixed toward brown, a green page's light turned
+  // olive), never mostly grey.
+  const cloth = mix(rgbOf(tint), [0, 0, 0], surface === 'light' ? 0.25 : 0.45)
   const sheen = rgbOf(surface === 'light' ? paper.page : paper.quiet)
   const look = lookOf(span)
-  const deep = mix(cloth, BROWN, 0.6)
+  const deep = mix(cloth, [0, 0, 0], 0.55)
   const mid = mix(cloth, sheen, 0.45)
   const drawn = look === 'Grainient'
     ? <Grainient colors={[hexOf(mix(deep, [0, 0, 0], 0.5)), hexOf(deep), hexOf(cloth), hexOf(mid), hexOf(sheen)]} speed={calm ? 0 : 1} clickSwirl={false} intro={false} />
