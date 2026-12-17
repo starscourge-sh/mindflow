@@ -4,6 +4,7 @@ import { NodeViewContent, NodeViewWrapper, type NodeViewProps } from "@tiptap/re
 
 import { EmojiButton } from "@/components/emoji/emoji-button"
 import { cue } from "@/lib/cues"
+import { useEditable } from "@/lib/editable"
 
 import type { BlockColor } from "@/extensions/block-color"
 import { ChevronRight } from "@/components/ui/icons"
@@ -29,6 +30,7 @@ export function CalloutView(props: NodeViewProps): React.JSX.Element {
   const { icon, color, type, title, fold } = props.node.attrs as { icon: string; color: BlockColor; type: string; title: string; fold: string }
   const folded = fold === "-"
   const field = useRef<HTMLTextAreaElement>(null)
+  const editable = useEditable(props.editor)
   // The words as typed, kept here while you type: read back from the node on
   // every keystroke, the caret jumped to the end whenever React caught up late.
   const [draft, setDraft] = useState(title)
@@ -73,7 +75,7 @@ export function CalloutView(props: NodeViewProps): React.JSX.Element {
             className="tiptap-callout-title-text"
             rows={1}
             value={draft}
-            readOnly={!props.editor.isEditable}
+            readOnly={!editable}
             spellCheck
             aria-label="Callout title"
             placeholder="Title"

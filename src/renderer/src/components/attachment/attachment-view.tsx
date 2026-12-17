@@ -18,6 +18,7 @@ import { usePdfCover } from "@/components/pdf/pdf-cover"
 import { PdfSide, usePdfOutline, type RailTab } from "@/components/pdf/pdf-rail"
 import type { PDFDocumentProxy } from "pdfjs-dist"
 import { chime } from "@/lib/sound"
+import { useEditable } from "@/lib/editable"
 import { isNodeSelected } from "@/extensions/selected-nodes"
 import { hasWords, heardOf, isTranscribing, onTranscribing, stopTranscribing, transcribe } from "@/lib/transcribe"
 import { Orb } from "@/components/haligtree/orb"
@@ -162,7 +163,8 @@ function useToolbarShown(props: NodeViewProps): boolean {
     editor: props.editor,
     selector: ({ editor }) => editor.state.selection instanceof NodeSelection,
   })
-  return props.editor.isEditable && props.selected && picked
+  const editable = useEditable(props.editor)
+  return editable && props.selected && picked
 }
 
 /**
@@ -269,12 +271,13 @@ function AudioBlock(props: NodeViewProps): React.JSX.Element {
   const [length, learn] = useLength(props)
   const [playing, setPlaying] = useState(false)
   const listening = useSyncExternalStore(onTranscribing, () => isTranscribing(src))
+  const editable = useEditable(props.editor)
   // Kept with "Transcribe voice notes as you record them" on: its words start as it first shows, once.
   useEffect(() => {
-    if (!props.node.attrs.transcribe || !props.editor.isEditable) return
+    if (!props.node.attrs.transcribe || !editable) return
     props.updateAttributes({ transcribe: false })
     void transcribe(props.editor, src)
-  }, [props.node.attrs.transcribe]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [props.node.attrs.transcribe, editable]) // eslint-disable-line react-hooks/exhaustive-deps
   // ⌘K's "Transcribe the voice notes": each recording on show without its words.
   useEffect(() => {
     const run = (): void => void (props.editor.isEditable && !hasWords(props.editor, src) && transcribe(props.editor, src))
@@ -282,7 +285,7 @@ function AudioBlock(props: NodeViewProps): React.JSX.Element {
     return () => window.removeEventListener("haligtree:transcribe-page", run)
   }, [src]) // eslint-disable-line react-hooks/exhaustive-deps
   const worded = hasWords(props.editor, src)
-  const noWords = !listening && !worded && props.editor.isEditable ? (
+  const noWords = !listening && !worded && editable ? (
     <>
       <span>No transcript</span>
       <span aria-hidden>·</span>

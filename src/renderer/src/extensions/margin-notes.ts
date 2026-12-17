@@ -180,20 +180,19 @@ function noteView(editor: Editor, view: EditorView, getPos: () => number | undef
     return at == null ? null : at - 1 - drop
   }
   if (!write) {
-    // A locked page: the mark shows and hides the words, which stay as they are.
-    if (!writable(view)) {
-      mark.addEventListener("click", () => wrap.toggleAttribute("data-open"))
-      return wrap
-    }
+    // Read at the press, never as it is drawn: a note is locked and unlocked without its margin notes being drawn
+    // again, and one drawn unlocked then locked did nothing at all when pressed.
     // A press on its words or its mark goes into it, the caret where the words were pressed.
     const into = (event: MouseEvent): void => {
       const at = block()
-      if (event.button !== 0 || at == null) return
+      if (event.button !== 0 || at == null || !writable(view)) return
       event.preventDefault()
       enter(view, at, event.currentTarget === field ? { x: event.clientX, y: event.clientY } : null)
     }
     field.addEventListener("mousedown", into)
     mark.addEventListener("mousedown", into)
+    // A locked page: the mark shows and hides the words, which stay as they are.
+    mark.addEventListener("click", () => void (!writable(view) && wrap.toggleAttribute("data-open")))
     return wrap
   }
   wrap.setAttribute("data-writing", "")
