@@ -90,6 +90,7 @@ import { PinnedQuestions, clueInto } from './pinned-questions'
 import { Board, useBoard } from './board-view'
 import { dayjs, num } from '../../../../main/dates'
 import { Signed } from './signature'
+import { DictionaryEntry, usePageLooks } from './page-looks'
 import { SessionFooter } from './session-footer'
 import { NoteSize } from '@/components/count/note-size'
 import { keepTitle, useHere, usePane } from '@/lib/split'
@@ -867,8 +868,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
                 : <button type="button" data-not-listed className="cursor-pointer text-meta text-(--mf-muted-strong) hover:text-foreground" onClick={() => (chime('tap'), showOpen.run())}>Not in this list · <span className="text-foreground underline decoration-foreground/30 underline-offset-2">Show it</span></button>}</ReadsIn>}
               place={<CapturePlace capture={meta} onBack={comeBack} />}
               edited={meta.editedAt} captured={meta.capturedAt}
-              source={{ who: meta.attribution, where: meta.medium, year: fieldOf(meta.fields, 'year') }}
-              word={meta.kind === 'word' ? { ...headword(splitTags(meta.label).text, fieldOf(meta.fields, 'definition')), phonetic: fieldOf(meta.fields, 'phonetic') || undefined, part: fieldOf(meta.fields, 'part') || undefined } : undefined}
+              {...captureHead(meta)}
               pinned={!!meta.pinnedAt} onPin={() => pin('captures', meta.id, !meta.pinnedAt)} copyKey={noteLinkText(meta.id, meta.label)}
               menu={[
                 open.original ? { label: 'See the original', hint: 'As it was first written', run: () => (chime('rewind'), setFirst(open.original)) } : null,
@@ -907,25 +907,8 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
                   </Tip>
                 </span>
               ) : undefined} />
-            {/* A meeting note says which event it is for, on its own line over its words. */}
-            <EventSource id={open.id} onOpen={onOpen} />
-            {/* A lookup that did not satisfy: said on the page itself, not only in the folded details. */}
-            {meta.kind === 'word' && meta.status === 'open' && (
-              <p data-chrome data-keep-asking-line className="note-column mb-1 flex flex-wrap items-center gap-1 text-control text-muted-foreground">
-                <Orbit className="size-3.5 shrink-0" />
-                Not what you were after?
-                <Tip label="An open question, with what you looked up as its first clue">
-                  <button type="button" data-keep-asking onClick={() => void keepAsking(open.id)}
-                    className="rounded-md px-1 py-0.5 font-medium text-foreground/85 transition-colors hover:bg-accent hover:text-foreground">Keep asking</button>
-                </Tip>
-              </p>
-            )}
-            {/* Made just now by a link to a name found nowhere: why it is empty, said over its words while it is new. */}
-            {madeByLink(open.id) && (
-              <p data-chrome data-made-by-link className="note-column mt-3 mb-1 text-body text-foreground">
-                <strong className="font-semibold">A new note:</strong> {madeByLink(open.id)}
-              </p>
-            )}
+            {/* Over its words: the event it is for, "Keep asking" for a word, why a note made by a link is empty. */}
+            <CaptureLead capture={meta} onOpen={onOpen} />
             {past ? (
               <HaligtreeEditor
                 key={`past-${open.id}-${past.key}`}
@@ -951,27 +934,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
               onOpenNote={(link, heading) => follow(link, (type, id) => (type === 'capture' ? pick(id) : onOpen?.(type, id)), heading)}
               after={<ReadsIn apart reading={!later}>
                 {/* What sits under the words (its source, what links here) comes in whole, once its reads are in: a part arriving a beat late moved the foot from the page's bottom up under the words. */}
-                {/* A quote signed at its foot: who said it, in a pen's hand. */}
-                {meta.kind === 'quote' && meta.attribution && (
-                  <div data-chrome className="page-narrow mx-auto mt-1 w-full px-[4.5rem] text-control text-muted-foreground">
-                    {/* Shown, so it can be put right: a click opens the details on who said it. */}
-                    <Tip label="Change who said it">
-                      <button type="button" data-signed className="rounded-md px-2 text-left transition-colors hover:bg-accent" onClick={(event) => {
-                        const page = event.currentTarget.closest('.note-pane')
-                        showDetails(true, inPane)
-                        // Opened, and its group unfolded if folded shut, then the caret in it.
-                        // Shown as a link to their page while it is filled: turned into its field first.
-                        focusField(() => sourceField(page, 'source', '[data-note-source]'))
-                      }}>
-                        <Signed who={meta.attribution} where={meta.medium} year={fieldOf(meta.fields, 'year')} className="private-text" />
-                      </button>
-                    </Tip>
-                  </div>
-                )}
-                {meta.kind !== 'todo' && <SourceFoot page={meta.kind === 'link' ? null : pageIn(meta.pageUrl, meta.windowTitle)} who={meta.attribution} where={meta.medium} quote={meta.kind === 'quote'} cite={{ table: 'captures', id: open.id, fields: meta.fields }} body={open.body} />}
-                {/* Named after its page: offered, in place, to be named after its topic. */}
-                <PageThoughts id={open.id} />
-                {meta.kind === 'link' && <div data-chrome className="page-narrow mx-auto mt-1 w-full px-[4.5rem]"><TopicName id={open.id} /></div>}
+                <CaptureAfter capture={meta} body={open.body} />
                 <NoteFoot id={open.id} editor={editor} related={later} onOpen={(type, id) => (type === 'capture' ? pick(id) : onOpen?.(type, id))} />
               </ReadsIn>}
               onReady={(ready) => (words.ready(ready), setEditor(ready))}
@@ -992,6 +955,82 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
         </Apart></ShowInListContext.Provider>
       ) : null}
     </ReadsIn>
+  )
+}
+
+/** A capture's head, wherever its page is drawn (the Inbox, a window of its own, over the page): a word's entry, a source. */
+export const captureHead = (meta: CaptureMeta): Pick<React.ComponentProps<typeof NoteHeader>, 'source' | 'word'> => ({
+  source: { who: meta.attribution, where: meta.medium, year: fieldOf(meta.fields, 'year') },
+  word: meta.kind === 'word' ? { ...headword(splitTags(meta.label).text, fieldOf(meta.fields, 'definition')), phonetic: fieldOf(meta.fields, 'phonetic') || undefined, part: fieldOf(meta.fields, 'part') || undefined } : undefined
+})
+
+/**
+ * Over a capture's words, wherever its page is drawn: the event a meeting note or a link is for, “Keep asking” for a
+ * word looked up (and its dictionary entry, when that look is on), and why a note a link just made is empty. One part, so a window of its own and the page over the
+ * main one never leave them out (the review, 17 Dec: a word opened in a window had no “Keep asking”, a meeting note
+ * no line for its event).
+ */
+export function CaptureLead({ capture: meta, onOpen }: { capture: CaptureMeta; onOpen?: (type: string, id: string) => void }): React.JSX.Element {
+  // “Dictionary entry”, chosen in its "…" › Look, kept with the note: shown wherever it is open, quick capture's box too.
+  const looks = usePageLooks('captures', meta.id)
+  const word = captureHead(meta).word
+  return (
+    <>
+      {looks.entry && word && <DictionaryEntry {...word} />}
+      {/* A meeting note says which event it is for, on its own line over its words. */}
+      <EventSource id={meta.id} onOpen={onOpen} />
+      {/* A lookup that did not satisfy: said on the page itself, not only in the folded details. */}
+      {meta.kind === 'word' && meta.status === 'open' && (
+        <p data-chrome data-keep-asking-line className="note-column mb-1 flex flex-wrap items-center gap-1 text-control text-muted-foreground">
+          <Orbit className="size-3.5 shrink-0" />
+          Not what you were after?
+          <Tip label="An open question, with what you looked up as its first clue">
+            <button type="button" data-keep-asking onClick={() => void keepAsking(meta.id)}
+              className="rounded-md px-1 py-0.5 font-medium text-foreground/85 transition-colors hover:bg-accent hover:text-foreground">Keep asking</button>
+          </Tip>
+        </p>
+      )}
+      {/* Made just now by a link to a name found nowhere: why it is empty, said over its words while it is new. */}
+      {madeByLink(meta.id) && (
+        <p data-chrome data-made-by-link className="note-column mt-3 mb-1 text-body text-foreground">
+          <strong className="font-semibold">A new note:</strong> {madeByLink(meta.id)}
+        </p>
+      )}
+    </>
+  )
+}
+
+/**
+ * Under a capture's words, before its foot, wherever its page is drawn: a quote signed with who said it, its source,
+ * the thoughts on the page it came from, a link's topic. One part for every place (the review, 17 Dec: a quote in a
+ * window of its own had no line saying who said it).
+ */
+export function CaptureAfter({ capture: meta, body }: { capture: CaptureMeta; body: unknown }): React.JSX.Element {
+  const inPane = usePane()
+  return (
+    <>
+      {/* A quote signed at its foot: who said it, in a pen's hand. */}
+      {meta.kind === 'quote' && meta.attribution && (
+        <div data-chrome className="page-narrow mx-auto mt-1 w-full px-[4.5rem] text-control text-muted-foreground">
+          {/* Shown, so it can be put right: a click opens the details on who said it. */}
+          <Tip label="Change who said it">
+            <button type="button" data-signed className="rounded-md px-2 text-left transition-colors hover:bg-accent" onClick={(event) => {
+              const page = event.currentTarget.closest('.note-pane')
+              showDetails(true, inPane)
+              // Opened, and its group unfolded if folded shut, then the caret in it.
+              // Shown as a link to their page while it is filled: turned into its field first.
+              focusField(() => sourceField(page, 'source', '[data-note-source]'))
+            }}>
+              <Signed who={meta.attribution} where={meta.medium} year={fieldOf(meta.fields, 'year')} className="private-text" />
+            </button>
+          </Tip>
+        </div>
+      )}
+      {meta.kind !== 'todo' && <SourceFoot page={meta.kind === 'link' ? null : pageIn(meta.pageUrl, meta.windowTitle)} who={meta.attribution} where={meta.medium} quote={meta.kind === 'quote'} cite={{ table: 'captures', id: meta.id, fields: meta.fields }} body={body} />}
+      {/* Named after its page: offered, in place, to be named after its topic. */}
+      <PageThoughts id={meta.id} />
+      {meta.kind === 'link' && <div data-chrome className="page-narrow mx-auto mt-1 w-full px-[4.5rem]"><TopicName id={meta.id} /></div>}
+    </>
   )
 }
 

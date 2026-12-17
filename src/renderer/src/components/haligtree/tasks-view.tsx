@@ -2875,7 +2875,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
         )}
         {mode === 'today' && !example && <TomorrowBox className="list-edge mt-6 mb-10" />}
       </Page>
-      {coming && coming !== open?.id && !matrixed ? <NoteComing id={coming} title={tasks.find((one) => one.id === coming)?.title} /> : open && <ShowInListContext.Provider value={showOpen}><Apart type="task" id={open.id} title={open.title} onBack={() => haligtree.task(open.id).then((fresh) => fresh && setOpen(fresh))}><TaskDetail top={<ReadsIn apart reading={reading && !example} className="contents" data-apart="stepper"><Stepper at={shown.findIndex((one) => one.id === open.id)} total={shown.length} onStep={(to) => pick(shown[to].id)} /></ReadsIn>} key={open.id} task={open} onClose={() => setOpen(null)} onOpen={onOpen} /></Apart></ShowInListContext.Provider>}
+      {coming && coming !== open?.id && !matrixed ? <NoteComing id={coming} title={tasks.find((one) => one.id === coming)?.title} /> : open && <ShowInListContext.Provider value={showOpen}><TaskDetail top={<ReadsIn apart reading={reading && !example} className="contents" data-apart="stepper"><Stepper at={shown.findIndex((one) => one.id === open.id)} total={shown.length} onStep={(to) => pick(shown[to].id)} /></ReadsIn>} key={open.id} task={open} onClose={() => setOpen(null)} onOpen={onOpen} /></ShowInListContext.Provider>}
     </ReadsIn>
   )
 }
@@ -3190,7 +3190,10 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
     window.addEventListener('haligtree:pick-date', ask)
     return () => window.removeEventListener('haligtree:pick-date', ask)
   }, [first.id])
+  // Wherever its page is drawn (Tasks, the Inbox, a day, the matrix, over the page, quick capture), while a window of
+  // its own holds it its place here says so, never a second page to write in (lib/apart.tsx), as a note's does.
   return (
+    <Apart type="task" id={first.id} title={task.title}>
     <div data-open={first.id} className="note-pane flex min-w-0 flex-[1.4] flex-col overflow-y-auto [--mf-padding:1rem_3.25rem] [--mf-foot-left:2.75rem] [--mf-foot-right:2.75rem] @[40rem]/page:flex-row @[40rem]/page:overflow-visible @[40rem]/page:[--mf-padding:1rem_4.75rem] @[40rem]/page:[--mf-foot-left:4.25rem] @[40rem]/page:[--mf-foot-right:4.25rem] @[56rem]/page:border-l [&>*:first-child]:min-h-[16rem] [&>*:first-child]:shrink-0 @[40rem]/page:[&>*:first-child]:min-h-0 @[40rem]/page:[&>*:first-child]:shrink">
       {/* Its own words, cards and subtasks scroll as one beside the details, never a short box of notes. */}
       <div data-grow className="flex min-h-0 min-w-0 flex-1 flex-col pt-6 @[40rem]/page:overflow-y-auto">
@@ -3411,6 +3414,7 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
         </Island>
       </Props>
     </div>
+    </Apart>
   )
 }
 

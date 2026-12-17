@@ -189,10 +189,13 @@ export function mediaToFind(db: DatabaseSync, pictureWords: (src: unknown) => st
 
 /** Works for ⌘K: found by title, author, DOI or ISBN; opened on their own page. */
 export function worksToFind(db: DatabaseSync): (Found<'work'> & { raw: string })[] {
-  const rows = db.prepare("select name, authors, born, doi, isbn, updated_at from source_pages where field = 'medium' and (authors != '' or doi != '' or isbn != '')").all() as { name: string; authors: string; born: string; doi: string; isbn: string; updated_at: string }[]
+  const rows = db.prepare("select name, what, authors, born, doi, isbn, updated_at from source_pages where field = 'medium' and (authors != '' or doi != '' or isbn != '')").all() as { name: string; what: string; authors: string; born: string; doi: string; isbn: string; updated_at: string }[]
   return rows.map((one) => {
     const raw = [one.name, one.authors, one.doi, one.isbn].filter(Boolean).join(' ')
-    return { type: 'work', id: one.name, number: null, kind: 'work', status: 'open', source: [one.authors.split(';').map((who) => who.trim()).join(', '), one.born].filter(Boolean).join(', '), attribution: null, label: one.name, capturedAt: one.updated_at, text: raw.toLowerCase(), raw }
+    // Its kind as its page says it ("Kind": a book, a podcast, a film), else a book by its ISBN, else a source: never
+    // "Article" for every one (the review, 17 Dec: a book's preview in ⌘K said "Article").
+    const kind = one.what.trim() || (one.isbn ? 'Book' : 'Source')
+    return { type: 'work', id: one.name, number: null, kind, status: 'open', source: [one.authors.split(';').map((who) => who.trim()).join(', '), one.born].filter(Boolean).join(', '), attribution: null, label: one.name, capturedAt: one.updated_at, text: raw.toLowerCase(), raw }
   })
 }
 

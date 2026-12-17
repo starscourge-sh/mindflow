@@ -19,7 +19,10 @@
 //   A sticker carried from the note on one side to the note on the other lands there and leaves the first; ⌘Z takes
 //   the whole move back; with ⌥ held it is copied, the first staying (the owner, 16 Dec).
 //   A goal opened "in a new window" and in a small one from its card's right-click, and a task in a new window from its
-//   row's: each window shows its own page (the owner, 17 Dec).
+//   row's: each window shows its own page (the owner, 17 Dec), its "…" the goal's own; open there, "Open over the
+//   page" says it is open in its own window. ⌘K previews a goal with its day and days left.
+//   A word, a quote and a meeting note from the Inbox, each sent to a window of its own with ⌘O: “Keep asking”, who
+//   said it, and the event it is for, there as on the page; a goal linked in the meeting note shows its day on its card.
 // Everything set up through the screen (tests-set-up-like-a-person); each seam is named where it is used. Each window
 // that is not the main one is pictured into QA_SHOTS (the 2-second frames show only the main window).
 //   qa/run-one.sh out-x windows-walk
@@ -685,6 +688,44 @@ try {
       check(`a goal opened in ${small ? 'a small window (the “Small” chip)' : 'a new window'} from its card's right-click shows its own page: its name, its day, its road`,
         !!got && got.goal && !got.gone && !!goalName && got.text.includes(goalName.slice(0, 20)) && /day|For |Started/.test(got.text), JSON.stringify({ goalId, goalName, got: got && { ...got, text: got.text.slice(0, 300) } }))
       await shot(win ?? h, small ? 'goal-small-window' : 'goal-window')
+      // Its "…" there is the goal's own, as on Goals: never a note's rows a goal has no use for (the review, 17 Dec,
+      // rows 14 to 16: "Stick on the desktop" made a sticky called "Gem"; Archive, Read, Up next and Save as showed).
+      if (win) {
+        await win.locator('[data-open] [data-note-head] [aria-label="More"]').first().click().catch(() => {}); await win.waitForTimeout(600)
+        const rows = await win.evaluate(() => [...document.querySelectorAll('[role="menu"] [role="menuitem"]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim()))
+        await win.keyboard.press('Escape')
+        check(`…its "…" in ${small ? 'the small window' : 'the new window'} is the goal's own: a link to copy and the Bin, none of a note's rows (Stick on the desktop, Archive, Read, Up next, Save as, Publish)`,
+          rows.some((one) => /Copy link/.test(one)) && !rows.some((one) => /Stick on the desktop|^Archive|^Read$|Up next|Save as|Publish/.test(one)), JSON.stringify(rows))
+      }
+      // A power user on keys: ⌘K in the small window holding the goal offers nothing that acts on a note hidden behind it
+      // (it offered "Copy as Markdown", "Lock this note" and "Make it private", which acted on the box's own draft).
+      if (win && small) {
+        await win.keyboard.press('Meta+k'); await win.waitForTimeout(800)
+        const listed = []
+        for (const words of ['', 'this note', 'private']) {
+          if (words) { await win.keyboard.press('Meta+a'); await win.keyboard.type(words, { delay: 25 }); await win.waitForTimeout(700) }
+          listed.push(await win.evaluate(() => document.querySelector('[role="dialog"]')?.innerText?.replace(/\s+/g, ' ') ?? ''))
+        }
+        await win.keyboard.press('Escape'); await win.waitForTimeout(400)
+        const wrong = listed.join(' ').match(/Copy as Markdown|Lock this note|Unlock this note|Make it private|Make it not private/g) ?? []
+        check('…⌘K in the small window holding the goal offers no row that acts on a hidden note (Copy as Markdown, Lock, Private)', listed[0].length > 0 && !wrong.length, JSON.stringify({ wrong, first: listed[0].slice(0, 300) }))
+      }
+      // Open in a window of its own, the goal steps aside where else the main window draws it, as a note does: over the
+      // page it says it is open in its own window, never a second page to write in (the review, 17 Dec, row 17).
+      if (!small) {
+        await mainUp(); await h.keyboard.press('Escape')
+        await card.scrollIntoViewIfNeeded(); await card.click({ button: 'right' }); await wait(600)
+        await h.locator('[role="menuitem"]', { hasText: 'Open in' }).first().hover(); await wait(700)
+        await h.locator('[role="menuitem"]', { hasText: 'Open over the page' }).first().click(); await wait(1500)
+        const over = await h.evaluate(() => {
+          const panel = document.querySelector('[data-over-page]')
+          return { panel: !!panel, trace: !!panel?.querySelector('[data-apart-trace]'), page: !!panel?.querySelector('[data-goal-body]') }
+        })
+        check('…and with it open in that window, the goal "Open over the page" says it is open in its own window, not a second page to write in',
+          over.panel && over.trace && !over.page, JSON.stringify(over))
+        await shot(h, 'goal-over-while-apart')
+        await h.keyboard.press('Escape'); await wait(800)
+      }
       await win?.close().catch(() => {}); await wait(800)
     }
     await c.go('today'); await wait(1200)
@@ -699,6 +740,67 @@ try {
       !!task && !task.gone && !task.text.includes('This note was deleted') && !!taskName && task.text.includes(taskName.slice(0, 20)), JSON.stringify({ taskId, taskName, task: task && { ...task, text: task.text.slice(0, 300) } }))
     await shot(taskWin ?? h, 'task-window')
     await taskWin?.close().catch(() => {}); await wait(800)
+
+    // A goal looked for with ⌘K, and pointed at as a link in a note, says where it stands: its day, the days left, the
+    // time gone, as a task's preview says its dates, never its words alone (the review, 17 Dec, rows 18 and 19).
+    await command(goalName.slice(0, 24))
+    await h.locator('div[aria-label="Search"] button[data-row]', { hasText: goalName.slice(0, 20) }).first().hover().catch(() => {}); await wait(800)
+    const peek = await h.evaluate(() => document.querySelector('[data-cmdk-panel] [data-goal-facts]')?.textContent?.replace(/\s+/g, ' ').trim() ?? null)
+    check('⌘K: a goal lit in the results is previewed with its day and the days left or how it ended, not only its words',
+      !!peek && /For |day|Someday|Made it|Missed|On ice|Gave it up|Ended/.test(peek), JSON.stringify({ goalName, peek }))
+    await shot(h, 'goal-cmdk-preview')
+    await h.keyboard.press('Escape'); await wait(400)
+  }
+
+  // An everyday user opens three Inbox notes in windows of their own (⌘O on the page) and finds each as the Inbox shows
+  // it: a word looked up keeps “Keep asking”, a quote its line saying who said it, a meeting note its line naming the
+  // event it is for (the review, 17 Dec, rows 21 to 23: each was missing in a window and over the page). The meeting
+  // note gets a link to a goal on the way, pointed at to read its card (row 19).
+  {
+    // A goal still counting down, to link (read, not set up: the sandbox has several).
+    const goalId = (await v('items', 'goal')).find((one) => !one.closedAt && !one.private && one.goalAt)?.id ?? null
+    const goalName = goalId ? (await v('item', goalId))?.title ?? '' : ''
+    for (const [words, mark, what] of [['Apophenia', '[data-keep-asking]', 'a word looked up: “Keep asking”'], ['Never interrupt your enemy', '[data-signed]', 'a quote: who said it'], ['Frankenstein book club', '[data-note-event]', 'a meeting note: the event it is for']]) {
+      await command(words)
+      await h.locator('div[aria-label="Search"] button[data-row]', { hasText: words }).first().click(); await wait(2500)
+      const id = await h.locator('[data-pane-front] [data-open]').first().getAttribute('data-open').catch(() => null)
+      const here = await shown(h, `[data-pane-front] ${mark}`)
+      if (mark === '[data-note-event]' && goalName) {
+        // At the note's end, "@" and the goal's name, picked from the menu; then the pointer on the link it made.
+        await h.locator('[data-pane-front] [data-open] .ProseMirror').first().click(); await h.keyboard.press('Meta+ArrowDown'); await h.keyboard.press('Enter')
+        await h.keyboard.type(`@${goalName.slice(0, 14)}`, { delay: 25 }); await wait(1500)
+        await h.locator('.tiptap-slash-menu button', { hasText: goalName.slice(0, 14) }).first().click().catch(() => {}); await wait(1200)
+        const link = h.locator(`[data-pane-front] a.tiptap-note-link[data-note*="${goalId}"]`).first()
+        await h.mouse.move(5, 5); await link.hover().catch(() => {}); await wait(1500)
+        const card = await h.evaluate(() => document.querySelector('[data-note-preview] [data-goal-facts]')?.textContent?.replace(/\s+/g, ' ').trim() ?? null)
+        check('a goal linked in a note: pointing at the link, its card says the goal\'s day and the days left, not only its words', !!card && /For |day/.test(card), JSON.stringify({ goalName, card }))
+        await shot(h, 'goal-link-card')
+        await h.mouse.move(5, 5); await wait(400)
+      }
+      await h.keyboard.press('Meta+o'); await wait(2000)
+      const win = id ? await windowOf((url) => url.searchParams.get('note') === `capture:${id}`) : null
+      await win?.waitForSelector('.ProseMirror', { timeout: 8000 }).catch(() => {})
+      await win?.waitForTimeout(1500)
+      const there = win ? await shown(win, mark) : false
+      check(`${what}, on its page and again in a window of its own`, here && there, JSON.stringify({ words, id, here, there }))
+      await shot(win ?? h, `capture-window-${mark.replace(/\W+/g, '')}`)
+      await win?.close().catch(() => {}); await wait(1200)
+      // The word in a small window too (its page's "…" › "Open in…", the "Small" chip): quick capture's own editor holds
+      // it there, and “Keep asking” is over its words as on the page (it had none of the Inbox page's lines).
+      if (mark === '[data-keep-asking]' && id) {
+        await mainUp(); await h.keyboard.press('Escape')
+        await h.locator('[data-pane-front] [data-open] [data-note-head] [aria-label="More"]').first().click(); await wait(600)
+        await h.locator('[role="menuitem"]', { hasText: 'Open in' }).first().hover(); await wait(700)
+        await h.locator('[role="menuitem"]', { hasText: 'Open in a new window' }).first().locator('[data-open-small]').click(); await wait(2000)
+        const smallWin = await windowOf((url) => url.searchParams.get('small') === `capture:${id}`)
+        await smallWin?.waitForSelector('.ProseMirror', { timeout: 8000 }).catch(() => {})
+        await smallWin?.waitForTimeout(1500)
+        const inSmall = smallWin ? await shown(smallWin, mark) : false
+        check(`${what}, in a small window as well`, inSmall, JSON.stringify({ words, id, small: !!smallWin, inSmall }))
+        await shot(smallWin ?? h, 'capture-small-window-word')
+        await smallWin?.close().catch(() => {}); await wait(1200)
+      }
+    }
   }
 
   // An everyday user goes back through a page's history: a line added to the page with pictures, then "…" ›

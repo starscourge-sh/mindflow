@@ -7,6 +7,7 @@ import { useSeen } from '@/lib/reads-in'
 import { Fragment, memo, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type ReactNode } from 'react'
 import { smallPicture } from '@/lib/notes'
 import { TASK_KIND } from './haligtree/everything'
+import { GoalFacts } from './haligtree/goals-view'
 import { FLOAT } from '@/lib/float'
 import { AnimatePresence, motion, useIsPresent, type Variants } from 'motion/react'
 import { byKeys, EASE, motionNow, sheetMotion } from '@/lib/motion'
@@ -708,7 +709,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
                       {/* In quiet words on one right edge for every row: what it is where an island holds many kinds, how old it is, as the Inbox says it, where its island already says what. */}
                       <span className="ml-auto flex shrink-0 items-center gap-2 pl-2 text-xs text-muted-foreground">
                         {on && !asking && !preview && capture.type === 'capture' && <span>{capture.attribution ?? 'Tab: who said it'}</span>}
-                        <span data-row-kind>{island === 'Recent' || island === 'Gems' ? (capture.type === 'capture' ? (CAPTURE_TYPES.find((type) => type.id === capture.kind) ?? CAPTURE_TYPES[0]).label : typeSaid(capture.type)) : capture.type === 'task' || capture.type === 'event' ? null : age(capture.capturedAt)}</span>
+                        <span data-row-kind>{island === 'Recent' || island === 'Gems' ? (capture.type === 'capture' ? (CAPTURE_TYPES.find((type) => type.id === capture.kind) ?? CAPTURE_TYPES[0]).label : capture.type === 'work' ? capture.kind : typeSaid(capture.type)) : capture.type === 'task' || capture.type === 'event' ? null : age(capture.capturedAt)}</span>
                       </span>
                     </span>
                     {/* Why it came up: the line the words are on, the words marked, under the name and starting where it starts.
@@ -1017,7 +1018,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
                     </div>
                   )
                   : current
-                  ? current.type === 'task' ? <TaskPreview id={current.id} /> : current.type === 'pdf' ? <PdfPeek label={current.label} id={current.id} /> : current.type === 'highlight' ? <HighlightPeek label={current.label} where={current.source} /> : current.type === 'web' || current.type === 'work' ? <WebPeek label={current.label} site={current.source} /> : current.type === 'media' ? <MediaPeek label={current.label} id={current.id} kind={current.kind} /> : current.type === 'event' ? <EventPeek id={current.id} /> : <NotePreview capture={current} words={[...(current.near ?? []), ...words]} />
+                  ? current.type === 'task' ? <TaskPreview id={current.id} /> : current.type === 'pdf' ? <PdfPeek label={current.label} id={current.id} /> : current.type === 'highlight' ? <HighlightPeek label={current.label} where={current.source} /> : current.type === 'web' || current.type === 'work' ? <WebPeek label={current.label} site={current.source} what={current.type === 'work' ? current.kind : 'Article'} /> : current.type === 'media' ? <MediaPeek label={current.label} id={current.id} kind={current.kind} /> : current.type === 'event' ? <EventPeek id={current.id} /> : <NotePreview capture={current} words={[...(current.near ?? []), ...words]} />
                   : look
                   ? <LookPeek key={`${look.site.id}:${look.hit?.href ?? look.count ?? ''}`} one={look} words={lookWords} offline={!!outside?.offline} open={openSites.includes(look.site.id)} />
                   : action?.keep
@@ -1113,12 +1114,12 @@ const WEB_KIND = { icon: BookOpen, tint: 'var(--tt-color-text-blue)' }
 /** A work a note can cite (a book, an article), found by its title, authors, DOI or ISBN. */
 const WORK_KIND = { icon: BookMarked, tint: 'var(--tt-color-text-brown)' }
 
-/** Search's preview of a kept article: its title and the site it came from. */
-function WebPeek({ label, site }: { label: string; site: string }): React.JSX.Element {
+/** Search's preview of a kept article (its title and the site it came from), or of a work (its kind and its authors). */
+function WebPeek({ label, site, what }: { label: string; site: string; /** "Article", or a work's own kind: "Book", "Podcast". */ what: string }): React.JSX.Element {
   return (
-    <div className="flex flex-col gap-2 p-4">
+    <div data-web-peek className="flex flex-col gap-2 p-4">
       <p className="text-base font-medium text-pretty text-foreground">{label}</p>
-      <p className="text-body text-muted-foreground">Article{site ? `, ${site}` : ''}</p>
+      <p data-web-peek-kind className="text-body text-muted-foreground">{what}{site ? `, ${site}` : ''}</p>
     </div>
   )
 }
@@ -1288,6 +1289,8 @@ function NotePreview({ capture, words }: { capture: Capture; /** The words searc
   return (
     <div key={shown.id}>
       <PreviewHead capture={shown.capture} named={!!name && !(opens && (opens.startsWith(name) || name.startsWith(opens)))} />
+      {/* A goal says where it stands before its words: its day, the days left and the time gone, as a task's says its dates. */}
+      {type === 'goal' && <GoalFacts id={id} className="px-5 pt-2 text-body" />}
       <HaligtreeEditor defaultContent={(shown.body as JSONContent | string | null) ?? ''} kind="preview" onReady={(one) => ((editor.current = one), lit(one))} onGone={(gone) => void (editor.current === gone && (editor.current = null))} />
     </div>
   )

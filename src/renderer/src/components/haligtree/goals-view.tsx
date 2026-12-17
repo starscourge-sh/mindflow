@@ -899,9 +899,9 @@ export function GoalsView({ focus, onOpen }: { focus?: string; onOpen?: (type: s
           </Empty>
         )}
       </Page>
-      {/* In a window of its own, its place here says so (Apart), never a second copy to write in under that window. */}
-      {coming && coming !== open?.id ? <NoteComing id={coming} title={all.find((one) => one.id === coming)?.title} /> : open && <Apart type="goal" id={open.id} title={open.title} hidden={!!open.private} onBack={() => haligtree.item(open.id).then((fresh) => fresh && setOpen(fresh))}><GoalDetail key={open.id} item={open}
-        top={<ReadsIn apart reading={unloaded(all)} className="contents" data-apart="stepper"><Stepper at={stepped.findIndex((one) => one.id === open.id)} total={stepped.length} onStep={(to) => pick(stepped[to].id)} /></ReadsIn>} /></Apart>}
+      {/* In a window of its own, its place here says so (GoalDetail's own Apart), and it is read again on every change. */}
+      {coming && coming !== open?.id ? <NoteComing id={coming} title={all.find((one) => one.id === coming)?.title} /> : open && <GoalDetail key={open.id} item={open}
+        top={<ReadsIn apart reading={unloaded(all)} className="contents" data-apart="stepper"><Stepper at={stepped.findIndex((one) => one.id === open.id)} total={stepped.length} onStep={(to) => pick(stepped[to].id)} /></ReadsIn>} />}
     </ReadsIn>
   )
 }
@@ -993,7 +993,10 @@ export function GoalDetail({ item, top }: { item: ItemFull; top?: React.ReactNod
       ? [settledSaid(item), `for ${dayMonth(`${target}T12:00`, 'always')}`, logsSaid(logs.length)]
       : [`For ${dayMonth(`${target}T12:00`, 'always')}`, `set ${dayMonth(`${from}T12:00`)}`, ...(lastLog ? [`last log ${ago(lastLog)}`] : [])]
   ).filter(Boolean)
+  // Wherever its page is drawn (Goals, over the page, quick capture, a window), while another window holds it its
+  // place here says so, never a second page to write in (lib/apart.tsx), as a note's does.
   return (
+    <Apart type="goal" id={item.id} title={item.title} hidden={!!item.private}>
     <div data-open={item.id} data-iced={iced || undefined} className="note-pane flex min-w-0 flex-[1.4] flex-col overflow-y-auto @[40rem]/page:flex-row @[40rem]/page:overflow-visible @[56rem]/page:border-l [&>*:first-child]:min-h-[16rem] [&>*:first-child]:shrink-0 @[40rem]/page:[&>*:first-child]:min-h-0 @[40rem]/page:[&>*:first-child]:shrink">
       {/* data-grow: its foot keeps room under the floating Goals / Someday / On ice / Ended switch, as an open task's does
           (main.css), so the progress log's last words scroll clear of it (R1, 13 Dec: the switch sat on "Starter fed…"). */}
@@ -1122,6 +1125,7 @@ export function GoalDetail({ item, top }: { item: ItemFull; top?: React.ReactNod
         </Island>
       </Props>
     </div>
+    </Apart>
   )
 }
 
@@ -1910,6 +1914,30 @@ export function GoalBar({ left, way, className = '' }: { left: number; way: numb
   const warm = left <= 30 ? warmth(Math.max(left, 0)) : null
   const ink = warm ? `color-mix(in oklab, ${warm} 55%, transparent)` : LINE_INK
   return <ProgressBar value={way} label={`${percent(way)} of the time gone`} className={className} thick={3} ink={ink} fill={ink} />
+}
+
+/**
+ * A goal at a glance, wherever it is shown small (⌘K's preview, the card that comes up on pointing at its link): its
+ * mark, the day it is for and the days left, or how it ended, its last log, and the line of the time gone, as its row
+ * on Home says them. Its words alone said nothing of where it stands (the review, 17 Dec).
+ */
+export function GoalFacts({ id, item: read, className = '' }: { id: string; /** Read already (a link's card): drawn whole in its first frame, never growing under the pointer. */ item?: ItemFull; className?: string }): React.JSX.Element | null {
+  const item = useLive(() => haligtree.item(id), read ?? null, [id])
+  const today = useToday()
+  if (!item || item.id !== id || item.tier !== 'goal') return null
+  const left = item.goalAt ? daysLeft(item.goalAt, today) : 0
+  const counting = !item.closedAt && !!item.goalAt
+  const facts = [
+    ...(item.closedAt ? [settledSaid(item)] : !item.goalAt ? [`Someday goal, added ${monthYear(item.createdAt)}`]
+      : [`For ${dayMonth(`${item.goalAt}T12:00`, 'always')}`, left < 0 ? 'its day has passed' : left === 0 ? 'today' : leftSaid(left).toLowerCase()]),
+    item.lastLog ? `last log ${ago(item.lastLog)}` : 'no logs yet'
+  ]
+  return (
+    <div data-goal-facts className={`flex flex-col gap-1.5 ${className}`}>
+      <p className="flex items-center gap-1.5 text-muted-foreground"><GoalMark item={item} /><span className="min-w-0 tabular-nums">{facts.join(' · ')}</span></p>
+      {counting && <GoalBar left={left} way={wayThrough(item.goalFrom ?? dayKey(item.createdAt), item.goalAt!)} />}
+    </div>
+  )
 }
 
 /**

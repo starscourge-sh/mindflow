@@ -5,7 +5,7 @@ import { typedAsGaps } from '@/lib/blanks'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { onScrollAway } from '@/lib/scroll-away'
 
-import { haligtree, when } from '@/lib/haligtree'
+import { haligtree, when, type ItemFull } from '@/lib/haligtree'
 import { backIn } from '@/lib/back-in'
 import { Gem, Superscript as FootnoteIcon, UserRound, VenetianMask } from 'lucide-react'
 import { CARD } from '@/lib/float'
@@ -20,6 +20,7 @@ import { sources } from '@/lib/sources'
 import { avatarOf } from '@/lib/people'
 import { hideForMenus, menuShowing } from '@/lib/menu-showing'
 import { plural } from '../../../../main/dates'
+import { GoalFacts } from './goals-view'
 
 /** The first picture in a stored body, for its card: an image node, or Markdown's ![](src). */
 const pictureIn = (body: unknown): string | null => {
@@ -143,7 +144,7 @@ const clicks = (apart: boolean): string =>
   canSplit() ? 'Click to open, ⌥-click to the side, ⌘-click in a new tab' : `Click to open${apart ? ', ⌘-click for its own window' : ''}`
 
 export function NotePreview(): React.JSX.Element | null {
-  const [shown, setShown] = useState<{ x: number; y: number; above: boolean; private: boolean; title: string; text: string; line?: boolean; lost?: boolean; el?: Element; kind: string; aside: boolean; type: string; id: string; queue: boolean; gem?: Gemmed; binned?: boolean; row?: boolean; anchor: Element; picture?: string | null; lead?: string; cast?: boolean; tally?: string; latest?: string[]; foot?: string; thought?: Thought } | null>(null)
+  const [shown, setShown] = useState<{ x: number; y: number; above: boolean; private: boolean; title: string; text: string; line?: boolean; lost?: boolean; el?: Element; kind: string; aside: boolean; type: string; id: string; queue: boolean; gem?: Gemmed; binned?: boolean; row?: boolean; anchor: Element; picture?: string | null; lead?: string; cast?: boolean; tally?: string; latest?: string[]; foot?: string; thought?: Thought; goal?: ItemFull } | null>(null)
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined
     let leaving: ReturnType<typeof setTimeout> | undefined
@@ -193,7 +194,7 @@ export function NotePreview(): React.JSX.Element | null {
         // A row's title, not an @ link: its own click does what it always did, so the card does not say "Click to open".
         const row = link.hasAttribute('data-note-hover')
         // A person or a tag is a place to go, not a note with words to show.
-        const load: Promise<{ title: string; lead?: string; cast?: boolean; body: unknown; private: boolean; gem?: Gemmed; picture?: string | null; tally?: string; latest?: string[]; thought?: Thought; /** What a capture became, which is what its link opens and its card shows. */ became?: { type: string; id: string } } | null> =
+        const load: Promise<{ title: string; lead?: string; cast?: boolean; body: unknown; private: boolean; gem?: Gemmed; picture?: string | null; tally?: string; latest?: string[]; thought?: Thought; goal?: ItemFull; /** What a capture became, which is what its link opens and its card shows. */ became?: { type: string; id: string } } | null> =
           // A footnote's mark: its note's words, read off the page it is on.
           type === 'footnote' ? Promise.resolve(footnoteCard(link, id))
           // A thought: its words whole, dated, and the note it is on.
@@ -243,7 +244,7 @@ export function NotePreview(): React.JSX.Element | null {
           ? keptAs(id).then((to) => to.type === 'capture'
             ? window.api.captures.get(id).then((found) => found && { title: found.label || found.title || '', body: found.body, private: !!found.private })
             : haligtree.item(to.id).then((found) => found && { title: found.title, body: found.body, private: !!found.private, gem: found.tier === 'nugget' ? gemmed(found) : undefined, became: to }))
-          : haligtree.item(id).then((found) => found && { title: found.title, body: found.body, private: !!found.private, gem: found.tier === 'nugget' ? gemmed(found) : undefined })
+          : haligtree.item(id).then((found) => found && { title: found.title, body: found.body, private: !!found.private, gem: found.tier === 'nugget' ? gemmed(found) : undefined, goal: found.tier === 'goal' ? found : undefined })
         void load.then((found) => {
           if (over !== link) return
           // Nothing to show for it: the last link's card must not stay on as if it were this one's.
@@ -288,7 +289,8 @@ export function NotePreview(): React.JSX.Element | null {
             // A name that opens its own way (an offer's, beside the note) says so; a tag, anywhere, opens as a link does.
             foot: link.getAttribute('data-open-foot') ?? (type === 'tag' ? `${clicks(false)}.` : undefined),
             tally: found.tally,
-            latest: found.latest
+            latest: found.latest,
+            goal: found.goal
           })
           warmTill = Infinity
         })
@@ -440,6 +442,8 @@ export function NotePreview(): React.JSX.Element | null {
           {picture}
         </div>
       )}
+      {/* A goal says where it stands under its name, as a task's card says its dates: its day, the days left, the time gone. */}
+      {shown.goal && !shown.line && <GoalFacts id={shown.id} item={shown.goal} className="mb-1.5" />}
       {/* One line linked: that line, as it reads now, in full ink, marked as a quote of the note. */}
       {shown.line ? (
         shown.lost
