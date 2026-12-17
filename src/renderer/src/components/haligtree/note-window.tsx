@@ -5,15 +5,13 @@ import type { Editor, JSONContent } from '@tiptap/core'
 
 import { HaligtreeEditor } from '../haligtree'
 import { useCaptures } from '../capture-list'
-import { CapturePlace, CaptureProps, captureDots } from './captures-view'
+import { CaptureAfter, CaptureLead, CapturePlace, CaptureProps, captureDots, captureHead } from './captures-view'
 import { ItemDetail } from './items-view'
 import { GoalDetail } from './goals-view'
 import { TaskDetail } from './tasks-view'
 import { NotePreview } from './note-preview'
 import { NoteFoot } from './note-foot'
 import { SessionFooter } from './session-footer'
-import { SourceFoot, pageIn } from './source-page'
-import { PageThoughts } from './gloss-line'
 import { notePowers } from './note-powers'
 import { Tip, Toaster, pin, useEscapeLeavesEditor } from './ui'
 import { NoteHeader } from './note-extras'
@@ -281,9 +279,11 @@ export function CaptureWindow({ id, pane }: { id: string; pane?: InPane }): Reac
             setRev((n) => n + 1)
           })}
           edited={meta.editedAt} captured={meta.capturedAt} pinned={!!meta.pinnedAt} onPin={() => pin('captures', id, !meta.pinnedAt)}
-          copyKey={noteLinkText(meta.id, meta.label)} board={board} details={!boardShown}
+          copyKey={noteLinkText(meta.id, meta.label)} board={board} details={!boardShown} {...captureHead(meta)}
           menu={[...(boardShown ? [{ label: propsOut ? 'Hide properties' : 'Show properties', run: () => setPropsOut(!propsOut) }, 'separator' as const] : []), ...captureDots(meta).filter((item) => !item || item === 'separator' || !['Open in a new window', 'Open in a small window'].includes(item.label))]}
           tools={boardShown ? <span ref={setTools} className="contents" /> : undefined} size={past ? undefined : <NoteSize editor={editor} body={capture.body} />} />
+        {/* As on the Inbox's page: the event it is for, "Keep asking" for a word, why a new note is empty (captures-view.tsx). */}
+        <CaptureLead capture={meta} onOpen={away} />
         {past ? (
           <HaligtreeEditor key={`past-${past.key}`} defaultContent={(past.body as JSONContent | string | null) ?? ''} kind="preview" />
         ) : rereading ? <NoteWaiting title={meta.label} /> : (
@@ -295,7 +295,7 @@ export function CaptureWindow({ id, pane }: { id: string; pane?: InPane }): Reac
           caretOnOpen
           defaultContent={(capture.body as JSONContent | string | null) ?? ''}
           onOpenNote={(to, heading) => (to === id && heading ? headingIn('capture', id, heading) : follow(to, (type, at) => (pane ? pane.onOpen(type, at) : elsewhere(type, at, heading))))}
-          after={<><SourceFoot page={capture.kind === 'link' ? null : pageIn(capture.pageUrl, capture.windowTitle)} who={capture.attribution} where={capture.medium} quote={capture.kind === 'quote'} cite={{ table: 'captures', id, fields: capture.fields }} body={capture.body} /><PageThoughts id={id} /><NoteFoot id={id} editor={editor} onOpen={away} /></>}
+          after={<><CaptureAfter capture={meta} body={capture.body} /><NoteFoot id={id} editor={editor} onOpen={away} /></>}
           onReady={(ready) => (words.ready(ready), setEditor(ready))}
           onChange={words.save}
           // The same note's foot as in Writing (captures-view.tsx): a focus session's own while one runs.
