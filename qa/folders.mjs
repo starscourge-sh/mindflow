@@ -1026,7 +1026,8 @@ try {
       if (!one) return null
       const box = one.getBoundingClientRect(), range = document.createRange()
       const name = one.querySelector('.private-text'), label = [...one.querySelectorAll('[data-drag-label]')].at(-1)
-      range.selectNodeContents(label ?? name)
+      // Its own words end it: what letting go does hangs under it on a tag (carry.tsx CarriedCard), outside its box.
+      range.selectNodeContents(name)
       return { left: Math.round(box.left), empty: Math.round(box.right - Math.min(box.right, range.getBoundingClientRect().right)), cut: name.scrollWidth > name.clientWidth + 1, says: label?.textContent ?? '' }
     })
     const ups = [] // where Favorites stands as the list scrolls up to it
