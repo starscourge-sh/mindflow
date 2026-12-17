@@ -2265,17 +2265,21 @@ export function Toaster({ page }: {
       onPointerLeave={() => release('pointer')}
       // An edge and a mark, with the buttons' corners: it has to be seen
       // from the corner of the eye, on any theme.
-      className="pointer-events-auto mx-4 flex max-w-[min(36rem,calc(100%-2rem))] min-w-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-border bg-popover py-1.5 pr-3.5 pl-2.5 text-sm font-medium shadow-(--mf-panel-shadow)"
+      className="pointer-events-auto mx-4 flex max-w-[min(36rem,calc(100%-2rem))] min-w-0 flex-wrap items-start gap-x-2 gap-y-1 rounded-md border border-border bg-popover py-1.5 pr-3.5 pl-2.5 text-sm font-medium shadow-(--mf-panel-shadow)"
     >
       {/* The mark says what kind of news it is: a tick only for something done. It
           moves once as it lands; an error's cross keeps still. */}
-      {shown.tone === 'error'
-        ? <CircleX className="size-4 shrink-0 text-[var(--tt-color-text-red)]" />
-        : shown.tone === 'warning'
-          ? <AliveIcon play icon={TriangleAlertIcon} size={16} className="text-[var(--tt-color-text-orange)]" />
-          : shown.tone === 'info'
-            ? <AliveIcon play icon={InfoCircleIcon} size={16} className="text-[var(--tt-color-text-blue)]" />
-            : <AliveIcon play icon={CheckedIcon} size={16} className="text-[var(--tt-color-text-green)]" />}
+      {/* On the words' first line, which may be one of three: everything in the row is one line tall, so a short notice
+          stands as it did and a long one keeps its mark at its start (design language, Lists and rows). */}
+      <span className="flex h-[1lh] shrink-0 items-center">
+        {shown.tone === 'error'
+          ? <CircleX className="size-4 shrink-0 text-[var(--tt-color-text-red)]" />
+          : shown.tone === 'warning'
+            ? <AliveIcon play icon={TriangleAlertIcon} size={16} className="text-[var(--tt-color-text-orange)]" />
+            : shown.tone === 'info'
+              ? <AliveIcon play icon={InfoCircleIcon} size={16} className="text-[var(--tt-color-text-blue)]" />
+              : <AliveIcon play icon={CheckedIcon} size={16} className="text-[var(--tt-color-text-green)]" />}
+      </span>
       {/* With a button beside it, the words keep room to be read: in a narrow place (the box's foot) the
           buttons go under them rather than squeezing them to a word a line, and a long one ends in an
           ellipsis on its third line, so what it says (where things went) is never cut to "Made ...". */}
@@ -3964,8 +3968,9 @@ function FoldingIsland({ title, name, filled, actions, className, children }: { 
     <section data-details-group={name} data-open={open ? '' : undefined} className={cn('mt-2 first:mt-0 has-[[data-island-body]:empty]:hidden', className)}>
       <div className="group/fold flex items-center gap-1 px-1">
         <button type="button" aria-expanded={open} onClick={toggle}
-          className="-mx-1 flex min-w-0 flex-1 items-center gap-1 rounded-md px-1 py-1 text-left text-foreground hover:bg-accent/60">
-          <ChevronRight aria-hidden className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform duration-200 ease-[var(--mf-ease)] motion-reduce:transition-none group-hover/fold:text-foreground', open && 'rotate-90')} />
+          className="-mx-1 flex min-w-0 flex-1 items-start gap-1 rounded-md px-1 py-1 text-left text-meta text-foreground hover:bg-accent/60">
+          {/* On the name's first line, which may wrap (design language, Lists and rows). */}
+          <span className="flex h-[1lh] shrink-0 items-center"><ChevronRight aria-hidden className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform duration-200 ease-[var(--mf-ease)] motion-reduce:transition-none group-hover/fold:text-foreground', open && 'rotate-90')} /></span>
           {/* Wraps rather than cut: in a narrow Details, in the wide letters of the terminal look, "Where it g..." named nothing (13 Dec sheets). */}
           <h2 className="min-w-0 text-pretty break-words text-meta font-semibold"><TermPlain.Provider value>{title}</TermPlain.Provider></h2>
         </button>

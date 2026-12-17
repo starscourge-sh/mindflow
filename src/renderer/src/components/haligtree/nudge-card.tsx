@@ -412,10 +412,13 @@ function Said({ said, onDone }: { said: { words: string; undo: () => Promise<unk
   useEffect(() => offerUndo(said.words, said.undo, onDone), [said])
   return (
     <div {...wait} data-nudge-said role="status" className={`${SHEET} flex items-center gap-2.5 py-2.5 pr-2 pl-3.5`}>
-      <span className="flex w-4 shrink-0 items-center justify-center text-muted-foreground">
-        <AliveIcon icon={CheckIcon} size={14} play />
+      {/* The tick on the words' first line, the two of them centred with "Undo" as one (design language, Lists and rows). */}
+      <span className="flex min-w-0 flex-1 items-start gap-2.5 text-body">
+        <span className="flex h-[1lh] w-4 shrink-0 items-center justify-center text-muted-foreground">
+          <AliveIcon icon={CheckIcon} size={14} play />
+        </span>
+        <span data-nudge-words className="min-w-0 flex-1 line-clamp-2 font-semibold">{said.words}</span>
       </span>
-      <span data-nudge-words className="min-w-0 flex-1 line-clamp-2 text-body font-semibold">{said.words}</span>
       <button type="button" data-nudge-undo onClick={() => (chime('undo'), void takeBack())} className={WORD}>Undo</button>
     </div>
   )

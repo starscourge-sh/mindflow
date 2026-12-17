@@ -184,12 +184,16 @@ function Fits({ start, onClose }: { start: number; onClose: () => void }): React
             onMouseMove={(event) => realMove(event) && index !== at && setAt(index)}
             onClick={(event) => ((event.shiftKey || event.metaKey) && !event.altKey ? toggle(task.id) : begin(task))}
             className={`group/fit flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 ${live.includes(task.id) ? PICKED_ROW : here ? 'bg-accent' : ''}`}>
-            <Tip label={`${quad.title}: ${quad.said.split('.')[0].toLowerCase()}`}>
-              <span role="img" aria-label={quad.title} data-quad={quad.id} className="size-2 shrink-0 rounded-[2px]" style={{ background: `var(--tt-color-text-${quad.tint})` }} />
-            </Tip>
-            {/* Already in a focus session: the dot with the row's marks, before its name. Its time is in the name's tip. */}
-            <SessionDot id={task.id} time={time} className={DOT_IN_LINE} />
-            <SpentTip task={task} time={time}><span className="line-clamp-2 min-w-0 flex-auto text-body text-foreground hyphens-auto [overflow-wrap:break-word]">{taskName(task.title).text || 'Untitled task'}</span></SpentTip>
+            {/* Its marks on its name's first line, which may take two; the three of them centred with the rest of the row as one
+                (design language, Lists and rows). */}
+            <span className="flex min-w-0 flex-auto items-start gap-2.5 text-body">
+              <Tip label={`${quad.title}: ${quad.said.split('.')[0].toLowerCase()}`}>
+                <span className="flex h-[1lh] shrink-0 items-center"><span role="img" aria-label={quad.title} data-quad={quad.id} className="size-2 shrink-0 rounded-[2px]" style={{ background: `var(--tt-color-text-${quad.tint})` }} /></span>
+              </Tip>
+              {/* Already in a focus session: the dot with the row's marks, before its name. Its time is in the name's tip. */}
+              <span className="flex h-[1lh] shrink-0 items-center empty:hidden"><SessionDot id={task.id} time={time} className={DOT_IN_LINE} /></span>
+              <SpentTip task={task} time={time}><span className="line-clamp-2 min-w-0 flex-auto text-foreground hyphens-auto [overflow-wrap:break-word]">{taskName(task.title).text || 'Untitled task'}</span></SpentTip>
+            </span>
             <Tags tags={taskName(task.title).tags} max={2} go={false} />
             {length !== null ? (
               <>
