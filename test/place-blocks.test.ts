@@ -42,6 +42,6 @@ test('a task let go on a bullet list stays a task, in a list of its own', () => 
   assert.equal(tr.doc.child(0).child(0).attrs.checked, true, 'its tick kept')
 })
 
-test('a plain line let go between two bullets becomes a bullet of that list', () => {
-  assert.deepEqual(place(betweenItems, p('Plain line')), ['bulletList:First bullet|Plain line|Second bullet', 'paragraph:Plain words'])
+test('a plain line let go between two bullets stays a line, the list parted round it', () => {
+  assert.deepEqual(place(betweenItems, p('Plain line')), ['bulletList:First bullet', 'paragraph:Plain line', 'bulletList:Second bullet', 'paragraph:Plain words'])
 })

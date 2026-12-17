@@ -2278,11 +2278,30 @@ function Surface({
       const spelt = misspeltSoon(editor, event.clientX, event.clientY)
       setTimeout(() => void spelt.then((found) => (setSpelling(found), setMenuOpen(true))))
     }
+    // A divider under the pointer gets the grip, all of it, not only its top half. The handle's library asks the
+    // editor for a place, and over a divider's lower half that place is after it, where it looks only at the block
+    // that follows: the grip stayed on the block above, and the divider could not be carried (editor-stress, 17 Dec).
+    // Here the divider is found from the place the pointer is inside, and the grip set beside it as it sets itself.
+    const onRule = (event: MouseEvent): void => {
+      if (event.buttons || !(event.target as HTMLElement).closest?.("hr, [data-type=\"horizontalRule\"]")) return
+      const pos = editor.view.posAtCoords({ left: event.clientX, top: event.clientY })?.inside ?? -1
+      const node = pos >= 0 ? editor.state.doc.nodeAt(pos) : null
+      if (node?.type.name !== "horizontalRule" || blockTarget.current?.pos === pos) return
+      rememberBlock({ node, editor, pos })
+      const handle = gripOf.get(editor)
+      const block = editor.view.nodeDOM(pos)
+      if (!handle || !(block instanceof HTMLElement)) return
+      void computePosition({ getBoundingClientRect: () => block.getBoundingClientRect() }, handle, HANDLE_POSITION).then(({ x, y, strategy }) => {
+        if (!editor.isDestroyed) Object.assign(handle.style, { position: strategy, left: `${x}px`, top: `${y}px` })
+      })
+    }
     // Capture, so this runs before the handle's own listener further down.
     dom.addEventListener("mousemove", onMove, true)
+    dom.addEventListener("mousemove", onRule)
     dom.addEventListener("contextmenu", onContext)
     return () => {
       dom.removeEventListener("mousemove", onMove, true)
+      dom.removeEventListener("mousemove", onRule)
       dom.removeEventListener("contextmenu", onContext)
     }
   }, [page, editor, handles])

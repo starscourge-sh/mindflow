@@ -622,12 +622,15 @@ try {
     await move('the picture dragged into the second column', KINDS.picture.spec, beside({ words: 'Right column words' }, 'below'), inColumn)
     await move('the picture dragged out of the column, under the last line', KINDS.picture.spec, beside({ words: 'Plain words' }, 'below'), out)
     // A plain line into the numbered list and out; into the quote and out.
-    await move('a line dragged into the numbered list', { words: 'Plain words' }, beside({ words: 'Numbered words' }, 'below'), (b) => b.chain.includes('orderedList'))
+    // Every block keeps its kind wherever it lands: a line let go between two numbered items stays a line, the list
+    // parted round it, as Notion does.
+    await move('a line dragged in between two numbered items', { words: 'Plain words' }, beside({ words: 'Numbered words' }, 'below'), async (b) => { const n = await find({ words: 'Numbered words' }); return !b.chain.includes('orderedList') && !!n && b.index === n.index + 1 })
     // In the list it is one of its items, and carried out it stays one, in a list of its own, as an item does.
     const justAbove = (words) => async (b) => { const next = await find({ words }); return !!next && b.index === next.index - 1 }
-    await move('the item dragged out of the list, above the line with a margin note', { words: 'Plain words' }, beside({ words: 'Paragraph words' }, 'above'), justAbove('Paragraph words'))
-    await move('a line dragged into the quote', { words: 'Link words' }, beside({ words: 'Quote words' }, 'below'), (b) => b.chain.includes('blockquote'))
-    await move('the line dragged out of the quote, above the line with a margin note', { words: 'Link words' }, beside({ words: 'Paragraph words' }, 'above'), justAbove('Paragraph words'))
+    await move('the line dragged back, above the line with a margin note', { words: 'Plain words' }, beside({ words: 'Paragraph words' }, 'above'), justAbove('Paragraph words'))
+    // A quote is one block with its words: a line let go under it stands under it, never inside it.
+    await move('a line dragged under the quote', { words: 'Link words' }, beside({ words: 'Quote words' }, 'below'), async (b) => { const q = await find({ words: 'Quote words' }); return !b.chain.includes('blockquote') && !!q && b.index === q.index + 1 })
+    await move('the line dragged back up, above the line with a margin note', { words: 'Link words' }, beside({ words: 'Paragraph words' }, 'above'), justAbove('Paragraph words'))
     // A column's grip carries that column out of its row, under the last line: its words stand there, the other
     // column's words stay where the row was, and nothing is lost.
     await move('the left column carried out of its row by its grip, under the last line', KINDS.columns.spec, beside({ words: 'Plain words' }, 'below'), async () => {
