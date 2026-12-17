@@ -373,15 +373,21 @@ export function Landing({ land, done }: { land: Land; done: () => void }): React
     const start = performance.now()
     let last = start
     const at = [0, 0]
+    let seenAt: { one: HTMLElement; x: number; y: number } | null = null
     const step = (now: number): void => {
       if (over) return
       const row = own()
       // Its row, drawn at last: hidden under the card, which lands on it.
       if (row && row !== hidden) ((hidden && (hidden.style.opacity = '')), (row.style.opacity = '0'), (hidden = row))
       const aim = row ?? into()
-      // Eased toward its aim, its speed kept when the aim moves on (from the place to its row): never a jump.
-      if (aim) {
-        const [x, y] = to(aim)
+      // Eased toward its aim, its speed kept when the aim moves on (from the place to its row): never a jump. Aimed at
+      // only once it stands where it stood a frame ago: a row just drawn into a tree laid out anew stood for a frame at
+      // the list's top, and the card lurched 170px up toward it and back (a folder let go on “app ideas”).
+      const read = aim && to(aim)
+      const steady = !!read && !!seenAt && seenAt.one === aim && Math.hypot(read[0] - seenAt.x, read[1] - seenAt.y) < 2
+      seenAt = read && aim ? { one: aim, x: read[0], y: read[1] } : null
+      if (read && steady) {
+        const [x, y] = read
         const k = 1 - Math.exp(-(now - last) / (LAND_MS / 4))
         at[0] += (x - at[0]) * k
         at[1] += (y - at[1]) * k
