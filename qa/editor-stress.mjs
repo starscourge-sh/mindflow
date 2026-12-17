@@ -845,13 +845,28 @@ try {
       const el = n.parentElement
       // A formula's MathML copy is for screen readers: drawn nowhere (KaTeX clips it), so it is never words on words.
       if (!n.textContent.trim() || el.closest('.katex-mathml') || (() => { for (let e = el; e && e !== document.body; e = e.parentElement) { const st = getComputedStyle(e); if (st.clip === 'rect(0px, 0px, 0px, 0px)' || (st.overflow === 'hidden' && e.getBoundingClientRect().width <= 1)) return true } return false })() || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
+      // Words cut off by a box that clips them (a link card's description held to two lines) are drawn nowhere past its
+      // edge: each line is read within that box, as it shows (Git Deep Dive's cards, 18 Dec: a third line, hidden,
+      // counted as standing on "www.youtube.com").
+      let clip = { left: -1e9, top: -1e9, right: 1e9, bottom: 1e9 }
+      for (let e = el; e && e !== ed; e = e.parentElement) {
+        if (getComputedStyle(e).overflow === 'visible') continue
+        const b = e.getBoundingClientRect()
+        clip = { left: Math.max(clip.left, b.left), top: Math.max(clip.top, b.top), right: Math.min(clip.right, b.right), bottom: Math.min(clip.bottom, b.bottom) }
+      }
+      // A formula's own marks (a dot over q, a power) are set on its letters on purpose: one formula is one thing.
+      const formula = el.closest('.katex')
       const range = document.createRange(); range.selectNodeContents(n)
-      for (const r of range.getClientRects()) if (r.width > 2 && r.height > 4) rects.push({ r, n, words: n.textContent.trim().slice(0, 20) })
+      for (const whole of range.getClientRects()) {
+        const r = { left: Math.max(whole.left, clip.left), top: Math.max(whole.top, clip.top), right: Math.min(whole.right, clip.right), bottom: Math.min(whole.bottom, clip.bottom) }
+        r.width = r.right - r.left; r.height = r.bottom - r.top
+        if (r.width > 2 && r.height > 4) rects.push({ r, n, formula, words: n.textContent.trim().slice(0, 20) })
+      }
     }
     const hits = []
     for (let i = 0; i < rects.length && hits.length < 4; i++) for (let j = i + 1; j < rects.length && hits.length < 4; j++) {
       const a = rects[i], b = rects[j]
-      if (a.n === b.n) continue
+      if (a.n === b.n || (a.formula && a.formula === b.formula)) continue
       const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), hh = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top)
       if (w > 3 && hh > Math.min(a.r.height, b.r.height) * 0.45) hits.push(`“${a.words}” on “${b.words}”`)
     }
@@ -1154,7 +1169,9 @@ try {
         await wait(350)
       } catch { bad.push(`${one.title ?? one.id}: did not open`); continue }
       opened++
-      const over = await wordsOverWords(), notes = await marginOverWords(), side = await sideways(), broke = await stopped(), errors = newErrors(errorsAt)
+      // A note shown as a board ("Reading this winter") has no page of words to read: its cards are another walk's.
+      const strip = (list) => list.filter((one) => one !== 'no editor')
+      const over = strip(await wordsOverWords()), notes = strip(await marginOverWords()), side = await sideways(), broke = await stopped(), errors = newErrors(errorsAt)
       const what = [over.length && `words on words ${over.slice(0, 2).join('; ')}`, notes.length && `note on words ${notes[0]}`, side, broke && `stopped ${broke}`, errors.length && `error ${errors[0].slice(0, 160)}`].filter(Boolean)
       if (what.length) { bad.push(`${String(one.title ?? one.id).slice(0, 50)}: ${what.join(' | ')}`); await shot(`sweep-${String(one.title ?? one.id).slice(0, 40)}`.replace(/\W+/g, '-')) }
     }
