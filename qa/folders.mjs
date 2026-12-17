@@ -250,11 +250,11 @@ try {
   check('kept there, the gem leaves Gems\' loose list', await until(async () => (await h.locator(`[data-page="nuggets"] button[data-row][data-id="${gem}"]`).count()) === 0))
   check('and its folder stands on Gems (its rows, or the sidebar\'s tree of Gems)', await until(async () => (await h.locator(`[data-page="nuggets"] [data-folder-open="${quotes?.id}"], aside [data-side-folder="${quotes?.id}"], aside [data-folder-open="${quotes?.id}"]`).count()) > 0))
   // A gem kept in a Writing folder from before the two kept theirs apart stays on Gems among the loose ones, naming
-  // that folder at the row's right (laid down as an old book has it: no way in makes one now).
-  const old = h.locator('[data-page="nuggets"] button[data-row]').first()
-  const oldGem = await old.getAttribute('data-id')
-  await c.v('folders:file', [{ type: 'nugget', id: oldGem }], thesis.id)
-  check('a gem in a Writing folder from before stays on Gems, its folder named on its row', await until(async () => (await h.locator(`[data-page="nuggets"] [data-id="${oldGem}"] [data-row-folder="${thesis.id}"]`).count()) === 1))
+  // that folder at the row's right: the example book's “Isolation turns hurt into cruelty.”, in Writing's “Wisdom” as it is
+  // laid down (welcome-stories.ts), never filed there behind the app's back (the owner's rule, 12 Dec).
+  const old = h.locator('[data-page="nuggets"] button[data-row]', { hasText: 'Isolation turns hurt into cruelty' }).first()
+  const oldGem = await old.getAttribute('data-id').catch(() => null)
+  check('a gem in a Writing folder from before stays on Gems, its folder named on its row', await until(async () => (await h.locator(`[data-page="nuggets"] [data-id="${oldGem}"] [data-row-folder]`).count()) === 1), String(oldGem))
   // The label sits at the row's right edge, centred on the row, one line; Display › "Show folder" off hides it, and
   // nothing else on the row moves.
   const label = () => h.evaluate((id) => {
@@ -279,7 +279,6 @@ try {
   await h.locator('[data-show-folder]').click(); await wait(400)
   await h.keyboard.press('Escape'); await wait(300)
   check('and on again shows it', (await label())?.shown === true)
-  await c.v('folders:file', [{ type: 'nugget', id: oldGem }], null)
 
 
   // The folder's page is Writing's own list, holding only what the folder keeps: a second page, both in a group.
