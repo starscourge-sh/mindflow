@@ -55,6 +55,17 @@ together-actions SOLO_MAX=600 QA_ONLY=menu
 together-actions SOLO_MAX=600 QA_ONLY=grip
 together-actions SOLO_MAX=600 QA_ONLY=slash
 together-actions SOLO_MAX=600 QA_ONLY=subtask,leave
+# the editor stress walk (the owner, 17 Dec: "i want to know that the editing experience was stressed in all possible
+# ways and passed"): one full note built through the screen, then every right-click row, drag, Turn into, "…" row,
+# picture effect and key pushed on it; eight parts, each its own launch under 280 s
+editor-stress QA_ONLY=build
+editor-stress QA_ONLY=menus-text
+editor-stress QA_ONLY=menus-blocks
+editor-stress QA_ONLY=move
+editor-stress QA_ONLY=turn-a
+editor-stress QA_ONLY=turn-b
+editor-stress QA_ONLY=more
+editor-stress QA_ONLY=pictures
 # Power user on keys
 gestures
 line-vim

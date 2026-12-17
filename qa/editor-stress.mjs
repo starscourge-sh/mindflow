@@ -1,0 +1,761 @@
+// The editor stress walk: an everyday user builds one real note, then pushes every part of it (the owner, 17 Dec: "as
+// soon as i start using notes as a normal user would, moving things around, converting things, opening context menu
+// for related options and then using them it breaks or is not user friendly"; "i want to know that the editing
+// experience was stressed in all possible ways and passed"). What they hit in one note: "…" › “Version history”
+// stopped the window ("The editor view is not available"); a cut-out picture's right-click was the "Paragraph" menu
+// and it showed a text cursor; "Cut out the subject" said nothing for seconds; a line dragged into a column showed no
+// drop place; a line's margin note moved into a column stood on the column's words.
+//
+// Every part starts the same way, all through the screen: two pages made with Writing's "New", the second built with
+// "/" (a heading, a line, a bulleted list with a nested item, a numbered list, a checklist, a quote, a callout, code, a
+// table, a divider, a toggle, two columns with words in both, a picture pasted, a link typed, an @mention of the first
+// page) and a margin note by ⌥⌘M. Then its own step:
+//   build        1. every block made, as typed; 7. ⌘Z back to the empty page and ⇧⌘Z forward again, ⌘A ⌫ and the
+//                copy pasted back, Vim on in Settings and a short edit (o, words, Esc, u); 8. closed and opened again
+//   menus-text   2. right-click on the heading, the line, a bullet, the nested bullet, a numbered item, a task and the
+//                quote: the menu's title names the kind, then EVERY row used one at a time
+//   menus-blocks 2. the same on the callout, code, the table, the divider, the toggle, the columns, the link and the mention
+//   move         3. each kind dragged by its grip to the end and back to the top; the margin-noted line and the
+//                picture into a column and out; a line into the numbered list and the quote and out
+//   turn-a       4. the line (with its margin note), the heading, the quote and the callout through every “Turn into”
+//                target and back
+//   turn-b       4. the same for the nested bullet, the numbered item, the task and the toggle
+//   more         5. every row of the note's "…", “Version history” among them (opened, the slider moved, back to now,
+//                then typed in), Look rows and Export
+//   pictures     6. every row of the picture's right-click, the effects (cut out, painted, black and white) and the
+//                caption among them; after the cut out, still a picture: "Picture" menu and a hand cursor over it
+// Every part ends with 8: the note closed and opened again holds what it held.
+// After each row, drag or turn: the window has not stopped, no page error came, the note still holds its blocks (⌘Z
+// puts it back as it was), and a row that takes time shows a working sign within 300 ms. A FAIL names the block kind
+// and the row. A "/Turn into" row in the menus parts takes the first target only: the turn parts walk them all.
+// The picture's rows are walked once, in the pictures part (the menus parts read its title only).
+// Rows that leave the app are named in a LEFT line and not pressed: a save or open dialog ("Save a copy", Export's
+// files), another app (the browser, the default app, Look Up, the iPhone), a sound ("Read it to me"), another window.
+// Copy rows are pressed: under test the clipboard is the app's own stand-in (qa/pasteboard.mjs), never the Mac's.
+// The seams that stay, each a stand-in for something outside the app: the picture comes in by a paste event carrying its
+// bytes (qa/pasteboard.mjs), and a note is opened again by the main window's own "open this note" message (home:open),
+// as a link or ⌘K opens it. The book is only read, never written behind the app's back.
+//   QA_ONLY=<part>[,<part>]  (default: build). Each part is its own launch, well under 280 s:
+//   qa/run-one.sh out-x editor-stress QA_ONLY=move
+import { checks } from './harness.mjs'
+import { sandbox } from './sandbox-lib.mjs'
+import { readFileSync } from 'node:fs'
+import { paste, pasteCopied, clearBoard, copiedTypes } from './pasteboard.mjs'
+process.env.QA_ARGS ??= '--sandbox'
+
+const ONLY = (process.env.QA_ONLY ?? 'build').split(',')
+const SHOTS = process.env.QA_SHOTS ?? null
+const { check, done } = checks()
+const started = Date.now()
+const c = await sandbox({ width: 1440, height: 900 })
+const { h, electron } = c
+h.setDefaultTimeout(6000)
+const wait = (ms) => h.waitForTimeout(ms)
+const frame = () => h.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))))
+const shot = async (name) => SHOTS && h.screenshot({ path: `${SHOTS}/stress-${name}.png` }).catch(() => {})
+const type = (words) => h.keyboard.type(words, { delay: 8 })
+const ED = '[data-open] .tiptap:not(.is-line):not(.is-plain)'
+const TITLE = 'Stress walk'
+const OTHER = 'Why Rome fell'
+
+// --- reading the note, as a person sees it (ids the app makes for itself left out)
+const snap = () => h.evaluate((ED) => {
+  const ed = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility())
+  return ed ? JSON.stringify(ed.editor.state.doc.toJSON(), (key, value) => (key === 'blockId' ? undefined : value)) : 'NO EDITOR'
+}, ED)
+const diff = (a, b) => {
+  if (a === b) return null
+  if (a === 'NO EDITOR' || b === 'NO EDITOR') return `the note's editor is gone (${a === 'NO EDITOR' ? 'before' : 'after'})`
+  const A = JSON.parse(a).content ?? [], B = JSON.parse(b).content ?? []
+  for (let i = 0; i < Math.max(A.length, B.length); i++) {
+    const x = JSON.stringify(A[i] ?? null), y = JSON.stringify(B[i] ?? null)
+    if (x === y) continue
+    let k = 0
+    while (k < x.length && x[k] === y[k]) k++
+    return `blocks ${A.length} → ${B.length}; block ${i} was …${x.slice(Math.max(0, k - 30), k + 60)} now …${y.slice(Math.max(0, k - 30), k + 60)}`
+  }
+  return 'differs'
+}
+/** What the note holds, whatever its order: every run of words and every picture, rule and table. A move keeps it. */
+const holdings = () => h.evaluate((ED) => {
+  const ed = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility())
+  if (!ed) return 'NO EDITOR'
+  const out = []
+  ed.editor.state.doc.descendants((node) => {
+    if (node.isTextblock) out.push(`${node.textContent}`)
+    else if (node.isAtom || ['table', 'horizontalRule', 'image'].includes(node.type.name)) out.push(`<${node.type.name}>`)
+    if (node.attrs?.margin) out.push(`margin:${node.attrs.margin}`)
+  })
+  return JSON.stringify(out.filter(Boolean).sort())
+}, ED)
+/** The top-level blocks, by kind and first words: "heading:Heading words". */
+const outline = () => h.evaluate((ED) => {
+  const ed = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility())
+  return ed ? ed.editor.getJSON().content.map((one) => `${one.type}:${JSON.stringify(one).match(/"text":"([^"]{0,18})/)?.[1] ?? ''}`) : []
+}, ED)
+const stopped = () => h.evaluate(() => document.querySelector('[data-broken]')?.textContent?.slice(0, 200) ?? '').catch(() => 'the window is gone')
+const newErrors = (from) => c.errors.slice(from).filter((one) => /PAGEERROR|tiptap error|editor view is not available/i.test(one))
+/** Menus, lists and dialogs still up (a tip or a notice is not one). */
+const stillOpen = () => h.evaluate(() => [...document.querySelectorAll('[role="menu"], [role="listbox"], [role="dialog"], .tiptap-slash-menu, .tiptap-block-menu, [data-search-sheet]')]
+  .filter((one) => one.checkVisibility() && one.getBoundingClientRect().height > 4 && one.getAttribute('data-state') !== 'closed')
+  .map((one) => `${one.getAttribute('role') ?? one.className.toString().split(' ')[0]}:${one.textContent.trim().slice(0, 40)}`))
+const putAway = async () => { for (let i = 0; i < 4 && (await stillOpen()).length; i++) { await h.keyboard.press('Escape'); await wait(120) } }
+
+/** Where the block holding `words` (or the first block of `kind`) stands: its box and a place on its words. */
+const find = (spec) => h.evaluate(([ED, spec]) => {
+  const ed = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility())
+  if (!ed) return null
+  const view = ed.editor.view
+  let hit = null
+  view.state.doc.descendants((node, pos) => {
+    if (hit) return false
+    if (spec.words && node.isText && node.text.includes(spec.words)) hit = { pos: pos + node.text.indexOf(spec.words), text: true }
+    else if (!spec.words && node.type.name === spec.kind) hit = { pos, text: false }
+    return !hit
+  })
+  if (!hit) return null
+  const $pos = view.state.doc.resolve(hit.pos)
+  const chain = []
+  for (let d = 1; d <= $pos.depth; d++) chain.push($pos.node(d).type.name)
+  const top = hit.text ? $pos.before(1) : hit.pos
+  const dom = view.nodeDOM(hit.text ? top : hit.pos)
+  ;(dom?.nodeType === 1 ? dom : dom?.parentElement)?.scrollIntoView({ block: 'center', behavior: 'instant' })
+  const box = (dom?.nodeType === 1 ? dom : dom?.parentElement)?.getBoundingClientRect()
+  // The block's own box for a kind; for words, the innermost block holding them.
+  const inner = hit.text ? view.domAtPos(hit.pos).node : null
+  const line = inner ? (inner.nodeType === 1 ? inner : inner.parentElement).getBoundingClientRect() : box
+  const at = hit.text ? view.coordsAtPos(hit.pos + 1) : null
+  return {
+    chain, index: $pos.index(0), top: Math.round(box?.top ?? 0), bottom: Math.round(box?.bottom ?? 0), left: Math.round(box?.left ?? 0), right: Math.round(box?.right ?? 0),
+    line: line && { top: line.top, bottom: line.bottom, left: line.left, right: line.right },
+    x: at ? at.left + 6 : (box.left + box.right) / 2, y: at ? (at.top + at.bottom) / 2 : (box.top + box.bottom) / 2,
+  }
+}, [ED, { words: spec.words ?? null, kind: spec.kind ?? null }])
+
+/** Every visible margin note's box against every line of words in the note: none may stand on another. */
+const marginOverWords = () => h.evaluate((ED) => {
+  const ed = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility())
+  if (!ed) return ['no editor']
+  const notes = [...ed.querySelectorAll('[data-margin-note] .mf-margin-text')].filter((one) => one.checkVisibility({ opacityProperty: true }) && one.getBoundingClientRect().width > 2)
+  const hits = []
+  const walker = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT)
+  const lines = []
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (!n.textContent.trim() || n.parentElement.closest('[data-margin-note]')) continue
+    const range = document.createRange(); range.selectNodeContents(n)
+    for (const r of range.getClientRects()) if (r.width > 1) lines.push({ r, words: n.textContent.trim().slice(0, 24) })
+  }
+  for (const note of notes) {
+    const m = note.getBoundingClientRect()
+    for (const { r, words } of lines) {
+      const w = Math.min(m.right, r.right) - Math.max(m.left, r.left), hh = Math.min(m.bottom, r.bottom) - Math.max(m.top, r.top)
+      if (w > 2 && hh > 2) hits.push(`“${note.textContent.trim().slice(0, 16)}” over “${words}”`)
+    }
+  }
+  return [...new Set(hits)]
+}, ED)
+
+/** A place on the note's last line, as a person clicks it; a line after the last block when it is not an empty one. */
+const nextLine = async () => {
+  const at = await h.evaluate((ED) => {
+    const view = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.view
+    const last = view.state.doc.lastChild
+    const start = view.state.doc.content.size - last.nodeSize
+    view.nodeDOM(start)?.scrollIntoView?.({ block: 'center', behavior: 'instant' })
+    const empty = last.type.name === 'paragraph' && last.content.size === 0
+    const r = view.coordsAtPos(empty ? start + 1 : start + last.nodeSize - 1)
+    return { x: r.left + (empty ? 4 : 1), y: (r.top + r.bottom) / 2, empty }
+  }, ED)
+  await frame()
+  await h.mouse.click(at.x, at.y); await frame()
+  if (!at.empty) { await h.keyboard.press('End'); await h.keyboard.press('Enter'); await wait(60) }
+}
+/** Back into the note's words without changing them: a click on its last line. */
+const intoNote = async () => {
+  await putAway()
+  const at = await h.evaluate((ED) => {
+    const view = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility())?.editor.view
+    if (!view) return null
+    const last = view.state.doc.lastChild
+    const start = view.state.doc.content.size - last.nodeSize
+    view.nodeDOM(start)?.scrollIntoView?.({ block: 'center', behavior: 'instant' })
+    const r = view.coordsAtPos(Math.min(view.state.doc.content.size, start + 1))
+    return { x: r.left + 4, y: (r.top + r.bottom) / 2 }
+  }, ED)
+  if (at) { await frame(); await h.mouse.click(at.x, at.y); await frame() }
+}
+/** ⌘Z until the note is as `before` was, at most `times`. Says what is still different, or null. */
+const undoTo = async (before, times = 4) => {
+  let left = diff(before, await snap())
+  if (!left) return null
+  await intoNote()
+  for (let i = 0; i < times && left; i++) { await h.keyboard.press('Meta+z'); await wait(120); left = diff(before, await snap()) }
+  return left
+}
+
+// --- opening the note
+let noteId = null, otherId = null
+const openIt = async (id, words) => {
+  await c.send('article', id)
+  await h.waitForFunction(([ED, words]) => [...document.querySelectorAll(ED)].find((one) => one.checkVisibility())?.editor?.state.doc.textContent.includes(words), [ED, words], { timeout: 8000 })
+  await frame()
+}
+const writing = async () => { await h.locator('nav, aside').getByText('Writing', { exact: true }).first().click(); await wait(500) }
+const newPage = async (title) => {
+  await writing()
+  await h.getByRole('button', { name: /^New( page)?$/ }).last().click(); await wait(800)
+  await type(title); await h.keyboard.press('Enter'); await wait(250)
+  return h.evaluate(() => [...document.querySelectorAll('[data-open]')].find((one) => one.checkVisibility() && one.querySelector('.tiptap'))?.getAttribute('data-open'))
+}
+const slash = async (name) => { await type(`/${name}`); await wait(300); await h.keyboard.press('Enter'); await wait(300) }
+
+/** Step 1: the note, built as a person writes one. Every part starts here. */
+async function build() {
+  otherId = await newPage(OTHER)
+  await type('Decline came from within.'); await wait(400)
+  noteId = await newPage(TITLE)
+  check('1. two pages made with Writing’s “New”', !!otherId && !!noteId && otherId !== noteId, JSON.stringify({ otherId, noteId }))
+  await slash('Heading 2'); await type('Heading words'); await nextLine()
+  await slash('Text'); await type('Paragraph words with a margin note.'); await nextLine()
+  await slash('Bulleted list'); await type('Bullet words'); await h.keyboard.press('Enter'); await h.keyboard.press('Tab'); await type('Nested words'); await nextLine()
+  await slash('Numbered list'); await type('Numbered words'); await h.keyboard.press('Enter'); await type('Second numbered'); await nextLine()
+  await slash('Checklist'); await type('Task words'); await nextLine()
+  await slash('Quote'); await type('Quote words worth keeping.'); await nextLine()
+  await slash('Callout'); await type('Callout words to read.'); await nextLine()
+  await slash('Code'); await type('code_words(one, two)'); await nextLine()
+  await slash('Table'); await type('Table words'); await h.keyboard.press('Tab'); await type('Year'); await nextLine()
+  await slash('Divider'); await nextLine()
+  await slash('Toggle'); await type('Toggle words'); await h.keyboard.press('Enter'); await type('Inside toggle words'); await nextLine()
+  await slash('Columns'); await type('Left column words'); await wait(200)
+  await h.locator(`${ED} .mf-columns-row > .mf-column`).nth(1).click(); await wait(150); await type('Right column words'); await nextLine()
+  await paste(h, { files: [{ name: 'Screenshot.jpg', type: 'image/jpeg', bytes: [...readFileSync(new URL('./fixtures/long-note-pic.jpg', import.meta.url))] }] })
+  await h.waitForFunction((ED) => { let src = ''; [...document.querySelectorAll(ED)].find((one) => one.checkVisibility())?.editor.state.doc.descendants((node) => { if (node.type.name === 'image') src = String(node.attrs.src ?? '') }); return src.startsWith('haligtree://') }, ED, { timeout: 8000 }).catch(() => {})
+  await nextLine()
+  await type('Link words https://example.org/stress '); await wait(150); await nextLine()
+  await type(`Mention words @${OTHER.slice(0, 8)}`); await wait(800); await h.keyboard.press('Enter'); await wait(300); await nextLine()
+  await type('Plain words to move.'); await wait(200)
+  // The margin note on the line, by its key, as a power user adds one.
+  const line = await find({ words: 'Paragraph words' })
+  await h.mouse.click(line.x + 30, line.y); await frame()
+  await h.keyboard.press('Meta+Alt+m'); await wait(500)
+  const field = h.locator(`${ED} [data-margin-note] .mf-margin-text`).first()
+  if (await field.count() && !(await h.evaluate(() => !!document.activeElement?.closest('[data-margin-note]')))) await field.click()
+  await type('Margin words'); await h.keyboard.press('Enter'); await wait(300)
+  await putAway()
+  const made = await outline()
+  console.log('MADE', JSON.stringify(made))
+  const facts = await h.evaluate((ED) => {
+    const doc = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.state.doc
+    const seen = new Set()
+    let margin = null, nested = false, link = false, mention = false, columns = 0
+    doc.descendants((node, pos) => {
+      seen.add(node.type.name)
+      if (node.attrs?.margin) margin = { on: node.textContent.slice(0, 20), note: String(node.attrs.margin) }
+      if (node.type.name === 'listItem' && node.childCount > 1 && node.textContent.includes('Nested words')) nested = true
+      if (node.type.name === 'column' && node.textContent.trim()) columns++
+      if (node.isText && node.marks.some((m) => m.type.name === 'link')) link = true
+      if (node.type.name === 'noteLink' || node.marks?.some((m) => m.type.name === 'noteLink')) mention = true
+    })
+    return { kinds: [...seen], margin, nested, link, mention, columns }
+  }, ED)
+  const want = ['heading', 'paragraph', 'bulletList', 'orderedList', 'taskList', 'blockquote', 'callout', 'codeBlock', 'table', 'horizontalRule', 'details', 'columns', 'image']
+  const missing = want.filter((one) => !facts.kinds.includes(one))
+  check('1. the note typed with "/" holds every kind of block', missing.length === 0, `missing: ${missing.join(', ') || 'none'}; made ${JSON.stringify(made)}`)
+  check('1. the bullet holds its nested item, both columns hold words', facts.nested && facts.columns === 2, JSON.stringify({ nested: facts.nested, columns: facts.columns }))
+  check('1. the link typed became a link, the @mention a link to the other page', facts.link && facts.mention, JSON.stringify({ link: facts.link, mention: facts.mention }))
+  check('1. ⌥⌘M put a margin note on the line, its words kept', facts.margin?.note?.includes('Margin words') && facts.margin.on.startsWith('Paragraph words'), JSON.stringify(facts.margin))
+  await shot('built')
+}
+
+/** Step 8: closed (the other page opened in its place) and opened again: everything still there. */
+async function reopened(part) {
+  await intoNote()
+  await wait(700)
+  const was = await snap()
+  await openIt(otherId, 'Decline came')
+  await openIt(noteId, 'Plain words')
+  await wait(300)
+  const now = await snap()
+  check(`8. ${part}: closed and opened again, the note holds everything it held`, !diff(was, now), diff(was, now))
+}
+
+// --- one row, or one action, and what it must leave
+/** Something a person sees: the note changed, a notice, a dialog, a working sign, a field asking for words, a menu, the page. */
+const watchSign = () => h.evaluate((ED) => {
+  const sig = () => {
+    const ed = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility())
+    const doc = ed ? JSON.stringify(ed.editor.state.doc.toJSON(), (key, value) => (key === 'blockId' ? undefined : value)) : 'NO EDITOR'
+    const shown = (q) => [...document.querySelectorAll(q)].filter((one) => one.checkVisibility({ opacityProperty: true }) && one.getBoundingClientRect().width > 0).length
+    const toasts = [...document.querySelectorAll('[data-toast]')].filter((one) => one.getBoundingClientRect().width).map((one) => one.textContent).join('|')
+    const a = document.activeElement
+    const field = a && a !== ed && !a.closest('.tiptap-block-menu') && a.matches('input, textarea, [contenteditable="true"]') ? a.className.toString().slice(0, 30) : ''
+    return JSON.stringify([doc, toasts, field, shown('[role="dialog"]'), shown('[role="status"], .mf-orb-pill, [aria-busy="true"]'), shown('[role="listbox"], .tiptap-slash-menu, [data-search-sheet], [data-ask], [data-link-editor]'), [...document.querySelectorAll('[data-page]')].filter((one) => one.checkVisibility()).map((one) => one.getAttribute('data-page')).join(),
+      // A look chosen shows on the page itself: the note's own marks and the window's.
+      [...(document.querySelector('[data-open]')?.attributes ?? [])].map((one) => `${one.name}=${one.value}`).join(' '), document.documentElement.className, JSON.stringify(document.documentElement.dataset)])
+  }
+  const base = sig()
+  const w = (window.__sign = { at: null, clicked: null })
+  addEventListener('click', () => { w.clicked ??= performance.now() }, { capture: true, once: true })
+  const t0 = performance.now()
+  const tick = () => {
+    if (w.at !== null || performance.now() - t0 > 25000) return
+    if (sig() !== base) w.at = performance.now()
+    else requestAnimationFrame(tick)
+  }
+  requestAnimationFrame(tick)
+}, ED)
+/** Milliseconds from the click to the first thing seen, waiting at most `cap`; null if nothing came. */
+const signAfter = async (cap) => {
+  const t = Date.now()
+  for (;;) {
+    const s = await h.evaluate(() => window.__sign)
+    if (s?.at != null) return Math.max(0, Math.round(s.at - (s.clicked ?? s.at)))
+    if (Date.now() - t > cap) return null
+    await wait(40)
+  }
+}
+
+/**
+ * After any action: the window still runs, no page error, menus put away, and the note as it was once ⌘Z has taken
+ * the action back (`keep`: the action is meant to stay, the note is only read for its editor). Returns the problems.
+ */
+const after = async (before, errorsAt, { keep = false } = {}) => {
+  const problems = []
+  await putAway()
+  const broke = await stopped()
+  if (broke) problems.push(`the window stopped: ${broke}`)
+  const errors = newErrors(errorsAt)
+  if (errors.length) problems.push(`errors: ${errors.slice(0, 2).join(' / ').slice(0, 300)}`)
+  if (!keep) {
+    const left = await undoTo(before)
+    if (left) problems.push(`⌘Z left the note changed: ${left}`)
+  } else if ((await snap()) === 'NO EDITOR') problems.push('the note\'s editor is gone')
+  return problems
+}
+
+const MENU = '.tiptap-block-menu[data-state="open"]:not(.tiptap-block-menu-sub)'
+const SUB = '.tiptap-block-menu-sub[data-state="open"]'
+/** The block's right-click menu, opened as a person opens it: the right button on its words (or on it). */
+const rightClick = async (spec) => {
+  await putAway()
+  const at = await find(spec)
+  if (!at) throw new Error(`no ${spec.words ? `“${spec.words}”` : spec.kind} in the note`)
+  await frame()
+  const again = await find(spec)
+  const point = spec.at ? await spec.at(again) : again
+  await h.mouse.click(point.x, point.y, { button: 'right' })
+  await h.locator(MENU).first().waitFor({ timeout: 3000 }).catch(async () => { throw new Error(`no menu came on the right-click; open: ${JSON.stringify(await stillOpen())}`) })
+  await frame()
+}
+const menuTitle = () => h.evaluate((MENU) => {
+  const menu = document.querySelector(MENU)
+  return { kind: menu?.querySelector('[data-kind-heading]')?.getAttribute('data-kind-heading') ?? null, clicked: [...(menu?.querySelectorAll('[data-clicked-group]') ?? [])].map((one) => one.getAttribute('data-clicked-group')) }
+}, MENU)
+/** The menu's rows, in order: name and whether it opens a list of its own. */
+const menuRows = (q = MENU) => h.evaluate((q) => [...document.querySelector(q)?.querySelectorAll('[role^="menuitem"]') ?? []]
+  .filter((one) => one.checkVisibility())
+  .map((one) => ({ name: (one.querySelector('.tiptap-slash-menu-title')?.textContent ?? one.textContent).trim(), nest: one.getAttribute('aria-haspopup') === 'menu' }))
+  .filter((one) => one.name), q)
+const rowIn = (q, name) => h.locator(`${q} [role^="menuitem"]`).filter({ has: h.locator('.tiptap-slash-menu-title', { hasText: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }) }).first()
+
+// Rows that leave the app: a dialog, another app, a sound, another window, a page of its own. Named, never pressed.
+const LEAVES = /^(Save a copy|Download|Open in the default app|Open in the browser|Look Up|From your iPhone…|Read it to me|Transcribe|Open in a new window|Stick on the desktop|Save as .*|Open in the reader|Open in the reader to the side|Open its card|Open|Open to the side|Open in a new tab|Play from start|Fix this line)$/
+const COPIES = /^(Copy|Copy image|Copy link|Copy link to block|Copy as synced|Copy title|Copy address)$/
+
+/**
+ * One row of a block's right-click, used as a person uses it, then the checks. `sub`: a row in the list it opens
+ * (Turn into's target, a colour). A field it asks for words is answered; "Move to…" sends the block to the other page.
+ */
+async function useRow(kind, spec, row, { sub = null, slow = 4000, keep = false, step = '2.' } = {}) {
+  const label = `${step} ${kind} › “${row}”${sub ? ` › “${sub}”` : ''}`
+  const errorsAt = c.errors.length
+  const before = await snap()
+  const problems = []
+  try {
+    await rightClick(spec)
+    const copying = COPIES.test(row)
+    if (copying) await clearBoard(electron)
+    let target = rowIn(MENU, row)
+    if (sub) {
+      await target.hover(); await wait(300)
+      target = sub === 'colour' ? h.locator('.tiptap-block-colors button').first() : sub === 'background' ? h.locator('.tiptap-block-colors [data-background="yellow"]').first() : rowIn(SUB, sub)
+    }
+    await watchSign()
+    const t = Date.now()
+    await target.click({ timeout: 3000 })
+    if (copying) {
+      let took = null
+      while (Date.now() - t < 2000) { if ((await copiedTypes(electron)).length) { took = Date.now() - t; break } await wait(40) }
+      if (took === null) problems.push('nothing was copied')
+    } else {
+      const took = await signAfter(slow)
+      if (took === null) problems.push(`nothing showed in ${slow / 1000} s: no change, notice, dialog or working sign`)
+      else if (took > 300) problems.push(`no working sign within 300 ms: the first thing showed after ${took} ms`)
+    }
+    await wait(250)
+    if (row === 'Move to…') {
+      await type(OTHER); await wait(600); await h.keyboard.press('Enter'); await wait(600)
+    } else if (await h.evaluate((ED) => { const a = document.activeElement; const ed = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()); return !!a && a !== ed && !a.closest('.tiptap-block-menu') && a.matches('input, textarea, [contenteditable="true"]') }, ED)) {
+      // A caption, a margin note, a link's address: answered as a person would.
+      await type('a word'); await h.keyboard.press('Enter'); await wait(200)
+    }
+  } catch (error) {
+    problems.push(`could not do it: ${error.message.split('\n')[0]}`)
+  }
+  problems.push(...(await after(before, errorsAt, { keep })))
+  if (problems.length) await shot(`${kind}-${row}`.replace(/\W+/g, '-'))
+  check(`${label}: still runs, no error, ${keep ? 'the note still there' : '⌘Z puts the note back'}, a sign within 300 ms`, problems.length === 0, problems.join(' || '))
+}
+
+/** Every row of one block's right-click, after its title. `skip`: rows walked elsewhere. */
+async function everyRow(kind, spec, title, { skip = null, step = '2.' } = {}) {
+  let rows = []
+  try {
+    await rightClick(spec)
+    const seen = await menuTitle()
+    const named = typeof title === 'string' ? seen.clicked.includes(title) : title.test(seen.kind ?? '')
+    check(`${step} ${kind}: the right-click menu is titled for it`, named, JSON.stringify(seen))
+    rows = await menuRows()
+  } catch (error) { check(`${step} ${kind}: a right-click opens its menu`, false, error.message.split('\n')[0]) }
+  await putAway()
+  console.log('ROWS', kind, JSON.stringify(rows.map((one) => one.name)))
+  if (skip === 'all') return
+  for (const { name, nest } of rows) {
+    if (skip?.test(name)) continue
+    if (LEAVES.test(name)) { console.log(`LEFT ${kind} › “${name}”: leaves the app`); continue }
+    if (!nest) { await useRow(kind, spec, name, { step }); continue }
+    if (name === 'Color') { await useRow(kind, spec, name, { sub: 'colour', step }); await useRow(kind, spec, name, { sub: 'background', step }); continue }
+    // A list of its own: each of its rows; Turn into's first only (the turn parts walk every target).
+    let inner = []
+    try { await rightClick(spec); await rowIn(MENU, name).hover(); await h.locator(SUB).first().waitFor({ timeout: 2000 }); inner = (await menuRows(SUB)).map((one) => one.name) } catch (error) { check(`${step} ${kind} › “${name}” opens its list`, false, error.message.split('\n')[0]) }
+    await putAway()
+    if (name === 'Turn into') inner = inner.filter((one) => !title.test?.(one)).slice(0, 1)
+    for (const one of inner) {
+      if (LEAVES.test(one)) { console.log(`LEFT ${kind} › “${name}” › “${one}”: leaves the app`); continue }
+      await useRow(kind, spec, name, { sub: one, step })
+    }
+  }
+}
+
+// --- step 3: drags by the grip
+/** Pointed at, the block's grip; held, carried to `to` (a point), let go. Says whether a drop place showed on the way. */
+async function carry(spec, to) {
+  const from = await find(spec)
+  if (!from) throw new Error(`no ${spec.words ?? spec.kind} to carry`)
+  await frame()
+  const at = await find(spec)
+  const point = spec.at ? await spec.at(at) : spec.words ? { x: at.x + 20, y: at.y } : { x: (at.left + at.right) / 2, y: at.top + Math.min(12, (at.bottom - at.top) / 2) }
+  await h.mouse.move(point.x, point.y, { steps: 3 })
+  const band = { top: (at.line?.top ?? at.top) - 10, bottom: (spec.words ? at.line?.bottom : at.bottom) + 10 }
+  const ready = await h.waitForFunction((band) => { const g = document.querySelector('[data-open] .tiptap-drag-handle-grip')?.getBoundingClientRect(); const y = g && (g.top + g.bottom) / 2; return !!g?.height && y >= band.top - 30 && y <= band.bottom + 30 }, band, { timeout: 3000 }).then(() => true, () => false)
+  if (!ready) throw new Error('no grip showed beside it')
+  const g = await h.locator('[data-open] .tiptap-drag-handle-grip').boundingBox()
+  await h.mouse.move(g.x + g.width / 2, g.y + g.height / 2, { steps: 3 }); await wait(80)
+  await h.mouse.down()
+  const target = await to()
+  let sign = false
+  const sx = g.x + g.width / 2, sy = g.y + g.height / 2
+  for (let i = 1; i <= 12; i++) {
+    await h.mouse.move(sx + ((target.x - sx) * i) / 12, sy + ((target.y - sy) * i) / 12, { steps: 2 }); await wait(30)
+    if (i >= 9 && !sign) sign = await h.evaluate(() => [...document.querySelectorAll('.prosemirror-dropcursor-block, .prosemirror-dropcursor-inline, [data-drop-line], .mf-drop-beside')].some((one) => { const r = one.getBoundingClientRect(); return (r.width > 1 || r.height > 1) && one.checkVisibility({ opacityProperty: true }) || one.classList.contains('mf-drop-beside') }))
+  }
+  await wait(120)
+  if (!sign) { await shot(`drag-nosign-${(spec.words ?? spec.kind).slice(0, 12)}`.replace(/\W+/g, '-')) }
+  await h.mouse.up(); await wait(350)
+  return sign
+}
+/** A place just above (`'above'`) or below (`'below'`) the block found by `spec`, on its words' side. */
+const beside = (spec, side) => async () => {
+  const b = await find(spec)
+  const top = b.line && spec.words ? b.line.top : b.top, bottom = b.line && spec.words ? b.line.bottom : b.bottom
+  const tall = bottom - top
+  return { x: b.left + 40, y: side === 'above' ? top + Math.min(6, tall / 4) : bottom - Math.min(6, tall / 4) }
+}
+/** A drag and its checks: the block landed as `landed(place)` says, nothing doubled or lost, a drop place showed. */
+async function move(label, spec, to, landed, { margin = false } = {}) {
+  const errorsAt = c.errors.length
+  const had = await holdings()
+  const problems = []
+  try {
+    const sign = await carry(spec, to)
+    if (!sign) problems.push('no drop line or area showed while carrying')
+    const now = await find(spec)
+    if (!now) problems.push('the block is gone')
+    else if (!(await landed(now))) problems.push(`not where it was dropped: it stands in ${now.chain.join(' › ')} at block ${now.index}`)
+    const has = await holdings()
+    if (has !== had) problems.push(`something doubled or lost: was ${had.length} chars of holdings, now ${has.length}`)
+    if (margin) { await h.mouse.move(5, 5); await wait(300); const over = await marginOverWords(); if (over.length) problems.push(`a margin note over words: ${over.slice(0, 2).join('; ')}`) }
+  } catch (error) { problems.push(`could not do it: ${error.message.split('\n')[0]}`) }
+  await putAway()
+  const broke = await stopped()
+  if (broke) problems.push(`the window stopped: ${broke}`)
+  const errors = newErrors(errorsAt)
+  if (errors.length) problems.push(`errors: ${errors.slice(0, 2).join(' / ').slice(0, 300)}`)
+  if (problems.length) await shot(`move-${label}`.replace(/\W+/g, '-').slice(0, 60))
+  check(`3. ${label}: lands where dropped, a drop place showed, nothing doubled or lost`, problems.length === 0, problems.join(' || '))
+}
+
+// The kinds of block, and how each is found and named.
+const KINDS = {
+  heading: { spec: { words: 'Heading words' }, title: /^Heading/, back: 'Heading 2' },
+  line: { spec: { words: 'Paragraph words' }, title: /^Paragraph$/, back: 'Text' },
+  bullet: { spec: { words: 'Bullet words' }, title: /^(List item|List|Bulleted list)$/, back: 'Bulleted list' },
+  'nested bullet': { spec: { words: 'Nested words' }, title: /^(List item|List|Bulleted list)$/, back: 'Bulleted list' },
+  'numbered item': { spec: { words: 'Numbered words' }, title: /^(List item|Numbered list)$/, back: 'Numbered list' },
+  task: { spec: { words: 'Task words' }, title: /^Task/, back: 'Checklist' },
+  quote: { spec: { words: 'Quote words' }, title: /^Quote$/, back: 'Quote' },
+  callout: { spec: { words: 'Callout words' }, title: /^Callout$/, back: 'Callout' },
+  code: { spec: { words: 'code_words' }, title: /^Code$/ },
+  table: { spec: { words: 'Table words' }, title: /^Table$/ },
+  divider: { spec: { kind: 'horizontalRule' }, title: /^Divider$/ },
+  toggle: { spec: { words: 'Toggle words' }, title: /^Toggle$/, back: 'Toggle' },
+  // Pointed at in the gap between the two columns: on a column's words is that line's menu.
+  columns: { spec: { kind: 'columns', at: async () => h.evaluate((ED) => { const cols = [...document.querySelectorAll(`${ED} .mf-columns-row > .mf-column`)].map((one) => one.getBoundingClientRect()); return { x: (cols[0].right + cols[1].left) / 2, y: cols[0].top + 8 } }, ED) }, title: /^Columns$/ },
+  picture: { spec: { kind: 'image' }, title: /^Picture$/ },
+  link: { spec: { words: 'example.org' }, title: 'web' },
+  mention: { spec: { kind: 'noteLink' }, title: 'note' },
+}
+
+try {
+  await build()
+  if (ONLY.includes('build')) {
+    // 7. Keys. ⌘Z all the way back to the empty page, ⇧⌘Z all the way forward: the note as built.
+    const built = await snap()
+    await intoNote()
+    let presses = 0
+    const empty = () => h.evaluate((ED) => { const doc = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.state.doc; return doc.textContent === '' && doc.childCount <= 1 && !doc.firstChild?.attrs?.margin }, ED)
+    while (presses < 500 && !(await empty())) { for (let i = 0; i < 10; i++) await h.keyboard.press('Meta+z'); presses += 10; await wait(40) }
+    const leftOver = (await outline()).join(' | ')
+    check('7. ⌘Z goes back through everything to the empty page', await empty(), `after ${presses} presses still: ${leftOver.slice(0, 300)}`)
+    let ahead = 0
+    while (ahead < 520 && diff(built, await snap())) { for (let i = 0; i < 10; i++) await h.keyboard.press('Meta+Shift+z'); ahead += 10; await wait(40) }
+    check('7. ⇧⌘Z comes forward again to the note as built', !diff(built, await snap()), diff(built, await snap()))
+    // ⌘A, ⌘C, ⌫: an empty page; the copy pasted back: every word, the picture and the margin note again.
+    await intoNote()
+    await clearBoard(electron)
+    await h.keyboard.press('Meta+a'); await h.keyboard.press('Meta+c'); await wait(200)
+    await h.keyboard.press('Backspace'); await wait(200)
+    const cleared = await h.evaluate((ED) => [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.state.doc.textContent, ED)
+    check('7. ⌘A then ⌫ empties the page', cleared === '', cleared.slice(0, 120))
+    await pasteCopied(electron, h); await wait(800)
+    const back = await holdings()
+    const words = ['Heading words', 'Paragraph words', 'Nested words', 'Numbered words', 'Task words', 'Quote words', 'Callout words', 'code_words', 'Table words', 'Toggle words', 'Left column words', 'Right column words', 'Link words', 'Plain words']
+    const lost = words.filter((one) => !back.includes(one))
+    check('7. what ⌘C took, pasted back, has every block’s words, the picture and the rule', lost.length === 0 && back.includes('<image>') && back.includes('<horizontalRule>'), `lost: ${lost.join(', ') || 'none'}; picture ${back.includes('<image>')}, rule ${back.includes('<horizontalRule>')}`)
+    // Back to the note as built, the way a person would after a paste they do not want: ⌘Z.
+    await intoNote()
+    for (let i = 0; i < 6 && diff(built, await snap()); i++) { await h.keyboard.press('Meta+z'); await wait(120) }
+    check('7. ⌘Z after the paste and the ⌫ puts the note back as built', !diff(built, await snap()), diff(built, await snap()))
+    // Vim on, in Settings, by its switch; then a short edit as a Vim user makes it: o, words, Esc; u takes it back.
+    await h.keyboard.press('Meta+k'); await wait(400); await type('Settings'); await wait(400); await h.keyboard.press('Enter'); await wait(1000)
+    const field = h.locator('[data-page] input[placeholder^="Search"], input[placeholder="Search..."], input[placeholder="Search…"]').last()
+    await field.click(); await h.keyboard.press('Meta+a'); await type('Vim keys'); await wait(400)
+    const vim = h.locator('[data-setting-title="Vim keys"] [role="switch"]').first()
+    await vim.scrollIntoViewIfNeeded()
+    if ((await vim.getAttribute('aria-checked')) !== 'true') await vim.click()
+    await wait(250)
+    check('7. Vim keys turned on by its switch in Settings', (await vim.getAttribute('aria-checked')) === 'true')
+    await openIt(noteId, 'Plain words')
+    await intoNote()
+    const mode = () => h.evaluate((ED) => [...document.querySelectorAll(ED)].find((one) => one.checkVisibility())?.getAttribute('data-vim-mode'), ED)
+    if ((await mode()) === 'insert') { await h.keyboard.press('Escape'); await frame() }
+    const beforeVim = await snap()
+    await h.keyboard.press('o'); await frame(); await type('vim words here'); await h.keyboard.press('Escape'); await wait(200)
+    const typed = (await snap()).includes('vim words here')
+    await h.keyboard.press('u'); await wait(250)
+    check('7. with Vim on: o, words and Esc write a line; u takes it back', typed && !diff(beforeVim, await snap()), JSON.stringify({ typed, mode: await mode(), left: diff(beforeVim, await snap()) }))
+    await reopened('build')
+  }
+
+  if (ONLY.includes('menus-text')) {
+    for (const kind of ['heading', 'line', 'bullet', 'nested bullet', 'numbered item', 'task', 'quote']) await everyRow(kind, KINDS[kind].spec, KINDS[kind].title)
+    // The picture's title only: its rows are the pictures part's.
+    await everyRow('picture', KINDS.picture.spec, KINDS.picture.title, { skip: 'all' })
+    await reopened('menus-text')
+  }
+
+  if (ONLY.includes('menus-blocks')) {
+    for (const kind of ['callout', 'code', 'table', 'divider', 'toggle', 'columns', 'link', 'mention']) await everyRow(kind, KINDS[kind].spec, KINDS[kind].title)
+    await reopened('menus-blocks')
+  }
+
+  if (ONLY.includes('move')) {
+    const PLAIN = { words: 'Plain words' }
+    // Over the note's first block, whatever it is now.
+    const overFirst = async () => h.evaluate((ED) => {
+      const view = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.view
+      const dom = view.nodeDOM(0)
+      dom?.scrollIntoView?.({ block: 'center', behavior: 'instant' })
+      const r = dom.getBoundingClientRect()
+      return { x: r.left + 40, y: r.top + Math.min(6, r.height / 4) }
+    }, ED)
+    // Each kind to the end (right under the last line of words) and back to the top (over the first block).
+    const order = ['heading', 'line', 'bullet', 'numbered item', 'task', 'quote', 'callout', 'code', 'table', 'divider', 'toggle', 'columns', 'picture']
+    for (const kind of order) {
+      const { spec } = KINDS[kind]
+      await move(`${kind} dragged under the last line`, spec, beside(PLAIN, 'below'), async (b) => { const plain = await find(PLAIN); return !!plain && b.index === plain.index + 1 }, { margin: kind === 'line' })
+      await move(`${kind} dragged over the first block`, spec, overFirst, (b) => b.index === 0, { margin: kind === 'line' })
+    }
+    // The line with a margin note into the first column and out; the picture into the second and out.
+    const inColumn = (b) => b.chain.includes('column')
+    const out = (b) => !b.chain.some((one) => ['column', 'columns', 'blockquote', 'orderedList', 'bulletList', 'callout'].includes(one))
+    await move('the line with a margin note dragged into the first column', KINDS.line.spec, beside({ words: 'Left column words' }, 'below'), inColumn, { margin: true })
+    await move('the line with a margin note dragged out of the column to the top', KINDS.line.spec, beside({ words: 'Heading words' }, 'above'), out, { margin: true })
+    await move('the picture dragged into the second column', KINDS.picture.spec, beside({ words: 'Right column words' }, 'below'), inColumn)
+    await move('the picture dragged out of the column, under the last line', KINDS.picture.spec, beside({ words: 'Plain words' }, 'below'), out)
+    // A plain line into the numbered list and out; into the quote and out.
+    await move('a line dragged into the numbered list', { words: 'Plain words' }, beside({ words: 'Numbered words' }, 'below'), (b) => b.chain.includes('orderedList'))
+    await move('the line dragged out of the list, over the first block', { words: 'Plain words' }, beside({ words: 'Paragraph words' }, 'above'), out)
+    await move('a line dragged into the quote', { words: 'Plain words' }, beside({ words: 'Quote words' }, 'below'), (b) => b.chain.includes('blockquote'))
+    await move('the line dragged out of the quote, over the first block', { words: 'Plain words' }, beside({ words: 'Paragraph words' }, 'above'), out)
+    await shot('moved')
+    await reopened('move')
+  }
+
+  for (const part of ['turn-a', 'turn-b']) {
+    if (!ONLY.includes(part)) continue
+    const kinds = part === 'turn-a' ? ['line', 'heading', 'quote', 'callout'] : ['nested bullet', 'numbered item', 'task', 'toggle']
+    const margins = () => h.evaluate((ED) => { let n = 0; [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.state.doc.descendants((node) => { if (node.attrs?.margin) n++ }); return n }, ED)
+    /** Right-click on the words, “Turn into” › `into`. */
+    const turn = async (spec, into) => {
+      await rightClick(spec)
+      await rowIn(MENU, 'Turn into').hover(); await h.locator(SUB).first().waitFor({ timeout: 2000 })
+      await rowIn(SUB, into).click({ timeout: 2000 }); await wait(250)
+      await putAway()
+    }
+    for (const kind of kinds) {
+      const { spec, back } = KINDS[kind]
+      let targets = []
+      try { await rightClick(spec); await rowIn(MENU, 'Turn into').hover(); await h.locator(SUB).first().waitFor({ timeout: 2000 }); targets = (await menuRows(SUB)).map((one) => one.name) } catch (error) { check(`4. ${kind}: its right-click has “Turn into” with a list`, false, error.message.split('\n')[0]) }
+      await putAway()
+      console.log('TURN', kind, JSON.stringify(targets))
+      for (const into of targets) {
+        const errorsAt = c.errors.length
+        const before = await snap(), marked = await margins()
+        const problems = []
+        try {
+          await turn(spec, into)
+          const text = await h.evaluate((ED) => [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.state.doc.textContent, ED)
+          if (!text.includes(spec.words)) problems.push(`its words are gone after “${into}”`)
+          if ((await margins()) !== marked) problems.push(`margin notes ${marked} → ${await margins()} after “${into}”`)
+          if (text.includes(spec.words) && back && into !== back) {
+            await turn(spec, back)
+            const left = diff(before, await snap())
+            if (left) problems.push(`turned back into “${back}”, not as it was: ${left}`)
+          }
+        } catch (error) { problems.push(`could not do it: ${error.message.split('\n')[0]}`) }
+        problems.push(...(await after(before, errorsAt)))
+        if (problems.length) await shot(`turn-${kind}-${into}`.replace(/\W+/g, '-'))
+        check(`4. ${kind} › “Turn into” › “${into}”${back && into !== back ? ` and back to “${back}”` : ''}: words and margin notes kept`, problems.length === 0, problems.join(' || '))
+      }
+    }
+    await reopened(part)
+  }
+
+  if (ONLY.includes('more')) {
+    // A version to look back at: the note closed and opened again, then changed, as a person comes back to it.
+    await reopened('more, before the "…" walk')
+    await nextLine(); await type('Came back to add this.'); await wait(1200)
+    const MORE = '[data-open] [data-note-head] [aria-label="More"]'
+    const OPEN = '[role="menu"][data-state="open"]'
+    const openMore = async () => { await putAway(); await h.locator(MORE).last().click(); await h.locator(OPEN).first().waitFor({ timeout: 3000 }); await frame() }
+    const lines = (q) => h.evaluate((q) => [...(q ? [...document.querySelectorAll(q)].at(-1)?.querySelectorAll('[data-menu-line]') ?? [] : [])].map((one) => ({ name: one.getAttribute('data-menu-line'), nest: one.getAttribute('aria-haspopup') === 'menu' })), q)
+    const via = async (path) => {
+      await openMore()
+      for (const [i, name] of path.entries()) {
+        const row = h.locator(`${OPEN} [data-menu-line="${name}"]`).last()
+        if (i < path.length - 1) { await row.hover(); await wait(250); if (!(await h.locator(`${OPEN} [data-menu-line="${path[i + 1]}"]`).last().isVisible())) await row.click(); await wait(200) }
+        else { await watchSign(); await row.click({ timeout: 3000 }) }
+      }
+    }
+    // Rows that take the note away, or reach outside the app; each has its own probe.
+    const AWAY = /^(Move to the Bin|Move to a new book…|Move to book|Archive|Show in list|Open over the page|Open to the side|Open in a new tab|Quiet room|Open in a new window|Stick on the desktop|Read it to me|Make cards from this note|Proofread|Share as picture…|Save as .*|Download|Copy title)$/
+    const ASKS = { 'Give it a title': 'A title', 'Date it…': null, 'Keep in folder…': null, 'Set a word aim': null }
+    const doRow = async (path) => {
+      const name = path.at(-1)
+      const label = `5. "…" › ${path.map((one) => `“${one}”`).join(' › ')}`
+      if (AWAY.test(name) || LEAVES.test(name) || (path[0] === 'Export' && !/^Copy/.test(name))) { console.log(`LEFT ${label}: takes the note away or leaves the app`); return }
+      const errorsAt = c.errors.length
+      const before = await snap()
+      const problems = []
+      try {
+        await via(path)
+        const took = await signAfter(4000)
+        if (took === null) problems.push('nothing showed in 4 s')
+        else if (took > 300) problems.push(`no working sign within 300 ms: the first thing showed after ${took} ms`)
+        await wait(300)
+        if (ASKS[name]) { await type(ASKS[name]); await h.keyboard.press('Enter'); await wait(300) }
+      } catch (error) { problems.push(`could not do it: ${error.message.split('\n')[0]}`) }
+      // A look stays on as chosen (its own notice is its undo); a change to the words is taken back by ⌘Z.
+      problems.push(...(await after(before, errorsAt, { keep: path[0] === 'Look' })))
+      if (problems.length) await shot(`more-${name}`.replace(/\W+/g, '-'))
+      check(`${label}: still runs, no error, the note kept`, problems.length === 0, problems.join(' || '))
+    }
+    await openMore()
+    const top = await lines(OPEN)
+    await putAway()
+    console.log('MORE', JSON.stringify(top.map((one) => one.name)))
+    for (const { name, nest } of top) {
+      if (name === 'Version history') continue
+      if (!nest) { await doRow([name]); continue }
+      let inner = []
+      try { await openMore(); await h.locator(`${OPEN} [data-menu-line="${name}"]`).last().hover(); await wait(350); inner = (await lines(OPEN)).filter((one) => !one.nest).map((one) => one.name) } catch {}
+      await putAway()
+      for (const one of inner) await doRow([name, one])
+    }
+    // “Version history”: opened, the slider moved back, back to now, and the note still takes words (it stopped the window).
+    {
+      const errorsAt = c.errors.length
+      const problems = []
+      try {
+        await via(['Version history']); await wait(600)
+        const slider = h.locator('[role="slider"][aria-label="Version"]').first()
+        if (await slider.isVisible().catch(() => false)) {
+          await slider.focus(); await h.keyboard.press('ArrowLeft'); await wait(600)
+          const said = await h.locator('[data-version-said]').first().innerText().catch(() => '')
+          if (!/older version/i.test(said)) problems.push(`moved back, the slider says: “${said.slice(0, 60)}”`)
+          await h.getByRole('button', { name: 'Back to now' }).first().click(); await wait(600)
+        } else {
+          const notice = await h.locator('[data-toast]').first().innerText().catch(() => '')
+          if (!/No earlier versions/.test(notice)) problems.push(`no slider and no word why (notice: “${notice.slice(0, 60)}”)`)
+          else console.log('NOTE  Version history: no earlier version kept yet, said so')
+        }
+        await intoNote(); await type(' Typed after the versions.'); await wait(300)
+        if (!(await snap()).includes('Typed after the versions.')) problems.push('words typed after going back to now did not show')
+      } catch (error) { problems.push(`could not do it: ${error.message.split('\n')[0]}`) }
+      const broke = await stopped()
+      if (broke) problems.push(`the window stopped: ${broke}`)
+      const errors = newErrors(errorsAt)
+      if (errors.length) problems.push(`errors: ${errors.slice(0, 2).join(' / ').slice(0, 300)}`)
+      if (problems.length) await shot('more-version-history')
+      check('5. "…" › “Version history”: opened, slider moved back, back to now, the note still takes words, no window stopped', problems.length === 0, problems.join(' || '))
+    }
+    await reopened('more')
+  }
+
+  if (ONLY.includes('pictures')) {
+    const pic = KINDS.picture.spec
+    const cursorOver = async () => { const b = await find(pic); await h.mouse.move((b.left + b.right) / 2, (b.top + b.bottom) / 2, { steps: 2 }); await wait(150); return h.evaluate(([x, y]) => getComputedStyle(document.elementFromPoint(x, y)).cursor, [(b.left + b.right) / 2, (b.top + b.bottom) / 2]) }
+    const plain = await cursorOver()
+    // Every row but the cut out, each taken back; the cut out last, kept, to look at the picture after it.
+    await everyRow('picture', pic, KINDS.picture.title, { skip: /^Cut out the subject$/, step: '6.' })
+    await useRow('picture', pic, 'Cut out the subject', { slow: 20000, keep: true, step: '6.' })
+    const cut = await h.evaluate((ED) => { let on = null; [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.state.doc.descendants((node) => { if (node.type.name === 'image') on = !!node.attrs.cutoutOn }); return on }, ED)
+    if (!cut) console.log('NOTE  the cut out did not come on (this Mac may not cut out); its picture is still checked as a picture')
+    let title = null
+    try { await rightClick(pic); title = (await menuTitle()).kind } catch (error) { title = `no menu: ${error.message.split('\n')[0]}` }
+    await putAway()
+    const cursor = await cursorOver()
+    check('6. after “Cut out the subject”, the picture is still a picture: its right-click is the "Picture" menu, a hand cursor over it', title === 'Picture' && /pointer|grab|zoom-in/.test(cursor) && cursor !== 'text', JSON.stringify({ cutoutOn: cut, title, cursor, before: plain }))
+    check('6. a picture shows a hand cursor over it before any effect', /pointer|grab|zoom-in/.test(plain), plain)
+    await reopened('pictures')
+  }
+  check('no page errors in the whole walk', !newErrors(0).length, newErrors(0).slice(0, 3).join(' / ').slice(0, 400))
+} catch (error) {
+  check('ran to the end', false, error.message.split('\n').slice(0, 3).join(' | '))
+  await shot('stopped')
+} finally {
+  console.log(`NOTE  time: ${ONLY.join(',')} took ${Math.round((Date.now() - started) / 1000)}s`)
+  await c.close()
+}
+done()
