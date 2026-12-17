@@ -131,7 +131,24 @@ export function whenRead(type: string, id: string, most = 400): Promise<void> | 
  */
 export function readOnPress(): () => void {
   const onDown = (event: PointerEvent): void => {
-    if (event.button !== 0 || !(event.target instanceof Element)) return
+    if (!(event.target instanceof Element)) return
+    // A tab, pressed to carry it or right-clicked for "Move to": its note is read now, so the pane it goes to opens on
+    // its words whole in its first frame. Its own pane's page reads it again on mount, and nothing it had read was there
+    // any more: any save in the book lets every kept note go. Carried from the right pane to the left one's row, the
+    // note showed its name alone for a third of a second, then its bar and words popped in (the owner, 17 Dec). The tab
+    // on show has an editor, so its typing is saved first and the words read are its newest.
+    const tab = event.target.closest('[data-tab-open]')
+    const open = tab?.getAttribute('data-tab-open')
+    if (tab && open && (event.button === 0 || event.button === 2)) {
+      const type = open.slice(0, open.indexOf(':'))
+      const id = open.slice(open.indexOf(':') + 1)
+      if (!tab.hasAttribute('data-tab-on')) return void (known.has(keyOf(type, id)) || readEarly(type, id))
+      window.dispatchEvent(new Event('haligtree:flush'))
+      forget(id)
+      early.delete(keyOf(type, id))
+      return readEarly(type, id)
+    }
+    if (event.button !== 0) return
     const card = event.target.closest('[data-drag-open]')?.getAttribute('data-drag-open')
     const row = event.target.closest('[data-row][data-id][data-type]')
     const [type, id] = card ? [card.slice(0, card.indexOf(':')), card.slice(card.indexOf(':') + 1)] : [row?.getAttribute('data-type'), row?.getAttribute('data-id')]
