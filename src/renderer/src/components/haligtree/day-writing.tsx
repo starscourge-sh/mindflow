@@ -168,7 +168,8 @@ export function useWritingQuiet(editor: Editor | null, day: string): number {
     }
     // The caption over the words fades once you type and comes back on an emptied page, while you write alone (main.css).
     const box = dom.closest('[data-day-write]')
-    const emptied = (): void => void (editor.isEmpty && box?.removeAttribute('data-day-begun'))
+    // Emptied by its words, not by the editor's own "empty", which a day's page never is (it keeps a line and its marks).
+    const emptied = (): void => void (!editor.state.doc.textContent.trim() && box?.removeAttribute('data-day-begun'))
     editor.on('update', emptied)
     const writing = (): void => {
       if (root.hasAttribute('data-day-writing')) return
