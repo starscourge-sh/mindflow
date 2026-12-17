@@ -174,6 +174,7 @@ Total, 131 items not marked done below: 89 fixed (67.9%), 15 partly (11.5%), 9 o
 20. "unnecesary settings if i open something, and its inside of a folder or anything, i want it revealed": **done 17 Dec, on main**. “Open folders on their page” is gone; opening Writing, Gems or Tags always unfolds its folders. folders checks.
 21. "shouldnt we keep gems and writing seperate. i.e i see gems folders and groups on the gems page?" (after "this is very confusing / i have gems in gems page and gems inside folders in writing...?"): **in progress 17 Dec** (a helper). Gem folders on the Gems page, opened as “Gems › …”; Writing shows only page folders; the sidebar shows the folders of the page you are on.
 22. "what if instead of spellcheck, we just use apple intelligence to select and fix grammar? i dont really need realtime spellcheck": already there (select, ⌃⌘W, “Fix it”); turn “Spellcheck” off. Waiting on the owner: should “Fix it” also fix grammar?
+23. "cut: - gallery wall" (the keep-or-cut list): **done 17 Dec**. ⌘K no longer offers “Gallery wall” or “Gallery wall of this folder”; the view, its menu icon and windows-walk's step are gone (cut list, Your calls 3).
 
 ## 16 Dec (the owner's words; fixes on cand-night, seen in the owner's cuts app once merged there)
 

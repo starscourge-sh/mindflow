@@ -13,7 +13,7 @@
 //   A page's history: a line added to the Sistine page, “Version history”, “Back to now” and “Restore”; the window works.
 //   "/drawing" in quick capture, "Open in full screen": the drawing window, its canvas drawn on; closed, the block in
 //   the note holds what was drawn.
-//   ⌘K "Gallery wall": the book's pictures in frames; Esc. ⌘K "define serendipity": the WordNet sheet's senses; Esc.
+//   ⌘K "define serendipity": the WordNet sheet's senses; Esc.
 //   ⌘\ splits the main window; the right side's only tab dragged onto the left side's tabs: the split closes at once and
 //   the side left glides out to the whole page, no room left standing empty (the owner, 13 Dec).
 //   A sticker carried from the note on one side to the note on the other lands there and leaves the first; ⌘Z takes
@@ -420,13 +420,7 @@ try {
   await box.keyboard.press('Meta+Enter').catch(() => {}); await box.waitForTimeout(900)
   await boxAway()
 
-  // ── The gallery wall, and a word looked up ──
-  await command('Gallery wall')
-  await h.keyboard.press('Enter'); await wait(2500)
-  const wall = await h.evaluate(() => ({ open: !!document.querySelector('[data-gallery-wall]'), frames: document.querySelectorAll('[data-gallery-frame]').length, empty: document.querySelector('[data-gallery-empty]')?.textContent?.trim() ?? '' }))
-  check('⌘K "Gallery wall": the book\'s pictures hung in frames', wall.open && wall.frames > 0, JSON.stringify(wall))
-  await h.keyboard.press('Escape'); await wait(900)
-  check('…Esc takes the wall down', !(await shown(h, '[data-gallery-wall]')))
+  // ── A word looked up ──
   await command('define serendipity')
   await h.keyboard.press('Enter')
   await until(() => shown(h, '[data-wordnet] [data-sense]'), 6000)
