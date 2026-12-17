@@ -190,6 +190,9 @@ async function surface(name, w, root, open, { click = true, rows: only, emptied,
 }
 
 try {
+  // Spellcheck is off in every book, the owner's own copy too, where it was on: its red lines while writing went, and
+  // “Fix it” fixes spelling and grammar when asked (the owner, 17 Dec: "make spellcheck default to off on all books, including mine").
+  check('Spellcheck is off in this book', (await v('settings')).spellcheck === false, JSON.stringify((await v('settings')).spellcheck))
   await v('settings:set', { sounds: false, hintRate: 0, countIn: false })
   // A sidebar row with a menu: pointed at, its "···" takes the count's place and the count fades, on every such row,
   // folding or not. On Gems, under Library, the "···" sat on top of a "100" still drawn (the owner, 16 Dec).

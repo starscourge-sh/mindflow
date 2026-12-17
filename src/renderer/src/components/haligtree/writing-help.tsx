@@ -36,7 +36,7 @@ type Row = { id: Help; label: string; does: string; working: string; /** It chan
 /** In the menu's order: the one that fixes what you wrote, then the three that keep something from it. The rewordings
  * ("Shorter", "Friendlier", "Plainer", "In my words") are cut (cut list #77): Hal AI never writes the person's notes. */
 export const HELPS: Row[] = [
-  { id: 'fix', label: 'Fix it', does: 'Spelling, punctuation and dictation slips; your words stay', working: 'Fixing it on this Mac…', edits: true },
+  { id: 'fix', label: 'Fix it', does: 'Spelling, grammar and punctuation, as few of your words changed as it can', working: 'Fixing it on this Mac…', edits: true },
   { id: 'card', label: 'Make it a card', does: 'A question and its answer, for Review', working: 'Writing a card on this Mac…' },
   { id: 'ask', label: 'Ask me about this', does: 'A question you hold, to gather clues', working: 'Finding its question on this Mac…' },
   { id: 'quote', label: 'Pull the quote', does: 'The line worth keeping, as a gem', working: 'Finding the line worth keeping on this Mac…' }

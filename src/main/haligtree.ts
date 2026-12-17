@@ -402,7 +402,7 @@ const DEFAULTS = {
   topTitle: true,
   // Misspelt words underlined as you write, in the languages picked; none
   // picked means the Mac's own.
-  spellcheck: true,
+  spellcheck: false,
   spellLanguages: [] as string[],
   // Notes and the app in the Mac's own font, under headings in Fraunces (headingFont), unless another is chosen.
   noteFont: 'system' as string,
@@ -1746,6 +1746,13 @@ export function registerHaligtree(): void {
   if (!db.prepare("select 1 from settings where key = 'sidebarAllOnce'").get()) {
     db.prepare("delete from settings where key = 'sidebarShown'").run()
     db.prepare("insert or replace into settings (key, value) values ('sidebarAllOnce', 'true')").run()
+  }
+  // Spellcheck off in every book once, the owner's own too: its red lines while writing go, and “Fix it” on picked words
+  // (writing-help.tsx, Apple Intelligence) fixes spelling and grammar when asked (the owner, 17 Dec: "i dont really need
+  // realtime spellcheck", "make spellcheck default to off on all books, including mine"). Turned on again, it stays on.
+  if (!db.prepare("select 1 from settings where key = 'spellcheckOffOnce'").get()) {
+    db.prepare("delete from settings where key = 'spellcheck'").run()
+    db.prepare("insert or replace into settings (key, value) values ('spellcheckOffOnce', 'true')").run()
   }
   // A new book: "New" makes a blank page, as in Obsidian. The Queue's own move (reading-queue.ts) is marked done, so it does not add its page.
   if (newBook) {
