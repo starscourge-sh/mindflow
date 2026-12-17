@@ -888,7 +888,11 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
   const remove = async (mark: PdfMark): Promise<void> => {
     await call("pdf:unhighlight", mark.id)
     setMarks((all) => all.filter((one) => one.id !== mark.id))
-    said(mark.color === "later" ? "Card mark removed" : "Highlight removed", true, undefined, { cue: "away" })
+    // "Undo" puts it back as it was, as the book and web readers do (break-pages, 18 Dec: the PDF reader alone had none).
+    said(mark.color === "later" ? "Card mark removed" : "Highlight removed", true, undefined, {
+      cue: "away",
+      undo: () => void call("pdf:highlight", src, mark).then(() => (setMarks((all) => [...all, mark]), chime("undo"))),
+    })
   }
 
   // The page this reader last handed up to the pane, and whether the opening has gone to its place yet.
