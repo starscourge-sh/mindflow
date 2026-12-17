@@ -119,10 +119,12 @@ const find = (spec) => h.evaluate(([ED, spec]) => {
   for (let d = 1; d <= $pos.depth; d++) chain.push($pos.node(d).type.name)
   const top = hit.text ? $pos.before(1) : hit.pos
   const dom = view.nodeDOM(hit.text ? top : hit.pos)
-  ;(dom?.nodeType === 1 ? dom : dom?.parentElement)?.scrollIntoView({ block: 'center', behavior: 'instant' })
+  // The words' own line brought into sight, never the middle of the block round them: a heading folded with the whole
+  // note under it is taller than the window, and centred, its first line stood above the top.
+  const inner = hit.text ? view.domAtPos(hit.pos).node : null
+  ;((inner ? (inner.nodeType === 1 ? inner : inner.parentElement) : null) ?? (dom?.nodeType === 1 ? dom : dom?.parentElement))?.scrollIntoView({ block: 'center', behavior: 'instant' })
   const box = (dom?.nodeType === 1 ? dom : dom?.parentElement)?.getBoundingClientRect()
   // The block's own box for a kind; for words, the innermost block holding them.
-  const inner = hit.text ? view.domAtPos(hit.pos).node : null
   const line = inner ? (inner.nodeType === 1 ? inner : inner.parentElement).getBoundingClientRect() : box
   const at = hit.text ? view.coordsAtPos(hit.pos + 1) : null
   return {
@@ -190,7 +192,7 @@ const undoTo = async (before, times = 4) => {
   if (!left) return null
   await intoNote()
   let first = null
-  for (let i = 0; i < times && left; i++) { await h.keyboard.press('Meta+z'); await wait(120); left = diff(before, await snap()); if (i === 0 && (first = left)) { const now = await snap(); const A = JSON.parse(before).content ?? [], B = JSON.parse(now).content ?? []; const at = A.findIndex((one, j) => JSON.stringify(one) !== JSON.stringify(B[j])); console.log('FIRSTDIFF', JSON.stringify(A[at]), '|||', JSON.stringify(B[at])) } }
+  for (let i = 0; i < times && left; i++) { await h.keyboard.press('Meta+z'); await wait(120); left = diff(before, await snap()); if (i === 0 && (first = left) && !left.includes('NO EDITOR') && before !== 'NO EDITOR') { const now = await snap(); if (now === 'NO EDITOR') continue; const A = JSON.parse(before).content ?? [], B = JSON.parse(now).content ?? []; const at = A.findIndex((one, j) => JSON.stringify(one) !== JSON.stringify(B[j])); console.log('FIRSTDIFF', JSON.stringify(A[at]), '|||', JSON.stringify(B[at])) } }
   return left && `${left} (after the first ⌘Z: ${first})`
 }
 
@@ -342,14 +344,10 @@ const rightClick = async (spec) => {
   const at = await find(spec)
   if (!at) throw new Error(`no ${spec.words ? `“${spec.words}”` : spec.kind} in the note`)
   await frame()
-  let again = await find(spec)
-  // Off the screen (a heading folded with the whole note under it scrolls the page): brought into sight first, as a
-  // person scrolls to it before right-clicking.
-  const tall = await h.evaluate(() => innerHeight)
-  if (again.y < 90 || again.y > tall - 120) { await h.mouse.move(700, tall / 2); await h.mouse.wheel(0, again.y - tall / 2); await wait(500); again = await find(spec) }
+  const again = await find(spec)
   const point = spec.at ? await spec.at(again) : again
   await h.mouse.click(point.x, point.y, { button: 'right' })
-  await h.locator(MENU).first().waitFor({ timeout: 3000 }).catch(async () => { throw new Error(`no menu came on the right-click; open: ${JSON.stringify(await stillOpen())}; under it: ${await h.evaluate(([x, y]) => { const el = document.elementFromPoint(x, y); return el ? `${el.tagName.toLowerCase()}.${[...el.classList].join('.')} in ${el.parentElement?.tagName.toLowerCase()}.${[...(el.parentElement?.classList ?? [])].join('.')}` : 'nothing' }, [point.x, point.y])}`) })
+  await h.locator(MENU).first().waitFor({ timeout: 3000 }).catch(async () => { await shot(`no-menu-${(spec.words ?? spec.kind ?? '').slice(0, 12)}`.replace(/\W+/g, '-')); throw new Error(`no menu came on the right-click; open: ${JSON.stringify(await stillOpen())}; at ${Math.round(point.x)},${Math.round(point.y)} of ${await h.evaluate(() => `${innerWidth}x${innerHeight}`)}; under it: ${await h.evaluate(([x, y]) => { const el = document.elementFromPoint(x, y); return el ? `${el.tagName.toLowerCase()}.${[...el.classList].join('.')} in ${el.parentElement?.tagName.toLowerCase()}.${[...(el.parentElement?.classList ?? [])].join('.')}` : 'nothing' }, [point.x, point.y])}`) })
   await frame()
 }
 const menuTitle = () => h.evaluate((MENU) => {
@@ -364,7 +362,7 @@ const menuRows = (q = MENU) => h.evaluate((q) => [...document.querySelector(q)?.
 const rowIn = (q, name) => h.locator(`${q} [role^="menuitem"]`).filter({ has: h.locator('.tiptap-slash-menu-title', { hasText: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }) }).first()
 
 // Rows that leave the app: a dialog, another app, a sound, another window, a page of its own. Named, never pressed.
-const LEAVES = /^(Save a copy|Download|Open in the default app|Open in the browser|Look Up|From your iPhone…|Read it to me|Transcribe|Open in a new window|Stick on the desktop|Save as .*|Open in the reader|Open in the reader to the side|Open its card|Open|Open to the side|Open in a new tab|Play from start|Fix this line)$/
+const LEAVES = /^(Read|Board view|Save a copy|Download|Open in the default app|Open in the browser|Look Up|From your iPhone…|Read it to me|Transcribe|Open in a new window|Stick on the desktop|Save as .*|Open in the reader|Open in the reader to the side|Open its card|Open|Open to the side|Open in a new tab|Play from start|Fix this line)$/
 const COPIES = /^(Copy|Copy image|Copy link|Copy link to block|Copy as synced|Copy title|Copy address)$/
 
 /**
@@ -704,6 +702,8 @@ try {
       for (const [i, name] of path.entries()) {
         const row = h.locator(`${OPEN} [data-menu-line="${name}"]`).last()
         if (i < path.length - 1) { await row.hover(); await wait(250); if (!(await h.locator(`${OPEN} [data-menu-line="${path[i + 1]}"]`).last().isVisible())) await row.click(); await wait(200) }
+        // A choice already made (a radio row checked) changes nothing when chosen again, as on the Mac.
+        else if (await row.evaluate((el) => el.getAttribute('role') === 'menuitemradio' && el.getAttribute('aria-checked') === 'true').catch(() => false)) return 'chosen'
         else { await watchSign(); await row.click({ timeout: 3000 }) }
       }
     }
@@ -718,7 +718,7 @@ try {
       const before = await snap()
       const problems = []
       try {
-        await via(path)
+        if ((await via(path)) === 'chosen') { await putAway(); console.log(`NOTE  ${label}: already the choice`); return }
         const took = await signAfter(4000)
         if (took === null) problems.push('nothing showed in 4 s')
         else if (took > 300) problems.push(`no working sign within 300 ms: the first thing showed after ${took} ms`)
@@ -749,7 +749,10 @@ try {
       try {
         await via(['Version history']); await wait(600)
         const slider = h.locator('[role="slider"][aria-label="Version"]').first()
-        if (await slider.isVisible().catch(() => false)) {
+        // One version kept: the slider stands still (disabled) and says it is the latest, so nothing moves back.
+        const one = await slider.evaluate((el) => el.hasAttribute('data-disabled') || el.getAttribute('aria-disabled') === 'true' || !!el.closest('[data-disabled]')).catch(() => false)
+        if (one) { console.log('NOTE  Version history: one version kept, the slider stands still'); await h.getByRole('button', { name: 'Back to now' }).first().click().catch(() => {}); await wait(600) }
+        else if (await slider.isVisible().catch(() => false)) {
           await slider.focus(); await h.keyboard.press('ArrowLeft'); await wait(600)
           const said = await h.locator('[data-version-said]').first().innerText().catch(() => '')
           if (!/older version/i.test(said)) problems.push(`moved back, the slider says: “${said.slice(0, 60)}”`)
@@ -782,7 +785,6 @@ try {
     const cut = await h.evaluate((ED) => { let on = null; [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility()).editor.state.doc.descendants((node) => { if (node.type.name === 'image') on = !!node.attrs.cutoutOn }); return on }, ED)
     if (!cut) console.log('NOTE  the cut out did not come on (this Mac may not cut out); its picture is still checked as a picture')
     let title = null
-    console.log('UNDER', await h.evaluate((ED) => { const img = [...document.querySelectorAll(`${ED} img`)].find((one) => one.checkVisibility()); if (!img) return 'no img'; const r = img.getBoundingClientRect(); const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); const cs = getComputedStyle(img); const rules = []; const walk = (list) => { for (const x of list) { if (x.cssRules) walk(x.cssRules); if (x.selectorText && (x.style?.width || x.style?.maxWidth)) { try { if (img.matches(x.selectorText)) rules.push(`${x.selectorText.slice(0, 120)}{${x.style.width}|${x.style.maxWidth}}`) } catch {} } } }; for (const sheet of document.styleSheets) { try { walk(sheet.cssRules) } catch {} } return `${el?.tagName}.${el?.className} float:${cs.float} pos:${cs.position} z:${cs.zIndex} w:${Math.round(r.width)} sticker:${img.hasAttribute('data-sticker')} style:${img.getAttribute('style')} rules:${rules.join(' ;; ')}` }, ED)); try { await rightClick(pic); await shot('cutout-rightclick'); title = (await menuTitle()).kind } catch (error) { title = `no menu: ${error.message.split('\n')[0]}` }
     await putAway()
     const cursor = await cursorOver()
     check('6. after “Cut out the subject”, the picture is still a picture: its right-click is the "Picture" menu, a hand cursor over it', title === 'Picture' && /pointer|grab|zoom-in/.test(cursor) && cursor !== 'text', JSON.stringify({ cutoutOn: cut, title, cursor, before: plain }))

@@ -155,7 +155,9 @@ export function writerMenu(editor: Editor | null, report: (text: string) => void
     // Focusing on a sentence or paragraph is the quiet room's own: it is chosen there, where it shows.
     { label: 'Set a word aim', run: askAim },
     ...(editor ? [
-      { label: 'How it reads', run: () => void fullReport(editor).then(report) },
+      // The prose lines answer at once, as the quiet room's card does; the grammar checker loads on first use, so its
+      // count follows as a notice of its own, only when it found something. Waiting for it left the row silent a beat.
+      { label: 'How it reads', run: () => (report(proseReport(editor)), void grammarSentence(editor.state.doc).then((line) => line && report(line), () => {})) },
       { label: 'Proofread', run: askProofread },
       { label: checkingLive() ? 'Stop marking mistakes as I write' : 'Mark mistakes as I write', run: () => markLive(!checkingLive()) }
     ] : [])
@@ -172,8 +174,6 @@ const markLive = (on: boolean): void => {
   toast(on ? 'Mistakes are marked as you write' : 'Mistakes are no longer marked as you write', () => (setCheckingLive(!on), chime(on ? 'off' : 'on')))
 }
 
-/** The Prose report with what the grammar checker found folded in (it loads on first use). */
-const fullReport = (editor: Editor): Promise<string> => grammarSentence(editor.state.doc).then((line) => `${proseReport(editor)} ${line}`.trim(), () => proseReport(editor))
 
 /** The tools in the quiet room's foot: Dim all but (off, line, sentence, paragraph), Aim, and the report over the foot. */
 export function WriterTools({ editor, proof = false, live = proof, reads = true }: { editor: Editor | null; /** "How it reads": Writing's, never the Journal's (the owner, 6 Dec: "remoive 'how it reads' from journal"); a day's pages are not marked for style. */ reads?: boolean; /** Proofread and the grammar line in the report: Writing and the Journal. */ proof?: boolean; /** "Check as I write" too: Writing only, so a day's pages are never marked up as they are written. */ live?: boolean }): React.JSX.Element {
