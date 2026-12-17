@@ -494,6 +494,8 @@ async function move(label, spec, to, landed, { margin = false } = {}) {
   const errors = newErrors(errorsAt)
   if (errors.length) problems.push(`errors: ${errors.slice(0, 2).join(' / ').slice(0, 300)}`)
   if (problems.length) await shot(`move-${label}`.replace(/\W+/g, '-').slice(0, 60))
+  // The note's outline after each drag, so the first drag that does harm is named in the log.
+  console.log('OUTLINE', label, '|', await h.evaluate((ED) => { const out = []; [...document.querySelectorAll(ED)].find((one) => one.checkVisibility())?.editor.state.doc.forEach((node) => { const kids = []; node.forEach((one) => kids.push(`${one.type.name}:${one.textContent.slice(0, 14)}`)); out.push(`${node.type.name}[${kids.join(',')}]`) }); return out.join(' ') }, ED).catch(() => 'none'))
   check(`3. ${label}: lands where dropped, a drop place showed, nothing doubled or lost`, problems.length === 0, problems.join(' || '))
 }
 

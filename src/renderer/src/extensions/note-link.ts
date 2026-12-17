@@ -865,8 +865,12 @@ export const NoteLink = Node.create<NoteLinkOptions>({
         pluginKey: noteLinkPluginKey,
         // The `@` and what is typed after it lit as one chip while the menu is open, as `/` is: it ends at the caret, not the next word.
         decorationClass: "tiptap-slash-token",
+        // A page's name has spaces ("@Why Rome fell"): the menu keeps looking past them, as `[[` does. It closed at the
+        // first space, so "@Why Rome" never became a link (editor-stress, 17 Dec). An "@" with a space after it, two
+        // spaces, or more than five words is prose, not a name, and closes it.
+        allowSpaces: true,
         // "@1y", "@6m", "@2w" is a letter to future you (lib/box-tokens.ts), not a link being looked up.
-        shouldShow: typedOnly(({ query }) => !/^\d{1,3}[dwmy]$/i.test(query)),
+        shouldShow: typedOnly(({ query }) => !/^\d{1,3}[dwmy]$/i.test(query) && !/^\s|\s\s/.test(query) && query.trim().split(/\s+/).length <= 5),
         // A name no page has: after what was found, a page of it made as any kind ("New Quote “…”", "New #book “…”").
         items: async ({ query, editor }) => {
           // A field that names people (the Week's "People"): the book's people, characters and works first, and a new
