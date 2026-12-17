@@ -1092,7 +1092,23 @@ export const CARD = 'rounded-lg bg-popover px-3 py-2 text-control text-foregroun
  * beside the one it was going into, so it looked as if it would not fit there (the owner, 17 Dec: "im very much not a
  * fan of contents magically getting longer when being dragged").
  */
+/**
+ * A key for the words said under a card in hand: a new one each time they come or change. Keyed by the words
+ * themselves, words that went and came back while their last showing was still fading out were that same showing,
+ * revived half faded: "Move here, 3 side by side" stood faint under the card with the page's words drawn through it,
+ * as if under them (the lead's frames, 17 Dec, a column carried below its row and back). Now the old one fades out on
+ * its own and the new one comes in whole over it.
+ */
+export function useSaid(words: string | null | undefined): number {
+  const now = words || null
+  const [was, setWas] = useState({ words: now, key: 0 })
+  // React's own way to follow a value as it changes: set while drawing, drawn again at once with it.
+  if (was.words !== now) setWas({ words: now, key: was.key + 1 })
+  return was.words === now ? was.key : was.key + 1
+}
+
 export function CarriedCard({ icon, title, marks, strong = false, words, tint, refused = false, attrs, className, settled = false }: { icon?: ReactNode; title: string; /** The row's own small marks after its title, as the row shows them folded (a task's "0/7"). */ marks?: ReactNode; strong?: boolean; words?: string | null; tint?: string; refused?: boolean; attrs?: Record<string, string>; className?: string; /** Already in the hand (the card landing after a drop, sortable.tsx): drawn as it was, never eased in again. */ settled?: boolean }): React.JSX.Element {
+  const said = useSaid(words)
   return (
     <motion.div {...attrs} data-carried-card="" className={cn('relative flex w-max cursor-grabbing items-center gap-2', CARD_MAX, CARD, className)}
       initial={settled ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={still() ? { duration: 0 } : springs.moderate}>
@@ -1103,7 +1119,7 @@ export function CarriedCard({ icon, title, marks, strong = false, words, tint, r
       <span className="pointer-events-none absolute top-full left-2 mt-3.5 grid w-max max-w-[min(18rem,calc(100vw-2rem))] text-xs text-muted-foreground">
         <AnimatePresence initial={false} mode="popLayout">
           {words && (
-            <motion.span key={words} data-drag-label="" data-refused={refused ? '' : undefined}
+            <motion.span key={said} data-drag-label="" data-refused={refused ? '' : undefined}
               className={cn('col-start-1 row-start-1 flex min-w-0 gap-1.5 bg-popover px-2 py-1 shadow-(--mf-shadow-lift) ring-1 ring-foreground/10', refused ? 'items-start rounded-lg text-foreground' : 'items-center whitespace-nowrap rounded-full')}
               initial={{ opacity: 0, y: -3 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.08, ease: [0.42, 0, 0.58, 1] as const } }} transition={still() ? { duration: 0 } : springs.fast}>
               <span className={cn('size-1.5 rounded-full shrink-0', refused && 'mt-[0.45em]')} style={{ background: tint ?? 'var(--muted-foreground)' }} />

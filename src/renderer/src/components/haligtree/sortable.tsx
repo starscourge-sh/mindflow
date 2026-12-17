@@ -6,7 +6,7 @@ import { RowSensor } from '@/lib/own-press'
 import { SortableContext, arrayMove, horizontalListSortingStrategy, rectSortingStrategy, useSortable, verticalListSortingStrategy, type SortingStrategy } from '@dnd-kit/sortable'
 import { AnimatePresence, motion } from 'motion/react'
 import { EASING, spring, still } from '@/lib/motion'
-import { CARD, CarriedCard, CarryRow, HELD, Hand, LAND_MS, OUT, OwnRoom, RoomAt, Shaped, clearWay, makeWay, pointerAt, restBox, rowAt, swallowRelease, titleOf, useAim, useRest, useTargets, headRow, offWindow, type Aim, type Parts, type Places, type Spot } from './carry'
+import { CARD, CarriedCard, useSaid, CarryRow, HELD, Hand, LAND_MS, OUT, OwnRoom, RoomAt, Shaped, clearWay, makeWay, pointerAt, restBox, rowAt, swallowRelease, titleOf, useAim, useRest, useTargets, headRow, offWindow, type Aim, type Parts, type Places, type Spot } from './carry'
 import { chime } from '@/lib/sound'
 import { slotTicker } from '@/lib/proximity'
 import { refuse, refuse as sayNo } from './ui'
@@ -227,6 +227,8 @@ const ICON_LIFT = 1.15
  */
 function IconInHand({ icon, words, refused }: { icon?: ReactNode; words?: string | null; refused?: boolean }): React.JSX.Element {
   const calm = still()
+  // A new showing each time the words come (carry.tsx useSaid): never a fading one revived half seen.
+  const said = useSaid(words)
   return (
     <div data-lifted="" data-lifted-icon="" className="relative size-full">
       <motion.div data-icon-tile="" className="flex size-full cursor-grabbing items-center justify-center rounded-lg bg-popover text-foreground shadow-(--mf-shadow-lift) ring-1 ring-foreground/10"
@@ -235,7 +237,7 @@ function IconInHand({ icon, words, refused }: { icon?: ReactNode; words?: string
       </motion.div>
       <AnimatePresence initial={false}>
         {words && (
-          <motion.span key={words} data-drag-label="" data-refused={refused ? '' : undefined}
+          <motion.span key={said} data-drag-label="" data-refused={refused ? '' : undefined}
             className={`absolute top-1/2 left-full ml-3 flex -translate-y-1/2 items-center gap-1.5 whitespace-nowrap ${CARD} px-2.5 py-1 text-xs ${refused ? 'text-foreground' : 'text-muted-foreground'}`}
             initial={calm ? false : { opacity: 0, x: -4 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, transition: { duration: 0.08 } }} transition={calm ? { duration: 0 } : spring.fast}>
             <span className="size-1.5 shrink-0 rounded-full bg-muted-foreground" />{words}

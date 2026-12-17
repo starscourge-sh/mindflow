@@ -761,8 +761,9 @@ function point(one: Held, again = false): void {
       makeWay(all, one.me, null, one.tall, quiet, now)
       const home = restBox(one.me)
       // A picture in hand as itself leaves its place bare: the painting itself is what is carried, and a band as tall as
-      // it stood empty there.
-      one.room = one.copy || ownColumn || one.self ? null : { ...home, height: one.tall, own: true }
+      // it stood empty there. Aimed beside a block or into one, its place is bare too: one place, one mark, and the
+      // band at home beside the upright line read as two places it would land (the lead's frames, 17 Dec).
+      one.room = one.copy || ownColumn || one.self || next ? null : { ...home, height: one.tall, own: true }
       // The block beside which it would go into a new row leans away from the line. A row's columns hold still: leaned,
       // a column slid into the gap and the gaps either side of it went uneven under the pointer.
       lean(next?.kind === 'beside' && !next.refused && next.beside.kind === 'wrap' ? next.lean : null, next?.kind === 'beside' ? (next.beside.side === 'left' ? 8 : -8) : 0)
@@ -774,6 +775,9 @@ function point(one: Held, again = false): void {
     else delete document.documentElement.dataset.dragRefused
     const holds = next ? next.holds : one.ring
     const own = !next || (next.kind === 'line' && (!!one.room?.own || one.home))
+    // Aimed somewhere else: a column carried by its grip lets go of its tint at home (haligtree-editor.scss).
+    if (own) delete document.documentElement.dataset.blockAimed
+    else document.documentElement.dataset.blockAimed = ''
     one.ticks(own ? `own:${one.from}` : next!.key, holds !== one.ring)
     one.ring = holds
   }
@@ -794,6 +798,7 @@ function end(drop: boolean, heard = true, lands = true): void {
   delete document.documentElement.dataset.dragging
   delete document.documentElement.dataset.dragRefused
   delete document.documentElement.dataset.blockCarry
+  delete document.documentElement.dataset.blockAimed
   let moved = false
   one.rest.undwell()
   one.far.undwell()

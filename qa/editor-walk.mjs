@@ -284,8 +284,14 @@ try {
     // Well below the row and held still: only after the rest (carry.tsx DWELL, 550 ms) is a place between the lines offered.
     await h.mouse.move(toX, second.y + second.height + 90, { steps: 6 }); await wait(150)
     const early = await h.evaluate(() => !!document.querySelector('[data-drop-line^="block:"]'))
+    // What the card said under it, each showing: none left half faded. "Move here, 3 side by side" stood faint under the
+    // card with the note's offer drawn through it once the row was left (the lead's frames, 17 Dec).
+    const tags = () => h.evaluate(() => [...document.querySelectorAll('[data-carried-card] [data-drag-label]')].map((one) => ({ words: one.textContent.trim(), shown: Math.round(Number(getComputedStyle(one).opacity) * 100) / 100 })).filter((one) => one.shown > 0.02))
+    const leftRow = await tags()
     await wait(600)
     const late = await h.evaluate(() => !!document.querySelector('[data-drop-line^="block:"]'))
+    const rested = await tags()
+    check(`writer: a ${kind} row's column carried off its row: the row's words are gone from under the card, and once it rests one saying stands there, whole`, !leftRow.some((one) => /side by side/.test(one.words)) && rested.length <= 1 && rested.every((one) => one.shown >= 0.99), JSON.stringify({ leftRow, rested }))
     const below = await seen()
     check(`writer: a ${kind} row's column held still well below its row is offered a place there only after a rest, and nothing moves for it`, !early && late && same(below), JSON.stringify({ early, late, below }))
     await h.keyboard.press('Escape'); await h.mouse.up(); await wait(400)
@@ -310,10 +316,17 @@ try {
     await h.mouse.move(two.x + two.width * 0.85, two.y + two.height / 2, { steps: 12 }); await wait(200)
     const said = await h.evaluate(() => document.querySelector('[data-carried-card]')?.textContent ?? '')
     const upright = await h.evaluate(() => !!document.querySelector('[data-drop-line^="beside:right"]'))
+    // One place, one mark: the upright line where it would land, and its own place at home bare, no tint left on it
+    // and no band (the lead's frames, 17 Dec: the tinted place at home beside the line read as two places).
+    const marks = await h.evaluate(() => {
+      const home = document.querySelector('.mf-column[data-carried]')
+      const tint = home ? (getComputedStyle(home).backgroundColor.match(/[\d.]+/g) ?? []).map(Number) : []
+      return { lines: [...document.querySelectorAll('[data-drop-line]')].filter((one) => Number(getComputedStyle(one).opacity) > 0.5).length, band: !!document.querySelector('body > [data-drop-room], body > [data-own-room]'), tint: tint.length === 4 ? tint[3] : tint.length ? 1 : 0 }
+    })
     // The second time as a trackpad lets go: a move with no button held reaches the page before the release does.
     if (round === 1) await h.evaluate(({ x, y }) => (document.elementFromPoint(x, y) ?? document.body).dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, buttons: 0, bubbles: true, composed: true, pointerType: 'mouse' })), { x: two.x + two.width * 0.85, y: two.y + two.height / 2 })
     await h.mouse.up(); await wait(500)
-    swaps.push({ round, said, upright, was, now: await order() })
+    swaps.push({ round, said, upright, marks, was, now: await order() })
   }
   // Typing far up the page, then a pair further down carried and let go: the page stays where it was. It scrolled up to
   // the caret after the drop (the owner, 17 Dec: "why was i scrolled up after dropping").
@@ -347,6 +360,7 @@ try {
     check('a line\'s “Duplicate”, clicked once with the mouse, makes one copy, never two', shown && copies === 2, JSON.stringify({ shown, copies }))
   }
   check('a row of two: a column carried by its grip to its neighbour’s far side says “Move here, 2 side by side”, and let go there the two change places, three times running', swaps.length === 3 && swaps.every((one) => one.upright && /Move here, (2|two) side by side/.test(one.said) && one.now?.join('|') === [...one.was].reverse().join('|')), JSON.stringify(swaps))
+  check('…and while it is aimed at its neighbour’s far side, one mark only: the one upright line, its own place at home bare (no tint, no band)', swaps.length === 3 && swaps.every((one) => one.marks?.lines === 1 && !one.marks.band && one.marks.tint < 0.01), JSON.stringify(swaps.map((one) => one.marks)))
 
   // Researcher.
   await fresh('Sources.')
@@ -679,6 +693,20 @@ try {
     await pasteAs(h, { files: [{ name: 'Bust.png', type: 'image/png', bytes: bust }] }); await wait(1000)
     check('the pasted photo lands between the two lines', (await outline()).join(' | ').startsWith('paragraph:A photo of the bust, cut out. | image: | paragraph:Words that run'), JSON.stringify(await outline()))
     const pic = `${sel} > img`
+    // Picked with a click, its bar (Size, align, caption, draw, effects, cut out, look, delete) covers no words and stands
+    // inside the page: laid 14px over the picture it covered "out." of the line above it (the lead's frames, 17 Dec).
+    await h.locator(pic).first().click(); await wait(700)
+    const bar = await h.evaluate((sel) => {
+      const one = [...document.querySelectorAll('.tiptap-toolbar[data-variant="floating"]')].find((el) => el.checkVisibility() && el.querySelector('[aria-label="Size"]'))
+      if (!one) return null
+      const b = one.getBoundingClientRect()
+      const meets = (r) => r.width > 2 && r.height > 2 && r.bottom > b.top + 1 && r.top < b.bottom - 1 && r.right > b.left + 1 && r.left < b.right - 1
+      const over = [...document.querySelectorAll(`${sel} :is(p, h1, h2, h3, figcaption)`)].filter((el) => { const range = document.createRange(); range.selectNodeContents(el); return [...range.getClientRects()].some(meets) }).map((el) => el.textContent.trim().slice(0, 30))
+      const page = document.querySelector(sel).closest('.haligtree-editor-content')?.getBoundingClientRect() ?? { top: 0, bottom: innerHeight, left: 0, right: innerWidth }
+      return { over, inside: b.top >= page.top && b.bottom <= page.bottom && b.left >= page.left && b.right <= page.right, box: [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)] }
+    }, sel)
+    await shot('picture-bar')
+    check('a pasted picture picked with a click: its bar covers no words and stands inside the page', !!bar && !bar.over.length && bar.inside, JSON.stringify(bar))
     const rightClickPicture = async () => {
       await h.keyboard.press('Escape'); await wait(200)
       const box = await h.locator(pic).first().boundingBox()

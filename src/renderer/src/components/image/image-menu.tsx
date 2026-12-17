@@ -54,6 +54,18 @@ const showForImage: BubbleMenuProps["shouldShow"] = ({ state, editor, element })
  * The window's own edges when there is neither.
  */
 const panes = new WeakMap<Editor, Element[]>()
+/** Whether a box stands over any line of a note's words (its paragraphs, headings, captions and table cells). */
+function overWords(root: HTMLElement, box: DOMRect): boolean {
+  const meets = (r: DOMRect | DOMRectReadOnly): boolean => r.width > 2 && r.height > 2 && r.bottom > box.top + 1 && r.top < box.bottom - 1 && r.right > box.left + 1 && r.left < box.right - 1
+  for (const el of root.querySelectorAll<HTMLElement>("p, h1, h2, h3, h4, h5, h6, figcaption, td, th")) {
+    if (!meets(el.getBoundingClientRect()) || !el.textContent?.trim()) continue
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    if ([...range.getClientRects()].some(meets)) return true
+  }
+  return false
+}
+
 function paneOf(editor: Editor | null): "clippingAncestors" | Element[] {
   if (!editor || editor.isDestroyed) return "clippingAncestors"
   const dom = editor.view.dom
@@ -65,6 +77,26 @@ function paneOf(editor: Editor | null): "clippingAncestors" | Element[] {
   if (!found.length) return "clippingAncestors"
   panes.set(editor, found)
   return found
+}
+
+/**
+ * Never over words: with a line close over the picture, the bar laid 14px above it covered that line's words ("A photo
+ * of the bust, cut out.", the lead's frames, 17 Dec). Then it goes as clear beneath the picture, else just inside its
+ * top edge where the picture is larger than the bar all round, each only inside the pane; with no such place it
+ * stays above.
+ */
+function clearOfWords(el: HTMLElement, dom: HTMLElement, editor: Editor): void {
+  const root = editor.view.dom
+  const bar = el.getBoundingClientRect()
+  if (!overWords(root, bar)) return
+  const shape = (dom instanceof HTMLImageElement ? dom : dom.querySelector("img")) ?? dom
+  const pic = shape.getBoundingClientRect()
+  const pane = paneOf(editor)
+  const inside = pane === "clippingAncestors" ? new DOMRect(0, 0, window.innerWidth, window.innerHeight) : pane[0].getBoundingClientRect()
+  const fits = (top: number): boolean => top >= inside.top + 12 && top + bar.height <= inside.bottom - 12 && !overWords(root, new DOMRect(bar.left, top, bar.width, bar.height))
+  const big = pic.width >= bar.width + 24 && pic.height >= bar.height * 3
+  const top = [pic.bottom + 14, ...(big ? [pic.top + 12] : [])].find(fits)
+  if (top !== undefined) el.style.top = `${parseFloat(el.style.top || "0") + top - bar.top}px`
 }
 
 /**
@@ -204,6 +236,7 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
           held = { ...held, pic, top }
           return
         }
+        clearOfWords(el, dom, editor)
         held = { pos, pic, top: el.style.top, left: el.style.left, above: el.getBoundingClientRect().bottom <= view + 1 }
       },
     }

@@ -5612,6 +5612,16 @@ $run-next: '.react-renderer:has(> .tiptap-attachment.is-audio) + .react-renderer
   background: color-mix(in srgb, var(--tt-brand-color-400) 6%, transparent);
 }
 
+// Aimed at another place, its place at home lets go of its tint and only the line says where it would land: the band
+// at home beside the upright line read as two places (the lead's frames, 17 Dec). Back over its own place, it is tinted.
+.ProseMirror .mf-column[data-carried],
+.mf-columns[data-look="cards"] > .mf-columns-row > .mf-column[data-carried] {
+  transition: background-color 160ms ease-out;
+}
+html[data-block-aimed] :is(.ProseMirror .mf-column[data-carried], .mf-columns[data-look="cards"] > .mf-columns-row > .mf-column[data-carried]) {
+  background-color: transparent;
+}
+
 html[data-dragging] .tiptap-drag-handle {
   visibility: hidden !important;
 }
