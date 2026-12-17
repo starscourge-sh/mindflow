@@ -45,7 +45,11 @@ export async function dragSeen(h, from, path, { at = null, up = true, shot = nul
         const off = Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom))
         // Read from its near end: the far one glides out as the card speaks, and the hand holds the near one.
         // `nx`, `ny`: the pointer as the card is read, should a move have come in since the frame began.
-        seen.frames.push({ x, y, nx: seen.x, ny: seen.y, t: Math.round(performance.now()), dx: b.left - x, dy: b.top + b.height / 2 - y, off, w: b.width, h: b.height, words: [...card.one.querySelectorAll('[data-drag-label]')].at(-1)?.textContent ?? '', owner: owner(card.one), all: cards.map(({ one, box: b }) => `${owner(one)} ${Math.round(b.left + b.width / 2 - x)},${Math.round(b.top + b.height / 2 - y)}`).join(' + ') })
+        // Measured from the pointer the card stands nearer to: as the frame began, or a move come in since. A move landing
+        // between the two reads put a card already on the newer pointer 42px "off" the older one (17 Dec, owner setup).
+        const later = Math.hypot(seen.x - x, seen.y - y) > 0.5 && Math.abs(b.top + b.height / 2 - seen.y) < Math.abs(b.top + b.height / 2 - y)
+        const [px, py] = later ? [seen.x, seen.y] : [x, y]
+        seen.frames.push({ x: px, y: py, nx: seen.x, ny: seen.y, t: Math.round(performance.now()), dx: b.left - px, dy: b.top + b.height / 2 - py, off, w: b.width, h: b.height, words: [...card.one.querySelectorAll('[data-drag-label]')].at(-1)?.textContent ?? '', owner: owner(card.one), all: cards.map(({ one, box: b }) => `${owner(one)} ${Math.round(b.left + b.width / 2 - x)},${Math.round(b.top + b.height / 2 - y)}`).join(' + ') })
       }
       if (seen.on && ++n < 900) requestAnimationFrame(() => { const at = { x: seen.x, y: seen.y }; setTimeout(() => read(at), 0) })
       else window.removeEventListener('pointermove', move, true)
