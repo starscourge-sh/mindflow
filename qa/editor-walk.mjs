@@ -710,9 +710,9 @@ try {
   // “Cut out the subject”: the working sign is on the picture within 300 ms of the click, then the cut-out comes.
   const clicked = Date.now()
   await h.locator('.tiptap-block-menu-sub [data-cutout-line]').first().click()
-  const signed = await h.locator('[data-picture-busy] .mf-orb-pill').first().waitFor({ timeout: 300 }).then(() => Date.now() - clicked, () => null)
+  const signed = await h.locator('[data-picture-busy] .mf-orb-pill', { hasText: 'Cutting out' }).first().waitFor({ timeout: 300 }).then(() => Date.now() - clicked, () => null)
   await shot('cutting-out')
-  check('“Cut out the subject” shows the orb and “Cutting out…” over the picture within 300 ms of the click', signed !== null && (await h.locator('[data-picture-busy]', { hasText: 'Cutting out' }).first().waitFor({ timeout: 2000 }).then(() => true, () => false)), JSON.stringify({ signed }))
+  check('“Cut out the subject” shows the orb and “Cutting out…” over the picture within 300 ms of the click', signed !== null, JSON.stringify({ signed }))
   // Done (or refused with its reason) within the helper's own time: the sign goes either way.
   await h.locator('[data-picture-busy]').first().waitFor({ state: 'detached', timeout: 60000 }).catch(() => {})
   await wait(400)
