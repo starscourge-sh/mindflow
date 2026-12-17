@@ -92,9 +92,7 @@ function captionView(view: EditorView, getPos: () => number | undefined, caption
   wrap.dataset.of = media?.type.name ?? ""
   const align = media?.attrs.align
   if (align) wrap.dataset.align = align
-  // As wide as the picture's frame, its mat (main.css, 0.4rem each side) and all: as wide as the picture alone, a centred
-  // picture's caption began a mat's width in from the frame's edge.
-  if (media?.attrs.width) wrap.style.width = `calc(${media.attrs.width} + var(--mf-mat-sides, 0.8rem))`
+  if (media?.attrs.width) wrap.style.width = media.attrs.width
   const field = document.createElement("div")
   field.className = "mf-caption-text"
   field.textContent = caption

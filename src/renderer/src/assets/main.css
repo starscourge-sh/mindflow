@@ -2489,8 +2489,6 @@ input[type='number']::-webkit-outer-spin-button {
 }
 /* A painted picture (image-menu.tsx "Painted") is its own torn piece, see-through past the tear: no card, backing or
    rounded corners round it, and its shadow follows the torn shape, never a box (the owner: no outlines round a shaped thing). */
-/* Its caption is as wide as the frame (caption.ts): a painted picture has no mat. */
-.tiptap.ProseMirror img[data-painted-on] + .mf-caption { --mf-mat-sides: 0px; }
 :root:root .tiptap.ProseMirror img[data-painted-on][data-painted-on] {
   padding: 0;
   background: none;
