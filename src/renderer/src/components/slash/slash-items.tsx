@@ -121,8 +121,9 @@ const everyItem: SlashItem[] = [
         editor.chain().focus().setParagraph().run()
         return
       }
-      if ($from.parent.attrs.level) editor.commands.toggleHeadingSection()
-      else editor.chain().focus().unsetDetails().run()
+      // Every section through the fold command, levelled or not: it gives the title its line back with the section's
+      // margin note on it, where unsetDetails dropped the note (editor-stress, 17 Dec).
+      editor.chain().focus().toggleHeadingSection().run()
     }
   },
   {

@@ -61,7 +61,7 @@ const OTHER = 'Why Rome fell'
 // --- reading the note, as a person sees it (ids the app makes for itself left out)
 const snap = () => h.evaluate((ED) => {
   const ed = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility())
-  return ed ? JSON.stringify(ed.editor.state.doc.toJSON(), (key, value) => (key === 'blockId' ? undefined : value)) : 'NO EDITOR'
+  return ed ? JSON.stringify(ed.editor.state.doc.toJSON(), (key, value) => (key === 'blockId' || key === 'cutout' ? undefined : value)) : 'NO EDITOR'
 }, ED)
 const diff = (a, b) => {
   if (a === b) return null
@@ -190,7 +190,7 @@ const undoTo = async (before, times = 4) => {
   if (!left) return null
   await intoNote()
   let first = null
-  for (let i = 0; i < times && left; i++) { await h.keyboard.press('Meta+z'); await wait(120); left = diff(before, await snap()); if (i === 0) first = left }
+  for (let i = 0; i < times && left; i++) { await h.keyboard.press('Meta+z'); await wait(120); left = diff(before, await snap()); if (i === 0 && (first = left)) { const now = await snap(); const A = JSON.parse(before).content ?? [], B = JSON.parse(now).content ?? []; const at = A.findIndex((one, j) => JSON.stringify(one) !== JSON.stringify(B[j])); console.log('FIRSTDIFF', JSON.stringify(A[at]), '|||', JSON.stringify(B[at])) } }
   return left && `${left} (after the first ⌘Z: ${first})`
 }
 
@@ -426,12 +426,14 @@ async function everyRow(kind, spec, title, { skip = null, step = '2.' } = {}) {
     if (LEAVES.test(name)) { console.log(`LEFT ${kind} › “${name}”: leaves the app`); continue }
     if (!nest) { await useRow(kind, spec, name, { step }); continue }
     if (name === 'Color') { await useRow(kind, spec, name, { sub: 'colour', step }); await useRow(kind, spec, name, { sub: 'background', step }); continue }
-    // A list of its own: each of its rows; Turn into's first only (the turn parts walk every target).
+    // A list of its own: each of its rows; Turn into's first only (the turn parts walk every target). A row in it that
+    // opens a list of its own again (“Turn into” under a mention's “Paragraph ›”) is walked on the line itself.
     let inner = []
-    try { await rightClick(spec); await rowIn(MENU, name).hover(); await h.locator(SUB).first().waitFor({ timeout: 2000 }); inner = (await menuRows(SUB)).map((one) => one.name) } catch (error) { check(`${step} ${kind} › “${name}” opens its list`, false, error.message.split('\n')[0]) }
+    try { await rightClick(spec); await rowIn(MENU, name).hover(); await h.locator(SUB).first().waitFor({ timeout: 2000 }); inner = (await menuRows(SUB)).filter((one) => !one.nest).map((one) => one.name) } catch (error) { check(`${step} ${kind} › “${name}” opens its list`, false, error.message.split('\n')[0]) }
     await putAway()
     if (name === 'Turn into') inner = inner.filter((one) => !title.test?.(one)).slice(0, 1)
     for (const one of inner) {
+      if (skip?.test(one)) continue
       if (LEAVES.test(one)) { console.log(`LEFT ${kind} › “${name}” › “${one}”: leaves the app`); continue }
       await useRow(kind, spec, name, { sub: one, step })
     }

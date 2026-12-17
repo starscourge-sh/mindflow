@@ -112,11 +112,14 @@ export const ToggleHeading = Extension.create({
             // made from anything else has no rank to restore, so it comes back
             // as plain text - which is what makes the command round trip
             // instead of dead ending on whatever it folded.
+            // Its margin note was kept on the section (extensions/margin-notes.ts), never on its title line: it comes
+            // back with the line, or a line turned into a toggle and back lost its note (editor-stress, 17 Dec).
+            const kept = { ...summary.attrs, margin: folded.node.attrs.margin ?? summary.attrs.margin ?? null }
             const head =
               level === null
-                ? schema.nodes.paragraph.create(summary.attrs, summary.content)
+                ? schema.nodes.paragraph.create(kept, summary.content)
                 : schema.nodes.heading.create(
-                    { ...summary.attrs, level },
+                    { ...kept, level },
                     summary.content
                   )
             if (dispatch) {
