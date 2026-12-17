@@ -1980,6 +1980,13 @@ function putStickyBack(): void {
  * when the desk comes back.
  */
 const askedFor = new Set<string>()
+/**
+ * The windows where someone is writing alone now (a day's writing mode or a quiet room, told by desk:writing): while any
+ * is, every sticky, goal card and the notch step away, and come back as they were after (the owner, 17 Dec). Not a
+ * reason the desk is away (a meeting, quiet hours): nothing in Settings or the menus speaks of it.
+ */
+const writingAlone = new Set<number>()
+const writingWatched = new WeakSet<Electron.WebContents>()
 /** The desk is away: a meeting, or quiet hours where Settings says so, and “Show anyway” not asked for (meeting-away.ts). */
 const deskIsAway = (): boolean => deskAway(gate().away, shownAnyway())
 /** Done by hand (stuck, put back, brought back): while the desk is away, that one shows all the same. */
@@ -1990,7 +1997,7 @@ const byHand = (key: string): void => void (deskIsAway() && askedFor.add(key))
  */
 const stickyUp = (key: string): boolean => {
   const { blackout, away } = gate()
-  return !blackout && (!deskAway(away, shownAnyway()) || askedFor.has(key)) && stickyPrefs().shown && !stuckAs(key)?.hidden && (tucked.get(key) ?? 0) <= Date.now() && ruled.get(key) !== 'tuck'
+  return !blackout && !writingAlone.size && (!deskAway(away, shownAnyway()) || askedFor.has(key)) && stickyPrefs().shown && !stuckAs(key)?.hidden && (tucked.get(key) ?? 0) <= Date.now() && ruled.get(key) !== 'tuck'
 }
 /** How many stickies are out on the screen: Tidy stickies is offered only when there is one to tidy. */
 const stickiesOut = (): number => [...stickies].filter(([key, win]) => !win.isDestroyed() && stickyUp(key) && win.isVisible() && !peeking.has(key)).length
@@ -2031,7 +2038,8 @@ const shield = (win: BrowserWindow): void => (shielded.add(win), protect(win))
  * there again where it was, with no drop, fade or sound: nobody asked for a show.
  */
 function applyStickies(atOnce = false): void {
-  const away = deskIsAway()
+  // Put away for writing alone keeps its shape as for a meeting: a pill stays a pill.
+  const away = deskIsAway() || writingAlone.size > 0
   for (const [key, win] of stickies) {
     if (win.isDestroyed()) continue
     const up = stickyUp(key)
@@ -2110,6 +2118,31 @@ function applyDesk(): void {
   }
   updateTray()
 }
+/**
+ * A window began or stopped writing alone: going, the stickies and the notch fade out together, then are put away as for a
+ * meeting; back, each comes in as it does when shown (arriveSticky) and the notch fades in. At once with Motion off.
+ */
+function deskWriting(id: number, on: boolean): void {
+  const was = writingAlone.size > 0
+  if (on) writingAlone.add(id)
+  else writingAlone.delete(id)
+  const now = writingAlone.size > 0
+  if (now === was) return
+  if (!now) return applyStickies()
+  const shown = [...stickies.values(), ...(notch ? [notch] : [])].filter((win) => !win.isDestroyed() && win.isVisible())
+  const away = (): void => {
+    applyStickies(true)
+    placeNotch()
+    for (const win of shown) if (!win.isDestroyed()) win.setOpacity(1)
+  }
+  if (stillness() || !shown.length) return away()
+  tween(220, (t) => void shown.forEach((win) => !win.isDestroyed() && win.setOpacity(1 - outCubic(t))), () => {
+    // Left again before the fade ended: as they were.
+    if (writingAlone.size) away()
+    else for (const win of shown) if (!win.isDestroyed()) win.setOpacity(1)
+  })
+}
+
 /** The menus' lines while the desk is away, beside “Show sticky notes”: why, and the way to have them out all the same. */
 const awayItems = (): Electron.MenuItemConstructorOptions[] =>
   !deskWhy ? [] : deskHidden
@@ -3202,7 +3235,7 @@ function notchPlace(): { area: Electron.Rectangle; display: number; middle: numb
 /** Whether the notch is up: with any ring, or with the stickies shown at all (its “+” alone), never over the welcome. */
 const notchUp = (): boolean => {
   const { blackout, away } = gate()
-  return !handedOff() && !blackout && (notchRings.length > 0 || (stickiesRestored && stickyPrefs().shown && !deskAway(away, shownAnyway()) && !isWelcoming()))
+  return !handedOff() && !blackout && !writingAlone.size && (notchRings.length > 0 || (stickiesRestored && stickyPrefs().shown && !deskAway(away, shownAnyway()) && !isWelcoming()))
 }
 /** A screen's room for cards, without the notch's strip while it stands there; `card`: only where that card is level with it. */
 function besideNotch(area: Electron.Rectangle, card?: Electron.Rectangle): Electron.Rectangle {
@@ -6668,6 +6701,19 @@ app.whenReady().then(() => {
   applyDesk()
   ipcMain.handle('desk:away', () => deskSaid())
   ipcMain.on('desk:anyway', (_event, on: unknown) => showAnyway(on !== false))
+  ipcMain.on('desk:writing', (event, on: unknown) => {
+    const page = event.sender
+    const { id } = page
+    // A window closed, reloaded or crashed while writing alone never says it stopped: watched for that once per window.
+    if (!writingWatched.has(page)) {
+      writingWatched.add(page)
+      const gone = (): void => deskWriting(id, false)
+      page.once('destroyed', gone)
+      page.on('did-navigate', gone)
+      page.on('render-process-gone', gone)
+    }
+    deskWriting(id, on === true)
+  })
   // Pointed at, a goal's card stays; let go, one out now and then tucks a minute later. A pill pointed at opens.
   ipcMain.on('beacon:hold', (event, on: unknown) => {
     const key = keyOfSticky(BrowserWindow.fromWebContents(event.sender))
