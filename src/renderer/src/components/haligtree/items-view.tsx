@@ -373,7 +373,13 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
   // Only what is shown narrows: the layout is still read from every note, so a move inside keeps the rest in place.
   const shelf = useGroups(tier)
   const opened = sideFolder ? shelf.find((one) => one.id === sideFolder) : undefined
+  const [query, setQuery] = useState('')
   const listed = useMemo(() => {
+    // Searched, with the folders shown in the sidebar and not as rows here (`folders` 0), the page finds what is kept
+    // anywhere under it, each row naming its folder: Gems' top level said "No title here" for a gem in its own folder.
+    if (inFolder && query.trim() && !inFolder.folders) {
+      return all.filter((one) => inFolder.id === 'unfiled' || pathOf(everyFolder, folderOfItem[one.id] ?? null).some((up) => up.id === inFolder.id))
+    }
     // A page's or gem's top level ('unfiled') holds what is in none of its own page's folders: a gem kept in a Writing
     // folder (one from before Writing and Gems kept their folders apart) stays on the Gems page, loose, never lost.
     if (inFolder) return all.filter((one) => (inFolder.id === 'unfiled' ? folderById.get(folderOfItem[one.id] ?? '')?.side !== (writing ? 'writing' : 'gems') : folderOfItem[one.id] === inFolder.id))
@@ -385,11 +391,10 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
     }
     const held = new Set(shelf.filter((one) => under.has(one.id)).flatMap((one) => one.members))
     return all.filter((one) => held.has(one.id))
-  }, [all, shelf, opened, inFolder, folderOfItem, folderById, writing])
+  }, [all, shelf, opened, inFolder, folderOfItem, folderById, everyFolder, writing, query])
   const { groups: arranged, sortAs, display, sorts, chips, density, view, setView, move, moveBy, ownOrder, order, mine, heads: sourceHeads, sourceSaid, dateOf, groupings } = useItemDisplay(questionsOnly ? 'question' : tier, listed, !questionsOnly, !(inFolder && inFolder.id !== 'unfiled'), !!inFolder && inFolder.id !== 'unfiled')
   // The list's width: beside the note, over the whole page, or a rail of pictures.
   const pane = view.pane ?? 'list'
-  const [query, setQuery] = useState('')
   // As the sidebar: its search, shown once asked for in its right-click (or ⌘F), gone again when emptied and left.
   const [searching, setSearching] = useState(false)
   // Opened from elsewhere with its words already read: on them from the first frame.
