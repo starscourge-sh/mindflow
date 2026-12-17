@@ -1242,7 +1242,7 @@ Source home.tsx 2600-2860. Also lists places, notes, tags and days by typing; a 
 - “Study stats”, “Decks”, “New deck”, “New card in #tag”, “Study #tag”, “Add many cards at once”, “Study now”, “Import an Anki deck or CSV…”, “Liked”, “Browse all cards”. (:2822-2830)
 - “Group the picked notes”, “Ungroup”. (:2835-2836)
 - “Keyboard shortcuts” ?. (:2838)
-- “Gallery wall of this folder”, “Gallery wall”, “Clear unused pictures…”. (:2841-2843)
+- “Clear unused pictures…” (“Gallery wall” cut 17 Dec). (:2841-2843)
 - “Settings” ⌘,, “Make everything bigger”, “Make everything smaller”, “Your reader card”, “Customize selection bar…”, “Start fresh…”, “Customize the sidebar…”, “Open the “What” note” ⌥⌘W. (:2846-2856)
 - “Show/Hide Newest”, “Show/Hide all history”, “Open the year's page”. (:2857-2860)
 - “Exam date…” on a tag. (:3284)
@@ -2288,7 +2288,7 @@ One drag system. `h/carry.tsx`, `h/sortable.tsx`, `h/split-drop.tsx`
 
 1. Talk to type: hold ⌥Space or right ⌥ in any field; “Keep the words”, Esc drops them `h/talk.tsx:1-405`
 2. Writing room (the page over the whole window, to write or to speak) `h/writing-room.tsx`
-3. Gallery wall of a folder (Oxblood / Green / Ink walls) `h/gallery-wall.tsx:21-94`, `home.tsx:2841`
+3. (Gallery wall: cut 17 Dec)
 4. Scrapbook look for one note (from its menu) `h/scrapbook.tsx:1-5`
 5. YouTube video in a note (a picture with a play button until played) `h/youtube-view.tsx`
 6. Group cover and kept groups as stacks `h/kept-groups.tsx`

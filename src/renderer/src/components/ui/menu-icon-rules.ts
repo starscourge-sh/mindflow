@@ -8,7 +8,7 @@ import {
   Library, Lightbulb, Link, List, ListChecks, ListStart, Lock, LockOpen, LogOut, Map as MapIcon, Maximize2, Merge, MessageCircleQuestion, MessageSquare, Minimize2, Monitor,
   Share2, MoveRight, NotebookText, Palette, Languages, Scissors, Pause, Play, Scale, ScanText, PanelLeft, PanelRight, Pencil, Pin, PinOff, Plus, Quote, Repeat, RotateCcw, Search, Settings, Shapes, Shield,
   ShieldCheck, Smile, Snowflake, Sparkles, Sprout, Sticker, SquareCheck, SquareSquare, SquareKanban, SquarePen, Star, StickyNote, Sun, Tag, Target, Timer, Trash2, Type, Undo2, Ungroup, Upload,
-  PanelTop, PanelsTopLeft, Speech, ThumbsDown, ThumbsUp, Unlink, User, UserCheck, UserX, Video, Volume2, VolumeX, WandSparkles, Wrench, X, Zap, PenLine, SpellCheck, Mic, ArrowLeftRight, ClipboardPaste, Minus, Highlighter, Layers, Heart, StarOff, ArrowUpToLine, ArrowDownToLine, ToggleLeft, ToggleRight, FlipVertical2, GalleryVertical, File as FileIcon, Moon, ScrollText, Users, Magnet, Mountain, PaintBucket, Telescope, Cloud, ImagePlus, ImageOff, Crop, Brush, Contrast, Puzzle, Frame, type LucideIcon
+  PanelTop, PanelsTopLeft, Speech, ThumbsDown, ThumbsUp, Unlink, User, UserCheck, UserX, Video, Volume2, VolumeX, WandSparkles, Wrench, X, Zap, PenLine, SpellCheck, Mic, ArrowLeftRight, ClipboardPaste, Minus, Highlighter, Layers, Heart, StarOff, ArrowUpToLine, ArrowDownToLine, ToggleLeft, ToggleRight, FlipVertical2, GalleryVertical, File as FileIcon, Moon, ScrollText, Users, Magnet, Mountain, PaintBucket, Telescope, Cloud, ImagePlus, ImageOff, Crop, Brush, Contrast, Puzzle, type LucideIcon
 } from 'lucide-react'
 /** The projects' own cabinet, named here and drawn by menu-icon.tsx: its drawing (components/ui/icons.tsx) is not
  * imported, so these rules stay plain words and lucide's icons, read by the tests under plain `node --test`. */
@@ -42,8 +42,6 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^as taken$/i, Camera],
   // The iPhone's camera, as the Mac offers it (Continuity Camera): "From your iPhone…" in a note's menu, "From its barcode, with your iPhone…" among the sources.
   [/\biphone\b/i, Camera],
-  // Pictures hung on a wall (gallery-wall): each in a frame.
-  [/^gallery wall/i, Frame],
   [/^black and white$/i, Contrast],
   // A picture run across the margin column, breaking the page's grid on purpose (page-looks.css).
   [/^across the margin$/i, ArrowLeftRight],
