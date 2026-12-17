@@ -419,7 +419,7 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^remove from queue|^remove from note|^take out of/i, CircleOff],
   // A file kept in Files whether or not a note holds it.
   [/^keep in files/i, FolderCheck],
-  [/^put (it|them) back|^bring it back|^changed my mind/i, Undo2],
+  [/^put (it|them) back|^bring it back/i, Undo2],
   [/^remove/i, Trash2],
   [/^delete|^discard|^clear|^let (it )?go|^drop/i, Trash2],
   [/^take the step out/i, Eraser],

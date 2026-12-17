@@ -49,7 +49,6 @@ export const DRAG = { '--mf-drag': '1' } as CSSProperties
 export const STILL = { '--mf-drag': '0' } as CSSProperties
 const LIST: CSSProperties = { marginBlock: '0.25rem', paddingLeft: '1rem' }
 
-/** Made as real glass (the setting): the Mac's blur behind, the note sitting straight. */
 /**
  * Each note's own lean, 1.2 to 3 degrees, sized from its id so it is the same
  * every launch; which way goes by its place in line, so neighbours lean apart.
@@ -699,10 +698,10 @@ export function StickyNote({ type, id }: { type: string; id: string }): React.JS
     <div data-clear className="h-screen p-[1.1765rem]">
       <div
         ref={card}
-        // Pointed at, a glass note's window rises a little (main sets it down); paper lifts in its own window.
+        // Pointed at, it lifts in its own window.
         data-private={note?.private ? '' : undefined}
-        // Paper: solid, as the timer pill is (a glass theme's colours would let the desktop show through),
-        // the theme's own paper (--mf-paper, sticky-note.scss), warmed a little by its own yellow (or the colour you gave it) and lit from the top. Frosted (the setting), <Frost> lays the blurred desktop under it. Leans its own way; pointed at, it straightens and lifts.
+        // Paper: solid, as the timer pill is (a see-through theme's colours would let the desktop show through),
+        // the theme's own paper (--mf-paper, sticky-note.scss), warmed a little by its own yellow (or the colour you gave it) and lit from the top. <Frost> lays the blurred desktop under it. Leans its own way; pointed at, it straightens and lifts.
         style={{
           ...DRAG,
           '--tilt': `${tilt}deg`,
