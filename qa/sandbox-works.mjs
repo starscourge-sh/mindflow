@@ -449,6 +449,9 @@ try {
     // "why does this come up when i choose 'caption as lable' on the context menu?").
     await wait(1500)
     await painting.scrollIntoViewIfNeeded(); await painting.click({ button: 'right' })
+    // Inside the one “Caption” row since 17 Dec, as “As a museum label” (“why is there 'caption as a lable' and 'caption'?").
+    const captionSub = h.locator('[data-caption-sub]').first()
+    if (await captionSub.waitFor({ timeout: 4000 }).then(() => true, () => false)) { await captionSub.hover(); await wait(350) }
     const labelRow = h.locator('[data-label-line]').first()
     if (await labelRow.waitFor({ timeout: 4000 }).then(() => true, () => false)) {
       await labelRow.click(); await wait(900)
@@ -465,7 +468,7 @@ try {
         }
       })
       if (shots) await h.screenshot({ path: `${shots}/caption-as-label.png` })
-      check('“Caption as a label” chosen from a picture’s menu closes the menu, and with no caption yet the caret is in its caption', after.menus.length === 0 && after.caret === 'caption' && after.caretColor !== 'rgba(0, 0, 0, 0)' && after.caretColor !== 'transparent' && after.caretShape !== 'block', JSON.stringify(after))
+      check('“Caption” › “As a museum label” chosen from a picture’s menu closes the menu, and with no caption yet the caret is in its caption', after.menus.length === 0 && after.caret === 'caption' && after.caretColor !== 'rgba(0, 0, 0, 0)' && after.caretColor !== 'transparent' && after.caretShape !== 'block', JSON.stringify(after))
       // Typed at once, the words land in the label, read from the left: the card starts at the picture's left edge and
       // its words start at the card's left, never centred (the owner, 17 Dec: "they were always justified left").
       await h.keyboard.type('a test', { delay: 30 }); await wait(300)
@@ -493,7 +496,7 @@ try {
       // Left as it was found: the words taken out (an empty caption goes, back on the picture), then the label undone.
       await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace'); await h.keyboard.press('Backspace'); await wait(300)
       await h.keyboard.press('Meta+z'); await wait(400)
-    } else check('“Caption as a label” chosen from a picture’s menu closes the menu, and with no caption yet the caret is in its caption', false, 'no “Caption as a label” row')
+    } else check('“Caption” › “As a museum label” chosen from a picture’s menu closes the menu, and with no caption yet the caret is in its caption', false, 'no “Caption” › “As a museum label” row')
   }
   // The Journal's empty page: one question a visit, held still once typed in (it typed a new one every few seconds);
   // a caption that says what the box is for; "Today" in the bar saying where they are, not a greyed button; and a box
