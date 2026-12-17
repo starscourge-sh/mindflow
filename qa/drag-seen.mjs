@@ -437,6 +437,10 @@ export async function carryWalk(h, go, check) {
     check('Everyday user: a page let go on Favorites settles onto Favorites over a few frames and goes in, never heading back to where it was picked up first', favLand.back <= 12 && favLand.frames >= 4 && favLand.settled, JSON.stringify(favLand))
     const pinnedNow = await h.evaluate((open) => [...document.querySelectorAll('[data-side-drop="pinned"] [data-drag-open], [data-side-drop="pinned"] [data-side-thing]')].some((one) => (one.dataset.dragOpen ?? one.closest('[data-drag-open]')?.dataset.dragOpen) === open), near?.open)
     check('Everyday user: a page let go on Favorites lands in Favorites\' list', pinnedNow, `carried ${near?.open}; in Favorites: ${pinnedNow}`)
+    // Once let go, nothing is left lit, and Favorites at rest has no fill of its own: a filled panel in the sidebar read as
+    // a picked row (the owner, 17 Dec: "and this highlight").
+    const rest = await h.evaluate(() => { const panel = document.querySelector('[data-pin-panel]'); return { lit: document.querySelectorAll('[data-queue-hot], [data-drop-hot]').length, pin: 'splitPin' in document.documentElement.dataset, fill: panel ? getComputedStyle(panel).backgroundColor : null } })
+    check('Everyday user: once let go, nothing in the sidebar stays lit, and Favorites rests unfilled', !rest.lit && !rest.pin && (!rest.fill || /rgba\(0, 0, 0, 0\)|transparent/.test(rest.fill)), JSON.stringify(rest))
     // A folder inside another (Renaissance, in History) carried with the mouse over a page inside another open folder
     // (Films and books): that folder alone lights, its rows with it, the card says "Move into" it, and letting go puts
     // it there. Writing's tree had no place but its top, so the whole sidebar lit with "Move to the top of Writing"

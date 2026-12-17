@@ -5372,12 +5372,14 @@ html[data-dragging] [data-task-row] button[data-add-subtask] { opacity: 0; visib
    and padding than needed". */
 [data-bar-column] > .tiptap-button { height: 1.75rem; padding-inline: 0.5rem; font-size: var(--text-control); line-height: var(--text-control--line-height); }
 
-/* Favorites in the List sidebar: a group's panel (kept-groups.tsx PanelParts), faint at rest, deeper under a carried row,
-   with the one room open in it. Only while the hand is on it, or the row let go is on its way, is a room open. */
-[data-pin-panel] {
+/* Favorites in the List sidebar: a group's panel (kept-groups.tsx PanelParts), drawn only while a note is carried, faint,
+   then deeper under the hand, with the one room open in it. At rest it has no fill: a filled panel in the sidebar read as
+   a picked row (the owner, 17 Dec: "and this highlight"). Only while the hand is on it, or the row let go is on its way,
+   is a room open. */
+[data-pin-panel] { transition: background-color 200ms var(--mf-ease), box-shadow 200ms var(--mf-ease); }
+html[data-split-pin] [data-pin-panel] {
   background-color: color-mix(in srgb, var(--foreground) 3.5%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 9%, transparent);
-  transition: background-color 200ms var(--mf-ease), box-shadow 200ms var(--mf-ease);
 }
 [data-queue-hot] > [data-pin-panel], [data-queue-hot] [data-pin-coming] [data-pin-panel] {
   background-color: color-mix(in srgb, var(--foreground) 8%, transparent);

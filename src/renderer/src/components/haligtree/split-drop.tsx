@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { gatherTag, keepIn, type FolderKind } from '@/lib/folders'
+import { liveNow } from '@/lib/haligtree'
 import { moveToProject } from '@/lib/projects'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, animate, motion, useMotionValue, useFollowValue, useTransform, type MotionStyle, type MotionValue } from 'motion/react'
@@ -22,6 +23,17 @@ import { PlaceIcon, SECTIONS } from './places'
 import { TAB_AIR, gapIn, setCarry } from './tab-row'
 import { cardBox, setLand, takenElsewhere } from './sortable'
 import '@/lib/carry-cursor'
+
+/**
+ * Whether what is carried is in a folder, from what the lists last read (lib/folders.ts `useFolderOf`): over Writing's
+ * top, a gem in no folder was told “Take out of its folder”, and letting go said “Already in no folder” (the owner, 17
+ * Dec: "very weird sequence of events"). Not read yet, it counts as in one, as before.
+ */
+const inAFolder = (source?: { node: HTMLElement; carried: { open?: string } }): boolean => {
+  const [type, id] = source?.carried.open ? [source.carried.open.slice(0, source.carried.open.indexOf(':')), source.carried.open.slice(source.carried.open.indexOf(':') + 1)] : [source?.node.dataset.type, source?.node.dataset.id]
+  const of = liveNow<Record<string, string>>(type === 'capture' ? 'folders:of:captures' : 'folders:of:nuggets')
+  return !of || !id || !!of[id]
+}
 
 /**
  * Drag to split, Dia's way with tabs: carry a row, a Home tile, a pinned
@@ -822,7 +834,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         else if (queue?.dataset.projectDrop === 'none') setSaid(carriesTask(down?.source) ? 'Take out of its project' : null)
         else if (queue?.dataset.projectDrop) setSaid(carriesTask(down?.source) ? `Move to “${queue.dataset.folderName ?? 'this project'}”` : 'Projects hold tasks')
         else if (down?.source.node.dataset.type === 'capture' && queue?.dataset.writingDrop !== undefined) setSaid(toWritingSaid(queue, down.source.node))
-        else if (queue?.dataset.keepDrop) setSaid(carriesTask(down?.source) ? 'Folders keep notes: tasks go in projects' : queue.dataset.keepDrop === 'none' ? (down?.source.node.dataset.type === 'article' || down?.source.carried.open?.startsWith('article:') ? 'Move to the top of Writing' : 'Take out of its folder') : `Move into “${queue.dataset.folderName ?? 'this folder'}”`)
+        else if (queue?.dataset.keepDrop) setSaid(carriesTask(down?.source) ? 'Folders keep notes: tasks go in projects' : queue.dataset.keepDrop === 'none' ? (!inAFolder(down?.source) ? 'Already in no folder' : down?.source.node.dataset.type === 'article' || down?.source.carried.open?.startsWith('article:') ? 'Move to the top of Writing' : 'Take out of its folder') : `Move into “${queue.dataset.folderName ?? 'this folder'}”`)
         else if (down?.source.node.dataset.type === 'capture') setSaid(toWritingSaid(queue, down.source.node))
         else setSaid(undefined)
       }
