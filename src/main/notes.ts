@@ -578,7 +578,8 @@ export function registerNotes({ load, guard, home, homeWindow }: Windows): void 
     // Its "question :: answer" lines kept as review cards.
     else syncLineCards(`day:${day}`, wrote.empty ? '' : JSON.parse(wrote.text))
     changed()
-    return true
+    // A page with no words is not kept: the editor is told so, and saves from there (lib/same-words.ts).
+    return wrote.empty && !reviewed ? { saved: true, stored: null } : true
   })
 
   // --- a note in a window of its own: ⌘-click in any list, ⌘O on an open note

@@ -196,6 +196,9 @@ try {
     const said = ((await pageText()).match(/no steps/gi) ?? []).length
     check('Goals › Someday, the goal opened: “no steps” is said once on the page', (await h.locator('[data-open]').count()) > 0 && said === 1, `${said} times: ${(await pageText()).slice(0, 400)}`)
     await h.keyboard.press('Escape'); await wait(600)
+    const icedCount = () => h.evaluate(() => document.querySelector('[data-chips="goals"] [data-chip="iced"] [data-chip-count]')?.textContent?.trim() ?? '0')
+    // The example book may already keep goals on ice: the tab counts back to what it said before this one went on.
+    const icedBefore = await icedCount()
     await row().click({ button: 'right' }); await wait(400)
     await h.getByRole('menuitem', { name: /^Put on ice/ }).first().click(); await wait(1000)
     const gone = !(await row().count())
@@ -210,7 +213,7 @@ try {
       tab: document.querySelector('[data-chips="goals"] [data-chip="iced"] [data-chip-count]')?.textContent?.trim() ?? '0',
       rows: [...document.querySelectorAll('[data-page] button[data-row]')].filter((one) => one.innerText.includes('Visit Hobbiton')).length
     }))
-    check('Goals › On ice: "Take off ice" takes it off the list and out of the tab\'s count', thawed.rows === 0 && thawed.tab === '0', JSON.stringify(thawed))
+    check('Goals › On ice: "Take off ice" takes it off the list and out of the tab\'s count', thawed.rows === 0 && thawed.tab === icedBefore, JSON.stringify({ ...thawed, icedBefore }))
     await tab(/^Someday/)
     await row().click({ button: 'right' }); await wait(400)
     await h.getByRole('menuitem', { name: /^Cross it off/ }).first().click(); await wait(1800)
@@ -1049,7 +1052,18 @@ try {
     const dayBox = h.locator(day).first()
     await dayBox.scrollIntoViewIfNeeded()
     const at = await dayBox.boundingBox()
-    await dayBox.click({ position: { x: at.width - 6, y: at.height - 6 } }); await h.keyboard.press('Meta+ArrowDown'); await h.keyboard.press('Enter')
+    await dayBox.click({ position: { x: at.width - 6, y: at.height - 6 } })
+    // A first-timer's empty day, "/" the first key: the menu and the "/" stay. A day with no words is not kept, the
+    // box took that for words changed elsewhere and put the empty page back over the "/", its menu gone in under a
+    // second (the owner, 18 Dec, rec-slash-18dec.mov).
+    for (let i = 0; i < 6; i++) await h.keyboard.press('Meta+a')
+    await h.keyboard.press('Backspace'); await wait(2000)
+    await h.keyboard.type('/')
+    const stays = []
+    for (const ms of [300, 700, 700]) { await wait(ms); stays.push(await h.evaluate((sel) => ({ menu: !!document.querySelector('.tiptap-slash-menu'), slash: document.querySelector(sel)?.textContent ?? null }), day)) }
+    check('Journal › Day: "/" typed first on an empty day keeps its menu open and the "/" on the page for 1.7 s', stays.every((one) => one.menu && one.slash === '/'), JSON.stringify(stays))
+    await h.keyboard.press('Escape'); await wait(300)
+    await h.keyboard.press('Meta+ArrowDown'); await h.keyboard.press('Enter')
     await h.keyboard.type('### hey jude'); await wait(300)
     const typed = await h.evaluate((sel) => {
       const box = document.querySelector(sel)

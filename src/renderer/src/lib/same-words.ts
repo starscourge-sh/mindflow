@@ -11,7 +11,7 @@ import { liftBlocks } from '@/lib/lift-blocks'
 import { retryIn, saveFailed, saveLanded } from '@/lib/save-trouble'
 
 /** What a save answers when the words changed elsewhere first; `copy` when a capture's Markdown copy is owed for it. */
-type Answer = { conflict?: boolean; body?: unknown; copy?: number } | unknown
+type Answer = { conflict?: boolean; body?: unknown; copy?: number; stored?: unknown } | unknown
 
 /**
  * A note's words as they are kept: the document written out as JSON, as UTF-8 bytes. A save hands main these, and
@@ -259,8 +259,18 @@ export function useSameWords(table: WordsTable, id: string | undefined, loaded: 
     const markdown = table === 'captures' && (!note.long || pageGoing) && !note.editor.isDestroyed ? copied(note.editor) : undefined
     const answer = (pageGoing && table === 'captures'
       ? sayNow(note.id, { words: kept, wordsBase: from, markdown })
-      : await latest.current(note.id, kept, from, markdown)) as { conflict?: boolean; body?: unknown; copy?: number } | undefined
+      : await latest.current(note.id, kept, from, markdown)) as { conflict?: boolean; body?: unknown; copy?: number; stored?: unknown } | undefined
     if (!answer?.conflict) {
+      // Kept as something else than was sent: a day's page with no words is not kept at all (main/notes.ts), and its
+      // saves start from that. Taken as these words, the page's next change found no page where they should be,
+      // read that as written elsewhere, and put the empty page back over a "/" just typed, its menu with it (the
+      // owner, 18 Dec, rec-slash-18dec.mov).
+      if (answer && typeof answer === 'object' && 'stored' in answer) {
+        rebase(note, answer.stored)
+        note.sent = words
+        if (markdown !== undefined) settle(note)
+        return
+      }
       rebase(note, body)
       note.baseText = text
       note.baseKept = kept
