@@ -323,6 +323,23 @@ try {
   })
   check('the selection bar bolds and italicizes', marks.includes('bold') && marks.includes('italic'), marks.join(','))
 
+  // A power user right-clicks the bar to choose its buttons: every choice is a button the bar has, and unticking
+  // "Keep as…" takes it off the bar (the owner, 17 Dec: the list named Capture and Gem, which the bar no longer had,
+  // and their ticks hid nothing: "something is off here").
+  {
+    const keep = h.locator('[data-selection-bar] button[aria-label="Keep as"]')
+    await h.locator('[data-selection-bar]').first().click({ button: 'right', position: { x: 6, y: 6 } }); await wait(500)
+    const listed = await h.evaluate(() => [...document.querySelectorAll('[data-bar-choice]')].map((one) => one.getAttribute('data-bar-choice')))
+    const wasShown = await keep.isVisible()
+    await h.locator('[data-bar-choice="keep"]').click(); await wait(300)
+    const hidden = !(await keep.isVisible())
+    await h.locator('[data-bar-choice="keep"]').click(); await wait(300)
+    check('the bar\'s right-click lists only buttons it has, and unticking "Keep as…" takes it off the bar and back',
+      listed.includes('keep') && !listed.includes('capture') && !listed.includes('gem') && wasShown && hidden && (await keep.isVisible()),
+      JSON.stringify({ listed, wasShown, hidden }))
+    await h.keyboard.press('Escape'); await wait(200)
+  }
+
   await c.go('settings')
   await h.locator('input[placeholder="Search…"]').fill('vim')
   await wait(300)

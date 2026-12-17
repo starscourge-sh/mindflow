@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Editor } from '@tiptap/core'
-import { Bold, Bookmark as BookmarkLine, Camera, Check, FileOutput, Gem, Inbox, Italic, Link, ListTodo, MoreHorizontal, Search, Sparkles, Type } from 'lucide-react'
+import { Bold, Check, FileOutput, Italic, Link, MoreHorizontal, Search, Sparkles, Type } from 'lucide-react'
+// The bar's own icons (selection-actions.tsx), so each choice wears the face its button wears on the bar.
+import { Bookmark as BookmarkLine, Camera, Gem, ListTodo } from '@/components/ui/icons'
 import { chime } from '@/lib/sound'
 import { haligtree, useLive, type Settings } from '@/lib/haligtree'
 import { BAR_BUTTONS, wearBarHidden } from '@/lib/bar-hidden'
@@ -19,7 +21,7 @@ import { Island, POP_ISLANDS, Tip, toast } from './ui'
  * changes the moment a choice is made.
  */
 
-type Part = { id: string; label: string; icon: React.ComponentType<{ className?: string }>; /** Keeps its word on the real bar, as Capture and Gem do. */ word?: boolean }
+type Part = { id: string; label: string; icon: React.ComponentType<{ className?: string }>; /** Keeps its word on the real bar, as “Keep as…” does. */ word?: boolean; /** Shown on the bar only for some words: when. */ when?: string }
 /** Its button (or buttons) on the bar. */
 const on = (part: Part): string => BAR_BUTTONS[part.id]
 
@@ -29,13 +31,14 @@ const PARTS: Part[] = [
   { id: 'italic', label: 'Italic', icon: Italic },
   { id: 'link', label: 'Link', icon: Link },
   { id: 'styles', label: 'Text styles', icon: Type },
-  { id: 'bookmark', label: 'Link as a card', icon: BookmarkLine },
-  { id: 'capture', label: 'Capture', icon: Inbox, word: true },
-  { id: 'gem', label: 'Gem', icon: Gem, word: true },
+  { id: 'bookmark', label: 'Link as a card', icon: BookmarkLine, when: 'On a link' },
+  // One button on the bar since Capture and Gem became its rows (15 Dec): listed as two, their checkmarks hid nothing
+  // and the list named buttons the bar did not have (the owner, 17 Dec: "something is off here").
+  { id: 'keep', label: 'Keep as…', icon: Gem, word: true },
   { id: 'task', label: 'Task', icon: ListTodo },
-  { id: 'lines', label: 'Look up', icon: Search },
+  { id: 'lines', label: 'Look up', icon: Search, when: 'On one word or a question' },
   { id: 'move', label: 'Move out', icon: FileOutput },
-  { id: 'picture', label: 'Copy as picture', icon: Camera },
+  { id: 'picture', label: 'Copy as picture', icon: Camera, when: 'On code, a table or numbers' },
   { id: 'help', label: 'Writing help', icon: Sparkles }
 ]
 const USUAL = PARTS.map((part) => part.id)
@@ -133,7 +136,7 @@ function BarChecks({ hidden, order }: { hidden: string[]; order: string[] }): Re
             className="flex min-h-7 w-full cursor-pointer items-center gap-2 rounded-sm py-1 pr-2 pl-1.5 text-left text-control text-foreground hover:bg-accent">
             <Check className={`size-3.5 shrink-0 ${shown ? '' : 'invisible'}`} />
             <part.icon className="size-4 shrink-0 text-muted-foreground" />
-            <span className="min-w-0 flex-1">{part.label}</span>
+            <span className="min-w-0 flex-1">{part.label}{part.when && <span className="block text-meta text-muted-foreground">{part.when}</span>}</span>
           </button>
         )
       })}
