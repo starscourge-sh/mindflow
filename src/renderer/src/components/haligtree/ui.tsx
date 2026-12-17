@@ -2652,6 +2652,10 @@ export function BackToTop({ target }: { target: HTMLElement | null }): React.JSX
     return () => (watch.disconnect(), clearOfFoot(el, false))
   }, [shown])
   const [lift, setLift] = useState(0)
+  // Beside the round ↓ "More below" in the same panel: on its line and its size, never a second round button set
+  // higher and bigger a few rows away (the owner, 17 Dec, the Inbox's foot: "does this look right to you"). Over the
+  // floating "New" it still stands above that instead.
+  const [pair, setPair] = useState<number | null>(null)
   useEffect(() => {
     const box = target
     setShown(false)
@@ -2669,6 +2673,8 @@ export function BackToTop({ target }: { target: HTMLElement | null }): React.JSX
     const check = (): void => {
       const on = box.scrollTop > height * 1.5
       if (on && !was) {
+        const more = strip.current?.parentElement?.querySelector<HTMLElement>(':scope > [data-more-below]')
+        setPair(more ? parseFloat(more.style.bottom) || 0 : null)
         // The button's own box: the page root wears data-new-float too (main.css), and measured as the whole window it never lifted.
         const fab = document.querySelector('div[data-new-float]')?.getBoundingClientRect()
         const mine = strip.current?.getBoundingClientRect()
@@ -2683,7 +2689,7 @@ export function BackToTop({ target }: { target: HTMLElement | null }): React.JSX
   return (
     // Bottom right, in a strip of its own, so the spring can own the button's transform.
     // Over a bar floated at the foot (main.css [data-docked]), it rises above the bar.
-    <div ref={strip} data-back-to-top className="pointer-events-none absolute inset-x-0 bottom-5 z-20 flex justify-end pr-5" style={lift ? { bottom: `calc(1.25rem + ${lift}px)` } : undefined}>
+    <div ref={strip} data-back-to-top className="pointer-events-none absolute inset-x-0 bottom-5 z-20 flex justify-end pr-5" style={lift ? { bottom: `calc(1.25rem + ${lift}px)` } : pair !== null ? { bottom: `${pair}px` } : undefined}>
     <AnimatePresence>
       {shown && (
         <motion.button
@@ -2704,7 +2710,7 @@ export function BackToTop({ target }: { target: HTMLElement | null }): React.JSX
           // A glide however far (never longer than glideTo's 650 ms, so never a wait); a fade with Motion off. It jumped
           // most of the way before: the hard rule is that nothing jumps.
           onClick={() => target && glideTo(target, 0)}
-          className={`${FLOAT_PILL} ${narrow ? 'size-8 justify-center' : 'py-1 pr-3 pl-2.5'}`}
+          className={`${FLOAT_PILL} ${narrow ? 'size-7 justify-center' : 'h-7 pr-3 pl-2.5'}`}
         >
           <ArrowUp className="size-3.5" />{!narrow && ' Top'}
         </motion.button>

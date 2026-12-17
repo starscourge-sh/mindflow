@@ -1202,6 +1202,26 @@ try {
       check('a note opened from its folder comes in at its own width, never widening or moving its words once seen', frames.length > 3 && new Set(frames).size === 1, JSON.stringify([...new Set(frames)]))
     } else check('a note opened from its folder comes in at its own width, never widening or moving its words once seen', false, 'no Rosetta row on the folder page')
   }
+  // Scrolled down the Inbox's list beside a note, its round ↓ and its "Top" stand on one line at one size (the owner,
+  // 17 Dec: "does this look right to you", "Top" set higher and bigger beside the ↓).
+  {
+    // Wide enough for the list to stay beside the note, as the owner's window is.
+    await c.size(1500, 900); await h.waitForTimeout(600)
+    await c.go('inbox'); await h.waitForTimeout(1500)
+    // The Inbox's own list, not the sidebar's.
+    await h.evaluate(() => [...document.querySelectorAll('[data-more-room]')].find((b) => !b.closest('aside') && b.querySelector('button[data-id]'))?.setAttribute('data-probe-list', ''))
+    await h.locator('[data-probe-list] button[data-id]').nth(2).click(); await h.waitForTimeout(2000)
+    const list = await h.evaluate(() => { const r = [...document.querySelectorAll('[data-more-room]')].find((b) => !b.closest('aside') && b.scrollHeight > b.clientHeight + 50)?.getBoundingClientRect(); return r && { x: r.x, y: r.y, width: r.width, height: r.height } })
+    await h.mouse.move(list.x + list.width / 2, list.y + list.height / 2)
+    for (let turn = 0; turn < 3; turn++) { await h.mouse.wheel(0, 900); await h.waitForTimeout(80) }
+    await h.waitForTimeout(900)
+    const feet = await h.evaluate(() => {
+      const box = (label) => { const one = [...document.querySelectorAll(`button[aria-label="${label}"]`)].find((b) => !b.closest('aside')); if (!one) return null; const r = one.getBoundingClientRect(); return { bottom: Math.round(r.bottom), height: Math.round(r.height) } }
+      return { down: box('More below'), top: box('Back to top') }
+    })
+    check('the list\'s ↓ and "Top" stand on one line at one size', !!feet.down && !!feet.top && Math.abs(feet.down.bottom - feet.top.bottom) <= 1 && feet.down.height === feet.top.height, JSON.stringify(feet))
+  }
+
   check('no page errors', !errors.length, errors.slice(0, 3).join(' | '))
 } finally {
   await c.close()
