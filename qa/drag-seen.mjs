@@ -101,7 +101,7 @@ export async function letGoSeen(h, home, place) {
     const seen = (window.__letGo = { frames: [], on: true })
     let n = 0
     const read = () => {
-      const cards = [...document.querySelectorAll('[data-split-card], .mf-drag-picture')].map((one) => {
+      const cards = [...document.querySelectorAll('[data-split-card], .mf-drag-picture, [data-carried-card], [data-drag-card]')].map((one) => {
         let shown = 1
         for (let at = one; at && at !== document.body && shown > 0.05; at = at.parentElement) shown *= Number(getComputedStyle(at).opacity)
         const b = one.getBoundingClientRect()
@@ -116,7 +116,8 @@ export async function letGoSeen(h, home, place) {
   const frames = await h.evaluate(() => ((window.__letGo.on = false), window.__letGo.frames))
   const box = await h.evaluate((sel) => { const b = document.querySelector(sel)?.getBoundingClientRect(); return b ? { top: b.top, bottom: b.bottom } : null }, place)
   const seen = frames.filter((one) => one.cards.length)
-  const from = (one) => Math.min(...one.cards.map((c) => Math.hypot(c.x - home.x, c.y - home.y)))
+  // Up or down the sidebar only: a card settling onto a place lines its left edge up with it, which is no step toward home.
+  const from = (one) => Math.min(...one.cards.map((c) => Math.abs(c.y - home.y)))
   const start = seen.length ? from(seen[0]) : 0
   const back = Math.max(0, ...seen.map((one) => start - from(one)))
   const last = seen.at(-1)?.cards.at(-1)
