@@ -20,7 +20,7 @@ import { toWriting } from '@/lib/capture-links'
 import { CarriedCard, GRIP_IN, swallowClick, swallowRelease, titleOf } from './carry'
 import { PlaceIcon, SECTIONS } from './places'
 import { TAB_AIR, gapIn, setCarry } from './tab-row'
-import { Landing, takenElsewhere, type Land } from './sortable'
+import { Landing, cardBox, takenElsewhere, type Land } from './sortable'
 import '@/lib/carry-cursor'
 
 /**
@@ -1135,7 +1135,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       const place = queued
       const spot = place?.querySelector<HTMLElement>('[data-drop-well]') ?? place?.querySelector<HTMLElement>('[data-side-folder]') ?? place
       const settleIn = (into: HTMLElement | null): void => {
-        const box = document.querySelector('[data-split-card]')?.getBoundingClientRect()
+        const box = cardBox()
         const icon = document.querySelector('[data-split-card] svg')?.outerHTML
         // Its row there is found by what it opens, or a folder by its own id; with neither, it settles onto the place.
         const id = what.open ?? down?.source.node?.closest<HTMLElement>('[data-side-folder]')?.dataset.sideFolder ?? ''

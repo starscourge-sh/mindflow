@@ -274,8 +274,21 @@ const Marks = ({ shot }: { shot: Pick<Lift, 'marks'> }): React.JSX.Element | nul
  * is not where it went).
  */
 export type Land = { shot: Pick<Lift, 'id' | 'title' | 'icon' | 'marks' | 'folded' | 'within'>; words: string | null; box: DOMRect; into?: string | HTMLElement | null; only?: HTMLElement }
-/** The card as it is in the hand, read just before letting go: where the landing starts. */
-const cardBox = (): DOMRect | undefined => document.querySelector<HTMLElement>('.mf-drag-picture [data-lifted]')?.getBoundingClientRect()
+/** The cards a hand can hold: a list's lifted picture, and the sidebar's and the edges' card (split-drop.tsx). */
+const HAND_CARDS = '.mf-drag-picture [data-lifted], [data-split-card]'
+/**
+ * The card in the hand as the person sees it, read just before letting go: where the landing starts. Whichever drag has
+ * the carry, the other's card stands hidden elsewhere; read from that one, a landing began 130px off the hand.
+ */
+export const cardBox = (): DOMRect | undefined => {
+  for (const one of document.querySelectorAll<HTMLElement>(HAND_CARDS)) {
+    const box = one.getBoundingClientRect()
+    let shown = box.width > 0 ? 1 : 0
+    for (let at: HTMLElement | null = one; at && shown > 0.05; at = at.parentElement) shown *= Number(getComputedStyle(at).opacity)
+    if (shown > 0.05) return box
+  }
+  return undefined
+}
 /** Where a drop on a place lands (a folder in the sidebar, a part): the place it went into, its row looked for there alone. */
 const intoPlace = (aim: Aim): Pick<Land, 'into' | 'only'> => {
   const place = aim.act === 'place' ? document.querySelector<HTMLElement>(`[data-row-drop="${CSS.escape(aim.target)}"]`) : null
@@ -321,6 +334,9 @@ export function Landing({ land, done }: { land: Land; done: () => void }): React
       const box = row.getBoundingClientRect()
       return [box.left + 12 - land.box.left, box.top - lift + Math.min(land.shot.folded, box.height) / 2 - (land.box.top + land.box.height / 2)]
     }
+    // From its first frame it is the one card: the hand's own, on its way out, is gone at once, never fading beside it.
+    const gone = [...document.querySelectorAll<HTMLElement>(HAND_CARDS)].filter((one) => !el.contains(one))
+    for (const one of gone) one.style.visibility = 'hidden'
     const anims: Animation[] = []
     let hidden: HTMLElement | null = null
     let over = false
