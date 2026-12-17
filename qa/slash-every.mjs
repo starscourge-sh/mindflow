@@ -132,7 +132,7 @@ try {
   await h.locator('[data-menu-line="Export"]').last().hover()
   await wait(400)
   const saves = await h.$$eval('[role="menuitem"]', (all) => all.map((one) => one.textContent?.trim()).filter((one) => /^Save as /.test(one ?? '')))
-  check('⋯ › Export offers the note as Markdown, PDF, Word, JSON and HTML', ['Markdown', 'PDF', 'Word', 'JSON', 'HTML'].every((one) => saves.includes(`Save as ${one}…`)), saves)
+  check('⋯ › Export offers the note as Markdown, PDF and Word, and nothing more', saves.join() === ['Markdown', 'PDF', 'Word'].map((one) => `Save as ${one}…`).join(), saves)
   await h.keyboard.press('Escape')
   await h.keyboard.press('Escape')
   check('no page error', !errors.some((one) => one.startsWith('PAGEERROR')), errors.find((one) => one.startsWith('PAGEERROR')))

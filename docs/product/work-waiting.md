@@ -245,6 +245,8 @@ Total, 131 items not marked done below: 89 fixed (67.9%), 15 partly (11.5%), 9 o
 - [ ] The Week page opens in 835 ms against its 800 ms limit (15 Dec gate).
 - [ ] Switching from Day to Week takes 590 to 660 ms, timed from the press (15 Dec; the 780 to 940 counted the test's own trip to the window). Traced: the book's reads take 1 ms each; about 300 ms is the window building the Week page (its writing box's editor alone about 70 ms), then its parts ask for more and wait again. The test's line is 800 ms, guarding the 13 Dec 1,954 ms with the orb. To do: build the page in less, and ask for every part's reads at once.
 - [x] (16 Dec, ui-small) Settings search for "in the digest" lights every lone "in" and "the" on the page, not the phrase (seen in week-walk's frames, 14 Dec). The phrase was fixed 15 Dec (9b86bc070); now every search lights only where a word starts, never the "the" inside "other" (week-walk step).
+- [ ] On Tasks with a task's details open beside it, the floating “New” stands on the Reminder's “Pull” and “Alert” (tasks-tabs-walk, 17 Dec; on main before that day's merge too).
+- [ ] In the year's last weeks the year's digest and the week's come out the same Sunday, and only the year's is said in a notification; week-walk then opens the year's and five of its steps fail (17 Dec, on main too). Decide whether the week's is still said, then set the walk by it.
 - [ ] Day page showed an ended session as running and missed the new one: not reproduced by a second session started from a task's page (focus-overrun step passes); how the owner started it is still unknown.
 
 ## 13 Dec (the owner's words)

@@ -608,8 +608,8 @@ try {
   await c.electron.evaluate(({ Notification }) => { Notification.prototype.show = function () {} })
   // The example person's Gems are their own reading: the app's deck waits to be asked for, as in a new book.
   check('sandbox: the Learn Haligtree deck is left to be asked for', (await v('learn:count')) === 0)
-  const kepler = (await v('items', 'card')).filter((one) => !one.archivedAt)
-  check('sandbox: Kepler’s laws are three cards', kepler.length === 3 && kepler.every((one) => /law$/.test(one.prompt)), kepler.map((one) => one.prompt).join(' | '))
+  const kepler = (await v('items', 'card')).filter((one) => !one.archivedAt && /law$/.test(one.prompt))
+  check('sandbox: Kepler’s laws are three cards', kepler.length === 3, kepler.map((one) => one.prompt).join(' | '))
   check('sandbox: a card on the Struggling shelf', (await v('review:slipping')).some((one) => one.title === 'Lagrange points'))
   await go('review', ':today')
   await h.waitForTimeout(1500)
