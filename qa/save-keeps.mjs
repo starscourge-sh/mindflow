@@ -159,7 +159,17 @@ try {
     await open()
     await h.waitForSelector(sel, { timeout: 20000 })
     await wait(800)
-    await h.locator(sel).first().click()
+    // A person clicks just after the last word to write on, as openAtEnd does. The editor's middle can be a link:
+    // the sandbox's week names its goal there, and a click on a link opens it ("Click to open"), so the typing
+    // went to the goal's page and never reached the week.
+    const end = await h.evaluate((sel) => {
+      const line = [...document.querySelector(sel).querySelectorAll('p')].at(-1)
+      const range = document.createRange()
+      range.selectNodeContents(line)
+      const box = [...range.getClientRects()].at(-1) ?? line.getBoundingClientRect()
+      return { x: box.right - 1, y: box.top + box.height / 2 }
+    }, sel)
+    await h.mouse.click(end.x, end.y)
     await h.keyboard.press('Meta+ArrowDown')
     await h.keyboard.type(` ${name}-typed-once`, { delay: 30 })
     await wait(1600)
