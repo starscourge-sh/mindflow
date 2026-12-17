@@ -189,8 +189,9 @@ const undoTo = async (before, times = 4) => {
   let left = diff(before, await snap())
   if (!left) return null
   await intoNote()
-  for (let i = 0; i < times && left; i++) { await h.keyboard.press('Meta+z'); await wait(120); left = diff(before, await snap()) }
-  return left
+  let first = null
+  for (let i = 0; i < times && left; i++) { await h.keyboard.press('Meta+z'); await wait(120); left = diff(before, await snap()); if (i === 0) first = left }
+  return left && `${left} (after the first ⌘Z: ${first})`
 }
 
 // --- opening the note
@@ -382,7 +383,7 @@ async function useRow(kind, spec, row, { sub = null, slow = 4000, keep = false, 
     }
     await watchSign()
     const t = Date.now()
-    await target.click({ timeout: 3000 })
+    await target.click({ timeout: 3000 }).catch(async (error) => { throw new Error(`${error.message.split('\n')[0]}; open then: ${JSON.stringify(await menuRows().catch(() => 'none'))}`) })
     if (copying) {
       let took = null
       while (Date.now() - t < 2000) { if ((await copiedTypes(electron)).length) { took = Date.now() - t; break } await wait(40) }
@@ -775,7 +776,7 @@ try {
     const cut = await h.evaluate((ED) => { let on = null; [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.state.doc.descendants((node) => { if (node.type.name === 'image') on = !!node.attrs.cutoutOn }); return on }, ED)
     if (!cut) console.log('NOTE  the cut out did not come on (this Mac may not cut out); its picture is still checked as a picture')
     let title = null
-    try { await rightClick(pic); await shot('cutout-rightclick'); title = (await menuTitle()).kind } catch (error) { title = `no menu: ${error.message.split('\n')[0]}` }
+    console.log('UNDER', await h.evaluate((ED) => { const img = [...document.querySelectorAll(`${ED} img`)].find((one) => one.checkVisibility()); if (!img) return 'no img'; const r = img.getBoundingClientRect(); const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); const cs = getComputedStyle(img); const rules = []; const walk = (list) => { for (const x of list) { if (x.cssRules) walk(x.cssRules); if (x.selectorText && (x.style?.width || x.style?.maxWidth)) { try { if (img.matches(x.selectorText)) rules.push(`${x.selectorText.slice(0, 120)}{${x.style.width}|${x.style.maxWidth}}`) } catch {} } } }; for (const sheet of document.styleSheets) { try { walk(sheet.cssRules) } catch {} } return `${el?.tagName}.${el?.className} float:${cs.float} pos:${cs.position} z:${cs.zIndex} w:${Math.round(r.width)} sticker:${img.hasAttribute('data-sticker')} style:${img.getAttribute('style')} rules:${rules.join(' ;; ')}` }, ED)); try { await rightClick(pic); await shot('cutout-rightclick'); title = (await menuTitle()).kind } catch (error) { title = `no menu: ${error.message.split('\n')[0]}` }
     await putAway()
     const cursor = await cursorOver()
     check('6. after “Cut out the subject”, the picture is still a picture: its right-click is the "Picture" menu, a hand cursor over it', title === 'Picture' && /pointer|grab|zoom-in/.test(cursor) && cursor !== 'text', JSON.stringify({ cutoutOn: cut, title, cursor, before: plain }))

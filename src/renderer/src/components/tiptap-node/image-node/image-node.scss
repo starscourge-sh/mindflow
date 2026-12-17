@@ -23,13 +23,14 @@
 // A picture whose size is known (lib/pictures.ts) has its place from the
 // start: as wide as it is, or the column, and in a note's page never taller
 // than the note shows at once (main.css), the same box it settles into once loaded.
-// One sized by hand keeps its own width. Firmer than the column's own
+// One sized by hand keeps its own width, and a sticker its sticker's size (page-looks.css): held to the column, a
+// cut-out was drawn the whole column wide, the empty line beside it over it (editor-stress, 17 Dec). Firmer than the column's own
 // `width: auto`, which would leave a picture not yet loaded no size at all.
-.tiptap.ProseMirror img[data-held]:not([style*="width"]) {
+.tiptap.ProseMirror img[data-held]:not([style*="width"], [data-sticker]) {
   width: min(100%, var(--mf-pic-w)) !important;
 }
 
-:is(.note-pane, .mf-read) .tiptap.ProseMirror.haligtree-editor:not(.is-line) > img[data-held]:not([style*="width"]) {
+:is(.note-pane, .mf-read) .tiptap.ProseMirror.haligtree-editor:not(.is-line) > img[data-held]:not([style*="width"], [data-sticker]) {
   width: min(100%, var(--mf-pic-w), min(80vh, 100vh - 18rem) * var(--mf-pic-r)) !important;
 }
 

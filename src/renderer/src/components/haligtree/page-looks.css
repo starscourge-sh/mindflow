@@ -241,7 +241,16 @@ html[data-motion='off'] [data-look-palette] .tiptap.ProseMirror img { transition
 .tiptap.ProseMirror.haligtree-editor img[data-sticker][data-cutout-on] {
   width: var(--mf-picture-width, auto) !important;
   max-width: 100% !important;
+  /* At its own size it stands on its own line, as the picture did: still floated as a sticker, as wide as the column,
+     no line could run beside it, and the empty line after it was laid over it and took its clicks and its right-click
+     (the owner, 17 Dec: "not even sure why this image stopped acting like an image. i can a text cursor over it"). */
+  float: none;
+  display: block;
+  margin: 0.75rem 0;
 }
+.tiptap.ProseMirror.haligtree-editor img[data-sticker][data-cutout-on]:is([data-align='left'], [data-align='center'], [data-align='right']) { float: none; margin-block: 0.75rem; }
+.tiptap.ProseMirror.haligtree-editor img[data-sticker][data-cutout-on][data-align='center'] { margin-inline: auto; }
+.tiptap.ProseMirror.haligtree-editor img[data-sticker][data-cutout-on][data-align='right'] { margin-left: auto; }
 .tiptap.ProseMirror.haligtree-editor img[data-sticker][data-align='left'] { float: left; margin: 0.25rem 1.25rem 0.5rem 0; }
 .tiptap.ProseMirror.haligtree-editor img[data-sticker][data-align='center'] { float: none; display: block; margin-inline: auto; }
 .tiptap.ProseMirror.haligtree-editor img[data-sticker][data-lean] { rotate: 1.5deg; }
