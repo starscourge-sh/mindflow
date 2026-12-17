@@ -842,7 +842,13 @@ export const turnedNow = (id: string | undefined): boolean => !!id && turnedFor?
  * same page, quicker and quieter. `id` is the note opened: asked again for
  * the same one (by the page that shows it, once drawn), it turns no second page.
  */
+/** The note is on show already, its page open in front: pressing its row again opens nothing, so it sounds nothing. */
+export const openAlready = (id: string | undefined): boolean =>
+  !!id && [...document.querySelectorAll<HTMLElement>(`.note-pane[data-open="${CSS.escape(id)}"]`)].some((one) => one.checkVisibility())
+
 export function pageTurn(soft = false, id?: string): void {
+  // Clicked again and again on the note already open, the paper sound played each time (the owner, 17 Dec).
+  if (openAlready(id)) return
   if (id) turnPending = id
   turn(soft, id)
 }

@@ -23,7 +23,7 @@ import { SameBook } from '@/components/pdf/same-book'
 import { bookOf, pdfIn } from '@/lib/pdf-in'
 import { SourceFoot, pageIn } from './source-page'
 import { SimilarNotes } from './similar-notes'
-import { chime, pageShown, pageTurn } from '@/lib/sound'
+import { chime, openAlready, pageShown, pageTurn } from '@/lib/sound'
 import { cloneElement, Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Editor, JSONContent } from '@tiptap/core'
 import { Archive, ArrowLeft, ArrowUpRight, Calendar, Check, ChevronRight, FilePlus, FolderInput, Group, Inbox, Library, ListChecks, ListPlus, ListStart, ListTodo, Plus, SquareDashed, Trash2 } from 'lucide-react'
@@ -485,7 +485,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
   const listShown = listFirst || listLater
   // A row pressed: the page turns on the press, not once the note has been
   // read, so the row's own click never sounds first (two sounds for one open).
-  const pickRow = (id: string): void => (sidebar && !isGroup(id) ? (chime('page'), sidebar.onOpen(typeOf(id), id)) : (isGroup(id) ? undefined : pageTurn(false, id), pick(id)))
+  const pickRow = (id: string): void => (sidebar && !isGroup(id) ? (openAlready(id) || chime('page'), sidebar.onOpen(typeOf(id), id)) : (isGroup(id) ? undefined : pageTurn(false, id), pick(id)))
   const pick = (id: string): void => {
     // A folder card opens the folder, as a row's click does (only its contents, under the path bar); in place where there is no path.
     if (isGroup(id)) return onFolder ? (chime('untuck'), onFolder(groupId(id)), setCursor(0)) : (chime('untuck'), setInGroup(groupId(id)), setCursor(0))
