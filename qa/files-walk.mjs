@@ -112,6 +112,15 @@ try {
     return { kind: pile.dataset.pile, solid: c.getImageData(0, 0, 1, 1).data[3] === 255 && getComputedStyle(front).opacity === '1', studs: pile.querySelectorAll('.files-pile-stud').length, above: Math.min(...tops), name: Math.round(pile.querySelector('.files-pile-name').getBoundingClientRect().left - box.left) }
   }))
   check('every pile stands out of a solid frosted pocket with four studs, its name on the pocket\'s left edge', pockets.length > 0 && pockets.every((one) => one.solid && one.studs === 4 && one.above >= 24 && one.name >= 0 && one.name <= 6), JSON.stringify(pockets))
+  // A picture in the Pictures pocket keeps its own shape, as it has in Recent: cut to a square, a wide screenshot read as
+  // a thin slice of itself once in the pocket (the owner, 18 Dec: "dont like how thin images get suddenly just because
+  // its now in the slits"). Each still's box is its picture's proportions, held between a portrait print's and a postcard's.
+  await h.waitForFunction(() => [...document.querySelectorAll('[data-pile="picture"] [data-pile-still] img')].every((one) => one.complete && one.naturalWidth), null, { timeout: 5000 }).catch(() => {})
+  const stills = await h.$$eval('[data-pile="picture"] [data-pile-still]', (all) => all.map((one) => {
+    const img = one.querySelector('img'), own = img?.naturalWidth ? img.naturalWidth / img.naturalHeight : 0
+    return { box: +(one.offsetWidth / one.offsetHeight).toFixed(2), own: +Math.min(1.42, Math.max(0.72, own)).toFixed(2) }
+  }))
+  check('a picture in the Pictures pocket stands at its own shape, never cut to a square', stills.length > 0 && stills.every((one) => one.own > 0 && Math.abs(one.box - one.own) <= 0.04), JSON.stringify(stills))
   // The first-timer who looks for their PDFs here finds no door to them: no tab, no pile, no tile, no word for one.
   const doors = await chips()
   check(`Files has no Books, Reading or PDFs tab, nor any pile or tile of a book (the shelf holds ${books.length})`, books.length > 0 && !doors.some((one) => /^(Books?|Reading|PDFs?)\b/.test(one)) && !(await h.$('[data-pile="pdf"], [data-media="pdf"]')), JSON.stringify(doors))

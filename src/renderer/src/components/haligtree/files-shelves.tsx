@@ -148,6 +148,30 @@ const stackOf = (shelf: Shelf, files: Media[]): Media[] => {
   return top.reverse()
 }
 
+/** A still picture in a pile, as against a film, a page or a tape. */
+const still = (one: Media): boolean => one.kind === 'picture' || one.kind === 'gif'
+
+/**
+ * A picture standing in a pile's pocket at its own proportions, as it stands in Recent (RecentPrint): cut to a square,
+ * a wide screenshot showed as a thin slice of itself the moment it went in the pocket (the owner, 18 Dec: "dont like how
+ * thin images get suddenly just because its now in the slits"). It keeps a square's height, so as much of it shows above
+ * the pocket, and is as wide as its shape asks, from a portrait print's to a postcard's.
+ */
+function PileStill({ one }: { one: Media }): React.JSX.Element {
+  const [shape, setShape] = useState(() => shapes.get(one.src) ?? 0)
+  const ratio = Math.min(PRINT_MAX, Math.max(PRINT_MIN, shape || 1))
+  const made = useSmallPicture(one.gone ? null : one.src, true)
+  const image = made === '' ? one.src : made
+  return (
+    <span data-cover={one.kind} data-pile-still={ratio.toFixed(2)} className={`block bg-accent ${one.private ? 'private-text' : ''}`}
+      style={{ width: `calc(var(--pile-w) * ${Math.max(1, ratio)})`, aspectRatio: String(ratio) }}>
+      {image && <img src={image} alt="" draggable={false} decoding="async" className="size-full object-cover object-top"
+        onLoad={(event) => { const img = event.currentTarget; if (!img.naturalWidth) return; const own = img.naturalWidth / img.naturalHeight; shapes.set(one.src, own); setShape(own) }}
+        onError={() => setShape(1)} />}
+    </span>
+  )
+}
+
 /**
  * One kind as a pile: its newest few fanned out of a frosted pocket with a stud at each corner, the kind and its count
  * under it, on the column's left edge (as it was on 10 Nov; the owner, 16 Dec: "these shelves looked better"). The frost
@@ -164,13 +188,13 @@ export function Pile({ shelf, files, onOpen }: { shelf: (typeof SHELVES)[number]
       onPointerMove={(event) => { if (!heard.current && realMove(event)) (heard.current = true), chime('fan') }}
       onPointerLeave={() => (heard.current = false)}
       className="files-pile group/pile flex w-[82%] max-w-[280px] min-w-0 cursor-pointer flex-col gap-2.5 text-left outline-none">
-      <span data-stack={shelf.id} className="files-pile-box relative block aspect-[41/36] w-full">
+      <span data-stack={shelf.id} className="files-pile-box relative block aspect-[41/36] w-full [container-type:inline-size] [--pile-w:38cqw]">
         {top.map((one, at) => {
           const fan = FANS[top.length][at]
           return (
-            <span key={one.src} data-pile-thing="" className={`files-pile-thing ${shelf.id === 'audio' ? 'bottom-[38%] w-[50%]' : 'bottom-[32%] w-[38%] overflow-hidden rounded-[4px] shadow-[0_1px_2px_rgb(0_0_0/0.12),0_6px_16px_-6px_rgb(0_0_0/0.25)] ring-1 ring-foreground/10'}`}
+            <span key={one.src} data-pile-thing="" className={`files-pile-thing ${shelf.id === 'audio' ? 'bottom-[38%] w-[50%]' : `bottom-[32%] ${still(one) ? '' : 'w-[38%] '}overflow-hidden rounded-[4px] shadow-[0_1px_2px_rgb(0_0_0/0.12),0_6px_16px_-6px_rgb(0_0_0/0.25)] ring-1 ring-foreground/10`}`}
               style={{ '--x': `${fan.x}%`, '--r': `${fan.r}deg`, '--y': `${fan.y}%` } as React.CSSProperties}>
-              {shelf.id === 'audio' ? <Tape one={one} size="small" /> : <Cover one={one} className={face} tiny={one.kind === 'video'} />}
+              {shelf.id === 'audio' ? <Tape one={one} size="small" /> : still(one) ? <PileStill one={one} /> : <Cover one={one} className={face} tiny={one.kind === 'video'} />}
             </span>
           )
         })}

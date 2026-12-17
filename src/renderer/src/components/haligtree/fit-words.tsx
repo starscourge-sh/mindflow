@@ -8,14 +8,16 @@ import { cn } from '@/lib/cn'
  * content"). Each card once found a size of its own, so a grid of them shouted at four sizes (the owner, the same day:
  * "concistent font size please").
  */
-export function FitWords({ of, className, children, ...data }: { /** The words, read again as they change. */ of: string; className?: string; children: ReactNode } & { [data: `data-${string}`]: string | boolean | undefined }): React.JSX.Element {
+export function FitWords({ of, className, children, onOver, ...data }: { /** The words, read again as they change. */ of: string; className?: string; children: ReactNode; /** Told whether the words run past their room, so what shares it can give way. */ onOver?: (over: boolean) => void } & { [data: `data-${string}`]: string | boolean | undefined }): React.JSX.Element {
   const room = useRef<HTMLDivElement>(null)
   const [over, setOver] = useState<'more' | 'end' | undefined>()
   const read = (): void => {
     const box = room.current
     // Not laid out (a card's side turned down): read when it is.
     if (!box?.clientHeight) return
-    setOver(box.scrollHeight <= box.clientHeight + 1 ? undefined : box.scrollTop + box.clientHeight >= box.scrollHeight - 2 ? 'end' : 'more')
+    const runs = box.scrollHeight > box.clientHeight + 1
+    setOver(!runs ? undefined : box.scrollTop + box.clientHeight >= box.scrollHeight - 2 ? 'end' : 'more')
+    onOver?.(runs)
   }
   useLayoutEffect(() => {
     read()
