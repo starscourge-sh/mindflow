@@ -307,7 +307,7 @@ try {
     const said = await h.evaluate(() => document.querySelector('[data-carried-card]')?.textContent ?? '')
     const upright = await h.evaluate(() => !!document.querySelector('[data-drop-line^="beside:right"]'))
     // The second time as a trackpad lets go: a move with no button held reaches the page before the release does.
-    if (round === 1) await h.evaluate(({ x, y }) => window.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, buttons: 0, bubbles: true, pointerType: 'mouse' })), { x: two.x + two.width * 0.85, y: two.y + two.height / 2 })
+    if (round === 1) await h.evaluate(({ x, y }) => (document.elementFromPoint(x, y) ?? document.body).dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, buttons: 0, bubbles: true, composed: true, pointerType: 'mouse' })), { x: two.x + two.width * 0.85, y: two.y + two.height / 2 })
     await h.mouse.up(); await wait(500)
     swaps.push({ round, said, upright, was, now: await order() })
   }
@@ -1118,6 +1118,9 @@ try {
       align: field ? getComputedStyle(field).textAlign : null,
       letter: range ? Math.round(range.getBoundingClientRect().left) : null,
       picture: img ? Math.round(img.getBoundingClientRect().left) : null,
+      // The boxes behind the two numbers above, to say which one stands off: the picture's width, padding and border,
+      // and the caption's own left and width.
+      boxes: img && field ? { img: [Math.round(img.getBoundingClientRect().width), getComputedStyle(img).padding, getComputedStyle(img).borderLeftWidth, img.naturalWidth], cap: [Math.round(field.parentElement.getBoundingClientRect().left), Math.round(field.parentElement.getBoundingClientRect().width), getComputedStyle(field).paddingLeft] } : null,
       typed: field?.textContent ?? null,
       caption,
       pageMode: ed.getAttribute('data-vim-mode'),
