@@ -19,7 +19,7 @@ Not: a gem, question, goal or article; those are made *from* a capture and live 
 _Avoid_: item, entry, record
 
 **Kind**:
-What a capture is, picked in quick capture or guessed from its words. One of: Note, Task, Quote, Word, Link, Decision, Experiment.
+What a capture is, picked in quick capture or guessed from its words. One of: Note, Task, Quote, Word, Link.
 Code: `kind`, `CAPTURE_TYPES`.
 _Avoid_: type (in the UI), category
 
@@ -50,15 +50,10 @@ A web page kept as a card with why it is worth reading.
 Code: kind `link`.
 _Avoid_: bookmark, URL (in prose)
 
-**Decision**:
-A choice you made, which comes back on the date you set so you can check it still holds.
-Code: kind `decision`.
-_Avoid_: choice, ADR
-
-**Experiment**:
-Something you are trying until a date, after which Haligtree asks what you found.
-Code: kind `experiment`.
-_Avoid_: trial, test
+**Reminder that asks**:
+A note with "Remind me…" and "Ask me then": on its day Home, the day's brief and quick capture ask its question and take the answer in place ("Reminder today"). The old Decision, Experiment and Check back kinds became notes like this on 15 Dec.
+Code: properties `back`, `ask`, `answer`; `remind_at`; the old kind in `kind_was` (`main/properties.ts`).
+_Avoid_: Check back, decision or experiment (as kinds)
 
 **Tag**:
 A `#word` in a capture's text that groups it with others; listed under Tags in the sidebar.
@@ -84,10 +79,10 @@ Code: capture status `promoted`.
 Not: a capture that went into a question, which shares the stored status but says where it went: "Made into a question", or "A clue in “…”" (code: `keptIn` on the capture list).
 _Avoid_: promoted, kept as an idea
 
-**Resolved**:
-A capture you are done with, out of the Inbox but still in Everything. Making a capture into tasks also resolves it.
+**Done with it**:
+A capture you are done with, out of the Inbox but still in Everything. Making a capture into tasks also counts as done with it.
 Code: capture status `resolved`; exit key R.
-_Avoid_: done, closed, dealt with
+_Avoid_: resolved, closed, dealt with
 
 **Made into tasks**:
 A capture that became one or more tasks; Everything hides it behind the task it became until you pick the "Made into tasks" chip.
@@ -245,8 +240,8 @@ Code: view id `routines`.
 _Avoid_: Habits, Recurring
 
 **Matrix**:
-Tasks in four boxes, urgent by date and important by flag. Both its own page (all tasks) and a way to show Today (today's tasks only).
-Code: view id `matrix`, `matrix-view.tsx`; Today's `group: 'matrix'`.
+Tasks in four boxes, urgent by date and important by flag. A way to show Tasks' "All" tab (every task) or Today (today's tasks only), turned on from each one's "More" menu; never a page of its own.
+Code: `matrix-view.tsx`; the `group: 'matrix'` way of showing a task list. An old `matrix` view id lands on All tasks with the matrix on.
 _Avoid_: Eisenhower, Quadrants, Priority grid
 
 **I have 15 minutes**:
@@ -285,15 +280,10 @@ The weekly pass: how the week went and whether next week fits.
 Code: `close-week.tsx`.
 
 **Close the season**:
-The part Close the week grows once a quarter: is the playbook still true, what mattered most, how the goals stand.
+The part Close the week grows once a quarter, a season being three months: how the goals stand now the season is over.
 Code: `season.tsx`.
-Not: a screen of its own.
-_Avoid_: quarterly review
-
-**Playbook**:
-One pinned article called "How I work", about yourself, brought back each season.
-Code: `lib/playbook.ts`.
-_Avoid_: manual, README
+Not: a screen of its own, nor a month's story (the Month's page field once called "Season of life").
+_Avoid_: quarterly review, season of life
 
 **Tidy**:
 A few minutes tagging your latest captures.
@@ -320,8 +310,8 @@ A hint from around this day in an earlier year ("A year ago today"), the way Pho
 Code: `memory`.
 
 **Postcard**:
-How a memory and the pictures in notes look when the Postcards setting is on: a white-bordered print on the desk.
-Code: setting `postcards`, `memory-postcard.tsx`.
+How a memory and the pictures in notes look: a print in a black border on the desk. Always on since the Postcards setting was cut on 15 Dec.
+Code: `memory-postcard.tsx`.
 _Avoid_: polaroid, print (as the name)
 
 ## The app

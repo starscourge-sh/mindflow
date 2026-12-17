@@ -5,7 +5,8 @@ feel and lists the rules. This file says which part to use for which job and wha
 Every number below was read from the code on 11 Dec 2026 (the file is named at each part), not from memory. Nothing was
 measured in a running window, so a part that looks off by a pixel is worth measuring, and this file corrected.
 
-**See the parts live in the app:** press ⌘K, type “Design language” and press Return. That hidden page (never in the
+**See the parts live in a development build** (`npm run dev`; since 15 Dec the sold build leaves the page out): press ⌘K,
+type “Design language” and press Return. That hidden page (never in the
 sidebar; `components/haligtree/design-language.tsx`) draws every part below from the real components and tokens, in the
 order this file lists them, each in an island named for the part with the file it lives in. It measures the type sizes
 and corners as drawn and reads each colour token off the theme, so it follows the theme, style and app size you have on
@@ -81,15 +82,12 @@ screen in the app, use its parts, and add the new part here in the same change.
 ### Page tabs (`components/haligtree/tab-chips.tsx`, `TabChips`)
 - One switch for every page's own tabs (Review, Stats, Goals, Tasks, Questions, the Feed). Fixed at the left of the page's
   line; per-view actions sit in their own group on the right.
-- Two looks, the owner's choice in Settings › Appearance › "Page tabs": **Plain** (the default): a 32px (`h-8`) row of
-  fully round tabs `h-7 px-3`, the chosen one a pill of `bg-accent`; **Boxed**: the same inside a track
-  (`SEG_TRACK`: `rounded-lg`, hairline, `bg-accent/40`, 2px padding) with the chosen tab a raised `SEG_LIT` pill
-  (`rounded-md`, hairline, `bg-background`, small shadow). A third, `float`, is a pill of the page's paper with the chosen
-  tab in solid ink, used where a switch floats at a pane's foot.
+- One look: a 32px (`h-8`) row of fully round tabs `h-7 px-3`, the chosen one a pill of `bg-accent`. (The boxed look and
+  its "Page tabs" row in Settings › Appearance were cut on 15 Dec: how a tab is drawn is the app's job.) The other,
+  `float`, is a pill of the page's paper with the chosen tab in solid ink, used where a switch floats at a pane's foot.
 - States: the chosen pill glides to the next tab over 0.35s on the one curve; the tab text changes colour in 120ms; a
   press scales to 0.97. ← and → move along the row. A count after the label rolls; it takes the pill's own ink on the
   `float` look.
-- `DESIGN.md` describes only the boxed look: the default is plain.
 - Don't: switch tabs with a pop or a fade-in of the pill's shape; move the row when a tab is chosen.
 
 ### Pane tabs (`components/haligtree/tab-row.tsx`)
@@ -292,7 +290,7 @@ wins until `DESIGN.md` is rewritten (the first three were edited into it on 11 D
 1. The one curve is ease in and out, `cubic-bezier(0.42, 0, 0.58, 1)` (382 uses; 1 left over: a comment in `mono-card.tsx`),
    not `(0.16, 1, 0.3, 1)`. The playbook's `reference/tokens.md` line 132 still says the old curve.
 2. Pixel figures in `DESIGN.md` are at a 16px rem; the app is 17px.
-3. Page tabs default to the plain look, not the boxed one.
+3. Page tabs have one look, the plain pills; the boxed track was cut on 15 Dec (`DESIGN.md`'s "Chip tabs" says so since 17 Dec).
 4. Corners: `DESIGN.md` says 4 / 8 / 10 / 14. In code at 100%: tooltips 5.4, menu rows 5.4, menus 8.2, buttons and inputs
    10.9, islands 19. The comment on `rounded-float` in `lib/float.ts` says "6px"; at the current radius it is 8.2.
 5. `lib/theme.ts` says "the default first" over a list that starts with GitHub, while `DEFAULT_THEME` is `paper`.
