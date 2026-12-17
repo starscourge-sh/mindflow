@@ -258,14 +258,17 @@ try {
     board = await h.evaluate(() => {
       const one = [...document.querySelectorAll('[data-carried-card]')].find((it) => it.checkVisibility({ opacityProperty: true })), room = document.querySelector('[data-lane] [data-drop-room]')
       if (!one || !room) return { card: !!one, room: !!room }
-      const range = document.createRange(); range.selectNodeContents([...one.querySelectorAll('[data-drag-label]')].at(-1) ?? one.querySelector('.private-text'))
+      const range = document.createRange(); range.selectNodeContents(one.querySelector('.private-text'))
+      const tag = [...one.querySelectorAll('[data-drag-label]')].at(-1)?.getBoundingClientRect(), box = one.getBoundingClientRect()
       const cards = [...room.closest('[data-lane]').querySelectorAll('[data-sortable-id]')].filter((it) => !it.contains(room)).map((it) => Math.round(it.offsetWidth))
-      return { empty: Math.round(one.getBoundingClientRect().right - range.getBoundingClientRect().right), says: one.textContent, room: Math.round(room.offsetWidth), cards: [...new Set(cards)] }
+      return { empty: Math.round(box.right - range.getBoundingClientRect().right), wide: Math.round(box.width), under: !!tag && tag.top >= box.bottom, says: one.textContent, room: Math.round(room.offsetWidth), cards: [...new Set(cards)] }
     })
     if (shots) await h.screenshot({ path: `${shots}/board-carried.png` })
     await h.keyboard.press('Escape'); await h.mouse.up(); await wait(500)
   }
-  check('a card carried on a board rides no longer than its words, and the room it would land in is as wide as the cards there', !!board && board.empty <= 16 && board.cards?.length === 1 && Math.abs(board.room - board.cards[0]) <= 2, JSON.stringify(board ?? { card, to }))
+  // What letting go does hangs under the card on a tag, never inside it: said inside, the card grew wider than the list it
+  // was going into as it was carried (the owner, 17 Dec: "contents magically getting longer when being dragged").
+  check('a card carried on a board rides no longer than its words and no wider than the card it was, what letting go does on a tag under it, and the room it would land in is as wide as the cards there', !!board && board.empty <= 16 && board.under && board.wide <= Math.round(card.width) && board.cards?.length === 1 && Math.abs(board.room - board.cards[0]) <= 2, JSON.stringify(board ?? { card, to }))
   // The same board, used as the owner uses their own (17 Dec, their Obsidian board sent as the model): an everyday reader
   // ticks a card from its circle, folds a list to a strip and back, ticks a line inside a card, and scrolls a long list.
   // The note's own words, as the board's edits leave them: a line's tick, by its words.
