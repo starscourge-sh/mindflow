@@ -3,12 +3,12 @@
 # every worktree and every agent, so the person's own work stays quick and results are not spoiled by load.
 #   qa/solo.sh <command...>     waits for a free turn, runs the command, gives the turn back.
 #   qa/solo.sh --status         what is running now.
-# SOLO_SLOTS: how many heavy jobs may run at once (default 1; the user allows at most 2).
+# SOLO_SLOTS: how many heavy jobs may run at once (default 2, the most the user allows: "you can increase to 2 max", 18 Dec).
 # SOLO_MAX: seconds before the job is stopped (default 300, at most 600).
 # The lock lives outside the repo on purpose, so every worktree shares it.
 D=${SOLO_DIR:-/private/tmp/haligtree-solo}
 mkdir -p "$D"
-slots=${SOLO_SLOTS:-1}; case "$slots" in ''|*[!0-9]*) slots=1;; esac; [ "$slots" -gt 2 ] && slots=2; [ "$slots" -lt 1 ] && slots=1
+slots=${SOLO_SLOTS:-2}; case "$slots" in ''|*[!0-9]*) slots=1;; esac; [ "$slots" -gt 2 ] && slots=2; [ "$slots" -lt 1 ] && slots=1
 max=${SOLO_MAX:-300}; case "$max" in ''|*[!0-9]*) max=300;; esac; [ "$max" -gt 600 ] && max=600
 alive() { kill -0 "$1" 2>/dev/null || ps -p "$1" >/dev/null 2>&1; }
 # A slot is a folder holding the pid of the job's waiter; a slot whose waiter is gone is cleared.
