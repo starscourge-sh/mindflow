@@ -133,15 +133,23 @@ const onScreen = () => h.evaluate((ED) => {
   for (let n = walker.nextNode(); n && words.length < 900; n = walker.nextNode()) {
     const el = n.parentElement
     if (!n.textContent.trim() || el.closest('.katex-mathml') || el.closest('[data-margin-note]') || el.closest('.mf-lines')) continue
+    // Read as drawn: cut to every box that clips it (a link card's words held to two lines), as editor-stress does.
+    let clip = { left: -1e9, top: -1e9, right: 1e9, bottom: 1e9 }
+    for (let e = el; e && e !== ed; e = e.parentElement) {
+      if (getComputedStyle(e).overflow === 'visible') continue
+      const b = e.getBoundingClientRect()
+      clip = { left: Math.max(clip.left, b.left), top: Math.max(clip.top, b.top), right: Math.min(clip.right, b.right), bottom: Math.min(clip.bottom, b.bottom) }
+    }
     const range = document.createRange(); range.selectNodeContents(n)
-    const rects = [...range.getClientRects()].filter((r) => r.width > 2 && r.height > 4 && seen(r))
+    const rects = [...range.getClientRects()].map((w) => { const r = { left: Math.max(w.left, clip.left), top: Math.max(w.top, clip.top), right: Math.min(w.right, clip.right), bottom: Math.min(w.bottom, clip.bottom) }; return { ...r, width: r.right - r.left, height: r.bottom - r.top } }).filter((r) => r.width > 2 && r.height > 4 && seen(r))
     if (!rects.length || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || hidden(el)) continue
-    for (const r of rects) words.push({ r, n, words: n.textContent.trim().slice(0, 20) })
+    const formula = el.closest('.katex')
+    for (const r of rects) words.push({ r, n, formula, words: n.textContent.trim().slice(0, 20) })
   }
   const meet = (a, b, share = 0.45) => { const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), hh = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); return w > 3 && hh > Math.min(a.height, b.height) * share }
   const over = []
   for (let i = 0; i < words.length && over.length < 4; i++) for (let j = i + 1; j < words.length && over.length < 4; j++) {
-    if (words[i].n === words[j].n) continue
+    if (words[i].n === words[j].n || (words[i].formula && words[i].formula === words[j].formula)) continue
     if (meet(words[i].r, words[j].r)) over.push(`“${words[i].words}” on “${words[j].words}”`)
   }
   const onWords = (els, name) => {
