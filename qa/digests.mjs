@@ -56,6 +56,11 @@ const frames = async (name, ms, every = 50) => {
     if (left > 0) await wait(left)
   }
 }
+// The way out a person sees: “Finish” on the last page, the ✕ on any other.
+const leave = async () => {
+  const last = await h.evaluate(() => { const one = document.querySelector('[data-wrap-foot] [data-wrap-finish]'); return !!one && Number(getComputedStyle(one).opacity) > 0.5 })
+  await h.locator(last ? '[data-wrap-foot] [data-wrap-finish]' : '[data-wrap-foot] [data-wrap-close]').click().catch(() => h.keyboard.press('Escape'))
+}
 const kindNow = () => h.evaluate(() => document.querySelector('[data-wrap-story]')?.getAttribute('data-wrap-card') ?? '')
 const atNow = () => h.evaluate(() => Number(document.querySelector('[data-wrap-story]')?.getAttribute('data-wrap-at') ?? -1))
 // What a page shows plainly wrong: words cut off or spilling past the card, a part outside the card, two runs of words
@@ -566,6 +571,19 @@ const objectPages = async (kind, said) => {
       return { names: gate.getAttribute('data-points'), lit, upright: Math.abs(a.x - d.x) < 4 && a.y < d.y && a.h > a.w }
     })
     check(`${said}: the disc turned, the pointer stays upright at the gate on top, and names the day lit in the list`, !!pointer.names && pointer.upright && pointer.names === pointer.lit && pointer.lit === turned.day, JSON.stringify({ pointer, turned }))
+    // The disc turned a notch, as a View-Master's does under its fixed gate: the pointer still stands upright over the
+    // middle, and the day in the gate is the day lit in the list (the owner, 18 Dec: "confusing that the disc rotates but
+    // the arrow remains point at monday"; the arrow was printed on the disc and turned with it).
+    const pointer = await h.evaluate(() => {
+      const room = document.querySelector('[data-wrap-room]')
+      const gate = room.querySelector('[data-reel-pointer]'), arrow = gate?.querySelector('[data-reel-arrow]'), disc = room.querySelector('.dr-turns')
+      if (!gate || !arrow || !disc) return { gate: !!gate, arrow: !!arrow }
+      const middle = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height } }
+      const [a, d] = [middle(arrow), middle(disc)]
+      const lit = room.querySelector('[data-reel-days] [data-up]')?.closest('[data-reel-day]')?.getAttribute('data-reel-day')
+      return { names: gate.getAttribute('data-points'), lit, upright: Math.abs(a.x - d.x) < 4 && a.y < d.y && a.h > a.w }
+    })
+    check(`${said}: the disc turned, the pointer stays upright at the gate on top, and names the day lit in the list`, !!pointer.names && pointer.upright && pointer.names === pointer.lit && pointer.lit === turned.day, JSON.stringify({ pointer, turned }))
   } else if (kind === 'days' && !await h.locator('[data-wrap-room] [data-wrap-almanac]').count()) {
     const film = () => h.evaluate(() => {
       const box = document.querySelector('[data-wrap-room] [data-wrap-film-days]')
@@ -909,6 +927,36 @@ try {
     await wait(400)
     const arrows = await h.evaluate(() => [...document.querySelectorAll('[data-wrap-side]')].map((one) => `${one.getAttribute('data-wrap-side')}:${Number(getComputedStyle(one).opacity) > 0.05 ? 'shown' : 'gone'}`))
     check(`${said}: the last page has no arrow to a next page, and “Finish” at its foot`, arrows.includes('next:gone') && arrows.includes('back:shown') && await h.evaluate(() => !!document.querySelector('[data-wrap-finish]')), arrows.join(' '))
+    // One way out on the last page (the owner, 18 Dec: "why 2 'finishes'"): “Finish” is shown and the ✕ is not, and the
+    // foot's other buttons stand where they stood on the page before, so nothing moved under the pointer.
+    const outs = await h.evaluate(() => {
+      const shown = (sel) => { const one = document.querySelector(`[data-wrap-foot] ${sel}`); return !!one && Number(getComputedStyle(one).opacity) > 0.05 && getComputedStyle(one).pointerEvents !== 'none' }
+      return { finish: shown('[data-wrap-finish]'), close: shown('[data-wrap-close]'), share: Math.round(document.querySelector('[data-wrap-share]').getBoundingClientRect().left) }
+    })
+    await h.keyboard.press('ArrowLeft'); await wait(2400)
+    const before = await h.evaluate(() => ({ close: !!document.querySelector('[data-wrap-foot] [data-wrap-close]') && Number(getComputedStyle(document.querySelector('[data-wrap-foot] [data-wrap-close]')).opacity) > 0.05, share: Math.round(document.querySelector('[data-wrap-share]').getBoundingClientRect().left) }))
+    await h.keyboard.press('ArrowRight'); await wait(2400)
+    check(`${said}: the last page has one way out, “Finish”, the ✕ only on the pages before, and the foot does not move`, outs.finish && !outs.close && before.close && before.share === outs.share, JSON.stringify({ outs, before }))
+    // Someone shares the page they are on: the picture is that page, at its own size on its mat (what you see is what you
+    // share), and a story lays the same page out again in that shape; the shape is picked in an island, as in every sheet
+    // (the owner, 18 Dec, of a flat stamp: "why so ugly and out of place"). Nothing is copied: Esc leaves the sheet.
+    if (period === 'week') {
+      await h.locator('[data-wrap-share]').click()
+      await h.waitForSelector('[data-share-card] [data-card-canvas][data-card-ready]', { timeout: 15000 }).catch(() => {})
+      const spread = await h.evaluate(() => {
+        const canvas = document.querySelector('[data-share-card] [data-card-canvas]'), page = document.querySelector('[data-wrap-room]')
+        if (!canvas || !page) return null
+        const w = page.offsetWidth
+        return { drawn: canvas.width, page: 2 * (w + 2 * Math.round(w * 0.07)), island: !!document.querySelector('[data-share-card] [data-card-shapes]')?.closest('section') }
+      })
+      await shot(`${period}-share-spread`, h.locator('[data-share-card] [role=dialog]'))
+      await h.locator('[data-card-shapes] [data-chip="story"]').click().catch(() => {})
+      await h.waitForFunction(() => { const one = document.querySelector('[data-share-card] [data-card-canvas][data-card-ready]'); return !!one && one.height > one.width }, null, { timeout: 15000 }).catch(() => {})
+      const story = await h.evaluate(() => { const one = document.querySelector('[data-share-card] [data-card-canvas]'); return one ? +(one.width / one.height).toFixed(3) : null })
+      await shot(`${period}-share-story`, h.locator('[data-share-card] [role=dialog]'))
+      check(`${said}: “Share…” shows the page itself on its mat, a story the same page laid out tall, the shape picked in an island`, !!spread && Math.abs(spread.drawn - spread.page) <= 4 && spread.island && !!story && Math.abs(story - 1080 / 1920) < 0.02, JSON.stringify({ spread, story }))
+      await h.keyboard.press('Escape'); await wait(700)
+    }
     // Someone shares the page they are on: the picture is that page, at its own size on its mat (what you see is what you
     // share), and a story lays the same page out again in that shape; the shape is picked in an island, as in every sheet
     // (the owner, 18 Dec, of a flat stamp: "why so ugly and out of place"). Nothing is copied: Esc leaves the sheet.
@@ -997,7 +1045,7 @@ try {
     }
     // The close: × on the foot, framed.
     const closeJumps = paintedFrames(h, 60, 'body')
-    await h.locator('[data-wrap-close]').first().click().catch(() => h.keyboard.press('Escape'))
+    await leave()
     void frames(`${period}-close`, 1500)
     console.log(`${period} close jumps:`, JSON.stringify(jumpsIn(await closeJumps).filter((one) => /wrap/.test(one.key)).slice(0, 8)))
     await wait(2000)
@@ -1050,7 +1098,7 @@ try {
     check('month, thousands caught, most at 1 am: the hours page is in the run', !!one, await kindNow())
     if (one) hoursRead('month, thousands at 1 am', one)
     await shot('month-worst-hours')
-    await h.locator('[data-wrap-close]').first().click().catch(() => h.keyboard.press('Escape'))
+    await leave()
     await wait(2000)
   }
 } catch (error) {

@@ -1227,6 +1227,8 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
     finale()
     chime('saved')
   }
+  /** The last page of a run of pages: “Finish” is its one way out. */
+  const ending = at === last && kinds.length > 1
   useEffect(() => {
     if (!finishing) return
     const done = setTimeout(close, (still() ? 0.4 : FINISH.hold) * 1000)
@@ -1252,7 +1254,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
       // The pile of photographs, once it has been clicked, goes through its prints before the arrows turn the page.
       if (field?.closest?.(`[data-wrap-own-keys~="${event.key}"]`)) return
       if ((event.key === 'Enter' || event.key === ' ') && (event.target as HTMLElement | null)?.closest?.('button')) return
-      if (event.key === 'Escape') close()
+      if (event.key === 'Escape') ending ? finish() : close()
       else if (['ArrowRight', ' ', 'Enter', 'l', 'j', 'PageDown'].includes(event.key)) go(at + 1)
       else if (['ArrowLeft', 'h', 'k', 'PageUp'].includes(event.key)) go(at - 1)
       else if (event.key === 'Home') go(0)
@@ -1522,9 +1524,16 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
               <Tip label="Save this page as a picture"><button type="button" data-wrap-save aria-label="Save page…" disabled={keeping} onClick={() => void keep(true)} className={button}><Download className="size-[0.8235rem]" strokeWidth={1.8} /></button></Tip>
               {/* Soft fills, never a ring round a pill (no outlines), and never a solid cream slab. */}
               <button type="button" data-wrap-share onClick={share} className={keepButton} style={{ background: FOOT.fill }}>Share…</button>
-              {at === last && kinds.length > 1 && <button type="button" data-wrap-finish disabled={finishing} onClick={finish} className={`${keepButton} font-semibold`} style={{ background: FOOT.lit }}>Finish</button>}
-              {/* The way out says itself as a mark, never as a line of instructions (Esc and the dim round the page close it too). */}
-              <Tip label="Close"><button type="button" data-wrap-close aria-label="Close" onClick={close} className={button}><X className="size-[0.8235rem]" strokeWidth={1.8} /></button></Tip>
+              {/* One way out at a time (the owner, 18 Dec: "why 2 'finishes'"): the ✕ on every page, and on the last “Finish”
+                  in its place, the ✕ fading out under it. Both stand in one place as wide as “Finish”, so nothing on the foot
+                  moves as the last page comes. Esc there ends it as “Finish” does. */}
+              <span data-wrap-out className="grid justify-items-end">
+                {/* The way out says itself as a mark, never as a line of instructions (Esc and the dim round the page close it too). */}
+                <Tip label="Close"><button type="button" data-wrap-close aria-label="Close" onClick={close} aria-hidden={ending || undefined} tabIndex={ending ? -1 : undefined}
+                  className={`${button} [grid-area:1/1] transition-opacity duration-200 ${ending ? 'pointer-events-none opacity-0' : ''}`}><X className="size-[0.8235rem]" strokeWidth={1.8} /></button></Tip>
+                {kinds.length > 1 && <button type="button" data-wrap-finish disabled={finishing} onClick={finish} aria-hidden={!ending || undefined} tabIndex={ending ? undefined : -1}
+                  className={`${keepButton} [grid-area:1/1] font-semibold transition-opacity duration-200 ${ending ? '' : 'pointer-events-none opacity-0'}`} style={{ background: FOOT.lit }}>Finish</button>}
+              </span>
             </span>
             </div>
           </motion.div>
