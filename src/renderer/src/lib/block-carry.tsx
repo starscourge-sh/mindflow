@@ -41,7 +41,7 @@ const NEAR_LEFT = 20
 
 type Piece = { el: HTMLElement; pos: number; end: number; node: Block }
 type Aim =
-  | { kind: 'line'; gap: number; at: number; by: Piece; key: string; holds: string }
+  | { kind: 'line'; gap: number; at: number; by: Piece; key: string; holds: string; bar?: { top: number; left: number; width: number } }
   | { kind: 'beside'; beside: Beside; box: { top: number; left: number; height: number; width: number }; lean: HTMLElement; words: string; refused: boolean; key: string; holds: string }
   | { kind: 'into'; into: Piece; words: string; key: string; holds: string }
 type Held = {
@@ -84,6 +84,13 @@ type Held = {
   far: ReturnType<typeof rester>
   /** A column carried by its grip: where it would land between the note's blocks, the thin line alone, nothing moved. */
   line: { top: number; left: number; width: number } | null
+  /**
+   * The columns of rows it can go into, other than its own column: each one's box and the blocks in it, as laid out at
+   * the lift (tops from the note's top). A row stood in the run as one block, so a line could go above or below it, or
+   * beside it as a new column, but never in among a column's own lines (the owner, 17 Dec: "drag would not activate a
+   * drop area within there").
+   */
+  cols: { top: number; height: number; left: number; width: number; cells: { piece: Piece; top: number; height: number }[]; end: number }[]
   /** Carried by the browser's own drag (a picture or file taken by itself): the system draws what is in hand. */
   away: boolean
   /** Lifted from a pick: let go, they are still picked where they land. */
@@ -221,11 +228,33 @@ function lift(view: EditorView, pos: number, x: number, y: number, copy: boolean
   }).sort((a, b) => a.top - b.top)
   const $in = state.doc.resolve(from)
   const column = $in.parent.type.name === 'column' ? { start: $in.start(), end: $in.end() } : null
+  // Every other column a row holds, and its lines: what it can go in among. Never a row into a row.
+  const cols: Held['cols'] = []
+  if (nodes.every((one) => one.type.name !== 'columns' && one.type.name !== 'column' && view.state.schema.nodes.column.contentMatch.matchType(one.type)))
+    state.doc.forEach((row, rowAt) => {
+      if (row.type.name !== 'columns') return
+      row.forEach((col, colAt) => {
+        const start = rowAt + 1 + colAt
+        if (start < from && to < start + col.nodeSize) return
+        const el = view.nodeDOM(start)
+        if (!(el instanceof HTMLElement) || !el.getClientRects().length) return
+        const box = el.getBoundingClientRect()
+        const cells: Held['cols'][number]['cells'] = []
+        col.forEach((cell, cellAt) => {
+          const pos = start + 1 + cellAt
+          const dom = view.nodeDOM(pos)
+          if (!(dom instanceof HTMLElement) || sources.includes(dom)) return
+          const at = dom.getBoundingClientRect()
+          cells.push({ piece: { el: dom, pos, end: pos + cell.nodeSize, node: cell }, top: at.top - page, height: at.height })
+        })
+        if (cells.length) cols.push({ top: box.top - page, height: box.height, left: box.left, width: box.width, cells, end: start + col.nodeSize - 1 })
+      })
+    })
   // Held still on an item's middle: the aim is read again, as no move comes.
   const rest = rester(() => void (held && point(held)))
   const far = rester(() => void (held && point(held)))
   const count = nodes.reduce((sum, one) => sum + (picked && LISTS.has(one.type.name) ? one.childCount : 1), 0)
-  return { view, from, to, nodes, sources, pieces, laid, me, tall: last.bottom - first.top, x, y, copy, column, aim: null, room: null, place: 'own', scrolled: false, kept: null, ticks, ring, title: nameOf(picked ? nodes[0] : node), icon: iconOf(picked ? nodes[0] : node), rest, far, line: null, away, picked, count }
+  return { view, from, to, nodes, sources, pieces, laid, me, tall: last.bottom - first.top, x, y, copy, column, cols, aim: null, room: null, place: 'own', scrolled: false, kept: null, ticks, ring, title: nameOf(picked ? nodes[0] : node), icon: iconOf(picked ? nodes[0] : node), rest, far, line: null, away, picked, count }
 }
 
 /** What holds a place in the note: a crossing of it is the firm tick. */
@@ -299,6 +328,8 @@ function spotOf(one: Held): Aim | null {
   if (!over) return null
   const beside = off === 0 && over.piece.el !== one.me ? besideOf(one, over.piece, over.box) : null
   if (beside) return beside
+  const inColumn = cellOf(one, top)
+  if (inColumn) return inColumn
   // Rested on another item's own line, its middle: in under it. Until then, it only moves beside it.
   const head = one.laid[laid.indexOf(over)].head
   const middle = head ? (y - top - head.top) / Math.max(1, head.height) : -1
@@ -311,6 +342,26 @@ function spotOf(one: Held): Aim | null {
   const index = laid.indexOf(over)
   const at = how === 'before' ? over.piece.pos : over.piece.end
   return { kind: 'line', gap: how === 'before' ? index - 1 : index, at, by: over.piece, key: `line:${at}`, holds: holderOf(view, at) }
+}
+
+/**
+ * In among a column's own lines, when the pointer is over that column (another row's, or a neighbour of its own): a
+ * thin line between the two lines it falls between, or under the last one when it is lower down the column's empty
+ * foot. Nothing makes way, as for a column carried out of its row: the other column stands beside it, and sliding its
+ * lines down would move them out of line with their neighbours.
+ */
+function cellOf(one: Held, page: number): Aim | null {
+  const { x, y } = one
+  const col = one.cols.find((each) => x >= each.left && x <= each.left + each.width && y >= page + each.top && y <= page + each.top + each.height)
+  if (!col) return null
+  const index = col.cells.findIndex((cell) => y < page + cell.top + cell.height / 2)
+  const before = index < 0 ? null : col.cells[index]
+  const after = index < 0 ? col.cells[col.cells.length - 1] : col.cells[index - 1] ?? null
+  const at = before ? before.piece.pos : after!.piece.end
+  // Where it already is, among its own column's lines: nothing to show.
+  if (at === one.from || at === one.to) return null
+  const line = before && after ? (after.top + after.height + before.top) / 2 : before ? before.top - 4 : after!.top + after!.height + 4
+  return { kind: 'line', gap: -1, at, by: (before ?? after)!.piece, key: `line:${at}`, holds: holderOf(one.view, at), bar: { top: page + line, left: col.left + 6, width: col.width - 12 } }
 }
 
 /**
@@ -457,7 +508,13 @@ function point(one: Held, again = false): void {
     const all = one.pieces.filter((piece) => piece.el === one.me || !one.sources.includes(piece.el)).map((piece) => piece.el)
     const ownColumn = one.nodes.length === 1 && one.nodes[0].type.name === 'column'
     one.line = null
-    if (next?.kind === 'line' && ownColumn && !one.copy) {
+    if (next?.kind === 'line' && next.bar) {
+      // In among another column's lines: the thin line alone, everything at home.
+      makeWay(all, one.me, null, one.tall, quiet, now)
+      one.line = next.bar
+      one.room = null
+      lean(null, 0)
+    } else if (next?.kind === 'line' && ownColumn && !one.copy) {
       // A column out of its row: only the thin line where it would land, halfway between the blocks either side; nothing
       // makes way until the drop, so the page never shifts under the pointer.
       makeWay(all, one.me, null, one.tall, quiet, now)
