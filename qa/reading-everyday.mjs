@@ -510,6 +510,15 @@ try {
   })
   const marked = await waitFor(() => thumbs().then((t) => t.wide > 0 && t.wide <= 12 && t.marks === 1), 5000)
   check('⌘D lays the ribbon in a PDF, and the page\'s thumbnail in the rail shows a small ribbon, on that page only', opened && laid && marked, JSON.stringify({ opened, laid, ...(await thumbs()) }))
+  // The View menu's PDF rows act only with a PDF open (the owner, 17 Dec: "“Continuous Scroll”, “Single Page”, “Two
+  // Pages” and “Read the Page Again” do nothing unless a PDF or web page is open"): live here, greyed once Settings has
+  // taken the PDF's place below. Read as macOS draws them, from the menu itself.
+  const viewRows = () => electron.evaluate(({ Menu }) => {
+    const find = (items, label) => { for (const item of items) { if (item.label === label) return item; const deeper = item.submenu && find(item.submenu.items, label); if (deeper) return deeper } }
+    const items = Menu.getApplicationMenu()?.items ?? []
+    return { twoPages: find(items, 'Two Pages')?.enabled ?? null, readAgain: find(items, 'Read the Page Again')?.enabled ?? null }
+  })
+  const withPdf = await viewRows()
 
   // 9. Finds “Suggest a genre for books” in Settings on to start (the owner, 16 Dec: "turn it on by default"), goes back to Books and picks The Communist
   // Manifesto, the one book on the shelf they never gave a genre: its details show Hal AI's guess (the stand-in's,
@@ -527,6 +536,8 @@ try {
   const genreSwitch = h.locator('[data-setting-title="Suggest a genre for books"] [role="switch"]').first()
   const offered = await waitFor(() => genreSwitch.count().then((n) => n === 1), 8000)
   const home = await h.evaluate(() => document.querySelector('[data-setting-title="Suggest a genre for books"]')?.closest('[data-group]')?.getAttribute('data-group') ?? null)
+  const noPdf = { ...(await viewRows()), pdfs: await count('.pdf-reader .pdf-page') }
+  check('View › “Two Pages” acts while a PDF is open and is greyed once none is; “Read the Page Again” is greyed with no web page', withPdf.twoPages === true && noPdf.pdfs === 0 && noPdf.twoPages === false && noPdf.readAgain === false, JSON.stringify({ withPdf, noPdf }))
   check('“Suggest a genre for books” sits under Writing › Books, not among Review’s cards', home === 'Books', JSON.stringify({ home }))
   check('Settings has “Suggest a genre for books”, on to start', offered && (await genreSwitch.getAttribute('aria-checked')) === 'true', JSON.stringify({ offered, checked: offered ? await genreSwitch.getAttribute('aria-checked') : null }))
   await h.keyboard.press('Meta+k')
