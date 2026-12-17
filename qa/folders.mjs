@@ -1,7 +1,7 @@
 // Folders, one tree for the whole book (src/main/folders.ts, side-folder-section.tsx, folder-view.tsx,
 // folder-picker.tsx), along a person's path on the sandbox: make a folder from the sidebar and name it in place, keep
 // a Writing page in it with "Keep in folder…" (typed, ↵): beside the tree it stays in Writing's Pages naming its folder, and Recent names it too;
-// keep a gem in a new folder made from the picker's last row (Gems lists it with a quiet folder label), open the
+// keep a second page in a new Writing folder and a gem in a new Gems folder, each made from the picker's last row, open the
 // folder (only what is in it), take a page out; Undo (⌘Z) of each. Folders live in Writing since 22 Nov: no Folders
 // section, no "Not in a folder" row, no "All folders…" page.
 // Frames of each surface in light and dark go to QA_SHOTS.
@@ -220,19 +220,41 @@ try {
   check('Edited lists it, naming Thesis', ((await (await reveal(`[data-page="articles"] button[data-row][data-id="${page}"]`)).locator('[data-row-folder]').textContent({ timeout: 2000 }).catch(() => '')) ?? '').includes('Thesis'))
   await shot('writing-recent')
 
-  // A gem, into a new folder made from the picker's last row.
-  await c.go('nuggets')
-  const gemRow = h.locator('[data-page="nuggets"] button[data-row]').first()
-  const gem = await gemRow.getAttribute('data-id')
-  await menu(gemRow, 'Keep in folder…')
+  // A second page, into a new Writing folder made from the picker's last row: "Reading list", Writing's, as the
+  // page it was made for. (Writing and Gems keep their folders apart since 17 Dec: a folder is its own page's.)
+  await h.locator('[data-folder-kinds] [role="tab"]', { hasText: /^Pages/ }).first().click().catch(() => {}); await wait(600)
+  const filedThen = await c.v('folders:of', 'nuggets')
+  const page2 = (await c.v('items', 'article')).filter((one) => !filedThen[one.id] && one.id !== page).at(-1)?.id
+  await menu(await reveal(`[data-page="articles"] button[data-row][data-id="${page2}"]`), 'Keep in folder…')
   await h.keyboard.type('Reading list')
   await wait(200)
   check('the picker\'s last row offers the new folder', /New folder “Reading list”/.test((await h.locator('[data-folder-new-pick]').textContent()) ?? ''))
   await h.keyboard.press('Enter')
   await wait(800)
   const reading = await until(async () => (await c.v('folders')).find((one) => one.name === 'Reading list'))
-  check('one step makes the folder and keeps the gem in it', await until(async () => !!reading && (await c.v('folders:of', 'nuggets'))[gem] === reading.id), await said())
-  check('Gems lists it with its folder label', (await h.locator(`[data-page="nuggets"] [data-id="${gem}"] [data-row-folder="${reading?.id}"]`).count()) === 1)
+  check('one step makes a Writing folder and keeps the page in it', await until(async () => reading?.side === 'writing' && (await c.v('folders:of', 'nuggets'))[page2] === reading.id), JSON.stringify(reading ?? null))
+
+  // A gem, into a new folder made on Gems from the picker's last row: a Gems folder, at the top of Gems, the gem out of
+  // the loose list and in it.
+  await c.go('nuggets')
+  const gemRow = h.locator('[data-page="nuggets"] button[data-row]').first()
+  const gem = await gemRow.getAttribute('data-id')
+  await menu(gemRow, 'Keep in folder…')
+  check('a gem\'s picker offers only Gems\' folders, never Writing\'s Thesis', await h.locator('[data-folder-picker]').isVisible() && (await h.locator(`[data-folder-pick="${thesis.id}"]`).count()) === 0)
+  await h.keyboard.type('Quotes to keep')
+  await wait(200)
+  await h.keyboard.press('Enter')
+  await wait(800)
+  const quotes = await until(async () => (await c.v('folders')).find((one) => one.name === 'Quotes to keep'))
+  check('one step makes a Gems folder and keeps the gem in it', await until(async () => quotes?.side === 'gems' && (await c.v('folders:of', 'nuggets'))[gem] === quotes.id), JSON.stringify(quotes ?? null))
+  check('kept there, the gem leaves Gems\' loose list', await until(async () => (await h.locator(`[data-page="nuggets"] button[data-row][data-id="${gem}"]`).count()) === 0))
+  check('and its folder stands on Gems (its rows, or the sidebar\'s tree of Gems)', await until(async () => (await h.locator(`[data-page="nuggets"] [data-folder-open="${quotes?.id}"], aside [data-side-folder="${quotes?.id}"]`).count()) > 0))
+  // A gem kept in a Writing folder from before the two kept theirs apart stays on Gems among the loose ones, naming
+  // that folder at the row's right (laid down as an old book has it: no way in makes one now).
+  const old = h.locator('[data-page="nuggets"] button[data-row]').first()
+  const oldGem = await old.getAttribute('data-id')
+  await c.v('folders:file', [{ type: 'nugget', id: oldGem }], thesis.id)
+  check('a gem in a Writing folder from before stays on Gems, its folder named on its row', await until(async () => (await h.locator(`[data-page="nuggets"] [data-id="${oldGem}"] [data-row-folder="${thesis.id}"]`).count()) === 1))
   // The label sits at the row's right edge, centred on the row, one line; Display › "Show folder" off hides it, and
   // nothing else on the row moves.
   const label = () => h.evaluate((id) => {
@@ -242,7 +264,7 @@ try {
     if (!row) return null
     const r = row.getBoundingClientRect(), e = end?.getBoundingClientRect(), t = title?.getBoundingClientRect()
     return { shown: !!end, right: e ? Math.round(r.right - e.right) : null, centre: e ? Math.round(Math.abs((e.top + e.bottom) / 2 - (r.top + r.bottom) / 2)) : null, lines: e ? Math.round(e.height) : null, title: t ? [Math.round(t.left), Math.round(t.top)] : null }
-  }, gem)
+  }, oldGem)
   const at = await label()
   check('its folder label sits at the row\'s right edge, centred, on one line', at?.shown && at.right <= 24 && at.centre <= 2 && at.lines <= 20, JSON.stringify(at))
   if (shots) for (const look of ['light', 'dark']) { await c.look(look); await wait(300); await h.screenshot({ path: `${shots}/folders-row-end-${look}.png` }) }
@@ -257,6 +279,7 @@ try {
   await h.locator('[data-show-folder]').click(); await wait(400)
   await h.keyboard.press('Escape'); await wait(300)
   check('and on again shows it', (await label())?.shown === true)
+  await c.v('folders:file', [{ type: 'nugget', id: oldGem }], null)
 
 
   // The folder's page is Writing's own list, holding only what the folder keeps: a second page, both in a group.
@@ -517,7 +540,7 @@ try {
   await fRow.hover()
   await h.locator(`aside [data-folder-fold="${thesis.id}"]`).click()
   await wait(700)
-  // Reading list open too (it holds the gem kept above), so the page is seen arriving in its rows.
+  // Reading list open too (it holds the page kept above), so the page is seen arriving in its rows.
   await h.locator(`[data-side-folder="${reading.id}"]`).hover()
   if ((await h.locator(`aside [data-folder-fold="${reading.id}"]`).getAttribute('aria-expanded')) !== 'true') await h.locator(`aside [data-folder-fold="${reading.id}"]`).click()
   await wait(700)
@@ -539,6 +562,16 @@ try {
   check('carried onto Writing\'s row, it leaves every folder', await until(async () => (await folderOfPage()) === null), JSON.stringify(await folderOfPage()))
   await h.keyboard.press('Meta+z')
   check('⌘Z puts it back in its folder', await until(async () => (await folderOfPage()) === reading.id), JSON.stringify(await folderOfPage()))
+  // A gem carried onto a Writing folder is refused in words, and stays where it was: from Writing's Edited, where
+  // pages and gems are listed together, onto Thesis in Writing's tree.
+  await c.go('articles')
+  await h.locator('[data-folder-kinds] [role="tab"]', { hasText: /^Edited/ }).first().click().catch(() => {}); await wait(700)
+  const gemThere = await reveal(`[data-page="articles"] button[data-row][data-id="${gem}"]`)
+  if (await gemThere.count()) {
+    await drag(gemThere.first(), h.locator(`[data-side-folder="${thesis.id}"]`))
+    check('a gem carried onto a Writing folder is refused in words, and stays in its Gems folder', await until(async () => /Writing folders hold writing/.test(await said())) && (await c.v('folders:of', 'nuggets'))[gem] === quotes?.id, `${await said()} | ${(await c.v('folders:of', 'nuggets'))[gem]}`)
+  } else check('a gem carried onto a Writing folder is refused in words, and stays in its Gems folder', false, 'the gem is not in Writing\'s Edited')
+  await h.locator('[data-folder-kinds] [role="tab"]', { hasText: /^Pages/ }).first().click().catch(() => {}); await wait(600)
 
   // The owner, 16 Dec, of every drop ("it first disappears, then i see the toast ... and then i see it pop in"): an Inbox
   // note carried onto a folder in the sidebar, and a note carried onto Favorites, are at their new place in the first
@@ -630,6 +663,8 @@ try {
   // "Move to…": the one folder picker, the folder put inside the one picked; ⌘Z takes it back out.
   await menu(h.locator(`[data-side-folder="${reading.id}"]`), 'Move to…')
   check('"Move to…" opens the folder picker for the folder', await h.locator('[data-folder-picker]').isVisible() && (await h.locator(`[data-folder-pick="${reading.id}"]`).count()) === 0)
+  // Only Writing's folders for a Writing folder: Gems' "Quotes to keep" is not offered (each page keeps its own).
+  check('a Writing folder\'s "Move to…" offers no Gems folder', (await h.locator(`[data-folder-pick="${quotes?.id}"]`).count()) === 0)
   await h.keyboard.type('Thesis')
   await wait(200)
   await h.keyboard.press('Enter')
@@ -1093,7 +1128,10 @@ try {
   await wait(800)
   const gemNames = await h.locator('[data-page="nuggets"] button[data-row]').allInnerTexts()
   check('Gems holds no study card of your own words (the red pill is in Review only)', gemNames.length > 0 && !gemNames.some((one) => /Red pill or blue pill|Newton's third law/.test(one)), String(gemNames.length))
-  const asking = h.locator('[data-page="nuggets"] button[data-row]', { hasText: 'Petrichor' }).first()
+  // Petrichor lives in Gems' "Words worth knowing": opened through its folder, as a person finds it there.
+  const words = (await c.v('folders')).find((one) => one.name === 'Words worth knowing')
+  await h.locator(`[data-page="nuggets"] [data-folder-open="${words?.id}"], aside [data-side-folder="${words?.id}"]`).first().click().catch(() => undefined); await wait(1000)
+  const asking = h.locator('[data-page="folders"] button[data-row]', { hasText: 'Petrichor' }).first()
   await asking.click().catch(() => undefined); await wait(900)
   const asked = await h.locator('[data-card-question]').first().innerText().catch(() => '')
   check('a gem that asks a question shows it over its words', /Petrichor/.test(asked) && /Asks/.test(asked), asked)

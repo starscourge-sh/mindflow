@@ -828,13 +828,15 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
     if (!section) return null
     const folder = folderById.get(folderOfItem[one.id] ?? '')
     const thing = { type: (one.tier === 'question' ? 'question' : tier === 'article' ? 'article' : 'nugget') as FolderKind, id: one.id }
+    // On a folder's own page the chip names that folder; at Writing's or Gems' top level ('unfiled'), the page.
+    const ownPage = !!inFolder && inFolder.id !== 'unfiled'
     return (
       // The chip names the list ↓ ↑ step through: the folder on its own page, else Writing or Gems; where it is kept is said
       // in its menu (one chip naming a folder while stepping through all of Writing read as a contradiction, 20 Nov).
-      <PlaceChip label={inFolder && folder ? folder.name : section.label} tip={folder ? `In ${folder.name}` : 'Keep in folder'}
-        icon={inFolder && folder ? <FolderIcon folder={folder} /> : <section.icon aria-hidden className="size-3.5 shrink-0" style={{ color: `var(--tt-color-text-${section.tint})` }} />}
+      <PlaceChip label={ownPage && folder ? folder.name : section.label} tip={folder ? `In ${folder.name}` : 'Keep in folder'}
+        icon={ownPage && folder ? <FolderIcon folder={folder} /> : <section.icon aria-hidden className="size-3.5 shrink-0" style={{ color: `var(--tt-color-text-${section.tint})` }} />}
         items={[
-          folder && !inFolder && { heading: `Kept in ${folder.name}` },
+          folder && !ownPage && { heading: `Kept in ${folder.name}` },
           { label: folder ? 'Move to another folder…' : 'Keep in folder…', run: () => askFolder([thing]) },
           folder && { label: `Take out of ${folder.name}`, hint: tier === 'article' ? 'Stays in Writing' : 'Stays in Gems', run: () => void keepIn([thing], null) }
         ]} />

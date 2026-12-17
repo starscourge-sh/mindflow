@@ -1011,7 +1011,8 @@ export default function App(): React.JSX.Element {
     return () => (live = false, window.clearTimeout(rest))
   }, [first, reads, editing, chosen, lesson]) // eslint-disable-line react-hooks/exhaustive-deps
   // ">thesis": every folder, to find the one it names (lib/box-tokens.ts).
-  const allFolders = useFolders()
+  // Quick capture's `>name` keeps a note, so it offers Writing's folders only (Gems' hold gems).
+  const allFolders = useFolders('writing')
   // Projects read as folders are, for a task's ">name" (box-tokens.ts).
   const everyProject = useProjects()
   const allProjects = useMemo(() => asFolders(everyProject), [everyProject])

@@ -2317,6 +2317,8 @@ export function Home(): React.JSX.Element {
   const gemsSide = (one: View): boolean => one.id === 'nuggets' || (one.id === 'folders' && everyFolder.find((folder) => folder.id === one.folder)?.side === 'gems')
   // On Gems (its page, one of its folders, a gem open from it): the top tab's panel shows Gems' folders, not Writing's.
   const gemsHere = gemsSide(view) || (noteList === 'nugget' && view.id !== 'folders')
+  // The sidebar row a page lights: a Gems folder's page lights Gems, never Writing (places.tsx `litRow`).
+  const litId = gemsSide(view) ? 'nuggets' : view.id
   const recentOn = !(settings?.sidebarGroupsOff ?? []).includes(SIDE_GROUPS[1].id) && !quiet && !narrow
   const pinsOn = !(settings?.sidebarGroupsOff ?? []).includes(SIDE_GROUPS[0].id) && !quiet && !narrow
   const inRecent = !!view.focus && (!!noteNow || view.id === 'pdf' || view.id === 'web') && noteNow?.type !== 'task' && (!!noteNow || recents.some((one) => one.id === view.focus))
@@ -2326,7 +2328,7 @@ export function Home(): React.JSX.Element {
   if (openedFrom.current && openedFrom.current.id !== view.focus) openedFrom.current = null
   const from = openedFrom.current?.where
   // Whether the page on show has a row of its own in the sidebar to light.
-  const placeShown = shown.includes(litRow(view.id, shown))
+  const placeShown = shown.includes(litRow(litId, shown))
   /** Where the light belongs, whatever is folded: the kind of row, and which. */
   const wanted = (() => {
     // A folder's page, "Not in a folder" or every folder: the one row of the Folders section that is lit (one light
@@ -2343,15 +2345,15 @@ export function Home(): React.JSX.Element {
     if (noteList === 'article' && articleKept && foldersOn('article') && !quiet && from !== 'pin' && from !== 'recent') return `wpage:${noteNow!.id}`
     if (noteNow && noteNow.type !== 'task' && pinsOn && pins.some((one) => one.id === noteNow.id) && (from === 'pin' || !placeShown)) return `pin:${noteNow.id}`
     if (inRecent && recentOn && (from === 'recent' || !placeShown)) return `recent:${view.focus}`
-    if (narrow) return `place:${litRow(view.id, shown)}`
+    if (narrow) return `place:${litRow(litId, shown)}`
     if ((view.id === 'articles' || view.id === 'nuggets') && view.folder && !noteNow && foldersOn(view.id === 'articles' ? 'article' : 'nugget')) return `folder:${view.folder}`
     if (view.id === 'tags' && shown.includes('tags')) return view.focus && sideTags.some(({ tag }) => tag === view.focus) ? `tag:${view.focus}` : 'tags'
-    return `place:${litRow(view.id, shown)}`
+    return `place:${litRow(litId, shown)}`
   })()
   // Folded by hand, it stays folded until focus next comes to something in it; meanwhile the section holding it takes the light.
-  const light = wanted.startsWith('note:') && !(noteList === 'article' ? articleKept : gemKept) ? `place:${litRow(view.id, shown)}`
-    : wanted.startsWith('pin:') && !pinsOpen ? (inRecent && recentOn && recentOpen ? `recent:${view.focus}` : `place:${litRow(view.id, shown)}`)
-    : wanted.startsWith('recent:') && !recentOpen ? `place:${litRow(view.id, shown)}`
+  const light = wanted.startsWith('note:') && !(noteList === 'article' ? articleKept : gemKept) ? `place:${litRow(litId, shown)}`
+    : wanted.startsWith('pin:') && !pinsOpen ? (inRecent && recentOn && recentOpen ? `recent:${view.focus}` : `place:${litRow(litId, shown)}`)
+    : wanted.startsWith('recent:') && !recentOpen ? `place:${litRow(litId, shown)}`
     : wanted.startsWith('tag:') && !tagsOpen ? 'tags'
     : wanted
   const sideChosen = useChosen(sideList, '[data-side-row][aria-current="page"]:not([inert] *)', light)
@@ -2497,7 +2499,7 @@ export function Home(): React.JSX.Element {
   // the one you are on on a lit tile that glides from the last. Library and Favorites open their rows as a menu;
   // Recent opens its page, everything you opened. Dragged into your own order; right-clicked to move elsewhere.
   const nameOfHomed = (id: string): string | undefined => HOMED.find((one) => one.id === id)?.label
-  const placeNow = litRow(view.id, shown)
+  const placeNow = litRow(litId, shown)
   const libraryPages = ordered.filter((one) => inLibrary(one) && shown.includes(one.id))
   const ribbonIcon = (place: Place): React.JSX.Element => {
     const lit = place.id === 'library' ? libraryPages.some((one) => one.id === placeNow) : place.id === placeNow
@@ -3226,7 +3228,7 @@ export function Home(): React.JSX.Element {
                     pointer flipped it to its chevron and back. */}
                 {/* Each icon keeps its colour, softened while at rest so the hues do not
                     shout at once; the one you are on, or reaching for, is in full. */}
-                <span className={`flex shrink-0 transition-opacity duration-80 ${folds ? 'group-hover/fold:opacity-0 [:root[data-dragging]_&]:!opacity-100' : ''}`}><PlaceIcon place={section} full={here || litRow(view.id, shown) === section.id} /></span>
+                <span className={`flex shrink-0 transition-opacity duration-80 ${folds ? 'group-hover/fold:opacity-0 [:root[data-dragging]_&]:!opacity-100' : ''}`}><PlaceIcon place={section} full={here || litRow(litId, shown) === section.id} /></span>
                 {!narrow && <Weighted on={here} className="flex-1 text-left">{section.label}</Weighted>}
                 {/* A wrap ready and not yet seen (wrap-story.tsx WrapArrival): Home wears a dot until it is. */}
                 {section.id === 'home' && wrapReady && <Tip label={`${wrapReady.title}, ready on Home`}><span data-side-dot="wrap" className={`size-2 shrink-0 rounded-full bg-primary ${narrow ? 'absolute top-1 right-1' : 'relative'}`} /></Tip>}
