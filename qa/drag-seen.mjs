@@ -107,7 +107,9 @@ export async function letGoSeen(h, home, place) {
         const b = one.getBoundingClientRect()
         return b.width > 0 && shown > 0.05 ? { x: b.left + b.width / 2, y: b.top + b.height / 2 } : null
       }).filter(Boolean)
-      seen.frames.push({ t: performance.now(), cards })
+      // What was there to read, whether seen or not, for a frame with no card: its kind, width and how faded.
+      const raw = n === 0 ? [...document.querySelectorAll('[data-split-card], .mf-drag-picture, [data-carried-card], [data-drag-card], [data-sortable-id][aria-pressed="true"]')].map((one) => `${one.getAttributeNames().filter((name) => name.startsWith('data-')).slice(0, 2).join('+') || one.className.slice(0, 30)}:${Math.round(one.getBoundingClientRect().width)}@${getComputedStyle(one).opacity}`) : undefined
+      seen.frames.push({ t: performance.now(), cards, raw })
       if (seen.on && ++n < 120) requestAnimationFrame(read)
     }
     requestAnimationFrame(read)
@@ -121,7 +123,7 @@ export async function letGoSeen(h, home, place) {
   const start = seen.length ? from(seen[0]) : 0
   const back = Math.max(0, ...seen.map((one) => start - from(one)))
   const last = seen.at(-1)?.cards.at(-1)
-  return { back: Math.round(back), frames: seen.length, last: last ? Math.round(last.y) : null, place: box && [Math.round(box.top), Math.round(box.bottom)], settled: !!last && !!box && last.y >= box.top - 8 && last.y <= box.bottom + 8 }
+  return { first: frames[0]?.raw, back: Math.round(back), frames: seen.length, last: last ? Math.round(last.y) : null, place: box && [Math.round(box.top), Math.round(box.bottom)], settled: !!last && !!box && last.y >= box.top - 8 && last.y <= box.bottom + 8 }
 }
 
 /**
