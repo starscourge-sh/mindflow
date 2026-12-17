@@ -300,8 +300,9 @@ export function Landing({ land, done }: { land: Land; done: () => void }): React
     const el = card.current
     if (!el) return done()
     const seen = (one: HTMLElement | null | undefined): one is HTMLElement => { const box = one?.getBoundingClientRect(); return !!box && box.height > 0 && box.bottom > 0 && box.top < window.innerHeight }
-    const sel = `[data-sortable-id="${CSS.escape(land.shot.id)}"], [data-drag-open="${CSS.escape(land.shot.id)}"]`
+    const sel = `[data-sortable-id="${CSS.escape(land.shot.id)}"], [data-drag-open="${CSS.escape(land.shot.id)}"], [data-side-folder="${CSS.escape(land.shot.id)}"]`
     const own = (): HTMLElement | null => {
+      if (!land.shot.id) return null
       const one = land.only ? land.only.querySelector<HTMLElement>(sel) : (land.shot.within?.isConnected ? land.shot.within.querySelector<HTMLElement>(sel) : null) ?? document.querySelector<HTMLElement>(sel)
       return seen(one) ? one : null
     }

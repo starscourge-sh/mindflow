@@ -1137,7 +1137,9 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       const settleIn = (into: HTMLElement | null): void => {
         const box = document.querySelector('[data-split-card]')?.getBoundingClientRect()
         const icon = document.querySelector('[data-split-card] svg')?.outerHTML
-        if (box && what.open && place) setSettle({ shot: { id: what.open, title: what.title, icon, folded: box.height, within: null }, words: null, box, into, only: place })
+        // Its row there is found by what it opens, or a folder by its own id; with neither, it settles onto the place.
+        const id = what.open ?? down?.source.node?.closest<HTMLElement>('[data-side-folder]')?.dataset.sideFolder ?? ''
+        if (box && place) setSettle({ shot: { id, title: what.title, icon, folded: box.height, within: null }, words: null, box, into, only: place })
         reset()
       }
       const turnDown = (words: string): void => (refuse(words), putBack())
