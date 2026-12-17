@@ -748,11 +748,11 @@ try {
 
   if (ONLY.includes('pictures')) {
     const pic = KINDS.picture.spec
-    const cursorOver = async () => { const b = await find(pic); await h.mouse.move((b.left + b.right) / 2, (b.top + b.bottom) / 2, { steps: 2 }); await wait(150); return h.evaluate(([x, y]) => getComputedStyle(document.elementFromPoint(x, y)).cursor, [(b.left + b.right) / 2, (b.top + b.bottom) / 2]) }
+    const cursorOver = async () => { const b = await find(pic); await h.mouse.move((b.left + b.right) / 2, (b.top + b.bottom) / 2, { steps: 2 }); await wait(150); return h.evaluate(([x, y]) => { const el = document.elementFromPoint(x, y); return `${getComputedStyle(el).cursor} on ${el.tagName.toLowerCase()}.${[...el.classList].join('.')}` }, [(b.left + b.right) / 2, (b.top + b.bottom) / 2]) }
     const plain = await cursorOver()
     // Every row but the cut out, each taken back; the cut out last, kept, to look at the picture after it.
     await everyRow('picture', pic, KINDS.picture.title, { skip: /^Cut out the subject$/, step: '6.' })
-    await useRow('picture', pic, 'Cut out the subject', { slow: 20000, keep: true, step: '6.' })
+    await useRow('picture', pic, 'Effects', { sub: 'Cut out the subject', slow: 20000, keep: true, step: '6.' })
     const cut = await h.evaluate((ED) => { let on = null; [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.state.doc.descendants((node) => { if (node.type.name === 'image') on = !!node.attrs.cutoutOn }); return on }, ED)
     if (!cut) console.log('NOTE  the cut out did not come on (this Mac may not cut out); its picture is still checked as a picture')
     let title = null
