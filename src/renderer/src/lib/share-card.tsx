@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { Button } from '@/components/ui/button'
-import { Island, refuse, toast } from '@/components/haligtree/ui'
+import { Island, IslandRow, refuse, toast } from '@/components/haligtree/ui'
+import { Switch } from '@/components/haligtree/mono-card'
 import { Orb } from '@/components/haligtree/orb'
 import { FLOAT } from '@/lib/float'
 import { chime } from '@/lib/sound'
@@ -24,8 +25,12 @@ import { dayjs, num } from '../../../main/dates'
 export type CardQuote = { words: string; who?: string | null; from?: string | null; /** The note's name, for the spread's left page. */ title?: string | null; /** A stored picture in it (haligtree://assets/...), for the spread. */ picture?: string | null
   /** The note's page in this window ("capture-…" or "item-…"), when it is open: the sheet then offers the whole note as it reads, its drawings and graphs too. */
   document?: string
-  /** A digest's span, drawn as a postage stamp instead of a quote (work list 244): its one big figure and what it counts. */
-  stamp?: { figure: string; label: string; span: string; period: 'week' | 'month' | 'year' }
+  /**
+   * A digest's page, shared as it stands (the owner, 18 Dec, of a flat stamp drawn beside the digest's own pages: "why so
+   * ugly and out of place"): what you see is what you share. Asked for each shape, it lays the page's own parts out again
+   * in that box and hands back the picture; nothing else is drawn round it.
+   */
+  page?: (shape: Size) => Promise<Uint8Array | null>
   /**
    * "What I'm into" (work list 56): the themes of a digest, to pick from. The one rule of this card: only a theme's name and
    * a count may leave the page, and only for the ones you tick. Never a word of any note or gem, and the counts are of
@@ -33,12 +38,12 @@ export type CardQuote = { words: string; who?: string | null; from?: string | nu
    */
   into?: { span: string; period: 'week' | 'month' | 'year'; themes: { name: string; n: number }[]; picked: string[] } }
 
-const SIZES = {
+export const SIZES = {
   spread: { label: 'Spread', width: 1600, height: 1100, type: 46 },
   square: { label: 'Square', width: 1080, height: 1080, type: 88 },
   story: { label: 'Story', width: 1080, height: 1920, type: 96 }
 } as const
-type Size = keyof typeof SIZES
+export type Size = keyof typeof SIZES
 /** A shape of card, or the whole note as it reads on its page. */
 type Shape = Size | 'note'
 
@@ -334,10 +339,6 @@ export async function drawCard(canvas: HTMLCanvasElement, quote: CardQuote, size
     await document.fonts.ready
     return drawInto(ink, quote, size, fontOf('--mf-heading-font', '') || 'Fraunces, Georgia, serif', fontOf('--mf-font', '') || '-apple-system, system-ui, sans-serif')
   }
-  if (quote.stamp) {
-    await document.fonts.ready
-    return drawStamp(ink, quote, size, fontOf('--mf-heading-font', '') || 'Fraunces, Georgia, serif', fontOf('--mf-font', '') || '-apple-system, system-ui, sans-serif')
-  }
   if (size === 'spread') {
     await document.fonts.ready
     return drawSpread(ink, quote, art.picture, art.colours, fontOf('--mf-heading-font', '') || 'Fraunces, Georgia, serif', fontOf('--mf-font', '') || '-apple-system, system-ui, sans-serif')
@@ -488,12 +489,6 @@ const passageFor = (words: string): string[] => {
   return out.length ? out : [words.trim()]
 }
 
-/**
- * A digest's span as a postage stamp lying on a desk (work list 244, from the owner's references: Studio/ui references'
- * stamps with big numerals and public-domain art, the Prey/Predator/Side Step series, the Japan 100 trio): a perforated
- * paper edge, a frame line inside it, the span's one figure huge, what it counts in small capitals, the sentence of its
- * strongest figures, and a postmark running off the stamp's corner. Two inks: the paper's and the span's cloth.
- */
 /** The span's cloth, as the digest's books are bound and its printed things inked: the week blue, the month red, the year purple. */
 export const SPAN_INK = { week: '#2f4f86', month: '#a23b2c', year: '#5b3b7a' } as const
 
@@ -602,242 +597,11 @@ function drawInto(ink: CanvasRenderingContext2D, quote: CardQuote, size: Size, h
   return sign(ink, 'rgba(247, 241, 227, 0.8)', width - 72, height - 64, 40, heading, text)
 }
 
-async function drawStamp(ink: CanvasRenderingContext2D, quote: CardQuote, size: Size, heading: string, text: string): Promise<void> {
-  const { width, height } = SIZES[size]
-  const stamp = quote.stamp!
-  // The span's cloth, as the digest's books are bound: the week blue, the month red, the year purple.
-  const cloth = SPAN_INK[stamp.period]
-  // Each span's object alone on one strong flat colour, as the owner's stamp references are laid (2026-12-01T1859-49,
-  // -43, -20, -39: red, green, ochre, maroon), never on a grey card: the week's blue stamp on vermilion, the month's
-  // red ticket on a deep green, the year's purple cassette on ochre.
-  const desk = ({ week: '#c9472f', month: '#2e4a3f', year: '#d9a93c' } as const)[stamp.period]
-  const said = stamp.period === 'year' ? '#221d1a' : '#f7f1e3'
-  const paper = '#fbf7ee'
-  const words = '#221d1a'
-  layDesk(ink, width, height, desk)
-
-  // The stamp's box: as large as the shape allows, a stamp's own proportion (taller than wide), a slight tilt.
-  // The stamp and the sentence each get their own room, never one over the other: on a square or a story the stamp
-  // takes at most 60% of the height from the top, and the sentence starts under its foot.
-  const tall = size === 'story'
-  // Each span's object in its own proportion: the week's stamp taller than wide, the month's ticket and the year's
-  // cassette wide.
-  const aspect = stamp.period === 'week' ? 0.8 : stamp.period === 'month' ? 2.15 : 1.6
-  // The object is the picture (the owner, 2 Dec: the three shapes were "tacky", mostly empty paper round a small
-  // ticket): as large as the shape allows, the words sharing what is left, never a margin of bare desk round it.
-  const w = stamp.period === 'week'
-    ? (size === 'spread' ? Math.min(width * 0.4, height * 0.78 * 0.8) : Math.min(width * 0.8, height * (tall ? 0.5 : 0.6) * 0.8))
-    : size === 'spread' ? width * 0.58 : width * 0.9
-  const h = w / aspect
-  const cx = size === 'spread' ? width * 0.06 + w / 2 : width / 2
-  // On a square or a story the object and its sentence sit together in the middle as one group (the 2 Dec run: a
-  // story with its ticket at the top and half the card bare).
-  const cy = size === 'spread' ? height * 0.48 : Math.max((tall ? 140 : 60) + h / 2, (height - (h + (tall ? 420 : 300))) / 2 + h / 2)
-  if (stamp.period !== 'week') drawSeriesObject(ink, stamp, { cx, cy, w, h, cloth, paper, words, heading, text })
-  else {
-    ink.save()
-    ink.translate(cx, cy)
-    ink.rotate(-0.025)
-    ink.shadowColor = 'rgba(40, 25, 10, 0.22)'
-    ink.shadowBlur = 24
-    ink.shadowOffsetY = 10
-    // The perforated edge: the paper, its teeth cut as half circles all round.
-    const tooth = w / 22
-    const edge = new Path2D()
-    edge.rect(-w / 2, -h / 2, w, h)
-    ink.fillStyle = paper
-    ink.fill(edge)
-    ink.shadowColor = 'transparent'
-    ink.globalCompositeOperation = 'destination-out'
-    for (let x = -w / 2 + tooth; x < w / 2; x += tooth * 2) for (const y of [-h / 2, h / 2]) (ink.beginPath(), ink.arc(x, y, tooth * 0.55, 0, Math.PI * 2), ink.fill())
-    for (let y = -h / 2 + tooth; y < h / 2; y += tooth * 2) for (const x of [-w / 2, w / 2]) (ink.beginPath(), ink.arc(x, y, tooth * 0.55, 0, Math.PI * 2), ink.fill())
-    ink.globalCompositeOperation = 'source-over'
-    // The printed field inside the frame line: the cloth, with the figure out of it in the paper's colour.
-    const m = w * 0.08
-    ink.fillStyle = cloth
-    ink.fillRect(-w / 2 + m, -h / 2 + m, w - m * 2, h - m * 2)
-    ink.strokeStyle = paper
-    ink.lineWidth = Math.max(2, w / 260)
-    ink.strokeRect(-w / 2 + m * 1.35, -h / 2 + m * 1.35, w - m * 2.7, h - m * 2.7)
-    // The figure, huge, set to fill the field's width.
-    ink.fillStyle = paper
-    ink.textBaseline = 'alphabetic'
-    ink.textAlign = 'left'
-    let at = h * 0.42
-    for (; at > 24; at -= 4) {
-      ink.font = `600 ${at}px ${heading}`
-      if (ink.measureText(stamp.figure).width <= w - m * 4) break
-    }
-    ink.fillText(stamp.figure, -w / 2 + m * 2, -h / 2 + m * 2 + at * 0.95)
-    // What it counts, in small capitals, and the span at the foot, as a stamp's country and value lines.
-    ink.font = `600 ${Math.round(w * 0.045)}px ${text}`
-    const caps = (line: string, x: number, y: number): void => {
-      let along = x
-      for (const letter of line.toUpperCase()) (ink.fillText(letter, along, y), (along += ink.measureText(letter).width + w * 0.006))
-    }
-    caps(stamp.label, -w / 2 + m * 2, -h / 2 + m * 2 + at * 0.95 + w * 0.08)
-    caps(stamp.span, -w / 2 + m * 2, h / 2 - m * 2)
-    // The app's name is signed once, at the card's foot (sign), not printed on the stamp too.
-    // The postmark, pressed over the stamp's corner and running off it: two rings and wavy cancel lines, half there.
-    ink.globalAlpha = 0.5
-    ink.strokeStyle = words
-    ink.lineWidth = Math.max(2, w / 200)
-    const px = w / 2 - w * 0.05
-    const py = -h / 2 + h * 0.18
-    for (const r of [w * 0.2, w * 0.15]) (ink.beginPath(), ink.arc(px, py, r, 0, Math.PI * 2), ink.stroke())
-    for (let line = 0; line < 4; line++) {
-      ink.beginPath()
-      for (let x = px + w * 0.22; x < px + w * 0.75; x += 4) ink.lineTo(x, py - w * 0.09 + line * w * 0.06 + Math.sin(x / (w * 0.03)) * w * 0.012)
-      ink.stroke()
-    }
-    ink.globalAlpha = 1
-    ink.restore()
-  }
-
-  // The sentence beside the stamp (a spread) or under it (a square or story), in the ink that reads on its field.
-  ink.fillStyle = said
-  ink.textBaseline = 'top'
-  const column = size === 'spread' ? width * 0.94 - (cx + w / 2 + width * 0.05) : width * 0.82
-  const left = size === 'spread' ? cx + w / 2 + width * 0.05 : (width - column) / 2
-  // Under the stamp's foot (its tilt lifts a corner by about 2% of its width), or beside it on a spread; smaller type
-  // until every line fits above the signature at the foot.
-  let y = size === 'spread' ? height * 0.3 : cy + h / 2 + w * 0.04 + 56
-  const room = height - y - 140
-  let type = size === 'spread' ? 72 : tall ? 84 : 66
-  let lines: string[] = []
-  for (; type >= 28; type -= 2) {
-    ink.font = `500 ${type}px ${heading}`
-    lines = wrap(ink, quote.words.trim(), column)
-    if (lines.length <= 4 && lines.length * type * 1.3 <= room) break
-  }
-  ink.textAlign = size === 'spread' ? 'left' : 'center'
-  const x = size === 'spread' ? left : width / 2
-  for (const line of lines) (ink.fillText(line, x, y), (y += type * 1.3))
-  ink.textAlign = 'left'
-  await sign(ink, stamp.period === 'year' ? 'rgba(34, 29, 26, 0.6)' : 'rgba(247, 241, 227, 0.75)', width - 72, height - 64, 40, heading, text)
-}
-
-const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
-/** Bars of a barcode, the same for a seed every time: the share card's ticket and the digest's (wrap-series.tsx). */
+/** Bars of a barcode, the same for a seed every time: the digest's ticket (wrap-series.tsx, digest-tickets.tsx). */
 export const barsOf = (seed: string, n = 34): number[] => {
   let h = 2166136261
   for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619)
   return Array.from({ length: n }, (_, i) => 1 + ((h >>> (i % 29)) & 3) + (i % 7 === 0 ? 1 : 0))
-}
-
-/**
- * The month's ticket and the year's cassette label, as the digest's title page draws them (wrap-series.tsx): the month
- * a ticket with chamfered corners, the cloth spine, the figure huge and what it counts, a dotted fold and the stub with
- * its barcode and serial, postmarked; the year a cassette in the cloth with a paper label, the figure on it, side A and
- * side B along its band, the reels in their window.
- */
-function drawSeriesObject(ink: CanvasRenderingContext2D, stamp: NonNullable<CardQuote['stamp']>, at: { cx: number; cy: number; w: number; h: number; cloth: string; paper: string; words: string; heading: string; text: string }): void {
-  const { cx, cy, w, h, cloth, paper, words, heading, text } = at
-  const caps = (line: string, x: number, y: number, size: number, colour: string, weight = 700): number => {
-    ink.font = `${weight} ${Math.round(size)}px ${text}`
-    ink.fillStyle = colour
-    let along = x
-    for (const letter of line.toUpperCase()) (ink.fillText(letter, along, y), (along += ink.measureText(letter).width + size * 0.14))
-    return along - x
-  }
-  const fit = (value: string, room: number, most: number): number => {
-    let size = most
-    for (; size > 20; size -= 4) {
-      ink.font = `600 ${size}px ${heading}`
-      if (ink.measureText(value).width <= room) break
-    }
-    return size
-  }
-  ink.save()
-  ink.translate(cx, cy)
-  ink.rotate(-0.02)
-  ink.shadowColor = 'rgba(40, 25, 10, 0.22)'
-  ink.shadowBlur = 24
-  ink.shadowOffsetY = 10
-  const [x0, y0] = [-w / 2, -h / 2]
-  ink.textBaseline = 'alphabetic'
-  ink.textAlign = 'left'
-  if (stamp.period === 'month') {
-    const c = w * 0.035
-    const shape = new Path2D()
-    shape.moveTo(x0 + c, y0); shape.lineTo(x0 + w - c, y0); shape.lineTo(x0 + w, y0 + c); shape.lineTo(x0 + w, y0 + h - c)
-    shape.lineTo(x0 + w - c, y0 + h); shape.lineTo(x0 + c, y0 + h); shape.lineTo(x0, y0 + h - c); shape.lineTo(x0, y0 + c); shape.closePath()
-    ink.fillStyle = paper
-    ink.fill(shape)
-    ink.shadowColor = 'transparent'
-    ink.save()
-    ink.clip(shape)
-    // The cloth spine with the span set up it.
-    ink.fillStyle = cloth
-    ink.fillRect(x0, y0, w * 0.1, h)
-    ink.save()
-    ink.translate(x0 + w * 0.065, y0 + h - h * 0.08)
-    ink.rotate(-Math.PI / 2)
-    caps(stamp.span, 0, 0, w * 0.03, paper, 800)
-    ink.restore()
-    ink.restore()
-    const main = x0 + w * 0.14
-    caps('Haligtree · a digest · admit one', main, y0 + h * 0.15, w * 0.019, 'rgba(34, 29, 26, 0.6)')
-    const size = fit(stamp.figure, w * 0.5, h * 0.5)
-    ink.font = `600 ${size}px ${heading}`
-    ink.fillStyle = cloth
-    ink.fillText(stamp.figure, main, y0 + h * 0.68)
-    caps(stamp.label, main, y0 + h * 0.84, w * 0.026, words)
-    // The fold: a dotted line, then the stub.
-    const fold = x0 + w * 0.74
-    ink.fillStyle = 'rgba(34, 29, 26, 0.45)'
-    for (let y = y0 + h * 0.06; y < y0 + h * 0.94; y += w * 0.012) (ink.beginPath(), ink.arc(fold, y, w * 0.0025, 0, Math.PI * 2), ink.fill())
-    const bars = barsOf(stamp.span)
-    const unit = (w * 0.18) / bars.reduce((s, b) => s + b + 1, 0)
-    let bx = fold + w * 0.04
-    ink.fillStyle = words
-    bars.forEach((b, i) => { if (i % 2 === 0) ink.fillRect(bx, y0 + h * 0.4, b * unit, h * 0.22); bx += (b + 1) * unit })
-    caps(stamp.span.split(' ')[0].slice(0, 3), fold + w * 0.04, y0 + h * 0.24, w * 0.03, cloth, 800)
-    caps(`N-${String(MONTHS.indexOf(stamp.span.split(' ')[0].toLowerCase()) + 1).padStart(3, '0')}`, fold + w * 0.04, y0 + h * 0.82, w * 0.022, words)
-    // No postmark on a ticket: the ring hanging off its stub read as a stray (the owner, 2 Dec: "wtf is this").
-  } else {
-    // The cassette: shell, screws, label with ruled lines, the band with side A and side B, the reels.
-    const round = (x: number, y: number, rw: number, rh: number, r: number, colour: string): void => {
-      ink.fillStyle = colour
-      ink.beginPath()
-      ink.roundRect(x, y, rw, rh, r)
-      ink.fill()
-    }
-    round(x0, y0, w, h, w * 0.04, cloth)
-    ink.shadowColor = 'transparent'
-    ink.fillStyle = 'rgba(0, 0, 0, 0.3)'
-    for (const [sx, sy] of [[0.045, 0.07], [0.955, 0.07], [0.045, 0.93], [0.955, 0.93]]) (ink.beginPath(), ink.arc(x0 + w * sx, y0 + h * sy, w * 0.014, 0, Math.PI * 2), ink.fill())
-    const label = { x: x0 + w * 0.075, y: y0 + h * 0.11, w: w * 0.85, h: h * 0.64 }
-    round(label.x, label.y, label.w, label.h, w * 0.02, paper)
-    ink.strokeStyle = 'rgba(111, 101, 90, 0.4)'
-    ink.lineWidth = Math.max(1, w / 600)
-    for (const y of [0.22, 0.3]) (ink.beginPath(), ink.moveTo(label.x + w * 0.03, y0 + h * y), ink.lineTo(label.x + label.w - w * 0.03, y0 + h * y), ink.stroke())
-    const size = fit(stamp.figure, w * 0.3, h * 0.2)
-    ink.font = `600 ${size}px ${heading}`
-    ink.fillStyle = cloth
-    ink.fillText(stamp.figure, label.x + w * 0.035, y0 + h * 0.29)
-    caps(stamp.label, label.x + w * 0.04 + ink.measureText(stamp.figure).width + w * 0.02, y0 + h * 0.29, w * 0.022, words)
-    ink.textAlign = 'right'
-    ink.font = `600 ${Math.round(h * 0.16)}px ${heading}`
-    ink.fillText(stamp.span, label.x + label.w - w * 0.035, y0 + h * 0.29)
-    ink.textAlign = 'left'
-    ink.fillStyle = cloth
-    ink.fillRect(label.x, y0 + h * 0.66, label.w, h * 0.09)
-    caps('Side A · Jan to Jun', label.x + w * 0.035, y0 + h * 0.727, w * 0.022, paper)
-    const sideB = 'Side B · Jul to Dec'
-    ink.font = `700 ${Math.round(w * 0.022)}px ${text}`
-    caps(sideB, label.x + label.w - w * 0.035 - ink.measureText(sideB.toUpperCase()).width - sideB.length * w * 0.022 * 0.14, y0 + h * 0.727, w * 0.022, paper)
-    round(x0 + w * 0.26, y0 + h * 0.45, w * 0.48, h * 0.26, h * 0.13, 'rgba(34, 29, 26, 0.9)')
-    for (const rx of [0.36, 0.64]) {
-      ink.fillStyle = paper
-      ink.beginPath(); ink.arc(x0 + w * rx, y0 + h * 0.58, h * 0.09, 0, Math.PI * 2); ink.fill()
-      ink.fillStyle = cloth
-      ink.beginPath(); ink.arc(x0 + w * rx, y0 + h * 0.58, h * 0.035, 0, Math.PI * 2); ink.fill()
-    }
-    ink.fillStyle = 'rgba(34, 29, 26, 0.28)'
-    ink.beginPath(); ink.moveTo(x0 + w * 0.27, y0 + h); ink.lineTo(x0 + w * 0.32, y0 + h * 0.82); ink.lineTo(x0 + w * 0.68, y0 + h * 0.82); ink.lineTo(x0 + w * 0.73, y0 + h); ink.closePath(); ink.fill()
-  }
-  ink.restore()
 }
 
 /**
@@ -905,17 +669,24 @@ function CardSheet({ quote: asked, onClose }: { quote: CardQuote; onClose: () =>
   const [size, setSize] = useState<Shape>('spread')
   // The whole note, drawn once it is asked for, as its page reads (note-picture.ts); offered only while its page is open.
   const [page] = useState(() => (quote.document ? notePage(quote.document) : null))
-  const [whole, setWhole] = useState<{ png: Uint8Array; width: number; height: number } | 'drawing' | 'failed' | null>(null)
+  // A picture made elsewhere and shown as it is, once per shape: the whole note (as its page reads), or a digest's page
+  // laid out in the shape asked (quote.page). Never drawn again from the preview.
+  type Made = { png: Uint8Array; width: number; height: number } | 'drawing' | 'failed'
+  const [made, setMade] = useState<Partial<Record<Shape, Made>>>({})
+  const taken = size === 'note' || !!asked.page
+  const whole = taken ? made[size] ?? null : null
   useEffect(() => {
-    if (size !== 'note' || whole || !page) return
-    setWhole('drawing')
-    void wholeNote(page).then(async (png) => {
-      if (!png) return setWhole('failed')
+    if (!taken || made[size]) return
+    const make = size === 'note' ? (page ? () => wholeNote(page) : null) : asked.page ? () => asked.page!(size) : null
+    if (!make) return
+    setMade((was) => ({ ...was, [size]: 'drawing' }))
+    void make().then(async (png) => {
+      if (!png) return setMade((was) => ({ ...was, [size]: 'failed' }))
       const drawn = await createImageBitmap(new Blob([png as BlobPart], { type: 'image/png' }))
-      setWhole({ png, width: drawn.width, height: drawn.height })
+      setMade((was) => ({ ...was, [size]: { png, width: drawn.width, height: drawn.height } }))
       drawn.close()
-    }, () => setWhole('failed'))
-  }, [size, whole, page])
+    }, () => setMade((was) => ({ ...was, [size]: 'failed' })))
+  }, [size, made, page, taken, asked])
   // The note's picture and the colours read from it, once; until it is in (or with none), the plain desk.
   const [art, setArt] = useState<{ picture: ImageBitmap | null; colours: Colours } | null>(quote.picture ? null : { picture: null, colours: PLAIN })
   useEffect(() => {
@@ -925,7 +696,7 @@ function CardSheet({ quote: asked, onClose }: { quote: CardQuote; onClose: () =>
     return () => void (live = false)
   }, [quote.picture])
   useEffect(() => {
-    if (size === 'note') {
+    if (taken) {
       if (typeof whole !== 'object' || !whole || !canvas.current) return
       const into = canvas.current
       void createImageBitmap(new Blob([whole.png as BlobPart], { type: 'image/png' })).then((drawn) => {
@@ -943,7 +714,7 @@ function CardSheet({ quote: asked, onClose }: { quote: CardQuote; onClose: () =>
     const watch = new MutationObserver(draw)
     watch.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-style', 'data-light'] })
     return () => watch.disconnect()
-  }, [quote, size, art, whole])
+  }, [quote, size, art, whole, taken])
   useEffect(() => {
     const keys = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape') return
@@ -956,16 +727,16 @@ function CardSheet({ quote: asked, onClose }: { quote: CardQuote; onClose: () =>
     return () => window.removeEventListener('keydown', keys, true)
   }, [onClose])
   const named = quote.title?.trim() || (quote.who && quote.who !== UNATTRIBUTED ? quote.who : quote.words)
-  const name = pictureName(named.slice(0, 50), size === 'spread' ? 'Spread' : size === 'note' ? 'Note' : 'Card')
-  const drawn = size === 'note' && typeof whole === 'object' && whole ? whole : null
-  const ready = size === 'note' ? !!drawn : !!art || size !== 'spread'
+  const name = pictureName(named.slice(0, 50), size === 'note' ? 'Note' : SIZES[size].label)
+  const drawn = taken && typeof whole === 'object' && whole ? whole : null
+  const ready = taken ? !!drawn : !!art || size !== 'spread'
   // The whole note goes out as it was drawn, never drawn again from the preview.
   const png = (): Promise<Uint8Array> => (drawn ? Promise.resolve(drawn.png) : pngOf(canvas.current!))
   const copy = async (): Promise<void> => {
     if (!canvas.current || !ready) return
     if (!(await window.api.copyPicture(await png()))) return refuse('Could not put the picture on the clipboard', 'error')
     chime('shutter')
-    toast(size === 'note' ? 'Copied the note as a picture' : 'Copied as a picture')
+    toast(size === 'note' ? 'Copied the note as a picture' : asked.page ? 'Copied the page as a picture' : 'Copied as a picture')
     onClose()
   }
   const save = async (): Promise<void> => {
@@ -981,10 +752,12 @@ function CardSheet({ quote: asked, onClose }: { quote: CardQuote; onClose: () =>
           {/* No border round the picture: its own edge is the shape (no outlines). */}
           {/* A spread fades in once its picture is read and drawn: never drawn plain first, then again in its colours. */}
           <canvas ref={canvas} data-card-canvas data-card-ready={ready ? '' : undefined} className={`[grid-area:1/1] max-h-[56vh] max-w-full rounded-lg object-contain transition-opacity duration-200 ${ready ? 'opacity-100' : 'opacity-0'}`}
-            style={{ aspectRatio: size === 'note' ? (drawn ? `${drawn.width} / ${drawn.height}` : '4 / 3') : `${SIZES[size].width} / ${SIZES[size].height}` }} />
-          {size === 'note' && !drawn && (
+            style={{ aspectRatio: drawn ? `${drawn.width} / ${drawn.height}` : size === 'note' ? '4 / 3' : `${SIZES[size].width} / ${SIZES[size].height}` }} />
+          {taken && !drawn && (
             <span data-card-whole={whole === 'failed' ? 'failed' : 'drawing'} className="[grid-area:1/1] flex flex-col items-center gap-2 text-control text-muted-foreground">
-              {whole === 'failed' ? 'The note could not be drawn. Pick another shape, or try again.' : <Orb label="Drawing the whole note…" />}
+              {whole === 'failed'
+                ? `The ${size === 'note' ? 'note' : 'page'} could not be drawn. Pick another shape, or try again.`
+                : <Orb label={size === 'note' ? 'Drawing the whole note…' : `Laying the page out as a ${SIZES[size].label.toLowerCase()}…`} />}
             </span>
           )}
         </div>
@@ -1004,15 +777,14 @@ function CardSheet({ quote: asked, onClose }: { quote: CardQuote; onClose: () =>
             </div>
           </Island>
         )}
-        <div role="radiogroup" aria-label="Picture shape" className="flex gap-1 self-start rounded-lg bg-accent/60 p-1">
-          {shapes.map((one) => (
-            <button key={one} type="button" role="radio" aria-checked={size === one} data-card-size={one}
-              onClick={() => size !== one && (chime('tap'), setSize(one))}
-              className={`cursor-pointer rounded-md px-3 py-1 text-control transition-colors active:scale-[0.97] ${size === one ? 'bg-background text-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
-              {one === 'note' ? 'Whole note' : SIZES[one].label}
-            </button>
-          ))}
-        </div>
+        {/* The shape, in the app's own switch inside an island, as every other sheet sets its choices (the owner, 18 Dec). */}
+        <Island>
+          <IslandRow label="Shape">
+            <span data-card-shapes>
+              <Switch options={shapes.map((one) => ({ id: one, label: one === 'note' ? 'Whole note' : SIZES[one].label }))} value={size} pick={(one) => one !== size && setSize(one)} />
+            </span>
+          </IslandRow>
+        </Island>
         <div className="flex items-center gap-2">
           <Button variant="ghost" onClick={onClose} className="text-control">Cancel <kbd className="ml-1 font-sans text-key text-muted-foreground">Esc</kbd></Button>
           <span className="flex-1" />

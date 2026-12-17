@@ -46,7 +46,7 @@ await h.locator('[data-wrap-into-share]').click()
 await h.waitForSelector('[data-share-card] [data-card-picks]', { timeout: 5000 })
 const pressed = () => h.evaluate(() => [...document.querySelectorAll('[data-card-pick][aria-pressed="true"]')].map((one) => one.getAttribute('data-card-pick')))
 check(`the sheet starts with the three strongest ticked (${JSON.stringify(await pressed())})`, JSON.stringify(await pressed()) === JSON.stringify(['sistine', 'word-origins', 'garden']))
-if (SHOTS) for (const shape of ['spread', 'square', 'story']) { await h.locator(`[data-card-size="${shape}"]`).click(); await wait(500); await h.locator('[data-share-card] [role=dialog]').screenshot({ path: join(SHOTS, `into-${shape}.png`) }) }
+if (SHOTS) for (const shape of ['spread', 'square', 'story']) { await h.locator(`[data-card-shapes] [data-chip="${shape}"]`).click(); await wait(500); await h.locator('[data-share-card] [role=dialog]').screenshot({ path: join(SHOTS, `into-${shape}.png`) }) }
 await h.locator('[data-card-pick="sleep"]').click()
 check('a fourth can be added', (await pressed()).length === 4)
 for (const name of await pressed()) await h.locator(`[data-card-pick="${name}"]`).click()

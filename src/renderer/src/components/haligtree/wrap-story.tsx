@@ -30,8 +30,8 @@ import { plannedVsDid } from './planned-did'
 import { bySite, sentAwaySince, siteSaid, timesSaid } from './site-block-field'
 import { dayjs, dayKey, hourWords, howLong, num, plural } from '../../../../main/dates'
 import { keptSaid as keptLines } from '../../../../main/counts'
-import { nonZero, quietLine, said as figureSaid } from '@/lib/nonzero'
-import { issueOf, shareAsCard } from '@/lib/share-card'
+import { nonZero, quietLine } from '@/lib/nonzero'
+import { issueOf, shareAsCard, SIZES as SHARE_SIZES } from '@/lib/share-card'
 import { ChevronDown, ChevronLeft, ChevronRight } from '@/components/ui/icons'
 import { APP_NAME } from '../../../../main/name'
 import { quoted } from '../../../../main/clip'
@@ -1283,25 +1283,28 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
     toast('Copied as a picture: paste it anywhere')
   }
 
-  // The span to send or post, in the three shapes kept from the old slideshow (Spread, Square, Story; work list 303),
-  // drawn as a stamp: its strongest figures that are not zero, never a 0 (work list 311).
+  // The page to send or post, as it stands (the owner, 18 Dec, of a flat stamp drawn beside these pages: "why so ugly and
+  // out of place"): what you see is what you share. The spread is the page at its own size, on the same mat “Save” uses;
+  // a square or a story lays the same page out again in that shape, its own parts finding their places as they would on
+  // a screen of that shape, and sets it on the mat. The controls round it never go in.
   const share = (): void => {
-    if (!facts) return
-    const figures = nonZero([
-      { n: facts.captures, one: 'thing caught', many: 'things caught' },
-      { n: facts.gems, one: 'gem kept', many: 'gems kept' },
-      { n: facts.book.journal.days, one: 'day in the journal', many: 'days in the journal' },
-      { n: facts.counts.reviews, one: 'card reviewed', many: 'cards reviewed' },
-      { n: facts.book.pages, one: 'page begun', many: 'pages begun' },
-      { n: facts.counts.tasksDone, one: 'task done', many: 'tasks done' }
-    ])
-    if (!figures.length) return refuse('Nothing to share from this span yet')
-    const told = figures.slice(0, 3).map(figureSaid)
+    const page = card.current
+    if (!facts || !page || !kind) return
+    const named = `${titleOf(facts)}, ${LABEL[kind]}`
+    const leave = '[data-wrap-controls], [data-wrap-song]'
     shareAsCard({
-      words: `${told.length > 1 ? `${told.slice(0, -1).join(', ')} and ${told.at(-1)}` : told[0]}.`,
-      from: spanSaid(facts),
-      title: titleOf(facts),
-      stamp: { figure: num(figures[0].n), label: figures[0].n === 1 ? figures[0].one : figures[0].many, span: spanSaid(facts), period: facts.period }
+      words: named,
+      title: named,
+      page: (shape) => {
+        const [w, h] = [page.offsetWidth, page.offsetHeight]
+        if (shape === 'spread') return pictureOfElement(page, leave, { pad: Math.round(w * 0.07), ground: '#17130f', radius: 18 })
+        // The same room as the page takes on screen, mat included, in the shape asked.
+        const ratio = SHARE_SIZES[shape].width / SHARE_SIZES[shape].height
+        const room = (w + w * 0.14) * (h + w * 0.14)
+        const [outerW, outerH] = [Math.sqrt(room * ratio), Math.sqrt(room / ratio)]
+        const pad = Math.round(Math.min(outerW, outerH) * 0.07)
+        return pictureOfElement(page, leave, { pad, ground: '#17130f', radius: 18 }, { width: Math.round(outerW) - pad * 2, height: Math.round(outerH) - pad * 2 })
+      }
     })
   }
 
