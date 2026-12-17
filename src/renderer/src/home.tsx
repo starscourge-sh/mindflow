@@ -545,6 +545,8 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
   splitRef: RefObject<SplitState>
 }): React.JSX.Element {
   const go = (type: string, id: string): void => does.open(type, id, key)
+  // Gems' own folders, over its loose gems as Writing's are over its pages (the owner, 17 Dec: "i see gems folders and groups on the gems page").
+  const gemTops = useFolders('gems').filter((one) => !one.parent).length
   const scale = (to: Scale): void => does.toScale(to, key)
   // What the page sees of its pane's trail: the same for as long as it is on this step, and each call asks the window as it is now.
   const nav = useMemo<Nav>(() => ({
@@ -634,7 +636,7 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
       ) : view.id === 'articles' || view.id === 'folders' ? (
         // Writing: its top level (folders, then the pages and gems in none, and Recent) or one folder's page, one place.
         <FoldersView focus={view.id === 'folders' ? view.folder : undefined} note={view.focus} tab={view.tab} onTab={(tab) => does.setView({ id: view.id, folder: view.folder, tab }, key)} onOpen={(type, id, folder) => does.open(type, id, key, folder)}
-          onPlace={(id) => does.setView(id ? { id: 'folders', folder: id } : { id: 'articles' }, key)} sideTree={sideTree}
+          onPlace={(id) => does.setView(id ? { id: 'folders', folder: id } : { id: 'articles' }, key)} sideTree={sideTree} onGems={() => does.setView({ id: 'nuggets' }, key)}
           // One of Writing's groups (⌘G's, not a folder) opened from the sidebar: its pages, at the top level.
           group={view.id === 'articles' ? view.folder : undefined} onGroup={(id, reveal) => reveal
             ? does.setTrail(key, (trail) => ({ ...trail, views: trail.views.map((one, at) => (at === trail.at ? { ...one, folder: id ?? undefined } : one)) }))
@@ -642,6 +644,12 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
       ) : view.id === 'nuggets' || view.id === 'questions' ? (
         // Questions are pages in Pages: sent to one, Writing opens with its "Questions" chip on.
         <ItemsView tier={view.id === 'nuggets' ? 'nugget' : 'article'} only={view.id === 'questions' ? 'questions' : undefined} focus={view.focus}
+          // Gems' top level: its folders first (none when the sidebar's tree of them is beside the page, as Writing's), then
+          // its groups, then only the gems in none of its folders (folders isolate). A folder opens as "Gems › its name".
+          {...(view.id === 'nuggets' ? {
+            inFolder: { id: 'unfiled', name: 'Gems', folders: sideTree ? 0 : gemTops, aside: sideTree ? gemTops : 0 },
+            under: sideTree ? undefined : <div className={gemTops ? 'pt-4' : undefined}><FolderRows side="gems" parent={null} listOf="unfiled" lit={view.focus} onPlace={(id) => does.setView({ id: 'folders', folder: id }, key)} onOpenItem={(type, id, folder) => does.open(type, id, key, folder)} /></div>
+          } : {})}
           ask={view.id === 'questions' && view.folder === 'answered' ? view.folder : 'open'} onAsk={view.id === 'questions' ? (one: Asked) => does.setView({ id: 'questions', folder: one }, key) : undefined}
           // Gone into to show the note open there (`reveal`), the folder is the place you are already at, not a step: the
           // note stays open and Back is as it was. Asked for (a press on a folder), it is a step of its own.
@@ -2302,7 +2310,13 @@ export function Home(): React.JSX.Element {
   // Pages is every page newest-edited first with its folder as a quiet label, what a tree cannot show (the owner, 11 Dec:
   // "we are unnecessarily duplicateing the file system"). Hidden, folded, narrow or on another tab, it is not there to
   // read, and the page lists them (folder-view.tsx).
-  const writingTree = sidebar && !narrow && !quiet && (sideTab === 'articles' || (homeHere('articles') === 'sidebar' && shown.includes('articles') && articleFolders))
+  const writingTree = sidebar && !narrow && !quiet && (sideTab === 'articles' || (homeHere('articles') === 'sidebar' && shown.includes('articles') && articleFolders && foldersOn('article')))
+  // Gems keep their own folders (the owner, 17 Dec): the same for Gems' tree, under Gems' row or in the top tab's panel,
+  // which shows the folders of the page you are on (`gemsHere`).
+  const gemsTree = sidebar && !narrow && !quiet && (sideTab === 'articles' || (homeHere('nuggets') === 'sidebar' && shown.includes('nuggets') && gemKept && foldersOn('nugget')))
+  const gemsSide = (one: View): boolean => one.id === 'nuggets' || (one.id === 'folders' && everyFolder.find((folder) => folder.id === one.folder)?.side === 'gems')
+  // On Gems (its page, one of its folders, a gem open from it): the top tab's panel shows Gems' folders, not Writing's.
+  const gemsHere = gemsSide(view) || (noteList === 'nugget' && view.id !== 'folders')
   const recentOn = !(settings?.sidebarGroupsOff ?? []).includes(SIDE_GROUPS[1].id) && !quiet && !narrow
   const pinsOn = !(settings?.sidebarGroupsOff ?? []).includes(SIDE_GROUPS[0].id) && !quiet && !narrow
   const inRecent = !!view.focus && (!!noteNow || view.id === 'pdf' || view.id === 'web') && noteNow?.type !== 'task' && (!!noteNow || recents.some((one) => one.id === view.focus))
@@ -2477,7 +2491,7 @@ export function Home(): React.JSX.Element {
   /** What a pane's page asks of the window, the same functions for the window's whole life (useNewest). */
   const pageDoes = useNewest<PageDoes>({ open, toScale, setView, setTrail, closeTabIn, aside, openTab, setRecent, navFor, placesTo, order: () => ordered.map((section) => section.id) })
   /** A pane's page: the step it is on (PanePage). */
-  const pageFor = (key: string, tab: string, view: View): React.JSX.Element => <PanePage does={pageDoes} pane={key} tab={tab} view={view} recentOpen={!!recent} tabChosen={tabChosen} splitRef={splitRef} sideTree={writingTree} />
+  const pageFor = (key: string, tab: string, view: View): React.JSX.Element => <PanePage does={pageDoes} pane={key} tab={tab} view={view} recentOpen={!!recent} tabChosen={tabChosen} splitRef={splitRef} sideTree={gemsSide(view) ? gemsTree : writingTree} />
 
   // The ribbon (place-homes.tsx): the places living there as icons on the sidebar's outer edge, each named on pointing,
   // the one you are on on a lit tile that glides from the last. Library and Favorites open their rows as a menu;
@@ -3111,7 +3125,7 @@ export function Home(): React.JSX.Element {
               // Only the loose ones: a page in a folder shows under its folder (folders isolate).
               const pages = list === 'article' && folders ? folders.filter((one) => !one.archivedAt && !keptGems[one.id]) : []
               // Writing's folders hang under it first, as Finder's sidebar has them (side-folder-section.tsx `WritingFolders`).
-              const writingTops = list === 'article' && !narrow ? everyFolder.filter((one) => !one.archived && !one.parent).length : 0
+              const writingTops = list && !narrow ? everyFolder.filter((one) => !one.archived && !one.parent && one.side === (list === 'article' ? 'writing' : 'gems')).length : 0
               // What the chevron over the icon folds: Writing's folders, groups and loose pages, Gems' folders, or Tasks'
               // projects; only with something to fold (a Writing with no pages and no folders has none, nor Gems with no
               // folders: its chevron once folded nothing, the user 25 Nov).
@@ -3124,18 +3138,19 @@ export function Home(): React.JSX.Element {
               const here = light === `place:${section.id}` || (list === 'article' && !unfolded && light.startsWith('kept:'))
               // Writing as the top's tab picked: no Writing row over its tree (the lit tab says where you are already, the
               // owner, 5 Dec: "go on the writing header"), so its folders, groups and pages are the panel's top level.
-              const headless = asTab && list === 'article' && !narrow
+              const headless = asTab && !!list && !narrow
               // Writing's or Gems' folders, groups and pages hang off one trunk, one drawing (Branches): each part lends it its rows.
               // Headless, the top level hangs off nothing: no trunk and no indent, on the sidebar's own edge where the word Favorites
               // starts (5 Dec: one step in under no heading "looks indented under nothing"); nested things keep theirs.
               const tree = (
               <Branches bare={narrow || headless} className={narrow ? '' : headless ? 'flex flex-col' : 'ml-5 flex flex-col'}>
               {/* Writing's folders first, always mounted so a new one can be named in them (WritingFolders). */}
-              {list === 'article' && !narrow && (
+              {/* Settings' "Folders in the sidebar" off: no tree under the row; the page lists its folders instead. */}
+              {list && !narrow && (asTab || foldersOn(list)) && (
                 <div data-own-press="">
-                  <WritingFolders open={unfolded} counted={countsOn} noteIn={keptFolder} noteKey={keptFolder ? noteNow?.id : undefined} noteLit={!!keptFolder && light.startsWith('kept:')}
+                  <WritingFolders key={list} side={list === 'article' ? 'writing' : 'gems'} keys={(list === 'nugget') === gemsHere} open={unfolded} counted={countsOn} noteIn={keptFolder} noteKey={keptFolder ? noteNow?.id : undefined} noteLit={!!keptFolder && light.startsWith('kept:')}
                     here={view.id === 'folders' && view.folder !== 'all' && view.folder !== 'unfiled' ? view.folder : undefined} onUnfold={() => setUnfolded(true)}
-                    onOpen={(place) => setView(place ? { id: 'folders', folder: place } : { id: 'articles' })} onOpenItem={(type, id, folder) => open(type, id, undefined, inPlace(id) ?? folder)} lit={light.startsWith('kept:') ? noteNow?.id : undefined} />
+                    onOpen={(place) => setView(place ? { id: 'folders', folder: place } : { id: list === 'nugget' ? 'nuggets' : 'articles' })} onOpenItem={(type, id, folder) => open(type, id, undefined, inPlace(id) ?? folder)} lit={light.startsWith('kept:') ? noteNow?.id : undefined} />
                 </div>
               )}
               {folders && list && (
@@ -3161,8 +3176,8 @@ export function Home(): React.JSX.Element {
               // this make sense"). A page or folder carried onto the space between or below the rows goes to Writing's
               // top, as one let go on the row did. The panel runs to the sidebar's foot, so there is always room to aim at.
               if (headless) return (
-                <RowMenu key={section.id} list items={spaceMenu}>
-                  <div data-side-tab-tree={section.id} data-side-view={writingAsList ? 'list' : 'tree'} data-menu-room data-writing-drop="" data-keep-drop="none" data-row-drop={TOP_DROP} aria-label={`${section.label}: its folders and pages`}
+                <RowMenu key={section.id} list items={list === 'article' ? spaceMenu : () => [{ label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(null, 'gems') }]}>
+                  <div data-side-tab-tree={section.id} data-side-view={writingAsList ? 'list' : 'tree'} data-menu-room data-writing-drop={list === 'article' ? '' : undefined} data-keep-drop="none" data-row-drop={TOP_DROP} aria-label={`${section.label}: its folders and pages`}
                     className={`flex min-h-24 flex-1 flex-col rounded-md ${writingAsList ? '' : 'pb-6'} transition-colors duration-80 data-[drop-hot]:bg-accent/40 data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_10%,transparent)]`}>
                     {/* Notes first's "List": Writing's own list in the sidebar's place, its rows, groups, Display and filters
                         (items-view.tsx `sidebar`), in a pane of its own so the page's list keeps the keys. */}
@@ -3171,9 +3186,10 @@ export function Home(): React.JSX.Element {
                         {/* Writing's page's own top level (folder-view.tsx OneFolder): its folders first, each folding open in place
                             as a tree, then only the pages in no folder, by date. A page in a folder lives in it, never in the list
                             with its folder named (the owner, 16 Dec: "where are the folders?"). */}
-                        <ItemsView tier="article" inFolder={{ id: 'unfiled', name: 'Writing' }} sidebar={{ onOpen: (type, id) => open(type, id), lit: noteNow?.id, room: ['separator', ...spaceMenu().slice(2)] }}
-                          under={<FolderRows parent={null} onPlace={(id) => setView({ id: 'folders', folder: id })} onOpenItem={(type, id, folder) => open(type, id, undefined, folder)} lit={noteNow?.id} noteIn={keptFolder} />}
-                          menu={<Act group="go" icon={ListTree} label="View as a tree" tip="Writing's folders and pages as a file tree" onSelect={() => setWritingView('tree')} />} />
+                        {/* On Gems, the same for Gems: its folders, then the gems in none of them (the owner, 17 Dec). */}
+                        <ItemsView key={list} tier={list} inFolder={{ id: 'unfiled', name: section.label }} sidebar={{ onOpen: (type, id) => open(type, id), lit: noteNow?.id, room: list === 'article' ? ['separator', ...spaceMenu().slice(2)] : [] }}
+                          under={<FolderRows side={list === 'article' ? 'writing' : 'gems'} parent={null} onPlace={(id) => setView({ id: 'folders', folder: id })} onOpenItem={(type, id, folder) => open(type, id, undefined, folder)} lit={noteNow?.id} noteIn={keptFolder} />}
+                          menu={<Act group="go" icon={ListTree} label="View as a tree" tip={list === 'article' ? "Writing's folders and pages as a file tree" : "Gems' folders and groups as a file tree"} onSelect={() => setWritingView('tree')} />} />
                       </PaneContext.Provider>
                     ) : tree}
                   </div>
@@ -3626,7 +3642,7 @@ export function Home(): React.JSX.Element {
                   ? <div className="flex flex-col gap-px">{libraryPages.map((one) => row(one, [], true))}</div>
                   : sideTab === 'pinned' || sideTab === 'recent' ? pinnedFor(sideTab)
                   : sideTab === 'tags' ? tagsBlockFor(true)
-                  : page ? row(page, [], true, true) : null
+                  : page ? row(sideTab === 'articles' && gemsHere ? SECTIONS.find((one) => one.id === 'nuggets') ?? page : page, [], true, true) : null
                 return (
                   <motion.div key={sideTab} data-side-tab-panel={sideTab} style={{ order: 50 }} className={`mt-2.5 flex flex-col gap-px ${sideTab === 'articles' ? 'flex-1' : ''}`}
                     initial={byKeys() ? false : { opacity: 0, x: right ? -6 : 6 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.2, ease: EASE }}>

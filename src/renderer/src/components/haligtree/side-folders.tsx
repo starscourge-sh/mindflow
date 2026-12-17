@@ -24,7 +24,7 @@ import { Count, Tip, quietly, refuse, sayNow, toast } from './ui'
 import '@/lib/carry-cursor'
 
 /** A new, empty folder, in Folders (one tree for the whole book), named as it is made. */
-export const newFolder = (_list: 'article' | 'nugget', parent: string | null = null): void => newFolderHere(parent)
+export const newFolder = (list: 'article' | 'nugget', parent: string | null = null): void => newFolderHere(parent, list === 'nugget' ? 'gems' : 'writing')
 
 /**
  * A folder named as a tag is (case aside, "Money" and #money), once: an offer

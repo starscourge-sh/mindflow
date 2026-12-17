@@ -15,8 +15,11 @@ import { ask, refuse, toast } from '@/components/haligtree/ui'
 export type FolderKind = 'article' | 'nugget' | 'question' | 'capture' | 'task'
 export type Thing = { type: FolderKind; id: string }
 export type Was = Thing & { folder: string | null; status?: string }
+/** Which page a folder belongs to (main/folders.ts `settleSides`): Writing's or Gems'. Each page shows only its own. */
+export type Side = 'writing' | 'gems'
 export type Folder = {
   id: string; name: string; icon: string | null; color: string | null; parent: string | null; starred: number; archived: number
+  side: Side
   pages: number; gems: number; notes: number; tasks: number; hidden: number
   /** Frecency: keeps counted, less as they age (folders.ts `listFolders`). */
   used: number
@@ -39,7 +42,7 @@ export const folders = {
   items: (id: string) => call<FolderItem[]>('folders:items', id),
   /** The Anki decks filed here, with how many cards each. */
   decks: (id: string) => call<{ deck: string; cards: number }[]>('folders:decks', id),
-  make: (name: string, parent: string | null = null) => call<string>('folders:make', name, parent),
+  make: (name: string, parent: string | null = null, side: Side = 'writing') => call<string>('folders:make', name, parent, side),
   file: (things: Thing[], folder: string | null) => call<Was[]>('folders:file', things, folder),
   unfile: (was: Was[]) => call<void>('folders:unfile', was),
   of: (table: 'nuggets' | 'captures' | 'tasks') => call<Record<string, string>>('folders:of', table),
@@ -100,10 +103,13 @@ export function matchFolders(all: Folder[], typed: string, among: Folder[] = all
 
 /** Every folder, drawn from the first frame from what it last said (as the sidebar's groups are). */
 /** Every folder in sight: an archived one (and all inside it) lives only on the Archive page (lib/archive.ts). */
-export const useFolders = (): Folder[] => {
+/** `side`: only that page's folders (Writing's or Gems'), whole trees, as a folder inside another shares its side. */
+export const useFolders = (side?: Side): Folder[] => {
   const all = useKept('folders', folders.list, [] as Folder[], [])
-  return useMemo(() => all.filter((one) => !one.archived), [all])
+  return useMemo(() => all.filter((one) => !one.archived && (!side || one.side === side)), [all, side])
 }
+/** The page a thing's folders belong to: a gem's are Gems', anything else's Writing's. */
+export const sideFor = (type: FolderKind): Side => (type === 'nugget' ? 'gems' : 'writing')
 /** Where each page, gem or question lives: its folder's id. */
 export const useFolderOf = (): Record<string, string> => useLive(() => folders.of('nuggets'), {} as Record<string, string>, [], undefined, 'folders:of:nuggets')
 /** Where each capture lives, when it was kept in a folder (its status then 'filed'): its folder's id. */
@@ -136,6 +142,9 @@ export async function keepIn(things: Thing[], folder: { id: string; name: string
   if (!things.length) return
   // Tasks live in projects, never in folders (main/folders.ts `fileThings` refuses them): said, not silently dropped.
   if (folder && things.every((one) => one.type === 'task')) return refuse('Tasks live in projects: use “Move to project…”')
+  // Writing's and Gems' folders stay apart: every way in (a drag, the picker, ⌘K, a key) is refused here, in words.
+  const side = folder ? (liveNow<Folder[]>('folders') ?? []).find((one) => one.id === folder.id)?.side : undefined
+  if (side && things.some((one) => one.type !== 'task' && sideFor(one.type) !== side)) return refuse(side === 'gems' ? 'Gems folders hold gems: make it a gem first' : 'Writing folders hold writing: keep a gem in a Gems folder')
   // Drawn where it goes in this very frame, every list at once; the book catches up behind it (haligtree.ts `landing`).
   // Where it leaves, its row fades as the rows after it close up (room.ts `leaveFading`).
   const lands = landsFor(things, folder?.id ?? null, titles)
@@ -155,8 +164,12 @@ export async function keepIn(things: Thing[], folder: { id: string; name: string
 }
 
 /** A new folder named `name` (in `parent`), and these things kept in it: one step, one notice, one Undo for both. */
-export async function keepInNew(things: Thing[], name: string, parent: string | null = null): Promise<string> {
-  const id = await folders.make(name, parent)
+export async function keepInNew(things: Thing[], name: string, parent: string | null = null, side: Side = things.length && things.every((one) => one.type === 'nugget') ? 'gems' : 'writing'): Promise<string> {
+  if (things.some((one) => one.type !== 'task' && sideFor(one.type) !== side)) {
+    refuse(side === 'gems' ? 'Gems folders hold gems: make it a gem first' : 'Writing folders hold writing: keep a gem in a Gems folder')
+    return ''
+  }
+  const id = await folders.make(name, parent, side)
   chime('promote')
   if (!things.length) {
     toast(`Made the folder ${name}`, () => void folders.remove(id))
@@ -164,7 +177,7 @@ export async function keepInNew(things: Thing[], name: string, parent: string | 
   }
   // The new folder is drawn with what went into it, at the end of what holds it as main makes it, so nothing leaves its
   // place for a folder not drawn yet.
-  const made: Folder = { id, name: name.trim() || 'New folder', icon: null, color: null, parent, starred: 1, archived: 0, pages: 0, gems: 0, notes: 0, tasks: 0, hidden: 0, used: 0, edited: null, cover: null, front: null }
+  const made: Folder = { id, name: name.trim() || 'New folder', icon: null, color: null, parent, side, starred: 1, archived: 0, pages: 0, gems: 0, notes: 0, tasks: 0, hidden: 0, used: 0, edited: null, cover: null, front: null }
   const lands = landsFor(things, id).map(([by, apply]): Landing => (by === 'folders' ? [by, (list: Folder[]) => (apply as (list: Folder[]) => Folder[])(list.some((one) => one.id === id) ? list : [...list, made])] : [by, apply]))
   if (lands.length) leaveFading(things.map((one) => one.id))
   const was = await landing(lands, () => folders.file(things, id))
@@ -202,8 +215,8 @@ export function landsFor(things: Thing[], to: string | null, titles: Record<stri
       return next
     }])
   }
-  // Writing's top level (a folder page's "unfiled") holds the loose pages and gems, as main lists it.
-  const loose = (one: FolderItem): boolean => one.type === 'article' || one.type === 'nugget'
+  // Writing's top level (a folder page's "unfiled") holds the loose pages, as main lists it.
+  const loose = (one: FolderItem): boolean => one.type === 'article'
   const left = new Set(rows.map((one) => from(one) ?? 'unfiled'))
   for (const old of left) lands.push([`folders:items:${old}`, (list: FolderItem[] | null) => list && list.filter((one) => !ids.has(one.id))])
   const into = to ?? 'unfiled'

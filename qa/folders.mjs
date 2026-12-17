@@ -340,7 +340,7 @@ try {
   check('Back returns to the folder\'s list', (await rows().count()) === 2, `${await rows().count()}`)
   await c.v('folders:file', [{ type: 'article', id: page }], null)
   await c.v('folders:file', [{ type: 'article', id: pages[0] }], null)
-  check('the empty folder says how things get in, in one line', await until(async () => /Drag a page, note or gem onto Thesis/.test((await h.locator('[data-folder-fact]').textContent()) ?? '')))
+  check('the empty folder says how things get in, in one line', await until(async () => /Drag a page or note onto Thesis/.test((await h.locator('[data-folder-fact]').textContent()) ?? '')))
   // Its front: nothing until asked; the head pointed at, "Add a cover" and "Add words" as quiet icons among its actions
   // (never chips over or under the path); words typed are kept as it is left.
   check('its front is empty to start', (await h.locator('[data-folder-words]').count()) === 0 && (await h.locator('[data-folder-cover]').count()) === 0)
@@ -1225,6 +1225,42 @@ try {
       return { down: box('More below'), top: box('Back to top') }
     })
     check('the list\'s ↓ and "Top" stand on one line at one size', !!feet.down && !!feet.top && Math.abs(feet.down.bottom - feet.top.bottom) <= 1 && feet.down.height === feet.top.height, JSON.stringify(feet))
+  }
+
+  // Writing and Gems keep their folders apart (the owner, 17 Dec: "shouldnt we keep gems and writing seperate. i.e i
+  // see gems folders and groups on the gems page?"). An everyday user opens Gems: the sandbox's "Lines from books"
+  // (six gems) is a folder at its top, its gems not in the loose list; opened, its path reads "Gems › Lines from books";
+  // Writing's page and sidebar no longer show it; a folder made on Gems stays on Gems.
+  {
+    await c.size(1180, 800); await wait(400)
+    const lines = (await c.v('folders')).find((one) => one.name === 'Lines from books')
+    check('the sandbox lays "Lines from books" down as a Gems folder', lines?.side === 'gems', JSON.stringify(lines ?? null))
+    const held = Object.entries(await c.v('folders:of', 'nuggets')).filter(([, folder]) => folder === lines?.id).map(([id]) => id)
+    await c.go('nuggets'); await wait(1200)
+    // Shown as a row at the page's top when the sidebar's tree is not beside it; beside it, in the sidebar's tree.
+    const linesRow = h.locator(`[data-page="nuggets"] [data-folder-open="${lines?.id}"], aside [data-side-folder="${lines?.id}"]`)
+    check('Gems shows "Lines from books" as a folder', await until(async () => (await linesRow.count()) > 0))
+    const loose = await h.$$eval('[data-page="nuggets"] button[data-row][data-id]', (all) => all.map((one) => one.getAttribute('data-id')))
+    check('its six gems are not in Gems\' loose list', held.length === 6 && !held.some((id) => loose.includes(id)), JSON.stringify({ held: held.length, shown: held.filter((id) => loose.includes(id)).length }))
+    await linesRow.first().click(); await wait(1200)
+    const path = (await h.locator('[data-page="folders"] [data-folder-path]').first().innerText().catch(() => '')).replace(/\s+/g, ' ')
+    check('opened, its path reads "Gems › Lines from books"', /^Gems\b/.test(path.trim()) && /Lines from books/.test(path) && !/Writing/.test(path), path)
+    await c.go('articles'); await wait(1200)
+    check('Writing\'s page and its sidebar tree no longer show it', (await h.locator(`[data-page="articles"] [data-folder-open="${lines?.id}"], aside [data-side-tab-tree="articles"] [data-side-folder="${lines?.id}"], aside [data-side-folders-section] [data-side-folder="${lines?.id}"]`).count()) === 0)
+    // A new folder made on the Gems page, from its list's right-click, stays a Gems folder, empty or not.
+    await c.go('nuggets'); await wait(1000)
+    const before = (await c.v('folders')).map((one) => one.id)
+    // The list's empty room under its last row, right-clicked, as Finder's empty space is.
+    const page = await h.locator('[data-page="nuggets"]').first().boundingBox()
+    if (page) await h.mouse.click(page.x + page.width / 2, page.y + page.height - 30, { button: 'right' })
+    await wait(300)
+    await h.getByRole('menuitem', { name: 'New folder' }).first().click().catch(() => {}); await wait(600)
+    await h.keyboard.type('Overheard'); await h.keyboard.press('Enter'); await wait(800)
+    const made = await until(async () => (await c.v('folders')).find((one) => !before.includes(one.id)))
+    check('a new folder made on Gems is a Gems folder, though empty', made?.side === 'gems', JSON.stringify(made ?? null))
+    await c.go('articles'); await wait(1000)
+    check('and Writing does not show it', !made || (await h.locator(`[data-side-folder="${made.id}"], [data-folder-open="${made.id}"]`).count()) === 0)
+    await shot('gems-folders')
   }
 
   check('no page errors', !errors.length, errors.slice(0, 3).join(' | '))

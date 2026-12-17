@@ -2447,7 +2447,8 @@ By the way, I wanted to find out who painted it, and nobody knows. It was given 
   // folders are made now (folders.ts), never the old folder-shaped groups: those only became folders at the next start,
   // so a fresh sandbox showed two kinds side by side, the old ones opening inside Writing's list (the owner, 25 Nov).
   const folder = async (list: 'article' | 'nugget', name: string, icon: string, ids: string[], parent: string | null = null): Promise<string> => {
-    const id = await call<string>('folders:make', name, parent)
+    // Gems keep their own folders, apart from Writing's (folders.ts `settleSides`): Space and Lines from books are the Gems page's.
+    const id = await call<string>('folders:make', name, parent, list === 'nugget' ? 'gems' : 'writing')
     await call('folders:set', id, { icon })
     if (ids.length) await call('folders:file', ids.map((one) => ({ type: list, id: one })), id)
     return id

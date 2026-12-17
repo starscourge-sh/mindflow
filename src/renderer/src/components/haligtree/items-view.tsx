@@ -374,7 +374,9 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
   const shelf = useGroups(tier)
   const opened = sideFolder ? shelf.find((one) => one.id === sideFolder) : undefined
   const listed = useMemo(() => {
-    if (inFolder) return all.filter((one) => (inFolder.id === 'unfiled' ? !folderOfItem[one.id] : folderOfItem[one.id] === inFolder.id))
+    // A page's or gem's top level ('unfiled') holds what is in none of its own page's folders: a gem kept in a Writing
+    // folder (one from before Writing and Gems kept their folders apart) stays on the Gems page, loose, never lost.
+    if (inFolder) return all.filter((one) => (inFolder.id === 'unfiled' ? folderById.get(folderOfItem[one.id] ?? '')?.side !== (writing ? 'writing' : 'gems') : folderOfItem[one.id] === inFolder.id))
     if (!opened) return all
     const under = new Set([opened.id])
     for (let grew = true; grew; ) {
@@ -383,7 +385,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
     }
     const held = new Set(shelf.filter((one) => under.has(one.id)).flatMap((one) => one.members))
     return all.filter((one) => held.has(one.id))
-  }, [all, shelf, opened, inFolder, folderOfItem])
+  }, [all, shelf, opened, inFolder, folderOfItem, folderById, writing])
   const { groups: arranged, sortAs, display, sorts, chips, density, view, setView, move, moveBy, ownOrder, order, mine, heads: sourceHeads, sourceSaid, dateOf, groupings } = useItemDisplay(questionsOnly ? 'question' : tier, listed, !questionsOnly, !inFolder, !!inFolder && inFolder.id !== 'unfiled')
   // The list's width: beside the note, over the whole page, or a rail of pictures.
   const pane = view.pane ?? 'list'
@@ -763,11 +765,11 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
   const sortItem: RowItem | false = sorts.length > 1 && { label: 'Sort', items: everySort(sorts).map((one) => ({ label: one.label, trail: view.sort === one.id ? <Check className="size-3.5" /> : undefined, run: () => (chime('tap'), setView({ ...view, sort: one.id })) })) }
   const listMenu: RowItem[] = sidebar ? [
     // As the sidebar, the bar's and the head's actions in one menu, in islands: making, then the list's own ways.
-    { island: 'New', rows: [{ label: 'New page', run: newPage }, { label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(null) }] },
+    { island: 'New', rows: [writing && { label: 'New page', run: newPage }, { label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(null, writing ? 'writing' : 'gems') }] },
     { island: 'This list', rows: [
       ...(sortItem ? [sortItem] : []),
       { label: 'Group', items: groupings.map((one) => ({ label: one.label, trail: (view.group ?? 'none') === one.id ? <Check className="size-3.5" /> : undefined, run: () => (chime('tap'), setView({ ...view, group: one.id })) })) },
-      { label: 'Search in Writing', run: () => (chime('tap'), setSearching(true)) },
+      { label: writing ? 'Search in Writing' : 'Search in Gems', run: () => (chime('tap'), setSearching(true)) },
       { label: 'Read through', run: () => setReadFrom(startAt(items, open?.id, cursor)) }
     ] },
     ...(sidebar.room ?? [])
@@ -775,6 +777,8 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
     writing && !questionsOnly && { label: 'New page', run: newPage },
     // A folder made here too, in the folder this list is (Writing's own place), named as it is made: Finder's right-click.
     writing && !questionsOnly && { label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(folder?.id ?? null) },
+    // Gems keep their own folders (the owner, 17 Dec): one made on the Gems page, or inside a Gems folder, is a Gems folder.
+    !writing && { label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(inFolder && inFolder.id !== 'unfiled' ? inFolder.id : null, 'gems') },
     sortItem
   ]
   // A row's right-click menu, the same on a row and on a card: one builder for one and for several picked (gemMenu,
@@ -867,7 +871,8 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
   // unless Display's "Show folder" is off for this list.
   const placed = (entry: Entry, one: Item): Entry => {
     // On the folder's own page every row is in it: saying so on each row only repeats the page's name.
-    const home = inFolder || view.folders === false ? undefined : folderById.get(folderOfItem[one.id] ?? '')
+    // At a page's top level a row kept in the other page's folder (a gem from before Writing and Gems kept theirs apart) names it.
+    const home = (inFolder && inFolder.id !== 'unfiled') || view.folders === false ? undefined : folderById.get(folderOfItem[one.id] ?? '')
     return home ? { ...entry, end: <FolderCue home={home} /> } : entry
   }
   const sourced = (entry: Entry, one: Item): Entry => {
@@ -2645,7 +2650,7 @@ export function useFolding(tier: string, every: Item[], ownOrder: (a: Item, b: I
     commit(moveMany(layout, these, { group, after: (layout.groups[group] ?? []).filter((one) => !picked.has(one)).at(-1) ?? null }), 'gather', `Moved ${notes(these.length)} to ${target.name}`)
     return true
   }
-  const newFolder = (): void => newFolderHere(null)
+  const newFolder = (): void => newFolderHere(null, tier === 'nugget' ? 'gems' : 'writing')
   const home = (id: string): NoteGroup | null => {
     for (let at = groupOf(layout, id), up = 0; at && up < 8; at = groupOf(layout, KEY + at), up++) if (folders.has(at)) return info.get(at) ?? null
     return null

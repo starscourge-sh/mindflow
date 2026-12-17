@@ -6,7 +6,7 @@ import { ProjectMark } from './side-folder-section'
 import { PickerAt, placeFor } from './picker-at'
 import { importCardUp } from './import-done'
 import { chime } from '@/lib/sound'
-import { folders, keepIn, keepInNew, matchFolders, useFolders, type Folder, type Thing } from '@/lib/folders'
+import { folders, keepIn, keepInNew, matchFolders, sideFor, useFolders, type Folder, type Thing } from '@/lib/folders'
 import { asFolders, moveToNewProject, moveToProject, projects, sayProjectMove, useProjects, type Project } from '@/lib/projects'
 import { Pressed, news, refuse, toast, typing } from './ui'
 import { haligtree, useLive } from '@/lib/haligtree'
@@ -112,7 +112,10 @@ export function FolderPicker({ onFolders, onProjects }: { /** "Show me" on the m
   // Moving a folder: never into itself or a folder inside it, nor where it already is.
   const inside = (id: string | null): boolean => { for (let at = id; at; at = all.find((one) => one.id === at)?.parent ?? null) if (at === moving?.id) return true; return false }
   // A project goes into a top-level project only: projects nest one level (main/project-shapes.ts PROJECT_DEPTH).
-  const shown = all.filter((one) => !one.archived && !(moving && (inside(one.id) || one.id === moving.parent)) && !(asked.movingProject && one.parent) && one.id !== asked.merging?.id)
+  // Only the folders of the thing's own page: a gem's are Gems', a page's or note's Writing's; a folder moves within its own.
+  const kept = things.find((one) => one.type !== 'task')
+  const side = forProjects ? undefined : moving ? moving.side : kept ? sideFor(kept.type) : undefined
+  const shown = all.filter((one) => !one.archived && (!side || one.side === side) && !(moving && (inside(one.id) || one.id === moving.parent)) && !(asked.movingProject && one.parent) && one.id !== asked.merging?.id)
   const name = typed.trim()
   // Into the folder picked, with its notice and Undo; a refusal says why (too deep).
   const moveInto = async (to: Folder): Promise<void> => {
@@ -174,7 +177,7 @@ export function FolderPicker({ onFolders, onProjects }: { /** "Show me" on the m
             })}
             {/* Always last, whatever the filter: the folder made and filled in one step. */}
             {name && !exact && !asked.merging && (
-              <CommandItem forceMount data-folder-new-pick="" value="new-folder" keywords={[name]} onSelect={() => (close(), void (moving ? (forProjects ? projects : folders).make(name).then((id) => moveInto({ ...moving, id, name, parent: null })) : forProjects ? moveToNewProject(ids, name) : keepInNew(things, name)))}>
+              <CommandItem forceMount data-folder-new-pick="" value="new-folder" keywords={[name]} onSelect={() => (close(), void (moving ? (forProjects ? projects.make(name) : folders.make(name, null, moving.side)).then((id) => moveInto({ ...moving, id, name, parent: null })) : forProjects ? moveToNewProject(ids, name) : keepInNew(things, name)))}>
                 <FolderPlus className="size-3.5" />
                 <span className="min-w-0 flex-1 truncate">New {word} “{name}”</span>
               </CommandItem>
