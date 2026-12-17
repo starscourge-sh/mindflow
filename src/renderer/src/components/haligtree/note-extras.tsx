@@ -29,6 +29,7 @@ import { notes, readFront, useSmallPicture, useThumb, type GraphNode, type MapEd
 import { useLive, haligtree } from '@/lib/haligtree'
 import { CHIP, CHIP_QUIET, Chips } from './display'
 import { Hinted, MenuIsland, RowMenu, copy, fits, openFromGrip, tidy, type MenuItem, type RowItem } from './row-menu'
+import { fold } from '@/lib/menu-fold'
 import { MENU_LINE } from '@/lib/float'
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
@@ -790,15 +791,13 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   // An island of lines, named over it when its name helps; nothing drawn when nothing is in it.
   type Group = { name: string; said: boolean; rows: React.ReactNode[] }
   const island = (name: string, said: boolean, children: React.ReactNode[]): Group => ({ name, said, rows: children.filter(Boolean) })
-  // Never a named group of one line (lib/menu-fold.ts, as every row menu folds them): one line alone loses the name and
-  // joins the nameless group above it, or stands nameless where there is none.
-  const grouped = (groups: Group[]): React.ReactNode[] =>
-    groups.filter((one) => one.rows.length > 0).reduce<Group[]>((out, one) => {
-      const last = out[out.length - 1]
-      if (one.rows.length === 1 && last && !last.said) last.rows = [...last.rows, ...one.rows]
-      else out.push(one.rows.length === 1 ? { ...one, said: false } : one)
-      return out
-    }, []).map((one) => <MenuIsland key={one.name} title={one.name} said={one.said}>{one.rows}</MenuIsland>)
+  // Never a group of one line (lib/menu-fold.ts, as every row menu folds them): one line alone joins the group above it,
+  // or the one below. The Bin (`away`) is the last line of the last group, in its red, never a group of its own at the foot.
+  const grouped = (groups: Group[], away: React.ReactNode[]): React.ReactNode[] =>
+    fold<{ island: string; said: boolean; rows: React.ReactNode[] } | React.ReactNode>(groups.filter((one) => one.rows.length > 0).map((one, at, all) => ({ island: one.name, said: one.said, rows: at === all.length - 1 ? [...one.rows, ...away] : one.rows })))
+      .map((one, at) => (one && typeof one === 'object' && 'island' in one && 'rows' in one
+        ? <MenuIsland key={one.island} title={one.island} said={one.said}>{one.rows}</MenuIsland>
+        : one === 'separator' ? <DropdownMenuSeparator key={`separator-${at}`} /> : one))
   // “Show with times”: offered only on a note whose recordings have their words under them (lib/transcribe.ts), read as
   // the menu opens; on, each paragraph of those words is led by when it was said. Kept with the note, never an Undo step.
   const [timed, setTimed] = useState<{ on: boolean } | null>(null)
@@ -932,9 +931,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
                     : [nest('Export', tidy([...(copyLine ? [copyLine] : []), 'separator', ...files]))]),
                   ...books.map((one) => entry(one))
                 ])
-                ])}
-                {/* The Bin alone at the foot, never folded into a group above. */}
-                {grouped([island('Bin', false, binned.map((one) => entry(one)))])}
+                ], binned.map((one) => entry(one)))}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>

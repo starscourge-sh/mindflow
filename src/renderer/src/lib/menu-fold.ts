@@ -1,37 +1,58 @@
 /**
- * Never a group or a submenu of one line (the owner, 21 Nov; again 17 Dec: "dig deeper"). Whatever a menu left out
- * where it opened, what stays is folded so:
+ * Never a group or a submenu of one line (the owner, 21 Nov; again 17 Dec: "dig deeper", and a list of them: a done
+ * task's “Move to…” and “Do”, a question's “Turn it into”, the tab bar's “Split”, the Bin alone at the foot of every
+ * “⋯”). Whatever a menu left out where it opened, what stays is folded so:
  * - a submenu holding one line shows that line in its place (a done task's “Move to…” with only “Move to project…”);
- * - an island holding one line loses its name, and sits with any nameless island beside it as one group (a done task's
- *   “Do” with only “Not done”). A lone row of picks (a task's priorities) keeps its name: the name says what they are.
- * Pure, over the menu's shape only, so row-menu.tsx's `fits` and its test share it.
+ * - an island holding one line joins the group above it, as its last line (the tab's “Move to a new split” under “Tab”),
+ *   or with none above, the group below it, as its first; with no group beside it, it stands as a plain line. A lone row
+ *   of picks (a task's priorities) keeps its group and name: the name says what they are;
+ * - the Bin (a line that takes the thing away) is the last line of the last group, in its red, never a group of its own.
+ * Pure, over the menu's shape only, so row-menu.tsx's `fits`, the note's “⋯” (note-extras.tsx) and the test share it.
  */
-type Shape = { island: string; rows: unknown[]; said?: boolean } | { label: string; items: unknown[] } | { swatches: unknown[] } | { heading: string } | object
+type Island = { island: string; rows: unknown[]; said?: boolean }
 const real = (one: unknown): boolean => !!one && one !== 'separator' && !(typeof one === 'object' && 'heading' in one)
+const isIsland = (one: unknown): one is Island => !!one && typeof one === 'object' && 'island' in one
+const picks = (one: unknown): boolean => !!one && typeof one === 'object' && ('swatches' in one || 'panel' in one)
+/** A group a line can join: an island that is more than a row of picks. */
+const joinable = (one: unknown): one is Island => isIsland(one) && one.rows.some((row) => real(row) && !picks(row))
+const danger = (one: unknown): boolean => !!one && typeof one === 'object' && 'run' in one && 'danger' in one && !!(one as { danger?: boolean }).danger
 
 export function fold<T>(items: T[]): T[] {
-  const out: T[] = []
-  for (const item of items) {
-    const one = item as Shape
-    if (item && typeof item === 'object' && 'items' in one) {
-      const inside = fold(one.items as T[])
+  // Submenus first, and each island's own lines.
+  const out: unknown[] = items.map((item) => {
+    if (item && typeof item === 'object' && 'items' in item) {
+      const inside = fold((item as { items: unknown[] }).items)
       const rows = inside.filter(real)
       // A row of picks or a small tool keeps the line that opens it: alone at the top they would lose what they are for.
-      const lone = rows.length === 1 && typeof rows[0] === 'object' && !('swatches' in (rows[0] as object)) && !('panel' in (rows[0] as object))
-      out.push(lone ? rows[0] : ({ ...one, items: inside } as T))
-      continue
+      return rows.length === 1 && typeof rows[0] === 'object' && !picks(rows[0]) ? rows[0] : { ...item, items: inside }
     }
-    if (item && typeof item === 'object' && 'island' in one) {
-      const rows = fold(one.rows as T[])
-      const shown = rows.filter(real)
-      const said = one.said !== false && !(shown.length === 1 && !(typeof shown[0] === 'object' && 'swatches' in (shown[0] as object)))
-      const last = out[out.length - 1] as Shape | undefined
-      // Two nameless groups side by side are one group.
-      if (!said && last && typeof last === 'object' && 'island' in last && last.said === false) out[out.length - 1] = { ...last, rows: [...last.rows, ...rows] } as T
-      else out.push({ ...one, rows, said } as T)
-      continue
+    return isIsland(item) ? { ...item, rows: fold(item.rows) } : item
+  })
+  // A group of one line joins its neighbour.
+  for (let at = 0; at < out.length; at++) {
+    const one = out[at]
+    if (!isIsland(one)) continue
+    const rows = one.rows.filter(real)
+    if (rows.length !== 1 || picks(rows[0])) continue
+    const near = (from: number, step: 1 | -1): number => {
+      for (let i = from; i >= 0 && i < out.length; i += step) if (out[i] !== 'separator' && out[i]) return joinable(out[i]) ? i : -1
+      return -1
     }
-    out.push(item)
+    const above = near(at - 1, -1)
+    const below = above < 0 ? near(at + 1, 1) : -1
+    if (above >= 0) out[above] = { ...(out[above] as Island), rows: [...(out[above] as Island).rows, ...rows] }
+    else if (below >= 0) out[below] = { ...(out[below] as Island), rows: [...rows, ...(out[below] as Island).rows] }
+    out.splice(at, 1, ...(above >= 0 || below >= 0 ? [] : ['separator', ...rows, 'separator']))
+    at--
   }
-  return out
+  // The Bin as the last line of the last group.
+  const last = out.map(joinable).lastIndexOf(true)
+  if (last >= 0) {
+    const away = out.filter(danger)
+    if (away.length) {
+      out[last] = { ...(out[last] as Island), rows: [...(out[last] as Island).rows, ...away] }
+      return out.filter((one) => !danger(one)) as T[]
+    }
+  }
+  return out as T[]
 }

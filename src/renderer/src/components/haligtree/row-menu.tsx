@@ -78,10 +78,17 @@ const keep = (items: RowItem[], list: boolean): RowItem[] =>
     return (item.about === 'list' && !list) || (item.can && !item.can()) ? [] : [item]
   })
 
-/** One order in every menu: a line that takes the thing away (Move to the Bin, Delete) comes last, after a rule, wherever its menu put it. */
+/**
+ * One order in every menu: a line that takes the thing away (Move to the Bin, Delete) comes last, wherever its menu put
+ * it, in its red, as the last line of the group above it: never a group of its own at the foot (the owner, 17 Dec: "the
+ * Bin alone at the foot of every “⋯”"). In a menu of islands, lib/menu-fold.ts puts it in the last island.
+ */
 export const dangerLast = (items: RowItem[]): RowItem[] => {
   const away = items.filter((item) => item && item !== 'separator' && 'run' in item && item.danger)
-  return away.length ? [...items.filter((item) => !away.includes(item)), 'separator', ...away] : items
+  if (!away.length) return items
+  const rest = items.filter((item) => !away.includes(item))
+  while (rest.length && (!rest[rest.length - 1] || rest[rest.length - 1] === 'separator')) rest.pop()
+  return [...rest, ...away]
 }
 
 /** Rules only between groups of lines: never first, last or twice in a row, whatever was left out. */

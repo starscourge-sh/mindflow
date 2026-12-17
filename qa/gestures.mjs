@@ -588,7 +588,10 @@ try {
       const seen = await h.evaluate(() => ({
         islands: [...document.querySelectorAll('[role=menu] [data-menu-group]')].map((one) => one.dataset.menuGroup),
         keep: [...document.querySelectorAll('[role=menu] [data-menu-group="Keep"] [role=menuitem]')].map((one) => (one.querySelector('[data-menu-hint]')?.previousSibling?.textContent ?? one.textContent).trim()),
-        open: [...document.querySelectorAll('[role=menu] [role=menuitem]')].some((one) => /^Open(?! in| with)/.test(one.textContent.trim()) && !one.closest('[data-menu-group]'))
+        open: [...document.querySelectorAll('[role=menu] [role=menuitem]')].some((one) => /^Open(?! in| with)/.test(one.textContent.trim()) && !one.closest('[data-menu-group]')),
+        // Groups of one line, and where the Bin stands: the last line of the last group, never alone at the foot.
+        lone: [...document.querySelectorAll('[role=menu] [data-menu-group]')].filter((one) => one.querySelectorAll('[role^=menuitem]').length === 1).map((one) => one.dataset.menuGroup),
+        bin: (() => { const rows = [...document.querySelectorAll('[role=menu] [role^=menuitem]')]; const last = rows.at(-1); return { last: last?.textContent.trim() ?? '', inGroup: !!last?.closest('[data-menu-group]'), red: last?.dataset.variant === 'destructive' } })()
       }))
       await h.keyboard.press('Escape'); await h.waitForSelector('[role=menu]', { state: 'detached', timeout: 3000 }).catch(() => {})
       return seen
@@ -599,12 +602,17 @@ try {
     const both = await menuOn(two[1])
     const counted = { 'Add to Favorites': 'Add 2 to Favorites', 'Remove from Favorites': 'Remove 2 from Favorites', 'Add a tag…': 'Add a tag to 2…', 'Make it private': 'Make 2 private', 'Make it not private': 'Make 2 not private', Archive: 'Archive 2', Unarchive: 'Unarchive 2' }
     const want = alone.keep.filter((one) => !/^Change kind/.test(one)).map((one) => counted[one.replace(/Kept, out of sight|Back in sight/, '').trim()] ?? one)
-    const got = both.keep.map((one) => one.replace(/Kept, out of sight|Back in sight/, '').trim())
+    // A lone line from a group of one (Elsewhere's queue line, for two) joins the group above it, after Keep's own lines.
+    const got = both.keep.map((one) => one.replace(/Kept, out of sight|Back in sight/, '').trim()).slice(0, want.length)
     // Elsewhere and Share hold mostly one note's own lines: for two, what is left of each can be one line, which then
-    // stands without its name (lib/menu-fold.ts), so they are left out of the comparison.
+    // joins the group beside it (lib/menu-fold.ts), so they are left out of the comparison.
     const named = (list) => list.filter((one) => one !== 'Elsewhere' && one !== 'Share')
     check('Inbox: two notes picked and right-clicked, the same islands and Keep lines as one note\'s, in the same order, with the count',
       two.length === 2 && alone.keep.length >= 4 && JSON.stringify(named(both.islands)) === JSON.stringify(named(alone.islands)) && JSON.stringify(got) === JSON.stringify(want), JSON.stringify({ alone, both, want }))
+    // The owner, 17 Dec: "One-row groups: … several picked notes' “Elsewhere” and “Share” … and the Bin alone at the foot
+    // of every “⋯”". Neither menu has a group of one line, and each ends on the Bin as the last line of its last group, in red.
+    check('Inbox: one note\'s and two notes\' menus have no group of one line, and the Bin is the last line of the last group, in red',
+      !alone.lone.length && !both.lone.length && [alone, both].every((one) => /to the Bin/.test(one.bin.last) && one.bin.inGroup && one.bin.red), JSON.stringify({ alone: [alone.lone, alone.bin], both: [both.lone, both.bin] }))
     // "Open" said once: its own row on top, never again as the heading over "Open in…" (13 Dec frames).
     check('Inbox: one note\'s menu says "Open" once, its row, with no "Open" heading under it', alone.open && !alone.islands.includes('Open'), JSON.stringify(alone.islands))
     await h.keyboard.press('Escape'); await h.waitForTimeout(300)
