@@ -3934,6 +3934,19 @@ export const WRITE_BOX = 'relative cursor-text rounded-2xl border bg-foreground/
 /** A writing box's name, at its top: the Day's caption. */
 export const WRITE_LABEL = 'mb-1 text-sm text-muted-foreground'
 
+/** A press on a field's name or hint writes in its words, as a label's would, the caret at their end. */
+export const writeHere = (event: React.MouseEvent<HTMLElement>): void => {
+  const words = event.currentTarget.querySelector<HTMLElement>('[contenteditable="true"]')
+  if (!words || words.contains(event.target as Node) || event.button !== 0) return
+  event.preventDefault()
+  words.focus()
+  const end = document.createRange()
+  end.selectNodeContents(words)
+  end.collapse(false)
+  getSelection()?.removeAllRanges()
+  getSelection()?.addRange(end)
+}
+
 export const ISLAND = 'mf-island divide-y divide-border/60 overflow-hidden border bg-accent/25'
 const ISLAND_COMPACT = 'rounded-lg [&>*]:rounded-none [&>button]:w-full [&>textarea]:border-0 [&>textarea]:bg-transparent [&>textarea]:shadow-none [&>textarea]:focus-visible:ring-0 [&>input]:border-0 [&>input]:bg-transparent [&>input]:shadow-none [&>input]:focus-visible:ring-0'
 

@@ -34,6 +34,12 @@ import { MONTH_COLS, MonthNames, dayNumberLook, weekNumber } from './month-plan'
 type Asked = { answer: (value: (Partial<Milestone> & { day: string; title: string }) | 'drop' | null) => void; day: string; existing: Milestone | null }
 
 /** The mark on a day, asked over the page: its name, the day, an emoji, a colour and a note it points at. */
+/**
+ * The last emoji typed in the Icon row's "Other", whole: a heart (two code points), a family (five joined) or a flag. Cut
+ * by code points, the heart then a thumbs up left half the heart in front of the thumb.
+ */
+const lastEmoji = (text: string): string => [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text)].at(-1)?.segment ?? ''
+
 export function MilestoneAsker(): React.JSX.Element | null {
   const [asked, setAsked] = useState<Asked | null>(null)
   const [title, setTitle] = useState('')
@@ -91,7 +97,9 @@ export function MilestoneAsker(): React.JSX.Element | null {
         onKeyDown={(event) => {
           event.stopPropagation()
           if (event.key === 'Escape') done(null)
-          if (event.key === 'Enter' && !(event.target as HTMLElement).closest('[data-slot="popover-content"], [data-note-pick]')) (event.preventDefault(), keep())
+          // Not the Return that picks a word in a Japanese or Chinese input: that one is the input method's, and it marked
+          // the day with half a name.
+          if (event.key === 'Enter' && !event.nativeEvent.isComposing && !(event.target as HTMLElement).closest('[data-slot="popover-content"], [data-note-pick]')) (event.preventDefault(), keep())
         }}>
         <h2 className="flex items-center gap-2 px-1 text-body font-semibold text-foreground">
           <FlagTriangleRight aria-hidden className="size-4 shrink-0" style={{ color: inkOf({ color }) }} />
@@ -121,7 +129,7 @@ export function MilestoneAsker(): React.JSX.Element | null {
                   className={`grid size-7 shrink-0 place-items-center rounded-md text-[0.95rem] transition-colors duration-150 hover:bg-accent motion-reduce:transition-none ${icon === one ? 'bg-accent ring-1 ring-foreground/15' : ''}`}>{one}</button>
               ))}
               {/* Any other emoji, typed in: says what it is for. */}
-              <input value={(MARK_ICONS as readonly string[]).includes(icon) ? '' : icon} onChange={(event) => setIcon([...event.target.value].slice(-2).join(''))} aria-label="Another emoji" placeholder="Other"
+              <input value={(MARK_ICONS as readonly string[]).includes(icon) ? '' : icon} onChange={(event) => setIcon(lastEmoji(event.target.value))} aria-label="Another emoji" placeholder="Other"
                 className={cn(PANEL_FIELD, 'h-7 w-20 shrink-0 text-center text-control', !(MARK_ICONS as readonly string[]).includes(icon) && icon && 'border-ring')} />
             </div>
           </PanelRow>
@@ -152,7 +160,7 @@ export function MilestoneAsker(): React.JSX.Element | null {
               <PanelRow label="Note">
                 <input value={finding} onChange={(event) => setFinding(event.target.value)} placeholder="Find a note, if you want one" aria-label="Link a note"
                   onKeyDown={(event) => {
-                    if (event.key === 'Enter' && found[0]) (event.preventDefault(), event.stopPropagation(), chime('tap'), setNote({ link: found[0].id, label: found[0].label }), setFinding(''))
+                    if (event.key === 'Enter' && !event.nativeEvent.isComposing && found[0]) (event.preventDefault(), event.stopPropagation(), chime('tap'), setNote({ link: found[0].id, label: found[0].label }), setFinding(''))
                   }}
                   className={cn(PANEL_FIELD, 'bg-transparent text-foreground outline-none placeholder:text-muted-foreground hover:bg-accent/50 focus-visible:border-ring')} />
               </PanelRow>

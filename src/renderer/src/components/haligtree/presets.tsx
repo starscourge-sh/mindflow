@@ -112,8 +112,12 @@ export type PlainHandle = {
   setSelectionRange: (from: number, to: number) => void
 }
 
-/** The words of the field, a line a paragraph. */
-const plainOf = (editor: Editor): string => editor.state.doc.textBetween(0, editor.state.doc.content.size, "\n")
+/**
+ * The words of the field, a line a paragraph. A line broken inside a paragraph (⇧↵, or a pasted <br>) is a line too, and
+ * in a one-line field a space: read as nothing, "Andrew" ⇧↵ "Maria" in a Week's People was kept as "AndrewMaria".
+ */
+const plainOf = (editor: Editor, line = false): string =>
+  editor.state.doc.textBetween(0, editor.state.doc.content.size, "\n", (leaf) => leaf.type.name === "hardBreak" ? (line ? " " : "\n") : (leaf.type.spec.leafText?.(leaf) ?? ""))
 
 /**
  * A field of plain words (a month's story, a thought under a note, a goal's log), written in the one editor, so it
@@ -151,12 +155,24 @@ export function PlainField({ value, placeholder, label, line = false, className 
   keyed.current = onKey
   const made = useRef(onEditor)
   made.current = onEditor
+  const saving = useRef(onSave)
+  saving.current = onSave
+  // The words as last typed, and the words last handed to `onSave`: a field taken away with the caret still in it (Back
+  // with ⌘[, a key that changes the page) gets no blur, so what was typed since is kept as it goes, as a blur keeps it.
+  const typed = useRef<string | null>(null)
+  const sent = useRef<string | null>(null)
+  useEffect(() => () => {
+    const text = typed.current?.trim()
+    if (text === undefined || text === kept.current.trim() || text === sent.current) return
+    saving.current?.(text)
+  }, [])
   // The caller's words changed by the caller (cleared once kept, a thought put back to reword): laid in. Its own
   // typing comes back the same, and lays nothing in.
   useEffect(() => {
     const one = editor.current
-    if (!one || one.isDestroyed || plainOf(one) === value) return
+    if (!one || one.isDestroyed || plainOf(one, line) === value) return
     one.commands.setContent(plainDoc(value, line), { emitUpdate: false })
+    typed.current = null
     // Still being written in (a thought put back to reword): the caret at the end of the words laid in, the focus left as it is.
     if (one.isFocused) one.commands.setTextSelection(one.state.doc.content.size - 1)
   }, [value, line])
@@ -167,7 +183,7 @@ export function PlainField({ value, placeholder, label, line = false, className 
     focus: () => void editor.current?.commands.focus(),
     blur: () => void editor.current?.commands.blur(),
     get value() {
-      return editor.current ? plainOf(editor.current) : kept.current
+      return editor.current ? plainOf(editor.current, line) : kept.current
     },
     setSelectionRange: (from: number, to: number) => {
       const one = editor.current
@@ -196,8 +212,8 @@ export function PlainField({ value, placeholder, label, line = false, className 
         onLeave?.()
         const one = editor.current
         if (!one || one.isDestroyed || !onSave) return
-        const text = plainOf(one).trim()
-        if (text !== kept.current.trim()) onSave(text)
+        const text = plainOf(one, line).trim()
+        if (text !== kept.current.trim()) (sent.current = text, onSave(text))
       }}>
       <HaligtreeEditor
         // A field, not a page (lib/editor-kinds.ts): no numbers, no word count, no page furniture at its foot.
@@ -226,6 +242,11 @@ export function PlainField({ value, placeholder, label, line = false, className 
           const vim = one ? vimPluginKey.getState(one.state) : null
           if (event.key === "Escape" && vim?.enabled && (vim.mode !== "normal" || vim.operator || vim.count || vim.pendingFind || vim.pendingG || vim.pendingZ || vim.pendingReplace || vim.pendingTextObject)) return false
           if (line && event.key === "Enter" && !event.shiftKey && !keyed.current) return (one?.commands.blur(), true)
+          // A one-line field has no second line to break onto: ⇧↵ and ⌘↵ made one on screen that was kept as a space.
+          if (line && event.key === "Enter" && (event.shiftKey || event.metaKey || event.ctrlKey)) {
+            keyed.current?.(event)
+            return true
+          }
           keyed.current?.(event)
           return event.defaultPrevented
         }}
@@ -235,14 +256,17 @@ export function PlainField({ value, placeholder, label, line = false, className 
           // Words that came while the editor was being made (a page's own, read a moment after it opened) are laid in now:
           // there was no editor to lay them in when they came, and a person's line from Wikipedia stood there as an empty
           // field, its words kept but never shown (the owner, 16 Dec: "what happend to the wikipedia auto details fetch").
-          if (plainOf(one) !== kept.current) one.commands.setContent(plainDoc(kept.current, line), { emitUpdate: false })
+          if (plainOf(one, line) !== kept.current) one.commands.setContent(plainDoc(kept.current, line), { emitUpdate: false })
           made.current?.(one)
-          one.on("update", () => changed.current?.(plainOf(one)))
+          one.on("update", () => {
+            typed.current = plainOf(one, line)
+            changed.current?.(typed.current)
+          })
           // Come back to empty (a thought kept, or put away with Escape), it is ready to type again, as it opened: in
           // normal mode, the first letters were taken as commands and only the end of the words was written.
           one.on("focus", () => {
             const vim = vimPluginKey.getState(one.state)
-            if (vim?.enabled && vim.mode === "normal" && !plainOf(one)) one.commands.enterInsertMode()
+            if (vim?.enabled && vim.mode === "normal" && !plainOf(one, line)) one.commands.enterInsertMode()
           })
         }}
       />

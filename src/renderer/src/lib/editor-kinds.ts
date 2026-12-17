@@ -57,6 +57,9 @@ export const JOURNAL_SLASH = ["Bulleted list", "Numbered list", "Checklist", "Qu
 /** The blocks those make, and nothing else: a line of words, the three lists, a quote, a picture, a drawing, a recording. */
 export const JOURNAL_BLOCKS = ["paragraph", "bulletList", "orderedList", "listItem", "taskList", "taskItem", "blockquote", "image", "imagePlaceholder", "excalidraw", "attachment"] as const
 
+/** A field of plain words makes lines of words alone: what it keeps is its words, a line a paragraph. */
+export const PLAIN_BLOCKS = ["paragraph"] as const
+
 export type EditorKind = keyof typeof EDITOR_KINDS
 
 /**
@@ -88,8 +91,12 @@ export const EDITOR_KINDS = {
   box: { ...BOX, foot: "count" },
   /** A note shown inside another: one line of the note it sits in, numbered and counted there, not in itself. */
   embed: { ...BOX, foot: "none" },
-  /** Plain words in the one editor (presets.tsx PlainField): a field, keyed as a note is. */
-  plain: { ...BOX, foot: "none" },
+  /**
+   * Plain words in the one editor (presets.tsx PlainField): a field, keyed as a note is. It keeps plain words only, so it
+   * makes lines of words and nothing else: a web page pasted into a Week's "Summary" showed its headings and pictures,
+   * then lost the pictures and flattened the headings once kept.
+   */
+  plain: { ...BOX, foot: "none", blocks: PLAIN_BLOCKS },
   /** A note worked over in Read (read-through.tsx): its length is said under its title, so only words picked are counted at its foot. */
   read: { ...BOX, typewriter: true, foot: "picked" },
   /** Words to read, not write: an old version, a card's back, a search result's preview. */

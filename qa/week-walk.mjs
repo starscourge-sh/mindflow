@@ -1076,6 +1076,66 @@ try {
       !/changed elsewhere/.test(after.notice) && after.box.includes('Paul came back for the strings') && after.box.includes('and George for the solo')
         && stored.includes('Paul came back for the strings') && stored.includes('and George for the solo'),
       JSON.stringify({ notice: after.notice, box: after.box.slice(-120), stored: stored.slice(-200) }))
+
+    // The Week's fields, as an everyday writer fills them: a page from the web pasted into "Summary", two lines in "What I
+    // learned" with ⇧↵ between them, and "Projects" typed and left with ⌘[ straight away, the caret still in it.
+    const field = (name) => `[data-week-fields] [data-field="${name}"] [contenteditable="true"], [data-week-review] [data-field="${name}"] [contenteditable="true"]`
+    const writeIn = async (name) => {
+      const box = h.locator(field(name)).first()
+      await box.scrollIntoViewIfNeeded(); await box.click(); await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace')
+    }
+    await writeIn('Summary')
+    await h.evaluate((sel) => {
+      const data = new DataTransfer()
+      data.setData('text/html', '<h1>Abbey Road</h1><p>Recorded in the summer.</p><img src="https://example.com/cover.jpg"><h3>Side two</h3>')
+      data.setData('text/plain', 'Abbey Road\nRecorded in the summer.\nSide two')
+      document.querySelector(sel).dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+    }, field('Summary')); await wait(400)
+    const summaryBox = await h.evaluate((sel) => { const box = document.querySelector(sel); return { blocks: box?.querySelectorAll('h1, h2, h3, img, figure').length ?? -1, words: box?.innerText ?? '' } }, field('Summary'))
+    await writeIn('What I learned')
+    await h.keyboard.type('Ringo kept time'); await h.keyboard.press('Shift+Enter'); await h.keyboard.type('George found the riff')
+    await writeIn('Projects')
+    await h.keyboard.type('Abbey Road sessions'); await h.keyboard.press('Meta+['); await wait(1500)
+    const fields = (await s.v('period', `week:${monday}`))?.fields ?? {}
+    check('Journal › Week: a web page pasted into "Summary" lands as its words only, no heading or picture shown that the field could never keep',
+      summaryBox.blocks === 0 && /Abbey Road/.test(summaryBox.words) && /Side two/.test(summaryBox.words), JSON.stringify(summaryBox))
+    check('Journal › Week: "What I learned" keeps a ⇧↵ as a new line, not two lines run into one word',
+      /Ringo kept time\nGeorge found the riff/.test(fields.learned ?? ''), JSON.stringify(fields.learned))
+    check('Journal › Week: "Projects" typed and left with ⌘[ at once, the caret still in it, is kept',
+      fields.projects === 'Abbey Road sessions', JSON.stringify(fields.projects))
+
+    // The look, as a first-timer meets it: every place to write on the Journal's pages is the Day's box (its corner, its
+    // padding, its caption's size, its edge), measured against the Day's own box within 1px.
+    await side('Journal'); await tab('Day'); await wait(800)
+    const lookOf = (sel) => h.evaluate((sel) => [...document.querySelectorAll(sel)].map((box) => {
+      const css = getComputedStyle(box)
+      const cap = box.querySelector(':scope > p, :scope > span')
+      return { radius: parseFloat(css.borderTopLeftRadius), padLeft: parseFloat(css.paddingLeft), padTop: parseFloat(css.paddingTop), edge: css.borderTopColor, cap: cap ? parseFloat(getComputedStyle(cap).fontSize) : null, name: box.getAttribute('data-field') ?? [...box.attributes].map((one) => one.name).filter((one) => one.startsWith('data-')).join(' ') }
+    }), sel)
+    // At rest: no caret in a box and no pointer over one, as their edge darkens for both.
+    const rest = async () => { await h.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur()); await h.mouse.move(1, 1); await wait(350) }
+    await rest()
+    const [dayLook] = await lookOf('[data-day-write]')
+    // A day still to come: its box to add a task (ArrowRight steps a day on, with the caret in no box).
+    await h.keyboard.press('ArrowRight'); await wait(900); await rest()
+    const ahead = await lookOf('[data-day-ahead-box]')
+    await h.keyboard.press('t'); await wait(600)
+    await cmdk("Week's page", "Week's page"); await rest()
+    const weekLooks = await lookOf('[data-week-write], [data-week-fields] [data-write-box], [data-week-review] [data-write-box]')
+    const off = [...ahead, ...weekLooks].filter((one) => !dayLook || Math.abs(one.radius - dayLook.radius) > 1 || Math.abs(one.padLeft - dayLook.padLeft) > 1 || Math.abs(one.padTop - dayLook.padTop) > 1 || one.edge !== dayLook.edge || one.cap === null || (dayLook.cap !== null && Math.abs(one.cap - dayLook.cap) > 1))
+    check('Journal: the Day\'s box, the box to add a task to a day to come and every Week box share one corner, padding, caption size and edge',
+      !!dayLook && ahead.length === 1 && weekLooks.length >= 8 && !off.length, JSON.stringify({ dayLook, ahead: ahead.length, week: weekLooks.length, off }))
+
+    // A power user marks a day with an emoji of their own: a heart, then a thumbs up typed over it, keeps the thumb whole.
+    await side('Journal'); await tab('Day'); await wait(600)
+    await h.locator('[data-day-more]').first().click(); await wait(400)
+    await h.locator('[data-name-day]').first().click(); await wait(600)
+    const other = h.locator('[role="dialog"] input[aria-label="Another emoji"]').first()
+    await other.click(); await h.keyboard.insertText('❤️'); await h.keyboard.insertText('👍'); await wait(200)
+    const emoji = await other.inputValue()
+    await h.keyboard.press('Escape'); await wait(400)
+    check('Journal › Day: "Name this day", a heart then a thumbs up typed in its own emoji box, keeps the thumbs up whole with no half heart',
+      emoji === '👍', JSON.stringify([...emoji].map((one) => one.codePointAt(0).toString(16))))
   })
 
   // ---- Stats, at a glance (its month and year are on the Month and Year pages now, cut list #68): the day's ticks counted.

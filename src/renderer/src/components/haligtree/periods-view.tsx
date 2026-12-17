@@ -28,7 +28,7 @@ import { useKept } from '@/lib/nav'
 import { DayBanner } from './scenery'
 import { WRAP_ROW, openWrap } from './wrap-story'
 import { EarlierPages, SERIF, weekSpan } from './issue'
-import { FoldItem, Grows, MenuRows, Island, Page, PanelAction, PanelRow, POP_ISLANDS, Rolling, SectionHead, Tip, Typed, typing, WRITE_BOX, WRITE_LABEL } from './ui'
+import { FoldItem, Grows, MenuRows, Island, Page, PanelAction, PanelRow, POP_ISLANDS, Rolling, SectionHead, Tip, Typed, typing, WRITE_BOX, WRITE_LABEL, writeHere } from './ui'
 import { dayjs, noon, num, plural } from '../../../../main/dates'
 import { useHere } from '@/lib/split'
 import { useSameWords } from '@/lib/same-words'
@@ -172,19 +172,6 @@ export function PeriodSteps({ scale, onScale, atNow, go, unit, scales = ['day', 
       )}
     </span>
   )
-}
-
-/** A press on a field's name or hint writes in its words, as a label's would, the caret at their end. */
-const writeHere = (event: React.MouseEvent<HTMLElement>): void => {
-  const words = event.currentTarget.querySelector<HTMLElement>('[contenteditable="true"]')
-  if (!words || words.contains(event.target as Node) || event.button !== 0) return
-  event.preventDefault()
-  words.focus()
-  const end = document.createRange()
-  end.selectNodeContents(words)
-  end.collapse(false)
-  getSelection()?.removeAllRanges()
-  getSelection()?.addRange(end)
 }
 
 /**
