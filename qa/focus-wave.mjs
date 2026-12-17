@@ -218,8 +218,11 @@ try {
   // "Draft the talk · Done" over "Draft the conference talk · 1 min" (13 Dec frames).
   const twice = await h.evaluate((id) => ({
     hour: document.querySelector(`[data-line-session="${id}"]`)?.textContent?.trim() ?? '',
-    list: document.querySelector(`[data-day-session="${id}"] button`)?.textContent?.trim() ?? ''
+    list: document.querySelector(`[data-day-session="${id}"] button`)?.textContent?.trim() ?? '',
+    rows: document.querySelectorAll(`[data-day-session="${id}"]`).length,
+    hours: document.querySelectorAll(`[data-line-session="${id}"]`).length
   }), now.id)
+  check('25: the session is one row under Sessions and one line in Today by the hour, never listed twice', twice.rows === 1 && twice.hours === 1, JSON.stringify(twice))
   const length = (text) => text.match(/· ((?:\d+ (?:min|h)|under a minute)[^·]*)$/)?.[1]?.trim()
   check('25: Today by the hour and Sessions give the session one name and one length', twice.hour.includes('Draft the conference talk') && !!length(twice.list) && length(twice.hour) === length(twice.list) && !/(\d+:\d+) to \1\b/.test(`${twice.hour} ${twice.list}`), JSON.stringify(twice))
   check('25: Go again after it is another bare session', (await v('session:last'))?.taskId === '', JSON.stringify(await v('session:last')))

@@ -204,6 +204,13 @@ try {
     check('Goals › On ice: "Put on ice" moves it from Someday to On ice, said "On ice since"', gone && /On ice since/.test(iced), JSON.stringify({ gone, iced }))
     await row().click({ button: 'right' }); await wait(400)
     await h.getByRole('menuitem', { name: /^Take off ice/ }).first().click(); await wait(1000)
+    // Taken off ice, "On ice" counts the goals still listed under it, as the page shows them (13 Dec frames: a goal
+    // no longer paused, the tab still said "On ice 1").
+    const thawed = await h.evaluate(() => ({
+      tab: document.querySelector('[data-chips="goals"] [data-chip="iced"] [data-chip-count]')?.textContent?.trim() ?? '0',
+      rows: [...document.querySelectorAll('[data-page] button[data-row]')].filter((one) => one.innerText.includes('Visit Hobbiton')).length
+    }))
+    check('Goals › On ice: "Take off ice" takes it off the list and out of the tab\'s count', thawed.rows === 0 && thawed.tab === '0', JSON.stringify(thawed))
     await tab(/^Someday/)
     await row().click({ button: 'right' }); await wait(400)
     await h.getByRole('menuitem', { name: /^Cross it off/ }).first().click(); await wait(1800)
@@ -753,6 +760,17 @@ try {
     const year = await pageText()
     const month = await h.evaluate(() => new Date().toLocaleDateString('en-GB', { month: 'long' }))
     check("Journal › Year: this month's row reads its new name", (await pageId()) === 'yearpage' && year.includes('The month of the move') && /1 of \d+ months? named/.test(year), year.slice(0, 400))
+    // The switch lights "Year" on the Year page: its chosen tab and its dark pill both over "Year" once settled
+    // (13 Dec frames, week-walk sheet 07: the Year page with "Month" lit).
+    await wait(800)
+    const lit = await h.evaluate(() => {
+      const row = document.querySelector('[data-chips="journal-scale"]')
+      const chosen = row?.querySelector('[role="tab"][aria-selected="true"]')
+      const ink = row?.querySelector('[data-chip-ink]')?.getBoundingClientRect()
+      const under = ink && [...(row?.querySelectorAll('[role="tab"]') ?? [])].find((one) => { const r = one.getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - (ink.left + ink.width / 2)) < 6 })
+      return { chosen: chosen?.getAttribute('data-chip') ?? null, pill: under?.getAttribute('data-chip') ?? null }
+    })
+    check('Journal › Year: the Day/Week/Month/Year switch lights “Year”, its pill on it', lit.chosen === 'year' && lit.pill === 'year', JSON.stringify(lit))
     // Each month once: the strokes' own month words are the way in, with the month's name under its word; no list of
     // twelve rows under the year saying every month again (the owner, 13 Dec: "mostly unjustified duplication").
     const once = await h.evaluate(() => {
