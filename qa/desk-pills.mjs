@@ -146,6 +146,10 @@ try {
   check('the card lies inside the glass, with no paper or shadow of its own', out.cards.length === 1 && out.cards[0].box[2] === 336 && out.cards[0].box[1] >= out.shape.y - 0.5 && out.cards[0].box[1] + out.cards[0].box[3] <= out.shape.y + out.shape.h + 0.5 && await notch.evaluate(() => { const look = getComputedStyle(document.querySelector('[data-notch-card] > *')); return look.backgroundColor === 'rgba(0, 0, 0, 0)' && look.boxShadow === 'none' }), JSON.stringify(out.cards))
   const says = await notch.evaluate(() => { const card = document.querySelector('[data-goal-card]'); return { days: card.querySelector('[data-need-days]')?.textContent?.trim(), gone: card.querySelector('[data-need-logs]')?.textContent ?? '', next: card.querySelector('[data-goal-next]')?.textContent ?? '', grid: !!card.querySelector('[data-goal-grid] *'), log: !!card.querySelector('[data-need-log]'), over: card.scrollHeight - card.clientHeight } })
   check('ring and card say one number, and the card keeps every fact, none cut', says.days === numberOf(dune.id) && /of the time gone/.test(says.gone) && /Dune film night/.test(says.next) && says.grid && says.log && says.over <= 1, JSON.stringify(says))
+  // Every square in its grid is one of the goal's own days: the days before it was set were drawn ahead of them as faint
+  // squares with nothing to say, up to a year of blank squares on the card (the lead, 17 Dec).
+  const blank = await notch.evaluate(() => { const svg = document.querySelector('[data-goal-card] [data-goal-grid] svg'); return { loose: svg ? svg.querySelectorAll(':scope > rect').length : -1, days: svg?.querySelectorAll('[data-road-day]').length ?? 0 } })
+  check('the card’s grid holds only the goal’s own days, no blank squares before them', blank.loose === 0 && blank.days > 0, JSON.stringify(blank))
   await shot(notch, '4-card')
   // The card's foot: the share of time gone and the logs on a line of their own, above “Log progress”, no “·” left hanging.
   const foot = await notch.evaluate(() => {

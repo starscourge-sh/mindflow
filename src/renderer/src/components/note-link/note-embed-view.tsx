@@ -14,6 +14,7 @@ import { notePowers } from "@/components/haligtree/note-powers"
 import { Orb } from "@/components/haligtree/orb"
 import { toast } from "@/components/haligtree/ui"
 import { quoted } from '../../../../main/clip'
+import { useEditable } from "@/lib/editable"
 
 /**
  * The notes already open around this one, outermost first: a note shown in
@@ -111,6 +112,7 @@ export function EmbeddedNote({ link, label, onUnembed, powers = false, reading =
               findNotes={findCaptures}
               findHeadings={findHeadings}
               onOpenNote={(to) => openNote(to)}
+              readOnly={reading}
               {...(powers ? notePowers({ ...note.powers, reading, onOpen: (type, at) => (onLeave?.(), window.api.openInHome(type, at)) }) : {})}
               onReady={words.ready}
               onChange={words.save}
@@ -146,10 +148,12 @@ function withLine(body: unknown, block: string, content: JSONContent[] | undefin
  * paste. Set apart as the app's own (a quiet panel, "Synced from" and the note), with "Unsync" to keep the words here
  * as plain words of this note.
  */
-function EmbeddedLine({ link, block, label, onUnsync, onRemove }: {
+function EmbeddedLine({ link, block, label, onUnsync, onRemove, reading = false }: {
   link: string
   block: string
   label: string
+  /** Locked for reading, as the note it sits in is. */
+  reading?: boolean
   /** This copy made plain words of this note's own, these words. */
   onUnsync?: (content: JSONContent[] | undefined) => void
   onRemove?: () => void
@@ -229,6 +233,7 @@ function EmbeddedLine({ link, block, label, onUnsync, onRemove }: {
             findNotes={findCaptures}
             findHeadings={findHeadings}
             onOpenNote={(to) => openNote(to)}
+            readOnly={reading}
             onGone={(gone) => void (editor.current === gone && (editor.current = null))}
             onReady={(ready) => void ((editor.current = ready), (shown.current = JSON.stringify(note.line?.content ?? [])))}
             onChange={save}
@@ -242,6 +247,7 @@ function EmbeddedLine({ link, block, label, onUnsync, onRemove }: {
 /** The block in a note: the other note drawn in place, and found by name when it came in as an Obsidian `![[Name]]`. */
 export function NoteEmbedView({ node, updateAttributes, editor, getPos }: NodeViewProps): React.JSX.Element {
   const { id, label, block } = node.attrs as { id: string; label: string; block: string }
+  const editable = useEditable(editor)
   // A note named but not found: as a link to nothing, it is made only when asked for.
   const [missing, setMissing] = useState(false)
   useEffect(() => {
@@ -282,12 +288,12 @@ export function NoteEmbedView({ node, updateAttributes, editor, getPos }: NodeVi
   }
   return (
     <NodeViewWrapper data-note-embed={id} className="note-embed">
-      {id && block ? <EmbeddedLine link={id} block={block} label={label} onUnsync={editor.isEditable ? unsync : undefined} onRemove={editor.isEditable ? remove : undefined} />
-        : id ? <EmbeddedNote link={id} label={label} onUnembed={editor.isEditable ? unembed : undefined} />
+      {id && block ? <EmbeddedLine link={id} block={block} label={label} onUnsync={editable ? unsync : undefined} onRemove={editable ? remove : undefined} reading={!editable} />
+        : id ? <EmbeddedNote link={id} label={label} onUnembed={editable ? unembed : undefined} reading={!editable} />
         : missing ? (
           <div contentEditable={false} className="my-1 flex items-center gap-2 rounded-lg px-3 py-2 text-control ring-1 ring-border">
             <span className="min-w-0 flex-1 text-foreground">{quoted(label, 80)} is not a page yet.</span>
-            {editor.isEditable && <button type="button" data-make-page className="shrink-0 rounded-md px-2 py-0.5 font-medium hover:bg-accent" onClick={(event) => make(event)}>Make it</button>}
+            {editable && <button type="button" data-make-page className="shrink-0 rounded-md px-2 py-0.5 font-medium hover:bg-accent" onClick={(event) => make(event)}>Make it</button>}
           </div>
         ) : (
         <div className="my-1 rounded-lg px-3 py-2 text-control ring-1 ring-border">Finding {quoted(label, 80)}…</div>

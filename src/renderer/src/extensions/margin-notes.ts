@@ -185,20 +185,19 @@ function noteView(editor: Editor, view: EditorView, getPos: () => number | undef
     return at == null ? null : at - 1 - drop
   }
   if (!write) {
-    // A locked page: the mark shows and hides the words, which stay as they are.
-    if (!writable(view)) {
-      mark.addEventListener("click", () => wrap.toggleAttribute("data-open"))
-      return wrap
-    }
+    // Read at the press, never as it is drawn: a note is locked and unlocked without its margin notes being drawn
+    // again, and one drawn unlocked then locked did nothing at all when pressed.
     // A press on its words or its mark goes into it, the caret where the words were pressed.
     const into = (event: MouseEvent): void => {
       const at = block()
-      if (event.button !== 0 || at == null) return
+      if (event.button !== 0 || at == null || !writable(view)) return
       event.preventDefault()
       enter(view, at, event.currentTarget === field ? { x: event.clientX, y: event.clientY } : null)
     }
     field.addEventListener("mousedown", into)
     mark.addEventListener("mousedown", into)
+    // A locked page: the mark shows and hides the words, which stay as they are.
+    mark.addEventListener("click", () => void (!writable(view) && wrap.toggleAttribute("data-open")))
     return wrap
   }
   wrap.setAttribute("data-writing", "")
@@ -324,13 +323,17 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
   const cue = document.createElement("div")
   cue.className = "mf-margin-cue"
   cue.setAttribute("aria-hidden", "true")
-  cue.textContent = "Click to write a note"
+  cue.textContent = "Add a note in the margin"
   cue.hidden = true
   let hovered: number | null = null
   // The line it last stood beside for the pointer. In the look's empty column it rests there once the pointer has gone
   // on, not back beside the first line: the pointer drifting off the column and on again sent it up the page and down
   // again (the owner, 16 Dec: "why is it snapping in and out as i move my cursor down or up").
   let last: number | null = null
+  // The place in the words level with the pointer: the cue stands beside that line of the block, not the block's
+  // first line. Beside a three-line quote it stood at the quote's top, 40 to 60px over the pointer, then hopped to the
+  // next block's top, so it ran away from the pointer (the owner, 18 Dec, rec.mov).
+  let under: number | null = null
   let bound: HTMLElement | null = null
   /** A line a note can still be asked for beside. */
   const takes = (pos: number): boolean => {
@@ -369,7 +372,21 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
     cue.style.textAlign = col.free ? "right" : ""
     // Its level is a glide (page-looks.css): from line to line it moves with the pointer, never jumps. Shown afresh it
     // fades in where it stands, set there first with no glide from wherever it last was.
-    const level = `0 ${Math.round(dom.getBoundingClientRect().top - hostBox.top + 0.2 * em)}px`
+    const inside = at != null && at === hovered && under != null && under > at && under < at + node.nodeSize
+    const top = inside ? view.coordsAtPos(under!).top : dom.getBoundingClientRect().top
+    // Never over a note's words already in the margin: a long note runs on down beside the lines under its own, and a
+    // note in the look's column is wider than its line (pic-bar's pointer walk, 18 Dec: the cue drawn on "Margin words").
+    const from = top + 0.2 * em
+    const to = from + (cue.offsetHeight || 1.4 * em)
+    const onNote = [...view.dom.querySelectorAll<HTMLElement>(".mf-margin-note .mf-margin-text")].some((one) => {
+      const r = one.getBoundingClientRect()
+      return r.height > 0 && r.top < to && r.bottom > from && r.left < col.left + col.width && r.right > col.left
+    })
+    if (onNote) {
+      cue.hidden = true
+      return
+    }
+    const level = `0 ${Math.round(from - hostBox.top)}px`
     if (cue.hidden) {
       cue.style.transition = "none"
       cue.style.translate = level
@@ -378,15 +395,29 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
     } else cue.style.translate = level
     cue.hidden = false
   }
+  // Where the pointer last stood: a page scrolled under a pointer at rest moves the lines past it with no move of the
+  // pointer, and the cue stood on at the old line, 1,200px from the one now under it (pic-bar's pointer walk, 18 Dec).
+  let pointer: { x: number; y: number } | null = null
+  const scrolled = (): void => {
+    if (!pointer || hovered == null) return
+    const at = document.elementFromPoint(pointer.x, pointer.y)
+    move({ clientX: pointer.x, clientY: pointer.y, target: at, button: 0 } as unknown as MouseEvent)
+  }
   const move = (event: MouseEvent): void => {
+    pointer = { x: event.clientX, y: event.clientY }
     const found = inMargin(view, event)
     // Still in the margin, between two lines or beside a block that takes no note (a table, a formula): it stays by the
     // last line, and goes only when the pointer leaves the margin. It went out in every gap and came back at the next
     // line, so the pointer moving down the margin made it blink (the owner, 17 Dec: "the heck is happening here?").
     if (!found && hovered != null && stillInMargin(view, event)) return
     const to = found ? found.pos : null
-    if (to === hovered) return
+    const style = getComputedStyle(view.dom)
+    const words = view.dom.getBoundingClientRect().left + parseFloat(style.paddingLeft)
+    const line = to == null ? null : (view.posAtCoords({ left: words + 2, top: event.clientY })?.pos ?? null)
+    const lineTop = line == null ? null : Math.round(view.coordsAtPos(line).top)
+    if (to === hovered && (line == null || lineTop === (under == null ? null : Math.round(view.coordsAtPos(under).top)))) return
     hovered = to
+    under = line
     if (to != null) last = to
     place()
   }
@@ -406,11 +437,13 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
     host.addEventListener("mousemove", move)
     host.addEventListener("mouseleave", leave)
     host.addEventListener("mousedown", press)
+    window.addEventListener("scroll", scrolled, { capture: true, passive: true })
   }
   const unbind = (): void => {
     bound?.removeEventListener("mousemove", move)
     bound?.removeEventListener("mouseleave", leave)
     bound?.removeEventListener("mousedown", press)
+    window.removeEventListener("scroll", scrolled, true)
     bound = null
   }
   return { place, destroy: () => (unbind(), cue.remove()) }

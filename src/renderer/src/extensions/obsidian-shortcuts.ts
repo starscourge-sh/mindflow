@@ -8,6 +8,7 @@ import { grow, markGrown } from "@/lib/grow-selection"
 import { liftOutOf, retypeList, toggleChecks } from "@/lib/retype-list"
 import { wordRangeAt } from "@/lib/word-range"
 import { vimPluginKey } from "@/extensions/vim-mode"
+import { blockAllowed } from "@/extensions/only-blocks"
 
 /**
  * Obsidian-style keyboard shortcuts.
@@ -259,18 +260,21 @@ export const ObsidianShortcuts = Extension.create<ObsidianShortcutOptions>({
           })
         },
       })
-    return [
-      retype(/^\s*([-+*])\s$/, "bulletList"),
-      retype(/^(\d+)\.\s$/, "orderedList"),
-      retype(/^\s*\[([( |x])?\]\s$/i, "taskList"),
-      wrapPlain(/^\s*([-+*])\s$/, "bulletList"),
-      wrapPlain(/^(\d+)\.\s$/, "orderedList"),
-      wrapPlain(/^\s*\[([( |x])?\]\s$/i, "taskList"),
-      marked(/^(#{1})\s$/, () => editor.chain().focus().setHeading({ level: 1 }).run()),
-      marked(/^(#{2})\s$/, () => editor.chain().focus().setHeading({ level: 2 }).run()),
-      marked(/^(#{3})\s$/, () => editor.chain().focus().setHeading({ level: 3 }).run()),
-      marked(/^>\s$/, () => editor.chain().focus().toggleBlockquote().run()),
+    // Only the marks for blocks this box makes (a journal's makes no heading: extensions/only-blocks.ts): the rest stay
+    // the words they were typed as.
+    const rules: [string, InputRule][] = [
+      ["bulletList", retype(/^\s*([-+*])\s$/, "bulletList")],
+      ["orderedList", retype(/^(\d+)\.\s$/, "orderedList")],
+      ["taskList", retype(/^\s*\[([( |x])?\]\s$/i, "taskList")],
+      ["bulletList", wrapPlain(/^\s*([-+*])\s$/, "bulletList")],
+      ["orderedList", wrapPlain(/^(\d+)\.\s$/, "orderedList")],
+      ["taskList", wrapPlain(/^\s*\[([( |x])?\]\s$/i, "taskList")],
+      ["heading", marked(/^(#{1})\s$/, () => editor.chain().focus().setHeading({ level: 1 }).run())],
+      ["heading", marked(/^(#{2})\s$/, () => editor.chain().focus().setHeading({ level: 2 }).run())],
+      ["heading", marked(/^(#{3})\s$/, () => editor.chain().focus().setHeading({ level: 3 }).run())],
+      ["blockquote", marked(/^>\s$/, () => editor.chain().focus().toggleBlockquote().run())],
     ]
+    return rules.filter(([block]) => blockAllowed(editor, block)).map(([, rule]) => rule)
   },
 
   addProseMirrorPlugins() {

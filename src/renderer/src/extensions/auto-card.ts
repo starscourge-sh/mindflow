@@ -5,6 +5,7 @@ import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
 import { closeHistory } from "@tiptap/pm/history"
 
 import { host } from "@/lib/host"
+import { blockAllowed } from "@/extensions/only-blocks"
 
 /**
  * A link on a line of its own becomes its card, by itself: pasted, or typed
@@ -114,7 +115,8 @@ export const AutoCard = Extension.create({
             // The step that makes the cards takes every line waiting.
             if (tr.getMeta(key)) return []
             const next = pending.map((one) => ({ ...one, pos: tr.mapping.map(one.pos) }))
-            if (!tr.docChanged || !editor.isEditable || !state.schema.nodes.bookmark) return next
+            // Never in a box that makes no link card (a journal's, extensions/only-blocks.ts): the link stays a link there.
+            if (!tr.docChanged || !editor.isEditable || !state.schema.nodes.bookmark || !blockAllowed(editor, "bookmark")) return next
             // Pasted: every bare-address line that arrived.
             if (tr.getMeta("uiEvent") === "paste") {
               let from = state.doc.content.size

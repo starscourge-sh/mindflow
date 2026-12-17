@@ -27,7 +27,7 @@ import { entry, inText, MODES, STYLES } from '../../../../main/cite-style'
  * What a setting will look like, shown where it is chosen: a thumbnail for
  * each choice, or a small live sample beside a switch that changes as the
  * switch does. Built from the same parts as the real thing (the pill's ring,
- * gleam and smoke, the bars, the hand-drawn marks, the private blur), so the
+ * gleam, the bars, the hand-drawn marks, the private blur), so the
  * sample is never a picture of something else. With Motion off or Reduce
  * motion, each shows its end state, still; sounds play only when asked.
  */

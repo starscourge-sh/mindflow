@@ -23,6 +23,7 @@ import {
 
 // --- Items ---
 import { slashItems } from "@/components/slash/slash-items"
+import { onlyOf } from "@/extensions/only-blocks"
 import { dockRoom } from "@/lib/dock-room"
 import { lookAtSelected } from "@/components/image/image-look"
 import { lookUpPicture } from "@/lib/picture-look-up"
@@ -220,8 +221,10 @@ export function BlockMenu({
 
   const term = query.trim().toLowerCase()
   const matches = (label: string) => label.toLowerCase().includes(term)
+  // A box with its own short `/` list (a journal's) turns a line into only what that list makes, or back into words.
+  const only = onlyOf(editor).slash
   const conversions = CONVERSIONS.filter(
-    (item) => matches(item.title) || (item.hint ? matches(item.hint) : false)
+    (item) => (!only || item.title === "Text" || only.includes(item.title)) && (matches(item.title) || (item.hint ? matches(item.hint) : false))
   )
 
   // Opening from the grip sets `open` directly, and Radix does not call

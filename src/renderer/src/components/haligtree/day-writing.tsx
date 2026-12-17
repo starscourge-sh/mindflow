@@ -18,6 +18,7 @@ import { clock, useMinute } from '@/lib/clock'
 import { useEditorDom } from '@/lib/editor-dom'
 import { BlurEdge } from './blur-edge'
 import { useOnShow } from './page-swap'
+import { tellDeskWriting } from './writing-room'
 
 
 /**
@@ -155,14 +156,21 @@ export function useWritingQuiet(editor: Editor | null, day: string): number {
       else if (lines.bottom < high) scroller.scrollTop -= high - lines.bottom
     }
     const back = (): void => {
-      // Leaving writing mode hushes its soundscape, whichever way: Esc ("Esc to leave"), a click away, another page.
-      // It comes again with the next words (the user, 20 Nov 2026: "pressed escape, it's still playing").
-      if (root.hasAttribute('data-day-writing')) scapeStop(1)
       words = 0
-      root.removeAttribute('data-day-writing')
       scroller?.removeEventListener('scroll', hold)
       scroller = null
+      if (!root.hasAttribute('data-day-writing')) return
+      // Leaving writing mode hushes its soundscape, whichever way: Esc ("Esc to leave"), a click away, another page.
+      // It comes again with the next words (the user, 20 Nov 2026: "pressed escape, it's still playing").
+      scapeStop(1)
+      root.removeAttribute('data-day-writing')
+      tellDeskWriting()
     }
+    // The caption over the words fades once you type and comes back on an emptied page, while you write alone (main.css).
+    const box = dom.closest('[data-day-write]')
+    // Emptied by its words, not by the editor's own "empty", which a day's page never is (it keeps a line and its marks).
+    const emptied = (): void => void (!editor.state.doc.textContent.trim() && box?.removeAttribute('data-day-begun'))
+    editor.on('update', emptied)
     const writing = (): void => {
       if (root.hasAttribute('data-day-writing')) return
       // Marked again: the page around the words may have been drawn anew since it opened.
@@ -171,6 +179,7 @@ export function useWritingQuiet(editor: Editor | null, day: string): number {
       // (room kept at their right), so centring it left the words 130px short of the middle at 1280px.
       root.style.setProperty('--mf-day-shift', `${Math.round(shiftOf(dom))}px`)
       root.setAttribute('data-day-writing', '')
+      tellDeskWriting()
       for (let up = dom.parentElement; up; up = up.parentElement) {
         if (/(auto|scroll)/.test(getComputedStyle(up).overflowY) && up.scrollHeight > up.clientHeight) { scroller = up; break }
       }
@@ -183,6 +192,7 @@ export function useWritingQuiet(editor: Editor | null, day: string): number {
       const now = Date.now()
       if (last && now - last < GAP) keepTime(day, timeOf(day) + now - last)
       last = now
+      if (event.key !== 'Backspace') box?.setAttribute('data-day-begun', '')
       root.setAttribute('data-day-typing', '')
       clearTimeout(typed)
       typed = window.setTimeout(quiet, TYPING)
@@ -222,6 +232,8 @@ export function useWritingQuiet(editor: Editor | null, day: string): number {
       shown.disconnect()
       off()
       back()
+      editor.off('update', emptied)
+      box?.removeAttribute('data-day-begun')
       // Run once the page is gone: only the day pages still open keep their way marked.
       markDayPaths()
       dom.removeEventListener('keydown', onKey, true)

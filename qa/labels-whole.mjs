@@ -90,6 +90,7 @@ try {
 
   const PAGES = [['home'], ['today'], ['upcoming'], ['alltasks'], ['day'], ['weekpage'], ['articles'], ['nuggets'], ['review'], ['goals'], ['calendar'], ['stats'], ['settings']]
   const bad = []
+  const said_twice = []
   for (const width of [900, 1300, 1700]) {
     await size(width, 860)
     for (const theme of ['light', 'dark']) {
@@ -98,6 +99,8 @@ try {
         await go(view); await settle()
         const list = await audit(h)
         if (list.length) bad.push(`${view} at ${width} ${theme}: ${said(list)}`)
+        // Review says when a card comes back once, in its tip: its ending and its Decks said it again on one page (13 Dec frames, labels-whole f10, anki f4-5).
+        if (view === 'review') said_twice.push(await h.evaluate(() => (document.querySelector('[data-page="review"]')?.innerText.match(/(start to forget|waits? longer)/gi) ?? []).length))
         if (shots && theme === 'dark' || shots && width === 900) await h.screenshot({ path: `${shots}/${view}-${width}-${theme}.png` })
       }
       // ⌘K, and a right-click menu on a task: floating things keep their rows whole too.
@@ -118,6 +121,7 @@ try {
     }
   }
   check('at 900, 1300 and 1700 px, light and dark, no button, tab, menu row, key or hint on any page breaks mid-phrase or is cut', bad.length === 0, bad.slice(0, 8).join(' | '))
+  check('Review says once, not twice, how a card comes back and waits longer', said_twice.length > 0 && said_twice.every((n) => n <= 1), JSON.stringify(said_twice))
 
   // Home on a wide window: "Next up" and "Questions you're holding" stand side by side, their headings level. They
   // stacked, each a short list over half a bare band, whenever Home had no Tidy and Again lists below them: the two

@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { Plus } from 'lucide-react'
 import { CalendarDays } from 'lucide-react'
 import { ListTodo, Timer as CalendarClock, Bookmark as Telescope, Inbox } from '@/components/ui/icons'
 import { addForDay, byDay, type Back } from '@/lib/calendar'
 import { useHere } from '@/lib/split'
 import { itemName } from '@/lib/tasks'
 import { useLive, haligtree, type Task } from '@/lib/haligtree'
-import { Count, Island, Tags } from './ui'
+import { Count, Island, Tags, WRITE_BOX, WRITE_LABEL, writeHere } from './ui'
+import { PlainField } from './presets'
 import { RowMenu, type RowItem } from './row-menu'
 import { PICKED_MARK, usePickMixed } from './pick-mixed'
 import { DOT_IN_ROOM, SessionDot, TaskSpent, useTaskTime } from './task-time'
@@ -41,12 +41,15 @@ export function DayAhead({ day, tasks, onOpen, menuFor }: {
   const add = (): void => void addForDay(text, day).then((made) => made && setText(''))
   return (
     <div data-day-ahead className="mt-6 flex flex-col gap-6">
-      <label className="flex items-center gap-2 rounded-lg border px-3 py-2 focus-within:border-foreground/30">
-        <Plus className="size-4 shrink-0 text-foreground/70" />
-        <input data-day-ahead-add value={text} onChange={(event) => setText(event.target.value)} placeholder="Add a task for this day"
-          onKeyDown={(event) => event.key === 'Enter' && (event.preventDefault(), add())}
-          className="min-w-0 flex-1 bg-transparent text-body text-foreground outline-none placeholder:text-muted-foreground" />
-      </label>
+      {/* The Journal's one place to write (WRITE_BOX), its name at its top, as the Day's own box and the Week's one-line
+          fields are: a bordered row of its own with a plus read as a second kind of input on the same page. Written in
+          the one editor (PlainField), so ↵ waits for a word being picked in a Japanese or Chinese input, Vim keys it, and
+          ⇧↵ makes no second line. */}
+      <div data-write-box data-day-ahead-box className={`flex flex-col ${WRITE_BOX}`} onMouseDown={writeHere}>
+        <span className={WRITE_LABEL}>Add a task for this day</span>
+        <PlainField data-day-ahead-add line vimStart="insert" value={text} onChange={setText} label="Add a task for this day" placeholder="What to do, then ↵"
+          onKey={(event) => void (event.key === 'Enter' && !event.shiftKey && (event.preventDefault(), add()))} className="text-foreground" />
+      </div>
       {several.bar && <div data-pick-bar className="sticky top-0 z-20 flex min-h-11 items-center border-b bg-background py-1.5">{several.bar}</div>}
       {!shown.length && <p data-day-nothing className="text-body text-foreground/85">Nothing planned for this day yet. Add a task above, or drag one onto it in the Calendar.</p>}
       {sections.filter(([, , rows]) => rows.length).map(([title, Icon, rows]) => (

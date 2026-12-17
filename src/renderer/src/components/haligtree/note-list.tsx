@@ -1153,10 +1153,13 @@ export function ListSearch({
   return (
     // 'always': a list's toolbar, where the search is its magnifier until clicked (or ⌘F). The magnifier stays at the
     // field's right end, so it never slides out from under the pointer as the field opens to its left.
+    // Opened, it is as wide as its words ask (a letter's width each, a little over, and room for the magnifier), up to
+    // 18rem: a fixed 12rem cut "Find by note, name or words" to "Find by note, name or wor", with no "…" (13 Dec frames).
     <label ref={box} data-list-search={fold === 'always' ? 'icon' : fold ? 'fold' : ''} data-typed={value ? '' : undefined}
+      style={{ '--search-fit': `min(18rem, calc(${[...placeholder].length}ch + 2.5rem))` } as React.CSSProperties}
       className={fold === 'always'
-        ? 'flex h-7 w-7 min-w-7 max-w-full flex-row-reverse cursor-pointer items-center gap-1.5 rounded-md px-[0.4375rem] text-control text-muted-foreground transition-[width,background-color] duration-200 ease-in-out hover:bg-accent/60 hover:text-foreground focus-within:w-48 focus-within:bg-accent focus-within:text-foreground data-[typed]:w-48 data-[typed]:bg-accent/60 motion-reduce:transition-none'
-        : `flex h-7 ${className} max-w-full items-center gap-1.5 rounded-md bg-accent/60 px-2 text-control text-muted-foreground focus-within:bg-accent focus-within:text-foreground ${fold ? 'cursor-pointer transition-[width] duration-200 ease-in-out @max-[696px]/line:w-7 @max-[696px]/line:px-[0.4375rem] @max-[696px]/line:focus-within:w-40 @max-[696px]/line:data-[typed]:w-40 [&:not(:focus-within)]:hover:bg-accent' : ''}`}>
+        ? 'flex h-7 w-7 min-w-7 max-w-full flex-row-reverse cursor-pointer items-center gap-1.5 rounded-md px-[0.4375rem] text-control text-muted-foreground transition-[width,background-color] duration-200 ease-in-out hover:bg-accent/60 hover:text-foreground focus-within:w-[max(12rem,var(--search-fit))] focus-within:bg-accent focus-within:text-foreground data-[typed]:w-[max(12rem,var(--search-fit))] data-[typed]:bg-accent/60 motion-reduce:transition-none'
+        : `flex h-7 ${className} max-w-full items-center gap-1.5 rounded-md bg-accent/60 px-2 text-control text-muted-foreground focus-within:bg-accent focus-within:text-foreground ${fold ? 'cursor-pointer transition-[width] duration-200 ease-in-out @max-[696px]/line:w-7 @max-[696px]/line:px-[0.4375rem] @max-[696px]/line:focus-within:w-[max(10rem,var(--search-fit))] @max-[696px]/line:data-[typed]:w-[max(10rem,var(--search-fit))] [&:not(:focus-within)]:hover:bg-accent' : ''}`}>
       <SearchIcon aria-hidden className="size-3.5 shrink-0" />
       <input
         aria-label={placeholder}

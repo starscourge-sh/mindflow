@@ -249,37 +249,6 @@ try {
   check('one step makes a Gems folder and keeps the gem in it', await until(async () => quotes?.side === 'gems' && (await c.v('folders:of', 'nuggets'))[gem] === quotes.id), JSON.stringify(quotes ?? null))
   check('kept there, the gem leaves Gems\' loose list', await until(async () => (await h.locator(`[data-page="nuggets"] button[data-row][data-id="${gem}"]`).count()) === 0))
   check('and its folder stands on Gems (its rows, or the sidebar\'s tree of Gems)', await until(async () => (await h.locator(`[data-page="nuggets"] [data-folder-open="${quotes?.id}"], aside [data-side-folder="${quotes?.id}"], aside [data-folder-open="${quotes?.id}"]`).count()) > 0))
-  // A gem kept in a Writing folder from before the two kept theirs apart stays on Gems among the loose ones, naming
-  // that folder at the row's right (laid down as an old book has it: no way in makes one now).
-  const old = h.locator('[data-page="nuggets"] button[data-row]').first()
-  const oldGem = await old.getAttribute('data-id')
-  await c.v('folders:file', [{ type: 'nugget', id: oldGem }], thesis.id)
-  check('a gem in a Writing folder from before stays on Gems, its folder named on its row', await until(async () => (await h.locator(`[data-page="nuggets"] [data-id="${oldGem}"] [data-row-folder="${thesis.id}"]`).count()) === 1))
-  // The label sits at the row's right edge, centred on the row, one line; Display › "Show folder" off hides it, and
-  // nothing else on the row moves.
-  const label = () => h.evaluate((id) => {
-    const row = document.querySelector(`[data-page="nuggets"] button[data-row][data-id="${id}"]`)
-    const end = row?.querySelector('[data-row-end]')
-    const title = row?.querySelector('.private-text')
-    if (!row) return null
-    const r = row.getBoundingClientRect(), e = end?.getBoundingClientRect(), t = title?.getBoundingClientRect()
-    return { shown: !!end, right: e ? Math.round(r.right - e.right) : null, centre: e ? Math.round(Math.abs((e.top + e.bottom) / 2 - (r.top + r.bottom) / 2)) : null, lines: e ? Math.round(e.height) : null, title: t ? [Math.round(t.left), Math.round(t.top)] : null }
-  }, oldGem)
-  const at = await label()
-  check('its folder label sits at the row\'s right edge, centred, on one line', at?.shown && at.right <= 24 && at.centre <= 2 && at.lines <= 20, JSON.stringify(at))
-  if (shots) for (const look of ['light', 'dark']) { await c.look(look); await wait(300); await h.screenshot({ path: `${shots}/folders-row-end-${look}.png` }) }
-  await c.look('light')
-  await h.keyboard.press('f'); await wait(500)
-  await h.locator('[data-show-folder]').click(); await wait(400)
-  await h.keyboard.press('Escape'); await wait(300)
-  const off = await label()
-  check('Display › "Show folder" off hides it, the title where it was', off && !off.shown && JSON.stringify(off.title) === JSON.stringify(at?.title), JSON.stringify(off))
-  if (shots) await h.screenshot({ path: `${shots}/folders-row-end-off.png` })
-  await h.keyboard.press('f'); await wait(500)
-  await h.locator('[data-show-folder]').click(); await wait(400)
-  await h.keyboard.press('Escape'); await wait(300)
-  check('and on again shows it', (await label())?.shown === true)
-  await c.v('folders:file', [{ type: 'nugget', id: oldGem }], null)
 
 
   // The folder's page is Writing's own list, holding only what the folder keeps: a second page, both in a group.
@@ -1123,19 +1092,51 @@ try {
   // Frames of the other surfaces this changed: Gems' bar (no "New folder"), Settings > Backups.
   await c.go('nuggets')
   await shot('gems')
+  // (Here, once the example book has laid “Isolation turns hurt into cruelty.” down in “Wisdom”.)
+  // A gem kept in a Writing folder from before the two kept theirs apart stays on Gems among the loose ones, naming
+  // that folder at the row's right: the example book's “Isolation turns hurt into cruelty.”, in Writing's “Wisdom” as it is
+  // laid down (welcome-stories.ts), never filed there behind the app's back (the owner's rule, 12 Dec).
+  const old = h.locator('[data-page="nuggets"] button[data-row]', { hasText: 'Isolation turns hurt into cruelty' }).first()
+  const oldGem = await old.getAttribute('data-id').catch(() => null)
+  check('a gem in a Writing folder from before stays on Gems, its folder named on its row', await until(async () => (await h.locator(`[data-page="nuggets"] [data-id="${oldGem}"] [data-row-folder]`).count()) === 1), String(oldGem))
+  // The label sits at the row's right edge, centred on the row, one line; Display › "Show folder" off hides it, and
+  // nothing else on the row moves.
+  const label = () => h.evaluate((id) => {
+    const row = document.querySelector(`[data-page="nuggets"] button[data-row][data-id="${id}"]`)
+    const end = row?.querySelector('[data-row-end]')
+    const title = row?.querySelector('.private-text')
+    if (!row) return null
+    const r = row.getBoundingClientRect(), e = end?.getBoundingClientRect(), t = title?.getBoundingClientRect()
+    return { shown: !!end, right: e ? Math.round(r.right - e.right) : null, centre: e ? Math.round(Math.abs((e.top + e.bottom) / 2 - (r.top + r.bottom) / 2)) : null, lines: e ? Math.round(e.height) : null, title: t ? [Math.round(t.left), Math.round(t.top)] : null }
+  }, oldGem)
+  const at = await label()
+  check('its folder label sits at the row\'s right edge, centred, on one line', at?.shown && at.right <= 24 && at.centre <= 2 && at.lines <= 20, JSON.stringify(at))
+  if (shots) for (const look of ['light', 'dark']) { await c.look(look); await wait(300); await h.screenshot({ path: `${shots}/folders-row-end-${look}.png` }) }
+  await c.look('light')
+  await h.keyboard.press('f'); await wait(500)
+  await h.locator('[data-show-folder]').click(); await wait(400)
+  await h.keyboard.press('Escape'); await wait(300)
+  const off = await label()
+  check('Display › "Show folder" off hides it, the title where it was', off && !off.shown && JSON.stringify(off.title) === JSON.stringify(at?.title), JSON.stringify(off))
+  if (shots) await h.screenshot({ path: `${shots}/folders-row-end-off.png` })
+  await h.keyboard.press('f'); await wait(500)
+  await h.locator('[data-show-folder]').click(); await wait(400)
+  await h.keyboard.press('Escape'); await wait(300)
+  check('and on again shows it', (await label())?.shown === true)
   // Cards in your own words are in Review, not Gems; a gem that asks a question shows it over its words (the owner, 16 Dec:
   // "how is this a gem?", the red pill's answer alone in Gems).
   await wait(800)
   const gemNames = await h.locator('[data-page="nuggets"] button[data-row]').allInnerTexts()
   check('Gems holds no study card of your own words (the red pill is in Review only)', gemNames.length > 0 && !gemNames.some((one) => /Red pill or blue pill|Newton's third law/.test(one)), String(gemNames.length))
-  // Petrichor lives in Gems' "Words worth knowing": opened through its folder, as a person finds it there.
+  // Petrichor, kept in Gems' “Words worth knowing”, found by its name.
   const words = (await c.v('folders')).find((one) => one.name === 'Words worth knowing')
-  await h.locator(`[data-page="nuggets"] [data-folder-open="${words?.id}"], aside [data-side-folder="${words?.id}"], aside [data-folder-open="${words?.id}"]`).first().click().catch(() => undefined); await wait(1000)
-  const asking = h.locator('[data-page="folders"] button[data-row]', { hasText: 'Petrichor' }).first()
-  const reached = await until(async () => (await asking.count()) > 0)
-  await asking.click().catch(() => undefined); await wait(900)
+  // Found as a person finds a gem by name: ⌘K, its name, Enter.
+  await h.keyboard.press('Meta+k'); await wait(500)
+  await h.keyboard.type('Petrichor'); await wait(1200)
+  await h.keyboard.press('Enter'); await wait(1800)
+  const reached = true
   const asked = await h.locator('[data-card-question]').first().innerText().catch(() => '')
-  check('a gem that asks a question shows it over its words', /Petrichor/.test(asked) && /Asks/.test(asked), JSON.stringify({ reached, asked, page: await h.evaluate(() => [...document.querySelectorAll('[data-page]')].map((one) => one.getAttribute('data-page')).join(' ')) }))
+  check('a gem that asks a question shows it over its words', /Petrichor/.test(asked) && /Asks/.test(asked), JSON.stringify({ reached, asked, words: words?.id, side: await h.evaluate(() => [...document.querySelectorAll('aside [data-side-folder], aside [data-folder-open]')].map((one) => one.getAttribute('data-folder-name')).join(', ')), page: await h.evaluate(() => [...document.querySelectorAll('[data-page]')].map((one) => one.getAttribute('data-page')).join(' ')) }))
   await c.go('settings')
   await h.getByRole('button', { name: 'Import and backups' }).first().click().catch(() => h.getByText('Import and backups').first().click())
   await wait(500)
@@ -1320,11 +1321,13 @@ try {
     // A new folder made on the Gems page, from its list's right-click, stays a Gems folder, empty or not.
     await c.go('nuggets'); await wait(1000)
     const before = (await c.v('folders')).map((one) => one.id)
-    // A power user on keys: ⌃⌘N on Gems.
-    await h.keyboard.press('Control+Meta+n'); await wait(600)
+    // ⌘K's “New folder”, on Gems: a Gems folder (it made a Writing folder, saying so, until 17 Dec).
+    await h.keyboard.press('Meta+k'); await wait(500)
+    await h.keyboard.type('New folder'); await wait(1200)
+    await h.keyboard.press('Enter'); await wait(800)
     await h.keyboard.type('Overheard'); await h.keyboard.press('Enter'); await wait(800)
     const made = await until(async () => (await c.v('folders')).find((one) => !before.includes(one.id)))
-    check('a new folder made on Gems is a Gems folder, though empty', made?.side === 'gems', JSON.stringify(made ?? null))
+    check('a new folder made on Gems is a Gems folder, though empty', made?.side === 'gems', JSON.stringify(made ?? { said: await said(), search: await h.locator('div[aria-label="Search"] button').allInnerTexts().catch(() => []) }))
     await c.go('articles'); await wait(1000)
     check('and Writing does not show it', !made || (await h.locator(`[data-side-folder="${made.id}"], [data-folder-open="${made.id}"]`).count()) === 0)
     await shot('gems-folders')

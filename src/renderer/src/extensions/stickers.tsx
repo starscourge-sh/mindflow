@@ -685,7 +685,9 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
    * (⌥ held: a copy, the first staying). Esc, or let go over no note, it glides back home and settles.
    */
   const grab = (event: React.PointerEvent): void => {
-    if (event.button !== 0 || !editable) return
+    // Read as it is pressed, not as it was drawn: drawn while its note was still opening (not yet editable), it could
+    // never be picked up after, and the press only moved the caret, the sticker staying put (sandbox-works, 34px off).
+    if (event.button !== 0 || !view.editable) return
     event.preventDefault()
     event.stopPropagation()
     setPicked({ view, id })
@@ -849,7 +851,8 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
       const lineBox = line.getBoundingClientRect()
       const x = Math.round(Math.max(page.left - lineBox.left - box.width * 0.4, Math.min(box.left - lineBox.left, page.right - lineBox.left - box.width * 0.6)))
       // Kept where it is seen, less how far off its place it stands there (glide): let go, it does not move.
-      const y = Math.round(box.top - slipSeen(view, box.top, box.width) - lineBox.top)
+      const slip = slipSeen(view, box.top, box.width)
+      const y = Math.round(box.top - slip - lineBox.top)
       const here = live?.stickers.get(id)
       const same = to === here?.pos
       if (!same) arriving.set(id, "dropped")
@@ -859,6 +862,11 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
         element.style.left = `${x}px`
         element.style.top = `${y}px`
         element.style.translate = ""
+        // Its slip is the one it has at rest here, in the same frame: picked up while still gliding with the scroll, it
+        // kept the slip it had then, and glided on from it after the drop, landing 34px from where it was let go.
+        rides.delete(element)
+        slips.set(element, slip)
+        element.style.transform = slip ? `translateY(${slip.toFixed(1)}px)` : ""
         delete element.dataset.held
         glide(view)
       }
@@ -1158,6 +1166,7 @@ export const Stickers = Extension.create({
           lives.set(view, live)
           notes.add(view)
           const stopGlide = glides(view)
+          const stopAside = gripsAside(view)
           return {
             update: (now, was) => {
               if (now.state.doc !== was.doc) refresh(live)
@@ -1167,6 +1176,7 @@ export const Stickers = Extension.create({
             },
             destroy: () => {
               stopGlide()
+              stopAside()
               lives.delete(view)
               notes.delete(view)
               for (const one of crossings) if (one.ends.some((end) => end.view === view)) crossings.delete(one)
@@ -1178,6 +1188,32 @@ export const Stickers = Extension.create({
     ]
   }
 })
+
+/**
+ * Over a sticker, the line's grip steps aside: a sticker in the margin sat under the grip of the line beside it, so a
+ * press meant for the sticker carried the whole line instead (sandbox-works, a sticker part way down a note). The grip
+ * is beside the page's words (`.tiptap-drag-handle`, in the editor's parent), so the pointer is read there.
+ */
+function gripsAside(view: EditorView): () => void {
+  const room = view.dom.parentElement
+  if (!room) return () => undefined
+  const over = (event: PointerEvent): void => {
+    if (event.buttons) return
+    const on = [...view.dom.querySelectorAll<HTMLElement>(".hg-sticker")].some((one) => {
+      const r = one.getBoundingClientRect()
+      return event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom
+    })
+    room.toggleAttribute("data-over-sticker", on)
+  }
+  const gone = (): void => room.removeAttribute("data-over-sticker")
+  room.addEventListener("pointermove", over, { capture: true, passive: true })
+  room.addEventListener("pointerleave", gone)
+  return () => {
+    room.removeEventListener("pointermove", over, true)
+    room.removeEventListener("pointerleave", gone)
+    gone()
+  }
+}
 
 /** The editor's view, once it has one. */
 const viewOf = (editor: Editor): EditorView | null => {

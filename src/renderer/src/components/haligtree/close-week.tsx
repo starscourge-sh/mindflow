@@ -5,7 +5,8 @@ import { realMove } from '@/lib/real-move'
 import { EASE, still as calm, useByKeys } from '@/lib/motion'
 import { unloaded, useLive, haligtree, type PeriodPage, type Task } from '@/lib/haligtree'
 import { Button } from '@/components/ui/button'
-import { CloseBeside, Kbd, Tags, listEnd, toast } from './ui'
+import { CloseBeside, Kbd, Tags, listEnd, toast, WRITE_BOX, writeHere } from './ui'
+import { PlainField } from './presets'
 import { onTodayIn, taskName, todayInOrder } from '@/lib/tasks'
 import { shiftTo } from './tasks-view'
 import { WeekFit } from './week-fit'
@@ -126,6 +127,17 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
     })
   }
   const close = (): void => (chime('fold'), onClose())
+  // Its two lines typed and the sheet gone without “Close the week” (Esc, its ×, a page key): kept, as Close the day keeps
+  // its line however the page is left. Read off the last render, as the sheet is already gone.
+  const typed = useRef({ well, one, closing })
+  typed.current = { well, one, closing }
+  const keeping = useRef(() => undefined as void)
+  keeping.current = () => {
+    if (typed.current.closing) return
+    void save(`week:${monday}`, 'summary', typed.current.well)
+    void save(`week:${nextMonday}`, 'theme', typed.current.one)
+  }
+  useEffect(() => () => keeping.current(), [])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
@@ -188,8 +200,11 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
                 ))}
               </p>
             )}
-            <input value={well ?? page?.fields.summary ?? ''} onChange={(event) => setWell(event.target.value)} placeholder="What went well, in a line" aria-label="What went well"
-              className="mf-ruled mt-2.5 w-full bg-transparent py-1.5 text-body text-foreground outline-none placeholder:text-muted-foreground" />
+            {/* The Journal's one place to write (WRITE_BOX), as the Week's own "Summary" it is kept as: a ruled line here was
+                a third kind of input for the same words. Its name is the part's heading above it. */}
+            <div data-write-box data-close-field="well" className={`mt-2.5 flex flex-col ${WRITE_BOX}`} onMouseDown={writeHere}>
+              <PlainField line vimStart="insert" value={well ?? page?.fields.summary ?? ''} onChange={setWell} placeholder="What went well, in a line" label="What went well" className="text-foreground" />
+            </div>
             <p className="mt-1 text-control text-muted-foreground">Kept as the week's summary, on its page.</p>
           </section>
 
@@ -226,9 +241,11 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
           {/* 3. The one thing for next week. */}
           <section data-close-one>
             <h3 className={heading}>The one thing for next week</h3>
-            <input value={one ?? ahead?.fields.theme ?? ''} onChange={(event) => setOne(event.target.value)} placeholder="If only one thing gets done, it is…" aria-label="The one thing for next week"
-              onKeyDown={(event) => event.key === 'Enter' && (event.preventDefault(), finish())}
-              className="mf-ruled mt-1.5 w-full bg-transparent py-1.5 text-body text-foreground outline-none placeholder:text-muted-foreground" />
+            {/* ↵ closes the week, never the ↵ that picks a word in a Japanese or Chinese input (the editor waits for it). */}
+            <div data-write-box data-close-field="one" className={`mt-1.5 flex flex-col ${WRITE_BOX}`} onMouseDown={writeHere}>
+              <PlainField line vimStart="insert" value={one ?? ahead?.fields.theme ?? ''} onChange={setOne} placeholder="If only one thing gets done, it is…" label="The one thing for next week"
+                onKey={(event) => void (event.key === 'Enter' && !event.shiftKey && (event.preventDefault(), finish()))} className="text-foreground" />
+            </div>
             <p className="mt-1 text-control text-muted-foreground">It heads next week's page.</p>
           </section>
         </div>

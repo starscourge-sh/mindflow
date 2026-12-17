@@ -1528,10 +1528,12 @@ function RoadCard({ item, from, target, today: now, picked, onPick, steps = [] }
 
 /**
  * The beacon's road: a dense field, like a phone's dot widget: small dots,
- * day after day, left to right, filling the card. The days before the goal
- * was set fill the rows ahead of it, faint, so the field is always full and
- * the goal's own days sit at its end, the day itself last. The card is
- * dragged by its whole face, so the marked dots get a spot each to point at.
+ * day after day, left to right, from the day the goal was set to the day
+ * itself, last. Only the goal's own days: the days before it was set filled
+ * the rows ahead of it as faint squares, up to a year of blank squares on the
+ * desktop card with nothing to read (the page's road dropped the same field).
+ * The card is dragged by its whole face, so the marked dots get a spot each to
+ * point at.
  */
 function Field({ goal, from, target, today, logs }: RoadProps): React.JSX.Element {
   const road = journey(from, target, today)
@@ -1555,10 +1557,8 @@ function Field({ goal, from, target, today, logs }: RoadProps): React.JSX.Elemen
   // A long road (a goal a year away) packs its dots smaller until it fits the card.
   let across = flow ? Math.max(7, Math.floor(width / 9)) : road.cols
   while (flow && height > 0 && across < width / 3 && Math.ceil(road.dots.length / across) * (width / across) > height) across += 1
-  const room = flow ? Math.max(Math.ceil(road.dots.length / across), Math.floor(height / (width / across))) : 0
-  const lead = flow ? Math.min(365, Math.max(0, room * across - road.dots.length)) : 0
-  const down = flow ? Math.ceil((lead + road.dots.length) / across) : road.rows
-  const place = (dot: Dot, index: number): Dot => (flow ? { ...dot, col: (index + lead) % across, row: Math.floor((index + lead) / across) } : dot)
+  const down = flow ? Math.ceil(road.dots.length / across) : road.rows
+  const place = (dot: Dot, index: number): Dot => (flow ? { ...dot, col: index % across, row: Math.floor(index / across) } : dot)
   const step = width ? width / across : most
   const cell = flow ? step : Math.min(step, most)
   const at = (dot: Dot): { x: number; y: number } => ({ x: (dot.col + 0.5) * step, y: (dot.row + 0.5) * cell })
@@ -1571,9 +1571,6 @@ function Field({ goal, from, target, today, logs }: RoadProps): React.JSX.Elemen
         className="block h-auto w-full overflow-visible"
         onMouseLeave={() => setHover(null)}
       >
-        {Array.from({ length: lead }, (_, index) => (
-          <Sq key={`before-${index}`} cx={((index % across) + 0.5) * step} cy={(Math.floor(index / across) + 0.5) * cell} r={0.34 * cell} fill="currentColor" style={{ opacity: 0.06 }} />
-        ))}
         {road.dots.map((given, index) => {
           const dot = place(given, index)
           return <RoadDot key={dot.day} dot={dot} x={at(dot).x} y={at(dot).y} cell={cell} logged={logsIn(days, dot).length > 0} marker={milestoneIn(dot)} mark={markIn(dot)} on={false} compact />

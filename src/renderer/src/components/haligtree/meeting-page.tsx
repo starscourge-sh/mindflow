@@ -13,6 +13,7 @@ import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { SoundPlayer, clock } from './sound-player'
 import { Island, POP_ISLANDS, toast } from './ui'
 import { readTake, type Take } from '@/lib/meeting-take'
+import { useEditable } from '@/lib/editable'
 import { aimNow, aimTaken } from '@/lib/meeting'
 import { sameVoice, settledVoices, transcriptLines, voiceName, type ActionItem, type MeetingLine } from '../../../../main/meeting-doc'
 
@@ -41,7 +42,7 @@ export function MeetingView({ node, editor, updateAttributes }: NodeViewProps): 
   const [lit, setLit] = useState(-1)
   const take = readTake(a.take)
   const nameOf = useCallback((who?: string): string => voiceName(who || 'you', a.names), [a.names])
-  const editable = editor.isEditable
+  const editable = useEditable(editor)
 
   const audio = (): HTMLAudioElement | null => box.current?.querySelector('[data-meeting-player] audio') ?? null
   // Play from a moment: a line, a noted moment, an item, a found line. The page follows the line from there.

@@ -5,6 +5,8 @@ import { QUESTIONS, type Question } from '../../../../main/journal-words'
 import { Chips } from './display'
 import { Section } from './stats-view'
 import { chime } from '@/lib/sound'
+import { PlainField } from './presets'
+import { WRITE_BOX, writeHere } from './ui'
 import { unloaded, useLive } from '@/lib/haligtree'
 
 const call = <T,>(channel: string, ...args: unknown[]): Promise<T> => window.api.haligtree(channel, ...args) as Promise<T>
@@ -21,8 +23,8 @@ export function JournalQuestions({ day, heading, className = '' }: { day: string
     void call<Partial<Record<Question, string>>>('journal:day', day).then((had) => here && (setAnswers((was) => ({ ...had, ...was })), setKept(had)))
     return () => void (here = false)
   }, [day])
-  const keep = (question: Question): void => {
-    const text = (answers[question] ?? '').trim()
+  const keep = (question: Question, typed?: string): void => {
+    const text = (typed ?? answers[question] ?? '').trim()
     if (text === (kept[question] ?? '').trim()) return
     void call('journal:save', day, question, text).then(() => (chime('noted'), setKept((was) => ({ ...was, [question]: text }))))
   }
@@ -31,12 +33,14 @@ export function JournalQuestions({ day, heading, className = '' }: { day: string
       {(Object.keys(QUESTIONS) as Question[]).map((question) => (
         <section key={question} data-close-journal={question} className={className}>
           <h3 className={heading}>{QUESTIONS[question]}</h3>
-          <form className="mt-1.5 flex min-w-0 items-center gap-2 rounded-md border px-2.5 py-1.5 focus-within:border-foreground/25" onSubmit={(event) => (event.preventDefault(), keep(question))}>
-            <input value={answers[question] ?? ''} onChange={(event) => setAnswers((was) => ({ ...was, [question]: event.target.value }))} onBlur={() => keep(question)}
-              placeholder={question === 'well' ? 'One thing, however small' : 'Something you know now'} aria-label={QUESTIONS[question]}
-              className="min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground" />
+          {/* The Journal's one place to write (WRITE_BOX), its name the question above it. Written in the one editor: ↵ or
+              leaving keeps it, and so does the sheet going with the caret still in it; ↵ waits for a word being picked in
+              a Japanese or Chinese input. */}
+          <div data-write-box data-close-field={question} className={`mt-1.5 flex min-w-0 items-center gap-2 ${WRITE_BOX}`} onMouseDown={writeHere}>
+            <PlainField line vimStart="insert" value={answers[question] ?? ''} onChange={(text) => setAnswers((was) => ({ ...was, [question]: text }))} onSave={(text) => keep(question, text)}
+              placeholder={question === 'well' ? 'One thing, however small' : 'Something you know now'} label={QUESTIONS[question]} className="min-w-0 flex-1 text-foreground" />
             {kept[question] && kept[question] === (answers[question] ?? '').trim() && <span className="shrink-0 text-control font-medium text-foreground">Kept</span>}
-          </form>
+          </div>
         </section>
       ))}
     </>

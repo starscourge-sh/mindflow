@@ -39,6 +39,15 @@ const overPage = (): boolean =>
   [...document.querySelectorAll<HTMLElement>('[role="menu"], [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper], [data-proofing]')]
     .some((one) => one.getClientRects().length > 0 && one.getAttribute('data-state') !== 'closed' && getComputedStyle(one).visibility !== 'hidden' && !one.closest('[aria-hidden="true"], [hidden], [inert]'))
 
+/**
+ * Whether this window has someone writing alone (a day's writing mode, or a quiet room), told to main: the desktop's
+ * stickies, goal cards and notch step away while it lasts and come back after (the owner, 17 Dec).
+ */
+export const tellDeskWriting = (): void => {
+  const root = document.documentElement
+  window.api.deskWriting(root.hasAttribute('data-day-writing') || root.hasAttribute('data-in-room'))
+}
+
 export function useWritingRoom(editor: Editor | null): { on: boolean; way: RoomWay; toggle: () => void; open: (way: RoomWay) => void; room: { 'data-room'?: ''; 'data-room-leaving'?: '' }; focus: Focus } {
   const [on, setOn] = useState(false)
   const [way, setWay] = useState<RoomWay>('write')
@@ -122,12 +131,14 @@ export function useWritingRoom(editor: Editor | null): { on: boolean; way: RoomW
     if (still()) hide()
     else room?.addEventListener('animationend', hide)
     document.documentElement.setAttribute('data-in-room', '')
+    tellDeskWriting()
     return () => {
       cancelAnimationFrame(frame)
       room?.removeEventListener('animationend', hide)
       way.forEach((one) => one.removeAttribute('data-room-way'))
       shut.forEach((one) => ((one.inert = false), one.removeAttribute('data-room-shut')))
       document.documentElement.removeAttribute('data-in-room')
+      tellDeskWriting()
     }
   }, [on, editor])
   return { on, way, toggle, open, room: on ? { 'data-room': '', ...(leaving ? { 'data-room-leaving': '' as const } : {}) } : {}, focus }

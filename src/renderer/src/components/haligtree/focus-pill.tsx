@@ -9,7 +9,6 @@ import '@/assets/styles/_variables.scss'
 import { abandoned, alarm, chime, sessionClock } from '@/lib/sound'
 import { bareSession, isSession, useAppearance, useLive, haligtree, type Elsewhere, type Focus, type LogEntry, type Settings } from '@/lib/haligtree'
 import { useAlive, useSurface } from '@/lib/use-alive'
-import { BorderBeam } from 'border-beam'
 import './beam.css'
 import { Kbd, Tip, TipPlace, Typed } from './ui'
 import { DotMatrix } from './dot-matrix'
@@ -1328,10 +1327,6 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
     {/* In pixels, not rem: the pill's window is a fixed 340 wide, and at Large
         Interface size a rem-sized pill outgrew it and was cut off. */}
     <div data-clear className="mf-floating flex h-screen items-start justify-center overflow-hidden" style={{ paddingTop: top, ...(tucked ? NOTCH_INKS : {}), ...(onBreak ? (tucked ? { '--tt-brand-color-400': 'var(--mf-mint-brand-dark)', '--pill-on-accent': 'var(--mf-mint-on-brand-dark)' } as CSSProperties : breakInks(light, style)) : {}) }}>
-      {/* While the session runs, a slow mono glow breathes inside the pill's
-          edge: alive, never asking to be looked at. Still when paused or over,
-          and between times: it runs for its first moments, under the pointer
-          and in the last minute, since a beam all session kept a core busy. */}
       <motion.div
         ref={shell}
         className="group relative"
@@ -1476,20 +1471,6 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
           {panel}
         </motion.div>
       </div>
-      {/* Laid over the pill rather than around it: the beam sets a dozen
-          inherited values thirty times a second, and wrapped around the pill
-          every dot of the clock was restyled with them. Over it, they reach
-          only this empty shape. */}
-      {/* The mono beam's inks are pale greys in every theme, lost on a light
-          pill: there they are dimmed to graphite and drawn on the edge, with
-          the inner glow kept low, which on a pale pill only smudged it. */}
-      {/* The smoke: kept on at a whisper all session (Settings can turn it
-          back to only the first moments, hover and the last minute), a step
-          stronger once past the time, and full under the pointer, easing
-          between them. It is the beam's own breathing. */}
-      {!tucked && <BorderBeam size="pulse-inner" colorVariant="mono" strength={over && !hover ? 0.3 : 0.4} css={SMOKE_EASE} brightness={light ? 0.5 : undefined} style={light ? ({ '--beam-stroke-opacity': 9, '--beam-inner-opacity': 0.75 } as CSSProperties) : undefined} duration={3.4} theme={surface} borderRadius={22} active={alive && !paused && stage === 'rest' && (hover || done < 8000 || last)} className="pointer-events-none absolute inset-0">
-        <div className="h-full w-full rounded-[22px]" />
-      </BorderBeam>}
       </motion.div>
       </motion.div>
     </div>
@@ -1825,10 +1806,6 @@ function Abandoned({ id, onDone }: { id: string; onDone: () => void }): React.JS
     </span>
   )
 }
-
-/** The smoke's strength eases rather than jumps when the pointer comes and goes. */
-export const SMOKE_EASE = `@property --beam-strength { syntax: '<number>'; inherits: true; initial-value: 1; }
-[data-beam="{id}"] { transition: --beam-strength 320ms cubic-bezier(0.42, 0, 0.58, 1); }`
 
 /**
  * Now and then, so a session left running is not forgotten: one beam of light once round the pill's edge, the

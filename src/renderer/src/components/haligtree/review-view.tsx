@@ -1251,14 +1251,15 @@ function Finished({ count, total, later = 0, compact, onPick, onLearn }: { count
           {/* The one section head (ui.tsx SectionHead): the chip says where you are, the italic serif what came of it. */}
           <SectionHead chip="Today’s review" numbered={false} size={compact ? 'md' : 'lg'}
             title={done ? <>Done: <Rolling text={count} /> reviewed</> : later ? 'All put off until tomorrow' : today > 0 ? 'Done for today' : 'Nothing due right now'} />
-          <p className="leading-relaxed text-muted-foreground">
+          {/* Nothing due and nothing done today: the heading says it all. The page's own tip says when a card comes back
+              (page-tips.ts); a line here said it again, the same words twice on one page (13 Dec). */}
+          {(done || later || today > 0) && <p className="leading-relaxed text-muted-foreground">
             {done
               ? <><strong className="font-semibold text-foreground">That is today’s cards finished.</strong> What you could not recall comes back first.</>
               : later ? <><strong className="font-semibold text-foreground">{later === 1 ? 'The card you put off comes back tomorrow.' : `The ${num(later)} cards you put off come back tomorrow.`}</strong> Nothing else is due today.</>
               // Back later the same day: the day's work is still said, not "nothing due".
-              : today > 0 ? <><strong data-done-today className="font-semibold text-foreground">{num(today)} {today === 1 ? 'card' : 'cards'} {partOfDay(sitting?.last ?? null)}.</strong> What you could not recall comes back first.</>
-              : <><strong className="font-semibold text-foreground">No card is due yet.</strong> Each one comes back as you start to forget it.</>}
-          </p>
+              : <><strong data-done-today className="font-semibold text-foreground">{num(today)} {today === 1 ? 'card' : 'cards'} {partOfDay(sitting?.last ?? null)}.</strong> What you could not recall comes back first.</>}
+          </p>}
           {/* What it has added up to, against your own past: shown one line at a time once the book has risen. */}
           {(done || today > 0) && <Grown key={done ? 'done' : 'today'} reveal={done && !flat} />}
           {/* Two honest numbers from the sitting: the card that held longest, and the time a card took. */}

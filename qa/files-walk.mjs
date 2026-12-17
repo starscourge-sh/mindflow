@@ -332,7 +332,17 @@ try {
     await h.keyboard.press('Escape'); await wait(400)
     check('Pictures: Esc lets the picked ones go', !/selected/.test(await countSaid()), await countSaid())
     // Search with nothing found: said in plain words, the count gone.
-    await h.locator('header label[data-list-search]:visible').first().click(); await h.locator('input[placeholder="Find by note, name or words"]').fill('zzqqxx nothing like it')
+    await h.locator('header label[data-list-search]:visible').first().click(); await wait(400)
+    // Opened, the field shows its words whole: at a fixed 12rem it read "Find by note, name or wor", cut with no "…" (13 Dec frames).
+    const room = await h.evaluate(() => {
+      const field = document.querySelector('input[placeholder="Find by note, name or words"]')
+      const pen = document.createElement('canvas').getContext('2d')
+      const cs = getComputedStyle(field)
+      pen.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`
+      return { words: Math.ceil(pen.measureText(field.placeholder).width), room: field.clientWidth }
+    })
+    check('Pictures: the opened search shows its words whole', room.words <= room.room, JSON.stringify(room))
+    await h.locator('input[placeholder="Find by note, name or words"]').fill('zzqqxx nothing like it')
     await wait(800)
     const nothing = await h.evaluate(() => document.querySelector('[data-media-nothing]')?.textContent.trim() ?? '')
     check('Pictures: a search that finds nothing says so', /Nothing here has “zzqqxx nothing like it”/.test(nothing), nothing)

@@ -229,3 +229,6 @@
 .hg-shelf-add:hover .hg-shelf-add-mark,
 .hg-shelf-add:focus-visible .hg-shelf-add-mark,
 .hg-shelf-over .hg-shelf-add-mark { scale: 1.08; rotate: -4deg; }
+
+/* Over a sticker, the line's grip fades aside, so the press is the sticker's (stickers.tsx gripsAside). */
+[data-over-sticker] .tiptap-drag-handle, [data-over-sticker] .tiptap-drag-handle.is-shown { opacity: 0 !important; pointer-events: none !important; }

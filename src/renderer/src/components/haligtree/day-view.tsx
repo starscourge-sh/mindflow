@@ -195,7 +195,7 @@ export function DayView({ onOpen, start, onScale, onView }: {
           <PageCap editor={writer} />
           <WriterLine editor={writer} day={day} spent={spent} today={day === today} />
           {day === today && <DayBreath editor={writer} day={day} />}
-          {!ahead && !room.on && writer && <WaysIn write={() => room.open('write')} speak={speak} />}
+          {!ahead && !room.on && writer && <WaysIn editor={writer} write={() => room.open('write')} speak={speak} />}
           {room.on && room.way === 'speak' && <SpeakFoot />}
           {room.on && room.way === 'write' && <RoomFoot editor={writer} title={day === today ? `Today, ${named(day)}` : named(day)} spent={spent} proof live={false} reads={false} />}
           {/* Proofread when asked, for a day worth keeping; never checking as you write. */}
@@ -353,13 +353,29 @@ function CaretIn({ editor, day }: { editor: Editor | null; day: string }): null 
  * "Quiet room" left the bar, so they are said once), so it stays under the words once there are some, and stays lit
  * while you write, as "Quiet room" in the bar did (the user, 20 Nov 2026: a faded way in took a click to bring back).
  */
-function WaysIn({ write, speak }: { write: () => void; speak: () => void }): React.JSX.Element {
+function WaysIn({ editor, write, speak }: { editor: Editor; write: () => void; speak: () => void }): React.JSX.Element {
+  // Writing alone, they step out while you type and come back as the pointer really moves, as the room's foot does
+  // (writing-room.tsx RoomFoot); a key that reaches them shows them too (main.css, data-ways-hushed). Read only then.
+  const [hushed, setHushed] = useState(false)
+  const dom = useEditorDom(editor)
+  useEffect(() => {
+    if (!dom) return
+    let from: { x: number; y: number } | null = null
+    const typed = (event: KeyboardEvent): void => void (!event.metaKey && !event.ctrlKey && event.key.length === 1 && ((from = null), setHushed(true)))
+    const moved = (event: PointerEvent): void => {
+      from ??= { x: event.clientX, y: event.clientY }
+      if (Math.hypot(event.clientX - from.x, event.clientY - from.y) >= 8) setHushed(false)
+    }
+    dom.addEventListener('keydown', typed)
+    window.addEventListener('pointermove', moved)
+    return () => (dom.removeEventListener('keydown', typed), window.removeEventListener('pointermove', moved))
+  }, [dom])
   // The app's own small chip (a menu row's size and text), icon first, on a hairline that sets the foot of the sheet apart
   // from the words, as a composer's tools are set apart from its field (the owner, 11 Dec: the box looked "cheap" and
   // matched no other input: a flat slab with two links at its foot).
   const way = 'flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-control text-muted-foreground transition-[background-color,color,transform] duration-150 hover:bg-accent hover:text-foreground active:scale-[0.97]'
   return (
-    <p data-ways-in className="mt-3 flex items-center gap-1 border-t border-foreground/10 pt-2 animate-in fade-in-0 duration-300">
+    <p data-ways-in data-ways-hushed={hushed || undefined} className="mt-3 flex items-center gap-1 border-t border-foreground/10 pt-2 animate-in fade-in-0 duration-300">
       <button type="button" data-way-write className={way} onMouseDown={(event) => event.preventDefault()} onClick={write}><Maximize2 aria-hidden className="size-3.5" />Quiet room</button>
       <button type="button" data-way-speak className={way} onMouseDown={(event) => event.preventDefault()} onClick={speak}><Mic aria-hidden className="size-3.5" />Speak</button>
     </p>

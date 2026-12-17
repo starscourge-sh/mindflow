@@ -588,6 +588,8 @@ const api = {
   },
   /** “Show anyway”: the stickies and goal cards out again for this meeting (or these quiet hours) only; false hides them again. */
   showDeskAnyway: (on = true): void => ipcRenderer.send('desk:anyway', on),
+  /** Writing alone in this window (a day's writing mode or a quiet room): the stickies, goal cards and notch step away till false. */
+  deskWriting: (on: boolean): void => ipcRenderer.send('desk:writing', on),
   onFrostAt: (listen: (at: { x: number; y: number }) => void): (() => void) => {
     const relay = (_event: unknown, at: { x: number; y: number }): void => listen(at)
     heard.on('frost:at', relay)

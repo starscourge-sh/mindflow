@@ -64,3 +64,17 @@ html[data-motion='off'] [data-atlas-picture] img { transition: none; }
 }
 [data-atlas-name]::placeholder,
 [data-atlas-words]::placeholder { color: var(--placeholder-color, var(--mf-muted)); text-transform: none; }
+
+/* The board's fields read as the Journal's places to write (ui.tsx WRITE_BOX): the same faint sheet under the pointer and
+   a shade more while written in, at the box's fill (foreground at 3.5% and 5%), its corner a field's; the poster's own
+   type kept. */
+[data-atlas-subject],
+[data-atlas-name],
+[data-atlas-words] { border-radius: var(--radius-md); transition: background-color 200ms; }
+[data-atlas-subject]:hover,
+[data-atlas-name]:hover,
+[data-atlas-words]:hover { background: color-mix(in srgb, var(--foreground) 3.5%, transparent); }
+[data-atlas-subject]:focus,
+[data-atlas-name]:focus,
+[data-atlas-words]:focus { background: color-mix(in srgb, var(--foreground) 5%, transparent); }
+html[data-motion='off'] :is([data-atlas-subject], [data-atlas-name], [data-atlas-words]) { transition: none; }

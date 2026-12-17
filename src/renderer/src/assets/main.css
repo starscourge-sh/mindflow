@@ -4081,6 +4081,35 @@ html:not([data-light]) {
 :root[data-day-writing]:not([data-in-room]) :is(body, [data-frame='dark']) { background-color: var(--background); transition: background-color 900ms ease-in-out; }
 :root[data-day-open]:not([data-in-room]) [data-frame='dark'][data-frame-grain]::before { transition: opacity 800ms var(--mf-ease) 250ms; }
 :root[data-day-writing]:not([data-in-room]) [data-frame='dark'][data-frame-grain]::before { opacity: 0; transition: opacity 900ms ease-in-out; }
+/* Writing alone (writing mode, and the Quiet room), the words stand straight on the page as a typing test sets them, with
+   no sheet round them (the owner, 17 Dec: "should we remove the note look when in quiet pages, i.e blank monkeytype
+   look"): the sheet's edge, its shade and its ruled lines fade out, and the words grow a step. The caption is one faint
+   line that fades once you type and comes back on an emptied page (data-day-begun, day-writing.tsx); "Quiet room" and
+   "Speak" step out while you type and come back as the pointer moves (data-ways-hushed, day-view.tsx), or as a key
+   reaches them. Out of it the sheet is back as it was. The room makes its own sheet the page (haligtree-editor.scss). */
+@property --mf-day-rule { syntax: '<color>'; inherits: true; initial-value: transparent; }
+[data-day-write] {
+  --mf-day-rule: color-mix(in oklab, var(--foreground) 8%, transparent);
+  transition: color 200ms var(--mf-ease), background-color 200ms var(--mf-ease), border-color 200ms var(--mf-ease), --mf-day-rule 600ms var(--mf-ease);
+}
+:root[data-day-writing] [data-day-write]:not([data-room]) {
+  border-color: transparent; background-color: transparent; --mf-day-rule: transparent;
+  transition: border-color 900ms ease-in-out, background-color 900ms ease-in-out, --mf-day-rule 900ms ease-in-out;
+}
+[data-day-write] [data-day-caption] { transition: opacity 600ms var(--mf-ease); }
+:root:is([data-day-writing], [data-in-room]) [data-day-write] [data-day-caption] { opacity: 0.7; }
+:root:is([data-day-writing], [data-in-room]) [data-day-write][data-day-begun] [data-day-caption] { opacity: 0; }
+[data-ways-in] { transition: opacity 400ms var(--mf-ease), border-color 900ms ease-in-out; }
+:root[data-day-writing] [data-ways-in] { border-color: transparent; }
+:root[data-day-writing] [data-ways-in][data-ways-hushed]:not(:focus-within) { opacity: 0; pointer-events: none; }
+/* The step larger glides in and back: the words and each line's height together, the dimmed lines' own fade kept. Under
+   reduced motion or Motion off they keep their size, as the words keep their place (the shift above). */
+[data-day-write][data-day-write] .haligtree-editor-wrapper .tiptap.ProseMirror.haligtree-editor { transition: font-size 900ms ease-in-out, line-height 900ms ease-in-out; }
+[data-day-write][data-day-write] .haligtree-editor-wrapper .tiptap.ProseMirror.haligtree-editor > p { transition: opacity 220ms var(--mf-ease, ease-in-out), line-height 900ms ease-in-out; }
+@media (prefers-reduced-motion: no-preference) {
+  :root:is([data-day-writing], [data-in-room]):not([data-motion='off']) [data-day-write] { --day-line: calc(1.25rem * var(--mf-text-scale, 1) * 1.7); }
+  :root:is([data-day-writing], [data-in-room]):not([data-motion='off']) [data-day-write][data-day-write] .haligtree-editor-wrapper .tiptap.ProseMirror.haligtree-editor { font-size: calc(1.25rem * var(--mf-text-scale, 1)); }
+}
 /* The writer's line (day-writing.tsx): the page's count, kept in view at the
    window's foot as the room's is, a quiet status line and never a divider.
    The page blurs out under it (its BlurEdge), so what scrolls past never runs
