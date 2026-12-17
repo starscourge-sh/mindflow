@@ -692,9 +692,6 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
     const element = outer.current
     const inner = body.current
     if (!element || !inner) return
-    // Pressed while still easing in after a scroll, it stops where it is seen: it went on sliding under the hand until
-    // the carry began, and was let go that far from where it was taken (sandbox-works, 17 Dec: 33.8px off).
-    halt(element)
     const start = { x: event.clientX, y: event.clientY }
     let moved = false
     let lean = 0
@@ -1065,8 +1062,6 @@ const ride = (was: number) => (now: number): void => {
   }
   riding = rides.size ? requestAnimationFrame(ride(now)) : 0
 }
-/** A sticker easing in stopped where it stands now. */
-const halt = (one: HTMLElement): void => void rides.delete(one)
 /** Every sticker to its place for where the page is: at once, or (`carried`, by a scroll) with its weight. */
 function glide(view: EditorView, box = scrollerOf(view), carried = false): void {
   const all = [...view.dom.querySelectorAll<HTMLElement>(".hg-sticker:not([data-held])")]
