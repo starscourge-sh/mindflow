@@ -867,7 +867,7 @@ try {
   // beside a quote or the third item of a list, the one who joins two noted lines, the one in quick capture's box, and
   // the Vim user. Ways into a note walked here: a click in the room beside a line, a quote and a list item; a click on
   // a kept note's words; ⌥⌘M in a note's page and in quick capture's box. Looks: the room beside a wide page (1830),
-  // the card where there is none (the box); Vim off and on. A note or a caption being written is the app's one editor
+  // the card where there is none (the box); Vim off and on. A note being written is the app's one editor
   // (extensions/words-field.ts); it was a bare field the page's keys never reached.
   const setDoc = async (content) => { await h.evaluate(([sel, content]) => document.querySelector(sel).editor.commands.setContent({ type: 'doc', content }), [sel, content]); await wait(400) }
   const noteState = (page = h, at = sel) => page.evaluate((sel) => {
@@ -1080,25 +1080,49 @@ try {
   check('margin, Vim on: a click beside a line opens its note in insert mode; “hey”, Esc is normal mode inside the note (no mode word, Normal being the one you rest in), 0 then x take the “h”, l h k e b move and type nothing; Esc again leaves with “ey” kept, the caret back in its line, the page in normal mode',
     vOpen.inNote && vOpen.mode === 'insert' && vTyped.typed === 'hey' && vNormal.inNote && vNormal.mode === 'normal' && !vNormal.pill && vCut.typed === 'ey' && vMoved.typed === 'ey' && vMoved.inNote && vOut.inPage && vOut.notes.join('|') === 'ey' && vOut.caret === 'The line with a note.' && vOut.pageMode === 'normal',
     JSON.stringify({ open: vOpen, typed: vTyped.typed, normal: vNormal, cut: vCut.typed, moved: vMoved.typed, out: vOut }))
-  // The same for a picture's caption, which is the same small editor: a click on its words, ⌘→, “ hey”, Esc, 0, x,
-  // Esc: the first letter is gone, the rest kept, the picture picked, the page in normal mode.
-  await setDoc([p('Caption walk'), { type: 'image', attrs: { src: 'https://example.com/forum.jpg', caption: 'The Forum' } }, p('After the picture.')])
+  // A picture's caption, with Vim on and the page resting in Normal, under a centred picture (the owner, 17 Dec:
+  // "honestly captions were ruined they were fine before ... they were always justified left ... now they just feel
+  // funny, the cursor is block"). It is its own plain field, not the margin note's small editor: clicked, it types at
+  // once with the thin caret, “ hey” goes in as letters, its words start at the picture's left edge, and Esc leaves it
+  // kept with the picture picked.
+  await setDoc([p('Caption walk'), { type: 'image', attrs: { src: 'https://example.com/forum.jpg', caption: 'The Forum', width: '320px', align: 'center' } }, p('After the picture.')])
   await wait(1200)
+  const captionState = () => h.evaluate((sel) => {
+    const ed = document.querySelector(sel)
+    const at = document.activeElement
+    const field = ed.querySelector('.mf-caption-text')
+    const img = ed.querySelector('img')
+    const words = field?.firstChild?.nodeType === 3 ? field.firstChild : null
+    const range = words ? document.createRange() : null
+    if (range) { range.setStart(words, 0); range.setEnd(words, 1) }
+    let caption = null
+    ed.editor.state.doc.descendants((node) => void (node.attrs.caption && (caption = node.attrs.caption)))
+    return {
+      inCaption: !!at?.classList.contains('mf-caption-text'),
+      inPage: at === ed,
+      caretShape: at ? getComputedStyle(at).caretShape : null,
+      caretColor: at ? getComputedStyle(at).caretColor : null,
+      align: field ? getComputedStyle(field).textAlign : null,
+      letter: range ? Math.round(range.getBoundingClientRect().left) : null,
+      picture: img ? Math.round(img.getBoundingClientRect().left) : null,
+      typed: field?.textContent ?? null,
+      caption,
+      pageMode: ed.getAttribute('data-vim-mode'),
+      on: ed.editor.state.selection.node?.type.name ?? null,
+    }
+  }, sel)
+  const cBefore = await captionState()
   await h.locator(`${sel} .mf-caption-text`).first().click(); await wait(500)
-  const cOpen = await noteState()
-  await h.keyboard.press('Meta+ArrowRight'); await type(' hey'); await wait(200)
+  const cOpen = await captionState()
+  await h.keyboard.press('End'); await type(' hey'); await wait(200)
+  const cTyped = await captionState()
   await shot('caption-vim-1-typed')
-  await h.keyboard.press('Escape'); await wait(300)
-  const cNormal = await noteState()
-  await h.keyboard.press('0'); await h.keyboard.press('x'); await wait(200)
-  const cCut = await noteState()
-  await shot('caption-vim-2-cut')
   await h.keyboard.press('Escape'); await wait(500)
-  const cOut = await noteState()
-  await shot('caption-vim-3-left')
-  check('a caption, Vim on: clicked, it opens in insert mode; “ hey”, Esc is normal mode inside it, 0 then x take its first letter; Esc again leaves it kept, the picture picked, the page in normal mode',
-    cOpen.inCaption && cOpen.mode === 'insert' && cNormal.inCaption && cNormal.mode === 'normal' && cCut.typed === 'he Forum hey' && cOut.inPage && cOut.caption === 'he Forum hey' && cOut.on === 'image' && cOut.pageMode === 'normal',
-    JSON.stringify({ open: cOpen, normal: cNormal.mode, cut: cCut.typed, out: cOut }))
+  const cOut = await captionState()
+  await shot('caption-vim-2-left')
+  check('a caption, Vim on and the page in Normal: clicked, its own field types at once with the thin caret, “ hey” goes in as letters, its words start at the centred picture’s left edge, and Esc leaves it kept with the picture picked',
+    cBefore.pageMode === 'normal' && cOpen.inCaption && cOpen.caretShape !== 'block' && cOpen.caretColor !== 'rgba(0, 0, 0, 0)' && /^(left|start)$/.test(cOpen.align ?? '') && cOpen.letter != null && cOpen.picture != null && Math.abs(cOpen.letter - cOpen.picture) <= 2 && cTyped.typed === 'The Forum hey' && cOut.inPage && cOut.caption === 'The Forum hey' && cOut.on === 'image' && cOut.letter != null && Math.abs(cOut.letter - cOut.picture) <= 2,
+    JSON.stringify({ before: cBefore.pageMode, open: cOpen, typed: cTyped.typed, out: cOut }))
   await vimKeys(false)
 
   await c.size(1280, 900); await wait(400)

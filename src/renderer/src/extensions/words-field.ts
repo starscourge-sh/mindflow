@@ -1,8 +1,8 @@
 import type { Editor } from "@tiptap/core"
 
 /**
- * The small editor a margin note or a picture's caption is written in: one piece for both (margin-notes.ts,
- * caption.ts). At rest such a note is plain words in the page, cheap enough for a book of hundreds; entered, its words
+ * The small editor a margin note is written in (margin-notes.ts). A picture's caption was too, for a day, and went back
+ * to its own plain field (caption.ts says why). At rest such a note is plain words in the page, cheap enough for a book of hundreds; entered, its words
  * are written in the app's one editor (a `PlainField`, components/haligtree/words-field.tsx), so they key as a note
  * does: Vim when Vim is on, the same undo, selection, spelling and right-click. Before, the field was a bare
  * `contentEditable` the page's editor never heard from, and a Vim user's j, d, u and e were typed into the note as

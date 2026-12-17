@@ -398,13 +398,47 @@ try {
     const labelRow = h.locator('[data-label-line]').first()
     if (await labelRow.waitFor({ timeout: 4000 }).then(() => true, () => false)) {
       await labelRow.click(); await wait(900)
-      const after = await h.evaluate(() => ({
-        menus: [...document.querySelectorAll('[role="menu"]')].filter((one) => one.getBoundingClientRect().height > 20).map((one) => one.innerText.replace(/\s+/g, ' ').slice(0, 80)),
-        caret: document.activeElement?.closest('[data-caption], figcaption, [data-placeholder="Write a caption"]') ? 'caption' : document.activeElement?.className?.toString().slice(0, 40) ?? 'none',
-      }))
+      const after = await h.evaluate(() => {
+        const at = document.activeElement
+        const look = at ? getComputedStyle(at) : null
+        return {
+          menus: [...document.querySelectorAll('[role="menu"]')].filter((one) => one.getBoundingClientRect().height > 20).map((one) => one.innerText.replace(/\s+/g, ' ').slice(0, 80)),
+          // The caption's own plain field holds the keys, with a caret that can be seen (not the page's, hidden while the
+          // picture stands picked), typing at once.
+          caret: at?.classList.contains('mf-caption-text') ? 'caption' : at?.className?.toString().slice(0, 40) ?? 'none',
+          caretColor: look?.caretColor ?? null,
+          caretShape: look?.caretShape ?? null,
+        }
+      })
       if (shots) await h.screenshot({ path: `${shots}/caption-as-label.png` })
-      check('“Caption as a label” chosen from a picture’s menu closes the menu, and with no caption yet the caret is in its caption', after.menus.length === 0, JSON.stringify(after))
-      await h.keyboard.press('Escape'); await wait(300); await h.keyboard.press('Meta+z'); await wait(400)
+      check('“Caption as a label” chosen from a picture’s menu closes the menu, and with no caption yet the caret is in its caption', after.menus.length === 0 && after.caret === 'caption' && after.caretColor !== 'rgba(0, 0, 0, 0)' && after.caretColor !== 'transparent' && after.caretShape !== 'block', JSON.stringify(after))
+      // Typed at once, the words land in the label, read from the left: the card starts at the picture's left edge and
+      // its words start at the card's left, never centred (the owner, 17 Dec: "they were always justified left").
+      await h.keyboard.type('a test', { delay: 30 }); await wait(300)
+      const label = await h.evaluate(() => {
+        const field = document.activeElement?.classList.contains('mf-caption-text') ? document.activeElement : null
+        const img = [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor img[alt^="Mnemosyne"]')][0]
+        const words = field?.firstChild?.nodeType === 3 ? field.firstChild : null
+        const range = words ? document.createRange() : null
+        if (range) { range.setStart(words, 0); range.setEnd(words, 1) }
+        const card = field?.closest('.mf-caption')
+        const pad = card ? parseFloat(getComputedStyle(card).paddingLeft) + parseFloat(getComputedStyle(card).borderLeftWidth) : 0
+        return {
+          text: field?.textContent ?? null,
+          align: field ? getComputedStyle(field).textAlign : null,
+          letter: range ? Math.round(range.getBoundingClientRect().left) : null,
+          cardLeft: card ? Math.round(card.getBoundingClientRect().left) : null,
+          pad: Math.round(pad),
+          picture: img ? Math.round(img.getBoundingClientRect().left) : null,
+        }
+      })
+      if (shots) await h.screenshot({ path: `${shots}/caption-as-label-typed.png` })
+      check('…“a test” typed goes in the label, its card at the picture’s left edge and its first letter at the card’s left',
+        label.text === 'a test' && /^(left|start)$/.test(label.align ?? '') && label.cardLeft != null && label.picture != null && Math.abs(label.cardLeft - label.picture) <= 2 && label.letter != null && Math.abs(label.letter - (label.cardLeft + label.pad)) <= 2,
+        JSON.stringify(label))
+      // Left as it was found: the words taken out (an empty caption goes, back on the picture), then the label undone.
+      await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace'); await h.keyboard.press('Backspace'); await wait(300)
+      await h.keyboard.press('Meta+z'); await wait(400)
     } else check('“Caption as a label” chosen from a picture’s menu closes the menu, and with no caption yet the caret is in its caption', false, 'no “Caption as a label” row')
   }
   // The Journal's empty page: one question a visit, held still once typed in (it typed a new one every few seconds);

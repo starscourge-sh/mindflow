@@ -225,13 +225,12 @@ export function BlockMenu({
   // Opening from the grip sets `open` directly, and Radix does not call
   // `onOpenChange` for a change it did not make - so the target has to be read
   // here or every action lands on nothing.
+  // Read afresh on each opening, and held as it closes: cleared on close, the menu still fading out was drawn again for
+  // no block, a right-clicked picture's menu turning into a bare “Picture” island and a “Block ›” row with no name
+  // (the owner, 17 Dec).
   useEffect(() => {
-    if (!open) {
-      setBlock(null)
-      setMany(0)
-      setQuery("")
-      return
-    }
+    if (!open) return
+    setQuery("")
     setBlock(targetRef.current)
     const { selection } = editor.state
     const target = targetRef.current
@@ -342,6 +341,13 @@ export function BlockMenu({
   const isMeeting = thing?.type.name === "meeting"
   /** "Fix this line" chosen: the line to open once the menu is gone. */
   const fixAfter = useRef<string | null>(null)
+  /**
+   * A row that puts the caret in a field of words (a caption, a margin note) runs once the menu is gone and has let go
+   * of the keys. Run at once, the field took the caret while the menu was still up, and the menu stayed open beside
+   * it (the owner, 17 Dec: “Caption as a label” on a picture with no caption).
+   */
+  const runAfter = useRef<(() => void) | null>(null)
+  const later = (run: () => void): void => void (runAfter.current = run)
   /** The meeting line right-clicked, when the menu is a meeting's. */
   const meetingLine = isMeeting ? lineUnderMenu() : null
   /** The recording's own player, back to its start and playing. */
@@ -643,6 +649,9 @@ export function BlockMenu({
         // goes when it loses focus). The action that ran keeps its focus.
         onCloseAutoFocus={(event) => {
           event.preventDefault()
+          const run = runAfter.current
+          runAfter.current = null
+          if (run) return run()
           if (fixAfter.current) {
             window.dispatchEvent(new CustomEvent("haligtree:meeting-fix", { detail: { id: fixAfter.current, editor } }))
             fixAfter.current = null
@@ -951,7 +960,13 @@ export function BlockMenu({
           {imageSrc && editor.isEditable && matches("Caption as a label") ? (
             <DropdownMenuItem asChild>
               <button type="button" data-label-line aria-checked={!!thing?.attrs.label} role="menuitemcheckbox"
-                onClick={() => { const pos = resolve()?.pos; if (pos != null) labelAt(editor, pos) }}>
+                onClick={() => {
+                  const pos = resolve()?.pos
+                  if (pos == null) return
+                  // With no caption yet, turning it on opens the caption to write the label in.
+                  if (!thing?.attrs.label && !thing?.attrs.caption) later(() => labelAt(editor, pos))
+                  else labelAt(editor, pos)
+                }}>
                 <MenuGlyph label="Caption as a label" />
                 <span className="tiptap-slash-menu-title">Caption as a label</span>
                 <span className="tiptap-slash-menu-hint">{thing?.attrs.label ? "On" : "Off"}</span>
@@ -1022,7 +1037,7 @@ export function BlockMenu({
           {/* One word with the picture's bar and Notion's menu, and its key (extensions/caption.ts). */}
           {captionable && matches("Caption") ? (
             <DropdownMenuItem asChild>
-              <button type="button" data-caption-line onClick={() => at(() => startCaption(editor, editor.state.selection.from))}>
+              <button type="button" data-caption-line onClick={() => at(() => { const pos = editor.state.selection.from; later(() => startCaption(editor, pos)) })}>
                 <MenuGlyph label="Caption" />
                 <span className="tiptap-slash-menu-title">Caption</span>
                 <span className="tiptap-slash-menu-hint">⌥⌘M</span>
@@ -1031,7 +1046,7 @@ export function BlockMenu({
           ) : null}
           {marginal && matches("Margin note") ? (
             <DropdownMenuItem asChild>
-              <button type="button" data-margin-note-line onClick={() => at(() => startMarginNote(editor, marginal.pos))}>
+              <button type="button" data-margin-note-line onClick={() => at(() => { const pos = marginal.pos; later(() => startMarginNote(editor, pos)) })}>
                 <MenuGlyph label="Margin note" />
                 <span className="tiptap-slash-menu-title">{marginal.text ? "Edit the margin note" : "Margin note"}</span>
                 <span className="tiptap-slash-menu-hint">⌥⌘M</span>

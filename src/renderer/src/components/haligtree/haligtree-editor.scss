@@ -2532,7 +2532,9 @@ html[data-menu-up] .tiptap-word-count {
 }
 
 // A caption: the quiet line under a picture or a video, sized and placed like
-// what it names, so a small centred picture has its words centred under it.
+// what it names. Its words always start at the picture's left edge, centred
+// picture or not, as a printed caption does (the owner, 17 Dec: "they were
+// always justified left").
 // The media gives up most of its bottom margin to sit close to its words:
 // about 8px from the picture to the caption's letters. Firmer than the note
 // page's own room around pictures (main.css), which left the caption about
@@ -2550,7 +2552,6 @@ html[data-menu-up] .tiptap-word-count {
 
     &[data-align="center"] {
       margin-inline: auto;
-      text-align: center;
     }
 
     &[data-align="right"] {
@@ -2562,6 +2563,11 @@ html[data-menu-up] .tiptap-word-count {
     outline: none;
     cursor: text;
     overflow-wrap: anywhere;
+    text-align: start;
+    // The ordinary thin caret, always. Inherited, it took the page's Vim block (caret-shape) while the page sat in
+    // Normal, and none at all while the picture stood picked (ProseMirror-hideselection) or the block sat on a letter.
+    caret-color: var(--tt-cursor-color);
+    caret-shape: auto;
 
     &:empty::before {
       content: attr(data-placeholder);
@@ -2596,10 +2602,13 @@ html[data-motion="off"] .tiptap.ProseMirror.haligtree-editor .mf-caption {
   transition: none;
 }
 
-// A margin note or a caption being written (extensions/words-field.ts): the app's one editor, as a plain field, in
+// A margin note being written (extensions/words-field.ts): the app's one editor, as a plain field, in
 // the note's own box and type. Nothing of a page comes with it (a page's padding, column, line height or scrolling),
 // so the words stand where they stood at rest and only the caret says the note is open: no ring round the field.
 [data-words-field] {
+  // Its own Vim mode draws its caret: in Insert the thin one, never the page's Normal block passed down to it.
+  caret-shape: auto;
+
   :is(.haligtree-editor-wrapper, .haligtree-editor-content) {
     height: auto;
     min-height: 0;

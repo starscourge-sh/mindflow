@@ -420,7 +420,7 @@ function useVimWord(editor: Editor | null): { word: string | null; on: boolean }
     if (!editor) return
     const read = (): void => {
       const vim = vimPluginKey.getState(editor.state)
-      // A margin note or a caption being written in this note (extensions/words-field.ts) is where the caret is: the
+      // A margin note being written in this note (extensions/words-field.ts) is where the caret is: the
       // mode said is that small editor's, so Esc inside a note is seen to have gone to normal mode there.
       const field = fieldIn(editor)
       const held = field?.isFocused ? field : editor

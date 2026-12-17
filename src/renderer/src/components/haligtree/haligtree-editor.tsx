@@ -350,7 +350,7 @@ import { slashItems, slashMedia } from "@/components/slash/slash-items"
 import { EmojiSuggestion } from "@/components/emoji/emoji-suggestion"
 import { SuggestionPluginKey } from "@tiptap/suggestion"
 import { UndoExact, notOnUndo } from "@/lib/undo-exact"
-// How a margin note or a caption is written in (extensions/words-field.ts): the part that draws it comes with the editor.
+// How a margin note is written in (extensions/words-field.ts): the part that draws it comes with the editor.
 import "@/components/haligtree/words-field"
 
 // Undo brings back a link as it was: the words it puts back are not linked anew (lib/undo-exact.ts).
@@ -443,7 +443,7 @@ export function writeMarkdown(doc: JSONContent): string | null {
   return null
 }
 
-/** Is this a small editor's own place inside this editor's words (a margin note or a caption being written)? Its clicks are its own. */
+/** Is this a small editor's own place inside this editor's words (a margin note being written)? Its clicks are its own. */
 const inFieldOf = (editor: Editor, target: EventTarget | null): boolean => {
   const field = (target as HTMLElement | null)?.closest?.("[data-words-field]")
   return !!field && editor.view.dom.contains(field)
