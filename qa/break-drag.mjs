@@ -390,7 +390,7 @@ const HOSTS = {
 
 /**
  * Where the pointer goes for a goal, from the note's top (rel) so the note may scroll under it: the gap just above or
- * below a block (its top or foot, a few px in, as editor-stress aims), the left or right third of a block, or inside a host.
+ * below a block (its top or foot, a few px in, as editor-stress aims), the right third of a block or its left band (10px into its words: block-carry.tsx keeps the left to 20px, as a carry from the grip drifts into the words on its way down), or inside a host.
  */
 async function aimOf(goal) {
   if (goal.type === 'gap' || goal.type === 'out') {
@@ -404,7 +404,7 @@ async function aimOf(goal) {
   if (goal.type === 'beside') {
     const b = await locate(goal.of)
     if (!b) return null
-    return { x: b.beside.left + b.beside.width * (goal.side === 'right' ? 5 / 6 : 1 / 6), rel: b.beside.top + Math.min(10, b.beside.height / 2) - b.edTop }
+    return { x: goal.side === 'right' ? b.beside.left + b.beside.width * 5 / 6 : b.beside.left + 10, rel: b.beside.top + Math.min(10, b.beside.height / 2) - b.edTop }
   }
   if (goal.type === 'into') {
     const host = HOSTS[goal.host]
@@ -430,7 +430,7 @@ async function carry(part, kind, goal, { via = null, keep = false, extra = '' } 
   const what = K[kind]
   const by = what.by ?? (goal.byBody ? 'body' : 'grip')
   const goalSays = goal.type === 'gap' ? (goal.where === 'top' ? 'the very top of the note' : goal.where === 'bottom' ? 'the very bottom of the note' : `the gap ${goal.where} ${goal.ofName}`)
-    : goal.type === 'beside' ? `the ${goal.side} third of ${goal.ofName}` : goal.type === 'into' ? `into ${HOSTS[goal.host].name}` : `out of ${HOSTS[goal.host].name}, to the top`
+    : goal.type === 'beside' ? `the ${goal.side === 'right' ? 'right third' : 'left edge'} of ${goal.ofName}` : goal.type === 'into' ? `into ${HOSTS[goal.host].name}` : `out of ${HOSTS[goal.host].name}, to the top`
   const how = via === 'esc' ? `${what.name} carried toward ${goalSays}, Esc on the way` : via === 'sidebar-drop' ? `${what.name} carried onto the sidebar and let go there`
     : via ? `${what.name} carried off the page (${via === 'margin' ? 'into the right margin' : 'onto the sidebar'}) and back to ${goalSays}` : `${what.name} carried${by === 'body' ? ' by its own body' : ''} to ${goalSays}`
   const L = `${part}: ${how}${extra}`
