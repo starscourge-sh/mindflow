@@ -4516,19 +4516,28 @@ html[data-overhang] body > [data-leftover-row] [data-leftover]:hover {
   --mf-deck-ink: color-mix(in oklab, var(--tint, #b4533a) 42%, #35231a);
   color: var(--foreground);
   background-color: color-mix(in oklab, var(--tint, var(--mf-stock)) 7%, var(--mf-stock));
-  background-image: radial-gradient(130% 130% at 45% 35%, transparent 60%, rgb(120 82 34 / 0.16)), var(--mf-grain);
+  background-image: radial-gradient(130% 130% at 45% 35%, transparent 55%, rgb(120 82 34 / 0.28)), var(--mf-grain);
   background-size: auto, 160px 160px;
   background-position: 0 0, var(--cut, 0 0);
   background-blend-mode: multiply;
-  box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.55), inset -1px -1px 0 rgb(110 80 40 / 0.22), 0 1px 0 #cfc1a3, 0 2px 0 #b9aa8b, 0 3px 3px rgb(40 30 20 / 0.22), 0 14px 20px -10px rgb(40 30 20 / 0.42);
 }
 :root:not(.light, .paper, [data-light]) .mf-poster {
   --mf-stock: #efe5d0;
-  box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.34), inset -1px -1px 0 rgb(80 55 25 / 0.3), 0 1px 0 #ab9d80, 0 2px 0 #8e8168, 0 4px 5px rgb(0 0 0 / 0.5), 0 18px 24px -10px rgb(0 0 0 / 0.85);
 }
 .mf-poster-dot { background: color-mix(in oklab, var(--dot) 72%, #2b2622); }
-/* A photograph, its white border and all, stuck on a little crooked: its lower edge stands off the card. */
-.mf-poster-print { border: 4px solid #fbf8f0; border-radius: 1px; background: #fbf8f0; transform: rotate(var(--stuck, 0deg)); box-shadow: 0 0 0 0.5px rgb(60 45 30 / 0.28), 0 1px 1px rgb(40 30 20 / 0.3), 0 5px 7px -3px rgb(40 30 20 / 0.5); }
+/* A photograph stuck on a little crooked, its white border deckled as the card is, printed in the digest's one sepia;
+   pointed at, or turned over, it shows its own colours. */
+.mf-poster-print { transform: rotate(var(--stuck, 0deg)); }
+.mf-poster-white { background: #fbf5e8; }
+.mf-poster-print img { filter: sepia(0.92) hue-rotate(-9deg) saturate(0.66) contrast(1.04) brightness(1.04); transition: filter 300ms var(--mf-ease), opacity 300ms var(--mf-ease); }
+.mf-lean:is(:hover, :focus-visible, [data-turned]) .mf-poster-print img { filter: sepia(0) hue-rotate(0deg) saturate(1) contrast(1) brightness(1); }
+/* The paper's shadow and cut edge (stockOf, card-shelves.tsx). Lifted, the card leaves its shadow behind on the page. */
+.mf-cut-shade, .mf-cut-edge { background-size: 100% 100%; }
+.mf-cut-shade { transition: transform 380ms cubic-bezier(0.42, 0, 0.58, 1); }
+.mf-lean:hover .mf-cut-shade { transform: translate(3px, 7px); }
+/* In the grid each lies as it was put down, over the edge of the one before; the one pointed at is on top. */
+.mf-laid { position: relative; rotate: var(--lie); translate: var(--slide); }
+.mf-laid:is(:hover, :focus-visible, [aria-selected='true']) { z-index: 1; }
 /* What needs work on it, as a rubber stamp: red ink in a frame, struck a little askew, thin where the paper's tooth kept the ink off. */
 .mf-poster-stamp {
   display: inline-block; padding: 0.1875rem 0.5rem; border: 1.5px solid currentColor; border-radius: 3px; color: #9c2a1c;
@@ -4542,8 +4551,8 @@ html[data-overhang] body > [data-leftover-row] [data-leftover]:hover {
 .mf-poster-sheen { mix-blend-mode: soft-light; background: linear-gradient(115deg, transparent 25%, rgb(255 236 179 / 0.55) calc(var(--mx) - 6%), rgb(186 230 253 / 0.5) var(--mx), rgb(233 213 255 / 0.5) calc(var(--mx) + 6%), transparent 75%); }
 /* Flip through: the cards slide and turn into place. */
 .mf-flow { transition: transform 420ms var(--mf-ease), opacity 300ms var(--mf-ease); }
-@media (prefers-reduced-motion: reduce) { .mf-lean, .mf-flow, .mf-poster-lamp { transition: none; } .mf-lean:hover { transform: none; } }
-:root[data-motion='off'] :is(.mf-lean, .mf-flow) { transition: none; }
+@media (prefers-reduced-motion: reduce) { .mf-lean, .mf-flow, .mf-poster-lamp, .mf-cut-shade, .mf-poster-print img { transition: none; } .mf-lean:hover, .mf-lean:hover .mf-cut-shade { transform: none; } }
+:root[data-motion='off'] :is(.mf-lean, .mf-flow, .mf-cut-shade, .mf-poster-print img) { transition: none; }
 /* The looked-up words, marked where they sit for as long as the Look Up card is open: the selection's own colour, a quiet band. */
 /* Read it to me (lib/read-aloud.ts): the word being said. */
 ::highlight(read-aloud) {

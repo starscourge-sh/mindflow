@@ -157,6 +157,9 @@ try {
       const clipped = []
       const cards = []
       let scrolling = 0
+      // Each lies a little turned and off its place: set square while it is read, then put back as it lay.
+      const laid = [...document.querySelectorAll('[data-card-grid] [data-pick]')]
+      for (const one of laid) one.style.rotate = one.style.translate = 'none'
       for (const face of document.querySelectorAll('[data-card-browser][data-density="grid"] [data-card-face]')) {
         const edge = face.getBoundingClientRect()
         if (!edge.width || edge.bottom < 0 || edge.top > innerHeight) continue
@@ -196,6 +199,7 @@ try {
           note: !!face.querySelector('[data-poster-note]')
         })
       }
+      for (const one of laid) one.style.rotate = one.style.translate = ''
       return { density: document.querySelector('[data-card-browser]')?.getAttribute('data-density') ?? null, cards, cut: cut.slice(0, 4), broken: broken.slice(0, 4), clipped: clipped.slice(0, 4), scrolling }
     })
     const faces = await readFaces()
@@ -234,6 +238,31 @@ try {
       })
     })
     check('All cards as cards: each is cream paper, its words in ink at 4.5:1 or more and all one size, on a visible grain with no lines', paper.length > 0 && paper.every((one) => one.stock > 0.6 && one.least >= 4.5 && !one.ruled && one.grain && one.size === paper[0].size), JSON.stringify(paper.slice(0, 4)))
+    // They lie as the digest's prints do (the owner, 17 Dec: "why dont review cards also look something like this?"): a
+    // deckled edge, each turned its own way, some over the edge of the next, no card over another's words, and a picture
+    // in the one sepia.
+    const lying = await h.evaluate(() => {
+      const cards = [...document.querySelectorAll('[data-card-grid] [data-pick]')].slice(0, 12)
+      const boxes = cards.map((one) => one.getBoundingClientRect())
+      const covered = []
+      for (const one of cards) {
+        const words = one.querySelector('[data-poster-question]'), range = document.createRange()
+        range.selectNodeContents(words)
+        // Of a question that scrolls, only the lines on show.
+        const foot = words.closest('[data-fit-room]').getBoundingClientRect().bottom
+        for (const line of range.getClientRects()) if (line.bottom < foot) for (const x of [line.left + 1, line.right - 1]) {
+          const top = document.elementFromPoint(x, line.top + line.height / 2)?.closest('[data-pick]')
+          if (top && top !== one) covered.push(words.textContent.slice(0, 30))
+        }
+      }
+      return {
+        deckled: cards.every((one) => getComputedStyle(one.querySelector('[data-card-face="front"]')).maskImage.includes('svg')),
+        turns: new Set(cards.map((one) => getComputedStyle(one).rotate)).size, read: cards.length,
+        over: boxes.filter((a, at) => boxes.some((b, n) => n > at && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)).length,
+        covered, sepia: [...document.querySelectorAll('[data-card-grid] [data-poster-picture] img')].every((one) => getComputedStyle(one).filter.startsWith('sepia(0.92)'))
+      }
+    })
+    check('All cards as cards: they lie as deckled prints, each turned its own way, some over the next, no words covered, pictures in one sepia', lying.deckled && lying.turns >= lying.read - 2 && lying.over >= 2 && !lying.covered.length && lying.sepia, JSON.stringify(lying))
     await shot('review-cards-grid')
     // Turned over, a card is the same card: the same size, in the same place, its whole answer to read under the word “Answer”.
     const turnedCard = h.locator('[data-card-grid] [data-pick]').first()
@@ -243,7 +272,7 @@ try {
       const face = document.querySelector('[data-card-grid] [data-card-face="back"]')
       const words = face?.querySelector('[data-poster-answer]')
       const room = words?.closest('[data-fit-room]')
-      return { side: face?.querySelector('[data-poster-side]')?.textContent ?? '', whole: !!words && !!room && (words.getBoundingClientRect().height <= room.clientHeight + 1 || room.hasAttribute('data-fit-over')), answer: (words?.textContent ?? '').slice(0, 60) }
+      return { side: face?.querySelector('[data-poster-side]')?.textContent ?? '', whole: !!words && !!room && (words.offsetHeight <= room.clientHeight + 1 || room.hasAttribute('data-fit-over')), answer: (words?.textContent ?? '').slice(0, 60) }
     })
     check('All cards as cards: a card turned over is the same size in the same place, and says its whole answer under “Answer”',
       !!backFace && Math.abs(backFace.wide - firstCard.wide) <= 1 && Math.abs(backFace.tall - firstCard.tall) <= 1 && Math.abs(backFace.left - firstCard.left) <= 4 && backCut.side === 'Answer' && backCut.whole && backCut.answer.length > 0, JSON.stringify({ backFace, firstCard: { left: firstCard.left, top: firstCard.top, wide: firstCard.wide, tall: firstCard.tall }, backCut }))

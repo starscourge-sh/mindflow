@@ -364,7 +364,7 @@ export function Cover({ period, from, to, running, kept, pictures, caption, at }
 }
 
 /** A print's outline, cut by a deckle: small scallops, each a little longer, deeper or shallower than the last, a corner worn soft. */
-const deckled = (w: number, h: number, next: () => number): string => {
+export const deckled = (w: number, h: number, next: () => number): string => {
   const corners: Point[] = [[0, 0], [w, 0], [w, h], [0, h]]
   let d = ''
   corners.forEach((a, side) => {

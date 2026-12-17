@@ -225,8 +225,11 @@ question; a picture, if it has one, beside the words (over them where the page i
 - **One size of words** on every card: the question 0.9375rem, its answer the same, whatever their length. A long one
   scrolls inside the card, faded at its foot. The words never shrink to fit.
 - **No ruled lines.** Words with paragraphs never sit on them.
-- A picture is a print: a white border, a small tilt of its own, a shadow. “Forgotten 2 times” is a rubber stamp.
-- 4 by 3; square where the page is under 40rem wide. The corner is 4px.
+- **Laid down by hand**, as the digest's pile of prints is: a deckled edge, up to 2.2 degrees of turn and a few pixels
+  off its place, always the same for the same card, its blank margin over the next one's and never over its words.
+  Pointed at, it comes to the top and leaves its shadow behind. Picked, a band of colour follows its own cut.
+- A picture is a smaller deckled print in the digest's sepia; pointed at or turned over it shows its own colours. “Forgotten 2 times” is a rubber stamp.
+- 3 by 2; 4 by 3 where the page is under 40rem wide. No rounded corner: the deckle is the edge.
 
 ### A face in the Feed (`box-extras.css`, `components/haligtree/feed-view.tsx`)
 
