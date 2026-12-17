@@ -21,7 +21,7 @@ Copy and onboarding speak of "your commonplace book". Naming the tools in plain 
 
 ## Order says what it is for
 
-Haligtree is writing first. In every sidebar, chip row, grouped list, kind picker, menu and section order, notes and pages come first and tasks after (Note, Task, then Quote, Word, Link, Check back). Keep one shared kind order in the code and check every new list against it. The founder raised this twice: the sidebar "looks like a tasks app first", and a page once listed Tasks before Note.
+Haligtree is writing first. In every sidebar, chip row, grouped list, kind picker, menu and section order, notes and pages come first and tasks after (Note, Task, then Quote, Term, Link). Keep one shared kind order in the code and check every new list against it. The founder raised this twice: the sidebar "looks like a tasks app first", and a page once listed Tasks before Note.
 
 ## It will be sold
 
