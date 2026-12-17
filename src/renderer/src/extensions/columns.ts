@@ -470,6 +470,16 @@ function lay(seam: Seam): void {
       event.stopPropagation()
       startResize(stripAt.view, stripAt.seam, event)
     })
+    // The strip is for a drag only: a right-click passes through it to the columns under it, whose menu it opens.
+    // Laid over the gap outside the note, it took the right-click and no menu came (editor-stress, 17 Dec).
+    strip.addEventListener("contextmenu", (event) => {
+      event.preventDefault()
+      event.stopPropagation()
+      if (!strip) return
+      strip.hidden = true
+      const { clientX, clientY, screenX, screenY } = event
+      document.elementFromPoint(clientX, clientY)?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX, clientY, screenX, screenY, button: 2, buttons: 2 }))
+    })
   }
   strip.style.left = `${a.right}px`
   strip.style.top = `${top}px`
