@@ -5372,8 +5372,6 @@ html[data-dragging] [data-task-row] button[data-add-subtask] { opacity: 0; visib
    and padding than needed". */
 [data-bar-column] > .tiptap-button { height: 1.75rem; padding-inline: 0.5rem; font-size: var(--text-control); line-height: var(--text-control--line-height); }
 
-/* Favorites' heading while a note is carried: the well laid over it says the name (home.tsx `mf-pin-head`), so the words
-   under it fade, never showing through its tint, and "Favorites" is said once. */
 /* Favorites in the List sidebar: a group's panel (kept-groups.tsx PanelParts), faint at rest, deeper under a carried row,
    with the one room open in it. Only while the hand is on it, or the row let go is on its way, is a room open. */
 [data-pin-panel] {
@@ -5394,9 +5392,6 @@ html[data-dragging] [data-task-row] button[data-add-subtask] { opacity: 0; visib
 html[data-split-pin] [data-pin-coming] { visibility: visible; }
 @media (prefers-reduced-motion: reduce) { [data-pin-room], [data-pin-coming], [data-pin-panel] { transition: none; } }
 [data-motion='off'] :is([data-pin-room], [data-pin-coming], [data-pin-panel]) { transition: none; }
-.mf-pin-head [data-side-heading] { transition: opacity 150ms ease-out; }
-html[data-split-pin] .mf-pin-head [data-side-heading] { opacity: 0; }
-@media (prefers-reduced-motion: reduce) { .mf-pin-head [data-side-heading] { transition: none; } }
 /* The row a "Change kind" list is open for wears the open row's highlight while the list is up (note-extras.tsx KindAsker),
    so the list never loses which note it is for (the owner, 15 Dec). */
 [data-row][data-asking] { background-color: var(--accent); }

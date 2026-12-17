@@ -817,7 +817,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         // A capture over Writing's row becomes a page there (said first: the row also takes things out of their folders).
         if (down?.source.carried.open?.startsWith('tag:')) setSaid(queue?.dataset.keepDrop && queue.dataset.keepDrop !== 'none' ? `Gather #${down.source.carried.open.slice('tag:'.length)} into “${queue.dataset.folderName ?? 'this folder'}”` : queue ? 'Tags gather into folders' : undefined)
         else if (queue?.dataset.binDrop !== undefined) setSaid(undefined)
-        else if (queue?.dataset.sideDrop === 'pinned') setSaid('Add to Favorites')
+        // Said once: where the place shows a well with its own words (Favorites with nothing in it yet), the card's tag is quiet.
+        else if (queue?.dataset.sideDrop === 'pinned') setSaid(queue.querySelector<HTMLElement>('[data-drop-well]')?.offsetHeight ? null : 'Add to Favorites')
         else if (queue?.dataset.projectDrop === 'none') setSaid(carriesTask(down?.source) ? 'Take out of its project' : null)
         else if (queue?.dataset.projectDrop) setSaid(carriesTask(down?.source) ? `Move to “${queue.dataset.folderName ?? 'this project'}”` : 'Projects hold tasks')
         else if (down?.source.node.dataset.type === 'capture' && queue?.dataset.writingDrop !== undefined) setSaid(toWritingSaid(queue, down.source.node))

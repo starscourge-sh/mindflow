@@ -3444,13 +3444,12 @@ export function Home(): React.JSX.Element {
                 <div data-side-drop="pinned" data-side-section="pinned" style={sectionAt('pinned')} className="rounded-md transition-[background-color,box-shadow] duration-80 data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_10%,transparent)] data-[queue-hot]:ring-1 data-[queue-hot]:ring-[color-mix(in_oklab,var(--tt-color-text-blue)_45%,transparent)]">{pinWell}</div>
               )}
               {(favoritesDrawn || (pinsListed && pinsDrawn)) && (<div data-side-drop="pinned" data-side-section="pinned" data-pin-listed-side={pinsListed || undefined} style={sectionAt('pinned')} className={pinsListed ? 'pb-2' : "rounded-md transition-[background-color,box-shadow] duration-80 data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_10%,transparent)] data-[queue-hot]:ring-1 data-[queue-hot]:ring-[color-mix(in_oklab,var(--tt-color-text-blue)_45%,transparent)]"}>
-                {/* While a note is carried, the heading itself becomes the place, a well where its row was: nothing under the
-                    pointer moves and the name is said once (a well added under the list pushed the sidebar down a row as the
-                    carry began, and the rows aimed at moved away). */}
+                {/* Carried over, Favorites lights as one place with its heading as it is, as a folder does, and the card's tag
+                    says “Add to Favorites” once: a well over the heading said it a second time, and grew over the row under it (the
+                    owner, 17 Dec: "this looks right to you?"). */}
                 {!tab && !pinsListed && (
                   <div className="mf-pin-head relative">
                     {heading(pinsGroup, pinsOpen, setPinsOpen)}
-                    {!narrow && <div className="pointer-events-none invisible absolute inset-x-0 -top-0.5 bottom-0 opacity-0 transition-[opacity,visibility] duration-150 motion-reduce:transition-none [html[data-split-pin]_&]:visible [html[data-split-pin]_&]:opacity-100"><DropWell icon={<Bookmark />} words="Add to Favorites" className="my-0 h-full" /></div>}
                   </div>
                 )}
                 {/* In the List look, Favorites is one of the List's groups: its heading over rows drawn as the List draws its pages, a

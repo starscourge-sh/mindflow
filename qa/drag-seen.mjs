@@ -405,21 +405,31 @@ export async function carryWalk(h, go, check) {
     const near = t.rows.find((one) => one.folder && inView(one)) ?? t.rows.find(inView)
     const r5 = await dragSeen(h, `[data-side-tab-tree] [data-drag-open="${near?.open}"]`, [[0, -10], [14, -24]], { up: false, shot: process.env.QA_SHOTS && `${process.env.QA_SHOTS}/fav` })
     await h.waitForTimeout(400)
+    // Favorites says what letting go there does once: in its well while it has nothing yet (the card's tag quiet), else on the
+    // card's tag, with its heading as it is (the owner, 17 Dec: "this looks right to you?", "Add to Favorites" on a well
+    // laid over the heading and again on the tag, the well grown over the row under it).
     const fav = await h.evaluate(() => {
       const well = [...document.querySelectorAll('[data-side-drop="pinned"] [data-drop-well]')].find((one) => one.getBoundingClientRect().height >= 24)
-      // Counted in the sidebar only: a sidebar not found counts nothing, never the whole window.
+      const head = document.querySelector('[data-side-drop="pinned"] [data-side-heading]')
+      const aim = (well ?? head)?.getBoundingClientRect()
       const side = document.querySelector('[data-side-drop="pinned"]')?.closest('nav')
-      const names = [...(side?.querySelectorAll('*') ?? [])].filter((one) => one.children.length === 0 && /^Favorites\s*$/.test(one.textContent ?? '') && one.getBoundingClientRect().height > 0).length
-      const b = well?.getBoundingClientRect()
-      return { well: well?.textContent ?? null, box: b ? { x: b.left + 40, y: b.top + b.height / 2, h: Math.round(b.height) } : null, names, bare: /Drop here to add/.test(document.body.innerText) }
+      const names = [...(side?.querySelectorAll('*') ?? [])].filter((one) => one.children.length === 0 && /^Favorites\s*$/.test(one.textContent ?? '') && one.getBoundingClientRect().height > 0 && Number(getComputedStyle(one).opacity) > 0.5).length
+      return { well: well?.textContent ?? null, box: aim ? { x: aim.left + 40, y: aim.top + aim.height / 2, h: Math.round(aim.height) } : null, names, bare: /Drop here to add/.test(document.body.innerText) }
     })
-    let over = { words: '', hot: [], grown: 1 }
+    let over = { words: '', hot: [], said: 0, under: null }
     if (fav.box) {
       await h.mouse.move(fav.box.x, fav.box.y, { steps: 10 }); await h.waitForTimeout(450)
-      over = { words: await words(), hot: await lit(), grown: await h.evaluate(() => { const well = document.querySelector('[data-side-drop="pinned"][data-queue-hot] [data-drop-well]'); return well ? parseFloat(getComputedStyle(well).scale) || 1 : 1 }) }
+      over = { words: await words(), hot: await lit(), ...(await h.evaluate(() => {
+        const shown = (one) => one.getBoundingClientRect().height > 0 && one.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+        const said = [...document.querySelectorAll('*')].filter((one) => one.children.length === 0 && /^Add to Favorites$/.test(one.textContent?.trim() ?? '') && shown(one)).length
+        // Nothing lit over Favorites reaches down over the row under its heading.
+        const well = [...document.querySelectorAll('[data-side-drop="pinned"] [data-drop-well]')].find(shown)?.getBoundingClientRect()
+        const row = document.querySelector('[data-side-drop="pinned"] [data-side-heading]')?.closest('.mf-pin-head')?.nextElementSibling?.getBoundingClientRect()
+        return { said, under: well && row && row.height ? Math.round(well.bottom - row.top) : null }
+      })) }
     }
-    check('Everyday user: carrying a page, Favorites shows a row-sized place with "Add to Favorites" in it, named once; over it, Favorites alone lights (never the sidebar round it), grows, and the card says "Add to Favorites" on the hand',
-      fav.well === 'Add to Favorites' && fav.names <= 1 && !fav.bare && over.words === 'Add to Favorites' && over.hot.length === 1 && over.hot[0] === 'pinned' && over.grown > 1 && onHand(r5),
+    check('Everyday user: carrying a page over Favorites, it alone lights (never the sidebar round it), "Favorites" is named once, and "Add to Favorites" is said once: in its well while it is empty, else on the card, nothing lit over the row under its heading',
+      fav.names <= 1 && !fav.bare && over.hot.length === 1 && over.hot[0] === 'pinned' && over.said === 1 && (fav.well ? over.words === '' : over.words === 'Add to Favorites') && !(over.under > 0) && onHand(r5),
       `${JSON.stringify(fav)}; over it: ${JSON.stringify(over)}; ${said(r5)}`)
     // Let go there: the page is in Favorites' list (the owner, 13 Dec: "the drag to favoristes, just looks like... a label now a place"),
     // the card settling onto Favorites, never floating back to its row first.
