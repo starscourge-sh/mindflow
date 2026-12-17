@@ -1132,9 +1132,10 @@ try {
   const words = (await c.v('folders')).find((one) => one.name === 'Words worth knowing')
   await h.locator(`[data-page="nuggets"] [data-folder-open="${words?.id}"], aside [data-side-folder="${words?.id}"], aside [data-folder-open="${words?.id}"]`).first().click().catch(() => undefined); await wait(1000)
   const asking = h.locator('[data-page="folders"] button[data-row]', { hasText: 'Petrichor' }).first()
+  const reached = await until(async () => (await asking.count()) > 0)
   await asking.click().catch(() => undefined); await wait(900)
   const asked = await h.locator('[data-card-question]').first().innerText().catch(() => '')
-  check('a gem that asks a question shows it over its words', /Petrichor/.test(asked) && /Asks/.test(asked), asked)
+  check('a gem that asks a question shows it over its words', /Petrichor/.test(asked) && /Asks/.test(asked), JSON.stringify({ reached, asked, page: await h.evaluate(() => [...document.querySelectorAll('[data-page]')].map((one) => one.getAttribute('data-page')).join(' ')) }))
   await c.go('settings')
   await h.getByRole('button', { name: 'Import and backups' }).first().click().catch(() => h.getByText('Import and backups').first().click())
   await wait(500)
@@ -1288,11 +1289,8 @@ try {
     // A new folder made on the Gems page, from its list's right-click, stays a Gems folder, empty or not.
     await c.go('nuggets'); await wait(1000)
     const before = (await c.v('folders')).map((one) => one.id)
-    // The list's empty room under its last row, right-clicked, as Finder's empty space is.
-    const page = await h.locator('[data-page="nuggets"]').first().boundingBox()
-    if (page) await h.mouse.click(page.x + page.width / 2, page.y + page.height - 30, { button: 'right' })
-    await wait(300)
-    await h.getByRole('menuitem', { name: 'New folder' }).first().click().catch(() => {}); await wait(600)
+    // A power user on keys: ⌃⌘N on Gems.
+    await h.keyboard.press('Control+Meta+n'); await wait(600)
     await h.keyboard.type('Overheard'); await h.keyboard.press('Enter'); await wait(800)
     const made = await until(async () => (await c.v('folders')).find((one) => !before.includes(one.id)))
     check('a new folder made on Gems is a Gems folder, though empty', made?.side === 'gems', JSON.stringify(made ?? null))

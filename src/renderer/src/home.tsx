@@ -2873,7 +2873,7 @@ export function Home(): React.JSX.Element {
               } }
             })()] : []),
             ...(noteNow && ['capture', 'article', 'nugget', 'question'].includes(noteNow.type) ? [{ label: 'Keep in folder…', hint: 'The open note, in a folder you pick or make', cue: null, run: () => askFolder([{ type: noteNow.type as FolderKind, id: noteNow.id }]) }] : []),
-            { label: 'New folder', hint: 'In Writing, named as it is made', keys: '⌃⌘N', cue: null, run: () => newFolderHere(null) },
+            { label: 'New folder', hint: view.id === 'nuggets' ? 'In Gems, named as it is made' : 'In Writing, named as it is made', keys: '⌃⌘N', cue: null, run: () => newFolderHere(null, view.id === 'nuggets' ? 'gems' : 'writing') },
             // Projects: the open task moved to one, a new one, every one. Tasks live in projects, never in folders.
             ...(noteNow?.type === 'task' ? [{ label: 'Move to project…', hint: 'The open task, into a project you pick or make', keys: '⇧⌘M', cue: null, run: () => askProject([noteNow.id]) }] : []),
             { label: 'New project', hint: 'Under Tasks, named as it is made', cue: null, run: () => void newProjectHere(null) },
