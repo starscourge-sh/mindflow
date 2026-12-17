@@ -262,14 +262,11 @@ const clearOfLines = {
     const lines = wrapper?.querySelector<HTMLElement>(".mf-lines")
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
     const [full, slim, room] = [3 * rem, 1.5 * rem, 4]
-    // A page with its margin drawn (page-looks.css): the handle stands at the margin's outer edge, one place to grab
-    // whatever the block, and never over a note. The margin's start is set only where the column is drawn.
+    // A page with its margin drawn (page-looks.css): no numbers, and the room between the rule and the words is the
+    // handle's, so it stands in its own place beside its line, at full width. The margin's start is set only where the
+    // column is drawn.
     const page = wrapper?.querySelector<HTMLElement>(".tiptap.ProseMirror")
-    if (page && getComputedStyle(page).getPropertyValue("--mf-margin-start")) {
-      const shift = (elements.reference as Element).getBoundingClientRect().left - rects.reference.x
-      floating.removeAttribute("data-tight")
-      return { x: page.getBoundingClientRect().left + 0.25 * rem - shift }
-    }
+    if (page && getComputedStyle(page).getPropertyValue("--mf-margin-start")) return (floating.removeAttribute("data-tight"), { x: rects.reference.x - full - 24 })
     // No numbers: its own place, at its full width even when it was slim a moment ago (measured slim, it sat 1.5rem off).
     if (!wrapper || !lines?.childElementCount) return floating.hasAttribute("data-tight") ? (floating.removeAttribute("data-tight"), { x: rects.reference.x - full - 24 }) : {}
     // From the handle's own coordinates to the window's, and back.

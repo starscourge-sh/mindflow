@@ -266,7 +266,7 @@ function column(view: EditorView): { left: number; right: number; width: number;
   const em = parseFloat(style.fontSize) || 16
   const words = box.left + parseFloat(style.paddingLeft)
   if (view.dom.closest("[data-look-margin]") && style.getPropertyValue("--mf-margin-col").trim()) {
-    const left = box.left + (parseFloat(style.getPropertyValue("--mf-margin-start")) || 3.5) * em
+    const left = box.left + (parseFloat(style.getPropertyValue("--mf-margin-start")) || 0.5) * em
     const width = (parseFloat(style.getPropertyValue("--mf-margin-col")) || 8) * em - 0.75 * em
     // To the column's own edge, never on to the words: between them stand a heading's fold and the grip, and a pointer
     // resting there, just before a line's first letter, crossed in and out and the cue blinked on and off (the owner,

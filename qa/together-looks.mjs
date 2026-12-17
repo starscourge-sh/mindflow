@@ -249,6 +249,19 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
       return { lefts: [...new Set(lines.map((one) => Math.round(one.getBoundingClientRect().left - words)))], lines: lines.length, first: lines[0]?.tagName }
     }, ED)
     check('margin on: the first line and every other line of words start at one edge, none pulled out over the margin', edge.lines > 1 && edge.lefts.length === 1 && Math.abs(edge.lefts[0]) <= 1, JSON.stringify(edge))
+    // The grip beside its line, between the rule and the words, as on every other page: it stood at the page's outer
+    // edge, past the note's column, and the hand crossed a note to reach the line it meant (the owner, 17 Dec:
+    // "something is feeling unnatural about having to traverse that gap just to drag the thing you left").
+    const aim = await h.evaluate((ED) => { const line = [...document.querySelector(ED).children].filter((one) => one.matches('p') && one.textContent.trim())[1]; const r = line.getBoundingClientRect(); return { x: r.left + 20, y: r.top + 8 } }, ED)
+    await h.mouse.move(aim.x, aim.y, { steps: 4 }); await wait(500)
+    const grip = await h.evaluate((ED) => {
+      const ed = document.querySelector(ED), style = getComputedStyle(ed), em = parseFloat(getComputedStyle(document.documentElement).fontSize)
+      const box = ed.getBoundingClientRect(), words = box.left + parseFloat(style.paddingLeft)
+      const rule = box.left + (parseFloat(style.getPropertyValue('--mf-margin-start')) + parseFloat(style.getPropertyValue('--mf-margin-col'))) * em
+      const one = document.querySelector('.tiptap-drag-handle'), g = one && getComputedStyle(one).visibility !== 'hidden' ? one.getBoundingClientRect() : null
+      return g ? { left: Math.round(g.left - rule), right: Math.round(words - g.right) } : null
+    }, ED)
+    check('margin on: a line\'s grip stands beside it, right of the note column\'s rule and left of the words', !!grip && grip.left >= 0 && grip.right >= 0 && grip.right <= 40, JSON.stringify(grip))
     await lookMenu('Pictures’ palette', 'Sepia'); await look('pictures in sepia')
     // The picture turned black and white from its own toolbar, with the palette in sepia: it reads grey, the palette's
     // filter kept with it. A look that brings its own filter (the palette, a painted copy's torn shadow) wiped the grey
