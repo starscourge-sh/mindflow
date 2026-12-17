@@ -401,7 +401,7 @@ export function Landing({ land, done }: { land: Land; done: () => void }): React
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return createPortal(
-    <div ref={card} aria-hidden className="pointer-events-none fixed z-[80]" style={{ left: land.box.left, top: land.box.top, width: land.box.width }}>
+    <div ref={card} aria-hidden data-landing="" className="pointer-events-none fixed z-[80]" style={{ left: land.box.left, top: land.box.top, width: land.box.width }}>
       <CarriedCard settled title={land.shot.title} marks={<Marks shot={land.shot} />} words={land.words} icon={land.shot.icon ? <span aria-hidden className="shrink-0 [&_svg]:block [&_svg]:size-4" dangerouslySetInnerHTML={{ __html: land.shot.icon }} /> : undefined} />
     </div>,
     document.body
