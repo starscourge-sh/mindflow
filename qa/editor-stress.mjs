@@ -457,7 +457,7 @@ async function carry(spec, to) {
   const sx = g.x + g.width / 2, sy = g.y + g.height / 2
   for (let i = 1; i <= 12; i++) {
     await h.mouse.move(sx + ((target.x - sx) * i) / 12, sy + ((target.y - sy) * i) / 12, { steps: 2 }); await wait(30)
-    if (i >= 9 && !sign) sign = await h.evaluate(() => [...document.querySelectorAll('.prosemirror-dropcursor-block, .prosemirror-dropcursor-inline, [data-drop-line], .mf-drop-beside')].some((one) => { const r = one.getBoundingClientRect(); return (r.width > 1 || r.height > 1) && one.checkVisibility({ opacityProperty: true }) || one.classList.contains('mf-drop-beside') }))
+    if (i >= 9 && !sign) sign = await h.evaluate(() => [...document.querySelectorAll('.prosemirror-dropcursor-block, .prosemirror-dropcursor-inline, [data-drop-line], [data-drop-room], .mf-column-drop, .mf-drop-beside')].some((one) => { const r = one.getBoundingClientRect(); return (r.width > 1 || r.height > 1) && one.checkVisibility({ opacityProperty: true }) || one.classList.contains('mf-drop-beside') }))
   }
   await wait(120)
   if (!sign) { await shot(`drag-nosign-${(spec.words ?? spec.kind).slice(0, 12)}`.replace(/\W+/g, '-')) }

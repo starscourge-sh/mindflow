@@ -1,3 +1,4 @@
+import { copyRange } from "@/lib/copy-blocks"
 import { getMarkRange, type Editor } from "@tiptap/core"
 import { TextSelection } from "@tiptap/pm/state"
 
@@ -456,7 +457,7 @@ export function clickedLines(editor: Editor, clicked: Clicked): Line[] {
     // Apple Intelligence on this Mac, the bar's Writing help (writing-help.tsx): not drawn on a Mac without it.
     helpLines(editor, from, to).length > 0 && { label: "Writing help", hint: "On this Mac", data: "writing-help", run: () => undefined, sub: helpLines(editor, from, to) },
     editor.isEditable && editor.extensionManager.extensions.some((one) => one.name === "highlight") && { label: "Highlight", data: "highlight", run: () => void editor.chain().focus().setTextSelection({ from, to }).toggleHighlight().run() },
-    { label: "Copy", data: "copy-words", run: () => (editor.chain().focus().setTextSelection({ from, to }).run(), document.execCommand("copy")) },
+    { label: "Copy", data: "copy-words", run: () => void copyRange(editor.view, from, to) },
     editor.isEditable && { label: "Cut", data: "cut-words", run: () => (editor.chain().focus().setTextSelection({ from, to }).run(), document.execCommand("cut")) },
   ]
   return lines.filter((one): one is Line => !!one && (!one.edits || editor.isEditable))

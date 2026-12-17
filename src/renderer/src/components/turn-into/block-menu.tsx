@@ -1,3 +1,4 @@
+import { copyRange } from "@/lib/copy-blocks"
 import { MenuGlyph } from "@/components/ui/menu-icon"
 import { bleedAt, cutoutAt, labelAt } from "@/components/image/picture-looks"
 import { shelvePicture } from "@/extensions/stickers"
@@ -443,17 +444,15 @@ export function BlockMenu({
   /**
    * The block on the clipboard, to paste somewhere else.
    *
-   * Selecting the node and asking the browser to copy, rather than building
-   * the clipboard by hand: ProseMirror already serialises its own selection,
-   * so this puts there exactly what pressing copy on the block would - which
-   * means a paste back rebuilds the node instead of re-parsing its markup.
+   * The block as ⌘C on it would copy it (lib/copy-blocks.ts), so a paste back
+   * rebuilds the node instead of re-reading its markup.
    */
-  const copy = () => {
+  const copy = async () => {
     const found = resolve()
-    if (many) editor.commands.focus()
-    else if (found) editor.chain().focus().setNodeSelection(found.pos).run()
-    else return
-    const done = document.execCommand("copy")
+    const { from, to } = editor.state.selection
+    const range = many ? { from, to } : found ? { from: found.pos, to: found.pos + found.node.nodeSize } : null
+    if (!range) return
+    const done = await copyRange(editor.view, range.from, range.to)
     said(done ? (many ? `${many} blocks copied` : "Block copied") : "Could not copy it", done)
   }
 
@@ -1102,7 +1101,7 @@ export function BlockMenu({
         <MenuIsland title="Copy and move">
           {matches("Copy") ? (
             <DropdownMenuItem asChild>
-              <button type="button" onClick={copy}>
+              <button type="button" onClick={() => void copy()}>
                 <MenuGlyph label="Copy" />
                 <span className="tiptap-slash-menu-title">Copy</span>
                 {keyed ? <span className="tiptap-slash-menu-hint">⌘C</span> : null}
