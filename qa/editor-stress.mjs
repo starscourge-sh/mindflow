@@ -820,6 +820,214 @@ try {
     check('6. a picture shows a hand cursor over it before any effect', /pointer|grab|zoom-in/.test(plain), plain)
     await reopened('pictures')
   }
+  // ---------- Breaking it (the owner, 17 Dec: "when i say break the system i mean break the system … break every single
+  // slash commands, using them together, writing weird notes using the options in the ... menu all of it"; and what they
+  // still hit: "the margin notes overlapping with content as soon as i create a column layout, or the app breaking as
+  // soon as i try to see other page versions of, dragging to create columns being rejected"). Every step is checked the
+  // one hard way (`broken`): the window runs, no page error, no menu left up, no words drawn on other words anywhere in
+  // the note, no margin note on words, and ⌘Z puts the note back exactly as it was.
+  //   break-slash-<host>  every "/" command the menu lists, run inside a fresh <host>: line, bullet, quote, callout,
+  //                       toggle, column, cell (a table's). Commands that open a Mac file dialog or the microphone are
+  //                       named in a LEFT line and not pressed.
+  //   break-columns       every kind of block dragged to the right of a line, and to the left, to make columns; then
+  //                       beside the line with a margin note; then into a row that already has two columns
+  //   break-type          weird writing: a 3,000-letter word, six scripts and emoji, 30 Returns and back, a list
+  //                       tabbed 12 deep and back, ⌫ at the start and Delete at the end of every kind, a selection
+  //                       from the quote into the table deleted, ⌘A then "/", ⌘X ⌘V, ⌘Z and ⇧⌘Z hammered
+  //   break-versions      the note changed across six visits, then every version in “Version history” stepped through
+  const wordsOverWords = () => h.evaluate((ED) => {
+    const ed = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())
+    if (!ed) return ['no editor']
+    const rects = []
+    const walker = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT)
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const el = n.parentElement
+      // A formula's MathML copy is for screen readers: drawn nowhere (KaTeX clips it), so it is never words on words.
+      if (!n.textContent.trim() || el.closest('.katex-mathml') || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
+      const range = document.createRange(); range.selectNodeContents(n)
+      for (const r of range.getClientRects()) if (r.width > 2 && r.height > 4) rects.push({ r, n, words: n.textContent.trim().slice(0, 20) })
+    }
+    const hits = []
+    for (let i = 0; i < rects.length && hits.length < 4; i++) for (let j = i + 1; j < rects.length && hits.length < 4; j++) {
+      const a = rects[i], b = rects[j]
+      if (a.n === b.n) continue
+      const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), hh = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top)
+      if (w > 3 && hh > Math.min(a.r.height, b.r.height) * 0.45) hits.push(`“${a.words}” on “${b.words}”`)
+    }
+    return hits
+  }, ED)
+  /** Words running off the page sideways: the note's pane scrolls sideways or a line stands past the page's right edge. */
+  const sideways = () => h.evaluate((ED) => {
+    const ed = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())
+    const pane = ed?.closest('[data-open]')
+    return pane && pane.scrollWidth > pane.clientWidth + 2 ? `the note's pane scrolls sideways (${pane.scrollWidth} > ${pane.clientWidth})` : ''
+  }, ED)
+  const broken = async (before, errorsAt, { keep = false, undo = 16, label = '' } = {}) => {
+    const problems = []
+    const over = await wordsOverWords(); if (over.length) problems.push(`words over words: ${over.join('; ')}`)
+    const notes = await marginOverWords(); if (notes.length) problems.push(`a margin note over words: ${notes.slice(0, 2).join('; ')}`)
+    const side = await sideways(); if (side) problems.push(side)
+    await putAway()
+    const broke = await stopped()
+    if (broke) problems.push(`the window stopped: ${broke}`)
+    const errors = newErrors(errorsAt)
+    if (errors.length) { problems.push(`errors: ${errors.slice(0, 2).join(' / ').slice(0, 300)}`); for (const one of errors) console.log('ERROR-FULL', one.slice(0, 6000)) }
+    if (problems.length && label) await shot(`break-${label}`.replace(/\W+/g, '-').slice(0, 70))
+    if (!keep && !broke) { const left = await undoBack(before, undo); if (left) problems.push(`⌘Z left the note changed: ${left}`) }
+    return problems
+  }
+  /** ⌘Z until the note is as it was, never past it: a ⌘Z that takes away more than the step made is put back (⇧⌘Z) and said. */
+  const blocks = (json) => (json === 'NO EDITOR' ? -1 : (JSON.parse(json).content ?? []).length)
+  const undoBack = async (before, times) => {
+    if (!diff(before, await snap())) return null
+    await intoNote()
+    const first = diff(before, await snap())
+    for (let i = 0; i < times; i++) {
+      await h.keyboard.press('Meta+z'); await wait(120)
+      const now = await snap()
+      if (!diff(before, now)) return null
+      if (blocks(now) < blocks(before)) { await h.keyboard.press('Meta+Shift+z'); await wait(150); return `no ⌘Z brings it back: one more takes away what was there before (${diff(before, await snap())}); right after the step: ${first}` }
+    }
+    return `${diff(before, await snap())}; right after the step: ${first}`
+  }
+  const step = async (label, run, opts = {}) => {
+    const errorsAt = c.errors.length
+    const before = await snap()
+    let problems = []
+    try { await run() } catch (error) { problems.push(`could not do it: ${error.message.split('\n')[0]}`) }
+    problems = [...problems, ...(await broken(before, errorsAt, { ...opts, label }))]
+    check(`9. ${label}`, problems.length === 0, problems.join(' || '))
+    return problems.length === 0
+  }
+
+  const HOSTS = {
+    line: async () => { await nextLine() },
+    bullet: async () => { await nextLine(); await slash('Bulleted list'); await type('Host bullet'); await h.keyboard.press('Enter') },
+    quote: async () => { await nextLine(); await slash('Quote'); await type('Host quote'); await h.keyboard.press('Shift+Enter') },
+    callout: async () => { await nextLine(); await slash('Callout'); await type('Host callout'); await h.keyboard.press('Enter') },
+    toggle: async () => { await nextLine(); await slash('Toggle'); await type('Host toggle'); await h.keyboard.press('Enter') },
+    column: async () => { await nextLine(); await slash('Columns') },
+    cell: async () => { await nextLine(); await slash('Table') },
+  }
+  // Pressed, these leave the app: a Mac file dialog on the person's screen, or the microphone.
+  const LEAVES = /^(Add a PDF|Attach a file|File|PDF|Image|From your iPhone…|Voice note|Call or lecture|Dictate)$/
+  for (const [host, make] of Object.entries(HOSTS)) {
+    if (!ONLY.includes(`break-slash-${host}`)) continue
+    // Every command the "/" menu lists, read from the menu itself.
+    await nextLine(); await type('/'); await wait(400)
+    const all = await h.evaluate(() => [...document.querySelectorAll('.tiptap-slash-menu .tiptap-slash-menu-title')].map((one) => one.textContent.trim()))
+    await h.keyboard.press('Escape'); await wait(150); await h.keyboard.press('Backspace')
+    console.log('SLASH', all.length, JSON.stringify(all))
+    check(`9. the "/" menu lists its commands (${host})`, all.length >= 30, JSON.stringify(all))
+    for (const name of all) {
+      if (LEAVES.test(name)) { console.log(`LEFT  /${name} in a ${host}: leaves the app`); continue }
+      await step(`"/${name}" inside a ${host}: nothing on other words, still runs, ⌘Z takes it all back`, async () => {
+        await make()
+        await type(`/${name}`); await wait(350)
+        const item = h.locator('.tiptap-slash-menu button, .tiptap-slash-menu [role="option"]').filter({ has: h.locator('.tiptap-slash-menu-title', { hasText: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }) }).first()
+        if (await item.count()) await item.click(); else await h.keyboard.press('Enter')
+        await wait(500)
+        // Whatever it asked for (a link, a name, a sheet), a person types something and presses Return, as they would.
+        if (await h.evaluate(() => !!document.querySelector('[data-slash-prompt], [role="dialog"] input, [role="dialog"] textarea'))) { await type('Weird ask 1'); await h.keyboard.press('Enter'); await wait(400) }
+        await type('w'); await wait(250)
+      })
+    }
+    await reopened(`break-slash-${host}`)
+  }
+
+  if (ONLY.includes('break-columns')) {
+    // Margin notes on more lines first, as the owner's notes have them.
+    for (const words of ['Heading words', 'Quote words', 'Bullet words', 'Plain words']) {
+      const at = await find({ words })
+      await h.mouse.click(at.x + 20, at.y); await frame()
+      await h.keyboard.press('Meta+Alt+m'); await wait(400)
+      if (!(await h.evaluate(() => !!document.activeElement?.closest('[data-margin-note]')))) { const f = h.locator(`${ED} [data-margin-note] .mf-margin-text`).last(); if (await f.count()) await f.click() }
+      await type(`Note on ${words.split(' ')[0]}`); await h.keyboard.press('Escape'); await wait(250)
+    }
+    await putAway()
+    // To the right of a block (its right quarter) or its left edge, level with its first line.
+    const side = (spec, where) => async () => { const b = await find(spec); const y = (b.line ?? b).top + 10; return { x: where === 'right' ? b.right - 14 : b.left + 8, y } }
+    const madeRow = (target) => async () => { const a = await find(target); return !!a && a.chain.includes('column') }
+    const order = ['heading', 'line', 'bullet', 'numbered item', 'task', 'quote', 'callout', 'code', 'table', 'divider', 'toggle', 'picture']
+    for (const kind of order) {
+      for (const [where, target] of [['right', { words: 'Plain words' }], ['left', { words: 'Plain words' }], ['right', { words: 'Paragraph words' }]]) {
+        if (kind === 'line' && target.words === 'Paragraph words') continue // the line itself
+        await step(`${kind} dragged to the ${where} of “${target.words}” makes two columns, margin notes hidden in them, nothing on other words`, async () => {
+          const sign = await carry(KINDS[kind].spec, side(target, where))
+          const ok = await (madeRow(target))()
+          if (!ok) throw new Error(`refused: no columns made (a drop sign showed: ${sign}; it stands in ${(await find(KINDS[kind].spec))?.chain.join(' › ')})`)
+          await h.mouse.move(5, 5); await wait(500)
+          const drawn = await h.evaluate((ED) => { const ed = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility()); return [...ed.querySelectorAll('.mf-column .mf-margin-note')].filter((one) => one.checkVisibility()).length }, ED)
+          if (drawn) throw new Error(`${drawn} margin note(s) drawn inside the columns`)
+        })
+      }
+    }
+    // Into a row that already has two columns: a third.
+    await step('a line dragged to the right of a column in the note’s row makes a third column', async () => {
+      await carry({ words: 'Plain words' }, side({ words: 'Right column words' }, 'right'))
+      const n = await h.evaluate((ED) => { let most = 0; [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility()).editor.state.doc.descendants((node) => { if (node.type.name === 'columns') most = Math.max(most, node.childCount) }); return most }, ED)
+      if (n < 3) throw new Error(`refused: the row still has ${n} columns`)
+    })
+    await reopened('break-columns')
+  }
+
+  if (ONLY.includes('break-type')) {
+    await step('a 3,000-letter word on its own line stays on the page, wrapped', async () => { await nextLine(); await h.keyboard.insertText('x'.repeat(3000)); await wait(400) })
+    await step('six scripts and emoji in one line', async () => { await nextLine(); await type('Ελληνικά עברית العربية 日本語 한국어 हिन्दी 😀👍🏽👨‍👩‍👧 é ﷽'); await wait(300) })
+    await step('30 Returns then 30 ⌫ leaves the note as it was', async () => { await nextLine(); for (let i = 0; i < 30; i++) await h.keyboard.press('Enter'); for (let i = 0; i < 30; i++) await h.keyboard.press('Backspace'); await wait(300) })
+    await step('a bullet tabbed 12 deep, then ⇧Tab 12 times', async () => {
+      const at = await find({ words: 'Nested words' }); await h.mouse.click(at.x + 20, at.y); await h.keyboard.press('Meta+ArrowRight')
+      for (let i = 0; i < 12; i++) { await h.keyboard.press('Enter'); await type(`d${i}`); await h.keyboard.press('Tab') }
+      for (let i = 0; i < 12; i++) await h.keyboard.press('Shift+Tab')
+      await wait(300)
+    })
+    for (const words of ['Heading words', 'Bullet words', 'Numbered words', 'Second numbered', 'Task words', 'Quote words', 'Callout words', 'code_words', 'Toggle words', 'Inside toggle words', 'Left column words', 'Right column words', 'Plain words', 'Paragraph words']) {
+      await step(`⌫ twice at the start of “${words}”`, async () => { const at = await find({ words }); await h.mouse.click(at.x + 10, at.y); await h.keyboard.press('Meta+ArrowLeft'); await h.keyboard.press('Backspace'); await h.keyboard.press('Backspace'); await wait(300) })
+      await step(`Delete twice at the end of “${words}”`, async () => { const at = await find({ words }); await h.mouse.click(at.x + 10, at.y); await h.keyboard.press('Meta+ArrowRight'); await h.keyboard.press('Delete'); await h.keyboard.press('Delete'); await wait(300) })
+    }
+    await step('a selection from the quote into the table, deleted', async () => {
+      const q = await find({ words: 'Quote words' }); await h.mouse.click(q.x + 30, q.y)
+      const t = await find({ words: 'Table words' }); await h.keyboard.down('Shift'); await h.mouse.click(t.x + 20, t.y); await h.keyboard.up('Shift')
+      await h.keyboard.press('Backspace'); await wait(400)
+    })
+    await step('⌘A then "/" and a quote', async () => { await intoNote(); await h.keyboard.press('Meta+a'); await type('/Quote'); await wait(300); await h.keyboard.press('Enter'); await wait(400) })
+    await step('⌘A ⌘X then ⌘V puts every block back', async () => {
+      const had = await holdings()
+      await intoNote(); await h.keyboard.press('Meta+a'); await h.keyboard.press('Meta+x'); await wait(400); await pasteCopied(electron, h); await wait(800)
+      const has = await holdings()
+      if (has !== had) throw new Error(`holdings changed: ${had.length} → ${has.length}`)
+    }, { keep: true })
+    await step('⌘Z and ⇧⌘Z hammered 20 times while typing', async () => { await nextLine(); for (let i = 0; i < 20; i++) { await type(`h${i} `); await h.keyboard.press('Meta+z'); await h.keyboard.press('Meta+Shift+z') } await wait(300) }, { undo: 60 })
+    await reopened('break-type')
+  }
+
+  if (ONLY.includes('break-versions')) {
+    // Six visits, each changing the note, as a person comes back to a note over a week.
+    for (let i = 1; i <= 6; i++) { await reopened(`break-versions, visit ${i}`); await nextLine(); await type(`Visit ${i} words.`); await wait(1500) }
+    const MORE = '[data-open] [data-note-head] [aria-label="More"]'
+    await step('every version in “Version history” stepped through, back to now, then typed in', async () => {
+      await putAway(); await h.locator(MORE).last().click(); await wait(300)
+      await h.locator('[role="menu"][data-state="open"] [data-menu-line="Version history"]').last().click(); await wait(700)
+      const slider = h.locator('[role="slider"][aria-label="Version"]').first()
+      if (!(await slider.isVisible().catch(() => false))) throw new Error('no slider after six visits')
+      await slider.focus()
+      const seen = new Set()
+      for (let i = 0; i < 40; i++) {
+        await h.keyboard.press('ArrowLeft'); await wait(450)
+        const broke = await stopped(); if (broke) throw new Error(`stopped at version step ${i + 1}: ${broke}`)
+        const said = await h.locator('[data-version-said]').first().innerText().catch(() => '')
+        const over = await wordsOverWords(); if (over.length && over[0] !== 'no editor') throw new Error(`step ${i + 1} (${said.slice(0, 40)}): words over words: ${over.join('; ')}`)
+        if (seen.has(said)) break
+        seen.add(said)
+      }
+      for (let i = 0; i < 40; i++) { await h.keyboard.press('ArrowRight'); await wait(150) }
+      await h.getByRole('button', { name: 'Back to now' }).first().click(); await wait(600)
+      await intoNote(); await type(' Typed after every version.'); await wait(300)
+      if (!(await snap()).includes('Typed after every version.')) throw new Error('words typed after the versions did not show')
+      console.log(`NOTE  versions stepped: ${seen.size}`)
+    }, { keep: true })
+  }
+
   check('no page errors in the whole walk', !newErrors(0).length, newErrors(0).slice(0, 3).join(' / ').slice(0, 400))
 } catch (error) {
   check('ran to the end', false, error.message.split('\n').slice(0, 3).join(' | '))
