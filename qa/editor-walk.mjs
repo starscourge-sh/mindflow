@@ -329,6 +329,19 @@ try {
     const after = await h.evaluate((sel) => Math.round(document.querySelector(sel).closest('.haligtree-editor-content').scrollTop), sel)
     check('the caret far up the page, a column carried beside its neighbour and let go: the page stays where it was', !!grip && pairAt !== null && before > 200 && Math.abs(after - before) <= 2, JSON.stringify({ grip: !!grip, before, after }))
   }
+  // A line's menu, “Duplicate” clicked with the mouse: one copy. A row drawn by its own button ran on the press and
+  // again when its blink ended, so one choice was done twice (17 Dec: “Save a copy” could ask where twice).
+  {
+    await fresh('Copy me once.'); await wait(300)
+    const line = h.locator(`${sel} p`, { hasText: 'Copy me once.' }).first()
+    await line.click({ button: 'right' })
+    const row = h.locator('[role="menu"] button', { hasText: /^Duplicate$/ }).first()
+    const shown = await row.waitFor({ timeout: 4000 }).then(() => true, () => false)
+    if (shown) await row.click()
+    await wait(800)
+    const copies = await h.locator(`${sel} p`, { hasText: 'Copy me once.' }).count()
+    check('a line\'s “Duplicate”, clicked once with the mouse, makes one copy, never two', shown && copies === 2, JSON.stringify({ shown, copies }))
+  }
   check('a row of two: a column carried by its grip to its neighbour’s far side says “Move here, 2 side by side”, and let go there the two change places, three times running', swaps.length === 3 && swaps.every((one) => one.upright && /Move here, (2|two) side by side/.test(one.said) && one.now?.join('|') === [...one.was].reverse().join('|')), JSON.stringify(swaps))
 
   // Researcher.

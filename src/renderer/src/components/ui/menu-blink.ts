@@ -1,3 +1,4 @@
+import type React from "react"
 import { byKeys, still } from "@/lib/motion"
 
 // Picked with ↑↓ and Enter, the choice lands at once: the blink is for the pointer.
@@ -16,6 +17,32 @@ const blinking = new WeakSet<HTMLElement>()
  * select is held (preventDefault), the row blinks, and then it is clicked
  * again for real: that second select runs the item's own handler and closes.
  */
+/**
+ * A row drawn by its own button (`asChild`, a `<button onClick>`): its handler is the button's, so it ran on the press
+ * and again on the blink's real click, twice for one choice ("Save a copy" asked where twice; the helper of 17 Dec).
+ * The press is held here, before the button sees it, and the row blinks; only the real click runs it, once.
+ */
+export function holdForBlink(onClickCapture?: (event: React.MouseEvent<HTMLElement>) => void): (event: React.MouseEvent<HTMLElement>) => void {
+  return (event) => {
+    onClickCapture?.(event)
+    const item = event.currentTarget
+    if (chosen.has(item) || still() || byKeys() || event.detail === 0) return
+    event.stopPropagation()
+    event.preventDefault()
+    if (blinking.has(item)) return
+    blinking.add(item)
+    const steps = [0, 40, 80, 120]
+    steps.forEach((at, index) => setTimeout(() => item.toggleAttribute("data-blink", !(index % 2)), at))
+    setTimeout(() => {
+      blinking.delete(item)
+      item.removeAttribute("data-blink")
+      if (!item.isConnected) return
+      chosen.add(item)
+      item.click()
+    }, 160)
+  }
+}
+
 export function blinkThen<E extends Event>(onSelect?: (event: E) => void): (event: E) => void {
   return (event) => {
     const item = event.currentTarget as HTMLElement | null

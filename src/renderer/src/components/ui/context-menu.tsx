@@ -4,7 +4,7 @@ import { FLOAT } from '@/lib/float'
 import { quietClose } from "@/lib/quiet-focus"
 import { cn } from "@/lib/cn"
 import { openCue } from "@/lib/sound"
-import { blinkThen } from "./menu-blink"
+import { blinkThen, holdForBlink } from "./menu-blink"
 import { byKeys, markKeyed } from "@/lib/motion"
 import { escOneLayer } from "@/lib/menu-keys"
 import { Highlight, makeLight, spotOf } from "@/components/haligtree/glide"
@@ -242,6 +242,7 @@ function ContextMenuItem({
         className
       )}
       {...props}
+      onClickCapture={props.asChild ? holdForBlink(props.onClickCapture) : props.onClickCapture}
       onPointerMove={onlyRealMoves(props.onPointerMove)}
       onPointerUp={notTheOpeningRelease(props.onPointerUp)}
     >

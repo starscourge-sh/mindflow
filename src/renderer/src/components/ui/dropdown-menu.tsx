@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn"
 import { chime, openCue } from "@/lib/sound"
 import { markKeyed } from "@/lib/motion"
 import { escOneLayer } from "@/lib/menu-keys"
-import { blinkThen } from "./menu-blink"
+import { blinkThen, holdForBlink } from "./menu-blink"
 import { MenuScroll, MenuShield, useShieldedOpen } from "./context-menu"
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
 import { notTheOpeningRelease, onlyRealMoves } from "@/lib/real-move"
@@ -97,6 +97,7 @@ function DropdownMenuItem({
         className
       )}
       {...props}
+      onClickCapture={props.asChild ? holdForBlink(props.onClickCapture) : props.onClickCapture}
       onPointerMove={onlyRealMoves(props.onPointerMove)}
       onPointerUp={notTheOpeningRelease(props.onPointerUp)}
     >
