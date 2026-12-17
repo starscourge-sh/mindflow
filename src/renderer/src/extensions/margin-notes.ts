@@ -1,3 +1,4 @@
+import { laidAt } from "@/lib/laid-at"
 import { Extension, type Editor } from "@tiptap/core"
 import type { Node as PMNode } from "@tiptap/pm/model"
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state"
@@ -529,14 +530,6 @@ function rescued(trs: readonly Transaction[], before: EditorState, after: Editor
  * under the other, in the order of the page, so each is still beside its own block or the first free place under it.
  * Only the notes the margin shows are placed; the rest are marks.
  */
-/** Where the page lays an element out, its slides and turns left out: its offsets summed up to the page. */
-function laidAt(el: HTMLElement): { left: number; top: number } {
-  let left = 0
-  let top = 0
-  for (let at: HTMLElement | null = el; at; at = at.offsetParent as HTMLElement | null) (left += at.offsetLeft), (top += at.offsetTop)
-  return { left, top }
-}
-
 function stack(view: EditorView): void {
   const count = key.getState(view.state)?.count ?? 0
   if (!count) return

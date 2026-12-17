@@ -448,7 +448,7 @@ async function carry(spec, to) {
   await h.mouse.move(point.x, point.y, { steps: 3 })
   const band = { top: (at.line?.top ?? at.top) - 10, bottom: (spec.words ? at.line?.bottom : at.bottom) + 10 }
   const ready = await h.waitForFunction((band) => { const g = document.querySelector('[data-open] .tiptap-drag-handle-grip')?.getBoundingClientRect(); const y = g && (g.top + g.bottom) / 2; return !!g?.height && y >= band.top - 30 && y <= band.bottom + 30 }, band, { timeout: 3000 }).then(() => true, () => false)
-  if (!ready) throw new Error('no grip showed beside it')
+  if (!ready) throw new Error(`no grip showed beside it (under the pointer: ${await h.evaluate(([x, y]) => { const el = document.elementFromPoint(x, y); return el ? `${el.tagName.toLowerCase()}.${[...el.classList].join('.')}[${el.getAttribute('data-type') ?? ''}] in ${el.parentElement?.tagName.toLowerCase()}` : 'nothing' }, [point.x, point.y])}, band ${Math.round(band.top)}-${Math.round(band.bottom)}, grip at ${await h.evaluate(() => { const g = document.querySelector('[data-open] .tiptap-drag-handle-grip')?.getBoundingClientRect(); return g ? Math.round(g.top) : 'none' })})`)
   const g = await h.locator('[data-open] .tiptap-drag-handle-grip').boundingBox()
   await h.mouse.move(g.x + g.width / 2, g.y + g.height / 2, { steps: 3 }); await wait(80)
   await h.mouse.down()
@@ -487,6 +487,11 @@ async function move(label, spec, to, landed, { margin = false, then = spec } = {
     else if (!(await landed(now))) problems.push(`not where it was dropped: it stands in ${now.chain.join(' › ')} at block ${now.index}`)
     const has = await holdings()
     if (has !== had) problems.push(`something doubled or lost: was ${had.length} chars of holdings, now ${has.length}`)
+    // The line numbers, once it has landed: in order down the page, none on another (they stacked, 17 over 16).
+    await wait(700)
+    const numbers = await h.evaluate(() => [...document.querySelectorAll('[data-open] .mf-lines > .mf-line')].filter((one) => one.checkVisibility() && one.textContent.trim()).map((one) => ({ n: Number(one.textContent.trim()), top: one.getBoundingClientRect().top })))
+    const wrong = numbers.filter((one, i) => i > 0 && (one.n !== numbers[i - 1].n + 1 || one.top < numbers[i - 1].top + 8))
+    if (wrong.length) problems.push(`line numbers out of order or on each other: ${wrong.slice(0, 3).map((one) => one.n).join(', ')}`)
     if (margin) { await h.mouse.move(5, 5); await wait(300); const over = await marginOverWords(); if (over.length) problems.push(`a margin note over words: ${over.slice(0, 2).join('; ')}`) }
   } catch (error) { problems.push(`could not do it: ${error.message.split('\n')[0]}`) }
   await putAway()
@@ -618,9 +623,11 @@ try {
     await move('the picture dragged out of the column, under the last line', KINDS.picture.spec, beside({ words: 'Plain words' }, 'below'), out)
     // A plain line into the numbered list and out; into the quote and out.
     await move('a line dragged into the numbered list', { words: 'Plain words' }, beside({ words: 'Numbered words' }, 'below'), (b) => b.chain.includes('orderedList'))
-    await move('the line dragged out of the list, over the first block', { words: 'Plain words' }, beside({ words: 'Paragraph words' }, 'above'), out)
-    await move('a line dragged into the quote', { words: 'Plain words' }, beside({ words: 'Quote words' }, 'below'), (b) => b.chain.includes('blockquote'))
-    await move('the line dragged out of the quote, over the first block', { words: 'Plain words' }, beside({ words: 'Paragraph words' }, 'above'), out)
+    // In the list it is one of its items, and carried out it stays one, in a list of its own, as an item does.
+    const justAbove = (words) => async (b) => { const next = await find({ words }); return !!next && b.index === next.index - 1 }
+    await move('the item dragged out of the list, above the line with a margin note', { words: 'Plain words' }, beside({ words: 'Paragraph words' }, 'above'), justAbove('Paragraph words'))
+    await move('a line dragged into the quote', { words: 'Link words' }, beside({ words: 'Quote words' }, 'below'), (b) => b.chain.includes('blockquote'))
+    await move('the line dragged out of the quote, above the line with a margin note', { words: 'Link words' }, beside({ words: 'Paragraph words' }, 'above'), justAbove('Paragraph words'))
     // A column's grip carries that column out of its row, under the last line: its words stand there, the other
     // column's words stay where the row was, and nothing is lost.
     await move('the left column carried out of its row by its grip, under the last line', KINDS.columns.spec, beside({ words: 'Plain words' }, 'below'), async () => {

@@ -220,6 +220,8 @@ html[data-motion='off'] [data-look-palette] .tiptap.ProseMirror img { transition
      drawn later, lay over the float: the pointer found that line, a text cursor showed over the picture, and its
      right-click opened the "Paragraph" menu (the owner, 17 Dec: "not even sure why this image stopped acting like an
      image"). */
+  /* Placed, so that order counts: unplaced, a z-index is not read at all, and the next line still lay over it. */
+  position: relative;
   z-index: 1;
   width: 5.5rem !important;
   max-width: 30% !important;

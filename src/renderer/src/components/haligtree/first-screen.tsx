@@ -353,7 +353,7 @@ function drawLines(doc: Doc, layer: HTMLElement, column: HTMLElement, drawn: { e
     for (let n = start; n < rows.length; n++) numbers.push(before + 1 + n - start)
   }
   const marks = rows.map(() => layer.appendChild(newMark()))
-  setMarks(marks, rows, column.getBoundingClientRect().top, column.firstElementChild, new Map())
+  setMarks(marks, rows, column, column.firstElementChild, new Map())
   labelMarks(layer, marks, numbers, 1, countsFrom(column))
 }
 

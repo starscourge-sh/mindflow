@@ -1,3 +1,4 @@
+import { laidAt } from "@/lib/laid-at"
 import { Extension } from "@tiptap/core"
 import { NodeSelection, Plugin, PluginKey, Selection, type EditorState } from "@tiptap/pm/state"
 import type { EditorView } from "@tiptap/pm/view"
@@ -218,8 +219,10 @@ export function labelMarks(layer: HTMLElement, marks: HTMLElement[], numbers: nu
  * sizes read before. Shared with a long note's first screen (first-screen.tsx), which draws the same numbers in the
  * same places before its editor is made, so nothing about them is new when the editor comes.
  */
-export function setMarks(marks: HTMLElement[], rows: HTMLElement[], top: number, title: Element | null, kinds: Map<string, Line>): void {
+export function setMarks(marks: HTMLElement[], rows: HTMLElement[], page: HTMLElement, title: Element | null, kinds: Map<string, Line>): void {
   const places: { y: string; line: Line }[] = []
+  // Read where the page lays each line, never where a slide shows it (lib/laid-at.ts).
+  const top = laidAt(page).top
   for (const row of rows) {
     // Its first line: the block itself, or the first words inside one counted whole (a callout, a table).
     const first = row.matches("p, h1, h2, h3, h4, h5, h6, li") ? row : (row.querySelector<HTMLElement>("p, h1, h2, h3, h4, h5, h6, pre") ?? row)
@@ -238,7 +241,7 @@ export function setMarks(marks: HTMLElement[], rows: HTMLElement[], top: number,
       kinds.set(kind, line)
     }
     const pad = first.tagName === "PRE" ? parseFloat(getComputedStyle(first).paddingTop) || 0 : 0
-    places.push({ y: `${Math.round((first.getBoundingClientRect().top - top + pad) * 100) / 100}px`, line })
+    places.push({ y: `${Math.round((laidAt(first).top - top + pad) * 100) / 100}px`, line })
   }
   places.forEach(({ y, line }, i) => {
     const mark = marks[i]
@@ -285,7 +288,7 @@ export function downIntoRoom(view: EditorView, steps: number): boolean {
  * a press in that room begins a line there (lib/press-under.ts). A note with a page of its own under the title
  * (`mf-canvas`), a long note and one numbered in part have none.
  */
-function emptyRoom(view: EditorView, rows: HTMLElement[], numbers: number[], top: number, band: [number, number] | null): { lines: number; from: number; step: number; gap: number; line: Line } {
+function emptyRoom(view: EditorView, rows: HTMLElement[], numbers: number[], band: [number, number] | null): { lines: number; from: number; step: number; gap: number; line: Line } {
   const none = { lines: 0, from: 0, step: 0, gap: 0, line: { size: "", height: "", font: "" } }
   const last = rows.at(-1)
   if (!last || band || view.dom.classList.contains("mf-canvas") || view.dom.hasAttribute("data-long")) return none
@@ -294,7 +297,7 @@ function emptyRoom(view: EditorView, rows: HTMLElement[], numbers: number[], top
   const style = getComputedStyle(last)
   const gap = parseFloat(style.marginBottom) || 0
   const high = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.5
-  return { lines, from: last.getBoundingClientRect().bottom - top + gap, step: high + gap, gap, line: { size: style.fontSize, height: style.lineHeight, font: style.fontFamily } }
+  return { lines, from: laidAt(last).top + last.offsetHeight - laidAt(view.dom).top + gap, step: high + gap, gap, line: { size: style.fontSize, height: style.lineHeight, font: style.fontFamily } }
 }
 
 /** One number's element, as the column of numbers holds it. */
@@ -422,10 +425,9 @@ function gutter(view: EditorView): { update: (view: EditorView, previous: Editor
       return
     }
     size()
-    const top = view.dom.getBoundingClientRect().top
     // The room a short note keeps under its words, numbered as its lines are (the owner, 7 and 11 Dec: "at least 5
     // lines ... so the room shows as lines, numbered as the page's other lines are"). Read before anything is set.
-    const room = emptyRoom(view, rows, numbers, top, band)
+    const room = emptyRoom(view, rows, numbers, band)
     rooms.set(view.dom, room.lines)
     const wanted = rows.length + room.lines
     while (marks.length < wanted) {
@@ -447,7 +449,7 @@ function gutter(view: EditorView): { update: (view: EditorView, previous: Editor
     // so a strip grown as it was placed again is told only by that first report.
     for (const row of rows) if (!watched.has(row)) (resized.observe(row), watched.add(row), fresh.add(row))
     for (const one of between) if (!watched.has(one)) (resized.observe(one), watched.add(one))
-    setMarks(marks, rows, top, view.dom.firstElementChild, kinds)
+    setMarks(marks, rows, view.dom, view.dom.firstElementChild, kinds)
     for (let k = 0; k < room.lines; k++) {
       const mark = marks[rows.length + k]
       const line = kinds.get("P") ?? room.line
