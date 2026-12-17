@@ -3,7 +3,7 @@ import { TAGS } from '../haligtree'
 import { PropertyStrip, keepPropertyLine } from './property-strip'
 import { MarginCard } from './source-page'
 import { CodeActions, selectionActions } from './selection-actions'
-import type { Origin } from './reword'
+import type { Origin } from './keep-as'
 import { findCaptures, findHeadings, follow } from '@/lib/capture-links'
 import { NoteOffers } from './note-offers'
 

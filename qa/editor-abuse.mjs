@@ -340,6 +340,23 @@ try {
     await h.keyboard.press('Escape'); await wait(200)
   }
 
+  // A first-timer keeps the picked words as a gem from “Keep as…”: kept at once, no card asking for them in other
+  // words first (the owner, 17 Dec, on the rewording card: "Cut it"), and the words stay in the note, marked.
+  {
+    const gemsBefore = (await v('items', 'nugget')).filter((one) => /^Paint/.test(one.title ?? '')).length
+    await h.mouse.move(box.x + 2, box.y + box.height / 2)
+    await h.mouse.down()
+    await h.mouse.move(box.x + box.width - 2, box.y + box.height / 2, { steps: 6 })
+    await h.mouse.up()
+    await wait(300)
+    await h.locator('[data-selection-bar] button[aria-label="Keep as"]').first().click(); await wait(400)
+    await h.locator('[data-keep-as="gem"]').first().click(); await wait(1200)
+    const cards = await h.evaluate(() => [...document.querySelectorAll('[role="dialog"]')].filter((one) => one.getClientRects().length).map((one) => one.getAttribute('aria-label')))
+    const gemsAfter = (await v('items', 'nugget')).filter((one) => /^Paint/.test(one.title ?? '')).length
+    check('“Keep as…” › “Gem” keeps the words at once, with no card to reword them first', !cards.length && gemsAfter === gemsBefore + 1 && (await read()).text.includes('Paint'),
+      JSON.stringify({ cards, gemsBefore, gemsAfter }))
+  }
+
   await c.go('settings')
   await h.locator('input[placeholder="Search…"]').fill('vim')
   await wait(300)

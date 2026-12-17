@@ -18,7 +18,7 @@ import { byKeys, usePop } from '@/lib/motion'
 import { Island, Kbd, POP_ISLANDS, refuse, toast, whyFailed } from './ui'
 import { Orb } from './orb'
 import { BarMenu } from './sub-menu'
-import { keep, originOf, placeBy } from './reword'
+import { keep, originOf } from './keep-as'
 import { num } from '../../../../main/dates'
 
 /**
@@ -247,7 +247,7 @@ async function use(): Promise<void> {
   if (help.id === 'quote') {
     // Kept as a gem, as the bar's Gem keeps words: the line marked in the note, with where it came from.
     const line = now.line ?? { from, to }
-    return void keep('nugget', said.text, '', origin, null, { editor, from: line.from, to: line.to })
+    return void keep('nugget', said.text, origin, null, { editor, from: line.from, to: line.to })
   }
   // The new words in place of yours, in one change: one ⌘Z puts yours back, and typing after it is a change of its own.
   const marks = shared(editor, from, to).map((mark) => mark.toJSON())
@@ -371,6 +371,33 @@ export function helpLines(editor: Editor, from: number, to: number): { label: st
 
 // --- the card by the words -------------------------------------------------------
 
+/**
+ * Where a card sits by its words: under their paragraph, or over it when there is no room below, always inside the
+ * window. Writing help's card, by picked words in a note.
+ */
+export function placeBy(anchor: { editor: Editor; from: number; to: number } | null, height: number): { left: number; top: number; origin: string } | null {
+  if (!anchor || anchor.editor.isDestroyed) return null
+  const { view } = anchor.editor
+  const size = view.state.doc.content.size
+  const start = view.coordsAtPos(Math.min(anchor.from, size))
+  const end = view.coordsAtPos(Math.min(anchor.to, size))
+  const width = Math.min(360, innerWidth - 24)
+  const x = start.top === end.top ? (start.left + end.left) / 2 : start.left
+  const left = Math.max(12, Math.min(innerWidth - width - 12, x - 40))
+  // Clear of the whole paragraph the words are in, so the words around them stay readable.
+  const block = (pos: number): DOMRect | null => {
+    const at = view.state.doc.resolve(pos)
+    const dom = at.depth ? view.nodeDOM(at.before(at.depth)) : null
+    return dom instanceof HTMLElement ? dom.getBoundingClientRect() : null
+  }
+  const below = Math.max(end.bottom, block(Math.min(anchor.to, size))?.bottom ?? 0) + 8
+  const above = Math.min(start.top, block(Math.min(anchor.from, size))?.top ?? Infinity) - 8 - height
+  const under = below + height <= innerHeight - 12 || above < 12
+  const top = Math.max(12, Math.min(innerHeight - height - 12, under ? below : above))
+  return { left, top, origin: `${Math.round(Math.max(0, Math.min(width, x - left)))}px ${under ? '0px' : '100%'}` }
+}
+
+
 const PRIMARY: Partial<Record<Help, string>> = { card: 'Make the card', ask: 'Hold this question', quote: 'Keep as a gem' }
 
 /** By words picked in a reader: under them, or over them when there is no room below, always inside the window. */
@@ -464,7 +491,7 @@ function Layer(): React.JSX.Element {
 }
 
 let mounted = false
-/** Drawn in a layer of its own, the same in every window, as reword's cards are. */
+/** Drawn in a layer of its own, the same in every window. */
 function mount(): void {
   if (mounted) return
   mounted = true

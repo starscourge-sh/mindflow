@@ -4,7 +4,7 @@ import { chime } from '@/lib/sound'
 import { cn } from '@/lib/cn'
 import { TIME_GRID, clock } from '@/lib/clock'
 import { haligtree, type DaySession, type LogEntry } from '@/lib/haligtree'
-import { rewordText } from './reword'
+import { keep } from './keep-as'
 import { Island, Rolling, Tags, Tip } from './ui'
 import { RowMenu, type RowItem } from './row-menu'
 import { SessionBlocked } from './site-block-field'
@@ -19,8 +19,7 @@ import { sessionSpent } from './session-span'
  * A session's log as a timeline: what you noted, the context you gave it and
  * the pictures you added while it ran, each by the moment it was added.
  * Shown once the session is over, under it in the task's log and on the
- * day's page. One click on an entry opens the reword card on its words, to
- * keep as a capture or an idea.
+ * day's page. One click on an entry keeps its words as a capture or a gem.
  */
 
 
@@ -68,11 +67,11 @@ export function SessionTimeline({ entries: every, className }: { entries: LogEnt
               {entry.text && (
                 <span className="flex shrink-0 opacity-0 transition-opacity duration-150 group-hover/entry:opacity-100 focus-within:opacity-100">
                   <Tip label="Keep as a capture">
-                    <button type="button" aria-label="Keep as a capture" onClick={() => rewordText('capture', entry.text, { said: 'In your Inbox' })}
+                    <button type="button" aria-label="Keep as a capture" onClick={(event) => void keep('capture', entry.text, { said: 'In your Inbox' }, event.currentTarget)}
                       className="relative after:absolute after:-inset-1 after:rounded-full shrink-0 flex size-5 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground [&_svg]:size-3.5"><Inbox /></button>
                   </Tip>
                   <Tip label="Keep as a gem">
-                    <button type="button" aria-label="Keep as a gem" onClick={() => rewordText('nugget', entry.text)}
+                    <button type="button" aria-label="Keep as a gem" onClick={(event) => void keep('nugget', entry.text, {}, event.currentTarget)}
                       className="relative after:absolute after:-inset-1 after:rounded-full shrink-0 flex size-5 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground [&_svg]:size-3.5"><Gem /></button>
                   </Tip>
                 </span>
