@@ -23,6 +23,8 @@
 [data-dark] .dr-card > i { background-blend-mode: soft-light; }
 .dr-print { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .dr-sheen { inset: 1%; pointer-events: none; background: radial-gradient(circle at 24% 16%, rgb(255 252 240 / 0.5), transparent 46%), radial-gradient(circle at 82% 90%, rgb(50 32 10 / 0.3), transparent 52%); mix-blend-mode: soft-light; }
+/* The viewer's fixed gate and pointer: they never turn with the disc; a soft shadow from the light at the upper left. */
+.dr-gate-fixed { filter: drop-shadow(1px 2px 1.5px rgb(10 6 2 / 0.45)); }
 /* A chip of film under its window: a button, a hair larger than the hole it is seen through. */
 .dr-chip { position: absolute; left: 50%; top: 50%; width: 21%; height: 18.8%; margin: -9.4% 0 0 -10.5%; padding: 0; border: 0; overflow: hidden; background: none; cursor: pointer; outline: none; }
 .dr-chip img { display: block; width: 100%; height: 100%; object-fit: cover; filter: saturate(0.92) brightness(1.06); transition: filter 260ms cubic-bezier(0.42, 0, 0.58, 1); }
