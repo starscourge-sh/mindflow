@@ -10,6 +10,7 @@
 //   cover", rests as a small capsule standing off the screen's edge; the pointer at the edge slides it out as a rounded
 //   card with its name level and whole. The pill's menu opens the cards again; the note's X takes it off the desk.
 //   ⌘K "Stick all goals": the goals sticky lists every goal; its X takes it down.
+//   A page's history: a line added to the Sistine page, “Version history”, “Back to now” and “Restore”; the window works.
 //   "/drawing" in quick capture, "Open in full screen": the drawing window, its canvas drawn on; closed, the block in
 //   the note holds what was drawn.
 //   ⌘K "Gallery wall": the book's pictures in frames; Esc. ⌘K "define serendipity": the WordNet sheet's senses; Esc.
@@ -643,6 +644,33 @@ try {
       !!task && !task.gone && !task.text.includes('This note was deleted') && !!taskName && task.text.includes(taskName.slice(0, 20)), JSON.stringify({ taskId, taskName, task: task && { ...task, text: task.text.slice(0, 300) } }))
     await shot(taskWin ?? h, 'task-window')
     await taskWin?.close().catch(() => {}); await wait(800)
+  }
+
+  // An everyday user goes back through a page's history: a line added to the page with pictures, then "…" ›
+  // “Version history”, “Back to now”, and again with “Restore”. Each brings in a new editor for the page, and its parts
+  // read it before it was on the page: the window stopped (the owner, 17 Dec: "i clicked on versions in order to go
+  // through version history and instantly got this", "The editor view is not available").
+  {
+    await mainUp(); await c.size(1500, 900); await wait(400)
+    await h.keyboard.press('Escape'); await h.keyboard.press('Meta+k'); await wait(500); await h.keyboard.type('Michelangelo', { delay: 20 }); await wait(1200)
+    await h.locator('div[aria-label="Search"] button[data-row]', { hasText: 'Michelangelo' }).first().click(); await wait(2500)
+    await h.locator('[data-open] .ProseMirror p', { hasText: 'One figure from the ceiling' }).first().click(); await h.keyboard.press('End')
+    await h.keyboard.type(' A line added today.', { delay: 15 }); await wait(2500)
+    const history = async () => {
+      await h.locator('[data-open] [data-note-head] [aria-label="More"]').last().click(); await wait(500)
+      await h.locator('[role="menu"][data-state="open"] [data-menu-line="Version history"]').last().click(); await wait(1500)
+    }
+    const working = () => h.evaluate(() => !/This window stopped/.test(document.body.innerText))
+    await history()
+    const opened = (await working()) && (await h.locator('[data-version-said]').count()) > 0
+    await shot(h, 'versions-open')
+    if (opened) { await h.locator('[aria-label="Back to now"]').first().click(); await wait(1500) }
+    const backed = opened && (await working())
+    if (backed) { await history(); await h.getByRole('button', { name: 'Restore', exact: true }).first().click(); await wait(1500) }
+    const restored = backed && (await working()) && (await h.locator('[data-open] .ProseMirror').first().isVisible())
+    await shot(h, 'versions-restored')
+    check('a page with pictures: “Version history” opens on the version kept before the new line, “Back to now” and “Restore” leave the window working',
+      opened && backed && restored, JSON.stringify({ opened, backed, restored }))
   }
 
   check('no page errors along the way', c.errors.filter((one) => one.includes('PAGEERROR')).length === 0, c.errors.join(' | ').slice(0, 300))

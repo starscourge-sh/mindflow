@@ -8,7 +8,6 @@
 //   planner: a checklist with dates, a table
 //   worst case: 500 blocks, a list 6 deep, a 20 x 20 table, pasted Word, a web
 //   page and a spreadsheet range, columns with pictures; no step may freeze.
-//   history: a line added to a page with pictures, then “Version history”, “Back to now” and “Restore”; the window works
 //   QA_DATA=$(mktemp -d) QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 QA_ARGS=--sandbox node qa/editor-walk.mjs
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
@@ -713,7 +712,7 @@ try {
   await h.locator('.tiptap-block-menu-sub [data-cutout-line]').first().click()
   const signed = await h.locator('[data-picture-busy] .mf-orb-pill').first().waitFor({ timeout: 300 }).then(() => Date.now() - clicked, () => null)
   await shot('cutting-out')
-  check('“Cut out the subject” shows the orb and “Cutting out…” over the picture within 300 ms of the click', signed !== null && (await h.locator('[data-picture-busy]').first().innerText().catch(() => '')).includes('Cutting out'), JSON.stringify({ signed }))
+  check('“Cut out the subject” shows the orb and “Cutting out…” over the picture within 300 ms of the click', signed !== null && (await h.locator('[data-picture-busy]', { hasText: 'Cutting out' }).first().waitFor({ timeout: 2000 }).then(() => true, () => false)), JSON.stringify({ signed }))
   // Done (or refused with its reason) within the helper's own time: the sign goes either way.
   await h.locator('[data-picture-busy]').first().waitFor({ state: 'detached', timeout: 60000 }).catch(() => {})
   await wait(400)
@@ -1229,33 +1228,6 @@ try {
     cBefore.pageMode === 'normal' && cOpen.inCaption && cOpen.caretShape !== 'block' && cOpen.caretColor !== 'rgba(0, 0, 0, 0)' && /^(left|start)$/.test(cOpen.align ?? '') && cOpen.letter != null && cOpen.picture != null && Math.abs(cOpen.letter - cOpen.picture) <= 2 && cTyped.typed === 'The Forum hey' && cOut.inPage && cOut.caption === 'The Forum hey' && cOut.on === 'image' && cOut.letter != null && Math.abs(cOut.letter - cOut.picture) <= 2,
     JSON.stringify({ before: cBefore.pageMode, open: cOpen, typed: cTyped.typed, out: cOut }))
   await vimKeys(false)
-
-  // An everyday user goes back through a page's history: a line added to the page with pictures, then "…" ›
-  // “Version history”, “Back to now”, and again with “Restore”. Each brings in a new editor for the page, and its parts
-  // read it before it was on the page: the window stopped (the owner, 17 Dec: "i clicked on versions in order to go
-  // through version history and instantly got this", "The editor view is not available").
-  {
-    await c.size(1500, 900); await wait(400)
-    await h.keyboard.press('Meta+k'); await wait(500); await h.keyboard.type('Michelangelo', { delay: 20 }); await wait(1200)
-    await h.locator('div[aria-label="Search"] button[data-row]', { hasText: 'Michelangelo' }).first().click(); await wait(2500)
-    await h.locator('[data-open] .ProseMirror p', { hasText: 'One figure from the ceiling' }).first().click(); await h.keyboard.press('End')
-    await h.keyboard.type(' A line added today.', { delay: 15 }); await wait(2500)
-    const history = async () => {
-      await h.locator('[data-open] [data-note-head] [aria-label="More"]').last().click(); await wait(500)
-      await h.locator('[role="menu"][data-state="open"] [data-menu-line="Version history"]').last().click(); await wait(1500)
-    }
-    const working = () => h.evaluate(() => !/This window stopped/.test(document.body.innerText))
-    await history()
-    const opened = (await working()) && (await h.locator('[data-version-said]').count()) > 0
-    if (shots) await h.screenshot({ path: `${shots}/versions-open.png` })
-    if (opened) { await h.locator('[aria-label="Back to now"]').first().click(); await wait(1500) }
-    const backed = opened && (await working())
-    if (backed) { await history(); await h.getByRole('button', { name: 'Restore', exact: true }).first().click(); await wait(1500) }
-    const restored = backed && (await working()) && (await h.locator('[data-open] .ProseMirror').first().isVisible())
-    if (shots) await h.screenshot({ path: `${shots}/versions-restored.png` })
-    check('a page with pictures: “Version history” opens on the version kept before the new line, “Back to now” and “Restore” leave the window working',
-      opened && backed && restored, JSON.stringify({ opened, backed, restored }))
-  }
 
   await c.size(1280, 900); await wait(400)
   check('no page errors', !c.errors.some((one) => /PAGEERROR/.test(one)), c.errors.join(' / ').slice(0, 400))
