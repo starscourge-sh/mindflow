@@ -330,11 +330,18 @@ try {
   })
   check('a notice up as the task\'s page opens covers none of its controls', !noticeOver.over?.length, JSON.stringify(noticeOver))
   check('…and typed on its page, the row under the card follows the words before they are saved', follows === 'Write the release notes twice' && follows === typedNow && savedNow === 'Write the release notes', JSON.stringify({ follows, typedNow, savedNow }))
-  // Its details beside it, at rest, as the person left them: the floating "New" stands on none of its choices (it stood
-  // on the Reminder's "Pull" and "Alert", 13 Dec frames).
+  // Its details beside it, wheeled to their end as a person reaching the Reminder does: the floating "New" stands on
+  // none of its choices (it stood on the Reminder's "Pull" and "Alert", 13 Dec frames). Since 16 Dec (7028702ee, the
+  // owner: "the pages being abruply cut like this is getting annoying") the column runs to the window's foot under its
+  // fade and keeps New's room after its last row, so at rest New may stand over its foot; the end is where it must not.
+  const side = h.locator('[data-open] > aside').first()
+  const sideBox = await side.boundingBox()
+  if (sideBox) { await h.mouse.move(sideBox.x + sideBox.width / 2, sideBox.y + sideBox.height / 2); await h.mouse.wheel(0, 3000); await h.waitForTimeout(700) }
   const underNew = await h.evaluate(() => {
     const fab = document.querySelector('div[data-new-float] button')?.getBoundingClientRect()
     if (!fab) return ['no New']
+    const aside = document.querySelector('[data-open] > aside')
+    if (aside && aside.scrollTop + aside.clientHeight < aside.scrollHeight - 2) return [`not at its end (${Math.round(aside.scrollTop)} of ${aside.scrollHeight - aside.clientHeight})`]
     return [...document.querySelectorAll('[data-open] > aside button')].filter((one) => {
       // Only what shows: a choice scrolled past the column's foot is not under New.
       const box = one.closest('aside').getBoundingClientRect()
@@ -343,7 +350,7 @@ try {
       return r.width > 0 && bottom > top && r.right > fab.left && r.left < fab.right && bottom > fab.top && top < fab.bottom && one.checkVisibility()
     }).map((one) => one.textContent.trim() || one.getAttribute('aria-label'))
   })
-  check('…its details beside it: "New" stands on none of their choices', underNew.length === 0, underNew.join(', '))
+  check('…its details beside it, wheeled to their end: "New" stands on none of their choices', underNew.length === 0, underNew.join(', '))
   // A task with no subtasks and no description: "Subtasks" stands a section's gap under the hint "Add a description…",
   // as far as "Subtasks" stands under "For this" (24px), never pressed against it: the hint wraps to two lines here, and
   // its second line ran down to 9px over the heading (13 Dec). The hint's lines measured as drawn in the hint's own type.
