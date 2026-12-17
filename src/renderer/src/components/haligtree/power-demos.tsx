@@ -708,6 +708,8 @@ const QuestionsDemo: Demo = ({ live }) => {
     <Col>
       <div className="rounded-xl border bg-background px-3 py-2.5">
         <div className="flex items-center gap-2 font-heading text-control font-semibold text-foreground">Who is the real monster?{at === 3 && <motion.span initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} transition={spring.slow} className="ml-auto"><Chip tint="green"><Check className="size-3" strokeWidth={3} />Answered</Chip></motion.span>}</div>
+        {/* Answered, what it concluded sits on the question above its clues, in a line kept for it from the start so nothing moves. */}
+        <div className={`mt-1 text-meta text-foreground transition-opacity duration-300 ${at === 3 ? 'opacity-100' : 'opacity-0'}`}><span className="text-muted-foreground">Answer: </span>Victor, for running from him</div>
         <div className="mt-1.5 flex flex-col gap-1">
           {CLUES.map((clue, i) => (
             <div key={clue} className={`flex items-center gap-2 text-meta transition-opacity duration-300 ${at >= i ? 'opacity-100' : 'opacity-0'}`}>

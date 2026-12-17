@@ -87,7 +87,7 @@ export type Item = {
   passage?: string | null
   /** Its glosses, which on a question are its clues and on a goal its logs. */
   clues: number
-  /** A question answered: the words of the page its answer became; null or absent while it has none. */
+  /** A question answered: what you concluded, one line kept on the question; null while it is open or answered with none. */
   answer?: string | null
   /** A question: when it last came back to you (question:back), if it has. */
   backAt?: string | null
@@ -441,9 +441,9 @@ export const haligtree = {
   /** A clue or log deleted, given back whole for `putClue` to restore: same id, same day, same source. */
   cutClue: (clue: string) => call<{ id: string; item_id: string; body: string; created_at: string; source_id: string | null } | null>('clue:cut', clue),
   putClue: (row: { id: string; item_id: string; body: string; created_at: string; source_id: string | null }) => call<boolean>('clue:put', row),
-  /** Got it (an article, seeded and linked) or let go; `reopenQuestion` holds it again. */
-  closeQuestion: (id: string, how: 'answered' | 'let go', again = false, at?: string | null) => call<{ article: string | null } | null>('question:close', id, how, again, at),
-  reopenQuestion: (id: string, article?: string | null) => call('question:reopen', id, article),
+  /** Answered, with its one line (`answer`, '' for none), or let go; `reopenQuestion` holds it again. */
+  closeQuestion: (id: string, how: 'answered' | 'let go', again = false, at?: string | null, answer?: string) => call<boolean>('question:close', id, how, again, at, answer),
+  reopenQuestion: (id: string) => call('question:reopen', id),
   /** A goal: its name, the day it is for, the day it was set (today if not said) and why it matters. `dropGoal` takes it back. */
   /** The tasks that are steps toward a goal, by their first day. */
   /** What a goal's steps came to, newest first: each ticked done, each thought in its Log, each focus session (main's `goal:trail`). */
@@ -469,7 +469,7 @@ export const haligtree = {
   /** A question still open, come back as a hint; null most of the time. */
   questionBack: () => call<{ id: string; title: string; createdAt: string; clues: number; event: number } | null>('question:back'),
   item: (id: string) => call<ItemFull | null>('item', id),
-  saveItem: (id: string, patch: Partial<{ body: unknown; base: unknown; /** An editor's save: the words as they are kept, and the words they were made from (lib/same-words.ts). */ words: Uint8Array; wordsBase: Uint8Array; title: string; prompt: string | null; kind: string; suspended: boolean; attribution: string | null; medium: string | null; context: string | null; mode: string; why: string | null }>) =>
+  saveItem: (id: string, patch: Partial<{ body: unknown; base: unknown; /** An editor's save: the words as they are kept, and the words they were made from (lib/same-words.ts). */ words: Uint8Array; wordsBase: Uint8Array; title: string; prompt: string | null; kind: string; suspended: boolean; attribution: string | null; medium: string | null; context: string | null; mode: string; why: string | null; answer: string | null }>) =>
     call('item:save', id, patch),
   /** "Behind the answer" saved: the merged words into `context` first, and only once they are kept is the old `why` cleared, so nothing is lost. */
   saveBehind: async (id: string, text: string | null): Promise<void> => {

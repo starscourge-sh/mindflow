@@ -267,8 +267,8 @@ From the shortcut sheet's “Editing” group (lib/shortcuts.ts:130-192) and the
 - ⇧⌘C: copy the note as Markdown. (shortcuts.ts:140)
 - ⇧⌘2: attach a screenshot of the screen behind quick capture. (shortcuts.ts:141)
 - ⌘E: show or hide the source (Markdown) panel. (shortcuts.ts:142, extensions/obsidian-shortcuts.ts:387)
-- ⌃⌘C: picked words as a capture, reworded first. (shortcuts.ts:143)
-- ⌃⌘I: picked words as a gem, reworded first. (shortcuts.ts:144)
+- ⌃⌘C: picked words as a capture, kept at once. (shortcuts.ts:143)
+- ⌃⌘I: picked words as a gem, kept at once. (shortcuts.ts:144)
 - ⌃⌘W: “Writing help” on picked words; 1 to 7 pick. (shortcuts.ts:145)
 - ⇧⌘D: details of the open capture. (shortcuts.ts:147)
 - ⌘A: grow the selection: line, block, list, section, note. (shortcuts.ts:148, obsidian-shortcuts.ts:394)
@@ -354,7 +354,7 @@ Selection (format) bar, over picked words (components/selection/selection-menu.t
 - Aa: “Align left”, “Align centre”, “Align right”, “Justify”. (sub-menu.tsx:168-206)
 - Highlight colour popover (in the Aa or its own): “Gray” to “Red” background, nine, plus “Remove highlight”. (components/tiptap-ui/color-highlight-button/use-color-highlight.ts:23-278, sub-menu.tsx:216)
 - “Link as a card” (“Turn this link into a card”). (components/bookmark/link-to-bookmark-button.tsx:31)
-- “Keep as…”: “Capture” (to the Inbox, reword first; ⌘-click as is), “Gem” (reword first), “Quote” (exact, with who said it), “Term” (word with meaning, to Lookups). (components/haligtree/selection-actions.tsx:111-117)
+- “Keep as…”: “Capture” (to the Inbox, kept at once), “Gem” (kept at once), “Quote” (exact, with who said it), “Term” (word with meaning, to Lookups). (components/haligtree/selection-actions.tsx:111-117)
 - “Task”, or “3 tasks” / “a task with steps” with several lines (each line a task, indented ones subtasks). (selection-actions.tsx:296-330)
 - “N captures”: each picked line its own capture. (selection-actions.tsx:266-273)
 - “Move out” (“Move to a new page”): words go to a new page, a link stays. (selection-actions.tsx:66-73)
@@ -362,7 +362,7 @@ Selection (format) bar, over picked words (components/selection/selection-menu.t
 - “Card” (“Share as card”): quote card to post, square or story. (selection-actions.tsx:77-84)
 - “Look up”: on one word or a question; meaning and Wikipedia; Keep puts it in Lookups. (selection-actions.tsx:278-288)
 - “Writing help” (⌃⌘W; Apple Intelligence, Mac only): seven rows, “Fix it”, “Shorter”, “Friendlier”, “Plainer”, “In my words”, “Ask me about this”, “Pull the quote”; the first five only where the note can be changed. “Make it a card” is defined but left out of the list (a card is made from “Make a card from it”). (components/haligtree/writing-help.tsx:38-45, :52, :303) (corrected in review)
-- Rewording card from “Keep as” (reword.tsx), with “Stop rewording” / “Leave it as it was” in the thought bar. (thought-bar.tsx:166-167)
+- “Stop rewording” / “Leave it as it was” in the thought bar, for a thought reworded there. (thought-bar.tsx:166-167) The rewording card before “Keep as…” was cut on 17 Dec.
 - In a code block, the bar shows “Copy” and “Ask about this” (a question for Hal AI). (selection-actions.tsx:212-233)
 - “Buttons show”: “Icons” or “Icons and text” (Settings view of the bar). (bar-choice.tsx:95)
 
@@ -709,7 +709,7 @@ Beside and under the page:
 - Read-through view (from “Read”): “How far down the page”, “Stop reading”, “Next”, “Back”, “Another tag”. (components/haligtree/read-through.tsx:614-1118)
 - Kept panel on gems/pages/questions: “Add a thought”, “Study this”, “Read through” ⇧⌘R, “New question”, study task for each, “Move to the Bin”, “Every one on show” ⌘A. (components/haligtree/kept-panel.tsx:28-145)
 - Private gate (a private note blurred until opened). (components/haligtree/private-gate.tsx)
-- A question's page: header buttons “Read its clues” (one at a time, newest first), “Add a clue”, “Answered” / “Open it again”; its ⋯ menu adds “Answered”, “Stop asking” (or “Open it again”), “Show in quick capture” / “Hide from quick capture”, “Copy the question”. (h/questions-view.tsx:378-384, 431-442, 478, 502-512) (added in review)
+- A question's page: header buttons “Read its clues” (one at a time, newest first), “Add a clue”, “Answered” (asks for one line, what you concluded, kept on the question above its clues as its “Answer”) / “Open it again”; its ⋯ menu adds “Answered…”, “Stop asking” (or “Open it again”), “Show in quick capture” / “Hide from quick capture”, “Copy the question”. (h/questions-view.tsx:378-384, 431-442, 478, 502-512) (added in review)
 - Details panel of a gem or page (items-view): “Kind” picker and kind fields; “Comes back”: “In Review, on a schedule” / “Now and then” / “Often” / “Not at all”. (h/items-view.tsx:1455-1471) (added in review)
 - Gem Details: “A question this answers” field (makes it a Review card). (h/items-view.tsx:1489) (added in review)
 - Gem Details: “Blank the selected words” / “Blank more of the selected words” (cloze), with the blanks panel: a hint inside each blank, “Ask together” / “Ask apart”, and “blank them again” when the note changed. (h/items-view.tsx:1495-1500, h/blank-panel.tsx:37) (added in review)
@@ -1388,8 +1388,8 @@ Every row can be changed or cleared in Settings > Keys (shortcut-sheet.tsx, lib/
 - ⇧⌘C: Copy the note as Markdown (Quick capture) (shortcuts.ts:140)
 - ⇧⌘2: Attach a screenshot of the screen behind quick capture, without ${APP_NAME} (Quick capture) (shortcuts.ts:141)
 - ⌘E: Show or hide the source (In a note) (shortcuts.ts:142)
-- ⌃⌘C: Selected words: a capture, in a card to reword them first (⌘↵ saves it) (In a note) (shortcuts.ts:143)
-- ⌃⌘I: Selected words: a gem, in a card to reword them first, with its review question (In a note) (shortcuts.ts:144)
+- ⌃⌘C: Selected words: a capture, kept at once (In a note) (shortcuts.ts:143)
+- ⌃⌘I: Selected words: a gem, kept at once (In a note) (shortcuts.ts:144)
 - ⌃⌘W: Selected words: Writing help by Hal AI on this Mac (Fix it, Shorter, Plainer…); ↑ ↓ and ↵, or 1 to 7, pick one (In a note) (shortcuts.ts:145)
 - ⌘↵: Selected words: a capture just as they are (in quick capture, the whole note selected still sends it) (In a note) (shortcuts.ts:146)
 - ⇧⌘D: Details of the open capture (Quick capture) (shortcuts.ts:147)
@@ -2281,7 +2281,7 @@ One drag system. `h/carry.tsx`, `h/sortable.tsx`, `h/split-drop.tsx`
 14. Meeting recording action items `h/meeting-page.tsx:267`
 15. Milestones mood line `h/milestones.tsx:370`
 16. Proofread (Harper, on this Mac, not Hal AI): one finding at a time; Tab takes it, ↓ skips, Esc stops; “Check as I write” `h/proofread.tsx:1-20`
-17. Reword / quick draft (“Capture” / “Gem”, ⌃⌘C ⌃⌘I, drafts waiting) `h/reword.tsx:32-532`
+17. Keep picked words at once (“Capture” / “Gem”, ⌃⌘C ⌃⌘I) `h/keep-as.tsx`; the rewording card and its drafts were cut on 17 Dec
 
 ### 30. Other surfaces in scope (8)
 

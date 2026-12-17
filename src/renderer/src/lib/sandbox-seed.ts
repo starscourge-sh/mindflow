@@ -1448,7 +1448,7 @@ Jimmy's rule in Goodfellas: never rat on your friends, and always keep your mout
     await field(one, 'decidedAt', at(-back, '20:15'))
   }
 
-  // A question held for a month, then answered: its clues become an article.
+  // A question held for a month, then answered: what it concluded kept on it, one line above its clues.
   const monster = await call<string>('question:new', 'Who is the monster in Frankenstein?')
   const monsterClues: [string, number][] = [
     ['Victor runs from the creature the moment it opens its eyes. Everything after is that one minute, paid for.', 170],
@@ -1456,7 +1456,7 @@ Jimmy's rule in Goodfellas: never rat on your friends, and always keep your mout
     ['Victor tears up the half-made bride, and is surprised by what follows.', 150],
     ['Both of them, Victor first. The creature was taught by everyone who ran from him.', 142]
   ]
-  // Dated before it is settled, so the article lists each clue on its own day.
+  // Each clue on its own day, before it is settled.
   await call('sandbox:age', [{ createdAt: at(-172, '21:30'), gemId: monster }, ...await Promise.all(monsterClues.map(async ([text, n]) => ({ glossAt: at(-n, '21:40'), id: await call<string>('clue', monster, text) })))])
   // --- the year joined up: what you wrote about a book links to it, a book to
   // the lines kept from it and the question it left, and the places two
@@ -1465,11 +1465,10 @@ Jimmy's rule in Goodfellas: never rat on your friends, and always keep your mout
   const lineLink = (line: (typeof kept)[number]): string => link(line.id, short(line.line), 'nugget')
   const linesOf = (book: string): string => kept.filter((line) => line.book === book).map(lineLink).join(' · ')
   const bookLink = (title: string): string => link(bookId[title], title)
-  // The question holds the lines that were its clues, and its answer keeps them.
+  // The question holds the lines that were its clues.
   await call('item:save', monster, { body: doc(`The lines it came from: ${linesOf('Frankenstein')}. From ${bookLink('Frankenstein')}.`) })
-  const answered = await call<{ article: string | null }>('question:close', monster, 'answered')
+  await call('question:close', monster, 'answered', false, null, 'Victor, for running from what he made; the creature only learned it from him.')
   yearAges.push({ closedAt: at(-141, '21:50'), gemId: monster })
-  if (answered?.article) yearAges.push({ createdAt: at(-141, '21:50'), gemId: answered.article })
   // And one still circling.
   const mad = await call<string>('question:new', 'Is Hamlet mad, or acting?')
   yearAges.push({ createdAt: at(-118, '22:00'), gemId: mad })
@@ -1566,7 +1565,7 @@ Still circling: ${madLink}. Thinking makes it so, as ${bookLink('Meditations')} 
     ['Finished Pride and Prejudice', [bookLink('Pride and Prejudice'), lineLink(kept[1])]],
     ['Frankenstein began', [bookLink('Frankenstein')]],
     ['The creature learns to read', [bookLink('Frankenstein'), monsterLink, lineLink(kept[8])]],
-    ['Finished Frankenstein', [bookLink('Frankenstein'), monsterLink, ...(answered?.article ? [link(answered.article, 'What the clues added up to', 'article')] : [])]],
+    ['Finished Frankenstein', [bookLink('Frankenstein'), monsterLink]],
     ['Saw Hamlet', [bookLink('Hamlet')]],
     ['Hamlet thinks about every move', [bookLink('Hamlet'), madLink, lineLink(kept[12])]],
     ['Ophelia', [bookLink('Hamlet')]],
@@ -2794,9 +2793,8 @@ From ${link(keplerDrawn, "Kepler's orbits")}: a planet sweeps equal areas in equ
     ['Both are punished for ever after: the rock and the eagle, the creature following Victor across the ice.', 7]
   ] as const) laterAges.push({ glossAt: at(-n, '22:15'), id: await call<string>('clue', prometheusQ, text) })
   await call('item:save', prometheusQ, { body: doc(`From ${link(bookId['Frankenstein'], 'Frankenstein')}, and the ${link(cardId[myth[0][0]], 'Prometheus card', 'nugget')} in my Greek myth deck.`) })
-  const prometheusAnswer = await call<{ article: string | null }>('question:close', prometheusQ, 'answered')
+  await call('question:close', prometheusQ, 'answered', false, null, 'Victor is the new Prometheus: he steals the spark of life and is punished for it for ever after.')
   laterAges.push({ createdAt: at(-14, '21:30'), gemId: prometheusQ }, { closedAt: at(-6, '22:00'), gemId: prometheusQ })
-  if (prometheusAnswer?.article) laterAges.push({ createdAt: at(-6, '22:00'), gemId: prometheusAnswer.article })
   gems++
 
   // --- a page read closely: highlights, footnotes, citations, and the people it

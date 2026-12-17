@@ -32,7 +32,7 @@ import { docList, tasksSaid } from './day-lines'
 import { advance, dateIn, leadingTag, lengthApart, readTask } from './task-words'
 import { linkTaskPeople } from './sources'
 import { linkName, linkOut, wordsLeft } from './task-links'
-import { clock, dayKey, dayMonth, dayjs, daysFromToday, monthName, noon, num, startOfDay, plural } from './dates'
+import { clock, dayKey, dayjs, daysFromToday, monthName, noon, num, startOfDay, plural } from './dates'
 import { backUpWatched, backupBase, backupDir, backupStatus, checkMarkdown, chooseFolder, why, writeMarkdown } from './backup'
 import { copyBook, here as hereBook, nameOf as nameOfBook } from './books'
 import { bookFolder, bookIn, clearOldCopy, keepFolder, kept as keptFolder, oldCopyFiles, writeBack } from './book-folder'
@@ -1539,6 +1539,9 @@ export function registerHaligtree(): void {
   // Open while both are empty, for years if that is what it takes.
   column('nuggets', 'closed_at text')
   column('nuggets', 'closed_how text')
+  // What an answered question concluded, one line in your words, kept on the question itself (the owner, 17 Dec:
+  // "since when are answers notes"); null when it was answered with no line.
+  column('nuggets', 'answer text')
   // A clue that came from a capture keeps which, so taking it back reopens it.
   column('glosses', 'source_id text')
   // Which question a capture went into, read with every list of captures (captures.ts, keptIn).
@@ -2532,13 +2535,11 @@ export function registerHaligtree(): void {
   const ITEM = `id, tier, kind, case when instr(title, '_____') > 0 then coalesce(nullif(label('', body), ''), title) else gem_name(title, body) end as title, case when trim(coalesce(title, '')) in ('', 'Untitled') then label('', body) end as line, prompt, private, pinned_at as pinnedAt, due_at as dueAt, suspended,
     state is not null as reviewed, created_at as createdAt, updated_at as updatedAt, capture_id as captureId, remind_at as remindAt,
     (select count(*) from review_log where item_id = nuggets.id and grade = 1 and first = 0) as lapses, attribution, medium, context, mode, superseded_by as supersededBy, archived_at as archivedAt, revisions, why,
-    closed_at as closedAt, closed_how as closedHow, passage, (select count(*) from glosses where item_id = nuggets.id) as clues,
+    closed_at as closedAt, closed_how as closedHow, case when closed_how = 'answered' then nullif(trim(answer), '') end as answer, passage, (select count(*) from glosses where item_id = nuggets.id) as clues,
     goal_at as goalAt, goal_from as goalFrom, goal_beacon as beacon, goal_color as goalColor, case when tier = 'goal' then ${goalTouched('nuggets.id')} else (select max(created_at) from glosses where item_id = nuggets.id) end as lastLog, line_of as lineOf, starred_at as starredAt, fields, unsorted,
     coalesce(nullif(page_url, ''), (select page_url from captures where captures.id = nuggets.capture_id)) as pageUrl, case when nullif(page_url, '') is not null then page_name else (select window_title from captures where captures.id = nuggets.capture_id and page_url is not null) end as pageName`
-  // A question's row says its answer (the page "Answered" made from it, its words after the question it quotes) and
-  // when it may come back to you: a fortnight after it last did (question:back), or any day if it never has.
-  const answerOf = (body: string | null, title: string): string =>
-    plain(JSON.parse(body ?? 'null')).split('\n').map((line) => line.replace(/^(?:>|#+|[-*])\s*/, '').replace(/\*\*/g, '').replace(/^\d{1,2} \w+( \d{4})? · /, '').trim()).filter((line) => line && line !== title.trim() && line !== 'Clues').join(' ').slice(0, 240)
+  // A question's row says its answer (`answer`, kept on it as it was answered) and when it may come back to you: a
+  // fortnight after it last did (question:back), or any day if it never has.
   // One kind's list, kept until anything at all is written (a page asks for goals, questions and pages three or four
   // times as it draws; each ask read the whole table past every note's words: 60 to 116 ms of main on a big book).
   const itemsKept = new Map<string, { changes: number; rows: unknown }>()
@@ -2551,15 +2552,10 @@ export function registerHaligtree(): void {
     return rows
   })
   const listItems = (tier: string): unknown => {
-    const rows = db.prepare(`select ${ITEM} from nuggets where tier = ? and binned_at is null order by created_at desc`).all(tier) as { id: string; title: string; closedHow: string | null }[]
+    const rows = db.prepare(`select ${ITEM} from nuggets where tier = ? and binned_at is null order by created_at desc`).all(tier) as { id: string }[]
     if (tier !== 'question') return rows
-    const answers = new Map((db.prepare("select origins, title, body from nuggets where tier = 'article' and binned_at is null and origins like '[\"%\"]'").all() as { origins: string; title: string; body: string | null }[])
-      .map((one) => [String(JSON.parse(one.origins)[0]), one] as const))
     const back = new Map((db.prepare('select nugget_id as id, max(shown_at) as at from hint_events group by nugget_id').all() as { id: string; at: string }[]).map((one) => [one.id, one.at]))
-    return rows.map((row) => {
-      const page = row.closedHow === 'answered' ? answers.get(row.id) : undefined
-      return { ...row, answer: page ? answerOf(page.body, row.title) || page.title : null, backAt: back.get(row.id) ?? null }
-    })
+    return rows.map((row) => ({ ...row, backAt: back.get(row.id) ?? null }))
   }
 
   // --- the weekly digest: the seven days to now, caught, kept, reviewed and finished. Nothing leaves the Mac.
@@ -2890,7 +2886,7 @@ export function registerHaligtree(): void {
     const unnamed = row.tier === 'article' && row.line != null
     return { ...body(row), title: unnamed ? row.title || 'New note' : row.own, origins: JSON.parse((row.origins as string) ?? '[]'), glosses }
   })
-  handle('item:save', (id: string, patch: { body?: unknown; base?: unknown; words?: Uint8Array; wordsBase?: Uint8Array; title?: string; prompt?: string | null; kind?: string; suspended?: boolean; attribution?: string | null; medium?: string | null; context?: string | null; mode?: string; why?: string | null }) => {
+  handle('item:save', (id: string, patch: { body?: unknown; base?: unknown; words?: Uint8Array; wordsBase?: Uint8Array; title?: string; prompt?: string | null; kind?: string; suspended?: boolean; attribution?: string | null; medium?: string | null; context?: string | null; mode?: string; why?: string | null; answer?: string | null }) => {
     // The words as they are kept, and the words they were made from: an editor's arrive that way, as bytes, and a
     // document is written out once (kept-words.ts), as for a capture.
     const { kept, base } = wordsOf(patch, false)
@@ -2900,7 +2896,7 @@ export function registerHaligtree(): void {
     const still = kept === null || base === null || !!(db.prepare('select body is cast(? as text) as same from nuggets where id = ?').get(base, id) as { same: number } | undefined)?.same
     const moved = still ? null : movedOn('nuggets', id, base!)
     const words = moved ? null : kept
-    const allowed = ['title', 'prompt', 'kind', 'suspended', 'attribution', 'medium', 'context', 'mode', 'why']
+    const allowed = ['title', 'prompt', 'kind', 'suspended', 'attribution', 'medium', 'context', 'mode', 'why', 'answer']
     const sets = Object.entries(patch).filter(([key, value]) => value !== undefined && allowed.includes(key))
     // A meaningful change to something you are tested on brings it back sooner,
     // a 30% cut to what is left of its interval, never a reset: fixing a
@@ -3369,34 +3365,18 @@ export function registerHaligtree(): void {
     if (row.source_id) db.prepare("update captures set status = 'promoted' where id = ?").run(row.source_id)
     return write(true)
   })
-  // Got it: an article seeded with the question, what you wrote in it and
-  // every clue, oldest first so it reads as it happened, made from the
-  // question so each points at the other. Or let go, with no article.
-  // `again` is an undo putting back how it was settled: no second article.
+  // Answered, with what you concluded in one line (`answer`, kept on the question above its clues; empty, none), or
+  // let go. No page is made: an answer is the question's, not a note of its own (the owner, 17 Dec).
+  // `again` is an undo putting back how it was settled: the line it had is kept as it was.
   // `at`: an undo of a reopen, settled again on the day it first was.
-  handle('question:close', (id: string, how: 'answered' | 'let go', again = false, at?: string | null) => {
-    const question = db.prepare("select title, body from nuggets where id = ? and tier = 'question'").get(id) as { title: string; body: string } | undefined
-    if (!question) return null
-    let article: string | null = null
-    if (how === 'answered' && !again) {
-      const clues = db.prepare('select body, created_at from glosses where item_id = ? order by created_at').all(id) as { body: string; created_at: string }[]
-      const day = (at: string): string => dayMonth(at, 'always')
-      const own = plain(JSON.parse(question.body ?? 'null')).trim()
-      const text = [`> ${question.title}`, own, clues.length ? '## Clues' : '', ...clues.map((clue) => `- **${day(clue.created_at)}** · ${clue.body.replace(/\n+/g, ' ')}`)]
-        .filter(Boolean).join('\n\n')
-      article = randomUUID()
-      db.prepare("insert into nuggets (id, tier, kind, title, body, origins, created_at, updated_at) values (?, 'article', 'note', ?, ?, ?, ?, ?)")
-        .run(article, question.title, JSON.stringify(text), JSON.stringify([id]), now(), now())
-      resolveWaiting(linkOf('nuggets', article))
-    }
+  handle('question:close', (id: string, how: 'answered' | 'let go', again = false, at?: string | null, answer?: string | null) => {
+    if (!db.prepare("select 1 from nuggets where id = ? and tier = 'question'").get(id)) return write(false)
     db.prepare('update nuggets set closed_at = ?, closed_how = ? where id = ?').run(again && at ? at : now(), how, id)
-    return write({ article })
+    if (how === 'answered' && !again) db.prepare('update nuggets set answer = ? where id = ?').run(String(answer ?? '').replace(/\s+/g, ' ').trim() || null, id)
+    return write(true)
   })
-  // Held again: open once more, and an article it had just started goes.
-  handle('question:reopen', (id: string, article?: string | null) => {
-    if (article) db.prepare("delete from nuggets where id = ? and tier = 'article' and origins = ?").run(article, JSON.stringify([id]))
-    return write(db.prepare('update nuggets set closed_at = null, closed_how = null where id = ?').run(id))
-  })
+  // Held again: open once more. Its answer's line is kept, unseen while it is open, for an undo to put back.
+  handle('question:reopen', (id: string) => write(db.prepare('update nuggets set closed_at = null, closed_how = null where id = ?').run(id)))
   // Now and then, a question still open comes back: things come back to you.
   // Gated like a nudge (never in quiet hours or safe mode), off in Settings,
   // at most one a day, and never the same one twice in a fortnight.

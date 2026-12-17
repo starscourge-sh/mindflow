@@ -41,7 +41,7 @@ import { askFolder } from '@/lib/folders'
 import { moveToBookItem } from '@/lib/books'
 import { PICKED_MARK } from './pick-mixed'
 import { usePickLines } from '@/lib/pick-lines'
-import { ActionRow, Island, Prop, Props, Rolling, Tip, Typed, ask, refuse, showTopTitle, toast, quietly } from './ui'
+import { ActionRow, Island, Prop, Props, Rolling, Tip, Typed, ask, refuse, showTopTitle, toast, quietly, WRITE_BOX, WRITE_LABEL, writeHere } from './ui'
 import { Term } from './term'
 import { openGloss } from './gloss-line'
 import { ThoughtDock } from './thought-bar'
@@ -382,15 +382,24 @@ export const questionEntry = (item: Item, inView = false, menu?: MenuItem[], bac
 /** What Show in quick capture does, said where it is offered. */
 const QUICK_TIP = 'Shows this question in quick capture, so you can add a clue the moment one comes to you.'
 
+/**
+ * “Answered” asks for one line first, what you concluded, kept on the question above its clues; no page is made (the
+ * owner, 17 Dec: "since when are answers notes and since when do we store answers in general?"). Enter keeps it, an
+ * empty line too (answered, with none); Esc leaves the question open.
+ */
+const ANSWER_ASK = 'What did you conclude? One line, kept on the question above its clues.'
+const ANSWER_EG = 'e.g. Sleep, more than any method'
+
 /** A question's three endings, each with its sound, its notice and its Undo: its page's buttons and its menus share them. */
-const questionEndings = (item: Item, onOpen?: (type: string, id: string) => void): { gotIt: () => void; letGo: () => void; holdAgain: () => void } => {
-  const gotIt = (): void => void haligtree.closeQuestion(item.id, 'answered').then((done) => {
-    if (!done?.article) return
-    const article = done.article
-    chime('answered')
-    // Undone, the article goes and the question is open in its place, not a page on nothing.
-    toast('Answered: a page of writing, started from your clues', () => void haligtree.reopenQuestion(item.id, article).then(() => onOpen?.('question', item.id)))
-    onOpen?.('article', article)
+const questionEndings = (item: Item): { gotIt: () => void; letGo: () => void; holdAgain: () => void } => {
+  const gotIt = (): void => void ask(ANSWER_ASK, ANSWER_EG, { action: 'Answered', skip: 'Without a line' }).then((line) => {
+    if (line === null) return
+    void haligtree.closeQuestion(item.id, 'answered', false, null, line).then((done) => {
+      if (!done) return
+      chime('answered')
+      // Undone, the question is open again where it was.
+      toast(line ? 'Answered: your answer is kept on the question' : 'Answered', () => void haligtree.reopenQuestion(item.id))
+    })
   })
   const letGo = (): void => void haligtree.closeQuestion(item.id, 'let go').then(() => {
     chime('release')
@@ -407,14 +416,14 @@ const questionEndings = (item: Item, onOpen?: (type: string, id: string) => void
 }
 
 /**
- * How a question ends, or opens again: “Answered” (its clues become a page of writing, opened), “Stop asking”, or for
- * one already ended “Open it again”. Its note's dots and its row's right-click menu both offer them, under “Deal with it”.
+ * How a question ends, or opens again: “Answered” (asks what you concluded, in a line), “Stop asking”, or for one
+ * already ended “Open it again”. Its note's dots and its row's right-click menu both offer them, under “Deal with it”.
  */
-export const questionEnds = (item: Item, onOpen?: (type: string, id: string) => void): MenuItem[] => {
-  const { gotIt, letGo, holdAgain } = questionEndings(item, onOpen)
+export const questionEnds = (item: Item): MenuItem[] => {
+  const { gotIt, letGo, holdAgain } = questionEndings(item)
   return item.closedAt
     ? [{ label: 'Open it again', run: holdAgain }]
-    : [{ label: 'Answered', hint: 'Its clues become writing', run: gotIt }, { label: 'Stop asking', hint: 'Kept in Questions, under “Answered”', run: letGo }]
+    : [{ label: 'Answered…', hint: 'Say what you concluded, in a line', run: gotIt }, { label: 'Stop asking', hint: 'Kept in Questions, under “Answered”', run: letGo }]
 }
 
 /**
@@ -424,7 +433,7 @@ export const questionEnds = (item: Item, onOpen?: (type: string, id: string) => 
  * how many; how one ends, its place in quick capture and its link are for one. `keep`: the list's own lines for them
  * (grouping); `pick`: picking in the list; `after`: with several, lets the picks go once something is done to them.
  */
-export const questionRowMenu = (picked: Item | Item[], shown: boolean, { open, onOpen, keep = [], pick, after = () => undefined }: { open: () => void; onOpen?: (type: string, id: string) => void; keep?: RowItem[]; pick?: Selecting; after?: () => void }): RowItem[] => {
+export const questionRowMenu = (picked: Item | Item[], shown: boolean, { open, keep = [], pick, after = () => undefined }: { open: () => void; /** Taken for its callers' sake: nothing it does opens another page now. */ onOpen?: (type: string, id: string) => void; keep?: RowItem[]; pick?: Selecting; after?: () => void }): RowItem[] => {
   const all = Array.isArray(picked) ? picked : [picked]
   const item = all[0]
   const one = all.length === 1
@@ -434,7 +443,7 @@ export const questionRowMenu = (picked: Item | Item[], shown: boolean, { open, o
   const then = (work: () => unknown): (() => void) => (): void => void Promise.resolve(work()).then(() => one || after())
   return [
     one && { label: 'Open', keys: '↵', run: open },
-    one && { island: item.closedAt ? 'Where it went' : 'Deal with it', rows: questionEnds(item, onOpen) },
+    one && { island: item.closedAt ? 'Where it went' : 'Deal with it', rows: questionEnds(item) },
     { island: 'Keep', rows: [
       one && !item.closedAt && { label: shown ? 'Hide from quick capture' : 'Show in quick capture', run: () => void pinQuestion(item.id, item.title, !shown) },
       ...keepLines(n, {
@@ -492,7 +501,7 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: ItemFull; on
     (id) => void readAgain(haligtree.item(id), (fresh) => fresh && setRestored((was) => ({ body: fresh.body, rev: (was?.rev ?? 0) + 1 }))))
   const inView = useLive(haligtree.pinnedQuestions, [] as Awaited<ReturnType<typeof haligtree.pinnedQuestions>>).some((one) => one.id === item.id)
   const settled = item.closedAt ? `${item.closedHow === 'let go' ? 'Stopped asking' : 'Answered'} ${whenLower(item.closedAt)}` : null
-  const { gotIt, letGo, holdAgain } = questionEndings(item, onOpen)
+  const { gotIt, letGo, holdAgain } = questionEndings(item)
   // Its clues read one at a time, newest first as they are listed; null while not reading.
   const [reading, setReading] = useState<number | null>(null)
   const clues = [...item.glosses].reverse()
@@ -502,7 +511,7 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: ItemFull; on
   const lastClue = clues[0]?.createdAt
   // Its kind said first, as a page's row says what it is: then what it holds so far.
   const meta = ['Question', cluesSaid(clues.length), settled ?? heldFor(item.createdAt), ...(lastClue ? [`last clue ${ago(lastClue)}`] : [])].join(' · ')
-  const ends = questionEnds(item, onOpen)
+  const ends = questionEnds(item)
   return (
     <div data-open={item.id} className="note-pane flex min-w-0 flex-[1.4] flex-col overflow-y-auto [--mf-padding:1rem_3.25rem] [--mf-foot-left:2.75rem] [--mf-foot-right:2.75rem] @[40rem]/page:flex-row @[40rem]/page:overflow-visible @[40rem]/page:[--mf-padding:1rem_4.75rem] @[40rem]/page:[--mf-foot-left:4.25rem] @[40rem]/page:[--mf-foot-right:4.25rem] @[56rem]/page:border-l [&>*:first-child]:min-h-[16rem] [&>*:first-child]:shrink-0 @[40rem]/page:[&>*:first-child]:min-h-0 @[40rem]/page:[&>*:first-child]:shrink">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col pt-6">
@@ -540,18 +549,37 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: ItemFull; on
             <Tip label="Add a clue, in the field at the foot of the page">
               <Button data-question-add variant="outline" size="sm" aria-label="Add a clue" onClick={addClue}><Plus className="size-3.5" />{clues.length ? null : 'Add a clue'}</Button>
             </Tip>
-            {/* The way it ends, always in sight: the clues become writing. Settled, the same place opens it again. */}
+            {/* The way it ends, always in sight: what you concluded, in a line. Settled, the same place opens it again. */}
             {item.closedAt
               ? <Tip label="Take the question back up"><Button data-question-reopen variant="outline" size="sm" onClick={holdAgain}><RotateCcw className="size-3.5" /> Open it again</Button></Tip>
-              : <Tip label="Its clues, oldest first, become a page of writing"><Button data-question-answered variant="outline" size="sm" onClick={gotIt}><Check className="size-3.5" /> Answered</Button></Tip>}
+              : <Tip label="Say what you concluded, in a line, kept here above its clues"><Button data-question-answered variant="outline" size="sm" onClick={gotIt}><Check className="size-3.5" /> Answered</Button></Tip>}
           </div>
+          {/* What you concluded, on the question itself, above its clues: your own words, set apart in a writing box
+              with its name, changed in place (the owner, 17 Dec). Answered with no line, the box waits for one. */}
+          {/* Answered while the page is open, it opens out under the buttons and the page below glides down; opened
+              already answered, it is simply there. */}
+          <AnimatePresence initial={false}>
+            {item.closedHow === 'answered' && (
+              <motion.div key="answer" className="overflow-hidden" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.22, ease: EASE }}>
+                <div data-write-box data-question-answer-box className={`mt-3 flex flex-col ${WRITE_BOX}`} onMouseDown={writeHere}>
+                  <span className={WRITE_LABEL}>Answer</span>
+                  <PlainField key={item.id} line value={item.answer ?? ''} label="Answer" placeholder="What you concluded, in a line" className="text-reading text-foreground"
+                    onSave={(typed) => {
+                      const line = typed.replace(/\s+/g, ' ').trim()
+                      if (line !== (item.answer ?? '')) void haligtree.saveItem(item.id, { answer: line || null }).then(() => chime('noted'))
+                    }} />
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
           <Suggested item={item} />
           {!item.closedAt && <QuestionClues id={item.id} title={item.title} onOpen={(type, id) => onOpen?.(type, id)} />}
           {/* What a question is for, said once, while there is nothing on it yet. */}
           {/* Settled with none, its line over the title already says "no clues": nothing more. */}
           {!clues.length && !item.closedAt && (
             <p data-question-how className="mt-4 text-body text-muted-foreground text-pretty">
-              Add each clue as it comes, below or in quick capture with + and its name. “Answered” turns them into a page.
+              Add each clue as it comes, below or in quick capture with + and its name. “Answered” keeps what you concluded, in a line.
             </p>
           )}
         </div>
@@ -600,7 +628,7 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: ItemFull; on
             <Prop icon={RotateCcw} onClick={holdAgain}>Open it again</Prop>
           ) : (
             <>
-              <Prop alive={BulbSvg} onClick={gotIt} tip="Its clues, oldest first, become a page of writing">Answered</Prop>
+              <Prop alive={BulbSvg} onClick={gotIt} tip="Say what you concluded, in a line, kept above its clues">Answered</Prop>
               <Prop icon={Wind} onClick={letGo} tip="Kept in Questions, under “Answered”, still readable">Stop asking</Prop>
             </>
           )}

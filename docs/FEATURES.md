@@ -107,7 +107,7 @@ Books and the questions you are holding open.
 
 | Feature | What it does | How to try it | Keys | Needs | Code check |
 | --- | --- | --- | --- | --- | --- |
-| Questions you are holding `questions` | Keep a question open for weeks while clues gather under it, until you can answer it. | Open a question and add a clue. |  |  | wired |
+| Questions you are holding `questions` | Keep a question open for weeks while clues gather under it, until you can answer it; “Answered” keeps one line of what you concluded on the question, above its clues. | Open a question and add a clue. |  |  | wired |
 | Add a clue to a question `clue` | In quick capture, start with + and a question’s or a goal’s name, and what you write joins it. | In quick capture, type + and the start of a question’s name. | ⌘. |  | wired |
 | Read through a list `readthrough` | Go through a list of notes or gems one at a time, full size, with nothing else on screen. | Press ⇧⌘R on a list of notes or gems, or pick “Read through” in the list’s ⋯ menu. | ⇧⌘R |  | wired |
 | A reading queue `queue` | Line up what you mean to read, then read it one after another with “Up next” under the page. | Right-click a note, point at “Reading queue”, and choose “Add to queue” or “Read next”. | G B |  | wired |
