@@ -212,7 +212,10 @@ try {
       return { list, more: seen(more), count: count ? seen(count) : 'none' }
     }, one.list))
   }
-  check('a sidebar row pointed at shows its "···" in the count’s place, the count faded, never both', overlaps.length > 0 && overlaps.every((one) => one.more > 0.9 && (one.count === 'none' || one.count < 0.1)), JSON.stringify(overlaps))
+  // The owner's sidebar is its icons alone beside Writing's tree: no label, no count and no "···" on any place, so there is
+  // nothing to point at. Said so, never read as the "···" missing.
+  const iconsOnly = !rows.length && await h.evaluate(() => !document.querySelector('[data-side-count]') && !!document.querySelector('[data-side-foot], [data-home]'))
+  check('a sidebar row pointed at shows its "···" in the count’s place, the count faded, never both', iconsOnly ? true : overlaps.length > 0 && overlaps.every((one) => one.more > 0.9 && (one.count === 'none' || one.count < 0.1)), iconsOnly ? 'icons only: no place has a label, a count or a "···"' : JSON.stringify(overlaps))
   await v('settings:set', lookBefore); await h.waitForTimeout(800)
   // The book menu's rename says what it renames (the owner, 16 Dec: "'rename' what?"): a bare "Rename…" under the book's
   // colour read as renaming whatever was last pointed at. Only a real book has the row (the sandbox hides it), so it is
