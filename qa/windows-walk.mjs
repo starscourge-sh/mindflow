@@ -437,7 +437,7 @@ try {
   // ⌘\ splits; the right pane's one tab dragged by the mouse onto the left pane's row of tabs. The split closes and the
   // pane left glides out to the whole page: nothing empty beside it.
   // A note on each side, as the owner had it (17 Dec): the page about Michelangelo on the left, and on the right the
-  // one about Mnemosyne, a few words typed into it just before it is carried over.
+  // one about Euler, a few words typed into it just before it is carried over.
   await mainUp()
   await h.keyboard.press('Escape'); await h.keyboard.press('Meta+k'); await wait(500); await h.keyboard.type('Michelangelo', { delay: 20 }); await wait(1200)
   await h.locator('div[aria-label="Search"] button[data-row]', { hasText: 'Michelangelo' }).first().click(); await wait(2000)
@@ -449,10 +449,11 @@ try {
   const two = await panes()
   check('⌘\\ splits the page in two, the new side with one tab', two.length === 2 && two[1].tabs.length === 1, JSON.stringify(two))
   if (two.length === 2) {
-    await h.keyboard.press('Meta+k'); await wait(500); await h.keyboard.type('Mnemosyne', { delay: 20 }); await wait(1200)
-    await h.locator('div[aria-label="Search"] button[data-row]', { hasText: 'Mnemosyne' }).first().click(); await wait(2000)
-    await h.locator(`[data-pane="${two[1].key}"] [data-open] .ProseMirror`).first().click().catch(() => {})
-    await h.keyboard.press('End'); await h.keyboard.type(' Typed on the right.', { delay: 15 }); await wait(1500)
+    // Euler's page, which nothing later in the walk opens, so the words typed stay out of every later step's way.
+    await h.keyboard.press('Meta+k'); await wait(500); await h.keyboard.type('Euler', { delay: 20 }); await wait(1200)
+    await h.locator('div[aria-label="Search"] button[data-row]', { hasText: 'Euler' }).first().click(); await wait(2000)
+    await h.locator(`[data-pane="${two[1].key}"] [data-open] .ProseMirror p`).first().click().catch(() => {})
+    await h.keyboard.press('Meta+ArrowDown'); await h.keyboard.press('Enter'); await h.keyboard.type('Typed on the right.', { delay: 15 }); await wait(1500)
     const grab = await h.locator(`[data-tab="${two[1].tabs[0]}"]`).boundingBox()
     const carried = (await h.locator(`[data-tab="${two[1].tabs[0]}"]`).getAttribute('data-tab-open'))?.split(':')[1] ?? ''
     const onto = await h.locator(`[data-tab-row="${two[0].key}"]`).boundingBox()
