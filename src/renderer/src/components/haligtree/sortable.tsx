@@ -267,7 +267,8 @@ const Marks = ({ shot }: { shot: Lift }): React.JSX.Element | null =>
   shot.marks ? <span aria-hidden data-card-marks="" className="flex shrink-0 items-center gap-1 text-xs tabular-nums text-muted-foreground [&_svg]:size-3" dangerouslySetInnerHTML={{ __html: shot.marks }} /> : null
 
 /** The card let go with a move, and where it was on the page then: it glides from there into the row's new place. */
-type Land = { shot: Lift; words: string | null; box: DOMRect }
+/** `into`: the row it went into (a folder, a task), landed on when its own row is not in sight. */
+type Land = { shot: Lift; words: string | null; box: DOMRect; into?: string }
 /** The card as it is in the hand, read just before letting go: where the landing starts. */
 const cardBox = (): DOMRect | undefined => document.querySelector<HTMLElement>('.mf-drag-picture [data-lifted]')?.getBoundingClientRect()
 
@@ -283,13 +284,18 @@ function Landing({ land, done }: { land: Land; done: () => void }): React.JSX.El
     const el = card.current
     if (!el) return done()
     const sel = `[data-sortable-id="${CSS.escape(land.shot.id)}"]`
-    const row = (land.shot.within?.isConnected ? land.shot.within.querySelector<HTMLElement>(sel) : null) ?? document.querySelector<HTMLElement>(sel)
-    const home = row?.getBoundingClientRect()
-    const shown = !!row && !!home && home.height > 0 && home.bottom > 0 && home.top < window.innerHeight
+    const own = (land.shot.within?.isConnected ? land.shot.within.querySelector<HTMLElement>(sel) : null) ?? document.querySelector<HTMLElement>(sel)
+    const seen = (one: HTMLElement | null): boolean => { const box = one?.getBoundingClientRect(); return !!box && box.height > 0 && box.bottom > 0 && box.top < window.innerHeight }
+    // Gone into another row (a folder, a task) and not drawn there: it settles onto that row and goes in, as into a
+    // folder on the Mac, where it vanished from the hand the moment it was let go (the owner, 17 Dec: "thinsg dont just
+    // settle where you leave them").
+    const onto = !seen(own) && land.into ? document.querySelector<HTMLElement>(`[data-sortable-id="${CSS.escape(land.into)}"]`) : null
+    const row = seen(own) ? own : onto
+    const shown = seen(row)
     const anims: Animation[] = []
     let over = false
     const fade = (): void => {
-      if (row) (row.style.opacity = ''), anims.push(row.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: OUT }))
+      if (row && !onto) (row.style.opacity = ''), anims.push(row.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: OUT }))
       const out = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: OUT, fill: 'forwards' })
       anims.push(out)
       out.onfinish = () => !over && done()
@@ -306,7 +312,7 @@ function Landing({ land, done }: { land: Land; done: () => void }): React.JSX.El
       const box = row.getBoundingClientRect()
       return [box.left + 12 - land.box.left, box.top - lift + land.shot.folded / 2 - (land.box.top + land.box.height / 2)]
     }
-    row.style.opacity = '0'
+    if (!onto) row.style.opacity = '0'
     const ease = cubicBezier(...EASE)
     const start = performance.now()
     let frame = 0
@@ -323,7 +329,7 @@ function Landing({ land, done }: { land: Land; done: () => void }): React.JSX.El
       over = true
       cancelAnimationFrame(frame)
       anims.forEach((one) => one.cancel())
-      row.style.opacity = ''
+      if (!onto) row.style.opacity = ''
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return createPortal(
@@ -753,7 +759,7 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, folds, onNe
     // Gone to a place that takes it out of this list: held out from now, so it never stands in its old place first.
     if (now.act === 'place' && !now.refused && places?.leaves) setHeld(every.filter((one) => one !== id))
     if (done) return void (done.said !== undefined && refuse(done.said))
-    if (now.act === 'step') return (setHeld(every.filter((one) => one !== id)), onNest?.(id, now.target))
+    if (now.act === 'step') return (lift && box && !still() && setLand({ shot: lift, words: now.label, box, into: now.target }), setHeld(every.filter((one) => one !== id)), onNest?.(id, now.target))
     // Which side of its target it lands on is the aim's own (a line moved above a task, or a row indented in its own
     // place, lands on the side it says, whichever way the hand came). What goes with it (a task's subtasks) is held
     // landing right under it: held where they were, they stood under whatever row came next until the save came back.
