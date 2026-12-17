@@ -573,6 +573,8 @@ try {
     // Both out of Favorites again, by their menus, for the rest of the walk.
     for (const id of [note, other]) await menu(h.locator(`[data-page="inbox"] button[data-row][data-id="${id}"]`), 'Remove from Favorites')
     check('both taken out of Favorites again', await until(async () => !(await c.v('pins')).some((one) => one.id === note || one.id === other)))
+    // The room a drop opened is gone with it: it came back, empty, once the note was taken out again (17 Dec, in this walk's pictures).
+    check('…and no empty drop room is left open in Favorites', await until(() => h.evaluate(() => [...document.querySelectorAll('[data-pin-room]')].every((one) => one.getBoundingClientRect().height < 1))))
   }
 
   // Carried from under its folder in the sidebar onto "Open on the right", it opens there in its folder's page, as a click
@@ -948,7 +950,7 @@ try {
       const side = h.locator('aside [data-side-list]').first()
       await side.evaluate((el) => el.scrollIntoView({ block: 'end' })); await wait(300)
       const sized = await side.boundingBox()
-      await h.mouse.click(sized.x + sized.width / 2, Math.min(sized.y + sized.height, 780) - 8, { button: 'right' }); await wait(400)
+      await h.mouse.click(sized.x + sized.width / 2, Math.min(sized.y + sized.height, 780) - 8, { button: 'right' }); await wait(400); await shot('list-search-menu')
       await h.locator('[role="menuitem"]', { hasText: 'Search in Writing' }).last().click(); await wait(900)
       await h.keyboard.type(name, { delay: 25 }); await wait(600)
       const found = await h.evaluate(() => ({ field: document.activeElement?.closest('[data-side-list-line]') ? document.activeElement.value : null, rows: [...document.querySelectorAll('aside [data-side-list] button[data-row][data-id]')].map((one) => one.dataset.id) }))

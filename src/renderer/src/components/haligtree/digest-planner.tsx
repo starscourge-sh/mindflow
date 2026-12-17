@@ -32,6 +32,9 @@ const LEANS = { lifts: 'words like “glad”', weighs: 'words like “tired”'
 /** Its words, cut at a word. */
 const clip = (text: string, most: number): string => (text.length <= most ? text : `${text.slice(0, most).replace(/[\s.,;:]+\S*$/, '').replace(/[.,;:]+$/, '')}…`)
 
+/** A day's first sentence, where it is short enough to stand whole on one line across two of a month's squares. */
+const brief = (text?: string | null): string | null => { const first = text?.trim().split(/(?<=[.!?])\s/)[0] ?? ''; return first && first.length <= 32 ? first : null }
+
 /** One crayon stroke, drawn along its line once the page is down. */
 function Stroke({ d, ink, at, wide = 2.6, box = '0 0 40 40' }: { d: string; ink: string; at?: number; wide?: number; box?: string }): React.JSX.Element {
   return (
@@ -93,7 +96,7 @@ export function Planner({ period, from, days: read, at, note, beside }: {
   if (!week) for (let row = 0; row < cells.length; row += 7) {
     const fits = [0, 1, 2, 3, 4, 5].map((c) => row + c).filter((i) => {
       const [one, next] = [cells[i], cells[i + 1]]
-      return !!one?.line && one.written && !one.picture && one.day !== note?.day && !next?.picture
+      return !!brief(one?.line) && one!.written && !one!.picture && one!.day !== note?.day && !next?.picture
     }).sort((x, y) => Number(!!cells[y]!.lean && cells[y]!.lean !== 'neither') - Number(!!cells[x]!.lean && cells[x]!.lean !== 'neither') || x - y)
     let put = 0
     for (const i of fits) if (put < 2 && ![i - 1, i, i + 1].some((near) => noted.has(near))) (noted.add(i), put++)
@@ -122,7 +125,7 @@ export function Planner({ period, from, days: read, at, note, beside }: {
           const when = day > today ? 'ahead' : day === today ? 'today' : undefined
           const step = later(0.1 + (week ? (i % 7) * 0.09 : i * 0.02))
           // The line under the page is said there, with its arrow up to here, so its square does not say it again.
-          const line = week ? (!picture && one.written && note?.day !== day ? one.line : null) : noted.has(i) ? one.line : null
+          const line = week ? (!picture && one.written && note?.day !== day ? one.line : null) : noted.has(i) ? brief(one.line) : null
           return (
             <span key={day} data-day={day} data-mood-day={day} data-mood-lean={lean && lean !== 'neither' ? lean : undefined} data-held={one.written || picture ? '' : undefined} data-printed={picture ? '' : undefined} data-day-when={when}>
               {picture && <motion.span className="absolute inset-0" initial={step === undefined || still() ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.45, ease: EASE, delay: step ?? 0 }}><Printed {...picture} ink={inkOf.get(day)!} aspect={week ? 0.62 : 1.6} /></motion.span>}
@@ -130,7 +133,7 @@ export function Planner({ period, from, days: read, at, note, beside }: {
               <span data-day-date className="mf-planner-date tabular-nums" style={{ fontFamily: HEAVY }}>{dayjs(day).date()}</span>
               {lean && lean !== 'neither' && <span aria-hidden title={LEANS[lean]} className="mf-planner-lean"><Lean lean={lean} at={step === undefined ? undefined : step + 0.4} /></span>}
               {sky && <span data-wrap-sky={sky} title={SKY_WORD[sky]} className="mf-planner-sky"><SkyMark sky={sky} ink="currentColor" className="size-[1.05em]" /></span>}
-              {line && <span data-planner-line className="mf-planner-line" style={{ fontFamily: TYPE.hand }}>{clip(line, week ? 72 : 46)}</span>}
+              {line && <span data-planner-line className="mf-planner-line" style={{ fontFamily: TYPE.hand }}>{week ? clip(line, 72) : line}</span>}
             </span>
           )
         })}

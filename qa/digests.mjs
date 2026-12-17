@@ -527,7 +527,7 @@ const objectPages = async (kind, said) => {
       const wide = root.getBoundingClientRect().width / document.querySelector('[data-wrap-room] [data-wrap-stage]').getBoundingClientRect().width
       const held = [...root.querySelectorAll('[data-held]')]
       const bare = root.matches('[data-planner="week"]') ? held.filter((one) => !one.querySelector('[data-planner-picture], [data-planner-line], .mf-planner-lean') && !one.matches('[data-day-when="today"]')).map((one) => one.getAttribute('data-day')) : []
-      const cut = [...root.querySelectorAll('[data-planner-line]')].filter((one) => one.offsetParent && (one.scrollHeight > one.clientHeight + 3 || /\b(the|a|of|to|on|about|and)…$/.test(one.textContent))).map((one) => one.textContent)
+      const cut = [...root.querySelectorAll('[data-planner-line]')].filter((one) => one.offsetParent && (one.scrollHeight > one.clientHeight + 3 || one.scrollWidth > one.clientWidth + 3 || /\b(the|a|of|to|on|about|and)…$/.test(one.textContent))).map((one) => one.textContent)
       // A heart or a ring goes round the date, never over the handwriting under it.
       const over = [...root.querySelectorAll('[data-day]')].filter((one) => { const [mark, line] = ['.mf-planner-lean', '[data-planner-line]'].map((sel) => one.querySelector(sel)); return mark && line?.offsetParent && mark.getBoundingClientRect().bottom > line.getBoundingClientRect().top + 3 }).map((one) => one.getAttribute('data-day'))
       const arrow = root.querySelector('[data-planner-arrow]')?.getBoundingClientRect()
@@ -664,7 +664,8 @@ const hoursRead = (said, one) => {
 
 const openFrom = async (period) => {
   if (period === 'week') {
-    const ticket = h.locator('[data-wrap-open]').first()
+    // The week's own: late in December the year's is out beside it.
+    const ticket = h.locator('[data-wrap-open]', { hasText: /week/i }).first()
     if (await ticket.count()) {
       const jumps = paintedFrames(h, 90, '[data-wrap-story]')
       await ticket.click()

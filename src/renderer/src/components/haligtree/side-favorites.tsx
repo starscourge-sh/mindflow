@@ -16,7 +16,7 @@ import { num } from '../../../../main/dates'
 export type PinRoom = { at: number; held: string[] }
 
 /** The room under the hand, read against the rows as they lie with no room open, so it never moves what it is read from. */
-export function usePinRoom(): { room: PinRoom | null; hold: (ids: string[]) => void } {
+export function usePinRoom(pins: { id: string }[]): { room: PinRoom | null; hold: (ids: string[]) => void } {
   const [room, setRoom] = useState<PinRoom | null>(null)
   useEffect(() => {
     const onOver = (event: Event): void => {
@@ -35,6 +35,10 @@ export function usePinRoom(): { room: PinRoom | null; hold: (ids: string[]) => v
     window.addEventListener('haligtree:side-over', onOver)
     return () => window.removeEventListener('haligtree:side-over', onOver)
   }, [])
+  // Its row is in, so the room is done with: kept, it opened again, empty, when that row was later taken out of Favorites.
+  useEffect(() => {
+    if (room?.held.some((id) => pins.some((pin) => pin.id === id))) setRoom(null)
+  }, [room, pins])
   return { room, hold: (ids) => setRoom((was) => ({ at: was?.at ?? 0, held: ids })) }
 }
 

@@ -1543,7 +1543,7 @@ export function Home(): React.JSX.Element {
   const pinsUsual = useLive(haligtree.pins, [] as Pin[])
   const pins = useInOrder(pinsUsual, 'pinOrder', (pin) => `${pin.type}:${pin.id}`)
   // Let go on Favorites: in the List, where the room opened (side-favorites.tsx); in the tree, at its top as ever.
-  const { room: pinRoom, hold: holdRoom } = usePinRoom()
+  const { room: pinRoom, hold: holdRoom } = usePinRoom(pins)
   const pinHere = useRef<(refs: { type: string; id: string }[]) => void>(() => undefined)
   pinHere.current = (refs) => {
     const ids = refs.map(({ type, id }) => `${type === 'capture' || type === 'question' || type === 'article' ? type : 'nugget'}:${id}`)

@@ -63,7 +63,7 @@
   .dp-piled { grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr); }
   .dp-tall { display: block; }
 }
-@container (max-width: 44rem) { .tk-fan > * { width: min(82%, 98cqh); margin-top: 4cqw; margin-left: 0 !important; } .tk-fan > [data-wrap-ticket-of='Kept'] { margin-left: 18% !important; } }
+@container (max-width: 44rem) { .tk-fan > * { width: min(80%, 98cqh); margin-top: 4cqw; margin-left: 0 !important; } .tk-fan > [data-wrap-ticket-of='Kept'] { margin-left: 17% !important; } }
 @container (max-width: 36rem) {
   .tk-month { aspect-ratio: auto; grid-template-rows: 9em auto; }
   .tk-foot { grid-template-columns: 24cqw 1fr; gap: 3cqw 2.2cqw; }

@@ -16,7 +16,7 @@
 .mf-planner-sky { position: absolute; top: 0.4em; right: 0.4em; display: grid; z-index: 2; color: color-mix(in srgb, var(--wp-ink) 62%, transparent); }
 .mf-planner-line { position: absolute; inset: 1.75em 0.35em 0.3em 0.4em; font-size: 1.36em; line-height: 1.06; color: var(--wp-ink); rotate: -1deg; overflow-wrap: break-word; }
 /* Across its own square and the one beside it, over the rule between them. */
-[data-planner='month'] .mf-planner-line { inset: auto auto 0.12em 0.45em; width: calc(200% - 1em); font-size: 1.22em; line-height: 0.92; rotate: -0.8deg; transform-origin: left bottom; z-index: 1; }
+[data-planner='month'] .mf-planner-line { inset: auto auto 0.12em 0.45em; width: calc(200% - 1em); white-space: nowrap; font-size: 1.22em; line-height: 0.92; rotate: -0.8deg; transform-origin: left bottom; z-index: 1; }
 /* A month's square is three lines high: its mark keeps to the date, clear of the line under it, and its picture to the rest. */
 [data-planner='month'] .mf-planner-lean { top: -0.2em; left: 0; width: 2em; height: 2em; }
 .mf-planner-print, .mf-planner-print > * { position: absolute; inset: 0; display: block; }
