@@ -882,7 +882,7 @@ try {
   // A first-timer's pointer on its way to the line's grip passes the room beside it: the room says it can be written in.
   await h.mouse.move(before.left - 140, before.top + before.height / 2); await wait(300)
   const hinted = await marginRead()
-  check('margin: the room beside a line says "Click to write a note" while the pointer is in it, level with that line', hinted.cue?.words === 'Click to write a note' && Math.abs(hinted.cue.top - before.top) <= 6, JSON.stringify({ cue: hinted.cue, line: before }))
+  check('margin: the room beside a line says "Add a note in the margin" while the pointer is in it, level with that line', hinted.cue?.words === 'Add a note in the margin' && Math.abs(hinted.cue.top - before.top) <= 6, JSON.stringify({ cue: hinted.cue, line: before }))
   // The pointer goes down the room to the next line: the words go with it in a glide, on show the whole way, at some
   // level between the two lines on the way; they never blink out and in beside the new line (the owner, 16 Dec: "why
   // is it snapping in and out as i move my cursor down or up").

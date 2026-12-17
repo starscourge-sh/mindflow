@@ -161,6 +161,8 @@ export function PlainField({ value, placeholder, label, line = false, className 
   // with ⌘[, a key that changes the page) gets no blur, so what was typed since is kept as it goes, as a blur keeps it.
   const typed = useRef<string | null>(null)
   const sent = useRef<string | null>(null)
+  // The words last handed to `onChange`, or laid in by the caller: only a step away from them is a change.
+  const told = useRef(value)
   useEffect(() => () => {
     const text = typed.current?.trim()
     if (text === undefined || text === kept.current.trim() || text === sent.current) return
@@ -172,6 +174,7 @@ export function PlainField({ value, placeholder, label, line = false, className 
     const one = editor.current
     if (!one || one.isDestroyed || plainOf(one, line) === value) return
     one.commands.setContent(plainDoc(value, line), { emitUpdate: false })
+    told.current = value
     typed.current = null
     // Still being written in (a thought put back to reword): the caret at the end of the words laid in, the focus left as it is.
     if (one.isFocused) one.commands.setTextSelection(one.state.doc.content.size - 1)
@@ -257,12 +260,17 @@ export function PlainField({ value, placeholder, label, line = false, className 
           // there was no editor to lay them in when they came, and a person's line from Wikipedia stood there as an empty
           // field, its words kept but never shown (the owner, 16 Dec: "what happend to the wikipedia auto details fetch").
           if (plainOf(one, line) !== kept.current) one.commands.setContent(plainDoc(kept.current, line), { emitUpdate: false })
+          told.current = kept.current
           made.current?.(one)
           one.on("update", () => {
             typed.current = plainOf(one, line)
-            // Only words that differ from the caller's are a change: a step that leaves the words as they were (the editor
-            // settling as it is made) handed back "" and Close the week's “What went well” lost the week's summary to it.
-            if (typed.current !== kept.current) changed.current?.(typed.current)
+            // Only words that differ from the ones last handed out (or laid in) are a change: a step that leaves them as
+            // they were (the editor settling as it is made) handed back "", and Close the week's “What went well” lost the
+            // week's summary to it. Read against the caller's words instead, a margin note undone back to empty never
+            // said so, and kept the words ⌘Z had taken out.
+            if (typed.current === told.current) return
+            told.current = typed.current
+            changed.current?.(typed.current)
           })
           // Come back to empty (a thought kept, or put away with Escape), it is ready to type again, as it opened: in
           // normal mode, the first letters were taken as commands and only the end of the words was written.
