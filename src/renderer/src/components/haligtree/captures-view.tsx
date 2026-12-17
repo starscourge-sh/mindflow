@@ -90,6 +90,7 @@ import { PinnedQuestions, clueInto } from './pinned-questions'
 import { Board, useBoard } from './board-view'
 import { dayjs, num } from '../../../../main/dates'
 import { Signed } from './signature'
+import { DictionaryEntry, usePageLooks } from './page-looks'
 import { SessionFooter } from './session-footer'
 import { NoteSize } from '@/components/count/note-size'
 import { keepTitle, useHere, usePane } from '@/lib/split'
@@ -965,13 +966,17 @@ export const captureHead = (meta: CaptureMeta): Pick<React.ComponentProps<typeof
 
 /**
  * Over a capture's words, wherever its page is drawn: the event a meeting note or a link is for, “Keep asking” for a
- * word looked up, and why a note a link just made is empty. One part, so a window of its own and the page over the
+ * word looked up (and its dictionary entry, when that look is on), and why a note a link just made is empty. One part, so a window of its own and the page over the
  * main one never leave them out (the review, 17 Dec: a word opened in a window had no “Keep asking”, a meeting note
  * no line for its event).
  */
 export function CaptureLead({ capture: meta, onOpen }: { capture: CaptureMeta; onOpen?: (type: string, id: string) => void }): React.JSX.Element {
+  // “Dictionary entry”, chosen in its "…" › Look, kept with the note: shown wherever it is open, quick capture's box too.
+  const looks = usePageLooks('captures', meta.id)
+  const word = captureHead(meta).word
   return (
     <>
+      {looks.entry && word && <DictionaryEntry {...word} />}
       {/* A meeting note says which event it is for, on its own line over its words. */}
       <EventSource id={meta.id} onOpen={onOpen} />
       {/* A lookup that did not satisfy: said on the page itself, not only in the folded details. */}

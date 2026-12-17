@@ -2,7 +2,7 @@ import { useVim } from '@/lib/vim'
 import { openReader } from '@/lib/reader-here'
 import { CameBy } from './came-by'
 import { dateIt } from './dated-this-day'
-import { DictionaryEntry, Gutters, MarginRule, PAGE_LOOK_LABELS, PageLooksMark, pageLookLines, setNoteWidth, usePageLooks } from './page-looks'
+import { Gutters, MarginRule, PAGE_LOOK_LABELS, PageLooksMark, pageLookLines, setNoteWidth, usePageLooks } from './page-looks'
 import { ChangedLine } from './changed-line'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useReading } from '@/lib/reads-in'
@@ -943,7 +943,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
     </div>
     {/* A note you changed your mind on says so under its head, and opens what you think now. */}
     {type !== 'task' && type !== 'goal' && <ChangedLine id={String(versions.id)} className="mx-3 mt-1 @[40rem]/page:mx-[clamp(0.75rem,10%,4.25rem)]" />}
-    {looks.entry && word && <DictionaryEntry {...word} />}
+    {/* A word's dictionary entry is drawn over its words by CaptureLead (captures-view.tsx), wherever its page is. */}
     </>
   )
 }

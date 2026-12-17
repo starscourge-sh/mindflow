@@ -22,7 +22,7 @@ import { convertImports } from './lib/convert-imports'
 import { HaligtreeEditor, TAGS, currentVim, foldEverything, goToHeading, onVimChange, setVim } from './components/haligtree'
 import { settleVim } from './lib/vim'
 import { EXITS, exit, exitMany, findCaptures, findHeadings, follow } from './lib/capture-links'
-import { madeByLink, placePluginKey, saidByPluginKey } from './extensions/note-link'
+import { placePluginKey, saidByPluginKey } from './extensions/note-link'
 import { toMarkdown } from './lib/export'
 import { useSameWords } from './lib/same-words'
 import { CaptureList, captureMenu, inInboxWindow, tagCaptures, useCaptures, type CaptureMeta } from './components/capture-list'
@@ -59,7 +59,7 @@ import { RecentPanel } from './components/haligtree/recent-panel'
 import { BOX_TABS, dropOrder, orderItems, useInOrder, useOrder, useShown, type Place } from './components/haligtree/places'
 import { SortableList, SortableRow } from './components/haligtree/sortable'
 import { RowMenu } from './components/haligtree/row-menu'
-import { CaptureProps, GoThrough, useCaptureDisplay } from './components/haligtree/captures-view'
+import { CaptureLead, CaptureProps, GoThrough, useCaptureDisplay } from './components/haligtree/captures-view'
 import { useShowOpen } from './components/haligtree/islands'
 import { Search } from './components/search'
 import { InboxBinned, InboxZero, useJustCleared } from './components/haligtree/inbox-zero'
@@ -2622,6 +2622,9 @@ export default function App(): React.JSX.Element {
                 <span>{dayjs().format('D MMMM')}</span>
               </p>
             )}
+            {/* A kept note opened here (quick capture, a small window) has the Inbox page's lines over its words: a word's
+                entry and “Keep asking”, the event a meeting note is for, why a note a link made is empty (captures-view.tsx). */}
+            {editingMeta && <div data-chrome data-box-lead className="px-[4.75rem]"><CaptureLead capture={editingMeta} onOpen={(type, id) => openAny(type, id)} /></div>}
             <CapturePrompt
               key={editing?.id ?? round}
               initial={editing?.body ?? readDraft()}
@@ -2687,8 +2690,6 @@ export default function App(): React.JSX.Element {
               // A new Word's meaning, faint under the word itself, where it lands once kept.
               quietSpelling={!!defining}
               after={editing ? <>
-                {/* Made just now by a link to a name found nowhere: why it is empty, said under its name (captures-view.tsx says it over its words). */}
-                {madeByLink(editing.id) && <p data-made-by-link className="mt-1 text-body text-foreground"><strong className="font-semibold">A new note:</strong> {madeByLink(editing.id)}</p>}
                 <Mentions id={editing.id} compact onOpen={(type, id) => openAny(type, id)} />
               </> : leftover && !started && !(pill && window.api.room.left)
                 // Grown into the box, the chip sits right under the writing line, in the room after the words: as its own
