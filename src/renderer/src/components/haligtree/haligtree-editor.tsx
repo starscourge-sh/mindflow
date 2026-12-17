@@ -55,6 +55,7 @@ import "katex/dist/katex.min.css"
 
 // --- Extensions ---
 import { ObsidianShortcuts } from "@/extensions/obsidian-shortcuts"
+import { LineMarks } from "@/extensions/line-marks"
 import { VimMode, VimTabStays } from "@/extensions/vim-mode"
 import { TAGS, Tokens, type TokenMatch, type TokenPattern } from "@/extensions/tokens"
 import { SlashCommand } from "@/extensions/slash-command"
@@ -1941,6 +1942,7 @@ function Surface({
       SelectedNodes,
       BlockControls,
       ...(shape === "line" ? [] : [BlockGestures, PickedBlocks]),
+      LineMarks,
       ObsidianShortcuts.configure({
         onToggleSource: () => (toggleSource.current ? toggleSource.current() : setSourceRef.current(!sourceOpenRef.current)),
       }),

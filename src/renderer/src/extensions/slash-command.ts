@@ -92,7 +92,14 @@ export const SlashCommand = Extension.create<SlashCommandOptions>({
           // A line made with ⇧↵ shares its paragraph with the lines around it: a heading, list or quote picked there
           // turns that line alone, split off at its line breaks first (the owner, 13 Dec: "/quote" on the empty line
           // under a thought put the whole thought in the quote, "why????, i wasnt on that line").
-          editor.chain().focus().deleteRange(range).command(({ tr }) => (props.turnInto ? ownLine(tr) : true)).setMeta("addToHistory", false).run()
+          // The split is an edit, and is recorded with the command: hidden with the `/query`, ⌘Z took the command back
+          // but left the line cut off from the lines it was written with (editor-stress, 17 Dec: "/Text" in a quote).
+          editor.chain().focus().deleteRange(range).setMeta("addToHistory", false).run()
+          if (props.turnInto) {
+            const tr = editor.state.tr
+            ownLine(tr)
+            if (tr.docChanged) editor.view.dispatch(tr)
+          }
           props.run(editor, props.value ?? "")
         },
         render,
