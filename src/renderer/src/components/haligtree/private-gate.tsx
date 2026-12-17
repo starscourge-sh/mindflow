@@ -31,6 +31,14 @@ const SAID: Record<string, string> = {
  * only a window that has read the lock as off shows the note while it asks, so nothing flashes, and a stale "off" is put
  * right by the answer a few thousandths of a second later.
  */
+/**
+ * Whether this window has had a yes from the Mac: then a private note opened again is opened by main at once (it keeps
+ * the check until the screen locks or the Mac sleeps), and the page waits on that answer drawing nothing, where it drew
+ * the lock page for the moment the answer took (the owner, 17 Dec: "i unlocked the note, now every time i open it, the
+ * lock flashes in for a split second"). If main has shut again since, the Mac asks, and the lock page comes with a no.
+ */
+let opened = false
+
 export function usePrivateGate(id: string, isPrivate: boolean): { mode: 'open' | 'wait' | 'shut'; said: string | null; again: () => void } {
   const [state, setState] = useState<'open' | 'asking' | 'denied'>(() => (!isPrivate || privateLockSet() === false ? 'open' : 'asking'))
   const [said, setSaid] = useState<string | null>(null)
@@ -38,7 +46,7 @@ export function usePrivateGate(id: string, isPrivate: boolean): { mode: 'open' |
   private_.current = isPrivate
   const ask = (): void => {
     void window.api.haligtree<Opened>('private:open').then((answer) => {
-      if (answer.ok) return (setSaid(null), setState('open'))
+      if (answer.ok) return ((opened = true), setSaid(null), setState('open'))
       chime('nope')
       setSaid(SAID[answer.code] ?? answer.message)
       setState('denied')
@@ -51,7 +59,7 @@ export function usePrivateGate(id: string, isPrivate: boolean): { mode: 'open' |
     if (privateLockSet() !== false) setState('asking')
     ask()
   }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
-  return { mode: state === 'open' ? 'open' : state === 'denied' || privateLockSet() === true ? 'shut' : 'wait', said, again: () => (setState('asking'), ask()) }
+  return { mode: state === 'open' ? 'open' : state === 'denied' || (privateLockSet() === true && !opened) ? 'shut' : 'wait', said, again: () => (setState('asking'), ask()) }
 }
 
 /** The page that stands in for a private note while it is shut. */

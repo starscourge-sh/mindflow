@@ -60,6 +60,14 @@ try {
     await send('capture', plain.id)
     await wait(1200)
     check('a plain note beside it has no lock', await h.evaluate(() => !document.querySelector('[data-private-shut]')))
+    // Opened again once unlocked, the lock page never shows, not for a frame: it stood there for the moment main took to
+    // say yes (the owner, 17 Dec: "i unlocked the note, now every time i open it, the lock flashes in for a split second").
+    await h.evaluate(() => { window.__lockFrames = 0; let n = 60; const look = () => { if (document.querySelector('[data-private-shut]')) window.__lockFrames++; if (--n > 0) requestAnimationFrame(look) }; look() })
+    await send('capture', secret.id)
+    await h.waitForSelector('[data-apart-note] .tiptap.ProseMirror', { timeout: 8000 }).catch(() => {})
+    await wait(600)
+    const flashes = await h.evaluate(() => window.__lockFrames)
+    check('opened again once unlocked, its lock page never shows, not for a frame', flashes === 0, `${flashes} frames with the lock`)
   }
   // Left as found: not private, lock off.
   await v('settings:set', { privateLock: false })
