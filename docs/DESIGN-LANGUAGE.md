@@ -237,6 +237,23 @@ Every face there wears one sepia, so portraits of any kind read as one set with 
 shows its own colours. What the app asks you (a question, a poll, a stretch) wears the drawing of clasped hands, in the
 same sepia, never a “?” in a circle.
 
+### The notch at the screen's edge (`components/haligtree/notch.tsx`, `main/notch-place.ts`, `[data-notch]` in `main.css`)
+
+Every card folded off the desktop is a ring in one strip of frosted glass that is part of the screen's edge. It is one
+window, and carrying it moves only that window: never give a ring or its card a window of its own there.
+
+- **Its shape:** 54px wide, inner corners 20, and where it meets the edge it flares out 14 above and below. Rings 40
+  across, 8 apart, 7 from the edge, straight on the glass with no disc. Px, not rem: it stays the same at every app size.
+- **The glass:** light `rgb(239 230 212 / 0.79)`, dark `rgb(36 28 23 / 0.77)`, over the Mac's blur cut to the same curves
+  (`native/glass.mm` `NotchPath`: change one, change both). One soft shadow. Paper is flat with a hairline; Reduce
+  Transparency, and any computer but a Mac, is the theme's solid paper.
+- **A name** comes out beside a ring only while it is pointed at: its own piece of the same glass, 40 tall, 15px with the
+  days at 14px. In over 0.2s as it rises 10px, out in 0.1s, so two never show. The notch and its numbers never move.
+- **A goal pressed** swells the glass itself to 390 wide, corners 26, over 0.42s on `cubic-bezier(0.22, 1, 0.36, 1)`; the
+  card fades in after 0.14s with no paper of its own. Rings stay put, the open one gold. Notes and Today come out as
+  cards of their own beside it.
+- **An app filling the screen** sends it into the edge, 9px left showing, until the pointer is within 90px (0.34s).
+
 ### The sound of something opening (`lib/sound.ts`)
 
 The panel, menu or sheet that opens plays it, once. What opened it stays silent: both playing was heard as a double.

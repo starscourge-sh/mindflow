@@ -36,7 +36,7 @@ import { menuShowing } from '@/lib/menu-showing'
 import { ofTheWriting } from '@/lib/writing-floats'
 import { APP_NAME } from '../../../../main/name'
 import { num } from '../../../../main/dates'
-import { foldThis, usePillWords } from './desk-pill'
+import { foldThis, useRingWords } from './ring-words'
 import { signOf } from '@/components/capture-kinds/capture-kind-picker'
 import { stickyKindWord } from '../../../../main/sticky-kind'
 
@@ -357,7 +357,7 @@ export function StickyHead({ title, count, controls, open = false, slot = '', ti
 
 /**
  * Every card's controls on its head, one set for a note, Today and a goal: ↗ opens it where it lives, and − puts it back
- * into its circle at the screen's edge, however it was opened (the owner, 16 Dec: "most people will think, after opening
+ * into its circle in the notch at the screen's edge, however it was opened (the owner, 16 Dec: "most people will think, after opening
  * it, that this icon will push it back into its circle"; it took a note off the desktop, and a goal only sometimes).
  * Off the desktop is ⌘W and the right-click menu's “Take it down”, said where it is seen with “Put it back”.
  */
@@ -563,7 +563,7 @@ export function StickyNote({ type, id }: { type: string; id: string }): React.JS
   const titled = useRef('')
   // Its pill in the desk's stack: the name its card is headed by (its title, or its first line), its paper as the dot.
   const firstLine = doc.content?.[0] ? glance(doc.content[0]).trim() : ''
-  usePillWords(note === undefined ? null : { words: itemName(type, note?.title || cut(firstLine, 80) || 'New note').text || 'New note' })
+  useRingWords(note === undefined ? null : { words: itemName(type, note?.title || cut(firstLine, 80) || 'New note').text || 'New note' })
   const typed = useSameWords(type === 'capture' ? 'captures' : 'nuggets', editing ? id : undefined, editing?.body, (at, words, wordsBase, markdown) =>
     type === 'capture' ? window.api.captures.save(at, { words, wordsBase, markdown }) : haligtree.saveItem(at, { words, wordsBase }))
   // A double-click says where: the caret goes there. E starts at the end.
@@ -714,7 +714,7 @@ export function StickyNote({ type, id }: { type: string; id: string }): React.JS
         <Frost tint="--mf-paper-tint" lift />
         <SandboxStamp />
         {/* The strip of tape that holds it up. While the card grows out of its pill it stays hidden until the clip has cleared it. */}
-        <div data-pill-later aria-hidden className="pointer-events-none absolute inset-0 z-20"><Tape /></div>
+        <div aria-hidden className="pointer-events-none absolute inset-0 z-20"><Tape /></div>
         <Grabber label="Move this sticky" />
         <StickyHead title={<span className="flex min-w-0 items-center gap-1.5">{/* What it is, before its words: its sign, and its name when pointed at (a note, a task, a gem). */}<Tip label={stickyKindWord(type, note?.kind)}><Sign className="size-3.5 shrink-0 text-muted-foreground" aria-hidden /></Tip><span className="truncate">{named.tags.length ? named.text : title}</span>{named.tags.length > 0 && <Tags tags={named.tags} go={false} />}</span>} titleClass="private-text"
           // "All done" gives way first when the title needs the room, down to a ✓.

@@ -1,0 +1,49 @@
+/**
+ * The notch at the screen's edge: its measures, where it stands, and whether an app fills the screen beside it. Shared
+ * by main (its window, index.ts) and its page (notch.tsx), and pure, so each rule is tested on its own (test/notch-place.test.ts).
+ */
+type Box = { x: number; y: number; width: number; height: number }
+export type Side = 'left' | 'right'
+
+/** The strip of glass: this wide, its rings 40 points across and 8 apart, 8 from its ends, its flares where it meets the edge 14. */
+export const NOTCH = { wide: 54, ring: 40, gap: 8, pad: 8, flare: 14, card: 336 }
+/**
+ * Its one window, never resized: room on its inner side for a name at its widest, and above and below the middle for a
+ * goal's whole card hung from a notch at the screen's very end. The notch's middle is always the window's, so carrying
+ * it moves the window alone and nothing in it.
+ */
+export const NOTCH_WINDOW = { width: 460, height: 800 }
+/** How far a ring's top is from the one above it. */
+export const STEP = NOTCH.ring + NOTCH.gap
+/** The notch's height with this many rings and the “+” under them. */
+export const notchTall = (rings: number): number => (rings + 1) * STEP - NOTCH.gap + 2 * NOTCH.pad
+
+/** The notch's middle, held where the whole of it (its flares too) is on the screen. Never carried: the screen's middle. */
+export function notchMiddle(wanted: number | null, rings: number, area: Box): number {
+  const half = notchTall(rings) / 2 + NOTCH.flare
+  return Math.round(Math.max(area.y + half, Math.min(wanted ?? area.y + area.height / 2, area.y + area.height - half)))
+}
+
+/**
+ * From where to where the glass reaches, swollen to hold a card this tall: about the same middle, so no ring moves, and
+ * slid along only as far as the screen's ends (`room`, in the same measure as `middle`) ask.
+ */
+export function notchSpan(middle: number, rings: number, card: number, room: [number, number] | null): { top: number; bottom: number } {
+  const tall = Math.max(notchTall(rings), card)
+  const top = middle - tall / 2
+  const held = room ? Math.max(room[0] + NOTCH.flare, Math.min(top, room[1] - NOTCH.flare - tall)) : top
+  return { top: held, bottom: held + tall }
+}
+
+/**
+ * Whether an app's window fills the screen up to this edge: it comes within 24 points of it (a tiling window manager
+ * leaves a gap), and covers nine tenths of the height and half the width, so two apps tiled side by side count too.
+ */
+export const fillsEdge = (windows: Box[], area: Box, side: Side): boolean =>
+  windows.some((one) => {
+    const left = Math.max(one.x, area.x)
+    const right = Math.min(one.x + one.width, area.x + area.width)
+    const tall = Math.min(one.y + one.height, area.y + area.height) - Math.max(one.y, area.y)
+    const reaches = side === 'right' ? right >= area.x + area.width - 24 : left <= area.x + 24
+    return reaches && right - left >= area.width / 2 && tall >= area.height * 0.9
+  })

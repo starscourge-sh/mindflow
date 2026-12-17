@@ -1015,7 +1015,7 @@ export function keepTaskNotes(title: string, body: unknown): string {
   return id
 }
 
-/** A new empty note in the Inbox, for the desk's “+” (index.ts, stack:new-note): stuck open, ready to write in. */
+/** A new empty note in the Inbox, for the desk's “+” (index.ts, notch:new-note): stuck open, ready to write in. */
 export function blankNote(): string {
   const { id } = insert({ title: '', kind: 'note', body: { type: 'doc', content: [{ type: 'paragraph' }] } as never, source: '' }, new Date().toISOString())
   changed()

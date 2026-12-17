@@ -29,7 +29,7 @@ import { SessionDot, SpentTip, useTaskTime } from './task-time'
 import { loud } from '@/lib/loud'
 import { Check, ChevronRight } from '@/components/ui/icons'
 import { APP_NAME } from '../../../../main/name'
-import { usePillWords } from './desk-pill'
+import { useRingWords } from './ring-words'
 
 /** When a task is for: the day it is due, else its deadline's. */
 const dueDay = (task: Task): string | null => (task.dueAt ? dayKey(task.dueAt) : task.deadline ? dayKey(task.deadline) : null)
@@ -159,10 +159,9 @@ export function TodaySticky(): React.JSX.Element {
 
   // From some left to none left, held a moment so an untick straight after takes it back unseen.
   const allDone = todos.length > 0 && finished === todos.length
-  // Its pill in the desk's stack: its tick ring and what is left, as the card's own count says.
-  // Its disc in the desk's stack: its ring of ticks with the open tasks counted in its middle; its pill says the
+  // In the notch: its ring of ticks with the open tasks counted in its middle; its pill says the
   // card's own count beside its name ("6 open · 1 done", lib/tasks.ts todaySaid).
-  usePillWords(tasks === undefined ? null : { words: 'Today', number: String(todos.length - finished), said: !todos.length ? 'Nothing due' : todaySaid(todos.length - finished, finished), ring: { gone: todos.length ? finished / todos.length : 0, ink: 'var(--tt-color-text-green)' } })
+  useRingWords(tasks === undefined ? null : { words: 'Today', number: String(todos.length - finished), said: !todos.length ? 'Nothing due' : todaySaid(todos.length - finished, finished), ring: { gone: todos.length ? finished / todos.length : 0, ink: 'var(--tt-color-text-green)' } })
   const wasDone = useRef<boolean | undefined>(undefined)
   const [cheer, setCheer] = useState<Moment | null>(null)
   const loaded = tasks !== undefined
@@ -181,7 +180,7 @@ export function TodaySticky(): React.JSX.Element {
         style={{ ...DRAG, '--tilt': `${tilt}deg`, ...PAPER } as unknown as CSSProperties}>
         <Frost tint="--mf-paper-tint" lift />
         <SandboxStamp />
-        <div data-pill-later aria-hidden className="pointer-events-none absolute inset-0 z-20"><Tape /></div>
+        <div aria-hidden className="pointer-events-none absolute inset-0 z-20"><Tape /></div>
         <Grabber label="Move this sticky" />
         <StickyHead title="Today"
           count={todos.length > 0 && (

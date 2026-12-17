@@ -1,3 +1,4 @@
+import type { NotchState, RingWords } from '../main/goal-glance'
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 import { channels } from './hear'
 import type { Frost, LinkMetadata, LookPicture } from './index.d'
@@ -103,8 +104,6 @@ heard.on('spelling:changed', () => window.dispatchEvent(new CustomEvent('haligtr
 heard.on('video:refused', (_event, src: string) => window.dispatchEvent(new CustomEvent('haligtree:video-refused', { detail: src })))
 
 type RoomHere = { left: number; top: number; right: number; bottom: number; shiftX?: number; shiftY?: number; side?: 'above' | 'below' | 'left' | 'right' | null; menu?: number; pill?: number }
-/** A sticky as its pill in the desk's stack (main's shapeCard): the stack's edge, and, opened, where the pill stands in the window and how wide the card is. */
-export type PillPeek = { side: 'left' | 'right'; nudge: boolean; width: number; opened?: { pill: { x: number; y: number; width: number; height: number }; card: { x: number; y: number; width: number; height: number }; size: { width: number; height: number } } }
 /** Quick capture's window: the one page that is not another kind's (main's pages.ts), and the only one with room round its card.
  * A small window (main/small-window.ts) is the same page in a window that is all card: never the box's room. */
 const boxHere = /\/index\.html$/.test(window.location.pathname) && !new URLSearchParams(window.location.search).has('small')
@@ -540,47 +539,31 @@ const api = {
     heard.on('home:grow', relay)
     return () => heard.off('home:grow', relay)
   },
-  /** The pointer come onto the sticky's window (true) or gone from it (false), from the page's own pointer events. */
-  pointerOn: (on: boolean): void => ipcRenderer.send('sticky:pointer', on),
-  /** The pointer resting on a pill (it opens out of it), or on a goal's card (it stays) or off it. */
+  /** The pointer resting on a goal's card (it stays), or off it. */
   holdBeacon: (on: boolean): void => ipcRenderer.send('beacon:hold', on),
-  /** A click on a pill or on the card it opened: pinned open (true); the card's “–”: folded back into its pill (false). */
+  /** The card's “–”: folded into its ring in the notch (false); out of it as a card of its own (true). */
   pinSticky: (on: boolean): void => ipcRenderer.send('sticky:pin', on),
-  /** A card on the desk by its key ("goal:…"), folded into its pill (true) or pinned open (false): the welcome's goal card. */
+  /** A card on the desk by its key ("goal:…"), folded into its ring (true) or pinned open (false): the welcome's goal card. */
   deskPill: (key: string, on: boolean): void => ipcRenderer.send('desk:pill', key, on),
-  /** The stack's last pill, past six: how many cards it stands for (0: only itself). */
-  onPillMore: (listen: (count: number) => void): (() => void) => {
-    const relay = (_event: unknown, count: number): void => listen(count)
-    heard.on('pill:more', relay)
-    return () => void heard.off('pill:more', relay)
+  /** The notch's page: what it holds and where, as it starts listening and on each change. */
+  onNotch: (listen: (now: NotchState) => void): (() => void) => {
+    // A newer word than the answer to the question below always wins.
+    let told = false
+    const relay = (_event: unknown, now: NotchState): void => ((told = true), listen(now))
+    heard.on('notch', relay)
+    void (ipcRenderer.invoke('notch:now') as Promise<NotchState | null>).then((now) => now && !told && listen(now), () => undefined)
+    return () => void heard.off('notch', relay)
   },
-  /** That pill clicked: the cards it stands for, listed in the app's own menu at the point clicked. */
-  pillMore: (x: number, y: number): void => ipcRenderer.send('sticky:more', x, y),
-  /** The pointer near the desk's stack, or gone from it: every tab slides out of its strip, or back (main's stackNear). */
-  onStackNear: (listen: (near: boolean, nth?: number) => void): (() => void) => {
-    const relay = (_event: unknown, near: boolean, nth?: number): void => listen(near === true, typeof nth === 'number' ? nth : undefined)
-    heard.on('stack:near', relay)
-    void (ipcRenderer.invoke('stack:near:now') as Promise<boolean>).then((near) => listen(near === true))
-    return () => void heard.off('stack:near', relay)
-  },
-  /** How many goals on screen have no disc of their own, past the third: what the goals' one disc says ("+2"). */
+  /** A card's page: what its ring in the notch reads. */
+  ringWords: (words: RingWords): void => ipcRenderer.send('notch:words', words),
+  /** A ring pressed, by its card's key, at this point; null folds the goal open in the notch. */
+  notchPress: (key: string | null, x = 0, y = 0): void => ipcRenderer.send('notch:press', key, x, y),
+  /** A ring right-clicked: its card's own menu, at this point. */
+  notchMenu: (key: string, x: number, y: number): void => ipcRenderer.send('notch:menu', key, x, y),
+  /** How many goals on screen have no ring of their own, past the third: what the goals' one ring says ("+2"). */
   goalsPast: (): Promise<number> => ipcRenderer.invoke('goals:past') as Promise<number>,
-  /** Whether this tab is the stack's last, carrying the “+” under it, and which edge the stack stands on. */
-  onPillPlus: (listen: (plus: boolean, side: 'left' | 'right') => void): (() => void) => {
-    const relay = (_event: unknown, plus: boolean, side: 'left' | 'right'): void => listen(plus === true, side === 'left' ? 'left' : 'right')
-    heard.on('pill:plus', relay)
-    return () => void heard.off('pill:plus', relay)
-  },
-  /** The stack's “+”: a new empty note, out on the desktop. */
-  newStickyNote: (): void => ipcRenderer.send('stack:new-note'),
-  /** A card opened out of its pill, the pointer gone from it: fold it back into the pill (true), or, the pointer back on it midway, open again (false). */
-  onBeaconFold: (listen: (on: boolean) => void): (() => void) => {
-    const relay = (_event: unknown, on: boolean): void => listen(on)
-    heard.on('beacon:fold', relay)
-    return () => heard.off('beacon:fold', relay)
-  },
-  /** The fold back into the pill drawn: main makes the window the pill again. */
-  beaconFolded: (): void => ipcRenderer.send('beacon:folded'),
+  /** The notch's “+”: a new empty note, out on the desktop. */
+  newStickyNote: (): void => ipcRenderer.send('notch:new-note'),
   /** A sticky's frost: the desktop picture blurred, its screen and where the window is; asked once, then told on each change. */
   frost: (): Promise<Frost | null> => ipcRenderer.invoke('frost'),
   /** The main screen's desktop picture, small, for Settings' sticky material previews; null when it can't be read. */
@@ -588,17 +571,6 @@ const api = {
     const relay = (_event: unknown, frost: Frost): void => listen(frost)
     heard.on('frost', relay)
     return () => heard.off('frost', relay)
-  },
-  /** A sticky told to be its pill in the desk's stack on that edge (nudge: it came out by itself), or its whole card again (null); opened: the card grown out of its pill, the pill where it stands in the window and the card's width; instant: asked by a key, so it lands without a motion. */
-  onBeaconPeek: (listen: (peek: PillPeek | null, instant?: boolean) => void): (() => void) => {
-    // Told once it listens, what it was told wins: the answer to the question below can come after a newer word
-    // (folded as the page loaded, then opened), and must never put the old shape back.
-    let told = false
-    const relay = (_event: unknown, peek: PillPeek | null, instant?: boolean): void => ((told = true), listen(peek, instant))
-    heard.on('beacon:peek', relay)
-    // As it starts listening: what it is now, in case it was told before (or before a reload).
-    void ipcRenderer.invoke('beacon:peek:now').then((peek) => peek && !told && listen({ ...peek, nudge: false }), () => undefined)
-    return () => heard.off('beacon:peek', relay)
   },
   /** Whether AeroSpace, the tiling window manager, is on this Mac (Settings shows its rule for the stickies). */
   aerospace: (): Promise<boolean> => ipcRenderer.invoke('aerospace:here'),
@@ -751,7 +723,7 @@ const api = {
 
   /** Bring up the capture prompt, from any window. */
   showPrompt: (text?: string): void => ipcRenderer.send('prompt:show', text),
-  /** Real glass under these rounded shapes ([x, y, width, height, radius] in the page's pixels), dark or light; none takes it away (main/glass.ts). */
+  /** Real glass under these rounded shapes ([x, y, width, height, radius] in the page's pixels, and a notch's flare), dark or light; none takes it away (main/glass.ts). */
   glass: (dark: boolean, shapes: number[][]): void => ipcRenderer.send('glass:shapes', dark, shapes),
   /** The box shown again if it has gone, never put away: an undone send brought back. */
   revealPrompt: (): void => ipcRenderer.send('prompt:reveal'),

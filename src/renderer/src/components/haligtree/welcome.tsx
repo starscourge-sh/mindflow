@@ -302,7 +302,7 @@ export function Welcome(): React.JSX.Element | null {
   // The name page's way to keep the name on screen, called by Next and Enter only.
   const nameSave = useRef<(() => void) | null>(null)
   // The goal's real card (welcome-you.tsx, applySetup puts it on the desktop): open on the page that says what was done,
-  // folded into its pill at the screen's edge, as every goal's card starts, on every other page once it has been seen.
+  // folded into its ring at the screen's edge, as every goal's card starts, on every other page once it has been seen.
   // Only flipped as you come to that page or leave it, so a card you open or fold yourself on a later page stays as you left it.
   const goalCard = setup.made?.goalId && !(setup.undone ?? []).includes('goal') ? setup.made.goalId : null
   const goalPage = at === YOU && paid

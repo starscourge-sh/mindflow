@@ -36,6 +36,9 @@ export function followGlass(parts: () => (Element | null)[], off: () => boolean 
     if (off() || matchMedia('(prefers-reduced-transparency: reduce)').matches) return []
     return parts().filter(shown).map((el) => {
       const r = el.getBoundingClientRect()
+      // A shape of its own, which no box says (the notch, notch.tsx): given in its element's own measure, its flare last.
+      const own = el.dataset.glassShape?.split(' ').map(Number)
+      if (own) return [r.left + own[0], r.top + own[1], ...own.slice(2)].map((n) => Math.round(n * 10) / 10)
       return [r.left, r.top, r.width, r.height, Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, r.height / 2)].map((n) => Math.round(n * 10) / 10)
     }).filter((one) => one[2] > 1 && one[3] > 1)
   }

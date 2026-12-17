@@ -299,59 +299,22 @@ try {
       first.tick === 'Yellow' && !!first.hue && rose.tick === 'Rose' && rose.tint !== first.tint && stillOpen && again.tick === 'Yellow' && again.tint === first.tint, JSON.stringify({ first, rose, stillOpen, again }))
     if (menu && cardItems.some((one) => /Fold every card/.test(one))) await menu.getByRole('menuitem', { name: /Fold every card/ }).first().click()
     await wait(1800)
-    // Folded, Today is a disc at the screen's edge: its open tasks counted in its ring, and said whole in its name
-    // (desk-pill.tsx), as a screen reader says it.
-    const pill = await sticky.evaluate(() => { const one = document.querySelector('[data-desk-pill]'); return one && one.getBoundingClientRect().width > 0 ? one.getAttribute('aria-label') ?? '' : '' })
+    // Folded, Today is a ring in the notch at the screen's edge: its open tasks counted in it, and said whole in its
+    // name (notch.tsx), as a screen reader says it. The notch itself is walked by desk-pills.
+    const notch = await windowOf((url) => url.searchParams.get('view') === 'notch')
+    const ring = (key) => notch.locator(`[data-notch-ring="${key}"]`)
+    const pill = (await ring('today:today').getAttribute('aria-label', { timeout: 4000 }).catch(() => '')) ?? ''
     const open = cardSays.match(/\d+/)?.[0] ?? ''
-    check("…folded: the desk pill, saying the card's own count", !!pill && !!open && pill.includes(open), JSON.stringify({ pill, cardSays }))
-    // The note folded with it, as a person meets it (the owner, 15 Dec: a pale strip glued to the edge, and out, a
-    // flat squared tab with its name sideways in tiny capitals, cut off as "FINISH D…"; 16 Dec: "look like it was
-    // designed by apple themselves"). At rest: a round disc 40 points across, standing 8 in from the screen's edge.
+    check("…folded: its ring in the notch, saying the card's own count", !!pill && !!open && pill.includes(open), JSON.stringify({ pill, cardSays }))
+    // The note folded with it: pointed at, its ring says its name beside it, level, whole and readable.
     if (noteSticky) {
-      const tab = () => noteSticky.evaluate(() => {
-        const box = (one) => { const r = one?.getBoundingClientRect(); return r ? { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height } : null }
-        const card = document.querySelector('[data-desk-pill]:not([data-desk-pill="plus"])')
-        const words = card?.querySelector('[data-pill-words]')
-        const name = card?.querySelector('[data-pill-name]')
-        const look = words ? getComputedStyle(words) : null
-        const corners = card ? ['TopLeft', 'TopRight', 'BottomRight', 'BottomLeft'].map((one) => parseFloat(getComputedStyle(card)[`border${one}Radius`]) || 0) : []
-        return {
-          width: innerWidth, near: card?.getAttribute('data-stack-near') ?? null, label: card?.getAttribute('aria-label') ?? '',
-          card: box(card), words: words?.textContent ?? '', whole: !!name && name.scrollWidth <= name.clientWidth + 1, wordsBox: box(words),
-          sideways: look?.writingMode ?? '', capitals: look?.textTransform ?? '', size: look ? parseFloat(look.fontSize) : 0, corners
-        }
-      })
-      // The stack stands on the right to begin with; its screen edge is the window's right side.
-      await noteSticky.mouse.move(4, 4); await wait(900)
-      const rest = await tab()
-      const off = rest.card ? rest.width - rest.card.right : -1
-      check('…the note at rest: a round disc 40 points across, standing 8 in from the screen\'s edge',
-        !!rest.card && rest.near === 'disc' && Math.abs(rest.card.width - 40) <= 0.5 && Math.abs(rest.card.height - 40) <= 0.5 && rest.corners.every((one) => one >= 20) && off === 8,
-        JSON.stringify({ card: rest.card, corners: rest.corners, off, near: rest.near, width: rest.width }))
-      await shot(noteSticky, 'desk-pill-rest')
-      // A pointer flung to the screen's edge (for a scroll bar there) brings nothing out; one that slows onto the
-      // disc does: the disc grows sideways into its pill, its name beside it.
-      const mid = rest.card ? (rest.card.top + rest.card.bottom) / 2 : 28
-      await noteSticky.mouse.move(rest.width - 200, mid); await noteSticky.mouse.move(rest.width - 1, mid); await wait(500)
-      check('…a pointer flung to the edge brings no pill out', (await tab()).near === 'disc')
-      await noteSticky.mouse.move(4, 4); await wait(400)
-      for (let x = rest.width - 110; x <= rest.width - 28; x += 5) { await noteSticky.mouse.move(x, mid); await wait(25) }
-      const slid = await until(async () => (await tab()).near === 'out', 3000)
-      await wait(900)
-      const outNow = await tab()
-      const name = outNow.label.replace(/\. Click to open$/, '')
-      const level = outNow.sideways.startsWith('horizontal') && outNow.capitals !== 'uppercase' && !!outNow.wordsBox && outNow.wordsBox.width > outNow.wordsBox.height
-      check('…a pointer that slows onto it: its pill grows out, its name "Bronze leaves for the cover" level, in sentence case, whole and readable',
-        slid && /^Bronze leaves for the cover/.test(name) && outNow.words === name && outNow.whole && level && outNow.size >= 12.5,
-        JSON.stringify({ slid, name, words: outNow.words, whole: outNow.whole, sideways: outNow.sideways, capitals: outNow.capitals, size: outNow.size, box: outNow.wordsBox }))
-      const inFrom = outNow.card ? outNow.width - outNow.card.right : -1
-      check('…its pill round at both ends, its disc still 8 in from the edge where it stood, whole in its window',
-        outNow.corners.length === 4 && outNow.corners.every((one) => one >= 20) && inFrom === 8 && !!outNow.card && outNow.card.left >= 0 && outNow.card.width > 100,
-        JSON.stringify({ corners: outNow.corners, inFrom, card: outNow.card }))
-      await shot(noteSticky, 'desk-pill')
-      await noteSticky.mouse.move(4, 4)
+      await ring(`capture:${made?.id}`).hover({ timeout: 4000 }).catch(() => {}); await wait(600)
+      const name = await ring(`capture:${made?.id}`).locator('[data-notch-pill]').evaluate((one) => ({ words: one.textContent, shown: Number(getComputedStyle(one).opacity), size: parseFloat(getComputedStyle(one.firstElementChild).fontSize) })).catch(() => null)
+      check('…the note’s ring, pointed at, says "Bronze leaves for the cover", whole and readable', !!name && /^Bronze leaves for the cover/.test(name.words) && name.shown === 1 && name.size >= 12.5, JSON.stringify(name))
+      await shot(notch, 'notch-name')
+      await notch.mouse.move(4, 4)
     }
-    await sticky.locator('[data-desk-pill]').first().click({ button: 'right' }).catch(() => {}); await wait(1200)
+    await ring('today:today').click({ button: 'right' }).catch(() => {}); await wait(1200)
     const pillItems = menu ? await menu.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim())) : []
     if (menu && pillItems.some((one) => /Open the cards it folded/.test(one))) {
       // A menu row a person can press: on show, inside its window, nothing over it. Said in full when it is not.
@@ -369,14 +332,17 @@ try {
   // Its − puts it back into its circle, still on the desk (the owner, 16 Dec: "most people will think, after opening it,
   // that this icon will push it back into its circle"); off the desk is its right-click menu's “Take it down”.
   const foldsThenGoes = async (win, where, said) => {
-    const disc = () => win.evaluate(() => { const r = document.querySelector('[data-desk-pill]')?.getBoundingClientRect(); return !!r && r.width > 0 })
+    const notch = await windowOf((url) => url.searchParams.get('view') === 'notch')
+    const its = new URL(win.url()).searchParams
+    const ring = notch.locator(`[data-notch-ring="${its.get('type')}:${its.get('id')}"]`)
+    const disc = async () => (await ring.count()) === 1
     const wasCard = !(await disc())
     await win.locator('[data-sticky-close]').first().click({ force: true }); await wait(1800)
-    check(`…${said}'s − puts it back into its circle, still on the desk`, wasCard && (await disc()) && (await visible(where)) === 1, JSON.stringify({ wasCard, disc: await disc(), out: await visible(where) }))
-    await win.locator('[data-desk-pill]').first().click({ button: 'right' }).catch(() => {}); await wait(1200)
-    const its = await windowOf((url) => url.searchParams.get('view') === 'menu')
-    await its?.getByRole('menuitem', { name: /Take it down/ }).first().click({ timeout: 5000 }).catch(() => {}); await wait(1800)
-    check(`…“Take it down” in its menu takes ${said} off the desk`, (await visible(where)) === 0)
+    check(`…${said}'s − puts it back into its circle, still on the desk`, wasCard && (await disc()) && (await visible(where)) === 0, JSON.stringify({ wasCard, disc: await disc(), out: await visible(where) }))
+    await ring.click({ button: 'right' }).catch(() => {}); await wait(1200)
+    const menu = await windowOf((url) => url.searchParams.get('view') === 'menu')
+    await menu?.getByRole('menuitem', { name: /Take it down/ }).first().click({ timeout: 5000 }).catch(() => {}); await wait(1800)
+    check(`…“Take it down” in its menu takes ${said} off the desk`, !(await disc()) && (await visible(where)) === 0)
   }
   if (noteSticky) {
     await foldsThenGoes(noteSticky, { view: 'sticky', id: made?.id }, 'the note sticky')

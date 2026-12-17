@@ -27,15 +27,17 @@ let learner: Learn | null = null
 type InUse = (listen: (mic: boolean, camera: boolean) => void) => void
 let inUse: InUse | null = null
 let mirroring: (() => boolean) | null = null
+let listWindows: (() => number[][]) | null = null
 function load(): typeof glassy {
   if (glassy !== undefined || process.platform !== 'darwin') return glassy ?? null
   try {
-    const module = { exports: {} as { glass?: typeof glassy; watchScroll?: Watch; nonActivating?: typeof stayBehind; floatingPanel?: typeof markFloating; stationary?: typeof stayPut; spell?: Spell; learn?: Learn; watchInUse?: InUse; mirrored?: () => boolean; watchForce?: Force; claimForce?: (on: boolean) => void } }
+    const module = { exports: {} as { glass?: typeof glassy; watchScroll?: Watch; nonActivating?: typeof stayBehind; floatingPanel?: typeof markFloating; stationary?: typeof stayPut; spell?: Spell; learn?: Learn; watchInUse?: InUse; mirrored?: () => boolean; watchForce?: Force; claimForce?: (on: boolean) => void; windows?: () => number[][] } }
     process.dlopen(module, glassFile)
     speller = module.exports.spell ?? null
     learner = module.exports.learn ?? null
     inUse = module.exports.watchInUse ?? null
     mirroring = module.exports.mirrored ?? null
+    listWindows = module.exports.windows ?? null
     glassy = module.exports.glass ?? null
     watcher = module.exports.watchScroll ?? null
     forcer = module.exports.watchForce ?? null
@@ -130,6 +132,12 @@ export function mirrored(): boolean {
   return !!mirroring?.()
 }
 
+/** Mac only: where the ordinary windows on the screen are, every app's, read without a permission (their places only); none anywhere else. */
+export function windowsNow(): { x: number; y: number; width: number; height: number }[] {
+  load()
+  return (listWindows?.() ?? []).map(([x, y, width, height]) => ({ x, y, width, height }))
+}
+
 /** What each window last asked for, for a probe (qa/glass.mjs). */
 export const glassShapes = new Map<number, { dark: boolean; shapes: number[][] }>()
 
@@ -140,7 +148,7 @@ export function registerGlass(): void {
     // The page measures in its own pixels; the window's are those times the page's zoom (the app size, ⌘+).
     const zoom = event.sender.getZoomFactor() || 1
     const scaled = shapes
-      .filter((one): one is number[] => Array.isArray(one) && one.length === 5 && one.every((n) => Number.isFinite(n)))
+      .filter((one): one is number[] => Array.isArray(one) && (one.length === 5 || one.length === 6) && one.every((n) => Number.isFinite(n)))
       .map((one) => one.map((n) => Math.round(n * zoom * 100) / 100))
     glassShapes.set(win.id, { dark: dark === true, shapes: scaled })
     const native = load()

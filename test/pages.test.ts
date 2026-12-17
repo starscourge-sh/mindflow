@@ -15,6 +15,7 @@ test('each kind of window loads its own page', () => {
   assert.equal(pageFor('?view=glow&sandbox=1'), 'pill.html')
   assert.equal(pageFor('?view=nudge'), 'nudge.html')
   assert.equal(pageFor('?view=look'), 'look.html')
+  assert.equal(pageFor('?view=notch'), 'notch.html')
   for (const type of ['capture', 'goal', 'today']) assert.equal(pageFor(`?view=sticky&type=${type}&id=x&nth=0`), 'sticky.html')
 })
 
@@ -25,7 +26,7 @@ test('a word that only starts like a view is not that view', () => {
 })
 
 test('every page exists, built from its own entry', () => {
-  for (const page of ['index', 'home', 'note', 'sticky', 'pill', 'nudge', 'look', 'drawing']) {
+  for (const page of ['index', 'home', 'note', 'sticky', 'notch', 'pill', 'nudge', 'look', 'drawing']) {
     const file = `src/renderer/${page}.html`
     assert.ok(existsSync(file), file)
     const entry = readFileSync(file, 'utf8').match(/src="\/src\/windows\/([a-z]+)\.tsx"/)?.[1]

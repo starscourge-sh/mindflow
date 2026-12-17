@@ -64,7 +64,7 @@ import { warmEmoji } from './lazy/emoji'
 import { warmZod } from './lazy/zod'
 import { backupBase, backupDir } from './backup'
 import { pageFor } from './pages'
-import { lineAt, menuOpenFor, onMenuShut, popupMenu, registerPopupMenu, type PopupLine } from './popup-menu'
+import { lineAt, menuOpenFor, popupMenu, registerPopupMenu, type PopupLine } from './popup-menu'
 import { hintRoom, type HintSide } from './hint-room'
 import { registerLongNames } from './long-names'
 import { nameLongOn, aiStudyOn, activeSession, extendRunning, whenNudge, atLogin, badge, beaconDefault, tuckRules, tempusDots, boxAutoHide, boxOneLine, boxPlacement, gate, motionOn, openGoals, registerHome, registerHaligtree, showStickies, stickyPrefs, wasTucked, toggleSafeMode, whenKeys, whenRecordings, whenIcon, appIcon, dockBadgeIs, recordingPrefs, type Recordings, type OpenGoal, whenSafeMode, whenStepAway, meetingSeen, quietSeen, whenGoals, setGoalBeacon, whenStickies, focusBubbleShown, focusToolsOn, whenFocusShows, sleepChoice, startLook, sunPlace } from './haligtree'
@@ -116,7 +116,9 @@ import { registerShare } from './share'
 import { registerIphone } from './iphone'
 import { registerSpotlight, SPOTLIGHT_ITEM } from './spotlight'
 import { registerDictation } from './dictation'
-import { floatingPanel, glassShapes, nonActivating, registerGlass, claimForce, stationary, watchForce, watchScroll } from './glass'
+import { floatingPanel, glassShapes, nonActivating, registerGlass, claimForce, stationary, watchForce, watchScroll, windowsNow } from './glass'
+import { fillsEdge, NOTCH, NOTCH_WINDOW, notchMiddle, notchTall, STEP } from './notch-place'
+import type { NotchRing, NotchState, RingWords } from './goal-glance'
 import { registerPeople } from './people'
 import { registerSources } from './sources'
 import { registerCite } from './cite'
@@ -1054,6 +1056,8 @@ whenWelcoming((on) => {
   if (on) focusPill.hide()
   else if (pillUp()) (placeFocus(), focusPill.showInactive())
 })
+// The notch waits for the welcome too, unless a card made in it already has its ring there.
+whenWelcoming(() => tellNotch())
 /**
  * The notch, where the screen has one: a Mac's own display whose menu bar is
  * taller than the 24 points a plain one has (37 or so beside the notch).
@@ -1625,7 +1629,7 @@ const stickyFile = (): string => join(app.getPath('userData'), 'stickies.json')
 // Asked: a goal's own card stuck by a page's ask (window.api.stick), not put up by the goal's “Goal on screen”: yours,
 // so it stays until you take it down, as any sticky does, whatever the goal's setting says (beacons).
 // Pill: folded to its one-line pill in the desk's stack (its “–”, the menu bar's fold, or made as one); none, or false, is open, pinned
-// where it stands. Touched: when it was last folded, pinned or stuck, which orders the notes in the stack.
+// where it stands. Touched: when it was last folded, pinned or stuck, which orders the notes in the notch.
 type Stuck = { type: string; id: string; bounds?: Electron.Rectangle; hidden?: boolean; tint?: string; asked?: boolean; pill?: boolean; touched?: number }
 let stuck: Stuck[] = []
 const keepStuck = (): void => void writeWhole(stickyFile(), JSON.stringify(stuck)).catch(() => undefined)
@@ -1692,8 +1696,8 @@ function dragGuides(places: (card: Box) => Box[], reach: Reach = { snap: SNAP, l
 const insetOf = (_key?: string): Inset => ({ left: 20, top: 20, right: 20, bottom: 20 })
 /** The cards on the screen now that a dragged sticky or quick capture lines up with: every sticky up, and the box when it is out; never `but`. */
 function stickyCards(but?: BrowserWindow): ReturnType<typeof cardOf>[] {
-  // A pill in the stack, or a card opened out of one, is no card to line up with.
-  const cards = [...stickies].filter(([key, one]) => one !== but && !one.isDestroyed() && one.isVisible() && stickyUp(key) && !peeking.has(key) && !fromPill.has(key)).map(([key, one]) => cardOf(one.getBounds(), insetOf(key)))
+  // A card folded into its ring is no card to line up with.
+  const cards = [...stickies].filter(([key, one]) => one !== but && !one.isDestroyed() && one.isVisible() && stickyUp(key) && !peeking.has(key)).map(([key, one]) => cardOf(one.getBounds(), insetOf(key)))
   if (prompt && prompt !== but && !prompt.isDestroyed() && prompt.isVisible()) cards.push(prompt.getBounds())
   return cards
 }
@@ -1859,10 +1863,13 @@ function afterHome(go: () => void): void {
 /** When each sticky came on screen, beside the main window's own times, for a probe (qa/stickies-after-home.mjs). */
 const stickyTimes: number[] = []
 ;(globalThis as { haligtreeStickyTimes?: number[] }).haligtreeStickyTimes = stickyTimes
-/** Where a sticky on its way comes in from, when not from just above its place (the stack's “+”). */
+/** Where a sticky on its way comes in from, when not from just above its place (the notch). */
 const arriveFrom = new Map<string, Electron.Point>()
 function arriveSticky(win: BrowserWindow): void {
-  if (win.isDestroyed() || win.isVisible()) return
+  if (win.isDestroyed()) return
+  // Folded, it is its ring in the notch: that comes in, never its window.
+  if (peeking.has(keyOfSticky(win) ?? '')) return tellNotch()
+  if (win.isVisible()) return
   stickyTimes.push(Math.round(performance.now()))
   // Its guides ready before it can be carried (guides.ts).
   readyGuides()
@@ -1871,9 +1878,9 @@ function arriveSticky(win: BrowserWindow): void {
   const go = (): void => {
     // Put away while it waited its turn (Show sticky notes unticked as they came): it stays away.
     const key = keyOfSticky(win)
-    if (win.isDestroyed() || win.isVisible() || (key && (!stickyUp(key) || stackHidden.has(key)))) return
+    if (win.isDestroyed() || win.isVisible() || (key && (!stickyUp(key) || peeking.has(key)))) return
     const rest = win.getBounds()
-    // A note made by the stack's “+” comes out of the “+”, gliding toward the screen's middle to its place.
+    // A card out of the notch (a ring pressed, the “+”) comes from there, gliding toward the screen's middle to its place.
     const from = arriveFrom.get(key ?? '')
     arriveFrom.delete(key ?? '')
     const start = from ?? { x: rest.x, y: rest.y - drop }
@@ -1936,8 +1943,8 @@ function takeDownSticky(win: BrowserWindow | null, title: string): void {
   if (!win || !key) return
   const [type, ...rest] = key.split(':')
   const id = rest.join(':')
-  // Taken down as a pill (or a card open out of one), it is kept as that pill, with its card's own place.
-  const ownPlace = peeking.get(key) ?? openedAt.get(key)
+  // Taken down folded, it is kept folded, with its card's own place.
+  const ownPlace = peeking.get(key)
   takenDown = { type, id, bounds: ownPlace ? cardOf(ownPlace, insetOf(key)) : cardFrame(key, win), tint: stuckAs(key)?.tint, asked: stuckAs(key)?.asked, pill: stuckAs(key)?.pill, title, until: Date.now() + TAKEN_FOR }
   // A goal's card that its goal's “Goal on screen” put up stays down once taken down: the goal's setting goes to off,
   // so its page says what is true (“The menu bar and Home still show it”). Left as it was, the next look at the
@@ -1987,11 +1994,11 @@ const stickiesOut = (): number => [...stickies].filter(([key, win]) => !win.isDe
 let toldOut = -1
 let toldSeen = false
 /** Whether any sticky is on the screen this moment, whatever the setting says: what "Show sticky notes" ticks. */
-const stickiesSeen = (): boolean => [...stickies.values()].some((win) => !win.isDestroyed() && win.isVisible())
+const stickiesSeen = (): boolean => [...stickies].some(([key, win]) => !win.isDestroyed() && (win.isVisible() || (peeking.has(key) && stickyUp(key))))
 /** "Show sticky notes" ticked: one is on the screen, or they are meant to be and nothing (safe mode) keeps them in. */
 const stickiesTicked = (): boolean => stickiesSeen() || (stickyPrefs().shown && !gate().blackout)
 /** The menus' fold: every open card folded into its pill, or the ones it folded opened again; nothing when there is neither. */
-const foldWay = (): 'fold' | 'open' | null => (openCards().length || grownOut().length ? 'fold' : foldedByKey.some((key) => stuckAs(key)?.pill) ? 'open' : null)
+const foldWay = (): 'fold' | 'open' | null => (openCards().length || notchOpen ? 'fold' : foldedByKey.some((key) => stuckAs(key)?.pill) ? 'open' : null)
 const tuckItems = (): Electron.MenuItemConstructorOptions[] => tuckLines().map(({ label, run }) => ({ label, accelerator: chordFor(FOLD_KEY), registerAccelerator: false, click: run }))
 /** The fold's key, from anywhere (the owner, 16 Dec: "why isnt there a shortcut button to fold"): shown on its line in both menus. */
 const FOLD_KEY = '⌃⌥⌘F'
@@ -2031,15 +2038,15 @@ function applyStickies(atOnce = false): void {
     // Away for a meeting or quiet hours, it keeps the shape it has (a pill stays a pill, its page still drawn as one),
     // so it is back exactly as it was, with nothing to draw again in front of you.
     if (!up && away) continue
-    // Its pill in the stack or its whole card, as it is and as the clock says, before it comes in: it arrives as what it is.
+    // Its ring in the notch or its whole card, as it is and as the clock says, before it comes in: it arrives as what it is.
     shapeCard(key, win, false)
   }
-  // The pills in their one stack, once for them all, before any comes in: one past the stack's end waits in its last pill.
-  layStack()
+  // The folded ones' rings, once for them all.
+  tellNotch()
   // Coming out, each fades in and settles, one after another.
   for (const [key, win] of stickies) {
     // One still drawing comes in by itself once it has (see stick): never shown empty.
-    if (win.isDestroyed() || !stickyUp(key) || !stickyReady.has(win) || stackHidden.has(key)) continue
+    if (win.isDestroyed() || !stickyUp(key) || !stickyReady.has(win) || peeking.has(key)) continue
     if (atOnce) void (win.isVisible() || (win.setOpacity(1), win.showInactive()))
     else arriveSticky(win)
   }
@@ -2107,6 +2114,38 @@ const awayItems = (): Electron.MenuItemConstructorOptions[] =>
     : [{ label: deskWhy === 'meeting' ? 'Shown anyway for this meeting' : 'Shown anyway for these quiet hours', enabled: false }, { label: 'Hide them again', click: () => showAnyway(false) }]
 
 
+/** What every window that lives on the desk is made as: a sticky's, and the notch's. */
+const DESK_WINDOW: Electron.BrowserWindowConstructorOptions = {
+  // See-through: what it holds is drawn by its page, with clear room round it.
+  backgroundColor: '#00000000',
+  transparent: true,
+  frame: false,
+  hasShadow: false,
+  // Named for AeroSpace's floating rule, and with no close button and on every Space, like the box: such a window is
+  // never tiled at all. Its own menu takes it down; quitting makes it closable first.
+  title: APP_NAME,
+  closable: false,
+  // A panel, like the box: over a full-screen app too, and written in without bringing Haligtree, and its main window, to the front.
+  type: 'panel',
+  // Not resizable either: a resizable window keeps its zoom button in the style mask, and while any window button is left
+  // AeroSpace counts it as a real window, files it under one workspace and hides it on the others.
+  resizable: false,
+  minimizable: false,
+  maximizable: false,
+  fullscreenable: false,
+  skipTaskbar: true,
+  show: false,
+  webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false }
+}
+/** Over other apps, on every Space, kept where it is when the desktop is shown, seen in recordings as its switch says, its clear room letting clicks through. */
+function onDesk(win: BrowserWindow): void {
+  win.setAlwaysOnTop(true, 'floating')
+  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
+  // Kept on the screen when the desktop is shown, as the focus pill is (native/glass.mm, `stationary`).
+  stationary(win)
+  shield(win)
+  passThrough(win, true)
+}
 function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangle): void {
   // A run that handed off to another book never puts a sticky up again: they belong to the book it left.
   if (on && handedOff()) return
@@ -2119,6 +2158,7 @@ function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangl
     keepStuck()
     // It peels off rather than vanishing; already gone from the list, so stuck again mid-peel makes a new one.
     stickies.delete(key)
+    forgetRing(key)
     if (open && !open.isDestroyed()) peelSticky(open)
     return
   }
@@ -2151,58 +2191,30 @@ function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangl
     : freeSpot(workArea, size.width, size.height, insetOf(key))
   const win = new BrowserWindow({
     ...place,
-    // See-through: the paper card is drawn by the page, with clear room round it.
-    backgroundColor: '#00000000',
     // 6 points either side of its limits, for the corner grip's give (see sticky:resize).
     minWidth: 214,
     minHeight: 124,
     maxWidth: 486,
     maxHeight: 526,
-    // Named for AeroSpace's floating rule, and with no close button and on
-    // every Space, like the box: such a window is never tiled at all. Its own
-    // X takes it down; quitting makes it closable first.
-    title: APP_NAME,
-    // A panel, like the box: over a full-screen app too, and written in
-    // without bringing Haligtree, and its main window, to the front.
-    type: 'panel',
-    closable: false,
-    // Not resizable either: a resizable window keeps its zoom button in the
-    // style mask, and while any window button is left AeroSpace counts it as
-    // a real window, files it under one workspace and hides it on the others.
-    resizable: false,
-    frame: false,
-    transparent: true,
-    minimizable: false,
-    maximizable: false,
-    fullscreenable: false,
-    skipTaskbar: true,
-    hasShadow: false,
-    show: false,
-    webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false }
+    ...DESK_WINDOW
   })
   // Its place said again once made: the same, but a QA run's parked window keeps it as its own (HALIGTREE_QA_VIRTUAL).
   if (process.env.HALIGTREE_QA_VIRTUAL) win.setBounds(place)
-  win.setAlwaysOnTop(true, 'floating')
-  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
-  // Kept on the screen when the desktop is shown, as the focus pill is (native/glass.mm, `stationary`).
-  stationary(win)
-  shield(win)
-  // Paper's clear room round the card lets clicks through until the pointer is over the card.
-  passThrough(win, true)
+  onDesk(win)
   // The desktop picture, blurred, behind its paper (frost.ts).
   frostWindow(win, () => stickyUp(key))
   // Shown once its page has drawn what it holds (sticky:ready, a blank card was seen first) and the main window, if it
   // is opening, has painted: the desk comes in first, the cards are dealt onto it. Never later than PATIENCE.
   let painted = false
   let filled = false
-  const arrive = (): void => void (painted && filled && (stickyReady.add(win), stickyUp(key)) && afterHome(() => (shapeCard(key, win), stackHidden.has(key) || arriveSticky(win))))
+  const arrive = (): void => void (painted && filled && (stickyReady.add(win), stickyUp(key)) && afterHome(() => (shapeCard(key, win), arriveSticky(win))))
   win.once('ready-to-show', () => ((painted = true), arrive()))
   readyWaits.set(win.webContents.id, () => ((filled = true), arrive()))
   setTimeout(() => ((filled = true), (painted = true), arrive()), PATIENCE)
   // Where you leave it is where it comes back.
   const remember = (): void => {
-    // A pill, the window is at the edge: the card's own place is kept as it was.
-    if (peeking.has(key) || openedAt.has(key)) return
+    // Folded, its window is away: the card's own place is kept as it was.
+    if (peeking.has(key)) return
     const one = stuck.find((each) => `${each.type}:${each.id}` === key)
     if (one && !win.isDestroyed()) one.bounds = cardFrame(key, win)
     keepStuck()
@@ -2219,10 +2231,6 @@ function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangl
   handDrags.set(win, {
     grab: (at) => {
       if (hold || win.isDestroyed()) return
-      // A pill picked up carries the whole stack.
-      if (peeking.has(key)) return carryStack.grab(key, at)
-      // Opened out of its pill and picked up: it is pinned first, the card alone in its window, and carried from there.
-      if (fromPill.has(key)) pinCard(key, win)
       rise = unlift.get(win)?.() ?? 0
       if (!held.has(win)) (held.add(win), win.webContents.send('sticky:held', true))
       hold = { from: win.getBounds(), start: at }
@@ -2230,7 +2238,6 @@ function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangl
       drag.from(cardOf({ ...hold.from, y: hold.from.y + rise }, insetOf(key)))
     },
     carry: (now) => {
-      if (stackHold) return carryStack.carry(now)
       if (!hold || !drag || win.isDestroyed()) return
       const { from, start } = hold
       const want = { ...from, x: from.x + now.x - start.x, y: from.y + now.y - start.y }
@@ -2244,7 +2251,6 @@ function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangl
       if (at.x !== to.x || at.y !== to.y) (placed.set(win, to), win.setPosition(to.x, to.y))
     },
     letGo: () => {
-      if (stackHold) return carryStack.letGo()
       if (!hold) return
       hold = null
       placed.delete(win)
@@ -2308,26 +2314,21 @@ function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangl
     const risen = rise
     rise = 0
     if (ours(win)) return
-    // Put down by hand, a card opened out of its tab rests where it was put.
-    openedAt.delete(key)
     const real = win.getBounds()
     const now = { ...real, y: real.y + risen }
     const inset = insetOf(key)
-    const area = screen.getDisplayMatching(now).workArea
+    const area = besideNotch(screen.getDisplayMatching(now).workArea, cardOf(now, inset))
     const inView = cardInView(now, inset, area)
     // On the line the drag drew it on; put down by anything else (a move with no drag, off a Mac), onto one within reach.
     const pulled = carried ? carried.rest(cardOf(inView, inset), area) : lineUp(cardOf(inView, inset), others(), area, {}, CARRIED)
     const { x, y } = cardInView({ ...now, x: pulled.x - inset.left, y: pulled.y - inset.top }, inset, area)
     if (x !== real.x || y !== real.y) moveStickies([[key, win, { x, y }]], false)
     else remember()
-    // Put down in the stack's column, or taken out of it: the stack stands clear of it again.
-    layStack()
   }
   win.on('resized', remember)
   // Its right-click menu, drawn by Haligtree (popup-menu.ts): the writing's own Cut, Copy and Paste where
   // you can write, then this sticky's own lines, its paper's colour, and the whole desk under "All stickies".
-  const ownMenu = (params: OwnMenuAsk): void => {
-    if (win.isDestroyed()) return
+  const ownLines = (params: OwnMenuAsk): PopupLine[] => {
     const page = win.webContents
     // The edit runs in the sticky, its keys handed back first.
     const edit = (what: 'cut' | 'copy' | 'paste') => (): void => void (win.isDestroyed() || page[what]())
@@ -2343,8 +2344,8 @@ function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangl
     const kind = type === 'capture' || type === 'nugget' ? (database().prepare(`select kind from ${type === 'capture' ? 'captures' : 'nuggets'} where id = ?`).get(id) as { kind?: string } | undefined)?.kind : undefined
     const own: PopupLine[] = [
       { heading: stickyKindWord(type, kind) },
-      // A pill's menu is its card's, and the way to keep the card open.
-      ...(peeking.has(key) || fromPill.has(key) ? [{ label: 'Keep open', run: () => pinCard(key, win) }] : []),
+      // Its ring's menu is its card's, and the way to keep the card open.
+      ...(peeking.has(key) ? [{ label: 'Keep open', run: () => pinCard(key, win) }] : []),
       { label: `Open in ${APP_NAME}`, run: () => page.send('sticky:do', 'open') },
       { label: 'Take it down', keys: '⌘W', run: () => page.send('sticky:do', 'down') },
       // A note's own end, as its foot has them: kept out of sight (into the Archive), or into the Bin; each says so on the card with “Bring it back”.
@@ -2366,18 +2367,24 @@ function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangl
     ]
     // Every sticky's lines in the menu itself: two or three lines folded behind "All stickies" were a step for nothing (10 Nov).
     const groups = [writing, own, colours, all].filter((group) => group.length)
-    const lines = groups.flatMap((group, n): PopupLine[] => (n ? [{ separator: true }, ...group] : group))
+    return groups.flatMap((group, n): PopupLine[] => (n ? [{ separator: true }, ...group] : group))
+  }
+  const ownMenu = (params: OwnMenuAsk): void => {
+    if (win.isDestroyed()) return
+    const lines = ownLines(params)
     const at = win.getBounds()
     void popupMenu(win, { x: at.x + params.x, y: at.y + params.y }, lines, load).then((path) => path && lineAt(lines, path)?.())
   }
   win.webContents.on('context-menu', (_event, params) => ownMenu(params))
   ownMenus.set(win.webContents, ownMenu)
+  stickyLines.set(win, ownLines)
   // Closed any way but quitting is taken down, so it stays down after a restart.
   // One peeling off after it was taken down is already gone from the lists.
   win.on('closed', () => {
     if (stickies.get(key) !== win) return
     stickies.delete(key)
     if (quitting) return
+    forgetRing(key)
     stuck = stuck.filter((one) => `${one.type}:${one.id}` !== key)
     keepStuck()
     if (type === 'goal') changed({ kind: 'item', id })
@@ -2385,7 +2392,7 @@ function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangl
   stickies.set(key, win)
   for (const event of ['show', 'hide', 'closed'] as const) win.on(event as 'show', tellStickiesOut)
   tellStickiesOut()
-  // A new note starts open, pinned where it lands; Today and a goal's card start as pills in the stack.
+  // A new note starts open, pinned where it lands; Today and a goal's card start as rings in the notch.
   if (!stuck.some((one) => `${one.type}:${one.id}` === key)) stuck.push({ type, id, bounds: cardOf(place, insetOf(key)), touched: Date.now(), ...(!handStuck.delete(key) && (pillWish.get(key) ?? (type === 'today' || fixed)) ? { pill: true } : {}) })
   keepStuck()
   guard(win)
@@ -2439,6 +2446,7 @@ async function restoreStickies(): Promise<void> {
     // None yet.
   }
   stickiesRestored = true
+  tellNotch()
 }
 
 /**
@@ -2453,11 +2461,12 @@ function safeWindows(on: boolean): void {
     if (on) {
       win.hide()
       if (url.includes('note=')) win.setTitle('Note')
-    } else if ((win !== focusPill || (focusWanted && focusBubbleShown() && !isWelcoming())) && (!url.includes('view=sticky') || [...stickies].some(([key, one]) => one === win && stickyUp(key) && !stackHidden.has(key)))) {
+    } else if ((win !== focusPill || (focusWanted && focusBubbleShown() && !isWelcoming())) && (!url.includes('view=sticky') || [...stickies].some(([key, one]) => one === win && stickyUp(key) && !peeking.has(key)))) {
       win.setTitle(win.webContents.getTitle())
       win.showInactive()
     }
   }
+  tellNotch()
 }
 
 /**
@@ -2628,7 +2637,7 @@ function followWorkspace(): void {
     const here = await aerospace('list-workspaces', '--focused')
     if (!here) return
     // Each sticky, and each small window, by AeroSpace's own name for its window: the Mac's window number.
-    const ours = new Set([...[...stickies].filter(([key, one]) => !one.isDestroyed() && stickyUp(key)).map(([, one]) => one), ...BrowserWindow.getAllWindows().filter((one) => isSmall(one) && one.isVisible())].map((one) => one.getMediaSourceId().split(':')[1]))
+    const ours = new Set([...[...stickies].filter(([key, one]) => !one.isDestroyed() && stickyUp(key)).map(([, one]) => one), ...(notch && !notch.isDestroyed() ? [notch] : []), ...BrowserWindow.getAllWindows().filter((one) => isSmall(one) && one.isVisible())].map((one) => one.getMediaSourceId().split(':')[1]))
     const rows = await aerospace('list-windows', '--all', '--format', '%{window-id}|%{app-pid}|%{workspace}')
     for (const [id, pid, workspace] of rows.split('\n').map((row) => row.split('|')))
       if (Number(pid) === process.pid && ours.has(id) && workspace !== here) await aerospace('move-node-to-workspace', '--window-id', id, here)
@@ -2953,7 +2962,7 @@ function stickySize(width: number, height: number, at: Electron.Rectangle): { wi
  * itself when there are too many goals for cards of their own.
  */
 /**
- * A goal's card: 300 points wide (wider only where its pill is: desk-pill.tsx lays it at the pill's width), a small
+ * A goal's card in a window of its own: 300 points wide, a small
  * widget, with the 20 points of room round it that every card's window keeps for its shadow. Tall enough for the line
  * of its share of time gone and its logs to stand by itself above “Log progress” without taking the grid's room.
  */
@@ -2963,10 +2972,9 @@ const GOALS_SIZE = { width: 340, height: 400 }
 const madeSize = (type: string): { width: number; height: number } =>
   type === 'goal' ? GOAL_SIZE : type === 'goals' ? GOALS_SIZE : type === 'today' ? { width: 280, height: 300 } : { width: 300, height: 220 }
 /**
- * A card's own paper width, the one width its pill and the card opened out of it both take (21 Nov: "make pill width
- * same as card"): a goal's card and the goals' are their design width, always; Today and a note keep the width they
- * were given (their saved place), never under a note's least (stickySize). Never read from a window, which a pill or a
- * squeezed card made narrow once and so made every pill and card after it narrow (21 Nov 23:15: "Fini / s…").
+ * A card's own paper width, the one it opens at: a goal's card and the goals' are their design width, always; Today and a note keep the width they
+ * were given (their saved place), never under a note's least (stickySize). Never read from a window, which a squeezed
+ * card made narrow once and so made every card after it narrow (21 Nov 23:15: "Fini / s…").
  */
 function cardWide(key: string): number {
   const inset = insetOf(key)
@@ -2992,7 +3000,7 @@ const tucked = new Map<string, number>()
 const beaconModes = new Map<string, 'always' | 'sometimes'>()
 /** The goals whose “Goal on screen” asks for a card of their own, as of the last look at the goals (beacons). */
 let ownCards = new Set<string>()
-/** How many goals on screen have no disc of their own (past the third): what the goals' one disc says, "+2". */
+/** How many goals on screen have no ring of their own (past the third): what the goals' one ring says, "+2". */
 let goalsPast = 0
 ipcMain.handle('goals:past', () => goalsPast)
 /** The goal cards the pointer is on: they never tuck away. */
@@ -3052,8 +3060,8 @@ function beacons(): void {
   if (fresh.length) (clearTimeout(freshWait), (freshWait = setTimeout(beacons, FRESH_MS)))
   const out = goals.filter((goal) => beaconModes.has(`goal:${goal.id}`))
   const crowded = out.length > GOAL_CARDS
-  // The nearest three have a disc each (one set to "Always" by hand before the rest); more fold into the goals' one
-  // disc, which says how many ("+2"). A disc is small, so a crowd no longer sends every goal to the shared card.
+  // The nearest three have a ring each (one set to "Always" by hand before the rest); more fold into the goals' one
+  // ring, which says how many ("+2"). A ring is small, so a crowd no longer sends every goal to the shared card.
   const asked = out.filter((goal) => goal.beacon === 'always')
   const own = new Set([...asked, ...out.filter((goal) => goal.beacon !== 'always' && !fresh.includes(goal))].slice(0, GOAL_CARDS).map((goal) => `goal:${goal.id}`))
   goalsPast = out.filter((goal) => !own.has(`goal:${goal.id}`)).length
@@ -3091,7 +3099,7 @@ function beacons(): void {
 function tuckLater(key: string): void {
   clearTimeout(tuckTimers.get(key))
   tuckTimers.set(key, setTimeout(() => {
-    if (beaconHeld.has(key) || beaconModes.get(key) !== 'sometimes') return
+    if (beaconHeld.has(key) || notchOpen === key || beaconModes.get(key) !== 'sometimes') return
     tucked.set(key, Infinity)
     applyStickies()
   }, 60_000))
@@ -3118,146 +3126,258 @@ function beaconMoment(kind: 'wake' | 'open' | 'active'): void {
 /**
  * Tuck away by the clock (goal-tuck.ts, Settings' "Tuck away"): each goal
  * card that would always be up is shown, peeking or tucked as the hour and a
- * focus session say. Peeking, it is a pill in the desk's stack, as a card
- * folded by hand is; pointed at, it opens out of the pill, and folds back once
- * the pointer has left it for half a second. A card out of sight two days peeks
- * out by itself once that day, for ten minutes, with a small wiggle: seen again,
- * never nagged.
+ * focus session say. Peeking, it is a ring in the notch, as a card folded by hand
+ * is. A card out of sight two days peeks out by itself once that day, for ten
+ * minutes, its ring drawing round once: seen again, never nagged.
  */
 const ruled = new Map<string, Rest>()
-/** The cards that are pills now, each with the place its whole card rests at. */
+/** The cards folded into their rings now, each with the place its whole card rests at: its window is away. */
 const peeking = new Map<string, Electron.Rectangle>()
 /** Peeked out by itself, till then. */
 const peekingOut = new Map<string, number>()
 /**
- * The desk's one stack: every card folded is a tab, and all of them stand in one column at the screen's edge (the
- * right to start), from STACK_TOP down: Today first, then the goals nearest first, then the notes most lately touched,
- * and under the last a “+” for a new note. At rest each is a round disc, 40 points across, standing 8 points in from
- * the edge (REST_W of the screen is all it takes) with its ring and its number; the pointer coming near, slowed
- * (goal-glance.ts comesOut), every disc grows sideways into its pill, the disc its head and its name beside it
- * (desk-pill.tsx, told by stackNear), all sharing the one edge.
- * A row is TAB_W wide (room for a pill at its widest) and TAB_H tall (the disc), TAB_GAP from the next, against the edge.
- * Its window keeps clear room on its inner side and above and below for the shadow, which lets clicks through
- * to the app behind (lib/clear-room.ts); only a slowed pointer by the discs counts as near (card-pointer.ts).
+ * The notch: one strip of frosted glass flush with the screen's edge, holding a ring for every card folded away (Today
+ * first, then the goals nearest first, then the notes most lately touched) and under them a “+” for a new note. Pointing
+ * at a ring says its name beside it; a goal pressed swells the notch itself into its card; a note or Today comes out as
+ * a card of its own beside it (notch.tsx draws all of it, notch-place.ts has the measures).
+ *
+ * One window for the whole of it, of one size for good, its middle the notch's own. Carried, only that window moves, so
+ * its rings, its glass and an open card can never trail one another; with a window to each ring, every step of a carry
+ * moved them one after another. Its folded cards' own windows stay hidden: their pages say what their rings read.
  */
-const TAB_W = 430
-const TAB_H = 40
-const TAB_GAP = 8
-const TAB_ROOM = { side: 18, top: 8, bottom: 16 }
-/** How far in from the screen's edge a disc stands (desk-pill.tsx EDGE). */
-const DISC_IN = 8
-/** What a row takes of the screen at rest, its disc and the edge beside it: open cards and new ones keep clear of it. */
-const REST_W = TAB_H + DISC_IN
-/** The “+” under the last row, a disc of its own a gap below: so how much longer the last row's window is. */
-const PLUS_H = TAB_GAP + TAB_H
-const STACK_TOP = 0.18
+let notch: BrowserWindow | null = null
+let notchReady = false
+/** The goal (or the goals together) open in the notch, by its key. */
+let notchOpen: string | null = null
+/** Its rings as last worked out, and the cards its last ring stands for past the sixth (that ring's own first). */
+let notchRings: NotchRing[] = []
+let notchMore: string[] = []
+/** An app's window fills the screen up to its edge (notch-place.ts fillsEdge): it steps into the edge until the pointer is near. */
+let notchFills = false
+/** What its page was last told, asked for again as it loads. */
+let notchSaid: NotchState | null = null
+ipcMain.handle('notch:now', () => notchSaid)
+/** What each card's ring reads, as its own page last said (useRingWords). */
+const ringWords = new Map<string, RingWords>()
+ipcMain.on('notch:words', (event, words: unknown) => {
+  const key = keyOfSticky(BrowserWindow.fromWebContents(event.sender))
+  if (!key || !words || typeof words !== 'object') return
+  ringWords.set(key, words as RingWords)
+  if (peeking.has(key)) tellNotch()
+})
+/** A sticky's right-click lines, by its window: its ring's menu is the same. */
+const stickyLines = new WeakMap<BrowserWindow, (params: OwnMenuAsk) => PopupLine[]>()
+/** The most rings the notch shows: past it, the last says how many more and lists them in the app's own menu. */
+const RINGS_MAX = 6
 /**
- * Where the stack stands: its edge, its first pill's top, and its screen. The right edge 18% down the main screen to
- * begin with; carried by any of its pills (carryStack), it stays where it was put, kept in desk-stack.json.
+ * Where the notch stands: its edge, its middle and its screen. The middle of the main screen's right edge to begin
+ * with; carried, it stays where it was put, kept in desk-notch.json.
  */
-let stackSide: 'left' | 'right' = 'right'
-let stackTop: number | null = null
-let stackDisplay: number | null = null
-let stackRead = false
-const stackFile = (): string => join(app.getPath('userData'), 'desk-stack.json')
-function readStackPlace(): void {
-  if (stackRead) return
-  stackRead = true
+let notchSide: 'left' | 'right' = 'right'
+let notchAt: number | null = null
+let notchDisplay: number | null = null
+let notchRead = false
+const notchFile = (): string => join(app.getPath('userData'), 'desk-notch.json')
+function readNotchPlace(): void {
+  if (notchRead) return
+  notchRead = true
   try {
-    const read = JSON.parse(readFileSync(stackFile(), 'utf8')) as { side?: string; top?: number; display?: number }
-    if (read.side === 'left' || read.side === 'right') stackSide = read.side
-    if (typeof read.top === 'number') stackTop = read.top
-    if (typeof read.display === 'number') stackDisplay = read.display
+    const read = JSON.parse(readFileSync(notchFile(), 'utf8')) as { side?: string; middle?: number; display?: number }
+    if (read.side === 'left' || read.side === 'right') notchSide = read.side
+    if (typeof read.middle === 'number') notchAt = read.middle
+    if (typeof read.display === 'number') notchDisplay = read.display
   } catch {
     // Never carried: where it begins.
   }
 }
-/**
- * The stack carried by one of its pills, kept by the pill's grab point: up and down its edge, or to the other edge,
- * on the screen the pill is carried onto. Where the pill would be under the pointer decides, never the pointer alone.
- */
-let stackHold: { start: Point; top: number; pill: Electron.Rectangle } | null = null
-const carryStack = {
-  grab: (key: string, at: Point): void => {
-    const { at: places } = stackPlaces()
-    const first = [...places.values()][0]
-    const pill = places.get(key)
-    if (first && pill) stackHold = { start: at, top: first.y, pill }
+/** The screen the notch stands on, and its middle there. */
+function notchPlace(): { area: Electron.Rectangle; display: number; middle: number } {
+  readNotchPlace()
+  const display = screen.getAllDisplays().find((one) => one.id === notchDisplay) ?? screen.getPrimaryDisplay()
+  return { area: display.workArea, display: display.id, middle: notchMiddle(notchAt, notchRings.length, display.workArea) }
+}
+/** Whether the notch is up: with any ring, or with the stickies shown at all (its “+” alone), never over the welcome. */
+const notchUp = (): boolean => {
+  const { blackout, away } = gate()
+  return !handedOff() && !blackout && (notchRings.length > 0 || (stickiesRestored && stickyPrefs().shown && !deskAway(away, shownAnyway()) && !isWelcoming()))
+}
+/** A screen's room for cards, without the notch's strip while it stands there; `card`: only where that card is level with it. */
+function besideNotch(area: Electron.Rectangle, card?: Electron.Rectangle): Electron.Rectangle {
+  if (!notchUp()) return area
+  const { area: its, middle } = notchPlace()
+  if (its.x !== area.x || its.y !== area.y) return area
+  const half = notchTall(notchRings.length) / 2 + NOTCH.flare
+  if (card && (card.y > middle + half || card.y + card.height < middle - half)) return area
+  return { ...area, x: area.x + (notchSide === 'left' ? NOTCH.wide : 0), width: area.width - NOTCH.wide }
+}
+/** The notch's window faded in where it stands: as it first comes, and come over to the screen's other edge. */
+function fadeNotch(): void {
+  const win = notch
+  if (!win || win.isDestroyed()) return
+  win.setOpacity(0)
+  // Clear for the first few frames, while its page draws itself for the edge it is on now.
+  tween(stillness() ? 60 : 240, (t) => void (!win.isDestroyed() && win.setOpacity(stillness() ? (t < 1 ? 0 : 1) : outCubic(Math.max(0, (t - 0.25) / 0.75)))))
+}
+/** The notch's window in its place, and its page told what it holds; nothing is asked of the book, so a carry runs at the hand's pace. */
+function placeNotch(): void {
+  if (!notchUp()) return void (notch && !notch.isDestroyed() && notch.hide())
+  const { area, middle } = notchPlace()
+  const { width, height } = NOTCH_WINDOW
+  const box = { x: notchSide === 'right' ? area.x + area.width - width : area.x, y: middle - height / 2, width, height }
+  const win = notch && !notch.isDestroyed() ? notch : (notch = makeNotch(box))
+  const now: NotchState = { side: notchSide, rings: notchRings, open: notchOpen, room: notchOpen ? [area.y - box.y, area.y + area.height - box.y] : null, fills: notchFills }
+  if (notchSaid && notchSaid.side !== now.side) fadeNotch()
+  if (JSON.stringify(now) !== JSON.stringify(notchSaid)) {
+    notchSaid = now
+    win.webContents.send('notch', now)
+  }
+  const at = win.getBounds()
+  if (at.x !== box.x || at.y !== box.y) win.setBounds(box)
+  if (notchReady && !win.isVisible()) (fadeNotch(), win.showInactive())
+}
+/** The notch's rings worked out again from the cards folded now, and the notch laid for them. */
+function tellNotch(): void {
+  const all = stackKeys().filter((key) => ringWords.has(key))
+  notchMore = all.length > RINGS_MAX ? all.slice(RINGS_MAX - 1) : []
+  notchRings = all.slice(0, RINGS_MAX).map((key): NotchRing => {
+    const tint = tintOf(key)
+    return {
+      key,
+      words: { ...ringWords.get(key)!, ...(tint ? { dot: tintDot(tint) } : {}) },
+      ...(key === notchMore[0] ? { more: notchMore.length } : {}),
+      ...((peekingOut.get(key) ?? 0) > Date.now() ? { nudge: true } : {})
+    }
+  })
+  // Its goal ended, taken down, or past the sixth: the notch closes.
+  if (notchOpen && !notchRings.some((one) => one.key === notchOpen && !one.more)) notchOpen = null
+  placeNotch()
+}
+/** A card taken down or closed: its ring goes with it. */
+function forgetRing(key: string): void {
+  peeking.delete(key)
+  ringWords.delete(key)
+  tellNotch()
+}
+function makeNotch(box: Electron.Rectangle): BrowserWindow {
+  // Larger than the screen allowed: carried to the screen's end, its clear room hangs past it, and the Mac leaves it there.
+  const win = new BrowserWindow({ ...DESK_WINDOW, ...box, enableLargerThanScreen: true })
+  win.setBounds(box)
+  onDesk(win)
+  handDrags.set(win, carryNotch)
+  // A click anywhere else closes the goal open in it: heard as the window losing the keys, never while a menu of its own took them.
+  win.on('blur', () => menuOpenFor(win) || openInNotch(null))
+  win.on('closed', () => notch === win && ((notch = null), (notchReady = false), (notchSaid = null)))
+  // Shown once its page has drawn it, after the main window if that is on its way.
+  const ready = (): void => afterHome(() => notch === win && !notchReady && ((notchReady = true), placeNotch()))
+  readyWaits.set(win.webContents.id, ready)
+  setTimeout(ready, PATIENCE)
+  guard(win)
+  load(win, '?view=notch')
+  return win
+}
+/** The notch carried: up and down its edge, or over to the other edge, on the screen the pointer is on. */
+let notchHold: { start: Point; middle: number } | null = null
+const carryNotch: Carry = {
+  grab: (at) => void (notchHold = { start: at, middle: notchPlace().middle }),
+  carry: (now) => {
+    if (!notchHold) return
+    const display = screen.getDisplayNearestPoint(now)
+    notchDisplay = display.id
+    notchSide = now.x < display.workArea.x + display.workArea.width / 2 ? 'left' : 'right'
+    notchAt = notchHold.middle + now.y - notchHold.start.y
+    placeNotch()
   },
-  carry: (now: Point): void => {
-    if (!stackHold) return
-    const { start, top, pill } = stackHold
-    const centre = { x: Math.round(pill.x + pill.width / 2 + now.x - start.x), y: Math.round(pill.y + pill.height / 2 + now.y - start.y) }
-    const display = screen.getDisplayNearestPoint(centre)
-    stackDisplay = display.id
-    stackSide = centre.x < display.workArea.x + display.workArea.width / 2 ? 'left' : 'right'
-    stackTop = top + now.y - start.y
-    layStack()
-  },
-  letGo: (): void => {
-    if (!stackHold) return
-    stackHold = null
-    // Kept where the stack stands now, its top as laid (held inside the screen).
-    const first = [...stackPlaces().at.values()][0]
-    if (first) stackTop = first.y
-    void writeWhole(stackFile(), JSON.stringify({ side: stackSide, top: stackTop, display: stackDisplay })).catch(() => undefined)
+  letGo: () => {
+    if (!notchHold) return
+    notchHold = null
+    // Kept where it stands now (held inside the screen).
+    const { middle, display } = notchPlace()
+    notchAt = middle
+    void writeWhole(notchFile(), JSON.stringify({ side: notchSide, middle, display })).catch(() => undefined)
   }
 }
-/**
- * Each pill's width: its card's own (cardWide), the one number the pill, its window in the stack, the card it opens
- * into and its page all read, so the pill grows wider to its card and opening it grows only downward.
- */
-const pillWide = cardWide
-/**
- * Cards opened out of their pill by the pointer, not pinned: each keeps its place in the stack while it is open, and
- * the window that grew out of the pill holds the card beside the stack and the pill's own column.
- */
-const fromPill = new Map<string, Electron.Rectangle>()
-type Peek = { side: 'left' | 'right'; nudge: boolean; width: number; opened?: { pill: Electron.Rectangle; card: Electron.Rectangle; size: { width: number; height: number } } }
-/** What each pill was last told it is, asked for again by its page as it loads (a reload, or told before it listened). */
-const peekSaid = new Map<string, Peek>()
-ipcMain.handle('beacon:peek:now', (event) => {
-  const key = keyOfSticky(BrowserWindow.fromWebContents(event.sender))
-  return key ? (peekSaid.get(key) ?? null) : null
+/** A goal's card open in the notch, another in its place, or none: it stays its ring's own until it is folded. */
+function openInNotch(key: string | null): void {
+  if (notchOpen === key) return
+  const was = notchOpen
+  notchOpen = key
+  placeNotch()
+  // One out now and then, let go: it tucks a minute later, as when the pointer leaves it.
+  if (was && beaconModes.get(was) === 'sometimes') tuckLater(was)
+  updateTray()
+}
+/** A ring pressed (null: the open card folded): a goal opens in the notch or folds, a note or Today comes out, and the last past six lists the rest. */
+ipcMain.on('notch:press', (event, key: unknown, x: unknown, y: unknown) => {
+  if (BrowserWindow.fromWebContents(event.sender) !== notch || !notch) return
+  if (typeof key !== 'string') return openInNotch(null)
+  const win = stickies.get(key)
+  if (!win || win.isDestroyed()) return
+  if (key !== notchMore[0]) return key.startsWith('goal') ? openInNotch(notchOpen === key ? null : key) : pinCard(key, win)
+  const goals = new Map(openGoals().map((goal) => [`goal:${goal.id}`, goal.title] as [string, string]))
+  const lines: PopupLine[] = notchMore.flatMap((one) => {
+    const card = stickies.get(one)
+    if (!card || card.isDestroyed()) return []
+    const name = one === 'today:today' ? 'Today' : one.startsWith('goals:') ? 'Goals' : goals.get(one) || card.webContents.getTitle() || 'A sticky note'
+    return [{ label: `Open “${cut(name, 40)}”`, run: () => pinCard(one, card) }]
+  })
+  notchMenu(lines, x, y)
 })
-/** Whether a card is a pill now: folded (its “–”, the menu bar's fold, or made as one), or peeking by the clock's “Tuck away”. */
+/** A ring right-clicked: its card's own menu. */
+ipcMain.on('notch:menu', (_event, key: unknown, x: unknown, y: unknown) => {
+  const win = stickies.get(String(key))
+  const lines = win && !win.isDestroyed() ? stickyLines.get(win)?.({ x: 0, y: 0, isEditable: false, selectionText: '', editFlags: { canCut: false, canCopy: false, canPaste: false } }) : undefined
+  if (lines) notchMenu(lines, x, y)
+})
+function notchMenu(lines: PopupLine[], x: unknown, y: unknown): void {
+  if (!notch || notch.isDestroyed()) return
+  const at = notch.getBounds()
+  void popupMenu(notch, { x: at.x + (Number(x) || 0), y: at.y + (Number(y) || 0) }, lines, load).then((path) => path && lineAt(lines, path)?.())
+}
+/**
+ * The “+”: a new empty note, stuck on the desktop open and ready to write in, as a note stuck by hand is. It comes out
+ * of the “+” and glides toward the screen's middle, level with the “+”, to a place clear of the notch.
+ */
+ipcMain.on('notch:new-note', () => {
+  const id = blankNote()
+  const key = `capture:${id}`
+  const { area, middle } = notchPlace()
+  const size = madeSize('capture')
+  // The card's own frame, without the clear room a paper card's window keeps round it (insetOf).
+  const room = 20
+  const plusY = middle + notchTall(notchRings.length) / 2 - NOTCH.pad - NOTCH.ring
+  const y = Math.round(Math.max(area.y, Math.min(plusY - size.height / 3, area.y + area.height - size.height)))
+  const x = Math.round(area.x + area.width * (notchSide === 'right' ? 0.62 : 0.38) - size.width / 2)
+  arriveFrom.set(key, { x: notchSide === 'right' ? area.x + area.width - size.width : area.x, y: Math.round(plusY - size.height / 2) })
+  byHand(key)
+  handStuck.add(key)
+  stick('capture', id, true, { x: x + room, y: y + room, width: size.width - 2 * room, height: size.height - 2 * room })
+  handStuck.delete(key)
+})
+/**
+ * Mac only: whether an app fills the screen beside the notch (glass.ts windowsNow), looked at while the notch is up. The
+ * Mac tells no app that another's window grew, so it is asked: a list of places, about a millisecond. A test run never
+ * reads the owner's windows: a probe says it (haligtreeFills).
+ */
+let fillsForced = false
+;(globalThis as { haligtreeFills?: (on: boolean) => void }).haligtreeFills = (on) => void (fillsForced = on)
+setInterval(() => {
+  if (!notch || notch.isDestroyed() || !notch.isVisible() || notchHold) return
+  const fills = process.env.HALIGTREE_QA_AWAY ? fillsForced : fillsEdge(windowsNow(), notchPlace().area, notchSide)
+  if (fills !== notchFills) ((notchFills = fills), placeNotch())
+}, 700).unref?.()
+/** Whether a card is its ring now: folded (its “–”, the menu bar's fold, or made as one), or peeking by the clock's “Tuck away”. */
 const pillWanted = (key: string): boolean => stuckAs(key)?.pill === true || ruled.get(key) === 'peek'
 /** The open cards on the desk: what the menu bar's fold folds. */
 const openCards = (): string[] => [...stickies].filter(([key, win]) => !win.isDestroyed() && stickyUp(key) && !pillWanted(key)).map(([key]) => key)
-/**
- * Goals grown out of their circles by a click (openCard). Each is still its circle's own, kept as folded, so the fold
- * passed it over: Today's circle took the top of the stack, every other moved down a place with the goal's card still
- * open over its old one, and the next press opened Today again (the owner, 16 Dec: "clicking the fold option of the
- * sticky is moving things to different locations or glitching the goal open and shut").
- */
-const grownOut = (): string[] => [...openedByHand].filter((key) => stickies.get(key)?.isDestroyed() === false && stickyUp(key))
-/** What waits for those goals to be back in their circles: the stack never moves under one still folding. */
-let onceFolded: (() => void)[] = []
-const goalFolded = (): void => {
-  if (grownOut().length) return
-  const next = onceFolded
-  onceFolded = []
-  for (const run of next) run()
-}
-/** Every goal grown out folded back, drawn by its page, then `run`; at once where none is out. */
-function afterGoalsFold(run: () => void): void {
-  onceFolded.push(run)
-  for (const key of grownOut()) {
-    const win = stickies.get(key)!
-    win.webContents.send('beacon:fold', true)
-    // A page that never says (hung, or reloading) still folds, a second and a half later.
-    clearTimeout(peekWait.get(key))
-    peekWait.set(key, setTimeout(() => (win.isDestroyed() ? goalFolded() : foldBack(key, win)), 1500))
-  }
-  goalFolded()
-}
 /** What the fold last folded, opened again by the next. */
 let foldedByKey: string[] = []
 /** The menu bar's fold: every open card folded into its pill; pressed again with none open, the ones it folded open again. */
 function foldDesk(): void {
-  if (grownOut().length) return afterGoalsFold(() => openCards().length && foldDesk())
+  // A goal open in the notch folds with them: one motion, the notch closing as the rings join it.
+  const out = notchOpen !== null
+  openInNotch(null)
   const open = openCards()
-  const back = open.length ? [] : foldedByKey
+  const back = open.length || out ? [] : foldedByKey
   for (const key of open) {
     const one = stuckAs(key)
     if (one) one.pill = true
@@ -3266,16 +3386,13 @@ function foldDesk(): void {
     const one = stuckAs(key)
     if (one?.pill) delete one.pill
   }
-  foldedByKey = open
+  if (open.length || !out) foldedByKey = open
   keepStuck()
-  for (const key of [...open, ...back]) {
-    stopPeek(key)
-    beaconHeld.delete(key)
-  }
+  for (const key of [...open, ...back]) beaconHeld.delete(key)
   applyStickies()
   updateTray()
 }
-/** Each card on the desk by name, with what it is now (“folded”, a pill at the edge, or “open”); chosen, it changes. */
+/** Each card on the desk by name, with what it is now (“folded”, a ring in the notch, or “open”); chosen, it changes. */
 function deskLines(): Electron.MenuItemConstructorOptions[] {
   const cards = [...stickies].filter(([key, win]) => !win.isDestroyed() && stickyUp(key))
   if (!cards.length) return []
@@ -3286,9 +3403,9 @@ function deskLines(): Electron.MenuItemConstructorOptions[] {
     return { label: `${cut(name, 32)}: ${folded ? 'folded' : 'open'}`, click: () => (folded ? pinCard(key, win) : foldCard(key, win)) }
   })]
 }
-/** The pills on the desk now in the stack's order, a card opened out of its pill keeping its place. */
+/** The folded cards in the notch's order: Today, the goals nearest first, the notes last touched first. */
 function stackKeys(): string[] {
-  const keys = [...stickies.keys()].filter((key) => (peeking.has(key) || fromPill.has(key)) && stickyUp(key))
+  const keys = [...stickies.keys()].filter((key) => peeking.has(key) && stickyUp(key))
   if (!keys.length) return keys
   let goals: OpenGoal[] = []
   try {
@@ -3300,148 +3417,6 @@ function stackKeys(): string[] {
   const rank = (key: string): number => (key.startsWith('today:') ? 0 : key.startsWith('goal:') ? 1 : key.startsWith('goals:') ? 2 : 3)
   const near = (key: string): number => days.get(key) ?? Infinity
   return keys.sort((a, b) => rank(a) - rank(b) || (rank(a) === 1 ? near(a) - near(b) : (stuckAs(b)?.touched ?? 0) - (stuckAs(a)?.touched ?? 0)) || a.localeCompare(b))
-}
-/** The most pills the stack shows: past it, the last says how many more and lists them in the app's own menu. */
-const STACK_MAX = 6
-/** Cards folded past the stack's last place: their windows away, listed by the last pill. */
-const stackHidden = new Set<string>()
-/** What each pill was last told about the cards it stands for past the stack's end (0: none, it is itself). */
-// What each window was last told, kept by the window itself: a pill taken down and put up again is a new window that
-// has heard nothing, and kept by its name it was never told again (the stack's last disc stood with no “+” under it).
-const moreSaid = new WeakMap<BrowserWindow, number>()
-/**
- * The screen the stack stands on, and where each of its pills goes: in its column, never past the menu bar or the
- * Dock. `more`: past STACK_MAX, the cards the last pill stands for, itself first.
- */
-function stackPlaces(): { area: Electron.Rectangle; at: Map<string, Electron.Rectangle>; more: string[] } {
-  readStackPlace()
-  const area = (screen.getAllDisplays().find((one) => one.id === stackDisplay) ?? screen.getPrimaryDisplay()).workArea
-  const all = stackKeys()
-  const more = all.length > STACK_MAX ? all.slice(STACK_MAX - 1) : []
-  const keys = all.slice(0, STACK_MAX)
-  const step = TAB_H + TAB_GAP
-  // The tabs and the “+” under them.
-  const tall = keys.length * step + PLUS_H
-  const wanted = Math.max(area.y + TAB_GAP, Math.min(stackTop ?? area.y + Math.round(area.height * STACK_TOP), area.y + area.height - TAB_GAP - tall))
-  // Never over an open card's words: the stack's band steps below any card standing in its column, where there is
-  // room; with none, it stays where it was wanted.
-  // The band the stack stands in at rest, its capsules: slid out, its cards pass over what is beside them for a moment.
-  const column = stackSide === 'right' ? { x: area.x + area.width - REST_W, right: area.x + area.width } : { x: area.x, right: area.x + REST_W }
-  const cards = [...stickies].filter(([key, win]) => !win.isDestroyed() && win.isVisible() && !peeking.has(key) && !fromPill.has(key))
-    .map(([key, win]) => cardOf(win.getBounds(), insetOf(key)))
-    .filter((one) => one.x < column.right && one.x + one.width > column.x)
-    .sort((a, b) => a.y - b.y)
-  let top = wanted
-  for (const one of cards) if (top < one.y + one.height + TAB_GAP && top + tall > one.y - TAB_GAP) top = one.y + one.height + TAB_GAP
-  if (top + tall > area.y + area.height - TAB_GAP) top = wanted
-  const at = new Map<string, Electron.Rectangle>()
-  keys.forEach((key, nth) => {
-    const x = stackSide === 'right' ? area.x + area.width - TAB_W : area.x
-    at.set(key, { x, y: top + nth * step, width: TAB_W, height: TAB_H })
-  })
-  return { area, at, more }
-}
-/**
- * The window round a tab: the tab, its clear room on the inner side (none past the screen's edge: the Mac pushes a
- * window that reaches past it back in), and under the last tab room for the “+”.
- */
-const pillWindow = (pill: Electron.Rectangle, plus = false): Electron.Rectangle =>
-  ({ x: stackSide === 'right' ? pill.x - TAB_ROOM.side : pill.x, y: pill.y - TAB_ROOM.top, width: TAB_W + TAB_ROOM.side, height: TAB_H + TAB_ROOM.top + TAB_ROOM.bottom + (plus ? PLUS_H : 0) })
-/** Which tab's window carries the “+” (the last in the stack) and on which edge the stack stands, as each was last told. */
-const plusSaid = new WeakMap<BrowserWindow, string>()
-/**
- * The pointer near the stack: a slowed pointer by the discs in any row's window (its page says so from its own
- * pointer events, main's sticky:pointer; the rule is goal-glance.ts comesOut), so every disc grows into its pill
- * together. Gone from them all, they go back a moment later (STACK_LEAVE), so a pointer crossing the gap between two
- * rows keeps them out.
- */
-/**
- * The one pill that is out: the disc the pointer came to, and no other (the owner, 16 Dec: "why do they all open";
- * all of them came out together, three pills over the work for the one reached for). As the pointer goes down the
- * stack each disc grows as it arrives and the one it left folds.
- */
-let stackNearKey: string | null = null
-let stackLeave: ReturnType<typeof setTimeout> | undefined
-const STACK_LEAVE = 200
-/** When each window last said the pointer came onto it: of two that say so at once (their rooms overlap), the later. */
-const pointerCame = new WeakMap<BrowserWindow, number>()
-let pointerComes = 0
-function tellStackNear(near: string | null): void {
-  if (stackNearKey === near) return
-  stackNearKey = near
-  for (const [key, win] of stickies) if (!win.isDestroyed() && peeking.has(key)) win.webContents.send('stack:near', key === near, 0)
-}
-function stackPointer(): void {
-  const on = [...stickies].filter(([key, win]) => !win.isDestroyed() && peeking.has(key) && pointerOn.get(win) === true)
-  clearTimeout(stackLeave)
-  if (on.length) return tellStackNear(on.reduce((a, b) => ((pointerCame.get(b[1]) ?? 0) > (pointerCame.get(a[1]) ?? 0) ? b : a))[0])
-  stackLeave = setTimeout(() => tellStackNear(null), STACK_LEAVE)
-}
-ipcMain.handle('stack:near:now', (event) => {
-  const win = BrowserWindow.fromWebContents(event.sender)
-  return !!win && stackNearKey !== null && keyOfSticky(win) === stackNearKey
-})
-/** A probe's pointer on one pill of the stack (by its key), or off them all: its windows are parked off screen, where no real pointer can reach them. */
-;(globalThis as { haligtreeStackNear?: (near: boolean, key?: string) => void }).haligtreeStackNear = (near, key) => (clearTimeout(stackLeave), tellStackNear(near && key ? key : null))
-/**
- * The stack's “+”: a new empty note, stuck on the desktop open and ready to write in, as a note stuck by hand is. It
- * comes out of the “+” and glides toward the screen's middle, level with the “+”, to a place clear of the stack.
- */
-ipcMain.on('stack:new-note', (event) => {
-  const from = BrowserWindow.fromWebContents(event.sender)
-  if (!from || from.isDestroyed()) return
-  const id = blankNote()
-  const key = `capture:${id}`
-  const { area } = stackPlaces()
-  const at = from.getBounds()
-  const size = madeSize('capture')
-  // The card's own frame, without the clear room a paper card's window keeps round it (insetOf).
-  const room = 20
-  const plusY = at.y + at.height - PLUS_H
-  const y = Math.max(area.y, Math.min(plusY - Math.round(size.height / 3), area.y + area.height - size.height))
-  const x = stackSide === 'right' ? Math.round(area.x + area.width * 0.62 - size.width / 2) : Math.round(area.x + area.width * 0.38 - size.width / 2)
-  arriveFrom.set(key, { x: stackSide === 'right' ? at.x + at.width - size.width : at.x, y: plusY - Math.round(size.height / 2) })
-  byHand(key)
-  handStuck.add(key)
-  stick('capture', id, true, { x: x + room, y: y + room, width: size.width - 2 * room, height: size.height - 2 * room })
-  handStuck.delete(key)
-})
-/** Every pill set in its place in the stack; a window already there is left alone. Past the sixth, they wait in the last. */
-function layStack(): void {
-  const { at, more } = stackPlaces()
-  const away = new Set(more.slice(1))
-  for (const key of [...stackHidden]) {
-    if (away.has(key)) continue
-    stackHidden.delete(key)
-    const win = stickies.get(key)
-    if (win && !win.isDestroyed() && stickyUp(key) && stickyReady.has(win)) win.showInactive()
-  }
-  for (const key of away) if (!stackHidden.has(key)) (stackHidden.add(key), stickies.get(key)?.hide())
-  for (const [key, win] of stickies) {
-    const count = key === more[0] ? more.length : 0
-    // One not ready yet is told as it arrives (shapeCard lays the stack again): told sooner, nothing is there to hear it.
-    if (win.isDestroyed() || !stickyReady.has(win) || (moreSaid.get(win) ?? 0) === count) continue
-    moreSaid.set(win, count)
-    win.webContents.send('pill:more', count)
-  }
-  const last = [...at.keys()].at(-1)
-  for (const [key, win] of stickies) {
-    const plus = key === last
-    const said = `${plus}:${stackSide}`
-    if (win.isDestroyed() || !stickyReady.has(win) || plusSaid.get(win) === said) continue
-    plusSaid.set(win, said)
-    win.webContents.send('pill:plus', plus, stackSide)
-  }
-  for (const [key, pill] of at) {
-    const win = stickies.get(key)
-    if (!win || win.isDestroyed() || !peeking.has(key)) continue
-    const box = pillWindow(pill, key === last)
-    const now = win.getBounds()
-    if (now.x === box.x && now.y === box.y && now.width === box.width && now.height === box.height) continue
-    madeOver(win)
-    placed.set(win, { x: box.x, y: box.y })
-    win.setBounds(box)
-  }
 }
 /** When each card was last seen whole, and the day it last peeked out by itself: kept across restarts. */
 type Seen = { last: Record<string, number>; nudged: Record<string, string> }
@@ -3481,7 +3456,6 @@ function applyRules(): void {
     if (!away && peeksOut(rest, rules, record.last[key], record.nudged[key], now, today)) {
       record.nudged[key] = today
       peekingOut.set(key, now + PEEK_OUT_MS)
-      nudging.add(key)
       told = true
     }
     if (rest === 'tuck' && (peekingOut.get(key) ?? 0) > now) rest = 'peek'
@@ -3490,283 +3464,100 @@ function applyRules(): void {
   for (const key of [...ruled.keys()]) if (!beaconModes.has(key)) (ruled.delete(key), (moved = true))
   // Seen whole now: the days out of sight start again.
   for (const [key, win] of stickies)
-    if (key.startsWith('goal:') && !win.isDestroyed() && win.isVisible() && stickyUp(key) && !peeking.has(key)) record.last[key] = now
+    if (key.startsWith('goal:') && !win.isDestroyed() && stickyUp(key) && (peeking.has(key) ? notchOpen === key : win.isVisible())) record.last[key] = now
   if (told || now - seenKept > 10 * 60_000) keepSeen()
   if (moved) applyStickies()
 }
-/** Cards peeking out by themselves this moment: told so, they wiggle as they come. */
-const nudging = new Set<string>()
-/** A card opened out of its tab, away from its own place: where that place is. */
-const openedAt = new Map<string, Electron.Rectangle>()
-/** A card opened from its tab, listening for the pointer to leave it; gone from it for half a second, it folds back. */
-const peekWatch = new Map<string, () => void>()
-/** The wait before a card the pointer has left slides back, then before it is folded even if its page never says the slide is drawn. */
-const peekWait = new Map<string, ReturnType<typeof setTimeout>>()
-const inside = (p: Electron.Point, b: Electron.Rectangle): boolean => p.x >= b.x && p.x < b.x + b.width && p.y >= b.y && p.y < b.y + b.height
-/**
- * Whether the pointer is on a sticky's window, as its page last said from its own pointer events (sticky:pointer),
- * sent only as the pointer comes and goes. A menu of the card's own open counts as on it; put away, where the pointer
- * is then is asked once, since the card's page heard nothing while the menu window was over it.
- */
-const pointerOn = new WeakMap<BrowserWindow, boolean>()
-const pointerHeard = new WeakMap<BrowserWindow, Set<() => void>>()
-const onCard = (win: BrowserWindow): boolean => menuOpenFor(win) || pointerOn.get(win) === true
-const hearPointer = (win: BrowserWindow, listen: () => void): (() => void) => {
-  const all = pointerHeard.get(win) ?? new Set()
-  pointerHeard.set(win, all.add(listen))
-  return () => void all.delete(listen)
+/** A card folded into the notch: its window fades as it slips toward it, and is put away. */
+function slipAway(key: string, win: BrowserWindow): void {
+  const away = (): void => void (!win.isDestroyed() && (peeking.has(key) && win.hide(), win.setOpacity(1)))
+  if (stillness() || !win.isVisible()) return away()
+  const from = win.getBounds()
+  const shape = reshaped.get(win)
+  moving.add(win)
+  tween(180, (t) => {
+    // Opened again on the way: whoever opened it has the window now.
+    if (win.isDestroyed() || reshaped.get(win) !== shape) return (moving.delete(win), false)
+    win.setOpacity(1 - outCubic(t))
+    const to = { x: Math.round(from.x + (notchSide === 'right' ? 40 : -40) * outCubic(t)), y: from.y }
+    placed.set(win, to)
+    win.setPosition(to.x, to.y)
+    return true
+  }, () => (moving.delete(win), away()))
 }
-const pointerSaid = (win: BrowserWindow, on: boolean): void => {
-  if (on && pointerOn.get(win) !== true) pointerCame.set(win, ++pointerComes)
-  pointerOn.set(win, on)
-  const key = keyOfSticky(win)
-  if (key && peeking.has(key)) stackPointer()
-  for (const listen of [...(pointerHeard.get(win) ?? [])]) listen()
-}
-ipcMain.on('sticky:pointer', (event, on: unknown) => {
-  const win = BrowserWindow.fromWebContents(event.sender)
-  if (win && !win.isDestroyed()) pointerSaid(win, on === true)
-})
-onMenuShut((owner) => {
-  if (!pointerHeard.get(owner)?.size) return
-  pointerSaid(owner, !process.env.HALIGTREE_QA_AWAY && inside(screen.getCursorScreenPoint(), owner.getBounds()))
-})
 /**
- * A card's window as its pill in the stack, or as its whole card, as the card is (folded or pinned), as the clock says
- * and as the pointer allows. `lay`: the stack laid again now (applyStickies lays it once for every card).
+ * A card's window put away for its ring in the notch, or its whole card, as the card is (folded or pinned) and as the
+ * clock says. `lay`: the notch told now (applyStickies tells it once for every card).
  */
 function shapeCard(key: string, win: BrowserWindow, lay = true): void {
   if (win.isDestroyed()) return
-  // Gone from the desk while its card was out (quiet hours, a meeting, a now-and-then card tucked): back, it is its disc.
-  if (!stickyUp(key)) openedByHand.delete(key)
-  const want = stickyUp(key) && pillWanted(key) && !beaconHeld.has(key) && !openedByHand.has(key)
-  if (want) {
+  if (stickyUp(key) && pillWanted(key) && !beaconHeld.has(key)) {
     if (!peeking.has(key)) {
       madeOver(win)
-      // Its whole card's place is kept while it is a pill: a card opened out of its pill keeps the one it had.
-      // Always its own width (cardWide), whatever its window was: a card squeezed once never stays squeezed.
-      const whole = openedAt.get(key) ?? win.getBounds()
+      // Its whole card's place is kept while it is folded. Always its own width (cardWide), whatever its window was: a
+      // card squeezed once never stays squeezed.
       const inset = insetOf(key)
-      peeking.set(key, { ...whole, width: cardWide(key) + inset.left + inset.right })
-      openedAt.delete(key)
-      fromPill.delete(key)
-      stopPeek(key)
-      const peek: Peek = { side: stackSide, nudge: nudging.delete(key), width: pillWide(key) }
-      peekSaid.set(key, peek)
-      win.webContents.send('beacon:peek', peek, byKey)
-      // A pill again: told whether the stack's pills are out now, as the others were while it was a card.
-      win.webContents.send('stack:near', stackNearKey === key, 0)
-      // A pill has its own lift, drawn in its page; the clear room round it lets clicks through.
-      win.setMinimumSize(1, 1)
-      // As wide as its card, plus its clear room.
-      win.setMaximumSize(4000, 4000)
+      peeking.set(key, { ...win.getBounds(), width: cardWide(key) + inset.left + inset.right })
+      slipAway(key, win)
     }
-    if (lay) layStack()
-    return
-  }
-  if (!peeking.has(key)) return
-  madeOver(win)
-  // The pill's own place in the stack, as the stack lays it (never its window read back): the card opens from it.
-  const spot = stackPlaces().at.get(key)
-  const rest = peeking.get(key)!
-  peeking.delete(key)
-  const tab = spot ?? { ...win.getBounds(), width: TAB_W, height: TAB_H }
-  const pill = pillWindow(tab)
-  if (!beaconHeld.has(key) && !openedByHand.has(key)) {
-    // Opened by your hand (pinned, the menu bar's fold) or by the clock: its whole card at its own place, at once.
+  } else {
+    const rest = peeking.get(key)
+    if (!rest) return
+    // Opened by the menu bar's fold or by the clock, or away with the desk: its whole card at its own place.
     showCard(key, win, rest)
-    if (lay) layStack()
-    return
   }
-  // Pointed at, the card opens out of its pill beside the stack, level with it, in the card's own size. The window
-  // takes in the pill's column too: the card grows out of the pill (drawn by its page), the pill stays lit in its
-  // place, and the stack does not move.
-  const { area } = stackPlaces()
-  const inset = insetOf(key)
-  // One width for both, the card's own (pillWide is cardWide): the pill was laid that wide, so the card's paper stands
-  // exactly where the pill does and grows only downward, never squeezed to a pill's width.
-  const wide = pillWide(key)
-  // The pill becomes the card, as the session pill opens out of itself: the card's edge on the stack's side and its
-  // top are the pill's own, so it grows from where the pill hangs, over the stack below it while it is out. Its top
-  // rises only if the screen's foot is nearer (and drops only under the menu bar). The window never reaches past the
-  // screen: the Mac pushed one that did back in (11 points), so the card stood short of the pill's edge.
-  // Beside the tabs, its top level with its own tab's: it comes out of the stack toward the screen's middle.
-  const top = Math.max(area.y, Math.min(tab.y - inset.top, area.y + area.height - rest.height))
-  // Beside the stack's capsules, not its rows: the tab is hidden while its card is out, so its row is empty room.
-  // A goal's card grows out of its own disc (one surface: its edge by the screen's edge and its top are the disc's),
-  // over the discs below it while it is out. A note's or Today's slides out beside the discs and stays there.
-  const grows = openedByHand.has(key)
-  const paperX = grows
-    ? (stackSide === 'right' ? tab.x + TAB_W - DISC_IN - wide : tab.x + DISC_IN)
-    : stackSide === 'right' ? tab.x + TAB_W - REST_W - TAB_GAP - wide : tab.x + REST_W + TAB_GAP
-  const card = { x: paperX - inset.left, y: top, width: wide + inset.left + inset.right, height: rest.height }
-  // The window holds the card and the pill's place both, inside the screen: the card's clear room on the stack's side
-  // is cut to what the screen allows (its page lays the card out past the window there, desk-pill.tsx), so the card's
-  // edge is still the pill's.
-  const x = Math.max(area.x, Math.min(card.x, pill.x))
-  const y = Math.min(card.y, pill.y)
-  const box = { x, y, width: Math.min(area.x + area.width, Math.max(card.x + card.width, pill.x + pill.width)) - x, height: Math.max(card.y + card.height, pill.y + pill.height) - y }
-  openedAt.set(key, rest)
-  fromPill.set(key, card)
-  const peek: Peek = { side: stackSide, nudge: false, width: wide, opened: { pill: { x: tab.x - box.x, y: tab.y - box.y, width: TAB_W, height: TAB_H }, card: { x: card.x - box.x, y: card.y - box.y, width: card.width, height: card.height }, size: { width: box.width, height: box.height } } }
-  peekSaid.set(key, peek)
-  win.webContents.send('beacon:peek', peek, byKey)
-  win.setMaximumSize(4000, 4000)
-  placed.set(win, { x: box.x, y: box.y })
-  win.setBounds(box)
-  // Over the pills below it in the stack, which it covers while it is out.
-  win.moveTop()
-  stopPeek(key)
-  // Gone from it for half a second, the card is told to fold back into its pill (one motion, drawn by its page), and
-  // made the pill again only once that is drawn (beacon:folded). The pointer back on it midway: it opens out again.
-  // Heard from the window's own pointer events as they happen, never by asking where the pointer is.
-  const heard = (): void => {
-    if (win.isDestroyed() || !fromPill.has(key) || !beaconHeld.has(key)) return stopPeek(key)
-    clearTimeout(peekWait.get(key))
-    peekWait.delete(key)
-    if (onCard(win)) return void (folding.delete(key) && win.webContents.send('beacon:fold', false))
-    if (folding.has(key)) return
-    peekWait.set(key, setTimeout(() => {
-      if (win.isDestroyed() || !fromPill.has(key) || !beaconHeld.has(key)) return stopPeek(key)
-      if (onCard(win)) return
-      folding.add(key)
-      win.webContents.send('beacon:fold', true)
-      // A page that never says (hung, or reloading) still folds, a second and a half later.
-      peekWait.set(key, setTimeout(() => folding.has(key) && foldBack(key, win), 1500))
-    }, 500))
-  }
-  peekWatch.set(key, hearPointer(win, heard))
-  // Left before it came out (a fast pass over the pill): it goes back as it would have.
-  heard()
+  if (lay) tellNotch()
 }
-/** A card made whole again in a window of its own at `at`: no pill, its own limits, its shadow and its clicks as made. */
+/** A folded card whole again at `at`, its window still put away: whoever asked brings it in (arriveSticky). */
 function showCard(key: string, win: BrowserWindow, at: Electron.Rectangle): void {
   madeOver(win)
-  stackHidden.delete(key)
-  openedAt.delete(key)
-  fromPill.delete(key)
-  stopPeek(key)
-  peekSaid.delete(key)
-  win.webContents.send('beacon:peek', null, byKey)
-  win.setMinimumSize(214, 124)
-  win.setMaximumSize(486, 526)
+  peeking.delete(key)
+  win.hide()
+  win.setOpacity(1)
   placed.set(win, { x: at.x, y: at.y })
   win.setBounds(at)
 }
 /**
- * Pinned (a click on its pill or on the card it opened, or carried away from the stack): the card stays open where it
- * opened, beside the stack, and is yours to carry anywhere, as any sticky is. Its place is kept from now on.
+ * Opened and kept open (its ring pressed, “Keep open”, or a page's ask): a folded card comes out of the notch beside it,
+ * level with its ring, and is yours to carry anywhere, as any sticky is. Its place is kept from now on.
  */
 function pinCard(key: string, win: BrowserWindow): void {
   const one = stuckAs(key)
   if (!one || win.isDestroyed()) return
   delete one.pill
   one.touched = Date.now()
-  // A goal's card chosen to “Keep open”: a card of its own now, so the fold folds it as any other.
-  letGo(key, win)
-  // Clicked as a pill: it grows out of the pill beside the stack (drawn by its page), and its page pins it once grown
-  // (desk-pill.tsx), so it never jumps from pill to card. No watch on the pointer: it stays open wherever the pointer goes.
-  if (peeking.has(key)) {
-    beaconHeld.add(key)
-    shapeCard(key, win, false)
-    beaconHeld.delete(key)
-    stopPeek(key)
-    keepStuck()
-    layStack()
-    tellStickiesOut()
-    updateTray()
-    if (fromPill.has(key)) return
-  }
-  const card = fromPill.get(key)
   beaconHeld.delete(key)
-  if (card) {
-    showCard(key, win, card)
+  const rest = peeking.get(key)
+  if (rest) {
+    const { area, middle } = notchPlace()
+    const inset = insetOf(key)
+    const right = notchSide === 'right'
+    const nth = Math.max(0, notchRings.findIndex((ring) => ring.key === key))
+    const ring = middle - notchTall(notchRings.length) / 2 + NOTCH.pad + nth * STEP
+    const wide = cardWide(key)
+    const x = right ? area.x + area.width - NOTCH.wide - NOTCH.gap - wide : area.x + NOTCH.wide + NOTCH.gap
+    const at = { x: x - inset.left, y: Math.round(Math.max(area.y, Math.min(ring - inset.top, area.y + area.height - rest.height))), width: wide + inset.left + inset.right, height: rest.height }
+    showCard(key, win, at)
     one.bounds = cardFrame(key, win)
-    // Chosen from the last pill's list, it was away: out now.
-    if (!win.isVisible() && stickyUp(key)) win.showInactive()
+    arriveFrom.set(key, { x: at.x + (right ? 40 : -40), y: at.y })
+    if (stickyUp(key)) arriveSticky(win)
   }
   keepStuck()
-  layStack()
+  tellNotch()
   tellStickiesOut()
   updateTray()
 }
-/** Its “–”: folded into its pill in the stack, its card's place kept for when it opens again. */
+/** Its “–”: folded into its ring in the notch, its card's place kept for when it opens again. */
 function foldCard(key: string, win: BrowserWindow): void {
   const one = stuckAs(key)
   if (!one || win.isDestroyed()) return
-  if (grownOut().length) return afterGoalsFold(() => peeking.has(key) || foldCard(key, win))
   one.pill = true
   one.touched = Date.now()
   keepStuck()
-  stopPeek(key)
   beaconHeld.delete(key)
   shapeCard(key, win)
   tellStickiesOut()
   updateTray()
-}
-function stopPeek(key: string): void {
-  peekWatch.get(key)?.()
-  peekWatch.delete(key)
-  clearTimeout(peekWait.get(key))
-  peekWait.delete(key)
-  folding.delete(key)
-}
-/** Cards folding back into their pill, waiting for their page to say the fold is drawn. */
-const folding = new Set<string>()
-ipcMain.on('beacon:folded', (event) => {
-  const win = BrowserWindow.fromWebContents(event.sender)
-  const key = keyOfSticky(win)
-  if (win && key && (folding.has(key) || openedByHand.has(key))) foldBack(key, win)
-})
-function foldBack(key: string, win: BrowserWindow): void {
-  stopPeek(key)
-  beaconHeld.delete(key)
-  letGo(key, win)
-  shapeCard(key, win)
-  goalFolded()
-}
-/**
- * A goal's card no longer its circle's, opened by hand: folded by Esc or its own control, or kept open (pinCard). It
- * listens for a click away (openCard) no more: left on, each opening added one more, and the next click away asked for
- * the fold once for every time the card had been opened.
- */
-function letGo(key: string, win: BrowserWindow): void {
-  openedByHand.delete(key)
-  const away = awayHeard.get(win)
-  if (away) (win.off('blur', away), awayHeard.delete(win))
-}
-/**
- * A goal's cards grown out of their discs by a click: each stays its disc's own (never pinned, its place in the stack
- * kept) until it is folded back by its close control, Esc or a click away, drawn by its page (desk-pill.tsx), which
- * then says so (beacon:folded). Nothing but a click puts a card here: pointing at a disc opens nothing.
- */
-const openedByHand = new Set<string>()
-/** The one listener for a click away that an open goal's card has on its window (openCard), taken off as it folds. */
-const awayHeard = new WeakMap<BrowserWindow, () => void>()
-function openCard(key: string, win: BrowserWindow): void {
-  if (win.isDestroyed() || !peeking.has(key)) return
-  openedByHand.add(key)
-  shapeCard(key, win, false)
-  // No watch on the pointer: it stays open wherever the pointer goes.
-  stopPeek(key)
-  // Its row is no longer a pill under the pointer: the other pills go back to their discs, as if the pointer had left.
-  stackPointer()
-  layStack()
-  tellStickiesOut()
-  updateTray()
-  // The click that opened it gave its window the keys (it is never given them unasked), so Esc folds it; and a click
-  // in any other window folds it too: heard here as the window losing the keys, never while a menu of its own took them.
-  const away = (): void => {
-    if (win.isDestroyed() || !openedByHand.has(key)) return void (win.off('blur', away), awayHeard.delete(win))
-    if (menuOpenFor(win)) return
-    win.off('blur', away)
-    awayHeard.delete(win)
-    win.webContents.send('beacon:fold', true)
-  }
-  const before = awayHeard.get(win)
-  if (before) win.off('blur', before)
-  awayHeard.set(win, away)
-  win.on('blur', away)
 }
 /**
  * A card folded or pinned by a page of the main window (the welcome's goal card), by its key. Asked before its card
@@ -3782,29 +3573,11 @@ ipcMain.on('desk:pill', (_event, key: unknown, on: unknown) => {
   if (on === true) foldCard(String(key), win)
   else pinCard(String(key), win)
 })
-/** The stack's last pill, past six: the cards it stands for, in the app's own menu at the pill; one chosen opens and stays. */
-ipcMain.on('sticky:more', (event, x: unknown, y: unknown) => {
-  const win = BrowserWindow.fromWebContents(event.sender)
-  if (!win || win.isDestroyed()) return
-  const goals = new Map(openGoals().map((goal) => [`goal:${goal.id}`, goal.title] as [string, string]))
-  const lines: PopupLine[] = stackPlaces().more.flatMap((key) => {
-    const card = stickies.get(key)
-    if (!card || card.isDestroyed()) return []
-    const name = key === 'today:today' ? 'Today' : key.startsWith('goals:') ? 'Goals' : goals.get(key) || card.webContents.getTitle() || 'A sticky note'
-    return [{ label: `Open “${cut(name, 40)}”`, run: () => pinCard(key, card) }]
-  })
-  const at = win.getBounds()
-  void popupMenu(win, { x: at.x + (Number(x) || 0), y: at.y + (Number(y) || 0) }, lines, load).then((path) => path && lineAt(lines, path)?.())
-})
-/** A click on a pill or on the card it opened pins it; the card's “–” folds it back into its pill. */
+/** A card's “–” folds it into its ring in the notch. */
 ipcMain.on('sticky:pin', (event, on: unknown) => {
   const win = BrowserWindow.fromWebContents(event.sender)
   const key = keyOfSticky(win)
-  if (!win || !key) return
-  if (on === false) foldCard(key, win)
-  // A goal's disc (or the goals' together) grows into its card and folds back; a note's or Today's card is pinned open.
-  else if (key.startsWith('goal') && peeking.has(key)) openCard(key, win)
-  else pinCard(key, win)
+  if (win && key) on === false ? foldCard(key, win) : pinCard(key, win)
 })
 
 /**
@@ -3815,16 +3588,9 @@ ipcMain.on('sticky:pin', (event, on: unknown) => {
 function freeSpot(area: Electron.Rectangle, width: number, height: number, inset: Inset): Electron.Rectangle {
   const gap = 16
   // Cards apart and on screen, not windows: a paper card's clear room may overlap a neighbour's and hang past the edge.
-  // A pill is no card: the stack's whole band is taken instead, from its first pill to its last, so a new card is
-  // never laid over the pills.
-  const taken = [...stickies].filter(([key, win]) => !win.isDestroyed() && !peeking.has(key) && !fromPill.has(key)).map(([key, win]) => cardOf(win.getBounds(), insetOf(key)))
-  const band = [...stackPlaces().at.values()]
-  if (band.length) {
-    // Its capsules' band at the edge: the rows slide out over a card beside them only while the pointer is there.
-    const x = stackSide === 'right' ? Math.max(...band.map((one) => one.x + one.width)) - REST_W : Math.min(...band.map((one) => one.x))
-    const y = band[0].y
-    taken.push({ x, y, width: REST_W, height: band.at(-1)!.y + TAB_H + PLUS_H - y })
-  }
+  // A folded card is none: the notch's own strip is left out of the room instead, so no card is laid over it.
+  area = besideNotch(area)
+  const taken = [...stickies].filter(([key, win]) => !win.isDestroyed() && !peeking.has(key)).map(([key, win]) => cardOf(win.getBounds(), insetOf(key)))
   const card = cardOf({ x: 0, y: 0, width, height }, inset)
   const clear = (spot: Electron.Rectangle): boolean =>
     taken.every((one) => spot.x + spot.width + gap <= one.x || one.x + one.width + gap <= spot.x || spot.y + spot.height + gap <= one.y || one.y + one.height + gap <= spot.y)
@@ -3848,7 +3614,7 @@ function freeSpot(area: Electron.Rectangle, width: number, height: number, inset
  * as Tidy's do; one put away by Show sticky notes is placed, then comes in.
  */
 function gatherStickies(): void {
-  const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
+  const workArea = besideNotch(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea)
   let n = 0
   const moves: [string, BrowserWindow, { x: number; y: number }][] = []
   for (const [key, win] of stickies) {
@@ -3880,11 +3646,11 @@ const held = new WeakSet<BrowserWindow>()
 /** A sticky's lift on hover, called off when your hand picks it up. */
 const unlift = new WeakMap<BrowserWindow, () => number>()
 /**
- * How many times each sticky's window was made over (a card folded into its pill, opened out of it, laid in the stack):
- * a glide started before (a lift and its settling) stops there, so it never carries a pill back to where its card stood.
+ * How many times each sticky's window was made over (a card folded into its ring, opened out of it):
+ * a glide started before (a lift and its settling) stops there, so it never carries a card back to where it stood.
  */
 const reshaped = new WeakMap<BrowserWindow, number>()
-/** A window made over by shapeCard and the stack: any lift called off and any glide under way stopped. */
+/** A window made over by shapeCard: any lift called off and any glide under way stopped. */
 const madeOver = (win: BrowserWindow): void => {
   unlift.get(win)?.()
   reshaped.set(win, (reshaped.get(win) ?? 0) + 1)
@@ -3961,7 +3727,7 @@ function tidyStickies(asker?: Electron.WebContents): number {
   const screens = new Map<number, { area: Electron.Rectangle; wins: [string, BrowserWindow][] }>()
   for (const [key, win] of up) {
     const display = screen.getDisplayMatching(win.getBounds())
-    const one = screens.get(display.id) ?? { area: display.workArea, wins: [] }
+    const one = screens.get(display.id) ?? { area: besideNotch(display.workArea), wins: [] }
     one.wins.push([key, win])
     screens.set(display.id, one)
   }
@@ -6578,6 +6344,9 @@ app.whenReady().then(() => {
   screen.on('display-added', replaceSoon)
   screen.on('display-removed', replaceSoon)
   screen.on('display-metrics-changed', replaceSoon)
+  // The notch keeps its place on whatever screens there are now.
+  screen.on('display-removed', () => placeNotch())
+  screen.on('display-metrics-changed', () => placeNotch())
   powerMonitor.on('unlock-screen', replaceSoon)
   powerMonitor.on('resume', () => {
     replaceSoon()
@@ -6804,7 +6573,11 @@ app.whenReady().then(() => {
   ipcMain.on('stickies:gather', () => gatherStickies())
   // Taken down from its own X or ⌘W: it peels off, and the window you can see
   // says so with the way back; the menu bar keeps "Put back" a little longer.
-  ipcMain.on('sticky:takedown', (event, title: unknown) => takeDownSticky(BrowserWindow.fromWebContents(event.sender), String(title ?? '')))
+  ipcMain.on('sticky:takedown', (event, title: unknown) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    // Asked by a card open in the notch, it is that card's own.
+    takeDownSticky(win && win === notch ? (stickies.get(notchOpen ?? '') ?? null) : win, String(title ?? ''))
+  })
   ipcMain.on('sticky:putback', () => putStickyBack())
   // A sticky's page asks its paper's colour as it starts (a reload keeps it too).
   ipcMain.handle('sticky:tint', (event) => tintOf(keyOfSticky(BrowserWindow.fromWebContents(event.sender)) ?? 'goal:'))
@@ -6894,8 +6667,6 @@ app.whenReady().then(() => {
     // (applyStickies, every half minute by the clock's rules) opened it on its own (25 Nov: "turns into pill then
     // expands on its own again").
     if (on) return void (win && !peeking.has(key) && beaconHeld.add(key))
-    // Left as a card opened out of its pill, the watch folds it back.
-    if (peekWatch.has(key)) return
     beaconHeld.delete(key)
     if (beaconModes.get(key) === 'sometimes') tuckLater(key)
   })

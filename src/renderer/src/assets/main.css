@@ -1441,8 +1441,9 @@ body > :not(#root, [data-paper-stage]),
    folds (Tasks' "On hold", 23 Nov): a square box across the whole list. Nor on a menu line drawn as a button (the
    editor's block menu): it wore a box round "Delete" reached by keys, where every other menu's line only fills (12 Dec).
    Nor on a button inside a row or a menu line, which fills instead (below): out-ranked by this rule, the "outline: none"
-   for them never held, and a Queue row's words wore a square box inside the row (13 Dec gate). */
-:is(button, a[href], summary, [role='button'], [role='tab'], [role='switch'], [role='checkbox'], [role='radio'], [role='slider'], [data-focus-ring]):focus-visible:not([tabindex="-1"]):not(:has(input, textarea, [contenteditable])):not(:is([data-row], [data-side-row], [data-tag-row], [role='treeitem'], [role^='menuitem'], [role='option'], :is(h1, h2, h3, h4) > *, :is([data-row], [role='option'], [role^='menuitem']) *)) {
+   for them never held, and a Queue row's words wore a square box inside the row (13 Dec gate). Nor on a ring of the notch,
+   whose name coming out beside it says where the keys are. */
+:is(button, a[href], summary, [role='button'], [role='tab'], [role='switch'], [role='checkbox'], [role='radio'], [role='slider'], [data-focus-ring]):focus-visible:not([tabindex="-1"]):not(:has(input, textarea, [contenteditable])):not(:is([data-row], [data-side-row], [data-tag-row], [role='treeitem'], [role^='menuitem'], [data-notch-ring], [role='option'], :is(h1, h2, h3, h4) > *, :is([data-row], [role='option'], [role^='menuitem']) *)) {
   outline: 1.5px solid color-mix(in srgb, var(--tt-brand-color-400) 70%, transparent);
   /* Drawn just inside the edge: outside it, any panel that clips its
      overflow cut the ring off wherever a control met the panel's edge. */
@@ -4259,62 +4260,54 @@ html:not([data-light]) {
   cursor: pointer;
 }
 
-/* A card grown out of its pill (desk-pill.tsx) stands straight and still beside the stack, in the card's own width at the
-   window's far side from the pill: the rest of the window is the pill's column, clear room that lets clicks through. */
-html[data-pill-open] [style*="--tilt"] { --tilt: 0deg !important; }
-/* A note's pill says its paper by a dot: the paper itself, or, coloured, its colour full enough to be told apart. */
-html[data-sticky-window] { --mf-pill-dot: var(--mf-paper, var(--popover)); }
-html[data-sticky-window][data-tint] { --mf-pill-dot: oklch(from var(--mf-tint-hue) 0.7 0.13 h); }
-/* A goal on the desktop is one material in all three of its sizes, the disc, the pill and the card (desk-pill.tsx,
-   goal-beacon.tsx), and every disc in the desk's stack wears it, so the stack is one kind of object: the float colour,
-   whole on a card, a tint over the Mac's blur on a disc and its pill (below: without the blur nothing behind it ever
-   reads through, since a see-through pill let another app's words show, 21 Nov), a hairline
-   in the ink, a hairline of light inside its top edge, and one soft shadow. No tape, lean or grain: those are a note's. */
+/* A goal's card on the desktop (goal-beacon.tsx): the float colour, whole, a hairline in the ink, a hairline of light
+   inside its top edge, and one soft shadow. No tape, lean or grain: those are a note's. */
 .mf-glance {
   --glance-edge: 0 0 0 0.5px color-mix(in oklab, var(--foreground) 16%, transparent);
   --glance-light: inset 0 0.5px 0 rgb(255 255 255 / 0.6);
   --glance-depth: 0 6px 16px -6px color-mix(in oklab, var(--mf-shadow-ink) 32%, transparent);
   background-color: var(--mf-float, var(--popover));
   box-shadow: var(--glance-light), var(--glance-edge), var(--glance-depth);
-  /* A disc and a pill's ends are true circles, as the ring drawn inside them is: under the app's continuous corners a
-     40px disc came out a rounded square, its round ring nearer the sides than the corners. */
-  corner-shape: round;
 }
 :root.dark .mf-glance { --glance-light: inset 0 0.5px 0 rgb(255 255 255 / 0.14); --glance-depth: 0 6px 16px -6px rgb(0 0 0 / 0.55); }
-/* The discs, the “+” and a name come out beside one are frosted glass (windows/sticky.tsx says where, the Mac blurs): the
-   paper's colour is a tint over it, as much as keeps the number at 4.5:1 over a black or a white desktop, and the quiet
-   words come most of the way to the ink, as on quick capture's glass. Pressed, its card starts as that tint and is whole
-   paper before it has left the disc (desk-pill.tsx `--grow-paper`). Reduce Transparency: no data-glass, whole paper. */
-html[data-glass] [data-desk-pill].mf-glance:not([data-handover]) {
-  background-color: color-mix(in oklab, var(--mf-float, var(--popover)) 84%, transparent);
-}
-/* A coloured number (a goal's) keeps its hue, deepened toward the ink: over a dark desktop the glass is darker than paper. */
-html[data-glass] [data-desk-pill] [data-pill-number] { color: color-mix(in oklab, var(--number-ink, var(--foreground)) 18%, var(--foreground)) !important; }
-html[data-glass] [data-desk-pill] [data-pill-said] { color: color-mix(in oklab, var(--muted-foreground) 18%, var(--foreground)); }
-html[data-glass] [data-desk-pill] .text-muted-foreground { color: color-mix(in oklab, var(--muted-foreground) 18%, var(--foreground)); }
-html[data-glass] #root[data-growing] :is([data-goal-card], [data-goals-sticky]).mf-glance { background-color: color-mix(in oklab, var(--mf-float, var(--popover)) var(--grow-paper, 100%), transparent); }
 /* Paper prints everything flat: no shadow, its hairline only (data-flat is set by the worn look). */
 .mf-glance[data-flat] { box-shadow: var(--glance-edge); }
-/* Grown out of its disc, the card's one shadow is drawn by the room round it, so it follows the growing shape (the
-   card's own would be cut off with it) and is the same shadow from the first frame to the last and while it stands. */
-html[data-pill-grows] :is([data-goal-card], [data-goals-sticky]).mf-glance { --glance-depth: 0 0 transparent; }
-html[data-pill-grows=''] #root { filter: drop-shadow(0 5px 8px color-mix(in oklab, var(--mf-shadow-ink) 24%, transparent)); }
+/* The notch (notch.tsx): frosted glass flush with the screen's edge, the Mac's blur under its very shape (lib/glass.ts).
+   Dark it is smoked, light it is paper held to the light; its inks keep 4.5:1 over a black and a white desktop. With
+   Reduce Transparency there is no data-glass, and it is the theme's own solid paper and ink. */
+[data-notch] {
+  --notch-glass: var(--mf-float, var(--popover));
+  --notch-gold: #86591d;
+  --notch-out: cubic-bezier(0.22, 1, 0.36, 1);
+  color: var(--foreground);
+  transition: transform 0.34s var(--notch-out);
+}
+:root.dark [data-notch] { --notch-gold: #e2b36c; }
+html[data-glass='light'] [data-notch] { --notch-glass: rgb(239 230 212 / 0.79); --notch-gold: #86591d; --foreground: #40382f; --muted-foreground: #4b4238; }
+html[data-glass='dark'] [data-notch] { --notch-glass: rgb(36 28 23 / 0.77); --notch-gold: #e2b36c; --foreground: #f3ead9; --muted-foreground: #dccfbc; }
+/* An app fills the screen: all but 9 points of it in the edge, until the pointer comes near. */
+[data-notch='right'][data-tucked] { transform: translateX(45px); }
+[data-notch='left'][data-tucked] { transform: translateX(-45px); }
+[data-notch-glass] { fill: var(--notch-glass); pointer-events: auto; cursor: grab; }
+[data-notch-shade] { fill: #000; filter: blur(13px); opacity: 0.3; transform: translateY(5px); }
+/* Paper prints flat: no shadow, a hairline along its shape. */
+[data-notch][data-flat] [data-notch-shade] { display: none; }
+[data-notch][data-flat] [data-notch-glass] { stroke: color-mix(in oklab, var(--foreground) 22%, transparent); stroke-width: 1; }
+/* A ring's name, a piece of glass of its own: it fades in and rises beside its ring, and goes at once, so two never show. */
+[data-notch-pill] { corner-shape: round; background: var(--notch-glass); opacity: 0; transform: translateY(10px); transition: opacity 0.1s ease-out, transform 0.1s ease-out; }
+[data-notch]:not([data-open], [data-carried]) [data-notch-ring]:is(:hover, :focus-visible) [data-notch-pill] { opacity: 1; transform: none; transition: opacity 0.2s ease-out 0.03s, transform 0.28s var(--notch-out) 0.03s; }
+/* One name at a time: the pointer's, over the one the keys are on, whose name is all its focus shows. */
+[data-notch]:has([data-notch-ring]:hover) [data-notch-ring]:focus-visible:not(:hover) [data-notch-pill] { opacity: 0; }
+[data-notch-ring] > span:first-child { transition: transform 0.12s; }
+[data-notch-ring]:active > span:first-child { transform: scale(0.95); }
+/* The goal open in it: the notch's own glass is its paper. */
+[data-notch-card] > .mf-glance { background: none; box-shadow: none; border-radius: 0; padding: 22px 14px 20px 24px; }
+[data-notch='left'] [data-notch-card] > .mf-glance { padding: 22px 24px 20px 14px; }
 /* Out by itself after two days unseen (main's peeksOut): its ring draws round once. Nothing else moves, nothing blinks. */
-@keyframes mf-glance-draw { from { stroke-dashoffset: 101; } to { stroke-dashoffset: 0; } }
-[data-desk-pill][data-nudge] [data-pill-ring] circle:last-child { animation: mf-glance-draw 900ms cubic-bezier(0.42, 0, 0.58, 1) 1 both; }
-:root[data-motion='off'] [data-desk-pill][data-nudge] [data-pill-ring] circle:last-child { animation: none; }
-@media (prefers-reduced-motion: reduce) { [data-desk-pill][data-nudge] [data-pill-ring] circle:last-child { animation: none; } }
-/* While a goal's card grows out of its disc (and folds back), only the disc's ring is drawn of the disc, where it
-   stood, fading as the card's bar comes in: the ring hands over to the bar. The number that travels is the card's own. */
-[data-desk-pill][data-handover] { background-color: transparent; box-shadow: none; pointer-events: none; }
-[data-desk-pill][data-handover] :is([data-pill-words], [data-pill-number], [data-pill-needs]) { visibility: hidden; }
-[data-desk-pill][data-handover] [data-pill-ring] { opacity: var(--ring-left, 1); }
-/* Its room is the card's own (set above by --pill-tall), never the window's height: a window that also holds the
-   disc's row below the card (a stack at the screen's foot) would stretch the card to the window. */
-html[data-pill-grows] #root > [data-clear] { height: 100%; }
-/* Grown out of its disc it is the disc's own, standing where the disc does: it is not carried off (a card standing
-   whole at a place of its own is, as every card). */
-html[data-pill-grows] :is([data-goal-card], [data-goals-sticky]) { --mf-drag: 0 !important; }
+@keyframes mf-ring-draw { from { stroke-dashoffset: 107; } to { stroke-dashoffset: 0; } }
+[data-notch-ring][data-nudge] circle:last-child { animation: mf-ring-draw 900ms cubic-bezier(0.42, 0, 0.58, 1) 1 both; }
+:root[data-motion='off'] [data-notch], :root[data-motion='off'] [data-notch] * { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { [data-notch], [data-notch] * { animation: none !important; transition: none !important; } }
 /* Phrases on one line with a “·” between them (a goal's card on the desktop: “61% of the time gone · 3 logs in 19
    days”): each phrase whole, and where they do not fit one line the next phrase starts a new one with no dot left
    hanging at either line's end. Every phrase carries its dot in room of its own on its left; the row is drawn that
@@ -4325,24 +4318,6 @@ html[data-pill-grows] :is([data-goal-card], [data-goals-sticky]) { --mf-drag: 0 
 .mf-phrases > span > span::before { content: '·'; position: absolute; left: 0; width: 1em; text-align: center; opacity: 0.6; }
 /* In its last week or past its day a goal's card wears a warm hairline, still. */
 [data-goal-card][data-pressing].mf-glance { --glance-edge: 0 0 0 1px color-mix(in oklab, var(--tt-color-text-red) 40%, transparent); }
-/* While a goal's card grows out of its pill (and folds back), what it says comes in once the shape has room for it;
-   its large number is never faded: it is the disc's own number, travelling (desk-pill.tsx). Named more closely than
-   the older fade below, which would hold these at full strength. */
-#root[data-growing] :is([data-goal-card], [data-goals-sticky]) [data-grow-fade]:not([aria-hidden]) { opacity: var(--grow-body, 1); }
-html[data-pill-open] :is(.mf-card, [data-goal-card]) { scale: 1 !important; }
-/* Laid where main put the card beside the stack (desk-pill.tsx): its own room in the window, the tab beside it. */
-html[data-pill-open] #root { position: fixed; top: var(--pill-top, 0px); height: var(--pill-tall, 100%); left: var(--pill-left); width: var(--pill-card); }
-/* While the pill grows into its card (and folds back), the card's paper is the shape from the first frame; its first
-   line comes in as the pill's words go, the rest once the shape is mostly open (desk-pill.tsx draws the two amounts). */
-#root[data-growing] :is([data-goal-card], [data-goals-sticky], .mf-card) > :not([aria-hidden]) { opacity: var(--pill-body, 1); }
-/* The title row is named (goal-beacon.tsx data-card-head), never found by its place among the card's blocks. */
-#root[data-growing] :is([data-goal-card], [data-goals-sticky], .mf-card) > [data-card-head] { opacity: var(--pill-head, 1); }
-/* What hangs past the card's edge (its tape, the sandbox badge, the grabber) would be cut by the growing shape: it comes
-   in last, once the shape has passed it. */
-/* More specific than the body fade above, which would otherwise keep the tape at full strength and let the clip cut it. */
-#root[data-growing] :is([data-goal-card], [data-goals-sticky], .mf-card) > [data-pill-later],
-#root[data-growing] :is([data-pill-later], [data-grabber]) { opacity: var(--pill-later, 0); }
-
 /* The paper a page is written on (Settings › Paper): a note's, the Journal's day page and the quiet room, as a notebook's: dots or squares in a
    faint mix of the ink, scrolling with the words. The samples in Settings wear the same paper. */
 :root {

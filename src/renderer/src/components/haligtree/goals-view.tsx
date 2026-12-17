@@ -546,7 +546,7 @@ export function NeedBody({ item, today, quiet, onLog, onAnswer, corner, extra }:
   )
   return (
     <>
-        <span data-grow-fade className="flex min-w-0 items-start gap-2">
+        <span className="flex min-w-0 items-start gap-2">
           <Flag aria-hidden data-goal-flag className="mt-[0.2rem] size-4 shrink-0" style={{ color: goalInk(item) }} />
           <span data-card-title className={`private-text min-w-0 flex-1 text-body font-medium text-foreground [overflow-wrap:break-word] ${corner !== undefined ? 'line-clamp-2' : ''}`}>{item.title}</span>
           {corner !== undefined ? corner : <span className="shrink-0 pt-0.5 text-xs text-muted-foreground">{why}</span>}
@@ -563,10 +563,10 @@ export function NeedBody({ item, today, quiet, onLog, onAnswer, corner, extra }:
               // A month or less to go: the count glints, a band of light passing over it as the app's own waits shimmer,
               // so a goal coming due reads as alive (the owner, 4 Dec); still with Motion off or Reduce motion.
               className={`font-heading text-[2.25rem] leading-none font-semibold tabular-nums ${left <= 30 ? 'mf-glint' : ''}`} style={{ color: left > 30 ? 'var(--foreground)' : `color-mix(in oklab, ${warmth(left)} 80%, var(--foreground))` }}>{left === 0 ? 'Today' : num(left)}</span>
-            {left > 0 && <span data-grow-fade className="text-control text-muted-foreground">{left === 1 ? 'day left' : 'days left'}</span>}
+            {left > 0 && <span className="text-control text-muted-foreground">{left === 1 ? 'day left' : 'days left'}</span>}
           </span>
         )}
-        <span data-grow-fade className="flex flex-col gap-1.5">
+        <span className="flex flex-col gap-1.5">
           <GoalBar left={left} way={way} />
           {/* The row's line, in the row's words and order (its day, then its last log): the cards and the list under them
               said the same goal two ways (3 Dec). What only the card adds sits by its button at the foot. */}
@@ -587,7 +587,7 @@ export function NeedBody({ item, today, quiet, onLog, onAnswer, corner, extra }:
           // inside, the words broke after a hanging “·” and ran to the card's edge (16 Dec). Each phrase is kept whole;
           // where the two do not fit one line the second starts the next, and no dot is drawn at a line's start or end
           // (main.css .mf-phrases).
-          <span data-grow-fade className="mt-auto flex min-w-0 flex-col items-start gap-2 pt-1">
+          <span className="mt-auto flex min-w-0 flex-col items-start gap-2 pt-1">
             <span data-need-logs className="mf-phrases w-full text-xs text-muted-foreground tabular-nums">
               <span><span>{percent(way)} of the time gone</span>{item.clues ? <> <span>{plural(item.clues, 'log')} in {plural(span, 'day')}</span></> : null}</span>
             </span>

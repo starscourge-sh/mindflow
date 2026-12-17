@@ -1,9 +1,8 @@
 // Run with: node --test test/goal-glance.test.ts
-// What a goal's disc at the screen's edge reads in each state, how a long name is set in its pill, and which pointer
-// brings the pills out.
+// What a goal's ring in the notch reads in each state, and how a long name is set beside it.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-const { glanceOf, moreSaid, nameLines, comesOut, SLOW } = await import('../src/main/goal-glance.ts')
+const { glanceOf, moreSaid, nameLines } = await import('../src/main/goal-glance.ts')
 
 const today = '2026-12-16'
 const noon = new Date('2026-12-16T12:00:00')
@@ -75,32 +74,4 @@ test('past two lines it ends after a whole word, with an ellipsis', () => {
   const kept = `${lines[0]} ${lines[1].slice(0, -1)}`
   assert.ok(long.startsWith(kept), kept)
   assert.equal(long[kept.length], ' ')
-})
-
-const trail = (speed: number, dx: number, dy = 0): { x: number; y: number; t: number }[] => {
-  // Five places 20 ms apart, moving at `speed` points a second along (dx, dy).
-  const far = Math.hypot(dx, dy) || 1
-  return [0, 1, 2, 3, 4].map((n) => ({ x: 1000 + (dx / far) * speed * 0.02 * n, y: 500 + (dy / far) * speed * 0.02 * n, t: 1000 + n * 20 }))
-}
-
-test('a pointer that has slowed, coming toward the discs, brings the pills out', () => {
-  assert.equal(comesOut(trail(200, 1), false, 1), true)
-  assert.equal(comesOut(trail(200, 1), true, 0), true)
-})
-
-test('a pointer flung to the edge brings nothing out, on a disc or not', () => {
-  assert.equal(comesOut(trail(SLOW * 4, 1), false, 1), false)
-  assert.equal(comesOut(trail(SLOW * 4, 1), true, 0), false)
-})
-
-test('moving up a scroll bar at the edge, or away from the discs, brings nothing out', () => {
-  assert.equal(comesOut(trail(120, 0, 1), false, -1), false)
-  assert.equal(comesOut(trail(120, -1), false, 1), false)
-})
-
-test('one place alone (a pointer lying where a card just closed) brings nothing out', () => {
-  assert.equal(comesOut([{ x: 1400, y: 300, t: 5000 }], true, 0), false)
-  assert.equal(comesOut([], true, 0), false)
-  // The same place sent again as the card folds away under it: still no hand coming near.
-  assert.equal(comesOut([{ x: 1400, y: 300, t: 5000 }, { x: 1400, y: 300, t: 5030 }, { x: 1400.5, y: 300, t: 5060 }], true, 0), false)
 })

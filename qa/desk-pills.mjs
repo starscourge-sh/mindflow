@@ -1,23 +1,22 @@
-// An everyday person with goals on the desktop, walked from the screen's edge inward: the discs at rest, the pills
-// the pointer brings out, the card a click grows, logging from it, and every way of folding it back.
+// An everyday person with goals on the desktop, walked from the screen's edge inward: the notch at rest, the name a
+// pointed-at ring says, the card a pressed goal swells the notch into, switching between goals in it, logging from it,
+// every way of folding it, carrying it along the edge, and an app filling the screen beside it.
 //
 // Every way in (each way a goal gets on screen), and where this walk covers it:
 //   1. its page's “Goal on screen” (Always)          : set here for every goal the walk makes (the same call the switch makes)
 //   2. ⌘K “Goal on screen…”                           : the same setting by another door; walked by cmdk-every-hint
 //   3. the welcome's goal question                     : welcome-steps (its card is this card: GoalCardPreview)
 //   4. a card stuck by hand (the goal's menu)          : sandbox-works
-//   5. the desk's “+” (a note, not a goal)             : step 9 here
-// Each way it leaves: its card's − (back into its disc), Esc, a click away (steps 6), its right-click “Take it down”
-// and its goal ending (sandbox-works), its page's “Keep this goal on screen: Off”.
-// Every look it is drawn in: light and dark (QA_LOOK=dark), the stack on the right edge (the left by a carry: not walked).
+//   5. the notch's “+” (a note, not a goal)            : step 9 here
+// Each way it leaves: its card's − , Esc, a click away (step 6), its right-click “Take it down” and its goal ending
+// (sandbox-works), its page's “Keep this goal on screen: Off”.
+// Every look it is drawn in: light and dark (QA_LOOK=dark), the right edge and, carried, the left (step 7b).
 //
-// NOT YET AS A PERSON: the extra goals are made with the calls the Goals page itself makes (goal:new, goal:beacon:set),
-// not through its “New goal” asker; and the pointer's nearness for the frame steps is stood in by
-// globalThis.haligtreeStackNear, since every test window is parked off screen (the slow and the flung pointer are
-// real pointer moves in the disc's own window, steps 3). A click away is heard by the app as the card's own window
-// losing the keys (main's openCard). No test window ever holds the Mac's keys, so the walk says “you lost the keys” to
-// that one window, found by its goal's id, as box-parity does for the capture box. What that cannot show: that the
-// Mac really takes the keys from the card on a click elsewhere.
+// NOT YET AS A PERSON: the extra goals are made with the calls the Goals page itself makes (goal:new, goal:beacon:set).
+// Every test window is parked off screen, so a carry is told to main in the screen's own points, with the calls the
+// hand's own code makes (window.api.grab, carry, letGo); an app filling the screen is said by globalThis.haligtreeFills,
+// since a test never reads the owner's windows; and a click away is the notch's window told it lost the keys. What that
+// cannot show: the Mac's blur under the glass (what is told to the Mac is read instead), and how a carry feels.
 //   qa/run-one.sh out-gate desk-pills            (QA_SHOTS=<folder> keeps the pictures; default qa/local.noindex/shots/desk-pills)
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -32,212 +31,115 @@ const c = await sandbox({ width: 1200, height: 860 })
 const { h, v, electron } = c
 const wait = (ms) => h.waitForTimeout(ms)
 const stickies = () => electron.windows().filter((w) => w.url().includes('view=sticky'))
-const goalWin = (id) => stickies().find((w) => w.url().includes('type=goal&') && w.url().includes(`id=${id}`))
-// The pointer on one pill's disc (its window), or off them all: one pill is out at a time.
-const keyOf = (w) => { const q = new URL(w.url()).searchParams; return `${q.get('type')}:${q.get('id')}` }
-const near = (on, w) => electron.evaluate((_e, [on, key]) => globalThis.haligtreeStackNear(on, key), [on, w ? keyOf(w) : undefined])
 const shot = (w, name) => w.screenshot({ path: join(shots, `${name}.png`), omitBackground: true }).catch(() => undefined)
 const day = (n) => { const d = new Date(Date.now() + Number(process.env.HALIGTREE_QA_SHIFT ?? 0)); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
-// What a disc's window shows: its surface's box, its number, its words, whether any line is cut.
-const read = (w) => w.evaluate(() => {
-  const one = document.querySelector('[data-desk-pill]:not([data-desk-pill="plus"])')
-  if (!one) return null
-  const r = one.getBoundingClientRect()
-  const lines = [...one.querySelectorAll('[data-pill-line]')].map((line) => line.textContent ?? '')
-  const name = one.querySelector('[data-pill-name]')
-  const numbers = [...document.querySelectorAll('[data-pill-number], [data-need-days]')].filter((el) => { const b = el.getBoundingClientRect(); const s = getComputedStyle(el); return b.width > 0 && s.visibility !== 'hidden' && el.closest('[style*="visibility: hidden"]') === null })
-  return { state: one.getAttribute('data-stack-near'), kind: one.getAttribute('data-desk-pill'), w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, right: Math.round(innerWidth - r.right), number: (() => { const n = one.querySelector('[data-pill-number]'); const roll = n?.querySelector('[data-roll]'); return roll ? `${roll.getAttribute('aria-label') ?? ''}${n.querySelector('[data-pill-unit]')?.textContent ?? ''}` : n?.textContent?.trim() ?? '' })(), said: one.querySelector('[data-pill-said]')?.textContent ?? '', lines, cut: !!name && name.scrollWidth > name.clientWidth + 1, drawn: numbers.length, win: { w: innerWidth, h: innerHeight } }
-})
-// Frames every 50 ms from now until `ms` have passed: the surface's size in each, and a picture of each.
-const frames = async (w, name, ms, pick = '[data-desk-pill]:not([data-desk-pill="plus"])') => {
-  const out = []
-  for (let n = 0; n * 50 <= ms && n < 40; n++) {
-    out.push(await w.evaluate((sel) => {
-      const el = [...document.querySelectorAll(sel)].find((one) => getComputedStyle(one).visibility !== 'hidden' && one.getBoundingClientRect().width > 0)
-      if (!el) return null
-      const r = el.getBoundingClientRect()
-      const clip = getComputedStyle(el).clipPath
-      const cut = /inset\(([\d.]+)px ([\d.]+)px ([\d.]+)px ([\d.]+)px/.exec(clip)
-      const w = cut ? r.width - Number(cut[2]) - Number(cut[4]) : r.width
-      const h = cut ? r.height - Number(cut[1]) - Number(cut[3]) : r.height
-      const days = [...document.querySelectorAll('[data-pill-number], [data-need-days]')].filter((one) => { const b = one.getBoundingClientRect(); let at = one; while (at) { if (getComputedStyle(at).visibility === 'hidden') return false; at = at.parentElement } return b.width > 0 })
-      return { w: Math.round(w), h: Math.round(h), numbers: days.length }
-    }, pick))
-    await shot(w, `${name}-${String(n * 50).padStart(4, '0')}ms`)
-    await wait(50)
-  }
-  return out.filter(Boolean)
-}
-const onlyGrows = (list) => list.every((one, at) => at === 0 || (one.w >= list[at - 1].w - 1 && one.h >= list[at - 1].h - 1))
-const onlyShrinks = (list) => list.every((one, at) => at === 0 || (one.w <= list[at - 1].w + 1 && one.h <= list[at - 1].h + 1))
 
 try {
   await v('settings:set', { sounds: false, hintRate: 0 })
-  // The goals of the walk: the book's own Dune goal, a three-digit one, one due today, one past its day, and long names.
+  // The goals of the walk: the book's own Dune goal, a three-digit one, and a long name.
   const make = async (title, target) => { const id = await v('goal:new', title, target, day(-20)); await v('goal:beacon:set', id, 'always'); return id }
   const odyssey = await make('Read the whole Odyssey: 24 books', day(215))
   const long = await make('Write the first full draft of the long essay on memory and attention before the spring term', day(40))
   await wait(3500)
-  const all = await v('items', 'goal')
-  const dune = all.find((one) => /Dune/.test(one.title))
-  check('the book has its Dune goal to walk with', !!dune, all.map((one) => one.title).join(' | '))
-
-  // 1. At rest: each goal's disc is 40 by 40, inside the screen, and reads the days its Goals page says.
-  await near(false); await wait(700)
-  for (const [name, id, want] of [['dune', dune?.id, null], ['odyssey-215', odyssey, '215'], ['long-name', long, '40']]) {
-    const w = goalWin(id)
-    const at = w && await read(w)
-    await (w && shot(w, `1-rest-${name}`))
-    check(`at rest, “${name}” is a disc 40 by 40, 8 in from the edge`, !!at && at.state === 'disc' && Math.abs(at.w - 40) <= 0.5 && Math.abs(at.h - 40) <= 0.5 && at.right === 8, JSON.stringify(at))
-    if (want) check(`“${name}” reads ${want}, the days its page says`, at?.number === want, at?.number)
+  const dune = (await v('items', 'goal')).find((one) => /Dune/.test(one.title))
+  check('the book has its Dune goal to walk with', !!dune)
+  const notch = electron.windows().find((w) => w.url().includes('view=notch'))
+  check('the notch has its one window', !!notch && electron.windows().filter((w) => w.url().includes('view=notch')).length === 1)
+  const ringOf = (id) => `[data-notch-ring="goal:${id}"]`
+  // What the notch draws now: its shape (from the glass it asks for), its rings, the name out, the card open.
+  const read = () => notch.evaluate(() => {
+    const host = document.querySelector('[data-notch]')
+    const box = (el) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((n) => Math.round(n * 10) / 10) }
+    const [x, y, w, h, round, flare] = host.dataset.glassShape.split(' ').map(Number)
+    return {
+      side: host.dataset.notch, open: host.dataset.open ?? null, tucked: 'tucked' in host.dataset, shift: new DOMMatrix(getComputedStyle(host).transform).m41,
+      shape: { x, y, w, h, round, flare }, win: [innerWidth, innerHeight],
+      rings: [...host.querySelectorAll('[data-notch-ring]')].map((el) => ({ key: el.dataset.notchRing, box: box(el), number: el.querySelector('[data-ring-number] [data-roll]')?.getAttribute('aria-label') ?? el.querySelector('[data-ring-number]')?.textContent ?? '', fill: getComputedStyle(el).backgroundColor })),
+      names: [...host.querySelectorAll('[data-notch-pill]')].filter((el) => Number(getComputedStyle(el).opacity) > 0.02).map((el) => ({ key: el.parentElement.dataset.notchRing, box: box(el), lines: [...el.querySelectorAll('[data-notch-name] > span')].map((one) => one.textContent), said: el.querySelector('[data-notch-said]')?.textContent ?? '' })),
+      cards: [...host.querySelectorAll('[data-notch-card]')].map((el) => ({ key: el.dataset.notchCard, box: box(el), shown: Number(getComputedStyle(el).opacity) }))
+    }
+  })
+  // Frames every 40 ms or so from now: what it draws in each, and a picture of every third.
+  const frames = async (name, ms) => {
+    const out = []
+    for (const end = Date.now() + ms; Date.now() < end && out.length < 40; await wait(40)) { out.push(await read()); if (out.length % 3 === 1) await shot(notch, `${name}-${String(out.length).padStart(2, '0')}`) }
+    return out
   }
-  // Inside the screen: each row's window ends at the screen's right edge (so its disc is 8 points inside it), and
-  // its disc is between the menu bar and the Dock. Read as the app placed them (HALIGTREE_QA_VIRTUAL).
-  const places = await electron.evaluate(({ BrowserWindow, screen }) => ({ area: screen.getPrimaryDisplay().workArea, rows: BrowserWindow.getAllWindows().filter((w) => w.webContents.getURL().includes('type=goal&')).map((w) => w.getBounds()) }))
-  check('every disc stands inside the screen', places.rows.length === 3 && places.rows.every((b) => b.x + b.width === places.area.x + places.area.width && b.y + 8 >= places.area.y && b.y + 48 <= places.area.y + places.area.height), JSON.stringify(places))
+  const places = () => electron.evaluate(({ BrowserWindow, screen }) => { const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('view=notch')); return { area: screen.getPrimaryDisplay().workArea, box: win.getBounds(), up: win.isVisible(), id: win.id } })
+  const away = () => notch.mouse.move(20, 20)
+  const ringsStay = (list) => list.every((one) => JSON.stringify(one.rings.map((ring) => ring.box)) === JSON.stringify(list[0].rings.map((ring) => ring.box)))
+
+  // 1. At rest: one strip 54 wide against the screen's edge, its flares where it meets it, rings straight on the glass.
+  await away(); await wait(700)
+  const rest = await read()
+  const at = await places()
+  await shot(notch, '1-rest')
+  check('at rest: 54 wide, flush with the window’s edge, 8 past its rings at each end, corners 20, flares 14',
+    rest.shape.w === 54 && rest.shape.x + 54 === rest.win[0] && rest.shape.h === rest.rings.length * 48 + 8 && rest.shape.round === 20 && rest.shape.flare === 14, JSON.stringify(rest.shape))
+  check('its window ends at the screen’s edge, and the whole notch is on the screen', at.up && at.box.x + at.box.width === at.area.x + at.area.width && at.box.y + rest.shape.y - 14 >= at.area.y && at.box.y + rest.shape.y + rest.shape.h + 14 <= at.area.y + at.area.height, JSON.stringify(at))
+  check('every ring is 40 across, 7 from the edge and 8 from the next, with no disc under it', rest.rings.length >= 4 && rest.rings.every((one, n) => one.box[2] === 40 && one.box[3] === 40 && rest.win[0] - one.box[0] - 40 === 7 && (!n || one.box[1] - rest.rings[n - 1].box[1] === 48) && one.fill === 'rgba(0, 0, 0, 0)'), JSON.stringify(rest.rings))
+  check('no folded card has a window of its own on the screen', await electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.webContents.getURL().includes('type=goal') && w.isVisible()).length) === 0)
+  const numberOf = (id) => rest.rings.find((one) => one.key === `goal:${id}`)?.number
+  check('the rings read the days their pages say: 215 and 40', numberOf(odyssey) === '215' && numberOf(long) === '40', JSON.stringify(rest.rings.map((one) => one.number)))
   await c.go('goals'); await wait(600)
-  const page = dune && await h.evaluate((id) => document.querySelector(`[data-need-card="${id}"] [data-need-days]`)?.textContent?.trim() ?? null, dune.id)
-  const duneWin = dune && goalWin(dune.id)
-  check('the Dune disc and its card on the Goals page say one number', !!page && (await read(duneWin))?.number === page, `page ${page}`)
-  await h.screenshot({ path: join(shots, '1-goals-page.png') })
-  // The disc is a true circle and its ring whole inside it, at a larger interface size too (the owner, 16 Dec: "does this
-  // look right and even to you": a rounded square, its ring 44 across in a disc of 40 and cut at the top and outer side).
-  if (duneWin) {
-    const ring = await duneWin.evaluate(async () => {
-      const root = document.documentElement, was = root.style.fontSize
-      root.style.fontSize = '110%'
-      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
-      const disc = document.querySelector('[data-desk-pill]'), ring = disc?.querySelector('[data-pill-ring]')
-      const d = disc?.getBoundingClientRect(), r = ring?.getBoundingClientRect()
-      const out = { corner: disc ? getComputedStyle(disc).cornerShape ?? 'not read' : null, disc: d && [d.left, d.top, d.right, d.bottom].map(Math.round), ring: r && [r.left, r.top, r.right, r.bottom].map(Math.round) }
-      root.style.fontSize = was
-      return out
-    })
-    check('the disc is a true circle, its ring whole inside it at a larger interface size', ['round', 'superellipse(1)'].includes(ring.corner) && !!ring.disc && !!ring.ring && ring.ring[0] >= ring.disc[0] && ring.ring[1] >= ring.disc[1] && ring.ring[2] <= ring.disc[2] && ring.ring[3] <= ring.disc[3], JSON.stringify(ring))
-  }
+  const page = await h.evaluate((id) => document.querySelector(`[data-need-card="${id}"] [data-need-days]`)?.textContent?.trim() ?? null, dune.id)
+  check('the Dune ring and its card on the Goals page say one number', !!page && numberOf(dune.id) === page, `page ${page}`)
 
-  // 2. Three goals of their own; with five, the rest fold into one disc that says how many.
+  // 2. Five goals: three rings of their own and one that says “+2”; the notch stretches for it in one glide and shrinks back.
   const more = [await make('Run ten kilometres', day(60)), await make('Finish the pottery course', day(90))]
   await wait(3500)
-  const goalsWin = stickies().find((w) => w.url().includes('type=goals'))
-  const discs = stickies().filter((w) => w.url().includes('type=goal&'))
-  check('five goals: three discs of their own', discs.length === 3, `${discs.length} goal windows`)
-  const plusN = goalsWin && await read(goalsWin)
-  await (goalsWin && shot(goalsWin, '2-plus-two'))
-  check('and one disc that says “+2”', plusN?.number === '+2', JSON.stringify(plusN))
+  const five = await read()
+  check('five goals: three rings of their own, and one that says “+2”', five.rings.filter((one) => one.key.startsWith('goal:')).length === 3 && five.rings.find((one) => one.key.startsWith('goals:'))?.number === '+2', JSON.stringify(five.rings))
+  check('the notch is a ring taller for it, about the same middle', five.shape.h === rest.shape.h + 48 && five.shape.y === rest.shape.y - 24, JSON.stringify([rest.shape, five.shape]))
+  await shot(notch, '2-plus-two')
   for (const id of more) await v('goal:drop', id)
   await wait(2500)
+  check('and shrinks back when they end', (await read()).shape.h === rest.shape.h)
 
-  // 3. The pointer. Flung to the edge (one move, fast): nothing comes out. Coming slowly onto the disc: the pills do.
-  if (duneWin) {
-    const size = await duneWin.evaluate(() => ({ w: innerWidth, h: innerHeight }))
-    await duneWin.mouse.move(size.w - 200, 28); await duneWin.mouse.move(size.w - 1, 28); await wait(500)
-    check('a pointer flung to the edge brings no pill out', (await read(duneWin))?.state === 'disc', JSON.stringify(await read(duneWin)))
-    await duneWin.mouse.move(size.w - 300, 300); await wait(400)
-    for (let x = size.w - 110; x <= size.w - 28; x += 5) { await duneWin.mouse.move(x, 28); await wait(25) }
-    await wait(700)
-    check('a pointer that slows onto the disc brings the pills out', (await read(duneWin))?.state === 'out', JSON.stringify(await read(duneWin)))
-    await duneWin.mouse.move(size.w - 300, 300); await wait(900)
-    check('and they go when it leaves', (await read(duneWin))?.state === 'disc')
-  }
+  // 3. Pointed at, a ring says its name beside it; nothing in the notch moves; going down the rings two names never show.
+  const centre = async (id) => { const b = (await read()).rings.find((one) => one.key === (id === 'plus' ? 'plus' : `goal:${id}`)).box; return [b[0] + 20, b[1] + 20] }
+  await notch.mouse.move(...await centre(dune.id))
+  const coming = await frames('3-name', 500)
+  const named = coming.at(-1)
+  check('its name comes out beside the ring, 8 clear of the glass, 40 tall, fading in as it rises', named.names.length === 1 && named.names[0].key === `goal:${dune.id}` && named.names[0].box[3] === 40 && Math.abs(rest.shape.x - 8 - named.names[0].box[0] - named.names[0].box[2]) <= 1 && coming.every((one, n) => !n || !one.names[0] || !coming[n - 1].names[0] || one.names[0].box[1] <= coming[n - 1].names[0].box[1] + 0.1), JSON.stringify(named.names))
+  check('the glass and the rings never move for it', ringsStay(coming) && coming.every((one) => one.shape.w === 54 && one.shape.h === rest.shape.h))
+  check('it says the ring’s number in words', named.names[0]?.said.startsWith(`${numberOf(dune.id)} day`), named.names[0]?.said)
+  check('“Finish Dune before film night” is whole', named.names[0]?.lines.join(' ') === dune.title, JSON.stringify(named.names[0]?.lines))
+  await notch.mouse.move(...await centre(long))
+  const switching = await frames('3-next', 450)
+  check('onto the next ring: never two names at once once the first has gone', switching.slice(4).every((one) => one.names.length <= 1) && switching.at(-1).names[0]?.key === `goal:${long}`, JSON.stringify(switching.map((one) => one.names.length)))
+  const longName = switching.at(-1).names[0]
+  check('a 91-letter name is two lines, ending after a whole word, and whole inside the window', longName?.lines.length === 2 && /\w…$/.test(longName.lines[1]) && longName.box[0] >= 0, JSON.stringify(longName))
+  // The glass told to the Mac is the glass drawn, the name's with it; every word keeps 4.5:1 over a black and a white desktop.
+  const glass = await electron.evaluate((_e, id) => globalThis.haligtreeGlass().find(([one]) => one === id)?.[1].shapes ?? null, at.id)
+  const want = switching.at(-1)
+  check('the Mac’s blur lies under the notch’s very shape, flares and all, and under the name', glass?.length === 2 && JSON.stringify(glass[0]) === JSON.stringify([want.shape.x, want.shape.y, want.shape.w, want.shape.h, want.shape.round, want.shape.flare]) && glass[1].slice(0, 4).every((n, k) => Math.abs(n - longName.box[k]) <= 1), JSON.stringify(glass))
+  const least = await notch.evaluate(() => {
+    const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+    const over = (...colours) => { for (const one of colours) { pen.fillStyle = one; pen.fillRect(0, 0, 1, 1) } return [...pen.getImageData(0, 0, 1, 1).data].slice(0, 3) }
+    const lum = (rgb) => rgb.map((n) => n / 255).map((n) => (n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4)).reduce((sum, n, k) => sum + n * [0.2126, 0.7152, 0.0722][k], 0)
+    const fill = getComputedStyle(document.querySelector('[data-notch-glass]')).fill
+    return Math.min(...['#000', '#fff'].flatMap((ground) => [...document.querySelectorAll('[data-ring-number], [data-notch-name], [data-notch-said]')].map((el) => { const [a, b] = [lum(over(ground, fill)), lum(over(ground, fill, getComputedStyle(el).color))].sort((m, n) => n - m); return (a + 0.05) / (b + 0.05) })))
+  })
+  check('every word on the glass keeps 4.5:1 over a black and a white desktop', least >= 4.5, String(least))
+  const hands = await notch.evaluate(() => [...document.querySelectorAll('[data-notch-ring]')].flatMap((ring) => { const r = ring.getBoundingClientRect(); return [0.2, 0.5, 0.8].map((share) => getComputedStyle(document.elementFromPoint(r.left + r.width * share, r.top + 20)).cursor) }))
+  check('the hand shows over every ring and the “+”', hands.every((one) => one === 'pointer'), hands.join(' '))
+  // Beside the notch clicks go to the app behind.
+  await away(); await wait(400)
+  check('its clear room lets clicks through', await electron.evaluate((_e, id) => globalThis.haligtreeThrough(id), at.id) === true)
 
-  // 4. The approach, frame by frame: each pill only grows; then no word cut, one right edge, the disc's number kept.
-  await near(false); await wait(600)
-  const before = duneWin && await read(duneWin)
-  await near(true, duneWin)
-  const coming = duneWin ? await frames(duneWin, '4-approach', 600) : []
-  check('from the approach until it rests, the pill only grows', coming.length > 6 && onlyGrows(coming) && coming.at(-1).w > 100, JSON.stringify(coming.map((one) => one.w)))
-  // A real pointer, as a hand brings it: from the clear room of the row's window slowly onto the disc. The window takes
-  // the pointer back from the clear room and is given the hand its page asks for (the owner, 16 Dec: "why is it not
-  // cursor pointer?"; a test run only counts it), and the disc it came to grows into its pill.
-  {
-    await near(false); await wait(500)
-    const disc = await duneWin.evaluate(() => { const r = document.querySelector('[data-desk-pill]')?.getBoundingClientRect(); return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null })
-    const before = await electron.evaluate(() => globalThis.haligtreeCursorGiven?.pointer ?? 0)
-    await duneWin.mouse.move(5, 5); await wait(300)
-    if (disc) for (let x = disc.x - 60; x <= disc.x; x += 5) { await duneWin.mouse.move(x, disc.y); await wait(30) }
-    await wait(700)
-    const after = await electron.evaluate(() => globalThis.haligtreeCursorGiven?.pointer ?? 0)
-    const grown = (await read(duneWin))?.state
-    check('a pointer brought slowly onto a disc: its window is given the hand as it takes the pointer back, and that disc grows', !!disc && after > before && grown === 'out', JSON.stringify({ disc, before, after, grown }))
-    await duneWin.mouse.move(5, 5); await wait(500)
-    await near(true, duneWin); await wait(700)
-  }
-  check('the number is drawn once in every frame of the approach', coming.every((one) => one.numbers === 1), JSON.stringify(coming.map((one) => one.numbers)))
-  const outs = []
-  for (const [name, id] of [['dune', dune?.id], ['odyssey', odyssey], ['long', long]]) {
-    const w = goalWin(id)
-    // Each in its turn: the pointer on this one's disc brings this one out, and the one before it folds.
-    await near(true, w); await wait(700)
-    const at = w && await read(w)
-    outs.push(at)
-    await (w && shot(w, `4-pill-${name}`))
-    check(`“${name}”: its pill cuts no word`, !!at && !at.cut && at.lines.every((line) => !/\S…\S/.test(line)) && at.lines.length <= 2, JSON.stringify(at?.lines))
-  }
-  // Only the disc the pointer came to grows (the owner, 16 Dec: "why do they all open"): with the last one out, the
-  // other two are discs again.
-  const others = await Promise.all([dune?.id, odyssey].map(async (id) => { const w = goalWin(id); return w ? (await read(w))?.state : null }))
-  check('one pill is out at a time: with the last one out, the others are discs', outs.at(-1)?.state === 'out' && others.every((one) => one === 'disc'), JSON.stringify({ last: outs.at(-1)?.state, others }))
-  // Frosted glass (the owner, 16 Dec): the Mac's blur lies exactly under the disc, follows it out to its pill, and goes
-  // from under a card, which is paper. Its tint keeps every word readable over a black and over a white desktop.
-  // (Behind the window, so no picture here shows it: what is told to the Mac is read instead.)
-  if (duneWin) {
-    const glass = () => electron.evaluate(({ BrowserWindow }, id) => {
-      const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes(`id=${id}`))
-      return globalThis.haligtreeGlass().find(([one]) => one === win?.id)?.[1].shapes.map((one) => one.map(Math.round)) ?? null
-    }, dune.id)
-    const look = () => duneWin.evaluate(() => {
-      const pill = document.querySelector('[data-desk-pill]')
-      const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
-      const over = (ground, ...colours) => { pen.fillStyle = ground; pen.fillRect(0, 0, 1, 1); for (const one of colours) { pen.fillStyle = one; pen.fillRect(0, 0, 1, 1) } return [...pen.getImageData(0, 0, 1, 1).data].slice(0, 3) }
-      const lum = (rgb) => rgb.map((n) => n / 255).map((n) => (n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4)).reduce((sum, n, k) => sum + n * [0.2126, 0.7152, 0.0722][k], 0)
-      const fill = getComputedStyle(pill).backgroundColor
-      const words = [...pill.querySelectorAll('[data-pill-number], [data-pill-name], [data-pill-said]')].map((one) => getComputedStyle(one).color)
-      const least = Math.min(...['#000', '#fff'].flatMap((ground) => words.map((ink) => { const [a, b] = [lum(over(ground, fill)), lum(over(ground, fill, ink))].sort((x, y) => y - x); return (a + 0.05) / (b + 0.05) })))
-      const r = pill.getBoundingClientRect()
-      return { box: [r.left, r.top, r.width, r.height].map(Math.round), fill, through: over('#000', fill).join() !== over('#fff', fill).join(), least: Math.round(least * 10) / 10, words }
-    })
-    const same = (shapes, at) => shapes?.length >= 1 && shapes[0].slice(0, 4).every((n, k) => Math.abs(n - at.box[k]) <= 1)
-    await near(false); await wait(700)
-    const disc = { glass: await glass(), ...(await look()) }
-    await near(true, duneWin); await wait(800)
-    const pill = { glass: await glass(), ...(await look()) }
-    check('a disc is frosted glass, the blur exactly under it, and under the whole pill it grows into', disc.through && same(disc.glass, disc) && same(pill.glass, pill) && pill.box[2] > 100, JSON.stringify({ disc, pill }))
-    check('every word on the glass keeps 4.5:1 over a black and a white desktop', disc.least >= 4.5 && pill.least >= 4.5, JSON.stringify([disc.least, pill.least, pill.fill, pill.words]))
-    await duneWin.click('[data-desk-pill]:not([data-desk-pill="plus"])', { timeout: 5000 }); await wait(1000)
-    const card = { glass: await glass(), fill: await duneWin.evaluate(() => getComputedStyle(document.querySelector('[data-goal-card]')).backgroundColor) }
-    check('its card is whole paper, with no blur left under it', card.glass?.length === 0 && !/\/\s*0?\.\d|rgba/.test(card.fill), JSON.stringify(card))
-    await duneWin.keyboard.press('Escape'); await wait(1200)
-    await near(true, duneWin); await wait(700)
-  }
-  await near(true, duneWin); await wait(700)
-  check('“Finish Dune before film night” is whole on one line', outs[0]?.lines.length === 1 && /film night$/.test(outs[0].lines[0]), JSON.stringify(outs[0]?.lines))
-  check('“Read the whole Odyssey: 24 books” is whole', outs[1]?.lines.join(' ') === 'Read the whole Odyssey: 24 books', JSON.stringify(outs[1]?.lines))
-  check('a 91-letter name is two lines, ending after a whole word with an ellipsis', outs[2]?.lines.length === 2 && /\w…$/.test(outs[2].lines[1]) && 'Write the first full draft of the long essay on memory and attention before the spring term'.startsWith(`${outs[2].lines[0]} ${outs[2].lines[1].slice(0, -1)} `), JSON.stringify(outs[2]?.lines))
-  check('the pills share one right edge, 8 in', outs.every((one) => one?.right === 8), JSON.stringify(outs.map((one) => one?.right)))
-  check('one-line pills are one height (40); the two-line one 44', outs[0]?.h === 40 && outs[1]?.h === 40 && outs[2]?.h === 44, JSON.stringify(outs.map((one) => one?.h)))
-  check('no window changed size as the pills came out', !!before && before.win.w === outs[0]?.win.w && before.win.h === outs[0]?.win.h, JSON.stringify([before?.win, outs[0]?.win]))
-  // Never narrower than its card (300): a short name's pill rests at the card's width, so a click never widens it.
-  check('every goal’s pill is as wide as its card at least (300)', outs.every((one) => one && one.w >= 299.5), JSON.stringify(outs.map((one) => one?.w)))
-  check('the pill says the disc’s number in words', !!outs[0] && outs[0].said.startsWith(`${outs[0].number} day`), `${outs[0]?.number} / ${outs[0]?.said}`)
-
-  // 5. A click: the pill grows into its card, frames every 50 ms; only ever larger; the number drawn once throughout.
-  let opened = []
-  if (duneWin) {
-    await duneWin.click('[data-desk-pill]:not([data-desk-pill="plus"])')
-    opened = await frames(duneWin, '5-open', 600, '[data-goal-card]')
-  }
-  check('clicked, the surface only ever grows until it rests', opened.length > 6 && onlyGrows(opened) && opened.at(-1).w >= 298, JSON.stringify(opened.map((one) => `${one.w}x${one.h}`)))
-  // "don't like expansion includes width" (the owner, 21 Nov): from the pill, the card opens downward only.
-  check('clicked, the pill opens straight down: its width is the pill’s own in every frame', opened.length > 6 && opened.every((one) => Math.abs(one.w - outs[0].w) <= 1) && opened.at(-1).h > 200, `pill ${outs[0]?.w}; frames ${JSON.stringify(opened.map((one) => one.w))}`)
-  check('the number is drawn once in every frame of the opening', opened.every((one) => one.numbers === 1), JSON.stringify(opened.map((one) => one.numbers)))
-  const cardSays = duneWin && await duneWin.evaluate(() => ({ days: document.querySelector('[data-need-days]')?.textContent?.trim(), gone: document.querySelector('[data-need-logs]')?.textContent ?? '', next: document.querySelector('[data-goal-next]')?.textContent ?? '', grid: !!document.querySelector('[data-goal-grid] *'), tape: !!document.querySelector('[data-tape], .mf-tape'), log: !!document.querySelector('[data-need-log]') }))
-  check('disc, pill and card say one number', !!cardSays && cardSays.days === outs[0]?.number, JSON.stringify(cardSays))
-  check('the card keeps every fact: the share of time gone, the linked day, the grid of days, “Log progress”; and no tape', !!cardSays && /of the time gone/.test(cardSays.gone) && /Dune film night/.test(cardSays.next) && cardSays.grid && cardSays.log && !cardSays.tape, JSON.stringify(cardSays))
-  await (duneWin && shot(duneWin, '5-card'))
-  // The card's foot: the share of time gone and the logs on a line of their own, on the card's left edge, in the
-  // size of the day's line, above “Log progress”, clear of the card's right edge, and no “·” ending or starting a line.
-  const foot = duneWin && await duneWin.evaluate(() => {
+  // 4. A goal pressed: the notch itself swells into the card, one shape, only ever larger, no ring moving.
+  await notch.click(ringOf(dune.id))
+  const opened = await frames('4-open', 700)
+  const out = opened.at(-1)
+  check('pressed, the one shape swells to 390 wide and only ever grows', out.shape.w === 390 && out.shape.round === 26 && opened.length > 6 && opened.every((one, n) => !n || (one.shape.w >= opened[n - 1].shape.w - 0.1 && one.shape.h >= opened[n - 1].shape.h - 0.1)), JSON.stringify(opened.map((one) => `${Math.round(one.shape.w)}x${Math.round(one.shape.h)}`)))
+  check('no ring moves as it swells, and its window never does', ringsStay(opened) && JSON.stringify((await places()).box) === JSON.stringify(at.box))
+  check('the card lies inside the glass, with no paper or shadow of its own', out.cards.length === 1 && out.cards[0].box[2] === 336 && out.cards[0].box[1] >= out.shape.y - 0.5 && out.cards[0].box[1] + out.cards[0].box[3] <= out.shape.y + out.shape.h + 0.5 && await notch.evaluate(() => { const look = getComputedStyle(document.querySelector('[data-notch-card] > *')); return look.backgroundColor === 'rgba(0, 0, 0, 0)' && look.boxShadow === 'none' }), JSON.stringify(out.cards))
+  const says = await notch.evaluate(() => { const card = document.querySelector('[data-goal-card]'); return { days: card.querySelector('[data-need-days]')?.textContent?.trim(), gone: card.querySelector('[data-need-logs]')?.textContent ?? '', next: card.querySelector('[data-goal-next]')?.textContent ?? '', grid: !!card.querySelector('[data-goal-grid] *'), log: !!card.querySelector('[data-need-log]'), over: card.scrollHeight - card.clientHeight } })
+  check('ring and card say one number, and the card keeps every fact, none cut', says.days === numberOf(dune.id) && /of the time gone/.test(says.gone) && /Dune film night/.test(says.next) && says.grid && says.log && says.over <= 1, JSON.stringify(says))
+  await shot(notch, '4-card')
+  // The card's foot: the share of time gone and the logs on a line of their own, above “Log progress”, no “·” left hanging.
+  const foot = await notch.evaluate(() => {
     const box = (sel) => document.querySelector(`[data-goal-card] ${sel}`)?.getBoundingClientRect()
     const card = document.querySelector('[data-goal-card]').getBoundingClientRect()
     const logs = document.querySelector('[data-goal-card] [data-need-logs]')
@@ -250,150 +152,110 @@ try {
   check('the card’s foot: “… of the time gone · … logs” has a line of its own on the card’s left edge, sized as the day’s line, above “Log progress”, 16 or more from the right edge, no dot hanging',
     !!foot && foot.left === 0 && foot.buttonLeft === 0 && foot.aboveButton && foot.fromRight >= 16 && foot.size[0] === foot.size[1] && foot.hung === 0, JSON.stringify(foot))
 
-  // 5b. Pointed at, nothing in the card moves: every part's box and the window, before, on it, and after.
-  if (duneWin) {
-    const boxes = () => duneWin.evaluate(() => [...document.querySelectorAll('[data-goal-card], [data-goal-card] [data-card-title], [data-goal-card] [data-need-days], [data-goal-card] [data-card-controls], [data-goal-card] [data-goal-next], [data-goal-card] [data-goal-grid], [data-goal-card] [data-need-log]')].map((el) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((n) => Math.round(n * 10) / 10) }).concat([[innerWidth, innerHeight, 0, 0]]))
-    const place = () => electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.webContents.getURL().includes('type=goal&')).map((w) => w.getBounds()))
-    const a = [await boxes(), await place()]
-    await duneWin.hover('[data-goal-card] [data-card-title]'); await wait(600)
-    const b = [await boxes(), await place()]
-    await shot(duneWin, '5b-card-pointed-at')
-    await duneWin.mouse.move(2, 2); await wait(600)
-    const d = [await boxes(), await place()]
-    const moved = (one, two) => JSON.stringify(one) !== JSON.stringify(two) && one[0].some((box, at) => box.some((n, i) => Math.abs(n - (two[0][at]?.[i] ?? 1e9)) > 1))
-    check('pointed at, no part of the card and no window moves by more than 1px', !moved(a, b) && !moved(b, d) && JSON.stringify(a[1]) === JSON.stringify(b[1]) && JSON.stringify(b[1]) === JSON.stringify(d[1]), JSON.stringify({ a: a[0], b: b[0] }).slice(0, 380))
-  }
+  // 5. Another ring pressed with a card open: that goal's card in the same glass, the pressed ring gold and no other.
+  await notch.click(ringOf(odyssey))
+  const turned = await frames('5-switch', 600)
+  const gold = await notch.evaluate(() => { const ink = (el) => getComputedStyle(el.querySelector('[data-ring] circle:last-child')).stroke; const rings = [...document.querySelectorAll('[data-notch-ring]')].filter((el) => el.querySelector('[data-ring]')); const open = rings.find((el) => el.getAttribute('aria-expanded') === 'true'); return { open: open?.dataset.notchRing, alone: rings.filter((el) => ink(el) === ink(open)).length } })
+  check('another ring: its card, in glass that never narrows, only its ring gold', turned.at(-1).cards.length === 1 && turned.at(-1).open === `goal:${odyssey}` && turned.every((one) => one.shape.w === 390) && ringsStay(turned) && gold.open === `goal:${odyssey}` && gold.alone === 1, JSON.stringify(gold))
 
-  // 6. Each way back folds it, only ever smaller; a click on the disc right after opens it again, and never by itself.
-  const isOpen = () => duneWin.evaluate(() => document.documentElement.hasAttribute('data-pill-open'))
-  if (duneWin) {
-    await duneWin.keyboard.press('Escape')
-    const closing = await frames(duneWin, '6-fold-esc', 450, '[data-goal-card]')
-    // Two pictures are enough to see it shrink: with the Mac busy the fold (about a third of a second) ends before a third is taken.
-    check('Esc folds it, only ever smaller', closing.length >= 2 && onlyShrinks(closing), JSON.stringify(closing.map((one) => `${one.w}x${one.h}`)))
-    await wait(900)
-    check('folded, it is its disc again and stays one with the pointer where it lay', !(await isOpen()) && (await read(duneWin))?.state === 'disc', JSON.stringify(await read(duneWin)))
-    await wait(1500)
-    check('and it does not open by itself', !(await isOpen()))
-    await duneWin.click('[data-desk-pill]:not([data-desk-pill="plus"])'); await wait(900)
-    check('a click on the disc right after opens it again', await isOpen())
-    await duneWin.click('[data-sticky-close]'); await wait(1200)
-    check('its − folds it', !(await isOpen()))
-    await duneWin.click('[data-desk-pill]:not([data-desk-pill="plus"])', { timeout: 5000 }); await wait(900)
-    check('open again, for the click away', await isOpen())
-    // The Dune card's own window, by its goal's id. (Every goal's row is one width, so the old pick, "the goal window
-    // wider than 280", took whichever goal came first and told that one instead: 16 Dec, the card stayed open.)
-    const told = await electron.evaluate(({ BrowserWindow }, id) => { const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('type=goal&') && w.webContents.getURL().includes(`id=${id}`)); win?.emit('blur'); return !!win }, dune.id)
-    await wait(1200)
-    check('a click away folds it', told && !(await isOpen()), `its window was told: ${told}`)
-    // Opened three times and folded three ways: the app listens for a click away once, not once per opening.
-    const heard = await electron.evaluate(({ BrowserWindow }, id) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes(`id=${id}`))?.listenerCount('blur') ?? -1, dune.id)
-    await duneWin.click('[data-desk-pill]:not([data-desk-pill="plus"])', { timeout: 5000 }); await wait(900)
-    const heardOpen = await electron.evaluate(({ BrowserWindow }, id) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes(`id=${id}`))?.listenerCount('blur') ?? -1, dune.id)
-    check('open, its window listens for a click away once; folded, not at all', heardOpen === heard + 1, `folded ${heard}, open ${heardOpen}`)
-    await duneWin.keyboard.press('Escape'); await wait(1200)
-  }
+  // 6. Each way it folds, only ever smaller, and never open again by itself.
+  await notch.keyboard.press('Escape')
+  const closing = await frames('6-fold', 600)
+  check('Esc folds it, only ever smaller, back to the strip it was', closing.length >= 2 && closing.every((one, n) => !n || (one.shape.w <= closing[n - 1].shape.w + 0.1 && one.shape.h <= closing[n - 1].shape.h + 0.1)) && JSON.stringify(closing.at(-1).shape) === JSON.stringify(rest.shape), JSON.stringify(closing.at(-1).shape))
+  const isOpen = async () => (await read()).open !== null
+  await wait(1500)
+  check('and it does not open by itself', !(await isOpen()))
+  await notch.click(ringOf(dune.id)); await wait(700)
+  await notch.click('[data-sticky-close]'); await wait(700)
+  check('its − folds it', !(await isOpen()))
+  await notch.click(ringOf(dune.id)); await wait(700)
+  await notch.click(ringOf(dune.id)); await wait(700)
+  check('its own ring pressed again folds it', !(await isOpen()))
+  await notch.click(ringOf(dune.id)); await wait(700)
+  const wasOut = await isOpen()
+  await electron.evaluate(({ BrowserWindow }, id) => void BrowserWindow.fromId(id).emit('blur'), at.id); await wait(700)
+  check('a click away folds it', wasOut && !(await isOpen()))
 
-  // Step 7 starts from the disc, whatever happened above: a card still out is folded as a person would (Esc), and
-  // waited for (capped), so a fault in one way of folding is one red line and never a timeout on the next click.
-  if (duneWin) {
-    for (let n = 0; n < 2 && (await isOpen()); n++) { await duneWin.keyboard.press('Escape'); await wait(1200) }
-    const at = await read(duneWin)
-    check('before logging, the goal is its disc or pill again, its card away', !(await isOpen()) && !!at && at.kind === 'folded', JSON.stringify(at))
-  }
+  // 7. “Log progress” on the card does what the Goals page's does: the goal's page, its log field taking the keys.
+  await notch.click(ringOf(dune.id)); await wait(700)
+  await notch.click('[data-need-log]', { timeout: 5000 }); await wait(1800)
+  const typing = await h.evaluate(() => !!document.activeElement?.closest('[data-log-box]'))
+  await h.keyboard.type('Read to chapter nine'); await h.keyboard.press('Enter'); await wait(1200)
+  check('“Log progress” on the card opens the goal with its log field taking the keys, and the log is kept', typing && await h.evaluate(() => document.body.textContent?.includes('Read to chapter nine')))
+  if (await isOpen()) await notch.keyboard.press('Escape')
+  await wait(600)
 
-  // 7. “Log progress” from the card does what the Goals page's does: the goal's page, its log field taking the keys.
-  if (duneWin) {
-    await duneWin.click('[data-desk-pill]:not([data-desk-pill="plus"])', { timeout: 5000 }); await wait(900)
-    await duneWin.click('[data-need-log]', { timeout: 5000 }); await wait(1800)
-    const field = await h.evaluate(() => ({ box: !!document.querySelector('[data-log-box]'), typing: !!document.activeElement?.closest('[data-log-box]') }))
-    await h.keyboard.type('Read to chapter nine'); await h.keyboard.press('Enter'); await wait(1200)
-    const logged = await h.evaluate(() => document.body.textContent?.includes('Read to chapter nine'))
-    check('“Log progress” on the card opens the goal with its log field taking the keys, and the log is kept', field.typing && logged, JSON.stringify(field))
-    await h.screenshot({ path: join(shots, '7-logged.png') })
-  }
+  // 7b. Carried: the window alone moves, so nothing in it can trail; held whole on the screen at its end; then the other edge, mirrored.
+  const grip = { x: at.area.x + at.area.width - 27, y: at.box.y + 400 }
+  const carry = (x, y) => notch.evaluate(([x, y]) => window.api.carry(x, y), [x, y])
+  await notch.evaluate(([x, y]) => window.api.grab(x, y), [grip.x, grip.y])
+  const steps = []
+  for (let n = 1; n <= 10; n++) { await carry(grip.x, grip.y - n * 12); await wait(30); steps.push({ y: (await places()).box.y, inside: JSON.stringify((({ shape, rings }) => ({ shape, rings }))(await read())) }) }
+  check('carried, the whole notch goes with the hand as one, and nothing inside it moves', steps.every((one, n) => one.y === at.box.y - (n + 1) * 12 && one.inside === steps[0].inside), JSON.stringify(steps.map((one) => one.y)))
+  await carry(grip.x, -2000); await wait(200)
+  const top = await places()
+  check('carried past the screen’s end it stops whole on the screen', top.box.y + rest.shape.y - 14 === top.area.y, JSON.stringify(top))
+  await notch.evaluate(() => window.api.letGo()); await notch.click(ringOf(dune.id)); await wait(800)
+  const high = await read()
+  check('a goal opened there grows down, all of it on the screen, its rings where they were', top.box.y + high.shape.y - 14 >= top.area.y && high.shape.h >= 390 && JSON.stringify(high.rings.map((one) => one.box)) === JSON.stringify(rest.rings.map((one) => one.box)), JSON.stringify(high.shape))
+  await shot(notch, '7-top')
+  await notch.keyboard.press('Escape'); await wait(600)
+  await notch.evaluate(([x, y]) => window.api.grab(x, y), [grip.x, top.box.y + 400])
+  await carry(at.area.x + 27, grip.y); await wait(600)
+  const left = await read()
+  await shot(notch, '7-left')
+  check('carried to the other edge it is its own mirror there', left.side === 'left' && left.shape.x === 0 && left.shape.flare === -14 && left.rings.every((one) => one.box[0] === 7) && (await places()).box.x === at.area.x, JSON.stringify(left.shape))
+  await carry(grip.x, grip.y); await notch.evaluate(() => window.api.letGo()); await wait(600)
 
-  // 8. Due today and past its day: the disc's own words for each, warm, and nothing blinking.
+  // 7c. An app fills the screen: the notch slips into the edge, 9 points left; the pointer near, it is back; gone, it slips in again.
+  const fill = (on) => electron.evaluate((_e, on) => globalThis.haligtreeFills(on), on)
+  await away(); await fill(true); await wait(1400)
+  const tucked = await read()
+  await shot(notch, '7-tucked')
+  check('with an app filling the screen, all but 9 points of it slip into the edge', tucked.tucked && Math.abs(tucked.shift - 45) <= 0.5, String(tucked.shift))
+  await notch.mouse.move(rest.win[0] - 60, 400); await wait(600)
+  check('the pointer near the edge brings it back', (await read()).shift === 0)
+  await notch.click(ringOf(dune.id)); await away(); await wait(800)
+  check('open, it stays out', (await read()).shift === 0 && await isOpen())
+  await notch.keyboard.press('Escape'); await wait(800)
+  check('folded with the pointer away, it slips in again', Math.abs((await read()).shift - 45) <= 0.5)
+  await fill(false); await wait(1400)
+  check('the app gone, it stands out again', (await read()).shift === 0)
+
+  // 8. Due today and past its day: the ring's own words for each, and nothing that loops.
   const due = await make('Hand in the essay', day(0))
   const late = await make('Renew the passport', day(-3))
-  await wait(3500); await near(false); await wait(600)
-  for (const [name, id, want] of [['due-today', due, 'Today'], ['past', late, '3past']]) {
-    const w = goalWin(id) ?? stickies().find((one) => one.url().includes(id))
-    const at = w && await read(w)
-    await (w && shot(w, `8-${name}`))
-    check(`“${name}” reads ${want}`, at?.number.replace(/\s/g, '') === want, JSON.stringify(at))
-    const still = w && await w.evaluate(() => document.getAnimations().filter((one) => one.playState === 'running' && (one.effect?.getTiming().iterations ?? 1) === Infinity && one.effect?.target?.closest?.('[data-desk-pill]')).length)
-    check(`“${name}” has nothing that loops`, still === 0, String(still))
-  }
-
-  // A goal with no day has no countdown to keep in sight (its page offers no “On screen”): no disc is made for it.
   const someday = await v('goal:new', 'Learn to sail one day', null)
-  await v('goal:beacon:set', someday, 'always'); await wait(2500)
-  check('a goal with no day has no disc', !goalWin(someday))
+  await v('goal:beacon:set', someday, 'always')
+  await wait(3500)
+  const pressing = await read()
+  await shot(notch, '8-pressing')
+  for (const [id, want] of [[due, 'Today'], [late, '3past']]) check(`a ring reads ${want}`, pressing.rings.find((one) => one.key === `goal:${id}`) ? (await notch.evaluate((sel) => { const n = document.querySelector(`${sel} [data-ring-number]`); return `${n.querySelector('[data-roll]')?.getAttribute('aria-label') ?? n.firstChild.textContent}${n.querySelector('[data-ring-unit]')?.textContent ?? ''}` }, ringOf(id))) === want : false, JSON.stringify(pressing.rings))
+  check('nothing in the notch loops', await notch.evaluate(() => document.getAnimations().filter((one) => one.playState === 'running' && one.effect?.getTiming().iterations === Infinity).length) === 0)
+  check('a goal with no day has no ring', !pressing.rings.some((one) => one.key === `goal:${someday}`))
 
-  // 9. The “+”: a disc of the same size with no number; with the pills out it says “New note”; pressed, a note to type in.
-  const last = (await Promise.all(stickies().map(async (w) => ((await w.evaluate(() => !!document.querySelector('[data-desk-pill="plus"]'))) ? w : null)))).find(Boolean)
+  // 9. The “+”: it says “New note”; pressed, a note out on the desktop to type in. Folded with a goal open, both fold at once.
+  await notch.mouse.move(...await centre('plus')); await wait(500)
+  const plusSays = (await read()).names
+  check('the “+” says “New note”, and no other name is out', plusSays.length === 1 && plusSays[0].lines.join() === 'New note', JSON.stringify(plusSays))
   const count = stickies().length
-  if (last) {
-    const plus = await last.evaluate(() => { const one = document.querySelector('[data-desk-pill="plus"]'); const r = one.getBoundingClientRect(); return { w: r.width, h: r.height, number: one.querySelector('[data-pill-number]')?.textContent ?? '' } })
-    check('the “+” is a disc of the same size, with no number', Math.abs(plus.w - 40) <= 0.5 && Math.abs(plus.h - 40) <= 0.5 && plus.number === '', JSON.stringify(plus))
-    // The pointer by the “+” itself brings the “+” out, and not the pill above it in the same window.
-    await near(true, last)
-    const plusAt = await last.evaluate(() => { const r = document.querySelector('[data-desk-pill="plus"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })
-    await last.mouse.move(plusAt.x - 4, plusAt.y); await last.mouse.move(plusAt.x, plusAt.y); await wait(700)
-    const pair = await last.evaluate(() => [...document.querySelectorAll('[data-desk-pill]')].map((one) => `${one.getAttribute('data-desk-pill')}:${one.getAttribute('data-stack-near')}`))
-    check('the pointer by the “+”: the “+” is out and the pill above it is a disc', pair.includes('plus:out') && pair.filter((one) => one.endsWith(':out')).length === 1, pair.join(' '))
-    check('with the pills out it says “New note”', (await last.evaluate(() => document.querySelector('[data-desk-pill="plus"] [data-pill-line]')?.textContent)) === 'New note')
-    await shot(last, '9-plus-pill')
-    // The hand over every part of a pill and of the “+” (the owner, 16 Dec: "why is it not cursor pointer?"): read at the
-    // point itself, so anything laid over the pill that brings the arrow back is caught.
-    const hands = await last.evaluate(() => [...document.querySelectorAll('[data-desk-pill]')].flatMap((pill) => {
-      const r = pill.getBoundingClientRect()
-      return [0.1, 0.5, 0.9].map((share) => {
-        const x = r.left + r.width * share, y = r.top + r.height / 2
-        const under = document.elementFromPoint(x, y)
-        return { pill: pill.getAttribute('data-desk-pill'), share, cursor: under ? getComputedStyle(under).cursor : 'nothing there', under: under ? `${under.tagName.toLowerCase()}${[...under.attributes].filter((one) => one.name.startsWith('data-')).map((one) => `[${one.name}]`).join('')}` : null, inPill: !!under && pill.contains(under) }
-      })
-    }))
-    check('the hand shows over every part of each pill and of the “+”', hands.length >= 6 && hands.every((one) => one.cursor === 'pointer' && one.inPill), JSON.stringify(hands.filter((one) => one.cursor !== 'pointer' || !one.inPill).slice(0, 3)))
-    await last.click('[data-desk-pill="plus"]'); await wait(2500)
-    const note = stickies().find((w) => w.url().includes('type=capture') && !w.url().includes('pill'))
-    check('the “+” makes a new note on the desktop', stickies().length === count + 1)
-    const fresh = stickies().at(-1)
-    await fresh.keyboard.type('milk'); await wait(500)
-    check('that can be typed in at once', await fresh.evaluate(() => document.body.textContent?.includes('milk')),
-      JSON.stringify(await fresh.evaluate(() => ({ url: location.search.slice(0, 70), focus: document.hasFocus(), on: document.activeElement ? `${document.activeElement.tagName}.${String(document.activeElement.className).slice(0, 40)}` : null, editors: document.querySelectorAll('.tiptap').length, editable: document.querySelector('.tiptap')?.getAttribute('contenteditable') ?? null, words: document.body.innerText.slice(0, 60) }))))
-    // The new note open, a goal grown out of its disc, and “Fold every card into its pill” from the goal's own menu (the
-    // owner, 16 Dec: "clicking the fold option of the sticky is moving things to different locations or glitching the
-    // goal open and shut"): both are discs, the goal's card never moves while it is out, and neither opens again.
-    if (duneWin) {
-      // Its card may still be out from “Log progress”.
-      for (let n = 0; n < 2 && (await isOpen()); n++) { await duneWin.keyboard.press('Escape'); await wait(1200) }
-      await duneWin.click('[data-desk-pill]:not([data-desk-pill="plus"])', { timeout: 5000 }); await wait(1200)
-      const out = await isOpen()
-      await duneWin.evaluate(() => {
-        const seen = (window.__foldSeen = [])
-        const end = performance.now() + 5000
-        const look = () => {
-          const card = document.querySelector('[data-goal-card]')?.getBoundingClientRect()
-          seen.push({ open: document.documentElement.hasAttribute('data-pill-open'), x: Math.round(screenX + (card?.right ?? 0)), y: Math.round(screenY + (card?.top ?? 0)) })
-          if (performance.now() < end) setTimeout(look, 30)
-        }
-        look()
-      })
-      await duneWin.locator('[data-goal-card]').click({ button: 'right', position: { x: 60, y: 120 } }); await wait(1000)
-      const menu = electron.windows().find((w) => w.url().includes('view=menu'))
-      await menu?.getByRole('menuitem', { name: /Fold every card/ }).first().click({ timeout: 4000 }).catch(() => {}); await wait(4500)
-      const seen = await duneWin.evaluate(() => window.__foldSeen)
-      const turns = seen.filter((one, at) => at && one.open !== seen[at - 1].open).length
-      const places = [...new Set(seen.filter((one) => one.open).map((one) => `${one.x},${one.y}`))]
-      const noteIs = await read(fresh)
-      check('“Fold every card” with a goal out of its disc and a note open: both fold, the goal never moving while it is out, and nothing opens again',
-        out && !(await isOpen()) && turns === 1 && places.length === 1 && noteIs?.kind === 'folded', JSON.stringify({ out, turns, places, note: noteIs }))
-    } else check('a goal to fold with the note', false)
-    if ((await read(fresh))?.kind !== 'folded') await fresh.evaluate(() => window.api.pinSticky(false)); await wait(1500)
-    check('folded, the new note is a disc in the column', (await read(fresh))?.state !== undefined && Math.abs(((await read(fresh))?.w ?? 0) - 40) <= 0.5 || (await read(fresh))?.state === 'out', JSON.stringify(await read(fresh)))
-  } else check('the stack has its “+”', false, JSON.stringify(await Promise.all(stickies().map(async (w) => ({ w: (/type=(\w+)/.exec(w.url())?.[1] ?? '?') + ':' + (/id=([\w]{4})/.exec(w.url())?.[1] ?? '') + ':' + (/nth=(\d+)/.exec(w.url())?.[1] ?? ''), ...(await w.evaluate(() => ({ p: [...document.querySelectorAll('[data-desk-pill]')].map((one) => one.getAttribute('data-desk-pill')).join('+'), v: document.visibilityState[0] })).catch((e) => ({ err: String(e).slice(0, 60) }))) })))))
+  await notch.click('[data-notch-ring="plus"]'); await wait(2500)
+  const fresh = stickies().at(-1)
+  check('the “+” makes a new note on the desktop', stickies().length === count + 1)
+  await fresh.keyboard.type('milk'); await wait(500)
+  check('that can be typed in at once', await fresh.evaluate(() => document.body.textContent?.includes('milk')))
+  const first = pressing.rings.find((one) => one.key.startsWith('goal:')).key
+  await notch.click(`[data-notch-ring="${first}"]`); await wait(800)
+  await notch.click(`[data-notch-ring="${first}"]`, { button: 'right' }); await wait(1000)
+  const menu = electron.windows().find((w) => w.url().includes('view=menu'))
+  await menu?.getByRole('menuitem', { name: /Fold every card/ }).first().click({ timeout: 4000 }).catch(() => {}); await wait(2000)
+  const noteKey = `capture:${new URL(fresh.url()).searchParams.get('id')}`
+  const all = await read()
+  check('“Fold every card” with a goal open and a note out: the goal folds and the note is a ring', all.open === null && all.rings.some((one) => one.key === noteKey) && all.shape.w === 54, JSON.stringify(all.rings.map((one) => one.key)))
+  // A note's ring: pressed, its card is out beside the notch, clear of it, and its ring gone.
+  await notch.click(`[data-notch-ring="${noteKey}"]`); await wait(1500)
+  const card = await electron.evaluate(({ BrowserWindow }, id) => { const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes(`id=${id}`)); return { up: win.isVisible(), box: win.getBounds(), clear: win.qaOpacity ?? win.getOpacity() } }, noteKey.slice(8))
+  check('its ring pressed, the note’s card is out beside the notch and clear of it, whole', card.up && card.clear === 1 && card.box.x + card.box.width - 20 <= at.area.x + at.area.width - 54 && !(await read()).rings.some((one) => one.key === noteKey), JSON.stringify(card))
 } catch (error) {
   check(`the walk ran to its end (${String(error?.message ?? error).slice(0, 300)})`, false)
 } finally {

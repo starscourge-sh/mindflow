@@ -4,7 +4,11 @@
 // its hint, or a sticky's card) and nothing else, so the clear room round them stays clear. Electron's own vibrancy
 // fills the whole window with square-ish corners; this is the one piece it cannot do.
 //   glass(handle, dark, shapes)   handle: win.getNativeWindowHandle(); shapes: [[x, y, width, height, radius], ...]
-//                                 in the page's pixels from its top left. No shapes: the glass is taken away.
+//                                 in the page's pixels from its top left. No shapes: the glass is taken away. A sixth number is a
+//                                 notch's flare: how far it curves out along the screen's edge above and below itself, on its
+//                                 right side (more than 0) or its left (less).
+//   windows()                     where the other ordinary windows on the screen are: [[x, y, width, height], ...], from the
+//                                 main screen's top left. Their places only, never a name or a picture: no permission asked.
 //   nonActivating(handle)         a panel that takes the keys and clicks without making Haligtree the front app.
 //   floatingPanel(handle)         a panel marked as one to window managers (AXFloatingWindow): never tiled, moved or resized.
 //   spell(text, start, length)    whether the word at that place in the text is misspelt, as the Mac judges it.
@@ -24,7 +28,7 @@
 
 static const NSInteger kTag = 0x6c617373; // "lass": the view this module put in, found again by its tag.
 
-struct Shape { CGFloat x, y, w, h, r; };
+struct Shape { CGFloat x, y, w, h, r, flare; };
 
 /** The glass, known by its tag (NSView's own tag cannot be set from outside), and never in the way of a click. */
 @interface MFGlassView : NSVisualEffectView
@@ -40,6 +44,25 @@ static NSView *contentOf(napi_env env, napi_value buffer) {
   if (napi_get_buffer_info(env, buffer, &data, &length) != napi_ok || length < sizeof(void *)) return nil;
   NSView *view = (__bridge NSView *)(*(void **)data);
   return view.window ? view.window.contentView : view;
+}
+
+/** The notch's outline, curve for curve the page's own (notch.tsx `outline`): flush with the screen's edge, flaring out along it. */
+static NSBezierPath *NotchPath(const Shape &s) {
+  CGFloat f = fabs(s.flare), r = s.r, t = s.y, b = s.y + s.h;
+  // How far in from the screen's edge, on either side.
+  CGFloat edge = s.flare > 0 ? s.x + s.w : s.x, way = s.flare > 0 ? -1 : 1;
+  auto at = [&](CGFloat in, CGFloat y) { return NSMakePoint(edge + way * in, y); };
+  NSBezierPath *path = [NSBezierPath bezierPath];
+  [path moveToPoint:at(0, t - f)];
+  [path curveToPoint:at(f, t) controlPoint1:at(0, t - f * 0.3) controlPoint2:at(f * 0.35, t)];
+  [path lineToPoint:at(s.w - r, t)];
+  [path curveToPoint:at(s.w, t + r) controlPoint1:at(s.w - r * 0.35, t) controlPoint2:at(s.w, t + r * 0.35)];
+  [path lineToPoint:at(s.w, b - r)];
+  [path curveToPoint:at(s.w - r, b) controlPoint1:at(s.w, b - r * 0.35) controlPoint2:at(s.w - r * 0.35, b)];
+  [path lineToPoint:at(f, b)];
+  [path curveToPoint:at(0, b + f) controlPoint1:at(f * 0.35, b) controlPoint2:at(0, b + f * 0.3)];
+  [path closePath];
+  return path;
 }
 
 static napi_value Glass(napi_env env, napi_callback_info info) {
@@ -58,12 +81,14 @@ static napi_value Glass(napi_env env, napi_callback_info info) {
   for (uint32_t i = 0; i < count; i++) {
     napi_value one;
     if (napi_get_element(env, argv[2], i, &one) != napi_ok) continue;
-    double v[5] = {0, 0, 0, 0, 0};
-    for (uint32_t k = 0; k < 5; k++) {
+    double v[6] = {0, 0, 0, 0, 0, 0};
+    uint32_t given = 0;
+    napi_get_array_length(env, one, &given);
+    for (uint32_t k = 0; k < std::min(given, 6u); k++) {
       napi_value n;
       if (napi_get_element(env, one, k, &n) == napi_ok) napi_get_value_double(env, n, &v[k]);
     }
-    if (v[2] > 0 && v[3] > 0) shapes.push_back({v[0], v[1], v[2], v[3], v[4]});
+    if (v[2] > 0 && v[3] > 0) shapes.push_back({v[0], v[1], v[2], v[3], v[4], v[5]});
   }
 
   NSVisualEffectView *glass = [content viewWithTag:kTag];
@@ -93,12 +118,39 @@ static napi_value Glass(napi_env env, napi_callback_info info) {
   glass.maskImage = [NSImage imageWithSize:size flipped:YES drawingHandler:^BOOL(NSRect) {
     [[NSColor blackColor] setFill];
     for (const Shape &s : drawn) {
+      if (s.flare != 0) {
+        [NotchPath(s) fill];
+        continue;
+      }
       CGFloat r = MIN(s.r, MIN(s.w, s.h) / 2);
       [[NSBezierPath bezierPathWithRoundedRect:NSMakeRect(s.x, s.y, s.w, s.h) xRadius:r yRadius:r] fill];
     }
     return YES;
   }];
   return nothing;
+}
+
+// The ordinary windows on the screen now (layer 0: an app's own, never a panel, the Dock or the menu bar): their places.
+static napi_value Windows(napi_env env, napi_callback_info info) {
+  napi_value out;
+  napi_create_array(env, &out);
+  NSArray *all = CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID));
+  uint32_t n = 0;
+  for (NSDictionary *one in all) {
+    CGRect box;
+    if ([one[(id)kCGWindowLayer] intValue] != 0 || [one[(id)kCGWindowAlpha] doubleValue] < 0.1) continue;
+    if (!CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)one[(id)kCGWindowBounds], &box)) continue;
+    double v[4] = {box.origin.x, box.origin.y, box.size.width, box.size.height};
+    napi_value place;
+    napi_create_array_with_length(env, 4, &place);
+    for (uint32_t k = 0; k < 4; k++) {
+      napi_value number;
+      napi_create_double(env, v[k], &number);
+      napi_set_element(env, place, k, number);
+    }
+    napi_set_element(env, out, n++, place);
+  }
+  return out;
 }
 
 // For a probe: the glass's size and its mask's, against the window's: [viewW, viewH, maskW, maskH,
@@ -564,6 +616,7 @@ NAPI_MODULE_INIT() {
   if (napi_create_function(env, "nonActivating", NAPI_AUTO_LENGTH, NonActivating, NULL, &fn) == napi_ok) napi_set_named_property(env, exports, "nonActivating", fn);
   if (napi_create_function(env, "floatingPanel", NAPI_AUTO_LENGTH, FloatingPanel, NULL, &fn) == napi_ok) napi_set_named_property(env, exports, "floatingPanel", fn);
   if (napi_create_function(env, "stationary", NAPI_AUTO_LENGTH, Stationary, NULL, &fn) == napi_ok) napi_set_named_property(env, exports, "stationary", fn);
+  if (napi_create_function(env, "windows", NAPI_AUTO_LENGTH, Windows, NULL, &fn) == napi_ok) napi_set_named_property(env, exports, "windows", fn);
   if (napi_create_function(env, "glassFrame", NAPI_AUTO_LENGTH, GlassFrame, NULL, &fn) == napi_ok) napi_set_named_property(env, exports, "glassFrame", fn);
   if (napi_create_function(env, "spell", NAPI_AUTO_LENGTH, Spell, NULL, &fn) == napi_ok) napi_set_named_property(env, exports, "spell", fn);
   if (napi_create_function(env, "learn", NAPI_AUTO_LENGTH, Learn, NULL, &fn) == napi_ok) napi_set_named_property(env, exports, "learn", fn);
