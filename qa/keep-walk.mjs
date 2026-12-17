@@ -363,7 +363,7 @@ try {
     await h.keyboard.press('Enter'); await wait(1500)
     const head = h.locator('[data-question-head]').first()
     check('the new question opens on its own page', await head.waitFor({ timeout: 6000 }).then(() => true, () => false), await said())
-    const id = await h.locator('[data-open]').first().getAttribute('data-open').catch(() => null)
+    const id = await h.locator('[data-open]:not([data-open=""])').first().getAttribute('data-open').catch(() => null)
     // A clue, as a person adds one: the page's “Add a clue”, then the words and Enter in the field at its foot.
     await h.locator('[data-question-add]').first().click(); await wait(600)
     await h.keyboard.type('Only ever when someone is watching.', { delay: 15 })
@@ -392,7 +392,7 @@ try {
       return { answer: top('[data-question-answer-box]'), clues: top('[data-question-clues]') }
     })
     check('the answer stands above its clues', order.answer !== null && (order.clues === null || order.answer < order.clues), JSON.stringify(order))
-    check('the page stays on the question', (await h.locator('[data-open]').first().getAttribute('data-open').catch(() => null)) === id, await said())
+    check('the page stays on the question', (await h.locator('[data-open]:not([data-open=""])').first().getAttribute('data-open').catch(() => null)) === id, await said())
     const pagesAfter = (await v('items', 'article')).length
     check('no new page appears in Writing', pagesAfter === pagesBefore, `${pagesBefore} pages before, ${pagesAfter} after`)
     // Under Questions › Answered, its row says the answer.
