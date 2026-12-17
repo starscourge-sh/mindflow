@@ -306,6 +306,8 @@ try {
     await h.mouse.move(two.x + two.width * 0.85, two.y + two.height / 2, { steps: 12 }); await wait(200)
     const said = await h.evaluate(() => document.querySelector('[data-carried-card]')?.textContent ?? '')
     const upright = await h.evaluate(() => !!document.querySelector('[data-drop-line^="beside:right"]'))
+    // The second time as a trackpad lets go: a move with no button held reaches the page before the release does.
+    if (round === 1) await h.evaluate(({ x, y }) => window.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, buttons: 0, bubbles: true, pointerType: 'mouse' })), { x: two.x + two.width * 0.85, y: two.y + two.height / 2 })
     await h.mouse.up(); await wait(500)
     swaps.push({ round, said, upright, was, now: await order() })
   }

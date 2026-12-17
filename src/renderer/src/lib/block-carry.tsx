@@ -710,7 +710,10 @@ function begin(heard: boolean): void {
 
 function move(event: PointerEvent): void {
   if (!down) return
-  if (!(event.buttons & 1)) return end(false)
+  // No button held any more: it was let go, though its release has not come (a trackpad lifted, the release outside
+  // the window). Letting go does what the card said, as a release does; it put the block back with nothing done (the
+  // owner, 17 Dec: "the indication comes up but somes times as soon as i let go, nothing happens").
+  if (!(event.buttons & 1)) return end(!!held)
   if (!held) {
     if (Math.hypot(event.clientX - down.x, event.clientY - down.y) < LIFT) return
     held = lift(down.view, down.pos, event.clientX, event.clientY, event.altKey)
