@@ -1068,48 +1068,32 @@ const CARD_MAX = 'max-w-[min(22rem,calc(100vw-18rem))]'
 export const CARD = 'rounded-lg bg-popover px-3 py-2 text-control text-foreground shadow-(--mf-shadow-lift) ring-1 ring-foreground/10'
 
 /**
- * The one thing carried, whatever it is and wherever it goes: a small card
- * with room round its words, in the float material, as long as what it says and
- * no longer. `words` (what letting go would do) cross-fade, and its far end
- * glides to make room for them: the end in the hand never moves. It was one
- * fixed width, 416px, so a short name lay in a long empty bar (the owner,
- * 16 Dec: "why so long all of a sudden?").
+ * The one thing carried, whatever it is and wherever it goes: a small card with room round its words, in the float
+ * material, as long as its name and no longer (one fixed width, 416px, laid a short name in a long empty bar: the owner,
+ * 16 Dec, "why so long all of a sudden?"). What letting go would do (`words`) hangs under it on a tag of its own, as the
+ * Mac's drag badge does, never inside it: said inside, the card grew wider as it was carried and ran over the list
+ * beside the one it was going into, so it looked as if it would not fit there (the owner, 17 Dec: "im very much not a
+ * fan of contents magically getting longer when being dragged").
  */
 export function CarriedCard({ icon, title, marks, strong = false, words, tint, refused = false, attrs, className, settled = false }: { icon?: ReactNode; title: string; /** The row's own small marks after its title, as the row shows them folded (a task's "0/7"). */ marks?: ReactNode; strong?: boolean; words?: string | null; tint?: string; refused?: boolean; attrs?: Record<string, string>; className?: string; /** Already in the hand (the card landing after a drop, sortable.tsx): drawn as it was, never eased in again. */ settled?: boolean }): React.JSX.Element {
-  // The room its words take opens and shuts in a glide (nothing said, none at all, its gap too), so the name beside it
-  // never moves nor is cut on the way.
-  const room = useRef<HTMLSpanElement>(null)
-  const was = useRef<number | null>(null)
-  const grow = useRef<Animation | null>(null)
-  useLayoutEffect(() => {
-    const el = room.current
-    if (!el) return
-    // From as wide as it is drawn now, caught part way too.
-    const from = grow.current?.playState === 'running' ? el.offsetWidth : was.current
-    grow.current?.cancel()
-    const to = (was.current = el.offsetWidth)
-    const gap = (wide: number): string => (wide > 0 ? '0px' : '-0.5rem')
-    if (from !== null && Math.abs(from - to) > 1 && !refused && !still()) grow.current = el.animate([{ width: `${from}px`, marginLeft: gap(from) }, { width: `${to}px`, marginLeft: gap(to) }], { duration: 180, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' })
-  }, [words, refused])
   return (
-    <motion.div {...attrs} data-carried-card="" className={cn('relative flex w-max cursor-grabbing items-center gap-2', CARD_MAX, refused && 'flex-wrap', CARD, className)}
+    <motion.div {...attrs} data-carried-card="" className={cn('relative flex w-max cursor-grabbing items-center gap-2', CARD_MAX, CARD, className)}
       initial={settled ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={still() ? { duration: 0 } : springs.moderate}>
       {icon}
       <span className={cn('private-text min-w-0 flex-1 truncate', strong && 'font-semibold')}>{title}</span>
       {marks}
-      {/* At most three fifths of the longest card, ending in an ellipsis: a long group's name ran on past the card's edge
-          and left the title no room at all. */}
-      <span ref={room} className={cn('grid min-w-0 overflow-x-clip text-xs text-muted-foreground', refused ? 'basis-full justify-items-start' : 'max-w-[13rem] shrink-0 justify-items-start', !words && '-ml-2')}>
-          <AnimatePresence initial={false} mode="popLayout">
-            {words && (
-              <motion.span key={words} data-drag-label="" data-refused={refused ? '' : undefined} // A refusal says why and what would do it instead: a sentence, which takes a second line inside the card before it runs out of it.
-                className={cn('col-start-1 row-start-1 flex max-w-full min-w-0 gap-1.5', refused ? 'items-start text-foreground' : 'items-center whitespace-nowrap')}
-                initial={{ opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -3, transition: { duration: 0.08, ease: [0.42, 0, 0.58, 1] as const } }} transition={still() ? { duration: 0 } : springs.fast}>
-                <span className={cn('size-1.5 rounded-full shrink-0', refused && 'mt-[0.45em]')} style={{ background: tint ?? 'var(--muted-foreground)' }} />
-                <span className={cn(!refused && 'min-w-0 truncate')}>{words}</span>
-              </motion.span>
-            )}
-          </AnimatePresence>
+      {/* Under the card, clear of the count several carried hang there (Pile): a refusal's sentence wraps on it. */}
+      <span className="pointer-events-none absolute top-full left-2 mt-3.5 grid w-max max-w-[min(18rem,calc(100vw-2rem))] text-xs text-muted-foreground">
+        <AnimatePresence initial={false} mode="popLayout">
+          {words && (
+            <motion.span key={words} data-drag-label="" data-refused={refused ? '' : undefined}
+              className={cn('col-start-1 row-start-1 flex min-w-0 gap-1.5 bg-popover px-2 py-1 shadow-(--mf-shadow-lift) ring-1 ring-foreground/10', refused ? 'items-start rounded-lg text-foreground' : 'items-center whitespace-nowrap rounded-full')}
+              initial={{ opacity: 0, y: -3 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.08, ease: [0.42, 0, 0.58, 1] as const } }} transition={still() ? { duration: 0 } : springs.fast}>
+              <span className={cn('size-1.5 rounded-full shrink-0', refused && 'mt-[0.45em]')} style={{ background: tint ?? 'var(--muted-foreground)' }} />
+              <span className={cn(!refused && 'min-w-0 truncate')}>{words}</span>
+            </motion.span>
+          )}
+        </AnimatePresence>
       </span>
     </motion.div>
   )
