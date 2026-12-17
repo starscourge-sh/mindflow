@@ -7,6 +7,7 @@ import { useSeen } from '@/lib/reads-in'
 import { Fragment, memo, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type ReactNode } from 'react'
 import { smallPicture } from '@/lib/notes'
 import { TASK_KIND } from './haligtree/everything'
+import { GoalFacts } from './haligtree/goals-view'
 import { FLOAT } from '@/lib/float'
 import { AnimatePresence, motion, useIsPresent, type Variants } from 'motion/react'
 import { byKeys, EASE, motionNow, sheetMotion } from '@/lib/motion'
@@ -1288,6 +1289,8 @@ function NotePreview({ capture, words }: { capture: Capture; /** The words searc
   return (
     <div key={shown.id}>
       <PreviewHead capture={shown.capture} named={!!name && !(opens && (opens.startsWith(name) || name.startsWith(opens)))} />
+      {/* A goal says where it stands before its words: its day, the days left and the time gone, as a task's says its dates. */}
+      {type === 'goal' && <GoalFacts id={id} className="px-5 pt-2 text-body" />}
       <HaligtreeEditor defaultContent={(shown.body as JSONContent | string | null) ?? ''} kind="preview" onReady={(one) => ((editor.current = one), lit(one))} onGone={(gone) => void (editor.current === gone && (editor.current = null))} />
     </div>
   )

@@ -1917,6 +1917,30 @@ export function GoalBar({ left, way, className = '' }: { left: number; way: numb
 }
 
 /**
+ * A goal at a glance, wherever it is shown small (⌘K's preview, the card that comes up on pointing at its link): its
+ * mark, the day it is for and the days left, or how it ended, its last log, and the line of the time gone, as its row
+ * on Home says them. Its words alone said nothing of where it stands (the review, 17 Dec).
+ */
+export function GoalFacts({ id, item: read, className = '' }: { id: string; /** Read already (a link's card): drawn whole in its first frame, never growing under the pointer. */ item?: ItemFull; className?: string }): React.JSX.Element | null {
+  const item = useLive(() => haligtree.item(id), read ?? null, [id])
+  const today = useToday()
+  if (!item || item.id !== id || item.tier !== 'goal') return null
+  const left = item.goalAt ? daysLeft(item.goalAt, today) : 0
+  const counting = !item.closedAt && !!item.goalAt
+  const facts = [
+    ...(item.closedAt ? [settledSaid(item)] : !item.goalAt ? [`Someday goal, added ${monthYear(item.createdAt)}`]
+      : [`For ${dayMonth(`${item.goalAt}T12:00`, 'always')}`, left < 0 ? 'its day has passed' : left === 0 ? 'today' : leftSaid(left).toLowerCase()]),
+    item.lastLog ? `last log ${ago(item.lastLog)}` : 'no logs yet'
+  ]
+  return (
+    <div data-goal-facts className={`flex flex-col gap-1.5 ${className}`}>
+      <p className="flex items-center gap-1.5 text-muted-foreground"><GoalMark item={item} /><span className="min-w-0 tabular-nums">{facts.join(' · ')}</span></p>
+      {counting && <GoalBar left={left} way={wayThrough(item.goalFrom ?? dayKey(item.createdAt), item.goalAt!)} />}
+    </div>
+  )
+}
+
+/**
  * The open goals, quiet, at the top of Home and Today's page: nearest first,
  * two at most and how many more. Each says its days left, a thin line of the
  * time gone, and when it was last logged. Past its day, it asks how it went.
