@@ -2514,20 +2514,6 @@ function Surface({
   const [painted, setPainted] = useState<typeof editor | null>(null)
   useEffect(() => (editor ? afterPaint(() => setPainted(editor)) : undefined), [editor])
   const floats = !!editor && painted === editor
-  // The editor its parts are given: only once it is on the page. A note's editor is made in the render that draws it
-  // and put on the page a step after (EditorContent), and its view does not exist till then: a part that read it as it
-  // was drawn stopped the window whenever a new editor took the place of the old one (the owner, 17 Dec: "Version
-  // history" on a page with pictures, "The editor view is not available. Cannot access view['dom']"). Set before
-  // the frame is painted, so nothing waits a frame for it.
-  const [onPage, setOnPage] = useState<typeof editor | null>(null)
-  useLayoutEffect(() => {
-    if (!editor) return
-    if (!editor.isDestroyed) return void setOnPage(editor)
-    const mounted = (): void => setOnPage(editor)
-    editor.on("mount", mounted)
-    return () => void editor.off("mount", mounted)
-  }, [editor])
-  const live = editor && onPage === editor ? editor : null
 
   return (
     <div
@@ -2554,21 +2540,21 @@ function Surface({
       data-document={documentId ?? undefined}
       style={style}
       // The room under the words where the scroller ends with them (quick capture's card): the note's end too.
-      onMouseDown={(event) => void (event.target === event.currentTarget && live && !editor.isDestroyed && (startBody(editor.view, event.nativeEvent) || pressUnderLastLine(editor.view, event.nativeEvent)))}
+      onMouseDown={(event) => void (event.target === event.currentTarget && editor && !editor.isDestroyed && (startBody(editor.view, event.nativeEvent) || pressUnderLastLine(editor.view, event.nativeEvent)))}
     >
       <EditorContext.Provider value={{ editor }}>
-        {sourceOpen ? <SourceView editor={live} /> : null}
+        {sourceOpen ? <SourceView editor={editor} /> : null}
 
-        {floats && <ImageMenu editor={live} />}
-        <ImageLook editor={live} />
+        {floats && <ImageMenu editor={editor} />}
+        <ImageLook editor={editor} />
 
-        {shape === "document" && <TableOfContents editor={live} shown={outline} documentId={documentId} />}
-        <TableControls editor={live} />
-        {floats && <TableMenu editor={live} />}
+        {shape === "document" && <TableOfContents editor={editor} shown={outline} documentId={documentId} />}
+        <TableControls editor={editor} />
+        {floats && <TableMenu editor={editor} />}
 
-        {handles && floats && live && (
+        {handles && floats && (
           <DragHandle
-            editor={live}
+            editor={editor}
             // Per-item handles for lists, but never the parts of a collapsible
             // section: they are not separately draggable, and dropping one
             // splits the section in two.
@@ -2659,7 +2645,7 @@ function Surface({
             </button>
 
             <BlockMenu
-              editor={live}
+              editor={editor}
               targetRef={blockTarget}
               spelling={spelling}
               clicked={clicked}
@@ -2672,7 +2658,7 @@ function Surface({
         )}
 
         {floats && selectionItems !== false && (
-          <SelectionMenu editor={live} reading={readOnly && toolbar !== false && !!toolbar?.selectionExtra} inCode={toolbar !== false && toolbar?.selectionInCode && editor ? toolbar.selectionInCode(editor) : undefined}>
+          <SelectionMenu editor={editor} reading={readOnly && toolbar !== false && !!toolbar?.selectionExtra} inCode={toolbar !== false && toolbar?.selectionInCode && editor ? toolbar.selectionInCode(editor) : undefined}>
             {/* Locked: nothing to format, only the host's ways to keep the words. */}
             {readOnly ? null : selectionItems ?? defaultSelection}
             {/* The host's own actions on a selection, after the editor's. */}
@@ -2681,7 +2667,7 @@ function Surface({
         )}
 
         {/* A finish line, when this piece has a word aim (word-aim.tsx). */}
-        {shape === "document" && !readOnly && documentId != null && <WordAim editor={live} id={String(documentId)} />}
+        {shape === "document" && !readOnly && documentId != null && <WordAim editor={editor} id={String(documentId)} />}
 
         <EditorSurface
           editor={editor}
@@ -2699,26 +2685,26 @@ function Surface({
           innerRef={contentRef}
           // The bare room under the words, in the same scroller, the holder of what comes after them and the page's
           // one wrapper in it included (a press on their own room, never on anything drawn in them): the note's end too.
-          onMouseDown={(event) => void ((event.target === event.currentTarget || (!!editor && event.target === editor.view.dom) || (!!afterBox && (event.target === afterBox || event.target === afterBox.firstElementChild))) && live && !editor.isDestroyed && (startBody(editor.view, event.nativeEvent) || pressUnderLastLine(editor.view, event.nativeEvent)))}
+          onMouseDown={(event) => void ((event.target === event.currentTarget || (!!editor && event.target === editor.view.dom) || (!!afterBox && (event.target === afterBox || event.target === afterBox.firstElementChild))) && editor && !editor.isDestroyed && (startBody(editor.view, event.nativeEvent) || pressUnderLastLine(editor.view, event.nativeEvent)))}
         />
         {/* After the words, inside the same scroll: added beside ProseMirror's
             own element, never inside it. */}
         {after && afterBox && createPortal(after, afterBox)}
         {/* Into the places of the editor drawn here (a page that gained its offers after its editor was made has none). */}
         {offers && editor?.storage.offerSlot && createPortal(offers(editor), editor.storage.offerSlot.box)}
-        {belowTitle && live && createPortal(belowTitle, editor.storage.propertyLines.strip)}
+        {belowTitle && editor && createPortal(belowTitle, editor.storage.propertyLines.strip)}
 
-        <LinkPreview editor={live} />
-        <LinkEditor editor={live} />
-        {live && <TaskLinkMenu editor={live} />}
+        <LinkPreview editor={editor} />
+        <LinkEditor editor={editor} />
+        {editor && <TaskLinkMenu editor={editor} />}
         {/* A misspelt word's likely fix, under it on a pause; Tab takes it. In every page you write in. */}
-        {shape === "document" && !readOnly && !quietSpelling && <SpellPill editor={live} />}
-        {live && <BlockMenu editor={live} targetRef={noBlock} clicked={clicked} clickedOnly at={menuAt} open={clickedOpen} onOpenChange={setClickedOpen} documentId={documentId} />}
-        {!handles && live && <SpellingMenu editor={live} spelling={spelling} at={menuAt} onClose={() => setSpelling(null)} />}
+        {shape === "document" && !readOnly && !quietSpelling && <SpellPill editor={editor} />}
+        {editor && <BlockMenu editor={editor} targetRef={noBlock} clicked={clicked} clickedOnly at={menuAt} open={clickedOpen} onOpenChange={setClickedOpen} documentId={documentId} />}
+        {!handles && editor && <SpellingMenu editor={editor} spelling={spelling} at={menuAt} onClose={() => setSpelling(null)} />}
 
         {/* How much is written, quietly in the corner of a document. */}
         {/* With a kind, its own foot (lib/editor-kinds.ts): the count and Vim's pill, the picked count and the pill, or nothing. */}
-        {shape === "document" && !readOnly && (foot ? foot(live) : !kind || partsOf(kind).foot === "count" ? <WordCount editor={live} /> : partsOf(kind).foot === "picked" ? <WordCount editor={live} whole={false} /> : null)}
+        {shape === "document" && !readOnly && (foot ? foot(editor) : !kind || partsOf(kind).foot === "count" ? <WordCount editor={editor} /> : partsOf(kind).foot === "picked" ? <WordCount editor={editor} whole={false} /> : null)}
 
         {/* The dock earns its place only if something is in it. */}
         {(fixedItems !== false || search) && (
@@ -2736,7 +2722,7 @@ function Surface({
               >
                 <div className={`pointer-events-auto overflow-hidden ${searchOpen ? 'translate-y-0 opacity-100' : 'translate-y-1 opacity-0 motion-reduce:translate-y-0'} ${searchOpen && !byKeys() ? 'transition-[opacity,translate] duration-150 ease-in-out' : ''}`}>
                   <SearchBar
-                    editor={live}
+                    editor={editor}
                     open={searchOpen}
                     onOpen={() => setSearchOpen(true)}
                     onClose={() => setSearchOpen(false)}
@@ -2756,7 +2742,7 @@ function Surface({
             </div>
           </div>
         )}
-        {lookAt && live && createPortal(
+        {lookAt && editor && createPortal(
           <div data-look-menu role="menu" className={cn(FLOAT, "fixed z-[95] min-w-36 rounded-float p-1 text-sm")} style={{ left: lookAt.x, top: lookAt.y }}>
             <button type="button" role="menuitem" autoFocus className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left outline-none hover:bg-accent focus-visible:bg-accent"
               onClick={() => (lookUpIn(editor, lookAt.from, lookAt.to, lookAt.words), setLookAt(null))}>
@@ -2765,7 +2751,7 @@ function Surface({
           </div>,
           document.body,
         )}
-        {backToTop && live && <BackToTop target={live.view.dom.parentElement} />}
+        {backToTop && editor && <BackToTop target={editor.view.dom.parentElement} />}
       </EditorContext.Provider>
     </div>
   )
