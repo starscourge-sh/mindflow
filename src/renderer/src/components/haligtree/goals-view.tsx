@@ -96,16 +96,18 @@ const LOG_WANTED = 'haligtree:goal-log'
 let crossing: string | null = null
 
 /**
- * What Home shows of your goals (and today's Journal page with it): nothing until you ask, the nearest few, or only
- * the ones you chose, in the order you put them. Kept in Settings (goalsOnHome, goalsNearest, goalsChosen); read here
+ * What Home shows of your goals (and today's Journal page with it): nothing until you ask, the nearest two, or only
+ * the ones you chose, in the order you put them. Kept in Settings (goalsOnHome, goalsChosen); read here
  * as the settings last said, so a menu built outside a component (goalMenu) says the same as the page it is on.
  */
-type HomeGoals = { mode: 'off' | 'nearest' | 'chosen'; nearest: number; ids: string[] }
+type HomeGoals = { mode: 'off' | 'nearest' | 'chosen'; ids: string[] }
 /** The most that can be chosen: the strip is a glance, never a list. */
 export const HOME_GOALS = 3
-let homeGoals: HomeGoals = { mode: 'off', nearest: 2, ids: [] }
-const homeOf = (settings: Settings | null): HomeGoals => ({ mode: settings?.goalsOnHome ?? 'off', nearest: settings?.goalsNearest ?? 2, ids: settings?.goalsChosen ?? [] })
-const sameHome = (a: HomeGoals, b: HomeGoals): boolean => a.mode === b.mode && a.nearest === b.nearest && a.ids.join() === b.ids.join()
+/** How many “The nearest goals” shows. */
+const NEAREST = 2
+let homeGoals: HomeGoals = { mode: 'off', ids: [] }
+const homeOf = (settings: Settings | null): HomeGoals => ({ mode: settings?.goalsOnHome ?? 'off', ids: settings?.goalsChosen ?? [] })
+const sameHome = (a: HomeGoals, b: HomeGoals): boolean => a.mode === b.mode && a.ids.join() === b.ids.join()
 /**
  * What was just asked for here, shown before the settings come back saying so: a goal moved up is up in the frame of
  * the press, and the next press is worked out from where it now is. Waiting on the settings, ⌥↓ pressed twice moved
@@ -126,8 +128,8 @@ export const useHomeGoals = (settings: Settings | null): HomeGoals => {
   if (asked && !flying && !sameHome(said, asked.over)) asked = null
   return (homeGoals = asked?.goals ?? said)
 }
-const keepHome = (next: Partial<Pick<Settings, 'goalsOnHome' | 'goalsNearest' | 'goalsChosen'>>): Promise<unknown> => {
-  const goals: HomeGoals = { mode: next.goalsOnHome ?? homeGoals.mode, nearest: next.goalsNearest ?? homeGoals.nearest, ids: next.goalsChosen ?? homeGoals.ids }
+const keepHome = (next: Partial<Pick<Settings, 'goalsOnHome' | 'goalsChosen'>>): Promise<unknown> => {
+  const goals: HomeGoals = { mode: next.goalsOnHome ?? homeGoals.mode, ids: next.goalsChosen ?? homeGoals.ids }
   asked = { goals, over: asked?.over ?? homeGoals }
   homeGoals = goals
   flying++
@@ -141,7 +143,7 @@ const keepHome = (next: Partial<Pick<Settings, 'goalsOnHome' | 'goalsNearest' | 
 /** The goals Home shows now, out of the open ones (nearest first): the chosen in their own order, or the nearest few. */
 export const goalsForHome = (open: Item[], home: HomeGoals): Item[] =>
   home.mode === 'off' ? []
-    : home.mode === 'nearest' ? open.slice(0, home.nearest)
+    : home.mode === 'nearest' ? open.slice(0, NEAREST)
       : home.ids.map((id) => open.find((one) => one.id === id)).filter((one): one is Item => !!one).slice(0, HOME_GOALS)
 /** Whether a goal is one of those chosen for Home. */
 const onHome = (goal: Item): boolean => homeGoals.mode === 'chosen' && homeGoals.ids.includes(goal.id)

@@ -103,7 +103,6 @@ export function registerFeed(): void {
   db.exec(`create table if not exists feed_days (day text primary key, keys text not null);
     create table if not exists feed_reacts (day text not null, key text not null, reaction text not null, was text, primary key (day, key));
     create table if not exists feed_restacks (id text primary key, of_key text not null, made_day text not null, shown_day text);
-    create table if not exists feed_reads (day text primary key, id text not null);
     create table if not exists feed_polls (day text not null, key text not null, answer text not null, gloss text, primary key (day, key));
     create table if not exists feed_quiz (day text not null, id text not null, grade integer not null, due text not null, primary key (day, id))`)
   // Which of the Feed's switches (Pages too, notes with pictures) a day's set was picked under: flipped, the day is picked again.

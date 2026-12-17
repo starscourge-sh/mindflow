@@ -1,7 +1,6 @@
 import { execFile } from 'child_process'
 import { stat } from 'fs/promises'
 import { BrowserWindow, ipcMain, nativeImage, nativeTheme, screen, type Display } from 'electron'
-import { stickyFrost } from './haligtree'
 import type { Frost } from '../preload/index.d'
 
 /**
@@ -102,8 +101,8 @@ function boxBlur(pixels: Buffer, w: number, h: number, r: number): void {
   for (let x = 0; x < w; x++) run(h, (y) => (y * w + x) * 4)
 }
 
-/** Frosted unless turned off (a book that once picked plain paper) or Reduce transparency is on. */
-const frostOn = (): boolean => stickyFrost() && !nativeTheme.prefersReducedTransparency
+/** Frosted unless Reduce transparency is on. */
+const frostOn = (): boolean => !nativeTheme.prefersReducedTransparency
 
 /** Everything a sticky needs to draw its frost now. */
 async function frostOf(win: BrowserWindow): Promise<Frost> {
@@ -125,7 +124,7 @@ async function tell(win: BrowserWindow): Promise<void> {
   win.webContents.send('frost', frost)
 }
 
-/** Every sticky on the desktop told again: the setting, a screen or its picture changed. */
+/** Every sticky on the desktop told again: Reduce transparency changed. */
 export function retellFrost(): void {
   for (const [win, one] of windows) if (one.up()) void tell(win)
 }

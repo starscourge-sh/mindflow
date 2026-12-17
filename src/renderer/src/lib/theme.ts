@@ -172,7 +172,7 @@ export function applyTheme(theme: Theme, remember = true, crossfade = true): voi
     // whatever was behind it through its words, text over text, and macOS
     // blurs nothing behind a window this small and tilted. Its frost is drawn
     // instead, from the desktop picture (components/haligtree/frost.tsx).
-    const sticky = new URLSearchParams(location.search).get("view") === "sticky" && !new URLSearchParams(location.search).has("glass")
+    const sticky = new URLSearchParams(location.search).get("view") === "sticky"
     if ((theme.startsWith("custom-") && isLight(theme)) || sticky) document.documentElement.dataset.solid = ""
     else delete document.documentElement.dataset.solid
     // Native bits (a time field, a scrollbar) follow light or dark, imported themes included.
@@ -181,7 +181,7 @@ export function applyTheme(theme: Theme, remember = true, crossfade = true): voi
     tellSurface()
     // The window is see-through over macOS's frosted backing: it has to be dark frosting under a dark theme, or the
     // text lands on white. A solid theme hides the backing, so the Mac's own dialogs (Save, Open) may follow the Mac
-    // instead (main decides, glass stickies kept in mind). A sticky is solid whatever the theme: it says nothing.
+    // instead (main decides). A sticky is solid whatever the theme: it says nothing.
     // Told only when it changes: each telling redraws the frosting.
     const appearance = `${isLight(theme) ? "light" : "dark"}${solidColour() ? " solid" : ""}`
     if (!sticky && appearance !== told) window.api?.setAppearance?.(isLight(theme) ? "light" : "dark", !!solidColour())

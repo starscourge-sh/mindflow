@@ -143,18 +143,15 @@ export function SandboxChip(): React.JSX.Element | null {
 
 /**
  * On a sticky or a goal's beacon: a small label on its top edge, as if printed
- * on the tape. On glass the card fills its window and has no edge to spare, so
- * the stamp goes in the title row instead (`inline`), where it covers nothing.
+ * on the tape. `inline`, in a title row, it draws nothing.
  */
 export function SandboxStamp({ inline = false }: { inline?: boolean }): React.JSX.Element | null {
   if (!SANDBOX) return null
-  const glass = new URLSearchParams(location.search).has('glass')
-  // On glass the card's tape carries the word (tape.tsx): a stamp in the head as well sat under the tape.
-  if (glass || inline) return null
+  if (inline) return null
   return (
     <span role="img" aria-label="Sandbox" title={SAID}
       style={{ ...TAPE, backgroundColor: 'color-mix(in srgb, var(--tt-color-text-yellow) 14%, var(--popover))' }}
-      className={`pointer-events-none ${inline ? 'relative shrink-0 self-center' : 'absolute -top-[7px] left-3 z-10'} rounded-[3px] border border-dashed px-1 py-px text-[0.5882rem] leading-none font-semibold`}>
+      className={`pointer-events-none absolute -top-[7px] left-3 z-10 rounded-[3px] border border-dashed px-1 py-px text-[0.5882rem] leading-none font-semibold`}>
       Sandbox
     </span>
   )

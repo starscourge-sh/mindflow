@@ -62,7 +62,7 @@ type Ticked = { task: Task; was?: Finished; pen?: boolean }
  * live, each tickable where it is. A tick strikes it through by hand and it
  * stays, so the count reads "2/5"; the done ones fade out when the day ends.
  * A task added for today joins on its own. All ticked, it is celebrated as a
- * sticky's list is. The same paper, glass, tape and rules as any sticky.
+ * sticky's list is. The same paper, tape and rules as any sticky.
  */
 export function TodaySticky(): React.JSX.Element {
   useAppearance()

@@ -2153,10 +2153,6 @@ html[data-card-focus] [data-cursor] {
    RowMenu) says data-state='closed' for as long as its menu is shut, and lost its fade for good, so the round ↓
    "More below" stood on a sharp row's words ("Emmy ↓ether"). */
 .mf-fade-end[data-state='closed']:not([data-slot$='-trigger']) { animation: none; }
-/* The sidebar's icon strip: an icon is taller than a line of words, so it fades
-   over more, and the one half under the edge never reads as cut in two. */
-.mf-fade-end.mf-fade-tall { animation-name: mf-fade-tall; }
-@keyframes mf-fade-tall { from { --mf-fade-end: 3.5rem; } to { --mf-fade-end: 0px; } }
 /* The sidebar's list, where the round ↓ floats at the foot: the fade ends clear a pill's height above the foot, so
    the pill sits on empty paper, never on a row's name ("Quest↓s", 3 Dec). At the end of the list, no fade, no pill. */
 .mf-fade-end.mf-fade-clear {
@@ -2699,7 +2695,6 @@ input[type='number']::-webkit-outer-spin-button {
    19 Nov film, 39.5s). Drawn over the line instead, from an empty span that is not a box of its own. */
 .mf-caret-typing { animation: none; display: inline; position: relative; width: auto; height: auto; margin: 0; background: none; }
 .mf-caret-typing::before { content: ''; position: absolute; left: 0.06em; top: 50%; width: 2px; height: 0.92em; translate: 0 -50%; border-radius: 1px; background: var(--primary); }
-.mf-caret-gone { opacity: 0; transition: opacity 300ms var(--mf-ease); animation: none; }
 @keyframes mf-blink { 50% { opacity: 0; } }
 /* Waiting on you: a small dot that breathes, slowly enough to be calm. */
 .mf-listening {
@@ -3472,11 +3467,6 @@ html[data-resizing], [data-carry-cursor='col-resize'] { cursor: col-resize !impo
 }
 @media (prefers-reduced-motion: reduce) { .mf-note-offer { animation: none; } }
 :root[data-motion="off"] .mf-note-offer { animation: none; }
-/* Anything that arrives late under words (an offer read in after the page, a line counted by Apple Intelligence):
-   its room opens from nothing so what is under it eases down, then it fades in, as an offer does. Never a pop. */
-.mf-grow-in { interpolate-size: allow-keywords; animation: mf-offer-in 280ms var(--mf-ease) both; }
-@media (prefers-reduced-motion: reduce) { .mf-grow-in { animation: mf-fade 160ms ease both; } }
-:root[data-motion="off"] .mf-grow-in { animation: none; }
 .mf-note-offer-icon { flex: none; display: grid; color: var(--muted-foreground); }
 .mf-note-offer-button { flex: none; cursor: pointer; border-radius: 0.5rem; padding: 0.375rem 0.75rem; font-size: var(--text-control); line-height: var(--text-control--line-height); font-weight: 500; color: var(--foreground); background: color-mix(in oklab, var(--foreground) 7%, transparent); transition: background-color 150ms ease-in-out, transform 100ms ease; }
 .mf-note-offer-button:hover:not(:disabled) { background: color-mix(in oklab, var(--foreground) 11%, transparent); }
@@ -4297,9 +4287,6 @@ html:not([data-light]) {
 /* The goal open in it: the notch's own glass is its paper. */
 [data-notch-card] > .mf-glance { background: none; box-shadow: none; border-radius: 0; padding: 22px 14px 20px 24px; }
 [data-notch='left'] [data-notch-card] > .mf-glance { padding: 22px 24px 20px 14px; }
-/* Out by itself after two days unseen (main's peeksOut): its ring draws round once. Nothing else moves, nothing blinks. */
-@keyframes mf-ring-draw { from { stroke-dashoffset: 107; } to { stroke-dashoffset: 0; } }
-[data-notch-ring][data-nudge] circle:last-child { animation: mf-ring-draw 900ms cubic-bezier(0.42, 0, 0.58, 1) 1 both; }
 :root[data-motion='off'] [data-notch], :root[data-motion='off'] [data-notch] * { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) { [data-notch], [data-notch] * { animation: none !important; transition: none !important; } }
 /* Phrases on one line with a “·” between them (a goal's card on the desktop: “61% of the time gone · 3 logs in 19
@@ -5233,7 +5220,7 @@ aside[data-side-on='window'][data-book-tint] {
 }
 .wrap-card :is([data-wrap-drawing], [data-series-stamp], [data-series-spine], [data-series-turned], [data-series-figure],
   [data-wrap-card-note], [data-wrap-passage], [data-wrap-lines-art],
-  [data-series-receipt], [data-series-face], [data-wrap-tag-tile], [data-series-postmark], [data-series-calendar], [data-wrap-line]) {
+  [data-series-receipt], [data-series-face], [data-wrap-tag-tile], [data-series-postmark], [data-wrap-line]) {
   animation: paper-boil 0.72s steps(1, end) infinite;
 }
 /* Each kind on its own beat (never by place in a list: test/note-place.test.ts keeps place rules out of the page). */
@@ -5248,12 +5235,12 @@ aside[data-side-on='window'][data-book-tint] {
 @media (prefers-reduced-motion: reduce) {
   .wrap-card :is([data-wrap-drawing], [data-series-stamp], [data-series-spine], [data-series-turned], [data-series-figure],
     [data-wrap-card-note], [data-wrap-passage], [data-wrap-lines-art],
-    [data-series-receipt], [data-series-face], [data-wrap-tag-tile], [data-series-postmark], [data-series-calendar], [data-wrap-line]),
+    [data-series-receipt], [data-series-face], [data-wrap-tag-tile], [data-series-postmark], [data-wrap-line]),
   .wrap-card [data-wrap-grain-layer] { animation: none; }
 }
 :root[data-motion='off'] .wrap-card :is([data-wrap-drawing], [data-series-stamp], [data-series-spine], [data-series-turned], [data-series-figure],
   [data-wrap-card-note], [data-wrap-passage], [data-wrap-lines-art],
-  [data-series-receipt], [data-series-face], [data-wrap-tag-tile], [data-series-postmark], [data-series-calendar], [data-wrap-line]),
+  [data-series-receipt], [data-series-face], [data-wrap-tag-tile], [data-series-postmark], [data-wrap-line]),
 :root[data-motion='off'] .wrap-card [data-wrap-grain-layer] { animation: none; }
 
 /* Today's three's numbers hang in the page's gutter (day-list.tsx ThreeMark); a pane too narrow to have one shows none,

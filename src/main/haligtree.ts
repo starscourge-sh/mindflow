@@ -505,10 +505,9 @@ const DEFAULTS = {
   // One GIF from Giphy pinned for a kind of moment, kept downloaded so it plays offline too (giphy.ts).
   giphyPins: {} as Pins,
   // Goals at the top of Home and of today's Journal page. Off until asked for (the user, 12 Nov: "showing goals on
-  // home should be opt in and i should be able to pick"); then the nearest few (goalsNearest), or only the ones
+  // home should be opt in and i should be able to pick"); then the nearest two, or only the ones
   // chosen, in the order they were put (goalsChosen, their ids).
   goalsOnHome: 'off' as 'off' | 'nearest' | 'chosen',
-  goalsNearest: 2 as 1 | 2 | 3,
   goalsChosen: [] as string[],
   // ⌘K asks these sites as you type, under your own results: off until chosen, since every word typed in ⌘K then goes
   // to them. Only sites whose terms let a paid app do that (lib/free-sites.ts `asYouType`), ticked in Settings.
@@ -520,24 +519,12 @@ const DEFAULTS = {
   monthOpened: false,
   // The same calendar's other mark: how many things you captured each day, and the days with none.
   monthCaptures: false,
-  // In the morning, Home offers about ten minutes sorting the Inbox ("Sort this out" over it).
   // A goal with no log for a week says so in the box, more plainly as it goes on.
   goalNudges: true,
   // A goal's beacon, a small window of its own on every Space: 'always',
   // 'sometimes' (at a few moments a day, then tucked away) or 'off'. Each
   // goal can say otherwise; in its last week 'sometimes' stays.
   goalBeacon: 'sometimes' as 'always' | 'sometimes' | 'off',
-  // Tuck away by the clock: an always-on goal card shown in full before
-  // goalShowUntil and after goalShowFrom, and in between peeking (its pill
-  // at the screen's edge that opens when pointed at) or tucked out of sight.
-  // During a focus session it tucks, peeks or stays as goalInFocus says. A
-  // card out of sight for two days or more peeks out once a day (goalPeekOut).
-  goalTuck: false,
-  goalShowUntil: '09:00',
-  goalShowFrom: '17:00',
-  goalBetween: 'peek' as 'peek' | 'tuck',
-  goalInFocus: 'tuck' as 'tuck' | 'peek' | 'stay',
-  goalPeekOut: true,
   // Every bar that fills: the plain line (the Goals page's, to start), a
   // plain bar, a lightsaber, or a dinosaur running along it.
   progressBars: 'line' as 'line' | 'plain' | 'saber' | 'dino',
@@ -749,8 +736,6 @@ const DEFAULTS = {
   openAtLogin: true,
   // Read once only, by the move to inRecordings (App.tsx): sticky notes kept out while the rest showed.
   stickiesUnshared: true,
-  // Sticky notes over the desktop picture, softly blurred (see frost.ts); off, plain paper.
-  stickiesFrosted: true,
   // Stickies and goal cards out of sight while a call may be on (in-meeting.ts), back the moment it ends.
   stepAway: true,
   // And in quiet hours too, only if asked: off to start, quiet hours leave the stickies and goal cards as they are.
@@ -826,11 +811,6 @@ export function setGoalBeacon(id: string, mode: 'always' | 'sometimes' | 'off' |
 }
 /** Each goal's beacon unless the goal says otherwise: 'always', 'sometimes' or 'off'. */
 export const beaconDefault = (): 'always' | 'sometimes' | 'off' => settings().goalBeacon
-/** The goal cards' tuck-away rules (see goalTuck above). */
-export const tuckRules = (): { on: boolean; showUntil: string; showFrom: string; between: 'peek' | 'tuck'; inFocus: 'tuck' | 'peek' | 'stay'; peekOut: boolean } => {
-  const now = settings()
-  return { on: now.goalTuck === true, showUntil: now.goalShowUntil, showFrom: now.goalShowFrom, between: now.goalBetween === 'tuck' ? 'tuck' : 'peek', inFocus: now.goalInFocus === 'peek' || now.goalInFocus === 'stay' ? now.goalInFocus : 'tuck', peekOut: now.goalPeekOut !== false }
-}
 export const tempusDots = (): boolean => settings().tempusDots === true
 
 /** Told when where a session's time shows changes: the bubble comes or goes. */
@@ -881,8 +861,6 @@ export function atLogin(): void {
   if (SANDBOX) return
   if (process.platform === 'darwin' && app.isPackaged) app.setLoginItemSettings({ openAtLogin: settings().openAtLogin !== false })
 }
-/** Stickies frosted over the desktop picture, unless turned off. */
-export const stickyFrost = (): boolean => settings().stickiesFrosted !== false
 export const stickyPrefs = (): { shown: boolean } => ({ shown: settings().stickiesShown })
 /**
  * Whether every sticky was tucked at the screen's edge before each card had a pill of its own: read once as the
@@ -1876,10 +1854,10 @@ export function registerHaligtree(): void {
     // Genres guessed (or set) for the books with none: begun now, and every window's shelf shows or drops the guesses.
     if ('suggestGenres' in patch || 'genresForMe' in patch) (app.emit('haligtree:suggest-genres'), changed())
     if ('mcp' in patch) patch.mcp ? startMcp(mcpBook) : stopMcp()
-    if ('stickiesShown' in patch || 'stickiesFrosted' in patch) stickiesTold()
+    if ('stickiesShown' in patch) stickiesTold()
     if ('spellcheck' in patch || 'spellLanguages' in patch) spelling()
     if ('openAtLogin' in patch) atLogin()
-    if ('goalBeacon' in patch || 'tempusDots' in patch || Object.keys(patch).some((key) => /^goal(Tuck|Show|Between|InFocus|PeekOut)/.test(key))) goalsTold()
+    if ('goalBeacon' in patch || 'tempusDots' in patch) goalsTold()
     if ('focusShows' in patch || 'focusTools' in patch) focusShowsTold()
     if ('inRecordings' in patch) recordingsTold()
     if ('appIcon' in patch) iconTold()

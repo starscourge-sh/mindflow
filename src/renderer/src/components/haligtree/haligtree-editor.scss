@@ -5258,46 +5258,10 @@ html[data-motion="off"] .tiptap.ProseMirror.haligtree-editor .mf-contents-landed
 }
 
 // A word aim's hairline over the words (word-aim.tsx): room above the first
-// line for it, a light running along it from 90%, and one flare at the aim. The bar sits a step under what is
+// line for it. The bar sits a step under what is
 // above it, its count a step under the bar, and the words a step under the count: at 2.25rem all three touched.
 .haligtree-editor-wrapper:has(> .mf-aim) > .haligtree-editor-content {
   padding-top: 4rem;
-}
-// The light is a band of its own moved on a transform, so typing near the aim
-// never waits on a repaint of the bar.
-.mf-aim .mf-aim-fill {
-  overflow: hidden;
-}
-.mf-aim[data-word-aim="charging"] .mf-aim-fill::after {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 45%;
-  background-image: linear-gradient(90deg, transparent, color-mix(in srgb, white 60%, transparent), transparent);
-  animation: mf-aim-charge 1.8s var(--mf-ease) infinite;
-}
-.mf-aim[data-word-aim="done"] .mf-aim-fill {
-  animation: mf-aim-flare 1.1s var(--mf-ease) 1;
-}
-@keyframes mf-aim-charge {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(223%); }
-}
-@keyframes mf-aim-flare {
-  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 0%, transparent); }
-  30% { box-shadow: 0 0 10px 2px color-mix(in srgb, var(--primary) 55%, transparent); }
-  100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 0%, transparent); }
-}
-html[data-motion="off"] .mf-aim .mf-aim-fill,
-html[data-motion="off"] .mf-aim .mf-aim-fill::after {
-  animation: none;
-  transition: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .mf-aim .mf-aim-fill,
-  .mf-aim .mf-aim-fill::after {
-    animation: none;
-  }
 }
 
 // Words made into a gem, a capture or a task (extensions/kept.ts): a soft
