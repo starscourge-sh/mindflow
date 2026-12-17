@@ -940,7 +940,7 @@ try {
       await shot('list-private-in-folder')
       const veilSaid = veiled || await closed.evaluate((row) => ({ html: row.outerHTML.slice(0, 260), focus: row.contains(document.activeElement), at: document.activeElement?.outerHTML.slice(0, 140), hover: row.matches(':hover'), menu: document.querySelectorAll('[role="menu"]').length, names: [...row.querySelectorAll('.private-text')].map((one) => getComputedStyle(one).filter), settings: document.documentElement.outerHTML.slice(0, 300) })).catch((error) => String(error))
       check('…made private, its name is blurred there', veiled, JSON.stringify(veilSaid))
-      await nested.click({ button: 'right' }); await wait(300)
+      await closed.click({ button: 'right' }); await wait(300)
       await h.locator('[role="menuitem"]', { hasText: 'Make it not private' }).last().click(); await wait(600)
       // Search, asked for from far down the list: the field takes the words, and only what matches stands, in folders too.
       const name = (await nested.locator('.private-text').first().innerText()).trim().slice(0, 12)

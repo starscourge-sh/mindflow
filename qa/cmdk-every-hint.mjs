@@ -51,7 +51,9 @@ try {
     midWord = await h.evaluate(() => {
       const lit = [...document.querySelectorAll('[role=dialog][aria-label=Search] .find-and-replace-result')]
       if (!lit.length) return null
-      return lit.filter((one) => { const block = one.closest('p, h1, h2, h3, li') ?? one.parentElement; const r = document.createRange(); r.setStart(block, 0); r.setEndBefore(one); return /[\p{L}\p{N}]$/u.test(r.toString()) }).map((one) => one.closest('p, h1, h2, h3, li')?.textContent?.slice(0, 40))
+      return lit.filter((one) => { const block = one.closest('p, h1, h2, h3, li') ?? one.parentElement; const r = document.createRange(); r.setStart(block, 0); r.setEndBefore(one)
+        // A heading's fold button (“H1”) stands before its words and is none of them.
+        const said = r.cloneContents(); said.querySelectorAll('button').forEach((b) => b.remove()); return /[\p{L}\p{N}]$/u.test(said.textContent) }).map((one) => one.closest('p, h1, h2, h3, li')?.textContent?.slice(0, 40))
     })
   }
   check('"s" typed lights a note\'s words only where they start, never mid-word', midWord !== null && midWord.length === 0, JSON.stringify(midWord))
