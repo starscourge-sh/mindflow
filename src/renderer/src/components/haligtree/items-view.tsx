@@ -76,7 +76,6 @@ import { RoomFoot, useWritingRoom } from './writing-room'
 import { useWritingSound } from './writing-sound'
 import { writerMenu } from './writer-tools'
 import { Proofread } from './proofread'
-import { askProofread } from '@/lib/grammar'
 import { ListSearch, NoteList, NoteRail, PaneButtons, matches, type Entry } from './note-list'
 import { archive, changeKind, notes, pinMany, privateMany, publishSite, saveAttachments, useOpenNote, useOwnOrder } from '@/lib/notes'
 import { actsOn, keepLines, pickLines, taskLines, type Selecting } from '@/lib/one-or-many'
@@ -1370,8 +1369,8 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
             ] : []),
             ...(item.tier === 'article' && !titled && !titling ? [{ label: 'Give it a title', run: () => setTitling(true) }] : []),
             ...(item.tier === 'article' && !boardShown ? [{ label: room.on ? 'Leave the quiet room' : 'Quiet room', keys: '⇧⌘↵', run: room.toggle }, { label: 'Writing tools', items: writerMenu(ready, (text) => toast(text, undefined, 'info')) }, 'separator' as const] : []),
-            // Proofread when asked, on any page; a piece of Writing has it in its writer's lines above.
-            ...(item.tier !== 'article' ? [{ label: 'Proofread', hint: 'Spelling, grammar and style, one at a time', run: askProofread }] : []),
+            // Proofread when asked, on any page, in its “Writing tools” as a piece of Writing has it above: never a line of its own too.
+            ...(item.tier !== 'article' ? [{ label: 'Writing tools', items: writerMenu(ready, (text) => toast(text, undefined, 'info'), false) }] : []),
             // Where it lives: the one folder picker, beside this menu's button.
             { label: 'Keep in folder…', run: () => askFolder([{ type: item.tier === 'question' ? 'question' : item.tier === 'article' ? 'article' : 'nugget', id: item.id }]) },
             moveToBookItem([{ table: 'nuggets', id: item.id }], [{ type: item.tier === 'question' ? 'question' : item.tier === 'article' ? 'article' : 'nugget', id: item.id }]),

@@ -149,17 +149,22 @@ function proseReport(editor: Editor): string {
 /** Ask for a word aim for the page in front (word-aim.tsx answers it). */
 const askAim = (): void => void window.dispatchEvent(new CustomEvent('haligtree:aim'))
 
-/** The tools as rows for a page's own menu. */
-export function writerMenu(editor: Editor | null, report: (text: string) => void): { label: string; run: () => void }[] {
+/**
+ * The tools as rows for a note's own menu, its one “Writing tools” line. Proofread lives here only, never also as a line
+ * of the “…” itself (the owner, 17 Dec: "“Proofread” sits in both the note's “⋯” and Writing tools"). A page of Writing
+ * has them all; any other note (an Inbox note, a gem, a question) the two that act on it (`writing` false), as word aims
+ * and marking as you write are Writing's.
+ */
+export function writerMenu(editor: Editor | null, report: (text: string) => void, writing = true): { label: string; run: () => void }[] {
   return [
     // Focusing on a sentence or paragraph is the quiet room's own: it is chosen there, where it shows.
-    { label: 'Set a word aim', run: askAim },
+    ...(writing ? [{ label: 'Set a word aim', run: askAim }] : []),
     ...(editor ? [
       // The prose lines answer at once, as the quiet room's card does; the grammar checker loads on first use, so its
       // count follows as a notice of its own, only when it found something. Waiting for it left the row silent a beat.
       { label: 'How it reads', run: () => (report(proseReport(editor)), void grammarSentence(editor.state.doc).then((line) => line && report(line), () => {})) },
       { label: 'Proofread', run: askProofread },
-      { label: checkingLive() ? 'Stop marking mistakes as I write' : 'Mark mistakes as I write', run: () => markLive(!checkingLive()) }
+      ...(writing ? [{ label: checkingLive() ? 'Stop marking mistakes as I write' : 'Mark mistakes as I write', run: () => markLive(!checkingLive()) }] : [])
     ] : [])
   ]
 }

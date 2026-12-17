@@ -20,7 +20,7 @@ import { ASKS, CAPTURE_TYPES, CaptureKindPicker, byKind, type CaptureType } from
 import { SourceFoot, pageIn } from './source-page'
 import { openSource, voiceOf } from '@/lib/sources'
 import { Proofread } from './proofread'
-import { askProofread } from '@/lib/grammar'
+import { writerMenu } from './writer-tools'
 import { CaptureList, fieldOf, captureEntry, highlightsToGems, captureMenu, captureWays, inInboxWindow, tagCaptures, useCaptures, whereFrom, type CaptureMeta } from '../capture-list'
 import { tagTint } from './tag-icon'
 import { AGES, CHIP_QUIET, Display, inAge, FilterChips, arrange, islandsOn, period, useView, type Choice, type Density, type Facet, type View } from './display'
@@ -872,7 +872,8 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
               pinned={!!meta.pinnedAt} onPin={() => pin('captures', meta.id, !meta.pinnedAt)} copyKey={noteLinkText(meta.id, meta.label)}
               menu={[
                 open.original ? { label: 'See the original', hint: 'As it was first written', run: () => (chime('rewind'), setFirst(open.original)) } : null,
-                { label: 'Proofread', hint: 'Spelling, grammar and style, one at a time', run: askProofread },
+                // Proofread in its “Writing tools”, as every note's “…” has it: never a line of its own beside them.
+                { label: 'Writing tools', items: writerMenu(editor, (text) => toast(text, undefined, 'info'), false) },
                 ...(boardShown ? [
                   'separator' as const,
                   { label: listOut ? 'Hide the list' : 'Show the list', run: () => (chime('tap'), setListOut(!listOut)) },
