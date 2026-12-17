@@ -28,6 +28,7 @@ import { Roll } from '@/lib/roll'
 import { host } from '@/lib/host'
 import { keysHere, usePane } from '@/lib/split'
 import { chime } from '@/lib/sound'
+import { useReaderInMenu } from '@/lib/menu-readers'
 import { writing } from '@/lib/keys'
 import { cue } from '@/lib/cues'
 import { articleLink, articlePlaces, isReadable, openArticle, takeArticleFlash, takeArticleSection } from './pdf-reader'
@@ -100,6 +101,7 @@ export const articleName = (href: string): string =>
  * A page the reader cannot read says why, with the page's own link.
  */
 export function WebReader({ href }: { href: string }): React.JSX.Element {
+  useReaderInMenu('web')
   const scroller = useRef<HTMLDivElement>(null)
   const body = useRef<HTMLDivElement>(null)
   const [article, setArticle] = useState<Article | null>(null)

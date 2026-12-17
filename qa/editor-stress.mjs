@@ -732,6 +732,21 @@ try {
     }
     await openMore()
     const top = await lines(OPEN)
+    // The owner, 17 Dec: "One-row groups … and the Bin alone at the foot of every “⋯”" and ""Proofread" sits in both the
+    // note's “⋯” and Writing tools": no group of one line, the Bin the last line of the last group in red, and Proofread
+    // only inside “Writing tools”, never a line of the “…” itself.
+    const shape = await h.evaluate((q) => {
+      const menu = [...document.querySelectorAll(q)].at(-1)
+      const rows = [...(menu?.querySelectorAll('[role^=menuitem]') ?? [])]
+      const last = rows.at(-1)
+      return {
+        lone: [...(menu?.querySelectorAll('[data-menu-group]') ?? [])].filter((one) => one.querySelectorAll('[role^=menuitem]').length === 1).map((one) => one.dataset.menuGroup),
+        last: last?.getAttribute('data-menu-line') ?? last?.textContent.trim() ?? '', inGroup: !!last?.closest('[data-menu-group]'), red: last?.getAttribute('data-variant') === 'destructive'
+      }
+    }, OPEN)
+    check('5. the "…": no group of one line, the Bin the last line of the last group in red, Proofread only in “Writing tools”',
+      !shape.lone.length && /to the Bin$/.test(shape.last) && shape.inGroup && shape.red && !top.some((one) => one.name === 'Proofread') && top.some((one) => one.name === 'Writing tools' && one.nest),
+      JSON.stringify({ shape, top: top.map((one) => one.name) }))
     await putAway()
     console.log('MORE', JSON.stringify(top.map((one) => one.name)))
     for (const { name, nest } of top) {

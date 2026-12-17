@@ -2,6 +2,7 @@ import { BLANK } from "@/lib/blanks"
 import { Marquee } from "@/components/haligtree/marquee"
 import { openReader } from "@/lib/reader-here"
 import { markOpened } from '@/lib/media-opened'
+import { useReaderInMenu } from '@/lib/menu-readers'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useToolKeys } from "@/lib/tool-keys"
 import type { PDFDocumentProxy } from "pdfjs-dist"
@@ -217,6 +218,7 @@ export function PdfReader({ at, onPlace, ...rest }: { src: string; name: string;
 type Place = { page: number; furthest: number }
 
 function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: string; page?: number; onPage?: (page: number) => void }): React.JSX.Element {
+  useReaderInMenu('pdf')
   const scroller = useRef<HTMLDivElement>(null)
   /** The pages last moved by a hand (two fingers, a wheel, the scroll bar, a key), not by opening, a restore, a jump or a zoom. */
   const byHandScroll = useRef(false)

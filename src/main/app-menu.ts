@@ -23,6 +23,21 @@ type MenuActs = {
   safeMode: () => void
   /** The About panel, with Haligtree's own icon put on first (a run from source is Electron's app, whose icon it would show). */
   about: () => void
+  /** Whether a PDF is open in the main window, and a web page in the window in front: their View rows act only then. */
+  readers: () => Readers
+}
+
+type Readers = { pdf: boolean; web: boolean }
+
+/** The View menu's reader rows greyed or not, as a reader opens or closes, or another window comes in front. */
+export function wearReaders(readers: Readers): void {
+  const menu = Menu.getApplicationMenu()
+  for (const id of ['pdf-continuous', 'pdf-single', 'pdf-spread']) {
+    const item = menu?.getMenuItemById(id)
+    if (item) item.enabled = readers.pdf
+  }
+  const again = menu?.getMenuItemById('web-again')
+  if (again) again.enabled = readers.web
 }
 
 /** The places the View menu goes to, in the sidebar's order (places.tsx SECTIONS). */
@@ -43,6 +58,7 @@ const PLACES: [string, string][] = [
  * first. With no list listening, or while writing, it selects the words as before (preload).
  */
 export function setAppMenu(acts: MenuActs): void {
+  const readers = acts.readers()
   const shown = (accelerator: string | undefined): Partial<Electron.MenuItemConstructorOptions> => (accelerator ? { accelerator, registerAccelerator: false } : {})
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     ...(process.platform === 'darwin'
@@ -114,12 +130,14 @@ export function setAppMenu(acts: MenuActs): void {
         { label: 'Split the Page', ...shown('Command+\\'), click: () => acts.inHome('haligtree:split-right') },
         { label: 'Open in a split to the right', ...shown('Alt+Command+\\'), click: () => acts.inHome('haligtree:split-right', true) },
         { type: 'separator' },
-        // A PDF's pages, as Preview's View menu lays them out: told to the reader open in the main window.
-        { label: 'Continuous Scroll', click: () => acts.inHome('haligtree:pdf-layout', 'continuous') },
-        { label: 'Single Page', click: () => acts.inHome('haligtree:pdf-layout', 'single') },
-        { label: 'Two Pages', click: () => acts.inHome('haligtree:pdf-layout', 'spread') },
-        // ⌘R is the web reader's own key (web-reader.tsx), pressed there; this is for a click, told to the window in front.
-        { label: 'Read the Page Again', ...shown('Command+R'), click: (_item, win) => (win instanceof BrowserWindow ? win : BrowserWindow.getFocusedWindow())?.webContents.send('menu:read-again') },
+        // A PDF's pages, as Preview's View menu lays them out: told to the reader open in the main window. Greyed, as
+        // macOS greys a row that cannot act, while no PDF is open there (wearReaders).
+        { id: 'pdf-continuous', label: 'Continuous Scroll', enabled: readers.pdf, click: () => acts.inHome('haligtree:pdf-layout', 'continuous') },
+        { id: 'pdf-single', label: 'Single Page', enabled: readers.pdf, click: () => acts.inHome('haligtree:pdf-layout', 'single') },
+        { id: 'pdf-spread', label: 'Two Pages', enabled: readers.pdf, click: () => acts.inHome('haligtree:pdf-layout', 'spread') },
+        // ⌘R is the web reader's own key (web-reader.tsx), pressed there; this is for a click, told to the window in
+        // front, and greyed while that window has no web page open.
+        { id: 'web-again', label: 'Read the Page Again', enabled: readers.web, ...shown('Command+R'), click: (_item, win) => (win instanceof BrowserWindow ? win : BrowserWindow.getFocusedWindow())?.webContents.send('menu:read-again') },
         { type: 'separator' },
         { label: 'Safe Mode', accelerator: acts.safeKey, click: acts.safeMode },
         { type: 'separator' },

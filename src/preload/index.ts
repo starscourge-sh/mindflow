@@ -202,6 +202,8 @@ const api = {
   frameLines: (png: Uint8Array): Promise<PictureLines['lines'] | null> => ipcRenderer.invoke('frame-lines', png),
 
   /** One light tap on a Force Touch trackpad (main/haptic.ts): a dragged row reached a new place. */
+  /** A PDF or web reader opened or closed in this window: the View menu greys its rows when none is (lib/menu-readers.ts). */
+  readerOpen: (kind: 'pdf' | 'web', on: boolean): void => ipcRenderer.send('menu:reader', kind, on),
   tap: (): void => ipcRenderer.send('haptic:tap'),
   /** The firmer tap (the Mac's level change): a dial's stop clicking into place under the finger. */
   tapHard: (): void => ipcRenderer.send('haptic:tap', 'level'),

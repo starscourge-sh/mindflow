@@ -174,7 +174,7 @@ import { idThumbs, videoId, wideThumb } from './video-thumbs'
 import { DOC_ENDINGS, importBib, importEpub, importWord, isBib, isEpub, isWord } from './doc-imports'
 import { busy } from './busy'
 import { decodeHTML } from 'entities'
-import { setAppMenu } from './app-menu'
+import { setAppMenu, wearReaders } from './app-menu'
 import { pasteboard } from './pasteboard'
 import { clip, cut, quoted } from './clip'
 import { APP_NAME } from './name'
@@ -5511,9 +5511,33 @@ function appMenu(): void {
     importVault: () => void importVault(),
     importFiles: () => void importFiles(),
     safeKey: chordFor('⌥⌘S'),
-    safeMode: () => (toggleSafeMode(), updateTray())
+    safeMode: () => (toggleSafeMode(), updateTray()),
+    readers: readersNow
   })
 }
+
+/** Which windows have a PDF or a web page open (lib/menu-readers.ts), by their page's id: the View menu's reader rows act only then. */
+const readersIn = new Map<number, { pdf: boolean; web: boolean }>()
+function readersNow(): { pdf: boolean; web: boolean } {
+  const front = BrowserWindow.getFocusedWindow()
+  return {
+    pdf: !!(home && !home.isDestroyed() && readersIn.get(home.webContents.id)?.pdf),
+    web: !!(front && !front.isDestroyed() && readersIn.get(front.webContents.id)?.web)
+  }
+}
+ipcMain.on('menu:reader', (event, kind: unknown, on: unknown) => {
+  if (kind !== 'pdf' && kind !== 'web') return
+  const page = event.sender
+  if (!readersIn.has(page.id)) {
+    readersIn.set(page.id, { pdf: false, web: false })
+    // A page loaded again starts with no reader open; a closed one is forgotten.
+    page.on('did-navigate', () => void (readersIn.set(page.id, { pdf: false, web: false }), wearReaders(readersNow())))
+    page.once('destroyed', () => void (readersIn.delete(page.id), wearReaders(readersNow())))
+  }
+  readersIn.get(page.id)![kind] = on === true
+  wearReaders(readersNow())
+})
+app.on('browser-window-focus', () => wearReaders(readersNow()))
 
 /**
  * The Dock icon's one number (Mac only: the Dock is Apple's, and Linux has nothing like it): the cards due now, or the
