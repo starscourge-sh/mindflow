@@ -815,7 +815,6 @@ Read from the code on 15 Dec. SV = src/renderer/src/components/haligtree/setting
 - “Page previews”: hover card for a sidebar row. (SV:960)
 - “Writing’s groups in the sidebar”. (SV:971)
 - “Gems’ groups in the sidebar”. (SV:971)
-- “Open folders on their page”. (SV:981)
 - “Sidebar”: which sections show, drag to order; also ⌘K and sidebar right-click “Customize the sidebar…”. (SV:985, places.tsx ShowList)
 - “Quick capture tabs”: which tabs, drag to order. (SV:986)
 - “Show everything”: at the sidebar foot after a long break, and in ⌘K. (home.tsx:2638)

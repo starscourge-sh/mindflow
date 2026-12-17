@@ -577,26 +577,6 @@ function PeekSample({ side, on }: { side: 'left' | 'right'; on: boolean }): Reac
   )
 }
 
-/**
- * Writing and Gems with a folder under each: Writing is the page open, and
- * pointing at the sample goes to Gems. With the setting on, Gems' folder
- * unfolds as its page opens and Writing's stays open; off, both stay as left.
- */
-function FoldersFollowSample({ on }: { on: boolean }): React.JSX.Element {
-  const line = (name: string, first: boolean): React.JSX.Element => (
-    <>
-      <span className={`rounded-sm px-1.5 transition-colors duration-200 motion-reduce:transition-none ${first ? 'bg-accent group-hover/follow:bg-transparent' : 'group-hover/follow:bg-accent'}`}>{name}</span>
-      <span className={`ml-2 overflow-hidden border-l border-foreground/20 pl-2 text-muted-foreground transition-[opacity,max-height] duration-200 motion-reduce:transition-none ${!on || first ? 'max-h-5 opacity-100' : 'max-h-0 opacity-0 group-hover/follow:max-h-5 group-hover/follow:opacity-100'}`}>📁 {first ? 'Money' : 'Quotes'}</span>
-    </>
-  )
-  return (
-    <span data-follow-sample className="group/follow inline-flex w-28 flex-col rounded-md border border-border bg-background p-1 text-control text-foreground">
-      {line('Writing', true)}
-      {line('Gems', false)}
-    </span>
-  )
-}
-
 /** Where a thing asked for by name is in Settings: its section, and its row there ('' for the section's top). */
 export const settingsPlace = (asked?: string): [section: string, row: string] | null => (asked === 'reader-card' || asked?.startsWith('book') ? ['Your book', ''] : asked === 'goals-home' ? ['What comes back to you', 'Goals on Home'] : asked === 'come-back' ? ['What comes back to you', 'Gems'] : asked === 'start-fresh' ? ['Your book', 'Archive almost everything'] : asked === 'selection-bar' ? ['Appearance', 'Buttons'] : asked === 'long-names' ? ['Writing', 'Name long notes for me'] : asked === 'recording-names' ? ['Review', 'Hal AI'] : null)
 
@@ -928,10 +908,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
               </Setting>
             )
           })()}
-          <Setting title="Open folders on their page" note="Writing's and Gems' folders, and your tags, unfold when their page opens." more="Going elsewhere leaves them open; only the arrow folds them. Point at the sample to see it." keywords="folders tags fold unfold follow auto open close collapse expand sidebar page">
-            <FoldersFollowSample on={!!settings.foldersFollow} />
-            <Switch checked={!!settings.foldersFollow} onCheckedChange={(foldersFollow) => set({ foldersFollow })} aria-label="Open folders on their page" />
-          </Setting>
           <Setting title="Sidebar" note="The sections in the main window's sidebar; drag one to move it." more="One switched off leaves the sidebar; G with its letter, or ⌘K, still opens it." keywords="customize sections menu more hide show order reorder move drag" below={<div className="-mx-2 mt-2"><ShowList places={PLACES} setting="sidebarShown" /></div>} />
           <Setting title="Quick capture tabs" note="The tabs beside quick capture; drag one to move it." more="A hidden one is still ⌃ and its number away, and shows while it is open." keywords="prompt panel inbox tasks review kept recent hide show order reorder move drag" below={<div className="-mx-2 mt-2"><ShowList places={BOX_TABS} setting="boxTabs" /></div>} />
         </Group>

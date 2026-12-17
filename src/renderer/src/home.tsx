@@ -1521,16 +1521,15 @@ export function Home(): React.JSX.Element {
     void haligtree.setSettings({ sidebarGroups: {}, sideSections: ['library', 'pinned', 'recent', 'tags'], libraryOnce: true, sidebarByUseOnce: true })
   }, [settings?.sidebarByUseOnce]) // eslint-disable-line react-hooks/exhaustive-deps
   // Review's finish, satin or paper, worn from the start and whenever it changes (review-toolbar.tsx).
-  // With "Open folders on their page", Writing's and Gems' folders and the tags unfold as their page (or one of its
-  // folders) opens. Leaving never folds them: only the arrow does, so a fold never shuts by itself as you click
-  // elsewhere (the user: "weird that the writing tab collapses itself when you click on a different tab").
-  const follow = !!settings?.foldersFollow
+  // Opening Writing, Gems or Tags unfolds its folders in the sidebar, as opening a note unfolds the folders above it: what
+  // is open is always shown where it lives. Leaving never folds them: only the arrow does (the user: "weird that the
+  // writing tab collapses itself when you click on a different tab"). A setting turned this on; the owner, 17 Dec:
+  // "unnecesary settings if i open something, and its inside of a folder or anything, i want it revealed".
   useEffect(() => {
-    if (!follow) return
     if (view.id === 'articles' && !articleKept) keepArticle(true)
     if (view.id === 'nuggets' && !gemKept) keepGem(true)
     if (view.id === 'tags' && !tagsKept) keepTags(true)
-  }, [follow, view.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [view.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const [tagsOpen, setTagsOpen] = [tagsKept, keepTags]
   const [articleFolders, setArticleFolders] = [articleKept, keepArticle]
   const shownAll = useShown('sidebarShown')

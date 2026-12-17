@@ -168,6 +168,10 @@ try {
   await writingFold.click().catch(() => {}); await wait(700)
   const tabsFolded = await tabWords()
   check('Writing\'s tab row is the same with its sidebar row folded and unfolded, Pages first', !!tabsFolded && tabsFolded === tabsUnfolded && /^Pages/.test(tabsUnfolded), JSON.stringify({ tabsUnfolded, tabsFolded }))
+  // Folded, then left and opened again: Writing's folders unfold in the sidebar as its page opens, with no setting to ask
+  // for it (the owner, 17 Dec: "unnecesary settings if i open something, and its inside of a folder or anything, i want it revealed").
+  await c.go('nuggets'); await wait(500); await c.go('articles'); await wait(700)
+  check('Writing folded in the sidebar, then opened again from elsewhere: its folders unfold there', (await writingFold.getAttribute('aria-expanded').catch(() => null)) === 'true', await writingFold.getAttribute('aria-expanded').catch(() => 'no row'))
   await writingFold.click().catch(() => {}); await wait(600)
   await h.locator('[data-folder-kinds] [role="tab"]', { hasText: /^Edited/ }).first().click().catch(() => {}); await wait(600)
   check('Edited has no folder head over it ("Writing", "New folder")', (await h.locator('[data-page="articles"] [data-folders-title], [data-page="articles"] [data-folders-new-page]').count()) === 0)
