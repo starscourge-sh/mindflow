@@ -5,7 +5,7 @@ import { NodeSelection } from '@tiptap/pm/state'
 import { Fragment, type Node as Block } from '@tiptap/pm/model'
 import { Bookmark, Code, Columns2, Heading, Image, List, ListOrdered, ListTodo, Minus, Quote, Table, Type } from 'lucide-react'
 import { CardAt, CarriedCard, CarriedCount, DropLine, OUT, RoomAt, clearWay, makeWay, rester, restBox, roomWait, sideOf, swallowClick, swallowRelease, type Spot } from '@/components/haligtree/carry'
-import { LISTS, MOST, columnFor, dropBeside, moveBlocks, takeOut, type Beside } from '@/extensions/columns'
+import { LISTS, MOST, columnFor, dropBeside, moveBlocks, placeBlocks, takeOut, type Beside } from '@/extensions/columns'
 import { ITEMS, pickBetween } from '@/extensions/picked-blocks'
 import { NodeRangeSelection } from '@tiptap/extension-node-range'
 import { chime } from './sound'
@@ -589,7 +589,7 @@ function end(drop: boolean, heard = true): void {
       const tr = view.state.tr
       const content = Fragment.from(nodes)
       const dragged = nodes.length === 1 ? NodeSelection.create(view.state.doc, from) : null
-      if (one.copy) moved = !!tr.insert(aim.at, content)
+      if (one.copy) moved = (placeBlocks(tr, aim.at, content, view.state.doc.resolve(from).parent), true)
       // A column out of its row stands alone: its blocks go in at the line, and its row folds as it leaves.
       else if (dragged && nodes[0].type.name === 'column') moved = !!(tr.insert(aim.at, nodes[0].content), takeOut(tr, dragged), true)
       else moved = moveBlocks(tr, { from, to }, dragged, aim.at, content)
