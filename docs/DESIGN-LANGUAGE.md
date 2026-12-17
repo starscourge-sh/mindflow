@@ -254,6 +254,19 @@ window, and carrying it moves only that window: never give a ring or its card a 
   cards of their own beside it.
 - **An app filling the screen** sends it into the edge, 9px left showing, until the pointer is within 90px (0.34s).
 
+### The digest's printed things (`digest-tickets.tsx`, `digest-reel.tsx`, `digest-form.tsx`, `digest-planner.tsx`)
+One object to a page, as large as the page, made of one real material. Never a row of small ones.
+- **The ticket** (the last figures): one for a week, a month or a year. 1000 by 452 with its tear at 838; in a tall
+  page 600 by 1000, torn at 872. Scooped corners, a double rule, a punched hole, a dotted tear with a notch at each
+  end, creases in the paper. Its picture lands first, then the figures print in round it: the leading three with what
+  they count drawn over them, the rest on dotted lines. Nothing is said twice on it.
+- **The picture reel** (a week's pictures, and who you met): one disc, up to seven windows, the one at the top named in
+  the list beside it. A person is their portrait, else a picture kept with them, else a small painting with their
+  initial. No circle ever lies over a face.
+- **The tear-off block** (the day a postcard lands): a roll at the top, the stubs of the days torn off, the pages
+  still under it, one large number.
+- **The planner's mark**: two strokes of crayon under a date for a glad day, a ring round it for a tired one.
+
 ### The sound of something opening (`lib/sound.ts`)
 
 The panel, menu or sheet that opens plays it, once. What opened it stays silent: both playing was heard as a double.
