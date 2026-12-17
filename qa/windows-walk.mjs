@@ -439,7 +439,11 @@ try {
   // The owner (13 Dec): "i moved the last tab that was on the split on the right, now there just an open space there".
   // ⌘\ splits; the right pane's one tab dragged by the mouse onto the left pane's row of tabs. The split closes and the
   // pane left glides out to the whole page: nothing empty beside it.
+  // A note on each side, as the owner had it (17 Dec): the page about Michelangelo on the left, and on the right the
+  // one about Mnemosyne, a few words typed into it just before it is carried over.
   await mainUp()
+  await h.keyboard.press('Escape'); await h.keyboard.press('Meta+k'); await wait(500); await h.keyboard.type('Michelangelo', { delay: 20 }); await wait(1200)
+  await h.locator('div[aria-label="Search"] button[data-row]', { hasText: 'Michelangelo' }).first().click(); await wait(2000)
   await h.keyboard.press('Escape')
   await h.evaluate(() => document.activeElement?.blur?.())
   await h.keyboard.press('Meta+Backslash')
@@ -448,7 +452,12 @@ try {
   const two = await panes()
   check('⌘\\ splits the page in two, the new side with one tab', two.length === 2 && two[1].tabs.length === 1, JSON.stringify(two))
   if (two.length === 2) {
+    await h.keyboard.press('Meta+k'); await wait(500); await h.keyboard.type('Mnemosyne', { delay: 20 }); await wait(1200)
+    await h.locator('div[aria-label="Search"] button[data-row]', { hasText: 'Mnemosyne' }).first().click(); await wait(2000)
+    await h.locator(`[data-pane="${two[1].key}"] [data-open] .ProseMirror`).first().click().catch(() => {})
+    await h.keyboard.press('End'); await h.keyboard.type(' Typed on the right.', { delay: 15 }); await wait(1500)
     const grab = await h.locator(`[data-tab="${two[1].tabs[0]}"]`).boundingBox()
+    const carried = (await h.locator(`[data-tab="${two[1].tabs[0]}"]`).getAttribute('data-tab-open'))?.split(':')[1] ?? ''
     const onto = await h.locator(`[data-tab-row="${two[0].key}"]`).boundingBox()
     const from = { x: grab.x + grab.width / 2, y: grab.y + grab.height / 2 }
     const to = { x: onto.x + onto.width - 20, y: onto.y + onto.height / 2 }
@@ -458,15 +467,27 @@ try {
     // Watched on every frame from just before the let-go: a frame where the tab already stands in the left side's row
     // while the side it left still stands is the room left empty. Before, the side was held until its page's own parts
     // had played their way out (Motion waits on each one), up to 430ms, and the owner saw that room standing empty.
-    await h.evaluate((left) => {
+    // And once the sides are one, the note carried over is whole in every frame: its bar (the book, "1 / 2", Details)
+    // and its words. It showed its name alone for a third of a second, then all of it popped in (the owner, 17 Dec).
+    await h.evaluate(({ left, carried }) => {
       window.__splitFrames = []
+      window.__joinFrames = []
       const look = (n) => {
         const moved = document.querySelectorAll(`[data-tab-row="${left}"] [data-tab]`).length > 1
-        window.__splitFrames.push(`${moved ? 'm' : '-'}${document.querySelectorAll('[data-split-area] [data-pane]').length}`)
+        const sides = document.querySelectorAll('[data-split-area] [data-pane]')
+        window.__splitFrames.push(`${moved ? 'm' : '-'}${sides.length}`)
+        if (sides.length === 1) {
+          // The carried note in the page on show, never the one before held up while the next reads (page-swap.tsx).
+          const here = `[data-page-place]:not([data-page-held]) [data-open="${carried}"]`
+          const note = sides[0].querySelector(`${here}:not([data-coming])`)
+          const bar = note?.querySelector('[data-note-head]')?.getBoundingClientRect()
+          const words = note?.querySelector('.ProseMirror')?.textContent?.trim().length ?? 0
+          window.__joinFrames.push(`${bar && bar.height > 0 ? 'bar' : 'no bar'}/${words > 0 ? 'words' : 'no words'}${sides[0].querySelector(`${here}[data-coming]`) ? '/name alone' : ''}`)
+        }
         if (n > 0) requestAnimationFrame(() => look(n - 1))
       }
       look(40)
-    }, two[0].key)
+    }, { left: two[0].key, carried })
     // Over the bar, no part of it is the window's handle: there macOS takes the let-go as a window drag, the app never
     // hears it, and the tab snaps back (the owner, 17 Dec: "all of them failed except the last").
     const handles = await h.evaluate(() => [...document.querySelectorAll('[data-drag-strip]')].filter((one) => one.offsetParent && getComputedStyle(one).getPropertyValue('-webkit-app-region') === 'drag').length)
@@ -477,6 +498,9 @@ try {
     check('…and once let go, the bars move the window again', after.length > 0 && after.every((one) => one === 'drag'), after.join(' '))
     const frames = await h.evaluate(() => window.__splitFrames)
     check('…the moment it is let go, the side it left is gone, never standing empty beside the tab it gave up', frames.some((one) => one === 'm1') && !frames.includes('m2'), frames.join(' '))
+    const joined = await h.evaluate(() => window.__joinFrames)
+    check('…and from the first frame the sides are one, the note carried over is whole: its bar and its words, never its name alone',
+      joined.length > 0 && joined.every((one) => one === 'bar/words'), joined.join(' '))
     const area = await h.evaluate(() => { const one = document.querySelector('[data-split-area]').getBoundingClientRect(); return { left: Math.round(one.left), width: Math.round(one.width) } })
     const one = await panes()
     check('…its only tab dragged onto the left side\'s tabs: one pane, as wide as the page, nothing empty beside it',

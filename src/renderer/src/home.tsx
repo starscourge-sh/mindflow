@@ -31,7 +31,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { EASE, EASING, byKeys, byPointer, keyedMotion, motionNow, shift, spring } from './lib/motion'
 import { Highlight, Unfold, useChosen, useFluidHover, Weighted } from './components/haligtree/glide'
 import { chime, chimedWithin, pageTurn, paper, soundOn, tickedWithin, turnedNow } from './lib/sound'
-import { peekRead, readOnPress, whenRead } from './lib/early-read'
+import { forget, peekRead, readOnPress, whenRead } from './lib/early-read'
 import { WarmEditor } from './components/haligtree/warm-editor'
 import { PageSwap } from './components/haligtree/page-swap'
 import { collectingNow, collectLine } from '@/lib/collect'
@@ -1080,19 +1080,47 @@ export function Home(): React.JSX.Element {
     // Settings (the owner, 30 Nov: "how does it land me on settings?").
     return there && holdsNotes(there.id) ? { id: there.id, folder: there.folder, focus: carried.row!.id, tab: there.tab } : null
   }
+  /**
+   * The notes a change of tabs puts on show in a pane (a tab carried or moved to another pane, or put back by Undo), read
+   * before the split changes, as a note opened anywhere waits for its words (`open`): its pane then opens on them whole
+   * in its first frame. A pane's page reads its note again when the tab comes to it, and any save in the book had let
+   * the words read before go: carried from the right pane onto the left one's row, the note showed its name alone for a
+   * third of a second, then its bar, words and line numbers popped in (the owner, 17 Dec). Pressing the tab started the
+   * read (lib/early-read.ts readOnPress), so by the let-go it is mostly done and nothing waits.
+   */
+  const afterWords = (next: SplitState, go: () => void): void => {
+    const now = splitRef.current
+    const live = new Set(now.panes.map((one) => one.active))
+    const waits = next.panes.flatMap((pane) => {
+      const tab = activeTab(pane)
+      if (now.panes.find((one) => one.key === pane.key)?.active === tab.key) return []
+      const note = noteIn(tabStep(tab))
+      if (!note) return []
+      // On show in another pane now, its editor may hold typing not yet saved: saved first, and read again (a read
+      // begun by the press, under two seconds old, still counts).
+      if (live.has(tab.key)) (window.dispatchEvent(new Event('haligtree:flush')), forget(note.id))
+      const reading = whenRead(note.type, note.id)
+      return reading ? [reading] : []
+    })
+    if (!waits.length) return go()
+    void Promise.all(waits).then(go)
+  }
   /** A tab moved, its scroll going with it; a pane left empty closes, said with Undo. */
   const moveCarried = (from: string, tab: string, change: (now: SplitState) => SplitState, sound: Parameters<typeof chime>[0]): void => {
-    const was = splitRef.current
-    const scroll = scrolled(from)
-    const source = was.panes.find((one) => one.key === from)
-    const moving = source?.tabs.find((one) => one.key === tab)
-    if (!source || !moving) return
-    const next = change(source.active === tab ? withScroll(was, from, scroll) : was)
+    const moving = splitRef.current.panes.find((one) => one.key === from)?.tabs.find((one) => one.key === tab)
+    if (!moving) return
     chime(sound)
-    tabChosen.current = true
-    setSplit(next)
-    if (next.panes.length < was.panes.length) toast(`Moved ${quoted(short(shownName(paneName(tabStep(moving)).title)), 80)}, and its split closed`, () => setSplit(was))
-    toFront(next.front)
+    afterWords(change(splitRef.current), () => {
+      // Laid out from the split as it is once the words are in, its scroll read then.
+      const was = splitRef.current
+      const source = was.panes.find((one) => one.key === from)
+      if (!source?.tabs.some((one) => one.key === tab)) return
+      const next = change(source.active === tab ? withScroll(was, from, scrolled(from)) : was)
+      tabChosen.current = true
+      setSplit(next)
+      if (next.panes.length < was.panes.length) toast(`Moved ${quoted(short(shownName(paneName(tabStep(moving)).title)), 80)}, and its split closed`, () => afterWords(was, () => setSplit(was)))
+      toFront(next.front)
+    })
   }
   /** Carried to a gap between panes (split-drop.tsx): a new pane there. */
   const dropAside = (carried: Carried, at: number): void => {
@@ -1177,7 +1205,7 @@ export function Home(): React.JSX.Element {
     setSplit(next)
     if (next.panes.length < now.panes.length) {
       lastFocus.current.delete(key)
-      toast(`Closed ${quoted(short(shownName(paneName(tabStep(gone)).title)), 80)}, and its split`, () => setSplit(now))
+      toast(`Closed ${quoted(short(shownName(paneName(tabStep(gone)).title)), 80)}, and its split`, () => afterWords(now, () => setSplit(now)))
     }
     toFront(next.front)
   }
