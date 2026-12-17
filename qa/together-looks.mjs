@@ -221,6 +221,24 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
       return { shown: true, text: one.textContent, right: Math.round(box.right), words: Math.round(words) }
     }, ED)
     check('margin on and empty: its cue says “Click to write a note”, in the margin, short of the words', cue.shown && cue.text === 'Click to write a note' && cue.right <= cue.words, JSON.stringify(cue))
+    // The cue is the app's print, never the margin's hand: in the hand it read as one more note (the owner, 17 Dec).
+    // And a pointer resting just before a line's first letter, where its fold and grip stand, is not in the margin:
+    // the cue blinked on and off there ("it even happens if my cursor is right behind the 'T'").
+    const hand = await h.evaluate(() => {
+      const one = document.querySelector('[data-open] .mf-margin-cue'), probe = document.createElement('span')
+      probe.style.fontFamily = 'var(--mf-hand)'; one.parentElement.append(probe)
+      const said = { cue: getComputedStyle(one).fontFamily, hand: getComputedStyle(probe).fontFamily }; probe.remove(); return said
+    })
+    check('margin on: “Click to write a note” is in the app\'s print, not the hand the notes are written in', hand.cue !== hand.hand, JSON.stringify(hand))
+    const gap = await h.evaluate((ED) => {
+      const ed = document.querySelector(ED), words = ed.getBoundingClientRect().left + parseFloat(getComputedStyle(ed).paddingLeft)
+      const lines = [...ed.children].filter((one) => one.matches('p, h1, h2, h3') && one.textContent.trim() && one.getClientRects().length)
+      const line = lines[2] ?? lines.at(-1); const r = line.getBoundingClientRect()
+      return { x: words - 6, y: r.top + Math.min(12, r.height / 2), cueTop: Math.round(document.querySelector('[data-open] .mf-margin-cue').getBoundingClientRect().top) }
+    }, ED)
+    await h.mouse.move(gap.x, gap.y); await h.waitForTimeout(450)
+    const gapCue = await h.evaluate(() => Math.round(document.querySelector('[data-open] .mf-margin-cue').getBoundingClientRect().top))
+    check('margin on: the pointer just before a line\'s first letter leaves the cue where it was, never fetching it to that line', Math.abs(gapCue - gap.cueTop) <= 2, JSON.stringify({ before: gap.cueTop, after: gapCue }))
     // One edge: with the margin on, the first line stays with the words and nothing hangs out over the column. It
     // was pulled out as "the title", a plain sentence 9.5rem left of everything else (the owner, 16 Dec: "what is
     // the title? and why do things look like this?").
