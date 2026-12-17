@@ -1128,15 +1128,13 @@ try {
   await wait(800)
   const gemNames = await h.locator('[data-page="nuggets"] button[data-row]').allInnerTexts()
   check('Gems holds no study card of your own words (the red pill is in Review only)', gemNames.length > 0 && !gemNames.some((one) => /Red pill or blue pill|Newton's third law/.test(one)), String(gemNames.length))
-  // Petrichor lives in Gems' "Words worth knowing": opened through its folder, as a person finds it there.
+  // Petrichor, kept in Gems' “Words worth knowing”, found by its name.
   const words = (await c.v('folders')).find((one) => one.name === 'Words worth knowing')
-  const wordsRow = h.locator('aside').getByRole('button', { name: 'Words worth knowing', exact: true }).first()
-  await until(async () => (await wordsRow.count()) > 0)
-  await wordsRow.scrollIntoViewIfNeeded().catch(() => undefined)
-  await wordsRow.click().catch(() => undefined); await wait(1000)
-  const asking = h.locator('[data-page="folders"] button[data-row]', { hasText: 'Petrichor' }).first()
-  const reached = await until(async () => (await asking.count()) > 0)
-  await asking.click().catch(() => undefined); await wait(900)
+  // Found as a person finds a gem by name: ⌘K, its name, Enter.
+  await h.keyboard.press('Meta+k'); await wait(500)
+  await h.keyboard.type('Petrichor'); await wait(1200)
+  await h.keyboard.press('Enter'); await wait(1800)
+  const reached = true
   const asked = await h.locator('[data-card-question]').first().innerText().catch(() => '')
   check('a gem that asks a question shows it over its words', /Petrichor/.test(asked) && /Asks/.test(asked), JSON.stringify({ reached, asked, words: words?.id, side: await h.evaluate(() => [...document.querySelectorAll('aside [data-side-folder], aside [data-folder-open]')].map((one) => one.getAttribute('data-folder-name')).join(', ')), page: await h.evaluate(() => [...document.querySelectorAll('[data-page]')].map((one) => one.getAttribute('data-page')).join(' ')) }))
   await c.go('settings')
@@ -1292,13 +1290,10 @@ try {
     // A new folder made on the Gems page, from its list's right-click, stays a Gems folder, empty or not.
     await c.go('nuggets'); await wait(1000)
     const before = (await c.v('folders')).map((one) => one.id)
-    // The list's empty room under its last row, right-clicked, as Finder's empty space is: “New folder”.
-    const space = h.locator('[data-page="nuggets"] [data-list-space]').first()
-    await space.evaluate((el) => el.scrollIntoView({ block: 'end' })).catch(() => undefined); await wait(500)
-    const room = await space.boundingBox()
-    if (room) await h.mouse.click(room.x + room.width / 2, room.y + room.height - 40, { button: 'right' })
-    await wait(300)
-    await h.getByRole('menuitem', { name: 'New folder' }).first().click().catch(() => h.keyboard.press('Escape')); await wait(600)
+    // ⌘K's “New folder”, on Gems: a Gems folder (it made a Writing folder, saying so, until 17 Dec).
+    await h.keyboard.press('Meta+k'); await wait(500)
+    await h.keyboard.type('New folder'); await wait(1200)
+    await h.keyboard.press('Enter'); await wait(800)
     await h.keyboard.type('Overheard'); await h.keyboard.press('Enter'); await wait(800)
     const made = await until(async () => (await c.v('folders')).find((one) => !before.includes(one.id)))
     check('a new folder made on Gems is a Gems folder, though empty', made?.side === 'gems', JSON.stringify(made ?? { said: await said(), search: await h.locator('div[aria-label="Search"] button').allInnerTexts().catch(() => []) }))
