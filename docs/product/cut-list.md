@@ -740,6 +740,7 @@ The ranking rule, in one line: points for never used by you (3; used and kept by
 - Fixes so far: 27 commits, 6 read as fixes, 3 real (5c71e663f: the book menu stopped the main window; bdaa10005, 40ad5372c); 7 lines in found-bugs.md. Tests: files-walk, folders.
 - Defence: Q5; the Mistakes page's "one thing, one source".
 - Verdict: Fold: sidebar rows in the space menu, book rows in the book menu.
+- Decided 18 Dec, the owner: "keep them in both menus". Not cut: the book's rows stay in the sidebar's right-click as asked on 6 Dec ("there are some options here that should be here too ... if not all").
 
 #### 81. "Start a list ›" with eight ready-made lists (E4)
 - Where: right-click Gems (home.tsx:455-472), ⌘K (:2780-2781), the menu row (:3041); the tip in lib/page-tips.ts:19.
