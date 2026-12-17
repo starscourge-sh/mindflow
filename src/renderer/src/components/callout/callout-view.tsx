@@ -64,6 +64,7 @@ export function CalloutView(props: NodeViewProps): React.JSX.Element {
         className="tiptap-callout-icon"
         drawn={DRAWN[icon]}
         onPick={props.updateAttributes}
+        locked={!editable}
       />
       {/* Kept while its words are cleared, so the field is still there to type in. */}
       {(type || title || fold) && (

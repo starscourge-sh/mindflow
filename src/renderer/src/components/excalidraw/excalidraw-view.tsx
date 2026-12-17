@@ -6,6 +6,7 @@ import ExternalLinkIcon from '@/components/ui/external-link-icon'
 
 import type { DiagramScene } from '@/extensions/excalidraw'
 import { host } from '@/lib/host'
+import { useEditable } from '@/lib/editable'
 import { currentTheme, isLight } from '@/lib/theme'
 import { CanvasButton, CanvasGrip, CanvasHead, FullScreenButton, useFullScreen } from '@/components/haligtree/canvas-block'
 import { working } from '@/components/haligtree/beam'
@@ -40,7 +41,10 @@ export function ExcalidrawView(props: NodeViewProps): React.JSX.Element {
   const scene = props.node.attrs.scene as DiagramScene | null
   // A drawing inserted from `/` has nothing in it yet, so it opens ready to
   // draw in. One that was saved opens as what it is.
-  const [editing, setEditing] = useState(!scene)
+  const [drawing, setEditing] = useState(!scene)
+  // A locked note's drawing is a picture: never drawn in, and opened again as it was once unlocked.
+  const editable = useEditable(props.editor)
+  const editing = drawing && editable
   const [preview, setPreview] = useState<string | null>(null)
   // Open in a window of its own. The drawing lives there while it is, and this
   // block is a picture of it - double-clicking must not start a second canvas.
@@ -189,7 +193,7 @@ export function ExcalidrawView(props: NodeViewProps): React.JSX.Element {
   // brings its own way back.
   const own = (
     <>
-      {host().openDrawing && (
+      {host().openDrawing && editable && (
         <CanvasButton label={elsewhere ? 'Bring its window forward' : 'Open in its own window'} onClick={openInWindow}>
           <AliveIcon icon={ExternalLinkIcon} size={15} />
         </CanvasButton>
@@ -216,7 +220,7 @@ export function ExcalidrawView(props: NodeViewProps): React.JSX.Element {
   const inBox = !BOXLESS.some((one) => new URLSearchParams(window.location.search).has(one))
   const tools = (
     <>
-      <FullScreenButton full={full} toggle={inBox && host().openDrawing ? openInWindow : toggleFull} />
+      <FullScreenButton full={full} toggle={inBox && host().openDrawing && editable ? openInWindow : toggleFull} />
       {own}
     </>
   )
@@ -233,7 +237,7 @@ export function ExcalidrawView(props: NodeViewProps): React.JSX.Element {
     >
         {full && (
           <CanvasHead kind="Drawing" note={props.editor.state.doc.firstChild?.textContent.trim() || undefined} toggle={toggleFull}>
-            {host().openDrawing || editing ? own : undefined}
+            {(host().openDrawing && editable) || editing ? own : undefined}
           </CanvasHead>
         )}
         {editing ? (
@@ -248,7 +252,7 @@ export function ExcalidrawView(props: NodeViewProps): React.JSX.Element {
                 document carried in. */}
             <div
               className="tiptap-excalidraw-preview"
-              onDoubleClick={() => !elsewhere && setEditing(true)}
+              onDoubleClick={() => !elsewhere && editable && setEditing(true)}
               dangerouslySetInnerHTML={{ __html: preview }}
             />
             {/* A finished drawing looks like a picture, and nothing about a
@@ -265,7 +269,7 @@ export function ExcalidrawView(props: NodeViewProps): React.JSX.Element {
           <button
             type="button"
             className="tiptap-excalidraw-empty"
-            onClick={() => !elsewhere && setEditing(true)}
+            onClick={() => !elsewhere && editable && setEditing(true)}
           >
             <PencilRuler />
             <span>Drawing</span>

@@ -11,6 +11,7 @@ import { mkdirSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
+import { paste } from './pasteboard.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 process.env.HALIGTREE_QA_STORY ??= 'frankenstein'
 
@@ -857,6 +858,39 @@ try {
   await wait(1200)
   const backInView = farId ? await inView(farId) : null
   check('Everyday user: wheeled away from the open note\'s row in the Inbox, a click into the note\'s words glides its row back into view', !!farId && awayFirst === false && backInView === true, JSON.stringify({ farId, list: !!listAt, editor: !!wordsBox, awayFirst, backInView }))
+  // Everyday user: a callout from Obsidian and a drawing put in the same note, then ⌘K “Lock this note”. The blocks
+  // read the lock once, as they were drawn: the locked note's callout title still took typing, its icon still
+  // changed, and its drawing stayed open to draw in. Unlocked again, the title types.
+  await h.keyboard.press('Meta+ArrowDown'); await h.keyboard.press('Enter'); await wait(200)
+  await paste(h, '> [!tip] Heads up\n> Read this before the exam.\n'); await wait(800)
+  await h.keyboard.press('Meta+ArrowDown'); await h.keyboard.press('Enter'); await wait(200)
+  await h.keyboard.type('/drawing', { delay: 30 }); await wait(500); await h.keyboard.press('Enter'); await wait(2500)
+  const lockBlocks = () => h.evaluate(() => {
+    const words = [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor')].find((one) => one.checkVisibility() && one.querySelector('.tiptap-callout'))
+    const title = words?.querySelector('.tiptap-callout-title-text')
+    return { title: title?.value ?? null, readOnly: title?.readOnly ?? null, icon: words?.querySelector('.tiptap-callout-icon')?.textContent ?? null, canvas: !!words?.querySelector('.tiptap-excalidraw-canvas'), drawing: !!words?.querySelector('.tiptap-excalidraw') }
+  })
+  const lockBefore = await lockBlocks()
+  const command = async (name) => {
+    await h.keyboard.press('Meta+k'); await wait(500); await h.keyboard.type(name); await wait(900)
+    const row = h.locator('div[aria-label="Search"] button', { hasText: name }).first()
+    if (await row.count()) await row.click()
+    else await h.keyboard.press('Escape')
+    await wait(800)
+  }
+  await command('Lock this note')
+  await h.locator('.tiptap-callout-title-text').last().click().catch(() => {}); await h.keyboard.press('End'); await h.keyboard.type(' now', { delay: 20 }); await wait(300)
+  await h.locator('.tiptap-callout-icon').last().click({ timeout: 2000 }).catch(() => {}); await wait(500)
+  const pickerOpen = await h.evaluate(() => !!document.querySelector('.tiptap-icon-picker'))
+  if (pickerOpen) await h.keyboard.press('Escape')
+  await h.locator('.tiptap-excalidraw-empty, .tiptap-excalidraw-preview').last().click({ timeout: 2000 }).catch(() => {}); await wait(800)
+  const locked = await lockBlocks()
+  await command('Unlock this note')
+  await h.locator('.tiptap-callout-title-text').last().click().catch(() => {}); await h.keyboard.press('End'); await h.keyboard.type(' again', { delay: 20 }); await wait(400)
+  const unlocked = await lockBlocks()
+  check('Everyday user: a note locked from ⌘K keeps its callout title, icon and drawing as they are (no typing, no icon picker, no canvas); unlocked, the title types again',
+    lockBefore.title === 'Heads up' && lockBefore.drawing && locked.title === 'Heads up' && locked.readOnly === true && !pickerOpen && !locked.canvas && unlocked.title === 'Heads up again' && unlocked.readOnly === false,
+    JSON.stringify({ lockBefore, locked, pickerOpen, unlocked }))
   check('no page errors', errors.length === 0, errors.join(' | ').slice(0, 300))
 } finally {
   await c.close()

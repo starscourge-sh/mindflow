@@ -22,6 +22,7 @@ export function EmojiButton({
   className,
   drawn,
   onPick,
+  locked = false,
 }: {
   icon: string
   color?: BlockColor
@@ -29,15 +30,17 @@ export function EmojiButton({
   /** Shown in place of the emoji: a line icon drawn in the app's own look. */
   drawn?: React.ReactNode
   onPick: (change: { icon?: string; color?: BlockColor }) => void
+  /** On a note locked for reading: shown, never changed. */
+  locked?: boolean
 }): React.JSX.Element {
   const [open, setOpen] = useState(false)
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open && !locked} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         {/* `contentEditable={false}`, or inside an editor the caret can be put
             in the button and the emoji typed over. */}
-        <button type="button" className={className} contentEditable={false} aria-label="Change the icon">
+        <button type="button" className={className} contentEditable={false} disabled={locked} aria-label="Change the icon">
           {drawn ?? icon}
         </button>
       </PopoverTrigger>
