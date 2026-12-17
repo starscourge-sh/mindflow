@@ -51,7 +51,8 @@ export const decideDay = (settings: Pick<Settings, 'weeklyDay'> | null): string 
 /** What each way out reads as in the closing count: "6 saved as gems". */
 const SUMMED: Record<string, [string, string]> = {
   'Saved as a gem': ['saved as a gem', 'saved as gems'],
-  Resolved: ['resolved', 'resolved'],
+  'Done with': ['done with', 'done with'],
+  'Moved to Writing': ['written out', 'written out'],
   'Moved to the Bin': ['moved to the Bin', 'moved to the Bin'],
   'Now a question': ['made a question', 'made questions'],
   'A task': ['made a task', 'made tasks'],

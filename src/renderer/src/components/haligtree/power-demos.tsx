@@ -914,17 +914,18 @@ const PagesDemo: Demo = ({ live }) => {
   )
 }
 
-const SEASONS = [{ name: 'Moving house', from: 0, to: 3, tint: 'orange' }, { name: 'The new job', from: 3, to: 8, tint: 'blue' }, { name: 'Learning to rest', from: 8, to: 12, tint: 'green' }]
+// The year page names each month by its own story ("The month's story"), one month at a time, never a span of months.
+const STORIES = [{ name: 'Moving house', from: 1, to: 2, tint: 'orange' }, { name: 'The new job', from: 5, to: 6, tint: 'blue' }, { name: 'Learning to rest', from: 9, to: 10, tint: 'green' }]
 const YearDemo: Demo = ({ live }) => {
   const at = useSteps([700, 700, 700, 2600], live, 3)
   return (
     <div className="flex w-full max-w-[18rem] flex-col gap-2">
       <div className="grid grid-cols-12 border-b border-foreground/10 pb-1 text-center text-[0.625rem] text-muted-foreground">{'JFMAMJJASOND'.split('').map((m, i) => <span key={i}>{m}</span>)}</div>
-      {SEASONS.map((season, i) => (
-        <div key={season.name} className="relative h-8">
-          <motion.span className="absolute top-0 text-meta whitespace-nowrap" style={{ left: `${(season.from / 12) * 100}%`, color: `var(--tt-color-text-${season.tint})`, transform: season.from > 6 ? 'translateX(-30%)' : undefined }}
-            initial={false} animate={{ opacity: at > i ? 1 : 0 }} transition={{ duration: 0.4, delay: at > i ? 0.25 : 0, ease: [0.42, 0, 0.58, 1] as const }}>{season.name}</motion.span>
-          <motion.span className="absolute bottom-1 h-1.5 origin-left rounded-[2px]" style={{ left: `${(season.from / 12) * 100}%`, width: `calc(${((season.to - season.from) / 12) * 100}% - 3px)`, background: `var(--tt-color-text-${season.tint})` }}
+      {STORIES.map((story, i) => (
+        <div key={story.name} className="relative h-8">
+          <motion.span className="absolute top-0 text-meta whitespace-nowrap" style={{ left: `${(story.from / 12) * 100}%`, color: `var(--tt-color-text-${story.tint})`, transform: story.from > 6 ? 'translateX(-30%)' : undefined }}
+            initial={false} animate={{ opacity: at > i ? 1 : 0 }} transition={{ duration: 0.4, delay: at > i ? 0.25 : 0, ease: [0.42, 0, 0.58, 1] as const }}>{story.name}</motion.span>
+          <motion.span className="absolute bottom-1 h-1.5 origin-left rounded-[2px]" style={{ left: `${(story.from / 12) * 100}%`, width: `calc(${((story.to - story.from) / 12) * 100}% - 3px)`, background: `var(--tt-color-text-${story.tint})` }}
             initial={false} animate={{ transform: at > i ? 'scaleX(1)' : 'scaleX(0)' }} transition={{ duration: 0.6, ease: EASE }} />
         </div>
       ))}

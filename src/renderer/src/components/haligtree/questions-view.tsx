@@ -96,7 +96,7 @@ export function WordsView({ onOpen, onAsk }: { onOpen: (type: string, id: string
       <div data-words-list className="list-edge pb-16">
         <div className="list-words pt-4 pb-2 empty:hidden"><QuestionsSaid on="words" /></div>
         {rows.length ? <NoteList groups={[['', rows.map(([, one]) => one)]]} density="list" table="nuggets" cursor={-1} onPick={pick} className="list-edge my-2" />
-          : !waiting && <Empty title="No words yet">Press ⌘. and pick Term, or look a word up as you type it. Save one as a gem from its “Details” and Review asks you for it.</Empty>}
+          : !waiting && <Empty title="No words yet">Press ⌘. and pick Term, or look a word up as you type it. Choose “Keep it to see again” in one’s “Details”, and Review asks you for it.</Empty>}
       </div>
     </Page>
     <QuestionTabs on="words" pick={onAsk} />

@@ -54,7 +54,7 @@ export const WORDS: Word[] = [
     forms: ['Inbox'],
     line: 'Where every capture waits until you deal with it',
     origin: 'From the office in-tray',
-    here: '**Every capture you have not dealt with yet.** Each one leaves when you do: P saves it as a gem, W moves it to Writing as a page, R resolves it, D moves it to the Bin. Open one and “Inbox”, over it, lists every place it can go.',
+    here: '**Every capture you have not dealt with yet.** Each one leaves when you do: P keeps it to see again, W writes it out as a page in Writing, R is done with it, D moves it to the Bin. Open one and “Inbox”, over it, lists every place it can go.',
     try: 'Press P, W, R or D on one in the Inbox; leaving one waiting is fine too.',
     history: 'Desks once had two wire trays, in and out: papers arrived in one and left by the other. Email borrowed the in-tray as the inbox.',
     see: ['capture', 'tidy', 'decide']
@@ -62,11 +62,11 @@ export const WORDS: Word[] = [
   {
     id: 'promote',
     forms: ['Keep it to see again', 'Saved as a gem'],
-    line: 'Save a capture for good, as a gem',
+    line: 'Keep a capture to see again, as a gem',
     origin: 'Plain words: it is kept, as one of your gems',
-    here: '**Saving a capture for good, as a gem.** It moves out of the Inbox into what you save, and can come back to you later.',
+    here: '**Keeping a capture to see again, as a gem.** It moves out of the Inbox into what you save, and can come back to you later.',
     try: 'Press P on one in the Inbox.',
-    history: 'A commonplace book kept only what was worth copying out; the rest of the day’s scraps were let go. Saving one as a gem is that copying out.',
+    history: 'A commonplace book kept only what was worth copying out; the rest of the day’s scraps were let go. Keeping one to see again is that copying out.',
     see: ['nugget', 'inbox', 'kept']
   },
   {
