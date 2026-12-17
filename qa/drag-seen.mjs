@@ -118,10 +118,11 @@ export async function letGoSeen(h, home, place) {
   const frames = await h.evaluate(() => ((window.__letGo.on = false), window.__letGo.frames))
   const box = await h.evaluate((sel) => { const b = document.querySelector(sel)?.getBoundingClientRect(); return b ? { top: b.top, bottom: b.bottom } : null }, place)
   const seen = frames.filter((one) => one.cards.length)
-  // Up or down the sidebar only: a card settling onto a place lines its left edge up with it, which is no step toward home.
-  const from = (one) => Math.min(...one.cards.map((c) => Math.abs(c.y - home.y)))
-  const start = seen.length ? from(seen[0]) : 0
-  const back = Math.max(0, ...seen.map((one) => start - from(one)))
+  // Heading back is leaving the place it was let go on, toward where it was picked up: settling onto its new row inside
+  // the place may go that way (Favorites' new row is under the well), and is no step home. The most it ever stood outside
+  // the place, on home's side.
+  const out = (c) => !box ? 0 : home.y > box.bottom ? Math.max(0, c.y - box.bottom) : Math.max(0, box.top - c.y)
+  const back = Math.max(0, ...seen.flatMap((one) => one.cards.map(out)))
   const last = seen.at(-1)?.cards.at(-1)
   return { first: frames[0]?.raw, back: Math.round(back), frames: seen.length, last: last ? Math.round(last.y) : null, place: box && [Math.round(box.top), Math.round(box.bottom)], settled: !!last && !!box && last.y >= box.top - 8 && last.y <= box.bottom + 8 }
 }
