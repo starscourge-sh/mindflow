@@ -18,7 +18,9 @@ try {
   check('E puts the question into editing, in place', await waitFor(() => h.evaluate(() => document.activeElement?.tagName === 'H2')))
   await h.keyboard.type('Rewritten in Review?')
   await h.keyboard.press('Enter')
-  check('Enter keeps the new words', await waitFor(async () => (await h.evaluate(() => window.api.haligtree('items', 'nugget'))).some((one) => one.prompt === 'Rewritten in Review?')), first)
+  // Study cards are kept as 'card' (the sandbox's since 16 Dec), or as gems under Settings' "cards are gems": both asked.
+  const prompts = () => h.evaluate(async () => [...await window.api.haligtree('items', 'card'), ...await window.api.haligtree('items', 'nugget')].map((one) => one.prompt))
+  check('Enter keeps the new words', await waitFor(async () => (await prompts()).includes('Rewritten in Review?')), `was "${first}", kept: ${(await prompts()).filter((one) => one && /Rewritten|Schwarzschild/.test(one)).join(' | ') || 'neither'}`)
   await h.evaluate(() => document.activeElement?.blur())
   await h.keyboard.press('Space')
   check('Space shows the answer', await waitFor(() => h.evaluate(() => !!document.querySelector('.tiptap'))))
