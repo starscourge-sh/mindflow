@@ -1166,6 +1166,7 @@ export const Stickers = Extension.create({
           lives.set(view, live)
           notes.add(view)
           const stopGlide = glides(view)
+          const stopAside = gripsAside(view)
           return {
             update: (now, was) => {
               if (now.state.doc !== was.doc) refresh(live)
@@ -1175,6 +1176,7 @@ export const Stickers = Extension.create({
             },
             destroy: () => {
               stopGlide()
+              stopAside()
               lives.delete(view)
               notes.delete(view)
               for (const one of crossings) if (one.ends.some((end) => end.view === view)) crossings.delete(one)
@@ -1186,6 +1188,32 @@ export const Stickers = Extension.create({
     ]
   }
 })
+
+/**
+ * Over a sticker, the line's grip steps aside: a sticker in the margin sat under the grip of the line beside it, so a
+ * press meant for the sticker carried the whole line instead (sandbox-works, a sticker part way down a note). The grip
+ * is beside the page's words (`.tiptap-drag-handle`, in the editor's parent), so the pointer is read there.
+ */
+function gripsAside(view: EditorView): () => void {
+  const room = view.dom.parentElement
+  if (!room) return () => undefined
+  const over = (event: PointerEvent): void => {
+    if (event.buttons) return
+    const on = [...view.dom.querySelectorAll<HTMLElement>(".hg-sticker")].some((one) => {
+      const r = one.getBoundingClientRect()
+      return event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom
+    })
+    room.toggleAttribute("data-over-sticker", on)
+  }
+  const gone = (): void => room.removeAttribute("data-over-sticker")
+  room.addEventListener("pointermove", over, { capture: true, passive: true })
+  room.addEventListener("pointerleave", gone)
+  return () => {
+    room.removeEventListener("pointermove", over, true)
+    room.removeEventListener("pointerleave", gone)
+    gone()
+  }
+}
 
 /** The editor's view, once it has one. */
 const viewOf = (editor: Editor): EditorView | null => {

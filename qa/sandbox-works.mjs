@@ -380,7 +380,8 @@ try {
   const heldAt = await held.boundingBox()
   if (heldAt) {
     const at = { x: heldAt.x + heldAt.width / 2, y: heldAt.y + heldAt.height / 2 }
-    await h.mouse.move(at.x, at.y); await h.mouse.down(); await h.mouse.move(at.x + 20, at.y + 30, { steps: 6 }); await wait(80); await h.mouse.up(); await wait(900)
+    // The pointer rests on the sticker first, as a hand does: the line's grip came up over it and took the press.
+    await h.mouse.move(at.x, at.y); await wait(250); await h.mouse.down(); await h.mouse.move(at.x + 20, at.y + 30, { steps: 6 }); await wait(80); await h.mouse.up(); await wait(900)
     const landed = await h.locator('.hg-sticker').evaluateAll((all, want) => Math.min(...all.map((one) => { const r = one.getBoundingClientRect(); return Math.hypot(r.x - want.x, r.y - want.y) })), { x: heldAt.x + 20, y: heldAt.y + 30 })
     check('carried part way down a note, a sticker stays where it is let go', heldAt.y > 100 && landed <= 3, `${landed.toFixed(1)}px off, lifted at ${Math.round(heldAt.y)}`)
     await h.keyboard.press('Meta+z'); await wait(500)
@@ -562,7 +563,7 @@ try {
   const at = await today.boundingBox()
   await h.mouse.move(at.x + 40, at.y + 20); await h.mouse.move(at.x + 120, at.y + 30, { steps: 4 }); await wait(700)
   const wayBack = (await alone()).ways
-  await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace'); await wait(900)
+  for (let i = 0; i < 6; i++) await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace'); await wait(900)
   const emptied = (await alone()).caption
   // Writing in the Journal holds the page until Esc, as its foot says ("Esc to leave"): left as a person leaves it.
   await h.keyboard.press('Escape'); await wait(1300)
