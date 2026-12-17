@@ -242,7 +242,9 @@ function covered(view: EditorView, pos: number): boolean {
   const top = dom.getBoundingClientRect().top
   const line = parseFloat(getComputedStyle(dom).lineHeight) || (parseFloat(getComputedStyle(view.dom).fontSize) || 16) * 1.5
   for (const note of view.dom.querySelectorAll<HTMLElement>("[data-margin-note]")) {
-    if (dom.contains(note)) continue
+    // Its own note is no cover (a click there goes into it). A note inside it that is not its own is: a list's note
+    // stands in its first item, and the cue for that item wrote over it (the owner, 17 Dec, Plato's note beside a list).
+    if (dom.contains(note) && view.state.doc.nodeAt(pos)?.attrs.margin) continue
     const box = note.getBoundingClientRect()
     if (box.height && box.bottom > top + 2 && box.top < top + line - 2) return true
   }

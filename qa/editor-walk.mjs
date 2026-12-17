@@ -729,6 +729,22 @@ try {
       return { cue: true, meets: a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom }
     }, sel)
     check('margin: beside a line where another line\'s long note stands, no "Click to write a note" is drawn over its words', !over.cue || !over.meets, JSON.stringify(over))
+    // A list's note stands beside its first item: pointed at beside that item, still no cue over the note (the owner,
+    // 17 Dec, Plato's note beside a list of quotes: "why does this still happen").
+    const item = (text) => ({ type: 'listItem', content: [p(text)] })
+    await h.evaluate(([sel, content]) => document.querySelector(sel).editor.commands.setContent({ type: 'doc', content }), [sel, [p('Before the list.'), { type: 'bulletList', attrs: { margin: long }, content: [item('The first quote.'), item('The second quote.')] }, p('After it.')]])
+    await wait(700)
+    const first = await h.evaluate((sel) => { const one = [...document.querySelectorAll(`${sel} li`)].find((el) => el.textContent.startsWith('The first quote')); const r = one.getBoundingClientRect(); return { left: document.querySelector(sel).getBoundingClientRect().left, mid: r.top + 10 } }, sel)
+    await h.mouse.move(first.left - 140, first.mid); await wait(350)
+    const listed = await h.evaluate((sel) => {
+      const cue = document.querySelector('[data-open] .mf-margin-cue:not([hidden])')
+      const note = document.querySelector(`${sel} [data-margin-note]`)
+      if (!note) return { note: false }
+      if (!cue || getComputedStyle(cue).opacity === '0') return { note: true, cue: false }
+      const a = cue.getBoundingClientRect(), b = note.getBoundingClientRect()
+      return { note: true, cue: true, meets: a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom }
+    }, sel)
+    check('margin: beside the first item of a list with a note, no "Click to write a note" is drawn over the list\'s note', listed.note && (!listed.cue || !listed.meets), JSON.stringify(listed))
   }
   await h.evaluate(([sel, content]) => document.querySelector(sel).editor.commands.setContent({ type: 'doc', content }), [sel, [p('Margin walk'), p('The line with a note.'), p('After it.')]])
   await wait(400)
