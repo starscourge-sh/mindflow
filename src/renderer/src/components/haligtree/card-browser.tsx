@@ -27,7 +27,7 @@ import { SplitForm } from './study'
 import { AnotherWay } from './another-way'
 import { useFilters } from './page-looks'
 import { FlipThrough, Poster, STAGES, Windowed, groupTint } from './card-shelves'
-import { deckTitle, madeDeck, useMadeDecks } from './decks'
+import { deckTitle, madeDeck, sayDeck, useMadeDecks } from './decks'
 import { NameInMenu } from './name-in-place'
 import { Empty, Tip, guarded, toast, typing } from './ui'
 import { Input } from '@/components/ui/input'
@@ -361,8 +361,10 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
   const setEditing = (id: string | null): void => (onOpenCard ? onOpenCard(id) : setOwnEditing(id))
   const [fixing, setFixing] = useState<{ id: string; how: 'split' | 'another'; card?: Due } | null>(null)
   const [tagging, setTagging] = useState('')
-  // Turned over in the grid: by hand, by Space, or all at once.
-  const [over, setOver] = useState<Set<string>>(new Set())
+  // Turned over in the grid: by hand, by Space, or all at once. "All at once" is one switch, and the cards turned by
+  // hand against it the exceptions, so turning 30,000 over touches none of them: each card asks as it is drawn.
+  const [over, setOver] = useState<{ all: boolean; except: Set<string> }>({ all: false, except: new Set() })
+  const isOver = (id: string): boolean => over.all !== over.except.has(id)
   const list = useRef<HTMLDivElement>(null)
   const here = useHere()
   // The tags on cards, the most used first: the top ones as chips.
@@ -371,17 +373,48 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
     for (const card of cards ?? []) for (const one of card.tags) count.set(one, (count.get(one) ?? 0) + 1)
     return [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([one]) => one)
   }, [cards])
-  // The top of each tag, the most used first: what the pockets and the chips are named by. A tag is under another only
-  // when that one is a deck too, as Decks draws them (decks.tsx `deckTitle`): #greek-myth alone is the deck "Greek
-  // myth", never "Greek" (its chip read "Other" for "Other worlds").
-  const tops = useMemo(() => {
-    const topOf = (t: string): string => tags.filter((one) => t.startsWith(`${one}-`)).sort((a, b) => a.length - b.length)[0] ?? t
-    const count = new Map<string, number>()
-    for (const card of cards ?? []) for (const one of new Set(card.tags.map(topOf))) count.set(one, (count.get(one) ?? 0) + 1)
-    return [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([one]) => one)
+  // Where each tag sits, read once per card list. A tag is under another when that one is a deck too, as Decks draws
+  // them (decks.tsx `deckTitle`), or when two decks or more share that start (#ankingmed-step1-… and #ankingmed-step2-…
+  // are both AnKingMed's): #greek-myth alone is the deck "Greek myth", never "Greek" (its chip read "Other" for "Other
+  // worlds"). An Anki deck's own words name its levels ("AnKingMed", "Step2"), taken from the cards that came in it.
+  const tree = useMemo(() => {
+    const known = new Set(tags)
+    const starts = new Map<string, number>()
+    for (const one of tags) {
+      const parts = one.split('-')
+      for (let at = 1; at < parts.length; at++) { const start = parts.slice(0, at).join('-'); starts.set(start, (starts.get(start) ?? 0) + 1) }
+    }
+    const said = new Map<string, string>()
+    for (const card of cards ?? []) {
+      if (card.made !== 'deck' || !card.source.includes('::')) continue
+      let start = ''
+      for (const part of card.source.split('::')) {
+        start = [start, part.toLowerCase().trim().replace(/[^\p{L}\p{M}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '')].filter(Boolean).join('-')
+        if (!said.has(start)) said.set(start, part.trim())
+      }
+    }
+    const levels = new Map<string, string[]>()
+    for (const one of tags) {
+      const parts = one.split('-')
+      const ups: string[] = []
+      for (let at = 1; at < parts.length; at++) { const start = parts.slice(0, at).join('-'); if (known.has(start) || (starts.get(start) ?? 0) >= 2) ups.push(start) }
+      levels.set(one, [...ups, one])
+    }
+    const nameOf = (start: string, up: string): string => said.get(start) ?? sayDeck(up ? start.slice(up.length + 1) : start)
+    const paths = new Map([...levels].map(([one, ups]) => [one, ups.map((start, at) => nameOf(start, ups[at - 1] ?? ''))]))
+    const tops = new Map([...levels].map(([one, ups]) => [ups[0], paths.get(one)![0]]))
+    return { levels, paths, tops, titles: new Map([...paths].map(([one, path]) => [one, path.join(' / ')])) }
   }, [cards, tags])
+  const titleOf = (one: string): string => tree.titles.get(one) ?? deckTitle(one, tags)
+  // The top deck of each tag, the most used first: what the chips are named by (AnKingMed, never its 400 decks).
+  const tops = useMemo(() => {
+    const count = new Map<string, number>()
+    for (const card of cards ?? []) for (const one of new Set(card.tags.map((each) => tree.levels.get(each)?.[0] ?? each))) count.set(one, (count.get(one) ?? 0) + 1)
+    return [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([one]) => one)
+  }, [cards, tree])
+  const topName = (one: string): string => tree.tops.get(one) ?? titleOf(one)
   // A group's name as shown: a deck by its name ("Biology / Cells"), never as its #tag.
-  const shownGroup = (name: string): string => (name.startsWith('#') ? deckTitle(name.slice(1), tags) : name)
+  const shownGroup = (name: string): string => (name.startsWith('#') ? titleOf(name.slice(1)) : name)
   const sources = useMemo(() => [...new Set((cards ?? []).map((one) => one.source).filter(Boolean))].sort(), [cards])
   // An order or a grouping that leaves every card where it was offers nothing: Hardest and Slowest before any card was
   // studied, Page order with no card from a source, a grouping that puts every card under one heading. One in use stays.
@@ -391,25 +424,37 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
     return SORTS.filter((one) => !tells[one.id] || one.id === view.sort || all.some(tells[one.id]))
   }, [cards, view.sort])
   const groupsHere = useMemo(() => GROUPS.filter((one) => one.id === 'none' || one.id === view.group || new Set((cards ?? []).map(GROUPING[one.id].of)).size > 1), [cards, view.group])
-  const facets: Facet<BrowsedCard>[] = [
+  // Made once per list of decks and sources, not each time a key is typed.
+  const facets: Facet<BrowsedCard>[] = useMemo(() => [
     { key: 'stage', label: 'Stage', options: STAGES.map(({ id, label }) => ({ id, label })), test: (card, id) => stageOf(card) === id },
     { key: 'due', label: 'Due', options: DUES.map((id) => ({ id, label: id })), test: (card, id) => dueBand(card) === id },
-    { key: 'tag', label: 'Deck', options: tags.map((one) => ({ id: one, label: deckTitle(one, tags), tint: groupTint(one) })), test: (card, id) => under(card.tags, id) },
+    // Every deck, drawn as the tree it is and found by any part of its path (display.tsx Pick).
+    { key: 'tag', label: 'Deck', options: tags.map((one) => ({ id: one, label: tree.titles.get(one) ?? deckTitle(one, tags), path: tree.paths.get(one), tint: groupTint(one) })), test: (card, id) => under(card.tags, id) },
     { key: 'source', label: 'Source', options: sources.map((one) => ({ id: one, label: one })), test: (card, id) => card.source === id },
     { key: 'needs', label: 'Needs work', options: NEEDS, test: (card, id) => needs(card).includes(id) },
     { key: 'paused', label: 'Paused', options: [{ id: 'paused', label: 'Paused' }, { id: 'active', label: 'Not paused' }], test: (card, id) => card.paused === (id === 'paused') },
     { key: 'made', label: 'Made from', options: MADE, test: (card, id) => card.made === id }
-  ]
+  ], [tags, tree, sources])
   const words = query.trim().toLowerCase()
   // The cards an import just made: the newest so many, by when each was made.
   const latest = useMemo(() => (newest && cards ? [...cards].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, newest).map((one) => one.id) : null), [newest, cards])
   const justIds = only ?? latest
-  const just = justIds ? new Set(justIds) : null
-  const found = (cards ?? [])
-    .filter((card) => !just || just.has(card.id))
-    .filter((card) => !tag || under(card.tags, tag))
-    .filter((card) => !words || `${card.prompt} ${card.answer} ${card.source} ${card.tags.map((one) => `#${one}`).join(' ')}`.toLowerCase().includes(words))
-  const [[, ordered]] = arrange(found, view, facets, ORDER)
+  const just = useMemo(() => (justIds ? new Set(justIds) : null), [justIds])
+  // Each card's words for search, lowered once per card list: a key typed reads 30,000 short strings and nothing more.
+  const hay = useMemo(() => new Map((cards ?? []).map((card) => [card.id, `${card.prompt} ${card.answer} ${card.source} ${card.tags.map((one) => `#${one}`).join(' ')}`.toLowerCase()])), [cards])
+  const found = useMemo(() => (cards ?? []).filter((card) => (!just || just.has(card.id)) && (!tag || under(card.tags, tag)) && (!words || hay.get(card.id)!.includes(words))), [cards, just, tag, words, hay])
+  const ordered = useMemo(() => arrange(found, view, facets, ORDER)[0][1], [found, view, facets])
+  // What the line over the cards counts, in one pass over them.
+  const counts = useMemo(() => {
+    const out: Record<string, number> = { due: 0 }
+    const now = Date.now()
+    for (const one of ordered) {
+      const stage = stageOf(one)
+      if (!one.paused || stage === 'known') out[stage] = (out[stage] ?? 0) + 1
+      if (one.dueAt && !one.paused && Date.parse(one.dueAt) <= now) out.due += 1
+    }
+    return out
+  }, [ordered])
   // Cut into groups, each in its own order; a book's cards in page order whatever the sort, as a book is read.
   // Grouped only when asked, in Display: each group a heading over its own cards.
   const grouping = GROUPING[view.group]
@@ -424,9 +469,11 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
   // Each group folds under its heading, in every density: in the grid, a deck's first card faces and "Show more".
   const island = useIslands('cards', !!grouping)
   const { groups: drawn, islands } = island(groups, query)
-  const shown = drawn.flatMap(([, one]) => one)
-  const several = usePickMixed(ordered.map((card) => ({ type: 'nugget', id: card.id, title: card.prompt })), { here })
-  const picked = ordered.filter((card) => several.picked({ type: 'nugget', id: card.id }))
+  const shown = useMemo(() => drawn.flatMap(([, one]) => one), [drawn])
+  const pickables = useMemo(() => ordered.map((card) => ({ type: 'nugget', id: card.id, title: card.prompt })), [ordered])
+  const several = usePickMixed(pickables, { here })
+  // Read only while some are picked; each card asked in one step (pick-mixed.tsx keeps them by key).
+  const picked = several.count ? ordered.filter((card) => several.picked({ type: 'nugget', id: card.id })) : []
   const pause = (ids: string[], on: boolean): void => void call('cards:pause', ids, on).then(() => {
     chime(on ? 'shelve' : 'unshelve')
     toast(`${on ? 'Paused' : 'Back in Review'}: ${plural(ids.length, 'card')}`, () => void call('cards:pause', ids, !on).then(() => chime('undo')))
@@ -458,7 +505,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
     { label: 'New deck…', panel: <NameInMenu data-move-new-deck mark={<Layers aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />} placeholder="Name the new deck" label="New deck name"
       onDone={() => shutMenu()} onMake={(words) => void madeDeck(words).then((word) => word && move(moving, word))} /> },
     'separator',
-    ...[...new Set([...tags, ...made])].filter((one) => !moving.every((card) => card.tags.length === 1 && card.tags[0] === one)).slice(0, 12).map((one) => ({ label: deckTitle(one, tags), run: () => move(moving, one) }))
+    ...[...new Set([...tags, ...made])].filter((one) => !moving.every((card) => card.tags.length === 1 && card.tags[0] === one)).slice(0, 12).map((one) => ({ label: titleOf(one), run: () => move(moving, one) }))
   ] })
   // Back to new, as if never reviewed; Undo puts its progress back.
   const reset = (ids: string[]): void => void call<{ id: string; state: string | null; dueAt: string | null }[]>('cards:reset', ids).then((before) => {
@@ -467,16 +514,18 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
   })
   const copy = (card: BrowsedCard): void => void navigator.clipboard.writeText(`${card.prompt}\n${card.answer}`).then(() => (chime('copy'), toast('Card copied')))
   const turn = (id: string, to?: boolean): void => setOver((was) => {
-    const next = new Set(was)
-    if (to ?? !was.has(id)) next.add(id)
-    else next.delete(id)
-    return next
+    const want = to ?? !(was.all !== was.except.has(id))
+    const except = new Set(was.except)
+    if (want === was.all) except.delete(id)
+    else except.add(id)
+    return { all: was.all, except }
   })
+  // Every card on show face down, or every one face up again: the switch, whatever was turned by hand.
+  const allOver = shown.length > 0 && (over.all ? !over.except.size || !shown.some((card) => over.except.has(card.id)) : over.except.size >= shown.length && shown.every((card) => over.except.has(card.id)))
   // Every card on show at once, for a sweep of self-testing; again, all back face up.
   const turnAll = (): void => {
-    const all = shown.length > 0 && shown.every((card) => over.has(card.id))
-    chime(all ? 'fold' : 'open')
-    setOver(all ? new Set() : new Set(shown.map((card) => card.id)))
+    chime(allOver ? 'fold' : 'open')
+    setOver({ all: !allOver, except: new Set() })
   }
   const fix = (card: BrowsedCard, how: 'split' | 'another'): void => {
     chime('open')
@@ -569,7 +618,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
       one && { label: 'Edit', keys: 'E', run: () => setEditing(card.id) },
       one && { label: 'Open', keys: '↩', run: () => onOpen('nugget', card.id) },
       one && canSplit() && { label: 'Open to the side', run: () => openAside('nugget', card.id) },
-      one && density === 'grid' && { label: over.has(card.id) ? 'Turn face up' : 'Turn over', keys: 'space', run: () => turn(card.id) },
+      one && density === 'grid' && { label: isOver(card.id) ? 'Turn face up' : 'Turn over', keys: 'space', run: () => turn(card.id) },
       'separator',
       one && { label: 'Ask another way', run: () => fix(card, 'another') },
       one && { label: 'Split in two', run: () => fix(card, 'split') },
@@ -633,7 +682,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
         {question(card, `${TABLE_NAME} ${COLUMNS.name}`)}
         {mark(card)}
         {density === 'compact' && <span data-card-answer className={`${TABLE_QUIET} ${COLUMNS.answer}`}>{answerShown(card) || 'No answer yet'}</span>}
-        <span data-card-decks className={`${TABLE_QUIET} ${COLUMNS.decks}`}>{card.tags.slice(0, 2).map((one) => deckTitle(one, tags)).join(', ')}</span>
+        <span data-card-decks className={`${TABLE_QUIET} ${COLUMNS.decks}`}>{card.tags.slice(0, 2).map(titleOf).join(', ')}</span>
         <span data-table-when className={`${TABLE_WHEN} ${COLUMNS.when} ${when === 'due now' ? 'text-foreground' : ''}`}>{when}</span>
         {fixing && <span className="basis-full pl-[6.75rem]">{fixing}</span>}
       </div>
@@ -643,7 +692,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
   // A card too big, slow or often forgotten says so on its own face, over its foot, as a row of the list does: hung
   // under the card it made that card's row of the grid taller than the rows beside it.
   const poster = (card: BrowsedCard, size: 'md' | 'lg' = 'md'): React.JSX.Element => (
-    <Poster card={card} size={size} over={over.has(card.id)} onTurn={(to) => turn(card.id, to)} picked={several.picked(pick(card))}
+    <Poster card={card} size={size} over={isOver(card.id)} onTurn={(to) => turn(card.id, to)} picked={several.picked(pick(card))}
       onPick={(event) => several.click(event, pick(card))} question={question(card)} answer={answerShown(card)} note={mark(card, true)} />
   )
 
@@ -669,7 +718,6 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
     <TableHead columns={[{ label: 'Stage', className: TABLE_LEAD }, { label: 'Question', className: `${TABLE_NAME} ${COLUMNS.name}` }, { label: 'Answer', className: `${TABLE_QUIET} ${COLUMNS.answer}` },
       { label: 'Decks', className: `${TABLE_QUIET} ${COLUMNS.decks}` }, { label: 'Next', className: `${TABLE_WHEN} ${COLUMNS.when}` }]} />
   )
-  const allOver = shown.length > 0 && shown.every((card) => over.has(card.id))
 
   // The grid's own two actions: in the toolbar's right end, or, when the window is too narrow for them there, in a line of their own above the counts.
   const gridActions = density === 'grid' && (
@@ -705,7 +753,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
       )}
       {/* One line of the most used decks, sliding sideways, never wrapping; every one is in Display's Deck filter. */}
       {/* Named by the top of each tag (#learn takes in #learn-haligtree). */}
-      <Chips sideways className="" options={[{ id: '', label: `All ${num(cards.length)}` }, ...tops.slice(0, 12).map((one) => ({ id: one, label: deckTitle(one, tags) }))]} on={(id) => (tag ?? '') === id} pick={(id) => (setTag(id || null), setFlowAt(0))} />
+      <Chips sideways className="" options={[{ id: '', label: `All ${num(cards.length)}` }, ...tops.slice(0, 12).map((one) => ({ id: one, label: topName(one) }))]} on={(id) => (tag ?? '') === id} pick={(id) => (setTag(id || null), setFlowAt(0))} />
       {/* One bar for what is picked: the cards' own actions in the app's shared one, after its count. */}
       {several.barWith(several.count > 0 && (
         <span data-card-picked className="contents">
@@ -724,11 +772,11 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
       <p data-card-counts className="flex flex-wrap gap-x-4 text-sm">
         {STAGES.map((stage) => (
           <span key={stage.id} data-card-stage-count={stage.id} title={stage.label}>
-            <strong className="font-semibold tabular-nums" style={{ color: stage.tint }}>{num(ordered.filter((one) => stageOf(one) === stage.id && (!one.paused || stage.id === 'known')).length)}</strong> {stage.word.toLowerCase()}
+            <strong className="font-semibold tabular-nums" style={{ color: stage.tint }}>{num(counts[stage.id] ?? 0)}</strong> {stage.word.toLowerCase()}
           </span>
         ))}
-        <span><strong className="font-semibold text-foreground tabular-nums">{num(ordered.filter((one) => one.dueAt && Date.parse(one.dueAt) <= Date.now() && !one.paused).length)}</strong> due now</span>
-        <span className="text-muted-foreground">{num(ordered.length)} of {num(cards.length)} cards{tag ? ` in the deck ${deckTitle(tag, tags)}` : ''}</span>
+        <span><strong className="font-semibold text-foreground tabular-nums">{num(counts.due)}</strong> due now</span>
+        <span className="text-muted-foreground">{num(ordered.length)} of {num(cards.length)} cards{tag ? ` in the deck ${topName(tag)}` : ''}</span>
       </p>
       {!ordered.length ? (
         <Empty found title="No card matches" action={<button type="button" onClick={() => (chime('undo'), setQuery(''), setTag(null), setView({ ...view, filter: {} }))} className="text-control font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60">Clear the filters</button>}>

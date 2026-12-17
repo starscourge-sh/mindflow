@@ -455,22 +455,28 @@ try {
       let options = 0
       let menuFits = null
       if (deckField) {
-        const opened = await until(() => h.locator('[data-rs-deck-field]').click(), () => document.querySelectorAll('[role="menuitemcheckbox"]').length > 50, 8000)
+        // The Deck filter opens on its tree, folded to the top decks, a search at its top (display.tsx Pick): a med
+        // student types a few letters of the deck they want, never reads 780 rows.
+        const opened = await until(() => h.locator('[data-rs-deck-field]').click(), () => !!document.querySelector('[data-pick-search]') && document.querySelectorAll('[data-pick-level]').length > 0, 8000)
         TIMES('Display: the Deck filter\'s menu opened', opened, 300)
         ;({ options, menuFits } = await inPage(() => {
-          const items = [...document.querySelectorAll('[role="menuitemcheckbox"]')]
-          const menu = items[0]?.closest('[role="menu"]')
+          const menu = document.querySelector('[data-pick-search]')?.closest('[role="menu"]')
           const box = menu?.getBoundingClientRect()
-          return { options: items.length, menuFits: !!box && box.bottom <= innerHeight + 1 && box.top >= -1 && (menu.scrollHeight <= menu.clientHeight + 1 || /(auto|scroll)/.test(getComputedStyle(menu).overflowY)) }
+          return { options: document.querySelectorAll('[data-pick-level]').length, menuFits: !!box && box.bottom <= innerHeight + 1 && box.top >= -1 }
         }))
         await shot('deck-filter-menu')
-        await verify(`the Deck filter lists every deck (${options} choices) in a menu that stays inside the window and scrolls`, options >= 384 && menuFits, JSON.stringify({ options, menuFits, opened }))
+        await verify(`the Deck filter opens as a folded tree of top decks (${options} rows, not a wall of 780) with a search, inside the window`, options > 0 && options < 60 && menuFits, JSON.stringify({ options, menuFits, opened }))
+        await h.keyboard.type('step2 renal pharm', { delay: 40 })
+        const key = deep.replace(/[^a-z0-9]/g, '')
+        const typedTo = await until(async () => {}, `() => [...document.querySelectorAll('[role="menuitemcheckbox"]')].some((item) => item.textContent.toLowerCase().replace(/[^a-z0-9]/g, '').endsWith(${JSON.stringify(key)}))`, 3000)
+        TIMES('Display: "step2 renal pharm" typed to its deck shown', typedTo, 300)
+        await verify(`typing "step2 renal pharm" in the Deck filter finds AnKingMed › Step2 › Renal › Pharmacology by its whole path (${typedTo} ms)`, typedTo >= 0 && typedTo < 300, String(typedTo))
         const pickedDeep = await until(() => inPage((key) => {
           const flat = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
           const one = [...document.querySelectorAll('[role="menuitemcheckbox"]')].find((item) => flat(item.textContent) === key || flat(item.textContent).endsWith(key))
           one?.scrollIntoView({ block: 'center' })
           one?.click()
-        }, deep.replace(/[^a-z0-9]/g, '')), `() => /in the deck/.test(document.querySelector('[data-card-counts]')?.textContent ?? '') || Number(((/([\\d,]+) of ([\\d,]+) cards/.exec(document.querySelector('[data-card-counts]')?.textContent ?? '') ?? [])[1] ?? '0').replace(/,/g, '')) === ${want}`, 8000)
+        }, key), `() => /in the deck/.test(document.querySelector('[data-card-counts]')?.textContent ?? '') || Number(((/([\\d,]+) of ([\\d,]+) cards/.exec(document.querySelector('[data-card-counts]')?.textContent ?? '') ?? [])[1] ?? '0').replace(/,/g, '')) === ${want}`, 8000)
         TIMES('Display: a deep deck picked to its cards shown', pickedDeep, 300)
         await h.keyboard.press('Escape'); await wait(200); await h.keyboard.press('Escape'); await wait(400)
         const only = await cardCounts()

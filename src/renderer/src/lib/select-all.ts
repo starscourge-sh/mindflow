@@ -96,7 +96,8 @@ export function useSelectAll(
     const { shown, chosen, setChosen, onDelete, deleteSaid } = now.current
     const ids = shown()
     // Nothing to pick, or every one picked already: said, so the key is never ignored.
-    if (!ids.length || ids.every((id) => chosen.includes(id))) return chime('nope')
+    const had = new Set(chosen)
+    if (!ids.length || ids.every((id) => had.has(id))) return chime('nope')
     chime('on')
     const all = [...new Set([...chosen, ...ids])]
     setChosen(all)

@@ -1,13 +1,14 @@
 import { byLetter } from '@/lib/headword'
 import { byKind } from '@/components/capture-kinds/capture-kind-picker'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AlignJustify, ArrowUpDown, Columns2, Grid3x3, SlidersHorizontal, X } from 'lucide-react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { Count, FoldItem, MenuRows, MoreBelow, Island, PANEL_FIELD, PanelRow, POP_ISLANDS, Rolling, Tip, typing } from './ui'
+import { Count, FoldItem, MenuRows, MoreBelow, Island, PANEL_FIELD, PanelRow, POP_ISLANDS, Rolling, TickBox, Tip, typing } from './ui'
+import { Tree, treeOf, type TreeNode } from './branches'
 import { chime } from '@/lib/sound'
 import { glideWay, spring } from '@/lib/motion'
 import { Highlight, useChosen, useFluidHover, Weighted } from './glide'
@@ -43,6 +44,8 @@ export type Choice = {
    * never a second row beside it. Its own id is what the view keeps and its own label what the button says.
    */
   reverse?: { id: string; label: string }
+  /** Where it sits when choices nest, top first, ending in its own name (AnKingMed, Step2, Renal, Pharmacology): drawn as a tree, found by any part. */
+  path?: string[]
 }
 /** Every order, each direction its own: for a menu that lists them one a line (a list's right-click "Sort"). */
 export const everySort = (sorts: Choice[]): Choice[] => sorts.flatMap((one) => (one.reverse ? [one, { id: one.reverse.id, label: one.reverse.label }] : [one]))
@@ -320,58 +323,169 @@ export function Chips({ options, on, pick, className = '', sideways = false, dro
   )
 }
 
+/** Past this many choices a Display field gets a search at its top: a deck list of hundreds is found by typing, not read. */
+const SEARCH_PAST = 12
+/** A choice's words for search: its path when it nests (AnKingMed › Step2 › Renal › Pharmacology), else its label. */
+const pathOf = (one: Choice): string => (one.path ?? [one.label]).join(' › ')
+/** Each typed word found somewhere in it, in any order: "renal pharm" finds AnKingMed › Step2 › Renal › Pharmacology. */
+const matches = (words: string[], one: Choice): boolean => {
+  const said = pathOf(one).toLowerCase()
+  return words.every((word) => said.includes(word))
+}
+/** A level of nested choices: a name on the way down, the choice there if one is, and what is under it. */
+type Level = { key: string; label: string; depth: number; choice?: Choice }
+/**
+ * Nested choices (each with its `path`) laid out as the tree they are, depth first, A to Z with numbers in order at
+ * each level: a level that is only a step on the way (AnKingMed, Step2) is a row too, to fold.
+ */
+function levelsOf(options: Choice[]): Level[] {
+  type Node = { label: string; choice?: Choice; kids: Map<string, Node> }
+  const root: Node = { label: '', kids: new Map() }
+  for (const one of options) {
+    let at = root
+    for (const name of one.path ?? [one.label]) {
+      const next = at.kids.get(name) ?? { label: name, kids: new Map() }
+      at.kids.set(name, next)
+      at = next
+    }
+    at.choice = one
+  }
+  const out: Level[] = []
+  const walk = (node: Node, depth: number, key: string): void => {
+    for (const kid of [...node.kids.values()].sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: 'base' }))) {
+      const own = `${key}\u0001${kid.label}`
+      out.push({ key: own, label: kid.label, depth, choice: kid.choice })
+      walk(kid, depth + 1, own)
+    }
+  }
+  walk(root, 0, '')
+  return out
+}
+
 /**
  * One setting's control in Display: a field showing what is chosen, opening
  * a menu of the choices with their icons. Ticks for several, one tick for one;
- * a menu of several stays open while you pick.
+ * a menu of several stays open while you pick. Past a dozen choices its first
+ * row is a search, and choices that nest (a deck inside a deck) are drawn as
+ * their tree, folded, each name opening on the ones under it.
  */
 function Pick({ options, chosen, many, onPick }: { options: Choice[]; chosen: string[]; many: boolean; onPick: (id: string) => void }): React.JSX.Element {
   const names = options.filter((one) => chosen.includes(one.id)).map((one) => one.label)
   const shown = !names.length ? 'All' : names.length > 2 ? `${num(names.length)} chosen` : names.join(', ')
+  const [typed, setTyped] = useState('')
+  const [unfolded, setUnfolded] = useState<Set<string>>(new Set())
+  const searchable = options.length > SEARCH_PAST
+  const words = typed.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const nested = options.some((one) => (one.path?.length ?? 0) > 1)
+  const levels = useMemo(() => (nested ? treeOf(levelsOf(options), (one) => one.depth) : []), [nested, options])
+  // Searched, every match on a line of its own with its whole path, so the deep one is found in a few keys.
+  const found = words.length ? options.filter((one) => matches(words, one)) : options
+  const fold = (key: string): void => setUnfolded((was) => {
+    const next = new Set(was)
+    if (!next.delete(key)) next.add(key)
+    chime(next.has(key) ? 'open' : 'fold')
+    return next
+  })
+  const icon = (one: Choice): React.JSX.Element | null => one.icon ? <one.icon className="size-4" style={{ color: one.tint }} /> : one.tint ? <span className="size-2.5 rounded-full shrink-0" style={{ background: one.tint }} /> : null
+  const item = (one: Choice, label: ReactNode = one.label, lead: ReactNode = null): React.JSX.Element => {
+    const on = chosen.includes(one.id)
+    return many ? (
+      // A box drawn for every option, ticked or not, so it reads as a
+      // list to tick rather than a menu to leave.
+      <DropdownMenuItem
+        key={one.id}
+        role="menuitemcheckbox"
+        aria-checked={on}
+        data-side-row=""
+        onSelect={(event) => {
+          event.preventDefault()
+          // A box ticked climbs, untick it and it comes back down.
+          chime(on ? 'off' : 'on')
+          onPick(one.id)
+        }}
+        className="gap-2 text-control"
+      >
+        {lead}
+        <TickBox on={on} />
+        {icon(one)}
+        {label}
+      </DropdownMenuItem>
+    ) : (
+      <DropdownMenuItem key={one.id} onSelect={() => {
+        chime('tap')
+        onPick(one.id)
+      }} className="gap-2 text-control">
+        <Check className={`size-3.5 self-start mt-0.5 ${on ? '' : 'invisible'} ${one.hint ? '' : 'self-center mt-0'}`} />
+        {icon(one)}
+        {one.hint ? <span className="flex min-w-0 flex-col"><span>{label}</span><span data-choice-hint className="text-meta text-(--mf-muted-strong)">{one.hint}</span></span> : label}
+      </DropdownMenuItem>
+    )
+  }
+  // A level's fold chevron, in the same column at every depth: turned down when open.
+  const chevron = (key: string, open: boolean): React.JSX.Element => (
+    <button type="button" tabIndex={-1} aria-label={open ? 'Fold' : 'Unfold'} data-pick-fold={open ? 'open' : 'shut'}
+      onPointerDown={(event) => event.preventDefault()} onClick={(event) => (event.preventDefault(), event.stopPropagation(), fold(key))}
+      className="-ml-1 flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:text-foreground">
+      <ChevronDown className={`size-3.5 transition-transform duration-150 ${open ? '' : '-rotate-90'}`} />
+    </button>
+  )
+  const level = (node: TreeNode<Level>): React.JSX.Element => {
+    const { key, label, choice } = node.item
+    const open = unfolded.has(key)
+    const lead = node.kids.length ? chevron(key, open) : <span aria-hidden className="size-4 shrink-0" />
+    if (choice) return <div key={key} data-pick-level={label}>{item(choice, label, lead)}</div>
+    // A step on the way down and no choice of its own: pressed, it opens on what is under it.
+    return (
+      <DropdownMenuItem key={key} data-pick-level={label} data-side-row="" onSelect={(event) => (event.preventDefault(), fold(key))} className="gap-2 text-control">
+        {lead}<span className="min-w-0 truncate">{label}</span><span className="ml-auto pl-2 text-meta text-muted-foreground tabular-nums">{num(node.kids.length)}</span>
+      </DropdownMenuItem>
+    )
+  }
   return (
-    <DropdownMenu modal={false}>
+    <DropdownMenu modal={false} onOpenChange={(open) => !open && setTyped('')}>
       <DropdownMenuTrigger asChild>
         <button type="button" className={`${PANEL_FIELD} hover:bg-accent/50 data-[state=open]:border-ring`}>
           <span className={`truncate ${names.length ? 'text-foreground' : 'text-muted-foreground'}`}>{shown}</span>
           <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-(--radix-dropdown-menu-trigger-width) min-w-44">
-        {options.map((one) => {
-          const icon = one.icon ? <one.icon className="size-4" style={{ color: one.tint }} /> : one.tint ? <span className="size-2.5 rounded-full shrink-0" style={{ background: one.tint }} /> : null
-          const on = chosen.includes(one.id)
-          return many ? (
-            // A box drawn for every option, ticked or not, so it reads as a
-            // list to tick rather than a menu to leave.
-            <DropdownMenuItem
-              key={one.id}
-              role="menuitemcheckbox"
-              aria-checked={on}
-              onSelect={(event) => {
+      <DropdownMenuContent align="start" className="w-(--radix-dropdown-menu-trigger-width) min-w-44 max-w-[min(26rem,90vw)]">
+        {searchable && (
+          // The menu's first row, as the block menu's search is: typed words narrow the rows at once; ↓ goes into them,
+          // Enter ticks the first, and every other key is the field's own, never Radix's jump-to-a-letter.
+          <input
+            autoFocus
+            data-pick-search=""
+            type="text"
+            value={typed}
+            onChange={(event) => setTyped(event.target.value)}
+            placeholder={`Find among ${num(options.length)}…`}
+            aria-label="Find a choice"
+            spellCheck={false}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
                 event.preventDefault()
-                // A box ticked climbs, untick it and it comes back down.
-                chime(on ? 'off' : 'on')
-                onPick(one.id)
-              }}
-              className="gap-2 text-control"
-            >
-              <span className={`flex size-4 shrink-0 items-center justify-center rounded-sm border ${on ? 'border-[var(--tt-brand-color-400)] bg-[var(--tt-brand-color-400)] mf-on-accent' : 'border-input'}`}>
-                {on && <Check className="size-3" />}
-              </span>
-              {icon}
-              {one.label}
-            </DropdownMenuItem>
-          ) : (
-            <DropdownMenuItem key={one.id} onSelect={() => {
-              chime('tap')
-              onPick(one.id)
-            }} className="gap-2 text-control">
-              <Check className={`size-3.5 self-start mt-0.5 ${chosen.includes(one.id) ? '' : 'invisible'} ${one.hint ? '' : 'self-center mt-0'}`} />
-              {icon}
-              {one.hint ? <span className="flex min-w-0 flex-col"><span>{one.label}</span><span data-choice-hint className="text-meta text-(--mf-muted-strong)">{one.hint}</span></span> : one.label}
-            </DropdownMenuItem>
-          )
-        })}
+                if (found[0]) (chime('on'), onPick(found[0].id))
+                return
+              }
+              if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                const rows = event.currentTarget.closest('[role="menu"]')?.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemcheckbox"]')
+                const to = rows?.[event.key === 'ArrowDown' ? 0 : rows.length - 1]
+                if (to) (event.preventDefault(), to.focus())
+                return
+              }
+              if (event.key !== 'Escape' && event.key !== 'Tab') event.stopPropagation()
+            }}
+            className="mb-1 h-8 w-full shrink-0 border-b border-border/60 bg-transparent px-2 text-control text-foreground outline-none placeholder:text-muted-foreground"
+          />
+        )}
+        {words.length
+          ? found.length
+            ? found.map((one) => item(one, <span className="min-w-0">{(one.path ?? [one.label]).map((part, at, all) => at < all.length - 1 ? <span key={at} className="text-muted-foreground">{part} › </span> : <span key={at}>{part}</span>)}</span>))
+            : <p data-pick-none className="px-2 py-1.5 text-control text-foreground">Nothing called “{typed.trim()}”</p>
+          : nested
+            ? <Tree nodes={levels} here={-1} row={level} open={(node) => unfolded.has(node.item.key)} />
+            : options.map((one) => item(one))}
       </DropdownMenuContent>
     </DropdownMenu>
   )

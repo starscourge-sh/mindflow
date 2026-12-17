@@ -228,7 +228,9 @@ export function Poster({ card, over, onTurn, picked, onPick, question, answer, n
  */
 export function FlipThrough({ cards, render, at, onAt }: { cards: BrowsedCard[]; render: (card: BrowsedCard, centre: boolean) => React.ReactNode; at: number; onAt: (at: number) => void }): React.JSX.Element {
   // Two a side, a clear gap between each; the next one out is there only to fade in from nothing.
-  const near = cards.map((card, n) => ({ card, n })).filter(({ n }) => Math.abs(n - at) <= 3)
+  // Only the seven round the middle are looked at, never the whole run: a deck of 30,000 steps as fast as one of 30.
+  const from = Math.max(0, at - 3)
+  const near = cards.slice(from, at + 4).map((card, k) => ({ card, n: from + k }))
   return (
     <div data-flip-through className="relative flex h-[30rem] items-center justify-center overflow-hidden [perspective:1400px]">
       {near.map(({ card, n }) => {
