@@ -39,13 +39,23 @@ export type EditorParts = {
   preview?: boolean
   /** The `/` menu's own short list, by title, where a page's whole set is too much (a journal's). */
   slashOnly?: readonly string[]
+  /**
+   * The only blocks the box makes, by their names in the editor, where `slashOnly` cuts the menu: what is not here no
+   * typed mark (`# `, ```` ``` ````, `---`), key, paste or “Turn into” makes either (extensions/only-blocks.ts).
+   */
+  blocks?: readonly string[]
 }
 
 /**
- * A journal's `/` menu: what a day's writing takes, a list, a picture, a voice, a link to a note. Headings, columns, tables,
- * code and layout are a page's tools (the owner, 16 Dec: "why do i need all of this for journaling").
+ * A journal's `/` menu: what a day's writing takes, a list, a picture, a voice, a link to a note. Headings, dividers,
+ * columns, tables, code and layout are a page's tools for cutting a long page into parts, and a day's or a week's few
+ * lines have none (the owner, 16 Dec: "why do i need all of this for journaling"; 17 Dec: "slash commands that dont make
+ * sense in those inputs e.g ###").
  */
-export const JOURNAL_SLASH = ["Bulleted list", "Numbered list", "Checklist", "Quote", "Divider", "Image", "Sticker", "Drawing", "Voice note", "Dictate", "Link to a note"] as const
+export const JOURNAL_SLASH = ["Bulleted list", "Numbered list", "Checklist", "Quote", "Image", "Sticker", "Drawing", "Voice note", "Dictate", "Link to a note"] as const
+
+/** The blocks those make, and nothing else: a line of words, the three lists, a quote, a picture, a drawing, a recording. */
+export const JOURNAL_BLOCKS = ["paragraph", "bulletList", "orderedList", "listItem", "taskList", "taskItem", "blockquote", "image", "imagePlaceholder", "excalidraw", "attachment"] as const
 
 export type EditorKind = keyof typeof EDITOR_KINDS
 
@@ -53,7 +63,7 @@ export type EditorKind = keyof typeof EDITOR_KINDS
  * A journal's page: writing, not code. No line numbers (the owner, 6 Dec and 12 Dec), no rail, nothing at the foot, and
  * no Vim band behind the caret's line: the words sit on the page itself.
  */
-const JOURNAL = { lineNumbers: false, handles: true, outline: false, search: true, foot: "none", cursorLine: false, slashOnly: JOURNAL_SLASH } as const
+const JOURNAL = { lineNumbers: false, handles: true, outline: false, search: true, foot: "none", cursorLine: false, slashOnly: JOURNAL_SLASH, blocks: JOURNAL_BLOCKS } as const
 
 /** A box inside something else (a form, a list row, a card): none of a page's furniture. */
 const BOX = { lineNumbers: false, handles: false, outline: false, search: false, typewriter: false, cursorLine: true } as const

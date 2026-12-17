@@ -77,5 +77,5 @@ test("a journal's / menu is a journal's: lists, a quote, a picture, a voice, a l
   for (const kind of ['day', 'period'] as const) assert.deepEqual(partsOf(kind).slashOnly, JOURNAL_SLASH)
   assert.equal(partsOf('note').slashOnly, undefined)
   for (const title of JOURNAL_SLASH) assert.ok(items.includes(`title: '${title}'`), `${title} is a / menu item`)
-  for (const page of ['Heading 1', 'Columns', 'Table', 'Code', 'Newsletter columns']) assert.ok(!(JOURNAL_SLASH as readonly string[]).includes(page))
+  for (const page of ['Heading 1', 'Columns', 'Table', 'Code', 'Newsletter columns', 'Divider']) assert.ok(!(JOURNAL_SLASH as readonly string[]).includes(page))
 })

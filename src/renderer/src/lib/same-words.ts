@@ -355,6 +355,19 @@ export function useSameWords(table: WordsTable, id: string | undefined, loaded: 
     })
   }, [id, table])
 
+  // The page's words read again, different from what the editor was built on, with nothing of yours waiting: the
+  // editor shows them and saves from them. A page opened again starts on what its read last said (lib/haligtree.ts
+  // useLive), and a save still landing as it was left (the editor's last words go as it closes) is not in that:
+  // typed on, the week's box saved from words that were no longer stored and said "This page changed elsewhere"
+  // over the person's own typing, with the words they wrote last missing from the box (the owner, 17 Dec).
+  useEffect(() => {
+    const note = open.current
+    if (!note || note.id !== id || note.editor.isDestroyed) return
+    if (JSON.stringify(loaded ?? null) === (note.baseText ??= JSON.stringify(note.base ?? null))) return
+    if (running.current || queue.current.length || !sameWords(wordsOf(note.editor, null), note.sent)) return
+    show(note, loaded)
+  }, [id, loaded]) // eslint-disable-line react-hooks/exhaustive-deps
+
   return {
     // The editor is built from what was read, so that is what its saves start from.
     ready: (editor) => {

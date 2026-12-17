@@ -1006,6 +1006,78 @@ try {
       day.box && !day.ruled && !day.italic && !Object.keys(differs).length, JSON.stringify({ differs, day: keys.map((key) => day[key]) }))
   })
 
+  // ---- The Journal's boxes are a few lines, not a page (the owner, 17 Dec: "there bugs with the journal inputs / stress
+  // test them and you'll see ... also there are slash commands that dont make sense in those inputs e.g ###"). An everyday
+  // writer with Markdown in their fingers types "### " in the day's box, opens "/", pastes a page from the web; then writes
+  // in the week's box and goes Day and back to Week at once, as a person checks something and returns.
+  await chapter('Journal: the boxes make only a few lines', async () => {
+    await side('Journal')
+    await tab('Day'); await wait(800)
+    const day = '[data-day-write] [contenteditable="true"]'
+    const dayBox = h.locator(day).first()
+    await dayBox.scrollIntoViewIfNeeded()
+    const at = await dayBox.boundingBox()
+    await dayBox.click({ position: { x: at.width - 6, y: at.height - 6 } }); await h.keyboard.press('Meta+ArrowDown'); await h.keyboard.press('Enter')
+    await h.keyboard.type('### hey jude'); await wait(300)
+    const typed = await h.evaluate((sel) => {
+      const box = document.querySelector(sel)
+      const line = [...(box?.children ?? [])].find((one) => one.textContent.includes('hey jude'))
+      return { tag: line?.tagName ?? null, words: line?.textContent ?? null, headings: box?.querySelectorAll('h1, h2, h3, h4').length ?? -1 }
+    }, day)
+    check('Journal › Day: "### hey jude" typed in the day\'s box stays a line of words, the marks kept as typed, never a heading',
+      typed.tag === 'P' && typed.words === '### hey jude' && typed.headings === 0, JSON.stringify(typed))
+    await h.keyboard.press('Enter'); await h.keyboard.type('/'); await wait(700)
+    const offered = await h.evaluate(() => [...document.querySelectorAll('.tiptap-slash-menu button')].map((one) => one.innerText.split('\n')[0].trim()).filter(Boolean))
+    await h.keyboard.press('Escape'); await wait(200)
+    const page = ['Heading', 'Divider', 'Code', 'Table', 'Toggle', 'Callout', 'Columns', 'Math']
+    check('Journal › Day: "/" in the day\'s box offers lists, a quote and a picture, and no heading, divider, code, table, toggle, callout, columns or math',
+      offered.includes('Bulleted list') && offered.includes('Quote') && !offered.some((one) => page.some((word) => one.startsWith(word))), JSON.stringify(offered))
+    // A page copied from the web, its title and a section heading in it: its words land, as lines.
+    await h.keyboard.press('Backspace')
+    await h.evaluate((sel) => {
+      const data = new DataTransfer()
+      data.setData('text/html', '<h1>Abbey Road</h1><p>Recorded in the summer.</p><h3>Side two</h3><pre><code>medley one\nmedley two</code></pre><hr>')
+      data.setData('text/plain', 'Abbey Road\nRecorded in the summer.\nSide two\nmedley one\nmedley two')
+      document.querySelector(sel).dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+    }, day); await wait(500)
+    const pasted = await h.evaluate((sel) => {
+      const box = document.querySelector(sel)
+      return { blocks: box?.querySelectorAll('h1, h2, h3, h4, pre, hr').length ?? -1, words: ['Abbey Road', 'Recorded in the summer.', 'Side two', 'medley one', 'medley two'].filter((one) => !box?.textContent.includes(one)) }
+    }, day)
+    check('Journal › Day: a web page pasted in keeps all its words as lines, with no heading, code block or divider',
+      pasted.blocks === 0 && !pasted.words.length, JSON.stringify(pasted))
+    // Taken out again with ⌘Z, a step at a time, as a person undoes what they tried (capped).
+    for (let i = 0; i < 12 && (await h.evaluate((sel) => document.querySelector(sel)?.textContent.includes('hey jude'), day)); i++) { await h.keyboard.press('Meta+z'); await wait(150) }
+    check('Journal › Day: ⌘Z takes back the paste and the typing, leaving no "hey jude"', !(await h.evaluate((sel) => document.querySelector(sel)?.textContent.includes('hey jude'), day)))
+
+    // The week's box: typed in, then Day and back to Week at once, then typed on. Both lines kept, and no "changed elsewhere".
+    await cmdk("Week's page", "Week's page")
+    const week = '[data-week-write] [contenteditable="true"]'
+    const typeAtEnd = async (words) => {
+      const box = h.locator(week).first()
+      await box.scrollIntoViewIfNeeded()
+      const size = await box.boundingBox()
+      await box.click({ position: { x: size.width - 6, y: size.height - 6 } }); await h.keyboard.press('Meta+ArrowDown'); await h.keyboard.press('Enter')
+      await h.keyboard.type(words)
+    }
+    await typeAtEnd('Paul came back for the strings')
+    await h.locator('[data-chips="journal-scale"] [data-chip="day"]').first().click(); await wait(150)
+    await h.locator('[data-chips="journal-scale"] [data-chip="week"]').first().click()
+    for (let i = 0; i < 20 && !(await h.locator(week).count()); i++) await wait(200)
+    await wait(1200)
+    const back = await h.evaluate((sel) => document.querySelector(sel)?.textContent ?? '', week)
+    await typeAtEnd('and George for the solo'); await wait(2500)
+    const after = { back: back.includes('Paul came back for the strings'), box: await h.evaluate((sel) => document.querySelector(sel)?.textContent ?? '', week), notice: await toastText() }
+    const kept = await s.v('period', `week:${monday}`)
+    const stored = JSON.stringify(kept?.body ?? '')
+    check('Journal › Week: typed, then Day and back to Week, the box holds the line just typed once the page has read itself again',
+      after.back, JSON.stringify({ back: back.slice(-80) }))
+    check('Journal › Week: typed on after coming back, no "changed elsewhere" notice, both lines in the box and in the book',
+      !/changed elsewhere/.test(after.notice) && after.box.includes('Paul came back for the strings') && after.box.includes('and George for the solo')
+        && stored.includes('Paul came back for the strings') && stored.includes('and George for the solo'),
+      JSON.stringify({ notice: after.notice, box: after.box.slice(-120), stored: stored.slice(-200) }))
+  })
+
   // ---- Stats, at a glance (its month and year are on the Month and Year pages now, cut list #68): the day's ticks counted.
   await chapter('Stats', async () => {
     await cmdk('stats', 'Go to Stats')
