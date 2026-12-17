@@ -545,7 +545,8 @@ const KINDS = {
 }
 
 try {
-  await build()
+  // The sweep reads the book as it is (with +owner, the owner's own): no stress note is written into it first.
+  if (!ONLY.every((one) => one === 'break-sweep')) await build()
   if (ONLY.includes('build')) {
     // 7. Keys. ⌘Z all the way back to the empty page, ⇧⌘Z all the way forward: the note as built.
     const built = await snap()
@@ -843,7 +844,7 @@ try {
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       const el = n.parentElement
       // A formula's MathML copy is for screen readers: drawn nowhere (KaTeX clips it), so it is never words on words.
-      if (!n.textContent.trim() || el.closest('.katex-mathml') || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
+      if (!n.textContent.trim() || el.closest('.katex-mathml') || (() => { for (let e = el; e && e !== document.body; e = e.parentElement) { const st = getComputedStyle(e); if (st.clip === 'rect(0px, 0px, 0px, 0px)' || (st.overflow === 'hidden' && e.getBoundingClientRect().width <= 1)) return true } return false })() || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
       const range = document.createRange(); range.selectNodeContents(n)
       for (const r of range.getClientRects()) if (r.width > 2 && r.height > 4) rects.push({ r, n, words: n.textContent.trim().slice(0, 20) })
     }
@@ -923,13 +924,24 @@ try {
       if (LEAVES.test(name)) { console.log(`LEFT  /${name} in a ${host}: leaves the app`); continue }
       await step(`"/${name}" inside a ${host}: nothing on other words, still runs, ⌘Z takes it all back`, async () => {
         await make()
+        // The note's shape without its words: a command that leaves it the same made nothing.
+        const shape = async () => (await snap()).replace(/"text":"(?:[^"\\]|\\.)*"/g, '"text":""')
+        const plain = await shape()
         await type(`/${name}`); await wait(350)
         const item = h.locator('.tiptap-slash-menu button, .tiptap-slash-menu [role="option"]').filter({ has: h.locator('.tiptap-slash-menu-title', { hasText: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }) }).first()
         if (await item.count()) await item.click(); else await h.keyboard.press('Enter')
         await wait(500)
         // Whatever it asked for (a link, a name, a sheet), a person types something and presses Return, as they would.
-        if (await h.evaluate(() => !!document.querySelector('[data-slash-prompt], [role="dialog"] input, [role="dialog"] textarea'))) { await type('Weird ask 1'); await h.keyboard.press('Enter'); await wait(400) }
+        // A command that asks first (a picker, a shelf, a field of its own) has the focus out of the note's words.
+        const asked = await h.evaluate((ED) => { const a = document.activeElement; const ed = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility()); return !!a && a !== document.body && !(ed && a === ed) && !!(a.matches('input, textarea, [contenteditable="true"], [role="listbox"], [role="dialog"] *') || a.closest('[role="dialog"], [data-margin-note]')) }, ED)
+        if (asked) {
+          const field = await h.evaluate(() => !!document.activeElement?.closest('[data-margin-note]'))
+          await type('Weird ask 1'); await wait(250)
+          await h.keyboard.press(field ? 'Escape' : 'Enter'); await wait(400)
+          if (!field && (await h.evaluate(() => !!document.querySelector('[role="dialog"]')))) { await h.keyboard.press('Escape'); await wait(300) }
+        }
         await type('w'); await wait(250)
+        if (name !== 'Text' && !asked && (await shape()) === plain) throw new Error(`"/${name}" made nothing and asked nothing: the note's blocks and marks are as they were`)
       })
     }
     await reopened(`break-slash-${host}`)
@@ -1026,6 +1038,129 @@ try {
       if (!(await snap()).includes('Typed after every version.')) throw new Error('words typed after the versions did not show')
       console.log(`NOTE  versions stepped: ${seen.size}`)
     }, { keep: true })
+  }
+
+  //   break-marks-<host>  what a writer types at a line's start, inside each host: "# ", "## ", "> ", "- ", "* ", "1. ",
+  //                       "[] ", "```", "---", "$$", and "**bold**", "_slant_", "`code`", "==mark==" mid-line
+  //   break-keys          the formatting and moving keys on every kind: ⌘B ⌘I ⌘U ⌘E ⇧⌘X ⌘K, ⌥⇧↑ and ⌥⇧↓ to move the
+  //                       line, ⇧⌘7 ⇧⌘8 ⇧⌘9 lists, Tab and ⇧Tab, ⌘D, and the same in a table cell
+  //   break-paste         a web page's lists and a table, 200 lines of words, a link pasted over words, markdown text,
+  //                       and each of those into code, a table cell, a quote and a column
+  //   break-margin        a margin note on every kind, then each kind turned with "/" commands, joined with ⌫, split with
+  //                       Return, the window made narrow and wide, the Margin look on and off
+  //   break-nested        every right-click row on a line inside a column, a toggle, a callout and a quote
+  //   break-sweep         every page of the book opened in turn (with +owner: the owner's own ~1,000 notes): no words
+  //                       on words, no margin note on words, no error, the window running
+  for (const [host, make] of Object.entries(HOSTS)) {
+    if (!ONLY.includes(`break-marks-${host}`)) continue
+    // What each one must make, read from the note at the caret: not only "nothing broke" but "it did what it says".
+    const MAKES = { '# Mark heading': 'heading', '## Mark heading': 'heading', '> Mark quote': 'blockquote', '- Mark dash': 'bulletList', '* Mark star': 'bulletList', '1. Mark one': 'orderedList', '[] Mark task': 'taskList', '[ ] Mark box': 'taskList', '``` Mark code': 'codeBlock', '---': 'horizontalRule', '*** ': 'horizontalRule', '$$x^2$$': /math/i }
+    const made = () => h.evaluate((ED) => {
+      const ed = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility()).editor
+      const { $from } = ed.state.selection
+      const kinds = []; for (let d = $from.depth; d > 0; d--) kinds.push($from.node(d).type.name)
+      const near = []; const from = Math.max(0, $from.pos - 40); ed.state.doc.nodesBetween(from, Math.min(ed.state.doc.content.size, $from.pos + 2), (n) => { near.push(n.type.name); for (const m of n.marks ?? []) near.push(`mark:${m.type.name}`) })
+      return { kinds, near, text: $from.parent.textContent.slice(0, 60) }
+    }, ED)
+    for (const typed of ['# Mark heading', '## Mark heading', '> Mark quote', '- Mark dash', '* Mark star', '1. Mark one', '[] Mark task', '[ ] Mark box', '``` Mark code', '---', '*** ', '$$x^2$$', 'Mid **bold** and _slant_ and `code` and ==mark== and ~~gone~~ words'])
+      await step(`typed "${typed}" at a line's start inside a ${host}`, async () => {
+        await make(); await type(typed); await wait(250)
+        const got = await made()
+        const want = MAKES[typed]
+        const ok = !want ? ['mark:bold', 'mark:italic', 'mark:code', 'mark:highlight', 'mark:strike'].every((m) => got.near.includes(m)) || (await h.evaluate((ED) => { const ed = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility()).editor; const seen = new Set(); ed.state.doc.descendants((n) => { if (n.textContent?.includes('Mid')) n.descendants((k) => { for (const m of k.marks ?? []) seen.add(m.type.name) }) }); return ['bold', 'italic', 'code', 'highlight', 'strike'].filter((m) => !seen.has(m)) }, ED)).length === 0
+          : [...got.kinds, ...got.near].some((k) => (want instanceof RegExp ? want.test(k) : k === want))
+        if (!ok) throw new Error(`it did not make ${want ?? 'bold, slant, code, mark and struck words'}: at the caret ${JSON.stringify(got)}`)
+        await type(' more'); await wait(200)
+      })
+    await reopened(`break-marks-${host}`)
+  }
+
+  if (ONLY.includes('break-keys')) {
+    // The app's own keys (extensions/obsidian-shortcuts.ts): strike is ⇧⌘S, code ⌥⌘8, ⌘E shows the source. No key moves a line.
+    const keys = ['Meta+b', 'Meta+i', 'Meta+u', 'Meta+Shift+s', 'Meta+Alt+8', 'Meta+Alt+9', 'Meta+Alt+4', 'Meta+Alt+5', 'Meta+Alt+6', 'Meta+Alt+7', 'Meta+Shift+7', 'Meta+Shift+8', 'Meta+Shift+9', 'Tab', 'Shift+Tab', 'Meta+d', 'Meta+Alt+1', 'Meta+Alt+2', 'Meta+Alt+0', 'Meta+e', 'Meta+a']
+    for (const words of ['Heading words', 'Paragraph words', 'Bullet words', 'Nested words', 'Numbered words', 'Task words', 'Quote words', 'Callout words', 'code_words', 'Table words', 'Toggle words', 'Left column words', 'Plain words'])
+      for (const key of keys)
+        await step(`${key} on “${words}”, a word picked`, async () => {
+          // Clicks far enough apart that the Mac counts a new double click, not a third and fourth click.
+          await wait(650)
+          const at = await find({ words }); await h.mouse.dblclick(at.x + 10, at.y); await wait(120)
+          const picked = await h.evaluate((ED) => { const ed = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility()).editor; const { from, to } = ed.state.selection; return { from, to } }, ED)
+          await h.keyboard.press(key); await wait(250)
+          // A key that marks words must mark the word it was pressed on, not only leave the page whole.
+          const MARK = { 'Meta+b': 'bold', 'Meta+i': 'italic', 'Meta+u': 'underline', 'Meta+Shift+s': 'strike', 'Meta+Alt+8': 'code' }[key]
+          if (MARK && words !== 'code_words' && picked.to > picked.from) {
+            const on = await h.evaluate(([ED, mark, { from, to }]) => { const ed = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility()).editor; let hit = false; ed.state.doc.nodesBetween(from, to, (n) => { if (n.isText && n.marks?.some((m) => m.type.name === mark)) hit = true }); return hit }, [ED, MARK, picked])
+            if (!on) throw new Error(`${key} did not make the picked word ${MARK}`)
+          }
+          await putAway()
+        })
+    await reopened('break-keys')
+  }
+
+  if (ONLY.includes('break-paste')) {
+    const page = { 'text/html': '<h2>From the web</h2><p>A <b>bold</b> line with <a href="https://example.org">a link</a>.</p><ul><li>One<ul><li>Inner</li></ul></li><li>Two</li></ul><table><tr><th>Name</th><th>Year</th></tr><tr><td>Ada</td><td>1843</td></tr></table><blockquote>Quoted from the web.</blockquote><pre><code>let x = 1</code></pre>', 'text/plain': 'From the web' }
+    const long = Array.from({ length: 200 }, (_, i) => `Line ${i + 1} of a long paste, with enough words to wrap across the page once at least.`).join('\n')
+    const md = '# Pasted heading\n\n- a\n  - b\n1. c\n\n> d\n\n```\ncode\n```\n\n| x | y |\n|---|---|\n| 1 | 2 |'
+    const into = { line: async () => nextLine(), code: async () => { const at = await find({ words: 'code_words' }); await h.mouse.click(at.x + 10, at.y); await h.keyboard.press('Meta+ArrowRight') }, cell: async () => { const at = await find({ words: 'Table words' }); await h.mouse.click(at.x + 10, at.y); await h.keyboard.press('Meta+ArrowRight') }, quote: async () => { const at = await find({ words: 'Quote words' }); await h.mouse.click(at.x + 10, at.y); await h.keyboard.press('Meta+ArrowRight') }, column: async () => { const at = await find({ words: 'Left column words' }); await h.mouse.click(at.x + 10, at.y); await h.keyboard.press('Meta+ArrowRight') } }
+    for (const [where, go] of Object.entries(into)) {
+      await step(`a web page's heading, lists, table, quote and code pasted into ${where}`, async () => { await go(); await paste(h, page); await wait(700) })
+      await step(`200 lines pasted into ${where}`, async () => { await go(); await paste(h, long); await wait(900) }, { undo: 4 })
+      await step(`markdown text pasted into ${where}`, async () => { await go(); await paste(h, md); await wait(700) })
+    }
+    await step('a link pasted over picked words makes them a link', async () => { const at = await find({ words: 'Plain words' }); await h.mouse.dblclick(at.x + 10, at.y); await paste(h, 'https://example.org/over'); await wait(400) })
+    await reopened('break-paste')
+  }
+
+  if (ONLY.includes('break-margin')) {
+    const kinds = ['Heading words', 'Bullet words', 'Nested words', 'Numbered words', 'Task words', 'Quote words', 'Callout words', 'Toggle words', 'Plain words', 'Link words']
+    for (const words of kinds) {
+      const at = await find({ words }); await h.mouse.click(at.x + 20, at.y); await frame()
+      await h.keyboard.press('Meta+Alt+m'); await wait(400)
+      if (!(await h.evaluate(() => !!document.activeElement?.closest('[data-margin-note]')))) { const f = h.locator(`${ED} [data-margin-note] .mf-margin-text`).last(); if (await f.count()) await f.click() }
+      await type(`Note by ${words.split(' ')[0]}, long enough to wrap in the margin twice over`); await h.keyboard.press('Escape'); await wait(250)
+    }
+    await putAway()
+    check('9. margin notes on every kind, none on words', !(await marginOverWords()).length && !(await wordsOverWords()).length, JSON.stringify([await marginOverWords(), await wordsOverWords()]))
+    for (const words of kinds) {
+      for (const to of ['Text', 'Heading 1', 'Quote', 'Callout', 'Bulleted list', 'Checklist', 'Toggle', 'Code'])
+        await step(`“${words}” with its margin note turned into ${to} by "/"`, async () => { const at = await find({ words }); await h.mouse.click(at.x + 10, at.y); await h.keyboard.press('Meta+ArrowLeft'); await type(`/${to}`); await wait(300); await h.keyboard.press('Enter'); await wait(400) })
+      await step(`⌫ at the start of “${words}” joins it to the line above, both notes kept`, async () => { const at = await find({ words }); await h.mouse.click(at.x + 10, at.y); await h.keyboard.press('Meta+ArrowLeft'); await h.keyboard.press('Backspace'); await wait(400) })
+      await step(`Return in the middle of “${words}” splits it, its note with its first half`, async () => { const at = await find({ words }); await h.mouse.click(at.x + 30, at.y); await h.keyboard.press('Enter'); await wait(400) })
+    }
+    for (const [w, hh] of [[760, 820], [1000, 800], [2200, 1000], [1440, 900]]) {
+      await step(`the window ${w}×${hh} with every margin note`, async () => { await h.setViewportSize({ width: w, height: hh }).catch(() => {}); await c.electron?.evaluate?.(({ BrowserWindow }, [w, hh]) => BrowserWindow.getAllWindows()[0]?.setSize(w, hh), [w, hh]).catch(() => {}); await wait(900) }, { keep: true })
+    }
+    await reopened('break-margin')
+  }
+
+  if (ONLY.includes('break-nested')) {
+    await everyRow('a line in a column', { words: 'Left column words' }, /.*/, { step: '9.' })
+    await everyRow('a line in a toggle', { words: 'Inside toggle words' }, /.*/, { step: '9.' })
+    await everyRow('the callout\'s words', { words: 'Callout words' }, /.*/, { step: '9.' })
+    await reopened('break-nested')
+  }
+
+  if (ONLY.includes('break-sweep')) {
+    const pages = (await c.v('items', 'article')) ?? []
+    const until = Date.now() + 230_000
+    let opened = 0
+    const bad = []
+    for (const one of pages) {
+      if (Date.now() > until) break
+      const errorsAt = c.errors.length
+      try {
+        await c.send('article', one.id)
+        await h.waitForFunction((ED) => [...document.querySelectorAll(ED)].some((e) => e.editor && e.checkVisibility()), ED, { timeout: 5000 })
+        await wait(350)
+      } catch { bad.push(`${one.title ?? one.id}: did not open`); continue }
+      opened++
+      const over = await wordsOverWords(), notes = await marginOverWords(), side = await sideways(), broke = await stopped(), errors = newErrors(errorsAt)
+      const what = [over.length && `words on words ${over.slice(0, 2).join('; ')}`, notes.length && `note on words ${notes[0]}`, side, broke && `stopped ${broke}`, errors.length && `error ${errors[0].slice(0, 160)}`].filter(Boolean)
+      if (what.length) { bad.push(`${String(one.title ?? one.id).slice(0, 50)}: ${what.join(' | ')}`); await shot(`sweep-${String(one.title ?? one.id).slice(0, 40)}`.replace(/\W+/g, '-')) }
+    }
+    console.log(`NOTE  sweep: ${opened} of ${pages.length} pages opened`)
+    for (const one of bad) console.log('SWEEP', one)
+    check(`9. every page opened in turn (${opened} of ${pages.length}): no words on words, no note on words, no error`, bad.length === 0, bad.slice(0, 6).join(' || '))
   }
 
   check('no page errors in the whole walk', !newErrors(0).length, newErrors(0).slice(0, 3).join(' / ').slice(0, 400))
