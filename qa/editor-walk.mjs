@@ -1079,7 +1079,10 @@ try {
   await h.keyboard.press('Enter'); await wait(400)
   const pages = () => h.evaluate((sel) => { const lines = []; document.querySelector(sel).editor.state.doc.forEach((node) => lines.push([node.textContent, node.attrs.margin ?? null])); return lines }, sel)
   const cut = await pages()
-  await h.keyboard.press('ArrowUp'); await h.keyboard.press('Meta+ArrowLeft'); await h.keyboard.press('Enter'); await wait(400)
+  // At a person's pace: ↑ is the browser's own move, read back a moment later; ⌘← pressed in the same millisecond
+  // read the line from before it.
+  const where = () => h.evaluate((sel) => { const ed = document.querySelector(sel).editor; const $f = ed.state.selection.$from; const s = getSelection(); return `${$f.parent.textContent.slice(0, 15)}@${$f.parentOffset} dom:${s.anchorNode?.textContent?.slice(0, 15)}@${s.anchorOffset}` }, sel)
+  const w0 = await where(); await h.keyboard.press('ArrowUp'); await wait(80); const w1 = await where(); await h.keyboard.press('Meta+ArrowLeft'); await wait(80); const w2 = await where(); console.log('WHERE', w0, '|', w1, '|', w2); await h.keyboard.press('Enter'); await wait(400)
   const pushed = await pages()
   await shot('margin-join-3-cut-and-pushed')
   check('margin: ↵ inside a noted line leaves the note with the first half alone; ↵ at the very start of a noted line takes the note down with its words',

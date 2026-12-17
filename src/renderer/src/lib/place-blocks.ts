@@ -12,9 +12,17 @@ const LISTS = new Set(["bulletList", "orderedList", "taskList"])
  * let go in the middle of a list, the list parts there, cleanly, and it stands between the two: a line stays a line, as
  * every block keeps its kind wherever it is carried.
  */
+/**
+ * A new list round items carried out of `list`: its kind and look, never what belongs to that one list (its margin note,
+ * its id). Copied whole, the list's note was worn by both lists, drawn twice, one of them off the page (the owner, 17 Dec,
+ * a bullet carried into a side by side).
+ */
+export const listAround = (list: Block, items: Fragment): Block =>
+  list.type.create({ ...list.attrs, ...("margin" in list.attrs ? { margin: null } : {}), ...("blockId" in list.attrs ? { blockId: null } : {}) }, items)
+
 export function placeBlocks(tr: Transaction, at: number, content: Fragment, source: Block): number {
   let $at = tr.doc.resolve(at)
-  if (LISTS.has(source.type.name) && $at.parent.type !== source.type) content = Fragment.from(source.type.create(source.attrs, content))
+  if (LISTS.has(source.type.name) && $at.parent.type !== source.type) content = Fragment.from(listAround(source, content))
   while ($at.depth > 0 && !$at.parent.canReplace($at.index(), $at.index(), content)) {
     if ($at.pos === $at.start()) $at = tr.doc.resolve($at.before())
     else if ($at.pos === $at.end()) $at = tr.doc.resolve($at.after())

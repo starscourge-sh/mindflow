@@ -3,7 +3,7 @@ import { Fragment, type Node as Block } from "@tiptap/pm/model"
 import { NodeSelection, Plugin, PluginKey, type Transaction } from "@tiptap/pm/state"
 import type { EditorView } from "@tiptap/pm/view"
 import { click } from "@/lib/sound"
-import { placeBlocks } from "@/lib/place-blocks"
+import { listAround, placeBlocks } from "@/lib/place-blocks"
 
 export { placeBlocks }
 
@@ -286,7 +286,7 @@ export function moveBlocks(tr: Transaction, range: { from: number; to: number },
 export const blocksOf = (doc: Block, from: number, to: number): Fragment => {
   const list = doc.resolve(from).parent
   const nodes = doc.slice(from, to).content
-  return LISTS.has(list.type.name) ? Fragment.from(list.type.create(list.attrs, nodes)) : nodes
+  return LISTS.has(list.type.name) ? Fragment.from(listAround(list, nodes)) : nodes
 }
 
 /**
