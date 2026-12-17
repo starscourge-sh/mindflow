@@ -849,7 +849,8 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
       const lineBox = line.getBoundingClientRect()
       const x = Math.round(Math.max(page.left - lineBox.left - box.width * 0.4, Math.min(box.left - lineBox.left, page.right - lineBox.left - box.width * 0.6)))
       // Kept where it is seen, less how far off its place it stands there (glide): let go, it does not move.
-      const y = Math.round(box.top - slipSeen(view, box.top, box.width) - lineBox.top)
+      const slip = slipSeen(view, box.top, box.width)
+      const y = Math.round(box.top - slip - lineBox.top)
       const here = live?.stickers.get(id)
       const same = to === here?.pos
       if (!same) arriving.set(id, "dropped")
@@ -859,6 +860,11 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
         element.style.left = `${x}px`
         element.style.top = `${y}px`
         element.style.translate = ""
+        // Its slip is the one it has at rest here, in the same frame: picked up while still gliding with the scroll, it
+        // kept the slip it had then, and glided on from it after the drop, landing 34px from where it was let go.
+        rides.delete(element)
+        slips.set(element, slip)
+        element.style.transform = slip ? `translateY(${slip.toFixed(1)}px)` : ""
         delete element.dataset.held
         glide(view)
       }
