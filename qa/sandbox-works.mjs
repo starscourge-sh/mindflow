@@ -394,7 +394,12 @@ try {
     const menus = await h.evaluate(() => [...document.querySelectorAll('[role="menu"], .tiptap-slash-menu, [data-block-menu]')].filter((one) => one.getBoundingClientRect().height > 40 && !one.parentElement?.closest('[role="menu"], .tiptap-slash-menu, [data-block-menu]')).map((one) => one.textContent?.trim().slice(0, 60)))
     const blocks = await h.getByText('Out of this note; Undo puts it back').count()
     if (shots) await h.screenshot({ path: `${shots}/sticker-menu.png` })
-    check('a right-click on a sticker opens its own menu alone, never the text block’s with it', menus.some((one) => /Bring forward/.test(one)) && blocks === 0, JSON.stringify({ menus, blocks }))
+    // On top of the rest or under them, in the Mac's words, and only where there are others (the owner, 17 Dec: "what
+    // excatly does bring it forward and back do?": it went all the way, named as one step, and a lone sticker had it).
+    const stickers = await h.evaluate(() => document.querySelector('.hg-sticker')?.closest('.tiptap')?.querySelectorAll('.hg-sticker').length ?? 0)
+    const own = menus.find((one) => /Duplicate/.test(one)) ?? ''
+    check('a right-click on a sticker opens its own menu alone, never the text block’s with it', !!own && blocks === 0, JSON.stringify({ menus, blocks }))
+    check('a sticker among others offers “Bring to front” and “Send to back”, a lone one neither, and never “Bring forward”', /Bring to front/.test(own) === stickers > 1 && /Send to back/.test(own) === stickers > 1 && !/Bring forward|Send back/.test(own), JSON.stringify({ stickers, own }))
     await h.keyboard.press('Escape'); await wait(300); await h.keyboard.press('Escape'); await wait(300)
   }
   // Someone who scrapbooks wants that painting among their stickers (the owner, 16 Dec: "maybe even add option to add

@@ -1,5 +1,5 @@
 import {
-  BookA, SquareMinus,
+  BookA, SquareMinus, BringToFront, SendToBack,
   ArrowDownAZ, CalendarArrowDown, CalendarArrowUp, ClockArrowDown, ClockArrowUp,
   AlarmClock, AppWindow, PictureInPicture2, ArrowUpRight, BellOff, Archive, ArchiveRestore, BookPlus, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpDown, Ban, Bell, Braces, BookCopy, BookOpen, Bookmark, BookmarkMinus, BookmarkPlus, Brain, Calendar,
   CalendarClock, CalendarDays, CalendarPlus, CalendarX, Camera, CameraOff, ChartBar, CheckCheck, ChevronsDownUp, ChevronsUpDown, CircleCheck, CircleOff,
@@ -32,7 +32,8 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^move every open task to maybe/i, Sprout],
   [/^painted$/i, Brush],
   // A sticker's own menu (extensions/stickers.tsx): raised over its neighbours, peeled off the note, or its shelf row removed.
-  [/^bring forward$/i, ArrowUp],
+  [/^bring to front$/i, BringToFront],
+  [/^send to back$/i, SendToBack],
   [/^peel off$/i, Eraser],
   [/^take off the shelf$/i, SquareMinus],
   // Onto the shelf, from a sticker's menu or a picture's: the sticker itself, never the plain plus of adding a row.

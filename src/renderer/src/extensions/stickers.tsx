@@ -941,9 +941,11 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
     }
   }
 
+  // On top of every other sticker or under them all, the Mac's own words for it (Keynote, Pages): "Bring forward" there
+  // means one layer up, and a lone sticker has nothing to go over or under, so it is not offered one.
+  const others = (liveOf(view)?.stickers.size ?? 0) > 1
   const items: RowItem[] = [
-    { label: "Bring forward", keys: undefined, run: () => layer(view, id, true) },
-    { label: "Send back", run: () => layer(view, id, false) },
+    ...(others ? [{ label: "Bring to front", run: () => layer(view, id, true) }, { label: "Send to back", run: () => layer(view, id, false) }] : []),
     { label: "Duplicate", keys: "⌘D", run: () => duplicate(view, id) },
     { label: "Add to sticker shelf", run: () => void shelve(sticker.src) },
     "separator",
