@@ -411,6 +411,10 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       const width = Math.min(foot?.width ?? 11 * rem, window.innerWidth - 16)
       const left = Math.max(8, Math.min(foot?.left ?? box.right - width, window.innerWidth - 8 - width))
       // Half its height (2.75rem, and never under 44px at a small interface size) kept clear of the window's foot.
+      // From rest, whatever the last one was left at as it went (dropIn puts it away as it stands).
+      binT.jump(0)
+      binLift.jump(0)
+      clap.jump(0)
       welled = { left, width, mid: Math.min(box.top + box.height / 2, window.innerHeight - 6 - Math.max(22, 1.375 * rem)), from: box.left + box.width / 2 - left }
       setWell(welled)
       document.documentElement.dataset.binOpen = ''
@@ -943,10 +947,9 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         shut()
         if (!backing) return
         backing = null
-        // Shut and at rest: put away as it stands, the lid never springing down again from open.
-        binT.jump(0)
-        binLift.jump(0)
-        clap.jump(0)
+        // Shut and at rest: put away as it stands, shrinking back into its icon as it fades. Its lift and lid were set to
+        // rest here at once, so the well's first frame on its way out was already icon-sized: it jumped 55 of its 89px in
+        // 50 ms on the owner's setup. The next well starts from rest instead (openWell).
         reset()
       })
     }

@@ -161,7 +161,11 @@ async function surface(name, w, root, open, { click = true, rows: only, emptied,
     })
     if (w !== box) check(`${name}: emptied, its "Undo / Open the Bin" is said once, by the notice while it is up`, twice.notice && !twice.own, JSON.stringify(twice))
   }
-  // ⌘Z brings them back.
+  // ⌘Z brings them back. Where the keys are as it is pressed, and what the notice offers, said if it does not.
+  const keysAt = await w.evaluate(() => {
+    const at = document.activeElement
+    return { focus: at ? `${at.tagName.toLowerCase()}${at.getAttribute('contenteditable') ? '[editable]' : ''}${at.closest('[data-pane]') ? ` in ${at.closest('[data-pane]').getAttribute('data-pane')}` : ''}` : 'none', notice: document.querySelector('[data-toast]')?.textContent?.slice(0, 80) ?? '' }
+  })
   await w.keyboard.press('Meta+z')
   const z0 = Date.now()
   // Back is back in the list, and on the Day page no longer saying it is in the Bin.
@@ -169,7 +173,7 @@ async function surface(name, w, root, open, { click = true, rows: only, emptied,
   do { await w.waitForTimeout(300); s = await read(w, root); back = s.rows.includes(first) && !(await binned()) } while (!back && Date.now() - z0 < 20000)
   row.push(`⌘Z:${back ? `back in ${Date.now() - z0}ms` : 'not back'}`)
   if (Date.now() - z0 > 3000) console.log(`  SLOW UNDO ${name}: ${Date.now() - z0} ms`)
-  check(`${name}: ⌘Z brings them back`, back)
+  check(`${name}: ⌘Z brings them back`, back, back ? '' : JSON.stringify(keysAt))
   // Esc clears (a celebration that came up over the page takes the first one).
   if (await w.evaluate(() => !!document.querySelector('[data-celebration] > *'))) { await w.keyboard.press('Escape'); await w.waitForTimeout(500) }
   await w.keyboard.press('Meta+a'); await w.waitForTimeout(350)
