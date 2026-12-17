@@ -4,8 +4,8 @@ import { createPortal, flushSync } from 'react-dom'
 import { DndContext, DragOverlay, type AutoScrollOptions, defaultDropAnimationSideEffects, useDndMonitor, closestCenter, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type DragStartEvent, type DropAnimation, type Modifier } from '@dnd-kit/core'
 import { RowSensor } from '@/lib/own-press'
 import { SortableContext, arrayMove, horizontalListSortingStrategy, rectSortingStrategy, useSortable, verticalListSortingStrategy, type SortingStrategy } from '@dnd-kit/sortable'
-import { AnimatePresence, cubicBezier, motion } from 'motion/react'
-import { EASE, EASING, spring, still } from '@/lib/motion'
+import { AnimatePresence, motion } from 'motion/react'
+import { EASING, spring, still } from '@/lib/motion'
 import { CARD, CarriedCard, CarryRow, HELD, Hand, LAND_MS, OUT, OwnRoom, RoomAt, Shaped, clearWay, makeWay, pointerAt, restBox, rowAt, swallowRelease, titleOf, useAim, useRest, useTargets, headRow, offWindow, type Aim, type Parts, type Places, type Spot } from './carry'
 import { chime } from '@/lib/sound'
 import { slotTicker } from '@/lib/proximity'
@@ -263,73 +263,98 @@ const ICON_SETTLE: DropAnimation = {
 }
 
 /** The row's marks on its card, in the card's quiet small type. */
-const Marks = ({ shot }: { shot: Lift }): React.JSX.Element | null =>
+const Marks = ({ shot }: { shot: Pick<Lift, 'marks'> }): React.JSX.Element | null =>
   shot.marks ? <span aria-hidden data-card-marks="" className="flex shrink-0 items-center gap-1 text-xs tabular-nums text-muted-foreground [&_svg]:size-3" dangerouslySetInnerHTML={{ __html: shot.marks }} /> : null
 
 /** The card let go with a move, and where it was on the page then: it glides from there into the row's new place. */
-/** `into`: the row it went into (a folder, a task), landed on when its own row is not in sight. */
-type Land = { shot: Lift; words: string | null; box: DOMRect; into?: string }
+/**
+ * A drop some place took, to land. `shot`: the thing as carried (its id is the id of the row it becomes); `box`: the card
+ * where it was let go; `into`: the row or place it went into (a folder, a task, Favorites), aimed at until its own row is
+ * drawn; `only`: its own row is looked for there alone, never anywhere else (its old row, still where it was taken from,
+ * is not where it went).
+ */
+export type Land = { shot: Pick<Lift, 'id' | 'title' | 'icon' | 'marks' | 'folded' | 'within'>; words: string | null; box: DOMRect; into?: string | HTMLElement | null; only?: HTMLElement }
 /** The card as it is in the hand, read just before letting go: where the landing starts. */
 const cardBox = (): DOMRect | undefined => document.querySelector<HTMLElement>('.mf-drag-picture [data-lifted]')?.getBoundingClientRect()
 
+/** How long a landing waits for its row to be drawn (the save coming back) before it fades into the place it went. */
+const LAND_WAIT = 700
+
 /**
- * The card landing after a drop (FLIP): drawn where it was let go, in the frame the new order is drawn, it glides until
- * its words lie on the row's own words in its new place, then the row fades in under it as it fades away. Before, the
- * card flew to a box offset from the row and vanished, and the row popped in with no glide (the owner, item 32: "the
- * moment you let go a drag item feels janky"). Nowhere to land (the row is gone or off screen), it fades where it is.
+ * Every drop some place took ends here, whichever drag carried it (a list's, the sidebar's and the edges' in
+ * split-drop.tsx): the card, drawn where it was let go, settles until its words lie on the row it became, then that row
+ * fades in under it as it fades away. Its row is looked for on every frame, since a row in another place (Favorites, a
+ * folder) is drawn only once the save comes back: until then it settles onto the place it went into, as into a folder
+ * on the Mac. Before, a drop ended four ways: a move glided, a row put into another vanished from the hand, and a drop on
+ * the sidebar glided back home first and popped in later (the owner, item 32, and 17 Dec: "thinsg dont just settle
+ * where you leave them ... i want cause fixes not patches").
  */
-function Landing({ land, done }: { land: Land; done: () => void }): React.JSX.Element {
+export function Landing({ land, done }: { land: Land; done: () => void }): React.JSX.Element {
   const card = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const el = card.current
     if (!el) return done()
-    const sel = `[data-sortable-id="${CSS.escape(land.shot.id)}"]`
-    const own = (land.shot.within?.isConnected ? land.shot.within.querySelector<HTMLElement>(sel) : null) ?? document.querySelector<HTMLElement>(sel)
-    const seen = (one: HTMLElement | null): boolean => { const box = one?.getBoundingClientRect(); return !!box && box.height > 0 && box.bottom > 0 && box.top < window.innerHeight }
-    // Gone into another row (a folder, a task) and not drawn there: it settles onto that row and goes in, as into a
-    // folder on the Mac, where it vanished from the hand the moment it was let go (the owner, 17 Dec: "thinsg dont just
-    // settle where you leave them").
-    const onto = !seen(own) && land.into ? document.querySelector<HTMLElement>(`[data-sortable-id="${CSS.escape(land.into)}"]`) : null
-    const row = seen(own) ? own : onto
-    const shown = seen(row)
-    const anims: Animation[] = []
-    let over = false
-    const fade = (): void => {
-      if (row && !onto) (row.style.opacity = ''), anims.push(row.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: OUT }))
-      const out = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: OUT, fill: 'forwards' })
-      anims.push(out)
-      out.onfinish = () => !over && done()
+    const seen = (one: HTMLElement | null | undefined): one is HTMLElement => { const box = one?.getBoundingClientRect(); return !!box && box.height > 0 && box.bottom > 0 && box.top < window.innerHeight }
+    const sel = `[data-sortable-id="${CSS.escape(land.shot.id)}"], [data-drag-open="${CSS.escape(land.shot.id)}"]`
+    const own = (): HTMLElement | null => {
+      const one = land.only ? land.only.querySelector<HTMLElement>(sel) : (land.shot.within?.isConnected ? land.shot.within.querySelector<HTMLElement>(sel) : null) ?? document.querySelector<HTMLElement>(sel)
+      return seen(one) ? one : null
     }
-    if (!shown) return (fade(), () => void ((over = true), anims.forEach((one) => one.cancel())))
+    const into = (): HTMLElement | null => {
+      const one = typeof land.into === 'string' ? document.querySelector<HTMLElement>(`[data-sortable-id="${CSS.escape(land.into)}"]`) : land.into
+      return seen(one) ? one : null
+    }
     // Words on words: the card's title onto the row's own (its slide left out), or its middle onto the row's first line.
-    // Read again on every frame of the glide, never once at the drop: the row's words settle into their new place after
-    // the drop is drawn (into Today's three, the card stopped 12px short of them), so it lands on where they end.
+    // Read again on every frame: the row's words settle into their new place after the drop is drawn (into Today's
+    // three, the card stopped 12px short of them), so it lands on where they end.
     const mine = el.querySelector('.private-text')?.getBoundingClientRect() ?? el.getBoundingClientRect()
-    const to = (): [number, number] => {
+    const to = (row: HTMLElement): [number, number] => {
       const lift = new DOMMatrixReadOnly(getComputedStyle(row).transform).m42
       const theirs = row.querySelector('.private-text, [data-title]')?.getBoundingClientRect()
       if (theirs) return [theirs.left - mine.left, theirs.top + theirs.height / 2 - lift - (mine.top + mine.height / 2)]
       const box = row.getBoundingClientRect()
-      return [box.left + 12 - land.box.left, box.top - lift + land.shot.folded / 2 - (land.box.top + land.box.height / 2)]
+      return [box.left + 12 - land.box.left, box.top - lift + Math.min(land.shot.folded, box.height) / 2 - (land.box.top + land.box.height / 2)]
     }
-    if (!onto) row.style.opacity = '0'
-    const ease = cubicBezier(...EASE)
-    const start = performance.now()
+    const anims: Animation[] = []
+    let hidden: HTMLElement | null = null
+    let over = false
     let frame = 0
+    const fade = (row: HTMLElement | null): void => {
+      if (row) (row.style.opacity = ''), anims.push(row.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: OUT }))
+      const out = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: OUT, fill: 'forwards' })
+      anims.push(out)
+      out.onfinish = () => !over && done()
+    }
+    // With Motion off or Reduce motion, no glide: the row is there and the card goes.
+    if (still()) return (fade(own()), () => void ((over = true), anims.forEach((one) => one.cancel())))
+    const start = performance.now()
+    let last = start
+    const at = [0, 0]
     const step = (now: number): void => {
       if (over) return
-      const t = Math.min(1, (now - start) / LAND_MS)
-      const [x, y] = to()
-      el.style.transform = `translate(${x * ease(t)}px, ${y * ease(t)}px)`
-      if (t < 1) frame = requestAnimationFrame(step)
-      else fade()
+      const row = own()
+      // Its row, drawn at last: hidden under the card, which lands on it.
+      if (row && row !== hidden) ((hidden && (hidden.style.opacity = '')), (row.style.opacity = '0'), (hidden = row))
+      const aim = row ?? into()
+      // Eased toward its aim, its speed kept when the aim moves on (from the place to its row): never a jump.
+      if (aim) {
+        const [x, y] = to(aim)
+        const k = 1 - Math.exp(-(now - last) / (LAND_MS / 4))
+        at[0] += (x - at[0]) * k
+        at[1] += (y - at[1]) * k
+        el.style.transform = `translate(${at[0]}px, ${at[1]}px)`
+        if (row && Math.hypot(x - at[0], y - at[1]) < 0.5) return fade(row)
+      }
+      last = now
+      if (now - start > LAND_MS + LAND_WAIT) return fade(row)
+      frame = requestAnimationFrame(step)
     }
     frame = requestAnimationFrame(step)
     return () => {
       over = true
       cancelAnimationFrame(frame)
       anims.forEach((one) => one.cancel())
-      if (!onto) row.style.opacity = ''
+      if (hidden) hidden.style.opacity = ''
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return createPortal(

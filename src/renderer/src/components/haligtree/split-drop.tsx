@@ -20,7 +20,7 @@ import { toWriting } from '@/lib/capture-links'
 import { CarriedCard, GRIP_IN, swallowClick, swallowRelease, titleOf } from './carry'
 import { PlaceIcon, SECTIONS } from './places'
 import { TAB_AIR, gapIn, setCarry } from './tab-row'
-import { takenElsewhere } from './sortable'
+import { Landing, takenElsewhere, type Land } from './sortable'
 import '@/lib/carry-cursor'
 
 /**
@@ -171,8 +171,6 @@ const inkOf = (node: HTMLElement | null): { node: HTMLElement; left: number; rig
 
 /** How long the carried card takes to glide back to where it was taken from (let go nowhere, or Esc). */
 const GLIDE_MS = 240
-/** A room in the List's Favorites, as tall as its rows (side-favorites.tsx, h-13), in pixels at the usual text size. */
-const ROOM_TALL = 52
 /**
  * The spring the card rides to a place it rests at (the Bin's mouth), and back onto the hand as it leaves: a hair under
  * critically damped, settled in about a quarter of a second. Its speed is kept when its aim changes mid-way, so a hand
@@ -294,6 +292,8 @@ const carriesTask = (source: { node: HTMLElement; carried: Carried } | null | un
 
 export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: number) => void; onRow: (carried: Carried, pane: string, at: number) => void }): React.JSX.Element | null {
   const [carried, setCarried] = useState<Carried | null>(null)
+  // A drop some place took, settling there (sortable.tsx Landing, the one landing for every drop).
+  const [settle, setSettle] = useState<Land | null>(null)
   // What letting go here will do, said under the pointer: only where a capture is over Writing or a folder of it.
   const [said, setSaid] = useState<string | null | undefined>(undefined)
   // Carried by a list's own drag, which draws its own lifted picture: no second one here.
@@ -1127,11 +1127,19 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       const own = down.home
       const back = !!own && event.clientX >= own.left && event.clientX <= own.right && event.clientY >= own.top && event.clientY <= own.bottom
       const side = back ? null : (over as Zone | null)
-      // The place it is let go on, read before the drop clears it: taken there, the card settles onto it and goes in, as on
-      // macOS; only a drop nothing takes, or a refusal, goes back home (the owner, 17 Dec: "it first floats back from
-      // where it came, and then pops into the favorites group").
-      // Onto the place's own spot, never the middle of all it holds: Favorites' well, a folder's own row.
-      const into = (queued?.querySelector('[data-drop-well]') ?? queued?.querySelector('[data-side-folder]') ?? queued)?.getBoundingClientRect()
+      // The place it is let go on, read before the drop clears it: taken there, the card settles onto the row it becomes
+      // there, by the one landing every drop has (sortable.tsx Landing); only a drop nothing takes, or a refusal, goes back
+      // home (the owner, 17 Dec: "it first floats back from where it came, and then pops into the favorites group").
+      // Until its row is drawn it settles onto the place's own spot, never the middle of all it holds: Favorites' well, a
+      // folder's own row.
+      const place = queued
+      const spot = place?.querySelector<HTMLElement>('[data-drop-well]') ?? place?.querySelector<HTMLElement>('[data-side-folder]') ?? place
+      const settleIn = (into: HTMLElement | null): void => {
+        const box = document.querySelector('[data-split-card]')?.getBoundingClientRect()
+        const icon = document.querySelector('[data-split-card] svg')?.outerHTML
+        if (box && what.open && place) setSettle({ shot: { id: what.open, title: what.title, icon, folded: box.height, within: null }, words: null, box, into, only: place })
+        reset()
+      }
       const turnDown = (words: string): void => (refuse(words), putBack())
       const what = down.source.carried
       const id = what.open ? what.open.slice(what.open.indexOf(':') + 1) : what.row?.id
@@ -1165,12 +1173,12 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         // Into Favorites, every picked row with the one in hand.
         const ref = pinRefOf(what, down.source.node)
         const picked = pickedWith(what).map((row) => ({ type: row.dataset.type ?? '', id: row.dataset.id! })).filter((one) => PINNABLE.includes(one.type))
-        // Where a room stands open for it (the List's Favorites), the card glides into it, as a row let go in a group does.
-        const room = document.querySelector('[data-pin-room][data-here]')?.getBoundingClientRect()
+        // Where a room stands open for it (the List's Favorites), the card settles into it, then onto its row there.
+        const room = document.querySelector<HTMLElement>('[data-pin-room][data-here]')
         dropListDrag()
         event.preventDefault()
         if (ref) window.dispatchEvent(new CustomEvent('haligtree:side-drop', { detail: { refs: picked.length ? picked : [ref] } }))
-        if (ref && room?.width) return (swallowClick(), putBack(new DOMRect(room.left, room.top, room.width, ROOM_TALL)))
+        if (ref) return (swallowClick(), settleIn(room ?? spot ?? null))
       } else if (!side && what.row && toWritingSaid(queued, down.source.node)) {
         // A capture onto Writing or one of its folders: a page there, with every picked capture if it is one (captures-view.tsx).
         dropListDrag()
@@ -1274,7 +1282,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         return putBack()
       }
       if (back) return putBack()
-      if (into?.width) return putBack(into)
+      if (place) return settleIn(spot ?? null)
       reset()
     }
     const onKey = (event: KeyboardEvent): void => {
@@ -1322,6 +1330,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
   const kind = carried?.kind ? CAPTURE_TYPES.find((one) => one.id === carried.kind) : undefined
   return createPortal(
     <>
+    {settle && <Landing key={`${settle.shot.id}:${settle.box.top}`} land={settle} done={() => setSettle(null)} />}
     <AnimatePresence>
       {well && <BinWell key="bin-well" at={well} armed={armed} lift={binLift} clap={clap} dip={dip} />}
     </AnimatePresence>
