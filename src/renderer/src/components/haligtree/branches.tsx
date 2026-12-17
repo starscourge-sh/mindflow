@@ -193,6 +193,41 @@ export function treeOf<T>(items: T[], depth: (item: T) => number): TreeNode<T>[]
   return top
 }
 
+/**
+ * A list named by paths ("Step1::Cardio::Arrhythmias") with every parent it names given a row of its own, each right
+ * before the rows inside it, so `treeOf` nests it right whether or not the list came with its parents: an Anki deck
+ * whose cards are all in its deepest decks came as 400 leaves and was drawn as 400 rows at the top. A parent that came
+ * with the list is kept as it came; one made here is `make(path, kids)`, from the rows right inside it (made first).
+ */
+export function withParents<T>(items: T[], pathOf: (item: T) => string, make: (path: string, kids: T[]) => T, sep = '::'): T[] {
+  const byPath = new Map(items.map((item) => [pathOf(item), item]))
+  const kidsOf = new Map<string, string[]>()
+  const tops: string[] = []
+  const place = (path: string): void => {
+    const cut = path.lastIndexOf(sep)
+    const up = cut > 0 ? path.slice(0, cut) : null
+    const list = up === null ? tops : kidsOf.get(up)
+    if (list) return void (list.includes(path) || list.push(path))
+    kidsOf.set(up!, [path])
+    place(up!)
+  }
+  for (const path of byPath.keys()) {
+    if (!kidsOf.has(path)) kidsOf.set(path, [])
+    place(path)
+  }
+  const out: T[] = []
+  const walk = (path: string): T => {
+    const at = out.length
+    out.push(undefined as T)
+    const kids = (kidsOf.get(path) ?? []).sort((a, b) => a.localeCompare(b)).map(walk)
+    const item = byPath.get(path) ?? make(path, kids)
+    out[at] = item
+    return item
+  }
+  tops.sort((a, b) => a.localeCompare(b)).forEach(walk)
+  return out
+}
+
 const holds = <T,>(node: TreeNode<T>, at: number): boolean => node.at === at || node.kids.some((one) => holds(one, at))
 
 /**

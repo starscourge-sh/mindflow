@@ -9,7 +9,7 @@ import { EXAMPLE_TAG } from '../../../../main/name'
 import { Button } from '@/components/ui/button'
 import { Chip, Chips } from './display'
 import { SCRUB, ScrubField } from '../pdf/scrub-field'
-import { Tree, treeOf } from './branches'
+import { Tree, treeOf, withParents } from './branches'
 import { small } from '@/lib/small-picture'
 import { RowMenu, openFromGrip, type RowItem } from './row-menu'
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, Eye, EyeOff, FolderPlus, GraduationCap, Hourglass, Image, Layers, Link, ListPlus, Pencil, Plus, Share, SlidersHorizontal, Trash2, type LucideIcon } from 'lucide-react'
@@ -27,7 +27,7 @@ import { useReading } from '@/lib/reads-in'
 import { PileEdges } from './deck-pile'
 import { heroAround, heroOpen } from '@/lib/hero'
 
-type Topic = { deck: string; label: string; cards: number; held: number }
+type Topic = { deck: string; label: string; cards: number; held: number; due: number; fresh: number }
 export type Shelf = { name: string; cover: string | null; sample: string; pictures: number; cards: number; fresh: number; due: number; held: number; shown: boolean; topics: Topic[] }
 
 /** A deck's #tag, as the import made it: "Great Works of Art::Artists" is great-works-of-art-artists. */
@@ -358,17 +358,39 @@ async function removeShared(shelf: Shelf, at: HTMLElement | null): Promise<void>
   await moveToBin(ids.map((id) => ({ type: 'nugget', id })))
 }
 
-/** The decks whose sub-decks are folded away, kept on this Mac. */
-function useShut(): [Set<string>, (name: string) => void] {
-  const [shut, setShut] = useState<Set<string>>(() => new Set(JSON.parse(localStorage.getItem('haligtree:deck-shut') ?? '[]') as string[]))
-  return [shut, (name) => {
-    const next = new Set(shut)
-    if (!next.delete(name)) next.add(name)
-    localStorage.setItem('haligtree:deck-shut', JSON.stringify([...next]))
-    chime(next.has(name) ? 'fold' : 'open')
-    setShut(next)
+/**
+ * Which decks show the decks inside them, kept on this Mac: those you opened or folded, and the rest by how deep they
+ * sit. The top two levels stand open and deeper ones folded, so an Anki deck of 400 decks four deep opens on its
+ * subjects (AnKingMed › Step1 › Cardio), each a click from its topics, never as 400 rows at once.
+ */
+const OPEN_DEPTH = 2
+function useOpen(): [(name: string, depth: number) => boolean, (name: string, depth: number) => void] {
+  const [said, setSaid] = useState<Record<string, boolean>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('haligtree:deck-open') ?? '{}') as Record<string, boolean>
+    } catch {
+      return {}
+    }
+  })
+  const open = (name: string, depth: number): boolean => said[name] ?? depth < OPEN_DEPTH
+  return [open, (name, depth) => {
+    const next = { ...said, [name]: !open(name, depth) }
+    localStorage.setItem('haligtree:deck-open', JSON.stringify(next))
+    chime(next[name] ? 'open' : 'fold')
+    setSaid(next)
   }]
 }
+
+/** A shared deck's topics as a tree: every deck its path names has a row, each counting every deck inside it. */
+function topicTree(shelf: Shelf): Topic[] {
+  if (shelf.topics.length < 2) return []
+  const sum = (kids: Topic[], of: (one: Topic) => number): number => kids.reduce((n, one) => n + of(one), 0)
+  return withParents(shelf.topics, (one) => one.deck, (deck, kids) => ({
+    deck, label: deck, cards: sum(kids, (one) => one.cards), held: sum(kids, (one) => one.held), due: sum(kids, (one) => one.due), fresh: sum(kids, (one) => one.fresh)
+  })).filter((one) => one.deck !== shelf.name)
+}
+const topicDepth = (topic: Topic): number => topic.deck.split('::').length - 1
+const topicName = (topic: Topic): string => topic.deck.split('::').at(-1)!.trim()
 
 /** The chevron that folds a deck's sub-decks away, or the same room kept empty, so names line up. */
 /**
@@ -418,22 +440,22 @@ type Target = { own: OwnDeck } | { shelf: Shelf }
 function DeckList({ own, shelves, onStudy, place = {}, menu, fresh = null, renaming = null, onNamed }: { own: OwnDeck[]; shelves: Shelf[]; onStudy: (tag: string) => void; /** The order you dragged the decks to. */ place?: Record<string, number>
   /** A new deck being named, on its own row at the top; a deck being renamed, in its row. */ fresh?: { inside?: string } | null; renaming?: string | null; onNamed?: (words: string | null) => void
   /** A deck's one menu, the same as its pocket's: on the row's ⋯ and on a right click. */ menu: (target: Target, at: () => HTMLElement | null) => RowItem[] }): React.JSX.Element {
-  const [shut, flip] = useShut()
+  const [isOpen, flip] = useOpen()
   const cols = 'grid grid-cols-[minmax(0,1fr)_3.5rem_5.5rem_4rem_2rem] items-center gap-x-2'
-  const row = (key: string, name: string, _title: string, due: number, fresh: number, all: number, kids: number, study: (() => void) | null, target: Target | null = null): React.JSX.Element => {
+  const row = (key: string, depth: number, name: string, due: number, fresh: number, all: number, kids: number, study: (() => void) | null, target: Target | null = null): React.JSX.Element => {
     const at = (): HTMLElement | null => document.querySelector<HTMLElement>(`[data-deck-row="${CSS.escape(key)}"]`)
     const line = (
     // The whole row lights under the pointer and studies on a click, as the rows of Sources' islands do: never a pill behind the name alone.
     <div key={key} data-deck-row={key} onClick={study ? (event) => void ((event.target as HTMLElement).closest('button, input') || (chime('riffle'), heroOpen(event, study))) : undefined}
       className={`${cols} min-h-8 rounded-[3px] px-1.5 text-control hover:bg-accent/60 focus-within:bg-accent/60 ${study ? 'cursor-pointer' : ''}`}>
       <span className="flex min-w-0 items-center gap-1">
-        <Fold id={key} kids={kids} open={!shut.has(key)} name={name} flip={() => flip(key)} />
+        <Fold id={key} kids={kids} open={isOpen(key, depth)} name={name} flip={() => flip(key, depth)} />
         {renaming === key && onNamed ? <NameInPlace initial={name} placeholder="Name the deck" label="Deck name" onDone={onNamed} className={`${ROW_NAME} flex-1`} />
           : study ? <button type="button" data-deck-row-study={key} onClick={(event) => (chime('riffle'), heroOpen(heroAround(event, '[data-deck-row]'), study))} className="line-clamp-2 min-w-0 cursor-pointer rounded-[4px] px-1 text-left text-foreground outline-none hyphens-auto [overflow-wrap:break-word]">{name}</button>
           : <span className="line-clamp-2 min-w-0 px-1 text-muted-foreground hyphens-auto [overflow-wrap:break-word]">{name}</span>}
       </span>
-      <span className={`flex items-center justify-end gap-1.5 tabular-nums ${due > 0 ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}>{due > 0 && <span aria-hidden className="size-1.5 rounded-full shrink-0 bg-primary" />}{due < 0 ? '–' : num(due)}</span>
-      <span className={`text-right tabular-nums ${fresh > 0 ? 'text-foreground' : 'text-muted-foreground'}`}>{fresh < 0 ? '–' : num(fresh)}</span>
+      <span className={`flex items-center justify-end gap-1.5 tabular-nums ${due > 0 ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}>{due > 0 && <span aria-hidden className="size-1.5 rounded-full shrink-0 bg-primary" />}{num(due)}</span>
+      <span className={`text-right tabular-nums ${fresh > 0 ? 'text-foreground' : 'text-muted-foreground'}`}>{num(fresh)}</span>
       <span className="text-right text-muted-foreground tabular-nums">{num(all)}</span>
       {/* Its menu, or the same room kept empty (a shared deck's topic has none), so the numbers line up. */}
       <span className="flex justify-end">{target && <MenuDots />}</span>
@@ -458,25 +480,25 @@ function DeckList({ own, shelves, onStudy, place = {}, menu, fresh = null, renam
         const inside = own.filter((one) => one.tag.startsWith(`${deck.tag}-`))
         return (
           <div key={deck.tag}>
-            {row(deck.tag, deckName(deck), deckName(deck), deck.due, deck.fresh, deck.cards, inside.filter((one) => one.depth === 1).length, deck.cards ? () => onStudy(deck.tag) : null, { own: deck })}
-            {inside.length > 0 && !shut.has(deck.tag) && (
+            {row(deck.tag, 0, deckName(deck), deck.due, deck.fresh, deck.cards, inside.filter((one) => one.depth === 1).length, deck.cards ? () => onStudy(deck.tag) : null, { own: deck })}
+            {inside.length > 0 && isOpen(deck.tag, 0) && (
               <div className={NEST}>
-                <Tree nodes={treeOf(inside, (one) => one.depth)} here={-1} className={TWIGS} open={(node) => !shut.has(node.item.tag)}
-                  row={({ item: one, kids }) => row(one.tag, sayDeck(one.label), deckTitle(one.tag, own.map((deck) => deck.tag)), one.due, one.fresh, one.cards, kids.length, one.cards ? () => onStudy(one.tag) : null, { own: one })} />
+                <Tree nodes={treeOf(inside, (one) => one.depth)} here={-1} className={TWIGS} open={(node) => isOpen(node.item.tag, node.item.depth)}
+                  row={({ item: one, kids }) => row(one.tag, one.depth, sayDeck(one.label), one.due, one.fresh, one.cards, kids.length, one.cards ? () => onStudy(one.tag) : null, { own: one })} />
               </div>
             )}
           </div>
         )
       })}
       {shelves.map((shelf) => {
-        const topics = shelf.topics.length > 1 ? [...shelf.topics].sort((a, b) => a.deck.localeCompare(b.deck)) : []
+        const tree = treeOf(topicTree(shelf), topicDepth)
         return (
           <div key={shelf.name}>
-            {row(shelf.name, shelf.name, shelf.name, shelf.due, shelf.fresh, shelf.cards, topics.length ? treeOf(topics, (topic) => topic.deck.split('::').length).length : 0, shelf.held < shelf.cards ? () => onStudy(deckTag(shelf.name)) : null, { shelf })}
-            {topics.length > 0 && !shut.has(shelf.name) && (
+            {row(shelf.name, 0, shelf.name, shelf.due, shelf.fresh, shelf.cards, tree.length, shelf.held < shelf.cards ? () => onStudy(deckTag(shelf.name)) : null, { shelf })}
+            {tree.length > 0 && isOpen(shelf.name, 0) && (
               <div className={NEST}>
-                <Tree nodes={treeOf(topics, (topic) => topic.deck.split('::').length)} here={-1} className={TWIGS} open={(node) => !shut.has(node.item.deck)}
-                  row={({ item: topic, kids }) => row(topic.deck, topic.label, topic.deck, -1, -1, topic.cards, kids.length, topic.held < topic.cards ? () => onStudy(deckTag(topic.deck)) : null)} />
+                <Tree nodes={tree} here={-1} className={TWIGS} open={(node) => isOpen(node.item.deck, topicDepth(node.item))}
+                  row={({ item: topic, kids }) => row(topic.deck, topicDepth(topic), topicName(topic), topic.due, topic.fresh, topic.cards, kids.length, topic.held < topic.cards ? () => onStudy(deckTag(topic.deck)) : null)} />
               </div>
             )}
           </div>

@@ -610,13 +610,20 @@ try {
     await go('review')
     await tab('All cards'); await wait(800)
     await meter()
-    const drawn = await until(() => tab('Decks'), `() => document.querySelectorAll('[data-deck-row^="${TOP}::"]').length >= ${deck.deckNames.length}`, 20000)
+    // The top two levels stand open (AnKingMed, Step1), so the subjects show, each folded over its topics: a tree a
+    // person can read, never 411 rows at once.
+    const subjectKey = `${TOP}::Step1::Cardio`
+    const drawn = await until(() => tab('Decks'), `() => !!document.querySelector('[data-deck-row="${subjectKey}"]')`, 20000)
     const drawFrames = await meterStop()
-    TIMES('Decks: every deck row drawn', drawn, 1000)
+    TIMES('Decks: drawn, top two levels open', drawn, 1000)
     TIMES('Decks: longest frame gap while drawing', drawFrames.max, 200)
     const rows = await inPage((top) => document.querySelectorAll(`[data-deck-row^="${top}::"]`).length, TOP)
-    await verify(`a med student with 411 decks opens Decks and sees every one within a second (${drawn} ms, ${rows} rows)`, drawn >= 0 && drawn < 1000, `${rows} rows`)
+    const topicShut = await inPage((key) => !document.querySelector(`[data-deck-row="${CSS.escape(key)}"]`), `${subjectKey}::Pharmacology`)
+    await verify(`a med student with 411 decks opens Decks within a second on its subjects, their topics folded (${drawn} ms, ${rows} rows)`, drawn >= 0 && drawn < 1000 && topicShut && rows > 2 && rows < deck.deckNames.length, `${rows} rows, topics folded ${topicShut}`)
     await shot('decks')
+    // A subject unfolded to its topics, at once.
+    const opened3 = await until(() => inPage((key) => document.querySelector(`[data-deck-fold-kids="${CSS.escape(key)}"]`)?.click(), subjectKey), `() => !!document.querySelector('[data-deck-row="${subjectKey}::Pharmacology"]')`, 5000)
+    TIMES('Decks: a subject unfolded to its topics', opened3, 300)
     // The tree: Step1 and Step1 › Cardio are decks of their own, each counting the cards of every deck inside it.
     const top = await deckRow(TOP)
     const step = await deckRow(`${TOP}::Step1`)
@@ -629,17 +636,24 @@ try {
     await verify('Step1 and Step1 › Cardio each have a row of their own, as in Anki', !!step && !!subject, JSON.stringify({ step, subject }))
     await verify(`Step1 › Cardio counts the ${fmt(cardioWant)} cards of its 16 topics (said ${subject?.cards}, the topics add to ${sum})`, !!subject && subject.cards === sum && sum === cardioWant, JSON.stringify({ subject, sum, cardioWant }))
     await verify('a deep deck sits further in than its parent, drawn as a tree', !!leaf && !!subject && leaf.left > subject.left + 4, JSON.stringify({ leaf, subject }))
+    // Due and Not studied are numbers on every row of the imported deck, its parents adding up their decks, never "–".
+    const counted = [step, subject, leaf].every((one) => one && Number.isFinite(one.due) && Number.isFinite(one.fresh))
+    const kidsDue = kids.reduce((n, one) => n + (one?.due ?? 0), 0)
+    await verify(`Step1, Step1 › Cardio and a topic each say how many are due and not studied (Cardio ${subject?.due} due, its topics ${kidsDue})`, counted && subject?.due === kidsDue, JSON.stringify({ step, subject, leaf }))
     const fold = await inPage((top) => !!document.querySelector(`[data-deck-fold-kids="${CSS.escape(top)}"]`), TOP)
     await verify('the deck has a fold chevron for the decks inside it', fold)
     if (fold) {
+      const shown = await inPage((top) => document.querySelectorAll(`[data-deck-row^="${top}::"]`).length, TOP)
       const folded = await until(() => inPage((top) => document.querySelector(`[data-deck-fold-kids="${CSS.escape(top)}"]`)?.click(), TOP), `() => document.querySelectorAll('[data-deck-row^="${TOP}::"]').length === 0`, 5000)
       TIMES('Decks: fold 411 decks away', folded, 300)
-      const unfolded = await until(() => inPage((top) => document.querySelector(`[data-deck-fold-kids="${CSS.escape(top)}"]`)?.click(), TOP), `() => document.querySelectorAll('[data-deck-row^="${TOP}::"]').length >= ${deck.deckNames.length}`, 5000)
+      const unfolded = await until(() => inPage((top) => document.querySelector(`[data-deck-fold-kids="${CSS.escape(top)}"]`)?.click(), TOP), `() => document.querySelectorAll('[data-deck-row^="${TOP}::"]').length >= ${shown}`, 5000)
       TIMES('Decks: unfold them again', unfolded, 300)
       await verify(`folding and unfolding the 411 decks answers within 300 ms (${folded}, ${unfolded} ms)`, folded >= 0 && folded < 300 && unfolded >= 0 && unfolded < 300)
     }
     // A deep deck opened: its first card.
     const deepKey = `${TOP}::Step2::Renal::Pharmacology`
+    // Its subject unfolded first, as a person reaches it (Step2 stands open; Renal is folded over its topics).
+    await inPage((key) => document.querySelector(`[data-deck-row="${CSS.escape(key)}"]`) || document.querySelector(`[data-deck-fold-kids="${CSS.escape(key.split('::').slice(0, -1).join('::'))}"]`)?.click(), deepKey)
     await inPage((key) => document.querySelector(`[data-deck-row="${CSS.escape(key)}"]`)?.scrollIntoView({ block: 'center' }), deepKey)
     await wait(400)
     await meter()
