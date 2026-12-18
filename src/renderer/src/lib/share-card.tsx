@@ -678,6 +678,8 @@ function CardSheet({ quote: asked, onClose }: { quote: CardQuote; onClose: () =>
   const [made, setMade] = useState<Partial<Record<Shape, Made>>>({})
   const taken = size === 'note' || !!asked.page
   const whole = taken ? made[size] ?? null : null
+  // The made picture now on the canvas (drawing it in is a step of its own, after it is made).
+  const [painted, setPainted] = useState<Made | null>(null)
   useEffect(() => {
     if (!taken || made[size]) return
     const make = size === 'note' ? (page ? () => wholeNote(page) : null) : asked.page ? () => asked.page!(size) : null
@@ -706,6 +708,7 @@ function CardSheet({ quote: asked, onClose }: { quote: CardQuote; onClose: () =>
         ;[into.width, into.height] = [drawn.width, drawn.height]
         into.getContext('2d')?.drawImage(drawn, 0, 0)
         drawn.close()
+        setPainted(whole)
       })
       return
     }
@@ -732,7 +735,9 @@ function CardSheet({ quote: asked, onClose }: { quote: CardQuote; onClose: () =>
   const named = quote.title?.trim() || (quote.who && quote.who !== UNATTRIBUTED ? quote.who : quote.words)
   const name = pictureName(named.slice(0, 50), size === 'note' ? 'Note' : SIZES[size].label)
   const drawn = taken && typeof whole === 'object' && whole ? whole : null
-  const ready = taken ? !!drawn : !!art || size !== 'spread'
+  // Ready once it is on the canvas, not once it is made: made but not yet drawn, the preview faded in as a blank 300px
+  // canvas and “Copy” was live (18 Dec, the digests walk under load).
+  const ready = taken ? !!drawn && painted === drawn : !!art || size !== 'spread'
   // The whole note goes out as it was drawn, never drawn again from the preview.
   const png = (): Promise<Uint8Array> => (drawn ? Promise.resolve(drawn.png) : pngOf(canvas.current!))
   const copy = async (): Promise<void> => {
