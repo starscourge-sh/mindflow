@@ -2417,14 +2417,19 @@ export function SmoothScroll({ children, wide = false, fit = false, beside }: { 
  * Where the last thing a scrolling box shows really ends: down the child that
  * reaches lowest, until a line of words, a box that clips or scrolls itself,
  * or a list given its full height (a long list draws only the rows in view).
- * Padding and margins below it are air, not content.
+ * Padding and margins below it are air, not content, except a VirtualList's: its padding is the rows it has not drawn.
  */
 function contentEnd(box: HTMLElement): number {
   let el: Element = box
   for (let depth = 0; depth < 60; depth++) {
     if (el !== box) {
       const css = getComputedStyle(el)
-      if (css.overflowY !== 'visible' || (el as HTMLElement).style?.height) break
+      // A VirtualList ends where its last row does, drawn or not: it keeps the room of the rows it has not drawn as its
+      // padding (it has no height of its own since 28 Oct), and read down to its lowest drawn row, its end, and so the
+      // hold, hung on which rows were drawn, while the hold itself changes what is drawn (it puts the box back at its
+      // top). A project whose list just fits had Done, its month and the ↓ come and go every second (the owner's "dev",
+      // 18 Dec); a list held still with its last rows not drawn could never be scrolled to them.
+      if (css.overflowY !== 'visible' || (el as HTMLElement).style?.height || el.hasAttribute('data-vlist')) break
       if ([...el.childNodes].some((node) => node.nodeType === 3 && node.textContent?.trim())) {
         return el.getBoundingClientRect().bottom - parseFloat(css.paddingBottom) - parseFloat(css.borderBottomWidth)
       }

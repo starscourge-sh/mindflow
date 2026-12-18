@@ -652,6 +652,57 @@ try {
     setTimeout(() => (clearInterval(tick), watch.disconnect(), done({ changes, gone: seen.filter((one) => !one).length })), 2000)
   }))
   check('a project with Maybe and Done, standing still for 2 s: the list draws nothing again and Done stays put', still.changes === 0 && still.gone === 0, JSON.stringify(still))
+  // The same list where it only just fits the window, its end half a row above the foot and then half a row below it
+  // (the owner's "dev" just fit, and blinked). The page decides it fits from where its last row ends: read down to the
+  // last row drawn, a list whose end was not drawn was held still, its Done out of reach, then let scroll as Done was
+  // drawn, then held again. Standing still 2 s at each size: the page is held or scrolls, never both by turns; nothing in
+  // the list is drawn again; Done never goes; and held still, the whole list (rows not drawn included) ends above the foot.
+  const edge = async () => h.evaluate(() => {
+    const list = document.querySelector('[data-task-list]')
+    const box = list?.closest('[data-page-scroll]')
+    const vlist = list?.querySelector('[data-vlist]')
+    if (!box || !vlist) return null
+    // Where rows can be seen in the page's box: not under what floats on its foot (ui.tsx shownHeight).
+    const rect = box.getBoundingClientRect()
+    const root = document.documentElement
+    const rem = parseFloat(getComputedStyle(root).fontSize) || 16
+    const keep = root.matches('[data-new-float], [data-collect-on]') ? parseFloat(getComputedStyle(root).getPropertyValue('--mf-new-room')) || 3.5 * rem : 2.5 * rem
+    let foot = rect.bottom - keep
+    for (const float of document.querySelectorAll('[data-float-switch]')) {
+      const over = float.getBoundingClientRect()
+      if (over.height && over.top < rect.bottom && over.bottom > rect.top && over.left < rect.right && over.right > rect.left) foot = Math.min(foot, over.top - 8)
+    }
+    const row = list.querySelector('[data-task-row]')?.getBoundingClientRect().height ?? 48
+    // The list's end as the page has it at the top: its padding is the rows it has not drawn.
+    return { end: vlist.getBoundingClientRect().bottom + box.scrollTop, foot, row, held: box.style.overflowY === 'hidden' }
+  })
+  const near = []
+  const at = await edge()
+  for (const by of [0.5, -0.5]) {
+    if (!at) break
+    // The window made taller or shorter by what puts the list's end `by` rows above the foot.
+    const tall = Math.round(Math.min(1400, Math.max(560, 900 + (at.end - at.foot) + by * at.row)))
+    await s.size(1300, tall); await h.waitForTimeout(1500)
+    const stood = await h.evaluate(() => new Promise((done) => {
+      const list = document.querySelector('[data-task-list]')
+      const box = list?.closest('[data-page-scroll]')
+      let changes = 0
+      let flips = 0
+      let held = box?.style.overflowY === 'hidden'
+      const seen = []
+      const watch = new MutationObserver((all) => (changes += all.length))
+      if (list) watch.observe(list, { childList: true, subtree: true })
+      const turned = new MutationObserver(() => { const now = box.style.overflowY === 'hidden'; if (now !== held) (flips += 1, held = now) })
+      if (box) turned.observe(box, { attributes: true, attributeFilter: ['style'] })
+      const tick = setInterval(() => seen.push(!!document.querySelector('[data-done-fold]')?.getBoundingClientRect().height), 100)
+      setTimeout(() => (clearInterval(tick), watch.disconnect(), turned.disconnect(), done({ changes, flips, gone: seen.filter((one) => !one).length })), 2000)
+    }))
+    const now = await edge()
+    near.push({ by, tall, ...stood, held: now?.held, end: now && Math.round(now.end), foot: now && Math.round(now.foot) })
+  }
+  await s.size(1300, 900); await h.waitForTimeout(900)
+  check('a project list ending within a row of the window\'s foot, standing still 2 s: held still or scrolling, never by turns; nothing drawn again; Done stays; held, its whole list ends above the foot',
+    near.length === 2 && near.every((one) => one.flips === 0 && one.changes === 0 && one.gone === 0 && (!one.held || one.end <= one.foot + 1)), JSON.stringify(near))
   // One Maybe count: the project's own line ("N in Maybe") counts what the list's "Maybe N" heading does, a subtask under
   // its task in neither (the owner, 18 Dec: "12 in Maybe" over "Maybe 8").
   const mars = (await s.v('projects')).find((one) => one.name === 'Mars base')
