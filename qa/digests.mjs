@@ -942,10 +942,13 @@ try {
         const [left, right] = edge(cw, (x) => lit(x, ch >> 1)), [top, foot] = edge(ch, (y) => lit(cw >> 1, y))
         return { drawn: cw, page: 2 * (w + 2 * Math.round(w * 0.07)), island: !!document.querySelector('[data-share-card] [data-card-shapes]')?.closest('section'), margins: { left, right, top, foot } }
       })
+      // Shot once the preview has faded fully in and “Copy” is live: taken in its 200 ms fade, it read as a washed-out mat.
+      await h.waitForFunction(() => getComputedStyle(document.querySelector('[data-share-card] [data-card-canvas]')).opacity === '1' && !document.querySelector('[data-share-card] button[disabled]'), null, { timeout: 3000 }).catch(() => {})
       await shot(`${period}-share-spread`, h.locator('[data-share-card] [role=dialog]'))
       await h.locator('[data-card-shapes] [data-chip="story"]').click().catch(() => {})
       await h.waitForFunction(() => { const one = document.querySelector('[data-share-card] [data-card-canvas][data-card-ready]'); return !!one && one.height > one.width }, null, { timeout: 15000 }).catch(() => {})
       const story = await h.evaluate(() => { const one = document.querySelector('[data-share-card] [data-card-canvas]'); return one ? +(one.width / one.height).toFixed(3) : null })
+      await h.waitForFunction(() => getComputedStyle(document.querySelector('[data-share-card] [data-card-canvas]')).opacity === '1' && !document.querySelector('[data-share-card] button[disabled]'), null, { timeout: 3000 }).catch(() => {})
       await shot(`${period}-share-story`, h.locator('[data-share-card] [role=dialog]'))
       check(`${said}: “Share…” shows the page itself in the middle of its mat, a story the same page laid out tall, the shape picked in an island`, !!spread && Math.abs(spread.drawn - spread.page) <= 4 && spread.island && Math.abs(spread.margins.left - spread.margins.right) <= 6 && Math.abs(spread.margins.top - spread.margins.foot) <= 6 && !!story && Math.abs(story - 1080 / 1920) < 0.02, JSON.stringify({ spread, story }))
       await h.keyboard.press('Escape'); await wait(700)

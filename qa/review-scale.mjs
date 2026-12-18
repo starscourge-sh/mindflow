@@ -227,7 +227,18 @@ const num = (text) => Number(String(text ?? '').replace(/[^\d]/g, '') || NaN)
 const fmt = (n) => n.toLocaleString('en-GB')
 
 const c = await sandbox({ width: 1300, height: 860 })
-const { h, go } = c
+const { h, go, send } = c
+/**
+ * Home, timed: sandbox-lib's go('home') gives a page 5 seconds, then says "never came; on show instead: home", since
+ * Home is in the page from the first frame but out of sight until every one of its reads is in (page-swap.tsx). Here
+ * the wait is how long it really took, up to 15 s, read on every frame.
+ */
+const toHome = async (step) => {
+  const ms = await until(() => send('view', 'home'), () => [...document.querySelectorAll('[data-page="home"]')].some((one) => one.checkVisibility({ visibilityProperty: true })), 15000)
+  TIMES(`Home on show, ${step}`, ms, 1000)
+  await wait(400)
+  return ms
+}
 const wait = (ms) => h.waitForTimeout(ms)
 const shot = async (name) => { if (SHOTS) await h.screenshot({ path: join(SHOTS, `review-scale-${PART}-${name}.png`) }).catch(() => {}) }
 /** A check that takes a picture when it fails. */
@@ -261,7 +272,24 @@ await h.evaluate(() => {
       void loop()
       this.ping = p
     },
-    unping() { const p = this.ping; if (!p) return { max: 0, n: 0 }; p.on = false; return { max: Math.round(p.max), n: p.n } }
+    unping() { const p = this.ping; if (!p) return { max: 0, n: 0 }; p.on = false; return { max: Math.round(p.max), n: p.n } },
+    // Where a press's time goes: when each key reached the page (it comes through main, so main busy holds it), and
+    // the page's own long tasks (its work holding the next frame).
+    keys: [],
+    tasks: [],
+    watch() {
+      if (this.watching) return
+      this.watching = true
+      window.addEventListener('keydown', (event) => this.keys.push({ key: event.key, at: performance.now() }), true)
+      try { new PerformanceObserver((list) => { for (const one of list.getEntries()) this.tasks.push({ at: one.startTime, ms: one.duration }) }).observe({ type: 'longtask', buffered: false }) } catch {}
+    },
+    /** Since t0: how long the key took to reach the page, and the page's longest task. */
+    since(key) {
+      const t0 = this.t0
+      const came = this.keys.find((one) => one.at >= t0 && one.key === key)
+      const tasks = this.tasks.filter((one) => one.at + one.ms >= t0)
+      return { key: came ? Math.round(came.at - t0) : -1, task: Math.round(Math.max(0, ...tasks.map((one) => one.ms))), tasks: tasks.length }
+    }
   }
 })
 const meter = () => h.evaluate(() => window.__rs.meter())
@@ -377,7 +405,7 @@ try {
 
   if (PART === 'import' || LANG) {
     // ---- Review from the sidebar: the decks drawn, then the cards
-    await go('home')
+    await toHome('after the import')
     await meter()
     const side = h.locator('aside').locator('button, [role="button"], a, [data-row]', { hasText: /^Review/ }).first()
     const fromSide = await until(async () => { if (await side.count()) await side.click(); else await go('review') },
@@ -413,12 +441,15 @@ try {
     await verify(`scrolling the first ${fmt(await inPage(() => document.querySelectorAll('[data-card-list] [data-pick]').length))} cards fast never stalls over 200 ms (${firstFling.max} ms over ${firstFling.frames} frames)`, firstFling.max >= 0 && firstFling.max < 200, JSON.stringify(firstFling))
     const presses = []
     for (let i = 0; i < (LANG ? 3 : 6); i++) {
-      // The list is drawn near the screen, in runs of 24 (card-shelves.tsx Windowed): the press counts once the first
-      // new run is drawn under the old end, where the person is looking.
+      // The list is drawn near the screen, in runs of 24 (card-shelves.tsx Windowed): the press counts once more cards
+      // are drawn from the run the old end was in onward, where the person is looking. (The old end's run fills up
+      // first: waiting for the next run alone missed every press whose new cards all fell into it.)
       const runs = await inPage(() => document.querySelectorAll('[data-card-list] [data-card-run]').length)
       const rows = runs * 24
+      const tail = `() => [...document.querySelectorAll('[data-card-list] [data-card-run]')].slice(${Math.max(0, runs - 1)}).reduce((n, run) => n + run.querySelectorAll('[data-pick]').length, 0)`
+      const drawnBefore = await inPage(`(${tail})()`)
       if (!(await inPage(() => !!document.querySelector('[data-card-more]')))) break
-      const ms = await until(() => inPage(() => document.querySelector('[data-card-more]')?.click()), `() => document.querySelectorAll('[data-card-list] [data-card-run]')[${runs}]?.dataset.cardRun === 'drawn'`, 10000)
+      const ms = await until(() => inPage(() => document.querySelector('[data-card-more]')?.click()), `() => (${tail})() > ${drawnBefore}`, 10000)
       presses.push(ms)
       TIMES(`All cards: "Show more" press ${i + 1} (${rows} rows on show)`, ms, 300)
       const again = await fling(true)
@@ -601,8 +632,9 @@ try {
     TIMES('"Flip through" opened', flowMs, 300)
     const steps = []
     for (let i = 0; i < 10; i++) {
-      const was = await inPage(() => document.querySelector('[data-card-flowing]')?.textContent.slice(0, 200))
-      steps.push(await until(() => h.keyboard.press('ArrowRight'), `() => document.querySelector('[data-card-flowing]')?.textContent.slice(0, 200) !== ${JSON.stringify(was)}`, 3000))
+      // The card in the middle: the row's own words start with the first card for the first three steps.
+      const was = await inPage(() => document.querySelector('[data-card-flowing] [data-flip-at="0"]')?.textContent.slice(0, 200))
+      steps.push(await until(() => h.keyboard.press('ArrowRight'), `() => (document.querySelector('[data-card-flowing] [data-flip-at="0"]')?.textContent.slice(0, 200) ?? ${JSON.stringify(was)}) !== ${JSON.stringify(was)}`, 3000))
     }
     const flowFrames = await meterStop()
     TIMES('"Flip through": slowest → step', Math.max(...steps), 150)
@@ -702,6 +734,8 @@ try {
     await verify(`"Study now" shows the first card within a second (${first} ms)`, first >= 0 && first < 1000, await asked())
     await shot('study-first')
     const turns = []
+    const turnWhere = []
+    await inPage(() => window.__rs.watch())
     const nexts = []
     const seen = new Set()
     let answered = 0
@@ -714,6 +748,10 @@ try {
       const turn = await until(() => h.keyboard.press('Space'), () => !!document.querySelector('[data-grades]'), 4000)
       if (turn < 0) { console.log(`  (card ${i + 1}: Space showed no grades: "${q.slice(0, 60)}")`); await shot(`study-stuck-${i + 1}`); break }
       turns.push(turn)
+      // Where the turn's time went: Space reaching the page late is main busy; a long task is the page's own work.
+      const where = await inPage(() => window.__rs.since(' '))
+      if (turn >= 150) console.log(`  (card ${i + 1}: Space to the answer ${turn} ms: the key reached the page after ${where.key} ms; the page's longest task ${where.task} ms of ${where.tasks})`)
+      turnWhere.push(where)
       const grade = i % 9 === 4 ? '1' : i % 11 === 7 ? '2' : i % 13 === 3 ? '4' : '3'
       if (grade === '1') missed += 1
       const nextCard = `() => !document.querySelector('[data-grades]') && (document.querySelector('[data-review-sheet] h2')?.textContent.trim() ?? '') !== ${JSON.stringify(q)} && (document.querySelector('[data-review-sheet] h2')?.textContent.trim().length ?? 0) > 3`
@@ -733,6 +771,8 @@ try {
     const slowest = Math.max(...nexts, -1)
     const median = [...nexts].sort((a, b) => a - b)[Math.floor(nexts.length / 2)] ?? -1
     TIMES(`Study: Space to the answer, slowest of ${turns.length}`, Math.max(...turns, -1), 150)
+    TIMES('Study: Space reaching the page, slowest (main busy)', Math.max(...turnWhere.map((one) => one.key), -1))
+    TIMES('Study: the page\'s longest task during a turn', Math.max(...turnWhere.map((one) => one.task), -1))
     TIMES(`Study: grade to the next card, median of ${nexts.length}`, median, 150)
     TIMES(`Study: grade to the next card, slowest of ${nexts.length}`, slowest, 150)
     TIMES('Study: longest frame gap over the session', studyFrames.max, 200)
@@ -740,7 +780,7 @@ try {
       answered === n && turns.every((one) => one < 150) && nexts.every((one) => one < 150), JSON.stringify({ answered, turns: turns.slice(0, 10), nexts }))
     await shot('study-mid')
     // Left mid-session for Home, then back: Study now goes on with a card not yet answered.
-    await go('home')
+    await toHome('mid-session')
     await go('review')
     const back = await until(() => inPage(() => document.querySelector('[data-study-now]')?.click()), () => (document.querySelector('[data-review-sheet] h2')?.textContent.trim().length ?? 0) > 3, 10000)
     TIMES('Study: back from Home to a card', back, 1000)
