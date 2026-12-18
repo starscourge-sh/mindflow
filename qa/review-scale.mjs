@@ -284,30 +284,33 @@ await h.evaluate(() => {
       try { new PerformanceObserver((list) => { for (const one of list.getEntries()) this.tasks.push({ at: one.startTime, ms: one.duration }) }).observe({ type: 'longtask', buffered: false }) } catch {}
       // Frames that took long, drawing included (a long task counts only the script): style, layout and paint too.
       try { new PerformanceObserver((list) => { for (const one of list.getEntries()) this.longFrames.push({ at: one.startTime, ms: one.duration, render: one.renderStart ? one.startTime + one.duration - one.renderStart : 0 }) }).observe({ type: 'long-animation-frame', buffered: false }) } catch {}
-      // When the grades went into the page, seen from inside it (not through Playwright), and the frame after that.
+      // When what the press waits for came into the page, seen from inside it (not through Playwright), and the frame
+      // after that: `expect` names it before the press.
       new MutationObserver(() => {
-        const on = !!document.querySelector('[data-grades]')
-        if (on && !this.gradesOn) {
-          const at = performance.now()
-          this.grades.push({ at })
-          requestAnimationFrame(() => requestAnimationFrame(() => { this.grades.at(-1).painted = performance.now() }))
-        }
-        this.gradesOn = on
-      }).observe(document.body, { childList: true, subtree: true })
+        const want = this.want
+        if (!want || want.at) return
+        let ok = false
+        try { ok = want.cond() } catch {}
+        if (!ok) return
+        want.at = performance.now()
+        requestAnimationFrame(() => requestAnimationFrame(() => { want.painted = performance.now() }))
+      }).observe(document.body, { childList: true, subtree: true, characterData: true })
     },
     longFrames: [],
-    grades: [],
-    gradesOn: false,
+    want: null,
+    /** What the next press waits for, as a function's source: watched for inside the page from now. */
+    expect(cond) { this.want = { cond: (0, eval)(`(${cond})`), at: 0, painted: 0 } },
     /** Since t0: how long the key took to reach the page, and the page's longest task. */
     since(key) {
       const t0 = this.t0
       const came = this.keys.find((one) => one.at >= t0 && one.key === key)
       const tasks = this.tasks.filter((one) => one.at + one.ms >= t0)
-      const shown = this.grades.find((one) => one.at >= t0)
+      const shown = this.want?.at ? this.want : null
       const frames = this.longFrames.filter((one) => one.at + one.ms >= t0)
       return { key: came ? Math.round(came.at - t0) : -1, task: Math.round(Math.max(0, ...tasks.map((one) => one.ms))), tasks: tasks.length,
         inPage: shown && came ? Math.round(shown.at - came.at) : -1, painted: shown?.painted && came ? Math.round(shown.painted - came.at) : -1,
-        frame: Math.round(Math.max(0, ...frames.map((one) => one.ms))), render: Math.round(Math.max(0, ...frames.map((one) => one.render))) }
+        frame: Math.round(Math.max(0, ...frames.map((one) => one.ms))), render: Math.round(Math.max(0, ...frames.map((one) => one.render))),
+        sheets: document.querySelectorAll('[data-review-sheet]').length }
     }
   }
 })
@@ -424,6 +427,7 @@ try {
 
   if (PART === 'import' || LANG) {
     // ---- Review from the sidebar: the decks drawn, then the cards
+    const afterImport = await c.electron.evaluate(() => Date.now())
     await toHome('after the import')
     await meter()
     const side = h.locator('aside').locator('button, [role="button"], a, [data-row]', { hasText: /^Review/ }).first()
@@ -432,6 +436,10 @@ try {
     const opening = await meterStop()
     TIMES('Review from the sidebar to its decks drawn', fromSide, 1000)
     TIMES('Review opening: longest frame gap', opening.max, 200)
+    // What held main while Home and then Review were waited for: each read they ask goes through it.
+    for (const one of await c.electron.evaluate((since) => globalThis.mainStalls?.().slow.filter((one) => one.at >= since && one.ms >= 100) ?? [], afterImport)) console.log(`  (after the import, main held its thread ${one.ms} ms: ${one.name})`)
+    // And the asks answered late (waiting on the reading thread or a file, main free meanwhile), slowest this run.
+    for (const one of await c.electron.evaluate(() => (globalThis.mainStalls?.().rows ?? []).filter((one) => one.waited >= 500).sort((a, b) => b.waited - a.waited).slice(0, 12))) console.log(`  (an ask answered after ${one.waited} ms at worst this run: ${one.name}, ${one.calls} calls)`)
     await verify(`${who} opens Review from the sidebar and sees the decks within a second (${fromSide} ms)`, fromSide > 0 && fromSide < 1000, fromSide)
     await shot('review-decks')
     const shelf = await deckRow(LANG ? 'Japanese 1.5k' : TOP)
@@ -764,7 +772,9 @@ try {
     const turnWhere = []
     await inPage(() => window.__rs.watch())
     const nexts = []
+    const nextIn = []
     const seen = new Set()
+    const stallsBefore = await c.electron.evaluate(() => Date.now())
     let answered = 0
     let missed = 0
     await meter()
@@ -772,7 +782,9 @@ try {
       await inPage(() => document.activeElement?.blur())
       const q = await asked()
       seen.add(q)
-      const turn = await until(() => h.keyboard.press('Space'), () => !!document.querySelector('[data-grades]'), 4000)
+      const graded = () => !!document.querySelector('[data-grades]')
+      await inPage((cond) => window.__rs.expect(cond), graded.toString())
+      const turn = await until(() => h.keyboard.press('Space'), graded, 4000)
       if (turn < 0) { console.log(`  (card ${i + 1}: Space showed no grades: "${q.slice(0, 60)}")`); await shot(`study-stuck-${i + 1}`); break }
       turns.push(turn)
       // Where the turn's time went: Space reaching the page late is main busy; a long task is the page's own work.
@@ -782,7 +794,11 @@ try {
       const grade = i % 9 === 4 ? '1' : i % 11 === 7 ? '2' : i % 13 === 3 ? '4' : '3'
       if (grade === '1') missed += 1
       const nextCard = `() => !document.querySelector('[data-grades]') && (document.querySelector('[data-review-sheet] h2')?.textContent.trim() ?? '') !== ${JSON.stringify(q)} && (document.querySelector('[data-review-sheet] h2')?.textContent.trim().length ?? 0) > 3`
+      await inPage((cond) => window.__rs.expect(cond), nextCard)
       const next = await until(() => h.keyboard.press(grade), nextCard, 4000)
+      const nextWhere = await inPage((key) => window.__rs.since(key), grade)
+      nextIn.push(nextWhere)
+      if (next >= 150) console.log(`  (card ${i + 1}: grade to the next card ${next} ms: the key reached the page after ${nextWhere.key} ms; the next card was in the page ${nextWhere.inPage} ms after the key and painted by ${nextWhere.painted} ms; the page's longest task ${nextWhere.task} ms, longest frame ${nextWhere.frame} ms; ${nextWhere.sheets} cards in the page)`)
       answered += 1
       if (next < 0) {
         // A leech missed again asks what to do with it (split or pause): the person puts that away with Esc and goes on.
@@ -802,11 +818,24 @@ try {
     TIMES('Study: the page\'s longest task during a turn', Math.max(...turnWhere.map((one) => one.task), -1))
     TIMES('Study: Space to the grades in the page, seen inside it, slowest', Math.max(...turnWhere.map((one) => one.inPage), -1))
     TIMES('Study: Space to the grades painted, seen inside it, slowest', Math.max(...turnWhere.map((one) => one.painted), -1))
-    TIMES(`Study: grade to the next card, median of ${nexts.length}`, median, 150)
-    TIMES(`Study: grade to the next card, slowest of ${nexts.length}`, slowest, 150)
+    TIMES(`Study: grade to the next card, median of ${nexts.length} (Playwright's round trip)`, median)
+    TIMES(`Study: grade to the next card, slowest of ${nexts.length} (Playwright's round trip)`, slowest)
+    const nextPainted = nextIn.map((one) => one.painted)
+    const nextMedian = [...nextPainted].sort((a, b) => a - b)[Math.floor(nextPainted.length / 2)] ?? -1
+    TIMES('Study: grade key to the next card painted, seen inside it, median', nextMedian, 150)
+    TIMES('Study: grade key to the next card painted, seen inside it, slowest', Math.max(...nextPainted, -1), 150)
     TIMES('Study: longest frame gap over the session', studyFrames.max, 200)
-    await verify(`${who} answers ${n} cards on the keys: every answer shows and every next card comes within 150 ms (answer ${Math.max(...turns, -1)} ms, next ${slowest} ms, median ${median} ms)`,
-      answered === n && turns.every((one) => one < 150) && nexts.every((one) => one < 150), JSON.stringify({ answered, turns: turns.slice(0, 10), nexts }))
+    // Judged as the person sees it: from the key reaching the window to the answer or the next card painted, timed inside
+    // the window. Playwright's own round trip (its key release and its next look) adds 700 ms or more that no person waits.
+    const turnPainted = turnWhere.map((one) => one.painted)
+    await verify(`${who} answers ${n} cards on the keys: every answer and every next card is painted within 150 ms of the key (answer ${Math.max(...turnPainted, -1)} ms, next ${Math.max(...nextPainted, -1)} ms, median ${nextMedian} ms)`,
+      answered === n && turnPainted.every((one) => one >= 0 && one < 150) && nextPainted.every((one) => one >= 0 && one < 150), JSON.stringify({ answered, turns: turnPainted, nexts: nextPainted }))
+    // A key comes through main: main busy holds every press, so a person feels it however fast the window is.
+    const late = [...turnWhere, ...nextIn].map((one) => one.key)
+    const stalls = (await c.electron.evaluate((since) => globalThis.mainStalls?.().slow.filter((one) => one.at >= since && one.ms >= 200) ?? [], stallsBefore))
+    for (const one of stalls) console.log(`  (main held its thread ${one.ms} ms: ${one.name})`)
+    await verify(`every key of the session reaches the window within 100 ms (slowest ${Math.max(...late, -1)} ms; main held its thread 200 ms or more ${stalls.length} times${stalls.length ? `: ${[...new Set(stalls.map((one) => one.name))].join(', ')}` : ''})`,
+      late.every((one) => one >= 0 && one < 100), JSON.stringify(late))
     await shot('study-mid')
     // Left mid-session for Home, then back: Study now goes on with a card not yet answered.
     await toHome('mid-session')
