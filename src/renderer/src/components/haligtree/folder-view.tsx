@@ -421,7 +421,7 @@ function FolderFront({ folder, part, onLeave }: { folder: Folder; /** The cover 
         </div>
       )}
       {part === 'words' && (
-        <div data-folder-words="" onBlur={(event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && save(true)}
+        <div data-folder-words="" data-vim-esc-out="" onBlur={(event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && save(true)}
           // Esc leaves the words (after Vim's own Esc to Normal): out of the field, and gone if empty.
           onKeyDown={(event) => event.key === 'Escape' && !event.defaultPrevented && (event.currentTarget.querySelector<HTMLElement>('[contenteditable]')?.getAttribute('data-vim-mode') ?? 'normal') === 'normal' && (event.currentTarget.querySelector<HTMLElement>('[contenteditable]')?.blur())} style={{ '--mf-padding': '0.25rem 0' } as React.CSSProperties}>
           <HaligtreeEditor kind="field" defaultContent={doc ?? ''} toolbar={false} autofocus={doc ? false : 'end'} placeholder="A few words about this folder, and links to keep with it"
