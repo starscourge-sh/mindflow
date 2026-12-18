@@ -9,7 +9,7 @@ import { captureEntry, captureMenu, useCaptures, type CaptureMeta } from '../cap
 import { gemMenu, itemEntry, useFolding } from './items-view'
 import { useOwnOrder } from '@/lib/notes'
 import type { Folds, GroupView } from './kept-groups'
-import type { Entry } from './note-list'
+import { matches, type Entry } from './note-list'
 import { manyMenu, usePickMixed } from './pick-mixed'
 import { questionEntry, questionRowMenu } from './questions-view'
 import { copy, type RowItem } from './row-menu'
@@ -124,10 +124,12 @@ export const RoundRowsContext = createContext<RoundRows | null>(null)
 /** In no folder's list that holds pages or gems (a folder's Notes): the folders' rows pick among themselves, as Home's do. */
 export function useOwnRows(on: boolean, walk: (things: RoundRows['things']) => Kept[], writing = false,
   /** Where its keys (Esc, ⌘A, ⌘G) answer: on a row hung in a folder, or anywhere in the list that holds these rows too. */
-  within = '[data-folder-thing]'): RoundRows {
+  within = '[data-folder-thing]',
+  /** Searched: only what matches stands, the folders holding it open on it (FolderRows). */
+  query = ''): RoundRows {
   const { byId, homes, folders, inView } = useKept(on)
   const drawn = useRef<string[]>([])
-  const things = (folder: string): Kept[] => [...byId.values()].filter((one) => homes[one.id] === folder && !one.archivedAt && one.capture?.status !== 'discarded')
+  const things = (folder: string): Kept[] => [...byId.values()].filter((one) => homes[one.id] === folder && !one.archivedAt && one.capture?.status !== 'discarded' && (!query || matches(one.title, query, one.fields)))
     .sort((a, b) => (b.updatedAt ?? b.createdAt).localeCompare(a.updatedAt ?? a.createdAt))
   const shown = on ? walk(things) : []
   const several = usePickMixed(shown.map((one) => ({ type: one.tier, id: one.id, title: one.title, private: one.private, status: one.capture?.status })),
@@ -156,7 +158,7 @@ export function useOwnRows(on: boolean, walk: (things: RoundRows['things']) => K
     return () => window.removeEventListener('keydown', onKey, true)
   }, [writing])
   return {
-    things, drawn, query: '',
+    things, drawn, query,
     picked: (one) => several.picked({ type: one.tier, id: one.id }),
     click: (event, one) => several.click(event, { type: one.tier, id: one.id }),
     entry: (one, open) => keptEntry(one, () => several.menu({ type: one.tier, id: one.id }) ?? noteMenu([one], { open, shown: inView.has(one.id), keep: placeLines([{ type: kindOfKept(one), id: one.id }], homes, folders),

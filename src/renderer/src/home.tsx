@@ -3186,6 +3186,7 @@ export function Home(): React.JSX.Element {
                     {writingAsList && list === 'writing' ? (
                       <PaneContext.Provider value="sidebar">
                         <WritingList pages={keptNotes.filter((one) => !captureHomes[one.id])} lit={noteNow?.id} onOpen={(type, id) => open(type, id)}
+                          made={spaceMenu().slice(0, 2)} room={['separator', ...spaceMenu().slice(2)]}
                           under={<FolderRows side="writing" parent={null} onPlace={(id) => setView({ id: 'folders', folder: id })} onOpenItem={(type, id, folder) => open(type, id, undefined, folder)} lit={noteNow?.id} noteIn={keptFolder} />} />
                       </PaneContext.Provider>
                     ) : writingAsList ? (

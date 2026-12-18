@@ -1,10 +1,14 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Check } from 'lucide-react'
+import { chime } from '@/lib/sound'
+import { useView } from './display'
+import { RowMenu, type RowItem } from './row-menu'
 import { type CaptureMeta } from '../capture-list'
 import { ThingRow, useOpenWalk } from './side-folder-section'
 import { useFullMenu } from './side-menu'
-import { NoteList, type Entry } from './note-list'
+import { ListSearch, NoteList, matches, type Entry } from './note-list'
 import { RoundRowsContext, fromCapture, useOwnRows } from './inside-folders'
-import { showRow, typing } from './ui'
+import { focusField, showRow, typing } from './ui'
 import type { Picking } from '@/lib/pick-range'
 
 /**
@@ -22,15 +26,28 @@ export function WritingPages({ pages, lit, onOpen }: { pages: CaptureMeta[]; lit
  * (`under`), then Writing's loose notes as list rows, a line of their words under each name, newest edited first, the
  * one open lit. A note is the Inbox's own kind since 18 Dec, so these are the notes kept in Writing and in no folder.
  */
-export function WritingList({ pages, lit, onOpen, under }: { pages: CaptureMeta[]; lit?: string; onOpen: (type: string, id: string) => void; under?: React.ReactNode }): React.JSX.Element {
+export function WritingList({ pages, lit, onOpen, under, made = [], room = [] }: {
+  pages: CaptureMeta[]; lit?: string; onOpen: (type: string, id: string) => void; under?: React.ReactNode
+  /** Its menu's "New" lines (a note, a folder), and what the sidebar's own menu adds after the list's. */
+  made?: RowItem[]; room?: RowItem[]
+}): React.JSX.Element {
   const [cursor, setCursor] = useState(-1)
-  const ordered = useMemo(() => [...pages].sort((a, b) => (b.editedAt ?? b.capturedAt).localeCompare(a.editedAt ?? a.capturedAt)), [pages])
+  // Its order, kept as the list's own (Display's sort, as the Gems list in the sidebar keeps its).
+  const [view, setView] = useView('side-writing', { sort: 'edited', group: 'none' })
+  // "Search in Writing", from its menu: a field over the list, the notes in folders searched too.
+  const [searching, setSearching] = useState(false)
+  const [query, setQuery] = useState('')
+  const asked = query.trim()
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => void (searching && focusField(() => box.current?.querySelector('[data-list-search] input'))), [searching])
+  const ordered = useMemo(() => [...pages].filter((one) => !asked || matches(one.label, asked, one.fields)).sort((a, b) =>
+    view.sort === 'title' ? a.label.localeCompare(b.label) : view.sort === 'newest' ? b.capturedAt.localeCompare(a.capturedAt) : (b.editedAt ?? b.capturedAt).localeCompare(a.editedAt ?? a.capturedAt)), [pages, asked, view.sort])
   const loose = useMemo(() => ordered.map(fromCapture), [ordered])
   // One list, as the page's is: the rows hung in unfolded folders and the loose ones below them are picked together
   // (⌘-click, ⇧-click, ⌘A, Esc), share one menu among the picked and group with ⌘G. The folders' rows answered only
   // among themselves, so a ⌘-click on a loose row opened a tab and Esc let nothing go.
   const walkOpen = useOpenWalk('writing')
-  const round = useOwnRows(true, (things) => [...walkOpen(things), ...loose], true, '[data-writing-list]')
+  const round = useOwnRows(true, (things) => [...walkOpen(things), ...loose], true, '[data-writing-list]', asked)
   const byId = new Map(loose.map((one) => [one.id, one]))
   const groups: [string, Entry[]][] = [['', loose.map((one) => round.entry(one, () => onOpen('capture', one.id)))]]
   const picking: Picking = {
@@ -51,14 +68,32 @@ export function WritingList({ pages, lit, onOpen, under }: { pages: CaptureMeta[
     next.focus({ preventScroll: true })
     showRow(next, true)
   }
+  const sorts = [['edited', 'Edited'], ['newest', 'Made'], ['title', 'Title']] as const
+  // The list's own menu, on its empty space, as the sidebar's Gems list has it (items-view.tsx `listMenu`).
+  const menu: RowItem[] = [
+    made.length > 0 && { island: 'New', rows: made },
+    { island: 'This list', rows: [
+      { label: 'Sort', items: sorts.map(([id, label]) => ({ label, trail: view.sort === id ? <Check className="size-3.5" /> : undefined, run: () => (chime('tap'), setView({ ...view, sort: id })) })) },
+      { label: 'Search in Writing', run: () => (chime('tap'), setSearching(true)) }
+    ] },
+    ...room
+  ]
+  const leave = (): void => (setQuery(''), setSearching(false))
   return (
-    // `data-side-list`: the sidebar's list, as Gems' (items-view.tsx `SideShell`), so its rows walk and read as that one does.
-    <div data-side-list="" data-writing-list="" onKeyDown={walk} className="flex min-h-full min-w-0 flex-1 flex-col">
+    <RowMenu list items={menu}>
+    {/* `data-side-list`: the sidebar's list, as Gems' (items-view.tsx `SideShell`), so its rows walk and read as that one does. */}
+    <div ref={box} data-side-list="" data-writing-list="" onKeyDown={walk} className="flex min-h-full min-w-0 flex-1 flex-col">
+      {(searching || !!query) && (
+        <div data-side-list-line="" data-takes-keys="" onBlur={(event) => !(event.target as HTMLInputElement).value && leave()} className="flex h-8 min-w-0 items-center px-1 [&>[data-list-search]]:min-w-0 [&>[data-list-search]]:flex-1">
+          <ListSearch className="w-full" value={query} onChange={(words) => (setQuery(words), setCursor(-1))} onDone={() => setCursor(0)} placeholder="Search in Writing" />
+        </div>
+      )}
       {/* On the list's ink edge, as a list page's folders stand (items-view.tsx, `list-words`): bare, each folder's fold
           sat past the sidebar's edge, cut off where no press could reach it, and its tile left of the notes' tiles. */}
       {under && <div className="list-words"><RoundRowsContext.Provider value={round}>{under}</RoundRowsContext.Provider></div>}
       {ordered.length > 0 && <NoteList groups={groups} density="list" table="captures" cursor={cursor} onCursor={setCursor} selected={lit} onPick={(id) => onOpen('capture', id)}
         chosen={loose.filter((one) => round.picked(one)).map((one) => one.id)} picking={picking} />}
     </div>
+    </RowMenu>
   )
 }
