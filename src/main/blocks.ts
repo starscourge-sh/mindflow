@@ -4,7 +4,7 @@
  * by the editor (extensions/block-ids.ts). Plain data in, plain data out.
  */
 
-type JSONContent = { type?: string; text?: string; attrs?: Record<string, unknown>; content?: JSONContent[]; [key: string]: unknown }
+type JSONContent = { type?: string; text?: string; attrs?: Record<string, unknown>; content?: JSONContent[]; marks?: { type: string; attrs?: Record<string, unknown> }[]; [key: string]: unknown }
 
 /** The kinds of line a link can land on. */
 export const BLOCK_TYPES = ['paragraph', 'heading']
@@ -142,11 +142,84 @@ export function withMarginNotes(doc: JSONContent, mark: (note: string) => string
     return null
   }
   const walk = (node: JSONContent): JSONContent => {
-    const walked = node.content ? { ...node, content: node.content.map(walk) } : node
+    const walked = node.content ? { ...node, content: wordNotes(node.content.map(walk), mark) } : node
     const note = typeof node.attrs?.margin === 'string' ? node.attrs.margin.trim() : ''
     return note ? intoFirstLine(walked, mark(note)) ?? walked : walked
   }
   return walk(doc)
+}
+
+/** The name of the mark a note tied to words is (renderer lib/margin-words.ts `WORD_MARK`). */
+const WORD_MARK = 'marginNote'
+
+/**
+ * A line's words with each note tied to them written straight after its words (`mark` says how), the tie itself taken
+ * off: what is written out knows no such mark.
+ */
+function wordNotes(kids: JSONContent[], mark: (note: string) => string): JSONContent[] {
+  if (!kids.some((kid) => kid.marks?.some((one) => one.type === WORD_MARK))) return kids
+  const out: JSONContent[] = []
+  for (const [at, kid] of kids.entries()) {
+    const notes = (kid.marks ?? []).filter((one) => one.type === WORD_MARK)
+    const rest = (kid.marks ?? []).filter((one) => one.type !== WORD_MARK)
+    if (!notes.length) out.push(kid)
+    else {
+      const plain = { ...kid }
+      delete plain.marks
+      out.push(rest.length ? { ...plain, marks: rest } : plain)
+    }
+    // After the last piece of its words.
+    const next = kids[at + 1]
+    for (const one of notes) {
+      const goesOn = next?.marks?.some((m) => m.type === WORD_MARK && m.attrs?.id === one.attrs?.id)
+      const note = String(one.attrs?.margin ?? '').trim()
+      if (!goesOn && note) out.push({ type: 'text', text: mark(note) })
+    }
+  }
+  return out
+}
+
+/**
+ * A line's words with each held note back on the word just before its place, its place taken out. A place with no
+ * word before it in the line is `loose`: its note goes on the block, as before notes were tied to words.
+ */
+function tieBack(kids: JSONContent[], notes: string[]): { content: JSONContent[]; loose: string[] } {
+  if (!kids.some((kid) => typeof kid.text === 'string' && new RegExp(HELD).test(kid.text))) return { content: kids, loose: [] }
+  const out: JSONContent[] = []
+  const loose: string[] = []
+  const id = (): string => Math.random().toString(36).slice(2, 10)
+  for (const kid of kids) {
+    if (typeof kid.text !== 'string' || !new RegExp(HELD).test(kid.text)) {
+      out.push(kid)
+      continue
+    }
+    const parts = kid.text.split(new RegExp(HELD))
+    // parts: words, note number, words, note number, … words
+    for (let at = 0; at < parts.length; at += 2) {
+      const words = parts[at]
+      const note = at + 1 < parts.length ? notes[Number(parts[at + 1])] ?? '' : ''
+      if (!note) {
+        if (words) out.push({ ...kid, text: words })
+        continue
+      }
+      const word = /\S+$/.exec(words)
+      if (word) {
+        if (word.index) out.push({ ...kid, text: words.slice(0, word.index) })
+        out.push({ ...kid, text: word[0], marks: [...(kid.marks ?? []), { type: WORD_MARK, attrs: { id: id(), margin: note } }] })
+        continue
+      }
+      if (words) out.push({ ...kid, text: words })
+      // Straight after other marked words (**bold**^[note]): the last word of the piece before.
+      const before = out[out.length - 1]
+      const last = typeof before?.text === 'string' ? /\S+$/.exec(before.text) : null
+      if (before && last) {
+        out.pop()
+        if (last.index) out.push({ ...before, text: before.text!.slice(0, last.index) })
+        out.push({ ...before, text: last[0], marks: [...(before.marks ?? []), { type: WORD_MARK, attrs: { id: id(), margin: note } }] })
+      } else loose.push(note)
+    }
+  }
+  return { content: out.filter((kid) => kid.text !== ''), loose }
 }
 
 /** A margin note's place, held in the words while Markdown is read: a number between two letters no one types. */
@@ -178,6 +251,14 @@ export function placeMargins(doc: JSONContent, notes: string[], takes: (type: st
       return { node: found.length ? { ...node, text } : node, loose: found.filter(Boolean) }
     }
     if (!node.content) return { node, loose: [] }
+    // In a line: each note goes back on the word written just before its place, as it was tied (`withMarginNotes`).
+    const tied = node.content.some((kid) => typeof kid.text === 'string') ? tieBack(node.content, notes) : null
+    if (tied) {
+      const next = tied.content === node.content ? node : { ...node, content: tied.content }
+      if (!tied.loose.length || !node.type || !takes(node.type)) return { node: next, loose: tied.loose }
+      const had = typeof node.attrs?.margin === 'string' && node.attrs.margin ? [node.attrs.margin] : []
+      return { node: { ...next, attrs: { ...next.attrs, margin: [...had, ...tied.loose].join('\n') } }, loose: [] }
+    }
     const kids = node.content.map(walk)
     const loose = kids.flatMap((kid) => kid.loose)
     // A line of words left empty by its note's place being taken out keeps no empty text.

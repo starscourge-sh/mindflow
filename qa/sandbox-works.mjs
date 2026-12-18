@@ -365,7 +365,8 @@ try {
     const column = words.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
     // A copied line in quotation marks whose block carries a note in the margin, standing left of the words, naming a year.
     // On the line it is written beside: a list's item, never the list.
-    const sourced = [...words.querySelectorAll(':scope > [data-margin], :scope > :is(ul, ol) > li[data-margin]')].filter((block) => /“/.test(block.textContent)).map((block) => {
+    // Tied to its words since 18 Dec: the block holding a note's words is the one it is beside.
+    const sourced = [...words.querySelectorAll(':scope > [data-margin], :scope > :is(ul, ol) > li[data-margin], :scope > :not(ul, ol):has([data-margin-words]), :scope > :is(ul, ol) > li:has(> * [data-margin-words])')].filter((block) => /“/.test(block.textContent)).map((block) => {
       const note = block.querySelector('.mf-margin-text')
       const at = note?.getBoundingClientRect()
       return { said: note?.textContent ?? '', shown: !!note?.checkVisibility(), beside: !!at && at.right <= block.getBoundingClientRect().left + 1 && at.width > 0 }
@@ -556,7 +557,8 @@ try {
     const said = (el) => [...el.querySelectorAll('[data-margin-note]')].reduce((text, note) => text.replace(note.textContent, ''), el.textContent).trim()
     const notes = [...words.querySelectorAll('[data-margin-note]')].filter((one) => one.closest('.ProseMirror') === words).map((note) => {
       const r = note.querySelector('.mf-margin-text').getBoundingClientRect()
-      const block = note.closest('[data-margin-host]')
+      // A note tied to words is drawn in its words' line: its quote is the item round that line.
+      const block = note.closest('li') ?? note.closest('[data-margin-host]') ?? note.closest('[data-margin-line]')
       const own = block.getBoundingClientRect()
       return {
         who: /Seneca/.test(note.textContent) ? 'Seneca' : /Leonardo/.test(note.textContent) ? 'Leonardo' : note.textContent.slice(0, 20),
@@ -607,22 +609,89 @@ try {
   await h.keyboard.press('Meta+z'); await wait(500); await h.keyboard.press('Meta+z'); await wait(1000)
   const undone = await credits()
   check('…⌘Z twice puts both quotes back, each credit still beside its own', undone?.quotes[0]?.words.startsWith('“We should follow') && tied(undone), JSON.stringify(undone))
-  // Whose credit it is shows: the pointer on Seneca's credit tints Seneca's quote, and no other line, and sets the
-  // credit in full ink (the owner, 18 Dec: "can you tell which block the margin note belongs to here?").
+  // Whose credit it is shows: the pointer on Seneca's credit lights the words it is tied to, Seneca's quote's first
+  // word, and nothing else on the page, and sets the credit in full ink (the owner, 18 Dec: "can you tell which block
+  // the margin note belongs to here?", then "go ahead, tie margin notes to words").
   const tints = () => h.evaluate(() => {
     const words = [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor')].find((one) => one.checkVisibility() && one.textContent.includes('Seneca\'s bees'))
     const said = (el) => [...el.querySelectorAll('[data-margin-note]')].reduce((text, note) => text.replace(note.textContent, ''), el.textContent).trim()
     const seneca = [...(words?.querySelectorAll('[data-margin-note]') ?? [])].find((one) => /Seneca/.test(one.textContent))?.querySelector('.mf-margin-text')
+    if (seneca && (seneca.getBoundingClientRect().top < 80 || seneca.getBoundingClientRect().bottom > innerHeight - 80)) seneca.scrollIntoView({ block: 'center', behavior: 'instant' })
     const r = seneca?.getBoundingClientRect()
     return { at: r ? { x: r.right - 12, y: r.top + 8 } : null, ink: seneca ? getComputedStyle(seneca).color : '',
-      lines: [...(words?.querySelectorAll('p, li, blockquote, h1, h2, h3, pre') ?? [])].map((el) => ({ words: said(el).slice(0, 20), bg: getComputedStyle(el).backgroundColor })) }
+      lines: [...(words?.querySelectorAll('p, li, blockquote, h1, h2, h3, pre, [data-margin-words]') ?? [])].map((el) => ({ words: said(el).slice(0, 20), quote: el.closest('li') ? said(el.closest('li')).slice(0, 20) : '', bg: getComputedStyle(el).backgroundColor })) }
   })
+  // Read at rest first: the pointer off the page and the caret in the page's last line, away from Seneca's quote. Left
+  // where the ⌘Z put them, on Seneca's quote, they light the credit already (the pointer or the caret on its words),
+  // and its ink read the same before and after.
+  await h.mouse.move(4, 4)
+  const lastLine = await h.evaluate(() => {
+    const words = [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor')].find((one) => one.checkVisibility() && one.textContent.includes('Seneca\'s bees'))
+    const line = [...(words?.querySelectorAll(':scope > p') ?? [])].filter((one) => one.textContent.trim()).at(-1)
+    line?.scrollIntoView({ block: 'center' })
+    const r = line?.getClientRects()[0]
+    return r ? { x: r.right - 2, y: r.top + r.height / 2 } : null
+  })
+  if (lastLine) { await h.mouse.click(lastLine.x, lastLine.y); await h.mouse.move(4, 4); await wait(400) }
   const plain = await tints()
   if (plain.at) { await h.mouse.move(plain.at.x, plain.at.y, { steps: 4 }); await wait(500) }
   const pointed = await tints()
-  const tinted = pointed.lines.filter((one, at) => one.bg !== plain.lines[at]?.bg).map((one) => one.words)
-  check('…the pointer on Seneca’s credit tints Seneca’s quote and no other line, and sets the credit in full ink', !!plain.at && tinted.length === 1 && tinted[0].startsWith('“We should follow') && pointed.ink !== plain.ink, JSON.stringify({ tinted, ink: [plain.ink, pointed.ink] }))
+  const tinted = pointed.lines.filter((one, at) => one.bg !== plain.lines[at]?.bg)
+  check('…the pointer on Seneca’s credit lights its own words in Seneca’s quote and nothing else, and sets the credit in full ink', !!plain.at && tinted.length === 1 && tinted[0].quote.startsWith('“We should follow') && tinted[0].words.length < 20 && pointed.ink !== plain.ink, JSON.stringify({ tinted, ink: [plain.ink, pointed.ink] }))
   await h.mouse.move(4, 4); await wait(300)
+
+  // An everyday writer notes the third row of a long paragraph: a click in the margin beside it ties the note to that
+  // row's first word, and the note stands level with the row. The window narrowed, it follows its word to the row the
+  // word wraps to; the line made a quote, then a heading, it stays on its word; the word deleted, it moves to the next
+  // word; ⌘Z brings the word back with the note on it.
+  const row3 = () => h.evaluate(() => {
+    const words = [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor')].find((one) => one.checkVisibility() && one.textContent.includes('Seneca\'s bees'))
+    const p = [...(words?.querySelectorAll(':scope > p') ?? [])].find((one) => one.getBoundingClientRect().height >= 3 * parseFloat(getComputedStyle(one).lineHeight) - 2)
+    if (!p) return null
+    const line = parseFloat(getComputedStyle(p).lineHeight), r = p.getBoundingClientRect()
+    const notes = [...words.querySelectorAll('.mf-margin-note .mf-margin-text')].map((one) => one.getBoundingClientRect()).filter((one) => one.width)
+    return { y: r.top + 2.5 * line, top: r.top, line, x: notes.length ? Math.min(...notes.map((one) => one.left)) + 20 : r.left - 160, start: p.textContent.slice(0, 24) }
+  })
+  const tiedNote = (text) => h.evaluate((text) => {
+    const words = [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor')].find((one) => one.checkVisibility() && one.textContent.includes('Seneca\'s bees'))
+    const note = [...(words?.querySelectorAll('[data-margin-note]') ?? [])].find((one) => one.textContent.includes(text))
+    const word = note ? words.querySelector(`[data-margin-words][data-margin-id="${CSS.escape(note.dataset.id ?? '')}"]`) : null
+    if (!note || !word) return { note: !!note, word: null }
+    const n = note.querySelector('.mf-margin-text').getBoundingClientRect(), w = word.getClientRects()[0]
+    const line = word.closest('p, h1, h2, h3, li, blockquote')
+    return { word: word.textContent, off: Math.round(n.top - w.top), row: Math.round((w.top - line.getBoundingClientRect().top) / parseFloat(getComputedStyle(line).lineHeight)), kind: line.tagName.toLowerCase(), inQuote: !!word.closest('blockquote') }
+  }, text)
+  const level = (one) => !!one?.word && Math.abs(one.off) <= 8
+  const third = await row3()
+  if (third) {
+    await h.mouse.click(third.x, third.y); await wait(500)
+    await h.keyboard.type('row three'); await h.keyboard.press('Escape'); await wait(700)
+  }
+  const written = await tiedNote('row three')
+  check('…a click in the margin beside a long line’s third row writes a note tied to that row’s first word, level with it', !!third && level(written) && written.row === 2, JSON.stringify({ third, written }))
+  await size(1180, 900); await wait(900)
+  const narrow = await tiedNote('row three')
+  await size(1440, 900); await wait(900)
+  check('…the window narrowed, the note stays on its word and level with the row the word wraps to', level(narrow) && narrow.word === written.word, JSON.stringify(narrow))
+  // Into a quote and back, then a heading, by the keys a person uses, the caret in the line.
+  const caretIn = async () => { const now = await row3() ?? third; await h.mouse.click(now.x + 400, now.top + now.line / 2); await wait(200) }
+  await caretIn(); await h.keyboard.press('Meta+Shift+b'); await wait(600)
+  const asQuote = await tiedNote('row three')
+  await h.keyboard.press('Meta+Shift+b'); await wait(400)
+  await h.keyboard.press('Meta+Alt+2'); await wait(600)
+  const headed = await tiedNote('row three')
+  check('…the line made a quote, then a heading, the note stays on its word, level with it', asQuote.inQuote && level(asQuote) && headed.kind === 'h2' && level(headed) && headed.word === written.word, JSON.stringify({ asQuote, headed }))
+  // Its word picked by a double click and deleted: on to the next word, never lost; ⌘Z puts word and note back.
+  const wordBox = await h.evaluate(() => {
+    const w = [...document.querySelectorAll('[data-margin-words="row three"]')].find((one) => one.closest('.tiptap')?.textContent.includes('Seneca\'s bees'))
+    const r = w?.getClientRects()[0]
+    return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null
+  })
+  if (wordBox) { await h.mouse.dblclick(wordBox.x, wordBox.y); await wait(200); await h.keyboard.press('Backspace'); await wait(700) }
+  const onNext = await tiedNote('row three')
+  await h.keyboard.press('Meta+z'); await wait(800)
+  const back = await tiedNote('row three')
+  check('…its word deleted, the note moves to the next word; ⌘Z brings the word back with the note on it', !!wordBox && !!onNext.word && onNext.word !== written.word && back.word === written.word && level(back), JSON.stringify({ onNext, back }))
   // The Journal's empty page: one question a visit, held still once typed in (it typed a new one every few seconds);
   // a caption that says what the box is for; "Today" in the bar saying where they are, not a greyed button; and a box
   // sized to a few lines to write, not a third of the window.

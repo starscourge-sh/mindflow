@@ -2228,7 +2228,20 @@ function Surface({
       const at = blockTarget.current?.pos
       // The block it last held may be gone (the note changed under it, a toggle folded): a place past the note's end
       // threw “Position 42 out of range” on the next move of the pointer (editor-walk, 16 Dec).
-      if (at == null || event.buttons || at > editor.state.doc.content.size || editor.state.doc.resolve(at).depth === 0) return
+      if (at == null || event.buttons || at > editor.state.doc.content.size) return
+      // A row of columns is the one top-level block whose gutter does not map back to it: the gutter, and everything
+      // left of the gap, is its first column's lines. Its grip comes from the gap, and going for it the hand crossed
+      // the left column's top line, which took the grip: the row could not be carried whole (editor-stress crowd,
+      // 18 Dec: the picture, then its caption carried out instead, and the row folded). Held on the way, along the
+      // band its grip stands in, from the gap to the left.
+      const row = editor.state.doc.nodeAt(at)?.type.name === "columns" ? editor.view.nodeDOM(at) : null
+      if (row instanceof HTMLElement) {
+        const second = row.querySelector<HTMLElement>(".mf-columns-row > .mf-column + .mf-column")?.getBoundingClientRect()
+        const box = row.getBoundingClientRect()
+        if (second && event.clientX < second.left && event.clientY >= box.top - 8 && event.clientY <= box.top + 40) event.stopPropagation()
+        return
+      }
+      if (editor.state.doc.resolve(at).depth === 0) return
       const block = editor.view.nodeDOM(at)
       if (!(block instanceof HTMLElement)) return
       const box = block.getBoundingClientRect()
