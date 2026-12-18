@@ -8,6 +8,7 @@ import { EASING, spring as springs, still } from '@/lib/motion'
 import { slotTicker } from '@/lib/proximity'
 import { isGroup, type How } from '@/lib/group-layout'
 import { cn } from '@/lib/cn'
+import { slideTo, slidesHeard } from '@/lib/laid-at'
 import { shutPlace, openRows, placeOf } from '@/lib/row-folds'
 import { cut } from '../../../../main/clip'
 import { brief } from '../../../../main/dates'
@@ -240,6 +241,7 @@ const glideEl = (el: HTMLElement, y: number, now: boolean, quiet: Quiet): void =
   // 16 Dec: three pictures of one place, the caption at three heights). A twentieth of a pixel is never a new place.
   if (Math.abs(one.to[0] - y) < SAME_PLACE && !now) return
   one.to = [y, 1]
+  slideTo.set(el, y)
   if (now || still()) return void ((one.from = one.at = [y, 1]), one.y.jump(y), one.quiet(() => void (el.style.transform = moved(y))))
   retarget()
 }
@@ -256,6 +258,7 @@ export const piecesMoving = (): boolean => [...ways.values()].some((one) => Math
 export function slidePiece(el: HTMLElement, y: number, quiet: Quiet = aloud, now = scrolled): void {
   quiet(() => void (el.dataset.carryPiece = ''))
   glideEl(el, y, now, quiet)
+  slidesHeard.forEach((hear) => hear())
 }
 /** Where a piece is laid out, its slide left out. */
 export const restBox = (el: HTMLElement): { top: number; height: number; left: number; width: number } => {
@@ -278,6 +281,7 @@ export function makeWay(all: HTMLElement[], carried: HTMLElement, gap: number | 
     // Carried in from outside the run (a note's column out of its row): it leaves no place among them to close over,
     // so only the room where it lands opens, the pieces after it making way by its height.
     for (const [at, one] of laid.entries()) (quiet(() => void (one.el.dataset.carryPiece = '')), glideEl(one.el, gap !== null && at > gap ? tall : 0, now, quiet))
+    slidesHeard.forEach((hear) => hear())
     const by = gap === null ? undefined : laid[gap + 1] ?? laid[gap]
     if (gap === null || !by) return null
     return { top: laid[gap + 1] ? by.top : by.top + by.height, height: tall, left: by.left, width: by.width, own: false }
@@ -290,6 +294,7 @@ export function makeWay(all: HTMLElement[], carried: HTMLElement, gap: number | 
     quiet(() => void (one.el.dataset.carryPiece = ''))
     glideEl(one.el, own ? 0 : gap > from ? (at > from && at <= gap ? -span : 0) : at > gap && at < from ? span : 0, now, quiet)
   }
+  slidesHeard.forEach((hear) => hear())
   if (gap === null) return null
   const me = laid[from]
   if (own) return { top: me.top, height: tall, left: me.left, width: me.width, own: true }
@@ -304,6 +309,7 @@ export function makeWay(all: HTMLElement[], carried: HTMLElement, gap: number | 
 export function clearWay(snap: boolean): void {
   for (const [el, one] of ways) {
     one.quiet(() => void delete el.dataset.carryPiece)
+    slideTo.delete(el)
     if (snap || still() || !el.isConnected) {
       one.y.jump(0)
       one.quiet(() => void (el.style.transform = ''))
@@ -311,6 +317,7 @@ export function clearWay(snap: boolean): void {
       ways.delete(el)
     } else glideEl(el, 0, false, one.quiet)
   }
+  slidesHeard.forEach((hear) => hear())
 }
 
 /** A room's band and line wait until the pieces have made way, so the line is never drawn across one still moving. */

@@ -1278,7 +1278,8 @@ try {
       }
       for (const note of ed.querySelectorAll('[data-margin-note]')) {
         const text = note.querySelector('.mf-margin-text'), mark = note.querySelector('.mf-margin-mark')
-        add('margin', `margin “${norm(text?.textContent).slice(0, 28)}”`, note, text && shown(text) ? text : mark)
+        // Its words as read: a note being written holds them as lines of a small editor, whose text runs them together.
+        add('margin', `margin “${norm(text?.innerText).slice(0, 28)}”`, note, text && shown(text) ? text : mark)
       }
       ed.querySelectorAll('.mf-quote-credit').forEach((el) => add('credit', `credit “${norm(el.textContent).slice(0, 24)}”`, el))
       ed.querySelectorAll('sup.mf-footnote-ref').forEach((el) => add('footnote', `footnote mark ${el.getAttribute('data-footnote-ref')}`, el))

@@ -11,12 +11,18 @@ import { drawWith, fieldChanged, fieldIn, setFieldIn, type Leave, type WordsFiel
 /** What the field and the widget that holds it both read: the editor once it is there, its words, and whether it was left. */
 type Live = { inner: Editor | null; text: string; done: boolean; wanted: { at?: { x: number; y: number } | null } | null }
 
-/** The caret where a click landed; with no place given, at the end of the words, ready to add to them; asked only to come back (`undefined`), where it was. */
+/**
+ * The caret where a click landed; with no place given, at the end of the words, ready to add to them; asked only to
+ * come back (`undefined`), where it was. Never scrolling the page: the field stands where the person just acted, and
+ * the focus's own scroll moved the page under the pointer, 11 to 429px, every note, picture and sticker with it, and
+ * left it there after Esc (editor-stress crowd, 18 Dec: a click in the margin beside a line near the window's foot).
+ */
+const still = { scrollIntoView: false }
 const place = (one: Editor, at?: { x: number; y: number } | null): void => {
-  if (at === undefined) return void one.commands.focus()
+  if (at === undefined) return void one.commands.focus(null, still)
   const found = at ? one.view.posAtCoords({ left: at.x, top: at.y }) : null
-  if (found) one.chain().focus().setTextSelection(found.pos).run()
-  else one.commands.focus("end")
+  if (found) one.chain().focus(null, still).setTextSelection(found.pos).run()
+  else one.commands.focus("end", still)
 }
 
 /** A picture (any file) with no words beside it: what a field of words cannot hold. */

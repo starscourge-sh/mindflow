@@ -1,4 +1,4 @@
-import { laidAt } from "@/lib/laid-at"
+import { laidAt, slideOf, slidesHeard } from "@/lib/laid-at"
 import { Extension, type Editor, type JSONContent } from "@tiptap/core"
 import type { Node as PMNode } from "@tiptap/pm/model"
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state"
@@ -588,7 +588,9 @@ function rescued(trs: readonly Transaction[], before: EditorState, after: Editor
     const node = after.doc.nodeAt(to)
     if (!node || !NOTED.has(node.type.name)) continue
     const has = take.has(to) ? "" : String(node.attrs.margin ?? "")
-    const value = [has, ...(give.get(to) ?? []).filter((one) => one !== has)].filter(Boolean).join("\n") || null
+    // Never a note's words twice: a note already held (whole, or as part of a note joined before) is not added again.
+    // Added again at each join, the same credit stood four and five times in one note (editor-stress crowd, 18 Dec).
+    const value = [...new Set([has, ...(give.get(to) ?? []).filter((one) => !has.includes(one))])].filter(Boolean).join("\n") || null
     if (value !== ((node.attrs.margin as string | null) ?? null)) tr.setNodeAttribute(to, "margin", value)
   }
   return tr.docChanged ? tr : null
@@ -608,7 +610,8 @@ function onLines(doc: PMNode, tr: Transaction): void {
     const item = node.firstChild
     if (!LISTS.includes(node.type.name) || !node.attrs.margin || !item || !NOTED.has(item.type.name)) return true
     tr.setNodeAttribute(pos, "margin", null)
-    tr.setNodeAttribute(pos + 1, "margin", [item.attrs.margin, node.attrs.margin].filter(Boolean).join("\n"))
+    const has = String(item.attrs.margin ?? "")
+    tr.setNodeAttribute(pos + 1, "margin", has.includes(node.attrs.margin) ? has : [has, node.attrs.margin].filter(Boolean).join("\n"))
     return true
   })
 }
@@ -619,7 +622,8 @@ export function linesNoted(doc: JSONContent): JSONContent {
   const kept = content && content.some((one, at) => one !== doc.content![at]) ? { ...doc, content } : doc
   if (!LISTS.includes(doc.type ?? "") || !doc.attrs?.margin || !content?.length) return kept
   const [first, ...rest] = content
-  const margin = [first.attrs?.margin, doc.attrs.margin].filter(Boolean).join("\n")
+  const has = String(first.attrs?.margin ?? "")
+  const margin = has.includes(doc.attrs.margin) ? has : [has, doc.attrs.margin].filter(Boolean).join("\n")
   return { ...doc, attrs: { ...doc.attrs, margin: null }, content: [{ ...first, attrs: { ...first.attrs, margin } }, ...rest] }
 }
 
@@ -673,7 +677,8 @@ function stack(view: EditorView, watch?: Watch): void {
   // A note is placed from its block, and a block inside a list or a quote starts further in than the page's words:
   // each note is drawn back by as much, so every note and mark stands in the one column.
   const ins = notes.map((one) => (one.offsetParent instanceof HTMLElement ? Math.round(laidAt(one.offsetParent).left - words) : 0))
-  const shown = notes.map((one, at) => !!texts[at]?.offsetParent && !one.hasAttribute("data-open"))
+  // A note in a block that is in the hand (out of sight at home, block-carry.tsx) keeps no room in the margin.
+  const shown = notes.map((one, at) => !!texts[at]?.offsetParent && !one.hasAttribute("data-open") && !one.closest("[data-carried]"))
   // Never past the edge of the box the page is cut to (the note's pane, else the window): a note beside a quote stood
   // off the page, only its last letters showing at the pane's edge (the owner, 18 Dec: "why the misalignement?"). One
   // short of room is moved in by as much and its words wrap in what is left.
@@ -684,11 +689,13 @@ function stack(view: EditorView, watch?: Watch): void {
   // Narrowed before the heights are read, so the stacking below counts the lines it wraps to.
   const wide = notes.map((one) => one.offsetWidth)
   notes.forEach((one, at) => void (short[at] && (one.style.width = `${Math.max(48, wide[at] - short[at])}px`)))
-  const rects = notes.map((one) => { const at = laidAt(one); return { top: at.top, bottom: at.top + one.offsetHeight } })
+  // Mid-carry, where the carry is sending each block counts too (`slideOf`): a note goes with its block's slide, and
+  // is set apart from the others where they are all going.
+  const rects = notes.map((one) => { const top = laidAt(one).top + slideOf(one, view.dom); return { top, bottom: top + one.offsetHeight } })
   // The foot of each note's own block: past it, a note stands beside lines not its own.
   const ends = notes.map((one) => {
     const host = one.parentElement?.closest<HTMLElement>("[data-margin-host]")
-    return host ? laidAt(host).top + host.offsetHeight : Infinity
+    return host ? laidAt(host).top + slideOf(host, view.dom) + host.offsetHeight : Infinity
   })
   const written = texts.find((one, at) => one && shown[at])
   const line = (written && parseFloat(getComputedStyle(written).lineHeight)) || 20
@@ -791,6 +798,9 @@ export const MarginNotes = Extension.create({
           const size = new ResizeObserver(() => (stack(view, size), cue.place()))
           size.observe(view.dom)
           stack(view, size)
+          // A carry sending blocks out of the way: the notes are set apart again where the blocks are going.
+          const slid = (): void => void (!view.isDestroyed && stack(view, size))
+          slidesHeard.add(slid)
           // The margin look is turned on and off on the page around the editor, which tells its editors (page-looks.tsx
           // PageLooksMark), as it tells the line numbers; no watch on the whole window for it.
           const looked = (): void => cue.place()
@@ -817,7 +827,7 @@ export const MarginNotes = Extension.create({
               clicked = null
               requestAnimationFrame(() => held.field.focus(at))
             },
-            destroy: () => (size.disconnect(), view.dom.removeEventListener(PAGE_LOOK, looked), cancelAnimationFrame(first), cue.destroy()),
+            destroy: () => (slidesHeard.delete(slid), size.disconnect(), view.dom.removeEventListener(PAGE_LOOK, looked), cancelAnimationFrame(first), cue.destroy()),
           }
         },
       }),
