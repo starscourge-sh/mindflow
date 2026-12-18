@@ -654,6 +654,10 @@ function NextGoal({ f }: { f: Facts }): React.JSX.Element {
   const example = f.period === 'week' ? 'Finish chapter three' : f.period === 'month' ? 'Read two books, start to end' : 'Learn to draw a face'
   const span = daysSaid(next.start, next.end)
   const field = useRef<HTMLInputElement>(null)
+  // The one thing already said when the week was closed comes in written, to keep as a task: never asked twice in one
+  // evening (the 18 Dec board, "Close the week" leading into the digest).
+  const said = useLive(() => (week ? haligtree.period(`week:${next.start}`) : Promise.resolve(null)), null, [next.start])?.fields.theme?.trim()
+  useEffect(() => void (said && setTitle((now) => now || said)), [said])
   // A week's answer is a task, so the page never calls it a goal (the coordinator, 6 Dec).
   const ask = week ? 'thing' : 'goal'
   const keepTask = async (name: string): Promise<void> => {
@@ -2944,7 +2948,7 @@ function JournalDays({ f, wash }: { f: Facts; wash: string }): React.JSX.Element
  * span is over): a week all its Sunday, a month its last two days, the year from 20 December. Out of its window a
  * digest is ⌘K's alone (wrapNow).
  */
-const dueWraps = (now = dayjs()): string[] => [
+export const dueWraps = (now = dayjs()): string[] => [
   ...(now.month() === 11 && now.date() >= 20 ? [`year:${now.year()}`] : []),
   ...(now.date() >= now.daysInMonth() - 1 ? [`month:${now.format('YYYY-MM')}`] : []),
   ...(now.day() === 0 ? [`week:${dayKey(now.startOf('week'))}`] : [])

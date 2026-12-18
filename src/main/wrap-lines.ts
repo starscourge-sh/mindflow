@@ -137,12 +137,19 @@ export const PULP: Record<string, Record<'up' | 'down' | 'same' | 'first', strin
     up: ['You hauled in more than last {span}.', 'Bigger haul this {span}. The vault keeps filling.', 'The haul grew this {span}. Nobody asked questions.', 'You picked more pockets than last {span}.'],
     down: ['A lighter haul this {span}. Lay low.', 'Fewer catches this {span}. Even crooks take breaks.', 'A smaller haul than last {span}. It happens.', 'You pulled less this {span}. Heat was on.'],
     same: ['Same haul as last {span}. Steady hands.', 'You caught about as much. Business as usual.', 'The haul held steady this {span}. Clean work.']
+  },
+  // A month opens on lines of its own, never the week's said over a longer stretch (the 18 Dec board).
+  'intro:month': {
+    first: ['First month’s haul is in. More to come.'],
+    up: ['A bigger haul than last month.', 'More gathered this month than the last.', 'The month pulled in more than before.'],
+    down: ['A lighter haul than last month.', 'Less gathered this month than the last.', 'The month pulled in less than before.'],
+    same: ['About the same haul as last month.', 'Month on month, the same catch.']
   }
 }
 
 /** A page's pulp line, picked by its lean and by the story's id, so one story always opens on the same line. */
 export function pulpFor(page: WrapPage, id: string, first = false): string {
-  const bank = PULP[page.page]
+  const bank = PULP[`${page.page}:${page.span}`] ?? PULP[page.page]
   const lines = !bank ? [] : first ? bank.first : page.lean ? bank[page.lean] : []
   if (!lines.length) return page.says
   let hash = 0

@@ -6,7 +6,7 @@ import { PULP, pulpFor, whyDropped, type WrapPage } from '../src/main/wrap-lines
 
 test('every pulp line passes the check a model line must pass, in a week and a month', () => {
   for (const span of ['week', 'month'] as const)
-    for (const [lean, lines] of Object.entries(PULP.intro)) {
+    for (const [lean, lines] of Object.entries(PULP[`intro:${span}`] ?? PULP.intro)) {
       const page: WrapPage = { page: 'intro', says: `You caught more than last ${span}.`, lean: lean === 'first' ? 'up' : (lean as WrapPage['lean']), names: [], span }
       for (const line of lines) assert.equal(whyDropped(line.replaceAll('{span}', span), page), null, `${lean}, ${span}: ${line}`)
     }
@@ -16,6 +16,7 @@ test('one story always opens on the same line, never naming the other span', () 
   const page: WrapPage = { page: 'intro', says: 'You caught less than last month.', lean: 'down', names: [], span: 'month' }
   const line = pulpFor(page, 'month:2026-10')
   assert.equal(line, pulpFor(page, 'month:2026-10'))
-  assert.ok(PULP.intro.down.map((one) => one.replaceAll('{span}', 'month')).includes(line))
+  // A month's own lines, never the week's said over a month (the 18 Dec board).
+  assert.ok(PULP['intro:month'].down.includes(line))
   assert.doesNotMatch(line, /week/)
 })

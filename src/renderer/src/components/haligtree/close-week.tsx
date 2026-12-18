@@ -13,6 +13,7 @@ import { WeekFit } from './week-fit'
 import { PlannedVsDid } from './planned-did'
 import { dated, dayjs, dayKey, num } from '../../../../main/dates'
 import { SeasonPart } from './season'
+import { dueWraps, openWrap, worthWrapping } from './wrap-story'
 
 export type Week = { caught: number; kept: number; reviewed: number; finished: number; /** Of those kept, the pages. */ pages?: number; /** Of those kept, the ones lifted out of notes in one go (main's digest): said apart. */ lifted?: { passages: number; notes: number } }
 /** What was lifted in one go is not a week of keeping: out of "kept", in Close the week, on the week card and in the week before. */
@@ -123,7 +124,11 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
       // The ring closes first, with the season's chord; then the sheet goes.
       chime('season')
       const thing = (one ?? ahead?.fields.theme ?? '').trim()
-      void ring.then(() => (onClose(), toast(thing ? `Week closed. Next week: ${thing}` : 'Week closed')))
+      // Closing the week and reading it back are one evening (the 18 Dec board): its digest opens next, when it is out
+      // and has enough in it to tell.
+      const digest = `week:${monday}`
+      const worth = dueWraps().includes(digest) ? worthWrapping(digest) : Promise.resolve(false)
+      void ring.then(() => (onClose(), toast(thing ? `Week closed. Next week: ${thing}` : 'Week closed'), void worth.then((yes) => yes && openWrap(digest))))
     })
   }
   const close = (): void => (chime('fold'), onClose())
