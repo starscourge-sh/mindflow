@@ -1090,7 +1090,7 @@ try {
     // Read at rest: nothing focused and the pointer away, so no box wears its hover or writing edge.
     const boxLook = async () => (await h.mouse.move(5, 5), await h.evaluate(() => document.activeElement?.blur?.()), await wait(400), h.evaluate(() => {
       const page = document.querySelector('[data-page]')
-      const box = page?.querySelector('[data-write-box]')
+      const box = page?.querySelector('[data-write-box]:not([data-year-box] > *)')
       if (!box) return { box: false, ruled: page?.querySelectorAll('.mf-ruled').length ?? 0 }
       const look = getComputedStyle(box)
       const label = box.querySelector(':scope > :is(p, span)')

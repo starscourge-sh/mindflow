@@ -4013,7 +4013,8 @@ html:not([data-light]) {
 [data-write-box][data-write-box] .haligtree-editor-wrapper .tiptap.ProseMirror.haligtree-editor { font-size: calc(1.0625rem * var(--mf-text-scale, 1)); line-height: 1.7; }
 /* An empty box reads as empty at a glance: its example a good deal fainter than words written, never mistaken for an
    answer (the owner, 18 Dec, forty boxes all saying "A line or two" read as already filled in). */
-[data-write-box] .tiptap.ProseMirror .is-empty[data-placeholder]::before { font-style: normal; color: color-mix(in srgb, var(--mf-muted) 55%, transparent); }
+[data-write-box] { --placeholder-color: color-mix(in srgb, var(--mf-muted) 55%, transparent); }
+[data-write-box] .tiptap.ProseMirror .is-empty[data-placeholder]::before { font-style: normal; }
 /* Its lines close as a diary's, a small step apart, never the page's paragraph gap: every Return in a Journal field left a
    blank line's room under it (the owner, 16 Dec: "this looks ridiculous ... whats up with this spacing"). */
 [data-write-box][data-write-box] .tiptap.ProseMirror p:not(:first-child):not(td p):not(th p) { margin-top: 0.35em; }
