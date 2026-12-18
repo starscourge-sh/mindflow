@@ -1416,6 +1416,37 @@ try {
     })
     check('Journal › Week: each field and the notes box offer “Speak”, shown as the field is pointed at, its tip saying where the words go; no “Quiet room” on them',
       speakSeen.shown && speakSeen.enabled && /Summary/.test(speakSeen.named ?? '') && !!speakSeen.tip && speakSeen.fields > 0 && speakSeen.speaks === speakSeen.fields && speakSeen.notes && !speakSeen.quiet, JSON.stringify(speakSeen))
+    // Speaking into the week's notes takes no typing (the owner, 18 Dec: "should i be able to type while speaking. i
+    // think not"): a person presses “Speak”, talks, and a stray key or ⌫ changes nothing; the box itself says
+    // “Listening…” and the bar stands under it, on its left edge, not over the page's foot. Return ends it, the words
+    // are in, and typing goes on after them. Under test no microphone opens: the words come through the stand-in (talk.tsx).
+    const notesBox = h.locator('[data-week-write]').first()
+    await notesBox.scrollIntoViewIfNeeded().catch(() => {})
+    await notesBox.hover().catch(() => {}); await wait(400)
+    await notesBox.locator('[data-speak-here]').click()
+    for (let i = 0; i < 20 && !(await h.locator('[data-talk-pill]').count()); i++) await wait(100)
+    await h.evaluate(() => window.haligtreeDictation?.say('Ringo kept time on the last take'))
+    await wait(300)
+    const heardText = () => h.evaluate(() => document.querySelector('[data-week-write] [contenteditable="true"]')?.textContent ?? '')
+    const saying = await heardText()
+    await h.keyboard.type('zq'); await h.keyboard.press('Backspace'); await wait(300)
+    const listen = await h.evaluate(() => {
+      const box = document.querySelector('[data-week-write]')?.getBoundingClientRect()
+      const pill = document.querySelector('[data-talk-pill]')?.getBoundingClientRect()
+      const chip = document.querySelector('[data-week-write] [data-speak-here]')
+      const field = document.querySelector('[data-week-write] [contenteditable="true"]')
+      return { pill: pill && box ? { gap: Math.round(pill.top - box.bottom), left: Math.round(pill.left - box.left) } : null,
+        chip: chip?.textContent ?? null, lit: chip?.hasAttribute('data-listening') ?? false, caret: field ? getComputedStyle(field).caretColor : null }
+    })
+    const keptOut = await heardText()
+    check('Journal › Week: while “Speak” listens, typed keys and ⌫ change nothing in the box, it says “Listening…”, its caret is hidden and the bar stands right under it on its left edge',
+      /ringo kept time on the last take/i.test(saying) && keptOut === saying && listen.lit && /Listening/.test(listen.chip ?? '') && /rgba\(0, 0, 0, 0\)|transparent/.test(listen.caret ?? '')
+        && !!listen.pill && listen.pill.gap >= 0 && listen.pill.gap <= 16 && Math.abs(listen.pill.left) <= 2, JSON.stringify({ saying, keptOut, listen }))
+    await h.keyboard.press('Enter'); await wait(500)
+    await h.keyboard.type(', nobody missed a beat'); await wait(400)
+    const afterSpeak = { text: await heardText(), pill: await h.locator('[data-talk-pill]').count(), chip: await h.evaluate(() => document.querySelector('[data-week-write] [data-speak-here]')?.textContent ?? null) }
+    check('Journal › Week: Return ends listening, the spoken words are in the box and typing carries on right after them',
+      afterSpeak.pill === 0 && /ringo kept time on the last take, nobody missed a beat/i.test(afterSpeak.text) && /Speak/.test(afterSpeak.chip ?? '') && !/zq/.test(afterSpeak.text), JSON.stringify(afterSpeak))
     await h.mouse.move(5, 5)
     const typeAtEnd = async (words) => {
       const box = h.locator(week).first()

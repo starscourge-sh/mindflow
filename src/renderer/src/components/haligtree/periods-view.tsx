@@ -193,8 +193,8 @@ function Field({ label, hint, value, placeholder, long = false, onSave }: {
     // name at its top and its example plain in the box (the owner, 15 Dec: four pages, four kinds of input: dashed
     // lines and italic "e.g." here, a box on the Day, bare words on the Week).
     <div data-write-box data-field={label} className={`group/box flex flex-col ${WRITE_BOX}`} onMouseDown={writeHere}>
-      {/* Clear of "Speak" in the corner: a year's long question ran under it. */}
-      <span className={`${WRITE_LABEL} pr-20`}>{label}{hint && <span className="text-muted-foreground"> · {hint}</span>}</span>
+      {/* Clear of "Speak" (and "Listening…") in the corner: a year's long question ran under it. */}
+      <span className={`${WRITE_LABEL} pr-28`}>{label}{hint && <span className="text-muted-foreground"> · {hint}</span>}</span>
       <SpeakHere editor={editor} label={label} />
       <PlainField journal value={value} placeholder={placeholder} label={label} line={!long} onEditor={setEditor} onSave={(text) => text !== value && onSave(text)}
         className={`${long ? 'min-h-[2lh]' : ''} text-foreground`} />

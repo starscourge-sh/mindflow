@@ -112,6 +112,12 @@ function fieldHere(): Field | null {
 const before = (field: Field): string =>
   field.kind === 'editor' ? field.editor.state.doc.textBetween(Math.max(0, field.at - 80), field.at, '\n', ' ') : field.input.value.slice(0, field.at)
 
+/**
+ * True only while the app itself puts the heard words into a plain field (show): while it listens, the field takes no
+ * typing, paste or drop of anyone else's (the owner, 18 Dec: "should i be able to type while speaking. i think not").
+ */
+let writing = false
+
 /** The words so far, shown where the caret was: faint in a note, picked and greyed in a plain field. */
 function show(field: Field, text: string): void {
   if (field.kind === 'editor') {
@@ -127,8 +133,13 @@ function show(field: Field, text: string): void {
   input.setSelectionRange(field.at, field.at + field.length)
   const words = input instanceof HTMLInputElement ? text.replace(/\n+/g, ' ') : text
   // The browser's own typing: React hears it, and ⌘Z takes it back.
-  if (words) document.execCommand('insertText', false, words)
-  else if (field.length) document.execCommand('delete')
+  writing = true
+  try {
+    if (words) document.execCommand('insertText', false, words)
+    else if (field.length) document.execCommand('delete')
+  } finally {
+    writing = false
+  }
   field.length = words.length
   input.setSelectionRange(field.at, field.at + field.length)
 }
@@ -145,7 +156,8 @@ function keepInSight(words: HTMLElement | null): void {
     const { overflowY } = getComputedStyle(at)
     if (!/(auto|scroll)/.test(overflowY) || at.scrollHeight <= at.clientHeight) continue
     const box = at.getBoundingClientRect()
-    const room = 12
+    // Under a box of a line or two the bar stands below it (recorder-bar.tsx): the words are kept in sight with the bar.
+    const room = document.querySelector('[data-talk-pill][data-recorder-bar="floating"]') ? 72 : 12
     if (end.bottom > box.bottom - room) at.scrollTop += end.bottom - box.bottom + room
     return
   }
@@ -185,7 +197,10 @@ function end(how: 'kept' | 'cancelled'): void {
   if (how === 'cancelled') show(field, '')
   else firm(field, now.heard)
   if (how === 'kept' && now.heard.trim()) now.done?.(now.heard.trim())
-  if (field.kind === 'editor' && !field.editor.isDestroyed) field.editor.unregisterPlugin(KEY)
+  if (field.kind === 'editor' && !field.editor.isDestroyed) {
+    field.editor.unregisterPlugin(KEY)
+    field.editor.view.dom.removeAttribute('data-talking')
+  }
   if (field.kind === 'input') delete field.input.dataset.talking
   chime('listened')
   tell()
@@ -260,7 +275,9 @@ async function beginTalk(how: 'hold' | 'tap', editor?: Editor, room?: { done: (w
       end(now.stopping || now.heard ? 'kept' : 'cancelled')
     }
   }
-  if (field.kind === 'editor') field.editor.registerPlugin(faint(field.at, ''))
+  // The field being spoken into is marked (data-talking): its caret is hidden while it listens (main.css), as it
+  // takes no typing until the words are in.
+  if (field.kind === 'editor') (field.editor.registerPlugin(faint(field.at, '')), field.editor.view.dom.setAttribute('data-talking', ''))
   else field.input.dataset.talking = ''
   // Set before the first line can come (the stand-in says "ready" at once).
   session = { field, how, heard: '', room: !!room, raw: '', grewAt: performance.now(), breaks: [], done: room?.done, stopping: false,
@@ -278,6 +295,17 @@ export function talkStop(): void {
   else void window.api.haligtree('dictate:stop')
 }
 
+/**
+ * Gone elsewhere (a click outside the pill, the window or a key that leads away): what was heard so far is put in at
+ * once, while the field is still there to take it. Waiting for Apple to settle the words (talkStop) let a click on a
+ * tab take the page away first, and the words were lost with it.
+ */
+export function talkKeep(): void {
+  if (!session || session.room) return
+  if (!stand) void window.api.haligtree('dictate:cancel')
+  end('kept')
+}
+
 /** Esc: nothing more is heard and the faint words go. */
 export function talkCancel(): void {
   if (!session) return
@@ -288,6 +316,14 @@ export function talkCancel(): void {
 export const talking = (): boolean => session !== null
 /** True while words are being heard in this window: quick capture gives its footer's row to the recorder bar. */
 export const useTalking = (): boolean => useSyncExternalStore(subscribe, talking)
+/** Words being heard into this field now (not the room): its own “Speak” shows it listens and stops it (spoken-entry.tsx). */
+export const useTalkingInto = (into: Editor | { current: HTMLElement | null } | null | undefined): boolean =>
+  useSyncExternalStore(subscribe, () => {
+    const it = into && 'current' in into ? into.current : into
+    return !!it && !!session && !session.room && (session.field.kind === 'editor' ? session.field.editor === it : session.field.input === it)
+  })
+/** “Speak” pressed again while it listens: the words are kept, as ✓ keeps them; otherwise it starts. */
+export const speakOrStop = (start: () => void): void => (session ? talkStop() : start())
 /** Words being said in the quiet room now (speak-room.tsx). */
 export const useTalkingInRoom = (): boolean => useSyncExternalStore(subscribe, () => !!session?.room)
 /** How loud the voice is now, 0 to 1, eased so a quiet voice still shows: the room's level line reads it each frame. */
@@ -297,13 +333,24 @@ export const useTalkReady = (): boolean => useSyncExternalStore(subscribe, () =>
 // Told to the recorder (lib/recording.ts): it stops dictation before a voice note starts.
 dictation.stop = () => void (session && talkStop())
 
+/**
+ * A key that would change the words of the field being spoken into: a letter, a space or a mark (⌥ ones too), ⌫ and
+ * Delete, Tab, Return, and ⌘V, ⌘X, ⌘Z, ⇧⌘Z, ⌘⌫ and their kin. Arrows and other shortcuts change nothing.
+ */
+const changesWords = (event: KeyboardEvent): boolean =>
+  event.metaKey || event.ctrlKey
+    ? /^(v|x|z|y|d|h|k|backspace|delete)$/i.test(event.key)
+    : event.key.length === 1 || /^(Backspace|Delete|Tab|Enter|Dead)$/.test(event.key)
+
 /** The talk keys, read from Settings, and the talk pill. One in every window (main.tsx). */
 export function Talk(): React.JSX.Element | null {
   const settings = useLive(haligtree.settings, null as Settings | null)
   useSyncExternalStore(subscribe, () => (session ? `${session.heard}|${session.levels.length}|${session.levels.at(-1) ?? ''}` : null))
-  // Ways out of listening, however it began (the talk key or the slash menu's
-  // “Dictate”, which works with the talk keys off): Esc drops the words, Enter
-  // or a click keeps them.
+  // Ways out of listening, however it began (the talk key, a field's “Speak” or the slash menu's “Dictate”, which
+  // work with the talk keys off): Esc drops the words (as ×), Return keeps them (as ✓), a click elsewhere or the
+  // window put away keeps what was heard. And while it listens the field takes no typing: every key, paste or drop
+  // that would change its words does nothing (heard on the document, after the window's own keys: the talk key, Esc,
+  // Return and the app's shortcuts are read first).
   useEffect(() => {
     const down = (event: KeyboardEvent): void => {
       if (!session) return
@@ -313,19 +360,44 @@ export function Talk(): React.JSX.Element | null {
         // In the room, Esc ends it and keeps the words, as leaving the room keeps what was written.
         if (session.room) talkStop()
         else talkCancel()
-      } else if (session.how === 'tap' && !session.room && event.key === 'Enter') {
+      } else if (session.how === 'tap' && event.key === 'Enter' && !event.isComposing && !(session.room && (event.metaKey || event.ctrlKey))) {
+        // (In the room ⇧⌘↵ still leaves it, keeping the words, as the room says.)
         event.preventDefault()
         event.stopImmediatePropagation()
         talkStop()
+      } else if ((event.metaKey || event.ctrlKey) && !changesWords(event) && !/^(Meta|Control|Shift|Alt)$/.test(event.key)) {
+        // A shortcut that leads elsewhere (⌘K, ⌘1, ⌘[): the words go in first, while their field is still on show.
+        talkKeep()
       }
     }
-    // A click anywhere keeps the words, except on the pill, whose own × and ✓ say which.
-    const click = (event: MouseEvent): void => void (session?.how === 'tap' && !session.room && !(event.target as Element | null)?.closest?.('[data-talk-pill]') && talkStop())
+    const typed = (event: KeyboardEvent): void => {
+      if (!session || !changesWords(event)) return
+      // The talk key itself (⌥Space) is the window's to hear: it stops listening.
+      if (event.code === 'Space' && event.altKey) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+    }
+    // What the keys above cannot see (a word picked from the Edit menu, an accent, a drop): the field's own input.
+    const input = (event: Event): void => void (session && !writing && (event.preventDefault(), event.stopImmediatePropagation()))
+    // A click anywhere keeps the words, except on the pill, whose own × and ✓ say which, and on the field's own
+    // “Speak”, which says “Listening…” and stops it when pressed.
+    const click = (event: MouseEvent): void => void (session?.how === 'tap' && !session.room && !(event.target as Element | null)?.closest?.('[data-talk-pill], [data-talk-toggle]') && talkKeep())
+    // The window put away or hidden: what was heard is kept.
+    const away = (): void => void (session && !session.room && talkKeep())
+    const hidden = (): void => void (document.hidden && away())
     window.addEventListener('keydown', down, true)
+    document.addEventListener('keydown', typed, true)
+    for (const kind of ['beforeinput', 'paste', 'cut', 'drop'] as const) document.addEventListener(kind, input, true)
     window.addEventListener('mousedown', click, true)
+    window.addEventListener('blur', away)
+    document.addEventListener('visibilitychange', hidden)
     return () => {
       window.removeEventListener('keydown', down, true)
+      document.removeEventListener('keydown', typed, true)
+      for (const kind of ['beforeinput', 'paste', 'cut', 'drop'] as const) document.removeEventListener(kind, input, true)
       window.removeEventListener('mousedown', click, true)
+      window.removeEventListener('blur', away)
+      document.removeEventListener('visibilitychange', hidden)
     }
   }, [])
   useEffect(() => {

@@ -9,7 +9,7 @@ import { dumpOut, sortOut, suggestedTag, type Sort, type Sorted } from '../../..
 import { readTask } from '../../../../main/task-words'
 import { dayjs } from '../../../../main/dates'
 import { inReminders, remindersInUse } from '@/lib/reminders'
-import { talkInto } from './talk'
+import { speakOrStop, talkInto, useTalkingInto } from './talk'
 import { Mic } from 'lucide-react'
 import { num, plural } from '../../../../main/dates'
 import { shiftTo } from './tasks-view'
@@ -78,6 +78,7 @@ function DumpField({ onClose, onSplit }: { onClose: () => void; onSplit: (text: 
   const keyed = useByKeys(true)
   const [text, setText] = useState('')
   const field = useRef<HTMLTextAreaElement>(null)
+  const listening = useTalkingInto(field)
   const close = (): void => (chime('fold'), onClose())
   const split = (): void => (text.trim() ? (chime('tap'), onSplit(text)) : chime('nope'))
   useEffect(() => field.current?.focus(), [])
@@ -101,9 +102,14 @@ function DumpField({ onClose, onSplit }: { onClose: () => void; onSplit: (text: 
             className="mf-ruled w-full resize-none border-0 bg-transparent p-0 text-body text-foreground outline-none placeholder:italic placeholder:text-muted-foreground" />
         </div>
         <div className="flex flex-wrap items-center gap-3 border-t px-5 py-3">
-          <Tip label="Speak it: or hold the talk key in the box">
-            <Button type="button" variant="ghost" size="sm" data-brain-dump-speak className="cursor-pointer text-(--mf-muted-strong) hover:text-foreground"
-              onClick={() => (field.current?.focus(), void talkInto('tap'))}><Mic />Speak</Button>
+          {/* While the box listens it says so here, lit, and pressed it stops, keeping the words (talk.tsx). */}
+          <Tip label={listening ? 'Stop listening and keep the words  ↵' : 'Speak it: or hold the talk key in the box'}>
+            <Button type="button" variant="ghost" size="sm" data-brain-dump-speak data-talk-toggle data-listening={listening || undefined} aria-pressed={listening}
+              className={`cursor-pointer hover:text-foreground ${listening ? 'bg-accent text-foreground' : 'text-(--mf-muted-strong)'}`}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => speakOrStop(() => (field.current?.focus(), void talkInto('tap')))}>
+              <Mic className={listening ? 'text-[var(--tt-color-text-red)] motion-safe:animate-pulse' : undefined} />{listening ? 'Listening…' : 'Speak'}
+            </Button>
           </Tip>
           <span className="flex-1" />
           <Button type="button" variant="ghost" size="sm" className="cursor-pointer text-(--mf-muted-strong) hover:text-foreground" onClick={close}>Cancel<AskKey label="Escape">Esc</AskKey></Button>

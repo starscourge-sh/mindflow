@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useRef } from 'react'
 
 import { cn } from '@/lib/cn'
 import { byKeys, still } from '@/lib/motion'
-import { useCentreOn } from '@/lib/centre-on'
 import { clock } from './sound-player'
 
 /** The bars of the live level: as thin and as close as the player's waveform, so a recording keeps one look. */
@@ -14,6 +13,38 @@ const EASE = 'cubic-bezier(0.42, 0, 0.58, 1)'
 /** Kept: how long the tick shows before the bar goes back, and how long going back takes. */
 export const BACK_AFTER = 120
 export const BACK = 160
+/** The bar's own height (.mf-voice-pill), the gap it keeps under the field it serves, and its room from the window's edge. */
+const TALL = 36
+const GAP = 8
+const EDGE = 16
+/** At the window's foot (a field taller than the window, or scrolled out of sight): as high as it always floated. */
+const FOOT = 112
+const WIDE = 340
+
+/** The field and the bar under it fit in the window together. */
+const fits = (box: HTMLElement): boolean => box.getBoundingClientRect().height + GAP + TALL + 2 * EDGE <= innerHeight
+
+/**
+ * Where a floating bar stands, in the window's pixels: under the field it serves (`box`), on that field's left edge,
+ * so the box being spoken into is plain to see and nothing else on the page is covered (the owner's 18 Dec shot: it
+ * floated at the page's foot over a task row, far from the Week's box that listened). Scrolled so the field is out of
+ * sight, it waits at the window's foot until the field comes back. A field taller than the window (a long note) has
+ * no room under it: there the bar stands at the window's foot, centred on the field, and the line written into is
+ * scrolled clear of it.
+ */
+function placeFor(box: HTMLElement | null): { top: number; left: number; width: number; under: boolean } {
+  const width = Math.min(WIDE, innerWidth - 24)
+  if (!box) return { top: innerHeight - FOOT - TALL, left: (innerWidth - width) / 2, width, under: false }
+  const at = box.getBoundingClientRect()
+  if (fits(box)) {
+    const wide = Math.min(width, Math.max(at.width, 200))
+    const lowest = innerHeight - EDGE - TALL
+    return { top: at.bottom < EDGE ? lowest : Math.min(at.bottom + GAP, lowest), left: Math.max(12, Math.min(at.left, innerWidth - wide - 12)), width: wide, under: true }
+  }
+  return { top: innerHeight - FOOT - TALL, left: Math.max(12, Math.min(at.left + at.width / 2 - width / 2, innerWidth - width - 12)), width, under: false }
+}
+/** The box a field sits in: the writing box round it (WRITE_BOX, ui.tsx) if it has one, else the field itself. */
+const boxOf = (over: HTMLElement | null | undefined): HTMLElement | null => over?.closest<HTMLElement>('[data-write-box]') ?? over ?? null
 
 /**
  * Haligtree's one recorder bar, for everything that listens (a voice note, talk to type, a meeting): × on the left,
@@ -46,7 +77,6 @@ export function RecorderBar({ label, role = 'dialog', level, start, end, seconds
   const canvas = useRef<HTMLCanvasElement>(null)
   const read = useRef(level)
   read.current = level
-  const middle = useCentreOn(docked ? null : over)
 
   // The shape it grows from and goes back into: the microphone's round button where it sat, or a short pill.
   const seed = (): string => {
@@ -67,11 +97,49 @@ export function RecorderBar({ label, role = 'dialog', level, start, end, seconds
     bar.current.animate(going, { duration: BACK, delay: BACK_AFTER, easing: EASE, fill: 'forwards' })
   }, [closing]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Floating over a note, never over the line it writes into: that line is scrolled up clear of the bar, with room
-  // made under the note's end for it while the bar is up (writing at the end of a long note, there was none).
+  // Floating: placed before its first frame under the field it serves (placeFor), and kept there as the page scrolls or
+  // changes size. A field near the window's foot is first glided up so the bar fits under it; moving between under
+  // the field and the window's foot, it glides.
   useLayoutEffect(() => {
     const el = bar.current
-    if (docked || !over || !el) return
+    if (docked || !el) return
+    const box = boxOf(over)
+    let was: boolean | null = null
+    const place = (): void => {
+      const to = placeFor(box)
+      const from = was !== null && was !== to.under && !still() ? el.getBoundingClientRect() : null
+      el.style.top = `${to.top}px`
+      el.style.left = `${to.left}px`
+      el.style.width = `${to.width}px`
+      if (from) el.animate([{ translate: `${from.left - to.left}px ${from.top - to.top}px` }, { translate: '0 0' }], { duration: 220, easing: EASE })
+      was = to.under
+    }
+    // Room made under a field that fits in the window but stands too low for the bar: the page glides up by that much,
+    // the bar waiting at the window's foot for the field to rise to it.
+    if (box && fits(box)) {
+      const at = box.getBoundingClientRect()
+      const need = at.bottom + GAP + TALL + EDGE - innerHeight
+      if (need > 0 && at.bottom >= EDGE) {
+        let scroller = box.parentElement
+        while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement
+        scroller?.scrollBy({ top: need, behavior: still() ? 'instant' : 'smooth' })
+      }
+    }
+    place()
+    const watch = box ? new ResizeObserver(place) : null
+    if (box) watch!.observe(box)
+    addEventListener('resize', place)
+    addEventListener('scroll', place, { capture: true, passive: true })
+    return () => (watch?.disconnect(), removeEventListener('resize', place), removeEventListener('scroll', place, { capture: true }))
+  }, [docked, over])
+
+  // Kept at the window's foot over a long note, never over the line it writes into: that line is scrolled up clear of
+  // the bar, with room made under the note's end for it while the bar is up (writing at the end of a long note, there
+  // was none). Under the field, it covers no line of it and nothing need move.
+  useLayoutEffect(() => {
+    const el = bar.current
+    const box = boxOf(over)
+    if (docked || !over || !el || !box || fits(box)) return
     const at = getSelection()?.anchorNode
     const line = (at?.nodeType === 1 ? (at as Element) : at?.parentElement)?.closest('p, li, h1, h2, h3, h4, blockquote, pre')
     if (!line || !over.contains(line)) return
@@ -137,8 +205,7 @@ export function RecorderBar({ label, role = 'dialog', level, start, end, seconds
   return (
     <div ref={bar} role={role} aria-label={label} data-recorder-bar={docked ? 'docked' : 'floating'} {...data}
       className={cn('mf-voice-pill z-[1000] flex items-center gap-2 px-0.5',
-        docked ? 'absolute inset-0' : 'fixed bottom-28 left-1/2 w-[340px] max-w-[calc(100vw-24px)] -translate-x-1/2 animate-in fade-in-0 slide-in-from-bottom-2 duration-200')}
-      style={docked || middle === null ? undefined : { left: middle }}>
+        docked ? 'absolute inset-0' : 'fixed animate-in fade-in-0 slide-in-from-top-1 duration-200')}>
       {start}
       <span className="relative flex h-6 min-w-0 flex-1 items-center">
         {/* Faded at the left, where the oldest of it moves out. */}

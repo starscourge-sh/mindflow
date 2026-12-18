@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { call, haligtree } from '@/lib/haligtree'
 import { chime } from '@/lib/sound'
 import { saveAttachment } from '@/extensions/image-drop'
-import { talkInto } from './talk'
+import { speakOrStop, talkInto, useTalkingInto } from './talk'
 import { Chips } from './display'
 import { Tip, toast } from './ui'
 import { num } from '../../../../main/dates'
@@ -25,19 +25,23 @@ export const WAY = 'flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2
  * at its caret, in place, by the same voice as the Day's (talk.tsx). No quiet room for them (the owner, 18 Dec: "no
  * quiet room for inputs meant to be 1 or 2 lines, but speak, yes"); the Day's box speaks into the room (speakEntry).
  * In the box's top right corner, shown as the box is pointed at or written in, so a page of fields is not a page of
- * buttons; a key reaches it as any button.
+ * buttons; a key reaches it as any button. While the box listens it says so itself, lit and always shown,
+ * “Listening…”, and pressed it stops, keeping the words (as ✓ and Return do): the box spoken into is plain to see.
  */
 export function SpeakHere({ editor, label }: { editor: Editor | null; label: string }): React.JSX.Element {
-  const speak = (): void => {
+  const listening = useTalkingInto(editor)
+  const speak = (): void => speakOrStop(() => {
     if (!editor || editor.isDestroyed) return
     editor.commands.focus()
     void talkInto('tap', editor)
-  }
+  })
   return (
-    <Tip label={`Speak, and it is written in “${label}”`}>
-      <button type="button" data-speak-here aria-label={`Speak into “${label}”`} disabled={!editor} onMouseDown={(event) => (event.preventDefault(), event.stopPropagation())} onClick={speak}
-        className={`${WAY} absolute top-1.5 right-2 opacity-0 group-hover/box:opacity-100 group-focus-within/box:opacity-100 focus-visible:opacity-100 disabled:hidden`}>
-        <Mic aria-hidden className="size-3.5" />Speak
+    <Tip label={listening ? 'Stop listening and keep the words  ↵' : `Speak, and it is written in “${label}”`}>
+      <button type="button" data-speak-here data-talk-toggle data-listening={listening || undefined} aria-pressed={listening}
+        aria-label={listening ? `Stop listening in “${label}”` : `Speak into “${label}”`} disabled={!editor}
+        onMouseDown={(event) => (event.preventDefault(), event.stopPropagation())} onClick={speak}
+        className={`${WAY} absolute top-1.5 right-2 transition-[opacity,background-color,color] duration-200 disabled:hidden ${listening ? 'bg-accent text-foreground opacity-100' : 'opacity-0 group-hover/box:opacity-100 group-focus-within/box:opacity-100 focus-visible:opacity-100'}`}>
+        <Mic aria-hidden className={`size-3.5 transition-colors duration-200 ${listening ? 'text-[var(--tt-color-text-red)] motion-safe:animate-pulse' : ''}`} />{listening ? 'Listening…' : 'Speak'}
       </button>
     </Tip>
   )

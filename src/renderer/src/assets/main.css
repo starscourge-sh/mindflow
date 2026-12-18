@@ -4607,6 +4607,15 @@ html[data-overhang] body > [data-leftover-row] [data-leftover]:hover {
   color: var(--muted-foreground);
   opacity: 0.7;
 }
+/* The field being spoken into takes no typing while it listens, so it shows no caret: the words arriving are the only
+   thing moving in it (the owner, 18 Dec: "should i be able to type while speaking. i think not"). */
+/* Stronger than every field's own caret colour (the Journal's boxes set theirs), and the drawn living caret goes too. */
+.tiptap[data-talking],
+input[data-talking],
+textarea[data-talking] {
+  caret-color: transparent !important;
+}
+:root[data-talking] .mf-living-caret { opacity: 0; }
 input[data-talking]::selection,
 textarea[data-talking]::selection {
   background: transparent;
