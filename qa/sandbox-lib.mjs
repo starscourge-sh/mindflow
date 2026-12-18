@@ -228,13 +228,19 @@ export async function sandbox({ width = 1000, height = 700, seeded = true, at, w
   // check asks about can still be seen afterwards (the owner, 13 Dec: "do you take screenshots at an intereval so that
   // by the time the tests are over you may look at the screenshots for problem checks would not catch"). One at a time,
   // at most 900, stopped by close: nothing outlives the run.
+  let held = false
+  let holding = () => Promise.resolve()
+  const holdFrames = (on) => holding(on)
   if (process.env.QA_FRAMES && process.env.QA_FRAMES !== 'none') {
     const dir = process.env.QA_FRAMES
     mkdirSync(dir, { recursive: true })
     let n = 0, busy = false
+    // Held while a probe times frames (holdFrames): each picture and its page read take the window's thread for up to
+    // a tenth of a second, which a frame timing would count as the app's own.
+    holding = (on) => (held = on, on && busy ? new Promise((done) => { let k = 0; const t = setInterval(() => (!busy || ++k > 250) && (clearInterval(t), done()), 20) }) : Promise.resolve())
     const every = Math.max(500, Number(process.env.QA_FRAMES_EVERY) || 2000)
     const shoot = () => {
-      if (busy || n >= 900) return Promise.resolve()
+      if (busy || held || n >= 900) return Promise.resolve()
       busy = true
       const frame = String(++n).padStart(4, '0')
       return h.screenshot({ path: `${dir}/${frame}.jpg`, type: 'jpeg', quality: 70, scale: 'css', timeout: 3000 })
@@ -258,5 +264,5 @@ export async function sandbox({ width = 1000, height = 700, seeded = true, at, w
     const shut = close
     close = async () => (clearInterval(timer), await shoot(), tell(), shut())
   }
-  return { qa, electron, page, h, errors, v, go, send, size, theme, look, both, close, now, boxShown, boxUp, boxAway, mainUp }
+  return { qa, electron, page, h, errors, v, go, send, size, theme, look, both, close, now, boxShown, boxUp, boxAway, mainUp, holdFrames }
 }
