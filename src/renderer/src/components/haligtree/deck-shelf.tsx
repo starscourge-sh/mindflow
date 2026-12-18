@@ -307,7 +307,8 @@ async function shareDeck(tag: string, name: string): Promise<void> {
  * on two pages or more, the most carded first.
  */
 function BookCoverage(): React.JSX.Element | null {
-  const all = useLive(() => call<BrowsedCard[]>('cards:all'), [] as BrowsedCard[], [], ['item'])
+  // Cards made from a PDF are your own: a shared deck's are never read for this.
+  const all = useLive(() => call<BrowsedCard[]>('cards:own'), [] as BrowsedCard[], [], ['item'])
   const [every, setEvery] = useState(false)
   const books = [...Map.groupBy(all.filter((card) => card.made === 'pdf' && card.source), (card) => card.source)].filter(([, cards]) => coverageOf(cards)).sort((a, b) => b[1].length - a[1].length)
   if (!books.length) return null
