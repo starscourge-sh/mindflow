@@ -228,6 +228,52 @@ try {
     check('Goals › Ended: its count is the goals listed under it', Number(endedTab ?? 0) === endedRows && endedRows > 0, JSON.stringify({ endedTab, endedRows }))
   })
 
+  // ---- An everyday user keeps goals beside their tasks: Tasks › Goals is the Goals page under Tasks' row (the owner, 18 Dec,
+  // "keep the current page for easy fallback"): the same goals, each with its days left and its last log, and one made
+  // there is on the Goals page too.
+  await chapter('Tasks › Goals', async () => {
+    // What a Goals list shows under its "Goals" tab: the tab's count, each goal's name, and whether each carries its days
+    // left and how it is going (its last log, or the card's large days left for the ones that need you now).
+    const goalsShown = (chips) => h.evaluate((chips) => {
+      const rows = [...document.querySelectorAll('[data-page] [data-goals-column] button[data-row]')]
+      const cards = [...document.querySelectorAll('[data-page] [data-need-you] [data-goal-left]')]
+      return {
+        counted: document.querySelector(`[data-chips="${chips}"] [data-chip="open"]`)?.getAttribute('aria-label')?.match(/(\d+)$/)?.[1] ?? null,
+        titles: rows.map((one) => one.innerText.split('\n')[0].trim()).sort(),
+        cards: cards.length,
+        bare: rows.filter((one) => !one.querySelector('[data-goal-days]') || !one.querySelector('[data-goal-last-log], [data-goal-day]')).map((one) => one.innerText.split('\n')[0])
+      }
+    }, chips)
+    await cmdk('Go to Goals', 'Go to Goals')
+    await h.locator('[data-chips="goals"] [data-chip="open"]').first().click(); await wait(900)
+    const page = await goalsShown('goals')
+    await side('Tasks')
+    await h.locator('[data-chips="tasks-when"] [data-chip="taskgoals"]').first().click(); await wait(1300)
+    await h.locator('[data-chips="tasks-goals"] [data-chip="open"]').first().click(); await wait(900)
+    const there = await goalsShown('tasks-goals')
+    const bar = await h.evaluate(() => [...document.querySelectorAll('[data-chips="tasks-when"] [role="tab"]')].map((one) => one.innerText.trim()))
+    check('Tasks › Goals: a tab after Projects in Tasks\' own row, lit, with Goals\' own lists on the line',
+      bar.indexOf('Goals') === bar.indexOf('Projects') + 1 && (await pageId()) === 'taskgoals' && (await h.locator('[data-chips="tasks-goals"]').count()) === 1, JSON.stringify({ bar, page: await pageId() }))
+    check('Tasks › Goals: the same goals as the Goals page, the same count, each with its days left and how it is going',
+      !!there.counted && there.counted === page.counted && JSON.stringify(there.titles) === JSON.stringify(page.titles) && there.cards === page.cards && !there.bare.length && there.titles.length + there.cards > 0,
+      JSON.stringify({ page, there }))
+    // A goal made from the tab, with "New goal" in its line: kept for someday, listed under the tab's Someday, and on the Goals page's.
+    await h.locator('[data-page] [data-new-goal]').first().click(); await wait(600)
+    const dialog = h.locator('[role=dialog][aria-label="New goal"]')
+    await h.keyboard.type('Walk the Camino')
+    await dialog.locator('[data-goal-someday]').click(); await wait(400)
+    await dialog.getByPlaceholder('e.g. Visit Hobbiton').click(); await h.keyboard.press('Enter'); await wait(1500)
+    await h.keyboard.press('Escape'); await wait(600)
+    await h.locator('[data-chips="tasks-goals"] [data-chip="someday"]').first().click(); await wait(900)
+    const made = await h.locator('[data-page] button[data-row]', { hasText: 'Walk the Camino' }).count()
+    const stayed = await pageId()
+    await cmdk('Go to Goals', 'Go to Goals')
+    await h.locator('[data-chips="goals"] [data-chip="someday"]').first().click(); await wait(900)
+    const onPage = await h.locator('[data-page] button[data-row]', { hasText: 'Walk the Camino' }).count()
+    check('Tasks › Goals: "New goal" there makes a goal listed under its Someday, and on the Goals page\'s Someday too',
+      made > 0 && stayed === 'taskgoals' && onPage > 0, JSON.stringify({ made, stayed, onPage }))
+  })
+
   // ---- An appointment on the Calendar's Day.
   await chapter('Calendar Day', async () => {
     await side('Calendar')

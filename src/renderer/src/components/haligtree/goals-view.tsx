@@ -1,6 +1,7 @@
 import { FloatingSwitch } from './tab-chips'
 import { PlainField, type PlainHandle } from './presets'
 import { TabChips } from './tab-chips'
+import { TasksTabs } from './tasks-view'
 import { OnceHint } from './page-hint'
 import { DOT as SHARED_DOT, GAP as SHARED_GAP } from './time-dots'
 import { dropLines, keepLines } from '@/lib/clue-lines'
@@ -34,7 +35,7 @@ import { calendarsNow, events, useCalendars } from '@/lib/events'
 import { PICKED } from './row-shape'
 import { runAt } from '@/lib/picked-run'
 import { usePickLines } from '@/lib/pick-lines'
-import { AskKey, Empty, FoldItem, Grows, MenuRows, Island, Kbd, PANEL_FIELD, PanelRow, POP_ISLANDS, Page, Prop, Props, Rolling, Stepper, Tip, refuse, toast, typing, useListKeys, quietly } from './ui'
+import { AskKey, FoldItem, Grows, MenuRows, Island, Kbd, PANEL_FIELD, PanelRow, POP_ISLANDS, Page, Prop, Props, Rolling, Stepper, Tip, refuse, toast, typing, useListKeys, quietly } from './ui'
 import { useFolding } from './items-view'
 import { ICE, KIND_ICON, kindOf } from '@/lib/goal-kind'
 import { archive, privateMany, useOwnOrder } from '@/lib/notes'
@@ -630,6 +631,13 @@ const ACT = {
 /** A panel line's icon: the one its words wear in every menu. */
 const ICON = menuIcon
 /** The someday list as one part of its page, and a goal that stands alone in a list kept the latest first (carry.tsx's Parts). */
+/** Each tab's empty example: what follows "set a goal", the bold part and then the rest. */
+const TRY: Record<Tab, [string, string]> = {
+  open: [': a day you are aiming for.', ' It counts down at the top of Home and keeps a log of the road there. Or leave the day out: a someday goal, for the life list.'],
+  someday: [' with no day on it.', ' Places to go and things to do one day stand here, your life list, the crossed-off ones at its foot.'],
+  iced: [', then put it on ice from its page to pause it.', ' It leaves Home and the desktop, and its countdown stops. Taken off, its day moves out by the days it waited.'],
+  settled: ['. Once its day has passed it asks how it went:', ' made it, missed, or gave it up. It rests here after, logs and all.']
+}
 const SOMEDAY = ':someday'
 const ALONE = ':alone:'
 
@@ -671,7 +679,12 @@ const pageMenu = (item: Item): MenuItem[] => [...openItems('goal', item.id), ses
  * Goals, in the main window: the open ones nearest first, the settled ones
  * under Settled, and the one picked open beside them.
  */
-export function GoalsView({ focus, onOpen }: { focus?: string; onOpen?: (type: string, id: string) => void }): React.JSX.Element {
+/**
+ * Goals: its own page (the sidebar's Goals row), and the same page as a tab of Tasks (`inTasks`, view "taskgoals"): one
+ * component, so the tab is the page and never a look-alike (the owner, 18 Dec: "lets try it and see, but keep the current
+ * page for easy fallback"). In Tasks, Tasks' own tabs float at the foot and Goals' four lists stand at the line's left.
+ */
+export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; onOpen?: (type: string, id: string) => void; inTasks?: boolean }): React.JSX.Element {
   const all = useLive(() => haligtree.items('goal'), [] as Item[], [], ['item'])
   const today = useToday()
   const [show, setShow] = useState<Tab>('open')
@@ -834,12 +847,14 @@ export function GoalsView({ focus, onOpen }: { focus?: string; onOpen?: (type: s
     window.addEventListener('haligtree:group', onGroup)
     return () => (window.removeEventListener('keydown', onKey, true), window.removeEventListener('haligtree:group', onGroup))
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // Goals, Someday, On ice and Ended, each with its count: floating at the foot on the Goals page, on the line in Tasks.
+  const goalTabs = <TabChips name={inTasks ? 'tasks-goals' : 'goals'} data={inTasks ? 'goals-tab' : undefined} float={!inTasks} tabs={TABS.map((one) => ({ value: one.id, label: one.label, count: unloaded(all) ? undefined : listOf(one.id).length }))} value={show} onChange={switchTo} drops={Object.fromEntries(TABS.map((one) => [one.id, one.id]))} />
   return (
     // The list and the one open beside it come in together, once both are read (lib/reads-in.tsx).
     <ReadsIn className="contents">
       {/* Sent here for one goal: the page waits for it too, so it opens on the goal beside the list, not on the list alone first;
           the goal never waits for the list, which comes in whole beside it once drawn. */}
-      <Page aside={!!open || !!coming} waiting={unloaded(all) || unloaded(own.order) || (!!focus && (coming ?? open?.id) !== focus) || !listShown} apart={sent} title="Goals" search={!unloaded(all) && all.length > 0 && <ListSearch value={typed} onChange={setTyped} onDone={() => undefined} placeholder="Find a goal" />} count={several.chosen.length || undefined} unit={several.chosen.length ? ['selected', 'selected'] : ['goal', 'goals']}
+      <Page aside={!!open || !!coming} waiting={unloaded(all) || unloaded(own.order) || (!!focus && (coming ?? open?.id) !== focus) || !listShown} apart={sent} title="Goals" lead={inTasks && !several.bar ? <span data-list-tabs className="flex" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink))' }}>{goalTabs}</span> : undefined} search={!unloaded(all) && all.length > 0 && <ListSearch value={typed} onChange={setTyped} onDone={() => undefined} placeholder="Find a goal" />} count={several.chosen.length || undefined} unit={several.chosen.length ? ['selected', 'selected'] : ['goal', 'goals']}
         // Which goals show, at the line's left before the count, on the list's edges as Tasks' tabs (qa/list-edges.mjs): apart from the buttons that make or gather goals.
         // The tabs float at the pane's foot (FloatingSwitch), so they are no lead: as one they left the line's left empty and the
         // count on the right behind a hairline with nothing before it (3 Dec). They are drawn below, taking no room.
@@ -853,7 +868,8 @@ export function GoalsView({ focus, onOpen }: { focus?: string; onOpen?: (type: s
           </span>
         }
       >
-        {!several.bar && <div data-list-tabs className="contents"><FloatingSwitch><TabChips name="goals" float tabs={TABS.map((one) => ({ value: one.id, label: one.label, count: unloaded(all) ? undefined : listOf(one.id).length }))} value={show} onChange={switchTo} drops={Object.fromEntries(TABS.map((one) => [one.id, one.id]))} /></FloatingSwitch></div>}
+        {/* In Tasks, Tasks' row floats at the foot, the same on every Tasks tab; Goals' lists are at the line's left (lead). */}
+        {inTasks ? <TasksTabs mode="taskgoals" onOpen={onOpen} /> : !several.bar && <div data-list-tabs className="contents"><FloatingSwitch>{goalTabs}</FloatingSwitch></div>}
         {!listShown ? null : items.length ? (
           <div data-goals-column>
           {needs.length > 0 && (
@@ -878,28 +894,13 @@ export function GoalsView({ focus, onOpen }: { focus?: string; onOpen?: (type: s
           <div className="list-edge"><OnceHint name={`goals-drag-${show}`} said={dragSaid} after="goals" when={listed.length > 1} plain /></div>
           </>}
           </div>
-        ) : unloaded(all) ? null : !all.length ? (
-          // None set yet: the page as it will look, with a few made-up ones.
-          <Example tryIt={<><strong><button type="button" onClick={() => void startGoal(go)} className="text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60">set a goal</button>: a day you are aiming for.</strong> It counts down at the top of Home and keeps a log of the road there. Or leave the day out: a someday goal, for the life list.</>}>
+        ) : unloaded(all) ? null : (
+          // Nothing under this tab, with goals set or none at all: the tab as it will look, with a few made-up ones of its
+          // own kind, and "set a goal" live in the line (the owner, 18 Dec: a plain "Nothing counting down" card stood
+          // where every other list shows its ghost example).
+          <Example tryIt={<><strong><button type="button" data-goals-try onClick={() => void startGoal(go)} className="cursor-pointer text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60">set a goal</button>{TRY[show][0]}</strong>{TRY[show][1]}</>}>
             <NoteList groups={[['', islanded([{ entries: exampleGoals().filter((one) => tabOf(one) === show).map((one) => goalEntry(one, today)) }])[0].entries]]} density="list" table="nuggets" cursor={-1} onPick={() => undefined} className="list-edge my-2" />
           </Example>
-        ) : show === 'open' ? (
-          // Goals there are, but none counting down (someday, ended or on ice): never "No goals yet", which was untrue.
-          <Empty title="Nothing counting down" action={<Button variant="secondary" size="sm" onClick={() => void startGoal(go)}><Plus className="size-3.5" /> New goal</Button>}>
-            A goal is a day you are working toward: it counts down at the top of Home and keeps a log of the road there.
-          </Empty>
-        ) : show === 'someday' ? (
-          <Empty title="Nothing on your someday list" action={<Button variant="secondary" size="sm" onClick={() => void startGoal(go)}><Plus className="size-3.5" /> New goal</Button>}>
-            Places to go and things to do one day, with no date on them: make a goal and turn on “Someday”.
-          </Empty>
-        ) : show === 'iced' ? (
-          <Empty title="No goals on ice">
-            A goal you want to pause goes on ice from its page: it leaves Home and the desktop, and its countdown stops. Taken off, its day moves out by the days it waited.
-          </Empty>
-        ) : (
-          <Empty title="No goals ended yet">
-            Once a goal's day has passed it asks how it went: made it, missed, or gave it up. It rests here after, logs and all.
-          </Empty>
         )}
       </Page>
       {/* In a window of its own, its place here says so (GoalDetail's own Apart), and it is read again on every change. */}
