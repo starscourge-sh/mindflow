@@ -235,7 +235,7 @@ export function GoalsCard(): React.JSX.Element {
   const soonest = nearest ? daysLeft(nearest.goalAt!, today) : null
   // How many goals on screen have no ring of their own (main's beacons): "+2". With none past the third, how many there are.
   const past = useLive(() => window.api.goalsPast(), 0, [goals.length])
-  useRingWords(past > 0 ? { words: 'More goals', number: moreSaid(past) } : { words: 'Goals', number: String(goals.length), said: soonest === null ? undefined : `nearest: ${leftSaid(soonest).toLowerCase()}` })
+  useRingWords(past > 0 ? { words: 'More goals', number: moreSaid(past) } : { words: 'Goals', number: String(goals.length), unit: goals.length === 1 ? 'goal' : 'goals', said: soonest === null ? undefined : `nearest: ${leftSaid(soonest).toLowerCase()}` })
   const [focus, setFocus] = useState<string | null>(null)
   // The goal focused has ended or gone: all of them again.
   const focused = goals.find((one) => one.id === focus) ?? null

@@ -17,7 +17,9 @@ import { useLive } from '@/lib/haligtree'
 /** How the room was come into: to write, or to speak (the words said are written in it as they come). */
 export type RoomWay = 'write' | 'speak'
 /** How long the room takes to fade back into the page (main.css, mf-room-out). */
-const LEAVE = 160
+const LEAVE = 150
+/** How long the words take to fade in on the page once the room is gone (main.css, data-room-back), and a frame more. */
+const BACK = 180
 
 /**
  * The quiet room: the page you are writing on, over the whole window, with
@@ -53,6 +55,7 @@ export function useWritingRoom(editor: Editor | null): { on: boolean; way: RoomW
   // Going: the room fades back into the page before it is gone, never a jump.
   const [leaving, setLeaving] = useState(false)
   const going = useRef(0)
+  const back = useRef(0)
   useEffect(() => () => clearTimeout(going.current), [])
   // The focus band, if chosen: in the room only.
   const focus = useFocus()
@@ -68,8 +71,8 @@ export function useWritingRoom(editor: Editor | null): { on: boolean; way: RoomW
   const close = (): void => {
     if (!on || leaving) return
     chime('fold')
-    // The page under it drawn again before the room fades off it.
-    document.querySelectorAll('[data-room-shut]').forEach((one) => one.removeAttribute('data-room-shut'))
+    // The page under it drawn again, and open again, before the room fades off it: one look at the window, not two.
+    document.querySelectorAll<HTMLElement>('[data-room-shut]').forEach((one) => ((one.inert = false), one.removeAttribute('data-room-shut')))
     if (still()) return setOn(false)
     setLeaving(true)
     going.current = window.setTimeout(() => (setOn(false), setLeaving(false)), LEAVE)
@@ -123,12 +126,21 @@ export function useWritingRoom(editor: Editor | null): { on: boolean; way: RoomW
       el.inert = true
       shut.push(el)
     }
-    if (room) for (let at: Element = room; at.parentElement && at !== document.body; at = at.parentElement) for (const one of at.parentElement.children) if (one !== at) hush(one)
-    // And left undrawn once the room has faded in over them (main.css [data-room-shut]): drawn till then, the page
-    // never blinks out under a room still coming in. Leaving, they are drawn again first (close, above).
-    const hide = (event?: Event): void => void ((!event || event.target === room) && shut.forEach((one) => one.setAttribute('data-room-shut', '')))
+    // Shut, and left undrawn (main.css [data-room-shut]), once the room has faded in over them: drawn till then, the
+    // page never blinks out under a room still coming in. Shut then and not as the room opens: shutting the whole
+    // window had it worked out again in the room's first frame (30 ms, the 18 Dec trace at 1890 by 1050), where the
+    // fade begins; once the room is whole over them, that work is a frame no one sees move. Never on the fade out's
+    // end. Leaving, they are open and drawn again first (close, above).
+    const hide = (event?: Event): void => {
+      if (event && (event.target !== room || room?.hasAttribute('data-room-leaving'))) return
+      if (room) for (let at: Element = room; at.parentElement && at !== document.body; at = at.parentElement) for (const one of at.parentElement.children) if (one !== at) hush(one)
+      shut.forEach((one) => one.setAttribute('data-room-shut', ''))
+    }
     if (still()) hide()
     else room?.addEventListener('animationend', hide)
+    clearTimeout(back.current)
+    room?.removeAttribute('data-room-back')
+    document.documentElement.removeAttribute('data-room-out')
     document.documentElement.setAttribute('data-in-room', '')
     tellDeskWriting()
     return () => {
@@ -136,7 +148,13 @@ export function useWritingRoom(editor: Editor | null): { on: boolean; way: RoomW
       room?.removeEventListener('animationend', hide)
       way.forEach((one) => one.removeAttribute('data-room-way'))
       shut.forEach((one) => ((one.inert = false), one.removeAttribute('data-room-shut')))
-      document.documentElement.removeAttribute('data-in-room')
+      // Back on the page: its words set at the page's size at once while unseen (main.css data-room-out), then faded in
+      // where they land (data-room-back), for as long as that fade lasts.
+      const root = document.documentElement
+      root.setAttribute('data-room-out', '')
+      if (!still()) room?.setAttribute('data-room-back', '')
+      back.current = window.setTimeout(() => (root.removeAttribute('data-room-out'), room?.removeAttribute('data-room-back')), BACK)
+      root.removeAttribute('data-in-room')
       tellDeskWriting()
     }
   }, [on, editor])

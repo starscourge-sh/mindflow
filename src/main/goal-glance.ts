@@ -3,17 +3,17 @@ import { daysBetween, daysLeft, leftSaid, wayThrough } from './goal-days.ts'
 import { num } from './dates.ts'
 
 /**
- * A goal at a glance: what its ring in the notch reads, and what is said beside its name (notch.tsx).
- * The ring, the name's pill and the card read one number, so all three are worked out here, once, from the
+ * A goal at a glance: what its ring in the notch reads, and what its tip says beside its name (notch.tsx).
+ * The ring, its tip and the card read one number, so all three are worked out here, once, from the
  * goal's own days (goal-days.ts) and never from each other. Pure, so each state is tested on its own
  * (test/goal-glance.test.ts).
  */
 export type Glance = {
   /** In the middle of the ring: the days left ("12", "215", "1,204"), exactly as its card's large number says them; "Today"; the days past; or nothing for a goal with no day. */
   number: string
-  /** Under the number, small, only where the number is not days left: "past". */
-  unit: '' | 'past'
-  /** The same in words, for the pill: "12 days left", "Today", "3 days past", "No day set". */
+  /** Under the number, small, what it counts: "days" left, or "past". None under "Today", which says itself. */
+  unit: '' | 'days' | 'past'
+  /** The same in words, for the ring's tip: "12 days left", "Today", "3 days past", "No day set". */
   said: string
   /** How much of its time is gone, 0 to 1: the ring. A goal with no day has no ring to fill. */
   gone: number
@@ -43,42 +43,15 @@ export function glanceOf(goal: GlanceGoal, today: string, at = new Date()): Glan
   if (left < 0) return { number: num(-left), unit: 'past', said: leftSaid(left), gone, pressing, needsYou }
   if (left === 0) return { number: 'Today', unit: '', said: leftSaid(0), gone, pressing, needsYou }
   // Days, however far off, written as the card's large number writes them (goals-view.tsx NeedBody): the ring
-  // and the card say one number. Weeks on the ring beside days on the card would be two.
-  return { number: num(left), unit: '', said: leftSaid(left), gone, pressing, needsYou }
+  // and the card say one number. Weeks on the ring beside days on the card would be two. "days" under it, so the ring
+  // says what it counts at rest, never only once pointed at (the owner's rule: a chart reads in 3 seconds).
+  return { number: num(left), unit: 'days', said: leftSaid(left), gone, pressing, needsYou }
 }
 
 /**
  * The goals past the notch's three rings, as their one ring says them: "+2". Nothing when there are none.
  */
 export const moreSaid = (count: number): string => (count > 0 ? `+${num(count)}` : '')
-
-/**
- * A name set in a pill: whole on one line where it fits, else on two, and past two lines cut after a whole word with
- * an ellipsis, never mid-word. `fits(text)` says whether a line of words fits the pill's width (the page measures;
- * the tests count letters). A single word longer than a line is the one thing broken inside itself.
- */
-export function nameLines(name: string, fits: (text: string) => boolean): string[] {
-  const words = name.trim().split(/\s+/).filter(Boolean)
-  if (!words.length) return ['']
-  const lines: string[] = []
-  let line = ''
-  let at = 0
-  for (; at < words.length; at++) {
-    const next = line ? `${line} ${words[at]}` : words[at]
-    if (fits(next) || !line) {
-      line = next
-      continue
-    }
-    lines.push(line)
-    line = words[at]
-    if (lines.length === 2) break
-  }
-  if (lines.length < 2) return [...lines, line]
-  // A third line was wanted: the second ends after a whole word, with the ellipsis, as long as that still fits.
-  const second = lines[1].split(' ')
-  while (second.length > 1 && !fits(`${second.join(' ')}…`)) second.pop()
-  return [lines[0], `${second.join(' ')}…`]
-}
 
 /**
  * What a card's ring in the notch and the name beside it read, said by the card itself as its words change
@@ -90,9 +63,9 @@ export type RingWords = {
   words: string
   /** In the ring's middle: a goal's days left, Today's open tasks. */
   number?: string
-  /** Under the number, small, where it is not days left: "past". */
+  /** Under the number, small, what it counts: "days", "past", "open". */
   unit?: string
-  /** Beside the name, in the quieter ink: "12 days left", "6 open · 1 done". */
+  /** In the ring's tip after the name, in the quieter ink: "12 days left", "6 open · 1 done". */
   said?: string
   ring?: { gone: number; ink: string }
   /** A note's paper, where there is no ring. */

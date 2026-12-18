@@ -6,10 +6,10 @@ import { chime } from '@/lib/sound'
 import { wornStyle } from '@/lib/theme'
 import { carryWindow } from '@/lib/carry'
 import { useAppearance } from '@/lib/haligtree'
-import { Rolling, Toaster } from './ui'
+import { Rolling, Tip, Toaster } from './ui'
 import { GoalCard, GoalsCard } from './goal-beacon'
 import { useToday } from './goals-view'
-import { nameLines, type NotchRing, type NotchState, type RingWords } from '../../../../main/goal-glance'
+import type { NotchRing, NotchState, RingWords } from '../../../../main/goal-glance'
 import { dayKey } from '../../../../main/dates'
 import { NOTCH, NOTCH_WINDOW, notchSpan, notchTall, STEP } from '../../../../main/notch-place'
 
@@ -19,13 +19,12 @@ const GLIDE = { duration: 0.42, ease: [0.22, 1, 0.36, 1] } as const
 const MIDDLE = NOTCH_WINDOW.height / 2
 /** How tall a goal's card is, open in the notch, and the goals' together. */
 const tallOf = (key: string): number => (key.startsWith('goals:') ? 380 : 396)
-/** A ring's far side from the screen's edge, and its name's, from the ring's own edge side. */
+/** A ring's far side from the screen's edge. */
 const RING_IN = (NOTCH.wide - NOTCH.ring) / 2
-const PILL_IN = NOTCH.wide + NOTCH.gap - RING_IN
+/** How far a ring's tip stands from the ring: clear of the glass by a ring's gap, beside it, never on it. */
+const TIP_OUT = NOTCH.wide - RING_IN - NOTCH.ring + NOTCH.gap
 /** How near the notch the pointer brings it back out of the edge: in from the screen's side, and above or below it. */
 const NEAR = 90
-/** A name is whole on one line up to this width, then takes a second. */
-const NAME_MAX = 240
 
 type Shape = { wide: number; top: number; bottom: number; round: number }
 /** The glass's outline, flush with the screen's edge and flaring out along it: native/glass.mm NotchPath draws the blur to the same curves. */
@@ -38,7 +37,7 @@ function outline({ wide, top: t, bottom: b, round: r }: Shape, right: boolean): 
 
 /**
  * The notch: a strip of frosted glass that is part of the screen's edge, with a ring for each folded card and a “+” for
- * a new note (main's index.ts says what it holds and where it stands). Pointed at, a ring says its name beside it. A
+ * a new note (main's index.ts says what it holds and where it stands). Pointed at, a ring's tip says its name. A
  * goal pressed swells the glass itself into its card, its ring staying where it was and turning gold; another ring
  * switches to that goal; “–”, Esc or a click away folds it. Pressed and carried, the whole of it slides along the edge.
  */
@@ -149,7 +148,7 @@ export function Notch(): React.JSX.Element | null {
       </AnimatePresence>
       <AnimatePresence initial={false}>
         {rings.map((ring, nth) => (
-          <Ring key={ring.key} edge={edge} top={first + nth * STEP} ring={ring} open={ring.key === open}
+          <Ring key={ring.key} edge={edge} top={first + nth * STEP} ring={ring} open={ring.key === open} quiet={!!open || carried}
             name={ring.more ? `${ring.more} more` : ring.words.words} said={ring.more ? undefined : ring.words.said}
             label={ring.more ? `${ring.more} more on the desk` : `${ring.words.words}${ring.words.said ? `, ${ring.words.said}` : ''}. Click to ${ring.key === open ? 'fold' : 'open'}`}
             onClick={(event) => {
@@ -158,10 +157,10 @@ export function Notch(): React.JSX.Element | null {
               window.api.notchPress(ring.key, right ? at.left : at.right, at.bottom)
             }}
             onContextMenu={(event) => (event.preventDefault(), window.api.notchMenu(ring.key, event.clientX, event.clientY))}>
-            {ring.more ? <Count text={`+${ring.more}`} /> : <Mark words={ring.words} gold={ring.key === open} />}
+            {ring.more ? <Count text={`+${ring.more}`} unit="more" /> : <Mark words={ring.words} gold={ring.key === open} />}
           </Ring>
         ))}
-        <Ring key="plus" edge={edge} top={first + rings.length * STEP} name="New note" label="New sticky note" onClick={() => (chime('pin'), window.api.newStickyNote())}>
+        <Ring key="plus" edge={edge} top={first + rings.length * STEP} quiet={!!open || carried} name="New note" label="New sticky note" onClick={() => (chime('pin'), window.api.newStickyNote())}>
           <Plus aria-hidden className="size-[19px]" strokeWidth={2} />
         </Ring>
       </AnimatePresence>
@@ -175,8 +174,13 @@ function OneGoal({ id }: { id: string }): React.JSX.Element {
   return <GoalCard id={id} today={useToday()} />
 }
 
-/** One ring on the glass, with no disc of its own, and its name beside it: a piece of the same glass, out while it is pointed at (main.css). */
-function Ring({ edge, top, name, said, label, ring, open = false, onClick, onContextMenu, children }: {
+/**
+ * One ring on the glass, with no disc of its own. Pointed at (or reached by keys), the app's own tip says its name and
+ * what its number means, beside the glass and never on it; a goal open or the notch carried, it says nothing. The name
+ * was a cream pill of the notch's glass, as tall as a ring, which read as part of whatever page was under it and hid
+ * that page's own controls (the owner, 18 Dec): a tip is small and plainly the app's, as every other control's is.
+ */
+function Ring({ edge, top, name, said, label, ring, open = false, quiet = false, onClick, onContextMenu, children }: {
   edge: 'left' | 'right'
   top: number
   name: string
@@ -184,44 +188,38 @@ function Ring({ edge, top, name, said, label, ring, open = false, onClick, onCon
   label: string
   ring?: NotchRing
   open?: boolean
+  quiet?: boolean
   onClick: (event: React.MouseEvent<HTMLButtonElement>) => void
   onContextMenu?: (event: React.MouseEvent) => void
   children: React.ReactNode
 }): React.JSX.Element {
-  const words = useRef<HTMLSpanElement>(null)
-  const [lines, setLines] = useState([name])
-  // Measured in its own face, again once that has arrived: a name is whole on one line or two, cut only after a whole word.
-  useLayoutEffect(() => {
-    const pen = document.createElement('canvas').getContext('2d')
-    const set = (): void => {
-      if (!pen || !words.current) return
-      // Put together from its parts: the shorthand is empty where the face sets more than it can say, and the pen would keep its own small letters.
-      const face = getComputedStyle(words.current)
-      pen.font = `${face.fontWeight} ${face.fontSize} ${face.fontFamily}`
-      setLines(nameLines(name, (text) => pen.measureText(text).width <= NAME_MAX))
-    }
-    set()
-    document.fonts.addEventListener('loadingdone', set)
-    return () => document.fonts.removeEventListener('loadingdone', set)
-  }, [name])
+  const tip = quiet ? '' : (
+    <span data-notch-tip className="flex items-baseline gap-2">
+      <span data-notch-name className="private-text">{name}</span>
+      {said && <span data-notch-said className="shrink-0 text-muted-foreground tabular-nums">{said}</span>}
+    </span>
+  )
   return (
-    <motion.button type="button" data-notch-ring={ring?.key ?? 'plus'} aria-label={label} aria-expanded={ring && !ring.more ? open : undefined}
-      onClick={onClick} onContextMenu={onContextMenu}
-      initial={{ opacity: 0, y: top }} animate={{ opacity: 1, y: top }} exit={{ opacity: 0, transition: { duration: 0.12 } }} transition={still() ? { duration: 0 } : GLIDE}
-      style={{ [edge]: RING_IN, width: NOTCH.ring, height: NOTCH.ring }}
-      className="pointer-events-auto absolute top-0 cursor-pointer rounded-full text-foreground outline-none">
-      <span className="grid size-full place-items-center">{children}</span>
-      <span data-notch-pill aria-hidden style={{ [edge]: PILL_IN }} className="pointer-events-none absolute top-0 flex h-[40px] items-center gap-[9px] rounded-[20px] px-[17px] whitespace-nowrap">
-        <span ref={words} data-notch-name className="private-text flex flex-col items-start text-[15px] leading-[17px] font-medium">{lines.map((line, at) => <span key={at}>{line}</span>)}</span>
-        {said && <span data-notch-said className="text-[14px] text-muted-foreground tabular-nums">{said}</span>}
-      </span>
-    </motion.button>
+    <Tip label={tip} side={edge === 'right' ? 'left' : 'right'} offset={TIP_OUT}>
+      <motion.button type="button" data-notch-ring={ring?.key ?? 'plus'} aria-label={label} aria-expanded={ring && !ring.more ? open : undefined}
+        onClick={onClick} onContextMenu={onContextMenu}
+        initial={{ opacity: 0, y: top }} animate={{ opacity: 1, y: top }} exit={{ opacity: 0, transition: { duration: 0.12 } }} transition={still() ? { duration: 0 } : GLIDE}
+        style={{ [edge]: RING_IN, width: NOTCH.ring, height: NOTCH.ring }}
+        className="pointer-events-auto absolute top-0 cursor-pointer rounded-full text-foreground outline-none">
+        <span className="grid size-full place-items-center">{children}</span>
+      </motion.button>
+    </Tip>
   )
 }
 
-/** A plain count where a ring would be: "+2" for the cards past the notch's end. */
-function Count({ text }: { text: string }): React.JSX.Element {
-  return <span data-ring-number className="font-heading text-[16px] leading-none font-semibold tabular-nums">{text}</span>
+/** A plain count where a ring would be: "+2" for the cards past the notch's end, "3" goals; what it counts small under it. */
+function Count({ text, unit }: { text: string; unit?: string }): React.JSX.Element {
+  return (
+    <span data-ring-number className="flex flex-col items-center font-heading text-[16px] leading-none font-semibold tabular-nums">
+      {text}
+      {unit && <span data-ring-unit className="mt-px font-sans text-[8.5px] leading-none font-medium text-muted-foreground">{unit}</span>}
+    </span>
+  )
 }
 
 const R = 17
@@ -235,9 +233,9 @@ const ROUND = 2 * Math.PI * R
  */
 function Mark({ words, gold }: { words: RingWords; gold: boolean }): React.JSX.Element {
   const { number = '', unit, ring, warm, needs, seenAs } = words
-  // Yesterday's number until it has been seen today: then today's, rolled to.
+  // Yesterday's number until it has been seen today: then today's, rolled to. Days past count up, so they never roll back.
   const today = dayKey()
-  const days = /^\d{1,3}$/.test(number) && !unit ? Number(number) : null
+  const days = /^\d{1,3}$/.test(number) && unit !== 'past' ? Number(number) : null
   const [fresh, setFresh] = useState(() => {
     if (!seenAs || days === null) return false
     try {
@@ -265,7 +263,7 @@ function Mark({ words, gold }: { words: RingWords; gold: boolean }): React.JSX.E
     return () => (document.removeEventListener('visibilitychange', seen), clearTimeout(roll.current))
   }, [fresh, seenAs, today])
   // A count with no ring (the goals past the third: "+2").
-  if (!ring && number) return <Count text={number} />
+  if (!ring && number) return <Count text={number} unit={unit} />
   if (!ring) return (
     <svg aria-hidden data-ring-dot viewBox="0 0 18 18" className="size-[18px]">
       <circle cx="9" cy="9" r="7.75" style={{ fill: words.dot ?? 'var(--popover)' }} stroke="currentColor" strokeOpacity={0.45} strokeWidth={1.5} />
@@ -284,7 +282,7 @@ function Mark({ words, gold }: { words: RingWords; gold: boolean }): React.JSX.E
       </svg>
       <span data-ring-number className="relative flex flex-col items-center font-heading leading-none font-semibold tabular-nums" style={{ fontSize: size, letterSpacing: shown.length >= 3 ? '-0.02em' : undefined }}>
         {days !== null ? <Rolling text={shown} eager up={false} /> : shown}
-        {unit && <span data-ring-unit className="mt-px text-[8.5px] leading-none font-medium text-muted-foreground">{unit}</span>}
+        {unit && <span data-ring-unit className="mt-px font-sans text-[8.5px] leading-none font-medium text-muted-foreground">{unit}</span>}
       </span>
       {/* It needs you: one small still dot on the rim, as an unread mark, in the ink: a red one would read as an alarm. */}
       {needs && <span data-ring-needs aria-hidden className="absolute top-[3px] right-[3px] size-[7px] rounded-full bg-foreground" />}

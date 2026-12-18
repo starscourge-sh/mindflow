@@ -257,6 +257,36 @@ const HANDLE_NESTING = {
 const MARKDOWN_SIGNS = /^(#{1,6} |\s*[-*+] |\s*\d+[.)] |> ?|```|~~~|\|.*\|\s*$|(---|\*\*\*|___)\s*$|\$\$|:::\w|<!-- columns(?: cards)? -->)|\[\[|\*\*\S|\]\(|!\[|\[\^[^\]\s]+\]|\^\[/m
 
 /**
+ * Where a block's grip lines up: one column for the whole note (or for a column of a row), the words' own left edge,
+ * moved right only by nesting, one indent step for each level the block stands inside (a list's item in an item, a
+ * line in a quote, a callout or a toggle), as nested things are drawn. Placed by its own box, a list item's grip stood
+ * past the bullet, 10px right of a paragraph's, and since the pointer beside the item's first line finds the list at
+ * times and the item at others, held still it went back and forth between the two (the owner's recording, 18 Dec:
+ * "why does it suddently move more right, on the bullet item"). A picture's grip, set by its centred box, stood out
+ * past the words' edge too.
+ */
+const NESTS = "li, blockquote, details, [data-callout]"
+function lineUp(reference: Element): number | null {
+  const base = reference.closest<HTMLElement>(".mf-column") ?? reference.closest<HTMLElement>(".tiptap.ProseMirror")
+  if (!base || base === reference) return null
+  // The words' edge: where its plain lines start, else inside its padding.
+  const line = base.querySelector<HTMLElement>(":scope > p, :scope > h1, :scope > h2, :scope > h3, :scope > ul, :scope > ol")
+  const style = getComputedStyle(base)
+  const left = line ? line.getBoundingClientRect().left : base.getBoundingClientRect().left + (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.borderLeftWidth) || 0)
+  let level = 0
+  let list: Element | null = null
+  for (let at = reference.parentElement; at && at !== base; at = at.parentElement) {
+    if (!at.matches(NESTS)) continue
+    // An item's own first line is the item: the line is not inside the item it starts.
+    if (at.tagName === "LI" && at.firstElementChild?.contains(reference) && !reference.matches("li")) continue
+    level++
+    list ??= at.closest("ul, ol")
+  }
+  const indent = parseFloat(getComputedStyle(list ?? reference.closest("ul, ol") ?? base).paddingLeft) || 24
+  return left + level * indent
+}
+
+/**
  * The handle never stands over a line's number (extensions/line-numbers.ts): where its place would cross them, it
  * goes to the left of them, and where the + and the grip together have no room there, the grip goes alone, as on
  * a narrow page (haligtree-editor.scss, `data-tight`).
@@ -287,19 +317,23 @@ const clearOfLines = {
       return { x: own.left - 1 - narrow - (at.left - rects.reference.x) }
     }
     // Out of the gap again: placed here, never by the plugin's own measure, which was taken at the narrow width.
-    const wasSeam = floating.hasAttribute("data-seam")
     floating.removeAttribute("data-seam")
+    const page = wrapper?.querySelector<HTMLElement>(".tiptap.ProseMirror")
+    // Every grip in the note's one column (`lineUp`): its block's left read as the words' edge plus its nesting.
+    // The plugin hands over its block as a bare box: the block is the element in the note standing exactly there.
+    const block = elements.reference instanceof Element ? elements.reference : page && at.width ? document.elementsFromPoint(at.left + 1, at.top + 1).find((one) => page.contains(one) && one !== page && ((r) => Math.abs(r.left - at.left) < 0.5 && Math.abs(r.top - at.top) < 0.5 && Math.abs(r.width - at.width) < 0.5)(one.getBoundingClientRect())) : undefined
+    const lined = block ? lineUp(block) : null
+    const reference = { x: lined === null ? rects.reference.x : rects.reference.x + lined - at.left }
     // A page with its margin drawn (page-looks.css): no numbers, and the room between the rule and the words is the
     // handle's, so it stands in its own place beside its line, at full width. The margin's start is set only where the
     // column is drawn.
-    const page = wrapper?.querySelector<HTMLElement>(".tiptap.ProseMirror")
-    if (page && getComputedStyle(page).getPropertyValue("--mf-margin-start")) return (floating.removeAttribute("data-tight"), { x: rects.reference.x - full - 24 })
+    if (page && getComputedStyle(page).getPropertyValue("--mf-margin-start")) return (floating.removeAttribute("data-tight"), { x: reference.x - full - 24 })
     // No numbers: its own place, at its full width even when it was slim a moment ago (measured slim, it sat 1.5rem off).
-    if (!wrapper || !lines?.childElementCount) return floating.hasAttribute("data-tight") || wasSeam ? (floating.removeAttribute("data-tight"), { x: rects.reference.x - full - 24 }) : {}
+    if (!wrapper || !lines?.childElementCount) return (floating.removeAttribute("data-tight"), { x: reference.x - full - 24 })
     // From the handle's own coordinates to the window's, and back.
-    const shift = (elements.reference as Element).getBoundingClientRect().left - rects.reference.x
+    const shift = at.left - rects.reference.x
     const column = lines.getBoundingClientRect()
-    const left = rects.reference.x - full - 24 + shift
+    const left = reference.x - full - 24 + shift
     if (left >= column.right + room || left + full <= column.left - room) return (floating.removeAttribute("data-tight"), { x: left - shift })
     const tight = column.left - room - full < wrapper.getBoundingClientRect().left + room
     floating.toggleAttribute("data-tight", tight)

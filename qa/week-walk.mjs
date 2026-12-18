@@ -1264,6 +1264,53 @@ try {
     // Out of writing mode as a person leaves it ("Esc to leave"), so ⌘K's rows are there to click (capped).
     for (let i = 0; i < 3 && (await h.evaluate(() => document.documentElement.hasAttribute('data-writer-shown'))); i++) { await h.keyboard.press('Escape'); await wait(500) }
 
+    // Into the quiet room by its button and out by Esc, at the owner's window (1890 by 1050), as the owner went (18 Dec:
+    // "transision from and to writing room is very stutter", "why the hell do i watch the font size expand and shrink"):
+    // every frame of each move drawn in time, and the words' size only ever the page's or the room's, never one between.
+    // Timed from the press itself, for 700 ms; the run's own pictures held through it (they take the window's thread).
+    await s.size(1890, 1050); await wait(1200)
+    // Read on every frame from the press for 700 ms: the words' size, and the gaps between frames while the page or the
+    // room is part way faded (the move itself); and how long from the press until the move is first seen.
+    const roomMoveFrom = (kind) => h.evaluate((kind) => new Promise((done) => {
+      const sizes = [], gaps = []
+      let last = 0, start = 0, was = null, seen = null
+      const tick = (now) => {
+        const box = document.querySelector('[data-day-write]')
+        const one = box?.querySelector('.tiptap.ProseMirror')
+        if (one) sizes.push(Math.round(parseFloat(getComputedStyle(one).fontSize) * 10) / 10)
+        const fade = box ? Number(getComputedStyle(box).opacity) : 1
+        const moving = (value) => value !== null && value > 0.02 && value < 0.98
+        if (seen === null && moving(fade)) seen = Math.round(now - start)
+        if (last && (moving(fade) || moving(was))) gaps.push(now - last)
+        last = now
+        was = fade
+        if (now - start < 700) requestAnimationFrame(tick)
+        else done({ frames: gaps.length, longest: Math.round(Math.max(0, ...gaps)), over20: gaps.filter((gap) => gap > 20).length, seen, sizes: [...new Set(sizes)], room: !!document.querySelector('[data-room]') })
+      }
+      addEventListener(kind, () => (start = performance.now(), requestAnimationFrame(tick)), { capture: true, once: true })
+    }), kind)
+    const sizeNow = () => h.evaluate(() => { const one = document.querySelector('[data-day-write] .tiptap.ProseMirror'); return one ? Math.round(parseFloat(getComputedStyle(one).fontSize) * 10) / 10 : null })
+    await s.holdFrames(true)
+    const pageSize = await sizeNow()
+    const wayIn = h.locator('[data-way-write]').first()
+    // The ways in step out while you type and come back as the pointer moves: moved, as a hand reaches for the button.
+    await h.mouse.move(200, 200, { steps: 4 }); await h.mouse.move(420, 480, { steps: 4 }); await wait(500)
+    const intoRoom = roomMoveFrom('pointerdown')
+    await wayIn.click()
+    const goneIn = await intoRoom
+    await wait(600)
+    const roomSize = await sizeNow()
+    const outOfRoom = roomMoveFrom('keydown')
+    await h.keyboard.press('Escape')
+    const goneOut = await outOfRoom
+    await wait(600)
+    await s.holdFrames(false)
+    const settled = (move) => move.sizes.every((one) => one === pageSize || one === roomSize)
+    const smooth = (move) => move.frames >= 6 && move.longest < 34 && move.over20 <= 3 && move.seen !== null && move.seen <= 250
+    check('Journal › Day: into the quiet room and out, at 1890 by 1050, each move seen within 250 ms of the press, every frame of it drawn in time (none held 34 ms, at most 3 over 20 ms), and the words only ever at the page\'s size or the room\'s',
+      goneIn.room && !goneOut.room && smooth(goneIn) && smooth(goneOut) && settled(goneIn) && settled(goneOut), JSON.stringify({ pageSize, roomSize, goneIn, goneOut }))
+    await s.size(1300, 900); await wait(1200)
+
     // The week's box: typed in, then Day and back to Week at once, then typed on. Both lines kept, and no "changed elsewhere".
     await cmdk("Week's page", "Week's page")
     const week = '[data-week-write] [contenteditable="true"]'

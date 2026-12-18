@@ -127,6 +127,32 @@ try {
   }, sel)
   check('a bullet line is a line like any other: plain, bullet and plain lines all step down by the same height', steps.length === 4 && steps.every((one) => Math.abs(one - steps[0]) <= 1), JSON.stringify(steps))
 
+  // The owner, 18 Dec, a recording: "why the inconsistent positioninig of the grip? why does it suddently move more
+  // right, on the bullet item". The pointer goes down a note of a plain line, a bullet, a numbered item, a checklist
+  // item and a plain line, resting on each: the grip stands in one column for all five, and held still on the bullet
+  // it stays put.
+  await fresh('Plain line above.')
+  await type('- A bullet item'); await h.keyboard.press('Enter'); await h.keyboard.press('Enter')
+  await type('1. A numbered item'); await h.keyboard.press('Enter'); await h.keyboard.press('Enter')
+  await type('[] A checklist item'); await h.keyboard.press('Enter'); await h.keyboard.press('Enter')
+  await type('Plain line below.'); await wait(400)
+  const gripX = () => h.evaluate(() => { const g = document.querySelector('[data-open] .tiptap-drag-handle.is-shown'); return g && getComputedStyle(g).opacity > 0.5 ? Math.round(g.getBoundingClientRect().left * 10) / 10 : null })
+  const column = []
+  for (const words of ['Plain line above', 'A bullet item', 'A numbered item', 'A checklist item', 'Plain line below']) {
+    const at = await h.evaluate(([sel, words]) => { const p = [...document.querySelector(sel).querySelectorAll('p')].find((one) => one.textContent.startsWith(words)); const r = p.getBoundingClientRect(); return { x: r.left + 30, y: r.top + r.height / 2 } }, [sel, words])
+    await h.mouse.move(at.x, at.y, { steps: 4 }); await wait(450)
+    column.push([words, await gripX()])
+  }
+  const gripXs = column.map(([, x]) => x)
+  check('one grip column: beside a plain line, a bullet, a numbered item, a checklist item and a plain line the grip stands at the same left (±1px)', gripXs.every((x) => x != null && Math.abs(x - gripXs[0]) <= 1), JSON.stringify(column))
+  // Held still beside the bullet's words: the grip read every frame for a second never moves.
+  const bullet = await h.evaluate((sel) => { const p = [...document.querySelector(sel).querySelectorAll('p')].find((one) => one.textContent.startsWith('A bullet item')); const r = p.getBoundingClientRect(); return { x: r.left + 30, y: r.top + r.height / 2 } }, sel)
+  await h.mouse.move(bullet.x, bullet.y, { steps: 4 }); await wait(450)
+  await h.mouse.move(bullet.x + 1, bullet.y); await h.mouse.move(bullet.x, bullet.y)
+  const held = await h.evaluate(() => new Promise((done) => { const seen = new Set(); const t0 = performance.now(); const tick = () => { const g = document.querySelector('[data-open] .tiptap-drag-handle.is-shown'); if (g) seen.add(Math.round(g.getBoundingClientRect().left)); if (performance.now() - t0 < 1000) requestAnimationFrame(tick); else done([...seen]) }; requestAnimationFrame(tick) }))
+  check('held still beside the bullet, the grip stays in one place', held.length === 1, JSON.stringify(held))
+  await h.mouse.move(2, 2)
+
   // The owner, 16 Dec: "not sure how little space there is between lines of differeing fonts ... a little bit more
   // differentiation as a default?". The second plain line, written in the person's hand: it stands a little apart from
   // the print above it and the bullet under it, and a line with only one word in a hand does not.
