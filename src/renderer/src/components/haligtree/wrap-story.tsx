@@ -1415,7 +1415,9 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
                 transform each, laid out once at rest: a box whose sides moved laid its words out and painted them again on
                 every frame of the draw-in, and the move dropped frames (the owner, 18 Dec: "seems to drops frames"). */}
             <div className="absolute inset-0 flex flex-col justify-between p-[5.5%]">
-              <motion.p className="m-0" style={{ ...ROLE.label, color: 'rgb(255 255 255 / 0.8)', fontSize: '12px', letterSpacing: '0.18em' }}
+              {/* As wide as its words: stretched across the card, its box ran past a narrow window's sides while the card
+                  filled it, its words inside (digests at 1000 wide, 18 Dec). */}
+              <motion.p className="m-0 self-start" style={{ ...ROLE.label, color: 'rgb(255 255 255 / 0.8)', fontSize: '12px', letterSpacing: '0.18em' }}
                 initial={{ opacity: 0, transform: corner(1, 1) }} animate={{ opacity: 1, transform: corner(0, 0) }}
                 transition={{ opacity: { duration: 0.6, ease: MOVE, delay: gap + tl.mark[0] }, transform: DRAW_IN }}>
                 {shelf?.name ?? APP_NAME} · {facts.period === 'year' ? 'The year in full' : `Digest No. ${issueOf(facts.period, facts.from)}`}
