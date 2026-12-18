@@ -283,7 +283,7 @@ await h.evaluate(() => {
       window.addEventListener('keydown', (event) => this.keys.push({ key: event.key, at: performance.now() }), true)
       try { new PerformanceObserver((list) => { for (const one of list.getEntries()) this.tasks.push({ at: one.startTime, ms: one.duration }) }).observe({ type: 'longtask', buffered: false }) } catch {}
       // Frames that took long, drawing included (a long task counts only the script): style, layout and paint too.
-      try { new PerformanceObserver((list) => { for (const one of list.getEntries()) this.frames.push({ at: one.startTime, ms: one.duration, render: one.renderStart ? one.startTime + one.duration - one.renderStart : 0 }) }).observe({ type: 'long-animation-frame', buffered: false }) } catch {}
+      try { new PerformanceObserver((list) => { for (const one of list.getEntries()) this.longFrames.push({ at: one.startTime, ms: one.duration, render: one.renderStart ? one.startTime + one.duration - one.renderStart : 0 }) }).observe({ type: 'long-animation-frame', buffered: false }) } catch {}
       // When the grades went into the page, seen from inside it (not through Playwright), and the frame after that.
       new MutationObserver(() => {
         const on = !!document.querySelector('[data-grades]')
@@ -295,7 +295,7 @@ await h.evaluate(() => {
         this.gradesOn = on
       }).observe(document.body, { childList: true, subtree: true })
     },
-    frames: [],
+    longFrames: [],
     grades: [],
     gradesOn: false,
     /** Since t0: how long the key took to reach the page, and the page's longest task. */
@@ -304,7 +304,7 @@ await h.evaluate(() => {
       const came = this.keys.find((one) => one.at >= t0 && one.key === key)
       const tasks = this.tasks.filter((one) => one.at + one.ms >= t0)
       const shown = this.grades.find((one) => one.at >= t0)
-      const frames = this.frames.filter((one) => one.at + one.ms >= t0)
+      const frames = this.longFrames.filter((one) => one.at + one.ms >= t0)
       return { key: came ? Math.round(came.at - t0) : -1, task: Math.round(Math.max(0, ...tasks.map((one) => one.ms))), tasks: tasks.length,
         inPage: shown && came ? Math.round(shown.at - came.at) : -1, painted: shown?.painted && came ? Math.round(shown.painted - came.at) : -1,
         frame: Math.round(Math.max(0, ...frames.map((one) => one.ms))), render: Math.round(Math.max(0, ...frames.map((one) => one.render))) }
