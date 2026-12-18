@@ -110,7 +110,7 @@ import { Celebrations, tryCelebration } from '@/components/haligtree/celebrate'
 import MagnifierIcon from '@/components/ui/magnifier-icon'
 import GearIcon from '@/components/ui/gear-icon'
 import LayoutSidebarRightIcon from '@/components/ui/layout-sidebar-right-icon'
-import PenIcon from '@/components/ui/pen-icon'
+import QuillIcon from '@/components/ui/quill-icon'
 import ShieldCheck from '@/components/ui/shield-check'
 import DownChevron from '@/components/ui/down-chevron'
 import { AliveIcon } from '@/components/ui/alive-icon'
@@ -4016,7 +4016,7 @@ export function Home(): React.JSX.Element {
                 onMouseDown={(event) => event.preventDefault()}
                 className="pointer-events-auto flex cursor-pointer items-center gap-1.5 rounded-full border bg-popover py-1 pr-3 pl-2.5 text-control font-medium text-foreground shadow-(--mf-panel-shadow) transition-[background-color,scale] duration-100 hover:bg-accent active:scale-[0.97]">
                 {/* The size of "Top" over it (ui.tsx FLOAT_PILL): the owner, 2 Dec, "inconsistent sizing, I prefer the smaller". */}
-                <AliveIcon icon={PenIcon} size={14} />
+                <AliveIcon icon={QuillIcon} size={14} />
                 New
               </button>
             </Tip>

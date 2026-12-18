@@ -117,7 +117,7 @@ import { Mentions } from '@/components/haligtree/mentions'
 import { Button } from '@/components/ui/button'
 import LayoutSidebarRightIcon from '@/components/ui/layout-sidebar-right-icon'
 import GearIcon from '@/components/ui/gear-icon'
-import PenIcon from '@/components/ui/pen-icon'
+import QuillIcon from '@/components/ui/quill-icon'
 import { AliveIcon } from '@/components/ui/alive-icon'
 import { RoundPair, ShotButton, type RoundChoice } from '@/components/haligtree/shot-button'
 import { talkInto, useTalking } from '@/components/haligtree/talk'
@@ -531,7 +531,7 @@ const Header = ({ panel, drawn, onPanel, onNew, onBrowse, onAutoSize, onExpanded
           <Tip label={SMALL ? 'New note in this window  ⌘N' : 'New capture  ⌘N'}>
             <button type="button" tabIndex={-1} aria-label={SMALL ? 'New note' : 'New capture'} className="mf-seg relative flex size-[1.2941rem] after:absolute after:-inset-0.5 after:rounded-full items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
               onMouseDown={(event) => event.preventDefault()} onClick={onNew}>
-              <AliveIcon icon={PenIcon} size={14} />
+              <AliveIcon icon={QuillIcon} size={14} />
             </button>
           </Tip>
           {onBrowse && (
