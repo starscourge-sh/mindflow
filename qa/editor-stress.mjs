@@ -1815,9 +1815,11 @@ try {
     async function openNote(N) {
       await putAway()
       await h.keyboard.press('Meta+k'); await wait(450)
-      await type(N.title.slice(0, 40)); await wait(900)
+      await type(N.title.slice(0, 40))
+      // Its row waited for, as a person waits for the list to answer, never read once at a fixed 900 ms: with the Mac's
+      // load at 200 the list had not answered yet, and the note was opened behind ⌘K's back (crowd, 18 Dec).
       const row = h.locator(`div[aria-label="Search"] [data-drag-open$=":${N.id}"]`).first()
-      if (await row.count()) await row.click()
+      if (await row.waitFor({ state: 'visible', timeout: 8000 }).then(() => true, () => false)) await row.click({ timeout: 15000 })
       else { console.log(`NOTE  crowd: ⌘K did not list “${N.title}”; opened by the open message instead`); await h.keyboard.press('Escape'); await wait(250); await c.send('article', N.id) }
       await h.waitForFunction(([ED, words]) => [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())?.editor?.state.doc.textContent.includes(words), [ED, N.words], { timeout: 8000 })
       await wait(1200)

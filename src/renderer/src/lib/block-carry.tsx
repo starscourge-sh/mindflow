@@ -1319,6 +1319,10 @@ export function carryByBody(view: EditorView, pos: number, x: number, y: number,
 const calm = (event: MouseEvent): void => {
   if (!(event.buttons & 1)) return calmed()
   event.preventDefault()
+  // Nor does the note hear them, as during a grip's carry (whose press keeps every mouse event from it): its grip went
+  // on following the pointer under the picture in hand and was left standing where the picture had been, over the
+  // words that rose into its place (crowd, 18 Dec: the grip on “Paradise Lost” after the creature's picture moved down).
+  event.stopPropagation()
 }
 function calmed(): void {
   window.removeEventListener('mousemove', calm, true)
