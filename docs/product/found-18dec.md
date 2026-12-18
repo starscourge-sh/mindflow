@@ -97,3 +97,4 @@ export 16 of 16; backups 21 of 21.
 | 33 | Footnote marks move 64 to 429 px after a click in the margin and Esc | Not known yet | Picture helper |
 | 34 | The grip vanishes as the pointer reaches it in a note with stickers, so those lines cannot be carried | Not known yet | Picture helper |
 | 35 | Carried columns land in the wrong place | Not known yet | Picture helper |
+| 36 | You cannot tell which line a margin note belongs to: the Vasari credit starts level with its quote but runs down beside the next paragraph, 230 px out from the words | Notes sit far from the words and nothing ties a note to its line | Margin helper: notes set close to the words; hovering a note lights its line and the reverse |
