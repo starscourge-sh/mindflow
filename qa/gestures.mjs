@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs'
 import { sandbox } from './sandbox-lib.mjs'
 import { carryWalk } from './drag-seen.mjs'
 import { paste } from './pasteboard.mjs'
+import { writeNote } from './write-note.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
 const SURVEY = !!process.env.SURVEY
@@ -940,9 +941,9 @@ try {
     const doc = (text) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })
     const ED = '[data-open] .tiptap:not(.is-line):not(.is-plain)'
     const gone = await v('article:new')
-    await v('item:save', gone, { title: 'Undo probe: to the Bin', body: doc('This page goes to the Bin.') })
+    await writeNote(c, gone, { name: 'Undo probe: to the Bin', body: doc('This page goes to the Bin.') })
     const kept = await v('article:new')
-    await v('item:save', kept, { title: 'Undo probe: bold', body: doc('Make orbital bold here.') })
+    await writeNote(c, kept, { name: 'Undo probe: bold', body: doc('Make orbital bold here.') })
     await main('articles')
     await rowAt(h, page('articles'), gone).click({ button: 'right', position: { x: 30, y: 10 } }).catch(() => {})
     await h.getByRole('menuitem', { name: /Move to the Bin/ }).first().click({ timeout: 3000 }).catch(() => {})

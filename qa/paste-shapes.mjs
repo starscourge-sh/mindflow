@@ -14,8 +14,8 @@ const EDITOR = '[data-open] .tiptap:not(.is-line):not(.is-plain)'
 
 /** A fresh note, the words pasted as plain text, and what it holds after. */
 const paste = async (words, html = '') => {
+  // A new note is one empty line, as a person finds it.
   const id = await v('article:new')
-  await v('item:save', id, { title: 'Pasted', body: { type: 'doc', content: [{ type: 'paragraph' }] } })
   await c.send('capture', id); await wait(1400)
   await h.evaluate(([sel, words, html]) => {
     const ed = document.querySelector(sel).editor
@@ -82,8 +82,9 @@ try {
   // A snippet pasted into a code block: the code, not its fence, and no band of blank lines under it.
   const fenced = '```json\n{\n  "a": 1\n}\n```\n\n\n'
   const id = await v('article:new')
-  await v('item:save', id, { title: 'Code', body: { type: 'doc', content: [{ type: 'codeBlock', attrs: { language: 'json' } }] } })
   await c.send('capture', id); await wait(1400)
+  // The code block made as a person makes one: three backticks and the language on the empty first line.
+  await h.click(`${EDITOR} > *`); await h.keyboard.type('```json '); await wait(300)
   const code = await h.evaluate(([sel, words]) => {
     const ed = document.querySelector(sel).editor
     ed.commands.setTextSelection(1)

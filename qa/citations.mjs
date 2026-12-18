@@ -65,7 +65,6 @@ const wait = (ms) => h.waitForTimeout(ms)
 const sel = '[data-open] .tiptap:not(.is-line):not(.is-plain)'
 const shot = async (name) => shots && h.screenshot({ path: `${shots}/cite-${name}.png` })
 const film = async (name, count = 8) => { for (let i = 0; i < count; i++) { await shot(`${name}-${String(i).padStart(2, '0')}`); await wait(50) } }
-const p = (text) => ({ type: 'paragraph', content: text ? [{ type: 'text', text }] : [] })
 const ed = (fn, arg) => h.evaluate(([sel, fn, arg]) => new Function('editor', 'arg', `return (${fn})(editor, arg)`)(document.querySelector(sel).editor, arg), [sel, fn.toString(), arg])
 const type = (text) => h.keyboard.type(text, { delay: 12 })
 const chips = () => ed((editor) => { const out = []; editor.state.doc.descendants((node) => void (node.type.name === 'citation' && out.push({ ...node.attrs }))); return out })
@@ -92,9 +91,11 @@ const cite = async (words, end = true) => {
 try {
   await v('settings:set', { sounds: false, hintRate: 0 })
   const id = await v('article:new')
-  await v('item:save', id, { title: 'On monsters', body: { type: 'doc', content: [p('Start.')] } })
   await c.send('capture', id); await wait(1500)
-  await ed((editor) => editor.chain().setContent({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'The creature reads Milton' }] }] }).focus('end').run())
+  // Named and written as a person does: its first line is its name, the words go on the line under it.
+  await h.click(`${sel} p`)
+  await type('On monsters'); await h.keyboard.press('Enter')
+  await type('The creature reads Milton')
   await wait(200)
 
   // 1. "/" "cite", a DOI with a page: the chip at once, the orb in it, typing goes on, then "(Shelley, 1831, p. 82)" (APA, the style a book starts with).

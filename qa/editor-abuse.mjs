@@ -7,6 +7,7 @@
 import { mkdirSync } from 'fs'
 import { sandbox } from './sandbox-lib.mjs'
 import { checks } from './harness.mjs'
+import { writeNote } from './write-note.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 // Hal AI stood in (main/write.ts answers), so Writing help is on the selection bar on any Mac and no step waits on a model.
 process.env.HALIGTREE_QA_CAPS ??= 'ai'
@@ -68,9 +69,7 @@ const read = () => h.evaluate(() => {
 
 const open = async (body) => {
   const id = await v('article:new')
-  await v('item:save', id, { title: 'Abuse', body })
-  await c.send('capture', id)
-  await wait(500)
+  await writeNote(c, id, { body })
   return id
 }
 const caret = (word) => h.evaluate((word) => {

@@ -10,6 +10,7 @@ import { deflateSync, crc32 } from 'node:zlib'
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
 import { copiedText } from './pasteboard.mjs'
+import { writeNote } from './write-note.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
 const png = (r, g, b, w = 64, h = 36) => {
@@ -76,12 +77,11 @@ try {
 
   // A note holding a link card to the article, and words of its own to compare the reading type with.
   const note = await v('article:new')
-  await v('item:save', note, { title: 'Reading list', body: { type: 'doc', content: [
+  await writeNote(c, note, { name: 'Reading list', body: { type: 'doc', content: [
     { type: 'paragraph', content: [{ type: 'text', text: 'A paragraph of the note itself, in the note pane, to set beside the reader.' }] },
     { type: 'bookmark', attrs: { href: `${SITE}/article`, title: 'The Garden Essay', site: 'Probe Times' } },
     { type: 'paragraph' }
-  ] } })
-  await c.send('capture', note); await wait(1400)
+  ] } }); await wait(1000)
   const noteType = await h.evaluate(() => {
     const p = document.querySelector('[data-open] .tiptap:not(.is-line):not(.is-plain) p')
     const s = p && getComputedStyle(p)
@@ -288,12 +288,11 @@ try {
   const webBlank = (await articleCards()).find((one) => one.prompt?.includes('_____'))
   check('⇧C blanks the words in their own sentence, nothing from the heading', webBlank?.prompt === 'A quiet sentence _____ sits here, in the middle of the essay.', JSON.stringify(webBlank?.prompt))
   // Two articles side by side: each keeps its own highlights.
-  await v('item:save', note, { title: 'Reading list', body: { type: 'doc', content: [
-    { type: 'bookmark', attrs: { href: `${SITE}/article`, title: 'The Garden Essay', site: 'Probe Times' } },
+  // The second essay's card added under the first, on the note's empty last line.
+  await writeNote(c, note, { body: { type: 'doc', content: [
     { type: 'bookmark', attrs: { href: `${SITE}/second`, title: 'A Second Essay', site: 'Probe Times' } },
     { type: 'paragraph' }
-  ] } })
-  await c.send('capture', note); await wait(1400)
+  ] } }); await wait(1000)
   await h.locator('.tiptap-bookmark').nth(0).hover(); await wait(300)
   await h.keyboard.down('Alt'); await h.locator(button).nth(0).click(); await h.keyboard.up('Alt')
   await h.waitForSelector('.web-reader-body p', { timeout: 10000 }).catch(() => {})

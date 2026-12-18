@@ -12,6 +12,7 @@
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
 import { reachGrip } from './grip-lib.mjs'
+import { writeNote } from './write-note.mjs'
 import { bigDoc, card, code, link, p, pic, t, table } from './long-note-doc.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
@@ -117,8 +118,8 @@ const everyKind = () => ({ type: 'doc', content: [
 /** A note opened in the main window, with the change log put in. */
 const openNote = async (title, body, min) => {
   const id = await v('article:new')
-  await v('item:save', id, { title, body })
-  await c.send('capture', id)
+  // Named by its first line and the rest pasted in, as a person brings a long note over.
+  await writeNote(c, id, { name: title, body })
   await h.waitForFunction(([ED, min, title]) => document.querySelector(ED)?.editor?.state.doc.childCount >= min && document.querySelector('[data-open]')?.textContent.includes(title.slice(0, 12)), [ED, min, title], { timeout: 60000 })
   await h.waitForTimeout(600)
   return install()

@@ -15,6 +15,7 @@ import { checks, paintedFrames, jumpsIn } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
 import { reachGrip } from './grip-lib.mjs'
 import { paste as pasteAs } from './pasteboard.mjs'
+import { writeNote } from './write-note.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
 const { check, done } = checks()
@@ -50,9 +51,11 @@ try {
   await v('settings:set', { sounds: false, hintRate: 0 })
   if (ONLY.includes('walk')) {
   const target = await v('article:new')
-  await v('item:save', target, { title: 'Why Rome fell', body: { type: 'doc', content: [{ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Gibbon' }] }, p('Decline came from within.')] } })
+  await writeNote(c, target, { name: 'Why Rome fell', body: { type: 'doc', content: [{ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Gibbon' }] }, p('Decline came from within.')] } })
   const id = await v('article:new')
-  await v('item:save', id, { title: 'Editor walk', body: { type: 'doc', content: [p('Start.')] } })
+  await writeNote(c, id, { name: 'Editor walk', body: { type: 'doc', content: [p('Start.')] } })
+  // Back to the Journal, where the book opens, by the app's own menu.
+  await c.send('view', 'day'); await wait(1200)
   // Opened as a person opens it: from the Journal, where the book opens, by its row in the sidebar. Every frame of
   // the way, nothing of the Journal stays over the note: its floating "Day Week Month Year" stood over the note's
   // "A thought for later…" bar, its dark pill torn off above it, while the Journal's page was being taken down.
