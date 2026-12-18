@@ -94,7 +94,17 @@ const understand = (op: string, body: Record<string, unknown>): Promise<Record<s
     say({ need, op, body })
   })
 
-const book = bookJobs(db, pictures, { keptFile, understand, named: (_name, run) => run() })
+// A whole-book read (every card, the year of study) goes on between its parts only once no short ask is waiting or in
+// hand: one picked up between two parts still had the next part to wait out, and a page's asks come a few at a time, so
+// after an import Home's pictures waited 0.7 s behind the card list read ahead (haligtree.ts `readAhead`).
+let shortInHand = 0
+const calm: (() => void)[] = []
+const busy = (): boolean => shortInHand > 0 || asked.some((one) => !WHOLE.has(one.kind))
+const breathe = (): Promise<void> => new Promise((done) => setImmediate(() => (busy() ? calm.push(done) : done())))
+const calmed = (): void => {
+  if (!busy()) for (const done of calm.splice(0)) done()
+}
+const book = bookJobs(db, pictures, { keptFile, understand, named: (_name, run) => run() }, breathe)
 /** The asks in hand, and those among them whose asker has left. */
 const inHand = new Set<number>()
 const left = new Set<number>()
@@ -172,6 +182,8 @@ function warmNear(): void {
 
 async function answer({ id, kind, args }: Extract<ToThread, { kind: unknown }>): Promise<void> {
   inHand.add(id)
+  const short = !WHOLE.has(kind)
+  if (short) shortInHand++
   try {
     await ready
     const value = await (book.jobs[kind] as (gone: () => boolean, ...args: unknown[]) => unknown)(() => left.has(id), ...args)
@@ -181,6 +193,9 @@ async function answer({ id, kind, args }: Extract<ToThread, { kind: unknown }>):
   }
   inHand.delete(id)
   left.delete(id)
+  if (short) shortInHand--
+  // Picked next, if any: the pump's own turn comes first, so a short ask still waiting is started before a whole read goes on.
+  setImmediate(calmed)
   if (kind === 'find' && !warming) warming = setTimeout(warmNear, 0)
   if (unread.size) {
     say({ unread: [...unread] })
