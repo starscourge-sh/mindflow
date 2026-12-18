@@ -957,7 +957,9 @@ try {
     const list = await h.evaluate(() => {
       const left = (one) => Math.round(one.getBoundingClientRect().left)
       const names = [...document.querySelectorAll('aside [data-side-list] [data-folder-page-in] :is([data-folder-open], [data-row])')].map((row) => Math.round((row.querySelector('[data-folder-row-name]') ?? row.querySelector('.private-text:not([data-row-mark])')).getBoundingClientRect().width))
-      const tops = [...document.querySelectorAll('aside [data-pin-listed] [data-row-mark], aside [data-side-list] [data-row-mark]')].filter((one) => !one.closest('[data-folder-page-in]')).map(left)
+      // Folders and loose pages: Favorites' rows hang indented under their own heading since the owner asked (18 Dec, "does
+      // not really look like its inside"), checked on their own further down.
+      const tops = [...document.querySelectorAll('aside [data-side-list] [data-row-mark]')].filter((one) => !one.closest('[data-folder-page-in]') && !one.closest('[data-pin-listed]')).map(left)
       return { least: Math.min(...names), rows: names.length, edges: [...new Set(tops)], pins: document.querySelectorAll('aside [data-pin-listed]').length }
     })
     check('in the List every nested name has room to be read, three folders down too', list.rows > 3 && list.least >= 36, JSON.stringify(list))
@@ -1028,7 +1030,7 @@ try {
       check('…“Search in Writing” takes the words typed, and finds it in its folder with nothing else left standing', found.field === name && found.rows.includes(nestedId) && found.rows.length < 6, JSON.stringify({ name, nestedId, found }))
       await h.keyboard.press('Escape'); await wait(500)
     }
-    check('in the List, Favorites, folders and loose pages stand on one left edge', list.pins > 0 && Math.max(...list.edges) - Math.min(...list.edges) <= 1, JSON.stringify(list))
+    check('in the List, folders and loose pages stand on one left edge', list.edges.length > 0 && Math.max(...list.edges) - Math.min(...list.edges) <= 1, JSON.stringify(list))
     // Every folder's line drops from under its own icon, its middle, at every depth (the owner, 16 Dec: "isnt the stick
     // supposed to start where the icon of the parent start").
     const trunks = await h.evaluate(() => [...document.querySelectorAll('aside [data-side-list] [data-folder-page-in]')].map((level) => {
