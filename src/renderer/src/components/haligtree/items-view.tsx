@@ -699,10 +699,11 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
         event.stopPropagation()
         return these.some((id) => drawn.current.includes(id)) ? askFolder(these.map(thing), document.querySelector(`[data-row][data-id="${CSS.escape(these[0])}"]`)) : folding.gatherNew(these)
       }
-      // ⌃⌘N: a new folder for the rows picked, or the one under the cursor.
+      // ⌃⌘N: a new folder for the rows picked, as Finder's "New Folder with Selection". The row lit at rest is no pick:
+      // taken as one, ⌃⌘N on any list with rows filed its first note and never made the empty folder asked for.
       if (event.ctrlKey && event.metaKey && event.code === 'KeyN') {
-        const these = acted()
-        // No row here: an empty folder, as anywhere else (side-folder-section.tsx).
+        const these = chosen
+        // None picked: an empty folder, named in place, as anywhere else (side-folder-section.tsx).
         if (!these.length) return
         event.preventDefault()
         event.stopPropagation()
