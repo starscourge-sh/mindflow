@@ -30,6 +30,8 @@ import { FlipThrough, Poster, STAGES, Windowed, groupTint } from './card-shelves
 import { deckTitle, madeDeck, sayDeck, useMadeDecks } from './decks'
 import { NameInMenu } from './name-in-place'
 import { Empty, Tip, guarded, toast, typing } from './ui'
+import { Example } from './example'
+import { EXAMPLE, exampleCard } from '@/lib/examples'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 
@@ -181,6 +183,23 @@ function answerShown(card: BrowsedCard): string {
     if (lead.test(answer)) return answer.replace(lead, '').replace(/^\p{Ll}/u, (one) => one.toUpperCase()).replace(/(^|\s)#[\p{L}\p{N}_-]+/gu, '').trim()
   }
   return answer.replace(/(^|\s)#[\p{L}\p{N}_-]+/gu, '').trim()
+}
+
+/** A live button inside an example's "Try it" line. */
+const LIVE = 'cursor-pointer text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60'
+
+/** Made-up cards for the first look at an empty list: one at each stage, from films, books and painters. */
+const exampleCards = (): BrowsedCard[] => {
+  const card = (n: number, prompt: string, answer: string, deck: string, stage: BrowsedCard['stage'], dueIn: number | null, source: string): BrowsedCard => ({
+    id: `${EXAMPLE}card-${n}`, prompt, title: '', answer, tags: [deck], dueAt: dueIn === null ? null : new Date(Date.now() + dueIn * DAY).toISOString(), createdAt: new Date().toISOString(),
+    paused: false, difficulty: null, reviews: stage === 'new' ? 0 : 3, stage, known: false, things: 1, seconds: null, lapses: 0, leech: false, source, at: '', made: 'typed', picture: null
+  })
+  return [
+    card(1, exampleCard.prompt, exampleCard.answer, 'film', 'learning', -1, exampleCard.from),
+    card(2, 'Which painter does Vasari open his Lives with, as the one who woke painting up?', 'Cimabue, and then his pupil Giotto, found drawing sheep on a rock.', 'renaissance', 'learning', 1, 'Vasari, Lives of the Artists'),
+    card(3, 'What brings Victor Frankenstein’s creature to life in the 1818 text?', 'Shelley never says: only “the instruments of life” and a spark. The lightning and the laboratory came later, from the films.', 'books', 'learnt', 9, 'Frankenstein (1818)'),
+    card(4, 'Who says “Something is rotten in the state of Denmark”?', 'Marcellus, not Hamlet, on the battlements in Act 1, Scene 4.', 'books', 'new', null, 'Hamlet')
+  ]
 }
 
 /** A tag, and the tags under it: #biology takes in #biology-cells. */
@@ -621,12 +640,6 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
   const paste = !pasting ? null : aimed?.one
     ? <NewCard key={`one:${aimed.deck}`} deck={aimed.deck ?? undefined} onClose={closePaste} />
     : <PasteCards key={`${aimed?.deck}`} deck={aimed?.deck ?? undefined} onClose={closePaste} onShow={onShow} />
-  if (!cards.length)
-    return (
-      <div className="list-edge flex flex-col gap-3 pt-4 pb-10">
-        {paste ?? <Empty title="No cards yet" action={<span className="flex flex-wrap items-center gap-2"><Button size="sm" data-make-open onClick={() => (chime('open'), setAimed({ deck: null, one: true }), setPasting(true))}>Make a card</Button><Button variant="ghost" size="sm" data-paste-open onClick={() => (chime('open'), setAimed(null), setPasting(true))}>Add many at once</Button><Button variant="ghost" size="sm" data-cards-import onClick={() => (chime('open'), void window.api.importFrom('files'))}>Import from Anki or a spreadsheet</Button></span>}>Make one card, paste a list or a spreadsheet of them, or bring in an Anki deck (.apkg, .colpkg) or a CSV.</Empty>}
-      </div>
-    )
 
   // A card's right-click menu: one builder for one card and for several picked (the owner, 12 Dec: "the same job
   // written twice, and the copies disagree"). With several, Pause, Reset and Move act on all of them and say how many;
@@ -743,6 +756,20 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
     <TableHead columns={[{ label: 'Stage', className: TABLE_LEAD }, { label: 'Question', className: `${TABLE_NAME} ${COLUMNS.name}` }, { label: 'Answer', className: `${TABLE_QUIET} ${COLUMNS.answer}` },
       { label: 'Decks', className: `${TABLE_QUIET} ${COLUMNS.decks}` }, { label: 'Next', className: `${TABLE_WHEN} ${COLUMNS.when}` }]} />
   )
+
+  // No cards yet: the page's own rows, made up and faded, so a first look shows what it is for (example.tsx). Its three
+  // ways in stay live in the "Try it" line; the form any of them opens takes the example's place.
+  if (!cards.length)
+    return (
+      <div className="list-edge flex flex-col gap-3 pt-4 pb-10">
+        {paste ?? (
+          <Example tryIt={<><strong><button type="button" data-make-open onClick={() => (chime('open'), setAimed({ deck: null, one: true }), setPasting(true))} className={LIVE}>make a card</button>, <button type="button" data-paste-open onClick={() => (chime('open'), setAimed(null), setPasting(true))} className={LIVE}>add many at once</button>, or <button type="button" data-cards-import onClick={() => (chime('open'), void window.api.importFrom('files'))} className={LIVE}>bring in an Anki deck or a spreadsheet</button>.</strong> Each card lands here with its stage, its deck and when it comes back.</>}>
+            {/* Pulled back to where the real rows stand, on the toolbar's edge (Example reaches its rows out to the ink edge). */}
+            <div className="px-[var(--list-ink)]">{head}{body(exampleCards())}</div>
+          </Example>
+        )}
+      </div>
+    )
 
   // The grid's own two actions: in the toolbar's right end, or, when the window is too narrow for them there, in a line of their own above the counts.
   const gridActions = density === 'grid' && (

@@ -17,7 +17,7 @@ const LANDS = [
   { id: '7', label: 'In a week', said: 'a week from the day' }
 ] as const
 
-import { unloaded, useLive, haligtree, type Pin, type Task } from '@/lib/haligtree'
+import { unloaded, useLive, haligtree, type Pin, type Task, type TagRead } from '@/lib/haligtree'
 import { taskName } from '@/lib/tasks'
 import { useHere } from '@/lib/split'
 import { usePickMixed } from './pick-mixed'
@@ -28,14 +28,14 @@ import { useTaskNow } from './tasks-view'
 import { DOT_IN_MARGIN, SessionDot, SpentTip, useTaskTime } from './task-time'
 import { useOpened, useStepped } from '@/lib/nav'
 import { typeSaid } from '@/lib/capture-links'
-import { Empty, Kbd, Page, Tags, useListKeys } from './ui'
+import { Kbd, Page, Tags, useListKeys } from './ui'
 import { recordMeeting } from '@/lib/meeting'
 import { Tip } from '@/components/haligtree/ui'
 import { DatePicker } from './date-picker'
 import { INPUT_FRAME, TagEntry } from './hash-field'
 import { Readiness } from './review-view'
 import { openApart } from '@/lib/apart'
-import { TagStream, prefetchTag, renameTag, tagLines, useLiveFor } from './tag-read'
+import { Entry, TagStream, prefetchTag, renameTag, tagLines, useLiveFor } from './tag-read'
 import { useMadeDecks } from './decks'
 import { DeckSettings } from './deck-shelf'
 import { tagTint } from './tag-icon'
@@ -47,7 +47,7 @@ import { Blurt } from './study'
 import { PractiseTag } from './learn-mode'
 import { LANGUAGES, preview } from '@/lib/read-aloud'
 import { Chips, Display, useView } from './display'
-import { exampleTags } from '@/lib/examples'
+import { EXAMPLE, exampleTags } from '@/lib/examples'
 import { ListSearch } from './note-list'
 import { tagFound } from '../../../../main/tag-words'
 import { Example } from './example'
@@ -92,6 +92,19 @@ function DoesChip({ tag, color, action }: { tag: string; color?: string | null; 
  * for, kept from the words themselves so it can never disagree with them. How
  * often a tag comes up is shown, never acted on: no threshold, no nagging.
  */
+/** Made-up calls and lectures for the first look at #meeting: what a recorded one leaves, its words and who said them. */
+const exampleCalls = (): TagRead[] => {
+  const call = (n: number, daysAgo: number, body: string): TagRead => {
+    const at = new Date(Date.now() - daysAgo * 86400000).toISOString()
+    return { id: `${EXAMPLE}call-${n}`, type: 'capture', kind: 'note', status: 'open', title: '', label: body.split('\n')[0], body, private: false, at, changed: at, tags: ['meeting'], later: false }
+  }
+  return [
+    call(1, 1, 'Lecture: Vasari’s Lives, week 3\nDr. Hale: Vasari starts everything with Giotto so Florence can own the story. Me: is he fair to Siena and Duccio?\nTo take away: read the Life of Duccio before Thursday.'),
+    call(2, 3, 'Call with Maya about the Frankenstein reading group\nMaya: start with the 1818 text, not the 1831 one, the creature is kinder in it. She takes the letters, I take chapters 1 to 5.\nNext call on Sunday.'),
+    call(3, 6, 'Hamlet seminar, Act 3\nDr. Okafor: the play within the play is Hamlet writing his own proof. Question for next week: does Claudius ever see the dumb show?')
+  ]
+}
+
 export function TagsView({ onOpen, focus }: { onOpen: (type: string, id: string) => void; focus?: string }): React.JSX.Element {
   const real = useLive(haligtree.tags, [] as Awaited<ReturnType<typeof haligtree.tags>>)
   const sideSaved = useLive(haligtree.settings, null)?.sideTags
@@ -245,12 +258,9 @@ export function TagsView({ onOpen, focus }: { onOpen: (type: string, id: string)
           </VirtualList>
           </div>
           </Example>
-        ) : unloaded(tags) ? null : query ? (
+        ) : unloaded(tags) || !query ? null : (
+          // With no tags at all, the made-up ones above stand in (Example), so the only list left empty is a search.
           <p className="mx-5 my-4 text-control text-muted-foreground">No tag has {quoted(query, 80)} in it.</p>
-        ) : (
-          <Empty title="No tags yet">
-            Write a <span className="text-foreground">#word</span> anywhere in a capture, a gem or a task and it shows up here, counted. The ones that keep coming up are the ones worth a home of their own.
-          </Empty>
         )}
       </Page>
       </div>
@@ -269,9 +279,14 @@ export function TagsView({ onOpen, focus }: { onOpen: (type: string, id: string)
         }>
           {practising === chosen ? <PractiseTag key={chosen} tag={chosen} onClose={() => (chime('fold'), setPractising(null))} /> : blurting === chosen ? <Blurt key={chosen} tag={chosen} onClose={() => (chime('fold'), setBlurting(null))} /> : tab === 'read' && chosen === 'meeting' && loaded && !loaded.length ? (
             // Calls and lectures are every note tagged #recording: before the first, what they are for and the way to make one.
-            <Empty title="No calls or lectures yet" action={<Button size="sm" data-meeting-first onClick={() => void recordMeeting()}>Record a call or lecture</Button>}>
-              Record a call, in an app or the browser, or a lecture: your microphone and the sound from this Mac, the words as they are said, who said what, and what to take from it after. It stays on this Mac. <Kbd>⌃⌥⌘M</Kbd> from anywhere.
-            </Empty>
+            // Made-up ones, drawn as the tag's own stream draws its notes, so a first look shows what a recorded call leaves behind.
+            <Example tryIt={<><strong><button type="button" data-meeting-first onClick={() => void recordMeeting()} className="cursor-pointer text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60">record a call or a lecture</button>, in an app, the browser or the room.</strong> The words land here as they are said, with who said what. It stays on this Mac. <Kbd>⌃⌥⌘M</Kbd> from anywhere.</>}>
+              <div className="px-[var(--list-ink)]">
+                <div className="list-edge list-ink">
+                  {exampleCalls().map((item) => <Entry key={item.id} tag="meeting" item={item} ahead onOpen={() => undefined} picked={false} onPick={() => false} menu={[]} differs={{ tags: [], kind: false }} />)}
+                </div>
+              </div>
+            </Example>
           ) : tab === 'read' ? <TagStream key={chosen} tag={chosen} color={current?.color} onOpen={onOpen} onTag={setChosen} onStudy={(how) => how === 'review' ? onOpen('study', chosen) : how === 'blurt' ? (setPractising(null), setBlurting(chosen)) : (setBlurting(null), setPractising(chosen))} /> : (<>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b px-5 py-3">
             {/* A colour, and whether writing this tag makes a task, the way
