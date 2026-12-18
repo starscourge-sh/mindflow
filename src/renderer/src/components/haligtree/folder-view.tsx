@@ -428,7 +428,7 @@ function FolderFront({ folder, part, onLeave }: { folder: Folder; /** The cover 
         <div data-folder-words="" data-vim-esc-out="" onBlur={(event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && save(true)}
           // Esc leaves the words (after Vim's own Esc to Normal): out of the field, and gone if empty. Left here, not by
           // the blur it brings: a window without the keys hears no blur, and the empty field stayed open (owner setup).
-          onKeyDown={(event) => event.key === 'Escape' && !event.defaultPrevented && (event.currentTarget.querySelector<HTMLElement>('[contenteditable]')?.getAttribute('data-vim-mode') ?? 'normal') === 'normal' && (save(true), event.currentTarget.querySelector<HTMLElement>('[contenteditable]')?.blur())} style={{ '--mf-padding': '0.25rem 0' } as React.CSSProperties}>
+          onKeyDownCapture={(event) => event.key === 'Escape' && (event.currentTarget.querySelector<HTMLElement>('[contenteditable]')?.getAttribute('data-vim-mode') ?? 'normal') === 'normal' && (save(true), event.currentTarget.querySelector<HTMLElement>('[contenteditable]')?.blur())} style={{ '--mf-padding': '0.25rem 0' } as React.CSSProperties}>
           <HaligtreeEditor kind="field" defaultContent={doc ?? ''} toolbar={false} autofocus={doc ? false : 'end'} placeholder="A few words about this folder, and links to keep with it"
             // Asked for by "Add words": the caret in it at once, as a new page's is (once ready, StrictMode's second editor too).
             onGone={(gone) => void (editor.current === gone && (editor.current = null))}
