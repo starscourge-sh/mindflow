@@ -77,6 +77,7 @@ import { fitSmall, isSmall, registerSmallWindows } from './small-window'
 import { registerGroups } from './groups'
 import { registerSections } from './sections'
 import { registerFolders } from './folders'
+import { oneNoteAtStart } from './one-note-start'
 import { registerProjects } from './projects'
 import { registerStartFresh } from './start-fresh'
 import { registerArchive } from './archive'
@@ -5916,6 +5917,8 @@ app.whenReady().then(() => {
   registerInsights(aiStudyOn)
   registerDefine()
   registerMacCalendar()
+  // Writing's pages become notes, once a book (one-note.ts): every table and column is there, and no window has asked for a note yet.
+  oneNoteAtStart()
   // Last, once every table is there: what other books sent this one is taken in.
   registerBooks(backupBase, () => updateTray())
   void tellRestored()
@@ -6989,7 +6992,7 @@ app.whenReady().then(() => {
         changed()
         for (const win of BrowserWindow.getAllWindows()) win.webContents.send('imports:ready')
       }
-      const [type, id] = made.link.startsWith('article:') ? ['article', made.link.slice(8)] : made.link.startsWith('nugget:') ? ['nugget', made.link.slice(7)] : ['capture', made.link]
+      const [type, id] = made.link.startsWith('nugget:') ? ['nugget', made.link.slice(7)] : ['capture', made.link]
       sendHome(type, id)
     } catch (error) {
       inHome('haligtree:toast', { text: `${name} could not be opened: ${error instanceof Error ? error.message : String(error)}`, tone: 'error' })

@@ -6,7 +6,7 @@ import { join } from 'path'
 
 import { LABEL, atomically, bookStamp, changed, database } from './captures'
 import { ask } from './reader'
-import { versionRule } from './version-rule'
+import { versionTriggers } from './version-rule'
 import { celebrateAfter, watches } from './celebrate'
 import { assetsDir, known, smallCopy } from './pictures'
 import { gate, plain, tellGoals } from './haligtree'
@@ -93,6 +93,8 @@ type Carry = { from: number; to: number; top: number | null }
 
 // A note's links are read in links-in.ts (the reading thread reads them too); named here for the files that always found them here.
 export { linkedAmong, mentionsIn }
+// The version triggers, made below each start and again after the one-time move of pages into notes (one-note.ts).
+export { versionTriggers }
 
 export function registerNotes({ load, guard, home, homeWindow }: Windows): void {
   const db = database()
@@ -138,23 +140,7 @@ export function registerNotes({ load, guard, home, homeWindow }: Windows): void 
   // says, or the words written since the last version would be gone for good.
   // A day's page keeps them too, as `day:` and its date. The rule itself, and
   // how "a lot" is counted, is version-rule.ts.
-  const stamp = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')"
-  const keep = versionRule
-  // Made again each start, so a change to when they keep one reaches files made before it.
-  for (const name of ['captures', 'nuggets']) {
-    db.exec(`drop trigger if exists ${name}_versions`)
-    db.exec(`create trigger ${name}_versions before update of body on ${name} ${keep('old.id')}`)
-  }
-  db.exec('drop trigger if exists day_pages_versions')
-  db.exec(`create trigger day_pages_versions before update of body on day_pages ${keep("'day:' || old.day")}`)
-  // A day's page emptied goes, but never without its words kept first.
-  db.exec(`create trigger if not exists day_pages_versions_gone before delete on day_pages
-    when old.body is not null and old.body not in ('null', '""')
-    begin insert into versions (item_id, body, saved_at) values ('day:' || old.day, old.body, ${stamp}); end;`)
-  // A note deleted for good takes its versions with it; and any left behind
-  // by notes deleted before this was here go now.
-  for (const name of ['captures', 'nuggets'])
-    db.exec(`create trigger if not exists ${name}_versions_gone after delete on ${name} begin delete from versions where item_id = old.id; end;`)
+  versionTriggers(db)
   // A week's page and a task's description keep the words a save could not write as `period:` and `task:` (saved-words.ts).
   db.exec("delete from versions where item_id not like 'day:%' and item_id not like 'period:%' and item_id not like 'task:%' and item_id not in (select id from captures union all select id from nuggets)")
 
