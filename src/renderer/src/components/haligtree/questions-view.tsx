@@ -712,7 +712,8 @@ function Clues({ item }: { item: ItemFull }): React.JSX.Element | null {
                 lines.count < clues.length && { label: 'Select all', about: 'list', keys: '⌘A', run: lines.all },
                 { label: 'Clear the selection', keys: 'Esc', run: lines.clear }
               ] : [
-                { label: 'Change the words…', run: () => void reword(clue.id, clue.body, 'clue') },
+                // A clue that is a whole note is that note, pictures and all: no one line of words can stand in for it.
+                !clue.doc && { label: 'Change the words…', run: () => void reword(clue.id, clue.body, 'clue') },
                 { label: 'Copy the clue', run: () => copy(clue.body) },
                 'separator',
                 { label: 'Remove the clue', keys: '⌫', danger: true, run: () => lines.remove([clue.id]) },
@@ -738,10 +739,17 @@ function Clues({ item }: { item: ItemFull }): React.JSX.Element | null {
                   >
                     <span className="pt-px text-right text-xs text-muted-foreground tabular-nums">{clues.length - index}</span>
                     <span className="pt-px text-xs text-muted-foreground tabular-nums">{clueDate(clue.createdAt)}</span>
-                    <span className="min-w-0">
-                      <span className="private-text block whitespace-pre-line">{clue.body}</span>
-                      {clue.sourceKey && <span className="text-xs text-muted-foreground">from {clue.sourceKey}</span>}
-                    </span>
+                    <div className="min-w-0">
+                      {/* A note made a clue is drawn as the note was: its headings, pictures and links (the owner, 19 Dec). */}
+                      {clue.doc ? (
+                        <div data-clue-note className="private-text">
+                          <HaligtreeEditor defaultContent={clue.doc as JSONContent | string} kind="preview" />
+                        </div>
+                      ) : (
+                        <span className="private-text block whitespace-pre-line">{clue.body}</span>
+                      )}
+                      {clue.sourceKey && <span className="block text-xs text-muted-foreground">from {clue.sourceKey}</span>}
+                    </div>
                     <span className="absolute top-0.5 right-1 opacity-0 group-focus-within/track:opacity-100 group-hover/track:opacity-100 has-[[data-state=open]]:opacity-100"><MenuButton small items={menu} /></span>
                   </motion.li>
                 </RowMenu>

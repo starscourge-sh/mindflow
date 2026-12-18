@@ -1118,12 +1118,12 @@ export default function App(): React.JSX.Element {
     const text = textOf(doc).trim()
     if (!text) return refuse('Write something first: it goes into the question as a clue')
     beam('success')
-    void clueInto(question, { text }, () => (putDraft(doc), fresh(true)))
+    void clueInto(question, { text, doc }, () => (putDraft(doc), fresh(true)))
     fresh()
   }
 
   // A line ending in "?" kept as a question of its own (box-offers.tsx): that
-  // line its name, the rest of the words its first clue. A capture open in the
+  // line its name, the rest of the note its first clue, pictures and all. A capture open in the
   // box goes in whole as the first clue, as H does in the Inbox. Undoable.
   const keepAsQuestion = (line: string): void => {
     if (editing) {
@@ -1137,9 +1137,11 @@ export default function App(): React.JSX.Element {
     }
     const doc = editorRef.current?.getJSON() ?? body
     const rest = textOf(doc).split('\n').filter((one) => one.trim() !== line).join('\n').trim()
+    // The note without the line that names the question, as it was written: headings, pictures and links kept.
+    const kept = { type: 'doc', content: (doc?.content ?? []).filter((block) => textOf(block).trim() !== line && (block.type !== 'paragraph' || !!block.content?.length)) }
     beam('success')
     void haligtree.newQuestion(line).then(async (question) => {
-      if (rest) await haligtree.addClue(question, rest)
+      if (rest || kept.content.length) await haligtree.addClue(question, rest, undefined, kept)
       chime('hold')
       toast('Kept as a question: add clues as they come', () => void haligtree.dropQuestion(question).then(() => (chime('undo'), putDraft(doc), fresh(true))), 'success', { label: 'Open', key: 'O', run: () => window.api.openInHome('question', question) }, { type: 'question', id: question, title: line })
     })
@@ -1925,11 +1927,13 @@ export default function App(): React.JSX.Element {
     if (clueFor) {
       const question = clueFor.question
       const clue = [clueFor.rest, textOf(doc).split('\n').slice(1).join('\n').trim()].filter(Boolean).join('\n')
+      // The lines under the name as they were written, headings, pictures and links kept, after the words past its colon.
+      const kept = { type: 'doc', content: [...(clueFor.rest ? [{ type: 'paragraph', content: [{ type: 'text', text: clueFor.rest }] }] : []), ...((doc as JSONContent | null)?.content ?? []).slice(1)] }
       const goal = question.tier === 'goal'
       if (!clue) return refuse(goal ? 'Write the log after a colon, or on the lines under the goal’s name' : 'Write the clue after a colon, or on the lines under the question’s name')
       chime(goal ? 'mark' : 'clue')
       beam('success')
-      void haligtree.addClue(question.id, clue).then((id) => toast(`${goal ? 'Logged to' : 'A clue in'} ${quoted(question.title, 36)}`, () => {
+      void haligtree.addClue(question.id, clue, undefined, kept).then((id) => toast(`${goal ? 'Logged to' : 'A clue in'} ${quoted(question.title, 36)}`, () => {
         if (id) void haligtree.dropClue(id)
         bringBack(sent)
       }))

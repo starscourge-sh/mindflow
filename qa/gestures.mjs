@@ -8,8 +8,10 @@
 // leaves the queue; an Inbox emptied into the Bin is not “Inbox zero”.
 //   QA_DATA=$(mktemp -d) QA_ARGS=--sandbox QA_ENTRY=out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/gestures.mjs
 // SURVEY=1 only says what each gesture does, for a build from before.
+import { readFileSync } from 'node:fs'
 import { sandbox } from './sandbox-lib.mjs'
 import { carryWalk } from './drag-seen.mjs'
+import { paste } from './pasteboard.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
 const SURVEY = !!process.env.SURVEY
@@ -730,6 +732,53 @@ try {
     check('Inbox: the key beside “A gem” in the word\'s “…” is P, and P on its row in the list makes it a gem', more.gemKey === 'P' && status === 'promoted', `key “${more.gemKey}”, status ${status}`)
     // Back as it was, for the steps after.
     await h.evaluate(() => document.activeElement?.blur?.()); await h.keyboard.press('Meta+z'); await h.waitForTimeout(900)
+  }
+  // An everyday user catches a page from the web in quick capture (a heading, words with a link) and a photo under it,
+  // then in the Inbox makes the note a question with H (the owner, 19 Dec: "maintain question content"). The question's
+  // first clue is the whole note as it was: its heading, the picture drawn and the link, not its words alone. ⌘Z, back
+  // in the Inbox, brings the note back whole.
+  {
+    const EDITOR = '.tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain)'
+    await boxUp(); await box.waitForSelector(EDITOR, { state: 'visible', timeout: 6000 }).catch(() => {})
+    await box.click(EDITOR)
+    await paste(box, { 'text/html': '<h2>Tide pools</h2><p>Anemones close when the water leaves. See the <a href="https://example.org/tides">tide tables</a>.</p>', 'text/plain': 'Tide pools\nAnemones close when the water leaves. See the tide tables.' })
+    await box.waitForTimeout(600)
+    await paste(box, { files: [{ name: 'Rock pool.jpg', type: 'image/jpeg', bytes: [...readFileSync(new URL('./fixtures/long-note-pic.jpg', import.meta.url))] }] })
+    await box.waitForFunction((sel) => !!document.querySelector(`${sel} img`), EDITOR, { timeout: 8000 }).catch(() => {})
+    await box.waitForTimeout(800)
+    await box.keyboard.press('Meta+Enter'); await box.waitForTimeout(1200)
+    await mainUp()
+    await main('inbox')
+    const note = (await h.evaluate(() => window.api.captures.list())).filter((one) => one.status === 'open' && /^Tide pools/.test(one.label ?? '')).at(-1)
+    const kept = JSON.stringify((await h.evaluate((id) => window.api.captures.get(id), note?.id))?.body ?? null)
+    const whole = (body) => body.includes('"heading"') && body.includes('"image"') && body.includes('example.org/tides')
+    check('Inbox: a page caught in quick capture with a photo is one note holding its heading, picture and link', !!note && whole(kept), kept.slice(0, 200))
+    await h.locator(`${I} [data-row][data-id="${note?.id}"]`).first().click({ position: { x: 140, y: 12 } }).catch(() => {}); await h.waitForTimeout(900)
+    await h.evaluate(() => document.activeElement?.blur?.())
+    await h.keyboard.press('h'); await h.waitForTimeout(1200)
+    await h.locator('[role="status"]').getByRole('button', { name: /^Open/ }).first().click({ timeout: 4000 }).catch(() => {})
+    const clue = h.locator('[data-question-clues] [data-clue-note]').first()
+    await clue.waitFor({ timeout: 8000 }).catch(() => {})
+    await h.waitForFunction(() => [...document.querySelectorAll('[data-question-clues] [data-clue-note] img')].some((one) => one.complete && one.naturalWidth > 0), null, { timeout: 8000 }).catch(() => {})
+    const shown = await h.evaluate(() => {
+      const at = document.querySelector('[data-question-clues] [data-clue-note]')
+      return {
+        heading: at?.querySelector('h1, h2, h3')?.textContent.trim() ?? '',
+        picture: Math.max(0, ...[...(at?.querySelectorAll('img') ?? [])].map((one) => one.naturalWidth)),
+        link: at?.querySelector('a[href*="example.org/tides"]')?.textContent.trim() ?? '',
+        title: document.querySelector('[data-question-head]')?.textContent.replace(/\s+/g, ' ').trim() ?? ''
+      }
+    })
+    check('Inbox: H makes the note a question whose first clue is the whole note: its heading, its picture drawn and its link', shown.heading === 'Tide pools' && shown.picture > 0 && shown.link === 'tide tables', JSON.stringify(shown))
+    // ⌘Z, back in the Inbox: the note is there again, whole, and the question is gone.
+    await h.keyboard.press('Escape'); await h.waitForTimeout(300)
+    await main('inbox')
+    await h.evaluate(() => document.activeElement?.blur?.()); await h.keyboard.press('Meta+z')
+    await h.waitForSelector(`${I} [data-row][data-id="${note?.id}"]`, { timeout: 6000 }).catch(() => {})
+    const back = await h.evaluate((id) => window.api.captures.get(id), note?.id)
+    const onShow = (await readAt(h, I, '[data-row][data-id]')).rows.includes(note?.id)
+    const asked = (await v('items', 'question')).some((one) => one.captureId === note?.id)
+    check('Inbox: ⌘Z brings the note back to the Inbox whole, heading, picture and link, and the question goes', back?.status === 'open' && onShow && whole(JSON.stringify(back?.body ?? null)) && !asked, JSON.stringify({ status: back?.status, onShow, asked }))
   }
   // An everyday user picks two notes and right-clicks them: the same menu as one note's (the owner, 12 Dec: "the same
   // job written twice, and the copies disagree"), its islands the same, its “Mark it” lines the same in the same order,

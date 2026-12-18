@@ -26,10 +26,10 @@ export async function pinQuestion(id: string, title: string, on: boolean, quiet 
 /**
  * A capture's words as a clue in one of the questions kept in view. With a
  * capture already kept, it moves into the question; with words not yet sent,
- * `text` is the clue.
+ * `text` is the clue, and `doc` the words as written (pictures, links), drawn as the clue.
  */
-export async function clueInto(question: PinnedQuestion, from: { captureId?: string; text?: string }, onUndo?: () => void): Promise<boolean> {
-  const clue = await haligtree.addClue(question.id, from.text ?? '', from.captureId)
+export async function clueInto(question: PinnedQuestion, from: { captureId?: string; text?: string; doc?: unknown }, onUndo?: () => void): Promise<boolean> {
+  const clue = await haligtree.addClue(question.id, from.text ?? '', from.captureId, from.doc)
   if (!clue) {
     refuse('That capture was already dealt with. Put it back in the Inbox first')
     return false

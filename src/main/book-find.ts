@@ -68,8 +68,9 @@ export function bookFinder(db: DatabaseSync, pictures: Pictures): {
   // A gem's, Page's or question's words are its body, after its name as shown (gem_name), never a stored “Untitled”: a
   // page made from “New” keeps that title, and ⌘K's line under “Everything together” read “Untitled Everything
   // together” (13 Dec long run). A goal's page shows no
-  // body, so a goal is found by the "Why it matters" its page does show.
-  const SHOWN_WORDS = "(case when tier = 'goal' then coalesce(why, '') else words(id, body) end)"
+  // body, so a goal is found by the "Why it matters" its page does show. A question shows its clues under its body, so
+  // it is found by their words too: a note made a question lives on as its first clue (the owner, 19 Dec).
+  const SHOWN_WORDS = "(case when tier = 'goal' then coalesce(why, '') when tier = 'question' then words(id, body) || ' ' || coalesce((select group_concat(g.body, ' ') from glosses g where g.item_id = nuggets.id), '') else words(id, body) end)"
   // Everything search can find, newest first, each with its words in lower case: read once and
   // kept until the book changes, so a letter typed is a pass over memory, not over the book.
   let everything: { at: number; rows: Searchable[] } | null = null

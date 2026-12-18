@@ -108,7 +108,8 @@ export type Item = {
   pageName?: string | null
 }
 /** On a question, a gloss is a clue; one kept from a capture says which (`V-12`). */
-export type Gloss = { id: string; body: string; author: 'user' | 'ai'; createdAt: string; sourceId?: string | null; sourceKey?: string | null }
+/** `doc`: a clue that is a whole note, kept as the note was (headings, pictures, links), drawn as it; null for words alone. */
+export type Gloss = { id: string; body: string; doc?: unknown; author: 'user' | 'ai'; createdAt: string; sourceId?: string | null; sourceKey?: string | null }
 export type ItemFull = Item & { body: unknown; origins: string[]; glosses: Gloss[] }
 export type Due = Item & { body: unknown; intervals: Record<number, string>; gloss: string | null; exam: string | null; /** Never studied: one of today's new cards (in today's queue only). */ first?: boolean }
 /** How ready a tag with an exam date is. */
@@ -436,11 +437,11 @@ export const haligtree = {
   toWriting: (captureIds: string[], folder?: string | null) => call<{ capture: string; id: string; folder: string | null; from: string | null }[]>('capture:toWriting', captureIds, folder),
   undoWriting: (made: { capture: string; id: string; from?: string | null }[]) => call<boolean>('capture:toWriting:undo', made),
   /** A dated clue: your words, or a capture's (which then leaves the inbox). Gives back its id, for `dropClue`. */
-  addClue: (id: string, text: string, sourceId?: string) => call<string | null>('clue', id, text, sourceId),
+  addClue: (id: string, text: string, sourceId?: string, doc?: unknown) => call<string | null>('clue', id, text, sourceId, doc),
   dropClue: (clue: string) => call('clue:drop', clue),
   /** A clue or log deleted, given back whole for `putClue` to restore: same id, same day, same source. */
-  cutClue: (clue: string) => call<{ id: string; item_id: string; body: string; created_at: string; source_id: string | null } | null>('clue:cut', clue),
-  putClue: (row: { id: string; item_id: string; body: string; created_at: string; source_id: string | null }) => call<boolean>('clue:put', row),
+  cutClue: (clue: string) => call<{ id: string; item_id: string; body: string; doc?: string | null; created_at: string; source_id: string | null } | null>('clue:cut', clue),
+  putClue: (row: { id: string; item_id: string; body: string; doc?: string | null; created_at: string; source_id: string | null }) => call<boolean>('clue:put', row),
   /** Answered, with its one line (`answer`, '' for none), or let go; `reopenQuestion` holds it again. */
   closeQuestion: (id: string, how: 'answered' | 'let go', again = false, at?: string | null, answer?: string) => call<boolean>('question:close', id, how, again, at, answer),
   reopenQuestion: (id: string) => call('question:reopen', id),

@@ -1553,6 +1553,10 @@ export function registerHaligtree(): void {
   column('nuggets', 'answer text')
   // A clue that came from a capture keeps which, so taking it back reopens it.
   column('glosses', 'source_id text')
+  // A clue that is a whole note keeps the note as it was (its stored body), headings, pictures and links, and is drawn
+  // as the note; `body` stays its words, which lists, search and copying read (the owner, 19 Dec: "maintain question
+  // content"). Null for a clue that is only words.
+  column('glosses', 'doc text')
   // Which question a capture went into, read with every list of captures (captures.ts, keptIn).
   db.exec('create index if not exists glosses_by_source on glosses(source_id)')
   // A goal: the day it is for and the day it was set, as "2026-12-14". It is
@@ -2907,8 +2911,9 @@ export function registerHaligtree(): void {
     // Whether it is in the Bin too: a sticky of it says so and comes down (sticky-note.tsx).
     const row = db.prepare(`select ${ITEM}, title as own, body, origins, binned_at as binnedAt from nuggets where id = ?`).get(id) as Record<string, unknown> | undefined
     if (!row) return null
-    const glosses = db.prepare(`select id, body, author, created_at as createdAt, source_id as sourceId,
-      (select '${NOTE_KEY}-' || number from captures where id = glosses.source_id) as sourceKey from glosses where item_id = ? order by created_at`).all(id)
+    const glosses = (db.prepare(`select id, body, doc, author, created_at as createdAt, source_id as sourceId,
+      (select '${NOTE_KEY}-' || number from captures where id = glosses.source_id) as sourceKey from glosses where item_id = ? order by created_at`).all(id) as { doc: string | null }[])
+      .map((one) => ({ ...one, doc: one.doc === null ? null : JSON.parse(one.doc) }))
     return { ...body(row), title: row.own, origins: JSON.parse((row.origins as string) ?? '[]'), glosses }
   })
   handle('item:save', (id: string, patch: { body?: unknown; base?: unknown; words?: Uint8Array; wordsBase?: Uint8Array; title?: string; prompt?: string | null; kind?: string; suspended?: boolean; attribution?: string | null; medium?: string | null; context?: string | null; mode?: string; why?: string | null; answer?: string | null }) => {
@@ -3280,9 +3285,10 @@ export function registerHaligtree(): void {
     }
     db.prepare("insert or replace into settings (key, value) values ('questionOriginNamesOnce', 'true')").run()
   }
-  const capturedWords = (id: string): { title: string; text: string; private: number } | undefined => {
+  /** A note as a clue takes it: its words, and the note itself as it is kept (`doc`), so nothing in it is lost. */
+  const capturedWords = (id: string): { title: string; text: string; doc: string; private: number } | undefined => {
     const row = db.prepare(`select ${LABEL} as title, body, private from captures where id = ?`).get(id) as { title: string; body: string; private: number } | undefined
-    return row && { title: row.title, text: plain(JSON.parse(row.body ?? 'null')).trim() || row.title, private: row.private }
+    return row && { title: row.title, text: plain(JSON.parse(row.body ?? 'null')).trim() || row.title, doc: row.body ?? 'null', private: row.private }
   }
   // A new question, from nothing or from a capture whose words become its first clue.
   handle('question:new', (title: string, captureId?: string) => {
@@ -3294,7 +3300,7 @@ export function registerHaligtree(): void {
       .run(id, cut((title || (from && (askedIn(from.text) || from.title)) || 'Untitled').trim(), 300), captureId ?? null, from?.private ?? 0, now(), now())
     resolveWaiting(linkOf('nuggets', id))
     if (from && captureId) {
-      db.prepare('insert into glosses (id, item_id, body, created_at, source_id) values (?, ?, ?, ?, ?)').run(randomUUID(), id, from.text, now(), captureId)
+      db.prepare('insert into glosses (id, item_id, body, doc, created_at, source_id) values (?, ?, ?, ?, ?, ?)').run(randomUUID(), id, from.text, from.doc, now(), captureId)
       db.prepare("update captures set status = 'promoted' where id = ?").run(captureId)
     }
     return write(id)
@@ -3347,12 +3353,17 @@ export function registerHaligtree(): void {
     return write(true)
   })
   // A clue: your words, or a capture's, dated. A capture given as a clue has
-  // taken its exit, kept in the question.
-  handle('clue', (id: string, text: string, sourceId?: string) => {
-    const words = sourceId ? capturedWords(sourceId)?.text : String(text ?? '').trim()
-    if (!words) return null
+  // taken its exit, kept in the question, whole. `doc`: words not kept as a note yet (quick capture's draft, words
+  // picked in a note) as the editor holds them, headings, pictures and links, beside their plain `text`.
+  handle('clue', (id: string, text: string, sourceId?: string, doc?: unknown) => {
+    const from = sourceId ? capturedWords(sourceId) : undefined
+    if (sourceId && !from) return null
+    const words = from ? from.text : String(text ?? '').trim()
+    const kept = from ? from.doc : doc && typeof doc === 'object' && (doc as Doc).content?.length ? JSON.stringify(doc) : null
+    // Words, or a picture with none: either is a clue.
+    if (!words && !kept) return null
     const clue = randomUUID()
-    db.prepare('insert into glosses (id, item_id, body, created_at, source_id) values (?, ?, ?, ?, ?)').run(clue, id, words, now(), sourceId ?? null)
+    db.prepare('insert into glosses (id, item_id, body, doc, created_at, source_id) values (?, ?, ?, ?, ?, ?)').run(clue, id, words, kept, now(), sourceId ?? null)
     db.prepare('update nuggets set updated_at = ? where id = ?').run(now(), id)
     if (sourceId) db.prepare("update captures set status = 'promoted' where id = ?").run(sourceId)
     return write(clue)
@@ -3364,16 +3375,16 @@ export function registerHaligtree(): void {
   })
   // A log or clue deleted, kept whole for its undo: gives back the row it was.
   handle('clue:cut', (clue: string) => {
-    const row = db.prepare('select id, item_id, body, created_at, source_id from glosses where id = ?').get(clue) as Record<string, string | null> | undefined
+    const row = db.prepare('select id, item_id, body, doc, created_at, source_id from glosses where id = ?').get(clue) as Record<string, string | null> | undefined
     if (!row) return write(null)
     if (row.source_id) db.prepare("update captures set status = 'open' where id = ?").run(row.source_id)
     db.prepare('delete from glosses where id = ?').run(clue)
     return write(row)
   })
   // ...and put back as it was: its own id and day, and the capture it came from taken out of the inbox again.
-  handle('clue:put', (row: { id: string; item_id: string; body: string; created_at: string; source_id: string | null }) => {
+  handle('clue:put', (row: { id: string; item_id: string; body: string; doc?: string | null; created_at: string; source_id: string | null }) => {
     if (!row?.id || !row.item_id) return write(false)
-    db.prepare('insert or ignore into glosses (id, item_id, body, created_at, source_id) values (?, ?, ?, ?, ?)').run(row.id, row.item_id, row.body, row.created_at, row.source_id ?? null)
+    db.prepare('insert or ignore into glosses (id, item_id, body, doc, created_at, source_id) values (?, ?, ?, ?, ?, ?)').run(row.id, row.item_id, row.body, row.doc ?? null, row.created_at, row.source_id ?? null)
     if (row.source_id) db.prepare("update captures set status = 'promoted' where id = ?").run(row.source_id)
     return write(true)
   })

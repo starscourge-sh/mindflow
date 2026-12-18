@@ -249,9 +249,11 @@ async function use(): Promise<void> {
       return toast(`Card made, in Review${from}`, () => void haligtree.unlift('nugget', id), 'success', undefined, { type: 'nugget', id, title: said.question })
     }
     if (help.id === 'ask') {
-      // A question you hold, with these words as its first clue, gathering more as you write.
+      // A question you hold, with these words as its first clue, gathering more as you write. Picked in a note, they
+      // are kept as they stand there: bold, links, a heading or a picture picked with them.
+      const picked = editor && !away && !editor.isDestroyed ? { type: 'doc', content: editor.state.doc.slice(from, to).content.toJSON() } : undefined
       const id = await haligtree.newQuestion(said.text)
-      await haligtree.addClue(id, away ? `${words} (${away.where})` : words)
+      await haligtree.addClue(id, away ? `${words} (${away.where})` : words, undefined, picked)
       chime('promote')
       return toast('A question you hold now, with these words as its first clue', () => void haligtree.dropQuestion(id), 'success', { label: 'Open', key: 'O', run: () => window.api.openInHome('nugget', id) })
     }
