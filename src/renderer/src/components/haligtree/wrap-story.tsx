@@ -1927,7 +1927,9 @@ const HORIZON = 'M0 4 C 25 1.5, 45 1.5, 70 4 S 115 6.5, 140 4 S 180 1.8, 200 3.6
 const chaptersOf = (kinds: Kind[]): { at: number; name: string }[] => {
   const out: { at: number; name: string }[] = []
   kinds.forEach((kind, at) => {
-    const name = CHAPTER[kind]
+    // The page that opens a month or a year (its weeks, its days ringed) is the cover's, not a chapter's: named there
+    // it put "Days" on the foot's line twice, once by the cover and again where the days begin.
+    const name = at === 1 && (kind === 'weeks' || kind === 'days') ? undefined : CHAPTER[kind]
     if (name && out[out.length - 1]?.name !== name) out.push({ at, name })
   })
   return out

@@ -29,7 +29,8 @@ function useSeen(): Seen | null {
 
 const LABEL = { fontFamily: TYPE.label, fontWeight: 600, letterSpacing: '0.12em', textTransform: 'uppercase' } as const
 const INK = 'var(--wp-red)'
-const faint = 'color-mix(in srgb, var(--wp-ink) 28%, transparent)'
+// Faint, yet still read at 3 to 1 on the paper in either look: at 28% a day out of the month was 1.75 to 1.
+const faint = 'color-mix(in srgb, var(--wp-ink) 62%, transparent)'
 const rule = 'color-mix(in srgb, var(--wp-ink) 22%, transparent)'
 /** A ring drawn by hand round a day: never quite round, never quite level. */
 const ring = (day: string): React.CSSProperties => ({ borderRadius: '48% 52% 46% 54% / 55% 47% 53% 45%', boxShadow: `inset 0 0 0 1.4px ${INK}`, rotate: `${(day.charCodeAt(9) % 7) - 3}deg` })
@@ -45,8 +46,8 @@ const daysOf = (month: ReturnType<typeof dayjs>): (string | null)[] => {
 function Small({ month }: { month: ReturnType<typeof dayjs> }): React.JSX.Element {
   return (
     <div>
-      <p className="m-0 mb-[0.4em]" style={{ ...LABEL, fontSize: '0.6em', color: 'var(--wp-quiet)' }}>{month.format('MMMM')}</p>
-      <div className="grid grid-cols-7 gap-x-[0.25em] gap-y-[0.1em] text-center tabular-nums" style={{ fontFamily: TYPE.label, fontSize: '0.58em', color: 'var(--wp-quiet)' }}>
+      <p className="m-0 mb-[0.4em]" style={{ ...LABEL, fontSize: 'max(0.6em, var(--wp-floor, 0px))', color: 'var(--wp-quiet)' }}>{month.format('MMMM')}</p>
+      <div className="grid grid-cols-7 gap-x-[0.25em] gap-y-[0.1em] text-center tabular-nums" style={{ fontFamily: TYPE.label, fontSize: 'max(0.58em, var(--wp-floor, 0px))', color: 'var(--wp-quiet)' }}>
         {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((one, i) => <span key={i}>{one}</span>)}
         {daysOf(month).map((day, i) => <span key={day ?? `_${i}`}>{day ? dayjs(day).date() : ''}</span>)}
       </div>
@@ -71,7 +72,7 @@ export function MonthOfWeeks({ from }: { from: string }): React.JSX.Element {
         <Small month={month.add(1, 'month')} />
       </div>
       <div className="flex min-w-0 flex-col">
-        <div className="grid grid-cols-7 pb-[0.4em]" style={{ ...LABEL, fontSize: '0.58em', color: 'var(--wp-quiet)' }}>
+        <div className="grid grid-cols-7 pb-[0.4em]" style={{ ...LABEL, fontSize: 'max(0.58em, var(--wp-floor, 0px))', color: 'var(--wp-quiet)' }}>
           {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((one) => <span key={one} className="px-[0.5em]">{one}</span>)}
         </div>
         <div className="grid min-h-0 flex-1" style={{ gridTemplateRows: `repeat(${weeks.length}, minmax(0, 1fr))`, borderTop: `1px solid ${rule}`, borderLeft: `1px solid ${rule}` }}>
@@ -85,10 +86,10 @@ export function MonthOfWeeks({ from }: { from: string }): React.JSX.Element {
                   const day = dayKey(monday.add(d, 'day'))
                   const out = !monday.add(d, 'day').isSame(month, 'month') || (!!seen?.began && day < seen.began)
                   return (
-                    <span key={day} className="relative px-[0.5em] pt-[0.3em] tabular-nums" style={{ fontFamily: TYPE.label, fontSize: '0.66em', color: out ? faint : 'var(--wp-ink)', borderRight: `1px solid ${rule}`, borderBottom: `1px solid ${rule}` }}>
+                    <span key={day} className="relative px-[0.5em] pt-[0.3em] tabular-nums" style={{ fontFamily: TYPE.label, fontSize: 'max(0.66em, var(--wp-floor, 0px))', color: out ? faint : 'var(--wp-ink)', borderRight: `1px solid ${rule}`, borderBottom: `1px solid ${rule}` }}>
                       <span className="relative inline-grid place-items-center px-[0.3em]" style={day === today ? ring(day) : undefined}>{monday.add(d, 'day').date()}</span>
-                      {d === 6 && kept && <span className="absolute right-[2.6em] top-[0.3em] whitespace-nowrap" style={{ ...LABEL, fontSize: '0.9em', color: INK }}>Week {issueOf('week', dayKey(monday))}</span>}
-                      {day === seen?.began && <span className="absolute left-[0.5em] bottom-[0.3em] whitespace-nowrap" style={{ ...LABEL, fontSize: '0.86em', color: INK }}>The book began</span>}
+                      {d === 6 && kept && <span className="absolute right-[2.6em] top-[0.3em] whitespace-nowrap" style={{ ...LABEL, fontSize: 'max(0.9em, var(--wp-floor, 0px))', color: INK }}>Week {issueOf('week', dayKey(monday))}</span>}
+                      {day === seen?.began && <span className="absolute left-[0.5em] bottom-[0.3em] whitespace-nowrap" style={{ ...LABEL, fontSize: 'max(0.86em, var(--wp-floor, 0px))', color: INK }}>The book began</span>}
                     </span>
                   )
                 })}
@@ -121,13 +122,13 @@ export function YearOfMonths({ from, wrote }: { from: string; wrote: string[] })
             <div className="aspect-[2.2] w-full overflow-hidden" style={{ background: art ? undefined : `color-mix(in srgb, var(--wp-ink) 5%, transparent)` }}>
               {art && <img src={art.src} alt={art.title} draggable={false} className="size-full object-cover" />}
             </div>
-            <p className="m-0" style={{ ...LABEL, fontSize: '0.56em', color: 'var(--wp-quiet)' }}>{month.format('MMMM')}</p>
-            <div className="grid grid-cols-7 gap-y-[0.12em] text-center tabular-nums" style={{ fontFamily: TYPE.label, fontSize: '0.56em' }}>
+            <p className="m-0" style={{ ...LABEL, fontSize: 'max(0.56em, var(--wp-floor, 0px))', color: 'var(--wp-quiet)' }}>{month.format('MMMM')}</p>
+            <div className="grid grid-cols-7 gap-y-[0.12em] text-center tabular-nums" style={{ fontFamily: TYPE.label, fontSize: 'max(0.56em, var(--wp-floor, 0px))' }}>
               {daysOf(month).map((day, i) => {
                 if (!day) return <span key={`_${i}`} />
                 const before = !!seen?.began && day < seen.began
                 return (
-                  <span key={day} data-year-day={day} data-wrote={on.has(day) || undefined} className="mx-auto grid aspect-square w-[1.9em] place-items-center"
+                  <span key={day} data-year-day={day} data-wrote={on.has(day) || undefined} className="mx-auto grid aspect-square w-full max-w-[1.9em] place-items-center"
                     style={{ color: before || day > today ? faint : 'var(--wp-ink)', ...(day > today ? DAY_SMALL.ahead : null), ...(on.has(day) || day === today ? ring(day) : null), ...(day === today ? { boxShadow: `inset 0 0 0 2.2px ${INK}` } : null) }}>
                     {dayjs(day).date()}
                   </span>
