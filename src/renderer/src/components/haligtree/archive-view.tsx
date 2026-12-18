@@ -71,9 +71,9 @@ function groupsOf(list: ArchiveList, words: string[]): Group[] {
   for (const one of list.things) {
     if (!match(one)) continue
     const deck = decked(one)
-    if (deck) decks.set(deck, [...(decks.get(deck) ?? []), one])
-    else if (!one.folder && one.rest) rests.set(one.rest, [...(rests.get(one.rest) ?? []), one])
-    else if (one.folder) byFolder.set(one.folder, [...(byFolder.get(one.folder) ?? []), one])
+    if (deck) (decks.get(deck) ?? decks.set(deck, []).get(deck)!).push(one)
+    else if (!one.folder && one.rest) (rests.get(one.rest) ?? rests.set(one.rest, []).get(one.rest)!).push(one)
+    else if (one.folder) (byFolder.get(one.folder) ?? byFolder.set(one.folder, []).get(one.folder)!).push(one)
     else loose.push(one)
   }
   const ids = new Set(list.folders.map((one) => one.id))

@@ -175,7 +175,7 @@ export function archivedPeople(db: DatabaseSync = database()): ArchivePerson[] {
     for (const one of notes(true)) {
       const key = personKey(one.name)
       // "Unattributed" is a state, not a person (lib/sources.ts UNATTRIBUTED): Sources keeps it as one quiet line.
-      if (key && key !== 'unattributed' && !live.has(key)) byKey.set(key, [...(byKey.get(key) ?? []), one])
+      if (key && key !== 'unattributed' && !live.has(key)) (byKey.get(key) ?? byKey.set(key, []).get(key)!).push(one)
     }
     for (const list of byKey.values()) {
       const counts = new Map<string, number>()

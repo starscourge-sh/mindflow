@@ -811,7 +811,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
     const by = new Map<string, Kept[]>()
     for (const one of kept.byId.values()) {
       const home = kept.homes[one.id]
-      if (home && !one.archivedAt && one.capture?.status !== 'discarded') by.set(home, [...(by.get(home) ?? []), one])
+      if (home && !one.archivedAt && one.capture?.status !== 'discarded') (by.get(home) ?? by.set(home, []).get(home)!).push(one)
     }
     return by
   }, [kept.byId, kept.homes])

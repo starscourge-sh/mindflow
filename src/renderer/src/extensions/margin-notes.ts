@@ -580,7 +580,7 @@ function rescued(trs: readonly Transaction[], before: EditorState, after: Editor
       if (head === null || head === at) continue
       take.add(at)
     }
-    if (head !== null) give.set(head, [...(give.get(head) ?? []), text])
+    if (head !== null) (give.get(head) ?? give.set(head, []).get(head)!).push(text)
   }
   if (!give.size && !take.size) return null
   const tr = after.tr

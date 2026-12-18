@@ -175,7 +175,7 @@ export function patterns(moods: Mood[], weather: Map<string, Sky> = new Map()): 
   }
   // By month: at least five days in each.
   const months = new Map<string, number[]>()
-  for (const one of moods) months.set(one.day.slice(0, 7), [...(months.get(one.day.slice(0, 7)) ?? []), one.mood])
+  for (const one of moods) (months.get(one.day.slice(0, 7)) ?? months.set(one.day.slice(0, 7), []).get(one.day.slice(0, 7))!).push(one.mood)
   const full = [...months].filter(([, list]) => list.length >= 5)
   if (full.length >= 2) {
     const sorted = [...full].sort((a, b) => average(a[1]) - average(b[1]))

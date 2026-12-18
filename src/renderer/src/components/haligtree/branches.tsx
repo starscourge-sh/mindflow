@@ -107,7 +107,7 @@ export function Branches({ current = -1, bare, join, kids, rows: deep, reach, tr
       for (const row of rows.querySelectorAll<HTMLElement>('[data-twig-of]')) {
         if (ownerOf(row) !== rows || !free(row) || !shown(row, rows)) continue
         const of = row.dataset.twigOf!
-        sets.set(of, [...(sets.get(of) ?? []), row])
+        ;(sets.get(of) ?? sets.set(of, []).get(of)!).push(row)
       }
       for (const [of, set] of sets) {
         const parent = rows.querySelector<HTMLElement>(`[data-twig-id="${CSS.escape(of)}"]`)

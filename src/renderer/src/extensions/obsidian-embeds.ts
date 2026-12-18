@@ -73,7 +73,7 @@ const namedIn = (text: string, own: boolean): NonNullable<typeof named> => {
   const times = new Map<string, boolean[]>()
   for (const match of text.matchAll(/!(\\?)\[\\?\[([^\n]+?)\\?\]\\?\](?!\\?\])/g)) {
     const ref = cleanRef(match[2].replace(/\\(.)/g, "$1").split("|")[0])
-    if (ref) times.set(ref, [...(times.get(ref) ?? []), !match[1]])
+    if (ref) (times.get(ref) ?? times.set(ref, []).get(ref)!).push(!match[1])
   }
   // A path alone on a line is a picture only from outside (Obsidian copies one so): the app's own copy writes its
   // pictures as `![[…]]`, so a path on a line there is words, and stays words.

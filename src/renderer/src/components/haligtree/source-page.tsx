@@ -1129,7 +1129,7 @@ export function SourcesView({ onOpen }: { onOpen: (type: string, id: string) => 
     const byWork = new Map<string, Entry[]>()
     for (const one of places) {
       const part = partOf(String(one.title))
-      if (part) byWork.set(part.work, [...(byWork.get(part.work) ?? []), { ...one, title: part.part }])
+      if (part) (byWork.get(part.work) ?? byWork.set(part.work, []).get(part.work)!).push({ ...one, title: part.part })
     }
     const grouped = new Set([...byWork].filter(([, parts]) => parts.length > 1).map(([work]) => work))
     const loose = places.filter((one) => !grouped.has(partOf(String(one.title))?.work ?? ''))

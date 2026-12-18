@@ -1079,7 +1079,7 @@ function standing(one: Held, dropped: boolean): Standing {
     const at = { left: box.left - page.left, top: box.top - page.top }
     blocks.set(node, at)
     const key = wordsOf(node)
-    byWords.set(key, [...(byWords.get(key) ?? []), at])
+    ;(byWords.get(key) ?? byWords.set(key, []).get(key)!).push(at)
   }
   const self = one.self
   const at = handAt(one)

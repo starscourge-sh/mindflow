@@ -107,7 +107,7 @@ async function buildIndex(root: string): Promise<{ at: number; byName: Map<strin
       if (entry.isDirectory()) queue.push(path)
       else if (entry.isFile() && (SHOWN.test(entry.name) || NOTE.test(entry.name))) {
         const key = entry.name.toLowerCase()
-        byName.set(key, [...(byName.get(key) ?? []), path])
+        ;(byName.get(key) ?? byName.set(key, []).get(key)!).push(path)
       }
     }
   }

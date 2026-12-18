@@ -363,7 +363,7 @@ export function whereSaid(one: Shortcut): string {
 /** The list in its groups, in the order they first appear. */
 export function grouped(list: Shortcut[] = SHORTCUTS): [string, Shortcut[]][] {
   const groups = new Map<string, Shortcut[]>()
-  for (const one of list) groups.set(one.group, [...(groups.get(one.group) ?? []), one])
+  for (const one of list) (groups.get(one.group) ?? groups.set(one.group, []).get(one.group)!).push(one)
   return [...groups]
 }
 

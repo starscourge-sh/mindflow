@@ -148,8 +148,8 @@ export function useSources(on: boolean): Sources {
         inBin.add(capture)
         continue
       }
-      from.set(task, [...(from.get(task) ?? []), capture])
-      became.set(capture, [...(became.get(capture) ?? []), task])
+      ;(from.get(task) ?? from.set(task, []).get(task)!).push(capture)
+      ;(became.get(capture) ?? became.set(capture, []).get(capture)!).push(task)
     }
     // Made into tasks that are all in the Bin now: gone there with them.
     const binned = new Set([...inBin].filter((capture) => !became.has(capture)))

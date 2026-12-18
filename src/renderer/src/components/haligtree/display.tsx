@@ -160,7 +160,7 @@ export function arrange<T>(
   const by = groups[view.group]
   if (!by) return [['', ordered]]
   const out = new Map<string, T[]>()
-  for (const item of ordered) out.set(by(item), [...(out.get(by(item)) ?? []), item])
+  for (const item of ordered) (out.get(by(item)) ?? out.set(by(item), []).get(by(item))!).push(item)
   // Every one the same kind is no grouping: one island would only frame the list.
   if (view.group === 'kind' && out.size < 2) return [['', ordered]]
   // Kinds in the one order, Note first (kindRank); dates newest first, whatever the sort inside each.

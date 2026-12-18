@@ -148,7 +148,7 @@ export function byTime<A extends { start: string; allDay?: boolean }, B extends 
  */
 export function placeEvents<E extends LoadEvent>(events: E[], cards: { key: string; at: string | null }[]): Map<string, E[]> {
   const placed = new Map<string, E[]>()
-  const put = (key: string, one: E): void => void placed.set(key, [...(placed.get(key) ?? []), one])
+  const put = (key: string, one: E): void => void (placed.get(key) ?? placed.set(key, []).get(key)!).push(one)
   const timed = cards.map((card, index) => ({ ...card, index })).filter((card) => card.at)
   const last = timed.length ? timed[timed.length - 1].index : -1
   for (const one of [...events].sort((a, b) => Number(b.allDay) - Number(a.allDay) || Date.parse(a.start) - Date.parse(b.start))) {

@@ -357,7 +357,7 @@ function glide(board: Element | null, change: () => void, kind = '[data-board-ca
   const was = new Map<string, DOMRect[]>()
   for (const one of cards()) {
     const key = one.textContent ?? ''
-    was.set(key, [...(was.get(key) ?? []), one.getBoundingClientRect()])
+    ;(was.get(key) ?? was.set(key, []).get(key)!).push(one.getBoundingClientRect())
   }
   // Drawn in their new places at once, so they are measured there before the frame is painted.
   flushSync(change)

@@ -341,7 +341,7 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
   const grouped: [string, TagRead[]][] = (() => {
     if (display.group !== 'kind' || oneKind) return [['', shown]]
     const groups = new Map<string, TagRead[]>()
-    for (const item of shown) groups.set(kindName(item), [...(groups.get(kindName(item)) ?? []), item])
+    for (const item of shown) (groups.get(kindName(item)) ?? groups.set(kindName(item), []).get(kindName(item))!).push(item)
     return [...groups]
   })()
   // The rows in the order the list draws them, for the keys: ↑ ↓ (and j k) move, ↵ opens, ⇧↑ ⇧↓ pick a run.

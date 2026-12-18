@@ -1621,8 +1621,8 @@ function Grid({ days, wide, startTop, tasks, taskBars, marks, study, goals, onHe
     const map = new Map<string, { task: Task; due: boolean }[]>()
     for (const task of tasks) {
       if (task.status !== 'open') continue
-      if (task.dueAt && task.allDay) map.set(dayKey(task.dueAt), [...(map.get(dayKey(task.dueAt)) ?? []), { task, due: false }])
-      if (task.deadline && (!task.dueAt || dayKey(task.deadline) !== dayKey(task.dueAt))) map.set(dayKey(task.deadline), [...(map.get(dayKey(task.deadline)) ?? []), { task, due: true }])
+      if (task.dueAt && task.allDay) (map.get(dayKey(task.dueAt)) ?? map.set(dayKey(task.dueAt), []).get(dayKey(task.dueAt))!).push({ task, due: false })
+      if (task.deadline && (!task.dueAt || dayKey(task.deadline) !== dayKey(task.dueAt))) (map.get(dayKey(task.deadline)) ?? map.set(dayKey(task.deadline), []).get(dayKey(task.deadline))!).push({ task, due: true })
     }
     return map
   }, [tasks])

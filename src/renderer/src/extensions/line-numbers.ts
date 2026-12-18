@@ -338,7 +338,7 @@ const sizes = (): ResizeObserver =>
     const told = new Map<(entries: ResizeObserverEntry[]) => void, ResizeObserverEntry[]>()
     for (const entry of entries) {
       const owner = owners.get(entry.target)
-      if (owner) told.set(owner, [...(told.get(owner) ?? []), entry])
+      if (owner) (told.get(owner) ?? told.set(owner, []).get(owner)!).push(entry)
     }
     for (const [owner, mine] of told) owner(mine)
   }))

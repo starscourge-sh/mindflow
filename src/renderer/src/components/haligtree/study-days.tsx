@@ -100,7 +100,7 @@ export const goalDays = (goals: Item[]): Map<string, Item[]> => {
   const days = new Map<string, Item[]>()
   for (const goal of goals) {
     if (!goal.goalAt || goal.archivedAt || (goal.closedAt && goal.closedHow !== 'made it')) continue
-    days.set(goal.goalAt, [...(days.get(goal.goalAt) ?? []), goal])
+    ;(days.get(goal.goalAt) ?? days.set(goal.goalAt, []).get(goal.goalAt)!).push(goal)
   }
   return days
 }

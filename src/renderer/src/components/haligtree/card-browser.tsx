@@ -484,7 +484,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
   const groups: [string, BrowsedCard[]][] = useMemo(() => {
     if (!grouping) return [['', ordered]]
     const out = new Map<string, BrowsedCard[]>()
-    for (const card of ordered) out.set(grouping.of(card), [...(out.get(grouping.of(card)) ?? []), card])
+    for (const card of ordered) (out.get(grouping.of(card)) ?? out.set(grouping.of(card), []).get(grouping.of(card))!).push(card)
     if (view.group === 'source') for (const [name, one] of out) if (name !== 'No source') out.set(name, [...one].sort((a, b) => spot(a) - spot(b) || ORDER[view.sort]?.(a, b) || 0))
     const rank = (entry: [string, BrowsedCard[]]): number | string => grouping.rank(entry[0], entry[1])
     return [...out].sort((a, b) => { const [x, y] = [rank(a), rank(b)]; return typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y)) })

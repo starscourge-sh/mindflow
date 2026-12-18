@@ -5199,7 +5199,7 @@ async function importFiles(dropped?: ImportFile[]): Promise<void> {
           // sub-decks inside it (Biology::Cells is Anki › Biology › Cells). The cards stay on Review's Decks shelf.
           const newCards = database().prepare("select id, deck from nuggets where rowid > ? and tier = 'deck'").all(deckSince) as { id: string; deck: string | null }[]
           const byDeck = new Map<string, string[]>()
-          for (const card of newCards) byDeck.set(card.deck ?? '', [...(byDeck.get(card.deck ?? '') ?? []), card.id])
+          for (const card of newCards) (byDeck.get(card.deck ?? '') ?? byDeck.set(card.deck ?? '', []).get(card.deck ?? '')!).push(card.id)
           const filedDecks = fileIntoGroups([...byDeck].map(([deck, ids]) => ({ path: deck.split('::').map((part) => part.trim()).filter(Boolean), ids })), undefined, 'Anki')
           // Said under the counts; the card's button still opens Decks, where a deck is studied.
           if (filedDecks.length && !lines.some((line) => line.startsWith('Filed in Folders'))) lines.push('Filed in Folders › Anki too, one folder for each deck, beside your other imports.')
