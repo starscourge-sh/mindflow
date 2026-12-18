@@ -41,6 +41,10 @@ try {
   }
   // Something opened from ⌘K before the fresh start, as anyone would have.
   await v('picks:add', 'view:home', 'ho')
+  // Tabs left open on the old book, as a person has them: Review and Journal, then Settings in a third.
+  await c.go('review'); await wait(600); await h.keyboard.press('Meta+t'); await wait(800); await c.go('journal'); await wait(600)
+  await h.keyboard.press('Meta+t'); await wait(800)
+  const tabsBefore = await h.locator('[data-tab]').count()
   await c.go('settings'); await h.click('[data-section="Your book"]'); await wait(600)
   // The reader card's stamps, read as the person sees them beside the book: after the fresh start they count what is
   // left in sight, never the archived notes too ("140 of 1,000" stayed after 172 things were archived, 13 Dec sheets).
@@ -67,6 +71,14 @@ try {
   for (let i = 0; i < 40 && !ran; i++) (await wait(200), (ran = /Started fresh/.test(await notice())))
   await shot('after')
   await check('held, it runs and says what it did, with “Open Archive”', ran && /Open Archive/.test(await notice()), await notice())
+  // A clean slate leaves no tabs on what it put away: only Settings, where it was run, stays (the owner, 18 Dec: "how
+  // come tabs stayed open").
+  await wait(600)
+  const tabsAfter = await h.locator('[data-tab]').count()
+  // Quick capture's card, picked while it was hidden, is asked again as it shows: a gem Start fresh archived is not in sight.
+  const archivedGem = sql("select id from nuggets where archived_at is not null and tier = 'nugget' limit 1")?.id
+  await check('a card picked before for a gem now archived is dropped, not shown', !!archivedGem && (await v('hints:alive', archivedGem)) === false, archivedGem)
+  await check('the other tabs close, Settings stays in front', tabsBefore >= 3 && tabsAfter === 1 && (await h.locator('[data-tab-on]').textContent()).includes('Settings'), JSON.stringify({ tabsBefore, tabsAfter }))
   const backups = join(process.env.QA_DATA, 'sandbox', 'backups')
   const copy = existsSync(backups) ? readdirSync(backups).find((one) => one.startsWith('before start fresh')) : null
   await check('a whole copy of the book was made first', !!copy && existsSync(join(backups, copy, 'haligtree.db')), copy)
