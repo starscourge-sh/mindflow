@@ -634,11 +634,12 @@ const objectPages = async (kind, said) => {
       const box = root.getBoundingClientRect()
       const tk = [...root.querySelectorAll('.tk')]
       const paper = tk[0]?.getBoundingClientRect()
-      return { tickets: tk.length, figures: root.querySelectorAll('[data-ticket-figure]').length, drawn: [...root.querySelectorAll('[data-ticket-cell]')].every((one) => one.querySelector('[data-ticket-block]')),
-        cut: [...root.querySelectorAll('[data-ticket-figure], .tk-name, .tk-in p')].filter((one) => one.scrollWidth > one.clientWidth + 2 || (one.matches('[data-ticket-figure]') && one.scrollHeight > one.clientHeight + 4)).map((one) => one.textContent),
+      return { tickets: tk.length, figures: root.querySelectorAll('[data-ticket-figure]').length, own: tk[0]?.getAttribute('data-cut') === { week: 'strip', month: 'gallery', year: 'chamfer' }[root.getAttribute('data-wrap-tickets')],
+        cut: [...root.querySelectorAll('[data-ticket-figure], .tk-name, .tk-in p, .tk-in small')].filter((one) => one.scrollWidth > one.clientWidth + 2 || (one.matches('[data-ticket-figure]') && one.scrollHeight > one.clientHeight + 4)).map((one) => one.textContent),
         out: !paper || paper.left < box.left - 2 || paper.right > box.right + 2 || paper.top < box.top - 12 || paper.bottom > box.bottom + 12, share: paper ? +Math.max(paper.width / box.width, paper.height / box.height).toFixed(2) : 0 }
     })
-    check(`${said}: its figures are on one ticket, as large as the page, each whole, the leading ones with what they count drawn`, !!tickets && tickets.tickets === 1 && tickets.figures >= 2 && tickets.drawn && !tickets.cut.length && !tickets.out && tickets.share > 0.85, JSON.stringify(tickets))
+    // Each span its own ticket (the owner, 18 Dec: "i wanted a different one per cadence"): a week's strip, a month's gallery ticket, a year's cut-corner one.
+    check(`${said}: its figures are on one ticket of its span's own cut, as large as the page, each whole`, !!tickets && tickets.tickets === 1 && tickets.figures >= 2 && tickets.own && !tickets.cut.length && !tickets.out && tickets.share > 0.85, JSON.stringify(tickets))
   }
   if (kind === 'thought') {
     const page = await h.evaluate(() => {

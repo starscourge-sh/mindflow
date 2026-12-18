@@ -463,7 +463,9 @@ const ORDER: Kind[] = ['intro',
 const WORTH: Kind[] = ['goals', 'lines', 'own', 'thought', 'journal', 'well', 'drafts', 'learned', 'habits', 'reading', 'met', 'themes', 'tag', 'idea', 'back', 'known', 'curious', 'days', 'moods', 'about', 'words', 'pictures', 'hours', 'focus', 'sites', 'plan']
 
 const kindsOf = (f: Facts): Kind[] => {
-  if (f.thin) return ['quiet']
+  // A thin span is one quiet page, then its ticket with only the figures it has (the 18 Dec board, day one: the first
+  // week is kept like every other); with nothing at all in it, the quiet page alone.
+  if (f.thin) return f.captures + f.gems + f.book.journal.days + f.book.pages + f.counts.reviews + f.book.words > 0 ? ['quiet', 'figures'] : ['quiet']
   const b = f.book
   const has: Partial<Record<Kind, boolean>> = {
     lines: b.lines.length > 0,
