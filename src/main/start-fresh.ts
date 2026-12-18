@@ -14,7 +14,7 @@ import { pdfsToFind } from './find-files'
 import { subtree } from './archive'
 import { LIGHT } from './light-subtask'
 import { freshSince } from './counts'
-import { AWAY, GOALS, archiveProjectsLeft, iceGoalsLeft } from './fresh-goals'
+import { AWAY, GOALS, archiveProjectsLeft, iceGoalsLeft, putRowsAway, putRowsLeft, rowsToPutAway } from './fresh-goals'
 
 /**
  * Start fresh (22 Nov 2026): the person's book put away, nothing of theirs deleted, so they bring back only what they
@@ -29,6 +29,14 @@ import { AWAY, GOALS, archiveProjectsLeft, iceGoalsLeft } from './fresh-goals'
  *   you; Goals' “On ice” brings each back, its day moved out by the days it was away (the owner, 18 Dec: two goals still
  *   under "Needs you now" and in the Month's "Keep or drop" after Start fresh). A someday goal has nothing counting down
  *   and stays on its life list.
+ *   every project archived, under Projects' “Archived”, its done tasks with it; done tasks in no project into "From before";
+ *   a routine's practice is no longer offered while its task is on hold (practices.ts);
+ * Put away whole (each row written to fresh_away with all it held, then taken out of its table, as nothing reads them
+ * archived; fresh-goals.ts putRowsAway): the Journal (day pages, its questions' answers, habits ticked, moods, places and
+ * skies picked, week, month and year pages, week paragraphs, letters to the future), every Calendar event made here and
+ * its notes' links, milestones, study sets, reading collections, and the page of every person or source with nothing
+ * left in sight. Kept, as it comes from outside: Apple Calendar's events (never stored), the weather fetched, web pages
+ * saved for reading, looked-up meanings. Kept as settings: tag colours, properties, the look.
  * From then on every count, insight and digest reads from this moment (counts.ts `sinceFresh`).
  * Deleted for good (test material): everything made from PDFs (highlights, ribbons, reading progress, the gems made
  * from highlights, the PDFs added with no note and their files), and every stat. A note holding a PDF is kept, and so is
@@ -118,7 +126,8 @@ export function freshPlan(): Plan {
     line('cards', count(db, `select count(*) as n from nuggets where ${live} and tier in ('card', 'deck')`), 'card', 'cards', 'archived, decks with them'),
     line('notes', count(db, "select count(*) as n from captures where status != 'discarded' and archived_at is null and folder_id is not null"), 'note filed in a folder', 'notes filed in folders', 'archived'),
     line('tasks', count(db, `select count(*) as n from tasks where status = 'open' and not ${LIGHT}`), 'open task', 'open tasks', 'moved into “From before”, in Maybe'),
-    line('goals', count(db, `select count(*) as n from nuggets where ${GOALS}`), 'goal', 'goals', 'put on ice, in Goals’ “On ice”')
+    line('goals', count(db, `select count(*) as n from nuggets where ${GOALS}`), 'goal', 'goals', 'put on ice, in Goals’ “On ice”'),
+    line('rows', rowsToPutAway(db), 'Journal page, event, milestone or other thing made here', 'Journal pages, events, milestones and other things made here', 'put away')
   ].filter((one) => one.n > 0)
   const gone = [
     line('highlights', has(db, 'pdf_highlights') ? count(db, 'select count(*) as n from pdf_highlights') : 0, 'highlight', 'highlights', 'deleted'),
@@ -233,6 +242,11 @@ export async function startFresh(copy: (to: string) => Promise<void> = (to) => c
       db.prepare("update nuggets set closed_at = ?, closed_how = 'on ice' where id = ?").run(at, one.id)
       away++
     }
+    // Everything else the person made with no archived state of its own: the Journal (day pages, answers, habits, moods,
+    // places, skies picked, week, month and year pages, week paragraphs, letters to the future), the Calendar's events and
+    // milestones, study sets, reading collections, and the People and Sources pages of names with nothing left in sight.
+    // Each row written whole to fresh_away and taken out of its table (fresh-goals.ts putRowsAway).
+    away += putRowsAway(db, at)
     // Deleted for good: what PDFs made, and every stat.
     const wipe = (table: string, where = ''): void => void (has(db, table) && (gone += Number(db.prepare(`delete from ${table}${where ? ` where ${where}` : ''}`).run().changes)))
     for (const table of ['pdf_highlights', 'ribbons', 'pdf_reading', 'pdf_days']) wipe(table)
@@ -365,6 +379,7 @@ export function registerStartFresh(): void {
     const db = database()
     if (iceGoalsLeft(db, now())) changed()
     if (archiveProjectsLeft(db, now())) changed()
+    if (putRowsLeft(db, now())) changed()
   } catch (error) { console.error('[haligtree] Start fresh goals:', error) }
   // A book that ran Start fresh before it archived in place: its "From Obsidian" undone, once, a copy made first.
   void repairFresh().catch((error) => console.error('[haligtree] Start fresh repair:', error))

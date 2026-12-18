@@ -5,7 +5,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
-import { archiveProjectsLeft, iceGoalsLeft } from '../src/main/fresh-goals.ts'
+import { archiveProjectsLeft, iceGoalsLeft, putRowsLeft } from '../src/main/fresh-goals.ts'
 
 const FRESH = '2026-12-18T00:38:36.679Z'
 
@@ -72,4 +72,35 @@ test('a book that started fresh before projects were archived: its old projects 
   db.prepare("update note_groups set archived_at = null where id = 'work'").run()
   assert.equal(archiveProjectsLeft(db, '2026-12-19T08:00:00Z'), 0)
   assert.deepEqual(away(), ['before', 'health'])
+})
+
+// After starting fresh the owner asked whether the Journal, the Calendar's events and People should go too: "dude,
+// everthing ... unless it comes from outside e.g apple calendar" (18 Dec). On the next start what was made before the
+// fresh moment is put away whole, once; what was written after it, and a person still named in the Inbox, stay.
+test('a book that started fresh before the Journal, events and people were put away: they go on the next start, once', () => {
+  const db = book()
+  db.exec(`create table day_pages (day text primary key, body text, updated_at text not null);
+    create table journal (day text not null, question text not null, answer text not null, primary key (day, question));
+    create table events (id text primary key, title text not null, created_at text not null);
+    alter table nuggets add column attribution text; alter table nuggets add column medium text;
+    create table captures (id text primary key, status text, archived_at text, attribution text, medium text);
+    create table source_pages (field text not null, key text not null, name text not null, thoughts text not null default '', updated_at text not null, primary key (field, key))`)
+  db.prepare("insert into day_pages values ('2026-12-01', 'Rain all day, read Dune', '2026-12-01T20:00:00Z'), ('2026-12-18', 'First day of the new book', '2026-12-18T09:00:00Z')").run()
+  db.prepare("insert into journal values ('2026-12-17', 'grateful', 'The sea'), ('2026-12-18', 'grateful', 'A clean slate')").run()
+  db.prepare("insert into events values ('dentist', 'Dentist', '2026-11-30T10:00:00Z'), ('lunch', 'Lunch with Sam', '2026-12-18T10:00:00Z')").run()
+  db.prepare("insert into captures values ('inbox', 'inbox', null, 'Seneca', null), ('filed', 'inbox', '2026-12-18T00:38:36Z', 'Marcus Aurelius', null)").run()
+  db.prepare("insert into source_pages (field, key, name, thoughts, updated_at) values ('attribution', 'seneca', 'Seneca', 'Letters', '2026-11-01T00:00:00Z'), ('attribution', 'marcus aurelius', 'Marcus Aurelius', 'Meditations', '2026-11-01T00:00:00Z')").run()
+  const ids = (table: string, key: string): string[] => (db.prepare(`select ${key} as k from ${table} order by 1`).all() as { k: string }[]).map((one) => one.k)
+  assert.equal(putRowsLeft(db, '2026-12-18T15:30:00Z'), 4)
+  assert.deepEqual(ids('day_pages', 'day'), ['2026-12-18'])
+  assert.deepEqual(ids('journal', 'day'), ['2026-12-18'])
+  assert.deepEqual(ids('events', 'id'), ['lunch'])
+  assert.deepEqual(ids('source_pages', 'key'), ['seneca'])
+  // Nothing lost: each is in fresh_away whole, words and all.
+  const kept = db.prepare("select was from fresh_away where kind = 'day_pages'").get() as { was: string }
+  assert.equal(JSON.parse(kept.was).body, 'Rain all day, read Dune')
+  // An old day written on again after this start stays: the pass runs once.
+  db.prepare("insert into day_pages values ('2026-12-01', 'Came back to this day', '2026-12-01T21:00:00Z')").run()
+  assert.equal(putRowsLeft(db, '2026-12-19T08:00:00Z'), 0)
+  assert.deepEqual(ids('day_pages', 'day'), ['2026-12-01', '2026-12-18'])
 })

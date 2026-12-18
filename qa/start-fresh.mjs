@@ -55,7 +55,11 @@ try {
     // A light subtask is no task of its own (it is counted nowhere): only under its task, and it goes with it.
     tasks: n(`select count(*) from tasks where status = 'open' and not ${LIGHT}`),
     highlights: n('select count(*) from pdf_highlights'),
-    inbox: n("select count(*) from captures where status = 'open' and folder_id is null and archived_at is null")
+    inbox: n("select count(*) from captures where status = 'open' and folder_id is null and archived_at is null"),
+    // The Journal, the Calendar's own events, routines offered and named people, as the old book had them.
+    journal: n('select (select count(*) from day_pages) + (select count(*) from journal) + (select count(*) from period_pages)'),
+    events: n('select count(*) from events where binned_at is null'),
+    practices: (await v('practices:list')).length
   }
   // Something opened from ⌘K before the fresh start, as anyone would have.
   await v('picks:add', 'view:home', 'ho')
@@ -379,6 +383,25 @@ try {
     await c.go('alltasks'); await wait(900)
     const done = await h.locator('[data-done-fold]').filter({ visible: true }).count()
     await check('Tasks’ “All” has no “Done” of the old book', done === 0, `${done} Done headings: "${await h.locator('[data-done-fold]').first().textContent().catch(() => '')}"`)
+  }
+  // Everything the person made, not only notes (the owner, 18 Dec: "dude, everthing ... unless it comes from outside e.g
+  // apple calendar"): the Journal, the Calendar's own events, Tasks' Routines and People show nothing of the old book, and
+  // every row of it is kept in fresh_away, none deleted.
+  {
+    await c.go('journal'); await wait(900)
+    const words = await h.evaluate(() => [...document.querySelectorAll('[data-page="journal"] .ProseMirror')].filter((one) => one.checkVisibility()).map((one) => one.textContent.trim()).join(''))
+    const journal = n('select (select count(*) from day_pages) + (select count(*) from journal) + (select count(*) from period_pages)')
+    await c.go('calendar'); await wait(900)
+    const events = await h.locator('[data-cal-event], [data-cal-event-chip]').filter({ visible: true }).count()
+    await c.go('routines'); await wait(900)
+    const routines = await h.locator('[data-page="routines"] [data-task-row]').filter({ visible: true }).count()
+    const offered = (await v('practices:list')).length
+    const named = (await v('sources')).filter((one) => one.count === 0).map((one) => one.name)
+    const kept = { journal: n("select count(*) from fresh_away where kind in ('day_pages', 'journal', 'period_pages')"), events: n("select count(*) from fresh_away where kind = 'events'") }
+    await shot('journal-calendar-routines')
+    await check('the Journal, the Calendar’s own events, Routines and People show nothing of the old book, each kept, none deleted',
+      before.journal + before.events + before.practices > 0 && journal === 0 && words === '' && events === 0 && routines === 0 && offered === 0 && named.length === 0 && kept.journal === before.journal && kept.events >= before.events,
+      JSON.stringify({ before: { journal: before.journal, events: before.events, practices: before.practices }, after: { journal, words: words.slice(0, 60), events, routines, offered, named: named.slice(0, 4), kept } }))
   }
   // A page's main action is filled, as Calendar's “New event” is, never one more outlined button in a row of them (the
   // owner, 18 Dec, Review's “Make a card” beside “Add many at once”: "isnt the call to action suppose to look different here").
