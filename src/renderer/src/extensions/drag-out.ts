@@ -125,6 +125,8 @@ function faceOf(card: Element, name: string): string | undefined {
  * browser's own drag, heard over the note by `carryAway`.
  */
 function dragStarted(view: EditorView, event: DragEvent): void {
+  // Begun already from the pointer (`byPointer`, below): the browser's own drag, come late, is only kept out.
+  if (document.documentElement.dataset.blockCarry !== undefined) return void event.preventDefault()
   const target = event.target instanceof Element ? event.target : null
   // The note's own blocks only: never the grip (lib/block-carry.tsx), nor words dragged inside a note embedded in it.
   qaCarry({ at: "drag began", on: target ? `${target.tagName.toLowerCase()}${typeof target.className === "string" && target.className ? `.${target.className.trim().split(/\s+/).join(".")}` : ""}` : "nothing" })
@@ -156,6 +158,50 @@ function dragStarted(view: EditorView, event: DragEvent): void {
   out(src, name, face)
 }
 
+/**
+ * A picture kept in the app, pressed and moved: its carry begins from the pointer, as the grip's does. Waiting for the
+ * browser's own drag to start it, a press on a picture at times never began to be carried at all: the browser heard the
+ * press and the moves and never started its drag (crowd, 18 Dec: the creature's picture by its bottom half, Mnemosyne's
+ * painting by its top half, no drag start in the window's own log). A press alone still picks the picture.
+ */
+function byPointer(view: EditorView): () => void {
+  let down: { img: HTMLImageElement; x: number; y: number; alt: boolean } | null = null
+  const press = (event: PointerEvent): void => {
+    down = null
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || !view.editable) return
+    const img = event.target instanceof HTMLImageElement ? event.target : null
+    // The note's own pictures only: never a sticker or anything else drawn over the words, which carry themselves.
+    if (!img || img.closest(".ProseMirror") !== view.dom || img.closest("[data-sticker], .ProseMirror-widget, .tiptap-drag-handle") || !STORED.test(img.getAttribute("src") ?? "")) return
+    down = { img, x: event.clientX, y: event.clientY, alt: event.altKey }
+  }
+  const move = (event: PointerEvent): void => {
+    if (!down) return
+    if (!(event.buttons & 1)) return void (down = null)
+    if (Math.hypot(event.clientX - down.x, event.clientY - down.y) < 5) return
+    const { img, x, y, alt } = down
+    down = null
+    if (document.documentElement.dataset.blockCarry !== undefined) return
+    const pos = blockAt(view, img, "image")
+    if (pos == null) return
+    const out = host().dragOut ?? api()?.dragOut
+    const node = view.state.doc.nodeAt(pos)
+    if (!out || !node) return
+    const src: string = node.attrs.src ?? ""
+    const name = img.getAttribute("alt") || img.getAttribute("title") || ""
+    qaCarry({ at: "taken by the pointer", pos })
+    carryByBody(view, pos, x, y, alt, () => out(src, name))
+  }
+  const up = (): void => void (down = null)
+  view.dom.addEventListener("pointerdown", press, true)
+  window.addEventListener("pointermove", move, true)
+  window.addEventListener("pointerup", up, true)
+  return () => {
+    view.dom.removeEventListener("pointerdown", press, true)
+    window.removeEventListener("pointermove", move, true)
+    window.removeEventListener("pointerup", up, true)
+  }
+}
+
 export const DragOut = Extension.create({
   name: "dragOut",
 
@@ -168,7 +214,8 @@ export const DragOut = Extension.create({
         view: (view) => {
           const heard = (event: DragEvent): void => dragStarted(view, event)
           view.dom.addEventListener("dragstart", heard, true)
-          return { destroy: () => view.dom.removeEventListener("dragstart", heard, true) }
+          const unpoint = byPointer(view)
+          return { destroy: () => (view.dom.removeEventListener("dragstart", heard, true), unpoint()) }
         },
         // The system's drag begun above: the editor's own drag stays out of it.
         props: { handleDOMEvents: { dragstart: (_view, event) => event.defaultPrevented } },
