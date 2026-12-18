@@ -313,6 +313,7 @@ try {
     const pages = ['articles', 'nuggets', 'questions', 'reading', 'goals', 'recent', 'feed', 'queue', 'projects', 'sources', 'tags', 'map', 'discarded']
     const wrong = []
     const passed = []
+    const examples = []
     for (const id of pages) {
       await c.go(id); await wait(900)
       const seen = await h.evaluate((id) => {
@@ -322,13 +323,30 @@ try {
         const empties = [...page.querySelectorAll('[data-empty]')].filter(on)
         const titles = [...document.querySelectorAll('[data-empty] h2')].filter(on).length
         const full = [...page.querySelectorAll('[data-row], [data-example], [data-recent-page] button, [data-projects-page] [data-project-row]')].some(on)
+        // A page with nothing of the person's yet shows its ghost example (example.tsx): the owner, 18 Dec, "i like the empty
+        // pages with ghost made up examples, i just want consistency". Its painting and its "Example" line both stand on
+        // the page's box edge, as every empty page's painting does.
+        const ex = [...page.querySelectorAll('[data-example-frame]')].find(on)
+        const exScene = ex?.parentElement?.parentElement?.querySelector(':scope > [data-scene="rest"]')
+        const exLine = ex?.querySelector('[data-example-line]')
         const box = empties[0]
         const art = box?.querySelector(':scope > [data-empty-art]')
         const rest = box?.parentElement?.parentElement?.querySelector(':scope > [data-scene="rest"]')
-        const head = [...page.querySelectorAll('header, [data-list-tabs], h1')].find((one) => on(one) && (!box || one.getBoundingClientRect().bottom <= box.getBoundingClientRect().top + 1))
-        return { empties: empties.length, titles, h2: !!box?.querySelector('h2'), full, folder: !!art, painting: rest ? Math.round(rest.getBoundingClientRect().left) : null, edge: head ? Math.round(head.getBoundingClientRect().left) : null }
+        const under = box ?? ex
+        const head = [...page.querySelectorAll('header, [data-list-tabs], h1')].find((one) => on(one) && (!under || one.getBoundingClientRect().bottom <= under.getBoundingClientRect().top + 1))
+        return { empties: empties.length, titles, h2: !!box?.querySelector('h2'), full, folder: !!art, painting: rest ? Math.round(rest.getBoundingClientRect().left) : null, edge: head ? Math.round(head.getBoundingClientRect().left) : null, example: !!ex, exPainting: exScene ? Math.round(exScene.getBoundingClientRect().left) : null, exLine: exLine ? Math.round(exLine.getBoundingClientRect().left) : null }
       }, id)
       if (seen.gone) { wrong.push(`${id}: page never came`); continue }
+      if (seen.example) {
+        const at = seen.edge + 12
+        const off = [
+          seen.exPainting !== null && Math.abs(seen.exPainting - at) > 2 && `example's painting at ${seen.exPainting}px`,
+          seen.exLine !== null && Math.abs(seen.exLine - at) > 2 && `"Example" line at ${seen.exLine}px`
+        ].filter(Boolean)
+        if (off.length) wrong.push(`${id}: ${off.join(', ')}, the page's box edge at ${at}px`)
+        else examples.push(id)
+        continue
+      }
       if (!seen.empties) { passed.push(id); continue }
       const why = [
         seen.empties !== 1 && `${seen.empties} empty blocks on the page`,
@@ -340,7 +358,7 @@ try {
       if (why.length) wrong.push(`${id}: ${why.join(', ')}`)
     }
     await shot('empty-pages')
-    await check(`every empty page is the one empty page: painted, titled, once, on the page's left edge (not empty, passed over: ${passed.join(', ') || 'none'})`, wrong.length === 0, wrong.join('; '))
+    await check(`every empty page is the one empty page: painted, titled, once, on the page's left edge (examples: ${examples.join(', ') || 'none'}; not empty: ${passed.join(', ') || 'none'})`, wrong.length === 0, wrong.join('; '))
   }
 } catch (error) {
   await check('the run finished', false, error.message.split('\n')[0])
