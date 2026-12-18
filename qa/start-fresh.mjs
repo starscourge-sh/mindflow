@@ -397,6 +397,24 @@ try {
     const maybe = await h.locator('h2, button').filter({ visible: true, hasText: /^Maybe\s*\d/ }).count()
     await check('Tasks’ “All” has no “Maybe” of the old book', maybe === 0, `${maybe} Maybe headings`)
     await check('Tasks’ “All” has no “Done” of the old book', done === 0, `${done} Done headings: "${await h.locator('[data-done-fold]').first().textContent().catch(() => '')}"`)
+    // A first-timer acts from the example card itself: a real button named for the page under its sentence, never
+    // underlined words inside it (the owner, 18 Dec, Goals' “set a goal” read as text), and pressing it makes the thing.
+    const card = (id) => h.evaluate((id) => {
+      const page = [...document.querySelectorAll(`[data-page="${id}"]`)].find((one) => one.checkVisibility())
+      const line = page?.querySelector('[data-example-line]')
+      return line ? { acts: [...line.querySelectorAll('[data-example-act]')].map((one) => one.textContent.trim()), inWords: line.querySelectorAll('.mf-prose button, .mf-prose a').length, hand: [...line.querySelectorAll('[data-example-act]')].every((one) => getComputedStyle(one).cursor === 'pointer') } : null
+    }, id)
+    await c.go('goals'); await wait(900)
+    const goals = await card('goals')
+    await c.go('projects'); await wait(900)
+    const projectsCard = await card('projects')
+    const had = n("select count(*) from note_groups where list = 'projects' and archived_at is null")
+    await h.locator('[data-page="projects"] [data-example-act="New project"]').first().click().catch(() => {}); await wait(900)
+    const made = n("select count(*) from note_groups where list = 'projects' and archived_at is null") - had
+    await h.keyboard.press('Enter'); await wait(400)
+    await check('the example cards on Goals and Projects each have a button named for the page (“New goal”, “New project”), no link in their words, and “New project” makes one',
+      goals?.acts[0] === 'New goal' && projectsCard?.acts[0] === 'New project' && goals.inWords === 0 && projectsCard.inWords === 0 && goals.hand && projectsCard.hand && made === 1,
+      JSON.stringify({ goals, projects: projectsCard, made }))
   }
   // Everything the person made, not only notes (the owner, 18 Dec: "dude, everthing ... unless it comes from outside e.g
   // apple calendar"): the Journal, the Calendar's own events, Tasks' Routines and People show nothing of the old book, and

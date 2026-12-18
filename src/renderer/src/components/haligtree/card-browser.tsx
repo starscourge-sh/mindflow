@@ -186,7 +186,6 @@ function answerShown(card: BrowsedCard): string {
 }
 
 /** A live button inside an example's "Try it" line. */
-const LIVE = 'cursor-pointer text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60'
 
 /** Made-up cards for the first look at an empty list: one at each stage, from films, books and painters. */
 const exampleCards = (): BrowsedCard[] => {
@@ -763,7 +762,11 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
     return (
       <div className="list-edge flex flex-col gap-3 pt-4 pb-10">
         {paste ?? (
-          <Example tryIt={<><strong><button type="button" data-make-open onClick={() => (chime('open'), setAimed({ deck: null, one: true }), setPasting(true))} className={LIVE}>make a card</button>, <button type="button" data-paste-open onClick={() => (chime('open'), setAimed(null), setPasting(true))} className={LIVE}>add many at once</button>, or <button type="button" data-cards-import onClick={() => (chime('open'), void window.api.importFrom('files'))} className={LIVE}>bring in an Anki deck or a spreadsheet</button>.</strong> Each card lands here with its stage, its deck and when it comes back.</>}>
+          <Example acts={[
+            { label: 'New card', run: () => (chime('open'), setAimed({ deck: null, one: true }), setPasting(true)), attrs: { 'data-make-open': '' } },
+            { label: 'Add many', run: () => (chime('open'), setAimed(null), setPasting(true)), attrs: { 'data-paste-open': '' } },
+            { label: 'Bring in a deck', run: () => (chime('open'), void window.api.importFrom('files')), attrs: { 'data-cards-import': '' } }
+          ]} tryIt={<><strong>make a card, add many at once, or bring in an Anki deck or a spreadsheet.</strong> Each card lands here with its stage, its deck and when it comes back.</>}>
             {/* Pulled back to where the real rows stand, on the toolbar's edge (Example reaches its rows out to the ink edge). */}
             <div className="px-[var(--list-ink)]">{head}{body(exampleCards())}</div>
           </Example>

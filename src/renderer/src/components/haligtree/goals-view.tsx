@@ -898,7 +898,7 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
           // Nothing under this tab, with goals set or none at all: the tab as it will look, with a few made-up ones of its
           // own kind, and "set a goal" live in the line (the owner, 18 Dec: a plain "Nothing counting down" card stood
           // where every other list shows its ghost example).
-          <Example tryIt={<><strong><button type="button" data-goals-try onClick={() => void startGoal(go)} className="cursor-pointer text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60">set a goal</button>{TRY[show][0]}</strong>{TRY[show][1]}</>}>
+          <Example acts={[{ label: 'New goal', run: () => void startGoal(go), attrs: { 'data-goals-try': '' } }]} tryIt={<><strong>set a goal{TRY[show][0]}</strong>{TRY[show][1]}</>}>
             <NoteList groups={[['', islanded([{ entries: exampleGoals().filter((one) => tabOf(one) === show).map((one) => goalEntry(one, today)) }])[0].entries]]} density="list" table="nuggets" cursor={-1} onPick={() => undefined} className="list-edge my-2" />
           </Example>
         )}

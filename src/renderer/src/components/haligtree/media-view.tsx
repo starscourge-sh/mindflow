@@ -507,7 +507,7 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
       ) : unloaded(all) ? null : (<>
         {addBox && <div className="mx-5">{addBox}</div>}
         {/* Nothing kept yet: the page as it will look, its piles and Recent drawn by the page's own parts with made-up files. */}
-        <Example tryIt={<><strong><button type="button" data-media-add-empty onClick={() => (chime('open'), setAdding(true))} className="cursor-pointer text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60">add a file</button>, or drop one anywhere on this page.</strong> A picture or file pasted into a note shows up here too.</>}>
+        <Example acts={[{ label: 'Add a file', run: () => (chime('open'), setAdding(true)), attrs: { 'data-media-add-empty': '' } }]} tryIt={<><strong>add a file, or drop one anywhere on this page.</strong> A picture or file pasted into a note shows up here too.</>}>
           <div className="flex flex-col gap-8 px-[var(--list-ink)] pt-2 pb-6">
             <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-x-6 gap-y-8">
               {SHELVES.map((shelf) => <Pile key={shelf.id} shelf={shelf} files={exampleFiles().filter((one) => shelfOf(one) === shelf.id)} onOpen={() => undefined} />)}

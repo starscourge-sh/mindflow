@@ -31,7 +31,7 @@ export function EmptyLibrary(): React.JSX.Element {
   // Its button is live: covers made up, the way to add a real one is not.
   return (
     <div className="-mx-5">
-      <Example tryIt={<><strong><button type="button" data-reading-add onClick={() => (chime('open'), void addFromPicker())} className="cursor-pointer text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60">add a book</button>: a PDF or an EPUB, or drop one on this page.</strong> It stands here with its cover, ready to read.</>}>
+      <Example acts={[{ label: 'Add a book', run: () => (chime('open'), void addFromPicker()) }]} tryIt={<><strong>add a book: a PDF or an EPUB, or drop one on this page.</strong> It stands here with its cover, ready to read.</>}>
         <div className="reading-grid px-[var(--list-ink)] pt-6">
           {exampleBooks().map((one) => <BookCard key={one.book.src} one={one} picked={false} onPick={() => undefined} />)}
         </div>

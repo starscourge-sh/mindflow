@@ -996,9 +996,10 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
       </div>
       {empty && starting ? null : empty ? (
         // Nothing yet: Home as it will look, with a few made-up shelves, dimmed and out of reach.
-        <Example className="page-column relative w-full" tryIt={<>
-          <strong><button type="button" onClick={() => (chime('open'), window.api.showPrompt())} className="text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60">catch a thought</button> with ⌘. from anywhere, or <button type="button" onClick={() => void window.api.importFrom('vault')} className="text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60">bring your notes in</button>.</strong>
-        </>}>
+        <Example className="page-column relative w-full" acts={[
+          { label: 'New note', run: () => (chime('open'), window.api.showPrompt()) },
+          { label: 'Bring your notes in', run: () => void window.api.importFrom('vault') }
+        ]} tryIt={<><strong>catch a thought with ⌘. from anywhere, or bring your notes in.</strong></>}>
           <ExampleHome />
         </Example>
       ) : (

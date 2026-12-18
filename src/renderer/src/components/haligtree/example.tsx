@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Plus } from 'lucide-react'
 import { cn } from '@/lib/tiptap-utils'
+import { Button } from '@/components/ui/button'
 import { justEmptied } from '@/lib/to-bin'
 import { InboxBinned } from './inbox-zero'
 import { Rest } from './scenery'
@@ -14,10 +16,18 @@ import { Rest } from './scenery'
  * `on` false draws the children as they are, so a page wraps its list once
  * and switches with a flag.
  */
-export function Example({ on = true, tryIt, children, className, compact = false, flush = false }: {
+/**
+ * A way to act from the example, as a real button under its words in the look of the top bar's “New goal” (the owner,
+ * 18 Dec: the underlined words in the sentence read as text). `attrs`: the page's own data mark, for its tests.
+ */
+export type Act = { label: string; run: () => void; attrs?: Record<string, string> }
+
+export function Example({ on = true, tryIt, acts, children, className, compact = false, flush = false }: {
   on?: boolean
-  /** The one thing to do, after "Try it:". Live: a button here works. */
+  /** The one thing to do, after "Try it:", as words. */
   tryIt: ReactNode
+  /** Its buttons, under the words: the first is the page's own “New …”. */
+  acts?: Act[]
   children: ReactNode
   className?: string
   /** For the box's narrow panel. */
@@ -43,12 +53,13 @@ export function Example({ on = true, tryIt, children, className, compact = false
   if (!on) return <>{children}</>
   // Behind every page's example the scenery picture, as behind every other empty page, when Scenery is on.
   // Not in a column with its own words above (`flush`): there it would sit in the middle of the page.
-  if (!flush) return <Rest seed={wordsOf(tryIt) || 'example'} compact={compact} className={className}><Framed tryIt={tryIt} compact={compact} className={className} frame={frame} emptied={emptied}>{children}</Framed></Rest>
-  return <Framed tryIt={tryIt} compact={compact} flush className={className} frame={frame} emptied={emptied}>{children}</Framed>
+  if (!flush) return <Rest seed={wordsOf(tryIt) || 'example'} compact={compact} className={className}><Framed tryIt={tryIt} acts={acts} compact={compact} className={className} frame={frame} emptied={emptied}>{children}</Framed></Rest>
+  return <Framed tryIt={tryIt} acts={acts} compact={compact} flush className={className} frame={frame} emptied={emptied}>{children}</Framed>
 }
 
-function Framed({ tryIt, children, className, compact = false, flush = false, frame, emptied }: {
+function Framed({ tryIt, acts, children, className, compact = false, flush = false, frame, emptied }: {
   tryIt: ReactNode
+  acts?: Act[]
   children: ReactNode
   className?: string
   compact?: boolean
@@ -65,8 +76,19 @@ function Framed({ tryIt, children, className, compact = false, flush = false, fr
       <div role="note" data-example-line className={cn('relative flex shrink-0 items-baseline gap-2 rounded-lg border border-foreground/15 bg-background text-control text-muted-foreground', compact ? 'mx-1 mt-2 mb-1 px-2.5 py-1.5' : flush ? 'mb-1 py-2 pr-3 pl-3' : 'mt-3 mb-1 py-2 pr-3 pl-[calc(var(--list-ink)-var(--list-edge)-1px)]')}>
         <span className="shrink-0 rounded-full bg-foreground/[0.06] px-2 py-px text-meta font-medium text-muted-foreground">Example</span>
         {/* Dia's way: what to do, in bold, carries it; what then happens is plain. */}
-        <span className={cn('mf-prose min-w-0', compact ? 'text-body' : 'text-[0.9375rem]')}>
-          Try it: <Said text={tryIt} />
+        <span className="flex min-w-0 flex-col items-start gap-2">
+          <span className={cn('mf-prose min-w-0', compact ? 'text-body' : 'text-[0.9375rem]')}>
+            Try it: <Said text={tryIt} />
+          </span>
+          {!!acts?.length && (
+            <span data-example-acts className="flex flex-wrap gap-2">
+              {acts.map((one) => (
+                <Button key={one.label} type="button" variant="outline" size="sm" className="h-7 cursor-pointer px-3 text-foreground" data-example-act={one.label} {...one.attrs} onClick={one.run}>
+                  <Plus className="size-3.5" />{one.label}
+                </Button>
+              ))}
+            </span>
+          )}
         </span>
       </div>
       {/* Faded toward the foot as well as dimmed, so it reads as a picture of the page rather than your notes. */}
