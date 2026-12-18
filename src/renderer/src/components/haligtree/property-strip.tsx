@@ -102,7 +102,7 @@ const askDictionary = (word: string): Promise<Answer> => {
 }
 /** What the dictionary (or, with nothing there, Wikipedia) says for a word with no meaning yet: its meaning, where it
  * came from and the spelling it is for (`spelt`), or a near spelling to ask about. */
-type Offer = { text: string; from: 'mac' | 'web' | 'wikipedia'; spelt: string; url?: string } | { fix: string }
+type Offer = { text: string; from: 'mac' | 'web' | 'wikipedia'; spelt: string; url?: string; /** Wikipedia's closest article, by its title: not the word's own. */ closest?: string } | { fix: string }
 
 /**
  * A word whose "Meaning or answer" is empty asks the dictionary once (define.ts: the Mac's own first, offline), and its
@@ -133,7 +133,7 @@ function useMeaningOffer(word: string | null): { offer: Offer | null; hide: () =
       if (answer && 'found' in answer) return setSaid({ key, offer: { text: answer.found.definition, from: answer.found.source ?? 'web', spelt: key } })
       const wiki = await wikiMeaning(term)
       if (!live) return
-      if (wiki) setSaid({ key, offer: { text: wiki.text, from: 'wikipedia', spelt: key, url: wiki.page.url } })
+      if (wiki) setSaid({ key, offer: { text: wiki.text, from: 'wikipedia', spelt: key, url: wiki.page.url, closest: wiki.page.near ? wiki.page.title : undefined } })
       else if (answer && 'miss' in answer && answer.fix) setSaid({ key, offer: { fix: answer.fix } })
     }).catch(() => undefined)
     return () => void (live = false)
@@ -483,7 +483,7 @@ export function PropertyStrip({ table, id, kind, fields, text, body, created, up
                               {found.url ? (
                                 // Its words are Wikipedia's, under its licence: the label is the way to the article.
                                 <a data-meaning-source href={found.url} title="Text from Wikipedia, CC BY-SA" onClick={(event) => (event.preventDefault(), window.open(found.url))}
-                                  className="cursor-pointer underline decoration-foreground/25 underline-offset-2 hover:text-foreground">Wikipedia</a>
+                                  className="cursor-pointer underline decoration-foreground/25 underline-offset-2 hover:text-foreground">{found.closest ? `Wikipedia, closest: ${found.closest}` : 'Wikipedia'}</a>
                               ) : <span data-meaning-source>{found.from === 'mac' ? 'Dictionary' : 'Free Dictionary'}{found.spelt !== head?.word.trim().toLowerCase() && <>, for “{found.spelt}”</>}</span>}
                               <button type="button" data-meaning-use onClick={use}
                                 className="cursor-pointer rounded-full border border-foreground/10 px-2 py-0.5 text-(--mf-muted-strong) transition-colors hover:border-foreground/20 hover:bg-accent hover:text-foreground">Use it<AskKey label="Return">↵</AskKey></button>

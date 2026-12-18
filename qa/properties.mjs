@@ -17,9 +17,17 @@ process.env.QA_ARGS ??= '--sandbox'
 const { createServer } = await import('node:http')
 const MEANINGS = { sonder: 'The realization that each passer-by has a life as vivid and complex as your own.', hiraeth: 'A homesickness for a home to which you cannot return.' }
 // Wikipedia too, for a term the dictionary cannot have: two words.
-const ARTICLES = { 'ebbinghaus bug': { type: 'standard', title: 'Ebbinghaus bug', extract: 'The Ebbinghaus bug is a made-up fault in a study app that forgets on schedule. It exists only in this test.', content_urls: { desktop: { page: 'https://en.wikipedia.org/wiki/Ebbinghaus_bug' } } } }
+const ARTICLES = {
+  'ebbinghaus bug': { type: 'standard', title: 'Ebbinghaus bug', extract: 'The Ebbinghaus bug is a made-up fault in a study app that forgets on schedule. It exists only in this test.', content_urls: { desktop: { page: 'https://en.wikipedia.org/wiki/Ebbinghaus_bug' } } },
+  'forgetting curve': { type: 'standard', title: 'Forgetting curve', extract: 'The forgetting curve shows how memory fades over time in this test. Reviewing slows it. A third sentence is left out.', content_urls: { desktop: { page: 'https://en.wikipedia.org/wiki/Forgetting_curve' } } }
+}
 const lookups = createServer((req, res) => {
   res.setHeader('content-type', 'application/json')
+  // Wikipedia's title search, for words with no article of their own: "Spacing bug" finds the closest, Forgetting curve.
+  if (req.url.startsWith('/wiki/search/title')) {
+    const q = new URL(req.url, 'http://stub').searchParams.get('q')?.toLowerCase()
+    return void res.end(JSON.stringify({ pages: q === 'spacing bug' ? [{ key: 'Forgetting_curve', title: 'Forgetting curve' }] : [] }))
+  }
   if (req.url.startsWith('/wiki/')) {
     const article = ARTICLES[decodeURIComponent(req.url.slice(6).split('?')[0]).replace(/_/g, ' ').toLowerCase()]
     if (!article) return void ((res.statusCode = 404), res.end('{}'))
@@ -247,6 +255,12 @@ try {
   const wikiUsed = await field()
   check('7. “Use it” keeps Wikipedia\'s lines as its meaning', /forgets on schedule/.test(wikiUsed?.words ?? '') && !wikiUsed?.offer && !wikiUsed?.empty, JSON.stringify(wikiUsed))
   await shot('7-wikipedia')
+  // A term Wikipedia has no article for ("Spacing bug"): the closest its search finds is offered, labelled as the
+  // closest by its title, never as the word's own; its first two sentences only, as Look Up writes them.
+  const near = await h.evaluate(() => window.api.captures.create({ kind: 'word', body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Spacing bug' }] }] } }))
+  const closest = await offerFor(near)
+  check('7. a term with no article of its own is offered the closest one, labelled “Wikipedia, closest: Forgetting curve”',
+    /memory fades over time/.test(closest?.offer ?? '') && !/third sentence/.test(closest?.offer ?? '') && closest?.from === 'Wikipedia, closest: Forgetting curve', JSON.stringify(closest))
   check('no page errors', errors.length === 0, errors.join(' | '))
 } finally {
   await s.close()

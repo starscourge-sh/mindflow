@@ -359,14 +359,15 @@ async function wikiOnline(term: string): Promise<{ missing: true } | { offline: 
   const answer = await wikiSummary(term)
   // Several words with no article of their own ("Ebbinghaus bug"): the closest title Wikipedia's own search finds
   // ("Forgetting curve", by its other name "Ebbinghaus curve"), marked as the closest, never passed off as the words'.
-  // A test's Wikipedia stand-in (HALIGTREE_QA_WIKI) has no search: its search is asked only of the sites' stand-in.
-  const standIn = process.env.HALIGTREE_USER_DATA && process.env.HALIGTREE_QA_WIKI && !process.env.HALIGTREE_QA_SITES
-  if (standIn || !('missing' in answer) || !/\s/.test(term)) return answer
+  // Its `from` stays the closest page's own, so it is never read as the page the words were sent on to (lib/wiki.ts pageFor).
+  if (!('missing' in answer) || !/\s/.test(term)) return answer
+  // A test's Wikipedia stand-in (HALIGTREE_QA_WIKI) answers the search too, under its own address.
+  const stub = process.env.HALIGTREE_USER_DATA && process.env.HALIGTREE_QA_WIKI
   try {
-    const response = await askSite(`https://en.wikipedia.org/w/rest.php/v1/search/title?q=${encodeURIComponent(term)}&limit=1`, 5000)
+    const response = await askSite(`${stub ? `${stub}search/title` : 'https://en.wikipedia.org/w/rest.php/v1/search/title'}?q=${encodeURIComponent(term)}&limit=1`, 5000, stub ? fetch : fetchOutside)
     const key = ((await response.json()) as { pages?: { key?: string }[] }).pages?.[0]?.key
     const near = key ? await wikiSummary(key.replace(/_/g, ' ')) : null
-    return near && 'extract' in near ? { ...near, from: term, near: true } : answer
+    return near && 'extract' in near ? { ...near, near: true } : answer
   } catch {
     return answer
   }

@@ -12,7 +12,7 @@ import { Orb } from "@/components/haligtree/orb"
 import { canSplit, openAside } from "@/lib/split"
 import type { Answer } from "../../../../main/define"
 import { quoted } from '../../../../main/clip'
-import { pauseLine } from '@/lib/wiki'
+import { pauseLine, wikiMeaning } from '@/lib/wiki'
 
 /** Two to four words, as a phrase is picked: what WordNet is asked for (one word goes to the dictionary). */
 export const PHRASE = /^\p{L}[\p{L}'-]*(?:\s+\p{L}[\p{L}'-]*){1,3}$/u
@@ -46,6 +46,8 @@ export function LookUpCard({ words, at, inside, from, range, put, onClose }: { w
   const phrase = !one && PHRASE.test(words)
   const [meaning, setMeaning] = useState<Answer | "looking">(one || phrase ? "looking" : null)
   const [wiki, setWiki] = useState<Wiki | "looking">("looking")
+  // Wikipedia's meaning, as a word's empty "Meaning or answer" is offered it: the same two sentences (lib/wiki.ts).
+  const [wikiText, setWikiText] = useState("")
   // Kept: the Lookup made, and whether its "why" is still being asked.
   const [kept, setKept] = useState<{ id: string; asking: boolean } | null>(null)
   const [why, setWhy] = useState("")
@@ -72,6 +74,7 @@ export function LookUpCard({ words, at, inside, from, range, put, onClose }: { w
     }, () => live && setMeaning({ failed: true }))
     if (one) void call<Answer>("define", words).then((answer) => live && setMeaning(answer), () => live && setMeaning({ failed: true }))
     void call<Wiki>("wiki", words).then((answer) => live && setWiki(answer), () => live && setWiki({ failed: true }))
+    void wikiMeaning(words).then((one) => live && setWikiText(one?.text ?? ""))
     return () => void (live = false)
   }, [words, one, phrase])
   useEffect(() => {
@@ -137,7 +140,7 @@ export function LookUpCard({ words, at, inside, from, range, put, onClose }: { w
     // gracefully handle these cases"). Where it came from is its source and page (properties, the margin's card and
     // "More from this source"); the meaning is its "Meaning or answer", said once. Wikipedia's words, when they are
     // not the meaning, and its licence, go as the app's quiet caption, set apart from the person's words.
-    const credit = page ? [text("From "), text("Wikipedia", page.url), text(", CC BY-SA")] : []
+    const credit = page ? [text("From "), text(page.near ? `Wikipedia, closest: ${page.title}` : "Wikipedia", page.url), text(", CC BY-SA")] : []
     const body = {
       type: "doc",
       content: [
@@ -149,7 +152,7 @@ export function LookUpCard({ words, at, inside, from, range, put, onClose }: { w
     // From a PDF the book is its source and the page its place, never one source per page.
     const id = await window.api.captures.create({ kind: "word", title: word, body, medium: from.source || from.where || undefined, ...(from.origin ? { origin: from.origin } : {}) })
     if (from.page) await notes.setField("captures", id, "location", String(from.page))
-    await notes.setField("captures", id, "definition", found ? found.definition : page!.extract)
+    if (meaningText) await notes.setField("captures", id, "definition", meaningText)
     if (found?.example) await notes.setField("captures", id, "example", found.example)
     setKept({ id, asking: true })
     said(`Kept in Lookups: ${quoted(word, 80)}`, true, { type: "capture", id, title: word }, { cue: "saved" })
@@ -157,7 +160,7 @@ export function LookUpCard({ words, at, inside, from, range, put, onClose }: { w
   const done = (): void => setKept((now) => now && { ...now, asking: false })
 
   // The meaning as one line: the dictionary's (or WordNet's, for a phrase), else Wikipedia's summary.
-  const meaningText = found ? found.definition : page ? page.extract : ""
+  const meaningText = found ? found.definition : page ? wikiText : ""
   const useAsMeaning = (): void => {
     if (!term) return
     const id = term.id
