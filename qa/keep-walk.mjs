@@ -219,18 +219,21 @@ try {
       await h.keyboard.press('Escape'); await wait(400)
       check('⌘K no longer offers "Decide what to keep": it lives in the Inbox\'s “Go through…”', offered.length === 0, offered.join(' | '))
     }
+    let goSaid = 'no “Go through…” button on the Inbox, nor in its Display'
     const goThrough = async () => {
       if (!(await h.locator('button[aria-label="Go through…"]').first().isVisible().catch(() => false))) await cmdk('Inbox')
+      // It sits in the Inbox's Display (its tools behind the one ⋯), which "f" opens.
+      if (!(await h.locator('button[aria-label="Go through…"]').first().isVisible().catch(() => false))) { await h.keyboard.press('f'); await wait(600) }
       const button = h.locator('button[aria-label="Go through…"]').first()
       if (!(await button.isVisible().catch(() => false))) return false
       await button.click(); await wait(500)
       const row = h.getByRole('menuitem', { name: /^Decide what to keep/ }).first()
-      if (!(await row.count())) { await h.keyboard.press('Escape'); return false }
+      if (!(await row.count())) { goSaid = (await h.getByRole('menuitem').allInnerTexts().catch(() => [])).join(' | '); await h.keyboard.press('Escape'); return false }
       await row.click(); await wait(1200); return true
     }
     for (const [words, label, aria] of [['Tidy', /^Tidy\b.*captures/, 'Tidy'], ['Decide what to keep', 'Decide what to keep', 'Deciding']]) {
       const found = aria === 'Tidy' ? await cmdk(words, label) : await goThrough()
-      check(aria === 'Tidy' ? `⌘K has "${label}"` : 'The Inbox\'s “Go through…” has "Decide what to keep"', found)
+      check(aria === 'Tidy' ? `⌘K has "${label}"` : 'The Inbox\'s “Go through…” has "Decide what to keep"', found, aria === 'Tidy' ? '' : `its rows: ${goSaid}`)
       if (!found) continue
       const up = await waitFor(async () => (await anyDialog()).includes(aria), 4000)
       if (!up) { check(`"${label}" opens its pass or says why not`, (await h.locator('[data-toast]').count()) > 0, await said()); continue }
@@ -827,7 +830,8 @@ try {
       if (!there) continue
       await tab('folder-kinds', value)
       check(`Writing › ${value}: the one moved in is listed`, (await rows()).includes(id), id)
-      const chipCount = await h.locator(`[data-chips="folder-kinds"] [data-chip="${value}"] [data-chip-count]`).innerText().catch(() => '')
+      // The tab's own name says its count ("Notes 3"); the drawn number rolls, and mid-roll reads both digits ("12").
+      const chipCount = ((await h.locator(`[data-chips="folder-kinds"] [data-chip="${value}"]`).getAttribute('aria-label').catch(() => '')) ?? '').match(/([\d,]+)$/)?.[1]?.replace(/,/g, '') ?? ''
       check(`Writing › ${value}: the tab's count matches its rows`, !chipCount || Number(chipCount) === (await rows()).length, `${chipCount} vs ${(await rows()).length}`)
       reached.add(`writing:${value}`)
     }
@@ -920,19 +924,22 @@ try {
   await chapter('Open anything here', async () => {
     await side('Inbox')
     // ⌘K's "Open something here" is gone (the owner, 18 Dec: it opened a search for what to open, which is ⌘K itself);
-    // the page that asks what to open comes with a new pane, ⌘\\.
+    // the page that asks what to open comes with a new pane, ⌥⌘\\ (⌘\\ shows the page in front again).
     await h.keyboard.press('Meta+k'); await wait(600)
     await h.keyboard.type('Open something here', { delay: 20 }); await wait(900)
-    const offered = (await h.locator('[role=dialog][aria-label=Search] [data-action-label]').allInnerTexts().catch(() => [])).filter((one) => /Open something here/.test(one))
+    const offered = (await h.locator('[role=dialog][aria-label=Search] [data-action-label]').allInnerTexts().catch(() => [])).filter((one) => /^\s*Open something here\b/.test(one))
     await h.keyboard.press('Escape'); await wait(400)
     check('⌘K no longer offers "Open something here"', offered.length === 0, offered.join(' | '))
-    await h.keyboard.press('Meta+Backslash'); await wait(900)
+    await h.keyboard.press('Alt+Meta+Backslash'); await wait(900)
     const up = await waitFor(async () => !!(await h.locator('[data-pane-picker]').count()), 4000)
-    check('⌘\\ opens a pane that asks what to open', up, await said())
+    check('⌥⌘\\ opens a pane that asks what to open', up, await said())
     await h.keyboard.type('Gems', { delay: 30 }); await wait(900)
     await h.keyboard.press('Enter'); await wait(1400)
-    check('typing a place and ↵ opens it in the pane', (await page()) === 'nuggets', await said())
+    // In the new pane, right of the Inbox, which keeps its own (page() reads the first pane).
+    check('typing a place and ↵ opens it in the pane', await waitFor(async () => (await h.locator('[data-page="nuggets"]').count()) > 0, 3000), await said())
     reached.add('pick')
+    // Back to one pane, as the walk found it: the split was this chapter's own.
+    await cmdk('End the split', 'End the split')
   })
 
   // ---------- 17. A first-timer who clicks the wrong thing ----------

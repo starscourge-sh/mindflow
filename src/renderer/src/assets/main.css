@@ -4891,9 +4891,21 @@ textarea[data-talking]::selection {
    line still scrolls clear of the bar. A note's word count and session line, and "Top", rise above it too. */
 [data-docked] > :is([data-thought-dock], [data-read-dock]) { margin-top: calc(-1 * var(--mf-dock-h, 0px)); }
 [data-docked]:not(.mf-read) .haligtree-editor-wrapper:not(.is-line, .is-plain) > .haligtree-editor-content,
-[data-docked] > [data-dock-scroll] { padding-bottom: calc(var(--mf-dock-h, 0px) + max(3.25rem, var(--mf-new-room, 0px))); }
+[data-docked] > [data-dock-scroll] { padding-bottom: calc(var(--mf-dock-h, 0px) + max(3.25rem, var(--mf-corner-room, 0px))); }
 [data-docked]:not(.mf-read) .haligtree-editor-wrapper:not(.is-line, .is-plain) > :is(.tiptap-word-count, .mf-session-foot),
 [data-docked] [data-back-to-top] { margin-bottom: var(--mf-dock-h, 0px); }
+
+/* A fact on a page's line with nothing in it (source-page.tsx FactPart) draws nothing at rest, its label and the words
+   leading to it included: Andrew Ng's page read "American artificial intelligence researcher · Born" (18 Dec sheets,
+   week-walk-12). Pointed at, or with the keys in the line, every fact shows, an empty one as its faint example to type
+   into. A line with nothing in it at all keeps its first fact's example, so there is something to point at. Folded to
+   no width rather than taken out, so Tab still reaches it. */
+[data-fact-line]:not(:hover, :focus-within) [data-fact-part='']:has(input:placeholder-shown),
+[data-fact-line]:not(:hover, :focus-within):has(input:not(:placeholder-shown)) [data-fact-part='first']:has(input:placeholder-shown) {
+  max-width: 0; overflow: hidden; opacity: 0;
+}
+[data-fact-line]:not(:hover, :focus-within) [data-fact-dot='lone'] { display: none; }
+[data-fact-part] { transition: opacity 150ms var(--mf-ease); }
 
 /* The floating "New" at the main window's bottom right (home.tsx): its height and its gap from the window's foot,
    the one room every page keeps under its last row so it scrolls clear of the button (the size of "Top", at bottom-5), and
@@ -4901,7 +4913,12 @@ textarea[data-talking]::selection {
    scroll or wheel (home.tsx roomForNew), keeps it at its foot; a note over its thought bar keeps at least it (above,
    [data-docked]), New standing over the bar. */
 :root[data-new-float] { --mf-new-room: calc(var(--spacing) * 14); }
-:root[data-new-float] [data-new-room=""]::after { content: ''; display: block; flex-shrink: 0; height: calc(var(--mf-new-room) + 0.5rem); pointer-events: none; }
+/* What a page keeps under its last row: New's room and "Top" (ui.tsx BackToTop, h-7) over it, as it stands at the end
+   of any page long enough to show it, and half a rem clear. New's room alone was New's reach and no more, so at a long
+   page's end its last line stood under "Top" (56 to 84px over the foot, the line's foot at 64; 18 Dec, swept from
+   week-walk-23's caption under "New"). */
+:root[data-new-float] { --mf-corner-room: calc(var(--mf-new-room) + 2.25rem); }
+:root[data-new-float] [data-new-room=""]::after { content: ''; display: block; flex-shrink: 0; height: var(--mf-corner-room); pointer-events: none; }
 /* Every page runs down to the window's foot, under the pane's soft foot (PaneFoot, above), and keeps its room for
    "New" INSIDE itself, after its last row: what passes under the foot blurs out, and scrolled to its end the page's
    last row stands clear of the blur and of the button. From 13 to 16 Dec every page's own scroller instead ended

@@ -167,9 +167,10 @@ export function StrokeRule({ children, className = '' }: { children: ReactNode; 
  * The line under a row of strokes naming the one pointed at, "10 Nov · click for its page": `x` is that stroke's place
  * in the row, `width` the row's, and the tip stays inside it. Placed in the row's own positioned box.
  */
-export function StrokeTip({ x, width, children }: { x: number; width: number; children: ReactNode }): React.JSX.Element {
+export function StrokeTip({ x, width, glide, children }: { x: number; width: number; /** Glides between strokes: a strip whose strokes stand apart, so the tip moves in steps. A book's page strip leaves it off: its page picture follows the pointer itself, and the tip keeps with it. */ glide?: boolean; children: ReactNode }): React.JSX.Element {
   return (
-    <span data-stroke-tip className={`pointer-events-none absolute z-10 -translate-x-1/2 whitespace-nowrap ${TIP}`}
+    // It glides from stroke to stroke and fades in, never jumps (the owner, 18 Dec: "switch is jolting, instead of fluid").
+    <span data-stroke-tip className={`pointer-events-none absolute z-10 -translate-x-1/2 whitespace-nowrap ${glide ? 'animate-in fade-in-0 transition-[left] duration-150 ease-out motion-reduce:animate-none motion-reduce:transition-none' : ''} ${TIP}`}
       style={{ left: Math.max(70, Math.min(Math.max(width, 140) - 70, x)), top: '100%', marginTop: 4 }}>
       {children}
     </span>

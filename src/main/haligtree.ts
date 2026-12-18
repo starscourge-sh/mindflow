@@ -3797,11 +3797,18 @@ export function registerHaligtree(): void {
   // How many of today's cards are new ones, from the queue itself, for Home's line.
   handle('review:new-today', () => reviewOrder().filter((one) => one.first).length)
   // One card as a session would show it, for a quiz post in the Feed: never one suspended, private or in the Bin.
+  // The book's days ahead are read once until a card is written: read for each quiz card, at every look at the Feed,
+  // they took 40 ms a card on 30,000 cards.
+  let quizLoad: { at: number; day: string; load: DayLoad } | null = null
+  const loadNow = (): DayLoad => {
+    if (quizLoad?.at !== cardStamp() || quizLoad.day !== dayKey()) quizLoad = { at: cardStamp(), day: dayKey(), load: dueLoad() }
+    return quizLoad.load
+  }
   quizCard = (id) => {
     const row = db.prepare(`select ${ITEM}, body, state from nuggets where id = ? and coalesce(prompt, '') != '' and suspended = 0 and private = 0 and archived_at is null and binned_at is null`).get(id) as Record<string, unknown> | undefined
     if (!row) return null
     const exam = examOf()(row)
-    return { ...body(row), state: undefined, intervals: preview(row.state as string | null, (when) => capped(when, exam), retentionOf()(row)) }
+    return { ...body(row), state: undefined, intervals: preview(row.state as string | null, (when) => capped(when, exam), retentionOf()(row), loadNow()) }
   }
   // Bury: not today. The timing is wrong, the item is fine, and the schedule is
   // left as it was; it is simply back tomorrow.
@@ -4101,7 +4108,7 @@ export function registerHaligtree(): void {
   // --- study stats: reviews a day, how often you remembered, what falls due, and a year of review days
   // Review's and Stats' numbers over every review ever made: read again only once the book is written to, or a new day
   // comes (each was asked twice as Review opened: 30,000 reviews held main 244 to 323 ms a time).
-  // Review's year and the Stats page's Remembering, read on the reading thread (book-cards.ts `studyRead`): every review
+  // Review's year and the Stats page's Remembering, read on the reading thread (book-cards.ts `studyReadInParts`): every review
   // the book holds is gone through, 700 ms of main on a 100,000-review book, again after every write. Main adds what only
   // it knows: today's due count (the day's limits in) and the run of days (the days the Mac was away).
   let statsKept: { at: number; day: string; value: Promise<StudyRead> } | null = null
@@ -5030,8 +5037,9 @@ export function registerHaligtree(): void {
   // A note hidden until a day, or back in sight (null).
   handle('capture:snooze', (id: string, day: string | null) => write(db.prepare('update captures set snoozed_until = ? where id = ?').run(day, id).changes > 0))
   // What is hidden until a later day, tasks and notes: counted for the box that shows them anyway, and kept off Home.
-  handle('snoozed', () => (db.prepare(`select id from tasks where status = 'open' and snoozed_until > date('now', 'localtime')
-    union all select id from captures where status != 'discarded' and snoozed_until > date('now', 'localtime')`).all() as { id: string }[]).map((one) => one.id))
+  // Nothing put away counts, as below: a task held in "From before" still counted as snoozed after Start fresh (18 Dec).
+  handle('snoozed', () => (db.prepare(`select id from tasks where status = 'open' and held_at is null and snoozed_until > date('now', 'localtime')
+    union all select id from captures where status != 'discarded' and archived_at is null and snoozed_until > date('now', 'localtime')`).all() as { id: string }[]).map((one) => one.id))
   // The same, with the day each comes back and its name: for the calendar and a day still to come. Nothing put away: a
   // task in Maybe (held) or an archived note, as Start fresh leaves the old book's, never says "Back:" on a day.
   handle('snoozed:back', () => db.prepare(`select 'task' as type, id, title, snoozed_until as day from tasks where status = 'open' and held_at is null and snoozed_until > date('now', 'localtime')

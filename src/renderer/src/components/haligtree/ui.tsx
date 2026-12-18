@@ -2393,8 +2393,9 @@ export function SmoothScroll({ children, wide = false, fit = false, beside }: { 
       {/* A page never scrolls sideways: whatever pokes past it (a hover light left at an old width) is clipped (24 Nov). */}
       {/* data-page-scroll: under a floating switch its foot fades clear (main.css), so no line runs sharp under it. */}
       <div ref={setBox} data-page-scroll="" className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
-        {/* Room under the last line for the floating "Top" button, so it never sits on the page's last words. */}
-        <div className={cn(!wide && 'page-column', fit && 'flex flex-col', fit === 'columns' ? '@[34rem]/page:h-full' : fit ? 'h-full' : 'pb-16')}>
+        {/* Room under the last line for the floating "Top" button, so it never sits on the page's last words; with "New"
+            floating, "Top" stands over New at the page's end, so the room is New's and Top's together (main.css). */}
+        <div className={cn(!wide && 'page-column', fit && 'flex flex-col', fit === 'columns' ? '@[34rem]/page:h-full' : fit ? 'h-full' : 'pb-[max(4rem,var(--mf-corner-room,0px))]')}>
           {/* Where a page's floating switch stands when its foot has no room for it: above everything (tab-chips.tsx FloatingSwitch). */}
           <div data-float-slot="" className="contents" />
           {children}

@@ -5,6 +5,7 @@ import { caps, shaped, understand } from './understand'
 import { num } from './dates'
 import { isProse, MODEL_KINDS, modelKind } from './import'
 import { inTheirCase } from './long-rule'
+import { sinceFresh } from './counts'
 
 /**
  * Words written for you by Apple Intelligence's on-device model (FoundationModels,
@@ -90,12 +91,16 @@ export function registerWrite(): void {
     themesOf(String(text ?? ''), Array.isArray(known) ? known.map(String).slice(0, 400) : []))
   // A week's notes (made that week, not private), a few hundred words each at most, as the model's prompt.
   ipcMain.handle('haligtree:ai:week', async (_event, monday: unknown) => {
-    const from = new Date(`${String(monday)}T00:00`)
-    const to = new Date(from.getTime() + 7 * 86_400_000)
+    const start = new Date(`${String(monday)}T00:00`)
+    const to = new Date(start.getTime() + 7 * 86_400_000).toISOString()
+    // Never from before “Start fresh…”, nor anything archived: a week read the notes written minutes before the fresh
+    // moment ("math app for ios and mac", 02:26) beside those after it (the owner, 18 Dec: "after starting over, can you
+    // explain why im still seeing this"). A week wholly before it has nothing to read.
+    const from = sinceFresh(db, start.toISOString())
     const rows = db.prepare(
-      `select label(title, body, named) as title, words(id, body) as text from captures where status != 'discarded' and private = 0 and captured_at >= ? and captured_at < ?
-       union all select gem_name(title, body), words(id, body) from nuggets where tier in ('nugget', 'question') and private = 0 and binned_at is null and created_at >= ? and created_at < ?`
-    ).all(from.toISOString(), to.toISOString(), from.toISOString(), to.toISOString()) as { title: string; text: string }[]
+      `select label(title, body, named) as title, words(id, body) as text from captures where status != 'discarded' and archived_at is null and private = 0 and captured_at >= ? and captured_at < ?
+       union all select gem_name(title, body), words(id, body) from nuggets where tier in ('nugget', 'question') and private = 0 and binned_at is null and archived_at is null and created_at >= ? and created_at < ?`
+    ).all(from, to, from, to) as { title: string; text: string }[]
     if (!rows.length) return { error: 'Nothing was written this week to sum up' }
     const notes = rows.map((row) => `- ${row.title}: ${(row.text ?? '').replace(/\s+/g, ' ').slice(0, 300)}`).join('\n')
     // Written once a week and kept, apart from the person's own page (never one of its fields, so it is never taken for

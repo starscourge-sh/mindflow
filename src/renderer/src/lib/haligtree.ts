@@ -1001,12 +1001,35 @@ export function warmLive<T>(read: () => Promise<T>, deps: unknown[] = [], keep?:
 export const LiveHeld = createContext(false)
 
 /**
+ * The same hold over the whole window, the sidebar's counts and lists included (`useHoldWindow`, a study session's
+ * card in front): held only on the page, every grade read the sidebar's Sources, folders and tags again, each going
+ * through all 30,000 cards, and main was busy 600 ms out of every 900 for the whole session, so a key could wait 800 ms
+ * to reach the window. What is owed is read once as the session lets go.
+ */
+let windowHolds = 0
+const windowHeard = new Set<() => void>()
+const hearWindowHold = (tell: () => void): (() => void) => (windowHeard.add(tell), () => void windowHeard.delete(tell))
+const windowHeld = (): boolean => windowHolds > 0
+export function useHoldWindow(on: boolean): void {
+  useEffect(() => {
+    if (!on) return
+    windowHolds += 1
+    windowHeard.forEach((tell) => tell())
+    return () => {
+      windowHolds -= 1
+      windowHeard.forEach((tell) => tell())
+    }
+  }, [on])
+}
+
+/**
  * Something read from the main process, read again whenever any window writes.
  * The one way every view stays current without each one wiring it up.
  * `hold`: as LiveHeld, for a view's own reads (it cannot sit inside the hold it gives).
  */
 export function useLive<T>(read: () => Promise<T>, initial: T, deps: unknown[] = [], kinds?: ('capture' | 'item')[], keep?: string, hold = false): T {
-  const held = useContext(LiveHeld) || hold
+  const windowWaits = useSyncExternalStore(hearWindowHold, windowHeld)
+  const held = useContext(LiveHeld) || hold || windowWaits
   const heldNow = useRef(held)
   heldNow.current = held
   // A write heard while held: the read it owes, made once the hold lets go.

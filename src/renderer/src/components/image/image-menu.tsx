@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { AlignCenter, AlignLeft, AlignRight, Brush, Captions, ChevronDown, Contrast, Scissors } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { EASE, still } from "@/lib/motion"
+import { useGiveWay } from "@/lib/give-way"
 import { AliveIcon } from "@/components/ui/alive-icon"
 import TrashIcon from "@/components/ui/trash-icon"
 import { crumpleAway } from "@/lib/fly-home"
@@ -258,6 +259,9 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
     watch.observe(editor.view.dom)
     return () => watch.disconnect()
   }, [editor])
+  // Put away the moment the keys go to ⌘K or a dialog, as the words' bar is (lib/give-way.ts).
+  const barUp = useMemo(() => () => bar.current, [])
+  useGiveWay(editor, "imageMenu", barUp)
   if (!editor || !attrs) return null
 
   // Its own step of ⌘Z, never the picture taken out and put back (picture-looks.ts setLook).

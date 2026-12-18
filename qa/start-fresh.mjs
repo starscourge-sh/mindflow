@@ -36,6 +36,15 @@ try {
   await h.waitForSelector('[data-folder-picker] [data-folder-pick]', { timeout: 5000 }).catch(() => {})
   await h.locator('[data-folder-picker] [data-folder-pick]').first().click().catch(() => {}); await wait(900)
   await check('an Inbox note kept in a folder from ⌘K with it open (“Keep in folder…”, a folder picked)', n("select count(*) from captures where status != 'discarded' and folder_id is not null") === filedBefore + 1, await notice())
+  // A thought sent from quick capture minutes before the fresh start, as the owner sent "math app for ios and mac" at 02:26
+  // and held Start fresh at 02:38 (18 Dec): the week's summary by Hal AI still read it afterwards.
+  await h.evaluate(() => window.api.captures.create({ body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'math app for ios and mac' }] }] } }))
+  // A task tagged as a person types it on Tasks, its tag mid-sentence: Start fresh holds it in "From before", and its tag
+  // then counts it nowhere (the owner, 18 Dec: #vigil said "2 tasks with #vigil", both held in "From before").
+  await c.go('today'); await wait(600)
+  await h.locator('form input[data-task-input]').first().click(); await wait(300)
+  await h.keyboard.type('Ring the framer #framing-shop about the print', { delay: 8 }); await wait(300); await h.keyboard.press('Enter'); await wait(900)
+  await check('set up: a task typed with #framing-shop is counted under its tag', (await v('tags')).some((one) => one.tag === 'framing-shop' && one.count === 1), JSON.stringify((await v('tags')).find((one) => one.tag === 'framing-shop') ?? null))
   // Test material to delete: a highlight and a ribbon in a PDF, a grade in Review's history.
   await v('pdf:highlight', 'haligtree://assets/' + 'a'.repeat(64) + '.pdf', { page: 1, quote: 'a test mark', start: 0, end: 11 })
   await v('ribbon:lay', 'haligtree://assets/' + 'a'.repeat(64) + '.pdf', { page: 3 })
@@ -139,6 +148,18 @@ try {
   walk('feed', await v('feed'), '')
   walk('home', await v('home'), '')
   await check('the Feed and Home show nothing put away', found.length === 0, found.slice(0, 6).join('; '))
+  // Tags: the held task's tag is gone from the list and its page, as the task is gone from Tasks.
+  {
+    const listed = (await v('tags')).find((one) => one.tag === 'framing-shop')
+    const page = await v('tag', 'framing-shop')
+    await check('Tags: a tag only a task held in “From before” carried is not listed, nor counts it on its page', !listed && page.length === 0, JSON.stringify({ listed, page }))
+  }
+  // The week's summary reads only what was written since the fresh moment: nothing yet, so it has nothing to sum up.
+  {
+    const monday = await h.evaluate(() => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })
+    const said = await v('ai:week', monday)
+    await check('the week’s Hal AI summary reads nothing from before the fresh start', said?.error === 'Nothing was written this week to sum up', JSON.stringify(said))
+  }
 
   // --- The Calendar after Start fresh (18 Dec). The owner held “Start fresh” on their book and asked "ive just started
   // afresh...?": the Calendar still said "23 late", the old tasks stood on their days, and old notes and pictures on
@@ -273,6 +294,16 @@ try {
     const made = await h.locator('[data-page="nuggets"] [data-example]').count()
     const says = (await h.locator('[data-page="nuggets"] [data-empty] h2').first().textContent({ timeout: 3000 }).catch(() => '')) ?? ''
     await check('Gems shows no made-up example gem, and says the gems are in the Archive', made === 0 && /in the Archive/.test(says), `examples drawn ${made}, says "${says}"`)
+    // In the owner's sidebar (Notes first, Writing as its list), the sidebar beside Gems says it once, quietly: never the
+    // page's painting and words a second time (the owner, 18 Dec: "what even is this").
+    await v('settings:set', { sidebarLook: 'notes', sidebarWritingView: 'list' }); await wait(900)
+    await c.go('nuggets'); await wait(900)
+    const side = await h.evaluate(() => ({
+      line: [...document.querySelectorAll('[data-side-tab-tree] [data-side-empty]')].map((one) => one.textContent).join(' | '),
+      cards: document.querySelectorAll('[data-side-tab-tree] [data-empty]').length
+    }))
+    await shot('gems-sidebar')
+    await check('Gems’ sidebar shows one quiet line, not a second card of the page’s words', side.line === 'All in the Archive' && side.cards === 0, JSON.stringify(side))
   }
 } catch (error) {
   await check('the run finished', false, error.message.split('\n')[0])

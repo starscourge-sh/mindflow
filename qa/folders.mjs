@@ -1147,6 +1147,16 @@ try {
       ups.length > 0 && !!well && /^Favorites/.test(well.name) && !well.dashed && opened.rooms === 1 && opened.panel >= 48 && opened.panel <= 60 && Math.abs(opened.under - opened.panel) <= 2 && settled.most - settled.least <= 6, JSON.stringify({ well, opened, settled, ups }))
     check('…the card says “Add to Favorites” over it, and let go there the page is in Favorites',
       over?.says === 'Add to Favorites' && (await c.v('pins')).some((one) => one.id === id), JSON.stringify({ well, over, id }))
+    // Inside Favorites, and looking it: its rows hang off the heading on the tree line, indented as a folder's pages are,
+    // not level with the heading as a list of their own (the owner, 18 Dec: "does not really look like its inside, does it?").
+    const inside = await h.evaluate(() => {
+      const head = document.querySelector('aside [data-side-section-handle="pinned"]')?.getBoundingClientRect()
+      const row = document.querySelector('aside [data-pin-panel] [data-powers-pin]')
+      const tile = (row?.querySelector('[data-row-mark]') ?? row)?.getBoundingClientRect()
+      const lines = row?.closest('[data-branches]')?.querySelector(':scope > svg[data-branch-lines] path')
+      return { indent: head && tile ? Math.round(tile.left - head.left) : null, line: !!lines?.getAttribute('d') }
+    })
+    check('Favorites in the List: its rows hang off its heading on the tree line, indented under it', (inside.indent ?? 0) >= 16 && inside.line, JSON.stringify(inside))
     // The open one's name stays where it was: heavier, never pushed across its row and cut.
     const pin = h.locator('aside [data-powers-pin]').first()
     const nameAt = () => pin.evaluate((el) => { const one = [...el.querySelectorAll('span')].filter((it) => !it.children.length && /can do/.test(it.textContent) && it.checkVisibility({ visibilityProperty: true })).at(-1); return Math.round(one.getBoundingClientRect().left) })

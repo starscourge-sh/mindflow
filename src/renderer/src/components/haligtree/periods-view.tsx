@@ -688,10 +688,12 @@ export function YearPage({ start, onScale, onMonth, onDay }: { start?: string; o
   // Every month so far this year; a year gone by has all twelve.
   const last = current ? dayjs().month() + 1 : 12
   const all = Array.from({ length: last }, (_, at) => `${year}-${String(at + 1).padStart(2, '0')}`)
-  const named = real.filter((one) => one.season).length
   // Only the person's own names: a made-up year ("The month I read Frankenstein in two nights") stood in a person's own
   // diary as if it were theirs (3 Dec pass).
-  const said = Object.fromEntries(real.map((one) => [one.month, { season: one.season }]))
+  // A month's name is the one its own page wears (headline): the whole story, its lines run together, read "The month
+  // of the move Boxes everywhere" under December and lay over October and November (18 Dec).
+  const said = Object.fromEntries(real.map((one) => [one.month, { season: headline(one.season) ?? undefined }]))
+  const named = Object.values(said).filter((one) => one.season).length
   return (
     <Page
       waiting={unloaded(real)}

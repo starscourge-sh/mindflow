@@ -47,19 +47,36 @@ export async function reachGrip(h, band, { timeout = 3000, from = null } = {}) {
   const box = await h.waitForFunction(stillThere, [GRIP, band, null], { timeout, polling: 'raf' }).then((one) => one.jsonValue(), () => null)
   if (!box) throw new Error(`no grip showed beside it (${await seen(h, band, null)})`)
   // Given where the pointer stands (`from`, on the block's words), across in a dozen steps, as a hand goes from the
-  // words to the grip along their row: the grip must not set off at any of them. Over a formula's row, left of the
-  // formula, the handle's library read a gap there and sent the grip to the block below (break-drag gaps, 18 Dec:
-  // “the grip went as the pointer reached it”, middle at 651, not 625).
+  // words to the grip along their row: at each step, once the grip has come to rest (50 to 400 ms: the handle answers a
+  // move on the next frame), it stands where it
+  // stood. Over a formula's row, left of the formula, the handle's library read a gap there and sent the grip to the
+  // block below (break-drag gaps, 18 Dec: “the grip went as the pointer reached it”, middle at 651, not 625).
+  // Read at rest, not two frames after the move: a glide's first frames (it takes 180 ms) said 3 px and could not tell a
+  // twitch from a jump. What a person sees is where it settles: more than MOVED px off, a sixth of the grip's height, is
+  // the grip leaving the row under the hand; less, it is still under the pointer and reads as standing still.
+  const MOVED = 4
   for (let i = 1; from && i <= 12; i++) {
     await h.mouse.move(from.x + (box.x - from.x) * i / 12, from.y + (box.y - from.y) * i / 12)
-    const moved = await h.evaluate(([sel, was]) => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
-      const r = document.querySelector(sel)?.getBoundingClientRect()
-      done(!r ? 'gone' : Math.abs((r.left + r.right) / 2 - was.x) > 1.5 || Math.abs((r.top + r.bottom) / 2 - was.y) > 1.5 ? `${Math.round((r.top + r.bottom) / 2)}` : '')
-    }))), [GRIP, box])
-    if (moved) throw new Error(`the grip went as the pointer reached it (step ${i} of 12, the grip's middle now at ${moved}, was ${Math.round(box.y)}; ${await seen(h, { top: box.y - 2, bottom: box.y + 2 }, null)})`)
+    const now = await h.evaluate((sel) => new Promise((done) => {
+      const t0 = performance.now()
+      let was = ''
+      const tick = () => {
+        const g = document.querySelector(sel)
+        const r = g?.getBoundingClientRect()
+        if (!r) return done(null)
+        const key = `${r.left},${r.top}`
+        const gliding = g.closest('.tiptap-drag-handle')?.getAnimations({ subtree: true }).some((a) => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity)
+        if ((key === was && !gliding && performance.now() - t0 > 50) || performance.now() - t0 > 400) return done({ x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2, still: key === was && !gliding })
+        was = key
+        requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    }), GRIP)
+    const off = now ? Math.hypot(now.x - box.x, now.y - box.y) : Infinity
+    if (off > MOVED) throw new Error(`the grip went as the pointer reached it (step ${i} of 12, ${now ? `the grip's middle ${now.still ? 'came to rest' : 'still moving'} at ${Math.round(now.x)},${Math.round(now.y)}, ${Math.round(off)} px from ${Math.round(box.x)},${Math.round(box.y)}` : 'the grip gone'}; ${await seen(h, { top: box.y - 2, bottom: box.y + 2 }, null)})`)
   }
   if (!from) await h.mouse.move(box.x, box.y, { steps: 3 })
-  const at = { top: box.y - 2, bottom: box.y + 2 }
+  const at = { top: box.y - MOVED, bottom: box.y + MOVED }
   const there = await h.waitForFunction(stillThere, [GRIP, at, box], { timeout: 600, polling: 'raf' }).then((one) => one.jsonValue(), () => null)
   if (!there) throw new Error(`the grip went as the pointer reached it (${await seen(h, at, box)})`)
   return there

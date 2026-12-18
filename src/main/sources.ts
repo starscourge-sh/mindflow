@@ -229,7 +229,10 @@ export function registerSources(): void {
         const value = item[field]?.trim()
         if (!value) continue
         const key = personKey(value)
-        groups.set(key, [...(groups.get(key) ?? []), item])
+        // Added to in place: copied whole for each note, a shared deck's 30,000 cards under one name took a second.
+        const list = groups.get(key)
+        if (list) list.push(item)
+        else groups.set(key, [item])
       }
       for (const [key, list] of groups) {
         const times = list.map((one) => one.at).sort()
@@ -270,14 +273,17 @@ export function registerSources(): void {
     const sides = new Map<string, string[]>()
     for (const one of items) {
       const value = one[other]?.trim()
-      if (value) sides.set(personKey(value), [...(sides.get(personKey(value)) ?? []), value])
+      if (!value) continue
+      const names = sides.get(personKey(value))
+      if (names) names.push(value)
+      else sides.set(personKey(value), [value])
     }
     const links = [...sides.values()].sort((a, b) => b.length - a.length).slice(0, 8).map((names) => ({ field: other, name: spelt(names) }))
     const years: Record<string, string> = {}
     for (const one of all) if (one.field === 'medium' && one.born) years[one.key] = one.born
     ensureTaskPeople()
     const tasks = (db.prepare(`select t.id, t.title, t.status, t.due_at as dueAt, p.name from task_people p join tasks t on t.id = p.task_id
-      where p.field = ? and t.status != 'dropped' order by t.status = 'open' desc, coalesce(t.due_at, t.created_at) desc`).all(field) as { id: string; title: string; status: string; dueAt: string | null; name: string }[])
+      where p.field = ? and t.status != 'dropped' and t.held_at is null order by t.status = 'open' desc, coalesce(t.due_at, t.created_at) desc`).all(field) as { id: string; title: string; status: string; dueAt: string | null; name: string }[])
       .filter((one) => personKey(one.name) === key).map((one) => ({ id: one.id, title: one.title, status: one.status, dueAt: one.dueAt }))
     return { tasks, field, name: items.length ? spelt(items.map((one) => one[field]!)) : page?.name ?? name.trim(), thoughts: page?.thoughts ?? '', what: page?.what ?? '', born: page?.born ?? '', died: page?.died ?? '', via,
       viaPage: via ? viaPageOf(via, everything(), all) : null, found, items, bio: page?.bio ?? '', bioUrl: page?.bioUrl ?? '', bioAt: page?.bioAt ?? '', tags, links, years,

@@ -659,7 +659,7 @@ export function YearMarks({ year, onOpenDay, months }: { year: string; onOpenDay
                   </div>
                 </div>
                 {hover !== null && hover >= band.from && hover < band.to && (
-                  <StrokeTip x={xOf(hover) - pan} width={clip}>
+                  <StrokeTip glide x={xOf(hover) - pan} width={clip}>
                     <span className="font-medium">{dayMonth(`${dayAt(hover)}T12:00`)}</span>
                     <span className="text-muted-foreground"> · {near ? markName(near) : onOpenDay ? 'click for its page' : 'click to mark it'}</span>
                   </StrokeTip>

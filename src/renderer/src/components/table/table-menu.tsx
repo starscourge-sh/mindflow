@@ -1,7 +1,8 @@
 import { BubbleMenu, type BubbleMenuProps } from '@tiptap/react/menus'
 import { CellSelection, TableMap } from '@tiptap/pm/tables'
-import { useEffect, useReducer } from 'react'
+import { useEffect, useMemo, useReducer, useRef } from 'react'
 import type { Editor } from '@tiptap/react'
+import { keysHere, useGiveWay } from '@/lib/give-way'
 
 import {
   cellAt,
@@ -166,8 +167,9 @@ const wholeTable = (cells: CellSelection): boolean => {
 // table is being dragged: the drag starts from a cell selection and leaves it
 // in place, so the menu floated over the drag. One function for good: a new
 // one each render made the menu reconfigure on every keystroke.
-const showForCells: BubbleMenuProps['shouldShow'] = ({ editor: view, state }) =>
-  state.selection instanceof CellSelection && !view.view.dragging && !wholeTable(state.selection)
+// Only while the keys are with the note: a shouldShow of our own replaces tiptap's, which asked that (lib/give-way.ts).
+const showForCells: BubbleMenuProps['shouldShow'] = ({ editor: view, state, element }) =>
+  state.selection instanceof CellSelection && !view.view.dragging && !wholeTable(state.selection) && keysHere(view.view.dom, element)
 
 export function TableMenu({ editor }: { editor: Editor | null }): React.JSX.Element | null {
   // The bubble re-renders when it is shown or hidden, not when the selection
@@ -191,11 +193,16 @@ export function TableMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
       editor.off('selectionUpdate', moved)
     }
   }, [editor])
+  // Put away the moment the keys go to ⌘K or a dialog, as the words' bar is.
+  const bar = useRef<HTMLDivElement>(null)
+  const barUp = useMemo(() => () => bar.current, [])
+  useGiveWay(editor, 'tableMenu', barUp)
 
   if (!editor) return null
 
   return (
     <BubbleMenu
+      ref={bar}
       editor={editor}
       // Shares the default key with the selection menu otherwise.
       pluginKey="tableMenu"

@@ -80,7 +80,7 @@ export function EarlierPages({ scale, current, onPick }: { scale: 'week' | 'mont
       <ol ref={cards} data-hover-quiet {...hover.handlers} className="relative isolate grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(11.5rem,1fr))]">
         <Highlight light={hover.light} className="rounded-xl bg-accent/45" />
         {past.map((issue, index) => {
-          const headline = scale === 'week' ? issue.fields.theme || firstLine(issue.fields.summary) : issue.fields.season
+          const headline = scale === 'week' ? issue.fields.theme || firstLine(issue.fields.summary) : firstLine(issue.fields.season)
           // A month with no page is titled by its name, so its line above says only the year: "Nov '26" over "November"
           // said the month twice (UI pass, 3 Dec), where a week's line drops its dates for the same reason.
           const date = scale === 'week' ? `Week ${weekOfYear(issue.start)}` : dayjs(issue.start).format(headline ? "MMM 'YY" : 'YYYY')
@@ -112,7 +112,7 @@ export function EarlierPages({ scale, current, onPick }: { scale: 'week' | 'mont
                   <h3 className="mb-1 text-body font-semibold text-foreground tabular-nums">{year}</h3>
                   <ol className="flex flex-col">
                     {older.filter((issue) => issue.start.startsWith(year)).map((issue) => {
-                      const headline = scale === 'week' ? issue.fields.theme || firstLine(issue.fields.summary) : issue.fields.season
+                      const headline = scale === 'week' ? issue.fields.theme || firstLine(issue.fields.summary) : firstLine(issue.fields.season)
                       return (
                         <li key={issue.key} data-archive-row={issue.key}>
                           <button type="button" onClick={() => (chime('season'), onPick(issue.start))}

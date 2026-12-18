@@ -14,6 +14,7 @@ import { pdfsToFind } from './find-files'
 import { subtree } from './archive'
 import { LIGHT } from './light-subtask'
 import { freshSince } from './counts'
+import { AWAY, GOALS, iceGoalsLeft } from './fresh-goals'
 
 /**
  * Start fresh (22 Nov 2026): the person's book put away, nothing of theirs deleted, so they bring back only what they
@@ -35,7 +36,7 @@ import { freshSince } from './counts'
  * A whole copy of the book (and of each PDF file deleted) is made first, and nothing happens if it fails.
  */
 
-export const AWAY = 'fresh_away'
+export { AWAY }
 const now = (): string => new Date().toISOString()
 
 /** Laid down by folders.ts on every start: Writing's rows read it. */
@@ -94,8 +95,6 @@ function pdfPlan(db: DatabaseSync): { gone: string[]; stay: number } {
   return { gone, stay: all.size - gone.length }
 }
 
-/** The goals Start fresh puts on ice: open, with a day counting down, in sight. */
-const GOALS = "tier = 'goal' and goal_at is not null and closed_at is null and binned_at is null and archived_at is null"
 
 /** The gems made from a PDF's highlights: deleted with them. */
 const HIGHLIGHT_GEMS = "select gem_id from pdf_highlights where gem_id is not null and src like '%.pdf'"
@@ -348,6 +347,11 @@ export function registerStartFresh(): void {
       if (has(db, 'pdf_days')) db.prepare('delete from pdf_days where day < ?').run(at.slice(0, 10))
     }
   } catch (error) { console.error('[haligtree] Start fresh counts:', error) }
+  // A book that ran Start fresh before it put goals on ice: those goals put on ice now, once.
+  try {
+    const db = database()
+    if (iceGoalsLeft(db, now())) changed()
+  } catch (error) { console.error('[haligtree] Start fresh goals:', error) }
   // A book that ran Start fresh before it archived in place: its "From Obsidian" undone, once, a copy made first.
   void repairFresh().catch((error) => console.error('[haligtree] Start fresh repair:', error))
 }

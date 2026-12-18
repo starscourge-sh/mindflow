@@ -1038,9 +1038,15 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, a
           // for a book that never kept one: among a real book's own, Neo and Marcus Aurelius read as the person's own
           // gems (the owner, 18 Dec, Gems after "Start fresh": "ive just started afresh...?").
           // One empty page either way: a second one, laid out apart, showed for a moment before this one.
-          all.length && all.every((one) => one.archivedAt) ? (
-            <Empty compact={!!sidebar} title="Your gems are in the Archive">
-              Every one you kept is put away, nothing lost. Bring any back from the Archive, or keep a new one from your Inbox with P.
+          // As the sidebar, one quiet line: the page beside it says the rest. The sidebar drew the same painting and words
+          // as the page, word for word (the owner, 18 Dec, Gems after "Start fresh": "what even is this").
+          sidebar ? (
+            <p data-side-empty="" className="px-2 py-1 text-control text-muted-foreground">
+              {all.length && all.every((one) => one.archivedAt) ? 'All in the Archive' : tier === 'nugget' ? 'No gems yet' : 'No pages yet'}
+            </p>
+          ) : all.length && all.every((one) => one.archivedAt) ? (
+            <Empty title={tier === 'nugget' ? 'Your gems are in the Archive' : 'Your pages are in the Archive'}>
+              {`Every one you kept is put away, nothing lost. Bring any back from the Archive, or ${tier === 'nugget' ? 'keep a new one from your Inbox with P' : 'start a new one with “New page”'}.`}
             </Empty>
           ) : <Example tryIt="pick a note in your Inbox list and press P. It lands here, ready to come back to you.">
             <NoteList groups={[['', exampleIdeas().map((one) => itemEntry(one))]]} density={density} table="nuggets" cursor={-1} onPick={() => undefined} className="list-edge my-2" />

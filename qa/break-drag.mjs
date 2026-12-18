@@ -528,12 +528,15 @@ async function carry(part, kind, goal, { via = null, keep = false, extra = '' } 
   await putAway()
   const before = await snap()
   const marked = await margins()
-  // Carried from where it rests: its block brought into sight, as a person scrolls to it.
+  // Where it goes first, from the note's top (so the note may scroll under it): finding a host's box scrolls the host
+  // into sight. Read after the block's own place, that scroll left the pointer aimed where the block had been: over the
+  // table, the divider or a nested bullet, so the grip went to those (drag-into, 18 Dec: 7 of 7 failed pick-ups).
+  const aim = await aimOf(goal)
+  if (!aim) return void check(`${L}: could be carried`, false, `no place for ${goalSays} (outline: ${await outline()})`)
+  // Carried from where it rests: its block brought into sight, as a person scrolls to it, and read where it now stands.
   const from = await locate(what.spec, true)
   if (!from) return void check(`${L}: could be carried`, false, `no ${what.name} in the note (outline: ${await outline()})`)
   await frame()
-  const aim = await aimOf(goal)
-  if (!aim) return void check(`${L}: could be carried`, false, `no place for ${goalSays} (outline: ${await outline()})`)
   const rest = await state()
   const restAt = Object.fromEntries(rest.units.map((one) => [one.key, one]))
   const sourceAt = await locate(what.spec)

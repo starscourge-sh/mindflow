@@ -18,7 +18,7 @@ import { pdfsToFind } from './find-files'
 import { plain } from './card-words'
 import { mdWords } from './md-words'
 import { cut } from './clip'
-import { everyCardInParts, everyProof, rememberedByDay, studyRead } from './book-cards'
+import { everyCardInParts, everyProof, rememberedByDay, studyReadInParts } from './book-cards'
 
 /** A turn of the event loop between two parts of a long read: the next ask waiting is answered there. */
 const breathe = (): Promise<void> => new Promise((done) => setImmediate(done))
@@ -136,7 +136,7 @@ export function bookJobs(db: DatabaseSync, pictures: Pictures, needs: OffersNeed
       'grown:proofs': (_gone: Gone) => everyProof(db),
       'grown:days': (_gone: Gone, today: string) => rememberedByDay(db, today),
       /** Review's year and the Stats page's Remembering (haligtree.ts `study:stats`). */
-      'study:stats': (_gone: Gone) => studyRead(db),
+      'study:stats': (_gone: Gone) => studyReadInParts(db, breathe),
       /** The Map (book-map.ts). */
       map: (_gone: Gone, stamp: number) => map(stamp),
       /** The "question :: answer" lines of a note an editor has just saved, from its words as stored (line-cards.ts `lineCardsSoon`). */

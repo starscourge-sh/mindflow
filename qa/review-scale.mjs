@@ -824,8 +824,27 @@ try {
       globalThis.__gcWatch.observe({ entryTypes: ['gc'] })
       // Read once so the event loop's delay counts from here.
       globalThis.mainStalls?.()
+      // Each time main's loop ran 150 ms or more late, when, and what it had in hand then: a late key with no job named
+      // is put beside the gap that held it.
+      globalThis.__gaps = []
+      clearInterval(globalThis.__gapWatch)
+      let last = performance.now()
+      globalThis.__gapWatch = setInterval(() => {
+        const now = performance.now()
+        const gap = now - last - 20
+        last = now
+        // What ran in the gap: the named jobs of 50 ms or more that ended in it, and what is still in hand (this
+        // watch's own timer left out: it is in hand whenever it looks).
+        const end = Date.now()
+        if (gap >= 150 && globalThis.__gaps.length < 200) globalThis.__gaps.push({ at: end, gap: Math.round(gap),
+          ran: (globalThis.mainSlow?.() ?? []).filter((one) => one.at >= end - gap - 20).map((one) => `${one.name} ${one.ms} ms`),
+          inHand: (globalThis.mainInHand?.() ?? []).filter((name) => !name.startsWith('timer <anonymous>')) })
+      }, 20)
       return Date.now()
     })
+    // QA_PROFILE=1 with QA_SHOTS: main's own work over the whole session too (review-scale-main.cpuprofile).
+    if (process.env.QA_PROFILE && SHOTS) await c.electron.evaluate(() => globalThis.mainProfile?.(true))
+    const pressedAt = []
     let answered = 0
     let missed = 0
     await meter()
@@ -840,6 +859,7 @@ try {
       seen.add(q)
       const graded = () => !!document.querySelector('[data-grades]')
       await inPage((cond) => window.__rs.expect(cond), graded.toString())
+      pressedAt.push(Date.now())
       const turn = await until(() => h.keyboard.press('Space'), graded, 4000)
       if (turn < 0) { console.log(`  (card ${i + 1}: Space showed no grades: "${q.slice(0, 60)}")`); await shot(`study-stuck-${i + 1}`); break }
       turns.push(turn)
@@ -896,6 +916,15 @@ try {
     }, stallsBefore)
     if (loop) console.log(`  (main's event loop over the session: ran late by ${loop.worst} ms at worst, ${loop.mean} ms on average, 99 in 100 under ${loop.most} ms)`)
     for (const one of stalls) console.log(`  (main held its thread ${one.ms} ms: ${one.name})`)
+    const gaps = await c.electron.evaluate(() => (clearInterval(globalThis.__gapWatch), globalThis.__gaps ?? []))
+    for (const one of gaps) {
+      const card = pressedAt.findLastIndex((at) => at <= one.at + one.gap)
+      console.log(`  (main's loop ran ${one.gap} ms late at ${Math.round((one.at - stallsBefore) / 100) / 10} s into the session, by card ${card + 1}'s Space; ran: ${one.ran.join(', ') || 'nothing named of 50 ms or more'}; in hand: ${one.inHand.join(', ') || 'nothing'})`)
+    }
+    if (process.env.QA_PROFILE && SHOTS) {
+      const said = await c.electron.evaluate(() => globalThis.mainProfile?.(false))
+      if (said?.profile) writeFileSync(join(SHOTS, 'review-scale-main.cpuprofile'), JSON.stringify(said.profile))
+    }
     const gcs = await c.electron.evaluate(() => (globalThis.__gcWatch?.disconnect(), globalThis.__gcs ?? []))
     console.log(gcs.length ? `  (main paused to collect garbage ${gcs.length} times for 100 ms or more: ${gcs.join(', ')} ms)` : '  (main never paused 100 ms or more to collect garbage over the session)')
     // Each stylesheet put in or taken out has the browser work out the style of the whole window again: the answer's beam
