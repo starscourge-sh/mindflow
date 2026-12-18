@@ -53,7 +53,7 @@ export function checks() {
   const results = []
   const check = (name, ok, detail = '') => {
     results.push(!!ok)
-    console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${String(detail).slice(0, 400)})` : ''}`)
+    console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${String(detail).slice(0, 1400)})` : ''}`)
     return !!ok
   }
   const done = () => {
