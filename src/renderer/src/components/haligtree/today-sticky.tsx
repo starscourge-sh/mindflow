@@ -18,7 +18,7 @@ import { Frost } from './frost'
 import { Tape } from './tape'
 import { Grabber } from './grabber'
 import { CARD, CardControls, DRAG, GRACE, Grip, PAPER, STILL, StickyHead, tiltOf, useStickyMotion } from './sticky-note'
-import { countedKid, doneOnToday, kidsOpen, onToday, spanOf, taskName, todayInOrder, todaySaid, topCount } from '@/lib/tasks'
+import { countedKid, doneOnToday, isLate, kidsOpen, onToday, taskName, todayInOrder, todaySaid, topCount } from '@/lib/tasks'
 import { tickRing, tickSaid } from './task-input'
 import { frogOn } from '@/lib/day-plan'
 import { ThreeMark, useTodayHeard } from './day-list'
@@ -30,9 +30,6 @@ import { loud } from '@/lib/loud'
 import { Check, ChevronRight } from '@/components/ui/icons'
 import { APP_NAME } from '../../../../main/name'
 import { useRingWords } from './ring-words'
-
-/** When a task is for: the day it is due, else its deadline's. */
-const dueDay = (task: Task): string | null => (task.dueAt ? dayKey(task.dueAt) : task.deadline ? dayKey(task.deadline) : null)
 
 const openTask = (task: Task): void => (chime('open'), window.api.openSticky('task', task.id, task.title, false))
 /**
@@ -112,8 +109,7 @@ export function TodaySticky(): React.JSX.Element {
   const today = dayKey(now)
   const all = tasks ?? []
   // Only what is for today: late ones are not mixed in, but counted on one quiet line under the list that opens them.
-  // A task over days is late once its last day is gone, never while it still runs.
-  const isLate = (task: Task): boolean => (spanOf(task)?.last ?? dueDay(task) ?? today) < today
+  // Late by the one rule (lib/tasks.ts isLate): a task over days once its last day is gone, never one in Maybe.
   const doneToday = all.filter((task) => doneOnToday(task))
   const byId = new Map(doneToday.map((task) => [task.id, task]))
   // A tick made today, that is: one from yesterday fades with the rest.
@@ -123,10 +119,10 @@ export function TodaySticky(): React.JSX.Element {
   const frog = frogOn(settings, today)
   const order = todayInOrder(all, { frog, notify: settings?.notify, top: topCount(settings), kept: [...byId.values()], open: (task, kids) => kidFolds.get(task.id) ?? kidsOpen(task, kids) })
   // Late ones stay counted on their own line (above). One of the day's three, or the frog, stays though late: it is one of the day's own. A subtask goes with its task.
-  const mine = (task: Task): boolean => !isLate(task) || order.three.includes(task.id) || task.id === frog
+  const mine = (task: Task): boolean => !isLate(task, today) || order.three.includes(task.id) || task.id === frog
   const shownTop = new Set(order.tasks.filter((task) => !order.nested.has(task.id) && mine(task)).map((task) => task.id))
   const rows = order.tasks.filter((task) => (order.nested.has(task.id) ? shownTop.has(task.stepOf ?? '') : shownTop.has(task.id)))
-  const lateOnes = all.filter(onToday).filter((task) => isLate(task) && !rows.some((one) => one.id === task.id))
+  const lateOnes = all.filter(onToday).filter((task) => isLate(task, today) && !rows.some((one) => one.id === task.id))
   // Counted as Tasks counts: a light subtask is a step of its task, never a task of its own.
   // A subtask drawn under its task from another day, or done before today (`guests`), is not one of today's either.
   const todos = rows.filter((task) => !task.light && !order.guests.has(task.id))
@@ -198,7 +194,7 @@ export function TodaySticky(): React.JSX.Element {
             <AnimatePresence initial={false}>
               {rows.map((task) => {
                 const done = struck(task)
-                const late = (dueDay(task) ?? '') < today
+                const late = isLate(task, today)
                 const pen = !!ticked[task.id]?.pen
                 const rank = order.three.indexOf(task.id) + 1
                 const kids = order.nested.has(task.id) ? [] : kidsOf(task.id)

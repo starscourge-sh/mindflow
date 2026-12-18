@@ -7,7 +7,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import type { RowItem } from './row-menu'
 import { DatePicker } from './date-picker'
 import { ask, toast } from './ui'
-import { BUCKETS, planKey, spanOf, taskName, kidsSaid } from '@/lib/tasks'
+import { BUCKETS, isLate, lateDay, planKey, taskName, kidsSaid } from '@/lib/tasks'
 import { PRIORITY_NAMES } from '../../../../main/task-words'
 import { dayjs, dayKey, num, plural } from '../../../../main/dates'
 
@@ -18,9 +18,8 @@ import { dayjs, dayKey, num, plural } from '../../../../main/dates'
  * (and ⌘Z) puts every one back where it was.
  */
 
-/** Open tasks planned for a day gone by: a task over days is late once its last day is gone, never while it still runs. */
-export const lateOnes = (tasks: Task[], today = dayKey()): Task[] =>
-  tasks.filter((task) => task.status === 'open' && !!task.dueAt && (spanOf(task)?.last ?? dayKey(task.dueAt)) < today)
+/** The late ones, by the one rule (lib/tasks.ts isLate): a task over days once its last day is gone, never one in Maybe. */
+export const lateOnes = (tasks: Task[], today = dayKey()): Task[] => tasks.filter((task) => isLate(task, today))
 
 export type Where = 'today' | 'tomorrow' | 'week' | 'spread' | { day: string }
 const SAID: Record<Exclude<Where, { day: string }>, string> = { today: 'today', tomorrow: 'tomorrow', week: 'next week', spread: 'the next 3 days' }
@@ -125,7 +124,7 @@ export function LateMenu({ tasks, className = '', pill = false, onTask }: { task
                 <DropdownMenuItem key={task.id} data-late-task={task.id} onSelect={() => onTask?.(task)}>
                   <Circle aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
                   <span dir="auto" className="min-w-0 flex-1 truncate">{taskName(task.title).text || task.title}</span>
-                  <span className="shrink-0 pl-3 text-meta text-muted-foreground tabular-nums">{dayjs(task.dueAt).format('D MMM')}</span>
+                  <span className="shrink-0 pl-3 text-meta text-muted-foreground tabular-nums">{dayjs(lateDay(task)).format('D MMM')}</span>
                 </DropdownMenuItem>
               ))}
               {late.length > LISTED && <DropdownMenuLabel className="text-meta font-normal text-muted-foreground">and {num(late.length - LISTED)} more, on Today</DropdownMenuLabel>}

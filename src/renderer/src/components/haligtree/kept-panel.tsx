@@ -37,6 +37,8 @@ export function KeptPanel({ onOpen, open, onRead, inFront }: { onOpen: (type: st
   const [tier, setTier] = useState<'nugget' | 'article' | 'question'>('nugget')
   // Archived, or in the Bin, is out of sight here as in the main window.
   const all = useLive(() => haligtree.items(tier).then((list) => list.filter((one) => !one.archivedAt && (tier !== 'question' || !one.closedAt))), [] as Item[], [tier], ['item'])
+  // Some kept, all put away (after "Start fresh", say): never the made-up ones, which read as the person's own (the owner, 18 Dec).
+  const away = useLive(() => haligtree.items(tier).then((list) => list.some((one) => !!one.archivedAt)), false, [tier], ['item'])
   // The same filters as the main window's list, kept apart per tier.
   const { groups, display, chips, density } = useItemDisplay(`prompt:${tier}`, all)
   const items = groups.flatMap(([, list]) => list)
@@ -164,14 +166,14 @@ export function KeptPanel({ onOpen, open, onRead, inFront }: { onOpen: (type: st
             </>
           )}
         />
-      ) : unloaded(all) ? null : !all.length ? (
+      ) : unloaded(all) ? null : !all.length && !away ? (
         // Nothing kept yet: the tab as it will look, with a few made-up ones.
         <Example compact tryIt={tier === 'nugget' ? 'pick a note in your Inbox list and press P. It lands here, ready to come back to you.' : tier === 'question' ? 'press H on a note in your Inbox. It is held here, gathering clues.' : 'press “New page” above, or start one from a gem.'}>
           <NoteList groups={[['', (tier === 'nugget' ? exampleIdeas() : tier === 'question' ? exampleQuestions().filter((one) => !one.closedAt) : exampleWriting()).map((one) => (tier === 'question' ? questionEntry(one) : itemEntry(one)))]]}
             density={tier === 'question' ? 'list' : density} table="nuggets" cursor={-1} onPick={() => undefined} />
         </Example>
       ) : (
-        <Empty compact title={tier === 'nugget' ? 'No gems yet' : tier === 'question' ? 'No questions yet' : 'No pages yet'}>
+        <Empty compact title={away && !all.length && tier !== 'question' ? `Your ${tier === 'nugget' ? 'gems' : 'pages'} are in the Archive` : tier === 'nugget' ? 'No gems yet' : tier === 'question' ? 'No questions yet' : 'No pages yet'}>
           {tier === 'nugget' ? 'Keep one from your Inbox with P and it lands here, to come back to you.' : tier === 'question' ? 'For what you keep thinking about and cannot answer yet. Press H on a note in your Inbox to make it a question.' : 'Your own words on one idea. Start one with “New page”, or from one of your gems.'}
         </Empty>
       )}

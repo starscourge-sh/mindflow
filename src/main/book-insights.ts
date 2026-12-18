@@ -10,6 +10,7 @@ import { forInsights, isDecision, phrasesOf, sharedPhrase } from './insight-chec
 import { lineNotWorth, notWorth } from './worth'
 import { standsAlone } from './gem-worth'
 import { bookNamer } from './find-files'
+import { sinceFresh } from './counts'
 
 /** Pairs drawn for one Connect before the turn is given up. */
 const CONNECT_DRAWS = 8
@@ -88,9 +89,7 @@ export function bookInsights(db: DatabaseSync) {
    * The day of the last Start fresh: a Journal day written before it was put away with the rest of the book in spirit (a
    * day page has no Archive of its own), so the Feed brings back only days after it. No Start fresh: every day.
    */
-  const freshFrom = (): string => {
-    try { return ((db.prepare("select max(at) at from fresh_away").get() as { at: string | null } | undefined)?.at ?? '').slice(0, 10) } catch { return '' }
-  }
+  const freshFrom = (): string => sinceFresh(db, '0000-00-00')
   const pool = (withPrivate = false): Kept[] => {
     type Row = { type: Passage['type']; id: string; kind: string; title: string; body: string | null; made: string; who: string | null; visited: string | null; weight: number | null; archive: number; edited?: string | null; fields: string | null; private?: number; origin?: string | null }
     const kept = withPrivate ? '' : 'and private = 0'

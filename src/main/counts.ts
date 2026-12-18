@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
-import { dayjs, plural } from './dates.ts'
+import { dayKey, dayjs, plural } from './dates.ts'
 
 /**
  * The one place a span of the book is counted (work list 303, owner 1 Dec: "150 vs 19", "623 vs 45", the year page
@@ -17,6 +17,29 @@ import { dayjs, plural } from './dates.ts'
  * - people and sources: who a capture of the span quotes (`attribution`) and where it is from (`medium`), private ones
  *   never named: new (first named in the span), returning (named before it too), and the most quoted.
  */
+/**
+ * The moment of the last “Start fresh…” (start-fresh.ts keeps it as the setting `startFresh.at`), or '' when the book
+ * never started fresh. Start fresh promises every stat is gone, so nothing made or done before it counts anywhere: every
+ * count, insight and digest reads its span through `sinceFresh` (the owner, 18 Dec, after starting fresh: "ive just started
+ * afresh...?", with the Month still saying "48 notes", the Year "226 captures"). What was kept (the Inbox, Journal days)
+ * is still there to read and write; it only stops feeding the numbers.
+ */
+export const freshSince = (db: DatabaseSync): string => {
+  try {
+    const row = db.prepare("select value from settings where key = 'startFresh'").get() as { value: string } | undefined
+    const at = row ? (JSON.parse(row.value) as { at?: unknown } | null)?.at : null
+    return typeof at === 'string' ? at : ''
+  } catch {
+    return ''
+  }
+}
+/** A span's start, never before the fresh moment: an ISO time, or a day ('YYYY-MM-DD', floored to the fresh moment's day). */
+export const sinceFresh = (db: DatabaseSync, from: string): string => {
+  const fresh = freshSince(db)
+  const floor = fresh && from.length === 10 ? dayKey(fresh) : fresh
+  return floor > from ? floor : from
+}
+
 export type SpanName = 'today' | 'week' | 'month' | 'year'
 export type Named = { name: string; n: number; /** People and sources: the first time the span named them (the digest's timeline). */ first?: string }
 export type Counts = {
@@ -126,7 +149,10 @@ export const overCounted = (s = ''): string => `(case when ${s}over_state = 'cou
 export const NOTES_IN_BOOK = `select (select count(*) from captures where status not in ('discarded', 'promoted') and archived_at is null)
   + (select count(*) from nuggets where binned_at is null and archived_at is null and tier in ('nugget', 'article', 'question')) as n`
 
-export function countSpan(db: DatabaseSync, from: string, to: string): Counts {
+export function countSpan(db: DatabaseSync, asked: string, to: string): Counts {
+  // Nothing from before “Start fresh…” counts; `from` is still given back as asked, so the span keeps its own name.
+  const from = sinceFresh(db, asked)
+  const fresh = freshSince(db)
   const one = (sql: string, ...args: (string | number)[]): number => Number((db.prepare(sql).get(...args) as { n: number | null } | undefined)?.n ?? 0)
   const all = <T>(sql: string, ...args: (string | number)[]): T[] => db.prepare(sql).all(...args) as T[]
   const inSpan = 'captured_at >= ? and captured_at <= ? and archived_at is null'
@@ -145,16 +171,16 @@ export function countSpan(db: DatabaseSync, from: string, to: string): Counts {
     from review_log where reviewed_at >= ? and reviewed_at <= ?`).get(from, to) as { n: number; recalled: number; days: number }
   const focus = db.prepare(`select count(*) n, coalesce(sum(${sessionMs()}), 0) / 60000.0 minutes
     from sessions where ended_at is not null and abandoned_at is null and started_at >= ? and started_at <= ?`).get(from, to) as { n: number; minutes: number }
-  // People and sources: in the span, and before it, so new and returning can be told apart. Private ones never named.
-  const rows = (column: 'attribution' | 'medium', when: string): { name: string | null; at: string }[] =>
+  // People and sources: in the span, and before it (back to Start fresh), so new and returning can be told apart. Private ones never named.
+  const rows = (column: 'attribution' | 'medium', when: string, ...args: string[]): { name: string | null; at: string }[] =>
     // A link's medium is the website it came from, never a work you read or a person you met (the 3 Dec run on the
     // owner's book: Kino, Wikipedia and Layoffsandhires listed as "who you met").
-    all<{ name: string | null; at: string }>(`select ${column} as name, captured_at as at from captures where private = 0 and status != 'discarded' and archived_at is null${column === 'medium' ? " and kind != 'link'" : ''} and ${when}`, from, ...(when.includes('<=') ? [to] : []))
+    all<{ name: string | null; at: string }>(`select ${column} as name, captured_at as at from captures where private = 0 and status != 'discarded' and archived_at is null${column === 'medium' ? " and kind != 'link'" : ''} and ${when}`, ...args)
   const met = (column: 'attribution' | 'medium'): Counts['people'] => {
     const shape = column === 'medium' ? workOf : (name: string): string => name
-    const span = rows(column, 'captured_at >= ? and captured_at <= ?')
+    const span = rows(column, 'captured_at >= ? and captured_at <= ?', from, to)
     const now = named(span, shape)
-    const before = new Set([...named(rows(column, 'captured_at < ?'), shape).keys()].map((name) => name.toLowerCase()))
+    const before = new Set([...named(rows(column, 'captured_at < ? and captured_at >= ?', from, fresh), shape).keys()].map((name) => name.toLowerCase()))
     // When each was first named in the span, for the digest's timeline of who came.
     const first = new Map<string, string>()
     for (const row of span) {
@@ -170,7 +196,7 @@ export function countSpan(db: DatabaseSync, from: string, to: string): Counts {
     }
   }
   return {
-    from, to,
+    from: asked, to,
     captures: kinds.reduce((sum, row) => sum + row.n, 0),
     kinds, hours, went,
     inbox: one("select count(*) n from captures where status = 'open' and archived_at is null"),

@@ -430,6 +430,19 @@ export const running = (task: Spanning, day = dayKey()): boolean => {
   const span = spanOf(task)
   return !!span && span.first <= day && day <= span.last
 }
+/** The day a task is late after: a task over days, its last day; else its day; else its deadline's day; none, never late. */
+export const lateDay = (task: Spanning & Pick<Task, 'deadline'>): string | null =>
+  spanOf(task)?.last ?? (task.dueAt ? dayKey(task.dueAt) : task.deadline ? dayKey(task.deadline) : null)
+/**
+ * Late, the one rule every "late" and "Overdue" reads (the Calendar's "N late" and its days, Tasks' "Reschedule all…",
+ * Home's greeting, the Today sticky): open, its day gone, and not in Maybe. A task held there (`heldAt`, as Start fresh
+ * holds every open one in "From before") is quiet: after a fresh start the Calendar still said "23 late" of the old
+ * book's tasks (the owner, 18 Dec: "ive just started afresh...?").
+ */
+export const isLate = (task: Spanning & Pick<Task, 'deadline' | 'heldAt'>, today = dayKey()): boolean => {
+  const day = task.status === 'open' && !task.heldAt ? lateDay(task) : null
+  return !!day && day < today
+}
 /**
  * A task's days said one way wherever they show (its row before it starts, its menu's Date line, its page's Scheduled
  * picker, the strip's tip): "6 to 7 Dec", "30 Nov to 2 Dec" (the owner, 6 Dec: "something feels off here", where the

@@ -62,14 +62,16 @@ type Level = { mode: Mode; anchor: Dayjs }
 const mediaList = (): Promise<Media[]> => call<Media[]>('media:list')
 /**
  * The pictures days earned on the Calendar's Month (work list 261): a day wears the first picture the person kept that
- * day in a note (never a deck's, never one gone), and how many more; a day with none stays empty.
+ * day in a note (never a deck's, never one gone), and how many more; a day with none stays empty. Only a picture a note
+ * in sight still holds: Files keeps one held only by archived notes (or by none), with no note, and after a fresh start
+ * the old book's pictures still stood on 12 and 16 Dec (the owner, 18 Dec: "ive just started afresh...?").
  */
 function useDayPictures(): Map<string, DayPicture> {
   const all = useLive(mediaList, [] as Media[], [], ['capture', 'item'])
   return useMemo(() => {
     const by = new Map<string, DayPicture>()
     for (const one of [...all].sort((a, b) => a.at.localeCompare(b.at))) {
-      if (one.kind !== 'picture' || one.deck || one.gone || one.private || !one.at) continue
+      if (one.kind !== 'picture' || one.deck || one.gone || one.private || !one.at || !one.uses.length) continue
       const day = dayKey(dayjs(one.at))
       const was = by.get(day)
       by.set(day, was ? { ...was, more: was.more + 1 } : { src: one.src, more: 0, title: one.uses[0]?.title ?? '' })
@@ -194,10 +196,10 @@ const isTaskBar = (one: Shown): one is TaskShown => 'task' in one
  * step. Every move and stretch has an Undo, and ⌘Z.
  */
 export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type: string, id: string) => void }): React.JSX.Element {
-  const unheld = useLive(haligtree.tasks, [] as Task[])
-  // A fresh start's tasks keep their days here, as they keep their places in Tasks: on hold is never out of sight.
-  const held = useLive(() => call<Task[]>('tasks:held'), [] as Task[], [], undefined, 'tasks-held')
-  const tasks = useMemo(() => (held.length && !unloaded(unheld) ? [...unheld, ...held] : unheld), [unheld, held])
+  // The task list every page reads, which leaves out what is in Maybe: a task held there (as Start fresh holds the old
+  // book's) has no day here and is never late. Read in beside it, the old book's tasks stood on their days and the
+  // header said "23 late" after a fresh start (the owner, 18 Dec: "ive just started afresh...?").
+  const tasks = useLive(haligtree.tasks, [] as Task[])
   const taskNow = useTaskNow()
   // The time on tasks, for the Unscheduled rows' small line, as Tasks shows it (task-time.tsx).
   const taskTime = useTaskTime()
@@ -213,7 +215,8 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   // sure what im looking at and why it took me to inbox").
   const [marked, setMarkedRaw] = useState(() => stored('vigil.calendar.captures', 'off', ['on', 'off'] as const) === 'on')
   const setMarked = (on: boolean): void => (chime('tap'), store('vigil.calendar.captures', on ? 'on' : 'off'), setMarkedRaw(on))
-  const captures = useCaptures(true)
+  // Archived ones left out: a note put away (as Start fresh puts the old book's away) has no minute on these days.
+  const captures = useCaptures()
   // A focus is a day only when it is written as one ("2026-12-14"): a loose read takes "task:5" for May 2001, and an
   // event's or a task's focus once opened the Calendar on January 1900 (the owner, 14 Dec: "wtf").
   const focusDay = focus && /^\d{4}-\d{2}-\d{2}/.test(focus) && dayjs(focus).isValid() ? dayjs(focus).startOf('day') : null
@@ -508,7 +511,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   const goalsOn = useMemo(() => goalDays(goalItems), [goalItems])
   // Drawn once every read it is made of has answered: drawn before, the calendars' list comes in above the
   // unscheduled tasks and pushes them down, and the late count and the blocks fill in a beat apart.
-  const ready = !unloaded(tasks) && !unloaded(held) && !unloaded(captures) && !unloaded(own) && layers.ready
+  const ready = !unloaded(tasks) && !unloaded(captures) && !unloaded(own) && layers.ready
   const { provide, style: readsStyle } = useReadsIn(!ready)
   // Sent to one event (a note's "From the event"): its day, and it open in the panel.
   useEffect(() => {
@@ -791,9 +794,8 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   // One hover light that glides down the Unscheduled list, as on Today.
   const looseBox = useRef<HTMLUListElement>(null)
   const looseHover = useFluidHover(looseBox, { items: '[data-cal-loose]' })
-  // As Tasks lists them (lib/tasks.ts standsIn): a light subtask only under its task, none under a task done or dropped;
-  // Maybe's held ones stay in sight here, as above.
-  const stands = standsIn(tasks, { held: true })
+  // As Tasks lists them (lib/tasks.ts standsIn): a light subtask only under its task, none under a task done or dropped.
+  const stands = standsIn(tasks)
   const unscheduled = tasks.filter((task) => task.status === 'open' && stands(task) && !task.dueAt && !task.deadline)
   // A long Unscheduled list shows its first few, and the rest a click away: twenty cut-short titles are tiring to read.
   // Eight, then a hundred more a press: a backlog of 1,500 never draws at once.
@@ -841,7 +843,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   const leftPanel = (): void => ((sidePinned.current = !side), setSide(!side))
   // Brought out by keys (↵ or Space on its button): the panel takes the keys once it is out (SlideSide).
   const sideByKeys = useRef(false)
-  const lateMenu = <LateMenu tasks={tasks} pill className="shrink-0" onTask={(task) => (setAnchor(dayjs(task.dueAt).startOf('day')), openTask(task.id))} />
+  const lateMenu = <LateMenu tasks={tasks} pill className="shrink-0" onTask={(task) => (setAnchor(dayjs(task.dueAt ?? task.deadline).startOf('day')), openTask(task.id))} />
   // The left panel as a line of ⋯, for a bar with no room for its button.
   const panelLines = (
     <>
@@ -1642,8 +1644,8 @@ function Grid({ days, wide, startTop, tasks, taskBars, marks, study, goals, onHe
         {days.map((day) => {
           const key = dayKey(day)
           return (
-            <RowMenu key={key} items={() => lateItems(late.filter((task) => dayKey(task.dueAt!) === key))}>
-            <button type="button" data-cal-head={key} data-cal-today={key === todayKey || undefined} data-cal-late={late.some((task) => dayKey(task.dueAt!) === key) || undefined} onClick={() => (chime('open'), onHead(day))} aria-label={`Open ${day.format('dddd D MMMM')}`}
+            <RowMenu key={key} items={() => lateItems(late.filter((task) => dayKey(task.dueAt ?? task.deadline!) === key))}>
+            <button type="button" data-cal-head={key} data-cal-today={key === todayKey || undefined} data-cal-late={late.some((task) => dayKey(task.dueAt ?? task.deadline!) === key) || undefined} onClick={() => (chime('open'), onHead(day))} aria-label={`Open ${day.format('dddd D MMMM')}`}
               className={`@container/head-day flex h-11 min-w-0 items-center gap-1.5 overflow-hidden border-l border-border/60 px-1 text-body @[4.5rem]/head-day:px-2.5 transition-colors duration-150 hover:bg-accent/60 motion-reduce:transition-none ${days.length === 1 ? 'justify-center' : ''} ${weekend(day) ? MUTED_DAY : ''}`}>
               {/* A narrow column keeps the date whole and says the day in two letters; narrower still, the date alone. */}
               <span className="hidden shrink-0 text-muted-foreground @[4.25rem]/head-day:inline"><span className="@[5.5rem]/head-day:hidden">{day.format('dd')}</span><span className="hidden @[5.5rem]/head-day:inline">{day.format('ddd')}</span></span>

@@ -647,11 +647,12 @@ try {
     await tab('Month'); await wait(1500)
     // Each week's summary rests as a dot under its number, its words in the number's tip (the owner, 15 Dec: "need a better
     // more apple/dia like to display the week summary, this is a bit too much", a sentence run across every week).
-    const marks = () => h.evaluate(() => [...document.querySelectorAll('[data-cal-level] [data-week-number][data-week-said]')].map((one) => ({ monday: one.getAttribute('data-week-number'), kept: one.getAttribute('data-week-said') === 'kept' })))
+    const marks = () => h.evaluate(() => [...document.querySelectorAll('[data-cal-level] [data-week-number][data-week-said]')].map((one) => ({ monday: one.getAttribute('data-week-number'), kept: one.getAttribute('data-week-said') === 'kept', shown: (() => { const r = one.getBoundingClientRect(); const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.height > 0 && !!at && one.contains(at) })() })))
     for (let i = 0; i < 20 && !(await marks()).some((one) => !one.kept); i++) await wait(300)
     const all = await marks()
     const mine = all.find((one) => one.monday === monday)
-    const read = all.find((one) => !one.kept)
+    // A week in sight: the grid lays the month's neighbours out of view too, and a number out of view shows no tip.
+    const read = all.find((one) => !one.kept && one.shown)
     const tipOf = async (at) => {
       const number = h.locator(`[data-cal-level] [data-week-number="${at}"]`).first()
       const n = (await number.innerText()).trim()
@@ -734,7 +735,9 @@ try {
     }
     await wait(1200)
     const left = await drawn()
-    await h.locator('[data-cal-today]').first().click(); await wait(1500)
+    // “Today” is pressed when it can be: ⌃W now closes the split with its tab, and the month left is this one, its “Today” at rest.
+    const todayButton = h.locator('[data-cal-today]').first()
+    if (await todayButton.isEnabled().catch(() => false)) { await todayButton.click(); await wait(1500) }
     const today = await drawn()
     check('Calendar › Month, the side closed: the one left draws its weeks, and again after “Today”',
       left.length === 1 && left[0].run && left[0].days >= 28 && today.length === 1 && today[0].days >= 28, JSON.stringify({ left, today }))
@@ -1077,7 +1080,7 @@ try {
     })
     check('Journal › Day: the page wheeled away with the "/" menu open, its preview card never stands alone in the window', !alone.peek || alone.menu, JSON.stringify(alone))
     for (let i = 0; i < 4; i++) { await h.mouse.wheel(0, -500); await wait(150) }
-    await h.keyboard.press('Escape'); await wait(300)
+    await h.keyboard.press('Escape'); await wait(300); await h.keyboard.press('Backspace'); await wait(200)
     await dayBox.scrollIntoViewIfNeeded(); await dayBox.click({ position: { x: 20, y: 20 } }).catch(() => {})
     await h.keyboard.press('Meta+ArrowDown'); await h.keyboard.press('Enter')
     await h.keyboard.type('### hey jude'); await wait(300)
