@@ -297,6 +297,8 @@ export function RowMenu({ items, writes, list = false, onOpenChange, children }:
   // opened (a new note, a board's first card, a name to type) asked for the caret while the menu still held it, so the
   // menu kept it, then gave it to the row as it closed. The edit lines run at once: they say where the keys go.
   const pending = useRef<(() => void) | null>(null)
+  // What had the keys as the menu opened: where they go back to.
+  const before = useRef<Element | null>(null)
   const now = useRef(new WeakSet<() => void>())
   const later = (go: () => void): void => void (now.current.has(go) ? go() : (pending.current = go))
   // The lines last built: kept while the menu fades out, and read by its keys while it is open.
@@ -329,6 +331,7 @@ export function RowMenu({ items, writes, list = false, onOpenChange, children }:
         // A row stays filled while its menu is open; anything taller (a deck's stack, a card, a tile) is ringed
         // instead (main.css), as Finder rings an icon: a fill behind a card read as the page dimming.
         event.currentTarget.toggleAttribute('data-menu-tall', event.currentTarget.getBoundingClientRect().height > 56)
+        before.current = document.activeElement
         const shows = (field: HTMLElement | null): boolean => own(field).some((item) => item && item !== 'separator')
         if (!writes) {
           // Lines made as it opens, and none of them to show: no empty menu.
@@ -353,6 +356,15 @@ export function RowMenu({ items, writes, list = false, onOpenChange, children }:
           const go = pending.current
           pending.current = null
           if (go) queueMicrotask(go)
+          // Handed back as a click hands them, never as keys do: the row put back under a visible focus read as one reached
+          // by ↓ (reads-in.tsx `useFocusWhenShown`), which keeps its keys, so the note or board the line opened never took
+          // the caret (one-note, 18 Dec). The row still has the keys for ↓ and the next press.
+          if (go && !writes) {
+            event.preventDefault()
+            const back = before.current
+            if (back instanceof HTMLElement && back.isConnected) back.focus({ preventScroll: true, focusVisible: false } as FocusOptions)
+            return
+          }
           const then = go ? 'stay' : after.current
           if (writes && writing && then !== 'stay') {
             event.preventDefault()

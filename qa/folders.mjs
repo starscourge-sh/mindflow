@@ -467,6 +467,15 @@ try {
   // The same from its right-click menu, where a first-timer looks for it: "+" shows only under the pointer (the owner,
   // 14 Dec: "so i cant create a new page from here?").
   const hadNotes = Object.entries(await c.v('folders:of', 'captures')).filter(([, folder]) => folder === thesis.id).map(([id]) => id)
+  // Diagnostic, not a check (18 Dec, rounds 15 and 16: the keys ended on the folder's row): every move of the keys from
+  // the menu's line to a second after, with whether it shows as reached by keys and where it was moved from.
+  const watchKeys = () => h.evaluate(() => {
+    const t0 = performance.now(); const moves = (window.__keys = [])
+    const on = (event) => { if (performance.now() - t0 > 2500) return document.removeEventListener('focusin', on, true); moves.push({ ms: Math.round(performance.now() - t0), to: event.target?.outerHTML?.slice(0, 70), visible: event.target?.matches?.(':focus-visible'), from: new Error().stack.split('\n').slice(2, 7).map((one) => one.trim().slice(0, 90)) }) }
+    document.addEventListener('focusin', on, true)
+  })
+  const keysMoved = async (what) => console.log(`keys after ${what}:`, JSON.stringify(await h.evaluate(() => window.__keys ?? [])))
+  await watchKeys()
   await menu(fRow, 'New note inside')
   check('its menu’s “New note inside” makes a page inside it too', await until(async () => Object.values(await c.v('folders:of', 'captures')).filter((one) => one === thesis.id).length === before2 + 2))
   await wait(600)
@@ -477,6 +486,7 @@ try {
     const keys = await h.evaluate(() => { const at = document.activeElement; return { editable: !!at && (at.isContentEditable || at.matches('input, textarea')), aside: !!at?.closest('aside'), at: at?.outerHTML.slice(0, 80) } })
     await h.keyboard.type('Typed straight in', { delay: 20 }); await wait(1500)
     const got = made ? await h.evaluate((one) => window.api.captures.get(one), made) : null
+    await keysMoved('“New note inside”')
     check('…the caret in the new note: the words typed next are in it', keys.editable && !keys.aside && JSON.stringify(got ?? {}).includes('Typed straight in'), JSON.stringify({ made, keys, label: got?.label }))
   }
   // An everyday user wants a board, not a page then a switch (the owner, 18 Dec: "create a kanban note directly"):
@@ -484,9 +494,11 @@ try {
   // typed lands there, the row in the tree wears the board's sign, and ⌥⌘B back to a page gives the page sign back.
   const inThesis = async () => Object.entries(await c.v('folders:of', 'captures')).filter(([, folder]) => folder === thesis.id).map(([id]) => id)
   const hadPages = await inThesis()
+  await watchKeys()
   await menu(fRow, 'New board inside')
   const boardId = await until(async () => (await inThesis()).find((id) => !hadPages.includes(id)))
   check('“New board inside” makes a note inside it', !!boardId)
+  await wait(800); await keysMoved('“New board inside”')
   check('it opens as a board, three columns, the caret in a new card under “To do”', await until(() => h.evaluate(() => {
     const lanes = [...document.querySelectorAll('[data-board] [data-lane-name]')].map((one) => one.textContent.trim())
     const typing = document.activeElement?.closest('[data-add-card-line]')
@@ -779,7 +791,8 @@ try {
   }
   // The folder's "Copy link": a link to its page, as a note's Copy link makes one.
   await menu(h.locator(`[data-side-folder="${thesis.id}"]`), 'Copy link')
-  const link = await copiedText(c.electron)
+  // A menu's line runs once the menu has faded out (row-menu.tsx): asked again until the copy is there.
+  const link = await until(async () => { const got = await copiedText(c.electron); return (got ?? '').includes(`folder:${thesis.id}`) ? got : null }) ?? await copiedText(c.electron)
   check('"Copy link" copies a link to the folder', (link ?? '').includes(`folder:${thesis.id}`), (link ?? '').slice(0, 80))
   // "Move to…": the one folder picker, the folder put inside the one picked; ⌘Z takes it back out.
   await menu(h.locator(`[data-side-folder="${reading.id}"]`), 'Move to…')
