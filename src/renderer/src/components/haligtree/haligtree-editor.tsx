@@ -2245,7 +2245,11 @@ function Surface({
       const block = editor.view.nodeDOM(at)
       if (!(block instanceof HTMLElement)) return
       const box = block.getBoundingClientRect()
-      if (event.clientX < box.left && event.clientY >= box.top && event.clientY <= box.bottom) {
+      // Level with the block's own lines, not a list item nested in it: an item's box holds its nested items, and
+      // going down beside them the grip stayed by the parent, 14px above the nested line the pointer was on
+      // (break-pointer, 18 Dec). There the pointer is told, and the nested item takes the grip.
+      const level = (one: Element): boolean => { const r = one.getBoundingClientRect(); return event.clientY >= r.top && event.clientY <= r.bottom }
+      if (event.clientX < box.left && level(block) && ![...block.querySelectorAll("li")].some(level)) {
         event.stopPropagation()
       }
     }
