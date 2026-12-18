@@ -1459,7 +1459,10 @@ try {
     await c.go('articles'); await wait(800)
     // A folder made last stands past the sidebar's first dozen (the sandbox's dozen and those made above): "Show all" first.
     if (!(await h.locator(`[data-side-folder="${kind}"]`).count()) && (await h.locator('aside [data-folders-more]').count())) (await h.locator('aside [data-folders-more]').first().click(), await wait(500))
-    await h.locator(`[data-side-folder="${kind}"]`).first().click(); await wait(1200)
+    // Its row as the sidebar draws it now: the tree's (`data-side-folder`) or, Writing as its List as the steps above left
+    // it, the List's (`data-folder-open`), last in a list taller than the sidebar, so brought into view as a person scrolls.
+    const kindRow = h.locator(`aside [data-side-folder="${kind}"], aside [data-folder-open="${kind}"]`).first()
+    await kindRow.scrollIntoViewIfNeeded(); await kindRow.click(); await wait(1200)
     const row = (id) => h.locator(`[data-page="folders"] button[data-row][data-id="${id}"]`)
     check('both stand on the folder\'s page', (await row(written).count()) === 1 && (await row(caught).count()) === 1)
     const pick = async (id, line) => {
