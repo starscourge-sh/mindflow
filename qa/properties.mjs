@@ -35,13 +35,38 @@ process.env.HALIGTREE_QA_WIKI = `http://127.0.0.1:${lookups.address().port}/wiki
 
 const { check, done } = checks()
 const s = await sandbox({ width: 1200, height: 820 })
-const { h, send, go, v, errors } = s
+const { h, send, go, errors } = s
+// Caught as a person catches a thought: quick capture, its lines typed, its kind picked by ⌃L and its number when asked
+// (4 is Term), ⌘↵; then the new note's id read from the book to open it, as a click on its row would.
+const BOX_ED = '.tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain)'
+const catchIt = async (lines, kind) => {
+  await s.boxUp()
+  await s.page.waitForSelector(BOX_ED, { state: 'visible', timeout: 8000 })
+  await s.page.click(BOX_ED)
+  for (const [at, line] of lines.entries()) {
+    if (at) await s.page.keyboard.press('Enter')
+    await s.page.keyboard.type(line, { delay: 20 })
+  }
+  await s.page.waitForTimeout(300)
+  if (kind) {
+    await s.page.keyboard.press('Control+l')
+    await s.page.waitForTimeout(400)
+    await s.page.keyboard.press(kind)
+    await s.page.waitForTimeout(300)
+  }
+  await s.page.keyboard.press('Meta+Enter')
+  await s.page.waitForTimeout(1200)
+  await s.boxAway()
+  await s.mainUp()
+  return h.evaluate((first) => window.api.captures.list().then((all) => all.find((one) => (one.label ?? '').replace(/\s*#\S+/g, '').trim() === first)?.id ?? null), lines[0].replace(/\s*#\S+/g, '').trim())
+}
 const shot = (name) => process.env.SHOTS && h.screenshot({ path: `${process.env.SHOTS}/${name}.png` }).catch(() => {})
 const strip = '[data-property-strip]'
 try {
-  const made = await h.evaluate(() => window.api.captures.create({ kind: 'note', body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'The Dispossessed' }] }, { type: 'paragraph', content: [{ type: 'text', text: 'An ambiguous utopia #book' }] }] } }))
   // The sandbox lays its examples down first: a list still filling remounts the open note.
   for (let i = 0; i < 60 && (await h.evaluate(() => document.body.innerText.includes('Setting out the examples'))); i++) await h.waitForTimeout(500)
+  const made = await catchIt(['The Dispossessed', 'An ambiguous utopia #book'])
+  check('0. a note caught in quick capture is in the book', !!made)
   await go('captures')
   await send('capture', made)
   await h.waitForTimeout(1500)
@@ -125,7 +150,7 @@ try {
   check('4. a property can be given to every note of a tag', !!offer)
   if (offer) await offer.click()
   await h.waitForTimeout(700)
-  const other = await h.evaluate(() => window.api.captures.create({ kind: 'note', body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Left Hand of Darkness #book' }] }] } }))
+  const other = await catchIt(['Left Hand of Darkness #book'])
   await send('capture', other)
   await h.waitForTimeout(1500)
   const second = await h.evaluate((sel) => document.querySelector(sel)?.textContent ?? '', strip)
@@ -139,8 +164,12 @@ try {
   check('5. ⌘K: author:tolkien finds nothing', none.length === 0, none.map((one) => one.label).join(' | '))
 
   // 6. A question page has the strip too, and a Name:: value line there is a property.
-  const question = await v('question:new', 'Why do tides lag behind the moon?')
-  await send('question', question)
+  // Asked as a person asks one: Questions' “New question”, the question typed, ↵; its page opens.
+  await go('questions')
+  await h.locator('[data-new-writing="question"]:visible').first().click()
+  await h.waitForTimeout(700)
+  await h.keyboard.type('Why do tides lag behind the moon?', { delay: 12 })
+  await h.keyboard.press('Enter')
   await h.waitForTimeout(1800)
   const onQuestion = await h.$(strip)
   check('6. a question page has the strip under its title', !!onQuestion)
@@ -209,7 +238,8 @@ try {
   await shot('7-put-away')
   // A term of two words the dictionary cannot answer (the owner's own "Ebbinghaus bug"): its Wikipedia article's first
   // lines are offered instead, labelled Wikipedia, and “Use it” keeps them the same way.
-  const bug = await h.evaluate(() => window.api.captures.create({ kind: 'word', body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Ebbinghaus bug' }] }] } }))
+  const bug = await catchIt(['Ebbinghaus bug'], '4')
+  check('7. “Ebbinghaus bug” caught in quick capture as a Term', !!bug && (await h.evaluate((id) => window.api.captures.get(id), bug))?.kind === 'word', String(bug))
   const fromWiki = await offerFor(bug)
   check('7. a two-word term gets the first lines of its Wikipedia article, labelled Wikipedia', /forgets on schedule/.test(fromWiki?.offer ?? '') && fromWiki?.from === 'Wikipedia', JSON.stringify(fromWiki))
   await h.evaluate(() => [...document.querySelectorAll('[data-meaning-use]')].find((one) => one.offsetParent !== null)?.click())
