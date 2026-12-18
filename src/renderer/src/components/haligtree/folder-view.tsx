@@ -11,7 +11,9 @@ import { folderProjectItem, useProjects } from '@/lib/projects'
 import { FolderGems, FolderGemsOffer, useGemsOfferItem } from './folder-gems'
 import { CoverBlur, CoverDrag, CoverMenu, useCoverY } from './scenery'
 import { Act, Empty, Grows, Island, Page, Tip } from './ui'
-import { FolderCue, ItemsView, itemEntry } from './items-view'
+import { FolderCue, ItemsView } from './items-view'
+import { fromCapture, keptEntry, type Kept } from './inside-folders'
+import { useCaptures } from '../capture-list'
 import { NoteList, type Entry } from './note-list'
 import { CapturesView } from './captures-view'
 import { TabChips } from './tab-chips'
@@ -21,7 +23,7 @@ import { cn } from '@/lib/cn'
 import { useFullMenu } from './side-menu'
 import { chime } from '@/lib/sound'
 import { haligtree, unloaded, useLive, type Item } from '@/lib/haligtree'
-import { folders, gatherItem, writeFrom, pathOf, useFolderOf, useFolders, type Folder, type FolderItem, type FolderKind, type Side } from '@/lib/folders'
+import { folders, gatherItem, writeFrom, pathOf, useCaptureFolderOf, useFolderOf, useFolders, type Folder, type FolderItem, type FolderKind, type Side } from '@/lib/folders'
 import { FolderRows, TOP_DROP, folderDrop, newFolderHere, pageOf } from './side-folder-section'
 import { calendarInk, events, useCalendars } from '@/lib/events'
 import { clock } from '@/lib/clock'
@@ -30,13 +32,12 @@ import { dayjs, num } from '../../../../main/dates'
 
 /**
  * Writing, one place for what you write and keep, as Apple Notes and Finder have it: at its top level (`focus` empty)
- * the folders first, then the pages and gems in no folder, loose; a folder opens to its own page with the same look,
- * the folders inside it first. Recent (its ribbon icon or row) is every page and gem, newest first. A folder shows only
- * what is inside it (folders isolate). What is archived stays in its folder, under "Show archived (N)".
+ * the folders first, then the notes in no folder, loose; a folder opens to its own page with the same look, the folders
+ * inside it first. Every note is one kind (18 Dec): a note kept here is a note of the Inbox's, drawn by the Inbox's own
+ * row. Recent (its ribbon icon or row) is every note and gem, newest first. A folder shows only what is inside it
+ * (folders isolate). What is archived stays in its folder, under "Show archived (N)".
  */
-export function FoldersView({ focus, note, tab, onTab, onOpen, onPlace, group, onGroup, sideTree, onGems }: { focus?: string; /** The page open beside the folder's list (the step's focus, as Writing keeps it). */ note?: string; tab?: string; onTab: (tab: string) => void; /** With `folder`: opened in that folder's page (a subfolder's own row unfolded here). */ onOpen: (type: string, id: string, folder?: string) => void; onPlace: (id: string | null) => void
-  /** At the top level: one of Writing's groups opened from the sidebar (⌘G's groups, not folders), and the way back out. */
-  group?: string; onGroup?: (id: string | null, reveal?: boolean) => void
+export function FoldersView({ focus, note, tab, onTab, onOpen, onPlace, sideTree, onGems }: { focus?: string; /** The note open beside the folder's list (the step's focus, as Writing keeps it). */ note?: string; tab?: string; onTab: (tab: string) => void; /** With `folder`: opened in that folder's page (a subfolder's own row unfolded here). */ onOpen: (type: string, id: string, folder?: string) => void; onPlace: (id: string | null) => void
   /** The sidebar beside the page shows Writing's folders as a tree: Writing's top level draws no folder rows then. A
    *  folder's own page always shows the folders inside it (the owner, 16 Dec: "if a folder has folders, i should see
    *  them in their page"; they were left to the sidebar's tree alone). Writing's top level lists every page and gem, newest-edited first, each naming its folder; a folder's page lists only its own notes. */
@@ -45,21 +46,20 @@ export function FoldersView({ focus, note, tab, onTab, onOpen, onPlace, group, o
   onGems?: () => void }): React.JSX.Element {
   const all = useFolders()
   const top = !focus || focus === 'all' || focus === 'unfiled'
-  return <OneFolder key={top ? TOP : focus} id={top ? TOP : focus} note={note} all={all} tab={tab} onTab={onTab} onOpen={onOpen} onPlace={onPlace} onGems={onGems} group={top ? group : undefined} onGroup={top ? onGroup : undefined} onlyLoose={sideTree && top} beside={sideTree} />
+  return <OneFolder key={top ? TOP : focus} id={top ? TOP : focus} note={note} all={all} tab={tab} onTab={onTab} onOpen={onOpen} onPlace={onPlace} onGems={onGems} onlyLoose={sideTree && top} beside={sideTree} />
 }
 
 /** Writing's top level: what is in no folder (folders.ts `folderItems`), never a folder of its own. */
 const TOP = 'unfiled'
 
 /** A folder's kinds, writing first (order-implies-purpose): each drawn by the list that kind has everywhere else. Tasks stay in Tasks. */
-type KindTab = 'pages' | 'gems' | 'questions' | 'notes' | 'recent'
+type KindTab = 'gems' | 'questions' | 'notes' | 'recent'
 const KIND_TABS: { id: KindTab; label: string; types: FolderKind[] }[] = [
-  { id: 'pages', label: 'Pages', types: ['article'] },
   { id: 'notes', label: 'Notes', types: ['capture'] },
   { id: 'gems', label: 'Gems', types: ['nugget'] },
   { id: 'questions', label: 'Questions', types: ['question'] }
 ]
-/** The tab of a folder's page that holds a kind of thing ('article' is under Pages): for opening one there. */
+/** The tab of a folder's page that holds a kind of thing (a note is under Notes): for opening one there. */
 export const tabOfKind = (type: string): KindTab | undefined => KIND_TABS.find((kind) => kind.types.includes(type as FolderKind))?.id
 
 /**
@@ -69,7 +69,7 @@ export const tabOfKind = (type: string): KindTab | undefined => KIND_TABS.find((
  * where the folder is, its one fact and the folders inside it. Never a list of its own (the user, 19 Nov: "what a
  * downgrade", beside Writing).
  */
-function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, onGems, group, onGroup, onlyLoose, beside }: { id: string; note?: string; all: Folder[]; tab?: string; onTab: (tab: string) => void; onOpen: (type: string, id: string, folder?: string) => void; onPlace: (id: string | null) => void; onGems?: () => void; group?: string; onGroup?: (id: string | null, reveal?: boolean) => void; onlyLoose?: boolean; /** The sidebar's tree is beside the page: a note opened here has the page to itself, no list of the same notes beside it. */ beside?: boolean }): React.JSX.Element {
+function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, onGems, onlyLoose, beside }: { id: string; note?: string; all: Folder[]; tab?: string; onTab: (tab: string) => void; onOpen: (type: string, id: string, folder?: string) => void; onPlace: (id: string | null) => void; onGems?: () => void; onlyLoose?: boolean; /** The sidebar's tree is beside the page: a note opened here has the page to itself, no list of the same notes beside it. */ beside?: boolean }): React.JSX.Element {
   const items = useLive(() => folders.items(id), null as FolderItem[] | null, [id], undefined, `folders:items:${id}`)
   // "Add words" asked for from the head's actions: the words' editor opens under the path, the caret in it.
   const [writing, setWriting] = useState(false)
@@ -105,7 +105,7 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, onGems, group, 
   // "Edited": newest edited first. "Recent" is the Recent page's word for what was opened lately and "Newest" quick
   // capture's for what was made lately, one meaning a word (13 Dec).
   const recentTab = { id: 'recent' as const, label: 'Edited', types: [] as FolderKind[], n: undefined }
-  const tabs = [...(islands.length ? islands : counted.filter((one) => one.id === 'pages')), ...(top ? [recentTab] : [])]
+  const tabs = [...(islands.length ? islands : counted.filter((one) => one.id === 'notes')), ...(top ? [recentTab] : [])]
   // The note open beside it says which kind is on show, when no tab was asked for: a gem opened here is among the gems.
   const noteKind = tabOfKind(shown.find((one) => one.id === note)?.type ?? '')
   const on = (tabs.find((one) => one.id === tab) ?? tabs.find((one) => one.id === noteKind) ?? tabs[0]).id
@@ -116,8 +116,8 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, onGems, group, 
     <div data-list-tabs data-folder-kinds="" className="flex shrink-0" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink))' }}>
       {/* At Writing's top level the tabs hold only what is in no folder (folders.ts, 'unfiled'), while the sidebar's
           "Gems 122" counts them all: "Gems 115" beside it read as a wrong number (3 Dec). So the tab carries no count:
-          it is the plain "Pages" or "Gems" (the owner, 3 Dec, of "Unfiled pages": "wtf is this?"), the count is the
-          line's ("11 pages, 7 folders"), and its tip says it holds what is in no folder. */}
+          it is the plain "Notes" or "Gems" (the owner, 3 Dec, of "Unfiled pages": "wtf is this?"), the count is the
+          line's ("11 notes, 7 folders"), and its tip says it holds what is in no folder. */}
       <TabChips name="folder-kinds" tabs={tabs.map((one) => ({ value: one.id, label: one.label, count: top ? undefined : one.n, ...(top && one.n !== undefined ? { tip: `${num(one.n)} in no folder; the sidebar counts those inside folders too` } : {}) }))} value={on} onChange={(next) => onTab(next)} />
     </div>
   ) : undefined
@@ -170,7 +170,7 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, onGems, group, 
       {/* The lines it offered, opened with "See them" (folder-gems.tsx). */}
       {folder && <FolderGems key={folder.id} folder={folder} open={gemsOpen} onClose={() => setGemsOpen(false)} />}
       {/* Empty: one line saying how something gets in. "Nothing in it yet" over an empty page said what the page shows. */}
-      {!top && items && !shown.length && !inside.length && !decks.length && <p data-folder-fact="" className="mt-4 text-control text-muted-foreground">Drag {side === 'gems' ? 'a gem' : 'a page or note'} onto {name} in the sidebar, or choose “Keep in folder…” on it.</p>}
+      {!top && items && !shown.length && !inside.length && !decks.length && <p data-folder-fact="" className="mt-4 text-control text-muted-foreground">Drag {side === 'gems' ? 'a gem' : 'a note'} onto {name} in the sidebar, or choose “Keep in folder…” on it.</p>}
       {/* Anki decks imported into this folder: each deck and its cards, opening Review, where decks are studied. */}
       {decks.length > 0 && (
         <Island title={`Anki decks · ${num(decks.reduce((all, one) => all + one.cards, 0))} cards`}>
@@ -222,7 +222,7 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, onGems, group, 
   // "too busy"); the path's line keeps the gem offer and "New folder".
   const project = folder ? folderProjectItem(folder, projects, (one) => onOpen('project', one)) : null
   const menu = folder && <>
-    <Act group="folder" icon={PenLine} label="Write from this folder" tip="A new page with what this folder keeps beside it to quote from" onSelect={() => void writeFrom(folder)} />
+    <Act group="folder" icon={PenLine} label="Write from this folder" tip="A new note with what this folder keeps beside it to quote from" onSelect={() => void writeFrom(folder)} />
     {project && <Act group="folder" icon={ListTodo} label={project.label} tip={project.hint} onSelect={project.run} />}
     {/* Also here, not only as the quiet button seen while the folder's name is pointed at (the owner, 6 Dec, looking in
         this menu: "wherent there a feature to give a folder a notion style banner?"). */}
@@ -233,9 +233,11 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, onGems, group, 
   // Edited is every page and gem by date, wherever kept: no folder's head ("Writing", "New folder") over it, which
   // belongs to Pages' folders (the owner, 16 Dec).
   if (on === 'recent') return <RecentList key="recent" lead={kinds} onOpen={onOpen} />
-  if (on === 'notes') return <CapturesView key={`${id}:notes`} title={name} keep={(one) => ofCaptures[one.id] === id && one.status !== 'discarded'} focus={note} lead={kinds} said={said} onOpen={onOpen} nested={!top} menu={menu} beside={!!beside} />
-  return <ItemsView key={`${id}:${on}`} tier={on === 'gems' ? 'nugget' : 'article'} only={on === 'questions' ? 'questions' : undefined} inFolder={box} focus={note} lead={kinds} said={head} under={rows} onOpen={onOpen} menu={menu}
-    folder={top && on === 'pages' ? group : undefined} onFolder={top && on === 'pages' ? onGroup : undefined} />
+  // Its notes: the Inbox's own list, rows and menus, holding what this folder keeps; at Writing's top, every note kept
+  // (filed) in no folder. A note in the Inbox is in no folder, and never here until it is kept.
+  if (on === 'notes') return <CapturesView key={`${id}:notes`} title={name} keep={top ? (one) => one.status === 'filed' && !ofCaptures[one.id] : (one) => ofCaptures[one.id] === id && one.status !== 'discarded'}
+    focus={note} lead={kinds} said={said} onOpen={onOpen} nested={!top} menu={menu} beside={!!beside} newNote={() => void haligtree.newPage(top ? null : id).then((made) => (chime('promote'), onOpen('capture', made, top ? undefined : id)))} />
+  return <ItemsView key={`${id}:${on}`} tier={on === 'gems' ? 'nugget' : 'question'} inFolder={box} focus={note} lead={kinds} said={head} under={rows} onOpen={onOpen} menu={menu} />
 }
 
 /** Recent's parts, newest first: what is said over each. */
@@ -247,31 +249,33 @@ const recentPart = (at: string): string => {
   if (!day.isBefore(today.subtract(6, 'day'))) return 'This week'
   return 'Earlier'
 }
-const touched = (one: Item): string => one.updatedAt ?? one.createdAt
+const touched = (one: Kept): string => one.updatedAt ?? one.createdAt
 
 /**
- * Writing's Recent: every page and gem, wherever it is kept, newest first, under Today, Yesterday, This week and
- * Earlier. Drawn by the list Pages and Gems are drawn by (note-list.tsx `NoteList`, items-view.tsx `itemEntry`): the
- * same thumbnail, height and meta line, its folder first on that line. ↑↓ (j/k) step, ↵ opens.
+ * Writing's Recent: every note kept in Writing and every gem, wherever it is kept, newest first, under Today, Yesterday,
+ * This week and Earlier. Each drawn by its own list's row (inside-folders.tsx `keptEntry`: a note as the Inbox draws it,
+ * a gem as Gems does): the same thumbnail, height and meta line, its folder first on that line. ↑↓ (j/k) step, ↵ opens.
  */
 function RecentList({ lead, onOpen }: { lead?: React.ReactNode; onOpen: (type: string, id: string, folder?: string) => void }): React.JSX.Element {
-  const pages = useLive(() => haligtree.items('article'), [] as Item[], [], ['item'], 'recent:article')
+  const notes = useCaptures()
   const gems = useLive(() => haligtree.items('nugget'), [] as Item[], [], ['item'], 'recent:nugget')
   const all = useFolders()
-  const folderOf = useFolderOf()
+  const ofItems = useFolderOf()
+  const ofCaptures = useCaptureFolderOf()
+  const folderOf = useMemo(() => ({ ...ofItems, ...ofCaptures }), [ofItems, ofCaptures])
   const byId = useMemo(() => new Map(all.map((one) => [one.id, one])), [all])
   const [cursor, setCursor] = useState(-1)
   const fullMenu = useFullMenu()
   const menuNow = useRef(fullMenu)
   menuNow.current = fullMenu
-  const loading = unloaded(pages) || unloaded(gems)
-  const recent = useMemo(() => (loading ? [] : [...pages, ...gems].filter((one) => !one.archivedAt).sort((a, b) => (touched(a) < touched(b) ? 1 : -1)).slice(0, 500)), [pages, gems, loading])
+  const loading = unloaded(notes) || unloaded(gems)
+  const recent = useMemo(() => (loading ? [] : [...notes.filter((one) => one.status === 'filed').map(fromCapture), ...gems].filter((one) => !one.archivedAt).sort((a, b) => (touched(a) < touched(b) ? 1 : -1)).slice(0, 500)), [notes, gems, loading])
   const groups = useMemo(() => {
     const out: [string, Entry[]][] = []
     for (const one of recent) {
       const part = recentPart(touched(one))
       const home = byId.get(folderOf[one.id] ?? '')
-      const row = itemEntry(one, () => menuNow.current(one.tier, one.id, () => onOpen(one.tier, one.id, home?.id)) ?? [])
+      const row = keptEntry(one, () => menuNow.current(one.tier, one.id, () => onOpen(one.tier, one.id, home?.id)) ?? [])
       // Where it is kept, first on its meta line, before the line Pages and Gems give it.
       const entry: Entry = home ? { ...row, menu: row.menu, sub: <><FolderCue home={home} />{row.sub ? <> · {row.sub}</> : null}</> } : row
       if (out.at(-1)?.[0] !== part) out.push([part, []])
@@ -284,9 +288,9 @@ function RecentList({ lead, onOpen }: { lead?: React.ReactNode; onOpen: (type: s
     if (one) onOpen(one.tier, one.id, folderOf[one.id])
   }
   return (
-    <Page title="Writing" lead={lead} count={loading ? undefined : recent.length} unit={['page or gem', 'pages and gems']} waiting={loading}>
+    <Page title="Writing" lead={lead} count={loading ? undefined : recent.length} unit={['note or gem', 'notes and gems']} waiting={loading}>
       {!loading && !recent.length ? (
-        <Empty title="Nothing written yet" art={<FileText className="size-8 text-muted-foreground" />}>A page you write or a gem you keep shows here first.</Empty>
+        <Empty title="Nothing written yet" art={<FileText className="size-8 text-muted-foreground" />}>A note you keep or a gem you make shows here first.</Empty>
       ) : (
         // ↑↓ (j/k) step from row to row, ↵ opens one (the row's own button), as on every list.
         <div data-recent="" className="flex flex-col" onKeyDown={(event) => {

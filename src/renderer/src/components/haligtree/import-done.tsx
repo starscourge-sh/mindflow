@@ -103,7 +103,7 @@ const withThem = (done: ImportDone): string => {
 
 /** Opens one imported note in the main window: an article by its tier, anything else as a capture. */
 const openLink = (link: string): void =>
-  link.startsWith('article:') ? window.api.openInHome('article', link.slice('article:'.length)) : window.api.openInHome('capture', link)
+  window.api.openInHome('capture', link)
 
 /**
  * The end of an import, in the app rather than a system dialog: how many

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { Editor } from '@tiptap/core'
+import type { Editor, JSONContent } from '@tiptap/core'
 
 import { ToolbarGroup, ToolbarSeparator } from '@/components/tiptap-ui-primitive/toolbar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/tiptap-ui-primitive/tooltip'
@@ -14,7 +14,6 @@ import { host, keepPicked, once, type Origin } from './keep-as'
 import { markKept } from '@/extensions/kept'
 import { Bookmark, Camera, Gem, Inbox, ListTodo } from '@/components/ui/icons'
 import { Copy, FileOutput, Quote, Sparkles } from 'lucide-react'
-import { turnIntoPage } from '@/lib/turn-into-page'
 import { pickedBlocks, sharePicture } from '@/lib/note-picture'
 import { WritingHelp, helpWith } from './writing-help'
 import { BarMore } from './bar-choice'
@@ -64,12 +63,12 @@ export function selectionActions(origin: Origin, { reading = false }: { reading?
               menu's "Copy as synced" (one way in, as Notion has it), never a page made behind your back. */}
           <Tooltip delay={200}>
             <TooltipTrigger asChild>
-              <button type="button" className={button} aria-label="Move to a new page" data-turn-into-page
-                onClick={() => void turnIntoPage(editor)}>
+              <button type="button" className={button} aria-label="Move to a new note" data-turn-into-page
+                onClick={() => void moveOut(editor)}>
                 <FileOutput /> <span className="tiptap-button-text">Move out</span>
               </button>
             </TooltipTrigger>
-            <TooltipContent><TipText text={`Move to a new page\nThe words go there; a link stays here`} /></TooltipContent>
+            <TooltipContent><TipText text={`Move to a new note in Writing\nThe words go there; a link stays here`} /></TooltipContent>
           </Tooltip>
           </>}
           <CopyAsPicture editor={editor} />
@@ -314,4 +313,42 @@ function TaskButton({ editor, origin, button, words }: { editor: Editor; origin:
       <ListTodo /> <span className="tiptap-button-text">Task</span>
     </button>
   )
+}
+
+/**
+ * "Move out": the words picked become a note of their own in Writing (kept, not waiting in the Inbox), named by their
+ * first line, and a link to it is left where they were. Words inside one line make a note of that line's words;
+ * several lines make a note of those lines. ⌘Z here puts the words back; the new note stays, as one made by hand would.
+ */
+async function moveOut(editor: Editor): Promise<string | null> {
+  const { state } = editor
+  const { from, to, empty, $from, $to } = state.selection
+  if (empty) return null
+  const text = state.doc.textBetween(from, to, '\n').trim()
+  if (!text) return null
+  const inLine = $from.sameParent($to) && $from.parent.isTextblock
+  const parts = (state.doc.slice(from, to).content.toJSON() as JSONContent[] | null) ?? []
+  const content: JSONContent[] = inLine ? [{ type: 'paragraph', content: parts }] : parts.filter((one) => one.type !== 'text')
+  const title = text.split('\n')[0].replace(/[[\]|]+/g, ' ').trim().slice(0, 80)
+  let id: string
+  try {
+    id = await haligtree.newPage()
+    await window.api.captures.save(id, { title, body: { type: 'doc', content: content.length ? content : [{ type: 'paragraph', content: [{ type: 'text', text }] }] } })
+  } catch {
+    chime('nope')
+    toast('Could not make the note', undefined, 'error')
+    return null
+  }
+  // Written in while the note was made: the words picked may have moved, so they stay and the note is only made.
+  const doc = editor.isDestroyed ? null : editor.state.doc
+  if (!doc || to > doc.content.size || doc.textBetween(from, to, '\n').trim() !== text) {
+    chime('settled')
+    toast('Made into a note; the words stay here, since this one changed meanwhile', undefined, 'success', undefined, { type: 'capture', id, title })
+    return id
+  }
+  const link = { type: 'noteLink', attrs: { id, label: title } }
+  editor.chain().focus().insertContentAt({ from, to }, inLine ? link : { type: 'paragraph', content: [link] }).run()
+  chime('settled')
+  toast('Moved to a new note in Writing: the link takes you there', undefined, 'success', undefined, { type: 'capture', id, title })
+  return id
 }

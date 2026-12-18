@@ -355,7 +355,7 @@ try {
   // for one line, what you concluded, and keeps it on the question's own page above its clues; no page is made in
   // Writing. Esc first, as a first-timer who changes their mind: the question stays open.
   await chapter('A question answered', async () => {
-    const pagesBefore = (await v('items', 'article')).length
+    const pagesBefore = (await c.writing()).length
     await cmdk('New question', 'New question')
     const asked = h.locator('[data-ask] [data-ask-field]').first()
     check('⌘K “New question” asks for the question', await asked.waitFor({ timeout: 4000 }).then(() => true, () => false), await said())
@@ -393,7 +393,7 @@ try {
     })
     check('the answer stands above its clues', order.answer !== null && (order.clues === null || order.answer < order.clues), JSON.stringify(order))
     check('the page stays on the question', (await h.locator('[data-open]:not([data-open=""])').first().getAttribute('data-open').catch(() => null)) === id, await said())
-    const pagesAfter = (await v('items', 'article')).length
+    const pagesAfter = (await c.writing()).length
     check('no new page appears in Writing', pagesAfter === pagesBefore, `${pagesBefore} pages before, ${pagesAfter} after`)
     // Under Questions › Answered, its row says the answer.
     await keys('g', 'h')
@@ -557,7 +557,7 @@ try {
     const filed = await v('folders:of', 'nuggets')
     const folders = await v('folders')
     const top = new Set(folders.filter((one) => !one.parent && !one.archived).map((one) => one.id))
-    const filedPage = (await v('items', 'article')).find((one) => !one.archivedAt && top.has(filed[one.id])) ?? null
+    const filedPage = (await c.writing()).find((one) => !one.archivedAt && top.has(filed[one.id])) ?? null
     const folder = filedPage ? folders.find((one) => one.id === filed[filedPage.id]) : null
     check('archive walk: the book has a gem and a page in a folder to archive', !!gem && !!filedPage, JSON.stringify({ gem: gem?.id ?? null, page: filedPage?.id ?? null }))
     if (!gem || !filedPage) return
@@ -565,7 +565,7 @@ try {
     const things = [
       { name: 'the note', id: note, words: noteWords, type: 'capture' },
       { name: 'the gem', id: gem.id, words: wordsOf(gem.title), type: 'nugget' },
-      { name: 'the page in a folder', id: filedPage.id, words: wordsOf(filedPage.title), type: 'article' }
+      { name: 'the page in a folder', id: filedPage.id, words: wordsOf(filedPage.title), type: 'capture' }
     ]
     // A list's own search: words typed, then whether the row is on show; the search emptied again after.
     const search = async (where) => {

@@ -5,7 +5,6 @@
 //     yours are folded in (both end in the note, and in the editor);
 //   a "question :: answer" line typed makes its review card, and taking the line out takes the card out;
 //   #bit typed in makes the note private, once: taken off by hand, it stays off;
-//   a page of Writing keeps the same through its own save (item:save);
 //   a day's page and a week's page: the same writing open in two places (two windows, two panes), typed in here while
 //     the other writes first: both sets of words are kept, never the older over the newer (src/main/saved-words.ts);
 //   the Markdown copy beside the backups: an ordinary note's is there with its save; a long note's follows once
@@ -36,7 +35,7 @@ const book = (sql, ...args) => {
 const kept = (id, table = 'captures') => String(book(`select body from ${table} where id = ?`, id)[0]?.body ?? '')
 const cards = (id, from = 'capture') => book("select prompt, body from nuggets where tier = 'card' and line_of = ? and archived_at is null", `${from}:${id}`)
 /**
- * Open a note (or, with `type` 'article', a page of Writing) in the main window and put the caret in it as a
+ * Open a note (or, with `type`, another kind) in the main window and put the caret in it as a
  * person would: a click on its last line, then ⌘↓ (the end of the note); or, with `first`, a click on its first
  * line, then ⌘→ (the end of that line).
  */
@@ -116,38 +115,6 @@ try {
   await h.keyboard.type(' and more', { delay: 30 })
   await wait(1600)
   check('taken off by hand, it stays off through the next save', secret() === 0 && kept(id).includes('#bit and more'), String(secret()))
-
-  // --- a page of Writing keeps the same, through its own save (item:save)
-  const page = await v('article:new')
-  await v('item:save', page, { title: 'Keeps probe page', body: doc('Page probe first line', 'Page probe last line') })
-  await openAtEnd(page, 'Page probe last line', false, 'article')
-  await h.keyboard.type(' page-typed', { delay: 30 })
-  await wait(1600)
-  check("a page: typed words are in the book once it has rested", kept(page, 'nuggets').includes('Page probe last line page-typed'), kept(page, 'nuggets').slice(-140))
-  const pageTheirs = JSON.parse(kept(page, 'nuggets'))
-  pageTheirs.content[0].content[0].text = 'Page probe first line page-elsewhere'
-  await h.keyboard.type(' page-mine', { delay: 30 })
-  const pageAnswer = await v('item:save', page, { body: pageTheirs })
-  check('a page: the write from elsewhere landed while the typing waited', pageAnswer === true && kept(page, 'nuggets').includes('page-elsewhere') && !kept(page, 'nuggets').includes('page-mine'), JSON.stringify(pageAnswer))
-  await wait(2200)
-  check('a page, two editors: the words written elsewhere and the words typed here are both there', kept(page, 'nuggets').includes('first line page-elsewhere') && kept(page, 'nuggets').includes('page-typed page-mine'), kept(page, 'nuggets').slice(-200))
-  await h.keyboard.press('Meta+ArrowDown')
-  await h.keyboard.press('Enter')
-  await h.keyboard.type('Largest planet :: Jupiter', { delay: 20 })
-  await wait(2000)
-  check('a page: a "question :: answer" line typed makes its card', cards(page, 'nugget').length === 1 && cards(page, 'nugget')[0].prompt === 'Largest planet', JSON.stringify(cards(page, 'nugget')))
-  await h.keyboard.press('Shift+Meta+ArrowLeft')
-  await h.keyboard.press('Backspace')
-  await h.keyboard.press('Backspace')
-  await wait(2000)
-  check('a page: the line taken out takes its card out', cards(page, 'nugget').length === 0, JSON.stringify(cards(page, 'nugget')))
-  const pageSecret = () => book('select private from nuggets where id = ?', page)[0].private
-  await h.keyboard.press('Meta+ArrowDown')
-  await h.keyboard.type(' #bit', { delay: 30 })
-  await wait(1600)
-  check('a page: #bit typed in makes it private', pageSecret() === 1 && kept(page, 'nuggets').includes('#bit'), String(pageSecret()))
-  await v('item:save', page, { prompt: 'What does the probe keep?' })
-  check('a page: a save of its question alone keeps the question and the words', (await v('item', page)).prompt === 'What does the probe keep?' && kept(page, 'nuggets').includes('page-typed page-mine'))
 
   // --- a day's page and a week's page, two editors on one page: the owner lost words to a second editor saving its
   // older copy over them (12 Dec). Typed here, and before that is saved the same page is written in elsewhere (the other

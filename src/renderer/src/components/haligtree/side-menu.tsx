@@ -29,7 +29,7 @@ export function useFullMenu(): (type: string, id: string, open: () => void, show
     const book = type === 'pdf' ? library.find((one) => one.src === id.split('|')[0]) : undefined
     // "Book details" goes to the Books page; `shown` lets a caller that floats over the page (search) put itself away.
     if (book) return bookMenu(book, shown ? { details: () => (chime('open'), shown(), showBook(book.src)) } : undefined)
-    const note = ['capture', 'nugget', 'article', 'question'].includes(type) ? byId.get(id) : undefined
+    const note = ['capture', 'nugget', 'question'].includes(type) ? byId.get(id) : undefined
     return note ? noteMenu([note], { open, shown: inView.has(id), keep: placeLines([{ type: kindOfKept(note), id }], homes, folders) }) : null
   }
 }

@@ -7,7 +7,7 @@ import { num } from '../../../main/dates'
 import { clip } from '../../../main/clip'
 import type { QueueRow } from '../../../main/reading-queue'
 import { CAPTURE_TYPES } from '@/components/capture-kinds/capture-kind-picker'
-import { FileText, Gem, Orbit } from '@/components/ui/icons'
+import { Gem, Orbit } from '@/components/ui/icons'
 export type { QueueRow }
 
 /**
@@ -60,7 +60,7 @@ function queueLands(ids: string[], next: boolean): [typeof readingQueue.list, (q
     const note = notes.find((one) => one?.id === id)
     const item = note ? undefined : items.find((one) => one?.id === id)
     if (note) rows.push({ id: `landing:${id}`, type: 'capture', itemId: id, title: note.label || 'Untitled', kind: note.kind, private: !!note.private, addedAt: at, doneAt: null, url: null, bare: false })
-    else if (item && ['nugget', 'article', 'question'].includes(item.tier)) rows.push({ id: `landing:${id}`, type: item.tier as QueueRow['type'], itemId: id, title: item.title || 'Untitled', kind: item.kind, private: !!item.private, addedAt: at, doneAt: null, url: null, bare: false })
+    else if (item && ['nugget', 'question'].includes(item.tier)) rows.push({ id: `landing:${id}`, type: item.tier as QueueRow['type'], itemId: id, title: item.title || 'Untitled', kind: item.kind, private: !!item.private, addedAt: at, doneAt: null, url: null, bare: false })
   }
   if (!rows.length) return []
   const moved = new Set(rows.map((one) => one.itemId))
@@ -145,7 +145,7 @@ export function openLink(row: QueueRow, then?: () => void): void {
   setTimeout(() => (window.removeEventListener('blur', away), left || window.removeEventListener('focus', back)), 10 * 60_000)
 }
 
-const TIER: Record<string, string> = { nugget: 'Gem', article: 'Page', question: 'Question' }
+const TIER: Record<string, string> = { nugget: 'Gem', question: 'Question' }
 /** What it is, in a word: its kind for a capture, its tier for a kept thing. */
 /**
  * Its drawing: a capture's kind, or its tier's own (a gem's gem, a page's page, a question's orbit), as the sidebar,
@@ -153,7 +153,6 @@ const TIER: Record<string, string> = { nugget: 'Gem', article: 'Page', question:
  */
 const TIER_MARK: Record<string, { icon: ComponentType<{ className?: string; style?: CSSProperties }>; tint: string }> = {
   nugget: { icon: Gem, tint: 'var(--tt-color-text-pink)' },
-  article: { icon: FileText, tint: 'var(--tt-color-text-brown)' },
   question: { icon: Orbit, tint: 'var(--tt-color-text-gray)' }
 }
 export const kindOf = (row: QueueRow): { icon: ComponentType<{ className?: string; style?: CSSProperties }>; tint: string } | undefined =>

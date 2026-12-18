@@ -1,6 +1,6 @@
 // ⌘K finds every kind of thing by a word in its name and by a word in its
 // body, and a click on the result opens it: a task, a capture of each kind, a
-// gem, a Page, a question, a goal, an event and a journal day (its page and
+// gem, a note in Writing, a question, a goal, an event and a journal day (its page and
 // its two answers). Words highlighted in a PDF are found too, under Highlights, naming the book and page, and a click
 // opens the PDF with the mark on its page (item 114, the Grok hunt: "xylophone harvest" was "Nothing called that yet").
 //
@@ -36,10 +36,10 @@ try {
   // from its words made a tab saying "Zephyrgemname" over a page starting "Quillongembody", a gem no person can make.
   await v('item:save', gemId, { title: 'Zephyrgemname', body: doc('Zephyrgemname', 'Quillongembody') })
   made.push({ what: 'gem', type: 'nugget', id: gemId, name: 'Zephyrgemname', body: 'Quillongembody' })
-  const page = await v('article:new')
-  const pageId = typeof page === 'string' ? page : page.id
-  await v('item:save', pageId, { title: 'Zephyrpagename', body: doc('Quillonpagebody') })
-  made.push({ what: 'Page', type: 'article', id: pageId, name: 'Zephyrpagename', body: 'Quillonpagebody' })
+  // A note in Writing (once a page, a kind of its own): one of the notes, opened as a note.
+  const pageId = await v('article:new')
+  await h.evaluate(([id, body]) => window.api.captures.save(id, { title: 'Zephyrpagename', body }), [pageId, doc('Zephyrpagename', 'Quillonpagebody')])
+  made.push({ what: 'note in Writing', type: 'capture', id: pageId, name: 'Zephyrpagename', body: 'Quillonpagebody' })
   const question = await v('question:new', 'Zephyrquestionname')
   const questionId = typeof question === 'string' ? question : question.id
   await v('item:save', questionId, { body: doc('Quillonquestionbody') })
@@ -95,8 +95,9 @@ try {
     const row = h.locator(`div[aria-label="Search"] button[data-drag-open="${key}"]`)
     const there = await row.count() > 0
     check(`⌘K "${words}" lists the ${what}`, there)
-    // Under a group named for what it is: a Page, a question and a goal were lumped under "Gems" with the gems.
-    const island = { Page: 'Writing', question: 'Questions', goal: 'Goals' }[what]
+    // Under a group named for what it is: a question and a goal were lumped under "Gems" with the gems. A note in
+    // Writing is a note, among the notes (every note one kind, 18 Dec).
+    const island = { 'note in Writing': 'Notes', question: 'Questions', goal: 'Goals' }[what]
     if (there && island) {
       const under = await row.first().evaluate((one) => one.closest('[data-island]')?.getAttribute('data-island') ?? null)
       check(`⌘K lists the ${what} under "${island}"`, under === island, String(under))

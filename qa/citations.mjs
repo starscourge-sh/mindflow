@@ -93,7 +93,7 @@ try {
   await v('settings:set', { sounds: false, hintRate: 0 })
   const id = await v('article:new')
   await v('item:save', id, { title: 'On monsters', body: { type: 'doc', content: [p('Start.')] } })
-  await c.send('article', id); await wait(1500)
+  await c.send('capture', id); await wait(1500)
   await ed((editor) => editor.chain().setContent({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'The creature reads Milton' }] }] }).focus('end').run())
   await wait(200)
 
@@ -261,7 +261,7 @@ try {
   check('"From Zotero" says what came in and from where', /Brought in 2 works from your Zotero library/.test(await toastText()), await toastText())
   for (const name of ['light', 'dark']) { await c.look(name); await shot(`zotero-${name}`) }
   await c.look('light')
-  await c.send('article', id); await wait(1200)
+  await c.send('capture', id); await wait(1200)
   await cite('Thinking, Fast and Slow p. 20')
   check('a Zotero work is cited by its title: "(Kahneman, 2011, p. 20)"', (await chipTexts()).includes('(Kahneman, 2011, p. 20)') && !(await h.locator('[data-ask]').count()), JSON.stringify(await chipTexts()))
 
@@ -276,7 +276,7 @@ try {
   await tile('Citation style', 'chicago').click(); await wait(200)
   await tile('Cite as', 'footnote').click(); await wait(400)
   check('Settings keeps Chicago and Footnotes', await tile('Citation style', 'chicago').getAttribute('aria-checked') === 'true' && await tile('Cite as', 'footnote').getAttribute('aria-checked') === 'true')
-  await c.send('article', id); await wait(1500)
+  await c.send('capture', id); await wait(1500)
   const numbered = await h.evaluate(() => [...document.querySelectorAll('.mf-citation')].filter((one) => one.hasAttribute('data-citation-note')).map((one) => one.textContent))
   check('every chip with a work is its footnote number, 1 on', numbered.length >= 5 && numbered.every((one, at) => one === String(at + 1)), JSON.stringify(numbered))
   const notes = await h.evaluate(() => ({ heads: [...document.querySelectorAll('[data-works-cited] h3')].map((one) => one.textContent), first: document.querySelector('[data-cite-notes] li')?.textContent }))

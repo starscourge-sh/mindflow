@@ -7,7 +7,7 @@
  */
 
 /** The kinds of thing that open over the page: a thing of its own, never a list or a page of the app. */
-const KINDS = ['capture', 'article', 'nugget', 'question', 'goal', 'task', 'pdf', 'web', 'person', 'character', 'work', 'source', 'event']
+const KINDS = ['capture', 'nugget', 'question', 'goal', 'task', 'pdf', 'web', 'person', 'character', 'work', 'source', 'event']
 export const fitsOver = (type: string): boolean => KINDS.includes(type)
 
 export type OverAsk = { type: string; id: string; /** Where it grows from: the row or link it was opened on. */ from?: DOMRect | null; /** A PDF's page or an EPUB's place, a web page's mark. */ at?: string }

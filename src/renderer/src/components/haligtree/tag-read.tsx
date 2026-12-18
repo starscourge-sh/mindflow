@@ -47,7 +47,7 @@ import { Gem, List, ListTodo, Orbit } from '@/components/ui/icons'
 import { useFullMenu } from './side-menu'
 
 const ICON = { nugget: Gem, question: Orbit, task: ListTodo }
-const NAME: Record<string, string> = { capture: 'Capture', nugget: 'Gem', article: 'Page', question: 'Question', task: 'Task' }
+const NAME: Record<string, string> = { capture: 'Capture', nugget: 'Gem', question: 'Question', task: 'Task' }
 
 /** What a tag holds, named once: notes, tasks, or items for both. */
 const heldSaid = (list: { type: string }[]): [string, string] => {

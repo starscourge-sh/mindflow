@@ -89,7 +89,7 @@ export async function togetherActions(c, { check, shots = process.env.QA_SHOTS ?
   let otherId = null
   /** The note opened, and until its words are drawn. */
   const openIt = async (id, words) => {
-    await c.send('article', id)
+    await c.send('capture', id)
     await h.waitForFunction(([ED, words]) => [...document.querySelectorAll(ED)].find((one) => one.checkVisibility())?.editor?.state.doc.textContent.includes(words), [ED, words], { timeout: 10000 })
     await frame()
   }
@@ -284,7 +284,7 @@ export async function togetherActions(c, { check, shots = process.env.QA_SHOTS ?
   try {
     if (made) {
       // A later part of the long run: the pages, the tasks and the looks this walk made before, found by their names.
-      const pages = await v('items', 'article')
+      const pages = await c.writing()
       otherId = pages.find((one) => one.title === 'Why Rome fell')?.id ?? null
       // Its name, or the one “Give it a title” gave it.
       noteId = pages.find((one) => one.title === TITLE || one.title === ASKS['Give it a title'].type)?.id ?? null

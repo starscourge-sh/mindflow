@@ -3312,7 +3312,7 @@ const panelReads = {
   // light subtask counted only as part of its task, none under a task done or dropped, none waiting on someone (the
   // owner, 3 Dec: 134 here beside All's 45; item 113: 16 beside the sidebar's 15).
   open: () => haligtree.tasks().then((tasks) => tasks.filter(onTodayIn(tasks)).length),
-  kept: () => Promise.all([haligtree.items('nugget'), haligtree.items('article'), haligtree.items('question')]).then((all) => all.flat().filter((one) => !one.archivedAt && !one.closedAt).length)
+  kept: () => Promise.all([haligtree.items('nugget'), haligtree.items('question')]).then((all) => all.flat().filter((one) => !one.archivedAt && !one.closedAt).length)
 }
 const warmPanel = (): void => [panelReads.due, panelReads.open, panelReads.kept, haligtree.pins].forEach((read) => warmLive<unknown>(read))
 

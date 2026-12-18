@@ -773,7 +773,7 @@ try {
     await wait(900)
     // Leonardo sits three folders deep (Writing, History, Renaissance), folded away in a fresh book: opened down to it
     // as a person would, each fold's chevron in turn, never assumed open.
-    for (const fold of ['aside [data-folders-fold="article"]', 'History', 'Renaissance']) {
+    for (const fold of ['aside [data-folders-fold="writing"]', 'History', 'Renaissance']) {
       const at = fold.startsWith('aside') ? fold : `aside [data-folder-fold="${await h.locator('aside [data-side-folder]', { hasText: fold }).first().getAttribute('data-side-folder')}"]`
       const one = h.locator(at).first()
       if ((await one.getAttribute('aria-expanded')) === 'true') continue

@@ -26,7 +26,7 @@ const dayHead = (iso: string): string => {
 /** What it is, said first on the quiet line under its name. */
 const kindSaid = (one: Opened): string =>
   one.type === 'capture' ? CAPTURE_TYPES.find((kind) => kind.id === one.kind)?.label ?? 'Note'
-    : ({ nugget: 'Gem', article: 'Page', question: 'Question', goal: 'Goal', pdf: 'PDF', web: 'Web page' } as Record<string, string>)[one.type] ?? 'Note'
+    : ({ nugget: 'Gem', question: 'Question', goal: 'Goal', pdf: 'PDF', web: 'Web page' } as Record<string, string>)[one.type] ?? 'Note'
 const iconOf = (one: Opened): Entry['icon'] =>
   one.type === 'pdf' ? pdfDrawing(one.id) : one.type === 'web' ? BookOpen : openedIcon(one)
 

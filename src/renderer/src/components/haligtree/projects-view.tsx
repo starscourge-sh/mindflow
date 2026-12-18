@@ -245,7 +245,7 @@ function ProjectHead({ id, board = false, onOpen }: { id: string; /** On the boa
         {folder ? (
           <span data-project-folder={folder.id} className="flex items-center gap-1">
             Folder:
-            <button type="button" onClick={() => (chime('page'), onOpen('folder', `article:${folder.id}`))}
+            <button type="button" onClick={() => (chime('page'), onOpen('folder', `writing:${folder.id}`))}
               className="-mx-1 flex cursor-pointer items-center gap-1 rounded px-1 text-(--mf-muted-strong) hover:bg-accent hover:text-foreground">
               <FolderIcon folder={folder} className="size-3" />{folder.name}
             </button>

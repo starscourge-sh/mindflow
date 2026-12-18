@@ -67,7 +67,7 @@ const read = () => h.evaluate(() => {
 const open = async (body) => {
   const id = await v('article:new')
   await v('item:save', id, { title: 'Abuse', body })
-  await c.send('article', id)
+  await c.send('capture', id)
   await wait(500)
   return id
 }

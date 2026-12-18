@@ -12,7 +12,7 @@ import { ask, refuse, toast } from '@/components/haligtree/ui'
  * so each says the same notice, plays the same sound and is undone the same way.
  */
 
-export type FolderKind = 'article' | 'nugget' | 'question' | 'capture' | 'task'
+export type FolderKind = 'nugget' | 'question' | 'capture' | 'task'
 export type Thing = { type: FolderKind; id: string }
 export type Was = Thing & { folder: string | null; status?: string }
 /** Which page a folder belongs to (main/folders.ts `settleSides`): Writing's or Gems'. Each page shows only its own. */
@@ -76,8 +76,8 @@ export async function writeFrom(folder: { id: string; name: string }): Promise<v
   const id = await folders.writeFrom(folder.id)
   if (!id) return refuse(`${folder.name} is gone, so there is nothing to write from`)
   chime('promote')
-  toast(`A page in Writing, with what ${folder.name} keeps beside it to quote from`)
-  window.api.openInHome('article', id)
+  toast(`A note in Writing, with what ${folder.name} keeps beside it to quote from`)
+  window.api.openInHome('capture', id)
 }
 
 /**
@@ -129,14 +129,14 @@ export const pathSaid = (all: Folder[], id: string | null): string => pathOf(all
 
 /** What these things are, said: "the page", "3 notes", "5 things" when they are of several kinds. */
 const said = (things: Thing[]): string => {
-  const kinds = { article: ['the page', 'pages'], nugget: ['the gem', 'gems'], question: ['the question', 'questions'], capture: ['the note', 'notes'], task: ['the task', 'tasks'] } as const
+  const kinds = { nugget: ['the gem', 'gems'], question: ['the question', 'questions'], capture: ['the note', 'notes'], task: ['the task', 'tasks'] } as const
   if (things.length === 1) return kinds[things[0].type][0]
   return `${num(things.length)} ${things.every((one) => one.type === things[0].type) ? kinds[things[0].type][1] : 'things'}`
 }
 
 /**
  * These things kept in a folder (null: in none), with the notice, sound and Undo every move has. A note from the Inbox
- * leaves it ("out of the Inbox"); taken out of every folder, it goes back there.
+ * leaves it ("out of the Inbox"); taken out of every folder, it stays in Writing, at its top (one kind of note, 18 Dec).
  */
 export async function keepIn(things: Thing[], folder: { id: string; name: string } | null, { away = false, titles, box = false }: { /** Kept from quick capture as it goes: said in the main window too, where it can be read, with the same Undo. */ away?: boolean; /** What each is called, by id, as the drop that moves it shows it: its row is drawn in the folder at once. */ titles?: Record<string, string>
   /** Sent from quick capture, whose sound as it sent was this one: one sound, not two. */
@@ -160,7 +160,7 @@ export async function keepIn(things: Thing[], folder: { id: string; name: string
   if (!moved.length) return refuse(folder ? `Already in “${folder.name}”` : 'Already in no folder')
   const fromInbox = folder && was.some((one) => one.type === 'capture' && one.status === 'open')
   if (!box) chime(folder ? 'gather' : 'separate')
-  const text = folder ? `Moved ${said(moved)} into “${folder.name}”${fromInbox ? ', out of the Inbox' : ''}${tasksStay(things)}` : `Took ${said(moved)} out of its folder`
+  const text = folder ? `Moved ${said(moved)} into “${folder.name}”${fromInbox ? ', out of the Inbox' : ''}${tasksStay(things)}` : `Took ${said(moved)} out of its folder, to the top of Writing`
   toast(text, () => void folders.unfile(was).then(() => chime(folder ? 'separate' : 'gather')))
   if (away) window.api.sayInHome({ text, unfile: was, undo: [], open: null })
 }
@@ -205,9 +205,10 @@ export function landsFor(things: Thing[], to: string | null, titles: Record<stri
   if (!rows.length) return []
   const ids = new Set(rows.map((one) => one.id))
   const lands: Landing[] = []
-  // A note kept in a folder leaves the Inbox (main sets it 'filed'); taken out of every folder, it is back there.
-  const notes = new Set(rows.filter((one) => one.type === 'capture').map((one) => one.id))
-  const [was, now] = to ? ['open', 'filed'] : ['filed', 'open']
+  // A note kept in a folder leaves the Inbox (main sets it 'filed'); taken out of every folder, it stays filed, at
+  // Writing's top level: going back to the Inbox is a move of its own.
+  const notes = new Set(to ? rows.filter((one) => one.type === 'capture').map((one) => one.id) : [])
+  const [was, now] = ['open', 'filed']
   if (notes.size) lands.push([CAPTURES, (list: { id: string; status: string }[]) => list.map((one) => (notes.has(one.id) && one.status === was ? { ...one, status: now } : one))])
   for (const [name, mine] of [['folders:of:captures', rows.filter((one) => one.type === 'capture')], ['folders:of:nuggets', rows.filter((one) => one.type !== 'capture')]] as const) {
     if (mine.length) lands.push([name, (map: Record<string, string> | undefined) => {
@@ -217,15 +218,15 @@ export function landsFor(things: Thing[], to: string | null, titles: Record<stri
       return next
     }])
   }
-  // Writing's top level (a folder page's "unfiled") holds the loose pages, as main lists it.
-  const loose = (one: FolderItem): boolean => one.type === 'article'
+  // Writing's top level (a folder page's "unfiled") holds the loose notes, as main lists it.
+  const loose = (one: FolderItem): boolean => one.type === 'capture'
   const left = new Set(rows.map((one) => from(one) ?? 'unfiled'))
   for (const old of left) lands.push([`folders:items:${old}`, (list: FolderItem[] | null) => list && list.filter((one) => !ids.has(one.id))])
   const into = to ?? 'unfiled'
   const coming = to ? rows : rows.filter(loose)
   if (coming.length) lands.push([`folders:items:${into}`, (list: FolderItem[] | null) => list && [...coming.filter((one) => !list.some((there) => there.id === one.id)), ...list].sort((a, b) => (a.at < b.at ? 1 : -1))])
   // Each folder's count, out of one and into the other.
-  const field = (one: FolderItem): 'pages' | 'gems' | 'notes' => (one.type === 'article' ? 'pages' : one.type === 'capture' ? 'notes' : 'gems')
+  const field = (one: FolderItem): 'gems' | 'notes' => (one.type === 'capture' ? 'notes' : 'gems')
   lands.push(['folders', (list: Folder[]) => list.map((folder) => {
     let next = folder
     for (const one of rows) {
@@ -290,7 +291,7 @@ export async function gatherTag(tag: string, folder?: { id: string; name: string
   if (folder) return keepIn(things, folder)
   askFolder(things, at, folderNameOf(tag))
 }
-const FOLDER_KINDS: FolderKind[] = ['article', 'nugget', 'question', 'capture', 'task']
+const FOLDER_KINDS: FolderKind[] = ['nugget', 'question', 'capture', 'task']
 
 /** A folder's "Gather a tag into …" (its menu, its page's): which tag is asked, tags offered as you type, then `gatherTag`. */
 export const gatherItem = (folder: { id: string; name: string }): { label: string; hint: string; run: () => void } => ({

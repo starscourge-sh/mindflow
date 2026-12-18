@@ -87,7 +87,7 @@ function Desk({ practice, running, runningId, onOpen }: { practice: PracticeRow;
           </button>
         )}
         {loaded?.draft && (
-          <button type="button" data-desk-draft onClick={() => onOpen('article', loaded.draft!.id)} className={row}>
+          <button type="button" data-desk-draft onClick={() => onOpen('capture', loaded.draft!.id)} className={row}>
             <span className="shrink-0 font-semibold">Your draft</span><span className="min-w-0 flex-1 truncate">{loaded.draft.title}</span>
           </button>
         )}

@@ -30,7 +30,7 @@ const PAGE = 30
 type Kept = { rows: { day: string; was: string | null }[]; weight: number | null }
 const keyOf = (post: LikedPost): string => `${post.type}:${post.id}`
 /** Where a post opens: a question or a page is a gem's row. */
-const openType = (post: LikedPost): string => (post.type === 'question' || post.type === 'article' ? 'nugget' : post.type)
+const openType = (post: LikedPost): string => (post.type === 'question' ? 'nugget' : post.type)
 const readSide = (): Promise<LikedSide> => call<LikedSide>('feed:liked-side')
 const NO_SIDE = unread<LikedSide>({ total: 0, notes: 0, weeks: [], tags: [], sources: [], yearAgo: [], yearAgoExact: false })
 

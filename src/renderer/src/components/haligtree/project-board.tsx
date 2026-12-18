@@ -497,7 +497,7 @@ function NoteCard({ note, lane, home, here, onOpen, menu }: { note: FolderItem; 
         <Sign type={note.type} kind={note.kind} className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span data-title className="line-clamp-2 text-foreground">{note.title || 'New note'}</span>
-          <span className="text-xs text-muted-foreground">{note.type === 'article' ? 'Page' : 'Note'} · {whenInLine(note.at)}</span>
+          <span className="text-xs text-muted-foreground">Note · {whenInLine(note.at)}</span>
         </span>
         {isDragging && <RoomIn moves={moves} how={id} />}
       </div>

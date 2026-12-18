@@ -24,7 +24,7 @@ import { useEditable } from "@/lib/editable"
 const Around = createContext<string[]>([])
 const DEEPEST = 3
 
-/** Where a link points: a capture's id alone, or `nugget:` / `article:` and an id. */
+/** Where a link points: a note's id alone, or `nugget:` and a gem's id. */
 const partsOf = (link: string): { table: "captures" | "nuggets"; id: string } =>
   link.includes(":") ? { table: "nuggets", id: link.slice(link.indexOf(":") + 1) } : { table: "captures", id: link }
 
@@ -66,7 +66,7 @@ export function EmbeddedNote({ link, label, onUnembed, powers = false, reading =
       : haligtree.item(id).then((found) => found ? {
           body: found.body,
           title: found.title || "",
-          powers: { table, id, kind: found.kind, fields: found.fields, text: found.title, titled: found.tier === "article", created: found.createdAt, updated: found.updatedAt, origin: { captureId: found.captureId ?? undefined, attribution: found.attribution, from: id } },
+          powers: { table, id, kind: found.kind, fields: found.fields, text: found.title, created: found.createdAt, updated: found.updatedAt, origin: { captureId: found.captureId ?? undefined, attribution: found.attribution, from: id } },
         } : null)
     void read.then((found) => live && setNote(found), () => live && setNote(null))
     return () => void (live = false)

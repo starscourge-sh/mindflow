@@ -11,7 +11,7 @@ import { useGroups } from '@/lib/groups'
 import { SECTIONS } from './places'
 import { spring, still } from '@/lib/motion'
 import type { Editor, JSONContent } from '@tiptap/core'
-import { Archive, CalendarDays, CheckCheck, CircleCheck, Copy, ListChecks, ListPlus, ListStart, ListTodo, Scale, Tag } from 'lucide-react'
+import { Archive, CalendarDays, Plus, CheckCheck, CircleCheck, Copy, ListChecks, ListPlus, ListStart, ListTodo, Scale, Tag } from 'lucide-react'
 import { AliveIcon } from '@/components/ui/alive-icon'
 import { motion } from 'motion/react'
 
@@ -21,6 +21,9 @@ import { SourceFoot, pageIn } from './source-page'
 import { openSource, voiceOf } from '@/lib/sources'
 import { Proofread } from './proofread'
 import { writerMenu } from './writer-tools'
+import { RoomFoot, useWritingRoom } from './writing-room'
+import { useWritingSound } from './writing-sound'
+import { FolderMargin, Marginalia, namesIn } from './marginalia'
 import { CaptureList, fieldOf, captureEntry, highlightsToGems, captureMenu, captureWays, inInboxWindow, tagCaptures, useCaptures, whereFrom, type CaptureMeta } from '../capture-list'
 import { tagTint } from './tag-icon'
 import { AGES, CHIP_QUIET, Display, inAge, FilterChips, arrange, islandsOn, period, useView, type Choice, type Density, type Facet, type View } from './display'
@@ -112,8 +115,10 @@ export const keepInbox = (capture: CaptureMeta): boolean => capture.status === '
 /** With "Show dealt with too": every note kept and every task, the Bin aside. */
 const keepEverything = (capture: CaptureMeta): boolean => capture.status !== 'discarded'
 
-export function CapturesView({ title, keep: given, focus, onOpen, archived = false, inbox: inboxPage = false, lead: given_lead, said, nested = false, tiles = false, menu, beside = false }: {
+export function CapturesView({ title, keep: given, focus, onOpen, archived = false, inbox: inboxPage = false, lead: given_lead, said, nested = false, tiles = false, menu, beside = false, newNote }: {
   title: string
+  /** Writing and its folders: “New page”, a note kept there (not in the Inbox), opened with its first line ready. */
+  newNote?: () => void
   /** A folder's own rows in the page's ⋯, after Read through (folder-view.tsx). */
   menu?: React.ReactNode
   /** The Words page: its words read as tiles until you choose another size. Only a page that is words by what it is,
@@ -593,6 +598,23 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   // capture, another window), so it opens from ⌘K or a notice before the list has heard of it.
   const hiddenOpen = useLive(() => (open && !listedOpen && !unloaded(all) ? window.api.captures.get(open.id) : Promise.resolve(null)), null as Capture | null, [open?.id, !listedOpen && !unloaded(all)])
   const meta = listedOpen ?? (unloaded(all) ? open ?? undefined : hiddenOpen?.id === open?.id ? hiddenOpen : undefined)
+  // A note kept in Writing (filed) is written there: the quiet room, the folder it was written from in its margin, and
+  // who it names beside it, as a page of Writing had them before every note was one kind (18 Dec).
+  const writingNote = meta?.status === 'filed'
+  const room = useWritingRoom(writingNote ? editor : null)
+  useWritingSound(editor, room.on)
+  const [named, setNamed] = useState<string[]>([])
+  const naming = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(naming.current), [])
+  const readNames = (instance: Editor | null, wait = 600): void => {
+    clearTimeout(naming.current)
+    if (!writingNote || !instance || instance.isDestroyed) return
+    naming.current = setTimeout(() => setNamed((was) => {
+      const next = instance.isDestroyed ? was : namesIn(instance.state.doc, meta?.attribution)
+      return next.join('\n') === was.join('\n') ? was : next
+    }), wait)
+  }
+  useEffect(() => readNames(editor, 0), [editor, writingNote]) // eslint-disable-line react-hooks/exhaustive-deps
   // Sent here for one note: the list comes in whole beside it once drawn (Page's `apart`).
   const sent = !!focus && (coming ?? open?.id) === focus
   // Your own order too: drawn before it is read, a list in Custom order showed newest first for a frame.
@@ -662,6 +684,13 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
         // What is picked always shows: the buttons may fold into ⋯ in a narrow window, the count never does.
         count={chosen.length || (title === 'Inbox' ? undefined : counted)}
         search={!chosen.length && <ListSearch fold="always" value={query} onChange={(words) => (setQuery(words), setCursor(-1))} onDone={() => setCursor(0)} placeholder={`Search in ${title}`} />}
+        main={newNote && !chosen.length ? (
+          <Button variant="ghost" size="default" data-new-writing="note" onClick={newNote}>
+            <Plus className="size-3.5" />
+            {/* Words where the line has room; beside a note (a line under 36rem) the icon, its name in the tip and to a screen reader. */}
+            <span className="@max-[36rem]/line:sr-only">New page</span>
+          </Button>
+        ) : undefined}
         // One toolbar in every state (qa/list-toolbar-steady.mjs): the tools always behind the one ⋯, never moved onto the line or off it.
         tools={chosen.length ? undefined : (
           <>
@@ -852,7 +881,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
         {/* Slides to where the list leaves it room, when the list folds or comes back. */}
         <motion.div layout={still() ? false : 'position'} transition={spring.slow} data-open={open.id} className="note-pane flex min-w-0 flex-[1.4] flex-col overflow-y-auto [--mf-padding:1rem_3.25rem] [--mf-foot-left:2.75rem] [--mf-foot-right:2.75rem] @[40rem]/page:flex-row @[40rem]/page:overflow-visible @[40rem]/page:[--mf-padding:1rem_4.75rem] @[40rem]/page:[--mf-foot-left:4.25rem] @[40rem]/page:[--mf-foot-right:4.25rem] @[56rem]/page:border-l [&>*:first-child]:min-h-[16rem] [&>*:first-child]:shrink-0 @[40rem]/page:[&>*:first-child]:min-h-0 @[40rem]/page:[&>*:first-child]:shrink">
           {/* A board stands as tall as the window, even above the properties in a narrow one. */}
-          <div data-voice={meta.kind === 'todo' ? undefined : voiceOf({ type: 'capture', kind: meta.kind, attribution: meta.attribution, medium: meta.medium, label: meta.label, location: fieldOf(meta.fields, 'location') })} data-voice-edge className={`flex min-h-0 min-w-0 flex-1 flex-col pt-6 ${boardShown ? '!min-h-full' : ''}`}>
+          <div data-voice={meta.kind === 'todo' ? undefined : voiceOf({ type: 'capture', kind: meta.kind, attribution: meta.attribution, medium: meta.medium, label: meta.label, location: fieldOf(meta.fields, 'location') })} data-voice-edge {...room.room} className={`flex min-h-0 min-w-0 flex-1 flex-col pt-6 ${boardShown ? '!min-h-full' : ''}`}>
             {/* What you first caught, kept from the first edit on: read it
                 beside what it has become, never lost to an edit. One click
                 into the dots, so the row stays quiet. */}
@@ -872,8 +901,10 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
               pinned={!!meta.pinnedAt} onPin={() => pin('captures', meta.id, !meta.pinnedAt)} copyKey={noteLinkText(meta.id, meta.label)}
               menu={[
                 open.original ? { label: 'See the original', hint: 'As it was first written', run: () => (chime('rewind'), setFirst(open.original)) } : null,
-                // Proofread in its “Writing tools”, as every note's “…” has it: never a line of its own beside them.
-                { label: 'Writing tools', items: writerMenu(editor, (text) => toast(text, undefined, 'info'), false) },
+                // Proofread in its “Writing tools”, as every note's “…” has it: never a line of its own beside them. A note
+                // in Writing has the quiet room too, and checking as you write.
+                ...(writingNote && !boardShown ? [{ label: room.on ? 'Leave the quiet room' : 'Quiet room', keys: '⇧⌘↵', run: room.toggle }] : []),
+                { label: 'Writing tools', items: writerMenu(editor, (text) => toast(text, undefined, 'info'), writingNote) },
                 ...(boardShown ? [
                   'separator' as const,
                   { label: listOut ? 'Hide the list' : 'Show the list', run: () => (chime('tap'), setListOut(!listOut)) },
@@ -908,6 +939,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
                   </Tip>
                 </span>
               ) : undefined} />
+            {room.on && <RoomFoot editor={editor} title={meta.label} id={open.id} proof />}
             {/* Over its words: the event it is for, "Keep asking" for a word, why a note made by a link is empty. */}
             <CaptureLead capture={meta} onOpen={onOpen} />
             {past ? (
@@ -939,7 +971,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
                 <NoteFoot id={open.id} editor={editor} related={later} onOpen={(type, id) => (type === 'capture' ? pick(id) : onOpen?.(type, id))} />
               </ReadsIn>}
               onReady={(ready) => (words.ready(ready), setEditor(ready))}
-              onChange={words.save}
+              onChange={(next) => (words.save(next), readNames(editor))}
               foot={(editor) => <SessionFooter editor={editor} note={`capture-${open.id}`} whole={false} />}
             />
             {/* Proofread when asked from the note's menu, never checking as you write. */}
@@ -951,7 +983,10 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
             {/* From the first frame: its height is the same whatever it holds, and coming a frame late it pushed the page up. */}
             <ThoughtDock id={open.id} hidden={boardShown} />
           </div>
-          {(!boardShown || propsOut) && <CaptureProps capture={meta} onOpen={onOpen} fold={!boardShown} onBack={comeBack} />}
+          {/* Written from a folder: what it keeps beside the note to quote from, while its details are put away. */}
+          {writingNote && !boardShown && <FolderMargin beside id={open.id} editor={() => editor} />}
+          {(!boardShown || propsOut) && <CaptureProps capture={meta} onOpen={onOpen} fold={!boardShown} onBack={comeBack}
+            margin={writingNote ? <><Marginalia id={open.id} names={named} editor={() => editor} /><FolderMargin id={open.id} editor={() => editor} /></> : undefined} />}
         </motion.div>
         </Apart></ShowInListContext.Provider>
       ) : null}
@@ -1110,7 +1145,7 @@ const INBOX = SECTIONS.find((one) => one.id === 'inbox')!
  * beside “Write it out”. One that has left the Inbox says where it went, with the way back.
  */
 export function CapturePlace({ capture, onBack }: { capture: Pick<CaptureMeta, 'id' | 'kind' | 'status' | 'keptIn'>; onBack?: (id: string) => void }): React.JSX.Element {
-  const folders = useGroups('article')
+  const folders = useGroups('writing')
   const [merging, setMerging] = useState(false)
   // ⌘K's “Merge into another note…” opens the picker here, on the capture it is about.
   useEffect(() => {
@@ -1141,7 +1176,8 @@ export function CapturePlace({ capture, onBack }: { capture: Pick<CaptureMeta, '
 }
 
 /** Status and the exits, then what the capture is, then where it came from. */
-export function CaptureProps({ capture, onOpen, className, fold, onBack }: { capture: CaptureMeta; onOpen?: (type: string, id: string) => void; className?: string; /** Beside the open note: put away until asked for. */ fold?: boolean; /** That way out undone: back on it. */ onBack?: (id: string) => void }): React.JSX.Element {
+export function CaptureProps({ capture, onOpen, className, fold, onBack, margin }: { capture: CaptureMeta; onOpen?: (type: string, id: string) => void; className?: string; /** Beside the open note: put away until asked for. */ fold?: boolean; /** That way out undone: back on it. */ onBack?: (id: string) => void
+  /** A note in Writing: who it names, and what the folder it was written from keeps, under its properties. */ margin?: React.ReactNode }): React.JSX.Element {
   const Status = STATUS_ICON[capture.status as keyof typeof STATUS_ICON] ?? STATUS_ICON.open
   // Kept in a folder, it says which (its 'filed' status says nothing on screen), read live as the chip above reads it.
   const folderOf = useCaptureFolderOf()[capture.id]
@@ -1189,6 +1225,7 @@ export function CaptureProps({ capture, onOpen, className, fold, onBack }: { cap
     <Props className={className} fold={fold}>
       {/* Beside its page, the note's properties head its details, as Linear's issues have them. */}
       {fold && <PropertyStrip panel table="captures" id={capture.id} kind={capture.kind} fields={capture.fields} text={capture.label} created={capture.capturedAt} updated={capture.editedAt} cited={!!capture.medium?.trim()} />}
+      {margin}
       {/* Where it can go, open to see; where it is now is the island's own state, at its heading's end, never a row
           among the things to press. Folded by hand, it stays folded. */}
       <Island compact name="Status" filled title="Where it goes"

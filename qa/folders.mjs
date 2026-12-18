@@ -162,7 +162,7 @@ try {
   // whatever the sidebar shows: an everyday user folds and unfolds Writing's row and the tab row stays word for word,
   // with Pages first, and Edited never wears Pages' head ("Writing", "New folder").
   const tabWords = async () => (await h.locator('[data-folder-kinds] [role="tab"]').allTextContents()).map((one) => one.trim()).join(' | ')
-  const writingFold = h.locator('aside [data-folders-fold="article"]').first()
+  const writingFold = h.locator('aside [data-folders-fold="writing"]').first()
   if ((await writingFold.getAttribute('aria-expanded').catch(() => null)) !== 'true') { await writingFold.click().catch(() => {}); await wait(600) }
   const tabsUnfolded = await tabWords()
   await writingFold.click().catch(() => {}); await wait(700)
@@ -176,8 +176,8 @@ try {
   await h.locator('[data-folder-kinds] [role="tab"]', { hasText: /^Edited/ }).first().click().catch(() => {}); await wait(600)
   check('Edited has no folder head over it ("Writing", "New folder")', (await h.locator('[data-page="articles"] [data-folders-title], [data-page="articles"] [data-folders-new-page]').count()) === 0)
   await h.locator('[data-folder-kinds] [role="tab"]', { hasText: /^Pages/ }).first().click().catch(() => {}); await wait(600)
-  const filedNow = await c.v('folders:of', 'nuggets')
-  const page = (await c.v('items', 'article')).find((one) => !filedNow[one.id])?.id
+  const filedNow = await c.v('folders:of', 'captures')
+  const page = (await c.writing()).find((one) => !filedNow[one.id])?.id
   const row = await reveal(`[data-page="articles"] button[data-row][data-id="${page}"]`)
   await menu(row, 'Keep in folder…')
   check('"Keep in folder…" opens the picker', await h.locator('[data-folder-picker]').isVisible())
@@ -198,19 +198,19 @@ try {
   await h.keyboard.press('Enter')
   await wait(700)
   check('↵ keeps it there, said with its notice', await until(async () => /Moved the page into “Thesis”/.test(await said())), await said())
-  check('it is in Thesis', await until(async () => (await c.v('folders:of', 'nuggets'))[page] === thesis.id), JSON.stringify((await c.v('folders:of', 'nuggets'))[page] ?? null))
+  check('it is in Thesis', await until(async () => (await c.v('folders:of', 'captures'))[page] === thesis.id), JSON.stringify((await c.v('folders:of', 'captures'))[page] ?? null))
   // Beside the sidebar's tree, Writing's Pages holds what is in no folder: kept in Thesis, it leaves Pages for Thesis's fold.
   check('kept in Thesis, it leaves Writing\'s Pages', await until(async () => (await h.locator(`[data-page="articles"] button[data-row][data-id="${page}"]`).count()) === 0))
   // ⌘Z puts it back.
   await h.keyboard.press('Meta+z')
   await wait(700)
-  check('⌘Z takes it out again', await until(async () => !(await c.v('folders:of', 'nuggets'))[page]), JSON.stringify((await c.v('folders:of', 'nuggets'))[page] ?? null))
+  check('⌘Z takes it out again', await until(async () => !(await c.v('folders:of', 'captures'))[page]), JSON.stringify((await c.v('folders:of', 'captures'))[page] ?? null))
   // Again, from its own row (in Pages, not necessarily first).
   await menu(await reveal(`[data-page="articles"] button[data-row][data-id="${page}"]`), 'Keep in folder…')
   await h.keyboard.type('Thesis')
   await h.keyboard.press('Enter')
   await wait(700)
-  check('kept in Thesis again', await until(async () => (await c.v('folders:of', 'nuggets'))[page] === thesis.id))
+  check('kept in Thesis again', await until(async () => (await c.v('folders:of', 'captures'))[page] === thesis.id))
   // Edited lists it, wherever it is kept, naming its folder on its meta line. Called "Edited", never "Recent", which is the
   // Recent page's word for what was opened lately (13 Dec: one meaning a word).
   const kindWords = await h.$$eval('[data-folder-kinds] [data-chip]', (all) => all.map((one) => one.textContent.trim())).catch(() => [])
@@ -223,8 +223,8 @@ try {
   // A second page, into a new Writing folder made from the picker's last row: "Reading list", Writing's, as the
   // page it was made for. (Writing and Gems keep their folders apart since 17 Dec: a folder is its own page's.)
   await h.locator('[data-folder-kinds] [role="tab"]', { hasText: /^Pages/ }).first().click().catch(() => {}); await wait(600)
-  const filedThen = await c.v('folders:of', 'nuggets')
-  const page2 = (await c.v('items', 'article')).filter((one) => !filedThen[one.id] && one.id !== page).at(-1)?.id
+  const filedThen = await c.v('folders:of', 'captures')
+  const page2 = (await c.writing()).filter((one) => !filedThen[one.id] && one.id !== page).at(-1)?.id
   await menu(await reveal(`[data-page="articles"] button[data-row][data-id="${page2}"]`), 'Keep in folder…')
   await h.keyboard.type('Reading list')
   await wait(200)
@@ -232,7 +232,7 @@ try {
   await h.keyboard.press('Enter')
   await wait(800)
   const reading = await until(async () => (await c.v('folders')).find((one) => one.name === 'Reading list'))
-  check('one step makes a Writing folder and keeps the page in it', await until(async () => reading?.side === 'writing' && (await c.v('folders:of', 'nuggets'))[page2] === reading.id), JSON.stringify(reading ?? null))
+  check('one step makes a Writing folder and keeps the page in it', await until(async () => reading?.side === 'writing' && (await c.v('folders:of', 'captures'))[page2] === reading.id), JSON.stringify(reading ?? null))
 
   // A gem, into a new folder made on Gems from the picker's last row: a Gems folder, at the top of Gems, the gem out of
   // the loose list and in it.
@@ -252,9 +252,9 @@ try {
 
 
   // The folder's page is Writing's own list, holding only what the folder keeps: a second page, both in a group.
-  const pages = (await c.v('items', 'article')).filter((one) => one.id !== page).slice(0, 1).map((one) => one.id)
-  await c.v('folders:file', pages.map((id) => ({ type: 'article', id })), thesis.id)
-  await c.v('groups:arrange', 'article', { top: ['g:qa-deep'], groups: { 'qa-deep': [page, pages[0]] }, make: { id: 'qa-deep', name: 'Deep dives' } })
+  const pages = (await c.writing()).filter((one) => one.id !== page).slice(0, 1).map((one) => one.id)
+  await c.v('folders:file', pages.map((id) => ({ type: 'capture', id })), thesis.id)
+  await c.v('groups:arrange', 'writing', { top: ['g:qa-deep'], groups: { 'qa-deep': [page, pages[0]] }, make: { id: 'qa-deep', name: 'Deep dives' } })
   await h.locator(`[data-side-folder="${thesis.id}"]`).click({ modifiers: ['Meta'] })
   await wait(1200)
   const rows = () => h.locator('[data-page="folders"] button[data-row]')
@@ -271,7 +271,7 @@ try {
   await shot('folder-page')
   // Its row's own menu takes a page out of the folder, as in Writing; Undo puts it back.
   await menu(h.locator(`[data-page="folders"] button[data-row][data-id="${page}"]`), 'Take out of Thesis')
-  check('"Take out of Thesis" on its row takes it off this page', await until(async () => !(await c.v('folders:of', 'nuggets'))[page] && !(await ids()).includes(page)), JSON.stringify(await ids()))
+  check('"Take out of Thesis" on its row takes it off this page', await until(async () => !(await c.v('folders:of', 'captures'))[page] && !(await ids()).includes(page)), JSON.stringify(await ids()))
   await h.keyboard.press('Meta+z')
   check('⌘Z puts it back on the folder\'s page', await until(async () => (await ids()).includes(page)), JSON.stringify(await ids()))
   // An everyday user right-clicks one page in the folder's group, then ⌘-clicks both and right-clicks the same page again:
@@ -324,8 +324,8 @@ try {
   // Writing and on a folder alike (the owner, 11 Dec: "why is there a second side bar to begin with").
   await c.go('articles')
   // A page kept in no folder, so it opens at Writing's top (one kept in Thesis would open on Thesis' own page).
-  const filedAll = await c.v('folders:of', 'nuggets')
-  const loose = (await c.v('items', 'article')).find((one) => !filedAll[one.id])?.id
+  const filedAll = await c.v('folders:of', 'captures')
+  const loose = (await c.writing()).find((one) => !filedAll[one.id])?.id
   await (await reveal(`[data-page="articles"] button[data-row][data-id="${loose}"]`)).click()
   await wait(1200)
   await shot('writing-open')
@@ -342,8 +342,8 @@ try {
   await h.keyboard.press('Meta+[')
   await wait(900)
   check('Back returns to the folder\'s list', (await rows().count()) === 2, `${await rows().count()}`)
-  await c.v('folders:file', [{ type: 'article', id: page }], null)
-  await c.v('folders:file', [{ type: 'article', id: pages[0] }], null)
+  await c.v('folders:file', [{ type: 'capture', id: page }], null)
+  await c.v('folders:file', [{ type: 'capture', id: pages[0] }], null)
   check('the empty folder says how things get in, in one line', await until(async () => /Drag a page or note onto Thesis/.test((await h.locator('[data-folder-fact]').textContent()) ?? '')))
   // Its front: nothing until asked; the head pointed at, "Add a cover" and "Add words" as quiet icons among its actions
   // (never chips over or under the path); words typed are kept as it is left.
@@ -372,7 +372,7 @@ try {
   check('the words are kept with the folder', await until(async () => /Chapters for the thesis/.test((await c.v('folders')).find((one) => one.id === thesis.id)?.front ?? '')))
 
   // The sidebar's tree, Notion's way: pointed at, a folder's icon gives way to its fold, "…" and "+" at its right.
-  await c.v('folders:file', [{ type: 'article', id: page }], thesis.id)
+  await c.v('folders:file', [{ type: 'capture', id: page }], thesis.id)
   const fRow = h.locator(`[data-side-folder="${thesis.id}"]`)
   await fRow.hover()
   await wait(250)
@@ -403,16 +403,16 @@ try {
   const lights = await h.evaluate(() => [...document.querySelectorAll('aside [data-side-row][aria-current="page"]:not([inert] *)')].map((one) => `${one.closest('[data-side-section]')?.getAttribute('data-side-section')}: ${one.getAttribute('title') ?? one.textContent.trim().slice(0, 30)}`))
   check('a page there opens, lit in the tree, the one light', (await inTree.getAttribute('aria-current')) === 'page' && lights.length === 1, JSON.stringify(lights))
   // "+": a page made inside it, filed there and opened.
-  const before2 = Object.values(await c.v('folders:of', 'nuggets')).filter((one) => one === thesis.id).length
+  const before2 = Object.values(await c.v('folders:of', 'captures')).filter((one) => one === thesis.id).length
   await fRow.hover()
   await wait(200)
   await h.locator(`aside [data-folder-add="${thesis.id}"]`).click()
-  check('"+" makes a page inside it and opens it', await until(async () => Object.values(await c.v('folders:of', 'nuggets')).filter((one) => one === thesis.id).length === before2 + 1))
+  check('"+" makes a page inside it and opens it', await until(async () => Object.values(await c.v('folders:of', 'captures')).filter((one) => one === thesis.id).length === before2 + 1))
   await wait(600)
   // The same from its right-click menu, where a first-timer looks for it: "+" shows only under the pointer (the owner,
   // 14 Dec: "so i cant create a new page from here?").
   await menu(fRow, 'New page inside')
-  check('its menu’s “New page inside” makes a page inside it too', await until(async () => Object.values(await c.v('folders:of', 'nuggets')).filter((one) => one === thesis.id).length === before2 + 2))
+  check('its menu’s “New page inside” makes a page inside it too', await until(async () => Object.values(await c.v('folders:of', 'captures')).filter((one) => one === thesis.id).length === before2 + 2))
   await wait(600)
   // Its menu, grouped as Notion's, with when it was last changed at its foot.
   await fRow.click({ button: 'right' })
@@ -516,8 +516,8 @@ try {
   }
   // Writing's own row takes what leaves a folder: no "Not in a folder" row anywhere (22 Nov).
   const unfiledRow = writingRow()
-  const folderOfPage = async () => (await c.v('folders:of', 'nuggets'))[page] ?? null
-  await c.v('folders:file', [{ type: 'article', id: page }], thesis.id)
+  const folderOfPage = async () => (await c.v('folders:of', 'captures'))[page] ?? null
+  await c.v('folders:file', [{ type: 'capture', id: page }], thesis.id)
   await fRow.hover()
   await h.locator(`aside [data-folder-fold="${thesis.id}"]`).click()
   await wait(700)
@@ -550,7 +550,7 @@ try {
   const gemThere = await reveal(`[data-page="articles"] button[data-row][data-id="${gem}"]`)
   if (await gemThere.count()) {
     await drag(gemThere.first(), h.locator(`[data-side-folder="${thesis.id}"]`))
-    check('a gem carried onto a Writing folder is refused in words, and stays in its Gems folder', await until(async () => /Writing folders hold writing/.test(await said())) && (await c.v('folders:of', 'nuggets'))[gem] === quotes?.id, `${await said()} | ${(await c.v('folders:of', 'nuggets'))[gem]}`)
+    check('a gem carried onto a Writing folder is refused in words, and stays in its Gems folder', await until(async () => /Writing folders hold notes/.test(await said())) && (await c.v('folders:of', 'nuggets'))[gem] === quotes?.id, `${await said()} | ${(await c.v('folders:of', 'nuggets'))[gem]}`)
   } else check('a gem carried onto a Writing folder is refused in words, and stays in its Gems folder', false, 'the gem is not in Writing\'s Edited')
   await h.locator('[data-folder-kinds] [role="tab"]', { hasText: /^Pages/ }).first().click().catch(() => {}); await wait(600)
 
@@ -818,7 +818,7 @@ try {
       const id = await folds.nth(i).getAttribute('data-folder-page-fold').catch(() => null)
       const level = side.locator(`[data-folder-page-in="${id}"]`).first()
       if (!(await level.count())) { await folds.nth(i).click().catch(() => {}); await wait(600) }
-      const pages = level.locator('[data-folder-thing][data-drag-kind="article"]')
+      const pages = level.locator('[data-folder-thing][data-drag-kind="capture"]')
       if (await pages.count() >= 2) held = { level, pages, id }
     }
     const said = { found: !!held }
@@ -864,7 +864,7 @@ try {
   {
     const all = await c.v('folders')
     const deep = all.filter((one) => one.parent && !one.archived && one.pages > 0).map((one) => ({ ...one, up: all.find((up) => up.id === one.parent) })).sort((a, b) => (b.up?.parent ? 1 : 0) - (a.up?.parent ? 1 : 0))[0]
-    const inDeep = deep && (await c.v('folders:items', deep.id)).find((one) => one.type === 'article' && !one.archived)
+    const inDeep = deep && (await c.v('folders:items', deep.id)).find((one) => one.type === 'capture' && !one.archived)
     // At the owner's window, where the Inbox's list stands beside the open note.
     await c.size(1830, 1100); await wait(700)
     // Every folder folded and the sidebar at its top, as someone who has just come in has it.
@@ -921,8 +921,8 @@ try {
     // One list, not two: a page in an unfolded folder answers as a loose one does, in its menu, its picks, its privacy, its
     // order and its search (the owner, 16 Dec, of a copy with 6 of the 15 lines: "why are you failing to literally copy?").
     {
-      const looseRow = h.locator('aside [data-side-list] button[data-row][data-type="article"]:not([data-folder-page-in] *)').first()
-      const nestedRow = h.locator('aside [data-side-list] [data-folder-page-in] button[data-row][data-type="article"]').first()
+      const looseRow = h.locator('aside [data-side-list] button[data-row][data-type="capture"]:not([data-folder-page-in] *)').first()
+      const nestedRow = h.locator('aside [data-side-list] [data-folder-page-in] button[data-row][data-type="capture"]').first()
       const nestedId = await nestedRow.getAttribute('data-id').catch(() => null)
       const nested = h.locator(`aside [data-side-list] [data-folder-page-in] button[data-row][data-id="${nestedId}"]`).first()
       const lines = async (row) => {
@@ -951,7 +951,7 @@ try {
       await nested.focus(); await h.keyboard.press('ArrowDown'); await wait(200)
       check('…↓ goes on to the next row', await h.evaluate((id) => { const at = document.activeElement; return !!at?.closest('aside [data-side-list]') && at.dataset.id !== id }, nestedId))
       // Private: its name blurred as a loose one's is.
-      const other = await h.evaluate((id) => [...document.querySelectorAll('aside [data-side-list] [data-folder-page-in] button[data-row][data-type="article"]')].find((one) => one.dataset.id !== id && !one.hasAttribute('data-open') && !one.hasAttribute('aria-current'))?.dataset.id, nestedId)
+      const other = await h.evaluate((id) => [...document.querySelectorAll('aside [data-side-list] [data-folder-page-in] button[data-row][data-type="capture"]')].find((one) => one.dataset.id !== id && !one.hasAttribute('data-open') && !one.hasAttribute('aria-current'))?.dataset.id, nestedId)
       const closed = h.locator(`aside [data-side-list] [data-folder-page-in] button[data-row][data-id="${other}"]`).first()
       await closed.scrollIntoViewIfNeeded(); await closed.click({ button: 'right' }); await wait(300)
       await h.locator('[role="menuitem"]', { hasText: 'Make it private' }).last().click(); await wait(800)
@@ -1343,6 +1343,53 @@ try {
     await c.go('articles'); await wait(1000)
     check('and Writing does not show it', !made || (await h.locator(`[data-side-folder="${made.id}"], [data-folder-open="${made.id}"]`).count()) === 0)
     await shot('gems-folders')
+  }
+
+  // Every note one kind (18 Dec): an everyday user keeps four pages of Writing and three Inbox notes in one folder. The
+  // folder shows seven rows of one kind, and seven picked offer one menu: “Make 7 tasks”, a gem, the Bin. “Take out”
+  // on a former page and on a former Inbox note sends both to the top of Writing, never back to the Inbox.
+  {
+    const seven = await c.v('folders:make', 'Seven', null, 'writing')
+    const sevenId = typeof seven === 'string' ? seven : seven.id
+    const doc = (text) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })
+    const pages = []
+    for (let n = 1; n <= 4; n++) {
+      const id = await c.v('article:new', sevenId)
+      await h.evaluate(([one, body]) => window.api.captures.save(one, { title: body.content[0].content[0].text, body }), [id, doc(`Seven page ${n}`)])
+      pages.push(id)
+    }
+    const inbox = []
+    for (let n = 1; n <= 3; n++) inbox.push(await h.evaluate((body) => window.api.captures.create({ kind: 'note', body }), doc(`Seven inbox note ${n}`)))
+    await c.v('folders:file', inbox.map((id) => ({ type: 'capture', id })), sevenId)
+    await h.locator(`aside [data-side-folder="${sevenId}"]`).first().click()
+    await wait(1200)
+    const rows = h.locator('[data-page="folders"] button[data-row]')
+    await until(async () => (await rows.count()) === 7)
+    const kinds = await rows.evaluateAll((all) => all.map((one) => one.dataset.type))
+    check('seven notes in one folder: seven rows, all of one kind', kinds.length === 7 && kinds.every((one) => one === 'capture'), kinds.join())
+    await rows.first().click()
+    await rows.last().click({ modifiers: ['Shift'] })
+    await wait(300)
+    await rows.nth(3).click({ button: 'right' })
+    await wait(300)
+    const offered = (await h.locator('[role="menu"]').last().innerText().catch(() => '')) ?? ''
+    check('seven picked, pages and Inbox notes together: one menu with “Make 7 tasks”, a gem and the Bin', /Make 7 tasks/.test(offered) && /gem/i.test(offered) && /Bin/.test(offered), offered.replace(/\s+/g, ' ').slice(0, 240))
+    const tasksBefore = (await c.v('tasks')).length
+    await h.getByRole('menuitem', { name: /Make 7 tasks/ }).first().click()
+    check('“Make 7 tasks” makes seven tasks', await until(async () => (await c.v('tasks')).length === tasksBefore + 7), String((await c.v('tasks')).length - tasksBefore))
+    await h.keyboard.press('Escape')
+    await wait(300)
+    const statusOf = (id) => h.evaluate((one) => window.api.captures.list().then((all) => all.find((row) => row.id === one)?.status ?? 'gone'), id)
+    const folderOf = async (id) => (await c.v('folders:of', 'captures'))[id] ?? null
+    for (const [what, id] of [['a former page', pages[0]], ['a former Inbox note', inbox[0]]]) {
+      await menu(h.locator(`[data-page="folders"] button[data-row][data-id="${id}"]`), /^Take out of Seven/)
+      check(`“Take out” on ${what}: out of the folder, at the top of Writing, not in the Inbox`, await until(async () => (await folderOf(id)) === null && (await statusOf(id)) === 'filed'), `${await folderOf(id)} ${await statusOf(id)}`)
+    }
+    const gemsBefore = (await c.v('items', 'nugget')).length
+    await menu(h.locator(`[data-page="folders"] button[data-row][data-id="${pages[1]}"]`), /gem/i)
+    check('a gem made from a former page', await until(async () => (await c.v('items', 'nugget')).length === gemsBefore + 1))
+    await menu(h.locator(`[data-page="folders"] button[data-row][data-id="${inbox[1]}"]`), /Bin/)
+    check('the Bin takes a former Inbox note from its folder', await until(async () => (await statusOf(inbox[1])) === 'discarded'))
   }
 
   check('no page errors', !errors.length, errors.slice(0, 3).join(' | '))

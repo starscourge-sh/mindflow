@@ -5,7 +5,7 @@ import { Plus, Trash, X } from 'lucide-react'
 import type { Readable } from './read-through'
 
 import { unloaded, useLive, haligtree, type Item } from '@/lib/haligtree'
-import { exampleIdeas, exampleQuestions, exampleWriting } from '@/lib/examples'
+import { exampleIdeas, exampleQuestions } from '@/lib/examples'
 import { Example } from './example'
 import { makeTask, makeTasks } from '@/lib/tasks'
 import { escapeLetsGo, useSelectAll } from '@/lib/select-all'
@@ -25,23 +25,23 @@ import { questionEntry, questionRowMenu, startQuestion } from './questions-view'
 import { num } from '../../../../main/dates'
 import { useHere } from '@/lib/split'
 
-const TIERS = [{ id: 'nugget', label: 'Gems' }, { id: 'article', label: 'Writing' }, { id: 'question', label: 'Questions' }] as const
+const TIERS = [{ id: 'nugget', label: 'Gems' }, { id: 'question', label: 'Questions' }] as const
 
 /**
- * What you kept, in the prompt: gems, articles and the questions you are
+ * What you kept, in the prompt: gems and the questions you are
  * holding (open ones only; the settled wait in the main window), newest first, each one
  * opened right here. j and k move, Enter opens, and a right click has the rest.
  */
 /** `inFront`: quick capture's panel says when its list is the one in front, so ⌘A and ⌫ never reach it out of sight. */
 export function KeptPanel({ onOpen, open, onRead, inFront }: { onOpen: (type: string, id: string) => void; open?: string; onRead: (items: Readable[], start: number) => void; inFront?: () => boolean }): React.JSX.Element {
-  const [tier, setTier] = useState<'nugget' | 'article' | 'question'>('nugget')
+  const [tier, setTier] = useState<'nugget' | 'question'>('nugget')
   // Archived, or in the Bin, is out of sight here as in the main window.
   const all = useLive(() => haligtree.items(tier).then((list) => list.filter((one) => !one.archivedAt && (tier !== 'question' || !one.closedAt))), [] as Item[], [tier], ['item'])
   // The same filters as the main window's list, kept apart per tier.
   const { groups, display, chips, density } = useItemDisplay(`prompt:${tier}`, all)
   const items = groups.flatMap(([, list]) => list)
   const [cursor, setCursor] = useListKeys(items.length, { onOpen: (index) => onOpen(tier, items[index].id), opened: items.findIndex((one) => one.id === open), onExtend: (from, to) => picking.extend(items[from]?.id, items[to].id) })
-  // x picks several gems, to start one article from them all.
+  // x picks several gems, to start one note in Writing from them all.
   const [chosen, setChosen] = useState<string[]>([])
   useEffect(() => setChosen([]), [tier])
   // ⌘-click, ⇧-click, ⇧↑ and ⇧↓ pick as Finder does.
@@ -91,8 +91,8 @@ export function KeptPanel({ onOpen, open, onRead, inFront }: { onOpen: (type: st
     void haligtree.article(ids).then((id) => {
       chime('promote')
       setChosen([])
-      toast(ids.length > 1 ? `A page, from ${num(ids.length)} gems` : 'A page, from this gem')
-      onOpen('article', id)
+      toast(ids.length > 1 ? `A note in Writing, from ${num(ids.length)} gems` : 'A note in Writing, from this gem')
+      onOpen('capture', id)
     })
   // The thought button sits in the row's own line, after its marks, so it
   // never lands on the title or on the private mark.
@@ -120,13 +120,10 @@ export function KeptPanel({ onOpen, open, onRead, inFront }: { onOpen: (type: st
   return (
     <div className="flex flex-col gap-1 text-sm">
       <Strip className="@container/strip flex h-8 min-w-0 items-center gap-1 px-1">
-        <Chips className="shrink-0" options={TIERS} on={(id) => id === tier} pick={(id) => setTier(id as 'nugget' | 'article' | 'question')} />
+        <Chips className="shrink-0" options={TIERS} on={(id) => id === tier} pick={(id) => setTier(id as 'nugget' | 'question')} />
         {/* Read only when there is something to read. */}
         {all.length > 0 && <Tip label="One note at a time, full screen, from the highlighted one  ⇧⌘R"><Button variant="ghost" size="sm" className="ml-auto" aria-label="Read through" onClick={read}><AliveIcon icon={BookIcon} size={14} /> <span className="hidden @[27rem]/strip:inline">Read through</span></Button></Tip>}
         {tier !== 'question' && <span className={all.length ? '' : 'ml-auto'}>{display}</span>}
-        {tier === 'article' && (
-          <Button variant="ghost" size="sm" onClick={() => void haligtree.newArticle().then((id) => (chime('promote'), onOpen('article', id)))}><Plus className="size-3.5" /> New page</Button>
-        )}
         {tier === 'question' && (
           <Tip label="New question"><Button variant="ghost" size="icon-sm" aria-label="New question" className={all.length ? '' : 'ml-auto'} onClick={() => void startQuestion(onOpen)}><Plus className="size-3.5" /></Button></Tip>
         )}
@@ -137,7 +134,7 @@ export function KeptPanel({ onOpen, open, onRead, inFront }: { onOpen: (type: st
           <Tip label="A study task for each, linked to its note">
             <Button variant="ghost" size="sm" onClick={makeEach}>{chosen.length === 1 ? 'Make it a task' : `Make ${num(chosen.length)} tasks`}</Button>
           </Tip>
-          {tier === 'nugget' && <Button variant="ghost" size="sm" onClick={() => article(chosen)}>Start a page from {chosen.length === 1 ? 'it' : 'these'}</Button>}
+          {tier === 'nugget' && <Button variant="ghost" size="sm" onClick={() => article(chosen)}>Start a note from {chosen.length === 1 ? 'it' : 'these'}</Button>}
           <Tip label={`Move to the Bin, where ${chosen.length === 1 ? 'it' : 'they'} can come back  ⌫`}>
             <Button variant="ghost" size="sm" aria-label="Move to the Bin" onClick={() => toBin(chosen)}><Trash className="size-3.5" /> Bin</Button>
           </Tip>
@@ -166,13 +163,13 @@ export function KeptPanel({ onOpen, open, onRead, inFront }: { onOpen: (type: st
         />
       ) : unloaded(all) ? null : !all.length ? (
         // Nothing kept yet: the tab as it will look, with a few made-up ones.
-        <Example compact tryIt={tier === 'nugget' ? 'pick a note in your Inbox list and press P. It lands here, ready to come back to you.' : tier === 'question' ? 'press H on a note in your Inbox. It is held here, gathering clues.' : 'press “New page” above, or start one from a gem.'}>
-          <NoteList groups={[['', (tier === 'nugget' ? exampleIdeas() : tier === 'question' ? exampleQuestions().filter((one) => !one.closedAt) : exampleWriting()).map((one) => (tier === 'question' ? questionEntry(one) : itemEntry(one)))]]}
+        <Example compact tryIt={tier === 'nugget' ? 'pick a note in your Inbox list and press P. It lands here, ready to come back to you.' : 'press H on a note in your Inbox. It is held here, gathering clues.'}>
+          <NoteList groups={[['', (tier === 'nugget' ? exampleIdeas() : exampleQuestions().filter((one) => !one.closedAt)).map((one) => (tier === 'question' ? questionEntry(one) : itemEntry(one)))]]}
             density={tier === 'question' ? 'list' : density} table="nuggets" cursor={-1} onPick={() => undefined} />
         </Example>
       ) : (
-        <Empty compact title={tier === 'nugget' ? 'No gems yet' : tier === 'question' ? 'No questions yet' : 'No pages yet'}>
-          {tier === 'nugget' ? 'Keep one from your Inbox with P and it lands here, to come back to you.' : tier === 'question' ? 'For what you keep thinking about and cannot answer yet. Press H on a note in your Inbox to make it a question.' : 'Your own words on one idea. Start one with “New page”, or from one of your gems.'}
+        <Empty compact title={tier === 'nugget' ? 'No gems yet' : 'No questions yet'}>
+          {tier === 'nugget' ? 'Keep one from your Inbox with P and it lands here, to come back to you.' : 'For what you keep thinking about and cannot answer yet. Press H on a note in your Inbox to make it a question.'}
         </Empty>
       )}
     </div>

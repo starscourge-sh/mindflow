@@ -33,7 +33,8 @@ try {
   const before = {
     folders: n("select count(*) from note_groups where list = 'folders' and archived_at is null"),
     gems: n("select count(*) from nuggets where binned_at is null and superseded_by is null and archived_at is null and tier in ('nugget', 'question')"),
-    pages: n("select count(*) from nuggets where binned_at is null and superseded_by is null and archived_at is null and tier = 'article'"),
+    // Writing's notes (once pages): kept, out of the Inbox.
+    pages: n("select count(*) from captures where status = 'filed' and archived_at is null"),
     // A light subtask is no task of its own (it is counted nowhere): only under its task, and it goes with it.
     tasks: n(`select count(*) from tasks where status = 'open' and not ${LIGHT}`),
     highlights: n('select count(*) from pdf_highlights'),
@@ -76,15 +77,15 @@ try {
   await check('no page or gem left loose in Writing', (await v('folders:items', 'unfiled')).length === 0)
   {
     // Every page, gem and question not in the Bin ends put away, earlier wordings too; none deleted (all of them still there).
-    const live = n("select count(*) from nuggets where binned_at is null and archived_at is null and tier in ('nugget', 'question', 'article')")
-    const total = n("select count(*) from nuggets where binned_at is null and superseded_by is null and tier in ('nugget', 'question', 'article')")
-    const left = (() => { const db = new DatabaseSync(file, { readOnly: true }); try { return db.prepare("select tier, superseded_by is not null as earlier, substr(coalesce(nullif(title, ''), body, ''), 1, 40) as words from nuggets where binned_at is null and archived_at is null and tier in ('nugget', 'question', 'article') limit 8").all() } finally { db.close() } })()
+    const live = n("select (select count(*) from nuggets where binned_at is null and archived_at is null and tier in ('nugget', 'question')) + (select count(*) from captures where status = 'filed' and archived_at is null)")
+    const total = n("select (select count(*) from nuggets where binned_at is null and superseded_by is null and tier in ('nugget', 'question')) + (select count(*) from captures where status = 'filed')")
+    const left = (() => { const db = new DatabaseSync(file, { readOnly: true }); try { return db.prepare("select tier, superseded_by is not null as earlier, substr(coalesce(nullif(title, ''), body, ''), 1, 40) as words from nuggets where binned_at is null and archived_at is null and tier in ('nugget', 'question') limit 8").all() } finally { db.close() } })()
     await check('every gem, question and page put away, none deleted', live === 0 && total === before.gems + before.pages, `still in sight ${live}, there ${total} of ${before.gems + before.pages} before; left: ${JSON.stringify(left)}`)
   }
   {
     const after = await stampSays()
     const said = Number((/([\d,]+) of 1,000/.exec(after)?.[1] ?? 'NaN').replace(/,/g, ''))
-    const inSight = n("select (select count(*) from captures where status not in ('discarded', 'promoted') and archived_at is null) + (select count(*) from nuggets where binned_at is null and archived_at is null and tier in ('nugget', 'article', 'question'))")
+    const inSight = n("select (select count(*) from captures where status not in ('discarded', 'promoted') and archived_at is null) + (select count(*) from nuggets where binned_at is null and archived_at is null and tier in ('nugget', 'question'))")
     await check('the reader card’s stamp counts only the notes still in sight', said === inSight && after !== stampBefore, `before "${stampBefore}", after "${after}", in sight ${inSight}`)
   }
   await check('the Inbox kept as it was', n("select count(*) from captures where status = 'open' and folder_id is null and archived_at is null") === before.inbox)

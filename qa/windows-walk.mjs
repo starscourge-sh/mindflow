@@ -531,7 +531,7 @@ try {
   {
     await mainUp()
     if ((await panes()).length < 2) (await h.keyboard.press('Meta+Backslash'), await until(async () => (await panes()).length === 2))
-    const row = h.locator('aside [data-drag-open^="article:"]').first()
+    const row = h.locator('aside [data-drag-open^="capture:"]').first()
     await row.scrollIntoViewIfNeeded().catch(() => {})
     const from = await row.boundingBox().catch(() => null)
     const side = await h.locator('[data-split-area] [data-pane]').first().boundingBox().catch(() => null)

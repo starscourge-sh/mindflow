@@ -368,8 +368,8 @@ export function noteActions({ day = true }: { day?: boolean } = {}): Action[] {
       // A capture's Bin is among its ways out, above.
       ...(ways.some((way) => way.label === 'Move to the Bin') ? [] : [{ label: 'Move to the Bin', hint: 'This note', cue: null, run: () => void moveToBin([{ type: note.type, id: note.id }]) }]),
       windowRow(() => openApart(note.type, note.id), smallHolds(note.type) ? () => openSmall(note.type, note.id) : null, { hint: smallHolds(note.type) ? 'This note, in its own window or a small one' : 'This note, in its own window', ...(canSplit() ? { keys: '⌘O' } : {}), cue: null }),
-      // A page of Writing's only, as its own “Writing tools” offer it (writer-tools.tsx `writerMenu`): ⌘K offers only what the note's menus do.
-      ...(note.type === 'article' ? [{ label: 'Set a word aim', hint: 'For this note: 800 words, or 800 by Friday', cue: null, run: () => void window.dispatchEvent(new CustomEvent('haligtree:aim')) }] : []),
+      // A note of Writing's only, as its own “Writing tools” offer it (writer-tools.tsx `writerMenu`): ⌘K offers only what the note's menus do.
+      ...(note.type === 'capture' && note.status === 'filed' ? [{ label: 'Set a word aim', hint: 'For this note: 800 words, or 800 by Friday', cue: null, run: () => void window.dispatchEvent(new CustomEvent('haligtree:aim')) }] : []),
       // Drafted from the note's own words, kept or dropped beside it (note-questions.tsx).
       ...(questionsFit() ? [{ label: 'Make cards from this note', hint: 'Three to five study cards drafted from it, to keep or drop', cue: null, run: () => makeQuestions() }] : []),
       ...read,

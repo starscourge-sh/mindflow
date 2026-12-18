@@ -56,7 +56,7 @@ export function FolderPicker({ onFolders, onProjects }: { /** "Show me" on the m
       if (!(event.shiftKey && event.metaKey && !event.ctrlKey && !event.altKey && event.code === 'KeyM') || typing() || event.defaultPrevented) return
       const picked = [...document.querySelectorAll<HTMLElement>('[data-row][data-picked]')]
       const rows = picked.length ? picked : [...document.querySelectorAll<HTMLElement>('[data-cursor]')].slice(0, 1)
-      const kinds = ['article', 'nugget', 'question', 'capture', 'task']
+      const kinds = ['nugget', 'question', 'capture', 'task']
       const these = rows.flatMap((row) => {
         const type = row.closest('[data-task-row]') ? 'task' : row.dataset.type
         return row.dataset.id && type && kinds.includes(type) ? [{ type: type as Thing['type'], id: row.dataset.id }] : []

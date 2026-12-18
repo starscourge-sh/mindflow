@@ -300,8 +300,8 @@ export function StrugglingShelf(): React.JSX.Element | null {
   const writeOut = (item: Item): void =>
     void haligtree.article([item.id]).then((id) => {
       chime('promote')
-      toast('A page, from this card')
-      window.api.openInHome('article', id)
+      toast('A note in Writing, from this card')
+      window.api.openInHome('capture', id)
     })
   const open = (item: Item): void => {
     if (item.lineOf) return openLine(item.lineOf, item.prompt)

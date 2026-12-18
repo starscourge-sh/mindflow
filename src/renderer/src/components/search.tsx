@@ -201,9 +201,9 @@ const ISLAND_ORDER = ['Notes', 'Writing', 'Gems', 'Questions', 'Goals', ...CAPTU
 const islandOf = (one: Capture): string =>
   one.match === 'near' ? 'Close spellings'
     : one.type === 'capture' ? (CAPTURE_TYPES.find((type) => type.id === one.kind) ?? CAPTURE_TYPES[0]).many
-    // A page of Writing, a question and a goal each under its own name: under "Gems" a page and a question read as
+    // A question and a goal each under its own name: under "Gems" a question read as
     // gems they are not (13 Dec, read in a test's frames; GLOSSARY: a gem is an idea kept in your own words).
-    : ({ task: 'Tasks', nugget: 'Gems', article: 'Writing', question: 'Questions', goal: 'Goals', event: 'Events', day: 'Journal', pdf: 'PDFs', highlight: 'Highlights', web: 'Web pages', media: 'Files' } as Record<string, string>)[one.type] ?? 'Notes'
+    : ({ task: 'Tasks', nugget: 'Gems', question: 'Questions', goal: 'Goals', event: 'Events', day: 'Journal', pdf: 'PDFs', highlight: 'Highlights', web: 'Web pages', media: 'Files' } as Record<string, string>)[one.type] ?? 'Notes'
 const byKind = (list: Capture[]): [string, Capture[]][] => {
   const by = new Map<string, Capture[]>()
   for (const one of list) {
@@ -283,7 +283,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
   // A highlight is opened in its book, never picked as a place to put or link something (menus off: a pick is all a result is for).
   const matching = (slow ? [] : found).filter((one) => (menus || one.type !== 'highlight') &&
     (!titleOnly || words.every((word) => one.label.toLowerCase().includes(word))) &&
-    (!types.length || types.includes(one.type === 'article' || one.type === 'question' || one.type === 'goal' ? 'nugget' : one.type)) &&
+    (!types.length || types.includes(one.type === 'question' || one.type === 'goal' ? 'nugget' : one.type)) &&
     (!kinds.length || kinds.includes(one.kind)))
   // Before anything is typed, what you pick most and most lately comes first, under Suggested (Raycast's), then the
   // notes you opened last, under Recent. Typed, what you picked after these same words before ("ke" and then Kepler)

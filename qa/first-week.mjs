@@ -109,7 +109,7 @@ try {
   await c.go('articles')
   await wait(1200)
   const page = () => h.evaluate(() => document.querySelector('.\\@container\\/page')?.textContent ?? '')
-  check('Writing shows the page at its top level', /Untitled|New page/.test(await page()), (await page()).slice(0, 200))
+  check('Writing shows the page at its top level', /Untitled|New page|New note/.test(await page()), (await page()).slice(0, 200))
   check('…no "Not in a folder" anywhere', !/Not in a folder/.test(await h.evaluate(() => document.body.textContent ?? '')))
   check('…"New folder" in its head, not the big empty page', (await h.locator('[data-folder-head] [data-folders-new-page]').count()) === 1 && (await h.locator('[data-empty]').count()) === 0)
   await shot('writing-top')
