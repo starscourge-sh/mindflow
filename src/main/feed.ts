@@ -261,7 +261,14 @@ export function registerFeed(): void {
     // None due now: the ones coming up soonest, within two days.
     const near = due.length ? [] : (db.prepare(`select id from nuggets where coalesce(prompt, '') != '' and suspended = 0 and private = 0 and archived_at is null and binned_at is null and state is not null and due_at <= ? order by due_at limit ?`)
       .all(dayjs().add(2, 'day').toISOString(), QUIZZES) as { id: string }[]).map((one) => one.id)
-    return [...due, ...near].filter((id) => cardForQuiz(id)).slice(0, QUIZZES).map((id) => `quiz:${id}`)
+    // Only as many read as the Feed asks: every card due was read in full (its four grades' days, each reading the
+    // whole book's days), which took the Feed six seconds on main with 30,000 cards, and Home waited behind it.
+    const picked: string[] = []
+    for (const id of [...due, ...near]) {
+      if (picked.length === QUIZZES) break
+      if (cardForQuiz(id)) picked.push(`quiz:${id}`)
+    }
+    return picked
   }
   // Graded from the Feed: the renderer grades with Review's own call, then says so here, so a reload shows the grade.
   ipcMain.handle('haligtree:feed:quiz', (_event, id: string, grade: number, due: string): boolean =>
