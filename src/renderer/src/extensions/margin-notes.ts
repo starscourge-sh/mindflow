@@ -366,7 +366,10 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
     // never carries one. Once there it stays, faded while it has nothing to say, so it can fade back in and glide.
     if (cue.parentElement !== host) host.append(cue)
     const em = parseFloat(getComputedStyle(view.dom).fontSize) || 16
-    const hostBox = host.getBoundingClientRect()
+    // Measured from the box it is really placed in, which need not be the editor's own box: measured from the editor's
+    // box, the cue stood 1,242px above the pointer's line once the page scrolled, and on a note's words it was told it
+    // stood clear of (pic-bar's pointer walk, 18 Dec).
+    const hostBox = ((cue.offsetParent as HTMLElement | null) ?? host).getBoundingClientRect()
     cue.style.left = `${col.left - hostBox.left}px`
     cue.style.width = `${col.width}px`
     cue.style.textAlign = col.free ? "right" : ""
@@ -402,6 +405,8 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
     if (!pointer || hovered == null) return
     const at = document.elementFromPoint(pointer.x, pointer.y)
     move({ clientX: pointer.x, clientY: pointer.y, target: at, button: 0 } as unknown as MouseEvent)
+    // Placed again even beside the same line: move() passes a line it already stands by, read after the scroll.
+    place()
   }
   const move = (event: MouseEvent): void => {
     pointer = { x: event.clientX, y: event.clientY }

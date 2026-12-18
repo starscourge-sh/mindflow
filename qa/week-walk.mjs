@@ -647,11 +647,12 @@ try {
     await tab('Month'); await wait(1500)
     // Each week's summary rests as a dot under its number, its words in the number's tip (the owner, 15 Dec: "need a better
     // more apple/dia like to display the week summary, this is a bit too much", a sentence run across every week).
-    const marks = () => h.evaluate(() => [...document.querySelectorAll('[data-cal-level] [data-week-number][data-week-said]')].map((one) => ({ monday: one.getAttribute('data-week-number'), kept: one.getAttribute('data-week-said') === 'kept' })))
+    const marks = () => h.evaluate(() => [...document.querySelectorAll('[data-cal-level] [data-week-number][data-week-said]')].map((one) => ({ monday: one.getAttribute('data-week-number'), kept: one.getAttribute('data-week-said') === 'kept', shown: (() => { const r = one.getBoundingClientRect(); const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.height > 0 && !!at && one.contains(at) })() })))
     for (let i = 0; i < 20 && !(await marks()).some((one) => !one.kept); i++) await wait(300)
     const all = await marks()
     const mine = all.find((one) => one.monday === monday)
-    const read = all.find((one) => !one.kept)
+    // A week in sight: the grid lays the month's neighbours out of view too, and a number out of view shows no tip.
+    const read = all.find((one) => !one.kept && one.shown)
     const tipOf = async (at) => {
       const number = h.locator(`[data-cal-level] [data-week-number="${at}"]`).first()
       const n = (await number.innerText()).trim()
