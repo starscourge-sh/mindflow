@@ -239,11 +239,13 @@ const HANDLE_NESTING = {
       },
     },
     {
-      // A quote's or a callout's lines are carried with it, as its right-click names it: the grip beside a quote's
-      // words carried that one line out and left an empty quote behind (editor-stress, 17 Dec).
+      // A quote's or a callout's only line is carried with it: the grip beside a one-line quote's words carried that
+      // line out and left an empty quote behind (editor-stress, 17 Dec). Where it holds more lines, each is its own,
+      // and one can be carried out, as a line carried in can (break-drag drag-into, 18 Dec: "the grip lifted another
+      // block: the card says “Callout words to read.”").
       id: "quoteLines",
       evaluate: ({ $pos, depth }: { $pos: ResolvedPos; depth: number }) =>
-        depth > 1 && ["blockquote", "callout"].includes($pos.node(depth - 1).type.name) ? 1000 : 0,
+        depth > 1 && ["blockquote", "callout"].includes($pos.node(depth - 1).type.name) && $pos.node(depth - 1).childCount === 1 ? 1000 : 0,
     },
   ],
   // The default prefers the parent whenever the pointer is within 12px of a

@@ -249,7 +249,8 @@ function installer() {
       for (let at = el; at && at !== ed && !after; at = at.parentElement) after = at.nextElementSibling
       return {
         span: after ? Math.max(0, after.getBoundingClientRect().top - r.top) : 0,
-        img: img ? { wide: img.offsetWidth, tall: img.offsetHeight } : null,
+        // The room it has where it stands: what holds the picture's block, inside its padding.
+        img: img ? { wide: img.offsetWidth, tall: img.offsetHeight, room: (() => { const held = (img.closest('[data-node-view-wrapper], figure') ?? img).parentElement; const cs = getComputedStyle(held); return Math.round(held.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) })() } : null,
         chain: at.chain, index: at.index, row: at.row, edTop: ed.getBoundingClientRect().top, edLeft: ed.getBoundingClientRect().left, edRight: ed.getBoundingClientRect().right,
         own: box(r), beside: box(br), words: w ? { x: w.left + 6, y: (w.top + w.bottom) / 2 } : { x: r.left + r.width / 2, y: r.top + Math.min(12, r.height / 2) },
       }
@@ -809,8 +810,12 @@ async function carry(part, kind, goal, { via = null, keep = false, extra = '' } 
       if (indAt && Math.abs(landed.own.top - landed.edTop - want) > 24) problems.push(`it landed at ${Math.round(landed.own.top - landed.edTop)}, the line showed ${Math.round(indAt.top)}${shut ? `, ${Math.round(want)} once its own place ${Math.round(shut)} px over it closed` : ''} (from the note's top)`)
       if (!indAt) problems.push('no line or room showed where it would land')
     }
-    // A picture keeps its size wherever it lands outside a column (owner-8: small in a tall empty panel).
-    if (changed && landed?.img && sourceAt.img && !landed.chain.includes('column') && !sourceAt.chain.includes('column') && Math.abs(landed.img.wide - sourceAt.img.wide) > 2) problems.push(`the picture landed ${landed.img.wide} px wide, it was ${sourceAt.img.wide} px`)
+    // A picture keeps its size wherever it lands outside a column (owner-8: small in a tall empty panel). One that
+    // filled its room fills the new one: a page-wide picture in a toggle or a callout is as wide as their inside, and
+    // carried out it is page-wide again. Any other keeps its width, no wider than the room.
+    const filled = sourceAt.img && Math.abs(sourceAt.img.wide - sourceAt.img.room) <= 2
+    const keeps = landed?.img && sourceAt.img ? (filled ? landed.img.room : Math.min(sourceAt.img.wide, landed.img.room)) : 0
+    if (changed && landed?.img && sourceAt.img && !landed.chain.includes('column') && !sourceAt.chain.includes('column') && Math.abs(landed.img.wide - keeps) > 2) problems.push(`the picture landed ${landed.img.wide} px wide, it was ${sourceAt.img.wide} px`)
     if (changed && landed && !(await motionOff()) && !(await h.evaluate(([ED, spec]) => window.__bd.glided(ED, spec), [ED, what.spec]))) problems.push('it did not glide: no animation ran on it as it landed')
     // It sets off from the card it was in, never from a box of its own round the pointer (What the Pictures Check 39).
     const setOff = changed && landed && cardAt && !(await motionOff()) ? await h.evaluate(([ED, spec]) => window.__bd.glideStart(ED, spec), [ED, what.spec]) : null
