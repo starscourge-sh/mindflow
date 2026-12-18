@@ -116,18 +116,20 @@ const OPEN = { room: 1.1, lead: 0.5, wait: 0.6, page: 0.3, land: 0.2, accent: 0.
  */
 // Slower, every step given room (the owner, 3 Dec: "intro still too quick, including the writing animation and the
 // animation from full screen to small window, also please using a natural feeling easing there").
-const ARRIVAL = { cover: [0.6, 2.6], light: [2.0, 3.4], hand: [3.6, 5.9], mark: [6.4, 7.4], name: [6.8, 8.0], shrink: [8.2, 10.2], titleOut: [11.0, 11.6], tease: 11.9, teaseOut: [16.6, 17.2], page: 17.0 } as const
+const ARRIVAL = { cover: [0.6, 2.6], light: [2.0, 3.4], hand: [3.6, 5.9], mark: [6.4, 7.4], name: [6.8, 8.0], shrink: [8.2, 10.2], titleOut: [11.0, 11.6], tease: 11.9, teaseOut: [15.5, 16.1], page: 15.9 } as const
 /** The card drawing in from the whole window to its place, and its cover's words with it: one clock for both. */
 const DRAW_IN = { delay: ARRIVAL.shrink[0], duration: ARRIVAL.shrink[1] - ARRIVAL.shrink[0], ease: [0.42, 0, 0.58, 1] as const }
 /** A digest opened again: the short arrival, the name over the card's light, then the page. */
-const SHORT = { hand: null, mark: [0.55, 1.2], name: [0.75, 1.5], titleOut: [2.7, 3.1], tease: 3.4, teaseOut: [8.0, 8.5], page: 8.4 } as const
+const SHORT = { hand: null, mark: [0.55, 1.2], name: [0.75, 1.5], titleOut: [2.7, 3.1], tease: 3.4, teaseOut: [6.9, 7.4], page: 7.3 } as const
 /**
  * The tease (the owner, 3 Dec: "add suspense between the digest opening and the first stat screen ... right now you
  * just slap it on"), Wrapped's "5,010 songs kept you company. But one rose above them all. Cue the countdown.": once
  * the name has gone, the span's strongest figures come up over the light one at a time, each a beat after the last,
  * then the promise of what waits at the end, held, and only then the first page. Seconds from `tease`.
  */
-const TEASE = { step: 0.95, promise: 0.35, rise: 0.7 } as const
+// Each figure a beat after the last, and the promise held only as long as it takes to read: the light alone moving on
+// after it read as a wait (the 18 Dec board, 1.1 s cut from both arrivals).
+const TEASE = { step: 0.8, promise: 0.35, rise: 0.7 } as const
 /** The counts' band: its inset from the card's sides (the cover's own, so its left edge is the name's), and half the room between two figures, where their hairline stands. */
 const TEASE_EDGE = '5.5%'
 const TEASE_GUTTER = 'clamp(14px, 2.2vw, 30px)'
