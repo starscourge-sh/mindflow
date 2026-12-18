@@ -241,7 +241,12 @@ function installer() {
       const br = (b?.nodeType === 1 ? b : b?.parentElement ?? el).getBoundingClientRect()
       const w = at.text ? view.coordsAtPos(at.pos + 1) : null
       const img = el.matches('img') ? el : el.querySelector('img')
+      // How far what stands after it rises once it is taken away: the next thing drawn after it, at its own level or,
+      // last in what holds it, after that.
+      let after = null
+      for (let at = el; at && at !== ed && !after; at = at.parentElement) after = at.nextElementSibling
       return {
+        span: after ? Math.max(0, after.getBoundingClientRect().top - r.top) : 0,
         img: img ? { wide: img.offsetWidth, tall: img.offsetHeight } : null,
         chain: at.chain, index: at.index, row: at.row, edTop: ed.getBoundingClientRect().top, edLeft: ed.getBoundingClientRect().left, edRight: ed.getBoundingClientRect().right,
         own: box(r), beside: box(br), words: w ? { x: w.left + 6, y: (w.top + w.bottom) / 2 } : { x: r.left + r.width / 2, y: r.top + Math.min(12, r.height / 2) },
@@ -791,7 +796,13 @@ async function carry(part, kind, goal, { via = null, keep = false, extra = '' } 
     } else {
       if ((goal.type === 'leave' || goal.outside) && landed.chain.includes(HOSTS[goal.host ?? goal.outside].type)) problems.push(`inside ${HOSTS[goal.host ?? goal.outside].name}: ${landed.chain.join(' › ')}`)
       if (goal.type === 'out' && landed.chain.includes(HOSTS[goal.host].type)) problems.push(`still inside ${HOSTS[goal.host].name}: ${landed.chain.join(' › ')}`)
-      if (indAt && Math.abs(landed.own.top - landed.edTop - indAt.top) > 24) problems.push(`it landed at ${Math.round(landed.own.top - landed.edTop)}, the line showed ${Math.round(indAt.top)} (from the note's top)`)
+      // A thin line alone (into a toggle, a callout or a quote, among a column's lines, a column out of its row, a picture
+      // in hand as itself) is drawn with nothing making way (block-carry.tsx point), so its own place is still open
+      // under the hand: letting go closes it, and a line below that place lands higher by as much. A room closes the
+      // place while carried, so its band is where it lands as it stands.
+      const shut = !hold.room && indAt && sourceAt.own.top - sourceAt.edTop < indAt.top ? sourceAt.span : 0
+      const want = indAt ? indAt.top - shut : 0
+      if (indAt && Math.abs(landed.own.top - landed.edTop - want) > 24) problems.push(`it landed at ${Math.round(landed.own.top - landed.edTop)}, the line showed ${Math.round(indAt.top)}${shut ? `, ${Math.round(want)} once its own place ${Math.round(shut)} px over it closed` : ''} (from the note's top)`)
       if (!indAt) problems.push('no line or room showed where it would land')
     }
     // A picture keeps its size wherever it lands outside a column (owner-8: small in a tall empty panel).

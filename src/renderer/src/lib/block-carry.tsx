@@ -1,10 +1,10 @@
 import { num } from '../../../main/dates.ts'
 import { createRoot, type Root } from 'react-dom/client'
 import type { EditorView } from '@tiptap/pm/view'
-import { NodeSelection } from '@tiptap/pm/state'
+import { NodeSelection, type Transaction } from '@tiptap/pm/state'
 import { Fragment, type Node as Block } from '@tiptap/pm/model'
 import { Bookmark, Code, Columns2, Heading, Image, List, ListOrdered, ListTodo, Minus, Quote, Table, Type } from 'lucide-react'
-import { CardAt, CarriedCard, CarriedCount, CarriedSelf, DropLine, OUT, RoomAt, SELF_LIFT, clearWay, makeWay, rester, restBox, roomWait, sideOf, slidePiece, swallowClick, swallowRelease, type Self, type Spot } from '@/components/haligtree/carry'
+import { CardAt, CarriedCard, CarriedCount, CarriedSelf, DropLine, OUT, RoomAt, SELF_LIFT, clearWay, makeWay, rester, restBox, roomWait, sideOf, slidePiece, piecesMoving, swallowClick, swallowRelease, type Self, type Spot } from '@/components/haligtree/carry'
 import { LISTS, MOST, blocksOf as standAlone, columnFor, dropBeside, moveBlocks, placeBlocks, takeOut, type Beside } from '@/extensions/columns'
 import { ITEMS, pickBetween } from '@/extensions/picked-blocks'
 import { NodeRangeSelection } from '@tiptap/extension-node-range'
@@ -96,6 +96,12 @@ type Held = {
   far: ReturnType<typeof rester>
   /** A column carried by its grip: where it would land between the note's blocks, the thin line alone, nothing moved. */
   line: { top: number; left: number; width: number } | null
+  /**
+   * The thin line waits for the blocks to reach where it was placed (`roomWait`), as a room's line does, when it is
+   * placed while blocks are still moving; `drawn` names each such placing, so its wait starts again.
+   */
+  waits: boolean
+  drawn: number
   /**
    * The columns of rows it can go into, other than its own column: each one's box and the blocks in it, as laid out at
    * the lift (tops from the note's top). A row stood in the run as one block, so a line could go above or below it, or
@@ -387,7 +393,7 @@ function lift(view: EditorView, pos: number, x: number, y: number, copy: boolean
   const rest = rester(() => void (held && point(held)))
   const far = rester(() => void (held && point(held)))
   const count = nodes.reduce((sum, one) => sum + (picked && LISTS.has(one.type.name) ? one.childCount : 1), 0)
-  return { view, from, to, nodes, sources, pieces, laid, me, tall: last.bottom - first.top, x, y, copy, column, cols, extras, self: null, out: null, bounds: null, reach: -Infinity, home: false, aim: null, room: null, place: 'own', scrolled: false, kept: null, ticks, ring, title: nameOf(picked ? nodes[0] : node), icon: iconOf(picked ? nodes[0] : node), rest, far, line: null, away, picked, count, hosts, own: copy ? null : own, liftX: x, wasIn: false }
+  return { view, from, to, nodes, sources, pieces, laid, me, tall: last.bottom - first.top, x, y, copy, column, cols, extras, self: null, out: null, bounds: null, reach: -Infinity, home: false, aim: null, room: null, place: 'own', scrolled: false, kept: null, ticks, ring, title: nameOf(picked ? nodes[0] : node), icon: iconOf(picked ? nodes[0] : node), rest, far, line: null, waits: false, drawn: 0, away, picked, count, hosts, own: copy ? null : own, liftX: x, wasIn: false }
 }
 
 /** The column the blocks from `from` to `to` sit in, and what leaving it would do to its row, read once at the lift. */
@@ -564,10 +570,9 @@ function handAt(one: Held): { left: number; top: number } | null {
 const aimY = (one: Held): number => handAt(one)?.top ?? one.y
 
 /**
- * The thin line for a place between blocks, as they rest: halfway between the block that ends there and the block
- * that starts there, as wide as what holds them (the note's column, a column of a row, a list). Read off the note's own
- * blocks at that place, a row of columns one block with all its columns, never off the run's neighbours: carried out
- * of a column, the run's block over the place was its column's last line while the other column ran on lower, and the
+ * The thin line for a place between blocks, as they rest (`gapLine`), as wide as what holds them (the note's column, a
+ * column of a row, a list). Read off the note's own blocks at that place, a row of columns one block with all its
+ * columns, never off the run's neighbours: carried out of a column, the run's block over the place was its column's last line while the other column ran on lower, and the
  * line was drawn through that column's words (the owner's pictures, 16 Dec: across “tested himself as they”).
  */
 function lineAt(one: Held, at: number): { top: number; left: number; width: number } | null {
@@ -585,8 +590,20 @@ function lineAt(one: Held, at: number): { top: number; left: number; width: numb
   const box = holder.getBoundingClientRect()
   const pad = getComputedStyle(holder)
   const [left, right] = [box.left + parseFloat(pad.paddingLeft || '0'), box.right - parseFloat(pad.paddingRight || '0')]
-  const top = above && below ? (above.top + above.height + below.top) / 2 : above ? above.top + above.height + 4 : below!.top - 4
+  const top = gapLine(above, below)
   return { top, left: left + 12, width: Math.max(0, right - left - 20) }
+}
+
+/**
+ * Where a thin line stands between two blocks (tops and heights on one scale), nothing making way: at the head of the
+ * block after, where the top of what is let go will land, 4px over it; between two blocks with little air, halfway,
+ * clear of both. Halfway across a wide gap, a picture let go under a numbered list landed 30px under its line, and a
+ * column let go over a picture 30px under its own (break-drag, 18 Dec: "it landed at 330, the line showed 300").
+ * After the last block, just under it; before the first, just over it.
+ */
+function gapLine(above: { top: number; height: number } | null | undefined, below: { top: number } | null | undefined): number {
+  if (above && below) return Math.max((above.top + above.height + below.top) / 2, below.top - 4)
+  return below ? below.top - 4 : above ? above.top + above.height + 4 : 0
 }
 
 /** What letting go here would do, read off the blocks as they lay at the lift: so the room never chases itself. */
@@ -877,7 +894,7 @@ function point(one: Held, again = false): void {
       const page = one.view.dom.getBoundingClientRect().top
       const [above, below] = [one.laid[next.gap], one.laid[next.gap + 1]]
       const by = restBox(next.by.el)
-      const y = above && below ? (above.top + above.height + below.top) / 2 : above ? above.top + above.height + 4 : below ? below.top - 4 : 0
+      const y = gapLine(above, below)
       one.line = { top: page + y, left: by.left + 12, width: by.width - 20 }
       one.room = null
       lean(null, 0)
@@ -915,6 +932,10 @@ function point(one: Held, again = false): void {
       // a column slid into the gap and the gaps either side of it went uneven under the pointer.
       lean(next?.kind === 'beside' && !next.refused && next.beside.kind === 'wrap' ? next.lean : null, next?.kind === 'beside' ? (next.beside.side === 'left' ? 8 : -8) : 0)
     }
+    // Blocks still on their way: the thin line waits for them there, never drawn across one still moving (break-drag,
+    // 18 Dec: the line under the quote drawn at once while the quote still slid home through it).
+    if (one.line && piecesMoving()) (one.drawn++, (one.waits = true))
+    else if (!one.line) one.waits = false
     // Its own line lit (a task's line sits inside the task's own view, which keeps nothing written on itself).
     const line = next?.kind === 'into' ? one.view.nodeDOM(next.into.node.type.name === 'details' ? next.into.pos : next.into.pos + 1) : null
     light(one.view, line instanceof HTMLElement ? line : null)
@@ -968,7 +989,7 @@ function end(drop: boolean, heard = true, lands = true): void {
       if (moved) range = [tr.mapping.map(aim.at, -1), tr.mapping.map(aim.at, 1)]
       if (range && one.picked) tr.setSelection(pickBetween(tr.doc, ...range))
       // The handle forgets the block it was on: left alone it keeps a position from before the move.
-      if (moved) view.dispatch(tr.setMeta('hideDragHandle', true))
+      if (moved) range = dispatchFollowing(view, tr.setMeta('hideDragHandle', true), range)
     }
   }
   ;(view as unknown as { dragging: unknown }).dragging = null
@@ -987,6 +1008,27 @@ function end(drop: boolean, heard = true, lands = true): void {
   // refusal), it lands at home the same way while the blocks round it glide back there.
   if (first && lands) quietly(view, () => land(view, first, moved ? nodes : null, range, moved || one.copy || one.away ? [] : sources))
   else settled()
+}
+
+/**
+ * Sends the move and says where what landed stands once the editor's own tidying is done: its plugins may change the
+ * note again in the same step (a list the move emptied taken away, two lists side by side made one), and every place
+ * after what they changed moves. Read off the move alone, a bullet carried down past a numbered list was looked for
+ * where its emptied list had stood, found nowhere, and glided in from its old home, not from the card in the hand
+ * (break-drag, 18 Dec: "it set off from 538,303, not from the card in the hand at 596,407").
+ */
+function dispatchFollowing(view: EditorView, tr: Transaction, range: [number, number] | null): [number, number] | null {
+  type Heard = { transaction: Transaction; appendedTransactions: Transaction[] }
+  const editor = (view.dom as HTMLElement & { editor?: { on(event: 'transaction', fn: (heard: Heard) => void): unknown; off(event: 'transaction', fn: (heard: Heard) => void): unknown } }).editor
+  const after: Transaction[] = []
+  const hear = (heard: Heard): void => void (heard.transaction === tr && after.push(...heard.appendedTransactions))
+  editor?.on('transaction', hear)
+  view.dispatch(tr)
+  editor?.off('transaction', hear)
+  if (!range) return null
+  let [start, end] = range
+  for (const one of after) [start, end] = [one.mapping.map(start, -1), one.mapping.map(end, 1)]
+  return [start, end]
 }
 
 /* The landing ------------------------------------------------------------------------------------------------------ */
@@ -1053,10 +1095,10 @@ function land(view: EditorView, first: Standing, nodes: Block[] | null, range: [
   const { duration, easing } = SETTLE
   // What landed: the blocks now in the range the move put them in, or (beside a block, into an item) the same blocks
   // wherever the note now holds them (the very blocks, else ones the same, as a plugin may have redrawn one since).
-  const find = (is: (node: Block, pos: number) => boolean): HTMLElement[] => {
+  const find = (is: (node: Block, pos: number) => boolean, within = range): HTMLElement[] => {
     const found: HTMLElement[] = []
     view.state.doc.descendants((node, pos) => {
-      if (range && (pos >= range[1] || pos + node.nodeSize <= range[0])) return false
+      if (within && (pos >= within[1] || pos + node.nodeSize <= within[0])) return false
       if (!is(node, pos)) return true
       const el = view.nodeDOM(pos)
       if (el instanceof HTMLElement) found.push(el)
@@ -1065,7 +1107,12 @@ function land(view: EditorView, first: Standing, nodes: Block[] | null, range: [
     return found
   }
   const very = !nodes ? home.filter((el) => el.isConnected) : range ? find((node, pos) => pos >= range[0] && pos + node.nodeSize <= range[1]) : find((node) => nodes.includes(node))
-  const landed = very.length || range || !nodes ? very : find((node) => nodes.some((one) => one.eq(node)))
+  // Not found in its range (a change the move never saw moved it): the very blocks let go, wherever they stand; a column
+  // carried out of its row lands as its own blocks. Found nowhere, they glided in from their old home as if they had
+  // only made way, never from the card in the hand.
+  const kept = nodes?.flatMap((one) => (one.type.name === 'column' ? Array.from({ length: one.childCount }, (_, i) => one.child(i)) : [one])) ?? []
+  const anywhere = !very.length && nodes && range ? find((node) => kept.includes(node), null) : []
+  const landed = very.length || !nodes ? very : anywhere.length ? anywhere : range ? very : find((node) => nodes.some((one) => one.eq(node)))
   const moves: Animation[] = []
   // In hand as itself, it is set down where it was held: the note scrolls under it so its new place's top is where its
   // top was in hand, and everything is read on screen from there. Out of its column the row it left shrank by its
@@ -1165,7 +1212,7 @@ function draw(): void {
       )}
       {/* Over a picture in hand as itself, whose top edge it marks: under it, it was hidden by the very picture it places. */}
       {/* From one level to the next (into a toggle, a callout, a quote and out) the one line glides there, never jumps. */}
-      {one.line && <DropLine fixed how={aim?.kind === 'line' ? `block:${aim.at}` : 'line'} style={{ ...one.line, ...(one.self ? { zIndex: 81 } : {}), ...(still() ? {} : { transition: `left 140ms ${OUT}, width 140ms ${OUT}, top 140ms ${OUT}` }) }} />}
+      {one.line && <DropLine key={`line:${one.drawn}`} fixed how={aim?.kind === 'line' ? `block:${aim.at}` : 'line'} style={{ ...one.line, ...(one.self ? { zIndex: 81 } : {}), ...(still() ? {} : { transition: `left 140ms ${OUT}, width 140ms ${OUT}, top 140ms ${OUT}`, animation: one.waits && !one.scrolled ? roomWait() : undefined }) }} />}
       {room && <RoomAt at={room} how={aim?.kind === 'line' ? `block:${aim.at}` : 'own'} place={aim?.kind === 'line' ? one.place : 'own'} now={one.scrolled} />}
       {/* Beside a block: the line stands up at the seam its new column will open at, the height of the block. */}
       {side && !side.refused && (

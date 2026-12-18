@@ -244,6 +244,11 @@ const glideEl = (el: HTMLElement, y: number, now: boolean, quiet: Quiet): void =
   retarget()
 }
 /**
+ * Whether any piece is still on its way to where it was sent (just sent, or still gliding from a place before): a line
+ * placed where they are going waits for them (`roomWait`), as a room's line does, never drawn across one still moving.
+ */
+export const piecesMoving = (): boolean => [...ways.values()].some((one) => Math.abs(one.to[0] - one.at[0]) > 0.5)
+/**
  * One piece slid by `y` on the one clock, for a page whose pieces do not lie in one run (a note's row of columns: the
  * row moves as one, the blocks in a column close up inside it), where makeWay's "everything after the gap" cannot say
  * which piece goes how far. clearWay brings these home with the rest.
@@ -288,8 +293,11 @@ export function makeWay(all: HTMLElement[], carried: HTMLElement, gap: number | 
   if (gap === null) return null
   const me = laid[from]
   if (own) return { top: me.top, height: tall, left: me.left, width: me.width, own: true }
-  // Going down, the room takes the foot of the last piece passed; going up, the head of the first one passed.
-  const top = gap > from ? laid[gap].top + laid[gap].height - tall : laid[gap + 1].top
+  // Going up, the room takes the head of the first piece passed. Going down, it stands where the carried piece will:
+  // its own place and air above the piece after the place, which stays where it is. Taken from the foot of the last
+  // piece passed, it left out the air under that piece: a line carried down past a table landed 25px under its room
+  // (break-drag, 18 Dec: "it landed at 747, the line showed 722"). After everything, under the last piece passed.
+  const top = gap > from ? (laid[gap + 1] ? laid[gap + 1].top - span : laid[gap].top + laid[gap].height - tall) : laid[gap + 1].top
   return { top, height: tall, left: me.left, width: me.width, own: false }
 }
 /** Every piece home: let go, at once where the drop leaves them; put back, gliding there. */
