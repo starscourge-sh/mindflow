@@ -872,6 +872,9 @@ function glow(view: EditorView, id: string | null): void {
   if (sheet.textContent !== rule) sheet.textContent = rule
 }
 
+/** The frame each editor's `lit` waits for after a change. */
+const litSoon = new WeakMap<EditorView, number>()
+
 const placed = new WeakMap<EditorView, HTMLElement[]>()
 
 /** This editor's own notes: a note shown inside this one (an embed) places its own. */
@@ -1111,7 +1114,10 @@ export const MarginNotes = Extension.create({
           view.dom.addEventListener("focusout", turned)
           return {
             update: (now, before) => {
-              lit(now)
+              // Lit after the change is done with, a frame on: run inside the update, it wrote to the notes while the
+              // input rules were still at work, and "> " at a line's start stopped making a quote (18 Dec).
+              cancelAnimationFrame(litSoon.get(now) ?? 0)
+              litSoon.set(now, requestAnimationFrame(() => lit(now)))
               if (now.state.doc === before.doc && key.getState(now.state) === key.getState(before)) {
                 // The page is the same, but a note may have been drawn afresh with its line (another plugin's marks
                 // changed round it as the caret or the pointer moved): placed again before it is painted.
@@ -1130,7 +1136,7 @@ export const MarginNotes = Extension.create({
               clicked = null
               requestAnimationFrame(() => held.field.focus(at))
             },
-            destroy: () => (glows.get(view)?.remove(), view.dom.removeEventListener("mouseover", over), view.dom.removeEventListener("mouseleave", out), view.dom.removeEventListener("focusin", turned), view.dom.removeEventListener("focusout", turned), slidesHeard.delete(slid), size.disconnect(), view.dom.removeEventListener(PAGE_LOOK, looked), cancelAnimationFrame(first), cue.destroy()),
+            destroy: () => (cancelAnimationFrame(litSoon.get(view) ?? 0), glows.get(view)?.remove(), view.dom.removeEventListener("mouseover", over), view.dom.removeEventListener("mouseleave", out), view.dom.removeEventListener("focusin", turned), view.dom.removeEventListener("focusout", turned), slidesHeard.delete(slid), size.disconnect(), view.dom.removeEventListener(PAGE_LOOK, looked), cancelAnimationFrame(first), cue.destroy()),
           }
         },
       }),
