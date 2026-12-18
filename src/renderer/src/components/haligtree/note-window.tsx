@@ -30,6 +30,7 @@ import { collectingNow, collectLine } from '@/lib/collect'
 import { themeActions } from '@/lib/theme'
 import { chime } from '@/lib/sound'
 import { toast, typing } from './ui'
+import { useNoteLocked } from './page-looks'
 import { EXITS, exit } from '@/lib/capture-links'
 import { menuOpen } from '@/lib/menu-keys'
 import { noteLinkText, follow, headingIn } from '@/lib/capture-links'
@@ -223,6 +224,8 @@ export function CaptureWindow({ id, pane }: { id: string; pane?: InPane }): Reac
   const away = pane?.onOpen ?? elsewhere
   const [capture, setCapture] = useState<Capture | null>(null)
   const meta = useCaptures(true).find((one) => one.id === id)
+  // Locked (“Lock this note”, kept with it): read only here too.
+  const locked = useNoteLocked('captures', id)
   // An earlier version shown in place of the words, and a new key once one is restored.
   const [past, setPast] = useState<{ body: unknown; key: string } | null>(null)
   const [rev, setRev] = useState(0)
@@ -291,7 +294,7 @@ export function CaptureWindow({ id, pane }: { id: string; pane?: InPane }): Reac
         <HaligtreeEditor
           key={`${id}-${rev}`}
           kind="note"
-          {...notePowers({ table: 'captures', id, kind: capture.kind, fields: capture.fields, text: capture.label, body: capture.body, created: capture.capturedAt, updated: capture.editedAt, origin: { captureId: id, from: id }, cites: { who: capture.attribution, where: capture.medium }, onOpen: away })}
+          {...notePowers({ table: 'captures', id, locked, kind: capture.kind, fields: capture.fields, text: capture.label, body: capture.body, created: capture.capturedAt, updated: capture.editedAt, origin: { captureId: id, from: id }, cites: { who: capture.attribution, where: capture.medium }, onOpen: away })}
           caretOnOpen
           defaultContent={(capture.body as JSONContent | string | null) ?? ''}
           onOpenNote={(to, heading) => (to === id && heading ? headingIn('capture', id, heading) : follow(to, (type, at) => (pane ? pane.onOpen(type, at) : elsewhere(type, at, heading))))}

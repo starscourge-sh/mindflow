@@ -194,7 +194,9 @@ try {
   if (shots) await look('light')
   // A quote of their own, written under the third: out of that quote with two Returns, then "> ", the words, Return, who.
   if (three.length === 3) {
-    const third = h.locator('.tiptap.ProseMirror.haligtree-editor blockquote >> nth=2').locator('p').last()
+    // In the note's own words (the one readQuotes reads): the page's third quote anywhere was another editor's (one-note,
+    // 18 Dec: three editors on the page, the caret left in an empty line of a quote that was not this note's).
+    const third = h.locator('.tiptap.ProseMirror.haligtree-editor:visible', { hasText: 'a-fishing' }).first().locator('blockquote').nth(2).locator('p').last()
     // ⌘→ is a Mac's end of line: End only scrolls the page there, and leaves the caret where it was.
     await third.click(); await h.keyboard.press('Meta+ArrowRight'); await h.keyboard.press('Enter'); await h.keyboard.press('Enter'); await wait(300)
     await h.keyboard.type('> We suffer more often in imagination than in reality.'); await h.keyboard.press('Enter'); await h.keyboard.type('Seneca, Letters'); await wait(500)

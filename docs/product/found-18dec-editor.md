@@ -21,7 +21,6 @@ One row a problem. Fixed means on main with a check that fails without it; not f
 - The drag grip often belongs to the wrong block: pointing at a picture or a line with a margin note, the grip lifts a table or list far away, or moves off as the pointer reaches it. Cause: the drag library picks the nearest caret, not the block at the pointer's height, and my patch's retry stepped past pictures and formulas. Fixed: round 4 had no failed pick-ups (2 per gap run before).
 
 - Sending from quick capture with ⌘↵ after pasting a picture: nothing reaches the Inbox. Cause not proven; the next run's step 8 says what the box held.
-- The margin room beside a line with a margin note: no grip shows there.
 - Dropping a block lands 24 to 30px from where its line showed.
 - The formula block: the drop line cuts through "E = mc²".
 - Brain dump: "the hedge is overgrown" (names no job) and "I'm out of coffee, so groceries, milk, bread and coffee" (gives only "Buy coffee").
@@ -29,4 +28,12 @@ One row a problem. Fixed means on main with a check that fails without it; not f
 - A notice covers the list's “More below” arrow at the bottom centre (seen in 2 frames).
 - Pointing at a work's line in Sources with no year shifts “via …” right as the empty year appears: something moves under the pointer.
 - Drops land 30 to 130px from where their line showed, or the drop line crosses words (gap runs, 11 each). The grip itself is now right: no failed pick-ups.
-- With the Margin look on, the grip stands a line or a block from the line under the pointer (pointer-look, 6).
+- Grabbing a line just above a callout or a quote lifts the callout or quote instead (drag-into, twice).
+- A picture carried into a toggle, callout or column changes width as it lands (612 to 587 or 557px), and once set off from 28px below the card in the hand.
+
+## Fixed 18 Dec, evening (on main, round 10 checks them)
+
+- The grip stood 14px above a nested bullet when the pointer, left of the words, was level with it (all five pointer runs, round 9). Cause: the rule that holds the grip still while the hand reaches for it held whenever the pointer was level with the held block's box, and a bullet's box holds its nested bullets. It now holds only beside the block's own lines (d1e9ec83f). A first try in the drag library did nothing and was taken back (f42a2e54a).
+- In the margin room beside the words the grip never moved: the room is the note's box, and the drag library hears the pointer only over the editor. Moves there are now passed to the editor (ebf548c00).
+- The sidebar List's right-click had “New folder” twice: it dropped the space menu's first two rows by place, and the new “New board” row pushed “New folder” into the rest. It now takes the rest by name (a6a80421a).
+- Test faults, not the app: break-drag and break-pointer looked for margin notes only on whole blocks and for a line's words in one piece of text, so a note tied to a word was "missing" and its line "not in the note" (a6d0f4da7, 4ebb40d62); keep-walk looked for Tidy and Decide in the Display panel, where F opens, not behind the Inbox's ⋯ (a6a80421a); week-walk counted Someday's faded example goal as a real one (the notch session, 786e0d183).

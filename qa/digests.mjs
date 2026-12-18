@@ -779,6 +779,10 @@ try {
       const opening = Date.now() - 1500
       for (const t of [3000, 6000, 8000, 8500, 9500, 11000, 13000, 16000]) {
         await wait(Math.max(0, t - (Date.now() - opening)))
+        // The run's own pictures (a frame every 2 s, read for faults) are held from before the draw-in until it ends:
+        // each takes the window's thread for up to a tenth of a second, which the timing would count as the app's.
+        if (shrink && t === 6000) await s.holdFrames(true)
+        if (shrink && t === 11000) (await shrink, await s.holdFrames(false))
         if (SHOTS) await h.screenshot({ path: join(SHOTS, `${period}-arrival-${t}.jpg`), type: 'jpeg', quality: 60, scale: 'css' })
         // While the card fills the window, its issue line, its name and its dates are all inside the window: set to the
         // card's own corners, the issue line ran off the top of a wide window (the owner, 14 Dec, at 1890 by 1050).
@@ -820,6 +824,9 @@ try {
     // Held by P, the foot says so in plain words with the key, as the app's other keys are shown: never "Held".
     const footSays = await h.locator('[data-wrap-foot]').first().innerText().catch(() => '')
     check(`${period}: paused by P, the foot says "Paused" with its key, never "Held"`, !/\bHeld\b/.test(footSays) && /Paused/.test(footSays), JSON.stringify(footSays.replace(/\s+/g, ' ').slice(0, 120)))
+    // The walk starts on the cover: a slow arrival (a busy Mac, or the window sized back from the owner's 1890) can have
+    // the cover's time run out before P, and the walk then began on the second page, the cover never read.
+    for (let i = 0; i < 4 && (await atNow()) > 0; i++) (await h.keyboard.press('ArrowLeft'), await wait(1200))
     await watchTurns()
     const seen = []
     const worn = new Set(), tagOn = [], cutLights = [], clippedWords = [], saidAgain = [], creditCut = [], faint = []

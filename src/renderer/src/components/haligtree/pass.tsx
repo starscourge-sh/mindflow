@@ -10,7 +10,7 @@ import { chime, type Cue } from '@/lib/sound'
 import { useSameWords } from '@/lib/same-words'
 import { EXITS, exit } from '@/lib/capture-links'
 import { makeTask } from '@/lib/tasks'
-import { archive, changeKind } from '@/lib/notes'
+import { archive, changeKind, refuseIfLocked } from '@/lib/notes'
 import { useLive, haligtree, type PassItem, type Settings } from '@/lib/haligtree'
 import { Button } from '@/components/ui/button'
 import { AskKey, Island, POP_ISLANDS, Rolling, Tip, Typed, toast, Remembered, quietly, askClearWho, listEnd } from './ui'
@@ -190,6 +190,8 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
 
   // A tag on or off, written into its words and the page opened again on them.
   const tag = async (id: string, name: string, on: boolean, quiet = false): Promise<void> => {
+    // A tag is written into its words: a locked note says so and keeps them.
+    if (await refuseIfLocked('captures', id)) return
     await flush()
     // The words as they were, so a tag taken off goes back where it was
     // written (mid-sentence, a later line), not onto the end of the first line.

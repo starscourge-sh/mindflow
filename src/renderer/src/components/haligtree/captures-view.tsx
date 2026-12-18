@@ -88,7 +88,7 @@ import { PinnedQuestions, clueInto } from './pinned-questions'
 import { Board, useBoard } from './board-view'
 import { dayjs, num } from '../../../../main/dates'
 import { Signed } from './signature'
-import { DictionaryEntry, usePageLooks } from './page-looks'
+import { DictionaryEntry, useNoteLocked, usePageLooks } from './page-looks'
 import { SessionFooter } from './session-footer'
 import { NoteSize } from '@/components/count/note-size'
 import { keepTitle, useHere, usePane } from '@/lib/split'
@@ -245,6 +245,8 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   const [query, setQuery] = useState('')
   // Opened from elsewhere with its words already read (pressed a moment ago): on them from the first frame.
   const [open, setOpen] = useState<Capture | null>(() => (focus ? readNow<Capture>('capture', focus) ?? null : null))
+  // Locked (“Lock this note”, kept with it): its words read only, here as in every window.
+  const openLocked = useNoteLocked(open ? 'captures' : undefined, open?.id ?? '')
   // The one asked for while its words are read (note-coming.tsx).
   const [coming, setComing] = useState<string | null>(() => (focus && !open ? focus : null))
   // A task open in Everything, in the pane Upcoming opens it in.
@@ -908,7 +910,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
             <HaligtreeEditor
               key={`${open.id}-${rev}`}
               kind="note"
-              {...notePowers({ table: 'captures', id: open.id, kind: meta.kind, fields: meta.fields, text: meta.label, body: open.body, created: meta.capturedAt, updated: meta.editedAt, origin: { captureId: open.id, from: open.id }, cites: { who: meta.attribution, where: meta.medium }, onOpen: (type, id) => onOpen?.(type, id) })}
+              {...notePowers({ table: 'captures', id: open.id, locked: openLocked, kind: meta.kind, fields: meta.fields, text: meta.label, body: open.body, created: meta.capturedAt, updated: meta.editedAt, origin: { captureId: open.id, from: open.id }, cites: { who: meta.attribution, where: meta.medium }, onOpen: (type, id) => onOpen?.(type, id) })}
               caretOnOpen
               // The bar names the note as its tab does (its own title, a vault note's, before its first line).
               onTitleOut={(line) => !onBoard.current && sayTitle(line && (label || line))}

@@ -1782,7 +1782,13 @@ function useFitted(paper: React.RefObject<HTMLDivElement | null>, stage: React.R
     resized.observe(room)
     const loaded = (): void => fit(false)
     room.addEventListener('load', loaded, true)
-    return () => (resized.disconnect(), room.removeEventListener('load', loaded, true))
+    // Words that come after the page is up (the title page's line from Hal AI, and its "Counted in things caught" under
+    // it) are fitted as they come, before they paint: fitted only on a resize or a picture, they ran past the card's
+    // foot, cut off, whenever they came after the page (the 18 Dec gate, at 1300 by 860). Only a new element counts: a
+    // figure counting up (Roll) swaps its text on every frame, and would have the page measured on every frame.
+    const added = new MutationObserver((changes) => changes.some((one) => [...one.addedNodes].some((node) => node.nodeType === 1)) && fit(false))
+    added.observe(room, { childList: true, subtree: true })
+    return () => (resized.disconnect(), added.disconnect(), room.removeEventListener('load', loaded, true))
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 }
 function Sheet({ head, date, tab, a, b, drawing, ratio = '1.05fr 1fr', grid = 'dot', thump }: SheetProps): React.JSX.Element {

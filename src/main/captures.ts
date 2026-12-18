@@ -1037,6 +1037,10 @@ export function collectNote(day: string, time: string): { id: string; title: str
   return { id, title }
 }
 
+/** Whether a note is locked, read only until unlocked (its hidden `_locked` property, renderer lib/notes.ts `setNoteLock`). */
+export const lockedNote = (table: 'captures' | 'nuggets', id: string): boolean =>
+  !!db.prepare(`select 1 from ${table === 'nuggets' ? 'nuggets' : 'captures'} where id = ? and fields like '%_locked%' and json_valid(fields) and json_extract(fields, '$._locked')`).get(id)
+
 /** A note's name and words as they are stored, or null once it is gone (collect.ts). */
 export function noteNow(id: string): { title: string; body: string | null } | null {
   const row = db.prepare(`select ${LABEL} as title, body from captures where id = ? and status != 'discarded'`).get(id) as { title: string; body: string | null } | undefined
