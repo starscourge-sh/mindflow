@@ -128,7 +128,22 @@ const GROUPS: Choice[] = [
   { id: 'made', label: 'Month made' },
   { id: 'needs', label: 'Needs work' }
 ]
-const month = (iso: string): string => new Date(iso).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
+// One formatter, made once, and each month named once: toLocaleDateString given options makes a formatter for every card,
+// and asking it of 30,000 cards (is there more than one month?) held All cards' first draw 1.1 s.
+const MONTH = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' })
+const months = new Map<number, string>()
+const month = (iso: string): string => {
+  const at = new Date(iso)
+  const key = at.getFullYear() * 12 + at.getMonth()
+  let name = months.get(key)
+  if (name === undefined) months.set(key, (name = MONTH.format(at)))
+  return name
+}
+/** Whether the cards fall into more than one group: stops at the second group found. */
+const twoOrMore = (cards: readonly BrowsedCard[], of: (card: BrowsedCard) => string): boolean => {
+  const first = cards.length ? of(cards[0]) : ''
+  return cards.some((card) => of(card) !== first)
+}
 /** Each grouping: what a card's group is called, and the order the groups go in. */
 const GROUPING: Record<string, { of: (card: BrowsedCard) => string; rank: (name: string, list: BrowsedCard[]) => number | string }> = {
   deck: { of: deckOf, rank: (name, list) => (name === 'No deck' ? 1e9 : -list.length) },
@@ -387,9 +402,12 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
     // Tags on cards made here (typed, from a note or a PDF) are decks; a tag only an imported deck's notes carry (AnKing's
     // #ak_step1_v12-…) is a note's tag, not a deck: found by search, never listed among the decks.
     const hand = new Set<string>()
+    // Each deck's path read once, not once for each of its cards: a shared deck's 30,000 cards sit in a few hundred.
+    const pathsRead = new Set<string>()
     for (const card of cards ?? []) {
       if (card.made !== 'deck') { for (const one of card.tags) hand.add(one); continue }
-      if (!card.source) continue
+      if (!card.source || pathsRead.has(card.source)) continue
+      pathsRead.add(card.source)
       let start = ''
       for (const part of card.source.split('::')) {
         start = [start, part.toLowerCase().trim().replace(/[^\p{L}\p{M}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '')].filter(Boolean).join('-')
@@ -428,7 +446,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
     const tells: Record<string, (card: BrowsedCard) => boolean> = { hard: (card) => card.difficulty != null, slow: (card) => card.seconds != null, forgot: (card) => card.lapses > 0, page: (card) => !!card.source }
     return SORTS.filter((one) => !tells[one.id] || one.id === view.sort || all.some(tells[one.id]))
   }, [cards, view.sort])
-  const groupsHere = useMemo(() => GROUPS.filter((one) => one.id === 'none' || one.id === view.group || new Set((cards ?? []).map(GROUPING[one.id].of)).size > 1), [cards, view.group])
+  const groupsHere = useMemo(() => GROUPS.filter((one) => one.id === 'none' || one.id === view.group || twoOrMore(cards ?? [], GROUPING[one.id].of)), [cards, view.group])
   // Made once per list of decks and sources, not each time a key is typed.
   const facets: Facet<BrowsedCard>[] = useMemo(() => [
     { key: 'stage', label: 'Stage', options: STAGES.map(({ id, label }) => ({ id, label })), test: (card, id) => stageOf(card) === id },
