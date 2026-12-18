@@ -922,7 +922,7 @@ try {
   // times do i have to complain abt notes opening but now revealing themselves in the sidebar"). Opened by name with ⌘K.
   {
     const all = await c.v('folders')
-    const deep = all.filter((one) => one.parent && !one.archived && one.pages > 0).map((one) => ({ ...one, up: all.find((up) => up.id === one.parent) })).sort((a, b) => (b.up?.parent ? 1 : 0) - (a.up?.parent ? 1 : 0))[0]
+    const deep = all.filter((one) => one.parent && !one.archived && one.notes > 0).map((one) => ({ ...one, up: all.find((up) => up.id === one.parent) })).sort((a, b) => (b.up?.parent ? 1 : 0) - (a.up?.parent ? 1 : 0))[0]
     const inDeep = deep && (await c.v('folders:items', deep.id)).find((one) => one.type === 'capture' && !one.archived)
     // At the owner's window, where the Inbox's list stands beside the open note.
     await c.size(1830, 1100); await wait(700)
