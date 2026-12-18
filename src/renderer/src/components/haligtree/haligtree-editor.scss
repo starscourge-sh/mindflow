@@ -511,6 +511,20 @@
   }
 }
 
+// In a column's gap, beside the right column's words (clearOfLines in haligtree-editor.tsx): the grip alone, narrow, in
+// the gap's right part, the resize line keeping the centre (.mf-column-seam).
+.tiptap-drag-handle[data-seam] {
+  width: 0.625rem;
+
+  > button:not(.tiptap-drag-handle-grip) {
+    display: none;
+  }
+
+  .tiptap-drag-handle-grip svg {
+    flex: none;
+  }
+}
+
 // After a folded heading's words: what is hidden, and a click to bring it back.
 .tiptap.ProseMirror.haligtree-editor .mf-fold-more {
   display: inline-flex;

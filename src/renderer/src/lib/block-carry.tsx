@@ -27,6 +27,17 @@ import '@/lib/carry-cursor'
 
 /** The block the grip stands beside now, as the drag handle says (its `onNodeChange`): what a carry from it lifts. */
 const gripped = new WeakMap<EditorView, number>()
+
+/**
+ * Test only: what a carry did, step by step, for a probe that asked (qa/editor-stress.mjs with QA_DEBUG=1 sets
+ * `window.__qaCarryLog` to an array). Nothing is kept when no probe asked.
+ */
+export function qaCarry(entry: Record<string, unknown>): void {
+  const log = (window as { __qaCarryLog?: unknown[] }).__qaCarryLog
+  if (Array.isArray(log)) log.push({ t: Math.round(performance.now()), ...entry })
+}
+/** A block in a few words, for the log. */
+const said = (node: Block | null | undefined): string => (node ? `${node.type.name}${node.textContent ? ` “${node.textContent.slice(0, 24)}”` : ''}` : 'nothing')
 export const gripOn = (view: EditorView, pos: number): void => void gripped.set(view, pos)
 
 /** How far the pointer goes with the button held before the block lifts: the sidebar's own. */
@@ -296,7 +307,7 @@ function iconOf(node: Block): React.ReactNode {
 function lift(view: EditorView, pos: number, x: number, y: number, copy: boolean, away = false): Held | null {
   const { state } = view
   const node = state.doc.nodeAt(pos)
-  if (!node || !view.editable) return null
+  if (!node || !view.editable) return (qaCarry({ at: 'lift refused', pos, why: !node ? 'no block at the position' : 'the note cannot be changed' }), null)
   let [from, to] = [pos, pos + node.nodeSize]
   const $pos = state.doc.resolve(pos)
   const { selection } = state
@@ -651,7 +662,9 @@ function spotOf(one: Held): Aim | null {
   one.kept = { key, how }
   const index = laid.indexOf(over)
   const at = how === 'before' ? over.piece.pos : over.piece.end
-  return edged(one, at, top) ?? { kind: 'line', gap: how === 'before' ? index - 1 : index, at, by: over.piece, key: `line:${at}`, holds: holderOf(view, at) }
+  const edge = edged(one, at, top)
+  qaCarry({ at: 'nearest', over: said(over.piece.node), off: Math.round(off), how, edged: edge ? edge.key : null })
+  return edge ?? { kind: 'line', gap: how === 'before' ? index - 1 : index, at, by: over.piece, key: `line:${at}`, holds: holderOf(view, at) }
 }
 
 /**
@@ -862,6 +875,7 @@ function point(one: Held, again = false): void {
     // and the room keeps its name (the band and its line in sight, moved); a new place the pointer brought, a new room.
     if (next?.key !== one.aim?.key) (one.scrolled = again), (one.place = again ? one.place : next?.key ?? 'own')
     const now = one.scrolled
+    if (next?.key !== one.aim?.key) qaCarry({ at: 'aim', x: Math.round(one.x), y: Math.round(one.y), kind: next?.kind ?? 'nowhere', key: next?.key ?? null, by: next?.kind === 'line' ? said(next.by.node) : null, holds: next?.holds ?? null, words: next && 'words' in next ? next.words : null })
     one.aim = next
     const quiet = (change: () => void): void => quietly(one.view, change)
     const all = one.pieces.filter((piece) => piece.el === one.me || !one.sources.includes(piece.el)).map((piece) => piece.el)
@@ -966,6 +980,7 @@ function end(drop: boolean, heard = true, lands = true): void {
   stopListening()
   if (!one) return
   const { view, aim, sources, from, to, nodes } = one
+  qaCarry({ at: drop ? 'let go' : 'put back', aim: aim?.kind ?? 'nowhere', key: aim?.key ?? null, home: one.home, own: !!one.room?.own, carried: nodes.map(said) })
   delete document.documentElement.dataset.dragging
   delete document.documentElement.dataset.dragRefused
   delete document.documentElement.dataset.blockCarry
@@ -1249,6 +1264,7 @@ function move(event: PointerEvent): void {
     if (Math.hypot(event.clientX - down.x, event.clientY - down.y) < LIFT) return
     held = lift(down.view, down.pos, event.clientX, event.clientY, event.altKey)
     if (!held) return void ((down = null), stopListening())
+    qaCarry({ at: 'lifted by the grip', from: held.from, to: held.to, carried: held.nodes.map(said), picked: held.picked })
     begin(true)
   }
   held.x = event.clientX
@@ -1275,6 +1291,7 @@ export function carryByBody(view: EditorView, pos: number, x: number, y: number,
   forget()
   end(false)
   const one = lift(view, pos, x, y, copy)
+  qaCarry({ at: 'taken by its body', pos, lifted: !!one, carried: one?.nodes.map(said) ?? null })
   if (!one) return false
   one.self = selfOf(one, x, y)
   one.out = out
@@ -1445,6 +1462,7 @@ function press(event: PointerEvent): void {
   if (event.shiftKey) return void event.preventDefault()
   const view = column ? column.view : viewOf(handle!)
   const pos = column ? column.pos : view ? gripped.get(view) : undefined
+  qaCarry({ at: 'grip pressed', column: !!column, pos: pos ?? null, holds: view && pos !== undefined && pos >= 0 ? said(view.state.doc.nodeAt(pos)) : 'no block' })
   if (!view || pos === undefined || pos < 0) return
   // No text picked and no focus moved by the press: a press alone still clicks (the grip's menu, the +).
   event.preventDefault()

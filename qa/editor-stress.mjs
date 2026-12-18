@@ -51,6 +51,13 @@ process.env.QA_ARGS ??= '--sandbox'
 
 const ONLY = (process.env.QA_ONLY ?? 'build').split(',')
 const SHOTS = process.env.QA_SHOTS ?? null
+/**
+ * QA_DEBUG=1: each carry of the crowd pass says what it met. At the press, what is under the pointer and its block, the
+ * grip shown and the block it is beside, and what is picked; then the app's own steps (lib/block-carry.tsx `qaCarry`):
+ * whether a carry began or what refused it, each place aimed at with the block nearest and the side chosen, and what the
+ * let-go did. For finding a cause, never a check.
+ */
+const DEBUG = process.env.QA_DEBUG === '1'
 const { check, done } = checks()
 const started = Date.now()
 const c = await sandbox({ width: 1440, height: 900 })
@@ -1493,7 +1500,11 @@ try {
       }
       return units.map((u) => u.key).filter((k) => at[k] < 1e9).sort((a, b) => at[a] - at[b])
     }, [ED, units])
-    const specOf = (u) => (u.kind === 'columns' ? KINDS.columns.spec : u.kind ? { kind: u.kind } : { words: u.words })
+    // The whole row by its own grip, as any block's: the pointer just left of the row, level with its top. Pointed at the
+    // gap, the grip held the left column alone, and carried, the row folded round the column left (crowd, 18 Dec:
+    // “the columns” gone after one place up); the gap's centre is the resize line now too (extensions/columns.ts SEAM).
+    const ROW = { kind: 'columns', at: async () => h.evaluate((ED) => { const row = [...document.querySelectorAll(`${ED} .mf-columns-row`)].find((one) => one.checkVisibility()).getBoundingClientRect(); return { x: row.left - 6, y: row.top + 8 } }, ED) }
+    const specOf = (u) => (u.kind === 'columns' ? ROW : u.kind ? { kind: u.kind } : { words: u.words })
     /** Where a person lets go: on the top or bottom edge of a line, or in the gap over or under the columns' row. */
     const aim = (u, side) => async () => {
       if (u.kind !== 'columns') return beside(specOf(u), side)()
@@ -1513,7 +1524,34 @@ try {
     const short = (order) => order.map((k) => `“${k.slice(0, 12)}”`).join(' ')
 
     /** Pressed on its grip (or on the picture's own body, `body`: 'top' or 'bottom' half), carried to `to`, let go. */
+    /** QA_DEBUG: what stands at a point, the grip shown and its block, and what is picked. */
+    const debugAt = (label, x, y) => DEBUG ? h.evaluate(([ED, x, y]) => {
+      const name = (el) => el ? `${el.tagName.toLowerCase()}${typeof el.className === 'string' && el.className.trim() ? `.${el.className.trim().split(/\s+/).slice(0, 3).join('.')}` : ''}` : 'nothing'
+      const ed = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())
+      const view = ed?.editor.view
+      const under = document.elementFromPoint(x, y)
+      let block = under
+      while (block && block.parentElement && block.parentElement !== view?.dom) block = block.parentElement
+      const grip = document.querySelector('[data-open] .tiptap-drag-handle.is-shown')
+      const g = grip?.getBoundingClientRect()
+      const level = g ? document.elementsFromPoint(Math.max((view?.dom.getBoundingClientRect().left ?? 0) + 30, 0), (g.top + g.bottom) / 2).find((one) => one.parentElement === view?.dom) : null
+      const sel = view?.state.selection
+      return {
+        under: name(under), block: block && view?.dom.contains(block) ? `${name(block)} “${(block.textContent ?? '').trim().slice(0, 24)}”` : 'outside the note',
+        grip: g ? { left: Math.round(g.left), top: Math.round(g.top), height: Math.round(g.height), tight: grip.hasAttribute('data-tight'), seam: grip.hasAttribute('data-seam'), level: level ? `“${(level.textContent ?? '').trim().slice(0, 24)}”` : null } : 'none shown',
+        picked: [...(ed?.querySelectorAll('.mf-picked') ?? [])].map((one) => `“${(one.textContent ?? '').trim().slice(0, 20)}”`),
+        selection: sel ? `${sel.constructor.name} ${sel.from}-${sel.to}` : null,
+      }
+    }, [ED, x, y]).then((one) => console.log(`DEBUG ${label}: ${JSON.stringify(one)}`)) : null
+    /** QA_DEBUG: the app's own steps of the carry since the last read, a run of the same aim said once. */
+    const debugLog = (label) => DEBUG ? h.evaluate(() => { const log = window.__qaCarryLog ?? []; window.__qaCarryLog = []; return log }).then((log) => {
+      const out = []
+      for (const one of log) { const key = JSON.stringify({ ...one, t: 0 }); if (out.at(-1)?.key !== key) out.push({ key, one }) }
+      console.log(`DEBUG ${label}: ${out.length ? '' : 'the app logged nothing (no grip press, no drag start, no carry)'}`)
+      for (const { one } of out.slice(-40)) console.log(`DEBUG   ${JSON.stringify(one)}`)
+    }) : null
     async function haul(spec, to, { body = null } = {}) {
+      if (DEBUG) await h.evaluate(() => { window.__qaCarryLog = [] })
       if (!(await find(spec))) throw new Error(`no ${spec.words ? `“${spec.words}”` : spec.kind} to carry`)
       await frame()
       const at = await find(spec)
@@ -1524,9 +1562,15 @@ try {
       } else {
         const point = spec.at ? await spec.at(at) : spec.words ? { x: at.x + 20, y: at.y } : { x: (at.left + at.right) / 2, y: at.top + Math.min(12, (at.bottom - at.top) / 2) }
         await h.mouse.move(point.x, point.y, { steps: 3 })
-        ;({ x: sx, y: sy } = await reachGrip(h, { top: (at.line?.top ?? at.top) - 40, bottom: (spec.words ? at.line?.bottom ?? at.bottom : at.bottom) + 40 }))
+        try {
+          ;({ x: sx, y: sy } = await reachGrip(h, { top: (at.line?.top ?? at.top) - 40, bottom: (spec.words ? at.line?.bottom ?? at.bottom : at.bottom) + 40 }))
+        } catch (error) {
+          await debugAt(`grip not reached, the pointer at ${Math.round(point.x)},${Math.round(point.y)}`, point.x, point.y)
+          throw error
+        }
         await wait(80)
       }
+      await debugAt(`press at ${Math.round(sx)},${Math.round(sy)}${body ? ` (the ${body} half)` : ''}`, sx, sy)
       const shownBefore = ((await survey())?.things ?? []).filter((one) => one.kind === 'margin').map((one) => one.key)
       await h.mouse.down()
       const target = await to()
@@ -1540,6 +1584,7 @@ try {
       await wait(400)
       if (!sign) sign = await dropSign()
       await h.mouse.up(); await wait(550)
+      await debugLog(`the carry, let go at ${Math.round(target.x)},${Math.round(target.y)} (lifted ${lifted}, drop place shown ${sign})`)
       return { sign, lifted, mid, shownBefore }
     }
 
@@ -1776,6 +1821,15 @@ try {
         const top = N.units[0]
         for (const half of ['bottom', 'top']) await dragStep(N, `the picture in the columns taken by its ${half} half, to the top of the note`, { kind: 'image' }, aim(top, 'above'), () => null, { body: half, restore: true })
       }
+      // A line in the right-hand column by its own grip, in the gap beside its words: reached and pressed there, it lifts
+      // and shows where it will land (the resize line keeps only the gap's centre). Laid over the
+      // whole gap, the resize strip came over that grip as the hand reached it; at its usual place the grip stood on the
+      // painting in the left column (crowd, 18 Dec).
+      const right = await h.evaluate((ED) => { const col = [...document.querySelectorAll(`${ED} .mf-columns-row > .mf-column + .mf-column`)].find((one) => one.checkVisibility()); const w = col?.querySelector('p')?.textContent.trim().slice(0, 20); return w && w.length >= 6 ? w : null }, ED)
+      if (right && N.units.length) {
+        const top = N.units[0]
+        await dragStep(N, `“${right}” in the right-hand column, by its grip in the gap, to the top of the note`, { words: right }, aim(top, 'above'), () => null, { restore: true })
+      }
 
       // --- two lines picked together (a click on one's grip, ⇧ and a click on the next one's) and carried as one.
       const pair = N.units.findIndex((u, i) => i > 0 && u.words && N.units[i + 1]?.words && N.units[i + 1].parent === u.parent)
@@ -1791,6 +1845,8 @@ try {
             await h.mouse.click(g.x, g.y); await wait(200)
             if (shift) await h.keyboard.up('Shift')
           }
+          const after = await find(specOf(a))
+          if (after) await debugAt('after the pick, over the first picked line', after.x + 20, after.y)
           const picked = await h.evaluate((ED) => [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())?.querySelectorAll('.mf-picked').length ?? 0, ED)
           if (picked < 2) throw new Error(`two lines were not picked: ${picked} wear the picked box after a click on one grip and ⇧ and a click on the next`)
         }
