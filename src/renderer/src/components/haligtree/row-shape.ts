@@ -25,3 +25,10 @@ export const tileTint = (tint?: string | null): CSSProperties => ({
   // question's tile melted into the highlight).
   boxShadow: 'inset 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent)'
 })
+/**
+ * A picked row, in every list that picks several: one quiet fill in the accent, no outline, and picked rows one under
+ * another joined into one run with only its outer corners round (main.css `.mf-picked`, its place in the run from
+ * lib/picked-run.ts as `data-run`). Seven picked rows were seven boxes each in its own bright ring (the owner, 18 Dec).
+ * The one look: a list never draws a picked row its own way.
+ */
+export const PICKED = 'mf-picked'

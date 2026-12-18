@@ -301,7 +301,9 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after
   ].filter(([count]) => (count as number) > 0).map(([count, single, many, why]) => `${num(count as number)} ${count === 1 ? single : many}${why ? ` (${why})` : ''}`) : []
   const folder = filing.length > 0 && { ...folderLine(filing.length, () => askFolder(filing.map((each) => ({ type: 'capture' as const, id: each.id })))),
     ...(notFiled.length && { hint: `Not the ${notFiled.length > 1 ? `${notFiled.slice(0, -1).join(', ')} and ${notFiled.at(-1)}` : notFiled[0]}` }) }
-  const tasks: RowItem[] = one ? by('task').map(({ hint: _, ...way }) => way) : taskLines(n, () => void makeTasks(all.map((each) => ({ id: each.id, title: each.label, private: !!each.private, capture: true as const, open: each.status === 'open' }))).then((made) => made && after()), () => void oneTask(ids, capture.label).then((made) => made && after()))
+  // Out of the Inbox too (a note kept in a folder): a task for each, said as everywhere ("Make 7 tasks"). Only the Inbox's
+  // ways had it, so seven notes picked in a folder offered no tasks from their menu while the bar did (the owner, 18 Dec).
+  const tasks: RowItem[] = one && by('task').length ? by('task').map(({ hint: _, ...way }) => way) : taskLines(n, () => void makeTasks(all.map((each) => ({ id: each.id, title: each.label, private: !!each.private, capture: true as const, open: each.status === 'open' }))).then((made) => made && after()), () => void oneTask(ids, capture.label).then((made) => made && after()))
   // The meanings still missing, asked one at a time.
   const asked = all.filter((each) => each.kind === 'word' && each.lookup === 'asked')
   // Grouped by what the person is doing (the owner, 28 Nov: "isn't 'turn into' a form of resolving?", item 183): every
@@ -347,6 +349,11 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after
     !one && kinds.length > 1 && { heading: kinds.join(', ') },
     one && { label: 'Open', run: () => onPick?.(capture.id), keys: '↵' },
     { island: inbox.length ? 'Deal with it' : 'Where it went', rows: deal },
+    // Out of the Inbox, what it can still become, as a gem's menu has it (items-view.tsx gemMenu).
+    !inbox.length && live.length > 0 && { island: 'Turn it into', rows: [
+      ...tasks,
+      !terms && all.some((each) => !!each.quoted) && { label: 'Each quoted passage a gem', hint: 'Linked back to where it came from', run: then(() => highlightsToGems(ids)) }
+    ] },
     { island: 'Keep', rows: [...keepLines(n, {
       pin: { on: every((each) => !!each.pinnedAt), run: then(() => pinMany('captures', ids, !every((each) => !!each.pinnedAt))) },
       tag: then(() => tagCaptures(ids)),

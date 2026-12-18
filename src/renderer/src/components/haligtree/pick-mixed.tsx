@@ -186,5 +186,3 @@ export function usePickMixed(shown: Pickable[], { here = () => true, keys = true
   return { picked: (one) => liveSet.has(keyOf(one)), toggle, click: (event, one) => picking.click(event, keyOf(one)), extend: (from, to) => picking.extend(from && keyOf(from), keyOf(to)), count: live.length, selectAll, clear, bar, barWith, menu, rowItems }
 }
 
-/** How a picked card or row looks anywhere: the accent's tint and a ring in it, plain in every theme. */
-export const PICKED_MARK = 'data-[picked]:bg-[color-mix(in_srgb,var(--tt-brand-color-400)_18%,transparent)] data-[picked]:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--tt-brand-color-400)_65%,transparent)]'

@@ -3716,12 +3716,32 @@ html[data-accent-try='own'] [data-tile-accent] { background: var(--sw-accent) !i
   --mf-muted: var(--muted-foreground);
   --mf-muted-strong: color-mix(in srgb, var(--muted-foreground), var(--foreground));
 }
-/* A picked row's tint (the accent at 18%, 24% while its menu is open, over a card as often as the page): its quiet words
+/* A picked row's tint (the accent at 22%, `.mf-picked` below, over a card as often as the page): its quiet words
    and the icons drawn in them step up to the strong step, as on Brutal's wash (brutal.css). Faded Ink read 4.1:1 to
    4.4:1 there on Paper and Light. */
 [data-picked] {
   --muted-foreground: var(--mf-muted-strong);
   --mf-muted: var(--mf-muted-strong);
+}
+/* A picked row, in every list (row-shape.ts PICKED): one quiet fill, no outline. Picked rows one under another are one
+   run, as Finder draws it (lib/picked-run.ts sets `data-run`): their fill runs on through the gap between them (the
+   list's own gap, `--pick-join`, which VirtualList sets from its rows' spacing) and only the run's outer corners round. Seven picked rows were seven boxes, each in its
+   own bright ring, 4px apart (the owner, 18 Dec). Over the hover's and the cursor's fills, so a run never breaks under
+   the pointer; the same while its menu is open, so every picked row reads alike. */
+.mf-picked {
+  --pick-fill: color-mix(in srgb, var(--tt-brand-color-400) 22%, transparent);
+  background-color: var(--pick-fill);
+  box-shadow: none;
+}
+.mf-picked:is([data-run='first'], [data-run='mid']) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  /* Outside the row only, so it never doubles the fill under it: the gap down to the next picked row, filled. */
+  box-shadow: 0 var(--pick-join, 0px) 0 var(--pick-fill);
+}
+.mf-picked:is([data-run='mid'], [data-run='last']) {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
 }
 /* A row set aside (a question answered or let go, a closed goal, a paused card, a held task, a capture dealt with)
    stays plainly set aside and readable: every word in it, its name too, wears Faded Ink (4.5:1 or more on every ground,
@@ -5413,3 +5433,17 @@ html[data-split-pin] [data-pin-coming] { visibility: visible; }
 /* The row a "Change kind" list is open for wears the open row's highlight while the list is up (note-extras.tsx KindAsker),
    so the list never loses which note it is for (the owner, 15 Dec). */
 [data-row][data-asking] { background-color: var(--accent); }
+
+/* Files carried in from Finder over a page that takes them (carry.tsx FinderDrop): the page behind the "Drop to add"
+   frame softens out of focus, so the frame is the one thing to aim at. A filter on the page itself, not a backdrop blur,
+   which breaks inside the pane's faded edges. Books keeps its list sharp: its collections take a drop too, and are aimed at. */
+[data-finder-drop] :is([data-page-scroll]:not(.reading-side), .reading-all > :not(.reading-filter), .reading-column > :not(.reading-all)) {
+  transition: filter 160ms var(--mf-ease), opacity 160ms var(--mf-ease);
+}
+[data-finder-drop][data-carrying='page'] :is([data-page-scroll]:not(.reading-side), .reading-all > :not(.reading-filter), .reading-column > :not(.reading-all)) {
+  filter: blur(3px);
+  opacity: 0.7;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-finder-drop] :is([data-page-scroll], .reading-all > *, .reading-column > *) { transition: none; }
+}

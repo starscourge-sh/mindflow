@@ -768,6 +768,8 @@ const api = {
   importFrom: (what: 'vault' | 'files' | 'apple-notes', from?: string | null): Promise<void> => ipcRenderer.invoke('import:run', what, from),
   /** Anki decks (.apkg) dropped on a note: imported as cards, not attached. */
   importDecks: (files: File[]): Promise<void> => ipcRenderer.invoke('import:decks', files.map((file) => webUtils.getPathForFile(file))),
+  /** Markdown, text and Word files dropped on Writing: notes there, as the menu bar's import makes them. Each by its path, or a Markdown or text file with none by its words. */
+  importWriting: (files: ({ path: string } | { name: string; text: string })[]): Promise<void> => ipcRenderer.invoke('import:writing', files),
   /** The menu bar's restore, from a window: pick a day's copy, and the app starts again on it. */
   restoreBackup: (): Promise<void> => ipcRenderer.invoke('backup:restore'),
   /** The answer to Haligtree's own "Go back to this copy?" sheet. */

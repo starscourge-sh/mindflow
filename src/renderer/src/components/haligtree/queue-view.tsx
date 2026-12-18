@@ -23,7 +23,8 @@ import { SortableList, SortableRow } from './sortable'
 import { FoldItem, MenuRows, Page, Rolling, Tags, Tip, toast, typing, useListKeys } from './ui'
 import { IslandBox, useFold } from './islands'
 import { taskName } from '@/lib/tasks'
-import { PICKED_MARK } from './pick-mixed'
+import { PICKED } from './row-shape'
+import { runAt, type Run } from '@/lib/picked-run'
 import { listInFront, useListScope } from '@/lib/list-front'
 import { Rest } from './scenery'
 import { Example } from './example'
@@ -60,6 +61,8 @@ const play = (rows: QueueRow[], at: number): void => {
 /** Picking several in the queue: what is picked, and what a row's click and menu do with it. */
 type Picking = {
   picked: boolean
+  /** Its place among the picked rows next to it (lib/picked-run.ts). */
+  run?: Run
   cursor: boolean
   /** ⌘-click picks one more, ⇧-click a run, as in Finder. */
   onPickClick: (event: React.MouseEvent) => boolean
@@ -110,9 +113,9 @@ function QueueLine({ row, at, rows, pick }: { row: QueueRow; at: number; rows: Q
   return (
     <RowMenu items={menu}>
       <div data-row data-id={row.itemId} data-queue-row={row.id} data-private={row.private ? '' : undefined}
-        data-picked={pick.picked ? '' : undefined} data-cursor={pick.cursor || undefined}
+        data-picked={pick.picked ? '' : undefined} data-run={pick.run} data-cursor={pick.cursor || undefined}
         onClickCapture={(event) => pick.onPickClick(event) && (event.preventDefault(), event.stopPropagation())}
-        className={`group/q relative flex cursor-grab items-center gap-3 rounded-md px-3 py-2 transition-[background-color] duration-150 hover:bg-accent/50 data-[cursor]:bg-accent/50 ${PICKED_MARK}`}>
+        className={`group/q relative flex cursor-grab items-center gap-3 rounded-md px-3 py-2 transition-[background-color] duration-150 hover:bg-accent/50 data-[cursor]:bg-accent/50 ${pick.picked ? PICKED : ''}`}>
         {/* Its place in line; pointed at, a grip in its place, since the row drags. */}
         <span className="relative w-5 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
           <span>{at + 1}</span>
@@ -249,6 +252,7 @@ export function QueueView(): React.JSX.Element {
   const allPicked = ids.length > 0 && ids.every((id) => live.includes(id))
   const pickOf = (row: QueueRow, at: number): Picking => ({
     picked: live.includes(row.id),
+    run: runAt(nextShown, at, (one) => live.includes(one.id)),
     cursor: at === cursor,
     onPickClick: (event) => {
       if (event.altKey || (!event.metaKey && !event.shiftKey)) return false
@@ -349,7 +353,7 @@ export function QueueView(): React.JSX.Element {
               <IslandBox name="Read" island={readFold} shown={readShown.length} icon={<CircleCheck aria-hidden className="size-4 shrink-0 text-muted-foreground" />}>
                 <div ref={readBox} data-read-box>
                 <AnimatePresence initial={false}>
-                  {readShown.map((row) => {
+                  {readShown.map((row, at) => {
                     const kind = kindOf(row)
                     const picked = readLive.includes(row.id)
                     // The same gestures as Up next: right-click, ⌘- or ⇧-click and x to pick, ⌘A, ⌫ out of Read, Esc.
@@ -372,9 +376,9 @@ export function QueueView(): React.JSX.Element {
                     return (
                       <RowMenu key={row.id} items={menu}>
                       <motion.div layout="position" layoutDependency={readOrder} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16, ease: EASE }}
-                        data-read-row data-read-id={row.id} data-picked={picked ? '' : undefined} data-private={row.private ? '' : undefined}
+                        data-read-row data-read-id={row.id} data-picked={picked ? '' : undefined} data-run={runAt(readShown, at, (one) => readLive.includes(one.id))} data-private={row.private ? '' : undefined}
                         onClickCapture={(event) => (event.metaKey || event.shiftKey) && !event.altKey && (event.preventDefault(), event.stopPropagation(), readToggle(row.id))}
-                        className={`group/r flex items-center gap-3 rounded-md px-3 py-2 ${PICKED_MARK}`}>
+                        className={`group/r flex items-center gap-3 rounded-md px-3 py-2 ${picked ? PICKED : ''}`}>
                         {/* Under Up next's numbers, a quiet tick: read, where the rows above say their place in line. Left
                             empty, the column read as something missing (the user, 12 Nov). */}
                         <span aria-hidden data-read-tick="" className="flex w-5 shrink-0 justify-end text-muted-foreground/70"><Check className="size-3.5" /></span>

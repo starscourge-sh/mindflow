@@ -1,5 +1,5 @@
 import * as React from "react"
-import { FLOAT } from '@/lib/float'
+import { FLOAT, shortcutClass } from '@/lib/float'
 import { quietClose } from "@/lib/quiet-focus"
 import { cn } from "@/lib/cn"
 import { chime, openCue } from "@/lib/sound"
@@ -236,7 +236,8 @@ function DropdownMenuShortcut({
     <span
       data-slot="dropdown-menu-shortcut"
       className={cn(
-        "ml-auto shrink-0 pl-3 whitespace-nowrap text-key tracking-widest text-muted-foreground group-focus/dropdown-menu-item:text-accent-foreground",
+        shortcutClass(props.children),
+        "group-focus/dropdown-menu-item:text-accent-foreground",
         className
       )}
       {...props}

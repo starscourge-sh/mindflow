@@ -13,7 +13,8 @@ import { RowMenu, copy, type RowItem } from './row-menu'
 import { Kbd, Rolling, Tags, Tip, listEnd, toast, quietly } from './ui'
 import { LengthChip, completeTask, startOn, taskMenu, useTaskNow } from './tasks-view'
 import { DOT_IN_LINE, SessionDot, SpentTip, useTaskTime } from './task-time'
-import { PICKED_ROW } from './task-pick'
+import { PICKED } from './row-shape'
+import { runAt } from '@/lib/picked-run'
 import { QUADS, byMatrix } from './matrix-view'
 import { quadrantOf } from '../../../../main/task-words'
 import { num, startOfDay } from '../../../../main/dates'
@@ -173,17 +174,17 @@ function Fits({ start, onClose }: { start: number; onClose: () => void }): React
   }, [])
 
   const calm = still() || byKeys()
-  const row = (task: Task, index: number): React.JSX.Element => {
+  const row = (task: Task, index: number, list: Task[], place: number): React.JSX.Element => {
     const quad = QUADS.find((one) => one.id === quadrantOf(task))!
     const here = index === at
     const length = task.estimate
     return (
       <motion.li key={task.id} layout={calm ? false : 'position'} transition={{ duration: 0.25, ease: EASE }}>
         <RowMenu items={() => menuOf(task)}>
-          <div role="button" tabIndex={-1} data-fit-row={task.id} data-fit-at={here || undefined} data-picked={live.includes(task.id) || undefined}
+          <div role="button" tabIndex={-1} data-fit-row={task.id} data-fit-at={here || undefined} data-picked={live.includes(task.id) || undefined} data-run={runAt(list, place, (one) => live.includes(one.id))}
             onMouseMove={(event) => realMove(event) && index !== at && setAt(index)}
             onClick={(event) => ((event.shiftKey || event.metaKey) && !event.altKey ? toggle(task.id) : begin(task))}
-            className={`group/fit flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 ${live.includes(task.id) ? PICKED_ROW : here ? 'bg-accent' : ''}`}>
+            className={`group/fit flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 ${live.includes(task.id) ? PICKED : here ? 'bg-accent' : ''}`}>
             {/* Its marks on its name's first line, which may take two; the three of them centred with the rest of the row as one
                 (design language, Lists and rows). */}
             <span className="flex min-w-0 flex-auto items-start gap-2.5 text-body">
@@ -263,7 +264,7 @@ function Fits({ start, onClose }: { start: number; onClose: () => void }): React
                 </div>
               )}
               <ul data-fits-list className="flex flex-col">
-                {fit.map((task, index) => row(task, index))}
+                {fit.map((task, index) => row(task, index, fit, index))}
               </ul>
               {unsized.length > 0 && (
                 <>
@@ -273,7 +274,7 @@ function Fits({ start, onClose }: { start: number; onClose: () => void }): React
                     {fit.length > 0 && <span className="text-control text-muted-foreground">Press 1 to 5, or click a length, and it moves up if it fits.</span>}
                   </div>
                   <ul data-fits-unsized className="flex flex-col">
-                    {unsized.map((task, index) => row(task, fit.length + index))}
+                    {unsized.map((task, index) => row(task, fit.length + index, unsized, index))}
                   </ul>
                 </>
               )}

@@ -29,6 +29,7 @@ import { Empty, Kbd, Page, refuse, toast, typing, useListKeys, VirtualList } fro
 import { heroOpen } from '@/lib/hero'
 import { DENSE, AudioDays, FileFace, dragOpenOf, kindWord, letGoWhen, useFileFace, PICTURE, PICTURE_GAP, Pile, PictureMonths, pictureFilterOf, pictureSpans, RECENT_CARD, RECENT_GAP, RecentGrid, SHELVES, shelfOf, stepLine, UnlinkedDays, unlinkedOrder, unlinkedSpans, useTileWays, type PictureFilter, type Shelf, type TileWays } from './files-shelves'
 import { TabChips } from './tab-chips'
+import { FinderDrop } from './carry'
 import { Chip, Display, arrange, useView, type Density, type Facet } from './display'
 import { FILE_SORTS, FilesTable, fileOrder, playFile, stopFile, type FileFacts } from './files-table'
 import { openedHere } from '@/lib/media-opened'
@@ -355,9 +356,6 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
   // A note holding the file grows out of its tile (lib/hero.ts); a picture lifts into its own viewer, and a recording plays where it is.
   const openFrom = (one: Media, event: React.MouseEvent): void => (one.uses.length ? heroOpen(event, () => open(one)) : open(one))
 
-  // Files carried over the page: the whole page takes them.
-  const [carrying, setCarrying] = useState(false)
-  const carriesFiles = (event: React.DragEvent): boolean => event.dataTransfer.types.includes('Files')
   // A book dropped here is not a file: the notice says it is on the Books page, and the page goes there to show it.
   const onShow = (src: string): void => (isPdfHref(src) ? showBook(src) : setShowing(src))
   // The grid's tiles take the page's ways through one held ref, so a scroll draws no tile again (files-shelves.tsx).
@@ -436,26 +434,10 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
     : unlinkedOnly ? <>Nothing unlinked{kind === 'all' ? '' : ` among the ${shelf?.many ?? 'files'}`}. A picture or file pasted into a note shows here once no note holds it, until you move it to the Bin.</>
     : <>No {shelf?.many ?? 'files'} here yet. Press “Add”, or drop {shelf?.one === 'image' ? 'an' : 'a'} {shelf?.one ?? 'file'} anywhere on this page.</>
   return (
-    // The page as a whole takes a drop: `contents`, so nothing about how it is laid out changes.
-    // Carrying files, said on the page for files.css to soften it: not found with :has(), a whole-page restyle each change.
-    <div className="contents" data-media-page data-carrying={carrying || undefined}
-      onDragEnter={(event) => carriesFiles(event) && (event.preventDefault(), setCarrying(true))}
-      onDragOver={(event) => carriesFiles(event) && (event.preventDefault(), (event.dataTransfer.dropEffect = 'copy'))}
-      onDragLeave={(event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && setCarrying(false)}
-      onDrop={(event) => {
-        if (!carriesFiles(event)) return
-        event.preventDefault()
-        event.stopPropagation()
-        setCarrying(false)
-        void addDropped([...event.dataTransfer.files], onShow)
-      }}>
+    // Files carried in from Finder: the whole page takes them, as Books and Writing take theirs (carry.tsx FinderDrop).
+    <FinderDrop data-media-page="" words="Drop to add to Files" onDrop={(files) => void addDropped(files, onShow)}>
     <Page title="Files" waiting={unloaded(all)} count={unloaded(all) || !all.length ? undefined : chosen.length || shown.length} unit={chosen.length ? ['selected', 'selected'] : unitOf ?? (shelf ? [shelf.one, shelf.many] : ['file', 'files'])}
       search={all.length > 0 && <ListSearch fold="always" value={query} placeholder="Find by note, name or words" onChange={setQuery} onDone={() => shown[0] && open(shown[0])} />}
-      beside={() => carrying && (
-        <div data-media-drop className="pointer-events-none absolute inset-2 z-20 flex items-center justify-center rounded-xl border border-[color-mix(in_srgb,var(--tt-brand-color-500)_55%,transparent)] bg-[color-mix(in_srgb,var(--tt-brand-color-500)_8%,transparent)]">
-          <span className="rounded-lg bg-popover px-3 py-2 text-heading font-semibold text-foreground shadow-(--mf-panel-shadow) ring-1 ring-foreground/10">Drop to add to Files</span>
-        </div>
-      )}
       // The list toolbar every list page has: “Add” on the line, picked or not, so nothing on it moves; View as (this
       // tab's own view or Table), and in Table its orders and filters, behind the one ⋯ (what acts on the picked is in
       // their right-click and keys).
@@ -516,7 +498,7 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
         }} />,
       document.body
     )}
-    </div>
+    </FinderDrop>
   )
 }
 

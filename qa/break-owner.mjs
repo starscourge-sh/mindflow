@@ -303,7 +303,7 @@ async function pickNotes() {
     const arts = (await window.api.haligtree('items', 'article').catch(() => [])) ?? []
     for (let i = 0; i < arts.length; i += 40) {
       const got = await Promise.all(arts.slice(i, i + 40).map((one) => window.api.haligtree('item', one.id).catch(() => null)))
-      got.forEach((it, k) => { const one = arts[i + k]; const body = it ? (typeof it.body === 'string' ? it.body : JSON.stringify(it.body ?? '')) : ''; out.push({ type: 'article', id: one.id, title: String(one.title ?? '').trim(), at: one.createdAt ?? '', body }) })
+      got.forEach((it, k) => { const one = arts[i + k]; const body = it ? (typeof it.body === 'string' ? it.body : JSON.stringify(it.body ?? '')) : ''; out.push({ type: 'article', id: one.id, title: String(one.title ?? '').trim(), at: one.createdAt ?? '', archived: !!one.archivedAt, body }) })
     }
     const caps = ((await window.api.captures.list().catch(() => [])) ?? []).filter((one) => !one.status || one.status === 'open')
     for (let i = 0; i < caps.length; i += 40) {
@@ -332,7 +332,7 @@ async function pickNotes() {
       if (picked.length >= 40) break
       const one = list.find((n) => !ids.has(n.id))
       if (!one) continue
-      ids.add(one.id); picked.push({ ...one, why, unique: titles.get(one.title) === 1 }); took = true
+      ids.add(one.id); picked.push({ ...one, why, unique: titles.get(one.title) === 1 && !one.archived }); took = true
     }
     if (!took) break
   }
