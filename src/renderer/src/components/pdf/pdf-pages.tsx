@@ -71,11 +71,14 @@ export function loadPdf(src: string): Promise<PDFDocumentProxy> {
 /** A book opened afresh next time: its pages were read and it is served with its words now (pdf-scan.tsx). */
 export const forgetPdf = (src: string): void => void open.delete(src)
 
-/** The title it carries, else the file name without `.pdf`. */
+/** The file's own name without `.pdf`, as the person named it; the title written inside it only when the name says
+ *  nothing ("document.pdf", "20231104.pdf"). Downloaded PDFs often carry a title the person never chose, and renaming
+ *  the file before bringing it in is how they fix it (the owner, 19 Dec). */
 export async function pdfTitle(doc: PDFDocumentProxy, name: string): Promise<string> {
+  const named = cleanTitle(name.replace(/\.pdf$/i, ""))
+  if (named) return named
   const meta = await doc.getMetadata().catch(() => null)
-  const title = cleanTitle((meta?.info as { Title?: string } | undefined)?.Title ?? "")
-  return title || cleanTitle(name.replace(/\.pdf$/i, "")) || name.replace(/\.pdf$/i, "")
+  return cleanTitle((meta?.info as { Title?: string } | undefined)?.Title ?? "") || name.replace(/\.pdf$/i, "")
 }
 
 /** Who wrote it, as the file says, or nothing. */

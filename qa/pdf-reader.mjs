@@ -21,7 +21,8 @@ const orangePng = () => {
 /** Three pages of real text, each saying which page it is, with a line that mixes plain, code and bold words. */
 const makePdf = async () => {
   const pdf = await PDFDocument.create()
-  pdf.setTitle('The Probe Book')
+  // A title written inside the file that the person never chose, as downloads carry: the name its file came with wins (19 Dec).
+  pdf.setTitle('draft7 FINAL v2 (z-lib.org)')
   const font = await pdf.embedFont(StandardFonts.Helvetica)
   const mono = await pdf.embedFont(StandardFonts.Courier)
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold)
@@ -172,7 +173,7 @@ try {
   // Dropped as Finder drops it: a File on the drop's DataTransfer.
   await h.evaluate(([sel, bytes]) => {
     const ed = document.querySelector(sel).editor
-    const file = new File([new Uint8Array(bytes)], 'probe-book.pdf', { type: 'application/pdf' })
+    const file = new File([new Uint8Array(bytes)], 'The Probe Book.pdf', { type: 'application/pdf' })
     const data = new DataTransfer()
     data.items.add(file)
     const box = ed.view.dom.getBoundingClientRect()
@@ -244,15 +245,15 @@ try {
   await h.screenshot({ path: `${process.env.QA_SHOTS ?? '/tmp'}/pdf-in-note.png` })
 
   // Open: full size in the pane, under the title the PDF carries.
-  await h.click('.is-pdf button[aria-label="Open probe-book.pdf"]')
+  await h.click('.is-pdf button[aria-label="Open The Probe Book.pdf"]')
   await h.waitForSelector('.pdf-reader .pdf-page[data-page="1"] .textLayer span', { timeout: 15000 }).catch(() => {})
   await wait(600)
   const title = await h.evaluate(() => document.querySelector('.pdf-reader-title')?.textContent ?? '')
   check('Open shows it full size in the pane', !!title, 'no .pdf-reader')
-  check("under the PDF's own title", title === 'The Probe Book', title)
+  check("under the name its file came with, never the title written inside it", title === 'The Probe Book', title)
   await wait(300)
-  const named = await h.evaluate(() => ({ file: document.body.innerText.includes('probe-book'), times: document.body.innerText.split('The Probe Book').length - 1 }))
-  check("the window's top bar names it the same, not by its file name", !named.file && named.times >= 2, JSON.stringify(named))
+  const named = await h.evaluate(() => ({ inner: document.body.innerText.includes('draft7'), times: document.body.innerText.split('The Probe Book').length - 1 }))
+  check("the window's top bar names it the same, never by the title inside the file", !named.inner && named.times >= 2, JSON.stringify(named))
   // G and g g, as in every list and the web reader (the user, 15 Nov 2026: "why doesnt G and gg work in reader mode").
   const pdfScroll = () => h.evaluate(() => { const box = document.querySelector('.pdf-reader .pdf-page')?.closest('.pdf-reader-scroll') ?? null; return box ? { top: Math.round(box.scrollTop), end: Math.round(box.scrollHeight - box.clientHeight) } : null })
   await h.mouse.move(600, 400)
@@ -751,7 +752,7 @@ try {
   // Reopened, the highlight is drawn again; the gem's link opens the PDF at page 3 with it flashing.
   const link = await h.evaluate(async (src) => {
     const marks = await window.api.haligtree('pdf:highlights', src)
-    return `${src}#page=3&mark=${marks[0].id}&name=probe-book.pdf`
+    return `${src}#page=3&mark=${marks[0].id}&name=The%20Probe%20Book.pdf`
   }, pdfSrc)
   await h.evaluate((href) => document.querySelector('[data-open] .tiptap:not(.is-line):not(.is-plain)').editor.chain().focus('end').insertContent(`<p><a href="${href}">back to the book</a></p>`).run(), link)
   await wait(400)
@@ -775,7 +776,7 @@ try {
   await h.screenshot({ path: `${process.env.QA_SHOTS ?? '/tmp'}/pdf-link-back.png` })
   // ⌥-click Open: the PDF to the side, the note beside it.
   await h.keyboard.press('Meta+BracketLeft'); await wait(1200)
-  await h.keyboard.down('Alt'); await h.click('.is-pdf button[aria-label="Open probe-book.pdf"]'); await h.keyboard.up('Alt')
+  await h.keyboard.down('Alt'); await h.click('.is-pdf button[aria-label="Open The Probe Book.pdf"]'); await h.keyboard.up('Alt')
   await h.waitForSelector('.pdf-reader .pdf-page[data-page="1"] canvas', { timeout: 10000 }).catch(() => {})
   await wait(800)
   const side = await h.evaluate(() => ({ reader: !!document.querySelector('.pdf-reader'), note: !!document.querySelector('.tiptap-attachment.is-pdf') }))
@@ -829,10 +830,11 @@ try {
   check('"PDF" picks only PDFs and puts its pages in the note, the /pdf gone', slashed.accept === 'pdf' && /Page 1 of the probe book/.test(slashed.words) && !slashed.slash, JSON.stringify(slashed))
   await h.screenshot({ path: `${process.env.QA_SHOTS ?? '/tmp'}/pdf-slash.png` })
 
-  // ⌘K finds the PDF by its own title and by the file's name, and opens it in the reader.
+  // ⌘K finds the PDF by the name its file came with, never the different title written inside it ("The Probe Book"):
+  // a downloaded PDF's inner title is often nonsense, and renaming the file is how the person names it (19 Dec).
   const byTitle = await h.evaluate(() => window.api.captures.find('probe book'))
-  const byName = await h.evaluate(() => window.api.captures.find('probe-book.pdf'))
-  check('search finds the PDF by its title, once', byTitle.filter((one) => one.type === 'pdf').length === 1 && byTitle.find((one) => one.type === 'pdf')?.label === 'The Probe Book', JSON.stringify(byTitle.map((one) => [one.type, one.label])))
+  const byName = await h.evaluate(() => window.api.captures.find('The Probe Book.pdf'))
+  check('search finds the PDF by its file\'s name, not the title inside it, once', byTitle.filter((one) => one.type === 'pdf').length === 1 && byTitle.find((one) => one.type === 'pdf')?.label === 'The Probe Book', JSON.stringify(byTitle.map((one) => [one.type, one.label])))
   check('and by its file name', byName.some((one) => one.type === 'pdf'), JSON.stringify(byName.map((one) => [one.type, one.label])))
   await h.keyboard.press('Escape'); await h.click('.pdf-reader-scroll, [data-open] .tiptap:not(.is-line):not(.is-plain)', { timeout: 3000 }).catch(() => {})
   await h.keyboard.press('Meta+k'); await wait(600)
