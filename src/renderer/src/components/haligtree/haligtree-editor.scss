@@ -2342,6 +2342,9 @@ html[data-motion="off"] .tiptap-drag-handle.is-shown {
   &.is-shown {
     opacity: 1;
     pointer-events: auto !important;
+    // Over a sticker stuck in the margin beside its line: the grip on top, where the hand reaches for it (the plugin's
+    // own inline 10 sat under a sticker brought to the front). The sticker is pressed anywhere else on it.
+    z-index: 30 !important;
   }
 
   // On show, it glides from block to block with the pointer, as the margin's cue does (page-looks.css), never

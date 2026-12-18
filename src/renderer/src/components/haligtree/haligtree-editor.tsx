@@ -267,6 +267,20 @@ const clearOfLines = {
     const lines = wrapper?.querySelector<HTMLElement>(".mf-lines")
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
     const [full, slim, room] = [3 * rem, 1.5 * rem, 4]
+    // A block in a column with another beside it on its left: the grip alone, in the middle of the gap between the two.
+    // At its usual place it stood 72px left of its words, over the other column's picture or words (editor-stress
+    // crowd, 18 Dec: over the painting beside “The forgetting curve”).
+    const at = (elements.reference as Element).getBoundingClientRect()
+    const holder = [...(wrapper?.querySelectorAll<HTMLElement>(".mf-column") ?? [])].find((one) => {
+      const r = one.getBoundingClientRect()
+      return at.left >= r.left - 1 && at.left <= r.right && at.top >= r.top - 1 && at.top <= r.bottom
+    })
+    const before = holder?.previousElementSibling
+    const beside = before instanceof HTMLElement && before.classList.contains("mf-column") ? before.getBoundingClientRect() : null
+    if (holder && beside && beside.right <= holder.getBoundingClientRect().left) {
+      floating.toggleAttribute("data-tight", true)
+      return { x: (beside.right + holder.getBoundingClientRect().left) / 2 - slim / 2 - (at.left - rects.reference.x) }
+    }
     // A page with its margin drawn (page-looks.css): no numbers, and the room between the rule and the words is the
     // handle's, so it stands in its own place beside its line, at full width. The margin's start is set only where the
     // column is drawn.
@@ -352,7 +366,7 @@ import { SyncedLines } from "@/extensions/synced-lines"
 import { embedRenderer, noteLinkRenderer, tagRenderer, wikiRenderer } from "@/components/note-link/note-link-menu"
 import { ImageMenu } from "@/components/image/image-menu"
 import { ImageLook } from "@/components/image/image-look"
-import { drawMissing, heldMissing, holdPlace, keepMissing, webWhy } from "@/lib/pictures"
+import { drawMissing, drawnBefore, heldMissing, holdPlace, keepMissing, webWhy } from "@/lib/pictures"
 import { codeBlockNodeView } from "@/components/code/code-block-node-view"
 import { slashRenderer } from "@/components/slash/slash-menu"
 import { slashItems, slashMedia } from "@/components/slash/slash-items"
@@ -1771,6 +1785,8 @@ function Surface({
           // One found gone before is its small box from the first frame, never first the size its file once had.
           const shown = shownOf(first)
           if (shown && heldMissing(img, shown)) return { dom: img, update: (next) => next.sameMarkup(first) }
+          // One already drawn in this window (carried here, or shown again) is drawn whole in the frame it comes in.
+          if (drawnBefore(shown)) img.decoding = "sync"
           if (shown) img.setAttribute("src", shown)
           holdPlace(img, at < 1200)
           // A change of look (black and white, a size, a side, a label, its painted copy or cut-out) is made on this same

@@ -1274,7 +1274,8 @@ try {
       const add = (kind, key, el, rectEl = el) => {
         if (!rectEl || !shown(rectEl)) return
         const n = (seen.get(key) ?? 0) + 1; seen.set(key, n)
-        things.push({ kind, key: n > 1 ? `${key} (${n})` : key, el, ...box(rectEl) })
+        // A sticker's scroll glide, read apart from its place (the sticker check below says why).
+        things.push({ kind, key: n > 1 ? `${key} (${n})` : key, el, ...box(rectEl), slip: kind === 'sticker' ? new DOMMatrixReadOnly(getComputedStyle(el).transform).m42 : 0 })
       }
       for (const note of ed.querySelectorAll('[data-margin-note]')) {
         const text = note.querySelector('.mf-margin-text'), mark = note.querySelector('.mf-margin-mark')
@@ -1297,6 +1298,12 @@ try {
         const a = things[i], b = things[j]
         if (a.el.contains(b.el) || b.el.contains(a.el)) continue
         const w = Math.min(a.r, b.r) - Math.max(a.l, b.l), hh = Math.min(a.b, b.b) - Math.max(a.t, b.t)
+        // The grip shown over a sticker in the margin stands on top of it, the press there the grip's: a fault only if
+        // the sticker covers it (or hides it, the line then not to be carried).
+        if (w > 2 && hh > 2 && [a.kind, b.kind].includes('grip') && [a.kind, b.kind].includes('sticker')) {
+          const g = a.kind === 'grip' ? a : b
+          if (document.elementFromPoint(Math.max(a.l, b.l) + w / 2, Math.max(a.t, b.t) + hh / 2)?.closest('.tiptap-drag-handle') === g.el) continue
+        }
         if (w > 2 && hh > 2) overlaps.push({ pair: [a.key, b.key].sort().join(' and '), kinds: [a.kind, b.kind], w: Math.round(w), h: Math.round(hh), at: `${Math.round(Math.max(a.l, b.l))},${Math.round(Math.max(a.t, b.t))}` })
       }
       const margins = [], stickers = []
@@ -1316,7 +1323,11 @@ try {
         for (const s of node.attrs.stickers ?? []) {
           const el = ed.querySelector(`.hg-sticker[data-sticker="${CSS.escape(String(s.id))}"]`)
           const r = el && shown(el) ? el.getBoundingClientRect() : null
-          stickers.push({ key: `sticker ${s.id}`, line, dx: r && own ? r.left - own.l : null, dy: r && own ? r.top - own.t : null })
+          // Its place on its line, its scroll glide left out: a sticker trails the words by up to a quarter of a scroll
+          // and eases back (extensions/stickers.tsx glide, the owner's ask, 16 Dec), so read just after the walk's own
+          // scroll it was still on its way, and that read as the hover or the click moving it.
+          const slip = el ? new DOMMatrixReadOnly(getComputedStyle(el).transform).m42 : 0
+          stickers.push({ key: `sticker ${s.id}`, line, dx: r && own ? r.left - own.l : null, dy: r && own ? r.top - slip - own.t : null })
         }
         return true
       })
@@ -1380,7 +1391,7 @@ try {
       for (const one of [...b.things, ...b.blocks]) {
         const was = at.get(one.key)
         if (!was || ['grip', 'cue'].includes(one.kind)) continue
-        const dx = one.l - was.l, dy = one.t - was.t
+        const dx = one.l - was.l, dy = one.t - (one.slip ?? 0) - (was.t - (was.slip ?? 0))
         if (Math.abs(dx) > 2 || Math.abs(dy) > 2) p.push(`(c) ${one.key} moved ${r0(dx)}, ${r0(dy)} px ${why}`)
       }
       for (const one of a.things) if (!['grip', 'cue'].includes(one.kind) && !b.things.some((x) => x.key === one.key)) p.push(`(c) ${one.key} vanished ${why}`)
@@ -1397,7 +1408,8 @@ try {
         ed.querySelectorAll('[data-margin-note] .mf-margin-text').forEach((el) => put(`margin “${norm(el.textContent).slice(0, 28)}”`, el))
         ed.querySelectorAll('.mf-quote-credit').forEach((el) => put(`credit “${norm(el.textContent).slice(0, 24)}”`, el))
         ed.querySelectorAll('sup.mf-footnote-ref').forEach((el) => put(`footnote mark ${el.getAttribute('data-footnote-ref')}`, el))
-        ed.querySelectorAll('.hg-sticker[data-sticker], img[data-sticker]').forEach((el) => put(`sticker ${el.getAttribute('data-sticker')}`, el))
+        // A sticker by its place, its scroll glide left out (the survey's sticker check says why).
+        ed.querySelectorAll('.hg-sticker[data-sticker], img[data-sticker]').forEach((el) => { put(`sticker ${el.getAttribute('data-sticker')}`, el); const one = out.get(`sticker ${el.getAttribute('data-sticker')}`); if (one) one.t -= new DOMMatrixReadOnly(getComputedStyle(el).transform).m42 })
         ed.querySelectorAll('img:not([data-sticker])').forEach((el) => { if (!el.closest('.ProseMirror-widget, [data-sticker]') && el.getBoundingClientRect().width >= 40) put(`picture “${norm(el.getAttribute('alt')).slice(0, 24)}”`, el) })
         ;[...ed.children].filter((el) => !el.classList.contains('ProseMirror-widget')).forEach((el, i) => put(`block ${i + 1}`, el))
         return out
@@ -1482,6 +1494,8 @@ try {
     const aim = (u, side) => async () => {
       if (u.kind !== 'columns') return beside(specOf(u), side)()
       const b = await find(specOf(u))
+      // Gone from the note (a step before took the row apart): said as that, not as a script error.
+      if (!b) throw new Error('no columns to aim at: the row is gone from the note')
       return { x: b.left + 40, y: side === 'above' ? b.top - 6 : b.bottom + 6 }
     }
     const moveIn = (order, keys, target, side) => {

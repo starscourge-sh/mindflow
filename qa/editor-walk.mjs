@@ -1696,7 +1696,17 @@ async function pictureCarry() {
     check('picture, taken near its foot and carried to the right end of the last paragraph: the upright line stands beside that paragraph, “Side by side” is said, and the line reads through the picture',
       !!beside.upright && beside.upright.how === 'beside:right' && beside.upright.shown > 0.5 && Math.abs(beside.upright.top - beside.lastWords.top) <= 12 && beside.said === 'Side by side' && !!beside.hand && Math.abs(beside.hand.shown - 0.7) <= 0.06,
       JSON.stringify({ upright: beside.upright, said: beside.said, words: beside.lastWords, hand: beside.hand }))
-    await h.mouse.up(); await wait(900)
+    // The picture in the frame it lands in: whole and solid, never a dark box with its colours to fade in over, nor
+    // left see-through (the lead's frames, 18 Dec: a dark square, then half the painting, then a faded ghost).
+    await h.mouse.up()
+    const ED = '[data-open] .ProseMirror'
+    const landing = await h.evaluate((ED) => new Promise((done) => requestAnimationFrame(() => {
+      const img = [...document.querySelectorAll(`${ED} img`)].find((one) => !one.closest('[data-sticker], .ProseMirror-widget') && one.getBoundingClientRect().width >= 40 && one.closest('.mf-column'))
+      done(img ? { drawn: img.complete && img.naturalWidth > 0, standIn: img.dataset.waiting !== undefined } : null)
+    })), ED)
+    await wait(900)
+    const solid = await h.evaluate((ED) => { const img = [...document.querySelectorAll(`${ED} .mf-column img`)].find((one) => one.getBoundingClientRect().width >= 40 && !one.closest('[data-sticker], .ProseMirror-widget')); let o = 1; for (let at = img; at && at !== document.body; at = at.parentElement) o *= Number(getComputedStyle(at).opacity); return img ? o : null }, ED)
+    check('picture, let go beside the paragraph: in the frame it lands it is drawn whole, with no stand-in, and settled it is solid', !!landing?.drawn && !landing.standIn && solid != null && solid > 0.98, JSON.stringify({ landing, solid }))
     s = await read()
     check('picture, let go there: it stands side by side with that paragraph in a new row', /columns\(paragraph \| PICTURE\)/.test(s.outline) && !/paragraph:He wrote/.test(s.outline) && !s.hand && !s.upright, s.outline)
     await h.keyboard.press('Meta+z'); await wait(900)
