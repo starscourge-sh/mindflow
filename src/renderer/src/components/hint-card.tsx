@@ -7,7 +7,7 @@ import { EASE, shift } from '@/lib/motion'
 
 import { shown } from './rot-cards'
 import { chime, binSound } from '@/lib/sound'
-import { haligtree } from '@/lib/haligtree'
+import { call, haligtree } from '@/lib/haligtree'
 import { Rolling, guarded, quietly, refuse, toast } from './haligtree/ui'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 import { Input } from '@/components/ui/input'
@@ -141,8 +141,14 @@ export function HintCard({ onOpen }: { onOpen: (type: string, id: string) => voi
       setAsking(false)
       shownAt.current = Date.now()
       const { hint: shown, back: held, due: owed } = now.current
-      if (shown) chime(shown.memory ? 'memory' : 'hint')
-      else if (held || owed) chime('memory')
+      // Picked while away: the book may have changed since (Start fresh archives everything), so a card for a note
+      // no longer in sight is dropped, never shown.
+      const alive = async (): Promise<boolean> => !shown || !!shown.memory || (await call<boolean>('hints:alive', shown.id).catch(() => true))
+      void alive().then((ok) => {
+        if (!ok) return void setHint(null)
+        if (shown) chime(shown.memory ? 'memory' : 'hint')
+        else if (held || owed) chime('memory')
+      })
     })
     return () => (offHiding(), document.removeEventListener('visibilitychange', hidden), offShown())
   }, []) // eslint-disable-line react-hooks/exhaustive-deps

@@ -2490,6 +2490,10 @@ export function registerHaligtree(): void {
   })
   // Dwell: how long the hint was in front of you before the window went. The
   // signal every hint produces, where a vote is the rare one.
+  // A card picked while quick capture was hidden, asked again as it shows: still in sight? (The owner, 18 Dec: Start
+  // fresh archived everything, and the box then showed a gem it had picked before.)
+  handle('hints:alive', (id: string) =>
+    !!db.prepare("select 1 from nuggets where id = ? and archived_at is null and binned_at is null and suspended = 0 union all select 1 from captures where id = ? and archived_at is null and status = 'open'").get(id, id))
   ipcMain.handle('hints:dwell', (_event, event: number, ms: number) =>
     void quietly(() => db.prepare('update hint_events set dwell_ms = ? where rowid = ? and dwell_ms is null').run(Math.round(ms), event)))
   // The hint rate, tuned by its own instrument: if hints have stopped stopping

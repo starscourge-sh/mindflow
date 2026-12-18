@@ -36,6 +36,7 @@ export function StartFresh({ point }: { /** Asked for from ⌘K: unfolded. */ po
     if (!done.done) return refuse(`${done.why}. Your book was left as it was.`)
     const inbox = before ? await call<{ moved: number }>('putaway:before', before).catch(() => ({ moved: 0 })) : { moved: 0 }
     chime('anew')
+    window.dispatchEvent(new Event('haligtree:fresh-tabs'))
     setOpen(false)
     setPlan(null)
     news(`Started fresh: ${plural(done.away, 'thing')} archived${inbox.moved ? `, ${plural(inbox.moved, 'capture')} from the Inbox put away` : ''}, ${plural(done.gone, 'record')} from PDFs and stats deleted. A whole copy is in “${done.backup.split('/').pop()}” in your backup folder.`, undefined, 'success', { label: 'Open Archive', key: 'V', run: showArchive })
