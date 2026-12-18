@@ -43,10 +43,22 @@ const seen = (h, band, point) => h.evaluate(([sel, band, point]) => {
  * it never stood still there within `timeout` ms, and "the grip went as the pointer reached it (...)" if moving onto it
  * sent it elsewhere: that one a person meets too (What the Pictures Check, 25 "Reach for it"), so it is never retried.
  */
-export async function reachGrip(h, band, { timeout = 3000 } = {}) {
+export async function reachGrip(h, band, { timeout = 3000, from = null } = {}) {
   const box = await h.waitForFunction(stillThere, [GRIP, band, null], { timeout, polling: 'raf' }).then((one) => one.jsonValue(), () => null)
   if (!box) throw new Error(`no grip showed beside it (${await seen(h, band, null)})`)
-  await h.mouse.move(box.x, box.y, { steps: 3 })
+  // Given where the pointer stands (`from`, on the block's words), across in a dozen steps, as a hand goes from the
+  // words to the grip along their row: the grip must not set off at any of them. Over a formula's row, left of the
+  // formula, the handle's library read a gap there and sent the grip to the block below (break-drag gaps, 18 Dec:
+  // “the grip went as the pointer reached it”, middle at 651, not 625).
+  for (let i = 1; from && i <= 12; i++) {
+    await h.mouse.move(from.x + (box.x - from.x) * i / 12, from.y + (box.y - from.y) * i / 12)
+    const moved = await h.evaluate(([sel, was]) => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
+      const r = document.querySelector(sel)?.getBoundingClientRect()
+      done(!r ? 'gone' : Math.abs((r.left + r.right) / 2 - was.x) > 1.5 || Math.abs((r.top + r.bottom) / 2 - was.y) > 1.5 ? `${Math.round((r.top + r.bottom) / 2)}` : '')
+    }))), [GRIP, box])
+    if (moved) throw new Error(`the grip went as the pointer reached it (step ${i} of 12, the grip's middle now at ${moved}, was ${Math.round(box.y)}; ${await seen(h, { top: box.y - 2, bottom: box.y + 2 }, null)})`)
+  }
+  if (!from) await h.mouse.move(box.x, box.y, { steps: 3 })
   const at = { top: box.y - 2, bottom: box.y + 2 }
   const there = await h.waitForFunction(stillThere, [GRIP, at, box], { timeout: 600, polling: 'raf' }).then((one) => one.jsonValue(), () => null)
   if (!there) throw new Error(`the grip went as the pointer reached it (${await seen(h, at, box)})`)

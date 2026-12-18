@@ -557,7 +557,7 @@ async function carry(part, kind, goal, { via = null, keep = false, extra = '' } 
       const point = from.words
       await h.mouse.move(point.x + 20, point.y, { steps: 3 })
       // Where it settles beside its block, never mid-glide (qa/grip-lib.mjs says why).
-      const g = await reachGrip(h, { top: from.own.top - 12, bottom: Math.min(from.own.bottom, from.own.top + 60) + 40 })
+      const g = await reachGrip(h, { top: from.own.top - 12, bottom: Math.min(from.own.bottom, from.own.top + 60) + 40 }, { from: { x: point.x + 20, y: point.y } })
       gx = g.x; gy = g.y
     }
     await wait(80)
