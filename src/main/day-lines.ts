@@ -268,7 +268,7 @@ const isOrder = (clause: string): boolean => {
   return DOING.has(first.toLowerCase()) || (/^[a-z]+$/i.test(first) && !SAYS.test(first) && ACTS_ON.test(next))
 }
 /** Said as needing doing: "I need to", "we should", "I keep forgetting to", "I either", "remember to". */
-const MEANS = /(?:^|\b(?:i|we)\s+(?:(?:also|still|really|just|probably)\s+)*)(?:(?:need|have|want|ought|got|gotta)\s+to|(?:should|must)(?:\s+(?:also|really|probably))*|keep\s+forgetting\s+to|either)\s+(?:also\s+)?(.+)$|\bremember to\s+(.+)$/i
+const MEANS = /(?:^|\b(?:i|we)\s+(?:(?:also|still|really|just|probably)\s+)*)(?:(?:need|have|want|ought|got|gotta)\s+to|(?:should|must)(?:\s+(?:also|really|probably))*|keep\s+(?:forgetting|meaning)\s+to|either)\s+(?:also\s+)?(.+)$|\bremember to\s+(.+)$/i
 /** Something broken, and what is done about it. */
 const BROKEN = /^(?:the\s+|my\s+|our\s+)?([a-z][\w\s-]{2,40}?)\s+(?:has been|have been|is|are|keeps?|kept)\s+(?:\w+\s+)?(out|broken|dripping|leaking|not working|blocked|flat|dead|stuck|crashing|failing)\b/i
 
@@ -347,8 +347,19 @@ function pointedAt(one: string, sentence: string): string | null {
 function thingsSaid(said: string): string[] {
   // Curly apostrophes read as straight ones (“haven’t” as “haven't”); the words kept are written back as they were.
   const sentence = said.replace(/[’‘]/g, "'").replace(/\bby around\b/gi, 'by')
-  return sentenceSaid(sentence)
-    .map((one) => pointedAt(one.replace(/[.,;!?\s]+$/, ''), sentence))
+  const jobs = sentenceSaid(sentence)
+  // A trouble told with no job in it ("People are still seeing old images", "Something is running that shouldn't be",
+  // "The fridge is making a weird sound"): one thing to look into, in its own words, never dropped.
+  const trouble = /\b(?:still|again|shouldn'?t|broken|worse|slower|keeps?|weird|strange|wrong|not working|stopped)\b/i
+  if (!jobs.length && trouble.test(sentence) && sentence.split(/\s+/).length >= 6 && !/\b(?:i|we)\s+(?:need|have|want|should|must|ought)\b/i.test(sentence) && !/^(?:i|we)\s+(?:feel|felt|am|was)\b/i.test(sentence))
+    return [`Look into: ${sentence.replace(/[.!?]+\s*$/, '').replace(/,\s*which is probably\b/i, ', probably')}`.replace(/'/g, '’')]
+  return jobs
+    // Each word pointing elsewhere in turn: "send it to him" is the spreadsheet, then Mandla (at most three, so it ends).
+    .map((one) => {
+      let job: string | null = one.replace(/[.,;!?\s]+$/, '')
+      for (let turn = 0; turn < 3 && job; turn++) { const next = pointedAt(job, sentence); if (next === job) break; job = next }
+      return job
+    })
     .filter((one): one is string => !!one && one.split(/\s+/).length >= 2)
     .map((one) => whose(one, sentence).replace(/'/g, '’'))
 }
@@ -368,6 +379,10 @@ function doneAbout(lead: string): string | null {
   if ((m = /^(?:the\s+|my\s+|our\s+)?(.+?)\s+(?:is|are)\s+(due\s+.+)$/i.exec(lead))) return cap(`${/^the\b/i.test(lead) ? 'the ' : ''}${m[1]} ${m[2].replace(REASON, '').replace(/\s+and\s+.*$/i, '')}`.trim())
   if ((m = /^(?:the\s+|my\s+|our\s+)?(.+?)\s+expires?\s+(.+)$/i.exec(lead))) return `Renew the ${m[1]} by ${m[2].replace(/^(?:at|on|by|in)\s+/i, '').replace(REASON, '')}`.trim()
   if ((m = /\b(?:that|the)\s+([\w\s-]+?)\s+(?:that\s+)?auto-?renews\s+(on\s+the\s+\d+\w*|on\s+\S+)/i.exec(lead))) return `Decide on the ${m[1].trim()} before it renews ${m[2]}`
+  // "The printer is out of ink": what to buy, for what.
+  if ((m = /^(?:the\s+|my\s+|our\s+)?([a-z][\w\s-]{2,30}?)\s+(?:is|are)\s+(?:all\s+)?out of\s+(.+)$/i.exec(lead))) return `Buy ${m[2].replace(REASON, '')} for the ${m[1].trim()}`
+  // "The lawn needs cutting": the job, said as a job.
+  if ((m = /(?:^|\band\s+)(?:the\s+|my\s+|our\s+)?([a-z](?:(?!\s(?:is|are|and)\s)[\w\s-]){2,30}?)\s+needs?\s+(\w+ing)\b\s*(.*)$/i.exec(lead)) && !/^(?:i|we)$/i.test(m[1])) return `${cap(base(m[2]).toLowerCase())} the ${m[1].trim()}${m[3] ? ` ${m[3]}` : ''}`
   if ((m = BROKEN.exec(lead))) return `${m[2] === 'out' || m[2] === 'dead' ? 'Replace' : 'Fix'} the ${m[1].trim()}`
   if ((m = /^(?:the\s+|my\s+|our\s+)?([a-z][\w\s-]{2,30}?)\s+needs?\s+(.+)$/i.exec(lead)) && !/^(?:i|we)$/i.test(m[1])) return `Get ${m[2].replace(REASON, '')} for the ${m[1]}`
   if ((m = /\b(?:i'?m|we'?re|i am|we are)\s+(?:all\s+)?out of\s+(.+)$/i.exec(lead))) return `Buy ${m[1].replace(REASON, '')}`
@@ -422,7 +437,11 @@ function sentenceSaid(sentence: string): string[] {
 export const isProse = (text: string): boolean => {
   const sentences = text.split(/(?<=[.!?])\s+|\n+/).filter((one) => one.trim())
   const words = text.split(/\s+/).filter(Boolean).length
-  return words >= 60 && words / Math.max(1, sentences.length) >= 9
+  // A paragraph, not a list: many sentences run on in few lines ("Water the plants. Return the books." is prose, short
+  // as each sentence is). A list keeps one thing to a line, full stop or not.
+  const lines = text.split('\n').filter((one) => one.trim()).length
+  const ends = (text.match(/[.!?](?=\s|$)/g) ?? []).length
+  return (words >= 60 && words / Math.max(1, sentences.length) >= 9) || (words >= 30 && ends >= 2 * lines)
 }
 
 /** What a prose dump says needs doing, once each: a thing said again in a later sentence, in two words, is kept the first time. */

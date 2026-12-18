@@ -162,7 +162,11 @@ const fresh: [string, string[][]][] = [
   // A small shop's owner.
   ['brain-dump-shop.txt', [['pay', 'supplier invoice'], ['call', 'bank', 'card machine'], ['order', 'paper bags'], ['reply', 'naledi'], ['checkout'],
     ['product photos'], ['black friday'], ['send', 'vat receipts'], ['restock', 'coffee beans'], ['sign light'], ['post', 'opening hours'],
-    ['renew', 'business licence'], ['book', 'cleaner']]]
+    ['renew', 'business licence'], ['book', 'cleaner']]],
+  // Short sentences, written by the lead after the reader was changed: a paragraph even though no sentence runs long.
+  ['brain-dump-short.txt', [['plumber', 'tomorrow'], ['send', 'spreadsheet', 'mandla', 'thursday'], ['renew', 'licence disc'], ['physio'],
+    ['hedge'], ['cut', 'lawn'], ['return', 'library books'], ['cancel', 'gym contract'], ['fetch', 'kids', 'tuesday'], ['ink', 'printer'],
+    ['mom', 'flowers'], ['read', 'chapter']]]
 ]
 for (const [file, want] of fresh)
   test(`a fresh brain dump (${file}) gives its things to do, none wrong, at most one missed`, async () => {
