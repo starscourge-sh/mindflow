@@ -380,8 +380,12 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
   const tree = useMemo(() => {
     const known = new Set(tags)
     const said = new Map<string, string>()
+    // Tags on cards made here (typed, from a note or a PDF) are decks; a tag only an imported deck's notes carry (AnKing's
+    // #ak_step1_v12-…) is a note's tag, not a deck: found by search, never listed among the decks.
+    const hand = new Set<string>()
     for (const card of cards ?? []) {
-      if (card.made !== 'deck' || !card.source.includes('::')) continue
+      if (card.made !== 'deck') { for (const one of card.tags) hand.add(one); continue }
+      if (!card.source) continue
       let start = ''
       for (const part of card.source.split('::')) {
         start = [start, part.toLowerCase().trim().replace(/[^\p{L}\p{M}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '')].filter(Boolean).join('-')
@@ -398,13 +402,15 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
     const nameOf = (start: string, up: string): string => said.get(start) ?? sayDeck(up ? start.slice(up.length + 1) : start)
     const paths = new Map([...levels].map(([one, ups]) => [one, ups.map((start, at) => nameOf(start, ups[at - 1] ?? ''))]))
     const tops = new Map([...levels].map(([one, ups]) => [ups[0], paths.get(one)![0]]))
-    return { levels, paths, tops, titles: new Map([...paths].map(([one, path]) => [one, path.join(' / ')])) }
-  }, [cards, tags])
+    // A deck: a level of an imported deck's path, a tag on a card made here, or a deck made by hand (empty ones too).
+    const decks = new Set(tags.filter((one) => said.has(one) || hand.has(one) || made.includes(one)))
+    return { levels, paths, tops, decks, titles: new Map([...paths].map(([one, path]) => [one, path.join(' / ')])) }
+  }, [cards, tags, made])
   const titleOf = (one: string): string => tree.titles.get(one) ?? deckTitle(one, tags)
   // The top deck of each tag, the most used first: what the chips are named by (AnKingMed, never its 400 decks).
   const tops = useMemo(() => {
     const count = new Map<string, number>()
-    for (const card of cards ?? []) for (const one of new Set(card.tags.map((each) => tree.levels.get(each)?.[0] ?? each))) count.set(one, (count.get(one) ?? 0) + 1)
+    for (const card of cards ?? []) for (const one of new Set(card.tags.filter((each) => tree.decks.has(each)).map((each) => tree.levels.get(each)?.[0] ?? each))) count.set(one, (count.get(one) ?? 0) + 1)
     return [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([one]) => one)
   }, [cards, tree])
   const topName = (one: string): string => tree.tops.get(one) ?? titleOf(one)
@@ -424,7 +430,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
     { key: 'stage', label: 'Stage', options: STAGES.map(({ id, label }) => ({ id, label })), test: (card, id) => stageOf(card) === id },
     { key: 'due', label: 'Due', options: DUES.map((id) => ({ id, label: id })), test: (card, id) => dueBand(card) === id },
     // Every deck, drawn as the tree it is and found by any part of its path (display.tsx Pick).
-    { key: 'tag', label: 'Deck', options: tags.map((one) => ({ id: one, label: tree.titles.get(one) ?? deckTitle(one, tags), path: tree.paths.get(one), tint: groupTint(one) })), test: (card, id) => under(card.tags, id) },
+    { key: 'tag', label: 'Deck', options: tags.map((one) => ({ id: one, label: tree.titles.get(one) ?? deckTitle(one, tags), path: tree.paths.get(one), quiet: !tree.decks.has(one) || undefined, quietName: 'Tags', tint: groupTint(one) })), test: (card, id) => under(card.tags, id) },
     { key: 'source', label: 'Source', options: sources.map((one) => ({ id: one, label: one })), test: (card, id) => card.source === id },
     { key: 'needs', label: 'Needs work', options: NEEDS, test: (card, id) => needs(card).includes(id) },
     { key: 'paused', label: 'Paused', options: [{ id: 'paused', label: 'Paused' }, { id: 'active', label: 'Not paused' }], test: (card, id) => card.paused === (id === 'paused') },

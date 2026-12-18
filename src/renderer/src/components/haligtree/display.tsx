@@ -46,6 +46,10 @@ export type Choice = {
   reverse?: { id: string; label: string }
   /** Where it sits when choices nest, top first, ending in its own name (AnKingMed, Step2, Renal, Pharmacology): drawn as a tree, found by any part. */
   path?: string[]
+  /** Not listed until searched for: shown only among what typed words find, under a quiet heading of its own (a note's tag among decks). */
+  quiet?: boolean
+  /** The heading quiet choices are found under: "Tags". */
+  quietName?: string
 }
 /** Every order, each direction its own: for a menu that lists them one a line (a list's right-click "Sort"). */
 export const everySort = (sorts: Choice[]): Choice[] => sorts.flatMap((one) => (one.reverse ? [one, { id: one.reverse.id, label: one.reverse.label }] : [one]))
@@ -376,10 +380,15 @@ function Pick({ options, chosen, many, onPick }: { options: Choice[]; chosen: st
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set())
   const searchable = options.length > SEARCH_PAST
   const words = typed.trim().toLowerCase().split(/\s+/).filter(Boolean)
-  const nested = options.some((one) => (one.path?.length ?? 0) > 1)
-  const levels = useMemo(() => (nested ? treeOf(levelsOf(options), (one) => one.depth) : []), [nested, options])
-  // Searched, every match on a line of its own with its whole path, so the deep one is found in a few keys.
-  const found = words.length ? options.filter((one) => matches(words, one)) : options
+  // Listed: every choice but the quiet ones, which wait for a search (Deck's note tags: AnKing brings 370 of them).
+  const listed = useMemo(() => options.filter((one) => !one.quiet), [options])
+  const nested = listed.some((one) => (one.path?.length ?? 0) > 1)
+  const levels = useMemo(() => (nested ? treeOf(levelsOf(listed), (one) => one.depth) : []), [nested, listed])
+  // Searched, every match on a line of its own with its whole path, so the deep one is found in a few keys; the quiet
+  // ones it finds after them, under their own heading.
+  const hits = words.length ? options.filter((one) => matches(words, one)) : []
+  const found = [...hits.filter((one) => !one.quiet), ...hits.filter((one) => one.quiet)]
+  const firstQuiet = found.findIndex((one) => one.quiet)
   const fold = (key: string): void => setUnfolded((was) => {
     const next = new Set(was)
     if (!next.delete(key)) next.add(key)
@@ -481,11 +490,17 @@ function Pick({ options, chosen, many, onPick }: { options: Choice[]; chosen: st
         )}
         {words.length
           ? found.length
-            ? found.map((one) => item(one, <span className="min-w-0">{(one.path ?? [one.label]).map((part, at, all) => at < all.length - 1 ? <span key={at} className="text-muted-foreground">{part} › </span> : <span key={at}>{part}</span>)}</span>))
+            ? found.map((one, at) => {
+              const row = item(one, <span className="min-w-0">{(one.path ?? [one.label]).map((part, n, all) => n < all.length - 1 ? <span key={n} className="text-muted-foreground">{part} › </span> : <span key={n}>{part}</span>)}</span>)
+              return at !== firstQuiet ? row : [
+                <p key=":quiet" data-pick-quiet className={`px-2 pt-2 pb-1 text-meta font-medium text-muted-foreground ${at ? 'mt-1 border-t border-border/60' : ''}`}>{options.find((each) => each.quietName)?.quietName ?? 'Others'}</p>,
+                row
+              ]
+            })
             : <p data-pick-none className="px-2 py-1.5 text-control text-foreground">Nothing called “{typed.trim()}”</p>
           : nested
             ? <Tree nodes={levels} here={-1} row={level} open={(node) => unfolded.has(node.item.key)} />
-            : options.map((one) => item(one))}
+            : listed.map((one) => item(one))}
       </DropdownMenuContent>
     </DropdownMenu>
   )
