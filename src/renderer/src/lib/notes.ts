@@ -17,6 +17,7 @@ import { makeQuestions, questionsFit } from '@/components/haligtree/note-questio
 import { openApart, openSmall, smallHolds } from '@/lib/apart'
 import { windowRow } from '@/lib/window-row'
 import { useMade } from '@/lib/decoded'
+import { LOOK_FIELD } from '@/lib/page-look-keys'
 
 /**
  * The main process's `notes:` channels, typed, and the actions built on them
@@ -210,6 +211,32 @@ export function useOpenNote(note: OpenNote | null): void {
   }, [note?.id, note?.kind, note?.archived, note?.status]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
+// --- a note's lock: read only until it is unlocked, kept with the note (its hidden `_locked` property), so it is locked
+// in every window it opens in: its page, a split, the side pane, a peek, quick capture.
+
+// As each open note's lock was last read (page-looks.tsx `useNoteLocked`), for ⌘K, which is drawn from what it knows now.
+const locks = new Map<string, boolean>()
+/** Whether a note open now is locked, as last read. */
+export const noteLocked = (table: NoteTable, id: string): boolean => !!locks.get(`${table}:${id}`)
+/** Said by `useNoteLocked` each time a note's lock is read. */
+export const heardLock = (table: NoteTable, id: string, on: boolean): void => void locks.set(`${table}:${id}`, on)
+/**
+ * The note locked or unlocked, said with its Undo. `sound` false where the row that asked plays its own (⌘K's cue);
+ * `said` false for a switch, which shows the change itself.
+ */
+export function setNoteLock(table: NoteTable, id: string, on: boolean, { sound = true, said = true }: { sound?: boolean; said?: boolean } = {}): Promise<void> {
+  if (sound) chime(on ? 'on' : 'off')
+  heardLock(table, id, on)
+  const write = (to: boolean): Promise<unknown> => notes.setField(table, id, LOOK_FIELD.locked, to || null)
+  return write(on).then(() => void (said && toast(on ? 'Note locked: read only' : 'Note unlocked', () => void write(!on).then(() => (heardLock(table, id, !on), chime('undo')))))).catch(() => refuse(on ? 'Could not lock the note' : 'Could not unlock the note'))
+}
+/** What typing into a locked note says: once, with the way to unlock it. */
+export const lockedNotice = (unlock: () => void): void => toast('This note is locked', undefined, 'info', { label: 'Unlock', key: 'U', run: unlock })
+/** ⌘K's row for a note's lock, the same words wherever it is offered. */
+export const lockRow = (on: boolean, set: (on: boolean) => void): Action => ({
+  label: on ? 'Unlock this note' : 'Lock this note', hint: on ? 'You can write in it again' : 'Read only until you unlock it', words: 'read only lock unlock protect freeze', cue: on ? 'off' : 'on', run: () => set(!on)
+})
+
 // Pages open over a list that are not notes (a task's): ⌘K does not act on them, but the list's hint steps aside for them too.
 let over = 0
 /** Said by a page that opens over a list, for as long as it is open. */
@@ -373,6 +400,8 @@ export function noteActions({ day = true }: { day?: boolean } = {}): Action[] {
       // Drafted from the note's own words, kept or dropped beside it (note-questions.tsx).
       ...(questionsFit() ? [{ label: 'Make cards from this note', hint: 'Three to five study cards drafted from it, to keep or drop', cue: null, run: () => makeQuestions() }] : []),
       ...read,
+      // Read only until unlocked, kept with the note (`setNoteLock`): the note's ⋯ menu has it too, and quick capture's.
+      lockRow(noteLocked(note.table, note.id), (on) => void setNoteLock(note.table, note.id, on, { sound: false })),
       { label: 'Version history', hint: 'Of this note', cue: null, run: () => window.dispatchEvent(new CustomEvent('haligtree:versions', { detail: note.id })) },
       { label: detailsShown(frontPane()) ? "Hide this note's details" : "Show this note's details", cue: null, run: () => showDetails(!detailsShown(frontPane()), frontPane()) },
       { label: 'Save attachments…', hint: "This note's pictures and files, to a folder", cue: null, run: () => void saveAttachments([{ table: note.table, id: note.id }]) },

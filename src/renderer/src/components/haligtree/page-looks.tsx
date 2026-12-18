@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { useLive } from '@/lib/haligtree'
-import { notes, type NoteTable } from '@/lib/notes'
+import { heardLock, notes, type NoteTable } from '@/lib/notes'
 import { LOOK_FIELD } from '@/lib/page-look-keys'
 import { chime } from '@/lib/sound'
 import type { PageWidth } from '@/lib/reading'
@@ -20,7 +20,7 @@ import './page-looks.css'
  * travels with the note.
  */
 export type Palette = 'sepia' | 'duotone' | 'mono'
-export type PageLooks = { reading?: boolean; margin: boolean; palette: Palette | null; entry: boolean; width: PageWidth | null }
+export type PageLooks = { reading?: boolean; margin: boolean; palette: Palette | null; entry: boolean; width: PageWidth | null; /** Read only until unlocked (lib/notes.ts `setNoteLock`). */ locked: boolean }
 const FIELD = LOOK_FIELD
 const PALETTES: { id: Palette; label: string; hint: string }[] = [
   { id: 'sepia', label: 'Sepia', hint: 'Warm browns, as old prints fade' },
@@ -39,8 +39,19 @@ export const usePageLooks = (table: NoteTable | undefined, id: string): PageLook
     margin: !!fields[FIELD.margin],
     palette: palette === 'sepia' || palette === 'duotone' || palette === 'mono' ? palette : null,
     entry: !!fields[FIELD.entry],
-    width: fields[FIELD.width] === 'narrow' || fields[FIELD.width] === 'wide' || fields[FIELD.width] === 'full' ? (fields[FIELD.width] as PageWidth) : null
+    width: fields[FIELD.width] === 'narrow' || fields[FIELD.width] === 'wide' || fields[FIELD.width] === 'full' ? (fields[FIELD.width] as PageWidth) : null,
+    locked: !!fields[FIELD.locked]
   }
+}
+
+/**
+ * Whether a note is locked, read only until unlocked, kept with it: every surface that writes a note reads it here (its
+ * page, a split, the side pane, a peek, quick capture), so a note locked in one window is locked in all. ⌘K is told too.
+ */
+export function useNoteLocked(table: NoteTable | undefined, id: string): boolean {
+  const looks = usePageLooks(table, id)
+  useEffect(() => void (table && !looks.reading && heardLock(table, id, looks.locked)), [table, id, looks.reading, looks.locked])
+  return looks.locked
 }
 
 /** One note's own page width, kept with it (Settings keeps the width every other page has). */

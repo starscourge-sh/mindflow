@@ -759,6 +759,12 @@ export interface HaligtreeEditorProps {
    */
   readOnly?: boolean
   /**
+   * The note is read only because the person locked it: a key that would write in it (a letter, ⏎, ⌫) or a paste, with
+   * the note's words picked, calls this, once for a run of tries, and goes nowhere else (a list's ⌫ would otherwise
+   * take the open note to the Bin). Only with `readOnly`.
+   */
+  onLockedKey?: () => void
+  /**
    * Plain words only (presets.tsx PlainField): nothing typed or pasted turns into a list, a heading, a quote or a
    * link, so the words given back are the words typed ("- milk" stays "- milk").
    *
@@ -892,6 +898,7 @@ function Surface({
   onPropertyLine,
   foot,
   readOnly = false,
+  onLockedKey,
   plain = false,
   host,
   shape = "document",
@@ -2162,6 +2169,40 @@ function Surface({
     return () => (back(), dom.removeEventListener("keydown", onKey, true), dom.removeEventListener("blur", back))
   }, [page, editor])
 
+  // A locked note (`onLockedKey`): its words do not take focus, so a key meant for them reaches the window. Heard first,
+  // while the picked words are the note's and nothing else has focus: said once for a run of tries (a word typed is
+  // one notice, not one per letter), and kept from the list and the rest. Arrows, ⌘C and the rest still do their part.
+  const lockedNow = useRef(onLockedKey)
+  useLayoutEffect(() => void (lockedNow.current = onLockedKey))
+  const lockSaid = !!onLockedKey && readOnly
+  useEffect(() => {
+    const dom = page
+    if (!dom || !lockSaid) return
+    let last = 0
+    const inNote = (): boolean => {
+      const active = document.activeElement
+      // A control of its own in focus (a callout's fold, a link in it) keeps its keys.
+      if (active && active !== document.body && active !== dom) return false
+      const at = window.getSelection()?.anchorNode
+      return !!at && dom.contains(at)
+    }
+    const tell = (event: Event): void => {
+      event.preventDefault()
+      event.stopPropagation()
+      // A pause of a few seconds between tries is a new try, said again.
+      if (event.timeStamp - last > 4000) lockedNow.current?.()
+      last = event.timeStamp
+    }
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.metaKey || event.ctrlKey || event.isComposing || (event.key.length !== 1 && event.key !== "Backspace" && event.key !== "Delete" && event.key !== "Enter")) return
+      if (inNote()) tell(event)
+    }
+    const onPaste = (event: ClipboardEvent): void => void (inNote() && tell(event))
+    window.addEventListener("keydown", onKey, true)
+    window.addEventListener("paste", onPaste, true)
+    return () => (window.removeEventListener("keydown", onKey, true), window.removeEventListener("paste", onPaste, true))
+  }, [page, lockSaid])
+
   // Unmount covers switching notes with a `key`; `pagehide` covers closing the
   // window, which never unmounts anything.
   // `editable` above is read when the editor is built, so a caller that
@@ -2684,8 +2725,9 @@ function Surface({
         <ImageLook editor={editor} />
 
         {shape === "document" && <TableOfContents editor={editor} shown={outline} documentId={documentId} />}
-        <TableControls editor={editor} />
-        {floats && <TableMenu editor={editor} />}
+        {/* A table's grips, its "+" bars and its menu change it: none on a note that cannot be changed. */}
+        {!readOnly && <TableControls editor={editor} />}
+        {floats && !readOnly && <TableMenu editor={editor} />}
 
         {handles && floats && (
           <DragHandle

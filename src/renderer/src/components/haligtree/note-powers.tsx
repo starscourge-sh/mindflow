@@ -6,6 +6,7 @@ import { CodeActions, selectionActions } from './selection-actions'
 import type { Origin } from './keep-as'
 import { findCaptures, findHeadings, follow } from '@/lib/capture-links'
 import { NoteOffers } from './note-offers'
+import { lockedNotice, setNoteLock } from '@/lib/notes'
 
 type NoteTable = 'captures' | 'nuggets'
 
@@ -19,8 +20,12 @@ type NoteTable = 'captures' | 'nuggets'
  *
  * `reading`: the note locked for reading. Nothing to edit, but words can
  * still be picked and kept as a capture or a gem (a reader keeps lines).
+ *
+ * `locked`: the person locked it (“Lock this note”, kept with it, page-looks.tsx `useNoteLocked`). Read only as
+ * `reading` is, but the page keeps its look: its properties stay in sight (the strip holds itself still), and typing
+ * into it says it is locked, with the way to unlock it.
  */
-export function notePowers({ table, id, kind, fields, text, body, origin, onOpen, reading = false, titled = false, created, updated, cites, caption }: {
+export function notePowers({ table, id, kind, fields, text, body, origin, onOpen, reading = false, locked = false, titled = false, created, updated, cites, caption }: {
   table: NoteTable
   id: string
   kind: string
@@ -33,6 +38,7 @@ export function notePowers({ table, id, kind, fields, text, body, origin, onOpen
   /** Where a tag or a link leads: the tag's page, another note. */
   onOpen: (type: string, id: string, heading?: string) => void
   reading?: boolean
+  locked?: boolean
   /** Its title kept apart from its words (an article's title box): the Properties block opens the words. */
   titled?: boolean
   /** When it was made and last changed, shown read-only in the Properties block. */
@@ -50,12 +56,13 @@ export function notePowers({ table, id, kind, fields, text, body, origin, onOpen
     host: window.api,
     tokens: TAGS,
     onTokenClick: (token) => token.name === 'tag' && onOpen('tag', token.value),
-    toolbar: { fixed: false, selectionExtra: selectionActions(origin, { reading }), selectionInCode: (editor) => <CodeActions editor={editor} /> },
-    readOnly: reading,
+    toolbar: { fixed: false, selectionExtra: selectionActions(origin, { reading: reading || locked }), selectionInCode: (editor) => <CodeActions editor={editor} /> },
+    readOnly: reading || locked,
+    onLockedKey: locked && !reading ? () => lockedNotice(() => void setNoteLock(table, id, false)) : undefined,
     documentId: `${table === 'captures' ? 'capture' : 'item'}-${id}`,
     writtenOn: created,
     // One quiet offer from your own notes under the words: never on a note locked for reading.
-    offers: reading ? undefined : (editor) => <NoteOffers table={table} id={id} editor={editor} onOpen={onOpen} />,
+    offers: reading || locked ? undefined : (editor) => <NoteOffers table={table} id={id} editor={editor} onOpen={onOpen} />,
     // Locked, the page is words only; the block comes with the keys.
     // Its source's card goes with it, locked or not.
     belowTitle: reading ? card ?? undefined : <>{card}<PropertyStrip table={table} id={id} kind={kind} fields={fields} text={text} body={body} created={created} updated={updated} sourced={!!source} cited={!!cites?.where?.trim()} /><div data-name-offer-slot className="empty:hidden" /></>,

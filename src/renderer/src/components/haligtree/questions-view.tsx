@@ -31,6 +31,7 @@ import { captureEntry, useCaptures } from '../capture-list'
 import { itemEntry } from './items-view'
 import { useFullMenu } from './side-menu'
 import { Page } from './ui'
+import { useNoteLocked } from './page-looks'
 import { Example } from './example'
 import { EXAMPLE, exampleIdeas, exampleInbox } from '@/lib/examples'
 import { Lineage } from './lineage'
@@ -512,6 +513,8 @@ export const questionMenu = (item: Item, shown: boolean): MenuItem[] => [
  */
 export function QuestionDetail({ item, onOpen, top, back }: { item: ItemFull; onOpen?: (type: string, id: string) => void; top?: React.ReactNode; back?: React.ReactNode }): React.JSX.Element {
   useOpenNote({ table: 'nuggets', type: 'question', id: item.id, kind: item.kind, archived: !!item.archivedAt })
+  // Locked (“Lock this note”, kept with it): its words read only.
+  const locked = useNoteLocked('nuggets', item.id)
   const [past, setPast] = useState<{ body: unknown; key: string } | null>(null)
   // The open editor, for its size in the bar.
   const [editor, setEditor] = useState<Editor | null>(null)
@@ -600,7 +603,7 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: ItemFull; on
           <HaligtreeEditor
             key={restored?.rev ?? 0}
             kind="note"
-            {...notePowers({ table: 'nuggets', id: item.id, kind: item.kind, fields: item.fields, text: item.title, body: item.body, titled: true, created: item.createdAt, updated: item.updatedAt, origin: { captureId: item.captureId ?? undefined, from: item.id }, onOpen: (type, id) => onOpen?.(type, id) })}
+            {...notePowers({ table: 'nuggets', id: item.id, locked, kind: item.kind, fields: item.fields, text: item.title, body: item.body, titled: true, created: item.createdAt, updated: item.updatedAt, origin: { captureId: item.captureId ?? undefined, from: item.id }, onOpen: (type, id) => onOpen?.(type, id) })}
             caretOnOpen
             // The bar names the question, as its tab does, not the first line written around it.
             onTitleOut={(line) => showTopTitle(line && item.title)}

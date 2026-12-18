@@ -54,6 +54,7 @@ import { canMoveTier, moveTier } from './gem-or-card'
 import { openLine } from './study'
 import { Orb } from './orb'
 import { AskKey, Empty, NoMatch, news, focusField, Grows, listEnd, showRow, Island, POP_ISLANDS, Page, Prop, Props, Remembered, refuse, quietly, sayNow, toast, useListKeys, typing, pin, Stepper, Typed, showTopTitle, askClearWho, Rolling, namedByApp } from './ui'
+import { useNoteLocked } from './page-looks'
 import { Term } from './term'
 import { AGES, COLUMNS_OR_LIST, Chips, Display, columnsOrList, everySort, FilterChips, arrange, inAge, period, useView, type Choice, type Density, type Facet, type View } from './display'
 import { RowMenu, copy, copyLinkItem, type MenuItem, type RowItem } from './row-menu'
@@ -1180,6 +1181,8 @@ export function ItemDetail(props: { item: ItemFull; onOpen?: (type: string, id: 
 function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; onOpen?: (type: string, id: string) => void; top?: React.ReactNode; back?: React.ReactNode; board?: BoardPlace }): React.JSX.Element {
   // What is around its words (who links to it, its map, the notes like it) comes the frame after them.
   const later = useAfterFirstPaint()
+  // Locked (“Lock this note”, kept with it): its words read only.
+  const locked = useNoteLocked('nuggets', item.id)
   // A card whose words start with its who (a deck's "Artist?" card answers "Max Ernst") does not say the name again in the margin; "Open Max Ernst's page" stays under it.
   const leadIsWho = typeof item.body === 'string' && !!item.attribution?.trim() && item.body.split('\n').find((line) => line.trim())?.trim() === item.attribution.trim()
   const [prompt, setPrompt] = useState(item.prompt ?? '')
@@ -1429,7 +1432,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
           // A new page with no name starts in its words: its first line is its name.
           {...(item.tier === 'article' && !titled && !item.line ? { autofocus: 'start' as const } : {})}
           // A tag opens its page: everything carrying it.
-          {...notePowers({ table: 'nuggets', id: item.id, kind: item.kind, fields: item.fields, text: name, body: item.body, titled: item.tier === 'article', created: item.createdAt, updated: item.updatedAt, origin: { captureId: item.captureId ?? undefined, attribution: item.attribution, from: item.id }, cites: leadIsWho ? undefined : { who: item.attribution, where: item.medium }, onOpen: (type, id) => onOpen?.(type, id), caption })}
+          {...notePowers({ table: 'nuggets', id: item.id, locked, kind: item.kind, fields: item.fields, text: name, body: item.body, titled: item.tier === 'article', created: item.createdAt, updated: item.updatedAt, origin: { captureId: item.captureId ?? undefined, attribution: item.attribution, from: item.id }, cites: leadIsWho ? undefined : { who: item.attribution, where: item.medium }, onOpen: (type, id) => onOpen?.(type, id), caption })}
           caretOnOpen
           // A gem's page is a canvas under its quote: one quiet line says where your words go, and a press anywhere
           // in the empty page under it puts the caret there (extensions/body-hint.ts, 25 Nov).

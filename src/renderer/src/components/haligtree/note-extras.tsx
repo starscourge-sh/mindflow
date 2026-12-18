@@ -1,7 +1,7 @@
 import { openReader } from '@/lib/reader-here'
 import { CameBy } from './came-by'
 import { dateIt } from './dated-this-day'
-import { Gutters, MarginRule, PAGE_LOOK_LABELS, PageLooksMark, pageLookLines, setNoteWidth, usePageLooks } from './page-looks'
+import { Gutters, MarginRule, PAGE_LOOK_LABELS, PageLooksMark, pageLookLines, setNoteWidth, useNoteLocked, usePageLooks } from './page-looks'
 import { ChangedLine } from './changed-line'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useReading } from '@/lib/reads-in'
@@ -24,7 +24,7 @@ import { Button } from '@/components/ui/button'
 import { stepTap } from '@/lib/haptics'
 import { chime, step, type Cue } from '@/lib/sound'
 import { tintFor } from '@/lib/pictures'
-import { notes, readFront, useSmallPicture, useThumb, type GraphNode, type MapEdge, type NoteTable, type Version } from '@/lib/notes'
+import { notes, readFront, setNoteLock, useSmallPicture, useThumb, type GraphNode, type MapEdge, type NoteTable, type Version } from '@/lib/notes'
 import { useLive, haligtree } from '@/lib/haligtree'
 import { CHIP, CHIP_QUIET, Chips } from './display'
 import { Hinted, MenuIsland, RowMenu, copy, fits, openFromGrip, tidy, type MenuItem, type RowItem } from './row-menu'
@@ -32,6 +32,7 @@ import { fold } from '@/lib/menu-fold'
 import { MENU_LINE } from '@/lib/float'
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
+import LockIcon from '@/components/ui/lock-icon'
 import LayoutSidebarRightIcon from '@/components/ui/layout-sidebar-right-icon'
 import { PAGE_WIDTHS, setPageWidth as setWidthEverywhere, showDetails, useDetailsShown, widthOf, type PageWidth } from '@/lib/reading'
 import { canSplit, usePane, usePaneWidth } from '@/lib/split'
@@ -703,6 +704,9 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   const ownTable = versions.table === 'captures' || versions.table === 'nuggets' ? versions.table : undefined
   // How its page looks, one note at a time (page-looks.tsx): each a tick under “Look”.
   const looks = usePageLooks(ownTable, String(versions.id))
+  // Read only until unlocked (“Lock this note”), kept with the note: its sign beside “More”, its line under Edit.
+  const locked = useNoteLocked(ownTable, String(versions.id))
+  const lockTo = (on: boolean): void => void (ownTable && setNoteLock(ownTable, String(versions.id), on))
   const dating = ownTable ? [{ label: 'Date it…', hint: 'When it is about: 1831, 1818 to 1831, or a day', run: () => void dateIt(ownTable, String(versions.id)) }, ...pageLookLines(ownTable, String(versions.id), looks, { word: !!word })] : []
   const all = (fits([...(show ? [show, 'separator' as const] : []), ...menu, ...dating]) as typeof menu).filter((item) => item && (item === 'separator' || !OWN.includes(item.label))) as Exclude<MenuItem | { label: string; items: RowItem[] }, false | null | undefined>[]
   // The ways to look at this note, together at the top of "…", each saying how it differs from the others.
@@ -888,6 +892,12 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
                 <button type="button" aria-label="Details" aria-pressed={detailsOut} onClick={() => showDetails(!detailsOut, inPane)} className={`${TOOL} @[34rem]/head:w-auto @[34rem]/head:gap-1.5 @[34rem]/head:px-1.5 @[34rem]/head:text-xs ${detailsOut ? 'bg-accent text-foreground' : ''}`}><AliveIcon icon={LayoutSidebarRightIcon} size={16} /><span className="hidden @[34rem]/head:inline">Details</span></button>
               </Tip>
             )}
+            {/* A locked note says so where its tools are, quietly; a click unlocks it. */}
+            {locked && ownTable && (
+              <Tip label="Locked, read only: click to unlock">
+                <button type="button" data-note-lock aria-label="Unlock this note" onClick={() => lockTo(false)} className={`${TOOL} cursor-pointer`}><AliveIcon icon={LockIcon} size={16} /></button>
+              </Tip>
+            )}
             <DropdownMenu modal={false} onOpenChange={(open) => open && readTimed()}>
               <Tip label="More">
                 <DropdownMenuTrigger asChild>
@@ -913,6 +923,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
                 ]),
                 island('Edit', true, [
                   ...changes.map((one) => entry(one)),
+                  ownTable && line({ label: locked ? 'Unlock this note' : 'Lock this note', hint: locked ? 'You can write in it again' : 'Read only until you unlock it', run: () => lockTo(!locked) }),
                   line({ label: 'Version history', run: open }),
                   /* Drafted from the note's own words, kept or dropped where its Details open (note-questions.tsx); ⌘K has it too. */
                   type === 'capture' && <DropdownMenuItem key="questions" data-make-questions onSelect={() => makeQuestions(inPane ?? '')}>Make cards from this note</DropdownMenuItem>

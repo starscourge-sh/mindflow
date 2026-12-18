@@ -154,6 +154,7 @@ Total, 131 items not marked done below: 89 fixed (67.9%), 15 partly (11.5%), 9 o
 4. "icon like that for writing page", then "replicate it, its just an svg": **done 18 Dec**, Writing's quill drawn for the app.
 5. "very weird that i cant drop files intothe books page": **in progress 18 Dec**, PDFs and EPUBs dropped on Books come in; the sweep covers Files and Writing.
 6. Still open, found by the walks: the window stopped once (React error 185) after 30 Returns then 30 ⌫ in a long note, not caught again; the grip sometimes stands by the block above when the pointer is on a line's top few pixels; hammering ⌘Z and ⇧⌘Z once left an extra empty line; ⌫ after a click beside a note's words (not in them) goes to Writing's list and puts the open note in the Bin; a block dropped above a note's first line renames the note (decide); ⌘K once showed a picked-rows bar ("5 selected", then "60 selected") inside the search.
+7. "add the lock to the main window too" (after "what lock?" and an Obsidian ⋯ menu, "like [this]?"): **built 18 Dec, written, not seen working** (box-parity's new steps not run yet). “Lock this note” in a note's ⋯ menu (Edit) and ⌘K; kept with the note (hidden `_locked` property), so quick capture, splits, the side pane, a note's window and embeds read the same lock; a lock by the note's tools unlocks it; typing into it says “This note is locked” once, with “Unlock”. Not locked yet: a gem's own study-card question and who/where fields in its Details.
 
 ## 17 Dec, found by the editing stress walk (qa/editor-stress.mjs)
 

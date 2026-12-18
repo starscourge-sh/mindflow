@@ -17,7 +17,7 @@ process.env.QA_ARGS ??= '--sandbox'
 
 const { check, done } = checks()
 const c = await sandbox({ width: 1100, height: 760 })
-const { page, h, v, send, both, electron, boxUp, boxAway } = c
+const { page, h, v, send, both, electron, boxUp, boxAway, mainUp } = c
 // The box's line, light and dark, to read by eye beside each other (QA_SHOTS).
 const shot = (name) => (process.env.QA_SHOTS ? both(join(process.env.QA_SHOTS, `box-parity-${name}`), page) : undefined)
 const EDITOR = '.tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain)'
@@ -288,6 +288,64 @@ try {
     await page.locator(`${EDITOR} p`).last().click().catch(() => {})
     await page.keyboard.press('Meta+A'); await page.keyboard.press('Backspace'); await page.waitForTimeout(300)
     if (await page.evaluate((sel) => { const ed = document.querySelector(sel); return !!ed && !ed.textContent.trim() && !ed.querySelector('.tiptap-callout, .tiptap-excalidraw') }, EDITOR)) break
+  }
+
+  // Everyday user, the lock in the main window too (the owner, 18 Dec: "add the lock to the main window too"): a note
+  // kept from the box, opened in the main window from ⌘K, locked from its ⋯ menu. Typing there changes nothing and says
+  // so once, with “Unlock”; the note opened in quick capture's Inbox is still locked (the lock is kept with the note);
+  // unlocked from ⌘K there, back in the main window it types again. Before, only quick capture had a lock, and it was
+  // forgotten as soon as another note opened.
+  {
+    const WORDS = 'Ferns unfurl in a spiral'
+    await typed(WORDS)
+    await page.keyboard.press('Meta+Enter'); await page.waitForTimeout(1500)
+    const kept = (await h.evaluate((w) => window.api.captures.list().then((all) => all.find((one) => (one.label ?? '').trim() === w)), WORDS)) ?? null
+    await boxAway(); await mainUp(); await h.keyboard.press('Escape')
+    await h.keyboard.press('Meta+k'); await h.waitForSelector('[role="dialog"] input', { timeout: 5000 }).catch(() => {})
+    await h.keyboard.type('Ferns unfurl', { delay: 25 }); await h.waitForTimeout(900)
+    await h.locator('div[aria-label="Search"] button[data-row]', { hasText: 'Ferns unfurl' }).first().click({ timeout: 4000 }).catch(() => {}); await h.waitForTimeout(2000)
+    const NOTE = `[data-pane-front] [data-open="${kept?.id}"]`
+    const words = () => h.evaluate((sel) => document.querySelector(`${sel} .tiptap.ProseMirror`)?.textContent?.trim() ?? null, NOTE)
+    const notice = () => h.evaluate(() => [...document.querySelectorAll('[role="status"]')].filter((one) => one.textContent?.includes('This note is locked')).map((one) => ({ text: one.textContent?.replace(/\s+/g, ' ').trim(), unlock: [...one.querySelectorAll('button')].some((b) => /Unlock/.test(b.textContent ?? '')) })))
+    // Its ⋯, “Lock this note” in its Edit group.
+    await h.locator(`${NOTE} [data-note-head] [aria-label="More"]`).first().click({ timeout: 4000 }).catch(() => {}); await h.waitForTimeout(600)
+    const lockLine = h.locator('[role="menuitem"][data-menu-line="Lock this note"]').first()
+    const offered = await lockLine.isVisible().catch(() => false)
+    await lockLine.click({ timeout: 2000 }).catch(() => h.keyboard.press('Escape')); await h.waitForTimeout(1200)
+    const sign = await h.locator(`${NOTE} [data-note-head] [data-note-lock]`).first().isVisible().catch(() => false)
+    const signCursor = sign ? await h.locator(`${NOTE} [data-note-lock]`).first().evaluate((one) => getComputedStyle(one).cursor) : null
+    // A word typed into it, as a person who forgot it was locked.
+    const before = await words()
+    await h.locator(`${NOTE} .tiptap.ProseMirror p`).first().click({ timeout: 3000 }).catch(() => {}); await h.keyboard.press('End')
+    await h.keyboard.type(' nope', { delay: 40 }); await h.waitForTimeout(800)
+    const after = await words()
+    const told = await notice()
+    const stored = (await h.evaluate((id) => window.api.captures.get(id), kept?.id))?.label ?? ''
+    check('main window: “Lock this note” in the open note\'s ⋯; locked, the lock shows by its tools (the hand on it), a word typed changes nothing, kept or shown, and one notice says “This note is locked” with “Unlock”',
+      !!kept && offered && sign && signCursor === 'pointer' && before === WORDS && after === WORDS && stored.trim() === WORDS && told.length === 1 && told[0].unlock,
+      JSON.stringify({ kept: kept?.id, offered, sign, signCursor, before, after, stored, told }))
+    await shot('locked-main')
+    // The same note in quick capture: its Inbox row clicked; still read only there, and ⌘K offers “Unlock this note”.
+    await boxUp(); await page.waitForTimeout(500)
+    await page.evaluate(() => document.activeElement?.blur?.()); await page.keyboard.press('Control+1'); await page.waitForTimeout(900)
+    await page.locator(`[data-box-tab="inbox"] [data-row][data-id="${kept?.id}"]`).first().click({ timeout: 4000 }).catch(() => {}); await page.waitForTimeout(1500)
+    const boxLocked = await page.evaluate((sel) => document.querySelector(sel)?.getAttribute('contenteditable'), EDITOR)
+    const boxWords = await page.evaluate((sel) => document.querySelector(sel)?.textContent?.trim() ?? null, EDITOR)
+    const freed = await command('Unlock this note')
+    await page.waitForTimeout(600)
+    const boxOpen = await page.evaluate((sel) => document.querySelector(sel)?.getAttribute('contenteditable'), EDITOR)
+    check('quick capture: the note locked in the main window opens there locked too; ⌘K there unlocks it',
+      boxWords === WORDS && boxLocked === 'false' && freed && boxOpen === 'true', JSON.stringify({ boxWords, boxLocked, freed, boxOpen }))
+    // Back in the main window: the sign is gone and the words take typing again, kept.
+    await boxAway(); await mainUp(); await h.waitForTimeout(1200)
+    const signGone = !(await h.locator(`${NOTE} [data-note-lock]`).first().isVisible().catch(() => false))
+    await h.locator(`${NOTE} .tiptap.ProseMirror p`).first().click({ timeout: 3000 }).catch(() => {}); await h.keyboard.press('End')
+    await h.keyboard.type(' again', { delay: 40 }); await h.waitForTimeout(2000)
+    const typedAgain = await words()
+    const keptAgain = (await h.evaluate((id) => window.api.captures.get(id), kept?.id))?.label ?? ''
+    check('main window: unlocked in quick capture, the note here loses its lock sign and types again, kept',
+      signGone && typedAgain === `${WORDS} again` && keptAgain.trim() === `${WORDS} again`, JSON.stringify({ signGone, typedAgain, keptAgain }))
+    await boxUp()
   }
 
   // 7. ">place" decides what a capture becomes, and saving it plays one sound, the one for where it went (the owner,
