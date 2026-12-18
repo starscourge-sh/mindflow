@@ -1668,7 +1668,19 @@ try {
       const rows = [...list.querySelectorAll('[data-folder-open], [data-side-folder], button[data-row]')].map((el) => ({ el, box: el.getBoundingClientRect() }))
         .filter(({ box }) => box.height > 0 && box.top >= frame.top && box.bottom <= frame.bottom)
       const name = (el) => el.textContent.trim().slice(0, 24)
-      const how = (el) => { const at = el.closest('[data-index]'); return at ? `${at.className.split(' ')[0]} top=${at.style.top || '-'}` : 'tree' }
+      // How it came to stand there: its list slot (in the flow, or the held row's absolute one), and every box between
+      // it and the sidebar that is moved by a transform or translate, or marked as carried or sliding.
+      const how = (el) => {
+        const at = el.closest('[data-index]')
+        const moved = []
+        for (let one = el; one && one.tagName !== 'ASIDE'; one = one.parentElement) {
+          const style = getComputedStyle(one)
+          const marks = ['data-held', 'data-carry-piece', 'data-slid', 'data-carried-self'].filter((name) => one.hasAttribute(name))
+          if ((style.transform !== 'none' && style.transform !== 'matrix(1, 0, 0, 1, 0, 0)') || (style.translate !== 'none' && style.translate !== '0px') || style.position === 'absolute' || marks.length)
+            moved.push(`${one.tagName.toLowerCase()}${marks.map((name) => `[${name}]`).join('')} ${style.position} ${style.transform} ${style.translate}`)
+        }
+        return `${at ? `slot ${at.className.split(' ')[0]} top=${at.style.top || '-'}` : 'tree'}; ${moved.join(' | ') || 'nothing moved'}`
+      }
       const over = []
       for (let i = 0; i < rows.length; i++) for (let j = i + 1; j < rows.length; j++) {
         const [a, b] = [rows[i], rows[j]]
@@ -1698,6 +1710,10 @@ try {
     check('“Make 7 tasks” makes seven tasks', await until(async () => (await c.v('tasks')).length === tasksBefore + 7), String((await c.v('tasks')).length - tasksBefore))
     await h.keyboard.press('Escape')
     await wait(300)
+    // A note of the folder opened, as the last run did when the overlap stood: the sidebar unfolds “Seven” to light it.
+    await rows.first().click({ timeout: 4000 }).catch(() => {}); await wait(1500)
+    const sideOpen = await sideRows()
+    check('a note of “Seven” opened, the sidebar unfolds it with every row on its own line and nothing over the list', sideOpen.rows > 3 && !sideOpen.over.length && !sideOpen.covered.length, JSON.stringify(sideOpen))
   }
 
   // A power user on keys groups two notes at Writing's top with ⌘G, as Figma does, and takes them apart with ⇧⌘G:
