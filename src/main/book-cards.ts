@@ -4,6 +4,7 @@ import { occlusionOf } from './occlusion'
 import { cardWords } from './card-words'
 import { LEECH_AT, thingsIn } from './study'
 import { tagsIn } from './tag-words'
+import { EXAMPLE_TAG } from './name'
 
 /**
  * The card browser's cards (haligtree.ts `cards:all`), as rows of a list. No Electron in it: the whole list is read on
@@ -49,4 +50,21 @@ export function everyCard(db: DatabaseSync): CardListed[] {
   // Forgotten after being learnt: each Again on a card seen before.
   const lapses = new Map((db.prepare('select item_id as id, count(*) n from review_log where grade = 1 and first = 0 group by item_id').all() as { id: string; n: number }[]).map((row) => [row.id, row.n]))
   return (db.prepare(CARD_READ).all() as CardRead[]).map((row) => cardOfRow(row, known.has(row.id), pace.get(row.id) ?? null, lapses.get(row.id) ?? 0))
+}
+
+/** A card Review's end counts: one that asks, kept, and not the example book's own. */
+export const ASKED_CARD = `coalesce(prompt, '') != '' and coalesce(body, '') not like '%#${EXAMPLE_TAG}"' and archived_at is null and binned_at is null`
+
+/**
+ * Each card's proof, read whole: the first time it was remembered across 15 days or more (haligtree.ts `review:grown`).
+ * Read on the reading thread: 100,000 reviews took about 100 ms.
+ */
+export function everyProof(db: DatabaseSync): { id: string; at: string }[] {
+  return db.prepare(`select item_id as id, min(reviewed_at) at from (select item_id, reviewed_at, grade, julianday(reviewed_at) - julianday(lag(reviewed_at) over (partition by item_id order by reviewed_at)) gap from review_log)
+    where grade > 1 and gap >= 15 and item_id in (select id from nuggets where ${ASKED_CARD}) group by item_id`).all() as { id: string; at: string }[]
+}
+
+/** How many cards were remembered on each day before `today`, by your own calendar: 100,000 reviews took about 140 ms. */
+export function rememberedByDay(db: DatabaseSync, today: string): { day: string; n: number }[] {
+  return db.prepare("select date(reviewed_at, 'localtime') day, count(distinct case when first = 0 and grade > 1 then item_id end) n from review_log where reviewed_at < ? group by day").all(today) as { day: string; n: number }[]
 }

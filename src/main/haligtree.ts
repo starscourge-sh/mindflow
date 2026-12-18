@@ -1,7 +1,7 @@
 import { nameIfLong } from './long-names'
 import { withMarginNotes } from './blocks'
 import { withoutStickers } from './first-pictures'
-import { CARD_READ, cardOfRow, type CardListed, type CardRead } from './book-cards'
+import { ASKED_CARD, CARD_READ, cardOfRow, type CardListed, type CardRead } from './book-cards'
 import { gradesInOrder } from './grade-days'
 import { NameBook, everyday, nameFrom, unlinkable } from './name-match'
 import { decksList } from './deck-tree'
@@ -3954,18 +3954,27 @@ export function registerHaligtree(): void {
   // Known: remembered across a gap of 15 days or more (as Stats counts it), now and a month ago. Remembered
   // today: cards seen before, graded anything but Again. Best: the most remembered on any earlier day, and
   // how many days there were to beat, so a record is only called one when there was a real past to set it against.
-  const pastRemembered = pastKept((today) => db.prepare("select date(reviewed_at, 'localtime') day, count(distinct case when first = 0 and grade > 1 then item_id end) n from review_log where reviewed_at < ? group by day").all(today) as { day: string; n: number }[])
+  // How many were remembered on each day before today, read on the reading thread (book-cards.ts) once a day and again
+  // only when a review before today changes: on main, the first end of a session after launch held it 140 ms for this.
+  let pastBest: { key: string; value: Promise<{ day: string; n: number }[]> } | null = null
+  const pastRemembered = (today: string): Promise<{ day: string; n: number }[]> => {
+    const key = `${dayKey()} ${(db.prepare('select count(*) n from review_log where reviewed_at < ?').get(today) as { n: number }).n}`
+    if (pastBest?.key !== key) pastBest = { key, value: askReader('grown:days', [today]) }
+    return pastBest.value
+  }
   // Each card's proof: the first time it was remembered across 15 days or more, kept by card. Only the cards written since
   // (a grade, an undo, a reset, a card put away: card_touched) are read again: read whole, every review the book holds
-  // was gone through each time the end of a session showed (100,000 reviews: 100 to 170 ms of main).
-  const ASKED_CARD = `coalesce(prompt, '') != '' and coalesce(body, '') not like '%#${EXAMPLE_TAG}"' and archived_at is null and binned_at is null`
+  // was gone through each time the end of a session showed (100,000 reviews: 100 to 170 ms of main). The whole read is
+  // the reading thread's (book-cards.ts); a card written while it is read is marked after `at`, and read again here.
   let proofsKept: { at: number; of: Map<string, number> } | null = null
-  const provenAt = (): number[] => {
+  let proofsReading: Promise<void> | null = null
+  const provenAt = async (): Promise<number[]> => {
     const { ids, now: at } = touchedSince(proofsKept?.at ?? Infinity)
     if (!proofsKept || ids.length > 2000) {
-      const rows = db.prepare(`select item_id as id, min(reviewed_at) at from (select item_id, reviewed_at, grade, julianday(reviewed_at) - julianday(lag(reviewed_at) over (partition by item_id order by reviewed_at)) gap from review_log)
-        where grade > 1 and gap >= 15 and item_id in (select id from nuggets where ${ASKED_CARD}) group by item_id`).all() as { id: string; at: string }[]
-      proofsKept = { at, of: new Map(rows.map((row) => [row.id, Date.parse(row.at)])) }
+      proofsReading ??= askReader('grown:proofs', []).then((rows) => {
+        proofsKept = { at, of: new Map(rows.map((row) => [row.id, Date.parse(row.at)])) }
+      }).finally(() => (proofsReading = null))
+      await proofsReading
     } else if (ids.length) {
       const one = db.prepare(`select min(reviewed_at) at from (select reviewed_at, grade, julianday(reviewed_at) - julianday(lag(reviewed_at) over (order by reviewed_at)) gap from review_log where item_id = ?)
         where grade > 1 and gap >= 15 and exists (select 1 from nuggets where id = ? and ${ASKED_CARD})`)
@@ -3976,14 +3985,14 @@ export function registerHaligtree(): void {
       }
       proofsKept.at = at
     }
-    return [...proofsKept.of.values()]
+    return [...(proofsKept?.of.values() ?? [])]
   }
-  handle('review:grown', () => {
-    const proofs = provenAt()
+  handle('review:grown', async () => {
+    const proofs = await provenAt()
     const monthAgo = startOfDay(-29)
     const today = new Date(startOfDay(0)).toISOString()
     const remembered = (db.prepare('select count(distinct item_id) n from review_log where first = 0 and grade > 1 and reviewed_at >= ?').get(today) as { n: number }).n
-    const before = pastRemembered(today)
+    const before = await pastRemembered(today)
     return {
       known: proofs.length,
       knownMonthAgo: proofs.filter((at) => at < monthAgo).length,

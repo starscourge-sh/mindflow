@@ -18,7 +18,7 @@ import { pdfsToFind } from './find-files'
 import { plain } from './card-words'
 import { mdWords } from './md-words'
 import { cut } from './clip'
-import { everyCard } from './book-cards'
+import { everyCard, everyProof, rememberedByDay } from './book-cards'
 
 /**
  * Everything the reading thread can be asked (reader.ts), by name: search,
@@ -125,6 +125,9 @@ export function bookJobs(db: DatabaseSync, pictures: Pictures, needs: OffersNeed
         and not exists (select 1 from card_tries t where t.id = captures.id and t.body = captures.body)`).all() as { id: string; kind: string; body: string }[],
       /** Every card as the card browser lists it (book-cards.ts, haligtree.ts `cards:all`). */
       'cards:all': (_gone: Gone) => everyCard(db),
+      /** Review's end: each card's first proof of being remembered, and how many were remembered on each day before `today` (haligtree.ts `review:grown`). */
+      'grown:proofs': (_gone: Gone) => everyProof(db),
+      'grown:days': (_gone: Gone, today: string) => rememberedByDay(db, today),
       /** The Map (book-map.ts). */
       map: (_gone: Gone, stamp: number) => map(stamp),
       /** The "question :: answer" lines of a note an editor has just saved, from its words as stored (line-cards.ts `lineCardsSoon`). */
