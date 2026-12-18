@@ -111,6 +111,11 @@ port.on('message', (said: ToThread) => {
 // every list, file and first-line read queued before it (8.6 s for the first key on a big book). A read already
 // running is never cut short.
 const TYPED = new Set<string>(['find', 'search', 'items', 'named'])
+// The whole-book reads behind Review (every card, every review: 100 to 500 ms each on a 30,000-card deck) go after every
+// other ask, so a page they are not for never waits behind them: after an import or a session of study, Home's own
+// short reads (50 ms) queued behind every card, the year of study, Review's end and the first lines, and Home came
+// seconds late. The one already running still finishes first.
+const WHOLE = new Set<string>(['cards:all', 'cards:own', 'study:stats', 'grown:proofs', 'grown:days', 'glance'])
 const asked: Extract<ToThread, { kind: unknown }>[] = []
 let pumping = false
 // Nothing is picked until the emoji table has loaded (answer waits for it too): picked before, every ask would start
@@ -123,8 +128,9 @@ function pump(): void {
   pumping = true
   // Its own turn of the event loop, so asks that came in while the last one ran are in the queue to be picked from.
   setImmediate(() => {
-    const at = asked.findIndex((one) => TYPED.has(one.kind))
-    const next = asked.splice(at < 0 ? 0 : at, 1)[0]
+    const typed = asked.findIndex((one) => TYPED.has(one.kind))
+    const short = typed < 0 ? asked.findIndex((one) => !WHOLE.has(one.kind)) : typed
+    const next = asked.splice(short < 0 ? 0 : short, 1)[0]
     // Started, not awaited: one waiting on main (the Mac's reading of words) lets the next begin, as before.
     void answer(next)
     pumping = false
