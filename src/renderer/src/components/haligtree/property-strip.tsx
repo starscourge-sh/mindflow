@@ -8,7 +8,9 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Button } from '@/components/ui/button'
 import { chime, step } from '@/lib/sound'
 import { notes, refuseIfLocked, type NoteTable } from '@/lib/notes'
-import { haligtree, useLive } from '@/lib/haligtree'
+import { haligtree, splitTags, useLive } from '@/lib/haligtree'
+import { headword } from '@/lib/headword'
+import type { Answer, Defined } from '../../../../main/define'
 import { propSaid } from '@/lib/property-sorts'
 import { OLD_LABELS, SUPER_TAGS, type Field } from '../capture-kinds/kind-fields'
 import { PROP_TYPES, readValue, type PropType } from '../../../../main/property-words'
@@ -81,6 +83,63 @@ function LongValue({ text }: { text: string }): React.JSX.Element {
       )}
     </span>
   )
+}
+
+/** Words whose dictionary meaning was put away from their "Meaning or answer" (Esc or its ×): never offered again. */
+const NO_OFFER = 'meaningOfferShut'
+const offerShut = (): string[] => { try { return JSON.parse(localStorage.getItem(NO_OFFER) ?? '[]') as string[] } catch { return [] } }
+/** One ask per word in this window, shared by the strip under the title and the one in the details; a word not answered (offline) is asked again next time. */
+const asked = new Map<string, Promise<Answer>>()
+const askDictionary = (word: string): Promise<Answer> => {
+  const key = word.toLowerCase()
+  const known = asked.get(key)
+  if (known) return known
+  const one = window.api.haligtree<Answer>('define', key).catch(() => null)
+  asked.set(key, one)
+  void one.then((answer) => void (!(answer && ('found' in answer || 'miss' in answer)) && asked.delete(key)))
+  return one
+}
+/** What the dictionary says for a word with no meaning yet: its meaning (`spelt`: the spelling it is for), or a near spelling to ask about. */
+type Offer = { found: Defined; spelt: string } | { fix: string }
+
+/**
+ * A word whose "Meaning or answer" is empty asks the dictionary once (define.ts: the Mac's own first, offline), and its
+ * meaning is offered in the field's place, faint and labelled with where it came from, never written until “Use it”
+ * (the owner, 19 Dec: "why is there no way to retroactively retrieve the definition?"). No answer, offline, or the
+ * “Word meanings” setting off: nothing is said and the field stays Empty. Put away, it never comes back for that word.
+ */
+function useMeaningOffer(word: string | null): { offer: Offer | null; hide: () => void; askFix: (fix: string) => void } {
+  const key = word?.trim().toLowerCase() || null
+  const [, setShutSeen] = useState(0)
+  useEffect(() => {
+    const seen = (): void => setShutSeen((n) => n + 1)
+    window.addEventListener('mf-meaning-offer-shut', seen)
+    return () => window.removeEventListener('mf-meaning-offer-shut', seen)
+  }, [])
+  const shut = !!key && offerShut().includes(key)
+  const [said, setSaid] = useState<{ key: string; offer: Offer } | null>(null)
+  useEffect(() => {
+    if (!key || shut) return
+    let live = true
+    void haligtree.settings().then((now) => (now.wordMeanings === 'off' ? null : askDictionary(key))).then((answer) => {
+      if (!live || !answer) return
+      if ('found' in answer) setSaid({ key, offer: { found: answer.found, spelt: key } })
+      else if ('miss' in answer && answer.fix) setSaid({ key, offer: { fix: answer.fix } })
+    }, () => undefined)
+    return () => void (live = false)
+  }, [key, shut])
+  const hide = (): void => {
+    if (!key) return
+    try { localStorage.setItem(NO_OFFER, JSON.stringify([...offerShut(), key].slice(-1000))) } catch { /* offered again next time, which does no harm */ }
+    chime('fold')
+    window.dispatchEvent(new Event('mf-meaning-offer-shut'))
+  }
+  // "Did you mean …?" asked: that spelling's meaning, offered as that spelling's, never as the word's own.
+  const askFix = (fix: string): void => void askDictionary(fix).then((answer) => {
+    if (key && answer && 'found' in answer) (chime('tap'), setSaid({ key, offer: { found: answer.found, spelt: fix.toLowerCase() } }))
+    else chime('nope')
+  })
+  return { offer: key && !shut && said?.key === key ? said.offer : null, hide, askFix }
 }
 
 /** A linked note's name, once looked up. */
@@ -178,6 +237,11 @@ export function PropertyStrip({ table, id, kind, fields, text, body, created, up
     && (prop.value === undefined || prop.value === '') && !addedHere.includes(prop.key) && open !== prop.key
   const waiting = fromTags.filter(waits)
   const shown = all.filter((prop) => !waits(prop))
+  // A word's own "Meaning or answer", still empty: the dictionary's meaning offered in its place. A title that already
+  // gives the meaning ("Sonder: the sense that…") is not asked about.
+  const meaningRow = shown.find((prop) => prop.key === 'definition' && prop.tag === 'word')
+  const head = text === undefined ? null : headword(splitTags(text).text)
+  const { offer, hide: hideOffer, askFix } = useMeaningOffer(meaningRow && (meaningRow.value === undefined || meaningRow.value === '') && !locked && head && !head.meaning ? head.word : null)
   const bring = (key: string): void => {
     setAdded({ of: `${table}:${id}`, keys: [...addedHere, key] })
     chime('noted')
@@ -362,14 +426,27 @@ export function PropertyStrip({ table, id, kind, fields, text, body, created, up
                   </TagChips>
                 </div>
               )}
-              {shown.map((prop) => (
-                <div key={`${prop.tag ?? ''}:${prop.key}`} className={row}>
-                  {nameCell(ICONS[prop.type] ?? Text, prop.label, prop)}
+              {shown.map((prop) => {
+                // The dictionary's meaning, offered while the word's meaning is empty and its editor is not open (typing your own puts it away).
+                const offered = prop === meaningRow && open !== prop.key ? offer : null
+                const found = offered && 'found' in offered ? offered : null
+                const use = (): void => {
+                  if (!found) return
+                  void save(prop.key, found.found.definition, prop.label).then(() => strip.current?.querySelector<HTMLElement>(`[data-property="${prop.key}"]`)?.focus())
+                }
+                const field = (
                   <Popover open={open === prop.key} onOpenChange={(next) => setOpen(next ? prop.key : null)}>
                     <PopoverTrigger asChild>
                       <button type="button" data-property={prop.key} data-empty={prop.value === undefined || prop.value === '' ? '' : undefined}
+                        // ↵ takes the offered meaning, Esc puts it away for this word; a click or Space opens the field to write your own.
+                        onKeyDown={offered ? (event) => {
+                          if (event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return
+                          if (event.key === 'Enter' && found) (event.preventDefault(), event.stopPropagation(), use())
+                          else if (event.key === 'Escape') (event.preventDefault(), event.stopPropagation(), hideOffer())
+                        } : undefined}
                         className={`inline-flex ${panel ? 'min-h-8 py-1.5' : prop.type === 'text' ? 'min-h-7 py-1' : 'h-7'} min-w-0 items-center rounded-md ${size.pad} text-left transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none data-[state=open]:bg-accent`}>
-                        {prop.value === undefined || prop.value === '' ? <span className="text-muted-foreground">Empty</span>
+                        {found ? <span data-meaning-offer className="mf-report-in private-text text-muted-foreground italic hyphens-auto [overflow-wrap:break-word]">{found.found.definition}</span>
+                          : prop.value === undefined || prop.value === '' ? <span className="text-muted-foreground">Empty</span>
                           : prop.type === 'text' && typeof prop.value === 'string' && !/^\d{4}-\d\d-\d\dT/.test(prop.value) ? <LongValue text={prop.value} />
                           : <span className={`private-text text-foreground ${panel ? 'line-clamp-2 hyphens-auto [overflow-wrap:break-word]' : 'truncate'}`}>{prop.type === 'link' ? <LinkName link={String(prop.value)} /> : said(prop)}</span>}
                       </button>
@@ -381,8 +458,38 @@ export function PropertyStrip({ table, id, kind, fields, text, body, created, up
                         onSuper={(tag) => void addToTag(tag, prop).then(() => setOpen(null))} />
                     </PopoverContent>
                   </Popover>
-                </div>
-              ))}
+                )
+                return (
+                  <div key={`${prop.tag ?? ''}:${prop.key}`} className={row}>
+                    {nameCell(ICONS[prop.type] ?? Text, prop.label, prop)}
+                    {prop !== meaningRow ? field : (
+                      // Its height glides as the offer comes and goes, so nothing under it jumps.
+                      <Grows inner="flex min-w-0 flex-col items-start">
+                        {field}
+                        {offered && (
+                          // The app's words, not yours: where they came from said beside them, and nothing kept until “Use it”.
+                          <span data-meaning-from={found ? found.found.source ?? 'web' : 'fix'} className={`mf-report-in flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 ${size.pad} pb-1 text-meta text-muted-foreground`}>
+                            {found ? <>
+                              <span data-meaning-source>{found.found.source === 'mac' ? 'Dictionary' : 'Free Dictionary'}{found.spelt !== head?.word.trim().toLowerCase() && <>, for “{found.spelt}”</>}</span>
+                              <button type="button" data-meaning-use onClick={use}
+                                className="cursor-pointer rounded-full border border-foreground/10 px-2 py-0.5 text-(--mf-muted-strong) transition-colors hover:border-foreground/20 hover:bg-accent hover:text-foreground">Use it<AskKey label="Return">↵</AskKey></button>
+                            </> : (
+                              <button type="button" data-meaning-fix onClick={() => askFix((offered as { fix: string }).fix)}
+                                className="cursor-pointer rounded-full border border-foreground/10 px-2 py-0.5 text-(--mf-muted-strong) transition-colors hover:border-foreground/20 hover:bg-accent">
+                                Did you mean&nbsp;<span className="font-medium text-foreground">{(offered as { fix: string }).fix}</span>?
+                              </button>
+                            )}
+                            <Tip label="Hide for this word (Esc)">
+                              <button type="button" data-meaning-hide aria-label="Hide for this word" onClick={hideOffer}
+                                className="grid size-5 cursor-pointer place-items-center rounded-full transition-colors hover:bg-accent hover:text-foreground"><X className="size-3" /></button>
+                            </Tip>
+                          </span>
+                        )}
+                      </Grows>
+                    )}
+                  </div>
+                )
+              })}
               {open === '+' && (
                 <NewProp className={row} size={size} names={names.filter((one) => !isTagsName(one.name) && !all.some((prop) => prop.key.toLowerCase() === one.name.toLowerCase()))}
                   waiting={waiting} onField={bring} onName={(name) => void named(name)} onCancel={() => setOpen(null)} />

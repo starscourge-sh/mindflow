@@ -3,13 +3,26 @@
 // line back is the editor's own), "Add property" and ⌥⌘P, a value's type
 // changed, a super tag (#book) bringing its fields, a property given to every
 // note of a tag, `name:value` in ⌘K and the Inbox's search, and a card line
-// (question :: answer) left a card.
+// (question :: answer) left a card, and a word with no meaning offered the dictionary's.
 //
 //   npx electron-vite build --outDir out-x
 //   QA_DATA=$(mktemp -d) QA_ARGS=--sandbox QA_ENTRY=out-x/main/index.js HALIGTREE_QA_AWAY=1 SHOTS=<dir> node qa/properties.mjs
 import { sandbox } from './sandbox-lib.mjs'
 import { checks } from './harness.mjs'
 process.env.QA_ARGS ??= '--sandbox'
+
+// The dictionary, as a small server here (honoured only in a probe, and then the Mac's own is not asked): the sandbox's
+// two words still without a meaning, Sonder and Hiraeth, are looked up without the internet.
+const { createServer } = await import('node:http')
+const MEANINGS = { sonder: 'The realization that each passer-by has a life as vivid and complex as your own.', hiraeth: 'A homesickness for a home to which you cannot return.' }
+const lookups = createServer((req, res) => {
+  const word = decodeURIComponent(req.url.replace(/^\/dict\//, '')).toLowerCase()
+  res.setHeader('content-type', 'application/json')
+  if (!MEANINGS[word]) return void ((res.statusCode = 404), res.end('{}'))
+  setTimeout(() => res.end(JSON.stringify([{ word, meanings: [{ partOfSpeech: 'noun', definitions: [{ definition: MEANINGS[word] }] }] }])), 150)
+})
+await new Promise((ready) => lookups.listen(0, '127.0.0.1', ready))
+process.env.HALIGTREE_QA_DICT = `http://127.0.0.1:${lookups.address().port}/dict/`
 
 const { check, done } = checks()
 const s = await sandbox({ width: 1200, height: 820 })
@@ -139,8 +152,55 @@ try {
   const kept = await h.evaluate((sel) => document.querySelector(sel)?.textContent ?? '', strip)
   check('6. Source:: Feynman lectures is kept on the question page', /Source\s*Feynman lectures/.test(kept), kept)
   await shot('6-question')
+
+  // 7. A word saved without its meaning (the owner, 19 Dec: "why is there no way to retroactively retrieve the
+  // definition?"): its "Meaning or answer" offers the dictionary's, faint and labelled, written only by “Use it”; ⌘Z
+  // takes it out again. Esc on another word's offer puts it away for good: gone after opening it again.
+  const wordId = async (name) => (await h.evaluate((one) => window.api.captures.find(one), name)).find((one) => one.kind === 'word' && one.label.trim().toLowerCase() === name)?.id
+  const [sonder, hiraeth] = [await wordId('sonder'), await wordId('hiraeth')]
+  check('7. the sandbox has Sonder and Hiraeth, saved without a meaning', !!sonder && !!hiraeth, JSON.stringify({ sonder, hiraeth }))
+  // The strip on show: the one under the title steps aside while the details beside the page hold it.
+  const field = () => h.evaluate(() => {
+    const one = [...document.querySelectorAll('[data-property-strip]')].find((strip) => strip.offsetParent !== null && strip.querySelector('[data-property="definition"]'))
+    const cell = one?.querySelector('[data-property="definition"]')?.parentElement
+    if (!cell) return null
+    return { words: cell.textContent ?? '', empty: cell.querySelector('[data-property="definition"]').hasAttribute('data-empty'), offer: cell.querySelector('[data-meaning-offer]')?.textContent ?? null, from: cell.querySelector('[data-meaning-source]')?.textContent ?? null, faint: (() => { const at = cell.querySelector('[data-meaning-offer]'); return at ? getComputedStyle(at).color : null })(), ink: getComputedStyle(document.body).color }
+  })
+  const offerFor = async (id) => {
+    await send('capture', id)
+    for (let i = 0; i < 20; i++) {
+      await h.waitForTimeout(250)
+      const now = await field()
+      if (now?.offer) return now
+    }
+    return field()
+  }
+  const offered = await offerFor(sonder)
+  check('7. an empty meaning shows the dictionary\'s in its place, faint, saying where it came from', /passer-by/.test(offered?.offer ?? '') && offered?.from === 'Free Dictionary' && offered.faint !== offered.ink && offered.empty, JSON.stringify(offered))
+  await shot('7-offer')
+  await h.evaluate(() => [...document.querySelectorAll('[data-meaning-use]')].find((one) => one.offsetParent !== null)?.click())
+  await h.waitForTimeout(900)
+  const used = await field()
+  check('7. “Use it” writes it as the meaning: no longer offered, no longer empty', /passer-by/.test(used?.words ?? '') && !used.offer && !used.empty, JSON.stringify(used))
+  await h.keyboard.press('Meta+z')
+  await h.waitForTimeout(900)
+  const undone = await field()
+  check('7. ⌘Z empties the meaning again', !!undone?.empty, JSON.stringify(undone))
+  const second7 = await offerFor(hiraeth)
+  check('7. another word shows its own offer', /homesickness/.test(second7?.offer ?? ''), JSON.stringify(second7))
+  await h.evaluate(() => [...document.querySelectorAll('[data-property="definition"]')].find((one) => one.offsetParent !== null)?.focus())
+  await h.keyboard.press('Escape')
+  await h.waitForTimeout(500)
+  const hidden = await field()
+  check('7. Esc on the field puts the offer away, and the field says Empty', !hidden?.offer && /Empty/.test(hidden?.words ?? ''), JSON.stringify(hidden))
+  await send('capture', sonder)
+  await h.waitForTimeout(1200)
+  const back = await offerFor(hiraeth)
+  check('7. opened again, the word put away stays Empty, with nothing offered', !back?.offer && /Empty/.test(back?.words ?? ''), JSON.stringify(back))
+  await shot('7-put-away')
   check('no page errors', errors.length === 0, errors.join(' | '))
 } finally {
   await s.close()
+  lookups.close()
 }
 done()
