@@ -197,7 +197,8 @@ function anchorOf(view: EditorView, scroller: HTMLElement, seen: { first: number
 export function placeToOpen(id: string): { block: number; into: number; index: number | null } | null {
   const kept = placeOf(id)
   if (!kept || !(kept.top > 0) || (kept.done && !returned) || kept.block == null || kept.into == null) return null
-  return { block: kept.block, into: kept.into, index: kept.index ?? null }
+  // An index below 0 was kept by earlier builds for a place that had none: read as none, found from its position.
+  return { block: kept.block, into: kept.into, index: kept.index != null && kept.index >= 0 ? kept.index : null }
 }
 
 /**
@@ -238,7 +239,9 @@ export function useNotePlace(editor: Editor | null, id: string | null, on: boole
     let holding = !!scroller && !!kept && kept.top > 0 && (!done || returned)
     // Left as kept until you move it: a note closed again before that keeps its place.
     let top = holding && kept ? kept.top : (scroller?.scrollTop ?? 0)
-    let anchor = holding && kept?.block != null && kept.into != null ? { block: kept.block, into: kept.into, index: kept.index ?? -1 } : null
+    // A place kept before places had their block's index keeps none: never a made-up one, which a note's first screen
+    // then drew from (-1: the block before the first, which is none, and the window stopped).
+    let anchor: { block: number; into: number; index?: number } | null = holding && kept?.block != null && kept.into != null ? { block: kept.block, into: kept.into, index: kept.index } : null
     let from = editor.state.selection.from
     // Where the scroller stood when last looked at, and how far a long note had by then moved it by itself: what
     // it has moved by since, beyond the note's own share, is someone else's doing. Looked at after each scroll made
