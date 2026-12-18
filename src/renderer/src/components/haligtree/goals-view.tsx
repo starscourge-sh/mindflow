@@ -31,7 +31,8 @@ import { ListSearch, NoteList, type Entry } from './note-list'
 import type { Bundle } from './kept-groups'
 import { RowMenu, copy, copyLinkItem, type MenuItem } from './row-menu'
 import { calendarsNow, events, useCalendars } from '@/lib/events'
-import { PICKED_MARK } from './pick-mixed'
+import { PICKED } from './row-shape'
+import { runAt } from '@/lib/picked-run'
 import { usePickLines } from '@/lib/pick-lines'
 import { AskKey, Empty, FoldItem, Grows, MenuRows, Island, Kbd, PANEL_FIELD, PanelRow, POP_ISLANDS, Page, Prop, Props, Rolling, Stepper, Tip, refuse, toast, typing, useListKeys, quietly } from './ui'
 import { useFolding } from './items-view'
@@ -1692,7 +1693,7 @@ function Logs({ item, trail = [], picked, onClear }: { item: ItemFull; /** Its s
       {merged.length ? (
         <ol ref={list} className="-mx-2 flex flex-col">
           <AnimatePresence initial={false}>
-            {few.shown.map((one) => {
+            {few.shown.map((one, at) => {
               if ('step' in one) return <TrailLine key={`t-${one.step.kind}-${one.step.id}`} step={one.step} />
               const log = one.log
               const menu: MenuItem[] = lines.picked(log.id) && lines.count > 1 ? [
@@ -1701,7 +1702,7 @@ function Logs({ item, trail = [], picked, onClear }: { item: ItemFull; /** Its s
                 { label: `Remove ${num(lines.count)} logs`, keys: '⌫', danger: true, run: () => lines.remove(logs.filter((one) => lines.picked(one.id)).map((one) => one.id)) },
                 'separator',
                 lines.count < logs.length && { label: 'Select all', about: 'list', keys: '⌘A', run: lines.all },
-                { label: 'Clear the selection', keys: 'esc', run: lines.clear }
+                { label: 'Clear the selection', keys: 'Esc', run: lines.clear }
               ] : [
                 { label: 'Change the words…', run: () => void reword(log.id, log.body, 'log') },
                 { label: 'Copy the log', run: () => copy(log.body) },
@@ -1721,9 +1722,10 @@ function Logs({ item, trail = [], picked, onClear }: { item: ItemFull; /** Its s
                     transition={{ duration: 0.18, ease: EASE }}
                     data-line-id={log.id}
                     data-picked={lines.picked(log.id) || undefined}
+                    data-run={runAt(few.shown, at, (each) => 'log' in each && lines.picked(each.log.id))}
                     tabIndex={-1}
                     onClickCapture={(event) => lines.click(event, log.id) && event.stopPropagation()}
-                    className={`group/track relative grid grid-cols-[4.5rem_1fr] items-start gap-2.5 rounded-md px-2 py-1.5 pr-9 outline-none hover:bg-foreground/[0.055] has-[[data-state=open]]:bg-foreground/[0.055] ${PICKED_MARK}`}
+                    className={`group/track relative grid grid-cols-[4.5rem_1fr] items-start gap-2.5 rounded-md px-2 py-1.5 pr-9 outline-none hover:bg-foreground/[0.055] has-[[data-state=open]]:bg-foreground/[0.055] ${lines.picked(log.id) ? PICKED : ''}`}
                   >
                     <Tip label={dayName(log.createdAt)}>
                       <span className="pt-px text-xs text-muted-foreground tabular-nums">{dayMonth(log.createdAt)}</span>

@@ -32,3 +32,10 @@ export const LIFT = 'drop-shadow(0 1px 1px color-mix(in oklab, var(--mf-shadow-i
 export const MENU_LINE = 'max-w-80 min-w-0 truncate'
 /** A line's quiet second line, as macOS Settings draws it: smaller (11px against the name's 13px) and grey, grey still on a lit row. The row puts its drawing on the name's line (main.css, [data-menu-hint]). */
 export const MENU_HINT = 'max-w-64 text-[0.6875rem] leading-[0.9375rem] whitespace-normal text-muted-foreground!'
+
+/**
+ * A menu line's keys, at its right: the glyphs (⇧⌘M, ⌫) spaced a little apart, as the Mac's menus set them; a key named
+ * in letters (Esc, Space, ⌘-click) in its letters' own spacing, never spread out into "e s c" (the owner, 18 Dec).
+ */
+export const shortcutClass = (keys: unknown): string =>
+  `ml-auto shrink-0 pl-3 whitespace-nowrap text-key text-muted-foreground ${typeof keys === 'string' && /\p{L}{2}/u.test(keys) ? 'tracking-normal' : 'tracking-widest'}`

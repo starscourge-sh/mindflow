@@ -338,7 +338,7 @@ export function noteActions({ day = true }: { day?: boolean } = {}): Action[] {
     : { label: 'Full width', hint: 'The words across the whole window', cue: null, run: () => setFullWidth(true) }
   // The page in front, read aloud by the Mac's voice, a word lit at a time; the same line stops it.
   const read: Action[] = frontEditor()?.textContent?.trim()
-    ? [readingNow() ? { label: 'Stop reading', hint: 'The voice stops where it is', keys: 'esc', cue: null, run: stopReading } : { label: 'Read it to me', hint: 'Aloud, in your Mac\'s voice', cue: null, run: readFront }]
+    ? [readingNow() ? { label: 'Stop reading', hint: 'The voice stops where it is', keys: 'Esc', cue: null, run: stopReading } : { label: 'Read it to me', hint: 'Aloud, in your Mac\'s voice', cue: null, run: readFront }]
     : []
   // A capture's ways out, every one, from the list its details and its right-click menu draw from (capture-list.tsx),
   // each with its key: for the capture open now, or with none open the one the keys are on in the Inbox; with

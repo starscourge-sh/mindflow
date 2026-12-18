@@ -12,7 +12,9 @@ import { Count, Rolling, Tags, Tip, Typed, typing } from './ui'
 import { RowMenu } from './row-menu'
 import { sideMenu, useFullMenu } from './side-menu'
 import { useTaskNow } from './tasks-view'
-import { PICKED_MARK, usePickMixed } from './pick-mixed'
+import { usePickMixed } from './pick-mixed'
+import { PICKED } from './row-shape'
+import { runAt } from '@/lib/picked-run'
 import { listInFront, useListScope } from '@/lib/list-front'
 import { moveToBin } from '@/lib/to-bin'
 import { itemName } from '@/lib/tasks'
@@ -153,6 +155,7 @@ export function RecentPanel({ until, onOpen, onClose, className = '' }: {
                   data-recent-row
                   data-drag-open={`${one.type}:${one.id}`}
                   data-picked={several.picked(one) || undefined}
+                  data-run={runAt(list, index, several.picked)}
                   data-private={one.private ? '' : undefined}
                   onClick={(event) => {
                     if (event.metaKey && event.altKey && one.type !== 'task') return openApart(one.type, one.id)
@@ -160,7 +163,7 @@ export function RecentPanel({ until, onOpen, onClose, className = '' }: {
                     chime('tap')
                     onOpen(one.type, one.id)
                   }}
-                  className={`group/recent flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-control ${PICKED_MARK}`}
+                  className={`group/recent flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-control ${several.picked(one) ? PICKED : ''}`}
                 >
                   <Mark className="size-4 shrink-0" style={one.type === 'capture' && kind ? { color: kind.tint } : one.type === 'task' ? { color: 'var(--tt-color-text-green)' } : undefined} />
                   <span className="flex min-w-0 flex-1 items-center gap-1.5">

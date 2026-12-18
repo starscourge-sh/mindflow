@@ -55,11 +55,11 @@ test('right-clicking a picked row acts on every picked row; a row outside the pi
   assert.deepEqual(actsOn('a', ['a']), ['a'])
 })
 
-test('picking lines: one row is picked with X, several are let go with esc, and "Select all" goes once all are', () => {
+test('picking lines: one row is picked with X, several are let go with Esc, and "Select all" goes once all are', () => {
   const picking = { picked: false, all: false, toggle: run, selectAll: run, clear: run }
   assert.deepEqual(pickLines(1, picking).map((one) => [one.label, one.keys]), [['Select', 'X'], ['Select all', '⌘A']])
   assert.deepEqual(pickLines(1, { ...picking, picked: true }).map((one) => one.label), ['Unselect', 'Select all'])
-  assert.deepEqual(pickLines(5, picking).map((one) => [one.label, one.keys]), [['Select all', '⌘A'], ['Clear the selection', 'esc']])
+  assert.deepEqual(pickLines(5, picking).map((one) => [one.label, one.keys]), [['Select all', '⌘A'], ['Clear the selection', 'Esc']])
   assert.deepEqual(pickLines(5, { ...picking, all: true }).map((one) => one.label), ['Clear the selection'])
 })
 

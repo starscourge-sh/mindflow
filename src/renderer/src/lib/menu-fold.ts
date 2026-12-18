@@ -15,6 +15,8 @@ const isIsland = (one: unknown): one is Island => !!one && typeof one === 'objec
 const picks = (one: unknown): boolean => !!one && typeof one === 'object' && ('swatches' in one || 'panel' in one)
 /** A group a line can join: an island that is more than a row of picks. */
 const joinable = (one: unknown): one is Island => isIsland(one) && one.rows.some((row) => real(row) && !picks(row))
+/** A line about picking in the list (lib/one-or-many.ts pickLines). */
+const selecting = (one: unknown): boolean => !!one && typeof one === 'object' && 'label' in one && /^(Select|Unselect|Select all|Clear the selection)$/.test(String((one as { label: unknown }).label))
 const danger = (one: unknown): boolean => !!one && typeof one === 'object' && 'run' in one && 'danger' in one && !!(one as { danger?: boolean }).danger
 
 export function fold<T>(items: T[]): T[] {
@@ -45,8 +47,39 @@ export function fold<T>(items: T[]): T[] {
     out.splice(at, 1, ...(above >= 0 || below >= 0 ? [] : ['separator', ...rows, 'separator']))
     at--
   }
-  // Plain lines after the last group (picking in the list: “Select all”, “Clear the selection”): the Bin stays the
-  // menu's last line, under them with no rule between, never above them in a group they would then trail.
+  // In a menu of groups, every line is in one: loose lines between or after them (picking in the list: “Select all”,
+  // “Clear the selection”; a thing's own “Open”) are a group of their own with no name, or one alone joins the group
+  // beside it as above. Left loose under a “Keep” island, “Clear the selection” and the Bin stood out of line with its
+  // rows, their icons 4px and their words 6px left of the island's (the owner, 18 Dec).
+  if (out.some(joinable)) {
+    const loose = (one: unknown): boolean => real(one) && !isIsland(one) && !danger(one) && !picks(one)
+    for (let at = 0; at < out.length; at++) {
+      if (!loose(out[at])) continue
+      let end = at
+      while (end + 1 < out.length && (loose(out[end + 1]) || (out[end + 1] === 'separator' && loose(out[end + 2])))) end++
+      const rows = out.slice(at, end + 1)
+      const lines = rows.filter(real)
+      if (lines.length > 1) {
+        out.splice(at, rows.length, { island: lines.every(selecting) ? 'Selection' : 'More', rows, said: false })
+        continue
+      }
+      const near = (from: number, step: 1 | -1): number => {
+        for (let i = from; i >= 0 && i < out.length; i += step) if (out[i] !== 'separator' && out[i]) return joinable(out[i]) ? i : -1
+        return -1
+      }
+      const above = near(at - 1, -1)
+      const below = above < 0 ? near(end + 1, 1) : -1
+      if (above >= 0) out[above] = { ...(out[above] as Island), rows: [...(out[above] as Island).rows, ...lines] }
+      else if (below >= 0) out[below] = { ...(out[below] as Island), rows: [...lines, ...(out[below] as Island).rows] }
+      else continue
+      out.splice(at, rows.length)
+      at--
+    }
+    // Groups stand apart by their own space: a rule beside one, or beside another rule, is a second divider.
+    for (let at = out.length - 1; at >= 0; at--) if (out[at] === 'separator' && (isIsland(out[at - 1]) || isIsland(out[at + 1]) || out[at + 1] === 'separator')) out.splice(at, 1)
+  }
+  // Plain lines after the last group, in a menu of no groups to put them in: the Bin stays the menu's last line, under
+  // them with no rule between, never above them in a group they would then trail.
   const last = out.map(joinable).lastIndexOf(true)
   if (out.slice(last + 1).some((one) => real(one) && !danger(one) && !isIsland(one))) {
     const away = out.filter(danger)
@@ -59,7 +92,9 @@ export function fold<T>(items: T[]): T[] {
     const away = out.filter(danger)
     if (away.length) {
       out[last] = { ...(out[last] as Island), rows: [...(out[last] as Island).rows, ...away] }
-      return out.filter((one) => !danger(one)) as T[]
+      const rest = out.filter((one) => !danger(one))
+      while (rest.length && (rest.at(-1) === 'separator' || !rest.at(-1))) rest.pop()
+      return rest as T[]
     }
   }
   return out as T[]

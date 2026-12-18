@@ -3167,6 +3167,8 @@ function aboveScreen(item: VirtualItem, delta: number, list: Virtualizer<HTMLEle
  */
 export type KeepRow = { id: string; top: number; within: HTMLElement; then: () => void; taken: boolean }
 
+/** How far apart a VirtualList's rows stand, by its `rowClass`: what a run of picked rows fills between them. */
+const ROW_GAPS: Record<string, string> = { 'pb-px': '1px', 'pb-0.5': '2px', 'pb-1': '4px' }
 export function VirtualList<T>({ items, keyOf, holds, held, cursor, show, onShown, estimate = 48, sizeOf, className = '', rowClass = 'pb-0.5', children }: {
   items: T[]
   /** Whether a row holds this id, where a row is more than one (a line of tiles): its key is asked otherwise. */
@@ -3443,7 +3445,8 @@ export function VirtualList<T>({ items, keyOf, holds, held, cursor, show, onShow
     // set from the measure was a frame or two behind a group folding inside it, so the list stayed long while the group
     // shut, and at the list's end the rows under it rose and then dropped back as the scroll caught up.
     <div ref={box} data-vlist="" className={`relative ${className}`}
-      style={{ paddingBottom: Math.max(0, rows.getTotalSize() - (drawn.length ? drawn[drawn.length - 1].end - margin : 0)) }}>
+      // The gap its rows stand apart by, for a run of picked rows to fill (main.css `.mf-picked`).
+      style={{ paddingBottom: Math.max(0, rows.getTotalSize() - (drawn.length ? drawn[drawn.length - 1].end - margin : 0)), '--pick-join': ROW_GAPS[rowClass] ?? '0px' } as React.CSSProperties}>
       {/* The rows on show stand one under the other, in the page's own flow from where the first one starts: a row that
           changes height (a group folding, or taking in a dropped row) moves the ones under it in the same frame, never
           drawn over them while the measure catches up. */}

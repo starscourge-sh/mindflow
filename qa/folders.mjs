@@ -285,8 +285,32 @@ try {
     await h.keyboard.press('Escape'); await wait(300)
     for (const id of [page, pages[0]]) await h.locator(`[data-page="folders"] button[data-row][data-id="${id}"]`).click({ modifiers: ['Meta'] })
     await wait(400)
+    // Picked, the two rows read as one quiet fill, as in Finder (the owner, 18 Dec: seven olive boxes, each with its own
+    // yellow outline, 4px apart): no outline or ring on a picked row, and two picked rows side by side touch, the fill
+    // carried over the gap between them.
+    const picked = await h.$$eval('[data-page="folders"] [data-row][data-picked]', (all) => all.map((one) => {
+      const style = getComputedStyle(one)
+      const box = one.getBoundingClientRect()
+      const drop = /(-?[\d.]+)px (-?[\d.]+)px/.exec(style.boxShadow.replace(/rgba?\([^)]*\)|color\([^)]*\)/g, ''))
+      return { top: box.top, bottom: box.bottom, ring: /inset/.test(style.boxShadow) || parseFloat(style.outlineWidth) > 0 && style.outlineStyle !== 'none', drop: drop ? parseFloat(drop[2]) : 0 }
+    }))
+    const sorted = picked.sort((a, b) => a.top - b.top)
+    const gaps = sorted.slice(1).map((row, at) => ({ gap: row.top - sorted[at].bottom, filled: sorted[at].drop }))
+    check('two picked rows show no outline or ring, and where they sit side by side the gap between them is filled',
+      picked.length === 2 && !picked.some((one) => one.ring) && gaps.every(({ gap, filled }) => gap > 8 || gap <= filled + 0.5), JSON.stringify({ picked, gaps }))
     await pageRow.click({ button: 'right' }); await wait(400)
     const both = await menuRows()
+    // Every line of the menu sits in a group (the owner, 18 Dec: "Clear the selection" and the Bin stood loose under the
+    // "Keep" group, out of line with its rows), all starting at one left edge; Esc drawn as a key, not spread out.
+    const shape = await h.evaluate(() => {
+      const menu = document.querySelector('[role="menu"]')
+      const items = [...(menu?.querySelectorAll(':scope [role="menuitem"]') ?? [])].filter((one) => one.closest('[role="menu"]') === menu)
+      const lefts = [...new Set(items.map((one) => Math.round(one.getBoundingClientRect().left)))]
+      const esc = [...(menu?.querySelectorAll('[data-slot$="menu-shortcut"]') ?? [])].find((one) => /esc/i.test(one.textContent ?? ''))
+      return { loose: items.filter((one) => !one.closest('[data-island-body]')).map((one) => one.textContent?.trim()), lefts, esc: esc ? { text: esc.textContent, spacing: getComputedStyle(esc).letterSpacing } : null }
+    })
+    check('every line of the two-picked menu is in a group, at one left edge', shape.loose.length === 0 && shape.lefts.length === 1, JSON.stringify(shape))
+    check('"Clear the selection" shows its key as Esc, not spread out', !!shape.esc && shape.esc.text === 'Esc' && (shape.esc.spacing === 'normal' || parseFloat(shape.esc.spacing) <= 0.5), JSON.stringify(shape.esc))
     // Two pages kept in a folder, made tasks from the menu: tasks are made and the pages stay in the folder (18 Dec,
     // the owner: "Make 7 tasks" on seven notes in a folder said "Nothing to make: all 7 are out of the Inbox").
     const make = h.locator('[role="menu"] [role="menuitem"]', { hasText: /^Make 2 tasks/ })

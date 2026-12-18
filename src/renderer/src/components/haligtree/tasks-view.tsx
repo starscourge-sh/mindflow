@@ -102,7 +102,9 @@ import { budgetSaid, frogOn, markFrog, hoursSaid, minutesLeft, plannedMinutes } 
 import { useMeetingsLeft } from './week-fit'
 import { dayClosed, openCloseDay } from './close-day'
 import { abandonNow, sessionLines } from '@/lib/abandon'
-import { PICKED_ROW, useTaskPick } from './task-pick'
+import { useTaskPick } from './task-pick'
+import { PICKED } from './row-shape'
+import { runAt } from '@/lib/picked-run'
 import { openFits } from './fits'
 import { Bell, Timer as CalendarClock, Check, History, Timer as Hourglass, ListTodo as ListChecks, Repeat, Bookmark as Telescope, Timer, X } from '@/components/ui/icons'
 import { Sign } from '../capture-kinds/capture-kind-picker'
@@ -1671,6 +1673,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const here = useHere()
   // x, ⇧-click and ⌘A pick several, to do, move or close together.
   const several = useTaskPick(example || matrixed ? [] : shown, cursor, { here, off: example || matrixed, project })
+  // Picked tasks one under another are one run (lib/picked-run.ts): a heading between them ends it.
+  const pickedIds = new Set(several.chosen)
+  const runOfTask = (task: Task): ReturnType<typeof runAt> => runAt(rows, rows.indexOf(task), (row) => !!row && 'id' in row && pickedIds.has(row.id))
   // ⌘G gathers the picked tasks (or the one under the cursor and the next) into a group, ⇧⌘G lets them out: in a project,
   // as Writing's and Gems' lists do (items-view.tsx).
   const pickNow = useRef({ chosen: several.chosen, at: shown[cursor]?.id })
@@ -2736,6 +2741,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                         data-split-edge={sortable || undefined}
                         data-open={task.id === (coming ?? open?.id) || undefined}
                         data-cursor={index === cursor || undefined}
+                        data-run={pickedIds.has(task.id) ? runOfTask(task) : undefined}
                         data-set-aside={task.heldAt ? '' : undefined}
                         data-done-today={task.status === 'done' ? '' : undefined}
                         data-subtask-of={nested.has(task.id) ? task.stepOf ?? undefined : undefined}
@@ -2743,7 +2749,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                         data-guest={guests.has(task.id) || undefined}
                         data-twig-id={parents.has(task.id) || stepRow === task.id ? task.id : undefined}
                         data-twig-of={nested.has(task.id) ? task.stepOf ?? undefined : undefined}
-                        className={`group group/item relative flex items-start gap-3 rounded-md list-ink py-2 transition-colors [&[data-ghosted]_[data-row]]:opacity-0 ${nested.has(task.id) ? 'ml-7' : ''} ${several.chosen.includes(task.id) ? PICKED_ROW : task.id === (coming ?? open?.id) ? 'bg-accent' : index === cursor ? 'bg-accent/40' : ''} ${arrived(task.id) || fresh(task.id) >= 0 ? 'mf-arrive' : ''} ${leaving(task.id) && task.status === 'open' && !three.includes(task.id) && !stay && !nested.has(task.id) ? 'mf-tick-leave' : ''}`}
+                        className={`group group/item relative flex items-start gap-3 rounded-md list-ink py-2 transition-colors [&[data-ghosted]_[data-row]]:opacity-0 ${nested.has(task.id) ? 'ml-7' : ''} ${several.chosen.includes(task.id) ? PICKED : task.id === (coming ?? open?.id) ? 'bg-accent' : index === cursor ? 'bg-accent/40' : ''} ${arrived(task.id) || fresh(task.id) >= 0 ? 'mf-arrive' : ''} ${leaving(task.id) && task.status === 'open' && !three.includes(task.id) && !stay && !nested.has(task.id) ? 'mf-tick-leave' : ''}`}
                         style={fresh(task.id) > 0 ? { animationDelay: `${Math.min(fresh(task.id), 8) * 30}ms` } : undefined}
                       >
                         {/* Rested on as a drop's target: where the task will land, one step in, under it, drawn as every drop's

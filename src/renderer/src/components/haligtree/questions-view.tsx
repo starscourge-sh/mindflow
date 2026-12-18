@@ -39,7 +39,8 @@ import { NoteSize } from '@/components/count/note-size'
 import { RowMenu, copy, copyLinkItem, type MenuItem, type RowItem } from './row-menu'
 import { askFolder } from '@/lib/folders'
 import { moveToBookItem } from '@/lib/books'
-import { PICKED_MARK } from './pick-mixed'
+import { PICKED } from './row-shape'
+import { runAt } from '@/lib/picked-run'
 import { usePickLines } from '@/lib/pick-lines'
 import { ActionRow, Island, Prop, Props, Rolling, Tip, Typed, ask, refuse, showTopTitle, toast, quietly, WRITE_BOX, WRITE_LABEL, writeHere } from './ui'
 import { Term } from './term'
@@ -699,7 +700,7 @@ function Clues({ item, onRead }: { item: ItemFull; onRead: (from: number) => voi
                 { label: `Remove ${num(lines.count)} clues`, keys: '⌫', danger: true, run: () => lines.remove(clues.filter((one) => lines.picked(one.id)).map((one) => one.id)) },
                 'separator',
                 lines.count < clues.length && { label: 'Select all', about: 'list', keys: '⌘A', run: lines.all },
-                { label: 'Clear the selection', keys: 'esc', run: lines.clear }
+                { label: 'Clear the selection', keys: 'Esc', run: lines.clear }
               ] : [
                 { label: 'Read from here', run: () => onRead(index) },
                 { label: 'Change the words…', run: () => void reword(clue.id, clue.body, 'clue') },
@@ -720,10 +721,11 @@ function Clues({ item, onRead }: { item: ItemFull; onRead: (from: number) => voi
                     transition={{ duration: 0.18, ease: EASE }}
                     data-line-id={clue.id}
                     data-picked={lines.picked(clue.id) || undefined}
+                    data-run={runAt(clues, index, (each) => lines.picked(each.id))}
                     tabIndex={-1}
                     onClickCapture={(event) => lines.click(event, clue.id) && event.stopPropagation()}
                     // Pointed at, its ··· shows (Read from here is in it), as in the tag's list. Its number stays a number.
-                    className={`group/track relative grid grid-cols-[1.25rem_4.25rem_1fr] items-start gap-2.5 -mx-2 rounded-md px-2 py-1.5 pr-9 outline-none hover:bg-foreground/[0.055] has-[[data-state=open]]:bg-foreground/[0.055] ${PICKED_MARK}`}
+                    className={`group/track relative grid grid-cols-[1.25rem_4.25rem_1fr] items-start gap-2.5 -mx-2 rounded-md px-2 py-1.5 pr-9 outline-none hover:bg-foreground/[0.055] has-[[data-state=open]]:bg-foreground/[0.055] ${lines.picked(clue.id) ? PICKED : ''}`}
                   >
                     <span className="pt-px text-right text-xs text-muted-foreground tabular-nums">{clues.length - index}</span>
                     <span className="pt-px text-xs text-muted-foreground tabular-nums">{clueDate(clue.createdAt)}</span>
