@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, shell, systemPreferences } from 'electron'
+import { named as timed } from './stalls'
 import { LABEL, changed, database, whenAnyChanged } from './captures'
 import { dayName } from './dates'
 import { copyFile, mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
@@ -274,7 +275,7 @@ export function registerMedia(): void {
   let settling: NodeJS.Timeout | null = null
   whenAnyChanged(() => {
     if (settling) clearTimeout(settling)
-    settling = setTimeout(() => { settling = null; try { allMedia() } catch { /* the book is closing */ } }, 1200)
+    settling = setTimeout(() => { settling = null; try { timed('media: what notes took in, after a save', allMedia) } catch { /* the book is closing */ } }, 1200)
     settling.unref?.()
   })
   // Before a voice note: macOS asks once, with the sentence in electron-builder.yml, and remembers.

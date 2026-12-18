@@ -4181,16 +4181,20 @@ export function registerHaligtree(): void {
   // and once the writes of an import (or anything that changes over 2,000 cards) have settled. Opened first after an
   // import, All cards waited 2 s for its 30,000 cards. A list still true, or a few cards behind, is left for the ask.
   // Review's year is read ahead first, so Decks, opened while the list is read, finds it held and never waits behind it.
+  // A list still held is asked about first, by the marks of the cards written since (an index): during a study session
+  // that is every time. Counting the book's cards reads past every card's words (a card's question is stored after its
+  // answer), 18 to 350 ms of main, so it is asked only of a list not held, and of the cards Review holds where it can.
   const readAhead = (): void => {
-    if (cardsReading || (db.prepare("select count(*) n from nuggets where coalesce(prompt, '') != ''").get() as { n: number }).n <= 2000) return
+    if (cardsReading) return
     if (cardsKept && cardsKept.day === dayKey() && (db.prepare('select count(*) n from card_touched where at >= ?').get(cardsKept.at) as { n: number }).n <= 2000) return
+    if ((cardsRead?.rows.size ?? (db.prepare("select count(*) n from nuggets where coalesce(prompt, '') != ''").get() as { n: number }).n) <= 2000) return
     void studyStats().catch(() => undefined)
     void allCards().catch(() => undefined)
   }
   let settling: NodeJS.Timeout | null = null
   const settled = (): void => {
     if (settling) clearTimeout(settling)
-    settling = setTimeout(() => { settling = null; try { readAhead() } catch { /* the book is closing */ } }, 1500)
+    settling = setTimeout(() => { settling = null; try { timed('cards: the list read ahead', readAhead) } catch { /* the book is closing */ } }, 1500)
     settling.unref?.()
   }
   whenAnyChanged(settled)
