@@ -1184,8 +1184,12 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   // When this page's one accent plays, and when the page comes to rest (its living drawing and the gull may move).
   // After a turn the new page starts only once the old has gone (TURN.out): its accent and its rest count from there.
   const turnIn = openingNow || still() ? 0 : TURN.out
-  const accentAt = openingNow ? OPEN.accent - shift : TURN.accent + turnIn
-  const restAt = openingNow ? OPEN.rest - shift : (accentKind ? TURN.accent + ACCENT : TURN.rest) + turnIn
+  // A skipped arrival brings the page up at once, and the first page is drawn again then (its `key` below), so its accent
+  // and rest count from the skip. Its moves had their waits fixed as it was first drawn, set to the whole arrival's end:
+  // clicked through, the week's stamp, the year's film and the contents stayed unseen for as long as the arrival would
+  // have played (18 Dec, the week walk: a bare blue sheet where the stamp should be).
+  const accentAt = openingNow ? (skipped ? OPEN.accent : OPEN.accent - shift) : TURN.accent + turnIn
+  const restAt = openingNow ? (skipped ? OPEN.rest : OPEN.rest - shift) : (accentKind ? TURN.accent + ACCENT : TURN.rest) + turnIn
   // The light behind the card takes the new page's wash once the page has come to rest.
   const [litKind, setLitKind] = useState<Kind>('intro')
   // …in the page's own colour, read off the page on show as it comes to rest (wrap-backdrop.tsx `pageColour`).
@@ -1198,7 +1202,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
       setLitKind(shownKind)
     }, restAt * 1000)
     return () => clearTimeout(lit)
-  }, [shownKind]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [shownKind, skipped]) // eslint-disable-line react-hooks/exhaustive-deps
   const close = onClose
   // It plays itself (AUTO, work list 147): how long this page holds, read from the words on it once it is laid down.
   // Held while the pointer is pressed on the page or rests on the foot's
@@ -1497,7 +1501,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
                 initial={{ opacity: 0, x: turn.dir * TURN.drift }} animate={{ opacity: 1, x: 0 }} custom={turn.dir}
                 variants={{ gone: (dir: number) => ({ opacity: 0, x: -dir * TURN.drift, transition: { duration: TURN.out, ease: [0.2, 0, 0, 1] as const } }) }} exit="gone"
                 transition={{ duration: TURN.in, ease: EASE, delay: TURN.after }}>
-                <PageOf kind={kind} contents={kinds} f={facts} lead={lead} bookName={shelf?.name ?? APP_NAME} accent={accentKind ? accentAt : undefined} />
+                <PageOf key={skipped ? 'skipped' : 'arriving'} kind={kind} contents={kinds} f={facts} lead={lead} bookName={shelf?.name ?? APP_NAME} accent={accentKind ? accentAt : undefined} />
               </motion.div>
             )}
           </AnimatePresence>}
