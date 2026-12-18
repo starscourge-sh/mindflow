@@ -635,6 +635,28 @@ export function linesNoted(read: JSONContent): JSONContent {
 }
 
 /** The notes each editor placed last: one drawn afresh since (its line redrawn round it) is placed again at once. */
+/** What the pointer is over in each editor, for `lit`. */
+const under = new WeakMap<EditorView, Element | null>()
+
+/**
+ * Which line a note belongs to shows (the owner, 18 Dec: "can you tell which block the margin note belongs to here?",
+ * a credit four lines long ran on down beside the next paragraph). The pointer on a block, its note included, or the
+ * caret in it, sets its note in full ink; the tint of the block under a note in the pointer is page-looks.css's alone
+ * (an attribute set on a block is a change ProseMirror reads the block again for; a note is a widget, it reads none).
+ * Each note's block is the nearest one holding it, so a noted item in a noted list lights its own note alone.
+ */
+function lit(view: EditorView): void {
+  const over = under.get(view)
+  const host = (el: Element | null | undefined): Element | null => el?.closest("[data-margin-host]") ?? null
+  const fromLine = host(over)
+  const at = view.hasFocus() ? view.domAtPos(view.state.selection.from).node : null
+  const fromCaret = host(at instanceof Element ? at : at?.parentElement)
+  for (const note of notesOf(view)) {
+    const own = host(note)
+    note.toggleAttribute("data-lit", !!own && (own === fromLine || own === fromCaret))
+  }
+}
+
 const placed = new WeakMap<EditorView, HTMLElement[]>()
 
 /** This editor's own notes: a note shown inside this one (an embed) places its own. */
@@ -814,8 +836,17 @@ export const MarginNotes = Extension.create({
           view.dom.addEventListener(PAGE_LOOK, looked)
           // A frame on: the editor may not be on its page yet as it is made.
           const first = requestAnimationFrame(looked)
+          // What the pointer is over: a note, or a line (`lit`).
+          const over = (event: MouseEvent): void => (under.set(view, event.target as Element), lit(view))
+          const out = (): void => (under.set(view, null), lit(view))
+          const turned = (): void => lit(view)
+          view.dom.addEventListener("mouseover", over)
+          view.dom.addEventListener("mouseleave", out)
+          view.dom.addEventListener("focusin", turned)
+          view.dom.addEventListener("focusout", turned)
           return {
             update: (now, before) => {
+              lit(now)
               if (now.state.doc === before.doc && key.getState(now.state) === key.getState(before)) {
                 // The page is the same, but a note may have been drawn afresh with its line (another plugin's marks
                 // changed round it as the caret or the pointer moved): placed again before it is painted.
@@ -834,7 +865,7 @@ export const MarginNotes = Extension.create({
               clicked = null
               requestAnimationFrame(() => held.field.focus(at))
             },
-            destroy: () => (slidesHeard.delete(slid), size.disconnect(), view.dom.removeEventListener(PAGE_LOOK, looked), cancelAnimationFrame(first), cue.destroy()),
+            destroy: () => (view.dom.removeEventListener("mouseover", over), view.dom.removeEventListener("mouseleave", out), view.dom.removeEventListener("focusin", turned), view.dom.removeEventListener("focusout", turned), slidesHeard.delete(slid), size.disconnect(), view.dom.removeEventListener(PAGE_LOOK, looked), cancelAnimationFrame(first), cue.destroy()),
           }
         },
       }),

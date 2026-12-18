@@ -45,6 +45,20 @@
   white-space: pre-wrap;
   outline: none;
   cursor: text;
+  transition: color 160ms var(--mf-ease);
+}
+/* Whose note it is (margin-notes.ts `lit`): the pointer on its block or on it, or the caret in its block, sets it in
+   full ink; and the pointer on the note tints its own block, the nearest one holding it, as a row is tinted under the
+   pointer. A credit running on down beside the next paragraph read as that paragraph's (the owner, 18 Dec). */
+.mf-margin-note[data-lit] .mf-margin-text { color: var(--foreground); }
+/* Its fade joins the dimming of lines not written in (haligtree-editor.scss), which it would otherwise replace. */
+.tiptap.ProseMirror.haligtree-editor [data-margin-host] {
+  transition: opacity 220ms var(--mf-ease), background-color 160ms var(--mf-ease), box-shadow 160ms var(--mf-ease);
+}
+.tiptap.ProseMirror.haligtree-editor [data-margin-host]:has(.mf-margin-note:hover):not(:has([data-margin-host] .mf-margin-note:hover)) {
+  border-radius: 0.25rem;
+  background-color: var(--accent);
+  box-shadow: 0 0 0 0.3rem var(--accent);
 }
 /* The empty margin's invitation (margin-notes.ts `marginCue`): the app's own quiet print, as every placeholder is,
    never the margin's hand. In the hand and the notes' grey it read as one more note (the owner, 17 Dec: "why does the
@@ -121,7 +135,7 @@ html[data-motion='off'] .mf-margin-cue { transition: none; }
 }
 /* A note just asked for comes in, once; a page opened with notes shows them still. */
 .mf-margin-note[data-fresh] { animation: mf-margin-cue-in 180ms ease-out; }
-html[data-motion='off'] .mf-margin-note { animation: none; transition: none; }
+html[data-motion='off'] :is(.mf-margin-note, .mf-margin-text, .tiptap.ProseMirror.haligtree-editor [data-margin-host]) { animation: none; transition: none; }
 
 /* The page from its left edge: the margin column (a note, in a hand), the rule, the + and the grip, then the words.
    The grip stands where it does on every other page, just left of its line, and the note's column steps a grip's
@@ -161,10 +175,14 @@ html[data-motion='off'] .mf-margin-note { animation: none; transition: none; }
     border-left-width: 0;
   }
   /* A margin note: its words in the column, level with the top of its block. */
+  /* Set to the column's rule, its lines ending 0.5rem short of it as a pencilled note leans to the line it is about:
+     set from the column's left edge, a short credit stood 120px and more out from the words with the rule between, and
+     read as no one's (the owner, 18 Dec). */
   [data-look-margin] .mf-margin-note {
     top: 0.2rem;
     left: calc(-1 * (var(--mf-margin-col) + var(--mf-margin-gap)));
-    width: calc(var(--mf-margin-col) - 0.75rem);
+    width: calc(var(--mf-margin-col) - 0.5rem);
+    text-align: right;
   }
   [data-look-margin] .mf-margin-mark { display: none; }
   [data-look-margin] .mf-margin-text { display: block; }

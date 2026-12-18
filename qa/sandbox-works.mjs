@@ -593,6 +593,22 @@ try {
   await h.keyboard.press('Meta+z'); await wait(500); await h.keyboard.press('Meta+z'); await wait(1000)
   const undone = await credits()
   check('…⌘Z twice puts both quotes back, each credit still beside its own', undone?.quotes[0]?.words.startsWith('“We should follow') && tied(undone), JSON.stringify(undone))
+  // Whose credit it is shows: the pointer on Seneca's credit tints Seneca's quote, and no other line, and sets the
+  // credit in full ink (the owner, 18 Dec: "can you tell which block the margin note belongs to here?").
+  const tints = () => h.evaluate(() => {
+    const words = [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor')].find((one) => one.checkVisibility() && one.textContent.includes('Seneca\'s bees'))
+    const said = (el) => [...el.querySelectorAll('[data-margin-note]')].reduce((text, note) => text.replace(note.textContent, ''), el.textContent).trim()
+    const seneca = [...(words?.querySelectorAll('[data-margin-note]') ?? [])].find((one) => /Seneca/.test(one.textContent))?.querySelector('.mf-margin-text')
+    const r = seneca?.getBoundingClientRect()
+    return { at: r ? { x: r.right - 12, y: r.top + 8 } : null, ink: seneca ? getComputedStyle(seneca).color : '',
+      lines: [...(words?.querySelectorAll('p, li, blockquote, h1, h2, h3, pre') ?? [])].map((el) => ({ words: said(el).slice(0, 20), bg: getComputedStyle(el).backgroundColor })) }
+  })
+  const plain = await tints()
+  if (plain.at) { await h.mouse.move(plain.at.x, plain.at.y, { steps: 4 }); await wait(500) }
+  const pointed = await tints()
+  const tinted = pointed.lines.filter((one, at) => one.bg !== plain.lines[at]?.bg).map((one) => one.words)
+  check('…the pointer on Seneca’s credit tints Seneca’s quote and no other line, and sets the credit in full ink', !!plain.at && tinted.length === 1 && tinted[0].startsWith('“We should follow') && pointed.ink !== plain.ink, JSON.stringify({ tinted, ink: [plain.ink, pointed.ink] }))
+  await h.mouse.move(4, 4); await wait(300)
   // The Journal's empty page: one question a visit, held still once typed in (it typed a new one every few seconds);
   // a caption that says what the box is for; "Today" in the bar saying where they are, not a greyed button; and a box
   // sized to a few lines to write, not a third of the window.
