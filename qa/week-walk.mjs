@@ -857,6 +857,10 @@ try {
   await chapter('The year\'s strokes', async () => {
     await cmdk("year's page", "year's page")
     check("Journal › Year strokes: the year's page is open", (await pageId()) === 'yearpage' && (await h.locator('[data-year-marks] svg[data-strokes] rect[data-stroke]').count()) > 300, await pageId())
+    // The month's story now two lines: its name under the strokes is the first line only, never both run together over
+    // the months before it ("The month of the move Boxes everywhere", 18 Dec frames).
+    const named = await h.evaluate(() => document.querySelector('[data-year-marks] [data-year-month-name]')?.textContent ?? null)
+    check("Journal › Year strokes: a two-line month's story names the month by its first line", named === 'The month of the move', JSON.stringify(named))
     // The year's strokes (the owner, 16 Dec, the second time of asking: "why do weird gaps appear sometimes , +
     // inconsistent width and cert zooms. fix"). Read as drawn, in the screen's own pixels, every way the strip is seen:
     // at rest at three window widths (the walk's own, one between two pitches, one narrow enough for bands of months),

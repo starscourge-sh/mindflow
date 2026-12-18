@@ -33,4 +33,6 @@ Each line: what was wrong, then where it stands. Newest at the bottom. Kept up a
 22. The text bar (bold, italic, link) shows over ⌘K's preview panel. Sent to the editor session.
 23. A picture's caption on the Matrix note runs under the "New" button. Sent to the editor session.
 24. Andrew Ng's page says "Born" with no date. Sent to the editor session (Sources).
+25. Year page: December's name read "The month of the move Boxes everywhere", both lines of its story run together, laid over October and November. The digest list's month titles did the same. Now a month is named as its own page names it: the story's first line. Fixed (this commit).
+26. The week walk's On ice step read the tab's rolling number mid-roll ("12"); it reads the tab's label now. Fixed (79b94fad2).
 Not bugs: the Goals and Tasks tab rows cut at one end beside an open item are the sideways-sliding row you asked for on 12 Dec; the gap in the week's Summary is the blank line between two kept paragraphs; "Task added" wrapping showed in one frame only, while it faded out. the Year page cut at the right was a frame taken mid-resize; "The week in figures" blank for one frame is its drawing in.
