@@ -30,6 +30,28 @@ test('every menu line has a drawing, never the fallback blank', () => {
   assert.deepEqual([...missing], [], `give these menu lines a rule in menu-icon.tsx:\n${[...missing].join('\n')}`)
 })
 
+// A line that opens a submenu ({ label: 'Group', items: … }) has no `run:`, so the test above never saw it: Writing's
+// "Group" stood blank between "Sort" and "Search in Writing" (the owner, 18 Dec: "no icon...?"). And the choices a list
+// offers to sort or group by (a `Choice[]`), shown as that submenu's lines: its "None" stood blank under "Group".
+test('every line that opens a submenu, and every choice listed for a list\'s menu, has a drawing', () => {
+  const missing = new Set<string>()
+  for (const file of files('src/renderer/src')) {
+    const text = readFileSync(file, 'utf8')
+    for (const m of text.matchAll(/\{\s*label:\s*([^,]+?),[^{}]*?\bitems:/g)) {
+      // A section's heading ({ label: 'This note', items: … } typed Section) is a title over lines, not a line.
+      if (m[0].includes('icon:') || /Section\s*=\s*$/.test(text.slice(Math.max(0, m.index - 24), m.index))) continue
+      for (const said of m[1].matchAll(/'([^'`$]+)'|"([^"`$]+)"/g)) {
+        const label = said[1] ?? said[2]
+        if (/^[A-Z]/.test(label) && !menuRule(label)) missing.add(`${label}  (${file})`)
+      }
+    }
+    for (const list of text.matchAll(/:\s*Choice\[\]\s*=\s*\[([^\n]*)/g)) {
+      for (const said of list[1].matchAll(/label:\s*(?:'([A-Z][^']*)'|"([A-Z][^"]*)")/g)) if (!menuRule(said[1] ?? said[2])) missing.add(`${said[1] ?? said[2]}  (${file})`)
+    }
+  }
+  assert.deepEqual([...missing], [], `give these menu lines a rule in menu-icon-rules.ts:\n${[...missing].join('\n')}`)
+})
+
 // The menus drawn line by line (a ticked choice, a switch): <DropdownMenuRadioItem>Paper pages</…>, or a list of
 // { id, label } choices mapped into them, kept beside the menu or in a file of its folder it imports (the PDF
 // reader's Pages menu). Missed once: their lines have no `run:`, so the test above never saw them.

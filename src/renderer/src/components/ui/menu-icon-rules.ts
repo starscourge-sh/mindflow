@@ -1,5 +1,5 @@
 import {
-  BookA, SquareMinus, BringToFront, SendToBack,
+  Rows3, BookA, SquareMinus, BringToFront, SendToBack,
   ArrowDownAZ, CalendarArrowDown, CalendarArrowUp, ClockArrowDown, ClockArrowUp,
   AlarmClock, AppWindow, PictureInPicture2, ArrowUpRight, BellOff, Archive, ArchiveRestore, BookPlus, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpDown, Ban, Bell, Braces, BookCopy, BookOpen, Bookmark, BookmarkMinus, BookmarkPlus, Brain, Calendar,
   CalendarClock, CalendarDays, CalendarPlus, CalendarX, Camera, CameraOff, ChartBar, CheckCheck, ChevronsDownUp, ChevronsUpDown, CircleCheck, CircleOff,
@@ -28,6 +28,18 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^(unfold|expand all)\b|^open the cards it folded/i, ChevronsUpDown],
   // "Folder" as a way to group a list: the folder, never the fold's chevrons its first letters once matched.
   [/^folder$/i, Folder],
+  // A list's own "Group" and the ways it groups and sorts, as lines of a submenu (the owner, 18 Dec: "no icon...?" on
+  // Writing's "Group" and its "None"). "Date" as a way to group is the calendar, not "Add a date"'s plus.
+  [/^group$/i, Rows3],
+  [/^none$/i, CircleOff],
+  [/^date$/i, CalendarDays],
+  [/^first letter$/i, ArrowDownAZ],
+  [/^highest rated$/i, Star],
+  [/^next review$/i, CalendarClock],
+  [/^(give it a|change its) length$/i, Hourglass],
+  [/^link (another |a )?folder/i, Link],
+  [/^part of a goal$/i, Target],
+  [/^get ready/i, AlarmClock],
   // Tasks' "Move every open task to Maybe": a new start growing, never a task's tick or a move into a folder.
   [/^move every open task to maybe/i, Sprout],
   [/^painted$/i, Brush],
