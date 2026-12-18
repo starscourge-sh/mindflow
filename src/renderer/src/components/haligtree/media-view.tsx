@@ -25,7 +25,13 @@ import { GRACE } from '@/components/pdf/pdf-peek'
 import { canSplit, openAside } from '@/lib/split'
 import { chime } from '@/lib/sound'
 import { pictureLines } from '@/lib/picture-actions'
-import { Empty, Kbd, Page, refuse, toast, typing, useListKeys, VirtualList } from './ui'
+import { Kbd, Page, refuse, toast, typing, useListKeys, VirtualList } from './ui'
+import { Example } from './example'
+import { EXAMPLE } from '@/lib/examples'
+import adamUrl from '@/assets/sandbox/creation-of-adam.webp'
+import ermineUrl from '@/assets/sandbox/lady-with-an-ermine.webp'
+import idealCityUrl from '@/assets/sandbox/ideal-city.webp'
+import vasariUrl from '@/assets/sandbox/giorgio-vasari.webp'
 import { heroOpen } from '@/lib/hero'
 import { DENSE, AudioDays, FileFace, dragOpenOf, kindWord, letGoWhen, useFileFace, PICTURE, PICTURE_GAP, Pile, PictureMonths, pictureFilterOf, pictureSpans, RECENT_CARD, RECENT_GAP, RecentGrid, SHELVES, shelfOf, stepLine, UnlinkedDays, unlinkedOrder, unlinkedSpans, useTileWays, type PictureFilter, type Shelf, type TileWays } from './files-shelves'
 import { TabChips } from './tab-chips'
@@ -54,6 +60,24 @@ const TILE = 184
 /** Photos' steps for a grid of pictures, pinched: its years and months mosaics (files-shelves.tsx), then nine, seven, five and three across. */
 const PINCH_STEPS = [DENSE.years, DENSE.months, 9, 7, 5, 3]
 const GAP = 12
+
+/**
+ * A few made-up files, as a book soon holds them: pictures from the sandbox's paintings, two documents and a recording,
+ * each kept in a made-up note. Drawn by Files' own piles and Recent on the empty page, faded, and never saved.
+ */
+const exampleFiles = (): Media[] => ([
+  [adamUrl, 'picture', 'The Creation of Adam.webp', 'Michelangelo and the ceiling'],
+  [ermineUrl, 'picture', 'Lady with an Ermine.webp', 'Leonardo’s portraits'],
+  [idealCityUrl, 'picture', 'The Ideal City.webp', 'Vasari’s Lives: notes'],
+  [vasariUrl, 'picture', 'Giorgio Vasari.webp', 'Vasari’s Lives: notes'],
+  [`${EXAMPLE}hamlet.docx`, 'document', 'Hamlet, Act III, scene 1.docx', 'To be, or not to be'],
+  [`${EXAMPLE}reading.txt`, 'document', 'Classics to read this year.txt', 'Read twelve classics this year'],
+  [`${EXAMPLE}frankenstein.m4a`, 'audio', 'Frankenstein, chapter 5, read aloud.m4a', 'Frankenstein: the dreary night']
+] as const).map(([src, kind, name, title], at): Media => ({
+  src, kind, name, size: kind === 'picture' ? 0 : 48_000 + at * 9_000, type: 'capture', id: `${EXAMPLE}file-${at}`, title, private: false, near: '',
+  at: new Date(Date.now() - at * 3 * 3_600_000).toISOString(), uses: [{ type: 'capture', id: `${EXAMPLE}file-${at}`, title, private: false }],
+  added: false, gone: false, how: 'attachment', seconds: kind === 'audio' ? 94 : undefined
+}))
 
 /** Everything Files keeps. A PDF or an EPUB is a book, and a book lives on the Books page only. */
 const readMedia = (): Promise<Media[]> => call<Media[]>('media:list').then((all) => all.filter((one) => one.kind !== 'pdf'))
@@ -482,9 +506,15 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
         </div>
       ) : unloaded(all) ? null : (<>
         {addBox && <div className="mx-5">{addBox}</div>}
-        <Empty title="No pictures or files yet" action={<Button size="sm" className="h-8 cursor-pointer px-3" data-media-add-empty onClick={() => (chime('open'), setAdding(true))}><Plus className="size-3.5" />Add</Button>}>
-          Press “Add”, or drop any file anywhere on this page: pictures, videos, audio, documents. Paste or drop one into a note and it shows up here too.
-        </Empty>
+        {/* Nothing kept yet: the page as it will look, its piles and Recent drawn by the page's own parts with made-up files. */}
+        <Example tryIt={<><strong><button type="button" data-media-add-empty onClick={() => (chime('open'), setAdding(true))} className="cursor-pointer text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60">add a file</button>, or drop one anywhere on this page.</strong> A picture or file pasted into a note shows up here too.</>}>
+          <div className="flex flex-col gap-8 px-[var(--list-ink)] pt-2 pb-6">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-x-6 gap-y-8">
+              {SHELVES.map((shelf) => <Pile key={shelf.id} shelf={shelf} files={exampleFiles().filter((one) => shelfOf(one) === shelf.id)} onOpen={() => undefined} />)}
+            </div>
+            <RecentGrid files={exampleFiles().slice(0, 6)} across={3} when={(one) => `Added ${whenInLine(one.at)}`} more={false} onShowAll={() => undefined} onOpen={() => undefined} menuFor={() => []} />
+          </div>
+        </Example>
       </>)}
     </Page>
     {putting && createPortal(
