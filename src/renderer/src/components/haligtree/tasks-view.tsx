@@ -1281,7 +1281,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   }
 
   // Later starts grouped by tag, its interests apart; every other tab by date.
-  const [view, setView] = useView(`tasks:${mode}`, { sort: 'manual', group: mode === 'later' ? 'tag' : 'when' })
+  // A project's page keeps its own look, not All's: with All in the Eisenhower matrix, opening "Mars base" showed All's
+  // 27 tasks in the matrix under the project's name (menu-icons-walk, 18 Dec).
+  const [view, setView] = useView(project ? 'tasks:project' : `tasks:${mode}`, { sort: 'manual', group: mode === 'later' ? 'tag' : 'when' })
   const focusTools = useFocusTools()
   // Today's list is written in where it stands: a new line under a task (or at the end), or a step of one.
   // The line being written: an editor line, as the "For tomorrow" box's, so @ picks a note there too (day-line.tsx).
@@ -1319,7 +1321,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     return () => document.removeEventListener('focusin', handed)
   }, [writing?.after, writing?.before, writing?.step, !writing]) // eslint-disable-line react-hooks/exhaustive-deps
   // Or as the Matrix: Today's tasks, or on All every task, in its four boxes; the Matrix's own keys and drags take over.
-  const matrixed = (mode === 'today' || mode === 'alltasks') && view.group === 'matrix'
+  const matrixed = !project && (mode === 'today' || mode === 'alltasks') && view.group === 'matrix'
   const facets = taskFacets(tasks)
   // Filtered and ordered first; the view's own groups are cut from what is left.
   // By the one table of orders (lib/tasks.ts TASK_ORDERS), the one Today is listed by everywhere else too.

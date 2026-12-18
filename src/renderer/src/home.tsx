@@ -3195,7 +3195,7 @@ export function Home(): React.JSX.Element {
                             as a tree, then only the pages in no folder, by date. A page in a folder lives in it, never in the list
                             with its folder named (the owner, 16 Dec: "where are the folders?"). */}
                         {/* On Gems, the same for Gems: its folders, then the gems in none of them (the owner, 17 Dec). */}
-                        <ItemsView key={list} tier={list} inFolder={{ id: 'unfiled', name: section.label }} sidebar={{ onOpen: (type, id) => open(type, id), lit: noteNow?.id, room: list === 'article' ? ['separator', ...spaceMenu().slice(2)] : [] }}
+                        <ItemsView key={list} tier={list} inFolder={{ id: 'unfiled', name: section.label }} sidebar={{ onOpen: (type, id) => open(type, id), lit: noteNow?.id, room: list === 'article' ? ((all) => all.slice(all.indexOf('separator')))(spaceMenu()) : [] }}
                           under={<FolderRows side={list === 'article' ? 'writing' : 'gems'} parent={null} onPlace={(id) => setView({ id: 'folders', folder: id })} onOpenItem={(type, id, folder) => open(type, id, undefined, folder)} lit={noteNow?.id} noteIn={keptFolder} />}
                           menu={<Act group="go" icon={ListTree} label="View as a tree" tip={list === 'article' ? "Writing's folders and pages as a file tree" : "Gems' folders and groups as a file tree"} onSelect={() => setWritingView('tree')} />} />
                       </PaneContext.Provider>
