@@ -24,5 +24,13 @@ Each line: what was wrong, then where it stands. Newest at the bottom. Kept up a
 15. The picture's bar covered the line above a narrow picture. Fixed by them (296507e6e).
 16. The grip stands 14px above a list's line under the pointer in the margin room. Open: their first patch did not reach it; a narrower one is on main, not yet seen working.
 17. Editor walk 18 Dec 07:57: a caption with Vim on did not take " hey". Failed once, passed the run before; sent to them to judge.
-</content>
-</invoke>
+
+## Found in the week walk's frames, 18 Dec 09:31 (read by eye)
+18. Week digest cover: the picture ("Brancacci Chapel, your picture of 15 December") never drew; a flat blue sheet stayed. Why: clicking through the arrival showed the page at once, but its stamp, film and contents still waited out the whole 17-second arrival. Fixed (a316a5f91): after a click-through they come in 0.6 s and 1.2 s later.
+19. Year digest cover: an empty black box over its top painting. Same cause: it is the film's sprocket hole (asked for 16 Dec), left there because the film never wound into place. Fixed by the same change.
+20. Digest themes page nearly empty: not a bug, the frame caught it 0.5 s into its count-up; a week with fewer than 2 themes already skips the page.
+21. Tasks with a task open beside the Eisenhower matrix: its details scrolled no further than under "New", so "New" sat on the Reminder's "Pull". The details now keep room at their foot for "New", as every other scroller does. Fixed (this commit).
+22. The text bar (bold, italic, link) shows over ⌘K's preview panel. Sent to the editor session.
+23. A picture's caption on the Matrix note runs under the "New" button. Sent to the editor session.
+24. Andrew Ng's page says "Born" with no date. Sent to the editor session (Sources).
+Not bugs: the Goals and Tasks tab rows cut at one end beside an open item are the sideways-sliding row you asked for on 12 Dec; the gap in the week's Summary is the blank line between two kept paragraphs; "Task added" wrapping showed in one frame only, while it faded out. the Year page cut at the right was a frame taken mid-resize; "The week in figures" blank for one frame is its drawing in.

@@ -103,8 +103,12 @@ export function useGrades(): { grades: readonly GradeShape[]; two: boolean; name
 /** How many captures wait in the Inbox: the ending's "Next" line. */
 const inboxOpen = (): Promise<number> => window.api.captures.list().then((all) => all.filter((one) => one.status === 'open' && !one.archivedAt).length)
 
-/** A round or a typed answer left part way today, kept so leaving Review and coming back loses nothing. */
-type LeftOff = { day: string; round: Round | null; queue: Due[]; at: number; reviewed: string[]; card: string | null; said: string }
+/**
+ * A round or a typed answer left part way today, kept so leaving Review and coming back loses nothing. `again`: the
+ * cards missed today that were still to come round once more, as Again promised: today's queue, read afresh, has them
+ * only once their short wait is over, so leaving for Home and back dropped them (the count went from 716 to 709).
+ */
+type LeftOff = { day: string; round: Round | null; queue: Due[]; at: number; reviewed: string[]; card: string | null; said: string; again?: Due[] }
 const LEFT = 'review-left'
 function leftOff(): LeftOff | null {
   try {
@@ -116,9 +120,10 @@ function leftOff(): LeftOff | null {
 }
 function keepLeftOff(left: LeftOff): void {
   try {
-    // A round finished, and nothing typed: nothing to come back to.
-    if ((!left.round || left.at >= left.queue.length) && !left.said.trim()) return localStorage.removeItem(LEFT)
-    localStorage.setItem(LEFT, JSON.stringify(left.round && left.at < left.queue.length ? left : { ...left, round: null, queue: [] }))
+    // A round finished, nothing typed and no missed card still to come round: nothing to come back to.
+    const inRound = !!left.round && left.at < left.queue.length
+    if (!inRound && !left.said.trim() && !left.again?.length) return localStorage.removeItem(LEFT)
+    localStorage.setItem(LEFT, JSON.stringify(inRound ? left : { ...left, round: null, queue: [] }))
   } catch {
     // Kept for this run only.
   }
@@ -145,7 +150,14 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
   useEffect(() => { if (typer.current) box.current?.focus() }, [at])
   // Cards already reviewed today, before this sitting: the line over the card counts the day ("13 of 20"), not the sitting.
   const [earlier, setEarlier] = useState(0)
-  const takeQueue = (): Promise<Due[]> => Promise.all([haligtree.queue(), haligtree.reviewToday()]).then(([cards, today]) => (setEarlier(today.done), cards))
+  // Today's cards, and at their end the ones missed today still to come round once more (LeftOff's `again`).
+  const comingRound = useRef(new Set<string>())
+  const takeQueue = (): Promise<Due[]> => Promise.all([haligtree.queue(), haligtree.reviewToday()]).then(([cards, today]) => {
+    setEarlier(today.done)
+    const again = (leftOff()?.again ?? []).filter((one) => !cards.some((due) => due.id === one.id))
+    for (const one of again) comingRound.current.add(one.id)
+    return [...cards, ...again]
+  })
   // The beam turns while the day's cards are worked out, should that be slow. A round or a typed answer left
   // part way today comes back as it was (left in localStorage as you go, below).
   useEffect(() => void working(tag ? haligtree.round(`#${tag}`) : takeQueue()).then((cards) => {
@@ -205,7 +217,9 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
   // for the card in front, until the round ends or the day turns. A tag's study is opened from its page, so it is not kept.
   useEffect(() => {
     if (tag || !queue) return
-    keepLeftOff({ day: dayKey(), round, queue: round ? queue : [], at, reviewed: [...reviewed], card: queue[at]?.id ?? null, said })
+    // In a round, today's missed cards wait as they were for the round's end.
+    const again = round ? (leftOff()?.again ?? []) : queue.slice(at).filter((one) => comingRound.current.has(one.id))
+    keepLeftOff({ day: dayKey(), round, queue: round ? queue : [], at, reviewed: [...reviewed], card: queue[at]?.id ?? null, said, again })
   }, [tag, queue, round, at, reviewed, said])
   const card = queue?.[at]
   // A card in front: every read on the page is held (LiveHeld) until the session lets go of it, so a grade is one
@@ -378,6 +392,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
     card.reviewed = 1
     if (value === 1 && isLeech(card.lapses) && !card.suspended) setSlipping({ card, splitting: false })
     if (value === 1) {
+      comingRound.current.add(card.id)
       setQueue((cards) => [...(cards ?? []), card])
       // Missed: the place it came from is offered, to read it again in context.
       const needles = [answer, textOf(card.body).trim().split('\n')[0].slice(0, 40)].filter(Boolean) as string[]

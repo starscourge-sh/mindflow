@@ -18,10 +18,12 @@ One row a problem. Fixed means on main with a check that fails without it; not f
 - The drag grip often belongs to the wrong block: pointing at a picture or a line with a margin note, the grip lifts a table or list far away, or moves off as the pointer reaches it. Cause: the drag library picks the nearest caret, not the block at the pointer's height, and my patch's retry stepped past pictures and formulas. Fix written (the grip now goes by the pointer's height), not yet run.
 
 - Sending from quick capture with ⌘↵ after pasting a picture: nothing reaches the Inbox. Cause not proven; the next run's step 8 says what the box held.
-- A picture's caption with Vim on: typed letters do not go in (the other session's editor-walk, 1 of 156).
 - The margin room beside a line with a margin note: no grip shows there.
 - Dropping a block lands 24 to 30px from where its line showed.
 - The formula block: the drop line cuts through "E = mc²".
 - Brain dump: "the hedge is overgrown" (names no job) and "I'm out of coffee, so groceries, milk, bread and coffee" (gives only "Buy coffee").
 - Start fresh step: "Week of 2026-12-18: none of its 0 archived notes", likely an old step; run again.
 - A notice covers the list's “More below” arrow at the bottom centre (seen in 2 frames).
+- With words picked in the Journal day box, ⌘K opens and the selection bar (B, I, link, Aa) stays drawn over ⌘K's preview. Being fixed.
+- On the Matrix note, the engraving's caption runs under the “New” button at the window's foot. Being fixed.
+- Andrew Ng's page in Sources says “Born” with nothing after it. Being fixed.

@@ -196,7 +196,8 @@ try {
     const said = ((await pageText()).match(/no steps/gi) ?? []).length
     check('Goals › Someday, the goal opened: “no steps” is said once on the page', (await h.locator('[data-open]').count()) > 0 && said === 1, `${said} times: ${(await pageText()).slice(0, 400)}`)
     await h.keyboard.press('Escape'); await wait(600)
-    const icedCount = () => h.evaluate(() => document.querySelector('[data-chips="goals"] [data-chip="iced"] [data-chip-count]')?.textContent?.trim() ?? '0')
+    // The count as the tab says it (its label), not its rolling digits, which read "12" while 2 rolled to 1.
+    const icedCount = () => h.evaluate(() => document.querySelector('[data-chips="goals"] [data-chip="iced"]')?.getAttribute('aria-label')?.match(/(\d+)$/)?.[1] ?? '0')
     // The example book may already keep goals on ice: the tab counts back to what it said before this one went on.
     const icedBefore = await icedCount()
     await row().click({ button: 'right' }); await wait(400)
@@ -210,7 +211,7 @@ try {
     // Taken off ice, "On ice" counts the goals still listed under it, as the page shows them (13 Dec frames: a goal
     // no longer paused, the tab still said "On ice 1").
     const thawed = await h.evaluate(() => ({
-      tab: document.querySelector('[data-chips="goals"] [data-chip="iced"] [data-chip-count]')?.textContent?.trim() ?? '0',
+      tab: document.querySelector('[data-chips="goals"] [data-chip="iced"]')?.getAttribute('aria-label')?.match(/(\d+)$/)?.[1] ?? '0',
       rows: [...document.querySelectorAll('[data-page] button[data-row]')].filter((one) => one.innerText.includes('Visit Hobbiton')).length
     }))
     check('Goals › On ice: "Take off ice" takes it off the list and out of the tab\'s count', thawed.rows === 0 && thawed.tab === icedBefore, JSON.stringify({ ...thawed, icedBefore }))
@@ -250,6 +251,17 @@ try {
     const card = h.locator('[data-quadrant] [data-card]', { hasText: 'Book the van' }).first()
     const was = await card.evaluate((el) => el.closest('[data-quadrant]')?.getAttribute('data-quadrant')).catch(() => null)
     await card.click(); await wait(500)
+    // Its details scrolled to their end, as a person reaches for the Reminder: the last of them stands clear of "New".
+    const props = h.locator('[data-props]').first()
+    await props.hover().catch(() => {}); for (let i = 0; i < 6; i++) { await h.mouse.wheel(0, 600); await wait(120) }
+    await wait(500)
+    const foot = await h.evaluate(() => {
+      const panel = document.querySelector('[data-props]'); const add = [...document.querySelectorAll('[data-new]')].find((one) => one.getBoundingClientRect().width)
+      const rows = panel ? [...panel.querySelectorAll('button')].filter((one) => one.getBoundingClientRect().height) : []
+      const last = rows.at(-1)?.getBoundingClientRect(); const n = add?.getBoundingClientRect()
+      return last && n ? { last: Math.round(last.bottom), lastRight: Math.round(last.right), newTop: Math.round(n.top), newLeft: Math.round(n.left), words: rows.at(-1).textContent.trim() } : null
+    })
+    check('Eisenhower matrix: a task open beside it, its details scrolled to the end: the last row stands clear of "New"', !!foot && (foot.last <= foot.newTop - 4 || foot.lastRight <= foot.newLeft - 4), JSON.stringify(foot))
     await h.keyboard.press('Escape'); await wait(300)
     await h.keyboard.press('2'); await wait(1200)
     const now = await h.locator('[data-quadrant] [data-card]', { hasText: 'Book the van' }).first().evaluate((el) => el.closest('[data-quadrant]')?.getAttribute('data-quadrant')).catch(() => null)
@@ -1080,9 +1092,13 @@ try {
     })
     check('Journal › Day: the page wheeled away with the "/" menu open, its preview card never stands alone in the window', !alone.peek || alone.menu, JSON.stringify(alone))
     for (let i = 0; i < 4; i++) { await h.mouse.wheel(0, -500); await wait(150) }
-    await h.keyboard.press('Escape'); await wait(300); await h.keyboard.press('Backspace'); await wait(200)
-    await dayBox.scrollIntoViewIfNeeded(); await dayBox.click({ position: { x: 20, y: 20 } }).catch(() => {})
-    await h.keyboard.press('Meta+ArrowDown'); await h.keyboard.press('Enter')
+    // Done with the "/": the menu put away, then the day cleared from inside it, as a person clears a box they clicked.
+    await h.keyboard.press('Escape'); await wait(300)
+    await dayBox.scrollIntoViewIfNeeded(); await dayBox.click({ position: { x: 20, y: 20 } }).catch(() => {}); await wait(200)
+    for (let i = 0; i < 6; i++) await h.keyboard.press('Meta+a')
+    await h.keyboard.press('Backspace'); await wait(400)
+    const cleared = await h.evaluate((sel) => document.querySelector(sel)?.textContent ?? null, day)
+    check('Journal › Day: after Esc on the "/" menu, the "/" is the day\'s only words and goes with ⌘A ⌫', cleared === '', JSON.stringify({ cleared }))
     await h.keyboard.type('### hey jude'); await wait(300)
     const typed = await h.evaluate((sel) => {
       const box = document.querySelector(sel)

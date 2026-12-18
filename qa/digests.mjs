@@ -724,6 +724,29 @@ try {
   const corner = await h.evaluate(() => ({ ticket: document.querySelectorAll('[data-wrap-open]').length, corner: document.querySelectorAll('[data-wrap-corner]').length }))
   console.log('home digest:', JSON.stringify(corner), 'told:', JSON.stringify(await v('wrap:told').catch(() => null)))
   for (const period of ONLY) {
+    // A person who clicks through the arrival at once: the cover is set down a moment after the page is up, never held
+    // back for the whole arrival's length (18 Dec: the week's stamp stood as a bare blue sheet, the year's film unwound
+    // with its hole over the top painting and no contents, for as long as the arrival would have played). Then closed,
+    // and opened again for the walk below.
+    if (period === ONLY[0]) {
+      await openFrom(period)
+      await h.waitForSelector('[data-wrap-card]', { timeout: 15000 })
+      await wait(1200)
+      await pastArrival(h)
+      await wait(1500)
+      const early = await h.evaluate((period) => {
+        // How much of a thing is painted: its own opacity and every one above it, to the card.
+        const painted = (one) => { let o = 1; for (let at = one; at && !at.matches?.('[data-wrap-card]'); at = at.parentElement) o *= Number(getComputedStyle(at).opacity); return one ? Math.round(o * 100) / 100 : null }
+        const cover = document.querySelector(`[data-print-cover="${period}"]`)
+        const thing = cover?.querySelector({ week: '[data-issue-stamp]', month: '[data-arch-tickets]', year: '[data-year-film]' }[period])
+        const rows = [...document.querySelectorAll('[data-wrap-contents] li')].map(painted)
+        const film = cover?.querySelector('[data-year-film]')?.getBoundingClientRect()
+        const hole = cover?.querySelector('[data-film-hole]')?.getBoundingClientRect()
+        return { thing: painted(thing), rows: rows.length ? Math.min(...rows) : null, hole: film && hole ? Math.round(((hole.top - film.top) / film.height) * 100) : null }
+      }, period)
+      check(`${period}: clicked through the arrival, the cover's printed thing and its contents are on the page within 1.5 s (the film wound, its hole by the middle frame)`, early.thing >= 0.95 && (early.rows === null || early.rows >= 0.95) && (early.hole === null || early.hole >= 30), JSON.stringify(early))
+      await h.keyboard.press('Escape'); await wait(1500)
+    }
     const jumpsOpen = await openFrom(period)
     await h.waitForSelector('[data-wrap-card]', { timeout: 15000 })
     // The full arrival, every 50 ms of painted frames for its first part, then pictures at its moments.
