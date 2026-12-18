@@ -1,4 +1,5 @@
 import { laidAt, slideOf, slidesHeard } from "@/lib/laid-at"
+import { oneCredit } from "@/lib/one-credit"
 import { Extension, type Editor, type JSONContent } from "@tiptap/core"
 import type { Node as PMNode } from "@tiptap/pm/model"
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state"
@@ -616,10 +617,16 @@ function onLines(doc: PMNode, tr: Transaction): void {
   })
 }
 
-/** The same for a page as it is read in, before its editor is made (haligtree-editor.tsx): it opens with each note on its line. */
-export function linesNoted(doc: JSONContent): JSONContent {
-  const content = doc.content?.map(linesNoted)
-  const kept = content && content.some((one, at) => one !== doc.content![at]) ? { ...doc, content } : doc
+/**
+ * The same for a page as it is read in, before its editor is made (haligtree-editor.tsx): it opens with each note on its
+ * line, and a credit saved again and again in one note by joins before 18 Dec kept once (`oneCredit`). Shown so, saved so
+ * once the note is next changed.
+ */
+export function linesNoted(read: JSONContent): JSONContent {
+  const content = read.content?.map(linesNoted)
+  const said = typeof read.attrs?.margin === "string" ? oneCredit(read.attrs.margin) : null
+  const doc = said !== null && said !== read.attrs!.margin ? { ...read, attrs: { ...read.attrs, margin: said } } : read
+  const kept = content && content.some((one, at) => one !== read.content![at]) ? { ...doc, content } : doc
   if (!LISTS.includes(doc.type ?? "") || !doc.attrs?.margin || !content?.length) return kept
   const [first, ...rest] = content
   const has = String(first.attrs?.margin ?? "")
