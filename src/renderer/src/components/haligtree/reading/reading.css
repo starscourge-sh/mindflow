@@ -9,13 +9,14 @@
   container-type: inline-size;
   container-name: reading;
 }
-/* The room: the shelf's side at the left, the picked book's panel docked at the right, one scroll each. */
+/* The room: the shelf's side, one scroll across the whole page, and the picked book's panel floating at its right edge. */
 .reading-room {
   position: relative;
   display: flex;
   flex: 1;
   min-width: 0;
   min-height: 0;
+  overflow: hidden;
 }
 .reading-side {
   flex: 1;
@@ -24,39 +25,45 @@
   overflow-x: hidden;
   overflow-y: auto;
 }
-/* On the page's one left edge: the line above starts its words at 1.25rem inside the page's column, and so does this. */
+/* On the page's one left edge: the line above starts its words at 1.25rem inside the page's column, and so does this.
+   Relative: a body fading out as the next fades in (reading-page.tsx Shown) is held where it stood, inside this. */
 .reading-column {
+  position: relative;
   padding: 0.75rem 1.25rem 6rem;
 }
-/* Both edges are the line's: the right edge too, so "Show all", the plank and the covers end where “Add” ends, never at the
-   window's edge with the left one at the column's. A book's panel slides into the room at the right, and the covers keep
-   their place while it fits there; the room it takes past that is given up as it opens, gliding with it. */
+/* Both edges are the line's: the right edge too, so the plank and the covers end where “Add” ends, never at the window's
+   edge with the left one at the column's. A book's panel never changes them: it floats in the room beside the column
+   (as Files' book panel stood in the page's free room before the books left it), so opening, swapping or closing it
+   moves no heading, count or cover. */
 html:is([data-width='page'], [data-width='wide']) .reading-column,
 :is([data-pane], [data-page-place]):is([data-width='page'], [data-width='wide']) .reading-column {
   padding-left: calc(max(0px, (100cqw - var(--mf-col-page)) / 2) + 1.25rem);
   padding-right: calc(max(0px, (100cqw - var(--mf-col-page)) / 2) + 1.25rem);
-}
-/* Glided only while the book's panel comes or goes (reading-page.tsx): a change of the page's own width is laid out at once. */
-.reading-room[data-gliding] .reading-column { transition: padding-right 220ms var(--mf-ease); }
-html:is([data-width='page'], [data-width='wide']) .reading-room:has(.reading-panel-slot) .reading-column,
-:is([data-pane], [data-page-place]):is([data-width='page'], [data-width='wide']) .reading-room:has(.reading-panel-slot) .reading-column {
-  padding-right: max(1.25rem, calc(max(0px, (100cqw - var(--mf-col-page)) / 2) + 1.25rem - 20rem));
 }
 :is([data-pane], [data-page-place])[data-width='full'] .reading-column {
   padding-left: 1.25rem;
   padding-right: 1.25rem;
 }
 
-/* The panel slides its room open, so the covers beside it glide over to make way. Its inside keeps one width. */
+/* The panel: at the room's right edge, full height, opaque. Where the room beside the column is narrower than it (a
+   narrow window, a pane beside another, Full width), it lies over the covers rather than squeezing them, with a soft
+   shadow to say it is on top (reading-page.tsx data-panel-over). It glides and fades in and out (reading-page.tsx). */
 .reading-panel-slot {
-  flex: none;
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: 2;
+  width: 20rem;
+  max-width: 100%;
   min-height: 0;
-  overflow: hidden;
+  transition: box-shadow 200ms var(--mf-ease);
+}
+.reading-room[data-panel-over] .reading-panel-slot {
+  box-shadow: -12px 0 24px -16px color-mix(in oklab, var(--mf-shadow-ink) 40%, transparent);
 }
 .reading-panel {
   display: flex;
   flex-direction: column;
-  width: 20rem;
+  width: 100%;
   height: 100%;
   min-height: 0;
   border-left: 1px solid var(--tt-border-color);
@@ -78,17 +85,17 @@ html:is([data-width='page'], [data-width='wide']) .reading-room:has(.reading-pan
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-
-/* Narrow (a phone's width, a pane beside another): the shelf keeps the whole width and its one scroll, and the panel slides over it from the right instead of squeezing it. Its inside keeps its width. */
-@container reading (max-width: 48rem) {
-  .reading-panel-slot {
-    position: absolute;
-    inset: 0 0 0 auto;
-    z-index: 2;
-    max-width: 100%;
-    box-shadow: -12px 0 24px -16px color-mix(in oklab, var(--mf-shadow-ink) 40%, transparent);
-  }
+/* Another book picked: its details fade in where the last one's were, the panel itself holding still. */
+@keyframes reading-panel-swap {
+  from { opacity: 0; }
 }
+.reading-panel-scroll {
+  animation: reading-panel-swap 160ms var(--mf-ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  .reading-panel-scroll { animation: none; }
+}
+[data-motion='off'] .reading-panel-scroll { animation: none; }
 
 .reading-new {
   flex: none;

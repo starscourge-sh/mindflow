@@ -239,7 +239,8 @@ export function AllTab({ books, collections, offers, filter, onFilter, query, pi
             <VirtualList items={rows} keyOf={(line) => line[0].book.src} holds={(line, id) => line.some((one) => one.book.src === id)} estimate={340} rowClass="pb-9" cursor={at < 0 ? undefined : Math.floor(at / across)}>
               {(line) => (
                 <div className="reading-grid" style={{ gridTemplateColumns: `repeat(${across}, minmax(0, 1fr))` }}>
-                  {line.map((one) => <BookCard key={one.book.src} one={one} picked={picked === one.book.src} onPick={onPick} />)}
+                  {/* A press on the open book's cover puts its panel away again; “Book details” from its menu only ever opens it. */}
+                  {line.map((one) => <BookCard key={one.book.src} one={one} picked={picked === one.book.src} onPick={(it) => onPick(picked === it.book.src ? null : it)} onShow={onPick} />)}
                 </div>
               )}
             </VirtualList>

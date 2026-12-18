@@ -54,8 +54,8 @@ export function PlainCover({ one }: { one: Shelved }): React.JSX.Element {
 }
 
 /**
- * One book among the Books page's covers, drawn as Files' Reading shelf drew it (pdf.css `.pdf-book`). A press picks it (its panel opens beside); a double press,
- * or Enter on it, opens the reader where you left off, or at the page its cover was turned to. A press asked to open somewhere else opens it there instead of
+ * One book among the Books page's covers, drawn as Files' Reading shelf drew it (pdf.css `.pdf-book`). A press picks it (its panel opens beside; the open one pressed again puts it away); a double press (its
+ * second press changes nothing, so it never shuts the panel the first one opened), or Enter on it, opens the reader where you left off, or at the page its cover was turned to. A press asked to open somewhere else opens it there instead of
  * picking it: a force click (over-page.tsx arms "over the page", then clicks the card), ⇧⌥-click, ⌥-click or ⌘-click. Its right-click is the one book menu every place that shows a book uses.
  */
 export function BookCard({ one, picked, onPick, onShow }: { one: Shelved; picked: boolean; onPick: (one: Shelved) => void; /** "Book details" from its menu. */ onShow?: (one: Shelved) => void }): React.JSX.Element {
@@ -63,7 +63,7 @@ export function BookCard({ one, picked, onPick, onShow }: { one: Shelved; picked
   return (
     <RowMenu items={() => menu(one.book, { details: () => (onShow ?? onPick)(one) })}>
       <button type="button" aria-pressed={picked} data-reading-book={one.book.src} data-id={one.book.src} data-drag-open={`pdf:${one.book.src}|${one.book.name}`} data-drag-title={one.title}
-        className={`pdf-book min-w-0${picked ? ' is-picked' : ''}`} onClick={() => (goingElsewhere() ? openBook(one) : onPick(one))} onDoubleClick={(event) => { const page = scrubbedPage(one.book.src) ?? undefined; heroOpen(event, () => openBook(one, page)) }}
+        className={`pdf-book min-w-0${picked ? ' is-picked' : ''}`} onClick={(event) => (goingElsewhere() ? openBook(one) : event.detail > 1 ? undefined : onPick(one))} onDoubleClick={(event) => { const page = scrubbedPage(one.book.src) ?? undefined; heroOpen(event, () => openBook(one, page)) }}
         onKeyDown={(event) => event.key === 'Enter' && (event.preventDefault(), heroOpen(event.currentTarget, () => openBook(one)))}>
         <PlainCover one={one} />
         <span dir="auto" className="pdf-book-title">{one.title}</span>

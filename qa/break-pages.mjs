@@ -520,7 +520,9 @@ async function partReader() {
       await h.locator('[data-reading-page]').locator('xpath=ancestor::section[1]').locator('[data-list-search]').first().click()
       await h.keyboard.press('Meta+a'); await type(String(title).split(/\s+/).slice(0, 2).join(' ')); await wait(700)
     }
-    await h.locator(`[data-reading-book=${q(src)}]`).first().click(); await waitFor(() => shown('[data-reading-panel]'), 4000)
+    // Pressed again, an open book's cover puts its panel away: pressed only while its panel is not up.
+    if (!(await shown(`[data-reading-panel=${q(src)}]`))) await h.locator(`[data-reading-book=${q(src)}]`).first().click()
+    await waitFor(() => shown('[data-reading-panel]'), 4000)
     await h.locator('[data-reading-read]').first().click()
     if (!(await waitFor(() => shown('.pdf-reader .pdf-page'), 15000))) return ['the book did not open again']
     const all = await highlights(src)

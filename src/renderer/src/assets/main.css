@@ -5512,13 +5512,13 @@ html[data-split-pin] [data-pin-coming] { visibility: visible; }
 /* Files carried in from Finder over a page that takes them (carry.tsx FinderDrop): the page behind the "Drop to add"
    frame softens out of focus, so the frame is the one thing to aim at. A filter on the page itself, not a backdrop blur,
    which breaks inside the pane's faded edges. Books keeps its list sharp: its collections take a drop too, and are aimed at. */
-[data-finder-drop] :is([data-page-scroll]:not(.reading-side), .reading-all > :not(.reading-filter), .reading-column > :not(.reading-all)) {
+[data-finder-drop] :is([data-page-scroll]:not(.reading-side), .reading-all > :not(.reading-filter), .reading-body > :not(.reading-all)) {
   transition: filter 160ms var(--mf-ease), opacity 160ms var(--mf-ease);
 }
-[data-finder-drop][data-carrying='page'] :is([data-page-scroll]:not(.reading-side), .reading-all > :not(.reading-filter), .reading-column > :not(.reading-all)) {
+[data-finder-drop][data-carrying='page'] :is([data-page-scroll]:not(.reading-side), .reading-all > :not(.reading-filter), .reading-body > :not(.reading-all)) {
   filter: blur(3px);
   opacity: 0.7;
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-finder-drop] :is([data-page-scroll], .reading-all > *, .reading-column > *) { transition: none; }
+  [data-finder-drop] :is([data-page-scroll], .reading-all > *, .reading-body > *) { transition: none; }
 }

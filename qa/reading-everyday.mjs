@@ -28,6 +28,8 @@ const shot = async (name) => SHOTS && h.screenshot({ path: join(SHOTS, `reading-
 const waitFor = async (test, ms = 10000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await test()) return true; await wait(150) } return false }
 const count = (selector) => h.locator(selector).count()
 const onPage = () => count('[data-reading-page]').then((n) => n > 0)
+// A cover pressed to show its details: pressed again it puts them away (19 Dec), so a book whose panel is already up is left as it is.
+const pickBook = async (src) => { if (!(await count(`[data-reading-panel="${src}"]`))) await h.locator(`[data-reading-book="${src}"]`).first().click() }
 
 try {
   await wait(1500)
@@ -109,6 +111,55 @@ try {
   check('Peter and Wendy, Snowdrop and Other Tales, the Arabian Nights and Little Nemo stand on the shelf with their real cover pictures', added.every((one) => one?.cover === 'image'), JSON.stringify(added.map((one) => one && { title: one.title, cover: one.cover })))
   check('every cover on the shelf is drawn: its picture, or for a book with none (Meditations) its title and author on a coloured cloth, never a white card', faces.length > 3 && meditations?.cover === 'made' && meditations.words.includes(meditations.by) && /Aurelius/.test(meditations.by) && blank.length === 0, JSON.stringify({ meditations, blank }))
   await wait(800)
+
+  // 1b. Opens a book's details, picks another, presses that one again, then opens one more and puts it away with Esc. The
+  // panel floats beside the page's column as Files' book panel did (the owner, 19 Dec: "it was not taking actual space
+  // used by the books"): the heading, its count and the first cover stay where they were through all of it, to 1px; the
+  // panel stands inside the window, and it glides in one way, never jumping back (it slid a slot open beside the covers,
+  // narrowing their column, recounting them each frame and cutting the panel mid-slide: "glitchy").
+  {
+    const where = () => h.evaluate(() => {
+      const box = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round) }
+      return { heading: box(document.querySelector('[data-reading-page] .reading-heading')), count: box(document.querySelector('[data-reading-page] [data-reading-count]')), card: box(document.querySelector('[data-reading-grid] [data-reading-book]')) }
+    })
+    const same = (a, b) => ['heading', 'count', 'card'].every((k) => a[k] && b[k] && a[k].every((v, i) => Math.abs(v - b[k][i]) <= 1))
+    const srcs = await h.evaluate(() => [...document.querySelectorAll('[data-reading-grid] [data-reading-book]')].slice(0, 2).map((one) => one.getAttribute('data-reading-book')))
+    const before = await where()
+    // The panel's left edge, read every 50 ms from the press for 12 frames: it only ever moves one way as it glides in.
+    await h.evaluate(() => {
+      window.__panelFrames = []
+      let left = 12
+      const step = () => { const one = document.querySelector('.reading-panel-slot'); window.__panelFrames.push(one ? one.getBoundingClientRect().left : null); if (--left > 0) setTimeout(step, 50) }
+      setTimeout(step, 0)
+    })
+    await h.locator(`[data-reading-grid] [data-reading-book="${srcs[0]}"]`).click()
+    const opened = await waitFor(() => count(`[data-reading-panel="${srcs[0]}"]`).then((n) => n === 1), 4000)
+    await wait(700)
+    const open = await where()
+    const glide = (await h.evaluate(() => window.__panelFrames)).filter((one) => one !== null)
+    const oneWay = glide.length >= 2 && glide.every((one, i) => i === 0 || one <= glide[i - 1] + 0.5)
+    const panel = await h.evaluate(() => { const r = document.querySelector('.reading-panel-slot')?.getBoundingClientRect(); return r ? { left: Math.round(r.left), top: Math.round(r.top), right: Math.round(r.right), bottom: Math.round(r.bottom), width: innerWidth, height: innerHeight } : null })
+    const inside = !!panel && panel.left >= 0 && panel.top >= 0 && panel.right <= panel.width + 1 && panel.bottom <= panel.height + 1
+    await h.locator(`[data-reading-grid] [data-reading-book="${srcs[1]}"]`).click()
+    const swappedTo = await waitFor(() => h.evaluate((src) => document.querySelectorAll('[data-reading-panel]').length === 1 && !!document.querySelector(`[data-reading-panel="${CSS.escape(src)}"]`), srcs[1]), 4000)
+    await wait(700)
+    const swapped = await where()
+    await h.locator(`[data-reading-grid] [data-reading-book="${srcs[1]}"]`).click()
+    const shut = await waitFor(() => count('[data-reading-panel]').then((n) => n === 0), 4000)
+    await wait(300)
+    const closed = await where()
+    await h.locator(`[data-reading-grid] [data-reading-book="${srcs[0]}"]`).click()
+    await waitFor(() => count(`[data-reading-panel="${srcs[0]}"]`).then((n) => n === 1), 4000)
+    await wait(500)
+    await h.keyboard.press('Escape')
+    const escaped = await waitFor(() => count('[data-reading-panel]').then((n) => n === 0), 4000)
+    const after = await where()
+    await shot('panel-beside')
+    check('a book’s details open, swap to another book and close (its cover pressed again, then Esc) without moving the heading, its count or the first cover by more than 1px',
+      opened && swappedTo && shut && escaped && same(before, open) && same(before, swapped) && same(before, closed) && same(before, after),
+      JSON.stringify({ opened, swappedTo, shut, escaped, before, open, swapped, closed, after }))
+    check('the details panel stands inside the window and glides in one way, with no jump back', inside && oneWay, JSON.stringify({ panel, glide: glide.map(Math.round) }))
+  }
 
   // 2. Finds a book by typing part of its name in the page's search: the page goes to All, and only it is left.
   // The field is folded to its magnifier in the line above the page: a person clicks the magnifier, and types.
@@ -441,7 +492,7 @@ try {
   // about him, Moby-Dick there; ⌘[ goes back to Books where they were. Then "Finished": the year's spread counts the books
   // finished this year, a month for each, and holds that many covers, none in a month still to come (step 5 of
   // docs/product/reader-plan.md).
-  await h.locator(`[data-reading-book="${moby}"]`).click()
+  await pickBook(moby)
   await waitFor(() => count(`[data-reading-panel="${moby}"]`).then((n) => n === 1))
   const by = h.locator(`[data-reading-panel="${moby}"] [data-reading-author]`).first()
   const author = (await by.getAttribute('data-reading-author').catch(() => null)) ?? ''
@@ -512,7 +563,7 @@ try {
     await h.mouse.move(5, 5); await wait(400)
     check('a cover on the Books page rested on and slid across turns its pages in place, and is a cover again once left', before === null && !!middle && !!far && far !== middle && (await said()) === null, JSON.stringify({ before, middle, far, after: await said() }))
   }
-  await h.locator(`[data-reading-book="${pdf}"]`).click()
+  await pickBook(pdf)
   await waitFor(() => count(`[data-reading-panel="${pdf}"]`).then((n) => n === 1))
   await wait(500)
   // Its panel: the cover fills the panel's width (the owner, 14 Dec: "whly doesnt it fill the width"), and the page strip
@@ -758,6 +809,63 @@ try {
   // Stacked, the filter list over the covers, as in the owner's half: else this proves nothing.
   const stacked = await h.evaluate(() => { const all = document.querySelectorAll('[data-split-area] [data-pane]'); const books = all[all.length - 1]?.querySelector('[data-reading-all]'); return !!books && getComputedStyle(books).flexDirection === 'column' })
   check('Books in one half of a split, left and come back to: no frame draws a cover across the whole side, the first frame is the shelf', split && stacked && frames.length > 5 && blown.length === 0, JSON.stringify({ split, stacked, frames: frames.length, blown: blown.slice(0, 3), last: frames.at(-1) }))
+
+  // Last, since it empties the shelf: bins every book from its right-click, and the last one from its own details' “…”.
+  // The page turns into its example shelf in one change (the owner, 19 Dec: "the page is also glitchy when you delete the
+  // last book and it goes back to place holders"): read every 50 ms, no frame is without covers (the last real one fading
+  // as the examples fade in), the heading never moves while it is there, the panel goes, and the examples end up shown.
+  {
+    const page = () => h.locator('[data-reading-page]').last()
+    await goTo('Books')
+    await waitFor(() => page().locator('[data-reading-grid] [data-reading-book]').count().then((n) => n > 0), 6000)
+    if (await page().locator('[data-reading-filter="all"]').count()) await page().locator('[data-reading-filter="all"]').first().click()
+    await wait(500)
+    // The shelf draws only the lines in view, so the first cover drawn is binned each time, until one book is left.
+    const total = () => page().locator('[data-reading-filter="all"]').first().textContent().then((t) => Number(/([\d,]+)\s*$/.exec(t ?? '')?.[1]?.replace(/,/g, '') ?? NaN)).catch(() => NaN)
+    const held = []
+    const binRow = () => h.locator('[role="menu"] [role="menuitem"]').filter({ hasText: /^Move to the Bin/ }).first()
+    for (let turn = 0; turn < 40 && (await total()) > 1; turn++) {
+      const src = (await page().locator('[data-reading-grid] [data-reading-book]').evaluateAll((list) => list.map((one) => one.getAttribute('data-reading-book')))).find((one) => !held.includes(one))
+      if (!src) break
+      const was = await total()
+      await page().locator(`[data-reading-grid] [data-reading-book="${src}"]`).first().click({ button: 'right' })
+      await wait(300)
+      if (await binRow().isEnabled().catch(() => false)) (await binRow().click(), await waitFor(() => total().then((n) => n < was), 4000))
+      else (held.push(src), await h.keyboard.press('Escape'))
+      await wait(300)
+    }
+    const left = await total()
+    const lastSrc = await page().locator('[data-reading-grid] [data-reading-book]').first().getAttribute('data-reading-book').catch(() => null)
+    if (!(await count(`[data-reading-panel="${lastSrc}"]`))) await page().locator(`[data-reading-book="${lastSrc}"]`).first().click()
+    await waitFor(() => count(`[data-reading-panel="${lastSrc}"]`).then((n) => n === 1), 4000)
+    await wait(600)
+    const headingAt = await h.evaluate(() => { const all = document.querySelectorAll('[data-reading-page]'); const r = all[all.length - 1]?.querySelector('.reading-heading')?.getBoundingClientRect(); return r ? [Math.round(r.left), Math.round(r.top)] : null })
+    await h.evaluate(() => {
+      window.__emptyFrames = []
+      let left = 40
+      const step = () => {
+        const all = document.querySelectorAll('[data-reading-page]'); const root = all[all.length - 1]
+        const heading = root?.querySelector('.reading-heading')?.getBoundingClientRect()
+        window.__emptyFrames.push({ covers: root ? [...root.querySelectorAll('[data-reading-book]')].filter((one) => one.getBoundingClientRect().width > 0).length : 0, heading: heading ? [Math.round(heading.left), Math.round(heading.top)] : null, panel: !!root?.querySelector('[data-reading-panel]'), example: !!root?.querySelector('[data-example] [data-reading-book]') })
+        if (--left > 0) setTimeout(step, 50)
+      }
+      setTimeout(step, 0)
+    })
+    await page().locator('[data-reading-panel] [data-reading-more]').first().click()
+    await wait(300)
+    const lastBinnable = await binRow().isEnabled().catch(() => false)
+    if (lastBinnable) await binRow().click()
+    else await h.keyboard.press('Escape')
+    await wait(2300)
+    const frames = await h.evaluate(() => window.__emptyFrames)
+    const blank = frames.filter((one) => one.covers === 0)
+    const moved = frames.filter((one) => one.heading && headingAt && (Math.abs(one.heading[0] - headingAt[0]) > 1 || Math.abs(one.heading[1] - headingAt[1]) > 1))
+    const end = frames.at(-1)
+    await shot('emptied')
+    check('the last book binned from its details turns Books into its example shelf in one change: no blank frame, the heading never moves, the panel goes, the examples are shown',
+      held.length === 0 && left === 1 && lastBinnable && frames.length > 10 && blank.length === 0 && moved.length === 0 && !!end && !end.panel && end.example,
+      JSON.stringify({ held, left, lastBinnable, frames: frames.length, blank: blank.length, moved: moved.slice(0, 3), headingAt, end }))
+  }
 } catch (error) {
   check('the journey ran to its end', false, String(error?.message ?? error).slice(0, 300))
 } finally {
