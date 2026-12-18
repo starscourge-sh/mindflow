@@ -85,6 +85,10 @@ import { rubberBand } from './lib/rubber-band'
 // reader restored as the front tab after a restart asked the browser's host, which has no `fetchArticle`, and sat on
 // "Reading the page…" for good with nothing asked of main (20 Nov 2026). A PDF from the web (`fetchPdf`) the same.
 setHost(window.api)
+// Under a test run, an error carries its whole stack: React's update-depth error (#185) is thrown by whatever asked
+// for the last update, far from the loop that used the rest up, and ten lines stopped at the editor's own event,
+// before the line that sent it (folders+owner, 18 Dec). Set here, in the page itself, before anything can throw.
+if (window.api?.testRun) Error.stackTraceLimit = 80
 // Before the first paint, and before anything renders: the page wears a theme
 // whether or not an editor is on screen.
 applyTheme(currentTheme())

@@ -426,6 +426,15 @@ function FolderFront({ folder, part, onLeave }: { folder: Folder; /** The cover 
     const was = folder.front
     void folders.set(folder.id, { front: words }).then(() => quietly(() => void folders.set(folder.id, { front: was })))
   }
+  // Left once, however it is left: Esc blurs the words, and that blur is a way out too. Both ran the leaving, so an
+  // empty field told its page twice that it was gone while the note under it was still handling the key. Written in
+  // again (a field with words stays), it can be left again.
+  const left = useRef(false)
+  const leave = (): void => {
+    if (left.current) return
+    left.current = true
+    save(true)
+  }
   // Kept as it is left: the words leaving the field, or the page left with them in it.
   const saveRef = useRef(save)
   saveRef.current = save
@@ -447,10 +456,19 @@ function FolderFront({ folder, part, onLeave }: { folder: Folder; /** The cover 
         </div>
       )}
       {part === 'words' && (
-        <div data-folder-words="" data-vim-esc-out="" onBlur={(event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && save(true)}
-          // Esc leaves the words (after Vim's own Esc to Normal): out of the field, and gone if empty. Left here, not by
-          // the blur it brings: a window without the keys hears no blur, and the empty field stayed open (owner setup).
-          onKeyDownCapture={(event) => event.key === 'Escape' && (event.currentTarget.querySelector<HTMLElement>('[contenteditable]')?.getAttribute('data-vim-mode') ?? 'normal') === 'normal' && (save(true), event.currentTarget.querySelector<HTMLElement>('[contenteditable]')?.blur())} style={{ '--mf-padding': '0.25rem 0' } as React.CSSProperties}>
+        <div data-folder-words="" data-vim-esc-out="" onFocus={() => void (left.current = false)} onBlur={(event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && leave()}
+          // Esc leaves the words (after Vim's own Esc to Normal): out of the field, and gone if empty. The blur leaves them
+          // where the window has the keys; where it has not, no blur is heard (owner setup), so Esc leaves them itself.
+          // One leaving either way (`leave`), and the key is the field's alone: the note's own Esc went on to step out of
+          // an editor already let go of, as it was taken off the page.
+          onKeyDownCapture={(event) => {
+            const words = event.currentTarget.querySelector<HTMLElement>('[contenteditable]')
+            if (event.key !== 'Escape' || (words?.getAttribute('data-vim-mode') ?? 'normal') !== 'normal') return
+            event.preventDefault()
+            event.stopPropagation()
+            words?.blur()
+            leave()
+          }} style={{ '--mf-padding': '0.25rem 0' } as React.CSSProperties}>
           <HaligtreeEditor kind="field" defaultContent={doc ?? ''} toolbar={false} autofocus={doc ? false : 'end'} placeholder="A few words about this folder, and links to keep with it"
             // Asked for by "Add words": the caret in it at once, as a new page's is (once ready, StrictMode's second editor too).
             onGone={(gone) => void (editor.current === gone && (editor.current = null))}

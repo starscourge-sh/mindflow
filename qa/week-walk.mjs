@@ -1212,10 +1212,12 @@ try {
     const picked = await barShown()
     await h.keyboard.press('Shift+ArrowLeft'); await h.keyboard.press('Meta+k'); await wait(600)
     await h.keyboard.type("Week's page"); await wait(1500)
-    // ⌘K is there to use, not only in the page: seen, and its row for what was typed offered (writing mode is on by now).
+    // ⌘K is there to use, not only in the page: seen whole (writing mode's fade once took it to nothing in 900 ms, 18 Dec,
+    // main.css data-day-writing), and holding what was typed. Writing mode is on by now: it is the case that faded it.
+    // (Its "Go to Week's page" row is offered before a key is typed, so the row alone proves nothing.)
     const kSeen = () => h.evaluate(() => [...document.querySelectorAll('div[aria-label="Search"]')].filter((one) => one.checkVisibility({ opacityProperty: true, visibilityProperty: true })).length)
-    const overK = { picked, search: await kSeen(), row: await h.locator('div[aria-label="Search"] button', { hasText: "Week's page" }).first().isVisible().catch(() => false), writing: await h.evaluate(() => document.documentElement.hasAttribute('data-writer-shown')), bar: await barShown() }
-    check('Journal › Day: words picked, then ⌘K: the words\' bar goes as ⌘K opens, never left over its preview', overK.picked && overK.search > 0 && overK.row && !overK.bar, JSON.stringify(overK))
+    const overK = { picked, search: await kSeen(), typed: await h.evaluate(() => document.querySelector('div[aria-label="Search"] input')?.value ?? null), writing: await h.evaluate(() => document.documentElement.hasAttribute('data-day-writing')), bar: await barShown() }
+    check('Journal › Day: words picked, then ⌘K: the words\' bar goes as ⌘K opens, never left over its preview', overK.picked && overK.writing && overK.search > 0 && overK.typed === "Week's page" && !overK.bar, JSON.stringify(overK))
     await h.keyboard.press('Escape'); await wait(400)
     await dayBox.click({ position: { x: 20, y: 20 } }).catch(() => {})
     for (let i = 0; i < 6; i++) await h.keyboard.press('Meta+a')
@@ -1379,11 +1381,25 @@ try {
     // Wheeled to its end, as a person reads to the last line: no words of the note are under “New” or “Top” (18 Dec sheets,
     // week-walk-23: the engraving's caption under “New”). The room after the last line is the corner's whole stack
     // (main.css --mf-corner-room), New's alone left the line's foot under “Top” wherever Top stood over New.
+    // Wheeled again while the end has moved on, as a person does (at most four pushes): the note's offer ("Tag it
+    // #quest?", note-offers.tsx) is asked for 900 ms after the note opens and comes with Hal AI's pick, and its room
+    // glides open under the last line (main.css mf-offer-in) after the first push has already reached the end. The
+    // 18 Dec run read the note short of its new end, the offer caught mid-fade in the frame taken then.
     const noteBox = await h.locator('[data-page]').first().boundingBox()
+    const wheeledToEnd = () => h.evaluate(() => {
+      const words = [...document.querySelectorAll('[data-page] .ProseMirror')].sort((a, b) => b.getBoundingClientRect().height - a.getBoundingClientRect().height)[0]
+      let box = words?.parentElement
+      while (box && !(box.scrollHeight > box.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement
+      return !!box && box.scrollHeight - box.clientHeight - box.scrollTop <= 2
+    })
+    let pushes = 0
     if (noteBox) {
       await h.mouse.move(noteBox.x + noteBox.width / 2, noteBox.y + noteBox.height / 2)
-      for (let i = 0; i < 12; i++) { await h.mouse.wheel(0, 1500); await wait(80) }
-      await wait(1500)
+      while (pushes < 4 && (pushes === 0 || !(await wheeledToEnd()))) {
+        pushes++
+        for (let i = 0; i < 12; i++) { await h.mouse.wheel(0, 1500); await wait(80) }
+        await wait(1500)
+      }
     }
     const endClear = await h.evaluate(() => {
       const shown = (el) => el && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && el.getBoundingClientRect().width > 0
@@ -1407,10 +1423,10 @@ try {
           if (line.bottom > top.top + 2 && line.top < fab.bottom - 2) hits.push(node.textContent.trim().slice(0, 40))
         }
       }
-      return { atEnd: !!box && box.scrollHeight - box.clientHeight - box.scrollTop <= 2, scrolled: box ? Math.round(box.scrollTop) : -1,
+      return { atEnd: !!box && box.scrollHeight - box.clientHeight - box.scrollTop <= 2, scrolled: box ? Math.round(box.scrollTop) : -1, left: box ? Math.round(box.scrollHeight - box.clientHeight - box.scrollTop) : -1,
         fresh: fab && [Math.round(fab.top), Math.round(fab.bottom)], topSlot: top && Math.round(top.top), lastUnder: Number.isFinite(last) ? Math.round(last) : null, hits }
     })
-    check('a note wheeled to its end: its last words stand clear of “New”, and of “Top” where it stands over New', endClear.atEnd && !!endClear.fresh && endClear.hits.length === 0, JSON.stringify(endClear))
+    check('a note wheeled to its end: its last words stand clear of “New”, and of “Top” where it stands over New', endClear.atEnd && !!endClear.fresh && endClear.hits.length === 0, JSON.stringify({ pushes, ...endClear }))
     // ⌥⌘Y: everything opened lately is the Recent page, the one list of it (no panel of its own beside the page).
     await h.keyboard.press('Meta+Alt+y'); await wait(1200)
     const listed = await h.locator('[data-recent-page] button[data-row]').count()

@@ -372,6 +372,23 @@ const watchTurns = () => h.evaluate(() => {
   requestAnimationFrame(tick)
 })
 const turnsSeen = () => h.evaluate(() => window.__wrapTurns ?? null)
+// The card drawing in from the whole window to its place (the owner, 18 Dec: "the animation where this goes from full
+// screen to small window seems to drops frames"): the time between painted frames while its scale moves, read from the
+// card's own transform on every frame, from its first step until it rests. At most 20 s of frames.
+const shrinkFrames = () => h.evaluate(() => new Promise((done) => {
+  const gaps = []
+  let was = null, last = 0, n = 0
+  const tick = (now) => {
+    const card = document.querySelector('[data-wrap-slider]')
+    const scale = card ? new DOMMatrixReadOnly(getComputedStyle(card).transform).a : null
+    if (scale !== null && was !== null && Math.abs(scale - was) > 1e-4) gaps.push(now - last)
+    if ((gaps.length && scale !== null && scale <= 1.0005) || n++ > 1200) return done({ frames: gaps.length, longest: Math.round(Math.max(0, ...gaps)), over20: gaps.filter((gap) => gap > 20).length })
+    was = scale
+    last = now
+    requestAnimationFrame(tick)
+  }
+  requestAnimationFrame(tick)
+}))
 // The film's counts as they stand over the light before the first page (the owner, 16 Dec, of three lines each centred
 // by itself, the numeral and its words on one baseline: "justifification looks cheap"): every line of words in them,
 // by where its ink starts. Read off the words themselves, whatever they are set in.
@@ -747,6 +764,10 @@ try {
       check(`${period}: clicked through the arrival, the cover's printed thing and its contents are on the page within 1.5 s (the film wound, its hole by the middle frame)`, early.thing >= 0.95 && (early.rows === null || early.rows >= 0.95) && (early.hole === null || early.hole >= 30), JSON.stringify(early))
       await h.keyboard.press('Escape'); await wait(1500)
     }
+    // The full arrival watched at the owner's window (1890 by 1050) on the standing light run: its draw-in dropped frames
+    // there and not at 1300 (18 Dec, 34 ms gaps and 27 of 92 frames over 20 ms before the fix, none at 1300).
+    const wide = period === ONLY[0] && WIDTH === 1300
+    if (wide) (await s.size(1890, 1050), await wait(800))
     const jumpsOpen = await openFrom(period)
     await h.waitForSelector('[data-wrap-card]', { timeout: 15000 })
     // The full arrival, every 50 ms of painted frames for its first part, then pictures at its moments.
@@ -754,6 +775,7 @@ try {
     console.log(`${period} open jumps:`, JSON.stringify(opened.slice(0, 8)))
     // The arrival is watched whole on the first digest only (it is the same on each), or on all when pictures are kept.
     if (SHOTS || period === ONLY[0]) {
+      const shrink = period === ONLY[0] ? shrinkFrames() : null
       const opening = Date.now() - 1500
       for (const t of [3000, 6000, 8000, 8500, 9500, 11000, 13000, 16000]) {
         await wait(Math.max(0, t - (Date.now() - opening)))
@@ -762,8 +784,12 @@ try {
         // card's own corners, the issue line ran off the top of a wide window (the owner, 14 Dec, at 1890 by 1050).
         if (t === 8000) {
           const cover = await h.evaluate(() => [...document.querySelectorAll('[data-wrap-prelude] p, [data-wrap-prelude] h2')].map((one) => { const r = one.getBoundingClientRect(); return { words: one.textContent.trim().slice(0, 30), inside: r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth, top: Math.round(r.top) } }))
-          check(`${period}: the opening cover's words all stand inside the window (${WIDTH} wide)`, cover.length >= 3 && cover.every((one) => one.inside), JSON.stringify(cover))
+          check(`${period}: the opening cover's words all stand inside the window (${wide ? 1890 : WIDTH} wide)`, cover.length >= 3 && cover.every((one) => one.inside), JSON.stringify(cover))
         }
+      }
+      if (shrink) {
+        const drawn = await shrink
+        check(`${period}: the card draws in from the whole window to its place on every frame, none held 34 ms or more, at most 3 over 20 ms (${wide ? 1890 : WIDTH} wide)`, drawn.frames >= 20 && drawn.longest < 34 && drawn.over20 <= 3, JSON.stringify(drawn))
       }
       // The counts at rest: their last line (the promise) written out to its end, before they go back into the light.
       // Waited for by what is on the page (the line's writing mask run to its end), at most 22 looks 100 ms apart; then
@@ -778,12 +804,13 @@ try {
       }
       const counts = await countsRead()
       if (SHOTS) await h.screenshot({ path: join(SHOTS, `${period}-counts-${LOOK}-${WIDTH}.png`), timeout: 10000 }).catch((error) => console.log(`counts picture not taken: ${error.message.split('\n')[0]}`))
-      countsCheck(`${period} (${WIDTH} wide)`, counts)
+      countsCheck(`${period} (${wide ? 1890 : WIDTH} wide)`, counts)
       // The page comes up at 17 s: framed every 50 ms through it.
       const upJumps = paintedFrames(h, 120, '[data-wrap-story]')
       void frames(`${period}-pageup`, 2500)
       console.log(`${period} page-up jumps:`, JSON.stringify(jumpsIn(await upJumps).slice(0, 8)))
     }
+    if (wide) (await s.size(WIDTH, 860), await wait(800))
     await pastArrival(h)
     await wait(1500)
     // Held, so nothing turns by itself under the walk.
