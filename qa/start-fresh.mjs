@@ -163,7 +163,7 @@ try {
     await check('no day wears a picture only archived notes held', pictured.length === 0, `${bare.length} such days; pictured: ${pictured.join(', ')}`)
     // Week, the Inbox's notes shown at their minute (⋯ › “What waits in the Inbox, when it was caught”), at the week of the
     // latest note put away: none of the archived ones is there.
-    const away = rows("select c.id, c.captured_at as at from captures c join fresh_away f on f.kind = 'capture' and f.id = c.id where f.back_at is null and c.archived_at is not null and c.status = 'open' order by c.captured_at desc")
+    const away = rows("select c.id, c.captured_at as at from captures c join fresh_away f on f.kind = 'capture' and f.id = c.id where f.back_at is null and c.archived_at is not null and c.status != 'discarded' order by c.captured_at desc")
     const monday = (key) => { const d = new Date(`${key}T12:00:00`); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d }
     await press('t'); await press('w'); await wait(400)
     await h.click('[data-day-show]'); await wait(400)
