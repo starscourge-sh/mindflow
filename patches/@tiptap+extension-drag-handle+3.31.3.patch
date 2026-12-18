@@ -1,43 +1,101 @@
 diff --git a/node_modules/@tiptap/extension-drag-handle/dist/index.js b/node_modules/@tiptap/extension-drag-handle/dist/index.js
-index 48ce5ba..bbb3ca7 100644
 --- a/node_modules/@tiptap/extension-drag-handle/dist/index.js
 +++ b/node_modules/@tiptap/extension-drag-handle/dist/index.js
-@@ -198,7 +198,7 @@ function hasAncestorOfType($pos, depth, allowedTypes) {
- * @param options - The normalized nested options
- * @returns The best drag target, or null if none found
- */
--function findBestDragTarget(view, coords, options) {
-+function findBestDragTarget(view, coords, options, deep = false) {
- 	if (!Number.isFinite(coords.x) || !Number.isFinite(coords.y)) return null;
- 	const posInfo = view.posAtCoords({
- 		left: coords.x,
-@@ -206,7 +206,19 @@ function findBestDragTarget(view, coords, options) {
- 	});
+@@ -207,6 +207,88 @@
  	if (!posInfo) return null;
  	const { doc } = view.state;
--	const $pos = doc.resolve(posInfo.pos);
-+	let $pos = doc.resolve(posInfo.pos);
-+	// Haligtree: a pointer between two blocks of a list (a line's top pixels) resolves to the gap between its items, where
-+	// no block is found (the list itself is never one) and the grip stayed by the line above. Asked again from inside the
-+	// nearer of the two by height. Only when nothing was found: a gap that is a block's own (a row of columns) keeps it.
-+	for (let step = 0; deep && step < 8 && !$pos.parent.isTextblock; step++) {
-+		const after = $pos.nodeAfter, before = $pos.nodeBefore;
-+		if (after && after.isAtom) break;
-+		const box = (node, at) => node && node.isBlock && !node.isAtom ? view.nodeDOM(at)?.getBoundingClientRect?.() ?? null : null;
-+		const a = box(after, $pos.pos), b = box(before, $pos.pos - (before ? before.nodeSize : 0));
-+		const far = (r) => !r ? Infinity : coords.y < r.top ? r.top - coords.y : coords.y > r.bottom ? coords.y - r.bottom : 0;
-+		if (!a && !b) break;
-+		$pos = doc.resolve(far(a) <= far(b) ? $pos.pos + 1 : $pos.pos - 1);
+ 	const $pos = doc.resolve(posInfo.pos);
++	// Haligtree: the grip belongs to the block whose row the pointer is on. The place the editor reads at the pointer
++	// is trusted only inside a line's words, and only for a block level with the pointer: over a picture, a formula, a
++	// margin note or the gutter it is the browser's nearest caret, which can be blocks away (a table, a nested list), and
++	// between two blocks it is a gap. There the block is found by height instead, top to bottom (blockAtHeight).
++	const first = bestDragTargetAt(view, $pos, coords, options);
++	if (first && $pos.parent.isTextblock && holdsHeight(first.dom, coords)) return first;
++	const found = blockAtHeight(view, coords);
++	const kept = first && holdsHeight(first.dom, coords) ? first : null;
++	if (!found) return kept;
++	return bestDragTargetAt(view, doc.resolve(found.node.isAtom ? found.pos : found.pos + 1), coords, options) || kept;
++}
++/** Haligtree: the element's box holds the pointer's height. */
++function holdsHeight(dom, coords) {
++	const r = dom && dom.getBoundingClientRect ? dom.getBoundingClientRect() : null;
++	return !!r && (r.width > 0 || r.height > 0) && coords.y >= r.top && coords.y <= r.bottom;
++}
++/**
++* Haligtree: the child of `node` (its content starting at `start`) whose box holds the pointer's height, found by
++* halving (a note's blocks stand top to bottom), or null. Children side by side (columns, a row's cells) are told
++* apart by the pointer's x; between them (the gap between two columns) none is, and the row keeps it.
++*/
++function childAtHeight(view, node, start, coords) {
++	const count = node.childCount;
++	if (!count) return null;
++	const at = [];
++	for (let i = 0, pos = start; i < count; pos += node.child(i).nodeSize, i++) at.push(pos);
++	const box = (i) => {
++		if (!node.child(i).isBlock) return null;
++		const dom = view.nodeDOM(at[i]);
++		const r = dom && dom.getBoundingClientRect ? dom.getBoundingClientRect() : null;
++		return r && (r.width > 0 || r.height > 0) ? r : null;
++	};
++	const holds = (r) => !!r && coords.y >= r.top && coords.y <= r.bottom;
++	let hit = -1;
++	for (let lo = 0, hi = count - 1; lo <= hi;) {
++		const mid = lo + hi >> 1;
++		const r = box(mid);
++		// A child with no box (a folded toggle's hidden lines) breaks the halving: looked through one by one.
++		if (!r) {
++			hit = -1;
++			for (let i = 0; i < count && hit < 0; i++) if (holds(box(i))) hit = i;
++			break;
++		}
++		if (coords.y < r.top) hi = mid - 1;
++		else if (coords.y > r.bottom) lo = mid + 1;
++		else {
++			hit = mid;
++			break;
++		}
 +	}
++	if (hit < 0) return null;
++	let from = hit, to = hit;
++	while (from > 0 && holds(box(from - 1))) from--;
++	while (to < count - 1 && holds(box(to + 1))) to++;
++	let pick = hit;
++	if (from !== to) {
++		const across = (r) => coords.x >= r.left && coords.x <= r.right;
++		pick = -1;
++		if (across(box(hit))) pick = hit;
++		for (let i = from; i <= to && pick < 0; i++) if (across(box(i))) pick = i;
++		if (pick < 0) return null;
++	}
++	return {
++		node: node.child(pick),
++		pos: at[pick]
++	};
++}
++/** Haligtree: the innermost block whose box holds the pointer's height, stepping in from the note's top level. */
++function blockAtHeight(view, coords) {
++	let found = null;
++	for (let node = view.state.doc, start = 0, step = 0; step < 16; step++) {
++		const hit = childAtHeight(view, node, start, coords);
++		if (!hit) break;
++		found = hit;
++		if (hit.node.isAtom || hit.node.isTextblock) break;
++		node = hit.node;
++		start = hit.pos + 1;
++	}
++	return found;
++}
++/** The best drag target among the blocks around `$pos` (the library's own scoring), or null. */
++function bestDragTargetAt(view, $pos, coords, options) {
  	const rules = [];
  	if (options.defaultRules) rules.push(...defaultRules);
  	rules.push(...options.rules);
-@@ -272,7 +284,7 @@ function findBestDragTarget(view, coords, options) {
- 			}
- 		}
- 	}
--	if (candidates.length === 0) return null;
-+	if (candidates.length === 0) return deep || $pos.parent.isTextblock ? null : findBestDragTarget(view, coords, options, true);
- 	candidates.sort((a, b) => {
- 		if (b.score !== a.score) return b.score - a.score;
- 		return b.depth - a.depth;
+@@ -241,7 +323,7 @@
+ 	}).filter((candidate) => candidate !== null);
+ 	const nodeAfter = $pos.nodeAfter;
+ 	if (nodeAfter && nodeAfter.isAtom && !nodeAfter.isInline) {
+-		const nodePos = posInfo.pos;
++		const nodePos = $pos.pos;
+ 		const depth = $pos.depth + 1;
+ 		const parent = $pos.parent;
+ 		const index = $pos.index();
