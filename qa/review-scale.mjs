@@ -233,7 +233,23 @@ const { h, go, send } = c
  * Home is in the page from the first frame but out of sight until every one of its reads is in (page-swap.tsx). Here
  * the wait is how long it really took, up to 15 s, read on every frame.
  */
+/**
+ * The pages that waited out their limit (1.5 s, lib/reads-in.tsx) and what each still waited on, since the last look,
+ * and the parts that let their page go last: what a slow page held for, by name.
+ */
+let heldSince = 0
+const heldPages = async (what) => {
+  const { held, last, now } = await inPage((since) => ({
+    held: (window.haligtreeHeld ?? []).filter((one) => one.at >= since),
+    last: (window.haligtreeLetGo ?? []).filter((one) => one.at >= since).slice(-4),
+    now: Math.round(performance.now())
+  }), heldSince)
+  heldSince = now
+  for (const one of held) console.log(`  (${what}: a page waited out its limit: ${one.page.slice(0, 120)}${one.self ? ', on its own reads' : ''}; still waiting on ${one.waiting.map((part) => part.slice(0, 100)).join(' | ') || 'nothing'})`)
+  for (const one of last) console.log(`  (${what}: let go at ${one.at} ms by ${one.part.slice(0, 140)})`)
+}
 const toHome = async (step) => {
+  heldSince = await inPage(() => Math.round(performance.now()))
   // What main had in hand while Home was waited for (an ask on the reading thread, a file, a job), sampled every 50 ms.
   await c.electron.evaluate(() => {
     const held = (globalThis.__held = new Map())
@@ -246,6 +262,7 @@ const toHome = async (step) => {
   const ms = await until(() => send('view', 'home'), () => [...document.querySelectorAll('[data-page="home"]')].some((one) => one.checkVisibility({ visibilityProperty: true })), 15000)
   const held = await c.electron.evaluate(() => (clearInterval(globalThis.__holding), [...globalThis.__held].filter(([, s]) => s >= 0.3).sort((a, b) => b[1] - a[1])))
   for (const [name, seconds] of held) console.log(`  (while Home was waited for, ${step}: ${name} in hand ${seconds} s)`)
+  await heldPages(`Home, ${step}`)
   TIMES(`Home on show, ${step}`, ms, 1000)
   await wait(400)
   return ms
@@ -452,10 +469,12 @@ try {
     const afterImport = await c.electron.evaluate(() => Date.now())
     await toHome('after the import')
     await meter()
+    heldSince = await inPage(() => Math.round(performance.now()))
     const side = h.locator('aside').locator('button, [role="button"], a, [data-row]', { hasText: /^Review/ }).first()
     const fromSide = await until(async () => { if (await side.count()) await side.click(); else await go('review') },
       (() => !!document.querySelector('[data-deck-list] [data-deck-row]')?.checkVisibility({ visibilityProperty: true })), 15000)
     const opening = await meterStop()
+    await heldPages('Review from the sidebar')
     TIMES('Review from the sidebar to its decks drawn', fromSide, 1000)
     TIMES('Review opening: longest frame gap', opening.max, 200)
     // What held main while Home and then Review were waited for: each read they ask goes through it.
@@ -803,6 +822,8 @@ try {
       globalThis.__gcWatch?.disconnect()
       globalThis.__gcWatch = new PerformanceObserver((list) => { for (const one of list.getEntries()) if (one.duration >= 100) globalThis.__gcs.push(Math.round(one.duration)) })
       globalThis.__gcWatch.observe({ entryTypes: ['gc'] })
+      // Read once so the event loop's delay counts from here.
+      globalThis.mainStalls?.()
       return Date.now()
     })
     let answered = 0
@@ -867,10 +888,16 @@ try {
       answered === n && turnPainted.every((one) => one >= 0 && one < 150) && nextPainted.every((one) => one >= 0 && one < 150), JSON.stringify({ answered, turns: turnPainted, nexts: nextPainted }))
     // A key comes through main: main busy holds every press, so a person feels it however fast the window is.
     const late = [...turnWhere, ...nextIn].map((one) => one.key)
-    const stalls = (await c.electron.evaluate((since) => globalThis.mainStalls?.().slow.filter((one) => one.at >= since && one.ms >= 200) ?? [], stallsBefore))
+    // Main's event loop: how late it ran at worst over the session, whatever held it (a job with no name, native work
+    // of the window's own thread shows here only as a key late with the loop on time).
+    const { stalls, loop } = await c.electron.evaluate((since) => {
+      const now = globalThis.mainStalls?.()
+      return { stalls: now?.slow.filter((one) => one.at >= since && one.ms >= 200) ?? [], loop: now?.delay ?? null }
+    }, stallsBefore)
+    if (loop) console.log(`  (main's event loop over the session: ran late by ${loop.worst} ms at worst, ${loop.mean} ms on average, 99 in 100 under ${loop.most} ms)`)
     for (const one of stalls) console.log(`  (main held its thread ${one.ms} ms: ${one.name})`)
     const gcs = await c.electron.evaluate(() => (globalThis.__gcWatch?.disconnect(), globalThis.__gcs ?? []))
-    if (gcs.length) console.log(`  (main paused to collect garbage ${gcs.length} times for 100 ms or more: ${gcs.join(', ')} ms)`)
+    console.log(gcs.length ? `  (main paused to collect garbage ${gcs.length} times for 100 ms or more: ${gcs.join(', ')} ms)` : '  (main never paused 100 ms or more to collect garbage over the session)')
     // Each stylesheet put in or taken out has the browser work out the style of the whole window again: the answer's beam
     // brought its own at every answer and took it out at every grade. Now it is put in once.
     const styled = await inPage(() => window.__rs.styles)
@@ -879,6 +906,9 @@ try {
     await verify(`every key of the session reaches the window within 100 ms (slowest ${Math.max(...late, -1)} ms; main held its thread 200 ms or more ${stalls.length} times${stalls.length ? `: ${[...new Set(stalls.map((one) => one.name))].join(', ')}` : ''})`,
       late.every((one) => one >= 0 && one < 100), JSON.stringify(late))
     await shot('study-mid')
+    // The day's count over the card ("67 of 716"): its total, the cards missed today still to come round once more included.
+    const dayTotal = () => inPage(() => Number((document.querySelector('[data-through]')?.textContent.match(/of\s*([\d,]+)/)?.[1] ?? '').replace(/,/g, '')) || -1)
+    const totalBefore = await dayTotal()
     // Left mid-session for Home, then back: Study now goes on with a card not yet answered.
     await toHome('mid-session')
     await go('review')
@@ -886,6 +916,11 @@ try {
     TIMES('Study: back from Home to a card', back, 1000)
     const again = await asked()
     await verify(`left for Home and back, "Study now" goes on within a second (${back} ms) with a card not answered yet`, back >= 0 && back < 1000 && !seen.has(again), again.slice(0, 80))
+    // Again promised each missed card comes round once more before you finish: leaving for Home and back kept the
+    // promise only in words, the day's count fell by the missed cards (716 to 709 for 7 missed, scale10).
+    const totalBack = await dayTotal()
+    await verify(`left for Home and back, the day's count keeps the ${missed} missed cards still to come round (${totalBefore} before, ${totalBack} after)`,
+      missed > 0 && totalBefore > 0 && totalBack === totalBefore, JSON.stringify({ totalBefore, totalBack, missed }))
     await shot('study-back')
     await go('review')
     await tab('Decks')
