@@ -206,7 +206,7 @@ export function SplitPanes({ panes, front, sizes, onSizes, onFront, onWidth, api
       const ride = (el: Element, by: number): void => void (Math.abs(by) >= 1 && el.animate([{ transform: `translateX(${by}px)` }, { transform: 'translateX(0px)' }], { duration: 200, easing: FILL_EASE }))
       // The tab row rides from where its first tab stood, measured: the first pane's row also takes the window's own
       // buttons in front of its tabs, so the pane's edge alone is not where its tab was.
-      const tabWas = was && 'tab' in was ? was.tab : undefined
+      const tabWas: number | undefined = read?.get(pane.dataset.pane ?? '')?.tab
       const tabNow = pane.querySelector('[data-tab]')?.getBoundingClientRect().left
       for (const part of pane.children) {
         if (!part.hasAttribute('data-pane-card')) ride(part, tabWas !== undefined && tabNow !== undefined && part.querySelector('[data-tab]') ? tabWas - tabNow : edge)
