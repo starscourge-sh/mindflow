@@ -452,12 +452,17 @@ try {
   // An everyday user with Vim on opens a task on Today and pushes the wheel over its page, both ways (the owner, 12 Dec:
   // "if i scroll up on the page, the content snaps up"): its first push gave the task's words column the room kept for
   // "New", and "Subtasks" jumped 60px up with no glide. Read every 50 ms: it moves only as far as the page scrolls.
+  // Whichever box scrolls it: its words' column where the page is wide (tasks-view.tsx, [data-open] > [data-grow]), the
+  // whole task's page where it is narrow and its details stand under its words, or the page round it. Read from one box
+  // only, the walk called the narrow page's plain scroll a snap of exactly each turn of the wheel (19 Dec).
   await h.evaluate(() => { localStorage.setItem('vim', 'on'); window.dispatchEvent(new StorageEvent('storage', { key: 'vim', newValue: 'on' })) })
   await h.getByRole('tab', { name: 'Today' }).first().click(); await h.waitForTimeout(900)
   await h.locator('[data-task-row]:not([data-set-aside]) button[data-row] [data-title]').first().click(); await h.waitForTimeout(1200)
   const subtasks = () => h.evaluate(() => {
     const head = [...document.querySelectorAll('[data-open] h3')].find((one) => one.textContent.trim().startsWith('Subtasks'))
-    return { y: head ? head.getBoundingClientRect().top : null, top: document.querySelector('[data-open] > [data-grow]')?.scrollTop ?? 0 }
+    let top = 0
+    for (let box = head?.parentElement; box; box = box.parentElement) top += box.scrollTop
+    return { y: head ? head.getBoundingClientRect().top : null, top, by: head && [...document.querySelectorAll('[data-open], [data-open] *')].find((one) => one.scrollTop && one.contains(head))?.getAttributeNames().filter((name) => name.startsWith('data-')).join(' ') }
   })
   const aim = await h.evaluate(() => {
     const head = [...document.querySelectorAll('[data-open] h3')].find((one) => one.textContent.trim().startsWith('Subtasks'))?.getBoundingClientRect()
