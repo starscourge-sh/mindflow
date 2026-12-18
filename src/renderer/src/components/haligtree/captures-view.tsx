@@ -236,6 +236,10 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   const binnedWith = (one: CaptureMeta): boolean => everything && one.status === 'resolved' && sources.binned.has(one.id)
   // Asked for by the chip, a note made into a live task shows whatever the task's state.
   const [madeShown, setMadeShown] = useMadeShown()
+  // What this list still shows of a note taken out of the Inbox, by the state the note takes, asked of its own `keep`:
+  // Everything keeps what is dealt with, so a row there stays, changed, and is not folded away by a key (lib/room.ts `leaveRows`).
+  const keepSample = all.find((one) => keep(one))
+  const keepsSaid = keepSample ? ['promoted', 'resolved', 'filed', 'discarded'].filter((status) => keep({ ...keepSample, status } as CaptureMeta)).join(' ') : ''
   const kept: Row[] = [...all.filter(keep).filter(inView).filter((one) => (todoShows(one) || (madeShown && sources.became.has(one.id))) && !binnedWith(one)), ...(everything ? tasks.filter((one) => !one.light).filter(showsTask(taskState)).map(taskRow) : [])]
   // Nothing of yours here yet: the page as it will look, with a few made-up notes.
   // Archived: whenever the list is empty, whatever has been archived before.
@@ -875,7 +879,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
           <div data-kind-chips className="list-words pt-4 pb-2 empty:hidden">{said}{/* The chips are boxes (a border each): on the box edge with the islands under them; the words above on the ink edge. */}<div className="list-out empty:hidden">{chips}</div></div>
         )}
         {/* Everything waits for its tasks and for which captures became them: drawn before, the made ones show, then hide, and the box above pops in. */}
-        {everything && (unloaded(tasks) || !sources.ready) ? null : (islands ? groups.length : shown.length) ? (!listShown ? null :
+        {everything && (unloaded(tasks) || !sources.ready) ? null : (islands ? groups.length : shown.length) ? (!listShown ? null : <div data-keeps={keepsSaid} className="contents">
           <CaptureList groups={groups} islands={folding.rows ? undefined : islands} density={density} selected={spread ? peek ?? undefined : coming ?? open?.id ?? task?.id} cursor={cursor} onCursor={setCursor} chosen={chosen}
             onPick={pickRow}
             picking={picking} entryOf={entryOf}
@@ -893,7 +897,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
             // your own order with Undo, as ⌥↑ does. In a sort you chose (Name, Untouched) it refuses: a drag in a folder
             // sorted that way drew the carried row over its neighbours and the line over the chips (the owner, 29 Nov,
             // item 223). Refused, the row is still carried to a folder, the Bin and the split (split-drop.tsx).
-            onMove={reorders ? (id, target, after) => move(kept.map((one) => one.id), id, target, after) : undefined} after={glossAfter} className={spread ? 'list-edge my-3' : 'list-edge my-2'} />
+            onMove={reorders ? (id, target, after) => move(kept.map((one) => one.id), id, target, after) : undefined} after={glossAfter} className={spread ? 'list-edge my-3' : 'list-edge my-2'} /></div>
         ) : unloaded(all) ? null : examples.length ? (
           <Example tryIt={archived ? 'right-click any note and choose “Archive”. It is kept here, out of sight, never in the Bin.' : `press ⌘. in any app, write a thought, and send it with ⌘↵. ${LIFECYCLE}`}>
             <CaptureList groups={[['', examples]]} density={density} cursor={-1} onPick={() => undefined} className="list-edge my-2" />

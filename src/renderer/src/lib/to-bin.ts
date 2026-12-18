@@ -56,15 +56,14 @@ export async function moveToBin(refs: BinRef[], onUndo?: () => void, said?: stri
   // Each row still on screen (the first four) crumples and flies to the Bin once it is there, wherever it was binned from
   // (a list, a menu, the box's tabs): its picture is taken now, while it is still there. By a key it simply goes.
   // Carried there by hand, it was seen going in: nothing crumples where it came from, and every row's room closes in a glide.
-  // By a key, nothing crumples: what was picked fades as its place folds shut, all of it in one motion, before the write
-  // (lib/room.ts `leaveRows`), so the lists are read again, and the counts change, once it is out of sight. Tasks and
-  // events keep their own lists' ways (a closed task can stay on its day, struck through): their rooms close as before.
-  const folding = !dropped && byKeys() ? leaveRows(going.slice(0, 60).filter((one) => one.type !== 'task' && one.type !== 'event').map((one) => one.id)) : null
+  // By a key, nothing crumples: what was picked fades as its place folds shut (a tile fades, the tiles after it gliding
+  // to their new places), all of it in one motion, before the write (lib/room.ts `leaveRows`), so the lists are read
+  // again, and the counts change, once it is out of sight.
+  const folding = !dropped && byKeys() ? leaveRows(going.slice(0, 60).map((one) => one.id), 'discarded') : null
   const flights = dropped || folding ? [] : going.slice(0, 4).map((one) => binFlight(one.id))
   for (const row of dropped?.rows ?? []) leaveRoomOf(row)
   // The rest of what was picked and is on show leaves with them: every gap closes in the one move, as the paper lifts off.
-  const rest = folding ? going.slice(0, 60).filter((one) => folding.rest.includes(one.id) || one.type === 'task' || one.type === 'event') : dropped ? [] : going.slice(4, 60)
-  for (const one of rest) leaveRoom(one.id)
+  for (const one of dropped || folding ? [] : going.slice(4, 60)) leaveRoom(one.id)
   // The writes go once the rows have folded (at once where none fold).
   const folded = folding?.done ?? Promise.resolve()
   // Captures, and gems, pages and the rest, each kind in one write with one change told, and back the same way:

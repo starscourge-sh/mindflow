@@ -496,80 +496,86 @@ try {
     await h.keyboard.press('Escape'); await h.waitForTimeout(300)
   }
 
-  // ---------- ⌫ on three picked rows, watched: one glide, out and back ----------
+  // ---------- ⌫ on picked rows, watched: one glide, out and back ----------
   // The owner, 19 Dec: "fram drpping when backspace deleting multiple notes". The picked rows stood lit, then left an
   // empty gap four rows tall, and the rows under it jumped up in one frame; ⌘Z put them back at once. Now they fade as
   // their places fold, the row under them gliding up into the first one's place, and ⌘Z is the same backwards. Read
   // every 30 ms for 600 ms: the row under them moves one way only, never more than a third of a row between two reads,
-  // and never with more than half a row of empty room above it. Any long task on the page during it is said.
-  {
-    await main('inbox')
+  // and never with more than half a row of empty room above it. Any long task on the page during it is said. Three
+  // notes in the Inbox, then two tasks on Today (a task's place folds the same way, its tree lines with it).
+  const glideWalk = async (name, pageId, ROW, n) => {
+    await main(pageId)
     await h.keyboard.press('Escape'); await h.waitForTimeout(300)
-    const IN = page('inbox')
-    // Five rows one under another in one list: the one above, the three to pick, the one under them.
-    const five = await h.evaluate((root) => {
-      const rows = [...(document.querySelector(root)?.querySelectorAll('[data-row][data-id][data-type="capture"]') ?? [])].filter((one) => one.getBoundingClientRect().height > 0 && one.getBoundingClientRect().top < innerHeight - 80)
-      for (let at = 0; at + 4 < rows.length; at++) {
-        const run = rows.slice(at, at + 5)
-        const list = run[0].closest('[data-vlist]')
-        if (list && run.every((one) => one.closest('[data-vlist]') === list)) return run.map((one) => one.dataset.id)
+    const IN = page(pageId)
+    // Rows one under another in one list, each place right after the last (no heading or subtask between): the one
+    // above, the ones to pick, the one under them.
+    const run = await h.evaluate(([root, ROW, size]) => {
+      const unit = (row) => row.closest('[data-index]') ?? row
+      const rows = [...(document.querySelector(root)?.querySelectorAll(ROW) ?? [])].filter((one) => !one.dataset.subtaskOf && one.getBoundingClientRect().height > 0 && one.getBoundingClientRect().top < innerHeight - 160)
+      for (let at = 0; at + size <= rows.length; at++) {
+        const take = rows.slice(at, at + size)
+        if (take.every((one, i) => i === 0 || unit(take[i - 1]).nextElementSibling === unit(one))) return take.map((one) => one.dataset.id)
       }
       return []
-    }, IN)
-    check('Glide: the Inbox has five notes one under another to try ⌫ on', five.length === 5, five.join(', '))
-    if (five.length === 5) {
-      const [above, p1, p2, p3, under] = five
-      for (const id of [p1, p2, p3]) { await h.locator(`${IN} [data-row][data-id="${id}"]`).first().click({ modifiers: ['Meta'], position: { x: 140, y: 12 } }); await h.waitForTimeout(250) }
-      const picked = await h.evaluate((root) => [...document.querySelectorAll(`${root} [data-row][data-picked]`)].map((one) => one.dataset.id), IN)
-      check('Glide: ⌘-click picks the three', [p1, p2, p3].every((id) => picked.includes(id)) && picked.length === 3, picked.join(', '))
-      // Read in the page from the key's own moment: where the row under them stands, how much room is empty above it
-      // (from the row above's foot, less what the picked rows still fill), and any long task. Capped at 600 ms.
-      const watch = () => h.evaluate(([root, above, picks, under]) => new Promise((done) => {
-        const unit = (id) => { const row = document.querySelector(`${root} [data-row][data-id="${id}"]`); return row?.closest('[data-index]') ?? row }
-        const long = []
-        const seen = new PerformanceObserver((list) => { for (const one of list.getEntries()) long.push(Math.round(one.duration)) })
-        try { seen.observe({ type: 'longtask', buffered: false }) } catch {}
-        const reads = []
-        const start = performance.now()
-        const read = () => {
-          const top = unit(above)?.getBoundingClientRect(), low = unit(under)?.getBoundingClientRect()
-          const filled = picks.reduce((sum, id) => sum + (unit(id)?.getBoundingClientRect().height ?? 0), 0)
-          if (top && low) reads.push({ at: Math.round(performance.now() - start), under: Math.round(low.top * 10) / 10, empty: Math.round(low.top - top.bottom - filled) })
-          if (performance.now() - start < 600) setTimeout(read, 30)
-          else (seen.disconnect(), done({ reads, long, row: low?.height ?? 0 }))
-        }
-        read()
-      }), [IN, above, [p1, p2, p3], under])
-      const judge = (name, run, way, end) => {
-        const tops = run.reads.map((one) => one.under)
-        const steps = tops.slice(1).map((one, at) => one - tops[at])
-        const oneWay = steps.every((one) => (way < 0 ? one <= 0.5 : one >= -0.5))
-        const biggest = Math.max(0, ...steps.map(Math.abs))
-        const emptiest = Math.max(0, ...run.reads.map((one) => one.empty))
-        const landed = Math.abs(tops.at(-1) - end) <= 2
-        check(`Glide: ${name}, the row under them moves one way only, no step over a third of a row, no empty room over half a row, and ends in place`,
-          run.reads.length >= 10 && oneWay && biggest <= run.row / 3 && emptiest <= run.row / 2 && landed,
-          JSON.stringify({ reads: run.reads.length, oneWay, biggest: Math.round(biggest), emptiest, row: Math.round(run.row), end: Math.round(end), last: tops.at(-1), long: run.long }))
-        // Said, not judged: what ran long on the page while it moved (the gate reads these on the owner's book).
-        console.log(`  ${name}: long tasks during it: ${run.long.length ? run.long.map((one) => `${one} ms`).join(', ') : 'none'}`)
+    }, [IN, ROW, n + 2])
+    check(`Glide, ${name}: ${n + 2} rows one under another to try ⌫ on`, run.length === n + 2, run.join(', '))
+    if (run.length !== n + 2) return
+    const [above, ...rest] = run
+    const under = rest.pop()
+    const picks = rest
+    for (const id of picks) { await h.locator(`${IN} ${ROW}[data-id="${id}"]`).first().click({ modifiers: ['Meta'], position: { x: 140, y: 12 } }); await h.waitForTimeout(250) }
+    const picked = await h.evaluate(([root, ROW, ids]) => ids.filter((id) => { const row = document.querySelector(`${root} ${ROW}[data-id="${id}"]`); return !!row && (row.matches('[data-picked], .mf-picked') || !!row.querySelector('[data-picked], .mf-picked')) }), [IN, ROW, picks])
+    check(`Glide, ${name}: ⌘-click picks the ${n}`, picked.length === n, picked.join(', '))
+    // Read in the page from the key's own moment: where the row under them stands, how much room is empty above it
+    // (from the row above's foot, less what the picked rows still fill), and any long task. Capped at 600 ms.
+    const watch = () => h.evaluate(([root, ROW, above, picks, under]) => new Promise((done) => {
+      const unit = (id) => { const row = document.querySelector(`${root} ${ROW}[data-id="${id}"]`); return row?.closest('[data-index]') ?? row }
+      const long = []
+      const seen = new PerformanceObserver((list) => { for (const one of list.getEntries()) long.push(Math.round(one.duration)) })
+      try { seen.observe({ type: 'longtask', buffered: false }) } catch {}
+      const reads = []
+      const start = performance.now()
+      const read = () => {
+        const top = unit(above)?.getBoundingClientRect(), low = unit(under)?.getBoundingClientRect()
+        const filled = picks.reduce((sum, id) => sum + (unit(id)?.getBoundingClientRect().height ?? 0), 0)
+        if (top && low) reads.push({ at: Math.round(performance.now() - start), under: Math.round(low.top * 10) / 10, empty: Math.round(low.top - top.bottom - filled), row: low.height })
+        if (performance.now() - start < 600) setTimeout(read, 30)
+        else (seen.disconnect(), done({ reads, long, row: low?.height ?? 0 }))
       }
-      const firstTop = await h.evaluate(([root, id]) => (document.querySelector(`${root} [data-row][data-id="${id}"]`)?.closest('[data-index]') ?? document.querySelector(`${root} [data-row][data-id="${id}"]`))?.getBoundingClientRect().top, [IN, p1])
-      const underTop = await h.evaluate(([root, id]) => (document.querySelector(`${root} [data-row][data-id="${id}"]`)?.closest('[data-index]') ?? document.querySelector(`${root} [data-row][data-id="${id}"]`))?.getBoundingClientRect().top, [IN, under])
-      const out = watch()
-      await h.keyboard.press('Backspace')
-      judge('⌫ on three picked', await out, -1, firstTop)
-      await h.waitForTimeout(900)
-      const gone = await h.evaluate(([root, ids]) => ids.filter((id) => document.querySelector(`${root} [data-row][data-id="${id}"]`)), [IN, [p1, p2, p3]])
-      check('Glide: the three are gone from the list after ⌫', !gone.length, gone.join(', '))
-      const back = watch()
-      await h.keyboard.press('Meta+z')
-      judge('⌘Z after it', await back, 1, underTop)
-      await h.waitForTimeout(900)
-      const again = await h.evaluate(([root, ids]) => ids.filter((id) => document.querySelector(`${root} [data-row][data-id="${id}"]`)?.getBoundingClientRect().height), [IN, [p1, p2, p3]])
-      check('Glide: ⌘Z puts all three back in their places', again.length === 3, again.join(', '))
+      read()
+    }), [IN, ROW, above, picks, under])
+    const judge = (what, got, way, end) => {
+      const tops = got.reads.map((one) => one.under)
+      const steps = tops.slice(1).map((one, at) => one - tops[at])
+      const oneWay = steps.every((one) => (way < 0 ? one <= 0.5 : one >= -0.5))
+      const biggest = Math.max(0, ...steps.map(Math.abs))
+      const emptiest = Math.max(0, ...got.reads.map((one) => one.empty))
+      const landed = Math.abs(tops.at(-1) - end) <= 2
+      check(`Glide, ${name}: ${what}, the row under them moves one way only, no step over a third of a row, no empty room over half a row, and ends in place`,
+        got.reads.length >= 10 && oneWay && biggest <= got.row / 3 && emptiest <= got.row / 2 && landed,
+        JSON.stringify({ reads: got.reads.length, oneWay, biggest: Math.round(biggest), emptiest, row: Math.round(got.row), end: Math.round(end), last: tops.at(-1), long: got.long }))
+      // Said, not judged: what ran long on the page while it moved (the gate reads these on the owner's book).
+      console.log(`  ${name}, ${what}: long tasks during it: ${got.long.length ? got.long.map((one) => `${one} ms`).join(', ') : 'none'}`)
     }
+    const topOf = (id) => h.evaluate(([root, ROW, id]) => { const row = document.querySelector(`${root} ${ROW}[data-id="${id}"]`); return (row?.closest('[data-index]') ?? row)?.getBoundingClientRect().top }, [IN, ROW, id])
+    const firstTop = await topOf(picks[0])
+    const underTop = await topOf(under)
+    const out = watch()
+    await h.keyboard.press('Backspace')
+    judge(`⌫ on ${n} picked`, await out, -1, firstTop)
+    await h.waitForTimeout(900)
+    const gone = await h.evaluate(([root, ROW, ids]) => ids.filter((id) => document.querySelector(`${root} ${ROW}[data-id="${id}"]`)), [IN, ROW, picks])
+    check(`Glide, ${name}: the ${n} are gone from the list after ⌫`, !gone.length, gone.join(', '))
+    const back = watch()
+    await h.keyboard.press('Meta+z')
+    judge('⌘Z after it', await back, 1, underTop)
+    await h.waitForTimeout(900)
+    const again = await h.evaluate(([root, ROW, ids]) => ids.filter((id) => document.querySelector(`${root} ${ROW}[data-id="${id}"]`)?.getBoundingClientRect().height), [IN, ROW, picks])
+    check(`Glide, ${name}: ⌘Z puts all ${n} back in their places`, again.length === n, again.join(', '))
     await h.keyboard.press('Escape'); await h.waitForTimeout(300)
   }
+  await glideWalk('Inbox notes', 'inbox', '[data-row][data-type="capture"]', 3)
+  await glideWalk('Today\'s tasks', 'today', '[data-task-row]', 2)
 
   // Quick capture's lists: its Inbox, and Saved.
   await boxUp()

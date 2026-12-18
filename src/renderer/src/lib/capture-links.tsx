@@ -9,8 +9,9 @@ import { BookOpen, CalendarDays, CircleArrowUp, CircleCheck, CircleDashed, Circl
 import { Avatar } from '@/components/haligtree/avatar'
 import { ask, askQuestion, refuse, toast } from '@/components/haligtree/ui'
 import { chime, binSound } from '@/lib/sound'
-import { binFlight, leaveRoom, lift, liftNow, type Flight, type Home } from '@/lib/fly-home'
-import { expectBack } from '@/lib/room'
+import { binFlight, landing, leaveRoom, lift, liftNow, type Flight, type Home } from '@/lib/fly-home'
+import { expectBack, leaveRows, type Leaving } from '@/lib/room'
+import { byKeys } from '@/lib/motion'
 import { readTags, setLinkKinds, showHeading, type LinkKind, type NoteSuggestion } from '@/extensions/note-link'
 import { CAPTURE_TYPES } from '@/components/capture-kinds/capture-kind-picker'
 import { openApart, smallHolds } from '@/lib/apart'
@@ -102,7 +103,7 @@ export async function exit(id: string, status: string, onUndo?: () => void): Pro
     toast('Now a question: it is in Questions, under Writing', () => void haligtree.dropQuestion(question).then(() => onUndo?.()), 'success', { label: 'Open', key: 'O', run: () => window.api.openInHome('question', question) })
     return true
   }
-  const result = status === 'promoted' ? await flying(id, 'nugget', () => takeExit(id, status)) : status === 'discarded' ? await flying(id, 'away', () => takeExit(id, status)) : await takeExit(id, status)
+  const result = status === 'promoted' ? await flying(id, 'nugget', () => takeExit(id, status)) : status === 'discarded' ? await flying(id, 'away', () => takeExit(id, status)) : await folded([id], status, () => takeExit(id, status), (done) => (done === 'not-open' || (done as SaveResult | null)?.refused ? [id] : []))
   if (result === 'cancelled' || !one) return false
   // Only a capture still in the inbox takes an exit: one already promoted,
   // resolved or let go keeps the one it took.
@@ -125,11 +126,34 @@ const FLIGHTS = 5
 /** Their pictures taken while they are still on screen. The rest on show leave with them, every gap closing in the one move (lib/room.ts). */
 const lifts = (ids: string[], home: Home): (() => void)[] => {
   const lands: (() => void)[] = []
+  // By a key, nothing flies (`leaving` folds the rows first): the place they went nods as they land.
+  if (byKeys()) return [() => void landing(home)?.nod()]
   for (const id of ids.slice(0, 40)) {
     if (lands.length >= FLIGHTS) leaveRoom(id)
     else lands.push(...[lift(id, home) ?? []].flat())
   }
   return lands
+}
+
+/**
+ * By a key, what is taken out of the Inbox folds out of its list before the write, all of it in one motion (lib/room.ts
+ * `leaveRows`), and the write waits for it: the lists are read again once it is out of sight. `becomes`: the state it
+ * takes, so a list that keeps that state (Everything, with what is dealt with) keeps the row and folds nothing.
+ */
+const leavingByKey = (ids: string[], becomes: string): Leaving | null => (byKeys() ? leaveRows(ids.slice(0, 60), becomes) : null)
+/** `work` made once what it takes out has folded, by a key; those it left where they were (refused, or asked about) open again. */
+async function folded<T>(ids: string[], becomes: string, work: () => Promise<T>, stayed: (result: T) => string[] = () => []): Promise<T> {
+  const leaving = leavingByKey(ids, becomes)
+  await leaving?.done
+  try {
+    const result = await work()
+    leaving?.stay(stayed(result))
+    leaving?.landed()
+    return result
+  } catch (error) {
+    leaving?.back()
+    throw error
+  }
 }
 
 /**
@@ -140,7 +164,7 @@ const lifts = (ids: string[], home: Home): (() => void)[] => {
 export async function toWriting(ids: string[], folder?: string | null, onUndo?: () => void): Promise<boolean> {
   // Their pictures taken first, while they are still on screen; they fly once they are moved.
   const lands = lifts(ids, 'question')
-  const made = await haligtree.toWriting(ids, folder ?? null)
+  const made = await folded(ids, 'filed', () => haligtree.toWriting(ids, folder ?? null), (moved) => ids.filter((id) => !moved.some((one) => one.capture === id)))
   if (!made.length) return (refuse(NOT_OPEN), false)
   for (const land of lands) land()
   chime('move')
@@ -168,7 +192,7 @@ export async function exitMany(ids: string[], status: string, onUndo?: () => voi
   // The Bin's own way for many: the paper crumples, one notice, one Undo (lib/to-bin.tsx).
   if (status === 'discarded') return !!(await moveToBin(ids.map((id) => ({ type: 'capture' as const, id, status: 'open' })), onUndo))
   if (status === 'resolved') {
-    const results = await window.api.captures.saveMany(ids.map((id) => ({ id, patch: { status } })))
+    const results = await folded(ids, status, () => window.api.captures.saveMany(ids.map((id) => ({ id, patch: { status } }))), (all) => ids.filter((_, at) => all[at]?.refused))
     // The undo puts back only what this changed, each to the status it had.
     const moved = ids.flatMap((id, at) => (results[at]?.refused ? [] : [{ id, was: (results[at]?.was ?? 'open') as 'open' }]))
     if (!moved.length) return none()
@@ -179,10 +203,15 @@ export async function exitMany(ids: string[], status: string, onUndo?: () => voi
   if (status === 'question') {
     const lands = lifts(ids, 'question')
     const made: string[] = []
-    for (const id of ids) {
-      const question = await haligtree.newQuestion('', id)
-      if (question) made.push(question)
-    }
+    await folded(ids, 'promoted', async () => {
+      const left: string[] = []
+      for (const id of ids) {
+        const question = await haligtree.newQuestion('', id)
+        if (question) made.push(question)
+        else left.push(id)
+      }
+      return left
+    }, (left) => left)
     if (!made.length) return none()
     for (const land of lands) land()
     chime('hold')
@@ -195,13 +224,15 @@ export async function exitMany(ids: string[], status: string, onUndo?: () => voi
   const lands = lifts(ids, 'nugget')
   const made: { id: string; gem: string }[] = []
   let asks = 0
-  for (const id of ids) {
-    let result: unknown = await haligtree.promote(id)
-    // A line of your own beside it is never forced: kept without, as "Keep it without" does for one.
-    if (result === 'needs-words') result = await haligtree.promote(id, '', true)
-    if (result === 'needs-source' || result === 'needs-meaning') asks += 1
-    else if (typeof result === 'string' && result !== 'not-open' && result !== 'needs-words') made.push({ id, gem: result })
-  }
+  await folded(ids, 'promoted', async () => {
+    for (const id of ids) {
+      let result: unknown = await haligtree.promote(id)
+      // A line of your own beside it is never forced: kept without, as "Keep it without" does for one.
+      if (result === 'needs-words') result = await haligtree.promote(id, '', true)
+      if (result === 'needs-source' || result === 'needs-meaning') asks += 1
+      else if (typeof result === 'string' && result !== 'not-open' && result !== 'needs-words') made.push({ id, gem: result })
+    }
+  }, () => ids.filter((id) => !made.some((one) => one.id === id)))
   const gone = ids.length - made.length - asks
   if (!made.length && !asks) return none()
   const needs = asks ? `${plural(asks, 'needs', 'need')} a source or a meaning first: open ${asks === 1 ? 'it' : 'each'} and press P` : ''
@@ -235,13 +266,20 @@ export async function flying<T>(id: string, home: Home | 'away', work: () => Pro
   // Made a task, nothing is asked on the way: the fold begins at the press and the square flies once it is made, so a
   // busy redraw of the lists never holds the first motion back (liftNow). Elsewhere a question may come first (who said a
   // quote), so it all waits for the work.
+  const made = (result: unknown): boolean => result !== 'cancelled' && result !== 'needs-source' && result !== 'not-open' && result !== null && !(result as SaveResult)?.refused && !(result as { mixed?: string })?.mixed
+  // By a key, to the Bin or made a question (nothing is asked on the way): it folds out of its list first, and the
+  // place it went nods once it is made. A gem may ask who said it, and a task opens its own, so they lift as before.
+  if (byKeys() && (home === 'away' || home === 'question')) {
+    const result = await folded([id], home === 'away' ? 'discarded' : 'promoted', work, (done) => (made(done) ? [] : [id]))
+    if (home !== 'away' && made(result)) landing(home)?.nod()
+    return result
+  }
   const land = home === 'away' ? binFlight(id) : home === 'task' ? liftNow(id, home) : lift(id, home)
   const result = await work().catch((error: unknown) => {
     ;(land as Partial<Flight> | undefined)?.drop?.()
     throw error
   })
-  const made = result !== 'cancelled' && result !== 'needs-source' && result !== 'not-open' && result !== null && !(result as SaveResult)?.refused && !(result as { mixed?: string })?.mixed
-  if (made) land?.()
+  if (made(result)) land?.()
   // Not moved: the paper laid over the row goes (or the square fades), and the row is as it was.
   else (land as Partial<Flight> | undefined)?.drop?.()
   return result

@@ -25,6 +25,7 @@
  */
 import { still } from './motion'
 import { scrollerOf } from './note-place'
+import { ROWS_MOVING } from './row-folds'
 
 /** The rows' slide in carry.tsx (SLIDE): its length and curve. Kept the same by test/room-clock.test.ts. */
 export const ROOM_MS = 220
@@ -417,106 +418,197 @@ function end(batch: Batch, closed?: Promise<unknown>): void {
 }
 
 /**
- * The place a row holds in a long list (ui.tsx VirtualList: its own box, `data-index`, with a sliver of room under it),
- * and what of it folds: that whole box, or where the box also holds a group's heading, only the part with the row in it.
- * None for a line of tiles (one box, several things), a row carried away from its place, or a row outside a long list.
- */
-function placeIn(row: HTMLElement): { unit: HTMLElement; folds: HTMLElement } | null {
-  const unit = row.closest<HTMLElement>('[data-index]')
-  if (!unit?.parentElement?.parentElement?.hasAttribute('data-vlist')) return null
-  const names = new Set([...unit.querySelectorAll<HTMLElement>('[data-id]')].map((one) => one.dataset.id))
-  if (names.size !== 1) return null
-  const own = [...unit.children].find((one) => one.contains(row))
-  return { unit, folds: unit.children.length === 1 || !(own instanceof HTMLElement) ? unit : own }
-}
-
-/**
  * Said on a long list's row box while it folds or opens (`data-folding`, its whole height): the list keeps that height
  * for it throughout (ui.tsx VirtualList's measure), so it is not drawn again on every frame of the motion.
  */
 export const FOLDING = 'folding'
 
-/** Rows folding out of their lists (`leaveRows`): `done` once they have; `back` opens them again where the move did not happen. */
-export type Leaving = { done: Promise<void>; back: () => void; landed: () => void; rest: string[] }
+/** What of the page is not a box round one row: where climbing from a row stops. */
+const UNIT_STOP = '[data-vlist], [data-island], [data-page], [data-pane], [data-keeps]'
+/** How many things a box lays side by side: a grid's columns, or a wrapping row of things. */
+function across(box: HTMLElement): number {
+  const style = getComputedStyle(box)
+  if (style.display.includes('grid')) return style.gridTemplateColumns.split(' ').filter(Boolean).length
+  return style.display.includes('flex') && style.flexWrap === 'wrap' && !style.flexDirection.startsWith('column') ? 2 : 1
+}
+/**
+ * The box that is a row's place and nothing else: the row, and each box round it that holds only it and is no taller
+ * than it and a sliver of room (a long list's own box, a menu's, a drag's), up to the list round it, a line of tiles, a
+ * scroller or a page. A lone row never takes its list, island or page with it.
+ */
+function ownBox(row: HTMLElement): HTMLElement {
+  const scroller = scrollerOf(row)
+  let unit = row
+  for (let up = row.parentElement; up && up !== scroller && up !== document.body && !up.matches(UNIT_STOP); up = up.parentElement) {
+    if (up.childElementCount !== 1 || across(up) > 1 || up.offsetHeight > unit.offsetHeight + 4) break
+    unit = up
+  }
+  return unit
+}
+/**
+ * The tiles a tile is laid out among, in order, when it is one (its box lays several side by side): in a long list,
+ * every line's tiles from the group's heading to the next (ui.tsx VirtualList draws a grid as lines of tiles, the first
+ * line of a group with its heading); elsewhere, its box's own. Null for a row.
+ */
+function tilesOf(unit: HTMLElement): HTMLElement[] | null {
+  const box = unit.parentElement
+  if (!box || across(box) < 2) return null
+  const line = box.closest<HTMLElement>('[data-index]')
+  const lines = line?.parentElement?.parentElement?.hasAttribute('data-vlist') ? ([...line.parentElement.children] as HTMLElement[]) : null
+  if (!line || !lines) return [...box.children] as HTMLElement[]
+  let from = lines.indexOf(line)
+  while (from > 0 && lines[from].childElementCount === 1) from -= 1
+  let to = lines.indexOf(line) + 1
+  while (to < lines.length && lines[to].childElementCount === 1) to += 1
+  return lines.slice(from, to).flatMap((one) => [...(one.lastElementChild?.children ?? [])] as HTMLElement[])
+}
+/** The rows named, on the page in its lists (never the sidebar, a menu, a copy), the outermost of each, with what is drawn under each (a task's subtasks). */
+function rowsNamed(ids: Set<string>): HTMLElement[] {
+  const named = [...document.querySelectorAll<HTMLElement>('[data-id]')].filter((one) => (ids.has(one.dataset.id ?? '') || ids.has(one.dataset.subtaskOf ?? '')) && !one.closest(OUTSIDE) && one.getClientRects().length)
+  return named.filter((one) => !named.some((other) => other !== one && other.contains(one) && other.dataset.id === one.dataset.id))
+}
+/** Whether the list a row is in keeps what becomes `becomes` (its `data-keeps`: the states it still shows, as Everything keeps what is dealt with). */
+const keeps = (row: HTMLElement, becomes?: string): boolean => !!becomes && !!row.closest<HTMLElement>('[data-keeps]')?.dataset.keeps?.split(' ').includes(becomes)
+/** The long list's own box round a row's place, told its whole height while it moves. */
+const markOf = (unit: HTMLElement): HTMLElement | null => unit.closest<HTMLElement>('[data-index]') ?? unit.querySelector<HTMLElement>('[data-index]')
+const rowOfUnit = (unit: HTMLElement): string | undefined => (unit.dataset.id ? unit.dataset.id : unit.querySelector<HTMLElement>('[data-id]')?.dataset.id)
+
+/** Rows leaving their lists (`leaveRows`): `done` once they are out of sight; `back` opens them all again, `stay` those named; `landed` once the write is made. */
+export type Leaving = { done: Promise<void>; back: () => void; stay: (ids: string[]) => void; landed: () => void; rest: string[] }
 
 /**
- * Rows about to leave their lists by a key (⌫ on what is picked, or on the row under the cursor), taken out in one
- * motion BEFORE the write: each fades as its place folds shut, all of them at once, and the rows under them glide up
- * with them, the page laying itself out as they go, so no frame shows an empty gap and none a jump. The write is made
- * once `done`, so the lists are read again, and every count changes, once the motion is over and the rows are gone
- * from sight (the owner, 19 Dec, "fram drpping when backspace deleting multiple notes": the rows stood lit while the
- * write went and every list was read again, then left an empty gap, and the rows under it jumped up in one frame as
- * the glide ran under that work). Each stays folded until its list lets go of it. `rest`: rows that are not a long
- * list's (a line of tiles, the sidebar): the caller closes their room the old way (`keepRoom`).
+ * Rows about to leave their lists by a key (⌫ on what is picked or on the row under the cursor, P, W, R, H, D), taken
+ * out in one motion BEFORE the write. A row fades as its place folds shut, all of them at once, and the rows under them
+ * glide up with them, the page laying itself out as they go, so no frame shows an empty gap and none a jump; a tile
+ * fades where it stands while the tiles after it glide to the places they will have. The write is made once `done`, so
+ * the lists are read again, and every count changes, once the motion is over (the owner, 19 Dec, "fram drpping when
+ * backspace deleting multiple notes": the rows stood lit while the write went and every list was read again, then
+ * left an empty gap, and the rows under it jumped up in one frame as the glide ran under that work). Each stays out of
+ * sight until its list lets go of it. A row whose list keeps what it becomes (`becomes`, read off the list's
+ * `data-keeps`: Everything keeps what is dealt with) is left be: it stays, changed. `rest`: named rows not on the page.
  */
-export function leaveRows(ids: string[]): Leaving {
-  const none: Leaving = { done: Promise.resolve(), back: () => undefined, landed: () => undefined, rest: ids }
+export function leaveRows(ids: string[], becomes?: string): Leaving {
+  const none: Leaving = { done: Promise.resolve(), back: () => undefined, stay: () => undefined, landed: () => undefined, rest: ids }
   if (still() || !ids.length) return none
-  const want = new Set(ids)
-  const found = [...document.querySelectorAll<HTMLElement>('[data-id]')].filter((one) => want.has(one.dataset.id ?? '') && !one.closest(OUTSIDE) && one.getClientRects().length)
-  const places = new Map<string, { unit: HTMLElement; folds: HTMLElement }>()
-  for (const row of found) {
-    const id = row.dataset.id!
-    if (places.has(id)) continue
-    const place = placeIn(row)
-    if (place) places.set(id, place)
-  }
-  if (!places.size) return none
+  const rows = rowsNamed(new Set(ids))
+  const found = new Set(rows.map((row) => row.dataset.subtaskOf && !ids.includes(row.dataset.id ?? '') ? row.dataset.subtaskOf : row.dataset.id))
+  const going = rows.filter((row) => !keeps(row, becomes))
   // Read first, every place, then written: the page is laid out once.
-  const read = [...places.values()].map(({ unit, folds }) => ({ unit, folds, tall: unit.offsetHeight, own: folds.offsetHeight, pad: getComputedStyle(folds).paddingBottom }))
-  const runs = read.map(({ unit, folds, tall, own, pad }) => {
-    unit.dataset[FOLDING] = String(tall)
-    folds.style.overflow = 'clip'
+  type Fold = { id: string; unit: HTMLElement; mark: HTMLElement | null; tall: number; own: number; pad: string; run?: Animation }
+  type Fade = { id: string; unit: HTMLElement; run?: Animation }
+  type Slide = { id: string; unit: HTMLElement; to: DOMRect; dx: number; dy: number; run?: Animation }
+  type Group = { tiles: HTMLElement[]; fades: Fade[]; slides: Slide[] }
+  const folds: Fold[] = []
+  const groups = new Map<HTMLElement, Group>()
+  const units = new Set<HTMLElement>()
+  for (const row of going) {
+    const unit = ownBox(row)
+    if (units.has(unit)) continue
+    units.add(unit)
+    const tiles = tilesOf(unit)
+    if (tiles) {
+      const key = tiles[0]
+      const group = groups.get(key) ?? { tiles, fades: [], slides: [] }
+      groups.set(key, group)
+      group.fades.push({ id: row.dataset.id!, unit })
+      continue
+    }
+    const mark = markOf(unit)
+    folds.push({ id: row.dataset.id!, unit, mark, tall: (mark ?? unit).offsetHeight, own: unit.offsetHeight, pad: getComputedStyle(unit).paddingBottom })
+  }
+  // One inside another that folds (a subtask's place in its task's) folds with it.
+  const outer = folds.filter((one) => !folds.some((other) => other !== one && other.unit.contains(one.unit)))
+  for (const group of groups.values()) {
+    const leaving = new Set(group.fades.map((one) => one.unit))
+    const rects = group.tiles.map((one) => one.getBoundingClientRect())
+    group.tiles.filter((one) => !leaving.has(one)).forEach((tile, k) => {
+      const at = rects[group.tiles.indexOf(tile)]
+      const to = rects[k]
+      const id = rowOfUnit(tile)
+      if (id && (Math.abs(to.left - at.left) > 0.5 || Math.abs(to.top - at.top) > 0.5)) group.slides.push({ id, unit: tile, to, dx: to.left - at.left, dy: to.top - at.top })
+    })
+  }
+  if (!outer.length && !groups.size) return { ...none, rest: ids.filter((id) => !found.has(id)) }
+  const timing: KeyframeAnimationOptions = { duration: ROOM_MS, easing: ROOM_EASE, fill: 'forwards' }
+  for (const one of outer) {
+    if (one.mark) one.mark.dataset[FOLDING] = String(one.tall)
+    one.unit.style.overflow = 'clip'
     // Faded by the time it is half shut, so no squeezed words show through its last sliver.
-    return folds.animate([
-      { height: `${own}px`, paddingBottom: pad, opacity: 1 },
-      { opacity: 0, offset: 0.5 },
-      { height: '0px', paddingBottom: '0px', opacity: 0 }
-    ], { duration: ROOM_MS, easing: ROOM_EASE, fill: 'forwards' })
-  })
+    one.run = one.unit.animate([{ height: `${one.own}px`, paddingBottom: one.pad, opacity: 1 }, { opacity: 0, offset: 0.5 }, { height: '0px', paddingBottom: '0px', opacity: 0 }], timing)
+  }
+  for (const group of groups.values()) {
+    for (const one of group.fades) one.run = one.unit.animate([{ opacity: 1, scale: '1' }, { opacity: 0, scale: '0.94' }], timing)
+    for (const one of group.slides) one.run = one.unit.animate([{ translate: '0px 0px' }, { translate: `${one.dx}px ${one.dy}px` }], { ...timing, composite: 'add' })
+  }
+  const runs = [...outer.map((one) => one.run!), ...[...groups.values()].flatMap((group) => [...group.fades, ...group.slides].map((one) => one.run!))]
   const done = Promise.all(runs.map((one) => one.finished.catch(() => undefined))).then(() => undefined)
-  // Let go once its list has (it is off the page), or opened again where it stays.
-  const free = (at: number): void => {
-    const { unit, folds } = read[at]
-    runs[at].cancel()
-    folds.style.removeProperty('overflow')
-    delete unit.dataset[FOLDING]
+  // Said to the lists round them: a task's tree lines and the list's keyboard row follow the rows as they move (lib/row-folds.ts).
+  for (const one of outer) one.unit.dispatchEvent(new CustomEvent<Promise<void>>(ROWS_MOVING, { bubbles: true, detail: done }))
+  const freeFold = (one: Fold): void => void (one.run?.cancel(), one.unit.style.removeProperty('overflow'), one.mark && delete one.mark.dataset[FOLDING])
+  const settled = new Set<Group>()
+  // A group of tiles its list has drawn anew without the ones that left: each that slid is let go, and where the list put
+  // it is not where it was seen (a list drawn in two steps), it glides on from there.
+  const settle = (group: Group): void => {
+    settled.add(group)
+    const seen = group.slides.map((one) => [one, one.unit.isConnected ? one.unit.getBoundingClientRect() : one.to] as const)
+    for (const one of [...group.slides, ...group.fades]) one.run?.cancel()
+    for (const [one, was] of seen) {
+      const row = rowsNamed(new Set([one.id]))[0]
+      if (!row) continue
+      const unit = ownBox(row)
+      const now = unit.getBoundingClientRect()
+      const [dx, dy] = [was.left - now.left, was.top - now.top]
+      if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) unit.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0px 0px' }], { duration: ROOM_MS, easing: ROOM_EASE, composite: 'add' })
+    }
   }
   const watch = new MutationObserver(() => {
-    read.forEach((one, at) => !one.unit.isConnected && runs[at].playState !== 'idle' && free(at))
-    if (read.every((one) => !one.unit.isConnected)) stop()
+    for (const one of outer) if (!one.unit.isConnected && one.run?.playState !== 'idle') freeFold(one)
+    for (const group of groups.values()) if (!settled.has(group) && group.fades.every((one) => !one.unit.isConnected)) settle(group)
+    if (outer.every((one) => !one.unit.isConnected) && settled.size === groups.size) stop()
   })
   watch.observe(document.body, { childList: true, subtree: true })
   let giveUp: ReturnType<typeof setTimeout> | undefined
   const stop = (): void => (watch.disconnect(), clearTimeout(giveUp))
-  const back = (): void => {
-    stop()
-    read.forEach((one, at) => {
-      if (!one.unit.isConnected || runs[at].playState === 'idle') return
-      // Opened from where it is now, on the same clock, the rows under it gliding down.
-      runs[at].reverse()
-      void runs[at].finished.then(() => free(at), () => undefined)
-    })
+  // Opened again from where it is now, on the same clock: the rows under it glide down, the tiles back to their places.
+  const reopen = (run: Animation | undefined, then: () => void): void => {
+    if (!run || run.playState === 'idle') return
+    run.reverse()
+    void run.finished.then(then, () => undefined)
+  }
+  const stay = (names: string[]): void => {
+    const back = new Set(names)
+    for (const one of outer) if (back.has(one.id) && one.unit.isConnected) reopen(one.run, () => freeFold(one))
+    for (const group of groups.values()) {
+      if (settled.has(group) || !group.fades.some((one) => back.has(one.id))) continue
+      settled.add(group)
+      for (const one of [...group.fades, ...group.slides]) reopen(one.run, () => one.run?.cancel())
+    }
   }
   return {
     done,
-    back,
-    // Not a wait for anything: a list that keeps a row after its move (struck through, saying where it went) is told
-    // to by its next reading, so a row still on the page this long after the write is one its list kept.
-    landed: () => void (giveUp ??= setTimeout(back, LATEST)),
-    rest: ids.filter((id) => !places.has(id))
+    back: () => (stop(), stay([...outer.map((one) => one.id), ...[...groups.values()].flatMap((group) => group.fades.map((one) => one.id))])),
+    stay,
+    // Not a wait for anything: only so a row whose list kept it after all (and said nothing) is never left folded.
+    landed: () => void (giveUp ??= setTimeout(() => stay(ids), LATEST)),
+    rest: ids.filter((id) => !found.has(id))
   }
 }
 
 /**
- * Undo, the same backwards: told of rows about to come back (by their
- * `data-id`), before the write. A long list's row opens out from nothing, fading in, and the rows under it glide down
- * as it opens, the mirror of `leaveRows`, however many come back together (a whole pick). A row of any other list:
- * everything after it starts from where it stood and parts on the same clock; the row is in its place once they have.
+ * Undo, the same backwards: told of rows about to come back (by their `data-id`), before the write. Each row opens out
+ * from nothing, fading in, and the rows under it glide down as it opens; a tile fades in at its place while the tiles
+ * after it glide on to theirs; however many come back together (a whole pick), in any list.
  */
 export function expectBack(ids: string[]): void {
   if (still() || !ids.length) return
   const due = new Set(ids)
+  // Where each thing on screen stands now: tiles making way for one coming back glide on from there.
+  const before = new Map<string, DOMRect>()
+  for (const row of document.querySelectorAll<HTMLElement>('[data-id]')) {
+    if (row.closest(OUTSIDE) || before.has(row.dataset.id!)) continue
+    const at = row.getBoundingClientRect()
+    if (at.height && at.bottom > 0 && at.top < innerHeight) before.set(row.dataset.id!, at)
+  }
   // Most a screen holds: what comes back past these is out of sight (a list of hundreds drawn again).
   let opened = 0
   const watch = new MutationObserver((changes) => {
@@ -526,52 +618,44 @@ export function expectBack(ids: string[]): void {
       for (const row of node.matches('[data-id]') ? [node] : node.querySelectorAll<HTMLElement>('[data-id]'))
         if (due.has(row.dataset.id ?? '') && row.isConnected && !row.closest(OUTSIDE)) (due.delete(row.dataset.id!), back.push(row))
     }
-    // Read first, every row, then written: the page is laid out once.
-    const places = back.map((row) => [row, placeIn(row)] as const)
-    const opening = places.flatMap(([, place]) => (place && opened++ < 60 ? [{ ...place, tall: place.unit.offsetHeight, own: place.folds.offsetHeight, pad: getComputedStyle(place.folds).paddingBottom }] : []))
-    // Many back at once in other lists is that list drawn again, in one step: parted row by row, every row came back
-    // stacked at the first one's top, its words out of sight, and slid apart. Only a few part the rows.
-    const rooms = ids.length > FEW_BACK ? [] : places.flatMap(([row, place]) => (place ? [] : [[row, roomOf(row)] as const]))
-    for (const { unit, folds, tall, own, pad } of opening) {
-      unit.dataset[FOLDING] = String(tall)
-      folds.style.overflow = 'clip'
-      const run = folds.animate([
-        { height: '0px', paddingBottom: '0px', opacity: 0 },
-        { opacity: 0, offset: 0.3 },
-        { height: `${own}px`, paddingBottom: pad, opacity: 1 }
-      ], { duration: ROOM_MS, easing: ROOM_EASE })
-      const free = (): void => void (folds.style.removeProperty('overflow'), delete unit.dataset[FOLDING])
+    if (!back.length) return
+    // Read first, every place, then written: the page is laid out once.
+    const opening: { unit: HTMLElement; mark: HTMLElement | null; tall: number; own: number; pad: string }[] = []
+    const fading: HTMLElement[] = []
+    const making: { unit: HTMLElement; dx: number; dy: number }[] = []
+    for (const row of back) {
+      if (opened++ >= 60) break
+      const unit = ownBox(row)
+      const tiles = tilesOf(unit)
+      if (!tiles) {
+        const mark = markOf(unit)
+        opening.push({ unit, mark, tall: (mark ?? unit).offsetHeight, own: unit.offsetHeight, pad: getComputedStyle(unit).paddingBottom })
+        continue
+      }
+      fading.push(unit)
+      for (const tile of tiles) {
+        const id = rowOfUnit(tile)
+        const was = id ? before.get(id) : undefined
+        if (!was || tile === unit || making.some((one) => one.unit === tile)) continue
+        const now = (tile.matches('[data-id]') ? tile : tile.querySelector('[data-id]') ?? tile).getBoundingClientRect()
+        if (Math.abs(was.left - now.left) > 0.5 || Math.abs(was.top - now.top) > 0.5) making.push({ unit: tile, dx: was.left - now.left, dy: was.top - now.top })
+      }
+    }
+    for (const { unit, mark, tall, own, pad } of opening) {
+      if (mark) mark.dataset[FOLDING] = String(tall)
+      unit.style.overflow = 'clip'
+      const run = unit.animate([{ height: '0px', paddingBottom: '0px', opacity: 0 }, { opacity: 0, offset: 0.3 }, { height: `${own}px`, paddingBottom: pad, opacity: 1 }], { duration: ROOM_MS, easing: ROOM_EASE })
+      const free = (): void => void (unit.style.removeProperty('overflow'), mark && delete mark.dataset[FOLDING])
       void run.finished.then(free, free)
     }
-    for (const [row, by] of rooms) part(row, by)
+    for (const unit of fading) unit.animate([{ opacity: 0, scale: '0.94' }, { opacity: 1, scale: '1' }], { duration: ROOM_MS, easing: ROOM_EASE })
+    for (const { unit, dx, dy } of making) unit.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0px 0px' }], { duration: ROOM_MS, easing: ROOM_EASE, composite: 'add' })
     if (!due.size) stop()
   })
   // Not a wait for anything: the page is not watched for ever for a row that came back somewhere out of sight.
   const giveUp = setTimeout(() => stop(), LATEST)
   const stop = (): void => (watch.disconnect(), clearTimeout(giveUp))
   watch.observe(document.body, { childList: true, subtree: true })
-}
-
-/**
- * How much room a row drawn again takes: from its top to the top of what comes next, its air included, read off
- * the outermost box that holds it alone.
- */
-function roomOf(row: HTMLElement): number {
-  const unit = unitOf(row)
-  const next = unit.nextElementSibling
-  const to = next instanceof HTMLElement ? next.getBoundingClientRect().top - offBy('translate', next) - unit.getBoundingClientRect().top : 0
-  // Never more than the row and a little air: a row alone in its list is held by the whole list, which is no measure of it.
-  const own = row.getBoundingClientRect().height
-  return to >= own - 0.5 && to < own * 2 ? to : own
-}
-
-function part(row: HTMLElement, by: number): void {
-  if (by < 0.5) return
-  const scroller = scrollerOf(row)
-  // Out of sight while the rows part, in its place once they have.
-  row.animate({ visibility: ['hidden', 'hidden'] }, { duration: ROOM_MS, easing: 'cubic-bezier(0.42, 0, 0.58, 1)' })
-  for (let at: HTMLElement = row; at.parentElement && at !== scroller && at !== document.body; at = at.parentElement)
-    for (let next = at.nextElementSibling; next; next = next.nextElementSibling) if (next instanceof HTMLElement) ride('translate', next, -by, 0)
 }
 
 /**
