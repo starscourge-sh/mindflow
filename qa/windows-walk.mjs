@@ -599,6 +599,45 @@ try {
       JSON.stringify({ afterCopy, copied }))
   }
 
+  // ── A person in a note carried to the right, as a page link is ──
+  // The owner (18 Dec), in "The creature's three books": "why can i drag a page link but i can't drag a source". The page
+  // link came up as a card with "Open on the left" and "Open on the right"; "Mary Shelley" beside it did not move. Her
+  // chip carried by the mouse onto "Open on the right": a new side opens on her page in People.
+  {
+    await mainUp()
+    await h.keyboard.press('Escape')
+    await h.locator('[data-split-area] [data-pane]').first().locator('[data-tab]').first().click().catch(() => {})
+    await wait(400)
+    await h.keyboard.press('Meta+k'); await wait(500); await h.keyboard.type('three books', { delay: 20 }); await wait(1200)
+    const found = h.locator('div[aria-label="Search"] button[data-row]', { hasText: /creature.s three books/ }).first()
+    if (await found.count()) await found.click(); else await h.keyboard.press('Escape')
+    const chip = h.locator('[data-split-area] [data-pane] .ProseMirror a.tiptap-note-link[data-note="person:Mary Shelley"]').first()
+    await until(async () => (await chip.count()) > 0, 12000)
+    await chip.scrollIntoViewIfNeeded().catch(() => {})
+    const from = await chip.boundingBox().catch(() => null)
+    const before = (await panes()).length
+    let seen = null
+    if (from) {
+      const start = { x: from.x + from.width / 2, y: from.y + from.height / 2 }
+      await h.mouse.move(start.x, start.y); await h.mouse.down()
+      for (let i = 1; i <= 4; i++) (await h.mouse.move(start.x + i * 10, start.y + i * 30), await wait(40))
+      await wait(300)
+      seen = await h.evaluate(() => ({ card: document.querySelector('[data-split-card]')?.textContent?.trim() ?? null, cards: [...document.querySelectorAll('[data-split-zone]')].map((one) => one.getAttribute('aria-label')) }))
+      const right = await h.locator('[data-split-zone="right"]').boundingBox().catch(() => null)
+      const mid = { x: start.x + 40, y: start.y + 120 }
+      if (right) for (let i = 1; i <= 10; i++) (await h.mouse.move(mid.x + ((right.x + right.width / 2 - mid.x) * i) / 10, mid.y + ((right.y + right.height / 2 - mid.y) * i) / 10), await wait(40))
+      await wait(250); await h.mouse.up()
+    }
+    const opened = await until(() => h.evaluate(() => {
+      const last = [...document.querySelectorAll('[data-split-area] [data-pane]')].at(-1)
+      return last?.querySelector('[data-source-page="attribution"] [data-source-name]')?.textContent?.trim() === 'Mary Shelley'
+    }), 6000)
+    const after = (await panes()).length
+    check('"Mary Shelley" in a note carried like its page link: a card with her name, "Open on the right", and let go there her page opens in a new side',
+      !!from && /Mary Shelley/.test(seen?.card ?? '') && !!seen?.cards.includes('Open on the right') && after === before + 1 && opened,
+      JSON.stringify({ chip: !!from, seen, before, after, opened }))
+  }
+
   // An everyday user opens a linked study card to the side, then ⌘W: the side it opened closes, never leaving the
   // card's list behind, a page never asked for; and the tab names the card, not its list (the owner, 17 Dec: a card
   // dropped to the right said "Space" and ⌘W showed the Space folder: "why do we keep having these silly navigation

@@ -103,12 +103,27 @@ function sourceOf(target: EventTarget | null): { node: HTMLElement; carried: Car
   const tab = target.closest<HTMLElement>('[data-tab]')
   const row = tab?.closest<HTMLElement>('[data-tab-row]')
   if (tab && row) return { node: tab, carried: { tab: { pane: row.dataset.tabRow!, key: tab.dataset.tab! }, open: tab.dataset.tabOpen, title: tab.dataset.dragTitle ?? 'New note' }, column: false }
-  const chip = target.closest<HTMLElement>('a.tiptap-note-link[data-note]')
+  // Anything in a note that opens something on a click carries as what it opens: a link to a note, a person, a character,
+  // a work or a tag, and a chip that says what it opens itself (a citation, `data-drag-open`). People, characters and tags
+  // were turned away here, so a page link dragged and "Mary Shelley" beside it did not (the owner, 18 Dec: "why can i drag
+  // a page link but i can't drag a source"). Only a link to nothing yet, which makes its page on a click, stays put.
+  const chip = target.closest<HTMLElement>('a.tiptap-note-link[data-note], .ProseMirror [data-drag-open]')
+  if (chip?.dataset.dragOpen) return { node: chip, carried: { open: chip.dataset.dragOpen, title: titleOf(chip) }, column: false }
+  // A #tag typed in the words opens its page on a click too (tokens.ts), so it carries the same; but pressed while the
+  // caret is already in it, the press is for fixing its letters, as there, and nothing is carried.
+  const tag = target.closest<HTMLElement>('.ProseMirror .tiptap-token[data-token="tag"][data-note^="tag:"]')
+  if (tag) {
+    const caret = document.getSelection()?.anchorNode
+    if (caret && tag.contains(caret) && tag.closest('.ProseMirror')?.contains(document.activeElement)) return null
+    return { node: tag, carried: { open: tag.dataset.note!, title: (tag.textContent ?? '').trim() }, column: false }
+  }
   if (chip) {
     const raw = chip.getAttribute('data-note') ?? ''
     const [type, id] = raw.includes(':') ? [raw.slice(0, raw.indexOf(':')), raw.slice(raw.indexOf(':') + 1)] : ['capture', raw]
-    if (type === 'person' || type === 'character' || type === 'tag' || !id) return null
-    return { node: chip, carried: { open: `${type}:${id}`, title: (chip.textContent ?? '').replace(/^@/, '').trim() }, column: false }
+    if (!id) return null
+    // Its words alone: a person's face before them may be drawn as their initials ("MS").
+    const words = chip.querySelector('.tiptap-note-link-label')?.textContent ?? chip.textContent ?? ''
+    return { node: chip, carried: { open: `${type}:${id}`, title: words.replace(/^@/, '').trim() }, column: false }
   }
   if (target.closest('[contenteditable="true"]')) return null
   const own = target.closest<HTMLElement>('[data-drag-open]')
@@ -228,8 +243,15 @@ const pinRefOf = (carried: Carried, node: HTMLElement | undefined): { type: stri
   return ref && PINNABLE.includes(ref.type) ? ref : null
 }
 
+/** Kinds that are opened, never kept: a person, a character, a work, a tag. Carried from a link, only a pane or a row of tabs takes one. */
+const OPENS_ONLY = ['person', 'character', 'work', 'tag']
+
 const takes = (place: HTMLElement, carried: Carried, node: HTMLElement | undefined): boolean => {
   if (place.dataset.binDrop !== undefined) return !!binRefOf(carried, node)
+  // No folder, queue or Writing keeps a person or a work: lit, it promised a keep that filed "Mary Shelley" as a gem. A tag
+  // still goes to a folder, which gathers what carries it.
+  const opens = !carried.row && !carried.tab && carried.open ? carried.open.slice(0, carried.open.indexOf(':')) : ''
+  if (OPENS_ONLY.includes(opens)) return !!place.dataset.tabRow || (opens === 'tag' && place.dataset.keepDrop !== undefined)
   const task = carried.open?.startsWith('task:') || !!node?.closest('[data-task-row]')
   // Favorites takes a note; the Tags section takes nothing (letting go there did nothing, though it lit).
   if (place.dataset.sideDrop) return place.dataset.sideDrop === 'pinned' && !!pinRefOf(carried, node)
