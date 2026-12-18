@@ -138,7 +138,9 @@ const said = (things: Thing[]): string => {
  * These things kept in a folder (null: in none), with the notice, sound and Undo every move has. A note from the Inbox
  * leaves it ("out of the Inbox"); taken out of every folder, it goes back there.
  */
-export async function keepIn(things: Thing[], folder: { id: string; name: string } | null, { away = false, titles }: { /** Kept from quick capture as it goes: said in the main window too, where it can be read, with the same Undo. */ away?: boolean; /** What each is called, by id, as the drop that moves it shows it: its row is drawn in the folder at once. */ titles?: Record<string, string> } = {}): Promise<void> {
+export async function keepIn(things: Thing[], folder: { id: string; name: string } | null, { away = false, titles, box = false }: { /** Kept from quick capture as it goes: said in the main window too, where it can be read, with the same Undo. */ away?: boolean; /** What each is called, by id, as the drop that moves it shows it: its row is drawn in the folder at once. */ titles?: Record<string, string>
+  /** Sent from quick capture, whose sound as it sent was this one: one sound, not two. */
+  box?: boolean } = {}): Promise<void> {
   if (!things.length) return
   // Tasks live in projects, never in folders (main/folders.ts `fileThings` refuses them): said, not silently dropped.
   if (folder && things.every((one) => one.type === 'task')) return refuse('Tasks live in projects: use “Move to project…”')
@@ -157,7 +159,7 @@ export async function keepIn(things: Thing[], folder: { id: string; name: string
   const moved = was.filter((one) => one.folder !== (folder?.id ?? null))
   if (!moved.length) return refuse(folder ? `Already in “${folder.name}”` : 'Already in no folder')
   const fromInbox = folder && was.some((one) => one.type === 'capture' && one.status === 'open')
-  chime(folder ? 'gather' : 'separate')
+  if (!box) chime(folder ? 'gather' : 'separate')
   const text = folder ? `Moved ${said(moved)} into “${folder.name}”${fromInbox ? ', out of the Inbox' : ''}${tasksStay(things)}` : `Took ${said(moved)} out of its folder`
   toast(text, () => void folders.unfile(was).then(() => chime(folder ? 'separate' : 'gather')))
   if (away) window.api.sayInHome({ text, unfile: was, undo: [], open: null })

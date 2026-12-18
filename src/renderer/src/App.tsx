@@ -1,6 +1,6 @@
 import { themeActions } from '@/lib/theme'
 import { askFolder, keepIn, useFolders } from '@/lib/folders'
-import { asFolders, moveToProject, useProjects } from '@/lib/projects'
+import { asFolders, useProjects } from '@/lib/projects'
 import { deskAwayAction, useDeskAway } from '@/lib/desk-away'
 import { useReadsIn } from './lib/reads-in'
 import { clock } from '@/lib/clock'
@@ -2006,8 +2006,7 @@ export default function App(): React.JSX.Element {
       const placeOnly = (text: string): boolean => !text.replace(FOLDER_MARK, '').trim()
       const keptLines = list.list.flatMap((line, at) => (placeOnly(line.text) ? [] : [{ line: folder ? { ...line, text: withoutWord(line.text, folder.text).trim() } : line, plain: plan?.listPlain?.[at] }]))
       if (!keptLines.length) return refuse(`Nothing to make: ${quoted(list.list[0]?.text.trim() ?? '>', 40)} names a ${folder ? 'project' : 'place'}, not a task. Write the task before it`)
-      void makeListTasks(keptLines.map((one) => one.line), { onUndo: () => bringBack(sent), away: !more, plain: plan?.listPlain && keptLines.map((one) => one.plain ?? { text: '', plain: [] }) })
-        .then((made) => (folder ? moveToProject(made.filter((one) => !one.existed).map((one) => one.id), folder, { away: !more }) : undefined))
+      void makeListTasks(keptLines.map((one) => one.line), { onUndo: () => bringBack(sent), away: !more, plain: plan?.listPlain && keptLines.map((one) => one.plain ?? { text: '', plain: [] }), into: folder })
       fresh()
       if (!more) putAway()
       return
@@ -2016,7 +2015,9 @@ export default function App(): React.JSX.Element {
     // sound started and its words read into Markdown first, stayed 397 ms; the four after it 120). The save and all
     // that follows finish while it is hidden; the words are read below, and the box is cleared once it is hidden.
     if (!more) putAway()
-    chime('send')
+    // One action, one sound (the owner, 18 Dec: "why are there two sounds after saving such a note?"): with ">place",
+    // the sound of where it went, the one a move into a project or a folder makes; the making and the keeping are silent.
+    chime(folder && folder.project === action ? 'gather' : 'send')
     // The top edge lights green: kept, without a word; and one sweep round the box, where it is still seen.
     if (more) beam('success')
     // A meaning taken with Tab goes with it as the Word's own fields.
@@ -2085,12 +2086,11 @@ export default function App(): React.JSX.Element {
         if (action) {
           // The welcome shows the task it became itself; the box says nothing over it.
           // Undone, the capture goes too and the box comes back as it was sent.
-          const made = await makeTask({ capture: id, plain: plan?.taskPlain, whole: true }, 'Added to your tasks', { quiet: document.documentElement.hasAttribute('data-welcome-ph'), box: more ? 'here' : 'away', onUndo: () => (void haligtree.unlift('capture', id), bringBack(sent)) })
-          // ">thesis": the task it became moved to that project, with the one picker's notice and Undo.
-          if (made && folder) await moveToProject([made.id], folder, { away: !more })
-        } else if (folder) {
+          // ">thesis": made in that project, said once: "Added to your tasks in thesis".
+          await makeTask({ capture: id, plain: plan?.taskPlain, whole: true }, 'Added to your tasks', { quiet: document.documentElement.hasAttribute('data-welcome-ph'), box: more ? 'here' : 'away', into: folder?.project ? folder : null, onUndo: () => (void haligtree.unlift('capture', id), bringBack(sent)) })
+        } else if (folder && !folder.project) {
           // ">thesis": kept in that folder, out of the Inbox, said and undone as the one picker's keep is (lib/folders.ts).
-          await keepIn([{ type: 'capture', id }], folder, { away: !more })
+          await keepIn([{ type: 'capture', id }], folder, { away: !more, box: true })
         } else if (!document.documentElement.hasAttribute('data-welcome-ph')) {
           // A plain note takes back the same way as every other send: the
           // capture goes, and the box comes back as it was sent.

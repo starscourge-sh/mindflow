@@ -5,7 +5,7 @@ import { unquoted } from '../../../main/clip'
 import { binned, seeTheBin } from './to-bin'
 import { binFlight } from './fly-home'
 import { expectBack } from './room'
-import { askTaskLinks, splitTags, taskSaid, haligtree, type Made, type Task, type TaskWas } from './haligtree'
+import { askTaskLinks, call, splitTags, taskSaid, haligtree, type Made, type Task, type TaskWas } from './haligtree'
 import { flying } from './capture-links'
 import { ask, refuse, toast } from '@/components/haligtree/ui'
 import { PRIORITY_NAMES, bucketOf, monthKey, readTask, readySaid } from '../../../main/task-words'
@@ -44,10 +44,13 @@ type TaskSource =
 export async function makeTask(
   from: TaskSource,
   said: string | ((made: Made) => string | Promise<string>) = 'Now a task',
-  { onUndo, quiet = false, box }: { onUndo?: () => void; /** Made without a word: something else on screen already shows it. */ quiet?: boolean
+  { onUndo, quiet = false, box, into }: { onUndo?: () => void; /** Made without a word: something else on screen already shows it. */ quiet?: boolean
     /** Sent from quick capture, whose send sound answered it: one sound, not two. 'away': the box went as it sent, so the
      * main window says it as well, with its own Undo, as a list made from the box is. */
-    box?: 'here' | 'away' } = {}
+    box?: 'here' | 'away'
+    /** ">haligtree": made in that project, as a task typed with the mark is (haligtree.ts addTask): one task, one notice
+     * ("Added to your tasks in haligtree"), one Undo, never made and then moved with a sound and a notice of its own. */
+    into?: { id: string; name: string } | null } = {}
 ): Promise<Made | null> {
   const [got, links] =
     'capture' in from ? [await flying(from.capture, 'task', () => haligtree.toTask(from.capture, from.plain, from.whole)), [from.capture]]
@@ -74,6 +77,10 @@ export async function makeTask(
   }
   // Typed into an add field: at the top of its part in your own order, unless Tasks' "New tasks go" says the bottom.
   if ('text' in from && !made.existed && !made.also?.length) await toTop(made.id)
+  if (into && !made.existed) {
+    await call('projects:file', [made.id, ...(made.also ?? []).filter((one) => !one.existed).map((one) => one.id)], into.id)
+    made.filed = into
+  }
   // Only what this took out of the Inbox goes back there on undo.
   const reopen = made.resolved ?? []
   if (quiet) return made
@@ -116,7 +123,9 @@ const joinedSaid = (joined: number): string =>
  * “Show them”. `away`: the box is going as it makes them, so
  * the main window says it as well, with its own Undo.
  */
-export async function makeListTasks(list: ListTask[], { today = false, onUndo, away = false, plain }: { today?: boolean; onUndo?: () => void; away?: boolean; plain?: { text: string; plain: { from: number; to: number }[] }[] } = {}): Promise<Made[]> {
+export async function makeListTasks(list: ListTask[], { today = false, onUndo, away = false, plain, into }: { today?: boolean; onUndo?: () => void; away?: boolean; plain?: { text: string; plain: { from: number; to: number }[] }[]
+  /** ">haligtree": every new one made in that project, said and sounded as one move there, never made and then moved. */
+  into?: { id: string; name: string } | null } = {}): Promise<Made[]> {
   const made: Made[] = []
   for (const [index, line] of list.entries()) {
     // The words the box kept plain in this line, if the box read it as this line ("camping:" made "camping").
@@ -129,9 +138,11 @@ export async function makeListTasks(list: ListTask[], { today = false, onUndo, a
   }
   const joined = made.filter((one) => one.existed).length
   const fresh = new Set(made.filter((one) => !one.existed).map((one) => one.id))
+  if (into && fresh.size) await call('projects:file', [...fresh], into.id)
   const undated = (await haligtree.tasks()).filter((task) => fresh.has(task.id) && task.status === 'open' && !task.waitingOn && !task.recurrence && placed(task) === null && !bucket(task)).length
-  chime(madeCue(made))
-  const said: Said = { text: `Made ${tasksSaid(list)}${joinedSaid(joined)}${undatedSaid(undated, fresh.size)}`, undo: made.map((one) => ({ id: one.id, existed: one.existed })), open: undated ? 'later' : made.length === 1 ? made[0].id : null }
+  // One action, one sound: where they went, when a place was named (the owner, 18 Dec: "why are there two sounds").
+  chime(into && fresh.size ? 'gather' : madeCue(made))
+  const said: Said = { text: `Made ${tasksSaid(list)}${into && fresh.size ? ` in ${into.name}` : ''}${joinedSaid(joined)}${undatedSaid(undated, fresh.size)}`, undo: made.map((one) => ({ id: one.id, existed: one.existed })), open: undated ? 'later' : made.length === 1 ? made[0].id : null }
   // Said in the box too, where its Undo also puts the list back in the box.
   if (away) window.api.sayInHome(said)
   say(said, onUndo)
