@@ -870,6 +870,12 @@ try {
     const year = await pageText()
     const month = await h.evaluate(() => new Date().toLocaleDateString('en-GB', { month: 'long' }))
     check("Journal › Year: this month's row reads its new name", (await pageId()) === 'yearpage' && year.includes('The month of the move') && /1 of \d+ months? named/.test(year), year.slice(0, 400))
+    // “Digest” stands at the right of the Year's bar as on the Week's and Month's (the 18 Dec board): it had none.
+    await h.locator('[data-period-actions] [data-period-digest^="year:"]').first().click().catch(() => undefined)
+    const yearStory = h.locator('[data-wrap-story^="year:"]')
+    await yearStory.waitFor({ timeout: 8000 }).catch(() => undefined)
+    check("Journal › Year: “Digest” on its bar opens the year's digest", (await yearStory.count()) > 0, await h.evaluate(() => document.querySelector('[role="dialog"]')?.getAttribute('aria-label') ?? 'no dialog'))
+    for (let i = 0; i < 4 && (await yearStory.count()); i++) await (await h.keyboard.press('Escape'), wait(700))
     // The switch lights "Year" on the Year page: its chosen tab and its dark pill both over "Year" once settled
     // (13 Dec frames, week-walk sheet 07: the Year page with "Month" lit).
     await wait(800)
