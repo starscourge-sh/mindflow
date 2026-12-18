@@ -517,6 +517,9 @@ function allMedia(): Media[] {
   // Notes put away in the Archive or the Bin: their files still count as used (never let go, never cleared as unused), but
   // Files lists them no more, and a click on one never opens an empty page (the owner, 29 Nov, item 235).
   const archived = new Set(rows.filter((row) => row.archived).map((row) => `${row.type}:${row.id}`))
+  // Each note's own date, so a file is dated by the newest note still in sight, never by one put away.
+  const dated = new Map(rows.map((row) => [`${row.type}:${row.id}`, row.at]))
+  const addedAt = new Map<string, string>()
   const tiles = new Map<string, Media>()
   const live = new Set<string>()
   const transcripts = new Map<string, string>()
@@ -544,6 +547,7 @@ function allMedia(): Media[] {
   for (const key of read.keys()) if (!live.has(key)) read.delete(key)
   const hows = settle(db, tiles)
   for (const row of addedRows(db)) {
+    addedAt.set(row.src, row.at)
     const was = tiles.get(row.src)
     const kind = kindByEnd(row.src)
     if (was) {
@@ -577,7 +581,8 @@ function allMedia(): Media[] {
     if (!uses.length && !one.added) return []
     // Spoken for by the newest note still in sight, or by the library when only archived notes held it.
     const first = uses[0]
-    return [{ ...one, uses, ...(first ? { type: first.type, id: first.id, title: first.title, private: uses.some((use) => use.private) } : { type: '', id: '', title: '', private: false }) }]
+    const at = [first && dated.get(`${first.type}:${first.id}`), addedAt.get(one.src)].filter((when): when is string => !!when).sort().at(-1) ?? one.at
+    return [{ ...one, uses, at, ...(first ? { type: first.type, id: first.id, title: first.title, private: uses.some((use) => use.private) } : { type: '', id: '', title: '', private: false }) }]
   })
   db.exec(OPENED)
   const opened = new Map((db.prepare('select src, at from media_opened').all() as { src: string; at: string }[]).map((one) => [one.src, one.at]))
