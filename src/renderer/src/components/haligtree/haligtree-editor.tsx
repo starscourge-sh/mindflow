@@ -99,7 +99,7 @@ import { Bookmark } from "@/extensions/bookmark"
 import { Callout } from "@/extensions/callout"
 import { TextColumns } from "@/extensions/text-columns"
 import { Caption, captioned } from "@/extensions/caption"
-import { MarginNotes } from "@/extensions/margin-notes"
+import { MarginNotes, linesNoted } from "@/extensions/margin-notes"
 import { Column, Columns, draggedOf, dropBeside, moveBlocks } from "@/extensions/columns"
 import { Attachment } from "@/extensions/attachment"
 import { Meeting, MeetingLine } from "@/extensions/meeting"
@@ -2015,7 +2015,9 @@ function Surface({
       const { content } = instance.options
       if (!content || typeof content !== "object" || Array.isArray(content)) return
       const held = new Set<string>()
-      instance.setOptions({ content: liftBlocks(content, instance.schema, (block) => void (block.attrs?.src && held.add(String(block.attrs.src)))) })
+      // Each margin note on its own line, never on the list round it (margin-notes.ts `linesNoted`). Shown so, saved so
+      // once the note is next changed.
+      instance.setOptions({ content: liftBlocks(linesNoted(content), instance.schema, (block) => void (block.attrs?.src && held.add(String(block.attrs.src)))) })
       if (held.size) readInLine.set(instance, held)
     },
     onMount: ({ editor: instance }) => {

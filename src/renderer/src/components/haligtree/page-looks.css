@@ -14,6 +14,15 @@
   z-index: 2;
   font-family: var(--mf-hand);
   user-select: text;
+  /* Its level is its `translate` (margin-notes.ts `stack`): pushed under a note above it, or back to its own line, it
+     glides there, never jumps (the owner, 18 Dec: the notes jumped up and down as the pointer moved over the lines). */
+  transition: translate 180ms var(--mf-ease);
+}
+/* Folded to the lines it has room for beside its own block (`stack`), so the note under it can stand by its own line:
+   its last line fades out. Pressed, it opens whole to be written in. */
+.mf-margin-note[data-folded] .mf-margin-text {
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 1.2em), transparent);
 }
 .mf-margin-mark {
   display: block;
@@ -112,7 +121,7 @@ html[data-motion='off'] .mf-margin-cue { transition: none; }
 }
 /* A note just asked for comes in, once; a page opened with notes shows them still. */
 .mf-margin-note[data-fresh] { animation: mf-margin-cue-in 180ms ease-out; }
-html[data-motion='off'] .mf-margin-note { animation: none; }
+html[data-motion='off'] .mf-margin-note { animation: none; transition: none; }
 
 /* The page from its left edge: the margin column (a note, in a hand), the rule, the + and the grip, then the words.
    The grip stands where it does on every other page, just left of its line, and the note's column steps a grip's

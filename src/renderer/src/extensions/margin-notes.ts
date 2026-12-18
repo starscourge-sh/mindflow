@@ -1,5 +1,5 @@
 import { laidAt } from "@/lib/laid-at"
-import { Extension, type Editor } from "@tiptap/core"
+import { Extension, type Editor, type JSONContent } from "@tiptap/core"
 import type { Node as PMNode } from "@tiptap/pm/model"
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state"
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view"
@@ -595,16 +595,77 @@ function rescued(trs: readonly Transaction[], before: EditorState, after: Editor
 }
 
 /**
+ * A note is kept on the line it is written beside, never on the list round it. Kept on a list it was drawn by the
+ * list's first item, whichever that was: the first item carried away by its grip took the note out of sight with it
+ * while the note stayed the list's, and let go, the note stood beside whatever item was first now (the owner, 18 Dec:
+ * Seneca's credit beside the wrong quote after a move, "what the fuck is happening here?"). So a note found on a list
+ * goes on to its first item, joined under any note that item has: as a page is read in (`linesNoted`), and after any
+ * change that brings one in (a paste, a page laid in whole). New notes are asked for beside the item (`marginTarget`).
+ */
+function onLines(doc: PMNode, tr: Transaction): void {
+  doc.descendants((node, pos) => {
+    if (node.isTextblock) return false
+    const item = node.firstChild
+    if (!LISTS.includes(node.type.name) || !node.attrs.margin || !item || !NOTED.has(item.type.name)) return true
+    tr.setNodeAttribute(pos, "margin", null)
+    tr.setNodeAttribute(pos + 1, "margin", [item.attrs.margin, node.attrs.margin].filter(Boolean).join("\n"))
+    return true
+  })
+}
+
+/** The same for a page as it is read in, before its editor is made (haligtree-editor.tsx): it opens with each note on its line. */
+export function linesNoted(doc: JSONContent): JSONContent {
+  const content = doc.content?.map(linesNoted)
+  const kept = content && content.some((one, at) => one !== doc.content![at]) ? { ...doc, content } : doc
+  if (!LISTS.includes(doc.type ?? "") || !doc.attrs?.margin || !content?.length) return kept
+  const [first, ...rest] = content
+  const margin = [first.attrs?.margin, doc.attrs.margin].filter(Boolean).join("\n")
+  return { ...doc, attrs: { ...doc.attrs, margin: null }, content: [{ ...first, attrs: { ...first.attrs, margin } }, ...rest] }
+}
+
+/** The notes each editor placed last: one drawn afresh since (its line redrawn round it) is placed again at once. */
+const placed = new WeakMap<EditorView, HTMLElement[]>()
+
+/** This editor's own notes: a note shown inside this one (an embed) places its own. */
+const notesOf = (view: EditorView): HTMLElement[] => [...view.dom.querySelectorAll<HTMLElement>("[data-margin-note]")].filter((one) => one.closest(".ProseMirror") === view.dom)
+
+/** Whether a note was drawn afresh, or one went, since the notes were last placed. */
+function redrawn(view: EditorView): boolean {
+  const was = placed.get(view) ?? []
+  const now = notesOf(view)
+  return now.length !== was.length || now.some((one, at) => one !== was[at])
+}
+
+type Watch = { observe: (el: Element) => void; unobserve: (el: Element) => void }
+
+/**
  * Notes that would stand on each other (a short line with a long note, the next line with its own) are set one
  * under the other, in the order of the page, so each is still beside its own block or the first free place under it.
- * Only the notes the margin shows are placed; the rest are marks.
+ * Where the one under would so be pushed past its own block's last line, beside lines not its own, the one over it is
+ * folded instead to the lines it has room for (a fade at its foot; pressed, it opens whole to be written in), and each
+ * stands beside its own line. Only the notes the margin shows are placed; the rest are marks.
+ *
+ * Each note's place glides (page-looks.css). A note drawn afresh is set at its place before it is painted, with no
+ * glide: another plugin's marks redrawing its line made the note anew, unplaced, and it was not placed again until
+ * the page itself changed, so as the pointer and the caret moved over the lines the notes stood on each other one
+ * moment and apart the next (the owner, 18 Dec). `watch` keeps each note's own size watched, so a note that grows
+ * (its hand's letters loaded, its words wrapped anew) places the rest again.
  */
-function stack(view: EditorView): void {
+function stack(view: EditorView, watch?: Watch): void {
   const count = key.getState(view.state)?.count ?? 0
-  if (!count) return
-  // This editor's own notes: a note shown inside this one (an embed) places its own.
-  const notes = [...view.dom.querySelectorAll<HTMLElement>("[data-margin-note]")].filter((one) => one.closest(".ProseMirror") === view.dom)
-  for (const one of notes) one.style.translate = ""
+  const notes = count ? notesOf(view) : []
+  const was = placed.get(view) ?? []
+  placed.set(view, notes)
+  for (const one of was) if (!notes.includes(one)) watch?.unobserve(one)
+  if (!notes.length) return
+  const fresh = notes.map((one) => !was.includes(one))
+  const texts = notes.map((one) => one.querySelector<HTMLElement>(".mf-margin-text"))
+  // Read whole: a fold from before is let go of first.
+  notes.forEach((one, at) => {
+    one.removeAttribute("data-folded")
+    one.style.width = ""
+    if (texts[at]) texts[at]!.style.maxHeight = ""
+  })
   // Every place read before anything is written, and read where the page lays it, never where a slide shows it: a
   // block carried by its grip and let go is still sliding home as the note changes, and read from the screen its
   // note was pushed by the slide and drawn over its own words (editor-stress, 17 Dec).
@@ -612,13 +673,53 @@ function stack(view: EditorView): void {
   // A note is placed from its block, and a block inside a list or a quote starts further in than the page's words:
   // each note is drawn back by as much, so every note and mark stands in the one column.
   const ins = notes.map((one) => (one.offsetParent instanceof HTMLElement ? Math.round(laidAt(one.offsetParent).left - words) : 0))
-  const shown = notes.map((one) => !!one.querySelector<HTMLElement>(".mf-margin-text")?.offsetParent && !one.hasAttribute("data-open"))
+  const shown = notes.map((one, at) => !!texts[at]?.offsetParent && !one.hasAttribute("data-open"))
+  // Never past the edge of the box the page is cut to (the note's pane, else the window): a note beside a quote stood
+  // off the page, only its last letters showing at the pane's edge (the owner, 18 Dec: "why the misalignement?"). One
+  // short of room is moved in by as much and its words wrap in what is left.
+  let clip: HTMLElement | null = view.dom.parentElement
+  while (clip && clip !== document.body && getComputedStyle(clip).overflowX === "visible") clip = clip.parentElement
+  const edge = (clip && clip !== document.body ? laidAt(clip).left - clip.scrollLeft : 0) + 4
+  const short = notes.map((one, at) => (shown[at] ? Math.max(0, Math.ceil(edge - (laidAt(one).left - ins[at]))) : 0))
+  // Narrowed before the heights are read, so the stacking below counts the lines it wraps to.
+  const wide = notes.map((one) => one.offsetWidth)
+  notes.forEach((one, at) => void (short[at] && (one.style.width = `${Math.max(48, wide[at] - short[at])}px`)))
   const rects = notes.map((one) => { const at = laidAt(one); return { top: at.top, bottom: at.top + one.offsetHeight } })
+  // The foot of each note's own block: past it, a note stands beside lines not its own.
+  const ends = notes.map((one) => {
+    const host = one.parentElement?.closest<HTMLElement>("[data-margin-host]")
+    return host ? laidAt(host).top + host.offsetHeight : Infinity
+  })
+  const written = texts.find((one, at) => one && shown[at])
+  const line = (written && parseFloat(getComputedStyle(written).lineHeight)) || 20
+  const push = notes.map(() => 0)
+  const fold: (number | null)[] = notes.map(() => null)
   let free = -Infinity
+  let over = -1
+  notes.forEach((_, at) => {
+    if (!shown[at]) return
+    let by = Math.max(0, free - rects[at].top)
+    if (by && over >= 0 && rects[at].top + by > ends[at] - line && !notes[over].hasAttribute("data-writing")) {
+      const room = Math.floor((rects[at].top - 4 - (rects[over].top + push[over])) / line) * line
+      if (room >= line) (fold[over] = room), (by = 0)
+    }
+    push[at] = by
+    free = rects[at].bottom + by + 4
+    over = at
+  })
   notes.forEach((one, at) => {
-    const push = shown[at] ? Math.max(0, free - rects[at].top) : 0
-    if (shown[at]) free = rects[at].bottom + push + 4
-    if (ins[at] || push) one.style.translate = `${-ins[at]}px ${push}px`
+    if (fold[at] != null && texts[at]) (texts[at]!.style.maxHeight = `${fold[at]}px`), one.setAttribute("data-folded", "")
+    if (fresh[at]) one.style.transition = "none"
+    const x = short[at] - ins[at]
+    one.style.translate = x || push[at] ? `${x}px ${push[at]}px` : ""
+  })
+  if (!fresh.some(Boolean)) return
+  // Set where they stand before they are painted, then gliding from there on.
+  void view.dom.offsetHeight
+  notes.forEach((one, at) => {
+    if (!fresh[at]) return
+    one.style.transition = ""
+    watch?.observe(one)
   })
 }
 
@@ -661,7 +762,14 @@ export const MarginNotes = Extension.create({
             return { editing, visit: old.visit + (meta != null ? 1 : 0), ...decorate(editor, state, editing) }
           },
         },
-        appendTransaction: rescued,
+        appendTransaction: (trs, before, after) => {
+          const tr = rescued(trs, before, after)
+          // A note brought in on a list (a paste, a page laid in whole) goes on to its line. Words typed change no block.
+          if (!key.getState(after)?.count || trs.every((one) => !one.docChanged || onlyWordsChanged(one))) return tr
+          const out = tr ?? after.tr
+          onLines(out.doc, out)
+          return out.docChanged ? out : null
+        },
         props: {
           decorations: (state) => key.getState(state)?.set,
           // A click in the empty margin beside a block writes there, as a pencil would (the owner, 13 Dec: "it says the
@@ -680,9 +788,9 @@ export const MarginNotes = Extension.create({
         view: (view) => {
           // The notes are placed when the page changed size, as well as when the notes did.
           const cue = marginCue(view)
-          const size = new ResizeObserver(() => (stack(view), cue.place()))
+          const size = new ResizeObserver(() => (stack(view, size), cue.place()))
           size.observe(view.dom)
-          stack(view)
+          stack(view, size)
           // The margin look is turned on and off on the page around the editor, which tells its editors (page-looks.tsx
           // PageLooksMark), as it tells the line numbers; no watch on the whole window for it.
           const looked = (): void => cue.place()
@@ -691,8 +799,13 @@ export const MarginNotes = Extension.create({
           const first = requestAnimationFrame(looked)
           return {
             update: (now, before) => {
-              if (now.state.doc === before.doc && key.getState(now.state) === key.getState(before)) return
-              stack(now)
+              if (now.state.doc === before.doc && key.getState(now.state) === key.getState(before)) {
+                // The page is the same, but a note may have been drawn afresh with its line (another plugin's marks
+                // changed round it as the caret or the pointer moved): placed again before it is painted.
+                if (key.getState(now.state)?.count && redrawn(now)) stack(now, size)
+                return
+              }
+              stack(now, size)
               cue.place()
               // A note just gone into: written where it stands, as a caption is, the caret where its words were
               // pressed, else at their end. A frame later, as a caption's is: the menu that asked for it gives the
