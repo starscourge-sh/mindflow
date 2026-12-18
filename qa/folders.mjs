@@ -474,7 +474,10 @@ try {
   await h.locator(`aside [data-folder-fold="${thesis.id}"]`).click()
   await wait(400)
 
-  // F2 on a folder's row renames it in place; Enter keeps the name, ⌘Z takes it back.
+  // F2 on a folder's row renames it in place; Enter keeps the name, ⌘Z takes it back. In a book of more than 12
+  // folders (the owner's) the newest stand behind "Show all": a person shows them first.
+  const more = h.locator('aside [data-folders-more]').first()
+  if (!(await h.locator(`[data-side-folder="${reading.id}"]`).count()) && await more.count()) { await more.click(); await wait(400) }
   await h.locator(`[data-side-folder="${reading.id}"]`).focus()
   await h.keyboard.press('F2')
   await wait(300)

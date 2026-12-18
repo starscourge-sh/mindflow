@@ -93,6 +93,9 @@ export function WritingList({ pages, lit, onOpen, under, made = [], room = [] }:
       {under && <div className="list-words"><RoundRowsContext.Provider value={round}>{under}</RoundRowsContext.Provider></div>}
       {ordered.length > 0 && <NoteList groups={groups} density="list" table="captures" cursor={cursor} onCursor={setCursor} selected={lit} onPick={(id) => onOpen('capture', id)}
         chosen={loose.filter((one) => round.picked(one)).map((one) => one.id)} picking={picking} />}
+      {/* The room under its last row, the list's own as the Gems list's is (items-view.tsx `data-list-space`): a right-click
+          there is the list's menu. With none, the last row ran to the sidebar's foot and every right-click was a note's. */}
+      <div data-list-space="" className="flex-1 pb-6" />
     </div>
     </RowMenu>
   )

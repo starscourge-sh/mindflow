@@ -180,6 +180,8 @@ try {
     const third = h.locator('.tiptap.ProseMirror.haligtree-editor blockquote >> nth=2').locator('p').last()
     // ⌘→ is a Mac's end of line: End only scrolls the page there, and leaves the caret where it was.
     await third.click(); await h.keyboard.press('Meta+ArrowRight'); await h.keyboard.press('Enter'); await h.keyboard.press('Enter'); await wait(300)
+    // Diagnostic, not a check (18 Dec): where the keys are, and any carry mark left up that would hold them (carry-cursor.ts).
+    console.log('before "> ":', await h.evaluate(() => ({ focus: `${document.activeElement?.tagName}.${String(document.activeElement?.className).slice(0, 60)}`, inQuote: !!document.activeElement?.closest('.ProseMirror'), marks: [...document.documentElement.attributes].map((one) => one.name).filter((one) => /drag|carry|stretch|scrub|resiz/.test(one)) })))
     // Diagnostic, not a check (one-note, 18 Dec): the note's saved words right after "> " and a second later, to tell a
     // quote never made from one written over.
     const savedWords = () => h.evaluate(async () => {
