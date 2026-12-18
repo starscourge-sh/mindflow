@@ -329,7 +329,6 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
   /** A folder of Folders: this same list, its rows, groups, keys and the note beside it, holding only what the folder
    *  keeps (folder-view.tsx). A folder's page is Writing's (or Gems', or Questions') list, never a list of its own. */
   inFolder?: { id: string; name: string; /** The folders shown over its list, said with the count ("2 pages, 1 folder"). */ folders?: number
-    /** Folders there are, drawn as the sidebar's tree instead of over the list (folder-view.tsx): an empty list says where they are. */ aside?: number
     /** The sidebar's tree is beside the page: a note opened here takes the whole page, with no list column of the same notes beside it. */ beside?: boolean }
   /** At the line's left, before the count: a folder's kinds. */
   lead?: React.ReactNode
@@ -1062,9 +1061,6 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
           </Example>
         ) : all.length && query.trim() ? (
           (sidebar || inFolder?.folders) && [...inside.entries()].some(([id, list]) => (inFolder?.id === 'unfiled' || (id !== inFolder?.id && pathOf(kept.folders, id).some((one) => one.id === inFolder?.id))) && list.some((one) => matches(one.title, query, one.fields))) ? null : <NoMatch typed={query} what="No title here" />
-        ) : inFolder?.aside && !unloaded(all) ? (
-          // A folder holding only folders, which the sidebar beside the page already shows: words only, no made-up pages.
-          <Empty found title="Only folders in here">Its folders are in the sidebar, under {inFolder.name}.</Empty>
         ) : unloaded(all) ? null : (inFolder && inFolder.id !== 'unfiled') || (!opened && noteGroups.length) ? null : (
           // A folder made, even an empty one, is something made here: its own row stands alone above, its "Empty" saying
           // the rest, and the made-up pages go (the owner, 28 Nov: "should placeholder content be still showing now that
@@ -1077,11 +1073,12 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
           // as the page, word for word (the owner, 18 Dec, Gems after "Start fresh": "what even is this").
           sidebar ? (
             <p data-side-empty="" className="px-2 py-1 text-control text-muted-foreground">
-              {all.length && all.every((one) => one.archivedAt) ? 'All in the Archive' : tier === 'nugget' ? 'No gems yet' : 'No pages yet'}
+              {all.length && all.every((one) => one.archivedAt) ? 'All in the Archive' : questionsOnly ? 'No questions yet' : tier === 'nugget' ? 'No gems yet' : 'No pages yet'}
             </p>
           ) : all.length && all.every((one) => one.archivedAt) ? (
-            <Empty title={tier === 'nugget' ? 'Your gems are in the Archive' : 'Your pages are in the Archive'}>
-              {`Every one you kept is put away, nothing lost. Bring any back from the Archive, or ${tier === 'nugget' ? 'keep a new one from your Inbox with P' : 'start a new one with “New page”'}.`}
+            // Named for what is listed: Questions said "Your pages are in the Archive" (the owner, 18 Dec).
+            <Empty title={`Your ${questionsOnly ? 'questions' : tier === 'nugget' ? 'gems' : 'pages'} are in the Archive`}>
+              {`Every one you kept is put away, nothing lost. Bring any back from the Archive, or ${questionsOnly ? 'ask a new one with “New question”' : tier === 'nugget' ? 'keep a new one from your Inbox with P' : 'start a new one with “New page”'}.`}
             </Empty>
           ) : <Example tryIt={tier === 'nugget' ? 'pick a note in your Inbox list and press P. It lands here, ready to come back to you.' : 'press “New page” above, or pick a few gems with X and choose “Start a page”.'}>
             <NoteList groups={[['', (tier === 'nugget' ? exampleIdeas() : exampleWriting()).map((one) => itemEntry(one))]]} density={density} table="nuggets" cursor={-1} onPick={() => undefined} className="list-edge my-2" />

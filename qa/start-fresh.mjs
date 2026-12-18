@@ -303,6 +303,45 @@ try {
     await shot('gems-sidebar')
     await check('Gems’ sidebar shows one quiet line, not a second card of the page’s words', side.line === 'All in the Archive' && side.cards === 0, JSON.stringify(side))
   }
+
+  // ---- Every empty page is the one empty page (the owner, 18 Dec, four empty pages side by side after Start fresh:
+  // "where is the consistency?"; and on Review's: "notice the misalignment"). A first-timer who has just started fresh
+  // walks the pages: each with nothing in it says so the one way (ui.tsx Empty: a title, one line, on the day's painting
+  // unless it is a folder), once in the window, the painting on the page's own left edge under its toolbar. A page that
+  // still holds rows (the Inbox was kept) or shows its made-up example is not empty, and is passed over by name.
+  {
+    const pages = ['articles', 'nuggets', 'questions', 'reading', 'goals', 'recent', 'feed', 'queue', 'projects', 'sources', 'tags', 'map', 'discarded']
+    const wrong = []
+    const passed = []
+    for (const id of pages) {
+      await c.go(id); await wait(900)
+      const seen = await h.evaluate((id) => {
+        const on = (one) => one.checkVisibility({ visibilityProperty: true, opacityProperty: true })
+        const page = [...document.querySelectorAll(`[data-page="${id}"]`)].find(on)
+        if (!page) return { gone: true }
+        const empties = [...page.querySelectorAll('[data-empty]')].filter(on)
+        const titles = [...document.querySelectorAll('[data-empty] h2')].filter(on).length
+        const full = [...page.querySelectorAll('[data-row], [data-example], [data-recent-page] button, [data-projects-page] [data-project-row]')].some(on)
+        const box = empties[0]
+        const art = box?.querySelector(':scope > [data-empty-art]')
+        const rest = box?.parentElement?.parentElement?.querySelector(':scope > [data-scene="rest"]')
+        const head = [...page.querySelectorAll('header, [data-list-tabs], h1')].find((one) => on(one) && (!box || one.getBoundingClientRect().bottom <= box.getBoundingClientRect().top + 1))
+        return { empties: empties.length, titles, h2: !!box?.querySelector('h2'), full, folder: !!art, painting: rest ? Math.round(rest.getBoundingClientRect().left) : null, edge: head ? Math.round(head.getBoundingClientRect().left) : null }
+      }, id)
+      if (seen.gone) { wrong.push(`${id}: page never came`); continue }
+      if (!seen.empties) { if (seen.full) passed.push(id); else wrong.push(`${id}: empty but no [data-empty] (its own markup)`); continue }
+      const why = [
+        seen.empties !== 1 && `${seen.empties} empty blocks on the page`,
+        seen.titles !== 1 && `${seen.titles} empty titles in the window`,
+        !seen.h2 && 'no h2',
+        !seen.folder && seen.painting === null && 'no painting',
+        seen.painting !== null && (seen.edge === null || Math.abs(seen.painting - seen.edge) > 2) && `painting at ${seen.painting}px, page column at ${seen.edge}px`
+      ].filter(Boolean)
+      if (why.length) wrong.push(`${id}: ${why.join(', ')}`)
+    }
+    await shot('empty-pages')
+    await check(`every empty page is the one empty page: painted, titled, once, on the page's left edge (not empty, passed over: ${passed.join(', ') || 'none'})`, wrong.length === 0, wrong.join('; '))
+  }
 } catch (error) {
   await check('the run finished', false, error.message.split('\n')[0])
 } finally {

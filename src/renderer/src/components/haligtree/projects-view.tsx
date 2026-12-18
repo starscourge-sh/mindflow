@@ -52,7 +52,7 @@ export function ProjectsView({ onOpen }: { onOpen: (type: string, id: string) =>
       <div data-projects-page="" className="list-edge mt-4 mb-6 flex flex-col">
         {/* Nothing yet: the app's own empty page and the one thing to do. */}
         {!live.length && (
-          <Empty title="No projects yet" art={<ProjectMark project={{ icon: null, color: null }} className="size-11" />}
+          <Empty title="No projects yet"
             action={<Button size="sm" data-projects-first="" onClick={() => void newProjectHere(null)}><Plus className="size-3.5" />New project</Button>}>
             A project keeps the tasks of one goal together: a course, a move, a paper.
           </Empty>
@@ -85,7 +85,7 @@ export function ProjectView({ id, focus, onOpen }: { id: string; focus?: string;
   const keep = useCallback((task: Task) => task.projectId === id, [id])
   const [look, setLook] = useProjectLook(id)
   // Gone: the project's own mark, as every other place draws a project (work list 279), never a book.
-  if (!project) return <Page title="project"><TasksTabs mode="projects" again onOpen={onOpen} /><Empty title="This project is gone" art={<ProjectMark project={{ icon: null, color: null }} className="size-11" />}>It was deleted. Its tasks stayed in Tasks.</Empty></Page>
+  if (!project) return <Page title="project"><TasksTabs mode="projects" again onOpen={onOpen} /><Empty title="This project is gone">It was deleted. Its tasks stayed in Tasks.</Empty></Page>
   // List or Board, as Todoist offers both for every project: small, at the line's right, kept for each project.
   const looks = <TabChips name={`project-look-${id}`} data="project-look" tabs={[{ value: 'list', label: 'List' }, { value: 'board', label: 'Board' }]} value={look} onChange={setLook} />
   // "Projects" lit, as the page is one of them; pressed, it goes back to the list of them (the owner, 30 Nov).

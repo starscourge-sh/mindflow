@@ -10,7 +10,7 @@ import { useHere } from '@/lib/split'
 import { openItems } from '@/lib/open-ways'
 import { dayjs, num, plural } from '../../../../main/dates'
 import type { LikedPost, LikedSide } from '../../../../main/feed'
-import { Page, Tip, openTag, toast, typing } from './ui'
+import { Empty, Page, Tip, openTag, toast, typing } from './ui'
 import { RowMenu, copyLinkItem, type MenuItem } from './row-menu'
 import { Avatar } from './avatar'
 import { openSource } from '@/lib/sources'
@@ -163,7 +163,8 @@ export function FeedLiked({ tabs, onOpen }: { tabs: React.ReactNode; onOpen: (ty
       <FeedColumns side={side.total > 0 ? <LikedSideColumn side={side} onOpen={open} /> : null}>
       <div ref={root} data-feed-liked className="flex min-w-0 flex-col px-5 pt-4 pb-16">
           {!posts?.length && !side.total ? (
-            <p data-liked-empty className="py-10 text-body text-foreground">Nothing liked yet. Tap the heart on a post in Notes and it is kept here, the newest first.</p>
+            // The empty page every list has (ui.tsx Empty), not a bare line of its own (the owner, 18 Dec: "where is the consistency?").
+            <div data-liked-empty><Empty title="Nothing liked yet">Tap the heart on a post in Notes and it is kept here, the newest first.</Empty></div>
           ) : (
             <>
               {side.weeks.length > 0 && <WeekStrip weeks={side.weeks} onWeek={(start) => void jump(start)} />}

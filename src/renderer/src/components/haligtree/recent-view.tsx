@@ -6,7 +6,6 @@ import { call, unloaded, useLive } from '@/lib/haligtree'
 import { openItems } from '@/lib/open-ways'
 import { itemName } from '@/lib/tasks'
 import { clock } from '@/lib/clock'
-import { History } from '@/components/ui/icons'
 import { dayName, daysFromToday } from '../../../../main/dates'
 import { NoteList, type Entry } from './note-list'
 import { openedIcon, pdfDrawing, type Opened } from './recent-island'
@@ -68,7 +67,7 @@ export function RecentView({ onOpen }: { onOpen: (type: string, id: string) => v
   return (
     <Page title="Recent" count={loading ? undefined : list.length} unit={['thing', 'things']} waiting={loading}>
       {!loading && !list.length ? (
-        <Empty title="Nothing opened yet" art={<History className="size-8 text-muted-foreground" />}>Notes, books and pages you open show here.</Empty>
+        <Empty title="Nothing opened yet">Notes, books and pages you open show here.</Empty>
       ) : (
         // ↑↓ (j/k) step from row to row, ↵ opens one (the row's own button), as on Writing's Recent.
         <div data-recent-page="" className="flex flex-col" onKeyDown={(event) => {

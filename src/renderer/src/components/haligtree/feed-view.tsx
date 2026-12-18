@@ -21,7 +21,7 @@ import { useGrades } from './review-view'
 import { backIn } from '@/lib/back-in'
 import { openSource, sources, type SourceSummary } from '@/lib/sources'
 import { distinctInitials } from '@/lib/people'
-import { Act, MenuRows, Kbd, Page, SectionHead, Tip, askSure, jumpTo, openTag, quietly, toast, typing } from './ui'
+import { Act, Empty, MenuRows, Kbd, Page, SectionHead, Tip, askSure, jumpTo, openTag, quietly, toast, typing } from './ui'
 import { sameAnswer } from '../../../../main/study'
 import { DropdownMenuCheckboxItem } from '@/components/ui/dropdown-menu'
 import { setBack } from '@/lib/come-back'
@@ -554,7 +554,7 @@ function FeedNotes({ onOpen, tabs, extra, pages, privateToo }: { onOpen: (type: 
             <ol className="flex flex-col">{SAMPLE_POSTS.map((post) => <Post key={post.id} post={post} preview onOpen={() => {}} onOpenOther={() => {}} />)}</ol>
           </GoalPreview>
         ) : !day.length ? (
-          <p data-feed-empty className="py-10 text-body text-foreground">Nothing to show yet. Write a note, keep a quote or highlight a line in a PDF, and it comes back to you here.</p>
+          <Empty title="Nothing to show yet">Write a note, keep a quote or highlight a line in a PDF, and it comes back to you here.</Empty>
         ) : (
           <>
             {moment && <ReadyMoment said="Your Feed is ready" more="Each day it brings back about twenty of your own things, new and old together, and more often what you liked, answered or went back to. Each rests two weeks once shown, one week if you liked it. A decision near its check-back date comes first, in your own words. A new set comes every morning." />}

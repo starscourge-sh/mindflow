@@ -313,7 +313,7 @@ try {
     else if (queued) check('the Queue\'s "read" line is in the Goals ink', line.fill === line.want, JSON.stringify(line))
     const start = h.locator('[data-page="queue"] button', { hasText: 'Start reading' }).first()
     if (!queued) {
-      check('an empty Queue says how to fill it', (await h.locator('[data-queue-empty]').count()) === 1, await said())
+      check('an empty Queue says how to fill it', (await h.locator('[data-page="queue"] [data-empty]').count()) === 1, await said())
     } else {
       await start.click(); await wait(1400)
       check('"Start reading" opens the reader over the Queue', (await anyDialog()).includes('Reading'), await anyDialog())
