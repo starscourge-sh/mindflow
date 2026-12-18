@@ -142,3 +142,41 @@ test('a brain dump of plain orders and "it", "them", "then" keeps every thing to
   const days = said.map((one) => readTask(one, new Date('2026-12-18T09:00:00'))).filter((one) => one.due || one.deadline).length
   assert.ok(days >= 4, `${days} with a day`)
 })
+
+// Four dumps the reader had never seen, by four kinds of people, each list written before the code was changed (18 Dec).
+// Each thing to do is the words it must hold. A task that matches none is wrong, and wrong is worse than missed: none
+// may be wrong, and at most one thing may be missed.
+const fresh: [string, string[][]][] = [
+  // Anyone: the dump that showed the last fix was fitted to the owner's own sentences.
+  ['brain-dump-fresh-18dec.txt', [['sign', 'lease', 'friday'], ['renew', 'passport'], ['chase', 'thabo', 'photos'], ['pay', 'electricity bill'],
+    ['laptop battery', 'looked at'], ['contact form'], ['images'], ['birthday present', 'lindi', '14th'], ['slides', 'sam'], ['water the plants'],
+    ['upload', 'proof of address'], ['run', 'wednesday'], ['vet', 'cat']]],
+  // A student in exam season.
+  ['brain-dump-student.txt', [['stats assignment'], ['email', 'naidoo', 'extension'], ['replace', 'laptop charger'], ['slides'], ['references'],
+    ['return', 'library books'], ['join', 'study group'], ['book', 'bus ticket'], ['print', 'past papers'], ['pay', 'residence fees'],
+    ['top', 'printer card'], ['ask', 'lerato'], ['renew', 'gym contract']]],
+  // A parent running a home.
+  ['brain-dump-parent.txt', [['sign', 'form', 'wednesday'], ['book', 'swimming lessons'], ['call', 'plumber'], ['buy', 'nappies'], ['school shoes'],
+    ['book', 'dentist'], ['order', 'cake', 'sister'], ['gutters'], ['back door'], ['pay', 'nanny'], ['renew', 'car insurance'], ['park', 'cousins'],
+    ['defrost', 'chicken']]],
+  // A small shop's owner.
+  ['brain-dump-shop.txt', [['pay', 'supplier invoice'], ['call', 'bank', 'card machine'], ['order', 'paper bags'], ['reply', 'naledi'], ['checkout'],
+    ['product photos'], ['black friday'], ['send', 'vat receipts'], ['restock', 'coffee beans'], ['sign light'], ['post', 'opening hours'],
+    ['renew', 'business licence'], ['book', 'cleaner']]]
+]
+for (const [file, want] of fresh)
+  test(`a fresh brain dump (${file}) gives its things to do, none wrong, at most one missed`, async () => {
+    const { dumpOut } = await import('../src/main/day-lines.ts')
+    const { readFileSync } = await import('node:fs')
+    const said = dumpOut(readFileSync(`test/fixtures/${file}`, 'utf8')).map((one) => one.text)
+    const found = new Set<number>()
+    const wrong: string[] = []
+    for (const one of said) {
+      const at = want.findIndex((words, n) => !found.has(n) && words.every((word) => one.toLowerCase().includes(word)))
+      if (at < 0) wrong.push(one)
+      else found.add(at)
+    }
+    const missed = want.filter((_, n) => !found.has(n)).map((words) => words.join(' '))
+    assert.deepEqual(wrong, [], `wrong: ${wrong.join(' | ')}`)
+    assert.ok(missed.length <= 1, `missed ${missed.length}: ${missed.join(' | ')}`)
+  })
