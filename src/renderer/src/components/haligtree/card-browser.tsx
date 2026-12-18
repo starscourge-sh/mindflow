@@ -374,16 +374,11 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
     return [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([one]) => one)
   }, [cards])
   // Where each tag sits, read once per card list. A tag is under another when that one is a deck too, as Decks draws
-  // them (decks.tsx `deckTitle`), or when two decks or more share that start (#ankingmed-step1-… and #ankingmed-step2-…
-  // are both AnKingMed's): #greek-myth alone is the deck "Greek myth", never "Greek" (its chip read "Other" for "Other
-  // worlds"). An Anki deck's own words name its levels ("AnKingMed", "Step2"), taken from the cards that came in it.
+  // them (decks.tsx `deckTitle`), or when it is a level of an Anki deck's own path (AnKingMed::Step2::Renal, read from the
+  // cards that came in it, whose words also name the levels). Tags made by hand never fold by a shared start: #new-york
+  // and #new-ideas are two decks, never a "New" (and #greek-myth alone is "Greek myth", never "Greek").
   const tree = useMemo(() => {
     const known = new Set(tags)
-    const starts = new Map<string, number>()
-    for (const one of tags) {
-      const parts = one.split('-')
-      for (let at = 1; at < parts.length; at++) { const start = parts.slice(0, at).join('-'); starts.set(start, (starts.get(start) ?? 0) + 1) }
-    }
     const said = new Map<string, string>()
     for (const card of cards ?? []) {
       if (card.made !== 'deck' || !card.source.includes('::')) continue
@@ -397,7 +392,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
     for (const one of tags) {
       const parts = one.split('-')
       const ups: string[] = []
-      for (let at = 1; at < parts.length; at++) { const start = parts.slice(0, at).join('-'); if (known.has(start) || (starts.get(start) ?? 0) >= 2) ups.push(start) }
+      for (let at = 1; at < parts.length; at++) { const start = parts.slice(0, at).join('-'); if (known.has(start) || said.has(start)) ups.push(start) }
       levels.set(one, [...ups, one])
     }
     const nameOf = (start: string, up: string): string => said.get(start) ?? sayDeck(up ? start.slice(up.length + 1) : start)
