@@ -100,6 +100,11 @@ export function BesidePeek({ menu: find, row, fresh, slashed = false, children }
       // Its floor is the docked "A thought for later…" bar's top, as it is the menu's (lib/dock-room.ts): to the
       // window's foot, the Callout card stood over the bar while its menu kept above it (13 Dec gate).
       const floor = innerHeight - dockRoom()
+      // Its menu carried out of the window with the page: the card goes with it. Held in the window by the rule below,
+      // it stood alone over the tab bar, "To be, or not to be" with no menu beside it (Journal sweep, 18 Dec frames).
+      const gone = box.bottom < edge + 24 || box.top > floor - 24
+      el.style.visibility = gone ? 'hidden' : ''
+      if (gone) return
       const right = box.right + gap
       const left = box.left - gap - width
       const beside = right + width <= innerWidth - edge ? 'right' : left >= edge ? 'left' : null

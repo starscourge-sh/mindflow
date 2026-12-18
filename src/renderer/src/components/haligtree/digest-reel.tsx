@@ -128,7 +128,6 @@ function ReelPrint({ names, script, number, pair, said, foot }: { names: string[
         </g>
       ))}
       <g fill="none" strokeWidth="2"><circle cx="500" cy="500" r="212" style={{ stroke: 'var(--dr-faint)' }} /><circle cx="500" cy="500" r="209" style={{ stroke: 'var(--dr-lit)' }} /></g>
-      <path d="M500 296 L514 324 H505 V352 H495 V324 H486Z" />
       <text transform="translate(500 424) rotate(-6)" style={{ fontFamily: "'Dancing Script', cursive", fontWeight: 700, fontSize: script.length > 10 ? 58 : 70, fill: 'var(--dr-red)' }}>{script}</text>
       <text x="500" y="462" style={{ ...sans, fontSize: 23 }}>{number}</text>
       <text x="458" y="514" textAnchor="end" style={{ fontFamily: TYPE.display, fontStyle: 'italic', fontSize: 44 }}>{pair[0]}</text>
@@ -191,7 +190,7 @@ function Reel({ object, stops, print, under, accent, words, after }: { object: s
       <ul className="dr-days" data-reel-days onPointerLeave={() => clearTimeout(intent.current)}>
         {stops.map((one, i) => (
           <li key={one.key} data-reel-day={one.key}>
-            {one.ahead ? <span className="dr-day">{one.row(false)}</span> : <button type="button" className="dr-day" data-up={i === up ? '' : undefined} aria-pressed={i === up}
+            {one.ahead ? <span className="dr-day" data-up={i === up ? '' : undefined}>{one.row(i === up)}</span> : <button type="button" className="dr-day" data-up={i === up ? '' : undefined} aria-pressed={i === up}
               onPointerEnter={() => (clearTimeout(intent.current), (intent.current = window.setTimeout(() => hand(i), 110)))} onClick={() => (clearTimeout(intent.current), hand(i, true))}>{one.row(i === up)}</button>}
           </li>
         ))}
@@ -212,6 +211,16 @@ function Reel({ object, stops, print, under, accent, words, after }: { object: s
             <ReelPrint {...print} names={seven.map((one) => one?.name ?? '')} />
           </motion.div>
           <span aria-hidden className="dr-round dr-sheen" />
+          {/* The viewer's gate, fixed at the top as a real View-Master's eyepiece is, and the pointer under it: the disc's
+              frames turn beneath them, so the one in the gate is always the day named and lit in the list (the owner, 18
+              Dec: "confusing that the disc rotates but the arrow remains point at monday"; it was printed on the disc and
+              turned with it). Moulded dark plastic, lit along its top and left edge, its shadow falling on the card. */}
+          <svg className="dr-print dr-gate-fixed" viewBox="0 0 1000 1000" aria-hidden data-reel-pointer data-points={stops[up]?.key}>
+            <rect x={500 - RING.w / 2 - 6} y={500 - RING.r - RING.h / 2 - 6} width={RING.w + 12} height={RING.h + 12} rx="36" fill="none" stroke="#1d1915" strokeWidth="8" />
+            {/* Its lit edge: the left and the top, toward the light. */}
+            <path d={`M${500 - RING.w / 2 - 10} ${500 - RING.r + RING.h / 2 - 30}V${500 - RING.r - RING.h / 2 + 28}A38 38 0 0 1 ${500 - RING.w / 2 + 28} ${500 - RING.r - RING.h / 2 - 10}H${500 + RING.w / 2 - 30}`} fill="none" stroke="rgb(255 246 228 / 0.34)" strokeWidth="1.6" strokeLinecap="round" />
+            <path data-reel-arrow d="M500 296 L514 324 H505 V352 H495 V324 H486Z" style={{ fill: 'var(--dr-print)' }} />
+          </svg>
         </div>
         <p data-wrap-credit className="dr-credit">{under.title}</p>
       </div>

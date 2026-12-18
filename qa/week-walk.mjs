@@ -1062,7 +1062,20 @@ try {
     const stays = []
     for (const ms of [300, 700, 700]) { await wait(ms); stays.push(await h.evaluate((sel) => ({ menu: !!document.querySelector('.tiptap-slash-menu'), slash: document.querySelector(sel)?.textContent ?? null }), day)) }
     check('Journal › Day: "/" typed first on an empty day keeps its menu open and the "/" on the page for 1.7 s', stays.every((one) => one.menu && one.slash === '/'), JSON.stringify(stays))
+    // The page wheeled down with the menu open: its preview card never stays behind on its own, over the tab bar.
+    const wheelAt = await dayBox.boundingBox()
+    await h.mouse.move(wheelAt.x + wheelAt.width / 2, wheelAt.y + 20)
+    for (let i = 0; i < 4; i++) { await h.mouse.wheel(0, 500); await wait(150) }
+    await wait(500)
+    const alone = await h.evaluate(() => {
+      const shown = (el) => !!el && getComputedStyle(el).visibility !== 'hidden' && el.getBoundingClientRect().bottom > 0 && el.getBoundingClientRect().top < innerHeight
+      const peek = document.querySelector('[data-slash-peek]'); const menu = document.querySelector('.tiptap-slash-menu')
+      return { peek: shown(peek), menu: !!menu && menu.getBoundingClientRect().bottom > 32 && menu.getBoundingClientRect().top < innerHeight - 32 }
+    })
+    check('Journal › Day: the page wheeled away with the "/" menu open, its preview card never stands alone in the window', !alone.peek || alone.menu, JSON.stringify(alone))
+    for (let i = 0; i < 4; i++) { await h.mouse.wheel(0, -500); await wait(150) }
     await h.keyboard.press('Escape'); await wait(300)
+    await dayBox.scrollIntoViewIfNeeded(); await dayBox.click({ position: { x: 20, y: 20 } }).catch(() => {})
     await h.keyboard.press('Meta+ArrowDown'); await h.keyboard.press('Enter')
     await h.keyboard.type('### hey jude'); await wait(300)
     const typed = await h.evaluate((sel) => {

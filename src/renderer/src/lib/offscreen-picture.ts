@@ -89,19 +89,24 @@ export function canvasesAsPictures(element: HTMLElement, copy: HTMLElement): voi
   copy.querySelectorAll('video').forEach((one, n) => videos[n]?.videoWidth && still(videos[n], one, videos[n].videoWidth, videos[n].videoHeight))
 }
 
-/** An element on the page, drawn off screen as it is now, at its own size: a copy of it in its place, square, nothing round it; `leaveOut` names its own controls, left out of the picture. */
-export async function pictureOfElement(element: HTMLElement, leaveOut?: string, mat?: { pad: number; ground: string; radius: number }): Promise<Uint8Array> {
+/**
+ * An element on the page, drawn off screen as it is now, at its own size: a copy of it in its place, square, nothing round
+ * it; `leaveOut` names its own controls, left out of the picture. `at` lays the same copy out again at another size (a
+ * digest page shared as a square or a story): its own parts find their places in that box, as they would on a screen
+ * of that shape, never a picture of it stretched or cropped.
+ */
+export async function pictureOfElement(element: HTMLElement, leaveOut?: string, mat?: { pad: number; ground: string; radius: number }, at?: { width: number; height: number }): Promise<Uint8Array> {
   const copy = element.cloneNode(true) as HTMLElement
   if (leaveOut) for (const one of copy.querySelectorAll(leaveOut)) one.remove()
-  // Where it stands now, not mid-way through an entrance: no move, no scale, at its own size.
+  const [w, h] = at ? [Math.round(at.width), Math.round(at.height)] : [element.offsetWidth, element.offsetHeight]
+  // Where it stands now, not mid-way through an entrance: no move, no scale, at its own size (or the size asked).
   copy.style.transform = 'none'
   copy.style.opacity = '1'
   copy.style.margin = '0'
-  copy.style.width = `${element.offsetWidth}px`
-  copy.style.height = `${element.offsetHeight}px`
+  copy.style.width = `${w}px`
+  copy.style.height = `${h}px`
   canvasesAsPictures(element, copy)
   const html = inItsPlace(element, copy).outerHTML
-  const [w, h] = [element.offsetWidth, element.offsetHeight]
   if (!mat) return drawOffscreen(html, w, h)
   // Set on a mat, as a page is shown on its own (the owner, 3 Dec: a saved digest page cut flush at its edges "does not
   // feel premium ... apple would not approve"): rounded, lifted by a soft shadow, a generous margin all round.
