@@ -1132,12 +1132,23 @@ try {
     await cmdk("year's page", "year's page"); looks.year = await boxLook()
     const yearEdges = await h.evaluate(() => {
       const ref = document.querySelector('[data-year-marks]')?.getBoundingClientRect()
-      const parts = [...document.querySelectorAll('[data-span-figures] section[data-group] > .mf-island, [data-span-figures] [data-island-head], [data-year-questions] [data-write-box]')].map((one) => one.getBoundingClientRect())
+      const parts = [...document.querySelectorAll('[data-span-figures] section[data-group] > .mf-island, [data-span-figures] [data-island-head], [data-year-questions] [data-year-box]')].map((one) => one.getBoundingClientRect())
       return { ref: ref && [Math.round(ref.left), Math.round(ref.width)], parts: parts.map((one) => [Math.round(one.left), Math.round(one.width)]) }
     })
     const same = (one) => !!one?.ref && one.parts.length > 0 && one.parts.every(([left, width]) => Math.abs(left - one.ref[0]) <= 1 && Math.abs(width - one.ref[1]) <= 1)
     check('Journal › Month: its figures share the column of its fields, one left edge and one width', same(monthEdges), JSON.stringify(monthEdges))
     check('Journal › Year: its figures and its forty questions share the column of the year\'s strokes, one left edge and one width', same(yearEdges), JSON.stringify(yearEdges))
+    // The questions read as a list, not a form: one box for the part's ten, a line each, and an empty one's example
+    // fainter than words (the owner, 18 Dec: forty boxes all saying "A line or two" read as already answered).
+    const asked = await h.evaluate(() => {
+      const part = document.querySelector('[data-year-questions]')
+      const boxes = [...(part?.querySelectorAll('[data-year-box], [data-year-questions] [data-write-box]') ?? [])].filter((one) => parseFloat(getComputedStyle(one).borderTopWidth) > 0).length
+      const rows = part?.querySelectorAll('[data-year-box] > [data-write-box]').length ?? 0
+      const empty = part?.querySelector('.is-empty[data-placeholder]')
+      const alpha = empty ? getComputedStyle(empty, '::before').color : null
+      return { boxes, rows, example: alpha }
+    })
+    check('Journal › Year: a part\'s ten questions are one box, a line each, their example fainter than words', asked.boxes === 1 && asked.rows === 10 && /rgba?\(.*,\s*0?\.\d+\)|color-mix|oklab\(.*\/\s*0?\.\d+\)/.test(asked.example ?? ''), JSON.stringify(asked))
     const keys = ['radius', 'fill', 'edge', 'pad', 'label', 'words']
     // What differs from the Day's, page by page: the whole of each look ran past the log's line.
     const differs = Object.fromEntries(['week', 'month', 'year'].map((one) => [one, Object.fromEntries([...keys, 'box', 'ruled', 'italic'].filter((key) => key === 'box' ? !looks[one].box : key === 'ruled' ? looks[one].ruled > 0 : key === 'italic' ? looks[one].italic : looks[one][key] !== day[key]).map((key) => [key, looks[one][key]]))]).filter(([, one]) => Object.keys(one).length))

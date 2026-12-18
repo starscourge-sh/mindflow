@@ -752,10 +752,18 @@ function YearQuestions({ year }: { year: string }): React.JSX.Element | null {
       <div className="mb-3 flex">
         <TabChips name="Part of the year's questions" tabs={YEAR_QUESTIONS.map((one) => ({ value: one.part, label: one.label }))} value={part} onChange={setPart} />
       </div>
-      <div key={part} className={FIELDS}>
+      {/* One box for the part's ten, a line each, not ten boxes: forty boxes read as a form, every empty one looking
+          answered (the owner, 18 Dec). A question is its own line; your words come under it as you write. */}
+      <div key={part} data-year-box className={`list-out flex flex-col divide-y divide-border/60 ${WRITE_BOX.replace(' px-5 pt-3 pb-2', '')}`}>
         {YEAR_QUESTIONS[shown].asks.map((ask, index) => {
           const field = `q${shown * 10 + index + 1}`
-          return <Field key={field} long label={`${shown * 10 + index + 1}. ${ask}`} value={fields[field] ?? ''} placeholder="A line or two" onSave={(text) => saveField(key, field, text)} />
+          const label = `${shown * 10 + index + 1}. ${ask}`
+          return (
+            <div key={field} data-write-box data-field={label} className="flex cursor-text flex-col px-5 pt-2.5 pb-1.5" onMouseDown={writeHere}>
+              <span className={`${WRITE_LABEL} mb-0`}>{label}</span>
+              <PlainField journal value={fields[field] ?? ''} placeholder="A line or two" label={label} line={false} onSave={(text) => text !== (fields[field] ?? '') && saveField(key, field, text)} className="text-foreground" />
+            </div>
+          )
         })}
       </div>
     </section>
