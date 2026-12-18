@@ -673,14 +673,25 @@ try {
       }
       requestAnimationFrame(look)
     })
-    for (let i = 0; i < firstTabs; i++) await h.locator('[data-split-area] [data-pane]').first().locator('[data-tab-close]').first().click({ force: true }).catch(() => {})
+    // As a person closes them: the pointer on the left pane's tab, its ✕ shown, pressed; again while that pane stands
+    // (capped). Pressed blind with force, as before, a ✕ that took no press closed nothing and the 18 Dec run read the
+    // kept tab at 793 in all 600 frames: the left pane ("Thesis") was still there afterwards and the next step closed the
+    // right one instead ("Closed “The responsibility of creation”, and its split"). What stops a press is said now.
+    const missed = []
+    for (let i = 0; i < Math.max(firstTabs, 1) + 1 && (await h.locator('[data-split-area] [data-pane]').count()) > 1; i++) {
+      const tab = h.locator('[data-split-area] [data-pane]').first().locator('[data-tab]:has([data-tab-close])').first()
+      await tab.hover({ timeout: 2000 }).catch(() => {})
+      await tab.locator('[data-tab-close]').click({ timeout: 2000 }).catch((error) => missed.push(String(error.message ?? error).split('\n').slice(0, 3).join(' ')))
+      await wait(300)
+    }
+    const panesLeft = await h.locator('[data-split-area] [data-pane]').count()
     await until(() => h.evaluate(() => window.__fill.done))
     const raw = await h.evaluate(() => window.__fill)
     // Only the frames from the close on: the left pane gone, the right one's tab starts moving.
     const from = raw.seen.findIndex((x) => x !== raw.before)
     const fill = { before: raw.before, seen: from < 0 ? [] : raw.seen.slice(from), after: raw.seen[raw.seen.length - 1] }
     const early = fill.seen.slice(0, 3)
-    check('closing the left split, the right one fills its room with its tab riding in from where it stood (Dia)', fill.after < fill.before - 100 && early.length > 0 && early.every((x) => x > fill.after + 60) && fill.seen.every((x, i) => i === 0 || x <= fill.seen[i - 1] + 1), JSON.stringify({ before: fill.before, early, after: fill.after }))
+    check('closing the left split, the right one fills its room with its tab riding in from where it stood (Dia)', panesLeft === 1 && fill.after < fill.before - 100 && early.length > 0 && early.every((x) => x > fill.after + 60) && fill.seen.every((x, i) => i === 0 || x <= fill.seen[i - 1] + 1), JSON.stringify({ panesLeft, missed, before: fill.before, early, after: fill.after }))
     await wait(500)
     // Its one tab's ✕ closes the pane (a capped loop: at most three tabs to close).
     for (let i = 0; i < 3 && (await h.locator('[data-split-area] [data-pane]').count()) > 1; i++) {
