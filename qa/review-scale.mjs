@@ -457,7 +457,9 @@ try {
       if (deckField) {
         // The Deck filter opens on its tree, folded to the top decks, a search at its top (display.tsx Pick): a med
         // student types a few letters of the deck they want, never reads 780 rows.
-        const opened = await until(() => h.locator('[data-rs-deck-field]').click(), () => !!document.querySelector('[data-pick-search]') && document.querySelectorAll('[data-pick-level]').length > 0, 8000)
+        // Opened on keys, as a med student flying through Display does: focus the field, ⏎. (A pointer click here sat
+        // 30 s in Playwright's wait for a navigation that never came; the frames show the panel open and still.)
+        const opened = await until(async () => { await inPage(() => document.querySelector('[data-rs-deck-field]')?.focus()); await h.keyboard.press('Enter') }, () => !!document.querySelector('[data-pick-search]') && document.querySelectorAll('[data-pick-level]').length > 0, 8000)
         TIMES('Display: the Deck filter\'s menu opened', opened, 300)
         ;({ options, menuFits } = await inPage(() => {
           const menu = document.querySelector('[data-pick-search]')?.closest('[role="menu"]')
