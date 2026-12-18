@@ -109,6 +109,8 @@ export const EDITOR_KINDS = {
    * then lost the pictures and flattened the headings once kept.
    */
   plain: { ...BOX, foot: "none", blocks: PLAIN_BLOCKS },
+  /** The same plain words on a journal's page (the Week's, Month's and Year's fields, closing a day or a week): a picture turned away there says the journal's own words. */
+  journalPlain: { ...BOX, foot: "none", blocks: PLAIN_BLOCKS, noPictures: JOURNAL_NO_PICTURES },
   /** A note worked over in the queue's reader or a sort pass (one-at-a-time.tsx): its length is said under its title, so only words picked are counted at its foot. */
   read: { ...BOX, typewriter: true, foot: "picked" },
   /** Words to read, not write: an old version, a card's back, a search result's preview. */

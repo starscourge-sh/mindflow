@@ -535,7 +535,7 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
               // The Journal's one place to write (WRITE_BOX), as the Day's page this line goes to: a ruled line was another kind
               // of input. ↵ keeps it, never the ↵ that picks a word in a Japanese or Chinese input (the editor waits for it).
               <div data-write-box data-close-field="line" className={`flex items-center gap-2 ${WRITE_BOX}`} onMouseDown={writeHere}>
-                <PlainField line vimStart="insert" value={line} onChange={setLine} placeholder="What today was, in a line" label="One line for today's page" className="min-w-0 flex-1 text-foreground"
+                <PlainField line journal vimStart="insert" value={line} onChange={setLine} placeholder="What today was, in a line" label="One line for today's page" className="min-w-0 flex-1 text-foreground"
                   onKey={(event) => void (event.key === 'Enter' && !event.shiftKey && (event.preventDefault(), void keepLine()))} />
                 <Kbd>↵</Kbd>
               </div>
