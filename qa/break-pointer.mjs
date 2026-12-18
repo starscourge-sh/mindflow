@@ -234,7 +234,8 @@ async function build() {
     const ed = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())
     const seen = new Set()
     let margin = false, tall = 0
-    ed.editor.state.doc.descendants((node) => { seen.add(node.type.name); if (node.attrs?.margin) margin = true })
+    // A note is tied to its words now (a mark), or to a whole block (an attribute).
+    ed.editor.state.doc.descendants((node) => { seen.add(node.type.name); if (node.attrs?.margin || node.marks?.some((mark) => mark.attrs?.margin)) margin = true })
     ed.querySelectorAll('p').forEach((p) => { if (p.textContent.startsWith(start)) tall = Math.round(p.getBoundingClientRect().height / (parseFloat(getComputedStyle(p).lineHeight) || parseFloat(getComputedStyle(p).fontSize) * 1.5)) })
     return { kinds: [...seen], margin, tall }
   }, [ED, LONG.slice(0, 20)])

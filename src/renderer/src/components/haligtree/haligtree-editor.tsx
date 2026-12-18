@@ -2360,14 +2360,27 @@ function Surface({
         if (!editor.isDestroyed) Object.assign(handle.style, { position: strategy, left: `${x}px`, top: `${y}px` })
       })
     }
+    // The margin room beside the words is the note's box, not the editor's, and the handle's library hears moves on
+    // the editor alone: there the grip stood by the last line it held while the pointer went down or up beside others,
+    // 14px above the bullet the pointer was level with (break-pointer, 18 Dec). A move in the room is told to the
+    // editor, as one over its words is; never one over the grip itself, a margin note or a field, which keep theirs.
+    const room = dom.closest<HTMLElement>(".haligtree-editor-content")
+    const inRoom = (event: MouseEvent): void => {
+      const target = event.target as HTMLElement | null
+      if (!event.isTrusted || event.buttons || !target || dom.contains(target)) return
+      if (target.closest(".tiptap-drag-handle, [data-margin-note], input, textarea, [contenteditable=true], button")) return
+      dom.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: event.clientX, clientY: event.clientY, screenX: event.screenX, screenY: event.screenY }))
+    }
     // Capture, so this runs before the handle's own listener further down.
     dom.addEventListener("mousemove", onMove, true)
     dom.addEventListener("mousemove", onRule)
     dom.addEventListener("contextmenu", onContext)
+    room?.addEventListener("mousemove", inRoom)
     return () => {
       dom.removeEventListener("mousemove", onMove, true)
       dom.removeEventListener("mousemove", onRule)
       dom.removeEventListener("contextmenu", onContext)
+      room?.removeEventListener("mousemove", inRoom)
     }
   }, [page, editor, handles])
 
