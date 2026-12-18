@@ -3283,6 +3283,11 @@ function makeNotch(box: Electron.Rectangle): BrowserWindow {
   const win = new BrowserWindow({ ...DESK_WINDOW, ...box, enableLargerThanScreen: true })
   win.setBounds(box)
   onDesk(win)
+  // It never takes the keys while nothing in it asks for them: able to, it was the window macOS gave the keys back to as
+  // AeroSpace's ⌥ h j k l moved between windows, and a ring focused from a click long ago showed its name by itself on a
+  // workspace switch (the owner, 18 Dec). A goal's card open in it takes them while it is open (openInNotch), so a click
+  // elsewhere still folds it; a click on a ring and a right-click menu need no keys.
+  win.setFocusable(false)
   handDrags.set(win, carryNotch)
   // A click anywhere else closes the goal open in it: heard as the window losing the keys, never while a menu of its own took them.
   win.on('blur', () => menuOpenFor(win) || openInNotch(null))
@@ -3326,6 +3331,8 @@ function openInNotch(key: string | null): void {
   const was = notchOpen
   notchOpen = key
   placeNotch()
+  // The keys only while a card is open in it: Esc and the click elsewhere that folds it (makeNotch).
+  if (notch && !notch.isDestroyed()) (notch.setFocusable(!!key), key && notch.focus())
   // One out now and then, let go: it tucks a minute later, as when the pointer leaves it.
   if (was && beaconModes.get(was) === 'sometimes') tuckLater(was)
   updateTray()
