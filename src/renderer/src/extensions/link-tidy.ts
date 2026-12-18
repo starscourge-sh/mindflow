@@ -2,6 +2,7 @@ import { Extension, type Editor } from "@tiptap/core"
 import type { Mark, Node as ProseMirrorNode } from "@tiptap/pm/model"
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state"
 import { AddMarkStep } from "@tiptap/pm/transform"
+import type { EditorView } from "@tiptap/pm/view"
 import { attributesOnly, restoring } from "@/lib/undo-exact"
 import { changedSpan } from "@/lib/text-edit"
 
@@ -64,10 +65,20 @@ const wordsPicked = (state: EditorState): boolean => {
   return selection instanceof TextSelection && !selection.empty && selection.$from.sameParent(selection.$to) && selection.$from.parent.isTextblock && !selection.$from.parent.type.spec.code
 }
 
-/** True while the caret sits in a web link in the note being written, or words are picked there: ⌘K edits the link (or gives them one), rather than opening search. */
+/**
+ * The editors whose caret the person put where it is, with a click or a key in it since the keys last went elsewhere
+ * in the window. A caret the app put (a note opening at its start, or where it was left) is not theirs: on a link
+ * there, ⌘K opened that link's box instead of search, and a person who opened a note from ⌘K and pressed ⌘K again
+ * found a box with an address in it they never pointed at.
+ */
+const chosen = new WeakSet<EditorView>()
+/** The caret on a link the person put it on: ⌘K edits that link. */
+const onChosenLink = (editor: Editor): boolean => chosen.has(editor.view) && !!linkAround(editor.state)
+
+/** True while the caret the person put sits in a web link in the note being written, or words are picked there: ⌘K edits the link (or gives them one), rather than opening search. */
 export function kMeansLink(): boolean {
   const editor = (document.activeElement?.closest?.(".ProseMirror") as (Element & { editor?: Editor }) | null)?.editor
-  return !!editor && !editor.isDestroyed && editor.isEditable && (!!linkAround(editor.state) || wordsPicked(editor.state))
+  return !!editor && !editor.isDestroyed && editor.isEditable && (onChosenLink(editor) || wordsPicked(editor.state))
 }
 
 /** Each run of words carrying one link, in a textblock. */
@@ -118,7 +129,7 @@ export const LinkTidy = Extension.create({
       },
       // ⌘K on a link: edit it; on words picked: give them one (link-editor.tsx draws the box).
       "Mod-k": () => {
-        if (!linkAround(this.editor.state) && !wordsPicked(this.editor.state)) return false
+        if (!onChosenLink(this.editor) && !wordsPicked(this.editor.state)) return false
         this.editor.view.dom.dispatchEvent(new CustomEvent("mf:edit-link", { bubbles: true }))
         return true
       },
@@ -127,6 +138,18 @@ export const LinkTidy = Extension.create({
 
   addProseMirrorPlugins() {
     return [
+      // Whose the caret is (`chosen`): a press or a key in the note makes it the person's (⌘ and Control chords, ⌘K
+      // among them, move no caret); the keys going elsewhere in the window (search, a link's box) make it no one's
+      // again. Switching to another app keeps it: the caret stays where they left it.
+      new Plugin({
+        props: {
+          handleDOMEvents: {
+            mousedown: (view) => void chosen.add(view),
+            keydown: (view, event) => void (!event.metaKey && !event.ctrlKey && chosen.add(view)),
+            blur: (view) => void (document.hasFocus() && chosen.delete(view)),
+          },
+        },
+      }),
       new Plugin<{ from: number; to: number } | null>({
         key: justLinked,
         state: {
