@@ -2671,18 +2671,14 @@ export default function App(): React.JSX.Element {
                 // Ahead of the editor's own keys, which take Tab and ↵ for a list's indent and a new line.
                 if (!saidByPluginKey.getState(editor.state))
                   editor.registerPlugin(saidBySuggestion({ editor, render: saidByRenderer, allow: () => !boxContext.current.off && (planNow(editor)?.kind ?? boxContext.current.kind) === 'quote' }), (plugin, plugins) => [plugin, ...plugins])
-                // ">": the projects (for a task) or folders (for a note) offered as "#" offers tags, ↵ or Tab taking one (lib/place-rows.tsx);
-                // a task only guessed is offered both, and a folder picked makes it a note kept there (box-tokens.ts).
+                // ">": every project and folder in one list, as "#" offers tags, ↵ or Tab taking one (lib/place-rows.tsx); the
+                // place picked decides: a project makes it a task there, a folder a note kept there (box-tokens.ts).
                 if (!placePluginKey.getState(editor.state))
                   editor.registerPlugin(placeSuggestion({
                     editor,
                     render: placeRenderer,
                     allow: () => !boxContext.current.off,
-                    places: () => {
-                      const now = planNow(editor)
-                      const task = now?.task ?? boxContext.current.kind === 'todo'
-                      return { all: (task ? boxContext.current.projects : boxContext.current.folders) ?? [], task, ...(now?.guessed && { folders: boxContext.current.folders }) }
-                    }
+                    places: () => ({ projects: boxContext.current.projects ?? [], folders: boxContext.current.folders ?? [] })
                   }), (plugin, plugins) => [plugin, ...plugins])
               }}
               tokens={TAGS}

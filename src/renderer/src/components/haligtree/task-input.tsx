@@ -277,7 +277,7 @@ export function TaskInput({ value, onChange, inputRef, placeholder, className = 
   const typed = placing ?? (caret === null ? null : TAG_AT.exec(value.slice(0, caret)))
   const part = typed ? (placing ? typed[1] : typed[1].toLowerCase()) : null
   const offered: NoteSuggestion[] = part === null || shut === value ? []
-    : placing ? placeRows(places, part, true)
+    : placing ? placeRows({ projects: places }, part)
     : [...all.filter((one) => one.tag.startsWith(part)), ...all.filter((one) => !one.tag.startsWith(part) && one.tag.includes(part))].filter((one) => one.tag !== part).slice(0, 6)
       .map((one) => ({ id: one.tag, label: `#${one.tag}`, hint: String(one.count), tint: tagTint(one.tag), group: 'Tags' }))
   const list = useRef<SuggestionListHandle>(null)

@@ -93,6 +93,8 @@ export function WillDo({ plan, when, source, joins, list, onSort, onKeep, onNotT
       if (token.kind === 'signature') continue
       // A list makes every line a task already, each with its own tags.
       if ((list || onSort) && token.kind === 'task-tag') continue
+      // ">haligtree" already says "A task in haligtree": a tag that makes a task says nothing more.
+      if (plan.folder?.project && token.kind === 'task-tag' && !joined) continue
       const effect = joined && token.kind === 'task-tag' ? joined : token.effect
       const same = items.find((item) => item.effect === effect)
       if (same) same.tokens.push(token)
@@ -103,7 +105,13 @@ export function WillDo({ plan, when, source, joins, list, onSort, onKeep, onNotT
     if (list) items.unshift({ key: 'task', effect: `Make ${list}`, color: 'green', tokens: [], notTask: true })
     // A page of mixed lines: kept as a note, then sorted line by line, never one task of it all.
     else if (onSort) items.unshift({ key: 'task', effect: 'Keep the page, then pick what each line becomes', color: 'orange', tokens: [], notTask: true })
-    else if (plan.task && plan.kind === 'todo' && !plan.tokens.some((one) => one.kind === 'task-tag'))
+    // ">haligtree": the place says what it becomes, first, "A task in haligtree" or "A note in Films and books"; never
+    // "A task" beside it, nor the place last after the day.
+    else if (plan.folder && !asks) {
+      const at = items.findIndex((item) => item.tokens.some((one) => one.kind === 'folder'))
+      if (at > 0) items.unshift(...items.splice(at, 1))
+      if (joined && plan.task) items.unshift({ key: 'task', effect: joined, color: 'green', tokens: [], notTask: true })
+    } else if (plan.task && plan.kind === 'todo' && !plan.tokens.some((one) => one.kind === 'task-tag'))
       items.unshift({ key: 'task', effect: joined ?? 'A task', color: 'green', tokens: [], notTask: true })
     else if (asks) items.unshift({ key: 'question', effect: 'Keep as a question in Writing', color: 'purple', tokens: [], notTask: true })
     // Someone's words, as the Mac's model read them: pressed, it stays a note.
