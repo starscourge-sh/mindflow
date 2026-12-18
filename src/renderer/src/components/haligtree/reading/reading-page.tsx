@@ -24,11 +24,11 @@ const FILTER = 'haligtree:books-filter'
 /** The book's panel's width, in rem (reading.css `.reading-panel`). */
 const PANEL_REM = 20
 
-/** One of the page's bodies, fading in and out as the page changes between them; the one leaving takes no keys or clicks. */
+/** One of the page's bodies, fading in and out as the page changes between them; the one leaving takes no keys or clicks, and lets every click through to the one under it. */
 function Shown({ children, ref }: { children: React.ReactNode; ref?: React.Ref<HTMLDivElement> }): React.JSX.Element {
   const present = useIsPresent()
   return (
-    <motion.div ref={ref} className="reading-body" inert={!present} aria-hidden={!present || undefined} data-reading-leaving={present ? undefined : ''} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: still() ? 0 : 0.22, ease: EASE }}>
+    <motion.div ref={ref} className="reading-body" style={present ? undefined : { pointerEvents: 'none' }} inert={!present} aria-hidden={!present || undefined} data-reading-leaving={present ? undefined : ''} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: still() ? 0 : 0.22, ease: EASE }}>
       {children}
     </motion.div>
   )
@@ -112,8 +112,8 @@ export function ReadingPage({ focus }: { /** A book to open the panel on: the st
   ) : (
     <AllTab books={books} collections={collections} offers={offers} filter={filter} onFilter={setFilter} query={query} picked={pickedSrc} onPick={onPick} />
   )
-  // Whether the panel stands over covers: where the room right of the page's column is narrower than the panel, it lies
-  // over them (with a shadow to say so) instead of squeezing them. Read from the column's own right padding as the
+  // Whether the panel stands over covers: only on a narrow page, where the column keeps no room for it (reading.css), it
+  // lies over them (with a shadow to say so) instead of squeezing them. Read from the column's own right padding as the
   // page's width changes.
   const frame = useRef<HTMLDivElement>(null)
   const column = useRef<HTMLDivElement>(null)

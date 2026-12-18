@@ -138,8 +138,10 @@ try {
     const open = await where()
     const glide = (await h.evaluate(() => window.__panelFrames)).filter((one) => one !== null)
     const oneWay = glide.length >= 2 && glide.every((one, i) => i === 0 || one <= glide[i - 1] + 0.5)
-    const panel = await h.evaluate(() => { const r = document.querySelector('.reading-panel-slot')?.getBoundingClientRect(); return r ? { left: Math.round(r.left), top: Math.round(r.top), right: Math.round(r.right), bottom: Math.round(r.bottom), width: innerWidth, height: innerHeight } : null })
-    const inside = !!panel && panel.left >= 0 && panel.top >= 0 && panel.right <= panel.width + 1 && panel.bottom <= panel.height + 1
+    // And no cover is under it: the column keeps the panel's room beside it from the start, open or not (laid over the
+    // covers in this 1300px window it hid Gatsby, and a press on Gatsby went nowhere).
+    const panel = await h.evaluate(() => { const r = document.querySelector('.reading-panel-slot')?.getBoundingClientRect(); return r ? { left: Math.round(r.left), top: Math.round(r.top), right: Math.round(r.right), bottom: Math.round(r.bottom), width: innerWidth, height: innerHeight, under: [...document.querySelectorAll('[data-reading-grid] [data-reading-book]')].filter((one) => { const c = one.getBoundingClientRect(); return c.width > 0 && c.right > r.left + 1 && c.left < r.right && c.bottom > r.top && c.top < r.bottom }).map((one) => one.textContent.slice(0, 30)) } : null })
+    const inside = !!panel && panel.under.length === 0 && panel.left >= 0 && panel.top >= 0 && panel.right <= panel.width + 1 && panel.bottom <= panel.height + 1
     await h.locator(`[data-reading-grid] [data-reading-book="${srcs[1]}"]`).click()
     const swappedTo = await waitFor(() => h.evaluate((src) => document.querySelectorAll('[data-reading-panel]').length === 1 && !!document.querySelector(`[data-reading-panel="${CSS.escape(src)}"]`), srcs[1]), 4000)
     await wait(700)
@@ -158,7 +160,7 @@ try {
     check('a book’s details open, swap to another book and close (its cover pressed again, then Esc) without moving the heading, its count or the first cover by more than 1px',
       opened && swappedTo && shut && escaped && same(before, open) && same(before, swapped) && same(before, closed) && same(before, after),
       JSON.stringify({ opened, swappedTo, shut, escaped, before, open, swapped, closed, after }))
-    check('the details panel stands inside the window and glides in one way, with no jump back', inside && oneWay, JSON.stringify({ panel, glide: glide.map(Math.round) }))
+    check('the details panel stands inside the window, over no cover, and glides in one way, with no jump back', inside && oneWay, JSON.stringify({ panel, glide: glide.map(Math.round) }))
   }
 
   // 2. Finds a book by typing part of its name in the page's search: the page goes to All, and only it is left.
@@ -819,6 +821,8 @@ try {
     await goTo('Books')
     await waitFor(() => page().locator('[data-reading-grid] [data-reading-book]').count().then((n) => n > 0), 6000)
     if (await page().locator('[data-reading-filter="all"]').count()) await page().locator('[data-reading-filter="all"]').first().click()
+    // A panel left open from before is put away first, so it lies over no cover while they are binned.
+    if (await count('[data-reading-panel]')) (await h.keyboard.press('Escape'), await waitFor(() => count('[data-reading-panel]').then((n) => n === 0), 3000))
     await wait(500)
     // The shelf draws only the lines in view, so the first cover drawn is binned each time, until one book is left.
     const total = () => page().locator('[data-reading-filter="all"]').first().textContent().then((t) => Number(/([\d,]+)\s*$/.exec(t ?? '')?.[1]?.replace(/,/g, '') ?? NaN)).catch(() => NaN)

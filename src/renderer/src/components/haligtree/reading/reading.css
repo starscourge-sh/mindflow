@@ -32,9 +32,7 @@
   padding: 0.75rem 1.25rem 6rem;
 }
 /* Both edges are the line's: the right edge too, so the plank and the covers end where “Add” ends, never at the window's
-   edge with the left one at the column's. A book's panel never changes them: it floats in the room beside the column
-   (as Files' book panel stood in the page's free room before the books left it), so opening, swapping or closing it
-   moves no heading, count or cover. */
+   edge with the left one at the column's. */
 html:is([data-width='page'], [data-width='wide']) .reading-column,
 :is([data-pane], [data-page-place]):is([data-width='page'], [data-width='wide']) .reading-column {
   padding-left: calc(max(0px, (100cqw - var(--mf-col-page)) / 2) + 1.25rem);
@@ -44,9 +42,27 @@ html:is([data-width='page'], [data-width='wide']) .reading-column,
   padding-left: 1.25rem;
   padding-right: 1.25rem;
 }
+/* The book's panel has its own room at the right, whether it is open or not, as Files' book panel had before the books
+   left it (pdf-library.tsx, gone in 5c062eb80): on a wide page that room is the page's own free room beside its column;
+   where the free room is narrower, the covers are laid out short of it from the start. So opening, swapping or closing
+   the panel moves no heading, count or cover, and no cover is ever under it (the owner, 19 Dec: "it was not taking
+   actual space used by the books"; laid over the covers, it hid two of four across in a 1300px window). The left edge
+   stays the page's one column edge. Only a narrow page, with no room to give, has the panel lie over its covers. */
+@container reading (min-width: 56rem) {
+  .reading-column {
+    padding-right: 21.25rem;
+  }
+  html:is([data-width='page'], [data-width='wide']) .reading-column,
+  :is([data-pane], [data-page-place]):is([data-width='page'], [data-width='wide']) .reading-column {
+    padding-right: max(21.25rem, calc(max(0px, (100cqw - var(--mf-col-page)) / 2) + 1.25rem));
+  }
+  :is([data-pane], [data-page-place])[data-width='full'] .reading-column {
+    padding-right: 21.25rem;
+  }
+}
 
-/* The panel: at the room's right edge, full height, opaque. Where the room beside the column is narrower than it (a
-   narrow window, a pane beside another, Full width), it lies over the covers rather than squeezing them, with a soft
+/* The panel: at the room's right edge, full height, opaque. Only on a narrow page (a pane beside another, a
+   small window), with no room beside the column to give, it lies over the covers rather than squeezing them, with a soft
    shadow to say it is on top (reading-page.tsx data-panel-over). It glides and fades in and out (reading-page.tsx). */
 .reading-panel-slot {
   position: absolute;
