@@ -37,8 +37,7 @@ export function removeFolder(db: DatabaseSync, id: string): FolderGone | null {
   }
   const subs = (db.prepare('select id from note_groups where parent_id = ?').all(id) as { id: string }[]).map((one) => one.id)
   for (const table of TABLES) if (has(db, table)) db.prepare(`update ${table} set folder_id = ? where folder_id = ?`).run(parent, id)
-  // Out of every folder, a filed note is in the Inbox again; only the ones this folder held.
-  if (!parent) for (const one of held) if (one.table === 'captures' && one.status === 'filed') db.prepare("update captures set status = 'open' where id = ? and status = 'filed'").run(one.id)
+  // Out of every folder, a note stays kept, at Writing's top: never back in the Inbox (folders.ts `fileThings`).
   db.prepare('update note_groups set parent_id = ? where parent_id = ?').run(parent, id)
   db.prepare('delete from note_groups where id = ?').run(id)
   return { row, position, held, subs }
@@ -55,8 +54,7 @@ export function restoreFolder(db: DatabaseSync, was: FolderGone): boolean {
   for (const one of was.held) {
     if (!has(db, one.table)) continue
     db.prepare(`update ${one.table} set folder_id = ? where id = ?`).run(id, one.id)
-    // A note is put back to where it stood, unless it moved on since (into the Bin, out to a gem): only the status
-    // the deletion itself gave it is taken back.
+    // Back in its folder, a note is kept: one sent to the Inbox meanwhile is in a folder again, so out of the Inbox.
     if (one.table === 'captures' && one.status === 'filed') db.prepare("update captures set status = 'filed' where id = ? and status = 'open'").run(one.id)
   }
   return true

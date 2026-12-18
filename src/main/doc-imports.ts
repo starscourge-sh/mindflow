@@ -1,11 +1,10 @@
 import { execFile } from 'child_process'
-import { randomUUID } from 'crypto'
 import { mkdtemp, readFile, rm } from 'fs/promises'
 import { tmpdir } from 'os'
 import { basename, join, posix } from 'path'
 import { strFromU8, unzipSync } from 'fflate'
 
-import { alreadyImported, changed, database } from './captures'
+import { alreadyImported, changed, database, importedNote } from './captures'
 import { keepPicture } from './apple-notes'
 import { dataPictures, notesMarkdown } from './notes-html'
 import { keepWork, type Work } from './cite'
@@ -40,10 +39,10 @@ async function markdownOf(html: string, title: string): Promise<{ markdown: stri
   return { markdown, pictures: stored.size, missing }
 }
 
-const add = (): ((id: string, title: string, body: string, source: string) => void) => {
-  const insert = database().prepare("insert into nuggets (id, tier, kind, title, body, created_at, updated_at, source, private, unsorted) values (?, 'article', 'note', ?, ?, ?, ?, ?, 0, 1)")
+/** A document's page, a note of its own (captures.ts `importedNote`), dated now; its id. */
+const add = (): ((title: string, body: string, source: string) => string) => {
   const now = new Date().toISOString()
-  return (id, title, body, source) => void insert.run(id, title, JSON.stringify(body), now, now, source)
+  return (title, body, source) => importedNote({ title, markdown: body, source, at: now })
 }
 
 /** A Word document as one page: the Mac's converter turns it into HTML, its pictures beside it, read back as data. */
@@ -63,8 +62,7 @@ export async function importWord(path: string): Promise<Made> {
     }
     const title = basename(path).replace(/\.[^.]+$/, '')
     const { markdown, pictures, missing } = await markdownOf(html, title)
-    const id = randomUUID()
-    add()(id, title, markdown, source)
+    const id = add()(title, markdown, source)
     changed()
     return { ids: [id], path: [], pictures, missing, already: false }
   } finally {
@@ -142,8 +140,7 @@ export async function importEpub(path: string): Promise<Made> {
     const { markdown, pictures, missing } = await markdownOf(html, title)
     // A cover or a title page with no words of its own is no chapter.
     if (!markdown.replace(/!\[\]\([^)]*\)/g, '').trim()) continue
-    const id = randomUUID()
-    write(id, title, markdown, source(at++))
+    const id = write(title, markdown, source(at++))
     made.ids.push(id)
     made.pictures += pictures
     made.missing += missing

@@ -1,5 +1,5 @@
 import { ipcMain } from 'electron'
-import { changed, database, whenChanged } from './captures'
+import { changed, database, noteTable, whenChanged } from './captures'
 import { ask, left } from './reader'
 import { languageName, ownLanguage, understand } from './understand'
 
@@ -49,8 +49,12 @@ export function registerOffers(): void {
   // "Which folder?" taken: the note filed, last in it; the Undo puts it back loose.
   ipcMain.handle('haligtree:offers:file', (_event, id: unknown, group: unknown) => {
     const db = database()
-    const last = (db.prepare('select max(group_order) as at from nuggets where group_id = ?').get(String(group ?? '')) as { at: number | null }).at ?? 0
-    db.prepare('update nuggets set group_id = ?, group_order = ?, unsorted = 0 where id = ?').run(group ? String(group) : null, group ? last + 1 : null, String(id))
+    // A note of Writing's or the Inbox's (captures), or a gem (nuggets): either way it has a place now, so it is sorted,
+    // and a note is out of the Inbox.
+    const table = noteTable(String(id))
+    if (!table) return false
+    const last = (db.prepare(`select max(group_order) as at from ${table} where group_id = ?`).get(String(group ?? '')) as { at: number | null }).at ?? 0
+    db.prepare(`update ${table} set group_id = ?, group_order = ?${table === 'nuggets' ? ', unsorted = 0' : ", status = case when status = 'open' then 'filed' else status end"} where id = ?`).run(group ? String(group) : null, group ? last + 1 : null, String(id))
     changes++
     changed()
     return true

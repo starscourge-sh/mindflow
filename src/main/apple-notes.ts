@@ -5,7 +5,7 @@ import { mkdir, readFile, rename, stat, writeFile } from 'fs/promises'
 import { join } from 'path'
 import { createInterface } from 'readline'
 
-import { alreadyImported, database } from './captures'
+import { alreadyImported, importedNote } from './captures'
 import { looksPrivate } from './import'
 import { dataPictures, notesMarkdown } from './notes-html'
 import { assetsDir, lookAhead } from './pictures'
@@ -196,16 +196,13 @@ export async function keepPicture(data: string): Promise<string | null> {
 type NotesBrought = { made: string[]; byFolder: Map<string, string[]>; already: number; locked: number; empty: number; pictures: number; missing: number; stopped: boolean; denied: boolean }
 
 /**
- * The chosen folders' notes as articles in Pages, each "not yet sorted",
- * dated as Notes has them. A note brought in before (by its id in Notes) is
+ * The chosen folders' notes as notes, each filed in its folder by the caller (index.ts), dated as Notes has them. A note brought in before (by its id in Notes) is
  * left as it is. `told` hears how far it has got.
  */
 export async function bringAppleNotes(reader: NotesReader, folders: NotesFolder[], signal: AbortSignal, told: (done: number, total: number) => void): Promise<NotesBrought> {
-  const db = database()
   const total = folders.reduce((sum, one) => sum + one.count, 0)
   const got: NotesBrought = { made: [], byFolder: new Map(), already: 0, locked: 0, empty: 0, pictures: 0, missing: 0, stopped: false, denied: false }
   let seen = 0
-  const add = db.prepare("insert into nuggets (id, tier, kind, title, body, created_at, updated_at, source, private, unsorted) values (?, 'article', 'note', ?, ?, ?, ?, ?, ?, 1)")
   told(0, total)
   const ended = await reader.read(folders.map((one) => one.id), async (note) => {
     told(++seen, total)
@@ -221,10 +218,9 @@ export async function bringAppleNotes(reader: NotesReader, folders: NotesFolder[
     const { markdown, missing } = notesMarkdown(note.html, title, stored)
     got.missing += missing
     if (!markdown && !note.title.trim()) return void (got.empty += 1)
-    const id = randomUUID()
     const made = Number.isNaN(Date.parse(note.created)) ? new Date().toISOString() : new Date(note.created).toISOString()
     const changed = Number.isNaN(Date.parse(note.modified)) ? made : new Date(note.modified).toISOString()
-    add.run(id, title, JSON.stringify(markdown), made, changed, source, looksPrivate(title) ? 1 : 0)
+    const id = importedNote({ title, markdown, source, at: made, edited: changed, private: looksPrivate(title) })
     got.made.push(id)
     got.byFolder.set(note.folder, [...(got.byFolder.get(note.folder) ?? []), id])
   }, signal)
