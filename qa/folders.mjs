@@ -1154,6 +1154,8 @@ try {
   if (room) await h.mouse.click(room.x + room.width / 2, room.y + room.height - 8, { button: 'right' })
   await wait(400)
   const menuText = (await h.locator('[role="menu"]').last().innerText().catch(() => '')) ?? ''
+  // "Read through" from here stopped the window (the owner, 18 Dec: "get rid of the readthrough feature"): it is gone.
+  check('the List\'s right-click has no "Read through"', !!menuText && !menuText.includes('Read through'), menuText.replace(/\s+/g, ' ').slice(0, 200))
   check('the List\'s right-click holds New page, New folder, Sort and "Writing as"', ['New page', 'New folder', 'Sort', 'Search in Writing'].every((word) => menuText.includes(word)) && (await h.locator('[data-menu-pair="Writing as"] [data-pair-pick="Tree"]').count()) === 1, menuText.replace(/\s+/g, ' ').slice(0, 160) + ` under: ${underClick}`)
   // Only this list's and the sidebar's own: the app's own (a new book, its name, the sandbox, the keys, Settings) live elsewhere
   // (the owner, 18 Dec: "the space menu does not need" them).

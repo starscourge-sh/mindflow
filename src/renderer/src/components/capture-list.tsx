@@ -2,7 +2,6 @@ import { voiceOf } from '@/lib/sources'
 import { askFolder } from '@/lib/folders'
 import { startGoal } from '@/components/haligtree/goals-view'
 import type { Picking } from '@/lib/pick-range'
-import { openRead } from './haligtree/read-through'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { chime } from '@/lib/sound'
 
@@ -363,8 +362,6 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after
     }), ...keep] },
     // Where else it goes, as Tasks' menu names it: under an "Open" row of its own an "Open" heading said the word twice (13 Dec frames).
     { island: 'Elsewhere', rows: one ? [
-      // A Word is one word and its meaning: nothing to read through or queue up.
-      capture.kind !== 'word' && { label: 'Read', hint: 'Read it through, its links open in place', run: () => openRead(capture.id) },
       ...openItems('capture', capture.id, true),
       { label: 'Stick on the desktop', run: () => stickOnDesktop('capture', capture.id) },
       capture.kind !== 'word' && queueMenu(capture.id)

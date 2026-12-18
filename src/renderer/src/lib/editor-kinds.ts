@@ -97,7 +97,7 @@ export const EDITOR_KINDS = {
    * then lost the pictures and flattened the headings once kept.
    */
   plain: { ...BOX, foot: "none", blocks: PLAIN_BLOCKS },
-  /** A note worked over in Read (read-through.tsx): its length is said under its title, so only words picked are counted at its foot. */
+  /** A note worked over in the queue's reader or a sort pass (one-at-a-time.tsx): its length is said under its title, so only words picked are counted at its foot. */
   read: { ...BOX, typewriter: true, foot: "picked" },
   /** Words to read, not write: an old version, a card's back, a search result's preview. */
   preview: { ...BOX, foot: "none", preview: true },

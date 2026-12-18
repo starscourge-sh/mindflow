@@ -4,7 +4,7 @@ import { askFailed } from './mac-ask'
 
 /**
  * Your Mac's calendar, read only: the events of a few days, for Today's brief
- * and the week. Read through EventKit, so macOS asks once, in its own words,
+ * and the week. Read by way of EventKit, so macOS asks once, in its own words,
  * for access to Calendars (never Calendar.app itself, which is left closed),
  * and Haligtree only ever reads. Off until turned on in Settings; asked for only
  * then. HALIGTREE_QA_CALENDAR stands a list of events in, for tests.

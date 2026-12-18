@@ -379,7 +379,7 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^open .*sandbox|sandbox/i, Shapes],
   // Reading on from a line is played, never opened: beside “Open” it wore the same arrow out (16 Dec).
   [/^read from here/i, Play],
-  [/^open|^go to|^show .*note|^read the inbox|^write in it/i, ExternalLink],
+  [/^open|^go to|^show .*note|^write in it/i, ExternalLink],
   // Groups.
   // A group made a folder (the one place its notes live) wears the folder; a folder made a group, the group's stack.
   [/^make it a folder$/i, Folder],

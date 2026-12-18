@@ -14,7 +14,7 @@ import { canSplit, useHere } from '@/lib/split'
 import { Button } from '@/components/ui/button'
 import { ProgressBar } from './progress-bar'
 import { Highlight, useFluidHover } from './glide'
-import { ReadThrough } from './read-through'
+import { OneAtATime } from './one-at-a-time'
 import { RowMenu, copy, type MenuItem } from './row-menu'
 import { pickLines } from '@/lib/one-or-many'
 import { openApart } from '@/lib/apart'
@@ -488,7 +488,7 @@ export function QueueReader(): React.JSX.Element | null {
   }, [])
   if (!reading) return null
   return (
-    <ReadThrough
+    <OneAtATime
       queue={reading.rows}
       items={reading.rows.map((row) => ({ type: row.type, id: row.itemId }))}
       start={reading.start}

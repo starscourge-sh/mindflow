@@ -10,7 +10,6 @@ import { notePowers } from './note-powers'
 import { hoverNote } from './note-preview'
 import { PropertyStrip } from './property-strip'
 import { FadedLine } from './feed-view'
-import { openRead } from './read-through'
 import { propertySorts } from '@/lib/property-sorts'
 import { ReadsIn } from '@/lib/reads-in'
 import { quoted } from '../../../../main/clip'
@@ -33,7 +32,7 @@ import { HaligtreeEditor } from '../haligtree'
 import { keptDoc } from './haligtree-editor'
 import { Board, useBoard } from './board-view'
 import { firstLineOf } from '@/extensions/tokens'
-import { ReadThrough } from './read-through'
+import { OneAtATime } from './one-at-a-time'
 import { enqueue } from '@/lib/reading-queue'
 import { CAPTURE_TYPES, CaptureKindPicker, kindOf, signOf, asksFor, byKind, type CaptureType } from '../capture-kinds/capture-kind-picker'
 import { age, fieldOf } from '../capture-list'
@@ -51,7 +50,7 @@ import { readAgain, useSameWords } from '@/lib/same-words'
 import { canMoveTier, moveTier } from './gem-or-card'
 import { openLine } from './study'
 import { Orb } from './orb'
-import { AskKey, Empty, NoMatch, news, focusField, Grows, listEnd, showRow, Island, POP_ISLANDS, Page, Prop, Props, Remembered, refuse, quietly, sayNow, toast, useListKeys, useReadKey, typing, pin, Stepper, startAt, Typed, showTopTitle, askClearWho, Rolling, namedByApp } from './ui'
+import { AskKey, Empty, NoMatch, news, focusField, Grows, listEnd, showRow, Island, POP_ISLANDS, Page, Prop, Props, Remembered, refuse, quietly, sayNow, toast, useListKeys, typing, pin, Stepper, Typed, showTopTitle, askClearWho, Rolling, namedByApp } from './ui'
 import { Term } from './term'
 import { AGES, COLUMNS_OR_LIST, Chips, Display, columnsOrList, everySort, FilterChips, arrange, inAge, period, useView, type Choice, type Density, type Facet, type View } from './display'
 import { RowMenu, copy, copyLinkItem, type MenuItem, type RowItem } from './row-menu'
@@ -323,7 +322,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
    * the list. Mounted in a pane of its own (`PaneContext` "sidebar"), so the page's list keeps the keys.
    */
   sidebar?: { onOpen: (type: string, id: string) => void; lit?: string; /** Rows of the sidebar's own at the foot of the empty room's right-click ("Writing as", the way back to the tree). */ room?: RowItem[] }
-  /** A folder's own rows in the page's ⋯, after Read through (folder-view.tsx). */
+  /** A folder's own rows in the page's ⋯ (folder-view.tsx). */
   menu?: React.ReactNode
   tier: 'nugget' | 'article'
   /** A folder of Folders: this same list, its rows, groups, keys and the note beside it, holding only what the folder
@@ -608,8 +607,6 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   })
-  // Reading through what is shown, one at a time with nothing else on screen.
-  const [readFrom, setReadFrom] = useState<number | null>(null)
   // "Sort these": a pass through imported notes not yet sorted, a group's or every one in the list.
   const [sorting, setSorting] = useState<string[] | null>(null)
   // Every imported note left to sort, those inside folders too: since folders hold their notes, the list's rows are
@@ -621,7 +618,6 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
       chime(sorted ? 'done' : 'undo')
       if (sorted) toast(ids.length === 1 ? 'Sorted' : `${num(ids.length)} sorted`, () => void haligtree.sorted(ids, false).then(() => chime('undo')))
     })
-  useReadKey(() => setReadFrom(startAt(items, open?.id, cursor)), items.length)
   // The Luhmann move: two unrelated gems side by side, for the connection
   // nobody would have gone looking for.
   // ⌘-click, ⇧-click, ⇧↑ and ⇧↓ pick as Finder does; a folder is not a note to pick.
@@ -773,8 +769,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
     { island: 'This list', rows: [
       ...(sortItem ? [sortItem] : []),
       { label: 'Group', items: groupings.map((one) => ({ label: one.label, trail: (view.group ?? 'none') === one.id ? <Check className="size-3.5" /> : undefined, run: () => (chime('tap'), setView({ ...view, group: one.id })) })) },
-      { label: writing ? 'Search in Writing' : 'Search in Gems', run: () => (chime('tap'), setSearching(true)) },
-      { label: 'Read through', run: () => setReadFrom(startAt(items, open?.id, cursor)) }
+      { label: writing ? 'Search in Writing' : 'Search in Gems', run: () => (chime('tap'), setSearching(true)) }
     ] },
     ...(sidebar.room ?? [])
   ] : [
@@ -925,7 +920,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
         count={chosen.length || groups.reduce((sum, [, list]) => sum + list.length, 0)}
         search={!chosen.length && (!sidebar || searching || !!query) && <ListSearch fold={sidebar ? false : 'always'} className={sidebar ? 'w-full' : undefined} value={query} onChange={(words) => (setQuery(words), setCursor(-1))} onDone={() => setCursor(0)} placeholder={`Search in ${inFolder?.name ?? (tier === 'nugget' ? 'Gems' : questionsOnly ? 'Questions' : 'Writing')}`} />}
         // One toolbar in every state (qa/list-toolbar-steady.mjs): the page's main action on the line, and its tools
-        // (Sort, View as, Read through, Display) always behind the one ⋯, never moved onto the line or off it.
+        // (Sort, View as, Display) always behind the one ⋯, never moved onto the line or off it.
         main={writing && !chosen.length ? (
           // One button, as wide for either word, so nothing beside it moves when the chip changes.
           <Button variant="ghost" size="default" data-new-writing={questionsOnly ? 'question' : 'article'} onClick={newWriting}>
@@ -939,10 +934,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
         ) : undefined}
         tools={chosen.length ? undefined : (
           <>
-            {cloneElement(display, { middle: <>
-              <Act group="go" icon={BookOpen} label="Read through" tip="One note at a time, full screen, from the highlighted one" keys="⇧⌘R" onSelect={() => setReadFrom(startAt(items, open?.id, cursor))} disabled={!items.length} />
-              {menu}
-            </> })}
+            {cloneElement(display, { middle: menu })}
           </>
         )}
         // What is picked always shows: the buttons may fold into ⋯ in a narrow window, the count never does.
@@ -1087,18 +1079,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
       </Shell>
       )}
       {sorting && (
-        <ReadThrough items={sorting.map((id) => ({ type: typeOf(id), id }))} sorting onClose={() => setSorting(null)} />
-      )}
-      {readFrom !== null && (
-        <ReadThrough
-          items={items.filter((one) => !isGroup(one.id)).map((one) => ({ type: one.tier, id: one.id }))}
-          start={readFrom}
-          onClose={() => setReadFrom(null)}
-          onEdit={(_, id) => {
-            setReadFrom(null)
-            pick(id)
-          }}
-        />
+        <OneAtATime items={sorting.map((id) => ({ type: typeOf(id), id }))} sorting onClose={() => setSorting(null)} />
       )}
       {coming && coming !== open?.id ? <NoteComing id={coming} title={all.find((one) => one.id === coming)?.title} /> : open && <ShowInListContext.Provider value={showOpen}><Apart type={open.tier} id={open.id} title={open.title} hidden={!!open.private} onBack={() => haligtree.item(open.id).then((fresh) => fresh && setOpen(fresh))}><ItemDetail top={<div data-head-left className="flex min-w-0 items-center gap-2">{placeOf(open)}<ReadsIn apart reading={listUnread} className="contents" data-apart="stepper"><Stepper turns at={walk ? walk.indexOf(open.id) : items.findIndex((one) => one.id === open.id)} total={walk ? walk.length : items.length} onStep={(to) => ((stepped.current = true), pick(walk ? walk[to] : items[to].id))} /></ReadsIn></div>} key={open.id} item={open} board={{ onShown: setBoarded, list: listOut, onList: setListOut }} onOpen={(type, id) => ((questionsOnly ? type === 'question' : type === tier) ? pick(id) : onOpen?.(type, id))} /></Apart></ShowInListContext.Provider>}
     </ReadsIn>
@@ -1109,8 +1090,6 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
 /** What a gem or an article offers besides opening and pinning: its row menu and its note's dots share it. */
 /** The ways to open a gem or a page besides a click, for its row's “Open” island and its note's “Open and look”. */
 const itemOpens = (item: Item): (MenuItem | { label: string; items: MenuItem[] })[] => [
-  // A Word kept as a gem is one word and its meaning, as in the Inbox: nothing to read through or queue up.
-  item.kind !== 'word' && { label: 'Read', hint: 'Read it through, its links open in place', run: () => openRead(`${item.tier}:${item.id}`) },
   ...openItems(item.tier, item.id, true),
   // A goal sticks as its own card, with its countdown, not as a gem's.
   { label: 'Stick on the desktop', run: () => stickOnDesktop(item.tier === 'goal' ? 'goal' : 'nugget', item.id) },

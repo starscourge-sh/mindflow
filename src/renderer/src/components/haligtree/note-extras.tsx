@@ -1,4 +1,3 @@
-import { useVim } from '@/lib/vim'
 import { openReader } from '@/lib/reader-here'
 import { CameBy } from './came-by'
 import { dateIt } from './dated-this-day'
@@ -38,7 +37,6 @@ import { PAGE_WIDTHS, setPageWidth as setWidthEverywhere, showDetails, useDetail
 import { canSplit, usePane, usePaneWidth } from '@/lib/split'
 import { openApart } from '@/lib/apart'
 import ExternalLinkIcon from '@/components/ui/external-link-icon'
-import { ReadThrough } from './read-through'
 import { ISLAND, Island, POP_ISLANDS, Prop, PropInput, Rolling, Tip, Typed, ask, refuse, toast, quietly } from './ui'
 import { Does, GHOST, GhostText } from './ghost'
 import { cn } from '@/lib/cn'
@@ -650,13 +648,13 @@ export function PlaceChip({ icon, label, tip, items }: { icon: React.ReactNode; 
   )
 }
 
-/** A note's header button, the same in every surface a note is shown in (its page, its window, a board, reading). */
+/** A note's header button, the same in every surface a note is shown in (its page, its window, a board). */
 export const TOOL = 'flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground [&_svg]:size-4'
 
 /**
  * The row over an open note: where it sits in the list on the left; on the
  * right, quietly, when it last changed (a click goes back through its
- * versions), a book to read it, and everything else behind the dots. `looking` takes the right side while an older text is shown.
+ * versions), and everything else behind the dots. `looking` takes the right side while an older text is shown.
  */
 export function NoteHeader({ left, place, back, type = 'capture', edited, captured, made = 'Captured', pinned, onPin, copyKey, menu, looking, board, tools, details = true, size, source, word, className = '', ...versions }: {
   /** Where its words came from, for “Source in the margin” (page-looks.tsx). */
@@ -670,7 +668,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   place?: React.ReactNode
   /** In a note's own window: the way back into the main window, among the note's own tools where "Open in its own window" sits in the main one. */
   back?: React.ReactNode
-  /** What it is, for reading it: capture, gem, article, question. */
+  /** What it is: capture, gem, article, question. */
   type?: string
   /** When its words last changed, or null if never since it was made. */
   edited: string | null
@@ -698,7 +696,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   // In a narrow pane, "Edited 2m": shorter, never cut off mid-word.
   const short = `${verb} ${old === 'now' ? 'now' : old}`
   // The header's own lines are not said twice when the note's menu has them too.
-  const OWN = ['Add to Favorites', 'Remove from Favorites', 'Version history', 'Read', ...(copyKey ? ['Copy link'] : [])]
+  const OWN = ['Add to Favorites', 'Remove from Favorites', 'Version history', ...(copyKey ? ['Copy link'] : [])]
   // Opened away from its own list (search, a link, its own window): that list, the main window's, opened on it, which shows its row.
   const show = useShowLine() ?? { label: 'Show in list', run: () => window.api.openInHome(type, String(versions.id), 'show-in-list') }
   // "Date it…": when the note is about, a year to a day (dated-this-day.tsx), on every note's menu.
@@ -749,7 +747,6 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   const binned = given.filter((item) => 'run' in item && item.danger)
   const placed = new Set([...finds, ...deals, ...opens, ...lookLines, ...queue, ...keeps, ...changes, ...exported, ...books, ...binned].map((item) => item.label))
   const rest = given.filter((item) => !placed.has(item.label))
-  const [reading, setReading] = useState(false)
   const head = useRef<HTMLDivElement>(null)
   const detailsOut = useDetailsShown()
   const inPane = usePane()
@@ -758,8 +755,6 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   useKindKeyBehindDetails(details && !detailsOut && (versions.table === 'captures' || versions.table === 'nuggets'), useCallback(() => showDetails(true, inPane), [inPane]))
   const settings = useLive(haligtree.settings, null)
   const width = widthOf(settings)
-  // Its line says Vim's keys only to someone who has Vim on.
-  const vim = useVim()
   // One line of the menu: its name, at the top alone; one step in, with what it means under it.
   const line = (one: Line, hinted = false): React.ReactNode => (
     <DropdownMenuItem key={one.label} data-menu-line={one.label} variant={one.danger ? 'destructive' : 'default'}
@@ -809,7 +804,6 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
     setTimed({ on: !timed.on })
   }
   const readLines: Line[] = [
-    { label: 'Read', hint: vim ? 'Read it through; Vim and ⌘L to edit; L opens its links in place' : 'Read it through; ⌘L to edit; L opens its links in place', run: () => (chime('open'), setReading(true)) },
     { label: 'Read it to me', hint: 'Aloud, in your Mac’s voice, each word lit as it is said; Esc stops it', run: readFront },
     ...(board ? [{ label: 'Board view', hint: 'Its lines as cards on a board', run: board.toggle, keys: '⌥⌘B', on: board.on }] : []),
     ...(timed ? [{ label: 'Show with times', hint: 'Each paragraph of a recording’s words led by when it was said', run: toggleTimes, on: timed.on }] : [])
@@ -859,7 +853,6 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
     <Gutters />
     <MarginRule on={looks.margin} />
     <div ref={head} data-note-head className={`@container/head flex min-h-7 items-center justify-between gap-2 px-3 @[40rem]/page:px-[clamp(0.75rem,10%,4.25rem)] ${className}`}>
-      {reading && <ReadThrough items={[{ type, id: versions.id }]} onClose={() => setReading(false)} />}
       {/* Where it lives first, then the list's stepper: the stepper comes with the list, so nothing beside it ever moves when it does. */}
       {place ? <div data-head-left className="flex min-w-0 items-center gap-2">{place}{left}</div> : left ?? <span />}
       {looking ?? (

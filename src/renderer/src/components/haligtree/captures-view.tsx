@@ -47,7 +47,7 @@ import { Apart } from '@/lib/apart'
 import { chime, pageShown, pageTurn } from '@/lib/sound'
 import { clip, quoted } from '../../../../main/clip'
 import { readable } from '../../../../main/page-address'
-import { Act, MenuRows, Empty, NoMatch, focusField, Island, Page, Prop, Props, Remembered, Rolling, refuse, toast, useListKeys, useReadKey, typing, pin, Stepper, startAt, showTopTitle, quietly, guarded, askClearWho } from './ui'
+import { Act, MenuRows, Empty, NoMatch, focusField, Island, Page, Prop, Props, Remembered, Rolling, refuse, toast, useListKeys, typing, pin, Stepper, showTopTitle, quietly, guarded, askClearWho } from './ui'
 import { Term } from './term'
 import { GlossTimeline, PageThoughts, useRowGloss } from './gloss-line'
 import { ThoughtDock } from './thought-bar'
@@ -56,14 +56,12 @@ import { openPdf } from '@/components/pdf/pdf-reader'
 import { bookOf } from '@/lib/pdf-in'
 import { BookOpen, Quote, TextSelect, Waypoints } from 'lucide-react'
 import { keepAsking } from './questions-view'
-import { ReadThrough } from './read-through'
 import { enqueue, readQueue } from '@/lib/reading-queue'
 import { showDetails } from '@/lib/reading'
 import { MergeInto, MergePicker } from './merge-picker'
 import { decideDay, openPass } from './pass'
 import { InboxLines } from './inbox-lines'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { keyFor } from '@/lib/keys'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tip } from '@/components/haligtree/ui'
 import { Button } from '@/components/ui/button'
 import BookIcon from '@/components/ui/book-icon'
@@ -114,7 +112,7 @@ const keepEverything = (capture: CaptureMeta): boolean => capture.status !== 'di
 
 export function CapturesView({ title, keep: given, focus, onOpen, archived = false, inbox: inboxPage = false, lead: given_lead, said, nested = false, tiles = false, menu, beside = false }: {
   title: string
-  /** A folder's own rows in the page's ⋯, after Read through (folder-view.tsx). */
+  /** A folder's own rows in the page's ⋯ (folder-view.tsx). */
   menu?: React.ReactNode
   /** The Words page: its words read as tiles until you choose another size. Only a page that is words by what it is,
    * never one that holds only words for now (the Inbox with a Term left last turned to tiles, 28 Nov). */
@@ -407,12 +405,6 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   })
   // ; on the row under the cursor, with nothing open: a thought written under it.
   const glossAfter = useRowGloss(shown[cursor]?.id, !open && !task && !shown[cursor]?.task)
-  // Reading through what is shown, one at a time with nothing else on screen.
-  const [readFrom, setReadFrom] = useState<number | null>(null)
-  // Notes only: a task is not read through.
-  const readable = everything ? shown.filter((one) => !one.task) : shown
-  const readStart = (): number => startAt(readable, open?.id, Math.max(0, readable.indexOf(shown[cursor])))
-  useReadKey(() => setReadFrom(readStart()), readable.length)
   // x selects, as in Linear, for an exit on many at once.
   const [chosen, setChosen] = useState<string[]>([])
   // ⌥↑ and ⌥↓ (or ⌥K and ⌥J) move the row under the cursor in your own order.
@@ -666,8 +658,8 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
         tools={chosen.length ? undefined : (
           <>
             {cloneElement(display, { middle: title === 'Inbox'
-              ? <GoThrough compact canRead={shown.length > 0} onRead={() => setReadFrom(readStart())} />
-              : <><Act label="Read through" tip="One note at a time, full screen, from the highlighted one" keys="⇧⌘R" icon={BookOpen} group="go" onSelect={() => setReadFrom(readStart())} disabled={!readable.length} />{menu}</> })}
+              ? <GoThrough compact />
+              : menu })}
             {/* The Inbox as a map is the Map, turned to “Inbox only” (cut list #113): one map, never a second. */}
             {title === 'Inbox' && kept.length > 0 && !!onOpen && (
               <Act label="See on the Map" tip="The Map, showing only what is still in your Inbox" icon={Waypoints} group="graph"
@@ -830,17 +822,6 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
         {/* The older open captures, out of the list but never out of reach: one line at its end. */}
         {windowed && !olderShown && older.length > 0 && <OlderLine days={days} older={older.length} onFlip={() => showOlder(true)} />}
       </Page>
-      )}
-      {readFrom !== null && (
-        <ReadThrough
-          items={readable.map((one) => ({ type: 'capture', id: one.id }))}
-          start={readFrom}
-          onClose={() => setReadFrom(null)}
-          onEdit={(_, id) => {
-            setReadFrom(null)
-            pick(id)
-          }}
-        />
       )}
       {task && <ShowInListContext.Provider value={showOpen}><TaskDetail key={task.id} task={task} onClose={() => setTask(null)} onOpen={onOpen}
         top={<Stepper at={whole.findIndex((one) => one.id === task.id)} total={whole.length} onStep={stepTo} />} /></ShowInListContext.Provider>}
@@ -1062,26 +1043,26 @@ function OlderLine({ days, older, shown = false, onFlip }: { days: number; older
 
 /**
  * The Inbox's ways through it, in one button: Tidy and Decide when there is
- * something for them (never with a count of what is left), and Read through.
- * The same button on the Inbox page and in quick capture's Inbox tab.
+ * something for them (never with a count of what is left). Nothing for
+ * either, no button. The same button on the Inbox page and in quick capture's Inbox tab.
  */
-export function GoThrough({ compact, canRead, onRead, className = '' }: { compact: boolean; canRead: boolean; onRead: () => void; className?: string }): React.JSX.Element {
+export function GoThrough({ compact, className = '' }: { compact: boolean; className?: string }): React.JSX.Element | null {
   const waiting = useLive(haligtree.passWaiting, { tidy: 0, decide: 0 })
   const settings = useLive(haligtree.settings, null as Settings | null)
   const today = settings?.weeklyReview !== false && dayjs().day() === settings?.weeklyDay
+  if (!waiting.tidy && !waiting.decide) return null
   const ways = (
     <>
       {waiting.tidy > 0 && <DropdownMenuItem onSelect={() => openPass('tidy')}><Tag />Tidy recent captures</DropdownMenuItem>}
       {waiting.decide > 0 && <DropdownMenuItem onSelect={() => openPass('decide')}><Scale />{today ? 'Decide what to keep: today is deciding day' : `Decide what to keep (its day is ${decideDay(settings)})`}</DropdownMenuItem>}
-      <DropdownMenuItem disabled={!canRead} onSelect={onRead}><BookOpen />Read through<DropdownMenuShortcut>{keyFor('⇧⌘R')}</DropdownMenuShortcut></DropdownMenuItem>
     </>
   )
   return (
     <>
-    {/* Folded behind the line's ⋯: the same ways, one row each (only Read through when there is nothing to tidy or decide). */}
-    <MenuRows group="go">{waiting.tidy > 0 || waiting.decide > 0 ? <DropdownMenuSub><DropdownMenuSubTrigger><BookOpen />Go through</DropdownMenuSubTrigger><DropdownMenuSubContent className="w-64">{ways}</DropdownMenuSubContent></DropdownMenuSub> : ways}</MenuRows>
+    {/* Folded behind the line's ⋯: the same ways, one row each, under “Go through” only when there are two (never a submenu of one row). */}
+    <MenuRows group="go">{waiting.tidy > 0 && waiting.decide > 0 ? <DropdownMenuSub><DropdownMenuSubTrigger><BookOpen />Go through</DropdownMenuSubTrigger><DropdownMenuSubContent className="w-64">{ways}</DropdownMenuSubContent></DropdownMenuSub> : ways}</MenuRows>
     <DropdownMenu modal={false}>
-      <Tip label={today && waiting.decide ? 'Today is deciding day' : 'Go through them: tag them so they are easy to find (Tidy), choose what to keep (Decide), or read them one at a time'}>
+      <Tip label={today && waiting.decide ? 'Today is deciding day' : 'Go through them: tag them so they are easy to find (Tidy), or choose what to keep (Decide)'}>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size={compact ? 'icon' : 'default'} aria-label="Go through…" className={`${today && waiting.decide ? 'text-[var(--tt-color-text-purple)]' : ''} ${className}`}>
             <AliveIcon icon={BookIcon} size={14} />{!compact && ' Go through…'}

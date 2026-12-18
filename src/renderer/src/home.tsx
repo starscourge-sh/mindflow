@@ -167,7 +167,6 @@ import { BinView } from '@/components/haligtree/bin-view'
 import { CloseDaySheet, openCloseDay } from '@/components/haligtree/close-day'
 import { SortSheet } from '@/components/haligtree/sort-out'
 import { openDump } from '@/lib/sort-out'
-import { ReadSheet } from '@/components/haligtree/read-through'
 import { openCloseWeek } from '@/components/haligtree/close-week'
 import { FIT_CHOICES, FitsSheet, fitsHeard, openFits } from '@/components/haligtree/fits'
 import { menuAway, menuShowing } from '@/lib/menu-keys'
@@ -2236,8 +2235,6 @@ export function Home(): React.JSX.Element {
     else if (type === 'task-parent') askParent(id)
     // A page to sort, sent from the box or a note's window.
     else if (type === 'sort') window.dispatchEvent(new CustomEvent('haligtree:sort-out', { detail: JSON.parse(id) }))
-    // Read for one note, its links in place, asked for in another window.
-    else if (type === 'read') window.dispatchEvent(new CustomEvent('haligtree:read', { detail: id }))
     // A PDF at a page, from a link followed in the box or a note's window: the reader, at that page.
     else if (type === 'pdf' && heading) window.dispatchEvent(new CustomEvent('haligtree:pdf', { detail: { ...fromPdfFocus(id), page: Number(heading) || undefined, cfi: Number(heading) ? undefined : heading } }))
     // A capture's version history, asked for in the box: opened, then once
@@ -2734,7 +2731,6 @@ export function Home(): React.JSX.Element {
       <CloseDaySheet />
       <FitsSheet />
       <SortSheet />
-      <ReadSheet />
       <SandboxHost />
       <WrapSheet />
       {importing && <ImportSheet start={null} onClose={() => setImporting(false)} />}

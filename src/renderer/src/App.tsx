@@ -40,7 +40,7 @@ import { SessionFooter } from './components/haligtree/session-footer'
 import { afterPaint, shownName, unloaded, useAppearance, useInboxDays, useLive, warmLive } from './lib/haligtree'
 import { allRecorded, moveOldRecordable, recordAll } from './lib/recordings'
 import { IMPORT_WORDS } from '@/components/haligtree/welcome-import'
-import { BackToTop, Empty, Island, Kbd, Remembered, Strip, StripSlot, typing, useListKeys, useReadKey, useSmooth, startAt, quietly } from './components/haligtree/ui'
+import { BackToTop, Empty, Island, Kbd, Remembered, Strip, StripSlot, typing, useListKeys, useSmooth, quietly } from './components/haligtree/ui'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './components/ui/tooltip'
 import { cn } from '@/lib/cn'
 import { Count, Rolling, Toaster, Typed, refuse, sayNow, toast, whyFailed } from './components/haligtree/ui'
@@ -48,7 +48,6 @@ import { beam } from './components/haligtree/beam'
 import { Reader } from './components/haligtree/reader'
 import { OptionsMenu, PointMenu, type Section } from './components/haligtree/options-menu'
 import { useZen } from './lib/zen'
-import { ReadThrough, type Readable } from './components/haligtree/read-through'
 import { Passes, openPass } from './components/haligtree/pass'
 import { type TokenPattern } from './extensions/tokens'
 import { KeptPanel } from './components/haligtree/kept-panel'
@@ -928,7 +927,7 @@ export default function App(): React.JSX.Element {
   // The box's command words, lit as you type, Todoist's way: a timer, a clue,
   // a task's day and priority, a tag that does something, a signature, a link.
   // Each can be kept as plain text; what is lit is what the send does (see
-  // lib/box-tokens.ts). Read through a ref, as the editor's plugin is built
+  // lib/box-tokens.ts). Read by way of a ref, as the editor's plugin is built
   // once; read again when the kind, the questions or the action tags change.
   const boxContext = useRef<BoxContext>({ off: true, kind, chosen, held: [], actionTags: [] })
   const [plan, setPlan] = useState<BoxPlan | null>(null)
@@ -1344,10 +1343,6 @@ export default function App(): React.JSX.Element {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   })
-  // Reading through a list, one note at a time with nothing else on screen.
-  const [readList, setReadList] = useState<{ items: Readable[]; start: number } | null>(null)
-  // With the panel shut, ⇧⌘R still reads: the inbox, from the top.
-  useReadKey(() => setReadList({ items: captures.filter((one) => one.status === 'open' && !one.archivedAt).map((one) => ({ type: 'capture', id: one.id })), start: 0 }), captures.length, !panel)
   // ⌘K: search everything from the prompt, and open what it finds here.
   // ⌘K: notes and every action. ⌘P, Obsidian's quick open: notes only.
   const [searching, setSearching] = useState<boolean | 'notes'>(false)
@@ -2355,17 +2350,6 @@ export default function App(): React.JSX.Element {
       <ShortcutSheet />
       <WordNotes />
       <Passes onOpen={(type, id) => openAny(type, id)} />
-      {readList && (
-        <ReadThrough
-          items={readList.items}
-          start={readList.start}
-          onClose={() => setReadList(null)}
-          onEdit={(type, id) => {
-            setReadList(null)
-            openAny(type, id)
-          }}
-        />
-      )}
       <AnimatePresence>
       {searching && (
         <Search
@@ -2398,7 +2382,6 @@ export default function App(): React.JSX.Element {
             ...(picked.ids.length > 1 ? [{ label: 'Make one task', hint: `From the ${num(picked.ids.length)} selected captures`, first: true, cue: null, run: () => window.dispatchEvent(new CustomEvent('haligtree:one-task')) }] : []),
             { label: 'Stick Today on the desktop', hint: 'Today’s tasks on a sticky note, over every window', cue: null, run: () => stickOnDesktop('today', 'today') },
             { label: 'Tidy this week’s captures', hint: 'Each capture from the last seven days not tidied yet; the Inbox’s “Today’s tidy” is a few older ones', words: 'tidy captures', run: () => openPass('tidy') },
-            { label: 'Read the Inbox', hint: 'From the top, one at a time', run: () => setReadList({ items: captures.filter((one) => one.status === 'open' && !one.archivedAt).map((one) => ({ type: 'capture', id: one.id })), start: 0 }) },
             // What acts on the box's own note is offered only while that note is on screen: with a task, goal or gem open
             // here in its place, Copy, Lock, Private, the outline and the count acted on the draft hidden behind it.
             ...(reading ? [] : [{ label: 'Copy as Markdown', hint: 'This note', first: true, keys: '⇧⌘C', run: copyMarkdown }]),
@@ -2948,7 +2931,7 @@ export default function App(): React.JSX.Element {
         {panelDrawn && <ResizableHandle withHandle />}
         {panelDrawn && (
           <ResizablePanel defaultSize={`${PANEL_WIDTH - 1}px`} minSize="30%">
-            <SidePanel tab={tab} setTab={setTab} captures={captures} editing={editing?.id} onOpen={(id, quiet) => openCapture(id, false, quiet)} onOpenAny={openAny} reading={reading?.id} onRead={(items, start) => setReadList({ items, start })} />
+            <SidePanel tab={tab} setTab={setTab} captures={captures} editing={editing?.id} onOpen={(id, quiet) => openCapture(id, false, quiet)} onOpenAny={openAny} reading={reading?.id} />
           </ResizablePanel>
         )}
       </ResizablePanelGroup>
@@ -3319,11 +3302,9 @@ const panelReads = {
 }
 const warmPanel = (): void => [panelReads.due, panelReads.open, panelReads.kept, haligtree.pins].forEach((read) => warmLive<unknown>(read))
 
-function SidePanel({ captures, editing, onOpen, onOpenAny, reading, onRead, tab, setTab }: {
+function SidePanel({ captures, editing, onOpen, onOpenAny, reading, tab, setTab }: {
   tab: Tab
   setTab: (tab: Tab) => void
-  /** Read through a list, from a place in it. */
-  onRead: (items: Readable[], start: number) => void
   captures: CaptureMeta[]
   editing?: string
   /** `quiet`: clicked in the list, so the keys stay there. */
@@ -3499,8 +3480,6 @@ function SidePanel({ captures, editing, onOpen, onOpenAny, reading, onRead, tab,
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   }, [tab, cursor, chosen]) // eslint-disable-line react-hooks/exhaustive-deps
-  // ⇧⌘R reads through the inbox as it is shown, from the row under the cursor.
-  useReadKey(() => onRead(shownNow.current.map((one) => ({ type: 'capture', id: one.id })), startAt(shownNow.current, editing, cursor)), shown.length, tab === 'inbox')
   return provide(
     <div ref={panelRoot} data-box-panel className="relative flex h-full w-full flex-col p-2" style={readsStyle}>
       <div data-hover-quiet role="tablist" aria-label="Side panel" className="isolate mb-2 flex gap-1 rounded-lg border border-foreground/10 bg-foreground/[0.045] p-0.5 text-sm">
@@ -3612,8 +3591,8 @@ function SidePanel({ captures, editing, onOpen, onOpenAny, reading, onRead, tab,
                       <Tip label="Every capture still waiting for you; the “Display” menu (F) shows the rest under “Status”. X selects several.">
                         <h3 className="w-fit whitespace-nowrap">{listed === recent.length ? 'Inbox' : `${num(listed)} shown`}</h3>
                       </Tip>
-                      {/* Tidy, Decide and Read through, in the one menu the Inbox page has. */}
-                      <GoThrough compact={false} className="ml-auto" canRead={shown.length > 0} onRead={() => onRead(shown.map((one) => ({ type: 'capture', id: one.id })), startAt(shown, editing, cursor))} />
+                      {/* Tidy and Decide, in the one menu the Inbox page has. */}
+                      <GoThrough compact={false} className="ml-auto" />
                       <span>{display}</span>
                     </>
                   )}
@@ -3656,7 +3635,7 @@ function SidePanel({ captures, editing, onOpen, onOpenAny, reading, onRead, tab,
             ) : tab === 'today' ? (
               <TodayPanel onOpen={(id) => onOpenAny('task', id)} open={reading} />
             ) : tab === 'kept' ? (
-              <KeptPanel onOpen={onOpenAny} open={reading} onRead={onRead} inFront={panelInFront} />
+              <KeptPanel onOpen={onOpenAny} open={reading} inFront={panelInFront} />
             ) : tab === 'recent' ? (
               <RecentPanel className="flex-1 [&>header]:h-8 [&>header]:border-0 [&>header]:px-2" onOpen={onOpenAny} />
             ) : (

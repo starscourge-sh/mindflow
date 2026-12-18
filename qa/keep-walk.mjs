@@ -6,7 +6,7 @@
 // The pages and tabs it reaches, and what it does on each (the inventory's "Reading and keeping" share):
 //   the Terms page (from "What Haligtree can do" › "Try it": the other four kind pages, Notes, Tasks,
 //   Quotes and Links, have no way in at all, and the Inbox has no kind chips) · Inbox as tiles (Display › Small grid) · Tidy and Decide passes ·
-//   Read through (a row's "Read") · a note over the page · the Queue and its reader · Feed › Reading, Liked ·
+//   Read through gone (Go through…, a list's ⋯, ⇧⌘R, a row's "Open in…") · a note over the page · the Queue and its reader · Feed › Reading, Liked ·
 //   Questions › Answered, Words · Gems as a grid · Sources as a grid · Archive › People and works · Tags list · Map · What's new ·
 //   Writing › a folder's Notes and Questions tabs · Files › Documents, Audio, Table · an EPUB in the reader ·
 //   "Open anything here".
@@ -252,15 +252,36 @@ try {
     }
   })
 
-  // ---------- 6. Read through: a row's "Read" ----------
-  await chapter('Read through', async () => {
+  // ---------- 6. Read through is gone, every way in ----------
+  // The owner, 18 Dec, after "Read through" from the sidebar stopped the window: "get rid of the readthrough feature".
+  // A power user tries the old ways: the Inbox's “Go through…”, a list's ⋯, ⇧⌘R, a row's "Open in…". None reads.
+  // (The sidebar List's own right-click is walked in folders.)
+  await chapter('Read through is gone', async () => {
     await side('Inbox')
+    const go = h.locator('button[aria-label="Go through…"]').first()
+    let goRows = 'no “Go through…”: nothing to tidy or decide'
+    if (await go.isVisible().catch(() => false)) {
+      await go.click(); await wait(500)
+      goRows = (await h.getByRole('menuitem').allInnerTexts().catch(() => [])).join(' | ')
+      await h.keyboard.press('Escape'); await wait(400)
+    }
+    check('the Inbox\'s “Go through…” offers Tidy and Decide only, no "Read through"', !/Read through/.test(goRows), goRows)
     const note = h.locator('[data-page="inbox"] [data-id]').first()
-    check('a row\'s right-click has "Open in…" › "Read"', await openIn(note, 'Read'))
-    check('"Read" opens the reader over the window', (await anyDialog()).includes('Reading'), await anyDialog())
-    await h.keyboard.press('Escape'); await wait(700)
-    check('Esc leaves the reader, the Inbox where it was', !(await anyDialog()).includes('Reading') && (await page()) === 'inbox')
-    reached.add('read-through')
+    check('a row\'s "Open in…" has no "Read" (it read the note full screen)', !(await openIn(note, 'Read(?!ing| it to me| next)')))
+    for (let i = 0; i < 3 && (await h.locator('[role="menu"]').count()); i++) { await h.keyboard.press('Escape'); await wait(200) }
+    await keys('g', 'n')
+    const more = h.locator('[data-page="nuggets"] [data-list-toolbar] [data-fit-more]').first()
+    let moreRows = 'no ⋯ on the Gems line'
+    if (await more.isVisible().catch(() => false)) {
+      await more.click(); await wait(500)
+      moreRows = (await h.getByRole('menuitem').allInnerTexts().catch(() => [])).join(' | ')
+      await h.keyboard.press('Escape'); await wait(400)
+    }
+    check('the Gems list\'s ⋯ has no "Read through"', !/Read through/.test(moreRows), moreRows)
+    await h.locator('[data-page="nuggets"] [data-id]').first().hover().catch(() => {})
+    await h.keyboard.press('Meta+Shift+r'); await wait(1200)
+    check('⇧⌘R on a list opens no reader, and the page stays', !(await anyDialog()).includes('Reading') && (await page()) === 'nuggets', `${await anyDialog()} | ${await said()}`)
+    reached.add('read-through-gone')
   })
 
   // ---------- 7. A note over the page ----------

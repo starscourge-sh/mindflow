@@ -136,8 +136,6 @@ export const POWERS: Power[] = [
     show: { view: 'questions', at: ROW, text: 'Every open question, with its clues.' }, used: (s) => s.items.some((item) => item.tier === 'question') },
   { id: 'clue', group: 'Reading and questions', name: 'Add a clue to a question', tryIt: 'In quick capture, type + and the start of a question’s name.', line: 'In quick capture, start with + and a question’s or a goal’s name, and what you write joins it.', keys: ['⌘.'],
     show: { view: 'questions', at: ROW, text: 'Each question here gathers clues. In quick capture, type + and the start of its name.' }, used: (s) => s.items.some((item) => item.tier === 'question' && item.clues > 0) },
-  { id: 'readthrough', group: 'Reading and questions', name: 'Read through a list', line: 'Go through a list of notes or gems one at a time, full size, with nothing else on screen.', keys: ['⇧⌘R'],
-    show: { view: 'nuggets', at: '[data-list-toolbar] [data-fit-more]', text: 'Press ⇧⌘R on a list of notes or gems, or pick “Read through” in the list’s ⋯ menu.' } },
   { id: 'queue', group: 'Reading and questions', name: 'A reading queue', tryIt: 'Right-click a note, point at “Reading queue”, and choose “Add to queue” or “Read next”.', line: 'Line up what you mean to read, then read it one after another with “Up next” under the page.', keys: ['G B'],
     show: { view: 'queue', at: '[data-queue-row]', text: 'Drag to reorder, then “Start reading”. ] skips on, ⇧→ marks one read and goes to the next.' } },
   { id: 'books', group: 'Reading and questions', name: 'Your books', tryIt: 'Open Books and right-click a cover.', line: 'Every PDF and EPUB as a cover, with All, Want to Read, Finished and your own collections beside them.', keys: ['G ;'],

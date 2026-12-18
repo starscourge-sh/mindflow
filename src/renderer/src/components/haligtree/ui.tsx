@@ -416,7 +416,7 @@ export function Page({ title, lead, count, unit = ['item', 'items'], more, actio
   /** The page's main action ("New page"), on the line after the search. */
   main?: ReactNode
   /**
-   * A list's tools (Sort, View as, Read through, Display), always behind one ⋯ at the line's end. Given, the line
+   * A list's tools (Sort, View as, Display), always behind one ⋯ at the line's end. Given, the line
    * keeps one shape in every state: `actions` first, then the count, the search, `main` and the ⋯, from the right
    * edge in, so nothing moves into or out of the menu and nothing on the right moves (qa/list-toolbar-steady.mjs).
    */
@@ -713,11 +713,6 @@ export function Props({ children, className, fold = false }: { children: ReactNo
   // scrolled no further than under it, so "New" sat on the Reminder's “Pull” (week walk frames, 18 Dec).
   const aside = <aside ref={box} tabIndex={-1} data-chrome data-props data-new-room="" className={cn('flex w-full shrink-0 flex-col gap-px overflow-y-auto border-t p-3 pt-4 text-control text-muted-foreground outline-none @[40rem]/page:w-64 @[40rem]/page:border-t-0 @[40rem]/page:border-l', fold && 'mf-details', className)}>{fold && questions ? <NoteQuestions /> : children}</aside>
   return fold ? <FoldIslands.Provider value>{aside}</FoldIslands.Provider> : aside
-}
-/** Where reading a list starts: the note open now, else the keyboard cursor, else the top. */
-export const startAt = (list: { id: string }[], open: string | null | undefined, cursor: number): number => {
-  const at = open ? list.findIndex((one) => one.id === open) : -1
-  return at >= 0 ? at : Math.max(0, cursor)
 }
 
 /**
@@ -1688,7 +1683,7 @@ function SureAsker(): React.JSX.Element | null {
 
 
 // What a toast must never cover: an open dialog, sheet or menu, and the
-// footer (and its Keys panel) of a view that fills the window, like Read through,
+// footer (and its Keys panel) of a view that fills the window, like the queue's reader,
 // and the composer pinned under a page, where you are typing.
 // The page's hint line at its foot is stepped round too: a notice sat over its words, text over text (16 Nov 2026).
 // So are a note's word counts while they show (count/word-count.tsx): the picked words' at the foot of the note, the
@@ -1804,7 +1799,7 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
           menus.push(at)
           continue
         }
-        // Read through, Tidy and Decide are the page itself while they are up: only their footer and Keys count,
+        // The queue's reader, Tidy and Decide are the page itself while they are up: only their footer and Keys count,
         // so a toast sits just above the keys, never over the header's words.
         // Wrapped's book fills the window: only the book and its counter count, so a notice sits in the room left under
         // them and never over the book (wrap-story.tsx keeps that room).
@@ -3785,26 +3780,6 @@ export function Count({ n, className = '', tip = true }: { n: number; className?
   const said = brief(n)
   const shown = <span data-count={n} className={`whitespace-nowrap tabular-nums ${className}`}><Rolling text={said} /></span>
   return tip && said !== num(n) ? <Tip label={num(n)}>{shown}</Tip> : shown
-}
-
-/**
- * ⇧⌘R: read through the list on screen, one note at a time. One handler for
- * every list that offers it; `read` is called only when it has rows.
- */
-export function useReadKey(read: () => void, rows: number, enabled = true): void {
-  const latest = useRef(read)
-  latest.current = read
-  const here = useHere()
-  useEffect(() => {
-    if (!enabled) return
-    const onKey = (event: KeyboardEvent): void => {
-      if (!event.metaKey || !event.shiftKey || event.key.toLowerCase() !== 'r' || !rows || !here()) return
-      event.preventDefault()
-      latest.current()
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [rows, enabled])
 }
 
 /**

@@ -26,7 +26,7 @@ import { dequeue, finish, moveSaid, openLink, readingQueue, type QueueRow } from
 import { QueuePanel } from './queue-panel'
 import { TAG, tagsIn } from '../../../../main/tag-words'
 import { ArrowDown, ArrowUp, X as ReadDone } from '@/components/ui/icons'
-import { ChevronDown, Link2, ListVideo, Lock, LockOpen, Plus, Repeat2 } from 'lucide-react'
+import { ChevronDown, Link2, ListVideo, Lock, LockOpen, Plus } from 'lucide-react'
 import { EmbeddedNote } from '@/components/note-link/note-embed-view'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { useGroups, type NoteGroup as Group } from '@/lib/groups'
@@ -34,7 +34,7 @@ import { moveToBin } from '@/lib/to-bin'
 import { toast } from './ui'
 import { TagRow } from './pass'
 import { TagChip } from './tag-icon'
-import { dayjs, howLong, num, plural } from '../../../../main/dates'
+import { howLong, num, plural } from '../../../../main/dates'
 import { useCounts } from '@/components/count/word-count'
 import { minutesToRead } from '@/lib/note-size'
 
@@ -85,31 +85,8 @@ function linkedIn(body: unknown, self: string): string[] {
   return [...new Set(links)].filter((id) => id !== self && !embedded.has(id))
 }
 
-/**
- * Read one note, its linked notes open in place, from a menu anywhere: the
- * main window shows it; another window asks it to (home.tsx, `read`). A
- * link is a capture's id alone, or `nugget:` / `article:` and an id.
- */
-export function openRead(link: string): void {
-  if (new URLSearchParams(location.search).get('view') === 'home') window.dispatchEvent(new CustomEvent('haligtree:read', { detail: link }))
-  else window.api.openInHome('read', link)
-}
-
-/** The main window's Read for one note asked for by openRead. */
-export function ReadSheet(): React.JSX.Element | null {
-  const [link, setLink] = useState<string | null>(null)
-  useEffect(() => {
-    const open = (event: Event): void => setLink((event as CustomEvent<string>).detail)
-    window.addEventListener('haligtree:read', open)
-    return () => window.removeEventListener('haligtree:read', open)
-  }, [])
-  if (!link) return null
-  const item = link.includes(':') ? { type: link.slice(0, link.indexOf(':')), id: link.slice(link.indexOf(':') + 1) } : { type: 'capture', id: link }
-  return <ReadThrough key={link} items={[item]} links onClose={() => setLink(null)} />
-}
-
-/** `body`: words read as they are, never changed here, like a question's clues. */
-export type Readable = { type: string; id: string; body?: string; title?: string }
+/** `body`: words read as they are, never changed here. */
+type Readable = { type: string; id: string; body?: string; title?: string }
 
 type Page = { id: string; title?: string; body: JSONContent | string | null; meta?: string[]; /** A card's Context pictures, drawn under its line. */ pictures?: string[]; private?: boolean;
   /** What the property strip and the selection bar need, as every note surface has them (note-powers.tsx). */
@@ -190,35 +167,17 @@ function MetaUnderLead({ host, meta, onTag }: { host: HTMLElement | null; meta: 
 }
 
 /**
- * Reading, and nothing else: the notes of the list you were on, one at a
- * time, in a quiet column over the whole window. No lists, no panels, no
- * buttons. j and k (or the arrows) turn the page, e or the lock at the top
- * right (⌘L) opens the one in front of you to change it, Escape goes back to
- * where you were.
+ * The reading queue's “Start reading” and an import's “to sort” pass: their
+ * notes one at a time, in a quiet column over the whole window. j and k (or
+ * the arrows) turn the page, e or the lock at the top right (⌘L) opens the one
+ * in front of you to change it, Escape goes back to where you were.
  */
-/** Read as a long piece, Substack's way: a serif column, its first line and its length under the title, and its own bar at the foot. */
-type Longform = {
-  dek: string
-  minutes: number
-  /** When it was written. */
-  made: string
-  /** A line chosen in the words, to restack. */
-  onLine: (line: string) => void
-  /** The bar at the foot: reply, restack, open to edit. */
-  foot: React.ReactNode
-}
-
-export function ReadThrough({ items: given, start = 0, onClose, queue: started, clueTo, sorting, longform, links }: {
+export function OneAtATime({ items: given, start = 0, onClose, queue: started, sorting }: {
   items: Readable[]
-  /** Its linked notes open in place from the start, as a menu's "Read" asks; L opens and closes them either way. */
-  links?: boolean
-  longform?: Longform
   /** "Sort these": imported notes not yet sorted, each kept, tagged, moved or binned in turn. */
   sorting?: boolean
   start?: number
   onClose: () => void
-  /** Reading a question's clues: the question, which the composer adds new clues to. */
-  clueTo?: string
   /** Reading the queue: its entries, one for each item, for the Up next bar under the page. */
   queue?: QueueRow[]
   /** No longer used: a note is changed in place, here. */
@@ -316,11 +275,10 @@ export function ReadThrough({ items: given, start = 0, onClose, queue: started, 
   const caret = useRef<number | null>(null)
   const item = items[at]
   // Its length, from the editor drawing this page alone: the page before's says nothing of this one.
-  const size = useCounts(pageEditor?.id === item?.id ? pageEditor.editor : null)
-  // What the composer under the page adds to: the question whose clues these
-  // are, or the note in front of you. A question's own page takes clues.
-  const composerFor = clueTo ?? (item && item.body === undefined ? item.id : undefined)
-  const clueMode = !!clueTo || item?.type === 'question'
+  const size = useCounts(pageEditor && item && pageEditor.id === item.id ? pageEditor.editor : null)
+  // What the composer under the page adds to: the note in front of you. A question's own page takes clues.
+  const composerFor = item && item.body === undefined ? item.id : undefined
+  const clueMode = item?.type === 'question'
   // The bar for a thought for later, switched off in Settings (or by the “Notes first” look): a question keeps its clue bar.
   const thoughtBar = useLive(haligtree.settings, null)?.thoughtBar !== false
   // The way out shows when the pointer comes near the top, as a video's
@@ -539,7 +497,7 @@ export function ReadThrough({ items: given, start = 0, onClose, queue: started, 
   }
   const [wordsBox, setWordsBox] = useState<HTMLDivElement | null>(null)
   // The notes it links to, open under it in place (L), so the whole of it reads in one scroll; kept as left for the session.
-  const [inPlace, setInPlace] = useState(() => !!links || linksLeftOpen())
+  const [inPlace, setInPlace] = useState(linksLeftOpen)
   const toggleLinks = (): void => {
     if (!item || item.body !== undefined) return void chime('nope')
     const next = !inPlace
@@ -808,7 +766,6 @@ export function ReadThrough({ items: given, start = 0, onClose, queue: started, 
         </Tip>
         </span>
       </div>
-      {longform && !writing && <LineRestack host={wordsBox} onLine={longform.onLine} />}
       {ended ? <QueueDone ended={ended} onBack={leave} onPutBack={putBack} /> : <>
       <div ref={(el) => void ((scroller.current = el), setScrollBox(el))} onScroll={measure} data-dock-scroll className={cn('min-h-0 flex-1 overflow-y-auto', queue && panel && 'xl:pr-80')}>
         {/* j and k turn the page hundreds of times: by key the next one is
@@ -834,14 +791,7 @@ export function ReadThrough({ items: given, start = 0, onClose, queue: started, 
             {shown?.title && <h1 data-private={hidden} className="private-text font-heading text-[2.25rem] leading-[1.15] font-semibold tracking-[-0.022em] text-balance"><Tagged text={shown.title} onTag={openTag} /></h1>}
             {/* What it is, when, from where, its tags: under the title. With no
                 title and no short first line to stand as one, above the words. */}
-            {longform && shown?.title && (
-              <div data-read-longform="" className="mt-3 mb-9 flex flex-col gap-3">
-                {/* Its dek, when it is not the words' own opening, which follow at once. */}
-                {longform.dek && !JSON.stringify(shown.body ?? '').includes(JSON.stringify(longform.dek.replace(/…$/, '')).slice(1, 40)) && <p data-read-dek="" data-private={hidden} className="private-text font-serif text-[1.3rem] leading-snug text-pretty text-muted-foreground">{longform.dek}</p>}
-                <p data-read-minutes="" className="text-meta text-muted-foreground tabular-nums">{longform.minutes} min read · {dayjs(longform.made).format(dayjs(longform.made).year() === dayjs().year() ? 'D MMM' : 'D MMM YYYY')}</p>
-              </div>
-            )}
-            {!longform && meta && (shown?.title || !lead) && <p data-read-meta="" className={cn('truncate text-meta text-muted-foreground', shown?.title ? 'mt-3 mb-9' : 'mb-6')}><Tagged text={meta} onTag={openTag} /></p>}
+            {meta && (shown?.title || !lead) && <p data-read-meta="" className={cn('truncate text-meta text-muted-foreground', shown?.title ? 'mt-3 mb-9' : 'mb-6')}><Tagged text={meta} onTag={openTag} /></p>}
             {/* Its Context's pictures, drawn, never written out. */}
             {!!shown?.pictures?.length && <div data-read-context-pictures="" className="-mt-3 mb-6 flex flex-wrap gap-2">{shown.pictures.map((src) => <img key={src} src={src} alt="" className="h-24 max-w-48 rounded-md border object-cover" />)}</div>}
             {shown && (
@@ -853,8 +803,6 @@ export function ReadThrough({ items: given, start = 0, onClose, queue: started, 
                   style={lead && meta ? ({ '--meta': JSON.stringify(meta) } as React.CSSProperties) : undefined}
                   className={cn(
                     'private-text relative',
-                    // A long read sets its words in the serif, as a printed essay is.
-                    longform && '[&_.tiptap.ProseMirror_:is(p,li,blockquote)]:font-serif [&_.tiptap.ProseMirror_p]:leading-[1.7]',
                     // The ::after keeps the meta line's room; MetaUnderLead draws its words over it.
                     lead && !!meta && '[&_.tiptap.ProseMirror>:first-child]:after:text-transparent [&_.tiptap.ProseMirror>:first-child]:after:select-none [&_.tiptap.ProseMirror>:first-child]:after:mt-3 [&_.tiptap.ProseMirror>:first-child]:after:mb-9 [&_.tiptap.ProseMirror>:first-child]:after:block [&_.tiptap.ProseMirror>:first-child]:after:font-sans [&_.tiptap.ProseMirror>:first-child]:after:text-meta [&_.tiptap.ProseMirror>:first-child]:after:font-normal [&_.tiptap.ProseMirror>:first-child]:after:tracking-normal [&_.tiptap.ProseMirror>:first-child]:after:content-[var(--meta)]',
                     // The column sets the margins, not the editor's own gutter.
@@ -919,8 +867,7 @@ export function ReadThrough({ items: given, start = 0, onClose, queue: started, 
             {shown?.who && <p data-private={hidden} className="mt-5 text-control text-muted-foreground"><Signed who={shown.who} where={shown.where} year={fieldOf(shown.fields, 'year')} className="private-text" /></p>}
             {/* Thoughts kept on it stay with the words; a new one goes in the
                 composer under the page. */}
-            {longform && shown && <div data-read-foot="" className="mt-14">{longform.foot}</div>}
-            {shown && own && <div data-private={hidden} data-read-thoughts="" className={cn('mt-auto', blank && !writing ? 'pt-2' : longform ? 'pt-8' : 'pt-16')}><GlossComposer id={item.id} field={false} /></div>}
+            {shown && own && <div data-private={hidden} data-read-thoughts="" className={cn('mt-auto', blank && !writing ? 'pt-2' : 'pt-16')}><GlossComposer id={item.id} field={false} /></div>}
           </motion.article>
         </AnimatePresence>
       </div>
@@ -954,36 +901,6 @@ export function ReadThrough({ items: given, start = 0, onClose, queue: started, 
       </>}
     </div>,
     document.body
-  )
-}
-
-/**
- * Words chosen in a long read: "Say this line again" under them, the choice
- * kept as it is pressed, so the line goes into a restack as it was chosen.
- */
-function LineRestack({ host, onLine }: { host: HTMLElement | null; onLine: (line: string) => void }): React.JSX.Element | null {
-  const [at, setAt] = useState<{ left: number; top: number; line: string } | null>(null)
-  useEffect(() => {
-    if (!host) return
-    const watch = (): void => {
-      const chosen = window.getSelection()
-      if (!chosen || chosen.isCollapsed || !chosen.rangeCount || !host.contains(chosen.anchorNode)) return setAt(null)
-      const line = chosen.toString().replace(/\s+/g, ' ').trim()
-      if (!line) return setAt(null)
-      const box = chosen.getRangeAt(0).getBoundingClientRect()
-      setAt({ left: box.left + box.width / 2, top: box.bottom + 10, line })
-    }
-    document.addEventListener('selectionchange', watch)
-    return () => document.removeEventListener('selectionchange', watch)
-  }, [host])
-  if (!at) return null
-  return (
-    <button type="button" data-read-restack-line="" onMouseDown={(event) => event.preventDefault()}
-      onClick={() => (chime('tap'), onLine(at.line), window.getSelection()?.removeAllRanges(), setAt(null))}
-      style={{ left: at.left, top: at.top }}
-      className="fixed z-20 flex h-7 -translate-x-1/2 items-center gap-1.5 rounded-full border bg-background px-3 text-control text-foreground shadow-sm transition-colors hover:bg-accent">
-      <Repeat2 className="size-3.5" /> Say this line again
-    </button>
   )
 }
 

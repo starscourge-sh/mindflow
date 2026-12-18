@@ -707,7 +707,7 @@ const DISPLAY_ASKED = 'haligtree:display'
 export const openDisplay = (): void => void window.dispatchEvent(new CustomEvent(DISPLAY_ASKED))
 
 export function Display<T>({ view, onChange, facets, sorts: given, groups: offered = [], defaults = {}, compact = false, density, onDensity, densities = DENSITIES.map((one) => one.id), names = {}, icons = {}, folders = false, count, hidden = false, sortNote, items, onOpen, room, addAt, ticked = false, middle }: {
-  /** Rows for the line's ⋯ between View as and Display… (a list's Read through). */
+  /** Rows for the line's ⋯ between View as and Display… (a folder's own rows). */
   middle?: React.ReactNode
   /** No button of its own: opened by F, or from a page's ⋯ (openDisplay), as a sheet from the right. */
   hidden?: boolean

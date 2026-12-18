@@ -257,7 +257,7 @@ export function TagsView({ onOpen, focus }: { onOpen: (type: string, id: string)
       {chosen && (
         // Reading, the band under it names the tag and counts; the bar keeps only the way back and the tabs.
         // The bar: the way back on a narrow window, and the tag's two tabs on the left, where they stay put. Everything
-        // done to the tag lives in the band under it (Read through, Study, ⋯), so each action has one home.
+        // done to the tag lives in the band under it (Study, ⋯), so each action has one home.
         <Page title={tab === 'read' ? 'Tag' : `#${chosen}`} count={tab === 'read' ? undefined : current?.count ?? items.length} unit={['note', 'notes']} lead={
           <div data-list-tabs className="flex shrink-0 items-center gap-1" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink))' }}>
             <Tip label="All tags">
