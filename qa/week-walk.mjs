@@ -371,6 +371,18 @@ try {
     await cmdk('Close the day', 'Close the day')
     const got = await h.locator('[data-close-done]').innerText().catch(() => '')
     check('Close the day: "What got done" names the task ticked today', got.includes('Return the library books'), got.slice(0, 200))
+    // The night's painting is the page's full width, as wide as the parts under it, the date and hour set over its edges
+    // (the owner, 18 Dec: "the image itself needs to be full width matching the bottom content").
+    await wait(700)
+    const opening = await h.evaluate(() => {
+      const box = (el) => el && el.getBoundingClientRect()
+      const fig = box(document.querySelector('[data-close-opening] figure')), part = box(document.querySelector('[data-close-done]')?.closest('section, [data-close-part], div'))
+      const date = box(document.querySelector('[data-close-date]')), hour = box(document.querySelector('[data-close-hour]'))
+      const inside = (r) => !!r && !!fig && r.left >= fig.left && r.right <= fig.right && r.top >= fig.top && r.bottom <= fig.bottom
+      return { fig: fig && [Math.round(fig.left), Math.round(fig.right)], part: part && [Math.round(part.left), Math.round(part.right)], dateIn: inside(date), hourIn: inside(hour) }
+    })
+    check('Close the day: the painting runs the page\'s width, its left and right on the parts\' under it, date and hour over its edges',
+      !!opening.fig && !!opening.part && Math.abs(opening.fig[0] - opening.part[0]) <= 2 && Math.abs(opening.fig[1] - opening.part[1]) <= 2 && opening.dateIn && opening.hourIn, JSON.stringify(opening))
     const open = h.locator('[data-close-task]')
     const n = await open.count()
     let sent = null
