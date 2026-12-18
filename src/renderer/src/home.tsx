@@ -266,7 +266,7 @@ const keyed = (label: string, keys: string): React.JSX.Element => <span classNam
 const placeName = (view: View): string | null => {
   // Tasks' tabs and Questions' lists are pages of their own: each named, so a swipe back walks them one by one rather
   // than passing every one called "Tasks" (owner, 3 Dec: "why does back just jump me back to journal").
-  if (TASK_PAGES.includes(view.id)) return ({ today: 'Today', tomorrow: 'Tomorrow', upcoming: 'Upcoming', later: 'Later', routines: 'Routines', alltasks: 'All', projects: 'Projects' } as Record<string, string>)[view.id] ?? null
+  if (TASK_PAGES.includes(view.id)) return ({ today: 'Today', tomorrow: 'Tomorrow', upcoming: 'Upcoming', later: 'Later', routines: 'Routines', alltasks: 'All', projects: 'Projects', taskgoals: 'Goals' } as Record<string, string>)[view.id] ?? null
   if (view.id === 'questions') return ASKED.find((one) => one.id === (view.folder ?? 'open'))?.label ?? null
   const tab = view.tab
   if (!tab) return null
@@ -384,7 +384,7 @@ function RailPin({ title, kind }: { title: string; kind: (typeof CAPTURE_TYPES)[
 const SETTINGS_PLACE: Place = { id: 'settings', label: 'Settings', icon: SettingsLine, alive: GearIcon, tint: 'gray' }
 const holdsNotes = (id: string): boolean => !['pick', 'home', 'day', 'weekpage', 'monthpage', 'yearpage', 'tags', 'sources', 'source', 'stats', 'map', 'feed', 'reading', 'powers', 'recent', 'design', 'settings', 'review', 'queue', 'calendar', 'practices', 'pdf', 'web'].includes(id)
 /** A step onto a note (not a task, a day or an event): the page that shows it turns, as a book's does. */
-const turnsPage = (view: View): boolean => !!view.focus && holdsNotes(view.id) && !['today', 'tomorrow', 'upcoming', 'routines', 'later', 'alltasks', 'goals', 'week', 'discarded'].includes(view.id)
+const turnsPage = (view: View): boolean => !!view.focus && holdsNotes(view.id) && !['today', 'tomorrow', 'upcoming', 'routines', 'later', 'alltasks', 'goals', 'taskgoals', 'week', 'discarded'].includes(view.id)
 /** Where one thing opens: a view by name, a day's page, or a note or task in its section. */
 const stepOf = (type: string, id: string): View =>
   // A Writing or Gems folder: "article:<group>" or "nugget:<group>", its list opened inside it.
@@ -660,6 +660,9 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
             : does.setView({ id: view.id, folder: id ?? undefined })} onOpen={go} />
       ) : view.id === 'goals' ? (
         <GoalsView focus={view.focus} onOpen={go} />
+      ) : view.id === 'taskgoals' ? (
+        // Goals as a tab of Tasks: the Goals page itself, under Tasks' row (the owner, 18 Dec, on trial; the Goals page stays).
+        <GoalsView key="taskgoals" inTasks focus={view.focus} onOpen={go} />
       ) : view.id === 'queue' ? (
         <QueueView />
       ) : view.id === 'tags' ? (
@@ -1728,7 +1731,7 @@ export function Home(): React.JSX.Element {
 
   // The note in front, opened: ⌘K lists it under Recent (lib/open-today.ts).
   useEffect(() => {
-    const type = view.id === 'nuggets' ? 'nugget' : view.id === 'articles' ? 'article' : view.id === 'questions' ? 'question' : view.id === 'goals' ? 'goal' : ['inbox', 'all'].includes(view.id) ? 'capture' : null
+    const type = view.id === 'nuggets' ? 'nugget' : view.id === 'articles' ? 'article' : view.id === 'questions' ? 'question' : view.id === 'goals' || view.id === 'taskgoals' ? 'goal' : ['inbox', 'all'].includes(view.id) ? 'capture' : null
     // Everything holds tasks too: a task open there is not a note opened.
     if (type && view.focus && !(view.id === 'all' && tasks.some((one) => one.id === view.focus))) touchOpen(type, view.focus)
   }, [view.id, view.focus]) // eslint-disable-line react-hooks/exhaustive-deps
