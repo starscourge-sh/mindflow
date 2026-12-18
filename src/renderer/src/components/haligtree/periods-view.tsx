@@ -19,7 +19,7 @@ import { Button } from '@/components/ui/button'
 import { findCaptures, findHeadings, follow } from '@/lib/capture-links'
 import { dayOf } from '@/lib/notes'
 import { chime } from '@/lib/sound'
-import { unloaded, useLive, warmLive, haligtree, type Item, type PeriodPage, type Settings } from '@/lib/haligtree'
+import { call, unloaded, useLive, warmLive, haligtree, type Item, type PeriodPage, type Settings } from '@/lib/haligtree'
 import { KeepOrDrop } from './keep-drop'
 import { openOnes } from './goals-view'
 import { exampleMonth } from '@/lib/examples'
@@ -536,8 +536,11 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
 function AboutYou({ from, to, scale }: { from: string; to: string; scale: 'week' | 'month' }): React.JSX.Element | null {
   const notes = useCaptures(true)
   const tasks = useLive(haligtree.tasks, [] as Task[])
-  if (unloaded(notes) || unloaded(tasks)) return null
-  const lines = selfLines(notes, tasks, from, to)
+  // From “Start fresh…” on (main/counts.ts `sinceFresh`): the Inbox kept from the old book, and the tasks it finished,
+  // are no pattern of yours now (the owner, 18 Dec: "ive just started afresh...?" over "22 of your 48 notes").
+  const fresh = useLive(() => call<string>('fresh:since'), null as string | null)
+  if (unloaded(notes) || unloaded(tasks) || fresh === null) return null
+  const lines = selfLines(notes.filter((one) => one.capturedAt >= fresh), tasks.filter((one) => one.status !== 'done' || (one.completedAt ?? '') >= fresh), from, to)
   if (!lines.length) return null
   return (
     <div data-about-you className="list-out mt-10">

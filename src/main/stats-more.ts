@@ -1,6 +1,6 @@
 import { ipcMain } from 'electron'
 import { database } from './captures'
-import { countSpan, spanBounds, type SpanName } from './counts'
+import { countSpan, sinceFresh, spanBounds, type SpanName } from './counts'
 import { dayjs } from './dates'
 
 /**
@@ -26,14 +26,17 @@ export function registerStatsMore(): void {
   // Tasks done this calendar month (Your month's one span): on their day or before it, or after; how long done ones
   // waited from being made; and the open ones moved most.
   ipcMain.handle('haligtree:stats:tasks', () => {
-    const since = dayjs().startOf('month').toISOString()
+    // From “Start fresh…” at the earliest (counts.ts): a task done in the old book is not this month's.
+    const since = sinceFresh(db, dayjs().startOf('month').toISOString())
     const done = db.prepare(`select created_at as made, completed_at as at, due_at as due from tasks
       where status = 'done' and completed_at is not null and completed_at >= ? and recurrence is null`).all(since) as { made: string; at: string; due: string | null }[]
     const dated = done.filter((one) => one.due)
     const day = (iso: string): string => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
     const onTime = dated.filter((one) => day(one.at) <= day(one.due!)).length
     const waited = median(done.map((one) => (Date.parse(one.at) - Date.parse(one.made)) / 86_400_000).filter((n) => n >= 0))
-    const moved = db.prepare(`select id, title, reschedules, rollovers from tasks where status = 'open' and (reschedules + rollovers) >= 2
+    // Not one on hold, nor one in an archived project (“From before”): “Start fresh…” holds every open task of the old book there, its moves with it.
+    const moved = db.prepare(`select id, title, reschedules, rollovers from tasks where status = 'open' and held_at is null
+      and (project_id is null or project_id not in (select id from note_groups where list = 'projects' and archived_at is not null)) and (reschedules + rollovers) >= 2
       order by (reschedules + rollovers) desc, created_at limit 6`).all() as { id: string; title: string; reschedules: number; rollovers: number }[]
     return { done: done.length, dated: dated.length, onTime, late: dated.length - onTime, waitedDays: waited, moved }
   })
@@ -42,7 +45,7 @@ export function registerStatsMore(): void {
   // this month waited there: from `captured_at` to `exited_at`, when each left it.
   ipcMain.handle('haligtree:stats:captures', () => {
     const week = new Date(Date.now() - 7 * 86_400_000).toISOString()
-    const month = dayjs().startOf('month').toISOString()
+    const month = sinceFresh(db, dayjs().startOf('month').toISOString())
     const waiting = (db.prepare("select count(*) n from captures where status = 'open' and archived_at is null").get() as { n: number }).n
     const old = (db.prepare("select count(*) n from captures where status = 'open' and archived_at is null and captured_at < ?").get(week) as { n: number }).n
     const sorted = db.prepare("select captured_at as at, exited_at as out from captures where exited_at is not null and exited_at >= ? and status != 'open' and archived_at is null").all(month) as { at: string; out: string }[]

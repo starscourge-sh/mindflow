@@ -1033,9 +1033,15 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, a
           // A folder made, even an empty one, is something made here: its own row stands alone above, its "Empty" saying
           // the rest, and the made-up pages go (the owner, 28 Nov: "should placeholder content be still showing now that
           // i've created a folder").
-          // Nothing on show (none kept yet, or only archived ones): the page as it will look, with a few made-up ones.
+          // Nothing on show. Only archived ones (after "Start fresh", say): where they went, in words. The made-up gems are
+          // for a book that never kept one: among a real book's own, Neo and Marcus Aurelius read as the person's own
+          // gems (the owner, 18 Dec, Gems after "Start fresh": "ive just started afresh...?").
           // One empty page either way: a second one, laid out apart, showed for a moment before this one.
-          <Example tryIt="pick a note in your Inbox list and press P. It lands here, ready to come back to you.">
+          all.length && all.every((one) => one.archivedAt) ? (
+            <Empty compact={!!sidebar} title="Your gems are in the Archive">
+              Every one you kept is put away, nothing lost. Bring any back from the Archive, or keep a new one from your Inbox with P.
+            </Empty>
+          ) : <Example tryIt="pick a note in your Inbox list and press P. It lands here, ready to come back to you.">
             <NoteList groups={[['', exampleIdeas().map((one) => itemEntry(one))]]} density={density} table="nuggets" cursor={-1} onPick={() => undefined} className="list-edge my-2" />
           </Example>
         )}

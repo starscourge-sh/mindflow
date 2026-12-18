@@ -124,6 +124,141 @@ try {
   walk('feed', await v('feed'), '')
   walk('home', await v('home'), '')
   await check('the Feed and Home show nothing put away', found.length === 0, found.slice(0, 6).join('; '))
+
+  // --- The Calendar after Start fresh (18 Dec). The owner held “Start fresh” on their book and asked "ive just started
+  // afresh...?": the Calendar still said "23 late", the old tasks stood on their days, and old notes and pictures on
+  // 9, 12 and 16 Dec. An everyday user opens the Calendar by keys and looks: no late count, none of the tasks now in
+  // Maybe on their days, no day wearing a picture only archived notes held, and in Week, with the Inbox shown, none of
+  // the archived notes at the minute they were caught.
+  {
+    const rows = (query) => { const db = new DatabaseSync(file, { readOnly: true }); try { return db.prepare(query).all() } finally { db.close() } }
+    const pad = (k) => String(k).padStart(2, '0')
+    const dayOf = (at) => (/^\d{4}-\d{2}-\d{2}$/.test(at) ? at : ((d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`)(new Date(at)))
+    const today = dayOf(new Date().toISOString())
+    const months = (key) => Number(key.slice(0, 4)) * 12 + Number(key.slice(5, 7))
+    const press = async (key, times = 1) => { for (let i = 0; i < times; i++) (await h.keyboard.press(key), await wait(500)) }
+    const held = rows(`select id, due_at as at from tasks where status = 'open' and held_at is not null and due_at is not null and not ${LIGHT} order by due_at desc`)
+    const late = held.filter((one) => dayOf(one.at) < today)
+    await c.go('calendar')
+    await h.locator('body').click({ position: { x: 5, y: 5 } }).catch(() => {})
+    await press('m'); await wait(400)
+    const pill = await h.locator('[data-late-pill]').count()
+    await check('the Calendar counts nothing late: the old book’s late tasks are in Maybe', late.length > 0 && pill === 0, `${late.length} late tasks held; "${await h.locator('[data-late-pill]').first().textContent().catch(() => 'no pill')}"`)
+    // The month of the latest late one, stepped back to as a person steps (←).
+    const month = dayOf(late[0]?.at ?? new Date().toISOString())
+    await press('ArrowLeft', months(today) - months(month)); await wait(400)
+    const inMonth = held.filter((one) => dayOf(one.at).slice(0, 7) === month.slice(0, 7)).map((one) => one.id)
+    const standing = await h.evaluate((ids) => ids.filter((id) => document.querySelector(`[data-plan-task="${id}"], [data-cal-task-bar="${id}"]`)), inMonth)
+    await check(`its month (${month.slice(0, 7)}) shows none of the ${inMonth.length} tasks in Maybe on their days`, inMonth.length > 0 && standing.length === 0,
+      `"${await h.locator('[data-cal-title]').first().textContent().catch(() => '?')}"; still on their days: ${standing.join(', ')}`)
+    // A day wears a picture only a note in sight holds: the days whose pictures only archived notes held stay bare (a
+    // day where a note in sight holds a picture, or a picture both kinds hold, is not judged).
+    const notes = rows(`select archived_at is not null as away, captured_at as at, body from captures where status != 'discarded' and body like '%://assets/%'
+      union all select archived_at is not null, created_at, body from nuggets where binned_at is null and superseded_by is null and tier not in ('card', 'deck') and body like '%://assets/%'
+      union all select 0, day, body from day_pages where body like '%://assets/%'`)
+    const pics = (body) => body.match(/:\/\/assets\/[\w.-]+\.(?:png|jpe?g|webp|heic|avif)/gi) ?? []
+    const inSight = new Set(notes.filter((one) => !one.away).flatMap((one) => pics(one.body)))
+    const notJudged = new Set(notes.filter((one) => !one.away || pics(one.body).some((src) => inSight.has(src))).map((one) => dayOf(one.at)))
+    const bare = [...new Set(notes.filter((one) => one.away && pics(one.body).some((src) => !inSight.has(src))).map((one) => dayOf(one.at)))].filter((day) => !notJudged.has(day))
+    const pictured = await h.evaluate((days) => days.filter((day) => document.querySelector(`[data-day="${day}"] [data-day-picture]`)), bare)
+    await check('no day wears a picture only archived notes held', pictured.length === 0, `${bare.length} such days; pictured: ${pictured.join(', ')}`)
+    // Week, the Inbox's notes shown at their minute (⋯ › “What waits in the Inbox, when it was caught”), at the week of the
+    // latest note put away: none of the archived ones is there.
+    const away = rows("select c.id, c.captured_at as at from captures c join fresh_away f on f.kind = 'capture' and f.id = c.id where f.back_at is null and c.archived_at is not null and c.status = 'open' order by c.captured_at desc")
+    const monday = (key) => { const d = new Date(`${key}T12:00:00`); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d }
+    await press('t'); await press('w'); await wait(400)
+    await h.click('[data-day-show]'); await wait(400)
+    const marks = h.locator('[data-day-captures-switch]')
+    if ((await marks.getAttribute('data-state')) !== 'checked') (await marks.click(), await wait(300))
+    await h.keyboard.press('Escape'); await wait(400)
+    const week = away[0] ? dayOf(away[0].at) : today
+    await press('ArrowLeft', Math.round((monday(today) - monday(week)) / (7 * 864e5)))
+    const thatWeek = away.filter((one) => monday(dayOf(one.at)).getTime() === monday(week).getTime()).map((one) => one.id)
+    const marked = await h.evaluate((ids) => ids.filter((id) => document.querySelector(`[data-cal-capture="${id}"]`)), thatWeek)
+    await shot('calendar-week')
+    await check(`Week of ${week}: none of its ${thatWeek.length} archived notes shows at the minute it was caught`, thatWeek.length > 0 && marked.length === 0, `still marked: ${marked.join(', ')}`)
+  }
+
+  // ---- Goals and every count start from the fresh moment (the owner, 18 Dec, after holding it on their book: "ive just
+  // started afresh...?", over two goals still under "Needs you now", a Month saying "22 of your 48 notes" and "33 tasks
+  // done", a Year saying "226 captures" and "81% dealt with"). An everyday user walks Goals, Month, Year and Stats.
+  {
+    const rows = (query) => { const db = new DatabaseSync(file, { readOnly: true }); try { return db.prepare(query).all() } finally { db.close() } }
+    // Each goal with a day was on ice from the moment, and its record kept for bringing it back.
+    const iced = rows("select f.id from fresh_away f join nuggets n on n.id = f.id where f.kind = 'goal' and n.closed_how = 'on ice'").map((one) => one.id)
+    const stillOpen = n("select count(*) from nuggets where tier = 'goal' and goal_at is not null and closed_at is null and binned_at is null and archived_at is null")
+    await c.go('goals'); await wait(1200)
+    const needs = await h.evaluate(() => [...document.querySelectorAll('[data-need-card]')].filter((one) => one.checkVisibility()).map((one) => one.innerText.replace(/\s+/g, ' ').slice(0, 60)))
+    await check('Goals: every goal with a day is on ice, none needs you now', iced.length > 0 && stillOpen === 0 && needs.length === 0, JSON.stringify({ iced: iced.length, stillOpen, needs }))
+    await c.go('monthpage'); await wait(1500)
+    const month = await h.evaluate(() => ({
+      keep: [...document.querySelectorAll('[data-keep-drop="month"] [data-keep-row]')].map((one) => one.getAttribute('data-keep-row')),
+      about: document.querySelector('[data-about-you]')?.innerText.replace(/\s+/g, ' ').slice(0, 160) ?? null
+    }))
+    await check('Month: “Keep or drop” asks about no goal, and “About you” says nothing of the old book', !month.keep.some((id) => iced.includes(id)) && month.about === null, JSON.stringify(month))
+    await shot('fresh-month')
+    // Nothing has been caught since the fresh moment, so the year so far, its tags and this week count none.
+    const year = new Date().getFullYear()
+    await c.go('yearpage'); await wait(1500)
+    const yearSays = await h.evaluate((y) => [`${y} so far`, 'Where captures go', 'By tag'].filter((title) => document.querySelector(`[data-span-figures="year"] [data-group="${title}"]`)), year)
+    await check('Year: no captures, “dealt with” share or tags from before', yearSays.length === 0, `still shown: ${yearSays.join(', ')}`)
+    await shot('fresh-year')
+    await c.go('stats'); await wait(1500)
+    const statsSays = await h.evaluate(() => ['Today', 'This week'].filter((title) => document.querySelector(`[data-page="stats"] [data-group="${title}"]`)))
+    await check('Stats: “Today” and “This week” count nothing from before', statsSays.length === 0, `still shown: ${statsSays.join(', ')}`)
+    await shot('fresh-stats')
+  }
+
+  // ---- Files, Sources and Gems after Start fresh (the owner, 18 Dec, "ive just started afresh...?": Files said 355
+  // files and Unlinked 293, most of them pictures of notes in the Bin; Gems showed five made-up "Example" gems).
+  // Self-contained: its own setup runs here, after Start fresh, so it changes nothing the steps above read.
+  {
+    const pictures = /(?:haligtree|mindflow):\/\/assets\/[^"'\s)\\]+/g
+    const srcsOf = (query) => { const db = new DatabaseSync(file, { readOnly: true }); try { return db.prepare(query).all().flatMap((one) => [...(one.body ?? '').matchAll(pictures)].map((hit) => hit[0])) } finally { db.close() } }
+    const unlinkedOnScreen = async () => Number(((await h.locator('[data-media-unlinked]').first().textContent({ timeout: 3000 }).catch(() => '')) ?? '').replace(/[^\d]/g, '') || 0)
+    await c.go('media'); await wait(800)
+    const unlinkedBefore = await unlinkedOnScreen()
+    // An everyday user bins an Inbox note that holds a picture only it holds, by its row's right-click, as the owner
+    // binned hundreds of bug-report screenshots before starting fresh.
+    const elsewhere = new Set(srcsOf("select body from captures where not (status = 'open' and folder_id is null and archived_at is null) union all select body from nuggets union all select body from day_pages union all select src as body from media_added"))
+    const holders = (() => { const db = new DatabaseSync(file, { readOnly: true }); try { return db.prepare("select id, body from captures where status = 'open' and folder_id is null and archived_at is null and body like '%://assets/%'").all() } finally { db.close() } })()
+    const counts = new Map()
+    for (const one of holders) for (const src of new Set([...(one.body ?? '').matchAll(pictures)].map((hit) => hit[0]))) counts.set(src, (counts.get(src) ?? 0) + 1)
+    const own = new Map(holders.map((one) => [one.id, [...(one.body ?? '').matchAll(pictures)].map((hit) => hit[0]).find((src) => counts.get(src) === 1 && !elsewhere.has(src))]).filter(([, src]) => src))
+    await c.go('inbox')
+    const drawn = await h.locator('[data-page="inbox"] button[data-row][data-type="capture"]').evaluateAll((rows) => rows.map((one) => one.getAttribute('data-id')))
+    const binned = drawn.find((id) => own.has(id))
+    if (binned) {
+      await h.locator(`[data-page="inbox"] button[data-row][data-id="${binned}"]`).first().click({ button: 'right' }); await wait(250)
+      await h.getByRole('menuitem', { name: 'Move to the Bin' }).first().click(); await wait(800)
+    }
+    await check('set up: an Inbox note holding its own picture went to the Bin by its right-click', !!binned && n('select count(*) from captures where id = ? and status = ?', binned, 'discarded') === 1, `${own.size} candidates, ${drawn.length} rows drawn`)
+    // What Files lists: no file held only by notes put away (archived by Start fresh, or in the Bin), and Unlinked
+    // the same number as before: a file whose notes are put away is not "unlinked".
+    const away = new Set(srcsOf("select body from captures where archived_at is not null or status = 'discarded' union all select body from nuggets where archived_at is not null or binned_at is not null"))
+    for (const src of srcsOf("select body from captures where archived_at is null and status != 'discarded' union all select body from nuggets where archived_at is null and binned_at is null and superseded_by is null union all select body from day_pages union all select src as body from media_added where binned_at is null")) away.delete(src)
+    await c.go('media'); await wait(800)
+    const listed = (await v('media:list')).filter((one) => away.has(one.src)).map((one) => `${one.src.slice(-16)} (${one.uses.length} notes, ${one.how})`)
+    const unlinkedAfter = await unlinkedOnScreen()
+    await shot('files')
+    await check('Files lists none of the files of notes put away, the binned note’s picture included', listed.length === 0, `${listed.length} of ${away.size} listed: ${listed.slice(0, 4).join(', ')}`)
+    await check('Unlinked says the same number as before the note went to the Bin and the book started fresh', unlinkedAfter === unlinkedBefore, `before ${unlinkedBefore}, after ${unlinkedAfter}`)
+    // Sources counts only notes and gems in sight: for who and for where, the counts add up to the notes and gems in
+    // sight that name one (not archived, not in the Bin), never more.
+    const inSight = (field) => n(`select (select count(*) from captures where status != 'discarded' and archived_at is null and kind not in ('task', 'todo') and id not in (select capture_id from nuggets where capture_id is not null) and coalesce(trim(${field}), '') != '')
+      + (select count(*) from nuggets where tier != 'card' and binned_at is null and archived_at is null and coalesce(trim(${field}), '') != '')`)
+    const summed = (await v('sources')).reduce((sum, one) => ({ ...sum, [one.field]: (sum[one.field] ?? 0) + one.count }), {})
+    const wrong = ['attribution', 'medium'].filter((field) => (summed[field] ?? 0) !== inSight(field)).map((field) => `${field}: counted ${summed[field] ?? 0}, in sight ${inSight(field)}`)
+    await c.go('sources'); await wait(800)
+    await shot('sources')
+    await check('Sources counts only the notes and gems still in sight', wrong.length === 0, wrong.slice(0, 6).join(', '))
+    // Gems: every gem is in the Archive, so the page says so, and never shows the made-up ones as if they were the person's.
+    await c.go('nuggets'); await wait(800)
+    await shot('gems')
+    const made = await h.locator('[data-page="nuggets"] [data-example]').count()
+    const says = (await h.locator('[data-page="nuggets"] [data-empty] h2').first().textContent({ timeout: 3000 }).catch(() => '')) ?? ''
+    await check('Gems shows no made-up example gem, and says the gems are in the Archive', made === 0 && /in the Archive/.test(says), `examples drawn ${made}, says "${says}"`)
+  }
 } catch (error) {
   await check('the run finished', false, error.message.split('\n')[0])
 } finally {

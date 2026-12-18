@@ -9,7 +9,7 @@ import { chipLabel } from './cite-ids'
 import { mediaForget, mediaFromBin, mediaInBin, mediaPeek } from './media'
 import { foldMeeting, transcriptLines, voiceName, type MeetingLine } from './meeting-doc'
 import { awayDays } from './away'
-import { NOTES_IN_BOOK, countSpan, sessionMs, spanBounds, type SpanName } from './counts'
+import { NOTES_IN_BOOK, countSpan, sessionMs, sinceFresh, spanBounds, type SpanName } from './counts'
 import { overIntoWorked, settleOver } from './overrun'
 import { BrowserWindow, Notification, app, dialog, ipcMain, session } from 'electron'
 import { createHash, randomBytes, randomUUID } from 'crypto'
@@ -3428,6 +3428,8 @@ export function registerHaligtree(): void {
     const days = row.goal_at ? Math.max(0, daysBetween(dayKey(row.closed_at), dayKey())) : 0
     const target = row.goal_at && dayKey(noon(row.goal_at).add(days, 'day').toDate())
     db.prepare('update nuggets set closed_at = null, closed_how = null, goal_at = ?, updated_at = ? where id = ?').run(target, now(), id)
+    // One “Start fresh…” put on ice is back: its record says so (start-fresh.ts).
+    broughtBack('goal', id)
     goalPassed(id)
     goalsTold()
     return write({ days, was: row.goal_at, iced: row.closed_at })
@@ -4003,10 +4005,11 @@ export function registerHaligtree(): void {
     const growth = weekEnds.map((end) => ({ end: new Date(end - 1).toISOString().slice(0, 10), known: knownAt.filter((at) => at < end).length, made: live.filter((row) => Date.parse(row.at) < end).length }))
     // Notes and gems kept in each of the last six months, oldest first.
     const months = Array.from({ length: 6 }, (_, at) => dayjs().startOf('month').subtract(5 - at, 'month'))
+    // Each from “Start fresh…” at the earliest (counts.ts `sinceFresh`): the old book's months count none.
     const keptIn = months.map((start) => ({
       month: start.format('YYYY-MM'),
-      notes: (db.prepare("select count(*) n from captures where status != 'discarded' and archived_at is null and captured_at >= ? and captured_at < ?").get(start.toISOString(), start.add(1, 'month').toISOString()) as { n: number }).n,
-      gems: (db.prepare("select count(*) n from nuggets where binned_at is null and archived_at is null and superseded_by is null and tier != 'goal' and created_at >= ? and created_at < ?").get(start.toISOString(), start.add(1, 'month').toISOString()) as { n: number }).n
+      notes: (db.prepare("select count(*) n from captures where status != 'discarded' and archived_at is null and captured_at >= ? and captured_at < ?").get(sinceFresh(db, start.toISOString()), start.add(1, 'month').toISOString()) as { n: number }).n,
+      gems: (db.prepare("select count(*) n from nuggets where binned_at is null and archived_at is null and superseded_by is null and tier != 'goal' and created_at >= ? and created_at < ?").get(sinceFresh(db, start.toISOString()), start.add(1, 'month').toISOString()) as { n: number }).n
     }))
     // Streaks over every day ever reviewed (not only the year shown): the run ending today (or yesterday, still unbroken), and the longest.
     const everDays = (db.prepare('select reviewed_at as at from review_log').all() as { at: string }[]).reduce((all, row) => all.add(local(row.at)), new Set<string>())
@@ -4786,13 +4789,14 @@ export function registerHaligtree(): void {
     // if anything was caught in it; otherwise this month so far.
     if (!from && period === 'month' && end.date() < 7) {
       const before = start.subtract(1, 'month')
-      if ((db.prepare('select count(*) n from captures where captured_at >= ? and captured_at < ? and archived_at is null').get(before.toISOString(), start.toISOString()) as { n: number }).n) {
+      if ((db.prepare('select count(*) n from captures where captured_at >= ? and captured_at < ? and archived_at is null').get(sinceFresh(db, before.toISOString()), start.toISOString()) as { n: number }).n) {
         end = start
         start = before
         finished = true
       }
     }
-    const [since, until] = [start.toISOString(), end.toISOString()]
+    // From “Start fresh…” at the earliest (counts.ts `sinceFresh`): the old book's captures, reviews and kinds count for nothing.
+    const [since, until] = [sinceFresh(db, start.toISOString()), end.toISOString()]
     const rows = db.prepare(`select ${LABEL} as title, body, status, attribution, private, captured_at as at from captures where captured_at >= ? and captured_at < ? and archived_at is null`).all(since, until) as { title: string; body: string; status: string; attribution: string | null; private: number; at: string }[]
     // Counted whole, but a private one never named: its tags and source stay out.
     const open = rows.filter((row) => !row.private)
@@ -4819,7 +4823,7 @@ export function registerHaligtree(): void {
     // shape of it: counts only, so a private one counts here as everywhere.
     const byKind = db.prepare('select kind, count(*) n from captures where captured_at >= ? and captured_at < ? and archived_at is null group by kind order by n desc')
     const before = start.subtract(1, period)
-    const kindsBefore = byKind.all(before.toISOString(), start.toISOString()) as { kind: string; n: number }[]
+    const kindsBefore = byKind.all(sinceFresh(db, before.toISOString()), start.toISOString()) as { kind: string; n: number }[]
     return {
       label: start.format(period === 'year' ? 'YYYY' : period === 'week' ? '[the week of] D MMMM' : 'MMMM YYYY'),
       // A month already over has no "yet" about it.
@@ -4924,9 +4928,10 @@ export function registerHaligtree(): void {
   // What is hidden until a later day, tasks and notes: counted for the box that shows them anyway, and kept off Home.
   handle('snoozed', () => (db.prepare(`select id from tasks where status = 'open' and snoozed_until > date('now', 'localtime')
     union all select id from captures where status != 'discarded' and snoozed_until > date('now', 'localtime')`).all() as { id: string }[]).map((one) => one.id))
-  // The same, with the day each comes back and its name: for the calendar and a day still to come.
-  handle('snoozed:back', () => db.prepare(`select 'task' as type, id, title, snoozed_until as day from tasks where status = 'open' and snoozed_until > date('now', 'localtime')
-    union all select 'capture', id, case when private then 'Private note' else ${LABEL} end, snoozed_until from captures where status != 'discarded' and snoozed_until > date('now', 'localtime')`).all())
+  // The same, with the day each comes back and its name: for the calendar and a day still to come. Nothing put away: a
+  // task in Maybe (held) or an archived note, as Start fresh leaves the old book's, never says "Back:" on a day.
+  handle('snoozed:back', () => db.prepare(`select 'task' as type, id, title, snoozed_until as day from tasks where status = 'open' and held_at is null and snoozed_until > date('now', 'localtime')
+    union all select 'capture', id, case when private then 'Private note' else ${LABEL} end, snoozed_until from captures where status != 'discarded' and archived_at is null and snoozed_until > date('now', 'localtime')`).all())
   // `plain`: places in the words kept as plain text in the box ("today" kept as a word), never read as a date.
   handle('task:add', (text: string, origin?: string, today = false, plain?: { from: number; to: number }[]) => {
     const made = write(addTask(String(text), origin ?? null, today, (Array.isArray(plain) ? plain : []).filter((one) => Number.isInteger(one?.from) && Number.isInteger(one?.to)).map(({ from, to }) => ({ from, to }))))
@@ -5776,8 +5781,9 @@ export function registerHaligtree(): void {
     const all = <T>(sql: string, ...args: (string | number)[]): T[] => db.prepare(sql).all(...args) as T[]
     const span = (name: SpanName): ReturnType<typeof countSpan> => { const { from, to } = spanBounds(name); return countSpan(db, from, to) }
     const monday = dayjs().startOf('week').toISOString()
-    const month = dayjs().startOf('month').toISOString()
-    const year = dayjs().startOf('year').toISOString()
+    // Each span from its start or from “Start fresh…”, whichever is later (counts.ts `sinceFresh`): nothing of the old book counts.
+    const month = sinceFresh(db, dayjs().startOf('month').toISOString())
+    const year = sinceFresh(db, dayjs().startOf('year').toISOString())
     return {
       spans: { today: span('today'), week: span('week'), month: span('month'), year: span('year') },
       // This week so far, set beside the same days of the week before.
@@ -5806,8 +5812,8 @@ export function registerHaligtree(): void {
          from tasks t where t.estimate is not null and t.status = 'done' and t.completed_at >= ?) where spent >= 1`, month),
       // The doing, this week: what left the Inbox and the thoughts added to notes, since Monday.
       lead: {
-        exits: one<{ n: number }>('select count(*) n from captures where exited_at >= ? and archived_at is null', monday).n,
-        glosses: one<{ n: number }>("select count(*) n from glosses where author = 'user' and created_at >= ?", monday).n
+        exits: one<{ n: number }>('select count(*) n from captures where exited_at >= ? and archived_at is null', sinceFresh(db, monday)).n,
+        glosses: one<{ n: number }>("select count(*) n from glosses where author = 'user' and created_at >= ?", sinceFresh(db, monday)).n
       },
       // What waited in the Inbox a week ago, by the Inbox's one definition (open, not put away).
       inboxWeekAgo: one<{ n: number }>("select coalesce(sum(captured_at < ? and (status = 'open' or exited_at >= ?)), 0) n from captures where archived_at is null", ago(7), ago(7)).n,

@@ -1,7 +1,7 @@
 import { ipcMain } from 'electron'
 import { database } from './captures'
 import { dayjs, dayKey } from './dates'
-import { bookOf as workOf, keptFrom as keptFromGems, SITE, type KeptFrom } from './counts'
+import { bookOf as workOf, keptFrom as keptFromGems, SITE, sinceFresh, type KeptFrom } from './counts'
 import { tagsIn, withoutTags } from './tag-words'
 import { gate, plain } from './haligtree'
 import { ask } from './reader'
@@ -257,7 +257,8 @@ function aboutYou(from: string, to: string): AboutYou | null {
   const db = database()
   const on = db.prepare("select value from settings where key = 'aboutYou'").get() as { value: string } | undefined
   if (on && JSON.parse(on.value) === false) return null
-  const pages = (db.prepare(`select day, body from day_pages where day <= ? and coalesce(body, '') not in ('', 'null', '""') order by day`).all(to) as { day: string; body: string }[])
+  // Journal days from “Start fresh…” on only: a word the old book kept returning to is not one you return to now.
+  const pages = (db.prepare(`select day, body from day_pages where day >= ? and day <= ? and coalesce(body, '') not in ('', 'null', '""') order by day`).all(sinceFresh(db, '0000-00-00'), to) as { day: string; body: string }[])
     .map((one) => ({ day: one.day, text: mine(plain(parse(one.body))) })).filter((one) => /\p{L}/u.test(one.text))
   const inSpan = pages.filter((one) => one.day >= from)
 
@@ -286,7 +287,8 @@ function aboutYou(from: string, to: string): AboutYou | null {
 
   // 2. What you wrote about against what you did: words on three or more journal days of the span, and the tasks closed with that word.
   const closed = db.prepare(`select t.title, count(*) n from task_done d join tasks t on t.id = d.task_id where date(d.done_at, 'localtime') between ? and ? and t.status != 'dropped' group by t.id`).all(from, to) as { title: string; n: number }[]
-  const open = db.prepare("select title from tasks where status = 'open'").all() as { title: string }[]
+  // Not one in Maybe (held): after Start fresh the old book's tasks are put away, never "still open" in a digest.
+  const open = db.prepare("select title from tasks where status = 'open' and held_at is null").all() as { title: string }[]
   const closedBy = new Map<string, number>()
   for (const one of closed) for (const stem of stems(withoutTags(one.title), 4)) closedBy.set(stem, (closedBy.get(stem) ?? 0) + one.n)
   const openBy = new Map<string, string>()
@@ -382,11 +384,14 @@ function linksOf(items: { id: string; name: string; body: unknown }[], themes: {
   }
 }
 
-export async function wrapBook(from: string, to: string): Promise<WrapBook> {
+export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
   const db = database()
-  const [since, until] = [dayjs(from).startOf('day').toISOString(), dayjs(to).endOf('day').toISOString()]
+  // From “Start fresh…” at the earliest (counts.ts `sinceFresh`): Journal days kept from the old book stay to read, but
+  // feed no digest; its notes, words, hours and reviews count for nothing (the owner, 18 Dec: "ive just started afresh...?").
+  const from = sinceFresh(db, asked)
+  const [since, until] = [sinceFresh(db, dayjs(from).startOf('day').toISOString()), dayjs(to).endOf('day').toISOString()]
   const notes = db.prepare(`select id, title, body, kind, private, status, captured_at as at from captures
-    where status != 'discarded' and archived_at is null and captured_at >= ? and captured_at <= ?`).all(since, until) as { id: string; title: string | null; body: string | null; kind: string; private: number; status: string; at: string }[]
+    where status != 'discarded' and archived_at is null and captured_at >= ? and captured_at <= ?`).all(since, until) as { id: string; title: string | null; body: string | null; kind: string; private: number; at: string }[]
   const gems = db.prepare(`select id, capture_id as note, tier, title, body, kind, private, attribution, medium, created_at as at,
       coalesce(nullif(page_url, ''), (select page_url from captures c where c.id = nuggets.capture_id)) as url from nuggets
     where tier = 'nugget' and binned_at is null and archived_at is null and superseded_by is null and created_at >= ? and created_at <= ?`).all(since, until) as { id: string; note: string | null; tier: string; title: string | null; body: string | null; kind: string; private: number; attribution: string | null; medium: string | null; at: string; url: string | null }[]

@@ -12,6 +12,7 @@ import { isSprite } from './sprite'
 import { sourceOf } from './moment-source'
 import { daysInARow } from './study'
 import { awayDays } from './away'
+import { sinceFresh } from './counts'
 import { giphyFile, giphyList, giphyNow, giphyOne, giphyPick, giphyPinned, giphySearch, keepPins, warmGiphy } from './giphy'
 import { unreached } from './outside'
 
@@ -163,7 +164,8 @@ const KEPT: Record<number, number> = { 1: 10, 10: 20, 100: 60, 500: 80, 1000: 10
 const STREAK: Record<number, number> = { 7: 30, 30: 65, 100: 90 }
 /** The highest of these that `n` has reached, or 0. */
 const reached = (steps: Record<number, number>, n: number): number => Math.max(0, ...Object.keys(steps).map(Number).filter((step) => step <= n))
-const keptCount = (): number => count(`select count(*) as n from captures where ${TYPED}`)
+// Counted from “Start fresh…” on (counts.ts `sinceFresh`): the old book's captures and days are no milestone of the new one.
+const keptCount = (): number => count(`select count(*) as n from captures where ${TYPED} and captured_at >= ?`, sinceFresh(database(), ''))
 const answeredCount = (): number => count("select count(*) as n from nuggets where tier = 'question' and closed_how = 'answered'")
 /** The first answer, then each tenth reached. */
 const answeredStep = (n: number): number => (n < 10 ? Math.min(n, 1) : n - (n % 10))
@@ -197,7 +199,7 @@ function kept(): Moment | null {
  * keep alive: no day is "missed".
  */
 function run(): { n: number; from: string } {
-  const days = (database().prepare(`select distinct date(captured_at, 'localtime') as day from captures where ${TYPED}`).all() as { day: string }[]).map((row) => row.day)
+  const days = (database().prepare(`select distinct date(captured_at, 'localtime') as day from captures where ${TYPED} and captured_at >= ?`).all(sinceFresh(database(), '')) as { day: string }[]).map((row) => row.day)
   const { run: n, since } = daysInARow(days, dayKey(), awayDays())
   return { n, from: since }
 }
@@ -223,11 +225,11 @@ function emptied(): Moment | null {
   return { id, kind: 'inbox', rank: 40, headline: 'Inbox empty', line: `${cleared} captures dealt with today.`, mark: '0', tint: TINT.green }
 }
 
-/** Every task due today done, on a day with three or more done: once a day. */
+/** Every task due today done, on a day with three or more done: once a day. One in Maybe (held) is never late, so never in the way. */
 function finished(): Moment | null {
   const id = `tasks:${dayKey()}`
   const end = new Date(startOfDay(1)).toISOString()
-  if (fired(id) || count("select count(*) as n from tasks where status = 'open' and due_at is not null and due_at < ?", end)) return null
+  if (fired(id) || count("select count(*) as n from tasks where status = 'open' and held_at is null and due_at is not null and due_at < ?", end)) return null
   const done = count("select count(distinct task_id) as n from task_done where done_at >= ? and task_id not in (select id from tasks where status = 'dropped')", today())
   // Only a day that had something due counts, not a quiet one with odd jobs done.
   const due = count('select count(*) as n from tasks where due_at >= ? and due_at < ?', today(), end) +

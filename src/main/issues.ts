@@ -5,6 +5,7 @@ import { LABEL, changed, database, keptNote } from './captures'
 import { dayjs, num } from './dates'
 import { gate } from './haligtree'
 import { noteTags } from './book-tags'
+import { sinceFresh } from './counts'
 
 /**
  * Weeks and months read back like issues of a magazine you wrote without
@@ -49,7 +50,7 @@ export function registerIssues(): void {
       if (!first || end.isBefore(first)) break
       const key = scale === 'week' ? `week:${start.format('YYYY-MM-DD')}` : `month:${start.format('YYYY-MM')}`
       const page = db.prepare('select fields from period_pages where period = ?').get(key) as { fields: string | null } | undefined
-      const { n } = db.prepare('select count(*) n from captures where captured_at >= ? and captured_at < ?').get(start.toISOString(), end.toISOString()) as { n: number }
+      const { n } = db.prepare('select count(*) n from captures where captured_at >= ? and captured_at < ?').get(sinceFresh(db, start.toISOString()), end.toISOString()) as { n: number }
       out.push({ key, start: start.format('YYYY-MM-DD'), fields: parse<Record<string, string>>(page?.fields, {}), captures: n })
     }
     return out
@@ -60,7 +61,8 @@ export function registerIssues(): void {
   handle('issues:month', (month: string) => {
     const start = dayjs(`${month}-01`).startOf('month')
     const end = start.add(1, 'month')
-    const [since, until] = [start.toISOString(), end.toISOString()]
+    // From “Start fresh…” at the earliest (counts.ts `sinceFresh`): the old book's notes tell no month.
+    const [since, until] = [sinceFresh(db, start.toISOString()), end.toISOString()]
     const rows = db.prepare(`select ${LABEL} as title, body, fields, status, private, attribution, captured_at as at from captures where captured_at >= ? and captured_at < ?`)
       .all(since, until) as { title: string; body: string | null; fields: string | null; status: string; private: number; attribution: string | null; at: string }[]
     const shown = rows.filter((row) => !row.private)
@@ -78,7 +80,7 @@ export function registerIssues(): void {
     const kept = (db.prepare("select count(*) n from nuggets where tier = 'nugget' and created_at >= ? and created_at < ?").get(since, until) as { n: number }).n
     const reviewed = db.prepare(`select gem_name(n.title, n.body) as title, count(*) n from review_log r join nuggets n on n.id = r.item_id
       where r.reviewed_at >= ? and r.reviewed_at < ? and n.private = 0 group by r.item_id order by n desc limit 1`).get(since, until) as { title: string; n: number } | undefined
-    const before = (db.prepare('select count(*) n from captures where captured_at >= ? and captured_at < ?').get(start.subtract(1, 'month').toISOString(), since) as { n: number }).n
+    const before = (db.prepare('select count(*) n from captures where captured_at >= ? and captured_at < ?').get(sinceFresh(db, start.subtract(1, 'month').toISOString()), since) as { n: number }).n
     const page = db.prepare('select fields from period_pages where period = ?').get(`month:${month}`) as { fields: string | null } | undefined
     return {
       month,

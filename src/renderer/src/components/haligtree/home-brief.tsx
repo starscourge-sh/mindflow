@@ -7,7 +7,7 @@ import { cn } from '@/lib/cn'
 import { useReading } from '@/lib/reads-in'
 import { chime } from '@/lib/sound'
 import { unloaded, useLive, haligtree, type Settings, type Task } from '@/lib/haligtree'
-import { onTodayIn, todayInOrder, topCount, topName } from '@/lib/tasks'
+import { isLate, onTodayIn, todayInOrder, topCount, topName } from '@/lib/tasks'
 import { frogOn } from '@/lib/day-plan'
 import { dayjs, dayKey, num, spelled as say } from '../../../../main/dates'
 import { isMorning } from '../../../../main/day-parts'
@@ -184,7 +184,7 @@ function HomeGreeting({ className }: { className?: string }): React.JSX.Element 
   const today = dayKey(now)
   // On Today by the one rule the sidebar and Tasks › Today count by: late ones in, "Waiting on" out.
   const open = tasks.filter(onTodayIn(tasks))
-  const late = open.filter((task) => (dueDay(task) ?? '') < today)
+  const late = open.filter((task) => isLate(task, today))
   const due = open.filter((task) => dueDay(task) === today)
   const timed = due.filter((task) => task.dueAt && !task.allDay && Date.parse(task.dueAt) > now.getTime())
     .sort((a, b) => Date.parse(a.dueAt!) - Date.parse(b.dueAt!))
