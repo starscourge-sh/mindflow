@@ -5,7 +5,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
-import { iceGoalsLeft } from '../src/main/fresh-goals.ts'
+import { archiveProjectsLeft, iceGoalsLeft } from '../src/main/fresh-goals.ts'
 
 const FRESH = '2026-12-18T00:38:36.679Z'
 
@@ -42,4 +42,25 @@ test('a book that never started fresh is left as it is', () => {
   db.prepare("delete from settings where key = 'startFresh'").run()
   assert.equal(iceGoalsLeft(db, '2026-12-18T12:00:00Z'), 0)
   assert.equal(how(db).package, null)
+})
+
+// The same book still listed nine projects after starting fresh, "work" with "3 in Maybe" and 11 done (18 Dec: "why do i
+// have to keep complaining about your start afresh not going all the way"). On the next start they go to Projects'
+// “Archived”, once; a project made after the fresh moment stays.
+test('a book that started fresh before projects were archived: its old projects go to Archived on the next start, once', () => {
+  const db = book()
+  db.exec("create table note_groups (id text primary key, list text, name text, created_at text, archived_at text)")
+  const add = db.prepare("insert into note_groups (id, list, name, created_at, archived_at) values (?, ?, ?, ?, ?)")
+  add.run('work', 'projects', 'work', '2026-10-25T13:00:00Z', null)
+  add.run('health', 'projects', 'health', '2026-10-26T13:00:00Z', null)
+  add.run('before', 'projects', 'From before', FRESH, FRESH)
+  add.run('new', 'projects', 'Garden', '2026-12-18T10:00:00Z', null)
+  add.run('thesis', 'folders', 'Thesis', '2026-10-25T13:00:00Z', null)
+  const away = () => (db.prepare("select id from note_groups where archived_at is not null order by id").all() as { id: string }[]).map((one) => one.id)
+  assert.equal(archiveProjectsLeft(db, '2026-12-18T15:30:00Z'), 2)
+  assert.deepEqual(away(), ['before', 'health', 'work'])
+  // The person brings "work" back: the next start leaves it in sight.
+  db.prepare("update note_groups set archived_at = null where id = 'work'").run()
+  assert.equal(archiveProjectsLeft(db, '2026-12-19T08:00:00Z'), 0)
+  assert.deepEqual(away(), ['before', 'health'])
 })

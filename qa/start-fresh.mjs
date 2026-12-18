@@ -372,6 +372,9 @@ try {
     }
     await shot('empty-pages')
     await check(`every empty page is the one empty page: painted, titled, once, on the page's left edge (examples: ${examples.join(', ') || 'none'}; not empty: ${passed.join(', ') || 'none'})`, wrong.length === 0, wrong.join('; '))
+    // Projects too: every project, done tasks and all, under “Archived”, so the page shows its example (the owner, 18 Dec,
+    // "work" with "3 in Maybe" and 11 done after Start fresh: "not going all the way").
+    await check('Projects shows no project of the old book, only its example', examples.includes('projects'), `examples: ${examples.join(', ')}; not empty: ${passed.join(', ')}`)
   }
   // A page's main action is filled, as Calendar's “New event” is, never one more outlined button in a row of them (the
   // owner, 18 Dec, Review's “Make a card” beside “Add many at once”: "isnt the call to action suppose to look different here").

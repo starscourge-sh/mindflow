@@ -43,3 +43,31 @@ export function iceGoalsLeft(db: DatabaseSync, now: string): number {
   }
   return ids.length
 }
+
+/**
+ * Once, for a book that ran Start fresh before it archived projects (18 Dec 2026): every project made before that fresh
+ * moment and still in sight goes to Projects' “Archived”, its tasks with it, written to fresh_away so a task brought back
+ * brings its project back. The owner's book still listed nine projects, "work" with "3 in Maybe" and 11 done, after
+ * starting fresh. The setting 'freshProjects' marks it done for that fresh moment, so a project the person brings back
+ * is never put away again. Gives back how many went.
+ */
+export function archiveProjectsLeft(db: DatabaseSync, now: string): number {
+  const at = (read(db, 'startFresh') as { at?: unknown } | null)?.at
+  if (typeof at !== 'string' || read(db, 'freshProjects') === at) return 0
+  db.exec(`create table if not exists ${AWAY} (kind text not null, id text not null, was text not null, at text not null, back_at text, primary key (kind, id))`)
+  const ids = (db.prepare("select id from note_groups where list = 'projects' and archived_at is null and created_at < ?").all(at) as { id: string }[]).map((one) => one.id)
+  const own = !db.isTransaction
+  if (own) db.exec('begin')
+  try {
+    for (const id of ids) {
+      db.prepare(`insert or replace into ${AWAY} (kind, id, was, at) values ('project', ?, '{}', ?)`).run(id, now)
+      db.prepare('update note_groups set archived_at = ? where id = ?').run(now, id)
+    }
+    db.prepare("insert or replace into settings (key, value) values ('freshProjects', ?)").run(JSON.stringify(at))
+    if (own) db.exec('commit')
+  } catch (error) {
+    if (own) db.exec('rollback')
+    throw error
+  }
+  return ids.length
+}
