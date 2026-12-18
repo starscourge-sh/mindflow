@@ -169,8 +169,8 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   // (home.tsx), and kept here, a note older than the Inbox's days opened in one tab turned the other tab's list into
   // the older ones, so back on that tab the list it was scrolled in was gone (the replay's long note is one of the
   // older ones: its first tab came back on 87 older captures, not the 6 recent ones it was scrolled in).
-  const showOlder = (on: boolean): void => {
-    chime(on ? 'open' : 'fold')
+  const showOlder = (on: boolean, quiet = false): void => {
+    if (!quiet) chime(on ? 'open' : 'fold')
     setChosen([])
     turned.current = on
     if (!nav) return setOlderAsked(on)
@@ -311,6 +311,17 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   const [peek, setPeek] = useState<string | null>(null)
   // However it was opened, the open one's row shows: its island unfolded, past "Show more".
   useShowOpen(spread ? peek : coming ?? open?.id ?? task?.id, narrowed, shown, islands)
+  // …and in whichever part of the Inbox it is in: opened from ⌘K, a link or a tag's page while the list beside it shows
+  // the last few days, an older note's row was nowhere (the owner, 16 Dec: "notes opening but not revealing themselves";
+  // 18 Dec, +owner: “Rune Sentinel” opened, no row). The part it is in is shown, once, as it opens; flipping back by
+  // hand while it is open stays flipped.
+  const openNow = open?.id
+  const listRead = !unloaded(all)
+  useEffect(() => {
+    if (!windowed || !openNow || !listRead || !all.some((one) => one.id === openNow && keep(one))) return
+    const inOlder = older.some((one) => one.id === openNow)
+    if (inOlder !== olderShown) showOlder(inOlder, true)
+  }, [openNow, listRead]) // eslint-disable-line react-hooks/exhaustive-deps
   // An earlier version, shown in place of the editor while you look back.
   const [past, setPast] = useState<{ body: unknown; key: string } | null>(null)
   // Bumped when the words change under the editor (a version restored), so it
