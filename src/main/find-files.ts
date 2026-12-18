@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
-import { cleanTitle } from './clean-title.ts'
+import { bookName, cleanTitle } from './clean-title.ts'
 import { AUDIO_ENDS, PICTURE_ENDS, VIDEO_ENDS, type MediaKind } from './media-words.ts'
 
 /**
@@ -9,7 +9,7 @@ import { AUDIO_ENDS, PICTURE_ENDS, VIDEO_ENDS, type MediaKind } from './media-wo
  * (reader.ts) lists them as main does.
  */
 
-/** A PDF's own title, as the reader read it out of the file: what search finds it by. */
+/** The title written inside a file, as the reader read it out: what a PDF is called only where its file's name says nothing (bookName). */
 export const PDF_TITLES = 'create table if not exists pdf_titles (src text primary key, title text not null)'
 /** An article kept from the web: its words and pictures, read offline in the reader. */
 export const WEB_ARTICLES = 'create table if not exists web_articles (id text primary key, href text unique not null, title text not null, byline text not null, site text not null, published text not null, html text not null, saved_at text not null)'
@@ -34,27 +34,35 @@ export const kindByEnd = (src: string): MediaKind => {
 export const BOOK_END = /\.(pdf|epub)$/i
 
 /**
- * A book's name as the shelf, Home and search say it: the title read out of the file, else its file name made readable.
+ * A book's name as the shelf, Home and search say it, kept under `name` (bookName): a PDF by its file's name, the title
+ * read out of the file only when that name says nothing; an EPUB by its own title.
  * The Bin says it so too: there it was the raw file name ("Ten Caesars ... (z-library.sk, 1lib.sk).pdf"), a different
  * thing from the book just moved there (the owner, 12 Dec: "something inconsistent about deletions of books").
  */
 export const bookTitle = (db: DatabaseSync, src: string, name: string): string =>
-  (db.prepare('select title from pdf_titles where src = ?').get(src) as { title: string } | undefined)?.title ??
-  (cleanTitle(name.replace(BOOK_END, '')) || name.replace(BOOK_END, '') || 'PDF')
+  bookName(src, name, (db.prepare('select title from pdf_titles where src = ?').get(src) as { title: string } | undefined)?.title)
 
 /** The PDFs added with no note, as search and the shelf take them. */
 export const addedPdfs = (db: DatabaseSync): AddedRow[] => addedRows(db).filter((one) => kindByEnd(one.src) === 'pdf')
 
+/** A book on the shelf: one per file, called by the first name it came under, with every name it was kept under. */
+type Book = Found<'pdf'> & { /** Each name it was kept under, the first first, and when it first came under it. */ names: { name: string; at: string }[]; /** Who wrote it, as the reader read it from the file, in lower case. */ author: string }
+
 /**
- * Every PDF kept in a note or gem or added to Media, once each, as search lists it: found by
- * its title (once read) and the name it arrived under, opened in the reader.
- * Its id is the reader's own address for it, `src|name`.
+ * Every PDF kept in a note or gem or added to Media, once each, as the shelf takes it: called by the first name it came
+ * under (bookName), opened in the reader. Its id is the reader's own address for it, `src|name`.
  */
-export function pdfsToFind(db: DatabaseSync): Found<'pdf'>[] {
+export function pdfsToFind(db: DatabaseSync): Book[] {
   const titles = new Map((db.prepare('select src, title from pdf_titles').all() as { src: string; title: string }[]).map((one) => [one.src, one.title]))
+  // Oldest first, so a book is called by the name it first came under.
   const rows = db.prepare(`select body, captured_at as at from captures where status != 'discarded' and body like '%"attachment"%' and (body like '%.pdf%' or body like '%.epub%')
-    union all select body, created_at from nuggets where binned_at is null and tier not in ('card', 'deck') and body like '%"attachment"%' and (body like '%.pdf%' or body like '%.epub%')`).all() as { body: string; at: string }[]
-  const found = new Map<string, Found<'pdf'>>()
+    union all select body, created_at from nuggets where binned_at is null and tier not in ('card', 'deck') and body like '%"attachment"%' and (body like '%.pdf%' or body like '%.epub%') order by at`).all() as { body: string; at: string }[]
+  // Each file, with every name it was kept under and when it first came under it.
+  const met = new Map<string, Map<string, string>>()
+  const meet = (src: string, name: string, at: string): void => {
+    const names = met.get(src) ?? met.set(src, new Map()).get(src)!
+    if (!names.has(name) || at < names.get(name)!) names.set(name, at)
+  }
   // The notes and gems each book is in, by their place in `rows`: one that holds it twice counts once.
   const holders = new Map<string, Set<number>>()
   let holder = 0
@@ -63,14 +71,7 @@ export function pdfsToFind(db: DatabaseSync): Found<'pdf'>[] {
     if (!node || typeof node !== 'object') return
     const src = String(node.attrs?.src ?? ''), name = String(node.attrs?.name ?? '')
     const pdf = node.type === 'attachment' && /^(haligtree|mindflow):\/\/assets\//.test(src) && (BOOK_END.test(name) || BOOK_END.test(src))
-    if (pdf) holders.set(src, (holders.get(src) ?? new Set()).add(holder))
-    // One PDF kept under two names is found by either.
-    const known = pdf ? found.get(src) : undefined
-    if (known && name) known.text += ` ${name.toLowerCase()}`
-    else if (pdf) {
-      const title = titles.get(src) ?? (cleanTitle(name.replace(BOOK_END, '')) || name.replace(BOOK_END, '') || 'PDF')
-      found.set(src, { type: 'pdf', id: `${src}|${name}`, number: null, kind: 'pdf', status: 'open', source: '', attribution: null, label: title, capturedAt: at, text: `${title} ${name}`.toLowerCase() })
-    }
+    if (pdf) (holders.set(src, (holders.get(src) ?? new Set()).add(holder)), meet(src, name, at))
     node.content?.forEach((one) => walk(one, at))
   }
   for (const row of rows) {
@@ -81,44 +82,55 @@ export function pdfsToFind(db: DatabaseSync): Found<'pdf'>[] {
       // A body kept as Markdown holds no PDF block.
     }
   }
-  // Added to Media with no note: a book on the shelf all the same. Its name there is the name it came under.
-  for (const one of addedPdfs(db)) {
-    const known = found.get(one.src)
-    if (known) {
-      known.id = `${one.src}|${one.name}`
-      if (one.at > known.capturedAt) known.capturedAt = one.at
-      continue
-    }
-    const title = titles.get(one.src) ?? (cleanTitle(one.name.replace(BOOK_END, '')) || one.name.replace(BOOK_END, '') || 'PDF')
-    found.set(one.src, { type: 'pdf', id: `${one.src}|${one.name}`, number: null, kind: 'pdf', status: 'open', source: '', attribution: null, label: title, capturedAt: one.at, text: `${title} ${one.name}`.toLowerCase() })
-  }
+  // Added to Media with no note: a book on the shelf all the same, under the name it came with there.
+  for (const one of addedPdfs(db)) meet(one.src, one.name, one.at)
   // A book is found by who wrote it too (the Books page's "Find by title or author"): the author the reader read from the file.
+  const authors = new Map<string, string>()
   try {
-    for (const row of db.prepare("select src, author from pdf_covers where author != ''").all() as { src: string; author: string }[]) {
-      const one = found.get(row.src)
-      if (one) one.text += ` ${row.author.toLowerCase()}`
-    }
+    for (const row of db.prepare("select src, author from pdf_covers where author != ''").all() as { src: string; author: string }[]) authors.set(row.src, row.author.toLowerCase())
   } catch {
     // No covers kept yet in a book that never opened the reader: no authors to add.
   }
-  // A book a note holds stays out of the Bin (media.ts `media:bin`): its menu says so instead of offering it (book-menu.tsx).
-  for (const [src, notes] of holders) { const one = found.get(src); if (one) one.held = notes.size }
-  return [...found.values()]
+  return [...met].map(([src, byName]) => {
+    const names = [...byName].map(([name, at]) => ({ name, at })).sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
+    const first = names[0], label = bookName(src, first.name, titles.get(src))
+    // A book a note holds stays out of the Bin (media.ts `media:bin`): its menu says so instead of offering it (book-menu.tsx).
+    const held = holders.get(src)?.size
+    const author = authors.get(src) ?? ''
+    return { type: 'pdf', id: `${src}|${first.name}`, number: null, kind: 'pdf', status: 'open', source: '', attribution: null, label, capturedAt: first.at, text: [label, first.name, author].filter(Boolean).join(' ').toLowerCase(), names, author, ...(held ? { held } : {}) }
+  })
 }
 
 /**
- * What a highlight's book or page is called, as the app names it everywhere else: a PDF's or EPUB's own title once the
- * reader read it, else the name it came under (in Files or a note), never the stored file's name, which is its hash
- * ("F4a5af44…", item 114's sweep); a kept page by its title. Each src read once per namer.
+ * What search finds of the PDFs: each name a file was kept under, its own row called by that name (bookName), so one
+ * file brought in as "The Probe Book.pdf" and again as "slash-book.pdf" is found and called by each where it was kept
+ * under each, never by whichever name the reader read last.
+ */
+export const pdfCopiesToFind = (db: DatabaseSync): Found<'pdf'>[] => {
+  const titles = new Map((db.prepare('select src, title from pdf_titles').all() as { src: string; title: string }[]).map((one) => [one.src, one.title]))
+  return pdfsToFind(db).flatMap(({ names, author, ...book }) => {
+    const src = book.id.slice(0, book.id.indexOf('|'))
+    return names.map(({ name, at }) => {
+      const label = bookName(src, name, titles.get(src))
+      return { ...book, id: `${src}|${name}`, label, capturedAt: at, text: [label, name, author].filter(Boolean).join(' ').toLowerCase() }
+    })
+  })
+}
+
+/**
+ * What a highlight's book or page is called, as the shelf calls it (bookName): the first name it came under (in Files
+ * or a note), the title read out of the file only when that name says nothing, an EPUB by its own title; never the
+ * stored file's name, which is its hash ("F4a5af44…", item 114's sweep); a kept page by its title. Each src read once per namer.
  */
 export function bookNamer(db: DatabaseSync): (src: string) => string {
   const known = new Map<string, string>()
   const one = <T>(sql: string, ...args: string[]): T | undefined => {
     try { return db.prepare(sql).get(...args) as T | undefined } catch { return undefined }
   }
-  const nameIn = (src: string): string => {
-    const row = one<{ body: string }>(`select body from captures where status != 'discarded' and instr(body, ?) > 0 and body like '%"attachment"%'
-      union all select body from nuggets where binned_at is null and instr(body, ?) > 0 and body like '%"attachment"%' limit 1`, src, src)
+  // The note or gem that first kept it, and the name it is under there.
+  const nameIn = (src: string): { name: string; at: string } => {
+    const row = one<{ body: string; at: string }>(`select body, captured_at as at from captures where status != 'discarded' and instr(body, ?) > 0 and body like '%"attachment"%'
+      union all select body, created_at from nuggets where binned_at is null and instr(body, ?) > 0 and body like '%"attachment"%' order by at limit 1`, src, src)
     let found = ''
     type Node = { type?: string; attrs?: Record<string, unknown>; content?: Node[] }
     const walk = (node: Node | null | undefined): void => {
@@ -127,16 +139,18 @@ export function bookNamer(db: DatabaseSync): (src: string) => string {
       node.content?.forEach(walk)
     }
     try { walk(JSON.parse(row?.body ?? 'null') as Node) } catch { /* A body kept as Markdown holds no file block. */ }
-    return found
+    return { name: found, at: row?.at ?? '' }
   }
   return (src) => {
     const kept = known.get(src)
     if (kept !== undefined) return kept
     let name: string
     if (BOOK_END.test(src)) {
-      const file = one<{ title: string }>('select title from pdf_titles where src = ?', src)?.title
-        || one<{ name: string }>('select name from media_added where src = ?', src)?.name || nameIn(src)
-      name = file ? cleanTitle(file.replace(BOOK_END, '')) || file.replace(BOOK_END, '') : /\.epub$/i.test(src) ? 'An EPUB' : 'A PDF'
+      const title = one<{ title: string }>('select title from pdf_titles where src = ?', src)?.title
+      const added = one<{ name: string; at: string }>('select name, added_at as at from media_added where src = ?', src)
+      const inNote = nameIn(src)
+      const file = added && (!inNote.name || added.at < inNote.at) ? added.name : inNote.name
+      name = file || title ? bookName(src, file, title && (cleanTitle(title) || title)) : /\.epub$/i.test(src) ? 'An EPUB' : 'A PDF'
     } else name = one<{ title: string }>('select title from web_articles where href = ?', src)?.title || 'A page'
     known.set(src, name)
     return name

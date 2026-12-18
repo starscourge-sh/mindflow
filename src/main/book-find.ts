@@ -6,7 +6,7 @@ import { NOTE_KEY } from './name'
 import { mdWords } from './md-words'
 import { LABEL, LIST, like } from './book-words'
 import { IN_PICTURE, pictureHolding, type Pictures } from './picture-lines'
-import { articlesToFind, highlightsToFind, mediaToFind, pdfsToFind, worksToFind } from './find-files'
+import { articlesToFind, highlightsToFind, mediaToFind, pdfCopiesToFind, worksToFind } from './find-files'
 import { familyOf } from './wordnet'
 import { frecency, readPicks } from './picks'
 
@@ -105,7 +105,7 @@ export function bookFinder(db: DatabaseSync, pictures: Pictures): {
     }
     // The PDFs kept in notes, by their titles, and files added to Media, among the rest by when their note was made.
     // The words highlighted in them too, each found by its own words.
-    const pdfs = [...pdfsToFind(db), ...articlesToFind(db), ...mediaToFind(db, pictures.wordsOf), ...worksToFind(db), ...highlightsToFind(db)]
+    const pdfs = [...pdfCopiesToFind(db), ...articlesToFind(db), ...mediaToFind(db, pictures.wordsOf), ...worksToFind(db), ...highlightsToFind(db)]
     if (pdfs.length) rows.push(...pdfs), rows.sort((a, b) => (a.capturedAt < b.capturedAt ? 1 : a.capturedAt > b.capturedAt ? -1 : 0))
     everything = { at: stamp, rows }
     return rows

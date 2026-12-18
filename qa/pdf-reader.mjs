@@ -689,12 +689,15 @@ try {
     const view = document.querySelector('.pdf-reader-scroll')
     const sheet = document.querySelector('.pdf-reader .pdf-page[data-page="3"]')?.getBoundingClientRect()
     const v = view.getBoundingClientRect()
-    const readout = [...document.querySelectorAll('.pdf-reader [data-zoom-readout]')].find((one) => one.getBoundingClientRect().width > 0)
+    // The readout on the bar, or in "More"'s zoom row when the two panels fold the tools away (the menu stays open on it).
+    const readout = [...document.querySelectorAll('.pdf-reader [data-zoom-readout], [data-fit-menu] [data-zoom-readout]')].find((one) => one.getBoundingClientRect().width > 0)
     const said = readout?.querySelector('[data-roll]')?.getAttribute('aria-label') ?? readout?.textContent.trim()
-    return { left: sheet?.left, right: sheet?.right, width: sheet?.width ?? 0, railRight: document.querySelector('.pdf-rail')?.getBoundingClientRect().right, detailsLeft: document.querySelector('.read-details')?.getBoundingClientRect().left, viewLeft: v.left + view.clientLeft, viewRight: v.left + view.clientLeft + view.clientWidth, scrollLeft: view.scrollLeft, sideways: view.scrollWidth - view.clientWidth, readout: said }
+    const pad = getComputedStyle(view)
+    return { left: sheet?.left, right: sheet?.right, width: sheet?.width ?? 0, railRight: document.querySelector('.pdf-rail')?.getBoundingClientRect().right, detailsLeft: document.querySelector('.read-details')?.getBoundingClientRect().left, viewLeft: v.left + view.clientLeft, viewRight: v.left + view.clientLeft + view.clientWidth, room: view.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight), scrollLeft: view.scrollLeft, sideways: view.scrollWidth - view.clientWidth, readout: said ?? null }
   })
   const atFit = await bigPage()
-  check('Fit, both panels open: the big page stands whole between the sidebar and Details', atFit.readout === 'Fit' && atFit.railRight != null && atFit.detailsLeft != null && atFit.left >= atFit.railRight - 1 && atFit.right <= atFit.detailsLeft + 1 && atFit.sideways <= 1, JSON.stringify(atFit))
+  // Fit fills the room between the panels less the reader's own margin (its padding), never less.
+  check('Fit, both panels open: the big page stands whole between the sidebar and Details, as wide as the room', atFit.readout === 'Fit' && atFit.railRight != null && atFit.detailsLeft != null && atFit.left >= atFit.railRight - 1 && atFit.right <= atFit.detailsLeft + 1 && atFit.sideways <= 1 && Math.abs(atFit.width - atFit.room) <= 2, JSON.stringify(atFit))
   let zoomedIn = atFit
   for (let i = 0; i < 8 && zoomedIn.width <= zoomedIn.viewRight - zoomedIn.viewLeft; i++) { await tool('Larger'); await wait(500); zoomedIn = await bigPage() }
   await h.evaluate(() => (document.querySelector('.pdf-reader-scroll').scrollLeft = 0)); await wait(300)
@@ -830,11 +833,14 @@ try {
   check('"PDF" picks only PDFs and puts its pages in the note, the /pdf gone', slashed.accept === 'pdf' && /Page 1 of the probe book/.test(slashed.words) && !slashed.slash, JSON.stringify(slashed))
   await h.screenshot({ path: `${process.env.QA_SHOTS ?? '/tmp'}/pdf-slash.png` })
 
-  // ⌘K finds the PDF by the name its file came with, never the different title written inside it ("The Probe Book"):
-  // a downloaded PDF's inner title is often nonsense, and renaming the file is how the person names it (19 Dec).
+  // ⌘K finds the PDF by the name its file came with, never the different title written inside it ("draft7 FINAL v2"):
+  // a downloaded PDF's inner title is often nonsense, and renaming the file is how the person names it (19 Dec). The same
+  // file is now in "Slash PDF" too as slash-book.pdf: each copy is found and called by its own name, never the last read.
   const byTitle = await h.evaluate(() => window.api.captures.find('probe book'))
   const byName = await h.evaluate(() => window.api.captures.find('The Probe Book.pdf'))
-  check('search finds the PDF by its file\'s name, not the title inside it, once', byTitle.filter((one) => one.type === 'pdf').length === 1 && byTitle.find((one) => one.type === 'pdf')?.label === 'The Probe Book', JSON.stringify(byTitle.map((one) => [one.type, one.label])))
+  const bySlash = await h.evaluate(() => window.api.captures.find('slash book'))
+  const byJunk = await h.evaluate(() => window.api.captures.find('draft7'))
+  check('search finds the PDF by its file\'s name, not the title inside it, once, and its copy by the copy\'s own name', byTitle.filter((one) => one.type === 'pdf').length === 1 && byTitle.find((one) => one.type === 'pdf')?.label === 'The Probe Book' && bySlash.some((one) => one.type === 'pdf' && one.label === 'Slash-Book') && !byJunk.some((one) => one.type === 'pdf'), JSON.stringify({ byTitle: byTitle.map((one) => [one.type, one.label]), bySlash: bySlash.filter((one) => one.type === 'pdf').map((one) => one.label), byJunk: byJunk.filter((one) => one.type === 'pdf').map((one) => one.label) }))
   check('and by its file name', byName.some((one) => one.type === 'pdf'), JSON.stringify(byName.map((one) => [one.type, one.label])))
   await h.keyboard.press('Escape'); await h.click('.pdf-reader-scroll, [data-open] .tiptap:not(.is-line):not(.is-plain)', { timeout: 3000 }).catch(() => {})
   await h.keyboard.press('Meta+k'); await wait(600)
@@ -924,7 +930,8 @@ try {
   await h.waitForSelector('.pdf-reader .pdf-page[data-page="1"] canvas', { timeout: 10000 }).catch(() => {})
   await wait(400)
   const webOpen = await h.evaluate(() => ({ title: document.querySelector('.pdf-reader-title')?.textContent, src: document.querySelector('.pdf-reader') ? 'open' : '' }))
-  check('it opens in the reader', webOpen.title === 'The Probe Book', JSON.stringify(webOpen))
+  // Fetched as web-book.pdf: called by that name, though the same file is "The Probe Book" in the first note.
+  check('it opens in the reader, called by the name it was fetched under', webOpen.title === 'Web-Book', JSON.stringify(webOpen))
   await h.keyboard.press('Meta+BracketLeft'); await wait(1200)
   await h.locator(`${PASTED} .tiptap-bookmark`).last().hover()
   await h.locator(`${PASTED} .tiptap-bookmark button[aria-label="Open in the reader"]`).last().click()
@@ -978,7 +985,9 @@ try {
     const card = row.querySelector('[data-still-picture]')
     return card && { kind: 'still', words: [...card.querySelectorAll(':scope > span')].map((one) => one.textContent), cover: (card.querySelector('img')?.naturalWidth ?? 0) > 0 }
   })
-  check('Home shows "Continue reading" with the book\'s cover, its title and its page', going?.words.includes('The Probe Book') && going.words.includes('p. 2 of 3') && going.cover, JSON.stringify(going))
+  // Called by the first name it came under (the same file came in later as slash-book, finder-book, clip-book and box-book).
+  const junkOnHome = await h.evaluate(() => document.body.innerText.includes('draft7'))
+  check('Home shows "Continue reading" with the book\'s cover, its title and its page', going?.words.includes('The Probe Book') && going.words.includes('p. 2 of 3') && going.cover && !junkOnHome, JSON.stringify({ ...going, junkOnHome }))
   await h.screenshot({ path: `${process.env.QA_SHOTS ?? '/tmp'}/home-continue-reading.png` })
   const cover = await h.evaluate(() => { const r = document.querySelector('[data-continue-reading] :is([data-flex-carousel], [data-still-picture])').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })
   await h.mouse.click(cover.x, cover.y); await wait(1500)
@@ -1133,8 +1142,10 @@ try {
   await h.evaluate(() => localStorage.setItem('pdf-rail', ''))
   await c.size(1600, 900)
   // Opened again after a restart, on a slow disk (stood in for: the book's bytes come a second and a half late): while
-  // its pages are read it is already named by its kept title, as its card in a note names it, never by its file's name
-  // ("Slash-Book" in the reader beside "The Probe Book" on its card, 13 Dec), with the one wait sign where its pages go.
+  // its pages are read it is already called as it was before the restart, the name it was opened under, never another
+  // copy's name or the title inside the file ("Slash-Book" in the reader beside "The Probe Book" on its card, 13 Dec),
+  // with the one wait sign where its pages go.
+  const calledBefore = await h.evaluate(() => document.querySelector('.pdf-reader .pdf-reader-title')?.textContent ?? null)
   await h.addInitScript(() => {
     const real = window.fetch
     const until = Date.now() + 4000
@@ -1144,8 +1155,8 @@ try {
     }
   })
   await h.reload(); await wait(900)
-  const early = await h.evaluate(() => ({ title: document.querySelector('.pdf-reader .pdf-reader-title')?.textContent ?? null, sheets: document.querySelectorAll('.pdf-reader .pdf-page').length, orb: document.querySelector('.pdf-reader [data-pdf-waiting] .mf-shimmer')?.textContent ?? null }))
-  check('reopened after a restart, before its pages are read: named by its kept title, the orb where its pages go', early.title === 'The Probe Book' && early.sheets === 0 && early.orb === 'Opening the PDF…', JSON.stringify(early))
+  const early = await h.evaluate(() => ({ title: document.querySelector('.pdf-reader .pdf-reader-title')?.textContent ?? null, sheets: document.querySelectorAll('.pdf-reader .pdf-page').length, orb: document.querySelector('.pdf-reader [data-pdf-waiting] .mf-shimmer')?.textContent ?? null, junk: document.body.innerText.includes('draft7') }))
+  check('reopened after a restart, before its pages are read: called as before, the orb where its pages go', !!calledBefore && early.title === calledBefore && !early.junk && early.sheets === 0 && early.orb === 'Opening the PDF…', JSON.stringify({ calledBefore, ...early }))
   await wait(2500)
   const sides = await h.evaluate(() => ({ body: Math.round(document.querySelector('.pdf-reader-body')?.getBoundingClientRect().width ?? 0), panes: document.querySelectorAll('.pdf-reader').length, reader: !!document.querySelector('.pdf-reader'), rail: !!document.querySelector('.pdf-reader .pdf-rail'), details: !!document.querySelector('.pdf-reader .read-details') }))
   check('a PDF on its own opens with both sides', sides.rail && sides.details, JSON.stringify(sides))

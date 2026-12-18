@@ -81,7 +81,8 @@ import { dueAt } from './session-log'
 import { SIDEBAR_SHAPE } from './sidebar-shape'
 import { linkOf, resolveWaiting, watchName } from './renames'
 import { APP_NAME, NOTE_KEY, OLDER_CAPTURES } from './name'
-import { cleanTitle } from './clean-title'
+import { bookName } from './clean-title'
+import { bookNamer } from './find-files'
 import { broughtBack } from './start-fresh'
 import { LIGHT } from './light-subtask'
 import { gatherTagged } from './projects'
@@ -4886,7 +4887,9 @@ export function registerHaligtree(): void {
     // Cards made in the month counted to its end, not to this moment: a card stamped a second ahead of
     // the clock (as the sandbox lays its cards down) would otherwise come and go between two reads.
     const newCards = (db.prepare("select count(*) n from nuggets where coalesce(prompt, '') != '' and binned_at is null and archived_at is null and superseded_by is null and created_at >= ? and created_at < ?").get(since, start.add(1, 'month').toISOString()) as { n: number }).n
-    const book = db.prepare('select r.src, coalesce(t.title, r.src) as title from pdf_reading r left join pdf_titles t on t.src = r.src where r.read_at >= ? and r.read_at < ? order by r.page desc limit 1').get(since, until) as { src: string; title: string } | undefined
+    const read = db.prepare('select src from pdf_reading where read_at >= ? and read_at < ? order by page desc limit 1').get(since, until) as { src: string } | undefined
+    // Called as the shelf calls it (bookNamer): the name it came under, never a junk title written inside the file.
+    const book = read && { src: read.src, title: bookNamer(db)(read.src) }
     // One line you wrote that month, the longest plain sentence of a note of your own (no quote, no web clip, nothing
     // private, and never from a note built round a picture, whose lines describe the picture: the 3 Dec run quoted a
     // painting's caption as the person's own words).
@@ -4895,7 +4898,7 @@ export function registerHaligtree(): void {
     return {
       seconds: Math.round(kept.ms / 1000), checked: seen.n, recalled: seen.recalled, newCards, days,
       longest: longest ? { title: longest.title, days: Math.round(longest.gap) } : null,
-      book: book ? { src: book.src, title: cleanTitle(book.title.replace(/^.*\//, '').replace(/\.pdf$/i, '')) || book.title.replace(/^.*\//, '').replace(/\.pdf$/i, '') } : null,
+      book: book ?? null,
       line: lines.sort((a, b) => b.length - a.length)[0] ?? null
     }
   }
@@ -6452,12 +6455,12 @@ export function registerHome(): void {
     const capture = db.prepare(`select id, 'capture' as type, ${LABEL} as title, kind, private from captures where id = ? and status != 'discarded' and archived_at is null`)
     const gem = db.prepare(`select id, tier as type, gem_name(title, body) as title, kind, private from nuggets where id = ? and archived_at is null and superseded_by is null and tier not in ('card')`)
     const found: { id: string; type: string; title: string; kind: string | null; private: number; at?: string }[] = []
-    // A PDF opened in the reader, kept as its pane's `src|name`: named by the title it carries once read, else its file name.
+    // A PDF opened in the reader, kept as its pane's `src|name`: called as its pane calls it (bookName), by that name.
     const pdf = (focus: string): (typeof found)[number] => {
       const at = focus.indexOf('|')
       const [src, name] = at < 0 ? [focus, ''] : [focus.slice(0, at), focus.slice(at + 1)]
       const title = (db.prepare("select title from pdf_titles where src = ?").get(src) as { title: string } | undefined)?.title
-      return { id: focus, type: 'pdf', title: title || cleanTitle(name.replace(/\.pdf$/i, '')) || name.replace(/\.pdf$/i, '') || 'PDF', kind: null, private: 0 }
+      return { id: focus, type: 'pdf', title: bookName(src, name, title), kind: null, private: 0 }
     }
     // A web page opened in the reader, by its link: named by the article kept of it, else its site.
     const web = (href: string): (typeof found)[number] => {

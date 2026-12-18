@@ -43,3 +43,16 @@ export function cleanTitle(raw: string): string {
     .trim()
   return /^(untitled|title|document|\d{5,})$/i.test(title) ? "" : asTitle(title)
 }
+
+/**
+ * What a book is called where it was kept under `name`. A PDF goes by the name its file came with, as the person named
+ * it; `kept`, the title written inside the file, only when that name says nothing ("document.pdf", "20231104.pdf").
+ * Downloads often carry an inner title nobody chose ("draft7 FINAL v2"), and renaming the file is how a person names
+ * it (the owner, 19 Dec). One file brought in under two names is called by each where it is under each. An EPUB goes
+ * by its own title, as before. Shared by main and the window, so search, the shelf and the reader say the same.
+ */
+export function bookName(src: string, name: string, kept?: string | null): string {
+  const epub = /\.epub$/i.test(src) || /\.epub$/i.test(name)
+  const plain = name.replace(/\.(pdf|epub)$/i, ''), named = cleanTitle(plain)
+  return (epub ? kept || named : named || kept) || plain || (epub ? 'Book' : 'PDF')
+}

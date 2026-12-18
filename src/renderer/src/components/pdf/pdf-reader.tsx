@@ -35,7 +35,7 @@ import { usePdfCover } from "./pdf-cover"
 import { detailsOutHere, showDetails, useDetailsShown } from "@/lib/reading"
 import { ScanDetail, ScanLine } from "./pdf-scan"
 import { EpubReader } from "./epub-reader"
-import { PdfPages, forgetPdf, loadPdf, offsetsIn, pdfAuthor, pdfTitle, sheetAt, showPage, wordsIn, type PdfMark } from "./pdf-pages"
+import { PdfPages, forgetPdf, innerTitle, loadPdf, offsetsIn, pdfAuthor, sheetAt, showPage, wordsIn, type PdfMark } from "./pdf-pages"
 import { pressAway } from "./reader-select"
 import { FitActions, listEnd, quietly, toast } from "@/components/haligtree/ui"
 import { ribbonHues, ReadOnLine, Ribbon, RibbonMenuRows, keepRibbon, readRibbon, ribbonInk, type RibbonPlace } from "./ribbon"
@@ -44,7 +44,7 @@ import { LAYOUTS, LOOKS, useDarkPages, usePageLayout, usePageLook, usePaperPages
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { ScrubField } from "./scrub-field"
 import { PageLabel, usePageLabels } from "./pdf-labels"
-import { cleanTitle, sameName } from "@/lib/clean-title"
+import { bookName, sameName } from "@/lib/clean-title"
 import { drawing } from "./pdf-draw"
 import { byKeys, glides, motionNow, still } from "@/lib/motion"
 import { plural, num } from '../../../../main/dates'
@@ -185,12 +185,12 @@ export async function openWebPdf(href: string, aside = false): Promise<void> {
   else openReader("pdf", pdfFocus(kept.src, kept.name))
 }
 
-/** Titles read out of PDFs, by address: what the window's top bar and a pane's tab call it. */
+/** Titles read out of the files, by address: a PDF's only named by it when the name it came with says nothing; an EPUB's always. */
 const titles = new Map<string, string>()
-/** A PDF's title once read, else the name it arrived under without `.pdf`. */
-export const pdfName = (src: string, name: string): string => titles.get(src) ?? (cleanTitle(name.replace(/\.(pdf|epub)$/i, "")) || name.replace(/\.(pdf|epub)$/i, "") || (isEpub(src) ? "Book" : "PDF"))
+/** What the window's top bar and a pane's tab call a book kept under `name` (bookName): one file under two names is called by each. */
+export const pdfName = (src: string, name: string): string => bookName(src, name, titles.get(src))
 export const learnTitle = (src: string, title: string): void => {
-  if (titles.get(src) === title) return
+  if (!title || titles.get(src) === title) return
   titles.set(src, title)
   // Kept, so ⌘K finds the PDF by its title too.
   void call("pdf:title", src, title)
@@ -239,11 +239,11 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
     void call<string | null>("pdf:title-of", src).then((kept) => {
       if (!live || !kept || titles.has(src)) return
       titles.set(src, kept)
-      setTitle(kept)
+      setTitle(pdfName(src, name))
       window.dispatchEvent(new CustomEvent("haligtree:pdf-title"))
     }).catch(() => {})
     return () => void (live = false)
-  }, [src])
+  }, [src, name])
   const [zoom, setZoom] = useState(1)
   const [page, setPage] = useState(start ?? 1)
   const [paper] = usePaperPages()
@@ -1562,9 +1562,9 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
               onWords={(one, quote) => void call("pdf:mark", one.id, { quote, start: one.start, end: one.end }).then(() => setMarks((all) => all.map((each) => (each.id === one.id ? { ...each, quote } : each))))}
               onLoad={(loaded) => {
                 setDoc(loaded)
-                void pdfTitle(loaded, name).then((read) => {
-                  setTitle(read)
+                void innerTitle(loaded).then((read) => {
                   learnTitle(src, read)
+                  setTitle(pdfName(src, name))
                 })
               }}
             />

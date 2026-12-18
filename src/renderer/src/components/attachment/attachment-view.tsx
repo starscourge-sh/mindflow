@@ -11,7 +11,7 @@ import { Toolbar, ToolbarGroup, ToolbarSeparator } from "@/components/tiptap-ui-
 import { Button } from "@/components/tiptap-ui-primitive/button"
 
 import { host } from "@/lib/host"
-import { PdfPages, pdfTitle, sheetAt, showPage } from "@/components/pdf/pdf-pages"
+import { PdfPages, innerTitle, sheetAt, showPage } from "@/components/pdf/pdf-pages"
 import { learnTitle, openPdf } from "@/components/pdf/pdf-reader"
 import { useDarkPages, usePaperPages } from "@/components/pdf/paper"
 import { usePdfCover } from "@/components/pdf/pdf-cover"
@@ -446,7 +446,7 @@ function PdfBlock(props: NodeViewProps): React.JSX.Element {
         {/* In from the first frame, as the reader's: the pages are fitted once, never shrunk as the rail comes with the book. */}
         {rail && <PdfSide doc={doc} page={page} outline={outline} tab={rail} onTab={railTo} onGo={go} />}
         <div ref={scroller} className="tiptap-pdf-scroll" onMouseDown={(event) => event.stopPropagation()}>
-          <PdfPages src={src} scroller={scroller} fit={fit} spread={spread} dark={dark} onLoad={(loaded) => (setDoc(loaded), void pdfTitle(loaded, name).then((read) => learnTitle(src, read)))} />
+          <PdfPages src={src} scroller={scroller} fit={fit} spread={spread} dark={dark} onLoad={(loaded) => (setDoc(loaded), void innerTitle(loaded).then((read) => learnTitle(src, read)))} />
         </div>
       </div>
     </NodeViewWrapper>
