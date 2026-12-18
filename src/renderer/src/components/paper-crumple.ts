@@ -417,7 +417,7 @@ export function stageSheet(image: ImageBitmap, width: number, height: number, cx
   let [frame, last, gone] = [0, 0, false];
   // The flight is drawn in the scene, the canvas itself still: moving the canvas with a CSS transform had the
   // compositor resample the drawn ball every frame, and its folds shimmered ("shaking, glitching") as it flew.
-  let flight: (Flight & { started: number }) | null = null;
+  let flight: (Flight & { started: number; from: { x: number; y: number; size: number } }) | null = null;
   let [size, x, y] = [width, cx, cy];
   const place = () => {
     s.sheet.scale.setScalar(size);
@@ -456,7 +456,8 @@ export function stageSheet(image: ImageBitmap, width: number, height: number, cx
         { dx: flight.dx, dy: flight.dy, scale: flight.scale, opacity: flight.opacity }
       ];
       const [from, to] = [path[b], path[b + 1]];
-      [x, y, size] = [cx + lerp(from.dx, to.dx), cy + lerp(from.dy, to.dy), width * lerp(from.scale, to.scale)];
+      // From where it stands as the flight begins: a sheet held in the hand (`hold`) has moved off where it was laid.
+      [x, y, size] = [flight.from.x + lerp(from.dx, to.dx), flight.from.y + lerp(from.dy, to.dy), flight.from.size * lerp(from.scale, to.scale)];
       s.canvas.style.opacity = `${lerp(from.opacity, to.opacity)}`;
       place();
       if (time - flight.started >= flight.ms) {
@@ -477,8 +478,22 @@ export function stageSheet(image: ImageBitmap, width: number, height: number, cx
       if (!frame) frame = requestAnimationFrame(tick);
     },
     /** Flies the sheet, still crumpling, along an arc; `done` once it is there. */
+    /**
+     * Held in the hand (a row carried toward the Bin): folded `fold` of the way (0 flat, 1 balled up as far as a move to
+     * the Bin crumples it), its middle at `px`,`py`, `wide` across; drawn at once, in this frame, with no spring, so how
+     * folded it is follows the hand exactly, and back flat as the hand draws away.
+     */
+    hold: (fold: number, px: number, py: number, wide: number) => {
+      if (gone) return;
+      if (frame) (cancelAnimationFrame(frame), (frame = 0));
+      amount.value = amount.target = clamp(fold, 0, 1) * clamp(PAPER.crumpleAmount, 0, 1);
+      amount.velocity = 0;
+      [x, y, size] = [px, py, wide];
+      place();
+      draw();
+    },
     fly: (to: Flight) => {
-      flight = { ...to, started: performance.now() };
+      flight = { ...to, started: performance.now(), from: { x, y, size } };
       if (!frame) frame = requestAnimationFrame(tick);
     },
     clear: () => {
@@ -489,6 +504,8 @@ export function stageSheet(image: ImageBitmap, width: number, height: number, cx
       s.canvas.getAnimations().forEach((one) => one.cancel());
       s.canvas.style.opacity = '1';
       s.canvas.style.visibility = 'hidden';
+      // A sheet held in the hand stood over the carry's layer; the next one lies where a row's does.
+      s.canvas.style.zIndex = '60';
       s.frontMaterial.map = s.backMaterial.map = s.depthMaterial.map = s.blank;
       texture.dispose();
       image.close();

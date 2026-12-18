@@ -5196,8 +5196,19 @@ aside[data-side-on='window'][data-book-tint] {
    nothing else at the foot asks to be looked at, and comes back as it goes. The small icon swelled over a red square
    before, which read as an alarm on a target too small to hit (the owner, 16 Dec: "does not look nor feel premium AT
    ALL"). No fill is ever laid behind the icon. */
-[data-side-foot], [data-foot-book] { transition: opacity 140ms var(--mf-ease), color 100ms var(--mf-ease), background-color 100ms var(--mf-ease), scale 100ms var(--mf-ease); }
-:root[data-bin-open] :is([data-side-foot], [data-foot-book]) { opacity: 0; }
+/* The well opens out of the Bin's own icon over 150ms (a clip) while the foot fades under it; going, it closes back onto
+   the icon first and the foot fades back in only then (the delay), so the two are never read one through the other: the
+   book's name stood faded under "Bin" as the well went (the owner, 19 Dec). */
+[data-side-foot], [data-foot-book] { transition: opacity 140ms var(--mf-ease) 120ms, color 100ms var(--mf-ease), background-color 100ms var(--mf-ease), scale 100ms var(--mf-ease); }
+:root[data-bin-open] :is([data-side-foot], [data-foot-book]) { opacity: 0; transition-delay: 0s; transition-duration: 100ms; }
+/* The row in hand, left in its list faded, so what is carried is seen to have come from there (split-drop.tsx). */
+[data-carried-from] { opacity: 0.38 !important; transition: opacity 150ms var(--mf-ease); }
+/* While a row is carried, each place in the sidebar that would take it shows a quiet dashed edge (split-drop.tsx
+   markPlaces), and the one under the hand lights in its own way (data-queue-hot) with the edge firm in the accent. The
+   sidebar's own rows stay as they are: nothing is laid over them. */
+[data-drop-can] { outline: 1px dashed color-mix(in srgb, var(--foreground) 24%, transparent); outline-offset: -1px; transition: outline-color 150ms var(--mf-ease); }
+[data-drop-can][data-queue-hot] { outline-style: solid; outline-color: color-mix(in srgb, var(--tt-brand-color-400) 70%, transparent); }
+@media (prefers-reduced-motion: reduce) { [data-carried-from], [data-drop-can] { transition: none; } }
 /* The well's lid lifts with the hand's nearness (--bin-t, sprung in split-drop.tsx: 0 far off, 1 on it, a little under 0
    as it claps shut on what was let go). */
 [data-bin-well] :is(.trash-lid-upper, .trash-lid-lower) {

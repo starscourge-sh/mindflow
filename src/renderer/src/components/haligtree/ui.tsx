@@ -1835,7 +1835,12 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
       }
       // Two panes side by side: the lane is the front pane's own, the one just acted in, so a notice never straddles the
       // gap between them ("Card made" across the PDF and the note beside it, 13 Dec frames).
-      const pane = document.querySelector<HTMLElement>('[data-pane-front]')?.getBoundingClientRect()
+      // Only the part of the pane inside the window: a pane standing partly past the window's edge set the lane past it,
+      // and the notice centred in that lane stood cut off at the window's right ("Moved to…", the owner, 19 Dec). With
+      // less than a toast's room of it inside the window, the window's own lane.
+      const front = document.querySelector<HTMLElement>('[data-pane-front]')?.getBoundingClientRect()
+      const inside = front && { left: Math.max(0, front.left), right: Math.min(width, front.right) }
+      const pane = front && inside && inside.right - inside.left >= 320 ? new DOMRect(inside.left, front.top, inside.right - inside.left, front.height) : undefined
       const sides: React.CSSProperties | undefined = pane?.width ? { left: Math.round(pane.left), right: Math.round(width - pane.right) } : undefined
       // The toast's lane: the middle of the window, as wide as a toast gets.
       const strip = pane?.width ? pane : lane.current?.getBoundingClientRect()

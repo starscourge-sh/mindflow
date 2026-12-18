@@ -1200,17 +1200,47 @@ export function useSaid(words: string | null | undefined): number {
   return was.words === now ? was.key : was.key + 1
 }
 
-export function CarriedCard({ icon, title, marks, strong = false, words, tint, refused = false, attrs, className, settled = false }: { icon?: ReactNode; title: string; /** The row's own small marks after its title, as the row shows them folded (a task's "0/7"). */ marks?: ReactNode; strong?: boolean; words?: string | null; tint?: string; refused?: boolean; attrs?: Record<string, string>; className?: string; /** Already in the hand (the card landing after a drop, sortable.tsx): drawn as it was, never eased in again. */ settled?: boolean }): React.JSX.Element {
+/**
+ * Marks a copy of a row carries no more: a copy in the hand is never found as the row (by its id, as picked, as a place
+ * or a thing to carry), nor read out.
+ */
+const ROW_MARKS = ['id', 'data-id', 'data-row', 'data-picked', 'data-sortable-id', 'data-drag-open', 'data-side-row', 'data-side-thing', 'data-carried-from', 'data-index', 'aria-current', 'aria-selected', 'tabindex']
+/**
+ * The row in hand drawn as itself: a copy of the row as it stands in its list (its icon, its title, its age and source),
+ * as wide as the row, on the float material with the lifted shadow. A word carried to the Bin was a small pill of its
+ * name with a split icon, and a second pill under it, which read as two loose things, not the row picked up (the owner,
+ * 19 Dec, "critique"). Copied once as it is lifted: nothing in the list is moved or restyled.
+ */
+function RowFace({ row }: { row: HTMLElement }): React.JSX.Element {
+  const holder = useRef<HTMLDivElement>(null)
+  const width = useMemo(() => Math.round(row.getBoundingClientRect().width), [row])
+  useLayoutEffect(() => {
+    const at = holder.current
+    if (!at) return
+    const copy = row.cloneNode(true) as HTMLElement
+    for (const one of [copy, ...copy.querySelectorAll<HTMLElement>('*')]) for (const name of ROW_MARKS) one.removeAttribute(name)
+    Object.assign(copy.style, { margin: '0', width: '100%', transform: 'none', translate: 'none', opacity: '1', visibility: 'visible', pointerEvents: 'none' })
+    at.replaceChildren(copy)
+    return () => at.replaceChildren()
+  }, [row])
+  return <div ref={holder} aria-hidden data-row-face="" className="overflow-hidden rounded-lg bg-popover shadow-(--mf-shadow-lift) ring-1 ring-foreground/10" style={{ width: `min(${width}px, calc(100vw - 2rem))` }} />
+}
+
+export function CarriedCard({ icon, title, marks, strong = false, words, tint, refused = false, attrs, className, settled = false, row }: { icon?: ReactNode; title: string; /** The row's own small marks after its title, as the row shows them folded (a task's "0/7"). */ marks?: ReactNode; strong?: boolean; words?: string | null; tint?: string; refused?: boolean; attrs?: Record<string, string>; className?: string; /** Already in the hand (the card landing after a drop, sortable.tsx): drawn as it was, never eased in again. */ settled?: boolean; /** The row picked up, drawn as itself in place of the small card (RowFace). */ row?: HTMLElement | null }): React.JSX.Element {
   const said = useSaid(words)
   return (
-    <motion.div {...attrs} data-carried-card="" className={cn('relative w-max cursor-grabbing', CARD_MAX, className)}
+    <motion.div {...attrs} data-carried-card="" data-carried-row={row ? '' : undefined} aria-label={row ? title : undefined} className={cn('relative w-max cursor-grabbing', !row && CARD_MAX, className)}
       initial={settled ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={still() ? { duration: 0 } : springs.moderate}>
       {/* The card itself see-through (SEE), its tag under it solid. */}
-      <div data-card-face="" className={cn('flex items-center gap-2', CARD)} style={{ opacity: SEE }}>
-        {icon}
-        <span className={cn('private-text min-w-0 flex-1 truncate', strong && 'font-semibold')}>{title}</span>
-        {marks}
-      </div>
+      {row ? (
+        <div data-card-face="" style={{ opacity: SEE }}><RowFace row={row} /></div>
+      ) : (
+        <div data-card-face="" className={cn('flex items-center gap-2', CARD)} style={{ opacity: SEE }}>
+          {icon}
+          <span className={cn('private-text min-w-0 flex-1 truncate', strong && 'font-semibold')}>{title}</span>
+          {marks}
+        </div>
+      )}
       {/* Under the card, clear of the count several carried hang there (Pile): a refusal's sentence wraps on it. */}
       <span className="pointer-events-none absolute top-full left-2 mt-3.5 grid w-max max-w-[min(18rem,calc(100vw-2rem))] text-xs text-muted-foreground">
         <AnimatePresence initial={false} mode="popLayout">

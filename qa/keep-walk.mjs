@@ -183,6 +183,100 @@ try {
     }
   })
 
+  // ---------- 2b. A row carried to the Bin by hand, and balled up on the way ----------
+  // The owner, 19 Dec, carrying a word from the Inbox's Words to the sidebar's Bin ("critique", then "fix the drag to bin
+  // issues", then "when you are sufficiently close to the bin, what you are dragging transforms into the crumbled
+  // paper"): two loose pills in the hand, the word cut in half by the Bin's edge, the sidebar a dark slab saying "Write it
+  // out", its foot swapping, the list jumping, the notice cut off. An everyday user, by real pointer moves: picks a row
+  // up, crosses the sidebar, nears the Bin, backs off, comes back and lets go, then takes it back with ⌘Z.
+  await chapter('A row carried to the Bin', async () => {
+    await keys('g', 'i')
+    const pick = await h.evaluate(() => {
+      const row = [...document.querySelectorAll('[data-page] [data-row][data-id]')].find((one) => { const at = one.getBoundingClientRect(); return at.height > 20 && at.top > 80 && at.bottom < innerHeight - 120 })
+      const bin = document.querySelector('aside [data-bin-drop]')?.getBoundingClientRect()
+      const side = document.querySelector('aside')?.getBoundingClientRect()
+      if (!row || !bin || !side) return null
+      const at = row.getBoundingClientRect()
+      const pins = [...document.querySelectorAll('aside [data-side-drop="pinned"], aside .mf-pin-head')].filter((one) => one.getClientRects().length).length
+      return { id: row.dataset.id, x: at.left + 40, y: at.top + at.height / 2, text: row.textContent.replace(/\s+/g, ' ').trim(), bin: { x: bin.left + bin.width / 2, y: bin.top + bin.height / 2 }, sideX: side.left + side.width / 2, pins }
+    })
+    if (!pick) return check('the Inbox has a row and the sidebar a Bin to carry it to', false, await said())
+    // Long tasks over 50 ms, counted from here (the paper is laid once, then only folded and drawn).
+    await h.evaluate(() => { window.__long = []; try { new PerformanceObserver((list) => window.__long.push(...list.getEntries().map((one) => Math.round(one.duration)))).observe({ type: 'longtask' }) } catch {} })
+    const seen = () => h.evaluate(({ id }) => {
+      const card = document.querySelectorAll('[data-split-card]')
+      const one = card[0]
+      const box = one?.getBoundingClientRect()
+      const face = one?.querySelector('[data-card-face]')
+      const tags = [...document.querySelectorAll('[data-split-card] [data-drag-label]')].filter((tag) => tag.getClientRects().length).map((tag) => tag.textContent)
+      const stage = document.querySelector('[data-paper-stage]')
+      const well = document.querySelector('[data-bin-well]')
+      const layer = one?.closest('[data-split-drop]')
+      const row = document.querySelector(`[data-page] [data-row][data-id="${CSS.escape(id)}"]`)
+      const z = (el) => Number(el ? getComputedStyle(el).zIndex : 0) || 0
+      return {
+        cards: card.length,
+        text: face?.textContent.replace(/\s+/g, ' ').trim() ?? '',
+        tags,
+        box: box && { left: Math.round(box.left), top: Math.round(box.top), right: Math.round(box.right), bottom: Math.round(box.bottom) },
+        // Over the Bin's well, never under it: the carry's layer (and the paper's stage) stands above the well's.
+        above: !well || Math.max(z(layer), stage?.style.visibility === 'visible' ? z(stage) : 0) > z(well),
+        fold: stage?.style.visibility === 'visible' ? Number(stage.dataset.fold ?? 0) : 0,
+        stage: !!stage,
+        row: row ? Number(getComputedStyle(row).opacity) : null,
+        pins: [...document.querySelectorAll('aside [data-side-drop="pinned"], aside .mf-pin-head')].filter((el) => el.getClientRects().length && Number(getComputedStyle(el).opacity) > 0.5).length,
+        marked: document.querySelectorAll('aside [data-drop-can]').length,
+        hot: document.querySelectorAll('aside [data-queue-hot]').length,
+        slab: [...document.querySelectorAll('aside [data-side-tab-tree][data-queue-hot]')].length,
+        w: innerWidth, h: innerHeight
+      }
+    }, { id: pick.id })
+    const go = async (x, y, steps = 10, from = null) => {
+      const [x0, y0] = from ?? [x, y]
+      for (let i = 1; i <= steps; i++) { await h.mouse.move(x0 + ((x - x0) * i) / steps, y0 + ((y - y0) * i) / steps); await wait(40) }
+    }
+    await h.mouse.move(pick.x, pick.y); await h.mouse.down()
+    await go(pick.sideX, pick.y, 14, [pick.x, pick.y])
+    await wait(250)
+    const over = await seen()
+    check('over the sidebar, what is in the hand is the row itself, once: its own words, and no chip under it unless over a place that takes it', over.cards === 1 && over.text === pick.text && (over.tags.length === 0 || over.hot > 0), JSON.stringify({ cards: over.cards, text: over.text, row: pick.text, tags: over.tags, hot: over.hot }))
+    check('the row carried stays in its list faded, so you see where it came from', over.row !== null && over.row > 0.2 && over.row < 0.6, `opacity ${over.row}`)
+    check('the sidebar stays itself while carrying: Favorites still shows, no panel lit as one slab, and the places that take it are marked', (pick.pins === 0 || over.pins > 0) && over.slab === 0 && over.marked > 0, JSON.stringify({ before: pick.pins, during: over.pins, slab: over.slab, marked: over.marked }))
+    // Toward the Bin from well above it, in steps: the paper folds more at each step, then opens again backing away.
+    const top = pick.bin.y - 160
+    await go(pick.bin.x, top, 6, [pick.sideX, pick.y])
+    const folds = []
+    for (let i = 1; i <= 14; i++) {
+      await h.mouse.move(pick.bin.x, top + ((pick.bin.y - top) * i) / 14); await wait(70)
+      const now = await seen()
+      folds.push(now.fold)
+      if (process.env.QA_SHOTS && now.fold >= 0.4 && now.fold <= 0.65 && !folds.half) { folds.half = true; await h.screenshot({ path: `${process.env.QA_SHOTS}/bin-paper-half.png` }) }
+    }
+    await wait(350)
+    const on = await seen()
+    if (process.env.QA_SHOTS) await h.screenshot({ path: `${process.env.QA_SHOTS}/bin-paper-ball.png` })
+    const rising = folds.every((one, at) => at === 0 || one >= folds[at - 1] - 0.001)
+    check('near the Bin the row folds into paper, more at each step in, balled up on the Bin', on.stage && folds.some((one) => one > 0) && rising && on.fold >= 0.9, JSON.stringify({ stage: on.stage, folds: folds.map((one) => Math.round(one * 100) / 100), on: on.fold }))
+    check('on the Bin what is in the hand is whole: inside the window and drawn over the Bin, never cut by it', !!on.box && on.box.left >= 0 && on.box.top >= 0 && on.box.right <= on.w && on.box.bottom <= on.h && on.above, JSON.stringify(on))
+    const back = []
+    for (let i = 1; i <= 8; i++) { await h.mouse.move(pick.bin.x, pick.bin.y - (200 * i) / 8); await wait(70); back.push((await seen()).fold) }
+    check('backing away from the Bin the paper opens flat again, step by step', back.every((one, at) => at === 0 || one <= back[at - 1] + 0.001) && back[back.length - 1] === 0, JSON.stringify(back.map((one) => Math.round(one * 100) / 100)))
+    const long = await h.evaluate(() => window.__long ?? [])
+    check('no long task over 50 ms while carrying toward the Bin and back', long.every((one) => one <= 50), JSON.stringify(long))
+    await go(pick.bin.x, pick.bin.y, 10, [pick.bin.x, pick.bin.y - 200])
+    await wait(300)
+    await h.mouse.up()
+    await wait(1600)
+    const after = await h.evaluate((id) => {
+      const toast = [...document.querySelectorAll('[data-toast]')].pop()
+      const at = toast?.getBoundingClientRect()
+      return { gone: !document.querySelector(`[data-page] [data-row][data-id="${CSS.escape(id)}"]`), toast: toast?.textContent ?? '', inside: !!at && at.left >= 0 && at.right <= innerWidth && at.top >= 0 && at.bottom <= innerHeight, cards: document.querySelectorAll('[data-split-card]').length }
+    }, pick.id)
+    check('let go on the Bin, the row leaves its list and the notice says so, whole inside the window', after.gone && /Bin/.test(after.toast) && after.inside && after.cards === 0, JSON.stringify(after))
+    await h.keyboard.press('Meta+z'); await wait(1500)
+    check('⌘Z brings the row back to its list', await h.evaluate((id) => !!document.querySelector(`[data-page] [data-row][data-id="${CSS.escape(id)}"]`), pick.id))
+  })
+
   // ---------- 3. The Inbox as tiles (Display, by key) ----------
   await chapter('Inbox as tiles', async () => {
     await keys('g', 'i')

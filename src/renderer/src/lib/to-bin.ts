@@ -58,10 +58,15 @@ export async function moveToBin(refs: BinRef[], onUndo?: () => void, said?: stri
   // Carried there by hand, it was seen going in: nothing crumples where it came from, and every row's room closes in a glide.
   // By a key, nothing crumples: what was picked fades as its place folds shut (a tile fades, the tiles after it gliding
   // to their new places), all of it in one motion, before the write (lib/room.ts `leaveRows`), so the lists are read
-  // again, and the counts change, once it is out of sight.
-  const folding = !dropped && byKeys() ? leaveRows(going.slice(0, 60).map((one) => one.id), 'discarded') : null
+  // again, and the counts change, once it is out of sight. Let go on the Bin by hand, it leaves its list the same way:
+  // its room was held open and closed after the write instead, so the list showed a blank place for a frame, then jumped
+  // up as it was read again (the owner, 19 Dec, a word carried to the Bin).
+  const foldable = going.slice(0, 60).map((one) => one.id)
+  const folding = dropped || byKeys() ? leaveRows(foldable, 'discarded') : null
+  const folds = new Set(folding ? foldable.filter((id) => !folding.rest.includes(id)) : [])
   const flights = dropped || folding ? [] : going.slice(0, 4).map((one) => binFlight(one.id))
-  for (const row of dropped?.rows ?? []) leaveRoomOf(row)
+  // A row carried from where it is not found by its name (the sidebar's tree) closes its room as before.
+  for (const row of dropped?.rows ?? []) if (!folds.has(row.dataset.id ?? '')) leaveRoomOf(row)
   // The rest of what was picked and is on show leaves with them: every gap closes in the one move, as the paper lifts off.
   for (const one of dropped || folding ? [] : going.slice(4, 60)) leaveRoom(one.id)
   // The writes go once the rows have folded (at once where none fold).

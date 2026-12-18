@@ -101,3 +101,45 @@ export async function sheetOver(box: Box, png: Uint8Array, lay: (fade?: boolean)
     drop: () => (sheet.clear(), lay())
   }
 }
+
+/**
+ * The row in hand, as paper (split-drop.tsx): its picture on the one stage, flat and out of sight until the hand nears
+ * the Bin. `at` folds it as far as the hand is near (0 flat and hidden, the copy in the hand showing; above 0 the paper
+ * in its place, see-through as anything in hand is at first and solid once balled up); `fall` drops the ball into the
+ * Bin's mouth; `clear` takes it off. The stage is laid once per carry; every move after that only folds and draws.
+ * Null when the stage is busy (a row's paper still flying from a ⌫): the copy is carried as it is.
+ */
+export type Held = { at: (fold: number, cx: number, cy: number, width: number, see: number) => void; fall: (x: number, y: number, ms: number, done: () => void) => void; clear: () => void; folded: () => number }
+export async function heldSheet(box: Box, png: Uint8Array): Promise<Held | null> {
+  if (stageBusy()) return null
+  const image = await createImageBitmap(new Blob([new Uint8Array(png)], { type: 'image/png' }), { imageOrientation: 'flipY' })
+  if (stageBusy()) return (image.close(), null)
+  const tall = box.width * nearest(box.height / box.width)
+  const sheet = stageSheet(image, box.width, tall, box.left + box.width / 2, box.top + box.height / 2, paperBack(), () => {})
+  // Out of sight until it folds, and over the carry's own layer (z 80) and the Bin's well, so nothing cuts it.
+  Object.assign(sheet.canvas.style, { visibility: 'hidden', zIndex: '82' })
+  let [fold, gone, falling] = [0, false, false]
+  return {
+    folded: () => fold,
+    at: (next, cx, cy, width, see) => {
+      if (gone || falling) return
+      fold = next
+      sheet.canvas.dataset.fold = next.toFixed(3)
+      if (next <= 0) return void (sheet.canvas.style.visibility = 'hidden')
+      sheet.hold(next, cx, cy, width)
+      sheet.canvas.style.opacity = `${see}`
+      sheet.canvas.style.visibility = 'visible'
+    },
+    fall: (x, y, ms, done) => {
+      if (gone || fold <= 0) return done()
+      falling = true
+      const at = sheet.canvas.dataset.at?.split(',').map(Number) ?? [x, y]
+      sheet.fly({ dx: x - at[0], dy: y - at[1], lift: 0, scale: 0.45, opacity: 0, ms, ease: bezier(0.11, 0, 0.5, 0), done: () => ((gone = true), sheet.clear(), done()) })
+    },
+    clear: () => {
+      if (gone) return
+      gone = true
+      sheet.clear()
+    }
+  }
+}

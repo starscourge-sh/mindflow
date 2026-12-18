@@ -18,7 +18,8 @@ import { refuse } from './ui'
 import { moveToBin } from '@/lib/to-bin'
 import { goneAtOnce } from '@/lib/fly-home'
 import { toWriting } from '@/lib/capture-links'
-import { CarriedCard, GRIP_IN, swallowClick, swallowRelease, titleOf } from './carry'
+import { CarriedCard, GRIP_IN, SEE, swallowClick, swallowRelease, titleOf } from './carry'
+import type { Held } from '@/components/paper-crumple-flight'
 import { PlaceIcon, SECTIONS } from './places'
 import { TAB_AIR, gapIn, setCarry } from './tab-row'
 import { cardBox, setLand, takenElsewhere } from './sortable'
@@ -212,8 +213,18 @@ const SPRUNG = { type: 'spring' as const, stiffness: DOCK_K, damping: DOCK_C, ma
 /** Docked over the Bin's mouth: a small tile, still readable (the card's 13.8px words at 11px), tilted a little, as a thing held over an opening is. */
 const TILE = 0.8
 const TILT = -5
+/** The paper's size against the row's, balled up over the Bin. */
+const BALL = 0.55
 /** How much of the hand's move over the well the docked tile still follows: held by the Bin, never glued to it. */
 const GIVE = 0.18
+/**
+ * How near the Bin the row in hand starts to fold into paper, in heights of the Bin's well: none past it, balled up with
+ * the hand on the well. How folded follows how near, both ways (the owner, 19 Dec: "when you are sufficiently close to
+ * the bin, what you are dragging transforms into the crumbled paper").
+ */
+const PAPER_ZONE = 1.25
+/** The ball let go on the Bin falls into its mouth in this long. */
+const FALL_MS = 200
 /** How far round the Bin's well the hand counts as on it, and how far off the lid starts to lift. */
 const WELL_SLOP = 6
 const NEAR = 160
@@ -245,11 +256,24 @@ const pinRefOf = (carried: Carried, node: HTMLElement | undefined): { type: stri
   return ref && PINNABLE.includes(ref.type) ? ref : null
 }
 
+/**
+ * The row a carried thing was taken from, drawn as itself in the hand (carry.tsx RowFace) and left faded in its list: a
+ * list's row, a row of the sidebar. A tab, a link in a note, a card on Home or several picked are carried as the card.
+ */
+const rowOfSource = (source: { node: HTMLElement; carried: Carried; many?: number }): HTMLElement | null =>
+  source.carried.tab || source.many || source.node.closest('.ProseMirror') ? null : source.node.closest<HTMLElement>('[data-row][data-id], [data-side-thing]') ?? (source.node.closest('aside') ? source.node : null)
+
 /** Kinds that are opened, never kept: a person, a character, a work, a tag. Carried from a link, only a pane or a row of tabs takes one. */
 const OPENS_ONLY = ['person', 'character', 'work', 'tag']
 
 const takes = (place: HTMLElement, carried: Carried, node: HTMLElement | undefined): boolean => {
   if (place.dataset.binDrop !== undefined) return !!binRefOf(carried, node)
+  // The open space of the sidebar's Writing or Gems panel (home.tsx, headless) is a place only for what is moved inside
+  // the sidebar (a page out of its folder to the top). A row carried in from a page passes over that whole panel on its
+  // way to the Bin or a folder: taken there, the whole panel lit as one dark slab and the card said "Write it out", and a
+  // word let go short of the Bin became a page in Writing (the owner, 19 Dec, a word carried to the Bin). It goes to a
+  // place that names itself: a folder, Favorites, the Queue, the Bin.
+  if (place.dataset.sideTabTree !== undefined && node?.closest('[data-pane]')) return false
   // No folder, queue or Writing keeps a person or a work: lit, it promised a keep that filed "Mary Shelley" as a gem. A tag
   // still goes to a folder, which gathers what carries it.
   const opens = !carried.row && !carried.tab && carried.open ? carried.open.slice(0, carried.open.indexOf(':')) : ''
@@ -330,6 +354,8 @@ const carriesTask = (source: { node: HTMLElement; carried: Carried } | null | un
 
 export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: number) => void; onRow: (carried: Carried, pane: string, at: number) => void }): React.JSX.Element | null {
   const [carried, setCarried] = useState<Carried | null>(null)
+  // The row it was taken from, drawn as itself in the hand.
+  const [rowFace, setRowFace] = useState<HTMLElement | null>(null)
   // What letting go here will do, said under the pointer: only where a capture is over Writing or a folder of it.
   const [said, setSaid] = useState<string | null | undefined>(undefined)
   // Carried by a list's own drag, which draws its own lifted picture: no second one here.
@@ -372,6 +398,11 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
   const cardFrom = useTransform(cardAnchor, (t) => `${t * -50}%`)
   // Let go into the Bin, it fades in the last of its fall; put away, it fades as it always did (the card's `exit`).
   const cardFade = useMotionValue(1)
+  // Out of sight while its paper stands in its place (folding near the Bin), and back the moment the paper is flat.
+  const cardShow = useMotionValue(1)
+  const cardSeen = useTransform(() => cardFade.get() * cardShow.get())
+  // How near the Bin the hand is, as the paper folds: 0 flat, 1 balled up. Put back, it runs to 0 as the row goes home.
+  const fold = useMotionValue(0)
   // Each place's lean toward the pointer and its growth, sprung.
   const lean = { left: useMotionValue(0), right: useMotionValue(0) }
   const grow = { left: useMotionValue(1), right: useMotionValue(1) }
@@ -422,7 +453,84 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       }
       card.x.jump(aim.x + (ride?.x ?? 0))
       card.y.jump(aim.y + (ride?.y ?? 0))
+      drawPaper()
       if (ride) frame = requestAnimationFrame(drawCard)
+    }
+    // The row in hand as paper (paper-crumple-flight.ts heldSheet): asked for as the row is first moved, while it still
+    // stands whole in its list, and laid on the one stage once; null while it is not (or Motion is off, or the stage is
+    // busy with a row still flying from ⌫). `shot` is the carry it was asked for, so a late answer never lands on the next.
+    let paper: Held | null = null
+    let shot = 0
+    let carryNo = 0
+    // Its picture is being taken: the row waits to fade until it is.
+    let pending = false
+    // The row taken, faded in its list while it is in the hand, and the sidebar's places marked that take it.
+    let taken: HTMLElement | null = null
+    let marked: HTMLElement[] = []
+    /** The paper where the card is drawn, as folded as the hand is near the Bin, the card itself out of sight while it shows. */
+    const drawPaper = (): void => {
+      if (!paper) return
+      const el = document.querySelector<HTMLElement>('[data-split-card]')
+      const folded = el && carryOn ? fold.get() : 0
+      if (!el || folded <= 0) return void (paper.at(0, 0, 0, 0, 1), cardShow.set(1))
+      const w = el.offsetWidth
+      // Where the card stands: its near end on the hand (anchor 0) or its middle (1), held up by half its height.
+      paper.at(folded, card.x.get() + w * (0.5 - 0.5 * cardAnchor.get()), card.y.get(), w * cardScale.get(), SEE + (1 - SEE) * folded)
+      cardShow.set(0)
+    }
+    // Whether the card is out and the paper may show: from `begin` until the carry is put away, its glide home included.
+    let carryOn = false
+    const offFold = fold.on('change', drawPaper)
+    const offScale = cardScale.on('change', drawPaper)
+    const dropPaper = (): void => {
+      shot = 0
+      pending = false
+      paper?.clear()
+      paper = null
+      cardShow.set(1)
+      fold.jump(0)
+    }
+    /** The row's picture, taken as it is first moved (it stands whole in its list then), for its paper. */
+    const askPaper = (row: HTMLElement): void => {
+      if (still() || !window.api.pictureOfRect) return
+      const box = row.getBoundingClientRect()
+      if (box.width < 40 || box.height < 12 || box.bottom < 0 || box.top > window.innerHeight) return
+      const ask = (shot = carryNo)
+      pending = true
+      void Promise.all([window.api.pictureOfRect({ x: box.left, y: box.top, width: box.width, height: box.height }), import('@/components/paper-crumple-flight')])
+        .then(([png, made]) => (png && shot === ask ? made.heldSheet({ left: box.left, top: box.top, width: box.width, height: box.height }, png) : null))
+        .then((held) => {
+          if (!held) return
+          if (shot !== ask || paper) return held.clear()
+          paper = held
+          drawPaper()
+        }, () => undefined)
+        // The row fades in its list only once its picture is taken: faded first, the paper wore the faded row.
+        .finally(() => {
+          if (shot !== ask) return
+          pending = false
+          if (carryOn) fadeFrom()
+        })
+    }
+    const fadeFrom = (): void => void (taken && (taken.dataset.carriedFrom = ''))
+    /** Every place in the sidebar that would take what is in hand, marked from the lift, so the hand sees where it can go. */
+    const markPlaces = (): void => {
+      if (!down) return
+      for (const one of document.querySelectorAll<HTMLElement>('aside :is([data-queue-drop], [data-side-drop], [data-folder-drop], [data-keep-drop], [data-project-drop], [data-writing-drop])')) {
+        if (one.matches('[data-side-tab-tree]') || !one.getClientRects().length || one.contains(down.source.node)) continue
+        if (!takes(one, down.source.carried, down.source.node) || wrongFolder(one, down.source.node)) continue
+        one.dataset.dropCan = ''
+        marked.push(one)
+      }
+    }
+    const letGo = (): void => {
+      carryOn = false
+      for (const one of marked) delete one.dataset.dropCan
+      marked = []
+      if (taken) delete taken.dataset.carriedFrom
+      taken = null
+      setRowFace(null)
+      dropPaper()
     }
     // The Bin's well, while something the Bin takes is in hand: where it stands (`welled`), and its box as it is laid out,
     // never as drawn (it grows in, and leans to the hand, by a scale), with the Bin's own button under it.
@@ -496,7 +604,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       closeWell()
       const how = { duration: GLIDE_MS / 1000, ease: [0.22, 1, 0.36, 1] as const }
       anchor.set(0)
-      const run = [animate(card.x, at.left, how), animate(card.y, at.top + at.height / 2, how)]
+      // Folded near the Bin, it opens flat again on its way home: never a ball sent back to the list.
+      const run = [animate(card.x, at.left, how), animate(card.y, at.top + at.height / 2, how), animate(fold, 0, { duration: (GLIDE_MS * 0.6) / 1000, ease: [0.22, 1, 0.36, 1] as const })]
       backing = { stop: () => run.forEach((one) => one.stop()) }
       void run[1].then(() => {
         if (!backing) return
@@ -719,11 +828,13 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       shrink.set(1)
       tilt.set(0)
       anchor.set(0)
+      fold.set(0)
       binWins = false
       delete document.documentElement.dataset.binOwns
       delete document.documentElement.dataset.sideOwns
     }
     const reset = (): void => {
+      letGo()
       if (frame) (cancelAnimationFrame(frame), (frame = 0), (ride = null))
       if (backing) (backing.stop(), (backing = null))
       letSide()
@@ -884,10 +995,21 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         const rem = tile?.offsetWidth ? 0 : parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
         const half = { x: ((tile?.offsetWidth || 14 * rem) * TILE) / 2, y: ((tile?.offsetHeight || 2.2 * rem) * TILE) / 2 }
         const mid = { x: (dock.left + dock.right) / 2, y: (dock.top + dock.bottom) / 2 }
-        toX = Math.max(8 + half.x, Math.min(window.innerWidth - 8 - half.x, mid.x + (px - mid.x) * GIVE))
-        // Its foot a few pixels behind the well's lip (the well is drawn over it): on its way in.
-        toY = dock.top - half.y + 5 + (py - mid.y) * GIVE
+        // As paper, the ball rests on the lip over the Bin's mouth, drawn over the well, its words clear beside it. As the
+        // card (Motion's stage busy), it rests wholly above the well, never behind it: tucked behind the well's lip it
+        // was cut in half by the well's edge (the owner, 19 Dec: "ASSUMPTION" half cut).
+        const mouth = paper ? document.querySelector('[data-bin-well] [data-bin-mouth]')?.getBoundingClientRect() : null
+        // The ball is a small thing whatever the row's length: only it is kept inside the window.
+        if (mouth) (half.x = 24), (half.y = 16)
+        const over = mouth ? mouth.left + mouth.width / 2 : mid.x
+        toX = Math.max(8 + half.x, Math.min(window.innerWidth - 8 - half.x, over + (px - mid.x) * GIVE))
+        toY = (mouth ? dock.top + 2 : dock.top - half.y - 4) + (py - mid.y) * GIVE
       }
+      // How near the Bin the hand is, 0 past one and a quarter of its well's height away to 1 on it: what the paper folds
+      // by and the card shrinks and tilts by, both ways, so nothing snaps as the hand crosses the well's edge.
+      const well = !quiet && down && !down.source.carried.tab && binRefOf(down.source.carried, down.source.node) ? wellBox() : null
+      const off = well ? Math.hypot(Math.max(well.left - px, 0, px - well.right), Math.max(well.top - py, 0, py - well.bottom)) : Infinity
+      const near = dock ? 1 : well ? Math.max(0, Math.min(1, 1 - off / ((well.bottom - well.top) * PAPER_ZONE))) : 0
       aimCard(toX, toY, px, py)
       const take = target || queue ? null : takeAt(px, py)
       if (take !== taking) {
@@ -900,9 +1022,11 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         const box = take.getBoundingClientRect()
         setTakeBox((was) => (was && Math.abs(was.left - box.left) < 1 && Math.abs(was.width - box.width) < 1 && Math.abs(was.top - box.top) < 1 ? was : box))
       }
-      // Only the Bin takes it in smaller: over any other place it keeps its size, so where it was taken hold of stays under the pointer.
-      shrink.set(dock ? TILE : 1)
-      tilt.set(dock ? TILT : 0)
+      // Only the Bin takes it in smaller, as the hand nears it: over any other place it keeps its size, so where it was
+      // taken hold of stays under the pointer. As paper it balls up smaller still, a ball a hand throws.
+      shrink.set(1 - (1 - (paper ? BALL : TILE)) * near)
+      tilt.set(paper ? 0 : TILT * near)
+      fold.set(paper ? near : 0)
       anchor.set(dock ? 1 : 0)
       docked = !!dock
       const was = (over as Zone | null)?.key ?? null
@@ -972,6 +1096,9 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       delete document.documentElement.dataset.splitPin
       shrink.set(0.5)
       tilt.set(0)
+      // As paper, the ball drops into the Bin's mouth, gathering speed, and is gone as the lid claps shut on it.
+      const mouth = document.querySelector('[data-bin-well] [data-bin-mouth]')?.getBoundingClientRect()
+      if (paper && fold.get() > 0 && mouth) paper.fall(mouth.left + mouth.width / 2, mouth.top + mouth.height / 2 + 4, FALL_MS, () => {})
       const run = [
         // It gathers speed as a thing that falls does, and ends wholly behind the well's face; only then is it faded away.
         animate(card.y, (box.top + box.bottom) / 2 + 2, { duration: 0.2, ease: [0.11, 0, 0.5, 0] as const }),
@@ -1030,6 +1157,14 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       cardFade.jump(1)
       for (const side of ['left', 'right'] as const) (leanS[side].jump(0), growS[side].jump(1))
       setZones(shown)
+      // The row itself in the hand, faded in its list (once its picture for the paper is taken), and every place that takes it marked.
+      taken = rowOfSource(down.source)
+      setRowFace(taken)
+      carryOn = true
+      if (!pending) fadeFrom()
+      for (const one of marked) delete one.dataset.dropCan
+      marked = []
+      markPlaces()
       setCarried(down.source.carried)
       setSaid(down.source.node.dataset.type === 'capture' ? null : undefined)
       follow(px, py)
@@ -1041,6 +1176,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       if (home || backing) reset()
       if (event.button !== 0 || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return
       const source = sourceOf(event.target)
+      carryNo++
       down = source && { x: event.clientX, y: event.clientY, source, column: columnOf(source), home: source.node?.getBoundingClientRect() ?? null, rows: inkOf(source.node.closest<HTMLElement>('[data-task-list]')),
         // Only a row carried in from a page's list: a pin or row carried within the sidebar stays the sidebar's own drag.
         sideLeft: !!source.node.closest('[data-pane]') && sidebarLeft(),
@@ -1059,6 +1195,9 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       // is on a place, and the Bin gave no sign it was near).
       if (!down.travelled) {
         openWell()
+        // Its picture for the paper it becomes near the Bin, taken while the row still stands whole in its list.
+        const row = welled ? rowOfSource(down.source) : null
+        if (row) askPaper(row)
         // Favorites says it takes it from the pick-up too, where its heading is there to say it: with no Favorites yet its
         // place opens a row of its own, which would move a sidebar's rows from under the hand, so that waits (`begin`).
         if (pinRefOf(down.source.carried, down.source.node) && !down.source.node.closest('[data-side-drop="pinned"]') && (!down.source.node.closest('aside') || document.querySelector('.mf-pin-head'))) document.documentElement.dataset.splitPin = ''
@@ -1361,6 +1500,9 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       window.removeEventListener('keydown', onKey, true)
       window.removeEventListener('dragstart', onDragStart, true)
       window.removeEventListener('blur', hide)
+      offFold()
+      offScale()
+      letGo()
       delete document.documentElement.dataset.splitDrag
       delete document.documentElement.dataset.splitRoom
       delete document.documentElement.dataset.splitPin
@@ -1397,9 +1539,9 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
             ))}
           </AnimatePresence>
           {/* Put away while the tab itself is in the hand, over its row (liftUp). */}
-          <motion.div className="absolute top-0 left-0" style={{ x: card.x, y: card.y, scale: cardScale, rotate: cardTilt, translateX: cardFrom, translateY: '-50%', maxWidth: strip ? strip.width - 16 : undefined, opacity: inRow ? 0 : cardFade }}
+          <motion.div className="absolute top-0 left-0" style={{ x: card.x, y: card.y, scale: cardScale, rotate: cardTilt, translateX: cardFrom, translateY: '-50%', maxWidth: strip ? strip.width - 16 : undefined, opacity: inRow ? 0 : cardSeen }}
             exit={{ opacity: 0, transition: { duration: 0.1, ease: [0.42, 0, 0.58, 1] as const } }}>
-            <CarriedCard attrs={{ 'data-split-card': '' }} words={said ?? null} tint="var(--tt-color-text-brown)" className={strip ? 'w-full max-w-full' : undefined} title={carried.title} icon={kind ? <kind.icon className="size-3.5 shrink-0" style={{ color: kind.tint }} /> : <Columns2 className="size-3.5 shrink-0 opacity-70" />} />
+            <CarriedCard attrs={{ 'data-split-card': '' }} row={rowFace} words={said ?? null} tint="var(--tt-color-text-brown)" className={strip ? 'w-full max-w-full' : undefined} title={carried.title} icon={kind ? <kind.icon className="size-3.5 shrink-0" style={{ color: kind.tint }} /> : <Columns2 className="size-3.5 shrink-0 opacity-70" />} />
           </motion.div>
         </motion.div>
       )}
@@ -1408,6 +1550,9 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
     document.body
   )
 }
+
+/** The well wholly open, its shadow clear of the clip. */
+const OPEN = 'inset(-24px -24px -24px -24px round 10px)'
 
 /** Where the Bin's well stands: its left edge, its width and its middle's height in the window, and how far in from its left the Bin's own icon is, which it grows out of. */
 type Well = { left: number; width: number; mid: number; from: number }
@@ -1419,8 +1564,11 @@ type Well = { left: number; width: number; mid: number; from: number }
  * the hand. Nothing is laid behind the icon: the well is the app's floating
  * card (popover paper, a hairline, the lifted shadow) with the dashed inner edge every place to let go has (ZoneBox,
  * carry.tsx DropWell). Its lid lifts with the hand's nearness, on a spring. With the hand on it its edge firms, its
- * icon and words take the Bin's red and it says what letting go does. Drawn over the carried card, so a tile let go on
- * it drops in behind its face. It takes no clicks: the carry reads its box (`wellBox`).
+ * icon and words take the Bin's red and it says what letting go does. Drawn under the carried card and its paper (the
+ * carry's layer is z 80, the well 79): drawn over them, the card tucked behind its lip was cut in half (the owner, 19 Dec).
+ * It grows out of the foot's own Bin button, its edge opening from that icon (a clip, never a fade of one row through
+ * another), while the foot fades under it; going, it closes back onto the icon before the foot comes back (main.css
+ * `data-bin-open`). It takes no clicks: the carry reads its box (`wellBox`).
  */
 function BinWell({ at, armed, lift, clap, dip }: { at: Well; armed: boolean; lift: MotionValue<number>; clap: MotionValue<number>; dip: MotionValue<number> }): React.JSX.Element {
   // Motion off, or the Mac's Reduce motion: it fades in and out where it stands, and nothing in it travels.
@@ -1429,12 +1577,14 @@ function BinWell({ at, armed, lift, clap, dip }: { at: Well; armed: boolean; lif
   const lid = useTransform(() => lift.get() + clap.get())
   const mouth = useTransform(lid, (t) => 1 + Math.max(0, Math.min(1, t)) * 0.15)
   const lean = useTransform(lift, (t) => 1 + t * 0.03)
+  // Shut: only the Bin's own icon of it shows, where the foot draws it (`from`); open: all of it, its shadow too.
+  const shut = `inset(0px ${Math.max(0, at.width - at.from - 14)}px 0px ${Math.max(0, at.from - 14)}px round 10px)`
   return (
-    <div data-bin-well="" data-armed={armed ? '' : undefined} aria-hidden className="pointer-events-none fixed z-[81] -translate-y-1/2" style={{ left: at.left, top: at.mid, width: at.width }}>
-      <motion.div style={{ transformOrigin: `${at.from}px 50%` }}
-        initial={{ opacity: 0, scale: plain ? 1 : 0.6 }} animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: plain ? 1 : 0.6, transition: { duration: 0.16, ease: EASE } }}
-        transition={{ opacity: { duration: 0.12, ease: EASE }, scale: SPRUNG }}>
+    <div data-bin-well="" data-armed={armed ? '' : undefined} aria-hidden className="pointer-events-none fixed z-[79] -translate-y-1/2" style={{ left: at.left, top: at.mid, width: at.width }}>
+      <motion.div
+        initial={plain ? { opacity: 0 } : { opacity: 0, clipPath: shut }} animate={plain ? { opacity: 1 } : { opacity: 1, clipPath: OPEN }}
+        exit={plain ? { opacity: 0, transition: { duration: 0.15, ease: EASE } } : { clipPath: shut, opacity: 0, transition: { clipPath: { duration: 0.15, ease: EASE }, opacity: { duration: 0.06, delay: 0.1, ease: 'linear' } } }}
+        transition={plain ? { duration: 0.15, ease: EASE } : { clipPath: { duration: 0.15, ease: EASE }, opacity: { duration: 0.05, ease: 'linear' } }}>
         <motion.div data-bin-face=""
           // The carried card's own paper (carry.tsx CARD), taller and rounder; its ink is quiet, and the Bin's red only with the hand on it.
           className="relative flex h-11 min-h-[44px] items-center gap-1.5 rounded-[16px] bg-popover pr-4 pl-3 font-medium text-control shadow-(--mf-shadow-lift) ring-1 ring-foreground/10 transition-colors duration-150"
