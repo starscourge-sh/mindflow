@@ -515,7 +515,8 @@ try {
   // person's own book (the owner's) may not, and the search then found nothing to wait for.
   {
     const shelf = await c.v('folders')
-    const history = shelf.find((one) => one.name === 'History' && !one.parent && one.side !== 'gems')?.id ?? await c.v('folders:make', 'History', null, 'writing')
+    const idOf = (made) => (typeof made === 'string' ? made : made.id)
+    const history = shelf.find((one) => one.name === 'History' && !one.parent && one.side !== 'gems')?.id ?? idOf(await c.v('folders:make', 'History', null, 'writing'))
     if (!(await c.v('folders')).some((one) => one.name === 'Renaissance' && one.parent === history)) await c.v('folders:make', 'Renaissance', history, 'writing')
   }
   await c.go('articles')
@@ -611,6 +612,11 @@ try {
   await h.locator('[data-folder-kinds] [role="tab"]', { hasText: /^Edited/ }).first().click().catch(() => {}); await wait(700)
   const gemThere = await reveal(`[data-page="articles"] button[data-row][data-id="${gem}"]`)
   if (await gemThere.count()) {
+    // In the middle of the list, never under its foot (the "Top" and "New" buttons stand there): on the owner's long
+    // Edited the press started on whatever stood over the row and nothing was carried (round 13).
+    await gemThere.first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => {}); await wait(400)
+    const under = await gemThere.first().evaluate((row) => { const r = row.getBoundingClientRect(); const at = document.elementFromPoint(r.x + 30, r.y + r.height / 2); return row.contains(at) ? 'the row' : `${at?.tagName} ${at?.textContent?.slice(0, 30)}` })
+    console.log('the gem\'s row under the press:', under)
     await drag(gemThere.first(), h.locator(`[data-side-folder="${thesis.id}"]`))
     check('a gem carried onto a Writing folder is refused in words, and stays in its Gems folder', await until(async () => /Writing folders hold notes/.test(await said())) && (await c.v('folders:of', 'nuggets'))[gem] === quotes?.id, `${await said()} | ${(await c.v('folders:of', 'nuggets'))[gem]}`)
   } else check('a gem carried onto a Writing folder is refused in words, and stays in its Gems folder', false, 'the gem is not in Writing\'s Edited')
@@ -695,7 +701,13 @@ try {
       }
       requestAnimationFrame(look)
     })
-    for (let i = 0; i < firstTabs; i++) await h.locator('[data-split-area] [data-pane]').first().locator('[data-tab-close]').first().click({ force: true }).catch(() => {})
+    // Each of the left pane's tabs closed as a person closes them, pointing at the tab first: its ✕ shows on the tab
+    // pointed at, and a forced press on a hidden ✕ closed one of the owner's three tabs and left two (round 13).
+    for (let i = 0; i < firstTabs + 2 && (await h.locator('[data-split-area] [data-pane]').count()) > 1; i++) {
+      const left = h.locator('[data-split-area] [data-pane]').first()
+      await left.locator('[data-tab]').first().hover().catch(() => {}); await wait(150)
+      await left.locator('[data-tab-close]').first().click({ force: true }).catch(() => {}); await wait(350)
+    }
     await until(() => h.evaluate(() => window.__fill.done))
     // Diagnostic, not a check (one-note, 18 Dec: the left pane stayed): the closes asked for, and each pane's tabs after them.
     console.log('split after the closes:', firstTabs, await h.evaluate(() => [...document.querySelectorAll('[data-split-area] [data-pane]')].map((pane) => `${pane.getAttribute('data-pane')}: ${[...pane.querySelectorAll('[data-tab]')].map((tab) => `${tab.getAttribute('data-tab')}${tab.querySelector('[data-tab-close]') ? ' ✕' : ''}`).join(', ')}`)))
@@ -936,6 +948,21 @@ try {
   // unfolded, and, in no folder, on screen in the Inbox's list beside it, however far down (the owner, 16 Dec: "how many
   // times do i have to complain abt notes opening but now revealing themselves in the sidebar"). Opened by name with ⌘K.
   {
+    // A book with no note in a folder inside a folder (the owner's: every folder at the top) has one made as a person
+    // would keep it: History › Renaissance › Florence, a note in each of the two inside, so the List has rows three down.
+    if (!(await c.v('folders')).some((one) => one.parent && !one.archived && one.notes > 0)) {
+      const idOf = (made) => (typeof made === 'string' ? made : made.id)
+      const shelf = await c.v('folders')
+      const history = shelf.find((one) => one.name === 'History' && !one.parent && one.side !== 'gems')?.id ?? idOf(await c.v('folders:make', 'History', null, 'writing'))
+      const renaissance = (await c.v('folders')).find((one) => one.name === 'Renaissance' && one.parent === history)?.id ?? idOf(await c.v('folders:make', 'Renaissance', history, 'writing'))
+      const florence = idOf(await c.v('folders:make', 'Florence', renaissance, 'writing'))
+      const doc = (text) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })
+      for (const [folder, text] of [[renaissance, 'Why the Medici paid for painters'], [florence, 'Brunelleschi and the dome nobody could build']]) {
+        const id = await c.v('article:new', folder)
+        await h.evaluate(([one, body]) => window.api.captures.save(one, { title: body.content[0].content[0].text, body }), [id, doc(text)])
+      }
+      await wait(600)
+    }
     const all = await c.v('folders')
     const deep = all.filter((one) => one.parent && !one.archived && one.notes > 0).map((one) => ({ ...one, up: all.find((up) => up.id === one.parent) })).sort((a, b) => (b.up?.parent ? 1 : 0) - (a.up?.parent ? 1 : 0))[0]
     const inDeep = deep && (await c.v('folders:items', deep.id)).find((one) => one.type === 'capture' && !one.archived)
