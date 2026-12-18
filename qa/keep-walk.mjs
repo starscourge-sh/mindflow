@@ -210,9 +210,27 @@ try {
     const tidyRow = (await h.locator('[role=dialog][aria-label=Search] [data-action-label]').allInnerTexts().catch(() => [])).find((one) => /^\s*Tidy\b.*captures/.test(one)) ?? ''
     await h.keyboard.press('Escape'); await wait(400)
     check('⌘K\'s tidy says which captures it walks (this week\'s), not one more "Tidy captures"', /week/i.test(tidyRow), tidyRow.replace(/\s+/g, ' '))
+    // "Decide what to keep" left ⌘K (the owner, 18 Dec: "yes cut", a second weekly pass beside Tidy): it is reached from the
+    // Inbox's “Go through…”, and ⌘K no longer offers it.
+    {
+      await h.keyboard.press('Meta+k'); await wait(600)
+      await h.keyboard.type('Decide what to keep', { delay: 20 }); await wait(900)
+      const offered = (await h.locator('[role=dialog][aria-label=Search] [data-action-label]').allInnerTexts().catch(() => [])).filter((one) => /Decide what to keep/.test(one))
+      await h.keyboard.press('Escape'); await wait(400)
+      check('⌘K no longer offers "Decide what to keep": it lives in the Inbox\'s “Go through…”', offered.length === 0, offered.join(' | '))
+    }
+    const goThrough = async () => {
+      if (!(await h.locator('button[aria-label="Go through…"]').first().isVisible().catch(() => false))) await cmdk('Inbox')
+      const button = h.locator('button[aria-label="Go through…"]').first()
+      if (!(await button.isVisible().catch(() => false))) return false
+      await button.click(); await wait(500)
+      const row = h.getByRole('menuitem', { name: /^Decide what to keep/ }).first()
+      if (!(await row.count())) { await h.keyboard.press('Escape'); return false }
+      await row.click(); await wait(1200); return true
+    }
     for (const [words, label, aria] of [['Tidy', /^Tidy\b.*captures/, 'Tidy'], ['Decide what to keep', 'Decide what to keep', 'Deciding']]) {
-      const found = await cmdk(words, label)
-      check(`⌘K has "${label}"`, found)
+      const found = aria === 'Tidy' ? await cmdk(words, label) : await goThrough()
+      check(aria === 'Tidy' ? `⌘K has "${label}"` : 'The Inbox\'s “Go through…” has "Decide what to keep"', found)
       if (!found) continue
       const up = await waitFor(async () => (await anyDialog()).includes(aria), 4000)
       if (!up) { check(`"${label}" opens its pass or says why not`, (await h.locator('[data-toast]').count()) > 0, await said()); continue }
@@ -901,15 +919,16 @@ try {
   // ---------- 16. "Open anything here" ----------
   await chapter('Open anything here', async () => {
     await side('Inbox')
-    const found = await cmdk('Open something here', 'Open something here')
-    check('⌘K has "Open something here"', found)
-    const up = await waitFor(async () => (await page()) === 'pick', 4000)
-    check('it opens "Open anything here" in the pane', up, await said())
-    // Asked for over a page, Esc goes back to it: the foot says so too, never "close the tab" under a lead saying "goes back".
-    const words = await h.locator('[data-pane-picker]').innerText().catch(() => '')
-    const tabName = await h.evaluate(() => [...document.querySelectorAll('[data-tab][data-tab-on]')].map((one) => one.getAttribute('data-drag-title') ?? '').join(' | '))
-    check('its tab is named as its page, "Open anything here", never "New tab"', /Open anything here/.test(tabName) && !/New tab/.test(tabName), tabName)
-    check('over a page, the lead and the foot both say Esc goes back', /esc\s+goes back/i.test(words) && /go back/i.test(words) && !/close the tab/i.test(words), words.replace(/\s+/g, ' ').slice(-160))
+    // ⌘K's "Open something here" is gone (the owner, 18 Dec: it opened a search for what to open, which is ⌘K itself);
+    // the page that asks what to open comes with a new pane, ⌘\\.
+    await h.keyboard.press('Meta+k'); await wait(600)
+    await h.keyboard.type('Open something here', { delay: 20 }); await wait(900)
+    const offered = (await h.locator('[role=dialog][aria-label=Search] [data-action-label]').allInnerTexts().catch(() => [])).filter((one) => /Open something here/.test(one))
+    await h.keyboard.press('Escape'); await wait(400)
+    check('⌘K no longer offers "Open something here"', offered.length === 0, offered.join(' | '))
+    await h.keyboard.press('Meta+Backslash'); await wait(900)
+    const up = await waitFor(async () => !!(await h.locator('[data-pane-picker]').count()), 4000)
+    check('⌘\\ opens a pane that asks what to open', up, await said())
     await h.keyboard.type('Gems', { delay: 30 }); await wait(900)
     await h.keyboard.press('Enter'); await wait(1400)
     check('typing a place and ↵ opens it in the pane', (await page()) === 'nuggets', await said())

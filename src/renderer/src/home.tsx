@@ -100,6 +100,7 @@ import { useReadsIn } from './lib/reads-in'
 import { call, unloaded, unread, useAppearance, useLive, haligtree, type Item, type Pin, type Settings, type Task } from './lib/haligtree'
 import { Button } from '@/components/ui/button'
 import { allRecorded, recordAll } from './lib/recordings'
+import { IMPORT_WORDS, ImportSheet } from '@/components/haligtree/welcome-import'
 import { Act, MoreBelow, Tip, showTopTitle, useTopTitle, Pressed, useEscapeLeavesEditor } from '@/components/haligtree/ui'
 import { recordAsCapture } from '@/components/haligtree/voice-note'
 import { MEETING_WORDS, recordMeeting } from '@/lib/meeting'
@@ -117,7 +118,7 @@ import { UnusedFiles } from '@/components/haligtree/unused-files'
 import { Tour } from '@/components/haligtree/tour'
 import { SandboxHost, SandboxPill } from '@/components/haligtree/sandbox'
 import { SANDBOX, enterSandbox, leaveSandbox, resetSandbox } from '@/lib/sandbox'
-import { askBook, deletedNote, switchBook, useShelf, type Book } from '@/lib/books'
+import { deletedNote, switchBook, useShelf, type Book } from '@/lib/books'
 import { nameNewDeck, useMadeDecks } from './components/haligtree/decks'
 import { NAMING_MENU } from '@/components/haligtree/name-in-place'
 import { BookMark, BookName, BookShelf, NewBookRow, askNewBook, bookMenu, colourChoices, colourHeading, colourSwatches } from '@/components/haligtree/books'
@@ -1487,6 +1488,8 @@ export function Home(): React.JSX.Element {
   // Journal's Week, Month and Year fold as Writing's folders do, open to start.
   const [tasksOpen, setTasksOpen] = useFold('sidebar:tasks')
   const [customizing, setCustomizing] = useState(false)
+  // ⌘K's “Import…” (here or from quick capture): the welcome's own sheet, asking what you are bringing in first.
+  const [importing, setImporting] = useState(false)
   // Your books, for the menu under the book's name and for ⌘K, kept current as one is made, renamed, coloured or
   // deleted in any window: the open one first, then the others by when each was last opened (main keeps that order).
   const shelfNow = useShelf()
@@ -1702,9 +1705,7 @@ export function Home(): React.JSX.Element {
   const practiceActions = usePracticeActions()
   // The tags whose cards ⌘K offers to study.
   const cardTags = useLive(haligtree.cardTags, null as string[] | null, [], ['item'])
-  // Every deck of yours (a tag that holds cards, or one made by hand): ⌘K makes a card in any of them.
   const madeDecks = useMadeDecks()
-  const deckTags = [...new Set([...(cardTags ?? []), ...madeDecks])]
   // Seen in screen recordings or not: all at once here, each kind of window on its own in Settings.
   const recordable = allRecorded(settings?.inRecordings)
   const [typewriter, setTypewriter] = useStoredFlag('typewriter')
@@ -2192,6 +2193,8 @@ export function Home(): React.JSX.Element {
   useEffect(() => window.api.onSentTo((type, id, heading) => {
     // The shortcuts list asked for from quick capture, opened here (shortcut-sheet.tsx).
     if (type === 'shortcuts') window.dispatchEvent(new CustomEvent('haligtree:shortcuts', { detail: id }))
+    // “Import…” from quick capture's ⌘K: the sheet that asks what you are bringing in, here, where there is room for it.
+    else if (type === 'import') setImporting(true)
     // ⌘K (or ⌘P) from quick capture, opened here (App.tsx); ⌃⌥⌘S from anywhere, on “Start focus”'s lengths (main's askFocus).
     else if (type === 'search') setSearching(id === 'notes' || id === 'focus' ? id : 'all')
     // The passes lay themselves over whatever is open, rather than being a place.
@@ -2734,6 +2737,7 @@ export function Home(): React.JSX.Element {
       <ReadSheet />
       <SandboxHost />
       <WrapSheet />
+      {importing && <ImportSheet start={null} onClose={() => setImporting(false)} />}
       {/* A digest just out lands in the sidebar's corner, where achievements land, while Home (which has it as its hero) is not on show. */}
       <WrapCorner hidden={split.panes.some((pane) => onShow(pane).id === 'home')} />
       <AnimatePresence>
@@ -2770,46 +2774,12 @@ export function Home(): React.JSX.Element {
             ...(recordingsWithoutWords() ? [{ label: 'Transcribe the voice notes', hint: 'Their words under each, on this Mac', words: 'dictation speech to text', cue: null, run: transcribePage }] : []),
             { label: 'New question', hint: 'Something you want to find out, kept in Questions until it is answered', first: true, cue: null, run: () => void startQuestion(open) },
             { label: 'New goal', hint: 'Name it, give it a date if you like, then log each step', first: true, cue: null, run: () => void startGoal(open) },
-            // One action for every open goal's beacon, then a short list: each goal, and the two settings it is not on.
-            ...(goals.some((one) => !one.archivedAt && !one.closedAt) ? [{
-              label: 'Goal on screen…', hint: 'How often a goal’s card shows on your screen: always, now and then, or never', cue: null, run: () => {},
-              choices: () => goals.filter((one) => !one.archivedAt && !one.closedAt).flatMap((goal) => {
-                const now = goal.beacon ?? settings?.goalBeacon ?? 'sometimes'
-                const said = (mode: string): string => (mode === 'always' ? 'always on screen' : mode === 'sometimes' ? 'on screen now and then' : 'off screen')
-                return (['always', 'sometimes', 'off'] as const).filter((mode) => mode !== now).map((mode) => ({
-                  label: `${said(mode).charAt(0).toUpperCase()}${said(mode).slice(1)}: ${goal.title}`, note: `now ${said(now)}`,
-                  run: () => void haligtree.setBeacon(goal.id, mode).then(() => {
-                    chime(mode === 'off' ? 'unstick' : 'stick')
-                    toast(mode === 'always' ? 'On screen, on every Space' : mode === 'sometimes' ? 'On screen now and then: it comes out a few times a day' : 'Off screen: the menu bar and Home still show it', () => void haligtree.setBeacon(goal.id, goal.beacon))
-                  })
-                }))
-              })
-            }] : []),
-            // What Home shows of your goals: none, the nearest few, or only the ones you choose. Settings has the same, and their order.
-            ...(goals.some((one) => !one.archivedAt && !one.closedAt) ? [{
-              label: 'Goals on Home…', hint: 'None, the nearest, or only the ones you choose', words: 'strip top show hide nearest closest chosen pick', cue: null, run: () => {},
-              choices: () => {
-                const was = { goalsOnHome: settings?.goalsOnHome ?? 'off' } as const
-                const keep = (next: { goalsOnHome: 'off' | 'nearest' | 'chosen' }, said: string) => (): void => void haligtree.setSettings(next).then(() => {
-                  chime(next.goalsOnHome === 'off' ? 'unstick' : 'stick')
-                  toast(said, () => void haligtree.setSettings(was))
-                })
-                const here = (mode: string): boolean => was.goalsOnHome === mode
-                return [
-                  !here('off') && { label: 'No goals on Home', note: 'the strip goes', run: keep({ goalsOnHome: 'off' }, 'No goals on Home now') },
-                  !here('nearest') && { label: 'The nearest goals', note: 'by their day, soonest first', run: keep({ goalsOnHome: 'nearest' }, 'Home shows your nearest goals') },
-                  !here('chosen') && { label: 'Only the goals I choose', note: 'in the order you put them', run: keep({ goalsOnHome: 'chosen' }, 'Home shows the goals you choose: right-click a goal and choose “Show on Home”') }
-                ].filter((one): one is { label: string; note: string; run: () => void } => !!one)
-              }
-            }] : []),
             ...(picked.ids.length > 1 ? [{ label: 'Make one task', hint: `From the ${num(picked.ids.length)} selected captures`, first: true, cue: null, run: () => window.dispatchEvent(new CustomEvent('haligtree:one-task')) }] : []),
             { label: 'Stick Today on the desktop', hint: 'Today’s tasks on a sticky note, over every window', cue: null, run: () => stickOnDesktop('today', 'today') },
-            { label: 'Stick all goals', hint: 'On the desktop, each goal in its own colour, with a legend', words: 'desktop sticky stickies one', cue: null, run: () => stickOnDesktop('goals', 'all') },
             { label: 'Tidy this week’s captures', hint: 'Each capture from the last seven days not tidied yet; the Inbox’s “Today’s tidy” is a few older ones', words: 'tidy captures', run: () => openPass('tidy') },
-            { label: 'Decide what to keep', hint: 'Once a week, look over what waited', run: () => openPass('decide') },
-            { label: 'Import Obsidian or Notion…', hint: 'A vault or a Notion export', words: 'markdown vault bring in', cue: null, run: () => void window.api.importFrom('vault') },
-            { label: 'Import from Apple Notes…', hint: 'Folder by folder, into Writing, to sort', cue: null, run: () => void window.api.importFrom('apple-notes') },
-            { label: 'Import highlights and files…', hint: 'Readwise, Kindle, Markdown, bookmarks, Anki decks (.apkg, .colpkg) or CSV', words: 'import anki flashcards cards apkg kindle', cue: null, run: () => void window.api.importFrom('files') },
+            // Every importer behind one row (the owner, 18 Dec: "ok fold"): the sheet asks what you are bringing in, and each
+            // of its choices runs what its own row once did. The words find it by any of their names.
+            { label: 'Import…', hint: 'Obsidian, Notion, Apple Notes, highlights and files, or an Anki deck', words: IMPORT_WORDS, cue: null, run: () => setImporting(true) },
             // Your other books as this list's own second step, the one you were in last first: ↵ flips between the two. Not offered with no other book to go to.
             ...(otherBooks.length ? [{
               label: 'Switch book…', hint: 'Another book of yours: the one you were in last comes first', words: 'open change go to other book vault workspace space', cue: null, run: () => {},
@@ -2818,15 +2788,13 @@ export function Home(): React.JSX.Element {
             ...(SANDBOX ? [] : [
               { label: 'New book…', hint: 'An empty one, apart from this', cue: null, run: () => void askNewBook() },
               // The sandbox is someone else's book: its colour is not offered there.
-              ...(openBook ? [{ label: 'Book colour…', hint: `The colour ${openBook.name} wears on its sidebar and in the accent’s place, to tell your books apart at a glance`, words: 'color accent tint hue space theme', cue: null, run: () => {}, choices: () => colourChoices(openBook) }] : []),
-              { label: 'Import into another book…', hint: 'Bring notes into one of your other books, not this one', cue: null, run: () => askBook('import') }
+              ...(openBook ? [{ label: 'Book colour…', hint: `The colour ${openBook.name} wears on its sidebar and in the accent’s place, to tell your books apart at a glance`, words: 'color accent tint hue space theme', cue: null, run: () => {}, choices: () => colourChoices(openBook) }] : [])
             ]),
             // In the sandbox, restoring reads as a risk to your notes: it is not offered there.
             ...(SANDBOX ? [
               { label: 'Back to my notes', hint: 'Leave the sandbox', cue: null, run: () => void leaveSandbox() },
               { label: 'Reset the sandbox', hint: 'Their book back to how it began', cue: null, run: () => void resetSandbox() }
             ] : [
-              { label: 'Restore from a backup…', hint: 'Pick a backup file: your book goes back to how it was then', cue: null, run: () => void window.api.restoreBackup() },
               { label: 'Open the sandbox', hint: "A peek into someone else's book, with examples", cue: null, run: () => void enterSandbox() }
             ]),
             { label: `What can ${APP_NAME} do?`, hint: 'Every power, with a way to try it', cue: null, run: () => setView({ id: 'powers' }) },
@@ -2851,7 +2819,6 @@ export function Home(): React.JSX.Element {
             { label: fill ? 'Back to compact' : 'Fill the screen', hint: fill ? 'The window back to the size it was' : 'The window as big as the screen, without going full screen', keys: '⌃⇧F', cue: null, run: () => (setFill(!fill), (fill ? quietly(() => setFill(fill)) : toast('Filling the screen. ⌃⇧F goes back', () => setFill(fill)))) },
             { label: 'Split the page', hint: 'This page again beside it', keys: '⌘\\', cue: null, run: () => splitRight() },
             { label: 'Open in a split to the right', hint: 'A new side, searching for what to open', keys: '⌥⌘\\', cue: null, run: () => splitRight(true) },
-            { label: 'Open something here', hint: 'Search for a page or note to open in this tab', cue: null, run: () => setView({ id: 'pick' }) },
             { label: 'New tab', hint: 'On the Journal, in this split', keys: '⌘T', cue: null, run: () => openTab(LANDING, frontRef.current, true) },
             { label: 'Close this tab', hint: 'The page in front; ⇧⌘T brings it back', keys: '⌃W', cue: null, run: () => closeTabIn() },
             { label: 'Reopen what you closed', hint: 'The last tab closed, or the last note left', keys: '⇧⌘T', cue: null, run: reopen },
@@ -2887,8 +2854,6 @@ export function Home(): React.JSX.Element {
             } },
             { label: recordable ? 'Hide from recordings' : 'Show in recordings', hint: `${APP_NAME} in screen recordings and shares`, cue: recordable ? 'off' : 'on', icon: recordable ? CameraOffIcon : CameraIcon, run: () => recordAll(!recordable, settings?.inRecordings) },
             // Not in safe mode: the notes it would bring are meant to be put away then.
-            // The starter lists, found by name too ("Start a list: Overheard"), not only from Gems' right-click.
-            ...STARTER_LISTS.map(([icon, name]) => ({ label: `Start a list: ${name}`, hint: `${icon} A folder for what you keep`, cue: null, run: () => void startList(icon, name).then((folder) => setView({ id: 'folders', folder: folder })) })),
             // Writing's folders: the open note kept in one, or a new one.
             // The page open in the reader: its link, as the reader's own link button and ⇧⌘C copy it (web-reader.tsx copyLink).
             ...(view.id === 'web' && view.focus ? [{ label: 'Copy link', hint: `The link to ${URL.parse(view.focus)?.hostname.replace(/^www\./, '') || 'this page'}, to paste anywhere`, words: 'url address share reader web page', keys: '⇧⌘C', first: true, cue: null, run: () => {
@@ -2935,13 +2900,10 @@ export function Home(): React.JSX.Element {
             } },
             ...abandonAction,
             ...practiceActions,
-            { label: 'Study stats', hint: 'Reviews a day, how often you remember, what falls due: on the Stats page', cue: null, run: () => setView({ id: 'stats' }) },
             { label: 'Decks', hint: 'Your decks, and shared Anki decks on their own shelf', cue: null, run: () => setView({ id: 'review', focus: ':decks' }) },
             { label: 'New deck', hint: 'A deck is a tag your cards share: name it, then make a card or add many at once', words: 'flashcard flashcards anki', cue: null, run: () => (setView({ id: 'review', focus: ':decks' }), nameNewDeck()) },
-            ...deckTags.map((tag) => ({ label: `New card in #${tag}`, hint: 'Type the question and its answer, in Review', cue: null, run: () => setView({ id: 'review', focus: `:new:${tag}` }) })),
             { label: 'Add many cards at once', hint: 'Paste a list or a spreadsheet, one card a line: front | back', words: 'paste cards flashcard flashcards anki', cue: null, run: () => setView({ id: 'review', focus: ':paste' }) },
             { label: 'Study now', hint: 'The cards due today, in Review', cue: null, run: () => setView({ id: 'review', focus: ':today' }) },
-            { label: 'Import an Anki deck or CSV…', hint: 'An .apkg, .colpkg or a spreadsheet of cards', words: 'import anki flashcards apkg', cue: null, run: () => void window.api.importFrom('files') },
             { label: 'Liked', hint: 'Every post you hearted, newest first, week by week', cue: null, run: () => (setView({ id: 'feed', focus: ':liked' }), showLiked()) },
             { label: 'Browse all cards', hint: 'Search, sort, pause and tag them, in Review', cue: null, run: () => setView({ id: 'review', focus: ':cards' }) },
             // Study one tag's cards, scheduled as in any review.
@@ -2954,15 +2916,11 @@ export function Home(): React.JSX.Element {
             { label: 'Keyboard shortcuts', hint: 'Every key, by what it does', keys: '?', cue: null, run: () => window.dispatchEvent(new CustomEvent('haligtree:shortcuts')) },
             { label: 'Clear unused pictures…', hint: 'Pictures no note shows any more: see them, keep any, the rest go to the Mac’s Bin', cue: null, run: () => window.dispatchEvent(new CustomEvent('haligtree:unused')) },
             ...themeActions((text, undo) => toast(text, undo)),
-            { label: settings?.blur === false ? 'Blur private notes' : 'Show private notes plainly', hint: settings?.blur === false ? 'Private notes blurred until you point at them' : 'Private notes shown plainly', cue: null, run: blurring },
             { label: 'Settings', hint: 'Look, sounds, keys, backups and your book', keys: '⌘,', run: () => setView({ id: 'settings' }) },
             // For anyone who finds it all too small: said the way they would ask, with the keys that do it.
             { label: 'Make everything bigger', hint: 'Text and controls, in every window', keys: '⌘+', cue: null, run: () => void window.dispatchEvent(new CustomEvent('haligtree:app-size', { detail: 1 })) },
             { label: 'Make everything smaller', hint: 'Text and controls, in every window', keys: '⌘−', cue: null, run: () => void window.dispatchEvent(new CustomEvent('haligtree:app-size', { detail: -1 })) },
-            { label: 'Your reader card', hint: 'Your book on a card, in Settings', cue: null, run: () => setView({ id: 'settings', focus: 'reader-card', nonce: Date.now() }) },
             // The same chooser as Settings' "Selection bar", brought into view: which buttons show over selected words, and their order.
-            { label: 'Customize selection bar…', hint: 'Choose which buttons show over words you select, in Settings', words: 'customise toolbar buttons hide show order bubble menu', cue: null, run: () => setView({ id: 'settings', focus: 'selection-bar', nonce: Date.now() }) },
-            { label: 'Start fresh…', hint: 'Archive almost everything at once, then bring back only what you choose from Archive', cue: null, run: () => setView({ id: 'settings', focus: 'start-fresh', nonce: Date.now() }) },
             // The wrench on a sidebar heading shows only on pointing: found here too.
             { label: 'Customize the sidebar…', hint: 'Choose and order the pages it shows', cue: null, run: () => setCustomizing(true) },
             { label: recent ? 'Hide Newest' : 'Show Newest', hint: recent ? 'The list of what you made lately goes away' : 'Newest: everything made lately, beside the page', keys: '⇧⌘Y', cue: null, run: toggleRecent },

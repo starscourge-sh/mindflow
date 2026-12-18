@@ -1076,17 +1076,20 @@ async function partHome() {
     const quote = h.locator('[data-feed-quote]').nth(1)
     if (!(await quote.count())) return ['no quote in the Feed']
     await quote.scrollIntoViewIfNeeded()
-    const top = () => h.evaluate(() => { const page = document.querySelector('[data-page="feed"]'); let one = page?.querySelector('[data-feed]'); while (one && !(one.scrollHeight > one.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(one).overflowY))) one = one.parentElement; return Math.round(one?.scrollTop ?? -1) })
-    // Where the Feed stands once its scroll has come to rest: read at a fixed 400 ms after the scroll, a glide or a row
-    // still settling could leave it short of where the page stood when the quote was pressed (18 Dec: back at 1,294px,
-    // read at 1,339px). At most 3 s.
+    // Where a person sees the quote's post: its top under the Feed's top edge, found again by its id. Not the list's
+    // scrollTop: the line that explains a post's buttons shows on the Feed's first visit only (feed-view.tsx, explain),
+    // so back on the Feed the list above the quote was 45px shorter and its scrollTop 45px less, the quote where it was
+    // (18 Dec: "back at 1,294px, it was at 1,339px", same 45px both rounds).
+    const id = await quote.evaluate((el) => el.closest('[data-feed-id]')?.getAttribute('data-feed-id') ?? '')
+    const top = () => h.evaluate((id) => { const page = document.querySelector('[data-page="feed"]'); let one = page?.querySelector('[data-feed]'); while (one && !(one.scrollHeight > one.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(one).overflowY))) one = one.parentElement; const post = page?.querySelector(`[data-feed-id="${CSS.escape(id)}"]`); return one && post ? Math.round(post.getBoundingClientRect().top - one.getBoundingClientRect().top) : -9999 }, id)
+    // Where it stands once the scroll has come to rest, at most 3 s.
     let t0 = await top()
     for (let i = 0, last = null; i < 30 && t0 !== last; i++) { last = t0; await wait(100); t0 = await top() }
     await quote.click({ position: { x: 40, y: 16 } }); await wait(1200)
     const left = !(await onPage('feed'))
     await h.keyboard.press('Meta+BracketLeft'); await waitFor(() => onPage('feed'), 5000); await wait(500)
     const t1 = await top(); await wait(2000); const t2 = await top()
-    return [!left && 'pressing the quote did not open it', Math.abs(t1 - t0) > 4 && `back on the Feed at ${t1}px, it was at ${t0}px`, Math.abs(t2 - t1) > 4 && `two seconds later it moved from ${t1} to ${t2}px`]
+    return [!left && 'pressing the quote did not open it', Math.abs(t1 - t0) > 4 && `back on the Feed the quote's post stands ${t1}px under the top, it stood ${t0}px`, Math.abs(t2 - t1) > 4 && `two seconds later it moved from ${t1} to ${t2}px`]
   }, { scope: FEED })
 }
 
@@ -1315,11 +1318,20 @@ async function partCapture() {
   })
 
   await boxStep('8. ⌘↵ sends it: kept in the Inbox with its words, and the box comes up fresh next time, no draft offered on Home', async () => {
-    // The caret at the end of the words, as a person finishing a note leaves it: a click on the box's middle can land on
-    // the picture pasted in step 7 (its top edge stands at the box's middle in the step's picture), and the send was
-    // never seen (18 Dec).
-    await box.click(ED); await box.keyboard.press('Meta+ArrowDown'); await box.keyboard.press('Meta+Enter')
+    // ⌘↵ straight after the paste, the caret where the paste left it, as a person sends a note with a picture. Never a
+    // click on the box's middle first: there it can land on the picture (its top edge stands at the box's middle) and pick
+    // it. With that click, and ⌘↓ after it, the send was not seen twice on 18 Dec; why was never read.
+    // What the box held as the keys went, so a send not seen says why: what was picked, what had the keys, any layer.
+    const before = await box.evaluate((ED) => {
+      const ed = document.querySelector(ED)?.editor
+      const shown = (one) => one.checkVisibility() && one.getBoundingClientRect().width > 0
+      const layers = [...document.querySelectorAll('[role=menu], [role=dialog], [role=alertdialog], .tiptap-suggestion-popup, [role=listbox], [cmdk-root]')].filter(shown).map((one) => one.getAttribute('role') || one.className.split(' ')[0])
+      return `picked: ${ed?.state.selection.toJSON().type ?? 'none'}; keys on: ${document.activeElement?.closest('.ProseMirror') ? 'the words' : (document.activeElement?.getAttribute('aria-label') || document.activeElement?.tagName)}; layers: ${layers.join(', ') || 'none'}`
+    }, ED).catch(() => 'the box could not be read')
+    await box.keyboard.press('Meta+Enter')
     const kept = await waitFor(() => h.evaluate(() => window.api.captures.list().then((all) => all.some((one) => JSON.stringify(one.body ?? '').includes('Break the box words') || String(one.label ?? '').includes('Break the box words')))), 8000)
+    // What the box said if it kept nothing (a notice such as “Not saved: …” brings the box back with the words).
+    const said = kept ? '' : await box.evaluate(() => [...document.querySelectorAll('[role=status], [data-sonner-toast]')].map((one) => one.textContent?.trim()).filter(Boolean).join(' | ')).catch(() => '')
     await wait(800)
     await up()
     const fresh = !(await boxText()).trim()
@@ -1329,7 +1341,7 @@ async function partCapture() {
     await wait(1200)
     const offered = await count('[data-resume="draft"]')
     await shot('after-send')
-    return [!kept && 'nothing with the words reached the Inbox', !fresh && `the box came up holding “${(await boxText()).slice(0, 60)}”`, offered && 'Home offers the sent words back as a draft']
+    return [!kept && `nothing with the words reached the Inbox (as ⌘↵ went, ${before}; the box said: ${said || 'nothing'})`,!fresh && `the box came up holding “${(await boxText()).slice(0, 60)}”`, offered && 'Home offers the sent words back as a draft']
   })
 }
 

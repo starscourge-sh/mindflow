@@ -64,6 +64,21 @@ try {
   }))
   const inside = rowMarks.filter((one) => /[\p{L}\p{N}]$/u.test(one.before))
   check('"s" typed marks the rows\' lines only where a word starts', rowMarks.length > 0 && inside.length === 0, JSON.stringify({ marks: rowMarks.length, inside: inside.slice(0, 4) }))
+  // Every importer behind one row (the owner, 18 Dec: "ok fold"): a power user types what they bring, "anki", and finds
+  // one “Import…” row, never the old “Import an Anki deck or CSV…”; ↵ on it asks what you are bringing in, all four.
+  await h.locator('[role=dialog][aria-label=Search] input').first().fill(''); await h.keyboard.type('anki', { delay: 15 }); await wait(800)
+  const ankiRows = await h.evaluate(() => [...document.querySelectorAll('[data-action-label]')].map((one) => one.textContent))
+  check('"anki" offers one “Import…” row and no “Import an Anki deck” row', ankiRows.filter((one) => one === 'Import…').length === 1 && !ankiRows.some((one) => /^Import an Anki deck/.test(one ?? '')), JSON.stringify(ankiRows))
+  let litImport = false
+  for (let i = 0; i < 20 && !litImport; i++) {
+    litImport = (await h.evaluate(() => document.querySelector('[data-search-at] [data-action-label]')?.textContent ?? null)) === 'Import…'
+    if (!litImport) { await h.keyboard.press('ArrowDown'); await wait(80) }
+  }
+  if (litImport) { await h.keyboard.press('Enter'); await wait(900) }
+  const choices = await h.evaluate(() => [...document.querySelectorAll('[role=dialog][aria-label="Bring your notes"] [role=tab]')].map((one) => one.textContent?.trim()))
+  if (shots) await c.both(`${shots}/cmdk-import-sheet`)
+  check('↵ on “Import…” asks what you are bringing in: Obsidian or Notion, Apple Notes, an Anki deck, other files', litImport && ['Apple Notes', 'Obsidian', 'Notion', 'Anki', 'Other files'].every((one) => choices.includes(one)), JSON.stringify({ litImport, choices }))
+  if (choices.length) { await h.keyboard.press('Escape'); await wait(400) }
   const all = [...seen.values()]
   console.log(`  ${all.length} actions walked`)
   const bare = all.filter((one) => !one.said.trim())

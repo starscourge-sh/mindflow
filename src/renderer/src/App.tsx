@@ -39,6 +39,7 @@ import { ReviewView } from './components/haligtree/review-view'
 import { SessionFooter } from './components/haligtree/session-footer'
 import { afterPaint, shownName, unloaded, useAppearance, useInboxDays, useLive, warmLive } from './lib/haligtree'
 import { allRecorded, moveOldRecordable, recordAll } from './lib/recordings'
+import { IMPORT_WORDS } from '@/components/haligtree/welcome-import'
 import { BackToTop, Empty, Island, Kbd, Remembered, Strip, StripSlot, typing, useListKeys, useReadKey, useSmooth, startAt, quietly } from './components/haligtree/ui'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './components/ui/tooltip'
 import { cn } from '@/lib/cn'
@@ -2396,9 +2397,7 @@ export default function App(): React.JSX.Element {
             } }))),
             ...(picked.ids.length > 1 ? [{ label: 'Make one task', hint: `From the ${num(picked.ids.length)} selected captures`, first: true, cue: null, run: () => window.dispatchEvent(new CustomEvent('haligtree:one-task')) }] : []),
             { label: 'Stick Today on the desktop', hint: 'Today’s tasks on a sticky note, over every window', cue: null, run: () => stickOnDesktop('today', 'today') },
-            { label: 'Stick all goals', hint: 'On the desktop, each goal in its own colour, with a legend', words: 'desktop sticky stickies one', cue: null, run: () => stickOnDesktop('goals', 'all') },
             { label: 'Tidy this week’s captures', hint: 'Each capture from the last seven days not tidied yet; the Inbox’s “Today’s tidy” is a few older ones', words: 'tidy captures', run: () => openPass('tidy') },
-            { label: 'Decide what to keep', hint: 'Once a week, look over what waited', run: () => openPass('decide') },
             { label: 'Read the Inbox', hint: 'From the top, one at a time', run: () => setReadList({ items: captures.filter((one) => one.status === 'open' && !one.archivedAt).map((one) => ({ type: 'capture', id: one.id })), start: 0 }) },
             // What acts on the box's own note is offered only while that note is on screen: with a task, goal or gem open
             // here in its place, Copy, Lock, Private, the outline and the count acted on the draft hidden behind it.
@@ -2452,14 +2451,9 @@ export default function App(): React.JSX.Element {
             ...abandonAction,
             ...practiceActions,
             { label: 'Keyboard shortcuts', hint: 'Every key, by what it does', keys: '?', run: () => window.dispatchEvent(new CustomEvent('haligtree:shortcuts')) },
-            { label: 'Import Obsidian or Notion…', hint: 'A vault or a Notion export', cue: null, run: () => void window.api.importFrom('vault') },
-            { label: 'Import from Apple Notes…', hint: 'Folder by folder, into Writing, to sort', cue: null, run: () => void window.api.importFrom('apple-notes') },
-            { label: 'Import highlights and files…', hint: 'Readwise, Kindle, Markdown, bookmarks, Anki decks (.apkg, .colpkg) or CSV', cue: null, run: () => void window.api.importFrom('files') },
+            // One row for every importer, as the main window's ⌘K has it: the sheet asking what you are bringing in opens there.
+            { label: 'Import…', hint: 'Obsidian, Notion, Apple Notes, highlights and files, or an Anki deck', words: IMPORT_WORDS, cue: null, run: () => window.api.openInHome('import', '') },
             ...themeActions((text, undo) => toast(text, undo)),
-            { label: appSettings?.blur === false ? 'Blur private notes' : 'Show private notes plainly', hint: appSettings?.blur === false ? 'Private notes blurred until you point at them' : 'Private notes shown plainly', cue: appSettings?.blur === false ? 'on' : 'off', run: () => {
-              const on = appSettings?.blur === false
-              sayNow(haligtree.setSettings({ blur: on }), on ? 'Private notes blurred' : 'Private notes shown plainly', () => void haligtree.setSettings({ blur: !on }))
-            } },
             { label: 'Settings', hint: 'Look, sounds, keys, backups and your book', keys: '⌘,', run: () => window.api.openInHome('view', 'settings') },
             // The recap opens in the main window, over Stats.
             // The month's story, as Home's ⌘K has it: the month before until the 7th.
@@ -3064,6 +3058,14 @@ function useEscapeToHide(fold: { current: () => boolean }): void {
       window.removeEventListener('keydown', before, true)
       window.removeEventListener('keydown', onKey)
     }
+  }, [])
+  // ⌘W (File › Close) puts the box away as Esc does, its words kept for next time. Left to the preload's
+  // window.close(), it did nothing at all: quick capture's window is made unclosable (main's `closable: false`), so
+  // ⌘W in the box was a dead key (break-pages, 18 Dec).
+  useEffect(() => {
+    const shut = (event: Event): void => (event.preventDefault(), putWindowAway())
+    window.addEventListener('haligtree:close-front', shut)
+    return () => window.removeEventListener('haligtree:close-front', shut)
   }, [])
 }
 
