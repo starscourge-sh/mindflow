@@ -1,0 +1,24 @@
+diff --git a/node_modules/@tiptap/extension-drag-handle/dist/index.js b/node_modules/@tiptap/extension-drag-handle/dist/index.js
+index 48ce5ba..45c1e2d 100644
+--- a/node_modules/@tiptap/extension-drag-handle/dist/index.js
++++ b/node_modules/@tiptap/extension-drag-handle/dist/index.js
+@@ -206,7 +206,18 @@ function findBestDragTarget(view, coords, options) {
+ 	});
+ 	if (!posInfo) return null;
+ 	const { doc } = view.state;
+-	const $pos = doc.resolve(posInfo.pos);
++	let $pos = doc.resolve(posInfo.pos);
++	// Haligtree: a pointer between two blocks (a list's items, a line's top pixels) resolves to the gap between them,
++	// where no block is found and the grip stayed by the block before. Go into the nearer of the two by height.
++	for (let step = 0; step < 8 && !$pos.parent.isTextblock; step++) {
++		const after = $pos.nodeAfter, before = $pos.nodeBefore;
++		if (after && after.isAtom) break;
++		const box = (node, at) => node && node.isBlock && !node.isAtom ? view.nodeDOM(at)?.getBoundingClientRect?.() ?? null : null;
++		const a = box(after, $pos.pos), b = box(before, $pos.pos - (before ? before.nodeSize : 0));
++		const far = (r) => !r ? Infinity : coords.y < r.top ? r.top - coords.y : coords.y > r.bottom ? coords.y - r.bottom : 0;
++		if (!a && !b) break;
++		$pos = doc.resolve(far(a) <= far(b) ? $pos.pos + 1 : $pos.pos - 1);
++	}
+ 	const rules = [];
+ 	if (options.defaultRules) rules.push(...defaultRules);
+ 	rules.push(...options.rules);
