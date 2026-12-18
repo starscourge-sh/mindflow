@@ -1125,7 +1125,8 @@ try {
     // Read and closed, it stays on Home among what you opened lately, said as kept with its own small ticket and what
     // closes next (the 18 Dec board, "Week 51 is kept"). The sandbox's day is a Sunday on 20 December: the week's and the
     // year's are out, the month's not yet.
-    if (period !== 'month') {
+    // Only where the digest was opened from Home (the narrow run opens it from the Journal and comes back there).
+    if (period !== 'month' && WIDTH === 1300) {
       const tile = await h.evaluate((period) => {
         const one = document.querySelector(`[data-wrap-tile^="${period}:"]`)
         const chip = one?.querySelector('[data-ticket-chip]')
