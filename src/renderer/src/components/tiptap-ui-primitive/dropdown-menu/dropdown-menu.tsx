@@ -6,13 +6,17 @@ import { openChime } from "@/lib/sound"
 import { notTheOpeningRelease, onlyRealMoves } from "@/lib/real-move"
 import { quietClose } from "@/lib/quiet-focus"
 import { escOneLayer } from "@/lib/menu-keys"
+import { useShieldedOpen, useShutForSearch } from "@/components/ui/context-menu"
 
 
 function DropdownMenu({
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
+  // Shut when ⌘K's search comes, as every menu of the app's own is (context-menu.tsx useShutForSearch).
+  const [open, onOpenChange] = useShieldedOpen(props)
+  useShutForSearch(open, onOpenChange)
   return (
-    <DropdownMenuPrimitive.Root data-slot="tiptap-dropdown-menu" {...props} />
+    <DropdownMenuPrimitive.Root data-slot="tiptap-dropdown-menu" {...props} open={open} onOpenChange={onOpenChange} />
   )
 }
 

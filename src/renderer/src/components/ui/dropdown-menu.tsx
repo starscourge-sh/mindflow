@@ -6,7 +6,7 @@ import { chime, openCue } from "@/lib/sound"
 import { markKeyed } from "@/lib/motion"
 import { escOneLayer } from "@/lib/menu-keys"
 import { blinkThen, holdForBlink } from "./menu-blink"
-import { MenuScroll, MenuShield, useShieldedOpen } from "./context-menu"
+import { MenuScroll, MenuShield, useShieldedOpen, useShutForSearch } from "./context-menu"
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
 import { notTheOpeningRelease, onlyRealMoves } from "@/lib/real-move"
 import { withMenuIcon } from "./menu-icon"
@@ -25,8 +25,9 @@ function DropdownMenu({
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
   const [open, onOpenChange] = useShieldedOpen(props)
+  useShutForSearch(open, onOpenChange)
   return (
-    <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} modal={false} onOpenChange={onOpenChange}>
+    <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} open={open} modal={false} onOpenChange={onOpenChange}>
       {modal && <MenuShield open={open} />}
       {children}
     </DropdownMenuPrimitive.Root>
