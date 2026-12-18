@@ -3059,6 +3059,14 @@ function useEscapeToHide(fold: { current: () => boolean }): void {
       window.removeEventListener('keydown', onKey)
     }
   }, [])
+  // ⌘W (File › Close) puts the box away as Esc does, its words kept for next time. Left to the preload's
+  // window.close(), it did nothing at all: quick capture's window is made unclosable (main's `closable: false`), so
+  // ⌘W in the box was a dead key (break-pages, 18 Dec).
+  useEffect(() => {
+    const shut = (event: Event): void => (event.preventDefault(), putWindowAway())
+    window.addEventListener('haligtree:close-front', shut)
+    return () => window.removeEventListener('haligtree:close-front', shut)
+  }, [])
 }
 
 /**
