@@ -2396,7 +2396,6 @@ export default function App(): React.JSX.Element {
             } }))),
             ...(picked.ids.length > 1 ? [{ label: 'Make one task', hint: `From the ${num(picked.ids.length)} selected captures`, first: true, cue: null, run: () => window.dispatchEvent(new CustomEvent('haligtree:one-task')) }] : []),
             { label: 'Stick Today on the desktop', hint: 'Today’s tasks on a sticky note, over every window', cue: null, run: () => stickOnDesktop('today', 'today') },
-            { label: 'Stick all goals', hint: 'On the desktop, each goal in its own colour, with a legend', words: 'desktop sticky stickies one', cue: null, run: () => stickOnDesktop('goals', 'all') },
             { label: 'Tidy this week’s captures', hint: 'Each capture from the last seven days not tidied yet; the Inbox’s “Today’s tidy” is a few older ones', words: 'tidy captures', run: () => openPass('tidy') },
             { label: 'Read the Inbox', hint: 'From the top, one at a time', run: () => setReadList({ items: captures.filter((one) => one.status === 'open' && !one.archivedAt).map((one) => ({ type: 'capture', id: one.id })), start: 0 }) },
             // What acts on the box's own note is offered only while that note is on screen: with a task, goal or gem open
@@ -2455,10 +2454,6 @@ export default function App(): React.JSX.Element {
             { label: 'Import from Apple Notes…', hint: 'Folder by folder, into Writing, to sort', cue: null, run: () => void window.api.importFrom('apple-notes') },
             { label: 'Import highlights and files…', hint: 'Readwise, Kindle, Markdown, bookmarks, Anki decks (.apkg, .colpkg) or CSV', cue: null, run: () => void window.api.importFrom('files') },
             ...themeActions((text, undo) => toast(text, undo)),
-            { label: appSettings?.blur === false ? 'Blur private notes' : 'Show private notes plainly', hint: appSettings?.blur === false ? 'Private notes blurred until you point at them' : 'Private notes shown plainly', cue: appSettings?.blur === false ? 'on' : 'off', run: () => {
-              const on = appSettings?.blur === false
-              sayNow(haligtree.setSettings({ blur: on }), on ? 'Private notes blurred' : 'Private notes shown plainly', () => void haligtree.setSettings({ blur: !on }))
-            } },
             { label: 'Settings', hint: 'Look, sounds, keys, backups and your book', keys: '⌘,', run: () => window.api.openInHome('view', 'settings') },
             // The recap opens in the main window, over Stats.
             // The month's story, as Home's ⌘K has it: the month before until the 7th.

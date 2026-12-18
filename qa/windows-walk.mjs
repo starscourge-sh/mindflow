@@ -9,7 +9,6 @@
 //   "Fold every card into its pill" leaves the desk pill, saying Today's count. The note's tab, "Bronze leaves for the
 //   cover", rests as a small capsule standing off the screen's edge; the pointer at the edge slides it out as a rounded
 //   card with its name level and whole. The pill's menu opens the cards again; the note's X takes it off the desk.
-//   ⌘K "Stick all goals": the goals sticky lists every goal; its X takes it down.
 //   A page's history: a line added to the Sistine page, “Version history”, “Back to now” and “Restore”; the window works.
 //   "/drawing" in quick capture, "Open in full screen": the drawing window, its canvas drawn on; closed, the block in
 //   the note holds what was drawn.
@@ -354,26 +353,8 @@ try {
     await foldsThenGoes(noteSticky, { view: 'sticky', id: made?.id }, 'the note sticky')
   }
 
-  // ── The goals together on one sticky ──
-  await command('Stick all goals')
-  await h.keyboard.press('Enter'); await wait(2000)
-  const goalsSticky = await windowOf((url) => url.searchParams.get('view') === 'sticky' && url.searchParams.get('type') === 'goals')
-  await goalsSticky?.waitForSelector('[data-goals-sticky]', { timeout: 6000 }).catch(() => {})
-  // Every goal still going: one made or put on ice is closed, and a closed goal is no longer stuck up.
-  const goals = (await v('items', 'goal')).filter((one) => !one.closedAt && !one.archivedAt && !one.discardedAt && !one.private)
-  const listed = goalsSticky ? await goalsSticky.evaluate(() => document.body.innerText) : ''
-  const missing = goals.filter((one) => !listed.includes((one.title ?? '').slice(0, 18)))
-  check('⌘K "Stick all goals": the goals sticky lists every goal still going', !!goalsSticky && goals.length > 0 && missing.length === 0, JSON.stringify({ goals: goals.length, missing: missing.map((one) => one.title).slice(0, 4) }))
-  await shot(goalsSticky ?? h, 'goals-sticky')
-  // The line under the lanes names the nearest goal whole: its days and time gone beside it cut it to "Finish …".
-  const told = goalsSticky ? await goalsSticky.evaluate(() => {
-    const name = document.querySelector('[data-goals-focus] > span')
-    return name ? { text: name.textContent, cut: name.scrollWidth > name.clientWidth + 1 } : null
-  }) : null
-  check('…its line about the nearest goal names it whole', !!told && told.cut === false && told.text.length > 12, JSON.stringify(told))
-  if (goalsSticky) {
-    await foldsThenGoes(goalsSticky, { view: 'sticky', type: 'goals' }, 'the goals sticky')
-  }
+  // The goals together on one sticky came only from ⌘K's “Stick all goals”, which the owner cut (18 Dec); a goal is still
+  // stuck up on its own from its right-click.
 
   // ── A drawing, in a window of its own ──
   await boxUp(); await box.waitForTimeout(900)
