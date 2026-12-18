@@ -511,9 +511,9 @@ const yearDays = () => h.evaluate(() => {
     const said = /^(\d+) (\w+)/.exec(el.title) ?? []
     return [el.getAttribute('data-year-day') ?? `${now.getFullYear()}-${pad(MONTHS.indexOf(said[2]) + 1)}-${pad(Number(said[1]))}`, el]
   }))
-  const almanac = document.querySelector('[data-wrap-room] [data-wrap-almanac]')
+  const almanac = document.querySelector('[data-wrap-room] [data-wrap-year-months]')
   const months = almanac ? [...almanac.querySelectorAll('.grid-cols-7')] : []
-  if (months.length === 12) read('the days page’s twelve months', almanac, months.flatMap((month, m) => [...month.querySelectorAll('.aspect-square')].map((el, d) => [el.getAttribute('data-year-day') ?? `${now.getFullYear()}-${pad(m + 1)}-${pad(d + 1)}`, el])))
+  if (months.length === 12) read('the days page’s twelve months', almanac, months.flatMap((month, m) => [...month.querySelectorAll('[data-year-day]')].map((el, d) => [el.getAttribute('data-year-day') ?? `${now.getFullYear()}-${pad(m + 1)}-${pad(d + 1)}`, el])))
   return out
 })
 
@@ -588,7 +588,7 @@ const objectPages = async (kind, said) => {
       return { names: gate.getAttribute('data-points'), lit, upright: Math.abs(a.x - d.x) < 4 && a.y < d.y && a.h > a.w }
     })
     check(`${said}: the disc turned, the pointer stays upright at the gate on top, and names the day lit in the list`, !!pointer.names && pointer.upright && pointer.names === pointer.lit && pointer.lit === turned.day, JSON.stringify({ pointer, turned }))
-  } else if (kind === 'days' && !await h.locator('[data-wrap-room] [data-wrap-almanac]').count()) {
+  } else if (kind === 'days' && !await h.locator('[data-wrap-room] [data-wrap-year-months]').count()) {
     const film = () => h.evaluate(() => {
       const box = document.querySelector('[data-wrap-room] [data-wrap-film-days]')
       if (!box) return null
@@ -640,6 +640,29 @@ const objectPages = async (kind, said) => {
     })
     // Each span its own ticket (the owner, 18 Dec: "i wanted a different one per cadence"): a week's strip, a month's gallery ticket, a year's cut-corner one.
     check(`${said}: its figures are on one ticket of its span's own cut, as large as the page, each whole`, !!tickets && tickets.tickets === 1 && tickets.figures >= 2 && tickets.own && !tickets.cut.length && !tickets.out && tickets.share > 0.85, JSON.stringify(tickets))
+  }
+  // A month opens on its weeks (the 18 Dec board): its own calendar page, a row a week, each week you kept laid across
+  // its row in that week's painting, the picture loaded.
+  if (kind === 'weeks') {
+    const page = await h.evaluate(() => {
+      const box = document.querySelector('[data-wrap-room] [data-wrap-month-weeks]')
+      if (!box) return null
+      const rows = [...box.querySelectorAll('[data-month-week]')]
+      const kept = rows.filter((one) => one.hasAttribute('data-kept'))
+      return { rows: rows.length, kept: kept.length, painted: kept.filter((one) => one.querySelector('img')?.naturalWidth > 0).length, bare: rows.filter((one) => !one.hasAttribute('data-kept') && one.querySelector('img')).length }
+    })
+    check(`${said}: the month opens on its own calendar page, each week you kept in its painting and no other`, !!page && page.rows >= 4 && page.rows <= 6 && page.painted === page.kept && !page.bare, JSON.stringify(page))
+  }
+  // A year opens on its months: a planner of twelve, every day written ringed and no other.
+  if (kind === 'days' && await h.locator('[data-wrap-room] [data-wrap-year-months]').count()) {
+    const page = await h.evaluate(() => {
+      const box = document.querySelector('[data-wrap-room] [data-wrap-year-months]')
+      const days = [...box.querySelectorAll('[data-year-day]')]
+      const ringed = days.filter((one) => getComputedStyle(one).boxShadow.includes('inset'))
+      const today = days.find((one) => one.getAttribute('data-year-day') === new Date().toLocaleDateString('en-CA'))
+      return { months: box.querySelectorAll('[data-year-month]').length, wrote: days.filter((one) => one.hasAttribute('data-wrote')).length, ringed: ringed.length - (today && !today.hasAttribute('data-wrote') ? 1 : 0) }
+    })
+    check(`${said}: the year opens on twelve months, each day you wrote ringed and no other`, page.months === 12 && page.wrote > 0 && page.ringed === page.wrote, JSON.stringify(page))
   }
   if (kind === 'thought') {
     const page = await h.evaluate(() => {

@@ -48,6 +48,7 @@ import { PRESS, PressInk } from './ink'
 import { MonthOnFilm, ThoughtOverDrawing, WeekReel, WhoYouMet, WrapHeld } from './digest-reel'
 import { Cover, COVER_SHARE, IssueStamp, Piled, PileLine, PrintPile, usePrint, type Issue, type TallPrint } from './digest-prints'
 import { Tickets, type TicketFigure } from './digest-tickets'
+import { MonthOfWeeks, YearOfMonths } from './digest-gathered'
 import { Planner, type PlannerDay } from './digest-planner'
 import { Art, DAY_SMALL, DayMark, freshPaintings, Struck, HabitDots, Held, HourDots, MonoCard, Painting, paintingFor, Receipt, WordBars, CoilStamp, Shelf, ThemeCountdown } from './wrap-series'
 
@@ -428,15 +429,15 @@ function picturesOf(pictures: Picture[]): Promise<Picture[]> {
   return found
 }
 
-type Kind = 'quiet' | 'intro' | 'lines' | 'thought' | 'own' | 'reading' | 'met' | 'themes' | 'tag' | 'words' | 'pictures' | 'journal' | 'learned' | 'habits' | 'days' | 'moods' | 'about' | 'hours' | 'well' | 'drafts' | 'focus' | 'sites' | 'plan' | 'goals' | 'figures' | 'next' | 'letter' | 'idea' | 'back' | 'known' | 'curious'
+type Kind = 'quiet' | 'intro' | 'weeks' | 'lines' | 'thought' | 'own' | 'reading' | 'met' | 'themes' | 'tag' | 'words' | 'pictures' | 'journal' | 'learned' | 'habits' | 'days' | 'moods' | 'about' | 'hours' | 'well' | 'drafts' | 'focus' | 'sites' | 'plan' | 'goals' | 'figures' | 'next' | 'letter' | 'idea' | 'back' | 'known' | 'curious'
 /** Each page's name: for the counter, the running head and screen readers. */
 /** The word down each page's margin, as a notebook's section tab. */
 const TAB: Record<Kind, string> = {
-  quiet: 'Quiet', intro: 'Title', lines: 'Lines', thought: 'Margins', own: 'Yours', reading: 'Read', met: 'People', themes: 'Themes', tag: 'Tag', words: 'Words', pictures: 'Seen',
+  quiet: 'Quiet', intro: 'Title', weeks: 'Weeks', lines: 'Lines', thought: 'Margins', own: 'Yours', reading: 'Read', met: 'People', themes: 'Themes', tag: 'Tag', words: 'Words', pictures: 'Seen',
   journal: 'Journal', learned: 'Learned', habits: 'Habits', days: 'Days', moods: 'Moods', about: 'You', hours: 'Hours', well: 'Well', drafts: 'Week', focus: 'Focus', sites: 'Sites', plan: 'Plan', goals: 'Goals', figures: 'Figures', next: 'Next', letter: 'Post', idea: 'Again', back: 'Back', known: 'Known', curious: 'Curious',
 }
 const LABEL: Record<Kind, string> = {
-  quiet: 'Not much yet', intro: 'Title page', lines: 'Lines worth keeping', thought: 'A thought of yours', own: 'In your own words', reading: 'What you read from', met: 'People and sources', tag: 'Your tag',
+  quiet: 'Not much yet', intro: 'Title page', weeks: 'The weeks you kept', lines: 'Lines worth keeping', thought: 'A thought of yours', own: 'In your own words', reading: 'What you read from', met: 'People and sources', tag: 'Your tag',
   themes: 'Index of themes', words: 'The words you used most', pictures: 'What you saw', journal: 'The journal', learned: 'What you learned', habits: 'Your habits', days: 'The days you wrote', moods: 'How the days felt', about: 'What you keep returning to',
   hours: 'When ideas came', well: 'What went well', drafts: 'A draft summary', focus: 'Focus', sites: 'Sites kept off', plan: 'Planned and did', goals: 'Your goals', figures: 'In figures', next: 'What comes next', letter: 'A note to future you', idea: 'The idea you kept having', back: 'The note that came back most', known: 'Things you still know', curious: 'Your kind of curious'
 }
@@ -450,7 +451,7 @@ const MOST = 17
 /** The order pages are read in. */
 // One chapter's pages together, as wrap-backdrop.tsx CHAPTER groups them (Kept, Read, Days, Time), so each chapter is
 // one stretch of the foot's line: mixed, the line read "Kept, Read, Kept, Days, Time, Kept, Time" (the owner, 14 Dec).
-const ORDER: Kind[] = ['intro',
+const ORDER: Kind[] = ['intro', 'weeks',
   'lines', 'thought', 'idea', 'own', 'themes', 'tag', 'back', 'curious', 'words', 'pictures',
   'reading', 'met',
   'journal', 'well', 'drafts', 'learned', 'known', 'habits', 'days', 'moods', 'about',
@@ -507,7 +508,10 @@ const kindsOf = (f: Facts): Kind[] => {
   const kept = new Set(WORTH.filter((one) => has[one]).slice(0, MOST - 2))
   // The last page asks for one goal for the span after this one, as a bank's year in review asks for next year's
   // (the owner, 4 Dec); only while that span is still ahead, never for one already gone.
-  return ORDER.filter((one) => one === 'intro' || one === 'figures' || ((one === 'next' || one === 'letter') && nextOf(f).end >= dayKey()) || kept.has(one))
+  // A month opens on its weeks and a year on its months (the 18 Dec board): the month's own calendar page, and the year's
+  // days as a planner of twelve months, read straight after the title page.
+  const pages = ORDER.filter((one) => one === 'intro' || one === 'figures' || (one === 'weeks' && f.period === 'month') || (one === 'days' && f.period === 'year' && b.wroteOn.length > 0) || ((one === 'next' || one === 'letter') && nextOf(f).end >= dayKey()) || kept.has(one))
+  return f.period === 'year' ? ['intro', 'days', ...pages.filter((one) => one !== 'intro' && one !== 'days')] : pages
 }
 
 /** The span after this digest's: its first and last day and its name ("next week", "January", "2027"). */
@@ -2303,6 +2307,8 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
         </div>
       })
     }
+    case 'weeks':
+      return sheet({ ratio: '1fr', a: <><Heading title={`${f.name}, as you kept it`} /><MonthOfWeeks from={f.from} /></> })
     case 'days': {
       // Every day of the span written on says so once: "30 days of 30" and "a run of 30 days, 1 to 30 November" were the
       // same fact twice on one page (the roast, item 132).
@@ -2310,27 +2316,14 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
       const ofSpan = f.period === 'year' ? 'of the year so far' : f.days < dayjs(f.to).diff(dayjs(f.from), 'day') + 1 ? 'so far' : `${f.period === 'week' ? 'in the week' : `in ${f.name}`}`
       const heading = every ? 'You wrote every day' : b.wroteOn.length * 2 > f.days ? 'You wrote on most days' : 'You wrote now and then'
       // The year is twelve small months of squares, read at a glance; 365 frames of film could not be.
-      if (f.period === 'year') return sheet({
-        ratio: '0.9fr 1.1fr',
-        // A painting under the figure, so the left column is not bare below it while the calendar hangs level beside
-        // the figure (the owner, 13 Dec: "You wrote every day" crowded low right and left half the page empty).
-        drawing: ink(`days:${f.from}`, 'w-[78%]'),
-        a: <>
-          <Heading title={heading} wash={WASH.sienna} />
-          <div>
-            <p className="m-0"><span className="block tabular-nums" style={ROLE.big}><Roll n={b.wroteOn.length} play={accent !== undefined} at={accent ?? 0} takes={ACCENT} /></span>
-            <span className="mt-[0.4em] block text-pretty" style={ROLE.small}>{every
-              ? `days of ${num(f.days)} ${ofSpan}, without a gap: a note, a gem, a page or the journal, every day.`
-              : `days you wrote something on, a note, a gem, a page or the journal, of the ${plural(f.days, 'day')} ${ofSpan}.`}</span></p>
-          </div>
-          {b.streak.n >= 2 && !every && <div className="mt-[1.2em]">
-            <Label>Your longest run</Label>
-            <p className="m-0 mt-[0.3em]" style={ROLE.lead}>{num(b.streak.n)} days in a row, {dayFull(b.streak.from)} to {dayFull(b.streak.to)}.</p>
-            <Note className="mt-[0.2em]">Not a streak to keep: just how it went.</Note>
-          </div>}
-        </>,
-        b: <Almanac f={f} wash={WASH.sienna} />
-      })
+      if (f.period === 'year') return sheet({ ratio: '1fr', a: <>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-[1.6em]">
+          <Heading title={heading} />
+          <p className="m-0 flex items-baseline gap-[0.5em]"><span className="tabular-nums" style={ROLE.head}><Roll n={b.wroteOn.length} play={accent !== undefined} at={accent ?? 0} takes={ACCENT} /></span>
+            <span style={ROLE.small}>{every ? `days of ${num(f.days)} ${ofSpan}, without a gap, each one ringed.` : `days of the ${plural(f.days, 'day')} ${ofSpan}, each one ringed.`}</span></p>
+        </div>
+        <YearOfMonths from={f.from} wrote={b.wroteOn} />
+      </> })
       const pictures = keptOn(f)
       // The week as a picture reel, the month as strips of film (digest-reel.tsx; the owner's videos 1 and 2 and picture 3
       // of 16 Dec).
@@ -2783,67 +2776,6 @@ function Pictures({ f, sheet, at }: { f: Facts; sheet: (props: Omit<SheetProps, 
   })
 }
 
-/**
- * The days written, as an almanac prints a month: a grid of the span's days, each day written on ringed in the wash,
- * the longest run underlined, and a key saying what each mark means. A year is twelve small months of squares.
- */
-function Almanac({ f, wash }: { f: Facts; wash: string }): React.JSX.Element {
-  const b = f.book
-  const wrote = new Set(b.wroteOn)
-  const inRun = (day: string): boolean => b.streak.n >= 2 && day >= b.streak.from && day <= b.streak.to
-  const inSpan = (day: string): boolean => day >= f.from && day <= f.to
-  const year = f.period === 'year'
-  const months = year ? Array.from({ length: 12 }, (_, i) => dayjs(f.from).add(i, 'month')) : [dayjs(f.from).startOf('month')]
-  const today = dayKey()
-  const bare = 'color-mix(in srgb, var(--wp-rule) 40%, transparent)'
-  // What the year's squares show, for their key: named only where the year has one.
-  const all = year ? months.flatMap((month) => Array.from({ length: month.daysInMonth() }, (_, d) => dayKey(month.date(d + 1)))) : []
-  const has = { bare: all.some((day) => day < today && !(wrote.has(day) && inSpan(day))), today: all.includes(today), ahead: all.some((day) => day > today) }
-  const square = 'block size-[0.8em] rounded-[1.5px]'
-  const grid = (month: ReturnType<typeof dayjs>): React.JSX.Element => {
-    const first = month.startOf('month')
-    const cells: (string | null)[] = Array.from({ length: (first.day() + 6) % 7 }, () => null)
-    for (let d = first; d.isSame(first, 'month'); d = d.add(1, 'day')) cells.push(dayKey(d))
-    return (
-      <div key={month.format('YYYY-MM')} className="min-w-0">
-        {year && <Label className="mb-[0.3em]">{month.format('MMM')}</Label>}
-        <div className={`grid grid-cols-7 ${year ? 'gap-[0.2em]' : 'gap-x-[0.35em] gap-y-[0.3em]'}`}>
-          {!year && ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((one, i) => <span key={i} className="text-center" style={{ color: 'var(--wp-quiet)', fontSize: 'max(0.62em, var(--wp-floor, 0px))' }}>{one}</span>)}
-          {cells.map((day, i) => {
-            if (!day) return <span key={i} />
-            const on = wrote.has(day) && inSpan(day)
-            // A day still to come is struck, never drawn as a day with nothing written; today is ringed (the 16 Dec sweep of the day squares).
-            if (year) return <span key={day} data-year-day={day} className="aspect-square rounded-[1.5px]" style={{ ...(day > today ? DAY_SMALL.ahead : { background: on ? (inRun(day) ? 'var(--wp-red)' : wash) : bare }), ...(day === today ? DAY_SMALL.today : null) }} />
-            return (
-              <span key={day} data-day={day} className="relative grid aspect-square place-items-center text-[0.8em] tabular-nums" style={{ color: inSpan(day) ? 'var(--wp-ink)' : 'var(--wp-rule)' }}>
-                {on && <span aria-hidden className="absolute inset-[8%] rounded-[45%_55%_50%_50%/55%_45%_55%_45%]" style={{ background: `color-mix(in srgb, ${wash} 30%, transparent)`, boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${wash} 80%, transparent)` }} />}
-                <span className="relative">{dayjs(day).date()}</span>
-                {inRun(day) && <span aria-hidden className="absolute inset-x-[-10%] bottom-[2%] h-[1.5px]" style={{ background: 'var(--wp-red)' }} />}
-              </span>
-            )
-          })}
-        </div>
-      </div>
-    )
-  }
-  return (
-    <div data-wrap-almanac className="my-auto">
-      {year ? <div className="grid grid-cols-4 gap-x-[1em] gap-y-[0.8em]">{months.map((month) => grid(month))}</div> : grid(months[0])}
-      {/* The year's key shows its marks as the squares they are, each with its words, on one line that wraps: a ringed
-          dot and an underline are the month's marks, and no square of the year looked like either. */}
-      {year ? <p data-series-days-key className="m-0 mt-[1em] flex flex-wrap items-center gap-x-[1.2em] gap-y-[0.3em] text-[0.8em] leading-[1.45]" style={{ color: 'var(--wp-quiet)' }}>
-        <DayMark kind="on" words="a day you wrote on"><span className={square} style={{ background: wash }} /></DayMark>
-        {b.streak.n >= 2 && <DayMark kind="run" words={`your longest run, ${num(b.streak.n)} days`}><span className={square} style={{ background: 'var(--wp-red)' }} /></DayMark>}
-        {has.bare && <DayMark kind="bare" words="nothing written"><span className={square} style={{ background: bare }} /></DayMark>}
-        {has.today && <DayMark kind="today" words="today"><span className="grid size-[0.8em] place-items-center"><span className="block size-[0.5em] rounded-[1px]" style={DAY_SMALL.today} /></span></DayMark>}
-        {has.ahead && <DayMark kind="ahead" words="still to come"><span className={square} style={DAY_SMALL.ahead} /></DayMark>}
-      </p> : <div className="mt-[1em] space-y-[0.15em] text-[0.8em] leading-[1.45]" style={{ color: 'var(--wp-quiet)' }}>
-        <p className="m-0"><span aria-hidden className="mr-[0.5em] inline-block size-[0.8em] rounded-full align-[-0.1em]" style={{ background: `color-mix(in srgb, ${wash} 45%, transparent)`, boxShadow: `inset 0 0 0 1px ${wash}` }} />A day you wrote something on.</p>
-        {b.streak.n >= 2 && <p className="m-0"><span aria-hidden className="mr-[0.5em] inline-block h-[1.5px] w-[0.8em] align-middle" style={{ background: 'var(--wp-red)' }} />Your longest run, {num(b.streak.n)} days.</p>}
-      </div>}
-    </div>
-  )
-}
 
 /** At most `most` of a list, spread evenly from its first to its last, in order: a month of answers read across, never only its first week. */
 const spreadOut = <T,>(list: T[], most: number): T[] => (list.length <= most ? list : Array.from({ length: most }, (_, i) => list[Math.round((i * (list.length - 1)) / (most - 1))]))
