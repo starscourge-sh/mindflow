@@ -155,9 +155,9 @@ export function TodaySticky(): React.JSX.Element {
 
   // From some left to none left, held a moment so an untick straight after takes it back unseen.
   const allDone = todos.length > 0 && finished === todos.length
-  // In the notch: its ring of ticks with the open tasks counted in its middle; its pill says the
+  // In the notch: its ring of ticks with the open tasks counted in its middle, "open" under them; its tip says the
   // card's own count beside its name ("6 open · 1 done", lib/tasks.ts todaySaid).
-  useRingWords(tasks === undefined ? null : { words: 'Today', number: String(todos.length - finished), said: !todos.length ? 'Nothing due' : todaySaid(todos.length - finished, finished), ring: { gone: todos.length ? finished / todos.length : 0, ink: 'var(--tt-color-text-green)' } })
+  useRingWords(tasks === undefined ? null : { words: 'Today', number: String(todos.length - finished), unit: 'open', said: !todos.length ? 'Nothing due' : todaySaid(todos.length - finished, finished), ring: { gone: todos.length ? finished / todos.length : 0, ink: 'var(--tt-color-text-green)' } })
   const wasDone = useRef<boolean | undefined>(undefined)
   const [cheer, setCheer] = useState<Moment | null>(null)
   const loaded = tasks !== undefined

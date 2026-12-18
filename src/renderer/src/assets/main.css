@@ -1439,7 +1439,7 @@ body > :not(#root, [data-paper-stage]),
    editor's block menu): it wore a box round "Delete" reached by keys, where every other menu's line only fills (12 Dec).
    Nor on a button inside a row or a menu line, which fills instead (below): out-ranked by this rule, the "outline: none"
    for them never held, and a Queue row's words wore a square box inside the row (13 Dec gate). Nor on a ring of the notch,
-   whose name coming out beside it says where the keys are. */
+   whose tip coming out beside it says where the keys are. */
 :is(button, a[href], summary, [role='button'], [role='tab'], [role='switch'], [role='checkbox'], [role='radio'], [role='slider'], [data-focus-ring]):focus-visible:not([tabindex="-1"]):not(:has(input, textarea, [contenteditable])):not(:is([data-row], [data-side-row], [data-tag-row], [role='treeitem'], [role^='menuitem'], [data-notch-ring], [role='option'], :is(h1, h2, h3, h4) > *, :is([data-row], [role='option'], [role^='menuitem']) *)) {
   outline: 1.5px solid color-mix(in srgb, var(--tt-brand-color-400) 70%, transparent);
   /* Drawn just inside the edge: outside it, any panel that clips its
@@ -4329,11 +4329,6 @@ html:not([data-light]) {
 /* Paper prints flat: no shadow, a hairline along its shape. */
 [data-notch][data-flat] [data-notch-shade] { display: none; }
 [data-notch][data-flat] [data-notch-glass] { stroke: color-mix(in oklab, var(--foreground) 22%, transparent); stroke-width: 1; }
-/* A ring's name, a piece of glass of its own: it fades in and rises beside its ring, and goes at once, so two never show. */
-[data-notch-pill] { corner-shape: round; background: var(--notch-glass); opacity: 0; transform: translateY(10px); transition: opacity 0.1s ease-out, transform 0.1s ease-out; }
-[data-notch]:not([data-open], [data-carried]) [data-notch-ring]:is(:hover, :focus-visible) [data-notch-pill] { opacity: 1; transform: none; transition: opacity 0.2s ease-out 0.03s, transform 0.28s var(--notch-out) 0.03s; }
-/* One name at a time: the pointer's, over the one the keys are on, whose name is all its focus shows. */
-[data-notch]:has([data-notch-ring]:hover) [data-notch-ring]:focus-visible:not(:hover) [data-notch-pill] { opacity: 0; }
 [data-notch-ring] > span:first-child { transition: transform 0.12s; }
 [data-notch-ring]:active > span:first-child { transform: scale(0.95); }
 /* The goal open in it: the notch's own glass is its paper. */
