@@ -656,12 +656,13 @@ try {
       for (let i = 1; i <= 14; i++) (await h.mouse.move(start.x + ((to.x - start.x) * i) / 14, start.y + ((to.y - start.y) * i) / 14), await wait(40))
       await wait(300); await h.mouse.up()
     }
-    // Landed: “The Turn” stands in the upper half of the last side, well down from the note's top.
+    // Landed: “The Turn” stands in the upper half of the last side, well down from the note's top. Its words follow the
+    // fold chevron's level ("H2The Turn"), so they are read by their end.
     const landed = await until(() => h.evaluate(() => {
       const pane = [...document.querySelectorAll('[data-split-area] [data-pane]')].at(-1)
       const box = pane?.getBoundingClientRect()
       const editor = [...(pane?.querySelectorAll('.ProseMirror') ?? [])].find((one) => one.checkVisibility() && one.textContent.includes('The Pledge'))
-      const head = [...(editor?.querySelectorAll('h1, h2, h3') ?? [])].find((one) => one.textContent.trim() === 'The Turn')?.getBoundingClientRect()
+      const head = [...(editor?.querySelectorAll('h1, h2, h3') ?? [])].find((one) => one.textContent.trim().endsWith('The Turn'))?.getBoundingClientRect()
       return !!box && !!head && head.top >= box.top && head.top < box.top + box.height / 2 && head.top - editor.getBoundingClientRect().top > 200
     }), 6000)
     check('a link to a heading carried onto a row of tabs opens its note at that heading, as a click does, not at the top',
