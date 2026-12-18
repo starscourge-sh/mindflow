@@ -1088,9 +1088,10 @@ try {
     await name.hover(); await wait(900)
     const shown = await h.evaluate(() => ({ card: !!document.querySelector('[data-pdf-peek-card] img'), corner: document.querySelector('[data-pdf-peek-page]')?.textContent?.trim() }))
     if (theme === 'light') check('hovering a PDF shows its cover at once, "1 / 3" in the corner', shown.card && shown.corner === '1 / 3', JSON.stringify(shown))
-    const face = await h.evaluate(() => { const r = document.querySelector('[data-pdf-peek-card] [role="button"]').getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height } })
-    // Up onto the card, then across it to the last third: page 3.
-    await h.mouse.move(face.left + face.width * 0.1, face.top + face.height + 4, { steps: 2 })
+    const face = await h.evaluate(() => { const one = document.querySelector('[data-pdf-peek-card] [role="button"]'); const r = one.getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height, side: one.dataset.side } })
+    // Onto the card the way a hand goes, through the strip between it and the PDF's card: up when it opened above,
+    // down when it opened below (a PDF near the top of its note has no room above). Then across it to the last third: page 3.
+    await h.mouse.move(face.left + face.width * 0.1, face.side === 'bottom' ? face.top - 4 : face.top + face.height + 4, { steps: 2 })
     await h.mouse.move(face.left + face.width * 0.1, face.top + face.height / 2, { steps: 4 })
     await h.mouse.move(face.left + face.width * 0.9, face.top + face.height / 2, { steps: 8 }); await wait(900)
     await h.screenshot({ path: `${process.env.QA_SHOTS ?? '/tmp'}/pdf-peek-${theme}.png` })
