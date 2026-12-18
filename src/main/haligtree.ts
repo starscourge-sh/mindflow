@@ -3274,7 +3274,7 @@ export function registerHaligtree(): void {
   // copied: its id, number, links, pin and reminder are the note's own. From the Inbox, or from a folder (carried onto
   // Writing's top, it is out of the folder: the owner, 14 Dec, "moving pages out of a folder and onto the top level is
   // buggy"). Gives back, for each, where it was, for the Undo. One or many in one write.
-  type Moved = { capture: string; id: string; folder: string | null; from: string | null; status: string; group: string | null; order: number | null }
+  type ToWriting = { capture: string; id: string; folder: string | null; from: string | null; status: string; group: string | null; order: number | null }
   handle('capture:toWriting', (captureIds: string | string[], folder?: string | null) => {
     const target = folder ? (db.prepare('select id, name, list from note_groups where id = ?').get(folder) as { id: string; name: string; list: string } | undefined) : undefined
     const isFolder = target?.list === 'folders'
@@ -3282,7 +3282,7 @@ export function registerHaligtree(): void {
     const read = db.prepare('select status, folder_id as folder, group_id as "group", group_order as "order" from captures where id = ?')
     const end = group ? ((db.prepare('select max(group_order) as at from captures where group_id = ?').get(group.id) as { at: number | null }).at ?? -1) : -1
     const put = db.prepare("update captures set status = 'filed', folder_id = ?, group_id = ?, group_order = ? where id = ?")
-    const made: Moved[] = []
+    const made: ToWriting[] = []
     atomically(() => {
       for (const captureId of [captureIds].flat()) {
         const from = read.get(captureId) as { status: string; folder: string | null; group: string | null; order: number | null } | undefined
