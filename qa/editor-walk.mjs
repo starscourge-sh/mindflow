@@ -13,6 +13,7 @@
 //   (`pictureCarry`, at the foot of this file); QA_ONLY=walk: everything above. Left out, both.
 import { checks, paintedFrames, jumpsIn } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
+import { reachGrip } from './grip-lib.mjs'
 import { paste as pasteAs } from './pasteboard.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
@@ -238,9 +239,9 @@ try {
     const rowMenu = async (title) => {
       const two = await h.evaluate((q) => [...document.querySelectorAll(q)].slice(0, 2).map((one) => { const r = one.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom } }), q)
       await h.mouse.move(2, 2); await h.mouse.move((two[0].right + two[1].left) / 2, (two[0].top + two[0].bottom) / 2, { steps: 4 })
-      await h.waitForFunction(() => !!document.querySelector('[data-open] .tiptap-drag-handle-grip')?.getBoundingClientRect().height, null, { timeout: 5000 })
-      const g = await h.locator('[data-open] .tiptap-drag-handle-grip').boundingBox()
-      await h.mouse.click(g.x + g.width / 2, g.y + g.height / 2)
+      // The row's grip, where it settles beside the row, never mid-glide (qa/grip-lib.mjs says why).
+      const g = await reachGrip(h, { top: two[0].top - 30, bottom: two[0].bottom + 30 }, { timeout: 5000 })
+      await h.mouse.click(g.x, g.y)
       await h.locator('.tiptap-block-menu[data-state="open"]').first().waitFor({ timeout: 4000 }); await wait(200)
       await h.locator('.tiptap-block-menu[data-state="open"] button', { has: h.locator('.tiptap-slash-menu-title', { hasText: new RegExp(`^${title}$`) }) }).first().click(); await wait(400)
     }
@@ -412,9 +413,9 @@ try {
   const openGrip = async (words) => {
     const at = await h.evaluate(([sel, words]) => { const one = [...document.querySelector(sel).children].find((el) => el.textContent.includes(words)); const r = one.getBoundingClientRect(); return { x: r.left + 24, y: r.top + Math.min(r.height / 2, 12) } }, [sel, words])
     await h.mouse.move(at.x, at.y)
-    await h.waitForFunction((y) => { const g = document.querySelector('[data-open] .tiptap-drag-handle-grip')?.getBoundingClientRect(); return !!g?.height && Math.abs((g.top + g.bottom) / 2 - y) < 30 }, at.y, { timeout: 5000 })
-    const g = await h.locator('[data-open] .tiptap-drag-handle-grip').boundingBox()
-    await h.mouse.click(g.x + g.width / 2, g.y + g.height / 2)
+    // Where it settles beside its block, never mid-glide (qa/grip-lib.mjs says why).
+    const g = await reachGrip(h, { top: at.y - 30, bottom: at.y + 30 }, { timeout: 5000 })
+    await h.mouse.click(g.x, g.y)
     await h.locator('.tiptap-block-menu[data-state="open"]').first().waitFor({ timeout: 4000 }); await wait(200)
     return h.evaluate(() => {
       const menu = document.querySelector('.tiptap-block-menu[data-state="open"]')

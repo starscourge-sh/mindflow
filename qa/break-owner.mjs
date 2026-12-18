@@ -34,6 +34,7 @@
 import { readFileSync } from 'node:fs'
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
+import { reachGrip } from './grip-lib.mjs'
 import { paste } from './pasteboard.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
@@ -750,14 +751,12 @@ async function carry(spec, to) {
   const point = { x: at.x + 20, y: at.y }
   await h.mouse.move(point.x, point.y, { steps: 3 })
   const band = { top: (at.line?.top ?? at.top) - 10, bottom: (at.line?.bottom ?? at.bottom) + 10 }
-  const ready = await h.waitForFunction((band) => { const g = document.querySelector('[data-open] .tiptap-drag-handle-grip')?.getBoundingClientRect(); const y = g && (g.top + g.bottom) / 2; return !!g?.height && y >= band.top - 30 && y <= band.bottom + 30 }, band, { timeout: 3000 }).then(() => true, () => false)
-  if (!ready) throw new Error('no grip showed beside the line')
-  const g = await h.locator('[data-open] .tiptap-drag-handle-grip').boundingBox()
-  await h.mouse.move(g.x + g.width / 2, g.y + g.height / 2, { steps: 3 }); await wait(80)
+  // Where it settles beside its block, never mid-glide (qa/grip-lib.mjs says why).
+  const { x: sx, y: sy } = await reachGrip(h, { top: band.top - 30, bottom: band.bottom + 30 })
+  await wait(80)
   await h.mouse.down()
   const target = await to()
   let sign = false
-  const sx = g.x + g.width / 2, sy = g.y + g.height / 2
   for (let i = 1; i <= 12; i++) {
     await h.mouse.move(sx + ((target.x - sx) * i) / 12, sy + ((target.y - sy) * i) / 12, { steps: 2 }); await wait(30)
     if (i >= 9 && !sign) sign = await h.evaluate(() => [...document.querySelectorAll('.prosemirror-dropcursor-block, .prosemirror-dropcursor-inline, [data-drop-line], [data-drop-room], .mf-column-drop, .mf-drop-beside')].some((one) => { const r = one.getBoundingClientRect(); return ((r.width > 1 || r.height > 1) && one.checkVisibility({ opacityProperty: true })) || one.classList.contains('mf-drop-beside') }))

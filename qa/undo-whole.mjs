@@ -11,6 +11,7 @@
 // one), its steps, and how many Undo steps the note then had.
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
+import { reachGrip } from './grip-lib.mjs'
 import { bigDoc, card, code, link, p, pic, t, table } from './long-note-doc.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
@@ -294,15 +295,15 @@ try {
       await still(text)
       const at = await spot(text, 0, false)
       await h.mouse.move(at.x + 30, at.y)
-      await h.waitForFunction((y) => { const g = document.querySelector('[data-open] .tiptap-drag-handle-grip')?.getBoundingClientRect(); return !!g?.height && Math.abs((g.top + g.bottom) / 2 - y) < 24 }, at.y, { timeout: 5000 })
-      return h.locator('[data-open] .tiptap-drag-handle-grip').boundingBox()
+      // Where it settles beside its block, never mid-glide (qa/grip-lib.mjs says why); the pointer is left on it.
+      return reachGrip(h, { top: at.y - 24, bottom: at.y + 24 }, { timeout: 5000 })
     }
     /** Until the note is no longer what it was before this step. */
     const changed = () => h.waitForFunction(() => window.__u2.snap() !== window.__u2.before, null, { timeout: 5000 }).catch(() => {})
     await both(NOTE, 'a block deleted from its menu', async () => {
       // Pressed where it stands: a locator's own click scrolls first, and the grip follows the pointer to the next block.
       const grip = await gripOf('A callout about')
-      await h.mouse.click(grip.x + grip.width / 2, grip.y + grip.height / 2)
+      await h.mouse.click(grip.x, grip.y)
       if (process.env.QA_SHOTS) await h.screenshot({ path: `${process.env.QA_SHOTS}/undo-whole-block-menu.png` })
       // By its title: the line also shows its key (Delete ⌫) since blocks can be picked.
       await h.locator('.tiptap-block-menu[data-state="open"] button', { has: h.locator('.tiptap-slash-menu-title', { hasText: /^Delete$/ }) }).click()
@@ -311,7 +312,7 @@ try {
       // The last line carried up over the quote: both on the screen at once.
       const grip = await gripOf('The last line')
       const target = await spot('A quote', 0, false)
-      await h.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2); await h.mouse.down()
+      await h.mouse.down()
       for (let i = 1; i <= 14; i++) { await h.mouse.move(grip.x + (target.x + 40 - grip.x) * i / 14, grip.y + (target.y - 6 - grip.y) * i / 14); await frame() }
       // Let go, it lands as a sticker does, and what it lands among makes room with a glide, never one jump (the owner,
       // 14 Dec: "its just a abrupt glitchy drop"). Here the block is let go nearly where it lands, so what travels is the

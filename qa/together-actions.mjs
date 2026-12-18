@@ -26,6 +26,7 @@
 // The long run (qa/long-run.mjs) walks it as a chapter on its own book: `togetherActions(c, { check })`.
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
+import { reachGrip } from './grip-lib.mjs'
 import { readFileSync } from 'fs'
 import { pathToFileURL } from 'node:url'
 import { paste } from './pasteboard.mjs'
@@ -220,14 +221,12 @@ export async function togetherActions(c, { check, shots = process.env.QA_SHOTS ?
       return { x: r.left + 20, y: (r.top + r.bottom) / 2, top: block?.top ?? r.top, bottom: block?.bottom ?? r.bottom }
     }, [ED, at])
     await h.mouse.move(spot.x, spot.y)
-    const ready = await h.waitForFunction((spot) => { const g = document.querySelector('[data-open] .tiptap-drag-handle-grip')?.getBoundingClientRect(); const y = g && (g.top + g.bottom) / 2; return !!g?.height && y >= spot.top - 8 && y <= spot.bottom + 8 }, spot, { timeout: 5000 }).then(() => true, () => false)
-    if (!ready) {
+    // Where it settles beside its block, never mid-glide (qa/grip-lib.mjs says why).
+    const g = await reachGrip(h, { top: spot.top - 8, bottom: spot.bottom + 8 }, { timeout: 5000 }).catch(async (error) => {
       await shot(`grip-missing-${words.slice(0, 12).replace(/\W+/g, '-')}`)
-      const seen = await h.evaluate(() => { const g = document.querySelector('[data-open] .tiptap-drag-handle-grip'); const r = g?.getBoundingClientRect(); return g ? { top: Math.round(r.top), bottom: Math.round(r.bottom), shown: g.checkVisibility({ opacityProperty: true, visibilityProperty: true }) } : 'no grip in the page' })
-      throw new Error(`no grip beside the block (block ${Math.round(spot.top)}-${Math.round(spot.bottom)}, pointer at ${Math.round(spot.y)}; grip ${JSON.stringify(seen)})`)
-    }
-    const g = await h.locator('[data-open] .tiptap-drag-handle-grip').boundingBox()
-    await h.mouse.click(g.x + g.width / 2, g.y + g.height / 2)
+      throw new Error(`${error.message.split('\n')[0]} (block ${Math.round(spot.top)}-${Math.round(spot.bottom)}, pointer at ${Math.round(spot.y)})`)
+    })
+    await h.mouse.click(g.x, g.y)
     await h.locator('.tiptap-block-menu[data-state="open"]').first().waitFor({ timeout: 4000 }); await frame()
   }
   const gripRows = () => h.evaluate(() => [...document.querySelectorAll('.tiptap-block-menu[data-state="open"] [role^="menuitem"] .tiptap-slash-menu-title')].map((one) => one.textContent.trim()))
