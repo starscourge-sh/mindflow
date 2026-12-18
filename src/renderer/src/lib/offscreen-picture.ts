@@ -103,6 +103,11 @@ export async function pictureOfElement(element: HTMLElement, leaveOut?: string, 
   copy.style.transform = 'none'
   copy.style.opacity = '1'
   copy.style.margin = '0'
+  // In the picture's own flow, inside its mat: a page placed on screen by its edges (a digest's page stands 28px in
+  // from its frame) kept that place in the picture and sat off the mat's middle, its margin thin at the top and left
+  // and wide at the right and foot (digests walk, 18 Dec).
+  copy.style.position = 'relative'
+  copy.style.inset = 'auto'
   copy.style.width = `${w}px`
   copy.style.height = `${h}px`
   canvasesAsPictures(element, copy)

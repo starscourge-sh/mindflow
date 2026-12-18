@@ -934,14 +934,20 @@ try {
         const canvas = document.querySelector('[data-share-card] [data-card-canvas]'), page = document.querySelector('[data-wrap-room]')
         if (!canvas || !page) return null
         const w = page.offsetWidth
-        return { drawn: canvas.width, page: 2 * (w + 2 * Math.round(w * 0.07)), island: !!document.querySelector('[data-share-card] [data-card-shapes]')?.closest('section') }
+        // Where the page sits on its mat, read from the picture's own pixels along its middle row and column: the first
+        // and last that are not the mat's dark ground.
+        const pen = canvas.getContext('2d'), [cw, ch] = [canvas.width, canvas.height]
+        const lit = (x, y) => { const [r, g, b] = pen.getImageData(x, y, 1, 1).data; return r + g + b > 120 }
+        const edge = (n, at) => { let a = 0, b = n - 1; while (a < n && !at(a)) a++; while (b > 0 && !at(b)) b--; return [a, n - 1 - b] }
+        const [left, right] = edge(cw, (x) => lit(x, ch >> 1)), [top, foot] = edge(ch, (y) => lit(cw >> 1, y))
+        return { drawn: cw, page: 2 * (w + 2 * Math.round(w * 0.07)), island: !!document.querySelector('[data-share-card] [data-card-shapes]')?.closest('section'), margins: { left, right, top, foot } }
       })
       await shot(`${period}-share-spread`, h.locator('[data-share-card] [role=dialog]'))
       await h.locator('[data-card-shapes] [data-chip="story"]').click().catch(() => {})
       await h.waitForFunction(() => { const one = document.querySelector('[data-share-card] [data-card-canvas][data-card-ready]'); return !!one && one.height > one.width }, null, { timeout: 15000 }).catch(() => {})
       const story = await h.evaluate(() => { const one = document.querySelector('[data-share-card] [data-card-canvas]'); return one ? +(one.width / one.height).toFixed(3) : null })
       await shot(`${period}-share-story`, h.locator('[data-share-card] [role=dialog]'))
-      check(`${said}: “Share…” shows the page itself on its mat, a story the same page laid out tall, the shape picked in an island`, !!spread && Math.abs(spread.drawn - spread.page) <= 4 && spread.island && !!story && Math.abs(story - 1080 / 1920) < 0.02, JSON.stringify({ spread, story }))
+      check(`${said}: “Share…” shows the page itself in the middle of its mat, a story the same page laid out tall, the shape picked in an island`, !!spread && Math.abs(spread.drawn - spread.page) <= 4 && spread.island && Math.abs(spread.margins.left - spread.margins.right) <= 6 && Math.abs(spread.margins.top - spread.margins.foot) <= 6 && !!story && Math.abs(story - 1080 / 1920) < 0.02, JSON.stringify({ spread, story }))
       await h.keyboard.press('Escape'); await wait(700)
     }
     // On the last page the gull is at the end of its line: inside the line, clear of the copy button beside it, and
