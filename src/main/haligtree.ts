@@ -2356,8 +2356,11 @@ export function registerHaligtree(): void {
   handle('toTask', (id: string, plain?: { from: number; to: number; text: string }[], whole?: boolean) => {
     const capture = db.prepare(`select ${LABEL} as title, status, kind, body from captures where id = ?`).get(id) as { title: string; status: string; kind: string; body: string | null } | undefined
     if (!capture) return null
-    // From the inbox only: a capture that took another exit keeps it.
-    if (capture.status !== 'open') return 'not-open'
+    // A note in the Bin makes nothing. One filed out of the Inbox (kept in a folder, made a gem) still makes its
+    // tasks, linked to it, and stays where it was: only an Inbox capture is moved on by becoming a task (the owner,
+    // 18 Dec: "Make 7 tasks" on seven notes in a folder said "Nothing to make: all 7 are out of the Inbox").
+    if (capture.status === 'discarded') return 'not-open'
+    const filed = capture.status !== 'open'
     let doc: unknown = null
     try { doc = JSON.parse(capture.body ?? 'null') } catch { /* Markdown or nothing: one task */ }
     // The tags a name dropped onto the note's last line (tags-off-name.ts), bare ("work"): every task made here has them
@@ -2387,8 +2390,8 @@ export function registerHaligtree(): void {
         land(task, line.text, tail)
         return task
       })
-      db.prepare("update captures set status = 'resolved' where id = ?").run(id)
-      return write({ ...made[0], resolved: [id], also: made.slice(1).map(({ id, existed }) => ({ id, existed })), said: tasksSaid(shaped.list), steps: shaped.list.reduce((sum, line) => sum + line.steps.length, 0) })
+      if (!filed) db.prepare("update captures set status = 'resolved' where id = ?").run(id)
+      return write({ ...made[0], resolved: filed ? [] : [id], also: made.slice(1).map(({ id, existed }) => ({ id, existed })), said: tasksSaid(shaped.list), steps: shaped.list.reduce((sum, line) => sum + line.steps.length, 0) })
     }
     const task = addTask(capture.title, id, false, keptIn(capture.title, plain))
     // Its tags read from its last line too: a name drops the tags that end it (tags-off-name.ts), so "Fix the
@@ -2397,8 +2400,8 @@ export function registerHaligtree(): void {
     // earlier fix still found no day (powers-claims-a, 27 Nov). Passed as tags.
     land(task, capture.title, tail)
     carryBody(task, id)
-    db.prepare("update captures set status = 'resolved' where id = ?").run(id)
-    return write({ ...task, resolved: [id] })
+    if (!filed) db.prepare("update captures set status = 'resolved' where id = ?").run(id)
+    return write({ ...task, resolved: filed ? [] : [id] })
   })
   // Before quick capture sends a task, for its "This will" line: the open task it would join (toTask's own addTask),
   // the note named as it will be (label(), its first line), or null.

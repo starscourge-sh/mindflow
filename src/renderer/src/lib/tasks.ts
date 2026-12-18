@@ -196,7 +196,8 @@ export async function makeTasks(notes: TaskNote[]): Promise<number> {
   // A task already open for a note, made from it before: that note is skipped.
   const tasked = new Set((await haligtree.tasks()).filter((task) => task.status === 'open' && task.fromId).map((task) => task.fromId!))
   const already = notes.filter((note) => tasked.has(note.id))
-  const closed = notes.filter((note) => !tasked.has(note.id) && note.capture && !note.open)
+  // A note filed out of the Inbox makes its task too, and stays where it is (main's toTask); only one already a task is left.
+  const closed: TaskNote[] = []
   const todo = notes.filter((note) => !already.includes(note) && !closed.includes(note))
   // Why some were left: "Skipped 2, already tasks", or both reasons counted.
   const reason = (n: number, why: 'task' | 'out'): string => (why === 'task' ? `already ${n === 1 ? 'a task' : 'tasks'}` : 'out of the Inbox')
@@ -214,7 +215,7 @@ export async function makeTasks(notes: TaskNote[]): Promise<number> {
   const mixed: { id: string; text: string }[] = []
   const made = (await Promise.all(todo.map(async (note, at) => {
     const work = (): Promise<Made | null | 'not-open' | { mixed: string }> => (note.capture ? haligtree.toTask(note.id) : haligtree.study(note.id, `Study ${quoted(unquoted(note.title), 80)}`, { from: 7, to: 7 + unquoted(note.title).length }))
-    const got = note.capture && at < 6 ? await flying(note.id, 'task', work) : await work()
+    const got = note.capture && note.open && at < 6 ? await flying(note.id, 'task', work) : await work()
     if (got && got !== 'not-open' && 'mixed' in got) return void mixed.push({ id: note.id, text: got.mixed })
     return got && got !== 'not-open' ? { made: got, note: note.id } : null
   }))).filter((one): one is { made: Made; note: string } => !!one)
