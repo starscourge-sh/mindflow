@@ -119,12 +119,13 @@ try {
   const named = kept.filter((one) => top && one.parent === top.id).map((one) => `${one.name}:${one.pages}`)
   check('a folder per Notes folder under “Apple Notes”, each with its notes', !!top && ['Recipes:20', 'Trips:18', 'Work:11'].every((one) => named.includes(one)), named.join(', '))
 
-  // 3. Writing shows what is left to sort, in all. (A window wide enough that the button is not folded into the page's “…”.)
+  // 3. The Inbox shows what is left to sort, in all: imported notes wait there until sorted (Writing held them until
+  // 18 Dec). (A window wide enough that the button is not folded into the page's “…”.)
   await size(1400, 900)
   await h.keyboard.press('Escape')
-  await go('articles')
+  await go('inbox')
   await h.waitForTimeout(800)
-  await h.screenshot({ path: join(shots, 'writing-first.png') })
+  await h.screenshot({ path: join(shots, 'inbox-to-sort.png') })
   const allLeft = await waitFor(() => h.getAttribute('[data-sort-all]', 'data-sort-all', { timeout: 500 }).catch(() => null), 6000)
   check('the list header counts every one left to sort', allLeft === '49', String(allLeft))
   await size(1100, 760)
@@ -167,7 +168,7 @@ try {
   await h.click('[data-sort-bin]')
   await h.waitForTimeout(900)
   const binned = (await importedIds()).length
-  check('Bin puts it in the Bin, and it no longer counts', binned === 48 && (await h.getAttribute('[data-sort-bar]', 'data-sort-bar')) === '45', `${binned} left in Writing`)
+  check('Bin puts it in the Bin, and it no longer counts', binned === 48 && (await h.getAttribute('[data-sort-bar]', 'data-sort-bar')) === '45', `${binned} left`)
   // ⌘Z takes the Bin back, even with the caret in the next note: the note returns, still to sort.
   await h.keyboard.press('Meta+z')
   await h.waitForTimeout(900)
@@ -181,9 +182,11 @@ try {
   check('a tag written in by hand sorts it', !(await articles()).find((one) => one.id === baking.id)?.unsorted)
   // Mark all as sorted, and Undo: with none left, the to-sort button goes.
   const everyOne = await importedIds()
-  await v('imports:sorted', everyOne, true)
-  check('every note marked sorted: no to-sort button', await waitFor(async () => !(await h.$('[data-sort-all]')), 4000))
-  await v('imports:sorted', everyOne, false)
+  // Every one kept in Writing (sorted), then back to the Inbox, as the pass's Keep and its Undo do.
+  const setStatus = (status) => h.evaluate(([ids, to]) => Promise.all(ids.map((id) => window.api.captures.save(id, { status: to }))), [everyOne, status])
+  await setStatus('filed')
+  check('every note sorted: no to-sort button', await waitFor(async () => !(await h.$('[data-sort-all]')), 4000))
+  await setStatus('open')
 
   // 5. Brought in again: nothing twice.
   await h.evaluate(() => void window.api.importFrom('apple-notes'))

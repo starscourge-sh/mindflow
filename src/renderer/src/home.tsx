@@ -71,7 +71,7 @@ import { FolderRows, ProjectMark, TOP_DROP, projectIcon, WritingFolders, newFold
 import { PROJECTS_TOP, ProjectsTree } from './components/haligtree/side-projects'
 import { ProjectView, ProjectsView } from './components/haligtree/projects-view'
 import { askProject, newProjectHere, projects, useProjects } from '@/lib/projects'
-import { WritingPages } from './components/haligtree/side-writing'
+import { WritingList, WritingPages } from './components/haligtree/side-writing'
 import { useEveryFold, useFold, type FoldKey } from '@/lib/side-folds'
 import { askFolder, folders, useCaptureFolderOf, useFolderOf, useFolders, type FolderKind } from '@/lib/folders'
 import { writingHolds } from '@/lib/writing-count'
@@ -3205,12 +3205,17 @@ export function Home(): React.JSX.Element {
               // top, as one let go on the row did. The panel runs to the sidebar's foot, so there is always room to aim at.
               if (headless) return (
                 <RowMenu key={section.id} list items={list === 'writing' ? spaceMenu : () => [{ label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(null, 'gems') }]}>
-                  <div data-side-tab-tree={section.id} data-side-view={writingAsList && list === 'nugget' ? 'list' : 'tree'} data-menu-room data-writing-drop={list === 'writing' ? '' : undefined} data-keep-drop="none" data-row-drop={TOP_DROP} aria-label={`${section.label}: its folders and pages`}
-                    className={`flex min-h-24 flex-1 flex-col rounded-md ${writingAsList && list === 'nugget' ? '' : 'pb-6'} transition-colors duration-80 data-[drop-hot]:bg-accent/40 data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_10%,transparent)]`}>
+                  <div data-side-tab-tree={section.id} data-side-view={writingAsList ? 'list' : 'tree'} data-menu-room data-writing-drop={list === 'writing' ? '' : undefined} data-keep-drop="none" data-row-drop={TOP_DROP} aria-label={`${section.label}: its folders and pages`}
+                    className={`flex min-h-24 flex-1 flex-col rounded-md ${writingAsList ? '' : 'pb-6'} transition-colors duration-80 data-[drop-hot]:bg-accent/40 data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_10%,transparent)]`}>
                     {/* Notes first's "List": Gems' own list in the sidebar's place, its rows, groups, Display and filters
-                        (items-view.tsx `sidebar`), in a pane of its own so the page's list keeps the keys. Writing, whose
-                        notes are the Inbox's own kind since 18 Dec, stays its tree here. */}
-                    {writingAsList && list === 'nugget' ? (
+                        (items-view.tsx `sidebar`), in a pane of its own so the page's list keeps the keys. Writing's: its
+                        folders, then its loose notes as list rows (side-writing.tsx `WritingList`). */}
+                    {writingAsList && list === 'writing' ? (
+                      <PaneContext.Provider value="sidebar">
+                        <WritingList pages={keptNotes.filter((one) => !captureHomes[one.id])} lit={noteNow?.id} onOpen={(type, id) => open(type, id)}
+                          under={<FolderRows side="writing" parent={null} onPlace={(id) => setView({ id: 'folders', folder: id })} onOpenItem={(type, id, folder) => open(type, id, undefined, folder)} lit={noteNow?.id} noteIn={keptFolder} />} />
+                      </PaneContext.Provider>
+                    ) : writingAsList ? (
                       <PaneContext.Provider value="sidebar">
                         {/* Writing's page's own top level (folder-view.tsx OneFolder): its folders first, each folding open in place
                             as a tree, then only the pages in no folder, by date. A page in a folder lives in it, never in the list

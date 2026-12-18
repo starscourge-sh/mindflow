@@ -5,7 +5,7 @@ import { SimilarNotes } from './similar-notes'
 import { SameBook, pdfIn } from '@/components/pdf/same-book'
 import { propertySorts } from '@/lib/property-sorts'
 import { ReadsIn } from '@/lib/reads-in'
-import { cloneElement, Fragment, startTransition, useEffect, useRef, useState } from 'react'
+import { cloneElement, Fragment, startTransition, useEffect, useMemo, useRef, useState } from 'react'
 import { menuIcon } from '@/components/ui/menu-icon'
 import { useGroups } from '@/lib/groups'
 import { SECTIONS } from './places'
@@ -57,7 +57,7 @@ import { ThoughtDock } from './thought-bar'
 import { RemindMe, SourceRow, sourceField } from './items-view'
 import { openPdf } from '@/components/pdf/pdf-reader'
 import { bookOf } from '@/lib/pdf-in'
-import { BookOpen, Quote, TextSelect, Waypoints } from 'lucide-react'
+import { BookOpen, Inbox, Quote, TextSelect, Waypoints } from 'lucide-react'
 import { keepAsking } from './questions-view'
 import { ReadThrough } from './read-through'
 import { enqueue, readQueue } from '@/lib/reading-queue'
@@ -143,6 +143,9 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   onOpen?: (type: string, id: string) => void
 }): React.JSX.Element {
   const all = useCaptures(true)
+  // Imported notes still in the Inbox, not yet sorted: the Inbox's “N to sort” (they waited in Writing until 18 Dec).
+  const toSort = useMemo(() => (inboxPage && !unloaded(all) ? all.filter((one) => one.status === 'open' && !!one.importedAt && !one.archivedAt).map((one) => one.id) : []), [all, inboxPage])
+  const [sorting, setSorting] = useState<string[] | null>(null)
   // "Show dealt with too", kept in the step: off each time the Inbox is opened, on for a link to
   // something sorted (home.tsx sends Everything's links here with tab 'sorted'); Back finds it as it was.
   const nav = useNavNow()
@@ -684,7 +687,12 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
         // What is picked always shows: the buttons may fold into ⋯ in a narrow window, the count never does.
         count={chosen.length || (title === 'Inbox' ? undefined : counted)}
         search={!chosen.length && <ListSearch fold="always" value={query} onChange={(words) => (setQuery(words), setCursor(-1))} onDone={() => setCursor(0)} placeholder={`Search in ${title}`} />}
-        main={newNote && !chosen.length ? (
+        main={inboxPage && toSort.length > 0 && !chosen.length ? (
+          // Imported notes still to sort wait here, in the Inbox, with the one pass through them (read-through.tsx `sorting`).
+          <Act variant="outline" icon={Inbox} label={`${num(toSort.length)} to sort`} tip="Go through every imported note not yet sorted: keep, tag or bin each" data-sort-all={toSort.length} onSelect={() => setSorting(toSort)}>
+            {`${num(toSort.length)} to sort`}
+          </Act>
+        ) : newNote && !chosen.length ? (
           <Button variant="ghost" size="default" data-new-writing="note" onClick={newNote}>
             <Plus className="size-3.5" />
             {/* Words where the line has room; beside a note (a line under 36rem) the icon, its name in the tip and to a screen reader. */}
@@ -860,6 +868,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
         {windowed && !olderShown && older.length > 0 && <OlderLine days={days} older={older.length} onFlip={() => showOlder(true)} />}
       </Page>
       )}
+      {sorting && <ReadThrough items={sorting.map((id) => ({ type: 'capture', id }))} sorting onClose={() => setSorting(null)} />}
       {readFrom !== null && (
         <ReadThrough
           items={readable.map((one) => ({ type: 'capture', id: one.id }))}

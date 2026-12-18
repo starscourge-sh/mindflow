@@ -418,12 +418,16 @@ export function ReadThrough({ items: given, start = 0, onClose, queue: started, 
     setTimeout(() => chime('wrapped'), 200)
     onClose()
   }
+  // An imported note waiting in the Inbox is sorted by leaving it, kept in Writing (every note one kind, 18 Dec); a gem
+  // or question an import brought by its own mark.
+  const note = item?.type === 'capture'
+  const sorted = (id: string, on: boolean): Promise<unknown> => (note ? window.api.captures.save(id, { status: on ? 'filed' : 'open' }) : haligtree.sorted([id], on))
   const sort = {
     keep: (): void => {
       if (!item) return
       const id = item.id
       chime('done')
-      void haligtree.sorted([id], true).then(() => settled(id, 'Kept, and sorted', () => haligtree.sorted([id], false)))
+      void sorted(id, true).then(() => settled(id, note ? 'Kept in Writing, and sorted' : 'Kept, and sorted', () => sorted(id, false)))
     },
     tag: (name: string): void => {
       if (!item) return
@@ -433,7 +437,8 @@ export function ReadThrough({ items: given, start = 0, onClose, queue: started, 
       void haligtree.passTag(id, name, true).then((doc) => {
         if (doc === null) return void chime('nope')
         chime('tag')
-        settled(id, `Tagged #${name}, and sorted`, () => Promise.all([haligtree.passTag(id, name, false), haligtree.sorted([id], false)]))
+        void (note ? sorted(id, true) : Promise.resolve())
+        settled(id, `Tagged #${name}, and sorted`, () => Promise.all([haligtree.passTag(id, name, false), sorted(id, false)]))
       })
     },
     move: (group: string | null, name: string): void => {
@@ -933,7 +938,7 @@ export function ReadThrough({ items: given, start = 0, onClose, queue: started, 
       {composerFor && !sorting && (clueMode || thoughtBar) && <div className="relative shrink-0 px-6 pt-1 pb-2 sm:px-16"><ThoughtBar key={composerFor} id={composerFor} clue={clueMode} /></div>}
       {queue && <UpNext queue={queue} at={at} read={read} onSkip={upNext.skip} onDone={upNext.done} onOpen={upNext.open} />}
       {sorting && item && (
-        <SortBar left={items.filter((one) => !sortedHere.includes(one.id) && !binned.includes(one.id)).length} tagging={tagging} moving={moving} groups={groups} own={group}
+        <SortBar left={items.filter((one) => !sortedHere.includes(one.id) && !binned.includes(one.id)).length} tagging={tagging} moving={moving} groups={note ? [] : groups} own={note ? undefined : group}
           onTagging={setTagging} onMoving={setMoving} onKeep={sort.keep} onTag={sort.tag} onMove={sort.move} onBin={sort.bin} />
       )}
       {/* The only furniture: where you are, and the way to the next. Quiet until the pointer moves. */}
