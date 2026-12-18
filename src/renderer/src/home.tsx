@@ -3471,8 +3471,10 @@ export function Home(): React.JSX.Element {
                 )}
                 {/* In the List look, Favorites is one of the List's groups: its heading over rows drawn as the List draws its pages, a
                     tile, the name and what it is, never a tree of small rows above a list of large ones (the owner, 16 Dec:
-                    "maybe favorites should have its variant for this be a group"). */}
-                {pinsPanel(<Unfold open={pinsOpen || narrow || (pinsListed && !favoritesDrawn)}><Branches bare={narrow || !!tab || pinsListed} className={`flex flex-col gap-px ${narrow || tab || pinsListed ? '' : 'ml-5'}`}>{[
+                    "maybe favorites should have its variant for this be a group"). Those rows hang off its heading on the tree
+                    line, indented as a folder's do: level with the heading, they read as a list of their own under it (the owner,
+                    18 Dec: "does not really look like its inside, does it?"). */}
+                {pinsPanel(<Unfold open={pinsOpen || narrow || (pinsListed && !favoritesDrawn)}><Branches bare={narrow || !!tab} className={`flex flex-col gap-px ${narrow || tab ? '' : 'ml-5'}`}>{[
                   // "What Haligtree can do", in Favorites for a newcomer until they take it out (Settings' powersPinned).
                   ...(powersPin ? [(
                     <RowMenu key="powers-pin" items={[
