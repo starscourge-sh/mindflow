@@ -567,6 +567,12 @@ try {
     check('Close the week: ⌘↵ closes it, "Week closed. Next week: Finish the move"', !(await sheet.count()) && said.includes('Week closed. Next week: Finish the move'), said.slice(0, 200))
     const t = (await tasks()).find((one) => one.id === moved)
     check('Close the week: the task moved on is due next week', !!t?.dueAt && new Date(t.dueAt) > new Date(await h.evaluate(() => Date.now())), JSON.stringify({ due: t?.dueAt }))
+    // Closing the week and reading it back are one evening (the 18 Dec board): its digest opens next, over the page; Esc
+    // leaves it, as a person does who will read it later.
+    const story = h.locator('[data-wrap-story^="week:"]')
+    await story.waitFor({ timeout: 8000 }).catch(() => undefined)
+    check('Close the week: the week\'s digest opens after it', (await story.count()) > 0, await h.evaluate(() => document.querySelector('[role="dialog"]')?.getAttribute('aria-label') ?? 'no dialog'))
+    for (let i = 0; i < 4 && (await story.count()); i++) await (await h.keyboard.press('Escape'), wait(700))
     await cmdk("Week's page", "Week's page").catch(() => side('Journal'))
     check("Close the week: the week's page keeps the summary", (await pageText()).includes('Started the move'), (await pageText()).slice(0, 300))
   })
