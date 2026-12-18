@@ -4,7 +4,7 @@ import { TaskSite } from './task-site'
 import { CardAt, CarriedCard, swallowRelease } from './carry'
 import { whenDrawn } from '@/lib/when-drawn'
 import { useReading, useReadsIn, useSeen } from '@/lib/reads-in'
-import { CalendarClock, CalendarX2, Check, ChevronDown, Hourglass, PanelLeft, Plus, Repeat as RepeatIcon } from 'lucide-react'
+import { CalendarClock, CalendarX2, Check, ChevronDown, Hourglass, PanelLeft, Repeat as RepeatIcon } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Button } from '@/components/ui/button'
 import { ChevronLeft, ChevronRight } from '@/components/ui/icons'
@@ -23,7 +23,7 @@ import { CALM, land as landOn, type Landing } from '@/lib/snap'
 import { call, unloaded, useLive, haligtree, whenInLine, type Item, type Task } from '@/lib/haligtree'
 import { lengthSaid } from '../../../../main/day-load'
 import { dayjs, dayKey, num, plural, type Dayjs } from '../../../../main/dates'
-import { Island, POP_ISLANDS, Rolling, Tip, listEnd, stage, typing, useScrollEnds } from './ui'
+import { Island, NewButton, POP_ISLANDS, Rolling, Tip, listEnd, stage, typing, useScrollEnds } from './ui'
 import { MORE_STEP } from './show-more'
 import { IslandBox, useFold } from './islands'
 import { RowMenu, type RowItem } from './row-menu'
@@ -938,7 +938,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
         {/* This view's own: what it shows (⌘K searches it), and a new event. */}
         <div className="flex shrink-0 items-center gap-2">
           {mode === 'month' ? <MonthShowMenu>{tight && panelLines}</MonthShowMenu> : <DayShowMenu on={marked} onChange={setMarked}>{tight && panelLines}</DayShowMenu>}
-          <Tip label="A new event (N)"><Button size="sm" data-cal-new-event aria-label="New event" className="h-8" onClick={newEvent}><Plus /><span className="hidden @[46rem]/head:inline">New event</span></Button></Tip>
+          <Tip label="A new event (N)"><NewButton data-cal-new-event aria-label="New event" className="@max-[46rem]/head:w-7 @max-[46rem]/head:px-0" onClick={newEvent}><span className="hidden @[46rem]/head:inline">New event</span></NewButton></Tip>
         </div>
       </header>
       {/* Clipped, never scrollable: the floating panel's field takes the keys while it is still off to the right, and a box that

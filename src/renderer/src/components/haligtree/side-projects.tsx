@@ -13,6 +13,7 @@ import { chime } from '@/lib/sound'
 import { openItems } from '@/lib/open-ways'
 import { GROUP_COLORS, tintOf } from '@/lib/groups'
 import { actsOn } from '@/lib/one-or-many'
+import { escapeLetsGo, useSelectAll } from '@/lib/select-all'
 import { projectSaid, PROJECT_DEPTH, TOO_DEEP, asFolders, askMergeFor, askProjectFor, gatherTag, newProjectHere, stopGathering, openIn, projectPath, projects, useProjects, type Project } from '@/lib/projects'
 
 /**
@@ -26,6 +27,20 @@ import { projectSaid, PROJECT_DEPTH, TOO_DEEP, asFolders, askMergeFor, askProjec
 
 /** Tasks' own row in the sidebar (home.tsx): a project carried onto it goes to the top, out of the one holding it. */
 export const PROJECTS_TOP = 'projects-top'
+
+
+/**
+ * Which of the Projects page's two trees the keys are for: the one last pressed in, the open projects until then. The
+ * page's ⌘A and Esc come from anywhere on it, as every list's do (lib/select-all.ts): its own keys on the tree's rows
+ * worked only while a row had the focus, so ⌘A did nothing after a click elsewhere on the page and Esc did nothing once
+ * the focus had left the rows (the owner, 18 Dec: "i selected all, and then cliciked esc, nothing happens").
+ */
+let archivedInFront = false
+if (typeof window !== 'undefined')
+  window.addEventListener('pointerdown', (event) => {
+    const tree = event.target instanceof Element ? event.target.closest('[data-projects-tree]') : null
+    if (tree?.closest('[data-projects-page]')) archivedInFront = tree.hasAttribute('data-archived')
+  }, true)
 
 /** A tree's row and where it stands in it: how deep, whether it is the last of what holds it. */
 type Line = { one: Project; depth: number }
@@ -164,9 +179,26 @@ export function ProjectsTree({ here, onOpen, page = false, archived = false, und
     last.current = id
     return true
   }
+  // On the Projects page, ⌘A and Esc from anywhere on it, by the code every list picks with; in the sidebar, on its rows.
+  const onPage = page && !madeUp
+  const inFront = (): boolean => onPage && archivedInFront === archived && !!document.querySelector('[data-projects-page]')
+  useSelectAll(() => keys, picked, setPicked, { enabled: onPage, here: inFront })
+  // The archived tree folded away: the keys go back to the open projects.
+  useEffect(() => (onPage && archived ? () => void (archivedInFront = false) : undefined), [onPage, archived])
+  const pickedNow = useRef(picked)
+  pickedNow.current = picked
+  useEffect(() => {
+    if (!onPage) return
+    const onKey = (event: KeyboardEvent): void => {
+      if (!inFront() || typing() || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
+      escapeLetsGo(event, pickedNow.current.length, () => (chime('off'), setPicked([])), { stop: true })
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [onPage, archived]) // eslint-disable-line react-hooks/exhaustive-deps
   // Keys on the rows, as on every list: ⌘A picks them all, Esc lets go.
   const keysOn = (event: React.KeyboardEvent): void => {
-    if (typing()) return
+    if (onPage || typing()) return
     if (event.metaKey && !event.shiftKey && event.key.toLowerCase() === 'a') return (event.preventDefault(), event.stopPropagation(), chime('tick'), setPicked(keys))
     if (event.key === 'Escape' && picked.length) return (event.preventDefault(), event.stopPropagation(), chime('off'), setPicked([]))
   }

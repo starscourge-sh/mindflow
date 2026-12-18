@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { chime } from '@/lib/sound'
 import { call, haligtree, unloaded, useLive } from '@/lib/haligtree'
 import { num, plural } from '../../../../main/dates'
-import { Decoded, FIRST_PICTURES, Grows, Island, PANEL_FIELD, POP_ISLANDS, PanelRow, askSure, quietly, refuse, toast } from './ui'
+import { Decoded, NewButton, FIRST_PICTURES, Grows, Island, PANEL_FIELD, POP_ISLANDS, PanelRow, askSure, quietly, refuse, toast } from './ui'
 import { cn } from '@/lib/cn'
 import { ReadsIn } from '@/lib/reads-in'
 import { EXAMPLE_TAG } from '../../../../main/name'
@@ -171,8 +171,8 @@ export function DeckShelf({ place, onPlace, onOpen, onStudy, onPaste, onPicture,
     <TabControls>
       {/* A real button, outlined as Review's toolbar buttons are. Narrow, in icons before they would ever be cut: a + for New deck, the switch as two icons; each named on hover. */}
       {compact
-        ? <Tip label="New deck"><Button variant="outline" size="sm" aria-label="New deck" className="size-8 cursor-pointer p-0" data-deck-new onClick={() => (chime('open'), newDeck())}><Plus className="size-4" /></Button></Tip>
-        : <Button variant="outline" size="sm" className="h-8 cursor-pointer px-3" data-deck-new onClick={() => (chime('open'), newDeck())}><Plus className="size-3.5" />New deck</Button>}
+        ? <Tip label="New deck"><Button variant="outline" size="sm" aria-label="New deck" className="size-7 cursor-pointer p-0" data-deck-new onClick={() => (chime('open'), newDeck())}><Plus className="size-4" /></Button></Tip>
+        : <NewButton data-deck-new onClick={() => (chime('open'), newDeck())}>New deck</NewButton>}
     </TabControls>
   )
   // No cards of your own yet (the example deck is not yours): the ways in, each with a tiny example, and the example deck to learn by doing.

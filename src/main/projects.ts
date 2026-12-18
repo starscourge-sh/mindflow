@@ -86,8 +86,8 @@ export function listProjects(): Project[] {
       where g.list = '${LIST}' order by at, made`).all() as (Omit<Project, 'open'> & { at: number; made: string })[]
   // Open, in Maybe and done, so a project with nothing to do says which it is: all done, only maybes, or nothing yet.
   const counts = new Map((db.prepare(`select project_id as id, sum(status = 'open' and held_at is null) as open, sum(status = 'open' and held_at is not null) as maybe,
-      sum(status = 'done') as done from tasks where project_id is not null group by 1`).all() as { id: string; open: number; maybe: number; done: number }[]).map((one) => [one.id, one]))
-  return rows.map(({ at: _at, made: _made, ...row }) => ({ ...row, open: counts.get(row.id)?.open ?? 0, maybe: counts.get(row.id)?.maybe ?? 0, done: counts.get(row.id)?.done ?? 0 }))
+      sum(status = 'done') as done, sum(status = 'dropped') as dropped from tasks where project_id is not null group by 1`).all() as { id: string; open: number; maybe: number; done: number; dropped: number }[]).map((one) => [one.id, one]))
+  return rows.map(({ at: _at, made: _made, ...row }) => ({ ...row, open: counts.get(row.id)?.open ?? 0, maybe: counts.get(row.id)?.maybe ?? 0, done: counts.get(row.id)?.done ?? 0, dropped: counts.get(row.id)?.dropped ?? 0 }))
 }
 
 /** A tag as the gathering keeps it: bare, lower case, no "#". */

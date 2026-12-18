@@ -290,5 +290,9 @@ export function stopGathering(project: Project): void {
  * empty), "All done" (finished, not empty), or "Nothing yet" (the owner, 30 Nov: "'no open tasks' even though it has
  * items is right but FEELS wrong").
  */
-export const projectSaid = (one: { open: number; maybe?: number; done?: number }): string =>
-  one.open ? `${num(one.open)} open${one.maybe ? ` · ${num(one.maybe)} maybe` : ''}` : one.maybe ? `${num(one.maybe)} in Maybe` : one.done ? 'All done' : 'Nothing yet'
+// Tasks in the Bin are said when nothing else is: "3 in the Bin", "All done · 1 in the Bin". Said "Nothing yet", a
+// project whose tasks were all binned read as never used (the owner, 18 Dec: "these projects are not honestly empty").
+export const projectSaid = (one: { open: number; maybe?: number; done?: number; dropped?: number }): string => {
+  const binned = one.dropped ? `${num(one.dropped)} in the Bin` : ''
+  return one.open ? `${num(one.open)} open${one.maybe ? ` · ${num(one.maybe)} maybe` : ''}` : one.maybe ? `${num(one.maybe)} in Maybe` : one.done ? `All done${binned ? ` · ${binned}` : ''}` : binned || 'Nothing yet'
+}

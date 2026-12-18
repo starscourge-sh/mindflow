@@ -426,6 +426,20 @@ export function LengthPicker({ task, children, tip }: { task: Pick<Task, 'id' | 
   )
 }
 
+/**
+ * A faint "+ date" an open task with no day shows on pointing, before its "+ time": the day picker its date chip and its
+ * menu's “Pick a date…” open, in one press (the owner, 18 Dec: "similar to the time shortcut, we need a date short cut
+ * instead of context menu to find it"). A task with a day shows the day itself in its small line, pressable there.
+ */
+export function TaskDateGhost({ task }: { task: Task }): React.JSX.Element | null {
+  if (task.status !== 'open' || task.dueAt || task.recurrence) return null
+  return (
+    <DatePicker chip quick value={null} onChange={(due, timed) => setDue(task, due, timed)} span={spanFor(task)} tip="Give it a day. Click to pick one">
+      <span data-date-ghost className="rounded-md px-1.5 py-px text-xs text-muted-foreground transition-opacity duration-150 hover:bg-accent">+ date</span>
+    </DatePicker>
+  )
+}
+
 /** A task's length chip, pressable: the lengths in one press. A row with none shows a faint "+ time" on pointing (main.css). */
 export function TaskLength({ task }: { task: Task }): React.JSX.Element | null {
   if (!task.estimate) {
@@ -467,9 +481,11 @@ export function spanFor(task: Pick<Task, 'id' | 'dueAt' | 'allDay'> & Partial<Pi
  */
 export function setDue(task: Pick<Task, 'id' | 'dueAt' | 'allDay' | 'planFor'> & Partial<Pick<Task, 'spanEnd'>>, due: string | null, timed = false): void {
   const was = { due: task.dueAt, plan: task.planFor, allDay: task.allDay }
-  const allDay = timed ? false : !!task.allDay
   // A task that runs over days keeps its length when its first day moves, and its subtasks go with it (main, saveTask).
-  void haligtree.saveTask(task.id, { due, ...(timed ? { allDay: 0 } : {}) }).then((before) => {
+  // A day given to a task with none, no time set: all day, as the picker says. Saved with no word on it, the task kept
+  // its 9:00 and the notice said "Sunday 9:00" over a picker that said "All day" (the owner, 18 Dec).
+  const allDay = timed ? false : !task.dueAt || !!task.allDay
+  void haligtree.saveTask(task.id, { due, ...(timed ? { allDay: 0 } : due && !task.dueAt ? { allDay: 1 } : {}) }).then((before) => {
     toast(due ? kidsSaid(`Moved to ${whenInLine(due, allDay)}`, before) : 'No date now', guarded([{ type: 'task', id: task.id }], () => void haligtree.saveTask(task.id, { ...was, ...(before === true ? {} : before) })))
   })
 }
@@ -637,11 +653,19 @@ export function TaskDateAt(): React.JSX.Element | null {
   const [asked, setAsked] = useState<{ id: string; at: DOMRect; n: number } | null>(null)
   const tasks = useLive(haligtree.tasks, null as Task[] | null)
   useEffect(() => {
-    const ask = (event: Event): void => (chime('open'), setAsked((was) => ({ id: (event as CustomEvent<string>).detail, at: placeFor(), n: (was?.n ?? 0) + 1 })))
+    const rowOf = (id: string): Element | null => document.querySelector(`[data-task-row][data-id="${CSS.escape(id)}"] [data-task-title]`)
+    const ask = (event: Event): void => { const id = (event as CustomEvent<string>).detail; chime('open'); setAsked((was) => ({ id, at: placeFor(rowOf(id)), n: (was?.n ?? 0) + 1 })) }
     window.addEventListener('haligtree:task-date-at', ask)
     return () => window.removeEventListener('haligtree:task-date-at', ask)
   }, [])
   const task = asked && tasks?.find((one) => one.id === asked.id)
+  // Its row held lit while its picker is open, so it is plain which task the day is for (the owner, 18 Dec: "no visual
+  // indication as to what the task is"); the picker stands beside the row's words (`rowOf`), not where the menu was.
+  useEffect(() => {
+    const row = asked ? document.querySelector(`[data-task-row][data-id="${CSS.escape(asked.id)}"]`) : null
+    row?.setAttribute('data-dating', '')
+    return () => row?.removeAttribute('data-dating')
+  }, [asked?.id, asked?.n]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!asked || !task) return null
   return <DatePicker key={asked.n} place={asked.at} onClose={() => setAsked(null)} time allDay={!!task.allDay} value={task.dueAt} onChange={(due, timed) => setDue(task, due, timed)} span={spanFor(task)} />
 }
@@ -1090,6 +1114,12 @@ export function dayCleared(back: () => void, keep?: { label: string; key: string
 export async function landed(made: Made, here: string): Promise<string> {
   const task = await haligtree.task(made.id)
   if (!task) return 'Task added'
+  // Typed on Upcoming with no day in the words: tomorrow, so it stands where it was typed. It went to Later, off the
+  // page, with only a notice to say where (the owner, 18 Dec: "fix").
+  if ((here === 'upcoming' || here === 'tomorrow') && !made.existed && homeOf(task) === 'later' && !bucket(task) && !task.dueAt && !task.heldAt) {
+    await haligtree.saveTask(task.id, { due: shiftTo(1, null) })
+    return 'Added for tomorrow'
+  }
   const home = homeOf(task)
   const later = bucket(task)
   if (home === here) return 'Task added'
@@ -1247,7 +1277,11 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const [writing, setWriting] = useState<{ after: string | null; /** A line above this task (⇧O) rather than under `after`. */ before?: string; step?: string; /** A subtask line right under this subtask of `step`, not under the last of them. */ under?: string; text: string } | null>(null)
   // The task whose subtask line was just left: its row stays a moment, folding shut, so the rows under it glide up.
   const [stepGone, setStepGone] = useState<string | null>(null)
-  const example = !keep && !writing && !unloaded(real) && !unloaded(held) && !real.some((task) => task.status === 'open' && (mode === 'routines' ? !!task.recurrence : mode === 'later' ? homeOf(task) === 'later' : mode === 'upcoming' ? !task.recurrence : true)) && !held.length
+  // Upcoming's own are what end its example: a task with no day, put in Later, flipped it to the plain empty page while
+  // Upcoming still held nothing, a new painting with it (the owner, 18 Dec).
+  const example = !keep && !writing && !unloaded(real) && !unloaded(held) && !real.some((task) => task.status === 'open' && (mode === 'routines' ? !!task.recurrence : mode === 'later' ? homeOf(task) === 'later' : mode === 'upcoming' ? homeOf(task) === 'upcoming' : true)) && !held.length
+  /** The page's one painting, the same behind its example and its empty page: they picked by their own words, so one page showed two. */
+  const scene = mode === 'today' ? 'today' : `tasks:${mode}`
   const examples = useMemo(exampleTasks, [])
   // A drop's new places, drawn from the moment it is let go until the saved ones come back: the list switching to your
   // own order on that drop re-sorted it by the old places first, so the task stood back where it was picked up until
@@ -2641,7 +2675,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
         {/* What is hidden until a later day, on the tabs that leave it out: a box to tick, never one more tab (the same as the notes' list has). */}
         {!listsHidden && !example && !reading && <div data-snoozed-row className="list-words mt-3 empty:hidden"><SnoozedChip /></div>}
         {!listShown ? null : rows.length ? (
-          <Example on={example} tryIt={TRY_TASKS[mode]}>
+          <Example on={example} seed={scene} tryIt={TRY_TASKS[mode]}>
           {/* data-task-list: the box of its rows, inside which a carried task aims at the list, never the split (split-drop.tsx). */}
           <div ref={rowsBox} data-task-list="" {...rowsHover.handlers} className="relative isolate">
           <Highlight light={rowsHover.light} className="bg-accent/25" />
@@ -2897,8 +2931,11 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           // due today" over a day of thirteen tasks (the owner, 9 Dec). It points to the one tab that looks everywhere.
           mode === 'alltasks' ? <NoMatch typed={typed} what="No open task or subtask" /> : <NoMatch typed={typed} also="“All” looks through every task." />
         ) : (
-          <Rest seed="today" off={mode !== 'today'}>
-          <Empty
+          // On the add box's edges, left and right, its words on the box's ink edge: at the column's edge it stood wider
+          // than the box over it (the owner, 18 Dec, Upcoming). One painting for the page, its example's too (`scene`).
+          <div className="list-edge [&_[data-empty]]:px-[calc(var(--list-ink)-var(--list-edge))]">
+          <Rest seed={scene} off={mode !== 'today'}>
+          <Empty seed={scene}
             title={mode === 'today' ? 'Nothing due today' : mode === 'tomorrow' ? 'Nothing for tomorrow yet' : mode === 'routines' ? 'No routines' : mode === 'later' ? 'Nothing put off' : mode === 'alltasks' ? 'No open tasks' : 'Nothing coming up'}>
             {mode === 'routines'
               ? '“bins every week” comes back each week on the same day. “every! 3 days” counts from when you last did it.'
@@ -2913,6 +2950,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
               : 'Type one above with a day in the words: “friday” or “in 3 days”.'}
           </Empty>
           </Rest>
+          </div>
         )}
         {/* In the evening: tomorrow written down before bed, a task a line (tomorrow-lines.tsx). */}
         {/* The empty space under the day is paper: a click there starts a new line at the end, as in Reminders. */}
@@ -3094,6 +3132,7 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
             {naming
               ? <TaskRename task={task} onDone={named} />
               : <span dir="auto" data-title className={`${compact ? 'line-clamp-3 [overflow-wrap:anywhere]' : 'line-clamp-2 min-w-0 [overflow-wrap:anywhere]'} ${going ? '' : done ? 'text-muted-foreground line-through decoration-foreground/40' : ''}`}><span className={going ? 'mf-strike' : undefined}>{sought && hit ? <Marked text={name.text} query={sought} /> : <AppNamed id={task.id} text={name.text} />}</span></span>}
+            {!compact && <TaskDateGhost task={task} />}
             <TaskLength task={task} />
           </span>
           <TaskSmallLine task={task} time={time} project={project} more={more} extra={extra} compact={compact} shared={shared} />
@@ -4011,7 +4050,7 @@ function Checklist({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
                     onMove={(to, follow) => move(index, to, follow)}
                     onRemove={() => remove(index)}
                     onGraduate={(words) => graduate(words, index)}
-                    length={<TaskLength task={kid} />}
+                    length={<><TaskDateGhost task={kid} /><TaskLength task={kid} /></>}
                     // Its length said in its words ("~2h") is its length, as a task's is (the owner, 8 Dec, item 90).
                     onWords={(words) => {
                       if (words === kid.title) return

@@ -608,6 +608,87 @@ try {
   check('a project brought back from the archive: “Maybe” opens to as many rows as it counts, a subtask in it too, and Done still under it', !!step && maybe.said >= 1 && maybe.rows === maybe.said && maybe.done, JSON.stringify({ step: step?.title, ...maybe }))
   }
 
+  // Projects' list as the owner keeps it (18 Dec): ⌘A right after opening it, nothing clicked, picks every project;
+  // Esc lets them go. Its keys answered only while a row had the focus: "i selected all, and then cliciked esc, nothing
+  // happens", "cmd+a does not work here, even though it does for notes". And a project whose tasks all went to the Bin
+  // says so, never "Nothing yet": "these projects are not honestly empty".
+  {
+    const garden = await s.v('projects:make', 'Herb garden', null)
+    const kick = (await s.v('tasks')).find((t) => /Plan the kick/i.test(t.title))
+    if (kick) (await s.v('projects:file', [kick.id], garden), await s.v('task:save', kick.id, { status: 'dropped' }))
+    await h.getByRole('tab', { name: 'Projects' }).first().click(); await h.waitForTimeout(1200)
+    const rowsOf = () => h.evaluate(() => [...document.querySelectorAll('[data-projects-page] [data-projects-tree]:not([data-archived]) [data-project-row]')].map((one) => ({ id: one.dataset.projectRow, picked: !!one.closest('[data-folder-picked]') || one.hasAttribute('data-folder-picked') || one.getAttribute('aria-selected') === 'true', said: one.textContent.replace(/\s+/g, ' ').trim() })))
+    await h.keyboard.press('Meta+a'); await h.waitForTimeout(600)
+    const all = await rowsOf()
+    await h.keyboard.press('Escape'); await h.waitForTimeout(600)
+    const gone = await rowsOf()
+    check('Projects: ⌘A with nothing clicked picks every project, and Esc lets every one go', all.length >= 2 && all.every((one) => one.picked) && gone.every((one) => !one.picked), JSON.stringify({ all: all.map((one) => one.picked), gone: gone.map((one) => one.picked) }))
+    const said = all.find((one) => one.id === garden)?.said ?? ''
+    check('a project whose only task is in the Bin says “1 in the Bin”, not “Nothing yet”', /1 in the Bin/.test(said) && !/Nothing yet/.test(said), said)
+  }
+
+  // Maybe on Later, where the subtask put in Maybe above waits too (the owner, 18 Dec: "same maybe bug here"), and a task
+  // typed on Upcoming with no day: it stands there, under tomorrow, never off in Later ("fix").
+  {
+    const maybeHere = () => h.evaluate(() => ({
+      said: Number(document.querySelector('[data-on-hold]')?.textContent?.match(/Maybe\s*(\d+)/)?.[1] ?? -1),
+      rows: new Set([...document.querySelectorAll('[data-task-row][data-set-aside]')].map((one) => one.dataset.id)).size
+    }))
+    await h.getByRole('tab', { name: 'Later' }).first().click(); await h.waitForTimeout(1200)
+    if ((await h.locator('[data-on-hold]').first().getAttribute('aria-expanded')) !== 'true') await h.locator('[data-on-hold]').first().click()
+    await h.waitForTimeout(800)
+    const later = await maybeHere()
+    check('Later: “Maybe” opens to as many rows as it counts', later.said >= 1 && later.rows === later.said, JSON.stringify(later))
+    await h.getByRole('tab', { name: 'Upcoming' }).first().click(); await h.waitForTimeout(1200)
+    await h.locator('form.list-box input').first().click()
+    await h.keyboard.type('Oil the airlock hinges'); await h.keyboard.press('Enter'); await h.waitForTimeout(1500)
+    const oil = (await s.v('tasks')).find((t) => t.title === 'Oil the airlock hinges')
+    const tomorrow = await h.evaluate(() => { const d = new Date(); d.setDate(d.getDate() + 1); return d.toDateString() })
+    const onPage = oil ? await h.locator(`[data-task-row][data-id="${oil.id}"]`).count() : 0
+    const told = await h.evaluate(() => document.body.innerText.includes('Added for tomorrow'))
+    check('Upcoming: a task typed with no day gets tomorrow and stands on Upcoming, said “Added for tomorrow”', !!oil?.dueAt && new Date(oil.dueAt).toDateString() === tomorrow && onPage > 0 && told, JSON.stringify({ due: oil?.dueAt, onPage, told }))
+
+    // A day from the row itself (the owner, 18 Dec: "we need a date short cut instead of context menu to find it"): a
+    // task with no day, pointed at, shows “+ date” beside “+ time”; Tomorrow there gives it tomorrow, all day, said with no
+    // hour. Then “Pick a date…” from its menu: the picker stands by its row, and the row is held lit while it is open
+    // ("no visual indication as to what the task is").
+    await h.getByRole('tab', { name: 'Later' }).first().click(); await h.waitForTimeout(1000)
+    await h.locator('form.list-box input').first().click()
+    await h.keyboard.type('Sand the rover seats'); await h.keyboard.press('Enter'); await h.waitForTimeout(1500)
+    const sand = (await s.v('tasks')).find((t) => t.title === 'Sand the rover seats')
+    const sandRow = h.locator(`[data-task-row][data-id="${sand?.id}"]`).first()
+    await sandRow.hover(); await h.waitForTimeout(300)
+    const ghosts = await sandRow.evaluate((row) => [...row.querySelectorAll('[data-date-ghost], [data-length-ghost]')].map((one) => ({ what: one.hasAttribute('data-date-ghost') ? 'date' : 'time', seen: getComputedStyle(one).opacity === '1', x: Math.round(one.getBoundingClientRect().left) })))
+    await sandRow.locator('[data-date-ghost]').click(); await h.waitForTimeout(500)
+    const litWhileOpen = await sandRow.evaluate((row) => getComputedStyle(row).backgroundColor !== 'rgba(0, 0, 0, 0)')
+    await h.getByRole('button', { name: 'Tomorrow', exact: true }).first().click(); await h.waitForTimeout(1000)
+    const dated = (await s.v('tasks')).find((t) => t.id === sand?.id)
+    const notice = await h.evaluate(() => [...document.querySelectorAll('[data-sonner-toast]')].map((one) => one.textContent).join(' | '))
+    check('a dateless task shows “+ date” before “+ time” on pointing; Tomorrow there gives it tomorrow, all day, the row lit while the picker was open, the notice with no hour',
+      ghosts.length === 2 && ghosts.every((one) => one.seen) && ghosts[0].what === 'date' && ghosts[0].x < ghosts[1].x && litWhileOpen
+        && !!dated?.dueAt && new Date(dated.dueAt).toDateString() === tomorrow && dated.allDay === 1 && /Moved to/.test(notice) && !/\d:\d\d/.test(notice.split('|').at(-1)),
+      JSON.stringify({ ghosts, litWhileOpen, due: dated?.dueAt, allDay: dated?.allDay, notice }))
+    await sandRow.locator('[data-title]').click({ button: 'right' }); await h.waitForTimeout(400)
+    await h.getByRole('menuitem', { name: /Pick a date/ }).first().click(); await h.waitForTimeout(900)
+    const placed = await h.evaluate((id) => {
+      const row = document.querySelector(`[data-task-row][data-id="${id}"]`)
+      const pop = [...document.querySelectorAll('[data-slot="popover-content"], [role="dialog"]')].at(-1)
+      const r = row?.getBoundingClientRect(); const p = pop?.getBoundingClientRect()
+      return { lit: row?.hasAttribute('data-dating') ?? false, gap: r && p ? Math.round(Math.max(0, p.top - r.bottom, r.top - p.bottom)) : -1 }
+    }, sand?.id)
+    await h.keyboard.press('Escape'); await h.waitForTimeout(400)
+    check('“Pick a date…” from a row\'s menu: the picker stands by that row and the row is held lit', placed.lit && placed.gap >= 0 && placed.gap <= 24, JSON.stringify(placed))
+
+    // One “New …” in every top bar (the owner, 18 Dec: "why doesn't that CTA look like 'new goal'"): Projects' and Goals'
+    // the same box.
+    const boxOf = (sel) => h.evaluate((sel) => { const el = document.querySelector(sel); if (!el) return null; const st = getComputedStyle(el); return { h: Math.round(el.getBoundingClientRect().height), radius: st.borderTopLeftRadius, border: st.borderTopWidth, line: st.borderTopColor } }, sel)
+    await h.getByRole('tab', { name: 'Projects' }).first().click(); await h.waitForTimeout(900)
+    const newProject = await boxOf('[data-projects-new]')
+    await h.getByRole('tab', { name: 'Goals' }).first().click(); await h.waitForTimeout(1200)
+    const newGoal = await boxOf('[data-new-goal]')
+    check('Projects\' “New project” and Goals\' “New goal” wear one box: height, corners and border alike', !!newProject && JSON.stringify(newProject) === JSON.stringify(newGoal), JSON.stringify({ newProject, newGoal }))
+  }
+
   // The Eisenhower matrix with a task opened beside it: its boxes stack in the narrow list rather than squeeze two
   // by two until words break mid-word ("oxygenato r repair", 13 Dec frames).
   await h.keyboard.press('Meta+k'); await h.waitForTimeout(500); await h.keyboard.type('Eisenhower'); await h.waitForTimeout(700); await h.keyboard.press('Enter'); await h.waitForTimeout(1500)

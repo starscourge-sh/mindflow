@@ -21,7 +21,7 @@ import { ProjectBoard } from './project-board'
 import { ProjectsTree, projectMenu } from './side-projects'
 import { ProjectMark } from './side-folder-section'
 import { TasksTabs, TasksView } from './tasks-view'
-import { Empty, Island, Kbd, Page, Rolling, Tip, openTag, quietly, sayNow, typing } from './ui'
+import { Empty, NewButton, Island, Kbd, Page, Rolling, Tip, openTag, quietly, sayNow, typing } from './ui'
 import { Example } from './example'
 import { EXAMPLE } from '@/lib/examples'
 import { num } from '../../../../main/dates'
@@ -48,7 +48,7 @@ export function ProjectsView({ onOpen }: { onOpen: (type: string, id: string) =>
             <Button variant="ghost" size="sm" data-projects-fold-all={anyOpen ? 'fold' : 'open'} onClick={foldAll}>{anyOpen ? <ChevronsDownUp className="size-3.5" /> : <ChevronsUpDown className="size-3.5" />}{anyOpen ? 'Fold all' : 'Open all'}</Button>
           </Tip>
         )}
-        <Button variant="ghost" size="sm" data-projects-new="" onClick={() => void newProjectHere(null)}><Plus className="size-3.5" />New project</Button>
+        <NewButton data-projects-new="" onClick={() => void newProjectHere(null)}>New project</NewButton>
       </>}>
       <TasksTabs mode="projects" onOpen={onOpen} />
       {/* None ever made: the tab as it will look, a few made-up projects drawn by its own tree (one holding a
@@ -80,7 +80,7 @@ export function ProjectsView({ onOpen }: { onOpen: (type: string, id: string) =>
 /** A made-up project for the empty tab's example: never saved, its id an example's. */
 const exampleProject = (n: number, name: string, color: string | null, open: number, parent: number | null = null): Project => ({
   id: `${EXAMPLE}project-${n}`, name, icon: null, color, parent: parent === null ? null : `${EXAMPLE}project-${parent}`, starred: 0, archived: 0,
-  folded: 0, open, maybe: 0, done: 0, folder: null, gathers: null
+  folded: 0, open, maybe: 0, done: 0, dropped: 0, folder: null, gathers: null
 })
 /** A course with an essay inside it, a trip and a reading year: what people keep projects for. */
 const exampleProjects = (): Project[] => [
@@ -195,7 +195,9 @@ function ProjectHead({ id, board = false, onOpen }: { id: string; /** On the boa
   const done = tasks.filter((task) => task.projectId === id && task.status === 'done' && !!task.completedAt && task.completedAt >= week).length
   // How many are still to go is the page's own count, on the line above (List's and Board's alike): said here as well, the
   // page read "2 to go" over "2 open" (13 Dec frames). Here only what the line does not say.
-  const counts = done > 0 ? `${num(done)} done this week` : project.open > 0 ? '' : 'No tasks yet'
+  // With nothing open and nothing done this week, what it does hold, in the words its row in the list uses: "No tasks
+  // yet" stood over a project of done, Maybe or binned tasks.
+  const counts = done > 0 ? `${num(done)} done this week` : project.open > 0 ? '' : projectSaid(project)
   return (
     <div data-project-head={id} className="@container/head flex flex-col">
       <ProjectPath trail={path} onOpen={onOpen} />

@@ -23,6 +23,8 @@ export type Project = {
   maybe: number
   /** Its own tasks done. */
   done: number
+  /** Its own tasks in the Bin: said when nothing else is there, so a project with only those never reads as unused. */
+  dropped: number
   /** Its working folder (a Writing folder), whose notes its page shows; null for none. */
   folder: string | null
   /** The tag it gathers, bare ("health"): every open task in no project carrying it files itself here. Null: none. */
