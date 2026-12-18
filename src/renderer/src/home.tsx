@@ -2629,10 +2629,15 @@ export function Home(): React.JSX.Element {
   // "Writing as" Tree or List: in the sidebar's right-click, and in the List's own empty room, the way back to the tree.
   const writingAs = (): RowItem => ({ swatches: (['tree', 'list'] as const).map((one) => ({ color: 'transparent', label: one === 'tree' ? 'Writing as a file tree' : 'Writing as its list, with pictures and groups', word: one === 'tree' ? 'Tree' : 'List', on: one === writingView,
     icon: one === 'tree' ? <ListTree className="size-3.5" /> : <LayoutList className="size-3.5" />, run: () => setWritingView(one) })), name: 'Writing as', row: 'Writing as' })
+  // The making rows, and the rest: the List's own menu has its own making island and takes only the rest (by name, never
+  // by place: "New board" put in at the top once let "New folder" through twice, 18 Dec).
   const spaceMenu = (): RowItem[] => [
     { label: 'New page', run: () => addPage() },
     { label: 'New board', run: () => addBoard() },
     { label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(null) },
+    ...spaceRest()
+  ]
+  const spaceRest = (): RowItem[] => [
     'separator',
     ...(!SANDBOX && openBook ? [
       { heading: colourHeading(openBook) },
@@ -3195,7 +3200,7 @@ export function Home(): React.JSX.Element {
                             as a tree, then only the pages in no folder, by date. A page in a folder lives in it, never in the list
                             with its folder named (the owner, 16 Dec: "where are the folders?"). */}
                         {/* On Gems, the same for Gems: its folders, then the gems in none of them (the owner, 17 Dec). */}
-                        <ItemsView key={list} tier={list} inFolder={{ id: 'unfiled', name: section.label }} sidebar={{ onOpen: (type, id) => open(type, id), lit: noteNow?.id, room: list === 'article' ? ['separator', ...spaceMenu().slice(2)] : [] }}
+                        <ItemsView key={list} tier={list} inFolder={{ id: 'unfiled', name: section.label }} sidebar={{ onOpen: (type, id) => open(type, id), lit: noteNow?.id, room: list === 'article' ? spaceRest() : [] }}
                           under={<FolderRows side={list === 'article' ? 'writing' : 'gems'} parent={null} onPlace={(id) => setView({ id: 'folders', folder: id })} onOpenItem={(type, id, folder) => open(type, id, undefined, folder)} lit={noteNow?.id} noteIn={keptFolder} />}
                           menu={<Act group="go" icon={ListTree} label="View as a tree" tip={list === 'article' ? "Writing's folders and pages as a file tree" : "Gems' folders and groups as a file tree"} onSelect={() => setWritingView('tree')} />} />
                       </PaneContext.Provider>
