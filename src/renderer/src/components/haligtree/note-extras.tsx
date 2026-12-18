@@ -697,7 +697,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   // In a narrow pane, "Edited 2m": shorter, never cut off mid-word.
   const short = `${verb} ${old === 'now' ? 'now' : old}`
   // The header's own lines are not said twice when the note's menu has them too.
-  const OWN = ['Add to Favorites', 'Remove from Favorites', 'Version history', ...(copyKey ? ['Copy link'] : [])]
+  const OWN = ['Add to Favorites', 'Remove from Favorites', 'Version history', 'Lock this note', 'Unlock this note', ...(copyKey ? ['Copy link'] : [])]
   // Opened away from its own list (search, a link, its own window): that list, the main window's, opened on it, which shows its row.
   const show = useShowLine() ?? { label: 'Show in list', run: () => window.api.openInHome(type, String(versions.id), 'show-in-list') }
   // "Date it…": when the note is about, a year to a day (dated-this-day.tsx), on every note's menu.

@@ -33,6 +33,7 @@ import { useGroups, type NoteGroup as Group } from '@/lib/groups'
 import { moveToBin } from '@/lib/to-bin'
 import { toast } from './ui'
 import { useNoteLocked } from './page-looks'
+import { refuseLocked } from '@/lib/notes'
 import { TagRow } from './pass'
 import { TagChip } from './tag-icon'
 import { howLong, num, plural } from '../../../../main/dates'
@@ -389,6 +390,8 @@ export function OneAtATime({ items: given, start = 0, onClose, queue: started, s
     tag: (name: string): void => {
       if (!item) return
       const id = item.id
+      // A tag is written into its words: a locked note says so and keeps them.
+      if (refuseLocked(item.type === 'capture' ? 'captures' : 'nuggets', id, itemLocked)) return
       // A save the page still has waiting goes first, or it would land after the tag and write over it.
       flush()
       void haligtree.passTag(id, name, true).then((doc) => {

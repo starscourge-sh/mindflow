@@ -14,7 +14,8 @@ import { copy, copyLinkItem, type RowItem } from './haligtree/row-menu'
 import { stickOnDesktop } from './haligtree/sticky-note'
 import { NoteList, type Entry } from './haligtree/note-list'
 import type { Density } from './haligtree/display'
-import { archive, changeKind, notes, notes as noteFields, pinMany, privateMany, publishSite, saveAttachments } from '@/lib/notes'
+import { archive, changeKind, notes, notes as noteFields, pinMany, lockMany, privateMany, publishSite, saveAttachments } from '@/lib/notes'
+import { lockedIn } from '@/lib/page-look-keys'
 import { folderLine, keepLines, pickLines, taskLines, type Selecting } from '@/lib/one-or-many'
 import { quoted } from '../../../main/clip'
 import { TAGS_KEY, tagsKept } from '../../../main/property-tags'
@@ -358,6 +359,7 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after
       tag: then(() => tagCaptures(ids)),
       kind: () => void changeKind('captures', capture.id, capture.kind),
       private: { on: every((each) => !!each.private), run: then(() => privateMany('captures', ids, !every((each) => !!each.private))) },
+      lock: { on: every((each) => lockedIn(each.fields)), run: then(() => lockMany('captures', ids, !every((each) => lockedIn(each.fields)))) },
       archive: { on: every((each) => !!each.archivedAt), run: then(() => archive('captures', ids, !every((each) => !!each.archivedAt))) }
     }), ...keep] },
     // Where else it goes, as Tasks' menu names it: under an "Open" row of its own an "Open" heading said the word twice (13 Dec frames).

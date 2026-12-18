@@ -18,7 +18,8 @@ import { chime } from '@/lib/sound'
 import { backOf } from '../../../../main/come-back'
 import { unloaded, useLive, haligtree, when, shownName, splitTags, withTagsOf, type Item, type ItemFull, type Settings } from '@/lib/haligtree'
 import { flying, follow, noteLinkText } from '@/lib/capture-links'
-import { archive, privateMany, saveAttachments, useOpenNote } from '@/lib/notes'
+import { archive, lockMany, privateMany, saveAttachments, useOpenNote } from '@/lib/notes'
+import { lockedIn } from '@/lib/page-look-keys'
 import { keepLines, pickLines, taskLines, type Selecting } from '@/lib/one-or-many'
 import { makeTasks } from '@/lib/tasks'
 import { openItems } from '@/lib/open-ways'
@@ -472,6 +473,7 @@ export const questionRowMenu = (picked: Item | Item[], shown: boolean, { open, k
       ...keepLines(n, {
         folder: () => askFolder(ids.map((id) => ({ type: 'question' as const, id }))),
         private: { on: every((each) => !!each.private), run: then(() => privateMany('nuggets', ids, !every((each) => !!each.private))) },
+        lock: { on: every((each) => lockedIn(each.fields)), run: then(() => lockMany('nuggets', ids, !every((each) => lockedIn(each.fields)))) },
         archive: { on: every((each) => !!each.archivedAt), run: then(() => archive('nuggets', ids, !every((each) => !!each.archivedAt))) }
       }),
       ...keep

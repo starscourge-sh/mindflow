@@ -230,8 +230,37 @@ export function setNoteLock(table: NoteTable, id: string, on: boolean, { sound =
   const write = (to: boolean): Promise<unknown> => notes.setField(table, id, LOOK_FIELD.locked, to || null)
   return write(on).then(() => void (said && toast(on ? 'Note locked: read only' : 'Note unlocked', () => void write(!on).then(() => (heardLock(table, id, !on), chime('undo')))))).catch(() => refuse(on ? 'Could not lock the note' : 'Could not unlock the note'))
 }
-/** What typing into a locked note says: once, with the way to unlock it. */
-export const lockedNotice = (unlock: () => void): void => toast('This note is locked', undefined, 'info', { label: 'Unlock', key: 'U', run: unlock })
+/** Several notes locked or unlocked at once, from a list's right-click: one notice for all, with one Undo. */
+export async function lockMany(table: NoteTable, ids: string[], on: boolean): Promise<void> {
+  if (ids.length === 1) return setNoteLock(table, ids[0], on)
+  const write = (to: boolean): Promise<unknown> => Promise.all(ids.map((id) => (heardLock(table, id, to), notes.setField(table, id, LOOK_FIELD.locked, to || null))))
+  chime(on ? 'on' : 'off')
+  await write(on)
+  toast(on ? `${num(ids.length)} locked: read only` : `${num(ids.length)} unlocked`, () => void write(!on).then(() => chime('undo')))
+}
+/**
+ * What a locked note says to anything that would change it (a key, a paste, a drop, a field beside it): once for a run
+ * of tries, with the way to unlock it. A word typed is one notice, not one per letter; a pause of a few seconds between
+ * tries is a new try, said again.
+ */
+let lockSaidAt = -Infinity
+export function lockedNotice(unlock: () => void): void {
+  const now = performance.now()
+  const quiet = now - lockSaidAt > 4000
+  lockSaidAt = now
+  if (quiet) toast('This note is locked', undefined, 'info', { label: 'Unlock', key: 'U', run: unlock })
+}
+/** The note `table`/`id` says it is locked and refuses, when it is: true when refused. For a change from outside its words. */
+export function refuseLocked(table: NoteTable, id: string, locked = noteLocked(table, id)): boolean {
+  if (locked) lockedNotice(() => void setNoteLock(table, id, false))
+  return locked
+}
+/** As `refuseLocked`, for a note not open here: its lock read from the book first. */
+export const refuseIfLocked = (table: NoteTable, id: string): Promise<boolean> =>
+  notes.fields(table, id).then((fields) => refuseLocked(table, id, !!fields[LOOK_FIELD.locked]), () => false)
+/** A key that would write: a letter, ⏎, ⌫ or ⌦, without ⌘ or ⌃. */
+export const writesKey = (event: { key: string; metaKey: boolean; ctrlKey: boolean }): boolean =>
+  !event.metaKey && !event.ctrlKey && (event.key.length === 1 || event.key === 'Backspace' || event.key === 'Delete' || event.key === 'Enter')
 /** ⌘K's row for a note's lock, the same words wherever it is offered. */
 export const lockRow = (on: boolean, set: (on: boolean) => void): Action => ({
   label: on ? 'Unlock this note' : 'Lock this note', hint: on ? 'You can write in it again' : 'Read only until you unlock it', words: 'read only lock unlock protect freeze', cue: on ? 'off' : 'on', run: () => set(!on)

@@ -6,6 +6,7 @@ import { binSound } from './sound'
 import { readMarkdownGently } from '@/components/haligtree/haligtree-editor'
 import { refuse, toast } from '@/components/haligtree/ui'
 import { glideWay, still } from './motion'
+import { refuseIfLocked } from './notes'
 
 /** A note as an offer or a link names it, its id for a capture or "tier:id" for a gem, a page or the rest: one side of a join. */
 export const sideOf = (key: string): NoteSide => (key.includes(':') ? { table: 'nuggets', id: key.slice(key.indexOf(':') + 1) } : { table: 'captures', id: key })
@@ -23,6 +24,8 @@ const NOT = { same: 'It is the same note, so nothing was joined', gone: 'That no
  * puts everything back as it was. Gives back whether they were joined.
  */
 export async function joinNotes(keep: NoteSide, other: NoteSide, said: (added: number, links: number) => string): Promise<boolean> {
+  // A locked note takes nothing in and gives nothing up: either one locked, it says so and nothing is joined.
+  if ((await refuseIfLocked(keep.table, keep.id)) || (await refuseIfLocked(other.table, other.id))) return false
   // Words typed and not saved yet go first: the join is made of the notes as stored.
   window.dispatchEvent(new Event('haligtree:flush'))
   // The other's row, where one is on screen, crumples now and flies to the Bin once it is there, as every way to the

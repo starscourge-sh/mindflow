@@ -16,15 +16,15 @@ const ids = (lines: { id: string }[]): string[] => lines.map((one) => one.id)
 // What each list hands its Keep island (capture-list.tsx captureMenu, items-view.tsx gemMenu, questions-view.tsx
 // questionRowMenu): the Inbox files under "Deal with it", so it passes no folder here; a question has no Favorites.
 const LISTS: Record<string, Keeping> = {
-  inbox: { pin: off, tag: run, kind: run, private: off, archive: off },
-  gems: { pin: off, folder: run, kind: run, private: off, archive: off },
-  questions: { folder: run, private: off, archive: off }
+  inbox: { pin: off, tag: run, kind: run, private: off, lock: off, archive: off },
+  gems: { pin: off, folder: run, kind: run, private: off, lock: off, archive: off },
+  questions: { folder: run, private: off, lock: off, archive: off }
 }
 
 test('an everyday user picks two notes in the Inbox and right-clicks: the same Keep lines as one note, in the same order, each with the count', () => {
-  assert.deepEqual(labels(keepLines(1, LISTS.inbox)), ['Add to Favorites', 'Add a tag…', 'Change kind…', 'Make it private', 'Archive'])
+  assert.deepEqual(labels(keepLines(1, LISTS.inbox)), ['Add to Favorites', 'Add a tag…', 'Change kind…', 'Make it private', 'Lock this note', 'Archive'])
   // Change kind picks a kind for one note at a time: the one line left out for several, by the shared lines, not by the list.
-  assert.deepEqual(labels(keepLines(2, LISTS.inbox)), ['Add 2 to Favorites', 'Add a tag to 2…', 'Make 2 private', 'Archive 2'])
+  assert.deepEqual(labels(keepLines(2, LISTS.inbox)), ['Add 2 to Favorites', 'Add a tag to 2…', 'Make 2 private', 'Lock 2', 'Archive 2'])
 })
 
 test('on every list, the many menu keeps every line of the one menu that makes sense for many, in the same order', () => {
@@ -44,7 +44,7 @@ test('a line says the same words on every list: Gems and Questions file into a f
 
 test('several already in Favorites, private and archived say the way back, with the count', () => {
   const on = { on: true, run }
-  assert.deepEqual(labels(keepLines(4, { pin: on, private: on, archive: on })), ['Remove 4 from Favorites', 'Make 4 not private', 'Unarchive 4'])
+  assert.deepEqual(labels(keepLines(4, { pin: on, private: on, lock: on, archive: on })), ['Remove 4 from Favorites', 'Make 4 not private', 'Unlock 4', 'Unarchive 4'])
   assert.equal(keepLines(4, { archive: on })[0].hint, 'Back in sight')
 })
 

@@ -324,6 +324,30 @@ try {
     check('main window: “Lock this note” in the open note\'s ⋯; locked, the lock shows by its tools (the hand on it), a word typed changes nothing, kept or shown, and one notice says “This note is locked” with “Unlock”',
       !!kept && offered && sign && signCursor === 'pointer' && before === WORDS && after === WORDS && stored.trim() === WORDS && told.length === 1 && told[0].unlock,
       JSON.stringify({ kept: kept?.id, offered, sign, signCursor, before, after, stored, told }))
+    // A picture from Finder let go over the locked note (the drop a person makes without thinking): refused, nothing
+    // put in its words, and the notice says why. Once the typing's notice has gone (capped at 10 s), so the one after
+    // the drop is the drop's own.
+    for (let i = 0; i < 40 && (await notice()).length; i++) await h.waitForTimeout(250)
+    await h.waitForTimeout(300)
+    const dropped = await h.evaluate((sel) => {
+      const at = document.querySelector(`${sel} .tiptap.ProseMirror p`)
+      if (!at) return null
+      const dt = new DataTransfer()
+      dt.items.add(new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], 'leaf.png', { type: 'image/png' }))
+      const box = at.getBoundingClientRect()
+      const how = { bubbles: true, cancelable: true, dataTransfer: dt, clientX: box.left + 10, clientY: box.top + box.height / 2 }
+      at.dispatchEvent(new DragEvent('dragenter', how)); at.dispatchEvent(new DragEvent('dragover', how))
+      const drop = new DragEvent('drop', how)
+      at.dispatchEvent(drop)
+      return { refused: drop.defaultPrevented }
+    }, NOTE)
+    await h.waitForTimeout(1200)
+    const afterDrop = await h.evaluate((sel) => ({ words: document.querySelector(`${sel} .tiptap.ProseMirror`)?.textContent?.trim() ?? null, pictures: document.querySelectorAll(`${sel} .tiptap.ProseMirror img`).length }), NOTE)
+    const toldDrop = await notice()
+    const storedDrop = JSON.stringify((await h.evaluate((id) => window.api.captures.get(id), kept?.id))?.body ?? '')
+    check('main window: a picture dropped on the locked note is refused: nothing put in it, kept or shown, and “This note is locked” says why',
+      !!dropped?.refused && afterDrop.words === WORDS && afterDrop.pictures === 0 && !storedDrop.includes('"image"') && toldDrop.length === 1,
+      JSON.stringify({ dropped, afterDrop, toldDrop }))
     await shot('locked-main')
     // The same note in quick capture: its Inbox row clicked; still read only there, and ⌘K offers “Unlock this note”.
     await boxUp(); await page.waitForTimeout(500)
