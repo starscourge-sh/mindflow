@@ -548,7 +548,7 @@ function SortList({ sorts, sort, note, onSort }: { sorts: Choice[]; sort: string
               }}
               className={`flex min-h-7 w-full cursor-pointer items-center gap-2 rounded-sm py-1 pr-2 pl-1.5 text-left text-control text-foreground ${one.reverse && on ? 'pr-8' : ''}`}
             >
-              <span className="grid size-4 shrink-0 place-items-center self-start pt-0.5">{on && <Check className="size-3.5" />}</span>
+              <span data-menu-tick="" className="grid size-4 shrink-0 place-items-center self-start pt-0.5">{on && <Check className="size-3.5" />}</span>
               <span className="flex min-w-0 flex-1 flex-col">
                 <Weighted on={on}>{turned ? one.reverse!.label : one.label}</Weighted>
                 {hint && <span data-sort-note className="text-meta leading-snug whitespace-normal text-(--mf-muted-strong)">{hint}</span>}

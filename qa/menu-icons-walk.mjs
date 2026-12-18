@@ -47,7 +47,7 @@ const READ = ([ROOTS, ROWS]) => {
     const r = el.getBoundingClientRect()
     if (!r.width || !r.height) return false
     // The tick on the order in use is a mark, not the row's drawing (display.tsx SortList).
-    if (el.matches('svg.lucide-check')) return false
+    if (el.closest('[data-menu-tick]') || el.matches('svg.lucide-check')) return false
     if (el.matches('svg, img, canvas, picture')) return true
     if (r.width > 28 || r.height > 28) return false
     const s = getComputedStyle(el)
@@ -267,7 +267,10 @@ try {
     }
     await rowOf.first().click(); await wait(1300)
     await walk('Projects › a project', { noun: 'task' })
-    await h.locator('[data-project-look="board"]').filter({ visible: true }).first().click(); await wait(1200)
+    // The walk's Esc may have stepped back up to Projects: a person opens the project again, then its Board.
+    const board = h.locator('[data-project-look="board"]').filter({ visible: true })
+    if (!(await board.count())) { await rowOf.first().click(); await wait(1300) }
+    await board.first().click(); await wait(1200)
     await walk('Projects › a project › Board', { noun: 'task' })
   })
   await section('Calendar', () => page('Calendar', 'calendar'))
