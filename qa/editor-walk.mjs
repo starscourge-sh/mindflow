@@ -813,6 +813,15 @@ try {
   await shot('picture-to-bin')
   await h.locator('[data-sonner-toast] button, [data-toast] button', { hasText: /^Undo/ }).first().click().catch(() => {}); await wait(1200)
   const undone = { back: (await srcOf()) === bustSrc, binned: await inBin(bustSrc) }
+  // The picture back and picked, its bar stands over none of the note's words: narrower than the bar, with no room
+  // under it, the bar stayed over "A photo of the bust" and took the clicks meant for the note's lines (18 Dec).
+  const barOver = await h.evaluate((sel) => {
+    const one = [...document.querySelectorAll('.tiptap-toolbar[data-variant="floating"]')].find((el) => el.checkVisibility() && el.querySelector('[aria-label="Size"]'))
+    if (!one) return []
+    const b = one.getBoundingClientRect()
+    return [...document.querySelectorAll(`${sel} p`)].filter((p) => p.textContent.trim() && [...(() => { const r = document.createRange(); r.selectNodeContents(p); return r.getClientRects() })()].some((r) => r.bottom > b.top + 1 && r.top < b.bottom - 1 && r.right > b.left + 1 && r.left < b.right - 1)).map((p) => p.textContent.slice(0, 30))
+  }, sel)
+  check('the picture put back with Undo: its bar covers none of the note\'s words', barOver.length === 0, JSON.stringify(barOver))
   check('everyday: “Remove from note” on a picture no other note has puts its file in the Bin and says so; the notice\'s Undo puts the picture back and its file out of the Bin',
     !!bustSrc && alone.left && alone.binned && /moved to the Bin/.test(alone.said) && undone.back && !undone.binned, JSON.stringify({ bustSrc, alone, undone }))
   // Every way out is the same way out: the whole note picked and deleted takes the photo with it, and its file goes to the
