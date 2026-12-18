@@ -46,6 +46,16 @@ export function menuOpen(): boolean {
 }
 
 /**
+ * A menu open when a key brings up a layer of its own (⌘K's search over a row's right-click menu): the menu goes first,
+ * as Esc pressed where the keys are puts it away, so one layer shows at a time. A key never clicks outside the menu,
+ * the way the pointer would, so nothing else closed it and the search stood over it (break-pages, 18 Dec).
+ */
+export function menuAway(): void {
+  if (!menuOpen()) return
+  ;(document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }))
+}
+
+/**
  * Whether something over the page holds the keys: a menu, a dialog, a popover
  * or an editor's suggestions, shown now. A list drawn into the page itself (a
  * task's "Blocked by" picker, a cmdk list in a form) counts only while you are
