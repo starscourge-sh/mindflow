@@ -22,7 +22,7 @@ import { reviewsADay } from './review-cost'
 import { StrategyMode, createEmptyCard, default_w, forgetting_curve, fsrs, generatorParameters, type Card, type Grade } from 'ts-fsrs'
 
 import { rollOver } from './held'
-import { LABEL, LIST, atomically, bookStamp, changed, database, keepTaskNotes, movedOn, owedNoMore, quietly, type Change } from './captures'
+import { LABEL, LIST, atomically, bookStamp, changed, database, keepTaskNotes, movedOn, owedNoMore, quietly, whenAnyChanged, type Change } from './captures'
 import { fileThings } from './folders'
 import { forgetBeforeBin, freeOrphan, itemIntoBin, noteBeforeBin, putBackFromBin } from './before-bin'
 import { realNotes } from './task-notes'
@@ -4172,6 +4172,22 @@ export function registerHaligtree(): void {
     if (gone) kept.place = new Map(kept.list.map((card, at) => [card.id, at]))
   }
   handle('cards:all', () => allCards())
+  // A big book's list read ahead, on the reading thread, so All cards opens on a list already held: once the book is open,
+  // and once the writes of an import (or anything that changes over 2,000 cards) have settled. Opened first after an
+  // import, All cards waited 2 s for its 30,000 cards. A list still true, or a few cards behind, is left for the ask.
+  const readAhead = (): void => {
+    if (cardsReading || (db.prepare("select count(*) n from nuggets where coalesce(prompt, '') != ''").get() as { n: number }).n <= 2000) return
+    if (cardsKept && cardsKept.day === dayKey() && (db.prepare('select count(*) n from card_touched where at >= ?').get(cardsKept.at) as { n: number }).n <= 2000) return
+    void allCards().catch(() => undefined)
+  }
+  let settling: NodeJS.Timeout | null = null
+  const settled = (): void => {
+    if (settling) clearTimeout(settling)
+    settling = setTimeout(() => { settling = null; try { readAhead() } catch { /* the book is closing */ } }, 1500)
+    settling.unref?.()
+  }
+  whenAnyChanged(settled)
+  settled()
   // Your own cards, a shared deck's left out: what your own decks and the books you made cards from are worked out of
   // (Review's Decks). They asked for every card: after a 30,000-card import, Decks waited 1.5 s for cards it then left out.
   // A few thousand are read here; more, on the reading thread.
