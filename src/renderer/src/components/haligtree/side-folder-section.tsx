@@ -605,7 +605,7 @@ export function FolderRows({ side = 'writing', parent, onPlace, onOpenItem, list
   const under = (id: string | null, round: Pick<RoundRows, 'query' | 'things'>): Folder[] => live.filter((one) => (one.parent ?? null) === id && (!round.query || hits(one, round as RoundRows)))
   // The rows hanging open now, top to bottom, as they are drawn: folders first, then what each holds.
   const walk = (round: Pick<RoundRows, 'query' | 'things'>, id = parent): Kept[] => under(id, round).flatMap((one) => (isOpen(one, round) ? [...walk(round, one.id), ...round.things(one.id)] : []))
-  const own = useOwnRows(!about, (things) => walk({ query: '', things }))
+  const own = useOwnRows(!about, (things) => walk({ query: '', things }), side === 'writing')
   const round = about ?? own
   // In the list's own groups (⌘G), each where the first of its pages stands; searched, plain rows as the list's are.
   const inGroups = (ids: string[]): Grouped[] => (round.query ? ids : round.grouped?.(ids) ?? ids)

@@ -367,7 +367,14 @@ try {
   await c.go('articles')
   // A page kept in no folder, so it opens at Writing's top (one kept in Thesis would open on Thesis' own page).
   const filedAll = await c.v('folders:of', 'captures')
-  const loose = (await c.writing()).find((one) => !filedAll[one.id])?.id
+  let loose = (await c.writing()).find((one) => !filedAll[one.id])?.id
+  // A book whose every note in Writing is kept in a folder (the owner's: its one loose page is archived, so it shows
+  // only in Archive): one new note is made at Writing's top, as "New note" makes it (first-week.mjs does the same).
+  if (!loose) {
+    loose = await c.v('article:new')
+    console.log('no loose note in Writing: made one:', loose)
+    await c.go('articles')
+  }
   await (await reveal(`[data-page="articles"] button[data-row][data-id="${loose}"]`)).click()
   await wait(1200)
   await shot('writing-open')
