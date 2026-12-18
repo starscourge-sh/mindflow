@@ -40,7 +40,7 @@ import { useFolding } from './items-view'
 import { ICE, KIND_ICON, kindOf } from '@/lib/goal-kind'
 import { archive, privateMany, useOwnOrder } from '@/lib/notes'
 import { actsOn, privateLine } from '@/lib/one-or-many'
-import { reword } from './questions-view'
+import { ClueWords, reword } from './questions-view'
 import { Term } from './term'
 import { CollectionHeader, MenuButton } from './collection-header'
 import { DatePicker } from './date-picker'
@@ -1705,7 +1705,8 @@ function Logs({ item, trail = [], picked, onClear }: { item: ItemFull; /** Its s
                 lines.count < logs.length && { label: 'Select all', about: 'list', keys: '⌘A', run: lines.all },
                 { label: 'Clear the selection', keys: 'Esc', run: lines.clear }
               ] : [
-                { label: 'Change the words…', run: () => void reword(log.id, log.body, 'log') },
+                // A log that is a whole note is that note, pictures and all: no one line of words can stand in for it.
+                !log.doc && { label: 'Change the words…', run: () => void reword(log.id, log.body, 'log') },
                 { label: 'Copy the log', run: () => copy(log.body) },
                 'separator',
                 { label: 'Remove the log', keys: '⌫', danger: true, run: () => lines.remove([log.id]) },
@@ -1731,10 +1732,10 @@ function Logs({ item, trail = [], picked, onClear }: { item: ItemFull; /** Its s
                     <Tip label={dayName(log.createdAt)}>
                       <span className="pt-px text-xs text-muted-foreground tabular-nums">{dayMonth(log.createdAt)}</span>
                     </Tip>
-                    <span className="min-w-0">
-                      <span className="private-text block whitespace-pre-line">{log.body}</span>
-                      {log.sourceKey && <span className="text-xs text-muted-foreground">from {log.sourceKey}</span>}
-                    </span>
+                    <div className="min-w-0">
+                      <ClueWords gloss={log} />
+                      {log.sourceKey && <span className="block text-xs text-muted-foreground">from {log.sourceKey}</span>}
+                    </div>
                     <span className="absolute top-0.5 right-1 opacity-0 group-focus-within/track:opacity-100 group-hover/track:opacity-100 has-[[data-state=open]]:opacity-100"><MenuButton small items={menu} /></span>
                   </motion.li>
                 </RowMenu>

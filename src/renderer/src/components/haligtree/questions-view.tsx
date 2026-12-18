@@ -16,7 +16,7 @@ import { EASE, shift } from '@/lib/motion'
 import { HaligtreeEditor } from '../haligtree'
 import { chime } from '@/lib/sound'
 import { backOf } from '../../../../main/come-back'
-import { unloaded, useLive, haligtree, when, shownName, splitTags, withTagsOf, type Item, type ItemFull, type Settings } from '@/lib/haligtree'
+import { unloaded, useLive, haligtree, when, shownName, splitTags, withTagsOf, type Gloss, type Item, type ItemFull, type Settings } from '@/lib/haligtree'
 import { flying, follow, noteLinkText } from '@/lib/capture-links'
 import { archive, lockMany, privateMany, saveAttachments, useOpenNote } from '@/lib/notes'
 import { lockedIn } from '@/lib/page-look-keys'
@@ -740,14 +740,7 @@ function Clues({ item }: { item: ItemFull }): React.JSX.Element | null {
                     <span className="pt-px text-right text-xs text-muted-foreground tabular-nums">{clues.length - index}</span>
                     <span className="pt-px text-xs text-muted-foreground tabular-nums">{clueDate(clue.createdAt)}</span>
                     <div className="min-w-0">
-                      {/* A note made a clue is drawn as the note was: its headings, pictures and links (the owner, 19 Dec). */}
-                      {clue.doc ? (
-                        <div data-clue-note className="private-text">
-                          <HaligtreeEditor defaultContent={clue.doc as JSONContent | string} kind="preview" />
-                        </div>
-                      ) : (
-                        <span className="private-text block whitespace-pre-line">{clue.body}</span>
-                      )}
+                      <ClueWords gloss={clue} />
                       {clue.sourceKey && <span className="block text-xs text-muted-foreground">from {clue.sourceKey}</span>}
                     </div>
                     <span className="absolute top-0.5 right-1 opacity-0 group-focus-within/track:opacity-100 group-hover/track:opacity-100 has-[[data-state=open]]:opacity-100"><MenuButton small items={menu} /></span>
@@ -759,6 +752,20 @@ function Clues({ item }: { item: ItemFull }): React.JSX.Element | null {
         </ol>
       ) : null}
     </section>
+  )
+}
+
+/**
+ * A clue's or a goal's log's words: a note made a clue or a log is drawn as the note was, its headings, pictures and
+ * links (the owner, 19 Dec: "maintain question content"); words alone, as words.
+ */
+export function ClueWords({ gloss }: { gloss: Gloss }): React.JSX.Element {
+  return gloss.doc ? (
+    <div data-clue-note className="private-text">
+      <HaligtreeEditor defaultContent={gloss.doc as JSONContent | string} kind="preview" />
+    </div>
+  ) : (
+    <span className="private-text block whitespace-pre-line">{gloss.body}</span>
   )
 }
 

@@ -780,6 +780,34 @@ try {
     const asked = (await v('items', 'question')).some((one) => one.captureId === note?.id)
     check('Inbox: ⌘Z brings the note back to the Inbox whole, heading, picture and link, and the question goes', back?.status === 'open' && onShow && whole(JSON.stringify(back?.body ?? null)) && !asked, JSON.stringify({ status: back?.status, onShow, asked }))
   }
+  // The same note logged to a goal from quick capture, "+" and the goal's name on the first line, the page and photo
+  // under it (the goal-log sibling of the question's clue): the goal's page draws the log as the note was.
+  {
+    const EDITOR = '.tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain)'
+    const goal = (await v('items', 'goal')).find((one) => !one.closedAt && !one.archivedAt && /^[\p{L}\p{N} ]{4,40}$/u.test(one.title))
+    await boxUp(); await box.waitForSelector(EDITOR, { state: 'visible', timeout: 6000 }).catch(() => {})
+    await box.click(EDITOR)
+    await box.keyboard.type(`+${goal?.title ?? 'no goal'}`, { delay: 15 }); await box.keyboard.press('Enter')
+    await paste(box, { 'text/html': '<h2>Rock pools</h2><p>Counted crabs at low tide. See the <a href="https://example.org/crabs">crab chart</a>.</p>', 'text/plain': 'Rock pools\nCounted crabs at low tide. See the crab chart.' })
+    await box.waitForTimeout(600)
+    await paste(box, { files: [{ name: 'Crab.jpg', type: 'image/jpeg', bytes: [...readFileSync(new URL('./fixtures/long-note-pic.jpg', import.meta.url))] }] })
+    await box.waitForFunction((sel) => !!document.querySelector(`${sel} img`), EDITOR, { timeout: 8000 }).catch(() => {})
+    await box.waitForTimeout(800)
+    await box.keyboard.press('Meta+Enter'); await box.waitForTimeout(1200)
+    await mainUp()
+    await send('goal', goal?.id); await h.waitForTimeout(1500)
+    const log = h.locator('[data-line-id] [data-clue-note]', { hasText: 'Rock pools' }).first()
+    await log.waitFor({ timeout: 8000 }).catch(() => {})
+    await h.waitForFunction(() => [...document.querySelectorAll('[data-line-id] [data-clue-note] img')].some((one) => one.complete && one.naturalWidth > 0), null, { timeout: 8000 }).catch(() => {})
+    const shown = await log.evaluate((at) => ({
+      heading: at.querySelector('h1, h2, h3')?.textContent.trim() ?? '',
+      picture: Math.max(0, ...[...at.querySelectorAll('img')].map((one) => one.naturalWidth)),
+      link: at.querySelector('a[href*="example.org/crabs"]')?.textContent.trim() ?? ''
+    })).catch(() => null)
+    check('Goals: a page and photo logged to a goal from quick capture show in its log as written: the heading, the picture drawn and the link', !!goal && shown?.heading === 'Rock pools' && shown.picture > 0 && shown.link === 'crab chart', JSON.stringify({ goal: goal?.title, shown }))
+    await h.keyboard.press('Escape'); await h.waitForTimeout(300)
+    await main('inbox')
+  }
   // An everyday user picks two notes and right-clicks them: the same menu as one note's (the owner, 12 Dec: "the same
   // job written twice, and the copies disagree"), its islands the same, its “Mark it” lines the same in the same order,
   // said with the count.
