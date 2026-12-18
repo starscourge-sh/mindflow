@@ -3032,30 +3032,45 @@ const CARD_META = '[&>*]:max-w-full [&>*]:min-w-0 [&>*]:whitespace-nowrap [&_svg
 /** What the list is searched for: a row whose words have it marks them; one shown only for its subtask's sake fades back. */
 const Sought = createContext('')
 /**
- * The name field's look where it stands in a row, the same on every list: the row's own words, font, size and line
- * breaks, wrapping to as many lines as they need, with no box of its own; only the app's selection says it is picked.
- * As wide as its words, as the name was, so the chips after it stay where they stood.
- * A filled box round a one-line field read loud, and shrank a two-line row to one (the owner, 18 Dec).
+ * The name field's look where it stands in a row, the same on every list: the row's own words, font and size, with no
+ * box of its own; only the app's selection says it is picked. A filled box round a one-line field read loud, and shrank
+ * a two-line row to one (the owner, 18 Dec). Today's panel, where a name stands on one line, keeps a one-line field.
  */
-const RENAME_FIELD = 'm-0 block min-w-0 max-w-full flex-[0_1_auto] resize-none overflow-hidden border-0 bg-transparent p-0 text-inherit outline-none [field-sizing:content] [font:inherit] [letter-spacing:inherit] [overflow-wrap:anywhere]'
+const RENAME_TEXT = 'm-0 min-w-0 resize-none overflow-hidden border-0 bg-transparent p-0 text-inherit outline-none [font:inherit] [letter-spacing:inherit] [overflow-wrap:anywhere]'
+const RENAME_FIELD = `${RENAME_TEXT} block max-w-full flex-[0_1_auto] [field-sizing:content]`
 /**
  * A task's name turned into a field where it stands (a double-click on it), as Finder renames: the app's one in-place
  * name field (name-in-place.tsx NameInPlace), its words picked. ↵ or a click away keeps them, read as a task's name is
  * typed anywhere (lib/tasks.ts renameTask: a day or priority in the words is taken), said with Undo, which ⌘Z takes too;
  * Esc leaves the old words. Its #tags stay as they were. The owner, 12 Dec: "if i double click on the titles i should
  * be able to rename in place".
+ *
+ * Where the name wraps, the field lies over a copy of its own words, unseen, which sizes the box as the name sized it:
+ * the same width and the same lines, growing only as words are typed. Sized by the field itself, it came out a few
+ * words wide and six lines tall, the row 59 px grown to 144 (tasks-tabs-walk, 18 Dec).
  */
-export function TaskRename({ task, onDone, className = RENAME_FIELD, wrap = true }: { task: Task; onDone: () => void; className?: string
+export function TaskRename({ task, onDone, wrap = true }: { task: Task; onDone: () => void
   /** False where the name stands on one line, cut short (Today's panel): the field keeps to that one line, its start in sight. */
   wrap?: boolean }): React.JSX.Element {
   const named = splitTags(task.title)
-  return (
-    <NameInPlace wrap={wrap} dir="auto" initial={named.text} placeholder="Task name" label="Rename the task" data-task-rename={task.id} className={className}
-      onDone={(words) => {
+  const [words, setWords] = useState(named.text)
+  const field = (
+    <NameInPlace wrap={wrap} dir="auto" initial={named.text} placeholder="Task name" label="Rename the task" data-task-rename={task.id}
+      className={wrap ? `${RENAME_TEXT} absolute inset-0 block h-full w-full` : RENAME_FIELD}
+      onInput={wrap ? (event) => setWords(event.currentTarget.value) : undefined}
+      onDone={(said) => {
         onDone()
-        if (!words || words === named.text) return
-        void renameTask(task, [words, ...[...new Set(named.tags)].map((tag) => `#${tag}`)].join(' ')).then((set) => set && (chime('tap'), toast(set.said, set.undo)))
+        if (!said || said === named.text) return
+        void renameTask(task, [said, ...[...new Set(named.tags)].map((tag) => `#${tag}`)].join(' ')).then((set) => set && (chime('tap'), toast(set.said, set.undo)))
       }} />
+  )
+  if (!wrap) return field
+  return (
+    <span data-task-rename-box className="relative block min-w-0 max-w-full [overflow-wrap:anywhere]">
+      {/* The words as the field holds them, unseen: a line break kept, and a last empty line given its height. */}
+      <span aria-hidden className="invisible block whitespace-pre-wrap">{words || 'Task name'}{'\u200b'}</span>
+      {field}
+    </span>
   )
 }
 

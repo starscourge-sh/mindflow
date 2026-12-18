@@ -569,11 +569,12 @@ try {
   // subtasks open. The bar's fold-all folds every part, not only subtasks (the owner, 18 Dec: "should also fold the date
   // sections"); pressed again, every part opens. The weeks gone by stand in for time passing: no screen can backdate a tick.
   {
-  // “Water the potatoes” was ticked today; the oxygenator plan, a week ago.
-  // The oxygenator plan was made a subtask above (one subtask, one look), and a subtask's tick stands under its task,
-  // never as a row in a week of Done: the week-old one is a task of the project's own.
-  const marsId = (await s.v('projects')).find((one) => one.name === 'Mars base')?.id
-  const oxygen = (await s.v('tasks')).find((t) => t.projectId === marsId && !t.stepOf && t.status === 'open' && !/potato/i.test(t.title))
+  // “Water the potatoes” was ticked today; a task typed into the project, a week ago. The example's Mars base has no
+  // other task of its own to tick (the oxygenator plan was made a subtask above, and a subtask's tick stands under its
+  // task, never in a week of Done), so the walk types one in, as a person would, and only its tick's day is set back.
+  await h.locator('form.list-box input').first().click()
+  await h.keyboard.type('Seal the airlock gasket'); await h.keyboard.press('Enter'); await h.waitForTimeout(1200)
+  const oxygen = (await s.v('tasks')).find((t) => t.title.startsWith('Seal the airlock gasket'))
   const weekAgo = await h.evaluate(() => new Date(Date.now() - 7 * 864e5).toISOString())
   if (oxygen) await s.v('task:save', oxygen.id, { status: 'done', completedAt: weekAgo })
   await h.waitForTimeout(900)
@@ -789,7 +790,9 @@ try {
     // Given tomorrow, it has left Later (the walk waited 8 s for a row that had gone): on Upcoming, where it now stands.
     await h.getByRole('tab', { name: 'Upcoming' }).first().click(); await h.waitForTimeout(1200)
     await sandRow.locator('[data-title]').click({ button: 'right' }); await h.waitForTimeout(400)
-    await h.getByRole('menuitem', { name: /Pick a date/ }).first().click(); await h.waitForTimeout(900)
+    // The menu's quick picks at its top: “Pick a date…” is the last of the date row (a pick, role menuitemradio); the one
+    // in the “Date” line's submenu is out of sight until that line is pointed at.
+    await h.getByRole('menuitemradio', { name: 'Pick a date…' }).first().click(); await h.waitForTimeout(900)
     const placed = await h.evaluate((id) => {
       const row = document.querySelector(`[data-task-row][data-id="${id}"]`)
       const pop = [...document.querySelectorAll('[data-slot="popover-content"], [role="dialog"]')].at(-1)
