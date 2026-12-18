@@ -7,9 +7,10 @@ import { EASE, still } from '@/lib/motion'
 import { useHere } from '@/lib/split'
 import { useOpened } from '@/lib/nav'
 import { menuOpen } from '@/lib/menu-keys'
-import { addFromPicker } from '@/lib/media-files'
+import { addDropped, addFromPicker } from '@/lib/media-files'
 import { takeShownBook } from '@/lib/reading-shelf'
 import { Page, typing } from '../ui'
+import { FinderDrop } from '../carry'
 import { ListSearch } from '../note-list'
 import { Orb } from '../orb'
 import { AllTab, GENRE } from './all-tab'
@@ -20,6 +21,8 @@ import { useReading, bookMenuFrom, BookMenuContext, type Shelved } from './use-r
 import './reading.css'
 
 const FILTER = 'haligtree:books-filter'
+/** What Books takes from a drop: a PDF or an EPUB; each other file is named in the notice with why. */
+const BOOKS_ONLY = { takes: (name: string) => /\.(pdf|epub)$/i.test(name), why: 'not a book. Books takes PDFs and EPUBs, and Files takes any other file' }
 const kept = (key: string, fallback: string): string => {
   try {
     return localStorage.getItem(key) ?? fallback
@@ -103,7 +106,15 @@ export function ReadingPage({ focus }: { /** A book to open the panel on: the st
   ) : (
     <AllTab books={books} collections={collections} offers={offers} filter={filter} onFilter={setFilter} query={query} picked={pickedSrc} onPick={onPick} />
   )
+  // Books carried in from Finder: anywhere on the page they come in as "+ Add" brings them; on a collection in the list,
+  // they join it too. Anything else is said back by name, in the same notice (the owner, 18 Dec: "very weird that i cant
+  // drop files intothe books page"). The newest one's panel opens, so it is seen arriving.
+  const dropped = (files: File[], into: string | null): void => {
+    const collection = into ? collections.find((one) => one.id === into) : undefined
+    void addDropped(files, setPicked, { only: BOOKS_ONLY, into: collection && { id: collection.id, name: collection.name } })
+  }
   return (
+    <FinderDrop words="Drop to add to Books" onDrop={dropped}>
     <Page title="Books" dock waiting={!loaded} count={books.length || undefined} unit={['book', 'books']}
       search={books.length > 0 && <ListSearch fold="always" value={query} placeholder="Find by title or author" onChange={setQuery} onDone={() => undefined} />}
       main={<Button variant="outline" size="sm" className="h-7 cursor-pointer px-3" data-reading-add onClick={() => (chime('open'), void addFromPicker())}><Plus className="size-3.5" />Add</Button>}>
@@ -124,5 +135,6 @@ export function ReadingPage({ focus }: { /** A book to open the panel on: the st
       </div>
       </BookMenuContext.Provider>
     </Page>
+    </FinderDrop>
   )
 }

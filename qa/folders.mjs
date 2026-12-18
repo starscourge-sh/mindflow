@@ -1345,6 +1345,41 @@ try {
     await shot('gems-folders')
   }
 
+  // Writing takes files dragged in from Finder (made in the page: a DataTransfer holding them, never the real Finder):
+  // a Markdown file and a plain text file, with a picture among them as a first-timer would. One frame says “Drop to add
+  // to Writing”; let go, the two come in as notes by the menu bar's own import, its card saying where they went (a plain
+  // .txt came in as nothing, read as Anki cards that were not there), and the picture is said back plainly.
+  {
+    await c.go('articles'); await wait(1000)
+    const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+    const files = [{ name: 'Reading list.md', text: '# Reading list\n\nThe Rings of Saturn, slowly, a chapter a night.' }, { name: 'Train thoughts.txt', text: 'Saw a heron on the canal at dawn, standing like a question mark.' }, { name: 'heron.png', b64: PNG }]
+    const carry = (drop) => h.evaluate(({ files, drop }) => {
+      const target = document.querySelector('[data-page="articles"] [data-page-scroll]')
+      if (!target) return false
+      const data = new DataTransfer()
+      for (const one of files) data.items.add(one.b64 ? new File([Uint8Array.from(atob(one.b64), (c) => c.charCodeAt(0))], one.name) : new File([one.text], one.name))
+      const box = target.getBoundingClientRect()
+      const at = { clientX: box.left + box.width / 2, clientY: box.top + 60, bubbles: true, cancelable: true, dataTransfer: data }
+      for (const kind of drop ? ['dragenter', 'dragover', 'drop'] : ['dragenter', 'dragover']) target.dispatchEvent(new DragEvent(kind, at))
+      return true
+    }, { files, drop })
+    const carried = await carry(false)
+    const frame = await h.evaluate(() => ({ marks: document.querySelectorAll('[data-finder-mark]').length, words: document.querySelector('[data-finder-mark]')?.textContent ?? '' }))
+    check('files carried over Writing show one frame, “Drop to add to Writing”', carried && frame.marks === 1 && frame.words === 'Drop to add to Writing', JSON.stringify(frame))
+    await shot('writing-drop-frame')
+    await carry(true)
+    const card = await until(() => h.evaluate(() => document.querySelector('[data-import-done]')?.textContent ?? ''))
+    const kept = await until(async () => {
+      // The notes as the lists read them, whole: each by its name or its words.
+      const words = JSON.stringify(await h.evaluate(() => window.api.captures.list()))
+      return /Reading list|The Rings of Saturn/.test(words) && words.includes('a heron on the canal')
+    })
+    const toast = await h.evaluate(() => [...document.querySelectorAll('[data-toast]')].map((one) => one.textContent ?? '').find((text) => text.includes('heron.png')) ?? '')
+    check('let go, the Markdown and the text file come in as notes, the import card says where they went, and the picture is said back plainly', !!kept && /in Writing|in your Inbox/.test(card) && /“heron\.png” did not come in\. Writing takes Markdown, text and Word files/.test(toast), JSON.stringify({ kept, card: card.slice(0, 200), toast }))
+    await shot('writing-dropped')
+    await h.keyboard.press('Escape'); await wait(500)
+  }
+
   check('no page errors', !errors.length, errors.slice(0, 3).join(' | '))
 } finally {
   await c.close()
