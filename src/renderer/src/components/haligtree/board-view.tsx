@@ -1464,45 +1464,14 @@ function AddCard({ placeholder, onAdd, onClose }: { placeholder: string; onAdd: 
   const ed = useRef<Editor | null>(null)
   const words = (): JSONContent[] => ed.current?.getJSON().content?.[0]?.content ?? []
   const empty = (): boolean => !ed.current || (!ed.current.state.doc.textContent.trim() && !words().some((one) => one.type !== 'text'))
-  const line = useRef<HTMLDivElement>(null)
-  const handing = useRef(false)
-  // Opened from a menu line (a folder's “New board inside”): the menu still holds the keys as the line comes, and hands
-  // them back to its row as it closes, so the caret never reached the card. The line takes them once the menu is gone,
-  // and once more if the row is handed them after; the person's first press or key ends it.
-  useEffect(() => {
-    const menu = document.activeElement?.closest('[role="menu"]')
-    if (!menu) return
-    handing.current = true
-    const take = (): void => void ed.current?.commands.focus('end')
-    const gone = new MutationObserver(() => { if (!menu.isConnected) (gone.disconnect(), take()) })
-    gone.observe(document.body, { childList: true, subtree: true })
-    const back = (event: FocusEvent): void => {
-      if (menu.isConnected || line.current?.contains(event.target as Node)) return
-      stop()
-      take()
-    }
-    const stop = (): void => {
-      handing.current = false
-      gone.disconnect()
-      document.removeEventListener('focusin', back, true)
-      document.removeEventListener('pointerdown', stop, true)
-      document.removeEventListener('keydown', stop, true)
-    }
-    document.addEventListener('focusin', back, true)
-    document.addEventListener('pointerdown', stop, true)
-    document.addEventListener('keydown', stop, true)
-    return stop
-  }, [])
   return (
     // At the cards' own size and padding, so the card it becomes stands where it was typed.
-    <div ref={line} data-add-card-line="" className="flex shrink-0 items-center rounded-[6px] bg-(--board-card) px-2.5 py-2 ring-2 ring-ring/60 [&_.tiptap]:!text-[length:calc(0.875rem*var(--mf-text-scale,1))] [&_p]:!text-[length:calc(0.875rem*var(--mf-text-scale,1))]"
+    <div data-add-card-line="" className="flex shrink-0 items-center rounded-[6px] bg-(--board-card) px-2.5 py-2 ring-2 ring-ring/60 [&_.tiptap]:!text-[length:calc(0.875rem*var(--mf-text-scale,1))] [&_p]:!text-[length:calc(0.875rem*var(--mf-text-scale,1))]"
       onKeyDown={(event) => event.stopPropagation()}
       onBlur={(event) => {
         // Into its own @ menu: still being written.
         const into = event.relatedTarget as Element | null
         if (into && (event.currentTarget.contains(into) || into.closest('[role=menu], [role=listbox], .tiptap-suggestion-popup'))) return
-        // The keys handed to a menu's row as it closes are not a click away: the line takes them back (above).
-        if (handing.current) return
         if (empty()) onClose()
       }}>
       <HaligtreeEditor kind="field" shape="line" autofocus="end" slash={false} vimStart="insert" math={false} smoothScroll={false}

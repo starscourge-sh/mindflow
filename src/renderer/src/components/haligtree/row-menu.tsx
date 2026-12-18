@@ -178,8 +178,9 @@ export const Swatch = ({ color, on, own }: { color: string; on: boolean; own?: b
   </span>
 )
 
-/** The lines of a menu, drawn: shared by the menu and the ones that open beside it, and by a sticky's menu window (windows/menu.tsx). */
-export const lines =(items: Shown[]): React.ReactNode =>
+/** The lines of a menu, drawn: shared by the menu and the ones that open beside it, and by a sticky's menu window (windows/menu.tsx).
+ * `run`: how a chosen line runs; a row's menu runs it once it has closed (RowMenu `later`), elsewhere at once. */
+export const lines = (items: Shown[], run: (go: () => void) => void = (go) => go()): React.ReactNode =>
   tidy(items).map((item, index) =>
     item === 'separator' ? (
       <ContextMenuSeparator key={`separator-${index}`} />
@@ -216,7 +217,7 @@ export const lines =(items: Shown[]): React.ReactNode =>
         ))}
       </div>
     ) : 'island' in item ? (
-      <MenuIsland key={`island-${item.island}-${index}`} title={item.island} said={item.said !== false}>{lines(item.rows.filter(Boolean) as Shown[])}</MenuIsland>
+      <MenuIsland key={`island-${item.island}-${index}`} title={item.island} said={item.said !== false}>{lines(item.rows.filter(Boolean) as Shown[], run)}</MenuIsland>
     ) : 'heading' in item ? (
       <ContextMenuLabel key={`heading-${item.heading}`}>{item.heading}</ContextMenuLabel>
     ) : 'panel' in item ? (
@@ -228,11 +229,11 @@ export const lines =(items: Shown[]): React.ReactNode =>
       <ContextMenuSub key={`${item.label}-${index}`}>
         <ContextMenuSubTrigger>{item.icon}{item.icon ? <span className={MENU_LINE}>{item.label}</span> : item.label}</ContextMenuSubTrigger>
         {/* Wider where a line carries a hint under its name, so the hint keeps to two lines. */}
-        <ContextMenuSubContent className={item.items.some((one) => one && one !== 'separator' && 'hint' in one && one.hint) ? 'w-64' : 'w-52'}>{lines(item.items.filter(Boolean) as Shown[])}</ContextMenuSubContent>
+        <ContextMenuSubContent className={item.items.some((one) => one && one !== 'separator' && 'hint' in one && one.hint) ? 'w-64' : 'w-52'}>{lines(item.items.filter(Boolean) as Shown[], run)}</ContextMenuSubContent>
       </ContextMenuSub>
     ) : (
       // Its hint on a quiet second line under its name, never a tip: a menu row shows no floating surface.
-      <ContextMenuItem key={item.label} variant={item.danger ? 'destructive' : 'default'} disabled={item.disabled} onSelect={item.run}>
+      <ContextMenuItem key={item.label} variant={item.danger ? 'destructive' : 'default'} disabled={item.disabled} onSelect={() => run(item.run)}>
         {/* A line with a hint under its name begins with markup, not words, so it is given its drawing here: every line has one. */}
         {item.hint ? <Hinted label={item.label} hint={item.hint} icon={item.icon} /> : item.icon ? <>{item.icon}<span className={MENU_LINE}>{item.label}</span></> : item.label /* Its words bare, never in a fragment: the menu draws their icon only for a line that starts with words. */}
         {item.trail}
@@ -292,12 +293,18 @@ export function RowMenu({ items, writes, list = false, onOpenChange, children }:
   const [open, setOpen] = useState(false)
   // A line chosen that moves on (Open, Pick a date…) keeps where it went; an edit line, or none, comes back to the words.
   const after = useRef<'back' | 'stay' | (() => void)>('back')
+  // A line chosen runs once the menu has closed and handed the keys on (onCloseAutoFocus): run as it was chosen, what it
+  // opened (a new note, a board's first card, a name to type) asked for the caret while the menu still held it, so the
+  // menu kept it, then gave it to the row as it closed. The edit lines run at once: they say where the keys go.
+  const pending = useRef<(() => void) | null>(null)
+  const now = useRef(new WeakSet<() => void>())
+  const later = (go: () => void): void => void (now.current.has(go) ? go() : (pending.current = go))
   // The lines last built: kept while the menu fades out, and read by its keys while it is open.
   const built = useRef<{ shown: Shown[]; drawn: ReactNode }>({ shown: [], drawn: null })
   const own = (field: HTMLElement | null): RowItem[] => dangerLast(fits(typeof items === 'function' ? items(field) : items, list))
   if (open) {
     const editable = !!writing && !(writing.field instanceof HTMLTextAreaElement || writing.field instanceof HTMLInputElement ? writing.field.readOnly || writing.field.disabled : false)
-    const edits: RowItem[] = writes && writing
+    const edits: MenuItem[] = writes && writing
       ? [
           'separator',
           editable && writing.picked && { label: 'Cut', keys: '⌘X', run: () => void (after.current = () => document.execCommand('cut')) },
@@ -309,14 +316,15 @@ export function RowMenu({ items, writes, list = false, onOpenChange, children }:
     const mine = own(writing?.field ?? null)
     // The edit lines after the nesting: their Copy is the words', never folded in with the row's copies. Folded again
     // after it: two copies nested into one “Copy” line can leave their island with that one line.
+    for (const one of edits) if (one && one !== 'separator') now.current.add(one.run)
     const shown = [...fold(nest(writes ? mark(mine) : mine)), ...edits].filter(Boolean) as Shown[]
-    built.current = { shown, drawn: lines(shown) }
+    built.current = { shown, drawn: lines(shown, later) }
   }
   // Nothing to offer: the row's own right click, not an empty menu. Lines handed over as a list are asked without
   // building the menu; lines made as it opens (a function) are asked as it opens.
   if (!writes && typeof items !== 'function' && !anyFits(items, list)) return children
   return (
-    <ContextMenu onOpenChange={(now) => (onOpenChange?.(now), now && (after.current = 'back'), setOpen(now))}>
+    <ContextMenu onOpenChange={(now) => (onOpenChange?.(now), now && ((after.current = 'back'), (pending.current = null)), setOpen(now))}>
       <ContextMenuTrigger asChild data-row-menu onContextMenuCapture={(event) => {
         // A row stays filled while its menu is open; anything taller (a deck's stack, a card, a tile) is ringed
         // instead (main.css), as Finder rings an icon: a fill behind a card read as the page dimming.
@@ -341,7 +349,11 @@ export function RowMenu({ items, writes, list = false, onOpenChange, children }:
         // An item that opens its own picker (Change kind…) keeps the keys
         // there: the menu would otherwise hand focus back to the row.
         onCloseAutoFocus={(event) => {
-          const then = after.current
+          // The line chosen, after the keys have gone back (Radix moves them as this returns): it opens with the caret.
+          const go = pending.current
+          pending.current = null
+          if (go) queueMicrotask(go)
+          const then = go ? 'stay' : after.current
           if (writes && writing && then !== 'stay') {
             event.preventDefault()
             backTo(writing)
@@ -372,8 +384,8 @@ export function RowMenu({ items, writes, list = false, onOpenChange, children }:
           event.preventDefault()
           event.stopPropagation()
           // Closed as Escape closes it: the menu has no open switch of its own.
+          later(item.run)
           event.currentTarget.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-          item.run()
         }}
       >
         {built.current.drawn}

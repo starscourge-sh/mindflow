@@ -429,7 +429,9 @@ try {
   const fRow = h.locator(`[data-side-folder="${thesis.id}"]`)
   await fRow.hover()
   await wait(250)
-  check('pointed at, a folder row shows its fold, "…" and "+"', (await h.locator(`aside [data-folder-fold="${thesis.id}"]`).isVisible()) && (await h.locator(`aside [data-folder-more="${thesis.id}"]`).isVisible()) && (await h.locator(`aside [data-folder-add="${thesis.id}"]`).isVisible()))
+  // Asked again until they stand (r12 and r15 +owner missed them once, read 250 ms after the pointer came, at load 12-20).
+  const shownOnPoint = async () => (await h.locator(`aside [data-folder-fold="${thesis.id}"]`).isVisible()) && (await h.locator(`aside [data-folder-more="${thesis.id}"]`).isVisible()) && (await h.locator(`aside [data-folder-add="${thesis.id}"]`).isVisible())
+  check('pointed at, a folder row shows its fold, "…" and "+"', await until(shownOnPoint), JSON.stringify(await h.evaluate((id) => ({ hovered: !!document.querySelector(`aside [data-side-folder="${id}"]:hover`), row: !!document.querySelector(`aside [data-side-folder="${id}"]`) }), thesis.id)))
   // The owner, 8 Dec ("like obsidian, clicking a folder should be the collapse"): a plain press on a folder in the
   // sidebar's tree folds it open or shut and opens nothing in the window; its page is ⌘-click, or "Show as a list".
   const inTree = h.locator(`aside [data-side-folders-section] [data-side-thing="${page}"]`)
@@ -464,9 +466,19 @@ try {
   await wait(600)
   // The same from its right-click menu, where a first-timer looks for it: "+" shows only under the pointer (the owner,
   // 14 Dec: "so i cant create a new page from here?").
+  const hadNotes = Object.entries(await c.v('folders:of', 'captures')).filter(([, folder]) => folder === thesis.id).map(([id]) => id)
   await menu(fRow, 'New note inside')
   check('its menu’s “New note inside” makes a page inside it too', await until(async () => Object.values(await c.v('folders:of', 'captures')).filter((one) => one === thesis.id).length === before2 + 2))
   await wait(600)
+  // …with the caret in it, so what is typed next lands in the new note: the menu held the keys as the note came and gave
+  // them to the folder's row as it closed (one-note, 18 Dec), as it did a new board's first card.
+  {
+    const made = Object.entries(await c.v('folders:of', 'captures')).find(([id, folder]) => folder === thesis.id && !hadNotes.includes(id))?.[0]
+    const keys = await h.evaluate(() => { const at = document.activeElement; return { editable: !!at && (at.isContentEditable || at.matches('input, textarea')), aside: !!at?.closest('aside'), at: at?.outerHTML.slice(0, 80) } })
+    await h.keyboard.type('Typed straight in', { delay: 20 }); await wait(1500)
+    const got = made ? await h.evaluate((one) => window.api.captures.get(one), made) : null
+    check('…the caret in the new note: the words typed next are in it', keys.editable && !keys.aside && JSON.stringify(got ?? {}).includes('Typed straight in'), JSON.stringify({ made, keys, label: got?.label }))
+  }
   // An everyday user wants a board, not a page then a switch (the owner, 18 Dec: "create a kanban note directly"):
   // “New board inside” makes one in the folder, open as a board with the caret in a new card under “To do”; the card
   // typed lands there, the row in the tree wears the board's sign, and ⌥⌘B back to a page gives the page sign back.
@@ -1139,12 +1151,17 @@ try {
     }).filter(Boolean))
     check('in the List, every folder\'s line drops from the middle of its own icon, at every depth', trunks.length > 0 && trunks.every((one) => Math.abs(one.off) <= 2), JSON.stringify(trunks))
     // The example book's Mona Lisa; in another book (the owner's) its oldest titled note still in the Inbox.
-    const inbox = (await h.evaluate(() => window.api.captures.list())).filter((one) => one.status === 'open' && !one.private && (one.label ?? '').trim().length > 5)
+    // One whose name no other note starts the same way, so ⌘K's top row is it.
+    const every = await h.evaluate(() => window.api.captures.list())
+    const head = (one) => (one.label ?? '').replace(/ #\S+/g, '').trim().slice(0, 40).toLowerCase()
+    const inbox = every.filter((one) => one.status === 'open' && !one.private && head(one).length > 5 && every.filter((other) => head(other) === head(one)).length === 1)
     const old = inbox.find((one) => /^Mona Lisa/.test(one.label)) ?? [...inbox].sort((a, b) => String(a.capturedAt).localeCompare(String(b.capturedAt)))[0]
     if (old) await openNamed(old.label.trim())
     const openId = old?.id ?? null
+    // What ⌘K opened, by its tab's name, and whether the Inbox's older ones are on show: said when the row is not there.
+    const opened = await h.evaluate(() => ({ tab: document.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim().slice(0, 40) ?? null, older: !!document.querySelector('[data-inbox-older="shown"]'), more: [...document.querySelectorAll('[data-show-more]')].map((one) => one.textContent.trim()) }))
     const inboxSeen = openId ? await seen(`[data-page] [data-row][data-id="${openId}"]`) : { drawn: false }
-    check('an old note in the Inbox, opened with ⌘K, shows its row in the list beside it', !!inboxSeen.on, JSON.stringify(inboxSeen))
+    check('an old note in the Inbox, opened with ⌘K, shows its row in the list beside it', !!inboxSeen.on, JSON.stringify({ note: old?.label?.slice(0, 40), ...opened, ...inboxSeen }))
     await shot('inbox-reveals-note')
     await c.size(1180, 800); await wait(700)
   }
