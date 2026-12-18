@@ -44,18 +44,30 @@ export type EditorParts = {
    * typed mark (`# `, ```` ``` ````, `---`), key, paste or “Turn into” makes either (extensions/only-blocks.ts).
    */
   blocks?: readonly string[]
+  /**
+   * Said once when a picture, a sticker or a drawing is turned away from a box whose `blocks` leave them out, however
+   * it was brought (extensions/only-blocks.ts, extensions/image-drop.ts).
+   */
+  noPictures?: string
 }
 
 /**
- * A journal's `/` menu: what a day's writing takes, a list, a picture, a voice, a link to a note. Headings, dividers,
+ * A journal's `/` menu: what a day's writing takes, a list, a quote, a voice, a link to a note. Headings, dividers,
  * columns, tables, code and layout are a page's tools for cutting a long page into parts, and a day's or a week's few
  * lines have none (the owner, 16 Dec: "why do i need all of this for journaling"; 17 Dec: "slash commands that dont make
- * sense in those inputs e.g ###").
+ * sense in those inputs e.g ###"). Nor pictures, stickers or drawings: the journal keeps words (the owner, 18 Dec: "i
+ * should not be able to use images on the journal", then "remove drawging too").
  */
-export const JOURNAL_SLASH = ["Bulleted list", "Numbered list", "Checklist", "Quote", "Image", "Sticker", "Drawing", "Voice note", "Dictate", "Link to a note"] as const
+export const JOURNAL_SLASH = ["Bulleted list", "Numbered list", "Checklist", "Quote", "Voice note", "Dictate", "Link to a note"] as const
 
-/** The blocks those make, and nothing else: a line of words, the three lists, a quote, a picture, a drawing, a recording. */
-export const JOURNAL_BLOCKS = ["paragraph", "bulletList", "orderedList", "listItem", "taskList", "taskItem", "blockquote", "image", "imagePlaceholder", "excalidraw", "attachment"] as const
+/**
+ * The blocks those make, and nothing else: a line of words, the three lists, a quote, a recording. A picture or a
+ * drawing already kept in an old day stays as it is, and can be moved or taken out; no new one comes in.
+ */
+export const JOURNAL_BLOCKS = ["paragraph", "bulletList", "orderedList", "listItem", "taskList", "taskItem", "blockquote", "attachment"] as const
+
+/** Said when a picture, a sticker or a drawing is turned away from a journal's page. */
+export const JOURNAL_NO_PICTURES = "The journal keeps words, not pictures or drawings"
 
 /** A field of plain words makes lines of words alone: what it keeps is its words, a line a paragraph. */
 export const PLAIN_BLOCKS = ["paragraph"] as const
@@ -66,7 +78,7 @@ export type EditorKind = keyof typeof EDITOR_KINDS
  * A journal's page: writing, not code. No line numbers (the owner, 6 Dec and 12 Dec), no rail, nothing at the foot, and
  * no Vim band behind the caret's line: the words sit on the page itself.
  */
-const JOURNAL = { lineNumbers: false, handles: true, outline: false, search: true, foot: "none", cursorLine: false, slashOnly: JOURNAL_SLASH, blocks: JOURNAL_BLOCKS } as const
+const JOURNAL = { lineNumbers: false, handles: true, outline: false, search: true, foot: "none", cursorLine: false, slashOnly: JOURNAL_SLASH, blocks: JOURNAL_BLOCKS, noPictures: JOURNAL_NO_PICTURES } as const
 
 /** A box inside something else (a form, a list row, a card): none of a page's furniture. */
 const BOX = { lineNumbers: false, handles: false, outline: false, search: false, typewriter: false, cursorLine: true } as const

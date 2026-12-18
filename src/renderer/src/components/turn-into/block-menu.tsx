@@ -23,7 +23,7 @@ import {
 
 // --- Items ---
 import { slashItems } from "@/components/slash/slash-items"
-import { onlyOf } from "@/extensions/only-blocks"
+import { onlyOf, takesPictures } from "@/extensions/only-blocks"
 import { dockRoom } from "@/lib/dock-room"
 import { lookAtSelected } from "@/components/image/image-look"
 import { lookUpPicture } from "@/lib/picture-look-up"
@@ -388,8 +388,10 @@ export function BlockMenu({
    * two ways of drawing the same bytes. Only the extension says which is
    * possible: the slash menu's file picker makes a card out of anything.
    */
+  // Never in a box that takes no pictures (a journal's page, extensions/only-blocks.ts).
   const asImage: string | undefined =
     thing?.type.name === "attachment" &&
+    takesPictures(editor) &&
     /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i.test(thing.attrs.src ?? "")
       ? thing.attrs.src
       : undefined
@@ -1101,7 +1103,7 @@ export function BlockMenu({
             </DropdownMenuItem>
           ) : null}
           {/* Mac only (item 68): the iPhone's camera as the Mac offers it, "Take Photo" or "Scan Documents"; the page lands here as a picture, its words read as any picture's. */}
-          {!isMeeting && editor.isEditable && isMac() && matches("From your iPhone…") ? (
+          {!isMeeting && editor.isEditable && isMac() && takesPictures(editor) && matches("From your iPhone…") ? (
             <DropdownMenuItem asChild>
               <button type="button" data-from-iphone onClick={() => void fromIphone(editor, after())}>
                 <MenuGlyph label="From your iPhone…" />

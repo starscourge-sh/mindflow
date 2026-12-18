@@ -28,6 +28,7 @@
 //   qa/run-one.sh out-x week-walk
 import { checks } from './harness.mjs'
 import { pastArrival, sandbox } from './sandbox-lib.mjs'
+import { paste } from './pasteboard.mjs'
 // Hal AI on, as a stand-in in main (main/write.ts), so the Week's draft is written and kept as a person keeps it.
 process.env.HALIGTREE_QA_CAPS ??= 'ai'
 const { check, done } = checks()
@@ -1181,8 +1182,10 @@ try {
     await h.keyboard.press('Enter'); await h.keyboard.type('/'); await wait(700)
     const offered = await h.evaluate(() => [...document.querySelectorAll('.tiptap-slash-menu button')].map((one) => one.innerText.split('\n')[0].trim()).filter(Boolean))
     await h.keyboard.press('Escape'); await wait(200)
-    const page = ['Heading', 'Divider', 'Code', 'Table', 'Toggle', 'Callout', 'Columns', 'Math']
-    check('Journal › Day: "/" in the day\'s box offers lists, a quote and a picture, and no heading, divider, code, table, toggle, callout, columns or math',
+    // No picture, sticker or drawing either: the journal keeps words (the owner, 18 Dec: "i should not be able to use
+    // images on the journal", then "remove drawging too").
+    const page = ['Heading', 'Divider', 'Code', 'Table', 'Toggle', 'Callout', 'Columns', 'Math', 'Image', 'Sticker', 'Drawing', 'From your iPhone']
+    check('Journal › Day: "/" in the day\'s box offers lists and a quote, and no heading, divider, code, table, toggle, callout, columns, math, picture, sticker or drawing',
       offered.includes('Bulleted list') && offered.includes('Quote') && !offered.some((one) => page.some((word) => one.startsWith(word))), JSON.stringify(offered))
     // A page copied from the web, its title and a section heading in it: its words land, as lines.
     await h.keyboard.press('Backspace')
@@ -1198,8 +1201,33 @@ try {
     }, day)
     check('Journal › Day: a web page pasted in keeps all its words as lines, with no heading, code block or divider',
       pasted.blocks === 0 && !pasted.words.length, JSON.stringify(pasted))
+    // An everyday user drops a poster into the day, and pastes one copied from a web page with its words: no picture
+    // gets in either way, the words do, and one quiet notice says why each time (the owner, 18 Dec, a poster in the day's
+    // writing: "i should not be able to use images on the journal"). Never the real clipboard: a paste event (pasteboard.mjs).
+    const poster = { name: 'clarendon-hills.png', type: 'image/png', bytes: [...Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')] }
+    const notices = () => h.evaluate(() => [...document.querySelectorAll('[data-sonner-toast], [data-toast]')].filter((one) => one.innerText.includes('keeps words')).length)
+    const pictures = () => h.evaluate((sel) => document.querySelector(sel)?.querySelectorAll('img, [data-type="image"], .image-placeholder, [data-type="excalidraw"]').length ?? -1, day)
+    for (let i = 0; i < 10 && (await notices()); i++) await wait(500)
+    await dayBox.click({ position: { x: 20, y: 20 } }).catch(() => {}); await h.keyboard.press('Meta+ArrowDown'); await h.keyboard.press('Enter')
+    await paste(h, { 'text/plain': 'How did Clarendon Hills get its name?', 'text/html': '<p>How did Clarendon Hills get its name?</p><img src="https://example.com/clarendon-hills.png">', files: [poster] }, day); await wait(900)
+    const pastedPicture = { pictures: await pictures(), words: await h.evaluate((sel) => document.querySelector(sel)?.textContent.includes('How did Clarendon Hills get its name?'), day), notices: await notices() }
+    check('Journal › Day: a picture pasted with its words: the words go in, no picture does, and one notice says the journal keeps words',
+      pastedPicture.pictures === 0 && pastedPicture.words && pastedPicture.notices === 1, JSON.stringify(pastedPicture))
+    for (let i = 0; i < 10 && (await notices()); i++) await wait(500)
+    const dropped = await h.evaluate(({ sel, poster }) => {
+      const box = document.querySelector(sel)
+      const at = box.getBoundingClientRect()
+      const data = new DataTransfer()
+      data.items.add(new File([Uint8Array.from(poster.bytes)], poster.name, { type: poster.type }))
+      const point = { clientX: at.left + 40, clientY: at.top + 12, bubbles: true, cancelable: true, dataTransfer: data }
+      box.dispatchEvent(new DragEvent('dragenter', point)); box.dispatchEvent(new DragEvent('dragover', point))
+      return !box.dispatchEvent(new DragEvent('drop', point))
+    }, { sel: day, poster }); await wait(900)
+    const droppedPicture = { taken: dropped, pictures: await pictures(), words: await h.evaluate((sel) => document.querySelector(sel)?.textContent.includes('How did Clarendon Hills get its name?'), day), notices: await notices() }
+    check('Journal › Day: a picture dropped in from Finder: nothing goes in, the words stay, and one notice says the journal keeps words',
+      droppedPicture.taken && droppedPicture.pictures === 0 && droppedPicture.words && droppedPicture.notices === 1, JSON.stringify(droppedPicture))
     // Taken out again with ⌘Z, a step at a time, as a person undoes what they tried (capped).
-    for (let i = 0; i < 12 && (await h.evaluate((sel) => document.querySelector(sel)?.textContent.includes('hey jude'), day)); i++) { await h.keyboard.press('Meta+z'); await wait(150) }
+    for (let i = 0; i < 20 && (await h.evaluate((sel) => document.querySelector(sel)?.textContent.includes('hey jude'), day)); i++) { await h.keyboard.press('Meta+z'); await wait(150) }
     check('Journal › Day: ⌘Z takes back the paste and the typing, leaving no "hey jude"', !(await h.evaluate((sel) => document.querySelector(sel)?.textContent.includes('hey jude'), day)))
     // Words picked over two lines of the day's box, the pick eased by a letter and ⌘K straight after, as a person on keys
     // goes to look something up: the words' bar (B, I, link, Aa) goes as ⌘K comes, never drawn over ⌘K's preview (18 Dec

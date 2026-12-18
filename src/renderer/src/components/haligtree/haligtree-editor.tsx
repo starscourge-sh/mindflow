@@ -1968,7 +1968,7 @@ function Surface({
       BodyHint.configure({ hint: () => bodyHintRef.current ?? null }),
       // Pasting a YouTube link embeds it; `/` is the deliberate way in.
       // The blocks a journal's box makes, and only those, however they are asked for (extensions/only-blocks.ts).
-      ...(kind && partsOf(kind).blocks ? [OnlyBlocks.configure({ blocks: partsOf(kind).blocks ?? null, slash: partsOf(kind).slashOnly ?? null })] : []),
+      ...(kind && partsOf(kind).blocks ? [OnlyBlocks.configure({ blocks: partsOf(kind).blocks ?? null, slash: partsOf(kind).slashOnly ?? null, noPictures: partsOf(kind).noPictures ?? null })] : []),
       ...(slash ? [SlashCommand.configure({ render: slashRenderer, items: ((only) => (only ? slashItems.filter((item) => only.includes(item.title)) : slashItems))(kind ? partsOf(kind).slashOnly : undefined), more: slashMedia })] : []),
       EmojiSuggestion,
       // Formulas that copy as their text, and money that stays money.
