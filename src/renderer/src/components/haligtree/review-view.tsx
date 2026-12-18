@@ -13,7 +13,7 @@ import { Unfold } from './glide'
 import { HaligtreeEditor } from '../haligtree'
 import { textOf } from '../rot-cards'
 import { chime, fold } from '@/lib/sound'
-import { interval, unloaded, haligtree, when, whenInLine, type Due, type Exam, type Item, type Settings, useLive, LiveHeld } from '@/lib/haligtree'
+import { interval, unloaded, haligtree, when, whenInLine, type Due, type Exam, type Item, type Settings, useLive, LiveHeld, useHoldWindow } from '@/lib/haligtree'
 import { exampleCard } from '@/lib/examples'
 import { Example } from './example'
 import { Empty, Kbd, Page, Rolling, SectionHead, sayNow, toast, Typed, typing, refuse, quietly } from './ui'
@@ -225,6 +225,8 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
   // A card in front: every read on the page is held (LiveHeld) until the session lets go of it, so a grade is one
   // small write, never a reload of every count and list behind the card. What the ending shows is read once, then.
   const held = !!card
+  // And the whole window with it: the sidebar's counts and lists wait for the session too.
+  useHoldWindow(held)
   // One count of what is due, the one the sidebar and Home show: a card that came due after the sitting was taken
   // (missed a few minutes ago and back now, or brought sooner) is taken up again, never "Done for today" over it.
   const dueNow = useLive(haligtree.dueCount, null as number | null, [], ['item'], undefined, held)
