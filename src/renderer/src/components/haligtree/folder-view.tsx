@@ -5,7 +5,7 @@ import { HaligtreeEditor } from './haligtree-editor'
 import { saveImage } from '@/extensions/image-drop'
 import { pickFiles } from '@/lib/pick-files'
 import { quietly, sayNow } from './ui'
-import { ChevronRight, ListTodo, PenLine, FileText, FolderPlus, ImagePlus, Layers, MoreHorizontal, Text } from 'lucide-react'
+import { ChevronRight, ListTodo, PenLine, FolderPlus, ImagePlus, Layers, MoreHorizontal, Text } from 'lucide-react'
 import { OnceHint } from './page-hint'
 import { folderProjectItem, useProjects } from '@/lib/projects'
 import { FolderGems, FolderGemsOffer, useGemsOfferItem } from './folder-gems'
@@ -47,7 +47,7 @@ export function FoldersView({ focus, note, tab, onTab, onOpen, onPlace, group, o
   onGems?: () => void }): React.JSX.Element {
   const all = useFolders()
   const top = !focus || focus === 'all' || focus === 'unfiled'
-  const page = <OneFolder key={top ? TOP : focus} id={top ? TOP : focus} note={note} all={all} tab={tab} onTab={onTab} onOpen={onOpen} onPlace={onPlace} onGems={onGems} group={top ? group : undefined} onGroup={top ? onGroup : undefined} onlyLoose={sideTree && top} beside={sideTree} />
+  const page = <OneFolder key={top ? TOP : focus} id={top ? TOP : focus} note={note} all={all} tab={tab} onTab={onTab} onOpen={onOpen} onPlace={onPlace} onGems={onGems} group={top ? group : undefined} onGroup={top ? onGroup : undefined} beside={sideTree} />
   // A Gems folder takes no files: a gem is a line kept, never a file.
   if (!top && all.find((one) => one.id === focus)?.side === 'gems') return page
   return <FinderDrop words="Drop to add to Writing" onDrop={(files) => void toWriting(files)}>{page}</FinderDrop>
@@ -95,7 +95,7 @@ export const tabOfKind = (type: string): KindTab | undefined => KIND_TABS.find((
  * where the folder is, its one fact and the folders inside it. Never a list of its own (the user, 19 Nov: "what a
  * downgrade", beside Writing).
  */
-function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, onGems, group, onGroup, onlyLoose, beside }: { id: string; note?: string; all: Folder[]; tab?: string; onTab: (tab: string) => void; onOpen: (type: string, id: string, folder?: string) => void; onPlace: (id: string | null) => void; onGems?: () => void; group?: string; onGroup?: (id: string | null, reveal?: boolean) => void; onlyLoose?: boolean; /** The sidebar's tree is beside the page: a note opened here has the page to itself, no list of the same notes beside it. */ beside?: boolean }): React.JSX.Element {
+function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, onGems, group, onGroup, beside }: { id: string; note?: string; all: Folder[]; tab?: string; onTab: (tab: string) => void; onOpen: (type: string, id: string, folder?: string) => void; onPlace: (id: string | null) => void; onGems?: () => void; group?: string; onGroup?: (id: string | null, reveal?: boolean) => void; /** The sidebar's tree is beside the page: a note opened here has the page to itself, no list of the same notes beside it. */ beside?: boolean }): React.JSX.Element {
   const items = useLive(() => folders.items(id), null as FolderItem[] | null, [id], undefined, `folders:items:${id}`)
   // "Add words" asked for from the head's actions: the words' editor opens under the path, the caret in it.
   const [writing, setWriting] = useState(false)
@@ -230,20 +230,12 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, onGems, group, 
   // between the two, over the folders, never tucked under them (the owner, 29 Nov: "weird place to put the filter").
   // 16px under the path: in and out, nothing moves. Always there (a folder made here is named in its row, FolderRows),
   // its height gliding as folders come and go.
-  // A page beside the sidebar's own tree of the same folders (`onlyLoose`): no folder rows, in Writing's top level or inside
-  // a folder; they glide shut as the tree comes on show and open as it goes (the sidebar hidden, folded or narrow). A
-  // folder made while they are shut is named in the sidebar's tree (newFolderHere).
+  // Beside the sidebar's own tree of the same folders as well: left to the tree, Writing's top level listed its pages with
+  // no folders over them until the sidebar was closed (the owner, 18 Dec: "why are they only appearing if i close the sidebar").
   const rows = on !== 'recent' && (
-    <AnimatePresence initial={false}>
-      {!onlyLoose && (
-        <motion.div key="folders" data-folder-rows-glide="" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
-          transition={{ duration: 0.22, ease: [0.42, 0, 0.58, 1] as const }} className="-mx-7 overflow-clip px-7">
-          <Grows className="-mx-7 px-7" inner={inside.length ? 'pt-4' : undefined}><FolderRows side={side} parent={top ? null : id} onPlace={(one) => onPlace(one)} onOpenItem={onOpen} listOf={id} lit={note} /></Grows>
-        </motion.div>
-      )}
-    </AnimatePresence>
+    <Grows className="-mx-7 px-7" inner={inside.length ? 'pt-4' : undefined}><FolderRows side={side} parent={top ? null : id} onPlace={(one) => onPlace(one)} onOpenItem={onOpen} listOf={id} lit={note} /></Grows>
   )
-  const box = { id, name, folders: onlyLoose ? 0 : inside.length, aside: onlyLoose ? inside.length : 0, beside }
+  const box = { id, name, folders: inside.length, beside }
   // A folder's two bigger moves, in the page's ⋯ rather than a second line of buttons over its list (the owner, 5 Dec:
   // "too busy"); the path's line keeps the gem offer and "New folder".
   const project = folder ? folderProjectItem(folder, projects, (one) => onOpen('project', one)) : null
@@ -312,7 +304,7 @@ function RecentList({ lead, onOpen }: { lead?: React.ReactNode; onOpen: (type: s
   return (
     <Page title="Writing" lead={lead} count={loading ? undefined : recent.length} unit={['page or gem', 'pages and gems']} waiting={loading}>
       {!loading && !recent.length ? (
-        <Empty title="Nothing written yet" art={<FileText className="size-8 text-muted-foreground" />}>A page you write or a gem you keep shows here first.</Empty>
+        <Empty title="Nothing written yet">A page you write or a gem you keep shows here first.</Empty>
       ) : (
         // ↑↓ (j/k) step from row to row, ↵ opens one (the row's own button), as on every list.
         <div data-recent="" className="flex flex-col" onKeyDown={(event) => {

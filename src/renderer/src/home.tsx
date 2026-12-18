@@ -646,11 +646,12 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
       ) : view.id === 'nuggets' || view.id === 'questions' ? (
         // Questions are pages in Pages: sent to one, Writing opens with its "Questions" chip on.
         <ItemsView tier={view.id === 'nuggets' ? 'nugget' : 'article'} only={view.id === 'questions' ? 'questions' : undefined} focus={view.focus}
-          // Gems' top level: its folders first (none when the sidebar's tree of them is beside the page, as Writing's), then
-          // its groups, then only the gems in none of its folders (folders isolate). A folder opens as "Gems › its name".
+          // Gems' top level: its folders first, beside the sidebar's tree of them too (the owner, 18 Dec: "why are they only
+          // appearing if i close the sidebar"), then its groups, then only the gems in none of its folders (folders isolate).
+          // A folder opens as "Gems › its name".
           {...(view.id === 'nuggets' ? {
-            inFolder: { id: 'unfiled', name: 'Gems', folders: sideTree ? 0 : gemTops, aside: sideTree ? gemTops : 0 },
-            under: sideTree ? undefined : <div className={gemTops ? 'pt-4' : undefined}><FolderRows side="gems" parent={null} listOf="unfiled" lit={view.focus} onPlace={(id) => does.setView({ id: 'folders', folder: id }, key)} onOpenItem={(type, id, folder) => does.open(type, id, key, folder)} /></div>
+            inFolder: { id: 'unfiled', name: 'Gems', folders: gemTops },
+            under: <div className={gemTops ? 'pt-4' : undefined}><FolderRows side="gems" parent={null} listOf="unfiled" lit={view.focus} onPlace={(id) => does.setView({ id: 'folders', folder: id }, key)} onOpenItem={(type, id, folder) => does.open(type, id, key, folder)} /></div>
           } : {})}
           ask={view.id === 'questions' && view.folder === 'answered' ? view.folder : 'open'} onAsk={view.id === 'questions' ? (one: Asked) => does.setView({ id: 'questions', folder: one }, key) : undefined}
           // Gone into to show the note open there (`reveal`), the folder is the place you are already at, not a step: the

@@ -121,10 +121,10 @@ try {
 
   // A page in Writing, kept in it with the picker: right-click, type, ↵.
   await c.go('articles')
-  // The sidebar's tree is the file system: beside it Writing's page lists only what is in no folder, never Thesis a second
-  // time; hide the sidebar (⌘B) and it is the page's row, the only way to the folder then; back, the row goes again.
+  // Writing's page lists its folders first whether the sidebar's tree is beside it or hidden (⌘B): left to the tree, they
+  // showed only once the sidebar was closed (the owner, 18 Dec: "why are they only appearing if i close the sidebar").
   const thesisRow = h.locator(`[data-page="articles"] [data-folder-rows] [data-folder-open="${thesis.id}"]`)
-  check('beside the sidebar\'s tree, Writing\'s page lists no folder rows', await until(async () => (await h.locator('[data-page="articles"] [data-folder-rows] [data-folder-open]').count()) === 0))
+  check('beside the sidebar\'s tree, Writing\'s page lists its folders too, Thesis among them', await until(async () => (await thesisRow.count()) === 1))
   await h.keyboard.press('Meta+b')
   check('with the sidebar hidden, its folders are the page\'s rows', await until(async () => (await thesisRow.count()) === 1))
   // A folder inside a folder wears its fold where its parent does: just left of its drawing, on show without pointing,
@@ -172,7 +172,7 @@ try {
     }
   }
   await h.keyboard.press('Meta+b')
-  check('the sidebar back, the page lets go of them again', await until(async () => (await thesisRow.count()) === 0))
+  check('the sidebar back, the page keeps its folders', await until(async () => (await thesisRow.count()) === 1))
   // The owner, 16 Dec ("this is an obvious bug"): with Writing's row unfolded in the sidebar the page's tabs read "Edited
   // Gems", Pages gone and the rest moved under the pointer; folded, "Pages Gems Edited". The tabs are the folder's own,
   // whatever the sidebar shows: an everyday user folds and unfolds Writing's row and the tab row stays word for word,
