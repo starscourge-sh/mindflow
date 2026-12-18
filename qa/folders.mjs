@@ -752,13 +752,18 @@ try {
       const panes = [...document.querySelectorAll('[data-split-area] [data-pane]')]
       const keptKey = panes[panes.length - 1]?.getAttribute('data-pane')
       const tabLeft = () => document.querySelector(`[data-split-area] [data-pane="${keptKey}"] [data-tab-close]`)?.closest('[data-tab]')?.getBoundingClientRect().left ?? document.querySelector(`[data-split-area] [data-pane="${keptKey}"] [data-tab-close]`)?.getBoundingClientRect().left ?? NaN
-      const seen = (window.__fill = { before: Math.round(tabLeft()), seen: [], done: false })
+      const seen = (window.__fill = { before: Math.round(tabLeft()), seen: [], how: [], done: false })
       // Every frame until the tab has moved and then stood still for 12 frames, at most 600 frames: a count of 90 frames
       // from before the clicks ran out under load before the ✕ was even pressed (18 Dec: 793 in every frame).
       let n = 0, still = 0
       const look = () => {
         const x = Math.round(tabLeft()), last = seen.seen.at(-1)
         seen.seen.push(x)
+        // Beside each place: how many panes stand, the kept pane's left edge and width, and its running animations (what
+        // they move), so a frame where it jumps says whether the pane was gone yet and whether a ride was playing.
+        const kept = document.querySelector(`[data-split-area] [data-pane="${keptKey}"]`)
+        const box = kept?.getBoundingClientRect()
+        seen.how.push(`${document.querySelectorAll('[data-split-area] [data-pane]').length}p ${Math.round(box?.left ?? -1)}+${Math.round(box?.width ?? -1)} ${(kept?.getAnimations({ subtree: true }) ?? []).map((run) => Object.keys(run.effect?.getKeyframes?.()?.[0] ?? {}).filter((k) => !['offset', 'easing', 'composite', 'computedOffset'].includes(k)).join('/')).join(',') || '-'}`)
         still = x !== seen.before && x === last ? still + 1 : 0
         if (still >= 12 || ++n >= 600) seen.done = true
         else requestAnimationFrame(look)
@@ -782,9 +787,9 @@ try {
     const raw = await h.evaluate(() => window.__fill)
     // Only the frames from the close on: the left pane gone, the right one's tab starts moving.
     const from = raw.seen.findIndex((x) => x !== raw.before)
-    const fill = { before: raw.before, seen: from < 0 ? [] : raw.seen.slice(from), after: raw.seen[raw.seen.length - 1] }
+    const fill = { before: raw.before, seen: from < 0 ? [] : raw.seen.slice(from), after: raw.seen[raw.seen.length - 1], how: from < 0 ? raw.how.slice(-4) : raw.how.slice(Math.max(0, from - 2), from + 4) }
     const early = fill.seen.slice(0, 3)
-    check('closing the left split, the right one fills its room with its tab riding in from where it stood (Dia)', panesLeft === 1 && fill.after < fill.before - 100 && early.length > 0 && early.every((x) => x > fill.after + 60) && fill.seen.every((x, i) => i === 0 || x <= fill.seen[i - 1] + 1), JSON.stringify({ panesLeft, missed, before: fill.before, early, after: fill.after }))
+    check('closing the left split, the right one fills its room with its tab riding in from where it stood (Dia)', panesLeft === 1 && fill.after < fill.before - 100 && early.length > 0 && early.every((x) => x > fill.after + 60) && fill.seen.every((x, i) => i === 0 || x <= fill.seen[i - 1] + 1), JSON.stringify({ panesLeft, missed, before: fill.before, early, after: fill.after, how: fill.how }))
     await wait(500)
     // Its one tab's ✕ closes the pane (a capped loop: at most three tabs to close).
     for (let i = 0; i < 3 && (await h.locator('[data-split-area] [data-pane]').count()) > 1; i++) {
@@ -1448,8 +1453,12 @@ try {
     const final = await other.evaluate((one) => +one.closest('[data-tab]').getBoundingClientRect().width.toFixed(1))
     const first = frames.findIndex((one) => one.on)
     const told = JSON.stringify({ note: longest, before, final, frames: frames.slice(0, 14) })
-    check('switching tabs: the tab picked stands at its full width in the first frame it is open, never widening frame by frame', key && Math.abs(before - final) > 4 && first >= 0 && Math.abs(frames[first].w - final) <= 1, told)
-    check('switching tabs: the picked tab\'s shape glides by a transform in its first 180 ms, while its page is built', first >= 0 && frames.some((one) => one.t <= frames[first].t + 180 && one.moving), told)
+    // In a window with room for every tab at its full width (the owner's, 1890px), the picked one does not grow: nothing
+    // to widen or glide, and the walk only asks that it stands as it will (r20 +owner: 219.6 before, in every frame and
+    // after). In the sandbox's narrower window it grows, and must.
+    const grows = Math.abs(before - final) > 4
+    check('switching tabs: the tab picked stands at its full width in the first frame it is open, never widening frame by frame', key && (grows || OWNER) && first >= 0 && Math.abs(frames[first].w - final) <= 1, told)
+    check('switching tabs: the picked tab\'s shape glides by a transform in its first 180 ms, while its page is built', first >= 0 && (!grows ? OWNER : frames.some((one) => one.t <= frames[first].t + 180 && one.moving)), told)
     check('switching tabs: no tab glides its width, least width or most width on the page\'s own thread', frames.length > 0 && frames.every((one) => !one.sized.length), JSON.stringify([...new Set(frames.flatMap((one) => one.sized))]))
   }
   // A folder's own page shows the folders inside it, even with the sidebar's tree beside it (the owner, 16 Dec: "if a
@@ -1704,7 +1713,8 @@ try {
     await rows.nth(3).click({ button: 'right' })
     await wait(300)
     const offered = (await h.locator('[role="menu"]').last().innerText().catch(() => '')) ?? ''
-    check('seven picked, pages and Inbox notes together: one menu with “Make 7 tasks”, a gem and the Bin', /Make 7 tasks/.test(offered) && /gem/i.test(offered) && /Bin/.test(offered), offered.replace(/\s+/g, ' ').slice(0, 240))
+    // A gem is offered as “Keep 7 to see again” (making a gem says what it does).
+    check('seven picked, pages and Inbox notes together: one menu with “Make 7 tasks”, a gem and the Bin', /Make 7 tasks/.test(offered) && /gem|Keep 7 to see again/i.test(offered) && /Bin/.test(offered), offered.replace(/\s+/g, ' ').slice(0, 600))
     const tasksBefore = (await c.v('tasks')).length
     await h.getByRole('menuitem', { name: /Make 7 tasks/ }).first().click()
     check('“Make 7 tasks” makes seven tasks', await until(async () => (await c.v('tasks')).length === tasksBefore + 7), String((await c.v('tasks')).length - tasksBefore))
@@ -1724,8 +1734,10 @@ try {
     await until(async () => (await rows.count()) >= 2)
     const two = [await rows.nth(0).getAttribute('data-id'), await rows.nth(1).getAttribute('data-id')]
     const holding = async () => (await c.v('groups', 'writing')).find((one) => two.every((id) => one.members.includes(id))) ?? null
-    await rows.nth(0).click()
-    await rows.nth(1).click({ modifiers: ['Shift'] })
+    // Picked with ⌘, none opened: a plain click opens the note, and with Writing's notes in the sidebar the page then
+    // draws no list of its own, so the second row was gone (r20 +owner, a timeout here).
+    await rows.nth(0).click({ modifiers: ['Meta'] })
+    await rows.nth(1).click({ modifiers: ['Meta'] })
     await wait(300)
     await h.keyboard.press('Meta+g')
     const made = await until(holding)
