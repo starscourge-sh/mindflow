@@ -4,6 +4,7 @@ import { cardWords, plain } from './card-words'
 import { noteTags } from './book-tags'
 import { linkedAmong } from './links-in'
 import { LEARN_TAG } from './name'
+import { tagsKept } from './property-tags'
 import { dayKey, dayjs } from './dates'
 import { findPair, type PairNote } from './feed-pair'
 import { backKindOf, backSpin, backTakes, type BackDial, type BackKind } from './come-back'
@@ -386,7 +387,7 @@ export function bookFeed(db: DatabaseSync) {
       ...db.prepare(`select 'capture' as type, id, ${LABEL} as title, body, attribution as who, captured_at as made, surfaced_at as visited, fields from captures where private = 0 and status != 'discarded' and archived_at is null and kind not in ('task', 'todo') and not exists (select 1 from tasks t where t.origin_capture_id = captures.id) and id not in (select capture_id from nuggets where capture_id is not null)`).all()
     ] as Row[]
     for (const row of notes) {
-      if (/(^|\s)#bit\b/i.test(`${row.title} ${row.body ?? ''}`)) continue
+      if (/(^|\s)#bit\b/i.test(`${row.title} ${row.body ?? ''}`) || tagsKept(row.fields).includes('bit')) continue
       const at = today.has(`${row.type}:${row.id}`) || today.has(`article:${row.id}`) ? now : [row.made, row.visited, seen.get(row.id)].filter((one): one is string => !!one).sort().at(-1)!
       if (row.who?.trim()) note('source', row.who.trim(), at)
       for (const tag of tagsOfRow(row)) note('tag', tag, at)

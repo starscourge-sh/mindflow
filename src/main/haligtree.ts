@@ -44,7 +44,8 @@ import { addressInWords, nameInWords } from './page-address'
 import { retireKinds, tagged as hasTag } from './kinds'
 import { cardWords, plain } from './card-words'
 import { noteTags } from './book-tags'
-import { TAGS_KEY, cleanTag, isTagsName, keptWith, tagsBeside, tagsKept } from './property-tags'
+import { keptTagsDo } from './kept-tags-do'
+import { TAGS_KEY, isTagsName, keptWith, tagsBeside, tagsKept } from './property-tags'
 import { defineWord } from './wordnet'
 import { startMcp, stopMcp } from './mcp-server'
 import { layoutBook, type ExportPreview } from './premium-export'
@@ -2076,8 +2077,8 @@ export function registerHaligtree(): void {
       if (!row) continue
       const next = keptWith(row.fields, change.tag)
       if (next.added) db.prepare('update captures set fields = ? where id = ?').run(next.fields, id)
-      // #bit makes it private, as typed does.
-      if (cleanTag(change.tag) === 'bit') (db.prepare('update captures set private = 1 where id = ?').run(id), checkMarkdown(id))
+      // #bit makes it private, as typed does (kept-tags-do.ts).
+      keptTagsDo(db, 'captures', id, row.fields, next.fields)
     } })
     return write(ids.length)
   })
@@ -4840,8 +4841,6 @@ export function registerHaligtree(): void {
     type Node = { type?: string; text?: string; content?: Node[] }
     if (on) {
       if (!tagsIn(`${plain(doc)}`).includes(tag)) fields = keptWith(row.fields, tag).fields
-      // #bit makes it private, as typed does.
-      if (tag === 'bit' && table === 'captures') (db.prepare('update captures set private = 1 where id = ?').run(id), checkMarkdown(id))
     } else {
       let own: Record<string, unknown> = {}
       try { own = JSON.parse(row.fields ?? '{}') ?? {} } catch { /* left as it was */ }
@@ -4859,6 +4858,8 @@ export function registerHaligtree(): void {
     }
     if (table === 'nuggets') db.prepare(`update nuggets set body = ?, fields = ?, updated_at = ?${on ? ', unsorted = 0' : ''} where id = ?`).run(JSON.stringify(doc), fields, now(), id)
     else db.prepare('update captures set body = ?, fields = ? where id = ?').run(JSON.stringify(doc), fields, id)
+    // #bit makes it private, as typed does (kept-tags-do.ts).
+    keptTagsDo(db, table, id, row.fields, fields)
     return write({ doc, kept: tagsKept(fields) })
   })
 
@@ -4933,9 +4934,9 @@ export function registerHaligtree(): void {
     // anything tagged #book, named without its tags.
     const lines = db.prepare(`select count(*) n from captures where kind = 'quote' and private = 0 and status != 'discarded' and archived_at is null
       and captured_at >= ? and captured_at < ? and lower(coalesce(medium, '')) like lower(?) || '%'`)
-    const books = (db.prepare(`select ${LABEL} as title, title as own, body, attribution as by, json_extract(fields, '$.status') as state from captures
-      where body like '%#book%' and private = 0 and status != 'discarded' and archived_at is null and coalesce(plain_tags, '') not like '%"book"%' and captured_at >= ? and captured_at < ? order by captured_at`).all(since, until) as { title: string; own: string | null; body: string | null; by: string | null; state: string | null }[])
-      .filter((book) => hasTag(`${book.own ?? ''} ${book.body ?? ''}`, 'book'))
+    const books = (db.prepare(`select ${LABEL} as title, title as own, body, attribution as by, json_extract(fields, '$.status') as state, fields from captures
+      where (body like '%#book%' or fields like '%book%') and private = 0 and status != 'discarded' and archived_at is null and coalesce(plain_tags, '') not like '%"book"%' and captured_at >= ? and captured_at < ? order by captured_at`).all(since, until) as { fields: string | null; title: string; own: string | null; body: string | null; by: string | null; state: string | null }[])
+      .filter((book) => hasTag(`${book.own ?? ''} ${book.body ?? ''}`, 'book') || tagsKept(book.fields).includes('book'))
       .map((book) => ({ ...book, title: withoutTags(book.title).trim() }))
       .filter((book) => book.title && (book.state === 'Finished' || book.state === 'Reading'))
       .map((book) => ({ title: book.title, by: book.by, finished: book.state === 'Finished', lines: (lines.get(since, until, book.title) as { n: number }).n }))

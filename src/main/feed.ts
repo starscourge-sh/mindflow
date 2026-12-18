@@ -7,6 +7,7 @@ import { cut } from './clip'
 import { cardForQuiz, cardWords, comeBackDials, dueCards, feedTakesPages, feedTakesPrivate, gate, plain } from './haligtree'
 import { BACK_KINDS, SOMEDAY_DAYS, backAll, backOf, type BackKind } from './come-back'
 import { LEARN_TAG } from './name'
+import { tagsKept } from './property-tags'
 import { dayKey, dayjs } from './dates'
 import { LESS, bookFeed, fadedSteps, likedSteps, tableOf, type Row, type Table, type Takes } from './book-feed'
 import { ask } from './reader'
@@ -453,7 +454,7 @@ export function registerFeed(): void {
     const rows = db.prepare(`${LIKED} limit ? offset ?`).all(limit + 1, offset) as { key: string; day: string; n: number }[]
     const posts = rows.slice(0, limit).flatMap((one): LikedPost[] => {
       const row = likedRow(one.key)
-      if (!row || (row.type !== 'day' && /(^|\s)#bit\b/i.test(`${row.title} ${row.body ?? ''}`))) return []
+      if (!row || (row.type !== 'day' && (/(^|\s)#bit\b/i.test(`${row.title} ${row.body ?? ''}`) || tagsKept(row.fields).includes('bit')))) return []
       return [{ ...likedPost(row, one.n), likedOn: one.day, likes: one.n }]
     })
     return { posts, more: rows.length > limit }

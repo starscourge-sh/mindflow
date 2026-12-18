@@ -5,6 +5,7 @@ import { LABEL, changed, database } from './captures'
 import { dayKey } from './dates'
 import { gate, plain } from './haligtree'
 import { tagged } from './kinds'
+import { tagsKept } from './property-tags'
 import { practicesToTasks } from './properties'
 import { isWelcoming, whenWelcoming } from './onboarding'
 import { DECLINES_TO_MOVE, HONEST_DAYS, bestHour, honestOf, logLine, minutesOf, minutesRun, nextProblem, offerDue, partOfDay, stageOf, type Stage } from './practice-rules'
@@ -354,9 +355,10 @@ export function registerPractices(): void {
     if (row.load_kind === 'tag' && row.load) {
       const tag = row.load.toLowerCase()
       out.tag = tag
-      const on = (r: { title: string | null; body: string | null; prompt?: string | null }): boolean => tagged(`${r.title ?? ''} ${r.prompt ?? ''} ${r.body ?? ''}`, tag) || tagged(plain(safe(r.body)), tag)
-      const gems = db.prepare("select id, tier, title, body, prompt, due_at, updated_at, created_at from nuggets where binned_at is null and archived_at is null and private = 0 and body like ? escape '\\' order by coalesce(updated_at, created_at) desc").all(`%#${tag.replace(/[\\%_]/g, '\\$&')}%`) as
-        { id: string; tier: string; title: string | null; body: string | null; prompt: string | null; due_at: string | null }[]
+      // Tagged in its words or kept in its Properties: the same tag either way.
+      const on = (r: { title: string | null; body: string | null; prompt?: string | null; fields?: string | null }): boolean => tagged(`${r.title ?? ''} ${r.prompt ?? ''} ${r.body ?? ''}`, tag) || tagged(plain(safe(r.body)), tag) || tagsKept(r.fields).includes(tag)
+      const gems = db.prepare("select id, tier, title, body, prompt, due_at, updated_at, created_at, fields from nuggets where binned_at is null and archived_at is null and private = 0 and (body like ? escape '\\' or fields like ? escape '\\') order by coalesce(updated_at, created_at) desc").all(`%#${tag.replace(/[\\%_]/g, '\\$&')}%`, `%${tag.replace(/[\\%_]/g, '\\$&')}%`) as
+        { id: string; tier: string; title: string | null; body: string | null; prompt: string | null; due_at: string | null; fields: string | null }[]
       const mine = gems.filter(on)
       out.gems = mine.filter((one) => one.tier === 'nugget' && !one.prompt).slice(0, 5).map((one) => ({ id: one.id, title: one.title || cut(plain(safe(one.body)), 80) }))
       out.cards = mine.filter((one) => !!one.prompt && (!one.due_at || Date.parse(one.due_at) <= Date.now())).slice(0, 5).map((one) => ({ id: one.id, title: one.title || '', prompt: one.prompt! }))

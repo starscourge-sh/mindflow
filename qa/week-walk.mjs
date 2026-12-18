@@ -18,6 +18,7 @@
 // Names: a long note's offered name in its own case; Settings › Writing › “Rename the long ones I have…” left mid-run
 // and found going on, a lower-case note named in lower case, “was” under it, “Rename all N” and one Undo for the lot.
 // Tags: a note's offered tag taken with “Add the tag” goes in its Properties, never its words; its page lists it; ✕ takes it off.
+// #bit kept with the Tags row's "+" makes the note private, as typed; ✕ takes it off and it stays private, as typed.
 // The week's digest too (the owner, 13 Dec: "i do want the ai drafts in digest ... digests should trigger a macos
 // notification so i know its ready"): out on Home on Sunday, and said in a notification (under test only asked for:
 // wrap:told); opened from Home, it has Hal AI's read of the week, set apart as Hal AI's; Settings' "Hal AI's read, in
@@ -1673,6 +1674,19 @@ try {
     await h.locator('[data-tag-chip="ideas"] button[aria-label="Remove #ideas"]').first().click(); await wait(1500)
     const left = await h.locator('[data-tag-chip="ideas"]').count()
     check('…✕ on the chip takes #ideas off: gone from the row and from the tag\'s page, the words untouched', !left && !(await listed()) && (await words()) === before, JSON.stringify({ left }))
+    // #bit kept with the Tags row's "+" does what a typed #bit does: the note goes private. Taken off with ✕, it stays
+    // private, as a typed #bit taken off leaves it (captures.ts, kept-tags-do.ts): private is undone by hand, never by a tag.
+    const isPrivate = () => h.evaluate(async (id) => !!(await window.api.haligtree('items', 'article')).find((one) => one.id === id)?.private, id)
+    const wasPrivate = await isPrivate()
+    await h.locator('[data-property-strip] [data-tag-add]').filter({ visible: true }).first().click(); await wait(400)
+    await h.keyboard.type('bit', { delay: 20 }); await h.keyboard.press('Enter'); await wait(1500)
+    const bitChip = (await h.locator('[data-tag-chip="bit"]').count()) > 0
+    const privateNow = await isPrivate()
+    check('Tags: #bit kept with the Tags row\'s "+" makes the note private, as a typed #bit does', !wasPrivate && bitChip && privateNow && (await words()) === before, JSON.stringify({ wasPrivate, bitChip, privateNow }))
+    await h.locator('[data-tag-chip="bit"] button[aria-label="Remove #bit"]').first().click(); await wait(1500)
+    const bitLeft = await h.locator('[data-tag-chip="bit"]').count()
+    const stillPrivate = await isPrivate()
+    check('…✕ takes #bit off and the note stays private, as with a typed #bit taken off', !bitLeft && stillPrivate, JSON.stringify({ bitLeft, stillPrivate }))
   })
 } catch (error) { check('ran', false, error.stack) } finally { await close() }
 done()
