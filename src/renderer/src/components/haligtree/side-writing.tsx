@@ -30,7 +30,9 @@ export function WritingList({ pages, lit, onOpen, under }: { pages: CaptureMeta[
   return (
     // `data-side-list`: the sidebar's list, as Gems' (items-view.tsx `SideShell`), so its rows walk and read as that one does.
     <div data-side-list="" data-writing-list="" className="flex min-h-full min-w-0 flex-1 flex-col">
-      {under}
+      {/* On the list's ink edge, as a list page's folders stand (items-view.tsx, `list-words`): bare, each folder's fold
+          sat past the sidebar's edge, cut off where no press could reach it, and its tile left of the notes' tiles. */}
+      {under && <div className="list-words">{under}</div>}
       {ordered.length > 0 && <NoteList groups={groups} density="list" table="captures" cursor={cursor} onCursor={setCursor} selected={lit} onPick={(id) => onOpen('capture', id)} />}
     </div>
   )

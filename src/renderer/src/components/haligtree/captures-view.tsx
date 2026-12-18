@@ -711,8 +711,9 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   const rowMenu = (capture: CaptureMeta): RowItem[] => {
       const on = actsOn(capture.id, chosen)
       const rows = on.flatMap((id) => all.find((one) => one.id === id) ?? [])
-      // Where each is kept: "Take out of Thesis", as a gem's menu has it (inside-folders.tsx `placeLines`).
-      const keep = placeLines(rows.map((one) => ({ type: 'capture' as const, id: one.id })), folderOfNote, everyFolder)
+      // Where each is kept: "Take out of Thesis", as a gem's menu has it (inside-folders.tsx `placeLines`). With Writing's
+      // groups on, their lines bring the same ones after the group lines (items-view.tsx `useFolding` `menu`): once only.
+      const keep = folding.rows ? [] : placeLines(rows.map((one) => ({ type: 'capture' as const, id: one.id })), folderOfNote, everyFolder)
       const madeTasks = on.flatMap((id) => taskOf(id) ?? [])
       const waiting = madeTasks.filter((one) => one.status === 'open')
       const lines = captureMenu(rows, {
