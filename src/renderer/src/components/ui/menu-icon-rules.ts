@@ -137,8 +137,7 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   // A length on its own ("15 min", "1 h 30 min", "2 h"): how long a task takes, picked from its menu (the owner, 3 Dec).
   [/^i have \d+ minutes?$|^~\d|^\d+ (min|h)( \d+ min)?$/i, Hourglass],
   [/^keep “/i, Plus],
-  [/^keep (it |[0-9,]+ )?in words$|^fill in (its meaning|[0-9,]+ meanings)$|^make it a term$/i, BookA],
-  [/^study (it|[0-9,]+) as cards?$/i, GraduationCap],
+  [/^keep (it |[0-9,]+ )?in words$|^fill in (its meaning|[0-9,]+ meanings)$|^(make it )?a term$/i, BookA],
   [/^a project…$/i, FolderInput],
   [/^a section$/i, ListStart],
   // Each change its own drawing before the broad "change …" pencil, which "Rename…" beside them already wears: a folder's
@@ -418,7 +417,7 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/copy to book|into which book|another book/i, BookCopy],
   [/^copy text from (an )?image/i, ScanText],
   [/^text in it/i, ScanText],
-  [/^make it a note/i, NotebookText],
+  [/^make it a note|^a note$/i, NotebookText],
   [/^find this in my notes/i, Search],
   [/^translate/i, Languages],
   [/^copy .*links?$|^copy link|all links/i, Link],
@@ -487,15 +486,14 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^learn spelling/i, BookPlus],
   [/^spelling$/i, SpellCheck],
   // One drawing, one meaning (the owner, 28 Nov, item 183: "one question icon on four different lines"): an open
-  // question is the bubble; a clue filed under one is a piece of its answer; study questions are for learning, as
-  // "Study it as cards" is.
+  // question is the bubble; a clue filed under one is a piece of its answer; study questions are for learning.
   [/clue/i, Puzzle],
   [/^make cards from this note/i, GraduationCap],
   [/question|^test me|^ask/i, MessageCircleQuestion],
   [/^study|^review|tested/i, GraduationCap],
   [/thought|^comment/i, MessageSquare],
   [/idea|\bgems?\b/i, Lightbulb],
-  [/^goal|^set a goal|^make it a goal/i, Target],
+  [/^goal|^set a goal|^make it a goal|^a goal/i, Target],
   [/^like$/i, ThumbsUp],
   [/^less of this/i, ThumbsDown],
   [/^play next|^go back to it/i, ListStart],

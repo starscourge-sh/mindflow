@@ -319,7 +319,7 @@ try {
       return copy.textContent.trim()
     }, NOTE)
     const notice = () => h.evaluate(() => [...document.querySelectorAll('[role="status"]')].filter((one) => one.textContent?.includes('This note is locked')).map((one) => ({ text: one.textContent?.replace(/\s+/g, ' ').trim(), unlock: [...one.querySelectorAll('button')].some((b) => /Unlock/.test(b.textContent ?? '')) })))
-    // Its ⋯, “Lock this note” in its Edit group.
+    // Its ⋯, “Lock this note” in its “Mark it” group.
     await h.locator(`${NOTE} [data-note-head] [aria-label="More"]`).first().click({ timeout: 4000 }).catch(() => {}); await h.waitForTimeout(600)
     const lockLine = h.locator('[role="menuitem"][data-menu-line="Lock this note"]').first()
     const offered = await lockLine.isVisible().catch(() => false)

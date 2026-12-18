@@ -29,6 +29,7 @@ import { useLive, haligtree } from '@/lib/haligtree'
 import { CHIP, CHIP_QUIET, Chips } from './display'
 import { Hinted, MenuIsland, RowMenu, copy, fits, openFromGrip, tidy, type MenuItem, type RowItem } from './row-menu'
 import { fold } from '@/lib/menu-fold'
+import { ISLANDS } from '@/lib/one-or-many'
 import { MENU_LINE } from '@/lib/float'
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
@@ -583,7 +584,7 @@ function WidthGlyph({ width }: { width: PageWidth }): React.JSX.Element {
  */
 function WidthRow({ width, pick }: { width: PageWidth; pick: (next: PageWidth) => void }): React.JSX.Element {
   return (
-    <div role="radiogroup" aria-label="Page width" data-menu-group="Page width" className="mb-1.5">
+    <div role="radiogroup" aria-label="Page width" data-menu-group="Page width" className="my-1.5">
       <div className={cn(ISLAND, 'flex divide-y-0 gap-0.5 rounded-sm p-0.5')}>
         {PAGE_WIDTHS.map((one) => (
           <DropdownMenuItem key={one.id} asChild onSelect={(event) => event.preventDefault()}>
@@ -718,24 +719,23 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
     'Open in a new window': 'A window of its own'
   }
   // The menu in a few groups, each in an island, so it reads as five choices and not twenty-seven lines (the owner,
-  // 27 Nov): where to open it, how to read it and how it looks, each one line that opens the rest beside it; then
-  // keeping it, changing it, taking it out; the Bin last and alone. A line is placed by its name, whichever list gave
-  // it (a capture's, a gem's, a question's); one no group names stays at the top, as the note's own.
+  // 27 Nov): what is done with it first, then where to open it, how to read it and how it looks, each one line that
+  // opens the rest beside it; then its own lines, its words, taking it out; the Bin last. A line is placed by its name,
+  // whichever list gave it (a capture's, a gem's, a question's); one no group names goes under “This note”.
   type Line = Exclude<MenuItem, 'separator' | false | null | undefined> & { on?: boolean; keep?: boolean }
   type Nest = { label: string; items: RowItem[] }
   const given = all.filter((item): item is Line | Nest => item !== 'separator')
   const named = (test: (label: string) => boolean): (Line | Nest)[] => given.filter((item) => test(item.label))
   const OPEN_IN = ['Open over the page', 'Open in a new tab', 'Open to the side', 'Open in a new window', 'Stick on the desktop']
   const LOOK = /^(Quiet room|Leave the quiet room|(Show|Hide) the list|(Show|Hide) properties|(Show|Hide) details)/
-  // The same islands, in the same order, as a row's right-click menu (capture-list.tsx `captureMenu`, item 183): dealing
-  // with it (a capture's ways out of the Inbox, filing and hiding it among them; a question's answer), keeping it in
-  // order, opening it, its words, sharing it, the Bin. A line has one home in both: “Make it private” and “Change kind…”
-  // are kept in Keep, “Move to a new book…” is taken out under Share.
-  const EXIT = /^(Resolve|Keep in Words|Back to the Inbox|Turn it into|Answered…|Stop asking|Open it again)$/
-  // Filing it and hiding it till later are ways out too, where it has ways out (a capture); elsewhere they are keeping.
-  const FILED = /^(Keep in folder…|Hide until…|Hidden until )/
-  const dealt = given.some((item) => EXIT.test(item.label))
-  const KEEP = /^((Show in|Hide from) quick capture|Keep in folder…|Add a tag…|Hide until…|Hidden until |Date it…|Change kind…|Make it private|Make it not private|Archive|Unarchive|Mark as sorted)/
+  // The same islands, in the same order, as a row's right-click menu (capture-list.tsx `captureMenu`, lib/one-or-many.ts
+  // `ISLANDS`), each named for what is in it (the owner, 19 Dec: "the group names lie"): what it becomes, its kind among
+  // them; where it goes and when; marks on it that move it nowhere; then opening and looking, the note's own lines, its
+  // words, copying and sharing it, the Bin. A question's ending is its own group. A line is placed by its name.
+  const ENDS = /^(Answered…|Stop asking|Open it again)$/
+  const MAKE = /^(A (gem|task|goal…|question|clue to a question…|note|quote|term)|A gem of each quoted passage|Make it a task|Start a note in Writing|Change kind…)$/
+  const WHERE = /^(Done with it|Keep in Words|Write it out|Back to the Inbox|Keep in folder…|Take out of |Hide until…|Hidden until |Date it…|Archive|Unarchive|Mark as sorted)/
+  const MARK = /^((Show in|Hide from) quick capture|Add a tag…|Make it private|Make it not private)$/
   const CHANGE = /^(Proofread|See the original|Give it a title|Writing tools)/
   const says = (item: Line | Nest): Line | Nest => ('run' in item && VIEW_SAYS[item.label] ? { ...item, hint: VIEW_SAYS[item.label] } : item)
   // Where it sits in its list (the owner, 28 Nov: "where is the currently opened note in the list?"), first of its ways in.
@@ -743,13 +743,15 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   const opens = named((label) => OPEN_IN.includes(label)).sort((a, b) => OPEN_IN.indexOf(a.label) - OPEN_IN.indexOf(b.label)).map(says)
   const lookLines = named((label) => LOOK.test(label) || PAGE_LOOK_LABELS.test(label)).map(says)
   const queue = named((label) => label === 'Reading queue')
-  const deals = named((label) => EXIT.test(label) || (dealt && FILED.test(label)))
-  const keeps = named((label) => KEEP.test(label) && !deals.some((one) => one.label === label))
+  const ends = named((label) => ENDS.test(label))
+  const makes = named((label) => MAKE.test(label))
+  const wheres = named((label) => WHERE.test(label))
+  const marks = named((label) => MARK.test(label))
   const changes = named((label) => CHANGE.test(label))
   const exported = named((label) => label === 'Export')
   const books = named((label) => /^Move .*book/.test(label))
   const binned = given.filter((item) => 'run' in item && item.danger)
-  const placed = new Set([...finds, ...deals, ...opens, ...lookLines, ...queue, ...keeps, ...changes, ...exported, ...books, ...binned].map((item) => item.label))
+  const placed = new Set([...finds, ...ends, ...makes, ...wheres, ...marks, ...opens, ...lookLines, ...queue, ...changes, ...exported, ...books, ...binned].map((item) => item.label))
   const rest = given.filter((item) => !placed.has(item.label))
   const head = useRef<HTMLDivElement>(null)
   const detailsOut = useDetailsShown()
@@ -814,7 +816,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   ]
   const lookExtra = (
     <>
-      {/* A note that keeps its own width has it in the row at the top of this menu, not here. */}
+      {/* A note that keeps its own width has it in the row over “Open and look”, not here. */}
       {!ownTable && <PageWidthMenu width={width} />}
       {/* The contents rail beside a long note: standing open where there is room, or the line until pointed at; and
           whether it says how long is left. Every note's, as the footer is (the owner, 9 Dec). */}
@@ -905,10 +907,20 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
                 </DropdownMenuTrigger>
               </Tip>
               <DropdownMenuContent align="end" className="w-64">
+                {grouped([
+                island(ends.some((one) => one.label === 'Open it again') ? 'Where it went' : 'Deal with it', true, ends.map((one) => entry(one))),
+                island(ISLANDS.make, true, makes.map((one) => entry(one))),
+                // Out of the Inbox already (its way back among them), it is where it went, as its row's menu says.
+                island(wheres.some((one) => one.label === 'Back to the Inbox') ? 'Where it went' : ISLANDS.where, true, wheres.map((one) => entry(one))),
+                island(ISLANDS.mark, true, [
+                  onPin && line({ label: pinned ? 'Remove from Favorites' : 'Add to Favorites', run: onPin }),
+                  ...marks.map((one) => entry(one)),
+                  ownTable && line({ label: locked ? 'Unlock this note' : 'Lock this note', hint: locked ? 'You can write in it again' : 'Read only until you unlock it', run: () => lockTo(!locked) })
+                ])
+                ], [])}
+                {/* How the page is laid out, with the ways to open and look at it: after what is done with the note. */}
                 {ownTable && <WidthRow width={pane?.width ?? looks.width ?? width} pick={(next) => (pane ? pane.set(next) : setNoteWidth(ownTable, String(versions.id), looks.width, next))} />}
                 {grouped([
-                island('This note', false, rest.map((one) => entry(one))),
-                island(deals.some((one) => /^(Back to the Inbox|Open it again)$/.test(one.label)) ? 'Where it went' : 'Deal with it', true, deals.map((one) => entry(one))),
                 island('Open and look', false, [
                   ...finds.map((one) => entry(one)),
                   nest('Open in…', opens),
@@ -917,19 +929,15 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
                   nest('Read', [...readLines, ...queue.flatMap((one): (Line | Nest | 'separator')[] => ['separator', ...('items' in one ? shown(one.items) : [one])])]),
                   nest('Look', lookLines, lookExtra)
                 ]),
-                island('Keep', true, [
-                  onPin && line({ label: pinned ? 'Remove from Favorites' : 'Add to Favorites', run: onPin }),
-                  ...keeps.map((one) => entry(one))
-                ]),
+                island('This note', false, rest.map((one) => entry(one))),
                 island('Edit', true, [
                   ...changes.map((one) => entry(one)),
-                  ownTable && line({ label: locked ? 'Unlock this note' : 'Lock this note', hint: locked ? 'You can write in it again' : 'Read only until you unlock it', run: () => lockTo(!locked) }),
                   line({ label: 'Version history', run: open }),
                   /* Drafted from the note's own words, kept or dropped where its Details open (note-questions.tsx); ⌘K has it too. */
                   type === 'capture' && <DropdownMenuItem key="questions" data-make-questions onSelect={() => makeQuestions(inPane ?? '')}>Make cards from this note</DropdownMenuItem>
                 ]),
                 // Taking it elsewhere: its link with the rest of its copies, then another book, rare, last before the Bin.
-                island('Share', true, [
+                island(ISLANDS.share, true, [
                   ...(exported.length
                     ? exported.map((one) => ('items' in one ? nest(one.label, tidy([...(copyLine ? [copyLine] : []), ...shown(one.items), 'separator', ...files])) : entry(one)))
                     : [nest('Export', tidy([...(copyLine ? [copyLine] : []), 'separator', ...files]))]),

@@ -415,7 +415,7 @@ export function noteActions({ day = true }: { day?: boolean } = {}): Action[] {
       { label: 'Show in list', hint: 'Its row in the list, found and lit', keys: '⌥⌘L', cue: null, run: () => void window.dispatchEvent(new Event('haligtree:show-in-list')) },
       // A capture's and a gem's only, as their own menus offer it: a page or a question has no kind to change.
       ...(note.type === 'capture' || note.type === 'nugget' ? [{ label: 'Change kind…', cue: null, run: () => void changeKind(note.table, note.id, note.kind) }] : []),
-      // “Turn it into”'s two kinds by name, as the note's menus have them (item 183, 194): a capture in the Inbox only.
+      // Two kinds by name, as the note's “Make it” has them (item 183, 194): a capture in the Inbox only.
       ...(note.type === 'capture' && (note.status ?? 'open') === 'open' ? ([
         note.kind !== 'quote' && { label: 'Make it a quote', hint: 'Someone’s words, kept exact', cue: null, run: () => void changeKind('captures', note.id, note.kind, 'quote') },
         note.kind !== 'word' && { label: 'Make it a term', hint: 'A word to learn, with its meaning', cue: null, run: () => void changeKind('captures', note.id, note.kind, 'word') }

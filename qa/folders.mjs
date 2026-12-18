@@ -335,7 +335,7 @@ try {
     check('"Clear the selection" shows its key as Esc, not spread out', !!shape.esc && shape.esc.text === 'Esc' && (shape.esc.spacing === 'normal' || parseFloat(shape.esc.spacing) <= 0.5), JSON.stringify(shape.esc))
     // Two pages kept in a folder, made tasks from the menu: tasks are made and the pages stay in the folder (18 Dec,
     // the owner: "Make 7 tasks" on seven notes in a folder said "Nothing to make: all 7 are out of the Inbox").
-    const make = h.locator('[role="menu"] [role="menuitem"]', { hasText: /^Make 2 tasks/ })
+    const make = h.locator('[role="menu"] [role="menuitem"]', { hasText: /^(Make )?2 tasks/ })
     if (await make.count()) {
       await make.first().click(); await wait(900)
       const said = await h.evaluate(() => [...document.querySelectorAll('[role=status][aria-live]')].map((one) => one.textContent.trim()).join(' | '))
@@ -1663,16 +1663,16 @@ try {
       return null
     }
     for (const [id, from] of [[written, 'from Writing'], [caught, 'from the Inbox']]) {
-      const missing = await pick(id, /^(Keep it to see again|Make a gem|Keep as a gem)/)
+      const missing = await pick(id, /^(A gem(?! of)|Keep it to see again|Make a gem|Keep as a gem)/)
       const gems = (await c.v('items', 'nugget')).filter((one) => one.captureId === id)
       check(`a note ${from}, kept in a folder: its menu makes it a gem, once, and it stays in the folder`, !missing && gems.length === 1 && (await status(id)) === 'filed' && (await whereIs(id)) === kind, missing ?? JSON.stringify({ gems: gems.length, status: await status(id) }))
       // Asked again, it says so and makes no second gem.
-      await pick(id, /^(Keep it to see again|Make a gem|Keep as a gem)/)
+      await pick(id, /^(A gem(?! of)|Keep it to see again|Make a gem|Keep as a gem)/)
       check(`asked again, the note ${from} makes no second gem`, (await c.v('items', 'nugget')).filter((one) => one.captureId === id).length === 1)
       await h.keyboard.press('Escape'); await wait(300)
     }
     {
-      const missing = await pick(written, /^Make it a task/)
+      const missing = await pick(written, /^(A task|Make it a task)/)
       check('"Make it a task" on a kept note makes the task and leaves the note in its folder', !missing && /task/i.test(await said()) && !/Nothing to make|Only a capture still in the Inbox|None of those/.test(await said()) && (await status(written)) === 'filed' && (await whereIs(written)) === kind, missing ?? (await said()))
       await h.keyboard.press('Escape'); await wait(300)
     }
@@ -1756,10 +1756,10 @@ try {
     await rows.nth(3).click({ button: 'right' })
     await wait(300)
     const offered = (await h.locator('[role="menu"]').last().innerText().catch(() => '')) ?? ''
-    // A gem is offered as “Keep 7 to see again” (making a gem says what it does).
-    check('seven picked, pages and Inbox notes together: one menu with “Make 7 tasks”, a gem and the Bin', /Make 7 tasks/.test(offered) && /gem|Keep 7 to see again/i.test(offered) && /Bin/.test(offered), offered.replace(/\s+/g, ' ').slice(0, 600))
+    // Under “Make it”: “7 tasks” and “7 gems” (the island's name says “Make it”).
+    check('seven picked, pages and Inbox notes together: one menu with “7 tasks”, a gem and the Bin', /(Make )?7 tasks/.test(offered) && /gem|Keep 7 to see again/i.test(offered) && /Bin/.test(offered), offered.replace(/\s+/g, ' ').slice(0, 600))
     const tasksBefore = (await c.v('tasks')).length
-    await h.getByRole('menuitem', { name: /Make 7 tasks/ }).first().click()
+    await h.getByRole('menuitem', { name: /^(Make )?7 tasks/ }).first().click()
     check('“Make 7 tasks” makes seven tasks', await until(async () => (await c.v('tasks')).length === tasksBefore + 7), String((await c.v('tasks')).length - tasksBefore))
     await h.keyboard.press('Escape')
     await wait(300)

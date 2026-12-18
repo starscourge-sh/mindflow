@@ -20,7 +20,7 @@ import { unloaded, useLive, haligtree, when, shownName, splitTags, withTagsOf, t
 import { flying, follow, noteLinkText } from '@/lib/capture-links'
 import { archive, lockMany, privateMany, saveAttachments, useOpenNote } from '@/lib/notes'
 import { lockedIn } from '@/lib/page-look-keys'
-import { keepLines, pickLines, taskLines, type Selecting } from '@/lib/one-or-many'
+import { ISLANDS, markLines, pickLines, splitAtRule, taskLines, whereLines, type Selecting } from '@/lib/one-or-many'
 import { makeTasks } from '@/lib/tasks'
 import { openItems } from '@/lib/open-ways'
 import { queueItems } from '@/lib/reading-queue'
@@ -440,7 +440,7 @@ export const questionEnds = (item: Item): MenuItem[] => {
 
 /**
  * A question's right-click menu, in the islands a capture's has (capture-list.tsx `captureMenu`, item 183): how it
- * ends, keeping it, making something of it, opening it, sharing it, the Bin last. One builder for one question and for
+ * ends, what it becomes, where it goes, marks on it, opening it, sharing it, the Bin last. One builder for one question and for
  * several picked together, so both read alike (the owner, 12 Dec): with several, each line acts on all of them and says
  * how many; how one ends, its place in quick capture and its link are for one. `keep`: the list's own lines for them
  * (grouping); `pick`: picking in the list; `after`: with several, lets the picks go once something is done to them.
@@ -456,23 +456,30 @@ export const questionRowMenu = (picked: Item | Item[], shown: boolean, { open, k
   return [
     one && { label: 'Open', keys: '↵', run: open },
     one && { island: item.closedAt ? 'Where it went' : 'Deal with it', rows: questionEnds(item) },
-    { island: 'Keep', rows: [
-      one && !item.closedAt && { label: shown ? 'Hide from quick capture' : 'Show in quick capture', run: () => void pinQuestion(item.id, item.title, !shown) },
-      ...keepLines(n, {
+    // Each island named for what is in it, as a capture's are (capture-list.tsx `captureMenu`; the owner, 19 Dec). Its
+    // one task line keeps its whole name: a group of one joins its neighbour (lib/menu-fold.ts), where "A task" says nothing.
+    { island: ISLANDS.make, rows: taskLines(n, () => void makeTasks(all.map((each) => ({ id: each.id, title: each.title, private: !!each.private }))).then((made) => made && after())) },
+    { island: ISLANDS.where, rows: [
+      ...whereLines(n, {
         folder: () => askFolder(ids.map((id) => ({ type: 'question' as const, id }))),
-        private: { on: every((each) => !!each.private), run: then(() => privateMany('nuggets', ids, !every((each) => !!each.private))) },
-        lock: { on: every((each) => lockedIn(each.fields)), run: then(() => lockMany('nuggets', ids, !every((each) => lockedIn(each.fields)))) },
         archive: { on: every((each) => !!each.archivedAt), run: then(() => archive('nuggets', ids, !every((each) => !!each.archivedAt))) }
       }),
-      ...keep
+      ...splitAtRule(keep)[0]
     ] },
-    { island: 'Turn it into', rows: taskLines(n, () => void makeTasks(all.map((each) => ({ id: each.id, title: each.title, private: !!each.private }))).then((made) => made && after())) },
+    { island: ISLANDS.mark, rows: [
+      one && !item.closedAt && { label: shown ? 'Hide from quick capture' : 'Show in quick capture', run: () => void pinQuestion(item.id, item.title, !shown) },
+      ...markLines(n, {
+        private: { on: every((each) => !!each.private), run: then(() => privateMany('nuggets', ids, !every((each) => !!each.private))) },
+        lock: { on: every((each) => lockedIn(each.fields)), run: then(() => lockMany('nuggets', ids, !every((each) => lockedIn(each.fields)))) }
+      })
+    ] },
     // Where else it goes, as Tasks' menu names it: under an "Open" row of its own an "Open" heading said the word twice (13 Dec frames).
     { island: 'Elsewhere', rows: [
       ...(one ? openItems('question', item.id, true) : []),
       ...queueItems(ids)
     ] },
-    { island: 'Share', rows: [
+    { island: ISLANDS.share, rows: [
+      ...splitAtRule(keep)[1],
       one && copyLinkItem(`question:${item.id}`, item.title),
       one && { label: 'Copy the question', run: () => copy(item.title) },
       moveToBookItem(ids.map((id) => ({ table: 'nuggets' as const, id })), ids.map((id) => ({ type: 'question', id })))

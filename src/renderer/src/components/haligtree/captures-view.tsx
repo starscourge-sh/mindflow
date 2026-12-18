@@ -1229,7 +1229,8 @@ export function GoThrough({ compact, className = '' }: { compact: boolean; class
 // is left out, the note being open already. The header says Pin and Copy link itself.
 // `keep`: where it is kept ("Take out of Thesis", inside-folders.tsx `placeLines`), as its row's menu has it.
 export const captureDots = (capture: CaptureMeta, keep: RowItem[] = []): (MenuItem | { label: string; items: RowItem[] })[] =>
-  // Its islands laid out as runs of lines between rules, their submenus (“Turn it into”) kept as submenus.
+  // Its islands laid out as runs of lines between rules, their submenus (“Hide until…”) kept as submenus; the note's “…”
+  // groups them again by name (note-extras.tsx).
   captureMenu(capture, { keep }).flatMap((item): RowItem[] => (item && item !== 'separator' && 'island' in item ? ['separator', ...item.rows] : [item])).flatMap((item): (MenuItem | { label: string; items: RowItem[] })[] => (item && item !== 'separator' && 'items' in item ? [item] : flatMenu([item]))).filter((item) => !item || item === 'separator' || item.label !== 'Open')
 
 /** The Inbox as the sidebar lists it: its mark and its colour. */

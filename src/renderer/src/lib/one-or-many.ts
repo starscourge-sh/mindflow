@@ -5,8 +5,7 @@ import { num } from '../../../main/dates.ts'
  * right-clicked among several picked get their menu from the same builder, which is handed what it acts on: the row,
  * or every picked row (`actsOn`). The lines every list shares (Favorites, a folder, a tag, private, Archive, tasks, the
  * selection) are made here, so one line has one set of words and one place in its island on every list, said for one
- * ("Archive") or with the count ("Archive 3"). A line that only makes sense for one (Change kind) is left out for
- * several here, never by each list. Pure: no window, no React, so test/one-or-many.test.ts reaches it directly.
+ * ("Archive") or with the count ("Archive 3"). Pure: no window, no React, so test/one-or-many.test.ts reaches it directly.
  */
 
 /** A menu line as row-menu.tsx draws it. `id` names the shared line, so a test can match one menu against another. */
@@ -30,8 +29,6 @@ export type Keeping = {
   pin?: Toggle
   folder?: () => void
   tag?: () => void
-  /** One only: a kind is picked for one note at a time. */
-  kind?: () => void
   private?: Toggle
   /** Read only until unlocked (lib/notes.ts `setNoteLock`). */
   lock?: Toggle
@@ -46,18 +43,41 @@ export const lockLine = (n: number, { on, run }: Toggle): Line => ({ id: 'lock',
 export const archiveLine = (n: number, { on, run }: Toggle): Line => ({ id: 'archive', label: on ? say(n, 'Unarchive', (c) => `Unarchive ${c}`) : say(n, 'Archive', (c) => `Archive ${c}`), hint: on ? 'Back in sight' : 'Kept, out of sight', run })
 
 /**
- * The "Keep" island's lines, in the one order every list keeps them: Favorites, a folder, a tag, the kind, private,
- * the lock, Archive. `folder: undefined` where a list files elsewhere in its menu (the Inbox files under "Deal with it").
+ * The islands every note's menu shares, each named for what is in it (the owner, 19 Dec: "the group names lie": a
+ * "Keep" island held Archive, private, the kind and the date, none of them keeping). "Make it": what it becomes (each
+ * list adds its own). "Where it goes": where it is put and when, a folder and Archive among them. "Mark it": marks on
+ * it that change nothing of where it is: Favorites, a tag, private, the lock. "Copy and share": its copies and links.
  */
-export const keepLines = (n: number, keeping: Keeping): Line[] => ([
-  keeping.pin && pinLine(n, keeping.pin),
+export const ISLANDS = { make: 'Make it', where: 'Where it goes', mark: 'Mark it', share: 'Copy and share' } as const
+
+/** "Where it goes"'s shared lines, in one order on every list: a folder, then Archive. */
+export const whereLines = (n: number, keeping: Keeping): Line[] => ([
   keeping.folder && folderLine(n, keeping.folder),
-  keeping.tag && tagLine(n, keeping.tag),
-  n === 1 && keeping.kind && { id: 'kind', label: 'Change kind…', run: keeping.kind },
-  keeping.private && privateLine(n, keeping.private),
-  keeping.lock && lockLine(n, keeping.lock),
   keeping.archive && archiveLine(n, keeping.archive)
 ] as (Line | false | undefined)[]).filter((one): one is Line => !!one)
+
+/** "Mark it"'s lines, in one order on every list: Favorites, a tag, private, the lock. */
+export const markLines = (n: number, keeping: Keeping): Line[] => ([
+  keeping.pin && pinLine(n, keeping.pin),
+  keeping.tag && tagLine(n, keeping.tag),
+  keeping.private && privateLine(n, keeping.private),
+  keeping.lock && lockLine(n, keeping.lock)
+] as (Line | false | undefined)[]).filter((one): one is Line => !!one)
+
+/**
+ * A list's own lines for a note, split at the rule it set between them (inside-folders.tsx `placeLines`): where it is
+ * kept above, for "Where it goes"; its copies below (Duplicate, its web links), for "Copy and share".
+ */
+export const splitAtRule = <T>(lines: T[]): [T[], T[]] => {
+  const at = lines.indexOf('separator' as T)
+  return at < 0 ? [lines, []] : [lines.slice(0, at), lines.slice(at + 1)]
+}
+
+/**
+ * A line under "Make it" says only what it becomes, as the island's name says the rest: "Make it a task" reads "A
+ * task", "Make 3 tasks" "3 tasks", "Make one task" "One task".
+ */
+export const madeLine = <T extends { label: string }>(line: T): T => ({ ...line, label: line.label.replace(/^Make (it )?(.)/, (_, __, first: string) => first.toUpperCase()) })
 
 /** A task for each, said as one note's menu says it; and, for several, one task from all of them. */
 export const taskLines = (n: number, each: () => void, together?: () => void): Line[] => [

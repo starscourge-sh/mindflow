@@ -77,7 +77,7 @@ import { Proofread } from './proofread'
 import { ListSearch, NoteList, NoteRail, PaneButtons, matches, type Entry } from './note-list'
 import { archive, changeKind, notes, pinMany, lockMany, privateMany, refuseLocked, writesKey, publishSite, saveAttachments, useOpenNote, useOwnOrder } from '@/lib/notes'
 import { lockedIn } from '@/lib/page-look-keys'
-import { actsOn, keepLines, pickLines, taskLines, type Selecting } from '@/lib/one-or-many'
+import { ISLANDS, actsOn, madeLine, markLines, pickLines, splitAtRule, taskLines, whereLines, type Selecting } from '@/lib/one-or-many'
 import { moveToBookItem } from '@/lib/books'
 import { useOpened } from '@/lib/nav'
 import { readAhead, readFresh, readNow, useAfterFirstPaint } from '@/lib/early-read'
@@ -1066,6 +1066,8 @@ const itemOpens = (item: Item): (MenuItem | { label: string; items: MenuItem[] }
 const itemMenu = (item: Item): (MenuItem | { label: string; items: RowItem[] })[] => [
   { label: item.private ? 'Make it not private' : 'Make it private', run: () => void haligtree.setPrivate('nuggets', item.id, !item.private) },
   ...itemOpens(item),
+  // What it becomes, as its row's “Make it” has it (gemMenu), so the page's group holds more than its kind.
+  ...taskLines(1, () => void makeTasks([{ id: item.id, title: item.title, private: !!item.private }])),
   item.tier === 'nugget' && { label: 'Change kind…', run: () => void changeKind('nuggets', item.id, item.kind) },
   { label: item.archivedAt ? 'Unarchive' : 'Archive', hint: item.archivedAt ? 'Back in sight' : 'Kept, out of sight', run: () => void archive('nuggets', [item.id], !item.archivedAt) },
   itemExport(item)
@@ -1089,8 +1091,8 @@ const itemExport = (item: Item): { label: string; items: RowItem[] } => (
 
 /**
  * A gem's or a piece of writing's right-click menu, on its own list and on any other (a tag page, the sidebar), in the
- * islands a capture's has (capture-list.tsx `captureMenu`, item 183): keeping it in order, making something of it,
- * opening it, sharing it, the Bin last. A gem is already dealt with, so it has no “Deal with it”. One builder for one and
+ * islands a capture's has (capture-list.tsx `captureMenu`, item 183): what it becomes, where it goes, marks on it,
+ * opening it, sharing it, the Bin last. One builder for one and
  * for several picked together (the owner, 12 Dec: "the same job written twice, and the copies disagree"): with several,
  * each line acts on all of them and says how many; what only makes sense for one (Open, Change kind, its link) is left
  * out. `keep`: the list's own lines for them (grouping, marking sorted), with keeping them; `pick`: picking in the list;
@@ -1109,25 +1111,29 @@ export const gemMenu = (picked: Item | Item[], open: () => void, { keep = [], tu
   const words = every((each) => each.kind === 'word')
   return [
     one && { label: 'Open', keys: '↵', run: open },
-    { island: 'Keep', rows: [
-      ...keepLines(n, {
-        pin: { on: every((each) => !!each.pinnedAt), run: then(() => pinMany('nuggets', ids, !every((each) => !!each.pinnedAt))) },
+    // Each island named for what is in it, as a capture's are (capture-list.tsx `captureMenu`; the owner, 19 Dec: "the
+    // group names lie"): what it becomes, its kind among them; where it goes; marks on it that move it nowhere.
+    { island: ISLANDS.make, rows: [
+      ...turn,
+      ...taskLines(n, () => void makeTasks(all.map((each) => ({ id: each.id, title: each.title, private: !!each.private }))).then((made) => made && after())).map(madeLine),
+      !!page && every((each) => each.tier === 'nugget') && { label: 'Start a note in Writing', hint: one ? 'From this gem' : 'From all of them', run: page },
+      one && item.tier === 'nugget' && { label: 'Change kind…', run: () => void changeKind('nuggets', item.id, item.kind) }
+    ] },
+    { island: ISLANDS.where, rows: [
+      ...whereLines(n, {
         folder: () => askFolder(things),
-        kind: item.tier === 'nugget' ? () => void changeKind('nuggets', item.id, item.kind) : undefined,
-        private: { on: every((each) => !!each.private), run: then(() => privateMany('nuggets', ids, !every((each) => !!each.private))) },
-        lock: { on: every((each) => lockedIn(each.fields)), run: then(() => lockMany('nuggets', ids, !every((each) => lockedIn(each.fields)))) },
         archive: { on: every((each) => !!each.archivedAt), run: then(() => archive('nuggets', ids, !every((each) => !!each.archivedAt))) }
       }),
-      ...keep
+      ...splitAtRule(keep)[0]
     ] },
-    { island: 'Turn it into', rows: [
-      ...turn,
-      ...taskLines(n, () => void makeTasks(all.map((each) => ({ id: each.id, title: each.title, private: !!each.private }))).then((made) => made && after())),
-      !!page && every((each) => each.tier === 'nugget') && { label: 'Start a note in Writing', hint: one ? 'From this gem' : 'From all of them', run: page }
-    ] },
+    { island: ISLANDS.mark, rows: markLines(n, {
+      pin: { on: every((each) => !!each.pinnedAt), run: then(() => pinMany('nuggets', ids, !every((each) => !!each.pinnedAt))) },
+      private: { on: every((each) => !!each.private), run: then(() => privateMany('nuggets', ids, !every((each) => !!each.private))) },
+      lock: { on: every((each) => lockedIn(each.fields)), run: then(() => lockMany('nuggets', ids, !every((each) => lockedIn(each.fields)))) }
+    }) },
     // Where else it goes, as Tasks' menu names it: under an "Open" row of its own an "Open" heading said the word twice (13 Dec frames).
     { island: 'Elsewhere', rows: one ? itemOpens(item) : [!words && queueMenu(ids)] },
-    { island: 'Share', rows: [one && copyLinkItem(`${item.tier}:${item.id}`, item.title), one && itemExport(item), moveToBookItem(ids.map((id) => ({ table: 'nuggets' as const, id })), things)] },
+    { island: ISLANDS.share, rows: [...splitAtRule(keep)[1], one && copyLinkItem(`${item.tier}:${item.id}`, item.title), one && itemExport(item), moveToBookItem(ids.map((id) => ({ table: 'nuggets' as const, id })), things)] },
     ...(pick ? ['separator' as const, ...pickLines(n, pick)] : []),
     'separator',
     binItem(all.map((each) => ({ type: each.tier, id: each.id })), one ? undefined : after)

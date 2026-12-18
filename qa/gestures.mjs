@@ -698,9 +698,42 @@ try {
   await main('inbox')
   check('Moving to another page, the notice from the page before goes with it', !!queueSaid && !stale.length, `before: “${queueSaid}”; ${stale.join('; ') || 'gone'}`)
   const I = page('inbox')
+  // A power user opens a word from the Inbox and reads its page's “…” (the owner, 19 Dec: “Turn it into” was a junk
+  // drawer beside “Change kind…”, the group names lied, the P line read “Study it as a card”, and “what if i want to
+  // convert to a question”): its groups say what is in them, in order; one place to change what it is; a word can
+  // become a question; and the key beside “A gem” is the key that does it in the list, pressed there next.
+  {
+    // One on show in the list (grouped by kind, each kind shows a few), as a person would pick it.
+    const onShow = (await readAt(h, I, '[data-row][data-id]')).rows
+    const word = (await h.evaluate(() => window.api.captures.list())).find((one) => one.status === 'open' && one.kind === 'word' && !one.archivedAt && onShow.includes(one.id))
+    await h.locator(`${I} [data-row][data-id="${word?.id}"]`).first().click({ position: { x: 140, y: 12 } }).catch(() => {}); await h.waitForTimeout(900)
+    await h.locator(`[data-open="${word?.id}"] [data-note-head] [aria-label="More"]`).first().click({ timeout: 4000 }).catch(() => {})
+    await h.waitForSelector('[role=menu] [role=menuitem]', { timeout: 5000 }).catch(() => {}); await h.waitForTimeout(300)
+    const more = await h.evaluate(() => ({
+      groups: [...document.querySelectorAll('[role=menu] [data-menu-group]')].map((one) => one.dataset.menuGroup),
+      lines: [...document.querySelectorAll('[role=menu] [data-menu-line]')].map((one) => one.dataset.menuLine),
+      gemKey: document.querySelector('[role=menu] [data-menu-line="A gem"] [data-slot$=shortcut]')?.textContent.trim() ?? ''
+    }))
+    await h.keyboard.press('Escape'); await h.waitForSelector('[role=menu]', { state: 'detached', timeout: 3000 }).catch(() => {})
+    const decided = more.groups.filter((one) => /^(Make it|Where it goes|Mark it)$/.test(one))
+    check('Inbox: a word\'s page “…” leads with “Make it”, “Where it goes” and “Mark it”, in that order, then “Open and look”, with no “Turn it into” or “Change kind…”, and offers “A question” beside “A clue to a question…”',
+      !!word && JSON.stringify(decided) === JSON.stringify(['Make it', 'Where it goes', 'Mark it']) && more.groups.indexOf('Mark it') < more.groups.indexOf('Open and look')
+        && !more.lines.some((one) => /^(Turn it into|Change kind|Study it|Keep asking)/.test(one)) && more.lines.includes('A question') && more.lines.includes('A clue to a question…'), JSON.stringify({ word: word?.label, ...more }))
+    // The key it shows, pressed on the word's row in the list: the same gem (a word without a meaning is asked for one).
+    await h.evaluate(() => document.activeElement?.blur?.())
+    await h.keyboard.press(more.gemKey.toLowerCase() || 'p'); await h.waitForTimeout(900)
+    if (await h.locator('[role=dialog] input, [role=dialog] textarea').first().isVisible().catch(() => false)) {
+      await h.keyboard.type('A word kept to learn', { delay: 10 }); await h.keyboard.press('Enter'); await h.waitForTimeout(900)
+    }
+    let status = ''
+    for (let tries = 0; tries < 10 && status !== 'promoted'; tries++) status = (await h.evaluate((id) => window.api.captures.get(id), word?.id))?.status ?? '', status !== 'promoted' && await h.waitForTimeout(300)
+    check('Inbox: the key beside “A gem” in the word\'s “…” is P, and P on its row in the list makes it a gem', more.gemKey === 'P' && status === 'promoted', `key “${more.gemKey}”, status ${status}`)
+    // Back as it was, for the steps after.
+    await h.evaluate(() => document.activeElement?.blur?.()); await h.keyboard.press('Meta+z'); await h.waitForTimeout(900)
+  }
   // An everyday user picks two notes and right-clicks them: the same menu as one note's (the owner, 12 Dec: "the same
-  // job written twice, and the copies disagree"), its islands the same, its Keep lines the same in the same order, said
-  // with the count; only "Change kind…", for one note at a time, is left out.
+  // job written twice, and the copies disagree"), its islands the same, its “Mark it” lines the same in the same order,
+  // said with the count.
   {
     const two = (await readAt(h, I, '[data-row][data-id]')).rows.slice(0, 2)
     const at = (id) => h.locator(`${I} [data-row][data-id="${id}"]`).first()
@@ -709,7 +742,7 @@ try {
       await h.waitForSelector('[role=menu] [role=menuitem]', { timeout: 5000 }).catch(() => {}); await h.waitForTimeout(200)
       const seen = await h.evaluate(() => ({
         islands: [...document.querySelectorAll('[role=menu] [data-menu-group]')].map((one) => one.dataset.menuGroup),
-        keep: [...document.querySelectorAll('[role=menu] [data-menu-group="Keep"] [role=menuitem]')].map((one) => (one.querySelector('[data-menu-hint]')?.previousSibling?.textContent ?? one.textContent).trim()),
+        keep: [...document.querySelectorAll('[role=menu] [data-menu-group="Mark it"] [role=menuitem]')].map((one) => (one.querySelector('[data-menu-hint]')?.previousSibling?.textContent ?? one.textContent).trim()),
         open: [...document.querySelectorAll('[role=menu] [role=menuitem]')].some((one) => /^Open(?! in| with)/.test(one.textContent.trim()) && !one.closest('[data-menu-group]')),
         // Groups of one line, and where the Bin stands: the last line of the last group, never alone at the foot.
         lone: [...document.querySelectorAll('[role=menu] [data-menu-group]')].filter((one) => one.querySelectorAll('[role^=menuitem]').length === 1).map((one) => one.dataset.menuGroup),
@@ -723,13 +756,13 @@ try {
     await h.waitForTimeout(300)
     const both = await menuOn(two[1])
     const counted = { 'Add to Favorites': 'Add 2 to Favorites', 'Remove from Favorites': 'Remove 2 from Favorites', 'Add a tag…': 'Add a tag to 2…', 'Make it private': 'Make 2 private', 'Make it not private': 'Make 2 not private', Archive: 'Archive 2', Unarchive: 'Unarchive 2' }
-    const want = alone.keep.filter((one) => !/^Change kind/.test(one)).map((one) => counted[one.replace(/Kept, out of sight|Back in sight/, '').trim()] ?? one)
-    // A lone line from a group of one (Elsewhere's queue line, for two) joins the group above it, after Keep's own lines.
+    const want = alone.keep.map((one) => counted[one.replace(/Kept, out of sight|Back in sight/, '').trim()] ?? one)
+    // A lone line from a group of one (Elsewhere's queue line, for two) joins the group above it, after Mark it's own lines.
     const got = both.keep.map((one) => one.replace(/Kept, out of sight|Back in sight/, '').trim()).slice(0, want.length)
     // Elsewhere and Share hold mostly one note's own lines: for two, what is left of each can be one line, which then
     // joins the group beside it (lib/menu-fold.ts), so they are left out of the comparison.
-    const named = (list) => list.filter((one) => one !== 'Elsewhere' && one !== 'Share')
-    check('Inbox: two notes picked and right-clicked, the same islands and Keep lines as one note\'s, in the same order, with the count',
+    const named = (list) => list.filter((one) => one !== 'Elsewhere' && one !== 'Copy and share')
+    check('Inbox: two notes picked and right-clicked, the same islands and “Mark it” lines as one note\'s, in the same order, with the count',
       two.length === 2 && alone.keep.length >= 4 && JSON.stringify(named(both.islands)) === JSON.stringify(named(alone.islands)) && JSON.stringify(got) === JSON.stringify(want), JSON.stringify({ alone, both, want }))
     // The owner, 17 Dec: "One-row groups: … several picked notes' “Elsewhere” and “Share” … and the Bin alone at the foot
     // of every “⋯”". Neither menu has a group of one line, and each ends on the Bin as the last line of its last group, in red; under picking's plain lines (two picked), the
@@ -739,7 +772,7 @@ try {
     // "Open" said once: its own row on top, never again as the heading over "Open in…" (13 Dec frames).
     check('Inbox: one note\'s menu says "Open" once, its row, with no "Open" heading under it', alone.open && !alone.islands.includes('Open'), JSON.stringify(alone.islands))
     await h.keyboard.press('Escape'); await h.waitForTimeout(300)
-    // A note with no quoted passage, right-clicked: its “Turn it into” has no “Each quoted passage a gem”, which said no
+    // A note with no quoted passage, right-clicked: its “Make it” has no “A gem of each quoted passage”, which said no
     // on such a note (the owner, 17 Dec: rows that make no sense).
     for (const id of two) await at(id).click({ modifiers: ['Meta'], position: { x: 30, y: 10 } })
     await h.keyboard.press('Escape'); await h.waitForTimeout(300)
@@ -751,10 +784,9 @@ try {
     }
     await at(bare).click({ button: 'right', position: { x: 30, y: 10 } }).catch(() => {})
     await h.waitForSelector('[role=menu] [role=menuitem]', { timeout: 5000 }).catch(() => {}); await h.waitForTimeout(200)
-    await h.locator('[role=menu] [data-slot=context-menu-sub-trigger]', { hasText: 'Turn it into' }).first().hover().catch(() => {}); await h.waitForTimeout(400)
     const offered = await h.evaluate(() => [...document.querySelectorAll('[role=menu] [role=menuitem]')].map((one) => one.textContent.trim()))
-    check('Inbox: a note with no quoted passage, right-clicked, offers no “Each quoted passage a gem”',
-      !!bare && offered.some((one) => /^Make it a task|^Make it a quote|^Study it/.test(one)) && !offered.some((one) => /^Each quoted passage a gem/.test(one)), JSON.stringify({ bare, offered }))
+    check('Inbox: a note with no quoted passage, right-clicked, offers no “A gem of each quoted passage”',
+      !!bare && offered.some((one) => /^A task|^A quote/.test(one)) && !offered.some((one) => /^A gem of each quoted passage/.test(one)), JSON.stringify({ bare, offered }))
     await h.keyboard.press('Escape'); await h.waitForTimeout(150); await h.keyboard.press('Escape'); await h.waitForTimeout(300)
   }
   // Grouped by kind, each kind shows a few: one ⌘A still picks the whole Inbox, those behind “Show N more” too.
