@@ -2430,6 +2430,16 @@ export function SmoothScroll({ children, wide = false, fit = false, beside }: { 
 }
 
 /**
+ * A box's children as they are laid out: a `display: contents` box draws no box of its own (its rect is empty), so its
+ * own children stand in its place. Read as a child, the Inbox's list inside one (captures-view.tsx `data-keeps`) was
+ * passed over, the page was taken to end at the line above it, called a fit and held still (the owner, 19 Dec: "why
+ * cant i scroll here anymore").
+ */
+function drawnChildren(el: Element): Element[] {
+  return [...el.children].flatMap((child) => (getComputedStyle(child).display === 'contents' ? drawnChildren(child) : [child]))
+}
+
+/**
  * Where the last thing a scrolling box shows really ends: down the child that
  * reaches lowest, until a line of words, a box that clips or scrolls itself,
  * or a list given its full height (a long list draws only the rows in view).
@@ -2452,7 +2462,7 @@ function contentEnd(box: HTMLElement): number {
     }
     let next: Element | null = null
     let lowest = -Infinity
-    for (const child of el.children) {
+    for (const child of drawnChildren(el)) {
       const rect = child.getBoundingClientRect()
       if (rect.height && rect.bottom > lowest) (lowest = rect.bottom, next = child)
     }

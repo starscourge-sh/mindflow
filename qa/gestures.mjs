@@ -576,6 +576,28 @@ try {
   }
   await glideWalk('Inbox notes', 'inbox', '[data-row][data-type="capture"]', 3)
   await glideWalk('Today\'s tasks', 'today', '[data-task-row]', 2)
+  // Back on the Inbox after all that, an everyday user wheels down a list that runs past the window's foot: the page
+  // scrolls. The owner, 19 Dec, "why cant i scroll here anymore": the list stood in a box that draws no box of its own
+  // (display: contents), the page read its end as the line above the list, called it a fit and held it still.
+  {
+    await main('inbox')
+    await h.keyboard.press('Escape'); await h.waitForTimeout(300)
+    const IN = page('inbox')
+    const at = (pick) => h.evaluate(([root, pick]) => {
+      const box = document.querySelector(root)?.querySelector('[data-page-scroll]')
+      const rows = [...(document.querySelector(root)?.querySelectorAll('[data-row]') ?? [])]
+      const low = Math.max(0, ...rows.map((one) => one.getBoundingClientRect().bottom))
+      if (pick && box) { const r = box.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } }
+      return box ? { top: box.scrollTop, held: box.hasAttribute('data-scroll-held'), past: low > box.getBoundingClientRect().bottom || box.scrollHeight > box.clientHeight + 200 } : null
+    }, [IN, pick])
+    const spot = await at(true)
+    const before = await at(false)
+    if (spot) { await h.mouse.move(spot.x, spot.y); for (let i = 0; i < 4; i++) { await h.mouse.wheel(0, 300); await h.waitForTimeout(120) } }
+    await h.waitForTimeout(700)
+    const after = await at(false)
+    check('Inbox: after ⌫ and ⌘Z, a list running past the window\'s foot scrolls down with the wheel and is not held still',
+      !!before?.past && !after?.held && after.top > before.top + 50, JSON.stringify({ before, after }))
+  }
 
   // Quick capture's lists: its Inbox, and Saved.
   await boxUp()
