@@ -22,7 +22,7 @@ import { TAGS_KEY, tagsKept } from '../../../main/property-tags'
 import { openItems } from '@/lib/open-ways'
 import { binItem, moveToBin, type BinRef } from '@/lib/to-bin'
 import { isFolder, type NoteGroup } from '@/lib/groups'
-import { GroupIcon } from './haligtree/kept-groups'
+import { GroupIcon, type Folds } from './haligtree/kept-groups'
 import { queueMenu } from '@/lib/reading-queue'
 import { moveToBookItem } from '@/lib/books'
 import { addToQuestion, keepAsking } from './haligtree/questions-view'
@@ -467,7 +467,7 @@ export const captureEntry = (capture: CaptureMeta, onPick?: (id: string) => void
  * Captures at any of Display's sizes, grouped as Display asks. `cursor` is
  * where the keyboard is, drawn apart from the one that is open.
  */
-export function CaptureList({ groups, density = 'list', selected, cursor, onCursor, chosen = [], onPick, onOpen, picking, onMove, after, menu, entryOf, islands, columns, className }: {
+export function CaptureList({ groups, density = 'list', selected, cursor, onCursor, chosen = [], onPick, onOpen, picking, onMove, after, menu, entryOf, islands, columns, folds, className }: {
   groups: [string, CaptureMeta[]][]
   /** Each kind its own island (islands.tsx). */
   islands?: Record<string, IslandState>
@@ -490,6 +490,8 @@ export function CaptureList({ groups, density = 'list', selected, cursor, onCurs
   entryOf?: (capture: CaptureMeta) => Entry | undefined
   /** Newspaper columns of one-line rows (note-list's `columns`). */
   columns?: boolean
+  /** Writing's groups, drawn as the panels they are (items-view.tsx `useFolding`): the rows come from `groups`' order. */
+  folds?: Folds
   className?: string
 }): React.JSX.Element {
   return (
@@ -511,6 +513,7 @@ export function CaptureList({ groups, density = 'list', selected, cursor, onCurs
       after={after}
       islands={islands}
       columns={columns}
+      folds={folds}
       className={className}
     />
   )

@@ -2125,8 +2125,12 @@ export function useFolding(tier: string, every: Item[], ownOrder: (a: Item, b: I
   const list = useGroups(tier)
   const folderOf = useFolderOf()
   const everyFolder = useFolders()
-  // What a row is, as Folders files it: a question kept in Writing's list is still a question.
-  const thingOf = (id: string): FolderKind => (every.find((one) => one.id === id)?.tier === 'question' ? 'question' : 'nugget')
+  // What a row is, as Folders files it: a question is still a question, and a note of Writing's (captures-view.tsx, its
+  // rows read as kept things by `fromCapture`) a note.
+  const thingOf = (id: string): FolderKind => {
+    const tier = (every.find((one) => one.id === id) as { tier?: string } | undefined)?.tier
+    return tier === 'question' ? 'question' : tier === 'capture' ? 'capture' : 'nugget'
+  }
   const [held, setHeld] = useState<Layout | null>(null)
   const [opened, setOpened] = useState<Record<string, boolean>>({})
   const [renaming, setRenaming] = useState<string | null>(null)

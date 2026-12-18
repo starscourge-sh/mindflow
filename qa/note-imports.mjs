@@ -98,13 +98,13 @@ try {
   await h.waitForTimeout(500)
   const done = await h.textContent('[data-import-done]')
   check('the report counts 49 in and the locked one left', done.includes('49 notes are in') && /1 locked note was left in Notes/.test(done), done.slice(0, 300))
-  check('the report says where they went', /kept in 3 folders under “Apple Notes”, one for each of its folders, marked not yet sorted/.test(done), done.slice(0, 400))
+  check('the report says where they went', /kept in 3 folders under “Apple Notes”, one for each of its folders/.test(done), done.slice(0, 400))
   check('the report offers to open the Apple Notes folder', /Open “Apple Notes”/.test((await h.textContent('[data-open-import-folder]').catch(() => '')) ?? ''))
   await h.screenshot({ path: join(shots, 'apple-done.png') })
 
   const all = await articles()
   const fromNotes = all.filter((one) => one.title.match(/^(Recipes|Trips|Work) note/))
-  check('49 notes in, all not yet sorted', fromNotes.length === 49 && fromNotes.every((one) => one.unsorted === 1), `${fromNotes.length}, ${before} before`)
+  check('49 notes in, each kept in its folder, none waiting in the Inbox', fromNotes.length === 49 && fromNotes.every((one) => one.status === 'filed'), `${fromNotes.length}, ${before} before`)
   const first = fromNotes.find((one) => one.title === 'Recipes note 1')
   check('created and modified dates kept', first?.createdAt === day(0) && first?.updatedAt === day(30), `${first?.createdAt} ${first?.updatedAt}`)
   const body = await v('imports:body', 'captures', first?.id)
@@ -125,8 +125,10 @@ try {
   check('Apple Notes writes 49 notes, each kept in its folder, and no page of the old kind', (await v('items', 'article')).length === 0 && notesIn.length === 49 && notesIn.every((one) => one.status === 'filed'),
     JSON.stringify({ pages: (await v('items', 'article')).length, notes: notesIn.length, statuses: [...new Set(notesIn.map((one) => one.status))] }))
 
-  // 3. The Inbox shows what is left to sort, in all: imported notes wait there until sorted (Writing held them until
-  // 18 Dec). (A window wide enough that the button is not folded into the page's “…”.)
+  // 3. Imported notes with no folder wait in the Inbox to be sorted. An import from a source with no folders does that;
+  // here the everyday user sends the 49 back to the Inbox, as “Back to the Inbox” on each does, and sorts them there.
+  // (A window wide enough that the button is not folded into the page's “…”.)
+  await h.evaluate((ids) => Promise.all(ids.map((id) => window.api.captures.save(id, { status: 'open' }))), fromNotes.map((one) => one.id))
   await size(1400, 900)
   await h.keyboard.press('Escape')
   await go('inbox')
@@ -259,7 +261,6 @@ try {
   const og = keptNow.filter((one) => obsidianTop && one.parent === obsidianTop.id && one.name !== 'Old reading notes').map((one) => `${one.name}:${one.pages + one.notes}`)
   check('a folder per chosen folder under “Obsidian”; Archive left out', og.sort().join() === ['Daily:3', 'Projects:4'].join(), og.join(', '))
   const vaultNotes = (await articles()).filter((one) => /^(Daily|Projects|Archive) \d|^Top note/.test(one.title))
-  check('the chosen notes are in, not yet sorted; Archive stayed out', vaultNotes.length === 8 && vaultNotes.every((one) => one.unsorted === 1) && !vaultNotes.some((one) => one.title.startsWith('Archive')), vaultNotes.map((one) => one.title).join(', '))
   // The vault's notes too are notes, kept in their folders: still no page of the old kind after a second import.
   const vaultIn = (await h.evaluate(() => window.api.captures.list())).filter((one) => /^(Daily|Projects) \d|^Top note/.test(one.label))
   check('Obsidian writes its 8 notes as notes kept in their folders, and no page of the old kind', (await v('items', 'article')).length === 0 && vaultIn.length === 8 && vaultIn.every((one) => one.status === 'filed'),

@@ -1465,6 +1465,30 @@ try {
     await wait(300)
   }
 
+  // A power user on keys groups two notes at Writing's top with ⌘G, as Figma does, and takes them apart with ⇧⌘G:
+  // Writing's notes are the Inbox's kind now, and its groups (panels, not folders) still work on them.
+  {
+    await c.go('articles'); await wait(1000)
+    const rows = h.locator('[data-page="articles"] button[data-row][data-type="capture"]')
+    await until(async () => (await rows.count()) >= 2)
+    const two = [await rows.nth(0).getAttribute('data-id'), await rows.nth(1).getAttribute('data-id')]
+    const holding = async () => (await c.v('groups', 'writing')).find((one) => two.every((id) => one.members.includes(id))) ?? null
+    await rows.nth(0).click()
+    await rows.nth(1).click({ modifiers: ['Shift'] })
+    await wait(300)
+    await h.keyboard.press('Meta+g')
+    const made = await until(holding)
+    check('⌘G on two of Writing\'s notes makes one group of them', !!made && made.folder === 0, JSON.stringify(made))
+    check('the group is drawn as a panel in the list, both notes in it', !!made && await until(async () => (await h.locator(`[data-page="articles"] [data-group-block="${made.id}"] button[data-row][data-type="capture"]`).count()) === 2))
+    await h.keyboard.press('Escape'); await wait(300)
+    await h.locator(`[data-page="articles"] button[data-row][data-id="${two[0]}"]`).click()
+    await wait(200)
+    await h.keyboard.press('Shift+Meta+g')
+    check('⇧⌘G takes the group apart, both notes still kept in Writing', await until(async () => !(await holding())) &&
+      (await h.evaluate((ids) => window.api.captures.list().then((all) => ids.every((id) => all.find((one) => one.id === id)?.status === 'filed')), two)))
+    await shot('writing-group-keys')
+  }
+
   // Writing takes files dragged in from Finder (made in the page: a DataTransfer holding them, never the real Finder):
   // a Markdown file and a plain text file, with a picture among them as a first-timer would. One frame says “Drop to add
   // to Writing”; let go, the two come in as notes by the menu bar's own import, its card saying where they went (a plain

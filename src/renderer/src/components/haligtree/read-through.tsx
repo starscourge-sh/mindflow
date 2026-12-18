@@ -418,10 +418,10 @@ export function ReadThrough({ items: given, start = 0, onClose, queue: started, 
     setTimeout(() => chime('wrapped'), 200)
     onClose()
   }
-  // An imported note waiting in the Inbox is sorted by leaving it, kept in Writing (every note one kind, 18 Dec); a gem
-  // or question an import brought by its own mark.
+  // An imported note waiting in the Inbox is sorted by leaving it, kept in Writing (main note-imports.ts: a note filed,
+  // a gem or question by its own mark).
   const note = item?.type === 'capture'
-  const sorted = (id: string, on: boolean): Promise<unknown> => (note ? window.api.captures.save(id, { status: on ? 'filed' : 'open' }) : haligtree.sorted([id], on))
+  const sorted = (id: string, on: boolean): Promise<unknown> => haligtree.sorted([id], on)
   const sort = {
     keep: (): void => {
       if (!item) return
@@ -938,7 +938,7 @@ export function ReadThrough({ items: given, start = 0, onClose, queue: started, 
       {composerFor && !sorting && (clueMode || thoughtBar) && <div className="relative shrink-0 px-6 pt-1 pb-2 sm:px-16"><ThoughtBar key={composerFor} id={composerFor} clue={clueMode} /></div>}
       {queue && <UpNext queue={queue} at={at} read={read} onSkip={upNext.skip} onDone={upNext.done} onOpen={upNext.open} />}
       {sorting && item && (
-        <SortBar left={items.filter((one) => !sortedHere.includes(one.id) && !binned.includes(one.id)).length} tagging={tagging} moving={moving} groups={note ? [] : groups} own={note ? undefined : group}
+        <SortBar left={items.filter((one) => !sortedHere.includes(one.id) && !binned.includes(one.id)).length} tagging={tagging} moving={moving} groups={groups} own={group}
           onTagging={setTagging} onMoving={setMoving} onKeep={sort.keep} onTag={sort.tag} onMove={sort.move} onBin={sort.bin} />
       )}
       {/* The only furniture: where you are, and the way to the next. Quiet until the pointer moves. */}
@@ -1151,7 +1151,7 @@ function SortBar({ left, tagging, moving, groups, own, onTagging, onMoving, onKe
             ))}
             {own && others.length > 0 && <DropdownMenuSeparator />}
             {own && <DropdownMenuItem data-move-out="" onSelect={() => onMove(null, 'Writing')}>No group</DropdownMenuItem>}
-            {!own && !others.length && <DropdownMenuItem disabled>No other groups in Pages</DropdownMenuItem>}
+            {!own && !others.length && <DropdownMenuItem disabled>No other groups in Writing</DropdownMenuItem>}
           </DropdownMenuContent>
         </DropdownMenu>
         <button type="button" data-sort-bin="" onClick={onBin} className={button}>Bin</button>
