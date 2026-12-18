@@ -119,7 +119,7 @@ export async function sandbox({ width = 1000, height = 700, seeded = true, at, w
   // React's "update depth" error (#185) is thrown far from its cause: the whole stack is kept for it, so the log names
   // what kept updating, not only React's own frames (one-note, 18 Dec: the first eight were all React and TipTap).
   await h.evaluate(() => void (Error.stackTraceLimit = 60)).catch(() => {})
-  h.on('pageerror', (e) => { const deep = /#185/.test(e.message); const said = 'PAGEERROR ' + e.message + ' @ ' + (e.stack ?? '').split('\n').slice(1, deep ? 61 : 9).map((line) => line.trim()).join(' < '); errors.push(said); console.log(`  (${said.slice(0, deep ? 12000 : 1200)})`) })
+  h.on('pageerror', (e) => { const deep = /#185|Maximum update depth/.test(e.message); const said = 'PAGEERROR ' + e.message + ' @ ' + (e.stack ?? '').split('\n').slice(1, deep ? 61 : 9).map((line) => line.trim()).join(' < '); errors.push(said); console.log(`  (${said.slice(0, deep ? 12000 : 1200)})`) })
   // A resource that failed says which one (its address), so a red names what was missing. A copy of a real book holds
   // its databases only, never its pictures (qa/README.md, the book shelf): a picture of that book not found is the
   // copy's, not the app's, and is left out.

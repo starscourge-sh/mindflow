@@ -426,6 +426,11 @@ try {
   if (!(await h.evaluate(() => !!document.activeElement?.closest('[data-folder-words]')))) await h.locator('[data-folder-words] .ProseMirror').click()
   await h.keyboard.type('Chapters for the thesis, and where the reading lives.')
   check('…its words written without a word count or a Vim mode chip under them', (await h.locator('[data-folder-words] [data-vim-status], [data-folder-words] .mf-word-count').count()) === 0)
+  // The update loop was printed after the Esc step's check, so after it had waited 500 ms: by then the field had gone
+  // (its fold takes 220 ms). Opened again and written in is the other moment it can come from: read here too.
+  await wait(500)
+  const loopAfter = c.errors.slice(errorsBefore).filter((one) => /#185|Maximum update depth/.test(one))
+  check('…and opening them again and writing throws nothing either', !loopAfter.length, loopAfter.map((one) => one.slice(0, 3000)).join(' | '))
   await shot('folder-front')
   // Left: the words go with the folder.
   await c.go('articles')
