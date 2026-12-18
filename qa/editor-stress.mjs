@@ -674,7 +674,8 @@ try {
   for (const part of ['turn-a', 'turn-b']) {
     if (!ONLY.includes(part)) continue
     const kinds = part === 'turn-a' ? ['line', 'heading', 'quote', 'callout'] : ['nested bullet', 'numbered item', 'task', 'toggle']
-    const margins = () => h.evaluate((ED) => { let n = 0; [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility()).editor.state.doc.descendants((node) => { if (node.attrs?.margin) n++ }); return n }, ED)
+    // Notes on blocks, and notes tied to words, each once.
+    const margins = () => h.evaluate((ED) => { let n = 0; const ids = new Set(); [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility()).editor.state.doc.descendants((node) => { if (node.attrs?.margin) n++; for (const m of node.marks ?? []) if (m.type.name === 'marginNote') ids.add(m.attrs.id) }); return n + ids.size }, ED)
     /** Right-click on the words, “Turn into” › `into`. */
     const turn = async (spec, into) => {
       await rightClick(spec)
@@ -1249,12 +1250,15 @@ try {
         const own = `${node.type} “${norm(textOf(node)).slice(0, 24)}”`
         const here = ['paragraph', 'heading', 'listItem', 'taskItem'].includes(node.type) ? own : line
         if (node.attrs?.margin) out.push(`margin “${norm(node.attrs.margin).slice(0, 40)}” @ ${own}`)
+        // A note tied to words, once however many pieces its words are in, on the line holding them.
+        for (const m of node.marks ?? []) if (m.type === 'marginNote' && !tiedSeen.has(m.attrs?.id)) (tiedSeen.add(m.attrs?.id), out.push(`margin “${norm(m.attrs?.margin).slice(0, 40)}” @ ${line}`))
         for (const s of node.attrs?.stickers ?? []) out.push(`sticker ${s.id} @ ${own}`)
         if (node.type === 'footnoteReference') out.push(`footnote mark ${node.attrs?.id} @ ${here}`)
         if (node.type === 'footnote') out.push(`footnote ${node.attrs?.id} “${norm(textOf(node)).slice(0, 30)}”`)
         if (node.type === 'citation') out.push(`citation ${node.attrs?.work || node.attrs?.pending || '?'} @ ${here}`)
         for (const one of node.content ?? []) walk(one, here)
       }
+      const tiedSeen = new Set()
       walk(typeof json === 'string' ? JSON.parse(json) : json, 'the note')
       return out.sort()
     }
@@ -1337,6 +1341,28 @@ try {
           stickers.push({ key: `sticker ${s.id}`, line, dx: r && own ? r.left - own.l : null, dy: r && own ? r.top - slip - own.t : null })
         }
         return true
+      })
+      // Notes tied to words: each against the row its first word is on, not its block (the owner, 18 Dec: "tie margin
+      // notes to words").
+      const tiedSeen = new Set()
+      doc.descendants((node, pos) => {
+        if (!node.isText) return true
+        for (const m of node.marks) {
+          if (m.type.name !== 'marginNote' || tiedSeen.has(m.attrs.id)) continue
+          tiedSeen.add(m.attrs.id)
+          const $p = doc.resolve(pos)
+          let inColumn = false
+          for (let d = $p.depth; d > 0; d--) if ($p.node(d).type.name === 'column') inColumn = true
+          const key = `margin “${norm(m.attrs.margin).slice(0, 28)}”`
+          const drawn = things.find((one) => one.key === key)
+          const lineEl = view.nodeDOM($p.before())
+          const looks = lineEl?.nodeType === 1 ? getComputedStyle(lineEl) : null
+          const spare = looks ? Math.max(0, (parseFloat(looks.lineHeight) - parseFloat(looks.fontSize)) / 2) || 0 : 0
+          let rowTop = null
+          try { rowTop = view.coordsAtPos(pos, 1).top - spare } catch {}
+          margins.push({ key, line: `${$p.parent.type.name} “${norm($p.parent.textContent).slice(0, 24)}” at “${norm(node.text).slice(0, 12)}”`, inColumn, lineTop: rowTop, top: drawn ? drawn.t : null })
+        }
+        return false
       })
       const blocks = [...ed.children].filter((el) => !el.classList.contains('ProseMirror-widget')).map((el, i) => ({ key: `block ${i + 1} “${norm(el.textContent).slice(0, 20)}”`, l: el.getBoundingClientRect().left, t: el.getBoundingClientRect().top }))
       return {

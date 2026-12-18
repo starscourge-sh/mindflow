@@ -51,11 +51,17 @@
    full ink; and the pointer on the note tints its own block, the nearest one holding it, as a row is tinted under the
    pointer. A credit running on down beside the next paragraph read as that paragraph's (the owner, 18 Dec). */
 .mf-margin-note[data-lit] .mf-margin-text { color: var(--foreground); }
+/* A note tied to words (margin-notes.ts `lit`): the pointer on the note lights its words alone, by a fade. */
+.tiptap.ProseMirror [data-margin-words] {
+  border-radius: 0.2em;
+  transition: background-color 160ms var(--mf-ease), box-shadow 160ms var(--mf-ease);
+}
+html[data-motion='off'] .tiptap.ProseMirror [data-margin-words] { transition: none; }
 /* Its fade joins the dimming of lines not written in (haligtree-editor.scss), which it would otherwise replace. */
 .tiptap.ProseMirror.haligtree-editor [data-margin-host] {
   transition: opacity 220ms var(--mf-ease), background-color 160ms var(--mf-ease), box-shadow 160ms var(--mf-ease);
 }
-.tiptap.ProseMirror.haligtree-editor [data-margin-host]:has(.mf-margin-note:hover):not(:has([data-margin-host] .mf-margin-note:hover)) {
+.tiptap.ProseMirror.haligtree-editor [data-margin-host]:has(.mf-margin-note:not([data-id]):hover):not(:has([data-margin-host] .mf-margin-note:not([data-id]):hover)) {
   border-radius: 0.25rem;
   background-color: var(--accent);
   box-shadow: 0 0 0 0.3rem var(--accent);
