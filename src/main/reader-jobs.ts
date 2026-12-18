@@ -181,9 +181,13 @@ export type ToThread =
   | { crash: true }
   /** A test run only: the clock moved by this many ms, as main's and every window's are (qa/sandbox-lib.mjs shiftClock). */
   | { clock: number }
+  /** A test run only: start a CPU profile of the thread, or stop it and send it back (`profiled`). */
+  | { profile: boolean }
 export type FromThread =
   | { id: number; value: unknown; reads: number }
   | { id: number; error: string }
   | { need: number; op: string; body: Record<string, unknown> }
   /** Pictures search met that have no words read yet. */
   | { unread: string[] }
+  /** A test run only: the thread's CPU profile, asked for with `profile: false`. */
+  | { profiled: unknown }

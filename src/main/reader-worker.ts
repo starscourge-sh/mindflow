@@ -33,6 +33,27 @@ function moveClock(offset: number): void {
 if (clock) moveClock(clock)
 const port = parentPort!
 const say = (said: FromThread): void => port.postMessage(said)
+
+// A test run only: the thread's own work as a CPU profile (qa/review-scale.mjs), to say what a page waited on here.
+let profiling: import('node:inspector').Session | null = null
+async function profileThread(on: boolean): Promise<void> {
+  const { Session } = await import('node:inspector')
+  const post = (method: string, params?: object): Promise<unknown> => new Promise((done, failed) => profiling!.post(method, params, (error, got) => (error ? failed(error) : done(got))))
+  if (on) {
+    if (profiling) return
+    profiling = new Session()
+    profiling.connect()
+    await post('Profiler.enable')
+    await post('Profiler.setSamplingInterval', { interval: 500 })
+    await post('Profiler.start')
+    return
+  }
+  if (!profiling) return say({ profiled: null })
+  const got = (await post('Profiler.stop')) as { profile: unknown }
+  profiling.disconnect()
+  profiling = null
+  say({ profiled: got.profile })
+}
 const db = new DatabaseSync(file, { readOnly: true })
 // A read never waits for a save. The one moment the book can be shut to it is while main folds the log into the
 // file: it waits that out here, on this thread, rather than failing.
@@ -100,6 +121,8 @@ port.on('message', (said: ToThread) => {
     setImmediate(() => { throw new Error('asked to stop, by a test') })
   } else if ('clock' in said) {
     moveClock(said.clock)
+  } else if ('profile' in said) {
+    void profileThread(said.profile)
   } else {
     asked.push(said)
     pump()

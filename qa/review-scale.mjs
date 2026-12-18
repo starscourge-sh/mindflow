@@ -435,6 +435,10 @@ async function importDeck() {
   await wait(300)
   await meter()
   await inPage(() => window.__rs.pinging())
+  // QA_PROFILE=1 with QA_SHOTS: main's work and the reading thread's, from "Bring them in" until Review's decks are drawn
+  // (review-scale-import-main.cpuprofile, review-scale-import-thread.cpuprofile): what held main, and what Home waited on.
+  const profileImport = !!(process.env.QA_PROFILE && SHOTS) && (PART === 'import' || !!LANG)
+  if (profileImport) await c.electron.evaluate(() => Promise.all([globalThis.mainProfile?.(true), globalThis.readerProfile?.(true)]))
   const ms = await until(() => inPage(() => document.querySelector('[data-apkg-go]')?.click()), () => !!document.querySelector('[data-import-done]'), 180000)
   const frames = await meterStop()
   const ping = await inPage(() => window.__rs.unping())
@@ -476,6 +480,11 @@ try {
     const opening = await meterStop()
     await heldPages('Review from the sidebar')
     TIMES('Review from the sidebar to its decks drawn', fromSide, 1000)
+    if (profileImport) {
+      const [mainSaid, threadSaid] = await c.electron.evaluate(() => Promise.all([globalThis.mainProfile?.(false), globalThis.readerProfile?.(false)]))
+      if (mainSaid?.profile) writeFileSync(join(SHOTS, 'review-scale-import-main.cpuprofile'), JSON.stringify(mainSaid.profile))
+      if (threadSaid) writeFileSync(join(SHOTS, 'review-scale-import-thread.cpuprofile'), JSON.stringify(threadSaid))
+    }
     TIMES('Review opening: longest frame gap', opening.max, 200)
     // What held main while Home and then Review were waited for: each read they ask goes through it.
     for (const one of await c.electron.evaluate((since) => globalThis.mainStalls?.().slow.filter((one) => one.at >= since && one.ms >= 100) ?? [], afterImport)) console.log(`  (after the import, main held its thread ${one.ms} ms: ${one.name})`)
