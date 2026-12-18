@@ -9,6 +9,9 @@
  * moved as the pointer moves: one element restyled per move, never the page. (Not on the body, which the page inherits
  * its cursor from: a change there restyled every element too, 7.8 s.)
  *
+ * Keys while something is carried by the pointer go nowhere but Esc (each carry's own, which puts it back): Return
+ * pressed mid-carry opened the list's lit row under the card, and F2 or letters would rename or type (18 Dec).
+ *
  * Imported by each file that sets one of the marks, so every window that can carry has it.
  */
 const MARKS = ['data-drag-refused', 'data-stretching', 'data-scrubbing', 'data-dragging', 'data-split-drag', 'data-resizing'] as const
@@ -62,6 +65,16 @@ if (typeof document !== 'undefined' && !(window as { __carryCursor?: boolean }).
   // per move; nothing is restyled unless a mark is up.
   window.addEventListener('pointerdown', heard, { capture: true, passive: true })
   window.addEventListener('pointermove', onMove, { capture: true, passive: true })
+  // Only while a button is held: a mark left up by mistake can never take the keyboard away.
+  let pressed = false
+  window.addEventListener('pointerdown', () => void (pressed = true), { capture: true, passive: true })
+  for (const end of ['pointerup', 'pointercancel'] as const) window.addEventListener(end, () => void (pressed = false), { capture: true, passive: true })
+  window.addEventListener('keydown', (event) => {
+    if (!pressed || event.key === 'Escape' || ['Shift', 'Alt', 'Meta', 'Control'].includes(event.key)) return
+    if (!document.documentElement.matches('[data-dragging], [data-split-drag]')) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+  }, true)
   // While a look is up, the spot is read again each frame: what is under a still pointer changes as the carry draws
   // (the carried tab's place hidden, its neighbours sliding apart under it), and the newcomer kept its own look (the
   // arrow) until the pointer next moved; a tab carried showed the arrow from its first step until the second (20 Nov).

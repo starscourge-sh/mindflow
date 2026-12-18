@@ -659,7 +659,9 @@ async function partLists() {
     await wait(700)
     const inside = (await filed())[ids.plain] === folder.id
     const stillLoose = await count(rowSel(ids.plain))
-    await h.locator(folderRow).first().click(); await wait(1200)
+    // In the sidebar's tree a press folds a folder open in place; ⌘-click opens its own page (side-folder-section.tsx
+    // `foldsOnClick`, since 10 Dec), as folders.mjs opens one.
+    await h.locator(folderRow).first().click({ modifiers: ['Meta'] }); await wait(1200)
     const onFolder = await waitFor(() => shown(`[data-page="folders"] button[data-row][data-id=${q(ids.plain)}]`), 3000)
     const listed = await h.evaluate(() => Number(document.querySelector('[data-page="folders"] [data-list-count]')?.getAttribute('data-list-count') ?? NaN))
     const side = await folderSays()
@@ -717,7 +719,8 @@ async function partLists() {
     return [
       ...drawn(seen),
       cardLeft && 'after Esc a carried card is still on screen',
-      (!now || now.at !== was.at) && `after Esc and letting go it stands at row ${now?.at}, it was at row ${was.at}`,
+      !now && `after Esc and letting go Writing’s list is gone (${await h.evaluate(() => document.querySelector('[data-open]')?.getAttribute('data-open') ? 'a page opened under the card' : 'not on screen')})`,
+      now && now.at !== was.at && `after Esc and letting go it stands at row ${now.at}, it was at row ${was.at}`,
       (await titleOf(ids.long)) !== named && 'its name changed while it was carried',
       (await titleOf(ids.plain)) !== plainName && 'another page’s name changed'
     ]
@@ -762,11 +765,14 @@ async function partLists() {
   await step('10. every order in Display’s Sort: A to Z puts the names in order, Newest and Oldest start from opposite ends', async () => {
     await writing()
     const names = () => h.evaluate((LIST) => [...document.querySelectorAll(`${LIST} button[data-row][data-id]`)].filter((one) => one.getBoundingClientRect().height).slice(0, 8).map((one) => (one.querySelector('[data-title]') ?? one).textContent.trim()), LIST)
+    // An order with two ways (Newest and Oldest) is one row in Sort by; the arrow on the chosen row turns it round (display.tsx `SortList`).
     const pickSort = async (label) => {
       await h.mouse.move(400, 300)
       await h.keyboard.press('f'); await wait(500)
       const panel = h.locator('[data-slot="popover-content"], [data-slot="sheet-content"]').last()
-      await panel.getByText(label, { exact: true }).first().click({ timeout: 2500 })
+      const turn = panel.locator(`[data-sort-turn][aria-label=${q(`Sort ${label}`)}]`)
+      if (await turn.count()) await turn.first().click({ timeout: 2500 })
+      else await panel.getByRole('menuitemradio').filter({ hasText: label }).first().click({ timeout: 2500 })
       await wait(500); await h.keyboard.press('Escape'); await wait(700)
     }
     const out = []
@@ -814,7 +820,8 @@ async function partLists() {
     const loose = await count(`[data-page="nuggets"] button[data-row][data-id=${q(gem)}]`)
     const door = made && h.locator(`[data-page="nuggets"] [data-folder-open=${q(made.id)}], aside [data-side-folder=${q(made.id)}], aside [data-folder-open=${q(made.id)}]`).first()
     let listed = null
-    if (door && (await door.count())) { await door.click(); await wait(1200); listed = await h.evaluate((gem) => ({ there: !!document.querySelector(`[data-page] button[data-row][data-id=${JSON.stringify(gem)}]`), n: Number(document.querySelector('[data-page="folders"] [data-list-count], [data-page="nuggets"] [data-list-count]')?.getAttribute('data-list-count') ?? NaN) }), gem) }
+    // A folder in the sidebar's tree folds on a press and opens its page on ⌘-click; a folder row on the page opens on a press.
+    if (door && (await door.count())) { const inTree = await door.evaluate((one) => one.hasAttribute('data-side-folder')); await door.click(inTree ? { modifiers: ['Meta'] } : {}); await wait(1200); listed = await h.evaluate((gem) => ({ there: !!document.querySelector(`[data-page] button[data-row][data-id=${JSON.stringify(gem)}]`), n: Number(document.querySelector('[data-page="folders"] [data-list-count], [data-page="nuggets"] [data-list-count]')?.getAttribute('data-list-count') ?? NaN) }), gem) }
     await shot('gems-folder')
     return [!made && 'no Gems folder was made', made && made.side !== 'gems' && `the folder was made on ${made.side}`, !inside && 'the gem is not in the new folder', loose && 'the gem still shows among the loose gems', !(door && (await door.count().catch(() => 0)) >= 0) && 'no way to the new folder on Gems', listed && !listed.there && 'opened, the folder does not list the gem', listed && listed.n !== 1 && `opened, the folder counts ${listed.n}, it holds 1`]
   })
