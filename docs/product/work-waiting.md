@@ -175,6 +175,18 @@ Open: the folder's name (now Passages); how often each kind comes back (a term a
 
 1. A note whose first block is a table or a toggle takes the window's title from all its cells run together ("Table wordsYear"), not from its first line. Not fixed.
 
+## 18 Dec: the digest as one story (the owner's words; board in Figma, "Journal and digests board", file KHwScb4NmMmn0JyOQVzd5Y)
+
+Branch digest-story, waiting for the lead to land it once its probes are green.
+
+1. "my disapppointment that the download artifact for each digest looks exactly the same yet when i pitched it i said i wanted a different one per cadence": **built 18 Dec**. A week ends on a Louvre-style strip, a month on an olive gallery ticket with punched dots, a year on a tall cut-corner LUCK-style ticket; Home's row for an opened digest shows its own small ticket.
+2. "tacky" (the year ticket), "tacky + you have enough calendar-like ui references" (the month tiles): **built 18 Dec**. A month opens on its calendar with each kept week's painting across its row; a year opens on twelve small months, every day written ringed, today ringed heavier, days to come hatched.
+3. "can we please include the onboarding in all of this": **built 18 Dec**. A new book's first week ends on its quiet page and a ticket; its first day says “Your book’s first day”; days before the book began stay faint.
+4. The board's other steps: **built 18 Dec**. “Close the week” leads into the week's digest, its one thing already written; “Digest” at the right of the Week's, Month's and Year's bar; a month's cover has lines of its own; the year's film no longer shows an empty black frame; the first page comes 1.1 s sooner.
+5. "why do images take soo long to appear sometimes": **fixed 18 Dec** on digest-story. A painting waited on a second copy decoded beside it, which the window sometimes refuses; it now shows on its own load too. "but why arent you resizing and optimizing to webp?": they already are, 1600×900 and 75 to 370 KB; size was not the delay.
+6. Not built: the board's row 3 card on Home's Today ("Week 51 is kept … December closes in N days"). Home changed under one-note; build it on top of that.
+7. Figma: the Day one row's "first week" label touches the ring on day 20 of its month page; the plan's limit on Figma calls was reached. Not fixed.
+
 ## 17 Dec (the owner's words; pictures in ~/Documents/haligtree/Studio/research/round-17dec)
 
 1. "why dont review cards also look something like this? for the grid view" (6110): **done 17 Dec**, the “All cards” grid lies as deckled prints.
