@@ -9,12 +9,13 @@ import { Switch } from '@/components/ui/switch'
 import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
 import { useEffect, useState } from 'react'
 import { WeekParagraph } from './ai-offers'
-import type { JSONContent } from '@tiptap/core'
+import type { Editor, JSONContent } from '@tiptap/core'
 import { AliveIcon } from '@/components/ui/alive-icon'
 import HistoryCircleIcon from '@/components/ui/history-circle-icon'
 
 import { HaligtreeEditor, TAGS } from '../haligtree'
 import { PlainField } from './presets'
+import { SpeakHere } from './spoken-entry'
 import { Button } from '@/components/ui/button'
 import { findCaptures, findHeadings, follow } from '@/lib/capture-links'
 import { dayOf } from '@/lib/notes'
@@ -186,13 +187,16 @@ function Field({ label, hint, value, placeholder, long = false, onSave }: {
   long?: boolean
   onSave: (text: string) => void
 }): React.JSX.Element {
+  const [editor, setEditor] = useState<Editor | null>(null)
   return (
     // Written in the one editor (PlainField), so it keys as a note does, Vim and all. In the Day page's writing box, its
     // name at its top and its example plain in the box (the owner, 15 Dec: four pages, four kinds of input: dashed
     // lines and italic "e.g." here, a box on the Day, bare words on the Week).
-    <div data-write-box data-field={label} className={`flex flex-col ${WRITE_BOX}`} onMouseDown={writeHere}>
-      <span className={WRITE_LABEL}>{label}{hint && <span className="text-muted-foreground"> · {hint}</span>}</span>
-      <PlainField journal value={value} placeholder={placeholder} label={label} line={!long} onSave={(text) => text !== value && onSave(text)}
+    <div data-write-box data-field={label} className={`group/box flex flex-col ${WRITE_BOX}`} onMouseDown={writeHere}>
+      {/* Clear of "Speak" in the corner: a year's long question ran under it. */}
+      <span className={`${WRITE_LABEL} pr-20`}>{label}{hint && <span className="text-muted-foreground"> · {hint}</span>}</span>
+      <SpeakHere editor={editor} label={label} />
+      <PlainField journal value={value} placeholder={placeholder} label={label} line={!long} onEditor={setEditor} onSave={(text) => text !== value && onSave(text)}
         className={`${long ? 'min-h-[2lh]' : ''} text-foreground`} />
     </div>
   )
@@ -373,6 +377,8 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
   useKept('focus', monday, setMonday, thisWeek, 'step')
   const key = `week:${monday}`
   const page = usePeriod(key)
+  // The notes box's editor, for its “Speak” (SpeakHere).
+  const [weekEditor, setWeekEditor] = useState<Editor | null>(null)
   // Saved as every editor of writing is (lib/same-words.ts): each save says the words it was made from, so the same
   // week open in the other window or pane is never written over, and what is written there shows here.
   const words = useSameWords('period', page ? key : undefined, page?.body ?? null, (at, typed, wordsBase) => haligtree.savePeriod(at, { words: typed, wordsBase }))
@@ -457,8 +463,9 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
                 second kind of input beside the Day's box and the Month's fields (the owner, 15 Dec). A click anywhere
                 on it puts the caret in, as the Day's does. */}
             <div data-week-write data-write-box onClick={(event) => void (event.target === event.currentTarget && event.currentTarget.querySelector<HTMLElement>('[contenteditable="true"]')?.focus())}
-              className={`list-out mt-8 min-h-28 ${WRITE_BOX} [--mf-padding:0.25rem_0]`}>
+              className={`group/box list-out mt-8 min-h-28 ${WRITE_BOX} [--mf-padding:0.25rem_0]`}>
             <p className={WRITE_LABEL}>This week in notes</p>
+            <SpeakHere editor={weekEditor} label="This week in notes" />
             <HaligtreeEditor
               key={`week-${monday}`}
               // A journal's page, as the Day page is (lib/editor-kinds.ts): no line numbers (the owner, 12 Dec: three
@@ -476,7 +483,7 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
               onOpenNote={(link, heading) => onOpen && follow(link, onOpen, heading)}
               onTokenClick={(token) => token.name === 'tag' && onOpen?.('tag', token.value)}
               autofocus={false}
-              onReady={words.ready}
+              onReady={(editor) => (words.ready(editor), setWeekEditor(editor))}
               onChange={(body, editor) => words.save(body, editor)}
             />
             </div>

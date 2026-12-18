@@ -1375,6 +1375,25 @@ try {
     }), week)
     check("Journal › Week: each wrapped line in the week's box starts on the first line's left edge (within 1px), a date word or a chip before it or not",
       edges.length > 0 && edges.every((lines) => lines.every((one) => Math.abs(one.left - lines[0].left) <= 1)), JSON.stringify(edges.slice(0, 4)))
+    // "Speak" on the Week's fields, as the Day's box has it, and no "Quiet room" on a box of a line or two (the owner,
+    // 18 Dec: "no quiet room for inputs meant to be 1 or 2 lines, but speak, yes"). Pointed at, a field shows its
+    // "Speak", pressable, its tip saying where the words go. Never pressed here: no microphone is opened by a test.
+    const summary = h.locator('[data-week-fields] [data-field="Summary"]').first()
+    await summary.scrollIntoViewIfNeeded().catch(() => {})
+    await summary.hover().catch(() => {}); await wait(500)
+    const speakChip = summary.locator('[data-speak-here]')
+    await speakChip.hover().catch(() => {}); await wait(900)
+    const speakSeen = await h.evaluate(() => {
+      const box = document.querySelector('[data-week-fields] [data-field="Summary"]')
+      const chip = box?.querySelector('[data-speak-here]')
+      const tip = [...document.querySelectorAll('[data-slot="tooltip-content"]')].map((one) => one.textContent.trim()).find((one) => /Speak/.test(one)) ?? null
+      return { chip: !!chip, shown: !!chip && Number(getComputedStyle(chip).opacity) > 0.9, enabled: !!chip && !chip.disabled, named: chip?.getAttribute('aria-label') ?? null, tip,
+        fields: document.querySelectorAll('[data-week-fields] [data-write-box]').length, speaks: document.querySelectorAll('[data-week-fields] [data-speak-here]').length, notes: !!document.querySelector('[data-week-write] [data-speak-here]'),
+        quiet: document.querySelectorAll('[data-week-fields] [data-way-write], [data-week-write] [data-way-write]').length }
+    })
+    check('Journal › Week: each field and the notes box offer “Speak”, shown as the field is pointed at, its tip saying where the words go; no “Quiet room” on them',
+      speakSeen.shown && speakSeen.enabled && /Summary/.test(speakSeen.named ?? '') && !!speakSeen.tip && speakSeen.fields > 0 && speakSeen.speaks === speakSeen.fields && speakSeen.notes && !speakSeen.quiet, JSON.stringify(speakSeen))
+    await h.mouse.move(5, 5)
     const typeAtEnd = async (words) => {
       const box = h.locator(week).first()
       await box.scrollIntoViewIfNeeded()

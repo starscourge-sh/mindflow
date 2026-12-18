@@ -32,7 +32,7 @@ import { useWritingSound } from './writing-sound'
 import { DayMarks } from './milestones'
 import { markDay } from '@/lib/milestones'
 import { FlagTriangleRight, Link2, Maximize2, Mic } from 'lucide-react'
-import { SpokenThemes, speakEntry } from './spoken-entry'
+import { SpokenThemes, WAY, speakEntry } from './spoken-entry'
 import { GoalStrip } from './goals-view'
 import { DaySessions } from './session-timeline'
 import { DayLog } from './day-log'
@@ -373,7 +373,7 @@ function WaysIn({ editor, write, speak }: { editor: Editor; write: () => void; s
   // The app's own small chip (a menu row's size and text), icon first, on a hairline that sets the foot of the sheet apart
   // from the words, as a composer's tools are set apart from its field (the owner, 11 Dec: the box looked "cheap" and
   // matched no other input: a flat slab with two links at its foot).
-  const way = 'flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-control text-muted-foreground transition-[background-color,color,transform] duration-150 hover:bg-accent hover:text-foreground active:scale-[0.97]'
+  const way = WAY
   return (
     <p data-ways-in data-ways-hushed={hushed || undefined} className="mt-3 flex items-center gap-1 border-t border-foreground/10 pt-2 animate-in fade-in-0 duration-300">
       <button type="button" data-way-write className={way} onMouseDown={(event) => event.preventDefault()} onClick={write}><Maximize2 aria-hidden className="size-3.5" />Quiet room</button>
