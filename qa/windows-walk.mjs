@@ -319,6 +319,19 @@ try {
       await shot(notch, 'notch-name')
       await notch.mouse.move(4, 4)
     }
+    // The “+” still focused from its click, the notch is left (another workspace) and comes back: it says nothing by itself
+    // (the owner, 18 Dec: "is there a reason it seems to open itself like this, when i switch workspaces").
+    {
+      const back = await notch.evaluate(async () => {
+        const plus = document.querySelector('[data-notch-ring="plus"]')
+        plus?.focus({ focusVisible: true })
+        window.dispatchEvent(new Event('blur'))
+        await new Promise((done) => setTimeout(done, 500))
+        const pill = plus?.querySelector('[data-notch-pill]')
+        return { focused: document.activeElement === plus, shown: pill ? Number(getComputedStyle(pill).opacity) : null }
+      })
+      check('…the notch left with its “+” focused and come back to: “New note” stays hidden', back.shown === 0 && !back.focused, JSON.stringify(back))
+    }
     await ring('today:today').click({ button: 'right' }).catch(() => {}); await wait(1200)
     const pillItems = menu ? await menu.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim())) : []
     if (menu && pillItems.some((one) => /Open the cards it folded/.test(one))) {
