@@ -1090,14 +1090,16 @@ try {
     // Read at rest: nothing focused and the pointer away, so no box wears its hover or writing edge.
     const boxLook = async () => (await h.mouse.move(5, 5), await h.evaluate(() => document.activeElement?.blur?.()), await wait(400), h.evaluate(() => {
       const page = document.querySelector('[data-page]')
-      const box = page?.querySelector('[data-write-box]:not([data-year-box] > *)')
+      // The Year's questions are one box per part, a row each: the box is the part's, the padding and words its rows'.
+      const box = page?.querySelector('[data-write-box]:not([data-year-box] > *)') ?? page?.querySelector('[data-year-box]')
       if (!box) return { box: false, ruled: page?.querySelectorAll('.mf-ruled').length ?? 0 }
+      const row = box.matches('[data-year-box]') ? box.querySelector('[data-write-box]') : box
       const look = getComputedStyle(box)
-      const label = box.querySelector(':scope > :is(p, span)')
-      const words = box.querySelector('.tiptap')
-      const empty = box.querySelector('.tiptap .is-empty')
+      const label = row.querySelector(':scope > :is(p, span)')
+      const words = row.querySelector('.tiptap')
+      const empty = row.querySelector('.tiptap .is-empty')
       return {
-        box: true, ruled: page.querySelectorAll('.mf-ruled').length, radius: look.borderTopLeftRadius, fill: look.backgroundColor, edge: look.borderTopWidth, pad: look.paddingLeft,
+        box: true, ruled: page.querySelectorAll('.mf-ruled').length, radius: look.borderTopLeftRadius, fill: look.backgroundColor, edge: look.borderTopWidth, pad: getComputedStyle(row).paddingLeft,
         label: label ? `${getComputedStyle(label).fontSize} ${getComputedStyle(label).color}` : null, words: words ? getComputedStyle(words).fontSize : null,
         italic: empty ? getComputedStyle(empty, '::before').fontStyle === 'italic' : false
       }
