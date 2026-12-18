@@ -132,7 +132,10 @@ export function Cover({ one, className = '', tiny = false }: { one: Media; class
 }
 
 /** Where the things stand, back to front, by how many there are, as a share of the pile's width from its middle: level, one beside the next, each overlapping the one behind. */
-const LEVEL: number[][] = [[], [0], [-13, 13], [-22, 0, 22], [-27, -9, 9, 27]]
+// Spread so the outermost thing's far edge stays inside the pocket: a picture at its widest (a postcard's shape) is
+// 57% of the pile, so its middle stands at most 21% out (the owner's 02.03 look: the first picture stood past the
+// pocket's left edge, the last tape past its right).
+const LEVEL: number[][] = [[], [0], [-10, 10], [-16, 0, 16], [-21, -7, 7, 21]]
 /** The four newest a stack shows, back to front; Pictures keeps its newest film among them when it holds one. */
 const stackOf = (shelf: Shelf, files: Media[]): Media[] => {
   const film = shelf === 'picture' ? files.find((one) => one.kind === 'video') : undefined
@@ -182,7 +185,7 @@ export function Pile({ shelf, files, onOpen }: { shelf: (typeof SHELVES)[number]
   // contents a level and larger"). Drawn twice: sharp above the pocket's top edge, and again under the pocket's frosted
   // pane, blurred, so their lower part comes through it ("i want some of it to come through the container").
   const things = (through: boolean): React.ReactNode => top.map((one, at) => (
-    <span key={one.src} data-pile-thing={through ? undefined : ''} className={`files-pile-thing ${shelf.id === 'audio' ? 'bottom-[30%] w-[60%]' : `bottom-[24%] ${still(one) ? '' : shelf.id === 'document' ? 'w-[44%] ' : 'w-[46%] '}overflow-hidden rounded-[4px] shadow-[0_1px_2px_rgb(0_0_0/0.12),0_6px_16px_-6px_rgb(0_0_0/0.25)] ring-1 ring-foreground/10`}`}
+    <span key={one.src} data-pile-thing={through ? undefined : ''} className={`files-pile-thing ${shelf.id === 'audio' ? 'bottom-[30%] w-[56%]' : `bottom-[24%] ${still(one) ? '' : shelf.id === 'document' ? 'w-[44%] ' : 'w-[46%] '}overflow-hidden rounded-[4px] shadow-[0_1px_2px_rgb(0_0_0/0.12),0_6px_16px_-6px_rgb(0_0_0/0.25)] ring-1 ring-foreground/10`}`}
       style={{ '--x': `${LEVEL[top.length][at]}%`, '--r': '0deg', '--y': '0%' } as React.CSSProperties}>
       {shelf.id === 'audio' ? <Tape one={one} size="small" /> : still(one) ? <PileStill one={one} /> : <Cover one={one} className={face} tiny={one.kind === 'video'} />}
     </span>
@@ -192,7 +195,7 @@ export function Pile({ shelf, files, onOpen }: { shelf: (typeof SHELVES)[number]
       onPointerMove={(event) => { if (!heard.current && realMove(event)) (heard.current = true), chime('fan') }}
       onPointerLeave={() => (heard.current = false)}
       className="files-pile group/pile flex w-[82%] max-w-[280px] min-w-0 cursor-pointer flex-col gap-2.5 text-left outline-none">
-      <span data-stack={shelf.id} className="files-pile-box relative block aspect-[41/36] w-full [container-type:inline-size] [--pile-w:46cqw]">
+      <span data-stack={shelf.id} className="files-pile-box relative block aspect-[41/36] w-full [container-type:inline-size] [--pile-w:40cqw]">
         <span className="files-pile-above absolute inset-0 block">{things(false)}</span>
         <span aria-hidden inert data-pile-through="" className="files-pile-through absolute inset-0 block">{things(true)}</span>
         <span data-pile-pocket="" className="files-pile-front absolute inset-x-0 bottom-0 block h-[42%] overflow-hidden rounded-[8px]">
