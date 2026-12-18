@@ -267,20 +267,28 @@ try {
     return found
   }
   const lockFound = await command('Lock this note')
-  await page.locator('.tiptap-callout-title-text').last().click({ timeout: 2000 }).catch(() => {}); await page.keyboard.press('End'); await page.keyboard.type(' now', { delay: 20 }); await page.waitForTimeout(300)
+  await page.locator('.tiptap-callout-title-text').last().click({ timeout: 2000 }).catch(() => {}); await page.keyboard.press('Meta+ArrowRight'); await page.keyboard.type(' now', { delay: 20 }); await page.waitForTimeout(300)
   await page.locator('.tiptap-callout-icon').last().click({ timeout: 2000 }).catch(() => {}); await page.waitForTimeout(500)
   const pickerOpen = await page.evaluate(() => !!document.querySelector('.tiptap-icon-picker'))
   if (pickerOpen) await page.keyboard.press('Escape')
   await page.locator('.tiptap-excalidraw-empty, .tiptap-excalidraw-preview').last().click({ timeout: 2000 }).catch(() => {}); await page.waitForTimeout(800)
   const locked = await lockBlocks()
   const unlockFound = await command('Unlock this note')
-  await page.locator('.tiptap-callout-title-text').last().click({ timeout: 2000 }).catch(() => {}); await page.keyboard.press('End'); await page.keyboard.type(' again', { delay: 20 }); await page.waitForTimeout(400)
+  await page.locator('.tiptap-callout-title-text').last().click({ timeout: 2000 }).catch(() => {}); await page.keyboard.press('Meta+ArrowRight'); await page.keyboard.type(' again', { delay: 20 }); await page.waitForTimeout(400)
   const unlocked = await lockBlocks()
   check('quick capture: a note locked from ⌘K keeps its callout title, icon and drawing as they are (no typing, no icon picker, no canvas); unlocked, the title types again',
     lockFound && unlockFound && lockBefore.title === 'Heads up' && lockBefore.drawing && locked.title === 'Heads up' && locked.readOnly === true && !pickerOpen && !locked.canvas && unlocked.title === 'Heads up again' && unlocked.readOnly === false,
     JSON.stringify({ lockFound, unlockFound, lockBefore, locked, pickerOpen, unlocked }))
-  await typed('')
-  await page.keyboard.press('Meta+A'); await page.keyboard.press('Backspace')
+  // The box emptied for the next steps as a person empties it: out of the drawing (it had the keys, so ⌘A and ⌫ took its
+  // strokes and left the callout and drawing in the note, and the next words were read after them), into the words, all of
+  // it picked and gone. (On a Mac “End” does not move the caret in a field; ⌘→ does.)
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300)
+  for (let i = 0; i < 2; i++) {
+    await typed('')
+    await page.locator(`${EDITOR} p`).last().click().catch(() => {})
+    await page.keyboard.press('Meta+A'); await page.keyboard.press('Backspace'); await page.waitForTimeout(300)
+    if (await page.evaluate((sel) => { const ed = document.querySelector(sel); return !!ed && !ed.textContent.trim() && !ed.querySelector('.tiptap-callout, .tiptap-excalidraw') }, EDITOR)) break
+  }
 
   // 7. ">place" decides what a capture becomes, and saving it plays one sound, the one for where it went (the owner,
   // 18 Dec, of "have claude do a thing >haligtree": "why are there two sounds after saving such a note? almost as if there
