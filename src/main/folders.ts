@@ -264,7 +264,9 @@ export async function moveFolders(copy: (to: string) => Promise<void> = (to) => 
   const all = () => db.prepare('select id, list, name, parent_id as parent, icon, color, folded, created_at as made, folder from note_groups').all() as Row[]
   // Only Writing's and Gems' old folders: a project (Tasks, also kept as a folder-shaped group) is never one of them. Taken
   // for one, every project became a folder at the next start, its tasks with it (the user, 23 Nov: "No projects yet").
-  const oldOne = (one: { folder: unknown; list: string }): boolean => !!one.folder && (one.list === WRITING || one.list === 'nugget')
+  // Writing's not-yet-moved folders keep the list's old name, 'article' (one-note.ts renames only its groups).
+  const writing = (list: string): boolean => list === WRITING || list === 'article'
+  const oldOne = (one: { folder: unknown; list: string }): boolean => !!one.folder && (writing(one.list) || one.list === 'nugget')
   if (!all().some(oldOne)) return { moved: false, why: 'nothing to move' }
   if (setting<{ undone?: string } | null>('folderMove', null)?.undone) return { moved: false, why: 'nothing to move' }
   const dir = join(backupDir(), 'database')
@@ -287,11 +289,11 @@ export async function moveFolders(copy: (to: string) => Promise<void> = (to) => 
     const isOldFolder = (id: string | null): boolean => !!id && !!byId.get(id) && oldOne(byId.get(id)!)
     const record = db.prepare('insert into folder_move (thing, what, was) values (?, ?, ?)')
     // The old order of Writing's and Gems' lists, whole: the move drops the folders' keys from them.
-    const orders = db.prepare(`select list, id, position from note_order where list in ('${WRITING}', 'nugget')`).all()
+    const orders = db.prepare(`select list, id, position from note_order where list in ('${WRITING}', 'article', 'nugget')`).all()
     record.run('order', 'order', JSON.stringify(orders))
     // Each folder's place in the sidebar as it was: Writing's first, then Gems', each in its list's order.
     const position = new Map((orders as { list: string; id: string; position: number }[]).map((one) => [`${one.list}:${one.id}`, one.position]))
-    old.sort((a, b) => (a.list === b.list ? (position.get(`${a.list}:g:${a.id}`) ?? 1e12) - (position.get(`${b.list}:g:${b.id}`) ?? 1e12) || (a.made < b.made ? -1 : 1) : a.list === WRITING ? -1 : 1))
+    old.sort((a, b) => (a.list === b.list ? (position.get(`${a.list}:g:${a.id}`) ?? 1e12) - (position.get(`${b.list}:g:${b.id}`) ?? 1e12) || (a.made < b.made ? -1 : 1) : writing(a.list) ? -1 : 1))
     // Merged by name at the top level: the first of a name is kept, the others' contents go into it.
     const into = new Map<string, string>()
     const kept = new Map<string, string>()
@@ -322,8 +324,8 @@ export async function moveFolders(copy: (to: string) => Promise<void> = (to) => 
       return null
     }
     // Writing's notes are captures, Gems' gems: a group's notes are read from the table of its list.
-    const note = (list: string) => db.prepare(`select id, group_id as 'group', group_order as 'order', folder_id as folder from ${list === WRITING ? 'captures' : 'nuggets'} where group_id = ?`)
-    const put = (list: string) => db.prepare(`update ${list === WRITING ? 'captures' : 'nuggets'} set folder_id = ?, group_id = ?, group_order = ?${list === WRITING ? ", status = case when status = 'open' then 'filed' else status end" : ''} where id = ?`)
+    const note = (list: string) => db.prepare(`select id, group_id as 'group', group_order as 'order', folder_id as folder from ${writing(list) ? 'captures' : 'nuggets'} where group_id = ?`)
+    const put = (list: string) => db.prepare(`update ${writing(list) ? 'captures' : 'nuggets'} set folder_id = ?, group_id = ?, group_order = ?${writing(list) ? ", status = case when status = 'open' then 'filed' else status end" : ''} where id = ?`)
     for (const group of rows.filter((one) => one.list !== LIST)) {
       const home = folderAbove(group.id)
       if (!home) continue
@@ -340,7 +342,7 @@ export async function moveFolders(copy: (to: string) => Promise<void> = (to) => 
         db.prepare('update note_groups set parent_id = null where id = ?').run(group.id)
       }
     }
-    db.prepare(`delete from note_order where list in ('${WRITING}', 'nugget') and id in (${old.map(() => '?').join(', ')})`).run(...old.map((one) => 'g:' + one.id))
+    db.prepare(`delete from note_order where list in ('${WRITING}', 'article', 'nugget') and id in (${old.map(() => '?').join(', ')})`).run(...old.map((one) => 'g:' + one.id))
     db.prepare("insert or replace into settings (key, value) values ('folderMove', ?)").run(JSON.stringify({ at: now(), folders, things, backup, told: false }))
   })
   changed()
