@@ -48,6 +48,8 @@ type Steps = {
   progress?: (done: number, total: number, what: 'opening' | 'pictures' | 'cards') => void
   /** “Stop”, heard while it opens the package and keeps its pictures: what it kept is taken away again and it throws Stopped. */
   signal?: AbortSignal
+  /** The folder a new card of this deck ("Biology::Cells") is kept in, found or made as its first card is written. */
+  folderOf?: (deck: string) => string | null
 }
 
 const PICTURE = /\.(png|jpe?g|gif|webp|svg|avif|bmp)$/i
@@ -382,7 +384,7 @@ export async function importApkg(path: string, steps: Steps = {}): Promise<ApkgC
       const db = database()
       const seen = db.prepare('select 1 from nuggets where source = ?')
       const before = db.prepare('select id, body, prompt from nuggets where source = ?')
-      const add = db.prepare("insert into nuggets (id, kind, tier, deck, held, title, body, prompt, source, state, due_at, suspended, created_at, updated_at, attribution, medium, fields) values (?, 'note', 'deck', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      const add = db.prepare("insert into nuggets (id, kind, tier, deck, held, title, body, prompt, source, state, due_at, suspended, created_at, updated_at, attribution, medium, fields, folder_id) values (?, 'note', 'deck', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
       const update = db.prepare('update nuggets set title = ?, body = ?, prompt = ?, updated_at = ?, attribution = coalesce(?, attribution), medium = coalesce(?, medium), fields = ? where id = ?')
       const log = db.prepare('insert into review_log (item_id, grade, reviewed_at, ms, first) values (?, ?, ?, ?, ?)')
       // Every past review read once, by card, in order: a read per card was 30,000 reads on an AnKing deck.
@@ -498,7 +500,7 @@ export async function importApkg(path: string, steps: Steps = {}): Promise<ApkgC
           // A big deck's new cards wait, held, until their topic is started from Review's Decks shelf.
           const held = choice.hold && !state && card.queue !== -1 ? 1 : 0
           if (held) counts.held += 1
-          add.run(id, home, held, title, JSON.stringify(body), front, key, state ? JSON.stringify(state) : null, state ? state.due.toISOString() : null, card.queue === -1 || held ? 1 : 0, now, now, who, shelf, kept)
+          add.run(id, home, held, title, JSON.stringify(body), front, key, state ? JSON.stringify(state) : null, state ? state.due.toISOString() : null, card.queue === -1 || held ? 1 : 0, now, now, who, shelf, kept, steps.folderOf?.(home) ?? null)
           // Suspended in Anki (queue -1): paused here, out of Review until brought back.
           if (card.queue === -1) counts.paused += 1
           counts.cards += 1
