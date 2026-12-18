@@ -280,7 +280,11 @@ function column(view: EditorView): { left: number; right: number; width: number;
   const room = parseFloat(style.getPropertyValue("--mf-note-room"))
   if (!room) return null
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
-  return { left: box.left - (0.75 + room) * rem, right: box.left, width: (room - 0.6) * rem, free: true }
+  // Past the grip where line numbers put it further out than the page's own room, as the notes are (page-looks.css,
+  // `--mf-lines-grip`): the hint stood 22px into the words' side of the notes it offered.
+  const past = Math.max(0, (parseFloat(style.getPropertyValue("--mf-lines-grip")) || 0) - 0.25 * rem - (4.75 * rem + (parseFloat(style.getPropertyValue("--mf-lines-extra")) || 0)))
+  const edge = box.left - past
+  return { left: edge - (0.75 + room) * rem, right: edge, width: (room - 0.6) * rem, free: true }
 }
 
 /** The pointer in the margin's column, level with the page's lines (top to bottom of the words). */
