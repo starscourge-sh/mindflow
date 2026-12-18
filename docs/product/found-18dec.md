@@ -13,6 +13,9 @@ One row a problem. Fixed means on main with a check that fails without it; not f
 
 ## Not fixed
 
+- Dragging pages in a list broke: a page dropped on a sidebar folder does not show inside it; 7 of 15 steps fail (1 before). Being traced.
+- The drag grip often belongs to the wrong block: pointing at a picture or a line with a margin note, the grip lifts a table or list far away, or moves off as the pointer reaches it. Likely my grip patch reaching too far. Being traced.
+
 - Sending from quick capture with ⌘↵ after pasting a picture: nothing reaches the Inbox. Cause not proven; the next run's step 8 says what the box held.
 - A picture's caption with Vim on: typed letters do not go in (the other session's editor-walk, 1 of 156).
 - The margin room beside a line with a margin note: no grip shows there.
