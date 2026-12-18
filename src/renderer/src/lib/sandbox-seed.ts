@@ -84,6 +84,7 @@ import ignudoUrl from '@/assets/sandbox/ignudo.webp'
 import pridePageUrl from '@/assets/sandbox/title-page-pride.webp'
 import frankensteinPageUrl from '@/assets/sandbox/title-page-frankenstein.webp'
 import { clip } from '../../../main/clip'
+import { tagsOffName } from '../../../main/tags-off-name'
 import { call } from '@/lib/haligtree'
 import { recordingBytes } from '@/lib/sound'
 import { saveThree } from '@/components/haligtree/day-list'
@@ -178,7 +179,10 @@ export async function seedSandbox(read: Read): Promise<SeedCounts> {
     if (node.type === 'image' && node.attrs?.width) return { ...node, attrs: { ...node.attrs, align: 'center' } }
     return node.content ? { ...node, content: node.content.map(centred) } : node
   }
-  const doc = (markdown: string): JSONContent => centred(read(markdown.trim()) ?? paragraphs(markdown))
+  // Each example as a note is written now: a #tag in its name goes to its last line, as every new note's does
+  // (tags-off-name.ts). Written into the name, the Inbox's once-a-book sweep moved 65 of the 69 the first time the Inbox
+  // opened and said so, "Tags moved from 65 notes' names", as if the person had done it (start-fresh sheets, 18 Dec).
+  const doc = (markdown: string): JSONContent => { const made = centred(read(markdown.trim()) ?? paragraphs(markdown)); return (tagsOffName(made) as JSONContent | null) ?? made }
   let captures = 0
   let gems = 0
   let tasks = 0

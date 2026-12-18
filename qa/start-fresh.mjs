@@ -99,6 +99,11 @@ try {
     const inSight = n("select (select count(*) from captures where status not in ('discarded', 'promoted') and archived_at is null) + (select count(*) from nuggets where binned_at is null and archived_at is null and tier in ('nugget', 'article', 'question'))")
     await check('the reader card’s stamp counts only the notes still in sight', said === inSight && after !== stampBefore, `before "${stampBefore}", after "${after}", in sight ${inSight}`)
   }
+  // The example book's notes carry their #tags on their last line, as every note made now does: written into their
+  // names, the Inbox's once-a-book sweep moved 65 the first time it opened and said "Tags moved from 65 notes' names",
+  // a notice a first-timer reads as something they did (18 Dec). Asked as the Inbox asks it.
+  const moved = await h.evaluate(() => window.api.captures.tagsMoved()).catch((error) => ({ error: String(error) }))
+  await check('the Inbox has no "Tags moved" notice: no example note held a #tag in its name', moved === null, JSON.stringify(moved))
   await check('the Inbox kept as it was', n("select count(*) from captures where status = 'open' and folder_id is null and archived_at is null") === before.inbox)
   await check('Review has no decks and nothing due', (await v('decks:list')).length === 0 && (await v('review:queue')).length === 0)
   // ⌘K forgets what was opened before too (the owner, 3 Dec): before typing it leads with nothing from the old book.
