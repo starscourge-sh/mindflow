@@ -1688,8 +1688,32 @@ try {
         await frame()
         await h.mouse.click(at.x, at.y); await wait(120)
         await h.keyboard.press(where === 'end' ? 'Meta+ArrowRight' : 'Meta+ArrowLeft')
+        // QA_DEBUG: the page's blocks and notes, where the caret is, and every change the keys made, step by step.
+        const keyDebug = (label) => DEBUG ? h.evaluate(([ED, label]) => {
+          const ed = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())
+          const { state } = ed.editor.view
+          const words = (node) => node.textContent.replace(/\s+/g, ' ').slice(0, 18)
+          const outline = []
+          state.doc.forEach((node, off) => {
+            outline.push(`${off} ${node.type.name}${node.attrs.margin ? ` [${node.attrs.margin.slice(0, 12)}]` : ''} “${words(node)}”`)
+            if (/List$/.test(node.type.name)) node.forEach((item, at) => outline.push(`  ${off + 1 + at} ${item.type.name}${item.attrs.margin ? ` [${item.attrs.margin.slice(0, 12)}]` : ''} “${words(item)}” (${item.childCount} in it)`))
+          })
+          const $f = state.selection.$from
+          const path = Array.from({ length: $f.depth + 1 }, (_, d) => $f.node(d).type.name).join(' > ')
+          if (label === 'before') {
+            window.__qaKeySteps = []
+            const brief = (tr, by) => ({ by, steps: tr.steps.map((one) => { const j = one.toJSON(); if (j.slice) j.slice = JSON.stringify(j.slice).slice(0, 160); return j }), metas: Object.keys(tr.meta ?? {}).slice(0, 6) })
+            const watch = ({ transaction, appendedTransactions }) => window.__qaKeySteps.push(brief(transaction, 'key'), ...(appendedTransactions ?? []).map((one) => brief(one, 'appended')))
+            ed.editor.off('transaction', window.__qaKeyWatch); window.__qaKeyWatch = watch; ed.editor.on('transaction', watch)
+          }
+          const steps = label === 'before' ? [] : (window.__qaKeySteps ?? [])
+          if (label !== 'before') ed.editor.off('transaction', window.__qaKeyWatch)
+          return { sel: `${state.selection.constructor.name} ${state.selection.from}-${state.selection.to} in ${path} at ${$f.parentOffset}`, outline, steps }
+        }, [ED, label]).then((one) => { console.log(`DEBUG key ${label}: ${one.sel}`); for (const line of one.outline) console.log(`DEBUG   ${line}`); for (const st of one.steps) console.log(`DEBUG   tr ${JSON.stringify(st)}`) }) : null
+        await keyDebug('before')
         for (const key of keys) { await h.keyboard.press(key); await wait(120) }
         await wait(350)
+        await keyDebug(`after ${keys.join(' ')}`)
       } catch (error) { p.push(`could not do it: ${error.message.split('\n')[0]}`) }
       await park()
       const after = await survey()
