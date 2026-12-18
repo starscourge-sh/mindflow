@@ -7305,7 +7305,11 @@ app.whenReady().then(() => {
       await drawer.loadFile(page)
       // Its fonts and pictures in, and two frames painted, before it is taken: a face still loading drew in the fallback.
       await drawer.webContents.executeJavaScript('Promise.all([...document.images].map((one) => one.complete ? 0 : new Promise((done) => (one.onload = one.onerror = done)))).then(() => document.fonts.ready).then(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(0)))))')
-      const image = await drawer.webContents.capturePage()
+      // Taken at the size asked: the hidden window also draws at the screen's own scale, so on a Retina screen a page
+      // asked at twice its size came out at four times (a digest page saved 4,488px wide, not 2,244; digests walk, 18 Dec).
+      const taken = await drawer.webContents.capturePage()
+      const [w, h] = [Math.ceil(width as number), Math.ceil(height as number)]
+      const image = taken.isEmpty() || taken.getSize().width === w ? taken : taken.resize({ width: w, height: h, quality: 'best' })
       return image.isEmpty() ? null : new Uint8Array(image.toPNG())
     } finally {
       drawer.destroy()

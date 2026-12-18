@@ -1532,11 +1532,8 @@
     }
   }
 
-  // One grip per axis, moved to the row or column the pointer is on: it glides there, as the block's grip does,
-  // never snapping a column away in one frame. A grip first shown is a new element, so it appears in place.
-  .tiptap-table-grip {
-    transition: background-color 120ms var(--mf-ease), top 180ms var(--mf-ease), left 180ms var(--mf-ease), width 180ms var(--mf-ease), height 180ms var(--mf-ease);
-  }
+  // One grip per axis, moved to the row or column the pointer is on: it glides there, played by table-controls.tsx
+  // (gripWas), as the block's grip does.
 
 }
 
@@ -2294,8 +2291,8 @@ html[data-motion="off"] :is(.prosemirror-dropcursor-block, .prosemirror-dropcurs
   animation: none;
 }
 
-// Motion off: the grips stand at their block, row or column at once.
-html[data-motion="off"] :is(.tiptap-drag-handle.is-shown, .tiptap-table-grip) {
+// Motion off: the grip stands at its block at once (a table's grips: table-controls.tsx, still()).
+html[data-motion="off"] .tiptap-drag-handle.is-shown {
   transition: none !important;
 }
 

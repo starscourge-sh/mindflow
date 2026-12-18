@@ -38,6 +38,7 @@
 // (qa/pasteboard.mjs), and the note is opened again by the main window's own "open this note" message (home:open).
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
+import { reachGrip } from './grip-lib.mjs'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { paste } from './pasteboard.mjs'
 process.env.QA_ARGS ??= '--sandbox'
@@ -423,7 +424,7 @@ const CARRIED = ['heading', 'line', 'margin', 'bullet', 'nested', 'numbered', 't
 const asPlace = (key) => { const { column, ...spec } = K[key].spec; return spec }
 const HOSTS = {
   toggle: { type: 'details', spec: { words: 'Toggle words' }, line: { words: 'Inside toggle words' }, sel: '[data-type="details"]', name: 'the toggle' },
-  callout: { type: 'callout', spec: { words: 'Callout words' }, line: { words: 'Callout words' }, sel: '[data-callout]', name: 'the callout' },
+  callout: { type: 'callout', spec: { words: 'Callout words' }, line: { words: 'Callout words' }, sel: '.tiptap-callout', name: 'the callout' },
   quote: { type: 'blockquote', spec: { words: 'Quote words' }, line: { words: 'Quote words' }, sel: 'blockquote', name: 'the quote' },
   column: { type: 'column', spec: { words: 'Left column words', column: true }, line: { words: 'Left column words' }, where: 'below', name: 'the left column' },
 }
@@ -434,18 +435,25 @@ const HOSTS = {
  */
 async function hostBox(key) {
   const host = HOSTS[key]
-  const b = await locate(host.line, true) ?? await locate(host.spec, true)
-  if (!b) return null
-  return h.evaluate(([x, y, sel]) => {
-    const el = document.elementFromPoint(x, y)?.closest(sel)
-    if (!el) return null
-    const r = el.getBoundingClientRect()
-    const toggle = el.matches('[data-type="details"]')
-    const open = !toggle || el.classList.contains('is-open')
-    const first = toggle ? el.querySelector(open ? '[data-type="detailsContent"] > *' : 'summary') : el.firstElementChild
-    const inner = first?.getBoundingClientRect().left ?? r.left + 24
-    return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, inner, open, edTop: el.closest('.ProseMirror').getBoundingClientRect().top }
-  }, [b.words.x, b.words.y, host.sel])
+  // Found from its inner line's words, else its own: a closed toggle hides its inner line, whose place then names no
+  // part of the toggle (drag-into's "the title of the toggle, closed" found no place, 18 Dec).
+  for (const spec of [host.line, host.spec]) {
+    const b = await locate(spec, true)
+    if (!b) continue
+    const box = await h.evaluate(([x, y, sel]) => {
+      const el = document.elementFromPoint(x, y)?.closest(sel)
+      if (!el) return null
+      const r = el.getBoundingClientRect()
+      const toggle = el.matches('[data-type="details"]')
+      const open = !toggle || el.classList.contains('is-open')
+      // A callout is drawn by its own view (components/callout/callout-view.tsx): its words start at its body, past its icon.
+      const first = toggle ? el.querySelector(open ? '[data-type="detailsContent"] > *' : 'summary') : el.querySelector(':scope > .tiptap-callout-body') ?? el.firstElementChild
+      const inner = first?.getBoundingClientRect().left ?? r.left + 24
+      return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, inner, open, edTop: el.closest('.ProseMirror').getBoundingClientRect().top }
+    }, [b.words.x, b.words.y, host.sel])
+    if (box) return box
+  }
+  return null
 }
 
 /**
@@ -548,12 +556,9 @@ async function carry(part, kind, goal, { via = null, keep = false, extra = '' } 
     } else {
       const point = from.words
       await h.mouse.move(point.x + 20, point.y, { steps: 3 })
-      const band = { top: from.own.top - 10, bottom: Math.min(from.own.bottom, from.own.top + 60) + 10 }
-      const ready = await h.waitForFunction((band) => { const g = document.querySelector('[data-open] .tiptap-drag-handle-grip')?.getBoundingClientRect(); const y = g && (g.top + g.bottom) / 2; return !!g?.height && y >= band.top - 2 && y <= band.bottom + 30 }, band, { timeout: 3000 }).then(() => true, () => false)
-      if (!ready) throw new Error('no grip showed beside it')
-      const g = await h.locator('[data-open] .tiptap-drag-handle-grip').boundingBox()
-      gx = g.x + g.width / 2; gy = g.y + g.height / 2
-      await h.mouse.move(gx, gy, { steps: 3 })
+      // Where it settles beside its block, never mid-glide (qa/grip-lib.mjs says why).
+      const g = await reachGrip(h, { top: from.own.top - 12, bottom: Math.min(from.own.bottom, from.own.top + 60) + 40 })
+      gx = g.x; gy = g.y
     }
     await wait(80)
     await h.mouse.down()

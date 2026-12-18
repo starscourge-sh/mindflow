@@ -34,6 +34,7 @@
 import { readFileSync } from 'node:fs'
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
+import { reachGrip } from './grip-lib.mjs'
 import { paste } from './pasteboard.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
@@ -182,7 +183,12 @@ async function openByName(note) {
   await h.keyboard.press('Meta+k'); await wait(450)
   const ready = await h.evaluate(() => { const sheet = document.querySelector('div[aria-label="Search"]'); return !!sheet && sheet.checkVisibility() && !!document.activeElement && sheet.contains(document.activeElement) && document.activeElement.matches('input, textarea') }).catch(() => false)
   // Never typed unless ⌘K's own field has the keys: with Vim on, the title's letters typed into a note are commands.
-  if (!ready) throw new Error('⌘K did not open its search with the keys in its field')
+  // A note just opened from ⌘K keeps the keys, its caret where the app put it (often on a link at its start): ⌘K there
+  // is search again, never that link's box, which the person never pointed at (link-tidy.ts `chosen`).
+  if (!ready) {
+    const instead = await h.evaluate(() => { const box = document.querySelector('[data-link-editor]'); return box?.checkVisibility() ? `a link's box opened instead (“${box.querySelector('input')?.value.slice(0, 50) ?? ''}”)` : `the keys are in ${document.activeElement?.tagName.toLowerCase() ?? 'nothing'}${document.activeElement?.closest('.ProseMirror') ? ', the note' : ''}` }).catch(() => '')
+    throw new Error(`⌘K did not open its search with the keys in its field: ${instead}`)
+  }
   await type(note.title.replace(/\s+/g, ' ').slice(0, 48), 8); await wait(900)
   const row = h.locator(`div[aria-label="Search"] [data-drag-open$=":${note.id}"]`).first()
   let how = 'listed'
@@ -360,7 +366,17 @@ async function scrollThrough(label) {
     const next = await wheel(dy)
     if (!next) { problems.push(`the editor went away at step ${i + 1}`); break }
     still = next.top === at.top ? still + 1 : 0
-    if (still >= 2) { problems.push(`the wheel stopped moving the note at ${next.top} of ${next.height - next.client} px`); break }
+    if (still >= 2) {
+      // What the wheel was turned over, and whether it scrolls itself: the cause, not only the place.
+      const under = await h.evaluate(({ x, y }) => {
+        const el = document.elementFromPoint(x, y)
+        let box = el
+        while (box && box !== document.body && !(/(auto|scroll)/.test(getComputedStyle(box).overflowY) && box.scrollHeight > box.clientHeight + 1)) box = box.parentElement
+        const name = (one) => one ? `${one.tagName.toLowerCase()}${one.className && typeof one.className === 'string' ? '.' + one.className.trim().split(/\s+/).slice(0, 2).join('.') : ''}` : 'nothing'
+        return `over ${name(el)}, its scroller ${name(box)} at ${box ? Math.round(box.scrollTop) : '?'} of ${box ? box.scrollHeight - box.clientHeight : '?'}`
+      }, { x: next.x, y: next.y }).catch(() => '')
+      problems.push(`the wheel stopped moving the note at ${next.top} of ${next.height - next.client} px (${under})`); await shot(`${label}-wheel-stopped`); break
+    }
     at = next
   }
   return problems
@@ -750,14 +766,12 @@ async function carry(spec, to) {
   const point = { x: at.x + 20, y: at.y }
   await h.mouse.move(point.x, point.y, { steps: 3 })
   const band = { top: (at.line?.top ?? at.top) - 10, bottom: (at.line?.bottom ?? at.bottom) + 10 }
-  const ready = await h.waitForFunction((band) => { const g = document.querySelector('[data-open] .tiptap-drag-handle-grip')?.getBoundingClientRect(); const y = g && (g.top + g.bottom) / 2; return !!g?.height && y >= band.top - 30 && y <= band.bottom + 30 }, band, { timeout: 3000 }).then(() => true, () => false)
-  if (!ready) throw new Error('no grip showed beside the line')
-  const g = await h.locator('[data-open] .tiptap-drag-handle-grip').boundingBox()
-  await h.mouse.move(g.x + g.width / 2, g.y + g.height / 2, { steps: 3 }); await wait(80)
+  // Where it settles beside its block, never mid-glide (qa/grip-lib.mjs says why).
+  const { x: sx, y: sy } = await reachGrip(h, { top: band.top - 30, bottom: band.bottom + 30 })
+  await wait(80)
   await h.mouse.down()
   const target = await to()
   let sign = false
-  const sx = g.x + g.width / 2, sy = g.y + g.height / 2
   for (let i = 1; i <= 12; i++) {
     await h.mouse.move(sx + ((target.x - sx) * i) / 12, sy + ((target.y - sy) * i) / 12, { steps: 2 }); await wait(30)
     if (i >= 9 && !sign) sign = await h.evaluate(() => [...document.querySelectorAll('.prosemirror-dropcursor-block, .prosemirror-dropcursor-inline, [data-drop-line], [data-drop-room], .mf-column-drop, .mf-drop-beside')].some((one) => { const r = one.getBoundingClientRect(); return ((r.width > 1 || r.height > 1) && one.checkVisibility({ opacityProperty: true })) || one.classList.contains('mf-drop-beside') }))

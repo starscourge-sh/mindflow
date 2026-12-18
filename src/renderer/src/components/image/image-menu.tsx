@@ -81,7 +81,7 @@ function paneOf(editor: Editor | null): "clippingAncestors" | Element[] {
 /**
  * Never over words: with a line close over the picture, the bar laid 14px above it covered that line's words ("A photo
  * of the bust, cut out.", the lead's frames, 17 Dec). Then it goes as clear beneath the picture, else just inside its
- * top edge where the picture is larger than the bar all round, each only inside the pane; with no such place it
+ * top edge on a tall picture, else above the lines it would cover, each only inside the pane; with no such place it
  * stays above.
  */
 function clearOfWords(el: HTMLElement, dom: HTMLElement, editor: Editor): void {
@@ -93,8 +93,14 @@ function clearOfWords(el: HTMLElement, dom: HTMLElement, editor: Editor): void {
   const pane = paneOf(editor)
   const inside = pane === "clippingAncestors" ? new DOMRect(0, 0, window.innerWidth, window.innerHeight) : pane[0].getBoundingClientRect()
   const fits = (top: number): boolean => top >= inside.top + 12 && top + bar.height <= inside.bottom - 12 && !overWords(root, new DOMRect(bar.left, top, bar.width, bar.height))
-  const big = pic.width >= bar.width + 24 && pic.height >= bar.height * 3
-  const top = [pic.bottom + 14, ...(big ? [pic.top + 12] : [])].find(fits)
+  // Inside the picture's top only on a tall one: a narrow picture (a cut-out at the side) lets the bar hang past its
+  // edges, which fits() still keeps off the words beside it.
+  const tall = pic.height >= bar.height * 3
+  // Last, above the lines it would cover: a narrow tall picture near the pane's foot had no room under it and was too
+  // narrow to hold the bar, and the bar stayed over the line above, taking its clicks (editor-walk, 18 Dec).
+  const lines = [...root.querySelectorAll<HTMLElement>("p, h1, h2, h3, h4, h5, h6, figcaption")].map((el) => el.getBoundingClientRect()).filter((r) => r.bottom > bar.top && r.top < bar.bottom && r.right > bar.left && r.left < bar.right)
+  const clear = lines.length ? Math.min(...lines.map((r) => r.top)) - 8 - bar.height : undefined
+  const top = [pic.bottom + 14, ...(tall ? [pic.top + 12] : []), ...(clear !== undefined ? [clear] : [])].find(fits)
   if (top !== undefined) el.style.top = `${parseFloat(el.style.top || "0") + top - bar.top}px`
 }
 
@@ -233,7 +239,8 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
           el.style.top = top
           el.style.left = held.left
           held = { ...held, pic, top }
-          return
+          // Unless that now covers words (the picture grew as it loaded, or words came above it): then placed afresh.
+          if (!overWords(editor.view.dom, el.getBoundingClientRect())) return
         }
         clearOfWords(el, dom, editor)
         held = { pos, pic, top: el.style.top, left: el.style.left, above: el.getBoundingClientRect().bottom <= view + 1 }

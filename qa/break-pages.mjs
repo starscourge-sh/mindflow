@@ -1075,9 +1075,13 @@ async function partHome() {
     await feedList()
     const quote = h.locator('[data-feed-quote]').nth(1)
     if (!(await quote.count())) return ['no quote in the Feed']
-    await quote.scrollIntoViewIfNeeded(); await wait(400)
+    await quote.scrollIntoViewIfNeeded()
     const top = () => h.evaluate(() => { const page = document.querySelector('[data-page="feed"]'); let one = page?.querySelector('[data-feed]'); while (one && !(one.scrollHeight > one.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(one).overflowY))) one = one.parentElement; return Math.round(one?.scrollTop ?? -1) })
-    const t0 = await top()
+    // Where the Feed stands once its scroll has come to rest: read at a fixed 400 ms after the scroll, a glide or a row
+    // still settling could leave it short of where the page stood when the quote was pressed (18 Dec: back at 1,294px,
+    // read at 1,339px). At most 3 s.
+    let t0 = await top()
+    for (let i = 0, last = null; i < 30 && t0 !== last; i++) { last = t0; await wait(100); t0 = await top() }
     await quote.click({ position: { x: 40, y: 16 } }); await wait(1200)
     const left = !(await onPage('feed'))
     await h.keyboard.press('Meta+BracketLeft'); await waitFor(() => onPage('feed'), 5000); await wait(500)
@@ -1282,7 +1286,15 @@ async function partCapture() {
 
   await boxStep('6. ⌘W with words in the box: the box goes away, the app keeps running, and the words are there next time', async () => {
     const had = await boxText()
-    await box.keyboard.press('Meta+w'); await wait(800)
+    // ⌘W is the menu bar's File › Close (app-menu.ts), a key the Mac hands its menu; a key pressed by the probe never
+    // reaches a menu (it went to the page alone, and the box stayed: 18 Dec). So its row is pressed for the box's window,
+    // as the Mac does for the window in front.
+    await c.electron.evaluate(({ Menu, BrowserWindow }, url) => {
+      const win = BrowserWindow.getAllWindows().find((one) => one.webContents.getURL() === url)
+      const find = (items) => { for (const one of items) { if (one.accelerator === 'CommandOrControl+W') return one; const found = one.submenu && find(one.submenu.items); if (found) return found } return null }
+      find(Menu.getApplicationMenu()?.items ?? [])?.click(undefined, win)
+    }, box.url())
+    await waitFor(async () => !(await c.boxShown()).shown, 3000)
     const away = !(await c.boxShown()).shown
     const main = await h.evaluate(() => !!document.querySelector('[data-page]')).catch(() => false)
     await up()
@@ -1303,7 +1315,10 @@ async function partCapture() {
   })
 
   await boxStep('8. ⌘↵ sends it: kept in the Inbox with its words, and the box comes up fresh next time, no draft offered on Home', async () => {
-    await box.click(ED); await box.keyboard.press('Meta+Enter')
+    // The caret at the end of the words, as a person finishing a note leaves it: a click on the box's middle can land on
+    // the picture pasted in step 7 (its top edge stands at the box's middle in the step's picture), and the send was
+    // never seen (18 Dec).
+    await box.click(ED); await box.keyboard.press('Meta+ArrowDown'); await box.keyboard.press('Meta+Enter')
     const kept = await waitFor(() => h.evaluate(() => window.api.captures.list().then((all) => all.some((one) => JSON.stringify(one.body ?? '').includes('Break the box words') || String(one.label ?? '').includes('Break the box words')))), 8000)
     await wait(800)
     await up()

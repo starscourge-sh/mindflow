@@ -13,6 +13,7 @@
 //   (`pictureCarry`, at the foot of this file); QA_ONLY=walk: everything above. Left out, both.
 import { checks, paintedFrames, jumpsIn } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
+import { reachGrip } from './grip-lib.mjs'
 import { paste as pasteAs } from './pasteboard.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
@@ -238,9 +239,9 @@ try {
     const rowMenu = async (title) => {
       const two = await h.evaluate((q) => [...document.querySelectorAll(q)].slice(0, 2).map((one) => { const r = one.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom } }), q)
       await h.mouse.move(2, 2); await h.mouse.move((two[0].right + two[1].left) / 2, (two[0].top + two[0].bottom) / 2, { steps: 4 })
-      await h.waitForFunction(() => !!document.querySelector('[data-open] .tiptap-drag-handle-grip')?.getBoundingClientRect().height, null, { timeout: 5000 })
-      const g = await h.locator('[data-open] .tiptap-drag-handle-grip').boundingBox()
-      await h.mouse.click(g.x + g.width / 2, g.y + g.height / 2)
+      // The row's grip, where it settles beside the row, never mid-glide (qa/grip-lib.mjs says why).
+      const g = await reachGrip(h, { top: two[0].top - 30, bottom: two[0].bottom + 30 }, { timeout: 5000 })
+      await h.mouse.click(g.x, g.y)
       await h.locator('.tiptap-block-menu[data-state="open"]').first().waitFor({ timeout: 4000 }); await wait(200)
       await h.locator('.tiptap-block-menu[data-state="open"] button', { has: h.locator('.tiptap-slash-menu-title', { hasText: new RegExp(`^${title}$`) }) }).first().click(); await wait(400)
     }
@@ -412,9 +413,9 @@ try {
   const openGrip = async (words) => {
     const at = await h.evaluate(([sel, words]) => { const one = [...document.querySelector(sel).children].find((el) => el.textContent.includes(words)); const r = one.getBoundingClientRect(); return { x: r.left + 24, y: r.top + Math.min(r.height / 2, 12) } }, [sel, words])
     await h.mouse.move(at.x, at.y)
-    await h.waitForFunction((y) => { const g = document.querySelector('[data-open] .tiptap-drag-handle-grip')?.getBoundingClientRect(); return !!g?.height && Math.abs((g.top + g.bottom) / 2 - y) < 30 }, at.y, { timeout: 5000 })
-    const g = await h.locator('[data-open] .tiptap-drag-handle-grip').boundingBox()
-    await h.mouse.click(g.x + g.width / 2, g.y + g.height / 2)
+    // Where it settles beside its block, never mid-glide (qa/grip-lib.mjs says why).
+    const g = await reachGrip(h, { top: at.y - 30, bottom: at.y + 30 }, { timeout: 5000 })
+    await h.mouse.click(g.x, g.y)
     await h.locator('.tiptap-block-menu[data-state="open"]').first().waitFor({ timeout: 4000 }); await wait(200)
     return h.evaluate(() => {
       const menu = document.querySelector('.tiptap-block-menu[data-state="open"]')
@@ -812,12 +813,21 @@ try {
   await shot('picture-to-bin')
   await h.locator('[data-sonner-toast] button, [data-toast] button', { hasText: /^Undo/ }).first().click().catch(() => {}); await wait(1200)
   const undone = { back: (await srcOf()) === bustSrc, binned: await inBin(bustSrc) }
+  // The picture back and picked, its bar stands over none of the note's words: narrower than the bar, with no room
+  // under it, the bar stayed over "A photo of the bust" and took the clicks meant for the note's lines (18 Dec).
+  const barOver = await h.evaluate((sel) => {
+    const one = [...document.querySelectorAll('.tiptap-toolbar[data-variant="floating"]')].find((el) => el.checkVisibility() && el.querySelector('[aria-label="Size"]'))
+    if (!one) return []
+    const b = one.getBoundingClientRect()
+    return [...document.querySelectorAll(`${sel} p`)].filter((p) => p.textContent.trim() && [...(() => { const r = document.createRange(); r.selectNodeContents(p); return r.getClientRects() })()].some((r) => r.bottom > b.top + 1 && r.top < b.bottom - 1 && r.right > b.left + 1 && r.left < b.right - 1)).map((p) => p.textContent.slice(0, 30))
+  }, sel)
+  check('the picture put back with Undo: its bar covers none of the note\'s words', barOver.length === 0, JSON.stringify(barOver))
   check('everyday: “Remove from note” on a picture no other note has puts its file in the Bin and says so; the notice\'s Undo puts the picture back and its file out of the Bin',
     !!bustSrc && alone.left && alone.binned && /moved to the Bin/.test(alone.said) && undone.back && !undone.binned, JSON.stringify({ bustSrc, alone, undone }))
   // Every way out is the same way out: the whole note picked and deleted takes the photo with it, and its file goes to the
   // Bin as “Remove from note” sends it, said, with one Undo. Vim's dd and a deleted selection left it in Files, as only
   // the menus and ⌫ on the picture itself asked (oversight, 18 Dec).
-  await h.locator(`${sel} p`).first().click(); await h.keyboard.press('Meta+a'); await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace'); await wait(1500)
+  await h.locator(`${sel} p`).last().click(); await h.keyboard.press('Meta+a'); await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace'); await wait(1500)
   const swept = { said: await said(), left: (await srcOf()) === null, binned: await inBin(bustSrc) }
   await h.locator('[data-toast] button', { hasText: /^Undo/ }).first().click().catch(() => {}); await wait(1200)
   const sweptBack = { back: (await srcOf()) === bustSrc, binned: await inBin(bustSrc) }

@@ -6,7 +6,7 @@ import { useEditorState, type Editor } from '@tiptap/react'
 
 import { grow, moveColumn, moveRow } from '@/lib/table'
 import { useEditorDom } from '@/lib/editor-dom'
-import { still } from '@/lib/motion'
+import { EASING, still } from '@/lib/motion'
 import { chime } from '@/lib/sound'
 import { slotTicker } from '@/lib/proximity'
 import { DropLine } from '@/components/haligtree/carry'
@@ -474,6 +474,32 @@ export function TableControls({ editor }: { editor: Editor | null }): React.JSX.
   const from = useRef(0)
   const added = useRef(0)
 
+  // Each grip glides from the row or column it stood by to the one the pointer has come to, as the block's grip does,
+  // never snapping a column away in one frame. A CSS transition on its place never ran (the round of 18 Dec read a
+  // 203px column move and a 42px row move in one frame on every change), so the move is played here, after React has
+  // placed it: its middle, where the pill is drawn, from where it was seen (mid-glide included) to where it now stands.
+  // A grip first shown appears in place; with Motion off it stands there at once.
+  const overlay = useRef<HTMLDivElement>(null)
+  const gripWas = useRef<Record<'row' | 'column', { x: number; y: number } | null>>({ row: null, column: null })
+  useLayoutEffect(() => {
+    for (const axis of ['row', 'column'] as const) {
+      const el = overlay.current?.querySelector<HTMLElement>(`.tiptap-table-grip.is-${axis}`)
+      const was = gripWas.current[axis]
+      if (!el) {
+        gripWas.current[axis] = null
+        continue
+      }
+      const now = { x: el.offsetLeft + el.offsetWidth / 2, y: el.offsetTop + el.offsetHeight / 2 }
+      gripWas.current[axis] = now
+      if (!was || (Math.abs(was.x - now.x) < 0.5 && Math.abs(was.y - now.y) < 0.5)) continue
+      // Where a glide still under way has it now, so the next one starts there rather than jumping to its end.
+      const [dx = 0, dy = 0] = getComputedStyle(el).translate.split(' ').map((v) => parseFloat(v) || 0)
+      el.getAnimations().forEach((a) => a instanceof CSSTransition || a.cancel())
+      if (still()) continue
+      el.animate([{ translate: `${was.x + dx - now.x}px ${was.y + dy - now.y}px` }, { translate: '0 0' }], { duration: 180, easing: EASING })
+    }
+  })
+
   // The overlay has to live in the same box its coordinates were measured
   // against, or it drifts as soon as the document scrolls. That box is the
   // editor's own container - positioned, and inside the scroller rather than
@@ -630,7 +656,7 @@ export function TableControls({ editor }: { editor: Editor | null }): React.JSX.
       : { left: base, width: size, top: geometry.top, height: geometry.height }
 
   return createPortal(
-    <div className="tiptap-table-controls" data-carrying={drag?.lifted || undefined} data-leaving={(leaving && !drag && !settle) || undefined}>
+    <div ref={overlay} className="tiptap-table-controls" data-carrying={drag?.lifted || undefined} data-leaving={(leaving && !drag && !settle) || undefined}>
       {/* The place it was taken from, faded while it is in the air. */}
       {drag?.lifted && <div className="tiptap-table-vacated" style={span(drag.axis, drag.base, drag.size)} />}
       {/* Where it lands: the line every carry draws (carry.tsx), its dot at its start, upright between columns. */}

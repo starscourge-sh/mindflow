@@ -143,18 +143,33 @@ try {
       const box = chev?.getBoundingClientRect()
       return tile && box ? { gap: Math.round(tile.left - box.right), shown: Number(getComputedStyle(chev.parentElement).opacity) > 0.9 && Number(getComputedStyle(chev).opacity) > 0.9 } : null
     }, one.id)
-    const history = await at('History')
-    if (history) await fold(history.id).click()
-    await wait(600)
-    const renaissance = await at('Renaissance')
-    const outer = history && (await place(history))
-    const inner = renaissance && (await place(renaissance))
-    if (shots) await h.screenshot({ path: `${shots}/folders-nested-fold.png` })
-    // The sample book's History and Renaissance: the owner's book (+owner) has neither, so there it is not asked.
-    if (!process.env.OWNER_SETUP) check('a folder inside a folder (Renaissance in History) has its fold left of its drawing, on show, as History does',
-      !!outer && !!inner && inner.gap >= 0 && inner.gap <= 2 && Math.abs(inner.gap - outer.gap) <= 1 && inner.shown, JSON.stringify({ outer, inner }))
-    if (history) await fold(history.id).click()
-    await wait(400)
+    // The sandbox's History holds Renaissance; another book (the owner's, +owner) has its own names, so there the first
+    // folder whose fold shows a folder inside it is the pair (it found neither name there and read nothing: 18 Dec).
+    const ids = () => h.evaluate(() => [...document.querySelectorAll('[data-page="articles"] [data-folder-rows] [data-folder-open]')].map((one) => one.getAttribute('data-folder-open')))
+    let parent = await at('History'), child = null
+    if (parent) {
+      await fold(parent.id).click(); await wait(600)
+      child = await at('Renaissance')
+    } else {
+      const folds = await h.evaluate(() => [...document.querySelectorAll('[data-page="articles"] [data-folder-page-fold]')].map((one) => one.getAttribute('data-folder-page-fold')))
+      for (const id of folds.slice(0, 8)) {
+        const before = await ids()
+        await fold(id).click(); await wait(600)
+        const added = (await ids()).filter((one) => !before.includes(one))
+        if (added.length) { parent = { id }; child = { id: added[0] }; break }
+        await fold(id).click(); await wait(300)
+      }
+    }
+    if (!parent || !child) console.log('NOTE  no folder inside a folder in this book: the nested fold is not read here')
+    else {
+      const outer = await place(parent)
+      const inner = await place(child)
+      if (shots) await h.screenshot({ path: `${shots}/folders-nested-fold.png` })
+      check('a folder inside a folder (Renaissance in History) has its fold left of its drawing, on show, as History does',
+        !!outer && !!inner && inner.gap >= 0 && inner.gap <= 2 && Math.abs(inner.gap - outer.gap) <= 1 && inner.shown, JSON.stringify({ outer, inner }))
+      await fold(parent.id).click()
+      await wait(400)
+    }
   }
   await h.keyboard.press('Meta+b')
   check('the sidebar back, the page lets go of them again', await until(async () => (await thesisRow.count()) === 0))
@@ -645,11 +660,21 @@ try {
       const panes = [...document.querySelectorAll('[data-split-area] [data-pane]')]
       const keptKey = panes[panes.length - 1]?.getAttribute('data-pane')
       const tabLeft = () => document.querySelector(`[data-split-area] [data-pane="${keptKey}"] [data-tab-close]`)?.closest('[data-tab]')?.getBoundingClientRect().left ?? document.querySelector(`[data-split-area] [data-pane="${keptKey}"] [data-tab-close]`)?.getBoundingClientRect().left ?? NaN
-      const seen = (window.__fill = { before: Math.round(tabLeft()), seen: [] })
-      let n = 0; const look = () => { seen.seen.push(Math.round(tabLeft())); if (++n < 90) requestAnimationFrame(look) }; requestAnimationFrame(look)
+      const seen = (window.__fill = { before: Math.round(tabLeft()), seen: [], done: false })
+      // Every frame until the tab has moved and then stood still for 12 frames, at most 600 frames: a count of 90 frames
+      // from before the clicks ran out under load before the ✕ was even pressed (18 Dec: 793 in every frame).
+      let n = 0, still = 0
+      const look = () => {
+        const x = Math.round(tabLeft()), last = seen.seen.at(-1)
+        seen.seen.push(x)
+        still = x !== seen.before && x === last ? still + 1 : 0
+        if (still >= 12 || ++n >= 600) seen.done = true
+        else requestAnimationFrame(look)
+      }
+      requestAnimationFrame(look)
     })
     for (let i = 0; i < firstTabs; i++) await h.locator('[data-split-area] [data-pane]').first().locator('[data-tab-close]').first().click({ force: true }).catch(() => {})
-    await wait(1500)
+    await until(() => h.evaluate(() => window.__fill.done))
     const raw = await h.evaluate(() => window.__fill)
     // Only the frames from the close on: the left pane gone, the right one's tab starts moving.
     const from = raw.seen.findIndex((x) => x !== raw.before)

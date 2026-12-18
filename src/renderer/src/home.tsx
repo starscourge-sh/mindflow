@@ -169,7 +169,7 @@ import { openDump } from '@/lib/sort-out'
 import { ReadSheet } from '@/components/haligtree/read-through'
 import { openCloseWeek } from '@/components/haligtree/close-week'
 import { FIT_CHOICES, FitsSheet, fitsHeard, openFits } from '@/components/haligtree/fits'
-import { menuShowing } from '@/lib/menu-keys'
+import { menuAway, menuShowing } from '@/lib/menu-keys'
 import { ArrowRight, ChevronRight, History } from '@/components/ui/icons'
 import { glideWay } from '@/lib/motion'
 import { SwipeBack, placesFrom } from '@/components/haligtree/swipe-back'
@@ -1964,7 +1964,7 @@ export function Home(): React.JSX.Element {
       // the page (Read, a question) keeps them.
       const held = document.querySelector(HELD)
       // The Calendar's side panel is a task picked there: ⌘K over it is about that task.
-      if (document.querySelector('[data-day-side]') && event.metaKey && !event.altKey && !event.shiftKey && event.key === 'k') return (event.preventDefault(), calendarAside(), setSearching('all'))
+      if (document.querySelector('[data-day-side]') && event.metaKey && !event.altKey && !event.shiftKey && event.key === 'k') return (event.preventDefault(), menuAway(), calendarAside(), setSearching('all'))
       if (held) return
       // Split view. ⌥⌘\ opens the page in front again beside it; ⌘\ a new pane to its right, to open anything in.
       if (event.metaKey && !event.ctrlKey && !event.shiftKey && event.code === 'Backslash') {
@@ -2009,6 +2009,7 @@ export function Home(): React.JSX.Element {
       // ⇧⌘P is picked blocks' "Move to…" (extensions/picked-blocks.ts), never the notes' search.
       if (event.metaKey && (event.key === 'k' || (event.key === 'p' && !event.shiftKey)) && !(event.key === 'k' && kMeansLink())) {
         event.preventDefault()
+        menuAway()
         return setSearching(event.key === 'k' ? 'all' : 'notes')
       }
       // ⌘N, as in Notion and Linear: what "New" makes, a blank page or a capture in the box. Never ⌃⌘N, a list's "New

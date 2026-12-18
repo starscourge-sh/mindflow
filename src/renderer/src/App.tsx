@@ -143,7 +143,7 @@ import { DefineGhost, defineable, fixIn, useDefinition } from '@/components/hali
 import { notes } from './lib/notes'
 import { sources } from './lib/sources'
 import { useFitBox } from './lib/fit-box'
-import { caretTakesEscape, menuShowing, layerOpen, menuOpen } from '@/lib/menu-keys'
+import { caretTakesEscape, menuAway, menuShowing, layerOpen, menuOpen } from '@/lib/menu-keys'
 import { clip, quoted } from '../../main/clip'
 import { siteSaid } from '../../main/site-hosts'
 import { soundTitle } from './components/haligtree/sound-player'
@@ -1374,6 +1374,7 @@ export default function App(): React.JSX.Element {
       // In quick capture too, inside the card: any note found opens here, in the small window, without the big one (the
       // owner, 7 Dec: "i should be able to quickly reopen it, add to it and close, without having to move to the big
       // app"). The one-line pill grows into the box while it is out (pillOtherwise), so it is never a flat bar.
+      menuAway()
       setSearching(event.key === 'k' || 'notes')
     }
     window.addEventListener('keydown', onKey, true)

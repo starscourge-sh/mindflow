@@ -357,7 +357,23 @@ const record = ([ED, px, py, THINGS]) => new Promise((resolve) => {
   const wx = Math.min(Math.max(px, box.left + parseFloat(st.paddingLeft) + 2), box.right - parseFloat(st.paddingRight) - 2)
   const inside = leafRects.map((r, i) => (py >= r.top && py <= r.bottom ? i : -1)).filter((i) => i >= 0)
   let ptr = { gap: true, key: 'gap' }
-  if (inside.length) {
+  // A bar laid over the page (the note's head, the capture bar at its foot: sticky or fixed) covers the words under
+  // it: the pointer is on that bar, not on a line, so nothing is owed level with the hidden line (it read the grip 489px
+  // away from a link line under the capture bar, and a head chip's tip as flicker on a line under the head).
+  const covering = (() => {
+    const at = document.elementFromPoint(px, py)
+    let scroller = ed.parentElement
+    while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement
+    // Outside the note's scroller altogether (a head above it): the line is clipped away under it.
+    if (at && scroller && !scroller.contains(at)) return at
+    for (let e = at; e && e !== document.documentElement; e = e.parentElement) {
+      if (e === ed || e.contains(ed)) return null
+      if (/^(sticky|fixed)$/.test(getComputedStyle(e).position)) return e
+    }
+    return null
+  })()
+  if (covering) ptr = { gap: true, key: 'covered' }
+  else if (inside.length) {
     const i = inside.reduce((a, b) => { const ra = leafRects[a], rb = leafRects[b]; const da = Math.max(ra.left - wx, 0, wx - ra.right), db = Math.max(rb.left - wx, 0, wx - rb.right); return db < da || (db === da && rb.width * rb.height < ra.width * ra.height) ? b : a })
     const el = leaves[i]
     const lines = linesOf(el)
@@ -394,12 +410,16 @@ const record = ([ED, px, py, THINGS]) => new Promise((resolve) => {
   }
   requestAnimationFrame(() => requestAnimationFrame(() => {
     const early = grab()
+    // A move that starts a frame or two after the early read (the app placing it after a promise or a render) is still
+    // a glide if any frame while it settles shows it moving.
+    const moving = {}
     let frames = 0, lastSig = null
     const settle = () => {
       const late = grab()
+      for (const [name, v] of Object.entries(late)) if (v?.anim) moving[name] = true
       const sig = JSON.stringify(Object.values(late).map((v) => v && [Math.round(v.x), Math.round(v.y)]))
-      const moving = Object.values(late).some((v) => v?.anim)
-      if ((!moving && sig === lastSig) || frames++ > 24) {
+      const busy = Object.values(late).some((v) => v?.anim)
+      if ((!busy && sig === lastSig) || frames++ > 24) {
         // What stands on words: each thing that may not, against every line of words in the note and the line numbers.
         const words = []
         const roots = [ed, ...document.querySelectorAll('[data-open] .mf-lines')]
@@ -434,7 +454,7 @@ const record = ([ED, px, py, THINGS]) => new Promise((resolve) => {
             cursors.push({ name, part: (el.getAttribute('aria-label') ?? el.className.toString().split(' ')[0]).slice(0, 30), cursor: getComputedStyle(at).cursor, grab: !!t.grab })
           }
         }
-        return resolve({ early, late, ptr, over, cursors })
+        return resolve({ early, late, ptr, over, cursors, moving })
       }
       lastSig = sig
       requestAnimationFrame(settle)
@@ -487,7 +507,7 @@ function judge(S, p, r, prev, recent) {
     if (!a || !b) continue
     const d = near(a, b)
     const e = early[name]
-    const glided = !!e && (e.anim || (near(e, a) > 1 && near(e, b) > 1))
+    const glided = !!e && (e.anim || !!r.moving?.[name] || (near(e, a) > 1 && near(e, b) > 1))
     if (glided || d <= (a.owner === b.owner ? 40 : 4)) continue
     add('jump', a.owner === b.owner
       ? `the ${name} jumped ${Math.round(d)}px in one frame by “${b.by}”`

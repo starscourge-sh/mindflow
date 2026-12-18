@@ -27,6 +27,15 @@ const check = async (name, ok, detail = '') => told(name, ok, ok ? detail : `${d
 const shot = (name) => (process.env.QA_SHOTS ? h.screenshot({ path: join(process.env.QA_SHOTS, `start-fresh-${name}.png`) }) : Promise.resolve())
 try {
   await v('settings:set', { sounds: false, hintRate: 0 })
+  // An Inbox note kept in a folder, as a person files one (opened, ⌘K “Keep in folder…”, a folder picked): Start fresh puts it away
+  // with its folder, and the Calendar's week then shows it nowhere. The example book files none of its Inbox notes.
+  const filedBefore = n("select count(*) from captures where status != 'discarded' and folder_id is not null")
+  await c.go('inbox'); await wait(800)
+  await h.locator('[data-page="inbox"] [data-row][data-type="capture"]').first().click(); await wait(800)
+  await h.keyboard.press('Meta+k'); await wait(450); await h.keyboard.type('Keep in folder', { delay: 10 }); await wait(500); await h.keyboard.press('Enter')
+  await h.waitForSelector('[data-folder-picker] [data-folder-pick]', { timeout: 5000 }).catch(() => {})
+  await h.locator('[data-folder-picker] [data-folder-pick]').first().click().catch(() => {}); await wait(900)
+  await check('an Inbox note kept in a folder from ⌘K with it open (“Keep in folder…”, a folder picked)', n("select count(*) from captures where status != 'discarded' and folder_id is not null") === filedBefore + 1, await notice())
   // Test material to delete: a highlight and a ribbon in a PDF, a grade in Review's history.
   await v('pdf:highlight', 'haligtree://assets/' + 'a'.repeat(64) + '.pdf', { page: 1, quote: 'a test mark', start: 0, end: 11 })
   await v('ribbon:lay', 'haligtree://assets/' + 'a'.repeat(64) + '.pdf', { page: 3 })
