@@ -10,7 +10,8 @@
 //   windows()                     where the other ordinary windows on the screen are: [[x, y, width, height], ...], from the
 //                                 main screen's top left. Their places only, never a name or a picture: no permission asked.
 //   nonActivating(handle)         a panel that takes the keys and clicks without making Haligtree the front app.
-//   floatingPanel(handle)         a panel marked as one to window managers (AXFloatingWindow): never tiled, moved or resized.
+//   floatingPanel(handle, any?)   a panel marked to window managers as a system floating window: never tiled, moved,
+//                                 resized or focused by their keys.
 //   spell(text, start, length)    whether the word at that place in the text is misspelt, as the Mac judges it.
 //   learn(word, how)              the word learnt, unlearnt, or let by for this run.
 //   watchInUse(listen), mirrored()   a microphone or camera in use by another app, the screen mirrored: read, never opened.
@@ -296,20 +297,27 @@ static napi_value NonActivating(napi_env env, napi_callback_info info) {
   return out;
 }
 
-// Mac only: a panel (quick capture, the stickies, the cards) told to the Mac's accessibility as a floating panel
-// (AXFloatingWindow) rather than an ordinary window (AXStandardWindow). Window managers read that, not our own rules:
-// AeroSpace leaves a window with no buttons and no standard subrole alone as a popup (no workspace, never tiled, moved
-// or resized), and yabai and Amethyst manage only standard windows. One mark for every manager, instead of a patch per
-// manager. Only a non-activating panel (Electron's `type: 'panel'`) is marked. Answers the subrole the window now
-// reports, read back, so a probe can see it took; an empty string where nothing was changed.
+// Mac only: a panel (quick capture, the stickies, the cards, the notch) told to the Mac's accessibility as a system
+// floating window (AXSystemFloatingWindow), as the Mac's own floating things are, rather than an ordinary window
+// (AXStandardWindow) or a floating one (AXFloatingWindow). Window managers read that, not our own rules. AeroSpace
+// counts AXStandardWindow, AXDialog and AXFloatingWindow as windows; a window with no buttons it leaves alone as a popup
+// only while that window is not focused, and a window it has once counted it keeps until the window closes. So a sticky
+// written in, or the notch clicked, became one of its floating windows for good, and ⌥ h j k l (its `focus left`,
+// which reaches floating windows too) landed on the notch's “+” instead of the next real window (the owner, 18 Dec).
+// AXSystemFloatingWindow is never counted, focused or not; yabai and Amethyst manage standard windows only. One mark
+// for every manager, instead of a patch per manager. Only a non-activating panel (Electron's `type: 'panel'`) is
+// marked, unless the second argument is true (the focus pill, an ordinary window that lives on the desk). Answers the
+// subrole the window now reports, read back, so a probe can see it took; an empty string where nothing was changed.
 static napi_value FloatingPanel(napi_env env, napi_callback_info info) {
-  size_t argc = 1;
-  napi_value argv[1], out;
+  size_t argc = 2;
+  napi_value argv[2], out;
+  bool any = false;
   napi_create_string_utf8(env, "", NAPI_AUTO_LENGTH, &out);
   if (napi_get_cb_info(env, info, &argc, argv, NULL, NULL) != napi_ok || argc < 1) return out;
+  if (argc > 1) napi_get_value_bool(env, argv[1], &any);
   NSWindow *window = contentOf(env, argv[0]).window;
-  if (!window || !(window.styleMask & NSWindowStyleMaskNonactivatingPanel)) return out;
-  [window setAccessibilitySubrole:NSAccessibilityFloatingWindowSubrole];
+  if (!window || (!any && !(window.styleMask & NSWindowStyleMaskNonactivatingPanel))) return out;
+  [window setAccessibilitySubrole:NSAccessibilitySystemFloatingWindowSubrole];
   NSString *now = [window accessibilitySubrole] ?: @"";
   napi_create_string_utf8(env, now.UTF8String, NAPI_AUTO_LENGTH, &out);
   return out;

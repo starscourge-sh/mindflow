@@ -1255,6 +1255,9 @@ function showFocus(on: boolean): void {
   focusPill.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
   // A click on the wallpaper (the desktop shown) leaves it where it is (native/glass.mm, `stationary`).
   stationary(focusPill)
+  // Mac only: marked to window managers as the panels are (floatingPanel, below), though it is an ordinary window, so
+  // a click on its name field never makes it one of AeroSpace's windows that ⌥ h j k l lands on.
+  floating.set(focusPill.id, floatingPanel(focusPill, true))
   focusPill.once('ready-to-show', () => pillUp() && focusPill?.showInactive())
   guard(focusPill)
   carriedByHand(focusPill)
@@ -4314,10 +4317,10 @@ app.on('browser-window-created', (_, win) => {
 // windows are left as they are. What took, by window, for the probes (qa/box-stays-behind.mjs).
 const behind = new Map<number, boolean>()
 ;(globalThis as { haligtreeBehind?: Map<number, boolean> }).haligtreeBehind = behind
-// Mac only: and every panel is marked to the Mac as a floating panel before it is ever shown, which window managers
-// (AeroSpace, yabai, Amethyst) leave alone: never tiled, moved, resized or filed under a workspace, with no rule or
-// patch of ours per manager (glass.ts floatingPanel). The subrole each window reports, by window, for the probes
-// (qa/windows-walk.mjs).
+// Mac only: and every panel is marked to the Mac as a system floating window before it is ever shown, which window
+// managers (AeroSpace, yabai, Amethyst) leave alone: never tiled, moved, resized, filed under a workspace or reached by
+// AeroSpace's ⌥ h j k l, even once written in, with no rule or patch of ours per manager (glass.ts floatingPanel). The
+// subrole each window reports, by window, for the probes (qa/windows-walk.mjs).
 const floating = new Map<number, string>()
 ;(globalThis as { haligtreeFloating?: Map<number, string> }).haligtreeFloating = floating
 app.on('browser-window-created', (_, win) => {

@@ -77,22 +77,30 @@ try {
 
   await boxUp(); await box.waitForTimeout(900)
   // Out of every window manager's reach (the owner, 7 Dec: "hate that we have had to run multiple patch jobs just to get
-  // haligtree to work well with aerospace"): quick capture and the sticky are told to the Mac as floating panels, the
-  // mark AeroSpace, yabai and Amethyst leave alone, and Haligtree stays in the Dock while the box is up (it used to step
-  // out of it, AeroSpace's own rule, a patch for one manager). Mac only.
+  // haligtree to work well with aerospace"): quick capture, the sticky, the notch and the focus pill are told to the Mac
+  // as system floating windows, the mark AeroSpace, yabai and Amethyst leave alone even once written in, so ⌥ h j k l
+  // never lands on the notch's “+” (the owner, 18 Dec: "i hate that opt+<hjkl> is still ... focuses on" it; AeroSpace
+  // counted the old mark, AXFloatingWindow, as a window once it had been focused). The main window stays an ordinary
+  // one, and Haligtree stays in the Dock while the box is up (it used to step out of it, AeroSpace's own rule). Mac only.
   if (process.platform === 'darwin') {
     const reach = await electron.evaluate(({ BrowserWindow }, url) => {
       const marks = globalThis.haligtreeFloating ?? new Map()
       const of = (win) => (win ? marks.get(win.id) ?? null : null)
       const all = BrowserWindow.getAllWindows()
+      const view = (one) => new URL(one.webContents.getURL()).searchParams.get('view')
+      const pill = all.find((one) => view(one) === 'focus')
       return {
         box: of(all.find((one) => one.webContents.getURL() === url)),
-        sticky: of(all.find((one) => new URL(one.webContents.getURL()).searchParams.get('view') === 'sticky')),
+        sticky: of(all.find((one) => view(one) === 'sticky')),
+        // Made only once a focus session has been started: left out where it never was.
+        pill: pill ? of(pill) : 'AXSystemFloatingWindow',
+        main: of(all.find((one) => view(one) === 'home')),
         dock: globalThis.qaPolicy ?? null
       }
     }, box.url())
-    check('quick capture and the sticky are floating panels to the Mac, which window managers never tile, move or resize; Haligtree stays in the Dock while the box is up',
-      reach.box === 'AXFloatingWindow' && reach.sticky === 'AXFloatingWindow' && reach.dock === 'regular', JSON.stringify(reach))
+    const mark = 'AXSystemFloatingWindow'
+    check('quick capture, the sticky and the focus pill are system floating windows to the Mac, which window managers never tile, move, resize or reach by their keys; the main window is an ordinary one; Haligtree stays in the Dock while the box is up',
+      reach.box === mark && reach.sticky === mark && reach.pill === mark && reach.main === '' && reach.dock === 'regular', JSON.stringify(reach))
   }
   const tab = async (keys, id) => { await box.evaluate(() => document.activeElement?.blur?.()); await box.keyboard.press(keys); await box.waitForTimeout(900); return box.evaluate((id) => document.querySelector(`[data-box-tab="${id}"]`)?.textContent?.replace(/\s+/g, ' ').trim() ?? null, id) }
   const tasksTab = await tab('Control+2', 'today')
@@ -332,8 +340,12 @@ try {
       })
       check('…the notch left with its “+” focused and come back to: “New note” stays hidden', back.shown === 0 && !back.focused, JSON.stringify(back))
       // ⌥ h j k l in AeroSpace moving between windows: the notch never takes the keys while nothing in it is open.
-      const keys = await electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((one) => !one.isDestroyed() && one.webContents.getURL().includes('view=notch')).map((one) => one.isFocusable()))
-      check('…the notch, with no card open in it, cannot take the keys from the window you move to', keys.length > 0 && keys.every((one) => one === false), JSON.stringify(keys))
+      // And it is a system floating window to the Mac (Mac only), which AeroSpace never counts as a window, so its keys
+      // pass over the notch even after a goal's card open in it took the keys (the owner, 18 Dec, again).
+      const keys = await electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((one) => !one.isDestroyed() && one.webContents.getURL().includes('view=notch'))
+        .map((one) => ({ focusable: one.isFocusable(), mark: (globalThis.haligtreeFloating ?? new Map()).get(one.id) ?? null })))
+      check('…the notch, with no card open in it, cannot take the keys from the window you move to, and no window manager counts it as a window',
+        keys.length > 0 && keys.every((one) => one.focusable === false && (process.platform !== 'darwin' || one.mark === 'AXSystemFloatingWindow')), JSON.stringify(keys))
     }
     await ring('today:today').click({ button: 'right' }).catch(() => {}); await wait(1200)
     const pillItems = menu ? await menu.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim())) : []
