@@ -178,7 +178,7 @@ function LinkStack({ task, links, edit }: { task: Linked & Pick<Task, 'id'>; lin
             onClick={(event) => (stop(event), event.preventDefault(), follow(one.href, event, event.currentTarget))}
             onKeyDown={(event) => event.key === 'Enter' && (stop(event), event.preventDefault(), follow(one.href, event, event.currentTarget))}
             style={{ zIndex: shown.length - n }}
-            className={`relative grid size-6 shrink-0 cursor-pointer place-items-center rounded-full bg-muted ring-2 ring-background transition-transform duration-150 ease-out hover:z-10! hover:-translate-y-0.5 focus-visible:-translate-y-0.5 focus-visible:outline-none ${n ? '-ml-2' : ''}`}>
+            className={`relative grid size-6 shrink-0 cursor-pointer place-items-center rounded-full border-2 border-background bg-muted transition-transform duration-150 ease-out hover:z-10! hover:-translate-y-0.5 focus-visible:-translate-y-0.5 focus-visible:outline-none ${n ? '-ml-2' : ''}`}>
             {picture
               ? <img src={picture} alt="" draggable={false} className="size-full rounded-full object-cover" />
               : one.icon ? <img src={one.icon} alt="" draggable={false} className="size-3.5 rounded-sm object-contain" /> : <span aria-hidden className="text-[0.625rem] font-semibold text-muted-foreground uppercase">{siteName(one.href).replace(/^www\./, '').slice(0, 1)}</span>}
@@ -197,7 +197,7 @@ function LinkStack({ task, links, edit }: { task: Linked & Pick<Task, 'id'>; lin
       })}
       {more > 0 && (
         <Tip label={links.length > 7 ? `${links.slice(4, 7).map((one) => one.title).join(', ')} and ${links.length - 7} more` : links.slice(4).map((one) => one.title).join(', ')}>
-          <span data-task-links-more className="-ml-2 grid h-6 min-w-6 shrink-0 place-items-center rounded-full bg-muted pr-1 pl-2 text-[0.625rem] font-medium text-muted-foreground tabular-nums ring-2 ring-background">+{more}</span>
+          <span data-task-links-more className="-ml-2 grid h-6 min-w-6 shrink-0 place-items-center rounded-full bg-muted pr-1 pl-2 text-[0.625rem] font-medium text-muted-foreground tabular-nums border-2 border-background">+{more}</span>
         </Tip>
       )}
     </span>
