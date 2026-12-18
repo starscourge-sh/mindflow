@@ -511,7 +511,8 @@ export function WriterLine({ editor, day, spent, today }: { editor: Editor | nul
   )
 }
 
-/** What lays itself across the whole page: a dialog that says so, an open Radix dialog, the leaving screen. */
+/** What lays itself across the whole page: a dialog that says so, an open Radix dialog, the leaving screen. main.css
+ *  names the same three to keep them out of writing mode's fade: change one, change both. */
 const COVERS = '[role="dialog"][aria-modal="true"], [role="dialog"][data-state="open"], [data-going]'
 /** Whether something is laid across the page now, watched while `on`: read again at most once a frame after the page changes. */
 function useCovered(on: boolean): boolean {

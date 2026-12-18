@@ -1166,10 +1166,12 @@ try {
     const picked = await barShown()
     await h.keyboard.press('Shift+ArrowLeft'); await h.keyboard.press('Meta+k'); await wait(600)
     await h.keyboard.type("Week's page"); await wait(1500)
-    // ⌘K is there to use, not only in the page: seen, and its row for what was typed offered (writing mode is on by now).
+    // ⌘K is there to use, not only in the page: seen whole (writing mode's fade once took it to nothing in 900 ms, 18 Dec,
+    // main.css data-day-writing), and holding what was typed. Writing mode is on by now: it is the case that faded it.
+    // (Its "Go to Week's page" row is offered before a key is typed, so the row alone proves nothing.)
     const kSeen = () => h.evaluate(() => [...document.querySelectorAll('div[aria-label="Search"]')].filter((one) => one.checkVisibility({ opacityProperty: true, visibilityProperty: true })).length)
-    const overK = { picked, search: await kSeen(), row: await h.locator('div[aria-label="Search"] button', { hasText: "Week's page" }).first().isVisible().catch(() => false), writing: await h.evaluate(() => document.documentElement.hasAttribute('data-writer-shown')), bar: await barShown() }
-    check('Journal › Day: words picked, then ⌘K: the words\' bar goes as ⌘K opens, never left over its preview', overK.picked && overK.search > 0 && overK.row && !overK.bar, JSON.stringify(overK))
+    const overK = { picked, search: await kSeen(), typed: await h.evaluate(() => document.querySelector('div[aria-label="Search"] input')?.value ?? null), writing: await h.evaluate(() => document.documentElement.hasAttribute('data-day-writing')), bar: await barShown() }
+    check('Journal › Day: words picked, then ⌘K: the words\' bar goes as ⌘K opens, never left over its preview', overK.picked && overK.writing && overK.search > 0 && overK.typed === "Week's page" && !overK.bar, JSON.stringify(overK))
     await h.keyboard.press('Escape'); await wait(400)
     await dayBox.click({ position: { x: 20, y: 20 } }).catch(() => {})
     for (let i = 0; i < 6; i++) await h.keyboard.press('Meta+a')
