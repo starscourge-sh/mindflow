@@ -135,7 +135,7 @@ p=$(grep -c '^PASS' "$log"); f=$(grep -c '^FAIL' "$log")
 # read as green in the gate (12 Dec).
 if [ "$p" -eq 0 ] && [ "$f" -eq 0 ]; then echo "FAIL  the probe checked nothing: no PASS or FAIL line" >> "$log"; f=1; [ "$code" -eq 0 ] && code=1; fi
 echo "$name: $p passed, $f failed, exit $code"
-grep '^FAIL' "$log" | cut -c1-300
+grep '^FAIL' "$log" | cut -c1-1500
 if [ "$frames" != given ] && [ -d "$frames/$name" ]; then
   "$root/qa/frame-sheets.sh" "$frames"
   echo "frames: $(ls "$frames/$name" | wc -l | tr -d ' ') pictures, read the sheets: $frames/sheets (how: qa/reading-sheets.md)"
