@@ -1,4 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
+import { LIGHT } from './light-subtask.ts'
+import { personKey } from './names.ts'
 
 /** What Start fresh put away, each with where it was (start-fresh.ts). */
 export const AWAY = 'fresh_away'
@@ -56,12 +58,20 @@ export function archiveProjectsLeft(db: DatabaseSync, now: string): number {
   if (typeof at !== 'string' || read(db, 'freshProjects') === at) return 0
   db.exec(`create table if not exists ${AWAY} (kind text not null, id text not null, was text not null, at text not null, back_at text, primary key (kind, id))`)
   const ids = (db.prepare("select id from note_groups where list = 'projects' and archived_at is null and created_at < ?").all(at) as { id: string }[]).map((one) => one.id)
+  // Tasks finished before it in no project go into its "From before" (archived), done, as Start fresh now puts them.
+  const before = (read(db, 'startFresh') as { project?: unknown } | null)?.project
+  const into = typeof before === 'string' && db.prepare("select 1 from note_groups where id = ? and list = 'projects'").get(before) ? before : null
+  const done = into ? (db.prepare(`select id from tasks where status = 'done' and project_id is null and not ${LIGHT} and completed_at < ?`).all(at) as { id: string }[]).map((one) => one.id) : []
   const own = !db.isTransaction
   if (own) db.exec('begin')
   try {
     for (const id of ids) {
       db.prepare(`insert or replace into ${AWAY} (kind, id, was, at) values ('project', ?, '{}', ?)`).run(id, now)
       db.prepare('update note_groups set archived_at = ? where id = ?').run(now, id)
+    }
+    for (const id of done) {
+      db.prepare(`insert or replace into ${AWAY} (kind, id, was, at) values ('task', ?, ?, ?)`).run(id, JSON.stringify({ project: null, group: null, held: null }), now)
+      db.prepare('update tasks set project_id = ? where id = ?').run(into, id)
     }
     db.prepare("insert or replace into settings (key, value) values ('freshProjects', ?)").run(JSON.stringify(at))
     if (own) db.exec('commit')
@@ -70,4 +80,106 @@ export function archiveProjectsLeft(db: DatabaseSync, now: string): number {
     throw error
   }
   return ids.length
+}
+
+/**
+ * What the person made that has no archived or held state of its own (the owner, 18 Dec, asked whether Start fresh should
+ * put away the Journal, Calendar events, Routines and People: "dude, everthing ... unless it comes from outside e.g apple
+ * calendar"). Each row is put away whole: written to fresh_away (kind: its table, id: its key and the moment, was: the
+ * row itself) and taken out of its table, so every reader leaves it out with no change of its own and a page written
+ * later on the same day never meets it. Bringing one back is putting `was` back. `made`: when the row was made or last
+ * written, for the one-time pass. Apple Calendar's events are never stored (mac-calendar.ts reads them live), so every
+ * row of `events` was made in Haligtree.
+ */
+/** A day with no time, read as its last moment: a Journal answer written on the fresh day itself, after it, stays. */
+const DAY = "day || 'T99'"
+const ROWS: { table: string; key: string; made: string }[] = [
+  { table: 'day_pages', key: 'day', made: 'updated_at' },
+  { table: 'journal', key: "day || '|' || question", made: DAY },
+  { table: 'habit_days', key: "day || '|' || habit", made: DAY },
+  { table: 'day_moods', key: 'day', made: 'at' },
+  { table: 'day_place', key: 'day', made: 'at' },
+  { table: 'day_weather', key: 'day', made: 'at' },
+  { table: 'period_pages', key: 'period', made: 'updated_at' },
+  { table: 'week_paragraphs', key: 'monday', made: 'at' },
+  { table: 'week_paragraphs_kept', key: 'monday', made: "monday || 'T99'" },
+  { table: 'future_notes', key: 'id', made: 'written_at' },
+  { table: 'milestones', key: 'id', made: 'created_at' },
+  { table: 'events', key: 'id', made: 'created_at' },
+  { table: 'event_notes', key: "event_key || '|' || capture_id", made: 'created_at' },
+  { table: 'study_sets', key: 'name', made: 'made_at' },
+  { table: 'reading_collections', key: 'id', made: 'created_at' },
+  { table: 'reading_collection_books', key: "collection_id || '|' || src", made: "(select created_at from reading_collections c where c.id = collection_id)" }
+]
+
+/** How many such rows Start fresh would put away now, for its plan. */
+export const rowsToPutAway = (db: DatabaseSync): number =>
+  ROWS.reduce((n, one) => n + (db.prepare("select 1 from sqlite_master where type = 'table' and name = ?").get(one.table) ? (db.prepare(`select count(*) as n from ${one.table}`).get() as { n: number }).n : 0), 0)
+
+/**
+ * Put away, as above, every such row (`before`: only those made before it, for the one-time pass), and the People and
+ * Sources pages of names with nothing left in sight (a person with a note in the Inbox keeps theirs: the Inbox is kept).
+ * Run inside the caller's transaction. Gives back how many rows went.
+ */
+export function putRowsAway(db: DatabaseSync, at: string, before?: string): number {
+  db.exec(`create table if not exists ${AWAY} (kind text not null, id text not null, was text not null, at text not null, back_at text, primary key (kind, id))`)
+  const has = (table: string): boolean => !!db.prepare("select 1 from sqlite_master where type = 'table' and name = ?").get(table)
+  const record = db.prepare(`insert or replace into ${AWAY} (kind, id, was, at) values (?, ?, ?, ?)`)
+  let n = 0
+  const away = (table: string, rows: Record<string, unknown>[]): void => {
+    for (const { _row, _key, ...row } of rows) {
+      record.run(table, `${String(_key)}@${at}`, JSON.stringify(row), at)
+      db.prepare(`delete from ${table} where rowid = ?`).run(_row as number)
+      n++
+    }
+  }
+  // Collections first read, so their books still find when they were made.
+  for (const one of [...ROWS].reverse()) {
+    if (!has(one.table)) continue
+    const sql = `select rowid as _row, ${one.key} as _key, * from ${one.table}${before ? ` where coalesce(${one.made}, '') < ?` : ''}`
+    away(one.table, (before ? db.prepare(sql).all(before) : db.prepare(sql).all()) as Record<string, unknown>[])
+  }
+  if (has('source_pages')) {
+    const seen = new Set<string>()
+    const live = [has('captures') && "select attribution as a, medium as m from captures where status != 'discarded' and archived_at is null",
+      has('nuggets') && 'select attribution, medium from nuggets where binned_at is null and archived_at is null'].filter(Boolean).join(' union all ')
+    if (live) for (const one of db.prepare(live).all() as { a: string | null; m: string | null }[]) {
+      if (one.a?.trim()) seen.add('attribution:' + personKey(one.a))
+      if (one.m?.trim()) seen.add('medium:' + personKey(one.m))
+    }
+    const pages = db.prepare(`select rowid as _row, field || ':' || key as _key, * from source_pages${before ? ' where updated_at < ?' : ''}`)
+    away('source_pages', ((before ? pages.all(before) : pages.all()) as Record<string, unknown>[]).filter((one) => !seen.has(String(one._key))))
+  }
+  // A deck made from a tag with none of its cards left in sight: Review listed "Painters leonardo" with 0 cards after Start
+  // fresh. Its tag stays; only its place on Review's shelf goes, kept here to give back.
+  if (has('tag_meta') && has('nuggets')) {
+    const empty = db.prepare("select tag from tag_meta where deck = 1 and not exists (select 1 from nuggets where deck = tag_meta.tag and binned_at is null and archived_at is null)").all() as { tag: string }[]
+    for (const { tag } of empty) {
+      record.run('tag_meta.deck', `${tag}@${at}`, JSON.stringify({ tag, deck: 1 }), at)
+      db.prepare('update tag_meta set deck = 0 where tag = ?').run(tag)
+      n++
+    }
+  }
+  return n
+}
+
+/**
+ * Once, for a book that ran Start fresh before it put these away (18 Dec 2026): what it would have put away, made before
+ * that fresh moment, goes now, as if that Start fresh had done it. The setting 'freshRows' marks it done for that fresh
+ * moment, so nothing the person writes or brings back afterwards is put away again. Gives back how many went.
+ */
+export function putRowsLeft(db: DatabaseSync, now: string): number {
+  const at = (read(db, 'startFresh') as { at?: unknown } | null)?.at
+  if (typeof at !== 'string' || read(db, 'freshRows') === at) return 0
+  const own = !db.isTransaction
+  if (own) db.exec('begin')
+  try {
+    const n = putRowsAway(db, now, at)
+    db.prepare("insert or replace into settings (key, value) values ('freshRows', ?)").run(JSON.stringify(at))
+    if (own) db.exec('commit')
+    return n
+  } catch (error) {
+    if (own) db.exec('rollback')
+    throw error
+  }
 }

@@ -146,9 +146,11 @@ try {
   // on screen), and Gems read no count in its narrow pane (18 Dec: null vs 43).
   await chapter('A stray ⌘Z', async () => {
     await keys('g', 'n'); await wait(600)
-    const before = await count()
+    // Its rows, as a person sees them: on first opening Gems shows no count to read (round 10, 18 Dec: null vs null).
+    const before = (await rows()).join()
     await h.keyboard.press('Meta+z'); await wait(900)
-    check('⌘Z with nothing to undo leaves Gems as it was', before !== null && (await count()) === before && (await page()) === 'nuggets', `${await count()} vs ${before}`)
+    const after = (await rows()).join()
+    check('⌘Z with nothing to undo leaves Gems as it was', before.length > 0 && after === before && (await page()) === 'nuggets', `${after.split(',').length} rows vs ${before.split(',').length}, on ${await page()}`)
   })
 
   // ---------- 2. Terms: "What Haligtree can do" › Show me lands on the Inbox, whose folds part them by kind (cut list #66; Check backs are reminders now, #6) ----------

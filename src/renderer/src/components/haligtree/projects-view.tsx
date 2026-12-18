@@ -53,19 +53,13 @@ export function ProjectsView({ onOpen }: { onOpen: (type: string, id: string) =>
       <TasksTabs mode="projects" onOpen={onOpen} />
       {/* None ever made: the tab as it will look, a few made-up projects drawn by its own tree (one holding a
           sub-project), as every list shows itself; the one thing to do is a button in its line. */}
-      {!unloaded(all) && !all.length && (
-        <Example tryIt={<><strong><button type="button" data-projects-first="" onClick={() => void newProjectHere(null)} className="cursor-pointer text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60">start a project</button> for one goal: a course, a move, a paper.</strong> Its tasks are kept together, and a big one holds smaller ones inside it.</>}>
+      {/* None on show, as after Start fresh too: the same example, not a second plain empty page beside it. */}
+      {!unloaded(all) && !live.length && (
+        <Example tryIt={<><strong><button type="button" data-projects-first="" onClick={() => void newProjectHere(null)} className="cursor-pointer text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60">start a project</button> for one goal: a course, a move, a paper.</strong> Its tasks are kept together, and a big one holds smaller ones inside it.{archived > 0 && ' Yours are under “Archived” below, nothing lost.'}</>}>
           <div className="list-edge mt-4 flex flex-col"><ProjectsTree page rows={exampleProjects()} onOpen={() => undefined} /></div>
         </Example>
       )}
       <div data-projects-page="" className="list-edge mt-4 mb-6 flex flex-col">
-        {/* All put away in the Archive: none on show, and the way to start again. */}
-        {!live.length && archived > 0 && (
-          <Empty title="No projects yet"
-            action={<Button size="sm" data-projects-first="" onClick={() => void newProjectHere(null)}><Plus className="size-3.5" />New project</Button>}>
-            A project keeps the tasks of one goal together: a course, a move, a paper.
-          </Empty>
-        )}
         <ProjectsTree page onOpen={open} />
         {archived > 0 && (
           <>

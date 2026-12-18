@@ -48,3 +48,11 @@ Not bugs: the Goals and Tasks tab rows cut at one end beside an open item are th
 34. Not a bug: after Start fresh the Feed and Tags still show the Inbox's notes, which Start fresh keeps by design ("the Inbox left as it is", start-fresh.ts).
 35. The notch's “New note” showed by itself on a workspace switch, hours after the “+” was last clicked, and AeroSpace's ⌥ h j k l could hand the keys to the notch. Why: the notch could take the keys, and kept a ring focused from a click; a key-driven switch showed that focus as the name. Fixed on branch notch: the notch drops its focus when left and takes the keys only while a goal card is open in it. windows-walk checks both.
 36. Goals as a tab in Tasks, the current Goals page kept as a fallback (the owner: "ok lets try it and see, but keep the current page for easy fallback"). In progress.
+37. Start fresh left every project in sight ("work" with 3 in Maybe and 11 done, eight more). Fixed: every project goes to Projects' “Archived”, once for a book that started fresh before (40c460c20); fresh-goals.test.ts and start-fresh check it.
+38. The Calendar showed goals reached before Start fresh ("Settle down" on 31 December). Fixed (1694b1c21, bce16cd6c).
+39. Hal AI's #study came back a moment after “Add the tag”, and pressing it again wrote #study three times. Fixed (17ba4f664, 7cdd4ddf1); no test can call the AI's offer.
+40. The margin's “Add a note in the margin” stood by the noted line while the pointer was level with the line above or below (break-pointer). Fixed (52683ce42). The grip and + beside it are another session's.
+41. The sidebar's right-click said “New folder” twice after “New board” came in: it dropped the menu's first two rows by count. Fixed: from the divider on. folders caught it.
+42. With Tasks' All in the Eisenhower matrix, opening a project showed All's 27 tasks in the matrix under the project's name: a project's page shared All's look. Fixed: projects keep their own. menu-icons-walk caught it.
+43. week-walk's On ice step counted the faded example's "Visit Hobbiton" as the real one. Test fixed.
+44. Open, the owner's call: the example book's stickers (the marble head, the amphora) sit at a fixed place from the line, so in a narrow pane they land on the words ("Morpheus holds out…").

@@ -53,7 +53,7 @@ export function StartFresh({ point }: { /** Asked for from ⌘K: unfolded. */ po
   )
   return (
     <Setting title="Archive almost everything" anchor="start-fresh" note="All at once, then bring back only what you choose from the Archive page. **Nothing of yours is deleted**; test material from PDFs and every stat is."
-      more="Every folder, page, gem and deck is archived where it is, and open tasks go into Maybe in “From before”. The Inbox stays as it is, or its captures from before a day you pick go into one dated folder in Archived. A whole copy of the book is made first."
+      more="Every folder, page, gem, deck and project is archived where it is, open tasks go into Maybe in “From before”, goals with a day go on ice, and the Journal, the Calendar’s own events, milestones and the pages of people with nothing left in sight are put away. Apple Calendar is left as it is. The Inbox stays as it is, or its captures from before a day you pick go into one dated folder in Archived. A whole copy of the book is made first."
       keywords="start fresh over clean slate reset archive put away bring back own obsidian test pdf stats"
       below={open && (
         <Grows inner="pt-3" data-fresh-plan="">

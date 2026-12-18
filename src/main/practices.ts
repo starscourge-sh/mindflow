@@ -117,9 +117,9 @@ export function registerPractices(): void {
   const write = <T>(result: T): T => (tell(), result)
 
   // Its name, days and time are its task's: change the task's repeat or time and the offer follows.
-  // A task in the Bin, done, put off to a later day, or no longer repeating is not offered.
+  // A task in the Bin, done, on hold (Maybe, or put away by Start fresh), put off to a later day, or no longer repeating is not offered.
   const FROM = `select p.*, t.title as task_title, t.due_at as task_due, t.all_day as task_all_day, t.recurrence as task_rule from practices p join tasks t on t.id = p.task_id
-    where p.binned_at is null and p.off = 0 and t.status not in ('dropped', 'done') and t.recurrence is not null and coalesce(t.snoozed_until, '') < date('now', 'localtime')`
+    where p.binned_at is null and p.off = 0 and t.held_at is null and t.status not in ('dropped', 'done') and t.recurrence is not null and coalesce(t.snoozed_until, '') < date('now', 'localtime')`
   const fromTask = (row: Row & { task_title?: string; task_due?: string | null; task_all_day?: number; task_rule?: string | null }): Row => {
     const due = row.task_due ? new Date(row.task_due) : null
     // A routine with no time of day ("every day") is offered at the practice's own time (9pm), never at midnight.

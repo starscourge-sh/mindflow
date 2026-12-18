@@ -1506,7 +1506,28 @@ try {
       el.scrollIntoView({ block: 'center', behavior: 'instant' })
       const r = el.getBoundingClientRect()
       const notes = [...ed.querySelectorAll('[data-margin-note] .mf-margin-text')].filter((one) => one.checkVisibility() && one.getBoundingClientRect().width > 2).map((one) => one.getBoundingClientRect())
-      const marginX = notes.length ? notes.reduce((sum, one) => sum + (one.left + one.right) / 2, 0) / notes.length : r.left - 100
+      // With no note on the page yet, the middle of the margin's own column, read as the app reads it (margin-notes.ts
+      // `column`). 100px left of the words was the grip's place, not the margin: its “+” added a line under the one
+      // beside it and opened the “/” menu there, which read as a click in the margin writing a line into the note
+      // (crowd, 18 Dec, “gives him Milton”).
+      const column = () => {
+        const view = ed.editor.view.dom
+        const style = getComputedStyle(view)
+        const box = view.getBoundingClientRect()
+        const em = parseFloat(style.fontSize) || 16
+        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+        const words = box.left + parseFloat(style.paddingLeft)
+        const prop = (name) => parseFloat(style.getPropertyValue(name)) || 0
+        if (view.closest('[data-look-margin]') && style.getPropertyValue('--mf-margin-col').trim()) {
+          const left = box.left + (prop('--mf-margin-start') || 0.5) * em
+          return (left + Math.min(words, left + ((prop('--mf-margin-col') || 8) - 0.75) * em)) / 2
+        }
+        const room = prop('--mf-note-room')
+        if (!room) return r.left - 100
+        const edge = box.left - Math.max(0, prop('--mf-lines-grip') - 0.25 * rem - (4.75 * rem + prop('--mf-lines-extra')))
+        return edge - ((0.75 + room) * rem) / 2
+      }
+      const marginX = notes.length ? notes.reduce((sum, one) => sum + (one.left + one.right) / 2, 0) / notes.length : column()
       return line.image ? { x: (r.left + r.right) / 2, y: r.top + r.height / 2, marginX } : { x: r.left + 14, y: r.top + Math.min(12, r.height / 2), marginX }
     }, [ED, line])
 
@@ -1794,9 +1815,11 @@ try {
     async function openNote(N) {
       await putAway()
       await h.keyboard.press('Meta+k'); await wait(450)
-      await type(N.title.slice(0, 40)); await wait(900)
+      await type(N.title.slice(0, 40))
+      // Its row waited for, as a person waits for the list to answer, never read once at a fixed 900 ms: with the Mac's
+      // load at 200 the list had not answered yet, and the note was opened behind ⌘K's back (crowd, 18 Dec).
       const row = h.locator(`div[aria-label="Search"] [data-drag-open$=":${N.id}"]`).first()
-      if (await row.count()) await row.click()
+      if (await row.waitFor({ state: 'visible', timeout: 8000 }).then(() => true, () => false)) await row.click({ timeout: 15000 })
       else { console.log(`NOTE  crowd: ⌘K did not list “${N.title}”; opened by the open message instead`); await h.keyboard.press('Escape'); await wait(250); await c.send('article', N.id) }
       await h.waitForFunction(([ED, words]) => [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())?.editor?.state.doc.textContent.includes(words), [ED, N.words], { timeout: 8000 })
       await wait(1200)

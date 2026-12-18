@@ -1198,11 +1198,14 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const listsHidden = mode === 'alltasks' && !project
   const day = useToday()
   const every = useMemo(() => (listsHidden || showHidden || unloaded(everyOne) ? everyOne : everyOne.filter((task) => !snoozed(task))), [everyOne, listsHidden, showHidden, day]) // eslint-disable-line react-hooks/exhaustive-deps
-  const real = useMemo(() => (keep && !unloaded(every) ? every.filter(keep) : every), [every, keep])
   // A project's groups (lib/projects.ts), and the one being named in place on its heading, just made.
   const taskGroups = useTaskGroups()
   const taskSections = useTaskSections()
   const allProjects = useProjects()
+  // Outside a project's own page, an archived project's tasks are put away with it: All's “Done” listed every old
+  // project's finished tasks after Start fresh archived them (the owner, 18 Dec: "not going all the way").
+  const away = useMemo(() => new Set(allProjects.filter((one) => one.archived).map((one) => one.id)), [allProjects])
+  const real = useMemo(() => (unloaded(every) ? every : every.filter((task) => (!keep || keep(task)) && (!!project || !task.projectId || !away.has(task.projectId)))), [every, keep, project, away])
   const projectOwn = allProjects.find((one) => one.id === project)
   // Its sub-projects, said by its empty page ("1 sub-project above"), where its own list is empty.
   const projectSubs = project ? allProjects.filter((one) => one.parent === project && !one.archived).length : 0
@@ -1222,7 +1225,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // Kept by name, as the lists are: Back to this page draws it at once from what was read last, and reads afresh.
   const allHeld = useLive(() => call<Task[]>('tasks:held'), [] as Task[], [], undefined, 'tasks-held')
   // Only its own on a project's page, as its list is (a fresh start held every project's there).
-  const held = allHeld.filter((task) => (mode === 'alltasks' || homeOf(task) === home) && (!keep || keep(task)))
+  // Maybe too: Start fresh holds every open task in its archived "From before", and All's “Maybe 30” still listed them.
+  const held = allHeld.filter((task) => (mode === 'alltasks' || homeOf(task) === home) && (!keep || keep(task)) && (!!project || !task.projectId || !away.has(task.projectId)))
   const [heldOpen, setHeldOpen] = useState(false)
   // What was ticked off, folded at the foot of All and a project's page, newest first, drawn as the Journal draws a
   // day's done ones: the green tick, the words struck, when it was done (the user, 25 Nov: "why isnt there a way to view
@@ -1281,7 +1285,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   }
 
   // Later starts grouped by tag, its interests apart; every other tab by date.
-  const [view, setView] = useView(`tasks:${mode}`, { sort: 'manual', group: mode === 'later' ? 'tag' : 'when' })
+  // A project's page keeps its own look, not All's: with All in the Eisenhower matrix, opening "Mars base" showed All's
+  // 27 tasks in the matrix under the project's name (menu-icons-walk, 18 Dec).
+  const [view, setView] = useView(project ? 'tasks:project' : `tasks:${mode}`, { sort: 'manual', group: mode === 'later' ? 'tag' : 'when' })
   const focusTools = useFocusTools()
   // Today's list is written in where it stands: a new line under a task (or at the end), or a step of one.
   // The line being written: an editor line, as the "For tomorrow" box's, so @ picks a note there too (day-line.tsx).
@@ -1319,7 +1325,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     return () => document.removeEventListener('focusin', handed)
   }, [writing?.after, writing?.before, writing?.step, !writing]) // eslint-disable-line react-hooks/exhaustive-deps
   // Or as the Matrix: Today's tasks, or on All every task, in its four boxes; the Matrix's own keys and drags take over.
-  const matrixed = (mode === 'today' || mode === 'alltasks') && view.group === 'matrix'
+  const matrixed = !project && (mode === 'today' || mode === 'alltasks') && view.group === 'matrix'
   const facets = taskFacets(tasks)
   // Filtered and ordered first; the view's own groups are cut from what is left.
   // By the one table of orders (lib/tasks.ts TASK_ORDERS), the one Today is listed by everywhere else too.

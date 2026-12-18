@@ -1,5 +1,25 @@
 # What the lead found, 18 Dec
 
+## Start here (18 Dec, evening): where every session left things
+
+All sessions are stopped. Main is the one to work on (b2bc5ddd8 or later). Restart the dev app (⌘Q, then npm run dev) to get Start fresh's one-time passes.
+
+On main and tested: review at 30,000 cards, Start fresh leftovers, picture drag and see-through carry, sources and heading links to a split, the quote shortcut ("> "), pictures that would not lift, the lock's menu lines (unit test 7/7).
+On main, not yet seen in a test run: the lock in the main window (box-parity steps), the grip left over a citation after a picture carry (b2bc5ddd8), the digest title page fit, the margin-room grip by a long wrapped line.
+
+Open, in order:
+1. A quote's "who said it" is set as the credit while still being typed (sandbox-works "a quote of their own"). Passed at 90659a820; suspect 345f5856d (a line carried out of a quote). Run `scratchpad bisect-quote.sh d1e9ec83f` and `345f5856d`; revert or fix the one that fails.
+2. One kind of note (branch one-note, worktree .claude/worktrees/one-note, helper branch worktree-agent-a03e93a5dc72ca2f8): not on main. Left: the caret after a right-click menu's "New note inside" / "New board inside" lands on the folder row (two fixes failed; trace every focus change), and opening a note from ⌘K does not show its row in the list ("Rune Sentinel": no row, no "Show more"). Then merge main (the lock touched the same files) and run folders, folders+owner, sandbox-works, box-parity, first-week, note-imports, search-kinds; land when green.
+3. The same caret race sits on main, hidden by timing (main opens the board one save later). The menu fix lands with one-note.
+4. Digests: the draw-in's frame gaps at 1890 wide are not yet shown clean in the gate (the probe now holds its pictures during the move, 374022326). Rerun digests at load under 15.
+5. Editor session's open faults (docs/product/found-18dec-editor.md): drops landing 13 to 130px from their line (break-drag gaps/into/off); the drop line crossing words in toggles and columns. Next: break-pointer QA_ONLY=pointer-margin and break-drag gaps-3 at load under 15.
+6. notch session: run start-fresh once on main and read its sheets (its last fixes, Maybe tasks and empty decks, never ran). Gap: no way to bring back a journal day or event that Start fresh put away.
+7. Digest storyboard (Figma https://www.figma.com/design/KHwScb4NmMmn0JyOQVzd5Y, storyboard node 4:2): waiting on the owner's verdict; drop items 2 and 7 of its tweak list before building.
+8. Main's folders+owner stops at qa/folders.mjs:244 (looks for a Writing page the owner's book lacks); one-note's folders.mjs replaces it.
+9. The "Add words" crash (React #185): fix 7fa605b50 on main; one-note's run on the owner's book shows no crash, but no run has checked that step on its own.
+
+Other lists from today: docs/product/found-18dec-lead.md, docs/product/found-18dec-editor.md.
+
 Every problem found today, what it was, and where it stands. Newest last in each part.
 "On main" means typechecked and landed; "not yet on main" means fixed on a branch still being tested.
 
@@ -110,4 +130,4 @@ export 16 of 16; backups 21 of 21.
 | 46 | The digest's move from full screen to the window drops frames | The card's corners and a filter were redrawn every frame | Fixed on main 77a4a9386: longest frame 34 → 18 ms, slow frames 26 → 0; probe step in digests, rerun waits on load |
 | 47 | Two pictures (the creature's by its bottom half, Mnemosyne's in columns by its top half) would not lift when dragged | The browser never started its own drag on those presses, and the picture waited for it | Fixed on main e1390aecb: the carry starts after 5px of pointer movement, like the grip; crowd pass reruns it |
 | 48 | The main window has no way to lock a note; only the quick note window's ⌘K offers “Lock this note” | A variant has a feature its original lacks | Owner said build it (18 Dec, "add the lock to the main window too"): helper building a saved lock in the note's ⋯ menu and ⌘K, shared with quick capture |
-| 49 | A click in the margin beside “gives him Milton”, then Esc, scrolls the page 92px and leaves that line 28px taller | Not known yet | Margin helper on it |
+| 49 | A click in the margin beside “gives him Milton”, then Esc, scrolls the page 92px and leaves that line 28px taller | The test clicked 100px left of the words, which is the grip's “+”, not the margin: “+” adds a line and types “/” | Not an app bug; probe fixed 854a213ec |

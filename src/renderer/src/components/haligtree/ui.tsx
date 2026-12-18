@@ -2828,14 +2828,26 @@ export function MoreBelow({ target: given, foot = 12, overSwitch = false }: { /*
   // Said on the box while the ↓ shows, so its strip is emptied only then: at the end of the box its last row is whole.
   // Placed again as it comes, by then over a switch drawn after the box was first measured.
   useEffect(() => void (below && placeNow.current(), boxOf()?.toggleAttribute('data-more-below-on', below)), [below, given]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Sharp over the pane's soft foot, as "Top" and "New" are (blur-edge.tsx clearOfFoot): the foot's blur lay over it, so
+  // it read dim and borderless beside a sharp "New" (the owner, 18 Dec: "one is being covered by the blur").
+  const arrow = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    const el = arrow.current
+    if (!below || !el) return void clearOfFoot(el, false)
+    // Told again where it now stands as it is placed again (the pane resized, a switch under it).
+    clearOfFoot(el, true)
+    return () => clearOfFoot(el, false)
+  }, [below, place])
   return (
     // data-floating: it floats over the rows it scrolls to, by design, as "New" does (a probe leaves such pairs be).
     <div data-more-below={below || undefined} data-floating="" style={place} className="pointer-events-none absolute z-20 flex justify-center">
       <AnimatePresence>
         {below && (
           <motion.button
+            ref={arrow}
             type="button"
             aria-label="More below"
+            onAnimationComplete={() => below && clearOfFoot(arrow.current, true)}
             title="More below"
             // A fade with a 4px rise, never a pop: grown from 90% it read as a pop at the panel's foot.
             initial={{ opacity: 0, transform: shift('translateY(4px)') }}

@@ -37,3 +37,7 @@ One row a problem. Fixed means on main with a check that fails without it; not f
 - In the margin room beside the words the grip never moved: the room is the note's box, and the drag library hears the pointer only over the editor. Moves there are now passed to the editor (ebf548c00).
 - The sidebar List's right-click had “New folder” twice: it dropped the space menu's first two rows by place, and the new “New board” row pushed “New folder” into the rest. It now takes the rest by name (a6a80421a).
 - Test faults, not the app: break-drag and break-pointer looked for margin notes only on whole blocks and for a line's words in one piece of text, so a note tied to a word was "missing" and its line "not in the note" (a6d0f4da7, 4ebb40d62); keep-walk looked for Tidy and Decide in the Display panel, where F opens, not behind the Inbox's ⋯ (a6a80421a); week-walk counted Someday's faded example goal as a real one (the notch session, 786e0d183).
+- In the margin room the grip stood 14px above a long wrapped line: the move was passed from far left of every block. It is now passed at the editor's own left edge (95729f140).
+- A line in a quote or callout of several lines can be carried out by its grip; a one-line quote still goes whole (345f5856d).
+
+Stopped 18 Dec evening at the owner's word: round 10 was halted at load 254, so the fixes since d1e9ec83f passed their typecheck but no test run yet. First run next time: break-pointer QA_ONLY=pointer-margin and break-drag gaps-3 and into-1, at load under 15.

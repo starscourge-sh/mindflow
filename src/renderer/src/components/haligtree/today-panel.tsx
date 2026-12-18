@@ -1,4 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { useProjects } from '@/lib/projects'
 import { TaskLink } from './task-site'
 import { Plus } from 'lucide-react'
 import { AnimatePresence, PresenceContext, motion } from 'motion/react'
@@ -102,7 +103,10 @@ const LATER: Scope[] = ['routines', 'month', 'year', 'next', 'someday', 'waiting
 export function TodayPanel({ onOpen, open }: { onOpen: (id: string) => void; open?: string }): React.JSX.Element {
   const live = useLive(haligtree.tasks, [] as Task[])
   // Maybe's tasks are held, so the task list leaves them out: read apart, as Tasks reads them (tasks-view.tsx `allHeld`).
-  const held = useLive(() => call<Task[]>('tasks:held'), [] as Task[], [], undefined, 'tasks-held')
+  const heldAll = useLive(() => call<Task[]>('tasks:held'), [] as Task[], [], undefined, 'tasks-held')
+  // Not those held in an archived project, as Start fresh's "From before" (tasks-view.tsx `away`).
+  const projectList = useProjects()
+  const held = useMemo(() => { const away = new Set(projectList.filter((one) => one.archived).map((one) => one.id)); return heldAll.filter((task) => !task.projectId || !away.has(task.projectId)) }, [heldAll, projectList])
   const real = useMemo(() => (held.length ? [...live, ...held] : live), [live, held])
   // No open tasks yet: each list shows a few made-up ones, dimmed and out of reach.
   const example = !unloaded(live) && !real.some((task) => task.status === 'open')

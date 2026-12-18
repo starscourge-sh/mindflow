@@ -188,7 +188,8 @@ try {
       await cmdk('Go to Goals', 'Go to Goals')
     }
     await tab(/^Someday/)
-    const row = () => h.locator('[data-page] button[data-row]', { hasText: 'Visit Hobbiton' }).first()
+    // Never a made-up row: Someday emptied shows its faded example, which has a "Visit Hobbiton" of its own.
+    const row = () => h.locator('[data-page] button[data-row]:not([data-example] *)', { hasText: 'Visit Hobbiton' }).first()
     check('Goals › Someday: the goal set with "Someday" on is listed there', (await row().count()) > 0, (await pageText()).slice(0, 300))
     // Opened, with no step logged yet: said once, by its log ("No steps yet: write the first above"), not again in the
     // line under its name and in its row (13 Dec: "no steps logged yet" twice on one goal page).
