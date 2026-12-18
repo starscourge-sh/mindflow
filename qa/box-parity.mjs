@@ -11,6 +11,7 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PDFDocument } from 'pdf-lib'
 import { checks } from './harness.mjs'
+import { paste } from './pasteboard.mjs'
 import { sandbox } from './sandbox-lib.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
@@ -237,6 +238,48 @@ try {
   const blocks = await page.evaluate((sel) => (document.querySelector(sel)?.editor?.getJSON()?.content ?? []).map((one) => ({ type: one.type, text: JSON.stringify(one).replace(/.*?"text":"([^"]*)".*/, '$1').slice(0, 30) })), EDITOR)
   console.log('(/quote under a thought: ' + JSON.stringify(blocks) + ')')
   check('quick capture: “Quote” from the / menu on an empty line quotes that line, never the thought above it', blocks[0]?.type === 'paragraph' && /progress/.test(blocks[0]?.text ?? '') && blocks.some((one) => one.type === 'blockquote'), JSON.stringify(blocks))
+  await page.keyboard.press('Meta+A'); await page.keyboard.press('Backspace')
+
+  // Everyday user: a callout from Obsidian and a drawing in a note in quick capture, then ⌘K “Lock this note” (only quick
+  // capture offers it: in the main window the same words found no command and were kept as a new note, round 14). The
+  // blocks read the lock as they are drawn: the locked note's callout title took typing, its icon still changed, and its
+  // drawing stayed open to draw in. Unlocked again, the title types.
+  await typed('')
+  await page.keyboard.press('Meta+A'); await page.keyboard.press('Backspace')
+  await paste(page, '> [!tip] Heads up\n> Read this before the exam.\n'); await page.waitForTimeout(800)
+  await page.keyboard.press('Meta+ArrowDown'); await page.keyboard.press('Enter'); await page.waitForTimeout(200)
+  await page.keyboard.type('/drawing', { delay: 30 }); await page.waitForTimeout(500); await page.keyboard.press('Enter'); await page.waitForTimeout(2500)
+  const lockBlocks = () => page.evaluate((sel) => {
+    const words = document.querySelector(sel)
+    const title = words?.querySelector('.tiptap-callout-title-text')
+    return { title: title?.value ?? null, readOnly: title?.readOnly ?? null, canvas: !!words?.querySelector('.tiptap-excalidraw-canvas'), drawing: !!words?.querySelector('.tiptap-excalidraw') }
+  }, EDITOR)
+  const lockBefore = await lockBlocks()
+  // ⌘K and the command's own row, clicked: what the palette lists under those words, if not the command, is logged.
+  const command = async (name) => {
+    await page.keyboard.press('Meta+k'); await page.waitForTimeout(500); await page.keyboard.type(name); await page.waitForTimeout(900)
+    const rows = page.locator('div[aria-label="Search"] button')
+    const row = rows.filter({ hasText: name }).first()
+    const found = (await row.count()) > 0
+    if (found) await row.click()
+    else console.log(`(⌘K “${name}”: no such row, the palette shows ${JSON.stringify((await rows.allInnerTexts().catch(() => [])).slice(0, 6))})`), await page.keyboard.press('Escape')
+    await page.waitForTimeout(800)
+    return found
+  }
+  const lockFound = await command('Lock this note')
+  await page.locator('.tiptap-callout-title-text').last().click({ timeout: 2000 }).catch(() => {}); await page.keyboard.press('End'); await page.keyboard.type(' now', { delay: 20 }); await page.waitForTimeout(300)
+  await page.locator('.tiptap-callout-icon').last().click({ timeout: 2000 }).catch(() => {}); await page.waitForTimeout(500)
+  const pickerOpen = await page.evaluate(() => !!document.querySelector('.tiptap-icon-picker'))
+  if (pickerOpen) await page.keyboard.press('Escape')
+  await page.locator('.tiptap-excalidraw-empty, .tiptap-excalidraw-preview').last().click({ timeout: 2000 }).catch(() => {}); await page.waitForTimeout(800)
+  const locked = await lockBlocks()
+  const unlockFound = await command('Unlock this note')
+  await page.locator('.tiptap-callout-title-text').last().click({ timeout: 2000 }).catch(() => {}); await page.keyboard.press('End'); await page.keyboard.type(' again', { delay: 20 }); await page.waitForTimeout(400)
+  const unlocked = await lockBlocks()
+  check('quick capture: a note locked from ⌘K keeps its callout title, icon and drawing as they are (no typing, no icon picker, no canvas); unlocked, the title types again',
+    lockFound && unlockFound && lockBefore.title === 'Heads up' && lockBefore.drawing && locked.title === 'Heads up' && locked.readOnly === true && !pickerOpen && !locked.canvas && unlocked.title === 'Heads up again' && unlocked.readOnly === false,
+    JSON.stringify({ lockFound, unlockFound, lockBefore, locked, pickerOpen, unlocked }))
+  await typed('')
   await page.keyboard.press('Meta+A'); await page.keyboard.press('Backspace')
 
   // 7. ">place" decides what a capture becomes, and saving it plays one sound, the one for where it went (the owner,
