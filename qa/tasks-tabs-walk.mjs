@@ -590,8 +590,14 @@ try {
   // A subtask put in Maybe, its project archived and brought back from Projects' “Archived” (the owner, 18 Dec: "maybe
   // says 3 but when i click and collapse, nothing shows. context: ive unarchived this project"): Maybe's count is the
   // rows it opens to, and Done still stands under it.
-  const step = (await s.v('tasks')).find((t) => t.light && t.status === 'open' && /seed potatoes/i.test(t.title))
-  if (step) await s.v('task:hold', step.id, await h.evaluate(() => new Date().toISOString()))
+  // The shape the owner's "dev" had (18 Dec: "so when we start over subtasks lose their parents?"): a task in Maybe with
+  // one subtask in Maybe and one not.
+  const all = await s.v('tasks')
+  const crop = all.find((t) => /second potato crop/i.test(t.title))
+  const step = all.find((t) => t.stepOf === crop?.id && /seed potatoes/i.test(t.title))
+  const other = all.find((t) => t.stepOf === crop?.id && /water reclaimer/i.test(t.title))
+  const heldAt = await h.evaluate(() => new Date().toISOString())
+  if (crop && step) (await s.v('task:hold', crop.id, heldAt), await s.v('task:hold', step.id, heldAt))
   await h.getByRole('tab', { name: 'Projects' }).first().click(); await h.waitForTimeout(900)
   await h.locator('[data-projects-page]').getByText('Mars base', { exact: true }).first().click({ button: 'right' }); await h.waitForTimeout(500)
   await h.getByRole('menuitem', { name: /^Archive project/ }).first().click(); await h.waitForTimeout(900)
@@ -600,12 +606,31 @@ try {
   await h.getByRole('menuitem', { name: /^Bring back from the archive/ }).first().click(); await h.waitForTimeout(900)
   await h.locator('[data-projects-page]').getByText('Mars base', { exact: true }).first().click(); await h.waitForTimeout(1200)
   await h.locator('[data-on-hold]').first().click(); await h.waitForTimeout(800)
-  const maybe = await h.evaluate(() => ({
+  const maybe = await h.evaluate((parent) => ({
     said: Number(document.querySelector('[data-on-hold]')?.textContent?.match(/Maybe\s*(\d+)/)?.[1] ?? -1),
-    rows: new Set([...document.querySelectorAll('[data-task-row][data-set-aside]')].map((one) => one.dataset.id)).size,
+    rows: new Set([...document.querySelectorAll('[data-task-row][data-set-aside]:not([data-subtask-of])')].map((one) => one.dataset.id)).size,
+    under: [...document.querySelectorAll(`[data-task-row][data-subtask-of="${parent}"]`)].map((one) => one.dataset.id),
     done: !!document.querySelector('[data-done-fold]')
+  }), crop?.id)
+  check('a project brought back from the archive: “Maybe” opens to as many rows as it counts, its task in Maybe with both subtasks under it (the one in Maybe and the one not), and Done still under it',
+    !!step && !!other && maybe.said >= 1 && maybe.rows === maybe.said && maybe.under.includes(step.id) && maybe.under.includes(other.id) && maybe.done, JSON.stringify({ ...maybe, step: step?.id, other: other?.id }))
+  // Its page lists both too: it listed none (the owner's "hyperbolic chamber").
+  await h.locator(`[data-task-row][data-id="${crop?.id}"] [data-title]`).first().click(); await h.waitForTimeout(1200)
+  const listed = await h.evaluate(() => [...document.querySelectorAll('[data-subtask-row]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim()))
+  check('a task in Maybe: its page lists every subtask, the one in Maybe and the one not', listed.some((one) => /seed potatoes/i.test(one)) && listed.some((one) => /water reclaimer/i.test(one)), JSON.stringify(listed))
+  await h.keyboard.press('Escape'); await h.waitForTimeout(1500)
+  // Standing still, the list settles: nothing drawn again, the Done head never comes and goes (the owner's recording of
+  // "dev", 18 Dec: Done, its month and the ↓ blinked every second with the pointer still).
+  const still = await h.evaluate(() => new Promise((done) => {
+    const box = document.querySelector('[data-task-list]')
+    let changes = 0
+    const seen = []
+    const watch = new MutationObserver((list) => (changes += list.length))
+    if (box) watch.observe(box, { childList: true, subtree: true })
+    const tick = setInterval(() => seen.push(!!document.querySelector('[data-done-fold]')?.getBoundingClientRect().height), 100)
+    setTimeout(() => (clearInterval(tick), watch.disconnect(), done({ changes, gone: seen.filter((one) => !one).length })), 2000)
   }))
-  check('a project brought back from the archive: “Maybe” opens to as many rows as it counts, a subtask in it too, and Done still under it', !!step && maybe.said >= 1 && maybe.rows === maybe.said && maybe.done, JSON.stringify({ step: step?.title, ...maybe }))
+  check('a project with Maybe and Done, standing still for 2 s: the list draws nothing again and Done stays put', still.changes === 0 && still.gone === 0, JSON.stringify(still))
   }
 
   // Projects' list as the owner keeps it (18 Dec): ⌘A right after opening it, nothing clicked, picks every project;
@@ -625,6 +650,14 @@ try {
     check('Projects: ⌘A with nothing clicked picks every project, and Esc lets every one go', all.length >= 2 && all.every((one) => one.picked) && gone.every((one) => !one.picked), JSON.stringify({ all: all.map((one) => one.picked), gone: gone.map((one) => one.picked) }))
     const said = all.find((one) => one.id === garden)?.said ?? ''
     check('a project whose only task is in the Bin says “1 in the Bin”, not “Nothing yet”', /1 in the Bin/.test(said) && !/Nothing yet/.test(said), said)
+    // That project's ⋯ offers nothing that would do nothing there (the owner, 18 Dec: "why show me an eisenhower option
+    // that does not work"): no matrix on a project's page, and with no open task, no “I have 15 min” nor “Move every open
+    // task to Maybe”.
+    await h.locator('[data-projects-page]').getByText('Herb garden', { exact: true }).first().click(); await h.waitForTimeout(1200)
+    await h.getByRole('button', { name: 'More', exact: true }).first().click(); await h.waitForTimeout(500)
+    const lines = await h.evaluate(() => [...document.querySelectorAll('[role="menu"] [role^="menuitem"]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim()))
+    await h.keyboard.press('Escape'); await h.waitForTimeout(300)
+    check('a project with no open task: its ⋯ offers no Eisenhower matrix, no “I have 15 min”, no “Move every open task to Maybe”', lines.length > 0 && !lines.some((one) => /Eisenhower|I have 15 min|Move every open task/.test(one)), JSON.stringify(lines))
   }
 
   // Maybe on Later, where the subtask put in Maybe above waits too (the owner, 18 Dec: "same maybe bug here"), and a task
@@ -632,7 +665,7 @@ try {
   {
     const maybeHere = () => h.evaluate(() => ({
       said: Number(document.querySelector('[data-on-hold]')?.textContent?.match(/Maybe\s*(\d+)/)?.[1] ?? -1),
-      rows: new Set([...document.querySelectorAll('[data-task-row][data-set-aside]')].map((one) => one.dataset.id)).size
+      rows: new Set([...document.querySelectorAll('[data-task-row][data-set-aside]:not([data-subtask-of])')].map((one) => one.dataset.id)).size
     }))
     await h.getByRole('tab', { name: 'Later' }).first().click(); await h.waitForTimeout(1200)
     if ((await h.locator('[data-on-hold]').first().getAttribute('aria-expanded')) !== 'true') await h.locator('[data-on-hold]').first().click()

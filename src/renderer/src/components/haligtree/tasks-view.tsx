@@ -1280,6 +1280,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // Upcoming's own are what end its example: a task with no day, put in Later, flipped it to the plain empty page while
   // Upcoming still held nothing, a new painting with it (the owner, 18 Dec).
   const example = !keep && !writing && !unloaded(real) && !unloaded(held) && !real.some((task) => task.status === 'open' && (mode === 'routines' ? !!task.recurrence : mode === 'later' ? homeOf(task) === 'later' : mode === 'upcoming' ? homeOf(task) === 'upcoming' : true)) && !held.length
+  /** An open task on this page, out of Maybe: what “I have 15 min” and “Move every open task to Maybe” act on. */
+  const openHere = !example && real.some((task) => task.status === 'open' && !task.heldAt)
   /** The page's one painting, the same behind its example and its empty page: they picked by their own words, so one page showed two. */
   const scene = mode === 'today' ? 'today' : `tasks:${mode}`
   const examples = useMemo(exampleTasks, [])
@@ -1555,6 +1557,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   let parents = new Set<string>()
   /** Rows drawn under their task that are not this list's own (light, done, or on another list): never counted here. */
   let guests = new Set<string>()
+  /** Maybe's own rows, its count: not the subtasks that stand under their task. */
+  let heldTop = heldHere.length
   const tuckedKids = new Map<string, number>()
   /** A part's tasks to go: its rows, and the full subtasks folded away under them. */
   const toGoIn = (list: Task[]): number => list.reduce((n, task) => n + (task.status === 'open' && !task.heldAt && !task.light && !guests.has(task.id) ? 1 : 0) + (tuckedKids.get(task.id) ?? 0), 0)
@@ -1568,18 +1572,32 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     // Maybe is the exception: a subtask moved there is a row of its own there, as nothing it hangs under is in Maybe's
     // rows to draw it (the owner, 18 Dec: "maybe says 3 but when i click and collapse, nothing shows").
     for (const group of groups) if (group[2] !== 'held') group[1] = group[1].filter((task) => !task.light)
-    const live = groups.filter((group) => group[2] !== 'held')
+    // A subtask goes with its task, whichever of them is in Maybe (the owner, 18 Dec: "so when we start over subtasks lose
+    // their parents?"): one held under a task drawn here stands under it, marked as Maybe's; one not held under a task in
+    // Maybe stands under it there, and is out of the list while Maybe is folded. Each was drawn as a task of its own.
+    const heldIds = new Set(heldHere.map((task) => task.id))
+    const liveIds = new Set(groups.filter((group) => group[2] !== 'held').flatMap(([, list]) => list.map((task) => task.id)))
+    const heldUnder = heldHere.filter((task) => !!task.stepOf && liveIds.has(task.stepOf))
+    for (const group of groups) {
+      if (group[2] === 'held') group[1] = group[1].filter((task) => !heldUnder.includes(task))
+      else group[1] = [...group[1].filter((task) => !(task.stepOf && heldIds.has(task.stepOf))), ...heldUnder.filter((kid) => group[1].some((one) => one.id === kid.stepOf))]
+    }
+    heldTop = heldHere.filter((task) => !(task.stepOf && (liveIds.has(task.stepOf) || heldIds.has(task.stepOf)))).length
+    const live = groups
     // The one nesting quick capture's Tasks tab draws by too (lib/tasks.ts). Folded shut a task is a plain row: a drop
     // after it is no drop among subtasks it is not showing.
-    // Opened, a task shows every subtask its count counts, a ticked one struck where it stood.
+    // Opened, a task shows every subtask its count counts, a ticked one struck where it stood; in Maybe, its held ones too.
     const laid = nestSubtasks(live.map(([, list]) => list), every, (task) => (withKids.add(task.id), kidSays(task.id) || (kidFolds.get(task.id) ?? true)))
     // Full subtasks folded away under their task: still counted, in their task's part (`ownTasks`, above).
     const after = new Set(laid.parts.flat().map((task) => task.id))
-    for (const task of live.flatMap(([, list]) => list)) if (!after.has(task.id) && task.stepOf && task.status === 'open') tuckedKids.set(task.stepOf, (tuckedKids.get(task.stepOf) ?? 0) + 1)
+    for (const task of live.flatMap(([, list]) => list)) if (!after.has(task.id) && task.stepOf && task.status === 'open' && !task.heldAt) tuckedKids.set(task.stepOf, (tuckedKids.get(task.stepOf) ?? 0) + 1)
     live.forEach((group, at) => (group[1] = laid.parts[at]))
     nested = laid.nested
     parents = laid.parents
     guests = laid.guests
+    for (const kid of heldUnder) guests.add(kid.id)
+    // Only subtasks held, each under its task: no "Maybe 0" heading over nothing.
+    if (!heldTop) groups.splice(0, groups.length, ...groups.filter((group) => group[2] !== 'held'))
     for (const id of parents) kidsShown.add(id)
   }
   const foldedCount = [...tagCounts].reduce((sum, [tag, n]) => sum + (folds.includes(tag) ? n : 0), 0)
@@ -1605,7 +1623,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     let at = 0
     return rows.map((row) => ('id' in row ? order[at++] ?? row : row))
   }
-  const rows: Row[] = groups.flatMap(([heading, list, key]) => (heading === THREE && threeOn ? [{ heading, count: list.filter((task) => !nested.has(task.id)).length, key: key ?? heading }, ...list, ...Array.from({ length: top }, (_, at) => at).slice(list.filter((task) => !nested.has(task.id)).length).map((slot) => ({ slot }))] : key === 'held' ? [{ heading, count: heldHere.length, key }, ...list] : key === 'done' ? [{ heading, count: doneList.length, key }, ...list] : key?.startsWith('donepart:') ? [{ heading, count: doneParts.find((part) => `donepart:${part.key}` === key)?.tasks.length ?? 0, key }, ...list] : key === 'done-earlier' ? [{ heading, count: earlierCount, key }] : key?.startsWith('fold:') ? [{ heading, count: tagCounts.get(heading) ?? 0, key }, ...list] : key?.startsWith('tgroup:') ? [{ heading, count: groupCounts.get(key.slice(7)) ?? 0, key }, ...list] : key === 'tsection:' ? list : key?.startsWith('tsection:') ? [{ heading, count: list.length, key }, ...list] : list.length ? [{ heading, count: heading === THREE ? list.filter((task) => !nested.has(task.id)).length : list.filter((task) => !task.light && !guests.has(task.id)).length + list.reduce((n, task) => n + (tuckedKids.get(task.id) ?? 0), 0), key: key ?? heading }, ...list] : []))
+  const rows: Row[] = groups.flatMap(([heading, list, key]) => (heading === THREE && threeOn ? [{ heading, count: list.filter((task) => !nested.has(task.id)).length, key: key ?? heading }, ...list, ...Array.from({ length: top }, (_, at) => at).slice(list.filter((task) => !nested.has(task.id)).length).map((slot) => ({ slot }))] : key === 'held' ? [{ heading, count: heldTop, key }, ...list] : key === 'done' ? [{ heading, count: doneList.length, key }, ...list] : key?.startsWith('donepart:') ? [{ heading, count: doneParts.find((part) => `donepart:${part.key}` === key)?.tasks.length ?? 0, key }, ...list] : key === 'done-earlier' ? [{ heading, count: earlierCount, key }] : key?.startsWith('fold:') ? [{ heading, count: tagCounts.get(heading) ?? 0, key }, ...list] : key?.startsWith('tgroup:') ? [{ heading, count: groupCounts.get(key.slice(7)) ?? 0, key }, ...list] : key === 'tsection:' ? list : key?.startsWith('tsection:') ? [{ heading, count: list.length, key }, ...list] : list.length ? [{ heading, count: heading === THREE ? list.filter((task) => !nested.has(task.id)).length : list.filter((task) => !task.light && !guests.has(task.id)).length + list.reduce((n, task) => n + (tuckedKids.get(task.id) ?? 0), 0), key: key ?? heading }, ...list] : []))
   // The line being written, right under the task it follows, or at the end of the day's own tasks. A subtask being
   // written is one more subtask: under the last of its task's subtasks, where ↵ adds the next, on their tree line at
   // their indent (the owner, 8 Dec: "why does the 'subtask being added' not look like the subtasks already there?").
@@ -2454,8 +2472,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           })()}
           <OptionsMenu label="More" side="bottom" align="end" sections={[
             { items: [
-              // Today's tasks in four boxes, or All's; from another tab, All's.
-              { label: 'Eisenhower matrix', hint: 'Your tasks in four boxes: urgent by date, important by the flag', on: matrixed, set: (on) => (mode === 'today' || mode === 'alltasks' ? setView({ ...view, group: on ? 'matrix' : 'when' }) : (matrixOnAll(), onOpen?.('view', 'alltasks'))) },
+              // Today's tasks in four boxes, or All's; from another tab, All's. Not on a project's page, which keeps its own
+              // look (`matrixed`): there it did nothing (the owner, 18 Dec: "why show me an eisenhower option that does not work").
+              ...(project ? [] : [{ label: 'Eisenhower matrix', hint: 'Your tasks in four boxes: urgent by date, important by the flag', on: matrixed, set: (on: boolean) => (mode === 'today' || mode === 'alltasks' ? setView({ ...view, group: on ? 'matrix' : 'when' }) : (matrixOnAll(), onOpen?.('view', 'alltasks'))) }]),
               // Sort, group and filter is the Display button beside this menu (and F): one home.
               { label: 'Your order', hint: 'In the order you set with ⌥J and ⌥K, not by date', on: view.sort === 'manual', set: (on) => setView({ ...view, sort: on ? 'manual' : 'due' }) },
             ] },
@@ -2464,9 +2483,10 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
             { items: [
               // How many top tasks the day holds: the heading and its slots change as it is picked (the owner, 9 Dec).
               ...(mode === 'today' ? [{ label: 'Top tasks', field: <TopCountChips value={top} onChange={(topTasks) => void haligtree.setSettings({ topTasks })} /> }] : []),
-              ...(focusTools ? [{ label: 'I have 15 min', hint: 'What fits in the time you have, to start one', run: () => openFits() }] : []),
+              // Only while there is an open task to do: with every one in Maybe, these did nothing a person could see.
+              ...(focusTools && openHere ? [{ label: 'I have 15 min', hint: 'What fits in the time you have, to start one', run: () => openFits() }] : []),
               { label: 'Stick Today on the desktop', run: () => stickOnDesktop('today', 'today') },
-              { label: 'Move every open task to Maybe', run: freshStart }
+              ...(openHere ? [{ label: 'Move every open task to Maybe', run: freshStart }] : [])
             ] }
           ]} />
         </span>
@@ -3863,7 +3883,8 @@ const STEP_ROW = '-mx-2 flex min-h-9 items-center gap-3 rounded-md px-2 text-bod
 function Checklist({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, id: string) => void }): React.JSX.Element {
   // Its subtasks are tasks under it (item 286, one kind of subtask): light ones (words and a tick) and full ones, read
   // live, so a tick in the list beside or the other window shows here at once. In their order, done ones kept.
-  const every = useLive(haligtree.tasks, [] as Task[])
+  // Held ones (in Maybe) and hidden ones too: a task in Maybe listed none of its subtasks (the owner, 18 Dec).
+  const every = useLive(() => Promise.all([haligtree.tasksWithHidden(), call<Task[]>('tasks:held')]).then(([all, held]) => [...all, ...held]), [] as Task[], [], undefined, 'checklist-tasks')
   const kids = useMemo(() => every.filter((one) => one.stepOf === task.id && one.status !== 'dropped')
     .sort((a, b) => (a.sortOrder ?? 1e12) - (b.sortOrder ?? 1e12) || a.createdAt.localeCompare(b.createdAt)), [every, task.id])
   const items = useMemo(() => kids.map((one): Subtask => ({ text: one.title, done: one.status === 'done' })), [kids])
