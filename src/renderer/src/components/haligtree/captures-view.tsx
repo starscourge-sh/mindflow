@@ -57,7 +57,7 @@ import { Term } from './term'
 import { GlossTimeline, PageThoughts, useRowGloss } from './gloss-line'
 import { ThoughtDock } from './thought-bar'
 import { RemindMe, SourceRow, sourceField, useFolding } from './items-view'
-import { fromCapture } from './inside-folders'
+import { fromCapture, placeLines } from './inside-folders'
 import { openPdf } from '@/components/pdf/pdf-reader'
 import { bookOf } from '@/lib/pdf-in'
 import { BookOpen, Inbox, Quote, TextSelect, Waypoints } from 'lucide-react'
@@ -153,6 +153,8 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   onOpen?: (type: string, id: string) => void
 }): React.JSX.Element {
   const all = useCaptures(true)
+  const folderOfNote = useCaptureFolderOf()
+  const everyFolder = useFolders()
   // Imported notes still in the Inbox, not yet sorted: the Inbox's “N to sort” (they waited in Writing until 18 Dec).
   const toSort = useMemo(() => (inboxPage && !unloaded(all) ? all.filter((one) => one.status === 'open' && !!one.importedAt && !one.archivedAt).map((one) => one.id) : []), [all, inboxPage])
   const [sorting, setSorting] = useState<string[] | null>(null)
@@ -703,11 +705,14 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   const rowMenu = (capture: CaptureMeta): RowItem[] => {
       const on = actsOn(capture.id, chosen)
       const rows = on.flatMap((id) => all.find((one) => one.id === id) ?? [])
+      // Where each is kept: "Take out of Thesis", as a gem's menu has it (inside-folders.tsx `placeLines`).
+      const keep = placeLines(rows.map((one) => ({ type: 'capture' as const, id: one.id })), folderOfNote, everyFolder)
       const madeTasks = on.flatMap((id) => taskOf(id) ?? [])
       const waiting = madeTasks.filter((one) => one.status === 'open')
       const lines = captureMenu(rows, {
         onPick: pickRow,
         after: () => setChosen([]),
+        keep,
         pick: { picked: chosen.includes(capture.id), all: allPicked, toggle: () => picking.toggle(capture.id), selectAll, clear: () => (chime('off'), setChosen([])) },
         also: madeTasks.length ? { rows: [
           waiting.length > 0 && { label: waiting.length === 1 ? 'Mark the task done' : `Mark ${num(waiting.length)} tasks done`, keys: 'E', run: doneEach },
@@ -974,7 +979,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
                   { label: propsOut ? 'Hide properties' : 'Show properties', run: () => (chime('tap'), setPropsOut(!propsOut)) },
                   'separator' as const
                 ] : []),
-                ...captureDots(meta)
+                ...captureDots(meta, placeLines([{ type: 'capture', id: meta.id }], folderOfNote, everyFolder))
               ]}
               tools={boardShown ? <span ref={setTools} className="contents" /> : undefined}
               looking={first !== null ? (
@@ -1195,9 +1200,10 @@ export function GoThrough({ compact, canRead, onRead, className = '' }: { compac
 /** A capture's row menu in its note's dots, less what the row over it already shows: opening, the star, the link; and hiding it, which its details have. */
 // The row's menu, the same lines (Hide until… opening beside it): only Open
 // is left out, the note being open already. The header says Pin and Copy link itself.
-export const captureDots = (capture: CaptureMeta): (MenuItem | { label: string; items: RowItem[] })[] =>
+// `keep`: where it is kept ("Take out of Thesis", inside-folders.tsx `placeLines`), as its row's menu has it.
+export const captureDots = (capture: CaptureMeta, keep: RowItem[] = []): (MenuItem | { label: string; items: RowItem[] })[] =>
   // Its islands laid out as runs of lines between rules, their submenus (“Turn it into”) kept as submenus.
-  captureMenu(capture).flatMap((item): RowItem[] => (item && item !== 'separator' && 'island' in item ? ['separator', ...item.rows] : [item])).flatMap((item): (MenuItem | { label: string; items: RowItem[] })[] => (item && item !== 'separator' && 'items' in item ? [item] : flatMenu([item]))).filter((item) => !item || item === 'separator' || item.label !== 'Open')
+  captureMenu(capture, { keep }).flatMap((item): RowItem[] => (item && item !== 'separator' && 'island' in item ? ['separator', ...item.rows] : [item])).flatMap((item): (MenuItem | { label: string; items: RowItem[] })[] => (item && item !== 'separator' && 'items' in item ? [item] : flatMenu([item]))).filter((item) => !item || item === 'separator' || item.label !== 'Open')
 
 /** The Inbox as the sidebar lists it: its mark and its colour. */
 const INBOX = SECTIONS.find((one) => one.id === 'inbox')!

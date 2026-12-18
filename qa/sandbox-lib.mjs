@@ -140,7 +140,7 @@ export async function sandbox({ width = 1000, height = 700, seeded = true, at, w
   }
   const v = (channel, ...args) => h.evaluate(([c, a]) => window.api.haligtree(c, ...a), [channel, args])
   /** Writing's notes: every note kept (filed), its name as `title`, as a page of Writing was once listed. */
-  const writing = () => h.evaluate(() => window.api.captures.list().then((all) => all.filter((one) => one.status === 'filed').map((one) => ({ ...one, title: one.label }))))
+  const writing = () => h.evaluate(() => window.api.captures.list().then((all) => all.filter((one) => one.status === 'filed' && !one.archivedAt).map((one) => ({ ...one, title: one.label }))))
   if (seeded) await untilSeeded(() => v('sandbox:state').catch(() => null), h)
   // The sandbox's reminder ("Call Mr Wolf", set by the seed for tomorrow at 9:00) pins itself once it is due, on the
   // app's one-minute look at reminders (src/main/haligtree.ts). A seeded copy kept for days has it overdue, so a minute

@@ -359,7 +359,8 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after
     ...(also?.rows ?? []),
     !one && kinds.length > 1 && { heading: kinds.join(', ') },
     one && { label: 'Open', run: () => onPick?.(capture.id), keys: '↵' },
-    { island: inbox.length ? 'Deal with it' : 'Where it went', rows: deal },
+    // Kept in Writing or a folder, it is somewhere, not gone: "Where it went" is said of what left the Inbox some other way.
+    { island: inbox.length ? 'Deal with it' : live.length && live.every((each) => each.status === 'filed') ? 'Where it is kept' : 'Where it went', rows: deal },
     // Out of the Inbox, what it can still become, as a gem's menu has it (items-view.tsx gemMenu).
     !inbox.length && live.length > 0 && { island: 'Turn it into', rows: [
       // A note kept in Writing or a folder becomes a gem too, and stays where it is (every note one kind, 18 Dec).

@@ -802,7 +802,10 @@ export function registerCaptures(): void {
     // first written, kept the first time you change them (a capture edited and then promoted still has what you
     // actually caught; only your edits count, a link's card or a tag added in bulk do not), and when, for the
     // note's "Edited 2h ago". (`$edit`: these are your words. Every value on the right is the row as it was.)
-    const fields = ([['title', patch.title], ['kind', patch.kind], ['status', patch.status]] as const).filter(([, value]) => value !== undefined)
+    // Who said it and where (a page's own work, as a gem's): kept as given, an empty one cleared. Only a new note's were
+    // written, so a page of Writing given its work kept none, and its work's page was never made.
+    const said = (value: string | undefined): string | null | undefined => (value === undefined ? undefined : value.trim() || null)
+    const fields = ([['title', patch.title], ['kind', patch.kind], ['status', patch.status], ['attribution', said(patch.attribution)], ['medium', said(patch.medium)]] as const).filter(([, value]) => value !== undefined)
     const NEW = 'cast($body as text)'
     // "Are these other words than the ones kept?" An editor's bytes are compared with their base here, where both
     // already are; the database then has nothing to compare (each time it is asked, it copies the 4 MB once more).

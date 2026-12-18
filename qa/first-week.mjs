@@ -38,12 +38,15 @@ try {
   await v('settings:set', { sounds: false, hintRate: 0, comeBack: { captures: { on: false } }, quietStart: '00:00', quietEnd: '00:00', wrapOffer: true, wrapsSeen: [] })
   // One page made in Writing, as "New note" makes it, left untitled.
   await v('article:new')
-  // What the book holds now, said in every check below: a new book is one page and nothing else.
+  // What the book holds now, said in every check below: a new book is one note, kept in Writing, and nothing else.
+  // Written down this week and kept this week are two questions, never added up: the one note is both.
   const week = await v('digest:week')
-  const captures = (await h.evaluate(() => window.api.captures.list())).length
-  const counts = `book: ${captures} captures; this week: ${week.caught} caught, ${week.kept} kept (${week.pages} pages), ${week.reviewed} reviewed, ${week.finished} finished`
+  const notes = await h.evaluate(() => window.api.captures.list())
+  const captures = notes.length
+  const inInbox = notes.filter((one) => one.status === 'open').length
+  const counts = `book: ${captures} notes, ${inInbox} in the Inbox; this week: ${week.caught} caught, ${week.kept} kept (${week.pages} pages), ${week.reviewed} reviewed, ${week.finished} finished`
   console.log(counts)
-  check('the book is new: no captures, one page kept this week', captures === 0 && week.caught === 0 && week.kept === 1 && week.pages === 1 && week.reviewed === 0 && week.finished === 0, counts)
+  check('the book is new: one note, kept in Writing, nothing in the Inbox, and the week says it was written and kept', captures === 1 && inInbox === 0 && week.caught === 1 && week.kept === 1 && week.pages === 1 && week.reviewed === 0 && week.finished === 0, counts)
   // Review before a first card: the three ways in sit whole in their cards at a narrow and a wide window, and no year
   // of empty squares ("0 days, 0 cards, 0%") sits under them (the user, 22 Nov).
   // A brand-new book plays its intro and welcome over everything: skipped, as a person in a hurry would.
