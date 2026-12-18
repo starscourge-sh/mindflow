@@ -245,7 +245,9 @@ try {
   await h.keyboard.type('Reading list')
   await wait(200)
   check('the picker\'s last row offers the new folder', /New folder “Reading list”/.test((await h.locator('[data-folder-new-pick]').textContent()) ?? ''))
-  await h.keyboard.press('Enter')
+  // Its last row pressed, as the person does: ↵ takes the top match, and a book with a folder named like it (the owner's
+  // "reading-list") would put the page there instead of making the new one.
+  await h.locator('[data-folder-new-pick]').click()
   await wait(800)
   const reading = await until(async () => (await c.v('folders')).find((one) => one.name === 'Reading list'))
   check('one step makes a Writing folder and keeps the page in it', await until(async () => reading?.side === 'writing' && (await c.v('folders:of', 'captures'))[page2] === reading.id), JSON.stringify(reading ?? null))
@@ -384,7 +386,7 @@ try {
   check('Back returns to the folder\'s list', (await rows().count()) === 2, `${await rows().count()}`)
   await c.v('folders:file', [{ type: 'capture', id: page }], null)
   await c.v('folders:file', [{ type: 'capture', id: pages[0] }], null)
-  check('the empty folder says how things get in, in one line', await until(async () => /Drag a page or note onto Thesis/.test((await h.locator('[data-folder-fact]').textContent()) ?? '')))
+  check('the empty folder says how things get in, in one line', await until(async () => /Drag a note onto Thesis/.test((await h.locator('[data-folder-fact]').textContent()) ?? '')))
   // Its front: nothing until asked; the head pointed at, "Add a cover" and "Add words" as quiet icons among its actions
   // (never chips over or under the path); words typed are kept as it is left.
   check('its front is empty to start', (await h.locator('[data-folder-words]').count()) === 0 && (await h.locator('[data-folder-cover]').count()) === 0)

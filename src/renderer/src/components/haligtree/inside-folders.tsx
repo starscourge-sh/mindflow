@@ -51,8 +51,8 @@ export function placeLines(these: { type: FolderKind; id: string }[], homes: Rec
   const kept = [...new Set(these.map((one) => homes[one.id]).filter(Boolean))]
   const types = [...new Set(these.map((one) => one.type))]
   const stays = { capture: 'Stays in Writing, at its top', nugget: 'Stays in Gems', question: 'Stays in Questions', task: 'Stays in Tasks' }
-  // Only gems have a copy made of them or their links read here (main/groups.ts); a note's own menu has its own.
-  const written = these.every((one) => one.type === 'nugget' || one.type === 'question')
+  // Gems and notes have a copy made of them, and their links read, here (main/groups.ts, both tables); tasks do not.
+  const written = these.every((one) => one.type !== 'task')
   const ids = these.map((one) => one.id)
   return [
     kept.length > 0 && {
@@ -64,8 +64,8 @@ export function placeLines(these: { type: FolderKind; id: string }[], homes: Rec
     written && {
       label: n > 1 ? `Duplicate ${num(n)} notes` : 'Duplicate',
       // Each beside its own, in its own list's order: a gem among Gems, a question among Questions.
-      run: () => void Promise.all((['nugget', 'question'] as const).map((list) => {
-        const mine = these.filter((one) => one.type === list).map((one) => one.id)
+      run: () => void Promise.all(([['nugget', 'nugget'], ['question', 'question'], ['capture', 'writing']] as const).map(([type, list]) => {
+        const mine = these.filter((one) => one.type === type).map((one) => one.id)
         return mine.length ? groups.clone(list, mine) : []
       })).then((lists) => lists.flat()).then((made) => (chime('copy'), done(), toast(n > 1 ? `Duplicated ${num(n)} notes` : 'Duplicated', () => void groups.unclone(made))))
     },

@@ -28,7 +28,8 @@ export function WritingList({ pages, lit, onOpen, under }: { pages: CaptureMeta[
   const ordered = useMemo(() => [...pages].sort((a, b) => (b.editedAt ?? b.capturedAt).localeCompare(a.editedAt ?? a.capturedAt)), [pages])
   const groups = useMemo((): [string, Entry[]][] => [['', ordered.map((one) => keptEntry(fromCapture(one), () => menuNow.current('capture', one.id, () => onOpen('capture', one.id)) ?? []))]], [ordered]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div data-writing-list="" className="flex flex-col">
+    // `data-side-list`: the sidebar's list, as Gems' (items-view.tsx `SideShell`), so its rows walk and read as that one does.
+    <div data-side-list="" data-writing-list="" className="flex min-h-full min-w-0 flex-1 flex-col">
       {under}
       {ordered.length > 0 && <NoteList groups={groups} density="list" table="captures" cursor={cursor} onCursor={setCursor} selected={lit} onPick={(id) => onOpen('capture', id)} />}
     </div>

@@ -4,6 +4,7 @@ import type { Editor, JSONContent } from '@tiptap/core'
 import type { Node as PMNode } from '@tiptap/pm/model'
 
 import { chime } from '@/lib/sound'
+import { domOf } from '@/lib/editor-dom'
 import { useDetailsShown } from '@/lib/reading'
 import { folders, type FolderQuote } from '@/lib/folders'
 import { openSource, sources, type Margin } from '@/lib/sources'
@@ -108,8 +109,8 @@ export function Marginalia({ id, names, editor }: { id: string; names: string[];
 
   // A quote dropped on the page lands between its blocks, where it was let go.
   useEffect(() => {
-    const view = editor()?.view
-    const dom = view?.dom
+    // Its words only once on the page: before that tiptap's `view.dom` throws (lib/editor-dom.ts).
+    const dom = domOf(editor())
     if (!dom) return
     const over = (event: DragEvent): void => void (event.dataTransfer?.types.includes(MIME) && event.preventDefault())
     const drop = (event: DragEvent): void => {
@@ -246,7 +247,7 @@ export function FolderMargin({ id, editor, beside = false }: { id: string; edito
   }, [id])
   // A quote dropped on the page lands where it was let go, as the people's margin takes one (above).
   useEffect(() => {
-    const dom = editor()?.view?.dom
+    const dom = domOf(editor())
     if (!dom || !from) return
     const over = (event: DragEvent): void => void (event.dataTransfer?.types.includes(MIME) && event.preventDefault())
     const drop = (event: DragEvent): void => {

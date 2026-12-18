@@ -146,7 +146,7 @@ export async function keepIn(things: Thing[], folder: { id: string; name: string
   if (folder && things.every((one) => one.type === 'task')) return refuse('Tasks live in projects: use “Move to project…”')
   // Writing's and Gems' folders stay apart: every way in (a drag, the picker, ⌘K, a key) is refused here, in words.
   const side = folder ? (liveNow<Folder[]>('folders') ?? []).find((one) => one.id === folder.id)?.side : undefined
-  if (side && things.some((one) => one.type !== 'task' && sideFor(one.type) !== side)) return refuse(side === 'gems' ? 'Gems folders hold gems: make it a gem first' : 'Writing folders hold writing: keep a gem in a Gems folder')
+  if (side && things.some((one) => one.type !== 'task' && sideFor(one.type) !== side)) return refuse(side === 'gems' ? 'Gems folders hold gems: make it a gem first' : 'Writing folders hold notes: keep a gem in a Gems folder')
   // Drawn where it goes in this very frame, every list at once; the book catches up behind it (haligtree.ts `landing`).
   // Where it leaves, its row fades as the rows after it close up (room.ts `leaveFading`).
   const lands = landsFor(things, folder?.id ?? null, titles)
@@ -168,7 +168,7 @@ export async function keepIn(things: Thing[], folder: { id: string; name: string
 /** A new folder named `name` (in `parent`), and these things kept in it: one step, one notice, one Undo for both. */
 export async function keepInNew(things: Thing[], name: string, parent: string | null = null, side: Side = things.length && things.every((one) => one.type === 'nugget') ? 'gems' : 'writing'): Promise<string> {
   if (things.some((one) => one.type !== 'task' && sideFor(one.type) !== side)) {
-    refuse(side === 'gems' ? 'Gems folders hold gems: make it a gem first' : 'Writing folders hold writing: keep a gem in a Gems folder')
+    refuse(side === 'gems' ? 'Gems folders hold gems: make it a gem first' : 'Writing folders hold notes: keep a gem in a Gems folder')
     return ''
   }
   const id = await folders.make(name, parent, side)

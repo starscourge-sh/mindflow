@@ -308,7 +308,7 @@ export function GroupedList({ bundles, ordered, preview, onDrop, picked, onLetGo
           target: `folder:${folder.dataset.folderDrop}`,
           how: 'join',
           into: folder.dataset.folderDrop,
-          label: wrong ? (listKind === 'nugget' ? 'Gems folders hold gems: make it a gem first' : 'Writing folders hold writing: make it a page first') : `Move ${num(manyRef.current.length)} into ${called}`,
+          label: wrong ? (listKind === 'nugget' ? 'Gems folders hold gems: make it a gem first' : 'Writing folders hold notes: make it a note first') : `Move ${num(manyRef.current.length)} into ${called}`,
           gap: null,
           around: [],
           refused: wrong || undefined,
