@@ -25,13 +25,13 @@ export type OneNoteResult = { moved: true; done: OneNote } | { moved: false; why
 
 /** Columns a page carries over into a note, by the note's column name (a page's own name where they differ). */
 const KEPT = ['pinned_at', 'remind_at', 'attribution', 'medium', 'page_url', 'archived_at', 'archived_was', 'fields', 'aliases',
-  'kind_was', 'folder_id', 'group_id', 'group_order', 'source_at', 'revisions', 'starred_at', 'last_visited_at', 'binned_was']
+  'kind_was', 'folder_id', 'origins', 'written_from', 'group_id', 'group_order', 'source_at', 'revisions', 'starred_at', 'last_visited_at', 'binned_was']
 /** A page's columns read into its note in other ways (named here so the check below knows them). */
 const READ = ['id', 'tier', 'title', 'kind', 'body', 'created_at', 'updated_at', 'source', 'private', 'surfacing_weight',
   'capture_id', 'binned_at', 'unsorted']
 
 /** Columns a note needs to hold everything a page had. */
-const NEW_COLUMNS = ['group_id text', 'group_order real', 'source_at text', 'revisions integer not null default 0', 'starred_at text', 'last_visited_at text']
+const NEW_COLUMNS = ['group_id text', 'group_order real', 'source_at text', 'revisions integer not null default 0', 'starred_at text', 'last_visited_at text', 'origins text', 'written_from text']
 
 /** Every place a note's words are kept, where a link to a page may be written. */
 const WORDS: [table: string, column: string][] = [

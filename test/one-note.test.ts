@@ -64,6 +64,8 @@ function book(): DatabaseSync {
   page.run(P.secret, 'Private', '{"type":"doc"}', '2026-10-05T00:00:00.000Z', OLD, '', null, 0, null, null, 1, null, null, null, null, null, 0, null)
   page.run(P.away, 'Archived', '{"type":"doc"}', '2026-10-06T00:00:00.000Z', OLD, '', 'f1', 0, null, null, 0, OLD, '{"pinned":null}', null, null, null, 0, null)
   page.run(P.grouped, 'In a group', '{"type":"doc"}', '2026-10-07T00:00:00.000Z', OLD, '', null, 0, null, null, 0, null, null, 'g1', 2, null, 0, null)
+  // Where a page's words came from: the notes it was made of, and the note it was written from.
+  db.prepare('update nuggets set origins = ?, written_from = ? where id = ?').run('["c-open","c-gone"]', 'c-filed', P.filed)
   db.exec(`insert into nuggets (id, tier, kind, body, created_at, capture_id) values ('gem', 'nugget', 'quote', '${link(`article:${P.filed}`)}', '${OLD}', '${P.filed}'),
     ('card', 'card', 'note', '{}', '${OLD}', null)`)
   const capture = db.prepare('insert into captures (id, number, kind, status, body, original_body, captured_at, folder_id) values (?, ?, ?, ?, ?, ?, ?, ?)')
@@ -117,7 +119,7 @@ test("an everyday writer's book opens after the update with every page a note in
     // Each page where it was: kept in Writing or its folder, the Inbox for an unsorted import, the Bin, private, archived, grouped.
     type Note = { status: string; folder_id: string | null; number: number; named: number; title: string; private: number; archived_at: string | null; exited_at: string | null;
       binned_was: string | null; group_id: string | null; group_order: number | null; origin_id: string | null; imported_at: string | null; captured_at: string; edited_at: string;
-      fields: string | null; revisions: number }
+      fields: string | null; revisions: number; origins: string | null; written_from: string | null }
     const note = (id: string): Note => one<Note>(db, 'select * from captures where id = ?', id)
     assert.deepEqual([P.filed, P.folder, P.inbox, P.bin, P.secret, P.away, P.grouped].map((id) => [note(id).status, note(id).folder_id]),
       [['filed', null], ['filed', 'f1'], ['open', null], ['discarded', null], ['filed', null], ['filed', 'f1'], ['filed', null]])
@@ -129,6 +131,7 @@ test("an everyday writer's book opens after the update with every page a note in
     assert.deepEqual([note(P.grouped).group_id, note(P.grouped).group_order], ['g1', 2])
     assert.deepEqual([note(P.filed).named, note(P.filed).title, note(P.filed).origin_id, note(P.filed).fields, note(P.filed).revisions, note(P.filed).edited_at],
       [1, 'Filed', 'c-open', '{"rating":4}', 3, OLD])
+    assert.deepEqual([note(P.filed).origins, note(P.filed).written_from], ['["c-open","c-gone"]', 'c-filed'], 'a page made from notes still knows which')
     assert.deepEqual([note(P.folder).imported_at, note(P.filed).imported_at], ['2026-10-02T00:00:00.000Z', null], 'only an imported page counts as imported')
     assert.equal(note('c-filed').status, 'filed', 'Inbox notes are untouched')
     assert.equal(one<{ body: string }>(db, "select body from captures where id = 'c-filed'").body, '{"text":"from a news article: read it"}', 'words that only say "article:" stay')
