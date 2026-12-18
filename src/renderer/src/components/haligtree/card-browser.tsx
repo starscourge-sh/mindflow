@@ -710,10 +710,12 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
       Show {num(Math.min(200, list.length - limit))} more <span className="font-normal text-muted-foreground">of {num(list.length - limit)}</span>
     </button>
   )
-  // The grid of cards is drawn where you are looking (and a screen either side), however many thousand it holds.
+  // The grid of cards is drawn where you are looking (and a screen either side), however many thousand it holds. So is
+  // the list, up to what "Show more" has let in: drawn whole, each press drew every row again, 200 more each time
+  // (30,000 cards: 175 ms at 200 rows, 353 ms at 1,200, and on).
   const body = (list: BrowsedCard[]): React.JSX.Element => density === 'grid'
     ? <div data-card-grid className="isolate flex flex-col gap-1.5 py-2"><Windowed items={list} render={cell} className="grid grid-cols-[repeat(auto-fill,minmax(min(14rem,calc(50%-0.25rem)),1fr))] items-start gap-1.5" /></div>
-    : <><div className="flex flex-col">{list.slice(0, limit).map(cell)}</div>{more(list)}</>
+    : <><div className="flex flex-col"><Windowed items={list.slice(0, limit)} render={cell} className="flex flex-col" /></div>{more(list)}</>
   // Table names its columns, in the rows' own boxes.
   const head = density === 'compact' && (
     <TableHead columns={[{ label: 'Stage', className: TABLE_LEAD }, { label: 'Question', className: `${TABLE_NAME} ${COLUMNS.name}` }, { label: 'Answer', className: `${TABLE_QUIET} ${COLUMNS.answer}` },
