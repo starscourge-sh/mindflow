@@ -3955,10 +3955,31 @@ export function registerHaligtree(): void {
   // today: cards seen before, graded anything but Again. Best: the most remembered on any earlier day, and
   // how many days there were to beat, so a record is only called one when there was a real past to set it against.
   const pastRemembered = pastKept((today) => db.prepare("select date(reviewed_at, 'localtime') day, count(distinct case when first = 0 and grade > 1 then item_id end) n from review_log where reviewed_at < ? group by day").all(today) as { day: string; n: number }[])
+  // Each card's proof: the first time it was remembered across 15 days or more, kept by card. Only the cards written since
+  // (a grade, an undo, a reset, a card put away: card_touched) are read again: read whole, every review the book holds
+  // was gone through each time the end of a session showed (100,000 reviews: 100 to 170 ms of main).
+  const ASKED_CARD = `coalesce(prompt, '') != '' and coalesce(body, '') not like '%#${EXAMPLE_TAG}"' and archived_at is null and binned_at is null`
+  let proofsKept: { at: number; of: Map<string, number> } | null = null
+  const provenAt = (): number[] => {
+    const { ids, now: at } = touchedSince(proofsKept?.at ?? Infinity)
+    if (!proofsKept || ids.length > 2000) {
+      const rows = db.prepare(`select item_id as id, min(reviewed_at) at from (select item_id, reviewed_at, grade, julianday(reviewed_at) - julianday(lag(reviewed_at) over (partition by item_id order by reviewed_at)) gap from review_log)
+        where grade > 1 and gap >= 15 and item_id in (select id from nuggets where ${ASKED_CARD}) group by item_id`).all() as { id: string; at: string }[]
+      proofsKept = { at, of: new Map(rows.map((row) => [row.id, Date.parse(row.at)])) }
+    } else if (ids.length) {
+      const one = db.prepare(`select min(reviewed_at) at from (select reviewed_at, grade, julianday(reviewed_at) - julianday(lag(reviewed_at) over (order by reviewed_at)) gap from review_log where item_id = ?)
+        where grade > 1 and gap >= 15 and exists (select 1 from nuggets where id = ? and ${ASKED_CARD})`)
+      for (const id of ids) {
+        const found = (one.get(id, id) as { at: string | null } | undefined)?.at
+        if (found) proofsKept.of.set(id, Date.parse(found))
+        else proofsKept.of.delete(id)
+      }
+      proofsKept.at = at
+    }
+    return [...proofsKept.of.values()]
+  }
   handle('review:grown', () => {
-    const proofs = (db.prepare(`select min(reviewed_at) at from (select item_id, reviewed_at, grade, julianday(reviewed_at) - julianday(lag(reviewed_at) over (partition by item_id order by reviewed_at)) gap from review_log)
-      where grade > 1 and gap >= 15 and item_id in (select id from nuggets where coalesce(prompt, '') != '' and coalesce(body, '') not like '%#${EXAMPLE_TAG}"' and archived_at is null and binned_at is null) group by item_id`).all() as { at: string }[])
-      .map((row) => Date.parse(row.at))
+    const proofs = provenAt()
     const monthAgo = startOfDay(-29)
     const today = new Date(startOfDay(0)).toISOString()
     const remembered = (db.prepare('select count(distinct item_id) n from review_log where first = 0 and grade > 1 and reviewed_at >= ?').get(today) as { n: number }).n
