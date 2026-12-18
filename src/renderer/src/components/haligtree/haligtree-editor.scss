@@ -511,6 +511,20 @@
   }
 }
 
+// In a column's gap, beside the right column's words (clearOfLines in haligtree-editor.tsx): the grip alone, narrow, in
+// the gap's right part, the resize line keeping the centre (.mf-column-seam).
+.tiptap-drag-handle[data-seam] {
+  width: 0.625rem;
+
+  > button:not(.tiptap-drag-handle-grip) {
+    display: none;
+  }
+
+  .tiptap-drag-handle-grip svg {
+    flex: none;
+  }
+}
+
 // After a folded heading's words: what is hidden, and a click to bring it back.
 .tiptap.ProseMirror.haligtree-editor .mf-fold-more {
   display: inline-flex;
@@ -2342,6 +2356,9 @@ html[data-motion="off"] .tiptap-drag-handle.is-shown {
   &.is-shown {
     opacity: 1;
     pointer-events: auto !important;
+    // Over a sticker stuck in the margin beside its line: the grip on top, where the hand reaches for it (the plugin's
+    // own inline 10 sat under a sticker brought to the front). The sticker is pressed anywhere else on it.
+    z-index: 30 !important;
   }
 
   // On show, it glides from block to block with the pointer, as the margin's cue does (page-looks.css), never

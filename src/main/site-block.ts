@@ -593,7 +593,7 @@ export function registerSiteBlock({ notify }: { notify: (notice: BlockNotice) =>
     const mark = `${Date.now().toString(36)}${(marks++).toString(36)}`
     const place = await layer.away(front, pageFor(site, url, mark))
     if (!place) return
-    sent.set(site, [...(sent.get(site) ?? []), { app: front, ...place, url, at: Date.now(), mark }])
+    ;(sent.get(site) ?? sent.set(site, []).get(site)!).push({ app: front, ...place, url, at: Date.now(), mark })
     keep()
     // Work hours are no session: nothing is counted against one.
     if (!round.id.startsWith('hours:')) db.prepare('insert into session_blocks (session_id, site, count) values (?, ?, 1) on conflict (session_id, site) do update set count = count + 1').run(round.id, site)

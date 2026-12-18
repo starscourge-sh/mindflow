@@ -92,7 +92,7 @@ export function pageImage(src: string, page: number): Promise<string | null> {
   const key = `${src}#${page}`
   if (drawn.has(key)) return Promise.resolve(drawn.get(key)!)
   wantedNow = { src, page }
-  const made = new Promise<string | null>((done) => waiting.set(key, [...(waiting.get(key) ?? []), done]))
+  const made = new Promise<string | null>((done) => (waiting.get(key) ?? waiting.set(key, []).get(key)!).push(done))
   void pump()
   return made
 }

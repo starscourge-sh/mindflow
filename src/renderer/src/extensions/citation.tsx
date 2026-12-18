@@ -77,6 +77,8 @@ function CitationView({ node, editor, getPos }: ReactNodeViewProps): React.JSX.E
   return (
     <NodeViewWrapper as="span" className="mf-citation" data-citation={attrs.work || attrs.pending} data-citation-missing={missing ? "" : undefined} data-citation-editing={editing ? "" : undefined}
       data-citation-note={numbered && !editing ? "" : undefined}
+      // Carried as the work it opens, as any link in a note is (split-drop.tsx `sourceOf`): to a split, or a row of tabs.
+      data-drag-open={attrs.work && !waiting && !editing ? `work:${attrs.work}` : undefined} data-drag-title={attrs.work || undefined}
       title={waiting ? undefined : missing ? "Not found: click to fill it in by hand" : numbered ? inText(attrs, style) : undefined}
       onMouseDown={(event: React.MouseEvent) => event.button === 0 && !editing && event.preventDefault()}
       onClick={() => {
@@ -245,6 +247,9 @@ function drawCited(all: CiteAttrs[], look: Look = citeLook): HTMLElement {
     // The words open the work's page; its DOI stays a link of its own after them.
     words.append(...spans(at >= 0 ? [...runs.slice(0, -1), { ...last!, text: last!.text.slice(0, at).trimEnd() }] : runs))
     words.addEventListener("click", () => (chime("page"), openSource("medium", one.work)))
+    // Carried as the work it opens, as the citation in the note is.
+    words.dataset.dragOpen = `work:${one.work}`
+    words.dataset.dragTitle = one.work
     row.append(words)
     if (at >= 0) {
       const anchor = document.createElement("a")

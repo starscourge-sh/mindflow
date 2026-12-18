@@ -39,14 +39,14 @@ export function findPair(notes: PairNote[], filing: Set<string>, book: string[],
   // A tag's own word is the subject, not a thread between two.
   const tagWords = new Set(usable.flatMap(subjects))
   const byWord = new Map<string, PairNote[]>()
-  for (const note of usable) for (const word of mine.get(note.id)!) if (seen.get(word) === 2 && !tagWords.has(word)) byWord.set(word, [...(byWord.get(word) ?? []), note])
+  for (const note of usable) for (const word of mine.get(note.id)!) if (seen.get(word) === 2 && !tagWords.has(word)) (byWord.get(word) ?? byWord.set(word, []).get(word)!).push(note)
   const words = [...byWord].filter(([, two]) => two.length === 2 && apart(two[0], two[1])).sort((x, y) => x[0].localeCompare(y[0]))
   const word = turn(words)
   if (word) return { a: word[1][0], b: word[1][1], why: { kind: 'word', word: word[0] } }
 
   const sources: Pair[] = []
   const bySource = new Map<string, PairNote[]>()
-  for (const note of usable) if (note.who?.trim()) bySource.set(note.who.trim().toLowerCase(), [...(bySource.get(note.who.trim().toLowerCase()) ?? []), note])
+  for (const note of usable) if (note.who?.trim()) (bySource.get(note.who.trim().toLowerCase()) ?? bySource.set(note.who.trim().toLowerCase(), []).get(note.who.trim().toLowerCase())!).push(note)
   for (const list of bySource.values())
     for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) if (apart(list[i], list[j])) sources.push({ a: list[i], b: list[j], why: { kind: 'source', source: list[i].who!.trim() } })
   const source = turn(sources)

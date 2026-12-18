@@ -94,7 +94,7 @@ export function bookHome(db: DatabaseSync) {
     const lately = all.filter((row) => row.made >= ago(60) || row.at >= ago(60))
     const tagged = new Map<string, Shelved[]>()
     for (const row of lately) {
-      for (const tag of noteTags(row.title, row.body, row.fields)) tagged.set(tag, [...(tagged.get(tag) ?? []), strip(row)])
+      for (const tag of noteTags(row.title, row.body, row.fields)) (tagged.get(tag) ?? tagged.set(tag, []).get(tag)!).push(strip(row))
     }
     const metaRows = db.prepare('select tag, color, home_hidden from tag_meta').all() as { tag: string; color: string | null; home_hidden: number }[]
     const colours = new Map(metaRows.map((row) => [row.tag, row.color]))

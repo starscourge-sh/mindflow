@@ -6,7 +6,7 @@ import { EASING } from '@/lib/motion'
 import { chime } from '@/lib/sound'
 import { projectSaid, addSection, linkFolder, newProjectHere, projectPath, projects, renameSection, ungroupTasks, useProjects, type Project, type TaskSection } from '@/lib/projects'
 import { openNote, sectionMenu, useFolderNotes, useProjectLook, useSectionNaming } from '@/lib/sections'
-import { haligtree, useLive, type Task } from '@/lib/haligtree'
+import { haligtree, unloaded, useLive, type Task } from '@/lib/haligtree'
 import { IconChoice } from './kept-groups'
 import { NameInPlace } from './name-in-place'
 import { RowMenu, openFromGrip, type RowItem } from './row-menu'
@@ -22,6 +22,8 @@ import { ProjectsTree, projectMenu } from './side-projects'
 import { ProjectMark } from './side-folder-section'
 import { TasksTabs, TasksView } from './tasks-view'
 import { Empty, Island, Kbd, Page, Rolling, Tip, openTag, quietly, sayNow, typing } from './ui'
+import { Example } from './example'
+import { EXAMPLE } from '@/lib/examples'
 import { num } from '../../../../main/dates'
 
 /**
@@ -49,10 +51,17 @@ export function ProjectsView({ onOpen }: { onOpen: (type: string, id: string) =>
         <Button variant="ghost" size="sm" data-projects-new="" onClick={() => void newProjectHere(null)}><Plus className="size-3.5" />New project</Button>
       </>}>
       <TasksTabs mode="projects" onOpen={onOpen} />
+      {/* None ever made: the tab as it will look, a few made-up projects drawn by its own tree (one holding a
+          sub-project), as every list shows itself; the one thing to do is a button in its line. */}
+      {!unloaded(all) && !all.length && (
+        <Example tryIt={<><strong><button type="button" data-projects-first="" onClick={() => void newProjectHere(null)} className="cursor-pointer text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60">start a project</button> for one goal: a course, a move, a paper.</strong> Its tasks are kept together, and a big one holds smaller ones inside it.</>}>
+          <div className="list-edge mt-4 flex flex-col"><ProjectsTree page rows={exampleProjects()} onOpen={() => undefined} /></div>
+        </Example>
+      )}
       <div data-projects-page="" className="list-edge mt-4 mb-6 flex flex-col">
-        {/* Nothing yet: the app's own empty page and the one thing to do. */}
-        {!live.length && (
-          <Empty title="No projects yet" art={<ProjectMark project={{ icon: null, color: null }} className="size-11" />}
+        {/* All put away in the Archive: none on show, and the way to start again. */}
+        {!live.length && archived > 0 && (
+          <Empty title="No projects yet"
             action={<Button size="sm" data-projects-first="" onClick={() => void newProjectHere(null)}><Plus className="size-3.5" />New project</Button>}>
             A project keeps the tasks of one goal together: a course, a move, a paper.
           </Empty>
@@ -74,6 +83,19 @@ export function ProjectsView({ onOpen }: { onOpen: (type: string, id: string) =>
   )
 }
 
+/** A made-up project for the empty tab's example: never saved, its id an example's. */
+const exampleProject = (n: number, name: string, color: string | null, open: number, parent: number | null = null): Project => ({
+  id: `${EXAMPLE}project-${n}`, name, icon: null, color, parent: parent === null ? null : `${EXAMPLE}project-${parent}`, starred: 0, archived: 0,
+  folded: 0, open, maybe: 0, done: 0, folder: null, gathers: null
+})
+/** A course with an essay inside it, a trip and a reading year: what people keep projects for. */
+const exampleProjects = (): Project[] => [
+  exampleProject(1, 'Shakespeare course, spring term', 'purple', 4),
+  exampleProject(2, 'Essay: Why Hamlet waits', 'purple', 3, 1),
+  exampleProject(3, 'Austen weekend in Bath', 'green', 5),
+  exampleProject(4, 'Read the Gothic novels', 'orange', 2)
+]
+
 /**
  * One project's page: its tasks as every Tasks list has them (the same rows, keys, menus, drag and sections by day),
  * new ones landing in it, its groups heading the list. Over the list, the project itself, apart: its path, its icon and
@@ -85,7 +107,7 @@ export function ProjectView({ id, focus, onOpen }: { id: string; focus?: string;
   const keep = useCallback((task: Task) => task.projectId === id, [id])
   const [look, setLook] = useProjectLook(id)
   // Gone: the project's own mark, as every other place draws a project (work list 279), never a book.
-  if (!project) return <Page title="project"><TasksTabs mode="projects" again onOpen={onOpen} /><Empty title="This project is gone" art={<ProjectMark project={{ icon: null, color: null }} className="size-11" />}>It was deleted. Its tasks stayed in Tasks.</Empty></Page>
+  if (!project) return <Page title="project"><TasksTabs mode="projects" again onOpen={onOpen} /><Empty title="This project is gone">It was deleted. Its tasks stayed in Tasks.</Empty></Page>
   // List or Board, as Todoist offers both for every project: small, at the line's right, kept for each project.
   const looks = <TabChips name={`project-look-${id}`} data="project-look" tabs={[{ value: 'list', label: 'List' }, { value: 'board', label: 'Board' }]} value={look} onChange={setLook} />
   // "Projects" lit, as the page is one of them; pressed, it goes back to the list of them (the owner, 30 Nov).

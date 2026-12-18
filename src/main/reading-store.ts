@@ -74,7 +74,7 @@ export function readingStore(db: DatabaseSync) {
       const kept = new Map((db.prepare('select * from reading_kept').all() as Kept[]).map((one) => [one.src, one]))
       const collections = (db.prepare('select id, name, position from reading_collections order by position, name').all() as { id: string; name: string; position: number }[])
       const members = new Map<string, string[]>()
-      for (const one of db.prepare('select collection_id as id, src from reading_collection_books order by position').all() as { id: string; src: string }[]) members.set(one.src, [...(members.get(one.src) ?? []), one.id])
+      for (const one of db.prepare('select collection_id as id, src from reading_collection_books order by position').all() as { id: string; src: string }[]) (members.get(one.src) ?? members.set(one.src, []).get(one.src)!).push(one.id)
       const order = new Map(collections.map((one, at) => [one.id, at]))
       const counts = new Map<string, number>()
       const entries = library.map((row): ReadingEntry => {

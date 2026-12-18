@@ -86,6 +86,15 @@ const drain = (deadline: IdleDeadline): void => {
 const later = (job: () => void): void => void (jobs.push(job) === 1 && requestIdleCallback(drain, { timeout: 400 }))
 
 /**
+ * Files already drawn in this window. A picture carried to another place in its note is a new <img> there: decoded
+ * apart from the page and given its colours to fade in over, it stood as a dark empty box for a frame, then half
+ * drawn, then whole (the owner's frames, 18 Dec, the painting set down in Mnemosyne). One already drawn is decoded with
+ * the page and shown whole in the frame it lands in, with no stand-in.
+ */
+const drawn = new Set<string>()
+export const drawnBefore = (src: string | null | undefined): boolean => !!src && drawn.has(src)
+
+/**
  * Keep a picture's place, and show its colours there until it is drawn, then
  * fade it in over them (180ms; at once with Motion off or Reduce motion).
  * A picture whose look is not known yet is given one when it is, if it is
@@ -124,7 +133,8 @@ export function holdPlace(img: HTMLImageElement, soon = false): void {
   }
   if (img.complete) own()
   else img.addEventListener("load", own, { once: true })
-  if ((img.complete && img.naturalWidth) || !hash || img.dataset.waiting !== undefined) return
+  if (src) img.addEventListener("load", () => void drawn.add(src), { once: true })
+  if ((img.complete && img.naturalWidth) || drawn.has(src ?? "") || !hash || img.dataset.waiting !== undefined) return
   img.dataset.waiting = ""
   let blur = ""
   const paint = (): void => {

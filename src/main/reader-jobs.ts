@@ -21,7 +21,7 @@ import { cut } from './clip'
 import { everyCardInParts, everyProof, rememberedByDay, studyReadInParts } from './book-cards'
 
 /** A turn of the event loop between two parts of a long read: the next ask waiting is answered there. */
-const breathe = (): Promise<void> => new Promise((done) => setImmediate(done))
+const turn = (): Promise<void> => new Promise((done) => setImmediate(done))
 
 /**
  * Everything the reading thread can be asked (reader.ts), by name: search,
@@ -32,7 +32,8 @@ const breathe = (): Promise<void> => new Promise((done) => setImmediate(done))
  *
  * Each takes `gone` first: whether its asker has left since it was asked.
  */
-export function bookJobs(db: DatabaseSync, pictures: Pictures, needs: OffersNeeds) {
+/** `breathe`: the pause between two parts of a whole-book read; the reading thread's waits until no short ask is left. */
+export function bookJobs(db: DatabaseSync, pictures: Pictures, needs: OffersNeeds, breathe: () => Promise<void> = turn) {
   const finder = bookFinder(db, pictures)
   const offers = bookOffers(db, needs)
   const feed = bookFeed(db)
@@ -183,9 +184,13 @@ export type ToThread =
   | { crash: true }
   /** A test run only: the clock moved by this many ms, as main's and every window's are (qa/sandbox-lib.mjs shiftClock). */
   | { clock: number }
+  /** A test run only: start a CPU profile of the thread, or stop it and send it back (`profiled`). */
+  | { profile: boolean }
 export type FromThread =
   | { id: number; value: unknown; reads: number }
   | { id: number; error: string }
   | { need: number; op: string; body: Record<string, unknown> }
   /** Pictures search met that have no words read yet. */
   | { unread: string[] }
+  /** A test run only: the thread's CPU profile, asked for with `profile: false`. */
+  | { profiled: unknown }

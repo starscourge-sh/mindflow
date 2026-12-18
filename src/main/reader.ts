@@ -125,10 +125,13 @@ function onMain(one: Ask): void {
     .finally(() => over(one))
 }
 
+/** A test run only: waiting for the thread's CPU profile (`readerProfile`). */
+let profiled: ((profile: unknown) => void) | null = null
 const faults = new Set<string>()
 function heard(said: FromThread): void {
   if ('need' in said) return void understand(said.op, said.body, 'background').then((value) => tell({ answer: said.need, value }))
   if ('unread' in said) return readSoon(said.unread)
+  if ('profiled' in said) return void (profiled?.(said.profiled), (profiled = null))
   const one = sent.get(said.id)
   if (!one) return
   if ('error' in said) {
@@ -180,7 +183,12 @@ export function startReader(db: DatabaseSync, file: string): void {
   thread.unref()
   // A development or test run reads what was asked, and can stop the thread as a fault would.
   if (!app.isPackaged || process.env.HALIGTREE_QA_AWAY)
-    Object.assign(globalThis, { readerStats: () => ({ ...stats, alive: !!thread, inHand: sent.size, waiting: behind.size, doing: [...sent.values()].map((one) => one.kind) }), readerCrash: () => tell({ crash: true }) })
+    Object.assign(globalThis, {
+      readerStats: () => ({ ...stats, alive: !!thread, inHand: sent.size, waiting: behind.size, doing: [...sent.values()].map((one) => one.kind) }),
+      readerCrash: () => tell({ crash: true }),
+      // The thread's CPU profile: started with `true`, sent back as the answer to `false` (null if none was started).
+      readerProfile: (on: boolean): Promise<unknown> => (on ? (tell({ profile: true }), Promise.resolve(true)) : new Promise((done) => ((profiled = done), tell({ profile: false }))))
+    })
 }
 
 /**

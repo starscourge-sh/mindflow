@@ -76,23 +76,36 @@ export async function everyCardInParts(db: DatabaseSync, own: boolean, breathe: 
   return step.value
 }
 
-/** Every card, as parts: each part a query or a thousand cards made, a pause (`yield`) between two. */
+/**
+ * A query's rows a part at a time, a pause (`yield`) after every `size` rows: a read of 30,000 cards or 90,000 reviews in
+ * one go held the reading thread 100 to 500 ms after an import, and Home's pictures waited behind it.
+ */
+function* rowsInParts<Row>(db: DatabaseSync, sql: string, each: (row: Row) => void, size = 2000): Generator<void, void> {
+  let n = 0
+  for (const row of db.prepare(sql).iterate() as Iterable<Row>) {
+    each(row)
+    if (++n % size === 0) yield
+  }
+}
+
+/** Every card, as parts: a few thousand rows read, or a thousand cards made, a pause (`yield`) between two. */
 function* cardsRead(db: DatabaseSync, own: boolean): Generator<void, CardListed[]> {
   const theirs = own ? `item_id in (select id from nuggets where ${OWN_CARD})` : '1'
   // Known (remembered across 15 days or more) and the seconds a card takes, each review counted as 60 at most.
-  const known = new Set((db.prepare(`select distinct item_id as id from (select item_id, grade, julianday(reviewed_at) - julianday(lag(reviewed_at) over (partition by item_id order by reviewed_at)) gap from review_log where ${theirs}) where grade > 1 and gap >= 15`).all() as { id: string }[]).map((row) => row.id))
+  const known = new Set<string>()
+  yield* rowsInParts<{ id: string }>(db, `select distinct item_id as id from (select item_id, grade, julianday(reviewed_at) - julianday(lag(reviewed_at) over (partition by item_id order by reviewed_at)) gap from review_log where ${theirs}) where grade > 1 and gap >= 15`, (row) => known.add(row.id))
   yield
-  const pace = new Map((db.prepare(`select item_id as id, avg(min(ms, 60000)) ms, count(ms) n from review_log where ms is not null and ${theirs} group by item_id`).all() as { id: string; ms: number; n: number }[]).filter((row) => row.n >= 2).map((row) => [row.id, Math.round(row.ms / 1000)]))
+  const pace = new Map<string, number>()
+  yield* rowsInParts<{ id: string; ms: number; n: number }>(db, `select item_id as id, avg(min(ms, 60000)) ms, count(ms) n from review_log where ms is not null and ${theirs} group by item_id`, (row) => {
+    if (row.n >= 2) pace.set(row.id, Math.round(row.ms / 1000))
+  })
   yield
   // Forgotten after being learnt: each Again on a card seen before.
-  const lapses = new Map((db.prepare(`select item_id as id, count(*) n from review_log where grade = 1 and first = 0 and ${theirs} group by item_id`).all() as { id: string; n: number }[]).map((row) => [row.id, row.n]))
+  const lapses = new Map<string, number>()
+  yield* rowsInParts<{ id: string; n: number }>(db, `select item_id as id, count(*) n from review_log where grade = 1 and first = 0 and ${theirs} group by item_id`, (row) => lapses.set(row.id, row.n))
   yield
-  const rows = db.prepare(own ? `${CARD_READ} and ${OWN_CARD}` : CARD_READ).all() as CardRead[]
   const out: CardListed[] = []
-  for (let at = 0; at < rows.length; at += 1000) {
-    yield
-    for (const row of rows.slice(at, at + 1000)) out.push(cardOfRow(row, known.has(row.id), pace.get(row.id) ?? null, lapses.get(row.id) ?? 0))
-  }
+  yield* rowsInParts<CardRead>(db, own ? `${CARD_READ} and ${OWN_CARD}` : CARD_READ, (row) => out.push(cardOfRow(row, known.has(row.id), pace.get(row.id) ?? null, lapses.get(row.id) ?? 0)), 1000)
   return out
 }
 

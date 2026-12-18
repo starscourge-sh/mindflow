@@ -33,6 +33,27 @@ function moveClock(offset: number): void {
 if (clock) moveClock(clock)
 const port = parentPort!
 const say = (said: FromThread): void => port.postMessage(said)
+
+// A test run only: the thread's own work as a CPU profile (qa/review-scale.mjs), to say what a page waited on here.
+let profiling: import('node:inspector').Session | null = null
+async function profileThread(on: boolean): Promise<void> {
+  const { Session } = await import('node:inspector')
+  const post = (method: string, params?: object): Promise<unknown> => new Promise((done, failed) => profiling!.post(method, params, (error, got) => (error ? failed(error) : done(got))))
+  if (on) {
+    if (profiling) return
+    profiling = new Session()
+    profiling.connect()
+    await post('Profiler.enable')
+    await post('Profiler.setSamplingInterval', { interval: 500 })
+    await post('Profiler.start')
+    return
+  }
+  if (!profiling) return say({ profiled: null })
+  const got = (await post('Profiler.stop')) as { profile: unknown }
+  profiling.disconnect()
+  profiling = null
+  say({ profiled: got.profile })
+}
 const db = new DatabaseSync(file, { readOnly: true })
 // A read never waits for a save. The one moment the book can be shut to it is while main folds the log into the
 // file: it waits that out here, on this thread, rather than failing.
@@ -73,7 +94,17 @@ const understand = (op: string, body: Record<string, unknown>): Promise<Record<s
     say({ need, op, body })
   })
 
-const book = bookJobs(db, pictures, { keptFile, understand, named: (_name, run) => run() })
+// A whole-book read (every card, the year of study) goes on between its parts only once no short ask is waiting or in
+// hand: one picked up between two parts still had the next part to wait out, and a page's asks come a few at a time, so
+// after an import Home's pictures waited 0.7 s behind the card list read ahead (haligtree.ts `readAhead`).
+let shortInHand = 0
+const calm: (() => void)[] = []
+const busy = (): boolean => shortInHand > 0 || asked.some((one) => !WHOLE.has(one.kind))
+const breathe = (): Promise<void> => new Promise((done) => setImmediate(() => (busy() ? calm.push(done) : done())))
+const calmed = (): void => {
+  if (!busy()) for (const done of calm.splice(0)) done()
+}
+const book = bookJobs(db, pictures, { keptFile, understand, named: (_name, run) => run() }, breathe)
 /** The asks in hand, and those among them whose asker has left. */
 const inHand = new Set<number>()
 const left = new Set<number>()
@@ -100,6 +131,8 @@ port.on('message', (said: ToThread) => {
     setImmediate(() => { throw new Error('asked to stop, by a test') })
   } else if ('clock' in said) {
     moveClock(said.clock)
+  } else if ('profile' in said) {
+    void profileThread(said.profile)
   } else {
     asked.push(said)
     pump()
@@ -149,6 +182,8 @@ function warmNear(): void {
 
 async function answer({ id, kind, args }: Extract<ToThread, { kind: unknown }>): Promise<void> {
   inHand.add(id)
+  const short = !WHOLE.has(kind)
+  if (short) shortInHand++
   try {
     await ready
     const value = await (book.jobs[kind] as (gone: () => boolean, ...args: unknown[]) => unknown)(() => left.has(id), ...args)
@@ -158,6 +193,9 @@ async function answer({ id, kind, args }: Extract<ToThread, { kind: unknown }>):
   }
   inHand.delete(id)
   left.delete(id)
+  if (short) shortInHand--
+  // Picked next, if any: the pump's own turn comes first, so a short ask still waiting is started before a whole read goes on.
+  setImmediate(calmed)
   if (kind === 'find' && !warming) warming = setTimeout(warmNear, 0)
   if (unread.size) {
     say({ unread: [...unread] })

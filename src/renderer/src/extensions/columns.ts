@@ -463,7 +463,14 @@ let strip: HTMLElement | null = null
 let stripAt: { view: EditorView; seam: Seam } | null = null
 let resizing = false
 
-/** The strip laid exactly over the gap between the two columns, edge to edge, as tall as the taller of them. */
+/**
+ * How wide the strip is: a band on the gap's centre line, never the whole gap. The gap's right part is the grip's, for
+ * a block in the right column (clearOfLines, haligtree-editor.tsx); laid edge to edge, the strip came over that grip as
+ * the hand went for it, and the line could not be carried (editor-stress crowd, 18 Dec).
+ */
+const SEAM = 6
+
+/** The strip laid on the gap between the two columns, on its centre line, as tall as the taller of them. */
 function lay(seam: Seam): void {
   const a = seam.left.getBoundingClientRect()
   const b = seam.right.getBoundingClientRect()
@@ -488,9 +495,9 @@ function lay(seam: Seam): void {
       document.elementFromPoint(clientX, clientY)?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX, clientY, screenX, screenY, button: 2, buttons: 2 }))
     })
   }
-  strip.style.left = `${a.right}px`
+  strip.style.left = `${(a.right + b.left) / 2 - SEAM / 2}px`
   strip.style.top = `${top}px`
-  strip.style.width = `${Math.max(4, b.left - a.right)}px`
+  strip.style.width = `${SEAM}px`
   strip.style.height = `${Math.max(a.bottom, b.bottom) - top}px`
   if (!strip.isConnected) document.body.append(strip)
   strip.hidden = false

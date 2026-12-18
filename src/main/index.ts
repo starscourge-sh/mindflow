@@ -140,7 +140,7 @@ import { registerDefine } from './define'
 import { registerPrivateLock } from './private-lock'
 import { findVaultNotes, isVault, registerObsidian, vaultChoices, vaultRoots } from './obsidian'
 import { bringAppleNotes, notesReader, type NotesFolder } from './apple-notes'
-import { fileIntoGroups, filedSaid, importFolder, registerNoteImports, type ImportKind } from './note-imports'
+import { fileIntoGroups, filedSaid, folderFinder, importFolder, registerNoteImports, type ImportKind } from './note-imports'
 import { assetsDir, known, lookAhead, registerPictures, smallCopy } from './pictures'
 import { registerPictureSight } from './picture-sight'
 import { registerContacts } from './contacts'
@@ -5185,25 +5185,23 @@ async function importFiles(dropped?: ImportFile[]): Promise<void> {
         if (/\.(apkg|colpkg)$/i.test(name)) {
           // A whole collection (.colpkg) is your own: its reviews are yours. A shared deck's are a stranger's: fresh by default, as Anki does.
           const own = /\.colpkg$/i.test(name)
-          // Where the cards table stood, so the deck's new cards are filed after (as every other import's are).
-          const deckSince = (database().prepare('select coalesce(max(rowid), 0) as at from nuggets').get() as { at: number }).at
+          // Filed in Folders under "Anki" too, as every import lands in its kind's folder: a folder a deck, its
+          // sub-decks inside it (Biology::Cells is Anki › Biology › Cells). The cards stay on Review's Decks shelf. Each
+          // card is put in its folder as it is written: filed after, 30,000 cards were a second pass that held the app.
+          const inFolder = folderFinder('Anki')
+          const filedDecks = new Set<string>()
           const got = await importApkg(path, {
             signal,
             // The cards go in as one write of a second or two: no “Stop” while it runs, since it could not be stopped.
             progress: (done, all, what) => importProgress({ done, total: all, what, stop: what !== 'cards' }),
             // Asked in the app's own sheet (apkg-ask.tsx), before anything is kept.
-            choose: (ask) => askApkg({ ...ask, own })
+            choose: (ask) => askApkg({ ...ask, own }),
+            folderOf: (deck) => (filedDecks.add(deck), inFolder(deck.split('::').map((part) => part.trim()).filter(Boolean)))
           })
           total += got.cards
           decked += got.cards
-          // Filed in Folders under "Anki" too, as every import lands in its kind's folder: a folder a deck, its
-          // sub-decks inside it (Biology::Cells is Anki › Biology › Cells). The cards stay on Review's Decks shelf.
-          const newCards = database().prepare("select id, deck from nuggets where rowid > ? and tier = 'deck'").all(deckSince) as { id: string; deck: string | null }[]
-          const byDeck = new Map<string, string[]>()
-          for (const card of newCards) byDeck.set(card.deck ?? '', [...(byDeck.get(card.deck ?? '') ?? []), card.id])
-          const filedDecks = fileIntoGroups([...byDeck].map(([deck, ids]) => ({ path: deck.split('::').map((part) => part.trim()).filter(Boolean), ids })), undefined, 'Anki')
           // Said under the counts; the card's button still opens Decks, where a deck is studied.
-          if (filedDecks.length && !lines.some((line) => line.startsWith('Filed in Folders'))) lines.push('Filed in Folders › Anki too, one folder for each deck, beside your other imports.')
+          if (filedDecks.size && !lines.some((line) => line.startsWith('Filed in Folders'))) lines.push('Filed in Folders › Anki too, one folder for each deck, beside your other imports.')
           const parts = [`${plural(got.cards, 'card')}`,
             got.pictures && `${plural(got.pictures, 'picture')}`, got.sounds && `${plural(got.sounds, 'sound')}`].filter(Boolean)
           // Named as the deck calls itself, not by its file: "Great Works of Art: Artists, Titles".

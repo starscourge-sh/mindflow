@@ -82,7 +82,7 @@ export const BlockIds = Extension.create({
           const places = new Map<string, number[]>()
           state.doc.descendants((node, pos) => {
             const id = node.attrs?.blockId
-            if (id) places.set(id, [...(places.get(id) ?? []), pos])
+            if (id) (places.get(id) ?? places.set(id, []).get(id)!).push(pos)
             return !id && !node.isTextblock
           })
           const twice = new Set([...places].filter(([, all]) => all.length > 1).map(([id]) => id))

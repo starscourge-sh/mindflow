@@ -14,19 +14,18 @@ import { canSplit, useHere } from '@/lib/split'
 import { Button } from '@/components/ui/button'
 import { ProgressBar } from './progress-bar'
 import { Highlight, useFluidHover } from './glide'
-import { ReadThrough } from './read-through'
+import { OneAtATime } from './one-at-a-time'
 import { RowMenu, copy, type MenuItem } from './row-menu'
 import { pickLines } from '@/lib/one-or-many'
 import { openApart } from '@/lib/apart'
 import { isReadable, openArticle } from '@/components/pdf/pdf-reader'
 import { SortableList, SortableRow } from './sortable'
-import { FoldItem, MenuRows, Page, Rolling, Tags, Tip, toast, typing, useListKeys } from './ui'
+import { Empty, FoldItem, MenuRows, Page, Rolling, Tags, Tip, toast, typing, useListKeys } from './ui'
 import { IslandBox, useFold } from './islands'
 import { taskName } from '@/lib/tasks'
 import { PICKED } from './row-shape'
 import { runAt, type Run } from '@/lib/picked-run'
 import { listInFront, useListScope } from '@/lib/list-front'
-import { Rest } from './scenery'
 import { Example } from './example'
 import { exampleQueue } from '@/lib/examples'
 import { ago, dayMonth, num } from '../../../../main/dates'
@@ -313,13 +312,11 @@ export function QueueView(): React.JSX.Element {
         ) : (
           <>
             {queue.length > 0 ? null : (
-              // Everything read: a rest, not a flat line, and the way to fill it again.
-              <Rest seed="queue-read" strip>
-                <div data-queue-empty className="mb-6 flex flex-col items-start gap-2 px-1">
-                  <p className="text-body"><strong className="font-semibold">{read.length || all.read.length ? 'Everything in the queue is read.' : 'The queue is empty.'}</strong> <span className="text-muted-foreground">Queue up what you mean to read next.</span></p>
-                  <Button variant="outline" size="sm" onClick={() => (chime('open'), window.api.openInHome('view', 'nuggets'))}>Add some from Gems</Button>
-                </div>
-              </Rest>
+              // Everything read: the app's one empty page, and the way to fill it again.
+              <Empty title={read.length || all.read.length ? 'Everything in the queue is read' : 'The queue is empty'}
+                action={<Button variant="outline" size="sm" onClick={() => (chime('open'), window.api.openInHome('view', 'nuggets'))}>Add some from Gems</Button>}>
+                Queue up what you mean to read next.
+              </Empty>
             )}
             {queue.length > 0 && (
               // Its number is the page's own ("5 to read", on the top line): said once, not again in this head (3 Dec).
@@ -491,7 +488,7 @@ export function QueueReader(): React.JSX.Element | null {
   }, [])
   if (!reading) return null
   return (
-    <ReadThrough
+    <OneAtATime
       queue={reading.rows}
       items={reading.rows.map((row) => ({ type: row.type, id: row.itemId }))}
       start={reading.start}

@@ -25,7 +25,7 @@ import { PICKED } from './row-shape'
 import { runAt } from '@/lib/picked-run'
 import { ROW_TILE } from './row-shape'
 import { kindOf, signOf } from '../capture-kinds/capture-kind-picker'
-import { FoldItem, MenuRows, Page, Stepper, Tip, toast, typing, useListKeys, VirtualList } from './ui'
+import { FoldItem, MenuRows, NoMatch, Page, Stepper, Tip, toast, typing, useListKeys, VirtualList } from './ui'
 import { age, num, plural } from '../../../../main/dates'
 import { quoted } from '../../../../main/clip'
 
@@ -71,9 +71,9 @@ function groupsOf(list: ArchiveList, words: string[]): Group[] {
   for (const one of list.things) {
     if (!match(one)) continue
     const deck = decked(one)
-    if (deck) decks.set(deck, [...(decks.get(deck) ?? []), one])
-    else if (!one.folder && one.rest) rests.set(one.rest, [...(rests.get(one.rest) ?? []), one])
-    else if (one.folder) byFolder.set(one.folder, [...(byFolder.get(one.folder) ?? []), one])
+    if (deck) (decks.get(deck) ?? decks.set(deck, []).get(deck)!).push(one)
+    else if (!one.folder && one.rest) (rests.get(one.rest) ?? rests.set(one.rest, []).get(one.rest)!).push(one)
+    else if (one.folder) (byFolder.get(one.folder) ?? byFolder.set(one.folder, []).get(one.folder)!).push(one)
     else loose.push(one)
   }
   const ids = new Set(list.folders.map((one) => one.id))
@@ -437,7 +437,7 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
             <div className="list-edge flex flex-col gap-px">{EXAMPLES().map((entry) => <EntryRow key={entry.id} entry={entry} open={false} onPick={() => undefined} />)}</div>
           </Example>
         ) : !groups.length ? (
-          <p className="list-words text-body text-foreground">Nothing archived matches “{typed}”.</p>
+          <NoMatch typed={typed} what="Nothing archived" />
         ) : (
           // On the box edge (list-edge), so each tile stands on the ink edge where Writing's folder tiles and its heading's words start.
           <div data-archive-list="" className="list-edge flex flex-col gap-px [--pick-join:1px]">{groups.map((group) => groupBlock(group, 0))}</div>

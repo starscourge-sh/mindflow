@@ -74,7 +74,7 @@ export function bookInsights(db: DatabaseSync) {
    */
   const signalsOf = (rows: { id: string; made: string; edited?: string | null }[]): ((id: string) => Signal[]) => {
     const all = new Map<string, Signal[]>()
-    const add = (id: string, kind: Signal['kind'], at: string | null | undefined): void => void (at && all.set(id, [...(all.get(id) ?? []), { kind, at }]))
+    const add = (id: string, kind: Signal['kind'], at: string | null | undefined): void => void (at && (all.get(id) ?? all.set(id, []).get(id)!).push({ kind, at }))
     const read = (sql: string): { id: string; at: string }[] => { try { return db.prepare(sql).all() as { id: string; at: string }[] } catch { return [] } }
     for (const one of read("select substr(key, instr(key, ':') + 1) as id, day as at from feed_reacts where reaction = 'like'")) add(one.id, 'like', one.at)
     for (const one of read("select item_id as id, created_at as at from glosses where author = 'user'")) add(one.id, 'reply', one.at)
@@ -164,7 +164,7 @@ export function bookInsights(db: DatabaseSync) {
     }
     // Links count both ways: a note linked to from another has that one as a neighbour too.
     const back = new Map<string, string[]>()
-    for (const one of out) for (const to of one.links) back.set(to, [...(back.get(to) ?? []), one.id])
+    for (const one of out) for (const to of one.links) (back.get(to) ?? back.set(to, []).get(to)!).push(one.id)
     // Linked from another note: it mattered enough to point to, dated by when the linking note was last written.
     const writtenAt = new Map(rows.map((row) => [row.id, row.edited && row.edited > row.made ? row.edited : row.made]))
     for (const one of out) for (const from of back.get(one.id) ?? []) if (from !== one.id) one.signals = [...(one.signals ?? []), { kind: 'link', at: writtenAt.get(from) ?? one.made }]

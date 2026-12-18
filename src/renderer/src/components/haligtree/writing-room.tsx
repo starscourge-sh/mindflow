@@ -27,8 +27,7 @@ const LEAVE = 160
  * to speak instead: the words said are written at the caret as they come, the foot
  * shows the voice's level and one Done, and ending it leaves the room. Nothing is remounted: the page's
  * own editor is laid over the window (main.css, `[data-room]`), so the caret,
- * the undo history and the words stay as they are. Read through reads a list;
- * this writes one page.
+ * the undo history and the words stay as they are.
  */
 /**
  * Something over the page that Esc should close first: a menu, a dialog or yes-or-no sheet, a popover or Proofread, open and on
@@ -89,7 +88,7 @@ export function useWritingRoom(editor: Editor | null): { on: boolean; way: RoomW
       if (!mine) return
       if (event.key === 'Enter' && event.metaKey && event.shiftKey) return void (event.preventDefault(), event.stopPropagation(), toggle())
       // Esc leaves, unless something over the page (a menu, the format bar's popover) is the one it closes, or Vim
-      // is in insert or visual mode: then Esc goes back to normal mode first, as in the read-through.
+      // is in insert or visual mode: then Esc goes back to normal mode first.
       const vim = domOf(editor)?.getAttribute('data-vim-mode')
       // Speaking, Esc is talk.tsx's: it ends the speaking, and the room goes with it.
       if (on && event.key === 'Escape' && !overPage() && !(vim && !/normal/i.test(vim))) {

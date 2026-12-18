@@ -1193,16 +1193,21 @@ export const Stickers = Extension.create({
  * Over a sticker, the line's grip steps aside: a sticker in the margin sat under the grip of the line beside it, so a
  * press meant for the sticker carried the whole line instead (sandbox-works, a sticker part way down a note). The grip
  * is beside the page's words (`.tiptap-drag-handle`, in the editor's parent), so the pointer is read there.
+ * Not for a sticker lying across the grip's own place: there the grip stands over it (haligtree-editor.scss) and stays
+ * on show. Stepping aside there too, it went as the pointer reached it, and a line with a sticker across its grip
+ * could not be carried at all (editor-stress crowd, 18 Dec: “Memory first”).
  */
 function gripsAside(view: EditorView): () => void {
   const room = view.dom.parentElement
   if (!room) return () => undefined
+  const inside = (r: DOMRect, event: PointerEvent): boolean => event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom
   const over = (event: PointerEvent): void => {
     if (event.buttons) return
-    const on = [...view.dom.querySelectorAll<HTMLElement>(".hg-sticker")].some((one) => {
-      const r = one.getBoundingClientRect()
-      return event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom
-    })
+    // A sticker the shown grip stands over keeps the grip on show while the pointer crosses it: it never blinks out on
+    // the way to it, and what is pressed is what is seen, the grip in its box and the sticker round it.
+    const grip = room.querySelector<HTMLElement>(".tiptap-drag-handle.is-shown")?.getBoundingClientRect()
+    const meets = (r: DOMRect): boolean => !!grip && r.left < grip.right && r.right > grip.left && r.top < grip.bottom && r.bottom > grip.top
+    const on = [...view.dom.querySelectorAll<HTMLElement>(".hg-sticker")].some((one) => ((r) => inside(r, event) && !meets(r))(one.getBoundingClientRect()))
     room.toggleAttribute("data-over-sticker", on)
   }
   const gone = (): void => room.removeAttribute("data-over-sticker")

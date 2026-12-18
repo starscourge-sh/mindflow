@@ -248,7 +248,18 @@ export async function seedSandbox(read: Read): Promise<SeedCounts> {
       return own.length ? { ...next, attrs: { ...next.attrs, stickers: own } } : next
     }
     const noted = new Set<number>()
+    // In a list, the note goes on the item it names, never on the list: kept on the list it was drawn by the list's
+    // first item, so the item carried away left its credit beside whatever line came up first (the owner, 18 Dec:
+    // Seneca's credit beside the wrong quote after a move).
+    const item = (node: JSONContent): JSONContent => {
+      const words = opening(node)
+      const note = margins.findIndex(([start], at) => !noted.has(at) && words.startsWith(start))
+      if (note < 0) return node
+      noted.add(note)
+      return { ...node, attrs: { ...node.attrs, margin: margins[note][1] } }
+    }
     const content = (inHand(body, hand).content ?? []).map((node) => {
+      if (node.type === 'bulletList' || node.type === 'orderedList' || node.type === 'taskList') return { ...node, content: (node.content ?? []).map(item) }
       const words = opening(node)
       const note = margins.findIndex(([start], at) => !noted.has(at) && words.startsWith(start))
       const banner = node.type === 'paragraph' && banners.some((start) => words.startsWith(start))

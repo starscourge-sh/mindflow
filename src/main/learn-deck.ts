@@ -15,7 +15,6 @@ export const LEARN_DECK: { question: string; answer: string }[] = [
   { question: 'Which key turns a note of headings and lists into a board of columns?', answer: '⌥⌘B, and again to turn it back into a note.' },
   { question: 'What is the difference between “every 3 days” and “every! 3 days” on a task?', answer: '“every” follows the calendar. “every!” counts from when you last did it.' },
   { question: 'How do you make a fill-in-the-blank card from a gem?', answer: 'Open the gem, select a word or two, and choose “Blank the selected words”. Review asks you to fill them back in.' },
-  { question: 'How do you go through a list one note at a time, full size?', answer: 'Press ⇧⌘R on a list of notes or gems: “Read through”.' },
   { question: 'How do you split the page, and move around it?', answer: '⌘\\ splits the page, showing it again on the right; ⌥⌘\\ splits it and asks what to open. Each side has its own tabs. ⌃H and ⌃L move between the sides, ⌃Tab between its tabs; ⌃W closes the tab in front.' },
   { question: 'How do you line up notes to read later, in order?', answer: 'Right-click a note and choose “Queue”, then “Add to queue”, or “Read next” to put it first. G B opens the queue.' },
   { question: 'How do you mark a day, like an exam or a birthday?', answer: 'Right-click any day on the year, month or week, or type “!milestone Exam on 3 Dec” in quick capture. It counts down on Home and in the menu bar.' },
@@ -44,7 +43,6 @@ export const LEARN_DECK: { question: string; answer: string }[] = [
 export const LEARN_EARLIER: Record<string, string[]> = {
   'What is a session’s log?': ['Thoughts and pictures you add from the focus pill while a session runs, each stamped with its time. Afterwards they read as a timeline in the task and on the day’s page.'],
   'How do you make a fill-in-the-blank card from a gem?': ['Open the gem, select a word or two, and choose Blank the selected words. Review asks you to fill them back in.'],
-  'How do you go through a list one note at a time, full size?': ['Press ⇧⌘R on a list of notes or gems: Read through.'],
   'How do you line up notes to read later, in order?': ['Right-click a note and choose Add to queue, or Read next to put it first. G B opens the queue.', 'Right-click a note and choose “Add to queue”, or “Read next” to put it first. G B opens the queue.'],
   'How do you link one note to another as you write?': ['Type @ and the start of the other note’s name, then pick it. A nickname under Also called works too.'],
   'A gem turns out to be wrong. How do you fix it without losing it?': ['Open it and choose This turned out wrong… under Wrong?. You write what is true, and the old one stays, marked Superseded and out of Review.', 'Open it and choose “This turned out wrong…” under “Wrong?”. You write what is true, and the old one stays, marked “Superseded” and out of Review.'],

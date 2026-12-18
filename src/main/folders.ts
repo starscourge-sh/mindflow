@@ -67,6 +67,11 @@ export function folderColumns(): void {
     column(table, 'folder_id text')
     db.exec(`create index if not exists ${table}_by_folder on ${table}(folder_id)`)
   }
+  // The folder list's counts and last edits read from these alone, never a card's own row: a shared deck's 30,000 cards
+  // each sit in their deck's folder, and every write read all of them again for the sidebar (100 ms warm, 600 ms after
+  // an import; now 1 to 5 ms).
+  db.exec(`create index if not exists nuggets_by_folder_kind on nuggets(folder_id, tier, archived_at, binned_at, superseded_by);
+    create index if not exists nuggets_by_folder_edit on nuggets(folder_id, updated_at, created_at)`)
   column('note_groups', 'starred integer not null default 0')
   // An imported page's file time when it was last brought, so bringing it again knows a changed one (captures.ts `importNote`).
   column('nuggets', 'source_at text')
@@ -401,8 +406,10 @@ export function registerFolders(): void {
   })
   handle('folders:unfile', (was: Was[]) => unfile(was))
   // Where each of these things lives: its folder's id, for the quiet label on Writing's and Gems' rows.
+  // A shared deck's cards left out: a folder shows its decks by name and count (`folders:decks`), never a card's row, so
+  // no list looks a card up here, and its 30,000 cards went to the window on every write (140 ms of main a time).
   handle('folders:of', (type: 'nuggets' | 'captures' | 'tasks') =>
-    Object.fromEntries((db.prepare(`select id, folder_id as folder from ${type === 'captures' ? 'captures' : type === 'tasks' ? 'tasks' : 'nuggets'} where folder_id is not null`).all() as { id: string; folder: string }[]).map((one) => [one.id, one.folder])))
+    Object.fromEntries((db.prepare(`select id, folder_id as folder from ${type === 'captures' ? 'captures' : type === 'tasks' ? 'tasks' : 'nuggets'} where folder_id is not null${type === 'captures' || type === 'tasks' ? '' : " and tier != 'deck'"}`).all() as { id: string; folder: string }[]).map((one) => [one.id, one.folder])))
   handle('folders:set', (id: string, patch: { name?: string; icon?: string | null; color?: string | null; starred?: boolean; archived?: boolean; cover?: string | null; front?: string | null }) => {
     const fields = Object.entries({
       name: patch.name?.trim() || undefined, icon: patch.icon, color: patch.color, cover: patch.cover, front: patch.front,

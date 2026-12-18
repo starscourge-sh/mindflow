@@ -57,7 +57,7 @@ export function bookMap(db: DatabaseSync) {
       for (const [link, times] of mentionsIn(row.body)) {
         const person = /^(?:person|character):(.+)$/.exec(link)?.[1]?.trim()
         if (person) {
-          named.set(row.id, [...(named.get(row.id) ?? []), person])
+          ;(named.get(row.id) ?? named.set(row.id, []).get(row.id)!).push(person)
           continue
         }
         // A link names its note as `id` or `tier:id`; a file as `pdf:` or `web:` and its address.

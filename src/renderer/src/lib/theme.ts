@@ -113,7 +113,7 @@ export function currentTheme(): Theme {
 
 /**
  * The page's colour, as `#rrggbb`, when the theme paints the window solid;
- * null when it is see-through over the frosting. Read through a canvas, which
+ * null when it is see-through over the frosting. Read by way of a canvas, which
  * turns any colour a theme writes (oklch and all) into plain red, green, blue.
  */
 function pageColour(): string | null {

@@ -4,7 +4,7 @@ Work list items 72 and 8. The owner, 8 Dec: "there are quite a few features that
 they even are in there." This file is the answer to "what can it do, and does each thing work?" It has three parts:
 
 1. What has and has not been tried (kept by hand, below).
-2. The app's own feature list, 112 entries, each checked against the code (generated, below).
+2. The app's own feature list, 110 entries, each checked against the code (generated, below).
 3. What is built but not on that list, and what is promised but not built (kept by hand, at the foot).
 
 Everything the app can do, item by item (2,492: every page, right-click menu, note option, slash command, key and
@@ -55,7 +55,7 @@ Edit `src/renderer/src/lib/powers.ts`, not this part. Run `node scripts/features
 
 <!-- features:start -->
 
-111 features in 7 groups, read from `src/renderer/src/lib/powers.ts` by `node scripts/features-doc.mjs`. 111 pass every code check; 0 are flagged in the last column.
+110 features in 7 groups, read from `src/renderer/src/lib/powers.ts` by `node scripts/features-doc.mjs`. 110 pass every code check; 0 are flagged in the last column.
 
 ### Writing (17)
 
@@ -101,15 +101,14 @@ Quick capture does more than keep words, and the notes you already have come in 
 | Highlights and cards `files` | Bring in Readwise and Kindle highlights, Markdown files, bookmarks and Anki cards. | In Settings, “Import and backups”, choose “Files…”. |  |  | wired |
 | A scanned book you can search `scan` | A PDF of pictures of pages is read by your Mac, so you can search, highlight and listen to it like any other. | Open a scanned PDF and choose “Read the text on these pages”. |  |  | wired |
 
-### Reading and questions (10)
+### Reading and questions (9)
 
 Books and the questions you are holding open.
 
 | Feature | What it does | How to try it | Keys | Needs | Code check |
 | --- | --- | --- | --- | --- | --- |
-| Questions you are holding `questions` | Keep a question open for weeks while clues gather under it, until you can answer it; “Answered” keeps one line of what you concluded on the question, above its clues. | Open a question and add a clue. |  |  | wired |
+| Questions you are holding `questions` | Keep a question open for weeks while clues gather under it, until you can answer it. | Open a question and add a clue. |  |  | wired |
 | Add a clue to a question `clue` | In quick capture, start with + and a question’s or a goal’s name, and what you write joins it. | In quick capture, type + and the start of a question’s name. | ⌘. |  | wired |
-| Read through a list `readthrough` | Go through a list of notes or gems one at a time, full size, with nothing else on screen. | Press ⇧⌘R on a list of notes or gems, or pick “Read through” in the list’s ⋯ menu. | ⇧⌘R |  | wired |
 | A reading queue `queue` | Line up what you mean to read, then read it one after another with “Up next” under the page. | Right-click a note, point at “Reading queue”, and choose “Add to queue” or “Read next”. | G B |  | wired |
 | Your books `books` | Every PDF and EPUB as a cover, with All, Want to Read, Finished and your own collections beside them. | Open Books and right-click a cover. | G ; |  | wired |
 | A ribbon to keep your place `ribbon` | Lay a PDF’s one ribbon on a page and the book opens there, and ⇧⌘D takes you back to it. | In a PDF, right-click a page and choose “Lay the ribbon here”, or press ⌘D. | ⌘D ⇧⌘D |  | wired |
@@ -210,7 +209,7 @@ Haligtree outside its own window.
 | A note in its own window `window` | ⌥⌘-click a note in a list to open it in a window of its own, beside whatever you are doing. | ⌥⌘-click a row to open it in its own window. |  |  | wired |
 | Your notes in Spotlight `spotlight` | ⌘Space finds your notes by their words from anywhere on your Mac, private and #bit notes never among them. | Press ⌘Space and type a few words from one of your notes. |  |  | wired |
 | Send files from Finder `finder` | Right-click any file in Finder and “Send files to Haligtree” puts it in Files, or makes Markdown and text a note. | In Finder, right-click any file, then Quick Actions or Services, “Send files to Haligtree”. |  |  | wired |
-| Hidden from screen recordings `recordings` | Hidden, Haligtree is left out of a shared screen while you still see it, each kind of window with its own switch. | Before you share your screen, turn on “The main window” under “Hide from recordings”, or hide it all from ⌘K. |  |  | wired |
+| Hidden from screen recordings `recordings` | Hidden, Haligtree is left out of a shared screen while you still see it: one switch for every window. | Before you share your screen, turn on “Hide from recordings” in Settings, or from ⌘K. |  |  | wired |
 | Safe mode `safe` | One key stops hints, old captures and favorites coming up on their own, for when someone is looking over your shoulder. | Press ⌥⌘S, and again to come back. | ⌥⌘S |  | wired |
 | The bubble in the notch `notch` | On a Mac with a notch, the session bubble sits tucked around it and opens when you point at it. | Start a focus session on a Mac with a notch. |  |  | wired |
 | Lock a note `lock` | Lock the note open in quick capture as read only, so a stray key cannot change it. | In quick capture, open the gear menu at the top right and choose “Lock”. |  |  | wired |

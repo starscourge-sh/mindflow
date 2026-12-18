@@ -2,7 +2,7 @@ import { Extension } from "@tiptap/core"
 import { Plugin, PluginKey } from "@tiptap/pm/state"
 import type { EditorView } from "@tiptap/pm/view"
 import { host } from "@/lib/host"
-import { carryAway, carryByBody } from "@/lib/block-carry"
+import { carryAway, carryByBody, qaCarry } from "@/lib/block-carry"
 
 const STORED = /^haligtree:\/\/assets\//
 
@@ -127,20 +127,24 @@ function faceOf(card: Element, name: string): string | undefined {
 function dragStarted(view: EditorView, event: DragEvent): void {
   const target = event.target instanceof Element ? event.target : null
   // The note's own blocks only: never the grip (lib/block-carry.tsx), nor words dragged inside a note embedded in it.
-  if (!target || target.closest(".tiptap-drag-handle") || target.closest(".ProseMirror") !== view.dom) return
+  qaCarry({ at: "drag began", on: target ? `${target.tagName.toLowerCase()}${typeof target.className === "string" && target.className ? `.${target.className.trim().split(/\s+/).join(".")}` : ""}` : "nothing" })
+  if (!target || target.closest(".tiptap-drag-handle") || target.closest(".ProseMirror") !== view.dom) return qaCarry({ at: "drag refused", why: !target ? "no element" : target.closest(".tiptap-drag-handle") ? "on the grip" : "not this note's own block" })
   // A picture: its own <img>, named by its caption or alt words.
   const img = target instanceof HTMLImageElement ? target : null
   // A card: the drag starts on the node view's own wrapper, just outside it.
   const card = target.closest(".tiptap-attachment") ?? target.querySelector(":scope > .tiptap-attachment")
   const pos = (img && blockAt(view, img, "image")) ?? (card && blockAt(view, card, "attachment")) ?? wholeAt(view, target)
-  if (pos == null) return
+  if (pos == null) return qaCarry({ at: "drag refused", why: "no block found for the element" })
   const node = view.state.doc.nodeAt(pos)!
   // Only a picture or a file kept in the app goes out as a file of its own: the page's own host hands it over, or
   // Haligtree's bridge where an editor (the box, a sticky) was given none. Anything else (a link's card, a picture on
   // the web) goes by the browser's own drag.
   const out = host().dragOut ?? api()?.dragOut
   const src: string = node.attrs.src ?? ""
-  if (!["image", "attachment"].includes(node.type.name) || !out || !STORED.test(src)) return carryAway(view, pos)
+  if (!["image", "attachment"].includes(node.type.name) || !out || !STORED.test(src)) {
+    qaCarry({ at: "browser's own drag", why: !["image", "attachment"].includes(node.type.name) ? `a ${node.type.name}` : !out ? "no way out to other apps" : `not kept in the app: ${src.slice(0, 40)}` })
+    return carryAway(view, pos)
+  }
   const name = img ? img.getAttribute("alt") || img.getAttribute("title") || "" : node.attrs.name ?? ""
   // A file card's picture of itself for the system's drag, drawn now, while the card stands in the note.
   const face = card && !img ? faceOf(card, name) : undefined

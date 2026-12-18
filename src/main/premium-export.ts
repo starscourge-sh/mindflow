@@ -250,7 +250,7 @@ export function layoutBook(
       const days = new Map<string, { question: string; answer: string }[]>()
       for (const row of db.prepare("select day, question, answer from journal where answer != '' order by day, question").all() as { day: string; question: string; answer: string }[]) {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(row.day)) continue
-        days.set(row.day, [...(days.get(row.day) ?? []), row])
+        ;(days.get(row.day) ?? days.set(row.day, []).get(row.day)!).push(row)
       }
       for (const [day, answers] of days) {
         const body = answers.map((one) => `## ${(QUESTIONS as Record<string, string>)[one.question] ?? one.question}\n\n${one.answer.trim()}`).join('\n\n')
@@ -262,7 +262,7 @@ export function layoutBook(
     for (const row of rows) {
       const who = typeof row.front.who === 'string' ? row.front.who.trim() : ''
       if (!who || row.kind === 'card') continue
-      byWho.set(who, [...(byWho.get(who) ?? []), stem.get(row.id)!])
+      ;(byWho.get(who) ?? byWho.set(who, []).get(who)!).push(stem.get(row.id)!)
     }
     for (const [who, names] of byWho) {
       const name = stemOf(who, who, taken)

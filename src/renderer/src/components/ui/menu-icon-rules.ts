@@ -8,7 +8,8 @@ import {
   Library, Lightbulb, Link, List, ListChecks, ListStart, Lock, LockOpen, LogOut, Map as MapIcon, Maximize2, Merge, MessageCircleQuestion, MessageSquare, Minimize2, Monitor,
   Share2, MoveRight, NotebookText, Palette, Languages, Scissors, Pause, Play, Scale, ScanText, PanelLeft, PanelRight, Pencil, Pin, PinOff, Plus, Quote, Repeat, RotateCcw, Search, Settings, Shapes, Shield,
   ShieldCheck, Smile, Snowflake, Sparkles, Sprout, Sticker, SquareCheck, SquareSquare, SquareKanban, SquarePen, Star, StickyNote, Sun, Tag, Target, Timer, Trash2, Type, Undo2, Ungroup, Upload,
-  PanelTop, PanelsTopLeft, Speech, ThumbsDown, ThumbsUp, Unlink, User, UserCheck, UserX, Video, Volume2, VolumeX, WandSparkles, Wrench, X, Zap, PenLine, SpellCheck, Mic, ArrowLeftRight, ClipboardPaste, Minus, Highlighter, Layers, Heart, StarOff, ArrowUpToLine, ArrowDownToLine, ToggleLeft, ToggleRight, FlipVertical2, GalleryVertical, File as FileIcon, Moon, ScrollText, Users, Magnet, Mountain, PaintBucket, Telescope, Cloud, ImagePlus, ImageOff, Crop, Brush, Contrast, Puzzle, type LucideIcon
+  PanelTop, PanelsTopLeft, Speech, ThumbsDown, ThumbsUp, Unlink, User, UserCheck, UserX, Video, Volume2, VolumeX, WandSparkles, Wrench, X, Zap, PenLine, SpellCheck, Mic, ArrowLeftRight, ClipboardPaste, Minus, Highlighter, Layers, Heart, StarOff, ArrowUpToLine, ArrowDownToLine, ToggleLeft, ToggleRight, FlipVertical2, GalleryVertical, File as FileIcon, Moon, ScrollText, Users, Magnet, Mountain, PaintBucket, Telescope, Cloud, ImagePlus, ImageOff, Crop, Brush, Contrast, Puzzle, type LucideIcon,
+  Grid2x2, Blend, ArrowUpZA, ArrowDownWideNarrow, ArrowUpNarrowWide
 } from 'lucide-react'
 /** The projects' own cabinet, named here and drawn by menu-icon.tsx: its drawing (components/ui/icons.tsx) is not
  * imported, so these rules stay plain words and lucide's icons, read by the tests under plain `node --test`. */
@@ -54,7 +55,10 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^as taken$/i, Camera],
   // The iPhone's camera, as the Mac offers it (Continuity Camera): "From your iPhone…" in a note's menu, "From its barcode, with your iPhone…" among the sources.
   [/\biphone\b/i, Camera],
-  [/^black and white$/i, Contrast],
+  [/^(in )?black and white$/i, Contrast],
+  // The other two looks a note's pictures can take (page-looks.tsx): old print browns, and the page's own two inks.
+  [/^sepia$/i, Palette],
+  [/^two inks$/i, Blend],
   // A picture run across the margin column, breaking the page's grid on purpose (page-looks.css).
   [/^across the margin$/i, ArrowLeftRight],
   [/^cut out the subject$/i, Scissors],
@@ -66,12 +70,20 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^fit to width$/i, ArrowLeftRight],
   // A sort's own ways, each its own drawing: "Newest" took "New…"'s plus and the rest fell to the dot (the user, 22 Nov).
   [/^newest( first)?$/i, CalendarArrowDown],
-  [/^oldest( first)?$/i, CalendarArrowUp],
+  [/^oldest( first| binned)?$/i, CalendarArrowUp],
+  // Files' other orders (files-table.tsx FILE_SORTS): by size, by length, by how many notes hold it.
+  [/^(largest|longest)$/i, ArrowDownWideNarrow],
+  [/^(smallest|shortest)$/i, ArrowUpNarrowWide],
+  [/^in most notes$/i, Files],
+  // Tasks in four boxes (tasks-view.tsx's ⋯ menu): it stood blank above "Your order" (the owner, 18 Dec).
+  [/^eisenhower matrix$/i, Grid2x2],
+  [/^counts$/i, Hash],
   // The Recent page, as the sidebar draws it.
   [/^recent$/i, History],
   [/^recently (changed|edited|opened)$/i, ClockArrowDown],
   [/^longest unchanged$|^least recently/i, ClockArrowUp],
   [/^a to z$|^alphabetical|^by name$/i, ArrowDownAZ],
+  [/^z to a$/i, ArrowUpZA],
   // A picture's own ways (a cover, a face): what happens to the picture, never the stock arrow or bin (the owner, 26 Nov:
   // "tacky looking overly used icons"). Paste keeps the clipboard: it says where the picture comes from.
   [/^(your own picture|(add|change|choose) (a |the )?(picture|photo|cover))/i, ImagePlus],
@@ -285,6 +297,8 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   // Menu lines that once fell back to the dot while the lines beside them had a drawing.
   [/^pause$/i, Pause],
   [/^writing tools/i, PenLine],
+  // The sidebar's "Writing as" Tree or List: Writing's pen, beside "Sidebar look" and "Sidebar style" (the owner, 18 Dec).
+  [/^writing as$/i, PenLine],
   // A folder's "Write from this folder" (main/folder-gems.ts): a new page, the pen.
   [/^write from this folder$/i, PenLine],
   [/^how it reads/i, BookOpen],
@@ -365,7 +379,7 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^open .*sandbox|sandbox/i, Shapes],
   // Reading on from a line is played, never opened: beside “Open” it wore the same arrow out (16 Dec).
   [/^read from here/i, Play],
-  [/^open|^go to|^show .*note|^read the inbox|^write in it/i, ExternalLink],
+  [/^open|^go to|^show .*note|^write in it/i, ExternalLink],
   // Groups.
   // A group made a folder (the one place its notes live) wears the folder; a folder made a group, the group's stack.
   [/^make it a folder$/i, Folder],

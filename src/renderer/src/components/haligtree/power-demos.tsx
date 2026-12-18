@@ -594,28 +594,6 @@ const ContextDemo: Demo = ({ live }) => {
   )
 }
 
-const PAGES = ['Pale Blue Dot, Voyager 1, 1990', 'Never interrupt your enemy', 'Red pill or blue pill?', 'Kessel Run maths']
-const ReadThroughDemo: Demo = ({ live }) => {
-  const at = useSteps([1300, 1300, 1300, 1300], live, 0)
-  return (
-    <div className="flex w-full max-w-[17rem] flex-col items-center gap-2">
-      <div className="relative h-20 w-full">
-        {[2, 1, 0].map((depth) => {
-          const index = (at + depth) % PAGES.length
-          return (
-            <motion.div key={index} className="absolute inset-0 flex items-center rounded-xl border bg-background px-4 font-heading text-body text-foreground" initial={false}
-              animate={{ y: depth * 6, scale: 1 - depth * 0.05, opacity: depth === 0 ? 1 : 0.5 - depth * 0.15, zIndex: 3 - depth }}
-              exit={{ x: -40, opacity: 0 }} transition={{ duration: 0.45, ease: EASE }}>
-              {depth === 0 ? PAGES[index] : ''}
-            </motion.div>
-          )
-        })}
-      </div>
-      <span className="mt-2 text-meta text-muted-foreground tabular-nums"><Rolling text={at + 1} /> of 12</span>
-    </div>
-  )
-}
-
 // Short enough to fit beside Read next, four rows short enough to fit the stage.
 const QUEUED = ['Pale Blue Dot', 'Dorian Gray', "Lovelace's Note G", 'The Kessel Run']
 const QueueDemo: Demo = ({ live }) => {
@@ -2706,7 +2684,7 @@ export const DEMOS: Record<string, Demo> = {
   pace: PaceDemo, spotlight: SpotlightDemo, services: ServicesDemo, readaloud: ReadAloudDemo, picturewords: PictureWordsDemo, translate: TranslateDemo,
   box: BoxDemo, timer: TimerDemo, letter: LetterDemo, clue: ClueDemo, tagtask: TagTaskDemo, remind: RemindDemo, comingback: ComingBackDemo, onetask: OneTaskDemo, merge: MergeDemo,
   board: BoardDemo, versions: VersionsDemo, find: FindDemo, aliases: AliasesDemo, calc: CalcDemo, fold: FoldDemo, bit: BitDemo, glossary: GlossaryDemo,
-  review: ReviewDemo, cloze: ClozeDemo, context: ContextDemo, readthrough: ReadThroughDemo, queue: QueueDemo, wrong: WrongDemo, suspend: SuspendDemo, questions: QuestionsDemo,
+  review: ReviewDemo, cloze: ClozeDemo, context: ContextDemo, queue: QueueDemo, wrong: WrongDemo, suspend: SuspendDemo, questions: QuestionsDemo,
   checkback: CheckBackDemo, properties: PropertiesDemo, practiseit: PractiseItDemo, goals: GoalsDemo, matrix: MatrixDemo, routines: RoutinesDemo, focus: FocusDemo, later: LaterDemo,
   pages: PagesDemo, year: YearDemo, milestones: MilestonesDemo, book: BookDemo, wrapped: WrappedDemo, map: MapDemo,
   stickies: StickiesDemo, recordings: RecordingsDemo, window: WindowDemo, safe: SafeDemo, lock: LockDemo,

@@ -30,7 +30,9 @@ export const PROJECTS_TOP = 'projects-top'
 /** A tree's row and where it stands in it: how deep, whether it is the last of what holds it. */
 type Line = { one: Project; depth: number }
 
-export function ProjectsTree({ here, onOpen, page = false, archived = false, under }: { here?: string; onOpen: (id: string) => void
+export function ProjectsTree({ here, onOpen, page = false, archived = false, under, rows: madeUp }: { here?: string; onOpen: (id: string) => void
+  /** Made-up projects drawn in place of the book's (an empty Projects tab's example, example.tsx): never saved. */
+  rows?: Project[]
   /** On a project's page: the projects inside it. */
   under?: string
   /** On Tasks' "Projects" tab: every project, at the list's row size. */
@@ -39,18 +41,19 @@ export function ProjectsTree({ here, onOpen, page = false, archived = false, und
   archived?: boolean }): React.JSX.Element | null {
   // A move let go is drawn where it lands from the frame it is let go in, until the saved order is read back: the row
   // never stands a frame at its old depth (sortable.tsx holds the order, not the level; haligtree.ts `landing` the level).
-  const all = useProjects()
+  const kept = useProjects()
+  const all = madeUp ?? kept
   const [naming, setNaming] = useState<string | null>(null)
   // Projects picked together (⌘-click, ⇧-click, ⌘A), as Writing's folders are: right-clicked, one menu for them all.
   const [picked, setPicked] = useState<string[]>([])
   const last = useRef<string | null>(null)
   useEffect(() => {
-    if (archived) return
+    if (archived || madeUp) return
     // A new project, named where it appears: on the page when a page shows projects, else in the sidebar.
     const name = (event: Event): void => void ((page || !document.querySelector('[data-projects-page], [data-sub-projects]')) && setNaming((event as CustomEvent<{ id: string }>).detail.id))
     window.addEventListener('haligtree:project-name', name)
     return () => window.removeEventListener('haligtree:project-name', name)
-  }, [page, archived])
+  }, [page, archived, madeUp])
   // F2 renames the project whose row has the keys.
   useEffect(() => {
     const key = (event: KeyboardEvent): void => {

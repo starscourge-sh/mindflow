@@ -241,7 +241,6 @@ export async function togetherActions(c, { check, shots = process.env.QA_SHOTS ?
   // Rows that show something of their own (a sheet, a way of reading, a field) and are left as a person leaves them: it
   // must have shown, then its own way out, and the note is back to write in.
   const ASKS = {
-    'Read': { said: ', then “Done reading”', shown: '[role="dialog"]', leave: 'Escape' },
     // Its key is heard by the pane in front: a person has the board under the pointer, so it is clicked first.
     'Board view': { said: ', then off again by ⌥⌘B', shown: null, leave: async () => { await h.locator('[data-open] h1').first().click().catch(() => {}); await wait(200); await h.keyboard.press('Alt+Meta+KeyB') } },
     'Keep in folder…': { said: ', then Esc', shown: '[role="dialog"], [role="listbox"]', leave: 'Escape' },
@@ -412,7 +411,7 @@ export async function togetherActions(c, { check, shots = process.env.QA_SHOTS ?
         if (NESTS.includes(name) || name === 'Pictures’ palette') {
           await openMore()
           await h.locator(`[role="menu"][data-state="open"] [data-menu-line="${name}"]`).last().hover(); await wait(350)
-          // The submenu's own rows (its first may share the part's name: "Read" › "Read").
+          // The submenu's own rows.
           const inner = await h.evaluate(() => { const menus = [...document.querySelectorAll('[role="menu"][data-state="open"]')]; return [...(menus.at(-1)?.querySelectorAll('[data-menu-line], [role^="menuitem"]') ?? [])].map((one) => one.getAttribute('data-menu-line') ?? one.textContent.trim()).filter(Boolean) })
           await h.keyboard.press('Escape'); await h.keyboard.press('Escape'); await wait(400)
           for (const one of inner) {

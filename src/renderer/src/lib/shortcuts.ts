@@ -185,7 +185,6 @@ export const SHORTCUTS: Shortcut[] = [
   { group: 'Lists', keys: 'X', does: 'Select the row, for one action on several: in the Inbox, P, W, R, H and ⌫ then take every selected capture', where: 'Lists' },
   { group: 'Lists', keys: 'F', does: 'Display: filter, sort and group', where: 'Lists' },
   { group: 'Lists', keys: '1', does: 'With Display open: how the list looks, the first to the fourth (1 to 4)', where: 'Lists' },
-  { group: 'Lists', keys: '⇧⌘R', does: 'Read through the list, one at a time', where: 'Lists' },
   { group: 'Lists', keys: 'P', does: 'Keep it to see again: a gem that comes back to you', where: 'Lists' },
   { group: 'Lists', keys: 'R', does: 'Done with it: out of the Inbox, still kept', where: 'Lists' },
   { group: 'Lists', keys: '⌫', does: 'Move it to the Bin (D on a capture too)', where: 'Lists' },
@@ -363,7 +362,7 @@ export function whereSaid(one: Shortcut): string {
 /** The list in its groups, in the order they first appear. */
 export function grouped(list: Shortcut[] = SHORTCUTS): [string, Shortcut[]][] {
   const groups = new Map<string, Shortcut[]>()
-  for (const one of list) groups.set(one.group, [...(groups.get(one.group) ?? []), one])
+  for (const one of list) (groups.get(one.group) ?? groups.set(one.group, []).get(one.group)!).push(one)
   return [...groups]
 }
 

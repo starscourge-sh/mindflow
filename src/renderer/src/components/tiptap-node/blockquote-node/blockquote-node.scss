@@ -3,9 +3,11 @@
 //
 // - The words are someone else's, so they are in another voice: the page's display face (`--mf-display`, the italic
 //   serif of every section head), a step up from the writing round them, in full ink.
-// - It is set in from the page's edge, its opening mark hung out before the first line, as in the owner's own
-//   commonplace book (Studio/research/commonplace-refs-29nov, the Legacy page). A big green “ with a line hanging from
-//   it stood here for a day (the owner, 16 Dec: "tacky"): a quote's dress is its face, its room and its credit.
+// - Its words keep the page's one left edge, as every block's do, its opening mark hung out into the gutter before
+//   the first line, as in the owner's own commonplace book (Studio/research/commonplace-refs-29nov, the Legacy page).
+//   Set in 1.6em from the edge, its words and credit started 31px right of the paragraphs round it, 62px at a larger
+//   size (the owner, 18 Dec: "why the misalignement?", "both"). A big green “ with a line hanging from it stood here
+//   for a day (the owner, 16 Dec: "tacky"): a quote's dress is its face, its room and its credit, never an indent.
 // - The line that says who said it (extensions/quote-credit.ts marks it, from its words) is the credit: back in the
 //   note's own upright face, small and quiet, after a short drawn rule. The app's own caption of where a copy came
 //   from (`data-said-from`, main/collect.ts) and a web page's <cite> are set the same way, a step quieter.
@@ -14,7 +16,7 @@
 .tiptap.ProseMirror.haligtree-editor blockquote {
   position: relative;
   margin-block: 1.4em;
-  padding: 0.05em 0 0.15em 1.6em;
+  padding: 0.05em 0 0.15em;
   font-size: 1.15em;
 
   > :not(.mf-quote-credit, [data-said-from], cite) {
@@ -41,7 +43,7 @@
   &::after {
     position: absolute;
     top: 0.05em;
-    right: calc(100% - 1.6em + 0.06em);
+    right: calc(100% + 0.06em);
     font: italic 380 1em/1.45 var(--mf-display);
     font-variation-settings: "SOFT" 50, "WONK" 0;
     content: "\201C";

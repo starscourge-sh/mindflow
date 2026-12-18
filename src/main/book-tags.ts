@@ -109,7 +109,7 @@ export function bookTags(db: DatabaseSync) {
     // to give back 90 notes on the user's book (15 Nov 2026, "why is this hanging?").
     const ids = { capture: [] as string[], gem: [] as string[], task: [] as string[] }
     for (const one of tagged(stamp)) {
-      tagsBy.set(`${one.type}:${one.id}`, [...(tagsBy.get(`${one.type}:${one.id}`) ?? []), one.tag])
+      ;(tagsBy.get(`${one.type}:${one.id}`) ?? tagsBy.set(`${one.type}:${one.id}`, []).get(`${one.type}:${one.id}`)!).push(one.tag)
       if (one.tag === tag) ids[one.type === 'capture' || one.type === 'task' ? one.type : 'gem'].push(one.id)
     }
     const among = 'and id in (select value from json_each(?)) order by rowid'

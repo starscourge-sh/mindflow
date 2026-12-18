@@ -5,12 +5,14 @@ import { HaligtreeEditor } from './haligtree-editor'
 import { saveImage } from '@/extensions/image-drop'
 import { pickFiles } from '@/lib/pick-files'
 import { quietly, sayNow } from './ui'
-import { ChevronRight, ListTodo, PenLine, FileText, FolderPlus, ImagePlus, Layers, MoreHorizontal, Text } from 'lucide-react'
+import { ChevronRight, ListTodo, PenLine, FolderPlus, ImagePlus, Layers, MoreHorizontal, Text } from 'lucide-react'
 import { OnceHint } from './page-hint'
 import { folderProjectItem, useProjects } from '@/lib/projects'
 import { FolderGems, FolderGemsOffer, useGemsOfferItem } from './folder-gems'
 import { CoverBlur, CoverDrag, CoverMenu, useCoverY } from './scenery'
-import { Act, Empty, Grows, Island, Page, Tip, refuse } from './ui'
+import { Act, Grows, Island, Page, Tip, refuse } from './ui'
+import { Example } from './example'
+import { EXAMPLE, exampleIdeas, exampleInbox } from '@/lib/examples'
 import { FinderDrop } from './carry'
 import { quoted } from '../../../../main/clip'
 import { FolderCue, ItemsView } from './items-view'
@@ -48,7 +50,7 @@ export function FoldersView({ focus, note, tab, onTab, onOpen, onPlace, sideTree
   onGems?: () => void }): React.JSX.Element {
   const all = useFolders()
   const top = !focus || focus === 'all' || focus === 'unfiled'
-  const page = <OneFolder key={top ? TOP : focus} id={top ? TOP : focus} note={note} all={all} tab={tab} onTab={onTab} onOpen={onOpen} onPlace={onPlace} onGems={onGems} onlyLoose={sideTree && top} beside={sideTree} />
+  const page = <OneFolder key={top ? TOP : focus} id={top ? TOP : focus} note={note} all={all} tab={tab} onTab={onTab} onOpen={onOpen} onPlace={onPlace} onGems={onGems} beside={sideTree} />
   // A Gems folder takes no files: a gem is a line kept, never a file.
   if (!top && all.find((one) => one.id === focus)?.side === 'gems') return page
   return <FinderDrop words="Drop to add to Writing" onDrop={(files) => void toWriting(files)}>{page}</FinderDrop>
@@ -95,7 +97,7 @@ export const tabOfKind = (type: string): KindTab | undefined => KIND_TABS.find((
  * where the folder is, its one fact and the folders inside it. Never a list of its own (the user, 19 Nov: "what a
  * downgrade", beside Writing).
  */
-function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, onGems, onlyLoose, beside }: { id: string; note?: string; all: Folder[]; tab?: string; onTab: (tab: string) => void; onOpen: (type: string, id: string, folder?: string) => void; onPlace: (id: string | null) => void; onGems?: () => void; onlyLoose?: boolean; /** The sidebar's tree is beside the page: a note opened here has the page to itself, no list of the same notes beside it. */ beside?: boolean }): React.JSX.Element {
+function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, onGems, beside }: { id: string; note?: string; all: Folder[]; tab?: string; onTab: (tab: string) => void; onOpen: (type: string, id: string, folder?: string) => void; onPlace: (id: string | null) => void; onGems?: () => void; /** The sidebar's tree is beside the page: a note opened here has the page to itself, no list of the same notes beside it. */ beside?: boolean }): React.JSX.Element {
   const items = useLive(() => folders.items(id), null as FolderItem[] | null, [id], undefined, `folders:items:${id}`)
   // "Add words" asked for from the head's actions: the words' editor opens under the path, the caret in it.
   const [writing, setWriting] = useState(false)
@@ -230,20 +232,12 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, onGems, onlyLoo
   // between the two, over the folders, never tucked under them (the owner, 29 Nov: "weird place to put the filter").
   // 16px under the path: in and out, nothing moves. Always there (a folder made here is named in its row, FolderRows),
   // its height gliding as folders come and go.
-  // A page beside the sidebar's own tree of the same folders (`onlyLoose`): no folder rows, in Writing's top level or inside
-  // a folder; they glide shut as the tree comes on show and open as it goes (the sidebar hidden, folded or narrow). A
-  // folder made while they are shut is named in the sidebar's tree (newFolderHere).
+  // Beside the sidebar's own tree of the same folders as well: left to the tree, Writing's top level listed its pages with
+  // no folders over them until the sidebar was closed (the owner, 18 Dec: "why are they only appearing if i close the sidebar").
   const rows = on !== 'recent' && (
-    <AnimatePresence initial={false}>
-      {!onlyLoose && (
-        <motion.div key="folders" data-folder-rows-glide="" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
-          transition={{ duration: 0.22, ease: [0.42, 0, 0.58, 1] as const }} className="-mx-7 overflow-clip px-7">
-          <Grows className="-mx-7 px-7" inner={inside.length ? 'pt-4' : undefined}><FolderRows side={side} parent={top ? null : id} onPlace={(one) => onPlace(one)} onOpenItem={onOpen} listOf={id} lit={note} /></Grows>
-        </motion.div>
-      )}
-    </AnimatePresence>
+    <Grows className="-mx-7 px-7" inner={inside.length ? 'pt-4' : undefined}><FolderRows side={side} parent={top ? null : id} onPlace={(one) => onPlace(one)} onOpenItem={onOpen} listOf={id} lit={note} /></Grows>
   )
-  const box = { id, name, folders: onlyLoose ? 0 : inside.length, aside: onlyLoose ? inside.length : 0, beside }
+  const box = { id, name, folders: inside.length, beside }
   // A folder's two bigger moves, in the page's ⋯ rather than a second line of buttons over its list (the owner, 5 Dec:
   // "too busy"); the path's line keeps the gem offer and "New folder".
   const project = folder ? folderProjectItem(folder, projects, (one) => onOpen('project', one)) : null
@@ -277,6 +271,47 @@ const recentPart = (at: string): string => {
 }
 const touched = (one: Kept): string => one.updatedAt ?? one.createdAt
 
+/** Notes and gems under Today, Yesterday, This week and Earlier, newest first, each naming its folder first on its meta line. */
+function editedGroups(list: Kept[], home: (one: Kept) => Folder | undefined, menu?: (one: Kept) => () => RowItem[]): [string, Entry[]][] {
+  const out: [string, Entry[]][] = []
+  for (const one of list) {
+    const part = recentPart(touched(one))
+    const kept = home(one)
+    // Each by its own list's row (inside-folders.tsx `keptEntry`): a note as the Inbox draws it, a gem as Gems does.
+    const row = keptEntry(one, menu?.(one) ?? (() => []))
+    // Where it is kept, first on its meta line, before the line Pages and Gems give it.
+    const entry: Entry = kept ? { ...row, menu: row.menu, sub: <><FolderCue home={kept} />{row.sub ? <> · {row.sub}</> : null}</> } : row
+    if (out.at(-1)?.[0] !== part) out.push([part, []])
+    out.at(-1)![1].push(entry)
+  }
+  return out
+}
+
+/** A made-up folder for the example's rows to name: never saved, its id an example's. */
+const exampleFolder = (id: string, name: string, color: string | null): Folder => ({
+  id: `${EXAMPLE}folder-${id}`, name, icon: null, color, parent: null, starred: 0, archived: 0, side: 'writing',
+  pages: 0, gems: 0, notes: 0, tasks: 0, hidden: 0, used: 0, edited: null, cover: null, front: null
+})
+const hoursAgo = (n: number): string => new Date(Date.now() - n * 3_600_000).toISOString()
+/** Edited with nothing written yet: a week of notes and gems, some kept in folders, as the tab will look. */
+const exampleEdited = (): { list: Kept[]; home: (one: Kept) => Folder | undefined } => {
+  const plays = exampleFolder('plays', 'Shakespeare', 'purple')
+  const gothic = exampleFolder('gothic', 'Gothic novels', 'green')
+  // Notes kept in Writing, drawn as the Inbox draws a note (one kind of note since 18 Dec).
+  const notes = exampleInbox().map((one) => fromCapture({ ...one, status: 'filed' }))
+  const [frankenstein, dune, hamlet] = [notes[1], notes[2], notes[3]]
+  const [neo, , soliloquy] = exampleIdeas() as Kept[]
+  const list = [
+    { ...hamlet, updatedAt: hoursAgo(1) },
+    { ...neo, updatedAt: hoursAgo(3) },
+    { ...frankenstein, updatedAt: hoursAgo(26) },
+    { ...soliloquy, updatedAt: hoursAgo(80) },
+    { ...dune, updatedAt: hoursAgo(24 * 12) }
+  ]
+  const homes: Record<string, Folder> = { [hamlet.id]: plays, [soliloquy.id]: plays, [frankenstein.id]: gothic }
+  return { list, home: (one) => homes[one.id] }
+}
+
 /**
  * Writing's Recent: every note kept in Writing and every gem, wherever it is kept, newest first, under Today, Yesterday,
  * This week and Earlier. Each drawn by its own list's row (inside-folders.tsx `keptEntry`: a note as the Inbox draws it,
@@ -296,27 +331,21 @@ function RecentList({ lead, onOpen }: { lead?: React.ReactNode; onOpen: (type: s
   menuNow.current = fullMenu
   const loading = unloaded(notes) || unloaded(gems)
   const recent = useMemo(() => (loading ? [] : [...notes.filter((one) => one.status === 'filed').map(fromCapture), ...gems].filter((one) => !one.archivedAt).sort((a, b) => (touched(a) < touched(b) ? 1 : -1)).slice(0, 500)), [notes, gems, loading])
-  const groups = useMemo(() => {
-    const out: [string, Entry[]][] = []
-    for (const one of recent) {
-      const part = recentPart(touched(one))
-      const home = byId.get(folderOf[one.id] ?? '')
-      const row = keptEntry(one, () => menuNow.current(one.tier, one.id, () => onOpen(one.tier, one.id, home?.id)) ?? [])
-      // Where it is kept, first on its meta line, before the line Pages and Gems give it.
-      const entry: Entry = home ? { ...row, menu: row.menu, sub: <><FolderCue home={home} />{row.sub ? <> · {row.sub}</> : null}</> } : row
-      if (out.at(-1)?.[0] !== part) out.push([part, []])
-      out.at(-1)![1].push(entry)
-    }
-    return out
-  }, [recent, byId, folderOf]) // eslint-disable-line react-hooks/exhaustive-deps
+  const groups = useMemo(() => editedGroups(recent, (one) => byId.get(folderOf[one.id] ?? ''),
+    (one) => () => menuNow.current(one.tier, one.id, () => onOpen(one.tier, one.id, folderOf[one.id])) ?? []), [recent, byId, folderOf]) // eslint-disable-line react-hooks/exhaustive-deps
   const open = (id: string): void => {
     const one = recent.find((item) => item.id === id)
     if (one) onOpen(one.tier, one.id, folderOf[one.id])
   }
+  // Nothing written yet: the tab as it will look, a week of made-up pages and gems, as Pages shows its own (items-view.tsx).
+  const example = !loading && !recent.length
+  const shown = useMemo(() => (example ? (({ list, home }) => editedGroups(list, home))(exampleEdited()) : groups), [example, groups])
   return (
     <Page title="Writing" lead={lead} count={loading ? undefined : recent.length} unit={['note or gem', 'notes and gems']} waiting={loading}>
-      {!loading && !recent.length ? (
-        <Empty title="Nothing written yet" art={<FileText className="size-8 text-muted-foreground" />}>A note you keep or a gem you make shows here first.</Empty>
+      {example ? (
+        <Example tryIt="press “New note” in Writing, or keep a gem from your Inbox with P. The one you touched last is always at the top here.">
+          <NoteList groups={shown} density="list" table="nuggets" cursor={-1} onPick={() => undefined} className="list-edge my-2" />
+        </Example>
       ) : (
         // ↑↓ (j/k) step from row to row, ↵ opens one (the row's own button), as on every list.
         <div data-recent="" className="flex flex-col" onKeyDown={(event) => {
@@ -329,7 +358,7 @@ function RecentList({ lead, onOpen }: { lead?: React.ReactNode; onOpen: (type: s
           next.focus()
           next.scrollIntoView({ block: 'nearest' })
         }}>
-          <NoteList groups={groups} density="list" table="nuggets" cursor={cursor} onCursor={setCursor} onPick={open} className="list-edge my-2" />
+          <NoteList groups={shown} density="list" table="nuggets" cursor={cursor} onCursor={setCursor} onPick={open} className="list-edge my-2" />
         </div>
       )}
     </Page>

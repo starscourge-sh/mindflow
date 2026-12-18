@@ -8,11 +8,11 @@ import { GraphCanvas, NOTE_TINT, REPLAY_FADE, kindOf, replayOrder, tintOf } from
 import { haligtree, useLive, type Settings } from '@/lib/haligtree'
 import { autoGroups, groupHue, hueTint, lookOf, shownMap, type MapLook } from '@/lib/map-look'
 import { MapPanel } from './map-panel'
-import { exampleMap } from '@/lib/examples'
+import { EXAMPLE, exampleMap } from '@/lib/examples'
 import { Example } from './example'
 import { chime } from '@/lib/sound'
 import { FLOAT } from '@/lib/float'
-import { Empty, Island, POP_ISLANDS, Rolling, Tip, TypedMark } from './ui'
+import { Island, POP_ISLANDS, Rolling, Tip, TypedMark } from './ui'
 import { BlurEdge } from './blur-edge'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { History, Palette, Pause, Play, RotateCcw, Search as SearchIcon, Unlink, X } from 'lucide-react'
@@ -63,27 +63,31 @@ function SourceMap({ onOpen, modes }: { onOpen: (type: string, id: string) => vo
   const graph = useLive(sources.graph, null as SourceGraph | null)
   const fit = useRef<() => void>(() => undefined)
   const people = graph?.nodes.filter((node) => node.type === 'source').length ?? 0
+  // No one and nothing a note is from yet: a made-up map of a few books and the people in them shows what it draws,
+  // dimmed and out of reach, as the Links map's example does.
+  const example = !!graph && !graph.nodes.length
+  const examples = useMemo(exampleSources, [])
   return (
     <section data-map-mode="sources" className="relative flex min-w-0 flex-1 flex-col">
       <header className="page-column @container flex h-10 shrink-0 items-center gap-2 border-b px-5 text-muted-foreground">
         <span className="shrink-0" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink))' }}>{modes}</span>
-        <span className="min-w-0 truncate whitespace-nowrap tabular-nums"><Rolling text={people} /> {people === 1 ? 'source' : 'people and sources'}</span>
-        <div className="ml-auto flex items-center gap-1">
-          <Tip label="Fit the map">
-            <Button variant="ghost" size="icon-sm" onClick={() => (chime('tap'), fit.current())}><Fit className="size-3.5" /></Button>
-          </Tip>
-        </div>
+        {!example && <>
+          <span className="min-w-0 truncate whitespace-nowrap tabular-nums"><Rolling text={people} /> {people === 1 ? 'source' : 'people and sources'}</span>
+          <div className="ml-auto flex items-center gap-1">
+            <Tip label="Fit the map">
+              <Button variant="ghost" size="icon-sm" onClick={() => (chime('tap'), fit.current())}><Fit className="size-3.5" /></Button>
+            </Tip>
+          </div>
+        </>}
       </header>
-      {graph && graph.nodes.length ? (
-        <GraphCanvas map={graph} fit={fit} calm className="flex-1" onOpen={(type, id) => {
-          const node = graph.nodes.find((one) => one.id === id)
-          if (type === 'source' && node) return openSource(id.startsWith('who:') ? 'attribution' : 'medium', node.title)
-          onOpen(type, id)
-        }} />
-      ) : graph ? (
-        <div className="page-column">
-          <Empty title="No sources yet">Give a note a who or a where, and the person or source shows up here as a dot, joined to everything from them.</Empty>
-        </div>
+      {graph ? (
+        <Example on={example} flush className="min-h-0 flex-1" tryIt="give a quote or a note a who or a where. The person or the source shows up here as a dot, joined to everything from them.">
+          <GraphCanvas map={example ? examples : graph} fit={fit} calm className="flex-1" onOpen={(type, id) => {
+            const node = graph.nodes.find((one) => one.id === id)
+            if (type === 'source' && node) return openSource(id.startsWith('who:') ? 'attribution' : 'medium', node.title)
+            onOpen(type, id)
+          }} />
+        </Example>
       ) : null}
     </section>
   )
@@ -186,7 +190,10 @@ function LinkMap({ onOpen, modes }: { onOpen: (type: string, id: string) => void
   return (
     <section className="relative flex min-w-0 flex-1 flex-col">
       {/* Like every page, the line goes when it has nothing to count. */}
-      {count && !example ? <header className="page-column @container flex h-10 shrink-0 items-center gap-2 border-b px-5 text-muted-foreground">
+      {/* Over the example, the line keeps only Links and Sources, as the Sources map's does: the way across stays. */}
+      {count && example ? <header className="page-column @container flex h-10 shrink-0 items-center gap-2 border-b px-5 text-muted-foreground">
+        <span className="shrink-0" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink))' }}>{modes}</span>
+      </header> : count ? <header className="page-column @container flex h-10 shrink-0 items-center gap-2 border-b px-5 text-muted-foreground">
         <span className="shrink-0" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink))' }}>{modes}</span>
         <span className="min-w-0 truncate whitespace-nowrap tabular-nums"><Rolling text={dots} /> {now.hideLonely && !now.inbox ? 'linked ' : ''}{dots === 1 ? 'note' : 'notes'}{now.inbox ? ' in the Inbox' : ''}</span>
         <span className="hidden whitespace-nowrap tabular-nums @2xl:inline">· <Rolling text={map!.edges.length} /> {map!.edges.length === 1 ? 'link' : 'links'}</span>
@@ -239,16 +246,46 @@ function LinkMap({ onOpen, modes }: { onOpen: (type: string, id: string) => void
           </div>
         )}
         </Example>
-      ) : !map ? null : (
-        <div className="page-column">
-          <div className="px-5 pt-3">{modes}</div>
-          <Empty title="No links yet">
-            Type <TypedMark>@</TypedMark> in a note and pick another to link them. Every note you link shows up here as a dot, joined to the notes it points to.
-          </Empty>
-        </div>
-      )}
+      ) : null}
     </section>
   )
+}
+
+/**
+ * The Sources map's made-up book: a few people and the works they are in, each quote joined to who said it and where,
+ * and each person to their work, as the real map joins them (main/sources.ts, sources:graph).
+ */
+const exampleSources = (): SourceGraph => {
+  const who = (name: string): string => `${EXAMPLE}who:${name}`
+  const where = (name: string): string => `${EXAMPLE}where:${name}`
+  const quotes: [string, string | null, string][] = [
+    ['Leonardo worked on the Mona Lisa for years and never called it finished', 'Giorgio Vasari', 'Lives of the Artists'],
+    ['Giotto drew a perfect circle freehand, and sent it to the Pope as his proof', 'Giorgio Vasari', 'Lives of the Artists'],
+    ['Michelangelo said he only set free the figure already in the marble', 'Giorgio Vasari', 'Lives of the Artists'],
+    ['To be, or not to be, that is the question', 'William Shakespeare', 'Hamlet'],
+    ['Brevity is the soul of wit', 'William Shakespeare', 'Hamlet'],
+    ['Beware; for I am fearless, and therefore powerful', 'Mary Shelley', 'Frankenstein'],
+    ['The impediment to action advances action', 'Marcus Aurelius', 'Meditations'],
+    ['While thou livest, while it is in thy power, be good', 'Marcus Aurelius', 'Meditations'],
+    ['I can only show you the door. You are the one that has to walk through it', 'Morpheus', 'The Matrix (1999)'],
+    ['There is no spoon', null, 'The Matrix (1999)']
+  ]
+  const nodes: SourceGraph['nodes'] = []
+  const edges: SourceGraph['edges'] = []
+  const add = (id: string, title: string, kind: string, type = 'source'): void => void (nodes.some((one) => one.id === id) || nodes.push({ type, id, title, kind, links: 0 }))
+  const join = (a: string, b: string): void => void (edges.some(([x, y]) => (x === a && y === b) || (x === b && y === a)) || edges.push([a, b, 1]))
+  quotes.forEach(([words, person, work], at) => {
+    const id = `${EXAMPLE}source-quote-${at}`
+    add(id, words, 'quote', 'capture')
+    add(where(work), work, 'source')
+    join(id, where(work))
+    if (!person) return
+    add(who(person), person, 'person')
+    join(id, who(person))
+    join(who(person), where(work))
+  })
+  for (const one of nodes) one.links = edges.filter(([a, b]) => a === one.id || b === one.id).length
+  return { nodes, edges, alone: 0 }
 }
 
 const SPEEDS = [1, 2, 4]

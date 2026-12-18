@@ -881,7 +881,7 @@ export function PdfPages({
   // Each page's marks, gathered once: a page whose marks did not change is handed the same list, and is not drawn again.
   const byPage = useMemo(() => {
     const all = new Map<number, PdfMark[]>()
-    for (const mark of marks) all.set(mark.page, [...(all.get(mark.page) ?? []), mark])
+    for (const mark of marks) (all.get(mark.page) ?? all.set(mark.page, []).get(mark.page)!).push(mark)
     return all
   }, [marks])
   // The latest "put right" handler, behind one that never changes, so a new one from the reader redraws no page.

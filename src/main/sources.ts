@@ -147,17 +147,23 @@ export function registerSources(): void {
         case when nullif(page_url, '') is not null then page_name else (select window_title from captures c where c.id = nuggets.capture_id and c.page_url is not null) end as pageName from nuggets
         where tier != 'card' and binned_at is null and archived_at is null and (coalesce(trim(attribution), '') != '' or coalesce(trim(medium), '') != '')`).all()
     ] as { type: string; id: string; kind: string; label: string; attribution: string | null; medium: string | null; fields: string | null; private: number; at: string; deck?: number; pageUrl: string | null; pageName: string | null }[]
-    return rows.map(({ fields, ...row }) => {
+    // Each made as one object, its fields read only when they hold what is looked for: copied three times over and every
+    // card's fields read, a shared deck's 30,000 cards (each named by its deck) held main 400 ms on every read of Sources.
+    return rows.map((row) => {
       let kept: Record<string, unknown> = {}
-      try {
-        kept = fields ? JSON.parse(fields) : {}
-      } catch {
-        // Unreadable fields are no fields.
-      }
+      if (row.fields && /"(location|rating|status)"/.test(row.fields))
+        try {
+          kept = JSON.parse(row.fields)
+        } catch {
+          // Unreadable fields are no fields.
+        }
       const location = typeof kept.location === 'string' ? kept.location : null
       const rating = Number(kept.rating) || null
       const status = typeof kept.status === 'string' ? kept.status : null
-      return { ...row, location, rating, status, voice: voiceOf({ ...row, location }) }
+      const item = { type: row.type, id: row.id, kind: row.kind, label: row.label, attribution: row.attribution, medium: row.medium, private: row.private, at: row.at, deck: row.deck,
+        pageUrl: row.pageUrl, pageName: row.pageName, location, rating, status, voice: 'mine' as Voice }
+      item.voice = voiceOf(item)
+      return item
     })
   }
 

@@ -121,10 +121,10 @@ try {
 
   // A page in Writing, kept in it with the picker: right-click, type, ↵.
   await c.go('articles')
-  // The sidebar's tree is the file system: beside it Writing's page lists only what is in no folder, never Thesis a second
-  // time; hide the sidebar (⌘B) and it is the page's row, the only way to the folder then; back, the row goes again.
+  // Writing's page lists its folders first whether the sidebar's tree is beside it or hidden (⌘B): left to the tree, they
+  // showed only once the sidebar was closed (the owner, 18 Dec: "why are they only appearing if i close the sidebar").
   const thesisRow = h.locator(`[data-page="articles"] [data-folder-rows] [data-folder-open="${thesis.id}"]`)
-  check('beside the sidebar\'s tree, Writing\'s page lists no folder rows', await until(async () => (await h.locator('[data-page="articles"] [data-folder-rows] [data-folder-open]').count()) === 0))
+  check('beside the sidebar\'s tree, Writing\'s page lists its folders too, Thesis among them', await until(async () => (await thesisRow.count()) === 1))
   await h.keyboard.press('Meta+b')
   check('with the sidebar hidden, its folders are the page\'s rows', await until(async () => (await thesisRow.count()) === 1))
   // A folder inside a folder wears its fold where its parent does: just left of its drawing, on show without pointing,
@@ -172,7 +172,7 @@ try {
     }
   }
   await h.keyboard.press('Meta+b')
-  check('the sidebar back, the page lets go of them again', await until(async () => (await thesisRow.count()) === 0))
+  check('the sidebar back, the page keeps its folders', await until(async () => (await thesisRow.count()) === 1))
   // The owner, 16 Dec ("this is an obvious bug"): with Writing's row unfolded in the sidebar the page's tabs read "Edited
   // Gems", Pages gone and the rest moved under the pointer; folded, "Pages Gems Edited". The tabs are the folder's own,
   // whatever the sidebar shows: an everyday user folds and unfolds Writing's row and the tab row stays word for word,
@@ -511,6 +511,13 @@ try {
   // the lists' fade; a folder inside another with its way there, faint, before its name.
   // A book with a dozen folders, as a person's has: the fresh test book has too few for the list to scroll at all.
   for (let n = (await c.v('folders')).length; n < 12; n++) await c.v('folders:make', `Shelf ${n + 1}`)
+  // The folder inside another that the picker is searched for below ("renai"): the sandbox has History › Renaissance, a
+  // person's own book (the owner's) may not, and the search then found nothing to wait for.
+  {
+    const shelf = await c.v('folders')
+    const history = shelf.find((one) => one.name === 'History' && !one.parent && one.side !== 'gems')?.id ?? await c.v('folders:make', 'History', null, 'writing')
+    if (!(await c.v('folders')).some((one) => one.name === 'Renaissance' && one.parent === history)) await c.v('folders:make', 'Renaissance', history, 'writing')
+  }
   await c.go('articles')
   // The third loose row is asked for: a book like the owner's, its notes all in folders, has one (made above).
   for (let n = await h.locator('[data-page="articles"] button[data-row]').count(); n < 3; n++) await c.v('article:new')
@@ -974,7 +981,9 @@ try {
     const list = await h.evaluate(() => {
       const left = (one) => Math.round(one.getBoundingClientRect().left)
       const names = [...document.querySelectorAll('aside [data-side-list] [data-folder-page-in] :is([data-folder-open], [data-row])')].map((row) => Math.round((row.querySelector('[data-folder-row-name]') ?? row.querySelector('.private-text:not([data-row-mark])')).getBoundingClientRect().width))
-      const tops = [...document.querySelectorAll('aside [data-pin-listed] [data-row-mark], aside [data-side-list] [data-row-mark]')].filter((one) => !one.closest('[data-folder-page-in]')).map(left)
+      // Folders and loose pages: Favorites' rows hang indented under their own heading since the owner asked (18 Dec, "does
+      // not really look like its inside"), checked on their own further down.
+      const tops = [...document.querySelectorAll('aside [data-side-list] [data-row-mark]')].filter((one) => !one.closest('[data-folder-page-in]') && !one.closest('[data-pin-listed]')).map(left)
       return { least: Math.min(...names), rows: names.length, edges: [...new Set(tops)], pins: document.querySelectorAll('aside [data-pin-listed]').length }
     })
     check('in the List every nested name has room to be read, three folders down too', list.rows > 3 && list.least >= 36, JSON.stringify(list))
@@ -1045,7 +1054,7 @@ try {
       check('…“Search in Writing” takes the words typed, and finds it in its folder with nothing else left standing', found.field === name && found.rows.includes(nestedId) && found.rows.length < 6, JSON.stringify({ name, nestedId, found }))
       await h.keyboard.press('Escape'); await wait(500)
     }
-    check('in the List, Favorites, folders and loose pages stand on one left edge', list.pins > 0 && Math.max(...list.edges) - Math.min(...list.edges) <= 1, JSON.stringify(list))
+    check('in the List, folders and loose pages stand on one left edge', list.edges.length > 0 && Math.max(...list.edges) - Math.min(...list.edges) <= 1, JSON.stringify(list))
     // Every folder's line drops from under its own icon, its middle, at every depth (the owner, 16 Dec: "isnt the stick
     // supposed to start where the icon of the parent start").
     const trunks = await h.evaluate(() => [...document.querySelectorAll('aside [data-side-list] [data-folder-page-in]')].map((level) => {
@@ -1171,7 +1180,12 @@ try {
   if (room) await h.mouse.click(room.x + room.width / 2, room.y + room.height - 8, { button: 'right' })
   await wait(400)
   const menuText = (await h.locator('[role="menu"]').last().innerText().catch(() => '')) ?? ''
+  // "Read through" from here stopped the window (the owner, 18 Dec: "get rid of the readthrough feature"): it is gone.
+  check('the List\'s right-click has no "Read through"', !!menuText && !menuText.includes('Read through'), menuText.replace(/\s+/g, ' ').slice(0, 200))
   check('the List\'s right-click holds New note, New folder, Sort and "Writing as"', ['New note', 'New folder', 'Sort', 'Search in Writing'].every((word) => menuText.includes(word)) && (await h.locator('[data-menu-pair="Writing as"] [data-pair-pick="Tree"]').count()) === 1, menuText.replace(/\s+/g, ' ').slice(0, 160) + ` under: ${underClick}`)
+  // Only this list's and the sidebar's own: the app's own (a new book, its name, the sandbox, the keys, Settings) live elsewhere
+  // (the owner, 18 Dec: "the space menu does not need" them).
+  check('the List\'s right-click has no “New book…”, “Rename the book…”, “Open the sandbox…”, “Keyboard shortcuts” or “Settings”', !['New book', 'Rename the book', 'Open the sandbox', 'Keyboard shortcuts', 'Settings'].some((word) => menuText.includes(word)), menuText.replace(/\s+/g, ' ').slice(0, 300))
   await shot('sidebar-writing-list')
   await h.locator('[data-menu-pair="Writing as"] [data-pair-pick="Tree"]').click().catch(() => {}); await wait(800)
   if (await h.locator('[data-slot="context-menu-content"]').count()) { await h.keyboard.press('Escape'); await wait(300) }

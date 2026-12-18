@@ -910,7 +910,7 @@ export function SourcePageView({ focus, onOpen, onSources }: { focus?: string; o
         </div>
         )}
         <Bio key={`${field}:${name}`} field={field} name={name} page={page} />
-        {page && !page.items.length && !citers.length && !page.tasks?.length && !books.length && <p className="mt-8 px-5 text-body text-muted-foreground">{field === 'attribution' ? `Nothing from ${name} yet. A note that says ${name} said it shows here.` : `Nothing from ${name} yet. A note that says it came from here shows here.`}</p>}
+        {page && !page.items.length && !citers.length && !page.tasks?.length && !books.length && <Empty title={`Nothing from ${name} yet`}>{field === 'attribution' ? `A note that says ${name} said it shows here.` : 'A note that says it came from here shows here.'}</Empty>}
         {page && (
           <div data-source-islands className="mx-3 mt-8">
             {box('words', said.words, <QuoteKind.icon aria-hidden className="size-4 shrink-0" style={{ color: QuoteKind.tint }} />,
@@ -1129,7 +1129,7 @@ export function SourcesView({ onOpen }: { onOpen: (type: string, id: string) => 
     const byWork = new Map<string, Entry[]>()
     for (const one of places) {
       const part = partOf(String(one.title))
-      if (part) byWork.set(part.work, [...(byWork.get(part.work) ?? []), { ...one, title: part.part }])
+      if (part) (byWork.get(part.work) ?? byWork.set(part.work, []).get(part.work)!).push({ ...one, title: part.part })
     }
     const grouped = new Set([...byWork].filter(([, parts]) => parts.length > 1).map(([work]) => work))
     const loose = places.filter((one) => !grouped.has(partOf(String(one.title))?.work ?? ''))

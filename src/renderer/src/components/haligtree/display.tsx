@@ -160,7 +160,7 @@ export function arrange<T>(
   const by = groups[view.group]
   if (!by) return [['', ordered]]
   const out = new Map<string, T[]>()
-  for (const item of ordered) out.set(by(item), [...(out.get(by(item)) ?? []), item])
+  for (const item of ordered) (out.get(by(item)) ?? out.set(by(item), []).get(by(item))!).push(item)
   // Every one the same kind is no grouping: one island would only frame the list.
   if (view.group === 'kind' && out.size < 2) return [['', ordered]]
   // Kinds in the one order, Note first (kindRank); dates newest first, whatever the sort inside each.
@@ -548,7 +548,7 @@ function SortList({ sorts, sort, note, onSort }: { sorts: Choice[]; sort: string
               }}
               className={`flex min-h-7 w-full cursor-pointer items-center gap-2 rounded-sm py-1 pr-2 pl-1.5 text-left text-control text-foreground ${one.reverse && on ? 'pr-8' : ''}`}
             >
-              <span className="grid size-4 shrink-0 place-items-center self-start pt-0.5">{on && <Check className="size-3.5" />}</span>
+              <span data-menu-tick="" className="grid size-4 shrink-0 place-items-center self-start pt-0.5">{on && <Check className="size-3.5" />}</span>
               <span className="flex min-w-0 flex-1 flex-col">
                 <Weighted on={on}>{turned ? one.reverse!.label : one.label}</Weighted>
                 {hint && <span data-sort-note className="text-meta leading-snug whitespace-normal text-(--mf-muted-strong)">{hint}</span>}
@@ -707,7 +707,7 @@ const DISPLAY_ASKED = 'haligtree:display'
 export const openDisplay = (): void => void window.dispatchEvent(new CustomEvent(DISPLAY_ASKED))
 
 export function Display<T>({ view, onChange, facets, sorts: given, groups: offered = [], defaults = {}, compact = false, density, onDensity, densities = DENSITIES.map((one) => one.id), names = {}, icons = {}, folders = false, count, hidden = false, sortNote, items, onOpen, room, addAt, ticked = false, middle }: {
-  /** Rows for the line's ⋯ between View as and Display… (a list's Read through). */
+  /** Rows for the line's ⋯ between View as and Display… (a folder's own rows). */
   middle?: React.ReactNode
   /** No button of its own: opened by F, or from a page's ⋯ (openDisplay), as a sheet from the right. */
   hidden?: boolean

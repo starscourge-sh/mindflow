@@ -74,7 +74,7 @@ export function clashes(list: KeyChanges = changes): Map<string, string[]> {
   const by = new Map<string, string[]>()
   for (const keys of KEYED) {
     const now = keys in list ? list[keys] : keys
-    if (now) by.set(now, [...(by.get(now) ?? []), keys])
+    if (now) (by.get(now) ?? by.set(now, []).get(now)!).push(keys)
   }
   return new Map([...by].filter(([, all]) => all.length > 1))
 }

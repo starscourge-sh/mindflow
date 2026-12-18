@@ -9,7 +9,7 @@ import type { Editor } from '@tiptap/react'
 import { useReading } from '@/lib/reads-in'
 import { binItem } from '@/lib/to-bin'
 import type { JSONContent } from '@tiptap/core'
-import { Archive, BookOpen, Calendar, Check, Plus, Wind } from 'lucide-react'
+import { Archive, Calendar, Check, Plus, Wind } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { EASE, shift } from '@/lib/motion'
 
@@ -30,7 +30,9 @@ import { NoteList, type Entry } from './note-list'
 import { captureEntry, useCaptures } from '../capture-list'
 import { itemEntry } from './items-view'
 import { useFullMenu } from './side-menu'
-import { Empty, Page } from './ui'
+import { Page } from './ui'
+import { Example } from './example'
+import { EXAMPLE, exampleIdeas, exampleInbox } from '@/lib/examples'
 import { Lineage } from './lineage'
 import { pinQuestion } from './pinned-questions'
 import { NoteFoot } from './note-foot'
@@ -46,8 +48,7 @@ import { ActionRow, Island, Prop, Props, Rolling, Tip, Typed, ask, refuse, showT
 import { Term } from './term'
 import { openGloss } from './gloss-line'
 import { ThoughtDock } from './thought-bar'
-import { age, ago, dayMonth, dayName, heldFor, num, plural } from '../../../../main/dates'
-import { ReadThrough } from './read-through'
+import { age, ago, dayMonth, heldFor, num, plural } from '../../../../main/dates'
 import { MenuButton } from './collection-header'
 import { call } from '@/lib/haligtree'
 import { readAgain, useSameWords } from '@/lib/same-words'
@@ -94,16 +95,36 @@ export function WordsView({ onOpen, onAsk }: { onOpen: (type: string, id: string
   return (
     <>
     <Page title="Questions" count={rows.length} unit={['word', 'words']} waiting={waiting}>
-      <div data-words-list className="list-edge pb-16">
-        <div className="list-words pt-4 pb-2 empty:hidden"><QuestionsSaid on="words" /></div>
-        {rows.length ? <NoteList groups={[['', rows.map(([, one]) => one)]]} density="list" table="nuggets" cursor={-1} onPick={pick} className="list-edge my-2" />
-          : !waiting && <Empty title="No words yet">Press ⌘. and pick Term, or look a word up as you type it. Choose “Keep it to see again” in one’s “Details”, and Review asks you for it.</Empty>}
+      <div data-words-list className="pb-16">
+        <div className="list-edge"><div className="list-words pt-4 pb-2 empty:hidden"><QuestionsSaid on="words" /></div></div>
+        {rows.length ? <div className="list-edge"><NoteList groups={[['', rows.map(([, one]) => one)]]} density="list" table="nuggets" cursor={-1} onPick={pick} className="list-edge my-2" /></div>
+          // No word yet, looked up or kept: the page as it will look, as every first-time page shows itself (example.tsx).
+          : !waiting && <Example tryIt="press ⌘. and pick Term, or look a word up as you type it. Choose “Keep it to see again” in its “Details”, and Review asks you for it.">
+            <NoteList groups={[['', exampleWords()]]} density="list" table="nuggets" cursor={-1} onPick={() => undefined} className="list-edge my-2" />
+          </Example>}
       </div>
     </Page>
     <QuestionTabs on="words" pick={onAsk} />
     </>
   )
 }
+/**
+ * Words' made-up rows, for a book with none yet: words looked up (a quick capture of the kind Term) and words kept to
+ * learn (a gem of the kind word), newest first, each drawn by its own kind's row as the real list draws it.
+ */
+const exampleWords = (): Entry[] => {
+  const looked = exampleInbox().find((one) => one.kind === 'word')!
+  const kept = exampleIdeas().find((one) => one.kind === 'word')!
+  const daysAgo = (days: number): string => new Date(Date.now() - days * 86_400_000).toISOString()
+  return [
+    itemEntry({ ...kept, id: `${EXAMPLE}word-sfumato`, title: 'Sfumato: soft edges and no hard lines, as in the Mona Lisa’s smile.', prompt: 'What is sfumato?', createdAt: daysAgo(0.1) }),
+    captureEntry({ ...looked, id: `${EXAMPLE}word-quattrocento`, number: 3, label: 'Quattrocento: the 1400s in Italian art, the first age in Vasari’s Lives', capturedAt: daysAgo(1) }),
+    itemEntry({ ...kept, id: `${EXAMPLE}word-contrapposto`, title: 'Contrapposto: the weight on one leg, so a statue stands as if alive, as Michelangelo’s David does.', prompt: 'What is contrapposto?', createdAt: daysAgo(3), dueAt: daysAgo(-2) }),
+    captureEntry({ ...looked, id: `${EXAMPLE}word-chiaroscuro`, number: 2, label: 'Chiaroscuro: strong light against deep dark, as in Caravaggio', capturedAt: daysAgo(6) }),
+    itemEntry({ ...kept, id: `${EXAMPLE}word-soliloquy`, createdAt: daysAgo(12) })
+  ]
+}
+
 /**
  * Under Questions' tabs, only when it is true: that open questions no longer come back, with the way to turn them on.
  * The tabs name each list themselves; a line restating what each holds read as text slapped on (21 Nov).
@@ -503,10 +524,7 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: ItemFull; on
   const inView = useLive(haligtree.pinnedQuestions, [] as Awaited<ReturnType<typeof haligtree.pinnedQuestions>>).some((one) => one.id === item.id)
   const settled = item.closedAt ? `${item.closedHow === 'let go' ? 'Stopped asking' : 'Answered'} ${whenLower(item.closedAt)}` : null
   const { gotIt, letGo, holdAgain } = questionEndings(item)
-  // Its clues read one at a time, newest first as they are listed; null while not reading.
-  const [reading, setReading] = useState<number | null>(null)
   const clues = [...item.glosses].reverse()
-  const readClues = (from = 0): void => (clues.length ? setReading(from) : refuse('No clues yet: add one first', 'info'))
   // The composer under the page takes it.
   const addClue = (): void => openGloss(item.id)
   const lastClue = clues[0]?.createdAt
@@ -520,9 +538,6 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: ItemFull; on
           onRestored={() => void haligtree.item(item.id).then((fresh) => fresh && setRestored((was) => ({ body: fresh.body, rev: (was?.rev ?? 0) + 1 })))}
           size={past ? undefined : <NoteSize editor={editor} body={item.body} />}
           edited={item.updatedAt} captured={item.createdAt} made="Asked" menu={[...ends, 'separator', ...questionMenu(item, inView), 'separator', binItem([{ type: 'question', id: item.id }])]} />
-        {reading !== null && (
-          <ReadThrough items={clues.map((clue) => ({ type: 'clue', id: clue.id, body: clue.body, title: dayName(clue.createdAt) }))} start={reading} onClose={() => setReading(null)} clueTo={item.id} />
-        )}
         {/* The question itself, as a page's title: in the words' own column (main.css), so it starts where they start. */}
         <div data-question-head className="note-column mb-2 shrink-0">
           <PlainField
@@ -542,11 +557,6 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: ItemFull; on
           {/* What it holds so far, quietly; then what to do with it, in the app's usual button size. */}
           <p data-question-meta className="mt-0.5 text-meta text-muted-foreground tabular-nums">{meta}</p>
           <div data-question-actions className="mt-3 flex flex-wrap items-center gap-1.5">
-            {clues.length > 0 && (
-              <Tip label="Its clues one at a time, newest first">
-                <Button data-question-read variant="outline" size="sm" onClick={() => readClues()}><BookOpen className="size-3.5" /> Read the clues</Button>
-              </Tip>
-            )}
             <Tip label="Add a clue, in the field at the foot of the page">
               <Button data-question-add variant="outline" size="sm" aria-label="Add a clue" onClick={addClue}><Plus className="size-3.5" />{clues.length ? null : 'Add a clue'}</Button>
             </Tip>
@@ -598,7 +608,7 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: ItemFull; on
             defaultContent={((restored ? restored.body : item.body) as JSONContent | string | null) ?? ''}
             onOpenNote={(link, heading) => onOpen && follow(link, onOpen, heading)}
             autofocus={false}
-            after={<><Clues item={item} onRead={readClues} /><NoteFoot id={item.id} editor={editor} onOpen={onOpen} /></>}
+            after={<><Clues item={item} /><NoteFoot id={item.id} editor={editor} onOpen={onOpen} /></>}
             onReady={(instance) => (words.ready(instance), setEditor(instance))}
             onGone={(gone) => setEditor((now) => (now === gone ? null : now))}
             onChange={(body, instance) => words.save(body, instance)}
@@ -678,7 +688,7 @@ export async function reword(id: string, body: string, what: 'clue' | 'log'): Pr
  * The clues: dated, newest first, one row each and never an edit, so the way
  * your thinking moved stays readable. A line at the top takes the next one.
  */
-function Clues({ item, onRead }: { item: ItemFull; onRead: (from: number) => void }): React.JSX.Element | null {
+function Clues({ item }: { item: ItemFull }): React.JSX.Element | null {
   const clues = [...item.glosses].reverse()
   // Several clues at once: ⇧- or ⌘-click, x, ⌘A, ⌫ removes them with one Undo, Esc lets go.
   const list = useRef<HTMLOListElement>(null)
@@ -702,7 +712,6 @@ function Clues({ item, onRead }: { item: ItemFull; onRead: (from: number) => voi
                 lines.count < clues.length && { label: 'Select all', about: 'list', keys: '⌘A', run: lines.all },
                 { label: 'Clear the selection', keys: 'Esc', run: lines.clear }
               ] : [
-                { label: 'Read from here', run: () => onRead(index) },
                 { label: 'Change the words…', run: () => void reword(clue.id, clue.body, 'clue') },
                 { label: 'Copy the clue', run: () => copy(clue.body) },
                 'separator',
@@ -724,7 +733,7 @@ function Clues({ item, onRead }: { item: ItemFull; onRead: (from: number) => voi
                     data-run={runAt(clues, index, (each) => lines.picked(each.id))}
                     tabIndex={-1}
                     onClickCapture={(event) => lines.click(event, clue.id) && event.stopPropagation()}
-                    // Pointed at, its ··· shows (Read from here is in it), as in the tag's list. Its number stays a number.
+                    // Pointed at, its ··· shows, as in the tag's list. Its number stays a number.
                     className={`group/track relative grid grid-cols-[1.25rem_4.25rem_1fr] items-start gap-2.5 -mx-2 rounded-md px-2 py-1.5 pr-9 outline-none hover:bg-foreground/[0.055] has-[[data-state=open]]:bg-foreground/[0.055] ${lines.picked(clue.id) ? PICKED : ''}`}
                   >
                     <span className="pt-px text-right text-xs text-muted-foreground tabular-nums">{clues.length - index}</span>

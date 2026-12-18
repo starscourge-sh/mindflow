@@ -167,7 +167,6 @@ import { BinView } from '@/components/haligtree/bin-view'
 import { CloseDaySheet, openCloseDay } from '@/components/haligtree/close-day'
 import { SortSheet } from '@/components/haligtree/sort-out'
 import { openDump } from '@/lib/sort-out'
-import { ReadSheet } from '@/components/haligtree/read-through'
 import { openCloseWeek } from '@/components/haligtree/close-week'
 import { FIT_CHOICES, FitsSheet, fitsHeard, openFits } from '@/components/haligtree/fits'
 import { menuAway, menuShowing } from '@/lib/menu-keys'
@@ -642,11 +641,12 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
       ) : view.id === 'nuggets' || view.id === 'questions' ? (
         // Gems, or Questions: the same list, of its own kind.
         <ItemsView tier={view.id === 'nuggets' ? 'nugget' : 'question'} focus={view.focus}
-          // Gems' top level: its folders first (none when the sidebar's tree of them is beside the page, as Writing's), then
-          // its groups, then only the gems in none of its folders (folders isolate). A folder opens as "Gems › its name".
+          // Gems' top level: its folders first, beside the sidebar's tree of them too (the owner, 18 Dec: "why are they only
+          // appearing if i close the sidebar"), then its groups, then only the gems in none of its folders (folders isolate).
+          // A folder opens as "Gems › its name".
           {...(view.id === 'nuggets' ? {
-            inFolder: { id: 'unfiled', name: 'Gems', folders: sideTree ? 0 : gemTops, aside: sideTree ? gemTops : 0 },
-            under: sideTree ? undefined : <div className={gemTops ? 'pt-4' : undefined}><FolderRows side="gems" parent={null} listOf="unfiled" lit={view.focus} onPlace={(id) => does.setView({ id: 'folders', folder: id }, key)} onOpenItem={(type, id, folder) => does.open(type, id, key, folder)} /></div>
+            inFolder: { id: 'unfiled', name: 'Gems', folders: gemTops },
+            under: <div className={gemTops ? 'pt-4' : undefined}><FolderRows side="gems" parent={null} listOf="unfiled" lit={view.focus} onPlace={(id) => does.setView({ id: 'folders', folder: id }, key)} onOpenItem={(type, id, folder) => does.open(type, id, key, folder)} /></div>
           } : {})}
           ask={view.id === 'questions' && view.folder === 'answered' ? view.folder : 'open'} onAsk={view.id === 'questions' ? (one: Asked) => does.setView({ id: 'questions', folder: one }, key) : undefined}
           // Gone into to show the note open there (`reveal`), the folder is the place you are already at, not a step: the
@@ -1072,6 +1072,8 @@ export function Home(): React.JSX.Element {
     if (carried.open) {
       const at = carried.open.indexOf(':')
       const [type, id] = [carried.open.slice(0, at), carried.open.slice(at + 1)]
+      // A link to a heading or a line, carried: its note opens at it, as a click on the link lands there (lib/capture-links.ts `follow`).
+      if (carried.heading) headingIn(type, id, carried.heading)
       return whereOpens(type, id, carried.folder ?? inPlace(id))
     }
     const pane = splitRef.current.panes.find((one) => one.key === carried.row?.pane)
@@ -2229,8 +2231,6 @@ export function Home(): React.JSX.Element {
     else if (type === 'task-parent') askParent(id)
     // A page to sort, sent from the box or a note's window.
     else if (type === 'sort') window.dispatchEvent(new CustomEvent('haligtree:sort-out', { detail: JSON.parse(id) }))
-    // Read for one note, its links in place, asked for in another window.
-    else if (type === 'read') window.dispatchEvent(new CustomEvent('haligtree:read', { detail: id }))
     // A PDF at a page, from a link followed in the box or a note's window: the reader, at that page.
     else if (type === 'pdf' && heading) window.dispatchEvent(new CustomEvent('haligtree:pdf', { detail: { ...fromPdfFocus(id), page: Number(heading) || undefined, cfi: Number(heading) ? undefined : heading } }))
     // A capture's version history, asked for in the box: opened, then once
@@ -2622,12 +2622,10 @@ export function Home(): React.JSX.Element {
   const spaceMenu = (): RowItem[] => [
     { label: 'New note', run: () => addPage() },
     { label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(null) },
-    !SANDBOX && { label: 'New book…', run: () => askNewBook() },
     'separator',
     ...(!SANDBOX && openBook ? [
       { heading: colourHeading(openBook) },
       { swatches: colourSwatches(openBook), name: 'Its colour' },
-      { label: 'Rename the book…', run: () => setView({ id: 'settings', focus: `book-rename:${openBook.id}`, nonce: Date.now() }) },
       'separator' as const
     ] : []),
     { label: 'Customize the sidebar…', run: () => setCustomizing(true) },
@@ -2650,12 +2648,10 @@ export function Home(): React.JSX.Element {
     { label: 'Safe mode', keys: '⌥⌘S', trail: ticked(!!settings?.safeMode), run: () => safeMode() },
     { label: 'Blur private notes', trail: ticked(settings?.blur !== false), run: () => blurring() },
     !settings?.safeMode && stickiesOut > 0 && { label: 'Tidy stickies', run: () => window.api.tidyStickies() },
-    'separator',
-    { label: 'Keyboard shortcuts', keys: '?', run: () => window.dispatchEvent(new CustomEvent('haligtree:shortcuts')) },
-    'separator',
-    ...(SANDBOX ? [{ label: 'Back to my notes', run: () => void leaveSandbox() }, { label: 'Reset the sandbox', run: () => void resetSandbox() }] : [{ label: 'Open the sandbox…', run: () => void enterSandbox() }]),
-    'separator',
-    { label: 'Settings', keys: '⌘,', run: () => setView({ id: 'settings' }) }
+    // No "New book…", "Rename the book…", "Open the sandbox…", "Keyboard shortcuts" or "Settings" here: they are the
+    // app's, not this list's, and live in the book's menu, ⌘K and the app menu (the owner, 18 Dec: "the space menu does
+    // not need" them). In the sandbox, its way out stays.
+    ...(SANDBOX ? ['separator' as const, { label: 'Back to my notes', run: () => void leaveSandbox() }, { label: 'Reset the sandbox', run: () => void resetSandbox() }] : [])
   ]
   const ribbonCol = !narrow && !quiet && (
     <RowMenu list items={spaceMenu}>
@@ -2734,7 +2730,6 @@ export function Home(): React.JSX.Element {
       <CloseDaySheet />
       <FitsSheet />
       <SortSheet />
-      <ReadSheet />
       <SandboxHost />
       <WrapSheet />
       {importing && <ImportSheet start={null} onClose={() => setImporting(false)} />}

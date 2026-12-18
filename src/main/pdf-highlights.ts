@@ -277,7 +277,7 @@ export async function libraryRows(): Promise<LibraryRow[]> {
     try { return file ? statSync(join(assetsDir(), file)).size : null } catch { return null }
   }
   const days = new Map<string, Day[]>()
-  for (const one of db.prepare('select src, day, furthest from pdf_days').all() as (Day & { src: string })[]) days.set(one.src, [...(days.get(one.src) ?? []), one])
+  for (const one of db.prepare('select src, day, furthest from pdf_days').all() as (Day & { src: string })[]) (days.get(one.src) ?? days.set(one.src, []).get(one.src)!).push(one)
   const ribbons = new Map((db.prepare('select src, page from ribbons where slot = 0 and page > 0').all() as { src: string; page: number }[]).map((one) => [one.src, one.page]))
   const covers = new Map((db.prepare('select src, author, pages from pdf_covers').all() as { src: string; author: string; pages: number | null }[]).map((one) => [one.src, one]))
   return pdfs.map((one) => {

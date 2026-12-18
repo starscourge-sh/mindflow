@@ -12,6 +12,7 @@ import { createServer } from 'node:http'
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
 import { paste } from './pasteboard.mjs'
+import { reachGrip } from './grip-lib.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 process.env.HALIGTREE_QA_STORY ??= 'frankenstein'
 
@@ -159,6 +160,23 @@ try {
   check('a page of quotes: the line that says who said it is the credit: upright, smaller than the writing, in the note’s own face, on the quote’s left edge',
     three.length === 3 && three.every((one) => one.credit && one.bySlant === 'normal' && one.bySize < quoted.own.size && one.byFace === quoted.own.face && one.edge === 0) && /Marcus Aurelius/.test(three[0].by) && /Thoreau/.test(three[1].by) && /Ecclesiastes/.test(three[2].by),
     JSON.stringify(three.map(({ by, credit, bySlant, bySize, byFace, edge }) => ({ by, credit, bySlant, bySize, byFace, edge }))))
+  // One left edge for every block's words (the owner, 18 Dec, of a quote set 62px in from the writing round it: "why the
+  // misalignement?", "both"): each quote's first word and its credit's start where a paragraph's first word does; only
+  // the opening mark hangs out before it. Read off the letters themselves, never the boxes.
+  const edges = await h.evaluate(() => {
+    const words = [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor')].find((one) => one.checkVisibility() && one.textContent.includes('a-fishing'))
+    const start = (el) => {
+      const walk = el && document.createTreeWalker(el, NodeFilter.SHOW_TEXT, { acceptNode: (t) => (t.textContent.trim() && !t.parentElement.closest('[data-margin-note], .mf-margin-note') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT) })
+      const text = walk?.nextNode()
+      if (!text) return null
+      const range = document.createRange(); range.setStart(text, text.textContent.search(/\S/)); range.setEnd(text, text.textContent.search(/\S/) + 1)
+      return Math.round(range.getBoundingClientRect().left * 10) / 10
+    }
+    const plain = start([...(words?.querySelectorAll(':scope > p:not([data-banner])') ?? [])].find((one) => one.textContent.trim().length > 20))
+    return { plain, quotes: [...(words?.querySelectorAll(':scope > blockquote') ?? [])].map((quote) => ({ said: quote.textContent.slice(0, 20), words: start(quote.querySelector('p')), credit: ((by) => by && Math.round((by.getBoundingClientRect().left + parseFloat(getComputedStyle(by).paddingLeft)) * 10) / 10)(quote.querySelector('.mf-quote-credit')) })) }
+  })
+  check('a page of quotes: each quote’s words and its credit (its rule) start on the same left edge as a paragraph’s words, not set in',
+    edges.plain != null && edges.quotes.length >= 3 && edges.quotes.every((one) => one.words != null && Math.abs(one.words - edges.plain) <= 1 && (one.credit == null || Math.abs(one.credit - edges.plain) <= 1)), JSON.stringify(edges))
   // Each margin number by its own line's first words: in this note, which opens on a banner, they all stood 12px low.
   const beside = await h.evaluate(() => {
     const words = [...document.querySelectorAll('[data-open] .tiptap.ProseMirror')].find((one) => one.querySelector('blockquote') && one.getBoundingClientRect().width)
@@ -346,7 +364,8 @@ try {
     const style = getComputedStyle(words)
     const column = words.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
     // A copied line in quotation marks whose block carries a note in the margin, standing left of the words, naming a year.
-    const sourced = [...words.querySelectorAll(':scope > [data-margin]')].filter((block) => /“/.test(block.textContent)).map((block) => {
+    // On the line it is written beside: a list's item, never the list.
+    const sourced = [...words.querySelectorAll(':scope > [data-margin], :scope > :is(ul, ol) > li[data-margin]')].filter((block) => /“/.test(block.textContent)).map((block) => {
       const note = block.querySelector('.mf-margin-text')
       const at = note?.getBoundingClientRect()
       return { said: note?.textContent ?? '', shown: !!note?.checkVisibility(), beside: !!at && at.right <= block.getBoundingClientRect().left + 1 && at.width > 0 }
@@ -514,6 +533,96 @@ try {
       await h.keyboard.press('Meta+z'); await wait(400)
     } else check('“Caption” › “As a museum label” chosen from a picture’s menu closes the menu, and with no caption yet the caret is in its caption', false, 'no “Caption” › “As a museum label” row')
   }
+  // A keeper of quotes on the sample page of a commonplace book: each quote's credit is a note in the margin beside it
+  // (the owner, 18 Dec, "what the fuck is happening here?"): pointing along the lines, the notes jumped up and down and
+  // lay on each other; a quote moved by its grip left its credit behind, beside whichever line came up first; one stood
+  // off the page, cut at the pane's edge. Each credit stays by its own quote, through hovering, moves and ⌘Z, and no
+  // two credits touch, none cut.
+  await h.keyboard.press('Meta+k'); await wait(500); await h.keyboard.type('What a commonplace book is'); await wait(900)
+  const bookRow = h.locator('div[aria-label="Search"] button[data-row]', { hasText: /What a commonplace book is/ }).first()
+  if (await bookRow.count()) await bookRow.click()
+  else await h.keyboard.press('Escape')
+  await h.waitForFunction(() => [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor')].some((one) => one.checkVisibility() && one.textContent.includes('Seneca\'s bees')), null, { timeout: 12000 }).catch(() => {})
+  await wait(1200)
+  // Each credit: its box, the quote it is drawn with, and that quote's own box; whether any two credits touch, and
+  // whether any is cut by the box the page is cut to.
+  const credits = () => h.evaluate(() => {
+    const words = [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor')].find((one) => one.checkVisibility() && one.textContent.includes('Seneca\'s bees'))
+    if (!words) return null
+    let pane = words.parentElement
+    while (pane && pane !== document.body && getComputedStyle(pane).overflowX === 'visible') pane = pane.parentElement
+    const clip = pane && pane !== document.body ? pane.getBoundingClientRect() : { left: 0, right: innerWidth }
+    // A block's own words, the notes drawn in it left out.
+    const said = (el) => [...el.querySelectorAll('[data-margin-note]')].reduce((text, note) => text.replace(note.textContent, ''), el.textContent).trim()
+    const notes = [...words.querySelectorAll('[data-margin-note]')].filter((one) => one.closest('.ProseMirror') === words).map((note) => {
+      const r = note.querySelector('.mf-margin-text').getBoundingClientRect()
+      const block = note.closest('[data-margin-host]')
+      const own = block.getBoundingClientRect()
+      return {
+        who: /Seneca/.test(note.textContent) ? 'Seneca' : /Leonardo/.test(note.textContent) ? 'Leonardo' : note.textContent.slice(0, 20),
+        quote: said(block).slice(0, 20),
+        top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right),
+        beside: r.top >= own.top - 2 && r.top < own.bottom - 4, cut: r.left < clip.left - 0.5 || r.right > clip.right + 0.5,
+      }
+    })
+    const touch = notes.some((a, i) => notes.some((b, j) => j > i && a.top < b.bottom && b.top < a.bottom && a.left < b.right && b.left < a.right))
+    const quotes = [...words.querySelectorAll(':scope > ul > li')].map((li) => { const r = li.getBoundingClientRect(); return { words: said(li).slice(0, 20), x: r.left + 40, y: r.top + 10, left: r.left } })
+    return { notes, touch, quotes }
+  })
+  const creditOf = { Seneca: '“We should follow', Leonardo: '“And this is to be' }
+  const tied = (seen) => !!seen && seen.notes.length === 2 && !seen.touch && seen.notes.every((one) => one.beside && !one.cut && one.quote.startsWith(creditOf[one.who] ?? '?'))
+  const atRest = await credits()
+  check('a commonplace page: each credit in the margin beside its own quote, none touching another, none cut at the page’s edge', tied(atRest), JSON.stringify(atRest))
+  // Pointed along every quote, and along the margin beside it where “Add a note in the margin” offers itself: no credit moves.
+  const moved = []
+  for (const quote of atRest?.quotes ?? []) {
+    for (const x of [quote.x, Math.max(4, Math.min(...atRest.notes.map((one) => one.left)) + 20)]) {
+      await h.mouse.move(x, quote.y, { steps: 4 }); await wait(300)
+      const now = await credits()
+      moved.push(...(now?.notes ?? []).filter((one) => { const was = atRest.notes.find((w) => w.who === one.who); return !was || Math.abs(was.top - one.top) > 1 || Math.abs(was.left - one.left) > 1 }).map((one) => `${one.who} at ${one.top} by ${quote.words}`))
+      if (now?.touch) moved.push(`touching by ${quote.words}`)
+    }
+  }
+  check('…pointed along every quote and the margin beside it, no credit moves and none lies on another', !!atRest && moved.length === 0, JSON.stringify(moved.slice(0, 6)))
+  // Moved by their grips: the second of Seneca's quotes up over the first, then Leonardo's to the top of the page.
+  const carryTo = async (words, onto) => {
+    const now = await credits()
+    const from = now?.quotes.find((one) => one.words.startsWith(words)), to = now?.quotes.find((one) => one.words.startsWith(onto))
+    if (!from || !to) return false
+    await h.mouse.move(from.x, from.y, { steps: 3 })
+    const g = await reachGrip(h, { top: from.y - 30, bottom: from.y + 30 }, { timeout: 5000 }).catch(() => null)
+    if (!g) return false
+    await wait(80); await h.mouse.down()
+    for (let i = 1; i <= 12; i++) (await h.mouse.move(g.x + ((from.x - g.x) * i) / 12, g.y + ((to.y - 8 - g.y) * i) / 12, { steps: 2 }), await wait(30))
+    await wait(450); await h.mouse.up(); await wait(1200)
+    return true
+  }
+  const firstMove = await carryTo('“We must digest', '“We should follow')
+  const afterFirst = await credits()
+  check('…a quote carried up over the one with Seneca’s credit leaves the credit beside Seneca’s own quote', firstMove && afterFirst?.quotes[0]?.words.startsWith('“We must digest') && tied(afterFirst), JSON.stringify({ firstMove, afterFirst }))
+  const secondMove = await carryTo('“And this is to be', '“We must digest')
+  const afterSecond = await credits()
+  check('…Leonardo’s quote carried to the top by its grip takes its credit with it, and Seneca’s stays by Seneca’s quote', secondMove && afterSecond?.quotes[0]?.words.startsWith('“And this is to be') && tied(afterSecond), JSON.stringify({ secondMove, afterSecond }))
+  if (shots) await h.screenshot({ path: `${shots}/commonplace-moved.png` })
+  await h.keyboard.press('Meta+z'); await wait(500); await h.keyboard.press('Meta+z'); await wait(1000)
+  const undone = await credits()
+  check('…⌘Z twice puts both quotes back, each credit still beside its own', undone?.quotes[0]?.words.startsWith('“We should follow') && tied(undone), JSON.stringify(undone))
+  // Whose credit it is shows: the pointer on Seneca's credit tints Seneca's quote, and no other line, and sets the
+  // credit in full ink (the owner, 18 Dec: "can you tell which block the margin note belongs to here?").
+  const tints = () => h.evaluate(() => {
+    const words = [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor')].find((one) => one.checkVisibility() && one.textContent.includes('Seneca\'s bees'))
+    const said = (el) => [...el.querySelectorAll('[data-margin-note]')].reduce((text, note) => text.replace(note.textContent, ''), el.textContent).trim()
+    const seneca = [...(words?.querySelectorAll('[data-margin-note]') ?? [])].find((one) => /Seneca/.test(one.textContent))?.querySelector('.mf-margin-text')
+    const r = seneca?.getBoundingClientRect()
+    return { at: r ? { x: r.right - 12, y: r.top + 8 } : null, ink: seneca ? getComputedStyle(seneca).color : '',
+      lines: [...(words?.querySelectorAll('p, li, blockquote, h1, h2, h3, pre') ?? [])].map((el) => ({ words: said(el).slice(0, 20), bg: getComputedStyle(el).backgroundColor })) }
+  })
+  const plain = await tints()
+  if (plain.at) { await h.mouse.move(plain.at.x, plain.at.y, { steps: 4 }); await wait(500) }
+  const pointed = await tints()
+  const tinted = pointed.lines.filter((one, at) => one.bg !== plain.lines[at]?.bg).map((one) => one.words)
+  check('…the pointer on Seneca’s credit tints Seneca’s quote and no other line, and sets the credit in full ink', !!plain.at && tinted.length === 1 && tinted[0].startsWith('“We should follow') && pointed.ink !== plain.ink, JSON.stringify({ tinted, ink: [plain.ink, pointed.ink] }))
+  await h.mouse.move(4, 4); await wait(300)
   // The Journal's empty page: one question a visit, held still once typed in (it typed a new one every few seconds);
   // a caption that says what the box is for; "Today" in the bar saying where they are, not a greyed button; and a box
   // sized to a few lines to write, not a third of the window.

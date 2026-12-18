@@ -25,41 +25,84 @@ export type ImportKind = 'Obsidian' | 'Notion' | 'Markdown' | 'Apple Notes' | 'A
  */
 /** `made`: given, the folders it had to make are added to it, outermost first. */
 export function fileIntoGroups(folders: { path: string[]; ids: string[]; captures?: string[] }[], made?: string[], source: ImportKind = 'Markdown'): { name: string; count: number }[] {
-  const db = database()
-  const named: { name: string; count: number }[] = []
+  const { named, puts } = foldersFor(folders, made, source)
   atomically(() => {
-    const find = db.prepare(`select id from note_groups where list = '${LIST}' and name = ? and coalesce(parent_id, '') = ? order by created_at limit 1`)
-    const make = db.prepare(`insert into note_groups (id, list, name, parent_id, folder, starred, created_at) values (?, '${LIST}', ?, ?, 1, ?, ?)`)
-    const end = db.prepare(`select max(position) as at from note_order where list = '${LIST}'`)
-    const order = db.prepare(`insert or replace into note_order (list, id, position) values ('${LIST}', ?, ?)`)
-    const put = db.prepare('update nuggets set folder_id = ? where id = ?')
-    const putCapture = db.prepare(`update captures set folder_id = ?, status = case when status = 'open' then 'filed' else status end where id = ?`)
-    // The kind's own folder takes one level before the source's folders start.
-    const room = FOLDER_DEPTH - 1
-    for (const one of folders) {
-      const captures = one.captures ?? []
-      if (!one.ids.length && !captures.length) continue
-      const inner = one.path.length > room ? [...one.path.slice(0, room - 1), one.path.slice(room - 1).join(' / ')] : one.path
-      const path = [source, ...inner]
-      let id: string | null = null
-      for (const [at, name] of path.entries()) {
-        const parent: string | null = id
-        id = (find.get(name, parent ?? '') as { id: string } | undefined)?.id ?? null
-        if (!id) {
-          make.run((id = randomUUID()), name, parent, at === 0 ? 1 : 0, new Date().toISOString())
-          // A source's "Archive" (Obsidian boards make one): offered once to be archived instead (folders.ts `offers`).
-          if (at > 0 && /^archived?$/i.test(name.trim())) offerArchive(id)
-          order.run('g:' + id, ((end.get() as { at: number | null }).at ?? -1) + 1)
-          made?.push(id)
-        }
-      }
-      // A note (captures) or a gem (nuggets): each is in one table, so set in both.
-      for (const note of [...one.ids, ...captures]) (put.run(id, note), putCapture.run(id, note))
-      named.push({ name: path.join(' › '), count: one.ids.length + captures.length })
-    }
+    for (const put of puts) fileSome(put, put.ids, put.captures)
   })
   changed()
   return named
+}
+
+/** Things put in their folder, a write for all of them: one by one, 30,000 cards took 30,000 writes. */
+function fileSome(put: { folder: string }, ids: readonly string[], captures: readonly string[]): void {
+  const db = database()
+  if (ids.length) db.prepare('update nuggets set folder_id = ? where id in (select value from json_each(?))').run(put.folder, JSON.stringify(ids))
+  // `ids` and `captures` are notes or gems, either (one-note): each is in one table, so both are set.
+  const notes = [...ids, ...captures]
+  if (notes.length)
+    db.prepare(`update captures set folder_id = ?, status = case when status = 'open' then 'filed' else status end where id in (select value from json_each(?))`).run(put.folder, JSON.stringify(notes))
+}
+
+/**
+ * The folder for a path under a kind's own folder ("Anki", then "Biology › Cells"), found, or made with the folders
+ * above it, as `fileIntoGroups` files them; each path asked once. Asked as a deck's first card is written, an Anki
+ * import puts every card in its folder as it writes it (anki-apkg.ts), where filing 30,000 cards after held the app seconds.
+ */
+export function folderFinder(source: ImportKind, made?: string[]): (path: string[]) => string {
+  const db = database()
+  const find = db.prepare(`select id from note_groups where list = '${LIST}' and name = ? and coalesce(parent_id, '') = ? order by created_at limit 1`)
+  const make = db.prepare(`insert into note_groups (id, list, name, parent_id, folder, starred, created_at) values (?, '${LIST}', ?, ?, 1, ?, ?)`)
+  const end = db.prepare(`select max(position) as at from note_order where list = '${LIST}'`)
+  const order = db.prepare(`insert or replace into note_order (list, id, position) values ('${LIST}', ?, ?)`)
+  const found = new Map<string, string>()
+  // The kind's own folder takes one level before the source's folders start.
+  const room = FOLDER_DEPTH - 1
+  return (path) => {
+    const inner = path.length > room ? [...path.slice(0, room - 1), path.slice(room - 1).join(' / ')] : path
+    const key = JSON.stringify(inner)
+    const known = found.get(key)
+    if (known) return known
+    let id: string | null = null
+    for (const [at, name] of [source, ...inner].entries()) {
+      const parent: string | null = id
+      id = (find.get(name, parent ?? '') as { id: string } | undefined)?.id ?? null
+      if (!id) {
+        make.run((id = randomUUID()), name, parent, at === 0 ? 1 : 0, new Date().toISOString())
+        // A source's "Archive" (Obsidian boards make one): offered once to be archived instead (folders.ts `offers`).
+        if (at > 0 && /^archived?$/i.test(name.trim())) offerArchive(id)
+        order.run('g:' + id, ((end.get() as { at: number | null }).at ?? -1) + 1)
+        made?.push(id)
+      }
+    }
+    found.set(key, id!)
+    return id!
+  }
+}
+
+/** What each path names, as the import's notice says it ("Anki › Biology › Cells"). */
+const folderNamed = (source: ImportKind, path: string[]): string => {
+  const room = FOLDER_DEPTH - 1
+  const inner = path.length > room ? [...path.slice(0, room - 1), path.slice(room - 1).join(' / ')] : path
+  return [source, ...inner].join(' › ')
+}
+
+/** The folders things go in, found or made (one write), and what goes in each. */
+function foldersFor(folders: { path: string[]; ids: string[]; captures?: string[] }[], made: string[] | undefined, source: ImportKind): {
+  named: { name: string; count: number }[]
+  puts: { folder: string; ids: string[]; captures: string[] }[]
+} {
+  const named: { name: string; count: number }[] = []
+  const puts: { folder: string; ids: string[]; captures: string[] }[] = []
+  atomically(() => {
+    const folderOf = folderFinder(source, made)
+    for (const one of folders) {
+      const captures = one.captures ?? []
+      if (!one.ids.length && !captures.length) continue
+      puts.push({ folder: folderOf(one.path), ids: one.ids, captures })
+      named.push({ name: folderNamed(source, one.path), count: one.ids.length + captures.length })
+    }
+  })
+  return { named, puts }
 }
 
 /** The folder a kind of import lands in ("Obsidian"), for its closing card to open. */

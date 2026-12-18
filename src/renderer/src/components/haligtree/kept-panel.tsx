@@ -2,7 +2,6 @@ import { chime } from '@/lib/sound'
 import { quoted } from '../../../../main/clip'
 import { useEffect, useState } from 'react'
 import { Plus, Trash, X } from 'lucide-react'
-import type { Readable } from './read-through'
 
 import { unloaded, useLive, haligtree, type Item } from '@/lib/haligtree'
 import { exampleIdeas, exampleQuestions } from '@/lib/examples'
@@ -13,14 +12,12 @@ import { usePicking } from '@/lib/pick-range'
 import { moveToBin } from '@/lib/to-bin'
 import { Chips } from './display'
 import type { MenuItem } from './row-menu'
-import { Empty, ask, toast, typing, useListKeys, useReadKey, Strip, Tip, startAt, Rolling } from './ui'
+import { Empty, ask, toast, typing, useListKeys, Strip, Tip, Rolling } from './ui'
 import { GlossButton, GlossLine } from './gloss-line'
 import { Button } from '@/components/ui/button'
 import { gemMenu, itemEntry, useItemDisplay } from './items-view'
 import { actsOn, type Selecting } from '@/lib/one-or-many'
 import { NoteList, type Entry } from './note-list'
-import BookIcon from '@/components/ui/book-icon'
-import { AliveIcon } from '@/components/ui/alive-icon'
 import { questionEntry, questionRowMenu, startQuestion } from './questions-view'
 import { num } from '../../../../main/dates'
 import { useHere } from '@/lib/split'
@@ -33,7 +30,7 @@ const TIERS = [{ id: 'nugget', label: 'Gems' }, { id: 'question', label: 'Questi
  * opened right here. j and k move, Enter opens, and a right click has the rest.
  */
 /** `inFront`: quick capture's panel says when its list is the one in front, so ⌘A and ⌫ never reach it out of sight. */
-export function KeptPanel({ onOpen, open, onRead, inFront }: { onOpen: (type: string, id: string) => void; open?: string; onRead: (items: Readable[], start: number) => void; inFront?: () => boolean }): React.JSX.Element {
+export function KeptPanel({ onOpen, open, inFront }: { onOpen: (type: string, id: string) => void; open?: string; inFront?: () => boolean }): React.JSX.Element {
   const [tier, setTier] = useState<'nugget' | 'question'>('nugget')
   // Archived, or in the Bin, is out of sight here as in the main window.
   const all = useLive(() => haligtree.items(tier).then((list) => list.filter((one) => !one.archivedAt && (tier !== 'question' || !one.closedAt))), [] as Item[], [tier], ['item'])
@@ -86,9 +83,6 @@ export function KeptPanel({ onOpen, open, onRead, inFront }: { onOpen: (type: st
       const item = all.find((one) => one.id === id)
       return item ? [{ id, title: item.title, private: !!item.private }] : []
     })).then((made) => made && setChosen([]))
-  const read = (): void => void (items.length && onRead(items.map((one) => ({ type: tier, id: one.id })), startAt(items, open, cursor)))
-  // ⇧⌘R reads through what is shown, from the row under the cursor.
-  useReadKey(read, items.length)
   const article = (ids: string[]): void =>
     void haligtree.article(ids).then((id) => {
       chime('promote')
@@ -123,11 +117,9 @@ export function KeptPanel({ onOpen, open, onRead, inFront }: { onOpen: (type: st
     <div className="flex flex-col gap-1 text-sm">
       <Strip className="@container/strip flex h-8 min-w-0 items-center gap-1 px-1">
         <Chips className="shrink-0" options={TIERS} on={(id) => id === tier} pick={(id) => setTier(id as 'nugget' | 'question')} />
-        {/* Read only when there is something to read. */}
-        {all.length > 0 && <Tip label="One note at a time, full screen, from the highlighted one  ⇧⌘R"><Button variant="ghost" size="sm" className="ml-auto" aria-label="Read through" onClick={read}><AliveIcon icon={BookIcon} size={14} /> <span className="hidden @[27rem]/strip:inline">Read through</span></Button></Tip>}
-        {tier !== 'question' && <span className={all.length ? '' : 'ml-auto'}>{display}</span>}
+        {tier !== 'question' && <span className="ml-auto">{display}</span>}
         {tier === 'question' && (
-          <Tip label="New question"><Button variant="ghost" size="icon-sm" aria-label="New question" className={all.length ? '' : 'ml-auto'} onClick={() => void startQuestion(onOpen)}><Plus className="size-3.5" /></Button></Tip>
+          <Tip label="New question"><Button variant="ghost" size="icon-sm" aria-label="New question" className="ml-auto" onClick={() => void startQuestion(onOpen)}><Plus className="size-3.5" /></Button></Tip>
         )}
       </Strip>
       {chosen.length > 0 && (

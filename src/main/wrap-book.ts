@@ -269,7 +269,7 @@ function aboutYou(from: string, to: string): AboutYou | null {
     const week = dayKey(dayjs(one.day).startOf('week'))
     for (const stem of stems(one.text)) {
       weeksOf.set(stem, (weeksOf.get(stem) ?? new Set()).add(week))
-      daysOf.set(stem, [...(daysOf.get(stem) ?? []), one.day])
+      ;(daysOf.get(stem) ?? daysOf.set(stem, []).get(stem)!).push(one.day)
     }
   }
   const nowStems = new Set(inSpan.flatMap((one) => [...stems(one.text)]))
@@ -294,7 +294,7 @@ function aboutYou(from: string, to: string): AboutYou | null {
   const openBy = new Map<string, string>()
   for (const one of open) for (const stem of stems(withoutTags(one.title), 4)) if (!openBy.has(stem)) openBy.set(stem, withoutTags(one.title).trim())
   const wroteBy = new Map<string, string[]>()
-  for (const one of inSpan) for (const stem of stems(one.text, 4)) wroteBy.set(stem, [...(wroteBy.get(stem) ?? []), one.day])
+  for (const one of inSpan) for (const stem of stems(one.text, 4)) (wroteBy.get(stem) ?? wroteBy.set(stem, []).get(stem)!).push(one.day)
   const doing = [...wroteBy].filter(([stem, days]) => days.length >= 3 && (closedBy.has(stem) || openBy.has(stem)))
     .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).slice(0, 3)
     .flatMap(([stem, days]) => {
@@ -368,7 +368,7 @@ function linksOf(items: { id: string; name: string; body: unknown }[], themes: {
   let chain: string[] = []
   if (items.length <= 5000) for (const one of items) { const run = longest(one.id); if (run.length > chain.length) chain = run }
   const themesOf = new Map<string, string[]>()
-  for (const theme of themes) for (const id of theme.ids) themesOf.set(id, [...(themesOf.get(id) ?? []), theme.name])
+  for (const theme of themes) for (const id of theme.ids) (themesOf.get(id) ?? themesOf.set(id, []).get(id)!).push(theme.name)
   const met = new Map<string, number>()
   for (const [from, to] of out) for (const target of to) for (const a of themesOf.get(from) ?? []) for (const b of themesOf.get(target) ?? []) {
     if (a === b) continue
@@ -467,7 +467,7 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
   const tagNotes = new Map<string, string[]>()
   for (const one of [...notes, ...gems].filter((item) => !item.private)) for (const tag of tagsIn(`${one.title ?? ''} ${plain(parse(one.body))}`)) {
     tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1)
-    tagNotes.set(tag, [...(tagNotes.get(tag) ?? []), one.id])
+    ;(tagNotes.get(tag) ?? tagNotes.set(tag, []).get(tag)!).push(one.id)
   }
   // The app's own lessons (#learn-haligtree) explain the app: never one of the person's themes.
   const themes = [...tagCounts].filter(([name, n]) => n >= 2 && name !== LEARN_TAG).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 12).map(([name, n]) => ({ name, n, ids: tagNotes.get(name) ?? [] }))
@@ -494,7 +494,7 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
   const nightly = (question: string): { day: string; text: string }[] => answers.filter((one) => one.question === question && /\p{L}/u.test(one.answer)).map((one) => ({ day: one.day, text: one.answer.trim() }))
   const ticks = table('habit_days') ? db.prepare('select day, habit from habit_days where day >= ? and day <= ? order by day').all(from, to) as { day: string; habit: string }[] : []
   const byHabit = new Map<string, string[]>()
-  for (const one of ticks) byHabit.set(one.habit, [...(byHabit.get(one.habit) ?? []), one.day])
+  for (const one of ticks) (byHabit.get(one.habit) ?? byHabit.set(one.habit, []).get(one.habit)!).push(one.day)
   // How what was kept links together, from the notes' own links; never a private note's.
   const nameOf = (one: { title: string | null; body: string | null }): string => withoutTags((one.title ?? '').trim()).slice(0, 80) || firstLine(plain(parse(one.body))).slice(0, 80)
   const shared = [...notes, ...gems].filter((one) => !one.private)

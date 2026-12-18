@@ -21,7 +21,7 @@ import { useGrades } from './review-view'
 import { backIn } from '@/lib/back-in'
 import { openSource, sources, type SourceSummary } from '@/lib/sources'
 import { distinctInitials } from '@/lib/people'
-import { Act, MenuRows, Kbd, Page, SectionHead, Tip, askSure, jumpTo, openTag, quietly, toast, typing } from './ui'
+import { Act, Empty, MenuRows, Kbd, Page, SectionHead, Tip, askSure, jumpTo, openTag, quietly, toast, typing } from './ui'
 import { sameAnswer } from '../../../../main/study'
 import { DropdownMenuCheckboxItem } from '@/components/ui/dropdown-menu'
 import { setBack } from '@/lib/come-back'
@@ -53,6 +53,7 @@ import { RowMenu } from './row-menu'
 import { useHere } from '@/lib/split'
 import { followLink, followPdfLink } from '@/components/pdf/pdf-reader'
 import { OfferNote } from './note-offers'
+import { Example } from './example'
 import { quoted } from '../../../../main/clip'
 
 /**
@@ -91,8 +92,8 @@ const woven = (posts: FeedPost[], cards: Insight[]): FeedPost[] => {
  */
 const FEED_NOTES = 20
 const FEED_QUOTES = 3
-/** The made-up posts under the Feed's goal, drawn as real ones are. */
-const SAMPLE_POSTS: FeedPost[] = ([
+/** The made-up posts under the Feed's goal, in its example and in Liked's, drawn as real ones are. */
+export const SAMPLE_POSTS: FeedPost[] = ([
   { type: 'capture', kind: 'quote', title: 'There is no spoon.', text: 'There is no spoon.', who: 'The Matrix (1999)', days: 400 },
   { type: 'nugget', kind: 'note', title: 'Old movies feel real because the sets were real', text: 'Painted backdrops, real rain, real dust. You can feel the weight of a place that was built, not drawn.', who: null, days: 40 },
   { type: 'question', kind: 'question', title: 'Why does a story told out of order feel truer?', text: 'Memento, Pulp Fiction, Arrival: each one makes you put it together yourself.', who: null, days: 12 },
@@ -552,8 +553,17 @@ function FeedNotes({ onOpen, tabs, extra, pages, privateToo }: { onOpen: (type: 
             parts={[{ have: goal?.notes ?? 0, need: FEED_NOTES, what: 'notes' }, { have: goal?.quotes ?? 0, need: FEED_QUOTES, what: 'quotes, highlights or pictures' }]}>
             <ol className="flex flex-col">{SAMPLE_POSTS.map((post) => <Post key={post.id} post={post} preview onOpen={() => {}} onOpenOther={() => {}} />)}</ol>
           </GoalPreview>
+        ) : !day.length && goal?.notes === 0 ? (
+          // Nothing of yours to bring back yet (a book started fresh): the Feed as it will look, as every first-time page
+          // shows itself (example.tsx), out of the page's padding so it stands where Queue's example does.
+          <div className="-mt-4 mr-[calc(-1*var(--list-edge))] ml-[calc(-1*var(--list-ink))]">
+            <Example tryIt="write a note, keep a quote or highlight a line in a PDF. Each morning about twenty of your own things come back here, new and old together.">
+              <ol className="flex flex-col px-[var(--list-ink)]">{SAMPLE_POSTS.map((post) => <Post key={post.id} post={post} preview onOpen={() => {}} onOpenOther={() => {}} />)}</ol>
+            </Example>
+          </div>
         ) : !day.length ? (
-          <p data-feed-empty className="py-10 text-body text-foreground">Nothing to show yet. Write a note, keep a quote or highlight a line in a PDF, and it comes back to you here.</p>
+          // Things kept, none due today: a rest, not a first time.
+          <Empty title="Nothing to show yet">Write a note, keep a quote or highlight a line in a PDF, and it comes back to you here.</Empty>
         ) : (
           <>
             {moment && <ReadyMoment said="Your Feed is ready" more="Each day it brings back about twenty of your own things, new and old together, and more often what you liked, answered or went back to. Each rests two weeks once shown, one week if you liked it. A decision near its check-back date comes first, in your own words. A new set comes every morning." />}

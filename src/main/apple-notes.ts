@@ -222,7 +222,7 @@ export async function bringAppleNotes(reader: NotesReader, folders: NotesFolder[
     const changed = Number.isNaN(Date.parse(note.modified)) ? made : new Date(note.modified).toISOString()
     const id = importedNote({ title, markdown, source, at: made, edited: changed, private: looksPrivate(title) })
     got.made.push(id)
-    got.byFolder.set(note.folder, [...(got.byFolder.get(note.folder) ?? []), id])
+    ;(got.byFolder.get(note.folder) ?? got.byFolder.set(note.folder, []).get(note.folder)!).push(id)
   }, signal)
   got.stopped = ended === 'stopped'
   got.denied = ended === 'denied'

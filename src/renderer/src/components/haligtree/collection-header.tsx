@@ -9,7 +9,6 @@ import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { dangerLast, fits, type MenuItem } from './row-menu'
 import { Tip } from './ui'
-import { BookOpen as Read } from '@/components/ui/icons'
 
 /**
  * A collection read as a page, the way a music app shows an album: a band
@@ -158,23 +157,6 @@ export function CollectionHeader({ cover, label, title, length = 0, big, meta, a
       {/* No row at all when there is nothing to do here: an empty row read as a gap under the date line. */}
       {actions && <div className="page-column relative flex flex-wrap items-center gap-1 px-5 pb-4 @[44rem]/band:gap-2 @[44rem]/band:px-8 @[44rem]/band:pb-5">{actions}</div>}
     </header>
-  )
-}
-
-/** The one filled button: read them, from the top. Home's Open, the same size and shape, its key in the tip. */
-export function PlayButton({ label, onClick, icon: Icon = Read }: { label: string; onClick: () => void; icon?: React.ComponentType<{ className?: string }> }): React.JSX.Element {
-  return (
-    <Tip label={label}>
-      <button
-        type="button"
-        onClick={onClick}
-        className="mr-1 flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-primary px-3.5 text-control font-semibold text-primary-foreground shadow-[0_6px_16px_-8px_color-mix(in_oklab,var(--mf-shadow-ink)_50%,transparent)] transition-transform duration-150 ease-(--mf-ease) outline-none motion-safe:hover:scale-[1.03] focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.97]"
-      >
-        {/* On a phone's width the words alone, so the row's other actions stay on its line. */}
-        <span className="hidden @[26rem]/band:contents"><Icon className="size-4" /></span>
-        {label.split('  ')[0]}
-      </button>
-    </Tip>
   )
 }
 

@@ -33,7 +33,7 @@ import { GROUP_COLORS, groups, tintOf } from '@/lib/groups'
 import { KEY, groupOf, groupsAround, isGroup, type How, type Layout } from '@/lib/group-layout'
 import { cn } from '@/lib/cn'
 import { DROP_LIT, OWN_SCROLL, Overlay, SETTLE, upDown } from './sortable'
-import { CarriedCard, CarriedCount, CarryRow, Carrying, Hand, INDENT, OUT, OUTDENT, PanelParts, REST, Shaped, pointerAt, pointerNow, rowAt, sideOf, useAim, useCarriedLeft, useRest, useTall, useTargets, headRow, offWindow, Slid, type Aim, type Parts, type Places } from './carry'
+import { CarriedCard, CarriedCount, CarryRow, Carrying, Hand, INDENT, byHand, OUT, OUTDENT, PanelParts, REST, Shaped, pointerAt, pointerNow, rowAt, sideOf, useAim, useCarriedLeft, useRest, useTall, useTargets, headRow, offWindow, Slid, type Aim, type Parts, type Places } from './carry'
 import { Hinted, Swatch, copy } from './row-menu'
 import { AppNamed, Count, Island, PANEL_FIELD, POP_ISLANDS, PanelRow, Rolling, Tip, VirtualList, refuse, toast, quietly } from './ui'
 import type { Entry } from './note-list'
@@ -146,7 +146,7 @@ export type Folds = {
 /** Over a row, that row; in the hair between two, the nearest. */
 const collide: CollisionDetection = (args) => {
   const hit = pointerWithin(args)
-  return hit.length ? hit : closestCenter(args)
+  return hit.length ? hit : byHand(closestCenter)(args)
 }
 
 

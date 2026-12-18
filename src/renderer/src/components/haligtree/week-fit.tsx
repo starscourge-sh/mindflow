@@ -99,7 +99,7 @@ const tasksByDay = (tasks: Task[]): Map<string, Task[]> => {
   for (const task of tasks) {
     if (task.status !== 'open') continue
     const day = taskDay(task)
-    if (day) by.set(day, [...(by.get(day) ?? []), task])
+    if (day) (by.get(day) ?? by.set(day, []).get(day)!).push(task)
   }
   return by
 }

@@ -16,14 +16,13 @@ import { rowBody } from '@/lib/row-body'
 import { taggedBlocks } from '@/lib/tagged-blocks'
 import { cut, quoted } from '../../../../main/clip'
 import { chime } from '@/lib/sound'
-import { Decoded, Empty, pin, refuse, renameHere, sayNow, toast, typing, useListKeys, useReadKey, whyFailed } from './ui'
+import { Decoded, Empty, pin, refuse, renameHere, sayNow, toast, useListKeys, whyFailed } from './ui'
 import { Button } from '@/components/ui/button'
 import { RowMenu, Swatch, copy, type MenuItem, type RowItem } from './row-menu'
 import { taskMenu, useTaskNow } from './tasks-view'
 import { DOT_IN_LINE, SessionDot, TaskSpentWords, useTaskTime } from './task-time'
-import { ReadThrough, type Readable } from './read-through'
 import { addToQuestion } from './questions-view'
-import { PlayButton, ViewSwitch, pictureIn } from './collection-header'
+import { ViewSwitch, pictureIn } from './collection-header'
 import { NoteList, type Entry as NoteEntry } from './note-list'
 import { age } from '../capture-list'
 import type { Picking } from '@/lib/pick-range'
@@ -213,7 +212,7 @@ const textIn = (body: unknown): string => {
  * A tag read as a page: the whole of everything carrying it, captures and
  * kept things together, newest first under the day each was written. It puts
  * one subject together out of things caught for other reasons. Over it, the
- * tag as a collection: its cover, its counts, and Read through; under it the
+ * tag as a collection: its cover, its counts and its study; under it the
  * tags it most often comes with. Read only; a click opens the one you want
  * to change.
  */
@@ -242,7 +241,6 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
   // The time on the tasks this tag holds and the session running on one (task-time.tsx).
   const taskTime = useTaskTime()
   const [view, setView] = useState(readView)
-  const [reading, setReading] = useState<{ list: Readable[]; start: number } | null>(null)
   // Sort and filter, kept for each tag on its own; the words looked for are not kept.
   const [display, setDisplay] = useView(`tag:${tag}`, { sort: 'newest', group: 'kind' })
   const [query, setQuery] = useState('')
@@ -306,32 +304,8 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
   })
   const shown = words.length && texts ? sorted.filter((item) => words.every((word) => texts.get(item.id)?.includes(word))) : sorted
   const narrowed = shown.length !== all.length
-  // A task is not read through: its notes are a plan, and it opens on its own.
-  const readable = shown.filter((item) => item.type !== 'task')
-  const read = (list: TagRead[], start = 0): void => {
-    const kept = list.filter((item) => item.type !== 'task')
-    if (kept.length) setReading({ list: kept.map(({ type, id }) => ({ type, id })), start: Math.max(0, kept.indexOf(list[start])) })
-  }
-  const shuffled = (): void => {
-    if (!readable.length) return
-    chime('slide')
-    read([...readable].sort(() => Math.random() - 0.5))
-  }
-  useReadKey(() => readable.length && read(readable), readable.length, !reading)
-  // R on its own reads it through, as the button says.
   // Split, only the pane in front answers keys.
   const here = useHere()
-  useEffect(() => {
-    if (!readable.length || reading) return
-    const onKey = (event: KeyboardEvent): void => {
-      if (!here()) return
-      if (event.key.toLowerCase() !== 'r' || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || typing()) return
-      event.preventDefault()
-      read(readable)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [readable.length, shown, reading]) // eslint-disable-line react-hooks/exhaustive-deps
   // ⇧-click, x and ⌘A pick several of what is shown, to make tasks of or queue together.
   const several = usePickMixed(shown, { here })
   const kindName = (item: TagRead): string => item.type === 'task' || (item.type === 'capture' && item.kind === 'todo') ? 'Tasks'
@@ -341,14 +315,13 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
   const grouped: [string, TagRead[]][] = (() => {
     if (display.group !== 'kind' || oneKind) return [['', shown]]
     const groups = new Map<string, TagRead[]>()
-    for (const item of shown) groups.set(kindName(item), [...(groups.get(kindName(item)) ?? []), item])
+    for (const item of shown) (groups.get(kindName(item)) ?? groups.set(kindName(item), []).get(kindName(item))!).push(item)
     return [...groups]
   })()
   // The rows in the order the list draws them, for the keys: ↑ ↓ (and j k) move, ↵ opens, ⇧↑ ⇧↓ pick a run.
   const ordered = view === 'list' ? grouped.flatMap(([, list]) => list) : []
   const byId = (id: string): TagRead | undefined => ordered.find((one) => one.id === id)
   const [cursor, setCursor] = useListKeys(ordered.length, {
-    enabled: !reading,
     onOpen: (index) => ordered[index] && onOpen(ordered[index].type, ordered[index].id),
     onExtend: (from, to) => ordered[to] && several.extend(ordered[from], ordered[to])
   })
@@ -373,19 +346,16 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
   const pinnedNote = (item: TagRead): boolean => pins.some((one) => one.id === item.id)
   const table = (item: TagRead): 'captures' | 'nuggets' => (item.type === 'capture' ? 'captures' : 'nuggets')
   const open = (item: TagRead, event?: React.MouseEvent | React.KeyboardEvent): void => (event?.metaKey && !canSplit() ? openApart(item.type, item.id) : onOpen(item.type, item.id))
-  // A note's right-click menu is the full one it has on its own page, and this page's "Read from here" after it.
-  const rowMenu = (item: TagRead, index: number): RowItem[] => {
+  // A note's right-click menu is the full one it has on its own page.
+  const rowMenu = (item: TagRead): RowItem[] => {
     const task = item.type === 'task' ? tasks.find((one) => one.id === item.id) : null
     if (task) return taskMenu(task, { open: () => open(item), now: taskNow })
-    const here: RowItem[] = ['separator', { label: 'Read from here', run: () => read(shown, index) }]
-    const full = fullMenu(item.type, item.id, () => open(item))
-    return full ? [...full, ...here] : noteMenu(item, index)
+    return fullMenu(item.type, item.id, () => open(item)) ?? noteMenu(item)
   }
-  const noteMenu = (item: TagRead, index: number): MenuItem[] => [
+  const noteMenu = (item: TagRead): MenuItem[] => [
     { label: 'Open', keys: '↵', run: () => open(item) },
     ...openItems(item.type, item.id, true),
     ...queueItems(item.id),
-    { label: 'Read from here', run: () => read(shown, index) },
     'separator',
     { label: pinnedNote(item) ? 'Remove from Favorites' : 'Add to Favorites', run: () => pin(table(item), item.id, !pinnedNote(item)) },
     item.type === 'capture' && item.status === 'open' && { label: 'Add as a clue to a question…', hint: 'Filed under a question you already have', run: () => void addToQuestion(item.id) },
@@ -397,7 +367,7 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
   const differs = { tags: shared, kind: !oneKind }
   // A row of the list, as Gems and the Inbox draw theirs: its kind's mark, its words, then when, its kind where kinds
   // are mixed and grouped by none, its state, and the tags the others do not all carry. Its menu is built when opened.
-  const entryOf = (item: TagRead, index: number): NoteEntry => {
+  const entryOf = (item: TagRead): NoteEntry => {
     const kind = CAPTURE_TYPES.find((one) => one.id === item.kind)
     const task = item.type === 'task' ? tasks.find((one) => one.id === item.id) : undefined
     const status = item.type === 'capture' && item.status !== 'open' ? statusSaid(item.status, item.keptIn) : item.type === 'task' && item.status === 'done' ? 'Done' : ''
@@ -430,7 +400,7 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
       done: item.later
     }
     let made: RowItem[] | undefined
-    return Object.defineProperty(entry, 'menu', { get: () => (made ??= several.menu(item) ?? [...rowMenu(item, index), ...several.rowItems(item)]), enumerable: true })
+    return Object.defineProperty(entry, 'menu', { get: () => (made ??= several.menu(item) ?? [...rowMenu(item), ...several.rowItems(item)]), enumerable: true })
   }
   // Under the day each was written, or changed; in A to Z, one run without days.
   const days: [string, TagRead[]][] = []
@@ -441,10 +411,9 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
     else days.push([day, [item]])
   }
   // The list, as Gems and Writing draw theirs: one row each, by kind when kinds are mixed, drawn only as they scroll in.
-  const groupsShown: [string, NoteEntry[]][] = grouped.map(([name, list]) => [name, list.map((item) => entryOf(item, shown.indexOf(item)))])
+  const groupsShown: [string, NoteEntry[]][] = grouped.map(([name, list]) => [name, list.map((item) => entryOf(item))])
   return (
     <div data-tag-page className="flex w-full flex-col pb-16">
-      {reading && <ReadThrough items={reading.list} start={reading.start} onClose={() => setReading(null)} />}
       <TagBand>
       <TagHead tag={tag} color={color ?? null}
         meta={<>
@@ -456,9 +425,8 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
           <Dot /><span className="whitespace-nowrap">first in {dayjs(first).format('MMMM YYYY')}</span>
         </>}
         actions={<>
-          <PlayButton label="Read through  R" onClick={() => read(readable)} />
           <StudyMenu onStudy={onStudy} />
-          <TagMenu tag={tag} color={color ?? null} onTag={onTag} onShuffle={readable.length > 1 ? shuffled : undefined}
+          <TagMenu tag={tag} color={color ?? null} onTag={onTag}
             homeHidden={!!tagMeta.find((one) => one.tag === tag)?.homeHidden} />
         </>}
       />
@@ -513,7 +481,7 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
               {day && <h2 className="sticky top-(--tag-band) z-10 bg-background pt-4 pb-1.5 text-control font-semibold text-foreground">{named(day)}</h2>}
               {/* The same menu, picking and picked look as the List view: what ⌘A picks is seen picked here too. */}
               {list.map((item) => <Entry key={`${item.type}-${item.id}`} tag={tag} item={item} ahead={shown.indexOf(item) < FIRST_READ} onOpen={onOpen} picked={several.picked(item)} onPick={(event) => several.click(event, item)}
-                menu={several.menu(item) ?? [...rowMenu(item, shown.indexOf(item)), ...several.rowItems(item)]} differs={differs} />)}
+                menu={several.menu(item) ?? [...rowMenu(item), ...several.rowItems(item)]} differs={differs} />)}
             </section>
           ))}
           <div ref={end} className="h-px" />
@@ -712,7 +680,7 @@ const FIRST_READ = 8
  * when it has one, then its own words (a few lines, clean), then its picture
  * at a reading size. Beside it, only what sets it apart from the rest.
  */
-function Entry({ tag, item, ahead, onOpen, picked, onPick, menu, differs }: { /** The page's tag: a note that carries it on some of its blocks shows those blocks. */ tag: string; item: TagRead; /** One of the first few: its picture is drawn in the page's first frame; one further down loads as it nears the screen. */ ahead: boolean; onOpen: (type: string, id: string) => void; picked: boolean; /** ⌘ or ⇧ held: picked as Finder picks, and true. */ onPick: (event: React.MouseEvent | React.KeyboardEvent) => boolean; menu: RowItem[]; differs: Differs }): React.JSX.Element {
+export function Entry({ tag, item, ahead, onOpen, picked, onPick, menu, differs }: { /** The page's tag: a note that carries it on some of its blocks shows those blocks. */ tag: string; item: TagRead; /** One of the first few: its picture is drawn in the page's first frame; one further down loads as it nears the screen. */ ahead: boolean; onOpen: (type: string, id: string) => void; picked: boolean; /** ⌘ or ⇧ held: picked as Finder picks, and true. */ onPick: (event: React.MouseEvent | React.KeyboardEvent) => boolean; menu: RowItem[]; differs: Differs }): React.JSX.Element {
   const kind = CAPTURE_TYPES.find((one) => one.id === item.kind)
   const Icon = ICON[item.type as keyof typeof ICON] ?? signOf(item.type, item.kind)
   // ⌥⌘-click: in a window of its own, as in every list; ⌘-click and ⇧-click pick it.
@@ -792,15 +760,14 @@ function StudyMenu({ onStudy }: { onStudy: (how: StudyWay) => void }): React.JSX
 const COLOURS = ['gray', 'brown', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'red'] as const
 
 /**
- * Everything else the tag can do, in one menu, every line named: read it in
- * a random order, rename or merge, its colour, a deck of its cards, its row
+ * Everything else the tag can do, in one menu, every line named:
+ * rename or merge, its colour, a deck of its cards, its row
  * on Home, a copy.
  */
-function TagMenu({ tag, color, onTag, onShuffle, homeHidden }: {
+function TagMenu({ tag, color, onTag, homeHidden }: {
   tag: string
   color: string | null
   onTag: (tag: string) => void
-  onShuffle?: () => void
   homeHidden: boolean
 }): React.JSX.Element {
   const all = useLive(haligtree.tags, [] as Awaited<ReturnType<typeof haligtree.tags>>).map((one) => one.tag)
@@ -818,7 +785,6 @@ function TagMenu({ tag, color, onTag, onShuffle, homeHidden }: {
         </DropdownMenuTrigger>
       </Tip>
       <DropdownMenuContent align="start" className="w-60">
-        {onShuffle && <DropdownMenuItem onSelect={onShuffle}>Read in a random order</DropdownMenuItem>}
         <DropdownMenuItem onSelect={() => void renameTag(tag, onTag)}>Rename or merge…</DropdownMenuItem>
         <DropdownMenuItem data-tag-side onSelect={side.run}>{side.label}</DropdownMenuItem>
         {/* Its colour in the menu itself under a small heading, as a book's is (row-menu.tsx lines): a submenu of it was a

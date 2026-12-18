@@ -725,7 +725,7 @@ export function EpubReader({ src, name, at, page: pageAsked, onPlace }: { src: s
    * The counted page words fall on: their file's first page and the column they are drawn in there, less the blank
    * column before a file that starts on a right page. The same sum for the open pages and a neighbour's page beside them.
    */
-  // Read through a ref: the chapters' pages are wired once, as each is laid out, and their handlers outlive this render.
+  // Read by way of a ref: the chapters' pages are wired once, as each is laid out, and their handlers outlive this render.
   const countNow = useRef({ count, starts, pages })
   countNow.current = { count, starts, pages }
   const livePage = (doc: Document, index: number, range: Range): number => {

@@ -23,7 +23,6 @@ import { splitTags, unloaded, unread, useInboxDays, useLive, haligtree, whenInLi
 import { useKept } from '@/lib/nav'
 import { MenuButton, useTint } from './collection-header'
 import { GrainFill, onPaper, PAPER_INK, useNoteCover } from './grain'
-import { ReadThrough, type Readable } from './read-through'
 import { RowMenu, copyLinkItem, flat as flatMenu, type MenuItem, type RowItem } from './row-menu'
 import { binItem } from '@/lib/to-bin'
 import { tagColour } from './tag-read'
@@ -65,7 +64,7 @@ import { openItems } from '@/lib/open-ways'
 import { queueItems } from '@/lib/reading-queue'
 import { usePickMixed, type Pickable } from './pick-mixed'
 import { heroOpen } from '@/lib/hero'
-import { ArrowRight, BookOpen, Check, Gem, ChevronLeft, ChevronRight, Orbit, Bookmark as Pin, Repeat as Repeat2 } from '@/components/ui/icons'
+import { ArrowRight, Check, Gem, ChevronLeft, ChevronRight, Orbit, Bookmark as Pin, Repeat as Repeat2 } from '@/components/ui/icons'
 
 /**
  * Home: where things come back to you. Laid out the way a music app's home
@@ -119,7 +118,6 @@ const nameOf = (card: Pick<Card, 'title'>): string => splitTags(card.title).text
 const wordsOf = (text?: string): string => (text ? splitTags(text).text : '')
 /** Words only, for telling whether two say the same: no case, marks or spacing. */
 const flat = (text: string): string => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
-const readable = (card: Card): boolean => card.type !== 'task'
 
 /** A note's first picture, full size; a video's first frame. Private ones show none. */
 function usePicture(card: Pick<Card, 'id' | 'private' | 'type'>): string | undefined {
@@ -169,38 +167,20 @@ function KindIcon({ card, className = '', paper = false }: { card: Card; classNa
   return <Icon className={paper ? className.replace(/\S*(text-white|drop-shadow)\S*/g, '') : className} style={paper ? onPaper(tintOf(card)) : undefined} aria-hidden />
 }
 
-/** Read, as a round button: what a card or tile offers on hover. 30px, its tip kept clear of it. */
-function RoundRead({ onRead, big = false, className = '' }: { onRead: () => void; /** The feature card's: as large as Review now beside it, on a quiet fill. */ big?: boolean; className?: string }): React.JSX.Element {
-  return (
-    <Tip label="Read it, full screen" offset={6}>
-      {/* In the tab order after its card, so the keyboard finds it where the pointer does. */}
-      <button
-        type="button"
-        onClick={(event) => (event.stopPropagation(), onRead())}
-        className={`flex items-center justify-center rounded-full transition-[opacity,translate,scale,background-color] duration-250 ease-(--mf-ease) motion-safe:hover:scale-[1.04] active:scale-[0.95] ${big ? 'size-9 bg-foreground/[0.08] text-foreground hover:bg-foreground/[0.12]' : 'size-7 bg-primary text-primary-foreground shadow-[0_6px_14px_-6px_color-mix(in_oklab,var(--mf-shadow-ink)_45%,transparent)]'} ${className}`}
-      >
-        <BookOpen className="size-3.5" />
-      </button>
-    </Tip>
-  )
-}
-
 /** A picked card, wherever on Home it sits: the accent's tint and a ring in it. */
 const PICKED_CARD = '[&_[data-picked]]:bg-[color-mix(in_srgb,var(--tt-brand-color-400)_18%,transparent)] [&_[data-picked]]:shadow-[inset_0_0_0_2px_color-mix(in_srgb,var(--tt-brand-color-400)_70%,transparent)]'
 /** `open` with ⇧ held picks instead; `picked` says whether a card is; `menu` puts the page's picking into a card's menu. */
 /** `task` gives a task card the menu every list gives a task (tasks-view.tsx `taskMenu`). */
-type Actions = { open: (card: Card, event?: React.MouseEvent) => void; read: (cards: Card[], at: number) => void; picked?: (card: Card) => boolean; menu?: (card: Card, own: RowItem[]) => RowItem[]; task?: (card: Card) => RowItem[] | null; note?: (card: Card) => RowItem[] }
-const menuFor = (card: Card, { open, read, menu, task, note }: Actions, list: Card[], at: number, pinned?: boolean): RowItem[] => {
+type Actions = { open: (card: Card, event?: React.MouseEvent) => void; picked?: (card: Card) => boolean; menu?: (card: Card, own: RowItem[]) => RowItem[]; task?: (card: Card) => RowItem[] | null; note?: (card: Card) => RowItem[] }
+const menuFor = (card: Card, { open, menu, task, note }: Actions, pinned?: boolean): RowItem[] => {
   // A task: the same menu as on Today and the Tasks page, a focus session first.
   const asTask = card.type === 'task' ? task?.(card) : null
   if (asTask) return menu ? menu(card, asTask) : asTask
-  // A note: the sidebar's menu (done, a task, pin, link, the Bin), with Read and the queue after Open.
+  // A note: the sidebar's menu (done, a task, pin, link, the Bin), with the queue after Open.
   const asNote = card.type !== 'task' ? note?.(card) : null
   if (asNote) {
     const [first, ...rest] = asNote
-    // Home's own way to read (this card and the ones after it, full screen) stands for the note's "Read": two lines
-    // that both read it were one action in two homes.
-    const own: RowItem[] = [first, readable(card) && { label: 'Read it, full screen', run: () => read(list, at) }, ...queueItems(card.id), ...rest.filter((item) => !(readable(card) && item && item !== 'separator' && 'label' in item && item.label === 'Read'))]
+    const own: RowItem[] = [first, ...queueItems(card.id), ...rest]
     return menu ? menu(card, own) : own
   }
   // A note or a gem can be pinned and linked to from here, as from its own list.
@@ -209,7 +189,6 @@ const menuFor = (card: Card, { open, read, menu, task, note }: Actions, list: Ca
     { label: 'Open', run: () => open(card) },
     ...openItems(card.type, card.id),
     ...(card.type === 'task' ? [] : queueItems(card.id)),
-    readable(card) && { label: 'Read it, full screen', run: () => read(list, at) },
     'separator',
     table && pinned !== undefined && { label: pinned ? 'Remove from Favorites' : 'Add to Favorites', run: () => pin(table, card.id, !pinned) },
     card.type !== 'task' && copyLinkItem(card.id, nameOf(card)),
@@ -219,7 +198,7 @@ const menuFor = (card: Card, { open, read, menu, task, note }: Actions, list: Ca
   return menu ? menu(card, own) : own
 }
 
-/** One quick tile: its picture or kind at the left, the name in bold, Read sliding in at the right. */
+/** One quick tile: its picture or kind at the left, the name in bold, a pin at the right when in Favorites. */
 function Tile({ card, pinned, actions, onHover }: { card: Card; pinned: boolean; actions: Actions; onHover: (look: { src?: string; colour: string } | null) => void }): React.JSX.Element {
   const src = usePicture(card)
   const [broken, setBroken] = useState(false)
@@ -227,7 +206,7 @@ function Tile({ card, pinned, actions, onHover }: { card: Card; pinned: boolean;
   // Its picture deleted or changed, the old one fades out over what takes its place (picture-leaving.tsx).
   const [leaving, left] = useLeaving(look.src, card.id)
   return (
-    <RowMenu items={() => menuFor(card, actions, [card], 0, pinned)}>
+    <RowMenu items={() => menuFor(card, actions, pinned)}>
       <div className="group/tile relative min-w-0" onPointerEnter={() => onHover(look)} onPointerLeave={() => onHover(null)}>
         <button
           type="button"
@@ -242,12 +221,8 @@ function Tile({ card, pinned, actions, onHover }: { card: Card; pinned: boolean;
             ? <span className="relative size-8 shrink-0 overflow-hidden rounded-[4px] shadow-[0_1px_4px_-1px_color-mix(in_oklab,var(--mf-shadow-ink)_30%,transparent)]"><Picture src={src} onBroken={() => setBroken(true)} /><LeavingPicture src={leaving} onDone={left} /></span>
             : <span className="relative size-8 shrink-0 overflow-hidden rounded-[4px]"><KindMark card={card} className="size-full" /><LeavingPicture src={leaving} onDone={left} /></span>}
           <span className="private-text line-clamp-2 min-w-0 flex-1 text-control leading-tight font-medium hyphens-auto [overflow-wrap:break-word] text-foreground">{nameOf(card)}</span>
-          {pinned && <Pin className="absolute right-3 size-3.5 text-muted-foreground transition-opacity group-focus-within/tile:opacity-0 group-hover/tile:opacity-0" aria-label="In Favorites" />}
+          {pinned && <Pin className="absolute right-3 size-3.5 text-muted-foreground" aria-label="In Favorites" />}
         </button>
-        {readable(card) && (
-          <RoundRead onRead={() => actions.read([card], 0)}
-            className="absolute top-1/2 right-2.5 -translate-y-[calc(50%-4px)] opacity-0 group-focus-within/tile:-translate-y-1/2 group-focus-within/tile:opacity-100 group-hover/tile:-translate-y-1/2 group-hover/tile:opacity-100" />
-        )}
       </div>
     </RowMenu>
   )
@@ -259,7 +234,7 @@ function Tile({ card, pinned, actions, onHover }: { card: Card; pinned: boolean;
  * set larger, a few words after it, the date small. Never both. Every card
  * in a row is as tall as the tallest, its date at the foot, so dates line up.
  */
-function RowCard({ card, list, at, actions }: { card: Card; list: Card[]; at: number; actions: Actions }): React.JSX.Element {
+function RowCard({ card, actions }: { card: Card; actions: Actions }): React.JSX.Element {
   const src = usePicture(card)
   const [broken, setBroken] = useState(false)
   const real = !!src && !broken
@@ -269,7 +244,7 @@ function RowCard({ card, list, at, actions }: { card: Card; list: Card[]; at: nu
   // Its picture deleted or changed, the old one fades out over the cover that takes its place.
   const [leaving, left] = useLeaving(real ? src : undefined, card.id, picture)
   return (
-    <RowMenu items={() => menuFor(card, actions, list, at)}>
+    <RowMenu items={() => menuFor(card, actions)}>
       <div className="group/card relative flex w-(--card) shrink-0 snap-start">
         <div className="relative flex w-full">
         <button
@@ -313,7 +288,7 @@ function RowCard({ card, list, at, actions }: { card: Card; list: Card[]; at: nu
               </span>
               <span className="private-text line-clamp-3 text-[0.9375rem] leading-snug font-semibold hyphens-auto [overflow-wrap:break-word] text-foreground">{nameOf(card)}</span>
               {wordsOf(card.excerpt) && <span className="private-text line-clamp-3 text-xs hyphens-auto [overflow-wrap:break-word] leading-relaxed text-muted-foreground">{wordsOf(card.excerpt)}</span>}
-              {/* The date at the foot: down here Read never covers it. The row's heading names the tag, so the card does not again. */}
+              {/* The date at the foot. The row's heading names the tag, so the card does not again. */}
               {card.sub && (
                 <span className="mt-auto flex min-w-0 items-center gap-2 pt-1 text-xs text-muted-foreground">
                   <span className="truncate">{card.sub}</span>
@@ -322,13 +297,6 @@ function RowCard({ card, list, at, actions }: { card: Card; list: Card[]; at: nu
             </>
           )}
         </button>
-        {readable(card) && (
-          // Over the picture's corner, 8px in from both edges; on words, level with the kind.
-          <span className={`pointer-events-none absolute flex justify-end ${picture ? 'inset-x-1.5 top-1.5 aspect-square items-end p-2' : 'top-[9px] right-[9px]'}`}>
-            <RoundRead onRead={() => actions.read(list, at)}
-              className="pointer-events-auto scale-90 opacity-0 group-focus-within/card:scale-100 group-focus-within/card:opacity-100 group-hover/card:scale-100 group-hover/card:opacity-100 group-hover/card:delay-100" />
-          </span>
-        )}
         </div>
       </div>
     </RowMenu>
@@ -419,7 +387,7 @@ function List({ chip, title, onAll, children }: { chip: string; title: ReactNode
 /** A list's row: the same height, padding and hover as Inbox's and Today's. */
 function ListRow({ card, actions, lead, children, aside, className = '' }: { card: Card; actions: Actions; lead: ReactNode; children: ReactNode; aside?: ReactNode; className?: string }): React.JSX.Element {
   return (
-    <RowMenu items={() => menuFor(card, actions, [card], 0)}>
+    <RowMenu items={() => menuFor(card, actions)}>
       <div className={`${className} group/row relative flex items-start gap-3 rounded-md px-2 py-2 transition-colors hover:bg-accent/50 has-[[data-nav]:focus-visible]:bg-accent/50`}>
         {lead}
         <button type="button" data-nav data-private={card.private ? '' : undefined} data-picked={actions.picked?.(card) || undefined} data-drag-open={`${card.type}:${card.id}`} onClick={(event) => actions.open(card, event)}
@@ -484,7 +452,7 @@ function Feature({ card, line, actions }: { card: Card; line: string; actions: A
   // Before the card is painted: left to React's own time, it showed a frame at 112px and the words beside it stepped.
   useBeforePaint(() => [words.current], () => setSide((now) => { const tall = Math.max(80, Math.round(words.current!.getBoundingClientRect().height)); return Math.abs(tall - now) > 1 ? tall : now }), [])
   return (
-    <RowMenu items={() => menuFor(card, actions, [card], 0)}>
+    <RowMenu items={() => menuFor(card, actions)}>
       <div data-home-feature className="relative list-edge overflow-hidden rounded-xl" data-private={card.private ? '' : undefined}>
         <div aria-hidden className="absolute inset-0" style={{ background: `color-mix(in oklab, ${tint} 12%, var(--background))` }} />
         {picture && <img aria-hidden src={backdrop} alt="" className="absolute inset-0 size-full scale-125 object-cover opacity-40 blur-2xl saturate-150" />}
@@ -517,15 +485,7 @@ function Feature({ card, line, actions }: { card: Card; line: string; actions: A
                 className="flex h-8 items-center gap-1.5 rounded-full bg-primary px-3.5 text-control font-semibold text-primary-foreground shadow-[0_6px_16px_-8px_color-mix(in_oklab,var(--mf-shadow-ink)_50%,transparent)] outline-none transition-transform duration-150 motion-safe:hover:scale-[1.03] focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.97]">
                 Open <ArrowRight className="size-3.5" />
               </button>
-              {readable(card) && (
-                <Tip label="Read it, full screen">
-                  <button type="button" onClick={() => actions.read([card], 0)}
-                    className="flex size-8 items-center justify-center rounded-full shrink-0 text-muted-foreground transition-[color,background-color,scale] duration-150 hover:bg-foreground/[0.07] hover:text-foreground active:scale-95">
-                    <BookOpen className="size-4" />
-                  </button>
-                </Tip>
-              )}
-              <MenuButton small items={() => flatMenu(menuFor(card, actions, [card], 0))} />
+              <MenuButton small items={() => flatMenu(menuFor(card, actions))} />
               <span className="ml-auto hidden text-xs text-muted-foreground @[36rem]/page:inline">{kindLabel(card)}</span>
             </div>
           </div>
@@ -566,7 +526,7 @@ function InboxLine({ onOpen, onResting }: { onOpen: () => void; onResting: () =>
 
 /** Home's own shelves, filled from lib/examples.ts, for a first start with nothing in it. */
 function ExampleHome(): React.JSX.Element {
-  const none: Actions = { open: () => undefined, read: () => undefined }
+  const none: Actions = { open: () => undefined }
   const card = (one: { id: string; kind: string; private: number; attribution: string | null }, type: Kind, title: string, at: string, extra: Partial<Card> = {}): Card =>
     ({ type, id: one.id, title, kind: one.kind, private: 0, at, who: one.attribution, ...extra })
   const tiles = exampleInbox().slice(0, 4).map((one) => card(one, 'capture', one.label, one.capturedAt))
@@ -638,7 +598,7 @@ function Cover({ card, className = '' }: { card: Card; className?: string }): Re
 function Quotes({ title, onAll, onReview, cards, actions }: { title: ReactNode; onAll?: () => void; onReview?: () => void; cards: Card[]; actions: Actions }): React.JSX.Element {
   const [lead, ...rest] = cards
   const feature = (
-    <RowMenu items={() => menuFor(lead, actions, cards, 0)}>
+    <RowMenu items={() => menuFor(lead, actions)}>
       <div data-coming-feature className="group/card relative flex h-full w-full min-w-0" data-private={lead.private ? '' : undefined}>
         {/* The tiles' own inset (ComingTile, p-1.5): its cover lines up with theirs, and its name gets the room, three lines of it. */}
         <div className="relative flex h-full w-full min-w-0 flex-col gap-3 overflow-hidden rounded-lg p-1.5 transition-colors duration-150 hover:bg-foreground/[0.05]">
@@ -660,8 +620,7 @@ function Quotes({ title, onAll, onReview, cards, actions }: { title: ReactNode; 
                     </button>
                   </Tip>
                 )}
-                {readable(lead) && <RoundRead big onRead={() => actions.read(cards, 0)} />}
-                <MenuButton small items={() => flatMenu(menuFor(lead, actions, cards, 0))} />
+                <MenuButton small items={() => flatMenu(menuFor(lead, actions))} />
               </span>
             </div>
           </div>
@@ -672,15 +631,15 @@ function Quotes({ title, onAll, onReview, cards, actions }: { title: ReactNode; 
   )
   return (
     <Row chip="Next" title="Also due" onAll={onAll} lead={{ chip: 'Review', title, node: feature }}>
-      {rest.map((card, at) => <ComingTile key={`${card.type}:${card.id}`} card={card} list={cards} at={at + 1} actions={actions} />)}
+      {rest.map((card) => <ComingTile key={`${card.type}:${card.id}`} card={card} actions={actions} />)}
     </Row>
   )
 }
 
 /** A square tile: its cover (picture, or its word on its colour), and what it says in grey under it. */
-function ComingTile({ card, list, at, actions }: { card: Card; list: Card[]; at: number; actions: Actions }): React.JSX.Element {
+function ComingTile({ card, actions }: { card: Card; actions: Actions }): React.JSX.Element {
   return (
-    <RowMenu items={() => menuFor(card, actions, list, at)}>
+    <RowMenu items={() => menuFor(card, actions)}>
       <div className="group/card relative flex w-(--card) shrink-0 snap-start">
         <div className="relative flex w-full">
           <button type="button" data-nav data-private={card.private ? '' : undefined} data-picked={actions.picked?.(card) || undefined} data-drag-open={`${card.type}:${card.id}`} onClick={(event) => actions.open(card, event)}
@@ -694,12 +653,6 @@ function ComingTile({ card, list, at, actions }: { card: Card; list: Card[]; at:
             </span>
           </button>
           {card.foot && <div className="px-1.5 pb-1.5">{card.foot}</div>}
-          {readable(card) && (
-            <span className="pointer-events-none absolute top-3 right-3">
-              <RoundRead onRead={() => actions.read(list, at)}
-                className="pointer-events-auto scale-90 opacity-0 group-focus-within/card:scale-100 group-focus-within/card:opacity-100 group-hover/card:scale-100 group-hover/card:opacity-100 group-hover/card:delay-100" />
-            </span>
-          )}
         </div>
       </div>
     </RowMenu>
@@ -759,17 +712,12 @@ export function WeekCaught({ onOpen }: { onOpen?: (type: string, id: string) => 
   const captures = useCaptures()
   const fullMenu = useFullMenu()
   const pins = useLive(haligtree.pins, [] as Pinned[])
-  const [reading, setReading] = useState<{ items: Readable[]; start: number } | null>(null)
   const opening = (card: Card): void => (chime('open'), onOpen?.(card.type, card.id))
   const actions: Actions = {
     open: (card, event) => (turns(card.type) ? heroOpen(event, () => onOpen?.(card.type, card.id)) : opening(card)),
     note: (card) => {
       const capture = card.type === 'capture' ? captures.find((one) => one.id === card.id) : null
       return fullMenu(card.type, card.id, () => opening(card)) ?? sideMenu(card.type, card.id, nameOf(card), { onOpen: () => opening(card), pinned: pins.some((pin) => pin.id === card.id), kind: capture?.kind, status: capture?.status })
-    },
-    read: (list, at) => {
-      const items = list.filter(readable)
-      setReading({ items: items.map((one) => ({ type: one.type, id: one.id })), start: Math.max(0, items.indexOf(list[at])) })
     }
   }
   // On the Week's page each says its day of the week, as the days under it are named, never "today" on every card.
@@ -783,9 +731,8 @@ export function WeekCaught({ onOpen }: { onOpen?: (type: string, id: string) => 
       if (box && sessionStorage.getItem(TO_CAUGHT)) (sessionStorage.removeItem(TO_CAUGHT), box.scrollIntoView({ block: 'start', behavior: glideWay() }))
     }}>
       <Row chip="Captures" title="Caught this week">
-        {week.map((card, at) => <RowCard key={`${card.type}:${card.id}`} card={card} list={week} at={at} actions={actions} />)}
+        {week.map((card) => <RowCard key={`${card.type}:${card.id}`} card={card} actions={actions} />)}
       </Row>
-      {reading && <ReadThrough items={reading.items} start={reading.start} onClose={() => setReading(null)} />}
     </div>
   )
 }
@@ -817,7 +764,6 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
   const chipChosen = useChosen(chipRow, ':scope > button[aria-selected="true"]', chip)
   // The kind picked is kept in the step, so Back finds Home as you left it.
   useKept('tab', chip, setChip, 'all')
-  const [reading, setReading] = useState<{ items: Readable[]; start: number } | null>(null)
   const [hover, setHover] = useState<{ src?: string; colour: string } | null>(null)
   const band = useTint(hover?.src, hover?.colour)
   const keep = (CHIPS.find((one) => one.id === chip) ?? CHIPS[0]).keep as (type: Kind) => boolean
@@ -858,10 +804,6 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
     task: (card) => {
       const one = tasks.find((task) => task.id === card.id)
       return one ? taskMenu(one, { open: () => (chime('open'), onOpen('task', one.id)), now: taskNow }) : null
-    },
-    read: (list, at) => {
-      const items = list.filter(readable)
-      setReading({ items: items.map((one) => ({ type: one.type, id: one.id })), start: Math.max(0, items.indexOf(list[at])) })
     }
   }
 
@@ -949,7 +891,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (!ours()) return
-      if (!/^Arrow(Up|Down|Left|Right)$/.test(event.key) || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || reading) return
+      if (!/^Arrow(Up|Down|Left|Right)$/.test(event.key) || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
       const box = root.current
       if (!box || document.querySelector('[role="dialog"], [role="menu"]')) return
       const here = document.activeElement as HTMLElement | null
@@ -978,7 +920,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [reading])
+  }, [])
 
   // Not while Home is still loading: an empty page flashed first took the
   // page's one voice from its hint (lib/motion.ts).
@@ -1118,7 +1060,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
 
           {jump.length > 0 && (
             <Row chip="Notes" title="Jump back in" onAll={() => onView('all')}>
-              {jump.map((card, at) => <RowCard key={`${card.type}:${card.id}`} card={card} list={jump} at={at} actions={actions} />)}
+              {jump.map((card) => <RowCard key={`${card.type}:${card.id}`} card={card} actions={actions} />)}
             </Row>
           )}
 
@@ -1159,13 +1101,13 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
               className="rounded px-0.5 decoration-1 underline-offset-4 transition-colors duration-80 hover:bg-[color-mix(in_oklab,var(--tag-ink)_18%,transparent)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
               style={{ color: tagColour(name, color), '--tag-ink': tagColour(name, color) } as React.CSSProperties}>#{name}</button></>} onAll={() => onView('tags', name)}
               menu={[{ label: `Hide #${name} from Home`, hint: 'Another tag takes its place', run: () => sayNow(haligtree.setTag(name, { homeHidden: true }), `#${name} is off Home`, () => void haligtree.setTag(name, { homeHidden: false })) }]}>
-              {cards.map((card, at) => <RowCard key={`${card.type}:${card.id}`} card={card} list={cards} at={at} actions={actions} />)}
+              {cards.map((card) => <RowCard key={`${card.type}:${card.id}`} card={card} actions={actions} />)}
             </Row>
           ))}
 
           {week.length > 0 && (
             <Row chip="Caught" title="From this week" onAll={() => (sessionStorage.setItem(TO_CAUGHT, '1'), onView('weekpage'))}>
-              {week.map((card, at) => <RowCard key={`${card.type}:${card.id}`} card={card} list={week} at={at} actions={actions} />)}
+              {week.map((card) => <RowCard key={`${card.type}:${card.id}`} card={card} actions={actions} />)}
             </Row>
           )}
 
@@ -1179,7 +1121,6 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
       )}
       {/* What the page was made from, counted, as a brief signs off. */}
       {!empty && !loading && <MadeFrom things={madeFrom} />}
-      {reading && <ReadThrough items={reading.items} start={reading.start} onClose={() => setReading(null)} />}
     </div>
     <MoreBelow target={root} />
     </div>

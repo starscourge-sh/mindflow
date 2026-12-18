@@ -119,7 +119,7 @@ export function genreOffers(entries: readonly ReadingEntry[], done: ReadonlySet<
   for (const one of entries) {
     if (one.genre || !one.suggestedGenre) continue
     const key = one.suggestedGenre.toLowerCase()
-    groups.set(key, [...(groups.get(key) ?? []), one])
+    ;(groups.get(key) ?? groups.set(key, []).get(key)!).push(one)
   }
   return [...groups]
     .filter(([key, list]) => list.length >= 3 && !done.has(key) && !list[0].collections.some((id) => list.every((one) => one.collections.includes(id))))
