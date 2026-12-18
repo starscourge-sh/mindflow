@@ -20,6 +20,19 @@ if (typeof window !== 'undefined') {
  * open room, or a row mid-glide: the row meant is then the one that takes the place, by the order the list was
  * drawn in. Null: the pointer is in a place nothing takes, and nothing is meant (never the keyboard's row instead).
  */
+/** The last click landed on an open note's page (its words' scroller, outside any row), and no ↑ or ↓ moved a list since. */
+let onPage = false
+if (typeof window !== 'undefined') {
+  window.addEventListener('pointerdown', (event) => {
+    const at = event.target instanceof Element ? event.target : null
+    onPage = !!at && !at.closest('[data-row], [data-id], [data-pick], [data-side-list], [data-folder-rows]') && [...document.querySelectorAll('.tiptap.ProseMirror:not(.is-line):not(.is-plain)')].some((ed) => {
+      for (let box = ed.parentElement; box && box !== document.body; box = box.parentElement) if (/(auto|scroll)/.test(getComputedStyle(box).overflowY)) return box.contains(at)
+      return false
+    })
+  }, true)
+  window.addEventListener('keydown', (event) => { if (event.key === 'ArrowUp' || event.key === 'ArrowDown') onPage = false }, true)
+}
+
 function pointedRow(keys: string[]): string | null | undefined {
   if (!pointing) return undefined
   const rows = [...document.querySelectorAll<HTMLElement>('[data-id]:hover')].filter((row) => !row.closest('[data-side-row], [role="menu"]'))
@@ -138,7 +151,10 @@ export function useSelectAll(
       const pointed = chosen.length ? undefined : pointedRow(shown())
       // Pressed again where a row just left, with no row to take its place: the key is taken, and nothing goes.
       if (pointed === null) return void (event.preventDefault(), event.stopPropagation())
-      const ids = chosen.length ? chosen : [pointed ?? current?.()].filter((id): id is string => !!id)
+      // The cursor's row only while the list holds the keys: not after a click on a note's page (just past its words),
+      // where the cursor's row is that note and ⌫ meant for the words put the whole note in the Bin.
+      const writing = onPage
+      const ids = chosen.length ? chosen : [pointed ?? (writing ? undefined : current?.())].filter((id): id is string => !!id)
       if (!ids.length) return
       event.preventDefault()
       event.stopPropagation()
