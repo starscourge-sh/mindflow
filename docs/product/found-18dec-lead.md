@@ -26,9 +26,9 @@ Each line: what was wrong, then where it stands. Newest at the bottom. Kept up a
 17. Editor walk 18 Dec 07:57: a caption with Vim on did not take " hey". Failed once, passed the run before; sent to them to judge.
 
 ## Found in the week walk's frames, 18 Dec 09:31 (read by eye)
-18. Week digest cover: the picture ("Brancacci Chapel, your picture of 15 December") never draws; a flat blue block stays across three sheets. Open, mine.
-19. Year digest cover: an empty black box above its top-left painting. Open, mine.
-20. Digest "Your kind of curious / Themes" page nearly empty: one "#HISTORY 2 notes" chip in a large blank card. Open, mine.
+18. Week digest cover: the picture ("Brancacci Chapel, your picture of 15 December") never drew; a flat blue sheet stayed. Why: clicking through the arrival showed the page at once, but its stamp, film and contents still waited out the whole 17-second arrival. Fixed (a316a5f91): after a click-through they come in 0.6 s and 1.2 s later.
+19. Year digest cover: an empty black box over its top painting. Same cause: it is the film's sprocket hole (asked for 16 Dec), left there because the film never wound into place. Fixed by the same change.
+20. Digest themes page nearly empty: not a bug, the frame caught it 0.5 s into its count-up; a week with fewer than 2 themes already skips the page.
 21. Tasks with a task open beside the Eisenhower matrix: its details scrolled no further than under "New", so "New" sat on the Reminder's "Pull". The details now keep room at their foot for "New", as every other scroller does. Fixed (this commit).
 22. The text bar (bold, italic, link) shows over ⌘K's preview panel. Sent to the editor session.
 23. A picture's caption on the Matrix note runs under the "New" button. Sent to the editor session.
