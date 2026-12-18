@@ -1682,7 +1682,8 @@ try {
       const want = holdOf(json)
       let got = null
       for (let i = 0; i < 10; i++) {
-        const item = await c.v('item', N.id).catch(() => null)
+        // The note's own saved copy: a page of Writing is a note since 18 Dec, and the `item` read asks gems only.
+        const item = await h.evaluate((id) => window.api.captures.get(id), N.id).catch(() => null)
         got = item?.body ? holdOf(item.body) : null
         if (got && !holdDiff(want, got)) return
         await wait(250)
@@ -1820,7 +1821,7 @@ try {
       // load at 200 the list had not answered yet, and the note was opened behind ⌘K's back (crowd, 18 Dec).
       const row = h.locator(`div[aria-label="Search"] [data-drag-open$=":${N.id}"]`).first()
       if (await row.waitFor({ state: 'visible', timeout: 8000 }).then(() => true, () => false)) await row.click({ timeout: 15000 })
-      else { console.log(`NOTE  crowd: ⌘K did not list “${N.title}”; opened by the open message instead`); await h.keyboard.press('Escape'); await wait(250); await c.send('article', N.id) }
+      else { console.log(`NOTE  crowd: ⌘K did not list “${N.title}”; opened by the open message instead`); await h.keyboard.press('Escape'); await wait(250); await c.send('capture', N.id) }
       await h.waitForFunction(([ED, words]) => [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())?.editor?.state.doc.textContent.includes(words), [ED, N.words], { timeout: 8000 })
       await wait(1200)
     }
@@ -1833,7 +1834,8 @@ try {
       // Stickers, two credits, a hand, a picture in a column beside words: the window made narrow and wide here.
       { title: "Mnemosyne's problem: how memory fades", words: 'Pieria', share: 1, resize: true },
     ]
-    const pages = (await c.v('items', 'article')) ?? []
+    // Writing's notes (pages were their own kind until 18 Dec, and `items` 'article' now lists none).
+    const pages = (await c.writing()) ?? []
     for (const N of NOTES) {
       N.id = pages.find((one) => one.title === N.title)?.id
       const left = END - Date.now()

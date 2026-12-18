@@ -948,7 +948,9 @@ try {
     await rowAt(h, page('articles'), gone).click({ button: 'right', position: { x: 30, y: 10 } }).catch(() => {})
     await h.getByRole('menuitem', { name: /Move to the Bin/ }).first().click({ timeout: 3000 }).catch(() => {})
     await h.waitForTimeout(900)
-    const binnedFirst = !!(await v('item', gone))?.binnedAt
+    // In the Bin as a person sees it there: its row on the Bin's page (the `item` read asks gems only, never a note).
+    const inBinNow = async () => { await main('discarded'); return (await h.locator(`[data-bin-row][data-id="${gone}"]`).count()) > 0 }
+    const binnedFirst = await inBinNow()
     await c.send('capture', kept)
     await h.waitForFunction((ED) => /orbital/.test(document.querySelector(ED)?.textContent ?? ''), ED, { timeout: 8000 }).catch(() => {})
     await h.waitForTimeout(500)
@@ -973,7 +975,8 @@ try {
     const boldNow = () => h.evaluate((ED) => JSON.stringify(document.querySelector(ED)?.editor?.getJSON() ?? {}).includes('"bold"'), ED)
     const bolded = await boldNow()
     await h.keyboard.press('Meta+z'); await h.waitForTimeout(900)
-    const after = { bold: await boldNow(), inBin: !!(await v('item', gone))?.binnedAt }
+    const bold = await boldNow()
+    const after = { bold, inBin: await inBinNow() }
     check('Power user: a page to the Bin, a word bolded with the toolbar in another, ⌘Z takes off the bold and the page stays in the Bin',
       binnedFirst && bolded && !after.bold && after.inBin, JSON.stringify({ binnedFirst, bolded, ...after }))
   }

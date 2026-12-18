@@ -1797,7 +1797,8 @@ try {
     const chip = h.locator('[data-tag-chip="ideas"]').first()
     check('…“Add the tag”: the Tags row shows #ideas', (await chip.count()) > 0 && (await chip.isVisible()))
     check('…and the note\'s words are as typed, with no "#ideas" line added', after === before && !after.includes('#ideas'), JSON.stringify({ before, after }))
-    const id = await h.evaluate(async () => (await window.api.haligtree('items', 'article')).find((one) => (one.title ?? '').trim() === 'Garden ideas')?.id ?? null)
+    // Writing's pages are notes since 18 Dec: read from the notes, never `items` 'article', which now lists none.
+    const id = await h.evaluate(async () => (await window.api.captures.list()).find((one) => (one.label ?? '').trim() === 'Garden ideas')?.id ?? null)
     const listed = async () => JSON.stringify(await h.evaluate(() => window.api.haligtree('tag', 'ideas'))).includes(String(id))
     await chip.locator('[data-tag-open="ideas"]').click(); await wait(1800)
     const page = await h.locator('[data-tag-page]').first().innerText().catch(() => '')
@@ -1808,7 +1809,7 @@ try {
     check('…✕ on the chip takes #ideas off: gone from the row and from the tag\'s page, the words untouched', !left && !(await listed()) && (await words()) === before, JSON.stringify({ left }))
     // #bit kept with the Tags row's "+" does what a typed #bit does: the note goes private. Taken off with ✕, it stays
     // private, as a typed #bit taken off leaves it (captures.ts, kept-tags-do.ts): private is undone by hand, never by a tag.
-    const isPrivate = () => h.evaluate(async (id) => !!(await window.api.haligtree('items', 'article')).find((one) => one.id === id)?.private, id)
+    const isPrivate = () => h.evaluate(async (id) => !!(await window.api.captures.list()).find((one) => one.id === id)?.private, id)
     const wasPrivate = await isPrivate()
     await h.locator('[data-property-strip] [data-tag-add]').filter({ visible: true }).first().click(); await wait(400)
     await h.keyboard.type('bit', { delay: 20 }); await h.keyboard.press('Enter'); await wait(1500)
