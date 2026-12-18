@@ -10,7 +10,9 @@ import { OnceHint } from './page-hint'
 import { folderProjectItem, useProjects } from '@/lib/projects'
 import { FolderGems, FolderGemsOffer, useGemsOfferItem } from './folder-gems'
 import { CoverBlur, CoverDrag, CoverMenu, useCoverY } from './scenery'
-import { Act, Empty, Grows, Island, Page, Tip, refuse } from './ui'
+import { Act, Grows, Island, Page, Tip, refuse } from './ui'
+import { Example } from './example'
+import { EXAMPLE, exampleIdeas, exampleWriting } from '@/lib/examples'
 import { FinderDrop } from './carry'
 import { quoted } from '../../../../main/clip'
 import { FolderCue, ItemsView, itemEntry } from './items-view'
@@ -267,6 +269,44 @@ const recentPart = (at: string): string => {
 }
 const touched = (one: Item): string => one.updatedAt ?? one.createdAt
 
+/** Pages and gems under Today, Yesterday, This week and Earlier, newest first, each naming its folder first on its meta line. */
+function editedGroups(list: Item[], home: (one: Item) => Folder | undefined, menu?: (one: Item) => () => RowItem[]): [string, Entry[]][] {
+  const out: [string, Entry[]][] = []
+  for (const one of list) {
+    const part = recentPart(touched(one))
+    const kept = home(one)
+    const row = itemEntry(one, menu?.(one))
+    // Where it is kept, first on its meta line, before the line Pages and Gems give it.
+    const entry: Entry = kept ? { ...row, menu: row.menu, sub: <><FolderCue home={kept} />{row.sub ? <> · {row.sub}</> : null}</> } : row
+    if (out.at(-1)?.[0] !== part) out.push([part, []])
+    out.at(-1)![1].push(entry)
+  }
+  return out
+}
+
+/** A made-up folder for the example's rows to name: never saved, its id an example's. */
+const exampleFolder = (id: string, name: string, color: string | null): Folder => ({
+  id: `${EXAMPLE}folder-${id}`, name, icon: null, color, parent: null, starred: 0, archived: 0, side: 'writing',
+  pages: 0, gems: 0, notes: 0, tasks: 0, hidden: 0, used: 0, edited: null, cover: null, front: null
+})
+const hoursAgo = (n: number): string => new Date(Date.now() - n * 3_600_000).toISOString()
+/** Edited with nothing written yet: a week of pages and gems, some kept in folders, as the tab will look. */
+const exampleEdited = (): { list: Item[]; home: (one: Item) => Folder | undefined } => {
+  const plays = exampleFolder('plays', 'Shakespeare', 'purple')
+  const gothic = exampleFolder('gothic', 'Gothic novels', 'green')
+  const [frankenstein, hamlet, dune] = exampleWriting()
+  const [neo, , soliloquy] = exampleIdeas()
+  const list = [
+    { ...hamlet, updatedAt: hoursAgo(1) },
+    { ...neo, updatedAt: hoursAgo(3) },
+    { ...frankenstein, updatedAt: hoursAgo(26) },
+    { ...soliloquy, updatedAt: hoursAgo(80) },
+    { ...dune, updatedAt: hoursAgo(24 * 12) }
+  ]
+  const homes: Record<string, Folder> = { [hamlet.id]: plays, [soliloquy.id]: plays, [frankenstein.id]: gothic }
+  return { list, home: (one) => homes[one.id] }
+}
+
 /**
  * Writing's Recent: every page and gem, wherever it is kept, newest first, under Today, Yesterday, This week and
  * Earlier. Drawn by the list Pages and Gems are drawn by (note-list.tsx `NoteList`, items-view.tsx `itemEntry`): the
@@ -284,27 +324,21 @@ function RecentList({ lead, onOpen }: { lead?: React.ReactNode; onOpen: (type: s
   menuNow.current = fullMenu
   const loading = unloaded(pages) || unloaded(gems)
   const recent = useMemo(() => (loading ? [] : [...pages, ...gems].filter((one) => !one.archivedAt).sort((a, b) => (touched(a) < touched(b) ? 1 : -1)).slice(0, 500)), [pages, gems, loading])
-  const groups = useMemo(() => {
-    const out: [string, Entry[]][] = []
-    for (const one of recent) {
-      const part = recentPart(touched(one))
-      const home = byId.get(folderOf[one.id] ?? '')
-      const row = itemEntry(one, () => menuNow.current(one.tier, one.id, () => onOpen(one.tier, one.id, home?.id)) ?? [])
-      // Where it is kept, first on its meta line, before the line Pages and Gems give it.
-      const entry: Entry = home ? { ...row, menu: row.menu, sub: <><FolderCue home={home} />{row.sub ? <> · {row.sub}</> : null}</> } : row
-      if (out.at(-1)?.[0] !== part) out.push([part, []])
-      out.at(-1)![1].push(entry)
-    }
-    return out
-  }, [recent, byId, folderOf]) // eslint-disable-line react-hooks/exhaustive-deps
+  const groups = useMemo(() => editedGroups(recent, (one) => byId.get(folderOf[one.id] ?? ''),
+    (one) => () => menuNow.current(one.tier, one.id, () => onOpen(one.tier, one.id, folderOf[one.id])) ?? []), [recent, byId, folderOf]) // eslint-disable-line react-hooks/exhaustive-deps
   const open = (id: string): void => {
     const one = recent.find((item) => item.id === id)
     if (one) onOpen(one.tier, one.id, folderOf[one.id])
   }
+  // Nothing written yet: the tab as it will look, a week of made-up pages and gems, as Pages shows its own (items-view.tsx).
+  const example = !loading && !recent.length
+  const shown = useMemo(() => (example ? (({ list, home }) => editedGroups(list, home))(exampleEdited()) : groups), [example, groups])
   return (
     <Page title="Writing" lead={lead} count={loading ? undefined : recent.length} unit={['page or gem', 'pages and gems']} waiting={loading}>
-      {!loading && !recent.length ? (
-        <Empty title="Nothing written yet">A page you write or a gem you keep shows here first.</Empty>
+      {example ? (
+        <Example tryIt="press “New page” on Pages, or keep a gem from your Inbox with P. The one you touched last is always at the top here.">
+          <NoteList groups={shown} density="list" table="nuggets" cursor={-1} onPick={() => undefined} className="list-edge my-2" />
+        </Example>
       ) : (
         // ↑↓ (j/k) step from row to row, ↵ opens one (the row's own button), as on every list.
         <div data-recent="" className="flex flex-col" onKeyDown={(event) => {
@@ -317,7 +351,7 @@ function RecentList({ lead, onOpen }: { lead?: React.ReactNode; onOpen: (type: s
           next.focus()
           next.scrollIntoView({ block: 'nearest' })
         }}>
-          <NoteList groups={groups} density="list" table="nuggets" cursor={cursor} onCursor={setCursor} onPick={open} className="list-edge my-2" />
+          <NoteList groups={shown} density="list" table="nuggets" cursor={cursor} onCursor={setCursor} onPick={open} className="list-edge my-2" />
         </div>
       )}
     </Page>
