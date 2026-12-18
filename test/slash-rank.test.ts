@@ -62,7 +62,7 @@ test('forgives: one slip and meaning words, as ⌘K and Settings search', async 
   assert.ok(forgives('transcibe', record))
   assert.ok(forgives('speech to text', record))
   assert.ok(forgives('recrod', record))
-  const imports = 'Import highlights and files… Readwise, Kindle, Markdown, bookmarks or Anki import anki flashcards'
+  const imports = 'Import… Obsidian, Notion, Apple Notes, highlights and files, or an Anki deck import bring in readwise kindle anki flashcards csv'
   assert.ok(forgives('import anki', imports))
   assert.ok(forgives('flashcard', imports))
   assert.ok(forgives('apperance', 'Appearance Theme'))

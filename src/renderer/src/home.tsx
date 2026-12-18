@@ -100,6 +100,7 @@ import { useReadsIn } from './lib/reads-in'
 import { call, unloaded, unread, useAppearance, useLive, haligtree, type Item, type Pin, type Settings, type Task } from './lib/haligtree'
 import { Button } from '@/components/ui/button'
 import { allRecorded, recordAll } from './lib/recordings'
+import { IMPORT_WORDS, ImportSheet } from '@/components/haligtree/welcome-import'
 import { Act, MoreBelow, Tip, showTopTitle, useTopTitle, Pressed, useEscapeLeavesEditor } from '@/components/haligtree/ui'
 import { recordAsCapture } from '@/components/haligtree/voice-note'
 import { MEETING_WORDS, recordMeeting } from '@/lib/meeting'
@@ -117,7 +118,7 @@ import { UnusedFiles } from '@/components/haligtree/unused-files'
 import { Tour } from '@/components/haligtree/tour'
 import { SandboxHost, SandboxPill } from '@/components/haligtree/sandbox'
 import { SANDBOX, enterSandbox, leaveSandbox, resetSandbox } from '@/lib/sandbox'
-import { askBook, deletedNote, switchBook, useShelf, type Book } from '@/lib/books'
+import { deletedNote, switchBook, useShelf, type Book } from '@/lib/books'
 import { nameNewDeck, useMadeDecks } from './components/haligtree/decks'
 import { NAMING_MENU } from '@/components/haligtree/name-in-place'
 import { BookMark, BookName, BookShelf, NewBookRow, askNewBook, bookMenu, colourChoices, colourHeading, colourSwatches } from '@/components/haligtree/books'
@@ -1491,6 +1492,8 @@ export function Home(): React.JSX.Element {
   // Journal's Week, Month and Year fold as Writing's folders do, open to start.
   const [tasksOpen, setTasksOpen] = useFold('sidebar:tasks')
   const [customizing, setCustomizing] = useState(false)
+  // ⌘K's “Import…” (here or from quick capture): the welcome's own sheet, asking what you are bringing in first.
+  const [importing, setImporting] = useState(false)
   // Your books, for the menu under the book's name and for ⌘K, kept current as one is made, renamed, coloured or
   // deleted in any window: the open one first, then the others by when each was last opened (main keeps that order).
   const shelfNow = useShelf()
@@ -2194,6 +2197,8 @@ export function Home(): React.JSX.Element {
   useEffect(() => window.api.onSentTo((type, id, heading) => {
     // The shortcuts list asked for from quick capture, opened here (shortcut-sheet.tsx).
     if (type === 'shortcuts') window.dispatchEvent(new CustomEvent('haligtree:shortcuts', { detail: id }))
+    // “Import…” from quick capture's ⌘K: the sheet that asks what you are bringing in, here, where there is room for it.
+    else if (type === 'import') setImporting(true)
     // ⌘K (or ⌘P) from quick capture, opened here (App.tsx); ⌃⌥⌘S from anywhere, on “Start focus”'s lengths (main's askFocus).
     else if (type === 'search') setSearching(id === 'notes' || id === 'focus' ? id : 'all')
     // The passes lay themselves over whatever is open, rather than being a place.
@@ -2733,6 +2738,7 @@ export function Home(): React.JSX.Element {
       <ReadSheet />
       <SandboxHost />
       <WrapSheet />
+      {importing && <ImportSheet start={null} onClose={() => setImporting(false)} />}
       {/* A digest just out lands in the sidebar's corner, where achievements land, while Home (which has it as its hero) is not on show. */}
       <WrapCorner hidden={split.panes.some((pane) => onShow(pane).id === 'home')} />
       <AnimatePresence>
@@ -2772,9 +2778,9 @@ export function Home(): React.JSX.Element {
             ...(picked.ids.length > 1 ? [{ label: 'Make one task', hint: `From the ${num(picked.ids.length)} selected captures`, first: true, cue: null, run: () => window.dispatchEvent(new CustomEvent('haligtree:one-task')) }] : []),
             { label: 'Stick Today on the desktop', hint: 'Today’s tasks on a sticky note, over every window', cue: null, run: () => stickOnDesktop('today', 'today') },
             { label: 'Tidy this week’s captures', hint: 'Each capture from the last seven days not tidied yet; the Inbox’s “Today’s tidy” is a few older ones', words: 'tidy captures', run: () => openPass('tidy') },
-            { label: 'Import Obsidian or Notion…', hint: 'A vault or a Notion export', words: 'markdown vault bring in', cue: null, run: () => void window.api.importFrom('vault') },
-            { label: 'Import from Apple Notes…', hint: 'Folder by folder, into Writing, to sort', cue: null, run: () => void window.api.importFrom('apple-notes') },
-            { label: 'Import highlights and files…', hint: 'Readwise, Kindle, Markdown, bookmarks, Anki decks (.apkg, .colpkg) or CSV', words: 'import anki flashcards cards apkg kindle', cue: null, run: () => void window.api.importFrom('files') },
+            // Every importer behind one row (the owner, 18 Dec: "ok fold"): the sheet asks what you are bringing in, and each
+            // of its choices runs what its own row once did. The words find it by any of their names.
+            { label: 'Import…', hint: 'Obsidian, Notion, Apple Notes, highlights and files, or an Anki deck', words: IMPORT_WORDS, cue: null, run: () => setImporting(true) },
             // Your other books as this list's own second step, the one you were in last first: ↵ flips between the two. Not offered with no other book to go to.
             ...(otherBooks.length ? [{
               label: 'Switch book…', hint: 'Another book of yours: the one you were in last comes first', words: 'open change go to other book vault workspace space', cue: null, run: () => {},
@@ -2783,8 +2789,7 @@ export function Home(): React.JSX.Element {
             ...(SANDBOX ? [] : [
               { label: 'New book…', hint: 'An empty one, apart from this', cue: null, run: () => void askNewBook() },
               // The sandbox is someone else's book: its colour is not offered there.
-              ...(openBook ? [{ label: 'Book colour…', hint: `The colour ${openBook.name} wears on its sidebar and in the accent’s place, to tell your books apart at a glance`, words: 'color accent tint hue space theme', cue: null, run: () => {}, choices: () => colourChoices(openBook) }] : []),
-              { label: 'Import into another book…', hint: 'Bring notes into one of your other books, not this one', cue: null, run: () => askBook('import') }
+              ...(openBook ? [{ label: 'Book colour…', hint: `The colour ${openBook.name} wears on its sidebar and in the accent’s place, to tell your books apart at a glance`, words: 'color accent tint hue space theme', cue: null, run: () => {}, choices: () => colourChoices(openBook) }] : [])
             ]),
             // In the sandbox, restoring reads as a risk to your notes: it is not offered there.
             ...(SANDBOX ? [
@@ -2900,7 +2905,6 @@ export function Home(): React.JSX.Element {
             { label: 'New deck', hint: 'A deck is a tag your cards share: name it, then make a card or add many at once', words: 'flashcard flashcards anki', cue: null, run: () => (setView({ id: 'review', focus: ':decks' }), nameNewDeck()) },
             { label: 'Add many cards at once', hint: 'Paste a list or a spreadsheet, one card a line: front | back', words: 'paste cards flashcard flashcards anki', cue: null, run: () => setView({ id: 'review', focus: ':paste' }) },
             { label: 'Study now', hint: 'The cards due today, in Review', cue: null, run: () => setView({ id: 'review', focus: ':today' }) },
-            { label: 'Import an Anki deck or CSV…', hint: 'An .apkg, .colpkg or a spreadsheet of cards', words: 'import anki flashcards apkg', cue: null, run: () => void window.api.importFrom('files') },
             { label: 'Liked', hint: 'Every post you hearted, newest first, week by week', cue: null, run: () => (setView({ id: 'feed', focus: ':liked' }), showLiked()) },
             { label: 'Browse all cards', hint: 'Search, sort, pause and tag them, in Review', cue: null, run: () => setView({ id: 'review', focus: ':cards' }) },
             // Study one tag's cards, scheduled as in any review.

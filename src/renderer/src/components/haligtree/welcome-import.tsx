@@ -45,6 +45,9 @@ const MAPS: Record<Source, { pick: string; what: What; rows: [string, string][];
   }
 }
 
+/** What finds ⌘K's one “Import…” row (home.tsx, App.tsx): every name its old rows were found by, one for each importer. */
+export const IMPORT_WORDS = 'import bring in obsidian notion vault markdown apple notes readwise kindle highlights bookmarks files anki deck decks flashcards cards apkg colpkg csv spreadsheet'
+
 /** The app to open on: the first you named, of those you used before, that Haligtree can bring things in from. */
 export const sourceFrom = (from: string[]): Source | null => (from.find((one): one is Source => (SOURCES as string[]).includes(one)) ?? null)
 
