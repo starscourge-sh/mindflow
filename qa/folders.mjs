@@ -737,6 +737,16 @@ try {
     check('a page carried from under its folder in the sidebar to "Open on the right" opens in its folder, never in Everything', !!right && opened.panes === 2 && /To read/.test(opened.chip ?? '') && opened.rows <= 2 && !opened.tidy, JSON.stringify({ zone: !!right, ...opened }))
     // Back to one pane: the left one closed, the right one fills its room as Dia's does, its tab riding the edge in from
     // where it stood, never waiting unseen at the far side while the edge sweeps (the owner, 16 Dec).
+    const missed = []
+    // A pane holding pinned tabs (the owner's own) stands while they do: each is unpinned from its menu first, as a person
+    // would (18 Dec, +owner: the ✕s were all pressed and the pane stood on with its two pinned tabs). Before the frames are
+    // watched: unpinned, the kept pane's tab moved 7px, and that move was read as the ride (r17 +owner).
+    const pinnedTabs = await h.locator('[data-split-area] [data-pane]').first().locator('[data-tab]:not(:has([data-tab-close]))').count()
+    for (let i = 0; i < pinnedTabs; i++) {
+      await h.locator('[data-split-area] [data-pane]').first().locator('[data-tab]:not(:has([data-tab-close]))').first().click({ button: 'right', timeout: 2000 }).catch(() => {}); await wait(300)
+      await h.locator('[role="menuitem"]', { hasText: 'Unpin tab' }).first().click({ timeout: 2000 }).catch((error) => missed.push(`unpin: ${String(error.message ?? error).split('\n')[0]}`)); await wait(400)
+    }
+    if (pinnedTabs) await wait(800)
     const firstTabs = await h.locator('[data-split-area] [data-pane]').first().locator('[data-tab-close]').count()
     await h.evaluate(() => {
       const panes = [...document.querySelectorAll('[data-split-area] [data-pane]')]
@@ -759,14 +769,6 @@ try {
     // (capped). Pressed blind with force, as before, a ✕ that took no press closed nothing and the 18 Dec run read the
     // kept tab at 793 in all 600 frames: the left pane ("Thesis") was still there afterwards and the next step closed the
     // right one instead ("Closed “The responsibility of creation”, and its split"). What stops a press is said now.
-    const missed = []
-    // A pane holding pinned tabs (the owner's own) stands while they do: each is unpinned from its menu first, as a person
-    // would (18 Dec, +owner: the ✕s were all pressed and the pane stood on with its two pinned tabs).
-    const pinnedTabs = await h.locator('[data-split-area] [data-pane]').first().locator('[data-tab]:not(:has([data-tab-close]))').count()
-    for (let i = 0; i < pinnedTabs; i++) {
-      await h.locator('[data-split-area] [data-pane]').first().locator('[data-tab]:not(:has([data-tab-close]))').first().click({ button: 'right', timeout: 2000 }).catch(() => {}); await wait(300)
-      await h.locator('[role="menuitem"]', { hasText: 'Unpin tab' }).first().click({ timeout: 2000 }).catch((error) => missed.push(`unpin: ${String(error.message ?? error).split('\n')[0]}`)); await wait(400)
-    }
     for (let i = 0; i < Math.max(firstTabs + pinnedTabs, 1) + 1 && (await h.locator('[data-split-area] [data-pane]').count()) > 1; i++) {
       const tab = h.locator('[data-split-area] [data-pane]').first().locator('[data-tab]:has([data-tab-close])').first()
       await tab.hover({ timeout: 2000 }).catch(() => {})
@@ -796,7 +798,8 @@ try {
   check('"Copy link" copies a link to the folder', (link ?? '').includes(`folder:${thesis.id}`), (link ?? '').slice(0, 80))
   // "Move to…": the one folder picker, the folder put inside the one picked; ⌘Z takes it back out.
   await menu(h.locator(`[data-side-folder="${reading.id}"]`), 'Move to…')
-  check('"Move to…" opens the folder picker for the folder', await h.locator('[data-folder-picker]').isVisible() && (await h.locator(`[data-folder-pick="${reading.id}"]`).count()) === 0)
+  // Opened once the menu has faded out (row-menu.tsx): asked again until it stands.
+  check('"Move to…" opens the folder picker for the folder', (await until(() => h.locator('[data-folder-picker]').isVisible())) && (await h.locator(`[data-folder-pick="${reading.id}"]`).count()) === 0)
   // Only Writing's folders for a Writing folder: Gems' "Quotes to keep" is not offered (each page keeps its own).
   check('a Writing folder\'s "Move to…" offers no Gems folder', (await h.locator(`[data-folder-pick="${quotes?.id}"]`).count()) === 0)
   await h.keyboard.type('Thesis')
@@ -1167,7 +1170,8 @@ try {
     // One whose name no other note starts the same way, so ⌘K's top row is it.
     const every = await h.evaluate(() => window.api.captures.list())
     const head = (one) => (one.label ?? '').replace(/ #\S+/g, '').trim().slice(0, 40).toLowerCase()
-    const inbox = every.filter((one) => one.status === 'open' && !one.private && head(one).length > 5 && every.filter((other) => head(other) === head(one)).length === 1)
+    // Archived ones are open too, but out of the Inbox (keepInbox): the owner's “Rune Sentinel” is one (r17 +owner).
+    const inbox = every.filter((one) => one.status === 'open' && !one.archivedAt && !one.private && head(one).length > 5 && every.filter((other) => head(other) === head(one)).length === 1)
     const old = inbox.find((one) => /^Mona Lisa/.test(one.label)) ?? [...inbox].sort((a, b) => String(a.capturedAt).localeCompare(String(b.capturedAt)))[0]
     if (old) await openNamed(old.label.trim())
     const openId = old?.id ?? null
@@ -1649,7 +1653,10 @@ try {
     const inbox = []
     for (let n = 1; n <= 3; n++) inbox.push(await h.evaluate((body) => window.api.captures.create({ kind: 'note', body }), doc(`Seven inbox note ${n}`)))
     await c.v('folders:file', inbox.map((id) => ({ type: 'capture', id })), sevenId)
-    await h.locator(`aside [data-side-folder="${sevenId}"]`).first().click()
+    // Made last, it stands past the sidebar's first dozen, and the sidebar may show Writing as its List: as for “One kind”.
+    if (!(await h.locator(`[data-side-folder="${sevenId}"], [data-folder-open="${sevenId}"]`).count()) && (await h.locator('aside [data-folders-more]').count())) (await h.locator('aside [data-folders-more]').first().click(), await wait(500))
+    const sevenRow = h.locator(`aside [data-side-folder="${sevenId}"], aside [data-folder-open="${sevenId}"]`).first()
+    await sevenRow.scrollIntoViewIfNeeded(); await sevenRow.click()
     await wait(1200)
     const rows = h.locator('[data-page="folders"] button[data-row]')
     await until(async () => (await rows.count()) === 7)
