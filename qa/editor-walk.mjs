@@ -814,6 +814,15 @@ try {
   const undone = { back: (await srcOf()) === bustSrc, binned: await inBin(bustSrc) }
   check('everyday: “Remove from note” on a picture no other note has puts its file in the Bin and says so; the notice\'s Undo puts the picture back and its file out of the Bin',
     !!bustSrc && alone.left && alone.binned && /moved to the Bin/.test(alone.said) && undone.back && !undone.binned, JSON.stringify({ bustSrc, alone, undone }))
+  // Every way out is the same way out: the whole note picked and deleted takes the photo with it, and its file goes to the
+  // Bin as “Remove from note” sends it, said, with one Undo. Vim's dd and a deleted selection left it in Files, as only
+  // the menus and ⌫ on the picture itself asked (oversight, 18 Dec).
+  await h.locator(`${sel} p`).first().click(); await h.keyboard.press('Meta+a'); await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace'); await wait(1500)
+  const swept = { said: await said(), left: (await srcOf()) === null, binned: await inBin(bustSrc) }
+  await h.locator('[data-toast] button', { hasText: /^Undo/ }).first().click().catch(() => {}); await wait(1200)
+  const sweptBack = { back: (await srcOf()) === bustSrc, binned: await inBin(bustSrc) }
+  check('everyday: the whole note picked and deleted sends its only picture to the Bin as “Remove from note” does, said with Undo; Undo brings both back',
+    swept.left && swept.binned && /moved to the Bin/.test(swept.said) && sweptBack.back && !sweptBack.binned, JSON.stringify({ swept, sweptBack }))
   // The same photo pasted into “Why Rome fell”, opened from the sidebar, then back here to take it out of this note.
   await h.locator('[data-side-row]').filter({ hasText: 'Why Rome fell' }).first().click(); await wait(1500)
   await h.locator(`${sel} p`, { hasText: 'Decline came from within.' }).first().click(); await h.keyboard.press('End'); await wait(150)
