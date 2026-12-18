@@ -229,7 +229,10 @@ export function registerSources(): void {
         const value = item[field]?.trim()
         if (!value) continue
         const key = personKey(value)
-        groups.set(key, [...(groups.get(key) ?? []), item])
+        // Added to in place: copied whole for each note, a shared deck's 30,000 cards under one name took a second.
+        const list = groups.get(key)
+        if (list) list.push(item)
+        else groups.set(key, [item])
       }
       for (const [key, list] of groups) {
         const times = list.map((one) => one.at).sort()
@@ -270,7 +273,10 @@ export function registerSources(): void {
     const sides = new Map<string, string[]>()
     for (const one of items) {
       const value = one[other]?.trim()
-      if (value) sides.set(personKey(value), [...(sides.get(personKey(value)) ?? []), value])
+      if (!value) continue
+      const names = sides.get(personKey(value))
+      if (names) names.push(value)
+      else sides.set(personKey(value), [value])
     }
     const links = [...sides.values()].sort((a, b) => b.length - a.length).slice(0, 8).map((names) => ({ field: other, name: spelt(names) }))
     const years: Record<string, string> = {}
