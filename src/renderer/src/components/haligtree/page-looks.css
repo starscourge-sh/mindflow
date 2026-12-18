@@ -55,6 +55,14 @@
 .tiptap.ProseMirror [data-margin-words] {
   border-radius: 0.2em;
   transition: background-color 160ms var(--mf-ease), box-shadow 160ms var(--mf-ease);
+  /* And always, with the pointer anywhere: a fine dotted line under them in the note's own ink, as a comment's words
+     are marked in a word processor, so a note running on down beside the next paragraph still says whose it is (the
+     owner, 18 Dec: "still dont like the fact that i cant tell to whom a margin note belongs"). */
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: color-mix(in oklab, var(--foreground) 50%, transparent);
+  text-underline-offset: 0.24em;
 }
 html[data-motion='off'] .tiptap.ProseMirror [data-margin-words] { transition: none; }
 /* Its fade joins the dimming of lines not written in (haligtree-editor.scss), which it would otherwise replace. */
@@ -192,6 +200,19 @@ html[data-motion='off'] :is(.mf-margin-note, .mf-margin-text, .tiptap.ProseMirro
   }
   [data-look-margin] .mf-margin-mark { display: none; }
   [data-look-margin] .mf-margin-text { display: block; }
+  /* The rule beside the note drawn darker for the note's whole height, as the room beside the page draws a rule at the
+     note's edge: a note of four lines beside a line of one reads as one piece with the line its first line stands by,
+     not as the next paragraph's. On the rule itself, so no second line stands beside it. */
+  [data-look-margin] .mf-margin-note::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: -0.5rem;
+    width: 1px;
+    background: color-mix(in oklab, var(--foreground) 40%, transparent);
+    pointer-events: none;
+  }
 }
 
 /* --- Pictures' palette (item 257): every picture in the note drawn toward one palette; the files are untouched. */
