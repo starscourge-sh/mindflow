@@ -4194,7 +4194,10 @@ export function registerHaligtree(): void {
   const readAhead = (): void => {
     if (cardsReading) return
     if (cardsKept && cardsKept.day === dayKey() && (db.prepare('select count(*) n from card_touched where at >= ?').get(cardsKept.at) as { n: number }).n <= 2000) return
-    if ((cardsRead?.rows.size ?? (db.prepare("select count(*) n from nuggets where coalesce(prompt, '') != ''").get() as { n: number }).n) <= 2000) return
+    // Counted from an index, every row of the book rather than every card: a card's question is stored after its answer,
+    // so counting cards read past every card's words (130 ms of main after an import). A big book of notes with few
+    // cards reads its short card list ahead for nothing, on the thread.
+    if ((cardsRead?.rows.size ?? (db.prepare('select count(*) n from nuggets').get() as { n: number }).n) <= 2000) return
     void studyStats().catch(() => undefined)
     void allCards().catch(() => undefined)
   }
