@@ -827,7 +827,8 @@ try {
       if (!there) continue
       await tab('folder-kinds', value)
       check(`Writing › ${value}: the one moved in is listed`, (await rows()).includes(id), id)
-      const chipCount = await h.locator(`[data-chips="folder-kinds"] [data-chip="${value}"] [data-chip-count]`).innerText().catch(() => '')
+      // The tab's own name says its count ("Notes 3"); the drawn number rolls, and mid-roll reads both digits ("12").
+      const chipCount = ((await h.locator(`[data-chips="folder-kinds"] [data-chip="${value}"]`).getAttribute('aria-label').catch(() => '')) ?? '').match(/([\d,]+)$/)?.[1]?.replace(/,/g, '') ?? ''
       check(`Writing › ${value}: the tab's count matches its rows`, !chipCount || Number(chipCount) === (await rows()).length, `${chipCount} vs ${(await rows()).length}`)
       reached.add(`writing:${value}`)
     }
