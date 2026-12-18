@@ -704,10 +704,14 @@ try {
   // And from ⌘K: a work is found by who wrote it, and a click on it opens its page whole.
   await c.send('view', 'home')
   await wait(900)
+  // Where the keys are before ⌘K: in an editor with words picked or on a link, ⌘K edits the link, never searches.
+  console.log('before ⌘K, focus on:', await h.evaluate(() => { const one = document.activeElement; return one ? `${one.tagName.toLowerCase()}.${String(one.className).slice(0, 120)} in ProseMirror: ${!!one.closest('.ProseMirror')}` : 'none' }))
   await h.keyboard.press('Meta+k')
   await wait(500)
   await h.keyboard.type('Shakespeare')
   await wait(900)
+  console.log('⌘K “Shakespeare” rows:', JSON.stringify(await h.locator('div[aria-label="Search"] [data-drag-open]').evaluateAll((rows) => rows.map((one) => one.getAttribute('data-drag-open')))))
+  if (shots) await h.screenshot({ path: `${shots}/k-shakespeare.png` })
   const found = h.locator(`div[aria-label="Search"] button[data-drag-open=${JSON.stringify('work:Hamlet, Act 1, Scene 3')}]`)
   const listedThere = await found.count() > 0
   const fromSearch = listedThere ? firstFrame('Hamlet, Act 1, Scene 3', 'press') : null

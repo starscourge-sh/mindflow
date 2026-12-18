@@ -2108,7 +2108,8 @@ export function useFolding(tier: string, every: Item[], ownOrder: (a: Item, b: I
   tiles: (list: Item[]) => ({ group: NoteGroup; items: Item[] } | { item: Item })[]
   step: (id: string, by: number) => number | null
   /** The group lines of a row's menu: for that row, or every row picked. */
-  menu: (ids: string[]) => RowItem[]
+  /** `groupsOnly`: the group lines alone, for a list whose row menu says where its rows are kept itself (Writing's notes). */
+  menu: (ids: string[], groupsOnly?: boolean) => RowItem[]
   /** A new group of these, named at once. */
   gatherNew: (ids: string[]) => void
   /** The rows drawn by `entryOf` where given (a question as a question), else as a note. */
@@ -2419,7 +2420,7 @@ export function useFolding(tier: string, every: Item[], ownOrder: (a: Item, b: I
     const names = [...apart].map((id) => info.get(id)?.name).filter(Boolean)
     commit({ top: layout.top.flatMap(open), groups }, 'separate', apart.size === 1 ? `Ungrouped ${names[0] ?? 'the group'}` : `Ungrouped ${num(apart.size)} groups`)
   }
-  const menu = (ids: string[]): RowItem[] => {
+  const menu = (ids: string[], groupsOnly = false): RowItem[] => {
     const these = inOrder(ids)
     const n = these.length
     const inGroups = these.some((one) => { const at = groupOf(layout, one); return !!at && !folders.has(at) })
@@ -2451,7 +2452,7 @@ export function useFolding(tier: string, every: Item[], ownOrder: (a: Item, b: I
       },
       inGroups && { label: 'Ungroup', keys: '⇧⌘G', run: () => ungroup(these) }
     ]
-    if (kind) return groupLines
+    if (kind || groupsOnly) return groupLines
     return [
       ...groupLines,
       // The row's menu (gemMenu) has “Keep in folder…”, “Archive” and “Move to book”, for one or for several, said with

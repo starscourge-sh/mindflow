@@ -711,9 +711,10 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   const rowMenu = (capture: CaptureMeta): RowItem[] => {
       const on = actsOn(capture.id, chosen)
       const rows = on.flatMap((id) => all.find((one) => one.id === id) ?? [])
-      // Where each is kept: "Take out of Thesis", as a gem's menu has it (inside-folders.tsx `placeLines`). With Writing's
-      // groups on, their lines bring the same ones after the group lines (items-view.tsx `useFolding` `menu`): once only.
-      const keep = folding.rows ? [] : placeLines(rows.map((one) => ({ type: 'capture' as const, id: one.id })), folderOfNote, everyFolder)
+      // Where each is kept: "Take out of Thesis", as a gem's menu has it (inside-folders.tsx `placeLines`), read from the
+      // notes' own folders. With Writing's groups on, only the group lines come after (items-view.tsx `useFolding` `menu`,
+      // `groupsOnly`): its own place lines read the gems' folders, and gave Duplicate and links twice with no "Take out".
+      const keep = placeLines(rows.map((one) => ({ type: 'capture' as const, id: one.id })), folderOfNote, everyFolder)
       const madeTasks = on.flatMap((id) => taskOf(id) ?? [])
       const waiting = madeTasks.filter((one) => one.status === 'open')
       const lines = captureMenu(rows, {
@@ -728,7 +729,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
         ], refs: madeTasks.map((one) => ({ type: 'task', id: one.id, status: one.status })) } : undefined
       })
     // Writing's group lines after the rest, as Gems' rows have them (items-view.tsx `useFolding` `menu`).
-    return folding.rows ? [...lines, 'separator', ...folding.menu(on)] : lines
+    return folding.rows ? [...lines, 'separator', ...folding.menu(on, true)] : lines
   }
   return (
     // The list and the note open beside it come in together, once both are read (lib/reads-in.tsx): never the note, then the list.
