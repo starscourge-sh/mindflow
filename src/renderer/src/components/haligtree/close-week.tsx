@@ -203,7 +203,7 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
             {/* The Journal's one place to write (WRITE_BOX), as the Week's own "Summary" it is kept as: a ruled line here was
                 a third kind of input for the same words. Its name is the part's heading above it. */}
             <div data-write-box data-close-field="well" className={`mt-2.5 flex flex-col ${WRITE_BOX}`} onMouseDown={writeHere}>
-              <PlainField line vimStart="insert" value={well ?? page?.fields.summary ?? ''} onChange={setWell} placeholder="What went well, in a line" label="What went well" className="text-foreground" />
+              <PlainField line journal vimStart="insert" value={well ?? page?.fields.summary ?? ''} onChange={setWell} placeholder="What went well, in a line" label="What went well" className="text-foreground" />
             </div>
             <p className="mt-1 text-control text-muted-foreground">Kept as the week's summary, on its page.</p>
           </section>
@@ -243,7 +243,7 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
             <h3 className={heading}>The one thing for next week</h3>
             {/* ↵ closes the week, never the ↵ that picks a word in a Japanese or Chinese input (the editor waits for it). */}
             <div data-write-box data-close-field="one" className={`mt-1.5 flex flex-col ${WRITE_BOX}`} onMouseDown={writeHere}>
-              <PlainField line vimStart="insert" value={one ?? ahead?.fields.theme ?? ''} onChange={setOne} placeholder="If only one thing gets done, it is…" label="The one thing for next week"
+              <PlainField line journal vimStart="insert" value={one ?? ahead?.fields.theme ?? ''} onChange={setOne} placeholder="If only one thing gets done, it is…" label="The one thing for next week"
                 onKey={(event) => void (event.key === 'Enter' && !event.shiftKey && (event.preventDefault(), finish()))} className="text-foreground" />
             </div>
             <p className="mt-1 text-control text-muted-foreground">It heads next week's page.</p>

@@ -5,6 +5,7 @@ import { Plugin, PluginKey } from "@tiptap/pm/state"
 import { dropPoint } from "@tiptap/pm/transform"
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
 import type { EditorView } from "@tiptap/pm/view"
+import { sayNoPictures, takesPictures } from "@/extensions/only-blocks"
 
 interface ImageDropOptions {
   /** Told about anything that could not be added, so nothing fails in silence. */
@@ -29,6 +30,9 @@ const reason = (cause: unknown): string =>
 
 /** A picture copied in Finder, known by its name's ending. */
 const PICTURE_TYPES: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp" }
+
+/** Whether a file is a picture: by its type, or, copied in Finder, by its name's ending. */
+const isPicture = (file: File): boolean => file.type.startsWith("image/") || !!PICTURE_TYPES[file.name.split(".").pop()?.toLowerCase() ?? ""]
 
 /** The images on a drop or a paste, and whatever else came with them. */
 function sort(data: DataTransfer | null): { images: File[]; rest: File[] } {
@@ -227,6 +231,7 @@ export const ImageDrop = Extension.create<ImageDropOptions>({
   addProseMirrorPlugins() {
     // Captured, not read through `this`: plugin props are called detached.
     const { onError } = this.options
+    const { editor } = this
 
     return [
       new Plugin({
@@ -265,8 +270,20 @@ export const ImageDrop = Extension.create<ImageDropOptions>({
             }
             // A .csv or .tsv is a card list, read in where it lands (extensions/line-cards.ts).
             if ([...(event.dataTransfer?.files ?? [])].some((file) => /\.(csv|tsv)$/i.test(file.name))) return false
-            const { images, rest } = sort(event.dataTransfer)
-            const href = images.length ? "" : linked(event.dataTransfer)
+            let { images, rest } = sort(event.dataTransfer)
+            let href = images.length ? "" : linked(event.dataTransfer)
+            // A box that takes no pictures (a journal's page): its pictures turned away before a byte is stored, said
+            // once, and only the files that are not pictures come in. Nothing at all when that was all there was.
+            if (!takesPictures(editor) && (images.length || href || rest.some(isPicture))) {
+              sayNoPictures(editor)
+              images = []
+              href = ""
+              rest = rest.filter((file) => !isPicture(file))
+              if (!rest.length) {
+                event.preventDefault()
+                return true
+              }
+            }
             if (!images.length && !href && !rest.length) return false
 
             // Where it was dropped, not the end of the document.
@@ -311,6 +328,23 @@ export const ImageDrop = Extension.create<ImageDropOptions>({
           },
 
           handlePaste(view, event, slice) {
+            // A box that takes no pictures (a journal's page): a picture on the clipboard, or a picture file copied in
+            // Finder, is turned away and said once; the words that came with it go in (their pictures were taken out
+            // of them already, extensions/only-blocks.ts), and any file that is not a picture comes in as its card.
+            const all = [...(event.clipboardData?.files ?? [])]
+            if (!takesPictures(editor) && all.some(isPicture)) {
+              event.preventDefault()
+              sayNoPictures(editor)
+              const lies = host().pathOf
+              const onDisk = lies ? all.filter((file) => lies(file)) : []
+              // Copied in Finder, the words beside the files are only their names: not pasted.
+              if (!onDisk.length && slice.content.size) view.dispatch(view.state.tr.replaceSelection(slice).scrollIntoView())
+              const others = (onDisk.length ? onDisk : all).filter((file) => !isPicture(file))
+              const { schema } = view.state
+              const { from, to } = view.state.selection
+              if (others.length) hold(view, others.map((file) => saveAttachment(file).then((attrs) => schema.nodes.attachment.create(attrs))), { from, to }, onError)
+              return true
+            }
             const { images, rest } = sort(event.clipboardData)
             // Files copied in Finder come in as dropping them does: a PDF its
             // block, a picture a picture, anything else a card. Not the icon

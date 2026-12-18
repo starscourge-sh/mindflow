@@ -1,6 +1,8 @@
 import { Extension, type AnyExtension, type Editor } from "@tiptap/core"
 import { Fragment, Slice, type Node as ProseMirrorNode } from "@tiptap/pm/model"
 import { Plugin, PluginKey, type Transaction } from "@tiptap/pm/state"
+import { ReplaceStep } from "@tiptap/pm/transform"
+import { toast } from "@/components/haligtree/ui"
 
 /**
  * A box that makes only some blocks (a journal's: lib/editor-kinds.ts `blocks`), whichever way in: its `/` menu is cut
@@ -15,6 +17,10 @@ import { Plugin, PluginKey, type Transaction } from "@tiptap/pm/state"
  *
  * Only what the person does now is held to it: words already kept with a heading in them (a day written before)
  * open, move and undo as they are.
+ *
+ * A box that makes no picture (a journal's) also takes no sticker and no drawing, and says so once, in its own words
+ * (`noPictures`), however one was brought: carried in from another note, a key, a menu, a paste, a drop. Pictures and
+ * drawings already kept in it stay, and move, change and go as before.
  */
 
 type Options = {
@@ -22,19 +28,50 @@ type Options = {
   blocks: readonly string[] | null
   /** The `/` menu's titles, by which “Turn into” is cut too. */
   slash: readonly string[] | null
+  /** Said when a picture, a sticker or a drawing is turned away, where `blocks` leave out pictures. */
+  noPictures: string | null
 }
+
+/** The blocks that are pictures: a picture, its empty block waiting for one, a drawing. */
+const PICTURES = ["image", "imagePlaceholder", "excalidraw"]
 
 /** An inline mark that makes a block of its own as it is typed: a footnote's `[^1]` puts the footnotes at the foot. */
 const MAKES: Record<string, string> = { footnoteReference: "footnotes" }
 
 /** What the box `editor` may make: its block list and its `/` titles, both null where it may make anything. */
 export const onlyOf = (editor: Editor): Options =>
-  (editor.extensionManager.extensions.find((one) => one.name === "onlyBlocks")?.options as Options | undefined) ?? { blocks: null, slash: null }
+  (editor.extensionManager.extensions.find((one) => one.name === "onlyBlocks")?.options as Options | undefined) ?? { blocks: null, slash: null, noPictures: null }
 
 /** Whether `editor` may make a block named `name`. */
 export const blockAllowed = (editor: Editor, name: string): boolean => {
   const { blocks } = onlyOf(editor)
   return !blocks || blocks.includes(name)
+}
+
+/** Whether `editor` takes new pictures, stickers and drawings: not a journal's page. */
+export const takesPictures = (editor: Editor): boolean => blockAllowed(editor, "image")
+
+/**
+ * Says, once for whatever one paste, drop or step turned away, that the box takes no pictures. A paste is heard twice
+ * (its pictures taken out of the words, then its picture files refused): one notice for both.
+ */
+let saying = false
+export const sayNoPictures = (editor: Editor): void => {
+  if (saying) return
+  saying = true
+  queueMicrotask(() => void (saying = false))
+  toast(onlyOf(editor).noPictures ?? "Only words go here, not pictures", undefined, "info")
+}
+
+/** How many stickers `doc` carries, on all its lines (extensions/stickers.tsx). */
+const stickersIn = (doc: ProseMirrorNode): number => {
+  let n = 0
+  doc.descendants((node) => {
+    if (!node.isBlock) return false
+    if (Array.isArray(node.attrs.stickers)) n += node.attrs.stickers.length
+    return true
+  })
+  return n
 }
 
 /** Blocks not on the list between `from` and `to`, each block round the range counted too. */
@@ -81,7 +118,7 @@ export const OnlyBlocks = Extension.create<Options>({
   name: "onlyBlocks",
 
   addOptions() {
-    return { blocks: null, slash: null }
+    return { blocks: null, slash: null, noPictures: null }
   },
 
   // Before the editor builds its view, which is when each extension's typed marks are made into rules.
@@ -100,17 +137,39 @@ export const OnlyBlocks = Extension.create<Options>({
 
   addProseMirrorPlugins() {
     const { blocks } = this.options
+    const { editor } = this
     if (!blocks) return []
     const ok = (name: string): boolean => blocks.includes(name)
+    const noPictures = !blocks.includes("image")
+    // Only the pictures off the list: a step refused for a heading says nothing, one refused for a picture says why.
+    const okBut = (name: string): boolean => ok(name) || !PICTURES.includes(name)
     return [
       new Plugin({
         key: new PluginKey("onlyBlocks"),
-        filterTransaction: (tr) => !tr.docChanged || !made(tr) || !makesOff(tr, ok),
+        filterTransaction: (tr) => {
+          if (!tr.docChanged || !made(tr)) return true
+          if (makesOff(tr, ok)) {
+            if (noPictures && makesOff(tr, okBut)) sayNoPictures(editor)
+            return false
+          }
+          // A sticker put on a line is no block, but a picture all the same: more stickers than before is refused.
+          // Words typed or pasted are plain replacements, and carry none (copying a line copies no sticker): only a
+          // step that changes a line's own marks is counted.
+          if (noPictures && tr.steps.some((step) => !(step instanceof ReplaceStep)) && stickersIn(tr.doc) > stickersIn(tr.before)) {
+            sayNoPictures(editor)
+            return false
+          }
+          return true
+        },
         props: {
           transformPasted: (slice, view) => {
             let off = false
             slice.content.descendants((node) => void (node.isBlock && !ok(node.type.name) && (off = true)))
             if (!off) return slice
+            // Pictures in what was copied (a web page's, another note's) are left out, and said to be.
+            let pictured = false
+            if (noPictures) slice.content.descendants((node) => void (PICTURES.includes(node.type.name) && (pictured = true)))
+            if (pictured) sayNoPictures(editor)
             const { paragraph } = view.state.schema.nodes
             const content = Fragment.fromArray(plainOf(slice.content, ok, (inline) => paragraph.create(null, inline)))
             // Open where it was at an end that kept its block; at one made a line of words, open into that line only.

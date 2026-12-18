@@ -1090,7 +1090,7 @@ Vasari's God is "borne by a group of nude Angels". I had only ever seen the two 
 
 The gap is the whole painting. It is the moment before, and I have always liked the moment before better than the moment after.
 `, {
-    margins: [['“a figure of such', 'book, 1568\nfrom the Life of Michelangelo, in Vasari’s Lives']],
+    margins: [['“a figure of such', 'Vasari, 1568\nfrom the Life of Michelangelo, in his Lives']],
     hand: ['fresco, about 1512', 'The gap is the whole']
   })
   await writePage(primavera20, `
@@ -2230,7 +2230,7 @@ Four years on a scaffold, 1508 to 1512, standing and bending backwards, not lyin
 
 High praise from a friend, and Vasari was one. Still, eighty years after ${link(florence, "Masaccio's hole in the wall")}, the whole ceiling seems to open onto the sky. #renaissance
 `, {
-    margins: [['“This work, in truth', 'book, 1568\nfrom the Life of Michelangelo, in Vasari’s Lives']],
+    margins: [['“This work, in truth', 'Vasari, 1568\nfrom the Life of Michelangelo, in his Lives']],
     hand: ['One figure from the ceiling', 'High praise from a friend']
   })
   // The question, closed over its clues, points on to where it was written up.

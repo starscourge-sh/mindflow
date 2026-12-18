@@ -127,13 +127,15 @@ const plainOf = (editor: Editor, line = false): string =>
  * to keep, ↑ for what came before, Escape to put it away) and takes it by `preventDefault`; Escape goes to Vim first
  * while Vim has a use for it (leaving insert mode, cancelling a half-typed command).
  */
-export function PlainField({ value, placeholder, label, line = false, className = "", autoFocus = false, vimStart = "normal", style, handle, onChange, onSave, onLeave, onKey, onEditor, ...rest }: {
+export function PlainField({ value, placeholder, label, line = false, journal = false, className = "", autoFocus = false, vimStart = "normal", style, handle, onChange, onSave, onLeave, onKey, onEditor, ...rest }: {
   value: string
   /** A field summoned to write in (a thought, a log) starts Vim in insert mode, as quick capture does; a page's field in normal. */
   vimStart?: "normal" | "insert"
   placeholder: string
   label: string
   line?: boolean
+  /** On a journal's page: a picture turned away says "The journal keeps words, not pictures or drawings" (lib/editor-kinds.ts). */
+  journal?: boolean
   className?: string
   style?: React.CSSProperties
   autoFocus?: boolean
@@ -220,7 +222,7 @@ export function PlainField({ value, placeholder, label, line = false, className 
       }}>
       <HaligtreeEditor
         // A field, not a page (lib/editor-kinds.ts): no numbers, no word count, no page furniture at its foot.
-        kind="plain"
+        kind={journal ? "journalPlain" : "plain"}
         // `@` in a field finds what `@` in a note finds: the book's notes, people and works. With no finder it found
         // nothing of the book at all, only loose files (the owner, 13 Dec: "@andrew" in the Week's People field never
         // offered Andrew Ng). A link in a field opens as one in a note does.

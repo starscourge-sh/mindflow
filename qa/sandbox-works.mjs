@@ -635,6 +635,22 @@ try {
   })
   if (lastLine) { await h.mouse.click(lastLine.x, lastLine.y); await h.mouse.move(4, 4); await wait(400) }
   const plain = await tints()
+  // At rest too, nothing pointed at: whose the credit is still shows. Its words carry a fine dotted line in the note's ink,
+  // and the credit, longer than the line it stands by, stands whole in its column, never cut at its edge (the owner,
+  // 18 Dec: "still dont like the fact that i cant tell to whom a margin note belongs", a credit read "dbook" and ran on
+  // beside the next paragraph).
+  const owned = await h.evaluate(() => {
+    const words = [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor')].find((one) => one.checkVisibility() && one.textContent.includes('Seneca\'s bees'))
+    const note = [...(words?.querySelectorAll('[data-margin-note][data-id]') ?? [])].find((one) => /Seneca/.test(one.textContent))
+    const text = note?.querySelector('.mf-margin-text')
+    const tied = note ? words.querySelector(`[data-margin-words][data-margin-id="${CSS.escape(note.dataset.id)}"]`) : null
+    if (!text || !tied) return { note: !!text, tied: !!tied }
+    const look = getComputedStyle(tied)
+    const box = note.getBoundingClientRect(), t = text.getBoundingClientRect()
+    const line = parseFloat(getComputedStyle(tied.closest('p, li, h1, h2, h3') ?? tied).lineHeight)
+    return { mark: `${look.textDecorationLine} ${look.textDecorationStyle}`, tall: Math.round(t.height), line: Math.round(line), inside: t.left >= box.left - 1 && t.right <= box.right + 1 && text.scrollWidth <= text.clientWidth + 1 }
+  })
+  check('…at rest, Seneca’s credit says whose it is: its words carry a dotted line, and the credit, longer than its line, stands whole in its column', /underline/.test(owned.mark ?? '') && /dotted/.test(owned.mark ?? '') && owned.tall > owned.line && owned.inside, JSON.stringify(owned))
   if (plain.at) { await h.mouse.move(plain.at.x, plain.at.y, { steps: 4 }); await wait(500) }
   const pointed = await tints()
   const tinted = pointed.lines.filter((one, at) => one.bg !== plain.lines[at]?.bg)
