@@ -892,17 +892,24 @@ try {
     if (!keep && !broke) { const left = await undoBack(before, undo); if (left) problems.push(`⌘Z left the note changed: ${left}`) }
     return problems
   }
-  /** ⌘Z until the note is as it was, never past it: a ⌘Z that takes away more than the step made is put back (⇧⌘Z) and said. */
+  /**
+   * ⌘Z until the note is as it was, never past it: a ⌘Z that takes away blocks, leaving fewer than the note had before
+   * the step, went past it, and is put back (⇧⌘Z) and said. A step of several changes (⌫ twice: a join, then a letter)
+   * comes back one ⌘Z each, newest first, so fewer blocks than before after the first ⌘Z is not yet past it: that was
+   * read as "no ⌘Z brings it back" for a code block joined up, which two ⌘Z put back (18 Dec).
+   */
   const blocks = (json) => (json === 'NO EDITOR' ? -1 : (JSON.parse(json).content ?? []).length)
   const undoBack = async (before, times) => {
     if (!diff(before, await snap())) return null
     await intoNote()
-    const first = diff(before, await snap())
+    let was = await snap()
+    const first = diff(before, was)
     for (let i = 0; i < times; i++) {
       await h.keyboard.press('Meta+z'); await wait(120)
       const now = await snap()
       if (!diff(before, now)) return null
-      if (blocks(now) < blocks(before)) { await h.keyboard.press('Meta+Shift+z'); await wait(150); return `no ⌘Z brings it back: one more takes away what was there before (${diff(before, await snap())}); right after the step: ${first}` }
+      if (blocks(now) < blocks(before) && blocks(now) < blocks(was)) { await h.keyboard.press('Meta+Shift+z'); await wait(150); return `no ⌘Z brings it back: one more takes away what was there before (${diff(before, await snap())}); right after the step: ${first}` }
+      was = now
     }
     return `${diff(before, await snap())}; right after the step: ${first}`
   }
@@ -1007,7 +1014,9 @@ try {
       for (let i = 0; i < 12; i++) { await h.keyboard.press('Enter'); await type(`d${i}`); await h.keyboard.press('Tab') }
       for (let i = 0; i < 12; i++) await h.keyboard.press('Shift+Tab')
       await wait(300)
-    })
+    // Each line and each Tab is a step of its own for ⌘Z, as in any editor: 36 here and the ⇧Tabs. At 16 ⌘Z the walk
+    // stopped with d0 to d4 still in the list and called the list split (18 Dec frames).
+    }, { undo: 60 })
     for (const words of ['Heading words', 'Bullet words', 'Numbered words', 'Second numbered', 'Task words', 'Quote words', 'Callout words', 'code_words', 'Toggle words', 'Inside toggle words', 'Left column words', 'Right column words', 'Plain words', 'Paragraph words']) {
       await step(`⌫ twice at the start of “${words}”`, async () => { const at = await find({ words }); await h.mouse.click(at.x + 10, at.y); await h.keyboard.press('Meta+ArrowLeft'); await h.keyboard.press('Backspace'); await h.keyboard.press('Backspace'); await wait(300) })
       await step(`Delete twice at the end of “${words}”`, async () => { const at = await find({ words }); await h.mouse.click(at.x + 10, at.y); await h.keyboard.press('Meta+ArrowRight'); await h.keyboard.press('Delete'); await h.keyboard.press('Delete'); await wait(300) })

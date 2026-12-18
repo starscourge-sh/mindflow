@@ -41,7 +41,10 @@ import { FindAndReplace } from "@tiptap/extension-find-and-replace"
 import { Table, TableKit } from "@tiptap/extension-table"
 import { Youtube } from "@tiptap/extension-youtube"
 import { YoutubeView } from "@/components/haligtree/youtube-view"
-import { Details, DetailsContent, DetailsSummary } from "@tiptap/extension-details"
+import { Details, DetailsSummary } from "@tiptap/extension-details"
+import { ToggleInside } from "@/extensions/toggle-inside"
+import { codeToLines } from "@/lib/code-to-lines"
+import { BlockEdges } from "@/extensions/block-edges"
 import { DragHandle } from "@tiptap/extension-drag-handle-react"
 import { computePosition, offset } from "@floating-ui/react"
 import { CodeBlockLowlight } from "@tiptap/extension-code-block-lowlight"
@@ -1876,8 +1879,11 @@ function Surface({
         // Esc in a diagram's words steps out below it, so the drawing shows
         // again (a new empty line when it is the last block of the note).
         addKeyboardShortcuts() {
+          const own = this.parent?.()
           return {
-            ...this.parent?.(),
+            ...own,
+            // ⌫ at the start of code with words in it: plain lines (lib/code-to-lines.ts), never code mashed into the words above.
+            Backspace: (props) => codeToLines(props.editor.state, props.editor.view.dispatch) || !!own?.Backspace?.(props),
             Escape: ({ editor }) => {
               const { $head } = editor.state.selection
               if ($head.parent.type.name !== this.name || $head.parent.attrs.language !== "mermaid") return false
@@ -1909,24 +1915,8 @@ function Surface({
       // `text*` would silently drop an emoji or an inline formula when a
       // heading is folded into the summary.
       DetailsSummary.extend({ content: "inline*" }),
-      // The folded heading's rank lives HERE, and nowhere else it could: the
-      // details extension's toggle button rewrites the details' attributes as
-      // `{ open }` alone, and `clearNodes` - which every `setNode` runs - resets
-      // the attributes of any TEXTBLOCK around the cursor, which the summary is.
-      // `detailsContent` is `block+`, so neither touches it.
-      DetailsContent.extend({
-        addAttributes() {
-          return {
-            ...this.parent?.(),
-            level: {
-              default: null,
-              parseHTML: (element) =>
-                Number(element.getAttribute("data-level")) || null,
-              renderHTML: ({ level }) => (level ? { "data-level": level } : {}),
-            },
-          }
-        },
-      }),
+      // Its inside, shown while it is open by one rule, and holding a folded heading's rank.
+      ToggleInside,
       CharacterCount,
       // The prompt used to be a `content:` string in a vendored stylesheet,
       // where it could not be changed from code or translated.
@@ -1964,6 +1954,9 @@ function Surface({
       // A page's note: never a line, nor a box that asks for none (quick capture, a sticky).
       ...((lineNumbers ?? (shape === "document" && handles)) ? [LineNumbers] : []),
       UndoExact,
+      // ⌫ at the start of a toggle's first line joins it to the toggle's line; ⌫ and Delete at an edge nothing else
+      // took (a column's, a cell's) are never left to the browser.
+      BlockEdges,
       SelectedNodes,
       BlockControls,
       ...(shape === "line" ? [] : [BlockGestures, PickedBlocks]),
