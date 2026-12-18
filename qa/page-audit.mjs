@@ -127,6 +127,19 @@ export function audit() {
     if ([...wordy.keys()].some((other) => other !== one && one.contains(other))) continue
     seen('too many words', `${words} words of running text in one box, “${named(one)}”`)
   }
+  // No icon: a menu line whose words no rule knows (menu-icon.tsx marks its blank), or a line with nothing drawn before
+  // its words where most lines of its menu have a drawing (the owner, 18 Dec: "im getting tired of pointing this out").
+  const ROW = '[role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"]'
+  for (const blank of document.querySelectorAll('[data-menu-icon="missing"]')) {
+    const row = blank.closest(ROW) ?? blank.parentElement
+    if (row && shown(row)) seen('no icon', `“${name(row)}” has no icon`)
+  }
+  for (const menu of document.querySelectorAll('[role="menu"], [role="listbox"]')) {
+    const rows = [...menu.querySelectorAll(ROW)].filter((one) => one.closest('[role="menu"], [role="listbox"]') === menu && shown(one))
+    const drawn = (one) => !!one.querySelector('svg, img, canvas, [data-swatch], [data-menu-icon]:not([data-menu-icon="missing"])')
+    if (rows.length < 3 || rows.filter(drawn).length < rows.length / 2) continue
+    for (const one of rows) if (!drawn(one) && !one.querySelector('[data-menu-icon="missing"]')) seen('no icon', `“${name(one)}” has no icon, beside lines that do`)
+  }
   // No hand: something clickable with the arrow cursor.
   for (const one of controls.slice(0, 400)) {
     if (one.matches('input, textarea, [disabled], [aria-disabled="true"]')) continue
