@@ -22,7 +22,7 @@ const CONNECT_DRAWS = 8
  */
 export type InsightAsk = { day: string; turn: number; level: Level; rested: string[] }
 /** A passage with what a post shows of it: its kind, its words as stored, who said it, when last opened, its weight, and whether an importer brought it. */
-export type Kept = Passage & { kind: string; body: string | null; who: string | null; visited: string | null; weight: number; archive: boolean; decision?: boolean; private?: boolean }
+export type Kept = Passage & { kind: string; body: string | null; who: string | null; visited: string | null; weight: number; archive: boolean; decision?: boolean; private?: boolean; /** A note kept in Writing (the Feed's "Pages"), not one in the Inbox. */ page?: boolean }
 
 const textOf = (body: string | null): string => {
   try { return plain(JSON.parse(body ?? '')) } catch { return cardWords(body ?? '') }
@@ -92,7 +92,7 @@ export function bookInsights(db: DatabaseSync) {
     try { return ((db.prepare("select max(at) at from fresh_away").get() as { at: string | null } | undefined)?.at ?? '').slice(0, 10) } catch { return '' }
   }
   const pool = (withPrivate = false): Kept[] => {
-    type Row = { type: Passage['type']; id: string; kind: string; title: string; body: string | null; made: string; who: string | null; visited: string | null; weight: number | null; archive: number; edited?: string | null; fields: string | null; private?: number; origin?: string | null }
+    type Row = { type: Passage['type']; id: string; kind: string; title: string; body: string | null; made: string; who: string | null; visited: string | null; weight: number | null; archive: number; edited?: string | null; fields: string | null; private?: number; origin?: string | null; page?: number }
     const kept = withPrivate ? '' : 'and private = 0'
     const days = (db.prepare(`select 'day' as type, day as id, 'day' as kind, day as title, body, day as made, null as who, null as visited, 0 as archive, null as fields,
         (select count(*) from feed_reacts r where r.key = 'day:' || day_pages.day and r.reaction = 'like') as weight
@@ -100,17 +100,17 @@ export function bookInsights(db: DatabaseSync) {
       // A day keeps no weight of its own: each like in the Feed is a step up, as a note's heart is.
       .map((day) => ({ ...day, weight: Math.min(4, 1.5 ** (day.weight ?? 0)) }))
     const rows = [
-      ...db.prepare(`select case when tier = 'question' then 'question' when tier = 'article' then 'article' else 'nugget' end as type, id, kind, gem_name(title, body) as title, body, created_at as made,
+      ...db.prepare(`select case when tier = 'question' then 'question' else 'nugget' end as type, id, kind, gem_name(title, body) as title, body, created_at as made,
           attribution as who, last_visited_at as visited, surfacing_weight as weight, (coalesce(source, '') != '') as archive, updated_at as edited, fields, private,
           coalesce((select coalesce(c.origin_id, c.page_url) from captures c where c.id = nuggets.capture_id), capture_id, nullif(lower(trim(medium)), '')) as origin
-        from nuggets where tier in ('nugget', 'question', 'article') ${kept} and suspended = 0 and binned_at is null and superseded_by is null and archived_at is null and (tier != 'question' or closed_at is null)`).all(),
+        from nuggets where tier in ('nugget', 'question') ${kept} and suspended = 0 and binned_at is null and superseded_by is null and archived_at is null and (tier != 'question' or closed_at is null)`).all(),
       // Put away is away, however it got there (Older captures too): the Feed brings back only what is in your book, never
       // what Start fresh or the Archive holds (the owner, 1 Dec: "we put everything away for me to intentionally bring it back").
       // A capture already kept as a gem comes as the gem. A to-do, or a note made into a task, is work to do, not a
       // note: it lives on as its task in Tasks (captures say 'todo', never 'task', so the old test let every one in).
-      ...db.prepare(`select 'capture' as type, id, kind, ${LABEL} as title, body, captured_at as made, attribution as who, surfaced_at as visited, surfacing_weight as weight, (imported_at is not null) as archive, fields, private,
+      ...db.prepare(`select 'capture' as type, id, kind, ${LABEL} as title, body, captured_at as made, attribution as who, surfaced_at as visited, surfacing_weight as weight, (imported_at is not null) as archive, fields, private, (status = 'filed') as page,
           coalesce(origin_id, page_url, nullif(lower(trim(medium)), '')) as origin from captures
-        where kind not in ('task', 'todo') and not exists (select 1 from tasks t where t.origin_capture_id = captures.id) ${kept} and status != 'discarded' and archived_at is null and id not in (select capture_id from nuggets where capture_id is not null)`).all(),
+        where kind not in ('task', 'todo') and not exists (select 1 from tasks t where t.origin_capture_id = captures.id) ${kept} and status != 'discarded' and archived_at is null and status != 'promoted' and id not in (select capture_id from nuggets where capture_id is not null)`).all(),
       ...days
     ] as Row[]
     const signals = signalsOf(rows)
@@ -142,6 +142,7 @@ export function bookInsights(db: DatabaseSync) {
         type: row.type, id: row.id, kind: row.kind, title, text, body: row.body, made: row.made, who: row.who, visited: row.visited, weight: row.weight ?? 1, archive: !!row.archive, tags, signals: signals(row.id), origin: row.origin ?? null,
         ...(isDecision(row.kind, fields) ? { decision: true } : {}),
         ...(row.private ? { private: true } : {}),
+        ...(row.page ? { page: true } : {}),
         links: [...mentionsIn(row.body).keys()].map((link) => (link.includes(':') ? link.slice(link.indexOf(':') + 1) : link))
       })
     }

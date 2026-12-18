@@ -166,7 +166,7 @@ export function archivedPeople(db: DatabaseSync = database()): ArchivePerson[] {
     const named = `coalesce(trim(${field}), '') != ''`
     const notes = (away: boolean): { table: 'nuggets' | 'captures'; id: string; name: string }[] => [
       ...(db.prepare(`select 'captures' as "table", id, ${field} as name from captures where status != 'discarded' and archived_at is ${away ? 'not null' : 'null'}
-          and kind not in ('task', 'todo') and id not in (select capture_id from nuggets where capture_id is not null) and ${named}`).all() as { table: 'captures'; id: string; name: string }[]),
+          and kind not in ('task', 'todo') and status != 'promoted' and id not in (select capture_id from nuggets where capture_id is not null) and ${named}`).all() as { table: 'captures'; id: string; name: string }[]),
       ...(db.prepare(`select 'nuggets' as "table", id, ${field} as name from nuggets where tier != 'card' and binned_at is null and archived_at is ${away ? 'not null' : 'null'}
           ${away ? "and superseded_by is null and tier != 'goal'" : ''} and ${named}`).all() as { table: 'nuggets'; id: string; name: string }[])
     ]
@@ -191,7 +191,7 @@ export function archivedPeople(db: DatabaseSync = database()): ArchivePerson[] {
 export function archiveList(): ArchiveList {
   const db = database()
   const things = [
-    ...(db.prepare(`select 'nuggets' as "table", id, case when tier = 'article' then 'page' when tier = 'question' then 'question' when tier in ('card', 'deck') then 'card' else 'gem' end as type,
+    ...(db.prepare(`select 'nuggets' as "table", id, case when tier = 'question' then 'question' when tier in ('card', 'deck') then 'card' else 'gem' end as type,
         kind, ${TITLE} as title, archived_at as at, folder_id as folder, nullif(trim(deck), '') as deck, null as rest
         from nuggets where archived_at is not null and binned_at is null and superseded_by is null and tier != 'goal'`).all() as Thing[]),
     ...(db.prepare(`select 'captures' as "table", id, 'note' as type, kind, ${LABEL} as title, archived_at as at, folder_id as folder, null as deck,

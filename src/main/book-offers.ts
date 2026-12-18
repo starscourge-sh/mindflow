@@ -120,15 +120,15 @@ export function bookOffers(db: DatabaseSync, { keptFile, understand, named }: Of
     return (key) => near(own, kept.get(key)?.meaning)
   }
 
-  // A capture made into a gem or a page lives on as that: left out, or the gem was told it
+  // A note made into a gem lives on as that: left out, or the gem was told it
   // "already wrote" its own first draft, and "Open it" opened the gem itself.
   function rows(): Row[] {
     return db.prepare(
-      `select id as key, label(title, body, named) as title, words(id, body) as text, coalesce(edited_at, captured_at) as stamp, null as "group", null as list, kind, fields
+      `select id as key, label(title, body, named) as title, words(id, body) as text, coalesce(edited_at, captured_at) as stamp, group_id as "group", case when status = 'filed' then 'writing' end as list, kind, fields
          from captures where status not in ('discarded', 'promoted') and private = 0 and archived_at is null
        union all
        select tier || ':' || id, gem_name(title, body), words(id, body), coalesce(updated_at, created_at), group_id, tier, kind, fields
-         from nuggets where tier in ('nugget', 'article', 'question') and private = 0 and binned_at is null and archived_at is null`
+         from nuggets where tier in ('nugget', 'question') and private = 0 and binned_at is null and archived_at is null`
     ).all() as Row[]
   }
 

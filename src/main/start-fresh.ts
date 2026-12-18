@@ -96,6 +96,9 @@ export type Plan = { away: Line[]; gone: Line[]; stay: number; backup: string; d
 
 const line = (key: string, n: number, one: string, many: string, after: string): Line => ({ key, n, words: `${n === 1 ? one : many} ${after}` })
 
+/** A note kept in Writing (its top or a folder) and not yet put away: what Start fresh archives; the Inbox stays. */
+const KEPT = "status != 'discarded' and archived_at is null and (status = 'filed' or folder_id is not null)"
+
 /** What Start fresh would do to this book now, each kind with its real count. */
 export function freshPlan(): Plan {
   const db = database()
@@ -105,10 +108,11 @@ export function freshPlan(): Plan {
   const highlightGems = has(db, 'pdf_highlights') ? count(db, `select count(*) as n from nuggets where id in (${HIGHLIGHT_GEMS})`) : 0
   const away = [
     line('folders', count(db, "select count(*) as n from note_groups where list = 'folders' and archived_at is null"), 'folder', 'folders', 'archived where they are, with what they hold'),
-    line('pages', count(db, `select count(*) as n from nuggets where ${live} and tier = 'article'`), 'page', 'pages', 'archived'),
+    // Every note kept in Writing: those at its top here, those in a folder on their own line below.
+    line('pages', count(db, `select count(*) as n from captures where ${KEPT} and folder_id is null`), 'page', 'pages', 'archived'),
     line('gems', count(db, `select count(*) as n from nuggets where ${live} and tier in ('nugget', 'question')`), 'gem', 'gems', 'archived'),
     line('cards', count(db, `select count(*) as n from nuggets where ${live} and tier in ('card', 'deck')`), 'card', 'cards', 'archived, decks with them'),
-    line('notes', count(db, "select count(*) as n from captures where status != 'discarded' and archived_at is null and folder_id is not null"), 'note filed in a folder', 'notes filed in folders', 'archived'),
+    line('notes', count(db, `select count(*) as n from captures where ${KEPT} and folder_id is not null`), 'note filed in a folder', 'notes filed in folders', 'archived'),
     line('tasks', count(db, `select count(*) as n from tasks where status = 'open' and not ${LIGHT}`), 'open task', 'open tasks', 'moved into “From before”, in Maybe')
   ].filter((one) => one.n > 0)
   const gone = [
@@ -159,7 +163,7 @@ export async function startFresh(copy: (to: string) => Promise<void> = (to) => c
     const dropped = has(db, 'pdf_highlights') ? (db.prepare(`select id from nuggets where id in (${HIGHLIGHT_GEMS})`).all() as { id: string }[]).map((one) => one.id) : []
     for (const id of dropped) (db.prepare('delete from nuggets where id = ?').run(id), db.prepare('delete from versions where item_id = ?').run(id))
     gone += dropped.length
-    // Every page, gem, question, card and deck: archived where it is, its pin and reminder kept for when it comes back.
+    // Every gem, question, card and deck: archived where it is, its pin and reminder kept for when it comes back.
     // Earlier wordings (superseded) too, so nothing of the old book is left in sight anywhere; the pass lists
     // only the current ones.
     const things = db.prepare("select id, folder_id as folder, tier from nuggets where binned_at is null and archived_at is null and tier != 'goal'").all() as { id: string; folder: string | null; tier: string }[]
@@ -172,7 +176,8 @@ export async function startFresh(copy: (to: string) => Promise<void> = (to) => c
       away++
     }
     const putNote = archive('captures')
-    for (const one of db.prepare("select id from captures where status != 'discarded' and archived_at is null and folder_id is not null").all() as { id: string }[]) {
+    // Every note kept in Writing, at its top or in a folder; the Inbox is left as it is.
+    for (const one of db.prepare(`select id from captures where ${KEPT}`).all() as { id: string }[]) {
       record.run('capture', one.id, '{}', at)
       putNote.run(at, one.id)
       away++

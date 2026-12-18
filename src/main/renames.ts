@@ -21,7 +21,7 @@ const pending = new Map<string, Pending>()
 type Undo = { table: 'captures' | 'nuggets'; id: string; before: string; after: string }
 const undos = new Map<string, Undo[]>()
 
-/** Where a link points: a capture's id alone, or `nugget:` / `article:` and an id. */
+/** Where a link points: a note's id alone, or a gem's tier (`nugget:`, `question:`, `goal:`) and its id. */
 const partsOf = (link: string): { table: 'captures' | 'nuggets'; id: string } =>
   link.includes(':') ? { table: 'nuggets', id: link.slice(link.indexOf(':') + 1) } : { table: 'captures', id: link }
 
@@ -34,7 +34,7 @@ function nameNow(link: string): string {
   return (row?.name ?? '').trim()
 }
 
-/** The way a link names a gem, an article or a question: its tier and id. */
+/** The way a link names a gem, a question or a goal: its tier and id. */
 export const linkOf = (table: 'captures' | 'nuggets', id: string): string => {
   if (table === 'captures') return id
   const tier = (database().prepare('select tier from nuggets where id = ?').get(id) as { tier: string } | undefined)?.tier

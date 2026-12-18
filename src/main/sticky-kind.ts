@@ -10,7 +10,6 @@ const CAPTURE_KINDS: Record<string, string> = {
 export function stickyKindWord(type: string, kind?: string | null): string {
   if (type === 'capture') return CAPTURE_KINDS[kind ?? 'note'] ?? 'Note'
   if (type === 'nugget') return kind === 'quote' ? 'Quote' : 'Gem'
-  if (type === 'article') return 'Article'
   if (type === 'goal' || type === 'goals') return 'Goal'
   if (type === 'today') return 'Today'
   return 'Note'

@@ -23,6 +23,8 @@ test('a daily copy says what it held, and a note in it can be read', () => {
   const read = snapshotText(file, 'captures', 'n1')
   assert.equal(read?.title, 'The ruling')
   assert.match(read?.text ?? '', /decision stood/)
+  // A page as a copy from before every note was one kind keeps it: listed, and read, as the note it is now.
+  assert.equal(snapshotText(file, 'captures', 'p1')?.title, 'A page')
 })
 
 test('a deleted book older than 30 days is cleared, and a newer one stays', async () => {

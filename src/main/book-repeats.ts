@@ -32,7 +32,7 @@ export function bookRepeats(db: DatabaseSync) {
     return made
   }
   // For each capture asked about: every other not let go that says nearly
-  // the same, and an article already written from them, if there is one.
+  // the same, and a note in Writing already written from them (one that links to it), if there is one.
   // Never a private one, either way.
   return (ids: string[]): Record<string, Repeat> => {
     const all = db.prepare(`select id, number, ${LABEL} as title from captures where status != 'discarded' and archived_at is null and private = 0`).all() as { id: string; number: number; title: string }[]
@@ -43,8 +43,8 @@ export function bookRepeats(db: DatabaseSync) {
       const own = gramsOf(mine.id, mine.title)
       const like = all.filter((row) => row.id === id || (row.title.trim().length >= 12 && overlap(own, gramsOf(row.id, row.title)) >= 0.5))
       if (like.length < 3) continue
-      const article = db.prepare(`select id, gem_name(title, body) as title from nuggets where tier = 'article' and archived_at is null and body like ? order by created_at desc limit 1`)
-        .get(`%"id":"${id}"%`) as { id: string; title: string } | undefined
+      const article = db.prepare(`select id, ${LABEL} as title from captures where status = 'filed' and archived_at is null and id != ? and body like ? order by captured_at desc limit 1`)
+        .get(id, `%"id":"${id}"%`) as { id: string; title: string } | undefined
       out[id] = { n: like.length, ids: like.map(({ id, number, title }) => ({ id, number, title })), article: article ?? null }
     }
     return out

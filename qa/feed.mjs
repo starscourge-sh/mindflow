@@ -35,6 +35,10 @@ try {
   const kinds = await h.locator('[data-feed-post]').evaluateAll((all) => all.map((one) => one.dataset.feedKind === 'quote' ? 'quote' : one.dataset.feedPost))
   check('a mix of kinds', new Set(kinds).size >= 3, [...new Set(kinds)].join(', '))
   check('no private note', !first.some((key) => privateIds.has(key.slice(key.indexOf(':') + 1))), [...privateIds].length)
+  // "Pages too" starts off: a note kept in Writing (at its top or in a folder) waits until it is turned on, however it
+  // began, while the Inbox's notes come up as notes. Every note is one kind; the switch says which part of the book.
+  const inWriting = new Set((await h.evaluate(() => window.api.captures.list())).filter((one) => one.status === 'filed').map((one) => one.id))
+  check('“Pages too” off: no note kept in Writing comes up', inWriting.size > 0 && !first.some((key) => key.startsWith('capture:') && inWriting.has(key.slice(8))), `${inWriting.size} in Writing`)
 
   const quote = h.locator('[data-feed-kind="quote"]').filter({ has: h.locator('[data-feed-author]') }).first()
   const author = await quote.locator('[data-feed-author]').innerText().catch(() => '')

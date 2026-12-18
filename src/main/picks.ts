@@ -29,7 +29,9 @@ export function makePicks(db: DatabaseSync): void {
   // gone some other way). One in the Bin is only out of sight: search never finds it, and its picks wait for it.
   const gone = (types: string[], table: string): string =>
     `delete from picks where substr(key, 1, instr(key, ':') - 1) in (${types.map((one) => `'${one}'`).join(', ')}) and substr(key, instr(key, ':') + 1) not in (select id from ${table})`
-  for (const [types, table] of [[['capture'], 'captures'], [['nugget', 'article', 'question', 'goal'], 'nuggets'], [['task'], 'tasks'], [['event'], 'events']] as const)
+  // A page's picks, kept before every note was one kind (18 Dec), are its note's now: the same id.
+  db.exec("update picks set key = 'capture:' || substr(key, 9) where key like 'article:%'")
+  for (const [types, table] of [[['capture'], 'captures'], [['nugget', 'question', 'goal'], 'nuggets'], [['task'], 'tasks'], [['event'], 'events']] as const)
     try {
       db.exec(gone([...types], table))
     } catch {

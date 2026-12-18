@@ -25,9 +25,10 @@ export type HomeAsk = { blackout: boolean; hidePrivate: boolean; due: string[] }
 const ago = (days: number): string => dayjs().subtract(days, 'day').toISOString()
 
 export function bookHome(db: DatabaseSync) {
-  // Every note in view, as a shelf shows it: newest change first.
-  const NOTES = `select id, 'capture' as type, ${LABEL} as title, kind, private, coalesce(edited_at, captured_at) as at, captured_at as made, body, attribution as who, medium as "where", case when json_valid(fields) then nullif(cast(json_extract(fields, '$.year') as text), '') end as year, fields from captures where status != 'discarded' and archived_at is null
-    union all select id, tier, gem_name(title, body), kind, private, coalesce(updated_at, created_at), created_at, body, attribution, medium, case when json_valid(fields) then nullif(cast(json_extract(fields, '$.year') as text), '') end, fields from nuggets where archived_at is null and superseded_by is null and tier not in ('card', 'deck')`
+  // Every note in view, as a shelf shows it: newest change first. A note that went on as a gem or a question is
+  // reached through it (below), so one that left the Inbox that way ('promoted') is never a row of its own.
+  const NOTES = `select id, 'capture' as type, ${LABEL} as title, kind, private, coalesce(edited_at, captured_at) as at, captured_at as made, body, attribution as who, medium as "where", case when json_valid(fields) then nullif(cast(json_extract(fields, '$.year') as text), '') end as year, fields, status = 'filed' as filed from captures where status not in ('discarded', 'promoted') and archived_at is null
+    union all select id, tier, gem_name(title, body), kind, private, coalesce(updated_at, created_at), created_at, body, attribution, medium, case when json_valid(fields) then nullif(cast(json_extract(fields, '$.year') as text), '') end, fields, 0 from nuggets where archived_at is null and superseded_by is null and tier not in ('card', 'deck')`
   // Who said it, only for a quote: its card signs it, with where it is from and its year, as the capture page does.
   const strip = ({ type, id, title, kind, private: hidden, at, who, where, year }: Shelved): Shelved => ({ type, id, title, kind, private: hidden, at, ...(kind === 'quote' && who ? { who, where, year } : {}) })
 
@@ -49,7 +50,7 @@ export function bookHome(db: DatabaseSync) {
   }
 
   const home = ({ blackout, hidePrivate, due: dueIds }: HomeAsk) => {
-    const every = db.prepare(NOTES).all() as (Shelved & { made: string; body: string | null; fields: string | null })[]
+    const every = db.prepare(NOTES).all() as (Shelved & { made: string; body: string | null; fields: string | null; filed: number })[]
     // A note saved as a gem shows once, as the gem: out of every list here, and opened, it stands for its gem.
     const ids = new Set(every.map((row) => row.id))
     const gemOf = new Map((db.prepare("select capture_id, id from nuggets where capture_id is not null and tier not in ('card', 'deck')").all() as { capture_id: string; id: string }[])
@@ -80,7 +81,8 @@ export function bookHome(db: DatabaseSync) {
     // Unseen means old too: made over three weeks ago and not opened for as long, so nothing new reads "not seen in a while".
     const unseen = blackout ? [] : (db.prepare("select id from nuggets where tier not in ('question', 'goal', 'card', 'deck') and suspended = 0 and archived_at is null and superseded_by is null and private = 0 and created_at < ? and coalesce(last_visited_at, '') < ? and id not in (select id from note_opens where at >= ?) order by coalesce(last_visited_at, '') limit 8").all(ago(21), ago(21), ago(21)) as { id: string }[])
       .flatMap(({ id }) => { const row = byId.get(id); return row && !due.some((one) => one.id === id) ? [strip(row)] : [] })
-    const article = all.filter((row) => row.type === 'article' && offered(row)).sort((a, b) => b.made.localeCompare(a.made))[0]
+    // The newest note kept in Writing.
+    const article = all.filter((row) => row.filed && offered(row)).sort((a, b) => b.made.localeCompare(a.made))[0]
 
     // Questions still held, each with its newest clue.
     const questions = (db.prepare(`select n.id, (select body from glosses where item_id = n.id order by created_at desc limit 1) as clue,
