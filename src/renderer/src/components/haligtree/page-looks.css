@@ -77,12 +77,13 @@ html[data-motion='off'] .mf-margin-cue { transition: none; }
    grip). The page does not move: the note stands outside the words' box, past the + and the grip and any line numbers
    (all inside the box's left padding, 4.75rem and the numbers' extra room), level with its line's first line, its
    words set towards the line with one short rule at its edge: the tie, a pencil's bracket beside the line. The room
-   it needs either side of the column: its 9rem, 0.75rem from the box; Narrow's column is 36em plus 9.5rem of
+   it needs either side of the column: its 9rem, 0.75rem from the box, or with line numbers 8px clear of the grip
+   standing past them (`--mf-lines-grip`, line-numbers.ts); Narrow's column is 36em plus 9.5rem of
    padding, Wide's 52em. With the “Margin” look on, the look's own column (below) is used instead. */
 @container note (min-width: 66rem) {
   html[data-width='page'] .note-pane:not([data-look-margin]) .mf-margin-note {
     top: 0.2rem;
-    left: calc(-1 * (4.75rem + var(--mf-lines-extra, 0px) + 0.75rem + 9rem));
+    left: calc(-1 * (max(4.75rem + var(--mf-lines-extra, 0px), var(--mf-lines-grip, 0px) - 0.25rem) + 0.75rem + 9rem));
     width: 9rem;
     padding-right: 0.6rem;
     text-align: right;
@@ -97,7 +98,7 @@ html[data-motion='off'] .mf-margin-cue { transition: none; }
 @container note (min-width: 82rem) {
   html[data-width='wide'] .note-pane:not([data-look-margin]) .mf-margin-note {
     top: 0.2rem;
-    left: calc(-1 * (4.75rem + var(--mf-lines-extra, 0px) + 0.75rem + 9rem));
+    left: calc(-1 * (max(4.75rem + var(--mf-lines-extra, 0px), var(--mf-lines-grip, 0px) - 0.25rem) + 0.75rem + 9rem));
     width: 9rem;
     padding-right: 0.6rem;
     text-align: right;
