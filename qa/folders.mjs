@@ -1155,6 +1155,9 @@ try {
   await wait(400)
   const menuText = (await h.locator('[role="menu"]').last().innerText().catch(() => '')) ?? ''
   check('the List\'s right-click holds New page, New folder, Sort and "Writing as"', ['New page', 'New folder', 'Sort', 'Search in Writing'].every((word) => menuText.includes(word)) && (await h.locator('[data-menu-pair="Writing as"] [data-pair-pick="Tree"]').count()) === 1, menuText.replace(/\s+/g, ' ').slice(0, 160) + ` under: ${underClick}`)
+  // Only this list's and the sidebar's own: the app's own (a new book, its name, the sandbox, the keys, Settings) live elsewhere
+  // (the owner, 18 Dec: "the space menu does not need" them).
+  check('the List\'s right-click has no “New book…”, “Rename the book…”, “Open the sandbox…”, “Keyboard shortcuts” or “Settings”', !['New book', 'Rename the book', 'Open the sandbox', 'Keyboard shortcuts', 'Settings'].some((word) => menuText.includes(word)), menuText.replace(/\s+/g, ' ').slice(0, 300))
   await shot('sidebar-writing-list')
   await h.locator('[data-menu-pair="Writing as"] [data-pair-pick="Tree"]').click().catch(() => {}); await wait(800)
   if (await h.locator('[data-slot="context-menu-content"]').count()) { await h.keyboard.press('Escape'); await wait(300) }

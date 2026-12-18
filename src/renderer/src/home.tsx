@@ -2624,12 +2624,10 @@ export function Home(): React.JSX.Element {
   const spaceMenu = (): RowItem[] => [
     { label: 'New page', run: () => addPage() },
     { label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(null) },
-    !SANDBOX && { label: 'New book…', run: () => askNewBook() },
     'separator',
     ...(!SANDBOX && openBook ? [
       { heading: colourHeading(openBook) },
       { swatches: colourSwatches(openBook), name: 'Its colour' },
-      { label: 'Rename the book…', run: () => setView({ id: 'settings', focus: `book-rename:${openBook.id}`, nonce: Date.now() }) },
       'separator' as const
     ] : []),
     { label: 'Customize the sidebar…', run: () => setCustomizing(true) },
@@ -2652,12 +2650,10 @@ export function Home(): React.JSX.Element {
     { label: 'Safe mode', keys: '⌥⌘S', trail: ticked(!!settings?.safeMode), run: () => safeMode() },
     { label: 'Blur private notes', trail: ticked(settings?.blur !== false), run: () => blurring() },
     !settings?.safeMode && stickiesOut > 0 && { label: 'Tidy stickies', run: () => window.api.tidyStickies() },
-    'separator',
-    { label: 'Keyboard shortcuts', keys: '?', run: () => window.dispatchEvent(new CustomEvent('haligtree:shortcuts')) },
-    'separator',
-    ...(SANDBOX ? [{ label: 'Back to my notes', run: () => void leaveSandbox() }, { label: 'Reset the sandbox', run: () => void resetSandbox() }] : [{ label: 'Open the sandbox…', run: () => void enterSandbox() }]),
-    'separator',
-    { label: 'Settings', keys: '⌘,', run: () => setView({ id: 'settings' }) }
+    // No "New book…", "Rename the book…", "Open the sandbox…", "Keyboard shortcuts" or "Settings" here: they are the
+    // app's, not this list's, and live in the book's menu, ⌘K and the app menu (the owner, 18 Dec: "the space menu does
+    // not need" them). In the sandbox, its way out stays.
+    ...(SANDBOX ? ['separator' as const, { label: 'Back to my notes', run: () => void leaveSandbox() }, { label: 'Reset the sandbox', run: () => void resetSandbox() }] : [])
   ]
   const ribbonCol = !narrow && !quiet && (
     <RowMenu list items={spaceMenu}>
