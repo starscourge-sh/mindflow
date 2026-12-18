@@ -350,6 +350,10 @@ export function RowMenu({ items, writes, list = false, onOpenChange, children }:
           }
           // A line chosen took you on (a panel, a calendar): the words do not take the caret back from it.
           if (writes) event.preventDefault()
+          // A line chosen put the caret in words of its own as the menu went (“New board inside”: a new card under “To
+          // do”): the row does not take the keys back from them.
+          const now = document.activeElement
+          if (now instanceof HTMLElement && (now.isContentEditable || now.matches('input, textarea')) && !now.closest('[role="menu"]')) return void event.preventDefault()
           // A sheet over the page, or a popover a line opened to write in (the Calendar's new event): it keeps the keys.
           const picker = document.querySelector<HTMLElement>('[aria-modal="true"], [data-takes-keys]')
           if (!picker) return

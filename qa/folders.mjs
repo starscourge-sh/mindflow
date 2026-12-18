@@ -1535,11 +1535,11 @@ try {
       return null
     }
     for (const [id, from] of [[written, 'from Writing'], [caught, 'from the Inbox']]) {
-      const missing = await pick(id, /^(Make a gem|Keep as a gem)/)
+      const missing = await pick(id, /^(Keep it to see again|Make a gem|Keep as a gem)/)
       const gems = (await c.v('items', 'nugget')).filter((one) => one.captureId === id)
       check(`a note ${from}, kept in a folder: its menu makes it a gem, once, and it stays in the folder`, !missing && gems.length === 1 && (await status(id)) === 'filed' && (await whereIs(id)) === kind, missing ?? JSON.stringify({ gems: gems.length, status: await status(id) }))
       // Asked again, it says so and makes no second gem.
-      await pick(id, /^(Make a gem|Keep as a gem)/)
+      await pick(id, /^(Keep it to see again|Make a gem|Keep as a gem)/)
       check(`asked again, the note ${from} makes no second gem`, (await c.v('items', 'nugget')).filter((one) => one.captureId === id).length === 1)
       await h.keyboard.press('Escape'); await wait(300)
     }
