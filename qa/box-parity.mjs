@@ -19,7 +19,9 @@ const { check, done } = checks()
 const c = await sandbox({ width: 1100, height: 760 })
 const { page, h, v, send, both, electron, boxUp, boxAway, mainUp } = c
 // The box's line, light and dark, to read by eye beside each other (QA_SHOTS).
-const shot = (name) => (process.env.QA_SHOTS ? both(join(process.env.QA_SHOTS, `box-parity-${name}`), page) : undefined)
+// Of quick capture's box unless said: a picture of the main window is asked of the main window, since the box is put away
+// then and a hidden window gives no frame to take (r19, r20: “locked-main” waited 30 s on the hidden box).
+const shot = (name, target = page) => (process.env.QA_SHOTS ? both(join(process.env.QA_SHOTS, `box-parity-${name}`), target) : undefined)
 const EDITOR = '.tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain)'
 const JOINED = 'Already on your list, so this was linked to that task instead of adding it twice'
 const clear = (win) => win.evaluate(() => void (window.haligtreeCued && (window.haligtreeCued.length = 0)))
@@ -350,7 +352,7 @@ try {
     check('main window: a picture dropped on the locked note is refused: nothing put in it, kept or shown, and “This note is locked” says why',
       !!dropped?.refused && afterDrop.words === WORDS && afterDrop.pictures === 0 && !storedDrop.includes('"image"') && toldDrop.length === 1,
       JSON.stringify({ dropped, afterDrop, toldDrop }))
-    await shot('locked-main')
+    await shot('locked-main', h)
     // The same note in quick capture: its Inbox row clicked; still read only there, and ⌘K offers “Unlock this note”.
     await boxUp(); await page.waitForTimeout(500)
     await page.evaluate(() => document.activeElement?.blur?.()); await page.keyboard.press('Control+1'); await page.waitForTimeout(900)
