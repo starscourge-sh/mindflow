@@ -40,7 +40,7 @@ export function EmptyLibrary(): React.JSX.Element {
   return (
     <Empty art={<ShelfDrawing />} title="Your shelf is empty"
       action={<Button size="sm" data-reading-add className="cursor-pointer" onClick={() => (chime('open'), void addFromPicker())}><Plus className="size-3.5" />Add a book</Button>}>
-      Add a PDF or an EPUB and it stands here.
+      Add a PDF or an EPUB, or drop one on this page, and it stands here.
     </Empty>
   )
 }

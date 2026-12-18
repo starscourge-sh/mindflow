@@ -8,6 +8,7 @@ import { useHere } from '@/lib/split'
 import { menuOpen } from '@/lib/menu-keys'
 import { Empty, Tip, VirtualList, askSure, typing } from '../ui'
 import { Branches } from '../branches'
+import { DROP_LIT } from '../sortable'
 import { RowMenu } from '../row-menu'
 import { NameInPlace } from '../name-in-place'
 import { num, plural } from '../../../../../main/dates'
@@ -77,7 +78,7 @@ function Row({ on, icon: Icon, label, count, onPick, tip, ...rest }: { on: boole
   return (
     <Tip label={tip ?? ''}>
       <button type="button" aria-pressed={on} onClick={onPick} {...rest}
-        className={`flex h-7 w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 text-left text-control outline-none transition-colors duration-100 ${on ? 'bg-accent font-medium text-foreground' : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground'}`}>
+        className={`flex h-7 w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 text-left text-control outline-none transition-colors duration-100 ${on ? 'bg-accent font-medium text-foreground' : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground'} ${DROP_LIT}`}>
         {Icon ? <Icon className="size-3.5 shrink-0" /> : null}
         <span className="min-w-0 flex-1 truncate">{label}</span>
         <span className="text-key tabular-nums">{num(count)}</span>
@@ -128,7 +129,7 @@ function Filters({ books, collections, filter, onFilter }: { books: Shelved[]; c
             <Branches className="reading-collections-list ml-5 flex flex-col gap-px pt-0.5">
               {collections.map((each) => (
                 <RowMenu key={each.id} items={[{ label: 'Delete collection', danger: true, run: () => remove(each) }]}>
-                  <div><Row on={filter === `c:${each.id}`} label={each.name} count={each.count} tip="Your collection: right-click to delete it" onPick={() => (chime('tap'), onFilter(`c:${each.id}`))} data-reading-filter={`c:${each.id}`} /></div>
+                  <div><Row on={filter === `c:${each.id}`} label={each.name} count={each.count} tip="Your collection: right-click to delete it" onPick={() => (chime('tap'), onFilter(`c:${each.id}`))} data-reading-filter={`c:${each.id}`} data-finder-into={each.id} /></div>
                 </RowMenu>
               ))}
               {naming ? (
@@ -248,7 +249,7 @@ export function AllTab({ books, collections, offers, filter, onFilter, query, pi
           <div className="-ml-5" data-reading-empty-collection>
             <Empty title={`${collection.name} is empty`}
               action={<Button size="sm" className="cursor-pointer" onClick={() => (chime('tap'), onFilter('all'))}>Choose from all books</Button>}>
-              Right-click any cover and choose “Add to collection”, or add it from the book’s details.
+              Right-click any cover and choose “Add to collection”, add it from the book’s details, or drop a PDF or an EPUB on its name.
             </Empty>
           </div>
         ) : <div className="-ml-5"><Empty found title="Nothing to show">{nothing}</Empty></div>}

@@ -155,20 +155,6 @@
   .files-square-blur, .files-square-foot > span { transition: none; transform: none; }
 }
 
-/* A file carried over Files: the page behind the "Drop to add" frame softens out of focus, so the frame is the one
-   thing to aim at. A filter on the page itself, not a backdrop blur, which breaks inside the pane's faded edges. */
-[data-media-page][data-carrying] .overflow-y-auto {
-  filter: blur(3px);
-  opacity: 0.7;
-}
-
-[data-media-page] .overflow-y-auto {
-  transition: filter 160ms var(--mf-ease), opacity 160ms var(--mf-ease);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  [data-media-page] .overflow-y-auto { transition: none; }
-}
 
 /* Recent (files-shelves.tsx, RecentGrid): things set down on one line, each at its own shape and a little larger or
    smaller (--s), standing on the line's foot: a picture as a mounted print, a recording by its

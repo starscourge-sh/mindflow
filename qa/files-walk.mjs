@@ -5,7 +5,7 @@
 // full one as the Books page's, Table, and on Pictures: a right-click, ⌘A and the menu on what is picked, Esc, search with nothing found.
 //   QA_DATA=<a copy of a book> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/files-walk.mjs [shots]
 import { join } from 'node:path'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
 
@@ -354,6 +354,32 @@ try {
     const nothing = await h.evaluate(() => document.querySelector('[data-media-nothing]')?.textContent.trim() ?? '')
     check('Pictures: a search that finds nothing says so', /Nothing here has “zzqqxx nothing like it”/.test(nothing), nothing)
     await h.locator('input[placeholder="Find by note, name or words"]').fill('')
+  }
+
+  // ── A picture dragged in from Finder, made in the page (a DataTransfer holding the file, never the real Finder): one
+  // frame says “Drop to add to Files”; let go, it comes in with one notice, the same way Books and Writing take theirs
+  // (carry.tsx FinderDrop), and the notice's “Undo” takes it back out. ──
+  {
+    const png = readFileSync(new URL('./fixtures/notebook-page.png', import.meta.url)).toString('base64')
+    const carry = (drop) => h.evaluate(({ png, drop }) => {
+      const target = document.querySelector('[data-media-grid]')
+      if (!target) return false
+      const data = new DataTransfer()
+      data.items.add(new File([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))], 'notebook-page.png', { type: 'image/png' }))
+      const box = target.getBoundingClientRect()
+      const at = { clientX: box.left + box.width / 2, clientY: box.top + 40, bubbles: true, cancelable: true, dataTransfer: data }
+      for (const kind of drop ? ['dragenter', 'dragover', 'drop'] : ['dragenter', 'dragover']) target.dispatchEvent(new DragEvent(kind, at))
+      return true
+    }, { png, drop })
+    await carry(false)
+    const frame = await h.evaluate(() => ({ marks: document.querySelectorAll('[data-finder-mark]').length, words: document.querySelector('[data-finder-mark]')?.textContent ?? '' }))
+    check('a picture carried over Files shows one frame, “Drop to add to Files”', frame.marks === 1 && frame.words === 'Drop to add to Files', JSON.stringify(frame))
+    await shot('drop-frame')
+    await carry(true)
+    const said = () => h.evaluate(() => [...document.querySelectorAll('[data-toast]')].map((one) => one.textContent ?? '').find((text) => text.includes('notebook-page')) ?? '')
+    check('let go, it comes into Files with one notice, and the frame is gone', await waitFor(() => said().then((text) => /Added “notebook-page” to Files\./.test(text))) && (await h.locator('[data-finder-mark]').count()) === 0, await said())
+    await h.locator('[data-toast]', { hasText: 'notebook-page' }).locator('button', { hasText: /^Undo/ }).first().click().catch(() => undefined)
+    await wait(800)
   }
 
   // ── Beside its siblings: the header line stands as tall as theirs (where its words start is page-widths' business) ──

@@ -360,6 +360,59 @@ function StandIn({ stands }: { stands: Stands }): React.JSX.Element {
 
 /** What holds that band where the thing is not a list's row (a tab, a Matrix card): everything in it but the band goes out of sight. */
 export const HELD = 'relative [&>*:not([data-own-room])]:opacity-0'
+
+/**
+ * A page that takes files carried in from Finder (Files, Books, Writing), the one way each does it. While they are over
+ * the page, one frame over it says where they go ("Drop to add to Books"), the page softened behind it (files.css). Over
+ * a place in the page that takes them too (`data-finder-into`, a collection in Books' list) that place is lit instead,
+ * as a carried row lights its place (`data-drop-hot`), and the frame goes: one mark says where they land. Over words
+ * being written (a note open beside the list) the note takes them as its own drop does, and the page shows nothing.
+ * `onDrop` is given the files and the place's `data-finder-into`, or null for the page.
+ */
+export function FinderDrop({ words, onDrop, children, ...marks }: { words: string; onDrop: (files: File[], into: string | null) => void; children: ReactNode } & Record<`data-${string}`, string>): React.JSX.Element {
+  const self = useRef<HTMLDivElement>(null)
+  const [over, setOver] = useState<'page' | 'into' | null>(null)
+  const lit = useRef<HTMLElement | null>(null)
+  const light = (next: HTMLElement | null): void => {
+    if (lit.current === next) return
+    if (lit.current) delete lit.current.dataset.dropHot
+    if (next) next.dataset.dropHot = ''
+    lit.current = next
+  }
+  const clear = (): void => (light(null), setOver(null))
+  const files = (event: React.DragEvent): boolean => event.dataTransfer.types.includes('Files')
+  const inWords = (event: React.DragEvent): boolean => !!(event.target as Element | null)?.closest?.('[contenteditable="true"]')
+  const aim = (event: React.DragEvent): void => {
+    if (!files(event) || inWords(event)) return clear()
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'copy'
+    const into = (event.target as Element | null)?.closest?.<HTMLElement>('[data-finder-into]') ?? null
+    light(into && self.current?.contains(into) ? into : null)
+    setOver(lit.current ? 'into' : 'page')
+  }
+  useEffect(() => () => light(null), [])
+  // The frame is drawn over the page's scrolling box, where the page draws what floats over it (ui.tsx SmoothScroll).
+  const box = over === 'page' ? self.current?.querySelector('[data-page-scroll]')?.parentElement ?? null : null
+  return (
+    <div ref={self} {...marks} className="contents" data-finder-drop="" data-carrying={over ?? undefined}
+      onDragEnter={aim} onDragOver={aim}
+      onDragLeave={(event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && clear()}
+      onDrop={(event) => {
+        const into = lit.current?.dataset.finderInto ?? null
+        clear()
+        if (!files(event) || inWords(event) || event.defaultPrevented) return
+        event.preventDefault()
+        event.stopPropagation()
+        onDrop([...event.dataTransfer.files], into)
+      }}>
+      {children}
+      {box && createPortal(
+        <div data-finder-mark="" className="pointer-events-none absolute inset-2 z-20 flex animate-in items-center justify-center rounded-xl border border-[color-mix(in_srgb,var(--tt-brand-color-500)_55%,transparent)] bg-[color-mix(in_srgb,var(--tt-brand-color-500)_8%,transparent)] fade-in-0 duration-150">
+          <span className="rounded-lg bg-popover px-3 py-2 text-heading font-semibold text-foreground shadow-(--mf-panel-shadow) ring-1 ring-foreground/10">{words}</span>
+        </div>, box)}
+    </div>
+  )
+}
 /**
  * The room where a carried thing's own box is the room (a board's card, which the cards round it make way for): the
  * quiet band, the one line through its middle once it would land somewhere new; over its own place, the band alone.
