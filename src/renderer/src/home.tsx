@@ -1181,6 +1181,20 @@ export function Home(): React.JSX.Element {
     window.addEventListener('haligtree:close-front', onClose)
     return () => window.removeEventListener('haligtree:close-front', onClose)
   })
+  // Start fresh done: a clean slate means no tabs left on what it just put away. Every pane keeps only its pinned
+  // tabs and the one in front (Settings, where it was run); ⇧⌘T can still bring each back (the owner, 18 Dec, after
+  // Start fresh: "how come tabs stayed open").
+  useEffect(() => {
+    const onFresh = (): void => {
+      const now = splitRef.current
+      const gone = now.panes.flatMap((pane, paneAt) => pane.tabs.flatMap((tab, at) => (tab.pinned || tab.key === pane.active ? [] : [{ tab, pane: pane.key, at, paneAt }])))
+      if (!gone.length) return
+      closed.current = [...closed.current, ...gone].slice(-20)
+      setSplit(now.panes.reduce((split, pane) => keepTabs(split, pane.key, (tab) => !!tab.pinned || tab.key === pane.active, pane.active), now))
+    }
+    window.addEventListener('haligtree:fresh-tabs', onFresh)
+    return () => window.removeEventListener('haligtree:fresh-tabs', onFresh)
+  })
   /** A list's rows on show in this pane, beside the note it has open (never the sidebar's). */
   const listBeside = (key: string): boolean => {
     const pane = document.querySelector(`[data-pane="${CSS.escape(key)}"]`) ?? document
