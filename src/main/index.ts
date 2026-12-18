@@ -77,6 +77,7 @@ import { fitSmall, isSmall, registerSmallWindows } from './small-window'
 import { registerGroups } from './groups'
 import { registerSections } from './sections'
 import { registerFolders } from './folders'
+import { oneNoteAtStart } from './one-note-start'
 import { registerProjects } from './projects'
 import { registerStartFresh } from './start-fresh'
 import { registerArchive } from './archive'
@@ -4660,7 +4661,7 @@ async function importFolders(from: 'Apple Notes' | 'Obsidian', folders: NotesFol
         writing: got.made.length,
         pictures: got.pictures,
         notes: [
-          filedSaid(groups, got.made.length),
+          filedSaid(groups, got.made.length, 0),
           got.stopped ? 'Stopped before the end: bring the same folders in again to carry on. Notes already here are skipped.' : '',
           got.already ? `${plural(got.already, 'was', 'were')} already here, from an earlier import, and ${got.already === 1 ? 'was' : 'were'} left as ${got.already === 1 ? 'it was' : 'they were'}.` : '',
           got.locked ? `${num(got.locked)} locked ${got.locked === 1 ? 'note was' : 'notes were'} left in Notes: unlock ${got.locked === 1 ? 'it' : 'them'} there to bring ${got.locked === 1 ? 'it' : 'them'} in.` : '',
@@ -4964,11 +4965,11 @@ async function bringVault(root: string, quiet: boolean, pick?: { folders: string
   // goes into the same folder. Inbox notes filed there leave the Inbox, as filing one by hand does.
   // A loose picture brought in as a note of its own is filed under its stored name ("pictures/<hash>/…"): at the top.
   const dirOf = (path: string): string => (path.includes('/') && /\.md$/i.test(path) ? path.slice(0, path.lastIndexOf('/')) : '')
-  const page = (one: Imported): boolean => /^(article|nugget):/.test(one.link)
+  const page = (one: Imported): boolean => /^nugget:/.test(one.link)
   const filing = !quiet || !!pick
   const filed = !filing ? [] : fileIntoGroups([...new Set(made.map((one) => dirOf(one.path)))].map((dir) => ({
     path: dir ? dir.split('/').map(withoutNotionId) : [],
-    ids: made.filter((one) => dirOf(one.path) === dir && page(one)).map((one) => one.link.replace(/^(article|nugget):/, '')),
+    ids: made.filter((one) => dirOf(one.path) === dir && page(one)).map((one) => one.link.replace(/^nugget:/, '')),
     captures: made.filter((one) => dirOf(one.path) === dir && !page(one)).map((one) => one.link)
   })), groups, kindOfVault(root, made))
   const inbox = filing ? 0 : made.filter((one) => !page(one)).length
@@ -5923,6 +5924,8 @@ app.whenReady().then(() => {
   registerInsights(aiStudyOn)
   registerDefine()
   registerMacCalendar()
+  // Writing's pages become notes, once a book (one-note.ts): every table and column is there, and no window has asked for a note yet.
+  oneNoteAtStart()
   // Last, once every table is there: what other books sent this one is taken in.
   registerBooks(backupBase, () => updateTray())
   void tellRestored()
@@ -7007,7 +7010,7 @@ app.whenReady().then(() => {
         changed()
         for (const win of BrowserWindow.getAllWindows()) win.webContents.send('imports:ready')
       }
-      const [type, id] = made.link.startsWith('article:') ? ['article', made.link.slice(8)] : made.link.startsWith('nugget:') ? ['nugget', made.link.slice(7)] : ['capture', made.link]
+      const [type, id] = made.link.startsWith('nugget:') ? ['nugget', made.link.slice(7)] : ['capture', made.link]
       sendHome(type, id)
     } catch (error) {
       inHome('haligtree:toast', { text: `${name} could not be opened: ${error instanceof Error ? error.message : String(error)}`, tone: 'error' })

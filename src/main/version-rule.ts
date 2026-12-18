@@ -1,3 +1,5 @@
+import type { DatabaseSync } from 'node:sqlite'
+
 /**
  * When the database keeps a version of a note: the rule its `…_versions` triggers are made with (notes.ts), on its
  * own so a test can make the same trigger (test/version-rule.test.ts). No Electron in it.
@@ -30,3 +32,26 @@ export const versionRule = (key: string): string => `
         insert into versions (item_id, body, saved_at) values (${key}, old.body, ${stamp});
         delete from versions where item_id = ${key} and id not in (select id from versions where item_id = ${key} order by id desc limit 50);
       end;`
+
+/**
+ * The version triggers on notes and day pages, as every start makes them (notes.ts), and again after the one-time
+ * move of Writing's pages into notes (one-note.ts), which drops them so its rewrite keeps no versions and loses none.
+ */
+export function versionTriggers(db: DatabaseSync): void {
+  const keep = versionRule
+  // Made again each start, so a change to when they keep one reaches files made before it.
+  for (const name of ['captures', 'nuggets']) {
+    db.exec(`drop trigger if exists ${name}_versions`)
+    db.exec(`create trigger ${name}_versions before update of body on ${name} ${keep('old.id')}`)
+  }
+  db.exec('drop trigger if exists day_pages_versions')
+  db.exec(`create trigger day_pages_versions before update of body on day_pages ${keep("'day:' || old.day")}`)
+  // A day's page emptied goes, but never without its words kept first.
+  db.exec(`create trigger if not exists day_pages_versions_gone before delete on day_pages
+    when old.body is not null and old.body not in ('null', '""')
+    begin insert into versions (item_id, body, saved_at) values ('day:' || old.day, old.body, ${stamp}); end;`)
+  // A note deleted for good takes its versions with it; and any left behind
+  // by notes deleted before this was here go now.
+  for (const name of ['captures', 'nuggets'])
+    db.exec(`create trigger if not exists ${name}_versions_gone after delete on ${name} begin delete from versions where item_id = old.id; end;`)
+}
