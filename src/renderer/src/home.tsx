@@ -4016,13 +4016,13 @@ export function Home(): React.JSX.Element {
             {/* Its keys said on pointing: a lone "C" boxed beside "New" read as a stray mark, as Journal's "T" did (the user, 23 Nov). */}
             <Tip label={!newPage && !inFolderRef.current
               ? <span className="flex items-center gap-1.5">New capture, in quick capture <Pressed keys="⌘N" /> or <Pressed keys="C" /></span>
-              : keyed(inFolderRef.current ? (inFolderRef.current.tier === 'folder' ? 'A new page in this folder' : 'A new note in this group') : 'A blank page', '⌘N')}>
+              : keyed(inFolderRef.current ? (inFolderRef.current.tier === 'folder' ? 'A new note in this folder' : 'A new note in this group') : 'A blank note', '⌘N')}>
               <button type="button" data-new={inFolderRef.current ? 'folder' : newPage ? 'page' : 'capture'} onClick={makeNew}
                 onMouseDown={(event) => event.preventDefault()}
                 className="pointer-events-auto flex cursor-pointer items-center gap-1.5 rounded-full border bg-popover py-1 pr-3 pl-2.5 text-control font-medium text-foreground shadow-(--mf-panel-shadow) transition-[background-color,scale] duration-100 hover:bg-accent active:scale-[0.97]">
                 {/* The size of "Top" over it (ui.tsx FLOAT_PILL): the owner, 2 Dec, "inconsistent sizing, I prefer the smaller". */}
                 <AliveIcon icon={QuillIcon} size={14} />
-                New
+                New note
               </button>
             </Tip>
           </motion.div>
