@@ -1372,6 +1372,20 @@ try {
       }
     }, ED)
 
+    /** How the page is laid out: its scroll, each block's top and height that changed size, the caret, who has the keys. */
+    const laidOut = () => h.evaluate((ED) => {
+      const ed = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())
+      if (!ed) return null
+      let box = ed.parentElement
+      while (box && !(box.scrollHeight > box.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement
+      const { from, to } = ed.editor.state.selection
+      const at = document.activeElement
+      return {
+        scroll: box ? Math.round(box.scrollTop) : null, height: box ? box.scrollHeight : null, sel: `${from}-${to}`,
+        keys: at === document.body ? 'body' : `${at?.tagName.toLowerCase()}${at?.className && typeof at.className === 'string' ? '.' + at.className.trim().split(/\s+/).slice(0, 2).join('.') : ''}`,
+        blocks: [...ed.children].map((el, i) => { const r = el.getBoundingClientRect(); return `${i}:${el.tagName.toLowerCase()}${el.classList.contains('ProseMirror-widget') ? '(w)' : ''} ${Math.round(r.top)}+${Math.round(r.height)}` }).join(' '),
+      }
+    }, ED)
     /** The pointer put out of the way, right of the words, low on the page, as a hand rests off what it reads. */
     const park = async () => {
       const at = await h.evaluate((ED) => {
@@ -1849,14 +1863,19 @@ try {
         if (!at) continue
         await park()
         const before = await survey()
+        const laidBefore = await laidOut()
         const p = []
         await h.mouse.click(at.marginX, at.y); await wait(300)
         const open = await survey()
+        const laidOpen = await laidOut()
         p.push(...(await judge(before, open, { lines: true })).filter((one) => one.startsWith('(a)') || one.startsWith('(b)')).map((one) => `with the click in: ${one}`))
         await h.keyboard.press('Escape'); await wait(300); await park()
         const after = await survey()
         p.push(...still(before, after, 'after the click and Esc'))
         p.push(...(await judge(before, after, { errorsAt })))
+        // Moved: what the page did, so the log names the cause, not only the things that moved (crowd, 18 Dec: 92px
+        // and a line 28px taller beside “gives him Milton”, with nothing in the log to say which).
+        if (p.length) console.log(`NOTE  crowd: ${N.title} · margin click beside “${line.words}”: before ${JSON.stringify(laidBefore)} || open ${JSON.stringify(laidOpen)} || after Esc ${JSON.stringify(await laidOut())}`)
         report(N, `click in the margin beside “${line.words}”, then Esc`, p, after?.json !== before?.json ? after?.json : null)
       }
 
