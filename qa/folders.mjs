@@ -1421,7 +1421,7 @@ try {
       const s = getComputedStyle(foot), f = foot.getBoundingClientRect(), r = down.getBoundingClientRect()
       const [x, y] = (s.getPropertyValue('--mf-hole-at') || '').split(' ').map(parseFloat), [w, hgt] = (s.getPropertyValue('--mf-hole-size') || '').split(' ').map(parseFloat)
       const hole = isNaN(x) ? null : { left: f.left + x, top: f.top + y, right: f.left + x + w, bottom: f.top + y + hgt }
-      return { hole, inside: !!hole && r.left >= hole.left - 1 && r.right <= hole.right + 1 && r.top >= hole.top - 1 && r.bottom <= hole.bottom + 1 }
+      return { hole, down: { left: Math.round(r.left), top: Math.round(r.top), right: Math.round(r.right), bottom: Math.round(r.bottom) }, downs: document.querySelectorAll('button[aria-label="More below"]').length, inside: !!hole && r.left >= hole.left - 1 && r.right <= hole.right + 1 && r.top >= hole.top - 1 && r.bottom <= hole.bottom + 1 }
     })
     check('the list\'s ↓ stands sharp over the pane\'s soft foot, its place left out of the blur', clear.inside === true, JSON.stringify(clear))
   }
