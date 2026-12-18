@@ -131,14 +131,8 @@ export function Cover({ one, className = '', tiny = false }: { one: Media; class
   )
 }
 
-/** Where the fanned things stand, back to front, and how far they lean, by how many there are: one stands in the middle. */
-const FANS: { x: number; r: number; y: number }[][] = [
-  [],
-  [{ x: 0, r: -2, y: 0 }],
-  [{ x: -11, r: -5, y: 4 }, { x: 11, r: 4, y: 0 }],
-  [{ x: -20, r: -8, y: 8 }, { x: 0, r: -1, y: 0 }, { x: 20, r: 7, y: 6 }],
-  [{ x: -24, r: -8, y: 10 }, { x: -8, r: -3, y: 2 }, { x: 8, r: 3, y: 4 }, { x: 24, r: 8, y: 11 }]
-]
+/** Where the things stand, back to front, by how many there are, as a share of the pile's width from its middle: level, one beside the next, each overlapping the one behind. */
+const LEVEL: number[][] = [[], [0], [-13, 13], [-22, 0, 22], [-27, -9, 9, 27]]
 /** The four newest a stack shows, back to front; Pictures keeps its newest film among them when it holds one. */
 const stackOf = (shelf: Shelf, files: Media[]): Media[] => {
   const film = shelf === 'picture' ? files.find((one) => one.kind === 'video') : undefined
@@ -183,26 +177,25 @@ export function Pile({ shelf, files, onOpen }: { shelf: (typeof SHELVES)[number]
   const top = stackOf(shelf.id, files)
   const heard = useRef(false)
   const face = shelf.id === 'document' ? 'aspect-[3/4]' : 'aspect-square'
+  // The things, level, side by side as files stand in a drawer: each larger than when they were fanned and leaning,
+  // which read as cartoonish, a picture or a page a thin sliver among them (the owner, 18 Dec: "try a version where
+  // contents a level and larger"). Drawn twice: sharp above the pocket's top edge, and again under the pocket's frosted
+  // pane, blurred, so their lower part comes through it ("i want some of it to come through the container").
+  const things = (through: boolean): React.ReactNode => top.map((one, at) => (
+    <span key={one.src} data-pile-thing={through ? undefined : ''} className={`files-pile-thing ${shelf.id === 'audio' ? 'bottom-[30%] w-[60%]' : `bottom-[24%] ${still(one) ? '' : shelf.id === 'document' ? 'w-[44%] ' : 'w-[46%] '}overflow-hidden rounded-[4px] shadow-[0_1px_2px_rgb(0_0_0/0.12),0_6px_16px_-6px_rgb(0_0_0/0.25)] ring-1 ring-foreground/10`}`}
+      style={{ '--x': `${LEVEL[top.length][at]}%`, '--r': '0deg', '--y': '0%' } as React.CSSProperties}>
+      {shelf.id === 'audio' ? <Tape one={one} size="small" /> : still(one) ? <PileStill one={one} /> : <Cover one={one} className={face} tiny={one.kind === 'video'} />}
+    </span>
+  ))
   return (
     <button type="button" data-pile={shelf.id} data-count={files.length} onClick={(event) => (chime('open'), heroOpen(event, onOpen))}
       onPointerMove={(event) => { if (!heard.current && realMove(event)) (heard.current = true), chime('fan') }}
       onPointerLeave={() => (heard.current = false)}
       className="files-pile group/pile flex w-[82%] max-w-[280px] min-w-0 cursor-pointer flex-col gap-2.5 text-left outline-none">
-      <span data-stack={shelf.id} className="files-pile-box relative block aspect-[41/36] w-full [container-type:inline-size] [--pile-w:38cqw]">
-        {top.map((one, at) => {
-          const fan = FANS[top.length][at]
-          return (
-            <span key={one.src} data-pile-thing="" className={`files-pile-thing ${shelf.id === 'audio' ? 'bottom-[38%] w-[50%]' : `bottom-[32%] ${still(one) ? '' : 'w-[38%] '}overflow-hidden rounded-[4px] shadow-[0_1px_2px_rgb(0_0_0/0.12),0_6px_16px_-6px_rgb(0_0_0/0.25)] ring-1 ring-foreground/10`}`}
-              style={{ '--x': `${fan.x}%`, '--r': `${fan.r}deg`, '--y': `${fan.y}%` } as React.CSSProperties}>
-              {shelf.id === 'audio' ? <Tape one={one} size="small" /> : still(one) ? <PileStill one={one} /> : <Cover one={one} className={face} tiny={one.kind === 'video'} />}
-            </span>
-          )
-        })}
+      <span data-stack={shelf.id} className="files-pile-box relative block aspect-[41/36] w-full [container-type:inline-size] [--pile-w:46cqw]">
+        <span className="files-pile-above absolute inset-0 block">{things(false)}</span>
+        <span aria-hidden inert data-pile-through="" className="files-pile-through absolute inset-0 block">{things(true)}</span>
         <span data-pile-pocket="" className="files-pile-front absolute inset-x-0 bottom-0 block h-[42%] overflow-hidden rounded-[8px]">
-          {/* The frost: the things' own colours, blurred and washed out under the pocket's paint. */}
-          <span aria-hidden inert className="files-pile-frost absolute inset-0 flex items-start justify-center gap-1">
-            {top.map((one) => <Cover key={one.src} one={one} className="h-full w-[30%]" />)}
-          </span>
           {['top-2 left-2', 'top-2 right-2', 'bottom-2 left-2', 'bottom-2 right-2'].map((at) => <span key={at} aria-hidden className={`files-pile-stud absolute ${at}`} />)}
         </span>
       </span>

@@ -28,7 +28,8 @@
  * pictures, never a backdrop blur), a light catching its top edge, a hairline round it and a soft shadow under it.
  */
 .files-pile-front {
-  background: color-mix(in oklab, var(--card) 95%, var(--foreground) 5%);
+  /* Frosted, not solid: what stands in the pocket comes through it, blurred (files-pile-through, under it). */
+  background: color-mix(in oklab, var(--card) 62%, transparent);
   box-shadow:
     inset 0 1px 0 color-mix(in srgb, white 45%, transparent),
     inset 0 0 0 1px color-mix(in srgb, var(--foreground) 10%, transparent),
@@ -36,24 +37,19 @@
     0 10px 24px -14px rgb(0 0 0 / 0.45);
 }
 .dark .files-pile-front {
+  background: color-mix(in oklab, var(--card) 58%, transparent);
   box-shadow:
     inset 0 1px 0 color-mix(in srgb, white 14%, transparent),
     inset 0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent),
     0 -1px 5px rgb(0 0 0 / 0.4),
     0 10px 24px -14px rgb(0 0 0 / 0.7);
 }
+/* The things sharp only above the pocket's top edge; below it they are seen only through the frost, blurred, so no
+   sharp edge ever shows as a ghost through the pane (16 Dec: "what the fuck?"). */
+.files-pile-above { clip-path: inset(-40% -40% 42% -40%); }
+.files-pile-through { clip-path: inset(58% 0 0 0 round 8px); filter: blur(5px) saturate(1.15); opacity: 0.75; }
 /* Its focus shows on the pocket itself. */
 .files-pile:focus-visible .files-pile-front { box-shadow: inset 0 0 0 2px var(--ring), 0 10px 24px -14px rgb(0 0 0 / 0.45); }
-.files-pile-frost {
-  filter: blur(14px) saturate(1.6);
-  transform: translateY(-38%) scale(1.25);
-}
-.files-pile-front::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(170deg, color-mix(in srgb, var(--card) 18%, transparent) 0%, color-mix(in srgb, var(--card) 40%, transparent) 60%, color-mix(in srgb, var(--card) 55%, transparent) 100%);
-}
 /* A small domed stud, lit from the upper left, with the shade it throws on the pane. */
 .files-pile-stud {
   z-index: 1;

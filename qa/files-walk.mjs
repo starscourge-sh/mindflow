@@ -103,15 +103,22 @@ try {
   for (const [shelf, n, said] of pileCounts) check(`the ${shelf} pile counts what the book holds (${by[shelf]})`, n === by[shelf], said)
   const hands = await noHand('[data-media-grid]')
   check('All: the hand over everything a click does something to', hands.length === 0, hands.join(' | '))
-  // Each pile's newest few stand out of a pocket you cannot see through (the owner, 16 Dec: a tape's sharp edges showed
-  // as a ghost through the glass, "what the fuck?"), its four studs on it, the kind's name on the pocket's left edge.
+  // Each pile's newest few stand level and large in a frosted pocket, their lower part coming through it blurred, never
+  // sharp (the owner, 18 Dec: "try a version where contents a level and larger, and i want some of it to come through
+  // the container ... this layout feel cartoonish"; and 16 Dec, a sharp ghost through clear glass: "what the fuck?"),
+  // its four studs on it, the kind's name on the pocket's left edge.
   const pockets = await h.$$eval('[data-pile]', (all) => all.map((pile) => {
-    const front = pile.querySelector('[data-pile-pocket]'), box = front?.getBoundingClientRect()
+    const front = pile.querySelector('[data-pile-pocket]'), box = front?.getBoundingClientRect(), stack = pile.querySelector('[data-stack]').getBoundingClientRect()
     const c = document.createElement('canvas').getContext('2d'); if (front) { c.fillStyle = getComputedStyle(front).backgroundColor; c.fillRect(0, 0, 1, 1) }
-    const tops = [...pile.querySelectorAll('[data-pile-thing]')].map((one) => Math.round(box.top - one.getBoundingClientRect().top))
-    return { kind: pile.dataset.pile, solid: c.getImageData(0, 0, 1, 1).data[3] === 255 && getComputedStyle(front).opacity === '1', studs: pile.querySelectorAll('.files-pile-stud').length, above: Math.min(...tops), name: Math.round(pile.querySelector('.files-pile-name').getBoundingClientRect().left - box.left) }
+    const alpha = c.getImageData(0, 0, 1, 1).data[3]
+    const things = [...pile.querySelectorAll('[data-pile-thing]')]
+    const through = pile.querySelector('[data-pile-through]'), seen = through ? getComputedStyle(through) : null
+    return { kind: pile.dataset.pile, frosted: alpha > 100 && alpha < 230, through: !!seen && seen.filter.includes('blur') && seen.clipPath.includes('inset'),
+      level: things.every((one) => { const m = getComputedStyle(one).transform; return m === 'none' || Math.abs(new DOMMatrix(m).b) < 0.01 }),
+      large: Math.min(...things.map((one) => one.getBoundingClientRect().width / stack.width)), studs: pile.querySelectorAll('.files-pile-stud').length,
+      above: Math.min(...things.map((one) => Math.round(box.top - one.getBoundingClientRect().top))), name: Math.round(pile.querySelector('.files-pile-name').getBoundingClientRect().left - box.left) }
   }))
-  check('every pile stands out of a solid frosted pocket with four studs, its name on the pocket\'s left edge', pockets.length > 0 && pockets.every((one) => one.solid && one.studs === 4 && one.above >= 24 && one.name >= 0 && one.name <= 6), JSON.stringify(pockets))
+  check('every pile\'s things stand level and large in a frosted pocket that shows their lower part blurred, four studs on it, its name on its left edge', pockets.length > 0 && pockets.every((one) => one.frosted && one.through && one.level && one.large >= 0.4 && one.studs === 4 && one.above >= 24 && one.name >= 0 && one.name <= 6), JSON.stringify(pockets))
   // A picture in the Pictures pocket keeps its own shape, as it has in Recent: cut to a square, a wide screenshot read as
   // a thin slice of itself once in the pocket (the owner, 18 Dec: "dont like how thin images get suddenly just because
   // its now in the slits"). Each still's box is its picture's proportions, held between a portrait print's and a postcard's.
