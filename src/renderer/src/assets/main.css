@@ -4181,16 +4181,27 @@ html:not([data-light]) {
   overscroll-behavior: none;
   background: var(--background);
   padding: 16vh max(1.5rem, calc(50% - 21rem)) 30vh;
-  animation: mf-room-in 260ms var(--mf-ease) both;
+  /* Quick and soft (the owner, 18 Dec: "quick and snappy but no abrupt"): an ease-out in, a touch faster out. */
+  animation: mf-room-in 220ms cubic-bezier(0.2, 0, 0, 1) both;
 }
 @keyframes mf-room-in { from { opacity: 0; } }
-/* Leaving, the room fades back into the page before it goes (writing-room.tsx), never a jump. */
-[data-room][data-room-leaving] { animation: mf-room-out 160ms var(--mf-ease) both; pointer-events: none; }
+/* Leaving, the room fades back into the page before it goes (writing-room.tsx), never a jump; and the words fade in on
+   the page as they land there (data-room-back), so they never blink into it. */
+[data-room][data-room-leaving] { animation: mf-room-out 150ms cubic-bezier(0.4, 0, 1, 1) both; pointer-events: none; }
 @keyframes mf-room-out { to { opacity: 0; } }
+[data-room-back] { animation: mf-room-in 150ms cubic-bezier(0.2, 0, 0, 1) both; }
+/* The room's words stand at the room's size from its first frame, and at the page's from the first frame back: the day
+   page's glide to its larger type (900 ms, below) ran under the room's fade, and the words were seen to grow going in
+   and shrink coming out, laid out again on every frame of it (the owner, 18 Dec: "why the hell do i watch the font
+   size expand and shrink during this"). The size changes while the room is still unseen: going in it fades in already
+   at its size, coming out the page's words are set before they fade in. Its sheet's edge and ruling go at once too. */
+:root:is([data-in-room], [data-room-out]) [data-day-write],
+:root:is([data-in-room], [data-room-out]) [data-day-write][data-day-write] .haligtree-editor-wrapper .tiptap.ProseMirror.haligtree-editor { transition: none; }
+:root:is([data-in-room], [data-room-out]) [data-day-write][data-day-write] .haligtree-editor-wrapper .tiptap.ProseMirror.haligtree-editor > p { transition: opacity 220ms var(--mf-ease, ease-in-out); }
 /* What the room covers, once it has faded in over it: shut and undrawn (writing-room.tsx), never a live control a Tab
    or a pointer could find under the room. */
 [data-room-shut] { visibility: hidden; }
-@media (prefers-reduced-motion: reduce) { [data-room], [data-room][data-room-leaving] { animation: none; } }
+@media (prefers-reduced-motion: reduce) { [data-room], [data-room][data-room-leaving], [data-room-back] { animation: none; } }
 /* Spoken in the room, the words still being settled read as words, a shade lighter than the ones kept. */
 [data-room] .mf-talk-faint { color: var(--foreground); opacity: 0.55; transition: opacity 200ms var(--mf-ease); }
 /* Laid over the whole window even from inside a page that would hold it:
