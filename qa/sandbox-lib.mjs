@@ -163,9 +163,15 @@ export async function sandbox({ width = 1000, height = 700, seeded = true, at, w
     }).catch(() => [])
     if (put.length) console.log(`(the sandbox's reminder was overdue since ${put.join(', ')}: put back to tomorrow at 9:00)`)
   }
+  // The window the walk drives (`h`), asked of Playwright by its page: found by its address, the first window saying
+  // view=home was taken, and a walk that had opened another one sized that one instead (r21: the main window stayed
+  // 1180 wide through every resize). Said when the window does not take the size, so a step's failure names it.
   const size = async (w, hh) => {
-    await electron.evaluate(({ BrowserWindow }, [w, hh]) => { const win = BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().includes('view=home')); win?.setBounds({ x: 40, y: 40, width: w, height: hh }); win?.show() }, [w, hh])
+    const win = await electron.browserWindow(h)
+    await win.evaluate((one, [w, hh]) => { one.setBounds({ x: 40, y: 40, width: w, height: hh }); one.show() }, [w, hh])
     await h.waitForTimeout(500)
+    const now = await win.evaluate((one) => one.getBounds())
+    if (Math.abs(now.width - w) > 2 || Math.abs(now.height - hh) > 2) console.log(`(the window did not take ${w}×${hh}: it is ${now.width}×${now.height})`)
   }
   await size(width, height)
   const send = (type, id, heading) => electron.evaluate(({ BrowserWindow }, [type, id, heading]) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('view=home'))?.webContents.send('home:open', type, id, heading), [type, id, heading])
