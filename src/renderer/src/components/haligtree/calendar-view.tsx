@@ -508,8 +508,8 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   const study = useStudy(dayKey(span[0]), dayKey(span[1].subtract(1, 'minute')), layers.study)
   // Goals on their due days: a mark each, never a bar.
   const goalItems = useLive(() => haligtree.items('goal'), [] as Item[], [], ['item'], 'cal-goals')
-  const fresh = useLive(() => call<string>('fresh:since'), '', [], ['item'], 'cal-fresh')
-  const goalsOn = useMemo(() => goalDays(goalItems, fresh), [goalItems, fresh])
+  const startedFresh = useLive(() => call<string>('fresh:since'), '', [], ['item'], 'cal-fresh')
+  const goalsOn = useMemo(() => goalDays(goalItems, startedFresh), [goalItems, startedFresh])
   // Drawn once every read it is made of has answered: drawn before, the calendars' list comes in above the
   // unscheduled tasks and pushes them down, and the late count and the blocks fill in a beat apart.
   const ready = !unloaded(tasks) && !unloaded(captures) && !unloaded(own) && layers.ready
