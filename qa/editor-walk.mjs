@@ -940,6 +940,9 @@ try {
   // the title; and "i couldnt even cdm+z (undo) after it". Now the note stands in the room beside the column, level
   // with its line, the page never moves, an empty one goes, and ⌘Z takes it back.
   await c.size(1830, 1175); await wait(600)
+  // A block's note: its own (a note kept from before, or code), else the first note tied to its words (since 18 Dec a
+  // note is tied to the words it is written beside, lib/margin-words.ts).
+  await h.evaluate(() => { window.__noteOn = (node) => { if (node.attrs?.margin) return node.attrs.margin; let m = null; node.descendants((n) => { if (m == null) for (const k of n.marks) if (k.type.name === 'marginNote') { m = k.attrs.margin; break } }); return m } })
   // A long note runs on down past its line: beside the next lines, where its words stand, the room offers no
   // "Click to write a note" over them (the owner, 16 Dec, Seneca's note under the cue).
   {
@@ -982,7 +985,7 @@ try {
     const cue = document.querySelector('[data-open] .mf-margin-cue:not([hidden])')
     const box = (el) => { const r = el.getBoundingClientRect(); return { left: Math.round(r.left), top: Math.round(r.top), right: Math.round(r.right), bottom: Math.round(r.bottom) } }
     const grips = [...document.querySelectorAll('[data-open] .tiptap-drag-handle, [data-open] .tiptap-drag-handle-grip')].filter((el) => el.getBoundingClientRect().width && getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).opacity !== '0').map(box)
-    return { note: !!note, card: !!note?.hasAttribute('data-open'), text: text?.offsetParent ? box(text) : null, cue: cue ? { ...box(cue), words: cue.textContent } : null, grips, look: !!document.querySelector('[data-open][data-look-margin]'), attr: document.querySelector(sel).editor.state.doc.child(1).attrs.margin ?? null }
+    return { note: !!note, card: !!note?.hasAttribute('data-open'), text: text?.offsetParent ? box(text) : null, cue: cue ? { ...box(cue), words: cue.textContent } : null, grips, look: !!document.querySelector('[data-open][data-look-margin]'), attr: window.__noteOn(document.querySelector(sel).editor.state.doc.child(1)) }
   }, sel)
   const meets = (a, b) => !!a && !!b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
   const before = await lineOf('The line with a note.')
@@ -1081,13 +1084,13 @@ try {
   await type('tabbed'); await h.keyboard.press('Tab'); await wait(400)
   const tabbed = await h.evaluate((sel) => {
     const ed = document.querySelector(sel), at = document.activeElement
-    return { inPage: at === ed, at: `${at?.tagName ?? ''}.${String(at?.className ?? '').slice(0, 40)}`, kept: ed.editor.state.doc.child(1).attrs.margin ?? null, caret: ed.editor.state.selection.$from.parent.textContent }
+    return { inPage: at === ed, at: `${at?.tagName ?? ''}.${String(at?.className ?? '').slice(0, 40)}`, kept: window.__noteOn(ed.editor.state.doc.child(1)), caret: ed.editor.state.selection.$from.parent.textContent }
   }, sel)
   check('margin: Tab in a note keeps its words and puts the caret back in its line, the keyboard still in the page', tabbed.inPage && tabbed.kept === 'tabbed' && tabbed.caret === 'The line with a note.', JSON.stringify(tabbed))
   // ↵ at the end of a noted line: the new line is bare, the note stays beside the line it was written for (the new
   // line wore a copy of the same note, 16 Dec).
   await h.keyboard.press('End'); await h.keyboard.press('Enter'); await wait(300)
-  const split = await h.evaluate((sel) => { const doc = document.querySelector(sel).editor.state.doc; return { first: doc.child(1).attrs.margin ?? null, next: doc.child(2).attrs.margin ?? null, notes: document.querySelectorAll(`${sel} [data-margin-note]`).length } }, sel)
+  const split = await h.evaluate((sel) => { const doc = document.querySelector(sel).editor.state.doc; return { first: window.__noteOn(doc.child(1)), next: window.__noteOn(doc.child(2)), notes: document.querySelectorAll(`${sel} [data-margin-note]`).length } }, sel)
   check('margin: ↵ after a noted line makes a bare line, the note kept once, beside its own line', split.first === 'tabbed' && split.next === null && split.notes === 1, JSON.stringify(split))
   await h.keyboard.press('Meta+z'); await wait(300)
   await h.keyboard.press('Meta+z'); await wait(300)
@@ -1107,7 +1110,8 @@ try {
     const inner = field?.querySelector('.tiptap.ProseMirror') ?? null
     const notes = []
     let caption = null
-    ed.editor.state.doc.descendants((node) => { if (node.attrs.margin) notes.push(node.attrs.margin); if (node.attrs.caption) caption = node.attrs.caption })
+    const ids = new Set()
+    ed.editor.state.doc.descendants((node) => { if (node.attrs.margin) notes.push(node.attrs.margin); if (node.attrs.caption) caption = node.attrs.caption; for (const m of node.marks) if (m.type.name === 'marginNote' && !ids.has(m.attrs.id)) (ids.add(m.attrs.id), notes.push(m.attrs.margin)) })
     const pill = [...document.querySelectorAll('[data-vim-status]')].find((one) => one.getBoundingClientRect().width > 0)
     return {
       inNote: !!field?.closest('[data-margin-note]'),
@@ -1195,7 +1199,7 @@ try {
   const joined = await h.evaluate((sel) => {
     const ed = document.querySelector(sel)
     const lines = []
-    ed.editor.state.doc.forEach((node) => lines.push([node.textContent, node.attrs.margin ?? null]))
+    ed.editor.state.doc.forEach((node) => lines.push([node.textContent, window.__noteOn(node)]))
     return { lines, shown: [...ed.querySelectorAll('[data-margin-note] .mf-margin-text')].filter((one) => one.offsetParent).map((one) => one.textContent) }
   }, sel)
   await shot('margin-join-2-joined')
@@ -1206,7 +1210,7 @@ try {
   // the note is never worn twice, and goes down with the line's first words, not left beside the empty line. (↵ inside
   // a noted line gave both halves the note; ↵ at its start left the note beside a blank line.)
   await h.keyboard.press('Enter'); await wait(400)
-  const pages = () => h.evaluate((sel) => { const lines = []; document.querySelector(sel).editor.state.doc.forEach((node) => lines.push([node.textContent, node.attrs.margin ?? null])); return lines }, sel)
+  const pages = () => h.evaluate((sel) => { const lines = []; document.querySelector(sel).editor.state.doc.forEach((node) => lines.push([node.textContent, window.__noteOn(node)])); return lines }, sel)
   const cut = await pages()
   // At a person's pace: ↑ is the browser's own move, read back a moment later; ⌘← pressed in the same millisecond
   // read the line from before it.
@@ -1233,7 +1237,7 @@ try {
   const listed = await h.evaluate((sel) => {
     const ed = document.querySelector(sel)
     const items = []
-    ed.editor.state.doc.child(1).forEach((item) => items.push(item.attrs.margin ?? null))
+    ed.editor.state.doc.child(1).forEach((item) => items.push(window.__noteOn(item)))
     const r = ed.querySelector('[data-margin-note] .mf-margin-text')?.getBoundingClientRect()
     return { items, list: ed.editor.state.doc.child(1).attrs.margin ?? null, note: r ? { top: Math.round(r.top), right: Math.round(r.right) } : null, tops: [...ed.querySelectorAll(':scope > ul > li')].map((one) => Math.round(one.getBoundingClientRect().top)), caret: ed.editor.state.selection.$from.parent.textContent }
   }, sel)

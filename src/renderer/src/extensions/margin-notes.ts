@@ -1,12 +1,13 @@
 import { laidAt, slideOf, slidesHeard } from "@/lib/laid-at"
 import { oneCredit } from "@/lib/one-credit"
-import { Extension, type Editor, type JSONContent } from "@tiptap/core"
+import { Extension, Mark, type Editor, type JSONContent } from "@tiptap/core"
 import type { Node as PMNode } from "@tiptap/pm/model"
 import { Plugin, PluginKey, Selection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state"
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view"
 
 import { onlyWordsChanged } from "@/lib/tiptap-utils"
 import { attributesOnly, restoring } from "@/lib/undo-exact"
+import { WORD_MARK, newNoteId, notesIn, tiedKept, tiedOnOpen, untie, wordAround } from "@/lib/margin-words"
 import { PAGE_LOOK } from "./line-numbers"
 import { vimPluginKey } from "./vim-mode"
 import { openWordsField, type WordsField } from "./words-field"
@@ -35,12 +36,20 @@ const NOTED = new Set([...MARGINABLE, ...ITEMS, "codeBlock", "details"])
 /** Blocks laid side by side (/column): a note inside them is kept but neither drawn nor offered. */
 const SIDE_BY_SIDE = new Set(["columns", "column"])
 
-/** `visit` counts the times a note was entered, so the view knows a new one from the same one still open. */
-type State = { editing: number | null; visit: number; set: DecorationSet; count: number }
+/**
+ * The note being written: a number is a block's own note (its place), a string a note tied to words (its id; lib/
+ * margin-words.ts). `pending` is the words a note being written is tied to before it has any words of its own, or
+ * while they are emptied: tied only once it says something, so asking for one and leaving it empty changes nothing.
+ * `visit` counts the times a note was entered, so the view knows a new one from the same one still open.
+ */
+type Target = number | string
+type Pending = { id: string; from: number; to: number }
+type State = { editing: Target | null; pending: Pending | null; visit: number; set: DecorationSet; count: number }
+type Meta = { to: Target | null; pending?: Pending | null }
 const key = new PluginKey<State>("marginNotes")
 
 /** The note being written in each editor: its small editor, and where its block is now. */
-const writing = new WeakMap<EditorView, { field: WordsField; block: () => number | null }>()
+const writing = new WeakMap<EditorView, { field: WordsField; which: () => Target | null }>()
 /** Each such note's widget, so its small editor goes when the widget does. */
 const fields = new WeakMap<HTMLElement, { field: WordsField; view: EditorView }>()
 /** Where the click that opened a note landed in its words: the caret starts there. */
@@ -74,15 +83,18 @@ const writable = (view: EditorView): boolean => view.editable && !view.dom.match
  * Go into the note of the block at `pos`, a new one if it has none. A note already being written elsewhere on the page
  * is kept first: it is taken away as this one opens, and its words went with it.
  */
-function enter(view: EditorView, pos: number, at: { x: number; y: number } | null = null): void {
+function enter(view: EditorView, target: Target, at: { x: number; y: number } | null = null, pending: Pending | null = null): void {
   if (!writable(view)) return
   const open = writing.get(view)
   const now = key.getState(view.state)?.editing
-  const from = open && now != null && now !== pos ? open.block() : null
+  const from = open && now != null && now !== target ? open.which() : null
   if (open && from != null) leave(view, from, open.field.text(), false, false)
   clicked = at
   if (from == null) came.set(view, { from: view.state.selection.from, to: view.state.selection.to, focused: view.hasFocus() })
-  view.dispatch(view.state.tr.setMeta(key, pos))
+  // A note tied to words is entered with its words' place, so it can be drawn while it says nothing.
+  const runs = typeof target === "string" ? notesIn(view.state.doc).get(target) : null
+  const held = pending ? { ...pending, id: String(target) } : runs?.[0] ? { id: target as string, from: runs[0].from, to: runs[0].to } : null
+  view.dispatch(view.state.tr.setMeta(key, { to: target, pending: held } satisfies Meta))
 }
 /**
  * Where the caret was, and whether the page had the keys, as a note was gone into: put back as it was on the way out.
@@ -92,9 +104,50 @@ function enter(view: EditorView, pos: number, at: { x: number; y: number } | nul
  */
 const came = new WeakMap<EditorView, { from: number; to: number; focused: boolean }>()
 
-/** Write a margin note for the block at `pos`, or go back into the one it has. */
+/**
+ * Write a margin note beside the block at `pos`, or go back into the one there. Tied to words: the words picked, when
+ * they are in one line of the block; else the first word of the row the caret is on, when it is in the block; else the
+ * block's first word. A note already on that word is gone back into. A block with a note of its own from before (a
+ * line with no words, code) goes back into that.
+ */
 export function startMarginNote(editor: Editor, pos: number): void {
-  enter(editor.view, pos)
+  const { view, state } = editor
+  const node = state.doc.nodeAt(pos)
+  if (!node) return
+  if (node.attrs.margin) return enter(view, pos)
+  const { selection } = state
+  const inside = selection.from > pos && selection.to < pos + node.nodeSize
+  const type = state.schema.marks[WORD_MARK]
+  if (inside && !selection.empty && selection.$from.sameParent(selection.$to) && selection.$from.parent.type.allowsMarkType(type) && state.doc.textBetween(selection.from, selection.to).trim())
+    return enter(view, newNoteId(), null, { id: "", from: selection.from, to: selection.to })
+  const at = inside && selection.empty ? rowStart(view, selection.from) : firstLine(node, pos).pos + 1
+  tieAt(view, pos, at)
+}
+
+/** The first place of the row of words `pos` is on, as the page draws it (a line wrapped in three is three rows). */
+function rowStart(view: EditorView, pos: number): number {
+  try {
+    const $at = view.state.doc.resolve(pos)
+    const line = view.nodeDOM($at.before()) as HTMLElement | null
+    const box = line?.getBoundingClientRect()
+    const row = view.coordsAtPos(pos)
+    const found = box ? view.posAtCoords({ left: box.left + 1, top: (row.top + row.bottom) / 2 }) : null
+    return found && found.pos >= $at.start() && found.pos <= $at.end() ? found.pos : pos
+  } catch {
+    return pos
+  }
+}
+
+/** A note on the word at `at` (that row's first), in the block at `pos`: the one already there, else a new one. */
+function tieAt(view: EditorView, pos: number, at: number): void {
+  const { state } = view
+  const node = state.doc.nodeAt(pos)
+  const type = state.schema.marks[WORD_MARK]
+  const word = node && at > pos && at < pos + node.nodeSize ? wordAround(state.doc, at, type) : null
+  if (!word) return enter(view, pos)
+  const had = state.doc.resolve(word.from + 1).marks().find((one) => one.type === type)
+  if (had?.attrs.id) return enter(view, had.attrs.id as string)
+  enter(view, newNoteId(), null, { id: "", ...word })
 }
 
 /**
@@ -135,21 +188,26 @@ const kept = (text: string): string | null => text.replace(/[ \t]+\n/g, "\n").tr
  * visit back; then the caret goes back to the block's first line. Left from Vim's normal mode inside the note, the
  * page is in normal mode too (Esc, Esc ends in normal mode, as anywhere).
  */
-function leave(view: EditorView, at: number, text: string, back: boolean, normal: boolean): void {
-  const node = view.state.doc.nodeAt(at)
-  if (!node) return
+function leave(view: EditorView, at: Target, text: string, back: boolean, normal: boolean): void {
   const value = kept(text)
-  const tr = view.state.tr.setMeta(key, null)
-  if (value !== (node.attrs.margin ?? null)) tr.setNodeAttribute(at, "margin", value)
+  const tr = view.state.tr.setMeta(key, { to: null } satisfies Meta)
+  let end: number
+  if (typeof at === "string") end = tieWords(view.state, tr, at, value) ?? view.state.selection.from
+  else {
+    const node = view.state.doc.nodeAt(at)
+    if (!node) return
+    if (value !== (node.attrs.margin ?? null)) tr.setNodeAttribute(at, "margin", value)
+    const line = firstLine(node, at)
+    end = line.node.isTextblock ? line.pos + 1 + line.node.content.size : at + node.nodeSize - 1
+  }
   const was = came.get(view)
   came.delete(view)
   if (back) {
-    // Where the caret was as the note was gone into (`came`); else the end of the block's first line of words. Only
-    // the note's own attribute changed since, so its places still hold.
-    const line = firstLine(node, at)
+    // Where the caret was as the note was gone into (`came`); else the end of the note's words, or of the block's
+    // first line. Only the note itself changed since, so its places still hold.
     const size = tr.doc.content.size
     const put = was && was.to <= size ? TextSelection.between(tr.doc.resolve(was.from), tr.doc.resolve(was.to)) : null
-    tr.setSelection(put ?? Selection.near(tr.doc.resolve(line.node.isTextblock ? line.pos + 1 + line.node.content.size : at + node.nodeSize - 1), -1))
+    tr.setSelection(put ?? Selection.near(tr.doc.resolve(Math.min(end, size)), -1))
     const vim = vimPluginKey.getState(view.state)
     if (normal && vim?.enabled && vim.mode !== "normal") tr.setMeta(vimPluginKey, { mode: "normal", visualAnchor: null, visualHead: null, pendingJ: null })
   }
@@ -162,20 +220,46 @@ function leave(view: EditorView, at: number, text: string, back: boolean, normal
  * or its page was closed under it. Nothing typed is lost to a window switched away from or a tab closed in a hurry.
  * The line is drawn again round the note as its attribute changes, so the caret is put back in the note after.
  */
-function keep(view: EditorView, at: number, text: string, field: WordsField | null): void {
+function keep(view: EditorView, at: Target, text: string, field: WordsField | null): void {
   if (view.isDestroyed) return
-  const node = view.state.doc.nodeAt(at)
   const value = kept(text)
+  if (typeof at === "string") {
+    const tr = view.state.tr
+    tieWords(view.state, tr, at, value)
+    if (!tr.docChanged) return
+    view.dispatch(tr)
+    field?.focus()
+    return
+  }
+  const node = view.state.doc.nodeAt(at)
   if (!node || value === (node.attrs.margin ?? null)) return
   view.dispatch(view.state.tr.setNodeAttribute(at, "margin", value))
   field?.focus()
 }
 
 /**
+ * A note tied to words given these words of its own (none: untied, the words left plain). Its words are where it is
+ * now, or, not tied yet, where it was asked for; their end is returned. Emptied while still being written, its place is
+ * kept as `pending`, so it stays drawn under the writer.
+ */
+function tieWords(state: EditorState, tr: Transaction, id: string, value: string | null): number | null {
+  const type = state.schema.marks[WORD_MARK]
+  const runs = notesIn(state.doc).get(id)
+  const pending = key.getState(state)?.pending
+  const range = runs?.[0] ?? (pending?.id === id ? pending : null)
+  if (!range) return null
+  if (runs && runs[0].text === (value ?? "")) return range.to
+  if (runs) untie(tr, id)
+  if (value) for (const one of runs ?? [range]) tr.addMark(one.from, one.to, type.create({ id, margin: value }))
+  else if (runs && key.getState(state)?.editing === id) tr.setMeta(key, { to: id, pending: { id, from: range.from, to: range.to } } satisfies Meta)
+  return range.to
+}
+
+/**
  * The note in the margin. At rest: its mark and its words, plain (a book can hold hundreds). Being written: the same
  * box with the small editor in it (words-field.ts), on a page with no room beside the words as its card.
  */
-function noteView(editor: Editor, view: EditorView, getPos: () => number | undefined, text: string, write: boolean, drop: number): HTMLElement {
+function noteView(editor: Editor, view: EditorView, getPos: () => number | undefined, text: string, write: boolean, drop: number, id: string | null = null): HTMLElement {
   const wrap = document.createElement("aside")
   wrap.className = "mf-margin-note"
   wrap.setAttribute("data-margin-note", "")
@@ -193,8 +277,12 @@ function noteView(editor: Editor, view: EditorView, getPos: () => number | undef
   field.setAttribute("role", "textbox")
   field.setAttribute("aria-label", "Margin note")
   wrap.append(mark, field)
-  // The block's own position: the widget stands one inside its first line, `drop` levels down.
-  const block = (): number | null => {
+  // Tied to words: known by its id, which the words carry (`lit`, `stack`).
+  if (id) wrap.dataset.id = id
+  // The note: tied to words, its id; else its block's own position, the widget standing one inside its first line,
+  // `drop` levels down.
+  const block = (): Target | null => {
+    if (id) return id
     const at = getPos()
     return at == null ? null : at - 1 - drop
   }
@@ -236,7 +324,7 @@ function noteView(editor: Editor, view: EditorView, getPos: () => number | undef
   })
   if (!opened) return wrap
   fields.set(wrap, { field: opened, view })
-  writing.set(view, { field: opened, block })
+  writing.set(view, { field: opened, which: block })
   // Its mark, pressed again, puts it away.
   mark.addEventListener("mousedown", (event) => {
     const at = block()
@@ -258,15 +346,16 @@ function overMargin(view: EditorView, pos: number): boolean {
  * line, and the cue drawn there wrote “Click to write a note” over its words (the owner, 16 Dec, the commonplace book
  * page: Seneca's note under the cue).
  */
-function covered(view: EditorView, pos: number): boolean {
+function covered(view: EditorView, pos: number, row?: number): boolean {
   const dom = view.nodeDOM(pos) as HTMLElement | null
   if (!dom?.getBoundingClientRect) return false
-  const top = dom.getBoundingClientRect().top
+  // The row asked about, else the block's first.
+  const top = row ?? dom.getBoundingClientRect().top
   const line = parseFloat(getComputedStyle(dom).lineHeight) || (parseFloat(getComputedStyle(view.dom).fontSize) || 16) * 1.5
   for (const note of view.dom.querySelectorAll<HTMLElement>("[data-margin-note]")) {
     // Its own note is no cover (a click there goes into it). A note inside it that is not its own is: a list's note
     // stands in its first item, and the cue for that item wrote over it (the owner, 17 Dec, Plato's note beside a list).
-    if (dom.contains(note) && view.state.doc.nodeAt(pos)?.attrs.margin) continue
+    if (dom.contains(note) && !note.dataset.id && view.state.doc.nodeAt(pos)?.attrs.margin) continue
     const box = note.getBoundingClientRect()
     if (box.height && box.bottom > top + 2 && box.top < top + line - 2) return true
   }
@@ -314,7 +403,11 @@ function inMargin(view: EditorView, event: MouseEvent): { pos: number; text: str
   const at = column(view)
   if (!at || event.clientX < at.left || event.clientX >= at.right) return null
   const target = lineAt(view, event.clientY)
-  return target && !overMargin(view, target.pos) && !covered(view, target.pos) ? target : null
+  // Beside the row the pointer is on: a note tied to a word on the block's first row covers that row, not the rest.
+  const style = getComputedStyle(view.dom)
+  const found = view.posAtCoords({ left: view.dom.getBoundingClientRect().left + parseFloat(style.paddingLeft) + 2, top: event.clientY })
+  const row = found ? view.coordsAtPos(found.pos).top : undefined
+  return target && !overMargin(view, target.pos) && !covered(view, target.pos, row) ? target : null
 }
 
 /** The block whose line is level with this height, whether or not it can take a note; null in a gap between blocks. */
@@ -340,6 +433,17 @@ function lineAt(view: EditorView, y: number): { pos: number; text: string | null
     if (item && item.pos > target.pos && item.pos < target.pos + list.nodeSize) target = item
   }
   return target
+}
+
+/** A click in the margin: a note on the first word of the row beside it, in the block found there. */
+function clickIn(view: EditorView, event: MouseEvent, pos: number): void {
+  const node = view.state.doc.nodeAt(pos)
+  if (node?.attrs.margin) return enter(view, pos)
+  const words = view.dom.getBoundingClientRect().left + parseFloat(getComputedStyle(view.dom).paddingLeft)
+  const found = view.posAtCoords({ left: words + 2, top: event.clientY })
+  if (!node) return
+  const at = found && found.pos > pos && found.pos < pos + node.nodeSize ? rowStart(view, found.pos) : firstLine(node, pos).pos + 1
+  tieAt(view, pos, at)
 }
 
 /**
@@ -390,7 +494,7 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
     }
     const node = at == null ? null : view.state.doc.nodeAt(at)
     const dom = at == null ? null : (view.nodeDOM(at) as HTMLElement | null)
-    if (!col || state?.editing != null || !node || node.attrs.margin || !dom?.getBoundingClientRect || (at != null && covered(view, at))) {
+    if (!col || state?.editing != null || !node || node.attrs.margin || !dom?.getBoundingClientRect) {
       cue.hidden = true
       return
     }
@@ -417,6 +521,10 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
     const looks = getComputedStyle(dom)
     const spare = Math.max(0, (parseFloat(looks.lineHeight) - parseFloat(looks.fontSize)) / 2) || 0
     const top = inside ? view.coordsAtPos(under!).top - spare : dom.getBoundingClientRect().top
+    if (at != null && covered(view, at, top + spare)) {
+      cue.hidden = true
+      return
+    }
     // Never over a note's words already in the margin: a long note runs on down beside the lines under its own, and a
     // note in the look's column is wider than its line (pic-bar's pointer walk, 18 Dec: the cue drawn on "Margin words").
     const from = top + 0.2 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)
@@ -479,7 +587,7 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
     const found = inMargin(view, event)
     if (!found) return
     event.preventDefault()
-    enter(view, found.pos)
+    clickIn(view, event, found.pos)
   }
   // The box around the words: the editor joins it after it is made, so it is taken when the cue is first placed.
   const bind = (host: HTMLElement): void => {
@@ -505,7 +613,7 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
  * place, and the one being written by that alone: so it is never made again under the writer, whatever is typed in it
  * or changes in the lines above it (made anew, its small editor went, and the caret with it).
  */
-function decorate(editor: Editor, state: EditorState, editing: number | null): { set: DecorationSet; count: number } {
+function decorate(editor: Editor, state: EditorState, editing: Target | null, pending: Pending | null): { set: DecorationSet; count: number } {
   const found: Decoration[] = []
   let count = 0
   // Every block that holds a note, wherever it is: a list's item, and a noted line since turned into a list, a quote
@@ -546,6 +654,40 @@ function decorate(editor: Editor, state: EditorState, editing: number | null): {
     )
     return !node.isTextblock
   })
+  // Notes tied to words: each drawn from its words' line, level with the row its first word is on (`stack`), and the
+  // one being written while it says nothing yet, from the words it was asked for beside.
+  const tied = [...notesIn(state.doc).values()].map((runs) => runs[0])
+  if (typeof editing === "string" && pending?.id === editing && !tied.some((one) => one.id === editing)) {
+    const $at = state.doc.resolve(Math.min(pending.from, state.doc.content.size))
+    if ($at.parent.isTextblock) tied.push({ id: editing, from: pending.from, to: pending.to, text: "", line: $at.start() })
+  }
+  const lines = new Set<number>()
+  for (const one of tied) {
+    const $line = state.doc.resolve(one.line)
+    let beside = false
+    for (let depth = $line.depth; depth >= 1; depth -= 1) beside ||= SIDE_BY_SIDE.has($line.node(depth).type.name)
+    if (beside) continue
+    const write = editing === one.id
+    count += 1
+    if (!lines.has(one.line)) {
+      lines.add(one.line)
+      found.push(Decoration.node(one.line - 1, one.line - 1 + $line.parent.nodeSize, { "data-margin-line": "" }))
+    }
+    found.push(
+      Decoration.widget(one.line, (view, getPos) => noteView(editor, view, getPos, one.text, write, 0, one.id), {
+        side: -1,
+        key: write ? `margin:writing:${one.id}` : `margin:word:${one.id}:${one.text}`,
+        stopEvent: () => true,
+        ignoreSelection: true,
+        destroy: (dom) => {
+          const held = fields.get(dom as HTMLElement)
+          if (!held) return
+          held.field.destroy()
+          if (writing.get(held.view)?.field === held.field) writing.delete(held.view)
+        },
+      }),
+    )
+  }
   return { set: DecorationSet.create(state.doc, found), count }
 }
 
@@ -663,11 +805,15 @@ function onLines(doc: PMNode, tr: Transaction): void {
 
 /**
  * The same for a page as it is read in, before its editor is made (haligtree-editor.tsx): it opens with each note on its
- * line, and a credit saved again and again in one note by joins before 18 Dec kept once (`oneCredit`). Shown so, saved so
- * once the note is next changed.
+ * line, and a credit saved again and again in one note by joins before 18 Dec kept once (`oneCredit`); then each such
+ * note tied to the first word of its line (lib/margin-words.ts `tiedOnOpen`). Shown so, saved so once the note is next
+ * changed.
  */
 export function linesNoted(read: JSONContent): JSONContent {
-  const content = read.content?.map(linesNoted)
+  return tiedOnOpen(listsNoted(read))
+}
+function listsNoted(read: JSONContent): JSONContent {
+  const content = read.content?.map(listsNoted)
   const said = typeof read.attrs?.margin === "string" ? oneCredit(read.attrs.margin) : null
   const doc = said !== null && said !== read.attrs!.margin ? { ...read, attrs: { ...read.attrs, margin: said } } : read
   const kept = content && content.some((one, at) => one !== read.content![at]) ? { ...doc, content } : doc
@@ -695,10 +841,35 @@ function lit(view: EditorView): void {
   const fromLine = host(over)
   const at = view.hasFocus() ? view.domAtPos(view.state.selection.from).node : null
   const fromCaret = host(at instanceof Element ? at : at?.parentElement)
+  // A note tied to words: lit by the pointer on it or on its words, or the caret in them; and the pointer on the note
+  // lights its words alone, not their block (the owner, 18 Dec: "tie margin notes to words").
+  const noteOver = over?.closest<HTMLElement>("[data-margin-note][data-id]")?.dataset.id ?? null
+  const wordsOver = over?.closest("[data-margin-words]")?.getAttribute("data-margin-id") ?? null
+  const $at = view.state.selection.$from
+  const caretOn = view.hasFocus() ? [...$at.marks(), ...($at.nodeAfter?.marks ?? [])].find((one) => one.type.name === WORD_MARK)?.attrs.id ?? null : null
   for (const note of notesOf(view)) {
-    const own = host(note)
-    note.toggleAttribute("data-lit", !!own && (own === fromLine || own === fromCaret))
+    const id = note.dataset.id
+    if (id) note.toggleAttribute("data-lit", id === noteOver || id === wordsOver || id === caretOn)
+    else note.toggleAttribute("data-lit", !!host(note) && (host(note) === fromLine || host(note) === fromCaret))
   }
+  glow(view, noteOver)
+}
+
+/**
+ * The words of the note under the pointer, lit (page-looks.css fades them): a rule of the page's own for those words,
+ * by their note's id, so ProseMirror's own drawing of them is never touched.
+ */
+const glows = new WeakMap<EditorView, HTMLStyleElement>()
+function glow(view: EditorView, id: string | null): void {
+  let sheet = glows.get(view)
+  if (!sheet && !id) return
+  if (!sheet) {
+    sheet = view.dom.ownerDocument.createElement("style")
+    view.dom.ownerDocument.head.append(sheet)
+    glows.set(view, sheet)
+  }
+  const rule = id ? `.tiptap.ProseMirror [data-margin-words][data-margin-id="${CSS.escape(id)}"] { background-color: var(--accent); box-shadow: 0 0 0 0.12em var(--accent); }` : ""
+  if (sheet.textContent !== rule) sheet.textContent = rule
 }
 
 const placed = new WeakMap<EditorView, HTMLElement[]>()
@@ -764,14 +935,31 @@ function stack(view: EditorView, watch?: Watch): void {
   notes.forEach((one, at) => void (short[at] && (one.style.width = `${Math.max(48, wide[at] - short[at])}px`)))
   // Mid-carry, where the carry is sending each block counts too (`slideOf`): a note goes with its block's slide, and
   // is set apart from the others where they are all going.
-  const rects = notes.map((one) => { const top = laidAt(one).top + slideOf(one, view.dom); return { top, bottom: top + one.offsetHeight } })
+  // A note tied to words stands level with the row its first word is on, however the line wraps: drawn from its line's
+  // first row, it is set down by the rows between (read on the page as it is, so a slide moves both alike).
+  const tied = notes.some((one) => one.dataset.id) ? notesIn(view.state.doc) : null
+  const pending = key.getState(view.state)?.pending
+  const lift = notes.map((one) => {
+    const id = one.dataset.id
+    const from = id ? (tied?.get(id)?.[0]?.from ?? (pending?.id === id ? pending.from : null)) : null
+    if (from == null) return 0
+    try {
+      const start = view.state.doc.resolve(from).start()
+      return from <= start ? 0 : Math.max(0, Math.round(view.coordsAtPos(from, 1).top - view.coordsAtPos(start + 1, -1).top))
+    } catch {
+      return 0
+    }
+  })
+  const rects = notes.map((one, at) => { const top = laidAt(one).top + slideOf(one, view.dom) + lift[at]; return { top, bottom: top + one.offsetHeight } })
   const written = texts.find((one, at) => one && shown[at])
   const line = (written && parseFloat(getComputedStyle(written).lineHeight)) || 20
   const push = notes.map(() => 0)
   const fold: (number | null)[] = notes.map(() => null)
   let free = -Infinity
   let over = -1
-  notes.forEach((_, at) => {
+  // In the order they stand down the page: notes tied to words on one line are drawn in no order of their own.
+  const order = notes.map((_, at) => at).sort((a, b) => rects[a].top - rects[b].top)
+  order.forEach((at) => {
     if (!shown[at]) return
     let by = Math.max(0, free - rects[at].top)
     // Each note's first line stands level with its own line's first line: the note above folds to the whole lines it
@@ -790,7 +978,8 @@ function stack(view: EditorView, watch?: Watch): void {
     if (fold[at] != null && texts[at]) (texts[at]!.style.maxHeight = `${fold[at]}px`), one.setAttribute("data-folded", "")
     if (fresh[at]) one.style.transition = "none"
     const x = short[at] - ins[at]
-    one.style.translate = x || push[at] ? `${x}px ${push[at]}px` : ""
+    const y = push[at] + lift[at]
+    one.style.translate = x || y ? `${x}px ${y}px` : ""
   })
   if (!fresh.some(Boolean)) return
   // Set where they stand before they are painted, then gliding from there on.
@@ -802,8 +991,35 @@ function stack(view: EditorView, watch?: Watch): void {
   })
 }
 
+/**
+ * A note tied to words (lib/margin-words.ts): the words it is about wear it, its own words in `margin`. Never grown by
+ * typing at its edge, and any number of notes may lie on the same words. On the copied HTML, so a note pasted
+ * elsewhere comes with its words.
+ */
+const MarginWords = Mark.create({
+  name: WORD_MARK,
+  inclusive: false,
+  excludes: "",
+  addAttributes() {
+    return {
+      id: { default: null, parseHTML: (element: HTMLElement) => element.getAttribute("data-margin-id") || newNoteId(), renderHTML: ({ id }: { id?: string | null }) => (id ? { "data-margin-id": id } : {}) },
+      margin: { default: "", parseHTML: (element: HTMLElement) => element.getAttribute("data-margin-words") ?? "", renderHTML: ({ margin }: { margin?: string | null }) => ({ "data-margin-words": margin ?? "" }) },
+    }
+  },
+  parseHTML() {
+    return [{ tag: "span[data-margin-words]" }]
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ["span", HTMLAttributes, 0]
+  },
+})
+
 export const MarginNotes = Extension.create({
   name: "marginNotes",
+
+  addExtensions() {
+    return [MarginWords]
+  },
 
   addGlobalAttributes() {
     return [
@@ -831,22 +1047,28 @@ export const MarginNotes = Extension.create({
       new Plugin<State>({
         key,
         state: {
-          init: (_, state) => ({ editing: null, visit: 0, ...decorate(editor, state, null) }),
+          init: (_, state) => ({ editing: null, pending: null, visit: 0, ...decorate(editor, state, null, null) }),
           apply(tr, old, _, state) {
-            const meta = tr.getMeta(key) as number | null | undefined
+            const meta = tr.getMeta(key) as Meta | undefined
             if (meta === undefined && !tr.docChanged) return old
             // Words typed in a line: every note only moves with the text.
             if (meta === undefined && old.editing == null && onlyWordsChanged(tr)) return { ...old, set: old.set.map(tr.mapping, tr.doc) }
-            const editing = meta !== undefined ? meta : old.editing == null ? null : tr.mapping.map(old.editing)
-            return { editing, visit: old.visit + (meta != null ? 1 : 0), ...decorate(editor, state, editing) }
+            const editing = meta !== undefined ? meta.to : typeof old.editing === "number" ? tr.mapping.map(old.editing) : old.editing
+            const was = meta !== undefined ? (meta.pending ?? null) : old.pending
+            const pending = !was || editing !== was.id ? null : meta !== undefined ? was : { ...was, from: tr.mapping.map(was.from, 1), to: tr.mapping.map(was.to, -1) }
+            // A new visit only when another note is gone into: a note emptied while written in stays the same visit.
+            const visit = old.visit + (meta?.to != null && meta.to !== old.editing ? 1 : 0)
+            return { editing, pending, visit, ...decorate(editor, state, editing, pending) }
           },
         },
         appendTransaction: (trs, before, after) => {
-          const tr = rescued(trs, before, after)
+          // Each only sets notes on blocks and words, moving no place, so all write into one change.
+          const out = rescued(trs, before, after) ?? after.tr
+          // Notes tied to words kept through what takes words or brings them in (lib/margin-words.ts); Undo and Redo
+          // put back exactly what was there.
+          if (!restoring(trs)) tiedKept(trs, before, after, out)
           // A note brought in on a list (a paste, a page laid in whole) goes on to its line. Words typed change no block.
-          if (!key.getState(after)?.count || trs.every((one) => !one.docChanged || onlyWordsChanged(one))) return tr
-          const out = tr ?? after.tr
-          onLines(out.doc, out)
+          if (key.getState(after)?.count && !trs.every((one) => !one.docChanged || onlyWordsChanged(one))) onLines(out.doc, out)
           return out.docChanged ? out : null
         },
         props: {
@@ -859,7 +1081,7 @@ export const MarginNotes = Extension.create({
               const found = inMargin(view, event)
               if (!found) return false
               event.preventDefault()
-              enter(view, found.pos)
+              clickIn(view, event, found.pos)
               return true
             },
           },
@@ -908,7 +1130,7 @@ export const MarginNotes = Extension.create({
               clicked = null
               requestAnimationFrame(() => held.field.focus(at))
             },
-            destroy: () => (view.dom.removeEventListener("mouseover", over), view.dom.removeEventListener("mouseleave", out), view.dom.removeEventListener("focusin", turned), view.dom.removeEventListener("focusout", turned), slidesHeard.delete(slid), size.disconnect(), view.dom.removeEventListener(PAGE_LOOK, looked), cancelAnimationFrame(first), cue.destroy()),
+            destroy: () => (glows.get(view)?.remove(), view.dom.removeEventListener("mouseover", over), view.dom.removeEventListener("mouseleave", out), view.dom.removeEventListener("focusin", turned), view.dom.removeEventListener("focusout", turned), slidesHeard.delete(slid), size.disconnect(), view.dom.removeEventListener(PAGE_LOOK, looked), cancelAnimationFrame(first), cue.destroy()),
           }
         },
       }),
@@ -933,7 +1155,9 @@ export const MarginNotes = Extension.create({
       ...Object.fromEntries(["Mod-ArrowLeft", "Home", "Shift-Mod-ArrowLeft", "Shift-Home"].map((key) => [key, ({ editor }: { editor: Editor }) => {
         const { state, view } = editor
         const { $head } = state.selection
-        const noted = $head.parent.attrs.margin || ($head.depth > 1 && $head.node(-1).attrs.margin)
+        let tied = false
+        $head.parent.forEach((one) => void (one.marks.some((mark) => mark.type.name === WORD_MARK) && (tied = true)))
+        const noted = tied || $head.parent.attrs.margin || ($head.depth > 1 && $head.node(-1).attrs.margin)
         if (!$head.parent.isTextblock || !noted || !view.endOfTextblock("up")) return false
         const start = $head.start()
         const keep = key.startsWith("Shift") ? state.selection.anchor : start

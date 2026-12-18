@@ -73,11 +73,15 @@ test('a margin note leaves in Markdown on the line it stands beside, and comes b
   const held = (n: number) => `${n}`
   const read = doc(line(`The quote itself${held(0)} ^abc123`), { type: 'bulletList', content: [{ type: 'listItem', content: [line(`First item${held(1)}`)] }, { type: 'listItem', content: [line('Second item')] }] })
   const back = placeMargins(read, notes, (type) => type === 'paragraph' || type === 'bulletList')
-  assert.equal(back.content![0].attrs?.margin, 'book, 2016\nfrom The Revenge of Analog')
+  // Each note comes back tied to the word written just before its place (since 18 Dec notes are tied to words).
+  const tied = (node: { content?: { text?: string; marks?: { type: string; attrs?: Record<string, unknown> }[] }[] }) =>
+    (node.content ?? []).flatMap((one) => (one.marks ?? []).filter((m) => m.type === 'marginNote').map((m) => [one.text, m.attrs?.margin]))
+  assert.deepEqual(tied(back.content![0]), [['itself', 'book, 2016\nfrom The Revenge of Analog']])
   assert.equal(text(back.content![0]), 'The quote itself ^abc123')
-  // The item's own line takes it where lines carry notes; a kind that carries none passes it up to one that does.
-  assert.equal(back.content![1].content![0].content![0].attrs?.margin, 'check [this] again')
-  const up = placeMargins(read, notes, (type) => type === 'bulletList')
-  assert.equal(up.content![1].attrs?.margin, 'check [this] again')
-  assert.equal(text(up.content![1].content![0].content![0]), 'First item')
+  assert.deepEqual(tied(back.content![1].content![0].content![0]), [['item', 'check [this] again']])
+  // A note tied to words leaves after its words, the tie taken off, and comes back on them.
+  const words = doc({ type: 'paragraph', content: [{ type: 'text', text: 'We should ' }, { type: 'text', text: 'follow', marks: [{ type: 'marginNote', attrs: { id: 'a1', margin: 'letter 84' } }] }, { type: 'text', text: ' the bees' }] })
+  const written = withMarginNotes(words)
+  assert.equal(text(written.content![0]), 'We should follow^[letter 84]<!--margin--> the bees')
+  assert.ok(!JSON.stringify(written).includes('marginNote'))
 })

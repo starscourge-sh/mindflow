@@ -14,10 +14,11 @@ const QuillIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
   ({ size = 24, color = "currentColor", strokeWidth = 2, className = "" }, ref) => {
     const [scope, animate] = useBeat(0.24);
 
-    const start = useCallback(async () => {
-      await animate(".quill", { rotate: [0, -8, 4, 0], x: [0, -1, 1, 0], y: [0, 1, 0, 0] }, { duration: 0.35, ease: "easeInOut" });
-      await animate(".quill-ink", { pathLength: [0, 1], opacity: [0, 1] }, { duration: 0.25, ease: "easeOut" });
-      animate(".quill-ink", { pathLength: 0, opacity: 0 }, { duration: 0.2, ease: "easeIn" });
+    // One dip and back while the ink draws, in one beat. It was a shake (left, right, back, with a sideways
+    // jiggle) squeezed into 84 ms, then the ink as a second and third step: it read as a glitch (the owner, 18 Dec).
+    const start = useCallback(() => {
+      animate(".quill", { rotate: [0, -7, 0], y: [0, 1, 0] }, { duration: 1, ease: "easeInOut" });
+      animate(".quill-ink", { pathLength: [0, 1, 1], opacity: [0, 1, 0] }, { duration: 1, ease: "easeOut", times: [0, 0.55, 1] });
     }, [animate]);
 
     const stop = useCallback(() => {
@@ -43,7 +44,7 @@ const QuillIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
         onHoverStart={start}
         onHoverEnd={stop}
       >
-        <motion.g className="quill" style={{ transformOrigin: "2px 22px" }}>
+        <motion.g className="quill" style={{ transformBox: "view-box", transformOrigin: "2px 22px" }}>
           <path d="M4.5 16C4.8 11 7.5 6 11.3 3.6 14.5 2.2 18 2 22 2 21 4.6 20.3 6.3 19.4 7.6L16.5 8.1 17.4 10.4C13.8 13.8 9.5 15.6 4.5 16Z" />
           <path d="M12.7 8.4Q8.5 10.8 5.6 14.6" />
           <path d="M4.5 16Q3 18.5 2 22" />

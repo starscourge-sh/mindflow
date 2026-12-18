@@ -1,7 +1,7 @@
 diff --git a/node_modules/@tiptap/extension-drag-handle/dist/index.js b/node_modules/@tiptap/extension-drag-handle/dist/index.js
 --- a/node_modules/@tiptap/extension-drag-handle/dist/index.js
 +++ b/node_modules/@tiptap/extension-drag-handle/dist/index.js
-@@ -207,6 +207,88 @@
+@@ -207,6 +207,99 @@
  	if (!posInfo) return null;
  	const { doc } = view.state;
  	const $pos = doc.resolve(posInfo.pos);
@@ -9,12 +9,23 @@ diff --git a/node_modules/@tiptap/extension-drag-handle/dist/index.js b/node_mod
 +	// is trusted only inside a line's words, and only for a block level with the pointer: over a picture, a formula, a
 +	// margin note or the gutter it is the browser's nearest caret, which can be blocks away (a table, a nested list), and
 +	// between two blocks it is a gap. There the block is found by height instead, top to bottom (blockAtHeight).
-+	const first = bestDragTargetAt(view, $pos, coords, options);
++	const first = bestDragTargetAt(view, $pos, besideWords(view, $pos.parent.isTextblock ? $pos.before() : null, coords), options);
 +	if (first && $pos.parent.isTextblock && holdsHeight(first.dom, coords)) return first;
 +	const found = blockAtHeight(view, coords);
 +	const kept = first && holdsHeight(first.dom, coords) ? first : null;
 +	if (!found) return kept;
-+	return bestDragTargetAt(view, doc.resolve(found.node.isAtom ? found.pos : found.pos + 1), coords, options) || kept;
++	return bestDragTargetAt(view, doc.resolve(found.node.isAtom ? found.pos : found.pos + 1), besideWords(view, found.pos, coords), options) || kept;
++}
++/**
++* Haligtree: the pointer as the scoring reads it. Left of the block found (in the gutter, the line numbers or the
++* margin) it is read at the block's own left edge, just inside the edge rule: that rule hands a nested item's grip to
++* its parent when the pointer is near the item's left edge, and from the gutter the pointer is always left of it, so a
++* nested bullet's grip stood by its parent, a line above. Over the block's words the rule reads the pointer as it is.
++*/
++function besideWords(view, pos, coords) {
++	const dom = pos == null ? null : view.nodeDOM(pos);
++	const r = dom && dom.getBoundingClientRect ? dom.getBoundingClientRect() : null;
++	return r && coords.x < r.left ? { x: r.left + 13, y: coords.y } : coords;
 +}
 +/** Haligtree: the element's box holds the pointer's height. */
 +function holdsHeight(dom, coords) {
@@ -90,7 +101,7 @@ diff --git a/node_modules/@tiptap/extension-drag-handle/dist/index.js b/node_mod
  	const rules = [];
  	if (options.defaultRules) rules.push(...defaultRules);
  	rules.push(...options.rules);
-@@ -241,7 +323,7 @@
+@@ -241,7 +334,7 @@
  	}).filter((candidate) => candidate !== null);
  	const nodeAfter = $pos.nodeAfter;
  	if (nodeAfter && nodeAfter.isAtom && !nodeAfter.isInline) {
