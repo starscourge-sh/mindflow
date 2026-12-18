@@ -818,11 +818,12 @@ try {
     }
   }, slashBook)
   const fresh = await v('article:new')
-  await v('item:save', fresh, { title: 'Slash PDF', body: { type: 'doc', content: [{ type: 'paragraph' }] } })
   await c.send('capture', fresh); await wait(1400)
   // Two notes are open side by side now: type in the fresh one.
   const FRESH = `[data-open="${fresh}"] .tiptap:not(.is-line):not(.is-plain)`
+  // Named as a person names a note, by its first line, and the PDF put on the line under it.
   await h.click(`${FRESH} p`)
+  await h.keyboard.type('Slash PDF'); await h.keyboard.press('Enter')
   await h.keyboard.type('/pdf'); await wait(600)
   const offered = await h.evaluate(() => [...document.querySelectorAll('.tiptap-slash-menu-title')].map((one) => one.textContent.trim()))
   check('typing /pdf in a fresh note shows the slash menu with "PDF"', offered.includes('PDF'), JSON.stringify(offered))
@@ -831,6 +832,10 @@ try {
   const slashed = await h.evaluate((sel) => ({ words: document.querySelector(`${sel} .tiptap-attachment.is-pdf .pdf-page[data-page="1"] .textLayer`)?.textContent ?? '', slash: document.querySelector(sel).textContent.includes('/pdf') }), FRESH)
   slashed.accept = await c.electron.evaluate(() => globalThis.qaAccept ?? null)
   check('"PDF" picks only PDFs and puts its pages in the note, the /pdf gone', slashed.accept === 'pdf' && /Page 1 of the probe book/.test(slashed.words) && !slashed.slash, JSON.stringify(slashed))
+  // The note keeps the name it was given, in its tab and its first line: never called by the PDF it holds.
+  await wait(800)
+  const ownName = await h.evaluate((sel) => ({ tabs: [...document.querySelectorAll('[data-tab-on]')].map((one) => one.textContent.trim()), first: document.querySelector(sel)?.firstElementChild?.textContent.trim() }), FRESH)
+  check('the note keeps its own name with a PDF in it, in its tab and first line, not the file\'s', ownName.tabs.some((one) => one.includes('Slash PDF')) && !ownName.tabs.some((one) => /slash-book/i.test(one)) && ownName.first === 'Slash PDF', JSON.stringify(ownName))
   await h.screenshot({ path: `${process.env.QA_SHOTS ?? '/tmp'}/pdf-slash.png` })
 
   // ⌘K finds the PDF by the name its file came with, never the different title written inside it ("draft7 FINAL v2"):
