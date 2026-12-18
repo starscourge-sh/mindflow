@@ -167,7 +167,7 @@ const onScreen = () => h.evaluate(() => {
 })
 
 // 1. A first-timer: the welcome, a wrong click or two, their first note.
-// Features: the welcome (Why, You, Ready, “Skip the welcome”, “Open my book”), Writing's “New page”, typing a title.
+// Features: the welcome (Why, You, Ready, “Skip the welcome”, “Open my book”), Writing's “New note”, typing a title.
 chapters.first = async () => {
   const welcome = () => h.evaluate(() => (document.querySelector('[role="dialog"][aria-modal]')?.innerText ?? '').replace(/\s+/g, ' '))
   const chapter = () => h.evaluate(() => (document.querySelector('.mf-welcome footer .sr-only')?.textContent ?? '').replace(/^Chapter \d+ of \d+: /, ''))
@@ -212,7 +212,7 @@ chapters.first = async () => {
   await step('the first note, from Writing', async () => {
     await goKeys('a')
     console.log('  Writing:', JSON.stringify(await onScreen()))
-    await h.getByRole('button', { name: 'New page' }).first().click(); await settle(1500)
+    await h.getByRole('button', { name: 'New note' }).first().click(); await settle(1500)
     console.log('  new page:', JSON.stringify(await onScreen()))
     await h.locator(NOTE).first().waitFor({ timeout: 8000 })
     await write('My first week')

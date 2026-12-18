@@ -341,7 +341,7 @@ export function folderMenu(these: Folder[], all: Folder[], onOpen: () => void, o
       alone && folder.parent ? { label: `Move to the top of ${pageOf(folder.side)}`, run: () => void folders.nest(folder.id, null).then(() => (chime('gather'), toast(`Moved “${folder.name}” to the top of ${pageOf(folder.side)}`, () => void folders.nest(folder.id, folder.parent).then(() => chime('undo'))))) } : null,
       // The folder's own “+” (addPageIn), from its menu too: a blank page made in it and opened there. The “+” shows
       // only under the pointer (the owner, 14 Dec: "so i cant create a new page from here?").
-      alone && onAdd && { label: 'New page inside', run: onAdd },
+      alone && onAdd && { label: 'New note inside', run: onAdd },
       alone && level < FOLDER_DEPTH && { label: 'New folder inside', run: () => newFolderHere(folder.id, folder.side) },
       // With all it holds, out of sight everywhere but the Archive page, where it is brought back (lib/archive.ts).
       alone ? { label: 'Archive folder', hint: 'With all it holds, only in Archive', run: () => void archiveFolders([folder.id], folder.name) }

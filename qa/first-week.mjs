@@ -36,7 +36,7 @@ const shot = async (name) => {
 try {
   await v('onboarding:set', { welcomed: new Date().toISOString(), newsSeen: true, welcoming: false, pageHints: false })
   await v('settings:set', { sounds: false, hintRate: 0, comeBack: { captures: { on: false } }, quietStart: '00:00', quietEnd: '00:00', wrapOffer: true, wrapsSeen: [] })
-  // One page made in Writing, as "New page" makes it, left untitled.
+  // One page made in Writing, as "New note" makes it, left untitled.
   await v('article:new')
   // What the book holds now, said in every check below: a new book is one page and nothing else.
   const week = await v('digest:week')
@@ -109,7 +109,7 @@ try {
   await c.go('articles')
   await wait(1200)
   const page = () => h.evaluate(() => document.querySelector('.\\@container\\/page')?.textContent ?? '')
-  check('Writing shows the page at its top level', /Untitled|New page|New note/.test(await page()), (await page()).slice(0, 200))
+  check('Writing shows the page at its top level', /Untitled|New note|New note/.test(await page()), (await page()).slice(0, 200))
   check('…no "Not in a folder" anywhere', !/Not in a folder/.test(await h.evaluate(() => document.body.textContent ?? '')))
   check('…"New folder" in its head, not the big empty page', (await h.locator('[data-folder-head] [data-folders-new-page]').count()) === 1 && (await h.locator('[data-empty]').count()) === 0)
   await shot('writing-top')

@@ -127,7 +127,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   writingGroups?: { folder: string | null }
   /** The folders drawn over the notes (folder-view.tsx): counted with them, so the count says what is shown. */
   folders?: number
-  /** Writing and its folders: “New page”, a note kept there (not in the Inbox), opened with its first line ready. */
+  /** Writing and its folders: “New note”, a note kept there (not in the Inbox), opened with its first line ready. */
   newNote?: () => void
   /** A folder's own rows in the page's ⋯, after Read through (folder-view.tsx). */
   menu?: React.ReactNode
@@ -759,7 +759,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
           <Button variant="ghost" size="default" data-new-writing="note" onClick={newNote}>
             <Plus className="size-3.5" />
             {/* Words where the line has room; beside a note (a line under 36rem) the icon, its name in the tip and to a screen reader. */}
-            <span className="@max-[36rem]/line:sr-only">New page</span>
+            <span className="@max-[36rem]/line:sr-only">New note</span>
           </Button>
         ) : undefined}
         // One toolbar in every state (qa/list-toolbar-steady.mjs): the tools always behind the one ⋯, never moved onto the line or off it.

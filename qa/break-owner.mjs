@@ -25,7 +25,7 @@
 //                 with "> " with a ⇧↵ line in it, a "/" command mid-sentence (a footnote), a margin note by ⌥⌘M, a
 //                 column made by dragging a line beside another, a picture pasted; then ⌘Z all the way back to the
 //                 empty page and ⇧⌘Z all the way forward to the whole note again.
-// Set up only through the screen: pages made with Writing's “New page”, Vim turned on by its switch in Settings, words
+// Set up only through the screen: pages made with Writing's “New note”, Vim turned on by its switch in Settings, words
 // typed and pasted with a paste event (qa/pasteboard.mjs, never the Mac's clipboard), notes opened through ⌘K. The seams
 // that stay: which owner notes to walk is read through the window's own read calls (read only, as editor-stress's
 // sweep reads the book), and a note ⌘K does not list is opened by the main window's own "open this note" message, said
@@ -260,15 +260,15 @@ async function afterLine(words) {
 }
 const slash = async (name) => { await type(`/${name}`); await wait(350); await h.keyboard.press('Enter'); await wait(350) }
 
-/** A fresh page, made with Writing's “New page”, its title typed; the keys left in its body. Returns its id. */
+/** A fresh page, made with Writing's “New note”, its title typed; the keys left in its body. Returns its id. */
 async function freshPage(title) {
   await putAway()
   const nav = h.locator('nav, aside').getByText('Writing', { exact: true }).first()
   if (await nav.isVisible().catch(() => false)) { await nav.click(); await wait(600) }
   else { console.log('NOTE  no “Writing” in the sidebar of this look: Writing opened by the main window\'s own message'); await c.go('articles') }
-  await h.locator('[data-new-writing="article"]').first().click(); await wait(900)
+  await h.locator('[data-new-writing="note"]').first().click(); await wait(900)
   const id = await h.evaluate(() => [...document.querySelectorAll('[data-open]')].find((one) => one.checkVisibility() && one.querySelector('.tiptap'))?.getAttribute('data-open') ?? null)
-  if (!id) throw new Error('“New page” opened no page')
+  if (!id) throw new Error('“New note” opened no note')
   // The title takes the keys first on a new page; with Vim on a line may rest in Normal, so `i` before the words.
   const inTitle = await h.evaluate((ED) => { const a = document.activeElement; return !!a && a !== document.body && !a.closest(ED.split(',')[0].trim()) && !!a.closest('[data-open]') }, ED)
   if (inTitle) { await ensureInsert(); await type(title); await h.keyboard.press('Enter'); await wait(300) }

@@ -389,7 +389,7 @@ function Folder({ list, group, depth, n, here, naming, onNamed, onRename, onOpen
       { label: 'Rename…', run: onRename },
       { label: 'Change icon…', run: () => setPicking(true) },
       group.parent ? { label: 'Move to the top', run: () => onNest(group.id, null) } : null,
-      onNewPage && { label: 'New page inside', run: () => onNewPage(group.id) },
+      onNewPage && { label: 'New note inside', run: () => onNewPage(group.id) },
       depth < DEPTH - 1 && { label: 'New folder inside', run: () => newFolder(list, group.id) }
     ] },
     'separator',

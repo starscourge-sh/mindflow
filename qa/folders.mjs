@@ -87,7 +87,7 @@ try {
     await h.mouse.click(space.x, space.y, { button: 'right' })
     await wait(300)
     const offered = await h.locator('[data-slot="context-menu-content"]').first().textContent().catch(() => '')
-    check('a right-click on the sidebar\'s empty space gives the sidebar\'s own menu', /New page/.test(offered ?? '') && /Customize the sidebar/.test(offered ?? ''), offered?.slice(0, 120))
+    check('a right-click on the sidebar\'s empty space gives the sidebar\'s own menu', /New note/.test(offered ?? '') && /Customize the sidebar/.test(offered ?? ''), offered?.slice(0, 120))
     await h.keyboard.press('Escape')
     await wait(250)
   }
@@ -436,8 +436,8 @@ try {
   await wait(600)
   // The same from its right-click menu, where a first-timer looks for it: "+" shows only under the pointer (the owner,
   // 14 Dec: "so i cant create a new page from here?").
-  await menu(fRow, 'New page inside')
-  check('its menu’s “New page inside” makes a page inside it too', await until(async () => Object.values(await c.v('folders:of', 'captures')).filter((one) => one === thesis.id).length === before2 + 2))
+  await menu(fRow, 'New note inside')
+  check('its menu’s “New note inside” makes a page inside it too', await until(async () => Object.values(await c.v('folders:of', 'captures')).filter((one) => one === thesis.id).length === before2 + 2))
   await wait(600)
   // Its menu, grouped as Notion's, with when it was last changed at its foot.
   await fRow.click({ button: 'right' })
@@ -1119,7 +1119,7 @@ try {
   if (room) await h.mouse.click(room.x + room.width / 2, room.y + room.height - 8, { button: 'right' })
   await wait(400)
   const menuText = (await h.locator('[role="menu"]').last().innerText().catch(() => '')) ?? ''
-  check('the List\'s right-click holds New page, New folder, Sort and "Writing as"', ['New page', 'New folder', 'Sort', 'Search in Writing'].every((word) => menuText.includes(word)) && (await h.locator('[data-menu-pair="Writing as"] [data-pair-pick="Tree"]').count()) === 1, menuText.replace(/\s+/g, ' ').slice(0, 160) + ` under: ${underClick}`)
+  check('the List\'s right-click holds New note, New folder, Sort and "Writing as"', ['New note', 'New folder', 'Sort', 'Search in Writing'].every((word) => menuText.includes(word)) && (await h.locator('[data-menu-pair="Writing as"] [data-pair-pick="Tree"]').count()) === 1, menuText.replace(/\s+/g, ' ').slice(0, 160) + ` under: ${underClick}`)
   await shot('sidebar-writing-list')
   await h.locator('[data-menu-pair="Writing as"] [data-pair-pick="Tree"]').click().catch(() => {}); await wait(800)
   if (await h.locator('[data-slot="context-menu-content"]').count()) { await h.keyboard.press('Escape'); await wait(300) }

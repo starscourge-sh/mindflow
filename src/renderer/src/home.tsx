@@ -2616,7 +2616,7 @@ export function Home(): React.JSX.Element {
   const writingAs = (): RowItem => ({ swatches: (['tree', 'list'] as const).map((one) => ({ color: 'transparent', label: one === 'tree' ? 'Writing as a file tree' : 'Writing as its list, with pictures and groups', word: one === 'tree' ? 'Tree' : 'List', on: one === writingView,
     icon: one === 'tree' ? <ListTree className="size-3.5" /> : <LayoutList className="size-3.5" />, run: () => setWritingView(one) })), name: 'Writing as', row: 'Writing as' })
   const spaceMenu = (): RowItem[] => [
-    { label: 'New page', run: () => addPage() },
+    { label: 'New note', run: () => addPage() },
     { label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(null) },
     !SANDBOX && { label: 'New book…', run: () => askNewBook() },
     'separator',
@@ -3139,7 +3139,7 @@ export function Home(): React.JSX.Element {
                 view.id !== section.id && { label: 'Open', run: () => setView({ id: section.id }) },
                 ...openItems('view', section.id),
                 // Writing makes pages, first, then the folders that hold them (Gems keeps only groups).
-                section.id === 'articles' && { label: 'New page', run: () => addPage() },
+                section.id === 'articles' && { label: 'New note', run: () => addPage() },
                 section.id === 'articles' && { label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(null) },
                 // The lists commonplace keepers start with, one press each: a folder of Gems, named, given its emoji and opened.
                 section.id === 'nuggets' && { label: 'Start a list', items: STARTER_LISTS.map(([icon, name]) => ({ label: name, icon: <span aria-hidden className="flex size-4 items-center justify-center text-[0.9rem] leading-none">{icon}</span>, run: () => void startList(icon, name).then((folder) => setView({ id: 'folders', folder: folder })) })) },
