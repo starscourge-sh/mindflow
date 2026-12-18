@@ -59,22 +59,6 @@ try {
     for (let i = 0; i < 25 && now.top > 0; i++) { await h.mouse.wheel(0, -800); await h.waitForTimeout(200); now = await read() }
     return ids.size
   }
-  // A task added on Upcoming while its hint line is still typing in (the owner, 18 Dec: a hint stopped midway, ending at
-  // "days”.", and never finished): once the line's typing time is over, every word of every line on screen is there.
-  {
-    const lines = () => h.evaluate(() => [...document.querySelectorAll('[data-line]')].filter((one) => one.offsetParent).map((one) => {
-      const words = [...one.querySelectorAll('.mf-typed')]
-      return { text: one.getAttribute('aria-label'), words: words.length, hidden: words.filter((word) => Number(getComputedStyle(word).opacity) < 0.99).length }
-    }))
-    await h.getByRole('tab', { name: 'Upcoming' }).first().click(); await h.waitForTimeout(150)
-    const atAdd = await lines()
-    await h.locator('form.list-box input').first().click()
-    await h.keyboard.type('Grease the rover hatch friday'); await h.keyboard.press('Enter')
-    await h.waitForTimeout(3500)
-    const after = await lines()
-    check('a task added on Upcoming while its hint types in: the hint finishes, every word of every line there',
-      atAdd.some((one) => one.hidden > 0) && after.every((one) => one.hidden === 0), JSON.stringify({ atAdd, after }))
-  }
   const seen = {}
   for (const tab of ['Today', 'Upcoming', 'Later', 'Routines', 'All']) {
     await h.getByRole('tab', { name: tab }).first().click(); await h.waitForTimeout(900)

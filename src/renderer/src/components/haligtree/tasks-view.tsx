@@ -446,8 +446,16 @@ export function TaskDateGhost({ task }: { task: Task }): React.JSX.Element | nul
  * an empty gap between a name and its length chip (50 px on the page, 68 in the list).
  */
 export function TaskChips({ task, date = true }: { task: Task; date?: boolean }): React.JSX.Element {
-  const ghost = date && <TaskDateGhost task={task} />
-  return task.estimate ? <><TaskLength task={task} />{ghost}</> : <>{ghost}<TaskLength task={task} /></>
+  const open = task.status === 'open'
+  const dateGhost = date && open && !task.dueAt && !task.recurrence
+  // The faint "+ date" and "+ time" take only the room the name leaves: as wide as their words where there is room,
+  // nothing where there is none, so they never squeeze a name in a narrow pane to a letter or two ("call t…"), nor push
+  // a real chip onto a line of its own. Kept whole, they never break inside ("+" over "date").
+  const ghosts = (inside: React.ReactNode): React.ReactNode => (
+    <span data-chip-ghosts className="flex min-w-0 max-w-max flex-[1_1_0] items-center gap-2 [overflow:clip] [overflow-clip-margin:6px] [&>*]:shrink-0 [&>*]:whitespace-nowrap">{inside}</span>
+  )
+  if (task.estimate) return <><TaskLength task={task} />{dateGhost && ghosts(<TaskDateGhost task={task} />)}</>
+  return open ? <>{ghosts(<>{dateGhost && <TaskDateGhost task={task} />}<TaskLength task={task} /></>)}</> : <TaskLength task={task} />
 }
 
 /** A task's length chip, pressable: the lengths in one press. A row with none shows a faint "+ time" on pointing (main.css). */
