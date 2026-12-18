@@ -38,6 +38,10 @@ export function bookTags(db: DatabaseSync) {
   // on as that task, as Everything shows them.
   const madeInto = (status: string): string => `exists (select 1 from tasks t where t.status ${status} and (t.origin_capture_id = captures.id or t.id in (select task_id from task_links where item_id = captures.id)))`
   const TAG_CAPTURES = `status != 'discarded' and archived_at is null and not (status = 'resolved' and ${madeInto("= 'dropped'")} and not ${madeInto("!= 'dropped'")})`
+  // A task on hold (in Maybe, as Start fresh leaves every open task in "From before") is out too, as it is out of
+  // Tasks' own list: after Start fresh the tag #vigil still said "2 tasks with #vigil" and listed two tasks held in
+  // "From before" (the owner, 18 Dec). Brought back from Maybe, it counts again.
+  const TAG_TASKS = "status != 'dropped' and held_at is null"
   const CAPTURE_LATER = `select status = 'resolved' and (kind = 'todo' or ${madeInto("!= 'dropped'")})`
   let tagsOf = new Map<string, { title: string; body: string; fields: string | null; tags: string[] }>()
   type Tagged = { tag: string; id: string; type: string; title: string; private: boolean; later: boolean; at: string; fromNote?: string; /** A note's or gem's kind, for its row's sign. */ kind?: string }
@@ -50,7 +54,7 @@ export function bookTags(db: DatabaseSync) {
       ...(db.prepare(`select id, 'capture' as type, ${LABEL} as title, body, fields, kind, private, (${CAPTURE_LATER}) as later, captured_at as at from captures where ${TAG_CAPTURES}`).all() as Record<string, string>[]),
       ...(db.prepare("select id, tier as type, title, body, fields, private, 0 as later, created_at as at, capture_id as fromNote from nuggets where archived_at is null and superseded_by is null and tier not in ('card', 'deck')").all() as Record<string, string>[]),
       // A task in the Bin is out of every tag, as a capture there is. A task has no properties list.
-      ...(db.prepare("select id, 'task' as type, title, notes as body, null as fields, 0 as private, status = 'done' as later, created_at as at from tasks where status != 'dropped'").all() as Record<string, string>[])
+      ...(db.prepare(`select id, 'task' as type, title, notes as body, null as fields, 0 as private, status = 'done' as later, created_at as at from tasks where ${TAG_TASKS}`).all() as Record<string, string>[])
     ]
     // An alias counts as the tag it stands for, without the words changing.
     const alias = new Map((db.prepare('select tag, alias_of from tag_meta where alias_of is not null').all() as { tag: string; alias_of: string }[]).map((row) => [row.tag, row.alias_of]))
@@ -110,7 +114,7 @@ export function bookTags(db: DatabaseSync) {
     const rows = [
       ...db.prepare(`select id, 'capture' as type, kind, status, '' as title, ${LABEL} as label, body, private, captured_at as at, coalesce(edited_at, captured_at) as changed, ${KEPT_IN} as keptIn, (${CAPTURE_LATER}) as later from captures where ${TAG_CAPTURES} ${among}`).all(JSON.stringify(ids.capture)),
       ...db.prepare(`select id, tier as type, kind, 'open' as status, title, label('', body) as label, body, private, created_at as at, coalesce(updated_at, created_at) as changed, 0 as later, capture_id as fromNote from nuggets where archived_at is null and superseded_by is null and tier not in ('card', 'deck') ${among}`).all(JSON.stringify(ids.gem)),
-      ...db.prepare(`select id, 'task' as type, 'task' as kind, status, title, title as label, notes as body, 0 as private, created_at as at, coalesce(completed_at, created_at) as changed, status = 'done' as later from tasks where status != 'dropped' ${among}`).all(JSON.stringify(ids.task))
+      ...db.prepare(`select id, 'task' as type, 'task' as kind, status, title, title as label, notes as body, 0 as private, created_at as at, coalesce(completed_at, created_at) as changed, status = 'done' as later from tasks where ${TAG_TASKS} ${among}`).all(JSON.stringify(ids.task))
     ] as Record<string, string>[]
     return rows.flatMap((row) => {
       const key = `${row.type}:${row.id}`

@@ -10,12 +10,15 @@ const iso = (ms: number): string => new Date(ms).toISOString()
 
 function tasks(): DatabaseSync {
   const db = new DatabaseSync(':memory:')
-  db.exec(`create table tasks (id text, title text, status text, due_at text, all_day integer default 0, deadline_at text, deadline_timed integer default 0, notified_at text, notify text)`)
+  db.exec(`create table tasks (id text, title text, status text, due_at text, all_day integer default 0, deadline_at text, deadline_timed integer default 0, notified_at text, notify text, held_at text)`)
   const add = db.prepare("insert into tasks (id, title, status, due_at, notify) values (?, ?, ?, ?, 'alerts')")
   add.run('late-night', 'Due at 23:00, in quiet hours', 'open', iso(at - 8 * HOUR))
   add.run('done', 'Done before quiet hours ended', 'done', iso(at - 6 * HOUR))
   add.run('just-now', 'Due ten minutes ago', 'open', iso(at - 10 * 60000))
   add.run('long-ago', 'Due long before quiet hours', 'open', iso(at - 30 * HOUR))
+  // On hold (Maybe, or "From before" after Start fresh): never alerts, its time come or not.
+  add.run('held', 'Held in From before', 'open', iso(at - 5 * 60000))
+  db.prepare("update tasks set held_at = ? where id = 'held'").run(iso(at - 2 * HOUR))
   return db
 }
 const ids = (db: DatabaseSync, heldSince: number | null): string[] => dueAlerts(db, at, 'quiet', heldSince).map((one) => one.id).sort()
@@ -51,11 +54,13 @@ test('every Mac notification follows the Sounds setting', () => {
 
 test('an alert left unanswered is asked once more when its time comes, and never for a done task', () => {
   const db = new DatabaseSync(':memory:')
-  db.exec('create table tasks (id text, title text, status text, alert_again_at text, notify text)')
+  db.exec('create table tasks (id text, title text, status text, alert_again_at text, notify text, held_at text)')
   const add = db.prepare("insert into tasks (id, title, status, alert_again_at, notify) values (?, ?, ?, ?, 'alerts')")
   add.run('due-again', 'Asked again now', 'open', iso(at - 60000))
   add.run('later', 'Snoozed for later', 'open', iso(at + 5 * 60000))
   add.run('answered', 'Seen', 'open', null)
   add.run('finished', 'Done meanwhile', 'done', iso(at - 60000))
+  add.run('held', 'Put in Maybe meanwhile', 'open', iso(at - 60000))
+  db.prepare("update tasks set held_at = ? where id = 'held'").run(iso(at - 30000))
   assert.deepEqual(againAlerts(db, at, 'quiet').map((one) => one.id), ['due-again'])
 })

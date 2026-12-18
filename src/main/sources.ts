@@ -283,7 +283,7 @@ export function registerSources(): void {
     for (const one of all) if (one.field === 'medium' && one.born) years[one.key] = one.born
     ensureTaskPeople()
     const tasks = (db.prepare(`select t.id, t.title, t.status, t.due_at as dueAt, p.name from task_people p join tasks t on t.id = p.task_id
-      where p.field = ? and t.status != 'dropped' order by t.status = 'open' desc, coalesce(t.due_at, t.created_at) desc`).all(field) as { id: string; title: string; status: string; dueAt: string | null; name: string }[])
+      where p.field = ? and t.status != 'dropped' and t.held_at is null order by t.status = 'open' desc, coalesce(t.due_at, t.created_at) desc`).all(field) as { id: string; title: string; status: string; dueAt: string | null; name: string }[])
       .filter((one) => personKey(one.name) === key).map((one) => ({ id: one.id, title: one.title, status: one.status, dueAt: one.dueAt }))
     return { tasks, field, name: items.length ? spelt(items.map((one) => one[field]!)) : page?.name ?? name.trim(), thoughts: page?.thoughts ?? '', what: page?.what ?? '', born: page?.born ?? '', died: page?.died ?? '', via,
       viaPage: via ? viaPageOf(via, everything(), all) : null, found, items, bio: page?.bio ?? '', bioUrl: page?.bioUrl ?? '', bioAt: page?.bioAt ?? '', tags, links, years,

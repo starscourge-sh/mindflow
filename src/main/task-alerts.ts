@@ -12,7 +12,7 @@ export const ALERT_AT = 'case when due_at is not null and all_day = 0 then due_a
 export function dueAlerts(db: DatabaseSync, at: number, notify: string, heldSince: number | null): { id: string; title: string }[] {
   const from = Math.min(at, heldSince ?? at) - 3600000
   return db.prepare(
-    `select id, title from tasks where status = 'open' and ${ALERT_AT} <= ? and ${ALERT_AT} > ? and notified_at is null and coalesce(notify, ?) = 'alerts'`
+    `select id, title from tasks where status = 'open' and held_at is null and ${ALERT_AT} <= ? and ${ALERT_AT} > ? and notified_at is null and coalesce(notify, ?) = 'alerts'`
   ).all(new Date(at).toISOString(), new Date(from).toISOString(), notify) as { id: string; title: string }[]
 }
 
@@ -22,6 +22,6 @@ export function dueAlerts(db: DatabaseSync, at: number, notify: string, heldSinc
  */
 export function againAlerts(db: DatabaseSync, at: number, notify: string): { id: string; title: string }[] {
   return db.prepare(
-    `select id, title from tasks where status = 'open' and alert_again_at is not null and alert_again_at <= ? and coalesce(notify, ?) = 'alerts'`
+    `select id, title from tasks where status = 'open' and held_at is null and alert_again_at is not null and alert_again_at <= ? and coalesce(notify, ?) = 'alerts'`
   ).all(new Date(at).toISOString(), notify) as { id: string; title: string }[]
 }

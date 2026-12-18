@@ -43,7 +43,7 @@ export function registerFocusStats(): void {
   ipcMain.handle('haligtree:habits:stats', () => {
     const local = (iso: string): string => { const at = new Date(iso); return `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}` }
     const since = (days: number): string => new Date(Date.now() - days * 86400000).toISOString()
-    const routines = db.prepare("select id, title from tasks where coalesce(recurrence, '') != '' and status = 'open'").all() as { id: string; title: string }[]
+    const routines = db.prepare("select id, title from tasks where coalesce(recurrence, '') != '' and status = 'open' and held_at is null").all() as { id: string; title: string }[]
     const done = db.prepare("select d.task_id as id, d.done_at as at from task_done d join tasks t on t.id = d.task_id where coalesce(t.recurrence, '') != ''").all() as { id: string; at: string }[]
     let best: { title: string; run: number } | null = null
     for (const one of routines) {
