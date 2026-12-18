@@ -6,6 +6,7 @@ import { readKept } from './kept-words'
 import { settleSides } from './folders'
 import { versionTriggers } from './version-rule'
 import { oneNote } from './one-note'
+import { plural } from './dates'
 
 /**
  * One kind of note, at start (one-note.ts): run once every table and column is there and before any window asks for a
@@ -27,5 +28,5 @@ export function oneNoteAtStart(): void {
   }
   settleSides()
   changed()
-  console.log(`One kind of note: ${told.done.ids.length} pages are notes now; the book before is ${told.done.backup}`)
+  console.log(`One kind of note: ${plural(told.done.ids.length, 'page')} are notes now; the book before is ${told.done.backup}`)
 }
