@@ -3,7 +3,7 @@ import { haligtree } from '@/lib/haligtree'
 import { useBookBegan } from '@/lib/books'
 import { dayjs, dayKey } from '../../../../main/dates'
 import { TYPE } from './wrap-look'
-import { DAY_SMALL, DayMark, paintingFor } from './wrap-series'
+import { Art, DAY_SMALL, DayMark, paintingFor } from './wrap-series'
 import { issueOf } from '@/lib/share-card'
 
 /**
@@ -46,8 +46,8 @@ const daysOf = (month: ReturnType<typeof dayjs>): (string | null)[] => {
 function Small({ month }: { month: ReturnType<typeof dayjs> }): React.JSX.Element {
   return (
     <div>
-      <p className="m-0 mb-[0.4em]" style={{ ...LABEL, fontSize: 'max(0.6em, var(--wp-floor, 0px))', color: 'var(--wp-quiet)' }}>{month.format('MMMM')}</p>
-      <div className="grid grid-cols-7 gap-x-[0.25em] gap-y-[0.1em] text-center tabular-nums" style={{ fontFamily: TYPE.label, fontSize: 'max(0.58em, var(--wp-floor, 0px))', color: 'var(--wp-quiet)' }}>
+      <p className="m-0 mb-[0.4em]" style={{ ...LABEL, fontSize: '0.66em', color: 'var(--wp-quiet)' }}>{month.format('MMMM')}</p>
+      <div className="grid grid-cols-7 gap-x-[0.25em] gap-y-[0.1em] text-center tabular-nums" style={{ fontFamily: TYPE.label, fontSize: '0.66em', color: 'var(--wp-quiet)' }}>
         {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((one, i) => <span key={i}>{one}</span>)}
         {daysOf(month).map((day, i) => <span key={day ?? `_${i}`}>{day ? dayjs(day).date() : ''}</span>)}
       </div>
@@ -72,7 +72,7 @@ export function MonthOfWeeks({ from }: { from: string }): React.JSX.Element {
         <Small month={month.add(1, 'month')} />
       </div>
       <div className="flex min-w-0 flex-col">
-        <div className="grid grid-cols-7 pb-[0.4em]" style={{ ...LABEL, fontSize: 'max(0.58em, var(--wp-floor, 0px))', color: 'var(--wp-quiet)' }}>
+        <div className="grid grid-cols-7 pb-[0.4em]" style={{ ...LABEL, fontSize: '0.66em', color: 'var(--wp-quiet)' }}>
           {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((one) => <span key={one} className="px-[0.5em]">{one}</span>)}
         </div>
         <div className="grid min-h-0 flex-1" style={{ gridTemplateRows: `repeat(${weeks.length}, minmax(0, 1fr))`, borderTop: `1px solid ${rule}`, borderLeft: `1px solid ${rule}` }}>
@@ -86,14 +86,14 @@ export function MonthOfWeeks({ from }: { from: string }): React.JSX.Element {
                   const day = dayKey(monday.add(d, 'day'))
                   const out = !monday.add(d, 'day').isSame(month, 'month') || (!!seen?.began && day < seen.began)
                   return (
-                    <span key={day} className="relative px-[0.5em] pt-[0.3em] tabular-nums" style={{ fontFamily: TYPE.label, fontSize: 'max(0.66em, var(--wp-floor, 0px))', color: out ? faint : 'var(--wp-ink)', borderRight: `1px solid ${rule}`, borderBottom: `1px solid ${rule}` }}>
+                    <span key={day} className="relative px-[0.5em] pt-[0.3em] tabular-nums" style={{ fontFamily: TYPE.label, fontSize: '0.66em', color: out ? faint : 'var(--wp-ink)', borderRight: `1px solid ${rule}`, borderBottom: `1px solid ${rule}` }}>
                       <span className="relative inline-grid place-items-center px-[0.3em]" style={day === today ? ring(day) : undefined}>{monday.add(d, 'day').date()}</span>
-                      {d === 6 && kept && <span className="absolute right-[2.6em] top-[0.3em] whitespace-nowrap" style={{ ...LABEL, fontSize: 'max(0.9em, var(--wp-floor, 0px))', color: INK }}>Week {issueOf('week', dayKey(monday))}</span>}
-                      {day === seen?.began && <span className="absolute left-[0.5em] bottom-[0.3em] whitespace-nowrap" style={{ ...LABEL, fontSize: 'max(0.86em, var(--wp-floor, 0px))', color: INK }}>The book began</span>}
+                      {d === 6 && kept && <span className="absolute right-[2.6em] top-[0.3em] whitespace-nowrap" style={{ ...LABEL, fontSize: '1em', color: INK }}>Week {issueOf('week', dayKey(monday))}</span>}
+                      {day === seen?.began && <span className="absolute left-[0.5em] bottom-[0.3em] whitespace-nowrap" style={{ ...LABEL, fontSize: '1em', color: INK }}>The book began</span>}
                     </span>
                   )
                 })}
-                {art && <img src={art.src} alt={art.title} draggable={false} className="pointer-events-none absolute inset-x-[2px] bottom-[2px] h-[50%] w-[calc(100%-4px)] object-cover" />}
+                {art && <Art src={art.src} alt={art.title} className="pointer-events-none absolute inset-x-[2px] bottom-[2px] h-[50%] w-[calc(100%-4px)] object-cover" />}
               </div>
             )
           })}
@@ -120,10 +120,10 @@ export function YearOfMonths({ from, wrote }: { from: string; wrote: string[] })
         return (
           <div key={key} data-year-month={key} className="flex min-w-0 flex-col gap-[0.35em]">
             <div className="aspect-[2.2] w-full overflow-hidden" style={{ background: art ? undefined : `color-mix(in srgb, var(--wp-ink) 5%, transparent)` }}>
-              {art && <img src={art.src} alt={art.title} draggable={false} className="size-full object-cover" />}
+              {art && <Art src={art.src} alt={art.title} className="size-full object-cover" />}
             </div>
-            <p className="m-0" style={{ ...LABEL, fontSize: 'max(0.56em, var(--wp-floor, 0px))', color: 'var(--wp-quiet)' }}>{month.format('MMMM')}</p>
-            <div className="grid grid-cols-7 gap-y-[0.12em] text-center tabular-nums" style={{ fontFamily: TYPE.label, fontSize: 'max(0.56em, var(--wp-floor, 0px))' }}>
+            <p className="m-0" style={{ ...LABEL, fontSize: '0.66em', color: 'var(--wp-quiet)' }}>{month.format('MMMM')}</p>
+            <div className="grid grid-cols-7 gap-y-[0.12em] text-center tabular-nums" style={{ fontFamily: TYPE.label, fontSize: '0.66em' }}>
               {daysOf(month).map((day, i) => {
                 if (!day) return <span key={`_${i}`} />
                 const before = !!seen?.began && day < seen.began
