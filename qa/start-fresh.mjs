@@ -127,7 +127,9 @@ try {
   const moved = await h.evaluate(() => window.api.captures.tagsMoved()).catch((error) => ({ error: String(error) }))
   await check('the Inbox has no "Tags moved" notice: no example note held a #tag in its name', moved === null, JSON.stringify(moved))
   await check('the Inbox kept as it was', n("select count(*) from captures where status = 'open' and folder_id is null and archived_at is null") === before.inbox)
-  await check('Review has no decks and nothing due', (await v('decks:list')).length === 0 && (await v('review:queue')).length === 0)
+  // Nor a deck made from a tag with its cards all put away: “Painters leonardo” stayed on the shelf with 0 cards.
+  const made = await v('decks:made')
+  await check('Review has no decks and nothing due', (await v('decks:list')).length === 0 && made.length === 0 && (await v('review:queue')).length === 0, `decks from tags: ${made.join(', ')}`)
   // ⌘K forgets what was opened before too (the owner, 3 Dec): before typing it leads with nothing from the old book.
   await check('⌘K remembers no picks from before', n('select count(*) from picks') === 0, String(n('select count(*) from picks')))
   // Every open task is on hold in "From before", and each light subtask went with its task, never left standing in
@@ -397,7 +399,7 @@ try {
     await c.go('calendar'); await wait(900)
     const events = await h.locator('[data-cal-event], [data-cal-event-chip]').filter({ visible: true }).count()
     await c.go('routines'); await wait(900)
-    const routines = await h.locator('[data-page="routines"] [data-task-row]').filter({ visible: true }).count()
+    const routines = await h.locator('[data-page="routines"] [data-task-row]:not([data-example] *)').filter({ visible: true }).count()
     const offered = (await v('practices:list')).length
     const named = (await v('sources')).filter((one) => one.count === 0).map((one) => one.name)
     const kept = { journal: n("select count(*) from fresh_away where kind in ('day_pages', 'journal', 'period_pages')"), events: n("select count(*) from fresh_away where kind = 'events'") }

@@ -84,14 +84,19 @@ test('a book that started fresh before the Journal, events and people were put a
     create table events (id text primary key, title text not null, created_at text not null);
     alter table nuggets add column attribution text; alter table nuggets add column medium text;
     create table captures (id text primary key, status text, archived_at text, attribution text, medium text);
-    create table source_pages (field text not null, key text not null, name text not null, thoughts text not null default '', updated_at text not null, primary key (field, key))`)
+    create table source_pages (field text not null, key text not null, name text not null, thoughts text not null default '', updated_at text not null, primary key (field, key));
+    alter table nuggets add column deck text; create table tag_meta (tag text primary key, deck integer not null default 0)`)
+  // Two decks made from tags: one whose cards are all archived leaves Review's shelf; one with a card in sight stays.
+  db.prepare("insert into tag_meta values ('painters-leonardo', 1), ('physics', 1)").run()
+  db.prepare("insert into nuggets (id, tier, deck, created_at, archived_at) values ('mona', 'card', 'painters-leonardo', '2026-11-01T00:00:00Z', '2026-12-18T00:38:36Z'), ('light', 'card', 'physics', '2026-12-18T16:00:00Z', null)").run()
   db.prepare("insert into day_pages values ('2026-12-01', 'Rain all day, read Dune', '2026-12-01T20:00:00Z'), ('2026-12-18', 'First day of the new book', '2026-12-18T09:00:00Z')").run()
   db.prepare("insert into journal values ('2026-12-17', 'grateful', 'The sea'), ('2026-12-18', 'grateful', 'A clean slate')").run()
   db.prepare("insert into events values ('dentist', 'Dentist', '2026-11-30T10:00:00Z'), ('lunch', 'Lunch with Sam', '2026-12-18T10:00:00Z')").run()
   db.prepare("insert into captures values ('inbox', 'inbox', null, 'Seneca', null), ('filed', 'inbox', '2026-12-18T00:38:36Z', 'Marcus Aurelius', null)").run()
   db.prepare("insert into source_pages (field, key, name, thoughts, updated_at) values ('attribution', 'seneca', 'Seneca', 'Letters', '2026-11-01T00:00:00Z'), ('attribution', 'marcus aurelius', 'Marcus Aurelius', 'Meditations', '2026-11-01T00:00:00Z')").run()
   const ids = (table: string, key: string): string[] => (db.prepare(`select ${key} as k from ${table} order by 1`).all() as { k: string }[]).map((one) => one.k)
-  assert.equal(putRowsLeft(db, '2026-12-18T15:30:00Z'), 4)
+  assert.equal(putRowsLeft(db, '2026-12-18T15:30:00Z'), 5)
+  assert.deepEqual(db.prepare('select tag, deck from tag_meta order by tag').all().map((one) => ({ ...one })), [{ tag: 'painters-leonardo', deck: 0 }, { tag: 'physics', deck: 1 }])
   assert.deepEqual(ids('day_pages', 'day'), ['2026-12-18'])
   assert.deepEqual(ids('journal', 'day'), ['2026-12-18'])
   assert.deepEqual(ids('events', 'id'), ['lunch'])

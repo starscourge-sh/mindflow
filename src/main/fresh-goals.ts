@@ -150,6 +150,16 @@ export function putRowsAway(db: DatabaseSync, at: string, before?: string): numb
     const pages = db.prepare(`select rowid as _row, field || ':' || key as _key, * from source_pages${before ? ' where updated_at < ?' : ''}`)
     away('source_pages', ((before ? pages.all(before) : pages.all()) as Record<string, unknown>[]).filter((one) => !seen.has(String(one._key))))
   }
+  // A deck made from a tag with none of its cards left in sight: Review listed "Painters leonardo" with 0 cards after Start
+  // fresh. Its tag stays; only its place on Review's shelf goes, kept here to give back.
+  if (has('tag_meta') && has('nuggets')) {
+    const empty = db.prepare("select tag from tag_meta where deck = 1 and not exists (select 1 from nuggets where deck = tag_meta.tag and binned_at is null and archived_at is null)").all() as { tag: string }[]
+    for (const { tag } of empty) {
+      record.run('tag_meta.deck', `${tag}@${at}`, JSON.stringify({ tag, deck: 1 }), at)
+      db.prepare('update tag_meta set deck = 0 where tag = ?').run(tag)
+      n++
+    }
+  }
   return n
 }
 
