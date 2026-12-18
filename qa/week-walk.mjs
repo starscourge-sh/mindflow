@@ -250,6 +250,17 @@ try {
     const card = h.locator('[data-quadrant] [data-card]', { hasText: 'Book the van' }).first()
     const was = await card.evaluate((el) => el.closest('[data-quadrant]')?.getAttribute('data-quadrant')).catch(() => null)
     await card.click(); await wait(500)
+    // Its details scrolled to their end, as a person reaches for the Reminder: the last of them stands clear of "New".
+    const props = h.locator('[data-props]').first()
+    await props.hover().catch(() => {}); for (let i = 0; i < 6; i++) { await h.mouse.wheel(0, 600); await wait(120) }
+    await wait(500)
+    const foot = await h.evaluate(() => {
+      const panel = document.querySelector('[data-props]'); const add = [...document.querySelectorAll('[data-new]')].find((one) => one.getBoundingClientRect().width)
+      const rows = panel ? [...panel.querySelectorAll('button')].filter((one) => one.getBoundingClientRect().height) : []
+      const last = rows.at(-1)?.getBoundingClientRect(); const n = add?.getBoundingClientRect()
+      return last && n ? { last: Math.round(last.bottom), lastRight: Math.round(last.right), newTop: Math.round(n.top), newLeft: Math.round(n.left), words: rows.at(-1).textContent.trim() } : null
+    })
+    check('Eisenhower matrix: a task open beside it, its details scrolled to the end: the last row stands clear of "New"', !!foot && (foot.last <= foot.newTop - 4 || foot.lastRight <= foot.newLeft - 4), JSON.stringify(foot))
     await h.keyboard.press('Escape'); await wait(300)
     await h.keyboard.press('2'); await wait(1200)
     const now = await h.locator('[data-quadrant] [data-card]', { hasText: 'Book the van' }).first().evaluate((el) => el.closest('[data-quadrant]')?.getAttribute('data-quadrant')).catch(() => null)
