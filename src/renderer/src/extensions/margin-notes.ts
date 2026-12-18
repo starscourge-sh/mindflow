@@ -2,7 +2,7 @@ import { laidAt, slideOf, slidesHeard } from "@/lib/laid-at"
 import { oneCredit } from "@/lib/one-credit"
 import { Extension, type Editor, type JSONContent } from "@tiptap/core"
 import type { Node as PMNode } from "@tiptap/pm/model"
-import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state"
+import { Plugin, PluginKey, Selection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state"
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view"
 
 import { onlyWordsChanged } from "@/lib/tiptap-utils"
@@ -81,8 +81,16 @@ function enter(view: EditorView, pos: number, at: { x: number; y: number } | nul
   const from = open && now != null && now !== pos ? open.block() : null
   if (open && from != null) leave(view, from, open.field.text(), false, false)
   clicked = at
+  if (from == null) came.set(view, { from: view.state.selection.from, to: view.state.selection.to, focused: view.hasFocus() })
   view.dispatch(view.state.tr.setMeta(key, pos))
 }
+/**
+ * Where the caret was, and whether the page had the keys, as a note was gone into: put back as it was on the way out.
+ * Put at the end of the note's own line instead, a click in the margin then Esc moved the caret into a line it was
+ * never in and gave the page the keys, and the page moved under the pointer: all of it 92px, the line below the one
+ * clicked beside 28px less (editor-stress crowd, 18 Dec: The creature's three books, beside “gives him Milton”).
+ */
+const came = new WeakMap<EditorView, { from: number; to: number; focused: boolean }>()
 
 /** Write a margin note for the block at `pos`, or go back into the one it has. */
 export function startMarginNote(editor: Editor, pos: number): void {
@@ -133,15 +141,20 @@ function leave(view: EditorView, at: number, text: string, back: boolean, normal
   const value = kept(text)
   const tr = view.state.tr.setMeta(key, null)
   if (value !== (node.attrs.margin ?? null)) tr.setNodeAttribute(at, "margin", value)
+  const was = came.get(view)
+  came.delete(view)
   if (back) {
-    // The end of the block's first line of words.
+    // Where the caret was as the note was gone into (`came`); else the end of the block's first line of words. Only
+    // the note's own attribute changed since, so its places still hold.
     const line = firstLine(node, at)
-    tr.setSelection(TextSelection.near(tr.doc.resolve(line.node.isTextblock ? line.pos + 1 + line.node.content.size : at + node.nodeSize - 1), -1))
+    const size = tr.doc.content.size
+    const put = was && was.to <= size ? TextSelection.between(tr.doc.resolve(was.from), tr.doc.resolve(was.to)) : null
+    tr.setSelection(put ?? Selection.near(tr.doc.resolve(line.node.isTextblock ? line.pos + 1 + line.node.content.size : at + node.nodeSize - 1), -1))
     const vim = vimPluginKey.getState(view.state)
     if (normal && vim?.enabled && vim.mode !== "normal") tr.setMeta(vimPluginKey, { mode: "normal", visualAnchor: null, visualHead: null, pendingJ: null })
   }
   view.dispatch(tr)
-  if (back) view.focus()
+  if (back && (was?.focused ?? true)) view.focus()
 }
 
 /**
@@ -570,8 +583,19 @@ function rescued(trs: readonly Transaction[], before: EditorState, after: Editor
       first = one.pos
       last = two.pos
     }
-    // Gone, words and all.
-    if (firstGone && lastGone) continue
+    // Gone, words and all; unless the same words stand again in a block of its kind, written out afresh by a change
+    // that replaced the stretch round them whole, which reads as gone to the mapping: the note goes with its words.
+    // Only words that stood once and stand once, never a line said twice.
+    if (firstGone && lastGone) {
+      const again = (doc: PMNode): number[] => {
+        const found: number[] = []
+        doc.descendants((node, pos) => (node.type === was.type && node.textContent === was.textContent && found.push(pos), !node.isTextblock))
+        return found
+      }
+      const now = was.textContent.trim() ? again(after.doc) : []
+      if (now.length === 1 && again(before.doc).length === 1 && !after.doc.nodeAt(now[0])?.attrs.margin) (give.get(now[0]) ?? give.set(now[0], []).get(now[0])!).push(text)
+      continue
+    }
     const now = at <= size ? after.doc.nodeAt(at) : null
     const still = !firstGone && !!now && NOTED.has(now.type.name) && now.attrs.margin === text
     const head = blockAt(firstGone ? last : first, was.type)
@@ -721,11 +745,6 @@ function stack(view: EditorView, watch?: Watch): void {
   // Mid-carry, where the carry is sending each block counts too (`slideOf`): a note goes with its block's slide, and
   // is set apart from the others where they are all going.
   const rects = notes.map((one) => { const top = laidAt(one).top + slideOf(one, view.dom); return { top, bottom: top + one.offsetHeight } })
-  // The foot of each note's own block: past it, a note stands beside lines not its own.
-  const ends = notes.map((one) => {
-    const host = one.parentElement?.closest<HTMLElement>("[data-margin-host]")
-    return host ? laidAt(host).top + slideOf(host, view.dom) + host.offsetHeight : Infinity
-  })
   const written = texts.find((one, at) => one && shown[at])
   const line = (written && parseFloat(getComputedStyle(written).lineHeight)) || 20
   const push = notes.map(() => 0)
@@ -735,7 +754,11 @@ function stack(view: EditorView, watch?: Watch): void {
   notes.forEach((_, at) => {
     if (!shown[at]) return
     let by = Math.max(0, free - rects[at].top)
-    if (by && over >= 0 && rects[at].top + by > ends[at] - line && !notes[over].hasAttribute("data-writing")) {
+    // Each note's first line stands level with its own line's first line: the note above folds to the whole lines it
+    // has room for. Pushed down within its own block instead, Seneca's credit stood 43px under the top of its quote
+    // with Leonardo's long credit carried above it (editor-stress crowd, 18 Dec), and read as the next line's. Pushed
+    // only when the one above cannot fold: being written, or with not one line of room.
+    if (by && over >= 0 && !notes[over].hasAttribute("data-writing")) {
       const room = Math.floor((rects[at].top - 4 - (rects[over].top + push[over])) / line) * line
       if (room >= line) (fold[over] = room), (by = 0)
     }
