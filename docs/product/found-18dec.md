@@ -107,4 +107,7 @@ export 16 of 16; backups 21 of 21.
 | 43 | The window crashes ("This window stopped", React #185) right after Esc closes an empty "Add words" field on a folder, in the owner's setup (Vim on) | An editor keeps sending changes while the page redraws; likely the field's Esc closing it twice | Margin helper fixing, on main |
 | 44 | Margin notes now tie to words (owner's go): all 54 of the owner's notes move onto words with nothing changed | | On main fe8697a3e |
 | 45 | Writing's quill (and the pen icon) shook in 84 ms when pointed at, read as a glitch | A three-way shake squeezed into one beat | Fixed on main a6c3aaa10 |
-| 46 | The digest's move from full screen to the window drops frames | Not known yet | Helper measuring |
+| 46 | The digest's move from full screen to the window drops frames | The card's corners and a filter were redrawn every frame | Fixed on main 77a4a9386: longest frame 34 → 18 ms, slow frames 26 → 0; probe step in digests, rerun waits on load |
+| 47 | Two pictures (the creature's by its bottom half, Mnemosyne's in columns by its top half) would not lift when dragged | The browser never started its own drag on those presses, and the picture waited for it | Fixed on main e1390aecb: the carry starts after 5px of pointer movement, like the grip; crowd pass reruns it |
+| 48 | The main window has no way to lock a note; only the quick note window's ⌘K offers “Lock this note” | A variant has a feature its original lacks | Found, not built (not asked); the lock check moved to box-parity, where the lock is (4e1a74ed5) |
+| 49 | A click in the margin beside “gives him Milton”, then Esc, scrolls the page 92px and leaves that line 28px taller | Not known yet | Margin helper on it |
