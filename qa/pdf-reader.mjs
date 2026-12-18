@@ -27,15 +27,19 @@ const makePdf = async () => {
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold)
   const picture = await pdf.embedPng(orangePng())
   for (let n = 1; n <= 3; n++) {
-    const page = pdf.addPage([400, 560])
-    page.drawText(`Page ${n} of the probe book`, { x: 40, y: 500, size: 18, font })
-    page.drawText(`A quiet sentence worth keeping on page ${n}.`, { x: 40, y: 460, size: 12, font })
-    page.drawImage(picture, { x: 40, y: 300, width: 80, height: 80 })
+    // Page 3 is set on a sheet twice as large, all of it drawn twice as large, as a book whose first page is a small
+    // cover: one scale for every page, worked out from page 1, drew it twice too wide (the owner, 18 Dec: a 741-page
+    // Bible at "50%" ran past both sides of the pane). At Fit it reads just as pages 1 and 2 do.
+    const k = n === 3 ? 2 : 1
+    const page = pdf.addPage([400 * k, 560 * k])
+    page.drawText(`Page ${n} of the probe book`, { x: 40 * k, y: 500 * k, size: 18 * k, font })
+    page.drawText(`A quiet sentence worth keeping on page ${n}.`, { x: 40 * k, y: 460 * k, size: 12 * k, font })
+    page.drawImage(picture, { x: 40 * k, y: 300 * k, width: 80 * k, height: 80 * k })
     // A line that mixes faces, as a textbook's does: a code word and a bold figure name among plain words.
-    let x = 40
+    let x = 40 * k
     for (const [words, face] of [['Then run ', font], ['make all', mono], [' and see ', font], ['Figure 7.14', bold]]) {
-      page.drawText(words, { x, y: 420, size: 12, font: face })
-      x += face.widthOfTextAtSize(words, 12)
+      page.drawText(words, { x, y: 420 * k, size: 12 * k, font: face })
+      x += face.widthOfTextAtSize(words, 12 * k)
     }
   }
   // An outline, as a book's contents: one entry for each page.
@@ -673,6 +677,31 @@ try {
   check('its highlights are listed in page order', JSON.stringify(about?.marks) === JSON.stringify(['Page 3', 'of', 'quiet sentence worth keeping']), JSON.stringify(about?.marks))
   check('and the notes and gems that hold the book or link into it', about?.cited >= 2, JSON.stringify(about))
   check('Details sits beside the pages, never over them', about && about.detailsLeft >= about.pagesLeft - 1, JSON.stringify(about))
+  // The big page (p. 3, a sheet twice page 1's size) with the sidebar and Details both open, as the owner read p. 6 of a
+  // Bible cut on both sides (18 Dec): at Fit it stands whole between the two panels; zoomed in past the view, the view's
+  // left end shows its left edge; and its drawn width is the readout's share of Fit's, within 2%.
+  const railShut = await h.evaluate(() => !document.querySelector('.pdf-rail'))
+  if (railShut) { await tool('Sidebar'); await wait(600) }
+  await h.fill('.pdf-reader-page-field', '3'); await h.keyboard.press('Enter'); await wait(800)
+  await tool('Fit width'); await wait(800)
+  const bigPage = () => h.evaluate(() => {
+    const view = document.querySelector('.pdf-reader-scroll')
+    const sheet = document.querySelector('.pdf-reader .pdf-page[data-page="3"]')?.getBoundingClientRect()
+    const v = view.getBoundingClientRect()
+    const readout = [...document.querySelectorAll('.pdf-reader [data-zoom-readout]')].find((one) => one.getBoundingClientRect().width > 0)
+    const said = readout?.querySelector('[data-roll]')?.getAttribute('aria-label') ?? readout?.textContent.trim()
+    return { left: sheet?.left, right: sheet?.right, width: sheet?.width ?? 0, railRight: document.querySelector('.pdf-rail')?.getBoundingClientRect().right, detailsLeft: document.querySelector('.read-details')?.getBoundingClientRect().left, viewLeft: v.left + view.clientLeft, viewRight: v.left + view.clientLeft + view.clientWidth, scrollLeft: view.scrollLeft, sideways: view.scrollWidth - view.clientWidth, readout: said }
+  })
+  const atFit = await bigPage()
+  check('Fit, both panels open: the big page stands whole between the sidebar and Details', atFit.readout === 'Fit' && atFit.railRight != null && atFit.detailsLeft != null && atFit.left >= atFit.railRight - 1 && atFit.right <= atFit.detailsLeft + 1 && atFit.sideways <= 1, JSON.stringify(atFit))
+  let zoomedIn = atFit
+  for (let i = 0; i < 8 && zoomedIn.width <= zoomedIn.viewRight - zoomedIn.viewLeft; i++) { await tool('Larger'); await wait(500); zoomedIn = await bigPage() }
+  await h.evaluate(() => (document.querySelector('.pdf-reader-scroll').scrollLeft = 0)); await wait(300)
+  zoomedIn = await bigPage()
+  const percent = parseFloat(zoomedIn.readout) / 100
+  check('zoomed past the view, the big page scrolls to its own left edge, and is drawn at the size the bar says', zoomedIn.width > zoomedIn.viewRight - zoomedIn.viewLeft && zoomedIn.scrollLeft === 0 && zoomedIn.left >= zoomedIn.viewLeft - 1 && Math.abs(zoomedIn.width / atFit.width / percent - 1) <= 0.02, JSON.stringify({ fit: atFit.width, ...zoomedIn }))
+  await tool('Fit width'); await wait(800)
+  if (railShut) { await tool('Sidebar'); await wait(400) }
   await c.both(`${process.env.QA_SHOTS ?? '/tmp'}/pdf-details`)
   await h.fill('.read-details-find input', 'quiet'); await wait(300)
   check('finding in highlights narrows the list to those words', JSON.stringify(await h.evaluate(() => [...document.querySelectorAll('.read-details-mark-words')].map((one) => one.textContent))) === JSON.stringify(['quiet sentence worth keeping']), '')

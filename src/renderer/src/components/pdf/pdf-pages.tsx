@@ -827,9 +827,10 @@ export function PdfPages({
 
   // Two a row share the width, less the gap between them; fit height never lets a page outgrow the width either.
   const across = spread ? (width - GAP) / 2 - 1 : width
-  const wide = size && width ? across / size.w : 0
   // A spread at Fit fits its whole height too, as Preview's Two Pages does: two pages never run off the bottom.
-  const scale = ((fit === "height" || spread) && size && tall > 0 ? Math.min(wide, tall / size.h) : wide) * zoom
+  const byHeight = fit === "height" || spread
+  // Page 1's scale: the room before the cover, and the sign the room or the zoom changed. Each sheet works out its own.
+  const scale = size && width ? fitScale(size, across, byHeight ? tall : 0, zoom) : 0
 
   // The page at the top of the view, and how far down it: kept as you scroll (and as a page is shown, showPage),
   // and put back when the pages change size (a pane gliding open, the rail squeezing), so the place you read never
@@ -898,13 +899,22 @@ export function PdfPages({
       {doc && scale > 0 && spread && <div aria-hidden className="pdf-page-gap" style={{ width: size!.w * scale, height: size!.h * scale }} />}
       {doc && scale > 0 &&
         Array.from({ length: doc.numPages }, (_, index) => (
-          <PdfPage key={index + 1} doc={doc} page={index + 1} scale={scale} guess={size!} rank={shown.get(index + 1)} marks={byPage.get(index + 1) ?? NO_MARKS} flash={flash} onWords={onWords ? fixWords : undefined} dark={dark} />
+          <PdfPage key={index + 1} doc={doc} page={index + 1} across={across} tall={byHeight ? tall : 0} zoom={zoom} guess={size!} rank={shown.get(index + 1)} marks={byPage.get(index + 1) ?? NO_MARKS} flash={flash} onWords={onWords ? fixWords : undefined} dark={dark} />
         ))}
     </div>
   )
 }
 
 const NO_MARKS: PdfMark[] = []
+
+/**
+ * A page's scale: as wide as the room `across` (and no taller than `tall`, when given), times the zoom, by its own
+ * size. One scale for every page, worked out from page 1, drew a book whose first page is small (a cover picture) with
+ * every later page several times too wide: "50%" showed p. 6 of a 741-page Bible past both sides of the pane, and
+ * "Fit" twice as large again (the owner, 18 Dec: "why is this book failing to be fully visible?").
+ */
+export const fitScale = (size: { w: number; h: number }, across: number, tall: number, zoom: number): number =>
+  (tall > 0 ? Math.min(across / size.w, tall / size.h) : across / size.w) * zoom
 
 /**
  * The sheet of `pages` (a `.pdf-pages` box) that is first to pass `test`, found
@@ -932,11 +942,12 @@ export function sheetAt(pages: Element | null | undefined, test: (box: DOMRect) 
  * own props change. A sheet far from the view is a bare box: a 1,011-page book mounted a drawing's worth of state and
  * effects for every page on opening, and unmounted them all on leaving.
  */
-const PdfPage = memo(function PdfPage({ doc, page, scale, guess, rank, marks, flash, onWords, dark = false }: { doc: PDFDocumentProxy; page: number; scale: number; guess: { w: number; h: number }; rank?: number; marks: PdfMark[]; flash?: string | null; onWords?: (mark: PdfMark, quote: string) => void; dark?: boolean }): React.JSX.Element {
+const PdfPage = memo(function PdfPage({ doc, page, across, tall, zoom, guess, rank, marks, flash, onWords, dark = false }: { doc: PDFDocumentProxy; page: number; across: number; tall: number; zoom: number; guess: { w: number; h: number }; rank?: number; marks: PdfMark[]; flash?: string | null; onWords?: (mark: PdfMark, quote: string) => void; dark?: boolean }): React.JSX.Element {
   const sheet = useRef<HTMLDivElement>(null)
   // Its own size once drawn, kept after it leaves the view: the sheets above the one you read never change height.
   const [own, setOwn] = useState<{ w: number; h: number } | null>(null)
   const size = own ?? guess
+  const scale = fitScale(size, across, tall, zoom)
   return (
     <div
       ref={sheet}
@@ -945,7 +956,7 @@ const PdfPage = memo(function PdfPage({ doc, page, scale, guess, rank, marks, fl
       data-own={own ? "" : undefined}
       style={{ width: size.w * scale, height: size.h * scale, "--total-scale-factor": scale } as React.CSSProperties}
     >
-      {rank !== undefined && <PageDrawing sheet={sheet} doc={doc} page={page} scale={scale} rank={rank} marks={marks} flash={flash} onWords={onWords} dark={dark} onOwn={setOwn} />}
+      {rank !== undefined && <PageDrawing sheet={sheet} doc={doc} page={page} scale={scale} room={{ across, tall, zoom }} rank={rank} marks={marks} flash={flash} onWords={onWords} dark={dark} onOwn={setOwn} />}
     </div>
   )
 })
@@ -961,7 +972,7 @@ function copyOf(canvas: HTMLCanvasElement): HTMLCanvasElement {
   return copy
 }
 
-function PageDrawing({ sheet, doc, page, scale, rank, marks, flash, onWords, dark, onOwn }: { sheet: React.RefObject<HTMLDivElement | null>; doc: PDFDocumentProxy; page: number; scale: number; rank: number; marks: PdfMark[]; flash?: string | null; onWords?: (mark: PdfMark, quote: string) => void; dark: boolean; onOwn: React.Dispatch<React.SetStateAction<{ w: number; h: number } | null>> }): null {
+function PageDrawing({ sheet, doc, page, scale, room, rank, marks, flash, onWords, dark, onOwn }: { sheet: React.RefObject<HTMLDivElement | null>; doc: PDFDocumentProxy; page: number; scale: number; room: { across: number; tall: number; zoom: number }; rank: number; marks: PdfMark[]; flash?: string | null; onWords?: (mark: PdfMark, quote: string) => void; dark: boolean; onOwn: React.Dispatch<React.SetStateAction<{ w: number; h: number } | null>> }): null {
   // The words on this page are laid out: marks can be measured against them.
   const [worded, setWorded] = useState(0)
   const key = marks.map((mark) => `${mark.id}:${mark.color ?? ""}`).join(" ")
@@ -1019,17 +1030,19 @@ function PageDrawing({ sheet, doc, page, scale, rank, marks, flash, onWords, dar
         setWorded((count) => count + 1)
       })
     }
-    const sized = (proxy: PDFPageProxy): void => {
+    /** Its own size, kept on the sheet. False when the sheet was laid out at another page's size (page 1's, a guess)
+     *  that gave it another scale: it is drawn again at its own, so this drawing stops. */
+    const sized = (proxy: PDFPageProxy): boolean => {
       opened.current = true
       const { width: w, height: h } = proxy.getViewport({ scale: 1 })
       onOwn((was) => (was && was.w === w && was.h === h ? was : { w, h }))
+      return fitScale({ w, h }, room.across, room.tall, room.zoom) === scale
     }
     // Drawn sharp a moment ago: shown at once, without waiting a turn; only its words are laid again.
     const cached = keptPage(key)
     if (cached) {
       void doc.getPage(page).then((proxy) => {
-        if (!live) return
-        sized(proxy)
+        if (!live || !sized(proxy)) return
         // A picture is one element and can stand in one sheet only: one still shown elsewhere (the same page in a
         // note beside its reader, or two notes holding the same file) is copied, never taken from that sheet, which
         // went blank.
@@ -1054,8 +1067,7 @@ function PageDrawing({ sheet, doc, page, scale, rank, marks, flash, onWords, dar
         if (outranked(rank)) return void (turn.current = drawInTurn(rank, draw))
       }
       const proxy = await doc.getPage(page)
-      if (!live || stopped()) return
-      sized(proxy)
+      if (!live || stopped() || !sized(proxy)) return
       const viewport = proxy.getViewport({ scale })
       // A rough picture first, at half the view's size, so the page shows while the sharp one is drawn.
       // Skipped when a picture of it is already up (a zoom): the old one stays until the sharp one replaces it;
