@@ -1283,26 +1283,35 @@ try {
     // every frame of each move drawn in time, and the words' size only ever the page's or the room's, never one between.
     // Timed from the press itself, for 700 ms; the run's own pictures held through it (they take the window's thread).
     await s.size(1890, 1050); await wait(1200)
-    // Read on every frame from the press for 700 ms: the words' size, and the gaps between frames while the page or the
-    // room is part way faded (the move itself); and how long from the press until the move is first seen.
-    const roomMoveFrom = (kind) => h.evaluate((kind) => new Promise((done) => {
+    // Read on every frame from the press (or from writing mode coming or going) for 700 ms: the words' size, and the
+    // gaps between frames while what fades (the room's box, or the words in writing mode) is part way faded, the move
+    // itself; and how long from the press until the move is first seen.
+    const roomMoveFrom = (kind, fades = 'box') => h.evaluate(([kind, fades]) => new Promise((done) => {
       const sizes = [], gaps = []
       let last = 0, start = 0, was = null, seen = null
       const tick = (now) => {
         const box = document.querySelector('[data-day-write]')
         const one = box?.querySelector('.tiptap.ProseMirror')
         if (one) sizes.push(Math.round(parseFloat(getComputedStyle(one).fontSize) * 10) / 10)
-        const fade = box ? Number(getComputedStyle(box).opacity) : 1
+        const it = fades === 'words' ? one : box
+        const fade = it ? Number(getComputedStyle(it).opacity) : 1
         const moving = (value) => value !== null && value > 0.02 && value < 0.98
         if (seen === null && moving(fade)) seen = Math.round(now - start)
         if (last && (moving(fade) || moving(was))) gaps.push(now - last)
         last = now
         was = fade
         if (now - start < 700) requestAnimationFrame(tick)
-        else done({ frames: gaps.length, longest: Math.round(Math.max(0, ...gaps)), over20: gaps.filter((gap) => gap > 20).length, seen, sizes: [...new Set(sizes)], room: !!document.querySelector('[data-room]') })
+        else done({ frames: gaps.length, longest: Math.round(Math.max(0, ...gaps)), over20: gaps.filter((gap) => gap > 20).length, seen, sizes: [...new Set(sizes)], room: !!document.querySelector('[data-room]'), writing: document.documentElement.hasAttribute('data-day-writing') })
       }
-      addEventListener(kind, () => (start = performance.now(), requestAnimationFrame(tick)), { capture: true, once: true })
-    }), kind)
+      const go = () => (start = performance.now(), requestAnimationFrame(tick))
+      if (kind !== 'writing') return void addEventListener(kind, go, { capture: true, once: true })
+      // Writing mode comes a few words in and goes by Esc: timed from the moment it changes, at most 8 s waited for.
+      const root = document.documentElement
+      const now = root.hasAttribute('data-day-writing')
+      const seen8 = setTimeout(() => (watch.disconnect(), done({ frames: 0, longest: 0, over20: 0, seen: null, sizes: [], room: false, writing: now })), 8000)
+      const watch = new MutationObserver(() => root.hasAttribute('data-day-writing') !== now && (watch.disconnect(), clearTimeout(seen8), go()))
+      watch.observe(root, { attributes: true, attributeFilter: ['data-day-writing'] })
+    }), [kind, fades])
     const sizeNow = () => h.evaluate(() => { const one = document.querySelector('[data-day-write] .tiptap.ProseMirror'); return one ? Math.round(parseFloat(getComputedStyle(one).fontSize) * 10) / 10 : null })
     await s.holdFrames(true)
     const pageSize = await sizeNow()
@@ -1318,16 +1327,54 @@ try {
     await h.keyboard.press('Escape')
     const goneOut = await outOfRoom
     await wait(600)
+    // Writing mode the same (the owner, 18 Dec: "yes make writing mode quick too"): a few words typed into the day's box,
+    // and Esc out; its words take the same larger step, under a short fade, never a glide.
+    await dayBox.click({ position: { x: 20, y: 20 } }).catch(() => {})
+    const intoWriting = roomMoveFrom('writing', 'words')
+    await h.keyboard.type('One more line for the day ', { delay: 60 })
+    const wentWriting = await intoWriting
+    await wait(400)
+    const outOfWriting = roomMoveFrom('writing', 'words')
+    await h.keyboard.press('Escape')
+    const leftWriting = await outOfWriting
+    await wait(400)
+    await dayBox.click({ position: { x: 20, y: 20 } }).catch(() => {})
+    for (let i = 0; i < 6; i++) await h.keyboard.press('Meta+a')
+    await h.keyboard.press('Backspace'); await wait(400)
+    for (let i = 0; i < 3 && (await h.evaluate(() => document.documentElement.hasAttribute('data-writer-shown'))); i++) { await h.keyboard.press('Escape'); await wait(500) }
     await s.holdFrames(false)
     const settled = (move) => move.sizes.every((one) => one === pageSize || one === roomSize)
     const smooth = (move) => move.frames >= 6 && move.longest < 34 && move.over20 <= 3 && move.seen !== null && move.seen <= 250
     check('Journal › Day: into the quiet room and out, at 1890 by 1050, each move seen within 250 ms of the press, every frame of it drawn in time (none held 34 ms, at most 3 over 20 ms), and the words only ever at the page\'s size or the room\'s',
       goneIn.room && !goneOut.room && smooth(goneIn) && smooth(goneOut) && settled(goneIn) && settled(goneOut), JSON.stringify({ pageSize, roomSize, goneIn, goneOut }))
+    check('Journal › Day: into writing mode a few words in and out by Esc, at 1890 by 1050, each step seen within 250 ms, every frame of it drawn in time, and the words only ever at the page\'s size or the larger one',
+      wentWriting.writing && !leftWriting.writing && smooth(wentWriting) && smooth(leftWriting) && settled(wentWriting) && settled(leftWriting) && wentWriting.sizes.includes(roomSize), JSON.stringify({ pageSize, roomSize, wentWriting, leftWriting }))
     await s.size(1300, 900); await wait(1200)
 
     // The week's box: typed in, then Day and back to Week at once, then typed on. Both lines kept, and no "changed elsewhere".
     await cmdk("Week's page", "Week's page")
     const week = '[data-week-write] [contenteditable="true"]'
+    // Every line of a wrapped paragraph in the week's box starts on one left edge: "Friday." after a goal's chip stood 1px
+    // right of "This week:" above it, a date word's padding not given back (the owner, 18 Dec). Read from each line's
+    // first letter, in every paragraph that wraps.
+    await wait(800)
+    const edges = await h.evaluate((sel) => [...(document.querySelector(sel)?.querySelectorAll('p') ?? [])].flatMap((para) => {
+      const left = para.getBoundingClientRect().left
+      const starts = new Map()
+      const walk = document.createTreeWalker(para, NodeFilter.SHOW_TEXT)
+      for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+        if (t.parentElement.closest('.tiptap-note-link, [contenteditable="false"]')) continue
+        for (let i = 0; i < t.length; i++) {
+          if (!t.data[i].trim()) continue
+          const range = document.createRange(); range.setStart(t, i); range.setEnd(t, i + 1)
+          const box = range.getClientRects()[0]
+          if (box && !starts.has(Math.round(box.top))) starts.set(Math.round(box.top), { left: Math.round((box.left - left) * 10) / 10, word: t.data.slice(i, i + 8) })
+        }
+      }
+      return starts.size > 1 ? [[...starts.values()]] : []
+    }), week)
+    check("Journal › Week: each wrapped line in the week's box starts on the first line's left edge (within 1px), a date word or a chip before it or not",
+      edges.length > 0 && edges.every((lines) => lines.every((one) => Math.abs(one.left - lines[0].left) <= 1)), JSON.stringify(edges.slice(0, 4)))
     const typeAtEnd = async (words) => {
       const box = h.locator(week).first()
       await box.scrollIntoViewIfNeeded()
