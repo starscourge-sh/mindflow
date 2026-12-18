@@ -316,7 +316,7 @@ try {
     const signCursor = sign ? await h.locator(`${NOTE} [data-note-lock]`).first().evaluate((one) => getComputedStyle(one).cursor) : null
     // A word typed into it, as a person who forgot it was locked.
     const before = await words()
-    await h.locator(`${NOTE} .tiptap.ProseMirror p`).first().click({ timeout: 3000 }).catch(() => {}); await h.keyboard.press('End')
+    await h.locator(`${NOTE} .tiptap.ProseMirror p`).first().click({ timeout: 3000 }).catch(() => {}); await h.keyboard.press('Meta+ArrowRight')
     await h.keyboard.type(' nope', { delay: 40 }); await h.waitForTimeout(800)
     const after = await words()
     const told = await notice()
@@ -339,7 +339,7 @@ try {
     // Back in the main window: the sign is gone and the words take typing again, kept.
     await boxAway(); await mainUp(); await h.waitForTimeout(1200)
     const signGone = !(await h.locator(`${NOTE} [data-note-lock]`).first().isVisible().catch(() => false))
-    await h.locator(`${NOTE} .tiptap.ProseMirror p`).first().click({ timeout: 3000 }).catch(() => {}); await h.keyboard.press('End')
+    await h.locator(`${NOTE} .tiptap.ProseMirror p`).first().click({ timeout: 3000 }).catch(() => {}); await h.keyboard.press('Meta+ArrowRight')
     await h.keyboard.type(' again', { delay: 40 }); await h.waitForTimeout(2000)
     const typedAgain = await words()
     const keptAgain = (await h.evaluate((id) => window.api.captures.get(id), kept?.id))?.label ?? ''
