@@ -59,7 +59,11 @@ try {
     // The Journal, the Calendar's own events, routines offered and named people, as the old book had them.
     journal: n('select (select count(*) from day_pages) + (select count(*) from journal) + (select count(*) from period_pages)'),
     events: n('select count(*) from events where binned_at is null'),
-    practices: (await v('practices:list')).length
+    practices: (await v('practices:list')).length,
+    // Where each open task stood: Start fresh holds it there, never in "From before" (the owner, 18 Dec: 86 tasks taken
+    // out of nine projects, "these projects are not honestly empty").
+    filed: (() => { const db = new DatabaseSync(file, { readOnly: true }); try { return db.prepare(`select id, project_id as project from tasks where status = 'open' and project_id is not null and not ${LIGHT}`).all() } finally { db.close() } })(),
+    projects: n("select count(*) from note_groups where list = 'projects'")
   }
   // Something opened from ⌘K before the fresh start, as anyone would have.
   await v('picks:add', 'view:home', 'ho')
@@ -132,8 +136,13 @@ try {
   await check('Review has no decks and nothing due', (await v('decks:list')).length === 0 && made.length === 0 && (await v('review:queue')).length === 0, `decks from tags: ${made.join(', ')}`)
   // ⌘K forgets what was opened before too (the owner, 3 Dec): before typing it leads with nothing from the old book.
   await check('⌘K remembers no picks from before', n('select count(*) from picks') === 0, String(n('select count(*) from picks')))
-  // Every open task is on hold in "From before", and each light subtask went with its task, never left standing in
-  // its old project as a task of its own.
+  // Every open task is on hold, each in the project it stood in (a task in no project in "From before"), its light
+  // subtasks with it; no project is deleted, each archived holding its own tasks.
+  {
+    const moved = before.filed.filter((one) => sql('select project_id as project from tasks where id = ?', one.id)?.project !== one.project)
+    const projects = n("select count(*) from note_groups where list = 'projects'")
+    await check(`every open task held in its own project (${before.filed.length}), no project deleted`, before.filed.length > 0 && moved.length === 0 && projects >= before.projects, JSON.stringify({ moved: moved.length, projects, was: before.projects }))
+  }
   const standing = n(`select count(*) from tasks where status = 'open' and held_at is null and not ${LIGHT}`)
   const leftBehind = n(`select count(*) from tasks k join tasks p on p.id = k.step_of where k.status = 'open' and p.held_at is not null and k.project_id is not p.project_id`)
   await check('Tasks shows none of the old open tasks, their light subtasks gone with them', standing === 0 && leftBehind === 0, JSON.stringify({ standing, leftBehind }))

@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
+import { randomUUID } from 'node:crypto'
 import { LIGHT } from './light-subtask.ts'
 import { personKey } from './names.ts'
 
@@ -44,6 +45,58 @@ export function iceGoalsLeft(db: DatabaseSync, now: string): number {
     throw error
   }
   return ids.length
+}
+
+/**
+ * Start fresh's tasks and projects (start-fresh.ts), inside its transaction. Every open task goes on hold where it stands,
+ * in its own project and group; only tasks in no project (open ones, and done ones) go into one archived "From before",
+ * their light subtasks with them. Then every project is archived, its tasks with it, so the Archive shows each project
+ * honestly with its own tasks and bringing it back brings them back in it. Each is written to fresh_away. The owner's
+ * book lost 86 open tasks out of nine projects into "From before" and showed the projects as "Nothing yet" (18 Dec:
+ * "these projects are not honestly empty"). `before`: the "From before" an earlier Start fresh made, if still there.
+ * Gives back how many were put away and the "From before" used (null when nothing needed one).
+ */
+export function putTasksAway(db: DatabaseSync, at: string, before: string | null): { away: number; project: string | null } {
+  // A record not yet brought back is kept: held twice in a minute, the owner's second Start fresh wrote "From before"
+  // over where 67 tasks had been, so bringing one back sent it nowhere (18 Dec).
+  const record = db.prepare(`insert into ${AWAY} (kind, id, was, at) values (?, ?, ?, ?)
+    on conflict (kind, id) do update set was = excluded.was, at = excluded.at, back_at = null where ${AWAY}.back_at is not null`)
+  const open = db.prepare(`select id, project_id as project, task_group as 'group', held_at as held from tasks where status = 'open' and not ${LIGHT}`).all() as { id: string; project: string | null; group: string | null; held: string | null }[]
+  const doneLoose = (db.prepare(`select id from tasks where status = 'done' and project_id is null and not ${LIGHT}`).all() as { id: string }[]).map((one) => one.id)
+  const loose = open.filter((one) => !one.project)
+  let project = before && db.prepare("select 1 from note_groups where id = ? and list = 'projects'").get(before) ? before : null
+  if ((loose.length || doneLoose.length) && !project) {
+    project = randomUUID()
+    db.prepare("insert into note_groups (id, list, name, parent_id, folder, starred, created_at, archived_at) values (?, 'projects', 'From before', null, 1, 0, ?, ?)").run(project, at, at)
+    const end = db.prepare("select max(position) as at from note_order where list = 'projects'").get() as { at: number | null }
+    db.prepare("insert or replace into note_order (list, id, position) values ('projects', ?, ?)").run('g:' + project, (end.at ?? -1) + 1)
+  }
+  let away = 0
+  // A loose task's light subtasks go with it, read before any task moves: one in no project of its own stays its task's.
+  const lightsOf = db.prepare(`select id from tasks where tasks.step_of = ? and ${LIGHT}`)
+  const lights = new Map(loose.map((one) => [one.id, (lightsOf.all(one.id) as { id: string }[]).map((kid) => kid.id)]))
+  for (const one of open) {
+    record.run('task', one.id, JSON.stringify({ project: one.project, group: one.group, held: one.held }), at)
+    if (one.project) db.prepare('update tasks set held_at = coalesce(held_at, ?) where id = ?').run(at, one.id)
+    else {
+      db.prepare('update tasks set project_id = ?, task_group = null, held_at = coalesce(held_at, ?) where id = ?').run(project, at, one.id)
+      for (const kid of lights.get(one.id) ?? []) db.prepare('update tasks set project_id = ?, task_group = null where id = ?').run(project, kid)
+    }
+    away++
+  }
+  for (const id of doneLoose) {
+    record.run('task', id, JSON.stringify({ project: null, group: null, held: null }), at)
+    db.prepare('update tasks set project_id = ? where id = ?').run(project, id)
+    away++
+  }
+  // Every project, its tasks in it: archived where it stands, under Projects' “Archived”; nothing is deleted. A task
+  // brought back brings its project back with it (start-fresh.ts broughtBack).
+  for (const one of db.prepare("select id from note_groups where list = 'projects' and archived_at is null").all() as { id: string }[]) {
+    record.run('project', one.id, '{}', at)
+    db.prepare('update note_groups set archived_at = ? where id = ?').run(at, one.id)
+    away++
+  }
+  return { away, project }
 }
 
 /**
