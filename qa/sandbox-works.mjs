@@ -659,11 +659,12 @@ try {
   const narrow = await tiedNote('row three')
   await size(1440, 900); await wait(900)
   check('…the window narrowed, the note stays on its word and level with the row the word wraps to', level(narrow) && narrow.word === written.word, JSON.stringify(narrow))
-  // Into a quote and back, then a heading, by the keys a person uses, the caret in the line.
+  // Into a quote, then a heading, as a person makes them, the caret in the line: "/" and Quote (the app has no quote key;
+  // ⇧⌘B hides the sidebars), then ⌥⌘2. A heading's words stand a few pixels higher in their taller line than the note's
+  // smaller words do, which `level` allows.
   const caretIn = async () => { const now = await row3() ?? third; await h.mouse.click(now.x + 400, now.top + now.line / 2); await wait(200) }
-  await caretIn(); await h.keyboard.press('Meta+Shift+b'); await wait(600)
+  await caretIn(); await h.keyboard.type(' /Quote', { delay: 30 }); await wait(400); await h.keyboard.press('Enter'); await wait(600)
   const asQuote = await tiedNote('row three')
-  await h.keyboard.press('Meta+Shift+b'); await wait(400)
   await h.keyboard.press('Meta+Alt+2'); await wait(600)
   const headed = await tiedNote('row three')
   check('…the line made a quote, then a heading, the note stays on its word, level with it', asQuote.inQuote && level(asQuote) && headed.kind === 'h2' && level(headed) && headed.word === written.word, JSON.stringify({ asQuote, headed }))
