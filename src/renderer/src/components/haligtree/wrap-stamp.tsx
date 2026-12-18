@@ -1,9 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import HoloCard from '@/components/ui/holo-card-rb'
 import { still } from '@/lib/motion'
 import { dayjs } from '../../../../main/dates'
-import { Postmark } from './memory-postcard'
-import { TYPE } from './wrap-look'
 
 /**
  * A digest's stamp: how a finished week, month or year announces itself (on Home's cover, in the sidebar's corner
@@ -37,92 +35,7 @@ export function stampOf(id: string): { ink: (typeof INKS)[number]; art: string; 
   return { ink: INKS[n(INKS.length)], art: ART[n(ART.length)], layout: n(3) as Layout, tilt: (n(7) - 3) * 0.8, frank: n(3), shift: [(n(5) - 2) * 0.45, (n(5) - 2) * 0.45], seed: n(100000) }
 }
 
-/** The span's name as a stamp prints it: "WEEK 48", "NOVEMBER", "2026". */
-const nameOf = (id: string): string => {
-  const [period, at] = [id.slice(0, id.indexOf(':')), id.slice(id.indexOf(':') + 1)]
-  if (period === 'year') return at
-  if (period === 'month') return dayjs(`${at}-01`).format('MMMM').toUpperCase()
-  // The week's number as calendars print it (ISO: weeks start on Monday, week 1 holds the year's first Thursday).
-  const day = dayjs(at)
-  return `WEEK ${Math.floor((day.diff(day.startOf('year'), 'day') + 1 - (day.day() || 7) + 10) / 7)}`
-}
 
-/** Paper fibre and ink speckle, one tile of noise drawn once, laid over the paper and the print. */
-const NOISE = `url("data:image/svg+xml;utf8,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.22 0'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>")}")`
-
-/**
- * The stamp. `figure` is the span's headline ("39 gems and 9 pages kept"): its first number prints large and the
- * words small, as a stamp prints its value. Sized by `width`; the rest scales with it. Made to read as a real one:
- * toned paper with its fibre, an edge torn along its perforations (half holes cut from the edge), ink that took
- * unevenly with soft ragged edges, the sun printed a hair off its frame as a second ink is, light falling across the
- * paper, and the postmark struck over its corner in the same ink, running off onto the page beside it.
- */
-export function WrapStamp({ id, title, figure, width, live = true, className = '', style }: { id: string; title: string; figure: string; width: number; /** Foil and glint on: off for a tile's thumbnail. */ live?: boolean; className?: string; style?: CSSProperties }): React.JSX.Element {
-  const { ink, art, layout, tilt, frank, shift, seed } = stampOf(id)
-  const value = /\d[\d,]*/.exec(figure)?.[0] ?? '·'
-  const words = figure.replace(value, '').trim()
-  const year = `’${(/\d{4}/.exec(id)?.[0] ?? dayjs().format('YYYY')).slice(2)}`
-  const box = useRef<HTMLDivElement>(null)
-  const [at, setAt] = useState<{ x: number; y: number } | null>(null)
-  const calm = still() || !live
-  const u = width / 100
-  // The perforations: half holes cut from the edge, a hole's width apart.
-  const hole = Math.max(1.4, u * 2.1)
-  const pitch = hole * 3
-  const perforated = `linear-gradient(#000 0 0) content-box, radial-gradient(circle ${hole}px, #0000 96%, #000) ${-pitch / 2}px ${-pitch / 2}px / ${pitch}px ${pitch}px round`
-  const rough = `mf-stamp-ink-${seed}`
-  const sun = { 0: { left: 16, top: 26, size: 64 }, 1: { left: 44, top: 12, size: 48 }, 2: { left: 8, top: 40, size: 58 } }[layout]
-  const dark = ink.paper === '#191716'
-  const move = (event: React.PointerEvent): void => {
-    if (calm || !box.current) return
-    const r = box.current.getBoundingClientRect()
-    setAt({ x: (event.clientX - r.left) / r.width, y: (event.clientY - r.top) / r.height })
-  }
-  return (
-    <div ref={box} data-wrap-stamp={id} onPointerMove={move} onPointerLeave={() => setAt(null)} className={`relative shrink-0 ${className}`}
-      style={{ width, height: width * 1.28, perspective: 600, ...style }}>
-      {/* The print's ragged edge: each ink shape pushed out of true a fraction, as type and blocks press into paper. */}
-      <svg aria-hidden width="0" height="0" className="absolute">
-        <filter id={rough}><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed={seed % 97} /><feDisplacementMap in="SourceGraphic" scale={Math.max(0.8, u * 1.1)} /></filter>
-      </svg>
-      <div className="relative size-full transition-transform duration-300 ease-(--mf-ease)"
-        style={{ transform: `rotate(${tilt}deg)${at ? ` rotateX(${(0.5 - at.y) * 14}deg) rotateY(${(at.x - 0.5) * 16}deg) scale(1.03)` : ''}`, filter: `drop-shadow(0 ${u * 0.6}px ${u * 0.6}px rgb(0 0 0 / 0.22)) drop-shadow(0 ${u * 3}px ${u * 5}px rgb(0 0 0 / 0.16))` }}>
-        {/* The paper, its fibre, its perforated edge. */}
-        <div className="absolute inset-0" style={{ padding: hole, background: `${NOISE} 0 0 / ${Math.round(110 * Math.max(0.5, u))}px, ${ink.paper}`, backgroundBlendMode: dark ? 'screen' : 'multiply', mask: perforated, WebkitMask: perforated }} />
-        {/* The printed field, inside its frame line, in ink that took unevenly. */}
-        <div className="absolute overflow-hidden" style={{ inset: hole * 2.6, color: ink.ink, outline: `${Math.max(0.75, u * 0.45)}px solid ${ink.ink}`, outlineOffset: -Math.max(0.75, u * 0.45), filter: `url(#${rough})` }}>
-          <div aria-hidden className="absolute rounded-full" style={{ left: `${sun.left}%`, top: `${sun.top}%`, width: `${sun.size}%`, aspectRatio: '1', background: ink.sun, transform: `translate(${shift[0] * u}px, ${shift[1] * u}px)` }} />
-          <div aria-hidden className="absolute [&>svg]:size-full" style={{ left: `${sun.left + sun.size * 0.12}%`, top: `${sun.top + sun.size * 0.1}%`, width: `${sun.size * 0.76}%`, aspectRatio: '1', color: ink.ink }} dangerouslySetInnerHTML={{ __html: art }} />
-          <p className="absolute m-0 leading-[0.85] tabular-nums" style={{ fontFamily: TYPE.display, fontSize: u * (value.length > 3 ? 16 : 22), ...(layout === 1 ? { left: '7%', bottom: '19%' } : { left: '7%', top: '4%' }) }}>{value}</p>
-          <p className="absolute m-0 font-bold" style={{ fontFamily: TYPE.label, fontSize: u * 6, color: ink.mark, ...(layout === 2 ? { right: '7%', top: '5%' } : { right: '7%', bottom: '19%' }) }}>{year}</p>
-          <div className="absolute inset-x-[7%] bottom-[4%]" style={{ fontFamily: TYPE.label }}>
-            <p className="m-0 truncate font-extrabold tracking-[0.04em]" style={{ fontSize: u * 6.4 }}>{nameOf(id)}</p>
-            <p className="m-0 line-clamp-2 font-semibold tracking-[0.06em] uppercase" style={{ fontSize: u * 3.4, lineHeight: 1.25 }}>{words || title}</p>
-          </div>
-          {/* Where the ink thinned: the paper showing through in specks. */}
-          <div aria-hidden className="absolute inset-0" style={{ background: `${NOISE} 0 0 / ${Math.round(90 * Math.max(0.5, u))}px`, mixBlendMode: 'screen', opacity: dark ? 0.12 : 0.38 }} />
-        </div>
-        {/* Light across the paper, brighter at the top left. */}
-        <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: 'linear-gradient(135deg, rgb(255 255 255 / 0.2), transparent 38%, transparent 70%, rgb(0 0 0 / 0.1))', mask: perforated, WebkitMask: perforated, padding: hole }} />
-        {/* Franked: the postmark struck over its left edge, its cancel lines running off onto the page beside it, never over the words to its right. */}
-        {width >= 50 && (
-          <div aria-hidden className="pointer-events-none absolute" style={{ width: width * 0.86, opacity: dark ? 0.6 : 0.78, mixBlendMode: dark ? 'normal' : 'multiply', filter: `url(#${rough})`, ...(frank === 0 ? { left: -width * 0.34, bottom: width * 0.05 } : frank === 1 ? { left: -width * 0.32, top: width * 0.06 } : { left: -width * 0.26, bottom: width * 0.42 }), transform: `rotate(${frank === 1 ? 7 : -8}deg)` }}>
-            <Postmark at={dayjs().toISOString()} color={dark ? ink.ink : '#1d1a17'} className="w-full" />
-          </div>
-        )}
-        {/* The foil: light that follows the pointer across the paper. */}
-        {!calm && (
-          <div aria-hidden className="pointer-events-none absolute inset-0 transition-opacity duration-300" style={{
-            opacity: at ? 0.55 : 0, mixBlendMode: 'color-dodge', mask: perforated, WebkitMask: perforated, padding: hole,
-            background: at ? `radial-gradient(circle at ${at.x * 100}% ${at.y * 100}%, rgb(255 255 255 / 0.55), transparent 45%), linear-gradient(${115 + at.x * 40}deg, #ff6b6b33, #ffd93d33, #6bcb7733, #4d96ff33, #c77dff33)` : undefined
-          }} />
-        )}
-        {/* While it waits, a glint crosses it now and then: something is here. */}
-        {!calm && <div aria-hidden className="mf-stamp-glint pointer-events-none absolute inset-0 overflow-hidden" style={{ mask: perforated, WebkitMask: perforated, padding: hole }}><span /></div>}
-      </div>
-    </div>
-  )
-}
 
 /** The one word a stamp prints large, from what the span's figure counts: "CAUGHT", "KEPT", "WRITTEN". */
 const WORD: [RegExp, string][] = [[/caught/i, 'CAUGHT'], [/kept/i, 'KEPT'], [/wrote|written/i, 'WRITTEN'], [/read/i, 'READ'], [/focus/i, 'FOCUS']]

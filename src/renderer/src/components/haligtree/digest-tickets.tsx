@@ -41,8 +41,8 @@ const worn = (of: string): string => {
 
 /** A printed barcode, the same for the same words: upright bars, or bars lying down for a tall stub. */
 function Bars({ of, lying = false }: { of: string; lying?: boolean }): React.JSX.Element {
-  let at = 0
-  const bars = barsOf(of, 46).map((wide, i) => { const x = at; at += wide + 1 + (i % 3); return { x, wide } })
+  const bars = barsOf(of, 46).reduce<{ x: number; wide: number }[]>((all, wide, i) => [...all, { x: all.length ? all[all.length - 1].x + all[all.length - 1].wide + 1 + ((i - 1) % 3) : 0, wide }], [])
+  const at = bars[bars.length - 1].x + bars[bars.length - 1].wide + 1
   return (
     <svg aria-hidden viewBox={lying ? `0 0 10 ${at}` : `0 0 ${at} 10`} preserveAspectRatio="none" className="tk-bars">
       {bars.map(({ x, wide }) => <rect key={x} {...(lying ? { x: 0, y: x, width: 10, height: wide } : { x, y: 0, width: wide, height: 10 })} fill="currentColor" />)}
@@ -130,5 +130,20 @@ export function Tickets({ period, from, days, book, figures, art, at }: TicketPr
         </div>
       </motion.div>
     </div>
+  )
+}
+
+/**
+ * The ticket as a row's mark (Home's tiles of digests opened lately): its own cut, stock and number, small, so a week's,
+ * a month's and a year's read apart at a glance (the 18 Dec board, "Home keeps the ticket"). No picture: a tile has no
+ * room to show one truly.
+ */
+export function TicketChip({ period, from }: { period: 'week' | 'month' | 'year'; from: string }): React.JSX.Element {
+  const issue = period === 'year' ? dayjs(from).format('YY') : issueOf(period, from)
+  return (
+    <span aria-hidden data-ticket-chip={CUT[period]} className="tk-chip">
+      <b>{issue}</b>
+      {period === 'week' ? <span className="tk-chip-bars"><Bars of={from} /></span> : <i />}
+    </span>
   )
 }

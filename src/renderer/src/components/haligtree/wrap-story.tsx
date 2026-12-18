@@ -38,7 +38,7 @@ import { quoted } from '../../../../main/clip'
 import { pictureOfElement } from '@/lib/offscreen-picture'
 import { pictureName } from '@/lib/picture-name'
 import { useCornerDock } from '@/lib/layer-watch'
-import { WrapStamp, WrapTicket } from './wrap-stamp'
+import { WrapTicket } from './wrap-stamp'
 import { CARD_SHADOW, FLOWN, H as CARD_H, PlaneRun, PostcardFace, RUN_SECONDS, W as CARD_W, type Run } from './postcard'
 import { DayLeaf, Press, Slip } from './digest-form'
 import { Postmark } from './memory-postcard'
@@ -47,7 +47,7 @@ import type { DaySky } from '../../../../main/sky'
 import { PRESS, PressInk } from './ink'
 import { MonthOnFilm, ThoughtOverDrawing, WeekReel, WhoYouMet, WrapHeld } from './digest-reel'
 import { Cover, COVER_SHARE, IssueStamp, Piled, PileLine, PrintPile, usePrint, type Issue, type TallPrint } from './digest-prints'
-import { Tickets, type TicketFigure } from './digest-tickets'
+import { TicketChip, Tickets, type TicketFigure } from './digest-tickets'
 import { MonthOfWeeks, YearOfMonths } from './digest-gathered'
 import { Planner, type PlannerDay } from './digest-planner'
 import { Art, DAY_SMALL, DayMark, freshPaintings, Struck, HabitDots, Held, HourDots, MonoCard, Painting, paintingFor, Receipt, WordBars, CoilStamp, Shelf, ThemeCountdown } from './wrap-series'
@@ -3156,7 +3156,8 @@ export function WrapTiles(): React.JSX.Element {
   return <>{useWrapsOut().filter((one) => one.seen).map((ready) => (
     <button key={ready.id} type="button" data-nav data-wrap-tile={ready.id} onClick={(event) => openReady(ready, event.currentTarget)}
       className="flex h-12 w-full min-w-0 cursor-pointer items-center gap-3 overflow-hidden rounded-md bg-foreground/[0.05] pr-10 pl-[calc(var(--list-ink)-var(--list-edge))] text-left outline-none transition-colors duration-150 hover:bg-foreground/[0.09] focus-visible:bg-foreground/[0.09] focus-visible:ring-2 focus-visible:ring-ring/50">
-      <span className="relative grid size-8 shrink-0 place-items-center"><WrapStamp id={ready.id} title={ready.title} figure={ready.headline} width={26} live={false} /></span>
+      {/* Its own ticket, as a week's, a month's or a year's (the 18 Dec board), never the stamp all three share. */}
+      <span className="relative grid h-9 w-11 shrink-0 place-items-center"><TicketChip period={ready.period} from={spanOf(ready.id).from} /></span>
       <span className="line-clamp-2 min-w-0 flex-1 text-control leading-tight font-medium text-foreground">{ready.title}</span>
     </button>
   ))}</>

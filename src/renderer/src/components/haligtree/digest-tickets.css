@@ -112,3 +112,13 @@
   .dp-piled { grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr); }
   .dp-tall { display: block; }
 }
+
+/* The ticket as a row's mark (TicketChip): the same stock and cut, small. */
+.tk-chip { display: inline-flex; align-items: center; justify-content: center; gap: 3px; color: #1d150e; background: #f3f0e8; font-family: 'Helvetica Neue', 'Archivo', Arial, sans-serif; font-size: 10px; line-height: 1; box-shadow: 0 1px 1px rgb(30 18 8 / 0.3), 0 0 0 0.5px rgb(30 18 8 / 0.25); }
+.tk-chip > b { font-weight: 400; font-variant-numeric: tabular-nums; }
+.tk-chip[data-ticket-chip='strip'] { width: 40px; height: 20px; border-radius: 2px; }
+.tk-chip-bars { width: 14px; height: 12px; }
+.tk-chip[data-ticket-chip='gallery'] { flex-direction: column; width: 20px; height: 32px; border-radius: 4px; background: #a9a34a; }
+.tk-chip[data-ticket-chip='chamfer'] { flex-direction: column; width: 18px; height: 34px; background: #ece4d2; clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px); }
+.tk-chip[data-ticket-chip='chamfer'] > b { font-family: 'Archivo Black', sans-serif; font-size: 9px; }
+.tk-chip > i { width: 70%; height: 1px; background: radial-gradient(circle, currentColor 40%, transparent 45%) 0 0 / 3px 1px repeat-x; }
