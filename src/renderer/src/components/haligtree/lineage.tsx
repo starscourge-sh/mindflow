@@ -16,7 +16,7 @@ import type { LucideIcon } from 'lucide-react'
 
 const ICON = { nugget: Gem, task: ListTodo, question: Orbit }
 /** A thing's sign: a note's by its kind and a page's (`signOf`), the rest by what it is. */
-const signFor = (one: One): LucideIcon => ICON[one.type as keyof typeof ICON] ?? signOf(one.type, one.kind)
+const signFor = (one: One): LucideIcon => ICON[one.type as keyof typeof ICON] ?? signOf(one.type, one.kind, one.id)
 const NAME: Record<string, string> = { capture: 'capture', nugget: 'gem', article: 'article', task: 'task', question: 'question' }
 
 type Lin = Awaited<ReturnType<typeof haligtree.lineage>>

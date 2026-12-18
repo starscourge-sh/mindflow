@@ -454,6 +454,32 @@ try {
   await menu(fRow, 'New page inside')
   check('its menu’s “New page inside” makes a page inside it too', await until(async () => Object.values(await c.v('folders:of', 'nuggets')).filter((one) => one === thesis.id).length === before2 + 2))
   await wait(600)
+  // An everyday user wants a board, not a page then a switch (the owner, 18 Dec: "create a kanban note directly"):
+  // “New board inside” makes one in the folder, open as a board with the caret in a new card under “To do”; the card
+  // typed lands there, the row in the tree wears the board's sign, and ⌥⌘B back to a page gives the page sign back.
+  const inThesis = async () => Object.entries(await c.v('folders:of', 'nuggets')).filter(([, folder]) => folder === thesis.id).map(([id]) => id)
+  const hadPages = await inThesis()
+  await menu(fRow, 'New board inside')
+  const boardId = await until(async () => (await inThesis()).find((id) => !hadPages.includes(id)))
+  check('“New board inside” makes a page inside it', !!boardId)
+  check('it opens as a board, three columns, the caret in a new card under “To do”', await until(() => h.evaluate(() => {
+    const lanes = [...document.querySelectorAll('[data-board] [data-lane-name]')].map((one) => one.textContent.trim())
+    const typing = document.activeElement?.closest('[data-add-card-line]')
+    return lanes.join('|') === 'To do|Doing|Done' && !!typing && typing.closest('[data-lane]')?.querySelector('[data-lane-name]')?.textContent.trim() === 'To do'
+  })), await h.evaluate(() => `${[...document.querySelectorAll('[data-board] [data-lane-name]')].map((one) => one.textContent.trim())} focus in ${document.activeElement?.outerHTML.slice(0, 80)}`))
+  await h.keyboard.type('Draft the reading list')
+  await h.keyboard.press('Enter')
+  await wait(300)
+  await h.keyboard.press('Escape')
+  await wait(400)
+  check('the card typed stands under “To do”', await until(() => h.evaluate(() => [...document.querySelectorAll('[data-board] [data-lane]')].find((lane) => lane.querySelector('[data-lane-name]')?.textContent.trim() === 'To do')?.querySelector('[data-board-card]')?.textContent.includes('Draft the reading list') ?? false)))
+  const boardRow = h.locator(`aside [data-side-thing="${boardId}"]`)
+  if (!(await boardRow.count())) { await fRow.hover(); await h.locator(`aside [data-folder-fold="${thesis.id}"]`).click(); await wait(600) }
+  check('its row in the tree wears the board sign', await until(async () => (await boardRow.locator('svg.lucide-square-kanban').count()) === 1))
+  await shot('new-board')
+  await h.keyboard.press('Meta+Alt+KeyB')
+  check('turned back to a page, the row wears the page sign again', await until(async () => (await boardRow.locator('svg.lucide-square-kanban').count()) === 0 && (await boardRow.locator('[data-icon]').count()) === 1))
+  await wait(400)
   // Its menu, grouped as Notion's, with when it was last changed at its foot.
   await fRow.click({ button: 'right' })
   await wait(300)

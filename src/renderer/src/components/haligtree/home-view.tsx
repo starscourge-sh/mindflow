@@ -110,7 +110,7 @@ const kindOf = (card: Pick<Card, 'type' | 'kind'>): (typeof CAPTURE_TYPES)[numbe
 const tintOf = (card: Pick<Card, 'type' | 'kind'>): string =>
   card.type === 'nugget' ? 'var(--tt-color-text-pink)' : card.type === 'article' ? 'var(--tt-color-text-brown)' : card.type === 'question' ? 'var(--tt-color-text-gray)' : kindOf(card).tint
 /** The icon that goes with its label: a Gem's gem, a Page's page sign (the one plain notes share, `signOf`), a note's kind. */
-const iconOf = (card: Pick<Card, 'type' | 'kind'>): typeof Orbit => (card.type === 'question' ? Orbit : card.type === 'nugget' ? Gem : card.type === 'article' ? signOf('article') : kindOf(card).icon)
+const iconOf = (card: Pick<Card, 'type' | 'kind' | 'id'>): typeof Orbit => (card.type === 'question' ? Orbit : card.type === 'nugget' ? Gem : card.type === 'article' ? signOf('article', null, card.id) : kindOf(card).icon)
 const kindLabel = (card: Card): string => (card.type === 'capture' ? kindOf(card).label : KIND_NAME[card.type])
 /** A card's name without its `#tags`: the heading over it says those. */
 const nameOf = (card: Pick<Card, 'title'>): string => splitTags(card.title).text || card.title || 'New note'

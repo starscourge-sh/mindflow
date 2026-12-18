@@ -397,6 +397,8 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^delete folder, keep what/i, FolderMinus],
   [/^archive them$/i, Archive],
   [/^new page/i, FilePlus],
+  // A page made already a board wears the board's sign, as the board's own rows and its pages in every list do.
+  [/^new board/i, SquareKanban],
   [/^new group|^group with|new note in group/i, FolderPlus],
   [/remove from group|^out of its group/i, FolderMinus],
   [/^move (\d[\d,]* )?to writing|^write (it |[\d,]+ )?out|^write out [\d,]+$/i, FileText],

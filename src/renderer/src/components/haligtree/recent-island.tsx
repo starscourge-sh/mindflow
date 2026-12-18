@@ -7,7 +7,7 @@ export type Opened = { id: string; type: string; title: string; kind: string | n
 const TIER = { nugget: Gem, question: Orbit, goal: Flag } as const
 /** A recently opened note's drawing: a capture's kind, a page's page sign (`signOf`), or its tier's. */
 export const openedIcon = (one: Opened): React.ComponentType<{ className?: string; style?: React.CSSProperties }> =>
-  TIER[one.type as keyof typeof TIER] ?? signOf(one.type, one.kind)
+  TIER[one.type as keyof typeof TIER] ?? signOf(one.type, one.kind, one.id)
 
 /** A PDF's own cover, small, in place of an icon: the drawing until the cover is ready. */
 function PdfCoverIcon({ one, className }: { one: Opened; className?: string }): React.JSX.Element {

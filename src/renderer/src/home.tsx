@@ -98,6 +98,7 @@ import { MenuPeek } from './components/haligtree/menu-peeks'
 import { useStickiesOut } from './lib/stickies-out'
 import { useReadsIn } from './lib/reads-in'
 import { call, unloaded, unread, useAppearance, useLive, haligtree, type Item, type Pin, type Settings, type Task } from './lib/haligtree'
+import { newBoard } from './lib/boards'
 import { Button } from '@/components/ui/button'
 import { allRecorded, recordAll } from './lib/recordings'
 import { IMPORT_WORDS, ImportSheet } from '@/components/haligtree/welcome-import'
@@ -2151,11 +2152,13 @@ export function Home(): React.JSX.Element {
   }
   // A new page, opened with its title ready to write, as Writing's own "New page" makes it; inside a folder when the +
   // was a folder's (Notion's "Add a page inside", the user, 15 Nov 2026: "what if i want to add a new page?").
-  const addPage = (folder: string | null = null): void => void haligtree.newArticle().then(async (id) => {
+  const addPage = (folder: string | null = null, make: () => Promise<string> = haligtree.newArticle): void => void make().then(async (id) => {
     if (folder) await groups.place([{ id, group: folder }])
     chime('promote')
     open('article', id)
   })
+  // “New board” beside every “New page”: a page that is already a board (lib/boards.ts), placed and opened the same way.
+  const addBoard = (folder: string | null = null): void => addPage(folder, newBoard)
   // A page sent with one of its groups named ("Show them" after a list with no dates):
   // once the page is drawn, that group's heading scrolled to the top.
   const landOnGroup = (heading: string): void => {
@@ -2184,16 +2187,19 @@ export function Home(): React.JSX.Element {
   // The menu bar's File > New page and Export everything…, and View's sidebar (app-menu.ts): each as its button or key here does it.
   useEffect(() => {
     const onNewPage = (): void => void haligtree.newArticle().then((id) => (chime('promote'), open('article', id)))
+    const onNewBoard = (): void => void newBoard().then((id) => (chime('promote'), open('article', id)))
     const onExport = (): void => void window.dispatchEvent(new Event('haligtree:export-preview'))
     const onSidebar = (): void => (chime('tap'), setSidebar(!sidebar))
     // View > Split the Page, or Open in a split to the right (asking), clicked: the new pane eases in, as anything a pointer opens.
     const onSplitRight = (event: Event): void => (byPointer(), splitRight((event as CustomEvent<boolean | undefined>).detail === true))
     window.addEventListener('haligtree:split-right', onSplitRight)
     window.addEventListener('haligtree:new-page', onNewPage)
+    window.addEventListener('haligtree:new-board', onNewBoard)
     window.addEventListener('haligtree:export-all', onExport)
     window.addEventListener('haligtree:sidebar', onSidebar)
     return () => {
       window.removeEventListener('haligtree:new-page', onNewPage)
+      window.removeEventListener('haligtree:new-board', onNewBoard)
       window.removeEventListener('haligtree:export-all', onExport)
       window.removeEventListener('haligtree:sidebar', onSidebar)
       window.removeEventListener('haligtree:split-right', onSplitRight)
@@ -2315,7 +2321,7 @@ export function Home(): React.JSX.Element {
     if (item) {
       const kind = CAPTURE_TYPES.find((type) => type.id === item.kind)
       // An empty page is "New note" in its tab, its list and the sidebar alike (DESIGN.md, The Note Name Rule; R1, 13 Dec).
-      return { type: item.tier, id: item.id, name: { title: item.title || 'New note', icon: signOf(item.tier, kind?.id), tint: kind?.tint, private: !!item.private, kind: item.tier === 'article' ? 'Writing' : kind?.label ?? 'Note' } }
+      return { type: item.tier, id: item.id, name: { title: item.title || 'New note', icon: signOf(item.tier, kind?.id, item.id), tint: kind?.tint, private: !!item.private, kind: item.tier === 'article' ? 'Writing' : kind?.label ?? 'Note' } }
     }
     return task ? { type: 'task', id: task.id, name: { title: taskName(task.title).text || 'New note', icon: TASK_KIND.icon, tint: TASK_KIND.tint, kind: 'Task' } } : null
   }
@@ -2625,6 +2631,7 @@ export function Home(): React.JSX.Element {
     icon: one === 'tree' ? <ListTree className="size-3.5" /> : <LayoutList className="size-3.5" />, run: () => setWritingView(one) })), name: 'Writing as', row: 'Writing as' })
   const spaceMenu = (): RowItem[] => [
     { label: 'New page', run: () => addPage() },
+    { label: 'New board', run: () => addBoard() },
     { label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(null) },
     'separator',
     ...(!SANDBOX && openBook ? [
@@ -3098,6 +3105,7 @@ export function Home(): React.JSX.Element {
                 ...openItems('view', section.id),
                 // Writing makes pages, first, then the folders that hold them (Gems keeps only groups).
                 section.id === 'articles' && { label: 'New page', run: () => addPage() },
+                section.id === 'articles' && { label: 'New board', run: () => addBoard() },
                 section.id === 'articles' && { label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(null) },
                 // The lists commonplace keepers start with, one press each: a folder of Gems, named, given its emoji and opened.
                 section.id === 'nuggets' && { label: 'Start a list', items: STARTER_LISTS.map(([icon, name]) => ({ label: name, icon: <span aria-hidden className="flex size-4 items-center justify-center text-[0.9rem] leading-none">{icon}</span>, run: () => void startList(icon, name).then((folder) => setView({ id: 'folders', folder: folder })) })) },
@@ -3158,7 +3166,7 @@ export function Home(): React.JSX.Element {
                 // press is not stopped: every open popover hears it, so a folder's icon picker shuts when another is pressed.
                 <div data-own-press="">
                   <SideFolders list={list} counted={countsOn} open={unfolded} here={inFolder} shown={shownIn(list, folders)}
-                    onOpen={(id) => setView({ id: section.id, folder: id })} onUnfold={() => setUnfolded(true)} onNewPage={list === 'article' ? addPage : undefined} />
+                    onOpen={(id) => setView({ id: section.id, folder: id })} onUnfold={() => setUnfolded(true)} onNewPage={list === 'article' ? addPage : undefined} onNewBoard={list === 'article' ? addBoard : undefined} />
                   {/* Its pages on the same tree lines as a folder's things (WritingFolders): the first four, the one open among them, "See all". */}
                   {pages.length > 0 && (
                     <Unfold open={unfolded}>

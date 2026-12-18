@@ -135,7 +135,7 @@ const markOf = (post: FeedPost): Face => {
   if (post.type === 'capture' && kind) return { icon: kind.icon, tint: kind.tint }
   if (post.type === 'nugget' && post.kind !== 'quote') return { icon: Gem }
   if (post.type === 'question') return ASKING
-  if (post.type === 'article') return { icon: signOf('article') }
+  if (post.type === 'article') return { icon: signOf('article', null, post.id) }
   if (post.type === 'day') return { icon: CalendarCheck }
   return kind ? { icon: kind.icon, tint: kind.tint } : { icon: signOf(post.type, post.kind) }
 }

@@ -39,6 +39,7 @@ import { age, fieldOf } from '../capture-list'
 import { headword, letterOf } from '@/lib/headword'
 import { follow, noteLinkText, recallOffered } from '@/lib/capture-links'
 import { splitTags, unloaded, unread, useLastAsked, useLive, haligtree, whenInLine, type Item, type ItemFull, type Settings } from '@/lib/haligtree'
+import { newBoard } from '@/lib/boards'
 import { exampleIdeas, exampleQuestions, exampleWriting } from '@/lib/examples'
 /** After "Start fresh", every one put away: the ghost example still shows the page, and says where the person's went. */
 const ARCHIVED = ' Yours are in the Archive, nothing lost: bring any back from there.'
@@ -202,7 +203,7 @@ const rowOf = (item: Item): Entry => {
     ...(text.trim() === 'Untitled' && item.line?.trim() ? { title: '', line: splitTags(item.line).text || item.line } : { title: text }),
     tags,
     // A plain gem wears the gem's own sign, as Gems' row in the sidebar and Recent draw it: the note sign read as a page.
-    icon: article ? signOf('article') : kind.id === 'note' ? Gem : kind.icon,
+    icon: article ? signOf('article', null, item.id) : kind.id === 'note' ? Gem : kind.icon,
     tint: article ? undefined : kind.tint,
     // Someone's words wear their face, as the Feed and Sources show them: the row's own mark, never a cover picked at
     // random (3 Dec critique, "no gem is told apart by its picture"). A picture of its own still comes first (Lead).
@@ -754,20 +755,22 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
   // The right-click menu: the same on a row and on a card.
   // Right-clicked among several picked: the menu speaks for all of them. Made once, not once a row.
   // A new page, in the folder you are in (the sidebar's, or a folder tile opened), as the sidebar's "+" makes it: the
-  // header's "New page" and the list's own right-click both make it here.
-  const newPage = (): void => void haligtree.newArticle().then(async (id) => {
+  // header's "New page" and the list's own right-click both make it here, and “New board” beside it (lib/boards.ts).
+  const madeHere = (make: () => Promise<string>): void => void make().then(async (id) => {
     const here = folder?.id ?? opened?.id
     if (here) await noteGroupsApi.place([{ id, group: here }])
     chime('promote')
     pick(id)
   })
+  const newPage = (): void => madeHere(haligtree.newArticle)
+  const newBoardHere = (): void => madeHere(newBoard)
   const newWriting = (): void => (questionsOnly ? void startQuestion((type, id) => (type === 'question' ? pick(id) : onOpen?.(type, id))) : newPage())
   // The list's own menu, on its empty space (a row's own menu answers on a row): a page or a folder made here, and the
   // list's order, the same orders as its "Sort".
   const sortItem: RowItem | false = sorts.length > 1 && { label: 'Sort', items: everySort(sorts).map((one) => ({ label: one.label, trail: view.sort === one.id ? <Check className="size-3.5" /> : undefined, run: () => (chime('tap'), setView({ ...view, sort: one.id })) })) }
   const listMenu: RowItem[] = sidebar ? [
     // As the sidebar, the bar's and the head's actions in one menu, in islands: making, then the list's own ways.
-    { island: 'New', rows: [writing && { label: 'New page', run: newPage }, { label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(null, writing ? 'writing' : 'gems') }] },
+    { island: 'New', rows: [writing && { label: 'New page', run: newPage }, writing && { label: 'New board', run: newBoardHere }, { label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(null, writing ? 'writing' : 'gems') }] },
     { island: 'This list', rows: [
       ...(sortItem ? [sortItem] : []),
       { label: 'Group', items: groupings.map((one) => ({ label: one.label, trail: (view.group ?? 'none') === one.id ? <Check className="size-3.5" /> : undefined, run: () => (chime('tap'), setView({ ...view, group: one.id })) })) },
@@ -776,6 +779,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
     ...(sidebar.room ?? [])
   ] : [
     writing && !questionsOnly && { label: 'New page', run: newPage },
+    writing && !questionsOnly && { label: 'New board', run: newBoardHere },
     // A folder made here too, in the folder this list is (Writing's own place), named as it is made: Finder's right-click.
     writing && !questionsOnly && { label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(folder?.id ?? null) },
     // Gems keep their own folders (the owner, 17 Dec): one made on the Gems page, or inside a Gems folder, is a Gems folder.

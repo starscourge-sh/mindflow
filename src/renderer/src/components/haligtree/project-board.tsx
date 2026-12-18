@@ -494,7 +494,7 @@ function NoteCard({ note, lane, home, here, onOpen, menu }: { note: FolderItem; 
         style={{ transform: transform ? `translate3d(${Math.round(transform.x)}px, ${Math.round(transform.y)}px, 0)` : undefined, transition }}
         className={`group/card relative flex shrink-0 cursor-pointer touch-none items-start gap-2.5 rounded-[6px] px-2.5 py-2 text-control transition-[box-shadow,scale,background-color] duration-150 ease-(--mf-ease) active:scale-[0.97] ${
           isDragging ? '[&>*:not([data-own-room],[data-drop-room],[data-drop-line])]:invisible' : CARD_REST} ${here ? 'ring-2! ring-ring/70!' : ''}`}>
-        <Sign type={note.type} kind={note.kind} className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+        <Sign type={note.type} kind={note.kind} id={note.id} className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span data-title className="line-clamp-2 text-foreground">{note.title || 'New note'}</span>
           <span className="text-xs text-muted-foreground">{note.type === 'article' ? 'Page' : 'Note'} · {whenInLine(note.at)}</span>
@@ -511,7 +511,7 @@ function LooseNote({ note, onOpen }: { note: FolderItem; onOpen: () => void }): 
   return (
     <button ref={setNodeRef} type="button" data-loose-note={note.id} data-sortable-id={LOOSE + note.id} {...attributes} {...listeners} onClick={onOpen}
       className={`flex max-w-56 cursor-pointer touch-none items-center gap-1.5 rounded-[6px] px-2 py-1 text-control transition-[background-color,scale] duration-150 active:scale-[0.97] ${isDragging ? 'opacity-40' : CARD_REST}`}>
-      <Sign type={note.type} kind={note.kind} className="size-3.5 shrink-0 text-muted-foreground" />
+      <Sign type={note.type} kind={note.kind} id={note.id} className="size-3.5 shrink-0 text-muted-foreground" />
       <span className="truncate">{note.title || 'New note'}</span>
     </button>
   )
