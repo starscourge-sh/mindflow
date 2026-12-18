@@ -41,7 +41,8 @@ import { ago, dayKey, dayMonth, dayName, dayjs, noon, num, plural } from '../../
 import { canSplit, useHere } from '@/lib/split'
 import { openItems } from '@/lib/open-ways'
 import { queueItems } from '@/lib/reading-queue'
-import { PICKED_MARK, usePickMixed } from './pick-mixed'
+import { usePickMixed } from './pick-mixed'
+import { PICKED } from './row-shape'
 import { itemName } from '@/lib/tasks'
 import { Gem, List, ListTodo, Orbit } from '@/components/ui/icons'
 import { useFullMenu } from './side-menu'
@@ -728,7 +729,7 @@ function Entry({ tag, item, ahead, onOpen, picked, onPick, menu, differs }: { /*
   const aside = differs.kind || others.length > 0 || !!status
   return (
     <RowMenu items={menu}>
-    <article data-entry data-private={item.private ? '' : undefined} data-picked={picked || undefined} className={`group/entry -mx-2 flex min-w-0 flex-col gap-1.5 border-b border-border/50 px-2 py-3.5 last:border-b-0 @[44rem]/page:flex-row @[44rem]/page:gap-6 ${PICKED_MARK}`}>
+    <article data-entry data-private={item.private ? '' : undefined} data-picked={picked || undefined} className={`group/entry -mx-2 flex min-w-0 flex-col gap-1.5 border-b border-border/50 px-2 py-3.5 last:border-b-0 @[44rem]/page:flex-row @[44rem]/page:gap-6 ${picked ? PICKED : ''}`}>
       <div
         data-pick={`${item.type}:${item.id}`}
         role="link"

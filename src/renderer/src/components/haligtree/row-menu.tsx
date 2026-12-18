@@ -214,7 +214,7 @@ export const lines =(items: Shown[]): React.ReactNode =>
         ))}
       </div>
     ) : 'island' in item ? (
-      <MenuIsland key={`island-${item.island}`} title={item.island} said={item.said !== false}>{lines(item.rows.filter(Boolean) as Shown[])}</MenuIsland>
+      <MenuIsland key={`island-${item.island}-${index}`} title={item.island} said={item.said !== false}>{lines(item.rows.filter(Boolean) as Shown[])}</MenuIsland>
     ) : 'heading' in item ? (
       <ContextMenuLabel key={`heading-${item.heading}`}>{item.heading}</ContextMenuLabel>
     ) : 'panel' in item ? (

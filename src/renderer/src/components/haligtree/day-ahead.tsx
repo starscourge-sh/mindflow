@@ -8,7 +8,9 @@ import { useLive, haligtree, type Task } from '@/lib/haligtree'
 import { Count, Island, Tags, WRITE_BOX, WRITE_LABEL, writeHere } from './ui'
 import { PlainField } from './presets'
 import { RowMenu, type RowItem } from './row-menu'
-import { PICKED_MARK, usePickMixed } from './pick-mixed'
+import { usePickMixed } from './pick-mixed'
+import { PICKED } from './row-shape'
+import { runAt } from '@/lib/picked-run'
 import { DOT_IN_ROOM, SessionDot, TaskSpent, useTaskTime } from './task-time'
 
 /**
@@ -54,11 +56,11 @@ export function DayAhead({ day, tasks, onOpen, menuFor }: {
       {!shown.length && <p data-day-nothing className="text-body text-foreground/85">Nothing planned for this day yet. Add a task above, or drag one onto it in the Calendar.</p>}
       {sections.filter(([, , rows]) => rows.length).map(([title, Icon, rows]) => (
         <Island key={title} title={<span className="flex items-center gap-2"><Icon className="size-4 text-foreground/70" /> {title} <Count n={rows.length} className="font-normal" /></span>}>
-          {rows.map((row) => (
+          {rows.map((row, at) => (
             <RowMenu key={`${title}-${row.id}`} items={() => several.menu(row) ?? [...(row.task ? menuFor(row.task) : []), ...several.rowItems(row)]}>
-              <button type="button" data-pick={`${row.type}:${row.id}`} data-picked={several.picked(row) || undefined}
+              <button type="button" data-pick={`${row.type}:${row.id}`} data-picked={several.picked(row) || undefined} data-run={runAt(rows, at, several.picked)}
                 onClick={(event) => several.click(event, row) || onOpen?.(row.type, row.id)}
-                className={`relative flex w-full items-center gap-2 px-4 py-2 text-left text-sm hover:bg-accent/50 ${PICKED_MARK}`}>
+                className={`relative flex w-full items-center gap-2 px-4 py-2 text-left text-sm hover:bg-accent/50 ${several.picked(row) ? PICKED : ''}`}>
                 {/* A focus session running on it: the dot before its mark, in the room the row's own edge gives. */}
                 {row.task && <SessionDot id={row.id} time={time} className={`${DOT_IN_ROOM} w-4`} />}
                 {row.type === 'task' ? <ListTodo className="size-4 shrink-0" /> : <Inbox className="size-4 shrink-0" />}

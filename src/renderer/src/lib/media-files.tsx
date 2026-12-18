@@ -4,6 +4,7 @@ import { FileText } from '@/components/ui/icons'
 import { readBytes } from '@/extensions/image-drop'
 import { refuse, toast, waiting } from '@/components/haligtree/ui'
 import { call, haligtree } from './haligtree'
+import { readingActions } from './reading-shelf'
 import { notes, smallPicture } from './notes'
 import { chime, binSound } from './sound'
 import { seeTheBin } from './to-bin'
@@ -24,27 +25,39 @@ type Item = { path: string } | { name: string; bytes: Uint8Array } | { name: str
 /** Big enough that the wait should be said in words. */
 const LONG = 25 * 1024 * 1024
 
+/** A Books collection a batch joins as well (dropped on its row in Books' list), and the books it took in. */
+type Into = { id: string; name: string; joined: string[] }
+
 /** Tell of a batch, with Undo for what it changed. `onShow`: the page brings the file in question into view, wherever it was scrolled to. */
-export function tellAdded(told: AddResult, onShow?: (src: string) => void): void {
+export function tellAdded(told: AddResult, onShow?: (src: string) => void, into?: Into): void {
   const { added, revived, met, refused } = told
-  const said = addSaid(told)
-  if (!added.length && !revived.length) {
+  const said = addSaid(told, into?.name)
+  if (!added.length && !revived.length && !into?.joined.length) {
     if (refused.length) refuse(said)
     else (chime('look'), toast(said, undefined, 'info'))
     if (met[0]) onShow?.(met[0].src)
     return
   }
   chime('noted')
-  const newest = [...added, ...revived].at(-1)
+  const newest = [...added, ...revived].at(-1) ?? met.at(-1)
   if (newest) onShow?.(newest.src)
-  toast(said, () => void call('media:add:undo', { added: added.map((one) => one.src), revived: revived.map((one) => one.src) }).then(() => chime('undo')), refused.length ? 'warning' : 'success')
+  // Undo takes back all of it: the new files, what came out of the Bin, and the books' places in the collection.
+  const undo = (): Promise<unknown> => Promise.all([
+    call('media:add:undo', { added: added.map((one) => one.src), revived: revived.map((one) => one.src) }),
+    into?.joined.length ? readingActions.removeFromCollection(into.id, into.joined) : null
+  ])
+  toast(said, () => void undo().then(() => chime('undo')), refused.length ? 'warning' : 'success')
 }
 
-async function add(items: Item[], bytes: number, onShow?: (src: string) => void): Promise<void> {
+async function add(items: Item[], bytes: number, onShow?: (src: string) => void, into?: { id: string; name: string }): Promise<void> {
   if (!items.length) return
   const work = call<AddResult>('media:add', items)
   const count = items.length
-  tellAdded(await (bytes > LONG ? waiting(count === 1 ? 'Adding the file…' : `Adding ${num(count)} files…`, 'working', work) : work), onShow)
+  const told = await (bytes > LONG ? waiting(count === 1 ? 'Adding the file…' : `Adding ${num(count)} files…`, 'working', work) : work)
+  // Dropped on a collection: every book in the batch joins it, new or already on the shelf; those it did not hold yet are kept for Undo.
+  const joined: string[] = []
+  if (into) for (const one of [...told.added, ...told.revived, ...told.met]) if (one.kind === 'pdf' && (await readingActions.addToCollection(into.id, one.src))) joined.push(one.src)
+  tellAdded(told, onShow, into && { ...into, joined })
 }
 
 /** "Add": the Mac's own picker, then in they go. */
@@ -53,9 +66,14 @@ export async function addFromPicker(onShow?: (src: string) => void): Promise<voi
   await add(picked.map(({ path }) => ({ path })), picked.reduce((sum, one) => sum + one.size, 0), onShow)
 }
 
-/** Files dropped on the page: by path where the Mac gives one, by bytes where another app handed over only the file. */
-export async function addDropped(files: File[], onShow?: (src: string) => void): Promise<void> {
+/**
+ * Files dropped on a page: by path where the Mac gives one, by bytes where another app handed over only the file.
+ * `only`: the page takes some kinds alone (Books: PDFs and EPUBs) and says of every other file why not, in the one
+ * notice. `into`: a Books collection the books join too.
+ */
+export async function addDropped(files: File[], onShow?: (src: string) => void, { only, into }: { only?: { takes: (name: string) => boolean; why: string }; into?: { id: string; name: string } } = {}): Promise<void> {
   const items = await Promise.all(files.map(async (file): Promise<Item> => {
+    if (only && !only.takes(file.name)) return { name: file.name, why: only.why }
     const path = window.api.pathOf(file)
     if (path) return { path }
     try {
@@ -64,7 +82,7 @@ export async function addDropped(files: File[], onShow?: (src: string) => void):
       return { name: file.name, why: 'it could not be read. Drag it in from Finder instead' }
     }
   }))
-  await add(items, files.reduce((sum, one) => sum + one.size, 0), onShow)
+  await add(items, files.reduce((sum, one) => sum + one.size, 0), onShow, into)
 }
 
 // Sent from Finder's right-click: said here too, with Undo, if the main window is up.

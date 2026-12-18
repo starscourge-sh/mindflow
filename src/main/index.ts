@@ -5147,8 +5147,12 @@ function askApkg(ask: ApkgAsk & { own: boolean }): Promise<ApkgChoice> {
   })
 }
 
-async function importFiles(dropped?: string[]): Promise<void> {
-  const filePaths = dropped ?? (await dialog.showOpenDialog({
+/** A file to import: its path, or (dropped from a place that gave no path) a Markdown or text file's name and words. */
+type ImportFile = string | { name: string; text: string }
+const importName = (one: ImportFile): string => (typeof one === 'string' ? basename(one) : one.name)
+
+async function importFiles(dropped?: ImportFile[]): Promise<void> {
+  const filePaths: ImportFile[] = dropped ?? (await dialog.showOpenDialog({
     title: SANDBOX ? 'Import into the sandbox' : BOOK ? `Import into ${nameOf(here())}` : 'Import',
     properties: ['openFile', 'multiSelections'],
     filters: [{ name: 'Markdown, Word, EPUB, BibTeX, bookmarks, highlights (Readwise, Kindle) or Anki cards and decks', extensions: ['md', 'html', 'htm', 'csv', 'json', 'txt', 'apkg', 'colpkg', ...DOC_ENDINGS] }]
@@ -5169,10 +5173,11 @@ async function importFiles(dropped?: string[]): Promise<void> {
   let stoppedAt = ''
   try {
   await busy(async () => {
-    for (const [at, path] of filePaths.entries()) {
+    for (const [at, one] of filePaths.entries()) {
       if (signal.aborted) break
       importProgress({ done: at + 1, total: filePaths.length, what: 'files', stop: true })
-      const name = basename(path)
+      const path = typeof one === 'string' ? one : ''
+      const name = importName(one)
       // One file that cannot be read is said so, and the rest still come in.
       try {
         // An Anki deck package: cards with their pictures, sounds and schedules.
@@ -5251,14 +5256,16 @@ async function importFiles(dropped?: string[]): Promise<void> {
           lines.push(`${name}: ${plural(got.added, 'work')} added to Sources${got.already ? `, ${num(got.already)} already there` : ''}`)
           continue
         }
-        const text = await readFile(path, 'utf8')
+        const text = typeof one === 'string' ? await readFile(path, 'utf8') : one.text
         // A picture or a program renamed .md is not words to keep.
         if (text.includes('\u0000')) {
           lines.push(`${name}: skipped, it is not a text file`)
           continue
         }
-        // Anki cards become gems; everything else comes in as captures, in the Inbox.
-        const anki = /\.txt$/i.test(name) && !text.includes('==========')
+        // Anki cards become gems; everything else comes in as captures, in the Inbox. A text file is Anki's export only
+        // when it has its lines of question, tab, answer: plain words in a .txt are a note, as a .md's are (it came in
+        // as nothing at all, read as cards that were not there).
+        const anki = /\.txt$/i.test(name) && !text.includes('==========') && /^[^#\t\n][^\t\n]*\t[^\t\n]*\S/m.test(text)
         // What this file made, read from where each table stood before it, files into its kind's folder.
         const db = database()
         const last = (table: string): number => (db.prepare(`select coalesce(max(rowid), 0) as at from ${table}`).get() as { at: number }).at
@@ -5303,7 +5310,7 @@ async function importFiles(dropped?: string[]): Promise<void> {
   // The folder as the sidebar shows it: under Writing (there is no place called Folders).
   const went = [inFolders ? `${some(inFolders)} kept in “${filedTo}”, in Writing.` : '', inbox ? `${some(inbox)} in your Inbox.` : '', gems ? `${some(gems)} in Gems, as cards to review.` : '',
     decked ? `${some(decked)} on Review’s Decks shelf, out of Gems: start a topic when you study it.` : ''].filter(Boolean)
-  if (filePaths.length) inHome('haligtree:import-done', { from: deckFrom || (filePaths.length === 1 ? basename(filePaths[0]) : `${num(filePaths.length)} files`), made: total, inbox, gems, decks: decked, folder: filedTo ? importFolder(filedTo) : null, notes: [...went, ...lines] })
+  if (filePaths.length) inHome('haligtree:import-done', { from: deckFrom || (filePaths.length === 1 ? importName(filePaths[0]) : `${num(filePaths.length)} files`), made: total, inbox, gems, decks: decked, folder: filedTo ? importFolder(filedTo) : null, notes: [...went, ...lines] })
 }
 
 /**
@@ -6145,6 +6152,17 @@ app.whenReady().then(() => {
   // From the vault picker too: one of the vaults it showed, or null for the folder dialog.
   ipcMain.handle('import:decks', (_event, paths: unknown) =>
     Array.isArray(paths) ? importFiles(paths.filter((path): path is string => typeof path === 'string' && /\.(apkg|colpkg)$/i.test(path))) : undefined)
+  // Writing's own drop (folder-view.tsx): Markdown, text and Word files become notes there, by the menu's own import. By
+  // path, as Finder gives them; a Markdown or text file with no path (handed over by another app) by its words.
+  ipcMain.handle('import:writing', (_event, items: unknown) => {
+    const takes = (name: string): boolean => /\.(md|markdown|txt)$/i.test(name) || isWord(name)
+    const files = (Array.isArray(items) ? items : []).flatMap((one): ImportFile[] => {
+      const { path, name, text } = (one ?? {}) as { path?: unknown; name?: unknown; text?: unknown }
+      if (typeof path === 'string' && path && takes(path)) return [path]
+      return typeof name === 'string' && typeof text === 'string' && /\.(md|markdown|txt)$/i.test(name) ? [{ name, text }] : []
+    })
+    return files.length ? importFiles(files) : undefined
+  })
   ipcMain.handle('import:run', async (_event, what: unknown, from?: unknown) => {
     if (what === 'apple-notes') return inHome('haligtree:import-folders', { from: 'Apple Notes' })
     if (what !== 'vault') return importFiles()

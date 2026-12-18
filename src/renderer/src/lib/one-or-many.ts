@@ -73,11 +73,11 @@ export type Selecting = {
 }
 
 /**
- * The selection's own lines: one row is picked or let go with X; several are let go with esc. "Select all" either
+ * The selection's own lines: one row is picked or let go with X; several are let go with Esc. "Select all" either
  * way, until all are.
  */
 export const pickLines = (n: number, picking: Selecting): Line[] => ([
   n === 1 && { id: 'select', label: picking.picked ? 'Unselect' : 'Select', about: 'list' as const, keys: 'X', run: picking.toggle },
   !picking.all && { id: 'select-all', label: 'Select all', about: 'list' as const, keys: '⌘A', run: picking.selectAll },
-  n > 1 && { id: 'clear', label: 'Clear the selection', keys: 'esc', run: picking.clear }
+  n > 1 && { id: 'clear', label: 'Clear the selection', keys: 'Esc', run: picking.clear }
 ] as (Line | false)[]).filter((one): one is Line => !!one)

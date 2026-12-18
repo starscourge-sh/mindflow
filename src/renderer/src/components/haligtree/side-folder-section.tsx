@@ -1,4 +1,5 @@
 import { archiveFolders } from '@/lib/archive'
+import { runAt } from '@/lib/picked-run'
 import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { RoundRowsContext, idsIn, onShowIn, useOwnRows, type Grouped, type Kept, type RoundRows } from './inside-folders'
 import { useFullMenu } from './side-menu'
@@ -655,7 +656,7 @@ export function FolderRows({ side = 'writing', parent, onPlace, onOpenItem, list
       // are maybe too long", "still too long"). A folder's twig ends at its fold, as short as a page's.
       ...(open ? [<div key={`${one.id}:in`} data-no-twig="" data-own-press="" data-folder-page-in={one.id} {...(kids.length ? { 'data-folder-step': '' } : { style: { '--list-step': '0px' } as React.CSSProperties })}>
         {/* In the sidebar each level steps in less (main.css, "Folders in the sidebar's List"): a name three folders down had no room. */}
-        <Branches rows="[data-folder-open], [data-group-row], [data-row]:not([data-group-block] *)" reach trunkAt={5.5} className={cn('flex flex-col gap-px', listOf && 'ml-[calc(3.125rem_-_5.5px)]')}>
+        <Branches rows="[data-folder-open], [data-group-row], [data-row]:not([data-group-block] *)" reach trunkAt={5.5} className={cn('flex flex-col gap-px [--pick-join:1px]', listOf && 'ml-[calc(3.125rem_-_5.5px)]')}>
           {kids.length > 0 && level(kids, false)}
           {/* With no list beside it (the sidebar), opened in its own folder, so its note takes the page there as any of the
               folder's does: a saved note (a capture) opened with no folder went to the Inbox, its 57 notes beside it (the
@@ -663,11 +664,12 @@ export function FolderRows({ side = 'writing', parent, onPlace, onOpenItem, list
           {/* Each the very row, menu and picks the list round it gives (inside-folders.tsx). */}
           {(() => {
           const held = new Map(round.things(one.id).map((each) => [each.id, each]))
+          const heldIds = [...held.keys()]
           const openOf = (each: Kept) => (): void => (chime('page'), onOpenItem(each.tier, each.id, listOf ?? one.id))
           const row = (id: string): React.JSX.Element => {
             const each = held.get(id)!
             const open = openOf(each)
-            return <EntryRow key={each.id} entry={round.entry(each, open)} open={lit === each.id} picked={round.picked(each)} onPress={(event) => round.click(event, each)} onPick={open}
+            return <EntryRow key={each.id} entry={round.entry(each, open)} open={lit === each.id} picked={round.picked(each)} run={runAt(heldIds, heldIds.indexOf(id), (other) => !!other && round.picked(held.get(other)!))} onPress={(event) => round.click(event, each)} onPick={open}
               attrs={{ 'data-folder-thing': each.id, 'data-drag-open': `${each.tier}:${each.id}`, 'data-drag-kind': each.tier, 'data-drag-folder': one.id }} />
           }
           // A group in the folder: the very panel the list draws, its pages inside it.

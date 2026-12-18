@@ -20,7 +20,9 @@ const LANDS = [
 import { unloaded, useLive, haligtree, type Pin, type Task } from '@/lib/haligtree'
 import { taskName } from '@/lib/tasks'
 import { useHere } from '@/lib/split'
-import { PICKED_MARK, usePickMixed } from './pick-mixed'
+import { usePickMixed } from './pick-mixed'
+import { PICKED } from './row-shape'
+import { runAt } from '@/lib/picked-run'
 import { sideMenu, useFullMenu } from './side-menu'
 import { useTaskNow } from './tasks-view'
 import { DOT_IN_MARGIN, SessionDot, SpentTip, useTaskTime } from './task-time'
@@ -360,7 +362,7 @@ export function TagsView({ onOpen, focus }: { onOpen: (type: string, id: string)
           {exam && <div className="border-b px-5 py-3"><Readiness exam={exam} named={false} /></div>}
           {several.bar && <div data-pick-bar className="flex min-h-11 items-center border-b px-5 py-1.5">{several.bar}</div>}
           <VirtualList items={items} keyOf={(item) => `${item.type}-${item.id}`} estimate={36} className="mx-3 my-2">
-            {(item) => {
+            {(item, at) => {
               const Icon = ICON[item.type as keyof typeof ICON] ?? signOf(item.type, item.kind)
               const task = item.type === 'task' ? allTasks.find((one) => one.id === item.id) : undefined
               // The shared title: words without tags, then the other tags small and coloured (this tag goes without saying).
@@ -371,10 +373,11 @@ export function TagsView({ onOpen, focus }: { onOpen: (type: string, id: string)
                   type="button"
                   data-pick={`${item.type}:${item.id}`}
                   data-picked={several.picked(item) || undefined}
+                  data-run={runAt(items, at, several.picked)}
                   // ⌘-click and ⇧-click pick as Finder does; ⌥⌘-click: a note in a window of its own; a task opens where tasks live.
                   onClick={(event) => (event.metaKey && event.altKey && item.type !== 'task' ? openApart(item.type, item.id) : several.click(event, item) || onOpen(item.type, item.id))}
                   data-private={item.private ? '' : undefined}
-                  className={`relative flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-accent/60 ${PICKED_MARK}`}
+                  className={`relative flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-accent/60 ${several.picked(item) ? PICKED : ''}`}
                 >
                   {/* A task in a focus session: the dot in the page's margin; its time in its name's tip, the row being one line. */}
                   {item.type === 'task' && <SessionDot id={item.id} time={taskTime} className={`${DOT_IN_MARGIN} inset-y-0`} />}

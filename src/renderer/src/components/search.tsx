@@ -58,7 +58,9 @@ import { typeSaid } from '@/lib/capture-links'
 import { EVENT_KIND, EventPeek } from './haligtree/calendar-events'
 import { Sun } from 'lucide-react'
 import { BookOpen, FileText, Gem, History } from '@/components/ui/icons'
-import { PICKED_MARK, usePickMixed } from './haligtree/pick-mixed'
+import { usePickMixed } from './haligtree/pick-mixed'
+import { PICKED } from './haligtree/row-shape'
+import { runAt } from '@/lib/picked-run'
 import { clip } from '../../../main/clip'
 import { APP_NAME } from '../../../main/name'
 import { hoverNote } from './haligtree/note-preview'
@@ -673,22 +675,26 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
   const resultRow = (capture: Capture, index: number, island: string): React.JSX.Element => {
               const kind = lookOf(capture)
               const on = index + doing.length === at
+              // Its place among the picked rows next to it in its own island (lib/picked-run.ts).
+              const mates = islandGroups.find(([name]) => name === island)?.[1] ?? []
+              const run = runAt(mates, mates.indexOf(capture), (one) => !!one && several.picked(one))
               return (
                 <Fragment key={capture.id}>
                   {/* Drawn again only when what it shows changes: an arrow press redraws two rows, not sixty menus. */}
-                  <Kept deps={[capture, index, on, several.picked(capture), several.count, rowsShown.length, island, tasks, pins, shown, menus, on && !asking && !preview]} draw={() => (
+                  <Kept deps={[capture, index, on, several.picked(capture), run, several.count, rowsShown.length, island, tasks, pins, shown, menus, on && !asking && !preview]} draw={() => (
                   <RowMenu items={menus ? live.current.menuOf(capture) : []}>
                   <button
                     type="button"
                     // One line that never wraps (what it is, its name, a few tags, its kind at the right),
                     // and under it, only when there is one, the line it was found on: rows read as results, not loose text.
-                    className={`relative flex w-full flex-col gap-0.5 rounded-md px-2 py-1.5 text-left ${PICKED_MARK}`}
+                    className={`relative flex w-full flex-col gap-0.5 rounded-md px-2 py-1.5 text-left ${several.picked(capture) ? PICKED : ''}`}
                     data-search-at={on || undefined}
                     onMouseMove={(event) => realMove(event) && setAt(live.current.doing + index)}
                     data-row
                     // A highlight is no note to link to by dragging: it opens in its book.
                     data-drag-open={capture.type === 'highlight' ? undefined : `${capture.type}:${capture.id}`}
                     data-picked={several.picked(capture) || undefined}
+                    data-run={run}
                     // ⌘-click one in or out, ⇧-click a run, as in every list; a plain click opens it.
                     onClick={(event) => (live.current.several.click(event, capture) ? box.current?.focus() : (aimAt(capture.id, capture.line), live.current.onOpen(capture.type, capture.id)))}
                   >

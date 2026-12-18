@@ -69,13 +69,18 @@ const num = (n: number): string => n.toLocaleString('en-GB')
 /** Where a batch lands: a PDF or an EPUB is a book, on the Books page; anything else is in Files. */
 const placeOf = (them: Taken[]): string => (them.length && them.every((one) => one.kind === 'pdf') ? 'Books' : 'Files')
 
-/** The one notice for a batch: what came in, what was here already, and each refused file by name. */
-export function addSaid({ added, revived, met, refused }: AddResult): string {
+/**
+ * The one notice for a batch: what came in, what was here already, and each refused file by name. `into`: the Books
+ * collection they were dropped on, which the books join as well ("Added 6 books to “Sea stories”.").
+ */
+export function addSaid({ added, revived, met, refused }: AddResult, into?: string): string {
   const taken = [...added, ...revived]
-  const first = taken.length === 1 ? `Added “${bare(taken[0].name)}” to ${placeOf(taken)}.` : taken.length ? `Added ${num(taken.length)} ${placeOf(taken) === 'Books' ? 'books' : 'files'}.` : ''
+  const to = (them: Taken[]): string => (into && placeOf(them) === 'Books' ? `“${into}”` : placeOf(them))
+  const first = taken.length === 1 ? `Added “${bare(taken[0].name)}” to ${to(taken)}.` : taken.length ? `Added ${num(taken.length)} ${placeOf(taken) === 'Books' ? 'books' : 'files'}${into ? ` to ${to(taken)}` : ''}.` : ''
+  const also = into && placeOf(met) === 'Books' ? `, and now in “${into}” too` : ''
   const here = !met.length ? ''
-    : met.length === 1 ? `“${bare(met[0].name)}” is already in ${placeOf(met)}.`
-      : taken.length ? `${num(met.length)} were already there.` : `All ${num(met.length)} are already in ${placeOf(met)}.`
+    : met.length === 1 ? `“${bare(met[0].name)}” is already in ${placeOf(met)}${also}.`
+      : taken.length ? `${num(met.length)} were already there${also}.` : `All ${num(met.length)} are already in ${placeOf(met)}${also}.`
   const names = refused.slice(0, 3).map((one) => `${one.name}: ${one.why}.`).join(' ')
   const rest = refused.length > 3 ? ` And ${num(refused.length - 3)} more not added.` : ''
   return [first, here, names + rest].filter(Boolean).join(' ')

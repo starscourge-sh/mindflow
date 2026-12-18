@@ -22,7 +22,8 @@ import { RowMenu, type RowItem } from './row-menu'
 import { SortableList, SortableRow } from './sortable'
 import { GroupIcon, GroupedList, SectionHead, type Folds } from './kept-groups'
 import { cn } from '@/lib/cn'
-import { ROW_PAD, ROW_SHAPE, ROW_TILE, tileTint } from './row-shape'
+import { PICKED, ROW_PAD, ROW_SHAPE, ROW_TILE, tileTint } from './row-shape'
+import { runAt, type Run } from '@/lib/picked-run'
 import { IslandBox, type IslandState } from './islands'
 import { Act, AppNamed, Count, Tags, Tip, VirtualList, listEnd, showRow, typing } from './ui'
 import type { Density, Pane } from './display'
@@ -430,6 +431,12 @@ export function NoteList({
           : 1
   // Columns read down: each line holds the first of each column, then the second, and so on.
   const down = columns && !grid && across > 1
+  // Picked rows one under another are one run (lib/picked-run.ts); rows side by side, and tiles, each stand alone.
+  const runs = new Map<string, Run | undefined>()
+  if (!grid && across === 1 && chosen.length > 1) {
+    const on = new Set(chosen)
+    for (const [, list] of groups) list.forEach((one, at) => runs.set(one.id, runAt(list, at, (each) => on.has(each.id))))
+  }
   // A tile's first words, asked for only while tiles are drawn.
   const glance = useLive(
     () => (grid ? notes.glance(table) : Promise.resolve({} as Record<string, string>)),
@@ -566,6 +573,7 @@ export function NoteList({
         data-private={entry.private ? '' : undefined}
         data-open={open ? '' : undefined}
         data-picked={picked ? '' : undefined}
+        data-run={runs.get(entry.id)}
         data-set-aside={entry.dim ? '' : undefined}
         data-voice={entry.voice}
         data-cell={entry.cell}
@@ -650,10 +658,10 @@ export function NoteList({
  * quiet line with its dot and age), for a page shown somewhere that is not a list of its own (a folder's pages, unfolded
  * under it on Writing's page). A click opens it; ⌘ and ⌥⌘ open it apart, as on every list.
  */
-export function EntryRow({ entry, open = false, picked = false, onPress, onPick, attrs }: { entry: Entry; open?: boolean; /** Picked with others, and what a press with ⌘ or ⇧ does: true when it picked rather than opened. */ picked?: boolean; onPress?: (event: React.MouseEvent) => boolean; onPick: (id: string) => void; attrs?: Record<`data-${string}`, string> }): React.JSX.Element {
+export function EntryRow({ entry, open = false, picked = false, run, onPress, onPick, attrs }: { entry: Entry; open?: boolean; /** Picked with others, and what a press with ⌘ or ⇧ does: true when it picked rather than opened. */ picked?: boolean; /** Its place among the picked rows next to it (lib/picked-run.ts). */ run?: Run; onPress?: (event: React.MouseEvent) => boolean; onPick: (id: string) => void; attrs?: Record<`data-${string}`, string> }): React.JSX.Element {
   knowRow(entry)
   const row = (
-    <button type="button" {...attrs} data-row data-id={entry.id} data-type={entry.type} data-open={open ? '' : undefined} data-picked={picked ? '' : undefined} data-private={entry.private ? '' : undefined} data-voice={entry.voice} data-set-aside={entry.dim ? '' : undefined}
+    <button type="button" {...attrs} data-row data-id={entry.id} data-type={entry.type} data-open={open ? '' : undefined} data-picked={picked ? '' : undefined} data-run={run} data-private={entry.private ? '' : undefined} data-voice={entry.voice} data-set-aside={entry.dim ? '' : undefined}
       onClick={(event) => {
         if (onPress?.(event)) return
         if (event.metaKey && event.altKey) return openApart(entry.type, entry.id)
@@ -670,11 +678,8 @@ export function EntryRow({ entry, open = false, picked = false, onPress, onPick,
 }
 
 // Rows flush, Linear's way: one plain highlight for the one open, a fainter
-// one under the keyboard, a tint for the picked. Tiles take a ring instead,
+// one under the keyboard, the one picked look for the picked (row-shape.ts PICKED). Tiles take a ring instead,
 // drawn inside their own edge so nothing around them can cut it.
-// A picked row keeps its tint while its menu is open, so every picked row reads the same.
-// A tint alone was too faint on Paper's cream: a ring in the accent goes with it, so a picked row reads in every theme.
-const PICKED = 'bg-[color-mix(in_srgb,var(--tt-brand-color-400)_18%,transparent)] shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--tt-brand-color-400)_65%,transparent)] data-[state=open]:bg-[color-mix(in_srgb,var(--tt-brand-color-400)_24%,transparent)]!'
 /** How wide a list must be to take two rows side by side (`twoUp`): each row keeps room for its icon, a name and its count. */
 const TWO_UP = 560
 /** The narrowest a column of rows gets (`columns`): 18rem, room for the icon, a question's words and its count. */

@@ -285,8 +285,32 @@ try {
     await h.keyboard.press('Escape'); await wait(300)
     for (const id of [page, pages[0]]) await h.locator(`[data-page="folders"] button[data-row][data-id="${id}"]`).click({ modifiers: ['Meta'] })
     await wait(400)
+    // Picked, the two rows read as one quiet fill, as in Finder (the owner, 18 Dec: seven olive boxes, each with its own
+    // yellow outline, 4px apart): no outline or ring on a picked row, and two picked rows side by side touch, the fill
+    // carried over the gap between them.
+    const picked = await h.$$eval('[data-page="folders"] [data-row][data-picked]', (all) => all.map((one) => {
+      const style = getComputedStyle(one)
+      const box = one.getBoundingClientRect()
+      const drop = /(-?[\d.]+)px (-?[\d.]+)px/.exec(style.boxShadow.replace(/rgba?\([^)]*\)|color\([^)]*\)/g, ''))
+      return { top: box.top, bottom: box.bottom, ring: /inset/.test(style.boxShadow) || parseFloat(style.outlineWidth) > 0 && style.outlineStyle !== 'none', drop: drop ? parseFloat(drop[2]) : 0 }
+    }))
+    const sorted = picked.sort((a, b) => a.top - b.top)
+    const gaps = sorted.slice(1).map((row, at) => ({ gap: row.top - sorted[at].bottom, filled: sorted[at].drop }))
+    check('two picked rows show no outline or ring, and where they sit side by side the gap between them is filled',
+      picked.length === 2 && !picked.some((one) => one.ring) && gaps.every(({ gap, filled }) => gap > 8 || gap <= filled + 0.5), JSON.stringify({ picked, gaps }))
     await pageRow.click({ button: 'right' }); await wait(400)
     const both = await menuRows()
+    // Every line of the menu sits in a group (the owner, 18 Dec: "Clear the selection" and the Bin stood loose under the
+    // "Keep" group, out of line with its rows), all starting at one left edge; Esc drawn as a key, not spread out.
+    const shape = await h.evaluate(() => {
+      const menu = document.querySelector('[role="menu"]')
+      const items = [...(menu?.querySelectorAll(':scope [role="menuitem"]') ?? [])].filter((one) => one.closest('[role="menu"]') === menu)
+      const lefts = [...new Set(items.map((one) => Math.round(one.getBoundingClientRect().left)))]
+      const esc = [...(menu?.querySelectorAll('[data-slot$="menu-shortcut"]') ?? [])].find((one) => /esc/i.test(one.textContent ?? ''))
+      return { loose: items.filter((one) => !one.closest('[data-island-body]')).map((one) => one.textContent?.trim()), lefts, esc: esc ? { text: esc.textContent, spacing: getComputedStyle(esc).letterSpacing } : null }
+    })
+    check('every line of the two-picked menu is in a group, at one left edge', shape.loose.length === 0 && shape.lefts.length === 1, JSON.stringify(shape))
+    check('"Clear the selection" shows its key as Esc, not spread out', !!shape.esc && shape.esc.text === 'Esc' && (shape.esc.spacing === 'normal' || parseFloat(shape.esc.spacing) <= 0.5), JSON.stringify(shape.esc))
     // Two pages kept in a folder, made tasks from the menu: tasks are made and the pages stay in the folder (18 Dec,
     // the owner: "Make 7 tasks" on seven notes in a folder said "Nothing to make: all 7 are out of the Inbox").
     const make = h.locator('[role="menu"] [role="menuitem"]', { hasText: /^Make 2 tasks/ })
@@ -1390,6 +1414,41 @@ try {
     check('a gem made from a former page', await until(async () => (await c.v('items', 'nugget')).length === gemsBefore + 1))
     await menu(h.locator(`[data-page="folders"] button[data-row][data-id="${inbox[1]}"]`), /Bin/)
     check('the Bin takes a former Inbox note from its folder', await until(async () => (await statusOf(inbox[1])) === 'discarded'))
+  }
+
+  // Writing takes files dragged in from Finder (made in the page: a DataTransfer holding them, never the real Finder):
+  // a Markdown file and a plain text file, with a picture among them as a first-timer would. One frame says “Drop to add
+  // to Writing”; let go, the two come in as notes by the menu bar's own import, its card saying where they went (a plain
+  // .txt came in as nothing, read as Anki cards that were not there), and the picture is said back plainly.
+  {
+    await c.go('articles'); await wait(1000)
+    const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+    const files = [{ name: 'Reading list.md', text: '# Reading list\n\nThe Rings of Saturn, slowly, a chapter a night.' }, { name: 'Train thoughts.txt', text: 'Saw a heron on the canal at dawn, standing like a question mark.' }, { name: 'heron.png', b64: PNG }]
+    const carry = (drop) => h.evaluate(({ files, drop }) => {
+      const target = document.querySelector('[data-page="articles"] [data-page-scroll]')
+      if (!target) return false
+      const data = new DataTransfer()
+      for (const one of files) data.items.add(one.b64 ? new File([Uint8Array.from(atob(one.b64), (c) => c.charCodeAt(0))], one.name) : new File([one.text], one.name))
+      const box = target.getBoundingClientRect()
+      const at = { clientX: box.left + box.width / 2, clientY: box.top + 60, bubbles: true, cancelable: true, dataTransfer: data }
+      for (const kind of drop ? ['dragenter', 'dragover', 'drop'] : ['dragenter', 'dragover']) target.dispatchEvent(new DragEvent(kind, at))
+      return true
+    }, { files, drop })
+    const carried = await carry(false)
+    const frame = await h.evaluate(() => ({ marks: document.querySelectorAll('[data-finder-mark]').length, words: document.querySelector('[data-finder-mark]')?.textContent ?? '' }))
+    check('files carried over Writing show one frame, “Drop to add to Writing”', carried && frame.marks === 1 && frame.words === 'Drop to add to Writing', JSON.stringify(frame))
+    await shot('writing-drop-frame')
+    await carry(true)
+    const card = await until(() => h.evaluate(() => document.querySelector('[data-import-done]')?.textContent ?? ''))
+    const kept = await until(async () => {
+      // The notes as the lists read them, whole: each by its name or its words.
+      const words = JSON.stringify(await h.evaluate(() => window.api.captures.list()))
+      return /Reading list|The Rings of Saturn/.test(words) && words.includes('a heron on the canal')
+    })
+    const toast = await h.evaluate(() => [...document.querySelectorAll('[data-toast]')].map((one) => one.textContent ?? '').find((text) => text.includes('heron.png')) ?? '')
+    check('let go, the Markdown and the text file come in as notes, the import card says where they went, and the picture is said back plainly', !!kept && /in Writing|in your Inbox/.test(card) && /“heron\.png” did not come in\. Writing takes Markdown, text and Word files/.test(toast), JSON.stringify({ kept, card: card.slice(0, 200), toast }))
+    await shot('writing-dropped')
+    await h.keyboard.press('Escape'); await wait(500)
   }
 
   check('no page errors', !errors.length, errors.slice(0, 3).join(' | '))

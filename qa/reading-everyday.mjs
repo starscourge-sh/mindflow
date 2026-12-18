@@ -10,7 +10,7 @@
 //   QA_ARGS=--sandbox QA_DATA=<a copy of the seed> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/reading-everyday.mjs
 //   (qa/run-one.sh out-x reading-everyday)
 import { join } from 'node:path'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
 
@@ -376,6 +376,65 @@ try {
   }))
   await wait(500)
   await shot('collection')
+
+  // 7a. Brings books in from Finder (the owner, 18 Dec: "very weird that i cant drop files intothe books page"), with a
+  // drag made in the page, never the real Finder: a DataTransfer holding the files, carried over a place and let go.
+  // First the wrong thing, as a first-timer does it: a picture dragged onto the covers. The page shows one frame saying
+  // where it goes; let go, the notice names the picture and says Books takes PDFs and EPUBs, and nothing comes in.
+  // Then a new PDF, an EPUB already on the shelf and the picture, together, onto "Sea stories" in the list: that row
+  // lights alone (no frame), the PDF comes in, both books join the collection, one notice says all of it, and its
+  // “Undo” takes all of it back.
+  const PNG = readFileSync(new URL('./fixtures/notebook-page.png', import.meta.url)).toString('base64')
+  const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 400]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n').toString('base64')
+  // Files are { name, b64 } or { name, src }: a book's bytes read back from the book's own store.
+  const carry = (sel, files, drop) => h.evaluate(async ({ sel, files, drop }) => {
+    const target = document.querySelector(sel)
+    if (!target) return false
+    const data = new DataTransfer()
+    for (const one of files) data.items.add(new File([one.src ? new Uint8Array(await (await fetch(one.src)).arrayBuffer()) : Uint8Array.from(atob(one.b64), (c) => c.charCodeAt(0))], one.name))
+    const box = target.getBoundingClientRect()
+    const at = { clientX: box.left + box.width / 2, clientY: box.top + Math.min(box.height / 2, 40), bubbles: true, cancelable: true, dataTransfer: data }
+    target.dispatchEvent(new DragEvent('dragenter', at))
+    target.dispatchEvent(new DragEvent('dragover', at))
+    if (drop) target.dispatchEvent(new DragEvent('drop', at))
+    return true
+  }, { sel, files, drop })
+  const notice = () => h.evaluate(() => [...document.querySelectorAll('[data-toast]')].map((one) => one.textContent ?? '').join(' | '))
+  const allCount = () => h.evaluate(() => Number((document.querySelector('[data-reading-filter="all"]')?.textContent ?? '').replace(/\D/g, '')))
+  const seaId = await chip.getAttribute('data-reading-filter')
+  // A row's words are its name, then its count: the name here has no figures in it.
+  const seaCount = () => h.evaluate((id) => Number((document.querySelector(`[data-reading-filter="${id}"]`)?.textContent ?? '').replace(/\D/g, '')), seaId)
+  const shelfBefore = await allCount()
+  await carry('[data-reading-grid]', [{ name: 'notebook-page.png', b64: PNG }], false)
+  const frame = await h.evaluate(() => ({ marks: document.querySelectorAll('[data-finder-mark]').length, words: document.querySelector('[data-finder-mark]')?.textContent ?? '', lit: document.querySelectorAll('[data-reading-filters] [data-drop-hot]').length }))
+  check('a picture carried over the covers shows one frame, “Drop to add to Books”, and no row lit', frame.marks === 1 && frame.words === 'Drop to add to Books' && frame.lit === 0, JSON.stringify(frame))
+  await shot('drop-frame')
+  await carry('[data-reading-grid]', [{ name: 'notebook-page.png', b64: PNG }], true)
+  check('let go, the notice names the picture and says Books takes PDFs and EPUBs; nothing comes in, and the frame is gone', await waitFor(() => notice().then((said) => /notebook-page\.png: not a book\. Books takes PDFs and EPUBs/.test(said))) && (await allCount()) === shelfBefore && (await count('[data-finder-mark]')) === 0, JSON.stringify({ said: await notice(), before: shelfBefore, after: await allCount() }))
+  // An EPUB on the shelf that is not in the collection: its bytes, read from the book's own store.
+  await h.locator('[data-reading-filters] [data-reading-filter="all"]').click()
+  await waitFor(() => count('[data-reading-book]').then((n) => n > 1))
+  const shelved = await h.evaluate((moby) => [...document.querySelectorAll('[data-reading-book]')].map((one) => one.getAttribute('data-reading-book')).find((src) => src && src !== moby && /\.epub$/i.test(src.split('|')[0])) ?? null, moby)
+  const seaRow = `[data-reading-filters] [data-reading-filter="${seaId}"]`
+  const files = [{ name: 'A Pamphlet on Drops.pdf', b64: PDF }, { name: 'Already shelved.epub', src: shelved?.split('|')[0] }, { name: 'notebook-page.png', b64: PNG }]
+  await carry(seaRow, files, false)
+  const onRow = await h.evaluate((sel) => ({ lit: document.querySelector(sel)?.hasAttribute('data-drop-hot') ?? false, marks: document.querySelectorAll('[data-finder-mark]').length }), seaRow)
+  check('carried over “Sea stories” in the list, that row lights and the page shows no frame: one mark', onRow.lit && onRow.marks === 0, JSON.stringify(onRow))
+  await shot('drop-collection')
+  await carry(seaRow, files, true)
+  const joined = await waitFor(async () => (await seaCount()) === 3 && (await allCount()) === shelfBefore + 1)
+  // The one notice of this drop: the toast that names the new PDF, read whole.
+  const sayDrop = () => h.evaluate(() => [...document.querySelectorAll('[data-toast]')].map((one) => one.textContent ?? '').find((text) => text.includes('A Pamphlet on Drops')) ?? '')
+  await waitFor(() => sayDrop().then(Boolean), 4000)
+  const said = await sayDrop()
+  check('let go on it, the new PDF comes into Books, it and the shelved EPUB join “Sea stories”, and one notice says so, the picture named as not a book',
+    !!shelved && joined && (await count('[data-reading-filters] [data-drop-hot]')) === 0 && /Added “A Pamphlet on Drops” to “Sea stories”\./.test(said) && /now in “Sea stories” too/.test(said) && /notebook-page\.png: not a book/.test(said),
+    JSON.stringify({ shelved, sea: await seaCount(), all: await allCount(), before: shelfBefore, said }))
+  await shot('dropped-collection')
+  await h.locator('[data-toast]', { hasText: 'A Pamphlet on Drops' }).locator('button', { hasText: /^Undo/ }).first().click().catch(() => undefined)
+  check('the notice’s “Undo” takes all of it back: the PDF off the shelf, the collection holding Moby-Dick alone', await waitFor(async () => (await seaCount()) === 1 && (await allCount()) === shelfBefore), JSON.stringify({ sea: await seaCount(), all: await allCount() }))
+  await chip.click()
+  await waitFor(() => h.locator('[data-reading-heading]').textContent().then((t) => t === 'Sea stories').catch(() => false))
 
   // 7b. Wonders what else they keep by Melville: presses his name under the title in Moby-Dick's details, and lands on his
   // page in Sources (Books' own author page folded into it, cut list #83), his books on the shelf among what they wrote

@@ -1,6 +1,6 @@
 import * as React from "react"
 import { createPortal } from "react-dom"
-import { FLOAT } from '@/lib/float'
+import { FLOAT, shortcutClass } from '@/lib/float'
 import { quietClose } from "@/lib/quiet-focus"
 import { cn } from "@/lib/cn"
 import { openCue } from "@/lib/sound"
@@ -354,7 +354,8 @@ function ContextMenuShortcut({
     <span
       data-slot="context-menu-shortcut"
       className={cn(
-        "ml-auto shrink-0 pl-3 whitespace-nowrap text-key tracking-widest text-muted-foreground group-focus/context-menu-item:text-accent-foreground",
+        shortcutClass(props.children),
+        "group-focus/context-menu-item:text-accent-foreground",
         className
       )}
       {...props}

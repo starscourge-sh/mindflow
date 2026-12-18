@@ -10,7 +10,9 @@ import { OnceHint } from './page-hint'
 import { folderProjectItem, useProjects } from '@/lib/projects'
 import { FolderGems, FolderGemsOffer, useGemsOfferItem } from './folder-gems'
 import { CoverBlur, CoverDrag, CoverMenu, useCoverY } from './scenery'
-import { Act, Empty, Grows, Island, Page, Tip } from './ui'
+import { Act, Empty, Grows, Island, Page, Tip, refuse } from './ui'
+import { FinderDrop } from './carry'
+import { quoted } from '../../../../main/clip'
 import { FolderCue, ItemsView } from './items-view'
 import { fromCapture, keptEntry, type Kept } from './inside-folders'
 import { useCaptures } from '../capture-list'
@@ -46,7 +48,31 @@ export function FoldersView({ focus, note, tab, onTab, onOpen, onPlace, sideTree
   onGems?: () => void }): React.JSX.Element {
   const all = useFolders()
   const top = !focus || focus === 'all' || focus === 'unfiled'
-  return <OneFolder key={top ? TOP : focus} id={top ? TOP : focus} note={note} all={all} tab={tab} onTab={onTab} onOpen={onOpen} onPlace={onPlace} onGems={onGems} onlyLoose={sideTree && top} beside={sideTree} />
+  const page = <OneFolder key={top ? TOP : focus} id={top ? TOP : focus} note={note} all={all} tab={tab} onTab={onTab} onOpen={onOpen} onPlace={onPlace} onGems={onGems} onlyLoose={sideTree && top} beside={sideTree} />
+  // A Gems folder takes no files: a gem is a line kept, never a file.
+  if (!top && all.find((one) => one.id === focus)?.side === 'gems') return page
+  return <FinderDrop words="Drop to add to Writing" onDrop={(files) => void toWriting(files)}>{page}</FinderDrop>
+}
+
+/** What Writing takes from a drop: what the menu bar's import makes notes of (Markdown, text and Word files). */
+const WRITES = /\.(md|markdown|txt|docx|doc|rtf|odt)$/i
+
+/**
+ * Files carried in from Finder onto Writing: Markdown, text and Word files come in as notes by the menu bar's own import,
+ * whose card says where they went ("kept in “Markdown”, in Writing"). Any other file is said back plainly, with where it
+ * does go, never dropped in silence.
+ */
+async function toWriting(files: File[]): Promise<void> {
+  const left = files.filter((file) => !WRITES.test(file.name))
+  if (left.length) refuse(`${left.length === 1 ? quoted(left[0].name, 41) : `${num(left.length)} files`} did not come in. Writing takes Markdown, text and Word files; books go on Books, and any other file on Files.`)
+  const kept = files.filter((file) => WRITES.test(file.name))
+  if (!kept.length) return
+  // By path, as Finder gives them; a Markdown or text file another app handed over with no path, by its words.
+  const items = await Promise.all(kept.map(async (file) => {
+    const path = window.api.pathOf(file)
+    return path ? { path } : { name: file.name, text: await file.text() }
+  }))
+  await window.api.importWriting(items)
 }
 
 /** Writing's top level: what is in no folder (folders.ts `folderItems`), never a folder of its own. */

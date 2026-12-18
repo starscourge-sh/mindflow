@@ -198,7 +198,9 @@ export async function sandbox({ width = 1000, height = 700, seeded = true, at, w
   // (StrictMode) is where 2fc83a452 and 5c71e663f broke a window a week apart.
   let close = async () => {
     for (const win of electron.windows()) {
-      const broken = await win.evaluate(() => document.querySelector('[data-broken]')?.textContent?.slice(0, 200) ?? '').catch(() => '')
+      // The error and where it was thrown, whole (the screen's own [data-broken-words]): the first 200 letters of the page cut the
+      // name of what was missing ("reading") and the lines that say where, and the run's data folder, with its log, is deleted after.
+      const broken = await win.evaluate(() => { const box = document.querySelector('[data-broken]'); return box ? (box.querySelector('[data-broken-words]')?.textContent || box.textContent || 'stopped').replace(/\s*\n\s*/g, ' | ') : '' }).catch(() => '')
       if (broken) console.log(`FAIL  a window stopped: ${win.url().split('?')[1] ?? win.url()}  (${broken})`)
     }
     if (OWNER || process.env.QA_DEV) for (const error of new Set(errors.filter((one) => one.includes('PAGEERROR') && !/ResizeObserver loop/.test(one)))) console.log(`FAIL  page error: ${error.slice(0, 300)}`)

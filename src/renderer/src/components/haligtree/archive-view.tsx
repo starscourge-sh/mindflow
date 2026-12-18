@@ -21,7 +21,8 @@ import { EntryRow, ListSearch, type Entry } from './note-list'
 import { Example } from './example'
 import { FolderRow } from './side-folder-section'
 import { CaptureWindow, ItemWindow } from './note-window'
-import { PICKED_ROW } from './task-pick'
+import { PICKED } from './row-shape'
+import { runAt } from '@/lib/picked-run'
 import { ROW_TILE } from './row-shape'
 import { kindOf, signOf } from '../capture-kinds/capture-kind-picker'
 import { FoldItem, MenuRows, Page, Stepper, Tip, toast, typing, useListKeys, VirtualList } from './ui'
@@ -281,7 +282,9 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
     </span>
   )
   // Picked, or under the keys: the fills every list's rows take.
-  const lit = (key: string, index: number): string => (isChosen(key) ? PICKED_ROW : index === cursor ? 'bg-accent/50' : '')
+  const lit = (key: string, index: number): string => (isChosen(key) ? PICKED : index === cursor ? 'bg-accent/50' : '')
+  // Where a picked row stands among the picked ones next to it (lib/picked-run.ts).
+  const runOfKey = (index: number): ReturnType<typeof runAt> => runAt(order, index, isChosen)
   // A thing: the very row Writing and Gems draw it with (note-list.tsx EntryRow), its sign, its words, and under them
   // when it was archived. A press opens it beside the list, as in Writing; ⌘ or ⇧ with it picks.
   const thingRow = (one: Thing): React.JSX.Element => {
@@ -302,7 +305,7 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
       }
     }
     return (
-      <div key={key} data-archive-row={one.type} data-id={one.id} data-picked={isChosen(key) || undefined} data-cursor={index === cursor || undefined}
+      <div key={key} data-archive-row={one.type} data-id={one.id} data-picked={isChosen(key) || undefined} data-run={runOfKey(index)} data-cursor={index === cursor || undefined}
         onClickCapture={(event) => void ((event.metaKey || event.shiftKey) && !event.altKey && !(event.target as Element).closest('[data-archive-back]') && (event.preventDefault(), event.stopPropagation(), press(key, event)))}
         // Pointed at, its words end short of "Bring back", never under it (a narrow list beside the open one).
         // Beside the open one the list is narrow: its rows keep their names whole and leave "Bring back" to the open one's
@@ -332,7 +335,7 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
       }
     }
     return (
-      <div key={key} data-archive-person={one.name} data-field={one.field} data-picked={isChosen(key) || undefined} data-cursor={index === cursor || undefined}
+      <div key={key} data-archive-person={one.name} data-field={one.field} data-picked={isChosen(key) || undefined} data-run={runOfKey(index)} data-cursor={index === cursor || undefined}
         onClickCapture={(event) => void ((event.metaKey || event.shiftKey) && !event.altKey && !(event.target as Element).closest('[data-archive-back]') && (event.preventDefault(), event.stopPropagation(), press(key, event)))}
         className={cn('group/arch relative rounded-md', !opened && '[&:hover_button[data-row]]:pr-32 [&:focus-within_button[data-row]]:pr-32', lit(key, index))}>
         <EntryRow entry={entry} open={false} onPick={() => press(key, { metaKey: false, shiftKey: false, altKey: false })} />
@@ -375,7 +378,7 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
         </div>
         {open && holds && (
           <div data-no-twig="" data-folder-step="">
-            <Branches rows="[data-folder-open], [data-row]" reach className="ml-[calc(1.875rem+var(--list-step,0px))] flex flex-col gap-px">
+            <Branches rows="[data-folder-open], [data-row]" reach className="ml-[calc(1.875rem+var(--list-step,0px))] flex flex-col gap-px [--pick-join:1px]">
               {group.subs.map((sub) => groupBlock(sub, depth + 1))}
               {group.things.length > DRAWN ? (
                 <VirtualList items={group.things} keyOf={thingKey} cursor={at >= 0 ? at : undefined} estimate={53} rowClass="pb-px">{thingRow}</VirtualList>
@@ -437,7 +440,7 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
           <p className="list-words text-body text-foreground">Nothing archived matches “{typed}”.</p>
         ) : (
           // On the box edge (list-edge), so each tile stands on the ink edge where Writing's folder tiles and its heading's words start.
-          <div data-archive-list="" className="list-edge flex flex-col gap-px">{groups.map((group) => groupBlock(group, 0))}</div>
+          <div data-archive-list="" className="list-edge flex flex-col gap-px [--pick-join:1px]">{groups.map((group) => groupBlock(group, 0))}</div>
         )}
       </div>
     </Page>

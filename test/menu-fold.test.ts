@@ -39,9 +39,10 @@ test('a done task\'s menu has no group or submenu of one line, and the Bin ends 
   assert.equal(alone.filter((one) => one !== 'separator').length, 1)
 })
 
-// Two Inbox notes picked and right-clicked: picking's plain lines come after the last group. The Bin stays the last
-// line, joined under them, never moved up into "Share" with "Clear the selection" left trailing under it.
-test('under picking\'s plain lines the Bin stays the last line, with no rule above it', () => {
+// Seven notes in a folder picked and right-clicked (the owner, 18 Dec): picking's lines and the Bin stood under the "Keep"
+// island, loose, their icons and words left of the island's rows. Every line is in a group now: picking's own lines are
+// a group with no name, the Bin its last line, and no rule beside a group.
+test('picking\'s lines and the Bin sit in a group of their own, never loose under the last one', () => {
   const menu = fold<unknown>([
     { island: 'Keep', rows: [{ label: 'Add a tag to 2…', run }, { label: 'Archive 2', run }] },
     { island: 'Share', rows: [{ label: 'Move to another book…', run }, { label: 'Copy links', run }] },
@@ -51,6 +52,20 @@ test('under picking\'s plain lines the Bin stays the last line, with no rule abo
     'separator',
     { label: 'Move to the Bin', run, danger: true }
   ])
-  const labels = menu.map((one) => (one && typeof one === 'object' && 'label' in one ? (one as { label: string }).label : one && typeof one === 'object' ? 'group' : one))
-  assert.deepEqual(labels, ['group', 'group', 'separator', 'Select all', 'Clear the selection', 'Move to the Bin'])
+  assert.deepEqual(groups(menu), [
+    ['Keep', ['Add a tag to 2…', 'Archive 2']],
+    ['Share', ['Move to another book…', 'Copy links']],
+    ['Selection', ['Select all', 'Clear the selection', 'Move to the Bin']]
+  ])
+  assert.deepEqual(menu.filter((one) => !(one && typeof one === 'object' && 'island' in one)), [], 'nothing outside a group, not even a rule')
+  // All picked, "Select all" left out: "Clear the selection" alone joins the group above it, the Bin after it.
+  const all = fold<unknown>([
+    { island: 'Keep', rows: [{ label: 'Keep 7 in folder…', run }, { label: 'Archive 7', run }] },
+    'separator',
+    { label: 'Clear the selection', run },
+    'separator',
+    { label: 'Move 7 to the Bin', run, danger: true }
+  ])
+  assert.deepEqual(groups(all), [['Keep', ['Keep 7 in folder…', 'Archive 7', 'Clear the selection', 'Move 7 to the Bin']]])
+  assert.equal(all.length, 1)
 })
