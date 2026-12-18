@@ -1663,11 +1663,11 @@ try {
       return null
     }
     for (const [id, from] of [[written, 'from Writing'], [caught, 'from the Inbox']]) {
-      const missing = await pick(id, /^(A gem(?! of)|Keep it to see again|Make a gem|Keep as a gem)/)
+      const missing = await pick(id, /^A gem(?! of)/)
       const gems = (await c.v('items', 'nugget')).filter((one) => one.captureId === id)
       check(`a note ${from}, kept in a folder: its menu makes it a gem, once, and it stays in the folder`, !missing && gems.length === 1 && (await status(id)) === 'filed' && (await whereIs(id)) === kind, missing ?? JSON.stringify({ gems: gems.length, status: await status(id) }))
       // Asked again, it says so and makes no second gem.
-      await pick(id, /^(A gem(?! of)|Keep it to see again|Make a gem|Keep as a gem)/)
+      await pick(id, /^A gem(?! of)/)
       check(`asked again, the note ${from} makes no second gem`, (await c.v('items', 'nugget')).filter((one) => one.captureId === id).length === 1)
       await h.keyboard.press('Escape'); await wait(300)
     }
@@ -1757,7 +1757,7 @@ try {
     await wait(300)
     const offered = (await h.locator('[role="menu"]').last().innerText().catch(() => '')) ?? ''
     // Under “Make it”: “7 tasks” and “7 gems” (the island's name says “Make it”).
-    check('seven picked, pages and Inbox notes together: one menu with “7 tasks”, a gem and the Bin', /(Make )?7 tasks/.test(offered) && /gem|Keep 7 to see again/i.test(offered) && /Bin/.test(offered), offered.replace(/\s+/g, ' ').slice(0, 600))
+    check('seven picked, pages and Inbox notes together: one menu with “7 tasks”, a gem and the Bin', /(Make )?7 tasks/.test(offered) && /[0-9,]+ gems/.test(offered) && /Bin/.test(offered), offered.replace(/\s+/g, ' ').slice(0, 600))
     const tasksBefore = (await c.v('tasks')).length
     await h.getByRole('menuitem', { name: /^(Make )?7 tasks/ }).first().click()
     check('“Make 7 tasks” makes seven tasks', await until(async () => (await c.v('tasks')).length === tasksBefore + 7), String((await c.v('tasks')).length - tasksBefore))

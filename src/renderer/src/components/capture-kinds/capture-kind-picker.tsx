@@ -36,7 +36,7 @@ const tint = (color: BlockColor): string => `var(--tt-color-text-${color})`
  * it - so the list is the documentation for the shortcut and cannot drift from
  * it. Order implies purpose, and Haligtree is writing first: Note, then Task,
  * then the rest, here and everywhere kinds are listed (kindRank). A joke and a book are tags now (#bit, #book), a long paste a quote.
- * `job` is what the pickers ("Change kind…") show: the job in plain words, not the kind's name ("i see all of them as
+ * `job` is what the pickers ("Make it a…") show: the job in plain words, not the kind's name ("i see all of them as
  * notes", the owner); the name still finds it.
  */
 export const CAPTURE_TYPES = [
@@ -96,7 +96,7 @@ export function kindRank(kind: string): number {
 export const byKind = (a: string, b: string): number => kindRank(a) - kindRank(b)
 
 /**
- * A list of kinds to pick from (this picker, and "Change kind" over the page): its search a field of its own, as the
+ * A list of kinds to pick from (this picker, and "Make it a…" over the page): its search a field of its own, as the
  * marked day's name is (milestones.tsx), over the rows' island.
  */
 export const KIND_LIST = '[&_[data-slot=command-input-wrapper]]:rounded-lg [&_[data-slot=command-input-wrapper]]:border [&_[data-slot=command-input-wrapper]]:focus-within:border-foreground/25 [&_[data-slot=command-input]]:h-9 [&_[data-slot=command-input]]:py-0 [&_[data-slot=command-input]]:text-body'
@@ -186,7 +186,7 @@ export function CaptureKindPicker({ value, onChange, suggested = false, flat = f
       {pill && <PopoverAnchor virtualRef={PILL_MARK} />}
       {/* In the box, it opens over the box at the size it is, scrolling inside itself when short (lib/fit-box.ts KEEPS). */}
       {/* The list's Sort / View popover's anatomy (display.tsx): the search a field on top, the kinds under a small
-          heading in an island (KIND_LIST, shared with "Change kind" in note-extras.tsx). */}
+          heading in an island (KIND_LIST, shared with "Make it a…" in note-extras.tsx). */}
       {/* Closing, the focus goes back to the chip, unless the focus is already in another floating panel:
           taken back from it, that panel would see the focus leave and shut before it was seen. */}
       <PopoverContent data-keeps-size={pill ? undefined : ''} side="bottom" sideOffset={6} className={`w-64 gap-0 p-2 ${POP_ISLANDS}`} style={keyed ? { animation: 'none' } : undefined} align="start"
@@ -213,7 +213,7 @@ export function CaptureKindPicker({ value, onChange, suggested = false, flat = f
             setOpen(false)
           }}
         >
-          <CommandInput placeholder="Change kind…" shortcut="⌃L" />
+          <CommandInput placeholder="Make it a…" shortcut="⌃L" />
           <Island compact title="Kinds">
           <CommandList
             ref={watchList}

@@ -75,7 +75,7 @@ import { NoteSize } from '@/components/count/note-size'
 import { writerMenu } from './writer-tools'
 import { Proofread } from './proofread'
 import { ListSearch, NoteList, NoteRail, PaneButtons, matches, type Entry } from './note-list'
-import { archive, changeKind, notes, pinMany, lockMany, privateMany, refuseLocked, writesKey, publishSite, saveAttachments, useOpenNote, useOwnOrder } from '@/lib/notes'
+import { archive, changeKind, kindLines, notes, pinMany, lockMany, privateMany, refuseLocked, writesKey, publishSite, saveAttachments, useOpenNote, useOwnOrder } from '@/lib/notes'
 import { lockedIn } from '@/lib/page-look-keys'
 import { ISLANDS, actsOn, madeLine, markLines, pickLines, splitAtRule, taskLines, whereLines, type Selecting } from '@/lib/one-or-many'
 import { moveToBookItem } from '@/lib/books'
@@ -1068,7 +1068,7 @@ const itemMenu = (item: Item): (MenuItem | { label: string; items: RowItem[] })[
   ...itemOpens(item),
   // What it becomes, as its row's “Make it” has it (gemMenu), so the page's group holds more than its kind.
   ...taskLines(1, () => void makeTasks([{ id: item.id, title: item.title, private: !!item.private }])),
-  item.tier === 'nugget' && { label: 'Change kind…', run: () => void changeKind('nuggets', item.id, item.kind) },
+  ...(item.tier === 'nugget' ? kindLines('nuggets', item.id, item.kind ?? 'note') : []),
   { label: item.archivedAt ? 'Unarchive' : 'Archive', hint: item.archivedAt ? 'Back in sight' : 'Kept, out of sight', run: () => void archive('nuggets', [item.id], !item.archivedAt) },
   itemExport(item)
 ]
@@ -1094,7 +1094,7 @@ const itemExport = (item: Item): { label: string; items: RowItem[] } => (
  * islands a capture's has (capture-list.tsx `captureMenu`, item 183): what it becomes, where it goes, marks on it,
  * opening it, sharing it, the Bin last. One builder for one and
  * for several picked together (the owner, 12 Dec: "the same job written twice, and the copies disagree"): with several,
- * each line acts on all of them and says how many; what only makes sense for one (Open, Change kind, its link) is left
+ * each line acts on all of them and says how many; what only makes sense for one (Open, its kind, its link) is left
  * out. `keep`: the list's own lines for them (grouping, marking sorted), with keeping them; `pick`: picking in the list;
  * `after`: with several, lets the picks go once something is done to them.
  */
@@ -1117,7 +1117,7 @@ export const gemMenu = (picked: Item | Item[], open: () => void, { keep = [], tu
       ...turn,
       ...taskLines(n, () => void makeTasks(all.map((each) => ({ id: each.id, title: each.title, private: !!each.private }))).then((made) => made && after())).map(madeLine),
       !!page && every((each) => each.tier === 'nugget') && { label: 'Start a note in Writing', hint: one ? 'From this gem' : 'From all of them', run: page },
-      one && item.tier === 'nugget' && { label: 'Change kind…', run: () => void changeKind('nuggets', item.id, item.kind) }
+      ...(one && item.tier === 'nugget' ? kindLines('nuggets', item.id, item.kind ?? 'note').map(({ hint: _, ...line }) => madeLine(line)) : [])
     ] },
     { island: ISLANDS.where, rows: [
       ...whereLines(n, {

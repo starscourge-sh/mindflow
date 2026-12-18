@@ -5,7 +5,7 @@ import type { Picking } from '@/lib/pick-range'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { chime } from '@/lib/sound'
 
-import { CAPTURE_TYPES, kindOf } from './capture-kinds/capture-kind-picker'
+import { CAPTURE_TYPES } from './capture-kinds/capture-kind-picker'
 import { EXITS, exit, exitMany, statusSaid, toWriting } from '@/lib/capture-links'
 import { CAPTURES, landHeard, landRead, landSaid, splitTags, together, unread, haligtree, useLanded, whenLetGo } from '@/lib/haligtree'
 import { backSaid, makeTask, makeTasks, oneTask, snoozeItems } from '@/lib/tasks'
@@ -14,7 +14,7 @@ import { copy, copyLinkItem, type RowItem } from './haligtree/row-menu'
 import { stickOnDesktop } from './haligtree/sticky-note'
 import { NoteList, type Entry } from './haligtree/note-list'
 import type { Density } from './haligtree/display'
-import { archive, changeKind, notes, notes as noteFields, pinMany, lockMany, privateMany, publishSite, saveAttachments } from '@/lib/notes'
+import { archive, kindLines, notes, notes as noteFields, pinMany, lockMany, privateMany, publishSite, saveAttachments } from '@/lib/notes'
 import { lockedIn } from '@/lib/page-look-keys'
 import { ISLANDS, folderLine, madeLine, markLines, pickLines, splitAtRule, taskLines, whereLines, type Selecting } from '@/lib/one-or-many'
 import { quoted } from '../../../main/clip'
@@ -245,9 +245,9 @@ export const captureWays = (capture: Pick<CaptureMeta, 'id' | 'kind' | 'status'>
 
 /** What a way out is called for several picked at once ("Move 3 to Writing"), by the exit's own name for one. */
 const MANY: Record<string, (n: string) => string> = {
-  promoted: (n) => `Keep ${n} to see again`,
+  promoted: (n) => `Make ${n} gems`,
   writing: (n) => `Write out ${n}`,
-  question: (n) => `Keep wondering about ${n}`,
+  question: (n) => `Make ${n} questions`,
   resolved: (n) => `Done with ${n}`
 }
 
@@ -269,7 +269,7 @@ export const selectionWays = (ids: string[], after?: () => void, gems: string[] 
  * A capture's right-click menu: the same on a row in the list and on a card, and one builder for one capture and for
  * several picked together, so both read alike (the owner, 12 Dec: "the same job written twice, and the copies
  * disagree"; tasks-view.tsx `taskMenu` is its twin). With several, each line acts on all of them with one notice and one
- * Undo and says how many ("Archive 3"); what only makes sense for one (Open, Read, Change kind, Share's link) is left
+ * Undo and says how many ("Archive 3"); what only makes sense for one (Open, Read, its kind, Share's link) is left
  * out. The shared lines (Favorites, a tag, private, Archive, the selection) come from lib/one-or-many.ts, so they read
  * the same on every list. `after`: with several, lets the picks go once something is done to them. `pick`: the list's
  * own picking lines, last before the Bin. `also`: other things picked with them (tasks, in the Inbox showing
@@ -316,24 +316,24 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after
   const tasks: RowItem[] = ((one && by('task').length ? by('task').map(({ hint: _, ...way }) => way) : taskLines(n, () => void makeTasks(all.map((each) => ({ id: each.id, title: each.label, private: !!each.private, capture: true as const, open: each.status === 'open' }))).then((made) => made && after()), () => void oneTask(ids, capture.label).then((made) => made && after()))) as { label: string; run: () => void }[]).map(madeLine)
   // The meanings still missing, asked one at a time.
   const asked = all.filter((each) => each.kind === 'word' && each.lookup === 'asked')
-  // What it becomes, said under "Make it" by what it becomes ("A gem", "3 gems"), each with the key that does the same
-  // on its row in the list: P a gem, H a question (the owner, 19 Dec: a word's P row read "Study it as a card").
-  const made = (id: 'promoted' | 'question', count: number, many: string): RowItem[] =>
-    by(id).map(({ hint: _, ...way }) => ({ ...way, label: one ? `A ${id === 'promoted' ? 'gem' : 'question'}` : `${num(count)} ${many}` }))
-  // What it is, changed by name in the same island (the owner, 19 Dec: “Turn it into” and “Change kind…” were two
+  // What it becomes, by the one name it has everywhere ("Make it a gem", "Make 3 gems"), said under "Make it" as "A
+  // gem", "3 gems"; each with the key that does the same on its row in the list: P a gem, H a question (the owner, 19
+  // Dec: a word's P row read as studying a card).
+  const made = (id: 'promoted' | 'question'): RowItem[] => by(id).map(({ hint: _, ...way }) => madeLine(way))
+  // What it is, changed by name in the same island (the owner, 19 Dec: a submenu of what it becomes and a kind picker were two
   // places for one choice): a plain note, a quote or a term, whichever it is not, named as the Kind picker names them. A
   // link is picked in its details' Kind.
-  const kinds = one && live.length > 0 ? (['note', 'quote', 'word'] as const).filter((kind) => kind !== capture.kind).map((kind) => ({ label: `A ${kindOf(kind).label.toLowerCase()}`, run: () => void changeKind('captures', capture.id, capture.kind, kind) })) : []
+  const kinds = one && live.length > 0 ? kindLines('captures', capture.id, capture.kind).map(({ hint: _, ...line }) => madeLine(line)) : []
   // Grouped by what the person is doing, each island named for what is in it (the owner, 19 Dec: "the group names lie"):
   // what it becomes; where it goes and when (its way out of the Inbox, a folder, hiding it till later, Archive); marks on
   // it that move it nowhere; then where to open it; then taking it elsewhere; the Bin last. Each line has one home.
   const make: RowItem[] = live.length ? [
-    ...made('promoted', gemmable.length, 'gems'),
+    ...made('promoted'),
     ...tasks,
     // A goal, with a day or none (Someday, for the life list): named from the capture's words, opened on Goals.
     one && inbox.length > 0 && { label: 'A goal…', hint: 'With a day, or Someday with none', run: () => void startGoal((type, id) => window.api.openInHome(type, id), capture.label.split('\n')[0].slice(0, 120)) },
     // A question of its own (its words the first clue), or a clue under one you already have, side by side.
-    ...made('question', inbox.length, 'questions'),
+    ...made('question'),
     ...by('clue').map((way) => ({ ...way, label: 'A clue to a question…', hint: 'Filed under a question you already have' })),
     ...kinds,
     // Only where a picked note has a quoted passage: offered on every note, it said no on most of them.

@@ -101,7 +101,7 @@ export function WordsView({ onOpen, onAsk }: { onOpen: (type: string, id: string
         <div className="list-edge"><div className="list-words pt-4 pb-2 empty:hidden"><QuestionsSaid on="words" /></div></div>
         {rows.length ? <div className="list-edge"><NoteList groups={[['', rows.map(([, one]) => one)]]} density="list" table="nuggets" cursor={-1} onPick={pick} className="list-edge my-2" /></div>
           // No word yet, looked up or kept: the page as it will look, as every first-time page shows itself (example.tsx).
-          : !waiting && <Example tryIt="press ⌘. and pick Term, or look a word up as you type it. Choose “Keep it to see again” in its “Details”, and Review asks you for it.">
+          : !waiting && <Example tryIt="press ⌘. and pick Term, or look a word up as you type it. Choose “Make it a gem” in its “Details”, and Review asks you for it.">
             <NoteList groups={[['', exampleWords()]]} density="list" table="nuggets" cursor={-1} onPick={() => undefined} className="list-edge my-2" />
           </Example>}
       </div>

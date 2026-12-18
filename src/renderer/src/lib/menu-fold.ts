@@ -1,6 +1,6 @@
 /**
  * Never a group or a submenu of one line (the owner, 21 Nov; again 17 Dec: "dig deeper", and a list of them: a done
- * task's “Move to…” and “Do”, a question's “Turn it into”, the tab bar's “Split”, the Bin alone at the foot of every
+ * task's “Move to…” and “Do”, a question's “Make it”, the tab bar's “Split”, the Bin alone at the foot of every
  * “⋯”). Whatever a menu left out where it opened, what stays is folded so:
  * - a submenu holding one line shows that line in its place (a done task's “Move to…” with only “Move to project…”);
  * - an island holding one line joins the group above it, as its last line (the tab's “Move to a new split” under “Tab”),

@@ -1,4 +1,5 @@
 import type { Field } from '@/components/capture-kinds/kind-fields'
+import { kindOf } from '@/components/capture-kinds/capture-kind-picker'
 import { readingNow, readToMe, stopReading } from './read-aloud'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { moveToBin } from './to-bin'
@@ -305,6 +306,15 @@ export async function changeKind(table: NoteTable, id: string, from: string, to?
   quietly(() => void call('notes:kind:undo', table, id, was))
 }
 
+/**
+ * What a note can be made by kind, by name, whichever it is not: "Make it a note", "Make it a quote", "Make it a term"
+ * (named as the Kind picker names them), one name in ⌘K and in every menu's “Make it”, where it reads "A quote". A link
+ * is picked in its details' Kind (the owner, 19 Dec: a kind picker beside a submenu of what it becomes were two places).
+ */
+export const kindLines = (table: NoteTable, id: string, kind: string): { label: string; hint: string; run: () => void }[] =>
+  ([['note', 'Your own words'], ['quote', 'Someone’s words, kept exact'], ['word', 'A word to learn, with its meaning']] as const)
+    .filter(([one]) => one !== kind).map(([one, hint]) => ({ label: `Make it a ${kindOf(one).label.toLowerCase()}`, hint, run: () => void changeKind(table, id, kind, one) }))
+
 /** Out of sight, not deleted; or back again. Undoable. */
 export async function archive(table: NoteTable, ids: string[], on: boolean, quiet = false, onUndo?: () => void): Promise<void> {
   await call('notes:archive', table, ids, on)
@@ -413,13 +423,8 @@ export function noteActions({ day = true }: { day?: boolean } = {}): Action[] {
       ...ways,
       // Its row in the list beside it (lib/show-in-list.ts), as the note's ⋯ menu and ⌥⌘L have it.
       { label: 'Show in list', hint: 'Its row in the list, found and lit', keys: '⌥⌘L', cue: null, run: () => void window.dispatchEvent(new Event('haligtree:show-in-list')) },
-      // A capture's and a gem's only, as their own menus offer it: a page or a question has no kind to change.
-      ...(note.type === 'capture' || note.type === 'nugget' ? [{ label: 'Change kind…', cue: null, run: () => void changeKind(note.table, note.id, note.kind) }] : []),
-      // Two kinds by name, as the note's “Make it” has them (item 183, 194): a capture in the Inbox only.
-      ...(note.type === 'capture' && (note.status ?? 'open') === 'open' ? ([
-        note.kind !== 'quote' && { label: 'Make it a quote', hint: 'Someone’s words, kept exact', cue: null, run: () => void changeKind('captures', note.id, note.kind, 'quote') },
-        note.kind !== 'word' && { label: 'Make it a term', hint: 'A word to learn, with its meaning', cue: null, run: () => void changeKind('captures', note.id, note.kind, 'word') }
-      ] as (Action | false)[]).filter((one): one is Action => !!one) : []),
+      // A capture's and a gem's kind, by name, as their menus' “Make it” has them: a page or a question has no kind to change.
+      ...(note.type === 'capture' || note.type === 'nugget' ? kindLines(note.table, note.id, note.kind ?? 'note').map((one) => ({ ...one, cue: null })) : []),
       { label: note.archived ? 'Unarchive this note' : 'Archive this note', hint: note.archived ? 'Back in sight' : 'Kept, out of sight', cue: null, run: () => void archive(note.table, [note.id], !note.archived) },
       // A capture's Bin is among its ways out, above.
       ...(ways.some((way) => way.label === 'Move to the Bin') ? [] : [{ label: 'Move to the Bin', hint: 'This note', cue: null, run: () => void moveToBin([{ type: note.type, id: note.id }]) }]),

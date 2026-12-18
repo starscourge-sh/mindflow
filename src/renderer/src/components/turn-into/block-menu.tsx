@@ -887,7 +887,7 @@ export function BlockMenu({
           {convertible && !term ? (
             <DropdownMenuSub>
               <DropdownMenuSubTrigger data-turn-into-sub>
-                <MenuGlyph label="Turn it into" />
+                <MenuGlyph label="Turn into" />
                 <span className="tiptap-slash-menu-title">Turn into</span>
                 <span className="tiptap-slash-menu-hint">&rsaquo;</span>
               </DropdownMenuSubTrigger>

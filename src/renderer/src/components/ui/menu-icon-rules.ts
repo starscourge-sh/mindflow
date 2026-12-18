@@ -292,7 +292,7 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^fill it in by hand/i, PenLine],
   // A file shown where it sits: the folder, never the eye of "Show".
   [/in finder$/i, Folder],
-  [/^turn it into/i, WandSparkles],
+  [/^turn into/i, WandSparkles],
   // Menu lines that once fell back to the dot while the lines beside them had a drawing.
   [/^pause$/i, Pause],
   [/^writing tools/i, PenLine],
@@ -401,9 +401,6 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^new group|^group with|new note in group/i, FolderPlus],
   [/remove from group|^out of its group/i, FolderMinus],
   [/^move (\d[\d,]* )?to writing|^write (it |[\d,]+ )?out|^write out [\d,]+$/i, FileText],
-  // The Inbox's ways out, named for what they do (capture-links.tsx EXITS): kept to see again is a gem, wondering a question.
-  [/^keep (it|[\d,]+) to see again/i, Lightbulb],
-  [/^keep wondering/i, MessageCircleQuestion],
   [/^move to group|^move .*to (group|list)|^move to list/i, FolderInput],
   [/^move to (the )?top/i, ArrowUp],
   [/^move to bottom/i, ArrowDown],
@@ -513,7 +510,8 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^new book|^switch book|book/i, Library],
   [/^new capture|^new note|^new|^add/i, Plus],
   [/version|history/i, History],
-  [/^import/i, Download],
+  // Bringing things in from outside (a deck's file, a vault): the same arrow in as “Import”.
+  [/^import|^bring (in|your)/i, Download],
   [/^download/i, Download],
 
   [/^export|^save its|^save/i, Upload],

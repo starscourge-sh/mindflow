@@ -759,7 +759,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
         title={title}
         // What the Inbox holds, waiting only or dealt with too: a filter, so at the line's left, always in the same place, away from Go through and the views on the right.
         lead={inboxPage && !chosen.length ? (
-          <Tip label={everything ? 'Every note and task, dealt with or not. Off: only what waits' : 'What you have dealt with too (done with, kept to see again, written out), and every task'}>
+          <Tip label={everything ? 'Every note and task, dealt with or not. Off: only what waits' : 'What you have dealt with too (done with, made a gem, written out), and every task'}>
             <label data-sorted-too className="-ml-2 flex h-7 cursor-pointer items-center gap-2 rounded-md px-2 text-control whitespace-nowrap text-foreground/85 hover:bg-accent/60">
               <Switch checked={everything} onCheckedChange={(on) => (setChosen([]), setSortedToo(on))} aria-label={DEALT_TOO} />
               {/* Its words only while the list has the page's width: beside a note (or one looked at, spread out) the switch alone. */}

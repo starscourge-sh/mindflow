@@ -29,7 +29,7 @@ import { useLive, haligtree } from '@/lib/haligtree'
 import { CHIP, CHIP_QUIET, Chips } from './display'
 import { Hinted, MenuIsland, RowMenu, copy, fits, openFromGrip, tidy, type MenuItem, type RowItem } from './row-menu'
 import { fold } from '@/lib/menu-fold'
-import { ISLANDS } from '@/lib/one-or-many'
+import { ISLANDS, madeLine } from '@/lib/one-or-many'
 import { MENU_LINE } from '@/lib/float'
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
@@ -109,7 +109,7 @@ export function KindAsker(): React.JSX.Element | null {
     <div className={`fixed inset-0 z-[60] ${at ? '' : 'flex items-start justify-center bg-black/40 pt-[22vh]'}`} onMouseDown={() => done(null)}>
       {/* The list's Sort / View popover's anatomy (display.tsx), on the marked day's panel (milestones.tsx): the search a
           field on top, the kinds under a small heading in an island, as the capture's own kind picker has them. */}
-      <div role="dialog" aria-modal="true" aria-label="Change kind" style={at ? { position: 'fixed', ...at } : undefined} className={`w-80 rounded-float bg-popover p-3 text-control shadow-(--mf-panel-shadow) ${POP_ISLANDS}`} onMouseDown={(event) => event.stopPropagation()}>
+      <div role="dialog" aria-modal="true" aria-label="Make it a" style={at ? { position: 'fixed', ...at } : undefined} className={`w-80 rounded-float bg-popover p-3 text-control shadow-(--mf-panel-shadow) ${POP_ISLANDS}`} onMouseDown={(event) => event.stopPropagation()}>
         <Command
           className={KIND_LIST}
           value={row}
@@ -127,7 +127,7 @@ export function KindAsker(): React.JSX.Element | null {
             done(picked.id)
           }}
         >
-          <CommandInput autoFocus placeholder="Change kind to…" />
+          <CommandInput autoFocus placeholder="Make it a…" />
           <Island compact title="Kinds">
           <CommandList className="max-h-[min(26rem,60vh)]">
             {CAPTURE_TYPES.map((type, index) => (
@@ -733,7 +733,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   // them; where it goes and when; marks on it that move it nowhere; then opening and looking, the note's own lines, its
   // words, copying and sharing it, the Bin. A question's ending is its own group. A line is placed by its name.
   const ENDS = /^(Answered…|Stop asking|Open it again)$/
-  const MAKE = /^(A (gem|task|goal…|question|clue to a question…|note|quote|term)|A gem of each quoted passage|Make it a task|Start a note in Writing|Change kind…)$/
+  const MAKE = /^(A (gem|task|goal…|question|clue to a question…|note|quote|term)|A gem of each quoted passage|Make it a (task|note|quote|term)|Start a note in Writing)$/
   const WHERE = /^(Done with it|Keep in Words|Write it out|Back to the Inbox|Keep in folder…|Take out of |Hide until…|Hidden until |Date it…|Archive|Unarchive|Mark as sorted)/
   const MARK = /^((Show in|Hide from) quick capture|Add a tag…|Make it private|Make it not private)$/
   const CHANGE = /^(Proofread|See the original|Give it a title|Writing tools)/
@@ -909,7 +909,8 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
               <DropdownMenuContent align="end" className="w-64">
                 {grouped([
                 island(ends.some((one) => one.label === 'Open it again') ? 'Where it went' : 'Deal with it', true, ends.map((one) => entry(one))),
-                island(ISLANDS.make, true, makes.map((one) => entry(one))),
+                // Under “Make it”, each says only what it becomes (“Make it a task” reads “A task”), as the row's menu has it.
+                island(ISLANDS.make, true, makes.map((one) => entry(madeLine(one)))),
                 // Out of the Inbox already (its way back among them), it is where it went, as its row's menu says.
                 island(wheres.some((one) => one.label === 'Back to the Inbox') ? 'Where it went' : ISLANDS.where, true, wheres.map((one) => entry(one))),
                 island(ISLANDS.mark, true, [

@@ -5522,7 +5522,7 @@ html[data-split-pin] [data-pin-panel] {
 html[data-split-pin] [data-pin-coming] { visibility: visible; }
 @media (prefers-reduced-motion: reduce) { [data-pin-room], [data-pin-coming], [data-pin-panel] { transition: none; } }
 [data-motion='off'] :is([data-pin-room], [data-pin-coming], [data-pin-panel]) { transition: none; }
-/* The row a "Change kind" list is open for wears the open row's highlight while the list is up (note-extras.tsx KindAsker),
+/* The row a "Make it a…" list is open for wears the open row's highlight while the list is up (note-extras.tsx KindAsker),
    so the list never loses which note it is for (the owner, 15 Dec). */
 [data-row][data-asking] { background-color: var(--accent); }
 

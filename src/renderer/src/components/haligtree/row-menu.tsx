@@ -349,7 +349,7 @@ export function RowMenu({ items, writes, list = false, onOpenChange, children }:
         // 22 Nov). Only a press outside shuts it.
         onFocusOutside={(event) => event.preventDefault()}
         className="w-60"
-        // An item that opens its own picker (Change kind…) keeps the keys
+        // An item that opens its own picker (“Make it a…”) keeps the keys
         // there: the menu would otherwise hand focus back to the row.
         onCloseAutoFocus={(event) => {
           // The line chosen, after the keys have gone back (Radix moves them as this returns): it opens with the caret.
