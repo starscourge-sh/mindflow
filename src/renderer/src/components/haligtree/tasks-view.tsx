@@ -440,6 +440,16 @@ export function TaskDateGhost({ task }: { task: Task }): React.JSX.Element | nul
   )
 }
 
+/**
+ * The chips right after a task's name, the same on its row and on its task's page: with no length, "+ date" then
+ * "+ time"; with one, its length chip first and "+ date" after it. Shown only on pointing, "+ date" kept its room at rest,
+ * an empty gap between a name and its length chip (50 px on the page, 68 in the list).
+ */
+export function TaskChips({ task, date = true }: { task: Task; date?: boolean }): React.JSX.Element {
+  const ghost = date && <TaskDateGhost task={task} />
+  return task.estimate ? <><TaskLength task={task} />{ghost}</> : <>{ghost}<TaskLength task={task} /></>
+}
+
 /** A task's length chip, pressable: the lengths in one press. A row with none shows a faint "+ time" on pointing (main.css). */
 export function TaskLength({ task }: { task: Task }): React.JSX.Element | null {
   if (!task.estimate) {
@@ -3006,15 +3016,20 @@ const notesOf = (extra: Extra): unknown => {
  * page around it keeps its own row box, menu and keys; `children` go under the title (Tasks' steps).
  */
 /**
- * A board card's small line (work list 274): whole chips go to the next line, never broken inside one; each is never
+ * A task's small line, on a row or a board's card (work list 274): whole chips go to the next line, never broken inside one; each is never
  * wider than the card, a long one cut with "…" inside it (a link's name); icons keep their size.
  */
 const CARD_META = '[&>*]:max-w-full [&>*]:min-w-0 [&>*]:whitespace-nowrap [&_svg]:shrink-0 [&_[data-task-link-wrap]]:max-w-full [&_[data-task-link]]:max-w-full! [&_[data-task-link]]:shrink!'
 
 /** What the list is searched for: a row whose words have it marks them; one shown only for its subtask's sake fades back. */
 const Sought = createContext('')
-/** The name field's look where it stands in a row, the same on every list. */
-const RENAME_FIELD = '-mx-1 min-w-0 flex-1 rounded bg-accent/60 px-1 outline-none'
+/**
+ * The name field's look where it stands in a row, the same on every list: the row's own words, font, size and line
+ * breaks, wrapping to as many lines as they need, with no box of its own; only the app's selection says it is picked.
+ * As wide as its words, as the name was, so the chips after it stay where they stood.
+ * A filled box round a one-line field read loud, and shrank a two-line row to one (the owner, 18 Dec).
+ */
+const RENAME_FIELD = 'm-0 block min-w-0 max-w-full flex-[0_1_auto] resize-none overflow-hidden border-0 bg-transparent p-0 text-inherit outline-none [field-sizing:content] [font:inherit] [letter-spacing:inherit] [overflow-wrap:anywhere]'
 /**
  * A task's name turned into a field where it stands (a double-click on it), as Finder renames: the app's one in-place
  * name field (name-in-place.tsx NameInPlace), its words picked. ↵ or a click away keeps them, read as a task's name is
@@ -3022,10 +3037,12 @@ const RENAME_FIELD = '-mx-1 min-w-0 flex-1 rounded bg-accent/60 px-1 outline-non
  * Esc leaves the old words. Its #tags stay as they were. The owner, 12 Dec: "if i double click on the titles i should
  * be able to rename in place".
  */
-export function TaskRename({ task, onDone, className = RENAME_FIELD }: { task: Task; onDone: () => void; className?: string }): React.JSX.Element {
+export function TaskRename({ task, onDone, className = RENAME_FIELD, wrap = true }: { task: Task; onDone: () => void; className?: string
+  /** False where the name stands on one line, cut short (Today's panel): the field keeps to that one line, its start in sight. */
+  wrap?: boolean }): React.JSX.Element {
   const named = splitTags(task.title)
   return (
-    <NameInPlace initial={named.text} placeholder="Task name" label="Rename the task" data-task-rename={task.id} className={className}
+    <NameInPlace wrap={wrap} dir="auto" initial={named.text} placeholder="Task name" label="Rename the task" data-task-rename={task.id} className={className}
       onDone={(words) => {
         onDone()
         if (!words || words === named.text) return
@@ -3045,7 +3062,23 @@ let firstPress: string | null = null
 const namers = new Map<string, () => void>()
 // A first press anywhere starts a new pair, so a double-click begun off the rows renames nothing.
 document.addEventListener('mousedown', (event) => void (event.detail === 1 && (firstPress = null)), true)
+/**
+ * A click on a task's name that would open it waits out a double-click's second press first: the first click opened the
+ * task's page, and the double-click that only meant to rename it left the page open (the owner, 18 Dec: "if i double
+ * click on title, it opens the task instead of just allowing me to rename"). A click anywhere else on the row, a click
+ * with a key held, or on a task already open, does its work at once.
+ */
+let opening = 0
+const DOUBLE_PRESS = 260
+export function openUnlessRenamed(event: React.MouseEvent, open: () => void): void {
+  window.clearTimeout(opening)
+  if (event.detail > 1) return
+  const onName = !event.metaKey && !event.shiftKey && !event.altKey && !event.ctrlKey && !!(event.target as Element).closest('[data-title], [data-task-title]')
+  if (!onName || (event.currentTarget as Element).closest('[data-open]')) return open()
+  opening = window.setTimeout(open, DOUBLE_PRESS)
+}
 document.addEventListener('dblclick', (event) => {
+  window.clearTimeout(opening)
   const start = firstPress ? namers.get(firstPress) : undefined
   if (!start) return
   firstPress = null
@@ -3140,20 +3173,19 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
         {time.running?.taskId === task.id ? <SessionDot id={task.id} time={time} className="relative flex h-4 items-center" /> : rank > 0 && <span aria-hidden className="h-4" />}
       </span>
       <div className={`flex min-w-0 flex-1 flex-col items-start gap-1 ${faded}`}>
-        {/* Renamed in place, the row is no button (a field inside one loses its clicks); its second click of a double
-            one opens nothing again: the first has opened it, as a single click does, with no wait put on every click. */}
+        {/* Renamed in place, the row is no button (a field inside one loses its clicks). A click on its name waits out a
+            double-click's second press before opening (openUnlessRenamed), so a double-click only renames. */}
         <RowBox type={naming ? undefined : 'button'} data-row data-id={task.id} data-picked={picked || undefined}
-          onClick={naming ? undefined : (event: React.MouseEvent) => (renames && event.detail > 1 ? undefined : (pressed(), onRow(event)))}
+          onClick={naming ? undefined : (event: React.MouseEvent) => (renames ? (event.detail === 1 && pressed(), openUnlessRenamed(event, () => onRow(event))) : onRow(event))}
           className={`-my-2 flex w-full min-w-0 flex-col items-start gap-1 py-2 text-left ${naming ? '' : 'cursor-pointer'}`}>
           {/* On a board's card (compact) the name wraps, up to three lines, and its length chip goes under it before it
               cuts the name short (work list 274). */}
-          <span data-task-title className={`flex max-w-full items-center gap-2 ${compact ? 'flex-wrap gap-y-1' : ''} ${naming ? 'w-full' : ''}`}>
+          <span data-task-title className={`flex max-w-full items-center gap-2 ${compact ? 'flex-wrap gap-y-1' : ''}`}>
             {frog && <FrogChip />}
             {naming
               ? <TaskRename task={task} onDone={named} />
               : <span dir="auto" data-title className={`${compact ? 'line-clamp-3 [overflow-wrap:anywhere]' : 'line-clamp-2 min-w-0 [overflow-wrap:anywhere]'} ${going ? '' : done ? 'text-muted-foreground line-through decoration-foreground/40' : ''}`}><span className={going ? 'mf-strike' : undefined}>{sought && hit ? <Marked text={name.text} query={sought} /> : <AppNamed id={task.id} text={name.text} />}</span></span>}
-            {!compact && <TaskDateGhost task={task} />}
-            <TaskLength task={task} />
+            <TaskChips task={task} date={!compact} />
           </span>
           <TaskSmallLine task={task} time={time} project={project} more={more} extra={extra} compact={compact} shared={shared} />
         </RowBox>
@@ -3185,7 +3217,7 @@ export function TaskSmallLine({ task, time, project = false, more = false, extra
   return (
           <AnimatePresence initial={false}>
             {said && (
-              <motion.span key="meta" data-task-meta className={`flex w-full items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground flex-wrap ${compact ? CARD_META : ''}`}
+              <motion.span key="meta" data-task-meta className={`flex w-full items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground flex-wrap ${CARD_META}`}
                 // The column's 4px gap goes with it (marginTop), so its last frame is not a step.
                 initial={{ height: 0, opacity: 0, marginTop: -4, overflow: 'hidden' }} animate={{ height: 'auto', opacity: 1, marginTop: 0, transitionEnd: { overflow: compact ? 'hidden' : 'visible' } }}
                 exit={{ height: 0, opacity: 0, marginTop: -4, overflow: 'hidden' }} transition={{ duration: 0.18, ease: EASE }}>
@@ -4071,7 +4103,7 @@ function Checklist({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
                     onMove={(to, follow) => move(index, to, follow)}
                     onRemove={() => remove(index)}
                     onGraduate={(words) => graduate(words, index)}
-                    length={<><TaskDateGhost task={kid} /><TaskLength task={kid} /></>}
+                    length={<TaskChips task={kid} />}
                     // Its length said in its words ("~2h") is its length, as a task's is (the owner, 8 Dec, item 90).
                     onWords={(words) => {
                       if (words === kid.title) return

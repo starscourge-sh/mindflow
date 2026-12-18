@@ -24,7 +24,7 @@ import { frogOn } from '@/lib/day-plan'
 import { ThreeMark, useTodayHeard } from './day-list'
 import { Branches } from './branches'
 import { stickyMenu } from './row-menu'
-import { TaskRename, taskMenu, useTaskNaming, useTaskNow } from './tasks-view'
+import { TaskRename, openUnlessRenamed, taskMenu, useTaskNaming, useTaskNow } from './tasks-view'
 import { SessionDot, SpentTip, useTaskTime } from './task-time'
 import { loud } from '@/lib/loud'
 import { Check, ChevronRight } from '@/components/ui/icons'
@@ -42,7 +42,7 @@ function StickyTaskName({ task, time, tick, taskNow }: { task: Task; time: Retur
   if (naming) return <TaskRename task={task} onDone={done} />
   return (
     <SpentTip task={task} time={time}>
-    <button type="button" data-task-title data-sticky-task={task.id} onClick={(event) => (event.detail > 1 ? undefined : (pressed(), openTask(task)))}
+    <button type="button" data-task-title data-sticky-task={task.id} onClick={(event) => (event.detail === 1 && pressed(), openUnlessRenamed(event, () => openTask(task)))}
       onContextMenu={(event) => (event.preventDefault(), void stickyMenu(taskMenu(task, { open: () => openTask(task), complete: () => tick(task), now: taskNow }), { x: event.clientX, y: event.clientY }))}
       className="relative min-w-0 text-left leading-snug text-foreground decoration-foreground/30 underline-offset-2 after:absolute after:-inset-y-1 after:inset-x-0 hover:underline">
       {taskName(task.title).text}

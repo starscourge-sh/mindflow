@@ -3,13 +3,21 @@ import { still } from '@/lib/motion'
 import { useFocusWhenShown } from '@/lib/reads-in'
 
 /**
+ * Every word picked, the caret at the start: picked forwards, a long name in a one-line field showed its end, its start
+ * out of sight (the owner, 18 Dec: "ams post plan Implementation").
+ */
+const pickAll = (el: HTMLInputElement): void => el.setSelectionRange(0, el.value.length, 'backward')
+/** A name is one line: a line break pasted into a field that wraps is a space. */
+const oneLine = (words: string): string => words.replace(/\s*\n\s*/g, ' ').trim()
+
+/**
  * A name typed where the thing lives, as Finder names a new folder: the field
  * stands in the row or tile in that row's own type, its words picked so typing
  * replaces them. Enter keeps, a click away keeps, Esc leaves it as it was
  * (null). Answers once. Writing's folders and groups, the sidebar's folders,
  * Review's decks and Settings' books all name things with this one field.
  */
-export function NameInPlace({ initial = '', suggested, placeholder, label, onDone, className, onInput, keepWithin, ...rest }: {
+export function NameInPlace({ initial = '', suggested, placeholder, label, onDone, className, onInput, keepWithin, wrap = false, ...rest }: {
   initial?: string
   /** A better first name, arrived while the field is open: taken only if nothing has been typed; Esc still keeps `initial`. */
   suggested?: string | null
@@ -23,6 +31,12 @@ export function NameInPlace({ initial = '', suggested, placeholder, label, onDon
    * given straight back, caret and words as they were: only a press or a key elsewhere ends the name.
    */
   keepWithin?: string
+  /**
+   * The words wrap over as many lines as they need, where a long name stands on two lines: a one-line field scrolled
+   * a task's two-line name to its end, its start out of sight (the owner, 18 Dec: "is the rename ui premium and sleek").
+   * ↵ still keeps the words; no line break is typed.
+   */
+  wrap?: boolean
 } & Omit<React.ComponentProps<'input'>, 'onBlur' | 'onKeyDown' | 'defaultValue' | 'onFocus'>): React.JSX.Element {
   const settled = useRef(false)
   const field = useRef<HTMLInputElement>(null)
@@ -33,7 +47,7 @@ export function NameInPlace({ initial = '', suggested, placeholder, label, onDon
     const el = field.current
     if (!el || !suggested || touched.current || settled.current || el.value !== initial) return
     el.value = suggested
-    el.select()
+    pickAll(el)
     if (!still()) el.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: 220, easing: 'ease-in-out' })
   }, [suggested]) // eslint-disable-line react-hooks/exhaustive-deps
   // On a page still unseen as it is drawn, its autoFocus comes to nothing: it takes the focus once the page is on show.
@@ -45,21 +59,23 @@ export function NameInPlace({ initial = '', suggested, placeholder, label, onDon
     settled.current = true
     onDone(words)
   }
+  const Field = (wrap ? 'textarea' : 'input') as 'input'
   return (
-    <input
+    <Field
       ref={field}
+      {...(wrap ? { rows: 1 } : {})}
       autoFocus
       data-name-in-place
       defaultValue={initial}
       aria-label={label}
       placeholder={placeholder}
-      onFocus={(event) => (back.current ? (back.current = false) : event.currentTarget.select())}
+      onFocus={(event) => (back.current ? (back.current = false) : pickAll(event.currentTarget))}
       onClick={(event) => event.stopPropagation()}
       onPointerDown={(event) => event.stopPropagation()}
       onInput={(event) => ((touched.current = true), onInput?.(event))}
       onKeyDown={(event) => {
         event.stopPropagation()
-        if (event.key === 'Enter') (event.preventDefault(), done(event.currentTarget.value.trim()))
+        if (event.key === 'Enter') (event.preventDefault(), done(oneLine(event.currentTarget.value)))
         if (event.key === 'Escape') (event.preventDefault(), done(null))
       }}
       onBlur={(event) => {
@@ -72,7 +88,7 @@ export function NameInPlace({ initial = '', suggested, placeholder, label, onDon
           if (from !== null && end !== null) el.setSelectionRange(from, end)
           return
         }
-        done(el.value.trim())
+        done(oneLine(el.value))
       }}
       className={className}
       {...rest}

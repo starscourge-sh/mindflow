@@ -305,7 +305,7 @@ export function PropertyStrip({ table, id, kind, fields, text, body, created, up
         <Popover open={open === `kind:${prop.key}`} onOpenChange={(next) => setOpen(next ? `kind:${prop.key}` : null)}>
           <Tip label="Kind of value">
             <PopoverTrigger asChild>
-              <button type="button" data-property-kind={prop.key} aria-label="Kind of value" className="-mx-1 grid size-6 shrink-0 place-items-center rounded-md transition-colors hover:bg-accent hover:text-foreground data-[state=open]:bg-accent"><Icon className={size.icon} /></button>
+              <button type="button" data-property-kind={prop.key} aria-label="Kind of value" className="-mx-1 grid size-6 shrink-0 place-items-center rounded-md transition-colors hover:bg-accent hover:text-foreground aria-expanded:bg-accent"><Icon className={size.icon} /></button>
             </PopoverTrigger>
           </Tip>
           {/* The list's Sort / View popover's anatomy (display.tsx): a small heading over the choices in an island. */}

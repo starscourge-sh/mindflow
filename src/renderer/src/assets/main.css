@@ -109,10 +109,15 @@
 /* FolderMark's look (kept-groups.tsx): the Mac's folder, the one look (cut list #54). */
 /* A task with no length: its "+ time" shows only while its row is pointed at, or while its picker is open (tasks-view.tsx TaskLength). */
 [data-length-ghost], [data-date-ghost] { opacity: 0; }
-/* A task whose day picker is open, from its menu or a chip on it: held lit as the open one is, so the day is plainly its. */
-[data-task-row][data-dating], [data-task-row]:has([data-date-chip][data-state='open']) { background-color: var(--accent); }
-[data-task-row]:hover [data-date-ghost], [data-subtask-row]:hover [data-date-ghost], [data-date-chip][data-state='open'] [data-date-ghost], [data-date-chip]:focus-visible [data-date-ghost] { opacity: 1; }
-[data-task-row]:hover [data-length-ghost], [data-subtask-row]:hover [data-length-ghost], [data-length-pick][data-state='open'] [data-length-ghost], [data-length-pick]:focus-visible [data-length-ghost] { opacity: 1; }
+/* A chip beside a task's name never breaks inside itself: "+" over "date" in a narrow pane (the owner, 18 Dec). Its
+   chips keep their width; the name gives way and wraps. */
+[data-row] > [data-task-title] > :not([data-title]):not([data-task-rename]) { flex-shrink: 0; white-space: nowrap; }
+/* A task whose day picker is open, from its menu or a chip on it: held lit as the open one is, so the day is plainly its.
+   Read from aria-expanded: the chip's tip sits round its picker's trigger and its own data-state ("closed") won, so the
+   row was never lit and a ghost went out while its picker was open (tasks-tabs-walk, 18 Dec). */
+[data-task-row][data-dating], [data-task-row]:has([data-date-chip][aria-expanded='true']) { background-color: var(--accent); }
+[data-task-row]:hover [data-date-ghost], [data-subtask-row]:hover [data-date-ghost], [data-date-chip][aria-expanded='true'] [data-date-ghost], [data-date-chip]:focus-visible [data-date-ghost] { opacity: 1; }
+[data-task-row]:hover [data-length-ghost], [data-subtask-row]:hover [data-length-ghost], [data-length-pick][aria-expanded='true'] [data-length-ghost], [data-length-pick]:focus-visible [data-length-ghost] { opacity: 1; }
 [data-folder-look] { display: none; }
 [data-folder-look='mac'] { display: block; }
 /* A folder with no colour of its own wears the theme's colour (kept-groups.tsx FolderMark): its picture's light and shade
@@ -2216,11 +2221,12 @@ html[data-card-focus] [data-cursor] {
    which asks for the pointer itself, passes every click while it is faded. */
 :root[data-day-writing] [data-day-path] [data-page-scroll] ~ [data-more-below] button { pointer-events: none !important; }
 
-/* Typed: each word of a hint sentence arrives in turn, from a soft blur. */
+/* Typed: each word of a hint sentence arrives in turn, from a soft blur. Hidden only by its animation (both: unseen
+   through its wait, there after it), never by a resting opacity of 0: a word whose animation was stopped or never
+   ran stayed out of sight for good, and a hint stood half typed (the owner, 18 Dec: Upcoming's line ending at "days”."). */
 .mf-typed {
   display: inline-block;
-  opacity: 0;
-  animation: mf-typed 364ms cubic-bezier(0.42, 0, 0.58, 1) forwards;
+  animation: mf-typed 364ms cubic-bezier(0.42, 0, 0.58, 1) both;
 }
 @keyframes mf-typed {
   from { opacity: 0; filter: blur(4px); transform: translateY(2px); }

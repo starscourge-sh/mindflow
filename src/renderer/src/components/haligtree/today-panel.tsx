@@ -13,7 +13,7 @@ import { BUCKETS, bucket, countedKid, makeListTasks, makeTask, nestSubtasks, noD
 import { readLines, tasksOf } from '../../../../main/day-lines'
 import { Count, Empty, Tags, typing, useListKeys, Strip, VirtualList } from './ui'
 import { Chips, Display, arrange, useView } from './display'
-import { TaskPriority, TaskRename, TaskWhen, landed, useTickOff, moveTo, taskFacets, taskMenu, useTaskNaming, useTaskNow } from './tasks-view'
+import { TaskPriority, TaskRename, TaskWhen, landed, useTickOff, moveTo, openUnlessRenamed, taskFacets, taskMenu, useTaskNaming, useTaskNow } from './tasks-view'
 import { DOT_IN_LINE, SessionDot, TaskSpent, useTaskTime, type TaskTime } from './task-time'
 import { frogOn } from '@/lib/day-plan'
 import { TaskInput, keptIn, setPriority, tickRing, tickSaid, useKept } from './task-input'
@@ -407,10 +407,10 @@ const TaskRow = memo(function TaskRow({ task, act, rank, open, cursor, picked, r
       <RowBox type={naming ? undefined : 'button'} data-row data-id={task.id} data-open={open || undefined} data-cursor={cursor || undefined} data-picked={picked || undefined} className={`min-w-0 flex-1 text-left ${open ? 'font-medium' : ''}`}
         // Read while the pointer rests on it: the click then opens it on its words in the same frame. The second click
         // of a double one opens nothing again: the first has opened it, as a single click does.
-        onPointerEnter={() => readAhead('task', [task.id])} onClick={naming ? undefined : (event: React.MouseEvent) => (event.detail > 1 ? undefined : act.current.several.click(event, task.id) || (pressed(), act.current.onOpen(task.id)))}>
+        onPointerEnter={() => readAhead('task', [task.id])} onClick={naming ? undefined : (event: React.MouseEvent) => (event.detail > 1 ? openUnlessRenamed(event, () => undefined) : act.current.several.click(event, task.id) || (pressed(), openUnlessRenamed(event, () => act.current.onOpen(task.id))))}>
         <p className="flex items-center gap-1.5">
           {naming
-            ? <TaskRename task={task} onDone={named} />
+            ? <TaskRename task={task} onDone={named} wrap={false} />
             : <span data-task-title className="truncate"><span className={ticking ? 'mf-strike' : done ? 'text-muted-foreground line-through decoration-foreground/40' : undefined}>{taskName(task.title).text}</span></span>}
           <Tags tags={taskName(task.title).tags.filter((one) => !twigTitle || !taskName(twigTitle).tags.includes(one))} />
         </p>

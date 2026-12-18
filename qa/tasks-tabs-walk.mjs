@@ -59,6 +59,22 @@ try {
     for (let i = 0; i < 25 && now.top > 0; i++) { await h.mouse.wheel(0, -800); await h.waitForTimeout(200); now = await read() }
     return ids.size
   }
+  // A task added on Upcoming while its hint line is still typing in (the owner, 18 Dec: a hint stopped midway, ending at
+  // "days”.", and never finished): once the line's typing time is over, every word of every line on screen is there.
+  {
+    const lines = () => h.evaluate(() => [...document.querySelectorAll('[data-line]')].filter((one) => one.offsetParent).map((one) => {
+      const words = [...one.querySelectorAll('.mf-typed')]
+      return { text: one.getAttribute('aria-label'), words: words.length, hidden: words.filter((word) => Number(getComputedStyle(word).opacity) < 0.99).length }
+    }))
+    await h.getByRole('tab', { name: 'Upcoming' }).first().click(); await h.waitForTimeout(150)
+    const atAdd = await lines()
+    await h.locator('form.list-box input').first().click()
+    await h.keyboard.type('Grease the rover hatch friday'); await h.keyboard.press('Enter')
+    await h.waitForTimeout(3500)
+    const after = await lines()
+    check('a task added on Upcoming while its hint types in: the hint finishes, every word of every line there',
+      atAdd.some((one) => one.hidden > 0) && after.every((one) => one.hidden === 0), JSON.stringify({ atAdd, after }))
+  }
   const seen = {}
   for (const tab of ['Today', 'Upcoming', 'Later', 'Routines', 'All']) {
     await h.getByRole('tab', { name: tab }).first().click(); await h.waitForTimeout(900)
@@ -461,7 +477,9 @@ try {
   await h.evaluate(() => { localStorage.setItem('vim', 'off'); window.dispatchEvent(new StorageEvent('storage', { key: 'vim', newValue: 'off' })) })
   {
   // An everyday user picks three tasks and right-clicks them: the same menu as one task's (the owner, 12 Dec: "why the
-  // inconsistency"), its Priority circles the same five, and High given there makes all three High.
+  // inconsistency"), its Priority circles the same five, and High given there makes all three High. Its islands are one
+  // task's in the same order, less one at most: "Do" holds only "Mark 3 done" for several, and an island of one line
+  // joins its neighbour (lib/menu-fold.ts; the owner, 17 Dec: never a group of one line).
   await h.getByRole('tab', { name: 'Today' }).first().click(); await h.waitForTimeout(900)
   // Open tasks of their own (a done subtask under a card is drawn struck, and takes no priority).
   const listed = () => h.locator('[data-task-row]:not([data-set-aside]):not([data-subtask-of]):not([data-done-today]) button[data-row][data-id]').evaluateAll((all) => [...new Set(all.map((one) => one.dataset.id))])
@@ -483,7 +501,7 @@ try {
   await h.waitForTimeout(300)
   const many = await menuOn(three[1])
   check('three tasks picked, right-clicked: the same islands and Priority circles as one task\'s menu, and "Mark 3 done"',
-    three.length === 3 && alone.circles.length === 5 && JSON.stringify(many.circles) === JSON.stringify(alone.circles) && JSON.stringify(many.islands) === JSON.stringify(alone.islands) && /^Mark 3 done/.test(many.done ?? ''), JSON.stringify({ three, alone, many }))
+    three.length === 3 && alone.circles.length === 5 && JSON.stringify(many.circles) === JSON.stringify(alone.circles) && many.islands.every((one, at) => alone.islands.includes(one) && (at === 0 || alone.islands.indexOf(one) > alone.islands.indexOf(many.islands[at - 1]))) && many.islands.length >= alone.islands.length - 1 && /^Mark 3 done/.test(many.done ?? ''), JSON.stringify({ three, alone, many }))
   await h.locator('[role=menu] [role=group][aria-label="Its priority"] [role=menuitemradio]', { hasText: /^High$/ }).first().click().catch(() => {})
   await h.waitForTimeout(800)
   const after = (await s.v('tasks')).filter((t) => three.includes(t.id))
@@ -568,7 +586,10 @@ try {
   // sections"); pressed again, every part opens. The weeks gone by stand in for time passing: no screen can backdate a tick.
   {
   // “Water the potatoes” was ticked today; the oxygenator plan, a week ago.
-  const oxygen = (await s.v('tasks')).find((t) => /oxygenator repair plan/i.test(t.title))
+  // The oxygenator plan was made a subtask above (one subtask, one look), and a subtask's tick stands under its task,
+  // never as a row in a week of Done: the week-old one is a task of the project's own.
+  const marsId = (await s.v('projects')).find((one) => one.name === 'Mars base')?.id
+  const oxygen = (await s.v('tasks')).find((t) => t.projectId === marsId && !t.stepOf && t.status === 'open' && !/potato/i.test(t.title))
   const weekAgo = await h.evaluate(() => new Date(Date.now() - 7 * 864e5).toISOString())
   if (oxygen) await s.v('task:save', oxygen.id, { status: 'done', completedAt: weekAgo })
   await h.waitForTimeout(900)
@@ -631,6 +652,35 @@ try {
     setTimeout(() => (clearInterval(tick), watch.disconnect(), done({ changes, gone: seen.filter((one) => !one).length })), 2000)
   }))
   check('a project with Maybe and Done, standing still for 2 s: the list draws nothing again and Done stays put', still.changes === 0 && still.gone === 0, JSON.stringify(still))
+  // One Maybe count: the project's own line ("N in Maybe") counts what the list's "Maybe N" heading does, a subtask under
+  // its task in neither (the owner, 18 Dec: "12 in Maybe" over "Maybe 8").
+  const mars = (await s.v('projects')).find((one) => one.name === 'Mars base')
+  check('a project’s Maybe count is the same on its own line as on its list', !!mars && mars.maybe === maybe.said, JSON.stringify({ project: mars?.maybe, list: maybe.said }))
+  // A double-click on a two-line name in the narrow list beside a task's page renames it in place and opens nothing: the
+  // first click opened the task, and the field was one line scrolled to its end in a loud box (the owner, 18 Dec: "if i
+  // double click on title, it opens the task instead of just allowing me to rename").
+  if (other && crop) {
+    // As long as the owner's ("Have claude auto-update doc and user flow diagrams post plan Implementation"): two lines there.
+    const words = 'Rig the water reclaimer to drip over every seed bed in the greenhouse at dusk'
+    await s.v('task:save', other.id, { title: words })
+    await h.locator(`[data-task-row][data-id="${crop.id}"] [data-title]`).first().click(); await h.waitForTimeout(1200)
+    const name = h.locator(`[data-task-row][data-id="${other.id}"] [data-title]`).first()
+    const before = await name.evaluate((el) => ({ lines: Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)), row: el.closest('[data-task-row]').getBoundingClientRect().height }))
+    await name.dblclick(); await h.waitForTimeout(900)
+    const after = await h.evaluate((id) => {
+      const field = document.querySelector(`[data-task-rename="${id}"]`)
+      return {
+        open: document.querySelector('[data-task-row][data-open]')?.dataset.id ?? null,
+        whole: !!field && field.value.startsWith('Rig the water') && field.scrollHeight <= field.clientHeight + 1 && field.scrollLeft === 0,
+        lines: field ? Math.round(field.getBoundingClientRect().height / parseFloat(getComputedStyle(field).lineHeight)) : 0,
+        row: field?.closest('[data-task-row]')?.getBoundingClientRect().height ?? 0,
+        picked: field ? field.selectionEnd - field.selectionStart === field.value.length : false
+      }
+    }, other.id)
+    await h.keyboard.press('Escape'); await h.waitForTimeout(500)
+    check('a double-click on a two-line name beside a task’s page: no other page opens, the name is a field on the same lines, all of it seen and picked, the row the same height',
+      after.open === crop.id && after.whole && after.picked && after.lines === before.lines && before.lines >= 2 && Math.abs(after.row - before.row) <= 2, JSON.stringify({ before, ...after, crop: crop.id }))
+  }
   }
 
   // Projects' list as the owner keeps it (18 Dec): ⌘A right after opening it, nothing clicked, picks every project;
@@ -696,11 +746,13 @@ try {
     const litWhileOpen = await sandRow.evaluate((row) => getComputedStyle(row).backgroundColor !== 'rgba(0, 0, 0, 0)')
     await h.getByRole('button', { name: 'Tomorrow', exact: true }).first().click(); await h.waitForTimeout(1000)
     const dated = (await s.v('tasks')).find((t) => t.id === sand?.id)
-    const notice = await h.evaluate(() => [...document.querySelectorAll('[data-sonner-toast]')].map((one) => one.textContent).join(' | '))
+    const notice = await h.evaluate(() => [...document.querySelectorAll('[data-toast]')].map((one) => one.textContent).join(' | '))
     check('a dateless task shows “+ date” before “+ time” on pointing; Tomorrow there gives it tomorrow, all day, the row lit while the picker was open, the notice with no hour',
       ghosts.length === 2 && ghosts.every((one) => one.seen) && ghosts[0].what === 'date' && ghosts[0].x < ghosts[1].x && litWhileOpen
         && !!dated?.dueAt && new Date(dated.dueAt).toDateString() === tomorrow && dated.allDay === 1 && /Moved to/.test(notice) && !/\d:\d\d/.test(notice.split('|').at(-1)),
       JSON.stringify({ ghosts, litWhileOpen, due: dated?.dueAt, allDay: dated?.allDay, notice }))
+    // Given tomorrow, it has left Later (the walk waited 8 s for a row that had gone): on Upcoming, where it now stands.
+    await h.getByRole('tab', { name: 'Upcoming' }).first().click(); await h.waitForTimeout(1200)
     await sandRow.locator('[data-title]').click({ button: 'right' }); await h.waitForTimeout(400)
     await h.getByRole('menuitem', { name: /Pick a date/ }).first().click(); await h.waitForTimeout(900)
     const placed = await h.evaluate((id) => {

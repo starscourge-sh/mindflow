@@ -85,8 +85,11 @@ export function listProjects(): Project[] {
       coalesce(o.position, 1e12) as at, g.created_at as made from note_groups g left join note_order o on o.list = '${LIST}' and o.id = 'g:' || g.id
       where g.list = '${LIST}' order by at, made`).all() as (Omit<Project, 'open'> & { at: number; made: string })[]
   // Open, in Maybe and done, so a project with nothing to do says which it is: all done, only maybes, or nothing yet.
-  const counts = new Map((db.prepare(`select project_id as id, sum(status = 'open' and held_at is null) as open, sum(status = 'open' and held_at is not null) as maybe,
-      sum(status = 'done') as done, sum(status = 'dropped') as dropped from tasks where project_id is not null group by 1`).all() as { id: string; open: number; maybe: number; done: number; dropped: number }[]).map((one) => [one.id, one]))
+  // Maybe counted as its list counts it (tasks-view.tsx heldTop): a subtask under an open task of the project stands
+  // under it, never a Maybe row of its own. The head said "12 in Maybe" over a list's "Maybe 8" (the owner, 18 Dec).
+  const counts = new Map((db.prepare(`select t.project_id as id, sum(t.status = 'open' and t.held_at is null) as open,
+      sum(t.status = 'open' and t.held_at is not null and not exists (select 1 from tasks p where p.id = t.step_of and p.id != t.id and p.status = 'open' and p.project_id = t.project_id)) as maybe,
+      sum(t.status = 'done') as done, sum(t.status = 'dropped') as dropped from tasks t where t.project_id is not null group by 1`).all() as { id: string; open: number; maybe: number; done: number; dropped: number }[]).map((one) => [one.id, one]))
   return rows.map(({ at: _at, made: _made, ...row }) => ({ ...row, open: counts.get(row.id)?.open ?? 0, maybe: counts.get(row.id)?.maybe ?? 0, done: counts.get(row.id)?.done ?? 0, dropped: counts.get(row.id)?.dropped ?? 0 }))
 }
 
