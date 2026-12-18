@@ -304,7 +304,9 @@ try {
     await h.keyboard.press('Meta+k'); await h.waitForSelector('[role="dialog"] input', { timeout: 5000 }).catch(() => {})
     await h.keyboard.type('Ferns unfurl', { delay: 25 }); await h.waitForTimeout(900)
     await h.locator('div[aria-label="Search"] button[data-row]', { hasText: 'Ferns unfurl' }).first().click({ timeout: 4000 }).catch(() => {}); await h.waitForTimeout(2000)
-    const NOTE = `[data-pane-front] [data-open="${kept?.id}"]`
+    // The front pane's when the window is split; with one pane there is no front one (panes.tsx marks it only in a
+    // split), and the note was looked for nowhere: no ⋯ was pressed and the lock read as not offered (r17).
+    const NOTE = `:is([data-pane-front], body:not(:has([data-pane-front]))) [data-open="${kept?.id}"]`
     const words = () => h.evaluate((sel) => document.querySelector(`${sel} .tiptap.ProseMirror`)?.textContent?.trim() ?? null, NOTE)
     const notice = () => h.evaluate(() => [...document.querySelectorAll('[role="status"]')].filter((one) => one.textContent?.includes('This note is locked')).map((one) => ({ text: one.textContent?.replace(/\s+/g, ' ').trim(), unlock: [...one.querySelectorAll('button')].some((b) => /Unlock/.test(b.textContent ?? '')) })))
     // Its ⋯, “Lock this note” in its Edit group.
