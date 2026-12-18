@@ -1,0 +1,36 @@
+--- a/node_modules/border-beam/dist/index.es.js	2026-12-18 08:47:40
++++ b/node_modules/border-beam/dist/index.es.js	2026-12-18 08:47:49
+@@ -2163,7 +2163,9 @@
+     onAnimationEnd: X,
+     ...O
+   }, $) {
+-    const x = Be().replace(/:/g, "-"), w = uo(), v = Pe(null), [u, k] = E(c), [z, C] = E(!1), [j, I] = E(!0), [re, ae] = E(null), [T, V] = E({ x: 1, y: 1 });
++    // Haligtree: a beam given its own name ("data-beam-id") keeps it, so its styles are the same text each time it is
++    // drawn again (Review's answer, every card), and are put in the page once: see the style below.
++    const own = Be(), named = O["data-beam-id"] != null, x = (named ? O["data-beam-id"] : own).replace(/:/g, "-"), w = uo(), v = Pe(null), [u, k] = E(c), [z, C] = E(!1), [j, I] = E(!0), [re, ae] = E(null), [T, V] = E({ x: 1, y: 1 });
+     A(() => {
+       if (p != null) return;
+       const h = v.current;
+@@ -2277,9 +2279,20 @@
+       "--beam-strength": Math.max(0, Math.min(1, f)),
+       ...o === "pulse-outside" ? { "--pulse-glow-sx": T.x, "--pulse-glow-sy": T.y } : {}
+     };
++    // Haligtree: the beam's styles, hoisted into the head under a name of their text (React's own styles with a
++    // precedence) and left there when the beam goes. Drawn as a <style> of its own in place, every answer turned over in
++    // Review added a stylesheet to the page and every grade took one away, and the browser worked out the style of the
++    // whole window again each time. A name kept by "data-beam-id" makes the text the same each time, so it is put in once.
++    const Ws = Xe(() => {
++      const text = d ? `${$e}
++${d.split("{id}").join(x)}` : $e;
++      let h = 0;
++      if (named) for (let i = 0; i < text.length; i++) h = h * 31 + text.charCodeAt(i) | 0;
++      // A beam with no name of its own is drawn as before: hoisted, each would stay in the head after it went.
++      return named ? { href: `border-beam-${x}-${(h >>> 0).toString(36)}`, precedence: "border-beam", children: text } : { children: text };
++    }, [$e, d, x, named]);
+     return /* @__PURE__ */ ve(Ie, { children: [
+-      /* @__PURE__ */ We("style", { children: d ? `${$e}
+-${d.split("{id}").join(x)}` : $e }),
++      /* @__PURE__ */ We("style", Ws),
+       /* @__PURE__ */ ve(
+         "div",
+         {

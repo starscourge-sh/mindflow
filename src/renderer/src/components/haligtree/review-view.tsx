@@ -845,10 +845,12 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
             </div>
           }
           back={shown && (
-            // Waiting on your grade: a faint beam goes round the answer.
+            // Waiting on your grade: a faint beam goes round the answer. Named (data-beam-id), its styles go into the page
+            // once for the whole session (patches/border-beam+1.4.1.patch): a stylesheet of its own put in at every answer and
+            // taken out at every grade made the browser work out the style of the whole window twice a card.
             // On a light page the library draws it at a few percent, and it was
             // lost: there its stroke is drawn stronger, to a soft graphite arc.
-            <BorderBeam size="md" colorVariant="mono" strength={0.5} style={surface === 'light' ? ({ '--beam-stroke-opacity': 12 } as React.CSSProperties) : undefined} duration={5} theme={surface} active={alive && over} borderRadius={8} className="h-full">
+            <BorderBeam data-beam-id="review-answer" size="md" colorVariant="mono" strength={0.5} style={surface === 'light' ? ({ '--beam-stroke-opacity': 12 } as React.CSSProperties) : undefined} duration={5} theme={surface} active={alive && over} borderRadius={8} className="h-full">
               {/* The answer sits at the box's edge, not in a page's wide margins. */}
               <div data-finish-face data-answer-side className="h-full rounded-[6px] border [--mf-padding:0.625rem_1rem_0.625rem_1.25rem] [&_.tiptap-word-count]:hidden"
                 onDragOver={(event) => pictureIn(event.dataTransfer) !== null || [...event.dataTransfer.items].some((one) => one.type.startsWith('image/')) ? event.preventDefault() : undefined}
