@@ -280,7 +280,11 @@ function column(view: EditorView): { left: number; right: number; width: number;
   const room = parseFloat(style.getPropertyValue("--mf-note-room"))
   if (!room) return null
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
-  return { left: box.left - (0.75 + room) * rem, right: box.left, width: (room - 0.6) * rem, free: true }
+  // Past the grip where line numbers put it further out than the page's own room, as the notes are (page-looks.css,
+  // `--mf-lines-grip`): the hint stood 22px into the words' side of the notes it offered.
+  const past = Math.max(0, (parseFloat(style.getPropertyValue("--mf-lines-grip")) || 0) - 0.25 * rem - (4.75 * rem + (parseFloat(style.getPropertyValue("--mf-lines-extra")) || 0)))
+  const edge = box.left - past
+  return { left: edge - (0.75 + room) * rem, right: edge, width: (room - 0.6) * rem, free: true }
 }
 
 /** The pointer in the margin's column, level with the page's lines (top to bottom of the words). */
@@ -379,10 +383,15 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
     // Its level is a glide (page-looks.css): from line to line it moves with the pointer, never jumps. Shown afresh it
     // fades in where it stands, set there first with no glide from wherever it last was.
     const inside = at != null && at === hovered && under != null && under > at && under < at + node.nodeSize
-    const top = inside ? view.coordsAtPos(under!).top : dom.getBoundingClientRect().top
+    // The top of the pointer's line, as a note's is measured (page-looks.css: 0.2rem under its line's top), not the top
+    // of its letters, which sit lower by half the line's spare height: from the letters the cue stood 8px under the line
+    // a note would stand level with (editor walk, 18 Dec).
+    const looks = getComputedStyle(dom)
+    const spare = Math.max(0, (parseFloat(looks.lineHeight) - parseFloat(looks.fontSize)) / 2) || 0
+    const top = inside ? view.coordsAtPos(under!).top - spare : dom.getBoundingClientRect().top
     // Never over a note's words already in the margin: a long note runs on down beside the lines under its own, and a
     // note in the look's column is wider than its line (pic-bar's pointer walk, 18 Dec: the cue drawn on "Margin words").
-    const from = top + 0.2 * em
+    const from = top + 0.2 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)
     const to = from + (cue.offsetHeight || 1.4 * em)
     const onNote = [...view.dom.querySelectorAll<HTMLElement>(".mf-margin-note .mf-margin-text")].some((one) => {
       const r = one.getBoundingClientRect()
@@ -713,6 +722,20 @@ export const MarginNotes = Extension.create({
         startMarginNote(editor, found.pos)
         return true
       },
+      // To the start of a noted line's first row, as on any line. The note stands at the very start of the line's words,
+      // a piece that cannot be written in, and the browser's own move stepped past it and out: ⌘← at the start of a
+      // noted line put the caret on the line above (editor walk, 18 Dec). Other rows, and lines with no note, are the
+      // browser's own.
+      ...Object.fromEntries(["Mod-ArrowLeft", "Home", "Shift-Mod-ArrowLeft", "Shift-Home"].map((key) => [key, ({ editor }: { editor: Editor }) => {
+        const { state, view } = editor
+        const { $head } = state.selection
+        const noted = $head.parent.attrs.margin || ($head.depth > 1 && $head.node(-1).attrs.margin)
+        if (!$head.parent.isTextblock || !noted || !view.endOfTextblock("up")) return false
+        const start = $head.start()
+        const keep = key.startsWith("Shift") ? state.selection.anchor : start
+        view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, keep, start)).scrollIntoView())
+        return true
+      }])),
     }
   },
 })

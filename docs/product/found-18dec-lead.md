@@ -1,0 +1,28 @@
+# Found on 18 Dec (the lead session: Journal, Goals, Tasks, Calendar, digests, margin, Start fresh)
+
+Each line: what was wrong, then where it stands. Newest at the bottom. Kept up as things are found.
+
+## Fixed, on main, seen working in a test run
+1. "/" on an empty Journal day: the menu opened and was lost at once. Fixed (b481a8ac6); week walk passes.
+2. The peek card beside the Journal stayed on screen after its menu scrolled out of the window. Fixed (8dada3105).
+3. Deleting a whole note (⌘A ⌘A ⌫) or Vim's dd left its pictures in Files; only "Remove from note" sent them to the Bin. Fixed (1c2874c06); editor walk passes.
+4. Start fresh left archived things in sight: late pills in the Calendar, pictures on days, goals counting down, stats counting archived notes, Gems examples. Fixed (helpers, landed by 2f339ccb1); Start fresh walk 32/32.
+5. A digest's "Share…" did nothing: its sheet threw on opening (no tooltip provider). Fixed (bdbbc7e5e); digests walk 56/56.
+6. The shared digest page sat off centre on its dark mat. Fixed (6ed2772b1).
+7. Pictures kept from a page came out twice the size meant on a Retina screen (4,488px wide, not 2,244). Fixed (f555e49e3).
+8. The margin's "Add a note in the margin" stood 1,242px above its line on a scrolled page, and on a note's words. Fixed (bdbbc7e5e).
+9. That hint stood 8px below its line. Fixed (c7d1dc898).
+10. With line numbers on, a margin note came within 4px of the grip. Fixed (c7d1dc898), and the hint moved with the notes.
+11. ⌘← at the start of a line with a margin note put the caret on the line above. Fixed (c7d1dc898).
+
+## Tests that checked nothing, fixed
+12. The editor walk did not run at all (two clashing names in a new step); later it stopped part way on two leftover names. Fixed (2305aeffb, 6ed2772b1).
+13. The Start fresh walk's Calendar check had nothing to look at: the example book files no Inbox notes in folders. It now files one through ⌘K first (e7b93c530).
+14. The digests walk took its share pictures mid fade, so they read washed out. Fixed (e7b93c530).
+
+## Handed to the session that owns it
+15. The picture's bar covered the line above a narrow picture. Fixed by them (296507e6e).
+16. The grip stands 14px above a list's line under the pointer in the margin room. Open: their first patch did not reach it; a narrower one is on main, not yet seen working.
+17. Editor walk 18 Dec 07:57: a caption with Vim on did not take " hey". Failed once, passed the run before; sent to them to judge.
+</content>
+</invoke>

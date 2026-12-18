@@ -821,8 +821,11 @@ export function Display<T>({ view, onChange, facets, sorts: given, groups: offer
   // Given the list, a choice no item here has changes nothing: a page of Words has no "Someone else", Writing no "Forgotten often".
   // A filter whose one choice every item has changes nothing either. A choice picked now always stays, so it can be taken off.
   const picked = (facet: Facet<T>): string[] => view.filter[facet.key] ?? []
-  const shownFacets = (items ? facets.map((facet) => ({ ...facet, options: facet.options.filter((option) => picked(facet).includes(option.id) || items.some((one) => facet.test(one, option.id))) })) : facets)
-    .filter((facet) => facet.options.length > 1 || picked(facet).length > 0 || (!!items && facet.options.length === 1 && !items.every((one) => facet.test(one, facet.options[0].id))))
+  // Worked out once per list and its filters, not on every draw: asking each choice of each filter of 30,000 cards (781
+  // decks, every source, each stage and band) took 100 ms, and Display is drawn again with every key typed in the search.
+  const shownFacets = useMemo(() => (items ? facets.map((facet) => ({ ...facet, options: facet.options.filter((option) => picked(facet).includes(option.id) || items.some((one) => facet.test(one, option.id))) })) : facets)
+    .filter((facet) => facet.options.length > 1 || picked(facet).length > 0 || (!!items && facet.options.length === 1 && !items.every((one) => facet.test(one, facet.options[0].id)))),
+  [items, facets, view.filter]) // eslint-disable-line react-hooks/exhaustive-deps
   const sortName = everySort(sorts).find((one) => one.id === view.sort)?.label ?? sorts[0]?.label ?? ''
   const Shown = views.find((one) => one.id === density)?.icon ?? DENSITIES.find((one) => one.id === density)?.icon
   const pickDensity = (next: Density): void => {

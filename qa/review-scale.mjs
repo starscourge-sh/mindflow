@@ -282,13 +282,32 @@ await h.evaluate(() => {
       this.watching = true
       window.addEventListener('keydown', (event) => this.keys.push({ key: event.key, at: performance.now() }), true)
       try { new PerformanceObserver((list) => { for (const one of list.getEntries()) this.tasks.push({ at: one.startTime, ms: one.duration }) }).observe({ type: 'longtask', buffered: false }) } catch {}
+      // Frames that took long, drawing included (a long task counts only the script): style, layout and paint too.
+      try { new PerformanceObserver((list) => { for (const one of list.getEntries()) this.longFrames.push({ at: one.startTime, ms: one.duration, render: one.renderStart ? one.startTime + one.duration - one.renderStart : 0 }) }).observe({ type: 'long-animation-frame', buffered: false }) } catch {}
+      // When the grades went into the page, seen from inside it (not through Playwright), and the frame after that.
+      new MutationObserver(() => {
+        const on = !!document.querySelector('[data-grades]')
+        if (on && !this.gradesOn) {
+          const at = performance.now()
+          this.grades.push({ at })
+          requestAnimationFrame(() => requestAnimationFrame(() => { this.grades.at(-1).painted = performance.now() }))
+        }
+        this.gradesOn = on
+      }).observe(document.body, { childList: true, subtree: true })
     },
+    longFrames: [],
+    grades: [],
+    gradesOn: false,
     /** Since t0: how long the key took to reach the page, and the page's longest task. */
     since(key) {
       const t0 = this.t0
       const came = this.keys.find((one) => one.at >= t0 && one.key === key)
       const tasks = this.tasks.filter((one) => one.at + one.ms >= t0)
-      return { key: came ? Math.round(came.at - t0) : -1, task: Math.round(Math.max(0, ...tasks.map((one) => one.ms))), tasks: tasks.length }
+      const shown = this.grades.find((one) => one.at >= t0)
+      const frames = this.longFrames.filter((one) => one.at + one.ms >= t0)
+      return { key: came ? Math.round(came.at - t0) : -1, task: Math.round(Math.max(0, ...tasks.map((one) => one.ms))), tasks: tasks.length,
+        inPage: shown && came ? Math.round(shown.at - came.at) : -1, painted: shown?.painted && came ? Math.round(shown.painted - came.at) : -1,
+        frame: Math.round(Math.max(0, ...frames.map((one) => one.ms))), render: Math.round(Math.max(0, ...frames.map((one) => one.render))) }
     }
   }
 })
@@ -409,7 +428,7 @@ try {
     await meter()
     const side = h.locator('aside').locator('button, [role="button"], a, [data-row]', { hasText: /^Review/ }).first()
     const fromSide = await until(async () => { if (await side.count()) await side.click(); else await go('review') },
-      (() => !!document.querySelector('[data-deck-list] [data-deck-row]')), 15000)
+      (() => !!document.querySelector('[data-deck-list] [data-deck-row]')?.checkVisibility({ visibilityProperty: true })), 15000)
     const opening = await meterStop()
     TIMES('Review from the sidebar to its decks drawn', fromSide, 1000)
     TIMES('Review opening: longest frame gap', opening.max, 200)
@@ -419,15 +438,18 @@ try {
     await verify(`the deck's row says ${fmt(deck.cards)} cards, about ${deck.due} due (said: ${shelf?.cards} cards, ${shelf?.due} due)`,
       !!shelf && shelf.cards === deck.cards && shelf.due >= deck.due * 0.7 && shelf.due <= deck.due * 1.6, JSON.stringify(shelf))
     await meter()
-    const cardsMs = await until(() => tab('All cards'), () => document.querySelectorAll('[data-card-list] [data-pick]').length > 0 && /of [\d,]+ cards/.test(document.querySelector('[data-card-counts]')?.textContent ?? ''), 20000)
+    const clicked = await inPage(() => performance.now())
+    const cardsMs = await until(() => tab('All cards'), () => !!document.querySelector('[data-card-list] [data-pick]')?.checkVisibility({ visibilityProperty: true }) && /of [\d,]+ cards/.test(document.querySelector('[data-card-counts]')?.textContent ?? ''), 20000)
     const cardsFrames = await meterStop()
     TIMES('All cards: first cards drawn', cardsMs, 1000)
     TIMES('All cards opening: longest frame gap', cardsFrames.max, 200)
     // Where the wait went, by the marks the card browser sets (card-browser.tsx, card-shelves.tsx): asked to came is the
     // reading thread's read, main and the 30,000 cards sent over; came to the first run drawn is the window's own work.
-    const marks = await inPage(() => Object.fromEntries(['cards:asked', 'cards:came', 'cards:first-run'].map((name) => [name, performance.getEntriesByName(name).at(-1)?.startTime ?? -1])))
-    TIMES('All cards: asked to the cards come (thread, main, sending)', Math.round(marks['cards:came'] - marks['cards:asked']))
-    TIMES('All cards: cards come to the first run drawn (the window)', Math.round(marks['cards:first-run'] - marks['cards:came']))
+    // Only the marks of this opening: the ones before it are the look at All cards before the import. A step not reached says -1.
+    const marks = await inPage((clicked) => Object.fromEntries(['cards:asked', 'cards:came', 'cards:first-run'].map((name) => [name, performance.getEntriesByName(name).find((one) => one.startTime >= clicked)?.startTime ?? -1])), clicked)
+    const part = (from, to) => (marks[from] < 0 || marks[to] < 0 ? -1 : Math.round(marks[to] - marks[from]))
+    TIMES('All cards: asked to the cards come (thread, main, sending)', part('cards:asked', 'cards:came'))
+    TIMES('All cards: cards come to the first run drawn (the window)', part('cards:came', 'cards:first-run'))
     await verify(`${who} opens All cards and sees cards within a second (${cardsMs} ms)`, cardsMs > 0 && cardsMs < 1000, cardsMs)
     const after = await cardCounts()
     await verify(`All cards counts every card: ${fmt(before.all + deck.cards)} (said ${fmt(after.all)})`, after.all === before.all + deck.cards, after.text)
@@ -755,7 +777,7 @@ try {
       turns.push(turn)
       // Where the turn's time went: Space reaching the page late is main busy; a long task is the page's own work.
       const where = await inPage(() => window.__rs.since(' '))
-      if (turn >= 150) console.log(`  (card ${i + 1}: Space to the answer ${turn} ms: the key reached the page after ${where.key} ms; the page's longest task ${where.task} ms of ${where.tasks})`)
+      if (turn >= 150) console.log(`  (card ${i + 1}: Space to the answer ${turn} ms: the key reached the page after ${where.key} ms; the grades were in the page ${where.inPage} ms after the key and painted by ${where.painted} ms; the page's longest task ${where.task} ms of ${where.tasks}, longest frame ${where.frame} ms (${where.render} ms of it drawing))`)
       turnWhere.push(where)
       const grade = i % 9 === 4 ? '1' : i % 11 === 7 ? '2' : i % 13 === 3 ? '4' : '3'
       if (grade === '1') missed += 1
@@ -778,6 +800,8 @@ try {
     TIMES(`Study: Space to the answer, slowest of ${turns.length}`, Math.max(...turns, -1), 150)
     TIMES('Study: Space reaching the page, slowest (main busy)', Math.max(...turnWhere.map((one) => one.key), -1))
     TIMES('Study: the page\'s longest task during a turn', Math.max(...turnWhere.map((one) => one.task), -1))
+    TIMES('Study: Space to the grades in the page, seen inside it, slowest', Math.max(...turnWhere.map((one) => one.inPage), -1))
+    TIMES('Study: Space to the grades painted, seen inside it, slowest', Math.max(...turnWhere.map((one) => one.painted), -1))
     TIMES(`Study: grade to the next card, median of ${nexts.length}`, median, 150)
     TIMES(`Study: grade to the next card, slowest of ${nexts.length}`, slowest, 150)
     TIMES('Study: longest frame gap over the session', studyFrames.max, 200)

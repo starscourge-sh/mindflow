@@ -493,7 +493,11 @@ function gutter(view: EditorView): { update: (view: EditorView, previous: Editor
     // a font arriving or the pane's width settling counted it again with it: the Week page's words stepped 29px
     // right a beat after they were drawn (qa/no-flash.mjs, 19 Nov 2026).
     const grip = holder.classList.contains("has-handles") ? 4 + 1.5 * rem : 0
-    const need = 1.75 * rem + layer.getBoundingClientRect().width + grip + 2
+    const column = layer.getBoundingClientRect().width
+    const need = 1.75 * rem + column + grip + 2
+    // How far left of the words the + and grip stand past the numbers (haligtree-editor.tsx `clearOfLines`: the
+    // numbers' room, 4px, the full handle).
+    const reach = Math.ceil(1.75 * rem + column + 2 + 4 + 3 * rem + 3)
     // Every place read before anything is written: a place read after a write had the browser lay the page out again.
     // (The note's left edge is where it is whatever room it gives inside.)
     const edge = view.dom.getBoundingClientRect().left - holder.getBoundingClientRect().left
@@ -507,6 +511,9 @@ function gutter(view: EditorView): { update: (view: EditorView, previous: Editor
     // Told to the holder too, so what sits under the words (a note's foot, main.css .note-pane .page-narrow) moves
     // its left edge with them and keeps one column.
     linesRoomOf(holder).style.setProperty("--mf-lines-extra", `${extra}px`)
+    // And where the grip stands: a note in the margin room keeps clear of it, not of the stylesheet's 4.75rem, which
+    // numbers do not widen on a wide page, so a note there came within 4px of the grip (page-looks.css, editor walk).
+    linesRoomOf(holder).style.setProperty("--mf-lines-grip", `${reach}px`)
   }
 
   // Whether the column stands, as last told (`LINES`): told again only when it comes, goes or changes width.
@@ -549,7 +556,7 @@ function gutter(view: EditorView): { update: (view: EditorView, previous: Editor
       // The room given for the numbers goes with them.
       if (extra) ((extra = 0), (view.dom.style.paddingLeft = ""), (sized = false))
       const holder = view.dom.closest<HTMLElement>(".haligtree-editor-wrapper")
-      if (holder) linesRoomOf(holder).style.removeProperty("--mf-lines-extra")
+      if (holder) for (const one of ["--mf-lines-extra", "--mf-lines-grip"]) linesRoomOf(holder).style.removeProperty(one)
       told(false)
       return
     }

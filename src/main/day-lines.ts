@@ -248,16 +248,102 @@ const base = (ing: string): string => {
 }
 const cap = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1)
 /** Where a thing to do ends and the reason or the aside begins. */
-const REASON = /\s*(?:,|;|:|\s-\s)?\s*\b(?:because|but|since|though|which is|so that|so i|and at this point|before i|if i|or i|like it'?s)\b.*$|[,;:].*$/i
+const REASON = /\s*(?:,|;|:|\s-\s)?\s*\b(?:because|but|since|though|which is|so that|so i|so (?:he|she|they|we|it)|and at this point|before i|if i|or i|like it'?s)\b.*$|[,;:].*$/i
 
+/** A line that starts with one of these is something to do, said as an order to yourself ("Call mom on Sunday."). */
+const DOING = new Set(('add answer apply archive arrange ask back bake book buy call cancel change chase check choose clean clear close collect '
+  + 'complete confirm cook delete deliver do download draft drop email empty file fill finish fix follow get give go hand install learn '
+  + 'look mail make message move nudge order organise organize pack pay phone pick plan post practise practice prepare print publish '
+  + 'put read record register remind renew reply research return review ring schedule sell send set ship sign sort start study submit '
+  + 'take tell test text tidy try update upload visit wash watch write').split(' '))
+const WEEKDAY = '(?:mon|tues|wednes|thurs|fri|satur|sun)day'
+/** Words that point back ("look at that", "nudge them", "cancel it before then"), standing where a thing to do should. */
+const POINTS = /^\w+(?:\s+(?:at|to|on|up|with|about|into|over))?\s+(that|it|this|them|him|her)(?=\s*$|\s+(?:before|after|by|on|again|today|tomorrow|soon|now|up|out|down|then)\b)/i
+
+/**
+ * What one sentence says to do, each made to stand alone: "maybe I should nudge them" after "still waiting on DENOSA's
+ * numbers" is "Nudge DENOSA about the numbers", "cancel it before then" after "a subscription that charges on the 20th"
+ * is "Cancel the subscription before the 20th", and "I have to look at that" beside "Fix the Dropbox to S3 sync" is the
+ * same job, kept once. Said in a sentence with no "I need to" ("Call mom on Sunday.", "Clean my desk.") it is kept too
+ * (the owner's dump of 18 Dec: 7 of its 23 things came out, 4 of them reading "Look at that", "Nudge them").
+ */
 function thingsSaid(said: string): string[] {
-  const found: string[] = []
   // Curly apostrophes read as straight ones (“haven’t” as “haven't”); the words kept are written back as they were.
-  const sentence = said.replace(/[’‘]/g, "'")
+  const sentence = said.replace(/[’‘]/g, "'").replace(/\bby around\b/gi, 'by')
+  return settle(sentenceSaid(sentence), sentence).map((one) => one.replace(/'/g, '’').replace(/[.,;!?\s]+$/, '')).filter((one) => one.split(/\s+/).length >= 2 && !/^(?:do it|it|that|this|have|be)\b/i.test(one))
+}
+
+/** The sentence's own words for what "it", "them", "then" and a short "book a service" leave out. */
+function settle(said: string[], sentence: string): string[] {
+  const found = said.map((one) => one.replace(/[.,;!?\s]+$/, ''))
+  const plain = found.filter((one) => !POINTS.test(one))
+  const out: string[] = []
+  for (const one of found) {
+    const m = POINTS.exec(one)
+    if (m) {
+      if (plain.length) continue
+      const who = /\bwaiting\s+(?:on|for)\s+([A-Z][\w-]*)(?:'s)?\s+([a-z][\w-]*)/.exec(sentence)
+      const name = /\b(?<!^)([A-Z][A-Z\d-]{1,}|[A-Z][a-z][\w-]*)(?:'s)?\b/.exec(sentence.replace(/^\S+\s*/, ''))
+      const thing = /\b(?:a|an|the|my|our)\s+([a-z][\w-]*)/i.exec(sentence.replace(one, ''))
+      const pronoun = m[1].toLowerCase()
+      const to = /^(?:them|him|her)$/.test(pronoun) ? (who ? `${who[1]} about the ${who[2]}` : name?.[1]) : thing ? `the ${thing[1]}` : null
+      if (!to) continue
+      let made = one.replace(new RegExp(`\\b${m[1]}\\b`), to)
+      const day = new RegExp(`\\b(?:on|by|before)\\s+(the\\s+\\d{1,2}(?:st|nd|rd|th)\\b|${WEEKDAY}\\b|tomorrow\\b)`, 'i').exec(sentence)
+      if (day) made = made.replace(/\bthen\b/i, day[1])
+      out.push(made)
+      continue
+    }
+    // Short, or "they": whose it is, from the sentence's start ("The car's making that noise ... book a service").
+    const whose = /^(?:(?:also|oh|and|so)\s+)*(?:the|my|our)\s+([\w-]+?)(?:'s|\s+is|\s+has|\s+keeps)\b/i.exec(sentence) ?? /^([A-Z][\w-]*(?:\s+[a-z][\w-]*)?)\s+(?:opens|closes|starts|is|are)\b/.exec(sentence)
+    if (whose && (one.split(/\s+/).length <= 3 || /\bthey\b/i.test(one)) && !one.toLowerCase().includes(whose[1].toLowerCase()))
+      out.push(`${one} for ${/^[A-Z]/.test(whose[1]) ? whose[1] : `the ${whose[1]}`}`)
+    else out.push(one)
+  }
+  return out
+}
+
+function sentenceSaid(sentence: string): string[] {
+  const found: string[] = []
+  const whole = sentence.replace(/^(?:(?:oh|and|but|so|also|plus|okay|ok|still|then)\b[\s,]*)+/i, '').replace(/[.!?]+$/, '')
+  let w: RegExpExecArray | null
+  // "For Vigil, tags don't save offline and search crawls, both need fixing": one fix each, for that thing.
+  if ((w = /^(?:for|in|on)\s+([\w-]+),\s*(.+?),?\s*(?:both|they|all|each)\s+needs?\s+fixing/i.exec(whole))) return w[2].split(/\s+and\s+/i).map((one) => `Fix ${w![1]}: ${one.trim()}`)
+  // "I'm out of coffee, so groceries, actually just milk, bread and coffee."
+  if ((w = /\bgroceries\b[,:]?\s*(?:actually\s+)?(?:just\s+)?(.*)$/i.exec(whole))) return [w[1] ? `Buy groceries: ${w[1]}` : 'Buy groceries']
+  // "Something in us-east-1 is running that shouldn't be and it's pushing the AWS bill up."
+  if ((w = /\bsomething\s+(?:in|on)\s+(\S+)\s+is\s+(\w+ing)\b/i.exec(whole))) {
+    const pushing = /\bpushing\s+(.+?)\s+up\b/i.exec(whole)
+    return [`Find what is ${w[2]} in ${w[1]}${pushing ? ` and pushing ${pushing[1]} up` : ''}`]
+  }
+  // "People are still seeing old images on sagreetings, which is probably the CloudFront cache headers."
+  if ((w = /\b(?:people|users|customers|clients)\s+(?:are|keep)\s+(?:still\s+)?(?:seeing|getting|hitting)\s+(.+?)(?:,\s*which is\s+(?:probably\s+|likely\s+)?(.+))?$/i.exec(whole)))
+    return [`Fix ${w[1]}${w[2] ? ` (probably ${w[2]})` : ''}`]
+  // "I either write up Tuesday's meeting notes myself or just send the AI notes to admin and let her do it."
+  if ((w = /\bi\s+either\s+(.+?)\s+or\s+(?:just\s+)?(.+)$/i.exec(whole)))
+    return [`${cap(w[1].replace(/\s+myself$/i, ''))} or ${w[2].replace(/\s+and let (?:him|her|them) do it$/i, '')}`]
+  // "Gym, starting again Monday, for real this time."
+  if ((w = new RegExp(`^([a-z][\\w\\s-]*?),\\s*start(?:ing)?\\s+(?:it\\s+)?(?:again\\s+)?(?:on\\s+)?(${WEEKDAY}|tomorrow|next week)\\b`, 'i').exec(whole)))
+    return [`Start ${w[1].toLowerCase()} again ${/day$/i.test(w[2]) ? `on ${cap(w[2].toLowerCase())}` : w[2]}`]
+  // "And the dentist, I think I'm due?"
+  if ((w = /^(?:the\s+|my\s+)?([\w\s-]+?),\s*i\s+think\s+i'?m\s+(?:over)?due\b/i.exec(whole))) return [`Book the ${w[1]}`]
   const clauses = sentence.split(/\s*;\s*|,\s*(?=(?:but|and|so|or|plus)\s+(?:i|we|tonight|also|still)\b)|\s+(?:but|and)\s+(?=i\s+(?:also|still|never|haven|need|have|should|want))/i)
   for (const clause of clauses) {
-    const lead = clause.replace(/^(?:(?:oh|and|but|so|also|plus|okay|still|then|work-?wise)\b[\s,]*)+/i, '')
+    const lead = clause.replace(/^(?:(?:oh|and|but|so|also|plus|okay|ok|still|then|maybe|just|please|actually|work-?wise)\b[\s,]*)+/i, '')
+    const before = found.length
     let m: RegExpExecArray | null
+    if ((m = /^(?:need|have|got|gotta)\s+to\s+(.+)$/i.exec(lead))) {
+      found.push(cap(m[1].replace(REASON, '').trim()))
+      continue
+    }
+    if ((m = /^(?:the\s+|my\s+|our\s+)?(.+?)\s+(?:is|are)\s+(?:up for renewal|due for renewal|expiring)\b/i.exec(lead))) {
+      found.push(`Renew the ${m[1]}`)
+      continue
+    }
+    if ((m = /^(?:the\s+|my\s+|our\s+)?(.+?)\s+(?:got|have got|has got|are getting|is getting|became)\s+(?:much\s+|a lot\s+|way\s+)?(?:worse|slower)\b/i.exec(lead))) {
+      found.push(`Look into the ${m[1]}`)
+      continue
+    }
     // "I'm supposed to be drinking more water, getting a haircut ..., and starting that book": one task each.
     if ((m = /\bsupposed to be\s+([a-z]+ing\b.*)$/i.exec(lead))) {
       for (const item of m[1].split(/,\s*(?:and\s+)?|\s+and\s+(?=[a-z]+ing\b)/i)) {
@@ -291,8 +377,14 @@ function thingsSaid(said: string): string[] {
     if ((m = /^(?:the\s+|my\s+|our\s+)?([a-z][\w\s-]{2,40}?)\s+(?:has been|have been|is|are|keeps?|kept)\s+(?:\w+\s+)?(out|broken|dripping|leaking|not working|blocked|flat|dead)\b/i.exec(lead))) {
       found.push(`${m[2] === 'out' || m[2] === 'dead' ? 'Replace' : 'Fix'} the ${m[1].trim()}`)
     }
+    // Said as an order to yourself, at the clause's start or after a comma ("..., cancel it before then").
+    if (found.length === before) {
+      const parts = lead.split(/,\s*/)
+      const order = parts.find((part) => DOING.has(part.trim().split(/\s+/)[0]?.toLowerCase() ?? ''))
+      if (order) found.push(cap(order.trim().replace(REASON, '').trim()))
+    }
   }
-  return found.map((one) => one.replace(/'/g, '’').replace(/[.,;!?\s]+$/, '')).filter((one) => one.split(/\s+/).length >= 2 && !/^(?:do it|it|that|this|have|be)\b/i.test(one))
+  return found
 }
 
 /** True for a dump written in sentences, not said as a list: long lines of prose, a few words to a comma or more. */
