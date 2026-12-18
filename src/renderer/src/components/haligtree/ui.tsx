@@ -14,6 +14,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { clearOfFoot } from './blur-edge'
 import { byKeys, EASE, glides, glideWay, hush, shift, speak, speakAfter, still } from '@/lib/motion'
 import { ROWS_MOVING } from '@/lib/row-folds'
+import { FOLDING } from '@/lib/room'
 import { detent, slotTicker } from '@/lib/proximity'
 import { Arrow } from './marks'
 import { InHand } from './carry'
@@ -3301,6 +3302,10 @@ export function VirtualList<T>({ items, keyOf, holds, held, cursor, show, onShow
     // row came in, the whole page was laid out there and then (unfolding a 2,500-note folder spent about 30 ms on it).
     // Short lists read at once still: carrying a row in one leans on its rows' heights from the first draw.
     measureElement: (row, seen, list) => {
+      // Folding out or opening in (lib/room.ts `leaveRows`, `expectBack`): its whole height all through the motion. Read
+      // on every frame of it, the list was drawn again on every frame, and the rows under it glided on a busy page.
+      const folding = (row as HTMLElement).dataset[FOLDING]
+      if (folding) return Number(folding)
       const box = seen?.borderBoxSize?.[0]
       if (box) return Math.round(box.blockSize)
       if (!seen) {

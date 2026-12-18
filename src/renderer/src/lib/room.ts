@@ -417,25 +417,132 @@ function end(batch: Batch, closed?: Promise<unknown>): void {
 }
 
 /**
+ * The place a row holds in a long list (ui.tsx VirtualList: its own box, `data-index`, with a sliver of room under it),
+ * and what of it folds: that whole box, or where the box also holds a group's heading, only the part with the row in it.
+ * None for a line of tiles (one box, several things), a row carried away from its place, or a row outside a long list.
+ */
+function placeIn(row: HTMLElement): { unit: HTMLElement; folds: HTMLElement } | null {
+  const unit = row.closest<HTMLElement>('[data-index]')
+  if (!unit?.parentElement?.parentElement?.hasAttribute('data-vlist')) return null
+  const names = new Set([...unit.querySelectorAll<HTMLElement>('[data-id]')].map((one) => one.dataset.id))
+  if (names.size !== 1) return null
+  const own = [...unit.children].find((one) => one.contains(row))
+  return { unit, folds: unit.children.length === 1 || !(own instanceof HTMLElement) ? unit : own }
+}
+
+/**
+ * Said on a long list's row box while it folds or opens (`data-folding`, its whole height): the list keeps that height
+ * for it throughout (ui.tsx VirtualList's measure), so it is not drawn again on every frame of the motion.
+ */
+export const FOLDING = 'folding'
+
+/** Rows folding out of their lists (`leaveRows`): `done` once they have; `back` opens them again where the move did not happen. */
+export type Leaving = { done: Promise<void>; back: () => void; landed: () => void; rest: string[] }
+
+/**
+ * Rows about to leave their lists by a key (⌫ on what is picked, or on the row under the cursor), taken out in one
+ * motion BEFORE the write: each fades as its place folds shut, all of them at once, and the rows under them glide up
+ * with them, the page laying itself out as they go, so no frame shows an empty gap and none a jump. The write is made
+ * once `done`, so the lists are read again, and every count changes, once the motion is over and the rows are gone
+ * from sight (the owner, 19 Dec, "fram drpping when backspace deleting multiple notes": the rows stood lit while the
+ * write went and every list was read again, then left an empty gap, and the rows under it jumped up in one frame as
+ * the glide ran under that work). Each stays folded until its list lets go of it. `rest`: rows that are not a long
+ * list's (a line of tiles, the sidebar): the caller closes their room the old way (`keepRoom`).
+ */
+export function leaveRows(ids: string[]): Leaving {
+  const none: Leaving = { done: Promise.resolve(), back: () => undefined, landed: () => undefined, rest: ids }
+  if (still() || !ids.length) return none
+  const want = new Set(ids)
+  const found = [...document.querySelectorAll<HTMLElement>('[data-id]')].filter((one) => want.has(one.dataset.id ?? '') && !one.closest(OUTSIDE) && one.getClientRects().length)
+  const places = new Map<string, { unit: HTMLElement; folds: HTMLElement }>()
+  for (const row of found) {
+    const id = row.dataset.id!
+    if (places.has(id)) continue
+    const place = placeIn(row)
+    if (place) places.set(id, place)
+  }
+  if (!places.size) return none
+  // Read first, every place, then written: the page is laid out once.
+  const read = [...places.values()].map(({ unit, folds }) => ({ unit, folds, tall: unit.offsetHeight, own: folds.offsetHeight, pad: getComputedStyle(folds).paddingBottom }))
+  const runs = read.map(({ unit, folds, tall, own, pad }) => {
+    unit.dataset[FOLDING] = String(tall)
+    folds.style.overflow = 'clip'
+    // Faded by the time it is half shut, so no squeezed words show through its last sliver.
+    return folds.animate([
+      { height: `${own}px`, paddingBottom: pad, opacity: 1 },
+      { opacity: 0, offset: 0.5 },
+      { height: '0px', paddingBottom: '0px', opacity: 0 }
+    ], { duration: ROOM_MS, easing: ROOM_EASE, fill: 'forwards' })
+  })
+  const done = Promise.all(runs.map((one) => one.finished.catch(() => undefined))).then(() => undefined)
+  // Let go once its list has (it is off the page), or opened again where it stays.
+  const free = (at: number): void => {
+    const { unit, folds } = read[at]
+    runs[at].cancel()
+    folds.style.removeProperty('overflow')
+    delete unit.dataset[FOLDING]
+  }
+  const watch = new MutationObserver(() => {
+    read.forEach((one, at) => !one.unit.isConnected && runs[at].playState !== 'idle' && free(at))
+    if (read.every((one) => !one.unit.isConnected)) stop()
+  })
+  watch.observe(document.body, { childList: true, subtree: true })
+  let giveUp: ReturnType<typeof setTimeout> | undefined
+  const stop = (): void => (watch.disconnect(), clearTimeout(giveUp))
+  const back = (): void => {
+    stop()
+    read.forEach((one, at) => {
+      if (!one.unit.isConnected || runs[at].playState === 'idle') return
+      // Opened from where it is now, on the same clock, the rows under it gliding down.
+      runs[at].reverse()
+      void runs[at].finished.then(() => free(at), () => undefined)
+    })
+  }
+  return {
+    done,
+    back,
+    // Not a wait for anything: a list that keeps a row after its move (struck through, saying where it went) is told
+    // to by its next reading, so a row still on the page this long after the write is one its list kept.
+    landed: () => void (giveUp ??= setTimeout(back, LATEST)),
+    rest: ids.filter((id) => !places.has(id))
+  }
+}
+
+/**
  * Undo, the same backwards: told of rows about to come back (by their
- * `data-id`), before the write. As each is drawn again, everything after it
- * starts from where it stood and parts on the same clock; the row is in its
- * place once they have.
+ * `data-id`), before the write. A long list's row opens out from nothing, fading in, and the rows under it glide down
+ * as it opens, the mirror of `leaveRows`, however many come back together (a whole pick). A row of any other list:
+ * everything after it starts from where it stood and parts on the same clock; the row is in its place once they have.
  */
 export function expectBack(ids: string[]): void {
-  // Many back at once (a whole pick, ⌘A then ⌫) is the list drawn again, in one step: parted row by row, every row
-  // came back stacked at the first one's top, its words out of sight, and slid apart. Only a few part the rows.
-  if (still() || !ids.length || ids.length > FEW_BACK) return
+  if (still() || !ids.length) return
   const due = new Set(ids)
+  // Most a screen holds: what comes back past these is out of sight (a list of hundreds drawn again).
+  let opened = 0
   const watch = new MutationObserver((changes) => {
     const back: HTMLElement[] = []
     for (const change of changes) for (const node of change.addedNodes) {
       if (!(node instanceof HTMLElement)) continue
       for (const row of node.matches('[data-id]') ? [node] : node.querySelectorAll<HTMLElement>('[data-id]'))
-        if (due.has(row.dataset.id ?? '') && row.isConnected) (due.delete(row.dataset.id!), back.push(row))
+        if (due.has(row.dataset.id ?? '') && row.isConnected && !row.closest(OUTSIDE)) (due.delete(row.dataset.id!), back.push(row))
     }
     // Read first, every row, then written: the page is laid out once.
-    const rooms = back.map((row) => [row, roomOf(row)] as const)
+    const places = back.map((row) => [row, placeIn(row)] as const)
+    const opening = places.flatMap(([, place]) => (place && opened++ < 60 ? [{ ...place, tall: place.unit.offsetHeight, own: place.folds.offsetHeight, pad: getComputedStyle(place.folds).paddingBottom }] : []))
+    // Many back at once in other lists is that list drawn again, in one step: parted row by row, every row came back
+    // stacked at the first one's top, its words out of sight, and slid apart. Only a few part the rows.
+    const rooms = ids.length > FEW_BACK ? [] : places.flatMap(([row, place]) => (place ? [] : [[row, roomOf(row)] as const]))
+    for (const { unit, folds, tall, own, pad } of opening) {
+      unit.dataset[FOLDING] = String(tall)
+      folds.style.overflow = 'clip'
+      const run = folds.animate([
+        { height: '0px', paddingBottom: '0px', opacity: 0 },
+        { opacity: 0, offset: 0.3 },
+        { height: `${own}px`, paddingBottom: pad, opacity: 1 }
+      ], { duration: ROOM_MS, easing: ROOM_EASE })
+      const free = (): void => void (folds.style.removeProperty('overflow'), delete unit.dataset[FOLDING])
+      void run.finished.then(free, free)
+    }
     for (const [row, by] of rooms) part(row, by)
     if (!due.size) stop()
   })

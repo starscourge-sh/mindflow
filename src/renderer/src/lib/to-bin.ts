@@ -5,7 +5,8 @@ import { haligtree } from './haligtree'
 import { refuse, toast, whyFailed } from '@/components/haligtree/ui'
 import { num, plural } from '../../../main/dates'
 import { binFlight, leaveRoom, leaveRoomOf, type Gone } from './fly-home'
-import { expectBack, stays } from './room'
+import { expectBack, leaveRows, stays } from './room'
+import { byKeys } from './motion'
 
 /**
  * One way to the Bin for every kind of thing, from every list: picked rows
@@ -55,10 +56,17 @@ export async function moveToBin(refs: BinRef[], onUndo?: () => void, said?: stri
   // Each row still on screen (the first four) crumples and flies to the Bin once it is there, wherever it was binned from
   // (a list, a menu, the box's tabs): its picture is taken now, while it is still there. By a key it simply goes.
   // Carried there by hand, it was seen going in: nothing crumples where it came from, and every row's room closes in a glide.
-  const flights = dropped ? [] : going.slice(0, 4).map((one) => binFlight(one.id))
+  // By a key, nothing crumples: what was picked fades as its place folds shut, all of it in one motion, before the write
+  // (lib/room.ts `leaveRows`), so the lists are read again, and the counts change, once it is out of sight. Tasks and
+  // events keep their own lists' ways (a closed task can stay on its day, struck through): their rooms close as before.
+  const folding = !dropped && byKeys() ? leaveRows(going.slice(0, 60).filter((one) => one.type !== 'task' && one.type !== 'event').map((one) => one.id)) : null
+  const flights = dropped || folding ? [] : going.slice(0, 4).map((one) => binFlight(one.id))
   for (const row of dropped?.rows ?? []) leaveRoomOf(row)
   // The rest of what was picked and is on show leaves with them: every gap closes in the one move, as the paper lifts off.
-  for (const one of dropped ? [] : going.slice(4, 60)) leaveRoom(one.id)
+  const rest = folding ? going.slice(0, 60).filter((one) => folding.rest.includes(one.id) || one.type === 'task' || one.type === 'event') : dropped ? [] : going.slice(4, 60)
+  for (const one of rest) leaveRoom(one.id)
+  // The writes go once the rows have folded (at once where none fold).
+  const folded = folding?.done ?? Promise.resolve()
   // Captures, and gems, pages and the rest, each kind in one write with one change told, and back the same way:
   // one call a row made 95 rows take two seconds of every list reloading, going and coming back.
   const captures = going.filter((one) => one.type === 'capture')
@@ -69,9 +77,9 @@ export async function moveToBin(refs: BinRef[], onUndo?: () => void, said?: stri
   // “Restore” for all of them: a done task comes back done, a filed note filed, a pinned gem pinned.
   const back = (list: BinRef[]): { type: string; id: string }[] => list.map((one) => ({ type: one.type, id: one.id }))
   const parts: { count: number; write: Promise<{ type: string; id: string }[]> }[] = [
-    ...(captures.length ? [{ count: captures.length, write: window.api.captures.saveMany(captures.map((one) => ({ id: one.id, patch: { status: 'discarded', bin: true } }))).then(() => back(captures)) }] : []),
-    ...(others.length ? [{ count: others.length, write: haligtree.toBinMany(others.map((one) => one.id)).then(() => back(others)) }] : []),
-    ...tasks.map((one) => ({ count: 1, write: haligtree.saveTask(one.id, { status: 'dropped' }).then(() => back([one])) }))
+    ...(captures.length ? [{ count: captures.length, write: folded.then(() => window.api.captures.saveMany(captures.map((one) => ({ id: one.id, patch: { status: 'discarded', bin: true } })))).then(() => back(captures)) }] : []),
+    ...(others.length ? [{ count: others.length, write: folded.then(() => haligtree.toBinMany(others.map((one) => one.id))).then(() => back(others)) }] : []),
+    ...tasks.map((one) => ({ count: 1, write: folded.then(() => haligtree.saveTask(one.id, { status: 'dropped' })).then(() => back([one])) }))
   ]
   const settled = Promise.allSettled(parts.map((part) => part.write))
   const gems = going.filter((one) => one.type === 'capture' && one.status === 'promoted').length
@@ -111,10 +119,11 @@ export async function moveToBin(refs: BinRef[], onUndo?: () => void, said?: stri
       ? `${saidOf(moved)}; ${num(stayed)} could not be moved: ${whyFailed(failed[0].why)}.`
       : `Not moved to the Bin: ${whyFailed(failed[0].why)}.`, moved ? undo : undefined, 'error')
     // None went: each row is itself again under the pointer (lib/room.ts), and in sight again if it was carried here.
-    if (!moved) return (stays(going.map((one) => one.id)), dropped?.back(), 0)
+    if (!moved) return (stays(going.map((one) => one.id)), folding?.back(), dropped?.back(), 0)
     count = moved
   }
   for (const land of flights) land?.()
+  folding?.landed()
   dropped?.landed()
   // Heard by each page with one open beside its list (lib/nav.ts useOpened): off it, onto the next.
   binned(going.map((one) => one.id))
