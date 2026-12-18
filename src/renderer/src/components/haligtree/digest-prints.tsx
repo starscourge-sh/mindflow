@@ -323,8 +323,9 @@ function YearFilm({ from, to, kept, pictures, at }: { from: string; to: string; 
             </span>
           ))}
           <span aria-hidden className="absolute inset-0" style={{ backgroundImage: TOOTH, backgroundSize: '130px', opacity: 0.6 }} />
-          {/* The one hole, over the grain: nothing is there to have any. */}
-          <span data-film-hole className="absolute block" style={{ right: '81.2%', width: 'min(16.4cqw, 13.6cqh)', top: '72.8cqh', height: '19cqh', borderRadius: '2.2cqh', cornerShape: 'round', background: '#000', boxShadow: '0 0 1.5px 1px rgb(255 240 226 / 0.62), 0 0 6px 1px rgb(255 224 198 / 0.26)' } as CSSProperties} />
+          {/* The one hole, over the grain: the backlight shows through it, as through a real sprocket hole (the 18 Dec
+              board: drawn black it read as an empty frame), brightest at its middle. */}
+          <span data-film-hole className="absolute block" style={{ right: '81.2%', width: 'min(16.4cqw, 13.6cqh)', top: '72.8cqh', height: '19cqh', borderRadius: '2.2cqh', cornerShape: 'round', background: 'radial-gradient(ellipse 70% 60% at 50% 50%, #fff6e8, #f3dcbd 60%, #e2c29a)', boxShadow: '0 0 1.5px 1px rgb(255 240 226 / 0.62), 0 0 10px 3px rgb(255 224 198 / 0.4)' } as CSSProperties} />
         </div>
         {/* The title, in the picture and not over the page: the third frame down, on its left. */}
         <p className="absolute m-0 whitespace-nowrap" style={{ left: '20.5%', top: '79cqh', color: '#d8c545', fontFamily: "'Helvetica Neue', Arial, sans-serif", fontWeight: 700, fontSize: '5.6cqw', lineHeight: 1, letterSpacing: '0.18em', textShadow: '-0.8px 0 rgb(255 70 40 / 0.5), 0.9px 0 rgb(60 150 255 / 0.4), 0 1px 8px rgb(0 0 0 / 0.5)' }}>Your {dayjs(from).format('YYYY')}</p>
