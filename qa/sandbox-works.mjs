@@ -602,10 +602,23 @@ try {
     const words = [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor')].find((one) => one.checkVisibility() && one.textContent.includes('Seneca\'s bees'))
     const said = (el) => [...el.querySelectorAll('[data-margin-note]')].reduce((text, note) => text.replace(note.textContent, ''), el.textContent).trim()
     const seneca = [...(words?.querySelectorAll('[data-margin-note]') ?? [])].find((one) => /Seneca/.test(one.textContent))?.querySelector('.mf-margin-text')
+    if (seneca && (seneca.getBoundingClientRect().top < 80 || seneca.getBoundingClientRect().bottom > innerHeight - 80)) seneca.scrollIntoView({ block: 'center', behavior: 'instant' })
     const r = seneca?.getBoundingClientRect()
     return { at: r ? { x: r.right - 12, y: r.top + 8 } : null, ink: seneca ? getComputedStyle(seneca).color : '',
       lines: [...(words?.querySelectorAll('p, li, blockquote, h1, h2, h3, pre, [data-margin-words]') ?? [])].map((el) => ({ words: said(el).slice(0, 20), quote: el.closest('li') ? said(el.closest('li')).slice(0, 20) : '', bg: getComputedStyle(el).backgroundColor })) }
   })
+  // Read at rest first: the pointer off the page and the caret in the page's last line, away from Seneca's quote. Left
+  // where the ⌘Z put them, on Seneca's quote, they light the credit already (the pointer or the caret on its words),
+  // and its ink read the same before and after.
+  await h.mouse.move(4, 4)
+  const lastLine = await h.evaluate(() => {
+    const words = [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor')].find((one) => one.checkVisibility() && one.textContent.includes('Seneca\'s bees'))
+    const line = [...(words?.querySelectorAll(':scope > p') ?? [])].filter((one) => one.textContent.trim()).at(-1)
+    line?.scrollIntoView({ block: 'center' })
+    const r = line?.getClientRects()[0]
+    return r ? { x: r.right - 2, y: r.top + r.height / 2 } : null
+  })
+  if (lastLine) { await h.mouse.click(lastLine.x, lastLine.y); await h.mouse.move(4, 4); await wait(400) }
   const plain = await tints()
   if (plain.at) { await h.mouse.move(plain.at.x, plain.at.y, { steps: 4 }); await wait(500) }
   const pointed = await tints()
