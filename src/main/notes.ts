@@ -24,7 +24,7 @@ import { linkedAmong, mentionsIn } from './links-in'
 import { closeSmall, isSmall, liftSmall, putDownSmall, showSmall } from './small-window'
 import { broughtBack } from './start-fresh'
 import { foldersBackFor } from './archive'
-import { TAGS_KEY, foldTagFields, isTagsName } from './property-tags'
+import { TAGS_KEY, foldTagFields, isTagsName, tagsKept } from './property-tags'
 import { PLACES, placeOf, saveWords, stillThere, versionKey } from './saved-words'
 import type { SavedWords } from './kept-words'
 
@@ -237,6 +237,8 @@ export function registerNotes({ load, guard, home, homeWindow }: Windows): void 
     // A value given to "tags" or "tag", from any way in, is the note's tags (property-tags.ts), never a field of words.
     const kept = foldTagFields(fields) ?? fields
     db.prepare(`update ${table(name)} set fields = ? where id = ?`).run(Object.keys(kept).length ? JSON.stringify(kept) : null, id)
+    // A tag put on in Properties sorts an imported note, as one written into its words does: it has a place now.
+    if (table(name) === 'nuggets' && tagsKept(kept).some((tag) => !tagsKept(had).includes(tag))) db.prepare('update nuggets set unsorted = 0 where id = ? and unsorted = 1').run(id)
     changed()
     return true
   })

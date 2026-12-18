@@ -81,11 +81,11 @@ export function bookFinder(db: DatabaseSync, pictures: Pictures): {
     const rows = db.prepare(
       `select * from (
          select 'capture' as type, id, number, kind, status, source, attribution, ${LABEL} as label, captured_at as capturedAt,
-           (${LABEL} || ' ' || words(id, body) || char(31) || coalesce(medium, '') || ' ' || coalesce(attribution, '') || ' ' || coalesce(fields, '') || ' ' || coalesce(aliases, '')) as text
+           (${LABEL} || ' ' || words(id, body) || char(31) || coalesce(medium, '') || ' ' || coalesce(attribution, '') || ' ' || coalesce(fields, '') || ' ' || kept_tags_said(fields) || ' ' || coalesce(aliases, '')) as text
            from captures where status not in ('discarded', 'promoted') and (archived_at is null or id in (select id from put_away where folder is not null))
          union all
          select tier, id, null, case when tier = 'goal' then (case when goal_at is null then 'someday' when closed_how = 'on ice' then 'iced' else 'dated' end) else kind end, 'open', '', attribution, gem_name(title, body), created_at,
-           (gem_name(title, body) || ' ' || ${SHOWN_WORDS} || char(31) || coalesce(attribution, '') || ' ' || coalesce(fields, '') || ' ' || coalesce(aliases, '')) from nuggets where tier not in ('card', 'deck') and binned_at is null and archived_at is null
+           (gem_name(title, body) || ' ' || ${SHOWN_WORDS} || char(31) || coalesce(attribution, '') || ' ' || coalesce(fields, '') || ' ' || kept_tags_said(fields) || ' ' || coalesce(aliases, '')) from nuggets where tier not in ('card', 'deck') and binned_at is null and archived_at is null
          union all
          select 'task', id, number, 'todo', status, '', null, title, created_at, (title || ' ' || coalesce(words('task:' || id, notes), '')) from tasks where status != 'dropped'
          union all

@@ -19,7 +19,7 @@ import { NOTE_NAME } from './linked-words'
 import { hoverNote } from './note-preview'
 import { nameFor } from './ai-offers'
 import { useHas } from '@/lib/needs'
-import { putTag } from './property-strip'
+import { keepTags } from './property-strip'
 import type { NoteOffers as Offers } from '../../../../main/offers'
 import { clip, cut, quoted, unquoted } from '../../../../main/clip'
 import { num, plural } from '../../../../main/dates'
@@ -352,9 +352,9 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
       const sourced = [item?.attribution, item?.medium, row?.attribution, row?.medium].filter(Boolean).join(' ')
       const near = new Set(found.tags.map((one) => one.tag))
       const earnedPicks = picked?.filter((one) => earned(one.tag, `${text} ${sourced}`, near))
-      // Never a tag the note holds now: Hal AI's picks are asked once a note and kept, so a tag just taken ("Add the tag",
-      // into its words and Properties) came straight back on the next read (the owner, 18 Dec, #study offered again
-      // "a split second later").
+      // Never a tag the note holds now, in its words or its Properties: Hal AI's picks are asked once a note and kept,
+      // so a tag just taken ("Add the tag") came straight back on the next read (the owner, 18 Dec, #study offered
+      // again "a split second later").
       const holds = new Set([...tagsIn(text), ...tagsKept((item as { fields?: unknown } | null)?.fields), ...tagsKept((row as { fields?: unknown } | null | undefined)?.fields)].map((one) => one.toLowerCase()))
       const tags = (earnedPicks?.length ? earnedPicks : found.tags).filter((one) => !holds.has(one.tag.toLowerCase()) && !gone.has(`${own}|tag:${one.tag}`) && one.tag !== deck?.tag)
       const cast = found.characters.filter((one) => !linked.includes(`character:${one.name}`) && !gone.has(`${own}|character:${one.name}`))
@@ -443,6 +443,16 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
     setNear({ over: false, keys: false })
   }
   const away = (): void => (putAway(idsOf(offer)), chime('fold'), done())
+  // Tags taken from an offer go in the note's Properties, never into its words, as the Tags row's "+" keeps them.
+  // The keys go back to the note, as after "Link it".
+  const tagIt = async (list: string[]): Promise<void> => {
+    done()
+    const kept = await keepTags(table, id, list, editor.getText({ blockSeparator: '\n' }))
+    if (!kept) return
+    if (!editor.isDestroyed) editor.commands.focus()
+    chime('noted')
+    toast(`Tagged ${listed(kept.added.map((tag) => `#${tag}`))}`, () => void kept.undo().then(() => chime('undo')))
+  }
 
   // A note it names, as a link: its card on rest, a click opens it beside.
   const note = (link: string, title: string): ReactNode => <>“<OfferNote link={link} onOpen={onOpen}>{clip(unquoted(title), 80)}</OfferNote>”</>
@@ -590,31 +600,20 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
     lead = `Tag it #${offer.tag}?`
     rest = offer.ai ? 'Picked by Hal AI from your tags, on this Mac.' : offer.notes === offer.of ? `The ${offer.of} notes most like it carry it.` : `${offer.notes} of the ${offer.of} notes most like it carry it.`
     if (offer.ai) icon = <Sparkles className="size-4" />
-    // Written in as the strip's "+" writes a tag: after the last tag in the words, or at the end of the title line.
-    // The keys go back to the note, as after "Link it", so ⌘Z takes the tag back after its notice has gone too.
-    actions = [{ label: 'Add the tag', data: 'tag', run: () => {
-      if (putTag(editor, offer.tag)) (editor.commands.focus(), chime('noted'), toast(`Tagged #${offer.tag}`, () => editor.commands.undo()))
-      done()
-    } }]
+    // Kept in Properties, as the Tags row's "+" keeps one: the words are left as they are (the owner, 18 Dec).
+    actions = [{ label: 'Add the tag', data: 'tag', run: () => tagIt([offer.tag]) }]
   } else if (offer.kind === 'deck') {
     icon = <Hash className="size-4" />
     lead = `Tag it #${offer.tag}?`
     rest = `It is written in ${offer.language}, the language #${offer.tag} is read aloud in.`
-    actions = [{ label: 'Add the tag', data: 'tag', run: () => {
-      if (putTag(editor, offer.tag)) (editor.commands.focus(), chime('noted'), toast(`Tagged #${offer.tag}`, () => editor.commands.undo()))
-      done()
-    } }]
+    actions = [{ label: 'Add the tag', data: 'tag', run: () => tagIt([offer.tag]) }]
   } else if (offer.kind === 'tags') {
     icon = <Hash className="size-4" />
     lead = 'Tag it?'
     rest = offer.list[0]?.ai ? 'Picked by Hal AI from your tags, on this Mac.' : `The notes most like it carry these ${num(offer.list.length)}.`
     if (offer.list[0]?.ai) icon = <Sparkles className="size-4" />
-    // All the ticked ones written in where the strip's "+" writes a tag, as one edit: one notice, one Undo, one ⌘Z.
-    actions = [many('Add', () => {
-      const list = offer.list.filter((one) => !off.has(`tag:${one.tag}`)).map((one) => one.tag)
-      if (putTag(editor, list)) (editor.commands.focus(), chime('noted'), toast(`Tagged ${listed(list.map((tag) => `#${tag}`))}`, () => editor.commands.undo()))
-      done()
-    }, 'tags')]
+    // All the ticked ones kept in Properties at once: one notice, one Undo.
+    actions = [many('Add', () => tagIt(offer.list.filter((one) => !off.has(`tag:${one.tag}`)).map((one) => one.tag)), 'tags')]
   } else if (offer.kind === 'character') {
     icon = <VenetianMask className="size-4" />
     lead = `${offer.name} is a character in ${cut(offer.work, 60)}.`

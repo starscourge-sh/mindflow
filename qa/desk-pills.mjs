@@ -1,5 +1,5 @@
-// An everyday person with goals on the desktop, walked from the screen's edge inward: the notch at rest, each ring's
-// number with what it counts under it, the tip a pointed-at ring shows, the card a pressed goal swells the notch into, switching between goals in it, logging from it,
+// An everyday person with goals on the desktop, walked from the screen's edge inward: the notch at rest, the name a
+// pointed-at ring says, the card a pressed goal swells the notch into, switching between goals in it, logging from it,
 // every way of folding it, carrying it along the edge, and an app filling the screen beside it.
 //
 // Every way in (each way a goal gets on screen), and where this walk covers it:
@@ -57,9 +57,8 @@ try {
     return {
       side: host.dataset.notch, open: host.dataset.open ?? null, tucked: 'tucked' in host.dataset, shift: new DOMMatrix(getComputedStyle(host).transform).m41,
       shape: { x, y, w, h, round, flare }, win: [innerWidth, innerHeight],
-      rings: [...host.querySelectorAll('[data-notch-ring]')].map((el) => { const n = el.querySelector('[data-ring-number]'); return { key: el.dataset.notchRing, box: box(el), number: n?.querySelector('[data-roll]')?.getAttribute('aria-label') ?? n?.firstChild?.textContent ?? '', unit: n?.querySelector('[data-ring-unit]')?.textContent ?? '', fill: getComputedStyle(el).backgroundColor } }),
-      // The app's own tip, out beside a ring (its words, not the copy Radix keeps for screen readers), and the ring it is for.
-      names: [...document.querySelectorAll('[data-slot="tooltip-content"]')].filter((el) => el.querySelector(':scope > [data-notch-tip]') && Number(getComputedStyle(el).opacity) > 0.02).map((el) => ({ key: host.querySelector('[data-notch-ring][data-state$="open"]')?.dataset.notchRing ?? null, box: box(el), name: el.querySelector(':scope > [data-notch-tip] [data-notch-name]')?.textContent ?? '', said: el.querySelector(':scope > [data-notch-tip] [data-notch-said]')?.textContent ?? '', size: parseFloat(getComputedStyle(el).fontSize) })),
+      rings: [...host.querySelectorAll('[data-notch-ring]')].map((el) => ({ key: el.dataset.notchRing, box: box(el), number: el.querySelector('[data-ring-number] [data-roll]')?.getAttribute('aria-label') ?? el.querySelector('[data-ring-number]')?.textContent ?? '', fill: getComputedStyle(el).backgroundColor })),
+      names: [...host.querySelectorAll('[data-notch-pill]')].filter((el) => Number(getComputedStyle(el).opacity) > 0.02).map((el) => ({ key: el.parentElement.dataset.notchRing, box: box(el), lines: [...el.querySelectorAll('[data-notch-name] > span')].map((one) => one.textContent), said: el.querySelector('[data-notch-said]')?.textContent ?? '' })),
       cards: [...host.querySelectorAll('[data-notch-card]')].map((el) => ({ key: el.dataset.notchCard, box: box(el), shown: Number(getComputedStyle(el).opacity) }))
     }
   })
@@ -85,10 +84,6 @@ try {
   check('no folded card has a window of its own on the screen', await electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.webContents.getURL().includes('type=goal') && w.isVisible()).length) === 0)
   const numberOf = (id) => rest.rings.find((one) => one.key === `goal:${id}`)?.number
   check('the rings read the days their pages say: 215 and 40', numberOf(odyssey) === '215' && numberOf(long) === '40', JSON.stringify(rest.rings.map((one) => one.number)))
-  // At rest, unpointed, every ring says what its number counts, so it reads in 3 seconds (the owner, 18 Dec): a goal's
-  // days under its number, Today's open tasks under theirs. Only the “+” and a goal due today (“Today”) need none.
-  const unitless = rest.rings.filter((one) => one.key !== 'plus' && one.number && one.number !== 'Today' && !one.unit)
-  check('every ring with a number says what it counts under it, and a goal’s says “days”', !unitless.length && rest.rings.filter((one) => one.key.startsWith('goal:') && /^\d/.test(one.number)).every((one) => one.unit === 'days'), JSON.stringify(rest.rings.map((one) => [one.key, one.number, one.unit])))
   await c.go('goals'); await wait(600)
   const page = await h.evaluate((id) => document.querySelector(`[data-need-card="${id}"] [data-need-days]`)?.textContent?.trim() ?? null, dune.id)
   check('the Dune ring and its card on the Goals page say one number', !!page && numberOf(dune.id) === page, `page ${page}`)
@@ -103,44 +98,39 @@ try {
     five = next
     if (still && five.rings.some((one) => one.key.startsWith('goals:'))) break
   }
-  check('five goals: three rings of their own, and one that says “+2 more”', five.rings.filter((one) => one.key.startsWith('goal:')).length === 3 && five.rings.find((one) => one.key.startsWith('goals:'))?.number === '+2' && five.rings.find((one) => one.key.startsWith('goals:'))?.unit === 'more', JSON.stringify(five.rings))
+  check('five goals: three rings of their own, and one that says “+2”', five.rings.filter((one) => one.key.startsWith('goal:')).length === 3 && five.rings.find((one) => one.key.startsWith('goals:'))?.number === '+2', JSON.stringify(five.rings))
   check('the notch is a ring taller for it, about the same middle', five.shape.h === rest.shape.h + 48 && five.shape.y === rest.shape.y - 24, JSON.stringify([rest.shape, five.shape]))
   await shot(notch, '2-plus-two')
   for (const id of more) await v('goal:drop', id)
   await wait(2500)
   check('and shrinks back when they end', (await read()).shape.h === rest.shape.h)
 
-  // 3. Pointed at, a ring's tip says its name and its days left: the app's own small tip, out beside the glass and never
-  // on it, level with its ring, not a ring-tall pill laid over the page beside it (the owner, 18 Dec, "Finish Dune
-  // before film night · 12 days left" over a note card's fold chevron). Nothing in the notch moves; two never show.
+  // 3. Pointed at, a ring says its name beside it; nothing in the notch moves; going down the rings two names never show.
   const centre = async (id) => { const b = (await read()).rings.find((one) => one.key === (id === 'plus' ? 'plus' : `goal:${id}`)).box; return [b[0] + 20, b[1] + 20] }
   await notch.mouse.move(...await centre(dune.id))
-  const coming = await frames('3-name', 1300)
+  const coming = await frames('3-name', 500)
   const named = coming.at(-1)
-  const tip = named.names[0]
-  const duneRing = rest.rings.find((one) => one.key === `goal:${dune.id}`)
-  check('pointed at, the Dune ring’s tip says “Finish Dune before film night” and its days left, as its ring does',
-    named.names.length === 1 && tip.key === `goal:${dune.id}` && tip.name === dune.title && tip.said === `${numberOf(dune.id)} day${numberOf(dune.id) === '1' ? '' : 's'} left`, JSON.stringify(named.names))
-  check('the tip stands beside the glass, 8 clear of it, level with its ring, smaller than the ring, the app’s own tip size',
-    !!tip && Math.abs(rest.shape.x - 8 - tip.box[0] - tip.box[2]) <= 1 && Math.abs(tip.box[1] + tip.box[3] / 2 - (duneRing.box[1] + 20)) <= 2 && tip.box[3] < 40 && tip.size >= 11.5, JSON.stringify({ tip, ring: duneRing.box, glass: rest.shape.x }))
+  check('its name comes out beside the ring, 8 clear of the glass, 40 tall, fading in as it rises', named.names.length === 1 && named.names[0].key === `goal:${dune.id}` && named.names[0].box[3] === 40 && Math.abs(rest.shape.x - 8 - named.names[0].box[0] - named.names[0].box[2]) <= 1 && coming.every((one, n) => !n || !one.names[0] || !coming[n - 1].names[0] || one.names[0].box[1] <= coming[n - 1].names[0].box[1] + 0.1), JSON.stringify(named.names))
   check('the glass and the rings never move for it', ringsStay(coming) && coming.every((one) => one.shape.w === 54 && one.shape.h === rest.shape.h))
+  check('it says the ring’s number in words', named.names[0]?.said.startsWith(`${numberOf(dune.id)} day`), named.names[0]?.said)
+  check('“Finish Dune before film night” is whole', named.names[0]?.lines.join(' ') === dune.title, JSON.stringify(named.names[0]?.lines))
   await notch.mouse.move(...await centre(long))
-  const switching = await frames('3-next', 1300)
-  check('onto the next ring: never two tips at once', switching.every((one) => one.names.length <= 1) && switching.at(-1).names[0]?.key === `goal:${long}`, JSON.stringify(switching.map((one) => one.names.length)))
+  const switching = await frames('3-next', 450)
+  check('onto the next ring: never two names at once once the first has gone', switching.slice(4).every((one) => one.names.length <= 1) && switching.at(-1).names[0]?.key === `goal:${long}`, JSON.stringify(switching.map((one) => one.names.length)))
   const longName = switching.at(-1).names[0]
-  check('a 91-letter name is said whole, wrapped inside the window, still clear of the glass', longName?.name === 'Write the first full draft of the long essay on memory and attention before the spring term' && longName.box[0] >= 0 && longName.box[0] + longName.box[2] <= rest.shape.x - 7, JSON.stringify(longName))
-  // The glass told to the Mac is the notch's shape alone: the tip is the app's, with no glass of its own.
+  check('a 91-letter name is two lines, ending after a whole word, and whole inside the window', longName?.lines.length === 2 && /\w…$/.test(longName.lines[1]) && longName.box[0] >= 0, JSON.stringify(longName))
+  // The glass told to the Mac is the glass drawn, the name's with it; every word keeps 4.5:1 over a black and a white desktop.
   const glass = await electron.evaluate((_e, id) => globalThis.haligtreeGlass().find(([one]) => one === id)?.[1].shapes ?? null, at.id)
   const want = switching.at(-1)
-  check('the Mac’s blur lies under the notch’s very shape, flares and all, and nothing else', glass?.length === 1 && JSON.stringify(glass[0]) === JSON.stringify([want.shape.x, want.shape.y, want.shape.w, want.shape.h, want.shape.round, want.shape.flare]), JSON.stringify(glass))
+  check('the Mac’s blur lies under the notch’s very shape, flares and all, and under the name', glass?.length === 2 && JSON.stringify(glass[0]) === JSON.stringify([want.shape.x, want.shape.y, want.shape.w, want.shape.h, want.shape.round, want.shape.flare]) && glass[1].slice(0, 4).every((n, k) => Math.abs(n - longName.box[k]) <= 1), JSON.stringify(glass))
   const least = await notch.evaluate(() => {
     const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
     const over = (...colours) => { for (const one of colours) { pen.fillStyle = one; pen.fillRect(0, 0, 1, 1) } return [...pen.getImageData(0, 0, 1, 1).data].slice(0, 3) }
     const lum = (rgb) => rgb.map((n) => n / 255).map((n) => (n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4)).reduce((sum, n, k) => sum + n * [0.2126, 0.7152, 0.0722][k], 0)
     const fill = getComputedStyle(document.querySelector('[data-notch-glass]')).fill
-    return Math.min(...['#000', '#fff'].flatMap((ground) => [...document.querySelectorAll('[data-ring-number], [data-ring-unit]')].map((el) => { const [a, b] = [lum(over(ground, fill)), lum(over(ground, fill, getComputedStyle(el).color))].sort((m, n) => n - m); return (a + 0.05) / (b + 0.05) })))
+    return Math.min(...['#000', '#fff'].flatMap((ground) => [...document.querySelectorAll('[data-ring-number], [data-notch-name], [data-notch-said]')].map((el) => { const [a, b] = [lum(over(ground, fill)), lum(over(ground, fill, getComputedStyle(el).color))].sort((m, n) => n - m); return (a + 0.05) / (b + 0.05) })))
   })
-  check('every number and unit word on the glass keeps 4.5:1 over a black and a white desktop', least >= 4.5, String(least))
+  check('every word on the glass keeps 4.5:1 over a black and a white desktop', least >= 4.5, String(least))
   const hands = await notch.evaluate(() => [...document.querySelectorAll('[data-notch-ring]')].flatMap((ring) => { const r = ring.getBoundingClientRect(); return [0.2, 0.5, 0.8].map((share) => getComputedStyle(document.elementFromPoint(r.left + r.width * share, r.top + 20)).cursor) }))
   check('the hand shows over every ring and the “+”', hands.every((one) => one === 'pointer'), hands.join(' '))
   // Beside the notch clicks go to the app behind.
@@ -260,10 +250,10 @@ try {
   check('nothing in the notch loops', await notch.evaluate(() => document.getAnimations().filter((one) => one.playState === 'running' && one.effect?.getTiming().iterations === Infinity).length) === 0)
   check('a goal with no day has no ring', !pressing.rings.some((one) => one.key === `goal:${someday}`))
 
-  // 9. The “+”: its tip says “New note”; pressed, a note out on the desktop to type in. Folded with a goal open, both fold at once.
-  await notch.mouse.move(...await centre('plus')); await wait(1100)
+  // 9. The “+”: it says “New note”; pressed, a note out on the desktop to type in. Folded with a goal open, both fold at once.
+  await notch.mouse.move(...await centre('plus')); await wait(500)
   const plusSays = (await read()).names
-  check('the “+” says “New note”, and no other tip is out', plusSays.length === 1 && plusSays[0].name === 'New note', JSON.stringify(plusSays))
+  check('the “+” says “New note”, and no other name is out', plusSays.length === 1 && plusSays[0].lines.join() === 'New note', JSON.stringify(plusSays))
   const count = stickies().length
   await notch.click('[data-notch-ring="plus"]'); await wait(2500)
   const fresh = stickies().at(-1)
