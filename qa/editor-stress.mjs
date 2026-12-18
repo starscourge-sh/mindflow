@@ -1526,9 +1526,7 @@ try {
       }
       return units.map((u) => u.key).filter((k) => at[k] < 1e9).sort((a, b) => at[a] - at[b])
     }, [ED, units])
-    // The whole row by its own grip, as any block's: the pointer just left of the row, level with its top. Pointed at the
-    // gap, the grip held the left column alone, and carried, the row folded round the column left (crowd, 18 Dec:
-    // “the columns” gone after one place up); the gap's centre is the resize line now too (extensions/columns.ts SEAM).
+    // The whole row by its own grip: the pointer in the gap by its top, the grip then standing at the row's left edge.
     // The row is taller than the window: centred, its top stood under the pane's own top, where the pointer was over the
     // pane and not the note and the grip went as it was reached (crowd, 18 Dec). A person scrolls its top into sight first.
     const ROW = { kind: 'columns', at: async () => h.evaluate((ED) => {
@@ -1538,7 +1536,10 @@ try {
       while (pane && !/auto|scroll/.test(getComputedStyle(pane).overflowY)) pane = pane.parentElement
       pane?.scrollBy({ top: -Math.round(window.innerHeight / 4), behavior: 'instant' })
       const row = el.getBoundingClientRect()
-      return { x: row.left - 6, y: row.top + 8, band: { top: row.top - 30, bottom: row.top + 40 } }
+      // In the gap beside the resize line, where only the row is under the pointer: left of the row the editor reads the
+      // left column's first line (the picture, then its caption, were carried instead and the row folded, 18 Dec).
+      const first = el.querySelector(':scope > .mf-column').getBoundingClientRect()
+      return { x: first.right + 4, y: row.top + 8, band: { top: row.top - 30, bottom: row.top + 40 } }
     }, ED) }
     const specOf = (u) => (u.kind === 'columns' ? ROW : u.kind ? { kind: u.kind } : { words: u.words })
     /** Where a person lets go: on the top or bottom edge of a line, or in the gap over or under the columns' row. */
@@ -1592,7 +1593,15 @@ try {
       for (const { one } of out.slice(-40)) console.log(`DEBUG   ${JSON.stringify(one)}`)
     }) : null
     async function haul(spec, to, { body = null } = {}) {
-      if (DEBUG) await h.evaluate(() => { window.__qaCarryLog = [] })
+      // The press's own events as the window heard them last (bubbling, so whether anything refused them is known): a
+      // picture taken by its body that never began to be carried says here whether its drag ever started.
+      if (DEBUG) await h.evaluate(() => {
+        window.__qaCarryLog = []
+        if (window.__qaHeard) return
+        window.__qaHeard = true
+        const name = (el) => el instanceof Element ? `${el.tagName.toLowerCase()}${typeof el.className === 'string' && el.className.trim() ? `.${el.className.trim().split(/\s+/).slice(0, 2).join('.')}` : ''}` : String(el)
+        for (const type of ['pointerdown', 'mousedown', 'dragstart', 'pointercancel', 'selectstart']) window.addEventListener(type, (event) => window.__qaCarryLog?.push({ at: `window heard ${type}`, on: name(event.target), refused: event.defaultPrevented, draggable: event.target instanceof HTMLElement ? event.target.draggable : null }))
+      })
       if (!(await find(spec))) throw new Error(`no ${spec.words ? `“${spec.words}”` : spec.kind} to carry`)
       await frame()
       const at = await find(spec)
@@ -1921,6 +1930,9 @@ try {
           if (picked < 2) throw new Error(`two lines were not picked: ${picked} wear the picked box after a click on one grip and ⇧ and a click on the next`)
         }
         await dragStep(N, `“${a.words}” and “${b.words}” picked together and carried to the top`, specOf(a), aim(top, 'above'), (o) => moveIn(o, [a.key, b.key], top.key, 'above'), { carried: [a.words, b.words], restore: true, pick })
+        // ⌘Z puts the pick back with the lines (extensions/picked-blocks.ts): let go of it with Esc, as a person does, or
+        // each line's own carry after it took both (crowd, 18 Dec: “Left to itself” one place up carried two lines).
+        await focusNote(); await h.keyboard.press('Escape'); await wait(200)
       }
 
       // --- each line by its grip: one place up, one place down (in full: then to the top, and back where it was).
