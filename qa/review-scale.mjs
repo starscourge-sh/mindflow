@@ -833,7 +833,12 @@ try {
         const now = performance.now()
         const gap = now - last - 20
         last = now
-        if (gap >= 150 && globalThis.__gaps.length < 200) globalThis.__gaps.push({ at: Date.now(), gap: Math.round(gap), inHand: globalThis.mainInHand?.() ?? [] })
+        // What ran in the gap: the named jobs of 50 ms or more that ended in it, and what is still in hand (this
+        // watch's own timer left out: it is in hand whenever it looks).
+        const end = Date.now()
+        if (gap >= 150 && globalThis.__gaps.length < 200) globalThis.__gaps.push({ at: end, gap: Math.round(gap),
+          ran: (globalThis.mainSlow?.() ?? []).filter((one) => one.at >= end - gap - 20).map((one) => `${one.name} ${one.ms} ms`),
+          inHand: (globalThis.mainInHand?.() ?? []).filter((name) => !name.startsWith('timer <anonymous>')) })
       }, 20)
       return Date.now()
     })
@@ -914,7 +919,7 @@ try {
     const gaps = await c.electron.evaluate(() => (clearInterval(globalThis.__gapWatch), globalThis.__gaps ?? []))
     for (const one of gaps) {
       const card = pressedAt.findLastIndex((at) => at <= one.at + one.gap)
-      console.log(`  (main's loop ran ${one.gap} ms late at ${Math.round((one.at - stallsBefore) / 100) / 10} s into the session, by card ${card + 1}'s Space; in hand: ${one.inHand.join(', ') || 'nothing named'})`)
+      console.log(`  (main's loop ran ${one.gap} ms late at ${Math.round((one.at - stallsBefore) / 100) / 10} s into the session, by card ${card + 1}'s Space; ran: ${one.ran.join(', ') || 'nothing named of 50 ms or more'}; in hand: ${one.inHand.join(', ') || 'nothing'})`)
     }
     if (process.env.QA_PROFILE && SHOTS) {
       const said = await c.electron.evaluate(() => globalThis.mainProfile?.(false))

@@ -150,6 +150,8 @@ if (!app.isPackaged || process.env.HALIGTREE_QA_AWAY) {
     mainStalls: stalls,
     // What is in hand now, without starting the event loop's delay afresh (a probe's watch on main reads it often).
     mainInHand: () => [...running.values()].map((one) => one.name),
+    // The jobs of SLOW ms or more so far, the same way.
+    mainSlow: () => [...slow],
     mainProfile: async (on: boolean): Promise<unknown> => {
       const { Session } = await import('node:inspector')
       const post = (method: string, params?: object): Promise<unknown> => new Promise((done, failed) => session!.post(method, params, (error, said) => (error ? failed(error) : done(said))))
