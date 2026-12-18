@@ -1,4 +1,4 @@
-# Found on 18 Dec: what broke, and where it stands
+# Found on 18 Dec in the editor, drags, ⌘K and brain dump: what broke, and where it stands
 
 One row a problem. Fixed means on main with a check that fails without it; not fixed means still open.
 
@@ -11,10 +11,11 @@ One row a problem. Fixed means on main with a check that fails without it; not f
 - The grip did not show between two list items or columns (the drag library found no block in the gap). Patched in patches/, applied on every install. qa/editor-walk.mjs.
 - ⌘K: the owner's 16 cuts and 8 moves, and one “Import…” row in place of four.
 
+- Return pressed while carrying a page opened the list's lit row under it. Now any key but Esc does nothing mid-carry. break-pages pages-lists step 7. (The other 6 of those 7 failures were the test: a plain click on a sidebar folder only folds it; ⌘-click opens it.)
+
 ## Not fixed
 
-- Dragging pages in a list broke: a page dropped on a sidebar folder does not show inside it; 7 of 15 steps fail (1 before). Being traced.
-- The drag grip often belongs to the wrong block: pointing at a picture or a line with a margin note, the grip lifts a table or list far away, or moves off as the pointer reaches it. Likely my grip patch reaching too far. Being traced.
+- The drag grip often belongs to the wrong block: pointing at a picture or a line with a margin note, the grip lifts a table or list far away, or moves off as the pointer reaches it. Cause: the drag library picks the nearest caret, not the block at the pointer's height, and my patch's retry stepped past pictures and formulas. Fix written (the grip now goes by the pointer's height), not yet run.
 
 - Sending from quick capture with ⌘↵ after pasting a picture: nothing reaches the Inbox. Cause not proven; the next run's step 8 says what the box held.
 - A picture's caption with Vim on: typed letters do not go in (the other session's editor-walk, 1 of 156).
@@ -23,3 +24,4 @@ One row a problem. Fixed means on main with a check that fails without it; not f
 - The formula block: the drop line cuts through "E = mc²".
 - Brain dump: "the hedge is overgrown" (names no job) and "I'm out of coffee, so groceries, milk, bread and coffee" (gives only "Buy coffee").
 - Start fresh step: "Week of 2026-12-18: none of its 0 archived notes", likely an old step; run again.
+- A notice covers the list's “More below” arrow at the bottom centre (seen in 2 frames).
