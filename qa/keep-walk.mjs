@@ -219,9 +219,11 @@ try {
       await h.keyboard.press('Escape'); await wait(400)
       check('⌘K no longer offers "Decide what to keep": it lives in the Inbox\'s “Go through…”', offered.length === 0, offered.join(' | '))
     }
-    let goSaid = 'no “Go through…” button on the Inbox'
+    let goSaid = 'no “Go through…” button on the Inbox, nor in its Display'
     const goThrough = async () => {
       if (!(await h.locator('button[aria-label="Go through…"]').first().isVisible().catch(() => false))) await cmdk('Inbox')
+      // It sits in the Inbox's Display (its tools behind the one ⋯), which "f" opens.
+      if (!(await h.locator('button[aria-label="Go through…"]').first().isVisible().catch(() => false))) { await h.keyboard.press('f'); await wait(600) }
       const button = h.locator('button[aria-label="Go through…"]').first()
       if (!(await button.isVisible().catch(() => false))) return false
       await button.click(); await wait(500)
@@ -933,7 +935,8 @@ try {
     check('⌥⌘\\ opens a pane that asks what to open', up, await said())
     await h.keyboard.type('Gems', { delay: 30 }); await wait(900)
     await h.keyboard.press('Enter'); await wait(1400)
-    check('typing a place and ↵ opens it in the pane', (await page()) === 'nuggets', await said())
+    // In the new pane, right of the Inbox, which keeps its own (page() reads the first pane).
+    check('typing a place and ↵ opens it in the pane', await waitFor(async () => (await h.locator('[data-page="nuggets"]').count()) > 0, 3000), await said())
     reached.add('pick')
     // Back to one pane, as the walk found it: the split was this chapter's own.
     await cmdk('End the split', 'End the split')
