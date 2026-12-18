@@ -145,7 +145,7 @@ try {
   // this step once was, it rightly took back the split the chapter before had ended ("Ended the split", Undo ⌘Z, still
   // on screen), and Gems read no count in its narrow pane (18 Dec: null vs 43).
   await chapter('A stray ⌘Z', async () => {
-    await side('Gems')
+    await keys('g', 'n'); await wait(600)
     const before = await count()
     await h.keyboard.press('Meta+z'); await wait(900)
     check('⌘Z with nothing to undo leaves Gems as it was', before !== null && (await count()) === before && (await page()) === 'nuggets', `${await count()} vs ${before}`)
@@ -231,11 +231,11 @@ try {
       await h.keyboard.press('Escape'); await wait(400)
       check('⌘K no longer offers "Decide what to keep": it lives in the Inbox\'s “Go through…”', offered.length === 0, offered.join(' | '))
     }
-    // In the Inbox, Tidy and Decide are rows in its Display (its tools behind the one ⋯, which "f" opens), folded under
+    // In the Inbox, Tidy and Decide are rows behind its line's one ⋯ (Display's `middle`, not the panel "f" opens), folded under
     // “Go through” only when both have something; the “Go through…” button is quick capture's (App.tsx).
-    let goSaid = 'no "Decide what to keep" in the Inbox\'s Display'
+    let goSaid = 'no "Decide what to keep" behind the Inbox\'s ⋯'
     const goThrough = async () => {
-      await cmdk('Inbox'); await h.keyboard.press('f'); await wait(700)
+      await cmdk('Inbox'); await h.locator('[data-page="inbox"] [data-list-toolbar] [data-fit-more]').first().click().catch(() => {}); await wait(700)
       let row = h.getByRole('menuitem', { name: /^Decide what to keep/ }).first()
       if (!(await row.count())) {
         const sub = h.getByRole('menuitem', { name: /^Go through/ }).first()
@@ -246,7 +246,7 @@ try {
     }
     for (const [words, label, aria] of [['Tidy', /^Tidy\b.*captures/, 'Tidy'], ['Decide what to keep', 'Decide what to keep', 'Deciding']]) {
       const found = aria === 'Tidy' ? await cmdk(words, label) : await goThrough()
-      check(aria === 'Tidy' ? `⌘K has "${label}"` : 'The Inbox\'s Display has "Decide what to keep"', found, aria === 'Tidy' ? '' : `its rows: ${goSaid}`)
+      check(aria === 'Tidy' ? `⌘K has "${label}"` : 'The Inbox\'s ⋯ has "Decide what to keep"', found, aria === 'Tidy' ? '' : `its rows: ${goSaid}`)
       if (!found) continue
       const up = await waitFor(async () => (await anyDialog()).includes(aria), 4000)
       if (!up) { check(`"${label}" opens its pass or says why not`, (await h.locator('[data-toast]').count()) > 0, await said()); continue }
@@ -271,13 +271,13 @@ try {
   // (The sidebar List's own right-click is walked in folders.)
   await chapter('Read through is gone', async () => {
     await side('Inbox')
-    // Its Display (f) holds the Inbox's passes: Tidy and Decide, and no longer "Read through".
-    await h.keyboard.press('f'); await wait(700)
+    // Its line's ⋯ holds the Inbox's passes: Tidy and Decide, and no longer "Read through".
+    await h.locator('[data-page="inbox"] [data-list-toolbar] [data-fit-more]').first().click().catch(() => {}); await wait(700)
     const sub = h.getByRole('menuitem', { name: /^Go through/ }).first()
     if (await sub.count()) { await sub.hover(); await wait(500) }
     const goRows = (await h.getByRole('menuitem').allInnerTexts().catch(() => [])).join(' | ')
     for (let i = 0; i < 3 && (await h.locator('[role="menu"]').count()); i++) { await h.keyboard.press('Escape'); await wait(200) }
-    check('the Inbox\'s Display offers its passes and no "Read through"', goRows.length > 0 && !/Read through/.test(goRows), goRows.slice(0, 300))
+    check('the Inbox\'s ⋯ offers its passes and no "Read through"', goRows.length > 0 && !/Read through/.test(goRows), goRows.slice(0, 300))
     const note = h.locator('[data-page="inbox"] [data-id]').first()
     check('a row\'s "Open in…" has no "Read" (it read the note full screen)', !(await openIn(note, 'Read(?!ing| it to me| next)')))
     for (let i = 0; i < 3 && (await h.locator('[role="menu"]').count()); i++) { await h.keyboard.press('Escape'); await wait(200) }
