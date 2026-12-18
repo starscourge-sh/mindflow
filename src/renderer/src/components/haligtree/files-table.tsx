@@ -7,7 +7,8 @@ import { sizeOf } from '@/components/pdf/book-head'
 import { VirtualList } from './ui'
 import { RowMenu, type RowItem } from './row-menu'
 import { TABLE_CURSOR, TABLE_NAME, TABLE_QUIET, TABLE_ROW, TABLE_WHEN, TableHead } from './table-look'
-import { PICKED_ROW } from './task-pick'
+import { PICKED } from './row-shape'
+import { runAt, type Run } from '@/lib/picked-run'
 import { Cover, kindWord, nameOf, shelfOf, type Shelf } from './files-shelves'
 import type { Choice } from './display'
 import { num, when } from '../../../../main/dates'
@@ -157,7 +158,7 @@ export function FilesTable({ kind, rows, facts, sort, onSort, cursor, chosen, ke
       </div>
       <VirtualList items={rows} keyOf={keyOf} cursor={cursor >= 0 ? cursor : undefined} estimate={45} rowClass="">
         {(one, at) => (
-          <Row one={one} at={at === cursor} picked={picked.has(keyOf(one))} playing={now === one.src} facts={facts} showKind={showKind} showLength={showLength} ways={ways} />
+          <Row one={one} at={at === cursor} picked={picked.has(keyOf(one))} run={runAt(rows, at, (each) => picked.has(keyOf(each)))} playing={now === one.src} facts={facts} showKind={showKind} showLength={showLength} ways={ways} />
         )}
       </VirtualList>
     </div>
@@ -166,8 +167,8 @@ export function FilesTable({ kind, rows, facts, sort, onSort, cursor, chosen, ke
 
 type Ways = React.RefObject<{ menuFor: (one: Media) => RowItem[]; onClick: (one: Media, event: React.MouseEvent) => void; onUse: (use: MediaUse, src: string) => void }>
 
-const Row = memo(function Row({ one, at, picked, playing, facts, showKind, showLength, ways }: {
-  one: Media; at: boolean; picked: boolean; playing: boolean; facts: FileFacts; showKind: boolean; showLength: boolean; ways: Ways
+const Row = memo(function Row({ one, at, picked, run, playing, facts, showKind, showLength, ways }: {
+  one: Media; at: boolean; picked: boolean; run?: Run; playing: boolean; facts: FileFacts; showKind: boolean; showLength: boolean; ways: Ways
 }): React.JSX.Element {
   // Its menu made as it opens, not as the row is drawn.
   const menu = (): RowItem[] => ways.current.menuFor(one)
@@ -179,8 +180,8 @@ const Row = memo(function Row({ one, at, picked, playing, facts, showKind, showL
   const name = nameOf(one)
   return (
     <RowMenu items={menu}>
-      <div role="row" data-table-row data-files-row data-media={one.kind} data-src={one.src} data-id={one.src} data-cursor={at || undefined} data-picked={picked || undefined} data-playing={playing || undefined}
-        onClick={onClick} className={`${TABLE_ROW} border-b border-border/60 [contain:layout_style] ${picked ? PICKED_ROW : at ? TABLE_CURSOR : ''}`}>
+      <div role="row" data-table-row data-files-row data-media={one.kind} data-src={one.src} data-id={one.src} data-cursor={at || undefined} data-picked={picked || undefined} data-run={run} data-playing={playing || undefined}
+        onClick={onClick} className={`${TABLE_ROW} border-b border-border/60 [contain:layout_style] ${picked ? PICKED : at ? TABLE_CURSOR : ''}`}>
         {one.kind === 'audio' ? (
           // A recording's face is its play mark: it plays where it sits, as on the Audio list.
           <span data-files-face className={`${COL.face} flex items-center justify-center rounded-[4px] bg-[color-mix(in_oklab,var(--foreground)_80%,var(--card))] text-[color-mix(in_oklab,var(--card)_85%,transparent)]`}>

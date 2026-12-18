@@ -15,8 +15,8 @@ import { FoldItem, MenuRows, Tip, toast, typing } from './ui'
 import type { RowItem } from './row-menu'
 import { bringAllBack, shiftTo, taskMenu } from './tasks-view'
 
-/** The tint a picked task row takes: the same as a picked note's. */
-export const PICKED_ROW = 'bg-[color-mix(in_srgb,var(--tt-brand-color-400)_18%,transparent)] shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--tt-brand-color-400)_65%,transparent)]'
+/** The one picked look (row-shape.ts PICKED), by the name the card browser still asks for it by. */
+export { PICKED as PICKED_ROW } from './row-shape'
 
 /**
  * Several tasks picked at once, as notes are: x on the row under the cursor,
@@ -140,7 +140,7 @@ export function useTaskPick(shown: Task[], cursor: number, { here, off = false, 
     ] }),
     'separator',
     !allPicked && { label: 'Select all', about: 'list', keys: '⌘A', run: selectAll },
-    { label: 'Clear the selection', keys: 'esc', run: clear }
+    { label: 'Clear the selection', keys: 'Esc', run: clear }
   ] : null
   const rowItems = (id: string): RowItem[] => [
     { label: live.includes(id) ? 'Unselect' : 'Select', about: 'list', keys: 'X', run: () => toggle(id) },

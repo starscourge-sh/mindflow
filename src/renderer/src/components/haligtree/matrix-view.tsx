@@ -29,7 +29,8 @@ import { CarriedCard, DropLine, HELD, OwnRoom } from './carry'
 import { Overlay, SETTLE, underPointer, useLetGoOnUndo } from './sortable'
 import { Button } from '@/components/ui/button'
 import { useHere } from '@/lib/split'
-import { PICKED_ROW, useTaskPick } from './task-pick'
+import { useTaskPick } from './task-pick'
+import { PICKED } from './row-shape'
 import { quoted } from '../../../../main/clip'
 
 /** The four boxes, in reading order: top row important, left column urgent. */
@@ -444,7 +445,7 @@ function Card({ task, kids, at, open, picked, time, onClick }: { task: Task; kid
   const times = carriedTimes(task)
   return (
     <div data-card data-cursor={at || undefined}
-      className={`relative flex w-full touch-none items-start gap-2.5 rounded-md border bg-background px-2 py-1.5 text-left text-control transition-colors data-[fluid-hover-active]:bg-accent/60 ${at ? 'border-ring bg-accent/50' : ''} ${open ? 'bg-accent' : ''} ${picked ? PICKED_ROW : ''}`}>
+      className={`relative flex w-full touch-none items-start gap-2.5 rounded-md border bg-background px-2 py-1.5 text-left text-control transition-colors data-[fluid-hover-active]:bg-accent/60 ${at ? 'border-ring bg-accent/50' : ''} ${open ? 'bg-accent' : ''} ${picked ? PICKED : ''}`}>
       <TaskLine task={task} time={time} compact picked={picked} onTick={() => void completeTask(task)} onRow={onClick}
         more={times > 0 || kids.all > 0}
         extra={<>

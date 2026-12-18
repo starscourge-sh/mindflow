@@ -1,4 +1,6 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { runAt, type Run } from '@/lib/picked-run'
+import { PICKED } from './row-shape'
 import './files.css'
 import { smallPicture, useSmallPicture } from '@/lib/notes'
 import { useMade } from '@/lib/decoded'
@@ -575,7 +577,9 @@ export function AudioDays({ files, cursor, chosen, keyOf, menuFor, onClick, onUs
         const first = 'head' in lines[index - 1]
         const after = lines[index + 1]
         const last = !after || 'head' in after
-        return <AudioPiece key={key} one={one} here={here} picked={picked} island={first && last ? 'one' : first ? 'top' : last ? 'end' : 'mid'} ways={ways} />
+        // Its place among the picked recordings next to it in its day (lib/picked-run.ts).
+        const run = runAt(lines, index, (each) => !!each && 'files' in each && chosen.includes(keyOf(each.files[0])))
+        return <AudioPiece key={key} one={one} here={here} picked={picked} run={run} island={first && last ? 'one' : first ? 'top' : last ? 'end' : 'mid'} ways={ways} />
       }}
     </VirtualList>
     </>
@@ -583,8 +587,8 @@ export function AudioDays({ files, cursor, chosen, keyOf, menuFor, onClick, onUs
 }
 
 /** A recording's row, one piece of its day's island (Queue's "Up next"): the first with its top, the last with its foot. Drawn again only when it changes (Square). */
-const AudioPiece = memo(function AudioPiece({ one, here, picked, island, ways }: {
-  one: Media; here: boolean; picked: boolean; island: 'one' | 'top' | 'mid' | 'end'; ways: TileWays
+const AudioPiece = memo(function AudioPiece({ one, here, picked, run, island, ways }: {
+  one: Media; here: boolean; picked: boolean; run?: Run; island: 'one' | 'top' | 'mid' | 'end'; ways: TileWays
 }): React.JSX.Element {
   const onClick = (event: React.MouseEvent): void => ways.current.onClick(one, event)
   const onUse = (use: MediaUse): void => ways.current.onUse?.(use, one.src)
@@ -599,9 +603,9 @@ const AudioPiece = memo(function AudioPiece({ one, here, picked, island, ways }:
   return (
     <div data-audio-island={island} className={`files-audio-piece ${ISLAND_SURFACE} ${island === 'one' || island === 'top' ? 'rounded-t-xl border-t' : ''} ${island === 'one' || island === 'end' ? 'rounded-b-xl border-b' : ''}`}>
     <RowMenu items={() => ways.current.menuFor(one)}>
-      <div data-media="audio" data-src={one.src} data-id={one.src} data-cursor={here || undefined} data-picked={picked || undefined} role="button" tabIndex={-1}
+      <div data-media="audio" data-src={one.src} data-id={one.src} data-cursor={here || undefined} data-picked={picked || undefined} data-run={run} role="button" tabIndex={-1}
         onClick={onClick}
-        className={`files-audio-row grid min-h-[60px] cursor-pointer items-center gap-x-4 rounded-md px-3 py-3 transition-[background-color] duration-150 ${picked ? 'bg-[color-mix(in_srgb,var(--tt-brand-color-400)_14%,transparent)]' : here ? 'bg-accent/50' : 'hover:bg-accent/50'}`}>
+        className={`files-audio-row grid min-h-[60px] cursor-pointer items-center gap-x-4 rounded-md px-3 py-3 transition-[background-color] duration-150 ${picked ? PICKED : here ? 'bg-accent/50' : 'hover:bg-accent/50'}`}>
         <Tape one={known} playing={playing} played={played} size="small" className="files-audio-record" />
         <span className="flex min-w-0 flex-col">
           <span dir="auto" data-media-name className={`truncate text-body font-medium text-foreground ${one.private ? 'private-text' : ''}`}>{nameOf(one)}</span>

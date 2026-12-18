@@ -14,7 +14,8 @@ import { taskName } from '@/lib/tasks'
 import { useSelectAll } from '@/lib/select-all'
 import { usePicking } from '@/lib/pick-range'
 import { useHere } from '@/lib/split'
-import { PICKED_ROW } from './task-pick'
+import { PICKED } from './row-shape'
+import { runAt } from '@/lib/picked-run'
 import { TABLE_CURSOR, TABLE_LEAD, TABLE_NAME, TABLE_ROW, TABLE_ROWS, TABLE_WHEN } from './table-look'
 import { Example } from './example'
 import { exampleDiscarded } from '@/lib/examples'
@@ -492,10 +493,10 @@ function Rows({ list, narrow = false, onRestore, onForget, cursor = -1, chosen =
           ask: onForget && (() => onAsk?.([key])),
           pick: onToggle && { picked, all: !onSelectAll, toggle: () => onToggle(key), selectAll: onSelectAll ?? (() => undefined), clear: () => undefined }
         })}>
-        <motion.li key={key} data-row data-id={one.id} data-bin-row={one.type} data-picked={picked || undefined} data-cursor={index === cursor || undefined}
+        <motion.li key={key} data-row data-id={one.id} data-bin-row={one.type} data-picked={picked || undefined} data-run={runAt(list, index, (each) => chosen.includes(keyOf(each)))} data-cursor={index === cursor || undefined}
           onClick={onClick ? (event) => !(event.target as Element).closest('button') && onClick(one, event) : undefined}
           data-looked={key === looked || undefined}
-          className={`group/bin ${TABLE_ROW} overflow-hidden ${long ? 'border-b border-border/60' : ''} ${picked ? PICKED_ROW : index === cursor ? TABLE_CURSOR : ''}`}
+          className={`group/bin ${TABLE_ROW} overflow-hidden ${long ? 'border-b border-border/60' : ''} ${picked ? PICKED : index === cursor ? TABLE_CURSOR : ''}`}
           layout={long ? false : 'position'}
           // Restored by ↵ it simply goes; by a click it lifts away. The rows below close the gap on `layout`.
           variants={{ gone: () => (byKeys() ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, transform: shift('translateY(-8px)'), transition: { duration: 0.16, ease: EASE } }) }}
