@@ -116,7 +116,8 @@ export function ownDecks(cards: BrowsedCard[], made: string[]): OwnDeck[] {
 
 /** Your own decks, live. */
 export function useOwnDecks(): OwnDeck[] | null {
-  const cards = useLive(() => call<BrowsedCard[]>('cards:all'), null as BrowsedCard[] | null, [], ['item'])
+  // Your own cards only: a shared deck's are no deck of yours, and a 30,000-card one kept Decks waiting for all of them.
+  const cards = useLive(() => call<BrowsedCard[]>('cards:own'), null as BrowsedCard[] | null, [], ['item'])
   const made = useLive(haligtree.madeDecks, null as string[] | null, [], ['item'])
   return useMemo(() => (cards && made ? ownDecks(cards, made) : null), [cards, made])
 }

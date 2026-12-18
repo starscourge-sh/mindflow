@@ -1,5 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, shell, systemPreferences } from 'electron'
-import { LABEL, bookStamp, changed, database, whenAnyChanged } from './captures'
+import { LABEL, changed, database, whenAnyChanged } from './captures'
 import { dayName } from './dates'
 import { copyFile, mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { constants, createReadStream, existsSync, readFileSync, statSync } from 'node:fs'
@@ -498,9 +498,49 @@ export function mediaPeek(src: string): { type: string; id: string; title: strin
 }
 
 /** Every file in the book, one tile each: what notes hold, then what was added with no note, newest first. */
+/**
+ * What allMedia reads, counted as it is written to: notes' words, names and places, the days' pages, pictures' words and
+ * Files' own records. A grade, a reminder or a setting moves the book's stamp but none of these: keyed on the book's
+ * stamp, every grade in Review had the whole read done again 1.2 s later (35 ms on a 30,000-card deck, 400 ms on a big
+ * book of notes), 500 times in a day's reviews, for an answer that could not have changed. Kept by temp triggers of the
+ * book's own connection; a table not made yet is looked for again on the next ask.
+ */
+const MEDIA_WRITES: [string, string][] = [
+  ['captures', ''], ['day_pages', ''], ['picture_words', ''],
+  ['nuggets', ' of tier, title, body, prompt, private, created_at, archived_at, binned_at, superseded_by'],
+  ['media_added', ''], ['media_how', ''], ['media_how_since', ''], ['media_opened', ''], ['media_place', ''], ['media_smaller', '']
+]
+type MediaStamp = { db: DatabaseSync; n: number }
+const watched = new WeakMap<DatabaseSync, Set<string>>()
+function mediaStamp(): MediaStamp {
+  const db = database()
+  let done = watched.get(db)
+  if (!done) {
+    db.exec('create temp table if not exists media_stamp (n integer not null); insert into media_stamp select 0 where not exists (select 1 from media_stamp)')
+    watched.set(db, (done = new Set()))
+  }
+  if (done.size < MEDIA_WRITES.length) {
+    const tables = new Set((db.prepare("select name from sqlite_master where type = 'table'").all() as { name: string }[]).map((row) => row.name))
+    for (const [table, columns] of MEDIA_WRITES) {
+      if (done.has(table) || !tables.has(table)) continue
+      for (const op of ['insert', 'delete', `update${columns}`])
+        db.exec(`create temp trigger if not exists media_stamp_${table}_${op.split(' ')[0]} after ${op} on main.${table} begin update media_stamp set n = n + 1; end`)
+      done.add(table)
+      // Made since the last ask: what it holds may be new.
+      db.exec('update media_stamp set n = n + 1')
+    }
+  }
+  return { db, n: (db.prepare('select n from media_stamp').get() as { n: number }).n }
+}
+const sameStamp = (kept: MediaStamp | null | undefined): boolean => {
+  if (!kept) return false
+  const now = mediaStamp()
+  return kept.db === now.db && kept.n === now.n
+}
+
 function allMedia(): Media[] {
-  // Nothing written since the last read: the same answer (Files, the Calendar and Home each ask as they open; a big book's read is 400 ms of main).
-  if (media?.at === bookStamp()) return [...media.all]
+  // Nothing it reads written since the last read: the same answer (Files, the Calendar and Home each ask as they open; a big book's read is 400 ms of main).
+  if (media && sameStamp(media.at)) return [...media.all]
   const db = database()
   // Only bodies that point into the store are read at all.
   const HOLDS = "body like '%://assets/%'"
@@ -610,13 +650,13 @@ function allMedia(): Media[] {
     index.set(key, `${one.title} ${one.name} ${one.near} ${one.uses.map((use) => use.title).join(' ')} ${seen} ${transcripts.get(key) ?? ''}`.toLowerCase())
   }
   findIndex = index
-  // Said with the book's stamp after this read's own writes: until something is written again, the answer stands.
-  library = { at: bookStamp(), srcs: all.filter((one) => one.how === 'library').map((one) => one.src) }
+  // Said with the stamp after this read's own writes: until something it reads is written again, the answer stands.
+  library = { at: mediaStamp(), srcs: all.filter((one) => one.how === 'library').map((one) => one.src) }
   media = { at: library.at, all: all.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)) }
   return [...media.all]
 }
-/** The last answer of allMedia, with the book's stamp it holds for. */
-let media: { at: number; all: Media[] } | null = null
+/** The last answer of allMedia, with the stamp (mediaStamp) it holds for. */
+let media: { at: MediaStamp; all: Media[] } | null = null
 
 /**
  * The library's files (added on purpose or kept in Files), as every window asks for them: on each right-click, and
@@ -624,8 +664,8 @@ let media: { at: number; all: Media[] } | null = null
  * holds a file (about 100 ms of this thread on a big book), and three windows asking after one write, or a window
  * come back to, asked it again for an answer that could not have changed.
  */
-let library: { at: number; srcs: string[] } | null = null
-const keptFiles = (): string[] => (library && library.at === bookStamp() ? library.srcs : (allMedia(), library!.srcs))
+let library: { at: MediaStamp; srcs: string[] } | null = null
+const keptFiles = (): string[] => (library && sameStamp(library.at) ? library.srcs : (allMedia(), library!.srcs))
 
 const HASHED = /assets\/([a-f0-9]{64})\./
 const hashOf = (src: string): string => HASHED.exec(src)?.[1] ?? ''

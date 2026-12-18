@@ -1,7 +1,7 @@
 import { nameIfLong } from './long-names'
 import { withMarginNotes } from './blocks'
 import { withoutStickers } from './first-pictures'
-import { ASKED_CARD, CARD_READ, cardOfRow, type CardListed, type CardRead } from './book-cards'
+import { ASKED_CARD, CARD_READ, cardOfRow, everyCard, ownCount, type CardListed, type CardRead, type StudyRead } from './book-cards'
 import { gradesInOrder } from './grade-days'
 import { NameBook, everyday, nameFrom, unlinkable } from './name-match'
 import { decksList } from './deck-tree'
@@ -4099,73 +4099,26 @@ export function registerHaligtree(): void {
     return days
   })
   // --- study stats: reviews a day, how often you remembered, what falls due, and a year of review days
-  // Review's and Stats' numbers over every review ever made, and the card browser's every card: read again only once
-  // the book is written to, or a new day comes (each was asked twice as Review opened: 30,000 reviews and 3,000
-  // cards held main 244 to 323 ms and 110 to 178 ms a time).
-  const keptTill = <T>(make: () => T): (() => T) => {
-    let kept: { at: number; day: string; value: T } | null = null
-    return () => (kept?.at === bookStamp() && kept.day === dayKey() ? kept : (kept = { at: bookStamp(), day: dayKey(), value: make() })).value
-  }
-  handle('study:stats', keptTill(() => {
-    const day = (offset: number): string => new Date(startOfDay(offset)).toISOString()
-    const local = (iso: string): string => { const at = new Date(iso); return `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}` }
-    const perDay = new Map<string, number>()
-    for (const row of db.prepare('select reviewed_at as at from review_log where reviewed_at >= ?').all(day(-364)) as { at: string }[]) perDay.set(local(row.at), (perDay.get(local(row.at)) ?? 0) + 1)
-    // The last 30 days, oldest first, today last.
-    const month = Array.from({ length: 30 }, (_, at) => { const key = local(day(at - 29)); return { day: key, reviews: perDay.get(key) ?? 0 } })
-    // Remembered: any grade but Again, on a card seen before (a first look is learning, not remembering).
-    const kept = db.prepare('select count(*) as n, coalesce(sum(grade > 1), 0) as recalled from review_log where first = 0 and reviewed_at >= ?').get(day(-29)) as { n: number; recalled: number }
-    // Due in each of the next 14 days, today counting what is already overdue.
-    const due = Array.from({ length: 14 }, () => 0)
-    for (const row of db.prepare(`select due_at as at from nuggets where coalesce(prompt, '') != '' and coalesce(body, '') not like '%#${EXAMPLE_TAG}"' and suspended = 0 and archived_at is null and binned_at is null and superseded_by is null and due_at is not null and due_at < ?`).all(day(14)) as { at: string }[])
-      due[Math.max(0, Math.floor((Date.parse(row.at) - startOfDay(0)) / 86400000))] += 1
+  // Review's and Stats' numbers over every review ever made: read again only once the book is written to, or a new day
+  // comes (each was asked twice as Review opened: 30,000 reviews held main 244 to 323 ms a time).
+  // Review's year and the Stats page's Remembering, read on the reading thread (book-cards.ts `studyRead`): every review
+  // the book holds is gone through, 700 ms of main on a 100,000-review book, again after every write. Main adds what only
+  // it knows: today's due count (the day's limits in) and the run of days (the days the Mac was away).
+  let statsKept: { at: number; day: string; value: Promise<ReturnType<typeof studyFrom>> } | null = null
+  // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
+  const studyFrom = ({ everDays, today, ...read }: StudyRead) => {
+    const due = [...read.due]
     // Today is the one count of what is due, the one the sidebar, Home and Review show: new cards and the day's limits in.
     due[0] = reviewCount()
-    // Known: remembered at least once across a gap of 15 days or more, the
-    // only proof a card has moved past short-term memory. Of every card.
-    const known = (db.prepare(`select count(distinct item_id) n from (select item_id, grade, julianday(reviewed_at) - julianday(lag(reviewed_at) over (partition by item_id order by reviewed_at)) gap from review_log)
-      where grade > 1 and gap >= 15 and item_id in (select id from nuggets where coalesce(prompt, '') != '' and coalesce(body, '') not like '%#${EXAMPLE_TAG}"' and archived_at is null and binned_at is null)`).get() as { n: number }).n
-    const cards = (db.prepare(`select count(*) n from nuggets where coalesce(prompt, '') != '' and coalesce(body, '') not like '%#${EXAMPLE_TAG}"' and archived_at is null and binned_at is null and superseded_by is null`).get() as { n: number }).n
-    // Seconds a card, each counted as 60 at most, and the share of days since the first review (up to a year) with any.
-    const pace = (db.prepare('select avg(min(ms, 60000)) ms from review_log where ms is not null and reviewed_at >= ?').get(day(-29)) as { ms: number | null }).ms
-    const first = (db.prepare('select min(reviewed_at) at from review_log').get() as { at: string | null }).at
-    const span = first ? Math.min(365, Math.floor((startOfDay(1) - startOfDay(0, new Date(first))) / 86400000)) : 0
-    const reviewedDays = [...perDay.keys()].filter((key) => key >= local(day(1 - span))).length
-    // Minutes spent reviewing each of the last 30 days, each review counted as 60 seconds at most.
-    const spentOn = new Map<string, number>()
-    for (const row of db.prepare('select reviewed_at as at, min(ms, 60000) ms from review_log where ms is not null and reviewed_at >= ?').all(day(-29)) as { at: string; ms: number }[]) spentOn.set(local(row.at), (spentOn.get(local(row.at)) ?? 0) + row.ms / 60000)
-    const minutes = month.map((one) => Math.round((spentOn.get(one.day) ?? 0) * 10) / 10)
-    // Every card by where it stands (new, still being learnt, learnt) and by where it came from.
-    const live = db.prepare(`select state, coalesce(nullif(deck, ''), nullif(medium, ''), '') as source, created_at as at from nuggets where coalesce(prompt, '') != '' and coalesce(body, '') not like '%#${EXAMPLE_TAG}"' and archived_at is null and binned_at is null and superseded_by is null`).all() as { state: string | null; source: string; at: string }[]
-    const stages = { new: 0, learning: 0, learnt: 0 }
-    const from = new Map<string, number>()
-    for (const row of live) {
-      const card = row.state ? (JSON.parse(row.state) as { state?: number }) : null
-      stages[!card ? 'new' : card.state === 1 || card.state === 3 ? 'learning' : 'learnt'] += 1
-      from.set(row.source, (from.get(row.source) ?? 0) + 1)
-    }
-    const sources = [...from].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, n]) => ({ name: name || 'Typed in', n }))
-    // Twelve weeks, oldest first: known cards at the end of each week (first known on the review that proved it) beside every card made by then.
-    const weekEnds = Array.from({ length: 12 }, (_, at) => startOfDay((at - 11) * 7 + 1))
-    const knownAt = (db.prepare(`select min(reviewed_at) at from (select item_id, reviewed_at, grade, julianday(reviewed_at) - julianday(lag(reviewed_at) over (partition by item_id order by reviewed_at)) gap from review_log) where grade > 1 and gap >= 15 and item_id in (select id from nuggets where coalesce(prompt, '') != '' and coalesce(body, '') not like '%#${EXAMPLE_TAG}"' and archived_at is null and binned_at is null) group by item_id`).all() as { at: string }[]).map((row) => Date.parse(row.at))
-    const growth = weekEnds.map((end) => ({ end: new Date(end - 1).toISOString().slice(0, 10), known: knownAt.filter((at) => at < end).length, made: live.filter((row) => Date.parse(row.at) < end).length }))
-    // Notes and gems kept in each of the last six months, oldest first.
-    const months = Array.from({ length: 6 }, (_, at) => dayjs().startOf('month').subtract(5 - at, 'month'))
-    // Each from “Start fresh…” at the earliest (counts.ts `sinceFresh`): the old book's months count none.
-    const keptIn = months.map((start) => ({
-      month: start.format('YYYY-MM'),
-      notes: (db.prepare("select count(*) n from captures where status != 'discarded' and archived_at is null and captured_at >= ? and captured_at < ?").get(sinceFresh(db, start.toISOString()), start.add(1, 'month').toISOString()) as { n: number }).n,
-      gems: (db.prepare("select count(*) n from nuggets where binned_at is null and archived_at is null and superseded_by is null and tier != 'goal' and created_at >= ? and created_at < ?").get(sinceFresh(db, start.toISOString()), start.add(1, 'month').toISOString()) as { n: number }).n
-    }))
-    // Streaks over every day ever reviewed (not only the year shown): the run ending today (or yesterday, still unbroken), and the longest.
-    const everDays = (db.prepare('select reviewed_at as at from review_log').all() as { at: string }[]).reduce((all, row) => all.add(local(row.at)), new Set<string>())
     // A day the Mac was locked or asleep for neither counts nor breaks a run (away.ts), and a rest day banked
     // for each week in a row covers a day off: the same count Review's end gives, so the two never disagree.
-    const { run: current, best: longest, banked } = daysInARow([...everDays], local(day(0)), awayDays())
-    // Reviews on an average day studied, as Anki's heatmap counts it (days off are in the share of days studied).
-    const average = reviewedDays ? Math.round([...perDay].filter(([key]) => key >= local(day(1 - span))).reduce((sum, [, n]) => sum + n, 0) / reviewedDays) : 0
-    return { streak: { current, longest, banked }, average, month, year: Object.fromEntries(perDay), checked: kept.n, recalled: kept.recalled, due, known, cards, seconds: pace ? Math.round(pace / 1000) : null, days: { reviewed: reviewedDays, of: span }, minutes, stages, sources, growth, kept: keptIn }
-  }))
+    const { run: current, best: longest, banked } = daysInARow(everDays, today, awayDays())
+    return { streak: { current, longest, banked }, ...read, due }
+  }
+  handle('study:stats', () => {
+    if (statsKept?.at !== bookStamp() || statsKept.day !== dayKey()) statsKept = { at: bookStamp(), day: dayKey(), value: askReader('study:stats', []).then(studyFrom) }
+    return statsKept.value
+  })
 
   // --- the card browser: every card, with what it is filtered and sorted by
   // --- the card browser: every card, with what it is filtered and sorted by
@@ -4216,6 +4169,10 @@ export function registerHaligtree(): void {
     if (gone) kept.place = new Map(kept.list.map((card, at) => [card.id, at]))
   }
   handle('cards:all', () => allCards())
+  // Your own cards, a shared deck's left out: what your own decks and the books you made cards from are worked out of
+  // (Review's Decks). They asked for every card: after a 30,000-card import, Decks waited 1.5 s for cards it then left out.
+  // A few thousand are read here; more, on the reading thread.
+  handle('cards:own', () => (ownCount(db) <= 2000 ? everyCard(db, true) : askReader('cards:own', [])))
   // A tag put on, or taken off, several cards at once: in the answer's words, where a card's tags live.
   // What each answer was is handed back, for one Undo.
   handle('cards:retag', (ids: string[], tag: string, on: boolean) => {

@@ -238,10 +238,12 @@ try {
     await slash('columns'); await type('To read'); await wait(300)
     const rowMenu = async (title) => {
       const two = await h.evaluate((q) => [...document.querySelectorAll(q)].slice(0, 2).map((one) => { const r = one.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom } }), q)
-      await h.mouse.move(2, 2); await h.mouse.move((two[0].right + two[1].left) / 2, (two[0].top + two[0].bottom) / 2, { steps: 4 })
-      // The row's grip, where it settles beside the row, never mid-glide (qa/grip-lib.mjs says why).
-      const g = await reachGrip(h, { top: two[0].top - 30, bottom: two[0].bottom + 30 }, { timeout: 5000 })
-      await h.mouse.click(g.x, g.y)
+      // The row's menu from a right-click in the gap between its columns, as a person reaches it: its grip stands at the
+      // row's left edge, where the first column's lines have theirs, and a pointer sliding there from the gap crosses
+      // those lines and takes the grip to the line it passes (the walk stopped on "Paragraph", 18 Dec).
+      const gap = { x: (two[0].right + two[1].left) / 2, y: (two[0].top + two[0].bottom) / 2 }
+      await h.mouse.move(2, 2); await h.mouse.move(gap.x, gap.y, { steps: 4 }); await wait(150)
+      await h.mouse.click(gap.x, gap.y, { button: 'right' })
       await h.locator('.tiptap-block-menu[data-state="open"]').first().waitFor({ timeout: 4000 }); await wait(200)
       await h.locator('.tiptap-block-menu[data-state="open"] button', { has: h.locator('.tiptap-slash-menu-title', { hasText: new RegExp(`^${title}$`) }) }).first().click(); await wait(400)
     }

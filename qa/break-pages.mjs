@@ -614,8 +614,8 @@ async function partLists() {
   // 3. A folder by ⌃⌘N, as a power user makes one, named in place.
   let folder = null
   await step('3. ⌃⌘N on Writing makes a folder, named in place, that shows in the sidebar under Writing', async () => {
-    // ⌃⌘N over a row makes a folder for that row (items-view.tsx); over no row, an empty folder named in place. The
-    // pointer rests on the page's top edge, over no row, and nothing is picked.
+    // ⌃⌘N with rows picked puts them in a new folder (items-view.tsx); with none picked, the row lit at rest included, it
+    // makes an empty folder named in place. Nothing is picked here, and the pointer rests on the page's top edge.
     if (!(await shown(`${LIST} button[data-row]`))) await writing()
     const b = await h.locator(LIST).first().boundingBox()
     await h.mouse.move(b.x + b.width / 2, b.y + 6)
