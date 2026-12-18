@@ -748,14 +748,12 @@ function SideWidth({ onWidth }: { onWidth: (px: number) => void }): React.JSX.El
     window.addEventListener('blur', end)
   }
   return (
-    <Tip label="Drag to widen or narrow the sidebar · Double-click for its own width" side="right">
       <div data-side-width="" role="separator" aria-orientation="vertical" aria-label="Sidebar width" onPointerDown={drag} onDoubleClick={() => onWidth(0)}
         className="group/width absolute inset-y-4 right-0 z-30 flex w-2 cursor-col-resize items-center justify-end">
         {/* The grip that brings a hidden sidebar back (data-side-handle), on its edge as the pointer comes, in the accent
             while it is dragged; a line the whole height read as a stray border (the owner, 16 Dec). */}
         <span className="h-10 w-1 rounded-full bg-transparent transition-[background-color,height] duration-150 group-hover/width:h-12 group-hover/width:bg-foreground/50 [:root[data-resizing]_&]:h-12 [:root[data-resizing]_&]:bg-primary" />
       </div>
-    </Tip>
   )
 }
 
